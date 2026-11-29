@@ -522,3 +522,26 @@ def set_source(lb: QLabel, kind: str, detail: str = "", tip: str = "", progress:
     lb.setStyleSheet(f"background: {bg}; color: white; font-weight: bold; border-radius: 3px; padding: 1px 4px;")
     lb.setToolTip(tip)
 
+
+def exit_now(rc: int) -> None:
+    """Leave the tool once its window is closed (user, 29 November 2026: a closed tool went on computing a profile or
+    an estimate for minutes, its process never ending, because Python joins the running calculation threads and
+    worker processes at exit). The work file was already saved or discarded by the window; the worker processes
+    stop themselves when this process ends (their parent watch, core/optimizer._mark_pool_worker) and are asked to
+    stop first; the caches are written atomically, so a write cut short leaves only a temporary file."""
+    import multiprocessing
+    import os
+    import sys
+    for child in multiprocessing.active_children():
+        try:
+            child.terminate()
+        except Exception:  # noqa: BLE001 -- already gone
+            pass
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            if stream is not None:
+                stream.flush()
+        except Exception:  # noqa: BLE001
+            pass
+    os._exit(rc)
+

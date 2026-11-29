@@ -273,6 +273,7 @@ class ResultsTab(QWidget):
         self._verify_worker = None
         # step 5.3 (P3): redundancies and overlaps between faces, information (the plan is not changed)
         self.table_overlap = QTableWidget()
+        self.table_overlap.setEditTriggers(QAbstractItemView.NoEditTriggers)   # a result: read only (user, 29 Nov 2026)
         cols = ["kind", "on", "by / neighbour", "share", "relief", "detail"]
         self.table_overlap.setColumnCount(len(cols))
         self.table_overlap.setHorizontalHeaderLabels(cols)
@@ -567,6 +568,7 @@ class ResultsTab(QWidget):
         box = QGroupBox("Per-sector summary")
         v = QVBoxLayout(box)
         self.table_sectors = QTableWidget()
+        self.table_sectors.setEditTriggers(QAbstractItemView.NoEditTriggers)   # a result: read only (user, 29 Nov 2026)
         cols = ["id", "status", "WF", "energy, % of the face limit (worst face)", "time on air % (worst face)",
                 "worst range (km)", "best range (km)", "target RR (s)", "RR alone (s)", "RR in mission (s)",
                 "executed by face / hole", "flags"]
@@ -585,6 +587,7 @@ class ResultsTab(QWidget):
         self.grp_bins = QGroupBox("Waveforms by scan-angle bin (select a sector above)")
         v = QVBoxLayout(self.grp_bins)
         self.table_bins = QTableWidget()
+        self.table_bins.setEditTriggers(QAbstractItemView.NoEditTriggers)   # a result: read only (user, 29 Nov 2026)
         cols = ["scan angle (deg)", "positions", "WF", "integration", "tau (us)", "N", "PRI (ms)", "B (MHz)",
                 "TX beams", "dwell (ms)", "range at bin max (km)", "pulse scale"]
         self.table_bins.setColumnCount(len(cols))
@@ -597,6 +600,7 @@ class ResultsTab(QWidget):
         box = QGroupBox("Per-face totals")
         v = QVBoxLayout(box)
         self.table_faces = QTableWidget()
+        self.table_faces.setEditTriggers(QAbstractItemView.NoEditTriggers)   # a result: read only (user, 29 Nov 2026)
         cols = ["face", "positions", "search energy, % of the face limit", "search TX power (kW)", "time on air %",
                 "status",
                 "tracking margin (kW / Ku duty %)"]
@@ -614,6 +618,7 @@ class ResultsTab(QWidget):
         self.lbl_trk_verdict.setWordWrap(True)
         v.addWidget(self.lbl_trk_verdict)
         self.table_trk_faces = QTableWidget()
+        self.table_trk_faces.setEditTriggers(QAbstractItemView.NoEditTriggers)   # a result: read only (user, 29 Nov 2026)
         cols = ["face", "search E", "confirm E", "AT E", "total E (incl. always-on)", "S time %", "Ku time %",
                 "status"]                                 # (E: % of the face limit, user 11 November 2026)
         self.table_trk_faces.setColumnCount(len(cols))
@@ -622,6 +627,7 @@ class ResultsTab(QWidget):
         self.table_trk_faces.horizontalHeader().setStretchLastSection(True)
         v.addWidget(self.table_trk_faces)
         self.table_trk_sectors = QTableWidget()
+        self.table_trk_sectors.setEditTriggers(QAbstractItemView.NoEditTriggers)   # a result: read only (user, 29 Nov 2026)
         cols = ["id", "confirmation", "reason", "P confirm", "margin (dB)", "false alarms / RR", "Ku looks / target"]
         self.table_trk_sectors.setColumnCount(len(cols))
         self.table_trk_sectors.setHorizontalHeaderLabels(cols)
@@ -631,6 +637,7 @@ class ResultsTab(QWidget):
         self.grp_at = QGroupBox("AT range brackets (select a sector above)")
         pv = QVBoxLayout(self.grp_at)
         self.table_at = QTableWidget()
+        self.table_at.setEditTriggers(QAbstractItemView.NoEditTriggers)   # a result: read only (user, 29 Nov 2026)
         cols = ["bracket (km)", "targets", "RR (s)", "RR held", "zone (deg)", "sR (m)", "sV (m/s)", "J / update", "kW",
                 "driver", "pointing (HPBW)", "loss / update", "init looks", "Ku waveform"]
         self.table_at.setColumnCount(len(cols))

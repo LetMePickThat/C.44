@@ -34,7 +34,8 @@ from typing import Callable, Dict, List, Optional
 
 from PyQt5.QtCore import QPointF, QRectF, QThread, Qt, pyqtSignal
 from PyQt5.QtGui import QColor, QPainter, QPen, QPolygonF
-from PyQt5.QtWidgets import (QHBoxLayout, QHeaderView, QLabel, QProgressBar, QPushButton, QSplitter, QTableWidget,
+from PyQt5.QtWidgets import (QAbstractItemView, QHBoxLayout, QHeaderView, QLabel, QProgressBar, QPushButton, QSplitter,
+                             QTableWidget,
                              QTableWidgetItem, QVBoxLayout, QWidget)
 
 from core import geometry as geo
@@ -261,11 +262,13 @@ class ProfileTab(QWidget):
         self.timeline.picked.connect(self._pick)
         self.timeline.exact_picked.connect(self.exact_picked)
         self.table_avail = QTableWidget(0, 8)
+        self.table_avail.setEditTriggers(QAbstractItemView.NoEditTriggers)   # a result: read only (user, 29 Nov 2026)
         self.table_avail.setHorizontalHeaderLabels(["Volume", "Held", "Degraded", "Lost", "Longest outage",
                                                     "Outage / RR", "Covered (mean)", "Covered (min)"])
         self.table_avail.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
         self.table_avail.verticalHeader().setVisible(False)
         self.table_events = QTableWidget(0, 4)
+        self.table_events.setEditTriggers(QAbstractItemView.NoEditTriggers)   # a result: read only (user, 29 Nov 2026)
         self.table_events.setHorizontalHeaderLabels(["t (s)", "Object", "Event", "Exact"])
         self.table_events.horizontalHeader().setSectionResizeMode(2, QHeaderView.Stretch)
         self.table_events.verticalHeader().setVisible(False)

@@ -104,7 +104,10 @@ def main() -> int:
     path = arg if arg and arg != "--new" else None     # a single mission file, or a former mission / scenario file
     win = MainWindow(md.empty_mission(), path)
     win.show_default()                     # tool.display.window_size, or maximised on a smaller screen
-    return app.exec_()
+    rc = app.exec_()
+    from gui import controls as _uc
+    _uc.exit_now(rc)          # (no waiting for a calculation still running: user, 29 November 2026)
+    return rc
 
 
 if __name__ == "__main__":

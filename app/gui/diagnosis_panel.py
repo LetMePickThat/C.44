@@ -14,7 +14,7 @@ from typing import Dict, Optional, Tuple
 
 from PyQt5.QtCore import Qt, pyqtSignal
 from PyQt5.QtGui import QBrush, QColor
-from PyQt5.QtWidgets import (QHBoxLayout, QLabel, QToolButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout,
+from PyQt5.QtWidgets import (QHBoxLayout, QLabel, QTreeWidget, QTreeWidgetItem, QVBoxLayout,
                              QWidget)
 
 STATE_COLORS = {"OK": "#2fa35a", "ALERT": "#c8551e", "NOK": "#d6453d"}   # (the verdict's colours, profile_tab)
@@ -33,32 +33,27 @@ def _cell(load: Optional[float], state: Optional[str]) -> Tuple[str, Optional[st
 class DiagnosisPanel(QWidget):
     sector_selected = pyqtSignal(str)
     face_selected = pyqtSignal(int)                # (5.5 E1: a face's branch clicked)
-    folded = pyqtSignal(bool)                     # (the owner shrinks the part under its splitter)
 
     def __init__(self, parent=None):
         super().__init__(parent)
         v = QVBoxLayout(self)
         v.setContentsMargins(4, 0, 4, 2)
         v.setSpacing(1)
+        # (user, 29 November 2026) no "Diagnosis" fold button: the constraints are always shown; the summary line only
+        # when there is a live estimate
         h = QHBoxLayout()
-        self.btn = QToolButton()
-        self.btn.setCheckable(True)
-        self.btn.setChecked(True)
-        self.btn.setArrowType(Qt.DownArrow)
-        self.btn.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
-        self.btn.setText("Diagnosis")
-        self.btn.setToolTip("What limits the mission, from the live estimate: per face every resource it holds (energy, "
-                            "S time, Ku time, memory bandwidth, processing), nominal (no target) and at the peak (every "
-                            "track present); who weighs on it; estimated levers, to verify by Calculate")
-        self.btn.toggled.connect(self._toggle)
-        h.addWidget(self.btn)
         self.lbl = QLabel("")
         self.lbl.setStyleSheet(f"color: {MUTED}; font-size: 11px;")
+        self.lbl.setWordWrap(True)
+        self.lbl.setVisible(False)
         h.addWidget(self.lbl, 1)
         v.addLayout(h)
         self.tree = QTreeWidget()
         self.tree.setColumnCount(4)
         self.tree.setHeaderLabels(["Constraint", "Nominal", "Peak", "Detail"])
+        self.tree.setToolTip("What limits the mission, from the live estimate: per face every resource it holds "
+                             "(energy, S time, Ku time, memory bandwidth, processing), nominal (no target) and at the "
+                             "peak (every track present); who weighs on it; estimated levers, to verify by Calculate")
         self.tree.setMinimumHeight(TREE_MIN_HEIGHT)
         self.tree.setColumnWidth(0, 230)
         self.tree.setColumnWidth(1, 95)
@@ -67,13 +62,6 @@ class DiagnosisPanel(QWidget):
         v.addWidget(self.tree)
         self._header = h
         self._open: Dict[str, bool] = {}               # (the branches the operator opened stay open on a refresh)
-
-    def _toggle(self, on: bool) -> None:
-        self.btn.setArrowType(Qt.DownArrow if on else Qt.RightArrow)
-        self.tree.setVisible(on)
-        # folded: only its header line (the splitter gives the view the rest); unfolded: any height again
-        self.setMaximumHeight(16777215 if on else self._header.sizeHint().height() + 4)
-        self.folded.emit(not on)
 
     def _clicked(self, item: QTreeWidgetItem, _col: int) -> None:
         sid = item.data(0, _ROLE_SID)
@@ -123,8 +111,10 @@ class DiagnosisPanel(QWidget):
             self._open[top.text(0).split("  ")[0]] = top.isExpanded()
         self.tree.clear()
         if not d:
-            self.lbl.setText("no live estimate")
+            self.lbl.setText("")
+            self.lbl.setVisible(False)
             return
+        self.lbl.setVisible(True)
         n_bad = sum(1 for r in d["rows"] if r["state"] != "OK") + sum(1 for v in d["volumes"] if v["state"] != "OK")
         self.lbl.setText(f"{d['state']}: {n_bad} constraint(s) or volume(s) in alert or failed; "
                          f"estimated (Calculate verifies); {d['not_covered']}")

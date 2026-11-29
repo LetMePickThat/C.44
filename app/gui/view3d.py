@@ -477,6 +477,73 @@ def no_confirmation_text(a: dict) -> str:
     return ("no confirmation (Ku)" + (f" beyond ~{cm:.0f} km" if cm else ": its detections cannot become tracks"))
 
 
+class InfoBox:
+    """A fixed box of text lines in a corner of a 3D view (user, 29 November 2026: the navigation shown in the view,
+    no longer in the panel): one vtkTextActor per line, each its own colour, stacked from the top-left corner on a
+    dark translucent background, placed again before every render (the window may be resized)."""
+
+    MARGIN_PX = 10
+
+    def __init__(self, plotter, size: int = 12):
+        self.base_size = size
+        self._plotter = weakref.ref(plotter)
+        self._actors: list = []
+        self._lines: List[Tuple[str, str]] = []
+        self.visible = True
+        me = weakref.ref(self)
+        plotter.renderer.AddObserver("StartEvent", lambda *_a: me() is not None and me()._place())
+
+    def _size(self) -> int:
+        p = self._plotter()
+        return max(1, round(self.base_size * getattr(p, "_ui_scale", 1.0)))
+
+    def set_lines(self, lines: Sequence[Tuple[str, str]]) -> None:
+        """The lines [(text, colour)], top to bottom; an empty list hides the box."""
+        from vtkmodules.vtkRenderingCore import vtkTextActor
+        p = self._plotter()
+        if p is None:
+            return
+        while len(self._actors) < len(lines):
+            a = vtkTextActor()
+            tp = a.GetTextProperty()
+            tp.SetShadow(False)
+            tp.SetJustificationToLeft()
+            tp.SetVerticalJustificationToTop()
+            tp.SetBackgroundColor(0.0, 0.0, 0.0)
+            tp.SetBackgroundOpacity(0.7)
+            a.PickableOff()
+            p.renderer.AddViewProp(a)
+            self._actors.append(a)
+        while len(self._actors) > len(lines):
+            p.renderer.RemoveViewProp(self._actors.pop())
+        for a, (text, colour) in zip(self._actors, lines):
+            a.SetInput(f" {text} ")
+            tp = a.GetTextProperty()
+            tp.SetColor(*(c / 255.0 for c in rgb(colour)))
+            tp.SetFontSize(self._size())
+            a.SetVisibility(self.visible)
+        self._lines = list(lines)
+        p.render()
+
+    def set_visible(self, on: bool) -> None:
+        self.visible = bool(on)
+        for a in self._actors:
+            a.SetVisibility(self.visible)
+
+    def _place(self) -> None:
+        p = self._plotter()
+        if p is None or not self._actors:
+            return
+        h = p.renderer.GetSize()[1]
+        y = h - self.MARGIN_PX
+        step = round(self._size() * 1.45)
+        for a in self._actors:
+            a.GetTextProperty().SetFontSize(self._size())
+            a.GetPositionCoordinate().SetCoordinateSystemToDisplay()
+            a.GetPositionCoordinate().SetValue(self.MARGIN_PX, y)
+            y -= step
+
+
 class LineLabels:
     """Labels of several lines, each line its own colour (user, 11 November 2026: a volume's label, what is asked in
     grey over what is achieved in green or red): one vtkTextActor per line, placed on the screen under the previous one

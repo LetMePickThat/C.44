@@ -64,6 +64,9 @@ LABEL_OK, LABEL_NOK = "#1e7d45", "#e0574f"   # its second line: the worst range 
                                                # (green darkened 12 Nov 2026, user: unreadable on the gauge's green)
 SECTOR_LABEL_FONT_SIZE = 13   # shared by _build_sectors (draws) and _label_hit (estimates the on-screen box), x UI size
 SELECTED_LINE_W = 5            # the selected volume's / face's outline width, px (5.5 E1, user 13 Nov 2026: Q5 (a))
+RIGHT_COLUMN_PAD_PX = 10      # margin on the right of the column's elements (user, 29 November 2026)
+BADGE_COLUMN_H_PX = 34       # height of the estimate badge in the right column (user, 29 November 2026)
+RIGHT_COLUMN_START_PX = 320   # the live load + Diagnosis column's width at start (user, 29 Nov 2026; then the mouse)
 DIAGNOSIS_START_PX = 230       # the live load + Diagnosis panel's height at start (5.5 A; then set with the mouse)
 FACE_OUTLINE_COLOR = "#9aa0aa"   # the zones' outlines, light on the black of space (view3d.MUTED_COLOR)
 SCN = "scn_"                     # the linked scenario's actors (pass S2)
@@ -717,21 +720,22 @@ class SceneView(QWidget):
             self.diagnosis = DiagnosisPanel()
             self.diagnosis.sector_selected.connect(self.sector_selected)
             self.diagnosis.face_selected.connect(self.face_selected)
-            bottom = QWidget()                         # (user, 13 November 2026: the split between the view and the
-            bot_v = QVBoxLayout(bottom)                # information under it, above the live load and its badge)
-            bot_v.setContentsMargins(0, 0, 0, 0)
-            bot_v.setSpacing(0)
-            bot_v.addWidget(self._build_load_bar())
-            bot_v.addWidget(self.diagnosis, 1)
-            self.diagnosis.folded.connect(lambda f, b_=bottom: b_.setMaximumHeight(
-                b_.sizeHint().height() if f else 16777215))
-            split = QSplitter(Qt.Vertical)
+            # (user, 29 November 2026) the live load and the diagnosis in a column on the right of the view, stacked:
+            # the badge and the state of the allocation, then each face, then the diagnosis of the constraints; only
+            # the playback stays under the view
+            right = QWidget()
+            col_v = QVBoxLayout(right)
+            col_v.setContentsMargins(4, 0, RIGHT_COLUMN_PAD_PX, 0)   # (user: off the window's edge)
+            col_v.setSpacing(4)
+            col_v.addWidget(self._build_load_bar(vertical=True))
+            col_v.addWidget(self.diagnosis, 1)          # (always open: user, 29 November 2026)
+            split = QSplitter(Qt.Horizontal)
             split.addWidget(top)
-            split.addWidget(bottom)
+            split.addWidget(right)
             split.setChildrenCollapsible(False)
-            split.setStretchFactor(0, 1)               # (a taller window grows the view, not the panel)
+            split.setStretchFactor(0, 1)               # (a wider window grows the view, not the column)
             split.setStretchFactor(1, 0)
-            split.setSizes([10000, DIAGNOSIS_START_PX])
+            split.setSizes([10000, RIGHT_COLUMN_START_PX])
             v.addWidget(split)
         else:
             v.addWidget(self._build_load_bar())
@@ -746,6 +750,10 @@ class SceneView(QWidget):
         self.sky = v3.space_background(self.plotter)   # the black of space, the stars under the scene
         self.plotter._managed_keys = set(self.plotter.actors) - keys   # (actors shown by their own rules)
         add_static_scene(self.plotter)
+        # (user, 29 November 2026) the navigation of the instant in a box of the view, no longer in the panel
+        self._info_lines: list = []
+        self._info = v3.InfoBox(self.plotter)
+        self._sim_info = None
         # before the label drag: its release observer goes on the style
         v3.install_rotation(self.plotter, axis=self._turn_axis)
         set_default_camera(self.plotter)
@@ -871,7 +879,7 @@ class SceneView(QWidget):
         bar.setVisible(False)
         return bar
 
-    def _build_load_bar(self) -> QWidget:
+    def _build_load_bar(self, vertical: bool = False) -> QWidget:
         """The live load (pass R2, user 10 November 2026): the final allocation rule on the fast estimate at the
         instant shown; one column per face, one bar per resource (energy: 100 % = the face reference
         power.face_elec_mw, the part beyond drawn again in a darker red over the bar; S time, Ku time: share of the
@@ -879,8 +887,14 @@ class SceneView(QWidget):
         (overlap of the cones), on the energy bar of a face lending power, the part it lends (between its use and
         100 %)."""
         bar = QWidget()
-        h = QHBoxLayout(bar)
-        h.setContentsMargins(4, 0, 4, 2)
+        if vertical:                                   # (the right column: the badge and the state, then the faces)
+            outer = QVBoxLayout(bar)
+            outer.setContentsMargins(0, 0, 0, 0)
+            h = QHBoxLayout()
+            outer.addLayout(h)
+        else:
+            h = QHBoxLayout(bar)
+            h.setContentsMargins(4, 0, 4, 2)
         lb = QLabel("Live load:")
         lb.setToolTip("The final allocation rule at the instant shown (fast estimate, recalibrated by the last exact "
                       "run of each volume when there is one). Energy: 100 % = the face reference (ship pool / 4); "
@@ -890,16 +904,35 @@ class SceneView(QWidget):
         h.addWidget(lb)
         self._load_badge = uc.source_badge("estimate")          # U3: estimate, recalibrated or still computing
         self._load_badge.mousePressEvent = self._on_badge_clicked   # (held estimate: a click reruns it)
-        h.addWidget(self._load_badge)
+        if vertical:                                   # (its own line, as wide as the column, the text wrapped: the
+            b = self._load_badge                       # faces are under it, a longer text no longer moves them)
+            b.setMinimumWidth(0)
+            b.setMaximumWidth(16777215)
+            b.setWordWrap(True)
+            b.setMinimumHeight(BADGE_COLUMN_H_PX)
+            b.setProperty("elide_w", 1 << 20)
+            uc.set_source(b, "estimate")
+            outer.addWidget(b)
+        else:
+            h.addWidget(self._load_badge)
         self._load_cols = {}
+        if vertical:
+            h.addStretch(1)
+            self._load_status = QLabel("")
+            self._load_status.setWordWrap(True)
+            outer.addWidget(self._load_status)
         for k in range(4):
             col = FaceLoadColumn(k)
             col.on_click = lambda k_: self.face_selected.emit(int(k_))
-            h.addWidget(col, 1)
+            if vertical:
+                outer.addWidget(col)
+            else:
+                h.addWidget(col, 1)
             self._load_cols[k] = col
-        self._load_status = QLabel("")
-        self._load_status.setMinimumWidth(110)
-        h.addWidget(self._load_status)
+        if not vertical:
+            self._load_status = QLabel("")
+            self._load_status.setMinimumWidth(110)
+            h.addWidget(self._load_status)
         self._mission_global: dict = {}
         self._calib: dict = {}
         self._achieved: dict = {}                      # sid -> {"worst_km", "rr_s", "ok"} (the labels' 2nd line)
@@ -1402,6 +1435,8 @@ class SceneView(QWidget):
                 # the view alone (user, 10 November 2026: no Info, no options column of the editor in the RMP)
                 self._sim.side_panel.setParent(None)
                 self._sim.side_panel.hide()
+                self._sim_info = v3.InfoBox(self._sim.plotter)
+                self._sim_info.set_lines(self._info_lines)
                 self._stack.addWidget(self._sim)
             self._stack.setCurrentIndex(1)
             self._sync_global_options()
@@ -1687,6 +1722,14 @@ class SceneView(QWidget):
     def add_panel_row(self, w: QWidget) -> None:
         """A line of the owner's at the top of the panel (e.g. the results' "Colour by"); before view_panel()."""
         self._panel_rows.append(w)
+
+    def set_info_lines(self, lines) -> None:
+        """The box of text in the top-left corner of both views (the sphere and the global view): lines
+        [(text, colour)], top to bottom (the navigation of the instant shown, gui/prep_tab)."""
+        self._info_lines = list(lines)
+        self._info.set_lines(self._info_lines)
+        if self._sim_info is not None:
+            self._sim_info.set_lines(self._info_lines)
 
     def view_panel(self) -> QGroupBox:
         """The view's options, as the Scenario Editor's (gui/view3d.py): Recenter view, UI size, the switches in

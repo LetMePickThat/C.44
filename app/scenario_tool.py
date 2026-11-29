@@ -43,7 +43,10 @@ def main() -> int:
     app._wheel = uc.wheel_scrolls_page(app)   # the wheel scrolls the page, never changes a value (user, 10 Nov 2026)
     win = ScenarioWindow(sys.argv[1] if len(sys.argv) > 1 else None)
     win.show_default()                     # maximised on its screen
-    return app.exec_()
+    rc = app.exec_()
+    from gui import controls as _uc
+    _uc.exit_now(rc)          # (no waiting for a calculation still running: user, 29 November 2026)
+    return rc
 
 
 if __name__ == "__main__":

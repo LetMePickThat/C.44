@@ -18,11 +18,11 @@ from datetime import datetime, timezone
 from typing import Dict, List, Optional
 
 import numpy as np
-from PyQt5.QtCore import QThread, Qt, QTimer, pyqtSignal
+from PyQt5.QtCore import QEvent, QPoint, QSettings, QThread, Qt, QTimer, pyqtSignal
 from PyQt5.QtGui import QColor, QKeySequence
 from PyQt5.QtWidgets import (
     QLineEdit,
-    QApplication,
+    QApplication, QDialog, QDialogButtonBox,
     QAbstractItemView, QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QFormLayout, QGroupBox, QHBoxLayout, QHeaderView,
     QLabel, QListWidget, QListWidgetItem, QMenu, QMessageBox, QProgressBar, QPushButton, QScrollArea,
     QShortcut, QSlider, QSpinBox, QToolButton,
@@ -100,6 +100,82 @@ class RedundancyWorker(QThread):
 
 
 PANEL_VIEW_MIN_W = 700                 # px left at least to the 3D view when the panel must scroll sideways
+
+
+def _settings() -> QSettings:
+    """Per-user settings of the interface (window places; outside the repository)."""
+    return QSettings("C44", "Radar Mission Preparation")
+
+
+NAV_TEXT = "#e6e6e6"                 # the navigation box of the 3D view: text
+NAV_MUTED = "#a0a0a0"                # and its secondary lines
+
+
+class SectorDialog(QDialog):
+    """The parameters of the selected watch volume in a window of their own (user, 29 November 2026: the "Selected
+    sector" frame of the panel removed). Non-modal and live: every field applies at once, as in the former frame; one
+    window whose content follows the selected volume. Opened by a click in the list of the volumes, by "+" and by
+    Duplicate; a selection made elsewhere updates it when it is open. Its position and size are remembered."""
+    SETTINGS_KEY = "prep/sector_dialog_geometry"
+
+    def __init__(self, form: QWidget, parent: QWidget, title: str = "Volume", key: Optional[str] = None):
+        super().__init__(parent, Qt.Window)
+        self.setModal(False)
+        self.setWindowTitle(title)
+        if key is not None:
+            self.SETTINGS_KEY = key                  # (the same window for the mission settings, its own place)
+        # (user, 29 November 2026) no frame and no scrolling: the window is as tall as its content, whatever the shape,
+        # frame and tracking brackets of the volume; its width stays free
+        self._form = form
+        buttons = QDialogButtonBox(QDialogButtonBox.Close)
+        buttons.rejected.connect(self.close)
+        v = QVBoxLayout(self)
+        v.addWidget(form)
+        v.addWidget(buttons)
+        form.installEventFilter(self)
+        self.resize(self.sizeHint())
+        self._placed = False
+
+    def fit_height(self) -> None:
+        """The height of the content (the width the operator chose kept)."""
+        self._form.layout().activate()
+        self.layout().activate()
+        self.setMinimumHeight(self.sizeHint().height())
+        self.resize(max(self.width(), self.minimumSizeHint().width()), self.sizeHint().height())
+
+    def eventFilter(self, obj, event) -> bool:
+        if obj is self._form and event.type() == QEvent.LayoutRequest:
+            QTimer.singleShot(0, self.fit_height)          # a group shown or hidden, a bracket added or removed
+        return super().eventFilter(obj, event)
+
+    def open_beside(self, anchor: QWidget) -> None:
+        """Show (or raise) the window: at its remembered place, else beside the anchor (the left panel)."""
+        if not self._placed:
+            geo_ = _settings().value(self.SETTINGS_KEY)
+            if geo_ is None or not self.restoreGeometry(geo_):
+                self.move(anchor.mapToGlobal(QPoint(anchor.width() + 8, 0)))
+            self._placed = True
+        self.show()
+        self.fit_height()
+        self.raise_()
+        self.activateWindow()
+
+    def _remember(self) -> None:
+        _settings().setValue(self.SETTINGS_KEY, self.saveGeometry())
+
+    def hideEvent(self, event) -> None:
+        self._remember()
+        super().hideEvent(event)
+
+    def moveEvent(self, event) -> None:
+        if self.isVisible():
+            self._remember()
+        super().moveEvent(event)
+
+    def resizeEvent(self, event) -> None:
+        if self.isVisible():
+            self._remember()
+        super().resizeEvent(event)
 
 
 class PrepTab(QWidget):
@@ -180,14 +256,34 @@ class PrepTab(QWidget):
         self.lbl_locked.setVisible(False)
         v.addWidget(self.lbl_locked)
         v.addWidget(self.view.view_panel())         # the view's options, as the Scenario Editor's (pass V2)
-        v.addWidget(self._build_global_group())
-        v.addWidget(self._build_mission_settings_group())
+        # (user, 29 November 2026) the scan zone and the mission settings in their own window, File > Mission Settings
+        ms = QWidget()
+        ms_v = QVBoxLayout(ms)
+        ms_v.setContentsMargins(0, 0, 0, 0)
+        zone = self._build_global_group()
+        ms_v.addWidget(zone)
+        rest = self._build_mission_settings_group()
+        # (user, 29 November 2026) one form for every field: the same label column and the same field width
+        f1, f2 = zone.layout(), rest.layout()
+        while f2.rowCount():
+            r = f2.takeRow(0)
+            lab = r.labelItem.widget() if r.labelItem is not None else None
+            fld = r.fieldItem.widget() if r.fieldItem is not None else None
+            if lab is not None:
+                f1.addRow(lab, fld)
+            else:
+                f1.addRow(fld)
+        f1.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
+        rest.deleteLater()
+        self.settings_dialog = SectorDialog(ms, self, title="Mission settings", key="prep/mission_settings_geometry")
         scn_box = self._build_scenario_group()       # (user, 11 November 2026: hidden, a duplicate of the playback
         scn_box.setVisible(False)                     # bar under the view; its controls still hold the instant,
         v.addWidget(scn_box)                          # Remove is in the File menu, its alerts in the Alerts list)
-        v.addWidget(self._build_nav_group())
+        self._build_nav_group()      # (user, 29 November 2026: shown in a box of the 3D view, not in the panel)
         v.addWidget(self._build_sector_list_group())
-        v.addWidget(self._build_sector_form_group())
+        # (user, 29 November 2026) the parameters of the selected volume in their own window, not in the panel
+        self.sector_dialog = SectorDialog(self._build_sector_form_group(), self)
+        self._panel = panel
         # (user, 11 November 2026: the per-face budget removed, a duplicate of the live load under the view)
         v.addWidget(self._build_alerts_group())
         self._build_actions()
@@ -218,10 +314,11 @@ class PrepTab(QWidget):
         for w in self._edit_widgets:
             w.setEnabled(not locked)
 
-    def _build_global_group(self) -> QGroupBox:
-        box = QGroupBox("Global scan zone")
+    def _build_global_group(self) -> QWidget:
+        box = QWidget()                     # (user, 29 November 2026: no frame nor title in the Mission settings window)
         self._edit_widgets: List[QWidget] = [box]
         form = QFormLayout(box)
+        form.setContentsMargins(0, 0, 0, 0)
         self.sb_eps_min = self._spin(-90, 90, 1, self.mission["global"].get("eps_min_deg", md.GLOBAL_DEFAULTS["eps_min_deg"]))
         self.sb_eps_max = self._spin(-90, 90, 1, self.mission["global"].get("eps_max_deg", md.GLOBAL_DEFAULTS["eps_max_deg"]))
         self.sb_elec = self._spin(0.0, md.FACE_FEEDER_MAX_MW, 0.1, self._cap_value())
@@ -235,11 +332,12 @@ class PrepTab(QWidget):
             sb.valueChanged.connect(self._on_global_changed)
         return box
 
-    def _build_mission_settings_group(self) -> QGroupBox:
+    def _build_mission_settings_group(self) -> QWidget:
         """Step 5.1: mission settings (interim interface: a full HMI replaces it in the global-simulation phase)."""
-        box = QGroupBox("Mission settings")
+        box = QWidget()                     # (user, 29 November 2026: no frame nor title in the Mission settings window)
         self._edit_widgets.append(box)
         form = QFormLayout(box)
+        form.setContentsMargins(0, 0, 0, 0)
         self.sb_p_min = self._spin(0.5, 0.9999, 0.01, MISSION_DEFAULTS["confirm_p_min"])
         self.sb_p_min.setDecimals(4)
         self.sb_p_min.setToolTip("Probability of confirming a true target (a volume may set its own)")
@@ -308,21 +406,14 @@ class PrepTab(QWidget):
         """Navigation of the mission (step 3.0, core/frames.py), read only (user, 12 November 2026: the navigation
         comes from the flight plan, the Scenario Editor's; no hand-typed navigation any more): the mission's instant
         of the linked scenario, or the navigation of the mission file (test missions), or none."""
-        box = QGroupBox("Navigation (attitude and orbit)")
-        self._edit_widgets.append(box)
-        outer = QVBoxLayout(box)
-        outer.setContentsMargins(6, 6, 6, 6)
+        # (user, 29 November 2026) no group in the panel any more: the text goes to a box in the top-left corner of the
+        # 3D view (SceneView.set_info_lines); the two labels stay as the holders of the text, never shown
         self.lbl_nav_summary = QLabel("")
-        self.lbl_nav_summary.setWordWrap(True)
         self.lbl_nav_summary.setTextFormat(Qt.RichText)
-        outer.addWidget(self.lbl_nav_summary)
         self.lbl_nav = QLabel("")
-        self.lbl_nav.setWordWrap(True)
-        self.lbl_nav.setStyleSheet("color: gray; font-size: 11px;")
-        outer.addWidget(self.lbl_nav)
+        self._nav_note: tuple = ("", "")                 # the navigation's status line (text, colour) under the summary
         self._load_nav_form()
         self._show_link()
-        return box
 
     # ------------------------------------------------------------------ a scenario as a use case (pass S1)
     def _build_scenario_group(self) -> QGroupBox:
@@ -628,9 +719,9 @@ class PrepTab(QWidget):
         errs = frames.validate_nav(self.mission["global"].get("nav"))
         if errs:
             self.lbl_nav.setText("; ".join(errs))
-            self.lbl_nav.setStyleSheet(f"color: {ALERT_COLOR}; font-size: 11px;")
-            self.lbl_nav.setVisible(True)
+            self._nav_note = ("; ".join(errs), ALERT_COLOR)
             self.view.set_navigation(None)
+            self._nav_summary()
             return
         n = frames.parse_nav(self.mission["global"].get("nav"))
         text = "No navigation: identity attitude, no orbit." if self.mission["global"].get("nav") is None else ""
@@ -638,9 +729,8 @@ class PrepTab(QWidget):
             text = (f"Altitude {np.linalg.norm(n.r) - n.body_radius_km:.1f} km above the {n.body}; "
                     f"limb {n.limb_depression_deg(0.0):.2f} deg below the local horizontal.")
         self.lbl_nav.setText(text)
-        self.lbl_nav.setStyleSheet("color: gray; font-size: 11px;")
-        self.lbl_nav.setVisible(getattr(self, "_link", None) is None)   # (a flight plan: the summary says it, at t)
-        self.view.set_navigation(n.r_si, n.body)
+        self._nav_note = (text, NAV_MUTED) if getattr(self, "_link", None) is None else ("", "")   # (a flight plan:
+        self.view.set_navigation(n.r_si, n.body)                                                  # the summary says it)
         self._nav_summary()
 
     def _on_instant_shown(self, t: float, g: dict) -> None:
@@ -662,34 +752,39 @@ class PrepTab(QWidget):
                if isinstance(self.mission.get(slink.LINK_KEY), dict) else 0.0)
         if shown is not None:
             msg = shown[1]
+        out: list = []                                   # the box of the 3D view: [(text, colour)]
         if link is None and not msg:
-            self.lbl_nav_summary.setText("No flight plan: volumes in the ship frame only. The other frames need a "
-                                         "scenario (Scenario Editor, File menu) or a navigation in the mission file.")
-            return
-        if link is not None:
-            t = shown[0] if shown is not None else t_m
-            lines = [f"<b>Instant shown t = {t:.1f} s</b> ({link.utc(t)})"]
+            out = [("Navigation: no flight plan, volumes in the ship frame only", NAV_TEXT),
+                   ("(the other frames need a scenario, File menu, or a navigation in the mission file)", NAV_MUTED)]
         else:
-            lines = ["<b>Navigation of the mission file</b>" + (f" ({msg['label']})" if msg.get("label") else "")
-                     + (f", {msg['epoch']}" if msg.get("epoch") else "")]
-        if not msg or frames.validate_nav([msg]):
-            lines.append("<span style='color:%s'>no navigation at this instant</span>" % ALERT_COLOR)
-        else:
-            n = frames.Nav(msg)
-            if n.has_orbit:
-                lines.append(f"{n.body.capitalize()}: altitude {np.linalg.norm(n.r) - n.body_radius_km:,.0f} km, "
-                             f"speed {np.linalg.norm(n.v):.3f} km/s")
-            ref = self._att_ref(msg)
-            a = self._ref_axes(ref, n)
-            if a is not None:
-                y, p_, r_ = (round(x, 1) + 0.0 for x in self._euler_of(a.T @ n.r_si))   # (no "-0.0")
-                lines.append(f"attitude ({ref}): yaw {y:.1f}, pitch {p_:.1f}, roll {r_:.1f} deg")
-        if link is not None:
-            same = shown is None or abs(shown[0] - t_m) < 0.05
-            lines.append(f"<span style='color:{'gray' if same else ALERT_COLOR}'>Exact calculation at the mission "
-                         f"instant t = {t_m:g} s" + ("" if same else ": ‘Use this instant’ to compute "
-                                                     "the instant shown") + "</span>")
-        self.lbl_nav_summary.setText("<br>".join(lines))
+            if link is not None:
+                t = shown[0] if shown is not None else t_m
+                out.append((f"Instant shown t = {t:.1f} s ({link.utc(t)})", NAV_TEXT))
+            else:
+                out.append(("Navigation of the mission file" + (f" ({msg['label']})" if msg.get("label") else "")
+                            + (f", {msg['epoch']}" if msg.get("epoch") else ""), NAV_TEXT))
+            if not msg or frames.validate_nav([msg]):
+                out.append(("no navigation at this instant", ALERT_COLOR))
+            else:
+                n = frames.Nav(msg)
+                if n.has_orbit:
+                    out.append((f"{n.body.capitalize()}: altitude {np.linalg.norm(n.r) - n.body_radius_km:,.0f} km, "
+                                f"speed {np.linalg.norm(n.v):.3f} km/s", NAV_TEXT))
+                ref = self._att_ref(msg)
+                a = self._ref_axes(ref, n)
+                if a is not None:
+                    y, p_, r_ = (round(x, 1) + 0.0 for x in self._euler_of(a.T @ n.r_si))   # (no "-0.0")
+                    out.append((f"attitude ({ref}): yaw {y:.1f}, pitch {p_:.1f}, roll {r_:.1f} deg", NAV_TEXT))
+            if link is not None:
+                same = shown is None or abs(shown[0] - t_m) < 0.05
+                out.append((f"Exact calculation at the mission instant t = {t_m:g} s"
+                            + ("" if same else ": 'Use this instant' to compute the instant shown"),
+                            NAV_MUTED if same else ALERT_COLOR))
+        note = getattr(self, "_nav_note", ("", ""))
+        if note[0] and (link is not None or msg):            # (no navigation at all: the first lines say it)
+            out.append(note)
+        self.lbl_nav_summary.setText("<br>".join(t for t, _c in out))
+        self.view.set_info_lines(out)
 
     def _ship_sector(self, sec: dict) -> Optional[dict]:
         """The sector in the ship frame for the 3D view, the gauges and the alerts (None if its frame is invalid)."""
@@ -707,6 +802,7 @@ class PrepTab(QWidget):
         self.list_sectors = QListWidget()
         self.list_sectors.setSelectionMode(QAbstractItemView.SingleSelection)
         self.list_sectors.currentRowChanged.connect(self._on_select_sector)
+        self.list_sectors.itemClicked.connect(lambda _item: self._open_sector_dialog())
         self.list_sectors.itemChanged.connect(self._on_sector_check_changed)
         self.list_sectors.setToolTip("Tick / untick a sector to show / hide its volume in the 3D view; right-click: "
                                      "duplicate or delete it (Del key)")
@@ -747,8 +843,17 @@ class PrepTab(QWidget):
         if not self.locked:
             self._delete_sector()
 
-    def _build_sector_form_group(self) -> QGroupBox:
-        box = QGroupBox("Selected sector")
+    def open_mission_settings(self) -> None:
+        """File > Mission Settings: the global scan zone and the mission settings (user, 29 November 2026)."""
+        self.settings_dialog.open_beside(self._panel)
+
+    def _open_sector_dialog(self) -> None:
+        """The window of the selected volume (a click in the list, "+", Duplicate)."""
+        if self._cur_index >= 0:
+            self.sector_dialog.open_beside(self._panel)
+
+    def _build_sector_form_group(self) -> QWidget:
+        box = QWidget()                                  # (no frame: the window is the volume's own)
         self._edit_widgets.append(box)
         v = QVBoxLayout(box)
         top = QFormLayout()
@@ -977,7 +1082,7 @@ class PrepTab(QWidget):
         self.table_at.verticalHeader().setVisible(False)
         self.table_at.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.table_at.setSelectionMode(QAbstractItemView.SingleSelection)
-        self.table_at.setMaximumHeight(160)
+        self.table_at.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)   # (as tall as its rows: no scrolling)
         self.table_at.itemChanged.connect(self._on_at_item_changed)
         v.addWidget(self.table_at)
         row = QHBoxLayout()
@@ -1088,6 +1193,7 @@ class PrepTab(QWidget):
         self._cur_index = len(self.mission["sectors"]) - 1
         self._reload_sector_list()
         self._schedule_refresh()
+        self._open_sector_dialog()
 
     def _duplicate_sector(self) -> None:
         if self._cur_index < 0:
@@ -1097,6 +1203,7 @@ class PrepTab(QWidget):
         self._cur_index += 1
         self._reload_sector_list()
         self._schedule_refresh()
+        self._open_sector_dialog()
 
     def _delete_sector(self) -> None:
         if self._cur_index < 0:
@@ -1181,7 +1288,10 @@ class PrepTab(QWidget):
                 w.setEnabled(enabled)
             self._fill_at_table(sec)
             if not sec:
+                self.sector_dialog.setWindowTitle("Volume")
+                self.sector_dialog.hide()
                 return
+            self.sector_dialog.setWindowTitle(f"Volume {sec.get('id', '')}")
             self.ed_id.setText(sec.get("id", ""))
             shape = sec.get("shape", "box")
             self.cb_shape.setCurrentText(shape)
@@ -1279,6 +1389,19 @@ class PrepTab(QWidget):
                 self.table_at.setItem(r, c, item)
         self.table_at.blockSignals(False)
         self.btn_at_del.setEnabled(bool(brackets))
+        self._fit_at_table()
+
+    def _fit_at_table(self) -> None:
+        """The tracking table exactly as tall as its header and rows (user, 29 November 2026: no scrolling in the
+        volume's window, which grows with it)."""
+        t = self.table_at
+        h = t.horizontalHeader().height() + 2 * t.frameWidth()
+        h += sum(t.rowHeight(r) for r in range(t.rowCount()))
+        if t.horizontalScrollBar().isVisible():
+            h += t.horizontalScrollBar().height()
+        t.setFixedHeight(h)
+        if getattr(self, "sector_dialog", None) is not None:
+            QTimer.singleShot(0, self.sector_dialog.fit_height)
 
     def _on_at_item_changed(self, item: QTableWidgetItem) -> None:
         if self._updating_form or self._cur_index < 0:
@@ -1328,6 +1451,7 @@ class PrepTab(QWidget):
             return
         self.mission["sectors"][self._cur_index]["id"] = text
         self._decorate_item(self.list_sectors.item(self._cur_index), self.mission["sectors"][self._cur_index])
+        self.sector_dialog.setWindowTitle(f"Volume {text}")
         self._schedule_refresh()
 
     def _on_shape_changed(self, shape: str) -> None:
@@ -1972,6 +2096,7 @@ class PrepTab(QWidget):
                 ("Save", self.save, "SP_DialogSaveButton", False),
                 ("Save as...", self.save_as, "SP_DialogSaveButton", False),
                 ("---", None, None, False),
+                ("Mission Settings...", self.open_mission_settings, "SP_FileDialogDetailedView", False),
                 ("Radar configuration::Import...", self.import_radar_config, "SP_DialogOpenButton", True),
                 ("Radar configuration::Export...", self.export_radar_config, "SP_DialogSaveButton", False)]
         # (user, 12 November 2026: "Flight plan from a scenario", "Remove the flight plan" and "Export mission as
