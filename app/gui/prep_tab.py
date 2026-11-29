@@ -41,6 +41,7 @@ from core import repoint
 from core import tracking as trk
 from core import trackmodel as tm
 from gui import controls as uc
+from gui import kept_results
 from gui import scenario_link as slink
 from sim import attitude as att
 from gui.scene_view import SceneView, SectorDraw
@@ -460,27 +461,35 @@ class PrepTab(QWidget):
                 self._link_problem = str(exc)
             return None
 
-    def store_result(self, mission_used: dict, result: dict) -> None:
-        """One file (user, 11 November 2026): the last exact result kept in the mission, with the signature of the
-        mission it was computed for (reopened with the mission while it still fits)."""
+    def store_result(self, mission_used: dict, result: dict) -> int:
+        """One file (user, 11 November 2026): the exact result kept in the mission, with the signature of the mission
+        it was computed for; every calculation is kept (5.7 F1, gui/kept_results: M1 replace at the same instant of
+        the same mission, else add; no cap). Returns its index in the kept list."""
         link = mission_used.get(slink.LINK_KEY) if isinstance(mission_used.get(slink.LINK_KEY), dict) else {}
         # the mission computed (its flight plan left out: the mission's own copy), so that a result kept after edits is
         # still shown on the volumes it was computed for (user, 13 November 2026: results stale, no lock)
         used = {k: v for k, v in mission_used.items() if k not in slink.DERIVED_KEYS + (slink.FLIGHT_PLAN_KEY,)}
-        self.mission[slink.RESULTS_KEY] = {"exact": result, "computed": result.get("_computed_local", ""),
-                                          "t_s": link.get("t_s"),
-                                          "mission_sig": slink.mission_signature(mission_used),
-                                          "mission": copy.deepcopy(used)}
+        entry = {"exact": result, "computed": result.get("_computed_local", ""), "t_s": link.get("t_s"),
+                 "mission_sig": slink.mission_signature(mission_used), "mission": copy.deepcopy(used)}
+        self.mission[slink.RESULTS_KEY] = kept_results.add(self.mission.get(slink.RESULTS_KEY), entry)
         self._update_title()
+        return kept_results.last_index(self.mission[slink.RESULTS_KEY])
 
-    def stored_result(self) -> Optional[dict]:
-        """The last exact result kept in the mission ({"exact", "computed", "mission_sig", "mission"}), None if none."""
-        r = self.mission.get(slink.RESULTS_KEY)
-        return r if isinstance(r, dict) and isinstance(r.get("exact"), dict) else None
+    def stored_results(self) -> List[dict]:
+        """Every exact calculation kept in the mission, oldest first (5.7 F1)."""
+        return kept_results.entries(self.mission.get(slink.RESULTS_KEY))
 
-    def stored_result_fits(self) -> bool:
-        r = self.mission.get(slink.RESULTS_KEY)
-        return isinstance(r, dict) and r.get("mission_sig") == slink.mission_signature(self.mission)
+    def stored_result(self, index: Optional[int] = None) -> Optional[dict]:
+        """A kept exact calculation ({"exact", "computed", "t_s", "mission_sig", "mission"}): the one at index, by
+        default the last made (M4); None if none."""
+        kept = self.stored_results()
+        if not kept:
+            return None
+        i = len(kept) - 1 if index is None else index
+        return kept[i] if 0 <= i < len(kept) else None
+
+    def stored_result_fits(self, index: Optional[int] = None) -> bool:
+        return kept_results.fits(self.stored_result(index), slink.mission_signature(self.mission))
 
     def _open_embedded(self, sc: dict) -> Optional[slink.ScenarioLink]:
         """The flight plan copied in the mission: its run from the cache, computed first when missing (a progress

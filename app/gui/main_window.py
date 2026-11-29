@@ -90,9 +90,10 @@ class MainWindow(QMainWindow):
         self.prep = PrepTab(mission if mission is not None else md.empty_mission(), self.grid)
         self.prep.run_requested.connect(self._run)
         self.prep.profile_requested.connect(self._run_profile)
-        self.prep.results_reopened.connect(self._reopen_results)
+        self.prep.results_reopened.connect(lambda: self._reopen_results())
         self.prep.results_reopened.connect(lambda: self.profile.forget())     # (another mission: its own profile)
         self.prep.title_changed.connect(lambda _n: self._check_outdated())
+        self.prep.title_changed.connect(lambda _n: self._refresh_kept())   # (5.7 F1: stale marks follow the edits)
         self.prep.title_changed.connect(lambda name: self.setWindowTitle(f"{TITLE_V} - {name}"))
 
         # B14: the header (menu, modes, main action), the working area of each mode, the status bar
@@ -122,6 +123,7 @@ class MainWindow(QMainWindow):
         self.prep.attach_selection(self.selection)
         self.profile.attach_selection(self.selection)
         self.profile.instant_picked.connect(self._on_profile_instant)
+        self.profile.exact_picked.connect(self._show_kept)                 # 5.7 F1: a mark of an exact calculation
         self.profile.stored.connect(self.prep._update_title)
         self._add_mode("Profile", self.profile, [], None)
         self.modes.setTabsClosable(True)
@@ -323,15 +325,18 @@ class MainWindow(QMainWindow):
         QMessageBox.critical(self, "Calculation", message)
 
     # ------------------------------------------------------------------ results tab
-    def _reopen_results(self) -> None:
-        """One file: a mission opened with a stored exact result: its Results tab reopened (not shown), on the mission
-        it was computed for, said outdated when the mission was edited since (user, 13 November 2026: kept, marked
-        stale); a former Results tab closed."""
+    def _reopen_results(self, index: Optional[int] = None, show: bool = False) -> None:
+        """One file: a mission opened with stored exact results: its Results tab reopened (not shown) on the last
+        calculation made (5.7 F1, M4), or on the one at index; on the mission it was computed for, said outdated when
+        the mission was edited since (user, 13 November 2026: kept, marked stale); a former Results tab closed."""
         if self.results is not None:
             self._close_results(force=True)
-        stored = self.prep.stored_result()
+        stored = self.prep.stored_result(index)
+        self._refresh_kept()
         if stored is None:
             return
+        if index is None:
+            index = len(self.prep.stored_results()) - 1
         from gui import scenario_link as slink
         if self.prep.stored_result_fits() or not isinstance(stored.get("mission"), dict):
             used = slink.for_calculation(self.prep.mission)
@@ -339,7 +344,25 @@ class MainWindow(QMainWindow):
             used = dict(stored["mission"])
             if slink.FLIGHT_PLAN_KEY in self.prep.mission:
                 used[slink.FLIGHT_PLAN_KEY] = self.prep.mission[slink.FLIGHT_PLAN_KEY]
-        self._open_results(used, stored["exact"], reopened=True)
+        self._open_results(used, stored["exact"], reopened=True, kept_index=index)
+        if show and self.results is not None:
+            self.modes.setCurrentIndex(self._modes.index(next(m for m in self._modes if m["widget"] is self.results)))
+
+    def _show_kept(self, index: int) -> None:
+        """5.7 F1: another kept exact calculation (selector of the Results tab, mark of the Profile) shown."""
+        self._reopen_results(int(index), show=True)
+
+    def _refresh_kept(self) -> None:
+        """5.7 F1: the kept calculations in the Results selector and as marks on the Profile timeline."""
+        from gui import kept_results
+        from gui import scenario_link as slink
+        section = self.prep.mission.get(slink.RESULTS_KEY)
+        sig = slink.mission_signature(self.prep.mission)
+        if getattr(self, "profile", None) is not None:            # (signals may come before the Profile exists)
+            self.profile.set_exact_marks(kept_results.markers(section, sig))
+        if self.results is not None and getattr(self.results, "kept_index", None) is not None:
+            self.results.set_kept([kept_results.label(e, sig) for e in kept_results.entries(section)],
+                                  self.results.kept_index)
 
     def _check_outdated(self) -> None:
         """The Results tab said outdated while the mission differs from the one it was computed for (user, 13 November
@@ -349,17 +372,20 @@ class MainWindow(QMainWindow):
             sig = getattr(self.results, "mission_sig", None)
             self.results.set_outdated(sig is not None and sig != slink.mission_signature(self.prep.mission))
 
-    def _open_results(self, mission: dict, result: dict, reopened: bool = False) -> None:
+    def _open_results(self, mission: dict, result: dict, reopened: bool = False,
+                      kept_index: Optional[int] = None) -> None:
         from datetime import datetime
         result.setdefault("_computed_local", datetime.now().strftime("%d %b %H:%M"))   # U3: the badge's time
         result.setdefault("_model_version", rm.MODEL_VERSION)         # (user, 13 November 2026: kept with the result)
         if not reopened and not result.get("cancelled"):
-            self.prep.store_result(mission, result)    # one file: kept in the mission (saved with it; a partial one not)
+            kept_index = self.prep.store_result(mission, result)   # one file: kept in the mission (a partial one not)
         if self.results is not None:
             self._close_results(force=True)
         self.results = ResultsTab(mission, result, self.grid)
         self.results.attach_selection(self.selection)
         self.results.reopened = reopened
+        self.results.kept_index = kept_index                         # 5.7 F1: its place among the kept calculations
+        self.results.kept_picked.connect(self._show_kept)
         from gui import scenario_link as slink
         self.results.mission_sig = slink.mission_signature(mission)    # (what _check_outdated compares)
         self.results.exported = not result.get("cancelled")   # (kept in the mission: closing it loses nothing)
@@ -371,6 +397,7 @@ class MainWindow(QMainWindow):
         title = "Results" + (" (partial)" if self.results.partial else "")
         index = self._add_mode(title, self.results, [], None)
         self._check_outdated()
+        self._refresh_kept()
         if not reopened:                        # (user, 13 November 2026: no lock, an edit marks the result stale)
             self.modes.setCurrentIndex(index)
 

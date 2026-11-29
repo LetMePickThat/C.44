@@ -15,7 +15,7 @@ from __future__ import annotations
 import csv
 import json
 import os
-from typing import Optional, Tuple
+from typing import List, Optional, Tuple
 
 from PyQt5.QtCore import QThread, Qt, pyqtSignal
 from PyQt5.QtGui import QColor
@@ -117,6 +117,8 @@ def _lerp_color(c0: str, c1: str, t: float) -> str:
 
 
 class ResultsTab(QWidget):
+    kept_picked = pyqtSignal(int)              # 5.7 F1: another kept exact calculation chosen in the selector
+
     def __init__(self, mission: dict, result: dict, grid: geo.SphereGrid, parent=None):
         super().__init__(parent)
         self.mission = mission
@@ -191,6 +193,14 @@ class ResultsTab(QWidget):
                                      tip="Exact calculation of the mission at this instant (the live load under the "
                                          "view stays an estimate)")   # U3 (user, 11 November 2026)
         v.addWidget(self.badge)
+        self.cb_kept = QComboBox()                 # 5.7 F1: every exact calculation kept with the mission
+        self.cb_kept.setToolTip("The exact calculations kept with the mission (instant, time of the calculation, "
+                                "current or stale: the mission edited since)")
+        self.cb_kept.activated.connect(lambda i: self.kept_picked.emit(int(i)) if i != self._kept_current else None)
+        self._kept_current = -1
+        self._kept_row = uc.labelled("Exact calculation", self.cb_kept)
+        self._kept_row.setVisible(False)
+        v.addWidget(self._kept_row)
         v.addWidget(self.view.view_panel())         # the view's options, at the top of the side column (pass V2)
         v.addWidget(self._build_verdict_group())
         v.addWidget(self._build_sector_table_group())
@@ -647,6 +657,18 @@ class ResultsTab(QWidget):
         uc.set_source(self.badge, "exact" if not outdated else "outdated", self._badge_detail,
                       "Exact calculation of the mission at this instant" + (
                           "; the mission was edited since: calculate again" if outdated else ""))
+
+    def set_kept(self, labels: List[str], current: int) -> None:
+        """5.7 F1: the selector of the kept calculations (one line each, oldest first), this one selected; hidden
+        when only one is kept."""
+        self.cb_kept.blockSignals(True)
+        self.cb_kept.clear()
+        self.cb_kept.addItems(labels)
+        self._kept_current = int(current)
+        if 0 <= current < len(labels):
+            self.cb_kept.setCurrentIndex(int(current))
+        self.cb_kept.blockSignals(False)
+        self._kept_row.setVisible(len(labels) > 1)
 
     def file_commands(self) -> list:
         """(text, slot, icon) of the results in the window's menu (B14)."""

@@ -21,7 +21,8 @@ scenario's ship at t_nav_s (mission_for_calc); without one, the navigation typed
 
 THE WORK FILE (user, 11 November 2026: "one working file" for the Scenario Editor, the mission preparation and, once
 merged, the real-time player): this document, with two optional sections the mission preparation computes,
-  "results": the last exact calculation (and the signature of the mission it was computed for),
+  "results": every exact calculation kept, {"kept": [...]} oldest first (5.7 F1, gui/kept_results; each with the
+             signature of the mission it was computed for),
   "profile": the mission along the flight plan (and its fingerprint).
 Each tool writes only its own sections (save_sections: the file read again, the other sections kept as they are on
 disk): the Scenario Editor the scenario, the mission preparation the mission, its results and profile (and the

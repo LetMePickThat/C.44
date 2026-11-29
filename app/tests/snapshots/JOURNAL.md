@@ -799,3 +799,20 @@ call):
 - V6.53.2 (E7): jamming.null_min_offset_hpbw 1.0 -> 1.3: jammers between 1.0 and 1.3 HPBW no longer nulled; only
   mission_environment can change.
 - Block E status changes (D -> V, 87 entries with no value change): no output change (cache stamps hash values only).
+
+N3 of 29 November 2026 (desktop, 69.8 min, model V6.53.2, F1 coded): FAILURES, NOT refrozen.
+- Test suite (no snapshots): 354 passed, 3 failed: (1) test_false_alarms_count_independent_cells (10.5 > 10 + 0.05):
+  EXPECTED, reads the frozen pre-B9 outputs, passes after the refreeze; (2) test_verdict_on_the_frozen_missions: TEST
+  DEFECT since the 14 Nov refreeze (verdict recomputed without `real`, so without `with_reuse`, against frozen rows
+  that have it; computed runs keep 87-127 with_reuse rows as before): drop with_reuse from the comparison; (3)
+  test_every_parameter_is_read_by_the_code: TEST DEFECT since 5.5 B (gui/timeline_window.py, which reads
+  tool.display.timeline_view_s, is imported lazily): import it in the test.
+- Snapshots: 10/10 cases differ, 17658 values (tests/.impact_last.md, local). NO verdict state and NO constraint
+  state changed in any mission (OK: example, example_csv, frames, redundancy_demo, synthetic_mix; NOK: environment,
+  sky_demo, target_library, veille500).
+- TO EXPLAIN BEFORE THE REFREEZE: mission_example search frequencies changed: S01 2.77 -> 2.695 GHz (Pfa unchanged
+  2.24e-9: cause unknown), S02 2.695 -> 2.77 (Pfa 1.41e-7 -> 1.26e-7, B9), S03 2.77 -> 2.845 (Pfa 2.24e-10 -> 2.00e-10,
+  B9); S01 range at worst scan 6198 -> 6105 km (-1.5 %), T_sys S +/-0.36 %.
+- Durations far above the references: suite 36.9 min (~12.5), mission_target_library ~26 min (~1.0, KKV dearer since
+  B8), mission_redundancy_demo ~20 min (~8.3).
+- cost_table.json rebuilt by this N3 (model changed), committed with it.

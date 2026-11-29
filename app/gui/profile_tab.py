@@ -32,8 +32,8 @@ import math
 import os
 from typing import Callable, Dict, List, Optional
 
-from PyQt5.QtCore import QRectF, QThread, Qt, pyqtSignal
-from PyQt5.QtGui import QColor, QPainter, QPen
+from PyQt5.QtCore import QPointF, QRectF, QThread, Qt, pyqtSignal
+from PyQt5.QtGui import QColor, QPainter, QPen, QPolygonF
 from PyQt5.QtWidgets import (QHBoxLayout, QHeaderView, QLabel, QProgressBar, QPushButton, QSplitter, QTableWidget,
                              QTableWidgetItem, QVBoxLayout, QWidget)
 
@@ -47,6 +47,7 @@ ROW_H = 18                                       # px per timeline row
 LABEL_W = 150                                    # px of the row labels (with the maximum of a load row)
 AXIS_H = 20                                      # px of the time scale at the bottom (user, 11 November 2026)
 AXIS_TICKS = 10                                  # about this many graduations over the flight plan
+EXACT_MARK_H = 8                                 # px of the marks of the kept exact calculations (top band, 5.7 F1)
 
 
 class ProfileWorker(QThread):
@@ -75,22 +76,28 @@ class Timeline(QWidget):
     """Rows over the flight plan's duration: one per volume (coloured by state), one per face and resource (the load
     as a line, the ceiling dotted); a click emits the instant under the pointer."""
     picked = pyqtSignal(float)
+    exact_picked = pyqtSignal(int)          # 5.7 F1: a click on the mark of a kept exact calculation (its index)
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self.prof: Optional[dict] = None
         self.cursor_t: Optional[float] = None
+        self.exact_marks: List[tuple] = []  # (t_s, current, index) of the kept exact calculations
         self.setMouseTracking(True)
         self.setMinimumHeight(4 * ROW_H)
 
     def set_profile(self, prof: Optional[dict]) -> None:
         self.prof = prof
         n = 0 if prof is None else len(prof.get("volumes", {})) + 4 * len(RESOURCES) + 2
-        self.setMinimumHeight(max(4, n) * ROW_H + 8 + AXIS_H)
+        self.setMinimumHeight(max(4, n) * ROW_H + 8 + AXIS_H + EXACT_MARK_H)
         self.update()
 
     def set_cursor(self, t: Optional[float]) -> None:
         self.cursor_t = t
+        self.update()
+
+    def set_exact_marks(self, marks: List[tuple]) -> None:
+        self.exact_marks = list(marks)
         self.update()
 
     def _x(self, t: float) -> float:
@@ -104,6 +111,11 @@ class Timeline(QWidget):
 
     def mousePressEvent(self, event) -> None:
         if self.prof and event.x() >= LABEL_W:
+            if event.y() <= EXACT_MARK_H + 2:          # the band of the exact marks: the nearest mark, if close
+                near = min(self.exact_marks, key=lambda m: abs(self._x(m[0]) - event.x()), default=None)
+                if near is not None and abs(self._x(near[0]) - event.x()) <= EXACT_MARK_H:
+                    self.exact_picked.emit(int(near[2]))
+                    return
             self.picked.emit(self._t(event.x()))
 
     @staticmethod
@@ -150,7 +162,7 @@ class Timeline(QWidget):
         ts = [float(t) for t in prof["t_s"]]
         dur = float(prof.get("duration_s") or ts[-1])
         edges = [0.0] + [0.5 * (a + b) for a, b in zip(ts, ts[1:])] + [dur]   # each instant holds until the next
-        y = 4
+        y = 4 + EXACT_MARK_H                           # (the top band: the marks of the exact calculations)
         sel = getattr(self, "sel", ("", ""))           # (5.5 E1: the shared selection, its rows in bold)
         for vid, v in prof.get("volumes", {}).items():
             p.setPen(QColor("#222222"))
@@ -200,6 +212,14 @@ class Timeline(QWidget):
                 p.setPen(QPen(QColor("#2b579a"), 1, Qt.DashLine))
                 x = self._x(float(e["t_s"]))
                 p.drawLine(int(x), 2, int(x), self.height() - 2)
+        for t, current, _i in self.exact_marks:         # 5.7 F1: a triangle per kept exact calculation (grey: stale)
+            x = self._x(t)
+            col = QColor("#1f7a3a" if current else "#9a9a9a")
+            p.setPen(QPen(col, 1))
+            p.setBrush(col)
+            p.drawPolygon(QPolygonF([QPointF(x - EXACT_MARK_H / 2, 0), QPointF(x + EXACT_MARK_H / 2, 0),
+                                     QPointF(x, EXACT_MARK_H)]))
+            p.setBrush(Qt.NoBrush)
         self._draw_axis(p, dur)
         if self.cursor_t is not None:
             p.setPen(QPen(QColor("#000000"), 1))
@@ -210,6 +230,7 @@ class Timeline(QWidget):
 class ProfileTab(QWidget):
     """The Profile mode (module docstring). source() -> (mission, link, mission path) of the mission preparation."""
     instant_picked = pyqtSignal(float)
+    exact_picked = pyqtSignal(int)                    # 5.7 F1: a kept exact calculation chosen on the timeline
     stored = pyqtSignal()                             # one file: the profile written into the mission
 
     def __init__(self, source: Callable[[], tuple], parent=None):
@@ -238,6 +259,7 @@ class ProfileTab(QWidget):
         head.addWidget(self.status, 2)
         self.timeline = Timeline()
         self.timeline.picked.connect(self._pick)
+        self.timeline.exact_picked.connect(self.exact_picked)
         self.table_avail = QTableWidget(0, 8)
         self.table_avail.setHorizontalHeaderLabels(["Volume", "Held", "Degraded", "Lost", "Longest outage",
                                                     "Outage / RR", "Covered (mean)", "Covered (min)"])
@@ -408,6 +430,10 @@ class ProfileTab(QWidget):
                 if it is not None and it.text() == ident:
                     self.table_avail.selectRow(i)
                     break
+
+    def set_exact_marks(self, marks: List[tuple]) -> None:
+        """5.7 F1: (t_s, current, index) of the kept exact calculations, drawn as marks on the timeline."""
+        self.timeline.set_exact_marks(marks)
 
     def _pick(self, t: float) -> None:
         self.timeline.set_cursor(t)

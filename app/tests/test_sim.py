@@ -1719,6 +1719,66 @@ def test_document_formats(tmp_path):
         doc.load(str(bad))
 
 
+def test_kept_exact_calculations():
+    """5.7 F1 (user, 29 November 2026): every exact calculation kept with the mission. M1 the same instant of the
+    same mission replaced, of an edited mission both kept, another instant added; M2 no cap; M3 stale ones kept and
+    said so; M4 the last made shown first; the former single-calculation section read as a list of one."""
+    from gui import kept_results as kr
+
+    def e(t, sig, tag):
+        return {"exact": {"tag": tag}, "computed": tag, "t_s": t, "mission_sig": sig, "mission": {}}
+
+    old = e(10.0, "A", "old")                                              # the former format: the entry itself
+    assert kr.entries(old) == [old] and kr.entries(None) == [] and kr.entries({"kept": [{"no": "exact"}]}) == []
+    s = kr.add(old, e(20.0, "A", "t20"))                                   # another instant: added
+    assert [x["computed"] for x in kr.entries(s)] == ["old", "t20"]
+    s2 = kr.add(s, e(10.0 + 1e-9, "A", "t10bis"))                          # same instant, same mission: replaced, last
+    assert [x["computed"] for x in kr.entries(s2)] == ["t20", "t10bis"] and kr.entries(s) != kr.entries(s2)
+    s3 = kr.add(s2, e(10.0, "B", "edited"))                                # same instant, mission edited: both kept
+    assert [x["computed"] for x in kr.entries(s3)] == ["t20", "t10bis", "edited"]
+    assert kr.last_index(s3) == 2 and kr.last_index(None) is None          # M4
+    none = kr.add(kr.add(None, e(None, "A", "n1")), e(None, "A", "n2"))   # no scenario: one instant
+    assert [x["computed"] for x in kr.entries(none)] == ["n2"]
+    many = None
+    for i in range(25):                                                    # M2: no cap
+        many = kr.add(many, e(float(i), "A", str(i)))
+    assert len(kr.entries(many)) == 25
+    assert kr.label(kr.entries(s3)[2], "B").endswith("current") and kr.label(kr.entries(s3)[0], "B").endswith("stale")
+    assert kr.markers(s3, "B") == [(20.0, False, 0), (10.0 + 1e-9, False, 1), (10.0, True, 2)]   # M3: stale marked
+    with pytest.raises(ValueError):
+        kr.add(s3, {"t_s": 1.0})
+
+
+def test_kept_exact_calculations_marks_on_the_profile():
+    """5.7 F1: the Profile timeline draws a mark per kept exact calculation and a click on it gives its index (a click
+    elsewhere still picks an instant)."""
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PyQt5.QtCore import QEvent, QPoint, Qt
+    from PyQt5.QtGui import QMouseEvent
+    from PyQt5.QtWidgets import QApplication
+    app = QApplication.instance() or QApplication([])
+    from gui import profile_tab as pt
+    tl = pt.Timeline()
+    tl.resize(800, 300)
+    tl.set_profile({"t_s": [0.0, 50.0, 100.0], "duration_s": 100.0, "volumes": {}, "faces": {}, "events": []})
+    tl.set_exact_marks([(50.0, True, 3)])
+    got, picked = [], []
+    tl.exact_picked.connect(got.append)
+    tl.picked.connect(picked.append)
+    tl.grab()                                                              # paints (marks included) without error
+
+    def click(x, y):
+        tl.mousePressEvent(QMouseEvent(QEvent.MouseButtonPress, QPoint(int(x), int(y)), Qt.LeftButton,
+                                       Qt.LeftButton, Qt.NoModifier))
+
+    click(tl._x(50.0), 2)
+    assert got == [3] and picked == []
+    click(tl._x(20.0), 2)                                                  # top band, far from the mark: an instant
+    click(tl._x(50.0), 100)                                                # below the band: an instant
+    assert got == [3] and len(picked) == 2 and abs(picked[1] - 50.0) < 1.0
+    app.processEvents()
+
+
 def test_document_navigation_from_the_scenario():
     """Step B: with a scenario, the mission computed carries the navigation of the scenario's ship at t_nav_s (its
     orbit state at that instant); without one, the mission as typed."""
