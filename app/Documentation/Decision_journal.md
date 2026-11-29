@@ -2542,3 +2542,43 @@ the code that read section 5. The short French documents were translated and ren
 `Textures_and_models.md`, `Migration to a fast software architecture (real-time exact calculation).md`); the roadmap
 follows.
 
+### Step 5.6, interface simplified, tools closing at once, duration of a time profile measured (29 and 30 November 2026)
+
+**Interface of the mission preparation simplified** (requests of the user, one by one, each framed before it was
+coded; commit `b9cbdca`):
+- The "Selected sector" frame is removed from the panel. The parameters of the selected volume open in a window of
+  their own, "Volume": non-modal, every field applied at once as before, opened by a click in the list of the volumes,
+  by "+" and by Duplicate (a selection made elsewhere updates it when it is open), its place and size remembered in
+  the settings of the user (outside the repository), without a frame, as tall as its content (the tracking-bracket
+  table as tall as its rows); on a screen 1 392 px high it holds up to about nine tracking brackets per volume.
+- The Navigation group is removed from the panel. The navigation of the instant (instant and UTC, central body,
+  altitude and speed, attitude, instant of the exact calculation, errors in red) is shown in a box in the top-left
+  corner of the 3D view, in the sphere and in the global view (`gui/view3d.InfoBox`, one VTK text actor per line, as
+  the labels of the volumes).
+- The global scan zone and the mission settings move to a window "Mission settings", opened by File > Mission
+  Settings, in a single form with the same width for every field and no frames.
+- The live load and the diagnosis move to a column on the right of the view, stacked: the estimate badge (taller, on
+  its own line, its text wrapped instead of cut) and the state of the allocation, then each face, then the constraints;
+  the "Diagnosis" fold button is removed and the constraints are always shown; a margin of 10 px on the right; only the
+  playback stays under the view. The Results tab keeps its horizontal live-load bar (it has no diagnosis).
+- The tables of the exact results (7) and of the time profile (2) are read only; the tick boxes of the volumes still
+  show and hide them.
+
+**The tools leave at once when their window is closed** (`gui/controls.exit_now`, `main.py`, `scenario_tool.py`).
+Python joined the calculation threads and worker processes still running at exit, so a closed tool went on computing
+a profile or an estimate for minutes (two closed instances were found still busy on 29 November 2026 and stopped).
+The work file is saved or discarded by the window before; the worker processes stop with their parent (their parent
+watch); checked with a thread and a process kept busy for 120 s: the tool closed in 2 s.
+
+**Duration of a time profile, measured on MOONTEST_VELOCITY** (30 November 2026, main PC, the first 3 of its 335
+instants, a headless script timing each part): 293 s, 273 s and 468 s per instant. The relief between volumes takes
+256 to 291 s at every instant: it computes its exact search plans again each time (16 per instant, with the full lunar
+clutter), because the key of its plan cache holds the volume in the ship frame and the whole sky, which change at
+every instant. The instant profiles of the estimate are reused within their 1° tolerance (0 s at the first two
+instants, 210 s at the third, the sky having moved). A whole profile of this scenario would take 25 to 45 hours; the
+figure of "about 9 minutes" given before was only part of the first instant. Options examined: reusing the instant
+profiles in the relief is not direct (they are computed at one frequency and keep energies and times, not the
+waveforms the relief needs); a relief plan cache with the same 1° tolerance, limited to the fast estimate, would halve
+or third the time on this fast-moving lunar scenario (about 12 to 20 hours), more on a slow one; sharing one plan
+computation between the estimate and the relief, a tolerance proper to the profile, and fewer instants would add to
+it. **Decision of the user (30 November 2026): no change for now**; the measurement is recorded.

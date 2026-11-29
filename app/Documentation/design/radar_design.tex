@@ -1907,6 +1907,9 @@ availability per volume may be added later.
 Each instant is judged by the fast estimate with its own plan, and the sampling follows the attitude waypoints,
 the turns and the motion of the central body.
 
+Its duration depends on how fast the geometry moves: on a demanding lunar scenario (30 November 2026) an instant
+took 270 to 470 s, most of it in the relief between volumes, which computes its exact search plans again at every
+instant, so that a whole profile of 335 instants would take 25 to 45 hours; a slower scenario reuses most of the plans.
 A threshold of availability per volume is not yet defined; a doubtful instant is checked by an exact calculation
 launched by the operator.
 
@@ -1948,7 +1951,10 @@ defines the radar configuration for that flight: the watch volumes, their requir
 navigation and the sky taken at any instant of the linked scenario. The work file keeps the mission, the scenario, the
 exact calculations and the time profile, each saved by section.
 
-While the operator edits, the fast estimate gives the live load of every face and resource, with the share each face
+The parameters of the selected volume and the settings of the mission are edited in windows of their own, every
+field applied at once; the navigation of the instant is shown in a box in a corner of the 3D view, and the live load
+of every face with the diagnosis of the constraints in a column beside it. While the operator edits, the fast estimate
+gives the live load of every face and resource, with the share each face
 lends to or borrows from the pool, and a range gauge in the 3D views shows, for every volume, the range it holds at the
 instant, the coverage hole and the directions relieved by another volume. No estimate runs before a scenario is linked,
 since the scenario gives the navigation and the sky. An edit of the volumes holds the estimate until the operator asks

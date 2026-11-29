@@ -16,7 +16,7 @@ profile 3-5 s per volume once; exact run of one mission at one instant 1.5-9 min
    looks per scenario second, millions per hour of scenario; the full RF model per look in Python (~1 ms cached) =
    tens of minutes to hours per run, plus cache memory. Remedy (planned): 6.5 fast models = per-waveform / per-angle
    tables interpolated and numba-compiled, done BEFORE or WITH 6.4, not after.
-2. **Pmiss time profile (option A, parked): MEDIUM-HIGH.** One exact run (1-8 min) per flagged instant = hours for a few
+2. **Pmiss time profile: HIGH (measured 30 Nov 2026 on MOONTEST_VELOCITY: 270-470 s per instant, 25-45 h for its 335 instants; the relief of the fast estimate recomputes its exact plans at every instant, its cache key holding the ship-frame volume and the sky; a 1 deg tolerant relief cache would give about x2-3 on that lunar case; user: no change for now).** Former note: One exact run (1-8 min) per flagged instant = hours for a few
    tens of instants. Remedies: the fast estimate (now ~20 % with the cost profiles) everywhere, the exact run only at
    flagged instants, a cap on exact runs (open question 3), a run cache on disk (C5).
 3. **Monte-Carlo (5.4): MEDIUM.** Already heavy, not profiled yet; acceptable because on demand only.
