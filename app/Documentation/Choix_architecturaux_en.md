@@ -917,7 +917,207 @@ of the sky summaries was emptied (the clutter then ignored for the sector); corr
 E_EARTH the 5 % grid (1 050 km) brings the reduced requirement back to the required range: D3 changes nothing there.
 Time: `mission_environment` 1 min 42 sequentially on the laptop after the exact accelerations (2 min 47 before).
 
-<!-- TRANSLATION CURSOR: next part to translate is §11 of Choix_architecturaux.md from the paragraph "**Passe P5
-(modèle V6.11.7), ciel et pas de grille**" (line 1669 of the French file on 29 November 2026) onward, in order. Each
-chunk is appended here, the cursor moved after it, and committed. -->
+**Pass P5 (model V6.11.7), sky and lattice spacing**: S1 to S4 (cells evaluated one by one where the rise of the block
+exceeds 0.5 dB and within 3 beamwidths of a stand-off jammer, of the centre of a small body or of the limb of a large
+one); E7 a (search lattice spacing per sector, exact search from 1.3 to 2.0 in steps of 0.1). The rotation test of the
+Sun (D7, 1 %) was not held after S1 to S4: on this machine 1.05 % and 1.41 % at the angles of the test, up to 3.9 % and
+2.7 % over ten angles from 0.05° to 2.9° (the 2.9 % and 2.0 % noted before came from another measurement, not found
+again). Decision of the user (23 October 2026):
+
+| Question | Decision |
+|---|---|
+| Cost of the precision | The calculation runs in mission preparation only: its cost in memory and time does not weigh on the radar computer; referral to steps 4.3, 4.4 and 5.2 for what would be recomputed in flight. |
+| D7 | Option 3 (against a finer raster or a 3 % criterion): cells split into sub-points. |
+| Cells split | First the cells at the edge of the blinded region; the measurement showed that this settles the blinded share (0.40 % at most) but not the budget (3.8 %), whose quantile falls in the hot ring where each cell has a single value; **every refined cell** is therefore split (budget 0.15 and 0.81 % at the angles of the test). |
+| Points per side | 8 (`tool.sky.refine_subsamples`, with a new meaning: points counted separately, no longer averaged). |
+| Criterion | 1 %, unchanged, held; main contributor counted per blinded sub-point. |
+| Drift at large angles | A separate test without a criterion, open point (o), at step 5.6. |
+
+Measured cost: the evaluation of the sky of the test sector goes from 0.02 to 0.09 s per frequency. The masking by the
+structure, the blinding by the clutter and the absence of a volume in front of a surface stay per whole cell.
+
+### Step 3.2: Ku confirmation rebuilt (23 to 25 October 2026, model V6.13.0)
+
+Framing validated: five blocks, A Ku frequency, B space of the Ku looks, C Ku multibeam, D hand-over S → Ku and roles,
+E environment and target in Ku. Rule of the evening: the extra computing cost of each block is estimated before coding,
+and no test runs without the user's agreement.
+
+| Block A (all validated) | Decision |
+|---|---|
+| A1 granularity | one Ku frequency per sector |
+| A2 grid | derived from the Ku band: 13.5 GHz + k × 10 MHz, the whole signal inside the band and outside the exclusions |
+| A3 fifth harmonic of the S transmissions of the same face | not a frequency rule (it would empty the band: 2.8 GHz ± 50 MHz gives 13.75–14.25 GHz); overlap flagged per sector with the share of the channel covered; the constraint remains the time rule of step 4.3 |
+| A4 criterion | for each frequency, the best confirmation mode and the tracking; the pair that minimises the most loaded face is kept (the present criterion of the modes); on a tie, the frequency nearest the centre of the core band |
+| A5 candidates | valid centres every 50 MHz, plus the most central centre of each free fragment (about 20), without a fine pass (flat optimum in frequency); extra cost estimated at about +40 % |
+| A6 exclusions | `spectrum_exclusions_ghz["Ku"]`, the same rules as in S |
+| A7 forcing | sector key `ku_freq_ghz_candidates`, checked; `confirmation.ku_freq_ghz` removed |
+| A8 above 14.25 GHz | nothing special: the Ku coverage already enters the admissibility of the modes |
+
+| Block B (all validated) | Decision |
+|---|---|
+| B1 pulses | add 5 µs, 800 µs, 1.5 ms and τ_max (2.08 ms, derived from the buffer) to 10–400 µs |
+| B2 number of pulses | unchanged (1 to 64) |
+| B3 PRI | add 5 ms (0.5, 1, 2, 5 ms) |
+| B4 bands | 25, 50, 100, 200 MHz |
+| B5 look too strong | as in S: pulse shortened at saturated PAs (τ' = s τ, floor τB ≥ 1, exact PAE), instead of lowering the power |
+| B6 margin of the confirmation tables | continuous, by bisection down to `p_min` (0.01 dB), instead of the 0.5 dB grid |
+| B7 agility | the S rule for the noncoherent trains of n ≥ 2 |
+| B8 modulation | the S rule |
+| Cost | exact pruning of the dominated candidates (P1); no ordering frequency then looks (P2, not exact). Extra cost estimated at +40 to +60 % per mission. **Clarification of the user**: the computing time in mission preparation is not the variable around which the development is organised (one or two missions a day at most); the trouble with long tests comes from their frequency, not from the time of one mission. |
+
+| Block C (all validated) | Decision |
+|---|---|
+| C1 modes of the Ku cluster | phase-only superposition and partition; time multiplex modelled, out of the choice until 4.3 |
+| C2 cluster of 7 in superposition | a 7-beam entry added to `[multibeam]`, interpolated in log₂ between 4 and 8: 0.76 dB, status D |
+| C3 partition in Ku | Ku sub-apertures computed as in S from the composition of the Ku face (to check or add in the code) |
+| C4 loss table | a single table for S and Ku |
+| C5 latency | an output only: round trips of each mode published per sector for 4.3 |
+| C6 tracks close in angle | referred to 4.3 |
+| C7 first step of KU1+7 | unchanged, one beam |
+
+| Block D (all validated) | Decision |
+|---|---|
+| D1 S2 touch | a real S waveform of role `CONFIRM` (`CONFIRM` added to the roles allowed in S, status D): the search waveform of the sector, pointed, with the margin of the table |
+| D2 roles | `PROMOTE` removed; `TWS` kept, reserved for track-while-scan (3.3) |
+| D3 S/Ku bias | unchanged, 1.1 mrad per axis (V) |
+| D4 calibration | referred to 3.4 |
+| D5 velocity bank of the Ku confirmation | unchanged (the whole span); narrowing on the speed measured by the search referred to 3.3 |
+| D6 confirmation tables | at the Ku frequency of the sector |
+| D7 false alarms | unchanged, mean (R/R_det)⁴ of 0.2 (V) |
+
+| Block E (all validated) | Decision |
+|---|---|
+| E1 self-protection jammer | counted in every Ku look (the exact form of the S, Ku density of the class); alert if none holds |
+| E2 Ku burn-through search | computed here (best Ku look pointed along the jamming axis, burn-through range, cost); triggering and timeline at 4.3 |
+| E3 Ku clutter | the P4 model per look (code generalised outside the columns of the S search) |
+| E4 confirmation tables | the real fluctuation law of the target (Gamma shape, diversity) |
+| E5 Ku integration | coherent and noncoherent offered, the optimiser chooses |
+| E6 Ku sky | at the Ku frequency of the sector, with the refinement of P5 |
+
+Estimated cost (information): a complete mission about 1.5 to 2.5 times longer than at the end of 3.1.
+
+Coding proposed in passes: Q1 Ku frequency (A, D6); Q2 space of the looks (B); Q3 Ku multibeam (C); Q4 S2 touch and
+roles, fluctuation law, integration (D1, D2, E4, E5); Q5 jammer, burn-through and Ku clutter (E1 to E3, E6); Q6 impact
+report, frozen values and documentation, at the N3 chosen by the user. Between the passes, only the new or touched
+tests, with agreement.
+
+**Passes Q1 to Q5 coded (model V6.12.0, 23 October 2026, not tested at the time of writing)**: `core/tracking.py`
+rebuilt. Ku frequency per sector (10 MHz grid derived from the band, centres every 50 MHz and the centre of each free
+fragment, pair (frequency, mode) chosen on the most loaded face of the mission, on a tie the nearest to the centre of
+the core band); Ku exclusions copied into each sector (`ku_spectrum_exclusions_ghz`); forcing `ku_freq_ghz_candidates`
+checked at the validation of the mission. Ku space: `[tool.confirmation]` (pulses 5 µs to τ_max, PRI 0.5 to 5 ms,
+bands 25 to 200 MHz, both integrations, agile variant of the noncoherent trains); range at the angle θ = range at 0 ×
+h(f, θ), common to every waveform (checked at run time); sky as T^-1/4; self-protection jammer through the exact form;
+pulse shortened at saturated PAs (`PositionCosts` made independent of the band). Continuous margins (`margin_db_tol`
+0.01 dB; S2 touch on the former 0.5 dB grid (`s2_touch_step_db`), its Ku margin by bisection). Cluster: sequential,
+superposition (0.76 dB by interpolation in log₂, the table of the search not modified) or Ku partition (halves,
+quarters); the cheapest is kept; round trips published. Confirmation tables with the Gamma law of the target in each
+band (the exact laws of `core/detection.py`). Ku clutter per look (P4 model: ratio at the quantile of the group,
+Doppler rejection, gain that restores the Pd), taken out of the Ku T_sys budget. Ku burn-through search published for
+a sector out of reach under jamming. Roles: `CONFIRM` allowed in S, `PROMOTE` removed. Faraday rotation of the Ku at
+the centre of the core band (the Ku frequency is chosen after the search plan).
+
+**Tests of Q1 to Q5 (24 October 2026)**: self-test passed; the new tests of 3.2 passed after two corrections (quantiles
+of the detected SNR at k = 1, vectorised S2 margin, grid of the touch brought back to 0.5 dB); full physics suite: 171
+passed, 1 expected failure (`test_cost_table_matches_the_parameter_file`, cost table not rebuilt), about 21 min in
+parallel (3 606 s cumulated). Snapshot tests not run: they fail by construction until Q6 is done. The computing time
+of the missions grew by ×1.5 to ×4.9 (`test_parallel_run_equals_sequential` 229 → 1 115 s), beyond the estimate. An
+intermediate commit of Q1 to Q5 validated by the user (frozen values and cost table not rebuilt).
+
+**Resume: Q6**, in the validated order: (a) profile a mission and look for **exact** accelerations (no approximation
+without agreement); then the cost table rebuilt, impact report, frozen values refrozen (`JOURNAL.md`), documentation
+(history, roadmap, `design/radar_design.tex`), at the N3 chosen by the user; before that N3, make the snapshot tests
+less costly (frequency parallelism under pytest).
+
+**Profiling (Q6 a, 24 October 2026, the session stopped here)**: `mission_example` fully sequential under cProfile
+(`RADAR_FREQ_PARALLEL=0`, `optimizer.run(mission, workers=1)`, the script inside an `if __name__ == "__main__"` under
+Windows), 533 s profiled (the profiler inflates Python code that is called often).
+
+| Part | Time | What costs |
+|---|---|---|
+| S search (3 sectors, 57 frequencies × 8 spacings = 456 plans) | 361 s (68 %) | `rm.solve` called 985 000 times (about 2 160 waveforms per plan, at θ = 0): 315 s, of which 117 s of inversion of the laws (`detection.required_snr_db`, 105 000 new laws) and about 200 s of losses, blocks, fluctuation, banks and diagnostics (`pulse`, `frame`, Pd per look) of which the optimiser keeps only 5 numbers |
+| Ku budget (57 pairs sector × frequency) | 172 s (32 %) | S2 margin (`tracking.ConfirmStats.s2_vec`) 99 s: `pd_single` 74 s (of which 70 s of `np.interp` on large arrays), gains of the 7 beams (`_tx_gain`) 23 s recomputed at every bisection step; spaces of Ku looks (`_LookSpace`) 52 s |
+
+Exact accelerations proposed, **all kept by the user on 25 October 2026 and coded (model V6.12.1)**:
+
+| | Proposal | Exactness | Estimated gain (profiled time) |
+|---|---|---|---|
+| E1 | `solve` in two parts: one common to the 8 lattice spacings, computed once per (waveform, frequency) (coherent blocks, fluctuation, banks, fixed losses, gains), and one specific to the spacing and the Pfa (position losses, required SNR, CFAR, polarisation); a path of the optimiser without diagnostics; `solve` remains the reference and shares the same code | bit-identical (same operations, same order of summation), equality test against `solve` | −120 to −160 s (S search), −30 s (Ku spaces) |
+| E2 | `s2_vec`: gains of the beams kept per touch grid (independent of the Ku margin) | bit-identical | −22 s |
+| E3 | `pd_single`: interpolation by index on the regular SNR grid (as `optimizer._pd_at`) instead of `np.interp` | rounding differences (~1e-16), the class of A2 | −40 to −50 s |
+| E4 | Ku budget: Ku frequencies of a sector in parallel processes (as the S search) | identical | real time of the Ku budget divided by 3 to 6 |
+
+Discarded: accelerating the inversion of the laws (117 s) would need another root search, which changes the result at
+the tolerance (1e-4 dB). Total expected: about −250 s profiled out of 533 (−40 to −50 % per mission), plus E4.
+Verification proposed after the coding, with agreement: equality test of E1 / E2 (< 1 min), then a new profiling
+(~6 min). Question of the user before the choice (25 October 2026): are the calculations, notably at the limb of the
+bodies, valid for one orientation of the ship only? Answer: yes, a single navigation message per mission (attitude,
+date, orbit); the positions of the bodies on the faces, the blinding, the refinement, the clutter and the place of the
+sectors not tied to the ship depend on it; the rotation test (D7) validates the calculation, not the behaviour of the
+mission when the attitude changes. Decision: **the order is kept** (attitude envelope at 5.3, profile over time at 4.3
+and 5.4; the envelope moved to phase 6 on 27 October 2026).
+
+Coding (V6.12.1): E1 `radar_model.solve_base` + `solve_look` (the losses that depend on the look keep their place in
+the dictionary, the total summed in the same order), `solve` = both + diagnostics, the optimiser keeps `solve_base` in
+a cache (`tool.optimizer.solve_base_cache_size` = 16 384, about 2 kB per entry); E2 gains of the beams kept per touch
+grid in `s2_vec`; E3 `tracking._interp_grid` (index on the regular SNR grid, flat beyond the ends); E4 Ku budget of
+each pair (sector, Ku frequency) in parallel processes (`tracking._ku_freq_task`, the same conditions as the S search).
+Three tests added (bit equality of E1 against `solve`, of E2 against the direct calculation, E3 within 1e-12 of
+`np.interp`).
+
+**Tests of E1 to E4 (25 October 2026)**: targeted tests passed; comparison with the previous version over 129 024 calls
+of `solve` (mission_example) and the S2 margins of the 5 cluster variants: **bit-identical**; profiling 533 s → 329 s
+(−38 %), 159 s in parallel. The N3 stopped during the impact report: **the machine (64 GB) ran out of memory**
+(processes of the pool kept alive from one mission to the next, unbounded caches).
+
+**Approximations (25 October 2026, the rule of absolute precision removed by the user, model V6.13.0).** A table of
+effect and impact was presented (S search 69 % of the calculation, of which inversion of the laws 31 %; Ku budget
+31 %). Kept by the user and coded, each one adjustable in `[tool.*]` (the exact value remains available):
+
+| | Approximation | Setting | Effect | Expected gain |
+|---|---|---|---|---|
+| A1 | Position-loss laws rounded to 0.02 dB. Finding while coding: the Pfa was already on a grid of 1/20 decade; the **position laws** (the part of the velocity filter) made 19 071 laws per sector and frequency | `tool.detection.pos_law_step_db` = 0.02 | required SNR within 0.003 dB at most (measured on 150 laws) | distinct laws ÷ 6 |
+| A2 | Tolerance of the inversion of the cumulative criterion 1e-4 → 1e-3 dB | `tool.detection.cum_snr_tol_db` | < 0.001 dB | ~−10 s |
+| A4 | Polarisation loss (GLRT) cached per (samples, fluctuation, Pfa) | — | exact | ~−25 s |
+| A5 | Frequency searched at the default lattice spacing (1.4), then the 8 spacings at the frequency kept | `tool.optimizer.spacing_after_frequency` = true | small (to measure) | S search ÷ 3 to 4 |
+| A6 | Quiet S spectrum (no exclusion nor jammer): 3 centres spread over the core band | `tool.optimizer.freq_quiet_centres` = 3 | small (test: less than 3 % on the objective) | S search ÷ 4 about |
+| A8 | Quiet Ku spectrum: 3 Ku centres over the core band | `tool.confirmation.ku_freq_quiet_centres` = 3 | small | Ku budget ÷ 4 to 6 |
+| A9 | S2 margins: tolerance 0.05 dB (0.01), 16 quantiles (32), 8 Gauss-Hermite nodes (12) | `tool.confirmation.*` | < 0.05 dB (to measure) | −15 to −20 s |
+| T1 | Test bench: output of each case kept with the fingerprint of the code (`tests/.case_cache/`, local); an N3 computes each case once | `RADAR_CASE_CACHE=0` forces the calculation | none | N3 ÷ 2 to 3 |
+| T3 | Bounded caches (`tool.detection.snr_cache_size`, `mean_curve_cache_size`, `position_cache_size`); `optimizer.release_memory()` stops the pool and empties the caches after each mission of the bench | — | none | bounded memory |
+
+**N3 of 25 October 2026 (first pass with the progress bar, T1 and T3)**: 18.7 min (more than an hour on 23 October;
+`mission_frames` 2.7 min instead of more than 45); 178 tests pass, only the 10 snapshot tests fail (expected: values
+of step 3.1, gaps of 3.2 Q1-Q5 and of the approximations, 13 178 values). Measure of the effect on `mission_example`
+and `mission_sky_demo` (exact V6.12 against V6.13.0): search energy and time within +0.25 % at most, except EARTH
+−5.1 % (three centres find a better frequency than the two-pass search, which was not exhaustive: the frequency matters
+for a sector that sees a surface); Ku margins +0.02 to +0.07 dB; 7 to 8 times faster. Mode S2 → KU1+7 in 7 sectors:
+measured on `mission_example` with the S2 tolerance put back at 0.01 dB, the mode stays KU1+7; the three modes have the
+**same mission load within 1e-4** (0.0119): a tie in fact, broken by tiny differences, not a bias to correct.
+
+Not kept for now: A3 (quantiles 16 → 8), A7 (waveform space reduced then refined), A10 (sky 4 × 4). **Step 3.2 closed
+on 25 October 2026**: frozen values refrozen (journal), English reference updated. To review: VEILLE_KV of
+mission_veille500 (+9 % of search energy, 2.765 → 2.77 GHz), probably A6: the frequency is not flat for every sector
+(options: 5 centres, or a fine pass around the best of the 3).
+
+### Step 3.3: tracking (framing opened on 25 October 2026)
+
+**Purpose**: give the active tracking a physical cost. Until then (3.2), a tracking bracket cost one Ku look per update
+at its largest range, SNR = max(detection, accuracy), period `rr_s` imposed, without track dynamics, without
+initiation nor track loss, the acceleration assumed known and the prediction error without a pointing loss.
+**Inputs**: brackets of the mission (ranges, number of targets, accuracies, period wanted), target class (a_max, speed,
+RCS, fluctuation, depolarisation), space of the Ku looks and Ku environment of 3.2, angle accuracy (Cramér-Rao × 1.13),
+S/Ku bias. **Outputs**: per bracket, period held or computed, SNR and energy per update and what drives them, prediction
+error and pointing loss, cost of the initiation, probability of loss and cost of reacquisition; per face, tracking load
+and alerts. **Out of scope**: timeline (4.3), computing (4.4), data association and track-by-track simulation (5.4).
+
+| Framing question | Decision of the user |
+|---|---|
+| Scope and blocks A (filter and cadence), B (pointing and maintenance), C (initiation), D (targets in the bracket), E (optimistic assumptions: unknown acceleration, range-Doppler coupling, attenuator) | **validated** |
+| Block F (polarimetry: discrimination, classification, Faraday, switching e_u / e_v; RCS against aspect; deceptive jamming; volume tied to a track) | **all at 3.3** |
+| Update period | **The operator sets a value.** If it is not tenable, the tool gives the computed value as an alert; the operator decides whether it is acceptable or moves other levers (accuracy, number of targets, range and so on) to hold the period wanted. |
+
+<!-- TRANSLATION CURSOR: next part to translate is §11 of Choix_architecturaux.md from "**Bloc A, filtre et cadence
+(validé le 25 octobre 2026, toutes les propositions)**" (line 1798 of the French file on 29 November 2026) onward, in
+order. Each chunk is appended here, the cursor moved after it, and committed. -->
 
