@@ -1117,7 +1117,138 @@ and alerts. **Out of scope**: timeline (4.3), computing (4.4), data association 
 | Block F (polarimetry: discrimination, classification, Faraday, switching e_u / e_v; RCS against aspect; deceptive jamming; volume tied to a track) | **all at 3.3** |
 | Update period | **The operator sets a value.** If it is not tenable, the tool gives the computed value as an alert; the operator decides whether it is acceptable or moves other levers (accuracy, number of targets, range and so on) to hold the period wanted. |
 
-<!-- TRANSLATION CURSOR: next part to translate is §11 of Choix_architecturaux.md from "**Bloc A, filtre et cadence
-(validé le 25 octobre 2026, toutes les propositions)**" (line 1798 of the French file on 29 November 2026) onward, in
-order. Each chunk is appended here, the cursor moved after it, and committed. -->
+**Block A, filter and cadence (validated on 25 October 2026, every proposal)**:
+
+| | Variable | Decision |
+|---|---|---|
+| A1 | Filter | Steady-state Kalman, 3 states per axis (position, velocity, acceleration), Singer model, Riccati solved numerically |
+| A2 | Axes and measurements | 3 decoupled axes: range (measurements of range and of Doppler radial velocity), two cross-range axes (R·θ, angle by Cramér-Rao); measurement accuracies from the SNR of the Ku look |
+| A3 | Acceleration | a_max of the class on each of the 3 axes (the divert of a KKV is mostly transverse) |
+| A4 | Singer intensity | σ_m² = a_max²/3 (1 + 4 P_max − P₀), P_max = 0, P₀ = 0 (the median, not the worst case) |
+| A5 | Time constant τ_m | KKV 5 s, DECOY as the KKV, GENERIC 20 s, SHIP 60 s, DEBRIS / ST without manoeuvre. Finding: DECOY has `accel_max_mps2` = 0 (not propelled), so its τ_m has no effect; a decoy that does not follow the divert of the KKV is a discrimination index (block F) |
+| A6 | Floor of the process noise | 0.01 m/s² (relative dynamics poorly modelled) |
+| A7 | Meaning of the accuracies | angular zone (σ = zone / 4) on the **predicted** error at the next update; range and radial velocity on the **filtered** error after the update |
+| A8 | "Not tenable" | no Ku look of the space holds the accuracies at the operator's period; the alert gives the longest period that holds them, with the cheapest look; the overload of a face stays in the load verdict |
+
+New settings planned: `[targets.<class>].maneuver_tau_s`, `[tracking]` `p_max`, `p0`, `process_noise_floor_mps2`.
+
+**Block B, pointing and maintenance (validated on 25 October 2026, every proposal)**:
+
+| | Variable | Decision |
+|---|---|---|
+| B1 | Pointing loss | predicted angle error (2 axes) as a position-loss law in the Pd of the Ku look (real Ku beam, method of 2.3) |
+| B2 | Predicted error in range | no effect (wide digital window), checked and flagged beyond a threshold |
+| B3 | Tracking velocity bank | ±3 σ of the predicted radial velocity (instead of one hypothesis) |
+| B4 | Single look or cluster | the cheaper of the two per update (cluster modes of 3.2), without a fixed threshold |
+| B5 | Pd per update | `tracking.pd_update` = 0.9 (a mission setting later) |
+| B6 | Miss | track extrapolated by one period, next look recomputed with the degraded pointing |
+| B7 | Track loss | after N = 3 consecutive misses (`tracking.n_miss_lost`), exact probability by a Markov chain |
+| B8 | Cost of a loss | a new detection by the S search (already covered): confirmation (3.2) + initiation (block C) at the rate of loss |
+| B9 | Cost per period | expectation over the chain: nominal look + extrapolations + loss |
+
+New settings planned: `tracking.pd_update`, `tracking.n_miss_lost`, `tracking.vel_bank_sigmas`.
+
+**Block C, initiation (validated on 25 October 2026, every proposal)**:
+
+| | Variable | Decision |
+|---|---|---|
+| C1 | Initial state | position = Ku measurement of the confirmation, radial velocity = Doppler, transverse velocity σ = v_close / 3 (`tracking.init_vel_sigma_frac`), acceleration σ = a_max/√3 |
+| C2 | Cadence | at the operator's period from the first look; number of looks computed by iterating the covariance; a stronger pointing loss at the start (B1) |
+| C3 | End | accuracies of A7 within 10 % of their steady state (`tracking.init_conv_frac` = 0.1) |
+| C4 | Rate | new targets of the sector (`new_targets_per_rr`) + lost tracks (B7), spread per second; since V6.44.0 counted only at the test of the peak (nominal view: no target present) |
+| C5 | False tracks | false alarms that pass the Ku confirmation: counted at their rate, flagged beyond a threshold |
+| C6 | Start of a track | at the range of the confirmation if a bracket covers it, otherwise at the entry into the farthest bracket (designated by the S search) |
+
+**Block D, targets in the bracket (validated on 25 October 2026)**: D1 cost averaged over 8 ranges of the bracket
+(targets uniform in range; number of ranges in `[tool.*]`); D2 period checked at the worst point of the bracket; D3
+speed v_close_max of the sector; D4 `n_targets` unchanged (instantaneous population; since V6.44.0 a **peak to
+absorb**: no load reserved in the nominal plan, counted at the test of the peak); D5 spread over faces and scan angles
+like the search pointings.
+
+**Block E, optimistic assumptions (validated on 25 October 2026)**: E1 acceleration estimated by the filter, a bank of
+hypotheses over ±3 σ of the predicted acceleration (`tracking.accel_bank_sigmas`); E2 residual of the range-Doppler
+coupling c·τ·σ_fd / (2B) in quadrature in the range measurement (LFM and NLFM); E3 switchable attenuator per look after
+the LNA, up to 30 dB in steps of 10 dB (`rx.attenuator_max_db`, `rx.attenuator_step_db` per band), unsaturated range
+÷ 10^(A/40); E4 to E6 floors in quadrature: angle 0.05 mrad per axis, range 0.05 m, radial velocity 0.01 m/s
+(`tracking.angle_floor_mrad`, `range_floor_m`, `vr_floor_mps`). Remark: these three floors are median values of their
+range, not the optimistic end (0.02 mrad, 0.01 m, 0.001 m/s) that the rule of technology values would ask for; pointed
+out to the user, who kept the validated values.
+
+**Block F (validated on 25 October 2026, every proposal)**: F1 KKV / decoy discrimination = probability of a correct
+discrimination per track and the number of Ku looks needed to reach it, independent indices (depolarisation through
+the two channels, statistics of the fluctuation, optical return, manoeuvre seen by the filter), each one a statistical
+test whose precision depends on the SNR and the number of looks; F2 `tracking.p_discrimination` = 0.95 (a mission
+setting later), alert with the range at which it is reached; F3 the same frame on the pairs of classes: a separability
+matrix, an indicator without cost; F4 Faraday: a loss of estimation on the depolarisation index (rotation of 2.5 and
+its uncertainty); F5 switching e_u / e_v evaluated as an option of the discrimination looks (0.15 dB of transmit chain
+against a full scattering matrix), chosen if cheaper; F6 optional RCS(aspect) table per class, aspect drawn from the
+geometry of the approach and an aspect spread of the class, frontal RCS without a table; F7 deceptive jamming: an
+indicator of the risk of capture if the self-protection jammer is declared deceptive, the verification counted at the
+rate `tracking.deception_verify_rate`; F8 sector frame `track` centred on the predicted direction of a track or a
+designation, aperture k σ of the predicted error, updated at every period.
+
+**Coding (V6.14.0, 25 October 2026, passes R1 to R6 launched in one go by the user)**: `core/trackmodel.py` (filter,
+requirements, Markov chain, initiation, discrimination), `solve()` (pointing law, Pd of the look, tracking banks,
+range-Doppler coupling), tracking budget of `core/tracking.py`, attenuator, aspect table, `track` frame (with the
+interface), outputs in the report and the results tab; 12 tests added, one test adapted (the acceleration of a tracking
+look is no longer zero by default). Choices and approximations made while coding, **to validate**:
+- **Decoupled requirements** (A7): the requirement of filtered range is held by a filter that uses only the range
+  measurement, that of radial velocity by a velocity-only filter; the joint filter is better, so this is prudent. It
+  allows a single bisection per requirement, independent of the look.
+- **Pointing evaluated with the boresight Ku beam (θ = 0)** for every scan bin: prudent (the beam widens with scan), and
+  it lets the groups share the spaces of looks.
+- **Tracking cluster**: only the hexagonal cluster of 7 beams **in sequence** (cost × 7); the superposition costs 7 L,
+  always more; the partition is not offered in tracking.
+- **Initiation**: criterion on the **operator's accuracies** × (1 + 0.1), not on the steady-state values (a debris,
+  almost without process noise, needed hundreds of looks to approach them); the initiation looks measure at least as well
+  as the confirmation (measurement = min(allowed, pass of the confirmation)); cost = number of looks × one look pointed at
+  the mean error of the initiation.
+- **Reacquisition** after a loss = one initiation + one Ku confirmation look of the main group.
+- **Loss chain** for a single look only; the cluster keeps its Pd at the extrapolated updates.
+- **Discrimination** made on the tracking looks (no extra energy; the 0.15 dB loss of the polarisation switching is not
+  counted in energy, only in the SNR of the indices); decision range = start range − v·n·T, alert below the shortest
+  range of interest of the sector.
+- **Finding (F3)**: the separability matrix gives P ≈ 1 between every class, because the RCS-level index compares **class
+  means without spread**: this is optimistic. Proposal: an RCS spread per class (σ in dB) in the library.
+- The fast estimate (`cost_estimate`) keeps the former tracking look (acceleration known, no pointing): recalibration
+  referred to 5.5.
+- **N3 (25 October 2026, 21 min)**: 190 tests pass; 416 frozen values change (no output of the S search; Ku time ×3 to
+  ×3.8 on mission_synthetic_mix, +7 to +9 % on mission_target_library; every period of the test missions is held; 32
+  initiation looks for the decoy of mission_target_library); values refrozen (`JOURNAL.md`).
+
+**Full framing (blocks A to F).** Code passes proposed: R1 parameters and track model (A, period alert); R2 pointing,
+velocity and acceleration banks, cluster or single look, loss chain (B, E1); R3 initiation, mean over the bracket,
+floors, coupling, attenuator (C, D, E2-E6); R4 discrimination, Faraday, polarisation switching, classification
+(F1-F5); R5 RCS against aspect, deceptive jamming, `track` frame (F6-F8); R6 impact report, frozen values,
+documentation (N3 at the user's choice).
+
+### Step 3.4: ancillary functions (framing opened on 25 October 2026)
+
+**Purpose**: the model assumed a radar that is perfect at all times (every TRM, no calibration time, a lump calibration
+residual of 0.5 dB in S and 0.8 dB in Ku). The step accounts for the calibration time and the errors of the TRMs.
+**Inputs**: composition of the faces, method / cadence / duration of the calibration, residual errors of the TRMs
+(random and correlated per TRSA), drift between two calibrations. **Outputs**: share of the time of the faces taken by
+the calibration, gain losses and sidelobe floor derived, consistency checks of the angle floor and of the S/Ku bias.
+**Out of scope**: timeline (4.3), supply (4.1), thermal (4.2), priorities (5.1, 5.2).
+
+| Framing question | Decision of the user |
+|---|---|
+| Scope, blocks A (calibration), B (errors of the TRMs), C (health of the TRMs), D (degraded modes), E (integration) | validated |
+| Degraded modes (D) and failures over the mission (C, except the cost of the BIT) | **deferred to the end of the development**: the MVP is a functional model in a **nominal** situation (deferred again to the second version at step 5.7, 19 November 2026) |
+| Calibration residual, angle floor, S/Ku bias | **option (c), hybrid**: gain loss and sidelobe floor **derived** from the residual errors (random and correlated per TRSA, at the end of a calibration interval); angle floor and S/Ku bias kept as inputs, with a consistency check and an alert. **The `calibration` residual (0.5 dB S, 0.8 dB Ku) is replaced by the derived value** (the user's decision on a V value). |
+
+**Variables (validated on 25 October 2026, every proposal)**:
+
+| | Variable | Value |
+|---|---|---|
+| A1 | Method | internal calibration through the couplers of each TRM (transmit and receive loop), all the TRMs of a face at once (orthogonal codes); mutual coupling as a check; S/Ku alignment on external objects referred to 4.3 |
+| A2 | Interval `cal_interval_s` | 300 s (S and Ku) |
+| A3 | Duration `cal_duration_s` per face | S 10 ms, Ku 50 ms (share of the time 3·10⁻⁵ and 1.7·10⁻⁴) |
+| A4 | Energy | neglected |
+| A5 | Drift correlated per TRSA | 0.1 °/min, 0.01 dB/min |
+| B1 | Random error per TRM | 1°, 0.1 dB (optimistic end; today 2 to 3°, 0.2 to 0.3 dB) |
+| B2 | Error correlated per TRSA | 0.5°, 0.05 dB |
+<!-- TRANSLATION CURSOR: next part to translate is §11 of Choix_architecturaux.md from the line after "| B2 | Erreur
+corrélée par TRSA |" of step 3.4 (line 1881 of the French file on 29 November 2026) onward, in order; the table of the
+variables of step 3.4 continues there. Each chunk is appended here, the cursor moved after it, and committed. -->
 
