@@ -14,10 +14,19 @@ of the optimiser read the same file (RADAR_PARAMS is inherited from the parent e
 
 Entry of a system section: name = { value = ..., unit = "...", status = "V" | "D" | "?", source = "...", date = "..." }
 (all five keys required). [tool.*] sections may give a bare value.
+
+Trace of the readers (step 5.6, parameter traceability, user 29 November 2026): with RADAR_PARAM_TRACE=<directory>,
+every read records which module and function read which entry; each process appends each new (entry, module,
+function) once to <directory>/<pid>.jsonl at the moment it first occurs, so worker processes that end without a normal
+exit lose nothing. A read at the top level of a module (a module constant) is recorded with the function "<module>".
+Off by default (one test of a module variable per read). The full test pass N3 sets it; tools/gen_param_trace.py
+assembles the files into Documentation/Tracabilite_des_parametres.md.
 """
 from __future__ import annotations
 
+import json
 import os
+import sys
 import tomllib
 from dataclasses import dataclass
 from typing import Any, Dict, Iterator, Optional, Tuple
@@ -26,6 +35,9 @@ PARAMS_ENV = "RADAR_PARAMS"
 DEFAULT_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "radar_system.toml")
 STATUSES = ("V", "D", "?")
 _ENTRY_KEYS = ("value", "unit", "status", "source", "date")
+TRACE_ENV = "RADAR_PARAM_TRACE"
+_APP_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_THIS_FILE = os.path.abspath(__file__)
 
 
 class ParamError(ValueError):
@@ -47,6 +59,32 @@ class Params:
         self._entries = entries
         self.path = path
         self.read_keys: set = set()     # keys the code has read (the test bench flags entries nothing reads)
+        trace_dir = os.environ.get(TRACE_ENV)
+        self._trace_file = os.path.join(trace_dir, f"{os.getpid()}.jsonl") if trace_dir else None
+        self._trace_seen: set = set()
+        if trace_dir:
+            os.makedirs(trace_dir, exist_ok=True)
+
+    def _trace(self, keys) -> None:
+        """Record the reader of keys (the first frame outside this file): module path relative to app/, function."""
+        f = sys._getframe(2)
+        while f is not None and os.path.abspath(f.f_code.co_filename) == _THIS_FILE:
+            f = f.f_back
+        if f is None:
+            return
+        fn = os.path.abspath(f.f_code.co_filename)
+        mod = os.path.relpath(fn, _APP_DIR).replace(os.sep, "/") if fn.startswith(_APP_DIR) else os.path.basename(fn)
+        func = f.f_code.co_name
+        new = [(k, mod, func) for k in keys if (k, mod, func) not in self._trace_seen]
+        if not new:
+            return
+        self._trace_seen.update(new)
+        try:
+            with open(self._trace_file, "a", encoding="utf-8") as fh:
+                for k, m, fu in new:
+                    fh.write(json.dumps({"key": k, "module": m, "function": fu}) + "\n")
+        except OSError:          # a trace that cannot be written never stops a calculation
+            pass
 
     def get(self, key: str) -> Any:
         return self.meta(key).value
@@ -57,6 +95,8 @@ class Params:
         except KeyError:
             raise KeyError(f"parameter '{key}' missing from {self.path}") from None
         self.read_keys.add(key)
+        if self._trace_file is not None:
+            self._trace((key,))
         return p
 
     def section(self, prefix: str) -> Dict[str, Any]:
@@ -66,6 +106,8 @@ class Params:
         if not keys:
             raise KeyError(f"section '{prefix}' missing from {self.path}")
         self.read_keys.update(keys)
+        if self._trace_file is not None:
+            self._trace(keys)
         return {k[n:]: self._entries[k].value for k in keys}
 
     def __iter__(self) -> Iterator[Param]:

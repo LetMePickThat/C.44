@@ -10,6 +10,24 @@
 #                         [?] known conflict between sources, to settle
 # Every value, with its tag and source, lives in radar_system.toml (repository root).
 #
+# Changes V6.53.1 -> V6.53.2 (step 5.7, block E7, user 20 November 2026): jamming.null_min_offset_hpbw 1.0 -> 1.3, the
+#   first null of the receive patterns lies at 1.28-1.56 HPBW, so no null is placed inside the main lobe.
+# Changes V6.53.0 -> V6.53.1 (step 5.7, block E6, user 20 November 2026): thermal.ship_heat_rejection_mw 6 -> 8 MW,
+#   equal to the electrical budget of the radar: the heat can no longer bind.
+# Changes V6.52.0 -> V6.53.0 (step 5.7, B8 pass 2, user 19 November 2026): a share beta of the power of a target with a
+#   dominant scatterer is common to all frequencies and looks within T0 (G = beta A + (1 - beta) B', rm.common_part,
+#   b_shape); analytic confirmation and initiation averaged over 12 generalised Gauss-Laguerre nodes of A, Monte-Carlo
+#   draws A per detection / per track renewed after T0; beta = 0 bit-identical.
+# Changes V6.51.0 -> V6.52.0 (step 5.7, B8 pass 1, user 19 November 2026): hop decorrelation of a dominant scatterer:
+#   frontal_depth_m (radial extent, c / 2L) and fluct_fixed_var_frac (share of the variance not decorrelated by a hop),
+#   moment-matched look shape (rm.hop_shape); KKV 0.3 m and 0.5 (status D, calibration by physical optics in V2).
+# Changes V6.50.1 -> V6.51.0 (step 5.7, B9 and B11, user 19 November 2026): the search Pfa per cell rounded DOWN to
+#   1/20 decade (detection.quantise_pfa), so the analytic false alarms never exceed fa_per_rr; pulse_scale output at
+#   full precision.
+# Changes V6.50.0 -> V6.50.1 (step 5.7, A4, user 19 November 2026): compute.reselect_ops_per_entry 1e3 -> 1e4 op (V),
+#   reported only, out of the load and the verdict.
+# RF MODEL FROZEN AT V6.53.2 at the closure of step 5.7 (user, 29 November 2026).
+#
 # Changes V6.49.0 -> V6.50.0 (user, 13 November 2026, step 5.5, renvoi of step 3.3, Q1-Q5): tracks of the fast estimate
 #   - the instant profile (core/cost_profile, format 5) keeps the track brackets that its exact budget
 #     (tracking.sector_budget, Ku reference frequency, as the confirmation) already priced with the step 3.3 model

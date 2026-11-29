@@ -266,14 +266,17 @@ def compute_case(case: str) -> dict:
     use = os.environ.get("RADAR_CASE_CACHE", "1") != "0"
     path = os.path.join(CASE_CACHE_DIR, f"{case}.json")
     fp = code_fingerprint() if use else ""
+    trace = os.environ.get("RADAR_PARAM_TRACE")      # step 5.6: readers of the parameters recorded for this case
     if use and os.path.exists(path):
         try:
             with open(path, encoding="utf-8") as fh:
                 got = json.load(fh)
-            if got.get("fingerprint") == fp:
-                return got["data"]
+            if got.get("fingerprint") == fp and (not trace or _trace_complete(trace, fp)):
+                return got["data"]       # the readers recorded when it was computed stay valid (same fingerprint)
         except (OSError, ValueError):
             pass
+    if trace:
+        _trace_reset(trace)
     if case == "model":
         data = model_case()
     else:
@@ -288,7 +291,32 @@ def compute_case(case: str) -> dict:
         os.replace(tmp, path)
         with open(path, encoding="utf-8") as fh:      # the same JSON round trip as a cache hit
             data = json.load(fh)["data"]
+    if trace:
+        with open(os.path.join(trace, "complete.json"), "w", encoding="utf-8") as fh:
+            json.dump({"fingerprint": fp}, fh)
     return data
+
+
+def _trace_complete(trace: str, fp: str) -> bool:
+    """The readers of a case were recorded when it was computed with this code fingerprint."""
+    try:
+        with open(os.path.join(trace, "complete.json"), encoding="utf-8") as fh:
+            return json.load(fh).get("fingerprint") == fp
+    except (OSError, ValueError):
+        return False
+
+
+def _trace_reset(trace: str) -> None:
+    """A case computed again: the readers of its former calculation go, this process's own file (the reads of its
+    imports, written before) stays."""
+    own = f"{os.getpid()}.jsonl"
+    if os.path.isdir(trace):
+        for f in os.listdir(trace):
+            if (f.endswith(".jsonl") and f != own) or f == "complete.json":
+                try:
+                    os.remove(os.path.join(trace, f))
+                except OSError:
+                    pass
 
 
 # ----------------------------------------------------------------------------- snapshots

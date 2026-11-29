@@ -40,7 +40,7 @@ Since 2026-10-25 a full pass is ONE command: `python tests/run_tests.py N3` (glo
 tests/.n3_progress.txt; self-test, cost table, each case once in its own process via tests/.case_cache, impact report
 to tests/.impact_last.md, whole suite); then update_snapshots.py (instant from the cached cases) if intended.
 
-LaTeX (desktop, installed 2026-10-26 on user request): MiKTeX 25.12 user scope, %LOCALAPPDATA%/Programs/MiKTeX/miktex/bin/x64/pdflatex.exe (not on PATH in Git Bash), AutoInstall=1; build Documentation/design/radar_design_fr.tex and radar_design.tex with pdflatex x3 (-output-directory in the scratchpad, copy the PDFs back: no aux files in the repo).
+LaTeX (desktop, installed 2026-10-26 on user request): MiKTeX 25.12 user scope, %LOCALAPPDATA%/Programs/MiKTeX/miktex/bin/x64/pdflatex.exe (not on PATH in Git Bash), AutoInstall=1; build Documentation/design/radar_design.tex (English only since 2026-11-29, French version deleted by the user) with pdflatex x3 (-output-directory in the scratchpad, copy the PDFs back: no aux files in the repo).
 Shell pitfalls (Windows, Git Bash): long bash heredocs sometimes fail ("unexpected EOF"): write the Python edit
 script to a file (Write tool) then run it; a "\\n" inside an edit script can become a real newline; multiprocessing
 tests must run from a script file, not stdin; the auto-mode classifier may be unavailable (use Edit / Write, retry).

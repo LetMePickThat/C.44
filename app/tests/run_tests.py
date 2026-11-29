@@ -300,6 +300,20 @@ def _run_concurrently(prog: "N3Progress", jobs, at_once: int, extra=()) -> dict:
     return res
 
 
+PARAM_READS = os.path.join(TESTS, ".param_reads")   # step 5.6: readers of the parameters, one directory per N3 item
+
+
+def _trace_env(item: str, reset: bool = False, **extra) -> dict:
+    """Environment of an N3 item with its own directory of parameter readers (core/params.py, RADAR_PARAM_TRACE).
+    reset: the item always runs in full, so its former readers go first (a case resets its own directory only when it
+    is computed again, tests/testbench.compute_case)."""
+    d = os.path.join(PARAM_READS, item)
+    if reset and os.path.isdir(d):
+        shutil.rmtree(d, ignore_errors=True)
+    os.makedirs(d, exist_ok=True)
+    return dict(os.environ, RADAR_PARAM_TRACE=d, **extra)
+
+
 def _cost_table_current(py: str) -> bool:
     return subprocess.run([py, "-c", "import sys; from core import cost_estimate as ce; t = ce.load_table(); "
                                      "sys.exit(0 if t is not None and t.is_current else 1)"], cwd=ROOT).returncode == 0
@@ -319,16 +333,19 @@ def full_pass() -> int:
     items = (["self-test"] + (["cost table"] if stale else []) + [f"case {c}" for c in cases]
              + ["test suite (no snapshots)", "impact report", "snapshot tests"])
     prog = N3Progress(items)
-    res = {"self-test": _run_with_bar(prog, "self-test", [py, os.path.join("core", "radar_model.py"), "--selftest"])}
+    res = {"self-test": _run_with_bar(prog, "self-test", [py, os.path.join("core", "radar_model.py"), "--selftest"],
+                                      env=_trace_env("self_test", reset=True))}
     if stale:
-        res["cost table"] = _run_with_bar(prog, "cost table", [py, os.path.join("tools", "gen_cost_table.py")])
+        res["cost table"] = _run_with_bar(prog, "cost table", [py, os.path.join("tools", "gen_cost_table.py")],
+                                          env=_trace_env("cost_table", reset=True))
     else:
         print("[N3] cost table current: not rebuilt", flush=True)
-    env_case = dict(os.environ, RADAR_MAX_WORKERS=str(N3_CASE_WORKERS))
     jobs = [(f"case {c}", [py, "-c", "import sys; sys.path.insert(0, 'tests'); "
-                                     f"import testbench as tb; tb.compute_case({c!r})"], env_case) for c in cases]
+                                     f"import testbench as tb; tb.compute_case({c!r})"],
+             _trace_env(f"case_{c}", RADAR_MAX_WORKERS=str(N3_CASE_WORKERS))) for c in cases]
     suite = [("test suite (no snapshots)", [py, "-m", "pytest", "--testmon-noselect", "-rf", "-n", str(N3_SUITE_WORKERS),
-                                            "--ignore", SNAPSHOT_TESTS], None)]
+                                            "--ignore", SNAPSHOT_TESTS],
+              _trace_env("suite", reset=True, RADAR_N3_REGEN="1"))]
     res.update(_run_concurrently(prog, jobs, N3_CASES_AT_ONCE, suite))
     res["impact report"] = _run_with_bar(prog, "impact report", [py, os.path.join("tests", "impact_report.py"),
                                                                  "-o", IMPACT_OUT])
@@ -341,6 +358,20 @@ def full_pass() -> int:
     print(f"\n[N3] {'PASSED' if not bad else 'FAILED: ' + ', '.join(bad)} in {el / 60:.1f} min "
           f"(logs: tests/.n3_*.log; impact report: tests/.impact_last.md)")
     print(f"commit line: Tests: N3 full pass ({el / 60:.1f} min){'' if not bad else ' -- FAILURES'}")
+    # step 5.6: the traceability document, regenerated only from a complete collection of the readers (every case
+    # computed, the suite run to its end even with failed tests: pytest 1; an interruption or an error is 2 and more)
+    suite_rc = res.get("test suite (no snapshots)")
+    complete = (res.get("self-test") == 0 and all(res.get(f"case {c}") == 0 for c in cases) and suite_rc in (0, 1)
+                and res.get("cost table", 0) == 0)
+    if complete:
+        g = subprocess.run([py, os.path.join("tools", "gen_param_trace.py")], cwd=ROOT, capture_output=True, text=True,
+                           env={k: v for k, v in os.environ.items() if k != "RADAR_PARAM_TRACE"})
+        lines = [ln for ln in (g.stdout or "").splitlines() if ln.startswith("traçabilité")]
+        print(f"[N3] {lines[-1] if lines and g.returncode == 0 else 'traceability: generation FAILED: ' + (g.stderr or '')[-300:]}"
+              f" (Documentation/Tracabilite_des_parametres.md)")
+    else:
+        print("[N3] traceability not regenerated: the collection of the readers is incomplete (a case, the self-test or "
+              "the suite did not finish)")
     if not bad:
         shutil.copyfile(PARAMS, LAST)
     print("then, if the changes are intended: python tests/update_snapshots.py (from the computed cases) and the "

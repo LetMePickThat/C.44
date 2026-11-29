@@ -2234,6 +2234,66 @@ def test_every_parameter_is_read_by_the_code():
     assert not unread, f"parameters read by no module: {unread}"
 
 
+def _param_trace_tool():
+    spec = importlib.util.spec_from_file_location("gen_param_trace", os.path.join(tb.ROOT, "tools", "gen_param_trace.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_param_trace_records_the_readers(tmp_path):
+    """Step 5.6 (parameter traceability): with RADAR_PARAM_TRACE a process records each (entry, module, function) it
+    reads, once, in <directory>/<pid>.jsonl; a module constant is read by "<module>", a call inside a function by that
+    function; without the variable nothing is written."""
+    import subprocess
+    code = ("import sys; sys.path.insert(0, '.'); from core import detection; from core.params import P\n"
+            "def reader():\n    return P.get('detection.pfa')\nreader(); reader()\n")
+    script = tmp_path / "reader_probe.py"
+    script.write_text(code, encoding="utf-8")
+    d = tmp_path / "reads"
+    env = dict(os.environ, RADAR_PARAM_TRACE=str(d))
+    subprocess.run([sys.executable, str(script)], cwd=tb.ROOT, env=env, check=True)
+    rows = [json.loads(ln) for f in d.glob("*.jsonl") for ln in f.read_text(encoding="utf-8").splitlines()]
+    assert {"key": "tool.detection.cum_snr_tol_db", "module": "core/detection.py", "function": "<module>"} in rows
+    probe = [r for r in rows if r["key"] == "detection.pfa" and r["function"] == "reader"]
+    assert len(probe) == 1                                   # read twice, recorded once
+    files = sorted(d.glob("*.jsonl"))
+    env.pop("RADAR_PARAM_TRACE")
+    subprocess.run([sys.executable, str(script)], cwd=tb.ROOT, env=env, check=True)
+    assert sorted(d.glob("*.jsonl")) == files                # no trace without the variable
+
+
+def test_section_5_of_the_documentation_matches_the_parameter_file():
+    """Step 5.6 (user: keep section 5 of Choix_architecturaux.md, checked): every value and status written in its
+    parameter tables is the one of radar_system.toml (SI prefixes, %, French decimals, lists, vrai / faux read)."""
+    g = _param_trace_tool()
+    assert len(g.doc_rows()) > 150                           # the tables are found (215 entries on 29 November 2026)
+    bad = g.documentation_mismatches()
+    assert not bad, "section 5 differs from radar_system.toml: " + "; ".join(f"{k} {w}: doc {d!r}, file {f}"
+                                                                            for k, w, d, f in bad)
+
+
+def test_documented_value_reader():
+    g = _param_trace_tool()
+    assert g.value_documented("4 900", 4900) and g.value_documented("0,945", 0.945)
+    assert g.value_documented("10 µm", 1e-5) and g.value_documented("±10 %", 0.1)
+    assert g.value_documented("[0, 90, 180, 270]°", [0, 90, 180, 270]) and g.value_documented("vrai", True)
+    assert g.value_documented("1/3", 1 / 3) and g.value_documented("\"−Z\"", "-Z")
+    assert g.value_documented("10⁻⁴", 1e-4) and g.value_documented("2·10⁻³", 2e-3)
+    assert g.value_documented("25°", 20) is False and g.value_documented("option", "CA") is False
+    assert g.value_documented("voir la formule", 3.0) is None
+
+
+def test_traceability_document_is_current():
+    """Step 5.6: Documentation/Tracabilite_des_parametres.md carries the stamps of the values and statuses of the file;
+    after an edit of radar_system.toml it must be generated again (python tools/gen_param_trace.py, or the next N3,
+    which regenerates it at its end: skipped inside the N3)."""
+    if os.environ.get("RADAR_N3_REGEN") == "1":
+        pytest.skip("the N3 regenerates the traceability document at its end")
+    g = _param_trace_tool()
+    assert g.is_current(), "radar_system.toml changed since the traceability document: python tools/gen_param_trace.py"
+
+
 @pytest.mark.parametrize("text,msg", [
     ('[detection]\npd = 0.9\n', "bare value"),
     ('[detection]\npd = { value = 0.9, unit = "-", status = "X", source = "s", date = "" }\n', "status 'X'"),
