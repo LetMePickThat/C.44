@@ -2263,27 +2263,6 @@ def test_param_trace_records_the_readers(tmp_path):
     assert sorted(d.glob("*.jsonl")) == files                # no trace without the variable
 
 
-def test_section_5_of_the_documentation_matches_the_parameter_file():
-    """Step 5.6 (user: keep section 5 of Choix_architecturaux.md, checked): every value and status written in its
-    parameter tables is the one of radar_system.toml (SI prefixes, %, French decimals, lists, vrai / faux read)."""
-    g = _param_trace_tool()
-    assert len(g.doc_rows()) > 150                           # the tables are found (215 entries on 29 November 2026)
-    bad = g.documentation_mismatches()
-    assert not bad, "section 5 differs from radar_system.toml: " + "; ".join(f"{k} {w}: doc {d!r}, file {f}"
-                                                                            for k, w, d, f in bad)
-
-
-def test_documented_value_reader():
-    g = _param_trace_tool()
-    assert g.value_documented("4 900", 4900) and g.value_documented("0,945", 0.945)
-    assert g.value_documented("10 µm", 1e-5) and g.value_documented("±10 %", 0.1)
-    assert g.value_documented("[0, 90, 180, 270]°", [0, 90, 180, 270]) and g.value_documented("vrai", True)
-    assert g.value_documented("1/3", 1 / 3) and g.value_documented("\"−Z\"", "-Z")
-    assert g.value_documented("10⁻⁴", 1e-4) and g.value_documented("2·10⁻³", 2e-3)
-    assert g.value_documented("25°", 20) is False and g.value_documented("option", "CA") is False
-    assert g.value_documented("voir la formule", 3.0) is None
-
-
 def test_traceability_document_is_current():
     """Step 5.6: Documentation/Tracabilite_des_parametres.md carries the stamps of the values and statuses of the file;
     after an edit of radar_system.toml it must be generated again (python tools/gen_param_trace.py, or the next N3,

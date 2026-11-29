@@ -1,19 +1,19 @@
-# Traçabilité des paramètres
+# Parameter traceability
 
-Document **généré** par `tools/gen_param_trace.py` à la fin de chaque passe complète N3 (ne pas l'éditer à la main). Il donne, pour chaque paramètre du modèle et du simulateur de scénario, sa valeur, son unité, son statut, sa date et sa source tels qu'ils sont dans `radar_system.toml`, les modules et fonctions du code qui le lisent (relevés pendant le calcul des missions de test et la suite de tests du N3), la section de `Choix_architecturaux.md` qui le décrit, et l'historique de ses changements de valeur et de statut tiré de git. Les réglages de l'outil (`[tool.*]`) sont en annexe, avec leur valeur et leur unité seulement.
+This document is **generated** by `tools/gen_param_trace.py` at the end of every full test pass N3; do not edit it by hand. For every parameter of the model and of the scenario simulator it gives the value, unit, status, date and source written in `radar_system.toml`, the modules and functions of the code that read it (recorded while the N3 computes the test missions and runs the test suite), the section of the reference `Documentation/design/radar_design.tex` that describes it, and the history of its changes of value and of status taken from git. The settings of the tool (`[tool.*]`) are listed in an annex with their value and unit only.
 
-- Version du modèle : **V6.53.2**
-- Empreinte des valeurs : `e6570f738cff9650`
-- Empreinte des statuts : `3261240b47117a1a`
-- Générée le 2026-11-29, sur le commit `e77e7d8`
-- Entrées : 501 du modèle et du simulateur (V : 498, D : 3, ? : 0), 324 réglages de l'outil
-- Lectures relevées dans : aucune collecte (lancer un N3)
-- Paramètres lus seulement au chargement d'un module (constante de module) : 0. Pour ceux-là, le lecteur indiqué est le module et non la fonction où la valeur agit.
-- Paramètres sans lecteur relevé : 500 (geometry.face_phi_deg, geometry.tilt_deg, aperture.ku_trm_pitch_m, aperture.ku_trm_per_trsa_side, aperture.s_trm_per_trsa_side, aperture.trsa_rows, aperture.trsa_gap_m, aperture.rx_sll_options_db, aperture.rx_taper_nbar, aperture.rx_taper_edge, aperture.grating_lobe_g0, aperture.tx_polarisation, ...)
+- Model version: **V6.53.2**
+- Stamp of the values: `e6570f738cff9650`
+- Stamp of the statuses: `3261240b47117a1a`
+- Generated on 2026-11-29, at commit `f126af3`
+- Entries: 501 of the model and the simulator (V: 498, D: 3, ?: 0), 324 settings of the tool
+- Readers recorded in: no collection yet (run an N3)
+- Parameters read only when a module is loaded (a module constant): 0. For those, the reader given is the module, not the function in which the value acts.
+- Parameters with no reader recorded: 500 (geometry.face_phi_deg, geometry.tilt_deg, aperture.ku_trm_pitch_m, aperture.ku_trm_per_trsa_side, aperture.s_trm_per_trsa_side, aperture.trsa_rows, aperture.trsa_gap_m, aperture.rx_sll_options_db, aperture.rx_taper_nbar, aperture.rx_taper_edge, aperture.grating_lobe_g0, aperture.tx_polarisation, ...)
 
-La colonne « Lu par » écrit `module : fonction` ; `(chargement)` désigne une lecture au chargement du module. La colonne « Doc » renvoie à la section de `Choix_architecturaux.md`.
+The column "Read by" writes `module`: function, and "(module load)" marks a read when the module is loaded. The column "Reference" names the section of the reference that describes the parameter.
 
-## Sommaire
+## Contents
 
 - [`[meta]`](#meta) (1)
 - [`[geometry]`](#geometry) (2)
@@ -67,1049 +67,1049 @@ La colonne « Lu par » écrit `module : fonction` ; `(chargement)` désigne une
 - [`[sim.bodies]`](#simbodies) (2)
 - [`[sim.planets]`](#simplanets) (8)
 - [`[sim.moons]`](#simmoons) (41)
-- [Annexe : réglages de l'outil](#annexe--réglages-de-loutil)
+- [Annex: settings of the tool](#annex-settings-of-the-tool)
 
 ## `[meta]`
 
-| Paramètre | Valeur | Unité | Statut | Date | Lu par | Doc | Source |
+| Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `file_version` | "1.0" |  | V | 2026-11-20 | — | 5.1 | step 0.1: constants moved out of the code unchanged (model V6.0.12); locked at 5.7 block E (user, 2026-11-20) |
+| `file_version` | "1.0" |  | V | 2026-11-20 | — | — | step 0.1: constants moved out of the code unchanged (model V6.0.12); locked at 5.7 block E (user, 2026-11-20) |
 
-Historique des changements de valeur et de statut :
+Changes of value and of status:
 
-- 2026-11-20 (`497de02`) `file_version` : statut D → V
+- 2026-11-20 (`497de02`) `file_version`: status D → V
 
 ## `[geometry]`
 
-| Paramètre | Valeur | Unité | Statut | Date | Lu par | Doc | Source |
+| Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `face_phi_deg` | [0.0, 90.0, 180.0, 270.0] | deg | V | 2026-10-20 | — | 5.2 | 4 faces x 90 deg about the ship axis (Z = nose); confirmed in review 0.3 |
-| `tilt_deg` | 25 | deg | V | 2026-10-19 | — | 5.2 | all four arrays tilted toward +Z (nose), lighthouse model; was 20 deg (V6.0.12); confirmed in review 0.3 |
+| `face_phi_deg` | [0.0, 90.0, 180.0, 270.0] | deg | V | 2026-10-20 | — | The radar: faces and geometry | 4 faces x 90 deg about the ship axis (Z = nose); confirmed in review 0.3 |
+| `tilt_deg` | 25 | deg | V | 2026-10-19 | — | The radar: faces and geometry | all four arrays tilted toward +Z (nose), lighthouse model; was 20 deg (V6.0.12); confirmed in review 0.3 |
 
-Aucun changement de valeur ni de statut depuis l'ajout des entrées.
+No change of value or of status since the entries were added.
 
 ## `[aperture]`
 
-| Paramètre | Valeur | Unité | Statut | Date | Lu par | Doc | Source |
+| Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `ku_trm_pitch_m` | 0.0104 | m | V | 2026-10-20 | — | 5.3 | emissive face of a Ku TRM, 10.4 x 10.4 mm |
-| `ku_trm_per_trsa_side` | 25 | - | V | 2026-10-20 | — | 5.3 | 25 x 25 Ku TRMs (625) per TRSA |
-| `s_trm_per_trsa_side` | 5 | - | V | 2026-10-20 | — | 5.3 | 5 x 5 S TRMs per TRSA (52 mm pitch, ~lambda/2; only divisor of 25 near lambda/2); recalled design discussion |
-| `trsa_rows` | [6, 8, 10, 12, 14, 16, 16, 16, 16, 16, 16, 14, 12, 10, 8, 6] | - | V | 2026-10-20 | — | 5.3 | TRSAs per grid row, approximate octagon, rows centred (196 TRSAs) |
-| `trsa_gap_m` | 0.0005 | m | V | 2026-10-20 | — | 5.3 | clear mechanical gap between adjacent TRSAs, dead region; 2 mm -> 0.5 mm at step 1.2 (user): the 2 mm pitch break between TRSAs made gap lobes next to the grating lobe (Ku -16.6 dB) that broke the RX sidelobe options at large scan; 0.5 mm needs CTE-matched TRSA / backplane materials (thermal excursion ~0.08 mm vs ~0.6 mm Al on CFRP over 100 K, estimate) |
-| `rx_sll_options_db` | [-25.0, -30.0, -35.0] | dB | V | 2026-10-20 | — | 5.3 | peak sidelobe level of the RX weighting offered to the operator PER WATCH VOLUME (mission key rx_sll_db, one setting for S and Ku; default in [tool.mission_defaults.sector]); step 1.1 |
-| `rx_taper_nbar` | 5 | - | V | 2026-10-20 | — | 5.3 | circular Taylor law of the RX weighting, nbar; its design level is fitted numerically so that the real octagon reaches each option (step 1.1) |
-| `rx_taper_edge` | "inscribed" |  | V | 2026-11-20 | — | 5.3 | radius where the Taylor law reaches its edge value: inscribed = D_env / 2 (corner elements keep the edge value; higher efficiency than circumscribed for the same achieved level, step 1.1 exploration) \| circumscribed; locked at 5.7 E1 (user, 2026-11-20): +0.12-0.16 dB RX gain vs circumscribed, far sidelobes 1.2-1.6 dB higher in S (already below -33 dB), 0.2-0.35 dB in Ku |
-| `grating_lobe_g0` | 0.02 | - | V | 2026-10-20 | — | 5.3 | width (in u) of the rise of \|Gamma\| as the first grating lobe approaches the visible region, \|G_gl\| = exp(-g / g0); this term alone with the 0.5 mm gaps: 0.76 dB per pass at 2.9 GHz / 75 deg (g = 0.018; 1.8 dB with the WAIM term), 0.02 dB at 2.85 GHz / 75 deg, ~0 at 2.8 GHz; with the former 2 mm gaps 3.0 dB at 2.9 GHz / 75 deg (step 1.2) |
-| `tx_polarisation` | "linear_ev" |  | V | 2026-11-20 | — | 5.3 | TX polarisation: linear along e_v (face axis in the plane of the ship axis), one PA per TRM (step 1.2). No budget effect with the dual-pol RX; reference of Faraday (2.5) and polarimetry (3.3). Option to evaluate at 3.3: e_u / e_v switching per dwell (single PA + switch, ~0.1-0.2 dB); locked at 5.7 E2 (user, 2026-11-20): reference polarisation, e_u / e_v switching kept as the F5 option |
-| `eta_ohmic` | 1 | - | V | 2026-10-20 | — | 5.3 | radiating-element efficiency, no feed in the digital V6 (local TX / pre-LNA paths are in TX_chain and T_sys); was 0.96 = V5.6.0 low-loss feed (sec. 5.1.7); can carry extra losses later |
+| `ku_trm_pitch_m` | 0.0104 | m | V | 2026-10-20 | — | Antenna model | emissive face of a Ku TRM, 10.4 x 10.4 mm |
+| `ku_trm_per_trsa_side` | 25 | - | V | 2026-10-20 | — | Antenna model | 25 x 25 Ku TRMs (625) per TRSA |
+| `s_trm_per_trsa_side` | 5 | - | V | 2026-10-20 | — | Antenna model | 5 x 5 S TRMs per TRSA (52 mm pitch, ~lambda/2; only divisor of 25 near lambda/2); recalled design discussion |
+| `trsa_rows` | [6, 8, 10, 12, 14, 16, 16, 16, 16, 16, 16, 14, 12, 10, 8, 6] | - | V | 2026-10-20 | — | Antenna model | TRSAs per grid row, approximate octagon, rows centred (196 TRSAs) |
+| `trsa_gap_m` | 0.0005 | m | V | 2026-10-20 | — | Antenna model | clear mechanical gap between adjacent TRSAs, dead region; 2 mm -> 0.5 mm at step 1.2 (user): the 2 mm pitch break between TRSAs made gap lobes next to the grating lobe (Ku -16.6 dB) that broke the RX sidelobe options at large scan; 0.5 mm needs CTE-matched TRSA / backplane materials (thermal excursion ~0.08 mm vs ~0.6 mm Al on CFRP over 100 K, estimate) |
+| `rx_sll_options_db` | [-25.0, -30.0, -35.0] | dB | V | 2026-10-20 | — | Antenna model | peak sidelobe level of the RX weighting offered to the operator PER WATCH VOLUME (mission key rx_sll_db, one setting for S and Ku; default in [tool.mission_defaults.sector]); step 1.1 |
+| `rx_taper_nbar` | 5 | - | V | 2026-10-20 | — | Antenna model | circular Taylor law of the RX weighting, nbar; its design level is fitted numerically so that the real octagon reaches each option (step 1.1) |
+| `rx_taper_edge` | "inscribed" |  | V | 2026-11-20 | — | Antenna model | radius where the Taylor law reaches its edge value: inscribed = D_env / 2 (corner elements keep the edge value; higher efficiency than circumscribed for the same achieved level, step 1.1 exploration) \| circumscribed; locked at 5.7 E1 (user, 2026-11-20): +0.12-0.16 dB RX gain vs circumscribed, far sidelobes 1.2-1.6 dB higher in S (already below -33 dB), 0.2-0.35 dB in Ku |
+| `grating_lobe_g0` | 0.02 | - | V | 2026-10-20 | — | Antenna model | width (in u) of the rise of \|Gamma\| as the first grating lobe approaches the visible region, \|G_gl\| = exp(-g / g0); this term alone with the 0.5 mm gaps: 0.76 dB per pass at 2.9 GHz / 75 deg (g = 0.018; 1.8 dB with the WAIM term), 0.02 dB at 2.85 GHz / 75 deg, ~0 at 2.8 GHz; with the former 2 mm gaps 3.0 dB at 2.9 GHz / 75 deg (step 1.2) |
+| `tx_polarisation` | "linear_ev" |  | V | 2026-11-20 | — | Antenna model | TX polarisation: linear along e_v (face axis in the plane of the ship axis), one PA per TRM (step 1.2). No budget effect with the dual-pol RX; reference of Faraday (2.5) and polarimetry (3.3). Option to evaluate at 3.3: e_u / e_v switching per dwell (single PA + switch, ~0.1-0.2 dB); locked at 5.7 E2 (user, 2026-11-20): reference polarisation, e_u / e_v switching kept as the F5 option |
+| `eta_ohmic` | 1 | - | V | 2026-10-20 | — | Antenna model | radiating-element efficiency, no feed in the digital V6 (local TX / pre-LNA paths are in TX_chain and T_sys); was 0.96 = V5.6.0 low-loss feed (sec. 5.1.7); can carry extra losses later |
 
-Historique des changements de valeur et de statut :
+Changes of value and of status:
 
-- 2026-10-20 (`c5c2400`) `eta_ohmic` : valeur 0.96 → 1
-- 2026-10-20 (`32df57b`) `trsa_gap_m` : valeur 0.002 → 0.0005
-- 2026-11-20 (`497de02`) `rx_taper_edge` : statut D → V
-- 2026-11-20 (`497de02`) `tx_polarisation` : statut D → V
+- 2026-10-20 (`c5c2400`) `eta_ohmic`: value 0.96 → 1
+- 2026-10-20 (`32df57b`) `trsa_gap_m`: value 0.002 → 0.0005
+- 2026-11-20 (`497de02`) `rx_taper_edge`: status D → V
+- 2026-11-20 (`497de02`) `tx_polarisation`: status D → V
 
 ## `[search_grid]`
 
-| Paramètre | Valeur | Unité | Statut | Date | Lu par | Doc | Source |
+| Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `beam_spacing_hpbw` | 1.4 | HPBW | V | 2026-10-21 | — | 5.4 | hexagonal TX beam lattice of the search, in TX beamwidths: optimum of the step-2.3 criterion (Pd AVERAGED over the cell, real pattern): 1.4 at Pd 0.9 per look, 1.6 at 0.5, flat within 0.1 dB from 1.3 to 1.6; was 1.04 (worst-point optimum, V6.0.10). Corner of a cell -7.9 dB, so the lattice must be shifted every frame (grid_dithering). Per-sector tuning at 3.1 |
-| `beam_spacing_options_hpbw` | [1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2.0] | HPBW | V | 2026-10-23 | — | — | spacings the search optimiser tries for every sector, at every centre frequency, the cheapest kept (step 3.1, P5 E7 a: exact search; range 1.3-2.0 on a 0.1 step, user: the cumulative criterion lowers the Pd asked of a look, so the optimum often reached 1.6, the top of the step-2.3 range); beam_spacing_hpbw stays the value of the functions without a sector (fast estimate, model checks) |
-| `grid_dithering` | vrai |  | V | 2026-10-21 | — | 5.4 | the scheduler shifts the search lattice every frame (random or 3-4 offset sequence, step 2.3 option a): a radially closing target does not stay at the same place of its cell, so its position is drawn anew at each revisit (only 'true' is implemented; scheduler rule for 4.3) |
-| `rx_beam_spacing_hpbw` | 0.5 | HPBW_RX | V | 2026-10-20 | — | 5.4 | lattice of the digital RX beams formed in each TX position, in RX beamwidths (step 1.1, option C): residual RX grid loss 1.672 x 0.5^2 = 0.42 dB, ~3.4 RX beams per TX position at -25 dB (count -> compute load, 4.4); optimiser may tune it at 3.1 / 5.2 |
-| `enable_grid_loss` | vrai |  | V | 2026-10-20 | — | 5.4 | mean TX grid loss over the cell (V6.0.1); mean vs worst point revisited at 2.3 |
-| `frame_interleaved` | vrai |  | V | 2026-11-20 | — | 5.4 | echo wait hidden by interleaving positions (digital RX); false = dwell + 2R/c; scheduler assumption, to check at 4.3; locked at 5.7 E3 (user, 2026-11-20): checked by the 4.3 chronology, eclipse cost reinjected (5.2), imperfect interleaving covered by load_ceiling |
+| `beam_spacing_hpbw` | 1.4 | HPBW | V | 2026-10-21 | — | Detection criterion; Search optimiser | hexagonal TX beam lattice of the search, in TX beamwidths: optimum of the step-2.3 criterion (Pd AVERAGED over the cell, real pattern): 1.4 at Pd 0.9 per look, 1.6 at 0.5, flat within 0.1 dB from 1.3 to 1.6; was 1.04 (worst-point optimum, V6.0.10). Corner of a cell -7.9 dB, so the lattice must be shifted every frame (grid_dithering). Per-sector tuning at 3.1 |
+| `beam_spacing_options_hpbw` | [1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2.0] | HPBW | V | 2026-10-23 | — | Detection criterion; Search optimiser | spacings the search optimiser tries for every sector, at every centre frequency, the cheapest kept (step 3.1, P5 E7 a: exact search; range 1.3-2.0 on a 0.1 step, user: the cumulative criterion lowers the Pd asked of a look, so the optimum often reached 1.6, the top of the step-2.3 range); beam_spacing_hpbw stays the value of the functions without a sector (fast estimate, model checks) |
+| `grid_dithering` | vrai |  | V | 2026-10-21 | — | Detection criterion; Search optimiser | the scheduler shifts the search lattice every frame (random or 3-4 offset sequence, step 2.3 option a): a radially closing target does not stay at the same place of its cell, so its position is drawn anew at each revisit (only 'true' is implemented; scheduler rule for 4.3) |
+| `rx_beam_spacing_hpbw` | 0.5 | HPBW_RX | V | 2026-10-20 | — | Detection criterion; Search optimiser | lattice of the digital RX beams formed in each TX position, in RX beamwidths (step 1.1, option C): residual RX grid loss 1.672 x 0.5^2 = 0.42 dB, ~3.4 RX beams per TX position at -25 dB (count -> compute load, 4.4); optimiser may tune it at 3.1 / 5.2 |
+| `enable_grid_loss` | vrai |  | V | 2026-10-20 | — | Detection criterion; Search optimiser | mean TX grid loss over the cell (V6.0.1); mean vs worst point revisited at 2.3 |
+| `frame_interleaved` | vrai |  | V | 2026-11-20 | — | Detection criterion; Search optimiser | echo wait hidden by interleaving positions (digital RX); false = dwell + 2R/c; scheduler assumption, to check at 4.3; locked at 5.7 E3 (user, 2026-11-20): checked by the 4.3 chronology, eclipse cost reinjected (5.2), imperfect interleaving covered by load_ceiling |
 
-Historique des changements de valeur et de statut :
+Changes of value and of status:
 
-- 2026-10-21 (`102ea6f`) `beam_spacing_hpbw` : valeur 1.04 → 1.4
-- 2026-11-20 (`497de02`) `frame_interleaved` : statut D → V
+- 2026-10-21 (`102ea6f`) `beam_spacing_hpbw`: value 1.04 → 1.4
+- 2026-11-20 (`497de02`) `frame_interleaved`: status D → V
 
 ## `[detection]`
 
-| Paramètre | Valeur | Unité | Statut | Date | Lu par | Doc | Source |
+| Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `pd` | 0.9 | - | V | 2026-10-21 | — | 5.5 | search: CUMULATIVE probability of detection reached at the sector's range_km over the looks of a target closing at v_close_max (spaced v x RR, phase averaged), each look's Pd averaged over the target position (step 2.3, A1); Ku confirmation / tracking looks: single-look Pd. Per-sector setting at 5.1 |
-| `pfa` | 1e-08 | - | V | 2026-10-21 | — | 5.5 | false-alarm probability per independent cell in the 'pfa_cell' mode, and of the Ku confirmation / tracking looks (step 2.3, C3 / C5); 1e-6 until 2026-10-19 |
-| `fa_mode` | "fa_rate" |  | V | 2026-10-21 | — | 5.5 | false-alarm policy of the search (step 2.3, C1): 'fa_rate' = a tolerated number of false alarms per sector and per revisit (sector key fa_per_rr), the Pfa per cell follows the cell count; 'pfa_cell' = pfa per cell fixed. Mission setting at 5.1, confirmation cost in the optimiser at 5.2 |
-| `pfa_min` | 1e-14 | - | V | 2026-10-21 | — | — | lower bound of the derived Pfa per cell (step 2.3, C4) |
-| `pfa_max` | 0.0001 | - | V | 2026-10-21 | — | — | upper bound of the derived Pfa per cell (step 2.3, C4) |
-| `cum_pd_floor` | 0.001 | - | V | 2026-10-21 | — | 5.5 | looks whose Pd stays below this no longer count in the cumulative probability (step 2.3, A4: no other cap) |
+| `pd` | 0.9 | - | V | 2026-10-21 | — | Detection criterion | search: CUMULATIVE probability of detection reached at the sector's range_km over the looks of a target closing at v_close_max (spaced v x RR, phase averaged), each look's Pd averaged over the target position (step 2.3, A1); Ku confirmation / tracking looks: single-look Pd. Per-sector setting at 5.1 |
+| `pfa` | 1e-08 | - | V | 2026-10-21 | — | Detection criterion | false-alarm probability per independent cell in the 'pfa_cell' mode, and of the Ku confirmation / tracking looks (step 2.3, C3 / C5); 1e-6 until 2026-10-19 |
+| `fa_mode` | "fa_rate" |  | V | 2026-10-21 | — | Detection criterion | false-alarm policy of the search (step 2.3, C1): 'fa_rate' = a tolerated number of false alarms per sector and per revisit (sector key fa_per_rr), the Pfa per cell follows the cell count; 'pfa_cell' = pfa per cell fixed. Mission setting at 5.1, confirmation cost in the optimiser at 5.2 |
+| `pfa_min` | 1e-14 | - | V | 2026-10-21 | — | Detection criterion | lower bound of the derived Pfa per cell (step 2.3, C4) |
+| `pfa_max` | 0.0001 | - | V | 2026-10-21 | — | Detection criterion | upper bound of the derived Pfa per cell (step 2.3, C4) |
+| `cum_pd_floor` | 0.001 | - | V | 2026-10-21 | — | Detection criterion | looks whose Pd stays below this no longer count in the cumulative probability (step 2.3, A4: no other cap) |
 
-Aucun changement de valeur ni de statut depuis l'ajout des entrées.
+No change of value or of status since the entries were added.
 
 ## `[processing]`
 
-| Paramètre | Valeur | Unité | Statut | Date | Lu par | Doc | Source |
+| Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `range_grid_oversampling` | 4 | - | V | 2026-10-21 | — | 5.5 bis | detection grid in range, samples per c / 2B (digital interpolation of the ADC samples): mean straddle 0.05 dB at -25 dB (0.54 at 1.25, 0.22 at 2), step 2.2 C1, optimistic end |
-| `doppler_zero_padding` | 4 | - | V | 2026-10-21 | — | 5.5 bis | zero padding of the Doppler transform of a coherent block: mean straddle 0.07 dB (1.12 at 1, 0.29 at 2), step 2.2 C2, optimistic end |
-| `doppler_window` | "none" |  | V | 2026-10-21 | — | 5.5 bis | Doppler weighting: none (no clutter to reject in space; Doppler sidelobes of strong targets at 2.4 / 2.5), step 2.2 C3 |
-| `doppler_window_options_db` | [-30.0, -40.0] | dB | V | 2026-10-23 | — | 5.5 bis | Taylor Doppler weightings (nbar as range_taylor_nbar) the optimiser may give a coherent S search look where a surface clutters the sector (step 3.1, P4 Q5): sidelobes of the Doppler filter at these levels instead of -13 dB, weighting loss and wider filter computed; the default stays doppler_window |
-| `cfar_type` | "CA" |  | V | 2026-10-22 | — | 5.5 bis | CA = cell-averaging CFAR (homogeneous thermal noise in space), step 2.2 D1; option OS = ordered statistic, robust to neighbouring targets (step 2.4, D3); option GO = greatest-of the two half windows, holds the Pfa at clutter edges (step 2.5, G1) |
-| `cfar_os_rank_frac` | 0.75 | - | V | 2026-10-22 | — | 5.5 bis | OS-CFAR rank k = this x the reference cells (step 2.4, D3), loss exact for Swerling 1 on one sample |
-| `cfar_ref_cells` | 1024 | - | V | 2026-10-21 | — | 5.5 bis | CFAR reference cells: loss 0.04 dB (0.64 at 64, 0.16 at 256), exact for Swerling 1 on one sample at the model Pd / Pfa and applied to every look (slightly prudent), step 2.2 D2-D3, optimistic end |
+| `range_grid_oversampling` | 4 | - | V | 2026-10-21 | — | Signal processing | detection grid in range, samples per c / 2B (digital interpolation of the ADC samples): mean straddle 0.05 dB at -25 dB (0.54 at 1.25, 0.22 at 2), step 2.2 C1, optimistic end |
+| `doppler_zero_padding` | 4 | - | V | 2026-10-21 | — | Signal processing | zero padding of the Doppler transform of a coherent block: mean straddle 0.07 dB (1.12 at 1, 0.29 at 2), step 2.2 C2, optimistic end |
+| `doppler_window` | "none" |  | V | 2026-10-21 | — | Signal processing | Doppler weighting: none (no clutter to reject in space; Doppler sidelobes of strong targets at 2.4 / 2.5), step 2.2 C3 |
+| `doppler_window_options_db` | [-30.0, -40.0] | dB | V | 2026-10-23 | — | Signal processing | Taylor Doppler weightings (nbar as range_taylor_nbar) the optimiser may give a coherent S search look where a surface clutters the sector (step 3.1, P4 Q5): sidelobes of the Doppler filter at these levels instead of -13 dB, weighting loss and wider filter computed; the default stays doppler_window |
+| `cfar_type` | "CA" |  | V | 2026-10-22 | — | Signal processing | CA = cell-averaging CFAR (homogeneous thermal noise in space), step 2.2 D1; option OS = ordered statistic, robust to neighbouring targets (step 2.4, D3); option GO = greatest-of the two half windows, holds the Pfa at clutter edges (step 2.5, G1) |
+| `cfar_os_rank_frac` | 0.75 | - | V | 2026-10-22 | — | Signal processing | OS-CFAR rank k = this x the reference cells (step 2.4, D3), loss exact for Swerling 1 on one sample |
+| `cfar_ref_cells` | 1024 | - | V | 2026-10-21 | — | Signal processing | CFAR reference cells: loss 0.04 dB (0.64 at 64, 0.16 at 256), exact for Swerling 1 on one sample at the model Pd / Pfa and applied to every look (slightly prudent), step 2.2 D2-D3, optimistic end |
 
-Aucun changement de valeur ni de statut depuis l'ajout des entrées.
+No change of value or of status since the entries were added.
 
 ## `[power]`
 
-| Paramètre | Valeur | Unité | Statut | Date | Lu par | Doc | Source |
+| Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `trm_technology` | "GaN-on-diamond, microchannel cooling" |  | V | 2026-10-20 | — | 5.6 | V5.6.0: The TRM employs a GaN-on-diamond semiconductor architecture combined with microchannel cooling, enabling high power density and efficient heat removal suitable for sustained spaceborne operation under high peak and average load conditions |
-| `pae_duty_ref` | 0.1 | - | V | 2026-11-20 | — | 5.6 | duty at which band.<b>.pae_sat is specified (usual pulsed datasheet condition); PAE = pae_sat x tau / (tau + pae_t_edge_s) x min(1, 1 - pae_duty_slope (d - pae_duty_ref)), d = tau / PRI of a train (d_ref for a single pulse); step 1.3, replaces the constant pae 0.75 shared by S and Ku; locked at 5.7 E4 (user, 2026-11-20): datasheet convention, effect <= 0.04 dB over 0.05-0.20 |
-| `psu_eff` | 0.95 | - | V | 2026-10-20 | — | 5.6 | power supply efficiency (CHAIN_EFF factor) |
-| `distribution_eff` | 0.995 | - | V | 2026-10-20 | — | 5.6 | distribution efficiency (CHAIN_EFF factor) |
-| `adc_w` | 0.1 | W | V | 2026-10-25 | — | 5.6 | one ADC (250 Msps, 13 bits), two per TRM (polarisations), always on (step 4.1, B1; optimistic end, today 0.3-1 W); replaces overhead_frac 3 % |
-| `dbf_kw` | 50 | kW | V | 2026-10-25 | — | 5.6 | CEILING of the digital beamforming and processing power per face (step 4.4, C4; was the always-on consumption of step 4.1, B3): it sets the processing capacity (core/compute.py) and stays the always-on figure of the power and heat budgets that size the plan (conservative); the consumption computed by step 4.4 is reported beside them. Since step 5.2 the ship's power allocation counts the consumption computed by step 4.4 (static share + load), and the fast estimate its static share (compute.static_frac) until an exact run measures it (user, 10 Nov 2026) |
-| `control_kw` | 2 | kW | V | 2026-10-25 | — | 5.6 | control and housekeeping per face (step 4.1, B4) |
-| `pump_frac` | 0.02 | - | V | 2026-10-25 | — | 5.6 | cooling pumps: this fraction of the face's mean dissipated heat (step 4.1, B5; step 4.2) |
-| `face_feeder_max_mw` | 8 | MW | V | 2026-10-25 | — | 5.6 | mean power one face's feeder / converter / distribution can carry (step 4.1, A): a face may draw up to the whole ship budget when the others are idle |
-| `face_store_mj` | 5 | MJ | V | 2026-10-25 | — | — | energy storage per face, shared by S and Ku (step 4.1, D1: supercapacitors ~30 Wh/kg in 2050, ~46 kg) |
-| `face_store_max_mw` | 15 | MW | V | 2026-10-25 | — | — | largest discharge power of the face storage (step 4.1, D2: covers the S peak ~12 MW or the Ku peak ~14 MW) |
-| `store_dod` | 0.8 | - | V | 2026-10-25 | — | — | usable depth of discharge of the face storage (step 4.1, D3) |
-| `face_elec_mw` | 2 | MW | V | 2026-10-25 | — | 5.6 | REFERENCE allocation per face = ship total / 4: the search optimiser weighs energy against time with it (step 4.1, A5); since step 4.1 the faces draw from the ship total in common, the mission key face_elec_mw being an optional cap per face |
-| `ship_elec_total_mw` | 8 | MW | V | 2026-10-20 | — | 5.6 | ship total for the radar, distributable on demand among the faces (e.g. 3 MW on F1 and 5 MW over F2-F4); per-face allocation managed by the radar software with the other parameters at 4.1 / 5.2 |
+| `trm_technology` | "GaN-on-diamond, microchannel cooling" |  | V | 2026-10-20 | — | Transmit chain and power budget | V5.6.0: The TRM employs a GaN-on-diamond semiconductor architecture combined with microchannel cooling, enabling high power density and efficient heat removal suitable for sustained spaceborne operation under high peak and average load conditions |
+| `pae_duty_ref` | 0.1 | - | V | 2026-11-20 | — | Transmit chain and power budget | duty at which band.<b>.pae_sat is specified (usual pulsed datasheet condition); PAE = pae_sat x tau / (tau + pae_t_edge_s) x min(1, 1 - pae_duty_slope (d - pae_duty_ref)), d = tau / PRI of a train (d_ref for a single pulse); step 1.3, replaces the constant pae 0.75 shared by S and Ku; locked at 5.7 E4 (user, 2026-11-20): datasheet convention, effect <= 0.04 dB over 0.05-0.20 |
+| `psu_eff` | 0.95 | - | V | 2026-10-20 | — | Transmit chain and power budget | power supply efficiency (CHAIN_EFF factor) |
+| `distribution_eff` | 0.995 | - | V | 2026-10-20 | — | Transmit chain and power budget | distribution efficiency (CHAIN_EFF factor) |
+| `adc_w` | 0.1 | W | V | 2026-10-25 | — | Transmit chain and power budget | one ADC (250 Msps, 13 bits), two per TRM (polarisations), always on (step 4.1, B1; optimistic end, today 0.3-1 W); replaces overhead_frac 3 % |
+| `dbf_kw` | 50 | kW | V | 2026-10-25 | — | Transmit chain and power budget | CEILING of the digital beamforming and processing power per face (step 4.4, C4; was the always-on consumption of step 4.1, B3): it sets the processing capacity (core/compute.py) and stays the always-on figure of the power and heat budgets that size the plan (conservative); the consumption computed by step 4.4 is reported beside them. Since step 5.2 the ship's power allocation counts the consumption computed by step 4.4 (static share + load), and the fast estimate its static share (compute.static_frac) until an exact run measures it (user, 10 Nov 2026) |
+| `control_kw` | 2 | kW | V | 2026-10-25 | — | Transmit chain and power budget | control and housekeeping per face (step 4.1, B4) |
+| `pump_frac` | 0.02 | - | V | 2026-10-25 | — | Transmit chain and power budget | cooling pumps: this fraction of the face's mean dissipated heat (step 4.1, B5; step 4.2) |
+| `face_feeder_max_mw` | 8 | MW | V | 2026-10-25 | — | Transmit chain and power budget | mean power one face's feeder / converter / distribution can carry (step 4.1, A): a face may draw up to the whole ship budget when the others are idle |
+| `face_store_mj` | 5 | MJ | V | 2026-10-25 | — | Transmit chain and power budget | energy storage per face, shared by S and Ku (step 4.1, D1: supercapacitors ~30 Wh/kg in 2050, ~46 kg) |
+| `face_store_max_mw` | 15 | MW | V | 2026-10-25 | — | Transmit chain and power budget | largest discharge power of the face storage (step 4.1, D2: covers the S peak ~12 MW or the Ku peak ~14 MW) |
+| `store_dod` | 0.8 | - | V | 2026-10-25 | — | Transmit chain and power budget | usable depth of discharge of the face storage (step 4.1, D3) |
+| `face_elec_mw` | 2 | MW | V | 2026-10-25 | — | Transmit chain and power budget | REFERENCE allocation per face = ship total / 4: the search optimiser weighs energy against time with it (step 4.1, A5); since step 4.1 the faces draw from the ship total in common, the mission key face_elec_mw being an optional cap per face |
+| `ship_elec_total_mw` | 8 | MW | V | 2026-10-20 | — | Transmit chain and power budget | ship total for the radar, distributable on demand among the faces (e.g. 3 MW on F1 and 5 MW over F2-F4); per-face allocation managed by the radar software with the other parameters at 4.1 / 5.2 |
 
-Historique des changements de valeur et de statut :
+Changes of value and of status:
 
-- 2026-11-20 (`497de02`) `pae_duty_ref` : statut D → V
+- 2026-11-20 (`497de02`) `pae_duty_ref`: status D → V
 
 ## `[migration]`
 
-| Paramètre | Valeur | Unité | Statut | Date | Lu par | Doc | Source |
+| Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `mode` | "COMPENSATED" |  | V | 2026-10-20 | — | 5.7 | COMPENSATED (residual loss) \| UNCOMPENSATED; velocity-bank processing cost at 2.2 / 4.4 |
-| `residual_db` | 0.1 | dB | V | 2026-10-21 | — | 5.7 | residual loss of the migration compensation algorithm (keystone / Radon type) when the target crosses more than 1.5 cells over the dwell (step 2.2, B5, optimistic end of 0.1-0.3 dB; was 1.0 dB lump). The velocity-bank loss is computed (bank_max_loss_db) |
-| `bank_max_loss_db` | 1 | dB | V | 2026-10-21 | — | 5.7 | velocity-hypothesis bank: step chosen so that a target half a step off costs this much (intra-pulse law of 2.1 + walk over the dwell); the MEAN loss over the step goes to the budget, the hypotheses to the false-alarm count and the compute load (step 2.2, B2, 0.5-2 dB) |
+| `mode` | "COMPENSATED" |  | V | 2026-10-20 | — | Signal processing | COMPENSATED (residual loss) \| UNCOMPENSATED; velocity-bank processing cost at 2.2 / 4.4 |
+| `residual_db` | 0.1 | dB | V | 2026-10-21 | — | Signal processing | residual loss of the migration compensation algorithm (keystone / Radon type) when the target crosses more than 1.5 cells over the dwell (step 2.2, B5, optimistic end of 0.1-0.3 dB; was 1.0 dB lump). The velocity-bank loss is computed (bank_max_loss_db) |
+| `bank_max_loss_db` | 1 | dB | V | 2026-10-21 | — | Signal processing | velocity-hypothesis bank: step chosen so that a target half a step off costs this much (intra-pulse law of 2.1 + walk over the dwell); the MEAN loss over the step goes to the budget, the hypotheses to the false-alarm count and the compute load (step 2.2, B2, 0.5-2 dB) |
 
-Historique des changements de valeur et de statut :
+Changes of value and of status:
 
-- 2026-10-21 (`90573c9`) `residual_db` : valeur 1 → 0.1
+- 2026-10-21 (`90573c9`) `residual_db`: value 1 → 0.1
 
 ## `[multibeam]`
 
-| Paramètre | Valeur | Unité | Statut | Date | Lu par | Doc | Source |
+| Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `superposition_beams` | [2, 4, 8] | - | V | 2026-10-23 | — | — | beams of the phase-only superposition (step 3.1, C) |
-| `superposition_loss_db` | [0.4, 0.6, 0.8] | dB | V | 2026-10-23 | — | — | TX loss of the phase-only superposition at 2 / 4 / 8 beams (power lost to the intermodulation of the constant-envelope sum), step 3.1, C |
-| `partition_beams` | [2, 4] | - | V | 2026-10-23 | — | 5.8 | aperture partition: 2 halves (cut 'h' or 'v', both evaluated, Q3) or 4 quadrants; grid of positions on the widened sub-aperture beam (Q2 b), step 3.1, C |
-| `tdm_beams` | [2, 4, 8] | - | V | 2026-10-23 | — | 5.8 | time multiplex, no loss: B full-power pulses back to back per PRI; blind range c B tau / 2, buffer and duty with B tau (Q1, step 3.1, C); not in the optimiser's space (never better than one beam in the TX-time budget) |
+| `superposition_beams` | [2, 4, 8] | - | V | 2026-10-23 | — | Waveforms: transmit multibeam | beams of the phase-only superposition (step 3.1, C) |
+| `superposition_loss_db` | [0.4, 0.6, 0.8] | dB | V | 2026-10-23 | — | Waveforms: transmit multibeam | TX loss of the phase-only superposition at 2 / 4 / 8 beams (power lost to the intermodulation of the constant-envelope sum), step 3.1, C |
+| `partition_beams` | [2, 4] | - | V | 2026-10-23 | — | Waveforms: transmit multibeam | aperture partition: 2 halves (cut 'h' or 'v', both evaluated, Q3) or 4 quadrants; grid of positions on the widened sub-aperture beam (Q2 b), step 3.1, C |
+| `tdm_beams` | [2, 4, 8] | - | V | 2026-10-23 | — | Waveforms: transmit multibeam | time multiplex, no loss: B full-power pulses back to back per PRI; blind range c B tau / 2, buffer and duty with B tau (Q1, step 3.1, C); not in the optimiser's space (never better than one beam in the TX-time budget) |
 
-Aucun changement de valeur ni de statut depuis l'ajout des entrées.
+No change of value or of status since the entries were added.
 
 ## `[coherence]`
 
-| Paramètre | Valeur | Unité | Statut | Date | Lu par | Doc | Source |
+| Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `enable` | vrai |  | V | 2026-11-20 | — | 5.9 | coherence loss of the coherent blocks (target + oscillator + platform), step 2.2; locked at 5.7 E5 (user, 2026-11-20): model switch, false only to compare |
-| `t0_k` | 1 | - | V | 2026-10-22 | — | 5.9 | target coherence time T0 = t0_k x lambda / (2 L omega), L and omega of the target class (step 2.4, B1; replaces the provisional t0_s 0.25 s of step 2.2); eta = exp(-(T / T0)^p) per coherent block |
-| `p` | 2 | - | V | 2026-10-22 | — | 5.9 | exponent of the target coherence law: Gaussian Doppler spectrum of a rotating target (step 2.4, B2) |
-| `lo_ref_ghz` | 10 | GHz | V | 2026-10-21 | — | — | carrier of the LO phase-noise table below; scaled to the carrier by +20 log(f / ref) |
-| `lo_offsets_hz` | [1.0, 10.0, 100.0, 1000.0, 10000.0, 100000.0, 1000000.0] | Hz | V | 2026-10-21 | — | — | offsets of the LO phase-noise table (log-log interpolation, flat beyond the ends) |
-| `lo_ssb_dbc_hz` | [-100.0, -120.0, -140.0, -150.0, -160.0, -170.0, -175.0] | dBc/Hz | V | 2026-10-21 | — | — | LO single-sideband phase noise at lo_ref_ghz, optimistic end (photonic, optical frequency division); a realistic space LO today: -60 / -90 / -110 / -130 / -140 / -150 / -155 dBc/Hz (step 2.2, A1) |
-| `platform_motion_rms_m` | 1e-05 | m | V | 2026-10-21 | — | 5.9 | residual platform / structure motion over a coherent block after compensation, rms (step 2.2, A5, optimistic end of 10-100 um): phase 4 pi delta / lambda |
+| `enable` | vrai |  | V | 2026-11-20 | — | Signal processing | coherence loss of the coherent blocks (target + oscillator + platform), step 2.2; locked at 5.7 E5 (user, 2026-11-20): model switch, false only to compare |
+| `t0_k` | 1 | - | V | 2026-10-22 | — | Signal processing | target coherence time T0 = t0_k x lambda / (2 L omega), L and omega of the target class (step 2.4, B1; replaces the provisional t0_s 0.25 s of step 2.2); eta = exp(-(T / T0)^p) per coherent block |
+| `p` | 2 | - | V | 2026-10-22 | — | Signal processing | exponent of the target coherence law: Gaussian Doppler spectrum of a rotating target (step 2.4, B2) |
+| `lo_ref_ghz` | 10 | GHz | V | 2026-10-21 | — | Signal processing | carrier of the LO phase-noise table below; scaled to the carrier by +20 log(f / ref) |
+| `lo_offsets_hz` | [1.0, 10.0, 100.0, 1000.0, 10000.0, 100000.0, 1000000.0] | Hz | V | 2026-10-21 | — | Signal processing | offsets of the LO phase-noise table (log-log interpolation, flat beyond the ends) |
+| `lo_ssb_dbc_hz` | [-100.0, -120.0, -140.0, -150.0, -160.0, -170.0, -175.0] | dBc/Hz | V | 2026-10-21 | — | Signal processing | LO single-sideband phase noise at lo_ref_ghz, optimistic end (photonic, optical frequency division); a realistic space LO today: -60 / -90 / -110 / -130 / -140 / -150 / -155 dBc/Hz (step 2.2, A1) |
+| `platform_motion_rms_m` | 1e-05 | m | V | 2026-10-21 | — | Signal processing | residual platform / structure motion over a coherent block after compensation, rms (step 2.2, A5, optimistic end of 10-100 um): phase 4 pi delta / lambda |
 
-Historique des changements de valeur et de statut :
+Changes of value and of status:
 
-- 2026-10-22 (`008d583`) `p` : statut D → V
-- 2026-11-20 (`497de02`) `enable` : statut D → V
+- 2026-10-22 (`008d583`) `p`: status D → V
+- 2026-11-20 (`497de02`) `enable`: status D → V
 
 ## `[estimation]`
 
-| Paramètre | Valeur | Unité | Statut | Date | Lu par | Doc | Source |
+| Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `angle_crlb_margin` | 1.13 | - | V | 2026-10-20 | — | 5.10 | angle accuracy = Cramer-Rao bound of the full digital aperture (ML, sigma_u = lambda / (2 pi x_rms sqrt(2 SNR)), x_rms from the build-up) x this margin, same margin as k_f / k_r; replaces k_theta 0.5 x HPBW (step 1.1, option a): independent of the RX weighting |
-| `k_f` | 0.6 | - | V | 2026-10-20 | — | 5.10 | Doppler estimator constant = single-tone CRLB 0.551 x 1.13 (same margin as the angle: angle_crlb_margin); was 0.5 (V5.4.0), below the bound |
-| `range_crlb_kr` | 0.6 | - | V | 2026-10-20 | — | 5.10 | range estimator constant = CRLB of a rectangular spectrum (total bandwidth) 0.551 x 1.13 (same margin as the angle); was 1.3 (V5.4.0, no source); Taylor weighting derived from the real modulation at 2.1 |
+| `angle_crlb_margin` | 1.13 | - | V | 2026-10-20 | — | Antenna model: angle accuracy | angle accuracy = Cramer-Rao bound of the full digital aperture (ML, sigma_u = lambda / (2 pi x_rms sqrt(2 SNR)), x_rms from the build-up) x this margin, same margin as k_f / k_r; replaces k_theta 0.5 x HPBW (step 1.1, option a): independent of the RX weighting |
+| `k_f` | 0.6 | - | V | 2026-10-20 | — | Antenna model: angle accuracy | Doppler estimator constant = single-tone CRLB 0.551 x 1.13 (same margin as the angle: angle_crlb_margin); was 0.5 (V5.4.0), below the bound |
+| `range_crlb_kr` | 0.6 | - | V | 2026-10-20 | — | Antenna model: angle accuracy | range estimator constant = CRLB of a rectangular spectrum (total bandwidth) 0.551 x 1.13 (same margin as the angle); was 1.3 (V5.4.0, no source); Taylor weighting derived from the real modulation at 2.1 |
 
-Historique des changements de valeur et de statut :
+Changes of value and of status:
 
-- 2026-10-20 (`c5c2400`) `k_f` : valeur 0.5 → 0.6
-- 2026-10-20 (`c5c2400`) `range_crlb_kr` : valeur 1.3 → 0.6
+- 2026-10-20 (`c5c2400`) `k_f`: value 0.5 → 0.6
+- 2026-10-20 (`c5c2400`) `range_crlb_kr`: value 1.3 → 0.6
 
 ## `[waveform]`
 
-| Paramètre | Valeur | Unité | Statut | Date | Lu par | Doc | Source |
+| Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `modulations` | ["lfm", "nlfm"] |  | V | 2026-10-21 | — | 5.18 | modulation families modelled (step 2.1, A1): LFM (Doppler tolerant) and NLFM (low range sidelobes by the frequency law, no weighting loss); phase codes left out (Doppler intolerant at 25 km/s) |
-| `nlfm_doppler_max_frac` | 0.02 | - | V | 2026-10-21 | — | 5.18 | NLFM used while f_d,max / B stays below this (A3, optimistic end of 1-5 %): at 25 km/s only above ~23 MHz in S, ~117 MHz in Ku; LFM beyond |
-| `nlfm_mismatch_loss_db` | 0.1 | dB | V | 2026-10-21 | — | 5.18 | NLFM mismatch loss (A6, optimistic end of 0.1-0.3 dB); same main-lobe broadening and RMS bandwidth as the weighted LFM of the same sidelobe level |
-| `range_psl` | "volume" |  | V | 2026-10-21 | — | 5.18 | range sidelobe level of the compressed pulse: 'volume' = the volume's RX sidelobe option rx_sll_db (A4: one sidelobe policy per volume, angle and range), or a level in dB (negative number) |
-| `range_taylor_nbar` | 5 | - | V | 2026-10-21 | — | 5.18 | Taylor weighting of the LFM, receive only (A5, same law as the aperture): -25 / -30 / -35 dB -> loss 0.41 / 0.68 / 0.93 dB, broadening x1.18 / 1.27 / 1.34 (computed, radar_model.range_weighting) |
-| `pa_am_pm_deg_per_db` | 2 | deg/dB | V | 2026-10-21 | — | 5.18 | PA AM/PM conversion, residual after correction (B5, B6; optimistic end of 2-10 deg/dB): phase drift as the buffer empties during the pulse, output only (quasi linear = a small Doppler offset) |
-| `stagger_n_pri` | 3 | - | V | 2026-10-21 | — | 5.18 | range-ambiguous trains are staggered over this many PRIs (C5): resolves the range ambiguity and moves the blind zones; mean eclipsing loss -10 log(1 - (tau + recovery) / PRI) (C4) |
-| `stagger_spread` | 0.1 | - | V | 2026-10-21 | — | 5.18 | PRI spread of the stagger, +/- this fraction around the nominal PRI (C5, 5-20 %); the dwell uses the nominal (mean) PRI |
-| `pulse_tb_min` | 1 | - | V | 2026-10-23 | — | 5.8 | shortest pulse = this / B (time-bandwidth product 1, an unmodulated pulse: physical limit, Q5 a): floor of the 'no excess energy' shortening of a search pulse (step 3.1, C; PAs saturated, PAE of the shortened pulse exact, losses of the full pulse kept, Q4); at the floor the excess energy is kept |
+| `modulations` | ["lfm", "nlfm"] |  | V | 2026-10-21 | — | Waveforms | modulation families modelled (step 2.1, A1): LFM (Doppler tolerant) and NLFM (low range sidelobes by the frequency law, no weighting loss); phase codes left out (Doppler intolerant at 25 km/s) |
+| `nlfm_doppler_max_frac` | 0.02 | - | V | 2026-10-21 | — | Waveforms | NLFM used while f_d,max / B stays below this (A3, optimistic end of 1-5 %): at 25 km/s only above ~23 MHz in S, ~117 MHz in Ku; LFM beyond |
+| `nlfm_mismatch_loss_db` | 0.1 | dB | V | 2026-10-21 | — | Waveforms | NLFM mismatch loss (A6, optimistic end of 0.1-0.3 dB); same main-lobe broadening and RMS bandwidth as the weighted LFM of the same sidelobe level |
+| `range_psl` | "volume" |  | V | 2026-10-21 | — | Waveforms | range sidelobe level of the compressed pulse: 'volume' = the volume's RX sidelobe option rx_sll_db (A4: one sidelobe policy per volume, angle and range), or a level in dB (negative number) |
+| `range_taylor_nbar` | 5 | - | V | 2026-10-21 | — | Waveforms | Taylor weighting of the LFM, receive only (A5, same law as the aperture): -25 / -30 / -35 dB -> loss 0.41 / 0.68 / 0.93 dB, broadening x1.18 / 1.27 / 1.34 (computed, radar_model.range_weighting) |
+| `pa_am_pm_deg_per_db` | 2 | deg/dB | V | 2026-10-21 | — | Waveforms | PA AM/PM conversion, residual after correction (B5, B6; optimistic end of 2-10 deg/dB): phase drift as the buffer empties during the pulse, output only (quasi linear = a small Doppler offset) |
+| `stagger_n_pri` | 3 | - | V | 2026-10-21 | — | Waveforms | range-ambiguous trains are staggered over this many PRIs (C5): resolves the range ambiguity and moves the blind zones; mean eclipsing loss -10 log(1 - (tau + recovery) / PRI) (C4) |
+| `stagger_spread` | 0.1 | - | V | 2026-10-21 | — | Waveforms | PRI spread of the stagger, +/- this fraction around the nominal PRI (C5, 5-20 %); the dwell uses the nominal (mean) PRI |
+| `pulse_tb_min` | 1 | - | V | 2026-10-23 | — | Waveforms | shortest pulse = this / B (time-bandwidth product 1, an unmodulated pulse: physical limit, Q5 a): floor of the 'no excess energy' shortening of a search pulse (step 3.1, C; PAs saturated, PAE of the shortened pulse exact, losses of the full pulse kept, Q4); at the floor the excess energy is kept |
 
-Aucun changement de valeur ni de statut depuis l'ajout des entrées.
+No change of value or of status since the entries were added.
 
 ## `[thermal]`
 
-| Paramètre | Valeur | Unité | Statut | Date | Lu par | Doc | Source |
+| Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `coolant_cp_kj_kgk` | 2.5 | kJ/(kg K) | V | 2026-10-25 | — | 5.6 bis | coolant heat capacity (SmartCoolant derivative, 2050-2060: +10 % over 2020) |
-| `coolant_h_w_m2k` | 3000 | W/(m2 K) | V | 2026-10-25 | — | 5.6 bis | heat transfer coefficient in the micro-channels (2050-2060: +50 % over the 2020 pumped value 2050) |
-| `coolant_density_kg_l` | 0.8 | kg/L | V | 2026-10-25 | — | 5.6 bis | coolant density |
-| `microchannel_area_factor` | 10 | - | V | 2026-10-25 | — | 5.6 bis | wetted area of the micro-channels over the footprint |
-| `plate_fluid_dt_max_k` | 40 | K | V | 2026-10-25 | — | 5.6 bis | largest plate-to-fluid temperature difference (plate <= 60 C with a 20 C fluid): sets the admissible flux |
-| `coolant_rise_k` | 10 | K | V | 2026-10-25 | — | — | coolant temperature rise across a face (sets the flow) |
-| `coolant_inlet_c` | 20 | C | V | 2026-10-25 | — | — | coolant temperature at the inlet of the cold plate (B4) |
-| `fluid_volume_l` | 50 | L | V | 2026-10-25 | — | — | coolant volume of a face loop (C3, thermal inertia) |
-| `structure_heat_capacity_kj_k` | 90 | kJ/K | V | 2026-10-25 | — | — | cold plate and structure of a face, ~100 kg (C3) |
-| `plate_rise_max_k` | 10 | K | V | 2026-10-25 | — | — | admissible rise of plate and fluid during a burst (C4): thermal buffer = inertia x this |
-| `tj_max_c` | 225 | C | V | 2026-10-25 | — | 5.6 bis | largest GaN junction temperature (B5, optimistic end of 200-225 C) |
-| `ship_heat_rejection_mw` | 8 | MW | V | 2026-11-20 | — | 5.6 bis | ship heat rejection reserved for the radar, shared by the faces (D1); 5.7 E6 (user, 2026-11-20): 6 -> 8 MW = the ship electrical budget for the radar, so the heat (below the draw, the RF leaving the ship) can never bind; requirement on the ship |
+| `coolant_cp_kj_kgk` | 2.5 | kJ/(kg K) | V | 2026-10-25 | — | Transmit chain and power budget: thermal budget | coolant heat capacity (SmartCoolant derivative, 2050-2060: +10 % over 2020) |
+| `coolant_h_w_m2k` | 3000 | W/(m2 K) | V | 2026-10-25 | — | Transmit chain and power budget: thermal budget | heat transfer coefficient in the micro-channels (2050-2060: +50 % over the 2020 pumped value 2050) |
+| `coolant_density_kg_l` | 0.8 | kg/L | V | 2026-10-25 | — | Transmit chain and power budget: thermal budget | coolant density |
+| `microchannel_area_factor` | 10 | - | V | 2026-10-25 | — | Transmit chain and power budget: thermal budget | wetted area of the micro-channels over the footprint |
+| `plate_fluid_dt_max_k` | 40 | K | V | 2026-10-25 | — | Transmit chain and power budget: thermal budget | largest plate-to-fluid temperature difference (plate <= 60 C with a 20 C fluid): sets the admissible flux |
+| `coolant_rise_k` | 10 | K | V | 2026-10-25 | — | Transmit chain and power budget: thermal budget | coolant temperature rise across a face (sets the flow) |
+| `coolant_inlet_c` | 20 | C | V | 2026-10-25 | — | Transmit chain and power budget: thermal budget | coolant temperature at the inlet of the cold plate (B4) |
+| `fluid_volume_l` | 50 | L | V | 2026-10-25 | — | Transmit chain and power budget: thermal budget | coolant volume of a face loop (C3, thermal inertia) |
+| `structure_heat_capacity_kj_k` | 90 | kJ/K | V | 2026-10-25 | — | Transmit chain and power budget: thermal budget | cold plate and structure of a face, ~100 kg (C3) |
+| `plate_rise_max_k` | 10 | K | V | 2026-10-25 | — | Transmit chain and power budget: thermal budget | admissible rise of plate and fluid during a burst (C4): thermal buffer = inertia x this |
+| `tj_max_c` | 225 | C | V | 2026-10-25 | — | Transmit chain and power budget: thermal budget | largest GaN junction temperature (B5, optimistic end of 200-225 C) |
+| `ship_heat_rejection_mw` | 8 | MW | V | 2026-11-20 | — | Transmit chain and power budget: thermal budget | ship heat rejection reserved for the radar, shared by the faces (D1); 5.7 E6 (user, 2026-11-20): 6 -> 8 MW = the ship electrical budget for the radar, so the heat (below the draw, the RF leaving the ship) can never bind; requirement on the ship |
 
-Historique des changements de valeur et de statut :
+Changes of value and of status:
 
-- 2026-11-20 (`497de02`) `ship_heat_rejection_mw` : valeur 6 → 8
+- 2026-11-20 (`497de02`) `ship_heat_rejection_mw`: value 6 → 8
 
 ## `[scheduler]`
 
-| Paramètre | Valeur | Unité | Statut | Date | Lu par | Doc | Source |
+| Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `latency_frac` | 0.1 | - | V | 2026-10-25 | — | — | confirmation latency required when the sector gives no latency_max_s: this x the time to impact at the detection range (E3) |
-| `update_jitter_frac` | 0.1 | - | V | 2026-10-25 | — | — | a track update starting later than this x its period counts as a miss (A4) |
-| `calibration_max_delay_frac` | 0.1 | - | V | 2026-10-25 | — | — | a calibration may slip by at most this x its interval (A5) |
-| `eclipse_flag_db` | 0.5 | dB | V | 2026-10-25 | — | — | eclipse of the echoes by the common transmit slots flagged above this (C2) |
+| `latency_frac` | 0.1 | - | V | 2026-10-25 | — | Scheduler | confirmation latency required when the sector gives no latency_max_s: this x the time to impact at the detection range (E3) |
+| `update_jitter_frac` | 0.1 | - | V | 2026-10-25 | — | Scheduler | a track update starting later than this x its period counts as a miss (A4) |
+| `calibration_max_delay_frac` | 0.1 | - | V | 2026-10-25 | — | Scheduler | a calibration may slip by at most this x its interval (A5) |
+| `eclipse_flag_db` | 0.5 | dB | V | 2026-10-25 | — | Scheduler | eclipse of the echoes by the common transmit slots flagged above this (C2) |
 
-Aucun changement de valeur ni de statut depuis l'ajout des entrées.
+No change of value or of status since the entries were added.
 
 ## `[repointing]`
 
-| Paramètre | Valeur | Unité | Statut | Date | Lu par | Doc | Source |
+| Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `rate_max_dps` | 30 | deg/s | V | 2026-10-25 | — | — | A1: largest angular rate of the ship (user, step 4.5) |
-| `accel_max_dps2` | 15 | deg/s2 | V | 2026-10-25 | — | — | A2: largest angular acceleration of the ship (user, step 4.5); unmeasured between two navigation messages |
-| `nav_rate_hz` | 100 | Hz | V | 2026-10-25 | — | — | A3: navigation messages per second |
-| `nav_latency_s` | 0.005 | s | V | 2026-10-25 | — | — | A4: delay of a navigation message |
-| `attitude_sigma_arcsec` | 1 | arcsec | V | 2026-10-25 | — | — | A5: attitude knowledge, 1 sigma per axis (star trackers 2050, optimistic end) |
-| `rate_sigma_dps` | 0.0001 | deg/s | V | 2026-10-25 | — | — | A6: angular rate knowledge, 1 sigma per axis |
-| `tolerance_hpbw` | 0.05 | HPBW | V | 2026-10-25 | — | — | C2: rms navigation pointing error allowed, in beamwidths |
-| `ops_per_pointing` | 100 | op | V | 2026-10-25 | — | — | E1: rotation, (u, v) and face choice of one pointing; also per raster direction for the mask of a volume not tied to the ship, once per frame |
+| `rate_max_dps` | 30 | deg/s | V | 2026-10-25 | — | Re-pointing in flight | A1: largest angular rate of the ship (user, step 4.5) |
+| `accel_max_dps2` | 15 | deg/s2 | V | 2026-10-25 | — | Re-pointing in flight | A2: largest angular acceleration of the ship (user, step 4.5); unmeasured between two navigation messages |
+| `nav_rate_hz` | 100 | Hz | V | 2026-10-25 | — | Re-pointing in flight | A3: navigation messages per second |
+| `nav_latency_s` | 0.005 | s | V | 2026-10-25 | — | Re-pointing in flight | A4: delay of a navigation message |
+| `attitude_sigma_arcsec` | 1 | arcsec | V | 2026-10-25 | — | Re-pointing in flight | A5: attitude knowledge, 1 sigma per axis (star trackers 2050, optimistic end) |
+| `rate_sigma_dps` | 0.0001 | deg/s | V | 2026-10-25 | — | Re-pointing in flight | A6: angular rate knowledge, 1 sigma per axis |
+| `tolerance_hpbw` | 0.05 | HPBW | V | 2026-10-25 | — | Re-pointing in flight | C2: rms navigation pointing error allowed, in beamwidths |
+| `ops_per_pointing` | 100 | op | V | 2026-10-25 | — | Re-pointing in flight | E1: rotation, (u, v) and face choice of one pointing; also per raster direction for the mask of a volume not tied to the ship, once per frame |
 
-Aucun changement de valeur ni de statut depuis l'ajout des entrées.
+No change of value or of status since the entries were added.
 
 ## `[compute]`
 
-| Paramètre | Valeur | Unité | Statut | Date | Lu par | Doc | Source |
+| Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `transport_S` | "raw" |  | V | 2026-10-25 | — | — | A1: S sends the TRSA channels to the face processor (50 channels per TRSA, fewer than the beams a dwell forms); 'raw' \| 'subarray_beams' |
-| `transport_Ku` | "subarray_beams" |  | V | 2026-10-25 | — | — | A1: Ku forms partial beams in each TRSA (1250 channels for a few beams) and sends them; 'raw' \| 'subarray_beams' |
-| `iq_bits` | 16 | bit | V | 2026-10-25 | — | — | A2: word length of I and of Q after the digital down-conversion in the TRSA (sample rate brought to adc_oversampling x the signal bandwidth) |
-| `beams_max_S` | 512 | - | V | 2026-10-25 | — | — | A3: simultaneous digital RX beams the face beamformer forms in S (a resource against the need); raised from 64 by the user after step 4.4 (S partition waveforms need up to 171): about 1e16 op/s, negligible against the capacity |
-| `beams_max_Ku` | 32 | - | V | 2026-10-25 | — | — | A3: simultaneous digital RX beams the face beamformer forms in Ku; raised from 16 by the user after step 4.4 |
-| `nulling_dof` | "trsa" |  | V | 2026-10-25 | — | — | A4: degrees of freedom of the adaptive jammer nulling: 'trsa' (the TRSA outputs of the face) \| 'element' (every channel) |
-| `ops_per_cmac` | 8 | op | V | 2026-10-25 | — | — | B1: real operations per complex multiply-accumulate |
-| `fft_ops_factor` | 10 | op | V | 2026-10-25 | — | — | B2: an FFT-based step costs this x N log2 N real operations (pulse compression by fast convolution, Doppler transform) |
-| `cfar_ops_per_cell` | 10 | op | V | 2026-10-25 | — | — | B4: operations per tested cell and hypothesis (cell-averaging CFAR with a running sum) |
-| `nulling_snapshots_per_dof` | 2 | - | V | 2026-10-25 | — | — | B5: training snapshots of the covariance estimate, per degree of freedom |
-| `track_update_ops` | 10000 | op | V | 2026-10-25 | — | — | B6: operations per track update (Singer filter of step 3.3) |
-| `e_op_pj` | 0.01 | pJ | V | 2026-10-25 | — | — | C1: energy per operation of the processing circuits, memory included (C3); today 0.5-1 pJ, 2050 range 0.01-0.1, optimistic end |
-| `e_bit_pj` | 0.05 | pJ | V | 2026-10-25 | — | — | C2: energy per transported bit (TRSA -> face -> central); today 1-5 pJ, 2050 range 0.05-0.5, optimistic end |
-| `static_frac` | 0.2 | - | V | 2026-10-25 | — | — | C4: share of the processing power ceiling (power.dbf_kw) always consumed (leakage, clocks); the rest follows the load |
-| `link_trsa_tbps` | 4 | Tbit/s | V | 2026-10-25 | — | — | C5: capacity of one TRSA -> face link |
-| `face_input_tbps` | 400 | Tbit/s | V | 2026-10-25 | — | — | C5: input capacity of the face processor |
-| `memory_tb` | 4 | TB | V | 2026-10-25 | — | — | memory of the face processor for the coherent buffers (user, after step 4.4): optimistic end of 0.5-4 TB for 2050-2060 (a high-end module holds 0.2-0.3 TB today, density about x1.15 per year) |
-| `memory_bw_tbps` | 200 | TB/s | V | 2026-11-13 | — | — | memory bandwidth of the face processor (user, 13 Nov 2026: working value 200 TB/s, to refine later; was 50 TB/s after step 4.4, NOK 119-149 % on MOONTEST_VELOCITY): writes of the received and compressed samples + one read per dwell (the banks work on chip, user decision) |
-| `flight_table_entries_max` | 8 | - | V | 2026-11-20 | — | — | step 5.2 P5: precomputed search plans kept per sector for the flight (one per S centre frequency, spread over the band, degraded ones included and flagged); proposed value kept by the user; locked at 5.7 block E (user, 2026-11-20) |
-| `flight_table_bytes_per_entry` | 64 | B | V | 2026-11-20 | — | — | step 5.2 P5: memory of one (plan, scan-bin group) entry of a flight table: waveform parameters, frequency, lattice, range and face loads; proposed value kept by the user; locked at 5.7 block E (user, 2026-11-20) |
-| `reselect_ops_per_entry` | 10000 | op | V | 2026-11-19 | — | — | E1: operations to re-evaluate one precomputed (waveform, scan bin) entry when the measured spectrum changes in flight: the measured spectrum (~1000 bins) weighted by the filter response of the candidate frequency, 8 op per complex MAC, ~8e3 op; step 5.7 point A4 (user): reported only, kept out of the compute load and the verdict (45 groups x 1e4 = 4.5e5 op per reselection, >= 7 orders of magnitude below the face load) |
+| `transport_S` | "raw" |  | V | 2026-10-25 | — | Compute and data | A1: S sends the TRSA channels to the face processor (50 channels per TRSA, fewer than the beams a dwell forms); 'raw' \| 'subarray_beams' |
+| `transport_Ku` | "subarray_beams" |  | V | 2026-10-25 | — | Compute and data | A1: Ku forms partial beams in each TRSA (1250 channels for a few beams) and sends them; 'raw' \| 'subarray_beams' |
+| `iq_bits` | 16 | bit | V | 2026-10-25 | — | Compute and data | A2: word length of I and of Q after the digital down-conversion in the TRSA (sample rate brought to adc_oversampling x the signal bandwidth) |
+| `beams_max_S` | 512 | - | V | 2026-10-25 | — | Compute and data | A3: simultaneous digital RX beams the face beamformer forms in S (a resource against the need); raised from 64 by the user after step 4.4 (S partition waveforms need up to 171): about 1e16 op/s, negligible against the capacity |
+| `beams_max_Ku` | 32 | - | V | 2026-10-25 | — | Compute and data | A3: simultaneous digital RX beams the face beamformer forms in Ku; raised from 16 by the user after step 4.4 |
+| `nulling_dof` | "trsa" |  | V | 2026-10-25 | — | Compute and data | A4: degrees of freedom of the adaptive jammer nulling: 'trsa' (the TRSA outputs of the face) \| 'element' (every channel) |
+| `ops_per_cmac` | 8 | op | V | 2026-10-25 | — | Compute and data | B1: real operations per complex multiply-accumulate |
+| `fft_ops_factor` | 10 | op | V | 2026-10-25 | — | Compute and data | B2: an FFT-based step costs this x N log2 N real operations (pulse compression by fast convolution, Doppler transform) |
+| `cfar_ops_per_cell` | 10 | op | V | 2026-10-25 | — | Compute and data | B4: operations per tested cell and hypothesis (cell-averaging CFAR with a running sum) |
+| `nulling_snapshots_per_dof` | 2 | - | V | 2026-10-25 | — | Compute and data | B5: training snapshots of the covariance estimate, per degree of freedom |
+| `track_update_ops` | 10000 | op | V | 2026-10-25 | — | Compute and data | B6: operations per track update (Singer filter of step 3.3) |
+| `e_op_pj` | 0.01 | pJ | V | 2026-10-25 | — | Compute and data | C1: energy per operation of the processing circuits, memory included (C3); today 0.5-1 pJ, 2050 range 0.01-0.1, optimistic end |
+| `e_bit_pj` | 0.05 | pJ | V | 2026-10-25 | — | Compute and data | C2: energy per transported bit (TRSA -> face -> central); today 1-5 pJ, 2050 range 0.05-0.5, optimistic end |
+| `static_frac` | 0.2 | - | V | 2026-10-25 | — | Compute and data | C4: share of the processing power ceiling (power.dbf_kw) always consumed (leakage, clocks); the rest follows the load |
+| `link_trsa_tbps` | 4 | Tbit/s | V | 2026-10-25 | — | Compute and data | C5: capacity of one TRSA -> face link |
+| `face_input_tbps` | 400 | Tbit/s | V | 2026-10-25 | — | Compute and data | C5: input capacity of the face processor |
+| `memory_tb` | 4 | TB | V | 2026-10-25 | — | Compute and data | memory of the face processor for the coherent buffers (user, after step 4.4): optimistic end of 0.5-4 TB for 2050-2060 (a high-end module holds 0.2-0.3 TB today, density about x1.15 per year) |
+| `memory_bw_tbps` | 200 | TB/s | V | 2026-11-13 | — | Compute and data | memory bandwidth of the face processor (user, 13 Nov 2026: working value 200 TB/s, to refine later; was 50 TB/s after step 4.4, NOK 119-149 % on MOONTEST_VELOCITY): writes of the received and compressed samples + one read per dwell (the banks work on chip, user decision) |
+| `flight_table_entries_max` | 8 | - | V | 2026-11-20 | — | Compute and data | step 5.2 P5: precomputed search plans kept per sector for the flight (one per S centre frequency, spread over the band, degraded ones included and flagged); proposed value kept by the user; locked at 5.7 block E (user, 2026-11-20) |
+| `flight_table_bytes_per_entry` | 64 | B | V | 2026-11-20 | — | Compute and data | step 5.2 P5: memory of one (plan, scan-bin group) entry of a flight table: waveform parameters, frequency, lattice, range and face loads; proposed value kept by the user; locked at 5.7 block E (user, 2026-11-20) |
+| `reselect_ops_per_entry` | 10000 | op | V | 2026-11-19 | — | Compute and data | E1: operations to re-evaluate one precomputed (waveform, scan bin) entry when the measured spectrum changes in flight: the measured spectrum (~1000 bins) weighted by the filter response of the candidate frequency, 8 op per complex MAC, ~8e3 op; step 5.7 point A4 (user): reported only, kept out of the compute load and the verdict (45 groups x 1e4 = 4.5e5 op per reselection, >= 7 orders of magnitude below the face load) |
 
-Historique des changements de valeur et de statut :
+Changes of value and of status:
 
-- 2026-10-25 (`7dd1577`) `beams_max_Ku` : valeur 16 → 32
-- 2026-10-25 (`7dd1577`) `beams_max_S` : valeur 64 → 512
-- 2026-11-13 (`44398b3`) `memory_bw_tbps` : valeur 50 → 200
-- 2026-11-19 (`204575e`) `reselect_ops_per_entry` : valeur 1000 → 10000
-- 2026-11-20 (`497de02`) `flight_table_bytes_per_entry` : statut D → V
-- 2026-11-20 (`497de02`) `flight_table_entries_max` : statut D → V
+- 2026-10-25 (`7dd1577`) `beams_max_Ku`: value 16 → 32
+- 2026-10-25 (`7dd1577`) `beams_max_S`: value 64 → 512
+- 2026-11-13 (`44398b3`) `memory_bw_tbps`: value 50 → 200
+- 2026-11-19 (`204575e`) `reselect_ops_per_entry`: value 1000 → 10000
+- 2026-11-20 (`497de02`) `flight_table_bytes_per_entry`: status D → V
+- 2026-11-20 (`497de02`) `flight_table_entries_max`: status D → V
 
 ## `[band.S]`
 
-| Paramètre | Valeur | Unité | Statut | Date | Lu par | Doc | Source |
+| Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `usable_lo_ghz` | 2.6 | GHz | V | 2026-11-20 | — | — | S band, widened at step 3.1 (W1, user): 2.70 -> 2.60 GHz; no grating-lobe limit downward (mismatch unchanged down to 2.55 GHz), limited by the TRM PA / LNA / element / WAIM bandwidth; locked at 5.7 block E (user, 2026-11-20) |
-| `usable_hi_ghz` | 2.93 | GHz | V | 2026-11-20 | — | — | S band, widened at step 3.1 (W2, user): 2.90 -> 2.93 GHz; the 52.1 mm mean element pitch sets the wall: active mismatch at 70 deg 0.97 dB per pass at 2.93 GHz (= the 75 deg value already accepted at 2.7 GHz), 2.35 dB at 2.95 GHz, grating lobe visible at 3.0 GHz / 70 deg; locked at 5.7 block E (user, 2026-11-20) |
-| `core_lo_ghz` | 2.66 | GHz | V | 2026-11-20 | — | — | lower edge of the core band (no edge loss inside); raised-cosine derating from here down to usable_lo_ghz (step 1.4); widened at step 3.1 (W3): 220 MHz core = 2/3 of the 330 MHz usable band, as before (was 2.74); locked at 5.7 E8 (user, 2026-11-20) |
-| `core_hi_ghz` | 2.88 | GHz | V | 2026-11-20 | — | — | upper edge of the core band, raised cosine up to usable_hi_ghz (step 1.4); widened at step 3.1 (W3, was 2.86); locked at 5.7 E8 (user, 2026-11-20) |
-| `edge_derating_db` | 1 | dB | V | 2026-11-20 | — | 5.11 | TOTAL (round-trip) loss at the usable band edges: TRM PA / LNA / filters / WAIM detuned off the core band; raised cosine between core and usable edges, AVERAGED over the occupied spectrum [f - B/2, f + B/2] (step 1.4); 0.5 -> 1.0 dB at step 3.1 (W4): 12 % relative band instead of 7 %, harder for the PA and the WAIM; it also carries the PAE drop off the core band (pae_sat kept); locked at 5.7 E8 (user, 2026-11-20) |
-| `scan_max_deg` | 75 | deg | V | 2026-10-20 | — | 5.11 | scan limit up to scan_break_ghz; kept at step 1.4 |
-| `scan_break_ghz` | 2.85 | GHz | V | 2026-10-20 | — | 5.11 | above this frequency the scan limit is scan_max_hi_deg |
-| `scan_max_hi_deg` | 70 | deg | V | 2026-10-20 | — | 5.11 | scan limit above scan_break_ghz, KEPT at step 1.4 (user, option a): with the 0.5 mm gaps the mismatch at the band top and 75 deg is only 1.8 dB per pass, but the skirt of the grating lobe reaches the horizon there and the element pattern (which would attenuate it) is not modelled; revisit when it is |
-| `waim_match_deg` | 45 | deg | V | 2026-10-20 | — | 5.11 | scan angle where the WAIM matches the array (current-sheet model): mismatch per pass 0.13 dB at broadside, 0 at 45 deg, 0.56 at 70, 1.05 at 75 deg (step 1.2) |
-| `p_pk_trm_w` | 2000 | W | V | 2026-10-20 | — | 5.11 | peak power per TRM at the PA OUTPUT (reference plane 1, where the PAE is defined; review 0.3): the PA -> element path is the derived loss TX_chain, [band.<b>.tx] + the shared circulator |
-| `pae_sat` | 0.8 | - | V | 2026-11-20 | — | 5.11 | (step 3.1, W7: kept over the widened 2.60-2.93 GHz band, MORE optimistic there; the edge loss carries the off-core drop) S-band PA saturated PAE at pae_duty_ref: today's high-power GaN ~55-65 % over the band, best lab results ~75-80 % (harmonic tuning); 0.80 = optimistic 2050-60 (was 0.75 shared with Ku); GaN-on-diamond TRMs with microchannel cooling (V5.6.0: high power density and efficient heat removal for sustained spaceborne operation under high peak and average load); values = credible but optimistic 2050-2060 assumptions chosen by the user at step 1.3; locked at 5.7 E9 (user, 2026-11-20) |
-| `pae_t_edge_s` | 2e-07 | s | V | 2026-11-20 | — | 5.11 | DC-on time without full RF per pulse (drain switching, gate-bias / phase settling): today 0.5-2 us; 0.2 us = fast integrated switches + local buffer (2050-60); -1 % PAE on a 20 us pulse; locked at 5.7 E9 (user, 2026-11-20) |
-| `pae_duty_slope` | 0.05 | - | V | 2026-11-20 | — | 5.11 | relative PAE loss per unit duty above pae_duty_ref (channel heating), GaN-on-diamond + microchannels: -2.75 % at d = 0.65; locked at 5.7 E9 (user, 2026-11-20) |
-| `eta_illum_tx` | 1 | - | V | 2026-10-20 | — | 5.11 | TX illumination efficiency |
-| `allowed_roles` | ["SEARCH", "TWS", "CONFIRM"] |  | V | 2026-11-20 | — | 5.11 | S = search / TWS, and CONFIRM for the S2 touch (the sector's search waveform pointed on a detection, step 3.2 D1): radar-software band-use policy, defined with the radar functions and scheduler (3.x / 4.3); TWS reserved for track-while-scan (3.3); locked at 5.7 E10 (user, 2026-11-20) |
-| `pol_rx_dual` | vrai |  | V | 2026-10-20 | — | 5.11 | dual-polarised digital RX (per-TRM ADC) |
-| `pol_track_est_loss_db` | 0.05 | dB | V | 2026-10-21 | — | 5.11 | dual-pol RX, TRACK looks: the target polarisation is known from the previous looks, coherent recombination with estimated weights, residual estimation loss (step 1.5). Detection looks (search, confirmation) recombine by the GLRT on the unknown polarisation: loss COMPUTED, SNR_req(n + 1) - SNR_req(n) (radar_model.pol_recombination_loss_db), no entry; it replaces the 0.5 dB placeholder pol_loss_dual_db. S has no TRACK role today (entry kept for symmetry) |
-| `pol_loss_single_db` | 3 | dB | V | 2026-10-20 | — | 5.11 | single-pol RX on a depolarising target; kept to study a single-pol receiver (used only if pol_rx_dual = false) |
-| `trm_supply_w` | 1700 | W | V | 2026-10-25 | — | — | continuous supply capacity of one TRM (step 4.1, C1, proposal of step 1.3): mean electrical power within a train and recharge of the buffer between pulses; a waveform beyond it is removed |
-| `rth_fast_k_w` | 0.02 | K/W | V | 2026-10-25 | — | — | junction-to-plate thermal resistance of a TRM PA, fast pole (die), Foster network (step 4.2, B1-B3) |
-| `tau_fast_s` | 1e-05 | s | V | 2026-10-25 | — | — | time constant of the fast pole |
-| `rth_slow_k_w` | 0.03 | K/W | V | 2026-10-25 | — | — | junction-to-plate thermal resistance, slow pole (diamond spreader) |
-| `tau_slow_s` | 0.001 | s | V | 2026-10-25 | — | — | time constant of the slow pole |
-| `e_buf_trm_j` | 25 | J | V | 2026-11-20 | — | 5.11 | per-TRM energy buffer (local capacitor bank feeding the pulse); was 5 J (no source). tau_max = 0.2 x 25 x 0.8 / 2000 W = 2.0 ms, wanted by the user for very long range search (blind range ~300 km is a non-event at 10000 km; the dwell time is driven by the pulse count at the long PRI); 5 cm3 at 5 J/cm3 (2050); ~270 kg of S + Ku buffers per face at 1 J/g (open point); locked at 5.7 block E (user, 2026-11-20) |
-| `buffer_max_fraction` | 0.2 | - | V | 2026-11-20 | — | 5.11 | largest fraction of the buffer one pulse may draw: PA power follows the stored energy, so the pulse ends at 1 - 0.2 = -0.97 dB (mean loss 0.46 dB at the limit); was 0.5 (-3 dB end of pulse, too much for a coherent radar). Sets tau_max (step 1.3); locked at 5.7 E10 (user, 2026-11-20) |
-| `bi_max_mhz` | 200 | MHz | V | 2026-10-20 | — | 5.11 | instantaneous bandwidth ceiling = the whole usable S band, confirmed at step 1.4: with the digital true-time delay the limit is the per-TRM converters and filters (ADC rate / data: step 4.4) |
-| `true_time_delay` | "digital_per_trm" |  | V | 2026-10-20 | — | 5.11 | beam steering by digital true-time delay in every TRM: no beam squint, no aperture-fill limit (step 1.4). 'none' = phase steering: the signal bandwidth is then limited to c / (D_env sin theta) (~75 MHz at 75 deg) |
-| `duty_max` | 0.65 | - | V | 2026-11-20 | — | 5.11 | TRM duty ceiling on pulse trains (N > 1), hard limit in the waveform check: GaN-on-diamond + microchannels make channel heating non-limiting; 0.65 = user choice, used only when useful. ECLIPSING (receiver deaf 65 % of the time) is not modelled until 2.1: high-duty choices optimistic until then; locked at 5.7 block E (user, 2026-11-20) |
+| `usable_lo_ghz` | 2.6 | GHz | V | 2026-11-20 | — | The radar: bands and roles; Band model | S band, widened at step 3.1 (W1, user): 2.70 -> 2.60 GHz; no grating-lobe limit downward (mismatch unchanged down to 2.55 GHz), limited by the TRM PA / LNA / element / WAIM bandwidth; locked at 5.7 block E (user, 2026-11-20) |
+| `usable_hi_ghz` | 2.93 | GHz | V | 2026-11-20 | — | The radar: bands and roles; Band model | S band, widened at step 3.1 (W2, user): 2.90 -> 2.93 GHz; the 52.1 mm mean element pitch sets the wall: active mismatch at 70 deg 0.97 dB per pass at 2.93 GHz (= the 75 deg value already accepted at 2.7 GHz), 2.35 dB at 2.95 GHz, grating lobe visible at 3.0 GHz / 70 deg; locked at 5.7 block E (user, 2026-11-20) |
+| `core_lo_ghz` | 2.66 | GHz | V | 2026-11-20 | — | The radar: bands and roles; Band model | lower edge of the core band (no edge loss inside); raised-cosine derating from here down to usable_lo_ghz (step 1.4); widened at step 3.1 (W3): 220 MHz core = 2/3 of the 330 MHz usable band, as before (was 2.74); locked at 5.7 E8 (user, 2026-11-20) |
+| `core_hi_ghz` | 2.88 | GHz | V | 2026-11-20 | — | The radar: bands and roles; Band model | upper edge of the core band, raised cosine up to usable_hi_ghz (step 1.4); widened at step 3.1 (W3, was 2.86); locked at 5.7 E8 (user, 2026-11-20) |
+| `edge_derating_db` | 1 | dB | V | 2026-11-20 | — | The radar: bands and roles; Band model | TOTAL (round-trip) loss at the usable band edges: TRM PA / LNA / filters / WAIM detuned off the core band; raised cosine between core and usable edges, AVERAGED over the occupied spectrum [f - B/2, f + B/2] (step 1.4); 0.5 -> 1.0 dB at step 3.1 (W4): 12 % relative band instead of 7 %, harder for the PA and the WAIM; it also carries the PAE drop off the core band (pae_sat kept); locked at 5.7 E8 (user, 2026-11-20) |
+| `scan_max_deg` | 75 | deg | V | 2026-10-20 | — | The radar: bands and roles; Band model | scan limit up to scan_break_ghz; kept at step 1.4 |
+| `scan_break_ghz` | 2.85 | GHz | V | 2026-10-20 | — | The radar: bands and roles; Band model | above this frequency the scan limit is scan_max_hi_deg |
+| `scan_max_hi_deg` | 70 | deg | V | 2026-10-20 | — | The radar: bands and roles; Band model | scan limit above scan_break_ghz, KEPT at step 1.4 (user, option a): with the 0.5 mm gaps the mismatch at the band top and 75 deg is only 1.8 dB per pass, but the skirt of the grating lobe reaches the horizon there and the element pattern (which would attenuate it) is not modelled; revisit when it is |
+| `waim_match_deg` | 45 | deg | V | 2026-10-20 | — | The radar: bands and roles; Band model | scan angle where the WAIM matches the array (current-sheet model): mismatch per pass 0.13 dB at broadside, 0 at 45 deg, 0.56 at 70, 1.05 at 75 deg (step 1.2) |
+| `p_pk_trm_w` | 2000 | W | V | 2026-10-20 | — | The radar: bands and roles; Band model | peak power per TRM at the PA OUTPUT (reference plane 1, where the PAE is defined; review 0.3): the PA -> element path is the derived loss TX_chain, [band.<b>.tx] + the shared circulator |
+| `pae_sat` | 0.8 | - | V | 2026-11-20 | — | The radar: bands and roles; Band model | (step 3.1, W7: kept over the widened 2.60-2.93 GHz band, MORE optimistic there; the edge loss carries the off-core drop) S-band PA saturated PAE at pae_duty_ref: today's high-power GaN ~55-65 % over the band, best lab results ~75-80 % (harmonic tuning); 0.80 = optimistic 2050-60 (was 0.75 shared with Ku); GaN-on-diamond TRMs with microchannel cooling (V5.6.0: high power density and efficient heat removal for sustained spaceborne operation under high peak and average load); values = credible but optimistic 2050-2060 assumptions chosen by the user at step 1.3; locked at 5.7 E9 (user, 2026-11-20) |
+| `pae_t_edge_s` | 2e-07 | s | V | 2026-11-20 | — | The radar: bands and roles; Band model | DC-on time without full RF per pulse (drain switching, gate-bias / phase settling): today 0.5-2 us; 0.2 us = fast integrated switches + local buffer (2050-60); -1 % PAE on a 20 us pulse; locked at 5.7 E9 (user, 2026-11-20) |
+| `pae_duty_slope` | 0.05 | - | V | 2026-11-20 | — | The radar: bands and roles; Band model | relative PAE loss per unit duty above pae_duty_ref (channel heating), GaN-on-diamond + microchannels: -2.75 % at d = 0.65; locked at 5.7 E9 (user, 2026-11-20) |
+| `eta_illum_tx` | 1 | - | V | 2026-10-20 | — | The radar: bands and roles; Band model | TX illumination efficiency |
+| `allowed_roles` | ["SEARCH", "TWS", "CONFIRM"] |  | V | 2026-11-20 | — | The radar: bands and roles; Band model | S = search / TWS, and CONFIRM for the S2 touch (the sector's search waveform pointed on a detection, step 3.2 D1): radar-software band-use policy, defined with the radar functions and scheduler (3.x / 4.3); TWS reserved for track-while-scan (3.3); locked at 5.7 E10 (user, 2026-11-20) |
+| `pol_rx_dual` | vrai |  | V | 2026-10-20 | — | The radar: bands and roles; Band model | dual-polarised digital RX (per-TRM ADC) |
+| `pol_track_est_loss_db` | 0.05 | dB | V | 2026-10-21 | — | The radar: bands and roles; Band model | dual-pol RX, TRACK looks: the target polarisation is known from the previous looks, coherent recombination with estimated weights, residual estimation loss (step 1.5). Detection looks (search, confirmation) recombine by the GLRT on the unknown polarisation: loss COMPUTED, SNR_req(n + 1) - SNR_req(n) (radar_model.pol_recombination_loss_db), no entry; it replaces the 0.5 dB placeholder pol_loss_dual_db. S has no TRACK role today (entry kept for symmetry) |
+| `pol_loss_single_db` | 3 | dB | V | 2026-10-20 | — | The radar: bands and roles; Band model | single-pol RX on a depolarising target; kept to study a single-pol receiver (used only if pol_rx_dual = false) |
+| `trm_supply_w` | 1700 | W | V | 2026-10-25 | — | The radar: bands and roles; Band model | continuous supply capacity of one TRM (step 4.1, C1, proposal of step 1.3): mean electrical power within a train and recharge of the buffer between pulses; a waveform beyond it is removed |
+| `rth_fast_k_w` | 0.02 | K/W | V | 2026-10-25 | — | The radar: bands and roles; Band model | junction-to-plate thermal resistance of a TRM PA, fast pole (die), Foster network (step 4.2, B1-B3) |
+| `tau_fast_s` | 1e-05 | s | V | 2026-10-25 | — | The radar: bands and roles; Band model | time constant of the fast pole |
+| `rth_slow_k_w` | 0.03 | K/W | V | 2026-10-25 | — | The radar: bands and roles; Band model | junction-to-plate thermal resistance, slow pole (diamond spreader) |
+| `tau_slow_s` | 0.001 | s | V | 2026-10-25 | — | The radar: bands and roles; Band model | time constant of the slow pole |
+| `e_buf_trm_j` | 25 | J | V | 2026-11-20 | — | The radar: bands and roles; Band model | per-TRM energy buffer (local capacitor bank feeding the pulse); was 5 J (no source). tau_max = 0.2 x 25 x 0.8 / 2000 W = 2.0 ms, wanted by the user for very long range search (blind range ~300 km is a non-event at 10000 km; the dwell time is driven by the pulse count at the long PRI); 5 cm3 at 5 J/cm3 (2050); ~270 kg of S + Ku buffers per face at 1 J/g (open point); locked at 5.7 block E (user, 2026-11-20) |
+| `buffer_max_fraction` | 0.2 | - | V | 2026-11-20 | — | The radar: bands and roles; Band model | largest fraction of the buffer one pulse may draw: PA power follows the stored energy, so the pulse ends at 1 - 0.2 = -0.97 dB (mean loss 0.46 dB at the limit); was 0.5 (-3 dB end of pulse, too much for a coherent radar). Sets tau_max (step 1.3); locked at 5.7 E10 (user, 2026-11-20) |
+| `bi_max_mhz` | 200 | MHz | V | 2026-10-20 | — | The radar: bands and roles; Band model | instantaneous bandwidth ceiling = the whole usable S band, confirmed at step 1.4: with the digital true-time delay the limit is the per-TRM converters and filters (ADC rate / data: step 4.4) |
+| `true_time_delay` | "digital_per_trm" |  | V | 2026-10-20 | — | The radar: bands and roles; Band model | beam steering by digital true-time delay in every TRM: no beam squint, no aperture-fill limit (step 1.4). 'none' = phase steering: the signal bandwidth is then limited to c / (D_env sin theta) (~75 MHz at 75 deg) |
+| `duty_max` | 0.65 | - | V | 2026-11-20 | — | The radar: bands and roles; Band model | TRM duty ceiling on pulse trains (N > 1), hard limit in the waveform check: GaN-on-diamond + microchannels make channel heating non-limiting; 0.65 = user choice, used only when useful. ECLIPSING (receiver deaf 65 % of the time) is not modelled until 2.1: high-duty choices optimistic until then; locked at 5.7 block E (user, 2026-11-20) |
 
-Historique des changements de valeur et de statut :
+Changes of value and of status:
 
-- 2026-10-20 (`e2ebb90`) `allowed_roles` : statut V → D
-- 2026-10-20 (`e2ebb90`) `bi_max_mhz` : valeur 0 → 200
-- 2026-10-20 (`7099b38`) `bi_max_mhz` : statut D → V
-- 2026-10-20 (`c814182`) `buffer_max_fraction` : valeur 0.5 → 0.2
-- 2026-10-20 (`c814182`) `duty_max` : valeur 0 → 0.65
-- 2026-10-20 (`c814182`) `e_buf_trm_j` : valeur 5 → 25
-- 2026-10-20 (`7099b38`) `edge_derating_db` : valeur 1.5 → 0.5
-- 2026-10-20 (`e2ebb90`) `pol_loss_single_db` : statut D → V
-- 2026-10-22 (`b4be91e`) `core_hi_ghz` : valeur 2.86 → 2.88
-- 2026-10-22 (`b4be91e`) `core_lo_ghz` : valeur 2.74 → 2.66
-- 2026-10-22 (`b4be91e`) `edge_derating_db` : valeur 0.5 → 1
-- 2026-10-22 (`b4be91e`) `usable_hi_ghz` : valeur 2.9 → 2.93
-- 2026-10-22 (`b4be91e`) `usable_lo_ghz` : valeur 2.7 → 2.6
-- 2026-10-24 (`8720343`) `allowed_roles` : valeur ["SEARCH", "TWS"] → ["SEARCH", "TWS", "CONFIRM"]
-- 2026-11-20 (`497de02`) `allowed_roles` : statut D → V
-- 2026-11-20 (`497de02`) `buffer_max_fraction` : statut D → V
-- 2026-11-20 (`497de02`) `core_hi_ghz` : statut D → V
-- 2026-11-20 (`497de02`) `core_lo_ghz` : statut D → V
-- 2026-11-20 (`497de02`) `duty_max` : statut D → V
-- 2026-11-20 (`497de02`) `e_buf_trm_j` : statut D → V
-- 2026-11-20 (`497de02`) `edge_derating_db` : statut D → V
-- 2026-11-20 (`497de02`) `pae_duty_slope` : statut D → V
-- 2026-11-20 (`497de02`) `pae_sat` : statut D → V
-- 2026-11-20 (`497de02`) `pae_t_edge_s` : statut D → V
-- 2026-11-20 (`497de02`) `usable_hi_ghz` : statut D → V
-- 2026-11-20 (`497de02`) `usable_lo_ghz` : statut D → V
+- 2026-10-20 (`e2ebb90`) `allowed_roles`: status V → D
+- 2026-10-20 (`e2ebb90`) `bi_max_mhz`: value 0 → 200
+- 2026-10-20 (`7099b38`) `bi_max_mhz`: status D → V
+- 2026-10-20 (`c814182`) `buffer_max_fraction`: value 0.5 → 0.2
+- 2026-10-20 (`c814182`) `duty_max`: value 0 → 0.65
+- 2026-10-20 (`c814182`) `e_buf_trm_j`: value 5 → 25
+- 2026-10-20 (`7099b38`) `edge_derating_db`: value 1.5 → 0.5
+- 2026-10-20 (`e2ebb90`) `pol_loss_single_db`: status D → V
+- 2026-10-22 (`b4be91e`) `core_hi_ghz`: value 2.86 → 2.88
+- 2026-10-22 (`b4be91e`) `core_lo_ghz`: value 2.74 → 2.66
+- 2026-10-22 (`b4be91e`) `edge_derating_db`: value 0.5 → 1
+- 2026-10-22 (`b4be91e`) `usable_hi_ghz`: value 2.9 → 2.93
+- 2026-10-22 (`b4be91e`) `usable_lo_ghz`: value 2.7 → 2.6
+- 2026-10-24 (`8720343`) `allowed_roles`: value ["SEARCH", "TWS"] → ["SEARCH", "TWS", "CONFIRM"]
+- 2026-11-20 (`497de02`) `allowed_roles`: status D → V
+- 2026-11-20 (`497de02`) `buffer_max_fraction`: status D → V
+- 2026-11-20 (`497de02`) `core_hi_ghz`: status D → V
+- 2026-11-20 (`497de02`) `core_lo_ghz`: status D → V
+- 2026-11-20 (`497de02`) `duty_max`: status D → V
+- 2026-11-20 (`497de02`) `e_buf_trm_j`: status D → V
+- 2026-11-20 (`497de02`) `edge_derating_db`: status D → V
+- 2026-11-20 (`497de02`) `pae_duty_slope`: status D → V
+- 2026-11-20 (`497de02`) `pae_sat`: status D → V
+- 2026-11-20 (`497de02`) `pae_t_edge_s`: status D → V
+- 2026-11-20 (`497de02`) `usable_hi_ghz`: status D → V
+- 2026-11-20 (`497de02`) `usable_lo_ghz`: status D → V
 
 ## `[band.S.losses_db]`
 
-| Paramètre | Valeur | Unité | Statut | Date | Lu par | Doc | Source |
+| Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `finite_precision` | 0.3 | dB | V | 2026-10-21 | — | 5.11 | finite-precision processing, the part of the former DSP 2.0 dB that stays an entry (step 2.1, Q5); the weighting / mismatch part (~1.0 dB) is now computed per look (loss 'compression', [waveform]) |
-| `Ku_blockage` | 0.2 | dB | V | 2026-10-20 | — | 5.11 | blockage of the S aperture by the Ku array |
+| `finite_precision` | 0.3 | dB | V | 2026-10-21 | — | Radar equation and loss budget | finite-precision processing, the part of the former DSP 2.0 dB that stays an entry (step 2.1, Q5); the weighting / mismatch part (~1.0 dB) is now computed per look (loss 'compression', [waveform]) |
+| `Ku_blockage` | 0.2 | dB | V | 2026-10-20 | — | Radar equation and loss budget | blockage of the S aperture by the Ku array |
 
-Aucun changement de valeur ni de statut depuis l'ajout des entrées.
+No change of value or of status since the entries were added.
 
 ## `[band.S.errors]`
 
-| Paramètre | Valeur | Unité | Statut | Date | Lu par | Doc | Source |
+| Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `trm_phase_deg` | 1 | deg | V | 2026-10-25 | — | — | random residual phase error per TRM after calibration, 1 sigma (B1, optimistic end; today 2-3 deg) |
-| `trm_amp_db` | 0.1 | dB | V | 2026-10-25 | — | — | random residual amplitude error per TRM, 1 sigma (B1, optimistic end; today 0.2-0.3 dB) |
-| `trsa_phase_deg` | 0.5 | deg | V | 2026-10-25 | — | — | residual phase error correlated per TRSA (local reference, line lengths), 1 sigma (B2) |
-| `trsa_amp_db` | 0.05 | dB | V | 2026-10-25 | — | — | residual amplitude error correlated per TRSA, 1 sigma (B2) |
-| `drift_phase_deg_min` | 0.1 | deg/min | V | 2026-10-25 | — | — | thermal phase drift between calibrations, correlated per TRSA (A5; range 0.05-0.5) |
-| `drift_amp_db_min` | 0.01 | dB/min | V | 2026-10-25 | — | — | thermal amplitude drift between calibrations, correlated per TRSA (A5) |
-| `cal_interval_s` | 300 | s | V | 2026-10-25 | — | — | interval between two calibrations of a face (A2; 10 s to 10 min today, microchannel cooling limits the drift) |
-| `cal_duration_s` | 0.01 | s | V | 2026-10-25 | — | — | duration of one calibration of a face (A3; energy neglected, A4); taken from the face's transmit time |
+| `trm_phase_deg` | 1 | deg | V | 2026-10-25 | — | Other functions: array errors and calibration | random residual phase error per TRM after calibration, 1 sigma (B1, optimistic end; today 2-3 deg) |
+| `trm_amp_db` | 0.1 | dB | V | 2026-10-25 | — | Other functions: array errors and calibration | random residual amplitude error per TRM, 1 sigma (B1, optimistic end; today 0.2-0.3 dB) |
+| `trsa_phase_deg` | 0.5 | deg | V | 2026-10-25 | — | Other functions: array errors and calibration | residual phase error correlated per TRSA (local reference, line lengths), 1 sigma (B2) |
+| `trsa_amp_db` | 0.05 | dB | V | 2026-10-25 | — | Other functions: array errors and calibration | residual amplitude error correlated per TRSA, 1 sigma (B2) |
+| `drift_phase_deg_min` | 0.1 | deg/min | V | 2026-10-25 | — | Other functions: array errors and calibration | thermal phase drift between calibrations, correlated per TRSA (A5; range 0.05-0.5) |
+| `drift_amp_db_min` | 0.01 | dB/min | V | 2026-10-25 | — | Other functions: array errors and calibration | thermal amplitude drift between calibrations, correlated per TRSA (A5) |
+| `cal_interval_s` | 300 | s | V | 2026-10-25 | — | Other functions: array errors and calibration | interval between two calibrations of a face (A2; 10 s to 10 min today, microchannel cooling limits the drift) |
+| `cal_duration_s` | 0.01 | s | V | 2026-10-25 | — | Other functions: array errors and calibration | duration of one calibration of a face (A3; energy neglected, A4); taken from the face's transmit time |
 
-Aucun changement de valeur ni de statut depuis l'ajout des entrées.
+No change of value or of status since the entries were added.
 
 ## `[band.S.rx]`
 
-| Paramètre | Valeur | Unité | Statut | Date | Lu par | Doc | Source |
+| Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `rx_chain_w` | 0.5 | W | V | 2026-10-25 | — | — | receive chain per polarisation channel (LNA, amplifiers, LO distribution), always on (step 4.1, B2) |
-| `attenuator_max_db` | 30 | dB | V | 2026-10-25 | — | — | switchable attenuator per look AFTER the LNA (no noise-figure penalty while the echo is strong), for close tracking below the unsaturated range: that range / 10^(A/40) (step 3.3, E3) |
-| `attenuator_step_db` | 10 | dB | V | 2026-10-25 | — | — | attenuator steps (step 3.3, E3) |
-| `t_ant_k` | 3.2 | K | V | 2026-10-21 | — | 5.11 | COLD-SKY antenna temperature in S: CMB 2.73 K + minimum galactic ~0.5 K at high latitude (step 1.5; was 10 K = CMB + a median galactic). The galactic plane and the bodies in front of the face are added by direction from the mission sky ([sky], core/sky.py) |
-| `t_phys_frontend_k` | 320 | K | V | 2026-10-20 | — | 5.11 | physical temperature of the front end, median of 290-350 K (TRM dissipation, see 4.2) |
-| `circulator_loss_db` | 0.3 | dB | V | 2026-10-20 | — | 5.11 | circulator / T-R switch, median of 0.2-0.4 dB |
-| `limiter_loss_db` | 0.35 | dB | V | 2026-10-20 | — | 5.11 | LNA protection limiter (TX leakage of 2 kW), median of 0.2-0.5 dB |
-| `pre_lna_line_db` | 0.2 | dB | V | 2026-10-20 | — | 5.11 | filter and lines before the LNA, median of 0.1-0.3 dB |
-| `lna_nf_db` | 0.75 | dB | V | 2026-10-20 | — | 5.11 | LNA noise figure, median of 0.5-1.0 dB |
-| `lna_gain_db` | 27.5 | dB | V | 2026-10-20 | — | 5.11 | LNA gain, median of 25-30 dB |
-| `post_lna_nf_db` | 8 | dB | V | 2026-10-20 | — | 5.11 | analog chain after the LNA, median of 6-10 dB |
-| `post_lna_gain_db` | 20 | dB | V | 2026-10-20 | — | 5.11 | gain of the analog chain after the LNA, median of 15-25 dB |
-| `digital_noise_db` | 0.05 | dB | V | 2026-10-20 | — | 5.11 | digital processing noise (finite precision), below 0.1 dB |
-| `adc_enob` | 13 | bit | V | 2026-10-21 | — | 5.11 | effective number of bits of the per-TRM ADC (I/Q baseband, one per polarisation channel): today ~12.3 at 250 Msps; 13 = optimistic end of 11-13 for 2050-60 at low power per channel |
-| `adc_fullscale_dbm` | 10 | dBm | V | 2026-10-21 | — | 5.11 | ADC full-scale power (sine), optimistic end of 0..+10 dBm: sets the derived ADC noise figure and the clipping level |
-| `adc_oversampling` | 1.25 | - | V | 2026-10-21 | — | 5.11 | complex sample rate / instantaneous bandwidth (anti-alias filter margin): fs = 1.25 x bi_max_mhz = 250 Msps |
-| `clip_backoff_db` | 3 | dB | V | 2026-10-21 | — | 5.11 | peak of signal + noise kept below full scale: clipping level = P_FS - 3 dB |
-| `lna_p1db_in_dbm` | 10 | dBm | V | 2026-10-21 | — | 5.11 | LNA input 1 dB compression, rugged GaN LNA (2050-60): blocking by leaks outside the channel (isolation matrix) |
-| `post_lna_op1db_dbm` | 15 | dBm | V | 2026-10-21 | — | 5.11 | output 1 dB compression of the analog chain after the LNA; load-time check: >= adc_fullscale_dbm + clip_backoff_db (the ADC clips first) |
-| `limiter_recovery_s` | 5e-08 | s | V | 2026-10-21 | — | 5.11 | limiter recovery after each pulse, optimistic end (today PIN limiters 0.1-1 us; self-protected GaN LNAs): receiver deaf for tau + recovery, output for the eclipsing model (step 2.1) |
-| `preselect_rej_db` | 80 | dB | V | 2026-10-21 | — | 5.11 | filter before the LNA: rejection of the other band (Ku at the S front end), optimistic end of 40-80 dB (isolation matrix) |
-| `post_rej_db` | 80 | dB | V | 2026-10-21 | — | 5.11 | down-conversion / anti-alias filtering before the ADC: rejection of the other band, optimistic end of 40-80 dB |
+| `rx_chain_w` | 0.5 | W | V | 2026-10-25 | — | Receive chain | receive chain per polarisation channel (LNA, amplifiers, LO distribution), always on (step 4.1, B2) |
+| `attenuator_max_db` | 30 | dB | V | 2026-10-25 | — | Receive chain | switchable attenuator per look AFTER the LNA (no noise-figure penalty while the echo is strong), for close tracking below the unsaturated range: that range / 10^(A/40) (step 3.3, E3) |
+| `attenuator_step_db` | 10 | dB | V | 2026-10-25 | — | Receive chain | attenuator steps (step 3.3, E3) |
+| `t_ant_k` | 3.2 | K | V | 2026-10-21 | — | Receive chain | COLD-SKY antenna temperature in S: CMB 2.73 K + minimum galactic ~0.5 K at high latitude (step 1.5; was 10 K = CMB + a median galactic). The galactic plane and the bodies in front of the face are added by direction from the mission sky ([sky], core/sky.py) |
+| `t_phys_frontend_k` | 320 | K | V | 2026-10-20 | — | Receive chain | physical temperature of the front end, median of 290-350 K (TRM dissipation, see 4.2) |
+| `circulator_loss_db` | 0.3 | dB | V | 2026-10-20 | — | Receive chain | circulator / T-R switch, median of 0.2-0.4 dB |
+| `limiter_loss_db` | 0.35 | dB | V | 2026-10-20 | — | Receive chain | LNA protection limiter (TX leakage of 2 kW), median of 0.2-0.5 dB |
+| `pre_lna_line_db` | 0.2 | dB | V | 2026-10-20 | — | Receive chain | filter and lines before the LNA, median of 0.1-0.3 dB |
+| `lna_nf_db` | 0.75 | dB | V | 2026-10-20 | — | Receive chain | LNA noise figure, median of 0.5-1.0 dB |
+| `lna_gain_db` | 27.5 | dB | V | 2026-10-20 | — | Receive chain | LNA gain, median of 25-30 dB |
+| `post_lna_nf_db` | 8 | dB | V | 2026-10-20 | — | Receive chain | analog chain after the LNA, median of 6-10 dB |
+| `post_lna_gain_db` | 20 | dB | V | 2026-10-20 | — | Receive chain | gain of the analog chain after the LNA, median of 15-25 dB |
+| `digital_noise_db` | 0.05 | dB | V | 2026-10-20 | — | Receive chain | digital processing noise (finite precision), below 0.1 dB |
+| `adc_enob` | 13 | bit | V | 2026-10-21 | — | Receive chain | effective number of bits of the per-TRM ADC (I/Q baseband, one per polarisation channel): today ~12.3 at 250 Msps; 13 = optimistic end of 11-13 for 2050-60 at low power per channel |
+| `adc_fullscale_dbm` | 10 | dBm | V | 2026-10-21 | — | Receive chain | ADC full-scale power (sine), optimistic end of 0..+10 dBm: sets the derived ADC noise figure and the clipping level |
+| `adc_oversampling` | 1.25 | - | V | 2026-10-21 | — | Receive chain | complex sample rate / instantaneous bandwidth (anti-alias filter margin): fs = 1.25 x bi_max_mhz = 250 Msps |
+| `clip_backoff_db` | 3 | dB | V | 2026-10-21 | — | Receive chain | peak of signal + noise kept below full scale: clipping level = P_FS - 3 dB |
+| `lna_p1db_in_dbm` | 10 | dBm | V | 2026-10-21 | — | Receive chain | LNA input 1 dB compression, rugged GaN LNA (2050-60): blocking by leaks outside the channel (isolation matrix) |
+| `post_lna_op1db_dbm` | 15 | dBm | V | 2026-10-21 | — | Receive chain | output 1 dB compression of the analog chain after the LNA; load-time check: >= adc_fullscale_dbm + clip_backoff_db (the ADC clips first) |
+| `limiter_recovery_s` | 5e-08 | s | V | 2026-10-21 | — | Receive chain | limiter recovery after each pulse, optimistic end (today PIN limiters 0.1-1 us; self-protected GaN LNAs): receiver deaf for tau + recovery, output for the eclipsing model (step 2.1) |
+| `preselect_rej_db` | 80 | dB | V | 2026-10-21 | — | Receive chain | filter before the LNA: rejection of the other band (Ku at the S front end), optimistic end of 40-80 dB (isolation matrix) |
+| `post_rej_db` | 80 | dB | V | 2026-10-21 | — | Receive chain | down-conversion / anti-alias filtering before the ADC: rejection of the other band, optimistic end of 40-80 dB |
 
-Historique des changements de valeur et de statut :
+Changes of value and of status:
 
-- 2026-10-21 (`4bcaa5d`) `t_ant_k` : valeur 10 → 3.2
+- 2026-10-21 (`4bcaa5d`) `t_ant_k`: value 10 → 3.2
 
 ## `[band.S.tx]`
 
-| Paramètre | Valeur | Unité | Statut | Date | Lu par | Doc | Source |
+| Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `harmonic_filter_db` | 0.15 | dB | V | 2026-10-20 | — | 5.11 | harmonic filter after the PA, median (S) |
-| `harmonic_in_ku_dbc` | -45 | dBc | V | 2026-10-21 | — | 5.11 | level of the S PA harmonic that falls in the Ku band (5th today), saturated harmonic-tuned GaN, optimistic end of -25..-45 dBc (isolation matrix, step 1.5) |
-| `harmonic_filter_rej_in_ku_db` | 80 | dB | V | 2026-10-21 | — | 5.11 | rejection of the S harmonic filter at that harmonic, optimistic end of 50-80 dB |
-| `cal_coupler_db` | 0.05 | dB | V | 2026-10-20 | — | 5.11 | calibration coupler, median (S) |
-| `line_to_element_db` | 0.1 | dB | V | 2026-10-20 | — | 5.11 | line and transition to the radiating element, median (S) |
+| `harmonic_filter_db` | 0.15 | dB | V | 2026-10-20 | — | Transmit chain and power budget | harmonic filter after the PA, median (S) |
+| `harmonic_in_ku_dbc` | -45 | dBc | V | 2026-10-21 | — | Transmit chain and power budget | level of the S PA harmonic that falls in the Ku band (5th today), saturated harmonic-tuned GaN, optimistic end of -25..-45 dBc (isolation matrix, step 1.5) |
+| `harmonic_filter_rej_in_ku_db` | 80 | dB | V | 2026-10-21 | — | Transmit chain and power budget | rejection of the S harmonic filter at that harmonic, optimistic end of 50-80 dB |
+| `cal_coupler_db` | 0.05 | dB | V | 2026-10-20 | — | Transmit chain and power budget | calibration coupler, median (S) |
+| `line_to_element_db` | 0.1 | dB | V | 2026-10-20 | — | Transmit chain and power budget | line and transition to the radiating element, median (S) |
 
-Aucun changement de valeur ni de statut depuis l'ajout des entrées.
+No change of value or of status since the entries were added.
 
 ## `[band.Ku]`
 
-| Paramètre | Valeur | Unité | Statut | Date | Lu par | Doc | Source |
+| Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `usable_lo_ghz` | 13.5 | GHz | V | 2026-10-20 | — | — | Ku band |
-| `usable_hi_ghz` | 14.5 | GHz | V | 2026-10-20 | — | — | Ku band |
-| `core_lo_ghz` | 13.7 | GHz | V | 2026-11-20 | — | — | lower edge of the core band (no edge loss inside); raised-cosine derating from here down to usable_lo_ghz (step 1.4, optimistic 2050-60, relative band ~7 %); was the usable band minus 1/6 of its width, copied from the former Ku band; locked at 5.7 E11 (user, 2026-11-20) |
-| `core_hi_ghz` | 14.3 | GHz | V | 2026-11-20 | — | — | upper edge of the core band, raised cosine up to usable_hi_ghz (step 1.4); locked at 5.7 E11 (user, 2026-11-20) |
-| `edge_derating_db` | 0.5 | dB | V | 2026-11-20 | — | 5.12 | TOTAL (round-trip) loss at the usable band edges: TRM PA / LNA / filters / WAIM detuned off the core band; raised cosine between core and usable edges, AVERAGED over the occupied spectrum [f - B/2, f + B/2] (step 1.4, optimistic 2050-60; was 1.5 dB copied from the former Ku band); locked at 5.7 E11 (user, 2026-11-20) |
-| `scan_max_deg` | 75 | deg | V | 2026-10-20 | — | 5.12 | scan limit up to scan_break_ghz; kept at step 1.4 |
-| `scan_break_ghz` | 14.25 | GHz | V | 2026-10-20 | — | 5.12 | 5x the S threshold |
-| `scan_max_hi_deg` | 70 | deg | V | 2026-10-20 | — | 5.12 | scan limit above scan_break_ghz, KEPT at step 1.4 (user, option a): with the 0.5 mm gaps the mismatch at the band top and 75 deg is only 1.8 dB per pass, but the skirt of the grating lobe reaches the horizon there and the element pattern (which would attenuate it) is not modelled; revisit when it is |
-| `waim_match_deg` | 45 | deg | V | 2026-10-20 | — | 5.12 | WAIM match angle, same as S (step 1.2) |
-| `p_pk_trm_w` | 75 | W | V | 2026-10-20 | — | 5.12 | peak power per TRM at the PA OUTPUT (reference plane 1, where the PAE is defined; review 0.3): the PA -> element path is the derived loss TX_chain, [band.<b>.tx] + the shared circulator |
-| `pae_sat` | 0.65 | - | V | 2026-11-20 | — | 5.12 | Ku-band PA saturated PAE at pae_duty_ref: today's GaN ~30-45 %, lab ~50-55 %; 0.65 = optimistic 2050-60 chosen by the user (was 0.75 shared with S); GaN-on-diamond TRMs with microchannel cooling (V5.6.0: high power density and efficient heat removal for sustained spaceborne operation under high peak and average load); values = credible but optimistic 2050-2060 assumptions chosen by the user at step 1.3; locked at 5.7 block E (user, 2026-11-20) |
-| `pae_t_edge_s` | 1e-07 | s | V | 2026-11-20 | — | 5.12 | as S, smaller devices: 0.1 us; -1 % PAE on a 10 us pulse; locked at 5.7 E12 (user, 2026-11-20) |
-| `pae_duty_slope` | 0.08 | - | V | 2026-11-20 | — | 5.12 | as S, smaller chips / higher power density: -4.4 % at d = 0.65; locked at 5.7 E12 (user, 2026-11-20) |
-| `eta_illum_tx` | 1 | - | V | 2026-10-20 | — | 5.12 | TX illumination efficiency: uniform, PAs at saturation, as in S (was 0.88 from V5.6.0, which reduced the gain but not the radiated power); sidelobe control by the RX weighting of each volume (step 1.1: TX stays uniform, HPBW 1.035 lambda / D_env) |
-| `allowed_roles` | ["CONFIRM", "TRACK"] |  | V | 2026-11-20 | — | 5.12 | Ku = confirmation / tracking only: radar-software band-use policy, defined with the radar functions and scheduler (3.x / 4.3); PROMOTE removed at step 3.2 (D2, never defined); locked at 5.7 E13 (user, 2026-11-20) |
-| `pol_rx_dual` | vrai |  | V | 2026-10-20 | — | 5.12 | dual-polarised digital RX (per-TRM ADC), as in S |
-| `pol_track_est_loss_db` | 0.05 | dB | V | 2026-10-21 | — | 5.12 | as S: TRACK looks recombine coherently with the polarisation estimated on the previous looks (step 1.5); detection looks use the computed GLRT loss |
-| `pol_loss_single_db` | 3 | dB | V | 2026-10-20 | — | 5.12 | single-pol RX on a depolarising target, as in S; kept to study a single-pol receiver |
-| `trm_supply_w` | 80 | W | V | 2026-10-25 | — | — | continuous supply capacity of one TRM (step 4.1, C1, proposal of step 1.3): mean electrical power within a train and recharge of the buffer between pulses; a waveform beyond it is removed |
-| `rth_fast_k_w` | 0.2 | K/W | V | 2026-10-25 | — | — | junction-to-plate thermal resistance of a TRM PA, fast pole (die), Foster network (step 4.2, B1-B3) |
-| `tau_fast_s` | 5e-06 | s | V | 2026-10-25 | — | — | time constant of the fast pole |
-| `rth_slow_k_w` | 0.3 | K/W | V | 2026-10-25 | — | — | junction-to-plate thermal resistance, slow pole (diamond spreader) |
-| `tau_slow_s` | 0.0005 | s | V | 2026-10-25 | — | — | time constant of the slow pole |
-| `e_buf_trm_j` | 1.2 | J | V | 2026-11-20 | — | 5.12 | per-TRM energy buffer in Ku (was not modelled): tau_max = 0.2 x 1.2 x 0.65 / 75 W = 2.08 ms, same rationale as S (very long pulses for very long range); 0.24 cm3 at 5 J/cm3; locked at 5.7 E12 (user, 2026-11-20) |
-| `buffer_max_fraction` | 0.2 | - | V | 2026-11-20 | — | 5.12 | as S: -0.97 dB at the end of the longest pulse; locked at 5.7 E12 (user, 2026-11-20) |
-| `bi_max_mhz` | 200 | MHz | V | 2026-10-20 | — | 5.12 | Ku instantaneous bandwidth (hardware ceiling); digital per-TRM true-time delay (no beam squint), confirmed in review 0.3 |
-| `true_time_delay` | "digital_per_trm" |  | V | 2026-10-20 | — | 5.12 | as S (step 1.4) |
-| `duty_max` | 0.65 | - | V | 2026-11-20 | — | 5.12 | as S (was 0.25): hard limit on pulse trains, also bounds the Ku look search space; eclipsing at 2.1; locked at 5.7 E12 (user, 2026-11-20) |
+| `usable_lo_ghz` | 13.5 | GHz | V | 2026-10-20 | — | The radar: bands and roles; Band model | Ku band |
+| `usable_hi_ghz` | 14.5 | GHz | V | 2026-10-20 | — | The radar: bands and roles; Band model | Ku band |
+| `core_lo_ghz` | 13.7 | GHz | V | 2026-11-20 | — | The radar: bands and roles; Band model | lower edge of the core band (no edge loss inside); raised-cosine derating from here down to usable_lo_ghz (step 1.4, optimistic 2050-60, relative band ~7 %); was the usable band minus 1/6 of its width, copied from the former Ku band; locked at 5.7 E11 (user, 2026-11-20) |
+| `core_hi_ghz` | 14.3 | GHz | V | 2026-11-20 | — | The radar: bands and roles; Band model | upper edge of the core band, raised cosine up to usable_hi_ghz (step 1.4); locked at 5.7 E11 (user, 2026-11-20) |
+| `edge_derating_db` | 0.5 | dB | V | 2026-11-20 | — | The radar: bands and roles; Band model | TOTAL (round-trip) loss at the usable band edges: TRM PA / LNA / filters / WAIM detuned off the core band; raised cosine between core and usable edges, AVERAGED over the occupied spectrum [f - B/2, f + B/2] (step 1.4, optimistic 2050-60; was 1.5 dB copied from the former Ku band); locked at 5.7 E11 (user, 2026-11-20) |
+| `scan_max_deg` | 75 | deg | V | 2026-10-20 | — | The radar: bands and roles; Band model | scan limit up to scan_break_ghz; kept at step 1.4 |
+| `scan_break_ghz` | 14.25 | GHz | V | 2026-10-20 | — | The radar: bands and roles; Band model | 5x the S threshold |
+| `scan_max_hi_deg` | 70 | deg | V | 2026-10-20 | — | The radar: bands and roles; Band model | scan limit above scan_break_ghz, KEPT at step 1.4 (user, option a): with the 0.5 mm gaps the mismatch at the band top and 75 deg is only 1.8 dB per pass, but the skirt of the grating lobe reaches the horizon there and the element pattern (which would attenuate it) is not modelled; revisit when it is |
+| `waim_match_deg` | 45 | deg | V | 2026-10-20 | — | The radar: bands and roles; Band model | WAIM match angle, same as S (step 1.2) |
+| `p_pk_trm_w` | 75 | W | V | 2026-10-20 | — | The radar: bands and roles; Band model | peak power per TRM at the PA OUTPUT (reference plane 1, where the PAE is defined; review 0.3): the PA -> element path is the derived loss TX_chain, [band.<b>.tx] + the shared circulator |
+| `pae_sat` | 0.65 | - | V | 2026-11-20 | — | The radar: bands and roles; Band model | Ku-band PA saturated PAE at pae_duty_ref: today's GaN ~30-45 %, lab ~50-55 %; 0.65 = optimistic 2050-60 chosen by the user (was 0.75 shared with S); GaN-on-diamond TRMs with microchannel cooling (V5.6.0: high power density and efficient heat removal for sustained spaceborne operation under high peak and average load); values = credible but optimistic 2050-2060 assumptions chosen by the user at step 1.3; locked at 5.7 block E (user, 2026-11-20) |
+| `pae_t_edge_s` | 1e-07 | s | V | 2026-11-20 | — | The radar: bands and roles; Band model | as S, smaller devices: 0.1 us; -1 % PAE on a 10 us pulse; locked at 5.7 E12 (user, 2026-11-20) |
+| `pae_duty_slope` | 0.08 | - | V | 2026-11-20 | — | The radar: bands and roles; Band model | as S, smaller chips / higher power density: -4.4 % at d = 0.65; locked at 5.7 E12 (user, 2026-11-20) |
+| `eta_illum_tx` | 1 | - | V | 2026-10-20 | — | The radar: bands and roles; Band model | TX illumination efficiency: uniform, PAs at saturation, as in S (was 0.88 from V5.6.0, which reduced the gain but not the radiated power); sidelobe control by the RX weighting of each volume (step 1.1: TX stays uniform, HPBW 1.035 lambda / D_env) |
+| `allowed_roles` | ["CONFIRM", "TRACK"] |  | V | 2026-11-20 | — | The radar: bands and roles; Band model | Ku = confirmation / tracking only: radar-software band-use policy, defined with the radar functions and scheduler (3.x / 4.3); PROMOTE removed at step 3.2 (D2, never defined); locked at 5.7 E13 (user, 2026-11-20) |
+| `pol_rx_dual` | vrai |  | V | 2026-10-20 | — | The radar: bands and roles; Band model | dual-polarised digital RX (per-TRM ADC), as in S |
+| `pol_track_est_loss_db` | 0.05 | dB | V | 2026-10-21 | — | The radar: bands and roles; Band model | as S: TRACK looks recombine coherently with the polarisation estimated on the previous looks (step 1.5); detection looks use the computed GLRT loss |
+| `pol_loss_single_db` | 3 | dB | V | 2026-10-20 | — | The radar: bands and roles; Band model | single-pol RX on a depolarising target, as in S; kept to study a single-pol receiver |
+| `trm_supply_w` | 80 | W | V | 2026-10-25 | — | The radar: bands and roles; Band model | continuous supply capacity of one TRM (step 4.1, C1, proposal of step 1.3): mean electrical power within a train and recharge of the buffer between pulses; a waveform beyond it is removed |
+| `rth_fast_k_w` | 0.2 | K/W | V | 2026-10-25 | — | The radar: bands and roles; Band model | junction-to-plate thermal resistance of a TRM PA, fast pole (die), Foster network (step 4.2, B1-B3) |
+| `tau_fast_s` | 5e-06 | s | V | 2026-10-25 | — | The radar: bands and roles; Band model | time constant of the fast pole |
+| `rth_slow_k_w` | 0.3 | K/W | V | 2026-10-25 | — | The radar: bands and roles; Band model | junction-to-plate thermal resistance, slow pole (diamond spreader) |
+| `tau_slow_s` | 0.0005 | s | V | 2026-10-25 | — | The radar: bands and roles; Band model | time constant of the slow pole |
+| `e_buf_trm_j` | 1.2 | J | V | 2026-11-20 | — | The radar: bands and roles; Band model | per-TRM energy buffer in Ku (was not modelled): tau_max = 0.2 x 1.2 x 0.65 / 75 W = 2.08 ms, same rationale as S (very long pulses for very long range); 0.24 cm3 at 5 J/cm3; locked at 5.7 E12 (user, 2026-11-20) |
+| `buffer_max_fraction` | 0.2 | - | V | 2026-11-20 | — | The radar: bands and roles; Band model | as S: -0.97 dB at the end of the longest pulse; locked at 5.7 E12 (user, 2026-11-20) |
+| `bi_max_mhz` | 200 | MHz | V | 2026-10-20 | — | The radar: bands and roles; Band model | Ku instantaneous bandwidth (hardware ceiling); digital per-TRM true-time delay (no beam squint), confirmed in review 0.3 |
+| `true_time_delay` | "digital_per_trm" |  | V | 2026-10-20 | — | The radar: bands and roles; Band model | as S (step 1.4) |
+| `duty_max` | 0.65 | - | V | 2026-11-20 | — | The radar: bands and roles; Band model | as S (was 0.25): hard limit on pulse trains, also bounds the Ku look search space; eclipsing at 2.1; locked at 5.7 E12 (user, 2026-11-20) |
 
-Historique des changements de valeur et de statut :
+Changes of value and of status:
 
-- 2026-10-20 (`e2ebb90`) `allowed_roles` : statut V → D
-- 2026-10-20 (`c814182`) `buffer_max_fraction` : valeur 0.5 → 0.2
-- 2026-10-20 (`c814182`) `duty_max` : valeur 0.25 → 0.65
-- 2026-10-20 (`c814182`) `e_buf_trm_j` : valeur 0 → 1.2
-- 2026-10-20 (`7099b38`) `edge_derating_db` : valeur 1.5 → 0.5
-- 2026-10-20 (`e2ebb90`) `eta_illum_tx` : valeur 0.88 → 1
-- 2026-10-20 (`e2ebb90`) `pol_loss_single_db` : valeur 0 → 3
-- 2026-10-20 (`e2ebb90`) `pol_rx_dual` : statut D → V
-- 2026-10-24 (`8720343`) `allowed_roles` : valeur ["CONFIRM", "PROMOTE", "TRACK"] → ["CONFIRM", "TRACK"]
-- 2026-11-20 (`497de02`) `allowed_roles` : statut D → V
-- 2026-11-20 (`497de02`) `buffer_max_fraction` : statut D → V
-- 2026-11-20 (`497de02`) `core_hi_ghz` : statut D → V
-- 2026-11-20 (`497de02`) `core_lo_ghz` : statut D → V
-- 2026-11-20 (`497de02`) `duty_max` : statut D → V
-- 2026-11-20 (`497de02`) `e_buf_trm_j` : statut D → V
-- 2026-11-20 (`497de02`) `edge_derating_db` : statut D → V
-- 2026-11-20 (`497de02`) `pae_duty_slope` : statut D → V
-- 2026-11-20 (`497de02`) `pae_sat` : statut D → V
-- 2026-11-20 (`497de02`) `pae_t_edge_s` : statut D → V
+- 2026-10-20 (`e2ebb90`) `allowed_roles`: status V → D
+- 2026-10-20 (`c814182`) `buffer_max_fraction`: value 0.5 → 0.2
+- 2026-10-20 (`c814182`) `duty_max`: value 0.25 → 0.65
+- 2026-10-20 (`c814182`) `e_buf_trm_j`: value 0 → 1.2
+- 2026-10-20 (`7099b38`) `edge_derating_db`: value 1.5 → 0.5
+- 2026-10-20 (`e2ebb90`) `eta_illum_tx`: value 0.88 → 1
+- 2026-10-20 (`e2ebb90`) `pol_loss_single_db`: value 0 → 3
+- 2026-10-20 (`e2ebb90`) `pol_rx_dual`: status D → V
+- 2026-10-24 (`8720343`) `allowed_roles`: value ["CONFIRM", "PROMOTE", "TRACK"] → ["CONFIRM", "TRACK"]
+- 2026-11-20 (`497de02`) `allowed_roles`: status D → V
+- 2026-11-20 (`497de02`) `buffer_max_fraction`: status D → V
+- 2026-11-20 (`497de02`) `core_hi_ghz`: status D → V
+- 2026-11-20 (`497de02`) `core_lo_ghz`: status D → V
+- 2026-11-20 (`497de02`) `duty_max`: status D → V
+- 2026-11-20 (`497de02`) `e_buf_trm_j`: status D → V
+- 2026-11-20 (`497de02`) `edge_derating_db`: status D → V
+- 2026-11-20 (`497de02`) `pae_duty_slope`: status D → V
+- 2026-11-20 (`497de02`) `pae_sat`: status D → V
+- 2026-11-20 (`497de02`) `pae_t_edge_s`: status D → V
 
 ## `[band.Ku.losses_db]`
 
-| Paramètre | Valeur | Unité | Statut | Date | Lu par | Doc | Source |
+| Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `finite_precision` | 0.3 | dB | V | 2026-11-20 | — | 5.12 | as S (step 2.1): the weighting / mismatch part of the former DSP 2.0 dB is computed per look; locked at 5.7 E13 (user, 2026-11-20) |
-| `S_blockage` | 0.3 | dB | V | 2026-11-20 | — | 5.12 | scattering by the S radiators interleaved in the bi-band TRSA (S has Ku_blockage 0.2); locked at 5.7 E13 (user, 2026-11-20) |
+| `finite_precision` | 0.3 | dB | V | 2026-11-20 | — | Radar equation and loss budget | as S (step 2.1): the weighting / mismatch part of the former DSP 2.0 dB is computed per look; locked at 5.7 E13 (user, 2026-11-20) |
+| `S_blockage` | 0.3 | dB | V | 2026-11-20 | — | Radar equation and loss budget | scattering by the S radiators interleaved in the bi-band TRSA (S has Ku_blockage 0.2); locked at 5.7 E13 (user, 2026-11-20) |
 
-Historique des changements de valeur et de statut :
+Changes of value and of status:
 
-- 2026-11-20 (`497de02`) `S_blockage` : statut D → V
-- 2026-11-20 (`497de02`) `finite_precision` : statut D → V
+- 2026-11-20 (`497de02`) `S_blockage`: status D → V
+- 2026-11-20 (`497de02`) `finite_precision`: status D → V
 
 ## `[band.Ku.errors]`
 
-| Paramètre | Valeur | Unité | Statut | Date | Lu par | Doc | Source |
+| Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `trm_phase_deg` | 1 | deg | V | 2026-10-25 | — | — | random residual phase error per TRM after calibration, 1 sigma (B1, optimistic end; today 2-3 deg) |
-| `trm_amp_db` | 0.1 | dB | V | 2026-10-25 | — | — | random residual amplitude error per TRM, 1 sigma (B1, optimistic end; today 0.2-0.3 dB) |
-| `trsa_phase_deg` | 0.5 | deg | V | 2026-10-25 | — | — | residual phase error correlated per TRSA (local reference, line lengths), 1 sigma (B2) |
-| `trsa_amp_db` | 0.05 | dB | V | 2026-10-25 | — | — | residual amplitude error correlated per TRSA, 1 sigma (B2) |
-| `drift_phase_deg_min` | 0.1 | deg/min | V | 2026-10-25 | — | — | thermal phase drift between calibrations, correlated per TRSA (A5; range 0.05-0.5) |
-| `drift_amp_db_min` | 0.01 | dB/min | V | 2026-10-25 | — | — | thermal amplitude drift between calibrations, correlated per TRSA (A5) |
-| `cal_interval_s` | 300 | s | V | 2026-10-25 | — | — | interval between two calibrations of a face (A2; 10 s to 10 min today, microchannel cooling limits the drift) |
-| `cal_duration_s` | 0.05 | s | V | 2026-10-25 | — | — | duration of one calibration of a face (A3; energy neglected, A4); taken from the face's transmit time |
+| `trm_phase_deg` | 1 | deg | V | 2026-10-25 | — | Other functions: array errors and calibration | random residual phase error per TRM after calibration, 1 sigma (B1, optimistic end; today 2-3 deg) |
+| `trm_amp_db` | 0.1 | dB | V | 2026-10-25 | — | Other functions: array errors and calibration | random residual amplitude error per TRM, 1 sigma (B1, optimistic end; today 0.2-0.3 dB) |
+| `trsa_phase_deg` | 0.5 | deg | V | 2026-10-25 | — | Other functions: array errors and calibration | residual phase error correlated per TRSA (local reference, line lengths), 1 sigma (B2) |
+| `trsa_amp_db` | 0.05 | dB | V | 2026-10-25 | — | Other functions: array errors and calibration | residual amplitude error correlated per TRSA, 1 sigma (B2) |
+| `drift_phase_deg_min` | 0.1 | deg/min | V | 2026-10-25 | — | Other functions: array errors and calibration | thermal phase drift between calibrations, correlated per TRSA (A5; range 0.05-0.5) |
+| `drift_amp_db_min` | 0.01 | dB/min | V | 2026-10-25 | — | Other functions: array errors and calibration | thermal amplitude drift between calibrations, correlated per TRSA (A5) |
+| `cal_interval_s` | 300 | s | V | 2026-10-25 | — | Other functions: array errors and calibration | interval between two calibrations of a face (A2; 10 s to 10 min today, microchannel cooling limits the drift) |
+| `cal_duration_s` | 0.05 | s | V | 2026-10-25 | — | Other functions: array errors and calibration | duration of one calibration of a face (A3; energy neglected, A4); taken from the face's transmit time |
 
-Aucun changement de valeur ni de statut depuis l'ajout des entrées.
+No change of value or of status since the entries were added.
 
 ## `[band.Ku.rx]`
 
-| Paramètre | Valeur | Unité | Statut | Date | Lu par | Doc | Source |
+| Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `rx_chain_w` | 0.1 | W | V | 2026-10-25 | — | — | receive chain per polarisation channel (LNA, amplifiers, LO distribution), always on (step 4.1, B2) |
-| `attenuator_max_db` | 30 | dB | V | 2026-10-25 | — | — | switchable attenuator per look AFTER the LNA (no noise-figure penalty while the echo is strong), for close tracking below the unsaturated range: that range / 10^(A/40) (step 3.3, E3) |
-| `attenuator_step_db` | 10 | dB | V | 2026-10-25 | — | — | attenuator steps (step 3.3, E3) |
-| `t_ant_k` | 2.8 | K | V | 2026-10-21 | — | 5.12 | COLD-SKY antenna temperature in Ku: CMB, galactic negligible (step 1.5; was 5 K); the sky in front of the face is added by direction ([sky]) |
-| `t_phys_frontend_k` | 320 | K | V | 2026-11-20 | — | 5.12 | physical temperature of the front end, same face as S, median of 290-350 K (4.2); locked at 5.7 block E (user, 2026-11-20) |
-| `circulator_loss_db` | 0.45 | dB | V | 2026-11-20 | — | 5.12 | circulator / T-R switch at Ku, median of 0.3-0.6 dB; locked at 5.7 block E (user, 2026-11-20) |
-| `limiter_loss_db` | 0.45 | dB | V | 2026-11-20 | — | 5.12 | LNA protection limiter at Ku (75 W TX), median of 0.3-0.6 dB; locked at 5.7 block E (user, 2026-11-20) |
-| `pre_lna_line_db` | 0.3 | dB | V | 2026-11-20 | — | 5.12 | filter and lines before the LNA at Ku, median of 0.2-0.4 dB; locked at 5.7 block E (user, 2026-11-20) |
-| `lna_nf_db` | 1.15 | dB | V | 2026-11-20 | — | 5.12 | Ku LNA noise figure, median of 0.8-1.5 dB; locked at 5.7 block E (user, 2026-11-20) |
-| `lna_gain_db` | 25 | dB | V | 2026-11-20 | — | 5.12 | Ku LNA gain, median of 20-30 dB; locked at 5.7 block E (user, 2026-11-20) |
-| `post_lna_nf_db` | 8 | dB | V | 2026-11-20 | — | 5.12 | analog chain after the LNA (down-conversion), median of 6-10 dB; locked at 5.7 block E (user, 2026-11-20) |
-| `post_lna_gain_db` | 20 | dB | V | 2026-11-20 | — | 5.12 | gain of the analog chain after the LNA, median of 15-25 dB; locked at 5.7 block E (user, 2026-11-20) |
-| `digital_noise_db` | 0.05 | dB | V | 2026-11-20 | — | 5.12 | digital processing noise (finite precision), below 0.1 dB; locked at 5.7 block E (user, 2026-11-20) |
-| `adc_enob` | 13 | bit | V | 2026-10-21 | — | — | as S: per-TRM I/Q ADC, 13 effective bits (optimistic end of 11-13) |
-| `adc_fullscale_dbm` | 10 | dBm | V | 2026-10-21 | — | — | as S |
-| `adc_oversampling` | 1.25 | - | V | 2026-10-21 | — | — | as S: fs = 1.25 x bi_max_mhz = 250 Msps |
-| `clip_backoff_db` | 3 | dB | V | 2026-10-21 | — | — | as S |
-| `lna_p1db_in_dbm` | 5 | dBm | V | 2026-10-21 | — | — | Ku LNA input 1 dB compression (smaller devices than S) |
-| `post_lna_op1db_dbm` | 15 | dBm | V | 2026-10-21 | — | — | as S; load-time check >= adc_fullscale_dbm + clip_backoff_db |
-| `limiter_recovery_s` | 2.5e-08 | s | V | 2026-10-21 | — | 5.12 | Ku limiter recovery, optimistic end (smaller devices than S); output for the eclipsing model (step 2.1) |
-| `preselect_rej_db` | 80 | dB | V | 2026-10-21 | — | — | filter before the Ku LNA: rejection of the S band, optimistic end of 40-80 dB |
-| `post_rej_db` | 80 | dB | V | 2026-10-21 | — | — | down-conversion / anti-alias filtering before the Ku ADC: rejection of the S band |
+| `rx_chain_w` | 0.1 | W | V | 2026-10-25 | — | Receive chain | receive chain per polarisation channel (LNA, amplifiers, LO distribution), always on (step 4.1, B2) |
+| `attenuator_max_db` | 30 | dB | V | 2026-10-25 | — | Receive chain | switchable attenuator per look AFTER the LNA (no noise-figure penalty while the echo is strong), for close tracking below the unsaturated range: that range / 10^(A/40) (step 3.3, E3) |
+| `attenuator_step_db` | 10 | dB | V | 2026-10-25 | — | Receive chain | attenuator steps (step 3.3, E3) |
+| `t_ant_k` | 2.8 | K | V | 2026-10-21 | — | Receive chain | COLD-SKY antenna temperature in Ku: CMB, galactic negligible (step 1.5; was 5 K); the sky in front of the face is added by direction ([sky]) |
+| `t_phys_frontend_k` | 320 | K | V | 2026-11-20 | — | Receive chain | physical temperature of the front end, same face as S, median of 290-350 K (4.2); locked at 5.7 block E (user, 2026-11-20) |
+| `circulator_loss_db` | 0.45 | dB | V | 2026-11-20 | — | Receive chain | circulator / T-R switch at Ku, median of 0.3-0.6 dB; locked at 5.7 block E (user, 2026-11-20) |
+| `limiter_loss_db` | 0.45 | dB | V | 2026-11-20 | — | Receive chain | LNA protection limiter at Ku (75 W TX), median of 0.3-0.6 dB; locked at 5.7 block E (user, 2026-11-20) |
+| `pre_lna_line_db` | 0.3 | dB | V | 2026-11-20 | — | Receive chain | filter and lines before the LNA at Ku, median of 0.2-0.4 dB; locked at 5.7 block E (user, 2026-11-20) |
+| `lna_nf_db` | 1.15 | dB | V | 2026-11-20 | — | Receive chain | Ku LNA noise figure, median of 0.8-1.5 dB; locked at 5.7 block E (user, 2026-11-20) |
+| `lna_gain_db` | 25 | dB | V | 2026-11-20 | — | Receive chain | Ku LNA gain, median of 20-30 dB; locked at 5.7 block E (user, 2026-11-20) |
+| `post_lna_nf_db` | 8 | dB | V | 2026-11-20 | — | Receive chain | analog chain after the LNA (down-conversion), median of 6-10 dB; locked at 5.7 block E (user, 2026-11-20) |
+| `post_lna_gain_db` | 20 | dB | V | 2026-11-20 | — | Receive chain | gain of the analog chain after the LNA, median of 15-25 dB; locked at 5.7 block E (user, 2026-11-20) |
+| `digital_noise_db` | 0.05 | dB | V | 2026-11-20 | — | Receive chain | digital processing noise (finite precision), below 0.1 dB; locked at 5.7 block E (user, 2026-11-20) |
+| `adc_enob` | 13 | bit | V | 2026-10-21 | — | Receive chain | as S: per-TRM I/Q ADC, 13 effective bits (optimistic end of 11-13) |
+| `adc_fullscale_dbm` | 10 | dBm | V | 2026-10-21 | — | Receive chain | as S |
+| `adc_oversampling` | 1.25 | - | V | 2026-10-21 | — | Receive chain | as S: fs = 1.25 x bi_max_mhz = 250 Msps |
+| `clip_backoff_db` | 3 | dB | V | 2026-10-21 | — | Receive chain | as S |
+| `lna_p1db_in_dbm` | 5 | dBm | V | 2026-10-21 | — | Receive chain | Ku LNA input 1 dB compression (smaller devices than S) |
+| `post_lna_op1db_dbm` | 15 | dBm | V | 2026-10-21 | — | Receive chain | as S; load-time check >= adc_fullscale_dbm + clip_backoff_db |
+| `limiter_recovery_s` | 2.5e-08 | s | V | 2026-10-21 | — | Receive chain | Ku limiter recovery, optimistic end (smaller devices than S); output for the eclipsing model (step 2.1) |
+| `preselect_rej_db` | 80 | dB | V | 2026-10-21 | — | Receive chain | filter before the Ku LNA: rejection of the S band, optimistic end of 40-80 dB |
+| `post_rej_db` | 80 | dB | V | 2026-10-21 | — | Receive chain | down-conversion / anti-alias filtering before the Ku ADC: rejection of the S band |
 
-Historique des changements de valeur et de statut :
+Changes of value and of status:
 
-- 2026-10-21 (`4bcaa5d`) `t_ant_k` : valeur 5 → 2.8
-- 2026-11-20 (`497de02`) `circulator_loss_db` : statut D → V
-- 2026-11-20 (`497de02`) `digital_noise_db` : statut D → V
-- 2026-11-20 (`497de02`) `limiter_loss_db` : statut D → V
-- 2026-11-20 (`497de02`) `lna_gain_db` : statut D → V
-- 2026-11-20 (`497de02`) `lna_nf_db` : statut D → V
-- 2026-11-20 (`497de02`) `post_lna_gain_db` : statut D → V
-- 2026-11-20 (`497de02`) `post_lna_nf_db` : statut D → V
-- 2026-11-20 (`497de02`) `pre_lna_line_db` : statut D → V
-- 2026-11-20 (`497de02`) `t_phys_frontend_k` : statut D → V
+- 2026-10-21 (`4bcaa5d`) `t_ant_k`: value 5 → 2.8
+- 2026-11-20 (`497de02`) `circulator_loss_db`: status D → V
+- 2026-11-20 (`497de02`) `digital_noise_db`: status D → V
+- 2026-11-20 (`497de02`) `limiter_loss_db`: status D → V
+- 2026-11-20 (`497de02`) `lna_gain_db`: status D → V
+- 2026-11-20 (`497de02`) `lna_nf_db`: status D → V
+- 2026-11-20 (`497de02`) `post_lna_gain_db`: status D → V
+- 2026-11-20 (`497de02`) `post_lna_nf_db`: status D → V
+- 2026-11-20 (`497de02`) `pre_lna_line_db`: status D → V
+- 2026-11-20 (`497de02`) `t_phys_frontend_k`: status D → V
 
 ## `[band.Ku.tx]`
 
-| Paramètre | Valeur | Unité | Statut | Date | Lu par | Doc | Source |
+| Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `harmonic_filter_db` | 0.2 | dB | V | 2026-10-20 | — | 5.12 | harmonic filter after the PA, median (Ku) |
-| `cal_coupler_db` | 0.1 | dB | V | 2026-10-20 | — | 5.12 | calibration coupler, median (Ku) |
-| `line_to_element_db` | 0.2 | dB | V | 2026-10-20 | — | 5.12 | line and transition to the radiating element, median (Ku) |
+| `harmonic_filter_db` | 0.2 | dB | V | 2026-10-20 | — | Transmit chain and power budget | harmonic filter after the PA, median (Ku) |
+| `cal_coupler_db` | 0.1 | dB | V | 2026-10-20 | — | Transmit chain and power budget | calibration coupler, median (Ku) |
+| `line_to_element_db` | 0.2 | dB | V | 2026-10-20 | — | Transmit chain and power budget | line and transition to the radiating element, median (Ku) |
 
-Aucun changement de valeur ni de statut depuis l'ajout des entrées.
+No change of value or of status since the entries were added.
 
 ## `[sky]`
 
-| Paramètre | Valeur | Unité | Statut | Date | Lu par | Doc | Source |
+| Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `blind_rise_db` | 10 | dB | V | 2026-10-21 | — | 5.16 | T_sys rise above which a search / confirmation position is blinded (not scanned, reported with the body): separates the Sun in the beam (~15 dB S, ~16 dB Ku) from the Earth (~4 dB S) and the Moon (<= 2.7 dB Ku), step 1.5 |
-| `noise_element_pattern` | "cos_front" |  | D | 2026-10-21 | — | 5.16 | element pattern of the noise integral: cos(theta) (projected area, consistent with the gain law), nothing behind the face (ground plane); first step on the open point 'isotropic element' (step 1.5) |
-| `gal_ref_ghz` | 2.8 | GHz | V | 2026-10-21 | — | 5.16 | frequency of the three galactic temperatures below (S band), scaled to f by (f / gal_ref_ghz)^-gal_spectral_index |
-| `gal_t_high_k` | 0.5 | K | V | 2026-10-21 | — | 5.16 | galactic brightness at high latitude at 2.8 GHz (408 MHz synchrotron x (f / 0.408)^-2.7); already inside t_ant_k, so the rise is T_gal - this |
-| `gal_t_plane_k` | 2 | K | V | 2026-10-21 | — | 5.16 | galactic plane away from the centre, 2.8 GHz |
-| `gal_t_centre_k` | 8 | K | V | 2026-10-21 | — | 5.16 | towards the galactic centre, diluted in a 1.5 deg beam, 2.8 GHz; also the WORST CASE used everywhere when the mission gives no galactic frame (flagged) |
-| `gal_sigma_b_deg` | 3 | deg | V | 2026-10-21 | — | 5.16 | thickness of the plane: T_gal = T_high + (T_plane - T_high) e^-(b/sb)^2 + (T_centre - T_plane) e^-(b/sb)^2 e^-(l/sl)^2 |
-| `gal_sigma_l_deg` | 30 | deg | V | 2026-10-21 | — | 5.16 | longitude extent of the central bulge |
-| `gal_spectral_index` | 2.5 | - | V | 2026-10-21 | — | 5.16 | between free-free (2.1) and synchrotron (2.7): Ku = S x 0.018 |
+| `blind_rise_db` | 10 | dB | V | 2026-10-21 | — | Receive chain: sky noise | T_sys rise above which a search / confirmation position is blinded (not scanned, reported with the body): separates the Sun in the beam (~15 dB S, ~16 dB Ku) from the Earth (~4 dB S) and the Moon (<= 2.7 dB Ku), step 1.5 |
+| `noise_element_pattern` | "cos_front" |  | D | 2026-10-21 | — | Receive chain: sky noise | element pattern of the noise integral: cos(theta) (projected area, consistent with the gain law), nothing behind the face (ground plane); first step on the open point 'isotropic element' (step 1.5) |
+| `gal_ref_ghz` | 2.8 | GHz | V | 2026-10-21 | — | Receive chain: sky noise | frequency of the three galactic temperatures below (S band), scaled to f by (f / gal_ref_ghz)^-gal_spectral_index |
+| `gal_t_high_k` | 0.5 | K | V | 2026-10-21 | — | Receive chain: sky noise | galactic brightness at high latitude at 2.8 GHz (408 MHz synchrotron x (f / 0.408)^-2.7); already inside t_ant_k, so the rise is T_gal - this |
+| `gal_t_plane_k` | 2 | K | V | 2026-10-21 | — | Receive chain: sky noise | galactic plane away from the centre, 2.8 GHz |
+| `gal_t_centre_k` | 8 | K | V | 2026-10-21 | — | Receive chain: sky noise | towards the galactic centre, diluted in a 1.5 deg beam, 2.8 GHz; also the WORST CASE used everywhere when the mission gives no galactic frame (flagged) |
+| `gal_sigma_b_deg` | 3 | deg | V | 2026-10-21 | — | Receive chain: sky noise | thickness of the plane: T_gal = T_high + (T_plane - T_high) e^-(b/sb)^2 + (T_centre - T_plane) e^-(b/sb)^2 e^-(l/sl)^2 |
+| `gal_sigma_l_deg` | 30 | deg | V | 2026-10-21 | — | Receive chain: sky noise | longitude extent of the central bulge |
+| `gal_spectral_index` | 2.5 | - | V | 2026-10-21 | — | Receive chain: sky noise | between free-free (2.1) and synchrotron (2.7): Ku = S x 0.018 |
 
-Aucun changement de valeur ni de statut depuis l'ajout des entrées.
+No change of value or of status since the entries were added.
 
 ## `[sky.tb_k]`
 
-| Paramètre | Valeur | Unité | Statut | Date | Lu par | Doc | Source |
+| Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `sun` | [100000.0, 12000.0] | K | V | 2026-10-21 | — | 5.16 | quiet-Sun disk at mid cycle (F10.7 ~170 sfu -> 1.0e5 K at 2.8 GHz; ~1e4 K at 14 GHz); bursts = scenario override |
-| `sun_quiet` | [45000.0, 10000.0] | K | V | 2026-10-21 | — | 5.16 | solar minimum (F10.7 ~70 sfu) |
-| `sun_active` | [150000.0, 15000.0] | K | V | 2026-10-21 | — | 5.16 | solar maximum (F10.7 ~250 sfu) |
-| `earth` | [290.0, 290.0] | K | V | 2026-10-21 | — | 5.16 | WORST CASE (emissivity 1); the scenario may say what part of the Earth is seen |
-| `earth_ocean` | [110.0, 150.0] | K | V | 2026-10-21 | — | 5.16 | low ocean emissivity in S; atmosphere and clouds in Ku |
-| `earth_land` | [270.0, 275.0] | K | V | 2026-10-21 | — | 5.16 | land |
-| `moon` | [230.0, 230.0] | K | V | 2026-10-21 | — | 5.16 | disk mean, about +/- 30 K with the phase |
+| `sun` | [100000.0, 12000.0] | K | V | 2026-10-21 | — | Receive chain: sky noise | quiet-Sun disk at mid cycle (F10.7 ~170 sfu -> 1.0e5 K at 2.8 GHz; ~1e4 K at 14 GHz); bursts = scenario override |
+| `sun_quiet` | [45000.0, 10000.0] | K | V | 2026-10-21 | — | Receive chain: sky noise | solar minimum (F10.7 ~70 sfu) |
+| `sun_active` | [150000.0, 15000.0] | K | V | 2026-10-21 | — | Receive chain: sky noise | solar maximum (F10.7 ~250 sfu) |
+| `earth` | [290.0, 290.0] | K | V | 2026-10-21 | — | Receive chain: sky noise | WORST CASE (emissivity 1); the scenario may say what part of the Earth is seen |
+| `earth_ocean` | [110.0, 150.0] | K | V | 2026-10-21 | — | Receive chain: sky noise | low ocean emissivity in S; atmosphere and clouds in Ku |
+| `earth_land` | [270.0, 275.0] | K | V | 2026-10-21 | — | Receive chain: sky noise | land |
+| `moon` | [230.0, 230.0] | K | V | 2026-10-21 | — | Receive chain: sky noise | disk mean, about +/- 30 K with the phase |
 
-Aucun changement de valeur ni de statut depuis l'ajout des entrées.
+No change of value or of status since the entries were added.
 
 ## `[sky.surface]`
 
-| Paramètre | Valeur | Unité | Statut | Date | Lu par | Doc | Source |
+| Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `earth` | {"radius_km": 6371.0, "gamma_db": [-12.0, -10.0]} | km, dB | V | 2026-10-22 | — | — | Earth mean of seas and lands (step 2.5, C3) |
-| `earth_ocean` | {"radius_km": 6371.0, "gamma_db": [-12.0, -10.0]} | km, dB | V | 2026-10-22 | — | — | as earth (one Earth mean, step 2.5, C3) |
-| `earth_land` | {"radius_km": 6371.0, "gamma_db": [-12.0, -10.0]} | km, dB | V | 2026-10-22 | — | — | as earth (one Earth mean, step 2.5, C3) |
-| `moon` | {"radius_km": 1737.4, "gamma_db": [-11.5, -11.5]} | km, dB | V | 2026-10-22 | — | 5.16 bis | measured lunar radar albedo ~0.07 at 12.6 and 3.8 cm (step 2.5, C3) |
+| `earth` | {"radius_km": 6371.0, "gamma_db": [-12.0, -10.0]} | km, dB | V | 2026-10-22 | — | Environment: surfaces | Earth mean of seas and lands (step 2.5, C3) |
+| `earth_ocean` | {"radius_km": 6371.0, "gamma_db": [-12.0, -10.0]} | km, dB | V | 2026-10-22 | — | Environment: surfaces | as earth (one Earth mean, step 2.5, C3) |
+| `earth_land` | {"radius_km": 6371.0, "gamma_db": [-12.0, -10.0]} | km, dB | V | 2026-10-22 | — | Environment: surfaces | as earth (one Earth mean, step 2.5, C3) |
+| `moon` | {"radius_km": 1737.4, "gamma_db": [-11.5, -11.5]} | km, dB | V | 2026-10-22 | — | Environment: surfaces | measured lunar radar albedo ~0.07 at 12.6 and 3.8 cm (step 2.5, C3) |
 
-Aucun changement de valeur ni de statut depuis l'ajout des entrées.
+No change of value or of status since the entries were added.
 
 ## `[jamming]`
 
-| Paramètre | Valeur | Unité | Statut | Date | Lu par | Doc | Source |
+| Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `null_depth_db` | 40 | dB | V | 2026-10-22 | — | 5.16 ter | adaptive sidelobe nulling of the digital array, optimistic end of 20-40 dB (step 2.5, D4); no null in the main lobe |
-| `max_nulled` | 8 | - | V | 2026-10-22 | — | 5.16 ter | jammers nulled per face at most, the strongest first (step 2.5, D4); compute load at 4.4 |
-| `null_min_offset_hpbw` | 1.3 | - | V | 2026-11-20 | — | 5.16 ter | a jammer is in the sidelobes (nullable) beyond this many RX beamwidths from the beam axis; 5.7 E7 (user, 2026-11-20): 1.0 -> 1.3, about the first null of the RX beam (measured 1.28-1.56 HPBW over the cuts and SLL options): no null in the main lobe |
+| `null_depth_db` | 40 | dB | V | 2026-10-22 | — | Environment: jammers | adaptive sidelobe nulling of the digital array, optimistic end of 20-40 dB (step 2.5, D4); no null in the main lobe |
+| `max_nulled` | 8 | - | V | 2026-10-22 | — | Environment: jammers | jammers nulled per face at most, the strongest first (step 2.5, D4); compute load at 4.4 |
+| `null_min_offset_hpbw` | 1.3 | - | V | 2026-11-20 | — | Environment: jammers | a jammer is in the sidelobes (nullable) beyond this many RX beamwidths from the beam axis; 5.7 E7 (user, 2026-11-20): 1.0 -> 1.3, about the first null of the RX beam (measured 1.28-1.56 HPBW over the cuts and SLL options): no null in the main lobe |
 
-Historique des changements de valeur et de statut :
+Changes of value and of status:
 
-- 2026-11-20 (`497de02`) `null_min_offset_hpbw` : valeur 1 → 1.3
+- 2026-11-20 (`497de02`) `null_min_offset_hpbw`: value 1 → 1.3
 
 ## `[jammers.SOJ_SHIP]`
 
-| Paramètre | Valeur | Unité | Statut | Date | Lu par | Doc | Source |
+| Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `nature` | "SOJ" |  | V | 2026-10-22 | — | — | stand-off, dedicated electronic-warfare ship (step 2.5, D5) |
-| `band.S.erp_dbw_mhz` | 50 | dBW/MHz | V | 2026-10-22 | — | — | 30 kW over 200 MHz, 30 dBi, median 2050-60 (step 2.5, D5) |
-| `band.Ku.erp_dbw_mhz` | 50 | dBW/MHz | V | 2026-10-22 | — | — | as S (step 2.5, D5) |
+| `nature` | "SOJ" |  | V | 2026-10-22 | — | Environment: jammers | stand-off, dedicated electronic-warfare ship (step 2.5, D5) |
+| `band.S.erp_dbw_mhz` | 50 | dBW/MHz | V | 2026-10-22 | — | Environment: jammers | 30 kW over 200 MHz, 30 dBi, median 2050-60 (step 2.5, D5) |
+| `band.Ku.erp_dbw_mhz` | 50 | dBW/MHz | V | 2026-10-22 | — | Environment: jammers | as S (step 2.5, D5) |
 
-Aucun changement de valeur ni de statut depuis l'ajout des entrées.
+No change of value or of status since the entries were added.
 
 ## `[jammers.SOJ_ESCORT]`
 
-| Paramètre | Valeur | Unité | Statut | Date | Lu par | Doc | Source |
+| Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `nature` | "SOJ" |  | V | 2026-10-22 | — | — | stand-off, armed escort (step 2.5, D5) |
-| `band.S.erp_dbw_mhz` | 40 | dBW/MHz | V | 2026-10-22 | — | — | 3 kW over 200 MHz, 30 dBi (step 2.5, D5) |
-| `band.Ku.erp_dbw_mhz` | 40 | dBW/MHz | V | 2026-10-22 | — | — | as S (step 2.5, D5) |
+| `nature` | "SOJ" |  | V | 2026-10-22 | — | Environment: jammers | stand-off, armed escort (step 2.5, D5) |
+| `band.S.erp_dbw_mhz` | 40 | dBW/MHz | V | 2026-10-22 | — | Environment: jammers | 3 kW over 200 MHz, 30 dBi (step 2.5, D5) |
+| `band.Ku.erp_dbw_mhz` | 40 | dBW/MHz | V | 2026-10-22 | — | Environment: jammers | as S (step 2.5, D5) |
 
-Aucun changement de valeur ni de statut depuis l'ajout des entrées.
+No change of value or of status since the entries were added.
 
 ## `[jammers.SPJ_SHIP]`
 
-| Paramètre | Valeur | Unité | Statut | Date | Lu par | Doc | Source |
+| Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `nature` | "SPJ" |  | V | 2026-10-22 | — | — | self-protection of a ship (step 2.5, D5) |
-| `band.S.erp_dbw_mhz` | 27 | dBW/MHz | V | 2026-10-22 | — | — | 1 kW over 200 MHz, 20 dBi (step 2.5, D5) |
-| `band.Ku.erp_dbw_mhz` | 27 | dBW/MHz | V | 2026-10-22 | — | — | as S (step 2.5, D5) |
+| `nature` | "SPJ" |  | V | 2026-10-22 | — | Environment: jammers | self-protection of a ship (step 2.5, D5) |
+| `band.S.erp_dbw_mhz` | 27 | dBW/MHz | V | 2026-10-22 | — | Environment: jammers | 1 kW over 200 MHz, 20 dBi (step 2.5, D5) |
+| `band.Ku.erp_dbw_mhz` | 27 | dBW/MHz | V | 2026-10-22 | — | Environment: jammers | as S (step 2.5, D5) |
 
-Aucun changement de valeur ni de statut depuis l'ajout des entrées.
+No change of value or of status since the entries were added.
 
 ## `[jammers.SPJ_POD]`
 
-| Paramètre | Valeur | Unité | Statut | Date | Lu par | Doc | Source |
+| Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `nature` | "SPJ" |  | V | 2026-10-22 | — | — | expendable pod flying with a KKV (step 2.5, D5) |
-| `band.S.erp_dbw_mhz` | 10 | dBW/MHz | V | 2026-10-22 | — | — | 30 W over 200 MHz, 15 dBi (step 2.5, D5) |
-| `band.Ku.erp_dbw_mhz` | 10 | dBW/MHz | V | 2026-10-22 | — | — | as S (step 2.5, D5) |
+| `nature` | "SPJ" |  | V | 2026-10-22 | — | Environment: jammers | expendable pod flying with a KKV (step 2.5, D5) |
+| `band.S.erp_dbw_mhz` | 10 | dBW/MHz | V | 2026-10-22 | — | Environment: jammers | 30 W over 200 MHz, 15 dBi (step 2.5, D5) |
+| `band.Ku.erp_dbw_mhz` | 10 | dBW/MHz | V | 2026-10-22 | — | Environment: jammers | as S (step 2.5, D5) |
 
-Aucun changement de valeur ni de statut depuis l'ajout des entrées.
+No change of value or of status since the entries were added.
 
 ## `[jammers.SPJ_KKV]`
 
-| Paramètre | Valeur | Unité | Statut | Date | Lu par | Doc | Source |
+| Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `nature` | "SPJ" |  | V | 2026-10-22 | — | — | self-protection carried by the KKV (step 2.5, D5) |
-| `band.S.erp_dbw_mhz` | 5 | dBW/MHz | V | 2026-10-22 | — | — | 100 W over 200 MHz, 10 dBi (step 2.5, D5) |
-| `band.Ku.erp_dbw_mhz` | 5 | dBW/MHz | V | 2026-10-22 | — | — | as S (step 2.5, D5) |
+| `nature` | "SPJ" |  | V | 2026-10-22 | — | Environment: jammers | self-protection carried by the KKV (step 2.5, D5) |
+| `band.S.erp_dbw_mhz` | 5 | dBW/MHz | V | 2026-10-22 | — | Environment: jammers | 100 W over 200 MHz, 10 dBi (step 2.5, D5) |
+| `band.Ku.erp_dbw_mhz` | 5 | dBW/MHz | V | 2026-10-22 | — | Environment: jammers | as S (step 2.5, D5) |
 
-Aucun changement de valeur ni de statut depuis l'ajout des entrées.
+No change of value or of status since the entries were added.
 
 ## `[isolation]`
 
-| Paramètre | Valeur | Unité | Statut | Date | Lu par | Doc | Source |
+| Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `interface_mode` | "sync" |  | V | 2026-10-21 | — | 5.17 | how faces share a band: sync = common TX / RX cadence of all faces per band (no face receives a band while another transmits it: about 143 dB of isolation would be needed); 'cancel' (active cancellation) is to be revisited with the scheduler (4.3), not implemented |
-| `coupling_adjacent_db` | 90 | dB | V | 2026-10-21 | — | 5.17 | total TX power of a face -> one element of an ADJACENT face (normals 80 deg apart, near field, far sidelobes and grazing element pattern), optimistic end of 60-90 dB (EM simulation needed) |
-| `coupling_opposite_db` | 120 | dB | V | 2026-10-21 | — | 5.17 | total TX power of a face -> one element of the OPPOSITE face (normals 130 deg apart, hull in between), optimistic end of 90-120 dB |
-| `intra_trsa_s_to_ku_db` | -30 | dB | V | 2026-10-21 | — | 5.17 | same TRSA: one S element -> the neighbouring Ku elements (S fundamental and its harmonic), optimistic end of -15..-30 dB |
-| `intra_trsa_ku_to_s_db` | -30 | dB | V | 2026-10-21 | — | 5.17 | same TRSA: the Ku TRMs of one S cell (25) -> the S element, optimistic end of -15..-30 dB |
-| `desens_margin_db` | 6 | dB | V | 2026-10-21 | — | 5.17 | a leak in the received channel must stay this far below the noise (noise rise ~1 dB at the limit); optimistic (least strict) end of 6-15 dB |
-| `lna_block_backoff_db` | 6 | dB | V | 2026-10-21 | — | 5.17 | margin below the LNA input P1dB for a leak outside the channel; optimistic end of 6-15 dB |
+| `interface_mode` | "sync" |  | V | 2026-10-21 | — | Receive chain: isolation between bands and faces | how faces share a band: sync = common TX / RX cadence of all faces per band (no face receives a band while another transmits it: about 143 dB of isolation would be needed); 'cancel' (active cancellation) is to be revisited with the scheduler (4.3), not implemented |
+| `coupling_adjacent_db` | 90 | dB | V | 2026-10-21 | — | Receive chain: isolation between bands and faces | total TX power of a face -> one element of an ADJACENT face (normals 80 deg apart, near field, far sidelobes and grazing element pattern), optimistic end of 60-90 dB (EM simulation needed) |
+| `coupling_opposite_db` | 120 | dB | V | 2026-10-21 | — | Receive chain: isolation between bands and faces | total TX power of a face -> one element of the OPPOSITE face (normals 130 deg apart, hull in between), optimistic end of 90-120 dB |
+| `intra_trsa_s_to_ku_db` | -30 | dB | V | 2026-10-21 | — | Receive chain: isolation between bands and faces | same TRSA: one S element -> the neighbouring Ku elements (S fundamental and its harmonic), optimistic end of -15..-30 dB |
+| `intra_trsa_ku_to_s_db` | -30 | dB | V | 2026-10-21 | — | Receive chain: isolation between bands and faces | same TRSA: the Ku TRMs of one S cell (25) -> the S element, optimistic end of -15..-30 dB |
+| `desens_margin_db` | 6 | dB | V | 2026-10-21 | — | Receive chain: isolation between bands and faces | a leak in the received channel must stay this far below the noise (noise rise ~1 dB at the limit); optimistic (least strict) end of 6-15 dB |
+| `lna_block_backoff_db` | 6 | dB | V | 2026-10-21 | — | Receive chain: isolation between bands and faces | margin below the LNA input P1dB for a leak outside the channel; optimistic end of 6-15 dB |
 
-Aucun changement de valeur ni de statut depuis l'ajout des entrées.
+No change of value or of status since the entries were added.
 
 ## `[targets.ST]`
 
-| Paramètre | Valeur | Unité | Statut | Date | Lu par | Doc | Source |
+| Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `v_close_mps` | 5000 | m/s | V | 2026-10-20 | — | — | Standard Target |
-| `length_m` | 10 | m | V | 2026-10-22 | — | — | reference target size (step 2.4, F) |
-| `rotation_dps` | 0.1 | deg/s | V | 2026-10-22 | — | — | reference target, stabilised (step 2.4, F): T0 S 3.1 s / Ku 0.6 s |
-| `accel_max_mps2` | 0 | m/s2 | V | 2026-10-22 | — | — | reference target, no manoeuvre (step 2.4, F) |
-| `maneuver_tau_s` | 0 | s | V | 2026-10-25 | — | — | Singer manoeuvre time constant (step 3.3, A5): reference target, no manoeuvre; 0 = no manoeuvre |
-| `aspect_rcs_db` | [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]] | dB | V | 2026-11-20 | — | — | step 5.1 (B): RCS vs presentation, rows elevation -90..90 by 30 deg, columns azimuth 0..330 by 30 deg, dB vs the frontal RCS; flat: no aspect dependence known for the class; locked at 5.7 E15 (user, 2026-11-20) |
-| `rcs_spread_db` | 0 | dB | V | 2026-11-20 | — | — | step 5.1 (B3): RCS spread from one object of the class to another, 1 sigma (3-5 dB proposed; 0 for the Standard Target benchmark); locked at 5.7 E16 (user, 2026-11-20) |
-| `depol_spread_db` | 0 | dB | V | 2026-11-20 | — | — | step 5.1 (B3): depolarisation spread from one object to another, 1 sigma; locked at 5.7 E16 (user, 2026-11-20) |
-| `band.S.rcs_m2` | 1000 | m2 | V | 2026-10-20 | — | — | Standard Target (same in both bands: continuity of the WF-LRS benchmark) |
-| `band.S.fluctuation` | "SW1/2" |  | V | 2026-10-22 | — | — | Standard Target, many scatterers (step 2.4, F) |
-| `band.S.depol_db` | -10 | dB | V | 2026-10-22 | — | — | reference target (step 2.4, F) |
-| `band.Ku.rcs_m2` | 1000 | m2 | V | 2026-10-20 | — | — | Standard Target |
-| `band.Ku.fluctuation` | "SW1/2" |  | V | 2026-10-22 | — | — | Standard Target, many scatterers (step 2.4, F) |
-| `band.Ku.depol_db` | -10 | dB | V | 2026-10-22 | — | — | reference target (step 2.4, F) |
+| `v_close_mps` | 5000 | m/s | V | 2026-10-20 | — | Target models | Standard Target |
+| `length_m` | 10 | m | V | 2026-10-22 | — | Target models | reference target size (step 2.4, F) |
+| `rotation_dps` | 0.1 | deg/s | V | 2026-10-22 | — | Target models | reference target, stabilised (step 2.4, F): T0 S 3.1 s / Ku 0.6 s |
+| `accel_max_mps2` | 0 | m/s2 | V | 2026-10-22 | — | Target models | reference target, no manoeuvre (step 2.4, F) |
+| `maneuver_tau_s` | 0 | s | V | 2026-10-25 | — | Target models | Singer manoeuvre time constant (step 3.3, A5): reference target, no manoeuvre; 0 = no manoeuvre |
+| `aspect_rcs_db` | [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]] | dB | V | 2026-11-20 | — | Target models | step 5.1 (B): RCS vs presentation, rows elevation -90..90 by 30 deg, columns azimuth 0..330 by 30 deg, dB vs the frontal RCS; flat: no aspect dependence known for the class; locked at 5.7 E15 (user, 2026-11-20) |
+| `rcs_spread_db` | 0 | dB | V | 2026-11-20 | — | Target models | step 5.1 (B3): RCS spread from one object of the class to another, 1 sigma (3-5 dB proposed; 0 for the Standard Target benchmark); locked at 5.7 E16 (user, 2026-11-20) |
+| `depol_spread_db` | 0 | dB | V | 2026-11-20 | — | Target models | step 5.1 (B3): depolarisation spread from one object to another, 1 sigma; locked at 5.7 E16 (user, 2026-11-20) |
+| `band.S.rcs_m2` | 1000 | m2 | V | 2026-10-20 | — | Target models | Standard Target (same in both bands: continuity of the WF-LRS benchmark) |
+| `band.S.fluctuation` | "SW1/2" |  | V | 2026-10-22 | — | Target models | Standard Target, many scatterers (step 2.4, F) |
+| `band.S.depol_db` | -10 | dB | V | 2026-10-22 | — | Target models | reference target (step 2.4, F) |
+| `band.Ku.rcs_m2` | 1000 | m2 | V | 2026-10-20 | — | Target models | Standard Target |
+| `band.Ku.fluctuation` | "SW1/2" |  | V | 2026-10-22 | — | Target models | Standard Target, many scatterers (step 2.4, F) |
+| `band.Ku.depol_db` | -10 | dB | V | 2026-10-22 | — | Target models | reference target (step 2.4, F) |
 
-Historique des changements de valeur et de statut :
+Changes of value and of status:
 
-- 2026-11-20 (`497de02`) `aspect_rcs_db` : statut D → V
-- 2026-11-20 (`497de02`) `depol_spread_db` : statut D → V
-- 2026-11-20 (`497de02`) `rcs_spread_db` : statut D → V
+- 2026-11-20 (`497de02`) `aspect_rcs_db`: status D → V
+- 2026-11-20 (`497de02`) `depol_spread_db`: status D → V
+- 2026-11-20 (`497de02`) `rcs_spread_db`: status D → V
 
 ## `[targets.GENERIC]`
 
-| Paramètre | Valeur | Unité | Statut | Date | Lu par | Doc | Source |
+| Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `v_close_mps` | 10000 | m/s | V | 2026-10-22 | — | — | class mean, required by the schema; always overridden by the sector's v_close_* (step 2.4) |
-| `length_m` | 3 | m | V | 2026-10-22 | — | — | class mean between the small targets (debris 0.5 m, KKV / decoy 1.5 m) and ships (100 m), small side (step 2.4) |
-| `rotation_dps` | 1 | deg/s | V | 2026-10-22 | — | — | class mean between stabilised (0.1 deg/s) and tumbling (10 deg/s) targets: T0 S 1.0 s / Ku 0.20 s (step 2.4) |
-| `accel_max_mps2` | 9.80665 | m/s2 | V | 2026-10-22 | — | — | 1 g, class mean between ballistic (0) and KKV (10 g) (step 2.4) |
-| `maneuver_tau_s` | 20 | s | V | 2026-10-25 | — | — | Singer manoeuvre time constant (step 3.3, A5): class mean between ballistic and KKV; 0 = no manoeuvre |
-| `aspect_rcs_db` | [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]] | dB | V | 2026-11-20 | — | — | step 5.1 (B): RCS vs presentation, rows elevation -90..90 by 30 deg, columns azimuth 0..330 by 30 deg, dB vs the frontal RCS; flat: no aspect dependence known for the class; locked at 5.7 E15 (user, 2026-11-20) |
-| `rcs_spread_db` | 5 | dB | V | 2026-11-20 | — | — | step 5.1 (B3): RCS spread from one object of the class to another, 1 sigma (3-5 dB proposed; 0 for the Standard Target benchmark); locked at 5.7 E16 (user, 2026-11-20) |
-| `depol_spread_db` | 2 | dB | V | 2026-11-20 | — | — | step 5.1 (B3): depolarisation spread from one object to another, 1 sigma; locked at 5.7 E16 (user, 2026-11-20) |
-| `band.S.rcs_m2` | 1 | m2 | V | 2026-10-22 | — | — | required by the schema; always overridden by the sector's rcs_m2 (step 2.4) |
-| `band.S.fluctuation` | "SW1/2" |  | V | 2026-10-22 | — | — | many scatterers; used only when the sector gives no swerling (step 2.4) |
-| `band.S.depol_db` | -10 | dB | V | 2026-10-22 | — | — | class mean between specular reflection (-20 dB) and irregular tumbling (-3 dB) (step 2.4) |
-| `band.Ku.rcs_m2` | 1 | m2 | V | 2026-10-22 | — | — | required by the schema; always overridden by the sector's rcs_m2 (step 2.4) |
-| `band.Ku.fluctuation` | "SW1/2" |  | V | 2026-10-22 | — | — | many scatterers; used only when the sector gives no swerling (step 2.4) |
-| `band.Ku.depol_db` | -10 | dB | V | 2026-10-22 | — | — | class mean (step 2.4) |
+| `v_close_mps` | 10000 | m/s | V | 2026-10-22 | — | Target models | class mean, required by the schema; always overridden by the sector's v_close_* (step 2.4) |
+| `length_m` | 3 | m | V | 2026-10-22 | — | Target models | class mean between the small targets (debris 0.5 m, KKV / decoy 1.5 m) and ships (100 m), small side (step 2.4) |
+| `rotation_dps` | 1 | deg/s | V | 2026-10-22 | — | Target models | class mean between stabilised (0.1 deg/s) and tumbling (10 deg/s) targets: T0 S 1.0 s / Ku 0.20 s (step 2.4) |
+| `accel_max_mps2` | 9.80665 | m/s2 | V | 2026-10-22 | — | Target models | 1 g, class mean between ballistic (0) and KKV (10 g) (step 2.4) |
+| `maneuver_tau_s` | 20 | s | V | 2026-10-25 | — | Target models | Singer manoeuvre time constant (step 3.3, A5): class mean between ballistic and KKV; 0 = no manoeuvre |
+| `aspect_rcs_db` | [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]] | dB | V | 2026-11-20 | — | Target models | step 5.1 (B): RCS vs presentation, rows elevation -90..90 by 30 deg, columns azimuth 0..330 by 30 deg, dB vs the frontal RCS; flat: no aspect dependence known for the class; locked at 5.7 E15 (user, 2026-11-20) |
+| `rcs_spread_db` | 5 | dB | V | 2026-11-20 | — | Target models | step 5.1 (B3): RCS spread from one object of the class to another, 1 sigma (3-5 dB proposed; 0 for the Standard Target benchmark); locked at 5.7 E16 (user, 2026-11-20) |
+| `depol_spread_db` | 2 | dB | V | 2026-11-20 | — | Target models | step 5.1 (B3): depolarisation spread from one object to another, 1 sigma; locked at 5.7 E16 (user, 2026-11-20) |
+| `band.S.rcs_m2` | 1 | m2 | V | 2026-10-22 | — | Target models | required by the schema; always overridden by the sector's rcs_m2 (step 2.4) |
+| `band.S.fluctuation` | "SW1/2" |  | V | 2026-10-22 | — | Target models | many scatterers; used only when the sector gives no swerling (step 2.4) |
+| `band.S.depol_db` | -10 | dB | V | 2026-10-22 | — | Target models | class mean between specular reflection (-20 dB) and irregular tumbling (-3 dB) (step 2.4) |
+| `band.Ku.rcs_m2` | 1 | m2 | V | 2026-10-22 | — | Target models | required by the schema; always overridden by the sector's rcs_m2 (step 2.4) |
+| `band.Ku.fluctuation` | "SW1/2" |  | V | 2026-10-22 | — | Target models | many scatterers; used only when the sector gives no swerling (step 2.4) |
+| `band.Ku.depol_db` | -10 | dB | V | 2026-10-22 | — | Target models | class mean (step 2.4) |
 
-Historique des changements de valeur et de statut :
+Changes of value and of status:
 
-- 2026-11-20 (`497de02`) `aspect_rcs_db` : statut D → V
-- 2026-11-20 (`497de02`) `depol_spread_db` : statut D → V
-- 2026-11-20 (`497de02`) `rcs_spread_db` : statut D → V
+- 2026-11-20 (`497de02`) `aspect_rcs_db`: status D → V
+- 2026-11-20 (`497de02`) `depol_spread_db`: status D → V
+- 2026-11-20 (`497de02`) `rcs_spread_db`: status D → V
 
 ## `[targets.KKV]`
 
-| Paramètre | Valeur | Unité | Statut | Date | Lu par | Doc | Source |
+| Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `v_close_mps` | 25000 | m/s | V | 2026-10-20 | — | — | 15 km/s max LEO crossing + 7 km/s KKV terminal + margin |
-| `length_m` | 1.5 | m | V | 2026-10-22 | — | — | class mean (step 2.4, F) |
-| `rotation_dps` | 1 | deg/s | V | 2026-10-22 | — | — | class mean, attitude-controlled (step 2.4, F): T0 S 2.0 s / Ku 0.4 s |
-| `accel_max_mps2` | 98.0665 | m/s2 | V | 2026-10-22 | — | — | 10 g divert, class mean (step 2.4, F) |
-| `maneuver_tau_s` | 5 | s | V | 2026-10-25 | — | — | Singer manoeuvre time constant (step 3.3, A5): divert burns, class mean; 0 = no manoeuvre |
-| `init_vt_sigma_mps` | 1000 | m/s | V | 2026-11-20 | — | — | lever C: 1-sigma transverse velocity per axis at the track birth; a KKV that threatens the ship aims at it (user, 27 Oct 2026: 1000 m/s by default, for the test, to adjust); locked at 5.7 E17 (user, 2026-11-20): a homing KKV aims at the ship (4 % of v_close, ~10 g x 10 s) |
-| `optics_diameter_m` | 0.3 | m | V | 2026-10-22 | — | — | IR seeker primary mirror facing the target (GBI-EKV-like concept), class mean of 0.2-0.4 m (step 2.4, K1) |
-| `optics_f_ratio` | 1 | - | V | 2026-10-22 | — | — | primary f/D, class mean of 0.8-1.5 (step 2.4, K2) |
-| `optics_retro_eff` | 0.1 | - | V | 2026-10-22 | — | — | fraction retro-reflected by the focal assembly (cat's eye), log mean of 0.01-1 (step 2.4, K3); no RF countermeasure in the class mean (K4: a sector override) |
-| `aspect_rcs_db` | [[15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15], [10, 10.72, 12.59, 15, 12.59, 10.72, 10, 10.72, 12.59, 15, 12.59, 10.72], [5, 6.9, 10.72, 15, 10.72, 6.9, 5, 6.9, 10.72, 15, 10.72, 6.9], [0, 5, 10, 15, 10, 5, 0, 5, 10, 15, 10, 5], [5, 6.9, 10.72, 15, 10.72, 6.9, 5, 6.9, 10.72, 15, 10.72, 6.9], [10, 10.72, 12.59, 15, 12.59, 10.72, 10, 10.72, 12.59, 15, 12.59, 10.72], [15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15]] | dB | V | 2026-11-20 | — | — | step 5.1 (B): RCS vs presentation, rows elevation -90..90 by 30 deg, columns azimuth 0..330 by 30 deg, dB vs the frontal RCS; off-nose angle 0/15/30/60/90 deg -> 0/+2/+5/+10/+15 dB (step 3.3 open point), rear mirrored; locked at 5.7 E15 (user, 2026-11-20) |
-| `rcs_spread_db` | 3 | dB | V | 2026-11-20 | — | — | step 5.1 (B3): RCS spread from one object of the class to another, 1 sigma (3-5 dB proposed; 0 for the Standard Target benchmark); locked at 5.7 E16 (user, 2026-11-20) |
-| `depol_spread_db` | 2 | dB | V | 2026-11-20 | — | — | step 5.1 (B3): depolarisation spread from one object to another, 1 sigma; locked at 5.7 E16 (user, 2026-11-20) |
-| `aspect_policy` | "frontal" |  | V | 2026-10-25 | — | — | step 5.1: a KKV that threatens the ship aims at it, nose and seeker toward the radar (user) |
-| `optics_cone_deg` | 5 | deg | V | 2026-10-25 | — | — | step 5.1 (B4): the seeker optics return only within this half-angle of the nose |
-| `optics_in_detection` | faux |  | V | 2026-10-28 | — | — | decision 1a (user): the KKV is sized on its body only (detection, confirmation, tracking); its optics stay in the true targets and the class recognition |
-| `frontal_depth_m` | 0.3 | m | D | 2026-11-19 | — | — | step 5.7, B8 (user, 19 Nov 2026): radial depth of the scatterers seen nose-on (seeker baffle and mirror, flat tank ends, front plate: 0.2-0.4 m on the two KKV models shown by the user), used for the frequency decorrelation c / 2L (500 MHz) at the frontal presentation instead of length_m (100 MHz); to refine with a physical-optics run on the 3D models |
-| `fluct_fixed_var_frac` | 0.5 | - | D | 2026-11-19 | — | — | step 5.7, B8 (user, 19 Nov 2026): share of the fluctuation variance a frequency hop does not decorrelate (the dominant scatterer, mirror or flat front surfaces, varies with the aspect, not the frequency); middle of 0-1, to refine with a physical-optics run on the 3D models |
-| `band.S.rcs_m2` | 0.135 | m2 | V | 2026-10-20 | — | — | body, RCS 0.12-0.15 m2 (mid); the seeker optics are added (frontal total ~1.3 m2) |
-| `band.S.fluctuation` | "SW3/4" |  | V | 2026-11-19 | — | — | a sum of scatterers with one dominant (step 2.4, K): the seeker mirror in its baffle, a priori, competing nose-on with the flat front surfaces (tank ends, front plate) on some designs; the body alone (optics_in_detection false) keeps the law (user, step 5.7 B8, 19 Nov 2026) |
-| `band.S.depol_db` | -20 | dB | V | 2026-10-22 | — | — | specular return of the mirror keeps the linear polarisation (step 2.4, K) |
-| `band.Ku.rcs_m2` | 0.135 | m2 | V | 2026-10-20 | — | — | body; the seeker optics are added (frontal total ~14 m2) |
-| `band.Ku.fluctuation` | "SW3/4" |  | V | 2026-10-22 | — | — | one dominant scatterer (the seeker mirror) (step 2.4, K) |
-| `band.Ku.depol_db` | -20 | dB | V | 2026-10-22 | — | — | specular return of the mirror (step 2.4, K) |
+| `v_close_mps` | 25000 | m/s | V | 2026-10-20 | — | Target models | 15 km/s max LEO crossing + 7 km/s KKV terminal + margin |
+| `length_m` | 1.5 | m | V | 2026-10-22 | — | Target models | class mean (step 2.4, F) |
+| `rotation_dps` | 1 | deg/s | V | 2026-10-22 | — | Target models | class mean, attitude-controlled (step 2.4, F): T0 S 2.0 s / Ku 0.4 s |
+| `accel_max_mps2` | 98.0665 | m/s2 | V | 2026-10-22 | — | Target models | 10 g divert, class mean (step 2.4, F) |
+| `maneuver_tau_s` | 5 | s | V | 2026-10-25 | — | Target models | Singer manoeuvre time constant (step 3.3, A5): divert burns, class mean; 0 = no manoeuvre |
+| `init_vt_sigma_mps` | 1000 | m/s | V | 2026-11-20 | — | Target models | lever C: 1-sigma transverse velocity per axis at the track birth; a KKV that threatens the ship aims at it (user, 27 Oct 2026: 1000 m/s by default, for the test, to adjust); locked at 5.7 E17 (user, 2026-11-20): a homing KKV aims at the ship (4 % of v_close, ~10 g x 10 s) |
+| `optics_diameter_m` | 0.3 | m | V | 2026-10-22 | — | Target models | IR seeker primary mirror facing the target (GBI-EKV-like concept), class mean of 0.2-0.4 m (step 2.4, K1) |
+| `optics_f_ratio` | 1 | - | V | 2026-10-22 | — | Target models | primary f/D, class mean of 0.8-1.5 (step 2.4, K2) |
+| `optics_retro_eff` | 0.1 | - | V | 2026-10-22 | — | Target models | fraction retro-reflected by the focal assembly (cat's eye), log mean of 0.01-1 (step 2.4, K3); no RF countermeasure in the class mean (K4: a sector override) |
+| `aspect_rcs_db` | [[15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15], [10, 10.72, 12.59, 15, 12.59, 10.72, 10, 10.72, 12.59, 15, 12.59, 10.72], [5, 6.9, 10.72, 15, 10.72, 6.9, 5, 6.9, 10.72, 15, 10.72, 6.9], [0, 5, 10, 15, 10, 5, 0, 5, 10, 15, 10, 5], [5, 6.9, 10.72, 15, 10.72, 6.9, 5, 6.9, 10.72, 15, 10.72, 6.9], [10, 10.72, 12.59, 15, 12.59, 10.72, 10, 10.72, 12.59, 15, 12.59, 10.72], [15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15]] | dB | V | 2026-11-20 | — | Target models | step 5.1 (B): RCS vs presentation, rows elevation -90..90 by 30 deg, columns azimuth 0..330 by 30 deg, dB vs the frontal RCS; off-nose angle 0/15/30/60/90 deg -> 0/+2/+5/+10/+15 dB (step 3.3 open point), rear mirrored; locked at 5.7 E15 (user, 2026-11-20) |
+| `rcs_spread_db` | 3 | dB | V | 2026-11-20 | — | Target models | step 5.1 (B3): RCS spread from one object of the class to another, 1 sigma (3-5 dB proposed; 0 for the Standard Target benchmark); locked at 5.7 E16 (user, 2026-11-20) |
+| `depol_spread_db` | 2 | dB | V | 2026-11-20 | — | Target models | step 5.1 (B3): depolarisation spread from one object to another, 1 sigma; locked at 5.7 E16 (user, 2026-11-20) |
+| `aspect_policy` | "frontal" |  | V | 2026-10-25 | — | Target models | step 5.1: a KKV that threatens the ship aims at it, nose and seeker toward the radar (user) |
+| `optics_cone_deg` | 5 | deg | V | 2026-10-25 | — | Target models | step 5.1 (B4): the seeker optics return only within this half-angle of the nose |
+| `optics_in_detection` | faux |  | V | 2026-10-28 | — | Target models | decision 1a (user): the KKV is sized on its body only (detection, confirmation, tracking); its optics stay in the true targets and the class recognition |
+| `frontal_depth_m` | 0.3 | m | D | 2026-11-19 | — | Target models | step 5.7, B8 (user, 19 Nov 2026): radial depth of the scatterers seen nose-on (seeker baffle and mirror, flat tank ends, front plate: 0.2-0.4 m on the two KKV models shown by the user), used for the frequency decorrelation c / 2L (500 MHz) at the frontal presentation instead of length_m (100 MHz); to refine with a physical-optics run on the 3D models |
+| `fluct_fixed_var_frac` | 0.5 | - | D | 2026-11-19 | — | Target models | step 5.7, B8 (user, 19 Nov 2026): share of the fluctuation variance a frequency hop does not decorrelate (the dominant scatterer, mirror or flat front surfaces, varies with the aspect, not the frequency); middle of 0-1, to refine with a physical-optics run on the 3D models |
+| `band.S.rcs_m2` | 0.135 | m2 | V | 2026-10-20 | — | Target models | body, RCS 0.12-0.15 m2 (mid); the seeker optics are added (frontal total ~1.3 m2) |
+| `band.S.fluctuation` | "SW3/4" |  | V | 2026-11-19 | — | Target models | a sum of scatterers with one dominant (step 2.4, K): the seeker mirror in its baffle, a priori, competing nose-on with the flat front surfaces (tank ends, front plate) on some designs; the body alone (optics_in_detection false) keeps the law (user, step 5.7 B8, 19 Nov 2026) |
+| `band.S.depol_db` | -20 | dB | V | 2026-10-22 | — | Target models | specular return of the mirror keeps the linear polarisation (step 2.4, K) |
+| `band.Ku.rcs_m2` | 0.135 | m2 | V | 2026-10-20 | — | Target models | body; the seeker optics are added (frontal total ~14 m2) |
+| `band.Ku.fluctuation` | "SW3/4" |  | V | 2026-10-22 | — | Target models | one dominant scatterer (the seeker mirror) (step 2.4, K) |
+| `band.Ku.depol_db` | -20 | dB | V | 2026-10-22 | — | Target models | specular return of the mirror (step 2.4, K) |
 
-Historique des changements de valeur et de statut :
+Changes of value and of status:
 
-- 2026-11-20 (`497de02`) `aspect_rcs_db` : statut D → V
-- 2026-11-20 (`497de02`) `depol_spread_db` : statut D → V
-- 2026-11-20 (`497de02`) `init_vt_sigma_mps` : statut D → V
-- 2026-11-20 (`497de02`) `rcs_spread_db` : statut D → V
+- 2026-11-20 (`497de02`) `aspect_rcs_db`: status D → V
+- 2026-11-20 (`497de02`) `depol_spread_db`: status D → V
+- 2026-11-20 (`497de02`) `init_vt_sigma_mps`: status D → V
+- 2026-11-20 (`497de02`) `rcs_spread_db`: status D → V
 
 ## `[targets.SHIP]`
 
-| Paramètre | Valeur | Unité | Statut | Date | Lu par | Doc | Source |
+| Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `v_close_mps` | 5000 | m/s | V | 2026-10-22 | — | — | class mean (step 2.4, F) |
-| `length_m` | 100 | m | V | 2026-10-22 | — | — | class mean (step 2.4, F) |
-| `rotation_dps` | 0.1 | deg/s | V | 2026-10-22 | — | — | class mean (step 2.4, F): T0 S 0.3 s / Ku 0.06 s |
-| `accel_max_mps2` | 9.80665 | m/s2 | V | 2026-10-22 | — | — | 1 g, class mean (step 2.4, F) |
-| `maneuver_tau_s` | 60 | s | V | 2026-10-25 | — | — | Singer manoeuvre time constant (step 3.3, A5): slow turns, class mean; 0 = no manoeuvre |
-| `aspect_rcs_db` | [[10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10], [6.67, 7.15, 8.39, 10, 8.39, 7.15, 6.67, 7.15, 8.39, 10, 8.39, 7.15], [3.33, 4.6, 7.15, 10, 7.15, 4.6, 3.33, 4.6, 7.15, 10, 7.15, 4.6], [0, 3.33, 6.67, 10, 6.67, 3.33, 0, 3.33, 6.67, 10, 6.67, 3.33], [3.33, 4.6, 7.15, 10, 7.15, 4.6, 3.33, 4.6, 7.15, 10, 7.15, 4.6], [6.67, 7.15, 8.39, 10, 8.39, 7.15, 6.67, 7.15, 8.39, 10, 8.39, 7.15], [10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10]] | dB | V | 2026-11-20 | — | — | step 5.1 (B): RCS vs presentation, rows elevation -90..90 by 30 deg, columns azimuth 0..330 by 30 deg, dB vs the frontal RCS; 0 dB nose-on to +10 dB broadside (step 3.3 open point), linear in the off-nose angle, rear mirrored; locked at 5.7 E15 (user, 2026-11-20) |
-| `rcs_spread_db` | 3 | dB | V | 2026-11-20 | — | — | step 5.1 (B3): RCS spread from one object of the class to another, 1 sigma (3-5 dB proposed; 0 for the Standard Target benchmark); locked at 5.7 E16 (user, 2026-11-20) |
-| `depol_spread_db` | 2 | dB | V | 2026-11-20 | — | — | step 5.1 (B3): depolarisation spread from one object to another, 1 sigma; locked at 5.7 E16 (user, 2026-11-20) |
-| `band.S.rcs_m2` | 300 | m2 | V | 2026-10-22 | — | — | FRONTAL RCS, class mean (user, step 2.4; the lateral RCS is 3000 m2) |
-| `band.S.fluctuation` | "SW1/2" |  | V | 2026-10-22 | — | — | many scatterers (step 2.4, F) |
-| `band.S.depol_db` | -6 | dB | V | 2026-10-22 | — | — | complex structure, class mean (step 2.4, F) |
-| `band.Ku.rcs_m2` | 300 | m2 | V | 2026-10-22 | — | — | FRONTAL RCS, class mean (user, step 2.4) |
-| `band.Ku.fluctuation` | "SW1/2" |  | V | 2026-10-22 | — | — | many scatterers (step 2.4, F) |
-| `band.Ku.depol_db` | -6 | dB | V | 2026-10-22 | — | — | complex structure, class mean (step 2.4, F) |
+| `v_close_mps` | 5000 | m/s | V | 2026-10-22 | — | Target models | class mean (step 2.4, F) |
+| `length_m` | 100 | m | V | 2026-10-22 | — | Target models | class mean (step 2.4, F) |
+| `rotation_dps` | 0.1 | deg/s | V | 2026-10-22 | — | Target models | class mean (step 2.4, F): T0 S 0.3 s / Ku 0.06 s |
+| `accel_max_mps2` | 9.80665 | m/s2 | V | 2026-10-22 | — | Target models | 1 g, class mean (step 2.4, F) |
+| `maneuver_tau_s` | 60 | s | V | 2026-10-25 | — | Target models | Singer manoeuvre time constant (step 3.3, A5): slow turns, class mean; 0 = no manoeuvre |
+| `aspect_rcs_db` | [[10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10], [6.67, 7.15, 8.39, 10, 8.39, 7.15, 6.67, 7.15, 8.39, 10, 8.39, 7.15], [3.33, 4.6, 7.15, 10, 7.15, 4.6, 3.33, 4.6, 7.15, 10, 7.15, 4.6], [0, 3.33, 6.67, 10, 6.67, 3.33, 0, 3.33, 6.67, 10, 6.67, 3.33], [3.33, 4.6, 7.15, 10, 7.15, 4.6, 3.33, 4.6, 7.15, 10, 7.15, 4.6], [6.67, 7.15, 8.39, 10, 8.39, 7.15, 6.67, 7.15, 8.39, 10, 8.39, 7.15], [10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10]] | dB | V | 2026-11-20 | — | Target models | step 5.1 (B): RCS vs presentation, rows elevation -90..90 by 30 deg, columns azimuth 0..330 by 30 deg, dB vs the frontal RCS; 0 dB nose-on to +10 dB broadside (step 3.3 open point), linear in the off-nose angle, rear mirrored; locked at 5.7 E15 (user, 2026-11-20) |
+| `rcs_spread_db` | 3 | dB | V | 2026-11-20 | — | Target models | step 5.1 (B3): RCS spread from one object of the class to another, 1 sigma (3-5 dB proposed; 0 for the Standard Target benchmark); locked at 5.7 E16 (user, 2026-11-20) |
+| `depol_spread_db` | 2 | dB | V | 2026-11-20 | — | Target models | step 5.1 (B3): depolarisation spread from one object to another, 1 sigma; locked at 5.7 E16 (user, 2026-11-20) |
+| `band.S.rcs_m2` | 300 | m2 | V | 2026-10-22 | — | Target models | FRONTAL RCS, class mean (user, step 2.4; the lateral RCS is 3000 m2) |
+| `band.S.fluctuation` | "SW1/2" |  | V | 2026-10-22 | — | Target models | many scatterers (step 2.4, F) |
+| `band.S.depol_db` | -6 | dB | V | 2026-10-22 | — | Target models | complex structure, class mean (step 2.4, F) |
+| `band.Ku.rcs_m2` | 300 | m2 | V | 2026-10-22 | — | Target models | FRONTAL RCS, class mean (user, step 2.4) |
+| `band.Ku.fluctuation` | "SW1/2" |  | V | 2026-10-22 | — | Target models | many scatterers (step 2.4, F) |
+| `band.Ku.depol_db` | -6 | dB | V | 2026-10-22 | — | Target models | complex structure, class mean (step 2.4, F) |
 
-Historique des changements de valeur et de statut :
+Changes of value and of status:
 
-- 2026-10-22 (`008d583`) `v_close_mps` : statut D → V
-- 2026-11-20 (`497de02`) `aspect_rcs_db` : statut D → V
-- 2026-11-20 (`497de02`) `depol_spread_db` : statut D → V
-- 2026-11-20 (`497de02`) `rcs_spread_db` : statut D → V
+- 2026-10-22 (`008d583`) `v_close_mps`: status D → V
+- 2026-11-20 (`497de02`) `aspect_rcs_db`: status D → V
+- 2026-11-20 (`497de02`) `depol_spread_db`: status D → V
+- 2026-11-20 (`497de02`) `rcs_spread_db`: status D → V
 
 ## `[targets.DEBRIS]`
 
-| Paramètre | Valeur | Unité | Statut | Date | Lu par | Doc | Source |
+| Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `v_close_mps` | 15000 | m/s | V | 2026-10-22 | — | — | max LEO crossing speed, class mean (step 2.4, F) |
-| `length_m` | 0.5 | m | V | 2026-10-22 | — | — | class mean (step 2.4, F) |
-| `rotation_dps` | 10 | deg/s | V | 2026-10-22 | — | — | tumbling, class mean (step 2.4, F): T0 S 0.6 s / Ku 0.12 s |
-| `accel_max_mps2` | 0 | m/s2 | V | 2026-10-22 | — | — | unpowered (step 2.4, F) |
-| `maneuver_tau_s` | 0 | s | V | 2026-10-25 | — | — | Singer manoeuvre time constant (step 3.3, A5): unpowered; 0 = no manoeuvre |
-| `aspect_rcs_db` | [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]] | dB | V | 2026-11-20 | — | — | step 5.1 (B): RCS vs presentation, rows elevation -90..90 by 30 deg, columns azimuth 0..330 by 30 deg, dB vs the frontal RCS; flat: no aspect dependence known for the class; locked at 5.7 E15 (user, 2026-11-20) |
-| `rcs_spread_db` | 5 | dB | V | 2026-11-20 | — | — | step 5.1 (B3): RCS spread from one object of the class to another, 1 sigma (3-5 dB proposed; 0 for the Standard Target benchmark); locked at 5.7 E16 (user, 2026-11-20) |
-| `depol_spread_db` | 2 | dB | V | 2026-11-20 | — | — | step 5.1 (B3): depolarisation spread from one object to another, 1 sigma; locked at 5.7 E16 (user, 2026-11-20) |
-| `band.S.rcs_m2` | 0.01 | m2 | V | 2026-10-22 | — | — | class mean (step 2.4, F) |
-| `band.S.fluctuation` | "SW1/2" |  | V | 2026-10-22 | — | — | irregular, many scatterers (step 2.4, F) |
-| `band.S.depol_db` | -3 | dB | V | 2026-10-22 | — | — | irregular tumbling shape (step 2.4, F) |
-| `band.Ku.rcs_m2` | 0.01 | m2 | V | 2026-10-22 | — | — | class mean (step 2.4, F) |
-| `band.Ku.fluctuation` | "SW1/2" |  | V | 2026-10-22 | — | — | irregular, many scatterers (step 2.4, F) |
-| `band.Ku.depol_db` | -3 | dB | V | 2026-10-22 | — | — | irregular tumbling shape (step 2.4, F) |
+| `v_close_mps` | 15000 | m/s | V | 2026-10-22 | — | Target models | max LEO crossing speed, class mean (step 2.4, F) |
+| `length_m` | 0.5 | m | V | 2026-10-22 | — | Target models | class mean (step 2.4, F) |
+| `rotation_dps` | 10 | deg/s | V | 2026-10-22 | — | Target models | tumbling, class mean (step 2.4, F): T0 S 0.6 s / Ku 0.12 s |
+| `accel_max_mps2` | 0 | m/s2 | V | 2026-10-22 | — | Target models | unpowered (step 2.4, F) |
+| `maneuver_tau_s` | 0 | s | V | 2026-10-25 | — | Target models | Singer manoeuvre time constant (step 3.3, A5): unpowered; 0 = no manoeuvre |
+| `aspect_rcs_db` | [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]] | dB | V | 2026-11-20 | — | Target models | step 5.1 (B): RCS vs presentation, rows elevation -90..90 by 30 deg, columns azimuth 0..330 by 30 deg, dB vs the frontal RCS; flat: no aspect dependence known for the class; locked at 5.7 E15 (user, 2026-11-20) |
+| `rcs_spread_db` | 5 | dB | V | 2026-11-20 | — | Target models | step 5.1 (B3): RCS spread from one object of the class to another, 1 sigma (3-5 dB proposed; 0 for the Standard Target benchmark); locked at 5.7 E16 (user, 2026-11-20) |
+| `depol_spread_db` | 2 | dB | V | 2026-11-20 | — | Target models | step 5.1 (B3): depolarisation spread from one object to another, 1 sigma; locked at 5.7 E16 (user, 2026-11-20) |
+| `band.S.rcs_m2` | 0.01 | m2 | V | 2026-10-22 | — | Target models | class mean (step 2.4, F) |
+| `band.S.fluctuation` | "SW1/2" |  | V | 2026-10-22 | — | Target models | irregular, many scatterers (step 2.4, F) |
+| `band.S.depol_db` | -3 | dB | V | 2026-10-22 | — | Target models | irregular tumbling shape (step 2.4, F) |
+| `band.Ku.rcs_m2` | 0.01 | m2 | V | 2026-10-22 | — | Target models | class mean (step 2.4, F) |
+| `band.Ku.fluctuation` | "SW1/2" |  | V | 2026-10-22 | — | Target models | irregular, many scatterers (step 2.4, F) |
+| `band.Ku.depol_db` | -3 | dB | V | 2026-10-22 | — | Target models | irregular tumbling shape (step 2.4, F) |
 
-Historique des changements de valeur et de statut :
+Changes of value and of status:
 
-- 2026-11-20 (`497de02`) `aspect_rcs_db` : statut D → V
-- 2026-11-20 (`497de02`) `depol_spread_db` : statut D → V
-- 2026-11-20 (`497de02`) `rcs_spread_db` : statut D → V
+- 2026-11-20 (`497de02`) `aspect_rcs_db`: status D → V
+- 2026-11-20 (`497de02`) `depol_spread_db`: status D → V
+- 2026-11-20 (`497de02`) `rcs_spread_db`: status D → V
 
 ## `[targets.DECOY]`
 
-| Paramètre | Valeur | Unité | Statut | Date | Lu par | Doc | Source |
+| Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `v_close_mps` | 25000 | m/s | V | 2026-10-22 | — | — | flies with the KKV it covers (step 2.4, F) |
-| `length_m` | 1.5 | m | V | 2026-10-22 | — | — | class mean (step 2.4, F) |
-| `rotation_dps` | 0.5 | deg/s | V | 2026-10-22 | — | — | class mean (step 2.4, F): T0 S 4.1 s / Ku 0.8 s |
-| `accel_max_mps2` | 0 | m/s2 | V | 2026-10-22 | — | — | unpowered (step 2.4, F) |
-| `maneuver_tau_s` | 5 | s | V | 2026-10-25 | — | — | Singer manoeuvre time constant (step 3.3, A5): flies with the KKV it covers (no effect: accel_max 0); 0 = no manoeuvre |
-| `aspect_rcs_db` | [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]] | dB | V | 2026-11-20 | — | — | step 5.1 (B): RCS vs presentation, rows elevation -90..90 by 30 deg, columns azimuth 0..330 by 30 deg, dB vs the frontal RCS; flat: no aspect dependence known for the class; locked at 5.7 E15 (user, 2026-11-20) |
-| `rcs_spread_db` | 3 | dB | V | 2026-11-20 | — | — | step 5.1 (B3): RCS spread from one object of the class to another, 1 sigma (3-5 dB proposed; 0 for the Standard Target benchmark); locked at 5.7 E16 (user, 2026-11-20) |
-| `depol_spread_db` | 2 | dB | V | 2026-11-20 | — | — | step 5.1 (B3): depolarisation spread from one object to another, 1 sigma; locked at 5.7 E16 (user, 2026-11-20) |
-| `band.S.rcs_m2` | 0.135 | m2 | V | 2026-10-22 | — | — | imitates the KKV body, without its optical return (step 2.4, K5: a decoy imitating the optics is a sector override) |
-| `band.S.fluctuation` | "SW0" |  | V | 2026-10-22 | — | — | balloon, steady (step 2.4, F) |
-| `band.S.depol_db` | -20 | dB | V | 2026-10-22 | — | — | smooth balloon (step 2.4, F) |
-| `band.Ku.rcs_m2` | 0.135 | m2 | V | 2026-10-22 | — | — | imitates the KKV body (step 2.4, K5) |
-| `band.Ku.fluctuation` | "SW0" |  | V | 2026-10-22 | — | — | balloon, steady (step 2.4, F) |
-| `band.Ku.depol_db` | -20 | dB | V | 2026-10-22 | — | — | smooth balloon (step 2.4, F) |
+| `v_close_mps` | 25000 | m/s | V | 2026-10-22 | — | Target models | flies with the KKV it covers (step 2.4, F) |
+| `length_m` | 1.5 | m | V | 2026-10-22 | — | Target models | class mean (step 2.4, F) |
+| `rotation_dps` | 0.5 | deg/s | V | 2026-10-22 | — | Target models | class mean (step 2.4, F): T0 S 4.1 s / Ku 0.8 s |
+| `accel_max_mps2` | 0 | m/s2 | V | 2026-10-22 | — | Target models | unpowered (step 2.4, F) |
+| `maneuver_tau_s` | 5 | s | V | 2026-10-25 | — | Target models | Singer manoeuvre time constant (step 3.3, A5): flies with the KKV it covers (no effect: accel_max 0); 0 = no manoeuvre |
+| `aspect_rcs_db` | [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]] | dB | V | 2026-11-20 | — | Target models | step 5.1 (B): RCS vs presentation, rows elevation -90..90 by 30 deg, columns azimuth 0..330 by 30 deg, dB vs the frontal RCS; flat: no aspect dependence known for the class; locked at 5.7 E15 (user, 2026-11-20) |
+| `rcs_spread_db` | 3 | dB | V | 2026-11-20 | — | Target models | step 5.1 (B3): RCS spread from one object of the class to another, 1 sigma (3-5 dB proposed; 0 for the Standard Target benchmark); locked at 5.7 E16 (user, 2026-11-20) |
+| `depol_spread_db` | 2 | dB | V | 2026-11-20 | — | Target models | step 5.1 (B3): depolarisation spread from one object to another, 1 sigma; locked at 5.7 E16 (user, 2026-11-20) |
+| `band.S.rcs_m2` | 0.135 | m2 | V | 2026-10-22 | — | Target models | imitates the KKV body, without its optical return (step 2.4, K5: a decoy imitating the optics is a sector override) |
+| `band.S.fluctuation` | "SW0" |  | V | 2026-10-22 | — | Target models | balloon, steady (step 2.4, F) |
+| `band.S.depol_db` | -20 | dB | V | 2026-10-22 | — | Target models | smooth balloon (step 2.4, F) |
+| `band.Ku.rcs_m2` | 0.135 | m2 | V | 2026-10-22 | — | Target models | imitates the KKV body (step 2.4, K5) |
+| `band.Ku.fluctuation` | "SW0" |  | V | 2026-10-22 | — | Target models | balloon, steady (step 2.4, F) |
+| `band.Ku.depol_db` | -20 | dB | V | 2026-10-22 | — | Target models | smooth balloon (step 2.4, F) |
 
-Historique des changements de valeur et de statut :
+Changes of value and of status:
 
-- 2026-11-20 (`497de02`) `aspect_rcs_db` : statut D → V
-- 2026-11-20 (`497de02`) `depol_spread_db` : statut D → V
-- 2026-11-20 (`497de02`) `rcs_spread_db` : statut D → V
+- 2026-11-20 (`497de02`) `aspect_rcs_db`: status D → V
+- 2026-11-20 (`497de02`) `depol_spread_db`: status D → V
+- 2026-11-20 (`497de02`) `rcs_spread_db`: status D → V
 
 ## `[confirmation]`
 
-| Paramètre | Valeur | Unité | Statut | Date | Lu par | Doc | Source |
+| Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `bias_mrad` | 1.1 | mrad | V | 2026-10-20 | — | 5.14 | residual S/Ku alignment bias per axis, as an ABSOLUTE angle (direction cosines, i.e. constant across scan); was 1/20 of the S beamwidth (1.13 mrad at 2.8 GHz), which would have grown with the beamwidth; S/Ku calibration at 3.2 |
-| `confirm_attempts` | 2 | - | V | 2026-11-20 | — | — | K3 (return on 3.2 from step 5.4, user, 27 Oct 2026): confirmations of one detection at most, the later ones on other Ku frequencies with the same angle error; replaces p_min 0.98 (V), now derived from tracking.p_track_fail_max x chain_split (K5); locked at 5.7 block E (user, 2026-11-20) |
-| `confirm_attempts_max` | 3 | - | V | 2026-11-20 | — | — | K9 (a) (user, 27 Oct 2026): up to this many attempts when confirm_attempts does not reach confirm_p_min (weak first detections); locked at 5.7 block E (user, 2026-11-20) |
-| `fa_r4_mean` | 0.2 | - | V | 2026-10-20 | — | 5.14 | false alarm's Ku look sized for the threat: mean of (R/R_det)^4 = 1/5 exactly, assuming false alarms uniform in range over [0, R_det] |
+| `bias_mrad` | 1.1 | mrad | V | 2026-10-20 | — | Confirmation and active tracking in Ku | residual S/Ku alignment bias per axis, as an ABSOLUTE angle (direction cosines, i.e. constant across scan); was 1/20 of the S beamwidth (1.13 mrad at 2.8 GHz), which would have grown with the beamwidth; S/Ku calibration at 3.2 |
+| `confirm_attempts` | 2 | - | V | 2026-11-20 | — | Confirmation and active tracking in Ku | K3 (return on 3.2 from step 5.4, user, 27 Oct 2026): confirmations of one detection at most, the later ones on other Ku frequencies with the same angle error; replaces p_min 0.98 (V), now derived from tracking.p_track_fail_max x chain_split (K5); locked at 5.7 block E (user, 2026-11-20) |
+| `confirm_attempts_max` | 3 | - | V | 2026-11-20 | — | Confirmation and active tracking in Ku | K9 (a) (user, 27 Oct 2026): up to this many attempts when confirm_attempts does not reach confirm_p_min (weak first detections); locked at 5.7 block E (user, 2026-11-20) |
+| `fa_r4_mean` | 0.2 | - | V | 2026-10-20 | — | Confirmation and active tracking in Ku | false alarm's Ku look sized for the threat: mean of (R/R_det)^4 = 1/5 exactly, assuming false alarms uniform in range over [0, R_det] |
 
-Historique des changements de valeur et de statut :
+Changes of value and of status:
 
-- 2026-10-20 (`e2ebb90`) `fa_r4_mean` : statut D → V
-- 2026-11-20 (`497de02`) `confirm_attempts` : statut D → V
-- 2026-11-20 (`497de02`) `confirm_attempts_max` : statut D → V
+- 2026-10-20 (`e2ebb90`) `fa_r4_mean`: status D → V
+- 2026-11-20 (`497de02`) `confirm_attempts`: status D → V
+- 2026-11-20 (`497de02`) `confirm_attempts_max`: status D → V
 
 ## `[tracking]`
 
-| Paramètre | Valeur | Unité | Statut | Date | Lu par | Doc | Source |
+| Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `angle_zone_sigmas` | 4 | sigma | V | 2026-10-19 | — | 5.14 | angular zone opening = full width at +/-2 sigma (convention); confirmed in review 0.3 |
-| `p_max` | 0 | - | V | 2026-10-25 | — | — | Singer: probability of the maximum acceleration (A4: sigma_m^2 = a_max^2 / 3 (1 + 4 p_max - p0); median, not the worst case) |
-| `p0` | 0 | - | V | 2026-10-25 | — | — | Singer: probability of no acceleration (A4) |
-| `process_noise_floor_mps2` | 0.01 | m/s2 | V | 2026-10-25 | — | 5.14 | minimum random acceleration of every target, ill-modelled relative dynamics (A6); time constant tool.tracking.floor_tau_s for a non-manoeuvring class |
-| `pd_update` | 0.9 | - | V | 2026-10-25 | — | 5.14 | Pd of one track update look (B5); mission setting later |
-| `p_loss_max` | 0.01 | - | V | 2026-11-20 | — | — | saturation floor of a track: longest update period where the loss probability per update stays at or below this (step 5.2 P7, C1, user 26 Oct 2026); locked at 5.7 block E (user, 2026-11-20) |
-| `n_miss_lost` | 3 | - | V | 2026-10-25 | — | 5.14 | track lost after this many consecutive missed updates (B7, Markov chain) |
-| `vel_bank_sigmas` | 3 | sigma | V | 2026-10-25 | — | — | velocity bank of a track look over +/- this x the predicted radial-velocity sigma (B3) |
-| `accel_bank_sigmas` | 3 | sigma | V | 2026-10-25 | — | — | acceleration bank of a track look over +/- this x the predicted acceleration sigma (E1) |
-| `init_vel_sigma_frac` | 0.333333 | - | V | 2026-10-25 | — | 5.14 | initial transverse-velocity sigma = this x v_close of the class (C1, prudent bound) |
-| `init_conv_frac` | 0.1 | - | V | 2026-10-25 | — | 5.14 | initiation ends when every A7 accuracy is within this fraction of its steady-state value (C3) |
-| `init_pointing_max_hpbw` | 0.3 | HPBW | V | 2026-11-20 | — | — | fast initiation: each interval the longest keeping the predicted pointing error (1 sigma per axis) under this many Ku beamwidths, between round trip + processing and the period (user, step 5.4 M3 -> return on 3.3); locked at 5.7 block E (user, 2026-11-20) |
-| `pd_init` | 0.99 | - | V | 2026-11-20 | — | — | lever B: Pd of an initiation look at its pointing law (the cheapest look reaching it is a frequency-agile train for a fluctuating target: lever A); proposed for the test, to adjust (step 5.4 M3 -> return on 3.3); locked at 5.7 E14 (user, 2026-11-20) |
-| `init_research_sigmas` | 3 | sigma | V | 2026-11-20 | — | — | lever D (D2): after a miss in an initiation, a local re-search covers the predicted error up to this many sigmas per axis (user, 27 Oct 2026); locked at 5.7 block E (user, 2026-11-20) |
-| `init_research_max_beams` | 37 | - | V | 2026-11-20 | — | — | lever D (D3): beams of a re-search at most (3 hexagonal rings); beyond, the centre is covered and the coverage counted (user, 27 Oct 2026); locked at 5.7 block E (user, 2026-11-20) |
-| `pd_research` | 0.999 | - | V | 2026-11-20 | — | — | lever D (user, 27 Oct 2026): Pd of one beam of a re-search, the target anywhere in its cell; locked at 5.7 block E (user, 2026-11-20) |
-| `init_research_attempts` | 4 | - | V | 2026-11-20 | — | — | lever D (D4): re-searches in a row without a detection before the initiation is lost (user, 27 Oct 2026: 2, then 4 after the trial); locked at 5.7 block E (user, 2026-11-20) |
-| `p_track_fail_max` | 0.001 | - | V | 2026-10-27 | — | — | requirement of the user (27 Oct 2026): a true object first detected is almost never left without a track; probability that the chain detection > confirmation > established track fails, at most this |
-| `chain_split` | 0.5 | - | V | 2026-11-20 | — | — | K5 (user, 27 Oct 2026): share of p_track_fail_max left to the confirmation; the default confirm_p_min is 1 - chain_split x p_track_fail_max (0.9995), the initiation keeps the rest; locked at 5.7 block E (user, 2026-11-20) |
-| `angle_floor_mrad` | 0.05 | mrad | V | 2026-10-25 | — | — | angle measurement floor per axis, in quadrature (calibration, TRM phase errors, panel deformation; E4; median value, the optimistic end 0.02 was offered) |
-| `range_floor_m` | 0.05 | m | V | 2026-10-25 | — | — | range measurement floor, in quadrature (clock, calibration; E5) |
-| `vr_floor_mps` | 0.01 | m/s | V | 2026-10-25 | — | — | radial-velocity measurement floor, in quadrature (oscillator stability; E6) |
-| `p_discrimination` | 0.95 | - | V | 2026-10-25 | — | 5.14 | probability of correct KKV / decoy discrimination asked of a track (F2); mission setting later |
-| `deception_verify_rate` | 1 | - | V | 2026-11-20 | — | 5.14 | verification looks per track update when the sector's self-protection jammer is declared deceptive (F7); value proposed, to confirm; locked at 5.7 E14 (user, 2026-11-20) |
-| `polar_switch_loss_db` | 0.15 | dB | V | 2026-10-25 | — | 5.14 | extra TX chain loss of the e_u / e_v polarisation switching option (F5, step 1.2 estimate 0.1-0.2 dB) |
-| `faraday_uncert_frac` | 0.2 | - | V | 2026-11-20 | — | 5.14 | uncertainty of the predicted Faraday rotation, fraction of the rotation (F4): systematic error of the depolarisation index without polarisation switching; value proposed, to confirm; locked at 5.7 E14 (user, 2026-11-20) |
+| `angle_zone_sigmas` | 4 | sigma | V | 2026-10-19 | — | Confirmation and active tracking in Ku | angular zone opening = full width at +/-2 sigma (convention); confirmed in review 0.3 |
+| `p_max` | 0 | - | V | 2026-10-25 | — | Confirmation and active tracking in Ku | Singer: probability of the maximum acceleration (A4: sigma_m^2 = a_max^2 / 3 (1 + 4 p_max - p0); median, not the worst case) |
+| `p0` | 0 | - | V | 2026-10-25 | — | Confirmation and active tracking in Ku | Singer: probability of no acceleration (A4) |
+| `process_noise_floor_mps2` | 0.01 | m/s2 | V | 2026-10-25 | — | Confirmation and active tracking in Ku | minimum random acceleration of every target, ill-modelled relative dynamics (A6); time constant tool.tracking.floor_tau_s for a non-manoeuvring class |
+| `pd_update` | 0.9 | - | V | 2026-10-25 | — | Confirmation and active tracking in Ku | Pd of one track update look (B5); mission setting later |
+| `p_loss_max` | 0.01 | - | V | 2026-11-20 | — | Confirmation and active tracking in Ku | saturation floor of a track: longest update period where the loss probability per update stays at or below this (step 5.2 P7, C1, user 26 Oct 2026); locked at 5.7 block E (user, 2026-11-20) |
+| `n_miss_lost` | 3 | - | V | 2026-10-25 | — | Confirmation and active tracking in Ku | track lost after this many consecutive missed updates (B7, Markov chain) |
+| `vel_bank_sigmas` | 3 | sigma | V | 2026-10-25 | — | Confirmation and active tracking in Ku | velocity bank of a track look over +/- this x the predicted radial-velocity sigma (B3) |
+| `accel_bank_sigmas` | 3 | sigma | V | 2026-10-25 | — | Confirmation and active tracking in Ku | acceleration bank of a track look over +/- this x the predicted acceleration sigma (E1) |
+| `init_vel_sigma_frac` | 0.333333 | - | V | 2026-10-25 | — | Confirmation and active tracking in Ku | initial transverse-velocity sigma = this x v_close of the class (C1, prudent bound) |
+| `init_conv_frac` | 0.1 | - | V | 2026-10-25 | — | Confirmation and active tracking in Ku | initiation ends when every A7 accuracy is within this fraction of its steady-state value (C3) |
+| `init_pointing_max_hpbw` | 0.3 | HPBW | V | 2026-11-20 | — | Confirmation and active tracking in Ku | fast initiation: each interval the longest keeping the predicted pointing error (1 sigma per axis) under this many Ku beamwidths, between round trip + processing and the period (user, step 5.4 M3 -> return on 3.3); locked at 5.7 block E (user, 2026-11-20) |
+| `pd_init` | 0.99 | - | V | 2026-11-20 | — | Confirmation and active tracking in Ku | lever B: Pd of an initiation look at its pointing law (the cheapest look reaching it is a frequency-agile train for a fluctuating target: lever A); proposed for the test, to adjust (step 5.4 M3 -> return on 3.3); locked at 5.7 E14 (user, 2026-11-20) |
+| `init_research_sigmas` | 3 | sigma | V | 2026-11-20 | — | Confirmation and active tracking in Ku | lever D (D2): after a miss in an initiation, a local re-search covers the predicted error up to this many sigmas per axis (user, 27 Oct 2026); locked at 5.7 block E (user, 2026-11-20) |
+| `init_research_max_beams` | 37 | - | V | 2026-11-20 | — | Confirmation and active tracking in Ku | lever D (D3): beams of a re-search at most (3 hexagonal rings); beyond, the centre is covered and the coverage counted (user, 27 Oct 2026); locked at 5.7 block E (user, 2026-11-20) |
+| `pd_research` | 0.999 | - | V | 2026-11-20 | — | Confirmation and active tracking in Ku | lever D (user, 27 Oct 2026): Pd of one beam of a re-search, the target anywhere in its cell; locked at 5.7 block E (user, 2026-11-20) |
+| `init_research_attempts` | 4 | - | V | 2026-11-20 | — | Confirmation and active tracking in Ku | lever D (D4): re-searches in a row without a detection before the initiation is lost (user, 27 Oct 2026: 2, then 4 after the trial); locked at 5.7 block E (user, 2026-11-20) |
+| `p_track_fail_max` | 0.001 | - | V | 2026-10-27 | — | Confirmation and active tracking in Ku | requirement of the user (27 Oct 2026): a true object first detected is almost never left without a track; probability that the chain detection > confirmation > established track fails, at most this |
+| `chain_split` | 0.5 | - | V | 2026-11-20 | — | Confirmation and active tracking in Ku | K5 (user, 27 Oct 2026): share of p_track_fail_max left to the confirmation; the default confirm_p_min is 1 - chain_split x p_track_fail_max (0.9995), the initiation keeps the rest; locked at 5.7 block E (user, 2026-11-20) |
+| `angle_floor_mrad` | 0.05 | mrad | V | 2026-10-25 | — | Confirmation and active tracking in Ku | angle measurement floor per axis, in quadrature (calibration, TRM phase errors, panel deformation; E4; median value, the optimistic end 0.02 was offered) |
+| `range_floor_m` | 0.05 | m | V | 2026-10-25 | — | Confirmation and active tracking in Ku | range measurement floor, in quadrature (clock, calibration; E5) |
+| `vr_floor_mps` | 0.01 | m/s | V | 2026-10-25 | — | Confirmation and active tracking in Ku | radial-velocity measurement floor, in quadrature (oscillator stability; E6) |
+| `p_discrimination` | 0.95 | - | V | 2026-10-25 | — | Confirmation and active tracking in Ku | probability of correct KKV / decoy discrimination asked of a track (F2); mission setting later |
+| `deception_verify_rate` | 1 | - | V | 2026-11-20 | — | Confirmation and active tracking in Ku | verification looks per track update when the sector's self-protection jammer is declared deceptive (F7); value proposed, to confirm; locked at 5.7 E14 (user, 2026-11-20) |
+| `polar_switch_loss_db` | 0.15 | dB | V | 2026-10-25 | — | Confirmation and active tracking in Ku | extra TX chain loss of the e_u / e_v polarisation switching option (F5, step 1.2 estimate 0.1-0.2 dB) |
+| `faraday_uncert_frac` | 0.2 | - | V | 2026-11-20 | — | Confirmation and active tracking in Ku | uncertainty of the predicted Faraday rotation, fraction of the rotation (F4): systematic error of the depolarisation index without polarisation switching; value proposed, to confirm; locked at 5.7 E14 (user, 2026-11-20) |
 
-Historique des changements de valeur et de statut :
+Changes of value and of status:
 
-- 2026-11-20 (`497de02`) `chain_split` : statut D → V
-- 2026-11-20 (`497de02`) `deception_verify_rate` : statut D → V
-- 2026-11-20 (`497de02`) `faraday_uncert_frac` : statut D → V
-- 2026-11-20 (`497de02`) `init_pointing_max_hpbw` : statut D → V
-- 2026-11-20 (`497de02`) `init_research_attempts` : statut D → V
-- 2026-11-20 (`497de02`) `init_research_max_beams` : statut D → V
-- 2026-11-20 (`497de02`) `init_research_sigmas` : statut D → V
-- 2026-11-20 (`497de02`) `p_loss_max` : statut D → V
-- 2026-11-20 (`497de02`) `pd_init` : statut D → V
-- 2026-11-20 (`497de02`) `pd_research` : statut D → V
+- 2026-11-20 (`497de02`) `chain_split`: status D → V
+- 2026-11-20 (`497de02`) `deception_verify_rate`: status D → V
+- 2026-11-20 (`497de02`) `faraday_uncert_frac`: status D → V
+- 2026-11-20 (`497de02`) `init_pointing_max_hpbw`: status D → V
+- 2026-11-20 (`497de02`) `init_research_attempts`: status D → V
+- 2026-11-20 (`497de02`) `init_research_max_beams`: status D → V
+- 2026-11-20 (`497de02`) `init_research_sigmas`: status D → V
+- 2026-11-20 (`497de02`) `p_loss_max`: status D → V
+- 2026-11-20 (`497de02`) `pd_init`: status D → V
+- 2026-11-20 (`497de02`) `pd_research`: status D → V
 
 ## `[ship]`
 
-| Paramètre | Valeur | Unité | Statut | Date | Lu par | Doc | Source |
+| Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `model_path` | "assets/models/LP_NISO.obj" |  | V | 2026-10-22 | — | 5.15 | low-poly 3D model of the ship, reference geometry (user, 2026-10-22); path relative to the application folder |
-| `model_nose_axis` | "-Z" |  | V | 2026-10-22 | — | 5.15 | the nose of the model is toward its -Z (radiator wings toward +Z); the ship frame is the model turned 180 deg about X |
-| `model_array_station_z_m` | -59.298 | m | V | 2026-10-22 | — | 5.15 | model z of the front-face centres of the four radar panels (octagons, 25 deg tilt), the z = 0 of the ship frame |
-| `length_m` | 149.46 | m | V | 2026-10-22 | — | 5.15 | overall length of the 3D model (user, 2026-10-22; was 136.4 m from the former drawing); checked against the model (1 %) |
-| `model_cg_z_m` | 0 | m | V | 2026-10-30 | — | 5.15 | model z of the centre of gravity, the point about which the ship turns and that follows the orbit: 50 % of the length, on the axis, under the four laser turrets; fixed as a first approach (user, 2026-10-30) |
-| `hull_diameter_m` | 17.22 | m | V | 2026-10-22 | — | 5.15 | max diameter of the hull body of the 3D model (its longest connected piece, r 8.612 m near the aft end; was 16.8 m); checked against the model (1 %) |
-| `width_m` | 74.68 | m | V | 2026-10-22 | — | 5.15 | max overall width of the 3D model (radiator wing tips, +/- 37.34 m; was 76.5 m); checked against the model (1 %) |
-| `array_radius_m` | 5.248 | m | V | 2026-10-22 | — | 5.15 | distance of the aperture centres (front face of the radar panels of the 3D model) to the ship axis at z = 0 (was 4.926 m) |
-| `block_mask_db` | 3 | dB | V | 2026-10-22 | — | 5.15 | a position is masked (not scanned) when the structure blocks more than this per pass: blocked fraction f of the aperture tube (near field), loss -20 log(1 - f) per pass (step 2.5, A4) |
-| `default_material` | "hull" |  | V | 2026-10-22 | — | 5.15 | material of every triangle of the model outside the material regions (step 2.5, B3) |
+| `model_path` | "assets/models/LP_NISO.obj" |  | V | 2026-10-22 | — | The radar: faces and geometry; Environment: spacecraft structure | low-poly 3D model of the ship, reference geometry (user, 2026-10-22); path relative to the application folder |
+| `model_nose_axis` | "-Z" |  | V | 2026-10-22 | — | The radar: faces and geometry; Environment: spacecraft structure | the nose of the model is toward its -Z (radiator wings toward +Z); the ship frame is the model turned 180 deg about X |
+| `model_array_station_z_m` | -59.298 | m | V | 2026-10-22 | — | The radar: faces and geometry; Environment: spacecraft structure | model z of the front-face centres of the four radar panels (octagons, 25 deg tilt), the z = 0 of the ship frame |
+| `length_m` | 149.46 | m | V | 2026-10-22 | — | The radar: faces and geometry; Environment: spacecraft structure | overall length of the 3D model (user, 2026-10-22; was 136.4 m from the former drawing); checked against the model (1 %) |
+| `model_cg_z_m` | 0 | m | V | 2026-10-30 | — | The radar: faces and geometry; Environment: spacecraft structure | model z of the centre of gravity, the point about which the ship turns and that follows the orbit: 50 % of the length, on the axis, under the four laser turrets; fixed as a first approach (user, 2026-10-30) |
+| `hull_diameter_m` | 17.22 | m | V | 2026-10-22 | — | The radar: faces and geometry; Environment: spacecraft structure | max diameter of the hull body of the 3D model (its longest connected piece, r 8.612 m near the aft end; was 16.8 m); checked against the model (1 %) |
+| `width_m` | 74.68 | m | V | 2026-10-22 | — | The radar: faces and geometry; Environment: spacecraft structure | max overall width of the 3D model (radiator wing tips, +/- 37.34 m; was 76.5 m); checked against the model (1 %) |
+| `array_radius_m` | 5.248 | m | V | 2026-10-22 | — | The radar: faces and geometry; Environment: spacecraft structure | distance of the aperture centres (front face of the radar panels of the 3D model) to the ship axis at z = 0 (was 4.926 m) |
+| `block_mask_db` | 3 | dB | V | 2026-10-22 | — | The radar: faces and geometry; Environment: spacecraft structure | a position is masked (not scanned) when the structure blocks more than this per pass: blocked fraction f of the aperture tube (near field), loss -20 log(1 - f) per pass (step 2.5, A4) |
+| `default_material` | "hull" |  | V | 2026-10-22 | — | The radar: faces and geometry; Environment: spacecraft structure | material of every triangle of the model outside the material regions (step 2.5, B3) |
 
-Historique des changements de valeur et de statut :
+Changes of value and of status:
 
-- 2026-10-22 (`9ea4985`) `array_radius_m` : valeur 4.926 → 5.248
-- 2026-10-22 (`9ea4985`) `hull_diameter_m` : valeur 16.8 → 17.22
-- 2026-10-22 (`9ea4985`) `length_m` : valeur 136.4 → 149.46
-- 2026-10-22 (`9ea4985`) `width_m` : valeur 76.5 → 74.68
+- 2026-10-22 (`9ea4985`) `array_radius_m`: value 4.926 → 5.248
+- 2026-10-22 (`9ea4985`) `hull_diameter_m`: value 16.8 → 17.22
+- 2026-10-22 (`9ea4985`) `length_m`: value 136.4 → 149.46
+- 2026-10-22 (`9ea4985`) `width_m`: value 76.5 → 74.68
 
 ## `[ship.material_regions]`
 
-| Paramètre | Valeur | Unité | Statut | Date | Lu par | Doc | Source |
+| Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `radiator` | {"material": "radiator", "abs_x_min_m": 9.6, "abs_y_max_m": 0.3, "z_min_m": -116.5, "z_max_m": -66.0} | m | V | 2026-10-22 | — | — | the radiator wings of the model (plane XZ, tiers from z -66.6 to -115.7 m, tips 30.4 / 37.3 / 29.3 / 21.2 m) beyond the root rails (\|x\| <= 9.53 m); confirmed by the user 2026-10-22 |
+| `radiator` | {"material": "radiator", "abs_x_min_m": 9.6, "abs_y_max_m": 0.3, "z_min_m": -116.5, "z_max_m": -66.0} | m | V | 2026-10-22 | — | The radar: faces and geometry; Environment: spacecraft structure | the radiator wings of the model (plane XZ, tiers from z -66.6 to -115.7 m, tips 30.4 / 37.3 / 29.3 / 21.2 m) beyond the root rails (\|x\| <= 9.53 m); confirmed by the user 2026-10-22 |
 
-Aucun changement de valeur ni de statut depuis l'ajout des entrées.
+No change of value or of status since the entries were added.
 
 ## `[ship.materials.hull]`
 
-| Paramètre | Valeur | Unité | Statut | Date | Lu par | Doc | Source |
+| Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `emissivity` | [0.01, 0.01] | - | V | 2026-10-22 | — | — | RF emissivity [S, Ku] of a conductive skin (hull and appendages), optimistic end of 0.001-0.05 (step 2.5, B1) |
-| `t_phys_k` | 290 | K | V | 2026-10-22 | — | — | physical temperature of the hull and appendages (step 2.5, B2) |
+| `emissivity` | [0.01, 0.01] | - | V | 2026-10-22 | — | The radar: faces and geometry; Environment: spacecraft structure | RF emissivity [S, Ku] of a conductive skin (hull and appendages), optimistic end of 0.001-0.05 (step 2.5, B1) |
+| `t_phys_k` | 290 | K | V | 2026-10-22 | — | The radar: faces and geometry; Environment: spacecraft structure | physical temperature of the hull and appendages (step 2.5, B2) |
 
-Aucun changement de valeur ni de statut depuis l'ajout des entrées.
+No change of value or of status since the entries were added.
 
 ## `[ship.materials.radiator]`
 
-| Paramètre | Valeur | Unité | Statut | Date | Lu par | Doc | Source |
+| Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `emissivity` | [0.05, 0.05] | - | V | 2026-10-22 | — | — | RF emissivity [S, Ku] of the radiator panels, optimistic end of 0.01-0.3 (their high emissivity is in the infrared) (step 2.5, B1) |
-| `t_phys_k` | 750 | K | V | 2026-10-22 | — | — | radiator temperature, median for a nuclear ship (user, step 2.5, B2) |
+| `emissivity` | [0.05, 0.05] | - | V | 2026-10-22 | — | The radar: faces and geometry; Environment: spacecraft structure | RF emissivity [S, Ku] of the radiator panels, optimistic end of 0.01-0.3 (their high emissivity is in the infrared) (step 2.5, B1) |
+| `t_phys_k` | 750 | K | V | 2026-10-22 | — | The radar: faces and geometry; Environment: spacecraft structure | radiator temperature, median for a nuclear ship (user, step 2.5, B2) |
 
-Aucun changement de valeur ni de statut depuis l'ajout des entrées.
+No change of value or of status since the entries were added.
 
 ## `[sim]`
 
-| Paramètre | Valeur | Unité | Statut | Date | Lu par | Doc | Source |
+| Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `step_s` | 0.1 | s | V | 2026-10-28 | — | — | B2: fixed truth step of the propagation (user, 28 Oct 2026) |
-| `pn_n` | 4 | - | V | 2026-10-28 | — | — | C5: navigation constant of the KKV terminal guidance (proportional navigation, user, 28 Oct 2026) |
-| `ship_manoeuvre_class` | "SHIP" | - | V | 2026-10-29 | — | — | OWNSHIP's manoeuvres (pn, singer): the maximum acceleration of this target class (1 g for SHIP) (user, 29 Oct 2026) |
-| `ship_maneuver_tau_s` | 20 | s | V | 2026-10-29 | — | — | OWNSHIP's Singer manoeuvre time constant (user, 29 Oct 2026; the class SHIP has 60 s) |
-| `new_body_orbit_radii` | 1.5 | - | V | 2026-10-30 | — | — | OWNSHIP's circular equatorial orbit when the scenario's central body changes: semi-major axis in equatorial radii of the body (user, 30 Oct 2026) |
-| `third_body` | vrai | - | V | 2026-11-20 | — | — | O4: attraction of the other bodies (Sun and Moon around the Earth, Sun and Earth around the Moon) on the ship and the objects, in every scenario; false only to compare (user, 29 Oct 2026); locked at 5.7 block E (user, 2026-11-20) |
-| `planets_gravity` | vrai | - | V | 2026-11-20 | — | — | the planets (Mercury to Pluto, [sim.planets]) pull the objects too, with the Sun and the Moon or the Earth (differential term, ~1e-10 to 1e-9 m/s2 near the Earth); with sim.third_body only (user, 29 Oct 2026); locked at 5.7 block E (user, 2026-11-20) |
-| `moons_gravity` | vrai | - | V | 2026-11-20 | — | — | the major moons ([sim.moons]) pull the objects too, as the planets, so that scenarios near them stay right (user, 29 Oct 2026: the cost is accepted, +26 % on the lunar scenario, +97 % on charge_1000); with sim.third_body only; locked at 5.7 block E (user, 2026-11-20) |
-| `sun_mu_km3_s2` | 1.32712e+11 | km3/s2 | V | 2026-11-20 | — | — | O2: heliocentric gravitational constant (IAU 2009 / DE430); locked at 5.7 block E (user, 2026-11-20) |
-| `log_step_s` | 1 | s | V | 2026-11-20 | — | — | P4: recording interval of the truth (the playback interpolates a cubic on position and velocity; 0.1 s would weigh ~1.7 GB per hour for 1000 objects) (user, 28 Oct 2026); locked at 5.7 block E (user, 2026-11-20) |
-| `checkpoint_s` | 10 | s | V | 2026-11-08 | — | — | fork RADARv6_RS, live architecture L2: a full state of the fleet kept at every this of simulated time; an edit restarts the computation from the last one before the instant it touches (user, 8 Nov 2026) |
-| `tai_utc_s` | 37 | s | V | 2026-11-20 | — | — | G8: TAI - UTC (leap seconds since 2017); kept constant over the scenarios (future leap seconds unknown); TT = UTC + this + 32.184 s for the ephemerides (user, 29 Oct 2026); locked at 5.7 block E (user, 2026-11-20) |
-| `sun_radius_km` | 695700 | km | V | 2026-11-20 | — | — | G8: nominal solar radius (IAU 2015 B3): apparent disk of the Sun, eclipse of the ship (user, 29 Oct 2026); locked at 5.7 block E (user, 2026-11-20) |
-| `sun_j2` | 0 | - | V | 2026-11-20 | — | — | the Sun's J2 when it is the central body (user, 30 Oct 2026: none given by the NASA NSSDC fact sheet; ~2e-7, negligible), 0; locked at 5.7 block E (user, 2026-11-20) |
-| `sun_rotation` | {"pole_ra_deg": 286.13, "pole_dec_deg": 63.87, "w0_deg": 84.176, "rate_deg_day": 14.1844} | deg, deg, deg, deg/day | V | 2026-11-20 | — | — | rotation of the Sun on itself in the 3D views (IAU WGCCRE 2015: pole, prime meridian W = w0 + rate x days from J2000; sidereal period 25.38 days) (user, 29 Oct 2026); locked at 5.7 block E (user, 2026-11-20) |
-| `use_numba` | vrai | - | V | 2026-11-20 | — | — | compiled kernels of the propagation and the flown attitudes (sim/fast.py) when numba is installed; false: the numpy code (same results to rounding) (user, 29 Oct 2026: scenarios of 1000+ objects); locked at 5.7 block E (user, 2026-11-20) |
-| `parallel_min_rows` | 32 | - | V | 2026-11-20 | — | — | C2: the gravity of the full computation on all the cores (sim/fast.gravity_par, the same result to the bit) from this many active rows, below it on one core (the threads' start costs a few microseconds per call) (user, 8 Nov 2026: 32, the crossover measured on the desktop, one core 9.3 us against 8.8 us at 32 rows); locked at 5.7 block E (user, 2026-11-20) |
-| `rcs_trunc_sigmas` | 2 | - | V | 2026-11-20 | — | — | G6: the RCS offset of each object against its class mean (rcs_spread_db, 1 sigma) is drawn once and truncated at this, as tool.robustness.rcs_trunc_sigmas (user, 29 Oct 2026); locked at 5.7 block E (user, 2026-11-20) |
-| `nav_pos_sigma_m` | 1 | m | V | 2026-11-20 | — | — | N3: ship position knowledge, 1 sigma per axis, a constant offset drawn once per run (orbit restitution varies slowly); only with meta.nav_errors (user, 29 Oct 2026); locked at 5.7 block E (user, 2026-11-20) |
-| `nav_vel_sigma_mps` | 0.001 | m/s | V | 2026-11-20 | — | — | N3: ship velocity knowledge, 1 sigma per axis, constant offset drawn once per run; only with meta.nav_errors (user, 29 Oct 2026); locked at 5.7 block E (user, 2026-11-20) |
-| `galactic` | {"pole_ra_deg": 192.85948, "pole_dec_deg": 27.12825, "centre_ra_deg": 266.4051, "centre_dec_deg": -28.93617} | deg | V | 2026-11-20 | — | — | N6: north galactic pole and galactic centre in ICRF (IAU / Hipparcos), turned into the ship frame for the mission sky (user, 29 Oct 2026); locked at 5.7 block E (user, 2026-11-20) |
+| `step_s` | 0.1 | s | V | 2026-10-28 | — | The tool and its place in the project (scenario simulator) | B2: fixed truth step of the propagation (user, 28 Oct 2026) |
+| `pn_n` | 4 | - | V | 2026-10-28 | — | The tool and its place in the project (scenario simulator) | C5: navigation constant of the KKV terminal guidance (proportional navigation, user, 28 Oct 2026) |
+| `ship_manoeuvre_class` | "SHIP" | - | V | 2026-10-29 | — | The tool and its place in the project (scenario simulator) | OWNSHIP's manoeuvres (pn, singer): the maximum acceleration of this target class (1 g for SHIP) (user, 29 Oct 2026) |
+| `ship_maneuver_tau_s` | 20 | s | V | 2026-10-29 | — | The tool and its place in the project (scenario simulator) | OWNSHIP's Singer manoeuvre time constant (user, 29 Oct 2026; the class SHIP has 60 s) |
+| `new_body_orbit_radii` | 1.5 | - | V | 2026-10-30 | — | The tool and its place in the project (scenario simulator) | OWNSHIP's circular equatorial orbit when the scenario's central body changes: semi-major axis in equatorial radii of the body (user, 30 Oct 2026) |
+| `third_body` | vrai | - | V | 2026-11-20 | — | The tool and its place in the project (scenario simulator) | O4: attraction of the other bodies (Sun and Moon around the Earth, Sun and Earth around the Moon) on the ship and the objects, in every scenario; false only to compare (user, 29 Oct 2026); locked at 5.7 block E (user, 2026-11-20) |
+| `planets_gravity` | vrai | - | V | 2026-11-20 | — | The tool and its place in the project (scenario simulator) | the planets (Mercury to Pluto, [sim.planets]) pull the objects too, with the Sun and the Moon or the Earth (differential term, ~1e-10 to 1e-9 m/s2 near the Earth); with sim.third_body only (user, 29 Oct 2026); locked at 5.7 block E (user, 2026-11-20) |
+| `moons_gravity` | vrai | - | V | 2026-11-20 | — | The tool and its place in the project (scenario simulator) | the major moons ([sim.moons]) pull the objects too, as the planets, so that scenarios near them stay right (user, 29 Oct 2026: the cost is accepted, +26 % on the lunar scenario, +97 % on charge_1000); with sim.third_body only; locked at 5.7 block E (user, 2026-11-20) |
+| `sun_mu_km3_s2` | 1.32712e+11 | km3/s2 | V | 2026-11-20 | — | The tool and its place in the project (scenario simulator) | O2: heliocentric gravitational constant (IAU 2009 / DE430); locked at 5.7 block E (user, 2026-11-20) |
+| `log_step_s` | 1 | s | V | 2026-11-20 | — | The tool and its place in the project (scenario simulator) | P4: recording interval of the truth (the playback interpolates a cubic on position and velocity; 0.1 s would weigh ~1.7 GB per hour for 1000 objects) (user, 28 Oct 2026); locked at 5.7 block E (user, 2026-11-20) |
+| `checkpoint_s` | 10 | s | V | 2026-11-08 | — | The tool and its place in the project (scenario simulator) | fork RADARv6_RS, live architecture L2: a full state of the fleet kept at every this of simulated time; an edit restarts the computation from the last one before the instant it touches (user, 8 Nov 2026) |
+| `tai_utc_s` | 37 | s | V | 2026-11-20 | — | The tool and its place in the project (scenario simulator) | G8: TAI - UTC (leap seconds since 2017); kept constant over the scenarios (future leap seconds unknown); TT = UTC + this + 32.184 s for the ephemerides (user, 29 Oct 2026); locked at 5.7 block E (user, 2026-11-20) |
+| `sun_radius_km` | 695700 | km | V | 2026-11-20 | — | The tool and its place in the project (scenario simulator) | G8: nominal solar radius (IAU 2015 B3): apparent disk of the Sun, eclipse of the ship (user, 29 Oct 2026); locked at 5.7 block E (user, 2026-11-20) |
+| `sun_j2` | 0 | - | V | 2026-11-20 | — | The tool and its place in the project (scenario simulator) | the Sun's J2 when it is the central body (user, 30 Oct 2026: none given by the NASA NSSDC fact sheet; ~2e-7, negligible), 0; locked at 5.7 block E (user, 2026-11-20) |
+| `sun_rotation` | {"pole_ra_deg": 286.13, "pole_dec_deg": 63.87, "w0_deg": 84.176, "rate_deg_day": 14.1844} | deg, deg, deg, deg/day | V | 2026-11-20 | — | The tool and its place in the project (scenario simulator) | rotation of the Sun on itself in the 3D views (IAU WGCCRE 2015: pole, prime meridian W = w0 + rate x days from J2000; sidereal period 25.38 days) (user, 29 Oct 2026); locked at 5.7 block E (user, 2026-11-20) |
+| `use_numba` | vrai | - | V | 2026-11-20 | — | The tool and its place in the project (scenario simulator) | compiled kernels of the propagation and the flown attitudes (sim/fast.py) when numba is installed; false: the numpy code (same results to rounding) (user, 29 Oct 2026: scenarios of 1000+ objects); locked at 5.7 block E (user, 2026-11-20) |
+| `parallel_min_rows` | 32 | - | V | 2026-11-20 | — | The tool and its place in the project (scenario simulator) | C2: the gravity of the full computation on all the cores (sim/fast.gravity_par, the same result to the bit) from this many active rows, below it on one core (the threads' start costs a few microseconds per call) (user, 8 Nov 2026: 32, the crossover measured on the desktop, one core 9.3 us against 8.8 us at 32 rows); locked at 5.7 block E (user, 2026-11-20) |
+| `rcs_trunc_sigmas` | 2 | - | V | 2026-11-20 | — | The tool and its place in the project (scenario simulator) | G6: the RCS offset of each object against its class mean (rcs_spread_db, 1 sigma) is drawn once and truncated at this, as tool.robustness.rcs_trunc_sigmas (user, 29 Oct 2026); locked at 5.7 block E (user, 2026-11-20) |
+| `nav_pos_sigma_m` | 1 | m | V | 2026-11-20 | — | The tool and its place in the project (scenario simulator) | N3: ship position knowledge, 1 sigma per axis, a constant offset drawn once per run (orbit restitution varies slowly); only with meta.nav_errors (user, 29 Oct 2026); locked at 5.7 block E (user, 2026-11-20) |
+| `nav_vel_sigma_mps` | 0.001 | m/s | V | 2026-11-20 | — | The tool and its place in the project (scenario simulator) | N3: ship velocity knowledge, 1 sigma per axis, constant offset drawn once per run; only with meta.nav_errors (user, 29 Oct 2026); locked at 5.7 block E (user, 2026-11-20) |
+| `galactic` | {"pole_ra_deg": 192.85948, "pole_dec_deg": 27.12825, "centre_ra_deg": 266.4051, "centre_dec_deg": -28.93617} | deg | V | 2026-11-20 | — | The tool and its place in the project (scenario simulator) | N6: north galactic pole and galactic centre in ICRF (IAU / Hipparcos), turned into the ship frame for the mission sky (user, 29 Oct 2026); locked at 5.7 block E (user, 2026-11-20) |
 
-Historique des changements de valeur et de statut :
+Changes of value and of status:
 
-- 2026-11-20 (`497de02`) `galactic` : statut D → V
-- 2026-11-20 (`497de02`) `log_step_s` : statut D → V
-- 2026-11-20 (`497de02`) `moons_gravity` : statut D → V
-- 2026-11-20 (`497de02`) `nav_pos_sigma_m` : statut D → V
-- 2026-11-20 (`497de02`) `nav_vel_sigma_mps` : statut D → V
-- 2026-11-20 (`497de02`) `parallel_min_rows` : statut D → V
-- 2026-11-20 (`497de02`) `planets_gravity` : statut D → V
-- 2026-11-20 (`497de02`) `rcs_trunc_sigmas` : statut D → V
-- 2026-11-20 (`497de02`) `sun_j2` : statut D → V
-- 2026-11-20 (`497de02`) `sun_mu_km3_s2` : statut D → V
-- 2026-11-20 (`497de02`) `sun_radius_km` : statut D → V
-- 2026-11-20 (`497de02`) `sun_rotation` : statut D → V
-- 2026-11-20 (`497de02`) `tai_utc_s` : statut D → V
-- 2026-11-20 (`497de02`) `third_body` : statut D → V
-- 2026-11-20 (`497de02`) `use_numba` : statut D → V
+- 2026-11-20 (`497de02`) `galactic`: status D → V
+- 2026-11-20 (`497de02`) `log_step_s`: status D → V
+- 2026-11-20 (`497de02`) `moons_gravity`: status D → V
+- 2026-11-20 (`497de02`) `nav_pos_sigma_m`: status D → V
+- 2026-11-20 (`497de02`) `nav_vel_sigma_mps`: status D → V
+- 2026-11-20 (`497de02`) `parallel_min_rows`: status D → V
+- 2026-11-20 (`497de02`) `planets_gravity`: status D → V
+- 2026-11-20 (`497de02`) `rcs_trunc_sigmas`: status D → V
+- 2026-11-20 (`497de02`) `sun_j2`: status D → V
+- 2026-11-20 (`497de02`) `sun_mu_km3_s2`: status D → V
+- 2026-11-20 (`497de02`) `sun_radius_km`: status D → V
+- 2026-11-20 (`497de02`) `sun_rotation`: status D → V
+- 2026-11-20 (`497de02`) `tai_utc_s`: status D → V
+- 2026-11-20 (`497de02`) `third_body`: status D → V
+- 2026-11-20 (`497de02`) `use_numba`: status D → V
 
 ## `[sim.bodies]`
 
-| Paramètre | Valeur | Unité | Statut | Date | Lu par | Doc | Source |
+| Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `earth` | {"mu_km3_s2": 398600.4418, "j2": 0.00108262668, "r_eq_km": 6378.137, "radius_km": 6371.0, "pole_ra_deg": 0.0, "pole_dec_deg": 90.0} | km3/s2, -, km, km, deg, deg | V | 2026-10-28 | — | — | C1: WGS 84 / EGM 2008 (mu, J2, equatorial radius); mean radius as sky.surface.earth; pole = ICRF Z, precession left out (P2) (user, 28 Oct 2026) |
-| `moon` | {"mu_km3_s2": 4902.800066, "j2": 0.0002033, "r_eq_km": 1738.1, "radius_km": 1737.4, "pole_ra_deg": 269.9949, "pole_dec_deg": 66.5392} | km3/s2, -, km, km, deg, deg | V | 2026-10-28 | — | — | C1: usual lunar values (GRAIL); mean radius as sky.surface.moon; IAU pole, constant terms (P2) (user, 28 Oct 2026) |
+| `earth` | {"mu_km3_s2": 398600.4418, "j2": 0.00108262668, "r_eq_km": 6378.137, "radius_km": 6371.0, "pole_ra_deg": 0.0, "pole_dec_deg": 90.0} | km3/s2, -, km, km, deg, deg | V | 2026-10-28 | — | The tool and its place in the project (scenario simulator) | C1: WGS 84 / EGM 2008 (mu, J2, equatorial radius); mean radius as sky.surface.earth; pole = ICRF Z, precession left out (P2) (user, 28 Oct 2026) |
+| `moon` | {"mu_km3_s2": 4902.800066, "j2": 0.0002033, "r_eq_km": 1738.1, "radius_km": 1737.4, "pole_ra_deg": 269.9949, "pole_dec_deg": 66.5392} | km3/s2, -, km, km, deg, deg | V | 2026-10-28 | — | The tool and its place in the project (scenario simulator) | C1: usual lunar values (GRAIL); mean radius as sky.surface.moon; IAU pole, constant terms (P2) (user, 28 Oct 2026) |
 
-Aucun changement de valeur ni de statut depuis l'ajout des entrées.
+No change of value or of status since the entries were added.
 
 ## `[sim.planets]`
 
-| Paramètre | Valeur | Unité | Statut | Date | Lu par | Doc | Source |
+| Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `mercury` | {"mu_km3_s2": 22031.868551, "j2": 5.03e-05, "r_eq_km": 2440.5, "radius_km": 2439.4, "pole_ra_deg": 281.0103, "pole_dec_deg": 61.4155, "w0_deg": 329.5988, "rate_deg_day": 6.1385108} | km3/s2, -, km, km, deg, deg, deg, deg/day | V | 2026-10-29 | — | — | IAU WGCCRE 2015 (Archinal et al. 2018): pole and prime meridian W = w0 + rate x days from J2000, constant terms; mean radius; GM of the planet alone (JPL sats/phys_par, read 29 Oct 2026: its moons are bodies of their own, [sim.moons]); J2 and equatorial radius (1 bar for the giants) from the NASA NSSDC fact sheets, read 30 Oct 2026 (Pluto: none given, 0); values from memory of these tables, to be checked (user, 29 Oct 2026) |
-| `venus` | {"mu_km3_s2": 324858.592, "j2": 4.458e-06, "r_eq_km": 6051.8, "radius_km": 6051.8, "pole_ra_deg": 272.76, "pole_dec_deg": 67.16, "w0_deg": 160.2, "rate_deg_day": -1.4813688} | km3/s2, -, km, km, deg, deg, deg, deg/day | V | 2026-10-29 | — | — | IAU WGCCRE 2015 (Archinal et al. 2018): pole and prime meridian W = w0 + rate x days from J2000, constant terms; mean radius; GM of the planet alone (JPL sats/phys_par, read 29 Oct 2026: its moons are bodies of their own, [sim.moons]); J2 and equatorial radius (1 bar for the giants) from the NASA NSSDC fact sheets, read 30 Oct 2026 (Pluto: none given, 0); values from memory of these tables, to be checked (user, 29 Oct 2026) |
-| `mars` | {"mu_km3_s2": 42828.37362, "j2": 0.00196045, "r_eq_km": 3396.2, "radius_km": 3389.5, "pole_ra_deg": 317.269202, "pole_dec_deg": 54.432516, "w0_deg": 176.049863, "rate_deg_day": 350.891982443297} | km3/s2, -, km, km, deg, deg, deg, deg/day | V | 2026-10-29 | — | — | IAU WGCCRE 2015 (Archinal et al. 2018): pole and prime meridian W = w0 + rate x days from J2000, constant terms; mean radius; GM of the planet alone (JPL sats/phys_par, read 29 Oct 2026: its moons are bodies of their own, [sim.moons]); J2 and equatorial radius (1 bar for the giants) from the NASA NSSDC fact sheets, read 30 Oct 2026 (Pluto: none given, 0); values from memory of these tables, to be checked (user, 29 Oct 2026) |
-| `jupiter` | {"mu_km3_s2": 126686531.9, "j2": 0.014736, "r_eq_km": 71492.0, "radius_km": 69911.0, "pole_ra_deg": 268.056595, "pole_dec_deg": 64.495303, "w0_deg": 284.95, "rate_deg_day": 870.536} | km3/s2, -, km, km, deg, deg, deg, deg/day | V | 2026-10-29 | — | — | IAU WGCCRE 2015 (Archinal et al. 2018): pole and prime meridian W = w0 + rate x days from J2000, constant terms; mean radius; GM of the planet alone (JPL sats/phys_par, read 29 Oct 2026: its moons are bodies of their own, [sim.moons]); J2 and equatorial radius (1 bar for the giants) from the NASA NSSDC fact sheets, read 30 Oct 2026 (Pluto: none given, 0); values from memory of these tables, to be checked (user, 29 Oct 2026) |
-| `saturn` | {"mu_km3_s2": 37931206.23, "j2": 0.016298, "r_eq_km": 60268.0, "radius_km": 58232.0, "pole_ra_deg": 40.589, "pole_dec_deg": 83.537, "w0_deg": 38.9, "rate_deg_day": 810.7939024} | km3/s2, -, km, km, deg, deg, deg, deg/day | V | 2026-10-29 | — | — | IAU WGCCRE 2015 (Archinal et al. 2018): pole and prime meridian W = w0 + rate x days from J2000, constant terms; mean radius; GM of the planet alone (JPL sats/phys_par, read 29 Oct 2026: its moons are bodies of their own, [sim.moons]); J2 and equatorial radius (1 bar for the giants) from the NASA NSSDC fact sheets, read 30 Oct 2026 (Pluto: none given, 0); values from memory of these tables, to be checked (user, 29 Oct 2026) |
-| `uranus` | {"mu_km3_s2": 5793951.3, "j2": 0.00334343, "r_eq_km": 25559.0, "radius_km": 25362.0, "pole_ra_deg": 257.311, "pole_dec_deg": -15.175, "w0_deg": 203.81, "rate_deg_day": -501.1600928} | km3/s2, -, km, km, deg, deg, deg, deg/day | V | 2026-10-29 | — | — | IAU WGCCRE 2015 (Archinal et al. 2018): pole and prime meridian W = w0 + rate x days from J2000, constant terms; mean radius; GM of the planet alone (JPL sats/phys_par, read 29 Oct 2026: its moons are bodies of their own, [sim.moons]); J2 and equatorial radius (1 bar for the giants) from the NASA NSSDC fact sheets, read 30 Oct 2026 (Pluto: none given, 0); values from memory of these tables, to be checked (user, 29 Oct 2026) |
-| `neptune` | {"mu_km3_s2": 6835099.97, "j2": 0.003411, "r_eq_km": 24764.0, "radius_km": 24622.0, "pole_ra_deg": 299.36, "pole_dec_deg": 43.46, "w0_deg": 249.978, "rate_deg_day": 541.1397757} | km3/s2, -, km, km, deg, deg, deg, deg/day | V | 2026-10-29 | — | — | IAU WGCCRE 2015 (Archinal et al. 2018): pole and prime meridian W = w0 + rate x days from J2000, constant terms; mean radius; GM of the planet alone (JPL sats/phys_par, read 29 Oct 2026: its moons are bodies of their own, [sim.moons]); J2 and equatorial radius (1 bar for the giants) from the NASA NSSDC fact sheets, read 30 Oct 2026 (Pluto: none given, 0); values from memory of these tables, to be checked (user, 29 Oct 2026) |
-| `pluto` | {"mu_km3_s2": 869.3, "j2": 0.0, "r_eq_km": 1188.0, "radius_km": 1188.3, "pole_ra_deg": 132.993, "pole_dec_deg": -6.163, "w0_deg": 302.695, "rate_deg_day": 56.3625225} | km3/s2, -, km, km, deg, deg, deg, deg/day | V | 2026-10-29 | — | — | IAU WGCCRE 2015 (Archinal et al. 2018): pole and prime meridian W = w0 + rate x days from J2000, constant terms; mean radius; GM of the planet alone (JPL sats/phys_par, read 29 Oct 2026: its moons are bodies of their own, [sim.moons]); J2 and equatorial radius (1 bar for the giants) from the NASA NSSDC fact sheets, read 30 Oct 2026 (Pluto: none given, 0); values from memory of these tables, to be checked (user, 29 Oct 2026) |
+| `mercury` | {"mu_km3_s2": 22031.868551, "j2": 5.03e-05, "r_eq_km": 2440.5, "radius_km": 2439.4, "pole_ra_deg": 281.0103, "pole_dec_deg": 61.4155, "w0_deg": 329.5988, "rate_deg_day": 6.1385108} | km3/s2, -, km, km, deg, deg, deg, deg/day | V | 2026-10-29 | — | The tool and its place in the project (scenario simulator) | IAU WGCCRE 2015 (Archinal et al. 2018): pole and prime meridian W = w0 + rate x days from J2000, constant terms; mean radius; GM of the planet alone (JPL sats/phys_par, read 29 Oct 2026: its moons are bodies of their own, [sim.moons]); J2 and equatorial radius (1 bar for the giants) from the NASA NSSDC fact sheets, read 30 Oct 2026 (Pluto: none given, 0); values from memory of these tables, to be checked (user, 29 Oct 2026) |
+| `venus` | {"mu_km3_s2": 324858.592, "j2": 4.458e-06, "r_eq_km": 6051.8, "radius_km": 6051.8, "pole_ra_deg": 272.76, "pole_dec_deg": 67.16, "w0_deg": 160.2, "rate_deg_day": -1.4813688} | km3/s2, -, km, km, deg, deg, deg, deg/day | V | 2026-10-29 | — | The tool and its place in the project (scenario simulator) | IAU WGCCRE 2015 (Archinal et al. 2018): pole and prime meridian W = w0 + rate x days from J2000, constant terms; mean radius; GM of the planet alone (JPL sats/phys_par, read 29 Oct 2026: its moons are bodies of their own, [sim.moons]); J2 and equatorial radius (1 bar for the giants) from the NASA NSSDC fact sheets, read 30 Oct 2026 (Pluto: none given, 0); values from memory of these tables, to be checked (user, 29 Oct 2026) |
+| `mars` | {"mu_km3_s2": 42828.37362, "j2": 0.00196045, "r_eq_km": 3396.2, "radius_km": 3389.5, "pole_ra_deg": 317.269202, "pole_dec_deg": 54.432516, "w0_deg": 176.049863, "rate_deg_day": 350.891982443297} | km3/s2, -, km, km, deg, deg, deg, deg/day | V | 2026-10-29 | — | The tool and its place in the project (scenario simulator) | IAU WGCCRE 2015 (Archinal et al. 2018): pole and prime meridian W = w0 + rate x days from J2000, constant terms; mean radius; GM of the planet alone (JPL sats/phys_par, read 29 Oct 2026: its moons are bodies of their own, [sim.moons]); J2 and equatorial radius (1 bar for the giants) from the NASA NSSDC fact sheets, read 30 Oct 2026 (Pluto: none given, 0); values from memory of these tables, to be checked (user, 29 Oct 2026) |
+| `jupiter` | {"mu_km3_s2": 126686531.9, "j2": 0.014736, "r_eq_km": 71492.0, "radius_km": 69911.0, "pole_ra_deg": 268.056595, "pole_dec_deg": 64.495303, "w0_deg": 284.95, "rate_deg_day": 870.536} | km3/s2, -, km, km, deg, deg, deg, deg/day | V | 2026-10-29 | — | The tool and its place in the project (scenario simulator) | IAU WGCCRE 2015 (Archinal et al. 2018): pole and prime meridian W = w0 + rate x days from J2000, constant terms; mean radius; GM of the planet alone (JPL sats/phys_par, read 29 Oct 2026: its moons are bodies of their own, [sim.moons]); J2 and equatorial radius (1 bar for the giants) from the NASA NSSDC fact sheets, read 30 Oct 2026 (Pluto: none given, 0); values from memory of these tables, to be checked (user, 29 Oct 2026) |
+| `saturn` | {"mu_km3_s2": 37931206.23, "j2": 0.016298, "r_eq_km": 60268.0, "radius_km": 58232.0, "pole_ra_deg": 40.589, "pole_dec_deg": 83.537, "w0_deg": 38.9, "rate_deg_day": 810.7939024} | km3/s2, -, km, km, deg, deg, deg, deg/day | V | 2026-10-29 | — | The tool and its place in the project (scenario simulator) | IAU WGCCRE 2015 (Archinal et al. 2018): pole and prime meridian W = w0 + rate x days from J2000, constant terms; mean radius; GM of the planet alone (JPL sats/phys_par, read 29 Oct 2026: its moons are bodies of their own, [sim.moons]); J2 and equatorial radius (1 bar for the giants) from the NASA NSSDC fact sheets, read 30 Oct 2026 (Pluto: none given, 0); values from memory of these tables, to be checked (user, 29 Oct 2026) |
+| `uranus` | {"mu_km3_s2": 5793951.3, "j2": 0.00334343, "r_eq_km": 25559.0, "radius_km": 25362.0, "pole_ra_deg": 257.311, "pole_dec_deg": -15.175, "w0_deg": 203.81, "rate_deg_day": -501.1600928} | km3/s2, -, km, km, deg, deg, deg, deg/day | V | 2026-10-29 | — | The tool and its place in the project (scenario simulator) | IAU WGCCRE 2015 (Archinal et al. 2018): pole and prime meridian W = w0 + rate x days from J2000, constant terms; mean radius; GM of the planet alone (JPL sats/phys_par, read 29 Oct 2026: its moons are bodies of their own, [sim.moons]); J2 and equatorial radius (1 bar for the giants) from the NASA NSSDC fact sheets, read 30 Oct 2026 (Pluto: none given, 0); values from memory of these tables, to be checked (user, 29 Oct 2026) |
+| `neptune` | {"mu_km3_s2": 6835099.97, "j2": 0.003411, "r_eq_km": 24764.0, "radius_km": 24622.0, "pole_ra_deg": 299.36, "pole_dec_deg": 43.46, "w0_deg": 249.978, "rate_deg_day": 541.1397757} | km3/s2, -, km, km, deg, deg, deg, deg/day | V | 2026-10-29 | — | The tool and its place in the project (scenario simulator) | IAU WGCCRE 2015 (Archinal et al. 2018): pole and prime meridian W = w0 + rate x days from J2000, constant terms; mean radius; GM of the planet alone (JPL sats/phys_par, read 29 Oct 2026: its moons are bodies of their own, [sim.moons]); J2 and equatorial radius (1 bar for the giants) from the NASA NSSDC fact sheets, read 30 Oct 2026 (Pluto: none given, 0); values from memory of these tables, to be checked (user, 29 Oct 2026) |
+| `pluto` | {"mu_km3_s2": 869.3, "j2": 0.0, "r_eq_km": 1188.0, "radius_km": 1188.3, "pole_ra_deg": 132.993, "pole_dec_deg": -6.163, "w0_deg": 302.695, "rate_deg_day": 56.3625225} | km3/s2, -, km, km, deg, deg, deg, deg/day | V | 2026-10-29 | — | The tool and its place in the project (scenario simulator) | IAU WGCCRE 2015 (Archinal et al. 2018): pole and prime meridian W = w0 + rate x days from J2000, constant terms; mean radius; GM of the planet alone (JPL sats/phys_par, read 29 Oct 2026: its moons are bodies of their own, [sim.moons]); J2 and equatorial radius (1 bar for the giants) from the NASA NSSDC fact sheets, read 30 Oct 2026 (Pluto: none given, 0); values from memory of these tables, to be checked (user, 29 Oct 2026) |
 
-Historique des changements de valeur et de statut :
+Changes of value and of status:
 
-- 2026-10-29 (`c0a0583`) `jupiter` : valeur {"mu_km3_s2": 126712764.8, "radius_km": 69911.0, "pole_ra_deg": 268.056595, "pole_dec_deg": 64.495303, "w0_deg": 284.95, "rate_deg_day": 870.536} → {"mu_km3_s2": 126686531.9, "radius_km": 69911.0, "pole_ra_deg": 268.056595, "pole_dec_deg": 64.495303, "w0_deg": 284.95, "rate_deg_day": 870.536}
-- 2026-10-29 (`c0a0583`) `mars` : valeur {"mu_km3_s2": 42828.375214, "radius_km": 3389.5, "pole_ra_deg": 317.269202, "pole_dec_deg": 54.432516, "w0_deg": 176.049863, "rate_deg_day": 350.891982443297} → {"mu_km3_s2": 42828.37362, "radius_km": 3389.5, "pole_ra_deg": 317.269202, "pole_dec_deg": 54.432516, "w0_deg": 176.049863, "rate_deg_day": 350.891982443297}
-- 2026-10-29 (`c0a0583`) `neptune` : valeur {"mu_km3_s2": 6836527.1, "radius_km": 24622.0, "pole_ra_deg": 299.36, "pole_dec_deg": 43.46, "w0_deg": 249.978, "rate_deg_day": 541.1397757} → {"mu_km3_s2": 6835099.97, "radius_km": 24622.0, "pole_ra_deg": 299.36, "pole_dec_deg": 43.46, "w0_deg": 249.978, "rate_deg_day": 541.1397757}
-- 2026-10-29 (`c0a0583`) `pluto` : valeur {"mu_km3_s2": 975.5, "radius_km": 1188.3, "pole_ra_deg": 132.993, "pole_dec_deg": -6.163, "w0_deg": 302.695, "rate_deg_day": 56.3625225} → {"mu_km3_s2": 869.3, "radius_km": 1188.3, "pole_ra_deg": 132.993, "pole_dec_deg": -6.163, "w0_deg": 302.695, "rate_deg_day": 56.3625225}
-- 2026-10-29 (`c0a0583`) `saturn` : valeur {"mu_km3_s2": 37940585.2, "radius_km": 58232.0, "pole_ra_deg": 40.589, "pole_dec_deg": 83.537, "w0_deg": 38.9, "rate_deg_day": 810.7939024} → {"mu_km3_s2": 37931206.23, "radius_km": 58232.0, "pole_ra_deg": 40.589, "pole_dec_deg": 83.537, "w0_deg": 38.9, "rate_deg_day": 810.7939024}
-- 2026-10-29 (`c0a0583`) `uranus` : valeur {"mu_km3_s2": 5794556.4, "radius_km": 25362.0, "pole_ra_deg": 257.311, "pole_dec_deg": -15.175, "w0_deg": 203.81, "rate_deg_day": -501.1600928} → {"mu_km3_s2": 5793951.3, "radius_km": 25362.0, "pole_ra_deg": 257.311, "pole_dec_deg": -15.175, "w0_deg": 203.81, "rate_deg_day": -501.1600928}
-- 2026-10-30 (`11330b9`) `jupiter` : valeur {"mu_km3_s2": 126686531.9, "radius_km": 69911.0, "pole_ra_deg": 268.056595, "pole_dec_deg": 64.495303, "w0_deg": 284.95, "rate_deg_day": 870.536} → {"mu_km3_s2": 126686531.9, "j2": 0.014736, "r_eq_km": 71492.0, "radius_km": 69911.0, "pole_ra_deg": 268.056595, "pole_dec_deg": 64.495303, "w0_deg": 284.95, "rate_deg_day": 870.536}
-- 2026-10-30 (`11330b9`) `mars` : valeur {"mu_km3_s2": 42828.37362, "radius_km": 3389.5, "pole_ra_deg": 317.269202, "pole_dec_deg": 54.432516, "w0_deg": 176.049863, "rate_deg_day": 350.891982443297} → {"mu_km3_s2": 42828.37362, "j2": 0.00196045, "r_eq_km": 3396.2, "radius_km": 3389.5, "pole_ra_deg": 317.269202, "pole_dec_deg": 54.432516, "w0_deg": 176.049863, "rate_deg_day": 350.891982443297}
-- 2026-10-30 (`11330b9`) `mercury` : valeur {"mu_km3_s2": 22031.868551, "radius_km": 2439.4, "pole_ra_deg": 281.0103, "pole_dec_deg": 61.4155, "w0_deg": 329.5988, "rate_deg_day": 6.1385108} → {"mu_km3_s2": 22031.868551, "j2": 5.03e-05, "r_eq_km": 2440.5, "radius_km": 2439.4, "pole_ra_deg": 281.0103, "pole_dec_deg": 61.4155, "w0_deg": 329.5988, "rate_deg_day": 6.1385108}
-- 2026-10-30 (`11330b9`) `neptune` : valeur {"mu_km3_s2": 6835099.97, "radius_km": 24622.0, "pole_ra_deg": 299.36, "pole_dec_deg": 43.46, "w0_deg": 249.978, "rate_deg_day": 541.1397757} → {"mu_km3_s2": 6835099.97, "j2": 0.003411, "r_eq_km": 24764.0, "radius_km": 24622.0, "pole_ra_deg": 299.36, "pole_dec_deg": 43.46, "w0_deg": 249.978, "rate_deg_day": 541.1397757}
-- 2026-10-30 (`11330b9`) `pluto` : valeur {"mu_km3_s2": 869.3, "radius_km": 1188.3, "pole_ra_deg": 132.993, "pole_dec_deg": -6.163, "w0_deg": 302.695, "rate_deg_day": 56.3625225} → {"mu_km3_s2": 869.3, "j2": 0.0, "r_eq_km": 1188.0, "radius_km": 1188.3, "pole_ra_deg": 132.993, "pole_dec_deg": -6.163, "w0_deg": 302.695, "rate_deg_day": 56.3625225}
-- 2026-10-30 (`11330b9`) `saturn` : valeur {"mu_km3_s2": 37931206.23, "radius_km": 58232.0, "pole_ra_deg": 40.589, "pole_dec_deg": 83.537, "w0_deg": 38.9, "rate_deg_day": 810.7939024} → {"mu_km3_s2": 37931206.23, "j2": 0.016298, "r_eq_km": 60268.0, "radius_km": 58232.0, "pole_ra_deg": 40.589, "pole_dec_deg": 83.537, "w0_deg": 38.9, "rate_deg_day": 810.7939024}
-- 2026-10-30 (`11330b9`) `uranus` : valeur {"mu_km3_s2": 5793951.3, "radius_km": 25362.0, "pole_ra_deg": 257.311, "pole_dec_deg": -15.175, "w0_deg": 203.81, "rate_deg_day": -501.1600928} → {"mu_km3_s2": 5793951.3, "j2": 0.00334343, "r_eq_km": 25559.0, "radius_km": 25362.0, "pole_ra_deg": 257.311, "pole_dec_deg": -15.175, "w0_deg": 203.81, "rate_deg_day": -501.1600928}
-- 2026-10-30 (`11330b9`) `venus` : valeur {"mu_km3_s2": 324858.592, "radius_km": 6051.8, "pole_ra_deg": 272.76, "pole_dec_deg": 67.16, "w0_deg": 160.2, "rate_deg_day": -1.4813688} → {"mu_km3_s2": 324858.592, "j2": 4.458e-06, "r_eq_km": 6051.8, "radius_km": 6051.8, "pole_ra_deg": 272.76, "pole_dec_deg": 67.16, "w0_deg": 160.2, "rate_deg_day": -1.4813688}
+- 2026-10-29 (`c0a0583`) `jupiter`: value {"mu_km3_s2": 126712764.8, "radius_km": 69911.0, "pole_ra_deg": 268.056595, "pole_dec_deg": 64.495303, "w0_deg": 284.95, "rate_deg_day": 870.536} → {"mu_km3_s2": 126686531.9, "radius_km": 69911.0, "pole_ra_deg": 268.056595, "pole_dec_deg": 64.495303, "w0_deg": 284.95, "rate_deg_day": 870.536}
+- 2026-10-29 (`c0a0583`) `mars`: value {"mu_km3_s2": 42828.375214, "radius_km": 3389.5, "pole_ra_deg": 317.269202, "pole_dec_deg": 54.432516, "w0_deg": 176.049863, "rate_deg_day": 350.891982443297} → {"mu_km3_s2": 42828.37362, "radius_km": 3389.5, "pole_ra_deg": 317.269202, "pole_dec_deg": 54.432516, "w0_deg": 176.049863, "rate_deg_day": 350.891982443297}
+- 2026-10-29 (`c0a0583`) `neptune`: value {"mu_km3_s2": 6836527.1, "radius_km": 24622.0, "pole_ra_deg": 299.36, "pole_dec_deg": 43.46, "w0_deg": 249.978, "rate_deg_day": 541.1397757} → {"mu_km3_s2": 6835099.97, "radius_km": 24622.0, "pole_ra_deg": 299.36, "pole_dec_deg": 43.46, "w0_deg": 249.978, "rate_deg_day": 541.1397757}
+- 2026-10-29 (`c0a0583`) `pluto`: value {"mu_km3_s2": 975.5, "radius_km": 1188.3, "pole_ra_deg": 132.993, "pole_dec_deg": -6.163, "w0_deg": 302.695, "rate_deg_day": 56.3625225} → {"mu_km3_s2": 869.3, "radius_km": 1188.3, "pole_ra_deg": 132.993, "pole_dec_deg": -6.163, "w0_deg": 302.695, "rate_deg_day": 56.3625225}
+- 2026-10-29 (`c0a0583`) `saturn`: value {"mu_km3_s2": 37940585.2, "radius_km": 58232.0, "pole_ra_deg": 40.589, "pole_dec_deg": 83.537, "w0_deg": 38.9, "rate_deg_day": 810.7939024} → {"mu_km3_s2": 37931206.23, "radius_km": 58232.0, "pole_ra_deg": 40.589, "pole_dec_deg": 83.537, "w0_deg": 38.9, "rate_deg_day": 810.7939024}
+- 2026-10-29 (`c0a0583`) `uranus`: value {"mu_km3_s2": 5794556.4, "radius_km": 25362.0, "pole_ra_deg": 257.311, "pole_dec_deg": -15.175, "w0_deg": 203.81, "rate_deg_day": -501.1600928} → {"mu_km3_s2": 5793951.3, "radius_km": 25362.0, "pole_ra_deg": 257.311, "pole_dec_deg": -15.175, "w0_deg": 203.81, "rate_deg_day": -501.1600928}
+- 2026-10-30 (`11330b9`) `jupiter`: value {"mu_km3_s2": 126686531.9, "radius_km": 69911.0, "pole_ra_deg": 268.056595, "pole_dec_deg": 64.495303, "w0_deg": 284.95, "rate_deg_day": 870.536} → {"mu_km3_s2": 126686531.9, "j2": 0.014736, "r_eq_km": 71492.0, "radius_km": 69911.0, "pole_ra_deg": 268.056595, "pole_dec_deg": 64.495303, "w0_deg": 284.95, "rate_deg_day": 870.536}
+- 2026-10-30 (`11330b9`) `mars`: value {"mu_km3_s2": 42828.37362, "radius_km": 3389.5, "pole_ra_deg": 317.269202, "pole_dec_deg": 54.432516, "w0_deg": 176.049863, "rate_deg_day": 350.891982443297} → {"mu_km3_s2": 42828.37362, "j2": 0.00196045, "r_eq_km": 3396.2, "radius_km": 3389.5, "pole_ra_deg": 317.269202, "pole_dec_deg": 54.432516, "w0_deg": 176.049863, "rate_deg_day": 350.891982443297}
+- 2026-10-30 (`11330b9`) `mercury`: value {"mu_km3_s2": 22031.868551, "radius_km": 2439.4, "pole_ra_deg": 281.0103, "pole_dec_deg": 61.4155, "w0_deg": 329.5988, "rate_deg_day": 6.1385108} → {"mu_km3_s2": 22031.868551, "j2": 5.03e-05, "r_eq_km": 2440.5, "radius_km": 2439.4, "pole_ra_deg": 281.0103, "pole_dec_deg": 61.4155, "w0_deg": 329.5988, "rate_deg_day": 6.1385108}
+- 2026-10-30 (`11330b9`) `neptune`: value {"mu_km3_s2": 6835099.97, "radius_km": 24622.0, "pole_ra_deg": 299.36, "pole_dec_deg": 43.46, "w0_deg": 249.978, "rate_deg_day": 541.1397757} → {"mu_km3_s2": 6835099.97, "j2": 0.003411, "r_eq_km": 24764.0, "radius_km": 24622.0, "pole_ra_deg": 299.36, "pole_dec_deg": 43.46, "w0_deg": 249.978, "rate_deg_day": 541.1397757}
+- 2026-10-30 (`11330b9`) `pluto`: value {"mu_km3_s2": 869.3, "radius_km": 1188.3, "pole_ra_deg": 132.993, "pole_dec_deg": -6.163, "w0_deg": 302.695, "rate_deg_day": 56.3625225} → {"mu_km3_s2": 869.3, "j2": 0.0, "r_eq_km": 1188.0, "radius_km": 1188.3, "pole_ra_deg": 132.993, "pole_dec_deg": -6.163, "w0_deg": 302.695, "rate_deg_day": 56.3625225}
+- 2026-10-30 (`11330b9`) `saturn`: value {"mu_km3_s2": 37931206.23, "radius_km": 58232.0, "pole_ra_deg": 40.589, "pole_dec_deg": 83.537, "w0_deg": 38.9, "rate_deg_day": 810.7939024} → {"mu_km3_s2": 37931206.23, "j2": 0.016298, "r_eq_km": 60268.0, "radius_km": 58232.0, "pole_ra_deg": 40.589, "pole_dec_deg": 83.537, "w0_deg": 38.9, "rate_deg_day": 810.7939024}
+- 2026-10-30 (`11330b9`) `uranus`: value {"mu_km3_s2": 5793951.3, "radius_km": 25362.0, "pole_ra_deg": 257.311, "pole_dec_deg": -15.175, "w0_deg": 203.81, "rate_deg_day": -501.1600928} → {"mu_km3_s2": 5793951.3, "j2": 0.00334343, "r_eq_km": 25559.0, "radius_km": 25362.0, "pole_ra_deg": 257.311, "pole_dec_deg": -15.175, "w0_deg": 203.81, "rate_deg_day": -501.1600928}
+- 2026-10-30 (`11330b9`) `venus`: value {"mu_km3_s2": 324858.592, "radius_km": 6051.8, "pole_ra_deg": 272.76, "pole_dec_deg": 67.16, "w0_deg": 160.2, "rate_deg_day": -1.4813688} → {"mu_km3_s2": 324858.592, "j2": 4.458e-06, "r_eq_km": 6051.8, "radius_km": 6051.8, "pole_ra_deg": 272.76, "pole_dec_deg": 67.16, "w0_deg": 160.2, "rate_deg_day": -1.4813688}
 
 ## `[sim.moons]`
 
-| Paramètre | Valeur | Unité | Statut | Date | Lu par | Doc | Source |
+| Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `phobos` | {"planet": "mars", "frame": "laplace", "epoch_d": 0.0, "a_km": 9375.0, "e": 0.015, "w_deg": 216.3, "m_deg": 189.7, "i_deg": 1.1, "node_deg": 169.2, "period_d": 0.318910154, "p_apsis_y": 1.1, "p_node_y": 2.3, "pole_ra_deg": 317.7, "pole_dec_deg": 52.9, "mu_km3_s2": 0.0007087, "radius_km": 11.08} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | — | period from the IAU synchronous rotation rate 1128.844585 deg/day (WGCCRE 2015; the table gives 0.3187 d, too few digits for 2050); JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
-| `deimos` | {"planet": "mars", "frame": "laplace", "epoch_d": 0.0, "a_km": 23457.0, "e": 0.0, "w_deg": 0.0, "m_deg": 205.0, "i_deg": 1.8, "node_deg": 54.3, "period_d": 1.262440753, "p_apsis_y": 0.0, "p_node_y": 56.2, "pole_ra_deg": 316.6, "pole_dec_deg": 53.5, "mu_km3_s2": 9.62e-05, "radius_km": 6.2} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | — | period from the IAU synchronous rotation rate 285.161897 deg/day (WGCCRE 2015; the table gives 1.2625 d, too few digits for 2050); JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
-| `io` | {"planet": "jupiter", "frame": "laplace", "epoch_d": 0.0, "a_km": 421800.0, "e": 0.004, "w_deg": 49.1, "m_deg": 330.9, "i_deg": 0.0, "node_deg": 0.0, "period_d": 1.762732, "p_apsis_y": 1.333, "p_node_y": 0.0, "pole_ra_deg": 268.1, "pole_dec_deg": 64.5, "mu_km3_s2": 5959.91547, "radius_km": 1821.49} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | — | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
-| `europa` | {"planet": "jupiter", "frame": "laplace", "epoch_d": 0.0, "a_km": 671100.0, "e": 0.009, "w_deg": 45.0, "m_deg": 345.4, "i_deg": 0.5, "node_deg": 184.0, "period_d": 3.525463, "p_apsis_y": 1.394, "p_node_y": 30.202, "pole_ra_deg": 268.1, "pole_dec_deg": 64.5, "mu_km3_s2": 3202.7121, "radius_km": 1560.8} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | — | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
-| `ganymede` | {"planet": "jupiter", "frame": "laplace", "epoch_d": 0.0, "a_km": 1070400.0, "e": 0.001, "w_deg": 198.3, "m_deg": 324.8, "i_deg": 0.2, "node_deg": 58.5, "period_d": 7.155588, "p_apsis_y": 68.301, "p_node_y": 137.812, "pole_ra_deg": 268.2, "pole_dec_deg": 64.6, "mu_km3_s2": 9887.83275, "radius_km": 2631.2} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | — | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
-| `callisto` | {"planet": "jupiter", "frame": "laplace", "epoch_d": 0.0, "a_km": 1882700.0, "e": 0.007, "w_deg": 43.8, "m_deg": 87.4, "i_deg": 0.3, "node_deg": 309.1, "period_d": 16.69044, "p_apsis_y": 277.921, "p_node_y": 577.264, "pole_ra_deg": 268.7, "pole_dec_deg": 64.8, "mu_km3_s2": 7179.2834, "radius_km": 2410.3} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | — | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
-| `amalthea` | {"planet": "jupiter", "frame": "laplace", "epoch_d": 0.0, "a_km": 181400.0, "e": 0.003, "w_deg": 180.1, "m_deg": 310.6, "i_deg": 0.4, "node_deg": 282.9, "period_d": 0.499918, "p_apsis_y": 0.196, "p_node_y": 0.393, "pole_ra_deg": 268.1, "pole_dec_deg": 64.5, "mu_km3_s2": 0.16456, "radius_km": 83.5} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | — | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
-| `thebe` | {"planet": "jupiter", "frame": "laplace", "epoch_d": 0.0, "a_km": 221900.0, "e": 0.018, "w_deg": 26.6, "m_deg": 182.1, "i_deg": 1.1, "node_deg": 340.4, "period_d": 0.676105, "p_apsis_y": 0.398, "p_node_y": 0.797, "pole_ra_deg": 268.1, "pole_dec_deg": 64.5, "mu_km3_s2": 0.03015, "radius_km": 49.3} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | — | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
-| `himalia` | {"planet": "jupiter", "frame": "ecliptic", "epoch_d": 0.0, "a_km": 11439000.0, "e": 0.16, "w_deg": 321.1, "m_deg": 78.3, "i_deg": 28.4, "node_deg": 64.2, "period_d": 249.909, "p_apsis_y": 187.4, "p_node_y": 297.1, "mu_km3_s2": 0.15155, "radius_km": 85.0} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | — | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
-| `metis` | {"planet": "jupiter", "frame": "laplace", "epoch_d": 0.0, "a_km": 128000.0, "e": 0.0, "w_deg": 0.0, "m_deg": 166.0, "i_deg": 0.0, "node_deg": 0.0, "period_d": 0.294779, "p_apsis_y": 0.0, "p_node_y": 0.0, "pole_ra_deg": 268.1, "pole_dec_deg": 64.5, "mu_km3_s2": 0.0025, "radius_km": 21.5} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | — | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
-| `mimas` | {"planet": "saturn", "frame": "laplace", "epoch_d": 0.0, "a_km": 186000.0, "e": 0.02, "w_deg": 160.4, "m_deg": 275.3, "i_deg": 1.6, "node_deg": 66.2, "period_d": 0.942422, "p_apsis_y": 0.493, "p_node_y": 0.986, "pole_ra_deg": 40.6, "pole_dec_deg": 83.5, "mu_km3_s2": 2.50349, "radius_km": 198.2} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | — | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
-| `enceladus` | {"planet": "saturn", "frame": "laplace", "epoch_d": 0.0, "a_km": 238400.0, "e": 0.005, "w_deg": 119.5, "m_deg": 57.0, "i_deg": 0.0, "node_deg": 0.0, "period_d": 1.370218, "p_apsis_y": 2.916, "p_node_y": 0.0, "pole_ra_deg": 40.6, "pole_dec_deg": 83.5, "mu_km3_s2": 7.21037, "radius_km": 252.1} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | — | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
-| `tethys` | {"planet": "saturn", "frame": "laplace", "epoch_d": 0.0, "a_km": 295000.0, "e": 0.001, "w_deg": 335.3, "m_deg": 0.0, "i_deg": 1.1, "node_deg": 273.0, "period_d": 1.887802, "p_apsis_y": 0.005, "p_node_y": 4.982, "pole_ra_deg": 40.6, "pole_dec_deg": 83.5, "mu_km3_s2": 41.21353, "radius_km": 531.1} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | — | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
-| `dione` | {"planet": "saturn", "frame": "laplace", "epoch_d": 0.0, "a_km": 377700.0, "e": 0.002, "w_deg": 116.0, "m_deg": 212.0, "i_deg": 0.0, "node_deg": 0.0, "period_d": 2.736916, "p_apsis_y": 11.698, "p_node_y": 0.0, "pole_ra_deg": 40.6, "pole_dec_deg": 83.5, "mu_km3_s2": 73.11607, "radius_km": 561.4} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | — | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
-| `rhea` | {"planet": "saturn", "frame": "laplace", "epoch_d": 0.0, "a_km": 527200.0, "e": 0.001, "w_deg": 44.3, "m_deg": 31.5, "i_deg": 0.3, "node_deg": 133.7, "period_d": 4.517503, "p_apsis_y": 33.939, "p_node_y": 35.775, "pole_ra_deg": 40.6, "pole_dec_deg": 83.5, "mu_km3_s2": 153.94175, "radius_km": 763.5} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | — | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
-| `titan` | {"planet": "saturn", "frame": "laplace", "epoch_d": 0.0, "a_km": 1221900.0, "e": 0.029, "w_deg": 78.3, "m_deg": 11.7, "i_deg": 0.3, "node_deg": 78.6, "period_d": 15.945448, "p_apsis_y": 346.68, "p_node_y": 687.37, "pole_ra_deg": 36.4, "pole_dec_deg": 84.0, "mu_km3_s2": 8978.1371, "radius_km": 2574.76} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | — | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
-| `hyperion` | {"planet": "saturn", "frame": "laplace", "epoch_d": 0.0, "a_km": 1481500.0, "e": 0.105, "w_deg": 214.0, "m_deg": 122.9, "i_deg": 0.6, "node_deg": 87.1, "period_d": 21.276658, "p_apsis_y": 20.843, "p_node_y": 257.625, "pole_ra_deg": 40.2, "pole_dec_deg": 83.6, "mu_km3_s2": 0.37049, "radius_km": 135.0} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | — | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
-| `iapetus` | {"planet": "saturn", "frame": "laplace", "epoch_d": 0.0, "a_km": 3561700.0, "e": 0.028, "w_deg": 254.5, "m_deg": 74.8, "i_deg": 7.6, "node_deg": 86.5, "period_d": 79.331002, "p_apsis_y": 1662.9, "p_node_y": 3130.302, "pole_ra_deg": 288.7, "pole_dec_deg": 78.9, "mu_km3_s2": 120.51511, "radius_km": 734.3} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | — | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
-| `phoebe` | {"planet": "saturn", "frame": "laplace", "epoch_d": 0.0, "a_km": 12929400.0, "e": 0.164, "w_deg": 240.3, "m_deg": 308.0, "i_deg": 175.2, "node_deg": 192.7, "period_d": 550.30391, "p_apsis_y": 468.321, "p_node_y": 741.483, "pole_ra_deg": 276.0, "pole_dec_deg": 67.5, "mu_km3_s2": 0.55479, "radius_km": 106.5} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | — | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
-| `janus` | {"planet": "saturn", "frame": "laplace", "epoch_d": 0.0, "a_km": 151500.0, "e": 0.007, "w_deg": 11.1, "m_deg": 111.7, "i_deg": 0.2, "node_deg": 159.9, "period_d": 0.697353, "p_apsis_y": 0.24, "p_node_y": 0.482, "pole_ra_deg": 40.6, "pole_dec_deg": 83.5, "mu_km3_s2": 0.12662, "radius_km": 89.2} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | — | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
-| `epimetheus` | {"planet": "saturn", "frame": "laplace", "epoch_d": 0.0, "a_km": 151400.0, "e": 0.02, "w_deg": 96.3, "m_deg": 197.2, "i_deg": 0.3, "node_deg": 189.8, "period_d": 0.697012, "p_apsis_y": 0.24, "p_node_y": 0.482, "pole_ra_deg": 40.6, "pole_dec_deg": 83.5, "mu_km3_s2": 0.03514, "radius_km": 58.2} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | — | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
-| `prometheus` | {"planet": "saturn", "frame": "laplace", "epoch_d": 0.0, "a_km": 139400.0, "e": 0.002, "w_deg": 341.9, "m_deg": 135.4, "i_deg": 0.0, "node_deg": 0.0, "period_d": 0.615878, "p_apsis_y": 0.357, "p_node_y": 0.0, "pole_ra_deg": 40.6, "pole_dec_deg": 83.5, "mu_km3_s2": 0.01071, "radius_km": 43.1} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | — | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
-| `pandora` | {"planet": "saturn", "frame": "laplace", "epoch_d": 0.0, "a_km": 141700.0, "e": 0.004, "w_deg": 217.9, "m_deg": 123.9, "i_deg": 0.0, "node_deg": 0.0, "period_d": 0.631369, "p_apsis_y": 0.379, "p_node_y": 0.0, "pole_ra_deg": 40.6, "pole_dec_deg": 83.5, "mu_km3_s2": 0.00926, "radius_km": 40.6} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | — | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
-| `helene` | {"planet": "saturn", "frame": "laplace", "epoch_d": 0.0, "a_km": 377600.0, "e": 0.007, "w_deg": 194.3, "m_deg": -64.5, "i_deg": 0.2, "node_deg": 260.8, "period_d": 2.736916, "p_apsis_y": 5.825, "p_node_y": 11.707, "pole_ra_deg": 40.6, "pole_dec_deg": 83.5, "mu_km3_s2": 0.00048, "radius_km": 18.0} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | — | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
-| `atlas` | {"planet": "saturn", "frame": "laplace", "epoch_d": 0.0, "a_km": 137700.0, "e": 0.001, "w_deg": 82.3, "m_deg": 289.1, "i_deg": 0.0, "node_deg": 0.0, "period_d": 0.604602, "p_apsis_y": 0.342, "p_node_y": 0.0, "pole_ra_deg": 40.6, "pole_dec_deg": 83.5, "mu_km3_s2": 0.00037, "radius_km": 15.1} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | — | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
-| `ariel` | {"planet": "uranus", "frame": "equatorial", "epoch_d": 0.0, "a_km": 190929.0, "e": 0.001, "w_deg": 9.6, "m_deg": 193.5, "i_deg": 0.0, "node_deg": 0.0, "period_d": 2.520379, "p_apsis_y": 28.901, "p_node_y": 0.0, "mu_km3_s2": 83.5, "radius_km": 578.9} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | — | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
-| `umbriel` | {"planet": "uranus", "frame": "equatorial", "epoch_d": 0.0, "a_km": 265986.0, "e": 0.004, "w_deg": 183.4, "m_deg": 253.0, "i_deg": 0.1, "node_deg": 174.8, "period_d": 4.144177, "p_apsis_y": 64.126, "p_node_y": 129.945, "mu_km3_s2": 85.1, "radius_km": 584.7} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | — | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
-| `titania` | {"planet": "uranus", "frame": "equatorial", "epoch_d": 0.0, "a_km": 436298.0, "e": 0.002, "w_deg": 184.0, "m_deg": 68.1, "i_deg": 0.1, "node_deg": 29.5, "period_d": 8.705869, "p_apsis_y": 579.928, "p_node_y": 1644.649, "mu_km3_s2": 226.9, "radius_km": 788.9} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | — | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
-| `oberon` | {"planet": "uranus", "frame": "equatorial", "epoch_d": 0.0, "a_km": 583511.0, "e": 0.002, "w_deg": 132.2, "m_deg": 143.6, "i_deg": 0.1, "node_deg": 76.8, "period_d": 13.463237, "p_apsis_y": 158.604, "p_node_y": 192.798, "mu_km3_s2": 205.3, "radius_km": 761.4} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | — | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
-| `miranda` | {"planet": "uranus", "frame": "equatorial", "epoch_d": 0.0, "a_km": 129846.0, "e": 0.001, "w_deg": 154.8, "m_deg": 73.0, "i_deg": 4.4, "node_deg": 100.9, "period_d": 1.413479, "p_apsis_y": 8.939, "p_node_y": 17.787, "mu_km3_s2": 4.3, "radius_km": 235.8} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | — | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
-| `triton` | {"planet": "neptune", "frame": "equatorial", "epoch_d": 0.0, "a_km": 354800.0, "e": 0.0, "w_deg": 0.0, "m_deg": 63.0, "i_deg": 157.3, "node_deg": 177.7, "period_d": 5.876854078, "p_apsis_y": 675.2, "p_node_y": 299.4, "mu_km3_s2": 1428.49546, "radius_km": 1352.6} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | — | period from the IAU synchronous rotation rate 61.2572637 deg/day (WGCCRE 2015; the table gives 5.8792 d, too few digits for 2050); JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
-| `nereid` | {"planet": "neptune", "frame": "ecliptic", "epoch_d": 7304.5, "a_km": 5513900.0, "e": 0.751, "w_deg": 296.8, "m_deg": 318.5, "i_deg": 5.1, "node_deg": 319.5, "period_d": 360.133039, "p_apsis_y": 7990.433, "p_node_y": 9426.334, "mu_km3_s2": 1.7, "radius_km": 170.0} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-30 | — | — | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026); mu_km3_s2 is an ESTIMATE, no measured mass: radius 170 km, density 1.0 to 1.5 g/cm3, the middle of 1.4 to 2.1 km3/s2 (user, 2026-10-30) |
-| `galatea` | {"planet": "neptune", "frame": "equatorial", "epoch_d": 0.0, "a_km": 62000.0, "e": 0.001, "w_deg": 113.9, "m_deg": 12.0, "i_deg": 0.0, "node_deg": 0.0, "period_d": 0.4292, "p_apsis_y": 1.4, "p_node_y": 299.4, "mu_km3_s2": 0.1899, "radius_km": 79.0} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | — | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
-| `larissa` | {"planet": "neptune", "frame": "equatorial", "epoch_d": 0.0, "a_km": 73600.0, "e": 0.001, "w_deg": 222.0, "m_deg": 215.1, "i_deg": 0.2, "node_deg": 317.4, "period_d": 0.5549, "p_apsis_y": 1.3, "p_node_y": 2.5, "mu_km3_s2": 0.25484, "radius_km": 96.0} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | — | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
-| `proteus` | {"planet": "neptune", "frame": "equatorial", "epoch_d": 0.0, "a_km": 117700.0, "e": 0.001, "w_deg": 357.2, "m_deg": 297.4, "i_deg": 0.6, "node_deg": 355.5, "period_d": 1.1229, "p_apsis_y": 6.5, "p_node_y": 13.1, "mu_km3_s2": 2.58342, "radius_km": 208.0} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | — | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
-| `despina` | {"planet": "neptune", "frame": "equatorial", "epoch_d": 0.0, "a_km": 52600.0, "e": 0.001, "w_deg": 182.1, "m_deg": 354.1, "i_deg": 0.0, "node_deg": 0.0, "period_d": 0.3347, "p_apsis_y": 0.8, "p_node_y": 299.4, "mu_km3_s2": 0.11673, "radius_km": 74.0} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | — | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
-| `thalassa` | {"planet": "neptune", "frame": "equatorial", "epoch_d": 0.0, "a_km": 50100.0, "e": 0.001, "w_deg": 223.6, "m_deg": 3.0, "i_deg": 0.2, "node_deg": 124.7, "period_d": 0.3118, "p_apsis_y": 0.3, "p_node_y": 0.7, "mu_km3_s2": 0.02359, "radius_km": 40.0} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | — | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
-| `naiad` | {"planet": "neptune", "frame": "equatorial", "epoch_d": 0.0, "a_km": 48300.0, "e": 0.001, "w_deg": 144.5, "m_deg": 6.1, "i_deg": 4.7, "node_deg": 38.7, "period_d": 0.2951, "p_apsis_y": 0.3, "p_node_y": 0.6, "mu_km3_s2": 0.00853, "radius_km": 29.0} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | — | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
-| `charon` | {"planet": "pluto", "frame": "equatorial", "epoch_d": 0.0, "a_km": 19600.0, "e": 0.0, "w_deg": 0.0, "m_deg": 304.1, "i_deg": 0.0, "node_deg": 0.0, "period_d": 6.387222, "p_apsis_y": 0.0, "p_node_y": 0.0, "mu_km3_s2": 106.1, "radius_km": 606.0} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | — | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
-| `nix` | {"planet": "pluto", "frame": "equatorial", "epoch_d": 0.0, "a_km": 49300.0, "e": 0.015, "w_deg": 31.4, "m_deg": 338.2, "i_deg": 0.0, "node_deg": 0.0, "period_d": 24.85, "p_apsis_y": 0.0, "p_node_y": 0.0, "mu_km3_s2": 0.0015, "radius_km": 18.0} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | — | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
-| `hydra` | {"planet": "pluto", "frame": "equatorial", "epoch_d": 0.0, "a_km": 65200.0, "e": 0.009, "w_deg": 139.3, "m_deg": 335.0, "i_deg": 0.3, "node_deg": 114.3, "period_d": 38.2, "p_apsis_y": 0.0, "p_node_y": 14.0, "mu_km3_s2": 0.002, "radius_km": 18.5} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | — | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
+| `phobos` | {"planet": "mars", "frame": "laplace", "epoch_d": 0.0, "a_km": 9375.0, "e": 0.015, "w_deg": 216.3, "m_deg": 189.7, "i_deg": 1.1, "node_deg": 169.2, "period_d": 0.318910154, "p_apsis_y": 1.1, "p_node_y": 2.3, "pole_ra_deg": 317.7, "pole_dec_deg": 52.9, "mu_km3_s2": 0.0007087, "radius_km": 11.08} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | The tool and its place in the project (scenario simulator) | period from the IAU synchronous rotation rate 1128.844585 deg/day (WGCCRE 2015; the table gives 0.3187 d, too few digits for 2050); JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
+| `deimos` | {"planet": "mars", "frame": "laplace", "epoch_d": 0.0, "a_km": 23457.0, "e": 0.0, "w_deg": 0.0, "m_deg": 205.0, "i_deg": 1.8, "node_deg": 54.3, "period_d": 1.262440753, "p_apsis_y": 0.0, "p_node_y": 56.2, "pole_ra_deg": 316.6, "pole_dec_deg": 53.5, "mu_km3_s2": 9.62e-05, "radius_km": 6.2} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | The tool and its place in the project (scenario simulator) | period from the IAU synchronous rotation rate 285.161897 deg/day (WGCCRE 2015; the table gives 1.2625 d, too few digits for 2050); JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
+| `io` | {"planet": "jupiter", "frame": "laplace", "epoch_d": 0.0, "a_km": 421800.0, "e": 0.004, "w_deg": 49.1, "m_deg": 330.9, "i_deg": 0.0, "node_deg": 0.0, "period_d": 1.762732, "p_apsis_y": 1.333, "p_node_y": 0.0, "pole_ra_deg": 268.1, "pole_dec_deg": 64.5, "mu_km3_s2": 5959.91547, "radius_km": 1821.49} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | The tool and its place in the project (scenario simulator) | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
+| `europa` | {"planet": "jupiter", "frame": "laplace", "epoch_d": 0.0, "a_km": 671100.0, "e": 0.009, "w_deg": 45.0, "m_deg": 345.4, "i_deg": 0.5, "node_deg": 184.0, "period_d": 3.525463, "p_apsis_y": 1.394, "p_node_y": 30.202, "pole_ra_deg": 268.1, "pole_dec_deg": 64.5, "mu_km3_s2": 3202.7121, "radius_km": 1560.8} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | The tool and its place in the project (scenario simulator) | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
+| `ganymede` | {"planet": "jupiter", "frame": "laplace", "epoch_d": 0.0, "a_km": 1070400.0, "e": 0.001, "w_deg": 198.3, "m_deg": 324.8, "i_deg": 0.2, "node_deg": 58.5, "period_d": 7.155588, "p_apsis_y": 68.301, "p_node_y": 137.812, "pole_ra_deg": 268.2, "pole_dec_deg": 64.6, "mu_km3_s2": 9887.83275, "radius_km": 2631.2} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | The tool and its place in the project (scenario simulator) | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
+| `callisto` | {"planet": "jupiter", "frame": "laplace", "epoch_d": 0.0, "a_km": 1882700.0, "e": 0.007, "w_deg": 43.8, "m_deg": 87.4, "i_deg": 0.3, "node_deg": 309.1, "period_d": 16.69044, "p_apsis_y": 277.921, "p_node_y": 577.264, "pole_ra_deg": 268.7, "pole_dec_deg": 64.8, "mu_km3_s2": 7179.2834, "radius_km": 2410.3} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | The tool and its place in the project (scenario simulator) | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
+| `amalthea` | {"planet": "jupiter", "frame": "laplace", "epoch_d": 0.0, "a_km": 181400.0, "e": 0.003, "w_deg": 180.1, "m_deg": 310.6, "i_deg": 0.4, "node_deg": 282.9, "period_d": 0.499918, "p_apsis_y": 0.196, "p_node_y": 0.393, "pole_ra_deg": 268.1, "pole_dec_deg": 64.5, "mu_km3_s2": 0.16456, "radius_km": 83.5} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | The tool and its place in the project (scenario simulator) | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
+| `thebe` | {"planet": "jupiter", "frame": "laplace", "epoch_d": 0.0, "a_km": 221900.0, "e": 0.018, "w_deg": 26.6, "m_deg": 182.1, "i_deg": 1.1, "node_deg": 340.4, "period_d": 0.676105, "p_apsis_y": 0.398, "p_node_y": 0.797, "pole_ra_deg": 268.1, "pole_dec_deg": 64.5, "mu_km3_s2": 0.03015, "radius_km": 49.3} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | The tool and its place in the project (scenario simulator) | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
+| `himalia` | {"planet": "jupiter", "frame": "ecliptic", "epoch_d": 0.0, "a_km": 11439000.0, "e": 0.16, "w_deg": 321.1, "m_deg": 78.3, "i_deg": 28.4, "node_deg": 64.2, "period_d": 249.909, "p_apsis_y": 187.4, "p_node_y": 297.1, "mu_km3_s2": 0.15155, "radius_km": 85.0} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | The tool and its place in the project (scenario simulator) | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
+| `metis` | {"planet": "jupiter", "frame": "laplace", "epoch_d": 0.0, "a_km": 128000.0, "e": 0.0, "w_deg": 0.0, "m_deg": 166.0, "i_deg": 0.0, "node_deg": 0.0, "period_d": 0.294779, "p_apsis_y": 0.0, "p_node_y": 0.0, "pole_ra_deg": 268.1, "pole_dec_deg": 64.5, "mu_km3_s2": 0.0025, "radius_km": 21.5} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | The tool and its place in the project (scenario simulator) | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
+| `mimas` | {"planet": "saturn", "frame": "laplace", "epoch_d": 0.0, "a_km": 186000.0, "e": 0.02, "w_deg": 160.4, "m_deg": 275.3, "i_deg": 1.6, "node_deg": 66.2, "period_d": 0.942422, "p_apsis_y": 0.493, "p_node_y": 0.986, "pole_ra_deg": 40.6, "pole_dec_deg": 83.5, "mu_km3_s2": 2.50349, "radius_km": 198.2} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | The tool and its place in the project (scenario simulator) | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
+| `enceladus` | {"planet": "saturn", "frame": "laplace", "epoch_d": 0.0, "a_km": 238400.0, "e": 0.005, "w_deg": 119.5, "m_deg": 57.0, "i_deg": 0.0, "node_deg": 0.0, "period_d": 1.370218, "p_apsis_y": 2.916, "p_node_y": 0.0, "pole_ra_deg": 40.6, "pole_dec_deg": 83.5, "mu_km3_s2": 7.21037, "radius_km": 252.1} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | The tool and its place in the project (scenario simulator) | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
+| `tethys` | {"planet": "saturn", "frame": "laplace", "epoch_d": 0.0, "a_km": 295000.0, "e": 0.001, "w_deg": 335.3, "m_deg": 0.0, "i_deg": 1.1, "node_deg": 273.0, "period_d": 1.887802, "p_apsis_y": 0.005, "p_node_y": 4.982, "pole_ra_deg": 40.6, "pole_dec_deg": 83.5, "mu_km3_s2": 41.21353, "radius_km": 531.1} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | The tool and its place in the project (scenario simulator) | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
+| `dione` | {"planet": "saturn", "frame": "laplace", "epoch_d": 0.0, "a_km": 377700.0, "e": 0.002, "w_deg": 116.0, "m_deg": 212.0, "i_deg": 0.0, "node_deg": 0.0, "period_d": 2.736916, "p_apsis_y": 11.698, "p_node_y": 0.0, "pole_ra_deg": 40.6, "pole_dec_deg": 83.5, "mu_km3_s2": 73.11607, "radius_km": 561.4} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | The tool and its place in the project (scenario simulator) | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
+| `rhea` | {"planet": "saturn", "frame": "laplace", "epoch_d": 0.0, "a_km": 527200.0, "e": 0.001, "w_deg": 44.3, "m_deg": 31.5, "i_deg": 0.3, "node_deg": 133.7, "period_d": 4.517503, "p_apsis_y": 33.939, "p_node_y": 35.775, "pole_ra_deg": 40.6, "pole_dec_deg": 83.5, "mu_km3_s2": 153.94175, "radius_km": 763.5} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | The tool and its place in the project (scenario simulator) | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
+| `titan` | {"planet": "saturn", "frame": "laplace", "epoch_d": 0.0, "a_km": 1221900.0, "e": 0.029, "w_deg": 78.3, "m_deg": 11.7, "i_deg": 0.3, "node_deg": 78.6, "period_d": 15.945448, "p_apsis_y": 346.68, "p_node_y": 687.37, "pole_ra_deg": 36.4, "pole_dec_deg": 84.0, "mu_km3_s2": 8978.1371, "radius_km": 2574.76} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | The tool and its place in the project (scenario simulator) | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
+| `hyperion` | {"planet": "saturn", "frame": "laplace", "epoch_d": 0.0, "a_km": 1481500.0, "e": 0.105, "w_deg": 214.0, "m_deg": 122.9, "i_deg": 0.6, "node_deg": 87.1, "period_d": 21.276658, "p_apsis_y": 20.843, "p_node_y": 257.625, "pole_ra_deg": 40.2, "pole_dec_deg": 83.6, "mu_km3_s2": 0.37049, "radius_km": 135.0} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | The tool and its place in the project (scenario simulator) | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
+| `iapetus` | {"planet": "saturn", "frame": "laplace", "epoch_d": 0.0, "a_km": 3561700.0, "e": 0.028, "w_deg": 254.5, "m_deg": 74.8, "i_deg": 7.6, "node_deg": 86.5, "period_d": 79.331002, "p_apsis_y": 1662.9, "p_node_y": 3130.302, "pole_ra_deg": 288.7, "pole_dec_deg": 78.9, "mu_km3_s2": 120.51511, "radius_km": 734.3} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | The tool and its place in the project (scenario simulator) | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
+| `phoebe` | {"planet": "saturn", "frame": "laplace", "epoch_d": 0.0, "a_km": 12929400.0, "e": 0.164, "w_deg": 240.3, "m_deg": 308.0, "i_deg": 175.2, "node_deg": 192.7, "period_d": 550.30391, "p_apsis_y": 468.321, "p_node_y": 741.483, "pole_ra_deg": 276.0, "pole_dec_deg": 67.5, "mu_km3_s2": 0.55479, "radius_km": 106.5} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | The tool and its place in the project (scenario simulator) | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
+| `janus` | {"planet": "saturn", "frame": "laplace", "epoch_d": 0.0, "a_km": 151500.0, "e": 0.007, "w_deg": 11.1, "m_deg": 111.7, "i_deg": 0.2, "node_deg": 159.9, "period_d": 0.697353, "p_apsis_y": 0.24, "p_node_y": 0.482, "pole_ra_deg": 40.6, "pole_dec_deg": 83.5, "mu_km3_s2": 0.12662, "radius_km": 89.2} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | The tool and its place in the project (scenario simulator) | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
+| `epimetheus` | {"planet": "saturn", "frame": "laplace", "epoch_d": 0.0, "a_km": 151400.0, "e": 0.02, "w_deg": 96.3, "m_deg": 197.2, "i_deg": 0.3, "node_deg": 189.8, "period_d": 0.697012, "p_apsis_y": 0.24, "p_node_y": 0.482, "pole_ra_deg": 40.6, "pole_dec_deg": 83.5, "mu_km3_s2": 0.03514, "radius_km": 58.2} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | The tool and its place in the project (scenario simulator) | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
+| `prometheus` | {"planet": "saturn", "frame": "laplace", "epoch_d": 0.0, "a_km": 139400.0, "e": 0.002, "w_deg": 341.9, "m_deg": 135.4, "i_deg": 0.0, "node_deg": 0.0, "period_d": 0.615878, "p_apsis_y": 0.357, "p_node_y": 0.0, "pole_ra_deg": 40.6, "pole_dec_deg": 83.5, "mu_km3_s2": 0.01071, "radius_km": 43.1} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | The tool and its place in the project (scenario simulator) | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
+| `pandora` | {"planet": "saturn", "frame": "laplace", "epoch_d": 0.0, "a_km": 141700.0, "e": 0.004, "w_deg": 217.9, "m_deg": 123.9, "i_deg": 0.0, "node_deg": 0.0, "period_d": 0.631369, "p_apsis_y": 0.379, "p_node_y": 0.0, "pole_ra_deg": 40.6, "pole_dec_deg": 83.5, "mu_km3_s2": 0.00926, "radius_km": 40.6} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | The tool and its place in the project (scenario simulator) | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
+| `helene` | {"planet": "saturn", "frame": "laplace", "epoch_d": 0.0, "a_km": 377600.0, "e": 0.007, "w_deg": 194.3, "m_deg": -64.5, "i_deg": 0.2, "node_deg": 260.8, "period_d": 2.736916, "p_apsis_y": 5.825, "p_node_y": 11.707, "pole_ra_deg": 40.6, "pole_dec_deg": 83.5, "mu_km3_s2": 0.00048, "radius_km": 18.0} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | The tool and its place in the project (scenario simulator) | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
+| `atlas` | {"planet": "saturn", "frame": "laplace", "epoch_d": 0.0, "a_km": 137700.0, "e": 0.001, "w_deg": 82.3, "m_deg": 289.1, "i_deg": 0.0, "node_deg": 0.0, "period_d": 0.604602, "p_apsis_y": 0.342, "p_node_y": 0.0, "pole_ra_deg": 40.6, "pole_dec_deg": 83.5, "mu_km3_s2": 0.00037, "radius_km": 15.1} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | The tool and its place in the project (scenario simulator) | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
+| `ariel` | {"planet": "uranus", "frame": "equatorial", "epoch_d": 0.0, "a_km": 190929.0, "e": 0.001, "w_deg": 9.6, "m_deg": 193.5, "i_deg": 0.0, "node_deg": 0.0, "period_d": 2.520379, "p_apsis_y": 28.901, "p_node_y": 0.0, "mu_km3_s2": 83.5, "radius_km": 578.9} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | The tool and its place in the project (scenario simulator) | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
+| `umbriel` | {"planet": "uranus", "frame": "equatorial", "epoch_d": 0.0, "a_km": 265986.0, "e": 0.004, "w_deg": 183.4, "m_deg": 253.0, "i_deg": 0.1, "node_deg": 174.8, "period_d": 4.144177, "p_apsis_y": 64.126, "p_node_y": 129.945, "mu_km3_s2": 85.1, "radius_km": 584.7} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | The tool and its place in the project (scenario simulator) | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
+| `titania` | {"planet": "uranus", "frame": "equatorial", "epoch_d": 0.0, "a_km": 436298.0, "e": 0.002, "w_deg": 184.0, "m_deg": 68.1, "i_deg": 0.1, "node_deg": 29.5, "period_d": 8.705869, "p_apsis_y": 579.928, "p_node_y": 1644.649, "mu_km3_s2": 226.9, "radius_km": 788.9} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | The tool and its place in the project (scenario simulator) | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
+| `oberon` | {"planet": "uranus", "frame": "equatorial", "epoch_d": 0.0, "a_km": 583511.0, "e": 0.002, "w_deg": 132.2, "m_deg": 143.6, "i_deg": 0.1, "node_deg": 76.8, "period_d": 13.463237, "p_apsis_y": 158.604, "p_node_y": 192.798, "mu_km3_s2": 205.3, "radius_km": 761.4} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | The tool and its place in the project (scenario simulator) | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
+| `miranda` | {"planet": "uranus", "frame": "equatorial", "epoch_d": 0.0, "a_km": 129846.0, "e": 0.001, "w_deg": 154.8, "m_deg": 73.0, "i_deg": 4.4, "node_deg": 100.9, "period_d": 1.413479, "p_apsis_y": 8.939, "p_node_y": 17.787, "mu_km3_s2": 4.3, "radius_km": 235.8} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | The tool and its place in the project (scenario simulator) | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
+| `triton` | {"planet": "neptune", "frame": "equatorial", "epoch_d": 0.0, "a_km": 354800.0, "e": 0.0, "w_deg": 0.0, "m_deg": 63.0, "i_deg": 157.3, "node_deg": 177.7, "period_d": 5.876854078, "p_apsis_y": 675.2, "p_node_y": 299.4, "mu_km3_s2": 1428.49546, "radius_km": 1352.6} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | The tool and its place in the project (scenario simulator) | period from the IAU synchronous rotation rate 61.2572637 deg/day (WGCCRE 2015; the table gives 5.8792 d, too few digits for 2050); JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
+| `nereid` | {"planet": "neptune", "frame": "ecliptic", "epoch_d": 7304.5, "a_km": 5513900.0, "e": 0.751, "w_deg": 296.8, "m_deg": 318.5, "i_deg": 5.1, "node_deg": 319.5, "period_d": 360.133039, "p_apsis_y": 7990.433, "p_node_y": 9426.334, "mu_km3_s2": 1.7, "radius_km": 170.0} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-30 | — | The tool and its place in the project (scenario simulator) | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026); mu_km3_s2 is an ESTIMATE, no measured mass: radius 170 km, density 1.0 to 1.5 g/cm3, the middle of 1.4 to 2.1 km3/s2 (user, 2026-10-30) |
+| `galatea` | {"planet": "neptune", "frame": "equatorial", "epoch_d": 0.0, "a_km": 62000.0, "e": 0.001, "w_deg": 113.9, "m_deg": 12.0, "i_deg": 0.0, "node_deg": 0.0, "period_d": 0.4292, "p_apsis_y": 1.4, "p_node_y": 299.4, "mu_km3_s2": 0.1899, "radius_km": 79.0} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | The tool and its place in the project (scenario simulator) | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
+| `larissa` | {"planet": "neptune", "frame": "equatorial", "epoch_d": 0.0, "a_km": 73600.0, "e": 0.001, "w_deg": 222.0, "m_deg": 215.1, "i_deg": 0.2, "node_deg": 317.4, "period_d": 0.5549, "p_apsis_y": 1.3, "p_node_y": 2.5, "mu_km3_s2": 0.25484, "radius_km": 96.0} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | The tool and its place in the project (scenario simulator) | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
+| `proteus` | {"planet": "neptune", "frame": "equatorial", "epoch_d": 0.0, "a_km": 117700.0, "e": 0.001, "w_deg": 357.2, "m_deg": 297.4, "i_deg": 0.6, "node_deg": 355.5, "period_d": 1.1229, "p_apsis_y": 6.5, "p_node_y": 13.1, "mu_km3_s2": 2.58342, "radius_km": 208.0} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | The tool and its place in the project (scenario simulator) | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
+| `despina` | {"planet": "neptune", "frame": "equatorial", "epoch_d": 0.0, "a_km": 52600.0, "e": 0.001, "w_deg": 182.1, "m_deg": 354.1, "i_deg": 0.0, "node_deg": 0.0, "period_d": 0.3347, "p_apsis_y": 0.8, "p_node_y": 299.4, "mu_km3_s2": 0.11673, "radius_km": 74.0} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | The tool and its place in the project (scenario simulator) | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
+| `thalassa` | {"planet": "neptune", "frame": "equatorial", "epoch_d": 0.0, "a_km": 50100.0, "e": 0.001, "w_deg": 223.6, "m_deg": 3.0, "i_deg": 0.2, "node_deg": 124.7, "period_d": 0.3118, "p_apsis_y": 0.3, "p_node_y": 0.7, "mu_km3_s2": 0.02359, "radius_km": 40.0} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | The tool and its place in the project (scenario simulator) | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
+| `naiad` | {"planet": "neptune", "frame": "equatorial", "epoch_d": 0.0, "a_km": 48300.0, "e": 0.001, "w_deg": 144.5, "m_deg": 6.1, "i_deg": 4.7, "node_deg": 38.7, "period_d": 0.2951, "p_apsis_y": 0.3, "p_node_y": 0.6, "mu_km3_s2": 0.00853, "radius_km": 29.0} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | The tool and its place in the project (scenario simulator) | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
+| `charon` | {"planet": "pluto", "frame": "equatorial", "epoch_d": 0.0, "a_km": 19600.0, "e": 0.0, "w_deg": 0.0, "m_deg": 304.1, "i_deg": 0.0, "node_deg": 0.0, "period_d": 6.387222, "p_apsis_y": 0.0, "p_node_y": 0.0, "mu_km3_s2": 106.1, "radius_km": 606.0} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | The tool and its place in the project (scenario simulator) | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
+| `nix` | {"planet": "pluto", "frame": "equatorial", "epoch_d": 0.0, "a_km": 49300.0, "e": 0.015, "w_deg": 31.4, "m_deg": 338.2, "i_deg": 0.0, "node_deg": 0.0, "period_d": 24.85, "p_apsis_y": 0.0, "p_node_y": 0.0, "mu_km3_s2": 0.0015, "radius_km": 18.0} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | The tool and its place in the project (scenario simulator) | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
+| `hydra` | {"planet": "pluto", "frame": "equatorial", "epoch_d": 0.0, "a_km": 65200.0, "e": 0.009, "w_deg": 139.3, "m_deg": 335.0, "i_deg": 0.3, "node_deg": 114.3, "period_d": 38.2, "p_apsis_y": 0.0, "p_node_y": 14.0, "mu_km3_s2": 0.002, "radius_km": 18.5} | -, -, days from J2000 TDB, km, -, deg, deg, deg, deg, days, years, years, deg, deg, km3/s2, km | V | 2026-10-29 | — | The tool and its place in the project (scenario simulator) | JPL SSD planetary satellite mean elements (ssd.jpl.nasa.gov/sats/elem) and physical parameters (/sats/phys_par), read 29 Oct 2026; mean elements of a precessing ellipse, not an ephemeris: shape and orientation right, the phase drifts with the period's few digits (user, 29 Oct 2026) |
 
-Historique des changements de valeur et de statut :
+Changes of value and of status:
 
-- 2026-11-08 (`5f96453`) `nereid` : valeur {"planet": "neptune", "frame": "ecliptic", "epoch_d": 7304.5, "a_km": 5513900.0, "e": 0.751, "w_deg": 296.8, "m_deg": 318.5, "i_deg": 5.1, "node_deg": 319.5, "period_d": 360.133039, "p_apsis_y": 7990.433, "p_node_y": 9426.334, "mu_km3_s2": 0.0, "radius_km": 170.0} → {"planet": "neptune", "frame": "ecliptic", "epoch_d": 7304.5, "a_km": 5513900.0, "e": 0.751, "w_deg": 296.8, "m_deg": 318.5, "i_deg": 5.1, "node_deg": 319.5, "period_d": 360.133039, "p_apsis_y": 7990.433, "p_node_y": 9426.334, "mu_km3_s2": 1.7, "radius_km": 170.0}
+- 2026-11-08 (`5f96453`) `nereid`: value {"planet": "neptune", "frame": "ecliptic", "epoch_d": 7304.5, "a_km": 5513900.0, "e": 0.751, "w_deg": 296.8, "m_deg": 318.5, "i_deg": 5.1, "node_deg": 319.5, "period_d": 360.133039, "p_apsis_y": 7990.433, "p_node_y": 9426.334, "mu_km3_s2": 0.0, "radius_km": 170.0} → {"planet": "neptune", "frame": "ecliptic", "epoch_d": 7304.5, "a_km": 5513900.0, "e": 0.751, "w_deg": 296.8, "m_deg": 318.5, "i_deg": 5.1, "node_deg": 319.5, "period_d": 360.133039, "p_apsis_y": 7990.433, "p_node_y": 9426.334, "mu_km3_s2": 1.7, "radius_km": 170.0}
 
-## Annexe : réglages de l'outil
+## Annex: settings of the tool
 
-| Réglage | Valeur | Unité |
+| Setting | Value | Unit |
 |---|---|---|
 | `tool.cli.refresh_s` | 120 |  |
 | `tool.cli.frequency_ghz` | 2.8 |  |

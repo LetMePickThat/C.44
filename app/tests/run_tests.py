@@ -366,7 +366,7 @@ def full_pass() -> int:
     if complete:
         g = subprocess.run([py, os.path.join("tools", "gen_param_trace.py")], cwd=ROOT, capture_output=True, text=True,
                            env={k: v for k, v in os.environ.items() if k != "RADAR_PARAM_TRACE"})
-        lines = [ln for ln in (g.stdout or "").splitlines() if ln.startswith("traçabilité")]
+        lines = [ln for ln in (g.stdout or "").splitlines() if ln.startswith("traceability")]
         print(f"[N3] {lines[-1] if lines and g.returncode == 0 else 'traceability: generation FAILED: ' + (g.stderr or '')[-300:]}"
               f" (Documentation/Tracabilite_des_parametres.md)")
     else:
