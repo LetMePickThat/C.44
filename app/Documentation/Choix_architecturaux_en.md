@@ -376,7 +376,175 @@ the former section 10.3 of this journal are kept here with their disposition, fo
 
 ## 8. History of the decisions
 
-<!-- TRANSLATION CURSOR: next part to translate is §11 of Choix_architecturaux.md ("Historique des décisions"), from
-its first line (line 1322 of the French file on 29 November 2026) onward, in order. Each chunk is appended here, the
-cursor moved after it, and committed. -->
+### Step 0.1: single parameter file (commit cc14375)
+- All the constants were moved into `radar_system.toml` without a change of value. The names of the module constants
+  were kept (model V6.0.13).
+- The ε window of the mission became an argument instead of rewriting module constants.
+- Choices: TOML, a single monolithic file, a separate `[tool.*]` block, entries with value, unit, status, source and
+  date.
+
+### Step 0.2: test bench (commit 1fb4bc7)
+- Two families of tests, a relative tolerance of 1e-9, an impact report, `pytest` in `requirements-dev.txt`.
+- Missions restored from the git history, as **test missions**.
+
+### Step 0.3: review of every value (commits c5c2400 and e2ebb90)
+A review in ten batches, plus the settings of the tool. Main decisions:
+- Aperture derived from the build-up of the TRSAs; `eta_ohmic` raised to 1.0; `hpbw_factor` removed from the file.
+- Scan reduced to the projection cos θ (exponent and loss law removed); radius of the sector computed.
+- Power locked; the 8 MW can be shared among the faces (steps 4.1 and 5.2).
+- Migration locked; multibeam at status "?".
+- Coherence: t₀ and p without a source; clock jitter removed; provisional ceiling of 149 ms.
+- Estimation: k_f and k_r at 0.6 (bound × 1.13).
+- Band edge as a fraction of the band.
+- T_sys in S and Ku derived from the receive chain, with the medians (154.3 K and 238.7 K).
+- Ku losses detailed item by item, on the model of the S items.
+- TRM power at the PA output, TX_chain detailed by component.
+- Digital true time delay in S and Ku; S bi_max set at 200 MHz.
+- Ku `eta_illum_tx` raised to 1.0; roles at status D.
+- S/Ku bias as an absolute angle of 1.1 mrad; latency rule removed; ship validated.
+
+### Step 1.1: real pattern of the antenna (20 October 2026)
+| Question | User's decision |
+|---|---|
+| Q1, reference of the angle accuracy | **(a)** Cramér-Rao bound computed on the geometry, times a margin; margin of **1.13**. |
+| Q2, receive sidelobes | Options **−25, −30 and −35 dB**, set **per volume** in the mission preparation, **−25 dB by default**, one setting per volume for S and Ku. |
+| Q2 bis | Circular Taylor law n̄ = 5 fitted numerically; `eta_illum_rx` derived. |
+| Q3, search lattice | **Option C**: transmit lattice on the real beam and a cluster of receive beams at a spacing of **0.5 HPBW_RX**. |
+| Q4, computation | NumPy only, computed at load time, with a cache tied to the parameters. |
+| Q5, scan | Circular beam in (u, v), widened as 1/cos θ in the scan plane; the least favourable axis kept for tracking. |
+| Q6, Ku aperture | Shared, status V. |
+| Q7, frequency of the computation | Once per band; the factor in λ/D does not depend on the frequency. |
+
+Finding of the exploration: the η = 0.88 entered before gave only **−24 dB** of sidelobes on the octagon; a parabolic
+weighting gives η = 0.83, not 0.88.
+
+Effect on the test missions (test values only):
+- pointings −26.8 %;
+- range of WF-LRS −2.58 %: 7 099 → 6 916 km on ST at 2.8 GHz;
+- S search energy about −18 %;
+- Ku time −8 to −40 %, because there are fewer false alarms to confirm.
+
+The detail is in `tests/snapshots/JOURNAL.md`.
+
+### Step 1.2: active mismatch, grating lobes, far sidelobes, polarisation (20 October 2026)
+| Question | User's decision |
+|---|---|
+| Q1, mismatch model | **(a)** Current sheet with a WAIM matched at θm, plus a grating-lobe term. |
+| Q2, matching angle | **45° in S and Ku.** |
+| Q3, width of the grating-lobe term | **g₀ = 0.02.** |
+| Q4, direction of the margin | **(a)** Worst azimuth. |
+| Q5, scan limits | **(a)** Locked; margin and loss displayed; alert beyond **3 dB per pass**. |
+| Q6, application | In transmission **and** in reception, separate from the band-edge derating. |
+| Q7, transmit polarisation | **Linear along e_v** (status D). Recall at step 3.3 that switching e_u / e_v is an option. |
+| Q8, loss with the dual-polarisation receiver | **(a)** 0.5 dB kept as a provisional value for the recombination until step 1.5. |
+| Q9, polarisation purity | Modelled, as an output only. |
+| Q10, sidelobes | Computed over the whole visible region, with an alert when an option is not held. |
+
+Findings of the step: with a 2 mm gap the real mean pitch (52.4 mm in S) reduced the grating-lobe margin to 0.35 % at
+2.9 GHz and 75°, and the gap lobes of the TRSAs (−16.6 dB in Ku) prevented the receive options from being held at large
+scan angles.
+
+**Resulting decision:** gap brought down to **0.5 mm**, the compromise judged most acceptable (S: every option over the
+whole sector; Ku: −25 dB everywhere). Every derived quantity followed: total area 13.2964 m², envelope 4.1675 m,
+pointings −1.1 %, ranges unchanged.
+
+Effect on the test missions (test values only):
+- range of WF-LRS −1.48 % on boresight and −6.25 % at 70° (6 916 → 6 813 km on ST on boresight);
+- energy per face +0.2 to +9.5 %, S time 0 to +19 %, Ku time −6 to +61 %;
+- then, with the 0.5 mm gap: pointings −1.1 %, energy per face 0 to −4.9 %, ranges unchanged.
+
+### Step 1.3: TRMs and transmit chain (20 October 2026)
+| Question | User's decision |
+|---|---|
+| Technology | **GaN on diamond, micro-channel cooling** (description of V5.6.0); credible but optimistic values for 2050-2060. |
+| Q1, budget | **Electrical**: every look costs E_RF / PAE; the face has P_elec × CHAIN_EFF. |
+| Q2, PAE law | **(b)** η_sat × τ/(τ + t_edge) × [1 − a (d − d_ref)], d = τ/PRI, d_ref = 0.10, capped at η_sat. |
+| Q2 bis, decrease with the duty cycle | a = **0.05 in S, 0.08 in Ku**. |
+| Q3, saturated PAE | **0.80 in S, 0.65 in Ku.** |
+| Q4, edge time | **0.2 µs in S, 0.1 µs in Ku.** |
+| Q5, largest duty cycle | **0.65** in both bands, "even if it is not used". |
+| Q6, longest pulse | **(a)** The buffer alone: 2.0 ms in S, 2.08 ms in Ku. Blind range referred to 2.1. |
+| Q7, buffer | **Fraction 0.2; 25 J in S, 1.2 J in Ku** (the user's proposal, for very long pulses in very long range search). |
+| Q8, recharge during a train and supply of the TRMs | **Option A**: the whole subject moves to step 4.1, with the bus, the storage and the sharing of the 8 MW. |
+| Q9, dissipation | Computed as an output (per TRM, per face, per m²). |
+| Q10, PAE against back-off | Referred to step 3.1. |
+
+Rule of method set during this step: everything about one subject is treated in one place, and a dependent value is
+set after those it depends on.
+
+Effect on the test missions (test values only):
+- range of WF-LRS +1.12 % (6 813 → 6 890 km on ST), through the lower droop of the buffer (0.24 → 0.04 dB);
+- electrical energy per face −5 to −26 %, S time −20 to +66 %, Ku time −48 to +80 %;
+- the 2 ms pulse is kept by several long-range sectors.
+
+### Step 1.4: the band (20 October 2026)
+| Question | User's decision |
+|---|---|
+| A1, edge law | **(a)** Raised cosine, core band in GHz for each band. (The former `rf_layer_s` table of RADARv5, an old S band of 3.0 to 3.75 GHz, is discarded: RADARv5 is obsolete.) |
+| A2, values | **S: 2.74 to 2.86 GHz, 0.5 dB; Ku: 13.7 to 14.3 GHz, 0.5 dB.** |
+| A3, sense of the loss | **(a)** Total round-trip loss. |
+| A4, frequency of evaluation | **Averaged over the occupied spectrum.** |
+| B1, occupation of the spectrum | **(a)** Strict rule: the signal must fit in the usable band. |
+| C1, S instantaneous bandwidth | **200 MHz confirmed (V).** |
+| D1, true time delay | **Explicit entry**, digital per TRM (V). |
+| E1, 70° limit | **(a)** Kept. |
+| Principle | The values remain adjustable (for instance a wider band if the TRMs progress): the code must absorb it. Everything follows from the file, the loader checks the consistency, and a test widens the S band to 2.6-3.0 GHz through the file alone. |
+
+Effect on the test missions (test values only):
+- the optimiser keeps 2.8 GHz (core band, no edge loss): energy per face 0 to −1.5 %, S time −2.0 to +0.5 %, Ku time 0
+  to −7 %;
+- the sector A3_HIBAND of `mission_redundancy_demo`, which forces 2.9 GHz (the upper edge), no longer has a playable
+  waveform: it is kept as it is and exercises that case.
+
+### Step 1.5: the receiver (21 October 2026)
+
+Framing questions:
+
+| Question | User's decision |
+|---|---|
+| Q1, phase noise of the oscillator | **Everything moves to 2.2**, with the coherence. |
+| Q2, position of the bodies | The radar simulator will be part of a **global scenario simulator**, which will give it the position of every object; the radar works in the **ship frame** and does not compute where the objects are. Nothing is taken from the prototype (`RADARv5/SIMULATOR/10-BLEEDING EDGE`, a proof of concept a year behind on the RF). |
+| Q2a, brightness temperatures | (c) A table per type and per band in the file, which the scenario may override. |
+| Q2b, galactic background | (a) Galactic frame given by the scenario (pole and centre), profile in latitude and longitude; a constant worst case without a frame. |
+| Q3, T_sys of a sector | No fixed exclusion cone: pointings **blinded** beyond a threshold of rise; budget at the **(1 − `short_tol`) quantile** of the other pointings (the rule of the single worst point would have imposed the fringe of the Sun, nearly 10 dB, on the whole sector). |
+| Q4, S harmonic in the Ku band | A complete isolation matrix, with the harmonic. |
+| Values | "Take the optimistic values every time": the optimistic end of each range, also for subject B already validated. |
+
+Variables (all validated):
+
+| Topic | Decision |
+|---|---|
+| A1 cold sky | S 3.2 K, Ku 2.8 K. |
+| A2 galactic background | 0.5 / 2 / 8 K at 2.8 GHz, σ_b 3°, σ_l 30°, index 2.5. |
+| A3 brightness temperatures | Table of `[sky.tb_k]`. |
+| A4 pattern for the noise | Element in cos θ, nothing toward the back; random errors not modelled. The main lobe is the real pattern averaged in azimuth (more exact than the Gaussian lobe proposed, pointed out to the user). |
+| A5 blinding, evaluation | 10 dB; step 0.5 HPBW_TX; worst point (quantile); the same rule in Ku. |
+| A6 ship structure | The thermal noise of the structure is treated at step 2.5 with the masking. |
+| B1 digitisation | Baseband I/Q, fs = 1.25 × instantaneous bandwidth. |
+| B2 converter | 13 bits, +10 dBm; derived noise figure (20 dB; the value of 8 dB announced during the questions was an error, see §7 n). |
+| B3 clipping margin | 3 dB. |
+| B4 compression | LNA +10 / +5 dBm (S / Ku), chain after the LNA +15 dBm. |
+| B5 limiter | 50 / 25 ns. |
+| B6 gain | Fixed; an attenuator to evaluate at 3.3; minimum unsaturated range per sector, alert of the tracking brackets. |
+| C isolation | Couplings 90 / 120 dB between faces, −30 dB inside a TRSA, harmonic −45 dBc, filter 80 dB, rejections 80 / 80 dB, margins 6 / 6 dB. |
+| C interface mode | **Synchronisation** for now; active cancellation to be reviewed at step 4.3. Before deciding, the user asked how multi-face radars do it (SPY-1: one common transmitter, one face at a time; SPY-6 and Sea Fire 500: nothing public), the costs of active cancellation and a rough estimate of the cost of synchronisation. |
+| E1 recombination of the channels | GLRT on the unknown polarisation, computed loss. |
+| E2 tracking | 0.05 dB. |
+| E3-E4 | `pol_loss_dual_db` removed, `pol_loss_single_db` kept; imbalance of the channels for 3.3; Faraday rotation with no cost in detection; diversity at 2.4; number of converters for 4.4. |
+
+Effect on the test missions (test values only):
+- cold T_sys S 154.3 → 144.5 K, Ku 238.7 → 230.8 K; polarisation loss from 0.5 dB to 0.06 dB on WF-LRS: ranges of
+  WF-LRS +4.28 % (ST 6 890 → 7 185 km);
+- missions without a galactic frame: worst-case galactic background (+7.5 K in S, budget T_sys 152.1 K); ranges +0.1
+  to +2.4 %, energy per face −0.6 to −1.1 %, S time 0 to −11 %, Ku time 0 to −9 %; a waveform of CONE_D1-D4 moves from
+  coherent to noncoherent (the GLRT loss is lower in noncoherent integration);
+- new test mission `mission_sky_demo.json` (Sun, Moon, limb of the Earth, galactic frame): about 1 % of the pointings
+  of the SUN sector blinded and budget T_sys +4.7 dB (the fringe of the Sun exceeds 1 % of a small sector), EARTH
+  +2.5 dB, MOON +0.3 dB;
+- every test mission: rules for the scheduler (synchronisation per band; the 75 MHz S signal at 2.8 GHz puts its
+  harmonic on the 14.0 GHz Ku channel).
+
+<!-- TRANSLATION CURSOR: next part to translate is §11 of Choix_architecturaux.md from the heading "### Étape 2.1 :
+formes d'onde paramétriques (21 octobre 2026)" (line 1476 of the French file on 29 November 2026) onward, in order.
+Each chunk is appended here, the cursor moved after it, and committed. -->
 
