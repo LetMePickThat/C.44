@@ -1,6 +1,6 @@
 ---
 name: just-need-allocation
-description: "Confirmation/tracking at just need: new_targets_per_rr / n_targets = peak to absorb, never reserved (user rule 12 Nov 2026, coded V6.44.0, not tested)"
+description: "Confirmation/tracking at just need: new_targets_per_rr / n_targets = peak to absorb, never reserved (user rule 12 Nov 2026, coded V6.44.0, tested in every N3 since)"
 metadata:
   node_type: memory
   type: project

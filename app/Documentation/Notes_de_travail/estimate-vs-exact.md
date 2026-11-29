@@ -1,6 +1,6 @@
 ---
 name: estimate-vs-exact
-description: "Fast estimate OK vs exact run NOK on MOONTEST_VELOCITY t=0 s (memory bandwidth 119-149 %): comparison started 12 Nov 2026, exact run cancelled by the user, to resume"
+description: "Fast estimate vs exact run on MOONTEST_VELOCITY t=0 s: DONE 12 Nov 2026 (exact runs on the main PC, V6.45.0 estimate -12/+6 % per face); memory bandwidth then raised 50 -> 200 TB/s (13 Nov); history of the comparison"
 metadata:
   node_type: memory
   type: project
