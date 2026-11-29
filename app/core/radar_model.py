@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # ============================================================
-# Radar Performance Model - V6.50.0
+# Radar Performance Model - V6.51.0
 #
 # Port of V5.4.0 to the current space AESA (4 faces, S-band surveillance +
 # Ku-band confirmation/tracking, fully digital TRM architecture).
@@ -9,6 +9,13 @@
 # Tags used in comments:  [V] locked by user | [D] derived / proposed, to confirm
 #                         [?] known conflict between sources, to settle
 # Every value, with its tag and source, lives in radar_system.toml (repository root).
+#
+# Changes V6.50.0 -> V6.51.0 (user, 14 November 2026, step 5.7 A3a): the cooling pumps derived from the flow
+#   - P_pumps = dp x Q / eta, Q = heat / (rho cp rise) the flow that keeps the coolant rise: a share of the heat
+#     dp / (eta rho cp rise) = 0.31 % with thermal.pump_dp_bar 0.5 bar and thermal.pump_eff 0.8 (D, optimistic ends), in
+#     place of power.pump_frac 0.02 (removed): ~1.1 kW less always-on per face at 66 kW of mean heat; no radio effect.
+#   - step 5.7 also: A1 degraded modes and A2 TRM failures moved to V7 (user); A3b calibration drift to phase 6.4 (the
+#     face temperature history is the real-time simulator's); A3c expansion of the TRSA gap: see Choix_architecturaux.
 #
 # Changes V6.49.0 -> V6.50.0 (user, 13 November 2026, step 5.5, renvoi of step 3.3, Q1-Q5): tracks of the fast estimate
 #   - the instant profile (core/cost_profile, format 5) keeps the track brackets that its exact budget
@@ -815,7 +822,7 @@ except ImportError:            # run as a script: python core/radar_model.py
     import detection
     from params import P
 
-MODEL_VERSION = "6.50.0"
+MODEL_VERSION = "6.51.0"
 
 # =============================================================================
 # PARAMETERS -- all values come from radar_system.toml (core/params.py): edit them there, not here.
@@ -846,7 +853,6 @@ FACE_FEEDER_MAX_MW: float = P.get("power.face_feeder_max_mw")      # step 4.1 (A
 FACE_STORE_J: float = P.get("power.face_store_mj") * 1e6            # step 4.1 (D)
 FACE_STORE_MAX_W: float = P.get("power.face_store_max_mw") * 1e6
 STORE_DOD: float = P.get("power.store_dod")
-PUMP_FRAC: float = P.get("power.pump_frac")
 ADC_W: float = P.get("power.adc_w")                              # step 4.1 (B), read at import
 DBF_CONTROL_W: float = 1e3 * (P.get("power.dbf_kw") + P.get("power.control_kw"))
 
@@ -1292,6 +1298,50 @@ for _k, _v in (("coolant_cp_kj_kgk", TH_CP), ("coolant_h_w_m2k", TH_H), ("coolan
         raise ValueError(f"{P.path}: thermal.{_k} must be > 0")
 if TJ_MAX_C <= TH_INLET_C + TH_RISE:
     raise ValueError(f"{P.path}: thermal.tj_max_c must be above the coolant outlet temperature")
+# step 5.7 A3a (user, 14 November 2026): the pumps derived from the flow, P = dp x Q / eta with Q = heat / (rho cp rise)
+# (the flow that keeps the coolant rise at the heat of the instant): a share of the heat, dp / (eta rho cp rise)
+TH_PUMP_DP_PA = P.get(_TH + "pump_dp_bar") * 1e5
+TH_PUMP_EFF = P.get(_TH + "pump_eff")
+if TH_PUMP_DP_PA < 0 or not 0.0 < TH_PUMP_EFF <= 1.0:
+    raise ValueError(f"{P.path}: thermal.pump_dp_bar >= 0 and 0 < thermal.pump_eff <= 1")
+PUMP_FRAC: float = TH_PUMP_DP_PA / (TH_PUMP_EFF * TH_RHO * 1e3 * TH_CP * TH_RISE)   # W of pumps per W of heat
+
+# step 5.7 A3c (user, 14 November 2026): the TRSA gap over the design temperature envelope of the cold plate, from the
+# coolant inlet (a face at rest) to the inlet + the largest plate-to-fluid difference (the hottest plate); the
+# temperature is the design envelope, not a state (the model has no temperature history: phase 6.4)
+GAP_TRSA_CTE = P.get("aperture.trsa_cte_ppm_k") * 1e-6
+GAP_BACKPLANE_CTE = P.get("aperture.backplane_cte_ppm_k") * 1e-6
+GAP_ASSEMBLY_C = P.get("aperture.gap_assembly_c")
+GAP_MAX_M = P.get("aperture.trsa_gap_max_m")
+if GAP_MAX_M < TRSA_GAP_M:
+    raise ValueError(f"{P.path}: aperture.trsa_gap_max_m must be >= aperture.trsa_gap_m")
+
+
+def gap_expansion() -> Dict[str, float]:
+    """The gap between adjacent TRSAs at the coldest and the hottest plate of the design envelope: the backplane pitch
+    (TRSA side + gap) grows with the backplane, the TRSA with its own expansion."""
+    pitch = TRSA_SIDE_M + TRSA_GAP_M
+    out = {}
+    for name, t_c in (("cold", TH_INLET_C), ("hot", TH_INLET_C + TH_DT_MAX)):
+        dt = t_c - GAP_ASSEMBLY_C
+        out[name + "_c"] = t_c
+        out[name + "_m"] = TRSA_GAP_M + (GAP_BACKPLANE_CTE * pitch - GAP_TRSA_CTE * TRSA_SIDE_M) * dt
+    return out
+
+
+def gap_alerts() -> List[str]:
+    """Alerts of the gap check (A3c): the TRSAs touching, or a gap above the one the gap lobes were checked for."""
+    g = gap_expansion()
+    alerts = []
+    for name in ("cold", "hot"):
+        gm = g[name + "_m"]
+        if gm <= 0.0:
+            alerts.append(f"TRSA gap closed at {g[name + '_c']:g} C ({1e3 * gm:.3f} mm): the TRSAs touch "
+                          f"(aperture.trsa_cte_ppm_k / backplane_cte_ppm_k; step 5.7 A3c)")
+        elif gm > GAP_MAX_M:
+            alerts.append(f"TRSA gap {1e3 * gm:.3f} mm at {g[name + '_c']:g} C, above the "
+                          f"{1e3 * GAP_MAX_M:g} mm the gap lobes were checked for (step 5.7 A3c)")
+    return alerts
 
 
 def face_cooling() -> Dict[str, float]:

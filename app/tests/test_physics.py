@@ -4098,3 +4098,16 @@ def test_clutter_by_blocks_is_the_same_sum(monkeypatch):
             blocks = env.clutter_over_signal(s, k, d, "S", 2.8, -25.0, r_km, 50.0, 500.0, sub)
             monkeypatch.setattr(env, "CLUTTER_BLOCK_ELEMS", 10 ** 12)
             assert np.array_equal(one, blocks)
+
+
+def test_trsa_gap_over_the_design_envelope(monkeypatch):
+    """5.7 A3c (user, 14 November 2026): the TRSA gap from the coolant inlet to the hottest plate; matched materials
+    keep it near 0.5 mm (no alert); TRSAs expanding much more than their backplane close it (alert: they touch); a
+    backplane expanding much more opens it beyond the gap the lobes were checked for (alert)."""
+    g = rm.gap_expansion()
+    assert g["cold_m"] == pytest.approx(rm.TRSA_GAP_M) and 0.0 < g["hot_m"] < rm.TRSA_GAP_M and rm.gap_alerts() == []
+    monkeypatch.setattr(rm, "GAP_TRSA_CTE", 400e-6)
+    assert any("touch" in a for a in rm.gap_alerts())
+    monkeypatch.setattr(rm, "GAP_TRSA_CTE", 0.0)
+    monkeypatch.setattr(rm, "GAP_BACKPLANE_CTE", 50e-6)
+    assert any("gap lobes" in a for a in rm.gap_alerts())

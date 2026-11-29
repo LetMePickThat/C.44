@@ -2630,6 +2630,7 @@ def run(mission: dict, progress_cb=None, cancel_cb=None, workers: Optional[int] 
     Monte-Carlo verification (core/montecarlo.py)."""
     framed = frames.uses_frames(mission)
     mission, frame_alerts = frames.resolve(mission)
+    frame_alerts = list(frame_alerts) + rm.gap_alerts()   # (step 5.7 A3c: the TRSA gap over the design envelope)
     mission = with_spectrum(mission)                 # step 3.1: the S exclusions seen by every sector
     g = mission.get("global", {})
     eps_min, eps_max = g.get("eps_min_deg", -90.0), g.get("eps_max_deg", 90.0)
