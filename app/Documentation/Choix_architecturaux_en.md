@@ -544,7 +544,380 @@ Effect on the test missions (test values only):
 - every test mission: rules for the scheduler (synchronisation per band; the 75 MHz S signal at 2.8 GHz puts its
   harmonic on the 14.0 GHz Ku channel).
 
-<!-- TRANSLATION CURSOR: next part to translate is §11 of Choix_architecturaux.md from the heading "### Étape 2.1 :
-formes d'onde paramétriques (21 octobre 2026)" (line 1476 of the French file on 29 November 2026) onward, in order.
-Each chunk is appended here, the cursor moved after it, and committed. -->
+### Step 2.1: parametric waveforms (21 October 2026)
+
+Framing questions (all accepted):
+
+| Question | Decision |
+|---|---|
+| Q1, multiplexing of the multibeam | Moved to step 3.1, with the whole multibeam. |
+| Q2, speed and migration | Step 2.1: loss of a filter matched to another speed; step 2.2: velocity bank and migration between pulses. |
+| Q3, blind range | New sector key `range_min_km`. The user also asks that **in the end the views show only the useful volume**, without the blind zone (step 5.5). |
+| Q4, eclipsing | That of the train of the look alone here; the full timeline at step 4.3. |
+| Q5, lump `DSP` loss | Broken down: computed weighting, straddle of 0.7 dB kept until 2.2, finite precision 0.3 dB. |
+| Q6, bands > 75 MHz | Model valid up to 200 MHz; search space opened at step 3.1. |
+
+Variables (all validated, optimistic end):
+
+| Topic | Decision |
+|---|---|
+| A1-A3 | LFM and NLFM; NLFM if f_d,max / B ≤ 2 %, otherwise LFM; phase codes excluded. |
+| A4-A6 | Range sidelobes = the option of the volume; Taylor n̄ = 5 on reception for LFM; NLFM 0.1 dB. |
+| A7 | Physical resolution (widening included). |
+| A8-A10 | k_r derived; LFM Doppler loss derived; coupling bias corrected by the Doppler measurement, given as an output. |
+| B1-B6 | Exact law of the speed loss (quadratic phase); no loss in the budget before step 2.2; AM/PM 2°/dB, residual after correction, as an output. |
+| C1-C8 | `range_min_km` (default 10 % of the range); strict blind zone; PRI ≥ 2R/c + τ + recovery; ambiguous trains staggered over 3 PRIs at ±10 % with the mean eclipsing loss; Doppler ambiguity as an output; eclipsing of the timeline at step 4.3. |
+| D1-D3 | Model valid up to 200 MHz; search space unchanged; resolution not held flagged. |
+
+**Correction pointed out to the user.** During the questions, the widening of the weighting had been announced as
+×1.13 / ×1.20 / ×1.27 (too coarse a calculation) and, as a consequence, 2 m of resolution at "85 MHz" and 2.27 m at
+75 MHz. The right values, computed by `range_weighting`, are ×1.18 / ×1.27 / ×1.34, 89 MHz and 2.37 m. The losses
+(0.41 / 0.68 / 0.93 dB) and the k_r were right.
+
+Effect on the test missions (test values only):
+- every S look at 75 MHz is NLFM: 0.9 dB of losses less; ranges of WF-LRS +5.3 % (ST 7 185 → 7 567 km);
+- energy per face −22 to +6 %, S time −7 to −50 %, Ku time −42 to +53 % (eclipsing of the ambiguous Ku trains against
+  lower losses);
+- short sectors lose their long pulses; B2_AUTOPROT (20 km) no longer has a waveform: the shortest pulse (20 µs) leaves
+  3 km blind, beyond its default shortest range of 2 km (kept: to take up again with the search space of step 3.1);
+- every sector that asks for 2 m (the default) is flagged "resolution not held" (2.37 m at 75 MHz).
+
+#### Cumulated gap with the model before the roadmap (the user's request, step 2.1)
+
+Comparison of model V6.0.12 (commit ac4d56e, before step 0.1) and model V6.6.0, with the same waveforms and the same
+test missions (`mission_example`, `mission_veille500`, `mission_redundancy_demo`, `mission_synthetic_mix`). **Test
+values only: these are neither requirements nor performances of the radar.**
+
+| Quantity | V6.0.12 | V6.6.0 | Gap |
+|---|---|---|---|
+| T_sys S / Ku | 346.5 / 400 K | 144.5 / 230.8 K (cold sky) | −3.8 / −2.4 dB |
+| Pointings per face at 2.8 GHz | 4 167 | 3 016 | −28 % (real beam, wider) |
+| Transmit beamwidth at 2.8 GHz | 1.30° | 1.53° | +18 % |
+| Losses of WF-LRS, boresight / 45° / 70° | 7.86 / 7.91 / 8.46 dB | 7.00 / 6.74 / 7.86 dB | −0.9 / −1.2 / −0.6 dB |
+| Range of WF-LRS on ST, boresight / 45° / 70° | 5 682 / 4 682 / 3 043 km | 7 567 / 6 459 / 4 211 km | **+33 / +38 / +38 %** |
+| Range of WF-LRS on KKV, boresight | 613 km | 816 km | +33 % |
+| Synthetic Ku tracking on KKV, boresight / 50° | 4 576 / 2 860 km | 6 240 / 4 067 km | **+36 / +42 %** |
+| Energy per face to hold the same needs (test missions) | — | — | **−75 to −85 %** |
+| S transmit time per face | — | — | −25 to −85 % |
+| Ku transmit time per face | — | — | −90 to −99 % |
+| Revisit reachable alone (same needs) | — | — | ÷ 4 to ÷ 6.5 |
+| Sectors without a playable waveform | 0 | 2 of 21 | A3_HIBAND (2.9 GHz, band edge, step 1.4) and B2_AUTOPROT (blind range, step 2.1) |
+
+For the same resources, an energy divided by 5 is worth a range multiplied by about 1.5 (R ∝ E^¼). The gain comes
+mainly from T_sys (review 0.3: an optimised front end instead of a classic T/R module, then the cold sky and the
+derived converter at step 1.5: about +3.8 dB in S), from the losses (pre-LNA counted once, ohmic efficiency 1.0,
+polarisation by GLRT, NLFM compression), from the real beam (fewer pointings) and from the electrical budget with
+2 ms pulses (step 1.3). The pessimistic corrections (active mismatch up to 2.2 dB round trip at 75°, band edges, blind
+zone, eclipsing of ambiguous trains, worst-case galactic background, strict checks) take back part of it. The coming
+steps will add others (velocity bank and real cells at 2.2, detection criterion at 2.3, targets at 2.4, scheduler and
+synchronisation at 4.3).
+
+### Step 2.2: the processing (21 October 2026)
+
+Framing questions (all accepted): Q1 coherence time of the target at step 2.4 (provisional value here); Q2 coherent
+blocks then noncoherent integration; Q3 bank of velocity hypotheses; Q4 fixed Pfa per cell, every cell counted; Q5
+mean losses (step 2.3 decides); Q6 computed CA-CFAR; Q7 phase noise: loss and Doppler sidelobes.
+
+Variables (all validated, optimistic end):
+
+| Topic | Decision |
+|---|---|
+| A coherence and oscillator | Photonic spectrum at 10 GHz, one common oscillator, loss 4.34 σ² computed (negligible), Doppler floor as an output, platform 10 µm, provisional target t₀ 0.25 s / p 2, floor removed, blocks of optimal size, SW2/SW4 pulse to pulse. The preliminary calculation showed that the oscillator does not limit the coherence (at most 4e-6 dB even with a realistic space oscillator). |
+| B velocity bank | Derived law (intra-pulse + range walk), step at 1 dB, mean loss in the budget, extent of the sector (one hypothesis in tracking), residual 0.1 dB, acceleration at step 2.4, UNCOMPENSATED mode kept. |
+| C straddle | Grids ×4 in range and Doppler, no Doppler window, computed losses, `straddle` entry removed. |
+| D CFAR | CA-CFAR, 1 024 cells, exact Swerling 1 law, `CFAR` entries removed. |
+| E false alarms | Independent resolution cells: range from `range_min_km`, Doppler of one block, velocity hypotheses, angular cells ≈ 0.85; Pfa 1e-8 unchanged. |
+
+Side question of the user: is the number of digital receive beams fixed? No: the number per position is **computed**,
+(1.04 HPBW_TX / 0.5 HPBW_RX)², that is 3.38 / 2.95 / 2.64 depending on the option; the number of **simultaneous**
+beams depends on the timeline (step 4.3); the capacity of the beamformer is a resource to set at step 4.4 (referral
+recorded).
+
+Effect on the test missions (test values only):
+- losses of WF-LRS 7.00 → 5.34 dB (straddle, CFAR and migration computed): ranges +10.0 % (ST 7 567 → 8 325 km);
+- search energy per face −20 to −36 %, S time −14 to −50 %; most sectors move to single pulses;
+- **but** Ku time from −53 % to ×300: the trains need banks of 50 to 535 velocity hypotheses, which multiply the false
+  alarms to confirm, and the search optimiser does not see that cost (the user would treat the subject at steps 2.3,
+  5.1 and 5.2); several confirmation modes move from KU1+7 to KU7.
+
+### Step 2.3: the detection criterion (21 October 2026)
+
+Framing questions (all accepted): Q1 cumulative Pd over the successive looks; Q2 Pd averaged over the random position
+of the target; Q3 T_sys of the sky kept at the quantile; Q4 false-alarm policy with two modes; Q5 exact laws; Q6
+lattice step recomputed; Q7 redundancy with the same criterion.
+
+Variables (all validated): A1 `detection.pd` 0.9 as a cumulative Pd at `range_km`; A2 v_close_max; A3 averaged phase;
+A4 no ceiling (Pd > 0.001); A5 independent looks; A6 search only; A7 redundancy; B1-B4 offsets of lattice, straddle and
+velocity filter, exact laws, a single "positions" loss, 16 quantiles; C1-C5 "fa_rate" mode, 10 false alarms per sector
+and per revisit, Pfa 1e-8 in "pfa_cell" mode and for Ku, bounds 1e-14 to 1e-4; D1 spacing 1.4; D2 receive lattice 0.5;
+D3 lattice in distribution; D4 setting per sector at step 3.1.
+
+Question of the user: what are the operational consequences of going from 1.04 to 1.4? Gains: 45 % fewer positions and
+about 1 dB less energy. Changes: a less uniform coverage from one look to the next (−7.9 dB at the corner), receive beams
+per position ×1.8 (instantaneous load, step 4.4). Condition: a radial target stays at the same place in its cell;
+decision **(a)**, lattice shifted at every frame (a requirement for the scheduler), rather than (b) a fixed lattice
+with a tighter spacing.
+
+Tuning during the coding: a first calculation of the laws was too slow (11 s per curve) and the Swerling 1 quadrature
+imprecise (−0.1 dB); they were replaced by a vectorised series and a convolution on the dB grid (exact to 0.01 dB, 20
+to 40 ms per curve), then by a direct inversion of the cumulative Pd (13 ms per call of the model).
+
+Effect on the test missions (test values only):
+- two regimes according to q = v·RR / R: the long-range sectors (8 000 km, 120 s, 5 km/s: q = 0.075, tens of looks)
+  need much less energy, **−69 to −96 %** per face; the anti-KKV sectors (500 km, 20 s, 25 km/s: **q = 1**, the target
+  covers the whole required range between two looks) need much more, **+280 to +305 %** on the faces they dominate. The
+  former criterion, one look exactly at R, was optimistic for them (the redundancy already gave them a guaranteed range
+  of zero, R − v·RR = 0);
+- Ku time −80 to −99 % on most faces (10 false alarms per revisit instead of hundreds); several confirmation modes
+  change;
+- the reference waveform WF-LRS (one look, no sector parameter) loses 10 % of range: a "positions" loss of 4.6 dB with
+  the 1.4 lattice at Pd 0.9 on one look.
+
+### Step 2.4: the target models (22 October 2026)
+
+Framing questions (validated): Q1 sector key `target_type`, explicit values as overrides; Q2 frontal RCS per band
+(aspect table reserved for tracking); Q3 Swerling case computed from the family and T₀; Q4 T₀ = λ / (2 L ω); Q5
+acceleration loss below one cell, bank beyond; Q6 masking levels as outputs and OS-CFAR as an option, the effect on a
+dense scene at step 5.4 (moved to phase 6 on 27 October 2026); Q7 depolarisation and diversity; Q8 classes ST, KKV,
+SHIP, plus debris and decoys (the user), and the code must accept new types and changes of values in the file alone.
+
+Variables (all validated): A1 schema of a class; A2 `target_type` and overrides; A3 default class, then a dedicated
+**GENERIC** (the user: ST stays the reference); A4 frontal co-polar RCS; A5 aspect table reserved; B1 T₀ = k λ / 2Lω,
+k = 1; B2 p = 2; B3 continuous fluctuation; B4 alert below 3 T₀; C1-C2 acceleration and bank (1 dB at half a step);
+D1-D3 masking, OS-CFAR rank 3/4; E1-E2 cross-polar energy and diversity; F values of the classes.
+
+Decisions of the user during the step:
+- SHIP: **frontal** RCS 300 m².
+- KKV: the front face is an IR seeker with a **large-diameter mirror** (concept of the GBI kill vehicle). The model adds
+  a generic optical component (direct reflection and cat's eye), usable by any class.
+- **The classes are means, not absolute values**: the adversary's armament cannot be presupposed, and every value is
+  possible. Hence the middle of each range (D 0.3 m, f/D 1, η_r 0.1 as a logarithmic mean), a countermeasure or a decoy
+  that imitates the optics described by an override, and the referral to step 5.3 (sensitivity of the verdict to the
+  values of the threat).
+- Use of the classes recalled: before the step they served only the command-line report and the tests; from now on
+  they enter the budget of the missions (a named class, or GENERIC to complete a sector without a class).
+
+Tuning during the coding: the extra computing cost was brought down to about 10 % (stable law cached, table of the
+quadratic phase for the acceleration, target of the sector cached).
+
+Effect on the test missions (test values only): see `tests/snapshots/JOURNAL.md`. New test mission
+`mission_target_library.json` (sectors KKV, KKV with η_r = 1 as an override, SHIP, DEBRIS, DECOY).
+
+### Step 2.5: the environment (22 October 2026)
+
+Framing questions (validated): Q1 structure as primitives, masking by the aperture tube; Q2 noise of the structure as a
+body of the sky; Q3 surface clutter in the budget and converter alert; Q4 noise jammers (stand-off and
+self-protection), false echoes at 3.3; Q5 non-threatening objects through a density given by the mission; Q6 Faraday
+rotation as an output without a loss; Q7 "background noise" point closed; Q8 GO-CFAR as an option.
+
+Variables (all validated): A1-A3 geometry of the drawing (hull, telescopes, fins, turrets, masts, rails, wings in four
+tiers), A4 tube and threshold of 3 dB per pass, no folding; **the code must allow the geometry to be changed** (file
+alone); 3D view built on the same primitives; B1-B5 materials (hull 0.01 / 290 K, radiators 0.05 / **750 K**, the
+median of a nuclear-powered ship), reflections not counted; C1-C6 surfaces (mask, clutter through the sidelobes and
+ambiguous trains, γ Earth −12 / −10 dB and Moon −11.5 dB, Doppler rejection when the scenario allows it, converter
+alert); D1-D6 jammers (library of classes as means, nulling 40 dB × 8, burn-through range, median values proposed and
+validated); E objects (`objects_per_rr`); F Faraday (`tec_tecu`, `b_parallel_nt`); G GO-CFAR and limb alert.
+
+Explanation asked by the user: the GO-CFAR (half windows, greatest mean, holding the Pfa at clutter edges, loss of
+0.05 dB with 1 024 cells, more masking by neighbouring targets).
+
+Findings: no pointing masked by the structure, radiators never seen; on the environment test mission, limiting clutter
+near the terrestrial ring, stand-off jammers blinding a few pointings despite the nulling, and a burn-through range of
+SPJ_KKV of 11 km with the chosen waveform (114 km at best) against 500 km required.
+
+Measure of performance during the coding: the extra cost of the step is negligible (70.6 s against 70.4 s on
+`mission_example`); the same mission took 19.6 s in the morning on the same laptop, also on battery: the machine was
+about 3.5 times slower in the afternoon (setting "Legion Balance", 37 %), for an unidentified cause; the machine, not
+the code, had lengthened the test suite of step 2.4 (§1.5).
+
+Tuning: when the GO-CFAR was added, the cache of `masking_levels_db` (step 2.4) had come off its function, which made
+every `solve()` 100 times slower (a cost table of several hours); corrected before the refreeze. On mains power the cost
+table is rebuilt in 1 min 36 and the impact report in 2 min 39.
+
+Effect on the test missions (test values only): only `mission_sky_demo` / EARTH really changes (the Earth seen from a
+low orbit: clutter of the iso-range ring, budget T_sys 255 → 998 K, 19.8 % of the pointings limited by the clutter,
+energy of faces 3 and 4 +160 to +170 %); see `tests/snapshots/JOURNAL.md`.
+
+New test mission `mission_environment.json` (Earth, Moon, two stand-off jammers, a KKV with SPJ_KKV, objects and
+Faraday rotation).
+
+### Geometry of the ship: the 3D model (22 October 2026, model V6.10.1, commit 9ea4985)
+
+After the work was resumed on another machine, an audit of the code of steps 2.4 and 2.5 found that the antenna cone
+of the primitives (25.6°) did not match the 25° tilt exactly, with no check at load time. Decisions of the user:
+- the apertures are indeed tilted by **25°** (confirmed by the designer of the geometry of the ship);
+- the low-resolution 3D model `assets/models/LP_NISO.obj` becomes the **reference of every calculation** of masking
+  and of the position of the elements;
+- the dimensions of the model checked by the user and validated ("go"): length 149.46 m, span 74.68 m, hull diameter
+  17.22 m, apertures 5.248 m from the axis (front face of the panels).
+
+Implementation: `[ship.hull]` and `[ship.parts]` removed; exact ray casting on the triangles of the model; materials per
+region (region of the radiators confirmed by the user: V); checks at load time of the dimensions and of the four
+apertures (on the front face of a panel, normal to `geometry.tilt_deg`), which settles the point of the audit. The test
+of a change of tilt now checks that the radar model follows the tilt and that the tool refuses a tilt that no longer
+matches the 3D model.
+
+Effect (test values only): findings unchanged (no pointing masked, radiators never seen); blocked cells per face
+735 → 621; key figures of the test missions within 0.01 %; no waveform nor confirmation mode changes (see
+`tests/snapshots/JOURNAL.md`).
+
+### Step 3.0: frames of the volumes and navigation (22 October 2026, model V6.11.0, commit 22114fd)
+
+Finding of the user: the volumes were defined in the ship frame; if the ship turns, the watched region turns with it,
+which makes no operational sense. A step was added before 3.1.
+
+| Question | Decision |
+|---|---|
+| Q1 frame of the volumes | Chosen per mission among inertial, local orbital and two directions; each sector may stay in the ship frame. |
+| Q2 attitude | One per mission in the mission preparation; the envelope and the profile over time in the global simulator (phase 6; the envelope was planned at 5.3, withdrawn on 27 October 2026): the architecture provides for it from 3.0 (a list, a single rotation function, the calculation downstream in the ship frame). |
+| Q3 who applies the rotation | The radar (the computer), from the attitude supplied; the simulator remains the source of the attitude and of the positions. |
+| Q4 sky | In the same mission frame as the sectors. |
+| Q5 regions not centred on the ship | Referred to the global simulator (parallax). |
+| Q6 place | A new step 3.0, before 3.1. |
+| D1 to D6 architecture | Four layers, truth and knowledge apart (Feuille_de_route.md, step 3.0); the converter and the RF simulation on the simulation side; the computer receives a navigation message; frames ship, inertial, RTN, limb, two directions (the volume tied to a track at 3.3); scope reduced to the computer; sky predicted by the computer, truth by the simulation. |
+
+Question of substance from the user: the chain global simulation → ship frame → radar simulation → detection. Answer:
+yes, with the computer reading only the navigation; saying whether a given object is detected belongs to an
+object-by-object mode (scheduler 4.3, discrete-event simulation 5.4), without a separate entry in the roadmap (the
+user's decision); the simulator will also have to supply the relative velocity, the class and, in time, the attitude
+of the target (RCS against aspect).
+
+Variables (every proposal accepted): N1 a list of a single message (`label`, `epoch`, `q_ship_to_icrf`); N2 Hamilton
+quaternion, scalar first, ship → ICRF; N3 norm tolerance 1e-3; N4 optional orbit (`central_body`, `r_km`, `v_kms`),
+mandatory for RTN and limb; N5 entry in yaw, pitch, roll 3-2-1 relative to the ICRF or the RTN, editable quaternion;
+N6 compatibility (without `nav` nor `frame`: as before). R1 to R5 frames (RTN rather than the LVLH of CCSDS; limb: ε
+counted from the limb, `limb_alt_km` **0 km by default**, box only; two directions: at least 1° apart); R6 a new sector
+of the interface in `inertial`; R7 global scan window in the ship frame; R8 sky in `ship` or `inertial`, alert at 0.5°
+against the navigation. T1 to T6 tests and test mission.
+
+Implementation: `core/frames.py` (computer layer); `Sphere._mask` tests the box or cap in the frame of the sector;
+`optimizer.run`, the redundancy (the automatic cut combines only boxes of the same frame), the fast estimate and the 3D
+views work on the mission turned into the ship frame; interface: a "Navigation" group, the frame of the sector (with
+the altitude of the limb and the two directions), a 3D view "ship" or "ICRF" (camera in the ICRF and ICRF axes); CSV
+columns; `tool.frames` out of the fingerprint of the derived files.
+
+Tuning: the 90° rotation test revealed a sector matrix applied in the wrong direction (ship ← ICRF instead of
+ship → ICRF; the sky was right); corrected. The test mission, with a symmetric attitude (a rotation of 180°), did not
+show it.
+
+Effect (test values only): no existing frozen value changes (the missions are in the ship frame); new mission
+`mission_frames.json` and its snapshot. The rotation test shows a gap of less than 1 % on the sky budget of a sector
+that contains the Moon, due to the sampling of the sky noise by blocks, which is not invariant under rotation (and of
+4 % with the Sun, a hot point source): an effect of the raster, not of the physics. It is a limit of the model (budget
+of the mission preparation and future attitude envelope), not of an object-by-object simulation that computes T_sys in
+the exact direction: corrected by a local refinement around the hot bodies at 3.1 (option 1, validated by the user).
+
+### Step 3.1: S search rebuilt (22 October 2026)
+
+Framing validated: five blocks, in the order A frequency grid, B waveform space, C transmit multibeam, D environment per
+waveform (with the refinement of the sky noise coming from step 3.0), E rules of the optimiser. Coding in six passes
+with a pause after each (the user's request).
+
+| Block | Decisions (all validated) |
+|---|---|
+| A | A step of 5 MHz; a grid **derived from the band** (the whole signal inside the band and outside the exclusions), `freq_candidates_ghz` removed; mission key `spectrum_exclusions_ghz` (S, and Ku for 3.2), guard margin 0; a search in two passes (20 MHz then 5 MHz over ±20 MHz), each free fragment keeping one centre; one frequency per sector; agility referred to block B; checked forcing per sector; outputs (frequency, occupied band, centres removed) and a flag beyond half the centres removed. Finding: the optimum is flat in frequency; the grid serves first to avoid jammed or forbidden spectrum. |
+| B | Pulses of 5 and 10 µs added (self-protection: shortest range of interest **2 km**, objects of 0.01 to 0.1 m²; τ ≤ 13.3 µs; converter saturation acceptable, unsaturated range 0.5 to 1.3 km over that range) and 1.0, 1.2, 1.5 ms; bands of 100, 150 and 200 MHz, nothing below 10 MHz; numbers of pulses unchanged; modulation rule kept; **frequency agility** for the noncoherent trains (independent draws min(n, ⌊Δf / (c / 2L)⌋ + 1)); PRI unchanged. The test volume B2_AUTOPROT (20 km) is not a real need. |
+| C | S transmission only (the digital receiver already forms its beams, a computing cost at 4.4); modes offered: phase-only superposition (losses 0.4 / 0.6 / 0.8 dB at 2 / 4 / 8 beams), aperture partition (2 or 4), time multiplex (2, 4 or 8, no loss); linear superposition and frequency multiplex discarded; `l8_db` and `p` removed; the "no excess energy" reduction by shortening the pulse; PAE law against back-off referred. Finding: with the budget of transmit time and the interleaving, B beams are worth a pulse B times shorter; the real interest lies at 4.3. Ku multibeam recorded for 3.2. |
+| D | Clutter per band and per pointing; progressive Doppler rejection; range brought back to the distance of the surface; self-protection jammer in the calculation of the range (exact form); refinement of the sky around hot sources (rise > 0.5 dB, stand-off jammers; within 3 beamwidths); rotation test with the Sun at 1 %. |
+| E | Rules `bin_deg`, `max_wf`, `short_tol`, `n_alphas`, `short_penalty` kept; a deterministic secondary criterion; search lattice spacing per sector among 1.3 to 1.6; spacing of the receive beams fixed until 4.4; exact pruning of the dominated candidates; computing budget: `mission_example` ≤ 60 s sequentially, test suite ≤ 3 min in parallel. |
+
+Questions of the user during the blocks: simultaneous receive beams (no ceiling in the model; a physical limit of
+about 4 900 per polarisation, the practical limit is the computing, step 4.4); comparison with the 128 beams of a
+present S radar (not pursued at the user's request); revision of the panel (supported by the code within the present
+family; checks to add at a real revision, open point); widening of the S band (to treat before P2).
+
+**Pass P1 (model V6.11.1)**: derived grid, exclusions, two-pass search, checked forcing, outputs, secondary criterion.
+Tuning: the computing time of `mission_example` rose to 91 s with the fine grid, because of the search of the SNR
+required for the cumulative Pd (25 880 calls, 508 distinct); an exact cache brought it to 18 s (16 s before P1 with 3
+frequencies). The test sector A3_HIBAND forced 2.9 GHz, where no signal fits: it now forces 2.86 GHz (still above the
+break at 2.85 GHz). Effect on the test missions: see `tests/snapshots/JOURNAL.md`.
+
+**Widening of the S band (model V6.11.2, the user's option a, W1 to W7 validated)**: usable band 2.60–2.93 GHz, core
+band 2.66–2.88 GHz, edge loss 1.0 dB; scan limits, instantaneous bandwidth (200 MHz) and `pae_sat` (0.80, more
+optimistic) kept; values only, absorbed by the code (grid of 67 centres). Gain: agility up to 330 MHz minus the band of
+the signal (KKV and DEBRIS can be decorrelated), more free centres against jammers; cost: about 30 to 40 % more
+computing for the mission preparation, edge loss on the sectors that go to the edges.
+
+**Pass P2 (model V6.11.3)**: pulses of 5 and 10 µs, 1.0, 1.2, 1.5 ms (the complete list goes from 5 µs to 2.0 ms, 13
+values); bands of 100, 150, 200 MHz; frequency agility (field `agility_mhz`, occupied band = B + excursion, draws
+⌊Δf / (c / 2L)⌋ + 1); exact pruning of the dominated candidates. 4 368 candidates per sector. Effect: most test sectors
+take a 5 µs pulse at 100 MHz (default resolution of 2 m; with the "no excess energy" reduction a short pulse costs the
+same energy and less time); B2_AUTOPROT finds a waveform; agility is not chosen on the test missions (targets declared
+SW1, a coherent single pulse is better).
+
+Computing time after P2: `mission_example` 52 s sequentially (budget 60 s, after exact caches of `walk_loss_db` and
+`oscillator_phase_var`); physics tests 3 min 07 in parallel (the 3 min budget of the suite exceeded). P3 would multiply
+the candidates by about 2.25. **Decision of the user**: apply before P3 the accelerations X1 (remove before the
+calculation the candidates out of the band at the evaluated frequency, exact), X2 (migration loss in closed form, exact
+integral), X3 (frequencies of a sector evaluated in parallel, identical results), X5 (lightening of the test suite);
+**not X4** (fine pass limited to the winning families: an approximation). The time budget is to be restated in normal
+use of the tool, parallelism included.
+
+**Computing time (model V6.11.4, decision of the user: X1, X2, X3, X5, not X4)**: the 3 min target of the test suite
+is **removed**; gains are sought without a target value, and **the precision of the model must never be reduced to
+save time** (the user's rule at that date; relaxed on 25 October 2026). Implemented: X1 only the candidates whose
+occupied band fits at the evaluated frequency are computed; X2 migration loss in closed form through the sine integral
+(gap with the former mean over 401 points < 2·10⁻⁵ dB); X3 frequencies of a sector evaluated in parallel from the main
+process (identical results; disabled in the sector processes, under pytest-xdist and by `RADAR_FREQ_PARALLEL=0`); X5
+the `runs` fixture of the tests reads the frozen outputs instead of recomputing the missions (the snapshot tests
+already recompute them). `mission_example`: 52 → 47 s sequentially, 42 s with X3; test suite: 7 min 06 → about
+4 min 30.
+
+**Pass P3 (model V6.11.5), S transmit multibeam**: questions of implementation, all settled by the user. Q1 time
+multiplex modelled but removed from the space of the optimiser (same energy and time per position as one beam, never
+better: an exact removal); assumptions validated: blind range c·B·τ/2, TRM buffer, duty cycle and PAE on B·τ. Q2 (b)
+lattice of the positions of a partition on the widened beam of the sub-aperture. Q3 both cuts of the halves
+(horizontal, vertical) evaluated; on the present octagon they are the same beam turned by 90°, so only one is searched
+(exact check `partition_cuts`). Q4 losses of the full pulse kept when it is shortened (prudent). Q5 (a) floor of the
+shortened pulse τ ≥ 1/B; PAE of the shortened pulse computed exactly.
+
+Exact accelerations of P3 (rule: no loss of precision): range of a superposition derived from its one-beam twin by the
+radar equation ((1 / (B · L))^¼, gap with `solve()` < 1e-12); the part of the position-loss law independent of the
+velocity bank cached apart (the previous cache saturated with the sub-apertures); Pfa computed once per train of
+pulses; pruning that groups the candidates by cost function, the floor compared.
+
+Effect on the test missions (test values only): S transmit time −13 to −99 % per face, energy 0 to +3.8 % (lower PAE of
+the shortened pulse); the partition is chosen on the short-range test sectors (it spreads the fixed cost of a pulse,
+edge time and floor 1/B, over 3.7 or 13.7 positions); the superposition is never chosen; see
+`tests/snapshots/JOURNAL.md`. Referrals: clutter seen by the widened beam of a partition (P4); receive beams per
+position ×1.85 / ×3.43 in partition (4.4); interest of the multibeam in the timeline (4.3).
+
+**Questions of P4 (23 October 2026; every recommendation validated, Taylor −30 / −40 dB, guard 10 km)**: Q1 "per band"
+means per signal bandwidth B of the S candidates, Ku at 3.2 (yes); Q2 clutter per candidate and per 1° bin, at the
+(1 − `short_tol`) quantile of the pointings of the bin, range × (1 − x)^¼, exact grouping of the candidates (yes); Q3
+clutter seen by the 2D pattern of the sub-aperture of a partition, far profile to compute (yes); Q4 Gaussian clutter
+spectrum centred on `closing_mps`, `closing_spread_mps` = 1 σ (yes; otherwise uniform over the half width); Q5 Taylor
+Doppler weighting as an option chosen by the optimiser where there is clutter, levels −30 / −40 dB to confirm (yes);
+Q6 floor of the rejection = Doppler floor of the oscillator and motion of the platform (yes); Q7 rejection averaged over
+the span of speeds in the averaged Pd (recommended) or at the worst point; Q8 no rejection without coherent integration
+(yes); Q9 requirement brought back to d − guard, guard = max(resolution, `surface_guard_km`), default 10 km to confirm;
+Q10 cumulative criterion with the reduced R, output of the pointings concerned (yes); Q11 self-protection jammer in
+`solve()`, S = SNR_req (N + J), quadratic in 1/R² (yes); Q12 barrage jammer with a fixed density per MHz (yes;
+repeater and DRFM at 3.3); Q13 no nulling in the main lobe, the CFAR follows the level (yes).
+
+**Pass P4 (model V6.11.6), environment per waveform**: three implementation choices submitted to the user and
+validated: R1 (b1) exact mean of the Pd over the speeds of the target (vectorised bisection, identical inputs solved
+once); R2 (c2) classes of requirement rounded up on 5 % of the range, cumulative criterion recomputed per class; R3
+blinding of only the pointings that no candidate can clear. Findings: on E_KKV_SPJ (test mission), no candidate reaches
+500 km with the jammer in the range (104 km at best); the rule of the plan then took the cheapest of candidates that
+were all short (about 1 km). **R4 (b), decision of the user**: when no candidate reaches the range on a segment, the
+fewest positions short, then the longest range reached (worst point of the segment relative to its requirement), then
+the cost; E_KKV_SPJ moves to 68–79 km (a coherent train of 32 pulses of 200 µs), still flagged; played at full power
+on its 582 positions, it takes face 2 from 0.5 % to 124 % of its energy (estimated revisit 20 → 24.9 s): R4 favours
+the range even when the gain is expensive (point raised with the user). **Concept of the user (23 October 2026)**:
+against a self-protection jammer the S search does not have to burn through; it identifies the jamming axis and the
+scheduler points a targeted Ku burn-through search along that axis (Ku gain about 25 times, burn-through range about 5
+times for the same energy); referral written at step 4.3 of `Feuille_de_route.md`. **R5 (b), decision of the user**:
+on a sector where the self-protection jammer puts the requirement out of reach of the search (more populated bins out
+of reach than with the noise alone), the sector is planned against the noise alone, at the normal cost, and flagged
+"requirement out of reach of the search, jamming axis given to the scheduler for a Ku burn-through"; R4 (b) remains the
+rule of the other shortfalls of range. E_KKV_SPJ returns to 20 / 50 µs (511 to 542 km against the noise), face 2 at
+its cost before P4. A defect found at the refreeze: in a long process the S surface data could be lost when the cache
+of the sky summaries was emptied (the clutter then ignored for the sector); corrected, with a non-regression test. On
+E_EARTH the 5 % grid (1 050 km) brings the reduced requirement back to the required range: D3 changes nothing there.
+Time: `mission_environment` 1 min 42 sequentially on the laptop after the exact accelerations (2 min 47 before).
+
+<!-- TRANSLATION CURSOR: next part to translate is §11 of Choix_architecturaux.md from the paragraph "**Passe P5
+(modèle V6.11.7), ciel et pas de grille**" (line 1669 of the French file on 29 November 2026) onward, in order. Each
+chunk is appended here, the cursor moved after it, and committed. -->
 
