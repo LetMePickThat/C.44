@@ -54,7 +54,9 @@ The test missions of the repository and the outputs frozen from them are regress
 change of the model, and none of their figures is a statement about the performance of the real radar. The technology
 values (transmit-receive modules, receivers, converters, oscillator, processors) are assumptions for the years
 2050--2060; where a credible range exists, the optimistic end of it is kept. The values describing the threat and the
-environment are, on the contrary, class means or medians. Every value quoted here comes from the parameter file
+environment are, on the contrary, class means or medians. This document is the single reference of the model; the
+decisions that shaped it, with their reasons, are kept in the decision journal \code{Choix\_architecturaux.md}, and the
+progress of the work in the roadmap. Every value quoted here comes from the parameter file
 \code{radar\_system.toml}, where each entry carries its value, unit, status and the reason it was chosen; when this
 document and the file disagree, the file is the reference.}}
 
@@ -155,6 +157,24 @@ mean keeps the radar from being sized on an arbitrary worst case.
 Exact shortcuts come first: closed forms, caches and pruning that cannot change a result. Since 25 October 2026 an
 approximation is allowed when it does not denature the model, but each one is a decision of the designer taken on its
 measured effect, and each is kept as a setting whose exact value remains available.
+
+\subsection{How the model is verified}
+This document is both the design reference of the radar and the note of its model: every section that describes a
+model ends with a subsection on its validity, its limitations and its verification. That subsection states the domain
+in which the model is right, what it leaves out and where the omission is assigned (the global simulation, a second
+version of the model, or a later version with a modified ship), the tests of the bench that check it, and the modules of
+the code that implement it. The values themselves are traced in a separate document generated from the parameter file,
+\code{Documentation/Tracabilite\_des\_parametres.md}, which gives for every entry its value, status, source, the modules
+and functions that read it and the history of its changes.
+
+The verification rests on four kinds of evidence. Laws and invariants that must hold whatever the values are tested
+directly: closed forms, scaling laws such as $R\propto\sigma^{1/4}$, hand derivations of reference cases, the exactness
+of every shortcut against the full calculation, and the consistency of the caches. The outputs of every test mission are
+frozen and compared at a relative tolerance of $10^{-9}$, which detects any unintended change; these frozen values are
+regression cases and say nothing of the performance of the real radar. The Monte-Carlo plays the plans by random draws
+and judges the statistical budget of the analytic model, and a robustness test plays true targets drawn around the
+class means. Finally, a flexibility battery runs the whole chain with a larger array, a smaller one and more modules
+per sub-array, to show that the model follows a change of its parameters without a change of code.
 
 %=====================================================================================================================
 \section{The radar}
@@ -357,6 +377,20 @@ The ratio of the lattice cells stays below 2 and 4 because half an octagon is mo
 Since the octagon is symmetric in $x$ and $y$, the two kinds of half produce the same beam rotated by \SI{90}{\degree};
 the code checks this exactly and then searches only one of them.
 
+\subsection{Validity, limitations and verification}
+The array factor is exact for the element positions of the build-up, in transmission and in reception, at every
+scan angle up to the scan limit of the band and over the whole visible region. The element enters only through its
+projected area and the active mismatch, so the patterns are those of isotropic elements weighted by $\cos\theta$; the
+mismatch model is a current sheet with a WAIM layer and an exponential approach to the grating lobe, which reproduces
+the onset of the grating lobe and sets the scan limit above \SI{2.85}{GHz}.
+
+The real element pattern, the mutual coupling at the edges of the tiles and the random amplitude and phase errors
+of the TRMs (beyond the calibrated residuals of Section~\ref{sec:cal}) are not modelled; the first two are deferred to
+the second version, the third was dropped as negligible (about \SI{0.2}{\percent} of the power out of the lobe).
+
+{\sloppy The test bench verifies this model with \code{test\_\allowbreak{}aperture\_\allowbreak{}derived\_\allowbreak{}from\_\allowbreak{}trsa\_\allowbreak{}build\_\allowbreak{}up}, \code{test\_\allowbreak{}special\_\allowbreak{}functions\_\allowbreak{}of\_\allowbreak{}the\_\allowbreak{}taylor\_\allowbreak{}law}, \code{test\_\allowbreak{}tx\_\allowbreak{}beam\_\allowbreak{}of\_\allowbreak{}the\_\allowbreak{}uniform\_\allowbreak{}octagon}, \code{test\_\allowbreak{}rx\_\allowbreak{}weighting\_\allowbreak{}reaches\_\allowbreak{}each\_\allowbreak{}sidelobe\_\allowbreak{}option}, \code{test\_\allowbreak{}pattern\_\allowbreak{}cache\_\allowbreak{}is\_\allowbreak{}current}, \code{test\_\allowbreak{}pattern\_\allowbreak{}follows\_\allowbreak{}the\_\allowbreak{}build\_\allowbreak{}up\_\allowbreak{}without\_\allowbreak{}touching\_\allowbreak{}the\_\allowbreak{}cache}, \code{test\_\allowbreak{}angle\_\allowbreak{}accuracy\_\allowbreak{}is\_\allowbreak{}the\_\allowbreak{}cramer\_\allowbreak{}rao\_\allowbreak{}bound\_\allowbreak{}times\_\allowbreak{}the\_\allowbreak{}margin}, \code{test\_\allowbreak{}rx\_\allowbreak{}weighting\_\allowbreak{}only\_\allowbreak{}scales\_\allowbreak{}the\_\allowbreak{}rx\_\allowbreak{}gain}, \code{test\_\allowbreak{}active\_\allowbreak{}mismatch\_\allowbreak{}current\_\allowbreak{}sheet\_\allowbreak{}with\_\allowbreak{}waim}, \code{test\_\allowbreak{}grating\_\allowbreak{}lobe\_\allowbreak{}term\_\allowbreak{}explains\_\allowbreak{}the\_\allowbreak{}70\_\allowbreak{}deg\_\allowbreak{}limit}, \code{test\_\allowbreak{}solve\_\allowbreak{}applies\_\allowbreak{}the\_\allowbreak{}mismatch\_\allowbreak{}on\_\allowbreak{}tx\_\allowbreak{}and\_\allowbreak{}rx}, \code{test\_\allowbreak{}gap\_\allowbreak{}lobes\_\allowbreak{}next\_\allowbreak{}to\_\allowbreak{}the\_\allowbreak{}grating\_\allowbreak{}lobe\_\allowbreak{}match\_\allowbreak{}the\_\allowbreak{}subarray\_\allowbreak{}factor}, \code{test\_\allowbreak{}visible\_\allowbreak{}sidelobes\_\allowbreak{}and\_\allowbreak{}held\_\allowbreak{}scan\_\allowbreak{}angle}, \code{test\_\allowbreak{}tx\_\allowbreak{}polarisation\_\allowbreak{}purity\_\allowbreak{}ludwig3}, \code{test\_\allowbreak{}s\_\allowbreak{}trm\_\allowbreak{}block\_\allowbreak{}must\_\allowbreak{}divide\_\allowbreak{}the\_\allowbreak{}ku\_\allowbreak{}block}. It is implemented in \code{core/antenna.py} (patterns, far-lobe profiles, sub-apertures, azimuthal means) and the mismatch and gain laws
+of \code{core/radar\_model.py}.\par}
+
 %=====================================================================================================================
 \section{Transmit chain and power budget}
 %=====================================================================================================================
@@ -486,6 +520,20 @@ the spacecraft reserves for the radar, shared by the faces like the electrical b
 equal to the electrical budget of the radar: since part of the power leaves the ship as radiated RF, the heat can no
 longer be the binding resource (the test missions reject 0.7 to \SI{2.6}{MW}).
 
+\subsection{Validity, limitations and verification}
+The PAE law is linear in the duty cycle between the reference duty of 0.10 and the ceiling of 0.65, which is the
+range the search and Ku spaces use; the droop of the buffer is the first-order law of a capacitor bank delivering a
+constant RF power, valid up to the refused fraction of 0.2. The electrical budget is a mean over the revisit; the
+storage checks bound the costliest observation and the most packed revisit, and the thermal budget is steady with a
+lumped inertia for the bursts.
+
+The thermal couplings (pumps derived from the flow, calibration drift with the temperature, control of the gap
+between TRSAs) and the degraded modes (a face, TRMs, power or the Ku aperture lost) are deferred to the second version.
+The pumps are a fixed share of the heat, and the instantaneous behaviour of the bus belongs to the global simulation.
+
+{\sloppy The test bench verifies this model with \code{test\_\allowbreak{}pae\_\allowbreak{}law\_\allowbreak{}per\_\allowbreak{}band}, \code{test\_\allowbreak{}duty\_\allowbreak{}ceiling\_\allowbreak{}on\_\allowbreak{}trains\_\allowbreak{}only}, \code{test\_\allowbreak{}buffer\_\allowbreak{}droop\_\allowbreak{}and\_\allowbreak{}tau\_\allowbreak{}max\_\allowbreak{}from\_\allowbreak{}the\_\allowbreak{}buffer}, \code{test\_\allowbreak{}longest\_\allowbreak{}pulse\_\allowbreak{}follows\_\allowbreak{}the\_\allowbreak{}trm\_\allowbreak{}buffer}, \code{test\_\allowbreak{}tx\_\allowbreak{}chain\_\allowbreak{}from\_\allowbreak{}its\_\allowbreak{}components}, \code{test\_\allowbreak{}time\_\allowbreak{}on\_\allowbreak{}air\_\allowbreak{}at\_\allowbreak{}least\_\allowbreak{}energy\_\allowbreak{}over\_\allowbreak{}peak\_\allowbreak{}power}, \code{test\_\allowbreak{}electrical\_\allowbreak{}budget\_\allowbreak{}and\_\allowbreak{}dissipation}, \code{test\_\allowbreak{}always\_\allowbreak{}on\_\allowbreak{}consumption\_\allowbreak{}and\_\allowbreak{}bus\_\allowbreak{}draw}, \code{test\_\allowbreak{}trm\_\allowbreak{}supply\_\allowbreak{}removes\_\allowbreak{}waveforms}, \code{test\_\allowbreak{}face\_\allowbreak{}power\_\allowbreak{}caps\_\allowbreak{}in\_\allowbreak{}the\_\allowbreak{}mission}, \code{test\_\allowbreak{}face\_\allowbreak{}power\_\allowbreak{}above\_\allowbreak{}the\_\allowbreak{}feeder\_\allowbreak{}is\_\allowbreak{}refused}, \code{test\_\allowbreak{}cooling\_\allowbreak{}figures\_\allowbreak{}derive\_\allowbreak{}from\_\allowbreak{}the\_\allowbreak{}coolant}, \code{test\_\allowbreak{}junction\_\allowbreak{}temperature\_\allowbreak{}model}. It is implemented in \code{core/radar\_model.py} (TRM, PAE, buffer, transmit chain, electrical and thermal budgets of a face),
+\code{core/allocation.py} (sharing of the ship's power) and \code{core/compute.py} (consumption of the processing).\par}
+
 %=====================================================================================================================
 \section{Band model}
 %=====================================================================================================================
@@ -502,6 +550,15 @@ Three band losses depend on the platform rather than on the waveform. The array 
 described in Section~\ref{sec:cal}. The pointing error left by the navigation and the residual motion of the apertures
 when the ship turns about its centre of gravity are described in Section~\ref{sec:repoint}; the latter, called
 \code{nav\_lever}, is evaluated at the top of each band, where it is largest.
+
+\subsection{Validity, limitations and verification}
+The band model holds for any usable and core band given in the file, as long as the core band and the break
+frequency of the scan limit lie inside the usable band, which the loader checks. The derating is averaged exactly over
+the occupied spectrum.
+
+The raised-cosine derating is a shape assumed for the TRMs at the band edges, not a measured response.
+
+{\sloppy The test bench verifies this model with \code{test\_\allowbreak{}edge\_\allowbreak{}law\_\allowbreak{}from\_\allowbreak{}the\_\allowbreak{}band\_\allowbreak{}entries}, \code{test\_\allowbreak{}signal\_\allowbreak{}must\_\allowbreak{}fit\_\allowbreak{}in\_\allowbreak{}the\_\allowbreak{}usable\_\allowbreak{}band}, \code{test\_\allowbreak{}true\_\allowbreak{}time\_\allowbreak{}delay\_\allowbreak{}entry\_\allowbreak{}and\_\allowbreak{}phase\_\allowbreak{}steering\_\allowbreak{}limit}, \code{test\_\allowbreak{}band\_\allowbreak{}can\_\allowbreak{}be\_\allowbreak{}redefined\_\allowbreak{}in\_\allowbreak{}the\_\allowbreak{}file}, \code{test\_\allowbreak{}nothing\_\allowbreak{}playable\_\allowbreak{}outside\_\allowbreak{}the\_\allowbreak{}bands\_\allowbreak{}or\_\allowbreak{}beyond\_\allowbreak{}scan\_\allowbreak{}limit}. It is implemented in the \code{Band} class and the band losses of \code{core/radar\_model.py}.\par}
 
 %=====================================================================================================================
 \section{Receive chain}\label{sec:rx}
@@ -579,6 +636,20 @@ budget and the blinded share by less than \SI{1}{\percent} for the Sun at \SI{0.
 steady drift appears at larger angles, \SI{1.4}{\percent} at \SI{2.9}{\degree}; it is believed to come from the fixed
 faces and is left to the second version, together with the real element pattern on which the sky integral depends.
 
+\subsection{Validity, limitations and verification}
+The Friis cascade and the noise figure of the converter are exact for linear stages and an ideal quantisation
+noise of the effective number of bits. The sky integral is exact for the computed receive pattern under the element
+pattern $\cos\theta$ with nothing behind the face, and Parseval's theorem bounds its normalisation; the refinement near
+hot sources keeps the budget within \SI{1}{\percent} under rotations between raster points.
+
+The isolation figures between faces and inside a TRSA are optimistic orders of magnitude that an electromagnetic
+simulation would have to confirm; the real element pattern, on which the sky integral and the limit of
+\SI{70}{\degree} above the break frequency depend, and the slow drift of the rotation test of the sky are deferred to
+the second version.
+
+{\sloppy The test bench verifies this model with \code{test\_\allowbreak{}t\_\allowbreak{}sys\_\allowbreak{}from\_\allowbreak{}the\_\allowbreak{}receive\_\allowbreak{}chain}, \code{test\_\allowbreak{}adc\_\allowbreak{}noise\_\allowbreak{}figure\_\allowbreak{}from\_\allowbreak{}the\_\allowbreak{}converter}, \code{test\_\allowbreak{}saturation\_\allowbreak{}range\_\allowbreak{}scales\_\allowbreak{}as\_\allowbreak{}rcs\_\allowbreak{}quarter\_\allowbreak{}power}, \code{test\_\allowbreak{}polarisation\_\allowbreak{}glrt\_\allowbreak{}replaces\_\allowbreak{}the\_\allowbreak{}placeholder}, \code{test\_\allowbreak{}isolation\_\allowbreak{}matrix\_\allowbreak{}and\_\allowbreak{}scheduler\_\allowbreak{}rules}, \code{test\_\allowbreak{}solve\_\allowbreak{}scales\_\allowbreak{}with\_\allowbreak{}the\_\allowbreak{}system\_\allowbreak{}temperature}, \code{test\_\allowbreak{}sky\_\allowbreak{}body\_\allowbreak{}filling\_\allowbreak{}the\_\allowbreak{}front\_\allowbreak{}half\_\allowbreak{}space\_\allowbreak{}adds\_\allowbreak{}its\_\allowbreak{}temperature}, \code{test\_\allowbreak{}sun\_\allowbreak{}in\_\allowbreak{}the\_\allowbreak{}beam\_\allowbreak{}matches\_\allowbreak{}the\_\allowbreak{}hand\_\allowbreak{}calculation}, \code{test\_\allowbreak{}galactic\_\allowbreak{}rise\_\allowbreak{}profile\_\allowbreak{}and\_\allowbreak{}worst\_\allowbreak{}case}, \code{test\_\allowbreak{}sky\_\allowbreak{}sector\_\allowbreak{}budget\_\allowbreak{}blinds\_\allowbreak{}and\_\allowbreak{}takes\_\allowbreak{}the\_\allowbreak{}quantile}, \code{test\_\allowbreak{}invalid\_\allowbreak{}sky\_\allowbreak{}is\_\allowbreak{}refused}, \code{test\_\allowbreak{}sky\_\allowbreak{}refinement\_\allowbreak{}is\_\allowbreak{}invariant\_\allowbreak{}under\_\allowbreak{}rotation}, \code{test\_\allowbreak{}sky\_\allowbreak{}rotation\_\allowbreak{}drift\_\allowbreak{}is\_\allowbreak{}measured}, \code{test\_\allowbreak{}refined\_\allowbreak{}cells\_\allowbreak{}are\_\allowbreak{}shared\_\allowbreak{}point\_\allowbreak{}by\_\allowbreak{}point}, \code{test\_\allowbreak{}numba\_\allowbreak{}sky\_\allowbreak{}sums\_\allowbreak{}equal\_\allowbreak{}the\_\allowbreak{}numpy\_\allowbreak{}ones}. It is implemented in \code{core/radar\_model.py} (receive chain, converter, polarisation), \code{core/sky.py} and
+\code{core/isolation.py}.\par}
+
 %=====================================================================================================================
 \section{Waveforms}\label{sec:wf}
 %=====================================================================================================================
@@ -640,6 +711,18 @@ variant of the noncoherent trains, and, where a surface clutters the sector, Tay
 trains. The PRI is the shortest unambiguous one, or \SI{1}{ms} for single pulses and for the ambiguous trains a sector
 allows. A sector typically has about \num{6500} candidates.
 
+\subsection{Validity, limitations and verification}
+The compression losses are those of the matched filter at the peak of the ambiguity function, for linear FM with
+a Taylor weighting and for non-linear FM below a Doppler-to-bandwidth ratio of \SI{2}{\percent}; the intra-pulse loss is
+exact for a quadratic phase error. The number of independent samples of an agile train follows the rule $c/2L_r$ and,
+for a dominant scatterer, the share of its fluctuation that a hop does not decorrelate.
+
+Phase codes are excluded. The time multiplex is modelled but not offered to the optimiser, and the imperfect
+interleaving of a real timeline is covered by the load ceiling rather than computed.
+
+{\sloppy The test bench verifies this model with \code{test\_\allowbreak{}modulation\_\allowbreak{}choice\_\allowbreak{}and\_\allowbreak{}compression\_\allowbreak{}loss}, \code{test\_\allowbreak{}range\_\allowbreak{}weighting\_\allowbreak{}follows\_\allowbreak{}the\_\allowbreak{}volume\_\allowbreak{}sidelobes}, \code{test\_\allowbreak{}intra\_\allowbreak{}pulse\_\allowbreak{}velocity\_\allowbreak{}mismatch\_\allowbreak{}law}, \code{test\_\allowbreak{}blind\_\allowbreak{}range\_\allowbreak{}eclipsing\_\allowbreak{}and\_\allowbreak{}unambiguous\_\allowbreak{}pri}, \code{test\_\allowbreak{}sector\_\allowbreak{}range\_\allowbreak{}min\_\allowbreak{}and\_\allowbreak{}resolution\_\allowbreak{}flags}, \code{test\_\allowbreak{}frequency\_\allowbreak{}agility\_\allowbreak{}decorrelates\_\allowbreak{}the\_\allowbreak{}target}, \code{test\_\allowbreak{}agile\_\allowbreak{}variants\_\allowbreak{}fit\_\allowbreak{}the\_\allowbreak{}band}, \code{test\_\allowbreak{}multibeam\_\allowbreak{}values\_\allowbreak{}and\_\allowbreak{}modes}, \code{test\_\allowbreak{}superposition\_\allowbreak{}range\_\allowbreak{}is\_\allowbreak{}the\_\allowbreak{}scaled\_\allowbreak{}one\_\allowbreak{}beam\_\allowbreak{}range}, \code{test\_\allowbreak{}partition\_\allowbreak{}beam\_\allowbreak{}gain\_\allowbreak{}and\_\allowbreak{}lattice}, \code{test\_\allowbreak{}time\_\allowbreak{}multiplex\_\allowbreak{}blocks}, \code{test\_\allowbreak{}search\_\allowbreak{}space\_\allowbreak{}holds\_\allowbreak{}the\_\allowbreak{}short\_\allowbreak{}and\_\allowbreak{}long\_\allowbreak{}pulses\_\allowbreak{}and\_\allowbreak{}wide\_\allowbreak{}bands}, \code{test\_\allowbreak{}pulse\_\allowbreak{}shortening\_\allowbreak{}costs}, \code{test\_\allowbreak{}doppler\_\allowbreak{}weighting\_\allowbreak{}option}. It is implemented in \code{core/radar\_model.py} (waveform objects, compression, multibeam, search space) and the agile variants of
+\code{core/optimizer.py}.\par}
+
 %=====================================================================================================================
 \section{Signal processing}\label{sec:proc}
 %=====================================================================================================================
@@ -673,6 +756,17 @@ greatest-of CFAR, which holds $\Pfa$ at a clutter edge for \SI{0.05}{dB}, are op
 position are the range extent over $c/2B$, the Doppler cells of a block, the velocity and acceleration hypotheses, and
 the angular cells, that is the receive beams per position times the square of the receive-beam spacing. The cells of
 the oversampled grids are correlated and are not counted.
+
+\subsection{Validity, limitations and verification}
+The coherence loss combines the decorrelation of the target over a block and the residual phase variance of the
+oscillator and of the platform; the velocity and acceleration banks are sized for a loss of \SI{1}{dB} half a step
+away and enter the budget by their mean loss. The CFAR losses are exact for the cell-averaging detector on one
+Swerling~1 sample.
+
+The range-migration compensation is represented by its residual loss rather than by an algorithm, and the
+oversampled grids are taken as correlated and not counted in the false alarms.
+
+{\sloppy The test bench verifies this model with \code{test\_\allowbreak{}coherent\_\allowbreak{}blocks\_\allowbreak{}replace\_\allowbreak{}the\_\allowbreak{}coherence\_\allowbreak{}floor}, \code{test\_\allowbreak{}oscillator\_\allowbreak{}phase\_\allowbreak{}noise\_\allowbreak{}through\_\allowbreak{}the\_\allowbreak{}round\_\allowbreak{}trip}, \code{test\_\allowbreak{}velocity\_\allowbreak{}bank\_\allowbreak{}loss\_\allowbreak{}and\_\allowbreak{}hypotheses}, \code{test\_\allowbreak{}straddle\_\allowbreak{}and\_\allowbreak{}cfar\_\allowbreak{}follow\_\allowbreak{}the\_\allowbreak{}processing\_\allowbreak{}entries}, \code{test\_\allowbreak{}false\_\allowbreak{}alarms\_\allowbreak{}count\_\allowbreak{}independent\_\allowbreak{}cells}, \code{test\_\allowbreak{}target\_\allowbreak{}coherence\_\allowbreak{}time\_\allowbreak{}drives\_\allowbreak{}the\_\allowbreak{}coherence\_\allowbreak{}loss}, \code{test\_\allowbreak{}coherent\_\allowbreak{}requirement\_\allowbreak{}independent\_\allowbreak{}of\_\allowbreak{}pulse\_\allowbreak{}count}. It is implemented in \code{core/radar\_model.py} (coherent blocks, banks, grids, CFAR) and \code{core/detection.py}.\par}
 
 %=====================================================================================================================
 \section{Detection criterion}\label{sec:det}
@@ -744,6 +838,18 @@ that number divided by the positions times the independent cells, bounded to $[1
 rounding to the nearest value had produced 10.1 to 10.6 false alarms per revisit). The rounding costs at most one step
 of \SI{12}{\percent} in $\Pfa$, less than \SI{0.02}{dB} of SNR. Every false alarm is then confirmed in Ku exactly like a
 detection, and the Ku looks use $\Pfa = 10^{-8}$.
+
+\subsection{Validity, limitations and verification}
+The detection laws are exact for a square-law detector on integrated samples and a Gamma-distributed target
+power, for any $\Pfa$. The cumulative criterion assumes independent looks from one revisit to the next, which holds when
+the revisit exceeds a few coherence times of the target; a shorter revisit is flagged. The position-loss law combines its
+offsets as independent, and the appearance criterion takes its $N$ looks as independent at a fixed range.
+
+A look below $\Pd = 10^{-3}$ is no longer counted in the cumulative criterion. The Monte-Carlo still draws closing
+targets for a volume whose target appears, and the relief judges such a volume with the closing criterion.
+
+{\sloppy The test bench verifies this model with \code{test\_\allowbreak{}exact\_\allowbreak{}laws\_\allowbreak{}match\_\allowbreak{}the\_\allowbreak{}closed\_\allowbreak{}forms\_\allowbreak{}and\_\allowbreak{}shnidman}, \code{test\_\allowbreak{}cumulative\_\allowbreak{}criterion\_\allowbreak{}and\_\allowbreak{}averaged\_\allowbreak{}pd}, \code{test\_\allowbreak{}false\_\allowbreak{}alarm\_\allowbreak{}policy}, \code{test\_\allowbreak{}echo\_\allowbreak{}loss\_\allowbreak{}in\_\allowbreak{}the\_\allowbreak{}cumulative\_\allowbreak{}criterion}, \code{test\_\allowbreak{}an\_\allowbreak{}appearing\_\allowbreak{}target\_\allowbreak{}takes\_\allowbreak{}n\_\allowbreak{}looks\_\allowbreak{}at\_\allowbreak{}the\_\allowbreak{}same\_\allowbreak{}range}, \code{test\_\allowbreak{}limb\_\allowbreak{}watch\_\allowbreak{}geometry\_\allowbreak{}and\_\allowbreak{}resolution}, \code{test\_\allowbreak{}mc\_\allowbreak{}single\_\allowbreak{}look\_\allowbreak{}matches\_\allowbreak{}the\_\allowbreak{}exact\_\allowbreak{}law}, \code{test\_\allowbreak{}mc\_\allowbreak{}reproducible\_\allowbreak{}and\_\allowbreak{}matches\_\allowbreak{}the\_\allowbreak{}analytic\_\allowbreak{}criterion}, \code{test\_\allowbreak{}mc\_\allowbreak{}hex\_\allowbreak{}reduction}. It is implemented in \code{core/detection.py} (laws, averaged and cumulative criteria, appearance), the $\Pfa$ policy of
+\code{core/radar\_model.py} and the limb geometry of \code{core/frames.py}.\par}
 
 %=====================================================================================================================
 \section{Target models}\label{sec:targets}
@@ -824,6 +930,19 @@ The scene is unknown, so the masking of a weak target by a strong one is reporte
 the envelope of the response of a strong target at one, two and three cells in range, with the weighting of the look,
 and in Doppler, where it is \SI{-13.3}{dB} beyond one cell without a Doppler window.
 
+\subsection{Validity, limitations and verification}
+Each class stands for the mean of a population whose spread enters the sizing RCS ($-2\sigma$), the robustness
+test and the discrimination; the fluctuation is a Gamma law whose shape follows the family, the independent samples of
+the look and the polarisation diversity. The dominant-scatterer model keeps the law of each look and only changes the
+correlation between looks taken at different frequencies.
+
+The frontal depth and the shared variance of the KKV ($\SI{0.3}{m}$, $\beta = 0.5$) and its frontal body RCS are
+proposals awaiting a physical-optics calibration on 3D models, deferred to the second version. The aspect of a target
+over time belongs to the global simulation.
+
+{\sloppy The test bench verifies this model with \code{test\_\allowbreak{}target\_\allowbreak{}library\_\allowbreak{}classes\_\allowbreak{}and\_\allowbreak{}derived\_\allowbreak{}values}, \code{test\_\allowbreak{}sizing\_\allowbreak{}rcs\_\allowbreak{}and\_\allowbreak{}kkv\_\allowbreak{}sized\_\allowbreak{}on\_\allowbreak{}its\_\allowbreak{}body}, \code{test\_\allowbreak{}target\_\allowbreak{}class\_\allowbreak{}added\_\allowbreak{}in\_\allowbreak{}the\_\allowbreak{}file\_\allowbreak{}only}, \code{test\_\allowbreak{}sector\_\allowbreak{}target\_\allowbreak{}resolution}, \code{test\_\allowbreak{}fluctuation\_\allowbreak{}shape\_\allowbreak{}of\_\allowbreak{}a\_\allowbreak{}look}, \code{test\_\allowbreak{}depolarisation\_\allowbreak{}gain\_\allowbreak{}and\_\allowbreak{}acceleration\_\allowbreak{}bank}, \code{test\_\allowbreak{}os\_\allowbreak{}cfar\_\allowbreak{}and\_\allowbreak{}masking\_\allowbreak{}outputs}, \code{test\_\allowbreak{}hop\_\allowbreak{}decorrelation\_\allowbreak{}of\_\allowbreak{}a\_\allowbreak{}dominant\_\allowbreak{}scatterer}, \code{test\_\allowbreak{}common\_\allowbreak{}part\_\allowbreak{}of\_\allowbreak{}the\_\allowbreak{}power\_\allowbreak{}across\_\allowbreak{}frequencies}, \code{test\_\allowbreak{}aspect\_\allowbreak{}table}, \code{test\_\allowbreak{}aspect\_\allowbreak{}policies\_\allowbreak{}and\_\allowbreak{}spreads}, \code{test\_\allowbreak{}sector\_\allowbreak{}with\_\allowbreak{}a\_\allowbreak{}target\_\allowbreak{}class\_\allowbreak{}runs\_\allowbreak{}and\_\allowbreak{}is\_\allowbreak{}valid}. It is implemented in the \code{Target} class, \code{hop\_shape}, \code{common\_part} and \code{b\_shape} of
+\code{core/radar\_model.py}.\par}
+
 %=====================================================================================================================
 \section{Environment}\label{sec:env}
 %=====================================================================================================================
@@ -903,6 +1022,17 @@ Non-threatening objects seen per revisit, such as debris and satellites, are con
 rotation over the round trip, $\Omega = 2\times2.36\cdot10^4\,B_\parallel\,\mathrm{TEC}/f^2$ in SI units, is reported
 from the electron content and the magnetic field of the scenario; it costs nothing with the dual-polarisation receiver.
 
+\subsection{Validity, limitations and verification}
+The structure model casts rays on the triangles of the 3D model inside the near-field tube of the aperture. The
+bodies are spheres with a constant-$\gamma$ backscatter, and the sidelobe clutter is summed exactly over the iso-range
+ring; the self-protection jammer enters the range through the exact solution of the quadratic in $1/R^2$.
+
+Diffraction near the structure, the coupling of the aperture with the structure and the reflections of the Sun,
+the Earth or another face on the hull and the radiators are not modelled. Deceptive jamming (repeaters, false echoes)
+was left out of the model.
+
+{\sloppy The test bench verifies this model with \code{test\_\allowbreak{}structure\_\allowbreak{}cache\_\allowbreak{}is\_\allowbreak{}current}, \code{test\_\allowbreak{}ship\_\allowbreak{}model\_\allowbreak{}matches\_\allowbreak{}the\_\allowbreak{}locked\_\allowbreak{}dimensions\_\allowbreak{}and\_\allowbreak{}its\_\allowbreak{}placement\_\allowbreak{}is\_\allowbreak{}checked}, \code{test\_\allowbreak{}ray\_\allowbreak{}casting\_\allowbreak{}on\_\allowbreak{}the\_\allowbreak{}model}, \code{test\_\allowbreak{}structure\_\allowbreak{}masks\_\allowbreak{}no\_\allowbreak{}owned\_\allowbreak{}direction\_\allowbreak{}and\_\allowbreak{}the\_\allowbreak{}radiators\_\allowbreak{}are\_\allowbreak{}hidden}, \code{test\_\allowbreak{}surface\_\allowbreak{}shadow\_\allowbreak{}and\_\allowbreak{}clutter\_\allowbreak{}geometry}, \code{test\_\allowbreak{}jammers\_\allowbreak{}main\_\allowbreak{}lobe\_\allowbreak{}sidelobes\_\allowbreak{}and\_\allowbreak{}nulling}, \code{test\_\allowbreak{}burn\_\allowbreak{}through\_\allowbreak{}scales\_\allowbreak{}and\_\allowbreak{}cfar\_\allowbreak{}variants}, \code{test\_\allowbreak{}self\_\allowbreak{}protection\_\allowbreak{}jammer\_\allowbreak{}in\_\allowbreak{}the\_\allowbreak{}range}, \code{test\_\allowbreak{}doppler\_\allowbreak{}residual\_\allowbreak{}of\_\allowbreak{}the\_\allowbreak{}clutter}, \code{test\_\allowbreak{}subaperture\_\allowbreak{}clutter\_\allowbreak{}pattern\_\allowbreak{}tables}, \code{test\_\allowbreak{}clutter\_\allowbreak{}gain\_\allowbreak{}restores\_\allowbreak{}the\_\allowbreak{}look\_\allowbreak{}pd}, \code{test\_\allowbreak{}requirement\_\allowbreak{}brought\_\allowbreak{}back\_\allowbreak{}to\_\allowbreak{}the\_\allowbreak{}surface}, \code{test\_\allowbreak{}clutter\_\allowbreak{}by\_\allowbreak{}blocks\_\allowbreak{}is\_\allowbreak{}the\_\allowbreak{}same\_\allowbreak{}sum}, \code{test\_\allowbreak{}environment\_\allowbreak{}per\_\allowbreak{}waveform\_\allowbreak{}outputs}, \code{test\_\allowbreak{}surface\_\allowbreak{}data\_\allowbreak{}survive\_\allowbreak{}a\_\allowbreak{}full\_\allowbreak{}sky\_\allowbreak{}cache}. It is implemented in \code{core/environment.py} and the clutter per waveform of \code{core/optimizer.py}.\par}
+
 %=====================================================================================================================
 \section{Radar equation and loss budget}\label{sec:solve}
 %=====================================================================================================================
@@ -940,6 +1070,15 @@ The cost of one search position is electrical. Its energy is $P_{\mathrm{pk}}\,N
 time $N\tau\,t/c_d$, where $t$ is the number of trains per dwell (the beams of a time multiplex, 1 otherwise) and $c_d$
 the number of positions one dwell covers ($1$, $B_{\mathrm{tx}}$, or $B_{\mathrm{tx}}$ times the cell ratio of the
 sub-aperture).
+
+\subsection{Validity, limitations and verification}
+The energy form of the radar equation holds for every look of the model; each loss term is computed by its own
+law and the total is their sum in decibels. An independent derivation by hand of the reference case agrees within
+\SI{0.5}{\percent} and runs as the self-test of the model.
+
+The losses are taken as independent and additive; their correlations, if any, are not modelled.
+
+{\sloppy The test bench verifies this model with \code{test\_\allowbreak{}model\_\allowbreak{}selftest\_\allowbreak{}passes}, \code{test\_\allowbreak{}model\_\allowbreak{}cli\_\allowbreak{}selftest}, \code{test\_\allowbreak{}range\_\allowbreak{}scales\_\allowbreak{}as\_\allowbreak{}rcs\_\allowbreak{}quarter\_\allowbreak{}power}, \code{test\_\allowbreak{}range\_\allowbreak{}scales\_\allowbreak{}as\_\allowbreak{}peak\_\allowbreak{}power\_\allowbreak{}quarter\_\allowbreak{}power}, \code{test\_\allowbreak{}range\_\allowbreak{}independent\_\allowbreak{}of\_\allowbreak{}face\_\allowbreak{}electrical\_\allowbreak{}power}, \code{test\_\allowbreak{}range\_\allowbreak{}decreases\_\allowbreak{}with\_\allowbreak{}scan\_\allowbreak{}angle}, \code{test\_\allowbreak{}total\_\allowbreak{}losses\_\allowbreak{}are\_\allowbreak{}the\_\allowbreak{}sum\_\allowbreak{}of\_\allowbreak{}the\_\allowbreak{}terms}. It is implemented in \code{solve()} and \code{solve\_look} in \code{core/radar\_model.py}.\par}
 
 %=====================================================================================================================
 \section{Search optimiser}\label{sec:opt}
@@ -1002,6 +1141,17 @@ of the S2 confirmation mode are solved to \SI{0.05}{dB} with sixteen SNR quantil
 two test missions these settings change the search energy by at most \SI{+0.25}{\percent} in total, with one sector at
 \SI{+9}{\percent} and another at \SI{-5}{\percent} because the frequency matters for some sectors, for a run seven to
 eight times faster.
+
+\subsection{Validity, limitations and verification}
+The plan is optimal within its search space and its objective, for one instant: the separation of the scan
+factor, $R(\theta) = R(0)\,h(f,\theta)$, is checked at run time, the pruning of dominated candidates is exact, and every
+comparison of costs is rounded so that ties are broken in the same way on every machine. The quiet-spectrum shortcut was
+measured against the full search.
+
+A plan holds a waveform only for the scan bins populated at the instant, and the flight tables re-select only the
+frequency; plans valid for every orientation of a volume belong to the global simulation.
+
+{\sloppy The test bench verifies this model with \code{test\_\allowbreak{}frequency\_\allowbreak{}grid\_\allowbreak{}is\_\allowbreak{}derived\_\allowbreak{}from\_\allowbreak{}the\_\allowbreak{}band\_\allowbreak{}and\_\allowbreak{}the\_\allowbreak{}exclusions}, \code{test\_\allowbreak{}two\_\allowbreak{}pass\_\allowbreak{}frequency\_\allowbreak{}search\_\allowbreak{}matches\_\allowbreak{}the\_\allowbreak{}exhaustive\_\allowbreak{}one}, \code{test\_\allowbreak{}quiet\_\allowbreak{}spectrum\_\allowbreak{}evaluates\_\allowbreak{}few\_\allowbreak{}centres\_\allowbreak{}and\_\allowbreak{}stays\_\allowbreak{}near\_\allowbreak{}the\_\allowbreak{}full\_\allowbreak{}search}, \code{test\_\allowbreak{}ties\_\allowbreak{}are\_\allowbreak{}broken\_\allowbreak{}deterministically}, \code{test\_\allowbreak{}invalid\_\allowbreak{}spectrum\_\allowbreak{}inputs\_\allowbreak{}are\_\allowbreak{}refused}, \code{test\_\allowbreak{}exclusions\_\allowbreak{}move\_\allowbreak{}the\_\allowbreak{}frequency\_\allowbreak{}and\_\allowbreak{}are\_\allowbreak{}flagged}, \code{test\_\allowbreak{}pruning\_\allowbreak{}of\_\allowbreak{}dominated\_\allowbreak{}candidates\_\allowbreak{}is\_\allowbreak{}exact}, \code{test\_\allowbreak{}lattice\_\allowbreak{}spacing\_\allowbreak{}threads\_\allowbreak{}through\_\allowbreak{}the\_\allowbreak{}model}, \code{test\_\allowbreak{}optimiser\_\allowbreak{}keeps\_\allowbreak{}the\_\allowbreak{}cheapest\_\allowbreak{}spacing}, \code{test\_\allowbreak{}pulse\_\allowbreak{}scale\_\allowbreak{}never\_\allowbreak{}above\_\allowbreak{}full\_\allowbreak{}pulse}, \code{test\_\allowbreak{}no\_\allowbreak{}frequency\_\allowbreak{}above\_\allowbreak{}scan\_\allowbreak{}break\_\allowbreak{}when\_\allowbreak{}it\_\allowbreak{}leaves\_\allowbreak{}sky\_\allowbreak{}unscanned}, \code{test\_\allowbreak{}parallel\_\allowbreak{}run\_\allowbreak{}equals\_\allowbreak{}sequential}, \code{test\_\allowbreak{}optimiser\_\allowbreak{}solve\_\allowbreak{}path\_\allowbreak{}is\_\allowbreak{}bit\_\allowbreak{}identical\_\allowbreak{}to\_\allowbreak{}solve}, \code{test\_\allowbreak{}flight\_\allowbreak{}table\_\allowbreak{}spreads\_\allowbreak{}over\_\allowbreak{}the\_\allowbreak{}band\_\allowbreak{}and\_\allowbreak{}flags\_\allowbreak{}degraded}, \code{test\_\allowbreak{}flight\_\allowbreak{}table\_\allowbreak{}keeps\_\allowbreak{}the\_\allowbreak{}search\_\allowbreak{}after\_\allowbreak{}a\_\allowbreak{}forced\_\allowbreak{}plan}, \code{test\_\allowbreak{}positions\_\allowbreak{}times\_\allowbreak{}cell\_\allowbreak{}area\_\allowbreak{}is\_\allowbreak{}sector\_\allowbreak{}area}, \code{test\_\allowbreak{}faces\_\allowbreak{}partition\_\allowbreak{}the\_\allowbreak{}scanned\_\allowbreak{}sphere}. It is implemented in \code{core/optimizer.py} (\code{\_best\_plan}, \code{optimise\_sector}, \code{run}).\par}
 
 %=====================================================================================================================
 \section{Confirmation and active tracking in Ku}\label{sec:ku}
@@ -1098,6 +1248,19 @@ target present, in which the false alarms are still confirmed because they arriv
 mode and the Ku frequency are nevertheless chosen at the peak, since they must hold when the targets come. The peak is
 then tested apart (Section~\ref{sec:peak}).
 
+\subsection{Validity, limitations and verification}
+The confirmation probabilities are computed exactly over the SNR law of the first detection, the angle error and
+the Ku patterns, and the Monte-Carlo agrees with them. The track model is the steady state of a Singer Kalman filter
+with misses, with accuracies held at a fluctuating SNR and a loss chain over correlated misses; the initiation follows the
+predicted pointing error.
+
+The steady-state filter does not follow a manoeuvre in transient; the stretched tracks of the saturation are priced
+without recomputing the wider prediction, which is optimistic. The KKV/decoy discrimination is optimistic without the
+spread of the classes.
+
+{\sloppy The test bench verifies this model with \code{test\_\allowbreak{}confirmation\_\allowbreak{}probability\_\allowbreak{}grows\_\allowbreak{}with\_\allowbreak{}margin}, \code{test\_\allowbreak{}ku\_\allowbreak{}centres\_\allowbreak{}follow\_\allowbreak{}the\_\allowbreak{}band\_\allowbreak{}and\_\allowbreak{}the\_\allowbreak{}exclusions}, \code{test\_\allowbreak{}ku\_\allowbreak{}cluster\_\allowbreak{}superposition\_\allowbreak{}loss\_\allowbreak{}is\_\allowbreak{}interpolated}, \code{test\_\allowbreak{}ku\_\allowbreak{}scan\_\allowbreak{}factor\_\allowbreak{}is\_\allowbreak{}common\_\allowbreak{}to\_\allowbreak{}the\_\allowbreak{}waveforms}, \code{test\_\allowbreak{}ku\_\allowbreak{}look\_\allowbreak{}is\_\allowbreak{}shortened\_\allowbreak{}to\_\allowbreak{}its\_\allowbreak{}need}, \code{test\_\allowbreak{}confirmation\_\allowbreak{}margin\_\allowbreak{}is\_\allowbreak{}solved\_\allowbreak{}continuously}, \code{test\_\allowbreak{}single\_\allowbreak{}look\_\allowbreak{}pd\_\allowbreak{}uses\_\allowbreak{}the\_\allowbreak{}exact\_\allowbreak{}law}, \code{test\_\allowbreak{}s2\_\allowbreak{}touch\_\allowbreak{}is\_\allowbreak{}an\_\allowbreak{}s\_\allowbreak{}confirm\_\allowbreak{}waveform\_\allowbreak{}and\_\allowbreak{}promote\_\allowbreak{}is\_\allowbreak{}gone}, \code{test\_\allowbreak{}harmonic\_\allowbreak{}cover\_\allowbreak{}of\_\allowbreak{}the\_\allowbreak{}ku\_\allowbreak{}channel}, \code{test\_\allowbreak{}s2\_\allowbreak{}gains\_\allowbreak{}kept\_\allowbreak{}per\_\allowbreak{}touch\_\allowbreak{}grid\_\allowbreak{}are\_\allowbreak{}exact}, \code{test\_\allowbreak{}confirmation\_\allowbreak{}with\_\allowbreak{}a\_\allowbreak{}common\_\allowbreak{}part\_\allowbreak{}matches\_\allowbreak{}the\_\allowbreak{}draws}, \code{test\_\allowbreak{}singer\_\allowbreak{}model\_\allowbreak{}is\_\allowbreak{}consistent}, \code{test\_\allowbreak{}allowed\_\allowbreak{}measurement\_\allowbreak{}meets\_\allowbreak{}the\_\allowbreak{}requirement\_\allowbreak{}and\_\allowbreak{}shrinks\_\allowbreak{}with\_\allowbreak{}the\_\allowbreak{}period}, \code{test\_\allowbreak{}track\_\allowbreak{}state\_\allowbreak{}floors\_\allowbreak{}and\_\allowbreak{}feasibility}, \code{test\_\allowbreak{}pointing\_\allowbreak{}law\_\allowbreak{}and\_\allowbreak{}cluster\_\allowbreak{}cell}, \code{test\_\allowbreak{}track\_\allowbreak{}look\_\allowbreak{}banks\_\allowbreak{}and\_\allowbreak{}coupling\_\allowbreak{}residual}, \code{test\_\allowbreak{}attenuator\_\allowbreak{}steps}, \code{test\_\allowbreak{}track\_\allowbreak{}loss\_\allowbreak{}chain}, \code{test\_\allowbreak{}initiation\_\allowbreak{}converges}, \code{test\_\allowbreak{}discrimination\_\allowbreak{}indices}, \code{test\_\allowbreak{}intermittent\_\allowbreak{}filter\_\allowbreak{}and\_\allowbreak{}kappa}, \code{test\_\allowbreak{}fast\_\allowbreak{}initiation\_\allowbreak{}chain}, \code{test\_\allowbreak{}fast\_\allowbreak{}initiation\_\allowbreak{}keeps\_\allowbreak{}the\_\allowbreak{}pointing\_\allowbreak{}and\_\allowbreak{}lengthens\_\allowbreak{}the\_\allowbreak{}steps}, \code{test\_\allowbreak{}initiation\_\allowbreak{}hop\_\allowbreak{}frequencies}, \code{test\_\allowbreak{}initiation\_\allowbreak{}research\_\allowbreak{}cluster}, \code{test\_\allowbreak{}initiation\_\allowbreak{}chain\_\allowbreak{}over\_\allowbreak{}the\_\allowbreak{}common\_\allowbreak{}part}, \code{test\_\allowbreak{}tracking\_\allowbreak{}loads\_\allowbreak{}add\_\allowbreak{}up}, \code{test\_\allowbreak{}mc\_\allowbreak{}confirmation\_\allowbreak{}matches\_\allowbreak{}the\_\allowbreak{}analytic\_\allowbreak{}success}, \code{test\_\allowbreak{}mc\_\allowbreak{}batch\_\allowbreak{}kalman\_\allowbreak{}reaches\_\allowbreak{}the\_\allowbreak{}steady\_\allowbreak{}covariance}. It is implemented in \code{core/tracking.py} (confirmation, Ku looks, budgets in the nominal and peak views) and
+\code{core/trackmodel.py} (filter, loss chain, initiation, discrimination).\par}
+
 %=====================================================================================================================
 \section{Scheduler}\label{sec:sched}
 %=====================================================================================================================
@@ -1167,6 +1330,16 @@ the Ku channel, the Ku looks avoid the S slots.
 The latency of a confirmation is the 95\,\% wait of the P2 class plus its service, its round trips and the processing
 latency of the detection (Section~\ref{sec:compute}). It is compared with the requirement of the sector, or by default
 with \SI{10}{\percent} of the time to impact at the detection range.
+
+\subsection{Validity, limitations and verification}
+The statistical budget is Cobham's formula for a non-preemptive priority queue, and the synthetic timeline serves
+the tasks deterministically over the longest revisit of each face; the bit-reversed Morton order is uniform at every
+prefix of a frame.
+
+The timeline is synthetic: the real arrivals and the dynamic interleaving of the tasks are played by the
+Monte-Carlo and, in flight, by the global simulation.
+
+{\sloppy The test bench verifies this model with \code{test\_\allowbreak{}priorities\_\allowbreak{}and\_\allowbreak{}latency\_\allowbreak{}requirement}, \code{test\_\allowbreak{}priority\_\allowbreak{}queue\_\allowbreak{}and\_\allowbreak{}shedding}, \code{test\_\allowbreak{}synthetic\_\allowbreak{}timeline\_\allowbreak{}serves\_\allowbreak{}priorities}, \code{test\_\allowbreak{}scheduler\_\allowbreak{}mission\_\allowbreak{}keys}, \code{test\_\allowbreak{}bit\_\allowbreak{}reversed\_\allowbreak{}morton\_\allowbreak{}is\_\allowbreak{}prefix\_\allowbreak{}uniform}, \code{test\_\allowbreak{}lattice\_\allowbreak{}shifts\_\allowbreak{}and\_\allowbreak{}counts}, \code{test\_\allowbreak{}scheduler\_\allowbreak{}timeline\_\allowbreak{}replayed\_\allowbreak{}as\_\allowbreak{}built}, \code{test\_\allowbreak{}mc\_\allowbreak{}greedy\_\allowbreak{}matches\_\allowbreak{}the\_\allowbreak{}scheduler\_\allowbreak{}rule}. It is implemented in \code{core/scheduler.py} and \code{core/scanorder.py}.\par}
 
 %=====================================================================================================================
 \section{Compute and data}\label{sec:compute}
@@ -1242,6 +1415,16 @@ by the response of the filter of each candidate frequency, about $10^4$ operatio
 the load, since even a hundred re-selections per second stay seven orders of magnitude below the load of a face. The
 full re-optimisation stays in mission preparation, and the Ku confirmation frequency has no flight table yet.
 
+\subsection{Validity, limitations and verification}
+The operation counts are those of the algorithms named in the table, and the listening time of a search look
+follows the range of its volume; the simultaneous beams are an upper bound by Little's law. The energy per operation
+and per bit are optimistic values for 2050--2060.
+
+The memory bandwidth of \SI{200}{TB/s} is a working value to be refined with the architecture of the processor;
+the cost of an in-flight re-selection is reported and not counted.
+
+{\sloppy The test bench verifies this model with \code{test\_\allowbreak{}compute\_\allowbreak{}look\_\allowbreak{}cost\_\allowbreak{}by\_\allowbreak{}hand}, \code{test\_\allowbreak{}compute\_\allowbreak{}budget\_\allowbreak{}invariants}, \code{test\_\allowbreak{}compute\_\allowbreak{}partition\_\allowbreak{}dwell\_\allowbreak{}beams}, \code{test\_\allowbreak{}compute\_\allowbreak{}memory\_\allowbreak{}counts}. It is implemented in \code{core/compute.py}.\par}
+
 %=====================================================================================================================
 \section{Re-pointing in flight}\label{sec:repoint}
 %=====================================================================================================================
@@ -1290,6 +1473,15 @@ whole attitude history is judged along the flight plan by the time profile (Sect
 \subsection{Computing}
 Re-pointing costs about 100 operations per pointing, plus the mask of each volume not tied to the ship at every frame,
 about $10^7$ operations per second per face, which is negligible.
+
+\subsection{Validity, limitations and verification}
+The pointing error and the lever-arm residual are sized at the worst case of the rates and accelerations of the
+file; the coverage of a volume stays exact while the ship turns, since every pointing is placed at its own instant.
+
+The centre of gravity is fixed at half the length of the ship in a first approach. The migration between faces is
+checked at the instant; its effect over the flight is judged by the time profile.
+
+{\sloppy The test bench verifies this model with \code{test\_\allowbreak{}repoint\_\allowbreak{}navigation\_\allowbreak{}error\_\allowbreak{}by\_\allowbreak{}hand}, \code{test\_\allowbreak{}repoint\_\allowbreak{}lever\_\allowbreak{}arm\_\allowbreak{}by\_\allowbreak{}hand}, \code{test\_\allowbreak{}repoint\_\allowbreak{}migration\_\allowbreak{}skips\_\allowbreak{}ship\_\allowbreak{}frame\_\allowbreak{}and\_\allowbreak{}flags\_\allowbreak{}overload}, \code{test\_\allowbreak{}turning\_\allowbreak{}the\_\allowbreak{}ship\_\allowbreak{}turns\_\allowbreak{}the\_\allowbreak{}faces}. It is implemented in \code{core/repoint.py}.\par}
 
 %=====================================================================================================================
 \section{Load control}\label{sec:load}
@@ -1549,6 +1741,19 @@ the neighbour up to the load ceiling and the part it could take. The verdict is 
 sector's own, else those of its class); for another assumption the operator edits the class or overrides the sector and
 computes again.
 
+\subsection{Validity, limitations and verification}
+The allocation rule solves exact linear programmes over the parts of the needs, and a volume served in part is
+planned again for real until its plan fits under the ceiling. The margin reuse corrects non-linear resources by the
+secant and steps by bisection, and the advice is verified by recomputing the mission. The relief and the redundancies
+use the plans the run kept.
+
+A part transferred to a neighbouring face is carried at the plan kept, without re-planning its directions. The
+peak is assumed simultaneous on all volumes and keeps the P4 search at its plan for the heat, the computing and the
+scheduler, which is prudent. The allocation in flight is dynamic only in the global simulation.
+
+{\sloppy The test bench verifies this model with \code{test\_\allowbreak{}rule\_\allowbreak{}enough\_\allowbreak{}resources\_\allowbreak{}serves\_\allowbreak{}every\_\allowbreak{}demand\_\allowbreak{}at\_\allowbreak{}least\_\allowbreak{}cost}, \code{test\_\allowbreak{}rule\_\allowbreak{}ship\_\allowbreak{}short\_\allowbreak{}serves\_\allowbreak{}the\_\allowbreak{}tiers\_\allowbreak{}in\_\allowbreak{}order\_\allowbreak{}and\_\allowbreak{}loses\_\allowbreak{}range\_\allowbreak{}first}, \code{test\_\allowbreak{}rule\_\allowbreak{}moves\_\allowbreak{}overlap\_\allowbreak{}shares\_\allowbreak{}to\_\allowbreak{}the\_\allowbreak{}neighbouring\_\allowbreak{}face}, \code{test\_\allowbreak{}rule\_\allowbreak{}progressive\_\allowbreak{}filling\_\allowbreak{}and\_\allowbreak{}spare\_\allowbreak{}to\_\allowbreak{}the\_\allowbreak{}revisits}, \code{test\_\allowbreak{}rule\_\allowbreak{}time\_\allowbreak{}budget\_\allowbreak{}binds\_\allowbreak{}and\_\allowbreak{}never\_\allowbreak{}shed\_\allowbreak{}tiers\_\allowbreak{}flag\_\allowbreak{}the\_\allowbreak{}mission}, \code{test\_\allowbreak{}rule\_\allowbreak{}exact\_\allowbreak{}overlap\_\allowbreak{}share\_\allowbreak{}moves\_\allowbreak{}to\_\allowbreak{}the\_\allowbreak{}neighbour}, \code{test\_\allowbreak{}allocate\_\allowbreak{}rule\_\allowbreak{}on\_\allowbreak{}an\_\allowbreak{}exact\_\allowbreak{}result}, \code{test\_\allowbreak{}moved\_\allowbreak{}results\_\allowbreak{}shift\_\allowbreak{}the\_\allowbreak{}face\_\allowbreak{}totals}, \code{test\_\allowbreak{}verdict\_\allowbreak{}degraded\_\allowbreak{}search\_\allowbreak{}volume}, \code{test\_\allowbreak{}mission\_\allowbreak{}choice\_\allowbreak{}relieves\_\allowbreak{}the\_\allowbreak{}most\_\allowbreak{}loaded\_\allowbreak{}face}, \code{test\_\allowbreak{}couplings\_\allowbreak{}feed\_\allowbreak{}back\_\allowbreak{}only\_\allowbreak{}what\_\allowbreak{}moves\_\allowbreak{}a\_\allowbreak{}choice}, \code{test\_\allowbreak{}margin\_\allowbreak{}fill\_\allowbreak{}one\_\allowbreak{}factor\_\allowbreak{}until\_\allowbreak{}a\_\allowbreak{}face\_\allowbreak{}or\_\allowbreak{}rr\_\allowbreak{}min}, \code{test\_\allowbreak{}margin\_\allowbreak{}reuse\_\allowbreak{}corrects\_\allowbreak{}a\_\allowbreak{}non\_\allowbreak{}linear\_\allowbreak{}resource}, \code{test\_\allowbreak{}margin\_\allowbreak{}reuse\_\allowbreak{}is\_\allowbreak{}the\_\allowbreak{}last\_\allowbreak{}power\_\allowbreak{}tier}, \code{test\_\allowbreak{}load\_\allowbreak{}ceiling\_\allowbreak{}alert\_\allowbreak{}between\_\allowbreak{}ceiling\_\allowbreak{}and\_\allowbreak{}one}, \code{test\_\allowbreak{}prio\_\allowbreak{}track\_\allowbreak{}speeds\_\allowbreak{}up\_\allowbreak{}the\_\allowbreak{}track\_\allowbreak{}cadence\_\allowbreak{}only}, \code{test\_\allowbreak{}reuse\_\allowbreak{}default\_\allowbreak{}floors}, \code{test\_\allowbreak{}reuse\_\allowbreak{}bisection\_\allowbreak{}on\_\allowbreak{}a\_\allowbreak{}step\_\allowbreak{}resource}, \code{test\_\allowbreak{}saturation\_\allowbreak{}table\_\allowbreak{}extra\_\allowbreak{}tracks\_\allowbreak{}alone}, \code{test\_\allowbreak{}track\_\allowbreak{}floor\_\allowbreak{}from\_\allowbreak{}the\_\allowbreak{}loss\_\allowbreak{}chain}, \code{test\_\allowbreak{}critique\_\allowbreak{}threshold\_\allowbreak{}per\_\allowbreak{}mode}, \code{test\_\allowbreak{}ku\_\allowbreak{}levers\_\allowbreak{}give\_\allowbreak{}back\_\allowbreak{}burn\_\allowbreak{}through\_\allowbreak{}and\_\allowbreak{}confirmations}, \code{test\_\allowbreak{}a\_\allowbreak{}slower\_\allowbreak{}revisit\_\allowbreak{}never\_\allowbreak{}meets\_\allowbreak{}the\_\allowbreak{}need}, \code{test\_\allowbreak{}redundancy\_\allowbreak{}uses\_\allowbreak{}the\_\allowbreak{}plans\_\allowbreak{}given}, \code{test\_\allowbreak{}redundancy\_\allowbreak{}advice\_\allowbreak{}comes\_\allowbreak{}first\_\allowbreak{}and\_\allowbreak{}applies}, \code{test\_\allowbreak{}overlap\_\allowbreak{}takeable\_\allowbreak{}within\_\allowbreak{}the\_\allowbreak{}neighbour\_\allowbreak{}margin}, \code{test\_\allowbreak{}verdict\_\allowbreak{}states\_\allowbreak{}by\_\allowbreak{}kind}, \code{test\_\allowbreak{}verdict\_\allowbreak{}ko\_\allowbreak{}alert\_\allowbreak{}priorities\_\allowbreak{}and\_\allowbreak{}limiting}, \code{test\_\allowbreak{}verdict\_\allowbreak{}on\_\allowbreak{}the\_\allowbreak{}frozen\_\allowbreak{}missions}, \code{test\_\allowbreak{}advice\_\allowbreak{}laws\_\allowbreak{}alone\_\allowbreak{}and\_\allowbreak{}uniform}, \code{test\_\allowbreak{}verify\_\allowbreak{}bisects\_\allowbreak{}to\_\allowbreak{}the\_\allowbreak{}smallest\_\allowbreak{}relaxation}, \code{test\_\allowbreak{}search\_\allowbreak{}law\_\allowbreak{}counts\_\allowbreak{}the\_\allowbreak{}look\_\allowbreak{}spacing}, \code{test\_\allowbreak{}verdict\_\allowbreak{}grouped\_\allowbreak{}by\_\allowbreak{}constraint}. It is implemented in \code{core/allocation.py}, \code{core/redundancy.py}, \code{core/margin.py}, \code{core/validation.py} and the
+global loop, the confirmation of the allocation and the peak in \code{core/optimizer.py}.\par}
+
 %=====================================================================================================================
 \section{Monte-Carlo verification}\label{sec:mc}
 %=====================================================================================================================
@@ -1596,6 +1801,15 @@ targets are played through search, confirmation and tracks on an evaluation miss
 model, with one sector per class and one bracket per tracked class, drawn once with its own seed and frozen. The report
 gives, for each class, the chain with true targets and the share of failures in each bin of each drawn parameter, so that
 the parameters that make the chain fail stand out.
+
+\subsection{Validity, limitations and verification}
+The draws reuse the SNR of each look from the plan and decide every look exactly; the confidence intervals are
+Wilson intervals at \SI{95}{\percent}, and the parallel draws reproduce the sequential run.
+
+The Monte-Carlo verifies the plan at one instant; it does not draw the attitude history, which the time profile
+and the global simulation cover.
+
+{\sloppy The test bench verifies this model with \code{test\_\allowbreak{}mc\_\allowbreak{}wilson\_\allowbreak{}interval}, \code{test\_\allowbreak{}mc\_\allowbreak{}poisson\_\allowbreak{}and\_\allowbreak{}quantile\_\allowbreak{}intervals}, \code{test\_\allowbreak{}mc\_\allowbreak{}rows\_\allowbreak{}enter\_\allowbreak{}the\_\allowbreak{}verdict}, \code{test\_\allowbreak{}mc\_\allowbreak{}load\_\allowbreak{}ceiling\_\allowbreak{}bisection}. It is implemented in \code{core/montecarlo.py} and \code{tools/robustness.py}.\par}
 
 %=====================================================================================================================
 \section{Mission settings and target presentation}\label{sec:mission51}
@@ -1653,6 +1867,17 @@ the frequency of the calculation, and it is applied until the geometry or the re
 demanding lunar test case the estimate came within $-12$ to $+6\,\%$ of the exact energy per face before recalibration
 and within $-5$ to $+6\,\%$ after it, the S time within $\pm8\,\%$ and the Ku time within $+4\,\%$.
 
+\subsection{Validity, limitations and verification}
+The estimate prices the cells of a volume with the plan of the exact optimiser for the whole volume at one
+frequency, and the same allocation rule shares the resources; recalibrated on an exact result, it came within $-5$ to
+$+6\,\%$ of the exact energy per face on a demanding lunar case.
+
+Simultaneous beams, buffers, heat and the eclipse of the common slots are not estimated, and the Ku frequency of
+the confirmation is a reference value; the verdict always comes from the exact calculation.
+
+{\sloppy The test bench verifies this model with \code{test\_\allowbreak{}fingerprints\_\allowbreak{}of\_\allowbreak{}the\_\allowbreak{}recalibration\_\allowbreak{}and\_\allowbreak{}the\_\allowbreak{}cost\_\allowbreak{}profile}, \code{test\_\allowbreak{}fast\_\allowbreak{}estimate\_\allowbreak{}always\_\allowbreak{}on}, \code{test\_\allowbreak{}live\_\allowbreak{}allocation\_\allowbreak{}from\_\allowbreak{}the\_\allowbreak{}fast\_\allowbreak{}estimate}, \code{test\_\allowbreak{}instant\_\allowbreak{}profile\_\allowbreak{}prices\_\allowbreak{}the\_\allowbreak{}tracks\_\allowbreak{}by\_\allowbreak{}the\_\allowbreak{}step\_\allowbreak{}3\_\allowbreak{}3\_\allowbreak{}model}, \code{test\_\allowbreak{}fast\_\allowbreak{}estimate\_\allowbreak{}follows\_\allowbreak{}the\_\allowbreak{}rx\_\allowbreak{}setting}, \code{test\_\allowbreak{}cost\_\allowbreak{}table\_\allowbreak{}matches\_\allowbreak{}the\_\allowbreak{}parameter\_\allowbreak{}file}, \code{test\_\allowbreak{}diagnosis\_\allowbreak{}of\_\allowbreak{}the\_\allowbreak{}live\_\allowbreak{}estimate}. It is implemented in \code{core/cost\_estimate.py}, \code{core/cost\_profile.py}, \code{core/calibration.py} and
+\code{core/diagnosis.py}.\par}
+
 %=====================================================================================================================
 \section{Time profile along the flight plan}\label{sec:profile}
 %=====================================================================================================================
@@ -1677,6 +1902,15 @@ at most eight of them. A click on an instant brings the preparation to that inst
 an exact calculation; running the exact calculations automatically at the flagged instants was dropped, because a
 demanding instant takes tens of minutes and the estimate has become close to the exact result. A threshold of
 availability per volume may be added later.
+
+\subsection{Validity, limitations and verification}
+Each instant is judged by the fast estimate with its own plan, and the sampling follows the attitude waypoints,
+the turns and the motion of the central body.
+
+A threshold of availability per volume is not yet defined; a doubtful instant is checked by an exact calculation
+launched by the operator.
+
+{\sloppy The test bench verifies this model with \code{test\_\allowbreak{}profile\_\allowbreak{}availability\_\allowbreak{}and\_\allowbreak{}longest\_\allowbreak{}outage}, \code{test\_\allowbreak{}profile\_\allowbreak{}events\_\allowbreak{}and\_\allowbreak{}flags}, \code{test\_\allowbreak{}profile\_\allowbreak{}sampling\_\allowbreak{}keeps\_\allowbreak{}turns\_\allowbreak{}and\_\allowbreak{}the\_\allowbreak{}time\_\allowbreak{}step}. It is implemented in \code{core/time\_profile.py}.\par}
 
 %=====================================================================================================================
 \section{Other functions}

@@ -7,8 +7,10 @@ metadata:
 
 Layout (2026-11-01): the repository root holds the two .exe launchers (tools/gen_launchers.py, icon embedded, tracked) and app/, everything else; run every command from app/.
 
-Language: the user writes in French; answer in French. Code, comments, toml sources and the memory are in English;
-app/Documentation/*.md is in French.
+Language: the user writes in French; answer in French. ENGLISH IS THE DEFAULT LANGUAGE OF THE PROJECT (user,
+2026-11-29): code, comments, toml sources, memory and documentation are written in English; app/Documentation/*.md
+written in French before that date is being rewritten in English (radar_design = single reference, Choix_architecturaux
+reduced to an English decision journal).
 
 Repo: git root C:\Users\MAIN_PC\Documents\TLW\RADARv6 (work dir app\), remote https://github.com/LetMePickThat/C.44.git,
 branch main. Git has NO identity configured: commit with
