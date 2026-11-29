@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 PROFILE TAB -- the mission judged along the flight plan of its linked scenario (option A, framed with the user on
-10 November 2026, decisions P1 to P5; Choix_architecturaux, last entry of 10 November).
+10 November 2026, decisions P1 to P5; Decision_journal, last entry of 10 November).
 
 The profile (core/time_profile.py, pass T1) evaluates the mission at the instants sampled along the flight plan (P1),
 each instant with its own optimal plan (the final allocation rule on the fast estimate), and judges each watched volume

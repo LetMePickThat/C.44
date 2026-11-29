@@ -368,7 +368,7 @@ def full_pass() -> int:
                            env={k: v for k, v in os.environ.items() if k != "RADAR_PARAM_TRACE"})
         lines = [ln for ln in (g.stdout or "").splitlines() if ln.startswith("traceability")]
         print(f"[N3] {lines[-1] if lines and g.returncode == 0 else 'traceability: generation FAILED: ' + (g.stderr or '')[-300:]}"
-              f" (Documentation/Tracabilite_des_parametres.md)")
+              f" (Documentation/Parameter_traceability.md)")
     else:
         print("[N3] traceability not regenerated: the collection of the readers is incomplete (a case, the self-test or "
               "the suite did not finish)")

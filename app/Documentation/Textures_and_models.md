@@ -1,6 +1,6 @@
 # Textures and models of the celestial bodies
 
-State on 30 October 2026 (decisions P48 and P49 of the decision journal `Choix_architecturaux.md`). The maps are in
+State on 30 October 2026 (decisions P48 and P49 of the decision journal `Decision_journal.md`). The maps are in
 `assets/textures/<English name in lower case>.jpg` and the shape models in `assets/models/<Name>.obj`.
 
 ## Expected formats

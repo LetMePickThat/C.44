@@ -2264,7 +2264,7 @@ def test_param_trace_records_the_readers(tmp_path):
 
 
 def test_traceability_document_is_current():
-    """Step 5.6: Documentation/Tracabilite_des_parametres.md carries the stamps of the values and statuses of the file;
+    """Step 5.6: Documentation/Parameter_traceability.md carries the stamps of the values and statuses of the file;
     after an edit of radar_system.toml it must be generated again (python tools/gen_param_trace.py, or the next N3,
     which regenerates it at its end: skipped inside the N3)."""
     if os.environ.get("RADAR_N3_REGEN") == "1":

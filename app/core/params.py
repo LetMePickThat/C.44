@@ -20,7 +20,7 @@ every read records which module and function read which entry; each process appe
 function) once to <directory>/<pid>.jsonl at the moment it first occurs, so worker processes that end without a normal
 exit lose nothing. A read at the top level of a module (a module constant) is recorded with the function "<module>".
 Off by default (one test of a module variable per read). The full test pass N3 sets it; tools/gen_param_trace.py
-assembles the files into Documentation/Tracabilite_des_parametres.md.
+assembles the files into Documentation/Parameter_traceability.md.
 """
 from __future__ import annotations
 

@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 TIME PROFILE OF A MISSION ALONG ITS FLIGHT PLAN -- option A, pass T1 (framed with the user on 10 November 2026,
-decisions P1 to P5; Choix_architecturaux, last entry of 10 November 2026).
+decisions P1 to P5; Decision_journal, last entry of 10 November 2026).
 
 The mission preparation judges a radar configuration along the flight plan of its linked scenario, each instant with
 its own optimal plan (no worst-case aggregation: user), by the availability of each watched volume:

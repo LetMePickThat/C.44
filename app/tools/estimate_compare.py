@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-ESTIMATE COMPARE -- the fast estimate of a mission against its exact run (Documentation/Notes_de_travail/
+ESTIMATE COMPARE -- the fast estimate of a mission against its exact run (Documentation/Working_notes/
 estimate-vs-exact.md, 12 November 2026: "the estimate must match the exact calculation much better").
 
     python tools/estimate_compare.py [exact.pkl]          (run from app/; default tools/.exact_compare.pkl)

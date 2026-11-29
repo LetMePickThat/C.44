@@ -4,7 +4,7 @@
 # Edit a value here, restart the tool: every module (model, optimiser, tracking, fast estimate, 3D view, GUI) follows.
 # Derived files must then be rebuilt:  python tools/gen_cost_table.py   (core/cost_table.json, fast estimate); the
 # radiation-pattern cache core/antenna_cache.json rebuilds itself (~8 s at the next start).
-# The rationale of every value is in the source field and in Documentation/Choix_architecturaux.md (French).
+# The rationale of every value is in the source field and in Documentation/Decision_journal.md (French).
 # Another file can be used without touching this one: set the environment variable RADAR_PARAMS=<path>.
 #
 # Entry format (system sections):

@@ -18,7 +18,7 @@ MISSION frame (inertial / local orbital / two directions); the sim supplies the 
 the RADAR applies the rotation to the ship frame (rotation only, still no ephemerides / orbits in the radar). Regions
 not centred on the ship (parallax) stay the sim's job. This supersedes "works in the SHIP frame" above for the inputs (the computation stays in the ship frame).
 
-ARCHITECTURE 2026-10-22 (user D1-D6, detail in Feuille_de_route.md step 3.0): TRUTH vs KNOWLEDGE. 4 layers:
+ARCHITECTURE 2026-10-22 (user D1-D6, detail in Roadmap.md step 3.0): TRUTH vs KNOWLEDGE. 4 layers:
 1 global sim (truth, Newtonian propagation, object attitude / RCS-aspect / manoeuvres); 2 converter (SIM side): truth ->
 ship frame for the RF sim + a NAVIGATION MESSAGE (attitude, own orbit, bodies) for the computer; 3 radar COMPUTER (ship
 side, knowledge only: Pmiss, nav message, its own detections; converts volumes to the ship frame = steering, scheduler,
@@ -30,7 +30,7 @@ User does NOT want a separate roadmap entry for the per-object detection mode (i
 RUNTIME NOTE (user, 2026-10-25): outside Pmiss, the global scenario sim will probably need SIMPLIFIED (less accurate)
 approaches to keep real-time / near-real-time computation. The "never trade accuracy for speed" rule was later
 removed altogether (2026-10-25, [[ask-before-tests]]); simplified models to define later (4.3, 4.4, 5.4) and calibrate on the
-full model. Recorded in Choix_architecturaux 1.3 and Feuille_de_route 5.4.
+full model. Recorded in Decision_journal 1.3 and Roadmap 5.4.
 
 **Why:** separation of concerns decided by the user.
 **How to apply:** radar-model inputs about the environment = object lists in the ship frame (direction, apparent size /

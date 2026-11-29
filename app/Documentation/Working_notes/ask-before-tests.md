@@ -30,5 +30,5 @@ between computing the cases and the refreeze; gui/ edits are free.
 Look up EACH selected test in tests/.test_durations.json before running a "-k" selection: e.g.
 test_inertial_frame_with_identity_attitude_is_the_ship_frame alone takes ~23 min (1380 s), next to 0 s frame tests.
 **How to apply:** keep moving on the model (roadmap steps); when a step changes values, note that snapshots are stale
-and leave the N3 to the user's next slot. Never chain long runs. Protocol in Choix_architecturaux 1.3; see
+and leave the N3 to the user's next slot. Never chain long runs. Protocol in Decision_journal 1.3; see
 [[session-workflow]], [[radar-roadmap]].

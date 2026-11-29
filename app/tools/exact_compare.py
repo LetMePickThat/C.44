@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 EXACT COMPARE -- headless exact calculation of a scenario's mission, for the comparison with the fast estimate
-(Documentation/Notes_de_travail/estimate-vs-exact.md, 12 November 2026).
+(Documentation/Working_notes/estimate-vs-exact.md, 12 November 2026).
 
     python tools/exact_compare.py [scenario.json] [result.pkl] [--workers N] [--cap-gb X] [--no-cache]   (from app/)
 

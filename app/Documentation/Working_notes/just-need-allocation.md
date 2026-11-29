@@ -10,7 +10,7 @@ metadata:
 
 User rule 2026-11-12: the radar must not reserve confirmation/track resources in bulk for potential targets (new_targets_per_rr, n_targets) that may never come (e.g. meteorite cloud n = 1000).
 
-Decisions (J1-J6, Choix_architecturaux § "Juste besoin"):
+Decisions (J1-J6, Decision_journal § "Juste besoin"):
 - by default only the real load consumes; the rest goes to the operator priority via realloc_mode, under the load ceiling, also in the Monte-Carlo;
 - an influx takes back P5 (margin reuse) then P4 search below spec (flagged, down to stopping it); never P1 nor established tracks;
 - new_targets_per_rr and n_targets = PEAK to absorb: verdict on absorbability, no reservation, no new parameter;

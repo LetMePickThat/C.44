@@ -3,7 +3,7 @@
 """
 GEN_PARAM_TRACE -- traceability of the parameters (step 5.6, framed with the user on 29 November 2026).
 
-Builds Documentation/Tracabilite_des_parametres.md from three sources, never by hand:
+Builds Documentation/Parameter_traceability.md from three sources, never by hand:
   - radar_system.toml: value, unit, status, source and date of every entry;
   - the readers recorded by the full test pass N3 (core/params.py, RADAR_PARAM_TRACE, in tests/.param_reads/): which
     module and function read each entry while the test missions were computed and the test suite ran;
@@ -35,7 +35,7 @@ sys.path.insert(0, ROOT)
 
 from core import params as pm  # noqa: E402
 
-DOC_OUT = os.path.join(ROOT, "Documentation", "Tracabilite_des_parametres.md")
+DOC_OUT = os.path.join(ROOT, "Documentation", "Parameter_traceability.md")
 READS_DIR = os.path.join(ROOT, "tests", ".param_reads")
 LAST_JSON = os.path.join(ROOT, "tests", ".param_trace_last.json")
 TOML_REL = "radar_system.toml"

@@ -493,7 +493,7 @@
 #   - detection.required_snr_db is cached (exact: the same few hundred laws are asked tens of thousands of times).
 #
 # Changes V6.10.1 -> V6.11.0 (roadmap step 3.0: frames of the volumes and navigation message; core/frames.py)
-#   - Architecture truth / knowledge (Documentation/Feuille_de_route.md, step 3.0): this tool is the RADAR COMPUTER in
+#   - Architecture truth / knowledge (Documentation/Roadmap.md, step 3.0): this tool is the RADAR COMPUTER in
 #     mission prep; it knows its navigation (attitude, own orbit, central body), never the truth of the targets.
 #   - Mission key "nav": a list of navigation messages (one until step 5.3): q_ship_to_icrf [w, x, y, z] (Hamilton,
 #     |q| - 1 within tool.frames.q_norm_tol normalised, refused beyond), optional epoch, optional orbit (central_body of

@@ -9,7 +9,7 @@ Output : per sector -> suggested WF, achieved range, RR estimate, radar budget (
 Uses core/radar_model.py (radar equation, losses, lattice, face geometry). Ship frame: Z = nose axis (+Z radar faces),
 phi = azimuth about Z from +X toward +Y, eps = elevation from XY plane toward +Z. Faces at phi = 0/90/180/270, tilt 25 deg.
 
-Design rules (flagged [D] = decision, change on request) -- optimiser v2 (AUDIT/SPEC_optimiseur_v2.md,
+Design rules (flagged [D] = decision, change on request) -- optimiser v2 (the former AUDIT/SPEC_optimiseur_v2.md, removed on 29 November 2026, in the git history;
 with the audit corrections):
   - [D] One waveform per BIN_DEG scan-angle bin (at most max_wf_per_sector distinct waveforms per sector, neighbouring
         bins merged by dynamic programming), each reaching the requested range in every 1-deg bin it covers; the pulse
