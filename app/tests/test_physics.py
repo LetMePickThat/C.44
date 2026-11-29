@@ -2222,6 +2222,7 @@ def test_every_parameter_is_read_by_the_code():
     import sim.propagate  # noqa: F401                               # phase 6: the truth (pass S2)
     import gui.sim_view  # noqa: F401                                # phase 6: the 3D views (Scenario Editor)
     import gui.maneuver_node  # noqa: F401                           # ... and their manoeuvre node
+    import gui.timeline_window  # noqa: F401                         # step 5.5 B: imported lazily by the Results tab
     from sim import scenario as scn                                  # phase 6: [sim] is read when a scenario is
     from gui.scenario_tab import new_scenario                        # validated and normalised
     sc = new_scenario()
@@ -3472,9 +3473,13 @@ def test_verdict_on_the_frozen_missions(runs):
         if "verdict" in res:                 # frozen from the refreeze of step 5.3 on
             # the frozen outputs keep their keys sorted (the re-pointing bands Ku before S): the order of the rows,
             # and so the numbers of the advice, is presentation only
+            # with_reuse (13 Nov 2026) needs the real assembly (optimizer.run, not the frozen outputs): compared
+            # by the snapshots, left out here
             def plain(x):
                 x = tb.to_plain(x)
-                x["constraints"] = {r["id"]: r for r in x["constraints"]}
+                x.pop("with_reuse", None)
+                x["constraints"] = {r["id"]: {k: w for k, w in r.items() if k != "with_reuse"}
+                                    for r in x["constraints"]}
                 x["advice"] = sorted((dict(a, n=None) for a in x["advice"]), key=lambda a: json.dumps(a, sort_keys=True))
                 return x
             # keys added by a later pass (P3: redundancy, overlap) are compared once refrozen

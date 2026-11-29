@@ -785,7 +785,7 @@ the state played at the real revisits of the margin reuse; per verdict: summary)
 changed. The estimate's memory work of the same day (nested jobs in threads of one worker process, surface clutter by
 blocks of directions, bit-identical) moves no output. Refrozen (user, 14 November 2026).
 
-## PENDING (not refrozen) -- step 5.7, models V6.50.1 to V6.53.2 (19-20 November 2026)
+## 29 November 2026 -- step 5.7, models V6.50.1 to V6.53.2 (19-20 November 2026), REFROZEN
 
 No N3 since the 14 November refreeze. Expected differences at the next N3 (to be checked, then refrozen on the user's
 call):
@@ -813,6 +813,19 @@ N3 of 29 November 2026 (desktop, 69.8 min, model V6.53.2, F1 coded): FAILURES, N
 - TO EXPLAIN BEFORE THE REFREEZE: mission_example search frequencies changed: S01 2.77 -> 2.695 GHz (Pfa unchanged
   2.24e-9: cause unknown), S02 2.695 -> 2.77 (Pfa 1.41e-7 -> 1.26e-7, B9), S03 2.77 -> 2.845 (Pfa 2.24e-10 -> 2.00e-10,
   B9); S01 range at worst scan 6198 -> 6105 km (-1.5 %), T_sys S +/-0.36 %.
+  EXPLAINED (29 November 2026, scripts in the scratchpad, old code e5ebc74 vs V6.53.2): it is B9 too. In a quiet
+  spectrum the frequency is picked among 3 centres (2.695 / 2.77 / 2.845 GHz) at the default spacing 1.4 HPBW, then
+  only the winner gets the spacing sweep. S01's exact Pfa differs per centre (cells per position): rounded down to
+  1/20 decade it stays 2.24e-9 at 2.695 GHz but drops to 2.00e-9 at 2.77 and 2.845 GHz, which costs +0.6 % there
+  (max(e, t) at 1.4 HPBW: 2.695 0.0024838 both codes; 2.77 0.0024744 -> 0.0024895; 2.845 0.0024760 -> 0.0024911).
+  The near tie (< 0.4 % before B9) flips to 2.695 GHz, whose spacing sweep keeps 2.0 HPBW (plan 0.001895 -> 0.001903,
+  +0.4 %). "Pfa unchanged" compared the chosen centres (2.77 before, 2.695 after), both on the 2.24e-9 grid point.
 - Durations far above the references: suite 36.9 min (~12.5), mission_target_library ~26 min (~1.0, KKV dearer since
   B8), mission_redundancy_demo ~20 min (~8.3).
 - cost_table.json rebuilt by this N3 (model changed), committed with it.
+Second N3 of 29 November 2026 (main PC, 63.0 min, after the two test defects fixed: with_reuse left out of the frozen
+verdict comparison, gui.timeline_window imported): test suite 356 passed, 1 failed (the expected false-alarm test);
+snapshots 17656 values differ (17658 on the desktop: 2 values of float noise between the machines), no verdict state
+and no constraint state changed in any of the 9 missions (checked row by row). The S01 frequency change explained
+(above). REFROZEN from the computed cases (update_snapshots.py); then the snapshot tests, the false-alarm test and the
+frozen-verdict test: 14 passed.
