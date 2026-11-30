@@ -11,7 +11,7 @@ bubble on a circle has that RCS.
 Outputs (view.outputs): PNG captures <tool.out_dir>/S1/<model>_bubble_<band>_<view>.png (front = seen from the nose,
 side = from +Z OBJ, top = from +X OBJ, three-quarter = from az 45, el 30) and an interactive window.
 
-  python s1_view.py MODEL [BAND ...] [--no-window]     (--no-window: PNG captures only, whatever view.outputs)
+  python s1_view.py MODEL [BAND ...] [--no-window] [--stage S1|S2]     (--no-window: PNG captures only, whatever view.outputs)
 """
 from __future__ import annotations
 
@@ -40,11 +40,25 @@ def quantity_dbsm(P, S: np.ndarray) -> np.ndarray:
     return 10 * np.log10(np.maximum(s, 1e-30))
 
 
-def build(P, name: str, band: str):
+STAGES = {"S1": "PO first bounce", "S2": "PO-SBR, up to 3 bounces"}
+
+
+def take_stage(argv):
+    """--stage S1 | S2 (default S1) -> (stage, remaining argv)."""
+    if "--stage" in argv:
+        i = argv.index("--stage")
+        st = argv[i + 1] if i + 1 < len(argv) else ""
+        if st not in STAGES:
+            raise SystemExit(f"--stage must be one of {', '.join(STAGES)}")
+        return st, argv[:i] + argv[i + 2:]
+    return "S1", argv
+
+
+def build(P, name: str, band: str, stage: str = "S1"):
     import vtk
     from vtk.util.numpy_support import numpy_to_vtk, numpy_to_vtkIdTypeArray
     out = P.path_of("tool.out_dir")
-    z = np.load(os.path.join(out, "S1", f"{name}_S1.npz"))
+    z = np.load(os.path.join(out, stage, f"{name}_{stage}.npz"))
     m = np.load(os.path.join(out, "S0", f"{name}_mesh.npz"))
     if P.get("view.frequency") != "band_centre":
         raise ValueError(f"{P.path}: view.frequency '{P.get('view.frequency')}' unknown (only 'band_centre')")
@@ -94,7 +108,7 @@ def build(P, name: str, band: str):
     ma.GetProperty().SetColor(0.80, 0.52, 0.13)
     bar = vtk.vtkScalarBarActor()
     bar.SetLookupTable(lut)
-    bar.SetTitle(f"{'Total RCS' if P.get('view.quantity') == 'total' else P.get('view.quantity')}")
+    bar.SetTitle(f"{'Total RCS' if P.get('view.quantity') == 'total' else P.get('view.quantity')} (dBsm)")
     for lev in np.arange(np.ceil(lo / 10) * 10, hi + 1e-9, 10.0):          # dBsm with the m2 equivalent
         lut.SetAnnotation(float(lev), rcs_label(float(lev)))
     bar.SetDrawAnnotations(1)
@@ -107,7 +121,7 @@ def build(P, name: str, band: str):
     bar.SetHeight(0.68)
     bar.SetBarRatio(0.16)
     txt = vtk.vtkTextActor()
-    title = f"{name}  |  S1 (PO first bounce)  |  {band} {f[ic] / 1e9:.3f} GHz"
+    title = f"{name}  |  {stage} ({STAGES[stage]})  |  {band} {f[ic] / 1e9:.3f} GHz"
     txt.SetInput(title)
     txt.GetTextProperty().SetFontSize(16)
     txt.SetPosition(10, 10)
@@ -166,7 +180,7 @@ def compose(P, fn: str, image, s, sub: str) -> None:
     cb.set_ticks(ticks)
     cb.set_ticklabels([rcs_label(float(t)) for t in ticks], fontsize=9)
     q = P.get("view.quantity")
-    cb.set_label(f"{'Total RCS (HH + VV + HV + VH)' if q == 'total' else q + ' RCS'}", fontsize=10)
+    cb.set_label(f"{'Total RCS (HH + VV + HV + VH)' if q == 'total' else q + ' RCS'} in dBsm (m² equivalent)", fontsize=10)
     fig.text(0.01, 0.965, s["title"].replace("  |  ", ",  "), fontsize=12, weight="bold")
     fig.text(0.01, 0.02, sub, fontsize=8.5)
     fig.savefig(fn, dpi=dpi)
@@ -183,10 +197,11 @@ def main(argv):
     if "--no-window" in argv:
         argv = [a for a in argv if a != "--no-window"]
         outs = [o for o in outs if o != "window"]
+    stage, argv = take_stage(argv)
     name, bands = argv[0], argv[1:] or list(P.bands())
     B = F.basis(P)
     for band in bands:
-        s = build(P, name, band)
+        s = build(P, name, band, stage)
         ren = vtk.vtkRenderer()
         ren.SetBackground(1, 1, 1)
         for a in s["actors"]:
@@ -258,7 +273,7 @@ def main(argv):
                 w2i.SetScale(sc)
                 w2i.ReadFrontBufferOff()
                 w2i.Update()
-                fn = os.path.join(P.path_of("tool.out_dir"), "S1", f"{name}_bubble_{band}_{vname}.png")
+                fn = os.path.join(P.path_of("tool.out_dir"), stage, f"{name}_bubble_{band}_{vname}.png")
                 sub = (f"view {vname}: from az {az:.0f}°, el {el:.0f}°; up = "
                        f"{'+Y OBJ (nose)' if el >= 89 else '+X OBJ (el +90°)'}; parallel projection. "
                        "Circles: RCS of the outline of the bubble in the plane facing the viewer.")

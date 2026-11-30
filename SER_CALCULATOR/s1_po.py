@@ -48,11 +48,14 @@ def prepare(P, name: str):
     B = F.basis(P)
     G = F.grids(P)
     AZ, EL = np.meshgrid(G["az"], G["el"])
-    u_main = F.obj_vectors(B, AZ, EL)[0].reshape(-1, 3)
-    u_cone = F.obj_vectors(B, G["cone_az"], G["cone_el"])[0]
-    U = np.concatenate([u_main, u_cone])
+    vm = [x.reshape(-1, 3) for x in F.obj_vectors(B, AZ, EL)]
+    vc = F.obj_vectors(B, G["cone_az"], G["cone_el"])
+    u_main = vm[0]
+    U = np.concatenate([vm[0], vc[0]])
+    Hs = np.concatenate([vm[1], vc[1]])              # H, V of every direction (OBJ frame), used from S2 on
+    Vs = np.concatenate([vm[2], vc[2]])
     first, inv = po.unique_directions(U, mats)
-    return dict(V=Vc, T=T, centre=c, corners=corners, syms=syms, G=G, U=U, first=first, inv=inv,
+    return dict(V=Vc, T=T, centre=c, corners=corners, syms=syms, mats=mats, G=G, U=U, Hs=Hs, Vs=Vs, first=first, inv=inv,
                 n_main=len(u_main), shape=AZ.shape)
 
 
@@ -144,7 +147,8 @@ def sigma_dbsm(S: np.ndarray) -> np.ndarray:
     return 10 * np.log10(np.maximum(4 * np.pi * np.abs(S) ** 2, 1e-30))
 
 
-def maps(P, name: str, out_dir: str, G, res) -> list:
+def maps(P, name: str, out_dir: str, G, res, stage: str = "S1", label: str = "PO first bounce",
+         pols=("HH", "VV")) -> list:
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -152,7 +156,8 @@ def maps(P, name: str, out_dir: str, G, res) -> list:
     lo, hi = float(P.get("view.floor_dbsm")), float(P.get("view.top_dbsm"))
     for band, (f, Sm, _) in res.items():
         ic = len(f) // 2
-        for pol, (i, j) in (("HH", (0, 0)), ("VV", (1, 1))):
+        for pol in pols:
+            i, j = "HV".index(pol[0]), "HV".index(pol[1])
             fig, ax = plt.subplots(figsize=(10, 5.2), dpi=130)
             im = ax.imshow(sigma_dbsm(Sm[:, :, ic, i, j]), origin="lower", aspect="auto", cmap="jet", vmin=lo, vmax=hi,
                            extent=(G["az"][0] - 0.5, G["az"][-1] + 0.5, G["el"][0] - 0.5, G["el"][-1] + 0.5))
@@ -160,13 +165,13 @@ def maps(P, name: str, out_dir: str, G, res) -> list:
             ax.set_ylabel("elevation (deg), toward +X OBJ")
             ax.set_xticks(range(0, 361, 30))
             ax.set_yticks(range(-90, 91, 30))
-            ax.set_title(f"{name}, S1 (PO first bounce), {pol}, {f[ic] / 1e9:.3f} GHz")
-            cb = fig.colorbar(im, ax=ax, label="RCS")
+            ax.set_title(f"{name}, {stage} ({label}), {pol}, {f[ic] / 1e9:.3f} GHz")
+            cb = fig.colorbar(im, ax=ax, label="RCS in dBsm (m² equivalent)")
             ticks = np.arange(np.ceil(lo / 10) * 10, hi + 1e-9, 10.0)
             cb.set_ticks(ticks)
             cb.set_ticklabels([rcs_label(float(t), "\n") for t in ticks])
             fig.tight_layout()
-            fn = f"{name}_S1_{band}_{pol}.png"
+            fn = f"{name}_{stage}_{band}_{pol}.png"
             fig.savefig(os.path.join(out_dir, fn))
             plt.close(fig)
             files.append(fn)

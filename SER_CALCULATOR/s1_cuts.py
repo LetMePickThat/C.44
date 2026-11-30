@@ -8,7 +8,9 @@ Planes (convention of 30 November 2026, (x_s, y_s, z_s) = (+Y, +Z, +X) of the OB
 psi = 0 is the nose for el0 and az0_180, and az 90 (+Z OBJ) for az90_270. Radius = RCS in dBsm on
 [view.floor_dbsm, view.top_dbsm] with its m2 equivalent; polarisations cuts.pols at the band centre (view.frequency).
 
-Outputs: <tool.out_dir>/S1/<model>_S1_cuts_<band>.png.
+Outputs: <tool.out_dir>/<stage>/<model>_<stage>_cuts_<band>.png.
+
+  python s1_cuts.py [model ...] [--stage S1|S2]
 
   python s1_cuts.py [model ...]
 """
@@ -42,21 +44,25 @@ def cut(S: np.ndarray, az: np.ndarray, el: np.ndarray, plane: str):
     return psi, np.concatenate([up, back, up[:1]])
 
 
+from s1_view import take_stage, STAGES              # noqa: E402
+
+
 def main(argv):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     P = load()
+    stage, argv = take_stage(argv)
     names = argv or list(P.get("models.names"))
     planes = list(P.get("cuts.planes"))
     pols = list(P.get("cuts.pols"))
     lo, hi = float(P.get("view.floor_dbsm")), float(P.get("view.top_dbsm"))
     if P.get("view.frequency") != "band_centre":
         raise ValueError(f"{P.path}: view.frequency '{P.get('view.frequency')}' unknown (only 'band_centre')")
-    out = os.path.join(P.path_of("tool.out_dir"), "S1")
+    out = os.path.join(P.path_of("tool.out_dir"), stage)
     ticks = np.arange(np.ceil(lo / 10) * 10, hi + 1e-9, 10.0)
     for name in names:
-        z = np.load(os.path.join(out, f"{name}_S1.npz"))
+        z = np.load(os.path.join(out, f"{name}_{stage}.npz"))
         for band in P.bands():
             f = z[f"f_{band}_hz"]
             ic = len(f) // 2
@@ -82,10 +88,10 @@ def main(argv):
                 ax.set_title(TITLES[plane], fontsize=10, pad=14)
                 ax.legend(loc="lower right", fontsize=7, bbox_to_anchor=(1.12, -0.08))
                 ax.grid(True, lw=0.4)
-            fig.suptitle(f"{name}, S1 (PO first bounce), {band} {f[ic] / 1e9:.3f} GHz -- RCS in dBsm (m²); "
+            fig.suptitle(f"{name}, {stage} ({STAGES[stage]}), {band} {f[ic] / 1e9:.3f} GHz -- RCS in dBsm (m²); "
                          f"0° = nose (az 90° = +Z OBJ for the last plane)", fontsize=11)
             fig.tight_layout()
-            fn = os.path.join(out, f"{name}_S1_cuts_{band}.png")
+            fn = os.path.join(out, f"{name}_{stage}_cuts_{band}.png")
             fig.savefig(fn)
             plt.close(fig)
             print(fn, flush=True)

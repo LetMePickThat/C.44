@@ -52,10 +52,11 @@ grid_shape       = { value = "az_el_regular", unit = "", status = "V", source = 
 use_symmetry     = { value = true, unit = "", status = "V", source = "E2: use the symmetries found by S0", date = "2026-11-30" }
 
 [physics]
-max_bounces      = { value = 3, unit = "-", status = "V", source = "F1: SBR bounces", date = "2026-11-30" }
+max_bounces      = { value = 3, unit = "-", status = "V", source = "F1: SBR bounces (confirmed at the S2 framing, user 30 Nov 2026); a hit of order >= 2 radiates only if its return path to the radar is clear (visibility ray); ray density = that of S1", date = "2026-11-30" }
 rays_per_lambda  = { value = { S = 20.0, Ku = 10.0 }, unit = "1/lambda", status = "V", source = "F2: ray density per band (one value per radar band); S raised 10 -> 20 by the user on 30 Nov 2026 after the S1 checks (plate 0.3 m: +0.40 dB at 10 rays / lambda from the ray tubes overhanging the edges, 1 cm spacing); Ku kept at 10 by the user on 30 Nov 2026 (2.07 mm spacing, plate +0.11 dB; no convergence run)", date = "2026-11-30" }
 tube_integral    = { value = "analytic", unit = "", status = "V", source = "S1 framing (user 30 Nov 2026): each ray tube adds the exact PO integral over its footprint on the hit facet (product of two sincs), not a point contribution", date = "2026-11-30" }
 ray_grid         = { value = "per_band", unit = "", status = "V", source = "S1 framing (user 30 Nov 2026): one ray grid per band, spacing lambda / rays_per_lambda at the TOP frequency of the band (Ku ~2.1 mm, S ~1.0 cm)", date = "2026-11-30" }
+reciprocity      = { value = "average", unit = "", status = "V", source = "user 30 Nov 2026 (S2 results: HV != VH off-specular, up to 3-11 % of the peak amplitude; known limit of PO at the hit after GO bounces, HV = VH exactly at the specular dihedral): S2 sets HV = VH = (HV + VH) / 2 per bounce order (HH, VV unchanged); the raw gap is kept in the report", date = "2026-11-30" }
 engine           = { value = "gpu", unit = "", status = "V", source = "user 30 Nov 2026: S1 profile on US_B Ku (82 % phase sums, 10 % ray grid, 8 % ray casting on the CPU) -> whole computation on the GPU (ser/po_gpu.py, NVIDIA Warp, RTX 4080); 'cpu' = ser/po.py (Open3D / Embree, n_workers processes), kept as the reference", date = "2026-11-30" }
 gpu_batch        = { value = 256, unit = "directions", status = "V", source = "GPU engine: directions per kernel launch (speed / memory only, no effect on the results); validated by the user 30 Nov 2026", date = "2026-11-30" }
 n_workers        = { value = 8, unit = "-", status = "D", source = "S1, CPU engine only: parallel processes over the directions (each with its own ray-tracing scene; 16 logical cores on the main PC); speed only, no effect on the results", date = "2026-11-30" }
@@ -75,6 +76,8 @@ depth_method     = { value = "geometric", unit = "", status = "V", source = "G5:
 cases     = { value = ["plate", "sphere", "cylinder"], unit = "", status = "V", source = "S1 framing (user 30 Nov 2026): canonical PO checks built into the tool (s1_checks.py): square plate at normal incidence 4 pi A^2 / lambda^2, sphere pi a^2, cylinder seen broadside 2 pi a L^2 / lambda; run only with the user's OK", date = "2026-11-30" }
 tol_db    = { value = 0.5, unit = "dB", status = "V", source = "S1 framing (user 30 Nov 2026): largest gap accepted against the closed-form values", date = "2026-11-30" }
 
+s2_tol_db = { value = 1.0, unit = "dB", status = "V", source = "S2 framing (user 30 Nov 2026): largest gap accepted for the multi-bounce checks (s2_checks.py: dihedral 8 pi a^2 b^2 / lambda^2 at 0 and 45 deg roll, square trihedral 12 pi a^4 / lambda^2); first bounce of S2 = S1 within 1e-4 (relative)", date = "2026-11-30" }
+
 [view]
 quantity  = { value = "total", unit = "", status = "V", source = "S1 RCS bubble (user 30 Nov 2026): total RCS = sigma_HH + sigma_VV + sigma_HV + sigma_VH", date = "2026-11-30" }
 frequency = { value = "band_centre", unit = "", status = "V", source = "S1 RCS bubble (user 30 Nov 2026): the centre point of each band (index n_points_per_band // 2)", date = "2026-11-30" }
@@ -83,12 +86,12 @@ top_dbsm  = { value = 40.0, unit = "dBsm", status = "V", source = "S1 RCS bubble
 bubble_opacity = { value = 0.5, unit = "-", status = "V", source = "S1 RCS bubble (user 30 Nov 2026): opacity of the bubble so that the model inside stays visible (1 = opaque)", date = "2026-11-30" }
 radius_at_top = { value = 1.5, unit = "model diagonals", status = "V", source = "S1 RCS bubble: radius drawn at top_dbsm, in diagonals of the model extent (display scale only); 1.5 -> 0.6 -> back to 1.5 by the user on 30 Nov 2026, with reference rings (ring_levels_dbsm) to read the scale", date = "2026-11-30" }
 ring_levels_dbsm = { value = [-10.0, 0.0, 10.0, 20.0, 30.0], unit = "dBsm", status = "V", source = "RCS bubble (user 30 Nov 2026): reference circles facing the camera, centred on the model, radius = that of the bubble at this RCS, labelled", date = "2026-11-30" }
-png_scale = { value = 3, unit = "-", status = "D", source = "RCS bubble (user 30 Nov 2026: captures too coarse): PNG = window size (1100 x 900) x this factor, rendered in tiles (3 -> 3300 x 2700), plus FXAA edge smoothing", date = "2026-11-30" }
+png_scale = { value = 3, unit = "-", status = "V", source = "RCS bubble (user 30 Nov 2026: captures too coarse; 3 validated the same day): PNG = window size (1100 x 900) x this factor, rendered in tiles (3 -> 3300 x 2700), plus FXAA edge smoothing", date = "2026-11-30" }
 outputs   = { value = ["window", "png"], unit = "", status = "V", source = "S1 RCS bubble (user 30 Nov 2026): interactive window and PNG captures (front, side, top, three-quarter)", date = "2026-11-30" }
 
 [cuts]
 planes = { value = ["el0", "az0_180", "az90_270"], unit = "", status = "V", source = "user 30 Nov 2026: exact polar cuts of the results (s1_cuts.py) in the three principal planes, read straight from the grid (no 3D projection)", date = "2026-11-30" }
-pols   = { value = ["HH", "VV"], unit = "", status = "V", source = "user 30 Nov 2026: polarisations drawn on the cuts, at the band centre (view.frequency)", date = "2026-11-30" }
+pols   = { value = ["HH", "VV", "HV"], unit = "", status = "V", source = "user 30 Nov 2026: polarisations drawn on the cuts, at the band centre (view.frequency); HV added with S2 (framing, user 30 Nov 2026; HV = 0 at S1)", date = "2026-11-30" }
 
 [tool]
 s1_probe_directions = { value = 200, unit = "-", status = "V", source = "S1 framing (user 30 Nov 2026): first a timing run on this many directions of US_B (python s1_po.py --probe), before the full computation", date = "2026-11-30" }

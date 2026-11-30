@@ -1,0 +1,149 @@
+#!/usr/bin/env python3
+"""S2 -- shooting and bouncing rays (physical optics at every hit, up to physics.max_bounces), full polarisation,
+every direction of the grid, both radar bands (GPU engine ser.sbr_gpu).
+
+Input: <tool.out_dir>/S0/<model>_mesh.npz; the directions, bands, frequencies and ray densities of S1. Symmetric
+directions are computed once and rebuilt with their H / V bases (ser.sbr_gpu.symmetry_bases).
+
+Outputs in <tool.out_dir>/S2/: <model>_S2.npz (S_<band> total and Sb_<band> per bounce order, [[HH, HV], [VH, VV]],
+complex, sigma = 4 pi |S|^2; same layout as S1), <model>_S2.md (report), <model>_S2_<band>_<pol>.png (maps HH, VV, HV
+at the band centre), progress.txt.
+
+  python s2_sbr.py [model ...]
+"""
+from __future__ import annotations
+
+import math
+import os
+import sys
+import time
+
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from ser import __version__, po                             # noqa: E402
+from ser.params import load                                 # noqa: E402
+from ser.progress import Progress                           # noqa: E402
+import s1_po                                                # noqa: E402
+
+LABEL = "PO-SBR"
+
+
+def engine(P, m):
+    if P.get("physics.engine") != "gpu":
+        raise ValueError(f"{P.path}: S2 runs on the GPU engine only (physics.engine = gpu)")
+    from ser.sbr_gpu import SbrEngine
+    return SbrEngine(m["V"], m["T"], batch=int(P.get("physics.gpu_batch")))
+
+
+def db(x):
+    return 10 * np.log10(np.maximum(x, 1e-30))
+
+
+def run_model(P, name: str, pr: Progress, out_dir: str, m, nb: int) -> None:
+    from ser.sbr_gpu import expand, symmetry_bases
+    pr.step(f"{name}: building the ray-tracing scene ({len(m['T'])} triangles), symmetry bases")
+    eng = engine(P, m)
+    M = symmetry_bases(m["U"], m["Hs"], m["Vs"], m["first"], m["inv"], m["mats"])
+    res, stats = {}, {}
+    t_all = time.perf_counter()
+    F = m["first"]
+    for band in P.bands():
+        f = po.band_freqs(P, band)
+        d = po.ray_spacing(P, band)
+        t0 = time.perf_counter()
+        Sb, rays, hits, _ = eng.run(m["U"][F], m["Hs"][F], m["Vs"][F], f, d, m["corners"], nb,
+                                    lambda j, n, b=band: pr.step(f"{name} {band}: chunk {j}/{n}"))
+        wall = time.perf_counter() - t0
+        St_raw = Sb.sum(1)
+        raw_gap = float(np.abs(St_raw[..., 0, 1] - St_raw[..., 1, 0]).max() / np.abs(St_raw).max())
+        if P.get("physics.reciprocity") == "average":
+            x = 0.5 * (Sb[..., 0, 1] + Sb[..., 1, 0])
+            Sb[..., 0, 1] = x
+            Sb[..., 1, 0] = x
+        elif P.get("physics.reciprocity") != "none":
+            raise ValueError(f"{P.path}: physics.reciprocity '{P.get('physics.reciprocity')}' unknown (average or none)")
+        Sa = expand(Sb.astype(np.complex64), m["inv"], M)                # (n_dir, nb, nf, 2, 2)
+        Sm = Sa[:m["n_main"]].reshape(m["shape"] + Sa.shape[1:])
+        res[band] = (f, Sm, Sa[m["n_main"]:])
+        stats[band] = dict(d=d, rays_mean=float(rays.mean()), hits_mean=hits.mean(0), wall=wall, raw_gap=raw_gap)
+    pr.step(f"{name}: writing results, report, maps")
+    G = m["G"]
+    sv = dict(version=__version__, az_deg=G["az"], el_deg=G["el"], cone_az_deg=G["cone_az"], cone_el_deg=G["cone_el"],
+              centre_obj_m=m["centre"], symmetries_used=np.array(m["syms"], dtype=str), max_bounces=nb,
+              frame=np.array([P.get("frame.nose_axis"), P.get("frame.az90_axis"), P.get("frame.el90_axis")]),
+              note=np.array("S[..., f, i, j]: i receive, j transmit, 0 H, 1 V; sigma = 4 pi |S|^2; phase reference = "
+                            "centre_obj_m; S_<band> = sum over the bounce orders of Sb_<band>[:, :, order]"))
+    tot = {}
+    for band, (f, Sm, Sc) in res.items():
+        St, Sct = Sm.sum(2), Sc.sum(1)
+        tot[band] = (f, St, Sct)
+        sv[f"f_{band}_hz"], sv[f"S_{band}"], sv[f"S_cone_{band}"] = f, St, Sct
+        sv[f"Sb_{band}"], sv[f"Sb_cone_{band}"] = Sm, Sc
+        sv[f"ray_spacing_{band}_m"] = stats[band]["d"]
+    np.savez_compressed(os.path.join(out_dir, f"{name}_S2.npz"), **sv)
+    pngs = s1_po.maps(P, name, out_dir, G, tot, "S2", LABEL, ("HH", "VV", "HV"))
+
+    w = (np.cos(np.radians(G["el"]))[:, None] * np.ones(len(G["az"]))[None, :]).ravel()
+    w = w / w.sum()
+    r = [f"# S2 -- {name}: shooting and bouncing rays, physical optics at every hit, up to {nb} bounces", "",
+         f"SER_CALCULATOR {__version__}; {time.strftime('%Y-%m-%d %H:%M')}; mesh `out/S0/{name}_mesh.npz` "
+         f"({len(m['T'])} triangles); frame (x_s, y_s, z_s) = (+Y, +Z, +X) of the OBJ, H = e_az, V = e_el; "
+         f"symmetries used: {', '.join(m['syms']) or 'none'}; GPU (NVIDIA Warp).", "",
+         f"Directions: {len(m['U'])}, of which {len(m['first'])} computed; total {(time.perf_counter() - t_all) / 60:.1f} min.", "",
+         "## Computation", "",
+         "| Band | Frequencies (GHz) | Ray spacing (mm) | Rays per direction (mean) | Contributing hits per direction, by bounce (mean) | Time (min) |",
+         "|---|---|---|---|---|---|"]
+    for band, s in stats.items():
+        f = res[band][0]
+        r.append(f"| {band} | {f[0] / 1e9:.3f}–{f[-1] / 1e9:.3f} ({len(f)}) | {s['d'] * 1e3:.2f} | {s['rays_mean']:.3g} | "
+                 f"{' / '.join(f'{h:.3g}' for h in s['hits_mean'])} | {s['wall'] / 60:.2f} |")
+    r += ["", "## Share of the bounce orders (power averaged over the sphere, solid angle, all frequencies, HH + VV + HV + VH)", "",
+          "| Band | " + " | ".join(f"bounce {b + 1}" for b in range(nb)) + " | total / bounce 1 (dB, ratio) |",
+          "|---|" + "---|" * nb + "---|"]
+    for band, (f, Sm, _) in res.items():
+        p_b = [float(((np.abs(Sm[:, :, b]) ** 2).sum(axis=(-1, -2)).mean(-1).ravel() * w).sum()) for b in range(nb)]
+        p_t = float(((np.abs(Sm.sum(2)) ** 2).sum(axis=(-1, -2)).mean(-1).ravel() * w).sum())
+        r.append(f"| {band} | " + " | ".join(f"{100 * x / sum(p_b):.1f} %" for x in p_b) + f" | {db(p_t / p_b[0]):+.2f} |")
+    r += ["", "## RCS at the band centre (dBsm; median = solid-angle weighted)", "",
+          "| Band | f (GHz) | Pol | Nose (az 0, el 0) | Max (az, el) | Median | Median S1 part (bounce 1) |",
+          "|---|---|---|---|---|---|---|"]
+    for band, (f, Sm, _) in res.items():
+        ic = len(f) // 2
+        i0 = int(np.argmin(np.abs(G["el"])))
+        for pol in ("HH", "VV", "HV"):
+            a, b_ = "HV".index(pol[0]), "HV".index(pol[1])
+            s = db(4 * np.pi * np.abs(Sm[:, :, :, ic, a, b_].sum(2)) ** 2)
+            s1 = db(4 * np.pi * np.abs(Sm[:, :, 0, ic, a, b_]) ** 2)
+            i, j = np.unravel_index(np.argmax(s), s.shape)
+            med = lambda x: x.ravel()[np.argsort(x.ravel())][np.searchsorted(np.cumsum(w[np.argsort(x.ravel())]), 0.5)]
+            r.append(f"| {band} | {f[ic] / 1e9:.3f} | {pol} | {s[i0, 0]:.1f} | {s.max():.1f} ({G['az'][j]:.0f}°, "
+                     f"{G['el'][i]:.0f}°) | {med(s):.1f} | {med(s1):.1f} |")
+    r += ["", f"## Reciprocity (monostatic: HV = VH; physics.reciprocity = {P.get('physics.reciprocity')})", "",
+          "| Band | raw max |HV - VH| / max |S| (computed directions, before the rule) | after the rule (every direction) |",
+          "|---|---|---|"]
+    for band, (f, Sm, _) in res.items():
+        St = Sm.sum(2)
+        r.append(f"| {band} | {stats[band]['raw_gap']:.2e} | {np.abs(St[..., 0, 1] - St[..., 1, 0]).max() / np.abs(St).max():.2e} |")
+    r += ["", "Maps: " + ", ".join(f"`{p}`" for p in pngs) + "."]
+    with open(os.path.join(out_dir, f"{name}_S2.md"), "w", encoding="utf-8") as fh:
+        fh.write("\n".join(r) + "\n")
+
+
+def main(argv):
+    P = load()
+    nb = int(P.get("physics.max_bounces"))
+    names = argv or list(P.get("models.names"))
+    out_dir = os.path.join(P.path_of("tool.out_dir"), "S2")
+    os.makedirs(out_dir, exist_ok=True)
+    prep = {n: s1_po.prepare(P, n) for n in names}
+    bat = int(P.get("physics.gpu_batch"))
+    pr = Progress(sum(2 + len(P.bands()) * math.ceil(len(m["first"]) / bat) for m in prep.values()),
+                  os.path.join(out_dir, "progress.txt"))
+    for n in names:
+        run_model(P, n, pr, out_dir, prep[n], nb)
+    pr.done()
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
