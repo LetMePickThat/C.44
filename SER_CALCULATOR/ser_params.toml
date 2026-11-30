@@ -1,0 +1,95 @@
+# SER_CALCULATOR -- parameter file: the single source of every value of the RCS tool.
+#
+# Entry: name = { value = ..., unit = "...", status = "V" | "D" | "?", source = "...", date = "..." } (same schema as
+# app/radar_system.toml). The radar bands are NOT copied here: they are read from the radar file (radar.params_path),
+# so the tool always follows the radar (framing C1).
+#
+# Framing of the tool validated as a whole by the user on 30 November 2026 ("Tout validé"); references A1..H5 = the
+# points of that framing. Steps: S0 mesh check / repair, S1 PO + shadowing, S2 multiple bounces (SBR), S3 edges
+# (PTD/MEC), S4 reduction to the radar class values, S5 full tables for the scenario simulator.
+
+[radar]
+params_path = { value = "../app/radar_system.toml", unit = "", status = "V", source = "C1: bands read from the radar file (single source), path relative to this file", date = "2026-11-30" }
+
+[models]
+dir      = { value = "models", unit = "", status = "V", source = "folder of the OBJ models, relative to this file", date = "2026-11-30" }
+names    = { value = ["FR", "FR_B", "US", "US_B"], unit = "", status = "V", source = "A1: the four models are computed (meaning of the _B suffix still to be stated by the user)", date = "2026-11-30" }
+unit_m   = { value = 1.0, unit = "m", status = "V", source = "B1: one OBJ unit = 1 m (Blender export)", date = "2026-11-30" }
+repaired_suffix = { value = "_S0_repaired", unit = "", status = "V", source = "S0 (user 30 Nov 2026): the repaired models are saved in models.dir as <name><suffix>.obj (triangulated, welded, cleaned, oriented; originals untouched)", date = "2026-11-30" }
+material = { value = "PEC", unit = "", status = "V", source = "B3: perfect conductor everywhere (maximum RCS, optimistic for detection); no coating, no absorber; kept by the user on 30 Nov 2026 after discussion (S1 results = upper bound). OPTION NOTED FOR LATER (user 30 Nov 2026): a material table per OBJ object (reflection coefficient vs frequency, angle, polarisation: MLI, CFRP, dielectric windows, absorbers), applied per ray hit; a new step between S2 and S4, materials and values to be set by the user", date = "2026-11-30" }
+include_seeker_geometry = { value = true, unit = "", status = "V", source = "A3: the metallic baffle / mirror geometry of the mesh counts as body; the retro-reflection of the focal assembly stays in the radar model (its optics_* target parameters)", date = "2026-11-30" }
+
+[frame]
+nose_axis = { value = "+Y", unit = "", status = "V", source = "B2: the nose is +Y of the OBJ (the booster of FR_B extends toward -Y); aspect az 0 / el 0 = nose, as in the radar tables", date = "2026-11-30" }
+el90_axis = { value = "+X", unit = "", status = "V", source = "S1 framing (user 30 Nov 2026, page 'Repere d'aspect des satellites'): el = +90 deg is +X of the OBJ; satellite frame (x_s, y_s, z_s) = (+Y, +Z, +X) of the OBJ, right-handed cyclic permutation; matches the radar table (nose az 0 el 0, poles lateral, off-nose angle arccos(cos el cos az)); US mirror x -> -x becomes el -> -el", date = "2026-11-30" }
+az90_axis = { value = "+Z", unit = "", status = "V", source = "S1 framing (user 30 Nov 2026): az = +90 deg (el 0) is +Z of the OBJ = roll reference of the azimut; direction to the radar u = (cos el cos az, cos el sin az, sin el) in (x_s, y_s, z_s); az in [0, 360), el in [-90, 90]", date = "2026-11-30" }
+
+[mesh]
+weld_tol_m        = { value = 1.0e-5, unit = "m", status = "V", source = "B4: vertices closer than this are merged (0.01 mm)", date = "2026-11-30" }
+two_sided_open    = { value = true, unit = "", status = "V", source = "B4: an open surface (sheet) is treated as two-sided (thin PEC plate)", date = "2026-11-30" }
+crack_ratio_max   = { value = 1.0e-3, unit = "-", status = "V", source = "S0: a boundary loop whose |vector area| / perimeter^2 is below this is a zero-width crack (T-junction, unwelded seam), not a real opening (validated by the user 30 Nov 2026)", date = "2026-11-30" }
+degenerate_area_m2 = { value = 1.0e-14, unit = "m2", status = "V", source = "S0: triangles below this area are removed (validated by the user 30 Nov 2026)", date = "2026-11-30" }
+back_to_back      = { value = "merge", unit = "", status = "V", source = "S0 review (user 30 Nov 2026): a back-to-back pair (same vertices, opposite winding = zero-thickness double wall) is merged into ONE two-sided triangle, otherwise PO would count it twice", date = "2026-11-30" }
+symmetry_max_frac_lambda = { value = 0.1, unit = "lambda", status = "V", source = "S0 symmetry test by distance to the surface (user 30 Nov 2026, replaces the vertex test of 0.1 mm): a symmetry is accepted when the distance under which mesh.symmetry_area_quantile of the transformed AREA lies to the original surface is at most this fraction of the SHORTEST wavelength of the radar bands (0.1 x 2.07 mm in Ku); quantile rather than max (user 30 Nov 2026: the FR mirrors failed the max on 2 isolated vertices of 46217, 2.41 mm)", date = "2026-11-30" }
+symmetry_area_quantile = { value = 0.999, unit = "-", status = "V", source = "S0 symmetry test (user 30 Nov 2026): share of the area whose distance is compared with symmetry_max_frac_lambda", date = "2026-11-30" }
+symmetry_area_tol_m = { value = 1.0e-3, unit = "m", status = "V", source = "S0 symmetry test (user 30 Nov 2026): distance beyond which a piece of surface counts as not matched", date = "2026-11-30" }
+symmetry_area_frac_max = { value = 0.005, unit = "-", status = "V", source = "S0 symmetry test (user 30 Nov 2026): at most this share of the area may lie beyond symmetry_area_tol_m", date = "2026-11-30" }
+
+[frequencies]
+n_points_per_band = { value = 11, unit = "-", status = "V", source = "C2: points spread over each usable band (frequency decorrelation, frontal depth)", date = "2026-11-30" }
+
+[polarisation]
+basis       = { value = "linear_HV", unit = "", status = "V", source = "D1: full scattering matrix HH, VV, HV, VH in the linear basis (circular derived); the polarisation the radar transmits is still to be stated", date = "2026-11-30" }
+
+h_vector    = { value = "e_az", unit = "", status = "V", source = "S1 framing (user 30 Nov 2026): H = unit vector of increasing azimuth (-sin az, cos az, 0), V = unit vector of increasing elevation; (H, V, u) right-handed; same H, V at transmission and reception (backscatter alignment); sigma_pq = 4 pi |S_pq|^2", date = "2026-11-30" }
+
+[angles]
+grid_deg         = { value = 1.0, unit = "deg", status = "V", source = "E1: computation grid everywhere", date = "2026-11-30" }
+nose_fine_deg    = { value = 0.25, unit = "deg", status = "V", source = "E1: finer grid around the nose (specular lobe ~ lambda / L = 0.6 deg in Ku for 2 m)", date = "2026-11-30" }
+nose_fine_half_deg = { value = 10.0, unit = "deg", status = "V", source = "E1: half-angle of the fine cone around the nose", date = "2026-11-30" }
+symmetry_rule    = { value = "surface", unit = "", status = "V", source = "user 30 Nov 2026 (FR quarters, two mirror planes through the nose axis): a symmetry is used when it passes the surface-distance test of [mesh] (symmetry_max_frac_lambda, symmetry_area_tol_m, symmetry_area_frac_max); replaces exact_only (vertex test, which rejected identical shapes meshed differently)", date = "2026-11-30" }
+grid_shape       = { value = "az_el_regular", unit = "", status = "V", source = "S1 framing (user 30 Nov 2026): regular az / el grid 360 x 181 at angles.grid_deg (holds the 30 deg radar table nodes exactly; poles oversampled ~40 %); the fine cone is a regular az / el patch at nose_fine_deg kept where the off-nose angle <= nose_fine_half_deg", date = "2026-11-30" }
+use_symmetry     = { value = true, unit = "", status = "V", source = "E2: use the symmetries found by S0", date = "2026-11-30" }
+
+[physics]
+max_bounces      = { value = 3, unit = "-", status = "V", source = "F1: SBR bounces", date = "2026-11-30" }
+rays_per_lambda  = { value = { S = 20.0, Ku = 10.0 }, unit = "1/lambda", status = "V", source = "F2: ray density per band (one value per radar band); S raised 10 -> 20 by the user on 30 Nov 2026 after the S1 checks (plate 0.3 m: +0.40 dB at 10 rays / lambda from the ray tubes overhanging the edges, 1 cm spacing); Ku kept at 10 by the user on 30 Nov 2026 (2.07 mm spacing, plate +0.11 dB; no convergence run)", date = "2026-11-30" }
+tube_integral    = { value = "analytic", unit = "", status = "V", source = "S1 framing (user 30 Nov 2026): each ray tube adds the exact PO integral over its footprint on the hit facet (product of two sincs), not a point contribution", date = "2026-11-30" }
+ray_grid         = { value = "per_band", unit = "", status = "V", source = "S1 framing (user 30 Nov 2026): one ray grid per band, spacing lambda / rays_per_lambda at the TOP frequency of the band (Ku ~2.1 mm, S ~1.0 cm)", date = "2026-11-30" }
+engine           = { value = "gpu", unit = "", status = "V", source = "user 30 Nov 2026: S1 profile on US_B Ku (82 % phase sums, 10 % ray grid, 8 % ray casting on the CPU) -> whole computation on the GPU (ser/po_gpu.py, NVIDIA Warp, RTX 4080); 'cpu' = ser/po.py (Open3D / Embree, n_workers processes), kept as the reference", date = "2026-11-30" }
+gpu_batch        = { value = 256, unit = "directions", status = "V", source = "GPU engine: directions per kernel launch (speed / memory only, no effect on the results); validated by the user 30 Nov 2026", date = "2026-11-30" }
+n_workers        = { value = 8, unit = "-", status = "D", source = "S1, CPU engine only: parallel processes over the directions (each with its own ray-tracing scene; 16 logical cores on the main PC); speed only, no effect on the results", date = "2026-11-30" }
+edges            = { value = true, unit = "", status = "V", source = "F3: PTD / MEC edge diffraction, at step S3", date = "2026-11-30" }
+sharp_edge_deg   = { value = 30.0, unit = "deg", status = "V", source = "F3: an edge is sharp when its dihedral angle (angle between the face normals) exceeds this", date = "2026-11-30" }
+mom_validation   = { value = false, unit = "", status = "V", source = "F4: MoM (Bempp-cl) in S as an option, later", date = "2026-11-30" }
+
+[reduction]
+frontal_cone_half_deg = { value = 5.0, unit = "deg", status = "V", source = "G1: frontal RCS = power mean within this cone around the nose (= optics_cone_deg of the radar target model)", date = "2026-11-30" }
+table_step_deg   = { value = 30.0, unit = "deg", status = "V", source = "G2: the radar table step (ASPECT_AZ_DEG / ASPECT_EL_DEG of app/core/radar_model.py)", date = "2026-11-30" }
+table_cell_half_deg = { value = 15.0, unit = "deg", status = "V", source = "G2: a table node = power mean within +-this around it", date = "2026-11-30" }
+table_band       = { value = "?", unit = "", status = "?", source = "G2: which table goes into the single aspect_rcs_db of the radar: S, Ku, mean, or per-band tables (separate radar decision); to be stated by the user before S4", date = "2026-11-30" }
+fluctuation_fit  = { value = "gamma", unit = "", status = "V", source = "G3: Gamma shape fitted in the frontal cone, nearest of SW1/2 (k=1) and SW3/4 (k=2)", date = "2026-11-30" }
+depth_method     = { value = "geometric", unit = "", status = "V", source = "G5: frontal depth = radial extent of the ray exit points weighted by their power", date = "2026-11-30" }
+
+[checks]
+cases     = { value = ["plate", "sphere", "cylinder"], unit = "", status = "V", source = "S1 framing (user 30 Nov 2026): canonical PO checks built into the tool (s1_checks.py): square plate at normal incidence 4 pi A^2 / lambda^2, sphere pi a^2, cylinder seen broadside 2 pi a L^2 / lambda; run only with the user's OK", date = "2026-11-30" }
+tol_db    = { value = 0.5, unit = "dB", status = "V", source = "S1 framing (user 30 Nov 2026): largest gap accepted against the closed-form values", date = "2026-11-30" }
+
+[view]
+quantity  = { value = "total", unit = "", status = "V", source = "S1 RCS bubble (user 30 Nov 2026): total RCS = sigma_HH + sigma_VV + sigma_HV + sigma_VH", date = "2026-11-30" }
+frequency = { value = "band_centre", unit = "", status = "V", source = "S1 RCS bubble (user 30 Nov 2026): the centre point of each band (index n_points_per_band // 2)", date = "2026-11-30" }
+floor_dbsm = { value = -30.0, unit = "dBsm", status = "V", source = "S1 RCS bubble (user 30 Nov 2026): radius = sigma_dB - floor (0 below), colour scale bottom", date = "2026-11-30" }
+top_dbsm  = { value = 40.0, unit = "dBsm", status = "V", source = "S1 RCS bubble (user 30 Nov 2026): colour scale top (fixed, the same for every model)", date = "2026-11-30" }
+bubble_opacity = { value = 0.5, unit = "-", status = "V", source = "S1 RCS bubble (user 30 Nov 2026): opacity of the bubble so that the model inside stays visible (1 = opaque)", date = "2026-11-30" }
+radius_at_top = { value = 1.5, unit = "model diagonals", status = "V", source = "S1 RCS bubble: radius drawn at top_dbsm, in diagonals of the model extent (display scale only); 1.5 -> 0.6 -> back to 1.5 by the user on 30 Nov 2026, with reference rings (ring_levels_dbsm) to read the scale", date = "2026-11-30" }
+ring_levels_dbsm = { value = [-10.0, 0.0, 10.0, 20.0, 30.0], unit = "dBsm", status = "V", source = "RCS bubble (user 30 Nov 2026): reference circles facing the camera, centred on the model, radius = that of the bubble at this RCS, labelled", date = "2026-11-30" }
+png_scale = { value = 3, unit = "-", status = "D", source = "RCS bubble (user 30 Nov 2026: captures too coarse): PNG = window size (1100 x 900) x this factor, rendered in tiles (3 -> 3300 x 2700), plus FXAA edge smoothing", date = "2026-11-30" }
+outputs   = { value = ["window", "png"], unit = "", status = "V", source = "S1 RCS bubble (user 30 Nov 2026): interactive window and PNG captures (front, side, top, three-quarter)", date = "2026-11-30" }
+
+[cuts]
+planes = { value = ["el0", "az0_180", "az90_270"], unit = "", status = "V", source = "user 30 Nov 2026: exact polar cuts of the results (s1_cuts.py) in the three principal planes, read straight from the grid (no 3D projection)", date = "2026-11-30" }
+pols   = { value = ["HH", "VV"], unit = "", status = "V", source = "user 30 Nov 2026: polarisations drawn on the cuts, at the band centre (view.frequency)", date = "2026-11-30" }
+
+[tool]
+s1_probe_directions = { value = 200, unit = "-", status = "V", source = "S1 framing (user 30 Nov 2026): first a timing run on this many directions of US_B (python s1_po.py --probe), before the full computation", date = "2026-11-30" }
+out_dir = { value = "out", unit = "", status = "V", source = "H3: outputs (.npz, CSV, PNG, proposed TOML block), relative to this file", date = "2026-11-30" }
