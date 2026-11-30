@@ -4,7 +4,7 @@
 For each model and each stage (S0 mesh check, S1 PO, S2 SBR, S3 edges when present), the stage is run when its
 output is missing or its stamp (sha256 of the OBJ, sha256 of the parameter values, tool version: ser.stamp) differs
 from the current one, and then every later stage of that model is run too. The images of every stage run (maps are
-written by the stages themselves; polar cuts s1_cuts.py and RCS bubbles s1_view.py --no-window) are made at the end.
+az / el maps s1_maps.py, polar cuts s1_cuts.py and RCS bubbles s1_view.py --no-window) are made at the end.
 
 Adding a model: put <name>.obj in models.dir and add <name> to models.names in ser_params.toml, then run this.
 Changing a model or a parameter: run this; only the stale results are recomputed.
@@ -84,7 +84,7 @@ def main(argv):
         for m in names:
             print(f"{m}: compute {', '.join(plan[m]) or 'nothing (up to date)'}; images {', '.join(imgs[m]) or 'none'}")
         return
-    n = sum(len(v) for v in plan.values()) + sum(2 * len(v) for v in imgs.values())
+    n = sum(len(v) for v in plan.values()) + sum(3 * len(v) for v in imgs.values())
     pr = Progress(max(n, 1), os.path.join(out, "progress_run_all.txt"))
     for m in names:
         pr.note(f"{m}: to compute {', '.join(plan[m]) or 'nothing (up to date)'}")
@@ -94,6 +94,7 @@ def main(argv):
                 run([script, m], pr, f"{m}: {st}")
     for m in names:
         for st in imgs[m]:
+            run(["s1_maps.py", m, "--stage", st], pr, f"{m}: {st} az / el maps")
             run(["s1_cuts.py", m, "--stage", st], pr, f"{m}: {st} polar cuts")
             run(["s1_view.py", m, "--no-window", "--stage", st], pr, f"{m}: {st} RCS bubbles")
     pr.done()

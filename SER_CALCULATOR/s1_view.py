@@ -5,8 +5,8 @@ For every direction (az, el) of the regular grid a point is drawn at distance r 
 u (convention of 30 November 2026: (x_s, y_s, z_s) = (+Y, +Z, +X) of the OBJ), r proportional to sigma_dB - view.floor_dbsm
 (0 below), r = view.radius_at_top model diagonals at view.top_dbsm; colour = sigma (dBsm) on [floor, top]. Quantity
 view.quantity (total = HH + VV + HV + VH), frequency view.frequency (band centre). The model (repaired mesh) is drawn
-inside, in the same frame. Reference circles (view.ring_levels_dbsm) face the camera and carry their RCS: a point of the
-bubble on a circle has that RCS.
+inside, in the same frame. Reference circles (view.ring_levels_dbsm) in two fixed planes through the roll axis (el 0
+and az 0 / 180), labelled with their RCS: a point of the bubble in such a plane on a circle has that RCS.
 
 Outputs (view.outputs): PNG captures <tool.out_dir>/S1/<model>_bubble_<band>_<view>.png (front = seen from the nose,
 side = from +Z OBJ, top = from +X OBJ, three-quarter = from az 45, el 30) and an interactive window.
@@ -90,9 +90,20 @@ def build(P, name: str, band: str, stage: str = "S1"):
     sc.SetName("RCS (dBsm)")
     bub.GetPointData().SetScalars(sc)
     lut = vtk.vtkLookupTable()
-    lut.SetHueRange(0.667, 0.0)
-    lut.SetTableRange(lo, hi)
-    lut.Build()
+    cmap_name = P.get("view.colormap")
+    if cmap_name == "hsv_blue_red":
+        lut.SetHueRange(0.667, 0.0)
+        lut.SetTableRange(lo, hi)
+        lut.Build()
+    else:
+        import matplotlib
+        cm = matplotlib.colormaps[cmap_name]
+        lut.SetNumberOfTableValues(256)
+        lut.SetTableRange(lo, hi)
+        lut.Build()
+        for i in range(256):
+            r_, g_, b_, _ = cm(i / 255.0)
+            lut.SetTableValue(i, r_, g_, b_, 1.0)
     bm = vtk.vtkPolyDataMapper()
     bm.SetInputData(bub)
     bm.SetLookupTable(lut)
@@ -101,11 +112,37 @@ def build(P, name: str, band: str, stage: str = "S1"):
     ba.SetMapper(bm)
     ba.GetProperty().SetInterpolationToGouraud()
     ba.GetProperty().SetOpacity(float(P.get("view.bubble_opacity")))
+    ba.GetProperty().SetAmbient(0.55)                # soft, bright shading (no dark folds through the layers)
+    ba.GetProperty().SetDiffuse(0.5)
+    ba.GetProperty().SetSpecular(0.0)
     mm = vtk.vtkPolyDataMapper()
     mm.SetInputData(poly(V, m["T"], 3))
     ma = vtk.vtkActor()
     ma.SetMapper(mm)
-    ma.GetProperty().SetColor(0.80, 0.52, 0.13)
+    ma.GetProperty().SetColor(*[float(c) for c in P.get("view.model_rgb")])
+    ma.GetProperty().SetAmbient(0.25)
+    ma.GetProperty().SetDiffuse(0.75)
+    ma.GetProperty().SetSpecular(0.35)
+    ma.GetProperty().SetSpecularPower(25)
+    edge_actors = []
+    if P.get("view.model_edges"):                  # sharp edges and outline of the model drawn as lines
+        fe = vtk.vtkFeatureEdges()
+        fe.SetInputData(poly(V, m["T"], 3))
+        fe.SetFeatureAngle(float(P.get("physics.sharp_edge_deg")))
+        fe.BoundaryEdgesOn()
+        fe.FeatureEdgesOn()
+        fe.NonManifoldEdgesOff()
+        fe.ManifoldEdgesOff()
+        fe.ColoringOff()
+        em = vtk.vtkPolyDataMapper()
+        em.SetInputConnection(fe.GetOutputPort())
+        em.ScalarVisibilityOff()
+        ea = vtk.vtkActor()
+        ea.SetMapper(em)
+        ea.GetProperty().SetColor(*[float(c) for c in P.get("view.model_edge_rgb")])
+        ea.GetProperty().LightingOff()
+        ea.GetProperty().SetLineWidth(1.0)
+        edge_actors.append(ea)
     bar = vtk.vtkScalarBarActor()
     bar.SetLookupTable(lut)
     bar.SetTitle(f"{'Total RCS' if P.get('view.quantity') == 'total' else P.get('view.quantity')} (dBsm)")
@@ -125,36 +162,68 @@ def build(P, name: str, band: str, stage: str = "S1"):
     txt.SetInput(title)
     txt.GetTextProperty().SetFontSize(16)
     txt.SetPosition(10, 10)
-    rings = []
-    for lev in P.get("view.ring_levels_dbsm"):
-        rr = (float(lev) - lo) / (hi - lo) * rtop
-        if rr <= 0:
-            continue
-        circ = vtk.vtkRegularPolygonSource()
-        circ.SetNumberOfSides(180)
-        circ.SetRadius(rr)
-        circ.GeneratePolygonOff()
-        txt3 = vtk.vtkVectorText()
-        txt3.SetText(rcs_label(float(lev), unit="m2"))
-        tt = vtk.vtkTransform()
-        tt.Translate(rr * 0.72, rr * 0.72, 0)
-        tt.Scale(0.035 * diag, 0.035 * diag, 0.035 * diag)
-        tf = vtk.vtkTransformPolyDataFilter()
-        tf.SetInputConnection(txt3.GetOutputPort())
-        tf.SetTransform(tt)
-        app = vtk.vtkAppendPolyData()
-        app.AddInputConnection(circ.GetOutputPort())
-        app.AddInputConnection(tf.GetOutputPort())
-        mp = vtk.vtkPolyDataMapper()
-        mp.SetInputConnection(app.GetOutputPort())
-        fo = vtk.vtkFollower()
-        fo.SetMapper(mp)
-        fo.SetPosition(*z["centre_obj_m"])
-        fo.GetProperty().SetColor(0.15, 0.15, 0.2)
-        fo.GetProperty().SetLineWidth(1.5)
-        fo.GetProperty().LightingOff()
-        rings.append(fo)
-    return dict(actors=[ba, ma], rings=rings, bar=bar, txt=txt, title=title, lut=lut, lo=lo, hi=hi, centre=z["centre_obj_m"], size=rtop + diag)
+    # reference circles in two fixed planes through the roll axis (user, 1 Dec 2026), each with its own colour:
+    # plane el = 0 (nose, +Z OBJ) and plane az = 0 / 180 (nose, +X OBJ). Text axes chosen so that the labels read
+    # upright from the top view (el 0 plane) and from the side view (az 0 / 180 plane); the labels themselves are
+    # billboards (always upright, facing the viewer) placed on their circle.
+    Bm = F.basis(P)
+    xs, ys, zs = Bm[:, 0], Bm[:, 1], Bm[:, 2]                  # nose, az 90, el 90 in the OBJ frame
+    planes = [("el0", xs, ys, -ys, xs, P.get("view.ring_rgb_el0")),
+              ("az0_180", xs, zs, -xs, zs, P.get("view.ring_rgb_az0"))]
+    c0 = np.asarray(z["centre_obj_m"], float)
+    rings, labels = [], []
+    th = np.linspace(0, 2 * np.pi, 361)
+    for _, a1, b1, tx, ty, rgb in planes:
+        tz = np.cross(tx, ty)
+        for lev in P.get("view.ring_levels_dbsm"):
+            rr = (float(lev) - lo) / (hi - lo) * rtop
+            if rr <= 0:
+                continue
+            pts = c0 + rr * (np.cos(th)[:, None] * a1 + np.sin(th)[:, None] * b1)
+            pl = vtk.vtkPolyLineSource()
+            pl.SetNumberOfPoints(len(pts))
+            for k_, q in enumerate(pts):
+                pl.SetPoint(k_, *q)
+            pos = c0 + rr * (np.cos(np.radians(45)) * tx + np.sin(np.radians(45)) * ty)
+            mp = vtk.vtkPolyDataMapper()
+            mp.SetInputConnection(pl.GetOutputPort())
+            act = vtk.vtkActor()
+            act.SetMapper(mp)
+            act.GetProperty().SetColor(*[float(c) for c in rgb])
+            act.GetProperty().SetLineWidth(1.5)
+            act.GetProperty().LightingOff()
+            rings.append(act)
+            lab = vtk.vtkBillboardTextActor3D()           # upright and facing the viewer, at its point of the circle
+            lab.SetInput(rcs_label(float(lev)))
+            lab.SetPosition(*pos)
+            lab.GetTextProperty().SetColor(*[float(c) for c in rgb])
+            lab.GetTextProperty().SetFontSize(13)
+            lab.GetTextProperty().BoldOn()
+            lab.circle = (c0, a1, b1, rr)                  # its circle: the label is placed per view (place_labels)
+            labels.append(lab)
+    return dict(actors=[ba, ma] + edge_actors, edges=edge_actors, rings=rings, labels=labels, bar=bar, txt=txt, title=title, lut=lut, lo=lo, hi=hi, centre=z["centre_obj_m"], size=rtop + diag)
+
+
+def place_labels(labels, cam) -> None:
+    """Each circle label at the point of its circle that lies furthest toward the top right of the screen, so that the
+    labels of concentric circles step apart with the radius whatever the view."""
+    import numpy as _np
+    fwd = _np.array(cam.GetFocalPoint()) - _np.array(cam.GetPosition())
+    fwd /= _np.linalg.norm(fwd)
+    up = _np.array(cam.GetViewUp(), float)
+    up -= (up @ fwd) * fwd
+    up /= _np.linalg.norm(up)
+    right = _np.cross(fwd, up)
+    d = (up + right) / _np.sqrt(2.0)
+    for lb in labels:
+        c0, a1, b1, rr = lb.circle
+        # a plane seen nearly edge-on shows its circles as a line: its labels would pile up on it, hide them
+        lb.SetVisibility(abs(_np.cross(a1, b1) @ fwd) > 0.25)
+        x, y = d @ a1, d @ b1
+        if abs(x) + abs(y) < 1e-9:                         # plane seen edge-on along d: any point
+            x, y = 1.0, 0.0
+        n = _np.hypot(x, y)
+        lb.SetPosition(*(c0 + rr * (x / n * a1 + y / n * b1)))
 
 
 def compose(P, fn: str, image, s, sub: str) -> None:
@@ -207,9 +276,15 @@ def main(argv):
         s = build(P, name, band, stage)
         ren = vtk.vtkRenderer()
         ren.SetBackground(1, 1, 1)
-        for a in s["actors"]:
-            ren.AddActor(a)
+        ren.AddActor(s["actors"][0])                 # the bubble
         ren.SetViewport(0.0, 0.0, 0.78, 1.0)
+        # the satellite and its edges on a layer above the bubble (same camera): always visible through it
+        ren_top = vtk.vtkRenderer()
+        ren_top.SetLayer(1)
+        ren_top.SetViewport(0.0, 0.0, 0.78, 1.0)
+        ren_top.SetActiveCamera(ren.GetActiveCamera())
+        for a in s["actors"][1:]:
+            ren_top.AddActor(a)
         ren_bar = vtk.vtkRenderer()
         ren_bar.SetViewport(0.78, 0.0, 1.0, 1.0)
         ren_bar.SetBackground(1, 1, 1)
@@ -230,7 +305,9 @@ def main(argv):
         ren.SetMaximumNumberOfPeels(12)
         ren.SetOcclusionRatio(0.0)
         ren.UseFXAAOn()
+        win.SetNumberOfLayers(2)
         win.AddRenderer(ren)
+        win.AddRenderer(ren_top)
         win.AddRenderer(ren_bar)
         win.SetSize(1100, 900)
         win.SetWindowName(f"RCS bubble {name} {band}")
@@ -250,17 +327,23 @@ def main(argv):
         cam = ren.GetActiveCamera()
         cam.ParallelProjectionOn()          # no perspective: the reference circles read the outline exactly
         for fo in s["rings"]:
-            fo.SetCamera(cam)
             ren.AddActor(fo)
+        for lb in s["labels"]:
+            ren.AddActor(lb)
         c = s["centre"]
         if "png" in outs:
             sc = int(P.get("view.png_scale"))
             for fo in s["rings"]:
                 fo.GetProperty().SetLineWidth(1.5 * sc)     # tiles: keep the drawn width
+            for ea in s["edges"]:
+                ea.GetProperty().SetLineWidth(1.0 * sc)
+            for lb in s["labels"]:                          # tiles: keep the drawn size
+                lb.GetTextProperty().SetFontSize(13 * sc)
             om.SetEnabled(0)                    # 2D overlays do not survive tiled rendering: drawn by compose()
             win.RemoveRenderer(ren_bar)
             ren.RemoveViewProp(s["txt"])
             ren.SetViewport(0.0, 0.0, 1.0, 1.0)
+            ren_top.SetViewport(0.0, 0.0, 1.0, 1.0)
             win.SetSize(1000, 1000)
             for vname, (az, el) in VIEWS.items():
                 u, _, v = F.obj_vectors(B, az, el)
@@ -270,6 +353,7 @@ def main(argv):
                 cam.SetViewUp(*up)
                 ren.ResetCameraClippingRange()
                 ren.ResetCamera()
+                place_labels(s["labels"], cam)
                 win.Render()
                 w2i = vtk.vtkWindowToImageFilter()
                 w2i.SetInput(win)
@@ -279,13 +363,19 @@ def main(argv):
                 fn = os.path.join(P.path_of("tool.out_dir"), stage, f"{name}_bubble_{band}_{vname}.png")
                 sub = (f"view {vname}: from az {az:.0f}°, el {el:.0f}°; up = "
                        f"{'+Y OBJ (nose)' if el >= 89 else '+X OBJ (el +90°)'}; parallel projection. "
-                       "Circles: RCS of the outline of the bubble in the plane facing the viewer.")
+                       "Circles: blue in the plane el 0 (nose, +Z OBJ), red in the plane az 0/180 (nose, +X OBJ); "
+                       "the bubble reads on them where it crosses their plane.")
                 compose(P, fn, w2i.GetOutput(), s, sub)
                 print(fn, flush=True)
             for fo in s["rings"]:
                 fo.GetProperty().SetLineWidth(1.5)
+            for ea in s["edges"]:
+                ea.GetProperty().SetLineWidth(1.0)
+            for lb in s["labels"]:
+                lb.GetTextProperty().SetFontSize(13)
             win.SetSize(1100, 900)
             ren.SetViewport(0.0, 0.0, 0.78, 1.0)
+            ren_top.SetViewport(0.0, 0.0, 0.78, 1.0)
             win.AddRenderer(ren_bar)
             ren.AddViewProp(s["txt"])
             om.SetEnabled(1)
@@ -295,6 +385,8 @@ def main(argv):
             cam.SetPosition(*(c + 4.0 * s["size"] * u))
             cam.SetViewUp(*v)
             ren.ResetCamera()
+            place_labels(s["labels"], cam)
+            iren.AddObserver("EndInteractionEvent", lambda *_: (place_labels(s["labels"], cam), win.Render()))
             win.Render()
             iren.Initialize()
             iren.Start()

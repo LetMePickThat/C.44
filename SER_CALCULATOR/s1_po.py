@@ -160,13 +160,17 @@ def maps(P, name: str, out_dir: str, G, res, stage: str = "S1", label: str = "PO
         ic = len(f) // 2
         for pol in pols:
             i, j = "HV".index(pol[0]), "HV".index(pol[1])
-            fig, ax = plt.subplots(figsize=(10, 5.2), dpi=130)
+            fig, ax = plt.subplots(figsize=(16, 8.4), dpi=int(P.get("view.map_dpi")))
             im = ax.imshow(sigma_dbsm(Sm[:, :, ic, i, j]), origin="lower", aspect="auto", cmap="jet", vmin=lo, vmax=hi,
+                           interpolation="nearest",
                            extent=(G["az"][0] - 0.5, G["az"][-1] + 0.5, G["el"][0] - 0.5, G["el"][-1] + 0.5))
             ax.set_xlabel("azimuth (deg), from the nose (+Y OBJ) toward +Z OBJ")
             ax.set_ylabel("elevation (deg), toward +X OBJ")
             ax.set_xticks(range(0, 361, 30))
             ax.set_yticks(range(-90, 91, 30))
+            ax.set_xticks(range(0, 361, 10), minor=True)
+            ax.set_yticks(range(-90, 91, 10), minor=True)
+            ax.grid(True, which="major", color="white", lw=0.4, alpha=0.5)
             ax.set_title(f"{name}, {stage} ({label}), {pol}, {f[ic] / 1e9:.3f} GHz")
             cb = fig.colorbar(im, ax=ax, label="RCS in dBsm (m² equivalent)")
             ticks = np.arange(np.ceil(lo / 10) * 10, hi + 1e-9, 10.0)
