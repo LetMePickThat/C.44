@@ -1,0 +1,149 @@
+#!/usr/bin/env python3
+"""S3 -- edge (fringe) correction added to S2, every direction of the grid, both radar bands (GPU, ser.edge_gpu).
+
+Input: <tool.out_dir>/S0/<model>_mesh.npz (edges: ser.edges, physics.edge_kinds, physics.sharp_edge_deg, pieces of at
+most physics.edge_segment_lambda wavelengths at the top of the band) and <tool.out_dir>/S2/<model>_S2.npz.
+
+Outputs in <tool.out_dir>/S3/: <model>_S3.npz (S_<band> = S2 + edges, Se_<band> = edges alone; same layout as S2),
+<model>_S3.md (report), <model>_S3_<band>_<pol>.png (maps HH, VV, HV at the band centre), progress.txt.
+
+  python s3_edges.py [model ...]
+"""
+from __future__ import annotations
+
+import math
+import os
+import sys
+import time
+
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from ser import __version__, edges as ED, po                # noqa: E402
+from ser.params import load                                 # noqa: E402
+from ser.progress import Progress                           # noqa: E402
+from ser.stamp import check_obj, current                    # noqa: E402
+import s1_po                                                # noqa: E402
+
+LABEL = "PO-SBR + edges"
+
+
+def db(x):
+    return 10 * np.log10(np.maximum(x, 1e-30))
+
+
+def wmedian(x, w):
+    o = np.argsort(x.ravel())
+    return float(x.ravel()[o][np.searchsorted(np.cumsum(w.ravel()[o]), 0.5 * w.sum())])
+
+
+def run_model(P, name: str, pr: Progress, out_dir: str, m) -> None:
+    from ser.edge_gpu import EdgeEngine
+    from ser.sbr_gpu import expand, symmetry_bases
+    if P.get("physics.edge_method") != "keller_minus_po":
+        raise ValueError(f"{P.path}: physics.edge_method '{P.get('physics.edge_method')}' unknown (keller_minus_po)")
+    if sorted(P.get("physics.edge_kinds")) != ["convex", "open"]:
+        raise ValueError(f"{P.path}: physics.edge_kinds must be ['convex', 'open'] (the only ones coded)")
+    s2p = os.path.join(P.path_of("tool.out_dir"), "S2", f"{name}_S2.npz")
+    if not os.path.exists(s2p):
+        raise FileNotFoundError(f"{s2p}: run s2_sbr.py first")
+    z2 = np.load(s2p)
+    check_obj(P, name, z2, s2p)
+    pr.step(f"{name}: edges, ray-tracing scene, symmetry bases")
+    ed = ED.extract(m["V"], m["T"], float(P.get("physics.sharp_edge_deg")))
+    eng = EdgeEngine(m["V"], m["T"], batch=int(P.get("physics.gpu_batch")))
+    eng2 = None
+    if P.get("physics.edge_double"):
+        from ser.edge2_gpu import Edge2Engine
+        eng2 = Edge2Engine(m["V"], m["T"], batch=int(P.get("physics.gpu_batch")))
+    M = symmetry_bases(m["U"], m["Hs"], m["Vs"], m["first"], m["inv"], m["mats"])
+    Fi = m["first"]
+    res, stats = {}, {}
+    t_all = time.perf_counter()
+    for band in P.bands():
+        f = po.band_freqs(P, band)
+        lmax = float(P.get("physics.edge_segment_lambda")) * po.C0 / (P.bands()[band][1] * 1e9)
+        seg = ED.segments(ed, lmax)
+        Se, vis, sec = eng.run(m["U"][Fi], m["Hs"][Fi], m["Vs"][Fi], f, seg,
+                               lambda j, n, b=band: pr.step(f"{name} {b}: chunk {j}/{n}"))
+        npair, sec2, used = 0, 0.0, np.zeros(1)
+        Sdd = np.zeros_like(Se)
+        if eng2 is not None:
+            seg2 = ED.segments(ed, float(P.get("physics.edge_pair_segment_lambda")) * po.C0 / (P.bands()[band][1] * 1e9))
+            Sdd, used, npair, sec2 = eng2.run(m["U"][Fi], m["Hs"][Fi], m["Vs"][Fi], f, seg2,
+                                              lambda j, n, b=band: pr.note(f"{name} {b}: double diffraction {j}/{n}"),
+                                              float(P.get("physics.edge_pair_min_lambda")) * po.C0 / (P.bands()[band][1] * 1e9))
+            if P.get("physics.reciprocity") == "average":
+                x = 0.5 * (Sdd[..., 0, 1] + Sdd[..., 1, 0])
+                Sdd[..., 0, 1] = x
+                Sdd[..., 1, 0] = x
+        Sa = expand((Se + Sdd).astype(np.complex64), m["inv"], M)
+        Sd = expand(Sdd.astype(np.complex64), m["inv"], M)
+        res[band] = (f, Sa[:m["n_main"]].reshape(m["shape"] + Sa.shape[1:]), Sa[m["n_main"]:],
+                     Sd[:m["n_main"]].reshape(m["shape"] + Sd.shape[1:]))
+        stats[band] = dict(nseg=len(seg["mid"]), lmax=lmax, vis=float(vis.mean()), wall=sec, npair=npair,
+                           used=float(np.mean(used)), wall2=sec2)
+    pr.step(f"{name}: writing results, report, maps")
+    G = m["G"]
+    sv = dict(**current(P, name, "S3"), version=__version__, az_deg=G["az"], el_deg=G["el"], cone_az_deg=G["cone_az"],
+              cone_el_deg=G["cone_el"], centre_obj_m=m["centre"], symmetries_used=np.array(m["syms"], dtype=str),
+              frame=np.array([P.get("frame.nose_axis"), P.get("frame.az90_axis"), P.get("frame.el90_axis")]),
+              note=np.array("S_<band> = S2 total + Se_<band> (edge fringe correction); S[..., f, i, j]: i receive, "
+                            "j transmit, 0 H, 1 V; sigma = 4 pi |S|^2; phase reference = centre_obj_m"))
+    tot = {}
+    for band, (f, Sm, Sc, Sd) in res.items():
+        St, Sct = z2[f"S_{band}"] + Sm, z2[f"S_cone_{band}"] + Sc
+        tot[band] = (f, St, Sct)
+        sv[f"f_{band}_hz"], sv[f"S_{band}"], sv[f"S_cone_{band}"] = f, St, Sct
+        sv[f"Se_{band}"], sv[f"Se_cone_{band}"], sv[f"Sdd_{band}"] = Sm, Sc, Sd
+    np.savez_compressed(os.path.join(out_dir, f"{name}_S3.npz"), **sv)
+    pngs = s1_po.maps(P, name, out_dir, G, tot, "S3", LABEL, ("HH", "VV", "HV"))
+    w = np.cos(np.radians(G["el"]))[:, None] * np.ones(len(G["az"]))[None, :]
+    c = ed["counts"]
+    r = [f"# S3 -- {name}: edge (fringe) correction added to S2", "",
+         f"SER_CALCULATOR {__version__}; {time.strftime('%Y-%m-%d %H:%M')}; method {P.get('physics.edge_method')}; "
+         f"symmetries used: {', '.join(m['syms']) or 'none'}; GPU (NVIDIA Warp); total {(time.perf_counter() - t_all) / 60:.2f} min.", "",
+         "## Edges", "",
+         f"Sharp convex edges (normals >= {P.get('physics.sharp_edge_deg')} deg apart): {c['convex']} ({c['length_convex_m']:.1f} m); "
+         f"open-sheet edges: {c['open']} ({c['length_open_m']:.1f} m). Left out: concave {c['concave_left_out']}, cracks "
+         f"{c['cracks_left_out']}, edges of more than two faces {c['multi_face_left_out']}.", "",
+         "| Band | Piece length max (mm) | Pieces | Visible pieces per direction (mean) | Time (s) | Double diffraction: pairs | pairs used per direction (mean) | time (s) |",
+         "|---|---|---|---|---|---|---|---|"]
+    for band, s in stats.items():
+        r.append(f"| {band} | {s['lmax'] * 1e3:.1f} | {s['nseg']} | {s['vis']:.0f} | {s['wall']:.1f} | {s['npair']} | "
+                 f"{s['used']:.0f} | {s['wall2']:.1f} |")
+    r += ["", "## RCS at the band centre, S2 vs S3 (dBsm; median = solid-angle weighted; edges alone = their own RCS)", "",
+          "| Band | Pol | Median S2 | Median S3 | 5 % quantile S2 | 5 % quantile S3 | Min S2 | Min S3 | Max S3 | Median edges alone | Median double diffraction alone |",
+          "|---|---|---|---|---|---|---|---|---|---|---|"]
+    for band, (f, St, _) in tot.items():
+        ic = len(f) // 2
+        for pol in ("HH", "VV", "HV"):
+            a, b = "HV".index(pol[0]), "HV".index(pol[1])
+            s2 = db(4 * np.pi * np.abs(z2[f"S_{band}"][:, :, ic, a, b]) ** 2)
+            s3 = db(4 * np.pi * np.abs(St[:, :, ic, a, b]) ** 2)
+            se = db(4 * np.pi * np.abs(res[band][1][:, :, ic, a, b]) ** 2)
+            sd = db(4 * np.pi * np.abs(res[band][3][:, :, ic, a, b]) ** 2)
+            q5 = lambda x: x.ravel()[np.argsort(x.ravel())][np.searchsorted(np.cumsum(w.ravel()[np.argsort(x.ravel())]), 0.05 * w.sum())]
+            r.append(f"| {band} | {pol} | {wmedian(s2, w):.1f} | {wmedian(s3, w):.1f} | {q5(s2):.1f} | {q5(s3):.1f} | "
+                     f"{s2.min():.1f} | {s3.min():.1f} | {s3.max():.1f} | {wmedian(se, w):.1f} | {wmedian(sd, w):.1f} |")
+    r += ["", "Maps: " + ", ".join(f"`{p}`" for p in pngs) + "."]
+    with open(os.path.join(out_dir, f"{name}_S3.md"), "w", encoding="utf-8") as fh:
+        fh.write("\n".join(r) + "\n")
+
+
+def main(argv):
+    P = load()
+    names = argv or list(P.get("models.names"))
+    out_dir = os.path.join(P.path_of("tool.out_dir"), "S3")
+    os.makedirs(out_dir, exist_ok=True)
+    prep = {n: s1_po.prepare(P, n) for n in names}
+    bat = int(P.get("physics.gpu_batch"))
+    pr = Progress(sum(2 + len(P.bands()) * math.ceil(len(m["first"]) / bat) for m in prep.values()),
+                  os.path.join(out_dir, "progress.txt"))
+    for n in names:
+        run_model(P, n, pr, out_dir, prep[n])
+    pr.done()
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

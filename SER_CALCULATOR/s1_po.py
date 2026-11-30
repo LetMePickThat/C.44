@@ -38,6 +38,8 @@ def prepare(P, name: str):
     if not os.path.exists(s0):
         raise FileNotFoundError(f"{s0}: run s0_mesh_check.py first")
     z = np.load(s0)
+    from ser.stamp import check_obj
+    check_obj(P, name, z, s0)
     V, T = z["V"], z["T"]
     c = 0.5 * (V.min(0) + V.max(0))
     Vc = V - c
@@ -223,7 +225,8 @@ def run_model(P, name: str, pr: Progress, out_dir: str, m, bands) -> None:
     stats = {b: stats[b] for b in P.bands()}
     pr.step(f"{name}: writing results, report, maps")
     G = m["G"]
-    sv = dict(version=__version__, az_deg=G["az"], el_deg=G["el"], cone_az_deg=G["cone_az"], cone_el_deg=G["cone_el"],
+    from ser.stamp import current
+    sv = dict(**current(P, name, "S1"), version=__version__, az_deg=G["az"], el_deg=G["el"], cone_az_deg=G["cone_az"], cone_el_deg=G["cone_el"],
               centre_obj_m=m["centre"], symmetries_used=np.array(m["syms"], dtype=str),
               frame=np.array([P.get("frame.nose_axis"), P.get("frame.az90_axis"), P.get("frame.el90_axis")]),
               note=np.array("S[..., f, i, j]: i, j = 0 H, 1 V (receive, transmit); sigma = 4 pi |S|^2; phase "

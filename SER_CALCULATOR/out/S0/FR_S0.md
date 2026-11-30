@@ -1,6 +1,6 @@
 # S0 -- mesh FR
 
-Source: `models/FR.obj` (unchanged); repaired model: `models/FR_S0_repaired.obj`; SER_CALCULATOR 0.4.0; 2026-11-30 21:38.
+Source: `models/FR.obj` (unchanged); repaired model: `models/FR_S0_repaired.obj`; SER_CALCULATOR 0.7.0; 2026-11-30 23:55.
 OBJ frame (Y-up, nose +Y), metres.
 
 ## Geometry
@@ -8,14 +8,14 @@ OBJ frame (Y-up, nose +Y), metres.
 | Quantity | Value |
 |---|---|
 | Objects | 1 |
-| Vertices read / after welding | 46281 / 46217 |
+| Vertices read / after welding | 46281 / 126858 |
 | Polygons read (by number of sides) | 3: 560, 4: 43630, 5: 30, 6: 42, 7: 8, 32: 29 |
 | Non-convex polygons (ear-clipped) | 64 |
 | Non-planar polygons (deviation > 1e-05 m) / max deviation | 110 / 0.000126 m |
-| Triangles before / after cleaning | 88988 / 88988 |
+| Triangles before / after cleaning | 88988 / 249734 |
 | Extent x × y × z | 0.363 × 1.211 × 0.363 m (diagonal 1.315 m) |
-| Total area (two-sided triangles counted once) | 2.0655 m² |
-| Facet edges: median / 99 % / max | 0.00202 / 0.037 / 0.136 m |
+| Total area (two-sided triangles counted once) | 2.0898 m² |
+| Facet edges: median / 99 % / max | 0.00567 / 0.0274 / 0.136 m |
 | λ band S (2.6–2.93 GHz) | 10.23–11.53 cm; kL = 72–81 |
 | λ band Ku (13.5–14.5 GHz) | 2.07–2.22 cm; kL = 372–400 |
 
@@ -28,11 +28,15 @@ OBJ frame (Y-up, nose +Y), metres.
 | Exact duplicates | 0 | removed |
 | Back-to-back pairs (same vertices, opposite winding) | 0 | merged into one two-sided triangle |
 
-## Topology (after welding, cleaning and orientation)
+## Refinement of the curved surfaces
+
+Faces meeting at less than 30.0 deg refined until neighbouring normals differ by at most 2.8125 deg, edges shorter than 0.5 lambda_min left: 88988 -> 249734 triangles in 5 passes (edges split per pass: 24772, 53566, 2079, 192, 32).
+
+## Topology (after welding, cleaning, orientation and refinement)
 
 | Quantity | Value |
 |---|---|
-| Edges: total / boundary / 2 faces / more than 2 faces | 135163 / 3362 / 131801 / 0 |
+| Edges: total / boundary / 2 faces / more than 2 faces | 376550 / 3898 / 372652 / 0 |
 | Inconsistent edges before / after orientation | 0 / 0 |
 | Orientation conflicts left (non-orientable surface or edges > 2 faces) | 0 |
 | Connected components: total / closed | 67 / 0 |
@@ -43,22 +47,22 @@ OBJ frame (Y-up, nose +Y), metres.
 
 | # | Objects | Triangles | Boundary edges | Edges > 2 faces | Closed | Signed volume (m³) | Flipped outward |
 |---|---|---|---|---|---|---|---|
-| 0 | satellite_FR.004 | 26554 | 234 | 0 | no | 4.023e-02 | no |
-| 13 | satellite_FR.004 | 6238 | 32 | 0 | no | 1.129e-02 | no |
-| 29 | satellite_FR.004 | 2974 | 32 | 0 | no | 9.454e-06 | no |
-| 23 | satellite_FR.004 | 2974 | 32 | 0 | no | 9.454e-06 | no |
-| 24 | satellite_FR.004 | 2974 | 32 | 0 | no | 9.454e-06 | no |
-| 26 | satellite_FR.004 | 2974 | 32 | 0 | no | 9.454e-06 | no |
+| 0 | satellite_FR.004 | 135664 | 330 | 0 | no | 4.223e-02 | no |
+| 13 | satellite_FR.004 | 44430 | 128 | 0 | no | 1.126e-02 | no |
+| 29 | satellite_FR.004 | 3998 | 32 | 0 | no | 1.118e-05 | no |
+| 23 | satellite_FR.004 | 3998 | 32 | 0 | no | 1.118e-05 | no |
+| 25 | satellite_FR.004 | 3998 | 32 | 0 | no | 1.118e-05 | no |
+| 27 | satellite_FR.004 | 3998 | 32 | 0 | no | 1.118e-05 | no |
+| 66 | satellite_FR.004 | 3424 | 256 | 0 | no | 1.063e-02 | no |
+| 31 | satellite_FR.004 | 3070 | 64 | 0 | no | 3.391e-04 | no |
+| 33 | satellite_FR.004 | 3070 | 64 | 0 | no | 3.391e-04 | no |
+| 32 | satellite_FR.004 | 3070 | 64 | 0 | no | 3.391e-04 | no |
+| 30 | satellite_FR.004 | 3070 | 64 | 0 | no | 3.391e-04 | no |
 | 51 | satellite_FR.004 | 2592 | 656 | 0 | no | 3.179e-04 | no |
 | 50 | satellite_FR.004 | 2592 | 656 | 0 | no | 3.179e-04 | no |
-| 33 | satellite_FR.004 | 1630 | 32 | 0 | no | 3.601e-04 | no |
-| 32 | satellite_FR.004 | 1630 | 32 | 0 | no | 3.601e-04 | no |
-| 31 | satellite_FR.004 | 1630 | 32 | 0 | no | 3.601e-04 | no |
-| 30 | satellite_FR.004 | 1630 | 32 | 0 | no | 3.601e-04 | no |
 | 35 | satellite_FR.004 | 1502 | 32 | 0 | no | 7.556e-07 | no |
-| 34 | satellite_FR.004 | 1502 | 32 | 0 | no | 7.556e-07 | no |
 | 37 | satellite_FR.004 | 1502 | 32 | 0 | no | 7.556e-07 | no |
-| 36 | satellite_FR.004 | 1502 | 32 | 0 | no | 7.556e-07 | no |
+| 34 | satellite_FR.004 | 1502 | 32 | 0 | no | 7.556e-07 | no |
 | 39 | satellite_FR.004 | 1502 | 32 | 0 | no | 7.556e-07 | no |
 | 38 | satellite_FR.004 | 1502 | 32 | 0 | no | 7.556e-07 | no |
 | 45 | satellite_FR.004 | 1502 | 32 | 0 | no | 7.556e-07 | no |
@@ -71,33 +75,33 @@ OBJ frame (Y-up, nose +Y), metres.
 | 49 | satellite_FR.004 | 1502 | 32 | 0 | no | 7.556e-07 | no |
 | 46 | satellite_FR.004 | 1502 | 32 | 0 | no | 7.556e-07 | no |
 | 47 | satellite_FR.004 | 1502 | 32 | 0 | no | 7.556e-07 | no |
-| 62 | satellite_FR.004 | 990 | 32 | 0 | no | 1.157e-07 | no |
-| 60 | satellite_FR.004 | 990 | 32 | 0 | no | 1.157e-07 | no |
-| 66 | satellite_FR.004 | 990 | 32 | 0 | no | 1.157e-07 | no |
-| 64 | satellite_FR.004 | 990 | 32 | 0 | no | 1.157e-07 | no |
-| 63 | satellite_FR.004 | 704 | 64 | 0 | no | 4.338e-06 | no |
-| 65 | satellite_FR.004 | 704 | 64 | 0 | no | 4.338e-06 | no |
-| 59 | satellite_FR.004 | 704 | 64 | 0 | no | 4.338e-06 | no |
-| 61 | satellite_FR.004 | 704 | 64 | 0 | no | 4.338e-06 | no |
-| 58 | satellite_FR.004 | 320 | 64 | 0 | no | 1.053e-02 | no |
+| 36 | satellite_FR.004 | 1502 | 32 | 0 | no | 7.556e-07 | no |
+| 63 | satellite_FR.004 | 990 | 32 | 0 | no | 1.157e-07 | no |
+| 61 | satellite_FR.004 | 990 | 32 | 0 | no | 1.157e-07 | no |
+| 59 | satellite_FR.004 | 990 | 32 | 0 | no | 1.157e-07 | no |
+| 65 | satellite_FR.004 | 990 | 32 | 0 | no | 1.157e-07 | no |
+| 62 | satellite_FR.004 | 704 | 64 | 0 | no | 4.338e-06 | no |
+| 60 | satellite_FR.004 | 704 | 64 | 0 | no | 4.338e-06 | no |
+| 58 | satellite_FR.004 | 704 | 64 | 0 | no | 4.338e-06 | no |
+| 64 | satellite_FR.004 | 704 | 64 | 0 | no | 4.338e-06 | no |
+| 56 | satellite_FR.004 | 278 | 24 | 0 | no | 1.370e-05 | no |
+| 57 | satellite_FR.004 | 278 | 24 | 0 | no | 1.370e-05 | no |
 | 55 | satellite_FR.004 | 128 | 40 | 0 | no | 2.376e-06 | no |
 | 53 | satellite_FR.004 | 128 | 40 | 0 | no | 2.377e-06 | no |
-| 54 | satellite_FR.004 | 96 | 32 | 0 | no | 5.132e-07 | no |
-| 52 | satellite_FR.004 | 96 | 32 | 0 | no | 5.133e-07 | no |
-| 27 | satellite_FR.004 | 62 | 24 | 0 | no | 1.016e-05 | no |
-| 25 | satellite_FR.004 | 62 | 24 | 0 | no | 1.016e-05 | no |
-| 22 | satellite_FR.004 | 62 | 24 | 0 | no | 1.016e-05 | no |
+| 54 | satellite_FR.004 | 102 | 32 | 0 | no | 5.108e-07 | no |
+| 52 | satellite_FR.004 | 102 | 32 | 0 | no | 5.108e-07 | no |
+| 26 | satellite_FR.004 | 62 | 24 | 0 | no | 1.016e-05 | no |
+| 24 | satellite_FR.004 | 62 | 24 | 0 | no | 1.016e-05 | no |
 | 28 | satellite_FR.004 | 62 | 24 | 0 | no | 1.016e-05 | no |
+| 22 | satellite_FR.004 | 62 | 24 | 0 | no | 1.016e-05 | no |
 | 1 | satellite_FR.004 | 60 | 28 | 0 | no | 3.432e-05 | no |
-| 5 | satellite_FR.004 | 60 | 28 | 0 | no | 3.562e-05 | no |
-| 4 | satellite_FR.004 | 60 | 28 | 0 | no | 3.432e-05 | no |
 | 7 | satellite_FR.004 | 60 | 28 | 0 | no | 3.562e-05 | no |
 | 8 | satellite_FR.004 | 60 | 28 | 0 | no | 3.562e-05 | no |
 | 6 | satellite_FR.004 | 60 | 28 | 0 | no | 3.562e-05 | no |
 | 3 | satellite_FR.004 | 60 | 28 | 0 | no | 3.432e-05 | no |
+| 5 | satellite_FR.004 | 60 | 28 | 0 | no | 3.562e-05 | no |
 | 2 | satellite_FR.004 | 60 | 28 | 0 | no | 3.432e-05 | no |
-| 56 | satellite_FR.004 | 42 | 12 | 0 | no | 1.556e-05 | no |
-| 57 | satellite_FR.004 | 42 | 12 | 0 | no | 1.555e-05 | no |
+| 4 | satellite_FR.004 | 60 | 28 | 0 | no | 3.432e-05 | no |
 | 11 | satellite_FR.004 | 36 | 8 | 0 | no | 1.093e-05 | no |
 | 10 | satellite_FR.004 | 36 | 8 | 0 | no | 1.093e-05 | no |
 | 12 | satellite_FR.004 | 36 | 8 | 0 | no | 1.093e-05 | no |
@@ -115,21 +119,21 @@ OBJ frame (Y-up, nose +Y), metres.
 
 | Edges | Perimeter (m) | Area (m²) | Diameter (m) | Centre x, y, z (m) | Loop closed |
 |---|---|---|---|---|---|
-| 32 | 1.1077 | 9.732e-02 | 0.3531 | 0.000, -0.152, 0.000 | yes |
-| 32 | 1.1077 | 9.732e-02 | 0.3531 | 0.000, -0.305, 0.000 | yes |
-| 32 | 1.1077 | 9.732e-02 | 0.3531 | -0.000, -0.150, -0.000 | yes |
-| 32 | 1.1077 | 9.732e-02 | 0.3531 | -0.000, -0.297, -0.000 | yes |
-| 32 | 0.4842 | 1.859e-02 | 0.1544 | -0.000, 0.025, 0.150 | yes |
-| 32 | 0.4842 | 1.859e-02 | 0.1544 | 0.150, 0.025, 0.000 | yes |
-| 32 | 0.4842 | 1.859e-02 | 0.1544 | 0.000, 0.025, -0.150 | yes |
-| 32 | 0.4842 | 1.859e-02 | 0.1544 | -0.150, 0.025, -0.000 | yes |
+| 128 | 1.1093 | 9.790e-02 | 0.3534 | 0.000, -0.152, -0.000 | yes |
+| 128 | 1.1093 | 9.790e-02 | 0.3534 | -0.000, -0.297, 0.000 | yes |
+| 128 | 1.1085 | 9.760e-02 | 0.3531 | -0.000, -0.149, -0.000 | yes |
+| 128 | 1.1085 | 9.760e-02 | 0.3531 | -0.000, -0.305, -0.000 | yes |
+| 64 | 0.4847 | 1.868e-02 | 0.1544 | -0.000, 0.025, 0.150 | yes |
+| 64 | 0.4847 | 1.868e-02 | 0.1544 | 0.150, 0.025, -0.000 | yes |
+| 64 | 0.4847 | 1.868e-02 | 0.1544 | 0.000, 0.025, -0.150 | yes |
+| 64 | 0.4847 | 1.868e-02 | 0.1544 | -0.150, 0.025, -0.000 | yes |
 | 50 | 0.3915 | 1.194e-02 | 0.1237 | -0.170, 0.023, -0.000 | yes |
 | 50 | 0.3915 | 1.194e-02 | 0.1237 | 0.000, 0.023, -0.170 | yes |
 | 51 | 0.3915 | 1.194e-02 | 0.1237 | 0.000, 0.022, 0.170 | yes |
 | 51 | 0.3915 | 1.194e-02 | 0.1237 | 0.170, 0.022, -0.000 | yes |
 | 656 | 1.2139 | 1.070e-02 | 0.3878 | 0.058, -0.037, 0.128 | yes |
 | 656 | 1.2139 | 1.070e-02 | 0.3878 | -0.058, -0.037, -0.128 | yes |
-| 12 | 0.3423 | 6.975e-03 | 0.1220 | -0.170, -0.108, -0.017 | yes |
+| 24 | 0.3424 | 7.001e-03 | 0.1220 | -0.172, -0.108, -0.017 | yes |
 
 ## Symmetries (distance of the transformed surface to the original, Y axis through the centre of the extent in x and z)
 
@@ -137,14 +141,14 @@ Rule `surface`: accepted when 99.9 % of the area lies within 2.07 mm (0.1 x the 
 
 | Transform | Area beyond 1 mm | 99.9 % distance (area, mm) | Max distance (mm, information) | Accepted | Used |
 |---|---|---|---|---|---|
-| mirror x -> -x (YZ plane) | 0.26 % | 1.12 | 2.41 | yes | yes |
-| mirror z -> -z (XY plane) | 0.26 % | 1.12 | 2.41 | yes | yes |
-| mirror x <-> z (diagonal plane) | 0.28 % | 1.12 | 2.41 | yes | yes |
-| rotation 180 deg about Y | 0.00 % | 0.00 | 0.02 | yes | yes |
-| rotation 90 deg about Y | 0.32 % | 1.17 | 2.41 | yes | yes |
-| rotation 120 deg about Y | 18.94 % | 54.81 | 58.95 | no | no |
-| rotation 45 deg about Y | 18.01 % | 61.06 | 67.41 | no | no |
+| mirror x -> -x (YZ plane) | 0.00 % | 0.54 | 2.68 | yes | yes |
+| mirror z -> -z (XY plane) | 0.00 % | 0.54 | 2.68 | yes | yes |
+| mirror x <-> z (diagonal plane) | 0.00 % | 0.62 | 2.67 | yes | yes |
+| rotation 180 deg about Y | 0.00 % | 0.25 | 0.90 | yes | yes |
+| rotation 90 deg about Y | 0.00 % | 0.63 | 2.67 | yes | yes |
+| rotation 120 deg about Y | 18.59 % | 54.27 | 59.63 | no | no |
+| rotation 45 deg about Y | 17.45 % | 61.57 | 68.23 | no | no |
 
 ## Repaired model
 
-`models/FR_S0_repaired.obj`: 46217 vertices, 88988 triangles, one `o` block per source object; read back and identical to the repaired mesh (max vertex deviation 0 m).
+`models/FR_S0_repaired.obj`: 126858 vertices, 249734 triangles, one `o` block per source object; read back and identical to the repaired mesh (max vertex deviation 5e-10 m).

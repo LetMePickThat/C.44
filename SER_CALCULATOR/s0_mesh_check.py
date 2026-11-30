@@ -69,17 +69,28 @@ def run_model(P, name: str, pr: Progress, out_dir: str) -> dict:
     topo0 = M.topology(T, len(V))
     pr.step(f"{name}: orientation")
     To, conflicts, out_flip = M.orient(V, T, topo0)
+    rst = None
+    if P.get("mesh.refine_curved"):
+        from ser.refine import refine
+        lam_min = 299792458.0 / (max(hi for _, hi in P.bands().values()) * 1e9)
+        n_before = len(To)
+        V, To, at, rst = refine(V, To, dict(tri_obj=tobj, two_sided=two_sided), float(P.get("physics.sharp_edge_deg")),
+                                float(P.get("mesh.refine_max_normal_deg")), int(P.get("mesh.refine_max_levels")),
+                                float(P.get("mesh.refine_min_chord_lambda")) * lam_min)
+        tobj, two_sided = at["tri_obj"], at["two_sided"]
+        topo0 = M.topology(To, len(V))
     topo = M.topology(To, len(V))
     vol = M.signed_volumes(V, To, topo.comp)
     pr.step(f"{name}: boundary loops")
     loops = M.boundary_loops(V, topo.boundary_edges, float(P.get("mesh.crack_ratio_max")))
     pr.step(f"{name}: symmetries")
-    sym = M.symmetries_surface(V, T, sym_atol, sym_q)
+    sym = M.symmetries_surface(V, To, sym_atol, sym_q)
     sym_ok = {k: (v[2] <= sym_max and v[0] <= sym_afrac) for k, v in sym.items()}
     sym_used = [k for k, ok in sym_ok.items() if ok] if P.get("angles.use_symmetry") else []
 
     closed = (topo.comp_n_boundary == 0) & (topo.comp_n_nonmanifold == 0)
-    np.savez_compressed(os.path.join(out_dir, f"{name}_mesh.npz"), V=V, T=To, tri_obj=tobj,
+    from ser.stamp import current
+    np.savez_compressed(os.path.join(out_dir, f"{name}_mesh.npz"), **current(P, name, "S0"), V=V, T=To, tri_obj=tobj,
                         obj_names=np.array(raw.obj_names), comp=topo.comp, two_sided=two_sided,
                         comp_closed=closed, boundary_edges=topo.boundary_edges,
                         nonmanifold_edges=topo.nonmanifold_edges, symmetries_used=np.array(sym_used, dtype=str))
@@ -140,7 +151,12 @@ def run_model(P, name: str, pr: Progress, out_dir: str) -> dict:
           f"| Exact duplicates | {cst.n_duplicate_same} | removed |",
           f"| Back-to-back pairs (same vertices, opposite winding) | {cst.n_duplicate_opposite} | "
           f"{'merged into one two-sided triangle' if b2b_rule == 'merge' else 'both kept, flagged two-sided'} |",
-          "", "## Topology (after welding, cleaning and orientation)", "",
+          "", "## Refinement of the curved surfaces", "",
+          (f"Faces meeting at less than {P.get('physics.sharp_edge_deg')} deg refined until neighbouring normals differ by at "
+           f"most {P.get('mesh.refine_max_normal_deg')} deg, edges shorter than {P.get('mesh.refine_min_chord_lambda')} "
+           f"lambda_min left: {rst['triangles_before']} -> {rst['triangles_after']} triangles in {rst['levels']} passes "
+           f"(edges split per pass: {', '.join(map(str, rst['split_per_level'])) or 'none'})." if rst else "Not refined (mesh.refine_curved = false)."),
+          "", "## Topology (after welding, cleaning, orientation and refinement)", "",
           "| Quantity | Value |", "|---|---|",
           f"| Edges: total / boundary / 2 faces / more than 2 faces | {topo.n_edges} / {topo.n_boundary} / {topo.n_manifold} / {topo.n_nonmanifold} |",
           f"| Inconsistent edges before / after orientation | {topo0.n_inconsistent} / {topo.n_inconsistent} |",

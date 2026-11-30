@@ -40,7 +40,7 @@ def quantity_dbsm(P, S: np.ndarray) -> np.ndarray:
     return 10 * np.log10(np.maximum(s, 1e-30))
 
 
-STAGES = {"S1": "PO first bounce", "S2": "PO-SBR, up to 3 bounces"}
+STAGES = {"S1": "PO first bounce", "S2": "PO-SBR, up to 3 bounces", "S3": "PO-SBR + edges"}
 
 
 def take_stage(argv):
