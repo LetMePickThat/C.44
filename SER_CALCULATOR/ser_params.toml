@@ -7,6 +7,10 @@
 # Framing of the tool validated as a whole by the user on 30 November 2026 ("Tout validé"); references A1..H5 = the
 # points of that framing. Steps: S0 mesh check / repair, S1 PO + shadowing, S2 multiple bounces (SBR), S3 edges
 # (PTD/MEC), S4 reduction to the radar class values, S5 full tables for the scenario simulator.
+# User, 1 December 2026: the role of the tool is fulfilled with S3 (the truth RCS tables, out/S3/<model>_S3.npz). S4 as
+# a proposal of class values is dropped (the radar's class is a designer's approximate model, not a copy of the
+# truth); the integration of the tables as the truth of the simulation comes later, probably as a simplified el / az
+# table of the useful RCS values.
 
 [radar]
 params_path = { value = "../app/radar_system.toml", unit = "", status = "V", source = "C1: bands read from the radar file (single source), path relative to this file", date = "2026-11-30" }
@@ -71,7 +75,7 @@ edge_segment_lambda = { value = 2.0, unit = "lambda", status = "V", source = "S3
 edge_kinds       = { value = ["convex", "open"], unit = "", status = "V", source = "S3 framing (user 30 Nov 2026): sharp convex edges (normals >= sharp_edge_deg apart) and open-sheet edges (half-planes); cracks and edges of more than two faces left out; concave (inner) edges left out, their corners being the multiple bounces of S2; no edge-surface interactions", date = "2026-11-30" }
 edge_double      = { value = true, unit = "", status = "V", source = "user 30 Nov 2026 (S3 option B, after the method-of-moments checks: first-order edges off by up to 7 dB in HH where edges dominate): adds the double diffraction from edge to edge along a common face, hard polarisation (ser/edge2_gpu.py)", date = "2026-11-30" }
 edge_pair_segment_lambda = { value = 0.5, unit = "lambda", status = "V", source = "S3 double diffraction: pieces of at most this many wavelengths (top of the band) for the edge-to-edge coupling, short enough for the spherical wave of a piece to hold at a few wavelengths (validated by the user 30 Nov 2026)", date = "2026-11-30" }
-edge_pair_min_lambda = { value = 1.0, unit = "lambda", status = "D", source = "S3 double diffraction: pairs of pieces nearer than this many wavelengths (top of the band) are left out (the spherical wave of a piece does not hold nearer; first full run on the satellites diverged without it, up to +95 dBsm); proposed 30 Nov 2026", date = "2026-11-30" }
+edge_pair_min_lambda = { value = 1.0, unit = "lambda", status = "V", source = "S3 double diffraction: pairs of pieces nearer than this many wavelengths (top of the band) are left out (the spherical wave of a piece does not hold nearer; first full run on the satellites diverged without it, up to +95 dBsm); proposed 30 Nov 2026", date = "2026-11-30" }
 mom_validation   = { value = false, unit = "", status = "V", source = "F4: MoM (Bempp-cl) in S as an option, later", date = "2026-11-30" }
 
 [reduction]

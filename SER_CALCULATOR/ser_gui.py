@@ -1,0 +1,524 @@
+#!/usr/bin/env python3
+"""SER_GUI -- the RCS Calculator window: models, computation, results and checks without a console.
+
+Models: the list models.names of ser_params.toml (only that line is ever rewritten, comments kept), the OBJ files in
+models.dir, the state of every stage read from its stamp (ser.stamp): up to date, out of date, missing. Computation:
+run_all.py in a separate process (out-of-date stages / selected models forced / images only), progress read from its
+step counter, Stop ends the process tree. Results: the images the stages wrote, the reports, the interactive 3D view.
+Checks: the engine checks s1 / s2 / s3_checks.py. Other parameters: ser_params.toml opened in the system editor.
+
+  python ser_gui.py          (or the "RCS Calculator" launcher at the root of the repository)
+"""
+from __future__ import annotations
+
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+
+import numpy as np                                                        # noqa: E402
+from PyQt5.QtCore import QProcess, Qt, QTimer                             # noqa: E402
+from PyQt5.QtGui import QIcon, QPixmap                                    # noqa: E402
+from PyQt5.QtWidgets import (QAbstractItemView, QApplication, QComboBox, QDialog, QFileDialog, QGroupBox,  # noqa: E402
+                             QHBoxLayout, QHeaderView, QInputDialog, QLabel, QMainWindow, QMessageBox,
+                             QPlainTextEdit, QProgressBar, QPushButton, QScrollArea, QSplitter, QTableWidget,
+                             QTableWidgetItem, QTextBrowser, QVBoxLayout, QWidget)
+
+from ser import __version__                                               # noqa: E402
+from ser.params import load                                               # noqa: E402
+
+STAGES = [("S0", "S0/{m}_mesh.npz"), ("S1", "S1/{m}_S1.npz"), ("S2", "S2/{m}_S2.npz"), ("S3", "S3/{m}_S3.npz")]
+CHECKS = [("S1 engine", "s1_checks.py", "S1/checks.md"), ("S2 engine", "s2_checks.py", "S2/checks.md"),
+          ("S3 engine", "s3_checks.py", "S3/checks.md")]
+VIEWS = ("front", "side", "top", "three-quarter")
+ICON = os.path.join(os.path.dirname(HERE), "app", "assets", "icons", "rcs_calculator.png")
+NAMES_RE = re.compile(r'^(names\s*=\s*\{\s*value\s*=\s*)\[[^\]]*\]', re.M)
+
+
+def stage_state(P, out: str, m: str):
+    """Per stage: 'ok', 'stale' or 'missing', with the time of the result file."""
+    from ser.stamp import current, of_npz
+    res = []
+    try:
+        cur = {st: current(P, m, st) for st, _ in STAGES}
+    except FileNotFoundError:
+        return [("missing", None)] * len(STAGES)
+    for st, rel in STAGES:
+        path = os.path.join(out, rel.format(m=m))
+        if not os.path.exists(path):
+            res.append(("missing", None))
+            continue
+        with np.load(path) as z:
+            res.append(("ok" if of_npz(z) == cur[st] else "stale", os.path.getmtime(path)))
+    return res
+
+
+def triangles(out: str, m: str):
+    path = os.path.join(out, "S0", f"{m}_mesh.npz")
+    if not os.path.exists(path):
+        return None
+    with np.load(path) as z:
+        return int(z["T"].shape[0])
+
+
+class TextDialog(QDialog):
+    def __init__(self, parent, title: str, path: str):
+        super().__init__(parent)
+        self.setWindowTitle(title)
+        self.resize(1000, 750)
+        lay = QVBoxLayout(self)
+        tb = QTextBrowser()
+        txt = open(path, encoding="utf-8").read() if os.path.exists(path) else f"No such file yet:\n{path}"
+        if path.endswith(".md") and hasattr(tb, "setMarkdown"):
+            tb.setMarkdown(txt)
+        else:
+            tb.setPlainText(txt)
+        lay.addWidget(tb)
+        b = QPushButton("Close")
+        b.clicked.connect(self.accept)
+        lay.addWidget(b, alignment=Qt.AlignRight)
+
+
+class Main(QMainWindow):
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle(f"RCS Calculator ({__version__})")
+        if os.path.exists(ICON):
+            self.setWindowIcon(QIcon(ICON))
+        self.resize(1250, 980)
+        self.proc = None
+        self.proc_label = ""
+        self.after = None
+        self.progress_file = None
+        self.image_path = None
+        self.fit = True
+
+        root = QWidget()
+        self.setCentralWidget(root)
+        lay = QVBoxLayout(root)
+        split = QSplitter(Qt.Vertical)
+        lay.addWidget(split)
+
+        # ---------------------------------------------------------------- models
+        top = QWidget()
+        tl = QVBoxLayout(top)
+        g = QGroupBox("Models")
+        gl = QVBoxLayout(g)
+        self.table = QTableWidget(0, 8)
+        self.table.setHorizontalHeaderLabels(["Name", "OBJ file", "Triangles", "S0", "S1", "S2", "S3", "Last computed"])
+        self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+        self.table.horizontalHeader().setStretchLastSection(True)
+        self.table.verticalHeader().setVisible(False)
+        self.table.itemSelectionChanged.connect(self.on_select)
+        gl.addWidget(self.table)
+        row = QHBoxLayout()
+        for text, fn in (("Add model…", self.add_model), ("Replace OBJ…", self.replace_obj),
+                         ("Remove from list", self.remove_model), ("Open models folder", self.open_models),
+                         ("Edit parameters…", self.edit_params), ("Refresh", self.refresh)):
+            b = QPushButton(text)
+            b.clicked.connect(fn)
+            row.addWidget(b)
+        row.addStretch(1)
+        gl.addLayout(row)
+        tl.addWidget(g)
+
+        # ---------------------------------------------------------------- computation
+        g = QGroupBox("Computation")
+        gl = QVBoxLayout(g)
+        row = QHBoxLayout()
+        self.run_buttons = []
+        for text, fn in (("Compute what is out of date", self.compute_stale),
+                         ("Recompute selected models", self.compute_force),
+                         ("Redraw images", self.redraw_images)):
+            b = QPushButton(text)
+            b.clicked.connect(fn)
+            row.addWidget(b)
+            self.run_buttons.append(b)
+        self.stop_btn = QPushButton("Stop")
+        self.stop_btn.setEnabled(False)
+        self.stop_btn.clicked.connect(self.stop)
+        row.addWidget(self.stop_btn)
+        row.addStretch(1)
+        gl.addLayout(row)
+        self.bar = QProgressBar()
+        self.bar.setFormat("idle")
+        self.bar.setValue(0)
+        gl.addWidget(self.bar)
+        self.log = QPlainTextEdit()
+        self.log.setReadOnly(True)
+        self.log.setMaximumBlockCount(5000)
+        gl.addWidget(self.log)
+        row = QHBoxLayout()
+        row.addWidget(QLabel("Engine checks:"))
+        for text, script, rep in CHECKS:
+            b = QPushButton(text)
+            b.clicked.connect(lambda _=False, s=script, r=rep, t=text: self.run_check(t, s, r))
+            row.addWidget(b)
+            self.run_buttons.append(b)
+            b2 = QPushButton("report")
+            b2.clicked.connect(lambda _=False, r=rep, t=text: self.show_text(f"{t} checks", os.path.join(self.out, r)))
+            row.addWidget(b2)
+        row.addStretch(1)
+        gl.addLayout(row)
+        tl.addWidget(g)
+        split.addWidget(top)
+
+        # ---------------------------------------------------------------- results
+        g = QGroupBox("Results")
+        gl = QVBoxLayout(g)
+        row = QHBoxLayout()
+        row.addWidget(QLabel("Model"))
+        self.m_combo = QComboBox()
+        row.addWidget(self.m_combo)
+        row.addWidget(QLabel("Stage"))
+        self.st_combo = QComboBox()
+        self.st_combo.addItems(["S3", "S2", "S1"])
+        row.addWidget(self.st_combo)
+        row.addWidget(QLabel("Band"))
+        self.b_combo = QComboBox()
+        row.addWidget(self.b_combo)
+        row.addSpacing(20)
+        self.img_buttons = QHBoxLayout()
+        row.addLayout(self.img_buttons)
+        row.addStretch(1)
+        gl.addLayout(row)
+        for kind in ("Map HH", "Map VV", "Map HV", "Polar cuts") + tuple(f"Bubble {v}" for v in VIEWS):
+            b = QPushButton(kind)
+            b.clicked.connect(lambda _=False, k=kind: self.show_image(k))
+            self.img_buttons.addWidget(b)
+        self.scroll = QScrollArea()
+        self.scroll.setWidgetResizable(False)
+        self.img = QLabel("Select a model, a stage, a band and an image.")
+        self.img.setAlignment(Qt.AlignCenter)
+        self.scroll.setWidget(self.img)
+        self.scroll.setMinimumHeight(380)
+        gl.addWidget(self.scroll, 1)
+        row = QHBoxLayout()
+        for text, fn in (("Fit / actual size", self.toggle_fit), ("S0 report", self.s0_report),
+                         ("Stage report", self.stage_report), ("Interactive 3D view", self.view3d),
+                         ("Open results folder", self.open_results)):
+            b = QPushButton(text)
+            b.clicked.connect(fn)
+            row.addWidget(b)
+        row.addStretch(1)
+        self.img_name = QLabel("")
+        row.addWidget(self.img_name)
+        gl.addLayout(row)
+        split.addWidget(g)
+        split.setSizes([430, 550])
+        for c in (self.m_combo, self.st_combo, self.b_combo):
+            c.currentIndexChanged.connect(lambda _=0: self.image_path and self.show_image(self.last_kind))
+        self.last_kind = "Map HH"
+
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self.poll_progress)
+        self.refresh()
+
+    # ------------------------------------------------------------------ helpers
+    @property
+    def out(self):
+        return self.P.path_of("tool.out_dir")
+
+    def names(self):
+        return list(self.P.get("models.names"))
+
+    def selected(self):
+        rows = sorted({i.row() for i in self.table.selectedIndexes()})
+        return [self.table.item(r, 0).text() for r in rows]
+
+    def refresh(self):
+        self.P = load()
+        names = self.names()
+        mdir = self.P.path_of("models.dir")
+        self.table.setRowCount(len(names))
+        sym = {"ok": "✔", "stale": "⟳", "missing": "✖"}
+        tip = {"ok": "up to date", "stale": "out of date (OBJ or parameters changed)", "missing": "not computed"}
+        for r, m in enumerate(names):
+            obj = os.path.join(mdir, f"{m}.obj")
+            st = stage_state(self.P, self.out, m) if os.path.exists(obj) else [("missing", None)] * 4
+            tri = triangles(self.out, m)
+            last = max([t for _, t in st if t] or [0])
+            cells = [m, f"{m}.obj" if os.path.exists(obj) else f"{m}.obj (missing!)",
+                     f"{tri:,}".replace(",", " ") if tri else "–"] + [sym[s] for s, _ in st] + \
+                    [time.strftime("%Y-%m-%d %H:%M", time.localtime(last)) if last else "–"]
+            for c, text in enumerate(cells):
+                it = QTableWidgetItem(text)
+                if 3 <= c <= 6:
+                    it.setTextAlignment(Qt.AlignCenter)
+                    it.setToolTip(tip[st[c - 3][0]])
+                self.table.setItem(r, c, it)
+        cur = self.m_combo.currentText()
+        self.m_combo.blockSignals(True)
+        self.m_combo.clear()
+        self.m_combo.addItems(names)
+        if cur in names:
+            self.m_combo.setCurrentText(cur)
+        self.m_combo.blockSignals(False)
+        bands = list(self.P.bands())
+        if [self.b_combo.itemText(i) for i in range(self.b_combo.count())] != bands:
+            self.b_combo.blockSignals(True)
+            self.b_combo.clear()
+            self.b_combo.addItems(bands)
+            self.b_combo.setCurrentIndex(len(bands) - 1)
+            self.b_combo.blockSignals(False)
+
+    def on_select(self):
+        sel = self.selected()
+        if len(sel) == 1:
+            self.m_combo.setCurrentText(sel[0])
+
+    def write_names(self, names):
+        path = self.P.path
+        txt = open(path, encoding="utf-8").read()
+        new = "[" + ", ".join(f'"{n}"' for n in names) + "]"
+        txt2, n = NAMES_RE.subn(lambda mo: mo.group(1) + new, txt, count=1)
+        if n != 1:
+            raise RuntimeError(f"{path}: the line models.names was not found")
+        with open(path, "w", encoding="utf-8", newline="") as fh:
+            fh.write(txt2)
+
+    def ask(self, title, text):
+        return QMessageBox.question(self, title, text, QMessageBox.Yes | QMessageBox.No) == QMessageBox.Yes
+
+    def show_text(self, title, path):
+        TextDialog(self, title, path).exec_()
+
+    # ------------------------------------------------------------------ models
+    def add_model(self):
+        src, _ = QFileDialog.getOpenFileName(self, "Add a 3D model (OBJ, Y up, nose +Y, metres)", "", "OBJ (*.obj)")
+        if not src:
+            return
+        name, ok = QInputDialog.getText(self, "Model name", "Name of the model (letters, digits, _ ):",
+                                        text=os.path.splitext(os.path.basename(src))[0])
+        name = name.strip()
+        if not ok or not name:
+            return
+        if not re.fullmatch(r"[A-Za-z0-9_\-]+", name) or name.endswith("_S0_repaired"):
+            QMessageBox.warning(self, "Model name", "Use letters, digits, '_' or '-' only (and not *_S0_repaired).")
+            return
+        dst = os.path.join(self.P.path_of("models.dir"), f"{name}.obj")
+        if os.path.exists(dst) and os.path.abspath(dst) != os.path.abspath(src):
+            if not self.ask("Add model", f"{os.path.basename(dst)} already exists in the models folder. Replace it?"):
+                return
+        if os.path.abspath(dst) != os.path.abspath(src):
+            shutil.copy2(src, dst)
+        names = self.names()
+        if name not in names:
+            self.write_names(names + [name])
+        self.refresh()
+        self.log.appendPlainText(f"model {name} added ({src} -> {dst}); 'Compute what is out of date' computes it.")
+
+    def replace_obj(self):
+        sel = self.selected()
+        if len(sel) != 1:
+            QMessageBox.information(self, "Replace OBJ", "Select one model in the table first.")
+            return
+        src, _ = QFileDialog.getOpenFileName(self, f"New OBJ for {sel[0]}", "", "OBJ (*.obj)")
+        if not src:
+            return
+        dst = os.path.join(self.P.path_of("models.dir"), f"{sel[0]}.obj")
+        if not self.ask("Replace OBJ", f"Replace models/{sel[0]}.obj by\n{src}?\n(the old file is overwritten)"):
+            return
+        shutil.copy2(src, dst)
+        self.refresh()
+        self.log.appendPlainText(f"models/{sel[0]}.obj replaced; its stages are now out of date.")
+
+    def remove_model(self):
+        sel = self.selected()
+        if not sel:
+            QMessageBox.information(self, "Remove", "Select the models to remove from the list first.")
+            return
+        if not self.ask("Remove from list", f"Remove {', '.join(sel)} from models.names?\n"
+                                            "No file is deleted (OBJ and results stay)."):
+            return
+        self.write_names([n for n in self.names() if n not in sel])
+        self.refresh()
+
+    def open_models(self):
+        os.startfile(self.P.path_of("models.dir"))
+
+    def edit_params(self):
+        os.startfile(self.P.path)
+
+    # ------------------------------------------------------------------ processes
+    def busy(self, on: bool):
+        for b in self.run_buttons:
+            b.setEnabled(not on)
+        self.stop_btn.setEnabled(on)
+
+    def start(self, label, args, progress_file, after=None):
+        if self.proc is not None:
+            return
+        self.proc = QProcess(self)
+        self.proc.setWorkingDirectory(HERE)
+        self.proc.setProcessChannelMode(QProcess.MergedChannels)
+        self.proc.readyReadStandardOutput.connect(self.read_out)
+        self.proc.finished.connect(self.done)
+        self.proc_label, self.after, self.progress_file = label, after, progress_file
+        self.t0 = time.time()
+        self.log.appendPlainText(f"--- {label}: {' '.join(args)}")
+        self.bar.setRange(0, 0)
+        self.bar.setFormat(label)
+        self.busy(True)
+        env = self.proc.processEnvironment()
+        env.insert("PYTHONUNBUFFERED", "1")
+        self.proc.setProcessEnvironment(env)
+        self.proc.start(sys.executable.replace("pythonw.exe", "python.exe"), ["-u"] + args)
+        self.timer.start(1000)
+
+    def read_out(self):
+        data = bytes(self.proc.readAllStandardOutput()).decode("utf-8", "replace")
+        for line in data.splitlines():
+            if line.strip() and not line.startswith(("Warp ", "   ", "Module ")):
+                self.log.appendPlainText(line)
+
+    def poll_progress(self):
+        el = time.time() - self.t0
+        if self.progress_file and os.path.exists(self.progress_file) and os.path.getmtime(self.progress_file) >= self.t0 - 1:
+            try:
+                lines = [ln for ln in open(self.progress_file, encoding="utf-8") if ln.startswith("step ")]
+            except OSError:
+                lines = []
+            if lines:
+                mo = re.match(r"step (\d+)/(\d+)\s+[\d.]+ s\s+(.*)", lines[-1])
+                if mo:
+                    n, tot, what = int(mo.group(1)), int(mo.group(2)), mo.group(3).strip()
+                    self.bar.setRange(0, tot)
+                    self.bar.setValue(n)
+                    self.bar.setFormat(f"step {n}/{tot} · {what} · {int(el // 60)} min {int(el % 60):02d} s")
+                    return
+        self.bar.setFormat(f"{self.proc_label} · {int(el // 60)} min {int(el % 60):02d} s")
+
+    def done(self, code, _status):
+        self.timer.stop()
+        el = time.time() - self.t0
+        ok = code == 0
+        self.log.appendPlainText(f"--- {self.proc_label}: {'finished' if ok else f'stopped or failed (exit {code})'} "
+                                 f"after {el / 60:.1f} min")
+        self.bar.setRange(0, 1)
+        self.bar.setValue(1 if ok else 0)
+        self.bar.setFormat(f"{self.proc_label}: {'done' if ok else 'stopped / failed'}")
+        self.proc = None
+        self.busy(False)
+        self.refresh()
+        if self.after and ok:
+            self.after()
+        if self.image_path:
+            self.show_image(self.last_kind)
+
+    def stop(self):
+        if self.proc is None:
+            return
+        if not self.ask("Stop", "Stop the running computation? The stage in progress is lost; finished stages stay."):
+            return
+        pid = int(self.proc.processId())
+        subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True)
+
+    def run_all(self, label, extra):
+        self.start(label, ["run_all.py"] + extra, os.path.join(self.out, "progress_run_all.txt"))
+
+    def compute_stale(self):
+        self.run_all("Computing what is out of date", self.selected())
+
+    def compute_force(self):
+        sel = self.selected()
+        if not sel:
+            QMessageBox.information(self, "Recompute", "Select the models to recompute first.")
+            return
+        if self.ask("Recompute", f"Recompute every stage of {', '.join(sel)} (a few minutes per model)?"):
+            self.run_all("Recomputing", sel + ["--force"])
+
+    def redraw_images(self):
+        self.run_all("Redrawing images", self.selected() + ["--images"])
+
+    def run_check(self, label, script, rep):
+        if not self.ask("Engine checks", f"Run the {label} checks? They test the computation engines on canonical "
+                                         "shapes (seconds; the S3 ones a few minutes when the method-of-moments cache "
+                                         "is out of date)."):
+            return
+        stage = rep.split("/")[0]
+        self.start(f"{label} checks", [script], os.path.join(self.out, stage, "progress_checks.txt"),
+                   after=lambda: self.show_text(f"{label} checks", os.path.join(self.out, rep)))
+
+    # ------------------------------------------------------------------ results
+    def image_file(self, kind):
+        m, st, b = self.m_combo.currentText(), self.st_combo.currentText(), self.b_combo.currentText()
+        d = os.path.join(self.out, st)
+        if kind.startswith("Map "):
+            return os.path.join(d, f"{m}_{st}_{b}_{kind[4:]}.png")
+        if kind == "Polar cuts":
+            return os.path.join(d, f"{m}_{st}_cuts_{b}.png")
+        return os.path.join(d, f"{m}_bubble_{b}_{kind.split(' ', 1)[1]}.png")
+
+    def show_image(self, kind):
+        self.last_kind = kind
+        path = self.image_file(kind)
+        self.image_path = path
+        self.img_name.setText(os.path.relpath(path, HERE))
+        if not os.path.exists(path):
+            self.img.setPixmap(QPixmap())
+            self.img.setText(f"No image yet:\n{path}\n\n(HV maps exist from S2 on; run 'Redraw images' if needed.)")
+            self.img.adjustSize()
+            return
+        pm = QPixmap(path)
+        if self.fit:
+            vp = self.scroll.viewport().size()
+            pm = pm.scaled(vp.width() - 4, vp.height() - 4, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+        self.img.setPixmap(pm)
+        self.img.adjustSize()
+
+    def toggle_fit(self):
+        self.fit = not self.fit
+        if self.image_path:
+            self.show_image(self.last_kind)
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        if self.fit and self.image_path and os.path.exists(self.image_path):
+            self.show_image(self.last_kind)
+
+    def s0_report(self):
+        m = self.m_combo.currentText()
+        self.show_text(f"S0 report -- {m}", os.path.join(self.out, "S0", f"{m}_S0.md"))
+
+    def stage_report(self):
+        m, st = self.m_combo.currentText(), self.st_combo.currentText()
+        self.show_text(f"{st} report -- {m}", os.path.join(self.out, st, f"{m}_{st}.md"))
+
+    def view3d(self):
+        m, st, b = self.m_combo.currentText(), self.st_combo.currentText(), self.b_combo.currentText()
+        if not os.path.exists(os.path.join(self.out, st, f"{m}_{st}.npz")):
+            QMessageBox.information(self, "3D view", f"{st} is not computed for {m} yet.")
+            return
+        QProcess.startDetached(sys.executable, [os.path.join(HERE, "s1_view.py"), m, b, "--stage", st, "--window-only"],
+                               HERE)
+
+    def open_results(self):
+        os.startfile(os.path.join(self.out, self.st_combo.currentText()))
+
+    def closeEvent(self, e):
+        if self.proc is not None:
+            if not self.ask("Quit", "A computation is running. Stop it and quit?"):
+                e.ignore()
+                return
+            subprocess.run(["taskkill", "/PID", str(int(self.proc.processId())), "/T", "/F"], capture_output=True)
+        e.accept()
+
+
+def main():
+    app = QApplication(sys.argv)
+    app.setApplicationName("RCS Calculator")
+    w = Main()
+    w.show()
+    sys.exit(app.exec_())
+
+
+if __name__ == "__main__":
+    main()

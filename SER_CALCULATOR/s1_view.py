@@ -11,7 +11,7 @@ bubble on a circle has that RCS.
 Outputs (view.outputs): PNG captures <tool.out_dir>/S1/<model>_bubble_<band>_<view>.png (front = seen from the nose,
 side = from +Z OBJ, top = from +X OBJ, three-quarter = from az 45, el 30) and an interactive window.
 
-  python s1_view.py MODEL [BAND ...] [--no-window] [--stage S1|S2]     (--no-window: PNG captures only, whatever view.outputs)
+  python s1_view.py MODEL [BAND ...] [--no-window | --window-only] [--stage S1|S2|S3]     (--no-window: PNG captures only, whatever view.outputs)
 """
 from __future__ import annotations
 
@@ -197,6 +197,9 @@ def main(argv):
     if "--no-window" in argv:
         argv = [a for a in argv if a != "--no-window"]
         outs = [o for o in outs if o != "window"]
+    if "--window-only" in argv:
+        argv = [a for a in argv if a != "--window-only"]
+        outs = ["window"]
     stage, argv = take_stage(argv)
     name, bands = argv[0], argv[1:] or list(P.bands())
     B = F.basis(P)
