@@ -1,0 +1,101 @@
+---
+name: ser-calculator
+description: "SER_CALCULATOR tool (RCS from the 3D satellite models): framing validated 30 Nov 2026, steps S0-S5, open questions"
+metadata:
+  node_type: memory
+  type: project
+  originSessionId: ad14afc1-38be-405a-a767-5060887f1763
+  modified: 2026-11-30T18:53:52.657Z
+---
+
+RADARv6/SER_CALCULATOR: standalone Python tool computing the RCS of the satellite models (object names renamed KKV -> satellite, 30 Nov 2026) (models/FR, FR_B, US, US_B .obj,
+Blender, Y-up) to replace the hand-set values of targets.KKV in app/radar_system.toml. It PROPOSES values (TOML block),
+never writes radar_system.toml itself. Framing validated as a whole by the user on 30 Nov 2026 ("Tout validé").
+
+Method: PO-SBR (ray tracing, Open3D/Embree; 3 bounces, 10 rays/lambda) + PTD/MEC edges (sharp >= 30 deg) later; PEC;
+full HH/VV/HV/VH matrix; 11 points per band, bands read from app/radar_system.toml; grid 1 deg + 0.25 deg within 10 deg
+of the nose; symmetries used. Reduction: frontal = power mean in a 5 deg cone; 30 deg table cells = power mean +-15 deg;
+Gamma fit -> SW1/2 or SW3/4; depol in the frontal cone; frontal depth geometric; rcs_spread_db stays by hand.
+Own parameter file SER_CALCULATOR/ser_params.toml (same schema as radar_system.toml). CLI + step counter.
+Steps: S0 mesh check/repair, S1 PO + shadowing, S2 SBR, S3 edges, S4 reduction -> TOML, S5 full tables for the scenario sim.
+
+Settled since: _B = satellite on an additional booster (user 1 Dec 2026); el +90 / roll = frame (+Y,+Z,+X);
+radar polarisation = the app radar model's (aperture.tx_polarisation linear_ev, dual-pol RX) -> at S4 average the
+co / cross RCS over the unknown roll of the TX linear pol. Still open: which table aspect_rcs_db takes (S, Ku, mean,
+per band).
+
+**Why:** the KKV class values (0.135 m2, hand table, SW3/4, depol -20 dB, frontal_depth 0.3 D) had no computed basis.
+**How to apply:** follow [[explain-before-coding]] and [[ask-for-every-variable]] at each S step; [[global-parameter-file]].
+
+**State 30 Nov 2026 evening**: S0 DONE and validated by the user ("tout est validé"): 3 mesh params now V;
+mesh.back_to_back = merge (US_B: 790 pairs merged, edges > 2 faces 1286 -> 181); angles.symmetry_rule = exact_only
+(only US mirror x used; FR rot 180 and US_B mirror x not); reports in English; SER_CALCULATOR 0.2.0. Repaired models
+written to models/<name>_S0_repaired.obj (models.repaired_suffix; originals untouched; read-back checked); S1 input =
+out/S0/<name>_mesh.npz (carries two_sided flags + symmetries_used). Remaining edges > 2 faces (US 5, US_B 181) and 1
+crack each are real junctions, left as is. Whole SER_CALCULATOR folder still UNTRACKED (git: out/ tracked or excluded
+not answered). NEXT: S1 (PO + shadowing), explain before coding.
+
+**S1 coded 30 Nov 2026 (0.3.0), user "tout validé"**: aspect convention (x_s,y_s,z_s) = (+Y,+Z,+X) OBJ, H = e_az,
+V = e_el; ray-tube PO, analytic sinc footprint, per-band ray
+grid, regular az/el grid; files ser/frame.py, ser/po.py, s1_po.py (--probe), s1_checks.py (plate/sphere/cylinder,
+0.5 dB, run only with OK), s1_view.py (VTK RCS bubble, total, band centre, -30..40 dBsm, PNG + window). Probe run on
+US_B: S 1.2 min, Ku 25.4 min full grid (8 workers, 69150 distinct directions). NOT yet run: checks, full S1, bubble.
+Decisions 30 Nov 2026 evening: S rays_per_lambda 10 -> 20 (plate check +0.40 -> +0.11 dB), Ku kept at 10 (no
+convergence run); PEC kept (results = upper bound); MATERIAL OPTION NOTED FOR LATER: per-OBJ-object reflection
+coefficient table (MLI, CFRP, dielectric windows, absorbers), new step between S2 and S4, user to set the values.
+GPU (NVIDIA Warp, RTX 4080) to consider before S2 after a profile of ray cast vs phase sums.
+Symmetry test replaced 30 Nov 2026 (0.4.0, user): distance of the transformed surface to the original (Open3D),
+accepted if 99.9 % of the area within 0.1 lambda_Ku_min (2.07 mm) and <= 0.5 % of the area beyond 1 mm
+(angles.symmetry_rule = surface). Result: FR, FR_B both mirrors (+ diagonal, rot 90/180) -> 17244 of 70185 directions
+(x4); US, US_B mirror x (x2). S2 TODO: transform the full-pol S matrix under the symmetries (S1 is scalar, HH = VV).
+GPU engine 30 Nov 2026 (0.5.0, user chose full GPU): ser/po_gpu.py (NVIDIA Warp 1.19, one kernel = ray cast + phase
+sums, float32 phase, float64 accumulation), physics.engine = gpu (cpu = ser/po.py reference), gpu_batch 256 (D).
+Validated: checks unchanged (max 0.38 dB), GPU vs CPU on 200 directions x 4 models x 2 bands: median 0.0002 dB, max
+relative |dS| 6e-4 of the peak (0.73 dB max only in deep nulls); ~2 ms per Ku direction on US_B (CPU 85 ms/process).
+S1 results on disk: Ku from the CPU run (no x4 FR symmetry), S from the GPU-free CPU --bands S run at 20 rays/lambda.
+Open: RCS bubble hides the model (semi-transparent bubble recommended vs smaller view.radius_at_top).
+30 Nov 2026 late: radius_at_top 0.6 V, gpu_batch 256 V; S1 RERUN on the GPU (52.7 s, 4 models, both bands, FR x4
+symmetry) = current results in out/S1; CPU results kept in out/S1_cpu_ref. Bubble views regenerated (semi-transparent
+0.5, model visible). NEXT: S2 (SBR bounces 2-3 + cross-pol, symmetry transform of the full S matrix), explain first.
+SER_CALCULATOR still untracked in git (out/ tracking not decided).
+COMMITTED AND PUSHED 6ffabf1 (30 Nov 2026 late, user "cp"): whole tool (code, ser_params.toml, models incl.
+repaired, out/**/*.md reports); out/**/*.npz|png|txt and out/S1_cpu_ref/ excluded in .git/info/exclude.
+Views: parallel projection, rings labelled dBsm (m2), PNG = VTK 3D tiles x png_scale (3, status D) composed by
+matplotlib (colour bar dBsm + m2, title); s1_cuts.py = exact polar cuts el0 / az0_180 / az90_270, HH + VV.
+S2 DONE 30 Nov 2026 late (0.6.1): ser/sbr_gpu.py (SBR, PO at every hit, visibility ray for bounces >= 2, full pol,
+symmetry bases M S M^T), s2_sbr.py, s2_checks.py (dihedral 0/45 deg, trihedral: max 0.43 dB; bounce 1 = S1 to 8e-6).
+Rebounds 2-3 = 8-33 % of the power, median +1.5..3 dB vs S1. HV != VH off-specular (3-11 % of peak, PO-SBR limit)
+-> user chose physics.reciprocity = average. S2 VALIDATED by the user as the basis of S4. Views / cuts: --stage S2.
+All RCS scales labelled "dBsm (m2 equivalent)" (user). NEXT: S3 (edges PTD/MEC) then S4 reduction; explain first.
+S2 committed and pushed a084eff (30 Nov 2026), rerun with reciprocity = average. US_B Ku +28.7 dBsm peaks explained to the user: flat side panels 0.78 x 0.23 m at x = +-197 mm, plate formula 28.8 dBsm.
+30 Nov 2026 night (0.7.0, NOT committed since a084eff): S0 refines curved surfaces (ser/refine.py, limited to
+edges > lambda_Ku/2, guard keeps flat panels; FR 89k -> 250k tri); stamps (ser/stamp.py: OBJ sha + result-param sha,
+checks/view/speed params excluded) + run_all.py (recompute stale stages only, images; --plan, --force, --until).
+S3 = first-order edges (Keller - PO, ser/edge_gpu.py) + edge-to-edge double diffraction along faces (hard pol,
+ser/edge2_gpu.py, user option B). MoM reference (Bempp-cl, module bempp_cl, cached out/S3/mom_cache_*.npz; Mie
+check +0.08 dB). Plate checks: median off-specular 0.7-1.3 dB, criteria revised by user (1 dB main lobe, median
+1.5 / max 4 dB up to 70 deg, grazing documented); 2 points at the S main-lobe null still out. User rule: SER values
+probable (mid-range), not optimistic [[ser-probable-values]].
+1 Dec 2026 00:20: double diffraction fixed (pairs < edge_pair_min_lambda = 1 lambda left out [status D], pair dropped
+in the sqrt(2/kR) transition zone of shadow / reflection boundaries, path checked on the face); stage-specific stamps
+(ser/stamp.py STAGE_PARAMS). Full run_all done (~14 min), plan now "nothing to compute". S3 results sane: max = S2
+max, S-band medians +0.4..+2 dB vs S2, Ku ~0, HV +2..6 dB in S. NOT committed (last a084eff). Next: S3 validation by
+the user, c,p, then S4 framing.
+
+COMMITTED AND PUSHED 3ae4bb1 (1 Dec 2026): S3 + refinement + stamps + run_all. NEXT: S4 framing (explain first).
+DECISION 1 Dec 2026 (user): the RCS calculator's role is fulfilled with S3 (reasonably reliable truth tables). S4
+"class values proposal" DROPPED: the radar's KKV class is a designer's approximate model, not a copy of the truth.
+The S3 tables are for the Truth (true targets of the simulation), integration LATER, probably as a simplified el/az
+table of the useful RCS values for every el/az pair of interest (frame +Y,+Z,+X; radar pol = app's linear_ev, dual RX).
+Today sim/geometry.py _aspect_tables uses the class table as truth. Optional later: comparison report class vs truth.
+1 Dec 2026: GUI added (user "tout validé"): SER_CALCULATOR/ser_gui.py (PyQt5: models table with stage states from the
+stamps, add / replace / remove models = only the models.names line rewritten, run_all in a QProcess with progress and
+Stop = taskkill tree, image viewer maps / cuts / bubbles, reports, interactive 3D (s1_view --window-only), engine
+checks); launcher "RCS Calculator.exe" at the repo root (tools/gen_launchers.py, icon app/assets/icons/rcs_calculator.*)
+-> app/RCS Calculator.bat (CRLF) -> ..\SER_CALCULATOR; SER_CALCULATOR/requirements.txt. Offscreen smoke test OK;
+on-screen check by the user pending. COMMITTED AND PUSHED 54aa251 + c352832 (removal of stray Windows cache files SER_CALCULATOR/%SystemDrive%/... committed by mistake, still in the history of 54aa251; excluded in .git/info/exclude). Before any git add, check git status for stray folders.
+1 Dec 2026 (COMMITTED AND PUSHED d7d3ac3): bubble style of the user's reference picture (RdYlGn_r, opacity 0.45,
+sage-green satellite with dark-green sharp-edge lines on a top layer, soft shading; validated); maps 300 dpi
+4800 x 2520 nearest (map_dpi status D), new s1_maps.py (redraw maps from results, called by run_all --images);
+reference circles in two fixed planes el 0 (blue) and az 0/180 (red), billboard labels placed per view at the
+screen top-right point of their circle, hidden when their plane is seen edge-on (ring colours status D).
