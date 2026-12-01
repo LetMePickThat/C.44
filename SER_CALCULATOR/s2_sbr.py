@@ -37,7 +37,8 @@ def engine(P, m):
         from ser import materials as MT
         lib, names = MT.library(P), m["mat_names"]
         return SbrEngine(m["V"], m["T"], batch=int(P.get("physics.gpu_batch")), tri_mat=m["tri_mat"],
-                         mat_table=lambda fr: MT.tables(lib, names, fr))
+                         mat_table=lambda fr: MT.tables(lib, names, fr),
+                         transparent=MT.transparent_flags(lib, names))           # slab / sheet: ray tree (M3)
     return SbrEngine(m["V"], m["T"], batch=int(P.get("physics.gpu_batch")))
 
 

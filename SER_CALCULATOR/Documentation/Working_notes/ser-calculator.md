@@ -176,3 +176,15 @@ include the model's assignment and material values. materials_checks.py (GUI but
 material kernel vs PEC kernel <= 1.6e-7 on every model. The user set FR's IR telescope mirror (896 polygons, 0.046 m2,
 concave, facing the nose 7-10 cm behind the aperture): FR recomputed, nose -0.01 dB, the rest unchanged. Limits until
 M3 / M4: slab and resistive_sheet reflection only (no transmission), edges (S3) perfect conductor.
+
+2 Dec 2026 (user; COMMITTED AND PUSHED with this note): MATERIALS M3. ser.materials.transmission (t_TE / t_TM of a
+free-standing slab or resistive sheet, ABCD between two Z0), tables (n_mat, nf, n_angle, 4 [r_TE, r_TM, t_TE, t_TM], 2);
+BRANCH_MIN 0.03 (a branch under it over the band is not made), MAX_CROSSINGS 2 on the way back, a transmission counts as
+a bounce (physics.max_bounces 3), lateral shift of the slab neglected (user's OK to all). ser/sbr_gpu _sbr_tree_kernel:
+ray tree (<= 2^(nb+1)-2 nodes) traced once, fields per frequency from parent to child, return path through transparent
+surfaces multiplied by their transmission; a transparent facet with the radar on its unlit side is excluded (found by
+the check: it radiated forward through itself); opaque facets keep the PEC behaviour (= PEC kernel to 1.6e-7). Used by
+S1 / S2 whenever a model has a transparent material. Checks (materials_checks.py parts 3-4): metal plate 7 / 11 cm
+behind plexiglas vs one round trip -(r - t^2 e^{-2jkg}) <= 0.010 dB / 0.26 deg, gold canopy and IR mirror <= 1e-4 dB,
+|r|^2 + |t|^2 <= 1. FR unchanged (mirror transmission -58 dB, under the threshold). Next: M4 (edges of non-metal
+surfaces in S3, reports per material).

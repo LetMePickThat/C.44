@@ -131,7 +131,8 @@ class Engine:
             lib, names = MT.library(P), m["mat_names"]
             self.batch = int(P.get("physics.gpu_batch"))
             self.g = SbrEngine(m["V"], m["T"], batch=self.batch, tri_mat=m["tri_mat"],
-                               mat_table=lambda fr: MT.tables(lib, names, fr))
+                               mat_table=lambda fr: MT.tables(lib, names, fr),
+                               transparent=MT.transparent_flags(lib, names))
             self.m = m
             self.M = symmetry_bases(m["U"], m["Hs"], m["Vs"], m["first"], m["inv"], m["mats"])
             self.label = f"GPU {self.g.device} (NVIDIA Warp), materials, {self.batch} directions per launch"

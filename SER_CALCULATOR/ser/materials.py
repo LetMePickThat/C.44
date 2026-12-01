@@ -222,17 +222,53 @@ def reflection(mat: dict, f_hz: float, cos_t: np.ndarray):
     return (zte - z0te) / (zte + z0te), (ztm - z0tm) / (ztm + z0tm)
 
 
+TRANSPARENT = ("slab", "resistive_sheet")          # types with a transmitted ray (step M3)
+BRANCH_MIN = 0.03                                    # M3 (user 2 Dec 2026): a reflected or transmitted branch whose
+                                                     # coefficient stays under this (amplitude) over the band is dropped
+MAX_CROSSINGS = 2                                    # M3: transparent surfaces crossed at most on the way back
+
+
+def transmission(mat: dict, f_hz: float, cos_t: np.ndarray):
+    """(t_TE, t_TM) of the tangential electric field through a free-standing slab or resistive sheet (free space on
+    both sides, the ray going on in the same direction; lateral shift of the slab neglected); 0 for opaque types.
+    ABCD of the layer between two Z0: t = 2 / (A + B / Z0 + C Z0 + D)."""
+    cos_t = np.clip(np.asarray(cos_t, float), 1e-6, 1.0)
+    t = mat["type"]
+    if t not in TRANSPARENT:
+        z = np.zeros_like(cos_t, dtype=complex)
+        return z, z.copy()
+    s2 = 1.0 - cos_t ** 2
+    k0 = 2 * np.pi * f_hz / C0
+    out = []
+    for z0, te in ((ETA0 / cos_t, True), (ETA0 * cos_t, False)):
+        if t == "resistive_sheet":
+            A, B, Cc, D = 1.0, 0.0, 1.0 / float(mat["rs_ohm_sq"]), 1.0
+        else:
+            er = _cplx(mat["eps_r"])
+            kz = _kz(k0, er, 1.0, s2)
+            z1 = ETA0 * k0 / kz if te else ETA0 * kz / (k0 * er)
+            ph = kz * float(mat["thickness_m"])
+            A, B, Cc, D = np.cos(ph), 1j * z1 * np.sin(ph), 1j * np.sin(ph) / z1, np.cos(ph)
+        out.append(2.0 / (A + B / z0 + Cc * z0 + D))
+    return out[0], out[1]
+
+
 def tables(lib: Dict[str, dict], names: List[str], freqs) -> np.ndarray:
-    """(n_mat, n_f, n_angle, 2 [TE, TM], 2 [re, im]) float32 tables of the materials 'names' (index order), angle
-    from the normal 0 .. 90 deg by ANGLE_STEP_DEG."""
+    """(n_mat, n_f, n_angle, 4 [r_TE, r_TM, t_TE, t_TM], 2 [re, im]) float32 tables of the materials 'names'
+    (index order), angle from the normal 0 .. 90 deg by ANGLE_STEP_DEG (t = 0 for the opaque types)."""
     ang = np.radians(np.arange(0.0, 90.0 + 1e-9, ANGLE_STEP_DEG))
-    out = np.zeros((len(names), len(freqs), len(ang), 2, 2), np.float32)
+    out = np.zeros((len(names), len(freqs), len(ang), 4, 2), np.float32)
     for i, m in enumerate(names):
         for j, f in enumerate(freqs):
-            gte, gtm = reflection(lib[m], float(f), np.cos(ang))
-            out[i, j, :, 0, 0], out[i, j, :, 0, 1] = gte.real, gte.imag
-            out[i, j, :, 1, 0], out[i, j, :, 1, 1] = gtm.real, gtm.imag
+            c = np.cos(ang)
+            for q, g in enumerate(reflection(lib[m], float(f), c) + transmission(lib[m], float(f), c)):
+                out[i, j, :, q, 0], out[i, j, :, q, 1] = g.real, g.imag
     return out
+
+
+def transparent_flags(lib: Dict[str, dict], names: List[str]) -> np.ndarray:
+    """1 for the materials of 'names' that transmit (slab, resistive_sheet), else 0."""
+    return np.array([1 if lib[m]["type"] in TRANSPARENT else 0 for m in names], np.int32)
 
 
 def model_materials(P, name: str, tri_face: Optional[np.ndarray]):
