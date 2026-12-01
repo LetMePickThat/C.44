@@ -21,7 +21,7 @@ import time
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ser import __version__, po                             # noqa: E402
+from ser import __version__, frame as SF, po               # noqa: E402
 from ser.params import load                                 # noqa: E402
 from ser.progress import Progress                           # noqa: E402
 import s1_po                                                # noqa: E402
@@ -89,7 +89,7 @@ def run_model(P, name: str, pr: Progress, out_dir: str, m, nb: int) -> None:
     w = w / w.sum()
     r = [f"# S2 -- {name}: shooting and bouncing rays, physical optics at every hit, up to {nb} bounces", "",
          f"SER_CALCULATOR {__version__}; {time.strftime('%Y-%m-%d %H:%M')}; mesh `out/S0/{name}_mesh.npz` "
-         f"({len(m['T'])} triangles); frame (x_s, y_s, z_s) = (+Y, +Z, +X) of the OBJ, H = e_az, V = e_el; "
+         f"({len(m['T'])} triangles); frame {SF.frame_text(P)}, H = e_az, V = e_el; "
          f"symmetries used: {', '.join(m['syms']) or 'none'}; GPU (NVIDIA Warp).", "",
          f"Directions: {len(m['U'])}, of which {len(m['first'])} computed; total {(time.perf_counter() - t_all) / 60:.1f} min.", "",
          "## Computation", "",

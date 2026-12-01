@@ -19,7 +19,9 @@ def file_sha(path: str) -> str:
 
 
 # parameters that never change a computed result: checks, display, speed-only settings
-NOT_IN_STAMP = ("checks.", "view.", "cuts.", "tool.", "physics.engine", "physics.gpu_batch", "physics.n_workers")
+NOT_IN_STAMP = ("checks.", "view.", "cuts.", "tool.", "physics.engine", "physics.gpu_batch", "physics.n_workers",
+                "models.names")             # the list of models to compute is no input of a result (user 1 Dec 2026:
+                                            # adding a model had made every other model out of date)
 
 
 # parameters each stage depends on (cumulative: a stage depends on those of the earlier stages too)
@@ -38,7 +40,7 @@ def params_sha(P, stage: str = "") -> str:
     """sha256 of the parameter values a stage depends on (all result parameters when no stage is given)."""
     if stage:
         pref = tuple(x for st in ORDER[:ORDER.index(stage) + 1] for x in STAGE_PARAMS[st])
-        keep = lambda k: k.startswith(pref)
+        keep = lambda k: k.startswith(pref) and not k.startswith(NOT_IN_STAMP)
     else:
         keep = lambda k: not k.startswith(NOT_IN_STAMP)
     vals = {k: v["value"] for k, v in sorted(P._e.items()) if keep(k)}

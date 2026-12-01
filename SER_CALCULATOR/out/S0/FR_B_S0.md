@@ -1,7 +1,7 @@
 # S0 -- mesh FR_B
 
-Source: `models/FR_B.obj` (unchanged); repaired model: `models/FR_B_S0_repaired.obj`; SER_CALCULATOR 0.7.0; 2026-11-30 23:57.
-OBJ frame (Y-up, nose +Y), metres.
+Source: `models/FR_B.obj` (unchanged); repaired model: `models/FR_B_S0_repaired.obj`; SER_CALCULATOR 0.7.0; 2026-12-01 16:37.
+OBJ frame = ship frame (nose +Z, az +90 +X, el +90 +Y), metres.
 
 ## Geometry
 
@@ -13,7 +13,7 @@ OBJ frame (Y-up, nose +Y), metres.
 | Non-convex polygons (ear-clipped) | 64 |
 | Non-planar polygons (deviation > 1e-05 m) / max deviation | 110 / 0.000126 m |
 | Triangles before / after cleaning | 98072 / 318034 |
-| Extent x × y × z | 0.363 × 2.207 × 0.363 m (diagonal 2.266 m) |
+| Extent x × y × z | 0.363 × 0.363 × 2.207 m (diagonal 2.266 m) |
 | Total area (two-sided triangles counted once) | 3.6820 m² |
 | Facet edges: median / 99 % / max | 0.00652 / 0.0347 / 0.243 m |
 | λ band S (2.6–2.93 GHz) | 10.23–11.53 cm; kL = 123–139 |
@@ -120,35 +120,35 @@ Faces meeting at less than 30.0 deg refined until neighbouring normals differ by
 
 | Edges | Perimeter (m) | Area (m²) | Diameter (m) | Centre x, y, z (m) | Loop closed |
 |---|---|---|---|---|---|
-| 128 | 1.1093 | 9.790e-02 | 0.3534 | 0.000, -0.152, -0.000 | yes |
-| 128 | 1.1093 | 9.790e-02 | 0.3534 | -0.000, -0.297, 0.000 | yes |
-| 128 | 1.1085 | 9.760e-02 | 0.3531 | -0.000, -0.149, -0.000 | yes |
-| 128 | 1.1085 | 9.760e-02 | 0.3531 | -0.000, -0.305, -0.000 | yes |
-| 64 | 0.4847 | 1.868e-02 | 0.1544 | -0.000, 0.025, 0.150 | yes |
-| 64 | 0.4847 | 1.868e-02 | 0.1544 | 0.150, 0.025, -0.000 | yes |
-| 64 | 0.4847 | 1.868e-02 | 0.1544 | 0.000, 0.025, -0.150 | yes |
-| 64 | 0.4847 | 1.868e-02 | 0.1544 | -0.150, 0.025, -0.000 | yes |
-| 50 | 0.3915 | 1.194e-02 | 0.1237 | -0.170, 0.023, -0.000 | yes |
-| 50 | 0.3915 | 1.194e-02 | 0.1237 | 0.000, 0.023, -0.170 | yes |
-| 51 | 0.3915 | 1.194e-02 | 0.1237 | 0.000, 0.022, 0.170 | yes |
-| 51 | 0.3915 | 1.194e-02 | 0.1237 | 0.170, 0.022, -0.000 | yes |
-| 656 | 1.2139 | 1.070e-02 | 0.3878 | 0.058, -0.037, 0.128 | yes |
-| 656 | 1.2139 | 1.070e-02 | 0.3878 | -0.058, -0.037, -0.128 | yes |
-| 24 | 0.3424 | 7.001e-03 | 0.1220 | -0.172, -0.108, -0.017 | yes |
+| 128 | 1.1093 | 9.790e-02 | 0.3534 | -0.000, 0.000, -0.152 | yes |
+| 128 | 1.1093 | 9.790e-02 | 0.3534 | 0.000, -0.000, -0.297 | yes |
+| 128 | 1.1085 | 9.760e-02 | 0.3531 | -0.000, -0.000, -0.149 | yes |
+| 128 | 1.1085 | 9.760e-02 | 0.3531 | -0.000, -0.000, -0.305 | yes |
+| 64 | 0.4847 | 1.868e-02 | 0.1544 | 0.150, -0.000, 0.025 | yes |
+| 64 | 0.4847 | 1.868e-02 | 0.1544 | -0.000, 0.150, 0.025 | yes |
+| 64 | 0.4847 | 1.868e-02 | 0.1544 | -0.150, 0.000, 0.025 | yes |
+| 64 | 0.4847 | 1.868e-02 | 0.1544 | -0.000, -0.150, 0.025 | yes |
+| 50 | 0.3915 | 1.194e-02 | 0.1237 | -0.000, -0.170, 0.023 | yes |
+| 50 | 0.3915 | 1.194e-02 | 0.1237 | -0.170, 0.000, 0.023 | yes |
+| 51 | 0.3915 | 1.194e-02 | 0.1237 | 0.170, 0.000, 0.022 | yes |
+| 51 | 0.3915 | 1.194e-02 | 0.1237 | -0.000, 0.170, 0.022 | yes |
+| 656 | 1.2139 | 1.070e-02 | 0.3878 | 0.128, 0.058, -0.037 | yes |
+| 656 | 1.2139 | 1.070e-02 | 0.3878 | -0.128, -0.058, -0.037 | yes |
+| 24 | 0.3424 | 7.001e-03 | 0.1220 | -0.017, -0.172, -0.108 | yes |
 
-## Symmetries (distance of the transformed surface to the original, Y axis through the centre of the extent in x and z)
+## Symmetries (distance of the transformed surface to the original, about the nose axis (+Z) through the centre of the extent across it)
 
 Rule `surface`: accepted when 99.9 % of the area lies within 2.07 mm (0.1 x the shortest radar wavelength) and at most 0.5 % of the area lies beyond 1 mm. A symmetry whose image of the az / el grid falls between grid points (rotation 90 deg about the nose) is valid but saves no computation.
 
 | Transform | Area beyond 1 mm | 99.9 % distance (area, mm) | Max distance (mm, information) | Accepted | Used |
 |---|---|---|---|---|---|
-| mirror x -> -x (YZ plane) | 0.00 % | 0.50 | 2.68 | yes | yes |
-| mirror z -> -z (XY plane) | 0.00 % | 0.50 | 2.68 | yes | yes |
-| mirror x <-> z (diagonal plane) | 0.00 % | 0.53 | 2.67 | yes | yes |
-| rotation 180 deg about Y | 0.00 % | 0.18 | 0.90 | yes | yes |
-| rotation 90 deg about Y | 0.00 % | 0.61 | 2.67 | yes | yes |
-| rotation 120 deg about Y | 10.55 % | 51.00 | 59.63 | no | no |
-| rotation 45 deg about Y | 9.90 % | 59.72 | 68.23 | no | no |
+| mirror el -> -el (plane nose / az 90) | 0.00 % | 0.50 | 2.68 | yes | yes |
+| mirror az -> -az (plane nose / el 90) | 0.00 % | 0.50 | 2.68 | yes | yes |
+| mirror az 90 <-> el 90 (diagonal plane) | 0.00 % | 0.53 | 2.67 | yes | yes |
+| rotation 180 deg about the nose | 0.00 % | 0.18 | 0.90 | yes | yes |
+| rotation 90 deg about the nose | 0.00 % | 0.61 | 2.67 | yes | yes |
+| rotation 120 deg about the nose | 10.55 % | 51.00 | 59.63 | no | no |
+| rotation 45 deg about the nose | 9.90 % | 59.72 | 68.23 | no | no |
 
 ## Repaired model
 

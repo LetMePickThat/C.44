@@ -1,7 +1,10 @@
-"""FRAME -- aspect convention of the satellites (validated by the user on 30 November 2026).
+"""FRAME -- aspect convention of the models (satellites validated on 30 November 2026; whole tool aligned on the
+SHIP frame of the radar app on 1 December 2026, user).
 
-Satellite frame (x_s, y_s, z_s) = (frame.nose_axis, frame.az90_axis, frame.el90_axis) of the OBJ = (+Y, +Z, +X):
-right-handed, a cyclic permutation of the OBJ axes. Direction TO THE RADAR seen from the satellite:
+OBJ axes = ship frame of app/radar_system.toml: +Z = axis and nose, faces at phi = 0 / 90 / 180 / 270 deg about Z,
+phi from +X toward +Y. Aspect frame (x_s, y_s, z_s) = (frame.nose_axis, frame.az90_axis, frame.el90_axis) of the OBJ
+= (+Z, +X, +Y): right-handed (cyclic). The nose stays at az 0 / el 0 as in the radar aspect tables; az +90 = +X
+(face 0), el +90 = +Y (face 90), az 270 = -X (face 180), el -90 = -Y (face 270). Direction TO THE RADAR:
     u = (cos el cos az, cos el sin az, sin el)            in (x_s, y_s, z_s)
     off-nose angle theta = arccos(cos el cos az)          (as app/core/radar_model.py)
     H = e_az = (-sin az, cos az, 0),  V = e_el = (-sin el cos az, -sin el sin az, cos el),  (H, V, u) right-handed
@@ -26,6 +29,35 @@ def basis(P) -> np.ndarray:
     if abs(np.linalg.det(B) - 1.0) > 1e-12:
         raise ValueError(f"{P.path}: frame.nose_axis, az90_axis, el90_axis must form a right-handed frame")
     return B
+
+
+def neg(axis: str) -> str:
+    """'+X' -> '-X' and back."""
+    return ("-" if axis[0] == "+" else "+") + axis[1]
+
+
+def axis_names(P) -> Dict[str, str]:
+    """OBJ axis of each principal aspect direction: nose, tail, az90, az270, el90, el-90."""
+    n, a, e = (P.get(k) for k in ("frame.nose_axis", "frame.az90_axis", "frame.el90_axis"))
+    return {"nose": n, "tail": neg(n), "az90": a, "az270": neg(a), "el90": e, "el-90": neg(e)}
+
+
+def frame_text(P) -> str:
+    """'(x_s, y_s, z_s) = (+Z, +X, +Y) of the OBJ' for the reports."""
+    n = axis_names(P)
+    return f"(x_s, y_s, z_s) = ({n['nose']}, {n['az90']}, {n['el90']}) of the OBJ (ship frame)"
+
+
+def from_aspect(B: np.ndarray, Vs: np.ndarray) -> np.ndarray:
+    """Points given in the aspect frame (x_s nose, y_s az 90, z_s el 90) -> OBJ frame."""
+    return np.asarray(Vs, float) @ B.T
+
+
+def from_legacy(B: np.ndarray, V: np.ndarray) -> np.ndarray:
+    """Points given in the convention of 30 Nov 2026 (nose +Y, el 90 +X, az 90 +Z of the OBJ), as the check shapes are
+    built -> the OBJ frame of the current convention (same aspect, so the closed forms keep their directions)."""
+    V = np.asarray(V, float)
+    return from_aspect(B, V[:, [1, 2, 0]])
 
 
 def sat_vectors(az_deg: np.ndarray, el_deg: np.ndarray) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:

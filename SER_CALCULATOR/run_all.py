@@ -29,6 +29,7 @@ sys.path.insert(0, HERE)
 from ser.params import load                       # noqa: E402
 from ser.progress import Progress                 # noqa: E402
 from ser.stamp import current, of_npz             # noqa: E402
+from ser.stages import name as stage_name         # noqa: E402
 
 STAGES = [("S0", "s0_mesh_check.py", "S0/{m}_mesh.npz"),
           ("S1", "s1_po.py", "S1/{m}_S1.npz"),
@@ -82,21 +83,22 @@ def main(argv):
             for m in names}
     if "--plan" in argv:
         for m in names:
-            print(f"{m}: compute {', '.join(plan[m]) or 'nothing (up to date)'}; images {', '.join(imgs[m]) or 'none'}")
+            print(f"{m}: compute {', '.join(map(stage_name, plan[m])) or 'nothing (up to date)'}; "
+                  f"images {', '.join(map(stage_name, imgs[m])) or 'none'}")
         return
     n = sum(len(v) for v in plan.values()) + sum(3 * len(v) for v in imgs.values())
     pr = Progress(max(n, 1), os.path.join(out, "progress_run_all.txt"))
     for m in names:
-        pr.note(f"{m}: to compute {', '.join(plan[m]) or 'nothing (up to date)'}")
+        pr.note(f"{m}: to compute {', '.join(map(stage_name, plan[m])) or 'nothing (up to date)'}")
     for m in names:
         for st, script, _ in stages:
             if st in plan[m]:
-                run([script, m], pr, f"{m}: {st}")
+                run([script, m], pr, f"{m}: {stage_name(st)}")
     for m in names:
         for st in imgs[m]:
-            run(["s1_maps.py", m, "--stage", st], pr, f"{m}: {st} az / el maps")
-            run(["s1_cuts.py", m, "--stage", st], pr, f"{m}: {st} polar cuts")
-            run(["s1_view.py", m, "--no-window", "--stage", st], pr, f"{m}: {st} RCS bubbles")
+            run(["s1_maps.py", m, "--stage", st], pr, f"{m}: {stage_name(st)} az / el maps")
+            run(["s1_cuts.py", m, "--stage", st], pr, f"{m}: {stage_name(st)} polar cuts")
+            run(["s1_view.py", m, "--no-window", "--stage", st], pr, f"{m}: {stage_name(st)} RCS bubbles")
     pr.done()
 
 

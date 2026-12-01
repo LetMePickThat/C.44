@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""S2 checks -- the SBR engine (ser.sbr_gpu) against closed forms, seen from the nose (u = +Y OBJ, H = +Z, V = +X),
+"""S2 checks -- the SBR engine (ser.sbr_gpu) against closed forms, seen from the nose (u = nose, H = az 90, V = el 90),
 at every frequency of both bands; gap at most checks.s2_tol_db. Run only with the user's OK.
 
+  (shapes written in the convention of 30 Nov 2026 -- nose +Y, el 90 +X, az 90 +Z -- and turned onto the current OBJ frame by ser.frame.from_legacy: the aspects, hence the closed forms, are unchanged)
   dihedral 90 deg, plates a x b = 0.3 x 0.3 m, fold along +X (V), opening toward the radar:
       sigma_HH = sigma_VV = 8 pi a^2 b^2 / lambda^2, HV ~ 0
   the same dihedral rolled 45 deg about the line of sight: sigma_HV = 8 pi a^2 b^2 / lambda^2, HH ~ VV ~ 0
@@ -95,12 +96,13 @@ def main():
              ("square trihedral, edge 0.3 m", trihedral(), [(0, 0), (1, 1)], [(0, 1)])]
     pn = {(0, 0): "HH", (0, 1): "HV", (1, 0): "VH", (1, 1): "VV"}
     r = [f"# S2 checks -- SBR engine against closed forms", "", f"SER_CALCULATOR {__version__}; "
-         f"{time.strftime('%Y-%m-%d %H:%M')}; seen from the nose (u = +Y OBJ, H = +Z, V = +X); up to {nb} bounces; "
+         f"{time.strftime('%Y-%m-%d %H:%M')}; seen from the nose (u = {P.get('frame.nose_axis')} OBJ, H = {P.get('frame.az90_axis')}, V = {P.get('frame.el90_axis')}); up to {nb} bounces; "
          f"tolerance {tol} dB on the expected polarisations; the others are given relative to the expected one.", "",
          "| Case | Band | f (GHz) | Closed form (dBsm) | Expected pols (dBsm) | Gap (dB) | Other pols, rel. (dB) | Within |",
          "|---|---|---|---|---|---|---|---|"]
     worst = 0.0
     for label, (V, T, ref), want, other in cases:
+        V = F.from_legacy(F.basis(P), V)
         eng = SbrEngine(V, T)
         for band in P.bands():
             pr.step(f"{label}, {band}")

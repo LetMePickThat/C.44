@@ -1,7 +1,7 @@
 """MESH -- OBJ reading, triangulation, welding, cleaning, topology, orientation and symmetry of the models (step S0).
 
 Everything is vectorised with numpy / scipy except the ear clipping of the rare non-convex polygons and the walk of
-the boundary loops. Coordinates stay in the OBJ frame (Y-up, nose +Y: frame.nose_axis), in metres (models.unit_m).
+the boundary loops. Coordinates stay in the OBJ frame (ship frame, nose frame.nose_axis = +Z), in metres (models.unit_m).
 """
 from __future__ import annotations
 
@@ -375,40 +375,53 @@ def boundary_loops(V: np.ndarray, B: np.ndarray, crack_ratio: float) -> List[Loo
 
 
 # --------------------------------------------------------------------------------------------------------------------
-# symmetries (vertex test, nose axis = Y of the OBJ)
-def _rot_y(deg: float) -> np.ndarray:
+# symmetries about the nose axis, defined in the aspect frame (x_s nose, y_s az 90, z_s el 90) and applied in the OBJ
+# frame as B R B^T (B = ser.frame.basis); names in aspect terms so that they do not depend on the OBJ axes
+def _rot_nose(deg: float) -> np.ndarray:
     c, s = np.cos(np.radians(deg)), np.sin(np.radians(deg))
-    return np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])
+    return np.array([[1, 0, 0], [0, c, -s], [0, s, c]])
 
 
 SYMMETRY_CANDIDATES = {
-    "mirror x -> -x (YZ plane)": np.diag([-1.0, 1.0, 1.0]),
-    "mirror z -> -z (XY plane)": np.diag([1.0, 1.0, -1.0]),
-    "mirror x <-> z (diagonal plane)": np.array([[0.0, 0, 1], [0, 1, 0], [1, 0, 0]]),
-    "rotation 180 deg about Y": _rot_y(180.0),
-    "rotation 90 deg about Y": _rot_y(90.0),
-    "rotation 120 deg about Y": _rot_y(120.0),
-    "rotation 45 deg about Y": _rot_y(45.0),
+    "mirror el -> -el (plane nose / az 90)": np.diag([1.0, 1.0, -1.0]),
+    "mirror az -> -az (plane nose / el 90)": np.diag([1.0, -1.0, 1.0]),
+    "mirror az 90 <-> el 90 (diagonal plane)": np.array([[1.0, 0, 0], [0, 0, 1], [0, 1, 0]]),
+    "rotation 180 deg about the nose": _rot_nose(180.0),
+    "rotation 90 deg about the nose": _rot_nose(90.0),
+    "rotation 120 deg about the nose": _rot_nose(120.0),
+    "rotation 45 deg about the nose": _rot_nose(45.0),
 }
 
 
-def symmetries_surface(V: np.ndarray, T: np.ndarray, area_tol: float, quantile: float = 0.99,
-                       center_xz: bool = True) -> Dict[str, Tuple[float, float, float]]:
+def symmetry_obj(name: str, B: np.ndarray) -> np.ndarray:
+    """The candidate 'name' as a matrix acting on OBJ vectors."""
+    return B @ SYMMETRY_CANDIDATES[name] @ B.T
+
+
+def _centred(V: np.ndarray, B: np.ndarray, center: bool) -> np.ndarray:
+    """V moved so that the nose axis passes through the centre of the extent (across the nose only)."""
+    if not center:
+        return V
+    c = 0.5 * (V.min(0) + V.max(0))
+    n = B[:, 0]
+    return V - (c - (c @ n) * n)
+
+
+def symmetries_surface(V: np.ndarray, T: np.ndarray, B: np.ndarray, area_tol: float, quantile: float = 0.99,
+                       center: bool = True) -> Dict[str, Tuple[float, float, float]]:
     """For each candidate: (share of the AREA whose transformed centroid lies farther than area_tol from the original
     surface, max distance to the surface over the transformed vertices and centroids, area-weighted quantile of the
-    distance). The transform is taken about the Y axis through the centre of the extent in x and z.
+    distance). The transform is taken about the nose axis through the centre of the extent across it.
     Unlike the vertex test, a shape meshed differently on both sides passes."""
     import open3d as o3d
-    c = np.zeros(3)
-    if center_xz:
-        c[[0, 2]] = 0.5 * (V[:, [0, 2]].min(0) + V[:, [0, 2]].max(0))
-    W = V - c
+    W = _centred(V, B, center)
     sc = o3d.t.geometry.RaycastingScene()
     sc.add_triangles(o3d.core.Tensor(W.astype(np.float32)), o3d.core.Tensor(T.astype(np.uint32)))
     cen = W[T].mean(1)
     A = 0.5 * np.linalg.norm(np.cross(W[T[:, 1]] - W[T[:, 0]], W[T[:, 2]] - W[T[:, 0]]), axis=1)
     out = {}
-    for name, R in SYMMETRY_CANDIDATES.items():
+    for name in SYMMETRY_CANDIDATES:
+        R = symmetry_obj(name, B)
         dc = sc.compute_distance(o3d.core.Tensor((cen @ R.T).astype(np.float32))).numpy().astype(np.float64)
         dv = sc.compute_distance(o3d.core.Tensor((W @ R.T).astype(np.float32))).numpy().astype(np.float64)
         o = np.argsort(dc)
@@ -418,17 +431,14 @@ def symmetries_surface(V: np.ndarray, T: np.ndarray, area_tol: float, quantile: 
     return out
 
 
-def symmetries(V: np.ndarray, tol: float, center_xz: bool = True) -> Dict[str, Tuple[float, float, float]]:
+def symmetries(V: np.ndarray, B: np.ndarray, tol: float, center: bool = True) -> Dict[str, Tuple[float, float, float]]:
     """For each candidate: (fraction of vertices beyond tol, 99th percentile distance, max distance), the transform
-    taken about the Y axis through the centre of the bounding box in x and z."""
-    c = np.zeros(3)
-    if center_xz:
-        c[[0, 2]] = 0.5 * (V[:, [0, 2]].min(0) + V[:, [0, 2]].max(0))
-    W = V - c
+    taken about the nose axis through the centre of the extent across it."""
+    W = _centred(V, B, center)
     tree = cKDTree(W)
     out = {}
-    for name, R in SYMMETRY_CANDIDATES.items():
-        d, _ = tree.query(W @ R.T, k=1)
+    for name in SYMMETRY_CANDIDATES:
+        d, _ = tree.query(W @ symmetry_obj(name, B).T, k=1)
         out[name] = (float((d > tol).mean()), float(np.percentile(d, 99)), float(d.max()))
     return out
 

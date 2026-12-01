@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """RCS cuts -- exact polar plots of the S1 results in the three principal planes (no 3D projection).
 
-Planes (convention of 30 November 2026, (x_s, y_s, z_s) = (+Y, +Z, +X) of the OBJ), angle psi on the plot:
-  el0       el = 0, psi = az                                   (plane nose / +Z OBJ, seen from +X OBJ)
-  az0_180   psi in [-90, 90]: az 0, el psi; else az 180, el 180 - psi   (plane nose / +X OBJ, through the poles)
-  az90_270  psi in [-90, 90]: az 90, el psi; else az 270, el 180 - psi  (plane +Z / +X OBJ, side-on all round)
-psi = 0 is the nose for el0 and az0_180, and az 90 (+Z OBJ) for az90_270. Radius = RCS in dBsm on
+Planes (ship frame since 1 December 2026, (x_s, y_s, z_s) = (+Z, +X, +Y) of the OBJ: ser.frame), angle psi:
+  el0       el = 0, psi = az                                   (plane nose / az 90, i.e. +Z / +X OBJ)
+  az0_180   psi in [-90, 90]: az 0, el psi; else az 180, el 180 - psi   (plane nose / el 90, +Z / +Y OBJ)
+  az90_270  psi in [-90, 90]: az 90, el psi; else az 270, el 180 - psi  (plane az 90 / el 90, +X / +Y OBJ, across the nose)
+psi = 0 is the nose for el0 and az0_180, and az 90 (+X OBJ, face 0) for az90_270. Radius = RCS in dBsm on
 [view.floor_dbsm, view.top_dbsm] with its m2 equivalent; polarisations cuts.pols at the band centre (view.frequency).
 
 Outputs: <tool.out_dir>/<stage>/<model>_<stage>_cuts_<band>.png.
@@ -23,10 +23,14 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ser.params import load                       # noqa: E402
-from ser.units import label as rcs_label          # noqa: E402
+from ser.units import label as rcs_label, ticks as rcs_ticks  # noqa: E402
 
-TITLES = {"el0": "el = 0° (nose / +Z OBJ plane)", "az0_180": "az = 0° / 180° (nose / +X OBJ plane)",
-          "az90_270": "az = 90° / 270° (+Z / +X OBJ plane)"}
+def titles(P) -> dict:
+    from ser.frame import axis_names
+    n = axis_names(P)
+    return {"el0": f"el = 0° (nose {n['nose']} / {n['az90']} OBJ plane)",
+            "az0_180": f"az = 0° / 180° (nose {n['nose']} / {n['el90']} OBJ plane)",
+            "az90_270": f"az = 90° / 270° ({n['az90']} / {n['el90']} OBJ plane)"}
 POL = {"HH": (0, 0), "HV": (0, 1), "VH": (1, 0), "VV": (1, 1)}
 
 
@@ -60,7 +64,7 @@ def main(argv):
     if P.get("view.frequency") != "band_centre":
         raise ValueError(f"{P.path}: view.frequency '{P.get('view.frequency')}' unknown (only 'band_centre')")
     out = os.path.join(P.path_of("tool.out_dir"), stage)
-    ticks = np.arange(np.ceil(lo / 10) * 10, hi + 1e-9, 10.0)
+    ticks = rcs_ticks(P)
     for name in names:
         z = np.load(os.path.join(out, f"{name}_{stage}.npz"))
         for band in P.bands():
@@ -85,14 +89,16 @@ def main(argv):
                 ax.set_theta_zero_location("N")
                 ax.set_theta_direction(-1)
                 ax.set_xticks(np.radians(np.arange(0, 360, 30)))
-                ax.set_title(TITLES[plane], fontsize=10, pad=14)
+                ax.set_title(titles(P)[plane], fontsize=10, pad=14)
                 ax.legend(loc="lower right", fontsize=7, bbox_to_anchor=(1.12, -0.08))
                 ax.grid(True, lw=0.4)
             fig.suptitle(f"{name}, {stage} ({STAGES[stage]}), {band} {f[ic] / 1e9:.3f} GHz -- RCS in dBsm (m²); "
-                         f"0° = nose (az 90° = +Z OBJ for the last plane)", fontsize=11)
+                         f"0° = nose (az 90° = {P.get('frame.az90_axis')} OBJ for the last plane)", fontsize=11)
             fig.tight_layout()
             fn = os.path.join(out, f"{name}_{stage}_cuts_{band}.png")
-            fig.savefig(fn)
+            from s1_view import replace_file           # an image viewer may hold the old picture open
+            fig.savefig(fn[:-4] + ".tmp.png")
+            replace_file(fn[:-4] + ".tmp.png", fn)
             plt.close(fig)
             print(fn, flush=True)
     return 0

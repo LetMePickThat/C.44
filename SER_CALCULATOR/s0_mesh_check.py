@@ -4,7 +4,7 @@
 For each model of models.names: read the OBJ, triangulate, weld (mesh.weld_tol_m), clean (collapsed, degenerate and
 duplicate triangles; back-to-back pairs merged into one two-sided triangle when mesh.back_to_back = merge), topology
 (open / non-manifold / inconsistent edges, components), consistent then outward winding, boundary loops (real openings
-vs zero-width cracks), symmetries about the nose axis by distance to the surface (kept by angles.symmetry_rule), facet
+vs zero-width cracks), symmetries about the nose axis (frame.nose_axis) by distance to the surface (kept by angles.symmetry_rule), facet
 sizes against the wavelengths of the radar bands. The repaired model is written to models.dir as
 <model><models.repaired_suffix>.obj, then read back and checked against the repaired mesh.
 
@@ -84,7 +84,8 @@ def run_model(P, name: str, pr: Progress, out_dir: str) -> dict:
     pr.step(f"{name}: boundary loops")
     loops = M.boundary_loops(V, topo.boundary_edges, float(P.get("mesh.crack_ratio_max")))
     pr.step(f"{name}: symmetries")
-    sym = M.symmetries_surface(V, To, sym_atol, sym_q)
+    from ser import frame as F
+    sym = M.symmetries_surface(V, To, F.basis(P), sym_atol, sym_q)
     sym_ok = {k: (v[2] <= sym_max and v[0] <= sym_afrac) for k, v in sym.items()}
     sym_used = [k for k, ok in sym_ok.items() if ok] if P.get("angles.use_symmetry") else []
 
@@ -100,7 +101,7 @@ def run_model(P, name: str, pr: Progress, out_dir: str) -> dict:
     rep_path = os.path.join(mdir, rep_name)
     M.write_obj(rep_path, V, To, tobj, raw.obj_names, [
         f"{rep_name} -- repaired by SER_CALCULATOR {__version__} step S0, {time.strftime('%Y-%m-%d %H:%M')}",
-        f"source: {name}.obj (unchanged); frame of the source (Y-up, nose +Y), 1 unit = {unit:g} m",
+        f"source: {name}.obj (unchanged); ship frame, nose {P.get('frame.nose_axis')}, 1 unit = {unit:g} m",
         f"triangulated, welded at {tol:g} m, collapsed / degenerate / duplicate triangles removed,",
         f"back-to-back pairs {'merged into one two-sided triangle' if b2b_rule == 'merge' else 'kept'} "
         f"({cst.n_duplicate_opposite}), winding consistent and outward per component",
@@ -129,7 +130,7 @@ def run_model(P, name: str, pr: Progress, out_dir: str) -> dict:
     r = [f"# S0 -- mesh {name}", "",
          f"Source: `models/{name}.obj` (unchanged); repaired model: `models/{rep_name}`; "
          f"SER_CALCULATOR {__version__}; {time.strftime('%Y-%m-%d %H:%M')}.",
-         "OBJ frame (Y-up, nose +Y), metres.", "",
+         f"OBJ frame = ship frame (nose {P.get('frame.nose_axis')}, az +90 {P.get('frame.az90_axis')}, el +90 {P.get('frame.el90_axis')}), metres.", "",
          "## Geometry", "",
          "| Quantity | Value |", "|---|---|",
          f"| Objects | {len(raw.obj_names)} |",
@@ -180,7 +181,7 @@ def run_model(P, name: str, pr: Progress, out_dir: str) -> dict:
         cp = np.array([lp.perimeter_m for lp in cracks])
         r += ["", f"Zero-width cracks: {len(cracks)}, total perimeter {cp.sum():.3f} m, longest {cp.max():.3f} m "
               "(T-junctions or unwelded seams; no effect in PO as long as both edges stay joined)."]
-    r += ["", "## Symmetries (distance of the transformed surface to the original, Y axis through the centre of the extent in x and z)", "",
+    r += ["", f"## Symmetries (distance of the transformed surface to the original, about the nose axis ({P.get('frame.nose_axis')}) through the centre of the extent across it)", "",
           f"Rule `{sym_rule}`: accepted when {sym_q * 100:g} % of the area lies within {sym_max * 1e3:.2f} mm "
           f"({P.get('mesh.symmetry_max_frac_lambda'):g} x the shortest radar wavelength) and at most "
           f"{sym_afrac * 100:g} % of the area lies beyond {sym_atol * 1e3:g} mm. A symmetry whose image of the az / el grid "

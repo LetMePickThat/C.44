@@ -86,7 +86,7 @@ COMMITTED AND PUSHED 3ae4bb1 (1 Dec 2026): S3 + refinement + stamps + run_all. N
 DECISION 1 Dec 2026 (user): the RCS calculator's role is fulfilled with S3 (reasonably reliable truth tables). S4
 "class values proposal" DROPPED: the radar's KKV class is a designer's approximate model, not a copy of the truth.
 The S3 tables are for the Truth (true targets of the simulation), integration LATER, probably as a simplified el/az
-table of the useful RCS values for every el/az pair of interest (frame +Y,+Z,+X; radar pol = app's linear_ev, dual RX).
+table of the useful RCS values for every el/az pair of interest (ship frame since 1 Dec 2026; radar pol = app's linear_ev, dual RX).
 Today sim/geometry.py _aspect_tables uses the class table as truth. Optional later: comparison report class vs truth.
 1 Dec 2026: GUI added (user "tout validé"): SER_CALCULATOR/ser_gui.py (PyQt5: models table with stage states from the
 stamps, add / replace / remove models = only the models.names line rewritten, run_all in a QProcess with progress and
@@ -99,3 +99,5 @@ sage-green satellite with dark-green sharp-edge lines on a top layer, soft shadi
 4800 x 2520 nearest (map_dpi status D), new s1_maps.py (redraw maps from results, called by run_all --images);
 reference circles in two fixed planes el 0 (blue) and az 0/180 (red), billboard labels placed per view at the
 screen top-right point of their circle, hidden when their plane is seen edge-on (ring colours status D).
+
+1 Dec 2026 afternoon (NOT committed): whole tool aligned on the SHIP frame of the radar app (user, all recommendations): OBJ axes = ship frame (+Z nose), aspect frame (x_s,y_s,z_s) = (+Z,+X,+Y): nose az 0 / el 0, az +90 = +X (face 0), el +90 = +Y (face 90); symmetries defined about the nose (ser/mesh.py symmetry_obj, aspect-frame names); satellite + CYL_D50_L100 OBJs turned (x,y,z)->(z,x,y) in place; check shapes via ser.frame.from_legacy; prepare_model.py (rotation onto frame.* + flat caps on openings). models.names left out of the stamps. LP_NISO (the app's low-poly ship) is OUT OF SCOPE of the RCS calculator (user 1 Dec 2026): not to be computed. Recompute of all models + engine checks pending (needs the user's OK / permission).

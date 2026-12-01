@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""S1 checks -- the PO engine (ser.po) against closed forms, seen from the nose (az 0, el 0 = +Y of the OBJ),
+"""S1 checks -- the PO engine (ser.po) against closed forms, seen from the nose (az 0, el 0 = frame.nose_axis),
 at every frequency of both bands (checks.cases, gap at most checks.tol_db). Run only with the user's OK.
 
+  (shapes written in the convention of 30 Nov 2026 -- nose +Y, el 90 +X, az 90 +Z -- and turned onto the current OBJ frame by ser.frame.from_legacy: the aspects, hence the closed forms, are unchanged)
   square PEC plate, side 0.3 m, normal +Y          sigma = 4 pi A^2 / lambda^2
   PEC sphere, radius 0.5 m (icosphere)             sigma = pi a^2           (PO ripple ~ 1/(ka) not modelled)
   PEC cylinder, radius 0.2 m, length 1 m, axis +X  sigma = 2 pi a L^2 / lambda (broadside)
@@ -112,11 +113,12 @@ def main():
     pr = Progress(len(names) * len(P.bands()), os.path.join(out_dir, "progress_checks.txt"))
     u = F.obj_vectors(F.basis(P), 0.0, 0.0)[0]
     r = [f"# S1 checks -- PO engine against closed forms", "", f"SER_CALCULATOR {__version__}; "
-         f"{time.strftime('%Y-%m-%d %H:%M')}; seen from the nose (az 0, el 0 = +Y OBJ); tolerance {tol} dB.", "",
+         f"{time.strftime('%Y-%m-%d %H:%M')}; seen from the nose (az 0, el 0 = {P.get('frame.nose_axis')} OBJ); tolerance {tol} dB.", "",
          "| Case | Band | f (GHz) | Closed form (dBsm) | PO (dBsm) | Gap (dB) | Within |", "|---|---|---|---|---|---|---|"]
     worst = 0.0
     for name in names:
         V, T, ref, label = CASES[name]()
+        V = F.from_legacy(F.basis(P), V)
         eng = None
         if P.get("physics.engine") == "gpu":
             from ser.po_gpu import GpuEngine

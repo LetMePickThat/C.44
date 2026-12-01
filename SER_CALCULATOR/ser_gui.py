@@ -22,19 +22,19 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 import numpy as np                                                        # noqa: E402
-from PyQt5.QtCore import QProcess, Qt, QTimer                             # noqa: E402
+from PyQt5.QtCore import QEvent, QProcess, QProcessEnvironment, Qt, QTimer                             # noqa: E402
 from PyQt5.QtGui import QIcon, QPixmap                                    # noqa: E402
-from PyQt5.QtWidgets import (QAbstractItemView, QApplication, QComboBox, QDialog, QFileDialog, QGroupBox,  # noqa: E402
+from PyQt5.QtWidgets import (QAbstractItemView, QAbstractScrollArea, QApplication, QComboBox, QDialog, QFileDialog, QGroupBox,  # noqa: E402
                              QHBoxLayout, QHeaderView, QInputDialog, QLabel, QMainWindow, QMessageBox,
                              QPlainTextEdit, QProgressBar, QPushButton, QScrollArea, QSplitter, QTableWidget,
                              QTableWidgetItem, QTextBrowser, QVBoxLayout, QWidget)
 
 from ser import __version__                                               # noqa: E402
+from ser.stages import name as stage_name                                 # noqa: E402
 from ser.params import load                                               # noqa: E402
 
 STAGES = [("S0", "S0/{m}_mesh.npz"), ("S1", "S1/{m}_S1.npz"), ("S2", "S2/{m}_S2.npz"), ("S3", "S3/{m}_S3.npz")]
-CHECKS = [("S1 engine", "s1_checks.py", "S1/checks.md"), ("S2 engine", "s2_checks.py", "S2/checks.md"),
-          ("S3 engine", "s3_checks.py", "S3/checks.md")]
+CHECKS = [(f"{stage_name(s)} engine", f"{s.lower()}_checks.py", f"{s}/checks.md") for s in ("S1", "S2", "S3")]
 VIEWS = ("front", "side", "top", "three-quarter")
 ICON = os.path.join(os.path.dirname(HERE), "app", "assets", "icons", "rcs_calculator.png")
 NAMES_RE = re.compile(r'^(names\s*=\s*\{\s*value\s*=\s*)\[[^\]]*\]', re.M)
@@ -56,6 +56,20 @@ def stage_state(P, out: str, m: str):
         with np.load(path) as z:
             res.append(("ok" if of_npz(z) == cur[st] else "stale", os.path.getmtime(path)))
     return res
+
+
+_FACES = {}
+
+
+def source_faces(path: str):
+    """Number of faces of an OBJ file (cached on its size and date: the files are large)."""
+    if not os.path.exists(path):
+        return None
+    key = (path, os.path.getsize(path), os.path.getmtime(path))
+    if key not in _FACES:
+        with open(path, "rb") as fh:
+            _FACES[key] = sum(1 for line in fh if line.startswith(b"f "))
+    return _FACES[key]
 
 
 def triangles(out: str, m: str):
@@ -103,19 +117,29 @@ class Main(QMainWindow):
         lay = QVBoxLayout(root)
         split = QSplitter(Qt.Vertical)
         lay.addWidget(split)
+        self.outer_split = split
 
         # ---------------------------------------------------------------- models
-        top = QWidget()
-        tl = QVBoxLayout(top)
+        # models and computation in a splitter of their own: a handle between them resizes the Models box by hand
+        # (user, 1 Dec 2026); the box opens at the size of its table, never with a scroll bar (fit_models)
+        top = QSplitter(Qt.Vertical)
+        self.top_split = top
         g = QGroupBox("Models")
+        self.models_box = g
         gl = QVBoxLayout(g)
-        self.table = QTableWidget(0, 8)
-        self.table.setHorizontalHeaderLabels(["Name", "OBJ file", "Triangles", "S0", "S1", "S2", "S3", "Last computed"])
+        # the source OBJ (the file managed here, watched by the stamps) and the corrected mesh written by the mesh
+        # check, the one every computation uses (user, 1 Dec 2026: the two were mixed in one column)
+        self.cols = ["Name", "Source OBJ", "Source faces", "Corrected mesh", "Mesh triangles"]
+        self.table = QTableWidget(0, len(self.cols) + len(STAGES) + 1)
+        self.table.setHorizontalHeaderLabels(self.cols + [stage_name(s) for s, _ in STAGES] + ["Last computed"])
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
         self.table.horizontalHeader().setStretchLastSection(True)
         self.table.verticalHeader().setVisible(False)
+        self.table.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.table.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.table.setSizeAdjustPolicy(QAbstractScrollArea.AdjustToContents)
         self.table.itemSelectionChanged.connect(self.on_select)
         gl.addWidget(self.table)
         row = QHBoxLayout()
@@ -127,7 +151,7 @@ class Main(QMainWindow):
             row.addWidget(b)
         row.addStretch(1)
         gl.addLayout(row)
-        tl.addWidget(g)
+        top.addWidget(g)
 
         # ---------------------------------------------------------------- computation
         g = QGroupBox("Computation")
@@ -167,7 +191,7 @@ class Main(QMainWindow):
             row.addWidget(b2)
         row.addStretch(1)
         gl.addLayout(row)
-        tl.addWidget(g)
+        top.addWidget(g)
         split.addWidget(top)
 
         # ---------------------------------------------------------------- results
@@ -179,7 +203,8 @@ class Main(QMainWindow):
         row.addWidget(self.m_combo)
         row.addWidget(QLabel("Stage"))
         self.st_combo = QComboBox()
-        self.st_combo.addItems(["S3", "S2", "S1"])
+        for s in ("S3", "S2", "S1"):                    # explicit names shown, stage ids kept as data
+            self.st_combo.addItem(stage_name(s), s)
         row.addWidget(self.st_combo)
         row.addWidget(QLabel("Band"))
         self.b_combo = QComboBox()
@@ -199,20 +224,30 @@ class Main(QMainWindow):
         self.img.setAlignment(Qt.AlignCenter)
         self.scroll.setWidget(self.img)
         self.scroll.setMinimumHeight(380)
+        # full-screen button inside the picture frame, top right corner (user, 1 Dec 2026)
+        self.full_btn = QPushButton("Full screen", self.scroll)
+        self.full_btn.setToolTip("Results box alone on the whole screen (Esc or the same button to come back)")
+        self.full_btn.setCursor(Qt.PointingHandCursor)
+        self.full_btn.clicked.connect(self.toggle_full)
+        self.full_btn.raise_()
+        self.scroll.installEventFilter(self)
         gl.addWidget(self.scroll, 1)
         row = QHBoxLayout()
-        for text, fn in (("Fit / actual size", self.toggle_fit), ("S0 report", self.s0_report),
+        for text, fn in (("Fit / actual size", self.toggle_fit), (f"{stage_name('S0')} report", self.s0_report),
                          ("Stage report", self.stage_report), ("Interactive 3D view", self.view3d),
                          ("Open results folder", self.open_results)):
             b = QPushButton(text)
             b.clicked.connect(fn)
             row.addWidget(b)
+
         row.addStretch(1)
         self.img_name = QLabel("")
         row.addWidget(self.img_name)
         gl.addLayout(row)
         split.addWidget(g)
         split.setSizes([430, 550])
+        for s in (split, top):                          # plain handles (the grey bars removed, user 1 Dec 2026)
+            s.setChildrenCollapsible(False)
         for c in (self.m_combo, self.st_combo, self.b_combo):
             c.currentIndexChanged.connect(lambda _=0: self.image_path and self.show_image(self.last_kind))
         self.last_kind = "Map HH"
@@ -245,14 +280,21 @@ class Main(QMainWindow):
             st = stage_state(self.P, self.out, m) if os.path.exists(obj) else [("missing", None)] * 4
             tri = triangles(self.out, m)
             last = max([t for _, t in st if t] or [0])
+            fix = f"{m}{self.P.get('models.repaired_suffix')}.obj"
+            nf = source_faces(obj)
             cells = [m, f"{m}.obj" if os.path.exists(obj) else f"{m}.obj (missing!)",
+                     f"{nf:,}".replace(",", " ") if nf else "–",
+                     fix if os.path.exists(os.path.join(mdir, fix)) else "–",
                      f"{tri:,}".replace(",", " ") if tri else "–"] + [sym[s] for s, _ in st] + \
                     [time.strftime("%Y-%m-%d %H:%M", time.localtime(last)) if last else "–"]
             for c, text in enumerate(cells):
                 it = QTableWidgetItem(text)
-                if 3 <= c <= 6:
+                k = c - len(self.cols)
+                if 0 <= k < len(STAGES):
                     it.setTextAlignment(Qt.AlignCenter)
-                    it.setToolTip(tip[st[c - 3][0]])
+                    it.setToolTip(tip[st[k][0]])
+                elif c in (2, 4):
+                    it.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
                 self.table.setItem(r, c, it)
         cur = self.m_combo.currentText()
         self.m_combo.blockSignals(True)
@@ -268,6 +310,27 @@ class Main(QMainWindow):
             self.b_combo.addItems(bands)
             self.b_combo.setCurrentIndex(len(bands) - 1)
             self.b_combo.blockSignals(False)
+        self.fit_models()
+
+    def fit_models(self):
+        """Models box at the size of its table (every row shown, no scroll bar): this is its minimum, the handle below
+        it can only make it taller."""
+        t = self.table
+        h = t.horizontalHeader().height() + sum(t.rowHeight(r) for r in range(t.rowCount())) + 2 * t.frameWidth()
+        t.setMinimumHeight(h)
+        t.setMaximumHeight(16777215)
+        need = self.models_box.sizeHint().height()
+        self.models_box.setMinimumHeight(need)
+        sizes = self.top_split.sizes()
+        if sum(sizes) and sizes[0] < need:
+            self.top_split.setSizes([need, max(sum(sizes) - need, 1)])
+        if not getattr(self, "_fitted", False) and sum(sizes):  # first layout: exactly the table's size
+            self._fitted = True
+            self.top_split.setSizes([need, max(sum(sizes) - need, 1)])
+
+    def showEvent(self, e):
+        super().showEvent(e)
+        self.fit_models()
 
     def on_select(self):
         sel = self.selected()
@@ -292,7 +355,7 @@ class Main(QMainWindow):
 
     # ------------------------------------------------------------------ models
     def add_model(self):
-        src, _ = QFileDialog.getOpenFileName(self, "Add a 3D model (OBJ, Y up, nose +Y, metres)", "", "OBJ (*.obj)")
+        src, _ = QFileDialog.getOpenFileName(self, "Add a 3D model (OBJ in the ship frame: nose +Z, metres; else prepare_model.py first)", "", "OBJ (*.obj)")
         if not src:
             return
         name, ok = QInputDialog.getText(self, "Model name", "Name of the model (letters, digits, _ ):",
@@ -367,7 +430,9 @@ class Main(QMainWindow):
         self.bar.setRange(0, 0)
         self.bar.setFormat(label)
         self.busy(True)
-        env = self.proc.processEnvironment()
+        # the whole system environment (USERPROFILE, PATH, CUDA...): processEnvironment() of a new QProcess is EMPTY,
+        # so the child got PYTHONUNBUFFERED alone and matplotlib failed ("Could not determine home directory")
+        env = QProcessEnvironment.systemEnvironment()
         env.insert("PYTHONUNBUFFERED", "1")
         self.proc.setProcessEnvironment(env)
         self.proc.start(sys.executable.replace("pythonw.exe", "python.exe"), ["-u"] + args)
@@ -440,7 +505,7 @@ class Main(QMainWindow):
 
     def run_check(self, label, script, rep):
         if not self.ask("Engine checks", f"Run the {label} checks? They test the computation engines on canonical "
-                                         "shapes (seconds; the S3 ones a few minutes when the method-of-moments cache "
+                                         "shapes (seconds; the edge ones a few minutes when the method-of-moments cache "
                                          "is out of date)."):
             return
         stage = rep.split("/")[0]
@@ -449,7 +514,7 @@ class Main(QMainWindow):
 
     # ------------------------------------------------------------------ results
     def image_file(self, kind):
-        m, st, b = self.m_combo.currentText(), self.st_combo.currentText(), self.b_combo.currentText()
+        m, st, b = self.m_combo.currentText(), self.st_combo.currentData(), self.b_combo.currentText()
         d = os.path.join(self.out, st)
         if kind.startswith("Map "):
             return os.path.join(d, f"{m}_{st}_{b}_{kind[4:]}.png")
@@ -464,7 +529,7 @@ class Main(QMainWindow):
         self.img_name.setText(os.path.relpath(path, HERE))
         if not os.path.exists(path):
             self.img.setPixmap(QPixmap())
-            self.img.setText(f"No image yet:\n{path}\n\n(HV maps exist from S2 on; run 'Redraw images' if needed.)")
+            self.img.setText(f"No image yet:\n{path}\n\n(HV maps exist from the multiple-bounce stage on; run 'Redraw images' if needed.)")
             self.img.adjustSize()
             return
         pm = QPixmap(path)
@@ -473,6 +538,34 @@ class Main(QMainWindow):
             pm = pm.scaled(vp.width() - 4, vp.height() - 4, Qt.KeepAspectRatio, Qt.SmoothTransformation)
         self.img.setPixmap(pm)
         self.img.adjustSize()
+
+    def toggle_full(self):
+        """Results box alone on the whole screen, or back to the normal window."""
+        if self.top_split.isVisible():
+            self._was_max = self.isMaximized()
+            self.top_split.hide()
+            self.showFullScreen()
+            self.full_btn.setText("Exit full screen")
+        else:
+            self.top_split.show()
+            self.showMaximized() if getattr(self, "_was_max", False) else self.showNormal()
+            self.full_btn.setText("Full screen")
+        if self.image_path:
+            self.show_image(self.last_kind)
+
+    def eventFilter(self, obj, e):
+        if obj is self.scroll and e.type() == QEvent.Resize:     # keep the button in the top right corner
+            self.full_btn.adjustSize()
+            bar = self.scroll.verticalScrollBar()
+            dx = bar.width() if bar.isVisible() else 0
+            self.full_btn.move(self.scroll.width() - self.full_btn.width() - 8 - dx, 8)
+        return super().eventFilter(obj, e)
+
+    def keyPressEvent(self, e):
+        if e.key() == Qt.Key_Escape and not self.top_split.isVisible():
+            self.toggle_full()
+        else:
+            super().keyPressEvent(e)
 
     def toggle_fit(self):
         self.fit = not self.fit
@@ -486,22 +579,22 @@ class Main(QMainWindow):
 
     def s0_report(self):
         m = self.m_combo.currentText()
-        self.show_text(f"S0 report -- {m}", os.path.join(self.out, "S0", f"{m}_S0.md"))
+        self.show_text(f"{stage_name('S0')} report -- {m}", os.path.join(self.out, "S0", f"{m}_S0.md"))
 
     def stage_report(self):
-        m, st = self.m_combo.currentText(), self.st_combo.currentText()
-        self.show_text(f"{st} report -- {m}", os.path.join(self.out, st, f"{m}_{st}.md"))
+        m, st = self.m_combo.currentText(), self.st_combo.currentData()
+        self.show_text(f"{stage_name(st)} report -- {m}", os.path.join(self.out, st, f"{m}_{st}.md"))
 
     def view3d(self):
-        m, st, b = self.m_combo.currentText(), self.st_combo.currentText(), self.b_combo.currentText()
+        m, st, b = self.m_combo.currentText(), self.st_combo.currentData(), self.b_combo.currentText()
         if not os.path.exists(os.path.join(self.out, st, f"{m}_{st}.npz")):
-            QMessageBox.information(self, "3D view", f"{st} is not computed for {m} yet.")
+            QMessageBox.information(self, "3D view", f"{stage_name(st)} is not computed for {m} yet.")
             return
         QProcess.startDetached(sys.executable, [os.path.join(HERE, "s1_view.py"), m, b, "--stage", st, "--window-only"],
                                HERE)
 
     def open_results(self):
-        os.startfile(os.path.join(self.out, self.st_combo.currentText()))
+        os.startfile(os.path.join(self.out, self.st_combo.currentData()))
 
     def closeEvent(self, e):
         if self.proc is not None:

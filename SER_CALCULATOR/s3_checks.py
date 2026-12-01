@@ -2,6 +2,7 @@
 """S3 checks -- PO + edges against the method of moments (Bempp-cl, EFIE, RWG / SNC), at the band centres.
 
   0. the method of moments itself against the Mie series (PEC sphere, ka ~ 1.5): normalisation sigma = 4 pi |F|^2
+  (shapes written in the convention of 30 Nov 2026 -- nose +Y, el 90 +X, az 90 +Z -- and turned onto the current OBJ frame by ser.frame.from_legacy: the aspects, hence the closed forms, are unchanged)
   1. square PEC plate (side checks.s3_mom_plates per band, normal +Y = the nose), cut from the normal (az 0) to
      edge-on (az 90, toward +Z) in the plane normal to two of its edges, HH and VV: gap of PO (S2 engine) and of
      PO + edges (S3 engine) to the method of moments; criteria checks.s3_tol_specular_db within the specular lobe
@@ -124,6 +125,7 @@ def main():
         U, Hs, Vs = (x.reshape(-1, 3) for x in F.obj_vectors(B, ang, np.zeros_like(ang)))
         pr.step(f"{band}: method of moments, plate {a} m at {f / 1e9:.3f} GHz")
         Vm, Tm = plate_mesh(a, float(P.get("checks.s3_mom_mesh_lambda")) * lam)
+        Vm = F.from_legacy(B, Vm)
         t0 = time.perf_counter()
         cache = os.path.join(out_dir, f"mom_cache_{band}.npz")
         key = np.array([a, f, float(P.get("checks.s3_mom_mesh_lambda"))] + list(ang))
@@ -136,6 +138,7 @@ def main():
         tm = time.perf_counter() - t0
         pr.step(f"{band}: PO and PO + edges")
         Vp, Tp = plate_mesh(a, a)                                  # two triangles: PO is exact on a flat plate
+        Vp = F.from_legacy(B, Vp)
         lo, hi = Vp.min(0), Vp.max(0)
         corners = np.array([[x, y, z] for x in (lo[0], hi[0]) for y in (lo[1], hi[1]) for z in (lo[2], hi[2])])
         d = po.ray_spacing(P, band)

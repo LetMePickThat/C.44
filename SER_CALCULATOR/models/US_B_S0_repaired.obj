@@ -1,4 +1,4 @@
-# US_B_S0_repaired.obj -- repaired by SER_CALCULATOR 0.7.0 step S0, 2026-12-01 00:04
+# US_B_S0_repaired.obj -- repaired by SER_CALCULATOR 0.7.0 step S0, 2026-12-01 09:24
 # source: US_B.obj (unchanged); frame of the source (Y-up, nose +Y), 1 unit = 1 m
 # triangulated, welded at 1e-05 m, collapsed / degenerate / duplicate triangles removed,
 # back-to-back pairs merged into one two-sided triangle (790), winding consistent and outward per component

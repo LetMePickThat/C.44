@@ -1,15 +1,15 @@
 # S2 -- US: shooting and bouncing rays, physical optics at every hit, up to 3 bounces
 
-SER_CALCULATOR 0.7.0; 2026-12-01 00:02; mesh `out/S0/US_mesh.npz` (286614 triangles); frame (x_s, y_s, z_s) = (+Y, +Z, +X) of the OBJ, H = e_az, V = e_el; symmetries used: mirror x -> -x (YZ plane); GPU (NVIDIA Warp).
+SER_CALCULATOR 0.7.0; 2026-12-01 09:22; mesh `out/S0/US_mesh.npz` (286614 triangles); frame (x_s, y_s, z_s) = (+Y, +Z, +X) of the OBJ, H = e_az, V = e_el; symmetries used: mirror x -> -x (YZ plane); GPU (NVIDIA Warp).
 
-Directions: 70185, of which 34785 computed; total 2.5 min.
+Directions: 70185, of which 34785 computed; total 3.4 min.
 
 ## Computation
 
 | Band | Frequencies (GHz) | Ray spacing (mm) | Rays per direction (mean) | Contributing hits per direction, by bounce (mean) | Time (min) |
 |---|---|---|---|---|---|
-| S | 2.600–2.930 (11) | 5.12 | 5.84e+04 | 1.6e+04 / 2.62e+03 / 1.12e+03 | 0.49 |
-| Ku | 13.500–14.500 (11) | 2.07 | 3.57e+05 | 9.82e+04 / 1.61e+04 / 6.84e+03 | 1.68 |
+| S | 2.600–2.930 (11) | 5.12 | 5.84e+04 | 1.6e+04 / 2.62e+03 / 1.12e+03 | 0.69 |
+| Ku | 13.500–14.500 (11) | 2.07 | 3.57e+05 | 9.82e+04 / 1.61e+04 / 6.84e+03 | 2.31 |
 
 ## Share of the bounce orders (power averaged over the sphere, solid angle, all frequencies, HH + VV + HV + VH)
 

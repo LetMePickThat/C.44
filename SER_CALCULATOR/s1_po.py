@@ -2,7 +2,7 @@
 """S1 -- physical optics of the first bounce with exact shadowing, every direction of the grid, both radar bands.
 
 Input: <tool.out_dir>/S0/<model>_mesh.npz (repaired mesh, symmetries usable). Directions: the regular az / el grid and
-the fine cone around the nose (ser.frame, convention of 30 November 2026); poles and symmetric directions computed
+the fine cone around the nose (ser.frame, ship frame since 1 December 2026); poles and symmetric directions computed
 once (ser.po.unique_directions). Bands read from the radar file, frequencies.n_points_per_band points each.
 
 Outputs in <tool.out_dir>/S1/: <model>_S1.npz (scattering matrix [[HH, HV], [VH, VV]] per direction and frequency,
@@ -28,7 +28,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ser import __version__, frame as F, mesh as M, po      # noqa: E402
 from ser.params import load                                 # noqa: E402
 from ser.progress import Progress                           # noqa: E402
-from ser.units import label as rcs_label                    # noqa: E402
+from ser.units import label as rcs_label, ticks as rcs_ticks  # noqa: E402
 
 TASKS_PER_WORKER = 10
 
@@ -46,8 +46,8 @@ def prepare(P, name: str):
     lo, hi = Vc.min(0), Vc.max(0)
     corners = np.array([[x, y, w] for x in (lo[0], hi[0]) for y in (lo[1], hi[1]) for w in (lo[2], hi[2])])
     syms = [str(s) for s in z["symmetries_used"]] if bool(P.get("angles.use_symmetry")) else []
-    mats = [M.SYMMETRY_CANDIDATES[s] for s in syms]
     B = F.basis(P)
+    mats = [M.symmetry_obj(s, B) for s in syms]
     G = F.grids(P)
     AZ, EL = np.meshgrid(G["az"], G["el"])
     vm = [x.reshape(-1, 3) for x in F.obj_vectors(B, AZ, EL)]
@@ -149,6 +149,20 @@ def sigma_dbsm(S: np.ndarray) -> np.ndarray:
     return 10 * np.log10(np.maximum(4 * np.pi * np.abs(S) ** 2, 1e-30))
 
 
+MAP_FIGSIZE_IN = (16.0, 8.4)                       # az / el maps; the RCS bubbles take the same height and text scale
+
+
+def view_cmap(P):
+    """matplotlib colormap of view.colormap, the same scale as the RCS bubbles (user, 1 Dec 2026)."""
+    import matplotlib
+    from matplotlib.colors import ListedColormap, hsv_to_rgb
+    name = P.get("view.colormap")
+    if name == "hsv_blue_red":                     # the bubble's former VTK hue ramp, blue (0.667) -> red (0)
+        h = np.linspace(0.667, 0.0, 256)
+        return ListedColormap(hsv_to_rgb(np.stack([h, np.ones_like(h), np.ones_like(h)], -1)))
+    return matplotlib.colormaps[name]
+
+
 def maps(P, name: str, out_dir: str, G, res, stage: str = "S1", label: str = "PO first bounce",
          pols=("HH", "VV")) -> list:
     import matplotlib
@@ -160,12 +174,14 @@ def maps(P, name: str, out_dir: str, G, res, stage: str = "S1", label: str = "PO
         ic = len(f) // 2
         for pol in pols:
             i, j = "HV".index(pol[0]), "HV".index(pol[1])
-            fig, ax = plt.subplots(figsize=(16, 8.4), dpi=int(P.get("view.map_dpi")))
-            im = ax.imshow(sigma_dbsm(Sm[:, :, ic, i, j]), origin="lower", aspect="auto", cmap="jet", vmin=lo, vmax=hi,
+            fig, ax = plt.subplots(figsize=MAP_FIGSIZE_IN, dpi=int(P.get("view.map_dpi")))
+            db = sigma_dbsm(Sm[:, :, ic, i, j])
+            im = ax.imshow(db, origin="lower", aspect="auto", cmap=view_cmap(P), vmin=lo, vmax=hi,
                            interpolation="nearest",
                            extent=(G["az"][0] - 0.5, G["az"][-1] + 0.5, G["el"][0] - 0.5, G["el"][-1] + 0.5))
-            ax.set_xlabel("azimuth (deg), from the nose (+Y OBJ) toward +Z OBJ")
-            ax.set_ylabel("elevation (deg), toward +X OBJ")
+            an = F.axis_names(P)
+            ax.set_xlabel(f"azimuth (deg), from the nose ({an['nose']}) toward {an['az90']} (ship frame)")
+            ax.set_ylabel(f"elevation (deg), toward {an['el90']}")
             ax.set_xticks(range(0, 361, 30))
             ax.set_yticks(range(-90, 91, 30))
             ax.set_xticks(range(0, 361, 10), minor=True)
@@ -173,12 +189,15 @@ def maps(P, name: str, out_dir: str, G, res, stage: str = "S1", label: str = "PO
             ax.grid(True, which="major", color="white", lw=0.4, alpha=0.5)
             ax.set_title(f"{name}, {stage} ({label}), {pol}, {f[ic] / 1e9:.3f} GHz")
             cb = fig.colorbar(im, ax=ax, label="RCS in dBsm (m² equivalent)")
-            ticks = np.arange(np.ceil(lo / 10) * 10, hi + 1e-9, 10.0)
+            ticks = rcs_ticks(P)
             cb.set_ticks(ticks)
             cb.set_ticklabels([rcs_label(float(t), "\n") for t in ticks])
             fig.tight_layout()
             fn = f"{name}_{stage}_{band}_{pol}.png"
-            fig.savefig(os.path.join(out_dir, fn))
+            from s1_view import replace_file           # an image viewer may hold the old picture open
+            tmp = os.path.join(out_dir, fn[:-4] + ".tmp.png")
+            fig.savefig(tmp)
+            replace_file(tmp, os.path.join(out_dir, fn))
             plt.close(fig)
             files.append(fn)
     return files
@@ -247,7 +266,7 @@ def run_model(P, name: str, pr: Progress, out_dir: str, m, bands) -> None:
     w = np.cos(np.radians(G["el"]))[:, None] * np.ones(len(G["az"]))[None, :]
     r = [f"# S1 -- {name}: physical optics, first bounce, exact shadowing", "",
          f"SER_CALCULATOR {__version__}; {time.strftime('%Y-%m-%d %H:%M')}; mesh `out/S0/{name}_mesh.npz` "
-         f"({len(m['T'])} triangles); frame (x_s, y_s, z_s) = (+Y, +Z, +X) of the OBJ; symmetries used: "
+         f"({len(m['T'])} triangles); frame {F.frame_text(P)}; symmetries used: "
          f"{', '.join(m['syms']) or 'none'}.", "",
          f"Directions: grid {m['shape'][0]} el × {m['shape'][1]} az + {len(G['cone_az'])} in the fine cone = "
          f"{len(m['U'])}, of which {len(m['first'])} distinct computed; {eng.label}; total "
