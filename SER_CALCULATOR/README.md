@@ -7,7 +7,9 @@ comes later, probably as a simplified el / az table of the useful RCS values.
 
 ## Use
 
-- Window: `RCS Calculator.exe` at the root of the repository (models, computation, results, engine checks).
+- Window: `RCS Calculator.exe` at the root of the repository (models, computation, results, engine checks); it starts
+  `RCS Calculator.bat` of this folder. Every file of the tool is in this folder: launcher (`tools/gen_launcher.py`,
+  `tools/launcher.cs`), icon (`tools/gen_icon.py` -> `assets/icons/`), working notes (`Documentation/Working_notes/`).
 - Command line, from this folder: `python run_all.py [model ...] [--plan] [--force] [--images] [--until S0|S1|S2|S3]`
   recomputes only the stale stages (stamps: sha256 of the OBJ and of the parameter values each stage depends on) and
   redraws the images.

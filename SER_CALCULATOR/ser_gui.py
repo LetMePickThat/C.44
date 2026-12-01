@@ -5,7 +5,7 @@ Models: the list models.names of ser_params.toml (only that line is ever rewritt
 models.dir, the state of every stage read from its stamp (ser.stamp): up to date, out of date, missing. Computation:
 run_all.py in a separate process (out-of-date stages / selected models forced / images only), progress read from its
 step counter, Stop ends the process tree. Results: the images the stages wrote, the reports, the interactive 3D view.
-Checks: the engine checks s1 / s2 / s3_checks.py. Other parameters: ser_params.toml opened in the system editor.
+Preview: the selected model in 3D, beside the list (ser_preview). Checks: the engine checks s1 / s2 / s3_checks.py. Other parameters: ser_params.toml opened in the system editor.
 
   python ser_gui.py          (or the "RCS Calculator" launcher at the root of the repository)
 """
@@ -36,7 +36,7 @@ from ser.params import load                                               # noqa
 STAGES = [("S0", "S0/{m}_mesh.npz"), ("S1", "S1/{m}_S1.npz"), ("S2", "S2/{m}_S2.npz"), ("S3", "S3/{m}_S3.npz")]
 CHECKS = [(f"{stage_name(s)} engine", f"{s.lower()}_checks.py", f"{s}/checks.md") for s in ("S1", "S2", "S3")]
 VIEWS = ("front", "side", "top", "three-quarter")
-ICON = os.path.join(os.path.dirname(HERE), "app", "assets", "icons", "rcs_calculator.png")
+ICON = os.path.join(HERE, "assets", "icons", "rcs_calculator.png")
 NAMES_RE = re.compile(r'^(names\s*=\s*\{\s*value\s*=\s*)\[[^\]]*\]', re.M)
 
 
@@ -141,7 +141,17 @@ class Main(QMainWindow):
         self.table.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.table.setSizeAdjustPolicy(QAbstractScrollArea.AdjustToContents)
         self.table.itemSelectionChanged.connect(self.on_select)
-        gl.addWidget(self.table)
+        # the table and, on its right, the interactive 3D preview of the selected model, a handle between them sets
+        # the width (user, 1 Dec 2026; ser_preview)
+        from ser_preview import Preview
+        self.preview = Preview(frame_like=self.table)
+        hs = QSplitter(Qt.Horizontal)
+        hs.addWidget(self.table)
+        hs.addWidget(self.preview)
+        hs.setStretchFactor(0, 1)
+        hs.setChildrenCollapsible(False)
+        self.models_split = hs
+        gl.addWidget(hs, 1)
         row = QHBoxLayout()
         for text, fn in (("Add model…", self.add_model), ("Replace OBJ…", self.replace_obj),
                          ("Remove from list", self.remove_model), ("Open models folder", self.open_models),
@@ -311,6 +321,8 @@ class Main(QMainWindow):
             self.b_combo.setCurrentIndex(len(bands) - 1)
             self.b_combo.blockSignals(False)
         self.fit_models()
+        if hasattr(self, "preview"):
+            self.update_preview()
 
     def fit_models(self):
         """Models box at the size of its table (every row shown, no scroll bar): this is its minimum, the handle below
@@ -327,6 +339,14 @@ class Main(QMainWindow):
         if not getattr(self, "_fitted", False) and sum(sizes):  # first layout: exactly the table's size
             self._fitted = True
             self.top_split.setSizes([need, max(sum(sizes) - need, 1)])
+            QTimer.singleShot(0, self.square_preview)          # once the layout is done
+
+    def square_preview(self):
+        """The 3D preview opens square: as wide as the Models box lets it be tall (user, 1 Dec 2026); the handle
+        beside it still changes its width afterwards."""
+        w = sum(self.models_split.sizes())
+        side = max(self.preview.height(), self.preview.minimumWidth())
+        self.models_split.setSizes([max(w - side, 1), side])
 
     def showEvent(self, e):
         super().showEvent(e)
@@ -336,6 +356,12 @@ class Main(QMainWindow):
         sel = self.selected()
         if len(sel) == 1:
             self.m_combo.setCurrentText(sel[0])
+        self.update_preview()
+
+    def update_preview(self):
+        """The 3D preview shows the first selected model (redrawn only when its mesh or the parameters change)."""
+        sel = self.selected()
+        self.preview.show_model(self.P, self.out, sel[0] if sel else None)
 
     def write_names(self, names):
         path = self.P.path
@@ -602,6 +628,7 @@ class Main(QMainWindow):
                 e.ignore()
                 return
             subprocess.run(["taskkill", "/PID", str(int(self.proc.processId())), "/T", "/F"], capture_output=True)
+        self.preview.close_vtk()
         e.accept()
 
 

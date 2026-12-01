@@ -1,6 +1,6 @@
 # S3 -- US_B: edge (fringe) correction added to S2
 
-SER_CALCULATOR 0.7.0; 2026-12-01 09:30; method keller_minus_po; symmetries used: mirror x -> -x (YZ plane); GPU (NVIDIA Warp); total 1.74 min.
+SER_CALCULATOR 0.7.0; 2026-12-01 18:51; method keller_minus_po; symmetries used: mirror el -> -el (plane nose / az 90); GPU (NVIDIA Warp); total 1.21 min.
 
 ## Edges
 
@@ -8,18 +8,18 @@ Sharp convex edges (normals >= 30.0 deg apart): 45191 (162.5 m); open-sheet edge
 
 | Band | Piece length max (mm) | Pieces | Visible pieces per direction (mean) | Time (s) | Double diffraction: pairs | pairs used per direction (mean) | time (s) |
 |---|---|---|---|---|---|---|---|
-| S | 204.6 | 50186 | 5317 | 17.4 | 1226552 | 1615 | 13.3 |
-| Ku | 41.4 | 51457 | 5678 | 17.6 | 2070764 | 51638 | 35.9 |
+| S | 204.6 | 50186 | 5317 | 11.3 | 1226552 | 1616 | 8.5 |
+| Ku | 41.4 | 51457 | 5678 | 11.4 | 2070764 | 51642 | 23.7 |
 
 ## RCS at the band centre, S2 vs S3 (dBsm; median = solid-angle weighted; edges alone = their own RCS)
 
 | Band | Pol | Median S2 | Median S3 | 5 % quantile S2 | 5 % quantile S3 | Min S2 | Min S3 | Max S3 | Median edges alone | Median double diffraction alone |
 |---|---|---|---|---|---|---|---|---|---|---|
-| S | HH | -9.0 | -8.3 | -21.4 | -20.4 | -53.5 | -52.9 | 19.7 | -16.6 | -46.7 |
-| S | VV | -9.3 | -8.2 | -21.4 | -20.5 | -54.9 | -56.4 | 19.9 | -16.4 | -43.6 |
-| S | HV | -22.1 | -19.3 | -35.6 | -33.3 | -77.3 | -63.3 | -0.8 | -22.6 | -47.8 |
-| Ku | HH | -7.5 | -7.4 | -19.3 | -19.2 | -54.5 | -55.6 | 28.7 | -27.3 | -48.1 |
-| Ku | VV | -7.6 | -7.5 | -19.4 | -19.2 | -58.3 | -71.5 | 28.7 | -26.7 | -47.6 |
-| Ku | HV | -18.3 | -18.1 | -31.3 | -31.2 | -78.2 | -65.3 | 0.4 | -31.9 | -53.2 |
+| S | HH | -9.0 | -8.3 | -21.3 | -20.4 | -56.5 | -54.2 | 19.7 | -16.6 | -46.7 |
+| S | VV | -9.2 | -8.2 | -21.5 | -20.5 | -54.1 | -57.8 | 19.9 | -16.4 | -43.6 |
+| S | HV | -22.0 | -19.3 | -35.5 | -33.3 | -71.1 | -68.7 | -0.8 | -22.6 | -47.8 |
+| Ku | HH | -7.5 | -7.4 | -19.4 | -19.2 | -50.8 | -43.9 | 28.7 | -27.3 | -48.1 |
+| Ku | VV | -7.6 | -7.5 | -19.5 | -19.2 | -62.6 | -62.5 | 28.7 | -26.7 | -47.6 |
+| Ku | HV | -18.2 | -18.1 | -31.1 | -31.1 | -70.5 | -67.4 | 0.3 | -31.9 | -53.2 |
 
 Maps: `US_B_S3_S_HH.png`, `US_B_S3_S_VV.png`, `US_B_S3_S_HV.png`, `US_B_S3_Ku_HH.png`, `US_B_S3_Ku_VV.png`, `US_B_S3_Ku_HV.png`.

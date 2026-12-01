@@ -1,0 +1,194 @@
+"""SER_PREVIEW -- interactive 3D preview of the model selected in the Models list of the RCS Calculator window
+(user, 1 Dec 2026).
+
+The corrected mesh (out/S0/<model>_mesh.npz, the one every computation uses), or the source OBJ of models.dir while S0
+has not run; drawn as the 3D view draws it (s1_view): grey shaded model (view.model_rgb), sharp edges and open
+boundaries as lines (view.model_edges, view.model_edge_rgb, physics.sharp_edge_deg), parallel projection, seen from
+the three-quarter view (az 45, el 30), no axes triad (user, 1 Dec 2026). Mouse (ser.arcball): rotate (left; roll on the
+rim of the view), pan (middle), zoom (wheel).
+"""
+from __future__ import annotations
+
+import os
+
+import numpy as np
+import vtk
+from PyQt5.QtWidgets import QFrame, QVBoxLayout
+from vtk.util.numpy_support import numpy_to_vtk, numpy_to_vtkIdTypeArray
+from vtkmodules.qt.QVTKRenderWindowInteractor import QVTKRenderWindowInteractor
+
+from ser import frame as F
+
+MIN_PX = 260                     # minimum width and height of the 3D view
+FIT_MARGIN = 1.08                # the model fills the view up to this margin
+
+
+def _polydata(V: np.ndarray, T: np.ndarray) -> vtk.vtkPolyData:
+    pd = vtk.vtkPolyData()
+    p = vtk.vtkPoints()
+    p.SetData(numpy_to_vtk(np.ascontiguousarray(V, np.float64), deep=True))
+    pd.SetPoints(p)
+    ca = vtk.vtkCellArray()
+    cells = np.hstack([np.full((len(T), 1), 3), T]).astype(np.int64).ravel()
+    ca.SetCells(len(T), numpy_to_vtkIdTypeArray(cells, deep=True))
+    pd.SetPolys(ca)
+    return pd
+
+
+def load_model(P, out: str, name: str):
+    """The polydata of the model (corrected mesh, else source OBJ), None if neither exists."""
+    mesh = os.path.join(out, "S0", f"{name}_mesh.npz")
+    if os.path.exists(mesh):
+        with np.load(mesh) as z:
+            V, T = z["V"], z["T"]
+        return _polydata(V, T)
+    obj = os.path.join(P.path_of("models.dir"), f"{name}.obj")
+    if not os.path.exists(obj):
+        return None
+    r = vtk.vtkOBJReader()
+    r.SetFileName(obj)
+    r.Update()
+    tf = vtk.vtkTransform()
+    tf.Scale(*[float(P.get("models.unit_m"))] * 3)
+    tp = vtk.vtkTransformPolyDataFilter()
+    tp.SetInputConnection(r.GetOutputPort())
+    tp.SetTransform(tf)
+    tp.Update()
+    pd = vtk.vtkPolyData()
+    pd.DeepCopy(tp.GetOutput())
+    return pd
+
+
+class Preview(QFrame):
+    """The 3D view in a frame drawn as the one of frame_like (the Models table: same shape, shadow and line widths,
+    hence the same thickness and colour, user 1 Dec 2026). No caption: the model's name and size are in the table."""
+    def __init__(self, parent=None, frame_like: QFrame | None = None):
+        super().__init__(parent)
+        if frame_like is not None:
+            self.setFrameShape(frame_like.frameShape())
+            self.setFrameShadow(frame_like.frameShadow())
+            self.setLineWidth(frame_like.lineWidth())
+            self.setMidLineWidth(frame_like.midLineWidth())
+        lay = QVBoxLayout(self)
+        fw = self.frameWidth()
+        lay.setContentsMargins(fw, fw, fw, fw)                         # the view inside the frame, not over it
+        self.vtk = QVTKRenderWindowInteractor(self)
+        self.vtk.setMinimumSize(MIN_PX, MIN_PX)
+        lay.addWidget(self.vtk, 1)
+        self.ren = vtk.vtkRenderer()
+        self.ren.SetBackground(1, 1, 1)
+        win = self.vtk.GetRenderWindow()
+        win.AddRenderer(self.ren)
+        self.iren = win.GetInteractor()
+        from ser.arcball import make_style
+        self.pivot = np.zeros(3)                         # the model's centre: the point the view turns about
+        self.style = make_style(pivot=lambda: self.pivot)    # the arcball of the 3D window (kept referenced)
+        self.iren.SetInteractorStyle(self.style)
+        self.cam = self.ren.GetActiveCamera()
+        self.cam.ParallelProjectionOn()
+        self.actors = []
+        self.key = None
+        self.pts = None                  # the model's points (fit)
+        self.moved = False               # the user rotated / zoomed: no more automatic fit on resize
+        self.iren.AddObserver("StartInteractionEvent", lambda *_: setattr(self, "moved", True))
+        self.iren.AddObserver("MouseWheelForwardEvent", lambda *_: setattr(self, "moved", True), 1.0)
+        self.iren.AddObserver("MouseWheelBackwardEvent", lambda *_: setattr(self, "moved", True), 1.0)
+        self.vtk.Initialize()
+
+    def show_model(self, P, out: str, name: str | None) -> None:
+        """Draw this model (nothing if None); redrawn only if its mesh file or the parameters changed."""
+        files = [os.path.join(out, "S0", f"{name}_mesh.npz"), os.path.join(P.path_of("models.dir"), f"{name}.obj")] \
+            if name else []
+        key = (name, P.path, os.path.getmtime(P.path)) + tuple(os.path.getmtime(f) if os.path.exists(f) else 0
+                                                              for f in files)
+        if key == self.key:
+            return
+        self.key = key
+        for a in self.actors:
+            self.ren.RemoveActor(a)
+        self.actors = []
+        self.pts = None
+        if not name:
+            self.vtk.GetRenderWindow().Render()
+            return
+        pd = load_model(P, out, name)
+        if pd is None:
+            self.vtk.GetRenderWindow().Render()
+            return
+        m = vtk.vtkPolyDataMapper()
+        m.SetInputData(pd)
+        m.ScalarVisibilityOff()
+        a = vtk.vtkActor()
+        a.SetMapper(m)
+        pr = a.GetProperty()
+        pr.SetColor(*[float(c) for c in P.get("view.model_rgb")])      # as the 3D view (s1_view.build)
+        pr.SetAmbient(0.25)
+        pr.SetDiffuse(0.75)
+        pr.SetSpecular(0.35)
+        pr.SetSpecularPower(25)
+        self.actors.append(a)
+        if P.get("view.model_edges"):
+            fe = vtk.vtkFeatureEdges()
+            fe.SetInputData(pd)
+            fe.SetFeatureAngle(float(P.get("physics.sharp_edge_deg")))
+            fe.BoundaryEdgesOn()
+            fe.FeatureEdgesOn()
+            fe.NonManifoldEdgesOff()
+            fe.ManifoldEdgesOff()
+            fe.ColoringOff()
+            em = vtk.vtkPolyDataMapper()
+            em.SetInputConnection(fe.GetOutputPort())
+            em.ScalarVisibilityOff()
+            m.SetResolveCoincidentTopologyToPolygonOffset()             # the lines drawn over the faces
+            ea = vtk.vtkActor()
+            ea.SetMapper(em)
+            ea.GetProperty().SetColor(*[float(c) for c in P.get("view.model_edge_rgb")])
+            ea.GetProperty().LightingOff()
+            ea.GetProperty().SetLineWidth(1.0)
+            self.actors.append(ea)
+        for x in self.actors:
+            self.ren.AddActor(x)
+        u, _, v = F.obj_vectors(F.basis(P), 45.0, 30.0)                  # the three-quarter view of s1_view
+        b = np.array(pd.GetBounds()).reshape(3, 2)
+        c = b.mean(1)
+        size = float(np.linalg.norm(b[:, 1] - b[:, 0])) or 1.0
+        self.cam.SetFocalPoint(*c)
+        self.cam.SetPosition(*(c + 4.0 * size * np.asarray(u, float)))
+        self.cam.SetViewUp(*np.asarray(v, float))
+        self.ren.ResetCamera()
+        from vtk.util.numpy_support import vtk_to_numpy
+        self.pts = vtk_to_numpy(pd.GetPoints().GetData()).astype(np.float64)
+        self.pivot = c                                   # the centre of the model's box
+        self.moved = False
+        self.fit()
+
+    def fit(self) -> None:
+        """Zoom on the model: its projected outline fills the view up to FIT_MARGIN, in the current direction
+        (user, 1 Dec 2026: the bounding sphere of ResetCamera left the elongated models small)."""
+        if self.pts is None or not len(self.pts):
+            return
+        w, h = max(self.vtk.width(), 1), max(self.vtk.height(), 1)
+        fp, pos = np.array(self.cam.GetFocalPoint()), np.array(self.cam.GetPosition())
+        fwd = (fp - pos) / (np.linalg.norm(fp - pos) or 1.0)
+        up = np.array(self.cam.GetViewUp(), float)
+        up -= (up @ fwd) * fwd
+        up /= np.linalg.norm(up) or 1.0
+        right = np.cross(fwd, up)
+        x, y = self.pts @ right, self.pts @ up
+        cx, cy = 0.5 * (x.min() + x.max()), 0.5 * (y.min() + y.max())
+        c = fp - (fp @ right) * right - (fp @ up) * up + cx * right + cy * up    # centre of the outline, same depth
+        self.cam.SetFocalPoint(*c)
+        self.cam.SetPosition(*(c - np.linalg.norm(fp - pos) * fwd))
+        half = max(0.5 * (y.max() - y.min()), 0.5 * (x.max() - x.min()) * h / w)
+        self.cam.SetParallelScale(half * FIT_MARGIN or 1.0)
+        self.ren.ResetCameraClippingRange()
+        self.vtk.GetRenderWindow().Render()
+
+    def resizeEvent(self, e) -> None:
+        """While the user has not moved the view, the model keeps filling it."""
+        super().resizeEvent(e)
+        if not self.moved:
+            self.fit()
+
+    def close_vtk(self) -> None:
+        self.vtk.Finalize()

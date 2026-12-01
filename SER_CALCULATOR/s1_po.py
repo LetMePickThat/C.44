@@ -168,6 +168,8 @@ def maps(P, name: str, out_dir: str, G, res, stage: str = "S1", label: str = "PO
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
+    from ser.fonts import use_in_matplotlib
+    use_in_matplotlib(P)                           # the single font of the products (view.font)
     files = []
     lo, hi = float(P.get("view.floor_dbsm")), float(P.get("view.top_dbsm"))
     for band, (f, Sm, _) in res.items():

@@ -1,9 +1,9 @@
 @echo off
-rem RCS Calculator -- started by the .exe of the same name in the folder above, or double-click this file.
-rem Opens the window of the RCS tool (..\SER_CALCULATOR\ser_gui.py): models, computation, results, checks.
+rem RCS Calculator -- started by the .exe of the same name at the root of the repository, or double-click this file.
+rem Opens the window of the RCS tool (ser_gui.py, in this folder): models, computation, results, checks.
 rem Missing Python packages: the user is told and asked; only on yes, the installation by pip.
 setlocal
-cd /d "%~dp0..\SER_CALCULATOR"
+cd /d "%~dp0"
 set "TITLE=RCS Calculator"
 
 rem 1. A working Python 3 (python on PATH or Microsoft Store first, else the py launcher of python.org installs).

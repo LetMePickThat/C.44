@@ -9,7 +9,7 @@
 - [Global scenario simulator](global-scenario-simulator.md) — future scenario sim feeds the radar sim object positions in the ship frame; radar never computes where bodies are
 - [Mission params later](mission-params-later.md) — RR targets and standard mission values are set in the operator's mission prep (Pmiss), not while building the tool
 - [Ask before tests](ask-before-tests.md) — ask before ANY test; full battery at most once a day or every 2 days on the user's call; model work first
-- [Next-session reminders](next-session-reminders.md) — SAY AT SESSION START: 1 Dec 2026 later = SER image layout (legends, circles, titles); 5.7 CLOSED 29 Nov 2026, RF model frozen V6.53.2 (7fcd263); next 5.6 framing; 14 Nov A3a/A3c work on branch v2-thermal-couplings (V2, not merged)
+- [Next-session reminders](next-session-reminders.md) — SAY AT SESSION START: 1 Dec 2026 SER image layout DONE; 5.7 CLOSED 29 Nov 2026, RF model frozen V6.53.2 (7fcd263); next 5.6 framing; 14 Nov A3a/A3c work on branch v2-thermal-couplings (V2, not merged)
 - [Live architecture](live-architecture.md) — scenario editing as merged 8 Nov 2026 (aa86f67, rollback tag avant-RS-2026-11-08): approximate live preview + real computation on demand; the planned computation front (L4-L7) was dropped, L1-L3 exist (L2-L3 unused by the UI)
 - [VTK rendering checks](vtk-rendering-checks.md) — real window needed for pixel captures; OIT bypasses MSAA on translucent lines
 - [No embedded target](no-embedded-target.md) — fictional ship, never built: no on-board / certification target; perf only for the tool and the sim
@@ -17,5 +17,4 @@
 - [Just-need allocation](just-need-allocation.md) — new_targets_per_rr / n_targets = peak to absorb, never reserved; P5 then P4 shed, never P1; coded V6.44.0 12 Nov 2026, tested in the N3s since
 - [Estimate vs exact](estimate-vs-exact.md) — DONE 12 Nov 2026: exact vs estimate on MOONTEST_VELOCITY t=0 (V6.45.0: -12/+6 % per face); memory bandwidth 50 -> 200 TB/s 13 Nov
 - [Step counter in runs](step-counter-in-runs.md) — every test / headless run shows step n, elapsed, stage live and in a progress file; long runs on the main PC
-- [SER calculator](ser-calculator.md) — RCS tool: S0-S3 done (GPU), pushed d7d3ac3 (GUI + new rendering); role fulfilled (user 1 Dec 2026), S4 class proposal dropped, truth-table integration later as an el/az table
-- [SER probable values](ser-probable-values.md) — RCS calculator: propose probable mid-range values, not the optimistic end (user 30 Nov 2026)
+- RCS Calculator (SER_CALCULATOR): its notes are in SER_CALCULATOR/Documentation/Working_notes (own INDEX.md; user 1 Dec 2026: the RCS tool kept apart from the radar app)

@@ -1,15 +1,15 @@
 # S2 -- US_B: shooting and bouncing rays, physical optics at every hit, up to 3 bounces
 
-SER_CALCULATOR 0.7.0; 2026-12-01 09:28; mesh `out/S0/US_B_mesh.npz` (531906 triangles); frame (x_s, y_s, z_s) = (+Y, +Z, +X) of the OBJ, H = e_az, V = e_el; symmetries used: mirror x -> -x (YZ plane); GPU (NVIDIA Warp).
+SER_CALCULATOR 0.7.0; 2026-12-01 18:50; mesh `out/S0/US_B_mesh.npz` (531906 triangles); frame (x_s, y_s, z_s) = (+Z, +X, +Y) of the OBJ (ship frame), H = e_az, V = e_el; symmetries used: mirror el -> -el (plane nose / az 90); GPU (NVIDIA Warp).
 
-Directions: 70185, of which 34785 computed; total 3.5 min.
+Directions: 70185, of which 34785 computed; total 2.2 min.
 
 ## Computation
 
 | Band | Frequencies (GHz) | Ray spacing (mm) | Rays per direction (mean) | Contributing hits per direction, by bounce (mean) | Time (min) |
 |---|---|---|---|---|---|
-| S | 2.600–2.930 (11) | 5.12 | 4.51e+04 | 2.58e+04 / 2.65e+03 / 1.13e+03 | 0.62 |
-| Ku | 13.500–14.500 (11) | 2.07 | 2.76e+05 | 1.58e+05 / 1.63e+04 / 6.94e+03 | 2.45 |
+| S | 2.600–2.930 (11) | 5.12 | 4.4e+04 | 2.58e+04 / 2.66e+03 / 1.13e+03 | 0.42 |
+| Ku | 13.500–14.500 (11) | 2.07 | 2.69e+05 | 1.58e+05 / 1.63e+04 / 6.94e+03 | 1.44 |
 
 ## Share of the bounce orders (power averaged over the sphere, solid angle, all frequencies, HH + VV + HV + VH)
 
@@ -22,18 +22,18 @@ Directions: 70185, of which 34785 computed; total 3.5 min.
 
 | Band | f (GHz) | Pol | Nose (az 0, el 0) | Max (az, el) | Median | Median S1 part (bounce 1) |
 |---|---|---|---|---|---|---|
-| S | 2.765 | HH | -3.9 | 19.8 (13°, -89°) | -9.0 | -10.3 |
-| S | 2.765 | VV | -3.7 | 20.0 (90°, 0°) | -9.3 | -10.3 |
-| S | 2.765 | HV | -38.9 | -4.2 (317°, -88°) | -22.1 | -176.2 |
-| Ku | 14.000 | HH | 8.3 | 28.4 (97°, -89°) | -7.5 | -10.8 |
+| S | 2.765 | HH | -3.9 | 19.8 (342°, -89°) | -9.0 | -10.3 |
+| S | 2.765 | VV | -3.7 | 20.0 (90°, 0°) | -9.2 | -10.3 |
+| S | 2.765 | HV | -38.9 | -3.9 (305°, -88°) | -22.0 | -176.0 |
+| Ku | 14.000 | HH | 8.3 | 28.4 (98°, -89°) | -7.5 | -10.8 |
 | Ku | 14.000 | VV | 7.9 | 28.7 (97°, -89°) | -7.6 | -10.8 |
-| Ku | 14.000 | HV | -44.4 | 0.5 (17°, -17°) | -18.3 | -178.3 |
+| Ku | 14.000 | HV | -44.4 | 0.4 (343°, -17°) | -18.2 | -178.0 |
 
 ## Reciprocity (monostatic: HV = VH; physics.reciprocity = average)
 
 | Band | raw max |HV - VH| / max |S| (computed directions, before the rule) | after the rule (every direction) |
 |---|---|---|
-| S | 7.15e-02 | 1.78e-16 |
-| Ku | 2.97e-02 | 1.98e-16 |
+| S | 8.56e-02 | 1.81e-16 |
+| Ku | 3.06e-02 | 1.98e-16 |
 
 Maps: `US_B_S2_S_HH.png`, `US_B_S2_S_VV.png`, `US_B_S2_S_HV.png`, `US_B_S2_Ku_HH.png`, `US_B_S2_Ku_VV.png`, `US_B_S2_Ku_HV.png`.

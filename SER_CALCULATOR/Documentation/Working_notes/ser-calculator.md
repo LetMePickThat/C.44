@@ -91,8 +91,10 @@ Today sim/geometry.py _aspect_tables uses the class table as truth. Optional lat
 1 Dec 2026: GUI added (user "tout validé"): SER_CALCULATOR/ser_gui.py (PyQt5: models table with stage states from the
 stamps, add / replace / remove models = only the models.names line rewritten, run_all in a QProcess with progress and
 Stop = taskkill tree, image viewer maps / cuts / bubbles, reports, interactive 3D (s1_view --window-only), engine
-checks); launcher "RCS Calculator.exe" at the repo root (tools/gen_launchers.py, icon app/assets/icons/rcs_calculator.*)
--> app/RCS Calculator.bat (CRLF) -> ..\SER_CALCULATOR; SER_CALCULATOR/requirements.txt. Offscreen smoke test OK;
+checks); launcher "RCS Calculator.exe" at the repo root -> SER_CALCULATOR/RCS Calculator.bat (CRLF);
+SER_CALCULATOR/requirements.txt. 1 Dec 2026 evening (user): every RCSC file moved out of app/ into SER_CALCULATOR
+(launcher built by SER_CALCULATOR/tools/gen_launcher.py from its own launcher.cs, icon drawn by tools/gen_icon.py into
+SER_CALCULATOR/assets/icons/, the frame of the app icons copied; these notes in SER_CALCULATOR/Documentation/Working_notes). Offscreen smoke test OK;
 on-screen check by the user pending. COMMITTED AND PUSHED 54aa251 + c352832 (removal of stray Windows cache files SER_CALCULATOR/%SystemDrive%/... committed by mistake, still in the history of 54aa251; excluded in .git/info/exclude). Before any git add, check git status for stray folders.
 1 Dec 2026 (COMMITTED AND PUSHED d7d3ac3): bubble style of the user's reference picture (RdYlGn_r, opacity 0.45,
 sage-green satellite with dark-green sharp-edge lines on a top layer, soft shading; validated); maps 300 dpi
@@ -100,4 +102,22 @@ sage-green satellite with dark-green sharp-edge lines on a top layer, soft shadi
 reference circles in two fixed planes el 0 (blue) and az 0/180 (red), billboard labels placed per view at the
 screen top-right point of their circle, hidden when their plane is seen edge-on (ring colours status D).
 
-1 Dec 2026 afternoon (NOT committed): whole tool aligned on the SHIP frame of the radar app (user, all recommendations): OBJ axes = ship frame (+Z nose), aspect frame (x_s,y_s,z_s) = (+Z,+X,+Y): nose az 0 / el 0, az +90 = +X (face 0), el +90 = +Y (face 90); symmetries defined about the nose (ser/mesh.py symmetry_obj, aspect-frame names); satellite + CYL_D50_L100 OBJs turned (x,y,z)->(z,x,y) in place; check shapes via ser.frame.from_legacy; prepare_model.py (rotation onto frame.* + flat caps on openings). models.names left out of the stamps. LP_NISO (the app's low-poly ship) is OUT OF SCOPE of the RCS calculator (user 1 Dec 2026): not to be computed. Recompute of all models + engine checks pending (needs the user's OK / permission).
+1 Dec 2026 afternoon (COMMITTED AND PUSHED ca2cf1d): whole tool aligned on the SHIP frame of the radar app (user, all recommendations): OBJ axes = ship frame (+Z nose), aspect frame (x_s,y_s,z_s) = (+Z,+X,+Y): nose az 0 / el 0, az +90 = +X (face 0), el +90 = +Y (face 90); symmetries defined about the nose (ser/mesh.py symmetry_obj, aspect-frame names); satellite + CYL_D50_L100 OBJs turned (x,y,z)->(z,x,y) in place; check shapes via ser.frame.from_legacy; prepare_model.py (rotation onto frame.* + flat caps on openings). models.names left out of the stamps. LP_NISO (the app's low-poly ship) is OUT OF SCOPE of the RCS calculator (user 1 Dec 2026): not to be computed. Recompute of all models + engine checks pending (needs the user's OK / permission).
+
+1 Dec 2026 evening (user, step by step; COMMITTED AND PUSHED with this note): RCSC files segregated into
+SER_CALCULATOR (launcher, icon, notes; see above); new icon (grey satellite in a turbo RCS bubble, frame of the app
+icons). Display: one font for every product (view.font = DejaVu Sans, ser/fonts.py); grey solid model in front of the
+bubble (model_style solid, model_on_top true, rgb 0.60, edges 0.25); GUI 3D preview of the selected model
+(ser_preview.py: corrected mesh else source OBJ, framed like the table, square at opening, zoom on the outline, no
+triad); 3D window: MSAA x8 (view.window_msaa, status D; translucent bubble then by OIT), clipping range from the bubble
+layer (holes through the bubble seen along an axis), colour bar flush right with its own title, top-centre block
+(model, stage, band; frequencies computed in MHz; what is shown), bottom-left keys F (band mean <-> band centre),
+P (projection), X (export), arcball mouse (ser/arcball.py: free rotation, roll on the rim, pivot = model centre even
+after a pan). Bubble: view.frequency = band_mean (mean in m2 over the band; maps and polar cuts stay at the band
+centre); reference dots = mean RCS in a 3 deg cone (view.ref_cone_deg) over the band, solid-angle weighted
+(a single sample had put FR_B 3 dB under FR at az 90: interference dip). Validation: CYL_D25_L100 (the cylinder of
+the MathWorks rcscylinder example, r 0.125 m, h 1 m) computed; validation_cylinder.py draws the MathWorks layout
+(el_MW = 90 - angle from the nose) with a PO closed form (side sinc^2 + end discs): S band and the D50 cylinder within
+0.1-0.6 dB of the closed form at broadside and ends, lobes matched; in Ku the 1 deg grid does not resolve the ~1.2 deg
+side lobes. Still open: VTK's Ctrl+left spin and perspective dolly still use the focal point (offered to bind them to
+the pivot); the 3D-window triad labels can overlap when two axes are aligned on screen.

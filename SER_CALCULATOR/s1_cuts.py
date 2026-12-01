@@ -6,7 +6,7 @@ Planes (ship frame since 1 December 2026, (x_s, y_s, z_s) = (+Z, +X, +Y) of the 
   az0_180   psi in [-90, 90]: az 0, el psi; else az 180, el 180 - psi   (plane nose / el 90, +Z / +Y OBJ)
   az90_270  psi in [-90, 90]: az 90, el psi; else az 270, el 180 - psi  (plane az 90 / el 90, +X / +Y OBJ, across the nose)
 psi = 0 is the nose for el0 and az0_180, and az 90 (+X OBJ, face 0) for az90_270. Radius = RCS in dBsm on
-[view.floor_dbsm, view.top_dbsm] with its m2 equivalent; polarisations cuts.pols at the band centre (view.frequency).
+[view.floor_dbsm, view.top_dbsm] with its m2 equivalent; polarisations cuts.pols at the band centre (always; view.frequency sets the bubble only).
 
 Outputs: <tool.out_dir>/<stage>/<model>_<stage>_cuts_<band>.png.
 
@@ -55,14 +55,15 @@ def main(argv):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
+    from ser.fonts import use_in_matplotlib
     P = load()
+    use_in_matplotlib(P)                           # the single font of the products (view.font)
     stage, argv = take_stage(argv)
     names = argv or list(P.get("models.names"))
     planes = list(P.get("cuts.planes"))
     pols = list(P.get("cuts.pols"))
     lo, hi = float(P.get("view.floor_dbsm")), float(P.get("view.top_dbsm"))
-    if P.get("view.frequency") != "band_centre":
-        raise ValueError(f"{P.path}: view.frequency '{P.get('view.frequency')}' unknown (only 'band_centre')")
+    # the cuts stay at the band centre whatever view.frequency (which sets the RCS bubble only; user, 1 Dec 2026)
     out = os.path.join(P.path_of("tool.out_dir"), stage)
     ticks = rcs_ticks(P)
     for name in names:

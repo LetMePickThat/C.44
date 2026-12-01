@@ -1,6 +1,6 @@
 # S1 -- FR: physical optics, first bounce, exact shadowing
 
-SER_CALCULATOR 0.7.0; 2026-12-01 16:30; mesh `out/S0/FR_mesh.npz` (249734 triangles); frame (x_s, y_s, z_s) = (+Z, +X, +Y) of the OBJ (ship frame); symmetries used: mirror el -> -el (plane nose / az 90), mirror az -> -az (plane nose / el 90), mirror az 90 <-> el 90 (diagonal plane), rotation 180 deg about the nose, rotation 90 deg about the nose.
+SER_CALCULATOR 0.7.0; 2026-12-01 18:40; mesh `out/S0/FR_mesh.npz` (249734 triangles); frame (x_s, y_s, z_s) = (+Z, +X, +Y) of the OBJ (ship frame); symmetries used: mirror el -> -el (plane nose / az 90), mirror az -> -az (plane nose / el 90), mirror az 90 <-> el 90 (diagonal plane), rotation 180 deg about the nose, rotation 90 deg about the nose.
 
 Directions: grid 181 el × 360 az + 5025 in the fine cone = 70185, of which 17244 distinct computed; GPU cuda:0 (NVIDIA Warp), 256 directions per launch; total 0.2 min.
 

@@ -4,7 +4,8 @@
 For every direction (az, el) of the regular grid a point is drawn at distance r from the centre of the model along
 u (ship frame since 1 December 2026: (x_s, y_s, z_s) = (+Z, +X, +Y) of the OBJ, ser.frame), r proportional to sigma_dB - view.floor_dbsm
 (0 below), r = view.radius_at_top model diagonals at view.top_dbsm; colour = sigma (dBsm) on [floor, top]. Quantity
-view.quantity (total = HH + VV + HV + VH), frequency view.frequency (band centre). The model (repaired mesh) is drawn
+view.quantity (total = HH + VV + HV + VH), frequency view.frequency (band_mean: mean in m2 over the
+frequencies of the band; band_centre: its centre point; key F switches them in the window). The model (repaired mesh) is drawn
 inside, in the same frame. Reference circles (view.ring_levels_dbsm) in the three principal planes (el 0, az 0 / 180
 and az 90 / 270), labelled with their RCS: a point of the bubble in such a plane on a circle has that RCS.
 
@@ -26,6 +27,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ser import frame as F                        # noqa: E402
 from ser.units import label as rcs_label, ticks as rcs_ticks  # noqa: E402
 from ser.params import load                       # noqa: E402
+from ser.fonts import set_vtk as set_font         # noqa: E402
 
 VIEWS = {"front": (0.0, 0.0), "side": (90.0, 0.0), "top": (0.0, 90.0), "three-quarter": (45.0, 30.0)}
 
@@ -42,6 +44,7 @@ def quantity_dbsm(P, S: np.ndarray) -> np.ndarray:
     return 10 * np.log10(np.maximum(s, 1e-30))
 
 
+FREQ_MODES = ("band_mean", "band_centre")      # view.frequency: what the bubble shows (user, 1 Dec 2026)
 STAGES = {"S1": "PO first bounce", "S2": "PO-SBR, up to 3 bounces", "S3": "PO-SBR + edges"}
 
 
@@ -62,11 +65,17 @@ def build(P, name: str, band: str, stage: str = "S1"):
     out = P.path_of("tool.out_dir")
     z = np.load(os.path.join(out, stage, f"{name}_{stage}.npz"))
     m = np.load(os.path.join(out, "S0", f"{name}_mesh.npz"))
-    if P.get("view.frequency") != "band_centre":
-        raise ValueError(f"{P.path}: view.frequency '{P.get('view.frequency')}' unknown (only 'band_centre')")
+    mode = P.get("view.frequency")
+    if mode not in FREQ_MODES:
+        raise ValueError(f"{P.path}: view.frequency '{mode}' unknown ({', '.join(FREQ_MODES)})")
     f = z[f"f_{band}_hz"]
     ic = len(f) // 2
-    db = quantity_dbsm(P, z[f"S_{band}"][:, :, ic])                     # (n_el, n_az)
+    # the two fields the bubble can show (user, 1 Dec 2026): the mean over every frequency of the band (in m2, the
+    # expected RCS, interference dips smoothed) and the band centre alone; key F switches them in the window
+    lin_f = 10.0 ** (quantity_dbsm(P, z[f"S_{band}"]) / 10.0)          # (n_el, n_az, n_f), m2
+    dbs = {"band_mean": 10.0 * np.log10(np.maximum(lin_f.mean(axis=-1), 1e-30)),
+           "band_centre": quantity_dbsm(P, z[f"S_{band}"][:, :, ic])}
+    db = dbs[mode]                                                       # (n_el, n_az)
     lo, hi = float(P.get("view.floor_dbsm")), float(P.get("view.top_dbsm"))
     V = m["V"]
     diag = float(np.linalg.norm(V.max(0) - V.min(0)))
@@ -144,7 +153,20 @@ def build(P, name: str, band: str, stage: str = "S1"):
         edge_actors.append(ea)
     bar = vtk.vtkScalarBarActor()
     bar.SetLookupTable(lut)
-    bar.SetTitle(f"{'Total RCS' if P.get('view.quantity') == 'total' else P.get('view.quantity')} (dBsm)")
+    # the bar's own title is centred over its whole box, which held an empty strip for tick labels (none drawn) at the
+    # right of the bar: the bar is now flush with the right edge of the window, its box no wider than the bar, and
+    # its title a text of its own, right-aligned on the bar (user, 1 Dec 2026: white space right of the scale)
+    bar.SetTitle("")
+    bar_title = vtk.vtkTextActor()
+    bar_title.SetInput(f"{'Total RCS' if P.get('view.quantity') == 'total' else P.get('view.quantity')} (dBsm)")
+    bar_title.GetPositionCoordinate().SetCoordinateSystemToNormalizedViewport()
+    bar_title.SetPosition(1.0 - BAR_MARGIN, BAR_Y + BAR_H + BAR_TITLE_GAP)
+    btp_ = bar_title.GetTextProperty()
+    btp_.SetFontSize(18)
+    btp_.SetColor(0.0, 0.0, 0.0)
+    btp_.SetJustificationToRight()
+    btp_.SetVerticalJustificationToBottom()
+    set_font(btp_, P)
     for lev in rcs_ticks(P):                                                # dBsm with the m2 equivalent
         lut.SetAnnotation(float(lev), rcs_label(float(lev)))
     bar.SetDrawAnnotations(1)
@@ -152,15 +174,40 @@ def build(P, name: str, band: str, stage: str = "S1"):
     bar.SetAnnotationTextScaling(0)
     bar.SetTextPositionToSucceedScalarBar()          # vertical bar: labels on its left (inside the window)
     bar.SetUnconstrainedFontSize(True)
-    bar.SetPosition(0.80, 0.10)                      # over the full-window scene, right side (user, 1 Dec 2026:
-    bar.SetWidth(0.18)                               # the scene was cut at the edge of a separate bar strip)
-    bar.SetHeight(0.80)
-    bar.SetBarRatio(0.18)
-    txt = vtk.vtkTextActor()
-    title = f"{name}  |  {stage} ({STAGES[stage]})  |  {band} {f[ic] / 1e9:.3f} GHz"
-    txt.SetInput(title)
-    txt.GetTextProperty().SetFontSize(16)
-    txt.SetPosition(10, 10)
+    bar.SetPosition(1.0 - BAR_MARGIN - BAR_W, BAR_Y)  # over the full-window scene, right side (user, 1 Dec 2026:
+    bar.SetWidth(BAR_W)                              # the scene was cut at the edge of a separate bar strip)
+    bar.SetHeight(BAR_H)
+    bar.SetBarRatio(1.0)                             # the whole box is the bar (no tick label strip)
+    def title_of(md):
+        return (f"{name}  |  {stage} ({STAGES[stage]})  |  {band} " +
+                (f"mean of {len(f)} frequencies {f[0] / 1e9:.3f}-{f[-1] / 1e9:.3f} GHz" if md == "band_mean"
+                 else f"{f[ic] / 1e9:.3f} GHz"))
+
+    def shown_of(md):
+        return (f"Shown: mean over the band ({len(f)} frequencies, in m²)" if md == "band_mean"
+                else f"Shown: {f[ic] / 1e9:.3f} GHz (band centre)")
+    title = title_of(mode)
+    # interactive window: the parameters at the top centre (user, 1 Dec 2026): model, computation, band; every
+    # frequency computed in the band; the one the bubble shows (view.frequency)
+    mhz = np.asarray(f, float) / 1e6                     # in MHz, whole numbers unless a value needs decimals
+    dec = next((d for d in range(4) if np.allclose(np.round(mhz, d), mhz, atol=0.5 * 10.0 ** -(d + 1))), 3)
+    header = []
+    for k, text in enumerate((f"{name}, {stage} ({STAGES[stage]}), band {band}",
+                              "Frequencies computed: [" + ", ".join(f"{v:.{dec}f}" for v in mhz) + "] MHz",
+                              shown_of(mode))):
+        a = vtk.vtkTextActor()
+        a.SetInput(text)
+        a.GetPositionCoordinate().SetCoordinateSystemToNormalizedViewport()
+        a.SetPosition(0.5, 1.0 - HEAD_TOP - k * HEAD_DY)
+        tp = a.GetTextProperty()
+        tp.SetFontSize(HEAD_FS[0] if k == 0 else HEAD_FS[1])
+        tp.SetColor(0.0, 0.0, 0.0)
+        tp.BoldOff()
+        tp.ItalicOff()
+        tp.SetJustificationToCentered()
+        tp.SetVerticalJustificationToTop()
+        set_font(tp, P)
+        header.append(a)
     # reference circles in the three principal planes (user, 1 Dec 2026), each with its own colour: plane el = 0
     # (nose, az 90), plane az = 0 / 180 (nose, el 90) and plane az = 90 / 270 (az 90, el 90, normal to the nose; the
     # third plane of the polar cuts). The labels are billboards (always upright, facing the viewer) placed on their
@@ -199,21 +246,32 @@ def build(P, name: str, band: str, stage: str = "S1"):
             lab.GetTextProperty().SetColor(*[float(c) for c in rgb])
             lab.GetTextProperty().SetFontSize(13)
             lab.GetTextProperty().BoldOn()
+            set_font(lab.GetTextProperty(), P)
             lab.circle = (c0, a1, b1, rr)                  # its circle: the label is placed per view (place_labels)
             labels.append(lab)
-    # the 6 reference values on the bubble (user, 1 Dec 2026): RCS of the grid point nearest to each principal
-    # direction, a dot on the bubble there and its value beside it (billboard on the top layer, always readable)
+    # the 6 reference values on the bubble (user, 1 Dec 2026): a dot on the bubble at the grid point nearest to each
+    # principal direction and, beside it, the MEAN RCS in a cone of view.ref_cone_deg around that direction over every
+    # frequency of the band (user, 1 Dec 2026: one grid sample at one frequency sat in an interference dip, e.g. FR_B
+    # 3 dB under FR at az 90 while higher around it): mean in m2 weighted by the solid angle of each grid point, shown
+    # in dBsm (billboard on the top layer, always readable)
     from ser.units import m2
-    refs, dots = [], []
+    refs, dots, sph_ij = [], [], []
     an = F.axis_names(P)
+    lin = lin_f
+    w = solid_angle_weights(z["el_deg"], len(z["az_deg"]))                 # (n_el, 1)
+    U = F.obj_vectors(F.basis(P), AZ, EL)[0]                               # (n_el, n_az, 3)
+    cone = np.cos(np.radians(float(P.get("view.ref_cone_deg"))))
     for key, (a_, e_) in REF_DIRECTIONS.items():
         rname = an[key]                                # labelled by its OBJ axis (user, 1 Dec 2026)
         i = int(np.argmin(np.abs(z["el_deg"] - e_)))
         j = int(np.argmin(np.abs(np.mod(z["az_deg"] - a_ + 180.0, 360.0) - 180.0)))
-        v = float(db[i, j])
         uu = np.asarray(F.obj_vectors(F.basis(P), a_, e_)[0], float)
+        inside = (U @ uu) >= cone                                         # grid points within the cone
+        ww = np.broadcast_to(w, inside.shape)[inside]
+        v = float(10.0 * np.log10(max((lin[inside].mean(axis=-1) * ww).sum() / ww.sum(), 1e-30)))
         tip = c0 + float(r[i, j]) * uu
         sph = vtk.vtkSphereSource()
+        sph_ij.append((sph, i, j, uu))
         sph.SetCenter(*tip)
         sph.SetRadius(0.003 * (rtop + diag))          # small, discreet mark (user, 1 Dec 2026)
         sph.SetThetaResolution(24)
@@ -233,11 +291,11 @@ def build(P, name: str, band: str, stage: str = "S1"):
         tp = lab.GetTextProperty()
         tp.SetColor(0.0, 0.0, 0.0)
         tp.SetFontSize(13)
-        tp.SetFontFamily(vtk.VTK_FONT_FILE)            # the font of the rest of the picture (matplotlib's)
-        tp.SetFontFile(mpl_font_file())
+        set_font(tp, P)                                # the single font of the products (view.font)
         tp.SetJustificationToCentered()
         tp.SetVerticalJustificationToCentered()
         lab.u = uu
+        lab.ij = (i, j)
         refs.append(lab)
     # the mesh itself (triangle edges of the repaired model), drawn over the bubble when view.model_style = mesh
     wm = vtk.vtkPolyDataMapper()
@@ -249,23 +307,66 @@ def build(P, name: str, band: str, stage: str = "S1"):
     wa.GetProperty().SetColor(*[float(c) for c in P.get("view.model_edge_rgb")])
     wa.GetProperty().LightingOff()
     wa.GetProperty().SetLineWidth(0.5)
-    return dict(actors=[ba, ma] + edge_actors, edges=edge_actors, mesh=wa, rings=rings, labels=labels, refs=refs, dots=dots,
-                bar=bar, txt=txt, title=title, lut=lut, lo=lo, hi=hi, db=db, centre=z["centre_obj_m"], size=rtop + diag)
+    def set_mode(md, s_):
+        """Show the other field: bubble points and colours, the dots on it, the header line and the PNG title."""
+        d = dbs[md]
+        rr = np.clip(d - lo, 0.0, None) / (hi - lo) * rtop
+        P_ = bub.GetPoints()
+        P_.SetData(numpy_to_vtk(np.ascontiguousarray((z["centre_obj_m"] + rr[..., None] * u).reshape(-1, 3),
+                                                     np.float64), deep=True))
+        P_.Modified()
+        sc_ = numpy_to_vtk(np.ascontiguousarray(d.ravel(), np.float64), deep=True)
+        sc_.SetName("RCS (dBsm)")
+        bub.GetPointData().SetScalars(sc_)
+        bub.Modified()
+        for (sp, i_, j_, uu_), lb in zip(sph_ij, refs):
+            tp_ = c0 + float(rr[i_, j_]) * uu_
+            sp.SetCenter(*tp_)
+            lb.tip = tp_
+        header[2].SetInput(shown_of(md))
+        s_["title"], s_["mode"], s_["db"] = title_of(md), md, d
+
+    return dict(set_mode=set_mode, actors=[ba, ma] + edge_actors, edges=edge_actors, mesh=wa, rings=rings, labels=labels, refs=refs, dots=dots,
+                bar=bar, bar_title=bar_title, header=header, title=title, f_band=f, mode=mode, lut=lut, lo=lo, hi=hi, db=db, centre=z["centre_obj_m"], size=rtop + diag)
 
 
 # the 6 reference directions shown on the bubble, (az, el) in deg, keyed by their aspect role (ser.frame.axis_names
 # gives their OBJ axis: nose +Z, az 90 +X = face 0, el 90 +Y = face 90 in the ship frame)
 REF_DIRECTIONS = {"nose": (0.0, 0.0), "tail": (180.0, 0.0), "el90": (0.0, 90.0),
                   "el-90": (0.0, -90.0), "az270": (270.0, 0.0), "az90": (90.0, 0.0)}
+HEAD_FS, HEAD_TOP, HEAD_DY = (16, 14), 0.015, 0.03     # interactive window, top centre: sizes (first line, others),
+                                                      # gap to the top and line step (shares of the window height)
+INFO_FS, INFO_RGB, INFO_X, INFO_Y0, INFO_DY = 14, (0.0, 0.0, 0.0), 10, 10, 22   # bottom-left lines of the window (px)
+BAR_TITLE_GAP = 0.035   # interactive window: gap between the top of the colour bar and the bottom of its title (share
+                        # of the window height), clear of the top value label centred on the bar's end (user, 1 Dec 2026)
+BAR_W = 0.033           # interactive window: width of the colour bar, share of the window width
+BAR_MARGIN = 0.015      # its gap to the right edge of the window
+BAR_Y, BAR_H = 0.10, 0.78   # its bottom and height, shares of the window height (its title above)
 WINDOW_SHIFT = 0.27     # interactive window: the picture moved left by this share of the half-width (colour bar)
 WINDOW_ZOOM = 1.05      # interactive window: initial zoom after the reset (margin for the labels)
 REF_HIDE_DEG = 30.0      # a direction within this angle of the line of sight points at the viewer: its label is hidden
 
 
-def mpl_font_file() -> str:
-    """The TrueType file of matplotlib's default font, so that the 3D labels match the title, caption and colour bar."""
-    from matplotlib import font_manager, rcParams
-    return font_manager.findfont(font_manager.FontProperties(family=rcParams["font.family"]))
+def solid_angle_weights(el_deg: np.ndarray, n_az: int) -> np.ndarray:
+    """Solid angle of each point of the regular az / el grid, (n_el, 1): cos(el) d_el d_az, and at a pole its cap of
+    half a step shared by the n_az points of that row."""
+    el = np.asarray(el_deg, float)
+    de = np.radians(float(np.median(np.diff(el)))) if len(el) > 1 else np.pi
+    w = np.cos(np.radians(el)) * de * (2.0 * np.pi / n_az)
+    pole = np.isclose(np.abs(el), 90.0)
+    w[pole] = 2.0 * np.pi * (1.0 - np.cos(0.5 * de)) / n_az
+    return w[:, None]
+
+
+def info_text(actor, line: int, P) -> None:
+    """A bottom-left line of the interactive window (0 = the lowest): same font, size and colour for all."""
+    tp = actor.GetTextProperty()
+    tp.SetFontSize(INFO_FS)
+    tp.SetColor(*INFO_RGB)
+    tp.BoldOff()
+    tp.ItalicOff()
+    set_font(tp, P)
+    actor.SetPosition(INFO_X, INFO_Y0 + line * INFO_DY)
 
 
 def place_refs(s, cam) -> None:
@@ -365,6 +466,8 @@ def compose(P, fn: str, arr: np.ndarray, s, sub: str) -> None:
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
+    from ser.fonts import use_in_matplotlib
+    use_in_matplotlib(P)                           # the single font of the products (view.font)
     from matplotlib.colors import ListedColormap, Normalize
     from matplotlib.cm import ScalarMappable
     L = layout(P, *arr.shape[:2])
@@ -433,6 +536,11 @@ def main(argv):
         ren_top = vtk.vtkRenderer()
         ren_top.SetLayer(1)
         ren_top.SetActiveCamera(ren.GetActiveCamera())
+        # the shared camera's near / far planes always from the bubble's scene: the mouse style resets them on the top
+        # layer (the poked renderer), whose props are only the model and the reference dots, and the dots along the
+        # line of sight are hidden (place_refs): seen near a principal axis, the bubble beyond the model's depth was
+        # clipped, a hole through it (user, 1 Dec 2026). Reset before every frame, the bubble layer being drawn first.
+        ren.AddObserver("StartEvent", lambda *_: ren.ResetCameraClippingRange())
         # the satellite either on the layer above the bubble (always visible) or inside the bubble's scene, where the
         # bubble in front of it hides it (view.model_on_top; user, 1 Dec 2026: try it behind the bubble)
         style = P.get("view.model_style")
@@ -448,8 +556,9 @@ def main(argv):
         for a in s["dots"] + s["refs"]:                 # reference dots and values always on top
             ren_top.AddActor(a)
         ren_top.AddViewProp(s["bar"])                   # colour bar over the scene, no strip of its own
-        s["txt"].GetTextProperty().SetColor(0, 0, 0)
-        ren.AddViewProp(s["txt"])
+        ren_top.AddViewProp(s["bar_title"])
+        for a in s["header"]:
+            ren.AddViewProp(a)
         s["bar"].GetTitleTextProperty().SetColor(0, 0, 0)
         s["bar"].GetLabelTextProperty().SetColor(0, 0, 0)
         s["bar"].GetAnnotationTextProperty().SetColor(0, 0, 0)
@@ -460,6 +569,7 @@ def main(argv):
         for tp in (s["bar"].GetTitleTextProperty(), s["bar"].GetLabelTextProperty(),
                    s["bar"].GetAnnotationTextProperty()):
             tp.BoldOff()                                # VTK's bar text is bold by default (user, 1 Dec 2026: not bold)
+            set_font(tp, P)
         win = vtk.vtkRenderWindow()
         win.SetAlphaBitPlanes(1)
         win.SetMultiSamples(0)
@@ -478,9 +588,21 @@ def main(argv):
         axes.SetXAxisLabelText(f"+X ({role_txt.get(role.get('+X'), '-' + role.get('+X', ''))})")
         axes.SetYAxisLabelText(f"+Y ({role_txt.get(role.get('+Y'), '-' + role.get('+Y', ''))})")
         axes.SetZAxisLabelText(f"+Z ({role_txt.get(role.get('+Z'), '-' + role.get('+Z', ''))})")
+        # the triad labels in the font of the reference values (matplotlib's), upright, not bold, no shadow, black,
+        # fixed size 13 instead of VTK's scaling to the widget (user, 1 Dec 2026)
+        for cap in (axes.GetXAxisCaptionActor2D(), axes.GetYAxisCaptionActor2D(), axes.GetZAxisCaptionActor2D()):
+            cap.GetTextActor().SetTextScaleModeToNone()
+            tp = cap.GetCaptionTextProperty()
+            set_font(tp, P)
+            tp.SetFontSize(13)
+            tp.BoldOff()
+            tp.ItalicOff()
+            tp.ShadowOff()
+            tp.SetColor(0.0, 0.0, 0.0)
         iren = vtk.vtkRenderWindowInteractor()
         iren.SetRenderWindow(win)
-        iren.SetInteractorStyle(vtk.vtkInteractorStyleTrackballCamera())
+        from ser.arcball import make_style
+        iren.SetInteractorStyle(make_style(pivot=lambda: s["centre"]))            # arcball: free rotation, roll on the rim (user, 1 Dec 2026)
         om = vtk.vtkOrientationMarkerWidget()
         om.SetOrientationMarker(axes)
         om.SetInteractor(iren)
@@ -495,12 +617,25 @@ def main(argv):
             ren.AddActor(lb)
         c = s["centre"]
         sc = int(P.get("view.png_scale"))
-        hint = vtk.vtkTextActor()                       # interactive window only: how to export the free view
+        # interactive window only, bottom left, the lines in one style (info_text; user, 1 Dec 2026; the model / stage /
+        # band line moved to the top centre): how to export the free view (key X) and the projection (key P, parallel <->
+        # perspective, the current view and its apparent size kept; the clickable button removed, user 1 Dec 2026)
+        hint = vtk.vtkTextActor()
         hint.SetInput("X: export this view as a PNG")
-        hint.GetTextProperty().SetFontSize(14)
-        hint.GetTextProperty().SetColor(0.2, 0.2, 0.2)
-        hint.SetPosition(10, 34)
+        info_text(hint, 0, P)
         ren.AddViewProp(hint)
+        btn = vtk.vtkTextActor()
+        info_text(btn, 1, P)
+        ren.AddViewProp(btn)
+
+        fkey = vtk.vtkTextActor()                     # key F: band mean <-> band centre (user, 1 Dec 2026)
+        info_text(fkey, 2, P)
+        ren.AddViewProp(fkey)
+
+        def btn_text() -> None:
+            mode = "parallel" if cam.GetParallelProjection() else "perspective"
+            btn.SetInput(f"P: switch the projection (now {mode})")
+            fkey.SetInput(f"F: switch the frequency (now {'band mean' if s['mode'] == 'band_mean' else 'band centre'})")
 
         def png_mode(on: bool) -> None:
             """Switch the window between the interactive layout and the PNG layout (tiled render at
@@ -513,14 +648,22 @@ def main(argv):
             om.SetEnabled(0 if on else 1)                   # 2D overlays do not survive tiled rendering
             if on:
                 ren_top.RemoveViewProp(s["bar"])
-                ren.RemoveViewProp(s["txt"])
+                ren_top.RemoveViewProp(s["bar_title"])
+                for a in s["header"]:
+                    ren.RemoveViewProp(a)
                 ren.RemoveViewProp(hint)
+                ren.RemoveViewProp(btn)
+                ren.RemoveViewProp(fkey)
             else:
                 for lb in s["labels"] + s["refs"]:
                     lb.GetTextProperty().SetFontSize(13)
                 ren_top.AddViewProp(s["bar"])
-                ren.AddViewProp(s["txt"])
+                ren_top.AddViewProp(s["bar_title"])
+                for a in s["header"]:
+                    ren.AddViewProp(a)
                 ren.AddViewProp(hint)
+                ren.AddViewProp(btn)
+                ren.AddViewProp(fkey)
             cam.SetWindowCenter(0.0, 0.0) if on else cam.SetWindowCenter(WINDOW_SHIFT, 0.0)
 
         def render_png(fn: str, sub: str) -> None:
@@ -541,7 +684,9 @@ def main(argv):
             compose(P, fn, img[r0:r1, c0_:c1], s, sub)
 
         an = F.axis_names(P)
-        dots_note = f"Dots: total RCS along the OBJ axes ({an['nose']} = nose; ship frame)."
+        nf = len(s["f_band"])
+        dots_note = (f"Dots: along the OBJ axes ({an['nose']} = nose; ship frame), value = mean total RCS within "
+                     f"{float(P.get('view.ref_cone_deg')):g}° of the axis over the {nf} frequencies of the band.")
         if "png" in outs:
             png_mode(True)
             win.SetSize(1000, 1000)
@@ -565,6 +710,14 @@ def main(argv):
             png_mode(False)
             win.SetSize(1100, 900)
         if "window" in outs:
+            # the interactive window with MSAA (view.window_msaa): the model's sharp edges and the dense mesh no longer
+            # jagged (user, 1 Dec 2026: less sharp than the GUI preview; FXAA could not rebuild sub-pixel lines). VTK
+            # then draws the translucent bubble with OIT instead of depth peeling (approximate blending of its layers);
+            # the fixed-view PNGs above keep depth peeling (no MSAA). A change of samples needs a new GL context.
+            msaa = int(P.get("view.window_msaa"))
+            if msaa != win.GetMultiSamples():
+                win.Finalize()
+                win.SetMultiSamples(msaa)
             u, _, v = F.obj_vectors(B, *VIEWS["three-quarter"])
             cam.SetFocalPoint(*c)
             cam.SetPosition(*(c + 4.0 * s["size"] * u))
@@ -587,7 +740,8 @@ def main(argv):
                 el = float(np.degrees(np.arcsin(np.clip(z_, -1.0, 1.0))))
                 stamp_ = time.strftime("%Y%m%d-%H%M%S")
                 fn = os.path.join(P.path_of("tool.out_dir"), stage, f"{name}_bubble_{band}_free_{stamp_}.png")
-                sub = f"Free view: from az {az:.0f}°, el {el:.0f}°; parallel projection. " + dots_note
+                proj = "parallel" if cam.GetParallelProjection() else "perspective"
+                sub = f"Free view: from az {az:.0f}°, el {el:.0f}°; {proj} projection. " + dots_note
                 png_mode(True)
                 render_png(fn, sub)
                 png_mode(False)
@@ -598,6 +752,44 @@ def main(argv):
                 print(fn, flush=True)
 
             iren.AddObserver("KeyPressEvent", export_free)
+
+            def switch_projection() -> None:
+                """Parallel <-> perspective, same direction and focal point; the apparent size at the focal point kept
+                (parallel half-height = distance x tan(view angle / 2))."""
+                fp = np.array(cam.GetFocalPoint())
+                d = np.array(cam.GetPosition()) - fp
+                dist = float(np.linalg.norm(d))
+                t = float(np.tan(np.radians(cam.GetViewAngle() / 2.0)))
+                if cam.GetParallelProjection():
+                    cam.SetPosition(*(fp + d / dist * cam.GetParallelScale() / t))
+                    cam.ParallelProjectionOff()
+                else:
+                    cam.SetParallelScale(dist * t)
+                    cam.ParallelProjectionOn()
+                ren.ResetCameraClippingRange()
+                btn_text()
+                place_labels(s["labels"], cam)
+                place_refs(s, cam)
+                win.Render()
+
+            def on_key_p(obj, _ev):
+                """Key P: switch the projection; key F: band mean <-> band centre. VTK's own P (pick and outline a
+                prop) and F (fly to the picked point) are blocked."""
+                k = iren.GetKeySym()
+                if k in ("p", "P"):
+                    obj.GetCommand(key_id).SetAbortFlag(1)
+                    switch_projection()
+                elif k in ("f", "F"):
+                    obj.GetCommand(key_id).SetAbortFlag(1)
+                    s["set_mode"]("band_centre" if s["mode"] == "band_mean" else "band_mean", s)
+                    btn_text()
+                    place_labels(s["labels"], cam)
+                    place_refs(s, cam)
+                    ren.ResetCameraClippingRange()
+                    win.Render()
+
+            key_id = iren.AddObserver("CharEvent", on_key_p, 1.0)
+            btn_text()
             win.Render()
             iren.Initialize()
             iren.Start()

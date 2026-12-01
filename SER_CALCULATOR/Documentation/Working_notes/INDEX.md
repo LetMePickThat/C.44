@@ -1,0 +1,2 @@
+- [SER calculator](ser-calculator.md) — RCS tool: S0-S3 done (GPU), pushed d7d3ac3 (GUI + new rendering); role fulfilled (user 1 Dec 2026), S4 class proposal dropped, truth-table integration later as an el/az table
+- [SER probable values](ser-probable-values.md) — RCS calculator: propose probable mid-range values, not the optimistic end (user 30 Nov 2026)
