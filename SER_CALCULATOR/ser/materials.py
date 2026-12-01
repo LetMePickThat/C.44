@@ -309,3 +309,55 @@ def stamp_text(P, name: str) -> str:
     used = sorted(set(d.get("faces", {})) | {default_material(P)})
     return json.dumps(dict(faces=d.get("faces"), n_faces=d.get("n_faces"), obj_sha=d.get("obj_sha"),
                            mats={m: lib.get(m) for m in used}), sort_keys=True, default=str)
+
+
+# ---------------------------------------------------------------- edges (step M4, user 2 Dec 2026)
+# The fringe (edge) terms of S3 are those of a perfect conductor; an edge between faces of other materials is weighted
+# by w = (rho_a + rho_b) / 2, rho = -(gamma_TE + gamma_TM) / 2 at normal incidence of the face's material (1 for a
+# perfect conductor), an open sheet edge by rho of its face: first-order approximation (the exact impedance-wedge
+# diffraction, Maliuzhinets, is not modelled). A double-diffraction pair is weighted by the product of its two edges.
+def rho(mat: dict, freqs) -> np.ndarray:
+    out = []
+    for f in freqs:
+        gte, gtm = reflection(mat, float(f), np.array([1.0]))
+        out.append(-(gte[0] + gtm[0]) / 2)
+    return np.array(out, complex)
+
+
+def edge_classes(tri_mat, fa: np.ndarray, fb: np.ndarray):
+    """(class key per piece, list of keys): key = (material of face a, material of face b or -1), sorted."""
+    ma = tri_mat[fa]
+    mb = np.where(fb >= 0, tri_mat[np.maximum(fb, 0)], -1)
+    lo, hi = np.where(mb < 0, ma, np.minimum(ma, mb)), np.where(mb < 0, -1, np.maximum(ma, mb))
+    keys = sorted(set(zip(lo.tolist(), hi.tolist())))
+    idx = {k: i for i, k in enumerate(keys)}
+    return np.array([idx[k] for k in zip(lo.tolist(), hi.tolist())], np.int32), keys
+
+
+def edge_weight(lib: Dict[str, dict], names: List[str], key, freqs) -> np.ndarray:
+    a, b = key
+    ra = rho(lib[names[a]], freqs)
+    return ra if b < 0 else 0.5 * (ra + rho(lib[names[b]], freqs))
+
+
+EDGE_MERGE = 2e-3                    # classes whose weights differ by less than this (relative) are computed together
+
+
+def edge_groups(tri_mat, fa, fb, lib, names, freqs):
+    """(group per piece, [(keys, weight over freqs)]): the classes of edge_classes merged when their weights agree
+    within EDGE_MERGE at every frequency (weight of a group: the mean of its classes, by number of pieces), so that
+    the per-group runs of S3 (and the pairs of double diffraction) stay few."""
+    cls, keys = edge_classes(tri_mat, fa, fb)
+    W = [edge_weight(lib, names, k, freqs) for k in keys]
+    n = np.bincount(cls, minlength=len(keys))
+    gid = -np.ones(len(keys), int)
+    groups = []
+    for i in range(len(keys)):
+        if gid[i] >= 0:
+            continue
+        mem = [j for j in range(len(keys)) if gid[j] < 0 and np.all(np.abs(W[j] - W[i]) <= EDGE_MERGE * np.abs(W[i]))]
+        for j in mem:
+            gid[j] = len(groups)
+        w = sum(n[j] * W[j] for j in mem) / max(sum(n[j] for j in mem), 1)
+        groups.append(([keys[j] for j in mem], w))
+    return gid[cls].astype(np.int32), groups

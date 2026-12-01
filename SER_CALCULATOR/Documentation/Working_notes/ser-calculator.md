@@ -188,3 +188,14 @@ S1 / S2 whenever a model has a transparent material. Checks (materials_checks.py
 behind plexiglas vs one round trip -(r - t^2 e^{-2jkg}) <= 0.010 dB / 0.26 deg, gold canopy and IR mirror <= 1e-4 dB,
 |r|^2 + |t|^2 <= 1. FR unchanged (mirror transmission -58 dB, under the threshold). Next: M4 (edges of non-metal
 surfaces in S3, reports per material).
+
+2 Dec 2026 (user; COMMITTED AND PUSHED with this note): MATERIALS M4. S3 edge pieces in classes of the materials of
+their two faces (ser.materials.edge_classes / edge_groups, classes of equal weight within EDGE_MERGE 2e-3 merged), each
+class computed by the PEC edge engines and weighted by w = (rho_a + rho_b) / 2, rho = -(gamma_TE + gamma_TM) / 2 at
+normal incidence (1 = PEC; open sheet edge: rho of its face); double diffraction: pairs in a class w^2, across classes
+w_c w_d via S(c u d) - S(c) - S(d); first-order approximation (no Maliuzhinets impedance wedge), stated in the S3
+report with a table of edge length and weight per class. All-PEC models keep the former path; decomposition with unit
+weights = one run to 1e-16 (FR). The user then added ram_generic to FR (0.86 m2): the assignment is not symmetric
+(3.7 % of the area under the mirrors, 1.8 % under the 90 deg rotation), so FR loses its 5 symmetries (~104 000
+directions instead of 21 717, ~15-25 min); FR NOT recomputed at commit time; options offered: fix the assignment /
+a Symmetrise button in the editor, or compute as is.

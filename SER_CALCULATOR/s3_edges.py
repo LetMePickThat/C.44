@@ -69,15 +69,51 @@ def run_model(P, name: str, pr: Progress, out_dir: str, m, bands=None) -> None:
         f = po.band_freqs(P, band)
         lmax = float(P.get("physics.edge_segment_lambda")) * po.C0 / (P.bands()[band][1] * 1e9)
         seg = ED.segments(ed, lmax)
-        Se, vis, sec = eng.run(m["U"][Fi], m["Hs"][Fi], m["Vs"][Fi], f, seg,
-                               lambda j, n, b=band: pr.chunk_step(f"{name} {b}: chunk {j}/{n}", j, n, planned))
+        args = (m["U"][Fi], m["Hs"][Fi], m["Vs"][Fi], f)
+        # materials (step M4): the pieces in classes of the materials of their two faces, each class weighted
+        cls, keys, W = None, [(0, 0)], [np.ones(len(f), complex)]
+        if m.get("tri_mat") is not None:
+            from ser import materials as MT
+            lib_ = MT.library(P)
+            cls, grp = MT.edge_groups(m["tri_mat"], seg["fa"], seg["fb"], lib_, m["mat_names"], f)
+            keys, W = [g_[0] for g_ in grp], [g_[1] for g_ in grp]
+        sub = lambda sg, sel: {kk: v[sel] for kk, v in sg.items()}
+        if cls is None or (len(keys) == 1 and np.allclose(W[0], 1.0)):          # one class of weight 1: as before
+            Se, vis, sec = eng.run(*args, seg, lambda j, n, b=band: pr.chunk_step(f"{name} {b}: chunk {j}/{n}", j, n, planned))
+        else:
+            Se, vis, sec = 0, 0, 0.0
+            for ci in range(len(keys)):
+                S_, v_, s_ = eng.run(*args, sub(seg, cls == ci),
+                                     (lambda j, n, b=band: pr.chunk_step(f"{name} {b}: chunk {j}/{n}", j, n, planned))
+                                     if ci == 0 else None)
+                Se, vis, sec = Se + W[ci][None, :, None, None] * S_, vis + v_, sec + s_
         npair, sec2, used = 0, 0.0, np.zeros(1)
         Sdd = np.zeros_like(Se)
         if eng2 is not None:
             seg2 = ED.segments(ed, float(P.get("physics.edge_pair_segment_lambda")) * po.C0 / (P.bands()[band][1] * 1e9))
-            Sdd, used, npair, sec2 = eng2.run(m["U"][Fi], m["Hs"][Fi], m["Vs"][Fi], f, seg2,
-                                              lambda j, n, b=band: pr.note(f"{name} {b}: double diffraction {j}/{n}"),
-                                              float(P.get("physics.edge_pair_min_lambda")) * po.C0 / (P.bands()[band][1] * 1e9))
+            rmin = float(P.get("physics.edge_pair_min_lambda")) * po.C0 / (P.bands()[band][1] * 1e9)
+            note = lambda j, n, b=band: pr.note(f"{name} {b}: double diffraction {j}/{n}")
+            if cls is None or (len(keys) == 1 and np.allclose(W[0], 1.0)):
+                Sdd, used, npair, sec2 = eng2.run(*args, seg2, note, rmin)
+            else:
+                # pairs inside a class c weighted w_c^2, across classes c, d by w_c w_d: S(c u d) - S(c) - S(d)
+                c2, g2 = MT.edge_groups(m["tri_mat"], seg2["fa"], seg2["fb"], lib_, m["mat_names"], f)
+                k2, W2 = [g_[0] for g_ in g2], [g_[1] for g_ in g2]
+                single = {}
+                for ci in range(len(k2)):
+                    single[ci] = eng2.run(*args, sub(seg2, c2 == ci), note, rmin)
+                Sdd = sum(W2[ci][None, :, None, None] ** 2 * single[ci][0] for ci in range(len(k2)))
+                used = sum(single[ci][1] for ci in range(len(k2)))
+                npair = sum(single[ci][2] for ci in range(len(k2)))
+                sec2 = sum(single[ci][3] for ci in range(len(k2)))
+                for ci in range(len(k2)):
+                    for di in range(ci + 1, len(k2)):
+                        both = eng2.run(*args, sub(seg2, (c2 == ci) | (c2 == di)), note, rmin)
+                        cross = both[0] - single[ci][0] - single[di][0]
+                        Sdd = Sdd + (W2[ci] * W2[di])[None, :, None, None] * cross
+                        npair += both[2] - single[ci][2] - single[di][2]
+                        sec2 += both[3]
+                        used = used + both[1] - single[ci][1] - single[di][1]
             if P.get("physics.reciprocity") == "average":
                 x = 0.5 * (Sdd[..., 0, 1] + Sdd[..., 1, 0])
                 Sdd[..., 0, 1] = x
@@ -86,8 +122,10 @@ def run_model(P, name: str, pr: Progress, out_dir: str, m, bands=None) -> None:
         Sd = expand(Sdd.astype(np.complex64), m["inv"], M)
         res[band] = (f, Sa[:m["n_main"]].reshape(m["shape"] + Sa.shape[1:]), Sa[m["n_main"]:],
                      Sd[:m["n_main"]].reshape(m["shape"] + Sd.shape[1:]))
-        stats[band] = dict(nseg=len(seg["mid"]), lmax=lmax, vis=float(vis.mean()), wall=sec, npair=npair,
-                           used=float(np.mean(used)), wall2=sec2)
+        stats[band] = dict(nseg=len(seg["mid"]), lmax=lmax, vis=float(np.mean(vis)), wall=sec, npair=npair,
+                           used=float(np.mean(used)), wall2=sec2,
+                           classes=[(kk, float(seg["length"][cls == ci].sum()) if cls is not None else float(seg["length"].sum()),
+                                     W[ci][len(f) // 2]) for ci, kk in enumerate(keys)])
     pr.step(f"{name}: writing results, report, maps")
     G = m["G"]
     sv = dict(**current(P, name, "S3"), version=__version__, az_deg=G["az"], el_deg=G["el"], cone_az_deg=G["cone_az"],
@@ -108,8 +146,7 @@ def run_model(P, name: str, pr: Progress, out_dir: str, m, bands=None) -> None:
     c = ed["counts"]
     r = [f"# S3 -- {name}: edge (fringe) correction added to S2", "",
          f"SER_CALCULATOR {__version__}; {time.strftime('%Y-%m-%d %H:%M')}; method {P.get('physics.edge_method')}; "
-         f"symmetries used: {s1_po.syms_text(m)}; {s1_po.materials_text(P, m)} (the edge fringe terms stay those of a "
-         f"perfect conductor until step M4); GPU (NVIDIA Warp); total {(time.perf_counter() - t_all) / 60:.2f} min; "
+         f"symmetries used: {s1_po.syms_text(m)}; {s1_po.materials_text(P, m)}; GPU (NVIDIA Warp); total {(time.perf_counter() - t_all) / 60:.2f} min; "
          f"bands computed in this run: {', '.join(res)}{'; kept from an earlier run: ' + ', '.join(kept) if kept else ''}.", "",
          "## Edges", "",
          f"Sharp convex edges (normals >= {P.get('physics.sharp_edge_deg')} deg apart): {c['convex']} ({c['length_convex_m']:.1f} m); "
@@ -120,6 +157,15 @@ def run_model(P, name: str, pr: Progress, out_dir: str, m, bands=None) -> None:
     for band, s in stats.items():
         r.append(f"| {band} | {s['lmax'] * 1e3:.1f} | {s['nseg']} | {s['vis']:.0f} | {s['wall']:.1f} | {s['npair']} | "
                  f"{s['used']:.0f} | {s['wall2']:.1f} |")
+    if m.get("tri_mat") is not None:                  # edges by material (step M4)
+        r += ["", "## Edges by material (fringe terms of a perfect conductor times w = (rho_a + rho_b) / 2, rho = "
+              "-(gamma_TE + gamma_TM) / 2 at normal incidence; first-order approximation)", "",
+              "| Band | Faces | Length (m) | w at the band center | |w|^2 (dB) |", "|---|---|---|---|---|"]
+        for band, s_ in stats.items():
+            for kk_, ln, w_ in s_["classes"]:
+                fc = "; ".join(m["mat_names"][ka] + (" / " + m["mat_names"][kb] if kb >= 0 else " (open sheet edge)")
+                               for ka, kb in (kk_ if isinstance(kk_, list) else [kk_]))
+                r.append(f"| {band} | {fc} | {ln:.3f} | {w_.real:+.3f} {w_.imag:+.3f}j | {10 * np.log10(max(abs(w_) ** 2, 1e-30)):+.2f} |")
     r += ["", "## RCS at the band center, S2 vs S3 (dBsm; median = solid-angle weighted; edges alone = their own RCS)", "",
           "| Band | Pol | Median S2 | Median S3 | 5 % quantile S2 | 5 % quantile S3 | Min S2 | Min S3 | Max S3 | Median edges alone | Median double diffraction alone |",
           "|---|---|---|---|---|---|---|---|---|---|---|"]
