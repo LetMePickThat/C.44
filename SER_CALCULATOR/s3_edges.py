@@ -108,7 +108,8 @@ def run_model(P, name: str, pr: Progress, out_dir: str, m, bands=None) -> None:
     c = ed["counts"]
     r = [f"# S3 -- {name}: edge (fringe) correction added to S2", "",
          f"SER_CALCULATOR {__version__}; {time.strftime('%Y-%m-%d %H:%M')}; method {P.get('physics.edge_method')}; "
-         f"symmetries used: {s1_po.syms_text(m)}; GPU (NVIDIA Warp); total {(time.perf_counter() - t_all) / 60:.2f} min; "
+         f"symmetries used: {s1_po.syms_text(m)}; {s1_po.materials_text(P, m)} (the edge fringe terms stay those of a "
+         f"perfect conductor until step M4); GPU (NVIDIA Warp); total {(time.perf_counter() - t_all) / 60:.2f} min; "
          f"bands computed in this run: {', '.join(res)}{'; kept from an earlier run: ' + ', '.join(kept) if kept else ''}.", "",
          "## Edges", "",
          f"Sharp convex edges (normals >= {P.get('physics.sharp_edge_deg')} deg apart): {c['convex']} ({c['length_convex_m']:.1f} m); "

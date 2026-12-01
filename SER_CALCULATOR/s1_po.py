@@ -51,6 +51,25 @@ def prepare(P, name: str):
     if forced:                                    # the left/right mirror imposed (user, 1 Dec 2026): half the directions
         syms.append(MIRROR_X)
     B = F.basis(P)
+    # materials (step M2, user 2 Dec 2026): the material of every triangle; a symmetry the assignment does not keep
+    # is not used (the forced mirror is kept, flagged)
+    from ser import materials as MT
+    mat_names, tri_mat = MT.model_materials(P, name, z["tri_face"] if "tri_face" in z.files else None)
+    sym_dropped = []
+    if tri_mat is not None and syms:
+        cen = Vc[T].mean(1)
+        a_ = 0.5 * np.linalg.norm(np.cross(Vc[T[:, 1]] - Vc[T[:, 0]], Vc[T[:, 2]] - Vc[T[:, 0]]), axis=1)
+        from scipy.spatial import cKDTree
+        tree = cKDTree(cen)
+        keep_s = []
+        for s_ in syms:
+            _, j_ = tree.query(cen @ M.symmetry_obj(s_, B).T)
+            bad = float(a_[tri_mat[j_] != tri_mat].sum() / a_.sum())
+            if bad <= 1e-3 or (forced and s_ == MIRROR_X):
+                keep_s.append(s_)
+            else:
+                sym_dropped.append(f"{s_} ({100 * bad:.1f} % of the area changes material)")
+        syms = keep_s
     mats = [M.symmetry_obj(s, B) for s in syms]
     G = F.grids(P)
     AZ, EL = np.meshgrid(G["az"], G["el"])
@@ -73,7 +92,21 @@ def prepare(P, name: str):
     else:
         first, inv = po.unique_directions(U, mats)
     return dict(V=Vc, T=T, centre=c, corners=corners, syms=syms, mats=mats, G=G, U=U, Hs=Hs, Vs=Vs, first=first, inv=inv,
-                n_main=len(u_main), shape=AZ.shape, forced=forced)
+                n_main=len(u_main), shape=AZ.shape, forced=forced, mat_names=mat_names, tri_mat=tri_mat,
+                sym_dropped=sym_dropped)
+
+
+def materials_text(P, m) -> str:
+    """The materials of a model for the reports (area per material of the repaired mesh)."""
+    if m.get("tri_mat") is None:
+        return "materials: perfect conductor everywhere"
+    V, T = m["V"], m["T"]
+    a_ = 0.5 * np.linalg.norm(np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]), axis=1)
+    parts = [f"{nm} {a_[m['tri_mat'] == i].sum():.4g} m²" for i, nm in enumerate(m["mat_names"])]
+    txt = "materials (models/<model>.materials.json): " + ", ".join(parts)
+    if m.get("sym_dropped"):
+        txt += "; symmetries not used because of the materials: " + "; ".join(m["sym_dropped"])
+    return txt
 
 
 def syms_text(m) -> str:
@@ -89,6 +122,20 @@ class Engine:
 
     def __init__(self, P, m):
         self.kind = P.get("physics.engine")
+        self.mat = m.get("tri_mat") is not None
+        if self.mat:                                  # materials: the S2 engine with one bounce (same first-hit PO)
+            if self.kind != "gpu":
+                raise ValueError(f"{P.path}: materials need physics.engine = gpu")
+            from ser.sbr_gpu import SbrEngine, symmetry_bases
+            from ser import materials as MT
+            lib, names = MT.library(P), m["mat_names"]
+            self.batch = int(P.get("physics.gpu_batch"))
+            self.g = SbrEngine(m["V"], m["T"], batch=self.batch, tri_mat=m["tri_mat"],
+                               mat_table=lambda fr: MT.tables(lib, names, fr))
+            self.m = m
+            self.M = symmetry_bases(m["U"], m["Hs"], m["Vs"], m["first"], m["inv"], m["mats"])
+            self.label = f"GPU {self.g.device} (NVIDIA Warp), materials, {self.batch} directions per launch"
+            return
         if self.kind == "gpu":
             from ser.po_gpu import GpuEngine
             self.batch = int(P.get("physics.gpu_batch"))
@@ -110,6 +157,10 @@ class Engine:
         return math.ceil(n / self.chunk(n))
 
     def run(self, U, f, d, corners, on_chunk=None):
+        if self.mat:
+            F_ = self.m["first"]
+            S, rays, hits, sec = self.g.run(U, self.m["Hs"][F_], self.m["Vs"][F_], f, d, corners, 1, on_chunk)
+            return S[:, 0], rays, hits[:, 0], sec
         if self.kind == "gpu":
             return self.g.run(U, f, d, corners, self.chunk(len(U)), on_chunk)
         return po.run(self.pool, U, f, d, corners, self.chunk(len(U)), on_chunk)
@@ -247,10 +298,15 @@ def run_model(P, name: str, pr: Progress, out_dir: str, m, bands) -> None:
             f = po.band_freqs(P, band)
             d = po.ray_spacing(P, band)
             t0 = time.perf_counter()
+            planned = n_chunks_of(P, len(m["first"]))
             S, rays, hits, busy = eng.run(m["U"][m["first"]], f, d, m["corners"],
-                                          lambda j, n, b=band: pr.step(f"{name} {b}: chunk {j}/{n}"))
+                                          lambda j, n, b=band: pr.chunk_step(f"{name} {b}: chunk {j}/{n}", j, n, planned))
             wall = time.perf_counter() - t0
-            Sa = po.full_matrix(S[m["inv"]])
+            if eng.mat:                                # full 2x2 per hit: expanded with the polarisation bases
+                from ser.sbr_gpu import expand
+                Sa = expand(S.astype(np.complex64), m["inv"], eng.M)
+            else:
+                Sa = po.full_matrix(S[m["inv"]])
             Sm = Sa[:m["n_main"]].reshape(m["shape"] + Sa.shape[1:])
             res[band] = (f, Sm, Sa[m["n_main"]:])
             stats[band] = dict(d=d, rays_mean=float(rays.mean()), rays_max=float(rays.max()),
@@ -281,7 +337,7 @@ def run_model(P, name: str, pr: Progress, out_dir: str, m, bands) -> None:
     r = [f"# S1 -- {name}: physical optics, first bounce, exact shadowing", "",
          f"SER_CALCULATOR {__version__}; {time.strftime('%Y-%m-%d %H:%M')}; mesh `out/S0/{name}_mesh.npz` "
          f"({len(m['T'])} triangles); frame {F.frame_text(P)}; symmetries used: "
-         f"{syms_text(m)}; bands computed in this run: {', '.join(res)}"
+         f"{syms_text(m)}; {materials_text(P, m)}; bands computed in this run: {', '.join(res)}"
          f"{'; kept from an earlier run: ' + ', '.join(kept) if kept else ''}.", "",
          f"Directions: grid {m['shape'][0]} el × {m['shape'][1]} az + {G['n_nose_cone']} in the fine nose cone + "
          f"{len(G['cone_az']) - G['n_nose_cone']} in the fine side band = "

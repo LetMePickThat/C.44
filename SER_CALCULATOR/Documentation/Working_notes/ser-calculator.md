@@ -161,3 +161,18 @@ not exactly symmetric), only that model's stamps depend on it, the +X side of ev
 (-X, red). 3D window: every screen text and the colour bar on a third layer over the model. Progress totals of S2/S3
 follow the real chunk count (the engines cut finer chunks for memory). F-117A half model, S band: S0 1.6 s, S1 319 s,
 S2 running at commit time.
+
+2 Dec 2026 (user; COMMITTED AND PUSHED with this note): MATERIALS M1 + M2. Library [materials.*] in ser_params.toml
+(aluminium pec, cfrp conductor 1e4 S/m, gfrp dielectric 4.5-j0.07, ram_generic coated_pec 1.5 mm eps 10-j1 Debye mu
+chi0 15 fr 1 GHz, plexiglas slab 12 mm 2.6-j0.013, gold_canopy sheet 10 ohm/sq, ir_mirror sheet 0.25 ohm/sq; status D,
+probable mid-range), material_assign.default_material aluminium, editor_angle_deg 30. Assignment per source OBJ
+polygon in models/<model>.materials.json (obj sha checked); editor ser_materials_editor.py (GUI Materials...): macro
+faces by the angle criterion (cylinder = 3 faces), click / Shift-click, OBJ groups, legend of areas; preview coloured by
+material. S0 keeps tri_face (source polygon per triangle). M2 physics: ser.materials.reflection (tangential-E gammas,
+transmission-line model, e^{+j omega t}), tables by 0.5 deg; ser/sbr_gpu _sbr_mat_kernel (path traced once, fields per
+frequency, reflection by gamma_TE / gamma_TM, PO currents J and M of the total field; = PEC to 1e-13 in theory, 1e-7 on
+the GPU); S1 uses it with one bounce when a model has materials; symmetries the assignment breaks are dropped; stamps
+include the model's assignment and material values. materials_checks.py (GUI button): plates vs |gamma|^2 0.0000 dB,
+material kernel vs PEC kernel <= 1.6e-7 on every model. The user set FR's IR telescope mirror (896 polygons, 0.046 m2,
+concave, facing the nose 7-10 cm behind the aperture): FR recomputed, nose -0.01 dB, the rest unchanged. Limits until
+M3 / M4: slab and resistive_sheet reflection only (no transmission), edges (S3) perfect conductor.

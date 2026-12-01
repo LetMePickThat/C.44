@@ -34,7 +34,7 @@ from ser.stages import name as stage_name                                 # noqa
 from ser.params import load                                               # noqa: E402
 
 STAGES = [("S0", "S0/{m}_mesh.npz"), ("S1", "S1/{m}_S1.npz"), ("S2", "S2/{m}_S2.npz"), ("S3", "S3/{m}_S3.npz")]
-CHECKS = [(f"{stage_name(s)} engine", f"{s.lower()}_checks.py", f"{s}/checks.md") for s in ("S1", "S2", "S3")]
+CHECKS = [(f"{stage_name(s)} engine", f"{s.lower()}_checks.py", f"{s}/checks.md") for s in ("S1", "S2", "S3")] +          [("Materials", "materials_checks.py", "S2/materials_checks.md")]          # step M2 (user 2 Dec 2026)
 VIEWS = ("front", "side", "top", "three-quarter")
 ICON = os.path.join(HERE, "assets", "icons", "rcs_calculator.png")
 NAMES_RE = re.compile(r'^(names\s*=\s*\{\s*value\s*=\s*)\[[^\]]*\]', re.M)
@@ -180,7 +180,8 @@ class Main(QMainWindow):
         gl.addWidget(hs, 1)
         row = QHBoxLayout()
         for text, fn in (("Add model…", self.add_model), ("Replace OBJ…", self.replace_obj),
-                         ("Remove from list", self.remove_model), ("Open models folder", self.open_models),
+                         ("Remove from list", self.remove_model), ("Materials…", self.edit_materials),
+                         ("Open models folder", self.open_models),
                          ("Edit parameters…", self.edit_params), ("Refresh", self.refresh)):
             b = QPushButton(text)
             b.clicked.connect(fn)
@@ -501,6 +502,17 @@ class Main(QMainWindow):
                                             "No file is deleted (OBJ and results stay)."):
             return
         self.write_names([n for n in self.names() if n not in sel])
+        self.refresh()
+
+    def edit_materials(self):
+        """The materials of the selected model's faces (ser_materials_editor; step M1, user 2 Dec 2026)."""
+        sel = self.selected()
+        if len(sel) != 1:
+            QMessageBox.information(self, "Materials", "Select one model first.")
+            return
+        from ser_materials_editor import MaterialsEditor
+        MaterialsEditor(self, sel[0]).exec_()
+        self.preview.key = None                       # redraw the preview with the new materials
         self.refresh()
 
     def open_models(self):

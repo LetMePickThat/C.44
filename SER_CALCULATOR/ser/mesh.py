@@ -103,8 +103,10 @@ class TriStats:
     n_nonplanar: int = 0                     # polygons whose non-planarity exceeds the weld tolerance
 
 
-def triangulate(raw: RawMesh, planar_tol_m: float) -> Tuple[np.ndarray, np.ndarray, TriStats]:
-    """Triangles (M, 3) and their object index (M,). Convex polygons are fanned, non-convex ones ear-clipped."""
+def triangulate(raw: RawMesh, planar_tol_m: float, face_index: bool = False) -> Tuple[np.ndarray, np.ndarray, TriStats]:
+    """Triangles (M, 3) and their object index (M,), or with face_index their source polygon index (the order of the
+    'f' lines; materials, user 2 Dec 2026). Convex polygons are fanned, non-convex ones ear-clipped."""
+    tag = np.arange(len(raw.polys)) if face_index else np.asarray(raw.poly_obj)
     st = TriStats()
     by_size: Dict[int, List[int]] = defaultdict(list)
     for i, p in enumerate(raw.polys):
@@ -133,7 +135,7 @@ def triangulate(raw: RawMesh, planar_tol_m: float) -> Tuple[np.ndarray, np.ndarr
         cv = np.nonzero(convex)[0]
         for k in range(1, n - 1):                                       # fan of the convex ones
             tris.append(np.stack([P[cv, 0], P[cv, k], P[cv, k + 1]], 1))
-            tobj.append(raw.poly_obj[np.asarray(ids)[cv]])
+            tobj.append(tag[np.asarray(ids)[cv]])
         for j in np.nonzero(~convex)[0]:                                # ear clipping of the others
             st.n_nonconvex += 1
             u = pts[j, 1] - pts[j, 0]
@@ -143,7 +145,7 @@ def triangulate(raw: RawMesh, planar_tol_m: float) -> Tuple[np.ndarray, np.ndarr
             pts2 = np.stack([q @ u, q @ w], 1)
             for a, b, cc in _ear_clip(pts2):
                 tris.append(np.array([[P[j, a], P[j, b], P[j, cc]]]))
-                tobj.append(np.array([raw.poly_obj[ids[j]]]))
+                tobj.append(np.array([tag[ids[j]]]))
     return np.concatenate(tris).astype(np.int64), np.concatenate(tobj).astype(np.int64), st
 
 

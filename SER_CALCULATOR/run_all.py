@@ -32,6 +32,7 @@ from ser.params import load                       # noqa: E402
 from ser.progress import Progress                 # noqa: E402
 from ser.stamp import band_state, current, of_npz  # noqa: E402
 from ser.stages import take_bands                 # noqa: E402
+from ser.materials import assign_path             # noqa: E402
 from ser.stages import name as stage_name         # noqa: E402
 
 STAGES = [("S0", "s0_mesh_check.py", "S0/{m}_mesh.npz"),
@@ -48,6 +49,8 @@ def stale(P, out: str, m: str, rel: str, st: str, band: str = "") -> bool:
         if not os.path.exists(path):
             return True
         with np.load(path) as z:
+            if st == "S0" and "tri_face" not in z.files and os.path.exists(assign_path(P, m)):
+                return True                          # materials need the face index of the newer mesh check
             return of_npz(z) != current(P, m, st)
     return band_state(P, m, st, path, band) != "ok"
 

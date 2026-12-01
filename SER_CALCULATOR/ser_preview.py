@@ -141,8 +141,8 @@ class Preview(QFrame):
 
     def show_model(self, P, out: str, name: str | None) -> None:
         """Draw this model (nothing if None); redrawn only if its mesh file or the parameters changed."""
-        files = [os.path.join(out, "S0", f"{name}_mesh.npz"), os.path.join(P.path_of("models.dir"), f"{name}.obj")] \
-            if name else []
+        files = [os.path.join(out, "S0", f"{name}_mesh.npz"), os.path.join(P.path_of("models.dir"), f"{name}.obj"),
+                 os.path.join(P.path_of("models.dir"), f"{name}.materials.json")] if name else []
         key = (name, P.path, os.path.getmtime(P.path)) + tuple(os.path.getmtime(f) if os.path.exists(f) else 0
                                                               for f in files)
         if key == self.key:
@@ -155,7 +155,17 @@ class Preview(QFrame):
         if not name:
             self.vtk.GetRenderWindow().Render()
             return
-        pd = load_model(P, out, name)
+        from ser import materials as MT
+        mat_rgb = None
+        if os.path.exists(MT.assign_path(P, name)):   # materials assigned: the source OBJ coloured by material
+            fc = MT.source_faces(P, name)
+            mats = MT.load_assignment(P, name, fc.n_faces)["materials"]
+            lib = MT.library(P)
+            frgb = np.array([lib[m]["display_rgb"] if m in lib else (1.0, 0.0, 1.0) for m in mats], float)
+            mat_rgb = (frgb[fc.tri_face] * 255).astype(np.uint8)
+            pd = _polydata(fc.V, fc.T)
+        else:
+            pd = load_model(P, out, name)
         if pd is None:
             self.vtk.GetRenderWindow().Render()
             return
@@ -190,6 +200,13 @@ class Preview(QFrame):
             ea.GetProperty().LightingOff()
             ea.GetProperty().SetLineWidth(1.0)
             self.actors.append(ea)
+        if mat_rgb is not None:
+            ca0 = numpy_to_vtk(np.ascontiguousarray(mat_rgb), deep=True, array_type=vtk.VTK_UNSIGNED_CHAR)
+            ca0.SetName("material")
+            pd.GetCellData().SetScalars(ca0)
+            m.ScalarVisibilityOn()
+            m.SetScalarModeToUseCellData()
+            m.SetColorModeToDirectScalars()
         from ser.stamp import forced_mirror
         if name in forced_mirror(P):                  # Half (mirror X): the mirror plane (user, 1 Dec 2026)
             self.actors += mirror_plane(pd)
@@ -203,7 +220,8 @@ class Preview(QFrame):
             n90 = np.asarray(F.obj_vectors(F.basis(P), 90.0, 0.0)[0], float)
             bx = np.array(pd.GetBounds()).reshape(3, 2).mean(1)
             grey = (np.array(P.get("view.model_rgb"), float) * 255).astype(np.uint8)
-            col = np.where(((cen - bx) @ n90 < 0)[:, None], np.array(UNUSED_RGB, np.uint8)[None, :], grey[None, :])
+            base = mat_rgb if mat_rgb is not None else np.broadcast_to(grey, (len(cen), 3))
+            col = np.where(((cen - bx) @ n90 < 0)[:, None], np.array(UNUSED_RGB, np.uint8)[None, :], base)
             ca = n2v(np.ascontiguousarray(col), deep=True, array_type=vtk.VTK_UNSIGNED_CHAR)
             ca.SetName("half")
             pd.GetCellData().SetScalars(ca)

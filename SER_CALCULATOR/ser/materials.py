@@ -1,0 +1,275 @@
+"""MATERIALS -- the surface materials of the models (step M1, user 2 Dec 2026).
+
+Library: the [materials.<name>] entries of ser_params.toml (type and parameters; types pec, conductor, dielectric,
+coated_pec, slab, resistive_sheet). Assignment: models/<model>.materials.json, one material per polygon of the source
+OBJ (face index = order of the 'f' lines), the faces not listed taking material_assign.default_material. The file
+carries the sha256 of the OBJ it was made for: if the OBJ changes, the assignment is flagged to be checked.
+
+Macro faces (editor selection only): neighbouring polygons whose normals are less than an angle apart are one macro face
+(a cylinder of many facets stays one face); the assignment is stored per polygon, so it does not depend on that angle.
+No physics here: the materials enter the computation in step M2.
+"""
+from __future__ import annotations
+
+import json
+import os
+import time
+from dataclasses import dataclass
+from typing import Dict, List, Optional
+
+import numpy as np
+
+TYPES = {"pec": (), "conductor": ("sigma_s_m",), "dielectric": ("eps_r",),
+         "coated_pec": ("thickness_m", "eps_r", "mu_chi0", "mu_fr_ghz"), "slab": ("thickness_m", "eps_r"),
+         "resistive_sheet": ("rs_ohm_sq",)}
+VERSION = 1
+
+
+def library(P) -> Dict[str, dict]:
+    """{name: {type, <parameters>, display_rgb}} of every material of the parameter file, checked."""
+    out: Dict[str, dict] = {}
+    for k in P._e:
+        if k.startswith("materials.") and k.count(".") == 2:
+            _, name, field = k.split(".")
+            out.setdefault(name, {})[field] = P.get(k)
+    for name, m in out.items():
+        t = m.get("type")
+        if t not in TYPES:
+            raise ValueError(f"{P.path}: materials.{name}.type '{t}' unknown ({', '.join(TYPES)})")
+        miss = [f for f in TYPES[t] if f not in m]
+        if miss:
+            raise ValueError(f"{P.path}: materials.{name} ({t}) needs {', '.join(miss)}")
+        m.setdefault("display_rgb", [0.7, 0.7, 0.7])
+    d = default_material(P)
+    if d not in out:
+        raise ValueError(f"{P.path}: material_assign.default_material '{d}' is not in the library")
+    return out
+
+
+def default_material(P) -> str:
+    return str(P.get("material_assign.default_material"))
+
+
+# ---------------------------------------------------------------- the source OBJ, polygon by polygon
+@dataclass
+class Faces:
+    V: np.ndarray            # (n, 3) vertices, welded
+    T: np.ndarray            # (m, 3) triangles
+    tri_face: np.ndarray     # (m,) source polygon of each triangle
+    n_faces: int             # polygons of the OBJ
+    face_obj: np.ndarray     # (n_faces,) object / group index of each polygon
+    obj_names: List[str]
+    area: np.ndarray         # (n_faces,) m2
+    normal: np.ndarray       # (m, 3) unit normal of each triangle
+
+
+def source_faces(P, name: str) -> Faces:
+    """The source OBJ of a model triangulated polygon by polygon (the triangles keep their polygon index)."""
+    from ser import mesh as M
+    path = os.path.join(P.path_of("models.dir"), f"{name}.obj")
+    raw = M.read_obj(path, float(P.get("models.unit_m")))
+    T, tface, _ = M.triangulate(raw, float(P.get("mesh.weld_tol_m")), face_index=True)   # as S0
+    V, lab = M.weld(raw.verts, float(P.get("mesh.weld_tol_m")))
+    T = lab[T]
+    cr = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]])
+    a = 0.5 * np.linalg.norm(cr, axis=1)
+    nrm = cr / np.where(a > 0, 2 * a, 1.0)[:, None]
+    area = np.bincount(tface, weights=a, minlength=len(raw.polys))
+    return Faces(V, T, tface, len(raw.polys), np.asarray(raw.poly_obj), list(raw.obj_names), area, nrm)
+
+
+def macro_faces(fc: Faces, angle_deg: float) -> np.ndarray:
+    """(n_faces,) macro face label of every polygon: polygons sharing an edge with normals less than angle_deg apart
+    belong to the same macro face (and every triangle of one polygon to the same one)."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    T, nt = fc.T, len(fc.T)
+    E = np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]])
+    E.sort(axis=1)
+    tri = np.tile(np.arange(nt), 3)
+    o = np.lexsort((E[:, 1], E[:, 0]))
+    E, tri = E[o], tri[o]
+    same = np.flatnonzero(np.all(E[1:] == E[:-1], axis=1))
+    a, b = tri[same], tri[same + 1]
+    cos = (fc.normal[a] * fc.normal[b]).sum(1)
+    keep = (cos >= np.cos(np.radians(angle_deg))) | (fc.tri_face[a] == fc.tri_face[b])
+    # graph on polygons: an edge kept joins the polygons of its two triangles; a polygon's own triangles are one node
+    pa, pb = fc.tri_face[a[keep]], fc.tri_face[b[keep]]
+    n = fc.n_faces
+    g = coo_matrix((np.ones(len(pa)), (pa, pb)), shape=(n, n))
+    _, lab = connected_components(g, directed=False)
+    return lab
+
+
+# ---------------------------------------------------------------- the assignment file
+def assign_path(P, name: str) -> str:
+    return os.path.join(P.path_of("models.dir"), f"{name}.materials.json")
+
+
+def _ranges(idx: np.ndarray) -> List[List[int]]:
+    idx = np.unique(idx)
+    if not len(idx):
+        return []
+    cut = np.flatnonzero(np.diff(idx) != 1)
+    starts = np.r_[idx[0], idx[cut + 1]]
+    ends = np.r_[idx[cut], idx[-1]]
+    return [[int(s), int(e)] for s, e in zip(starts, ends)]
+
+
+def load_assignment(P, name: str, n_faces: Optional[int] = None) -> dict:
+    """{'materials': (n_faces,) array of material names, 'obj_sha_ok': bool, 'path', 'exists'}; faces not listed
+    take the default material."""
+    from ser.stamp import file_sha, obj_path
+    path = assign_path(P, name)
+    if n_faces is None:
+        n_faces = source_faces(P, name).n_faces
+    mats = np.full(n_faces, default_material(P), dtype=object)
+    if not os.path.exists(path):
+        return dict(materials=mats, obj_sha_ok=True, path=path, exists=False)
+    with open(path, encoding="utf-8") as fh:
+        d = json.load(fh)
+    for mat, rr in d.get("faces", {}).items():
+        for s, e in rr:
+            mats[s:min(e, n_faces - 1) + 1] = mat
+    ok = d.get("obj_sha") == file_sha(obj_path(P, name)) and d.get("n_faces") == n_faces
+    return dict(materials=mats, obj_sha_ok=ok, path=path, exists=True)
+
+
+def save_assignment(P, name: str, mats: np.ndarray) -> str:
+    """Write models/<model>.materials.json: the faces of every material but the default one, as index ranges."""
+    from ser.stamp import file_sha, obj_path
+    d = default_material(P)
+    mats = np.asarray(mats, dtype=object)
+    faces = {str(m): _ranges(np.flatnonzero(mats == m)) for m in sorted(set(mats) - {d})}
+    doc = dict(version=VERSION, model=name, obj=f"{name}.obj", obj_sha=file_sha(obj_path(P, name)),
+               n_faces=int(len(mats)), default_material=d, saved=time.strftime("%Y-%m-%d %H:%M"), faces=faces)
+    path = assign_path(P, name)
+    tmp = path + ".tmp"
+    head = {k: v for k, v in doc.items() if k != "faces"}
+    lines = [json.dumps(head, indent=1)[:-2] + ',\n "faces": {']             # one line of ranges per material
+    lines += [f' {json.dumps(m)}: {json.dumps(r, separators=(",", ":"))}' + ("," if i < len(faces) - 1 else "")
+              for i, (m, r) in enumerate(faces.items())]
+    lines += [" }", "}"]
+    with open(tmp, "w", encoding="utf-8") as fh:
+        fh.write("\n".join(lines) + "\n")
+    os.replace(tmp, path)
+    return path
+
+
+def area_by_material(fc: Faces, mats: np.ndarray) -> Dict[str, float]:
+    out: Dict[str, float] = {}
+    for m in sorted(set(mats)):
+        out[str(m)] = float(fc.area[np.asarray(mats) == m].sum())
+    return out
+
+
+# ---------------------------------------------------------------- physics: reflection coefficients (step M2)
+# Coefficients of the TANGENTIAL electric field (both -1 on a perfect conductor), time convention e^{+j omega t}
+# (eps = eps' - j eps''), the tool's phase convention (exp(+2 j k s) for a point s closer to the radar). Transmission
+# line view of a layered surface: TE: Z0 = eta0 / cos(theta), Z_i = eta0 mu_r k0 / kz_i; TM: Z0 = eta0 cos(theta),
+# Z_i = eta0 kz_i / (k0 eps_r); kz_i = k0 sqrt(mu_r eps_r - sin^2 theta) with Im(kz) <= 0 (decaying).
+ETA0 = 376.730313668
+EPS0 = 8.8541878128e-12
+C0 = 299792458.0
+ANGLE_STEP_DEG = 0.5                 # the tables: incidence angle 0 .. 90 deg by this step
+
+
+def _cplx(v) -> complex:
+    return complex(v[0], v[1]) if isinstance(v, (list, tuple)) else complex(v)
+
+
+def _kz(k0, er, mr, s2):
+    kz = k0 * np.sqrt(mr * er - s2 + 0j)
+    return np.where(np.imag(kz) > 0, -kz, kz)
+
+
+def reflection(mat: dict, f_hz: float, cos_t: np.ndarray):
+    """(gamma_TE, gamma_TM) of a material at frequency f for incidence cosines cos_t (complex arrays). slab and
+    resistive_sheet are free-standing sheets here (reflection only; their transmission is step M3)."""
+    cos_t = np.clip(np.asarray(cos_t, float), 1e-6, 1.0)
+    s2 = 1.0 - cos_t ** 2
+    k0 = 2 * np.pi * f_hz / C0
+    t = mat["type"]
+    if t == "pec":
+        g = -np.ones_like(cos_t, dtype=complex)
+        return g, g.copy()
+    z0te, z0tm = ETA0 / cos_t, ETA0 * cos_t
+
+    def zz(er, mr):
+        kz = _kz(k0, er, mr, s2)
+        return ETA0 * mr * k0 / kz, ETA0 * kz / (k0 * er), kz
+    if t in ("conductor", "dielectric"):
+        er = (1.0 - 1j * float(mat["sigma_s_m"]) / (2 * np.pi * f_hz * EPS0)) if t == "conductor" else _cplx(mat["eps_r"])
+        zte, ztm, _ = zz(er, 1.0)
+    elif t == "coated_pec":
+        er = _cplx(mat["eps_r"])
+        mr = 1.0 + float(mat["mu_chi0"]) / (1.0 + 1j * f_hz / (float(mat["mu_fr_ghz"]) * 1e9))
+        mr = complex(mr.real, -abs(mr.imag))                   # lossy: mu' - j mu''
+        z1te, z1tm, kz = zz(er, mr)
+        tn = np.tan(kz * float(mat["thickness_m"]))
+        zte, ztm = 1j * z1te * tn, 1j * z1tm * tn               # layer on a perfect conductor
+    elif t == "slab":
+        er = _cplx(mat["eps_r"])
+        z1te, z1tm, kz = zz(er, 1.0)
+        tn = np.tan(kz * float(mat["thickness_m"]))
+        zte = z1te * (z0te + 1j * z1te * tn) / (z1te + 1j * z0te * tn)
+        ztm = z1tm * (z0tm + 1j * z1tm * tn) / (z1tm + 1j * z0tm * tn)
+    elif t == "resistive_sheet":
+        rs = float(mat["rs_ohm_sq"])
+        zte, ztm = rs * z0te / (rs + z0te), rs * z0tm / (rs + z0tm)
+    else:
+        raise ValueError(f"material type '{t}' unknown")
+    return (zte - z0te) / (zte + z0te), (ztm - z0tm) / (ztm + z0tm)
+
+
+def tables(lib: Dict[str, dict], names: List[str], freqs) -> np.ndarray:
+    """(n_mat, n_f, n_angle, 2 [TE, TM], 2 [re, im]) float32 tables of the materials 'names' (index order), angle
+    from the normal 0 .. 90 deg by ANGLE_STEP_DEG."""
+    ang = np.radians(np.arange(0.0, 90.0 + 1e-9, ANGLE_STEP_DEG))
+    out = np.zeros((len(names), len(freqs), len(ang), 2, 2), np.float32)
+    for i, m in enumerate(names):
+        for j, f in enumerate(freqs):
+            gte, gtm = reflection(lib[m], float(f), np.cos(ang))
+            out[i, j, :, 0, 0], out[i, j, :, 0, 1] = gte.real, gte.imag
+            out[i, j, :, 1, 0], out[i, j, :, 1, 1] = gtm.real, gtm.imag
+    return out
+
+
+def model_materials(P, name: str, tri_face: Optional[np.ndarray]):
+    """(names, index per triangle of the repaired mesh) of a model, or (None, None) when it is all perfect conductor
+    (no assignment file, or every face pec): the stages then keep their perfect-conductor kernels."""
+    path = assign_path(P, name)
+    if not os.path.exists(path):
+        return None, None
+    lib = library(P)
+    with open(path, encoding="utf-8") as fh:
+        n_faces = int(json.load(fh)["n_faces"])
+    a = load_assignment(P, name, n_faces)
+    if not a["obj_sha_ok"]:
+        raise RuntimeError(f"{path}: made for another version of {name}.obj; check it in the Materials editor")
+    mats = a["materials"]
+    used = sorted(set(mats))
+    unknown = [m for m in used if m not in lib]
+    if unknown:
+        raise ValueError(f"{path}: materials not in the library: {', '.join(unknown)}")
+    if all(lib[m]["type"] == "pec" for m in used):
+        return None, None
+    if tri_face is None:
+        raise RuntimeError(f"{name}: the mesh check result has no face index (made before materials); run the mesh "
+                           f"check again (python s0_mesh_check.py {name})")
+    idx = {m: i for i, m in enumerate(used)}
+    return used, np.array([idx[m] for m in mats[tri_face]], np.int32)
+
+
+def stamp_text(P, name: str) -> str:
+    """What the results of a model depend on in its materials: the assignment file and the definitions of the
+    materials it uses ('' when none); entered in the stamps of S1..S3."""
+    path = assign_path(P, name)
+    if not os.path.exists(path):
+        return ""
+    with open(path, encoding="utf-8") as fh:
+        d = json.load(fh)
+    lib = library(P)
+    used = sorted(set(d.get("faces", {})) | {default_material(P)})
+    return json.dumps(dict(faces=d.get("faces"), n_faces=d.get("n_faces"), obj_sha=d.get("obj_sha"),
+                           mats={m: lib.get(m) for m in used}), sort_keys=True, default=str)

@@ -33,6 +33,11 @@ def engine(P, m):
     if P.get("physics.engine") != "gpu":
         raise ValueError(f"{P.path}: S2 runs on the GPU engine only (physics.engine = gpu)")
     from ser.sbr_gpu import SbrEngine
+    if m.get("tri_mat") is not None:                  # materials (step M2)
+        from ser import materials as MT
+        lib, names = MT.library(P), m["mat_names"]
+        return SbrEngine(m["V"], m["T"], batch=int(P.get("physics.gpu_batch")), tri_mat=m["tri_mat"],
+                         mat_table=lambda fr: MT.tables(lib, names, fr))
     return SbrEngine(m["V"], m["T"], batch=int(P.get("physics.gpu_batch")))
 
 
@@ -92,7 +97,7 @@ def run_model(P, name: str, pr: Progress, out_dir: str, m, nb: int, bands=None) 
     r = [f"# S2 -- {name}: shooting and bouncing rays, physical optics at every hit, up to {nb} bounces", "",
          f"SER_CALCULATOR {__version__}; {time.strftime('%Y-%m-%d %H:%M')}; mesh `out/S0/{name}_mesh.npz` "
          f"({len(m['T'])} triangles); frame {SF.frame_text(P)}, H = e_az, V = e_el; "
-         f"symmetries used: {s1_po.syms_text(m)}; GPU (NVIDIA Warp); bands computed in this run: {', '.join(res)}"
+         f"symmetries used: {s1_po.syms_text(m)}; {s1_po.materials_text(P, m)}; GPU (NVIDIA Warp); bands computed in this run: {', '.join(res)}"
          f"{'; kept from an earlier run: ' + ', '.join(kept) if kept else ''}.", "",
          f"Directions: {len(m['U'])}, of which {len(m['first'])} computed; total {(time.perf_counter() - t_all) / 60:.1f} min.", "",
          "## Computation", "",

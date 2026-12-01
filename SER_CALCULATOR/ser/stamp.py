@@ -50,6 +50,11 @@ def params_sha(P, stage: str = "", name: str = "") -> str:
     vals["__radar_bands__"] = P.bands()
     if name and stage not in ("", "S0") and name in forced_mirror(P):
         vals["__mirror_x_forced__"] = True
+    if name and stage not in ("", "S0"):              # the model's materials (step M2): its assignment and their values
+        from ser.materials import stamp_text
+        mt = stamp_text(P, name)
+        if mt:
+            vals["__materials__"] = mt
     return hashlib.sha256(json.dumps(vals, sort_keys=True, default=str).encode()).hexdigest()
 
 

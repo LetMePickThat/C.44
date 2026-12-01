@@ -54,13 +54,14 @@ def run_model(P, name: str, pr: Progress, out_dir: str) -> dict:
     pr.step(f"{name}: reading OBJ")
     raw = M.read_obj(path, unit)
     pr.step(f"{name}: triangulation ({len(raw.polys)} polygons)")
-    T, tobj, tst = M.triangulate(raw, tol)
+    T, tface, tst = M.triangulate(raw, tol, face_index=True)     # source polygon of each triangle (materials)
     n_t_raw = len(T)
     pr.step(f"{name}: welding (tolerance {tol:g} m)")
     V, lab = M.weld(raw.verts, tol)
     T = lab[T]
     pr.step(f"{name}: cleaning (back-to-back pairs: {b2b_rule})")
-    T, tobj, two_sided, cst = M.clean(V, T, tobj, float(P.get("mesh.degenerate_area_m2")), b2b_rule == "merge")
+    T, tface, two_sided, cst = M.clean(V, T, tface, float(P.get("mesh.degenerate_area_m2")), b2b_rule == "merge")
+    tobj = np.asarray(raw.poly_obj)[tface]
     used = np.unique(T)
     remap = -np.ones(len(V), np.int64)
     remap[used] = np.arange(len(used))
@@ -74,10 +75,10 @@ def run_model(P, name: str, pr: Progress, out_dir: str) -> dict:
         from ser.refine import refine
         lam_min = 299792458.0 / (max(hi for _, hi in P.bands().values()) * 1e9)
         n_before = len(To)
-        V, To, at, rst = refine(V, To, dict(tri_obj=tobj, two_sided=two_sided), float(P.get("physics.sharp_edge_deg")),
+        V, To, at, rst = refine(V, To, dict(tri_obj=tobj, two_sided=two_sided, tri_face=tface), float(P.get("physics.sharp_edge_deg")),
                                 float(P.get("mesh.refine_max_normal_deg")), int(P.get("mesh.refine_max_levels")),
                                 float(P.get("mesh.refine_min_chord_lambda")) * lam_min)
-        tobj, two_sided = at["tri_obj"], at["two_sided"]
+        tobj, two_sided, tface = at["tri_obj"], at["two_sided"], at["tri_face"]
         topo0 = M.topology(To, len(V))
     topo = M.topology(To, len(V))
     vol = M.signed_volumes(V, To, topo.comp)
@@ -91,7 +92,7 @@ def run_model(P, name: str, pr: Progress, out_dir: str) -> dict:
 
     closed = (topo.comp_n_boundary == 0) & (topo.comp_n_nonmanifold == 0)
     from ser.stamp import current
-    np.savez_compressed(os.path.join(out_dir, f"{name}_mesh.npz"), **current(P, name, "S0"), V=V, T=To, tri_obj=tobj,
+    np.savez_compressed(os.path.join(out_dir, f"{name}_mesh.npz"), **current(P, name, "S0"), V=V, T=To, tri_obj=tobj, tri_face=tface,
                         obj_names=np.array(raw.obj_names), comp=topo.comp, two_sided=two_sided,
                         comp_closed=closed, boundary_edges=topo.boundary_edges,
                         nonmanifold_edges=topo.nonmanifold_edges, symmetries_used=np.array(sym_used, dtype=str))
