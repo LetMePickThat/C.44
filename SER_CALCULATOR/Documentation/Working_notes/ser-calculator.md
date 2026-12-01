@@ -150,3 +150,14 @@ unclean shutdowns since Jan 2026 without bugcheck; a custom V/F curve in the MSI
 MHz at 525-900 mV); advised: reset Afterburner, check the 12VHPWR connector and PSU, power limit for long runs
 (nvidia-smi -pl 250). run_all now finishes each model (stages then images) before the next; the GUI table follows the
 result files live during a run (file dates polled every second, files being written read as not computed).
+
+1 Dec 2026 late night (user; COMMITTED AND PUSHED with this note): bands S / Ku / both selectable in the GUI
+(Computation, "Bands") and by --bands in run_all and S1-S3; every stage file keeps the bands computed so far, each
+with its own stamp (stamp_<band>; ser.stamp.save_bands / band_state; older files read with the file stamp); the table
+shows per stage the bands up to date ("✔ S+Ku", "✔ S", "✔ S  ⟳ Ku"); images and 3D view only for computed bands.
+Half (mirror X): GUI column writing models.force_mirror_x; the left/right mirror is imposed (approximate for a model
+not exactly symmetric), only that model's stamps depend on it, the +X side of every mirror pair is the one computed
+(F-117A: 52 611 directions instead of 104 766); the preview shows the mirror plane (orange) and the half not used
+(-X, red). 3D window: every screen text and the colour bar on a third layer over the model. Progress totals of S2/S3
+follow the real chunk count (the engines cut finer chunks for memory). F-117A half model, S band: S0 1.6 s, S1 319 s,
+S2 running at commit time.

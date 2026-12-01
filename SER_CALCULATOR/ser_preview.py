@@ -4,7 +4,8 @@
 The corrected mesh (out/S0/<model>_mesh.npz, the one every computation uses), or the source OBJ of models.dir while S0
 has not run; drawn as the 3D view draws it (s1_view): grey shaded model (view.model_rgb), sharp edges and open
 boundaries as lines (view.model_edges, view.model_edge_rgb, physics.sharp_edge_deg), parallel projection, seen from
-the three-quarter view (az 45, el 30), no axes triad (user, 1 Dec 2026). Mouse (ser.arcball): rotate (left; roll on the
+the three-quarter view (az 45, el 30), no axes triad (user, 1 Dec 2026); with Half (mirror X), the mirror plane in
+translucent orange and the half not used (-X side) in red. Mouse (ser.arcball): rotate (left; roll on the
 rim of the view), pan (middle), zoom (wheel).
 """
 from __future__ import annotations
@@ -19,6 +20,7 @@ from vtkmodules.qt.QVTKRenderWindowInteractor import QVTKRenderWindowInteractor
 
 from ser import frame as F
 
+UNUSED_RGB = (215, 55, 50)       # Half (mirror X): the half of the model not used
 MIN_PX = 260                     # minimum width and height of the 3D view
 FIT_MARGIN = 1.08                # the model fills the view up to this margin
 
@@ -60,6 +62,45 @@ def load_model(P, out: str, name: str):
     pd = vtk.vtkPolyData()
     pd.DeepCopy(tp.GetOutput())
     return pd
+
+
+def mirror_plane(pd) -> list:
+    """The plane of the forced left/right mirror (x -> -x about the centre of the model's box, as s1_po.prepare
+    centres the model): a translucent orange sheet over the model's extent in Y and Z, with its outline."""
+    b = np.array(pd.GetBounds()).reshape(3, 2)
+    cx = b[0].mean()
+    m = 0.06 * (b[1:, 1] - b[1:, 0])                  # a margin around the model
+    y0, y1, z0, z1 = b[1, 0] - m[0], b[1, 1] + m[0], b[2, 0] - m[1], b[2, 1] + m[1]
+    src = vtk.vtkPlaneSource()
+    src.SetOrigin(cx, y0, z0)
+    src.SetPoint1(cx, y1, z0)
+    src.SetPoint2(cx, y0, z1)
+    out = []
+    for edges in (False, True):
+        mp = vtk.vtkPolyDataMapper()
+        if edges:
+            fe = vtk.vtkFeatureEdges()
+            fe.SetInputConnection(src.GetOutputPort())
+            fe.BoundaryEdgesOn()
+            fe.FeatureEdgesOff()
+            fe.ManifoldEdgesOff()
+            fe.NonManifoldEdgesOff()
+            fe.ColoringOff()
+            mp.SetInputConnection(fe.GetOutputPort())
+        else:
+            mp.SetInputConnection(src.GetOutputPort())
+        mp.ScalarVisibilityOff()
+        a = vtk.vtkActor()
+        a.SetMapper(mp)
+        a.GetProperty().SetColor(0.93, 0.55, 0.15)
+        a.GetProperty().LightingOff()
+        if edges:
+            a.GetProperty().SetLineWidth(2.0)
+        else:
+            a.GetProperty().SetOpacity(0.28)
+        a.PickableOff()
+        out.append(a)
+    return out
 
 
 class Preview(QFrame):
@@ -149,6 +190,26 @@ class Preview(QFrame):
             ea.GetProperty().LightingOff()
             ea.GetProperty().SetLineWidth(1.0)
             self.actors.append(ea)
+        from ser.stamp import forced_mirror
+        if name in forced_mirror(P):                  # Half (mirror X): the mirror plane (user, 1 Dec 2026)
+            self.actors += mirror_plane(pd)
+            # the half not used, in red: the -X side, whose own shape is replaced by the mirror image of the +X side
+            # (s1_po.prepare computes the +X side of every mirror pair)
+            cc = vtk.vtkCellCenters()
+            cc.SetInputData(pd)
+            cc.Update()
+            from vtk.util.numpy_support import numpy_to_vtk as n2v, vtk_to_numpy as v2n
+            cen = v2n(cc.GetOutput().GetPoints().GetData())
+            n90 = np.asarray(F.obj_vectors(F.basis(P), 90.0, 0.0)[0], float)
+            bx = np.array(pd.GetBounds()).reshape(3, 2).mean(1)
+            grey = (np.array(P.get("view.model_rgb"), float) * 255).astype(np.uint8)
+            col = np.where(((cen - bx) @ n90 < 0)[:, None], np.array(UNUSED_RGB, np.uint8)[None, :], grey[None, :])
+            ca = n2v(np.ascontiguousarray(col), deep=True, array_type=vtk.VTK_UNSIGNED_CHAR)
+            ca.SetName("half")
+            pd.GetCellData().SetScalars(ca)
+            m.ScalarVisibilityOn()
+            m.SetScalarModeToUseCellData()
+            m.SetColorModeToDirectScalars()
         for x in self.actors:
             self.ren.AddActor(x)
         u, _, v = F.obj_vectors(F.basis(P), 45.0, 30.0)                  # the three-quarter view of s1_view
@@ -161,6 +222,10 @@ class Preview(QFrame):
         self.ren.ResetCamera()
         from vtk.util.numpy_support import vtk_to_numpy
         self.pts = vtk_to_numpy(pd.GetPoints().GetData()).astype(np.float64)
+        for a_ in self.actors:                           # the mirror plane, when shown, framed too
+            if a_.GetProperty().GetOpacity() < 1.0:
+                bb = np.array(a_.GetBounds()).reshape(3, 2)
+                self.pts = np.vstack([self.pts, [[x, y, z] for x in bb[0] for y in bb[1] for z in bb[2]]])
         self.pivot = c                                   # the centre of the model's box
         self.moved = False
         self.fit()

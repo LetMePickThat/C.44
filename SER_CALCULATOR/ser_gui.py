@@ -38,27 +38,45 @@ CHECKS = [(f"{stage_name(s)} engine", f"{s.lower()}_checks.py", f"{s}/checks.md"
 VIEWS = ("front", "side", "top", "three-quarter")
 ICON = os.path.join(HERE, "assets", "icons", "rcs_calculator.png")
 NAMES_RE = re.compile(r'^(names\s*=\s*\{\s*value\s*=\s*)\[[^\]]*\]', re.M)
+MIRROR_RE = re.compile(r'^(force_mirror_x\s*=\s*\{\s*value\s*=\s*)\[[^\]]*\]', re.M)
 
 
 def stage_state(P, out: str, m: str):
-    """Per stage: 'ok', 'stale' or 'missing', with the time of the result file."""
-    from ser.stamp import current, of_npz
+    """Per stage: (state, time of the result file, per-band states); state 'ok', 'stale', 'missing' or 'partial'
+    (bands in different states, user 1 Dec 2026: S, Ku or both computed). S0 has no band."""
+    from ser.stamp import band_state, current, of_npz
     res = []
     try:
         cur = {st: current(P, m, st) for st, _ in STAGES}
     except FileNotFoundError:
-        return [("missing", None)] * len(STAGES)
+        return [("missing", None, {})] * len(STAGES)
     for st, rel in STAGES:
         path = os.path.join(out, rel.format(m=m))
-        if not os.path.exists(path):
-            res.append(("missing", None))
+        t = os.path.getmtime(path) if os.path.exists(path) else None
+        if st == "S0":
+            try:
+                with np.load(path) as z:
+                    res.append(("ok" if of_npz(z) == cur[st] else "stale", t, {}))
+            except Exception:                    # missing, or being written by a running stage
+                res.append(("missing", None, {}))
             continue
-        try:
-            with np.load(path) as z:
-                res.append(("ok" if of_npz(z) == cur[st] else "stale", os.path.getmtime(path)))
-        except Exception:                        # being written by a running stage: shown as not computed yet
-            res.append(("missing", None))
+        per = {b: band_state(P, m, st, path, b, cur[st]) for b in P.bands()}
+        vals = set(per.values())
+        state = vals.pop() if len(vals) == 1 else "partial"
+        res.append((state, t if state != "missing" else None, per))
     return res
+
+
+def band_text(x, sym) -> str:
+    """Table cell of a stage: the bands it is up to date for, then the bands out of date (user, 1 Dec 2026), e.g.
+    '✔ S+Ku', '✔ S', '✔ S  ⟳ Ku', '⟳ S+Ku'; '✖' when no band is computed. The mesh check has no band."""
+    state, _, per = x
+    if not per:
+        return sym[state]
+    ok = [k for k, v in per.items() if v == "ok"]
+    old = [k for k, v in per.items() if v == "stale"]
+    parts = ([f"✔ {'+'.join(ok)}"] if ok else []) + ([f"⟳ {'+'.join(old)}"] if old else [])
+    return "  ".join(parts) or "✖"
 
 
 _FACES = {}
@@ -135,7 +153,8 @@ class Main(QMainWindow):
         gl = QVBoxLayout(g)
         # the source OBJ (the file managed here, watched by the stamps) and the corrected mesh written by the mesh
         # check, the one every computation uses (user, 1 Dec 2026: the two were mixed in one column)
-        self.cols = ["Name", "Source OBJ", "Source faces", "Corrected mesh", "Mesh triangles"]
+        self.cols = ["Name", "Source OBJ", "Source faces", "Corrected mesh", "Mesh triangles", "Half (mirror X)"]
+        self.mirror_col = self.cols.index("Half (mirror X)")
         self.table = QTableWidget(0, len(self.cols) + len(STAGES) + 1)
         self.table.setHorizontalHeaderLabels(self.cols + [stage_name(s) for s, _ in STAGES] + ["Last computed"])
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
@@ -147,6 +166,7 @@ class Main(QMainWindow):
         self.table.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.table.setSizeAdjustPolicy(QAbstractScrollArea.AdjustToContents)
         self.table.itemSelectionChanged.connect(self.on_select)
+        self.table.itemChanged.connect(self.on_item_changed)
         # the table and, on its right, the interactive 3D preview of the selected model, a handle between them sets
         # the width (user, 1 Dec 2026; ser_preview)
         from ser_preview import Preview
@@ -181,6 +201,15 @@ class Main(QMainWindow):
             b.clicked.connect(fn)
             row.addWidget(b)
             self.run_buttons.append(b)
+        row.addSpacing(12)
+        row.addWidget(QLabel("Bands"))                 # compute S, Ku or both (user, 1 Dec 2026)
+        self.band_run = QComboBox()
+        bands0 = list(load().bands())
+        self.band_run.addItem(" + ".join(bands0), None)
+        for b in bands0:
+            self.band_run.addItem(f"{b} only", b)
+        self.band_run.setToolTip("Bands to compute; the others already computed are kept, each with its own state")
+        row.addWidget(self.band_run)
         self.stop_btn = QPushButton("Stop")
         self.stop_btn.setEnabled(False)
         self.stop_btn.clicked.connect(self.stop)
@@ -291,27 +320,38 @@ class Main(QMainWindow):
         self.table.setRowCount(len(names))
         sym = {"ok": "✔", "stale": "⟳", "missing": "✖"}
         tip = {"ok": "up to date", "stale": "out of date (OBJ or parameters changed)", "missing": "not computed"}
+        from ser.stamp import forced_mirror
+        mirrored = set(forced_mirror(self.P))
+        self.table.blockSignals(True)
         for r, m in enumerate(names):
             obj = os.path.join(mdir, f"{m}.obj")
-            st = stage_state(self.P, self.out, m) if os.path.exists(obj) else [("missing", None)] * 4
+            st = stage_state(self.P, self.out, m) if os.path.exists(obj) else [("missing", None, {})] * 4
             tri = triangles(self.out, m)
-            last = max([t for _, t in st if t] or [0])
+            last = max([x[1] for x in st if x[1]] or [0])
             fix = f"{m}{self.P.get('models.repaired_suffix')}.obj"
             nf = source_faces(obj)
             cells = [m, f"{m}.obj" if os.path.exists(obj) else f"{m}.obj (missing!)",
                      f"{nf:,}".replace(",", " ") if nf else "–",
                      fix if os.path.exists(os.path.join(mdir, fix)) else "–",
-                     f"{tri:,}".replace(",", " ") if tri else "–"] + [sym[s] for s, _ in st] + \
+                     f"{tri:,}".replace(",", " ") if tri else "–", ""] + \
+                    [band_text(x, sym) for x in st] + \
                     [time.strftime("%Y-%m-%d %H:%M", time.localtime(last)) if last else "–"]
             for c, text in enumerate(cells):
                 it = QTableWidgetItem(text)
                 k = c - len(self.cols)
                 if 0 <= k < len(STAGES):
                     it.setTextAlignment(Qt.AlignCenter)
-                    it.setToolTip(tip[st[k][0]])
+                    it.setToolTip("; ".join(f"{b}: {tip[v]}" for b, v in st[k][2].items()) if st[k][2]
+                                  else tip.get(st[k][0], ""))
+                elif c == self.mirror_col:            # forced left/right mirror (models.force_mirror_x), editable
+                    it.setFlags(Qt.ItemIsEnabled | Qt.ItemIsSelectable | Qt.ItemIsUserCheckable)
+                    it.setCheckState(Qt.Checked if m in mirrored else Qt.Unchecked)
+                    it.setToolTip("Compute half the directions and mirror the other side (x -> -x), even when the "
+                                  "mesh check did not find the model exactly symmetric (about twice faster, approximate)")
                 elif c in (2, 4):
                     it.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
                 self.table.setItem(r, c, it)
+        self.table.blockSignals(False)
         cur = self.m_combo.currentText()
         self.m_combo.blockSignals(True)
         self.m_combo.clear()
@@ -378,6 +418,33 @@ class Main(QMainWindow):
             raise RuntimeError(f"{path}: the line models.names was not found")
         with open(path, "w", encoding="utf-8", newline="") as fh:
             fh.write(txt2)
+
+    def on_item_changed(self, it):
+        """The Half (mirror X) box of a model: rewrite models.force_mirror_x (only that line), the model's results
+        become out of date."""
+        if it.column() != self.mirror_col:
+            return
+        from ser.stamp import forced_mirror
+        if self.proc is not None:                    # a parameter change during a run would mix the stamps
+            QMessageBox.information(self, "Half (mirror X)", "Wait for the computation to end (or stop it) first.")
+            self.refresh()
+            return
+        m = self.table.item(it.row(), 0).text()
+        cur = forced_mirror(self.P)
+        new = sorted(set(cur) | {m}) if it.checkState() == Qt.Checked else [x for x in cur if x != m]
+        if new == cur:
+            return
+        path = self.P.path
+        txt = open(path, encoding="utf-8").read()
+        txt2, n = MIRROR_RE.subn(lambda mo: mo.group(1) + "[" + ", ".join(f'"{x}"' for x in new) + "]", txt, count=1)
+        if n != 1:
+            QMessageBox.warning(self, "Half (mirror X)", f"{path}: the line models.force_mirror_x was not found")
+            return
+        with open(path, "w", encoding="utf-8", newline="") as fh:
+            fh.write(txt2)
+        self.log.appendPlainText(f"{m}: left/right mirror {'forced' if m in new else 'not forced'} "
+                                 "(models.force_mirror_x); its results are now out of date")
+        self.refresh()
 
     def ask(self, title, text):
         return QMessageBox.question(self, title, text, QMessageBox.Yes | QMessageBox.No) == QMessageBox.Yes
@@ -446,6 +513,7 @@ class Main(QMainWindow):
     def busy(self, on: bool):
         for b in self.run_buttons:
             b.setEnabled(not on)
+        self.band_run.setEnabled(not on)
         self.stop_btn.setEnabled(on)
 
     def start(self, label, args, progress_file, after=None):
@@ -536,16 +604,22 @@ class Main(QMainWindow):
     def run_all(self, label, extra):
         self.start(label, ["run_all.py"] + extra, os.path.join(self.out, "progress_run_all.txt"))
 
+    def band_args(self):
+        b = self.band_run.currentData()
+        return ["--bands", b] if b else []
+
     def compute_stale(self):
-        self.run_all("Computing what is out of date", self.selected())
+        self.run_all("Computing what is out of date", self.selected() + self.band_args())
 
     def compute_force(self):
         sel = self.selected()
         if not sel:
             QMessageBox.information(self, "Recompute", "Select the models to recompute first.")
             return
-        if self.ask("Recompute", f"Recompute every stage of {', '.join(sel)} (a few minutes per model)?"):
-            self.run_all("Recomputing", sel + ["--force"])
+        b = self.band_run.currentData()
+        if self.ask("Recompute", f"Recompute every stage of {', '.join(sel)}{' in the ' + b + ' band' if b else ''} "
+                                 "(a few minutes per model)?"):
+            self.run_all("Recomputing", sel + ["--force"] + self.band_args())
 
     def redraw_images(self):
         self.run_all("Redrawing images", self.selected() + ["--images"])
@@ -634,8 +708,17 @@ class Main(QMainWindow):
 
     def view3d(self):
         m, st, b = self.m_combo.currentText(), self.st_combo.currentData(), self.b_combo.currentText()
-        if not os.path.exists(os.path.join(self.out, st, f"{m}_{st}.npz")):
+        path = os.path.join(self.out, st, f"{m}_{st}.npz")
+        if not os.path.exists(path):
             QMessageBox.information(self, "3D view", f"{stage_name(st)} is not computed for {m} yet.")
+            return
+        try:
+            with np.load(path) as z:
+                has = f"S_{b}" in z
+        except Exception:
+            has = False
+        if not has:
+            QMessageBox.information(self, "3D view", f"{stage_name(st)} is not computed in the {b} band for {m} yet.")
             return
         QProcess.startDetached(sys.executable, [os.path.join(HERE, "s1_view.py"), m, b, "--stage", st, "--window-only"],
                                HERE)

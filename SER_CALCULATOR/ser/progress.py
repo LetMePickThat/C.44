@@ -17,6 +17,13 @@ class Progress:
         self.n += 1
         self._line(f"step {self.n}/{self.total}  {time.perf_counter() - self.t0:7.1f} s  {stage}")
 
+    def chunk_step(self, stage: str, j: int, n: int, planned: int) -> None:
+        """One chunk of a GPU run; the engines may cut finer chunks than planned (memory), the total follows at the
+        first chunk (user, 1 Dec 2026: S2 showed step 122/208 for chunk 121/351)."""
+        if j == 1 and n != planned:
+            self.total += n - planned
+        self.step(stage)
+
     def note(self, text: str) -> None:
         self._line(f"         {time.perf_counter() - self.t0:7.1f} s    {text}")
 

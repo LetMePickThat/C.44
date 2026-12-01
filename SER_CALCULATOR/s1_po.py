@@ -10,8 +10,8 @@ complex, sigma = 4 pi |S|^2), <model>_S1.md (report), <model>_S1_<band>_<pol>.pn
 progress.txt (step counter).
 
   python s1_po.py [model ...]                full computation (all models of models.names by default)
-  python s1_po.py --bands S [model ...]      recompute only these bands (comma list), the others kept from the
-                                             existing <model>_S1.npz; report and maps rewritten
+  python s1_po.py --bands S [model ...]      compute only these bands (comma list); the other bands already in
+                                             <model>_S1.npz are kept, each with its own stamp (ser.stamp.save_bands)
   python s1_po.py --probe [model]            timing run on tool.s1_probe_directions directions (default US_B)
 """
 from __future__ import annotations
@@ -46,6 +46,10 @@ def prepare(P, name: str):
     lo, hi = Vc.min(0), Vc.max(0)
     corners = np.array([[x, y, w] for x in (lo[0], hi[0]) for y in (lo[1], hi[1]) for w in (lo[2], hi[2])])
     syms = [str(s) for s in z["symmetries_used"]] if bool(P.get("angles.use_symmetry")) else []
+    from ser.stamp import MIRROR_X, forced_mirror
+    forced = name in forced_mirror(P) and MIRROR_X not in syms
+    if forced:                                    # the left/right mirror imposed (user, 1 Dec 2026): half the directions
+        syms.append(MIRROR_X)
     B = F.basis(P)
     mats = [M.symmetry_obj(s, B) for s in syms]
     G = F.grids(P)
@@ -56,9 +60,27 @@ def prepare(P, name: str):
     U = np.concatenate([vm[0], vc[0]])
     Hs = np.concatenate([vm[1], vc[1]])              # H, V of every direction (OBJ frame), used from S2 on
     Vs = np.concatenate([vm[2], vc[2]])
-    first, inv = po.unique_directions(U, mats)
+    if forced:
+        # forced mirror: the +X side (az 90 side) is the one computed for every mirror pair, the -X side is its image
+        # (user, 1 Dec 2026: the half of the model not used shown in red in the preview); np.unique keeps the first
+        # occurrence, so the directions are ordered +X side first
+        n90 = np.asarray(F.obj_vectors(B, 90.0, 0.0)[0], float)
+        order = np.argsort(U @ n90 < -1e-12, kind="stable")
+        f_, i_ = po.unique_directions(U[order], mats)
+        rank = np.empty_like(order)
+        rank[order] = np.arange(len(order))
+        first, inv = order[f_], i_[rank]
+    else:
+        first, inv = po.unique_directions(U, mats)
     return dict(V=Vc, T=T, centre=c, corners=corners, syms=syms, mats=mats, G=G, U=U, Hs=Hs, Vs=Vs, first=first, inv=inv,
-                n_main=len(u_main), shape=AZ.shape)
+                n_main=len(u_main), shape=AZ.shape, forced=forced)
+
+
+def syms_text(m) -> str:
+    """The symmetries of a model for the reports, the imposed mirror flagged."""
+    from ser.stamp import MIRROR_X
+    return ", ".join(f"{x} (forced, models.force_mirror_x)" if (x == MIRROR_X and m.get("forced")) else x
+                     for x in m["syms"]) or "none"
 
 
 class Engine:
@@ -220,17 +242,6 @@ def run_model(P, name: str, pr: Progress, out_dir: str, m, bands) -> None:
     res, stats = {}, {}
     t_all = time.perf_counter()
     npz = os.path.join(out_dir, f"{name}_S1.npz")
-    md = os.path.join(out_dir, f"{name}_S1.md")
-    keep = [b for b in P.bands() if b not in bands]
-    if keep:
-        if not os.path.exists(npz):
-            raise FileNotFoundError(f"{npz}: needed to keep the bands {', '.join(keep)}; run without --bands first")
-        z = np.load(npz)
-        for b in keep:
-            res[b] = (z[f"f_{b}_hz"], z[f"S_{b}"], z[f"S_cone_{b}"])
-            st = z[f"stat_{b}"] if f"stat_{b}" in z else None
-            stats[b] = (dict(d=float(z[f"ray_spacing_{b}_m"]), rays_mean=st[0], rays_max=st[1], hits_mean=st[2],
-                             wall=st[3]) if st is not None else dict(d=float(z[f"ray_spacing_{b}_m"]), row=_old_row(md, b)))
     try:
         for band in bands:
             f = po.band_freqs(P, band)
@@ -246,8 +257,8 @@ def run_model(P, name: str, pr: Progress, out_dir: str, m, bands) -> None:
                                hits_mean=float(hits.mean()), wall=wall)
     finally:
         eng.close()
-    res = {b: res[b] for b in P.bands()}
-    stats = {b: stats[b] for b in P.bands()}
+    res = {b: res[b] for b in P.bands() if b in res}
+    stats = {b: stats[b] for b in P.bands() if b in stats}
     pr.step(f"{name}: writing results, report, maps")
     G = m["G"]
     from ser.stamp import current
@@ -262,14 +273,16 @@ def run_model(P, name: str, pr: Progress, out_dir: str, m, bands) -> None:
         if "row" not in stats[band]:
             s = stats[band]
             sv[f"stat_{band}"] = np.array([s["rays_mean"], s["rays_max"], s["hits_mean"], s["wall"]])
-    np.savez_compressed(os.path.join(out_dir, f"{name}_S1.npz"), **sv)
+    from ser.stamp import save_bands
+    kept = save_bands(npz, sv, list(res), P)            # the other bands computed before, each with its own stamp
     pngs = maps(P, name, out_dir, G, res)
 
     w = np.cos(np.radians(G["el"]))[:, None] * np.ones(len(G["az"]))[None, :]
     r = [f"# S1 -- {name}: physical optics, first bounce, exact shadowing", "",
          f"SER_CALCULATOR {__version__}; {time.strftime('%Y-%m-%d %H:%M')}; mesh `out/S0/{name}_mesh.npz` "
          f"({len(m['T'])} triangles); frame {F.frame_text(P)}; symmetries used: "
-         f"{', '.join(m['syms']) or 'none'}.", "",
+         f"{syms_text(m)}; bands computed in this run: {', '.join(res)}"
+         f"{'; kept from an earlier run: ' + ', '.join(kept) if kept else ''}.", "",
          f"Directions: grid {m['shape'][0]} el × {m['shape'][1]} az + {G['n_nose_cone']} in the fine nose cone + "
          f"{len(G['cone_az']) - G['n_nose_cone']} in the fine side band = "
          f"{len(m['U'])}, of which {len(m['first'])} distinct computed; {eng.label}; total "
@@ -306,15 +319,8 @@ def main(argv):
     if argv[:1] == ["--probe"]:
         probe(P, argv[1] if len(argv) > 1 else "US_B")
         return
-    bands = list(P.bands())
-    if argv[:1] == ["--bands"]:
-        if len(argv) < 2:
-            raise SystemExit("--bands needs a comma list of bands, e.g. --bands S")
-        bands = [b for b in argv[1].split(",") if b]
-        unknown = [b for b in bands if b not in P.bands()]
-        if unknown:
-            raise SystemExit(f"unknown band(s) {', '.join(unknown)}; radar bands: {', '.join(P.bands())}")
-        argv = argv[2:]
+    from ser.stages import take_bands
+    bands, argv = take_bands(P, argv)
     names = argv or list(P.get("models.names"))
     out_dir = os.path.join(P.path_of("tool.out_dir"), "S1")
     os.makedirs(out_dir, exist_ok=True)

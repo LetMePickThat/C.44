@@ -25,7 +25,7 @@ def main(argv):
     for m in argv or list(P.get("models.names")):
         z = np.load(os.path.join(out, f"{m}_{stage}.npz"))
         G = dict(az=z["az_deg"], el=z["el_deg"])
-        res = {b: (z[f"f_{b}_hz"], z[f"S_{b}"], None) for b in P.bands()}
+        res = {b: (z[f"f_{b}_hz"], z[f"S_{b}"], None) for b in P.bands() if f"S_{b}" in z}   # the bands computed
         for f in s1_po.maps(P, m, out, G, res, stage, STAGES[stage], POLS[stage]):
             print(os.path.join(out, f), flush=True)
     return 0

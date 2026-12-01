@@ -15,6 +15,7 @@ Changing a model or a parameter: run this; only the stale results are recomputed
       --images  also redraw the images of the stages not recomputed
       --plan    only print what would be computed
       --until SX  stop after stage SX (S0, S1, S2, S3)
+      --bands S,Ku  compute only these bands (default every radar band); the others already computed are kept
 """
 from __future__ import annotations
 
@@ -29,7 +30,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from ser.params import load                       # noqa: E402
 from ser.progress import Progress                 # noqa: E402
-from ser.stamp import current, of_npz             # noqa: E402
+from ser.stamp import band_state, current, of_npz  # noqa: E402
+from ser.stages import take_bands                 # noqa: E402
 from ser.stages import name as stage_name         # noqa: E402
 
 STAGES = [("S0", "s0_mesh_check.py", "S0/{m}_mesh.npz"),
@@ -39,12 +41,15 @@ STAGES = [("S0", "s0_mesh_check.py", "S0/{m}_mesh.npz"),
 IMAGE_STAGES = ("S1", "S2", "S3")
 
 
-def stale(P, out: str, m: str, rel: str, st: str) -> bool:
+def stale(P, out: str, m: str, rel: str, st: str, band: str = "") -> bool:
+    """A stage file of a model is to be computed: missing or another stamp; S1..S3 per band (ser.stamp.band_state)."""
     path = os.path.join(out, rel.format(m=m))
-    if not os.path.exists(path):
-        return True
-    with np.load(path) as z:
-        return of_npz(z) != current(P, m, st)
+    if st == "S0" or not band:
+        if not os.path.exists(path):
+            return True
+        with np.load(path) as z:
+            return of_npz(z) != current(P, m, st)
+    return band_state(P, m, st, path, band) != "ok"
 
 
 def run(cmd, pr: Progress, label: str) -> None:
@@ -59,8 +64,13 @@ def run(cmd, pr: Progress, label: str) -> None:
 
 def main(argv):
     force, images = "--force" in argv, "--images" in argv
-    names_arg = [a for i, a in enumerate(argv) if not a.startswith("--") and not (i and argv[i - 1] == "--until")]
     P = load()
+    bands = list(P.bands())
+    if "--bands" in argv:                            # compute S, Ku or both (user, 1 Dec 2026)
+        i = argv.index("--bands")
+        bands, rest = take_bands(P, argv[i:])
+        argv = argv[:i] + rest
+    names_arg = [a for i, a in enumerate(argv) if not a.startswith("--") and not (i and argv[i - 1] == "--until")]
     names = names_arg or list(P.get("models.names"))
     unknown = [n for n in names if n not in P.get("models.names")]
     if unknown:
@@ -72,31 +82,47 @@ def main(argv):
         if last not in [s[0] for s in stages]:
             raise SystemExit(f"--until must be one of {', '.join(s[0] for s in stages)}")
         stages = stages[:[s[0] for s in stages].index(last) + 1]
+    # plan: per model, the stages to run and, for S1..S3, the bands each must compute (a band is recomputed from the
+    # first stage where it is missing or stale, and in every later stage; a new mesh check redoes every band)
     plan = {}
     for m in names:
-        todo, after = [], force
+        todo, s0_new = [], force
+        after = {b: force for b in bands}
         for st, _, rel in stages:
-            after = after or stale(P, out, m, rel, st)
-            if after:
-                todo.append(st)
+            if st == "S0":
+                s0_new = s0_new or stale(P, out, m, rel, st)
+                if s0_new:
+                    todo.append((st, []))
+                    after = {b: True for b in bands}
+                continue
+            run_b = []
+            for b in bands:
+                after[b] = after[b] or stale(P, out, m, rel, st, b)
+                if after[b]:
+                    run_b.append(b)
+            if run_b:
+                todo.append((st, run_b))
         plan[m] = todo
-    imgs = {m: [st for st in IMAGE_STAGES if (st in plan[m] or images) and any(s[0] == st for s in stages)]
+    imgs = {m: [st for st in IMAGE_STAGES if (any(t[0] == st for t in plan[m]) or images) and any(s[0] == st for s in stages)]
             for m in names}
+
+    def what(m):
+        return ", ".join(stage_name(st) + (f" ({'/'.join(b)})" if b else "") for st, b in plan[m]) or "nothing (up to date)"
     if "--plan" in argv:
         for m in names:
-            print(f"{m}: compute {', '.join(map(stage_name, plan[m])) or 'nothing (up to date)'}; "
-                  f"images {', '.join(map(stage_name, imgs[m])) or 'none'}")
+            print(f"{m}: compute {what(m)}; images {', '.join(map(stage_name, imgs[m])) or 'none'}")
         return
     n = sum(len(v) for v in plan.values()) + sum(3 * len(v) for v in imgs.values())
     pr = Progress(max(n, 1), os.path.join(out, "progress_run_all.txt"))
     for m in names:
-        pr.note(f"{m}: to compute {', '.join(map(stage_name, plan[m])) or 'nothing (up to date)'}")
+        pr.note(f"{m}: to compute {what(m)}")
+    scripts = {st: sc for st, sc, _ in stages}
     # one model after the other, its stages then its images (user, 1 Dec 2026): a finished model can be studied while
     # the next ones are computed
     for m in names:
-        for st, script, _ in stages:
-            if st in plan[m]:
-                run([script, m], pr, f"{m}: {stage_name(st)}")
+        for st, bs in plan[m]:
+            run(([scripts[st]] + (["--bands", ",".join(bs)] if bs else []) + [m]), pr,
+                f"{m}: {stage_name(st)}" + (f" ({'/'.join(bs)})" if bs else ""))
         for st in imgs[m]:
             run(["s1_maps.py", m, "--stage", st], pr, f"{m}: {stage_name(st)} az / el maps")
             run(["s1_cuts.py", m, "--stage", st], pr, f"{m}: {stage_name(st)} polar cuts")

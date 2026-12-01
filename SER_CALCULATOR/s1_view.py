@@ -625,7 +625,10 @@ def main(argv):
         argv = [a for a in argv if a != "--window-only"]
         outs = ["window"]
     stage, argv = take_stage(argv)
-    name, bands = argv[0], argv[1:] or list(P.bands())
+    name, bands = argv[0], argv[1:]
+    if not bands:                                    # every band computed for this stage
+        with np.load(os.path.join(P.path_of("tool.out_dir"), stage, f"{name}_{stage}.npz")) as z_:
+            bands = [b for b in P.bands() if f"S_{b}" in z_]
     B = F.basis(P)
     for band in bands:
         s = build(P, name, band, stage)
@@ -635,6 +638,11 @@ def main(argv):
         # the satellite and its edges on a layer above the bubble (same camera): always visible through it
         ren_top = vtk.vtkRenderer()
         ren_top.SetLayer(1)
+        # every text on the screen and the colour bar on a third layer, over the bubble AND the model (user, 1 Dec 2026:
+        # the model hid the bottom-left lines); not interactive: the mouse acts on the scene's camera
+        ren_text = vtk.vtkRenderer()
+        ren_text.SetLayer(2)
+        ren_text.InteractiveOff()
         ren_top.SetActiveCamera(ren.GetActiveCamera())
         # the shared camera's near / far planes always from the bubble's scene: the mouse style resets them on the top
         # layer (the poked renderer), whose props are only the model and the reference dots, and the dots along the
@@ -655,10 +663,10 @@ def main(argv):
             raise ValueError(f"{P.path}: view.model_style '{style}' unknown (solid, mesh)")
         for a in s["dots"] + s["refs"]:                 # reference dots and values always on top
             ren_top.AddActor(a)
-        ren_top.AddViewProp(s["bar"])                   # colour bar over the scene, no strip of its own
-        ren_top.AddViewProp(s["bar_title"])
+        ren_text.AddViewProp(s["bar"])                   # colour bar over the scene, no strip of its own
+        ren_text.AddViewProp(s["bar_title"])
         for a in s["header"]:
-            ren.AddViewProp(a)
+            ren_text.AddViewProp(a)
         s["bar"].GetTitleTextProperty().SetColor(0, 0, 0)
         s["bar"].GetLabelTextProperty().SetColor(0, 0, 0)
         s["bar"].GetAnnotationTextProperty().SetColor(0, 0, 0)
@@ -677,9 +685,10 @@ def main(argv):
         ren.SetMaximumNumberOfPeels(12)
         ren.SetOcclusionRatio(0.0)
         ren.UseFXAAOn()
-        win.SetNumberOfLayers(2)
+        win.SetNumberOfLayers(3)
         win.AddRenderer(ren)
         win.AddRenderer(ren_top)
+        win.AddRenderer(ren_text)
         win.SetSize(1100, 900)
         win.SetWindowName(f"RCS bubble {name} {band}")
         axes = vtk.vtkAxesActor()
@@ -723,17 +732,17 @@ def main(argv):
         hint = vtk.vtkTextActor()
         hint.SetInput("X: export this view as a PNG")
         info_text(hint, 0, P)
-        ren.AddViewProp(hint)
+        ren_text.AddViewProp(hint)
         btn = vtk.vtkTextActor()
         info_text(btn, 1, P)
-        ren.AddViewProp(btn)
+        ren_text.AddViewProp(btn)
 
         fkey = vtk.vtkTextActor()                     # key F: band mean <-> band center (user, 1 Dec 2026)
         info_text(fkey, 2, P)
-        ren.AddViewProp(fkey)
+        ren_text.AddViewProp(fkey)
         ckey = vtk.vtkTextActor()                     # key C: dot values track <-> detection (user, 1 Dec 2026)
         info_text(ckey, 3, P)
-        ren.AddViewProp(ckey)
+        ren_text.AddViewProp(ckey)
         # interactive window only, bottom centre: the RCS the ship would see from the viewer's place (user, 1 Dec
         # 2026), per the dots' preset (track / detection), band mean; updated after each move and key
         seen = vtk.vtkTextActor()
@@ -747,7 +756,7 @@ def main(argv):
         stp.SetJustificationToCentered()
         stp.SetVerticalJustificationToBottom()
         set_font(stp, P)
-        ren.AddViewProp(seen)
+        ren_text.AddViewProp(seen)
         from ser.units import m2 as m2_
 
         def update_seen() -> None:
@@ -781,27 +790,27 @@ def main(argv):
                 ea.GetProperty().SetLineWidth(1.0 * k)
             om.SetEnabled(0 if on else 1)                   # 2D overlays do not survive tiled rendering
             if on:
-                ren_top.RemoveViewProp(s["bar"])
-                ren_top.RemoveViewProp(s["bar_title"])
+                ren_text.RemoveViewProp(s["bar"])
+                ren_text.RemoveViewProp(s["bar_title"])
                 for a in s["header"]:
-                    ren.RemoveViewProp(a)
-                ren.RemoveViewProp(hint)
-                ren.RemoveViewProp(btn)
-                ren.RemoveViewProp(fkey)
-                ren.RemoveViewProp(ckey)
-                ren.RemoveViewProp(seen)
+                    ren_text.RemoveViewProp(a)
+                ren_text.RemoveViewProp(hint)
+                ren_text.RemoveViewProp(btn)
+                ren_text.RemoveViewProp(fkey)
+                ren_text.RemoveViewProp(ckey)
+                ren_text.RemoveViewProp(seen)
             else:
                 for lb in s["labels"] + s["refs"]:
                     lb.GetTextProperty().SetFontSize(13)
-                ren_top.AddViewProp(s["bar"])
-                ren_top.AddViewProp(s["bar_title"])
+                ren_text.AddViewProp(s["bar"])
+                ren_text.AddViewProp(s["bar_title"])
                 for a in s["header"]:
-                    ren.AddViewProp(a)
-                ren.AddViewProp(hint)
-                ren.AddViewProp(btn)
-                ren.AddViewProp(fkey)
-                ren.AddViewProp(ckey)
-                ren.AddViewProp(seen)
+                    ren_text.AddViewProp(a)
+                ren_text.AddViewProp(hint)
+                ren_text.AddViewProp(btn)
+                ren_text.AddViewProp(fkey)
+                ren_text.AddViewProp(ckey)
+                ren_text.AddViewProp(seen)
             cam.SetWindowCenter(0.0, 0.0) if on else cam.SetWindowCenter(WINDOW_SHIFT, 0.0)
 
         def render_png(fn: str, sub: str) -> None:

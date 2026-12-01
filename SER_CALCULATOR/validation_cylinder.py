@@ -14,7 +14,8 @@ end discs, (4 pi A^2 / lambda^2) cos^2(t) [2 J1(x) / x]^2, x = 2 k r sin t (t fr
 
 Writes <tool.out_dir>/validation/<model>_rcscylinder_<band>.png and <model>_rcscylinder.md.
 
-  python validation_cylinder.py [MODEL]          (default CYL_D25_L100)
+  python validation_cylinder.py [MODEL] [--icons] (default CYL_D25_L100; --icons: a copy <...>_icons.png with the
+                                                  cylinder at its orientation under each elevation tick, nothing else)
 """
 from __future__ import annotations
 
@@ -64,6 +65,37 @@ def closed_form(el_mw_deg, f_hz, R_M, H_M):
     return side + caps, k * R_M * H_M ** 2, 4 * np.pi * a ** 2 / lam ** 2
 
 
+def draw_icons(fig, ax, ticks, r_m, h_m) -> None:
+    """Under each elevation tick, the cylinder as the radar sees it (user, 1 Dec 2026): the radar is below the icon
+    (grey arrow), the cylinder is drawn in the cut plane, its nose end (+Z) in red; at el_MW the angle between the
+    axis and the direction to the radar is 90 deg - el_MW (+90: nose toward the radar, 0: broadside, -90: tail)."""
+    from matplotlib.patches import FancyArrow, Polygon
+    fig.canvas.draw()
+    size = 0.052                                             # icon side, share of the figure width
+    W, H = fig.get_size_inches()
+    hs = size * W / H                                       # the same side in figure-height units
+    lab_bottom = min(t.get_window_extent().y0 for t in ax.get_xticklabels()) / fig.bbox.height
+    for el in ticks:
+        x = fig.transFigure.inverted().transform(ax.transData.transform((el, ax.get_ylim()[0])))[0]
+        ia = fig.add_axes([x - size / 2, lab_bottom - hs - 0.006, size, hs])
+        ia.set_xlim(-1, 1)
+        ia.set_ylim(-1, 1)
+        ia.set_aspect("equal")
+        ia.axis("off")
+        a = np.radians(-el)                                  # the nose direction in the icon (down = toward the radar)
+        u = np.array([np.cos(a), np.sin(a)])
+        n = np.array([-u[1], u[0]])
+        L = 0.62
+        R = max(0.07, L * r_m / h_m)                         # radius at the model's proportions (kept visible)
+        c = np.array([0.0, 0.18])
+        q = [c - L * u - R * n, c + L * u - R * n, c + L * u + R * n, c - L * u + R * n]
+        ia.add_patch(Polygon(q, closed=True, fc="0.72", ec="0.25", lw=0.8))
+        nq = [c + 0.78 * L * u - R * n, c + L * u - R * n, c + L * u + R * n, c + 0.78 * L * u + R * n]
+        ia.add_patch(Polygon(nq, closed=True, fc="tab:red", ec="0.25", lw=0.8))      # nose end
+        ia.add_patch(FancyArrow(0.0, -1.0, 0.0, 0.32, width=0.05, head_width=0.2, head_length=0.14,
+                                length_includes_head=True, color="0.45", lw=0))     # from the radar (below)
+
+
 def main(argv):
     import matplotlib
     matplotlib.use("Agg")
@@ -71,6 +103,8 @@ def main(argv):
     from ser.fonts import use_in_matplotlib
     P = load()
     use_in_matplotlib(P)
+    icons = "--icons" in argv                               # a copy of the figure with the cylinder under each tick
+    argv = [a for a in argv if a != "--icons"]
     name = argv[0] if argv else "CYL_D25_L100"
     out = P.path_of("tool.out_dir")
     od = os.path.join(out, "validation")
@@ -82,8 +116,10 @@ def main(argv):
     H_M = float(ext @ nose)                                 # along the axis (nose)
     R_M = float(0.25 * (ext.sum() - H_M))                   # half the mean of the two other extents
     rows = []
-    for band in P.bands():
-        fig, ax = plt.subplots(figsize=(10, 6), dpi=150)
+    with np.load(os.path.join(out, "S1", f"{name}_S1.npz")) as z1_, np.load(os.path.join(out, "S3", f"{name}_S3.npz")) as z3_:
+        have = [b for b in P.bands() if f"S_{b}" in z1_ and f"S_{b}" in z3_]
+    for band in have:
+        fig, ax = plt.subplots(figsize=(10, 6.9 if icons else 6), dpi=150)
         for st, ls in (("S1", "-"), ("S3", "--")):
             z = np.load(os.path.join(out, st, f"{name}_{st}.npz"))
             f = z[f"f_{band}_hz"]
@@ -111,11 +147,19 @@ def main(argv):
         ax.set_title(f"{name}: circular cylinder RCS, r = {R_M:.3f} m, h = {H_M:.3f} m, {band} {f[ic] / 1e9:.3f} GHz "
                      f"(MathWorks example: 3.5 GHz)")
         ax.legend(loc="lower center", fontsize=8, ncol=3)
-        fn = os.path.join(od, f"{name}_rcscylinder_{band}.png")
+        fn = os.path.join(od, f"{name}_rcscylinder_{band}{'_icons' if icons else ''}.png")
         fig.tight_layout()
+        if icons:
+            fig.subplots_adjust(bottom=0.2)
+            ax.xaxis.labelpad = 52                               # the axis title under the icons
+            draw_icons(fig, ax, ax.get_xticks(), R_M, H_M)
+            fig.text(0.99, 0.008, "Icons: radar below (grey arrow), cylinder in the cut plane, nose (+Z) in red",
+                     ha="right", va="bottom", fontsize=7, color="0.3")
         fig.savefig(fn)
         plt.close(fig)
         print(fn, flush=True)
+    if icons:
+        return 0
     md = [f"# {name} -- cylinder of the MathWorks rcscylinder example", "",
           f"{time.strftime('%Y-%m-%d %H:%M')}; r = {R_M:.3f} m, h = {H_M:.3f} m (from the mesh); cut in a plane containing the axis; band "
           "center; el_MW = 90 deg - angle from the nose.", "",

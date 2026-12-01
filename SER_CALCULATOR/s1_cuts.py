@@ -68,7 +68,7 @@ def main(argv):
     ticks = rcs_ticks(P)
     for name in names:
         z = np.load(os.path.join(out, f"{name}_{stage}.npz"))
-        for band in P.bands():
+        for band in [b for b in P.bands() if f"S_{b}" in z]:      # the bands computed
             f = z[f"f_{band}_hz"]
             ic = len(f) // 2
             S = z[f"S_{band}"][:, :, ic]

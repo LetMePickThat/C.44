@@ -7,6 +7,8 @@ import hashlib
 import json
 import os
 
+import numpy as np
+
 from ser import __version__
 
 
@@ -20,7 +22,7 @@ def file_sha(path: str) -> str:
 
 # parameters that never change a computed result: checks, display, speed-only settings
 NOT_IN_STAMP = ("checks.", "view.", "cuts.", "tool.", "physics.engine", "physics.gpu_batch", "physics.n_workers",
-                "models.names")             # the list of models to compute is no input of a result (user 1 Dec 2026:
+                "models.names", "models.force_mirror_x")             # the list of models to compute is no input of a result (user 1 Dec 2026:
                                             # adding a model had made every other model out of date)
 
 
@@ -36,8 +38,9 @@ STAGE_PARAMS = {
 ORDER = ("S0", "S1", "S2", "S3")
 
 
-def params_sha(P, stage: str = "") -> str:
-    """sha256 of the parameter values a stage depends on (all result parameters when no stage is given)."""
+def params_sha(P, stage: str = "", name: str = "") -> str:
+    """sha256 of the parameter values a stage depends on (all result parameters when no stage is given); for a model,
+    whether its left/right mirror is forced (models.force_mirror_x: only that model's results depend on it)."""
     if stage:
         pref = tuple(x for st in ORDER[:ORDER.index(stage) + 1] for x in STAGE_PARAMS[st])
         keep = lambda k: k.startswith(pref) and not k.startswith(NOT_IN_STAMP)
@@ -45,6 +48,8 @@ def params_sha(P, stage: str = "") -> str:
         keep = lambda k: not k.startswith(NOT_IN_STAMP)
     vals = {k: v["value"] for k, v in sorted(P._e.items()) if keep(k)}
     vals["__radar_bands__"] = P.bands()
+    if name and stage not in ("", "S0") and name in forced_mirror(P):
+        vals["__mirror_x_forced__"] = True
     return hashlib.sha256(json.dumps(vals, sort_keys=True, default=str).encode()).hexdigest()
 
 
@@ -53,7 +58,73 @@ def obj_path(P, name: str) -> str:
 
 
 def current(P, name: str, stage: str = "") -> dict:
-    return dict(obj_sha=file_sha(obj_path(P, name)), params_sha=params_sha(P, stage), tool_version=__version__)
+    return dict(obj_sha=file_sha(obj_path(P, name)), params_sha=params_sha(P, stage, name), tool_version=__version__)
+
+
+MIRROR_X = "mirror az -> -az (plane nose / el 90)"     # the left/right mirror: x -> -x, plane of the nose and +Y
+
+
+def forced_mirror(P) -> list:
+    """Models whose left/right mirror (MIRROR_X) is used even when S0 did not find it exact (user, 1 Dec 2026: half
+    the directions computed, the other side by mirror; approximate for a model that is not exactly symmetric)."""
+    try:
+        return list(P.get("models.force_mirror_x"))
+    except KeyError:
+        return []
+
+
+# ---------------------------------------------------------------- results per band (user, 1 Dec 2026)
+# Every stage file (S1..S3) holds the bands computed so far, each with its own stamp (stamp_<band>, the json of
+# current() when that band was computed); a band never computed is absent. Files written before keep the file stamp.
+def band_keys(b: str):
+    return (f"f_{b}_hz", f"S_{b}", f"S_cone_{b}", f"Sb_{b}", f"Sb_cone_{b}", f"ray_spacing_{b}_m", f"stat_{b}",
+            f"Se_{b}", f"Se_cone_{b}", f"Sdd_{b}", f"stamp_{b}")
+
+
+def band_stamp(z, b: str) -> dict:
+    if f"stamp_{b}" in z:
+        return json.loads(str(z[f"stamp_{b}"]))
+    return of_npz(z)
+
+
+def bands_in(z, P) -> list:
+    return [b for b in P.bands() if f"S_{b}" in z]
+
+
+def band_state(P, name: str, stage: str, path: str, b: str, cur: dict = None) -> str:
+    """'ok', 'stale' or 'missing' for one band of a stage file."""
+    if not os.path.exists(path):
+        return "missing"
+    try:
+        with np.load(path) as z:
+            if f"S_{b}" not in z and not (stage == "S0"):
+                return "missing"
+            st = of_npz(z) if stage == "S0" else band_stamp(z, b)
+    except Exception:                          # being written
+        return "missing"
+    return "ok" if st == (cur or current(P, name, stage)) else "stale"
+
+
+def save_bands(path: str, sv: dict, new_bands, P) -> list:
+    """Write a stage file: the bands just computed (sv) plus, from the file already there, every other band computed
+    before on the same direction grid, with its own stamp. Returns the bands kept from the earlier file."""
+    for b in new_bands:
+        sv[f"stamp_{b}"] = np.array(json.dumps({k: str(sv[k]) for k in ("obj_sha", "params_sha", "tool_version")}))
+    kept = []
+    if os.path.exists(path):
+        with np.load(path) as z:
+            same = all(k in z and np.array_equal(z[k], sv[k]) for k in ("az_deg", "el_deg", "cone_az_deg", "cone_el_deg"))
+            for b in P.bands():
+                if b in new_bands or f"S_{b}" not in z or not same:
+                    continue
+                for k in band_keys(b):
+                    if k in z:
+                        sv[k] = z[k]
+                if f"stamp_{b}" not in z:
+                    sv[f"stamp_{b}"] = np.array(json.dumps(of_npz(z)))
+                kept.append(b)
+    np.savez_compressed(path, **sv)
+    return kept
 
 
 def of_npz(z) -> dict:

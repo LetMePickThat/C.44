@@ -40,7 +40,7 @@ def db(x):
     return 10 * np.log10(np.maximum(x, 1e-30))
 
 
-def run_model(P, name: str, pr: Progress, out_dir: str, m, nb: int) -> None:
+def run_model(P, name: str, pr: Progress, out_dir: str, m, nb: int, bands=None) -> None:
     from ser.sbr_gpu import expand, symmetry_bases
     pr.step(f"{name}: building the ray-tracing scene ({len(m['T'])} triangles), symmetry bases")
     eng = engine(P, m)
@@ -48,12 +48,13 @@ def run_model(P, name: str, pr: Progress, out_dir: str, m, nb: int) -> None:
     res, stats = {}, {}
     t_all = time.perf_counter()
     F = m["first"]
-    for band in P.bands():
+    planned = math.ceil(len(F) / int(P.get("physics.gpu_batch")))       # the chunks counted in main()
+    for band in (bands or list(P.bands())):
         f = po.band_freqs(P, band)
         d = po.ray_spacing(P, band)
         t0 = time.perf_counter()
         Sb, rays, hits, _ = eng.run(m["U"][F], m["Hs"][F], m["Vs"][F], f, d, m["corners"], nb,
-                                    lambda j, n, b=band: pr.step(f"{name} {band}: chunk {j}/{n}"))
+                                    lambda j, n, b=band: pr.chunk_step(f"{name} {b}: chunk {j}/{n}", j, n, planned))
         wall = time.perf_counter() - t0
         St_raw = Sb.sum(1)
         raw_gap = float(np.abs(St_raw[..., 0, 1] - St_raw[..., 1, 0]).max() / np.abs(St_raw).max())
@@ -82,7 +83,8 @@ def run_model(P, name: str, pr: Progress, out_dir: str, m, nb: int) -> None:
         sv[f"f_{band}_hz"], sv[f"S_{band}"], sv[f"S_cone_{band}"] = f, St, Sct
         sv[f"Sb_{band}"], sv[f"Sb_cone_{band}"] = Sm, Sc
         sv[f"ray_spacing_{band}_m"] = stats[band]["d"]
-    np.savez_compressed(os.path.join(out_dir, f"{name}_S2.npz"), **sv)
+    from ser.stamp import save_bands
+    kept = save_bands(os.path.join(out_dir, f"{name}_S2.npz"), sv, list(res), P)
     pngs = s1_po.maps(P, name, out_dir, G, tot, "S2", LABEL, ("HH", "VV", "HV"))
 
     w = (np.cos(np.radians(G["el"]))[:, None] * np.ones(len(G["az"]))[None, :]).ravel()
@@ -90,7 +92,8 @@ def run_model(P, name: str, pr: Progress, out_dir: str, m, nb: int) -> None:
     r = [f"# S2 -- {name}: shooting and bouncing rays, physical optics at every hit, up to {nb} bounces", "",
          f"SER_CALCULATOR {__version__}; {time.strftime('%Y-%m-%d %H:%M')}; mesh `out/S0/{name}_mesh.npz` "
          f"({len(m['T'])} triangles); frame {SF.frame_text(P)}, H = e_az, V = e_el; "
-         f"symmetries used: {', '.join(m['syms']) or 'none'}; GPU (NVIDIA Warp).", "",
+         f"symmetries used: {s1_po.syms_text(m)}; GPU (NVIDIA Warp); bands computed in this run: {', '.join(res)}"
+         f"{'; kept from an earlier run: ' + ', '.join(kept) if kept else ''}.", "",
          f"Directions: {len(m['U'])}, of which {len(m['first'])} computed; total {(time.perf_counter() - t_all) / 60:.1f} min.", "",
          "## Computation", "",
          "| Band | Frequencies (GHz) | Ray spacing (mm) | Rays per direction (mean) | Contributing hits per direction, by bounce (mean) | Time (min) |",
@@ -134,15 +137,17 @@ def run_model(P, name: str, pr: Progress, out_dir: str, m, nb: int) -> None:
 def main(argv):
     P = load()
     nb = int(P.get("physics.max_bounces"))
+    from ser.stages import take_bands
+    bands, argv = take_bands(P, argv)
     names = argv or list(P.get("models.names"))
     out_dir = os.path.join(P.path_of("tool.out_dir"), "S2")
     os.makedirs(out_dir, exist_ok=True)
     prep = {n: s1_po.prepare(P, n) for n in names}
     bat = int(P.get("physics.gpu_batch"))
-    pr = Progress(sum(2 + len(P.bands()) * math.ceil(len(m["first"]) / bat) for m in prep.values()),
+    pr = Progress(sum(2 + len(bands) * math.ceil(len(m["first"]) / bat) for m in prep.values()),
                   os.path.join(out_dir, "progress.txt"))
     for n in names:
-        run_model(P, n, pr, out_dir, prep[n], nb)
+        run_model(P, n, pr, out_dir, prep[n], nb, bands)
     pr.done()
 
 
