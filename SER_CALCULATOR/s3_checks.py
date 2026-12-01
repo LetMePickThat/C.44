@@ -113,7 +113,7 @@ def main():
          f"criteria: {tol_s} dB in the specular lobe; outside it up to {amax:.0f} deg from the normal, median <= {tol_med} dB and "
          f"max <= {tol_o} dB; beyond {amax:.0f} deg (grazing) documented only; points below reference max {null:+.0f} dB left out.", ""]
     fc = {b: 0.5 * (lo + hi) * 1e9 for b, (lo, hi) in bands.items()}
-    pr.step("method of moments against Mie (PEC sphere, ka = 1.5, S band centre)")
+    pr.step("method of moments against Mie (PEC sphere, ka = 1.5, S band center)")
     gap_mie = mie_check(2 * np.pi * fc[list(bands)[0]] / C0)
     r += [f"Method of moments against the Mie series (PEC sphere, ka = 1.5): {gap_mie:+.3f} dB.", ""]
     ok = abs(gap_mie) < 0.2

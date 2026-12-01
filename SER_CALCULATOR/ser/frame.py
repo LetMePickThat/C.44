@@ -79,8 +79,25 @@ def off_nose_deg(az_deg, el_deg) -> np.ndarray:
     return np.degrees(np.arccos(np.clip(np.cos(np.radians(el_deg)) * np.cos(np.radians(az_deg)), -1.0, 1.0)))
 
 
+def side_band(step_deg: float, half_deg: float) -> Tuple[np.ndarray, np.ndarray]:
+    """(az, el) in deg of the fine side band: off-nose angle 90 +- half_deg by step_deg, all around the nose axis (roll)
+    by step_deg (user, 1 Dec 2026: the narrow broadside lobe was sampled every 1 deg near +-X but finely near the
+    grid poles +-Y, so the RCS of a symmetric model looked asymmetric). Empty if half_deg <= 0."""
+    if half_deg <= 0:
+        return np.zeros(0), np.zeros(0)
+    n = round(half_deg / step_deg)
+    th = np.radians(90.0 + np.arange(-n, n + 1) * step_deg)                       # off-nose angle
+    ph = np.radians(np.arange(round(360.0 / step_deg)) * step_deg)                # roll about the nose
+    TH, PH = np.meshgrid(th, ph)
+    x, y, zz = np.cos(TH), np.sin(TH) * np.cos(PH), np.sin(TH) * np.sin(PH)       # aspect frame (nose, az 90, el 90)
+    az = np.mod(np.degrees(np.arctan2(y, x)), 360.0)
+    el = np.degrees(np.arcsin(np.clip(zz, -1.0, 1.0)))
+    return az.ravel(), el.ravel()
+
+
 def grids(P) -> Dict[str, np.ndarray]:
-    """Main regular grid (el rows x az columns) and the fine cone around the nose (flat lists)."""
+    """Main regular grid (el rows x az columns) and the fine directions (flat lists, stored as 'cone' by every stage):
+    the fine cone around the nose, then the fine side band around the directions normal to the nose (side_band)."""
     if P.get("angles.grid_shape") != "az_el_regular":
         raise ValueError(f"{P.path}: angles.grid_shape '{P.get('angles.grid_shape')}' unknown (only 'az_el_regular')")
     g = float(P.get("angles.grid_deg"))
@@ -94,4 +111,6 @@ def grids(P) -> Dict[str, np.ndarray]:
     n = round(h / f)
     pa, pe = np.meshgrid(np.arange(-n, n + 1) * f, np.arange(-n, n + 1) * f)
     keep = off_nose_deg(pa, pe) <= h + 1e-9
-    return dict(az=az, el=el, cone_az=np.mod(pa[keep], 360.0), cone_el=pe[keep])
+    sa, se = side_band(float(P.get("angles.side_fine_deg")), float(P.get("angles.side_fine_half_deg")))
+    return dict(az=az, el=el, cone_az=np.concatenate([np.mod(pa[keep], 360.0), sa]),
+                cone_el=np.concatenate([pe[keep], se]), n_nose_cone=int(keep.sum()))

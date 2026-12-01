@@ -112,7 +112,7 @@ def run_model(P, name: str, pr: Progress, out_dir: str, m) -> None:
     for band, s in stats.items():
         r.append(f"| {band} | {s['lmax'] * 1e3:.1f} | {s['nseg']} | {s['vis']:.0f} | {s['wall']:.1f} | {s['npair']} | "
                  f"{s['used']:.0f} | {s['wall2']:.1f} |")
-    r += ["", "## RCS at the band centre, S2 vs S3 (dBsm; median = solid-angle weighted; edges alone = their own RCS)", "",
+    r += ["", "## RCS at the band center, S2 vs S3 (dBsm; median = solid-angle weighted; edges alone = their own RCS)", "",
           "| Band | Pol | Median S2 | Median S3 | 5 % quantile S2 | 5 % quantile S3 | Min S2 | Min S3 | Max S3 | Median edges alone | Median double diffraction alone |",
           "|---|---|---|---|---|---|---|---|---|---|---|"]
     for band, (f, St, _) in tot.items():

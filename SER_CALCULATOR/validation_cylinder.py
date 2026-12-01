@@ -118,7 +118,7 @@ def main(argv):
         print(fn, flush=True)
     md = [f"# {name} -- cylinder of the MathWorks rcscylinder example", "",
           f"{time.strftime('%Y-%m-%d %H:%M')}; r = {R_M:.3f} m, h = {H_M:.3f} m (from the mesh); cut in a plane containing the axis; band "
-          "centre; el_MW = 90 deg - angle from the nose.", "",
+          "center; el_MW = 90 deg - angle from the nose.", "",
           "| Band | f (GHz) | Result | Pol | Broadside el 0 (dBsm) | Nose end el +90 | Tail end el -90 | Max |",
           "|---|---|---|---|---|---|---|---|"]
     md += [f"| {b} | {f_ / 1e9:.3f} | {st} | {p} | {a:+.1f} | {n:+.1f} | {t:+.1f} | {m:+.1f} |"

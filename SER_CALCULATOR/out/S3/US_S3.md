@@ -1,6 +1,6 @@
 # S3 -- US: edge (fringe) correction added to S2
 
-SER_CALCULATOR 0.7.0; 2026-12-01 18:47; method keller_minus_po; symmetries used: mirror el -> -el (plane nose / az 90); GPU (NVIDIA Warp); total 1.07 min.
+SER_CALCULATOR 0.7.0; 2026-12-01 22:37; method keller_minus_po; symmetries used: mirror el -> -el (plane nose / az 90); GPU (NVIDIA Warp); total 1.57 min.
 
 ## Edges
 
@@ -8,10 +8,10 @@ Sharp convex edges (normals >= 30.0 deg apart): 40252 (107.5 m); open-sheet edge
 
 | Band | Piece length max (mm) | Pieces | Visible pieces per direction (mean) | Time (s) | Double diffraction: pairs | pairs used per direction (mean) | time (s) |
 |---|---|---|---|---|---|---|---|
-| S | 204.6 | 44049 | 5274 | 12.0 | 1158876 | 396 | 7.8 |
-| Ku | 41.4 | 44576 | 5359 | 12.1 | 1383460 | 14135 | 14.6 |
+| S | 204.6 | 44049 | 5376 | 18.3 | 1158876 | 436 | 12.3 |
+| Ku | 41.4 | 44576 | 5463 | 18.6 | 1383460 | 14713 | 23.2 |
 
-## RCS at the band centre, S2 vs S3 (dBsm; median = solid-angle weighted; edges alone = their own RCS)
+## RCS at the band center, S2 vs S3 (dBsm; median = solid-angle weighted; edges alone = their own RCS)
 
 | Band | Pol | Median S2 | Median S3 | 5 % quantile S2 | 5 % quantile S3 | Min S2 | Min S3 | Max S3 | Median edges alone | Median double diffraction alone |
 |---|---|---|---|---|---|---|---|---|---|---|

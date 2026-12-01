@@ -39,9 +39,12 @@ def load_model(P, out: str, name: str):
     """The polydata of the model (corrected mesh, else source OBJ), None if neither exists."""
     mesh = os.path.join(out, "S0", f"{name}_mesh.npz")
     if os.path.exists(mesh):
-        with np.load(mesh) as z:
-            V, T = z["V"], z["T"]
-        return _polydata(V, T)
+        try:
+            with np.load(mesh) as z:
+                V, T = z["V"], z["T"]
+            return _polydata(V, T)
+        except Exception:                        # being written by the mesh check: the source OBJ meanwhile
+            pass
     obj = os.path.join(P.path_of("models.dir"), f"{name}.obj")
     if not os.path.exists(obj):
         return None

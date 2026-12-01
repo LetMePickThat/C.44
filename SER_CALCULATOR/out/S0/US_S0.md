@@ -1,6 +1,6 @@
 # S0 -- mesh US
 
-Source: `models/US.obj` (unchanged); repaired model: `models/US_S0_repaired.obj`; SER_CALCULATOR 0.7.0; 2026-12-01 18:43.
+Source: `models/US.obj` (unchanged); repaired model: `models/US_S0_repaired.obj`; SER_CALCULATOR 0.7.0; 2026-12-01 22:32.
 OBJ frame = ship frame (nose +Z, az +90 +X, el +90 +Y), metres.
 
 ## Geometry
@@ -16,8 +16,8 @@ OBJ frame = ship frame (nose +Z, az +90 +X, el +90 +Y), metres.
 | Extent x × y × z | 0.917 × 0.917 × 1.035 m (diagonal 1.660 m) |
 | Total area (two-sided triangles counted once) | 3.4882 m² |
 | Facet edges: median / 99 % / max | 0.00421 / 0.0748 / 0.211 m |
-| λ band S (2.6–2.93 GHz) | 10.23–11.53 cm; kL = 90–102 |
-| λ band Ku (13.5–14.5 GHz) | 2.07–2.22 cm; kL = 470–504 |
+| λ S band (2.6–2.93 GHz) | 10.23–11.53 cm; kL = 90–102 |
+| λ Ku band (13.5–14.5 GHz) | 2.07–2.22 cm; kL = 470–504 |
 
 ## Cleaning
 

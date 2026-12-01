@@ -1,15 +1,15 @@
 # S2 -- FR: shooting and bouncing rays, physical optics at every hit, up to 3 bounces
 
-SER_CALCULATOR 0.7.0; 2026-12-01 18:41; mesh `out/S0/FR_mesh.npz` (249734 triangles); frame (x_s, y_s, z_s) = (+Z, +X, +Y) of the OBJ (ship frame), H = e_az, V = e_el; symmetries used: mirror el -> -el (plane nose / az 90), mirror az -> -az (plane nose / el 90), mirror az 90 <-> el 90 (diagonal plane), rotation 180 deg about the nose, rotation 90 deg about the nose; GPU (NVIDIA Warp).
+SER_CALCULATOR 0.7.0; 2026-12-01 22:28; mesh `out/S0/FR_mesh.npz` (249734 triangles); frame (x_s, y_s, z_s) = (+Z, +X, +Y) of the OBJ (ship frame), H = e_az, V = e_el; symmetries used: mirror el -> -el (plane nose / az 90), mirror az -> -az (plane nose / el 90), mirror az 90 <-> el 90 (diagonal plane), rotation 180 deg about the nose, rotation 90 deg about the nose; GPU (NVIDIA Warp).
 
-Directions: 70185, of which 17244 computed; total 0.9 min.
+Directions: 106185, of which 21717 computed; total 1.2 min.
 
 ## Computation
 
 | Band | Frequencies (GHz) | Ray spacing (mm) | Rays per direction (mean) | Contributing hits per direction, by bounce (mean) | Time (min) |
 |---|---|---|---|---|---|
-| S | 2.600–2.930 (11) | 5.12 | 2.5e+04 | 1.34e+04 / 1.81e+03 / 319 | 0.12 |
-| Ku | 13.500–14.500 (11) | 2.07 | 1.52e+05 | 8.21e+04 / 1.11e+04 / 1.96e+03 | 0.44 |
+| S | 2.600–2.930 (11) | 5.12 | 2.46e+04 | 1.38e+04 / 1.74e+03 / 310 | 0.16 |
+| Ku | 13.500–14.500 (11) | 2.07 | 1.5e+05 | 8.48e+04 / 1.07e+04 / 1.91e+03 | 0.55 |
 
 ## Share of the bounce orders (power averaged over the sphere, solid angle, all frequencies, HH + VV + HV + VH)
 
@@ -18,7 +18,7 @@ Directions: 70185, of which 17244 computed; total 0.9 min.
 | S | 87.9 % | 11.1 % | 1.0 % | +0.80 |
 | Ku | 73.0 % | 23.7 % | 3.3 % | +1.41 |
 
-## RCS at the band centre (dBsm; median = solid-angle weighted)
+## RCS at the band center (dBsm; median = solid-angle weighted)
 
 | Band | f (GHz) | Pol | Nose (az 0, el 0) | Max (az, el) | Median | Median S1 part (bounce 1) |
 |---|---|---|---|---|---|---|

@@ -53,8 +53,11 @@ def stage_state(P, out: str, m: str):
         if not os.path.exists(path):
             res.append(("missing", None))
             continue
-        with np.load(path) as z:
-            res.append(("ok" if of_npz(z) == cur[st] else "stale", os.path.getmtime(path)))
+        try:
+            with np.load(path) as z:
+                res.append(("ok" if of_npz(z) == cur[st] else "stale", os.path.getmtime(path)))
+        except Exception:                        # being written by a running stage: shown as not computed yet
+            res.append(("missing", None))
     return res
 
 
@@ -76,8 +79,11 @@ def triangles(out: str, m: str):
     path = os.path.join(out, "S0", f"{m}_mesh.npz")
     if not os.path.exists(path):
         return None
-    with np.load(path) as z:
-        return int(z["T"].shape[0])
+    try:
+        with np.load(path) as z:
+            return int(z["T"].shape[0])
+    except Exception:                            # being written by the mesh check
+        return None
 
 
 class TextDialog(QDialog):
@@ -451,6 +457,7 @@ class Main(QMainWindow):
         self.proc.readyReadStandardOutput.connect(self.read_out)
         self.proc.finished.connect(self.done)
         self.proc_label, self.after, self.progress_file = label, after, progress_file
+        self.results_sig = self.results_signature()   # the table follows the results written during the run
         self.t0 = time.time()
         self.log.appendPlainText(f"--- {label}: {' '.join(args)}")
         self.bar.setRange(0, 0)
@@ -470,8 +477,22 @@ class Main(QMainWindow):
             if line.strip() and not line.startswith(("Warp ", "   ", "Module ")):
                 self.log.appendPlainText(line)
 
+    def results_signature(self):
+        """Dates of every result file of the listed models (mesh check, stages): a change = a stage finished."""
+        sig = []
+        for m in self.names():
+            for _, rel in STAGES:
+                pth = os.path.join(self.out, rel.format(m=m))
+                sig.append(os.path.getmtime(pth) if os.path.exists(pth) else 0.0)
+        return tuple(sig)
+
     def poll_progress(self):
         el = time.time() - self.t0
+        # live table (user, 1 Dec 2026): as soon as a stage writes its result, the table shows it, during the run
+        sig = self.results_signature()
+        if sig != getattr(self, "results_sig", None):
+            self.results_sig = sig
+            self.refresh()
         if self.progress_file and os.path.exists(self.progress_file) and os.path.getmtime(self.progress_file) >= self.t0 - 1:
             try:
                 lines = [ln for ln in open(self.progress_file, encoding="utf-8") if ln.startswith("step ")]

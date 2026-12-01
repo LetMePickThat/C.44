@@ -1,15 +1,15 @@
 # S2 -- US_B: shooting and bouncing rays, physical optics at every hit, up to 3 bounces
 
-SER_CALCULATOR 0.7.0; 2026-12-01 18:50; mesh `out/S0/US_B_mesh.npz` (531906 triangles); frame (x_s, y_s, z_s) = (+Z, +X, +Y) of the OBJ (ship frame), H = e_az, V = e_el; symmetries used: mirror el -> -el (plane nose / az 90); GPU (NVIDIA Warp).
+SER_CALCULATOR 0.7.0; 2026-12-01 22:41; mesh `out/S0/US_B_mesh.npz` (531906 triangles); frame (x_s, y_s, z_s) = (+Z, +X, +Y) of the OBJ (ship frame), H = e_az, V = e_el; symmetries used: mirror el -> -el (plane nose / az 90); GPU (NVIDIA Warp).
 
-Directions: 70185, of which 34785 computed; total 2.2 min.
+Directions: 106185, of which 52611 computed; total 3.2 min.
 
 ## Computation
 
 | Band | Frequencies (GHz) | Ray spacing (mm) | Rays per direction (mean) | Contributing hits per direction, by bounce (mean) | Time (min) |
 |---|---|---|---|---|---|
-| S | 2.600–2.930 (11) | 5.12 | 4.4e+04 | 2.58e+04 / 2.66e+03 / 1.13e+03 | 0.42 |
-| Ku | 13.500–14.500 (11) | 2.07 | 2.69e+05 | 1.58e+05 / 1.63e+04 / 6.94e+03 | 1.44 |
+| S | 2.600–2.930 (11) | 5.12 | 4.21e+04 | 2.75e+04 / 2.63e+03 / 1.13e+03 | 0.61 |
+| Ku | 13.500–14.500 (11) | 2.07 | 2.57e+05 | 1.68e+05 / 1.61e+04 / 6.94e+03 | 2.14 |
 
 ## Share of the bounce orders (power averaged over the sphere, solid angle, all frequencies, HH + VV + HV + VH)
 
@@ -18,7 +18,7 @@ Directions: 70185, of which 34785 computed; total 2.2 min.
 | S | 92.1 % | 6.3 % | 1.6 % | +0.35 |
 | Ku | 81.8 % | 13.1 % | 5.1 % | +0.88 |
 
-## RCS at the band centre (dBsm; median = solid-angle weighted)
+## RCS at the band center (dBsm; median = solid-angle weighted)
 
 | Band | f (GHz) | Pol | Nose (az 0, el 0) | Max (az, el) | Median | Median S1 part (bounce 1) |
 |---|---|---|---|---|---|---|
@@ -33,7 +33,7 @@ Directions: 70185, of which 34785 computed; total 2.2 min.
 
 | Band | raw max |HV - VH| / max |S| (computed directions, before the rule) | after the rule (every direction) |
 |---|---|---|
-| S | 8.56e-02 | 1.81e-16 |
+| S | 8.25e-02 | 1.81e-16 |
 | Ku | 3.06e-02 | 1.98e-16 |
 
 Maps: `US_B_S2_S_HH.png`, `US_B_S2_S_VV.png`, `US_B_S2_S_HV.png`, `US_B_S2_Ku_HH.png`, `US_B_S2_Ku_VV.png`, `US_B_S2_Ku_HV.png`.

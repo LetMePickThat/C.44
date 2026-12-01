@@ -133,3 +133,20 @@ display summary only, the radar sim will read the el/az truth table at the true 
 ship frame already: nose +Z, up +Y, metres): its 21 landing-gear groups removed (wheels, struts, jaws; gear and bay
 doors already closed in the file), everything else untouched; added to models.names; computation S0-S3 launched
 (Ku is long: ~35 min for S1 alone), its results not yet in this commit.
+
+1 Dec 2026 night (user; COMMITTED AND PUSHED with this note): wording "<band> band" and "center" in every displayed
+text (view.frequency value band_center; data key centre_obj_m unchanged). FINE SIDE BAND (option B, user): the 1 deg
+az/el grid has its poles at +-Y on the side ring, so the narrow broadside lobe and roll-narrow features were sampled
+finely near +-Y only (a symmetric model looked asymmetric, FR_B 6 dB between +-X and +-Y); angles.side_fine_deg 0.25,
+angles.side_fine_half_deg 3 add 36 000 directions (off-nose 90 +- 3 deg, all rolls) to the fine list stored as 'cone'
+by S1-S3 (ser/frame.side_band; n_nose_cone separates them). Display (s1_view): in the fine zones each grid point = mean
+in m2 of the fine samples under a Gaussian of the area of a 1 deg cell (disc_mean; cell means and a sharp disc were
+pole-dependent, checked on CYL_D25_L100: outline now 15.6 dBsm at every roll); track cone = mean of the fine samples
+when it fits in a fine zone; detection = nearest computed sample. Consequences: the bubble shows ~1 deg means in the
+fine zones (lobes narrower than 1 deg read lower than their peak); the tail (-Z) has no fine cone. All results
+stale: recompute on the user's call (FR, FR_B, US, US_B recomputed from the GUI at 22:27). GPU crash 1 Dec 22:22
+(Warp CUDA error 999 then "GPU is lost", machine frozen, power button) during S2 of the F-117A: no TDR / bugcheck; 15
+unclean shutdowns since Jan 2026 without bugcheck; a custom V/F curve in the MSI Afterburner Startup profile (+60..+165
+MHz at 525-900 mV); advised: reset Afterburner, check the 12VHPWR connector and PSU, power limit for long runs
+(nvidia-smi -pl 250). run_all now finishes each model (stages then images) before the next; the GUI table follows the
+result files live during a run (file dates polled every second, files being written read as not computed).

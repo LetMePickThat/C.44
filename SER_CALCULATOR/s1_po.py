@@ -2,7 +2,7 @@
 """S1 -- physical optics of the first bounce with exact shadowing, every direction of the grid, both radar bands.
 
 Input: <tool.out_dir>/S0/<model>_mesh.npz (repaired mesh, symmetries usable). Directions: the regular az / el grid and
-the fine cone around the nose (ser.frame, ship frame since 1 December 2026); poles and symmetric directions computed
+the fine cone around the nose and the fine side band normal to it (ser.frame, ship frame since 1 December 2026); poles and symmetric directions computed
 once (ser.po.unique_directions). Bands read from the radar file, frequencies.n_points_per_band points each.
 
 Outputs in <tool.out_dir>/S1/: <model>_S1.npz (scattering matrix [[HH, HV], [VH, VV]] per direction and frequency,
@@ -270,7 +270,8 @@ def run_model(P, name: str, pr: Progress, out_dir: str, m, bands) -> None:
          f"SER_CALCULATOR {__version__}; {time.strftime('%Y-%m-%d %H:%M')}; mesh `out/S0/{name}_mesh.npz` "
          f"({len(m['T'])} triangles); frame {F.frame_text(P)}; symmetries used: "
          f"{', '.join(m['syms']) or 'none'}.", "",
-         f"Directions: grid {m['shape'][0]} el × {m['shape'][1]} az + {len(G['cone_az'])} in the fine cone = "
+         f"Directions: grid {m['shape'][0]} el × {m['shape'][1]} az + {G['n_nose_cone']} in the fine nose cone + "
+         f"{len(G['cone_az']) - G['n_nose_cone']} in the fine side band = "
          f"{len(m['U'])}, of which {len(m['first'])} distinct computed; {eng.label}; total "
          f"{(time.perf_counter() - t_all) / 60:.1f} min.", "",
          "## Computation", "",
@@ -283,7 +284,7 @@ def run_model(P, name: str, pr: Progress, out_dir: str, m, bands) -> None:
             continue
         r.append(f"| {band} | {f[0] / 1e9:.3f}–{f[-1] / 1e9:.3f} ({len(f)}) | {s['d'] * 1e3:.2f} | "
                  f"{s['rays_mean']:.3g} / {s['rays_max']:.3g} | {s['hits_mean']:.3g} | {s['wall'] / 60:.1f} |")
-    r += ["", "## RCS at the band centre (HH = VV at the first bounce, dBsm)", "",
+    r += ["", "## RCS at the band center (HH = VV at the first bounce, dBsm)", "",
           "| Band | f (GHz) | Nose (az 0, el 0) | Max (az, el) | Median (solid angle) | Min |", "|---|---|---|---|---|---|"]
     for band, (f, Sm, _) in res.items():
         ic = len(f) // 2

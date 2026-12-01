@@ -144,7 +144,7 @@ def run_model(P, name: str, pr: Progress, out_dir: str) -> dict:
          f"| Facet edges: median / 99 % / max | {fmt(np.median(el))} / {fmt(np.percentile(el, 99))} / {fmt(el.max())} m |",
          ]
     for b, (l0, l1) in lam.items():
-        r.append(f"| λ band {b} ({bands[b][0]}–{bands[b][1]} GHz) | {l0 * 100:.2f}–{l1 * 100:.2f} cm; kL = {2 * np.pi * L / l1:.0f}–{2 * np.pi * L / l0:.0f} |")
+        r.append(f"| λ {b} band ({bands[b][0]}–{bands[b][1]} GHz) | {l0 * 100:.2f}–{l1 * 100:.2f} cm; kL = {2 * np.pi * L / l1:.0f}–{2 * np.pi * L / l0:.0f} |")
     r += ["", "## Cleaning", "",
           "| Defect | Count | Treatment |", "|---|---|---|",
           f"| Triangles collapsed by welding | {cst.n_collapsed} | removed |",

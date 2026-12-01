@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""RUN_ALL -- the whole RCS pipeline for the models of models.names, recomputing only what changed, then every image.
+"""RUN_ALL -- the whole RCS pipeline for the models of models.names, recomputing only what changed, then its images, model by model.
 
 For each model and each stage (S0 mesh check, S1 PO, S2 SBR, S3 edges when present), the stage is run when its
 output is missing or its stamp (sha256 of the OBJ, sha256 of the parameter values, tool version: ser.stamp) differs
 from the current one, and then every later stage of that model is run too. The images of every stage run (maps are
-az / el maps s1_maps.py, polar cuts s1_cuts.py and RCS bubbles s1_view.py --no-window) are made at the end.
+az / el maps s1_maps.py, polar cuts s1_cuts.py and RCS bubbles s1_view.py --no-window) are made right after that
+model's stages, before the next model starts (user, 1 Dec 2026: a finished model can be studied during the run).
 
 Adding a model: put <name>.obj in models.dir and add <name> to models.names in ser_params.toml, then run this.
 Changing a model or a parameter: run this; only the stale results are recomputed.
@@ -90,11 +91,12 @@ def main(argv):
     pr = Progress(max(n, 1), os.path.join(out, "progress_run_all.txt"))
     for m in names:
         pr.note(f"{m}: to compute {', '.join(map(stage_name, plan[m])) or 'nothing (up to date)'}")
+    # one model after the other, its stages then its images (user, 1 Dec 2026): a finished model can be studied while
+    # the next ones are computed
     for m in names:
         for st, script, _ in stages:
             if st in plan[m]:
                 run([script, m], pr, f"{m}: {stage_name(st)}")
-    for m in names:
         for st in imgs[m]:
             run(["s1_maps.py", m, "--stage", st], pr, f"{m}: {stage_name(st)} az / el maps")
             run(["s1_cuts.py", m, "--stage", st], pr, f"{m}: {stage_name(st)} polar cuts")

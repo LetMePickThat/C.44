@@ -106,7 +106,7 @@ def run_model(P, name: str, pr: Progress, out_dir: str, m, nb: int) -> None:
         p_b = [float(((np.abs(Sm[:, :, b]) ** 2).sum(axis=(-1, -2)).mean(-1).ravel() * w).sum()) for b in range(nb)]
         p_t = float(((np.abs(Sm.sum(2)) ** 2).sum(axis=(-1, -2)).mean(-1).ravel() * w).sum())
         r.append(f"| {band} | " + " | ".join(f"{100 * x / sum(p_b):.1f} %" for x in p_b) + f" | {db(p_t / p_b[0]):+.2f} |")
-    r += ["", "## RCS at the band centre (dBsm; median = solid-angle weighted)", "",
+    r += ["", "## RCS at the band center (dBsm; median = solid-angle weighted)", "",
           "| Band | f (GHz) | Pol | Nose (az 0, el 0) | Max (az, el) | Median | Median S1 part (bounce 1) |",
           "|---|---|---|---|---|---|---|"]
     for band, (f, Sm, _) in res.items():

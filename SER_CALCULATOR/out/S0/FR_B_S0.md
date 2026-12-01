@@ -1,6 +1,6 @@
 # S0 -- mesh FR_B
 
-Source: `models/FR_B.obj` (unchanged); repaired model: `models/FR_B_S0_repaired.obj`; SER_CALCULATOR 0.7.0; 2026-12-01 18:41.
+Source: `models/FR_B.obj` (unchanged); repaired model: `models/FR_B_S0_repaired.obj`; SER_CALCULATOR 0.7.0; 2026-12-01 22:29.
 OBJ frame = ship frame (nose +Z, az +90 +X, el +90 +Y), metres.
 
 ## Geometry
@@ -16,8 +16,8 @@ OBJ frame = ship frame (nose +Z, az +90 +X, el +90 +Y), metres.
 | Extent x × y × z | 0.363 × 0.363 × 2.207 m (diagonal 2.266 m) |
 | Total area (two-sided triangles counted once) | 3.6820 m² |
 | Facet edges: median / 99 % / max | 0.00652 / 0.0347 / 0.243 m |
-| λ band S (2.6–2.93 GHz) | 10.23–11.53 cm; kL = 123–139 |
-| λ band Ku (13.5–14.5 GHz) | 2.07–2.22 cm; kL = 641–688 |
+| λ S band (2.6–2.93 GHz) | 10.23–11.53 cm; kL = 123–139 |
+| λ Ku band (13.5–14.5 GHz) | 2.07–2.22 cm; kL = 641–688 |
 
 ## Cleaning
 

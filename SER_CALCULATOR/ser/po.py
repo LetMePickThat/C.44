@@ -137,7 +137,7 @@ def ray_spacing(P, band: str) -> float:
     rpl = P.get("physics.rays_per_lambda")
     if isinstance(rpl, dict):
         if band not in rpl:
-            raise ValueError(f"{P.path}: physics.rays_per_lambda has no value for band {band}")
+            raise ValueError(f"{P.path}: physics.rays_per_lambda has no value for the {band} band")
         rpl = rpl[band]
     return C0 / (P.bands()[band][1] * 1e9) / float(rpl)
 

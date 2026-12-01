@@ -5,7 +5,7 @@ For every direction (az, el) of the regular grid a point is drawn at distance r 
 u (ship frame since 1 December 2026: (x_s, y_s, z_s) = (+Z, +X, +Y) of the OBJ, ser.frame), r proportional to sigma_dB - view.floor_dbsm
 (0 below), r = view.radius_at_top model diagonals at view.top_dbsm; colour = sigma (dBsm) on [floor, top]. Quantity
 view.quantity (total = HH + VV + HV + VH), frequency view.frequency (band_mean: mean in m2 over the
-frequencies of the band; band_centre: its centre point; key F switches them in the window). The model (repaired mesh) is drawn
+frequencies of the band; band_center: its centre point; key F switches them in the window). The model (repaired mesh) is drawn
 inside, in the same frame. Reference circles (view.ring_levels_dbsm) in the three principal planes (el 0, az 0 / 180
 and az 90 / 270), labelled with their RCS: a point of the bubble in such a plane on a circle has that RCS.
 
@@ -44,8 +44,9 @@ def quantity_dbsm(P, S: np.ndarray) -> np.ndarray:
     return 10 * np.log10(np.maximum(s, 1e-30))
 
 
+KERNEL_SIGMA_DEG = float(1.0 / np.sqrt(2.0 * np.pi))   # 0.399 deg: a Gaussian of the area of a 1 deg cell (disc_mean)
 REF_PRESETS = ("track", "detection")           # view.ref_preset: the values of the reference dots (key C)
-FREQ_MODES = ("band_mean", "band_centre")      # view.frequency: what the bubble shows (user, 1 Dec 2026)
+FREQ_MODES = ("band_mean", "band_center")      # view.frequency: what the bubble shows (user, 1 Dec 2026)
 STAGES = {"S1": "PO first bounce", "S2": "PO-SBR, up to 3 bounces", "S3": "PO-SBR + edges"}
 
 
@@ -73,9 +74,16 @@ def build(P, name: str, band: str, stage: str = "S1"):
     ic = len(f) // 2
     # the two fields the bubble can show (user, 1 Dec 2026): the mean over every frequency of the band (in m2, the
     # expected RCS, interference dips smoothed) and the band centre alone; key F switches them in the window
-    lin_f = 10.0 ** (quantity_dbsm(P, z[f"S_{band}"]) / 10.0)          # (n_el, n_az, n_f), m2
+    lin_raw = 10.0 ** (quantity_dbsm(P, z[f"S_{band}"]) / 10.0)        # (n_el, n_az, n_f), m2, the 1 deg grid
+    # the fine directions (nose cone, side band; stored as 'cone' by the stages): in their zones each grid point takes
+    # the mean in m2 of the fine samples weighted by a Gaussian of the area of a 1 deg cell (disc_mean; user, 1 Dec 2026: the
+    # same sampling everywhere, the narrow nose and broadside lobes no longer depend on the place of the grid poles)
+    lin_fine = 10.0 ** (quantity_dbsm(P, z[f"S_cone_{band}"]) / 10.0)  # (n_fine, n_f)
+    U_fine = np.asarray(F.obj_vectors(F.basis(P), z["cone_az_deg"], z["cone_el_deg"])[0], float)
+    AZ0, EL0 = np.meshgrid(z["az_deg"], z["el_deg"])
+    lin_f = disc_mean(P, lin_raw, lin_fine, F.obj_vectors(F.basis(P), AZ0, EL0)[0], U_fine)
     dbs = {"band_mean": 10.0 * np.log10(np.maximum(lin_f.mean(axis=-1), 1e-30)),
-           "band_centre": quantity_dbsm(P, z[f"S_{band}"][:, :, ic])}
+           "band_center": 10.0 * np.log10(np.maximum(lin_f[..., ic], 1e-30))}
     db = dbs[mode]                                                       # (n_el, n_az)
     lo, hi = float(P.get("view.floor_dbsm")), float(P.get("view.top_dbsm"))
     V = m["V"]
@@ -180,20 +188,20 @@ def build(P, name: str, band: str, stage: str = "S1"):
     bar.SetHeight(BAR_H)
     bar.SetBarRatio(1.0)                             # the whole box is the bar (no tick label strip)
     def title_of(md):
-        return (f"{name}  |  {stage} ({STAGES[stage]})  |  {band} " +
+        return (f"{name}  |  {stage} ({STAGES[stage]})  |  {band} band, " +
                 (f"mean of {len(f)} frequencies {f[0] / 1e9:.3f}-{f[-1] / 1e9:.3f} GHz" if md == "band_mean"
-                 else f"{f[ic] / 1e9:.3f} GHz"))
+                 else f"center {f[ic] / 1e9:.3f} GHz"))
 
     def shown_of(md):
         return (f"Shown: mean over the band ({len(f)} frequencies, in m²)" if md == "band_mean"
-                else f"Shown: {f[ic] / 1e9:.3f} GHz (band centre)")
+                else f"Shown: {f[ic] / 1e9:.3f} GHz (band center)")
     title = title_of(mode)
     # interactive window: the parameters at the top centre (user, 1 Dec 2026): model, computation, band; every
     # frequency computed in the band; the one the bubble shows (view.frequency)
     mhz = np.asarray(f, float) / 1e6                     # in MHz, whole numbers unless a value needs decimals
     dec = next((d for d in range(4) if np.allclose(np.round(mhz, d), mhz, atol=0.5 * 10.0 ** -(d + 1))), 3)
     header = []
-    for k, text in enumerate((f"{name}, {stage} ({STAGES[stage]}), band {band}",
+    for k, text in enumerate((f"{name}, {stage} ({STAGES[stage]}), {band} band",
                               "Frequencies computed: [" + ", ".join(f"{v:.{dec}f}" for v in mhz) + "] MHz",
                               shown_of(mode))):
         a = vtk.vtkTextActor()
@@ -262,10 +270,37 @@ def build(P, name: str, band: str, stage: str = "S1"):
     w = solid_angle_weights(z["el_deg"], len(z["az_deg"]))                 # (n_el, 1)
     U = F.obj_vectors(F.basis(P), AZ, EL)[0]                               # (n_el, n_az, 3)
     # two presets of the dot values (user, 1 Dec 2026; key C in the window): track = mean in a cone of
-    # view.ref_cone_deg (a track of a few seconds), detection = the exact direction (the grid point nearest to the
-    # axis: one detection sees a fixed aspect); each over the frequency field the bubble shows (band mean or band
-    # centre, key F: user, 1 Dec 2026)
-    LIN = {"band_mean": lin.mean(axis=-1), "band_centre": lin[..., ic]}    # (n_el, n_az), m2
+    # view.ref_cone_deg (a track of a few seconds) of the disc means, detection = the exact direction (the computed
+    # sample nearest to it, grid or fine: one detection sees a fixed aspect); each over the frequency field the bubble
+    # shows (band mean or band center, key F: user, 1 Dec 2026)
+    LIN = {"band_mean": lin.mean(axis=-1), "band_center": lin[..., ic]}    # (n_el, n_az), m2, disc means
+    RAW = {"band_mean": (lin_raw.mean(axis=-1), lin_fine.mean(axis=-1)),
+           "band_center": (lin_raw[..., ic], lin_fine[..., ic])}           # the samples themselves
+    U_flat = U.reshape(-1, 3)
+    nose_u = np.asarray(F.obj_vectors(F.basis(P), 0.0, 0.0)[0], float)
+    hc_, hb_ = float(P.get("angles.nose_fine_half_deg")), float(P.get("angles.side_fine_half_deg"))
+    cone_deg = float(P.get("view.ref_cone_deg"))
+
+    def cone_mean(uu_, md):
+        """Mean in m2 in the cone of view.ref_cone_deg around uu_: over the fine samples when the cone lies in a fine
+        zone (evenly spread, equal weights), else over the disc means of the grid weighted by solid angle."""
+        off_ = float(np.degrees(np.arccos(np.clip(uu_ @ nose_u, -1.0, 1.0))))
+        if len(U_fine) and (off_ <= hc_ - cone_deg + 1e-6 or (hb_ > 0 and abs(off_ - 90.0) <= hb_ - cone_deg + 1e-6)):
+            ins_ = (U_fine @ uu_) >= cone - 1e-12
+            if ins_.any():
+                return float(RAW[md][1][ins_].mean())
+        ins_ = (U @ uu_) >= cone
+        if not ins_.any():
+            return nearest(uu_, md)
+        return float((LIN[md][ins_] * w_full[ins_]).sum() / w_full[ins_].sum())
+
+    def nearest(uu_, md):
+        """The computed sample (grid or fine) nearest to the direction uu_, field md, m2."""
+        g_, fn_ = RAW[md]
+        kg, kf = int(np.argmax(U_flat @ uu_)), (int(np.argmax(U_fine @ uu_)) if len(U_fine) else -1)
+        if kf >= 0 and float(U_fine[kf] @ uu_) > float(U_flat[kg] @ uu_):
+            return float(fn_[kf])
+        return float(g_.reshape(-1)[kg])
     w_full = np.broadcast_to(w, LIN["band_mean"].shape)
     preset = P.get("view.ref_preset")
     if preset not in REF_PRESETS:
@@ -280,8 +315,8 @@ def build(P, name: str, band: str, stage: str = "S1"):
         ww = np.broadcast_to(w, inside.shape)[inside]
         vals = {}
         for md_, L_ in LIN.items():
-            vals[("track", md_)] = float(10.0 * np.log10(max((L_[inside] * ww).sum() / ww.sum(), 1e-30)))
-            vals[("detection", md_)] = float(10.0 * np.log10(max(L_[i, j], 1e-30)))
+            vals[("track", md_)] = float(10.0 * np.log10(max(cone_mean(uu, md_), 1e-30)))
+            vals[("detection", md_)] = float(10.0 * np.log10(max(nearest(uu, md_), 1e-30)))
         v = vals[(preset, mode)]
         tip = c0 + float(r[i, j]) * uu
         sph = vtk.vtkSphereSource()
@@ -345,16 +380,11 @@ def build(P, name: str, band: str, stage: str = "S1"):
 
     def aspect_rcs(uu_, pr, md):
         """RCS seen from the direction uu_ (unit vector from the model toward the observer), as the dots: track =
-        mean in the cone of view.ref_cone_deg, detection = the grid point nearest to uu_; field md (band_mean /
-        band_centre)."""
-        lin_bm = LIN[md]
-        cosang = U @ uu_
+        mean in the cone of view.ref_cone_deg (cone_mean), detection = the computed sample nearest to uu_;
+        field md (band_mean / band_center)."""
         if pr == "track":
-            ins = cosang >= cone
-            if ins.any():
-                return float(10.0 * np.log10(max((lin_bm[ins] * w_full[ins]).sum() / w_full[ins].sum(), 1e-30)))
-        k = np.unravel_index(int(np.argmax(cosang)), cosang.shape)
-        return float(10.0 * np.log10(max(lin_bm[k], 1e-30)))
+            return float(10.0 * np.log10(max(cone_mean(uu_, md), 1e-30)))
+        return float(10.0 * np.log10(max(nearest(uu_, md), 1e-30)))
 
     def set_preset(pr, s_):
         for lb in refs:
@@ -387,6 +417,34 @@ WINDOW_SHIFT = 0.0      # interactive window: the picture centred (user, 1 Dec 2
                         # colour bar strip): share of the half-width the picture is moved left by
 WINDOW_ZOOM = 1.05      # interactive window: initial zoom after the reset (margin for the labels)
 REF_HIDE_DEG = 30.0      # a direction within this angle of the line of sight points at the viewer: its label is hidden
+
+
+def disc_mean(P, lin, lin_fine, U_grid, U_fine) -> np.ndarray:
+    """lin (n_el, n_az, n_f) of the regular grid where the fine directions cover it (nose cone, side band): each grid
+    point takes the mean in m2 of the fine samples around it, weighted by a Gaussian of KERNEL_SIGMA_DEG (the area of
+    a 1 deg cell, 2 pi sigma^2 = 1 deg^2), the same everywhere (user, 1 Dec 2026: cell means were pole-dependent, the
+    cells shrink near the grid poles; a sharp-edged disc still depended on how many lattice samples it caught). The
+    fine samples are evenly spread (equal weights); grid points closer than 3 sigma to the edge of a fine zone keep
+    their own sample."""
+    if not len(lin_fine):
+        return lin
+    from scipy.spatial import cKDTree
+    sig = np.radians(KERNEL_SIGMA_DEG)
+    reach = 3.0 * KERNEL_SIGMA_DEG
+    nose = np.asarray(F.obj_vectors(F.basis(P), 0.0, 0.0)[0], float)
+    Ug = U_grid.reshape(-1, 3)
+    off = np.degrees(np.arccos(np.clip(Ug @ nose, -1.0, 1.0)))
+    hc, hb = float(P.get("angles.nose_fine_half_deg")), float(P.get("angles.side_fine_half_deg"))
+    inside = (off <= hc - reach) | ((hb > 0) & (np.abs(off - 90.0) <= hb - reach))
+    pts = np.flatnonzero(inside)
+    out = lin.reshape(-1, lin.shape[-1]).copy()
+    tree = cKDTree(U_fine)
+    for k, nb in zip(pts, tree.query_ball_point(Ug[pts], 2.0 * np.sin(np.radians(reach) / 2.0))):
+        if nb:
+            ang = np.arccos(np.clip(U_fine[nb] @ Ug[k], -1.0, 1.0))
+            w_ = np.exp(-0.5 * (ang / sig) ** 2)
+            out[k] = (w_[:, None] * lin_fine[nb]).sum(axis=0) / w_.sum()
+    return out.reshape(lin.shape)
 
 
 def solid_angle_weights(el_deg: np.ndarray, n_az: int) -> np.ndarray:
@@ -670,7 +728,7 @@ def main(argv):
         info_text(btn, 1, P)
         ren.AddViewProp(btn)
 
-        fkey = vtk.vtkTextActor()                     # key F: band mean <-> band centre (user, 1 Dec 2026)
+        fkey = vtk.vtkTextActor()                     # key F: band mean <-> band center (user, 1 Dec 2026)
         info_text(fkey, 2, P)
         ren.AddViewProp(fkey)
         ckey = vtk.vtkTextActor()                     # key C: dot values track <-> detection (user, 1 Dec 2026)
@@ -704,12 +762,12 @@ def main(argv):
             v_ = s["aspect_rcs"](d_, s["preset"], s["mode"])
             how = f"track {float(P.get('view.ref_cone_deg')):g}°" if s["preset"] == "track" else "detection"
             seen.SetInput(f"RCS from current aspect (Az {a_az:.0f}°, el {a_el:+.0f}°): {v_:+.1f} dBsm ({m2_(v_)}), "
-                          f"{how}, {'band mean' if s['mode'] == 'band_mean' else 'band centre'}")
+                          f"{how}, {'band mean' if s['mode'] == 'band_mean' else 'band center'}")
 
         def btn_text() -> None:
             mode = "parallel" if cam.GetParallelProjection() else "perspective"
             btn.SetInput(f"P: switch the projection (now {mode})")
-            fkey.SetInput(f"F: switch the frequency (now {'band mean' if s['mode'] == 'band_mean' else 'band centre'})")
+            fkey.SetInput(f"F: switch the frequency (now {'band mean' if s['mode'] == 'band_mean' else 'band center'})")
             ckey.SetInput("C: switch the dots (now " + (f"track, {float(P.get('view.ref_cone_deg')):g}° cone)"
                                                          if s["preset"] == "track" else "detection, exact direction)"))
 
@@ -769,7 +827,7 @@ def main(argv):
             what = (f"within {float(P.get('view.ref_cone_deg')):g}° of the axis (track)" if s["preset"] == "track"
                     else "in the exact direction of the axis (detection)")
             freq = (f"over the {nf} frequencies of the band" if s["mode"] == "band_mean"
-                    else f"at the band centre ({s['f_band'][len(s['f_band']) // 2] / 1e9:.3f} GHz)")
+                    else f"at the band center ({s['f_band'][len(s['f_band']) // 2] / 1e9:.3f} GHz)")
             return (f"Dots: along the OBJ axes ({an['nose']} = nose; ship frame), value = mean total RCS {what} "
                     f"{freq}.")
         if "png" in outs:
@@ -860,7 +918,7 @@ def main(argv):
                 win.Render()
 
             def on_key_p(obj, _ev):
-                """Key P: switch the projection; key F: band mean <-> band centre; key C: dots track <-> detection.
+                """Key P: switch the projection; key F: band mean <-> band center; key C: dots track <-> detection.
                 VTK's own P (pick and outline a prop), F (fly to the picked point) and C (camera mode) are blocked."""
                 k = iren.GetKeySym()
                 if k in ("p", "P"):
@@ -875,7 +933,7 @@ def main(argv):
                     win.Render()
                 elif k in ("f", "F"):
                     obj.GetCommand(key_id).SetAbortFlag(1)
-                    s["set_mode"]("band_centre" if s["mode"] == "band_mean" else "band_mean", s)
+                    s["set_mode"]("band_center" if s["mode"] == "band_mean" else "band_mean", s)
                     update_seen()
                     btn_text()
                     place_labels(s["labels"], cam)
