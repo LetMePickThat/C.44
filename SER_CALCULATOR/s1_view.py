@@ -44,6 +44,7 @@ def quantity_dbsm(P, S: np.ndarray) -> np.ndarray:
     return 10 * np.log10(np.maximum(s, 1e-30))
 
 
+REF_PRESETS = ("track", "detection")           # view.ref_preset: the values of the reference dots (key C)
 FREQ_MODES = ("band_mean", "band_centre")      # view.frequency: what the bubble shows (user, 1 Dec 2026)
 STAGES = {"S1": "PO first bounce", "S2": "PO-SBR, up to 3 bounces", "S3": "PO-SBR + edges"}
 
@@ -162,7 +163,7 @@ def build(P, name: str, band: str, stage: str = "S1"):
     bar_title.GetPositionCoordinate().SetCoordinateSystemToNormalizedViewport()
     bar_title.SetPosition(1.0 - BAR_MARGIN, BAR_Y + BAR_H + BAR_TITLE_GAP)
     btp_ = bar_title.GetTextProperty()
-    btp_.SetFontSize(18)
+    btp_.SetFontSize(BAR_TITLE_FS)
     btp_.SetColor(0.0, 0.0, 0.0)
     btp_.SetJustificationToRight()
     btp_.SetVerticalJustificationToBottom()
@@ -260,6 +261,15 @@ def build(P, name: str, band: str, stage: str = "S1"):
     lin = lin_f
     w = solid_angle_weights(z["el_deg"], len(z["az_deg"]))                 # (n_el, 1)
     U = F.obj_vectors(F.basis(P), AZ, EL)[0]                               # (n_el, n_az, 3)
+    # two presets of the dot values (user, 1 Dec 2026; key C in the window): track = mean in a cone of
+    # view.ref_cone_deg (a track of a few seconds), detection = the exact direction (the grid point nearest to the
+    # axis: one detection sees a fixed aspect); each over the frequency field the bubble shows (band mean or band
+    # centre, key F: user, 1 Dec 2026)
+    LIN = {"band_mean": lin.mean(axis=-1), "band_centre": lin[..., ic]}    # (n_el, n_az), m2
+    w_full = np.broadcast_to(w, LIN["band_mean"].shape)
+    preset = P.get("view.ref_preset")
+    if preset not in REF_PRESETS:
+        raise ValueError(f"{P.path}: view.ref_preset '{preset}' unknown ({', '.join(REF_PRESETS)})")
     cone = np.cos(np.radians(float(P.get("view.ref_cone_deg"))))
     for key, (a_, e_) in REF_DIRECTIONS.items():
         rname = an[key]                                # labelled by its OBJ axis (user, 1 Dec 2026)
@@ -268,7 +278,11 @@ def build(P, name: str, band: str, stage: str = "S1"):
         uu = np.asarray(F.obj_vectors(F.basis(P), a_, e_)[0], float)
         inside = (U @ uu) >= cone                                         # grid points within the cone
         ww = np.broadcast_to(w, inside.shape)[inside]
-        v = float(10.0 * np.log10(max((lin[inside].mean(axis=-1) * ww).sum() / ww.sum(), 1e-30)))
+        vals = {}
+        for md_, L_ in LIN.items():
+            vals[("track", md_)] = float(10.0 * np.log10(max((L_[inside] * ww).sum() / ww.sum(), 1e-30)))
+            vals[("detection", md_)] = float(10.0 * np.log10(max(L_[i, j], 1e-30)))
+        v = vals[(preset, mode)]
         tip = c0 + float(r[i, j]) * uu
         sph = vtk.vtkSphereSource()
         sph_ij.append((sph, i, j, uu))
@@ -286,6 +300,7 @@ def build(P, name: str, band: str, stage: str = "S1"):
         dots.append(da)
         lab = vtk.vtkBillboardTextActor3D()
         lab.SetInput(f"{rname}: {v:+.1f} dBsm ({m2(v)})")
+        lab.texts = {k_: f"{rname}: {x:+.1f} dBsm ({m2(x)})" for k_, x in vals.items()}   # by (preset, mode)
         lab.tip = tip                                  # placed per view beside its dot (place_refs)
         lab.SetPosition(*tip)
         tp = lab.GetTextProperty()
@@ -324,9 +339,29 @@ def build(P, name: str, band: str, stage: str = "S1"):
             sp.SetCenter(*tp_)
             lb.tip = tp_
         header[2].SetInput(shown_of(md))
+        for lb in refs:                                  # the dot values follow the frequency field
+            lb.SetInput(lb.texts[(s_["preset"], md)])
         s_["title"], s_["mode"], s_["db"] = title_of(md), md, d
 
-    return dict(set_mode=set_mode, actors=[ba, ma] + edge_actors, edges=edge_actors, mesh=wa, rings=rings, labels=labels, refs=refs, dots=dots,
+    def aspect_rcs(uu_, pr, md):
+        """RCS seen from the direction uu_ (unit vector from the model toward the observer), as the dots: track =
+        mean in the cone of view.ref_cone_deg, detection = the grid point nearest to uu_; field md (band_mean /
+        band_centre)."""
+        lin_bm = LIN[md]
+        cosang = U @ uu_
+        if pr == "track":
+            ins = cosang >= cone
+            if ins.any():
+                return float(10.0 * np.log10(max((lin_bm[ins] * w_full[ins]).sum() / w_full[ins].sum(), 1e-30)))
+        k = np.unravel_index(int(np.argmax(cosang)), cosang.shape)
+        return float(10.0 * np.log10(max(lin_bm[k], 1e-30)))
+
+    def set_preset(pr, s_):
+        for lb in refs:
+            lb.SetInput(lb.texts[(pr, s_["mode"])])
+        s_["preset"] = pr
+
+    return dict(set_mode=set_mode, set_preset=set_preset, preset=preset, aspect_rcs=aspect_rcs, actors=[ba, ma] + edge_actors, edges=edge_actors, mesh=wa, rings=rings, labels=labels, refs=refs, dots=dots,
                 bar=bar, bar_title=bar_title, header=header, title=title, f_band=f, mode=mode, lut=lut, lo=lo, hi=hi, db=db, centre=z["centre_obj_m"], size=rtop + diag)
 
 
@@ -339,10 +374,17 @@ HEAD_FS, HEAD_TOP, HEAD_DY = (16, 14), 0.015, 0.03     # interactive window, top
 INFO_FS, INFO_RGB, INFO_X, INFO_Y0, INFO_DY = 14, (0.0, 0.0, 0.0), 10, 10, 22   # bottom-left lines of the window (px)
 BAR_TITLE_GAP = 0.035   # interactive window: gap between the top of the colour bar and the bottom of its title (share
                         # of the window height), clear of the top value label centred on the bar's end (user, 1 Dec 2026)
-BAR_W = 0.033           # interactive window: width of the colour bar, share of the window width
+BAR_W = 0.025           # interactive window: width of the colour bar, share of the window width (0.033 before
+                        # the scale was reduced, user 1 Dec 2026)
+BAR_FS, BAR_TITLE_FS = 12, 14   # its value labels and its title (14 and 18 before)
 BAR_MARGIN = 0.015      # its gap to the right edge of the window
-BAR_Y, BAR_H = 0.10, 0.78   # its bottom and height, shares of the window height (its title above)
-WINDOW_SHIFT = 0.27     # interactive window: the picture moved left by this share of the half-width (colour bar)
+BAR_Y, BAR_H = 0.25, 0.50   # its bottom and height, shares of the window height (its title above); centred
+                            # vertically, half the height (0.10, 0.78 before; user 1 Dec 2026)
+SEEN_FS, SEEN_Y = 16, 0.15    # interactive window: the RCS seen from the viewer's aspect, bottom centre (size, height)
+TRIAD_VIEWPORT = (0.78, 0.0, 1.0, 0.23)   # the axes triad, bottom right under the scale (user 1 Dec 2026: was top
+                                          # left, under the title lines)
+WINDOW_SHIFT = 0.0      # interactive window: the picture centred (user, 1 Dec 2026; was 0.27, moved left of a former
+                        # colour bar strip): share of the half-width the picture is moved left by
 WINDOW_ZOOM = 1.05      # interactive window: initial zoom after the reset (margin for the labels)
 REF_HIDE_DEG = 30.0      # a direction within this angle of the line of sight points at the viewer: its label is hidden
 
@@ -562,8 +604,8 @@ def main(argv):
         s["bar"].GetTitleTextProperty().SetColor(0, 0, 0)
         s["bar"].GetLabelTextProperty().SetColor(0, 0, 0)
         s["bar"].GetAnnotationTextProperty().SetColor(0, 0, 0)
-        s["bar"].GetAnnotationTextProperty().SetFontSize(14)
-        s["bar"].GetTitleTextProperty().SetFontSize(18)
+        s["bar"].GetAnnotationTextProperty().SetFontSize(BAR_FS)
+        s["bar"].GetTitleTextProperty().SetFontSize(BAR_TITLE_FS)
         s["bar"].GetTitleTextProperty().ItalicOff()
         s["bar"].GetAnnotationTextProperty().ItalicOff()
         for tp in (s["bar"].GetTitleTextProperty(), s["bar"].GetLabelTextProperty(),
@@ -606,7 +648,7 @@ def main(argv):
         om = vtk.vtkOrientationMarkerWidget()
         om.SetOrientationMarker(axes)
         om.SetInteractor(iren)
-        om.SetViewport(0.0, 0.75, 0.22, 1.0)
+        om.SetViewport(*TRIAD_VIEWPORT)
         om.SetEnabled(1)
         om.InteractiveOff()
         cam = ren.GetActiveCamera()
@@ -631,11 +673,45 @@ def main(argv):
         fkey = vtk.vtkTextActor()                     # key F: band mean <-> band centre (user, 1 Dec 2026)
         info_text(fkey, 2, P)
         ren.AddViewProp(fkey)
+        ckey = vtk.vtkTextActor()                     # key C: dot values track <-> detection (user, 1 Dec 2026)
+        info_text(ckey, 3, P)
+        ren.AddViewProp(ckey)
+        # interactive window only, bottom centre: the RCS the ship would see from the viewer's place (user, 1 Dec
+        # 2026), per the dots' preset (track / detection), band mean; updated after each move and key
+        seen = vtk.vtkTextActor()
+        seen.GetPositionCoordinate().SetCoordinateSystemToNormalizedViewport()
+        seen.SetPosition(0.5, SEEN_Y)
+        stp = seen.GetTextProperty()
+        stp.SetFontSize(SEEN_FS)
+        stp.SetColor(0.0, 0.0, 0.0)
+        stp.BoldOff()
+        stp.ItalicOff()
+        stp.SetJustificationToCentered()
+        stp.SetVerticalJustificationToBottom()
+        set_font(stp, P)
+        ren.AddViewProp(seen)
+        from ser.units import m2 as m2_
+
+        def update_seen() -> None:
+            fp_, pos_ = np.array(cam.GetFocalPoint()), np.array(cam.GetPosition())
+            if cam.GetParallelProjection():
+                d_ = pos_ - fp_                             # every ray along the view direction
+            else:
+                d_ = pos_ - np.asarray(s["centre"], float)  # from the model's centre toward the eye
+            d_ /= np.linalg.norm(d_) or 1.0
+            a_az = float(np.degrees(np.arctan2(d_ @ B[:, 1], d_ @ B[:, 0])) % 360.0)
+            a_el = float(np.degrees(np.arcsin(np.clip(d_ @ B[:, 2], -1.0, 1.0))))
+            v_ = s["aspect_rcs"](d_, s["preset"], s["mode"])
+            how = f"track {float(P.get('view.ref_cone_deg')):g}°" if s["preset"] == "track" else "detection"
+            seen.SetInput(f"RCS from current aspect (Az {a_az:.0f}°, el {a_el:+.0f}°): {v_:+.1f} dBsm ({m2_(v_)}), "
+                          f"{how}, {'band mean' if s['mode'] == 'band_mean' else 'band centre'}")
 
         def btn_text() -> None:
             mode = "parallel" if cam.GetParallelProjection() else "perspective"
             btn.SetInput(f"P: switch the projection (now {mode})")
             fkey.SetInput(f"F: switch the frequency (now {'band mean' if s['mode'] == 'band_mean' else 'band centre'})")
+            ckey.SetInput("C: switch the dots (now " + (f"track, {float(P.get('view.ref_cone_deg')):g}° cone)"
+                                                         if s["preset"] == "track" else "detection, exact direction)"))
 
         def png_mode(on: bool) -> None:
             """Switch the window between the interactive layout and the PNG layout (tiled render at
@@ -654,6 +730,8 @@ def main(argv):
                 ren.RemoveViewProp(hint)
                 ren.RemoveViewProp(btn)
                 ren.RemoveViewProp(fkey)
+                ren.RemoveViewProp(ckey)
+                ren.RemoveViewProp(seen)
             else:
                 for lb in s["labels"] + s["refs"]:
                     lb.GetTextProperty().SetFontSize(13)
@@ -664,6 +742,8 @@ def main(argv):
                 ren.AddViewProp(hint)
                 ren.AddViewProp(btn)
                 ren.AddViewProp(fkey)
+                ren.AddViewProp(ckey)
+                ren.AddViewProp(seen)
             cam.SetWindowCenter(0.0, 0.0) if on else cam.SetWindowCenter(WINDOW_SHIFT, 0.0)
 
         def render_png(fn: str, sub: str) -> None:
@@ -685,8 +765,13 @@ def main(argv):
 
         an = F.axis_names(P)
         nf = len(s["f_band"])
-        dots_note = (f"Dots: along the OBJ axes ({an['nose']} = nose; ship frame), value = mean total RCS within "
-                     f"{float(P.get('view.ref_cone_deg')):g}° of the axis over the {nf} frequencies of the band.")
+        def dots_note() -> str:
+            what = (f"within {float(P.get('view.ref_cone_deg')):g}° of the axis (track)" if s["preset"] == "track"
+                    else "in the exact direction of the axis (detection)")
+            freq = (f"over the {nf} frequencies of the band" if s["mode"] == "band_mean"
+                    else f"at the band centre ({s['f_band'][len(s['f_band']) // 2] / 1e9:.3f} GHz)")
+            return (f"Dots: along the OBJ axes ({an['nose']} = nose; ship frame), value = mean total RCS {what} "
+                    f"{freq}.")
         if "png" in outs:
             png_mode(True)
             win.SetSize(1000, 1000)
@@ -700,7 +785,7 @@ def main(argv):
                 ren.ResetCamera()
                 fn = os.path.join(P.path_of("tool.out_dir"), stage, f"{name}_bubble_{band}_{vname}.png")
                 sub = (f"View {vname}: from az {az:.0f}°, el {el:.0f}°; up = "
-                       f"{an['nose'] + ' OBJ (nose)' if el >= 89 else an['el90'] + ' OBJ (el +90°)'}; parallel projection. " + dots_note)
+                       f"{an['nose'] + ' OBJ (nose)' if el >= 89 else an['el90'] + ' OBJ (el +90°)'}; parallel projection. " + dots_note())
                 if s["rings"]:
                     sub += (f"\nCircles: blue in the plane el 0 (nose, {an['az90']} OBJ), red in the plane az 0/180 "
                             f"(nose, {an['el90']} OBJ), purple in the plane az 90/270 ({an['az90']}, {an['el90']} OBJ); "
@@ -727,7 +812,8 @@ def main(argv):
             cam.SetWindowCenter(WINDOW_SHIFT, 0.0)      # picture shifted left, clear of the colour bar
             place_labels(s["labels"], cam)
             place_refs(s, cam)
-            iren.AddObserver("EndInteractionEvent", lambda *_: (place_labels(s["labels"], cam), place_refs(s, cam), win.Render()))
+            iren.AddObserver("EndInteractionEvent", lambda *_: (place_labels(s["labels"], cam), place_refs(s, cam),
+                                                                update_seen(), win.Render()))
 
             def export_free(*_):
                 """Key X: the current free view as a PNG of the same layout as the fixed views (user, 1 Dec 2026)."""
@@ -741,7 +827,7 @@ def main(argv):
                 stamp_ = time.strftime("%Y%m%d-%H%M%S")
                 fn = os.path.join(P.path_of("tool.out_dir"), stage, f"{name}_bubble_{band}_free_{stamp_}.png")
                 proj = "parallel" if cam.GetParallelProjection() else "perspective"
-                sub = f"Free view: from az {az:.0f}°, el {el:.0f}°; {proj} projection. " + dots_note
+                sub = f"Free view: from az {az:.0f}°, el {el:.0f}°; {proj} projection. " + dots_note()
                 png_mode(True)
                 render_png(fn, sub)
                 png_mode(False)
@@ -768,20 +854,29 @@ def main(argv):
                     cam.ParallelProjectionOn()
                 ren.ResetCameraClippingRange()
                 btn_text()
+                update_seen()
                 place_labels(s["labels"], cam)
                 place_refs(s, cam)
                 win.Render()
 
             def on_key_p(obj, _ev):
-                """Key P: switch the projection; key F: band mean <-> band centre. VTK's own P (pick and outline a
-                prop) and F (fly to the picked point) are blocked."""
+                """Key P: switch the projection; key F: band mean <-> band centre; key C: dots track <-> detection.
+                VTK's own P (pick and outline a prop), F (fly to the picked point) and C (camera mode) are blocked."""
                 k = iren.GetKeySym()
                 if k in ("p", "P"):
                     obj.GetCommand(key_id).SetAbortFlag(1)
                     switch_projection()
+                elif k in ("c", "C"):                       # VTK's own C (camera mode) blocked
+                    obj.GetCommand(key_id).SetAbortFlag(1)
+                    s["set_preset"]("detection" if s["preset"] == "track" else "track", s)
+                    update_seen()
+                    btn_text()
+                    place_refs(s, cam)
+                    win.Render()
                 elif k in ("f", "F"):
                     obj.GetCommand(key_id).SetAbortFlag(1)
                     s["set_mode"]("band_centre" if s["mode"] == "band_mean" else "band_mean", s)
+                    update_seen()
                     btn_text()
                     place_labels(s["labels"], cam)
                     place_refs(s, cam)
@@ -789,7 +884,13 @@ def main(argv):
                     win.Render()
 
             key_id = iren.AddObserver("CharEvent", on_key_p, 1.0)
+            proj0 = P.get("view.window_projection")      # the window opens in this projection (user, 1 Dec 2026)
+            if proj0 not in ("perspective", "parallel"):
+                raise ValueError(f"{P.path}: view.window_projection '{proj0}' unknown (perspective, parallel)")
+            if (proj0 == "perspective") == bool(cam.GetParallelProjection()):
+                switch_projection()                       # same view, same apparent size
             btn_text()
+            update_seen()
             win.Render()
             iren.Initialize()
             iren.Start()

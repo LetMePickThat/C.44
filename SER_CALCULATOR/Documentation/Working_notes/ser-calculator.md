@@ -121,3 +121,15 @@ the MathWorks rcscylinder example, r 0.125 m, h 1 m) computed; validation_cylind
 0.1-0.6 dB of the closed form at broadside and ends, lobes matched; in Ku the 1 deg grid does not resolve the ~1.2 deg
 side lobes. Still open: VTK's Ctrl+left spin and perspective dolly still use the focal point (offered to bind them to
 the pivot); the 3D-window triad labels can overlap when two axes are aligned on screen.
+
+1 Dec 2026 late evening (user; COMMITTED AND PUSHED with this note): 3D window: scale reduced (half height, centred,
+labels 12, title 14), ticks every 10 dB everywhere (view.tick_step_db 10), triad bottom right, picture centred
+(WINDOW_SHIFT 0), opens in perspective (view.window_projection), reference dots presets track (3 deg cone) /
+detection (exact aspect) by view.ref_preset and key C, both following band mean / band centre (key F); bottom centre
+"RCS from current aspect (Az, el)": the RCS the ship would see from the viewer's place, per preset and field.
+Realistic aspect spread (discussed): one detection = fixed aspect (band mean is the right summary), a track of
+seconds = a few degrees (LOS rate ~ v_t / R), decorrelation ~ lambda / 2L in angle, c / 2L in frequency; the cone is a
+display summary only, the radar sim will read the el/az truth table at the true aspect. New model F-117A (user's OBJ,
+ship frame already: nose +Z, up +Y, metres): its 21 landing-gear groups removed (wheels, struts, jaws; gear and bay
+doors already closed in the file), everything else untouched; added to models.names; computation S0-S3 launched
+(Ku is long: ~35 min for S1 alone), its results not yet in this commit.
