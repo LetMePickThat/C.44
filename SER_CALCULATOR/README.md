@@ -15,6 +15,7 @@ returns and the bottom specular in Ku are 12-17 dB above the values of the 1 deg
 medians are right, the peaks underestimated. Fine zones placed from the geometry (facet normals, edge circles) are
 being framed; a 0.1 deg step would do for the satellites but costs ~60x the time and memory. Detail, figures and
 open decisions: `Documentation/Working_notes/ser-calculator.md`, section PRIORITY ISSUE.
+Diagnostic scripts (fine sweep, ray paths, fine-zone count): `diagnostics/README.md`.
 
 ## Use
 
