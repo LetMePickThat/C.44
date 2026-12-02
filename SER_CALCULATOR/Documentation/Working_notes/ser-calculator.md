@@ -327,3 +327,30 @@ chunks counted before the first band (edge2_gpu.pair_count / Edge2Engine.n_chunk
 F-117A: S 3 runs x 206, Ku 206 + 286 + 294). F-117A Ku: 64313 pair pieces (0.5 lambda at 14.5 GHz), 15.3 M pairs
 (22x S), about 1.3 s per chunk of the large runs: ~12 min, not hours. Table of the materials editor: R and T in
 separate columns, centred under their headers.
+
+2 Dec 2026 (night): BUBBLE PNGs RENDERED OFF SCREEN (user: no window while the images are drawn): s1_view
+--no-window / view.outputs without "window" -> win.SetOffScreenRendering(1) (plain vtkRenderWindow, not Qt: works).
+Checked on CYL_D25_L100 S3 band S: the 4 views off screen vs on screen identical to the pixel (max diff 0). Maps and
+polar cuts were already drawn without window (Agg). Materials editor: Descr. column (materials.<m>.label, not in the
+stamps), Clear the selection button removed (a plain click beside the model clears it).
+
+2 Dec 2026 (night): ANGULAR STEP TEST on CYL_D25_L100 band S (approved): 2 deg -> grid 91 x 180 + cones 41025
+(57405 directions as n_directions), 0.25 deg -> 721 x 1440, no cones (1038240), stamps ok, Ku dropped from the file
+as designed (other grid), median HH S3 -18.8 / -18.9 dBsm (1 deg state about the same), 0.25 deg run 295 s; 1 deg
+state restored from a backup (S and Ku ok). Images present, not looked at one by one.
+
+DECIDED (user, 2 Dec 2026): FREQUENCY SWITCH 2-18 GHz, CALCULATOR ONLY (the radar keeps S / Ku, reads its frequency
+from the tables later by interpolation). Four sub-bands S 2-4, C 4-8, X 8-12, Ku 12-18 GHz, each its own ray grid;
+11 frequencies per sub-band at the centres of 11 equal slices (no duplicate at 4 / 8 / 12); rays_per_lambda S 20,
+C / X / Ku 10; tables = mean RCS and spread per slice (the coherent RCS varies every ~7 MHz on 20 m: not followed);
+images of every sub-band at its centre frequency; all S / Ku results recomputed (git tag of the S / Ku state first).
+Cost estimate F-117A 1 deg: ~3-4 h (S2 + S3) against 1.5 h for S + Ku. NOT CODED YET: plan to be approved.
+
+2 Dec 2026 (night): 2-18 GHz CODED (plan approved; git tag avant-2-18GHz = the S / Ku state). frequencies.bands
+{S [2,4], C [4,8], X [8,12], Ku [12,18]} replaces the radar file's bands in P.bands() (P.radar_bands() keeps them for
+the later integration); frequencies.placement slice_centres (po.band_freqs); rays_per_lambda S 20, C / X / Ku 10.
+Estimates: run_all.one_weight = (rpl * f_top)^2 * n_freq, records now carry band_w; older records read with
+LEGACY_BANDS (S 2.6-2.93 / 20, Ku 13.5-14.5 / 10). Reports S2 / S3 keep the rows of the bands kept from the earlier
+run (ser/report.merge_kept); S3 report: new table RCS against frequency (mean of the power and median per frequency).
+S0 depends on the shortest wavelength (symmetry tolerance, refinement chord): meshes may be refined finer at 18 GHz.
+Every result out of date; full recomputation estimated 4.8 h (F-117A 3.9 h). Not run yet (ask first).

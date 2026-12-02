@@ -137,7 +137,10 @@ def run_model(P, name: str, pr: Progress, out_dir: str, m, nb: int, bands=None) 
         St = Sm.sum(2)
         r.append(f"| {band} | {stats[band]['raw_gap']:.2e} | {np.abs(St[..., 0, 1] - St[..., 1, 0]).max() / np.abs(St).max():.2e} |")
     r += ["", "Maps: " + ", ".join(f"`{p}`" for p in pngs) + "."]
-    with open(os.path.join(out_dir, f"{name}_S2.md"), "w", encoding="utf-8") as fh:
+    from ser.report import merge_kept
+    md = os.path.join(out_dir, f"{name}_S2.md")
+    r = merge_kept(md, r, kept, list(P.bands()))          # the bands kept from the earlier run stay in the report
+    with open(md, "w", encoding="utf-8") as fh:
         fh.write("\n".join(r) + "\n")
 
 

@@ -5,7 +5,8 @@
   P.get("mesh.weld_tol_m")    a value (KeyError naming the file if missing)
   P.meta("mesh.weld_tol_m")   the whole entry (value, unit, status, source, date)
   P.path_of("models.dir")     a path entry resolved against the folder of the parameter file
-  P.bands()                   {"S": (lo_ghz, hi_ghz), "Ku": (...)} = usable bands of the radar file
+  P.bands()                   {"S": (lo_ghz, hi_ghz), "C": ..., "X": ..., "Ku": ...} = the computed bands
+                              (frequencies.bands: 2-18 GHz in sub-bands, user 2 Dec 2026)
 """
 from __future__ import annotations
 
@@ -74,6 +75,18 @@ class Params:
         return self._radar
 
     def bands(self) -> Dict[str, Tuple[float, float]]:
+        """The computed bands, in order: frequencies.bands (user, 2 Dec 2026: the calculator covers 2-18 GHz on its
+        own; formerly the usable bands of the radar file, which the radar keeps: radar_bands)."""
+        out = {}
+        for b, lh in self.get("frequencies.bands").items():
+            lo, hi = float(lh[0]), float(lh[1])
+            if not 0 < lo < hi:
+                raise ValueError(f"{self.path}: frequencies.bands {b} = {lh}: need 0 < lo < hi (GHz)")
+            out[b] = (lo, hi)
+        return out
+
+    def radar_bands(self) -> Dict[str, Tuple[float, float]]:
+        """The usable bands of the radar (radar file): what the radar will read in the tables."""
         out = {}
         for b, sec in self.radar()["band"].items():
             out[b] = (float(sec["usable_lo_ghz"]["value"]), float(sec["usable_hi_ghz"]["value"]))

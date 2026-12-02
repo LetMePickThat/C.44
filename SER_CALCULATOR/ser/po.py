@@ -125,8 +125,16 @@ def tube_po(args) -> Tuple[np.ndarray, np.ndarray, np.ndarray, float]:
 # --------------------------------------------------------------------------------------------------------------------
 # driver for one model and one band
 def band_freqs(P, band: str) -> np.ndarray:
+    """The frequencies (Hz) of a band: the centres of n_points_per_band equal slices (frequencies.placement
+    'slice_centres', user 2 Dec 2026) or both ends included ('ends', the former rule)."""
     lo, hi = P.bands()[band]
-    return np.linspace(lo, hi, int(P.get("frequencies.n_points_per_band"))) * 1e9
+    n = int(P.get("frequencies.n_points_per_band"))
+    how = P.get("frequencies.placement")
+    if how == "slice_centres":
+        return (lo + (np.arange(n) + 0.5) * (hi - lo) / n) * 1e9
+    if how == "ends":
+        return np.linspace(lo, hi, n) * 1e9
+    raise ValueError(f"{P.path}: frequencies.placement '{how}' unknown (slice_centres, ends)")
 
 
 def ray_spacing(P, band: str) -> float:

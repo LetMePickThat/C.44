@@ -1,6 +1,6 @@
 # S3 -- US: edge (fringe) correction added to S2
 
-SER_CALCULATOR 0.7.0; 2026-12-01 22:37; method keller_minus_po; symmetries used: mirror el -> -el (plane nose / az 90); GPU (NVIDIA Warp); total 1.57 min.
+SER_CALCULATOR 0.7.0; 2026-12-02 23:09; method keller_minus_po; symmetries used: mirror el -> -el (plane nose / az 90); materials: perfect conductor everywhere; GPU (NVIDIA Warp); total 1.69 min; bands computed in this run: S, Ku.
 
 ## Edges
 
@@ -8,8 +8,8 @@ Sharp convex edges (normals >= 30.0 deg apart): 40252 (107.5 m); open-sheet edge
 
 | Band | Piece length max (mm) | Pieces | Visible pieces per direction (mean) | Time (s) | Double diffraction: pairs | pairs used per direction (mean) | time (s) |
 |---|---|---|---|---|---|---|---|
-| S | 204.6 | 44049 | 5376 | 18.3 | 1158876 | 436 | 12.3 |
-| Ku | 41.4 | 44576 | 5463 | 18.6 | 1383460 | 14713 | 23.2 |
+| S | 204.6 | 44049 | 5376 | 19.7 | 1158876 | 436 | 13.1 |
+| Ku | 41.4 | 44576 | 5463 | 19.9 | 1383460 | 14713 | 24.6 |
 
 ## RCS at the band center, S2 vs S3 (dBsm; median = solid-angle weighted; edges alone = their own RCS)
 

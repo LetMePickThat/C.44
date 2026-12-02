@@ -1,7 +1,7 @@
 # S0 -- mesh summary
 
-2026-12-02 23:03, SER_CALCULATOR 0.7.0.
+2026-12-02 23:48, SER_CALCULATOR 0.7.0.
 
 | Model | Repaired file | Triangles | Extent (m) | Area (m²) | Components (closed) | Boundary edges | Edges > 2 faces | Orientation conflicts | Real openings | Cracks | Back-to-back pairs merged | Symmetries used |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| US | `US_S0_repaired.obj` | 286614 | 0.917 × 0.917 × 1.035 | 3.488 | 291 (162) | 3769 | 6 | 0 | 182 | 1 | 0 | mirror el -> -el (plane nose / az 90) |
+| F-117A | `F-117A_S0_repaired.obj` | 5262 | 13.207 × 2.507 × 20.460 | 347.581 | 60 (22) | 412 | 10 | 0 | 43 | 6 | 0 | — |

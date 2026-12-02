@@ -11,8 +11,8 @@ def name(stage: str) -> str:
 
 
 def take_bands(P, argv):
-    """--bands S,Ku at the head of argv -> (bands, remaining argv); every radar band when absent (user, 1 Dec 2026:
-    compute S, Ku or both)."""
+    """--bands S,Ku at the head of argv -> (bands, remaining argv); every band (frequencies.bands) when absent (user,
+    1 Dec 2026: compute some bands or all)."""
     if argv[:1] != ["--bands"]:
         return list(P.bands()), argv
     if len(argv) < 2:
@@ -20,5 +20,5 @@ def take_bands(P, argv):
     bands = [b for b in argv[1].split(",") if b]
     unknown = [b for b in bands if b not in P.bands()]
     if unknown:
-        raise SystemExit(f"unknown band(s) {', '.join(unknown)}; radar bands: {', '.join(P.bands())}")
+        raise SystemExit(f"unknown band(s) {', '.join(unknown)}; bands: {', '.join(P.bands())}")
     return [b for b in P.bands() if b in bands], argv[2:]

@@ -30,7 +30,7 @@ S1 (single bounce PO) is skipped (user, 2 Dec 2026): S2 does the first bounce ag
       --plan    only print what would be computed
       --until SX  stop after stage SX (S0, S1, S2, S3)
       --with-s1   also compute S1 (diagnosis, validation_cylinder.py); not needed by S2 / S3
-      --bands S,Ku  compute only these bands (default every radar band); the others already computed are kept
+      --bands S,Ku  compute only these bands (default every band of frequencies.bands); the others already computed are kept
 """
 from __future__ import annotations
 
@@ -70,12 +70,34 @@ def stale(P, out: str, m: str, rel: str, st: str, band: str = "") -> bool:
     return band_state(P, m, st, path, band) != "ok"
 
 
-def band_weight(P, bands) -> float:
-    """Relative cost of computing these bands: rays per direction ~ (rays_per_lambda * f_centre)^2 (S = 1)."""
+# the bands of the records made before the 2-18 GHz sub-bands (user, 2 Dec 2026): (lo, hi GHz, rays per lambda)
+LEGACY_BANDS = {"S": (2.6, 2.93, 20.0), "Ku": (13.5, 14.5, 10.0)}
+
+
+def one_weight(P, b: str) -> float:
+    """Cost of one band now: rays per direction ~ (rays_per_lambda * f_top)^2, the ray grid being set at the top of
+    the band (as the edge pieces and their pairs), times the number of frequencies."""
     rpl, bd = P.get("physics.rays_per_lambda"), P.bands()
-    w = lambda b: (float(rpl[b]) * 0.5 * sum(bd[b])) ** 2
-    ref = w("S") if "S" in bd else w(next(iter(bd)))
-    return sum(w(b) for b in bands) / ref if bands else 1.0
+    return (float(rpl[b]) * bd[b][1]) ** 2 * int(P.get("frequencies.n_points_per_band"))
+
+
+def rec_weight(rec: dict, b: str, P) -> float:
+    """The cost weight a record measured band b with: its own band_w, else the band of that name before the
+    sub-bands (LEGACY_BANDS, 11 frequencies), else the current weight."""
+    bw = rec.get("band_w") or {}
+    if b in bw:
+        return float(bw[b])
+    if b in LEGACY_BANDS:
+        lo, hi, r = LEGACY_BANDS[b]
+        return (r * hi) ** 2 * 11
+    return one_weight(P, b)
+
+
+def band_weight(P, bands) -> float:
+    """Relative cost of computing these bands now (first band = 1)."""
+    bd = list(P.bands())
+    ref = one_weight(P, bd[0])
+    return sum(one_weight(P, b) for b in bands) / ref if bands else 1.0
 
 
 def model_area(out: str, m: str) -> float:
@@ -114,13 +136,15 @@ def _estimate(P, out: str, times: dict, m: str, st: str, bands) -> float:
     if st == "S0":
         unit = lambda b: 1.0
     rec = times.get(m, {}).get(st)
-    if rec and rec.get("s") and sorted(rec.get("bands") or []) == sorted(bands):
+    same_def = lambda r: all(abs(rec_weight(r, b, P) - one_weight(P, b)) <= 1e-6 * one_weight(P, b) for b in bands)
+    if rec and rec.get("s") and sorted(rec.get("bands") or []) == sorted(bands) and (st == "images" or same_def(rec)):
         return max(float(rec["s"]), 0.5)                 # the same step measured
     if rec and rec.get("band_s"):                      # fixed cost + time per band, measured from the GPU chunks
-        bs = rec["band_s"]
-        ref = next(iter(bs))
-        return max(float(rec.get("overhead_s", 0.0)) + sum(
-            float(bs[b]) if b in bs else float(bs[ref]) * band_weight(P, [b]) / band_weight(P, [ref]) for b in bands), 0.5)
+        bs = rec["band_s"]                             # a band measured with another definition: scaled by weight
+        rate = [float(bs[b]) / rec_weight(rec, b, P) for b in bs]
+        mean_rate = sum(rate) / len(rate)
+        per = lambda b: (float(bs[b]) * one_weight(P, b) / rec_weight(rec, b, P)) if b in bs else mean_rate * one_weight(P, b)
+        return max(float(rec.get("overhead_s", 0.0)) + sum(per(b) for b in bands), 0.5)
     if rec and rec.get("s"):
         return max(float(rec["s"]) * unit(bands) / unit(rec.get("bands") or []), 0.5)
     rates = []
@@ -330,7 +354,8 @@ def main(argv):
             dt = run(([scripts[st]] + (["--bands", ",".join(bs)] if bs else []) + [m]), pr,
                      f"{m}: {stage_name(st)}" + (f" ({'/'.join(bs)})" if bs else ""), tr, k)
             from ser.stamp import model_grid
-            stage_times.record(out, m, st, dt, bs, grid_deg=model_grid(P, m),   # step: estimates at another step
+            stage_times.record(out, m, st, dt, bs, grid_deg=model_grid(P, m),
+                               band_w={b: one_weight(P, b) for b in bs},          # the band definitions measured   # step: estimates at another step
                                **tr.split())   # shown in the GUI table (user, 2 Dec 2026)
         times = stage_times.read(out)
         tr.finish(est()[k + 1:] if st == "S0" else None)    # a new mesh: its area gives better estimates

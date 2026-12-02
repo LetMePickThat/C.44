@@ -1,7 +1,9 @@
 # SER_CALCULATOR -- RCS of the satellite 3D models
 
-Standalone tool computing the radar cross section (RCS) of the satellite models (`models/*.obj`) in the two radar
-bands, read from `../app/radar_system.toml`. Its tables are the **truth** of the targets: the radar's target classes
+Standalone tool computing the radar cross section (RCS) of the satellite models (`models/*.obj`) from 2 to 18 GHz, in
+four sub-bands with their own ray grid (`frequencies.bands`: S 2-4, C 4-8, X 8-12, Ku 12-18 GHz, 11 frequencies each
+at the centres of equal slices; user 2 Dec 2026). The radar of the app keeps its own bands (S 2.6-2.93, Ku 13.5-14.5
+GHz in `../app/radar_system.toml`) and will read its frequency in the tables. Its tables are the **truth** of the targets: the radar's target classes
 (`[targets.*]`) stay the designer's approximate models (user, 1 December 2026). Their integration into the simulation
 comes later, probably as a simplified el / az table of the useful RCS values.
 
@@ -25,7 +27,7 @@ comes later, probably as a simplified el / az table of the useful RCS values.
 
 ## The window
 
-- **Models**: the table shows, per stage, the bands it is up to date for (`✔ S+Ku`, `✔ S`, `✔ S  ⟳ Ku`, `⟳`
+- **Models**: the table shows, per stage, the bands it is up to date for (`✔ S+C+X+Ku`, `✔ S`, `✔ S+C  ⟳ X+Ku`, `⟳`
   out of date, `✖` not computed); it follows the result files live during a run. Beside it, an interactive 3D preview
   of the selected model (coloured by material when it has some). Column **Angular step (°)** (group Computation
   parameters, double-click to type): the step of that model's az / el grid, 0.1 to 10°, rounded to a divisor of 30°
@@ -34,9 +36,10 @@ comes later, probably as a simplified el / az table of the useful RCS values.
   polar cuts at the full step. Column **Render half (mirror X)**: the left / right mirror
   (x -> -x, plane of the nose and +Y) imposed even when the mesh check did not find it exact: half the directions
   computed (the +X side), the other side by mirror, approximate for a model not exactly symmetric; the preview shows the
-  mirror plane and the unused half in red (`models.force_mirror_x`). **Materials...**: the materials editor (below).
+  mirror plane and the unused half in red (`models.force_mirror_x`). **Materials editor**: the materials editor (below).
 - **Computation**: compute what is out of date / recompute the selected models / redraw the images; **Bands**
-  S + Ku, S only or Ku only (the other band already computed is kept, with its own stamp).
+  any combination ticked in the drop-down list (the other bands already computed are kept, each with its own stamp,
+  on the same grid).
 - **Results**: maps, polar cuts, RCS bubbles per stage and band; **Interactive 3D view** opens `s1_view.py`.
 - **Engine checks**: S1, S2, S3 and **Materials** (`materials_checks.py`).
 
@@ -60,7 +63,7 @@ perspective, `view.window_projection`), **X** export the view as a PNG.
 | Bounces + edges (S3) | `s3_edges.py` | edge diffraction (Keller minus PO) and edge-to-edge double diffraction; **the truth tables** `out/<NAME>/S3/<NAME>_S3.npz` |
 | -- | `s1_view.py`, `s1_cuts.py`, `s1_maps.py` | RCS bubbles (3D), polar cuts, az / el maps |
 | -- | `tools/bench_sbr.py` | speed bench of the S2 GPU engine on a fixed sample of directions, several models and both bands (time per direction, per-frequency and bounce shares, rays missed; `--compare TAG`: gap with an earlier kernel) |
-| -- | `render_all.py` | every image of one model (maps, cuts, bubbles of the stages given) in one process: one step of `run_all.py` |
+| -- | `render_all.py` | every image of one model (maps, cuts, bubbles of the stages given) in one process, without any window (bubbles rendered off screen): one step of `run_all.py` |
 | -- | `s1_checks.py`, `s2_checks.py`, `s3_checks.py`, `materials_checks.py` | engine checks: closed forms (plate, sphere, cylinder, dihedral, trihedral), method of moments (Bempp-cl), materials (plates against the closed form of the layered surface, material and ray-tree kernels against the perfect-conductor kernel, sheet over metal, energy) |
 | -- | `validation_cylinder.py` | the cylinder of the MathWorks `rcscylinder` example in its figure layout, against a PO closed form (`--icons`: a copy with the cylinder at its orientation under each tick) |
 
@@ -99,7 +102,7 @@ and power (`osr`, `solar_cell`, `betacloth`). Faces not assigned take `material_
   **Thickness of the selection...**: the selected faces of a slab or coated-metal material take a thickness of their
   own (`"thickness_mm"` of the assignment file; key `<material>@<t>mm` in the computation); **Standard thickness for the
   selection** removes it; assigning a material puts the faces back to its standard thickness.
-- **Editor** (`ser_materials_editor.py`, button Materials...): the source OBJ coloured by material. Click: one macro
+- **Editor** (`ser_materials_editor.py`, button Materials editor): the source OBJ coloured by material. Click: one macro
   face (neighbouring polygons whose normals stay within the angle criterion, 30 deg by default: a faceted cylinder is
   3 faces); Shift or Ctrl + click: add / remove a face; a click beside the model clears the selection; Ctrl + drag (either direction): the faces visible in the
   rectangle lying for more than 50 % of their area in it (`material_assign.box_face_share`); Ctrl + Shift + drag removes; the

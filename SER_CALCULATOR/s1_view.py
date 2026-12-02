@@ -723,6 +723,8 @@ def main(argv):
         win.AddRenderer(ren_text)
         win.SetSize(1100, 900)
         win.SetWindowName(f"RCS bubble {name} {band}")
+        if "window" not in outs:                         # PNGs only: rendered off screen, no window shown (user, 2 Dec 2026)
+            win.SetOffScreenRendering(1)
         axes = vtk.vtkAxesActor()
         role = {ax_: k for k, ax_ in F.axis_names(P).items() if ax_[0] == "+"}
         role_txt = {"nose": "nose", "az90": "az 90", "el90": "el+90"}

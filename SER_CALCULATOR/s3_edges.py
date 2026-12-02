@@ -213,8 +213,23 @@ def run_model(P, name: str, pr: Progress, out_dir: str, m, bands=None) -> None:
             q5 = lambda x: x.ravel()[np.argsort(x.ravel())][np.searchsorted(np.cumsum(w.ravel()[np.argsort(x.ravel())]), 0.05 * w.sum())]
             r.append(f"| {band} | {pol} | {wmedian(s2, w):.1f} | {wmedian(s3, w):.1f} | {q5(s2):.1f} | {q5(s3):.1f} | "
                      f"{s2.min():.1f} | {s3.min():.1f} | {s3.max():.1f} | {wmedian(se, w):.1f} | {wmedian(sd, w):.1f} |")
+    # the RCS along the frequencies of each band (user, 2 Dec 2026: 2-18 GHz in sub-bands): mean over the directions
+    # (solid-angle weighted, linear power) and median, per frequency
+    r += ["", "## RCS against frequency, S3 (dBsm over the az / el grid, solid-angle weighted: mean of the power, median)", "",
+          "| Band | f (GHz) | Mean HH | Mean VV | Mean HV | Median HH | Median VV | Median HV |",
+          "|---|---|---|---|---|---|---|---|"]
+    for band, (f, St, _) in tot.items():
+        for i_f in range(len(f)):
+            p_ = {pol: 4 * np.pi * np.abs(St[:, :, i_f, "HV".index(pol[0]), "HV".index(pol[1])]) ** 2 for pol in ("HH", "VV", "HV")}
+            mean_ = {k: 10 * np.log10(max(float((v * w).sum() / w.sum()), 1e-30)) for k, v in p_.items()}
+            med_ = {k: wmedian(db(v), w) for k, v in p_.items()}
+            r.append(f"| {band} | {f[i_f] / 1e9:.3f} | " + " | ".join(f"{mean_[k]:.1f}" for k in ("HH", "VV", "HV")) +
+                     " | " + " | ".join(f"{med_[k]:.1f}" for k in ("HH", "VV", "HV")) + " |")
     r += ["", "Maps: " + ", ".join(f"`{p}`" for p in pngs) + "."]
-    with open(os.path.join(out_dir, f"{name}_S3.md"), "w", encoding="utf-8") as fh:
+    from ser.report import merge_kept
+    md = os.path.join(out_dir, f"{name}_S3.md")
+    r = merge_kept(md, r, kept, list(P.bands()))          # the bands kept from the earlier run stay in the report
+    with open(md, "w", encoding="utf-8") as fh:
         fh.write("\n".join(r) + "\n")
 
 

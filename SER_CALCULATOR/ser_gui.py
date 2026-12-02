@@ -78,6 +78,54 @@ def stage_state(P, out: str, m: str):
     return res
 
 
+class BandPicker(QComboBox):
+    """The bands to compute, ticked in a drop-down list that stays open while ticking (user, 2 Dec 2026: any
+    combination of the sub-bands); the box shows the ticked bands ('S + C + X + Ku' when all)."""
+
+    def __init__(self, bands):
+        super().__init__()
+        from PyQt5.QtGui import QStandardItem, QStandardItemModel
+        self.bands = list(bands)
+        m = QStandardItemModel(self)
+        for b in self.bands:
+            it = QStandardItem(b)
+            it.setFlags(Qt.ItemIsEnabled | Qt.ItemIsUserCheckable)
+            it.setData(Qt.Checked, Qt.CheckStateRole)
+            m.appendRow(it)
+        self.setModel(m)
+        self.setEditable(True)                          # a read-only line shows the summary
+        self.lineEdit().setReadOnly(True)
+        self.lineEdit().installEventFilter(self)
+        self.view().viewport().installEventFilter(self)
+        m.itemChanged.connect(lambda *_: self._summary())
+        self._summary()
+
+    def eventFilter(self, obj, ev):
+        if obj is self.lineEdit() and ev.type() == QEvent.MouseButtonRelease:
+            self.showPopup()                            # a click on the text opens the list
+            return True
+        if obj is self.view().viewport() and ev.type() == QEvent.MouseButtonRelease:
+            idx = self.view().indexAt(ev.pos())
+            if idx.isValid():                           # tick / untick, the list stays open
+                it = self.model().itemFromIndex(idx)
+                it.setCheckState(Qt.Unchecked if it.checkState() == Qt.Checked else Qt.Checked)
+            return True
+        return super().eventFilter(obj, ev)
+
+    def checked(self) -> list:
+        return [self.model().item(i).text() for i in range(self.model().rowCount())
+                if self.model().item(i).checkState() == Qt.Checked]
+
+    def _summary(self):
+        c = self.checked()
+        self.lineEdit().setText(" + ".join(c) if c else "(no band)")
+        self.lineEdit().setCursorPosition(0)
+
+    def hidePopup(self):
+        super().hidePopup()
+        self._summary()                                 # the combo puts the clicked row's text back otherwise
+
+
 def band_text(x, sym) -> str:
     """Table cell of a stage: the bands it is up to date for, then the bands out of date (user, 1 Dec 2026), e.g.
     '✔ S+Ku', '✔ S', '✔ S  ⟳ Ku', '⟳ S+Ku'; '✖' when no band is computed. The mesh check has no band."""
@@ -276,7 +324,7 @@ class Main(QMainWindow):
         gl.addWidget(hs, 1)
         row = QHBoxLayout()
         for text, fn in (("Add model…", self.add_model), ("Replace OBJ…", self.replace_obj),
-                         ("Remove from list", self.remove_model), ("Materials…", self.edit_materials),
+                         ("Remove from list", self.remove_model), ("Materials editor", self.edit_materials),
                          ("Open models folder", self.open_models),
                          ("Edit parameters…", self.edit_params), ("Refresh", self.refresh)):
             b = QPushButton(text)
@@ -299,13 +347,11 @@ class Main(QMainWindow):
             row.addWidget(b)
             self.run_buttons.append(b)
         row.addSpacing(12)
-        row.addWidget(QLabel("Bands"))                 # compute S, Ku or both (user, 1 Dec 2026)
-        self.band_run = QComboBox()
-        bands0 = list(load().bands())
-        self.band_run.addItem(" + ".join(bands0), None)
-        for b in bands0:
-            self.band_run.addItem(f"{b} only", b)
-        self.band_run.setToolTip("Bands to compute; the others already computed are kept, each with its own state")
+        row.addWidget(QLabel("Bands"))                 # any combination, ticked (user, 2 Dec 2026)
+        self.band_run = BandPicker(load().bands())
+        self.band_run.setMinimumContentsLength(16)
+        self.band_run.setToolTip("Bands to compute (tick them in the list); the others already computed are kept, "
+                                 "each with its own state")
         row.addWidget(self.band_run)
         self.stop_btn = QPushButton("Stop")
         self.stop_btn.setEnabled(False)
@@ -566,7 +612,7 @@ class Main(QMainWindow):
             fh.write(txt2)
 
     def step_estimate(self, m: str, old: float, new: float) -> str:
-        """Expected time, memory and disk of the model's S2 and S3 at the new angular step, both radar bands, from the
+        """Expected time, memory and disk of the model's S2 and S3 at the new angular step, every band, from the
         measured times scaled by the number of directions (run_all.estimate)."""
         import run_all
         from ser import stage_times
@@ -869,21 +915,30 @@ class Main(QMainWindow):
         self.start(label, ["run_all.py"] + extra, os.path.join(self.out, "_common", "progress_run_all.txt"))
 
     def band_args(self):
-        b = self.band_run.currentData()
-        return ["--bands", b] if b else []
+        """['--bands', 'S,Ku'] for the ticked bands ([] when all are ticked); None when none is."""
+        c = self.band_run.checked()
+        if not c:
+            QMessageBox.information(self, "Bands", "Tick at least one band.")
+            return None
+        return [] if len(c) == len(self.band_run.bands) else ["--bands", ",".join(c)]
 
     def compute_stale(self):
-        self.run_all("Computing what is out of date", self.selected() + self.band_args())
+        ba = self.band_args()
+        if ba is not None:
+            self.run_all("Computing what is out of date", self.selected() + ba)
 
     def compute_force(self):
         sel = self.selected()
         if not sel:
             QMessageBox.information(self, "Recompute", "Select the models to recompute first.")
             return
-        b = self.band_run.currentData()
-        if self.ask("Recompute", f"Recompute every stage of {', '.join(sel)}{' in the ' + b + ' band' if b else ''} "
-                                 "(a few minutes per model)?"):
-            self.run_all("Recomputing", sel + ["--force"] + self.band_args())
+        ba = self.band_args()
+        if ba is None:
+            return
+        c = self.band_run.checked()
+        what = "" if not ba else f" in the {' + '.join(c)} band{'s' if len(c) > 1 else ''}"
+        if self.ask("Recompute", f"Recompute every stage of {', '.join(sel)}{what} (a few minutes per model)?"):
+            self.run_all("Recomputing", sel + ["--force"] + ba)
 
     def redraw_images(self):
         self.run_all("Redrawing images", self.selected() + ["--images"])
