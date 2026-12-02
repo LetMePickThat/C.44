@@ -8,6 +8,12 @@ rotation of the 3D views (rotate left, pan middle, zoom wheel); a click without 
 adds a face, Ctrl + drag selects the faces lying for more than material_assign.box_face_share of their area in a
 rectangle (Ctrl + Shift + drag removes them).
 
+Materials (user, 2 Dec 2026): a tree folded by category (open: the categories the model uses), one line per material
+with the values the RCS computation takes (parameters, reflected and transmitted power at normal incidence at the
+centre of each radar band). Thickness of the selection: the faces of a material with a thickness (slab, coated metal)
+can take their own (stored in the assignment file, 'thickness_mm'); assigning a material puts the faces back to its
+standard thickness.
+
   python ser_materials_editor.py MODEL
 """
 from __future__ import annotations
@@ -28,7 +34,7 @@ from PyQt5.QtCore import QSize, Qt                                        # noqa
 from PyQt5.QtGui import QColor, QIcon, QPixmap                           # noqa: E402
 from PyQt5.QtWidgets import (QApplication, QDialog, QDoubleSpinBox, QHBoxLayout, QLabel, QListWidget,  # noqa: E402
                              QListWidgetItem, QMessageBox, QPushButton, QSizePolicy, QSplitter, QVBoxLayout, QWidget,
-                             QAbstractItemView)
+                             QAbstractItemView, QHeaderView, QInputDialog, QTreeWidget, QTreeWidgetItem)
 from vtk.util.numpy_support import numpy_to_vtk, numpy_to_vtkIdTypeArray  # noqa: E402
 from vtkmodules.qt.QVTKRenderWindowInteractor import QVTKRenderWindowInteractor  # noqa: E402
 
@@ -46,29 +52,39 @@ def _icon(rgb) -> QIcon:
     return QIcon(pm)
 
 
-class _FitList(QListWidget):
-    """A list as tall as all its rows (user, 2 Dec 2026: every material shown); it shrinks, and only then shows its
-    vertical scroll bar, when the window is too short to hold it."""
+class _MatTree(QTreeWidget):
+    """The materials folded by category (user, 2 Dec 2026), one line per material with its RCS values; as tall as
+    its open rows, shrinking (scroll bar) only when the window is too short."""
 
-    MIN_ROWS = 3
+    MIN_ROWS = 6
 
     def __init__(self):
         super().__init__()
         self.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Maximum)
         self.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
-        self.model().rowsInserted.connect(self.updateGeometry)
-        self.model().rowsRemoved.connect(self.updateGeometry)
+        self.setRootIsDecorated(True)
+        self.setUniformRowHeights(True)
+        self.setAlternatingRowColors(True)
+        self.itemExpanded.connect(lambda *_: self.updateGeometry())
+        self.itemCollapsed.connect(lambda *_: self.updateGeometry())
+
+    def _visible_rows(self) -> int:
+        n = 0
+        for i in range(self.topLevelItemCount()):
+            top = self.topLevelItem(i)
+            n += 1 + (top.childCount() if top.isExpanded() else 0)
+        return n
 
     def _rows_height(self, n: int) -> int:
-        row = self.sizeHintForRow(0) if self.count() else self.fontMetrics().height() + 4
+        row = self.fontMetrics().height() + 6
         hbar = self.horizontalScrollBar().sizeHint().height() if self.horizontalScrollBar().isVisible() else 0
-        return n * max(row, 1) + 2 * self.frameWidth() + hbar
+        return n * row + self.header().height() + 2 * self.frameWidth() + hbar
 
     def sizeHint(self) -> QSize:
-        return QSize(super().sizeHint().width(), self._rows_height(max(self.count(), 1)))
+        return QSize(super().sizeHint().width(), self._rows_height(max(self._visible_rows(), 1)))
 
     def minimumSizeHint(self) -> QSize:
-        return QSize(super().minimumSizeHint().width(), self._rows_height(min(self.count(), self.MIN_ROWS) or 1))
+        return QSize(super().minimumSizeHint().width(), self._rows_height(min(self._visible_rows(), self.MIN_ROWS) or 1))
 
 
 class MaterialsEditor(QDialog):
@@ -81,10 +97,11 @@ class MaterialsEditor(QDialog):
         # user 2 Dec 2026)
         self.setWindowTitle(f"Materials -- {os.path.basename(MT.assign_path(self.P, name))}[*]")
         self.setWindowFlags((self.windowFlags() & ~Qt.WindowContextHelpButtonHint) | Qt.WindowMinMaxButtonsHint)
-        self.resize(1300, 850)
+        self.resize(1700, 900)                    # until shown: ser.winsize.show_sized gives the main window's size
         self.fc = MT.source_faces(self.P, name)
         a = MT.load_assignment(self.P, name, self.fc.n_faces)
         self.mats = a["materials"]
+        self.thick = a["thickness_m"]                                    # own thickness per polygon, NaN = standard
         self.dirty = False
         self.sel = np.zeros(self.fc.n_faces, bool)                       # selected polygons
         self.box_share = float(self.P.get("material_assign.box_face_share"))
@@ -97,7 +114,7 @@ class MaterialsEditor(QDialog):
         side = QWidget()
         sl = QVBoxLayout(side)
         sp.addWidget(side)
-        sp.setSizes([950, 350])
+        sp.setSizes([1000, 700])
 
         row = QHBoxLayout()
         row.addWidget(QLabel("Same face below (deg)"))
@@ -135,16 +152,14 @@ class MaterialsEditor(QDialog):
         sl.addWidget(b)
 
         sl.addWidget(QLabel("Materials"))
-        self.mlist = _FitList()
-        for m, d in self.lib.items():
-            it = QListWidgetItem(_icon(d["display_rgb"]), f"{m}  ({d['type']})")
-            it.setData(Qt.UserRole, m)
-            self.mlist.addItem(it)
-        self.mlist.setCurrentRow(0)
+        self.mlist = _MatTree()
+        self._fill_tree()
         self.mlist.setContextMenuPolicy(Qt.CustomContextMenu)             # right click (user, 2 Dec 2026)
         self.mlist.customContextMenuRequested.connect(self._mat_menu)
         sl.addWidget(self.mlist)
         for text, fn in (("Assign to the selection", self.assign), ("Select every face of this material", self.select_mat),
+                         ("Thickness of the selection…", self.set_thickness),
+                         ("Standard thickness for the selection", self.reset_thickness),
                          ("Clear the selection", self.clear_sel), ("Check symmetry", self.check_symmetry)):
             b = QPushButton(text)
             b.clicked.connect(fn)
@@ -165,6 +180,97 @@ class MaterialsEditor(QDialog):
 
         self._scene()
         self.relabel()
+
+    # ---------------------------------------------------------------- materials tree
+    def _fill_tree(self):
+        """Categories (MT.CATEGORIES order, open when the model uses one of their materials), then their materials:
+        name, model, parameters, reflected / transmitted power at normal incidence at each band centre."""
+        from ser import po
+        bands = list(self.P.bands())
+        fcen = {b: float(np.mean(po.band_freqs(self.P, b))) for b in bands}
+        t = self.mlist
+        t.clear()
+        t.setColumnCount(3 + len(bands))
+        # the short R / T columns before the long parameter text, so that they stay in view
+        nb = len(bands)
+        t.setHeaderLabels(["Material", "Model"] + [f"{b} R / T (dB)" for b in bands] + ["Values"])
+        for k, b in enumerate(bands):
+            t.headerItem().setToolTip(2 + k, f"Power reflected (R) and, for a sheet the rays go through, transmitted (T) "
+                                             f"at normal incidence, at the centre of the {b} band ({fcen[b] / 1e9:.2f} "
+                                             "GHz); 0 dB = all of it")
+        used = set(self.mats)
+        cats = [c for c in MT.CATEGORIES if any(d["category"] == c for d in self.lib.values())]
+        cats += sorted({d["category"] for d in self.lib.values()} - set(cats))
+        first = None
+        for c in cats:
+            names = sorted(m for m, d in self.lib.items() if d["category"] == c)
+            top = QTreeWidgetItem([f"{c}  ({len(names)})"])
+            f_ = top.font(0)
+            f_.setBold(True)
+            top.setFont(0, f_)
+            top.setFlags(Qt.ItemIsEnabled)
+            t.addTopLevelItem(top)
+            for m in names:
+                d = self.lib[m]
+                vals = []
+                for b in bands:
+                    r, tr = MT.normal_db(d, fcen[b])
+                    vals.append(f"{r:+.1f}" + (f" / {tr:+.1f}" if tr is not None else ""))
+                it = QTreeWidgetItem([m, d["type"]] + vals + [MT.params_text(d)])
+                it.setIcon(0, _icon(d["display_rgb"]))
+                it.setData(0, Qt.UserRole, m)
+                for k in range(2, 2 + nb):
+                    it.setTextAlignment(k, Qt.AlignRight | Qt.AlignVCenter)
+                top.addChild(it)
+                if m == MT.default_material(self.P) or first is None:
+                    first = it                                   # the default material picked at opening
+            top.setExpanded(any(m in used for m in names))
+        for k in range(t.columnCount()):
+            t.resizeColumnToContents(k)
+        if first is not None:
+            t.setCurrentItem(first)
+        t.updateGeometry()
+
+    def cur_mat(self):
+        """The material picked in the tree (None on a category line)."""
+        it = self.mlist.currentItem()
+        return None if it is None else it.data(0, Qt.UserRole)
+
+    def set_thickness(self):
+        """A thickness of their own for the selected faces whose material has one (slab, coated metal)."""
+        if not self.sel.any():
+            QMessageBox.information(self, "Thickness", "Select faces first.")
+            return
+        idx = np.flatnonzero(self.sel)
+        ok_ = np.array([self.lib.get(self.mats[i], {}).get("type") in MT.THICK_TYPES for i in idx], bool)
+        if not ok_.any():
+            QMessageBox.information(self, "Thickness", "None of the selected faces has a material with a thickness "
+                                                       f"({' or '.join(MT.THICK_TYPES)}).")
+            return
+        mats_ = sorted({self.mats[i] for i in idx[ok_]})
+        cur = [self.thick[i] if np.isfinite(self.thick[i]) else float(self.lib[self.mats[i]]["thickness_m"])
+               for i in idx[ok_]]
+        std = ", ".join(f"{m} {1e3 * float(self.lib[m]['thickness_m']):g} mm" for m in mats_)
+        v, ok = QInputDialog.getDouble(self, "Thickness of the selection",
+                                       f"Thickness (mm) of {int(ok_.sum())} polygons ({', '.join(mats_)}).\n"
+                                       f"Standard: {std}." + (f"\n{int((~ok_).sum())} selected polygons without a "
+                                                              "thickness are left as they are." if (~ok_).any() else ""),
+                                       1e3 * float(np.median(cur)), 0.001, 1000.0, 3)
+        if not ok:
+            return
+        for i in idx[ok_]:
+            std_i = float(self.lib[self.mats[i]]["thickness_m"])
+            self.thick[i] = np.nan if abs(v / 1e3 - std_i) < 1e-9 else v / 1e3
+        self.dirty = True
+        self._colours()
+
+    def reset_thickness(self):
+        if not self.sel.any():
+            QMessageBox.information(self, "Thickness", "Select faces first.")
+            return
+        self.thick[self.sel] = np.nan
+        self.dirty = True
+        self._colours()
 
     # ---------------------------------------------------------------- 3D
     def _scene(self):
@@ -307,9 +413,19 @@ class MaterialsEditor(QDialog):
             else:
                 seltxt += ", materials:\n" + "\n".join(f"  {m}: {a:.3f} m²" for m, a in
                                                        sorted(sa.items(), key=lambda x: -x[1]))
+        own = np.isfinite(self.thick)
+        tk = ""
+        if own.any():
+            grp = {}
+            for i in np.flatnonzero(own):
+                k = (self.mats[i], round(1e3 * float(self.thick[i]), 6))
+                grp[k] = grp.get(k, 0.0) + float(self.fc.area[i])
+            tk = "\n\nOwn thickness:\n" + "\n".join(f"{m} {t:g} mm (standard {1e3 * float(self.lib[m]['thickness_m']):g}): "
+                                                    f"{a:.3f} m²" for (m, t), a in sorted(grp.items()))
         self.setWindowModified(self.dirty)
-        self.legend.setText("Areas by material:\n" + "\n".join(lines) + seltxt +
+        self.legend.setText("Areas by material:\n" + "\n".join(lines) + tk + seltxt +
                             ("\n\n(unsaved changes)" if self.dirty else ""))
+        self.legend.setMinimumHeight(self.legend.sizeHint().height())   # all of it shown: the tree shrinks instead
 
     def relabel(self):
         self.lab = MT.macro_faces(self.fc, float(self.angle.value()))
@@ -432,11 +548,12 @@ class MaterialsEditor(QDialog):
             self._colours()
 
     def assign(self):
-        it = self.mlist.currentItem()
-        if it is None or not self.sel.any():
+        m = self.cur_mat()
+        if m is None or not self.sel.any():
             QMessageBox.information(self, "Materials", "Select faces and a material first.")
             return
-        self.mats[self.sel] = it.data(Qt.UserRole)
+        self.mats[self.sel] = m
+        self.thick[self.sel] = np.nan                     # a new material: its standard thickness
         self.dirty = True
         self._colours()
 
@@ -444,7 +561,7 @@ class MaterialsEditor(QDialog):
         """Right click on a material: give it to every face of the model, as the base material before the details
         (user, 2 Dec 2026); asks first, the whole assignment is replaced (not saved until Save)."""
         it = self.mlist.itemAt(pos)
-        if it is None:
+        if it is None or it.data(0, Qt.UserRole) is None:
             return
         self.mlist.setCurrentItem(it)
         from PyQt5.QtWidgets import QMenu
@@ -452,7 +569,7 @@ class MaterialsEditor(QDialog):
         act = menu.addAction("Assign to all faces (base material)")
         if menu.exec_(self.mlist.viewport().mapToGlobal(pos)) is not act:
             return
-        m = it.data(Qt.UserRole)
+        m = it.data(0, Qt.UserRole)
         others = int((self.mats != m).sum())
         if not others:
             QMessageBox.information(self, "Materials", f"Every face is already {m}.")
@@ -462,13 +579,14 @@ class MaterialsEditor(QDialog):
                                 ) != QMessageBox.Yes:
             return
         self.mats[:] = m
+        self.thick[:] = np.nan
         self.dirty = True
         self._colours()
 
     def select_mat(self):
-        it = self.mlist.currentItem()
-        if it is not None:
-            self.sel = self.mats == it.data(Qt.UserRole)
+        m = self.cur_mat()
+        if m is not None:
+            self.sel = self.mats == m
             self._colours()
 
     def clear_sel(self):
@@ -630,7 +748,7 @@ class MaterialsEditor(QDialog):
         box.exec_()
 
     def save(self):
-        path = MT.save_assignment(self.P, self.name, self.mats)
+        path = MT.save_assignment(self.P, self.name, self.mats, self.thick)
         self.dirty = False
         self._legend()
         QMessageBox.information(self, "Materials", f"Saved {os.path.basename(path)}.")
@@ -675,6 +793,8 @@ def main(argv):
         return 2
     app = QApplication(sys.argv)
     d = MaterialsEditor(None, argv[0])
+    from ser.winsize import show_sized
+    show_sized(d)                                     # the size of the main window (user, 2 Dec 2026)
     d.exec_()
     return 0
 

@@ -85,11 +85,20 @@ sigma = 4 pi |S|^2. The satellite OBJs were turned on that date (x, y, z) -> (z,
 
 ## Materials
 
-Library `[materials.*]` of `ser_params.toml` (values probable, status D): `aluminium` (perfect conductor), `cfrp`
-(conductor, 1e4 S/m), `gfrp` (dielectric half-space 4.5 - j0.07), `ram_generic` (1.5 mm magnetic absorber on metal),
-`plexiglas` (12 mm sheet), `gold_canopy` (10 ohm/sq film), `ir_mirror` (0.25 ohm/sq coating of the IR telescope
-mirrors). Faces not assigned take `material_assign.default_material` (aluminium).
+Library `[materials.*]` of `ser_params.toml` (values probable, status D; merged with the user's list
+Materiaux_SER.xlsx on 2 Dec 2026): 31 materials in 8 categories (`category`): Metals (`aluminium`, perfect conductor,
+stands for every metal and alloy: |Gamma| >= 0.998), Composites and structure (`cfrp` 3e4 S/m, `gfrp`, `kevlar_epoxy`,
+`carbon_carbon`, `c_sic`), Radomes and windows (`radome_quartz`, `scfs`, `pyroceram`, `si3n4`, `alumina`,
+`polycarbonate`, `glass_windshield`, `plexiglas`), IR domes (`alon`, `sapphire`, `spinel`, `zns`, `znse`), Canopy films
+and sheets (`gold_canopy`, `ir_mirror`), Absorbers and coatings (`ram_generic`, `ram_thin_ku`, `ram_thick_s`,
+`pu_erosion`), Thermal protection and ablatives (`silica_phenolic`, `carbon_phenolic`, `cork_p50`), Satellite thermal
+and power (`osr`, `solar_cell`, `betacloth`). Faces not assigned take `material_assign.default_material` (aluminium).
 
+- **Materials tree** of the editor: folded by category (open: those the model uses), one line per material with its
+  model, the reflected / transmitted power at normal incidence at each band centre (dB) and its parameters.
+  **Thickness of the selection...**: the selected faces of a slab or coated-metal material take a thickness of their
+  own (`"thickness_mm"` of the assignment file; key `<material>@<t>mm` in the computation); **Standard thickness for the
+  selection** removes it; assigning a material puts the faces back to its standard thickness.
 - **Editor** (`ser_materials_editor.py`, button Materials...): the source OBJ coloured by material. Click: one macro
   face (neighbouring polygons whose normals stay within the angle criterion, 30 deg by default: a faceted cylinder is
   3 faces); Shift or Ctrl + click: add / remove a face; Ctrl + drag (either direction): the faces visible in the

@@ -308,3 +308,14 @@ stamp, __grid_deg__ in that model's S1+ stamps), 0.1-10 deg snapped to 30/n with
 confirmation with time (run_all.estimate scaled by ser.frame.n_directions; stage_times records grid_deg), RAM, disk;
 fine cones dropped when step <= nose_fine_deg; bubble coarsened to >= 1 deg (s1_view.coarsen, m2 cell means).
 Estimates at 0.1 deg: F-117A ~100 h S+Ku, 17 GB RAM per band, ~15 GB disk. Not yet run end to end at another step.
+
+2 Dec 2026 (late): MATERIALS LIBRARY merged with the user's Materiaux_SER.xlsx (accepted): 31 materials in 8
+categories (materials.<m>.category; MT.CATEGORIES order); every metal = aluminium (pec, |Gamma| >= 0.998); cfrp
+sigma 1e4 -> 3e4 (FR results now out of date); new: kevlar_epoxy, carbon_carbon, c_sic, radome_quartz, scfs,
+pyroceram, si3n4, alumina, polycarbonate, glass_windshield, alon, sapphire, spinel, zns, znse, ram_thin_ku,
+ram_thick_s, pu_erosion, silica_phenolic, carbon_phenolic, cork_p50, osr, solar_cell, betacloth (standard thicknesses
+validated by the user). Editor: folding tree by category (open = used by the model), per line model, R / T at normal
+incidence at each band centre, parameter text. THICKNESS OVERRIDE per face / selection (user): materials.json
+"thickness_mm" {mm: ranges}, key '<mat>@<t>mm' resolved by MT.Library (variant of a slab / coated_pec); assigning a
+material resets the faces to its standard thickness; in the stamps only when overrides exist. Stamps of existing
+models unchanged (category / label kept out of stamp_text).

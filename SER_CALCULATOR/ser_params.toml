@@ -162,20 +162,24 @@ break_arrow_frac = { value = 0.06, unit = "model diagonals", status = "D", sourc
 break_arrow_max = { value = 50, unit = "arrows", status = "D", source = "materials editor, Check symmetry: at most this many arrows, the largest faces first (proposed value)", date = "2026-12-02" }
 
 [materials.aluminium]
-type = { value = "pec", unit = "", status = "V", source = "aluminium alloys, titanium, aluminised MLI: perfect conductor at radar frequencies (user 2 Dec 2026, list validated (step M1 of the materials, probable mid-range value))", date = "2026-12-01" }
+category = { value = "Metals", unit = "", status = "V", source = "editor group (user 2 Dec 2026)", date = "2026-12-02" }
+type = { value = "pec", unit = "", status = "V", source = "every metal (Al 2024 / 6061 / 7075 / 2219, Al-Li, Ti-6Al-4V, stainless and maraging steels, Inconel, Mg, Be, AlBeMet, Nb, Re, Ir, Mo, Ta, W, Cu, Kovar, Invar), ZrB2 / HfC, aluminised MLI: |Gamma| >= 0.998 (< 0.02 dB, Materiaux_SER.xlsx), so one perfect conductor (user 2 Dec 2026). Formerly: aluminium alloys, titanium, aluminised MLI: perfect conductor at radar frequencies (user 2 Dec 2026, list validated (step M1 of the materials, probable mid-range value))", date = "2026-12-01" }
 display_rgb = { value = [0.72, 0.72, 0.76], unit = "-", status = "V", source = "editor colour", date = "2026-12-01" }
 
 [materials.cfrp]
+category = { value = "Composites and structure", unit = "", status = "V", source = "editor group (user 2 Dec 2026)", date = "2026-12-02" }
 type = { value = "conductor", unit = "", status = "D", source = "carbon-fibre composite, in-plane conductivity, isotropic approximation (user 2 Dec 2026, list validated (step M1 of the materials, probable mid-range value))", date = "2026-12-01" }
-sigma_s_m = { value = 10000.0, unit = "S/m", status = "D", source = "CFRP in-plane conductivity, mid-range of 5e3-5e4 S/m; reflection -0.05 dB (S), -0.11 dB (Ku) at normal incidence (user 2 Dec 2026, list validated (step M1 of the materials, probable mid-range value))", date = "2026-12-01" }
+sigma_s_m = { value = 30000.0, unit = "S/m", status = "D", source = "3e4 from Materiaux_SER.xlsx (IM7 / T800 / T1000, reliability B), was 1e4 (user 2 Dec 2026); CFRP in-plane conductivity, mid-range of 5e3-5e4 S/m; reflection -0.05 dB (S), -0.11 dB (Ku) at normal incidence (user 2 Dec 2026, list validated (step M1 of the materials, probable mid-range value))", date = "2026-12-01" }
 display_rgb = { value = [0.25, 0.25, 0.27], unit = "-", status = "V", source = "editor colour", date = "2026-12-01" }
 
 [materials.gfrp]
+category = { value = "Composites and structure", unit = "", status = "V", source = "editor group (user 2 Dec 2026)", date = "2026-12-02" }
 type = { value = "dielectric", unit = "", status = "D", source = "glass-fibre composite, half-space approximation (user 2 Dec 2026, list validated (step M1 of the materials, probable mid-range value))", date = "2026-12-01" }
 eps_r = { value = [4.5, -0.07], unit = "-", status = "D", source = "GFRP permittivity 4.5, tan delta 0.015; reflection -8.9 dB at normal incidence (user 2 Dec 2026, list validated (step M1 of the materials, probable mid-range value))", date = "2026-12-01" }
 display_rgb = { value = [0.86, 0.8, 0.55], unit = "-", status = "V", source = "editor colour", date = "2026-12-01" }
 
 [materials.ram_generic]
+category = { value = "Absorbers and coatings", unit = "", status = "V", source = "editor group (user 2 Dec 2026)", date = "2026-12-02" }
 type = { value = "coated_pec", unit = "", status = "D", source = "generic magnetic radar-absorbing paint on metal (user 2 Dec 2026, list validated (step M1 of the materials, probable mid-range value))", date = "2026-12-01" }
 thickness_m = { value = 0.0015, unit = "m", status = "D", source = "layer thickness (user 2 Dec 2026, list validated (step M1 of the materials, probable mid-range value)); reflection -8.4 dB (S), -10.9 dB (Ku) at normal incidence", date = "2026-12-01" }
 eps_r = { value = [10.0, -1.0], unit = "-", status = "D", source = "layer permittivity, frequency independent (user 2 Dec 2026, list validated (step M1 of the materials, probable mid-range value))", date = "2026-12-01" }
@@ -184,20 +188,204 @@ mu_fr_ghz = { value = 1.0, unit = "GHz", status = "D", source = "Debye relaxatio
 display_rgb = { value = [0.2, 0.2, 0.45], unit = "-", status = "V", source = "editor colour", date = "2026-12-01" }
 
 [materials.plexiglas]
+category = { value = "Radomes and windows", unit = "", status = "V", source = "editor group (user 2 Dec 2026)", date = "2026-12-02" }
 type = { value = "slab", unit = "", status = "D", source = "PMMA sheet (canopy, window): reflection and transmission (user 2 Dec 2026, list validated (step M1 of the materials, probable mid-range value))", date = "2026-12-01" }
 thickness_m = { value = 0.012, unit = "m", status = "D", source = "sheet thickness (user 2 Dec 2026, list validated (step M1 of the materials, probable mid-range value)); reflection -7.8 dB (S), -11.4 dB (Ku) at normal incidence, the rest goes through", date = "2026-12-01" }
 eps_r = { value = [2.6, -0.013], unit = "-", status = "D", source = "PMMA permittivity 2.6, tan delta 0.005 (user 2 Dec 2026, list validated (step M1 of the materials, probable mid-range value))", date = "2026-12-01" }
 display_rgb = { value = [0.55, 0.8, 0.95], unit = "-", status = "V", source = "editor colour", date = "2026-12-01" }
 
 [materials.gold_canopy]
+category = { value = "Canopy films and sheets", unit = "", status = "V", source = "editor group (user 2 Dec 2026)", date = "2026-12-02" }
 type = { value = "resistive_sheet", unit = "", status = "D", source = "metallised canopy film (ITO / gold) (user 2 Dec 2026, list validated (step M1 of the materials, probable mid-range value))", date = "2026-12-01" }
 rs_ohm_sq = { value = 10.0, unit = "ohm/sq", status = "D", source = "sheet resistance, mid-range of ITO 5-20 ohm/sq; reflection -0.45 dB (user 2 Dec 2026, list validated (step M1 of the materials, probable mid-range value))", date = "2026-12-01" }
 display_rgb = { value = [0.9, 0.75, 0.25], unit = "-", status = "V", source = "editor colour", date = "2026-12-01" }
 
 [materials.ir_mirror]
+category = { value = "Canopy films and sheets", unit = "", status = "V", source = "editor group (user 2 Dec 2026)", date = "2026-12-02" }
 type = { value = "resistive_sheet", unit = "", status = "D", source = "mirror of the IR telescopes of the US and FR satellites: gold or aluminium coating of ~100 nm on its substrate (user 2 Dec 2026, list validated (step M1 of the materials, probable mid-range value)); its radar effect is mainly geometric (cavity, retro-reflection: decision A3)", date = "2026-12-01" }
 rs_ohm_sq = { value = 0.25, unit = "ohm/sq", status = "D", source = "coating sheet resistance (100 nm of gold); reflection -0.01 dB (user 2 Dec 2026, list validated (step M1 of the materials, probable mid-range value))", date = "2026-12-01" }
 display_rgb = { value = [0.95, 0.55, 0.85], unit = "-", status = "V", source = "editor colour", date = "2026-12-01" }
+
+[materials.kevlar_epoxy]
+category = { value = "Composites and structure", unit = "", status = "V", source = "editor group (user 2 Dec 2026)", date = "2026-12-02" }
+type = { value = "slab", unit = "", status = "D", source = "aramid / epoxy sheet: fairings, solid motor cases (what is inside shows through) (user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated)", date = "2026-12-02" }
+thickness_m = { value = 0.002, unit = "m", status = "D", source = "user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated", date = "2026-12-02" }
+eps_r = { value = [3.6, -0.065], unit = "-", status = "D", source = "user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated", date = "2026-12-02" }
+display_rgb = { value = [0.85, 0.75, 0.3], unit = "-", status = "V", source = "editor colour", date = "2026-12-02" }
+
+[materials.carbon_carbon]
+category = { value = "Composites and structure", unit = "", status = "V", source = "editor group (user 2 Dec 2026)", date = "2026-12-02" }
+type = { value = "conductor", unit = "", status = "D", source = "carbon-carbon composite: nozzle throats, exit cones, hot leading edges (5e3-1e5 S/m with graphitisation, anisotropic) (user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated)", date = "2026-12-02" }
+sigma_s_m = { value = 20000.0, unit = "S/m", status = "D", source = "user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated", date = "2026-12-02" }
+display_rgb = { value = [0.18, 0.18, 0.2], unit = "-", status = "V", source = "editor colour", date = "2026-12-02" }
+
+[materials.c_sic]
+category = { value = "Composites and structure", unit = "", status = "V", source = "editor group (user 2 Dec 2026)", date = "2026-12-02" }
+type = { value = "conductor", unit = "", status = "D", source = "C/SiC ceramic composite: extendable nozzle exits (1e3-1e4 S/m) (user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated)", date = "2026-12-02" }
+sigma_s_m = { value = 5000.0, unit = "S/m", status = "D", source = "user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated", date = "2026-12-02" }
+display_rgb = { value = [0.35, 0.33, 0.33], unit = "-", status = "V", source = "editor colour", date = "2026-12-02" }
+
+[materials.radome_quartz]
+category = { value = "Radomes and windows", unit = "", status = "V", source = "editor group (user 2 Dec 2026)", date = "2026-12-02" }
+type = { value = "slab", unit = "", status = "D", source = "quartz / epoxy or quartz / cyanate ester laminate: aircraft radomes (user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated)", date = "2026-12-02" }
+thickness_m = { value = 0.005, unit = "m", status = "D", source = "user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated", date = "2026-12-02" }
+eps_r = { value = [3.3, -0.03], unit = "-", status = "D", source = "user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated", date = "2026-12-02" }
+display_rgb = { value = [0.95, 0.92, 0.8], unit = "-", status = "V", source = "editor colour", date = "2026-12-02" }
+
+[materials.scfs]
+category = { value = "Radomes and windows", unit = "", status = "V", source = "editor group (user 2 Dec 2026)", date = "2026-12-02" }
+type = { value = "slab", unit = "", status = "D", source = "slip-cast fused silica: hypersonic missile radomes (half wave near 10 GHz) (user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated)", date = "2026-12-02" }
+thickness_m = { value = 0.008, unit = "m", status = "D", source = "user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated", date = "2026-12-02" }
+eps_r = { value = [3.3, -0.0017], unit = "-", status = "D", source = "user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated", date = "2026-12-02" }
+display_rgb = { value = [0.96, 0.96, 0.92], unit = "-", status = "V", source = "editor colour", date = "2026-12-02" }
+
+[materials.pyroceram]
+category = { value = "Radomes and windows", unit = "", status = "V", source = "editor group (user 2 Dec 2026)", date = "2026-12-02" }
+type = { value = "slab", unit = "", status = "D", source = "Pyroceram 9606 glass ceramic: missile radomes (user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated)", date = "2026-12-02" }
+thickness_m = { value = 0.006, unit = "m", status = "D", source = "user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated", date = "2026-12-02" }
+eps_r = { value = [5.6, -0.0017], unit = "-", status = "D", source = "user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated", date = "2026-12-02" }
+display_rgb = { value = [0.92, 0.9, 0.85], unit = "-", status = "V", source = "editor colour", date = "2026-12-02" }
+
+[materials.si3n4]
+category = { value = "Radomes and windows", unit = "", status = "V", source = "editor group (user 2 Dec 2026)", date = "2026-12-02" }
+type = { value = "slab", unit = "", status = "D", source = "silicon nitride (dense HPSN): missile radomes (user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated)", date = "2026-12-02" }
+thickness_m = { value = 0.005, unit = "m", status = "D", source = "user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated", date = "2026-12-02" }
+eps_r = { value = [7.9, -0.016], unit = "-", status = "D", source = "user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated", date = "2026-12-02" }
+display_rgb = { value = [0.7, 0.7, 0.65], unit = "-", status = "V", source = "editor colour", date = "2026-12-02" }
+
+[materials.alumina]
+category = { value = "Radomes and windows", unit = "", status = "V", source = "editor group (user 2 Dec 2026)", date = "2026-12-02" }
+type = { value = "slab", unit = "", status = "D", source = "alumina 99.5 %: radomes, windows, insulators (user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated)", date = "2026-12-02" }
+thickness_m = { value = 0.005, unit = "m", status = "D", source = "user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated", date = "2026-12-02" }
+eps_r = { value = [9.8, -0.002], unit = "-", status = "D", source = "user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated", date = "2026-12-02" }
+display_rgb = { value = [0.97, 0.95, 0.9], unit = "-", status = "V", source = "editor colour", date = "2026-12-02" }
+
+[materials.polycarbonate]
+category = { value = "Radomes and windows", unit = "", status = "V", source = "editor group (user 2 Dec 2026)", date = "2026-12-02" }
+type = { value = "slab", unit = "", status = "D", source = "polycarbonate canopy (F-22, F-16) (user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated)", date = "2026-12-02" }
+thickness_m = { value = 0.015, unit = "m", status = "D", source = "user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated", date = "2026-12-02" }
+eps_r = { value = [2.9, -0.03], unit = "-", status = "D", source = "user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated", date = "2026-12-02" }
+display_rgb = { value = [0.6, 0.85, 0.95], unit = "-", status = "V", source = "editor colour", date = "2026-12-02" }
+
+[materials.glass_windshield]
+category = { value = "Radomes and windows", unit = "", status = "V", source = "editor group (user 2 Dec 2026)", date = "2026-12-02" }
+type = { value = "slab", unit = "", status = "D", source = "aluminosilicate glass windshield (user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated)", date = "2026-12-02" }
+thickness_m = { value = 0.008, unit = "m", status = "D", source = "user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated", date = "2026-12-02" }
+eps_r = { value = [6.0, -0.1], unit = "-", status = "D", source = "user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated", date = "2026-12-02" }
+display_rgb = { value = [0.5, 0.75, 0.8], unit = "-", status = "V", source = "editor colour", date = "2026-12-02" }
+
+[materials.alon]
+category = { value = "IR domes", unit = "", status = "V", source = "editor group (user 2 Dec 2026)", date = "2026-12-02" }
+type = { value = "slab", unit = "", status = "D", source = "AlON: IR windows and domes of missile seekers (user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated)", date = "2026-12-02" }
+thickness_m = { value = 0.004, unit = "m", status = "D", source = "user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated", date = "2026-12-02" }
+eps_r = { value = [9.2, -0.0028], unit = "-", status = "D", source = "user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated", date = "2026-12-02" }
+display_rgb = { value = [0.8, 0.9, 1.0], unit = "-", status = "V", source = "editor colour", date = "2026-12-02" }
+
+[materials.sapphire]
+category = { value = "IR domes", unit = "", status = "V", source = "editor group (user 2 Dec 2026)", date = "2026-12-02" }
+type = { value = "slab", unit = "", status = "D", source = "sapphire (single-crystal Al2O3, eps 9.4 across c / 11.6 along c: the first): IR windows (user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated)", date = "2026-12-02" }
+thickness_m = { value = 0.003, unit = "m", status = "D", source = "user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated", date = "2026-12-02" }
+eps_r = { value = [9.4, -0.0009], unit = "-", status = "D", source = "user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated", date = "2026-12-02" }
+display_rgb = { value = [0.7, 0.85, 1.0], unit = "-", status = "V", source = "editor colour", date = "2026-12-02" }
+
+[materials.spinel]
+category = { value = "IR domes", unit = "", status = "V", source = "editor group (user 2 Dec 2026)", date = "2026-12-02" }
+type = { value = "slab", unit = "", status = "D", source = "MgAl2O4 spinel: IR domes (user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated)", date = "2026-12-02" }
+thickness_m = { value = 0.004, unit = "m", status = "D", source = "user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated", date = "2026-12-02" }
+eps_r = { value = [8.3, -0.0025], unit = "-", status = "D", source = "user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated", date = "2026-12-02" }
+display_rgb = { value = [0.75, 0.8, 0.95], unit = "-", status = "V", source = "editor colour", date = "2026-12-02" }
+
+[materials.zns]
+category = { value = "IR domes", unit = "", status = "V", source = "editor group (user 2 Dec 2026)", date = "2026-12-02" }
+type = { value = "slab", unit = "", status = "D", source = "ZnS (CVD / multispectral): IR domes (user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated)", date = "2026-12-02" }
+thickness_m = { value = 0.005, unit = "m", status = "D", source = "user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated", date = "2026-12-02" }
+eps_r = { value = [8.3, -0.017], unit = "-", status = "D", source = "user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated", date = "2026-12-02" }
+display_rgb = { value = [0.9, 0.9, 0.7], unit = "-", status = "V", source = "editor colour", date = "2026-12-02" }
+
+[materials.znse]
+category = { value = "IR domes", unit = "", status = "V", source = "editor group (user 2 Dec 2026)", date = "2026-12-02" }
+type = { value = "slab", unit = "", status = "D", source = "ZnSe: IR windows (user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated)", date = "2026-12-02" }
+thickness_m = { value = 0.005, unit = "m", status = "D", source = "user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated", date = "2026-12-02" }
+eps_r = { value = [9.1, -0.0046], unit = "-", status = "D", source = "user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated", date = "2026-12-02" }
+display_rgb = { value = [0.95, 0.8, 0.5], unit = "-", status = "V", source = "editor colour", date = "2026-12-02" }
+
+[materials.ram_thin_ku]
+category = { value = "Absorbers and coatings", unit = "", status = "V", source = "editor group (user 2 Dec 2026)", date = "2026-12-02" }
+type = { value = "coated_pec", unit = "", status = "D", source = "thin magnetic absorbing paint on metal, tuned for X / Ku (user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated)", date = "2026-12-02" }
+thickness_m = { value = 0.00065, unit = "m", status = "D", source = "user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated", date = "2026-12-02" }
+eps_r = { value = [10.0, -1.0], unit = "-", status = "D", source = "user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated", date = "2026-12-02" }
+mu_chi0 = { value = 8.0, unit = "-", status = "D", source = "user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated", date = "2026-12-02" }
+mu_fr_ghz = { value = 3.0, unit = "GHz", status = "D", source = "user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated", date = "2026-12-02" }
+display_rgb = { value = [0.25, 0.2, 0.5], unit = "-", status = "V", source = "editor colour", date = "2026-12-02" }
+
+[materials.ram_thick_s]
+category = { value = "Absorbers and coatings", unit = "", status = "V", source = "editor group (user 2 Dec 2026)", date = "2026-12-02" }
+type = { value = "coated_pec", unit = "", status = "D", source = "thick magnetic absorbing paint on metal, tuned for L / S (user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated)", date = "2026-12-02" }
+thickness_m = { value = 0.00275, unit = "m", status = "D", source = "user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated", date = "2026-12-02" }
+eps_r = { value = [12.0, -1.5], unit = "-", status = "D", source = "user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated", date = "2026-12-02" }
+mu_chi0 = { value = 20.0, unit = "-", status = "D", source = "user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated", date = "2026-12-02" }
+mu_fr_ghz = { value = 0.7, unit = "GHz", status = "D", source = "user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated", date = "2026-12-02" }
+display_rgb = { value = [0.15, 0.15, 0.4], unit = "-", status = "V", source = "editor colour", date = "2026-12-02" }
+
+[materials.pu_erosion]
+category = { value = "Absorbers and coatings", unit = "", status = "V", source = "editor group (user 2 Dec 2026)", date = "2026-12-02" }
+type = { value = "coated_pec", unit = "", status = "D", source = "polyurethane rain-erosion coating on metal (radomes, leading edges) (user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated)", date = "2026-12-02" }
+thickness_m = { value = 0.0003, unit = "m", status = "D", source = "user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated", date = "2026-12-02" }
+eps_r = { value = [3.5, -0.14], unit = "-", status = "D", source = "user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated", date = "2026-12-02" }
+mu_chi0 = { value = 0.0, unit = "-", status = "D", source = "user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated", date = "2026-12-02" }
+mu_fr_ghz = { value = 1.0, unit = "GHz", status = "D", source = "user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated", date = "2026-12-02" }
+display_rgb = { value = [0.6, 0.55, 0.5], unit = "-", status = "V", source = "editor colour", date = "2026-12-02" }
+
+[materials.silica_phenolic]
+category = { value = "Thermal protection and ablatives", unit = "", status = "V", source = "editor group (user 2 Dec 2026)", date = "2026-12-02" }
+type = { value = "coated_pec", unit = "", status = "D", source = "silica-phenolic ablative on the structure (virgin; turns conducting once charred) (user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated)", date = "2026-12-02" }
+thickness_m = { value = 0.01, unit = "m", status = "D", source = "user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated", date = "2026-12-02" }
+eps_r = { value = [3.8, -0.11], unit = "-", status = "D", source = "user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated", date = "2026-12-02" }
+mu_chi0 = { value = 0.0, unit = "-", status = "D", source = "user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated", date = "2026-12-02" }
+mu_fr_ghz = { value = 1.0, unit = "GHz", status = "D", source = "user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated", date = "2026-12-02" }
+display_rgb = { value = [0.75, 0.6, 0.45], unit = "-", status = "V", source = "editor colour", date = "2026-12-02" }
+
+[materials.carbon_phenolic]
+category = { value = "Thermal protection and ablatives", unit = "", status = "V", source = "editor group (user 2 Dec 2026)", date = "2026-12-02" }
+type = { value = "conductor", unit = "", status = "D", source = "carbon-phenolic ablative: exit cones (virgin 1e2-1e3 S/m, charred ~1e4) (user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated)", date = "2026-12-02" }
+sigma_s_m = { value = 1000.0, unit = "S/m", status = "D", source = "user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated", date = "2026-12-02" }
+display_rgb = { value = [0.3, 0.25, 0.2], unit = "-", status = "V", source = "editor colour", date = "2026-12-02" }
+
+[materials.cork_p50]
+category = { value = "Thermal protection and ablatives", unit = "", status = "V", source = "editor group (user 2 Dec 2026)", date = "2026-12-02" }
+type = { value = "coated_pec", unit = "", status = "D", source = "cork / resin (P50 type) external insulation on metal (user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated)", date = "2026-12-02" }
+thickness_m = { value = 0.003, unit = "m", status = "D", source = "user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated", date = "2026-12-02" }
+eps_r = { value = [1.8, -0.072], unit = "-", status = "D", source = "user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated", date = "2026-12-02" }
+mu_chi0 = { value = 0.0, unit = "-", status = "D", source = "user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated", date = "2026-12-02" }
+mu_fr_ghz = { value = 1.0, unit = "GHz", status = "D", source = "user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated", date = "2026-12-02" }
+display_rgb = { value = [0.7, 0.5, 0.3], unit = "-", status = "V", source = "editor colour", date = "2026-12-02" }
+
+[materials.osr]
+category = { value = "Satellite thermal and power", unit = "", status = "V", source = "editor group (user 2 Dec 2026)", date = "2026-12-02" }
+type = { value = "coated_pec", unit = "", status = "D", source = "optical solar reflector (silvered quartz tiles) on radiators: dielectric on a metal plane (user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated)", date = "2026-12-02" }
+thickness_m = { value = 0.0002, unit = "m", status = "D", source = "user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated", date = "2026-12-02" }
+eps_r = { value = [3.8, -0.00076], unit = "-", status = "D", source = "user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated", date = "2026-12-02" }
+mu_chi0 = { value = 0.0, unit = "-", status = "D", source = "user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated", date = "2026-12-02" }
+mu_fr_ghz = { value = 1.0, unit = "GHz", status = "D", source = "user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated", date = "2026-12-02" }
+display_rgb = { value = [0.85, 0.9, 0.95], unit = "-", status = "V", source = "editor colour", date = "2026-12-02" }
+
+[materials.solar_cell]
+category = { value = "Satellite thermal and power", unit = "", status = "V", source = "editor group (user 2 Dec 2026)", date = "2026-12-02" }
+type = { value = "coated_pec", unit = "", status = "D", source = "solar panel: cover glass + 3J cell on its metal back contact, one equivalent layer (user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated)", date = "2026-12-02" }
+thickness_m = { value = 0.00025, unit = "m", status = "D", source = "user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated", date = "2026-12-02" }
+eps_r = { value = [10.0, -0.05], unit = "-", status = "D", source = "user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated", date = "2026-12-02" }
+mu_chi0 = { value = 0.0, unit = "-", status = "D", source = "user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated", date = "2026-12-02" }
+mu_fr_ghz = { value = 1.0, unit = "GHz", status = "D", source = "user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated", date = "2026-12-02" }
+display_rgb = { value = [0.15, 0.2, 0.45], unit = "-", status = "V", source = "editor colour", date = "2026-12-02" }
+
+[materials.betacloth]
+category = { value = "Satellite thermal and power", unit = "", status = "V", source = "editor group (user 2 Dec 2026)", date = "2026-12-02" }
+type = { value = "coated_pec", unit = "", status = "D", source = "Betacloth (glass + PTFE) outer MLI layer over the aluminised layers (user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated)", date = "2026-12-02" }
+thickness_m = { value = 0.0002, unit = "m", status = "D", source = "user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated", date = "2026-12-02" }
+eps_r = { value = [2.8, -0.0084], unit = "-", status = "D", source = "user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated", date = "2026-12-02" }
+mu_chi0 = { value = 0.0, unit = "-", status = "D", source = "user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated", date = "2026-12-02" }
+mu_fr_ghz = { value = 1.0, unit = "GHz", status = "D", source = "user 2 Dec 2026: list merged with Materiaux_SER.xlsx, probable mid-range value; standard thickness validated", date = "2026-12-02" }
+display_rgb = { value = [0.95, 0.95, 0.9], unit = "-", status = "V", source = "editor colour", date = "2026-12-02" }
 
 [tool]
 s1_probe_directions = { value = 200, unit = "-", status = "V", source = "S1 framing (user 30 Nov 2026): first a timing run on this many directions of US_B (python s1_po.py --probe), before the full computation", date = "2026-11-30" }

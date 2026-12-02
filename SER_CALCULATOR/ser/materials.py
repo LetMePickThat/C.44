@@ -23,11 +23,51 @@ TYPES = {"pec": (), "conductor": ("sigma_s_m",), "dielectric": ("eps_r",),
          "coated_pec": ("thickness_m", "eps_r", "mu_chi0", "mu_fr_ghz"), "slab": ("thickness_m", "eps_r"),
          "resistive_sheet": ("rs_ohm_sq",)}
 VERSION = 1
+THICK_TYPES = ("slab", "coated_pec")               # the types with a thickness (thickness_m)
+# editor groups (user, 2 Dec 2026: folding categories), in this order; a material gives its own in 'category'
+CATEGORIES = ("Metals", "Composites and structure", "Radomes and windows", "IR domes", "Canopy films and sheets",
+              "Absorbers and coatings", "Thermal protection and ablatives", "Satellite thermal and power", "Other")
+NOT_PHYSICS = ("category", "label")   # library fields left out of the stamps (display_rgb stays in: older stamps)
 
 
-def library(P) -> Dict[str, dict]:
-    """{name: {type, <parameters>, display_rgb}} of every material of the parameter file, checked."""
-    out: Dict[str, dict] = {}
+def variant(name: str, thickness_m: float) -> str:
+    """Key of a material at a thickness of its own (thickness override of some faces, user 2 Dec 2026)."""
+    return f"{name}@{1e3 * float(thickness_m):g}mm"
+
+
+class Library(dict):
+    """{name: {type, <parameters>, display_rgb, category}}; a key '<name>@<t>mm' (variant) gives the material with
+    thickness_m = t / 1000 (faces whose thickness is overridden in the editor)."""
+
+    @staticmethod
+    def _split(key):
+        if isinstance(key, str) and "@" in key and key.endswith("mm"):
+            base, t = key.rsplit("@", 1)
+            try:
+                return base, float(t[:-2]) / 1e3
+            except ValueError:
+                return None, None
+        return None, None
+
+    def __missing__(self, key):
+        base, t = self._split(key)
+        if base is not None and dict.__contains__(self, base) and self[base]["type"] in THICK_TYPES:
+            return dict(self[base], thickness_m=t)
+        raise KeyError(key)
+
+    def __contains__(self, key):
+        if dict.__contains__(self, key):
+            return True
+        base, _ = self._split(key)
+        return base is not None and dict.__contains__(self, base) and self[base]["type"] in THICK_TYPES
+
+    def get(self, key, default=None):
+        return self[key] if key in self else default
+
+
+def library(P) -> "Library":
+    """{name: {type, <parameters>, display_rgb, category}} of every material of the parameter file, checked."""
+    out = Library()
     for k in P._e:
         if k.startswith("materials.") and k.count(".") == 2:
             _, name, field = k.split(".")
@@ -40,6 +80,7 @@ def library(P) -> Dict[str, dict]:
         if miss:
             raise ValueError(f"{P.path}: materials.{name} ({t}) needs {', '.join(miss)}")
         m.setdefault("display_rgb", [0.7, 0.7, 0.7])
+        m.setdefault("category", "Other")
     d = default_material(P)
     if d not in out:
         raise ValueError(f"{P.path}: material_assign.default_material '{d}' is not in the library")
@@ -117,26 +158,40 @@ def _ranges(idx: np.ndarray) -> List[List[int]]:
 
 
 def load_assignment(P, name: str, n_faces: Optional[int] = None) -> dict:
-    """{'materials': (n_faces,) array of material names, 'obj_sha_ok': bool, 'path', 'exists'}; faces not listed
-    take the default material."""
+    """{'materials': (n_faces,) array of material names, 'thickness_m': (n_faces,) own thickness (NaN = the
+    material's), 'obj_sha_ok': bool, 'path', 'exists'}; faces not listed take the default material."""
     from ser.stamp import file_sha, obj_path
     path = assign_path(P, name)
     if n_faces is None:
         n_faces = source_faces(P, name).n_faces
     mats = np.full(n_faces, default_material(P), dtype=object)
+    thick = np.full(n_faces, np.nan)
     if not os.path.exists(path):
-        return dict(materials=mats, obj_sha_ok=True, path=path, exists=False)
+        return dict(materials=mats, thickness_m=thick, obj_sha_ok=True, path=path, exists=False)
     with open(path, encoding="utf-8") as fh:
         d = json.load(fh)
     for mat, rr in d.get("faces", {}).items():
         for s, e in rr:
             mats[s:min(e, n_faces - 1) + 1] = mat
+    for t, rr in d.get("thickness_mm", {}).items():                  # thickness overrides (user, 2 Dec 2026)
+        for s, e in rr:
+            thick[s:min(e, n_faces - 1) + 1] = float(t) / 1e3
     ok = d.get("obj_sha") == file_sha(obj_path(P, name)) and d.get("n_faces") == n_faces
-    return dict(materials=mats, obj_sha_ok=ok, path=path, exists=True)
+    return dict(materials=mats, thickness_m=thick, obj_sha_ok=ok, path=path, exists=True)
 
 
-def save_assignment(P, name: str, mats: np.ndarray) -> str:
-    """Write models/<model>.materials.json: the faces of every material but the default one, as index ranges."""
+def face_keys(mats: np.ndarray, thick: Optional[np.ndarray]) -> np.ndarray:
+    """Material key of every polygon: its material, or its variant at its own thickness (Library)."""
+    keys = np.asarray(mats, dtype=object).copy()
+    if thick is not None:
+        for i in np.flatnonzero(np.isfinite(thick)):
+            keys[i] = variant(keys[i], thick[i])
+    return keys
+
+
+def save_assignment(P, name: str, mats: np.ndarray, thick: Optional[np.ndarray] = None) -> str:
+    """Write models/<model>.materials.json: the faces of every material but the default one, as index ranges, and
+    the faces with a thickness of their own ('thickness_mm': {mm: ranges}, only for materials with a thickness)."""
     from ser.stamp import file_sha, obj_path
     d = default_material(P)
     mats = np.asarray(mats, dtype=object)
@@ -149,6 +204,17 @@ def save_assignment(P, name: str, mats: np.ndarray) -> str:
     lines = [json.dumps(head, indent=1)[:-2] + ',\n "faces": {']             # one line of ranges per material
     lines += [f' {json.dumps(m)}: {json.dumps(r, separators=(",", ":"))}' + ("," if i < len(faces) - 1 else "")
               for i, (m, r) in enumerate(faces.items())]
+    lib = library(P)
+    tk = {}
+    if thick is not None:
+        th = np.asarray(thick, float)
+        ok = np.isfinite(th) & np.array([lib.get(m, {}).get("type") in THICK_TYPES for m in mats], bool)
+        for t in sorted(set(np.round(1e3 * th[ok], 6))):
+            tk[f"{t:g}"] = _ranges(np.flatnonzero(ok & np.isclose(1e3 * th, t, rtol=0, atol=1e-6)))
+    if tk:
+        lines += [" },", ' "thickness_mm": {']
+        lines += [f' {json.dumps(t)}: {json.dumps(r, separators=(",", ":"))}' + ("," if i < len(tk) - 1 else "")
+                  for i, (t, r) in enumerate(tk.items())]
     lines += [" }", "}"]
     with open(tmp, "w", encoding="utf-8") as fh:
         fh.write("\n".join(lines) + "\n")
@@ -283,7 +349,7 @@ def model_materials(P, name: str, tri_face: Optional[np.ndarray]):
     a = load_assignment(P, name, n_faces)
     if not a["obj_sha_ok"]:
         raise RuntimeError(f"{path}: made for another version of {name}.obj; check it in the Materials editor")
-    mats = a["materials"]
+    mats = face_keys(a["materials"], a["thickness_m"])                # variants for the thickness overrides
     used = sorted(set(mats))
     unknown = [m for m in used if m not in lib]
     if unknown:
@@ -307,8 +373,11 @@ def stamp_text(P, name: str) -> str:
         d = json.load(fh)
     lib = library(P)
     used = sorted(set(d.get("faces", {})) | {default_material(P)})
-    return json.dumps(dict(faces=d.get("faces"), n_faces=d.get("n_faces"), obj_sha=d.get("obj_sha"),
-                           mats={m: lib.get(m) for m in used}), sort_keys=True, default=str)
+    phys = lambda m: None if lib.get(m) is None else {k: v for k, v in lib[m].items() if k not in NOT_PHYSICS}
+    doc = dict(faces=d.get("faces"), n_faces=d.get("n_faces"), obj_sha=d.get("obj_sha"), mats={m: phys(m) for m in used})
+    if d.get("thickness_mm"):                                         # only when there are overrides (stamps kept)
+        doc["thickness_mm"] = d["thickness_mm"]
+    return json.dumps(doc, sort_keys=True, default=str)
 
 
 # ---------------------------------------------------------------- symmetry of the assignment (user, 2 Dec 2026)
@@ -430,3 +499,35 @@ def edge_groups(tri_mat, fa, fb, lib, names, freqs):
         w = sum(n[j] * W[j] for j in mem) / max(sum(n[j] for j in mem), 1)
         groups.append(([keys[j] for j in mem], w))
     return gid[cls].astype(np.int32), groups
+
+
+# ---------------------------------------------------------------- one line per material in the editor (user, 2 Dec 2026)
+def params_text(mat: dict) -> str:
+    """The values a material enters the RCS computation with, short: sigma, eps_r (eps' - j eps'' and tan delta),
+    thickness, Debye mu, R_s."""
+    t = mat["type"]
+    out = []
+    if t == "conductor":
+        out.append(f"σ {float(mat['sigma_s_m']):.3g} S/m")
+    if "thickness_m" in mat and t in THICK_TYPES:
+        out.append(f"{1e3 * float(mat['thickness_m']):g} mm")
+    if "eps_r" in mat and t in ("dielectric", "coated_pec", "slab"):
+        e = _cplx(mat["eps_r"])
+        out.append(f"εr {e.real:g} − j{abs(e.imag):.2g} (tan δ {abs(e.imag) / e.real:.2g})")
+    if t == "coated_pec" and float(mat.get("mu_chi0", 0)) > 0:
+        out.append(f"μ Debye χ0 {float(mat['mu_chi0']):g}, fr {float(mat['mu_fr_ghz']):g} GHz")
+    if t == "resistive_sheet":
+        out.append(f"Rs {float(mat['rs_ohm_sq']):g} Ω/□")
+    if t == "pec":
+        out.append("perfect conductor")
+    return ", ".join(out)
+
+
+def normal_db(mat: dict, f_hz: float):
+    """(reflected, transmitted) power at normal incidence in dB (|Gamma|^2, |T|^2; transmitted None if opaque)."""
+    g, _ = reflection(mat, f_hz, np.array([1.0]))
+    r = 10 * np.log10(max(abs(complex(g[0])) ** 2, 1e-30))
+    if mat["type"] not in TRANSPARENT:
+        return r, None
+    tt, _ = transmission(mat, f_hz, np.array([1.0]))
+    return r, 10 * np.log10(max(abs(complex(tt[0])) ** 2, 1e-30))
