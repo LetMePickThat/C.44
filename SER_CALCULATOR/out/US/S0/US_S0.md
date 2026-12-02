@@ -1,6 +1,6 @@
 # S0 -- mesh US
 
-Source: `models/US.obj` (unchanged); repaired model: `models/US_S0_repaired.obj`; SER_CALCULATOR 0.7.0; 2026-12-02 19:18.
+Source: `models/US.obj` (unchanged); repaired model: `models/US_S0_repaired.obj`; SER_CALCULATOR 0.7.0; 2026-12-02 23:03.
 OBJ frame = ship frame (nose +Z, az +90 +X, el +90 +Y), metres.
 
 ## Geometry

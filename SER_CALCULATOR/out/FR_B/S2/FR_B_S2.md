@@ -1,15 +1,15 @@
 # S2 -- FR_B: shooting and bouncing rays, physical optics at every hit, up to 3 bounces
 
-SER_CALCULATOR 0.7.0; 2026-12-01 22:31; mesh `out/S0/FR_B_mesh.npz` (318034 triangles); frame (x_s, y_s, z_s) = (+Z, +X, +Y) of the OBJ (ship frame), H = e_az, V = e_el; symmetries used: mirror el -> -el (plane nose / az 90), mirror az -> -az (plane nose / el 90), mirror az 90 <-> el 90 (diagonal plane), rotation 180 deg about the nose, rotation 90 deg about the nose; GPU (NVIDIA Warp).
+SER_CALCULATOR 0.7.0; 2026-12-02 23:02; mesh `out/FR_B/S0/FR_B_mesh.npz` (318034 triangles); frame (x_s, y_s, z_s) = (+Z, +X, +Y) of the OBJ (ship frame), H = e_az, V = e_el; symmetries used: mirror el -> -el (plane nose / az 90), mirror az -> -az (plane nose / el 90), mirror az 90 <-> el 90 (diagonal plane), rotation 180 deg about the nose, rotation 90 deg about the nose; materials: perfect conductor everywhere; GPU (NVIDIA Warp); bands computed in this run: S, Ku.
 
-Directions: 106185, of which 21717 computed; total 1.5 min.
+Directions: 106185, of which 21717 computed; total 1.7 min.
 
 ## Computation
 
 | Band | Frequencies (GHz) | Ray spacing (mm) | Rays per direction (mean) | Contributing hits per direction, by bounce (mean) | Time (min) |
 |---|---|---|---|---|---|
-| S | 2.600–2.930 (11) | 5.12 | 5e+04 | 2.5e+04 / 2.03e+03 / 339 | 0.21 |
-| Ku | 13.500–14.500 (11) | 2.07 | 3.05e+05 | 1.53e+05 / 1.25e+04 / 2.1e+03 | 0.77 |
+| S | 2.600–2.930 (11) | 5.12 | 5e+04 | 2.5e+04 / 2.03e+03 / 339 | 0.22 |
+| Ku | 13.500–14.500 (11) | 2.07 | 3.05e+05 | 1.53e+05 / 1.25e+04 / 2.1e+03 | 0.95 |
 
 ## Share of the bounce orders (power averaged over the sphere, solid angle, all frequencies, HH + VV + HV + VH)
 
@@ -34,6 +34,6 @@ Directions: 106185, of which 21717 computed; total 1.5 min.
 | Band | raw max |HV - VH| / max |S| (computed directions, before the rule) | after the rule (every direction) |
 |---|---|---|
 | S | 5.60e-02 | 1.65e-16 |
-| Ku | 7.19e-02 | 4.26e-17 |
+| Ku | 7.19e-02 | 3.70e-17 |
 
 Maps: `FR_B_S2_S_HH.png`, `FR_B_S2_S_VV.png`, `FR_B_S2_S_HV.png`, `FR_B_S2_Ku_HH.png`, `FR_B_S2_Ku_VV.png`, `FR_B_S2_Ku_HV.png`.

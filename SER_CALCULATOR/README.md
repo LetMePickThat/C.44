@@ -94,14 +94,14 @@ and sheets (`gold_canopy`, `ir_mirror`), Absorbers and coatings (`ram_generic`, 
 `pu_erosion`), Thermal protection and ablatives (`silica_phenolic`, `carbon_phenolic`, `cork_p50`), Satellite thermal
 and power (`osr`, `solar_cell`, `betacloth`). Faces not assigned take `material_assign.default_material` (aluminium).
 
-- **Materials tree** of the editor: folded by category (open: those the model uses), one line per material with its
-  model, the reflected / transmitted power at normal incidence at each band centre (dB) and its parameters.
+- **Materials tree** of the editor: folded by category (open: those the model uses), one line per material with a short
+  description (`label`), its model, the reflected / transmitted power at normal incidence at each band centre (dB) and its parameters.
   **Thickness of the selection...**: the selected faces of a slab or coated-metal material take a thickness of their
   own (`"thickness_mm"` of the assignment file; key `<material>@<t>mm` in the computation); **Standard thickness for the
   selection** removes it; assigning a material puts the faces back to its standard thickness.
 - **Editor** (`ser_materials_editor.py`, button Materials...): the source OBJ coloured by material. Click: one macro
   face (neighbouring polygons whose normals stay within the angle criterion, 30 deg by default: a faceted cylinder is
-  3 faces); Shift or Ctrl + click: add / remove a face; Ctrl + drag (either direction): the faces visible in the
+  3 faces); Shift or Ctrl + click: add / remove a face; a click beside the model clears the selection; Ctrl + drag (either direction): the faces visible in the
   rectangle lying for more than 50 % of their area in it (`material_assign.box_face_share`); Ctrl + Shift + drag removes; the
   OBJ groups can be selected from a list. Assign, Save: `models/<NAME>.materials.json`, one material per polygon of the
   OBJ (made for one version of the OBJ: flagged if the OBJ changes). **Check symmetry**: the symmetries the computation would use (found

@@ -128,7 +128,7 @@ class MaterialsEditor(QDialog):
         row.addWidget(self.angle)
         sl.addLayout(row)
         self.info = QLabel("")
-        tip = QLabel("Click: one face (all its polygons within the angle). Shift or Ctrl + click: add / remove a face. "
+        tip = QLabel("Click: one face (all its polygons within the angle). Shift or Ctrl + click: add / remove a face. Click beside the model: clear the selection. "
                      f"Ctrl + drag: the faces (visible in it) lying for more than "
                      f"{100 * self.box_share:.0f} % of their area in the rectangle. Ctrl + Shift + drag: remove them. "
                      "Drag: turn the view.")
@@ -160,7 +160,7 @@ class MaterialsEditor(QDialog):
         for text, fn in (("Assign to the selection", self.assign), ("Select every face of this material", self.select_mat),
                          ("Thickness of the selection…", self.set_thickness),
                          ("Standard thickness for the selection", self.reset_thickness),
-                         ("Clear the selection", self.clear_sel), ("Check symmetry", self.check_symmetry)):
+                         ("Check symmetry", self.check_symmetry)):          # clear: a click beside the model
             b = QPushButton(text)
             b.clicked.connect(fn)
             sl.addWidget(b)
@@ -194,13 +194,13 @@ class MaterialsEditor(QDialog):
         # is resized; user 2 Dec 2026) before the long parameter text
         nb = len(bands)
         num = [(b, w) for b in bands for w in ("R", "T")]
-        t.setColumnCount(3 + len(num))
-        t.setHeaderLabels(["Material", "Model"] + [f"{b} {w} (dB)" for b, w in num] + ["Values"])
+        t.setColumnCount(4 + len(num))
+        t.setHeaderLabels(["Material", "Descr.", "Model"] + [f"{b} {w} (dB)" for b, w in num] + ["Values"])
         for k, (b, w) in enumerate(num):
             what = "reflected" if w == "R" else "transmitted (sheets the rays go through; — : opaque)"
-            t.headerItem().setToolTip(2 + k, f"Power {what} at normal incidence, at the centre of the {b} band "
+            t.headerItem().setToolTip(3 + k, f"Power {what} at normal incidence, at the centre of the {b} band "
                                              f"({fcen[b] / 1e9:.2f} GHz); 0 dB = all of it")
-            t.headerItem().setTextAlignment(2 + k, Qt.AlignCenter)
+            t.headerItem().setTextAlignment(3 + k, Qt.AlignCenter)
         used = set(self.mats)
         cats = [c for c in MT.CATEGORIES if any(d["category"] == c for d in self.lib.values())]
         cats += sorted({d["category"] for d in self.lib.values()} - set(cats))
@@ -220,18 +220,22 @@ class MaterialsEditor(QDialog):
                 for b in bands:
                     r, tr = MT.normal_db(d, fcen[b])
                     vals += [f"{r:+.1f}", "—" if tr is None else f"{tr:+.1f}"]
-                it = QTreeWidgetItem([m, d["type"]] + vals + [MT.params_text(d)])
+                it = QTreeWidgetItem([m, str(d.get("label", "")), d["type"]] + vals + [MT.params_text(d)])
                 it.setIcon(0, _icon(d["display_rgb"]))
+                it.setToolTip(1, str(d.get("label", "")))
                 it.setData(0, Qt.UserRole, m)
-                for k in range(2, 2 + 2 * nb):
+                for k in range(3, 3 + 2 * nb):
                     it.setTextAlignment(k, Qt.AlignCenter)
                 top.addChild(it)
                 if m == MT.default_material(self.P) or first is None:
                     first = it                                   # the default material picked at opening
-            top.setExpanded(any(m in used for m in names))
+            top.setExpanded(True)                          # open while the columns are sized (closed rows don't count)
         for k in range(t.columnCount()):
             t.resizeColumnToContents(k)
-        for k in range(2, 2 + 2 * nb):                    # some room around the centred values
+        for i in range(t.topLevelItemCount()):          # then only the categories the model uses stay open
+            top = t.topLevelItem(i)
+            top.setExpanded(any(top.child(j).data(0, Qt.UserRole) in used for j in range(top.childCount())))
+        for k in range(3, 3 + 2 * nb):                    # some room around the centred values
             t.setColumnWidth(k, t.columnWidth(k) + 16)
         if first is not None:
             t.setCurrentItem(first)
@@ -485,11 +489,15 @@ class MaterialsEditor(QDialog):
             self.sel = (self.sel & ~faces) if shift else (self.sel | faces)
             self._colours()
             return
-        if not self.picker.Pick(x, y, 0, self.ren):
-            self.vtk.GetRenderWindow().Render()
+        hit = self.picker.Pick(x, y, 0, self.ren) and self.picker.GetCellId() >= 0
+        if not hit:                                    # a click beside the model clears the selection (user, 2 Dec 2026)
+            if not (shift or ctrl):
+                self.clear_sel()
+            else:
+                self.vtk.GetRenderWindow().Render()
             return
         cid = self.picker.GetCellId()
-        if cid < 0 or self.picker.GetActor() is self.edge_act:
+        if self.picker.GetActor() is self.edge_act:
             return
         face = self.lab == self.lab[self.fc.tri_face[cid]]
         if shift or ctrl:
@@ -748,7 +756,7 @@ class MaterialsEditor(QDialog):
             self._colours()
             html += ("<p><b>The polygons on both sides of every material break are selected (yellow)</b>, in "
                      f"{nb} red box{'es' if nb > 1 else ''} seen through the model, a red arrow on each face: give each pair the same material, "
-                     "then check again. Clear the selection removes the boxes.</p>")
+                     "then check again. A click beside the model clears the selection and the boxes.</p>")
         box = QMessageBox(QMessageBox.Information, "Check symmetry", html, QMessageBox.Ok, self)
         box.setTextFormat(Qt.RichText)
         box.exec_()

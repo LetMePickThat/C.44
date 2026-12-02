@@ -1,6 +1,6 @@
 # S3 -- FR_B: edge (fringe) correction added to S2
 
-SER_CALCULATOR 0.7.0; 2026-12-01 22:32; method keller_minus_po; symmetries used: mirror el -> -el (plane nose / az 90), mirror az -> -az (plane nose / el 90), mirror az 90 <-> el 90 (diagonal plane), rotation 180 deg about the nose, rotation 90 deg about the nose; GPU (NVIDIA Warp); total 0.68 min.
+SER_CALCULATOR 0.7.0; 2026-12-02 23:02; method keller_minus_po; symmetries used: mirror el -> -el (plane nose / az 90), mirror az -> -az (plane nose / el 90), mirror az 90 <-> el 90 (diagonal plane), rotation 180 deg about the nose, rotation 90 deg about the nose; materials: perfect conductor everywhere; GPU (NVIDIA Warp); total 0.73 min; bands computed in this run: S, Ku.
 
 ## Edges
 
@@ -8,8 +8,8 @@ Sharp convex edges (normals >= 30.0 deg apart): 26599 (200.8 m); open-sheet edge
 
 | Band | Piece length max (mm) | Pieces | Visible pieces per direction (mean) | Time (s) | Double diffraction: pairs | pairs used per direction (mean) | time (s) |
 |---|---|---|---|---|---|---|---|
-| S | 204.6 | 30473 | 9844 | 5.2 | 440924 | 1537 | 3.4 |
-| Ku | 41.4 | 30545 | 9866 | 5.3 | 477874 | 9320 | 6.3 |
+| S | 204.6 | 30473 | 9844 | 5.7 | 440924 | 1537 | 3.8 |
+| Ku | 41.4 | 30545 | 9866 | 5.7 | 477874 | 9320 | 6.6 |
 
 ## RCS at the band center, S2 vs S3 (dBsm; median = solid-angle weighted; edges alone = their own RCS)
 

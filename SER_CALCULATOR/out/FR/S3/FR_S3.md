@@ -1,6 +1,6 @@
 # S3 -- FR: edge (fringe) correction added to S2
 
-SER_CALCULATOR 0.7.0; 2026-12-02 19:50; method keller_minus_po; symmetries used: mirror el -> -el (plane nose / az 90), mirror az -> -az (plane nose / el 90), mirror az 90 <-> el 90 (diagonal plane), rotation 180 deg about the nose, rotation 90 deg about the nose; materials (models/<model>.materials.json): aluminium 0.02523 m², cfrp 0.4372 m², gfrp 0.419 m², gold_canopy 0.0009403 m², ir_mirror 0.04579 m², ram_generic 1.162 m²; GPU (NVIDIA Warp); total 1.93 min; bands computed in this run: S, Ku.
+SER_CALCULATOR 0.7.0; 2026-12-02 22:59; method keller_minus_po; symmetries used: mirror el -> -el (plane nose / az 90), mirror az -> -az (plane nose / el 90), mirror az 90 <-> el 90 (diagonal plane), rotation 180 deg about the nose, rotation 90 deg about the nose; materials (models/<model>.materials.json): aluminium 0.02523 m², cfrp 0.4372 m², gfrp 0.419 m², gold_canopy 0.0009403 m², ir_mirror 0.04579 m², ram_generic 1.162 m²; GPU (NVIDIA Warp); total 2.15 min; bands computed in this run: S, Ku.
 
 ## Edges
 
@@ -8,25 +8,25 @@ Sharp convex edges (normals >= 30.0 deg apart): 20948 (153.6 m); open-sheet edge
 
 | Band | Piece length max (mm) | Pieces | Visible pieces per direction (mean) | Time (s) | Double diffraction: pairs | pairs used per direction (mean) | time (s) |
 |---|---|---|---|---|---|---|---|
-| S | 204.6 | 24822 | 8049 | 7.4 | 418736 | 1593 | 26.6 |
-| Ku | 41.4 | 24894 | 8071 | 7.5 | 455176 | 9161 | 51.0 |
+| S | 204.6 | 24822 | 8049 | 8.2 | 418736 | 1593 | 29.7 |
+| Ku | 41.4 | 24894 | 8071 | 8.3 | 455176 | 9161 | 57.7 |
 
 ## Edges by material (fringe terms of a perfect conductor times w = (rho_a + rho_b) / 2, rho = -(gamma_TE + gamma_TM) / 2 at normal incidence; first-order approximation)
 
 | Band | Faces | Length (m) | w at the band center | |w|^2 (dB) |
 |---|---|---|---|---|
 | S | aluminium / aluminium; ir_mirror / ir_mirror | 1.893 | +1.000 +0.000j | -0.00 |
-| S | aluminium / cfrp | 1.497 | +0.997 -0.003j | -0.02 |
+| S | aluminium / cfrp | 1.497 | +0.998 -0.002j | -0.01 |
 | S | aluminium / gfrp; gfrp / ir_mirror | 4.906 | +0.680 -0.002j | -3.35 |
-| S | cfrp (open sheet edge); cfrp / cfrp | 11.288 | +0.994 -0.006j | -0.05 |
+| S | cfrp (open sheet edge); cfrp / cfrp | 11.288 | +0.997 -0.003j | -0.03 |
 | S | gfrp (open sheet edge); gfrp / gfrp | 81.312 | +0.359 -0.003j | -8.89 |
 | S | gfrp / ram_generic | 1.652 | +0.351 -0.087j | -8.84 |
 | S | gold_canopy (open sheet edge) | 0.212 | +0.950 +0.000j | -0.45 |
 | S | ram_generic (open sheet edge); ram_generic / ram_generic | 69.008 | +0.342 -0.171j | -8.35 |
 | Ku | aluminium / aluminium; ir_mirror / ir_mirror | 1.893 | +1.000 +0.000j | -0.00 |
-| Ku | aluminium / cfrp | 1.497 | +0.994 -0.006j | -0.05 |
+| Ku | aluminium / cfrp | 1.497 | +0.996 -0.004j | -0.03 |
 | Ku | aluminium / gfrp; gfrp / ir_mirror | 4.906 | +0.680 -0.002j | -3.35 |
-| Ku | cfrp (open sheet edge); cfrp / cfrp | 11.288 | +0.988 -0.012j | -0.11 |
+| Ku | cfrp (open sheet edge); cfrp / cfrp | 11.288 | +0.993 -0.007j | -0.06 |
 | Ku | gfrp (open sheet edge); gfrp / gfrp | 81.312 | +0.359 -0.003j | -8.89 |
 | Ku | gfrp / ram_generic | 1.652 | +0.299 +0.075j | -10.21 |
 | Ku | gold_canopy (open sheet edge) | 0.212 | +0.950 +0.000j | -0.45 |
@@ -36,11 +36,11 @@ Sharp convex edges (normals >= 30.0 deg apart): 20948 (153.6 m); open-sheet edge
 
 | Band | Pol | Median S2 | Median S3 | 5 % quantile S2 | 5 % quantile S3 | Min S2 | Min S3 | Max S3 | Median edges alone | Median double diffraction alone |
 |---|---|---|---|---|---|---|---|---|---|---|
-| S | HH | -11.8 | -11.0 | -23.5 | -22.4 | -48.5 | -58.7 | 1.3 | -20.3 | -72.9 |
-| S | VV | -11.8 | -10.6 | -23.9 | -21.6 | -54.7 | -52.4 | 3.5 | -19.5 | -75.8 |
-| S | HV | -29.8 | -21.6 | -45.5 | -37.3 | -114.3 | -67.8 | -4.4 | -24.4 | -77.0 |
-| Ku | HH | -11.6 | -11.4 | -23.5 | -23.3 | -46.1 | -53.1 | 8.0 | -29.0 | -58.9 |
-| Ku | VV | -11.4 | -11.3 | -23.3 | -23.2 | -52.6 | -56.0 | 8.0 | -28.0 | -60.3 |
-| Ku | HV | -28.2 | -26.5 | -41.8 | -40.1 | -87.6 | -72.2 | 3.7 | -33.0 | -65.1 |
+| S | HH | -11.8 | -11.0 | -23.5 | -22.4 | -49.7 | -61.4 | 1.3 | -20.3 | -72.9 |
+| S | VV | -11.8 | -10.6 | -23.9 | -21.6 | -56.3 | -51.3 | 3.5 | -19.5 | -75.8 |
+| S | HV | -29.7 | -21.6 | -45.4 | -37.3 | -114.2 | -68.3 | -4.4 | -24.4 | -77.0 |
+| Ku | HH | -11.5 | -11.4 | -23.4 | -23.3 | -47.9 | -52.2 | 7.9 | -29.0 | -58.8 |
+| Ku | VV | -11.3 | -11.2 | -23.3 | -23.1 | -50.6 | -57.3 | 7.9 | -28.0 | -60.2 |
+| Ku | HV | -28.1 | -26.4 | -41.8 | -40.0 | -87.4 | -72.1 | 3.8 | -32.9 | -65.0 |
 
 Maps: `FR_S3_S_HH.png`, `FR_S3_S_VV.png`, `FR_S3_S_HV.png`, `FR_S3_Ku_HH.png`, `FR_S3_Ku_VV.png`, `FR_S3_Ku_HV.png`.
