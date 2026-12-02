@@ -5,8 +5,8 @@ The corrected mesh (out/S0/<model>_mesh.npz, the one every computation uses), or
 has not run; drawn as the 3D view draws it (s1_view): grey shaded model (view.model_rgb), sharp edges and open
 boundaries as lines (view.model_edges, view.model_edge_rgb, physics.sharp_edge_deg), parallel projection, seen from
 the three-quarter view (az 45, el 30), no axes triad (user, 1 Dec 2026); with Half (mirror X), the mirror plane in
-translucent orange and the half not used (-X side) in red. Mouse (ser.arcball): rotate (left; roll on the
-rim of the view), pan (middle), zoom (wheel).
+translucent orange and the half not used (-X side) in red. Mouse (ser.arcball): rotate (left, by displacement; roll Ctrl +
+left), pan (middle), zoom (wheel).
 """
 from __future__ import annotations
 

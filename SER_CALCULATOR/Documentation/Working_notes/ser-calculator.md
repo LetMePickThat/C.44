@@ -112,7 +112,7 @@ bubble (model_style solid, model_on_top true, rgb 0.60, edges 0.25); GUI 3D prev
 triad); 3D window: MSAA x8 (view.window_msaa, status D; translucent bubble then by OIT), clipping range from the bubble
 layer (holes through the bubble seen along an axis), colour bar flush right with its own title, top-centre block
 (model, stage, band; frequencies computed in MHz; what is shown), bottom-left keys F (band mean <-> band centre),
-P (projection), X (export), arcball mouse (ser/arcball.py: free rotation, roll on the rim, pivot = model centre even
+P (projection), X (export), mouse rotation (ser/arcball.py: by displacement since 2 Dec 2026, view.rotate_deg_per_side, the arcball stalled outside its circle; roll Ctrl + left; pivot = model centre even
 after a pan). Bubble: view.frequency = band_mean (mean in m2 over the band; maps and polar cuts stay at the band
 centre); reference dots = mean RCS in a 3 deg cone (view.ref_cone_deg) over the band, solid-angle weighted
 (a single sample had put FR_B 3 dB under FR at az 90: interference dip). Validation: CYL_D25_L100 (the cylinder of
@@ -203,7 +203,7 @@ a Symmetrise button in the editor, or compute as is.
 2 Dec 2026 (user; COMMITTED AND PUSHED with this note): materials editor: Ctrl + click adds / removes a face; Ctrl +
 drag rectangle (hardware selection of the visible cells): left to right = polygons entirely inside (window), right to
 left = every visible polygon touched (crossing), Ctrl + Shift removes; the rectangle selects polygons, not whole macro
-faces (a rectangle over FR's ribbed band had selected the whole body, one macro face at 30 deg). Symmetry test of the
+faces (a rectangle over FR's ribbed band had selected the whole body, one macro face at 30 deg). Later on 2 Dec 2026 (user): the rectangle selects whole faces again, but only those lying for more than material_assign.box_face_share = 0.5 of their 3D area in it (triangle centres on screen), both directions alike; a face only touched (FR's body behind the band) stays out. Symmetry test of the
 materials fixed: the image of each triangle centre matched to the closest triangle of the surface (Open3D
 compute_closest_points) instead of the nearest centre (FR read 0.4-0.8 % asymmetric, exact 0.013-0.028 %: its 5
 symmetries kept, 21 717 directions); threshold 0.1 % of the area (in the code). Closing the editor crashed the GUI
@@ -212,3 +212,18 @@ symmetries kept, 21 717 directions); threshold 0.1 % of the area (in the code). 
 + message box, the window survives); not reproduced by script, the log will name the cause if it comes back. FR's
 current assignment (user): ram_generic 1.063 m2, aluminium 0.623, cfrp 0.358, ir_mirror 0.046, gfrp 0.0006; FR NOT
 recomputed (user: compute nothing). README rewritten (window, 3D view keys, directions, materials, planned work).
+
+2 Dec 2026, afternoon (user; COMMITTED AND PUSHED with this note): materials editor: material list as tall as its
+rows (scroll bar only when the window is too short), the selection's material(s) shown beside its area, minimise /
+maximise buttons instead of "?", title = the assignment file + "*" while unsaved; clicks no longer pick the edge lines
+(thin faces were unselectable, the line id was read as a triangle id; same filter in the rectangle); near clipping plane
+fitted to the vertices in view (ser/near_plane.py; zoomed in close, hidden geometry pierced the model); Check symmetry
+button (MT.symmetry_check, shared with s1_po.prepare through MT.mirror_partners / MT.SYM_BREAK_MAX): table report,
+geometry misses (> mesh.symmetry_area_tol_m) apart from material breaks, the polygons of the breaks selected, red boxes
+and arrows on a top layer (material_assign.break_box_* / break_arrow_*, proposed values, status D); open3d imported
+before PyQt5 in ser_gui / the editor (after Qt its DLL fails to initialise). Mouse rotation of every 3D view by
+displacement (view.rotate_deg_per_side = 180, user): the arcball stalled outside its circle. GUI tooltip: out of date
+also when the model's materials changed (already in the S1-S3 stamps). FR assignment (user): the 4 fittings at +-45 /
++-135 deg (z 0.524 m) all cfrp except their gold_canopy lens, their 4 bases gfrp -> cfrp; the diagonal mirror and the
+90 deg rotation went 6.98 -> 0.57 cm2 of material breaks (0.0027 %, the lens / body contact), the 5 symmetries kept.
+FR S1-S3 out of date, NOT recomputed.

@@ -311,6 +311,74 @@ def stamp_text(P, name: str) -> str:
                            mats={m: lib.get(m) for m in used}), sort_keys=True, default=str)
 
 
+# ---------------------------------------------------------------- symmetry of the assignment (user, 2 Dec 2026)
+SYM_BREAK_MAX = 1e-3     # a symmetry is kept by the stages while at most this share of the area changes material
+
+
+def mirror_partners(V: np.ndarray, T: np.ndarray, Rs) -> list:
+    """For each matrix R of Rs (acting on vectors of V, V centred on the symmetry centre): (j, d), the triangle of
+    the surface closest to the image of every triangle's centre and its distance (exact closest point; the nearest
+    triangle centre or a sampled surface misread the material borders: FR's symmetric assignment read 0.4-0.8 %
+    asymmetric, 0.03 % exactly)."""
+    import open3d as o3d
+    sc = o3d.t.geometry.RaycastingScene()
+    sc.add_triangles(o3d.core.Tensor(V.astype(np.float32)), o3d.core.Tensor(T.astype(np.uint32)))
+    cen = V[T].mean(1)
+    out = []
+    for R in Rs:
+        q = sc.compute_closest_points(o3d.core.Tensor((cen @ np.asarray(R).T).astype(np.float32)))
+        j = q["primitive_ids"].numpy().astype(np.int64)
+        d = np.linalg.norm(q["points"].numpy().astype(np.float64) - cen @ np.asarray(R).T, axis=1)
+        out.append((j, d))
+    return out
+
+
+def symmetry_check(P, name: str, fc: "Faces", mats: np.ndarray) -> dict:
+    """The symmetries the stages would use for this model (those S0 found in the geometry, and the forced left/right
+    mirror) tested against an assignment (mats, one material per polygon of the source OBJ, saved or not), on the
+    source mesh. Per symmetry: share of the area whose image misses the surface (geometry, beyond
+    mesh.symmetry_area_tol_m), share whose image lands on another material (materials, geometry matched), whether the
+    stages keep it, the polygons on both sides of every material break and the pairs of materials involved.
+    Raises FileNotFoundError without the mesh check result."""
+    from ser import frame as F, mesh as M
+    from ser.stamp import MIRROR_X, forced_mirror
+    s0 = os.path.join(P.path_of("tool.out_dir"), "S0", f"{name}_mesh.npz")
+    if not os.path.exists(s0):
+        raise FileNotFoundError(f"{s0}: run the mesh check (S0) first")
+    with np.load(s0) as z:
+        Vr = z["V"]
+        syms = [str(x) for x in z["symmetries_used"]] if bool(P.get("angles.use_symmetry")) else []
+    forced = name in forced_mirror(P) and MIRROR_X not in syms
+    if forced:
+        syms.append(MIRROR_X)
+    res = dict(syms=[], forced=forced, use_symmetry=bool(P.get("angles.use_symmetry")))
+    if not syms:
+        return res
+    c = 0.5 * (Vr.min(0) + Vr.max(0))                 # the centre the stages turn the model about (s1_po.prepare)
+    B = F.basis(P)
+    V = fc.V - c
+    T = fc.T
+    a = 0.5 * np.linalg.norm(np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]), axis=1)
+    tot = float(a.sum()) or 1.0
+    tm = np.asarray(mats)[fc.tri_face]
+    tol = float(P.get("mesh.symmetry_area_tol_m"))
+    for s_, (j, d) in zip(syms, mirror_partners(V, T, [M.symmetry_obj(s_, B) for s_ in syms])):
+        geo = d > tol
+        brk = ~geo & (tm[j] != tm)
+        polys = np.zeros(fc.n_faces, bool)
+        polys[fc.tri_face[brk]] = True
+        polys[fc.tri_face[j[brk]]] = True
+        pairs = {}
+        for x, y, w in zip(tm[brk], tm[j[brk]], a[brk]):
+            k = tuple(sorted((str(x), str(y))))
+            pairs[k] = pairs.get(k, 0.0) + float(w)
+        share = float(a[brk].sum() / tot)
+        res["syms"].append(dict(name=s_, forced=forced and s_ == MIRROR_X, geo_share=float(a[geo].sum() / tot),
+                                break_share=share, kept=share <= SYM_BREAK_MAX or (forced and s_ == MIRROR_X),
+                                polys=polys, pairs=pairs))
+    return res
+
+
 # ---------------------------------------------------------------- edges (step M4, user 2 Dec 2026)
 # The fringe (edge) terms of S3 are those of a perfect conductor; an edge between faces of other materials is weighted
 # by w = (rho_a + rho_b) / 2, rho = -(gamma_TE + gamma_TM) / 2 at normal incidence of the face's material (1 for a

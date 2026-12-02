@@ -38,8 +38,8 @@ comes later, probably as a simplified el / az table of the useful RCS values.
 
 Bubble of the RCS around the model (grey, in front of the bubble), colour scale -30 .. +35 dBsm by 10 dB, one font
 for every product (`view.font`). Top centre: model, stage, band, frequencies computed, field shown. Bottom centre: the
-RCS seen from the current aspect (the RCS the ship would see from the viewer's place). Mouse: arcball about the
-model's centre (rotate left, roll on the rim, pan middle, zoom wheel). Keys: **F** band mean / band center (the
+RCS seen from the current aspect (the RCS the ship would see from the viewer's place). Mouse: rotation about the
+model's centre (rotate left by displacement, `view.rotate_deg_per_side`; roll Ctrl + left; pan middle; zoom wheel). Keys: **F** band mean / band center (the
 bubble, the dots and the aspect value; maps and polar cuts stay at the band center), **C** reference dots track
 (mean in a 3 deg cone, `view.ref_cone_deg`) / detection (exact aspect), **P** perspective / parallel (opens in
 perspective, `view.window_projection`), **X** export the view as a PNG.
@@ -79,10 +79,12 @@ mirrors). Faces not assigned take `material_assign.default_material` (aluminium)
 
 - **Editor** (`ser_materials_editor.py`, button Materials...): the source OBJ coloured by material. Click: one macro
   face (neighbouring polygons whose normals stay within the angle criterion, 30 deg by default: a faceted cylinder is
-  3 faces); Shift or Ctrl + click: add / remove a face; Ctrl + drag left to right (yellow): the visible polygons
-  entirely in the rectangle; right to left (green): every visible polygon it touches; Ctrl + Shift + drag removes; the
+  3 faces); Shift or Ctrl + click: add / remove a face; Ctrl + drag (either direction): the faces visible in the
+  rectangle lying for more than 50 % of their area in it (`material_assign.box_face_share`); Ctrl + Shift + drag removes; the
   OBJ groups can be selected from a list. Assign, Save: `models/<NAME>.materials.json`, one material per polygon of the
-  OBJ (made for one version of the OBJ: flagged if the OBJ changes).
+  OBJ (made for one version of the OBJ: flagged if the OBJ changes). **Check symmetry**: the symmetries the computation would use (found
+  by S0, or the forced mirror) tested against the current assignment; the polygons on both sides of every material
+  break are selected, to be given the same material (more than 0.1 % of the area: the symmetry is not used).
 - **Physics**: reflection coefficients gamma_TE / gamma_TM (and t_TE / t_TM of the sheets) of each material by angle
   and frequency (transmission-line model of the layers), tables by 0.5 deg. At every hit the ray field is reflected
   with the hit triangle's coefficients and radiates by the PO currents of the total field (S1, S2). Slabs and sheets

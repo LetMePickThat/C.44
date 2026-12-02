@@ -711,7 +711,7 @@ def main(argv):
         iren = vtk.vtkRenderWindowInteractor()
         iren.SetRenderWindow(win)
         from ser.arcball import make_style
-        iren.SetInteractorStyle(make_style(pivot=lambda: s["centre"]))            # arcball: free rotation, roll on the rim (user, 1 Dec 2026)
+        iren.SetInteractorStyle(make_style(pivot=lambda: s["centre"]))            # rotation by displacement about the model centre (user, 1 then 2 Dec 2026)
         om = vtk.vtkOrientationMarkerWidget()
         om.SetOrientationMarker(axes)
         om.SetInteractor(iren)

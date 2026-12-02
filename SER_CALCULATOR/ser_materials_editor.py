@@ -4,8 +4,9 @@ The source OBJ in 3D, coloured by material. A click picks a macro face (the poly
 angle criterion of their neighbours: a faceted cylinder is one face), Shift + click adds or removes one; the OBJ groups,
 when the model has some, can be selected from the list. Pick a material and Assign. Save writes
 models/<model>.materials.json (per polygon of the OBJ, so the angle criterion only serves the selection). Mouse: the
-arcball of the 3D views (rotate left, pan middle, zoom wheel); a click without moving picks; Ctrl + click
-adds a face, Ctrl + drag selects the visible polygons in a rectangle (Ctrl + Shift + drag removes them).
+rotation of the 3D views (rotate left, pan middle, zoom wheel); a click without moving picks; Ctrl + click
+adds a face, Ctrl + drag selects the faces lying for more than material_assign.box_face_share of their area in a
+rectangle (Ctrl + Shift + drag removes them).
 
   python ser_materials_editor.py MODEL
 """
@@ -19,10 +20,14 @@ sys.path.insert(0, HERE)
 
 import numpy as np                                                        # noqa: E402
 import vtk                                                                # noqa: E402
-from PyQt5.QtCore import Qt                                               # noqa: E402
+try:                                   # open3d before PyQt5: loaded after Qt its DLL fails to initialise (user, 2 Dec 2026:
+    import open3d  # noqa: F401,E402    # Check symmetry of the materials editor); not needed elsewhere in this process
+except ImportError:
+    pass
+from PyQt5.QtCore import QSize, Qt                                        # noqa: E402
 from PyQt5.QtGui import QColor, QIcon, QPixmap                           # noqa: E402
 from PyQt5.QtWidgets import (QApplication, QDialog, QDoubleSpinBox, QHBoxLayout, QLabel, QListWidget,  # noqa: E402
-                             QListWidgetItem, QMessageBox, QPushButton, QSplitter, QVBoxLayout, QWidget,
+                             QListWidgetItem, QMessageBox, QPushButton, QSizePolicy, QSplitter, QVBoxLayout, QWidget,
                              QAbstractItemView)
 from vtk.util.numpy_support import numpy_to_vtk, numpy_to_vtkIdTypeArray  # noqa: E402
 from vtkmodules.qt.QVTKRenderWindowInteractor import QVTKRenderWindowInteractor  # noqa: E402
@@ -30,8 +35,8 @@ from vtkmodules.qt.QVTKRenderWindowInteractor import QVTKRenderWindowInteractor 
 from ser import materials as MT                                           # noqa: E402
 from ser.params import load                                               # noqa: E402
 
-SELECT_RGB = (1.0, 0.85, 0.0)        # the selected faces; the window rectangle (dragged left to right)
-CROSS_RGB = (0.2, 0.8, 0.3)          # the crossing rectangle (dragged right to left)
+SELECT_RGB = (1.0, 0.85, 0.0)        # the selected faces; the selection rectangle
+BREAK_RGB = (0.85, 0.0, 0.0)          # the boxes around the symmetry breaks of the materials
 CLICK_PX = 4                         # a press and release closer than this is a click (pick), farther a rotation
 
 
@@ -41,19 +46,48 @@ def _icon(rgb) -> QIcon:
     return QIcon(pm)
 
 
+class _FitList(QListWidget):
+    """A list as tall as all its rows (user, 2 Dec 2026: every material shown); it shrinks, and only then shows its
+    vertical scroll bar, when the window is too short to hold it."""
+
+    MIN_ROWS = 3
+
+    def __init__(self):
+        super().__init__()
+        self.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Maximum)
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+        self.model().rowsInserted.connect(self.updateGeometry)
+        self.model().rowsRemoved.connect(self.updateGeometry)
+
+    def _rows_height(self, n: int) -> int:
+        row = self.sizeHintForRow(0) if self.count() else self.fontMetrics().height() + 4
+        hbar = self.horizontalScrollBar().sizeHint().height() if self.horizontalScrollBar().isVisible() else 0
+        return n * max(row, 1) + 2 * self.frameWidth() + hbar
+
+    def sizeHint(self) -> QSize:
+        return QSize(super().sizeHint().width(), self._rows_height(max(self.count(), 1)))
+
+    def minimumSizeHint(self) -> QSize:
+        return QSize(super().minimumSizeHint().width(), self._rows_height(min(self.count(), self.MIN_ROWS) or 1))
+
+
 class MaterialsEditor(QDialog):
     def __init__(self, parent, name: str):
         super().__init__(parent)
         self.P = load()
         self.name = name
         self.lib = MT.library(self.P)
-        self.setWindowTitle(f"Materials -- {name}")
+        # the assignment file, '*' while changes are unsaved (Qt's [*] placeholder, shown by setWindowModified;
+        # user 2 Dec 2026)
+        self.setWindowTitle(f"Materials -- {os.path.basename(MT.assign_path(self.P, name))}[*]")
+        self.setWindowFlags((self.windowFlags() & ~Qt.WindowContextHelpButtonHint) | Qt.WindowMinMaxButtonsHint)
         self.resize(1300, 850)
         self.fc = MT.source_faces(self.P, name)
         a = MT.load_assignment(self.P, name, self.fc.n_faces)
         self.mats = a["materials"]
         self.dirty = False
         self.sel = np.zeros(self.fc.n_faces, bool)                       # selected polygons
+        self.box_share = float(self.P.get("material_assign.box_face_share"))
 
         lay = QHBoxLayout(self)
         sp = QSplitter(Qt.Horizontal)
@@ -78,8 +112,8 @@ class MaterialsEditor(QDialog):
         sl.addLayout(row)
         self.info = QLabel("")
         tip = QLabel("Click: one face (all its polygons within the angle). Shift or Ctrl + click: add / remove a face. "
-                     "Ctrl + drag left to right (yellow): the visible polygons entirely in the rectangle; right to "
-                     "left (green): every visible polygon it touches. Ctrl + Shift + drag: remove them. "
+                     f"Ctrl + drag: the faces (visible in it) lying for more than "
+                     f"{100 * self.box_share:.0f} % of their area in the rectangle. Ctrl + Shift + drag: remove them. "
                      "Drag: turn the view.")
         tip.setWordWrap(True)
         sl.addWidget(self.info)
@@ -101,7 +135,7 @@ class MaterialsEditor(QDialog):
         sl.addWidget(b)
 
         sl.addWidget(QLabel("Materials"))
-        self.mlist = QListWidget()
+        self.mlist = _FitList()
         for m, d in self.lib.items():
             it = QListWidgetItem(_icon(d["display_rgb"]), f"{m}  ({d['type']})")
             it.setData(Qt.UserRole, m)
@@ -109,7 +143,7 @@ class MaterialsEditor(QDialog):
         self.mlist.setCurrentRow(0)
         sl.addWidget(self.mlist)
         for text, fn in (("Assign to the selection", self.assign), ("Select every face of this material", self.select_mat),
-                         ("Clear the selection", self.clear_sel)):
+                         ("Clear the selection", self.clear_sel), ("Check symmetry", self.check_symmetry)):
             b = QPushButton(text)
             b.clicked.connect(fn)
             sl.addWidget(b)
@@ -164,12 +198,42 @@ class MaterialsEditor(QDialog):
         ea.SetMapper(em)
         ea.GetProperty().SetColor(0.15, 0.15, 0.15)
         ea.GetProperty().LightingOff()
+        ea.PickableOff()        # a click near a border picked the edge line, whose id is no triangle (user, 2 Dec 2026)
+        self.act, self.edge_act = act, ea
         self.ren = vtk.vtkRenderer()
         self.ren.SetBackground(1, 1, 1)
         self.ren.AddActor(act)
         self.ren.AddActor(ea)
+        from ser import near_plane
+        near_plane.install(self.ren, np.asarray(self.fc.V, float))   # no piercing zoomed in close (user, 2 Dec 2026)
         win = self.vtk.GetRenderWindow()
         win.AddRenderer(self.ren)
+        # top layer: the red boxes around the symmetry breaks, seen through the model (user, 2 Dec 2026)
+        win.SetNumberOfLayers(2)
+        self.ren_top = vtk.vtkRenderer()
+        self.ren_top.SetLayer(1)
+        self.ren_top.InteractiveOff()
+        self.ren_top.SetActiveCamera(self.ren.GetActiveCamera())
+        win.AddRenderer(self.ren_top)
+        self.box_pd = vtk.vtkPolyData()
+        bm_ = vtk.vtkPolyDataMapper()
+        bm_.SetInputData(self.box_pd)
+        self.box_act = vtk.vtkActor()
+        self.box_act.SetMapper(bm_)
+        self.box_act.GetProperty().SetColor(*BREAK_RGB)
+        self.box_act.GetProperty().SetLineWidth(2.0)
+        self.box_act.GetProperty().LightingOff()
+        self.box_act.PickableOff()
+        self.box_act.VisibilityOff()
+        self.ren_top.AddActor(self.box_act)
+        self.arrow_act = vtk.vtkActor()                     # the arrows onto the faces breaking a symmetry
+        am_ = vtk.vtkPolyDataMapper()
+        self.arrow_act.SetMapper(am_)
+        self.arrow_act.GetProperty().SetColor(*BREAK_RGB)
+        self.arrow_act.GetProperty().SetAmbient(0.4)
+        self.arrow_act.PickableOff()
+        self.arrow_act.VisibilityOff()
+        self.ren_top.AddActor(self.arrow_act)
         self.iren = win.GetInteractor()
         from ser.arcball import make_style
         c = 0.5 * (self.fc.V.min(0) + self.fc.V.max(0))
@@ -229,8 +293,20 @@ class MaterialsEditor(QDialog):
         tot = sum(ar.values()) or 1.0
         lines = [f"{m}: {a:.3f} m² ({100 * a / tot:.1f} %)" for m, a in sorted(ar.items(), key=lambda x: -x[1])]
         ns = int(self.sel.sum())
-        self.legend.setText("Areas by material:\n" + "\n".join(lines) +
-                            (f"\n\nSelected: {ns} polygons, {float(self.fc.area[self.sel].sum()):.3f} m²" if ns else "") +
+        seltxt = ""
+        if ns:
+            idx = np.flatnonzero(self.sel)
+            sa = {}                                                      # area of the selection by current material
+            for i in idx:
+                sa[self.mats[i]] = sa.get(self.mats[i], 0.0) + float(self.fc.area[i])
+            seltxt = f"\n\nSelected: {ns} polygons, {float(self.fc.area[idx].sum()):.3f} m²"
+            if len(sa) == 1:
+                seltxt += f" -- {next(iter(sa))}"
+            else:
+                seltxt += ", materials:\n" + "\n".join(f"  {m}: {a:.3f} m²" for m, a in
+                                                       sorted(sa.items(), key=lambda x: -x[1]))
+        self.setWindowModified(self.dirty)
+        self.legend.setText("Areas by material:\n" + "\n".join(lines) + seltxt +
                             ("\n\n(unsaved changes)" if self.dirty else ""))
 
     def relabel(self):
@@ -241,7 +317,7 @@ class MaterialsEditor(QDialog):
 
     # ---------------------------------------------------------------- picking
     # Click: select one macro face. Shift + click or Ctrl + click: add it / remove it. Ctrl + drag: a rectangle, every
-    # polygon visible in it added (user, 2 Dec 2026: several faces at once); Ctrl + Shift + drag removes them. A plain drag
+    # face lying for more than box_share in it added (user, 2 Dec 2026); Ctrl + Shift + drag removes them. A plain drag
     # turns the view (arcball), the Ctrl drags do not.
     def _abort(self, ev):
         self.iren.GetCommand(self._ids[ev]).SetAbortFlag(1)          # the mouse style does not see the event
@@ -262,7 +338,6 @@ class MaterialsEditor(QDialog):
                 self.band_pts.SetPoint(q_, a_, b_, 0.0)
             self.band_pts.Modified()
             self.band_pd.Modified()
-            self.band.GetProperty().SetColor(*(SELECT_RGB if x >= x0 else CROSS_RGB))   # window / crossing
             self.band.VisibilityOn()
             self.vtk.GetRenderWindow().Render()
         self._abort("MouseMoveEvent")
@@ -282,7 +357,7 @@ class MaterialsEditor(QDialog):
         if moved and box is None:
             return                                                        # a rotation, not a click
         if moved:                                                         # Ctrl + drag: the polygons in the rectangle
-            faces = self._faces_in(min(x0, x), min(y0, y), max(x0, x), max(y0, y), inside_only=x >= x0)
+            faces = self._faces_in(min(x0, x), min(y0, y), max(x0, x), max(y0, y))
             self.sel = (self.sel & ~faces) if shift else (self.sel | faces)
             self._colours()
             return
@@ -290,7 +365,7 @@ class MaterialsEditor(QDialog):
             self.vtk.GetRenderWindow().Render()
             return
         cid = self.picker.GetCellId()
-        if cid < 0:
+        if cid < 0 or self.picker.GetActor() is self.edge_act:
             return
         face = self.lab == self.lab[self.fc.tri_face[cid]]
         if shift or ctrl:
@@ -299,11 +374,12 @@ class MaterialsEditor(QDialog):
             self.sel = face.copy()
         self._colours()
 
-    def _faces_in(self, x0, y0, x1, y1, inside_only: bool = True) -> np.ndarray:
-        """The polygons visible in the screen rectangle (hardware selection of the visible cells), not the whole
-        macro faces it touches (user, 2 Dec 2026: a rectangle over a ribbed band selected the whole body). As in CAD
-        tools: dragged left to right (window), only the polygons whose every vertex lies in the rectangle; right to
-        left (crossing), every visible polygon it touches (long strips running through it included)."""
+    def _faces_in(self, x0, y0, x1, y1) -> np.ndarray:
+        """The polygons of the faces lying for more than box_share of their area in the screen rectangle (user, 2 Dec
+        2026; formerly the visible polygons in it, by window or crossing). A face (macro face at the current angle)
+        counts when at least one of its polygons is visible in the rectangle (hardware selection of the visible
+        cells); its share in it is the 3D area of its triangles whose centre falls in the rectangle on screen, over
+        its whole area. Both drag directions behave the same."""
         hs = vtk.vtkHardwareSelector()
         hs.SetRenderer(self.ren)
         hs.SetFieldAssociation(vtk.vtkDataObject.FIELD_ASSOCIATION_CELLS)
@@ -312,20 +388,27 @@ class MaterialsEditor(QDialog):
         cells = []
         for i in range(res.GetNumberOfNodes()):
             node = res.GetNode(i)
+            if node.GetProperties().Get(vtk.vtkSelectionNode.PROP()) is self.edge_act:
+                continue                                                  # the cells of the edge lines
             ids = node.GetSelectionList()
             if ids is not None:
                 cells += [int(ids.GetValue(j)) for j in range(ids.GetNumberOfTuples())]
         out = np.zeros(self.fc.n_faces, bool)
         cells = [c_ for c_ in cells if 0 <= c_ < len(self.fc.tri_face)]
         if cells:
-            out[np.unique(self.fc.tri_face[np.array(cells)])] = True
-            if inside_only:
-                xy = self._screen(self.fc.V)
-                ok_v = (xy[:, 0] >= x0) & (xy[:, 0] <= x1) & (xy[:, 1] >= y0) & (xy[:, 1] <= y1)
-                tri_in = ok_v[self.fc.T].all(1)                           # every vertex of the triangle inside
-                poly_in = np.ones(self.fc.n_faces, bool)
-                np.logical_and.at(poly_in, self.fc.tri_face, tri_in)      # every triangle of the polygon inside
-                out &= poly_in
+            seen = np.unique(self.lab[self.fc.tri_face[np.array(cells)]])           # faces visible in the rectangle
+            tri_lab = self.lab[self.fc.tri_face]
+            cand = np.flatnonzero(np.isin(tri_lab, seen))                           # their triangles
+            T = self.fc.T[cand]
+            A, B, C = self.fc.V[T[:, 0]], self.fc.V[T[:, 1]], self.fc.V[T[:, 2]]
+            area = 0.5 * np.linalg.norm(np.cross(B - A, C - A), axis=1)
+            xy = self._screen((A + B + C) / 3.0)
+            inside = (xy[:, 0] >= x0) & (xy[:, 0] <= x1) & (xy[:, 1] >= y0) & (xy[:, 1] <= y1)
+            nl = int(self.lab.max()) + 1
+            tot = np.bincount(tri_lab[cand], weights=area, minlength=nl)
+            ins = np.bincount(tri_lab[cand], weights=area * inside, minlength=nl)
+            keep = np.flatnonzero(ins > self.box_share * np.maximum(tot, 1e-300))
+            out = np.isin(self.lab, keep)
         self.vtk.GetRenderWindow().Render()
         return out
 
@@ -363,7 +446,161 @@ class MaterialsEditor(QDialog):
 
     def clear_sel(self):
         self.sel[:] = False
+        self._break_boxes(None)
         self._colours()
+
+    def _break_boxes(self, polys):
+        """Red boxes around the clusters of polygons in polys (None: no box): polygons whose centres are closer than
+        material_assign.break_box_cluster_frac of the model's diagonal are one cluster, its box their extent widened by
+        material_assign.break_box_margin_frac of the diagonal; drawn on the top layer, through the model."""
+        if polys is None or not np.any(polys):
+            self.box_act.VisibilityOff()
+            self.arrow_act.VisibilityOff()
+            return
+        from scipy.sparse.csgraph import connected_components
+        from scipy.spatial import cKDTree
+        diag = float(np.linalg.norm(self.fc.V.max(0) - self.fc.V.min(0))) or 1.0
+        link = float(self.P.get("material_assign.break_box_cluster_frac")) * diag
+        margin = float(self.P.get("material_assign.break_box_margin_frac")) * diag
+        tri = np.flatnonzero(polys[self.fc.tri_face])                   # the triangles of those polygons
+        cen = self.fc.V[self.fc.T[tri]].mean(1)
+        n, lab = connected_components(cKDTree(cen).sparse_distance_matrix(cKDTree(cen), link, output_type="coo_matrix"),
+                                      directed=False)
+        pts, lines = vtk.vtkPoints(), vtk.vtkCellArray()
+        for k in range(n):
+            P3 = self.fc.V[self.fc.T[tri[lab == k]]].reshape(-1, 3)
+            lo, hi = P3.min(0) - margin, P3.max(0) + margin
+            base = pts.GetNumberOfPoints()
+            for c_ in range(8):
+                pts.InsertNextPoint(*[hi[i] if c_ >> i & 1 else lo[i] for i in range(3)])
+            for a_, b_ in ((0, 1), (2, 3), (4, 5), (6, 7), (0, 2), (1, 3), (4, 6), (5, 7), (0, 4), (1, 5), (2, 6), (3, 7)):
+                lines.InsertNextCell(2)
+                lines.InsertCellPoint(base + a_)
+                lines.InsertCellPoint(base + b_)
+        self.box_pd.SetPoints(pts)
+        self.box_pd.SetLines(lines)
+        self.box_pd.Modified()
+        self.box_act.VisibilityOn()
+        self._break_arrows(tri, diag)
+        return n
+
+    def _break_arrows(self, tri, diag):
+        """One red arrow onto every face (macro face at the current angle) breaking a symmetry (user, 2 Dec 2026: the
+        last break could not be found in its box): the tip on the face's triangle closest to its centre, the arrow along
+        the face's normal from outside, material_assign.break_arrow_frac of the model's diagonal long; at most
+        material_assign.break_arrow_max arrows, the largest faces first."""
+        L = float(self.P.get("material_assign.break_arrow_frac")) * diag
+        nmax = int(self.P.get("material_assign.break_arrow_max"))
+        T = self.fc.T[tri]
+        A, B, C = self.fc.V[T[:, 0]], self.fc.V[T[:, 1]], self.fc.V[T[:, 2]]
+        cr = np.cross(B - A, C - A)
+        area = 0.5 * np.linalg.norm(cr, axis=1)
+        cen = (A + B + C) / 3.0
+        flab = self.lab[self.fc.tri_face[tri]]
+        faces = np.unique(flab)
+        tot = np.bincount(np.searchsorted(faces, flab), weights=area, minlength=len(faces))
+        mid = 0.5 * (self.fc.V.min(0) + self.fc.V.max(0))
+        app = vtk.vtkAppendPolyData()
+        for f in faces[np.argsort(-tot)][:nmax]:
+            k = np.flatnonzero(flab == f)
+            w = area[k] / (area[k].sum() or 1.0)
+            c = (cen[k] * w[:, None]).sum(0)
+            tip = cen[k[np.argmin(np.linalg.norm(cen[k] - c, axis=1))]]        # on the surface of the face
+            nrm = cr[k].sum(0)
+            if np.linalg.norm(nrm) < 1e-12:
+                nrm = tip - mid
+            nrm = nrm / (np.linalg.norm(nrm) or 1.0)
+            if nrm @ (tip - mid) < 0:                                         # from the outside of the model
+                nrm = -nrm
+            d = -nrm                                                           # tail outside, pointing at the face
+            u = np.cross(d, [1.0, 0.0, 0.0] if abs(d[0]) < 0.9 else [0.0, 1.0, 0.0])
+            u /= np.linalg.norm(u)
+            v = np.cross(d, u)
+            tail = tip - L * d
+            M = vtk.vtkMatrix4x4()
+            for i in range(3):
+                M.SetElement(i, 0, d[i] * L)
+                M.SetElement(i, 1, u[i] * L)
+                M.SetElement(i, 2, v[i] * L)
+                M.SetElement(i, 3, tail[i])
+            src = vtk.vtkArrowSource()
+            src.SetTipLength(0.3)
+            src.SetTipRadius(0.08)
+            src.SetShaftRadius(0.025)
+            src.SetTipResolution(16)
+            src.SetShaftResolution(12)
+            t = vtk.vtkTransform()
+            t.SetMatrix(M)
+            tf = vtk.vtkTransformPolyDataFilter()
+            tf.SetInputConnection(src.GetOutputPort())
+            tf.SetTransform(t)
+            app.AddInputConnection(tf.GetOutputPort())
+        app.Update()
+        self.arrow_act.GetMapper().SetInputData(app.GetOutput())
+        self.arrow_act.VisibilityOn()
+
+    def check_symmetry(self):
+        """The symmetries the stages would use (found by S0 in the geometry, or the forced left/right mirror) tested
+        against the current assignment, saved or not (MT.symmetry_check, the test of s1_po.prepare); the polygons on
+        both sides of every material break are selected, so that they can be corrected (user, 2 Dec 2026)."""
+        from PyQt5.QtGui import QCursor
+        QApplication.setOverrideCursor(QCursor(Qt.WaitCursor))
+        try:
+            r = MT.symmetry_check(self.P, self.name, self.fc, self.mats)
+        except Exception as e:                                          # noqa: BLE001 -- S0 missing, open3d...
+            QApplication.restoreOverrideCursor()
+            QMessageBox.warning(self, "Check symmetry", str(e))
+            return
+        QApplication.restoreOverrideCursor()
+        if not r["syms"]:
+            QMessageBox.information(self, "Check symmetry", "No symmetry to check: " + (
+                "the mesh check (S0) found none in the geometry." if r["use_symmetry"] else
+                "angles.use_symmetry is off."))
+            return
+        # report as a table (user, 2 Dec 2026: the plain text was hard to read)
+        from html import escape
+        tol_mm = 1e3 * float(self.P.get("mesh.symmetry_area_tol_m"))
+        lim = 100 * MT.SYM_BREAK_MAX
+        GREEN, ORANGE, RED = "#1e7b34", "#b36b00", "#b00020"
+        rows, sel = [], np.zeros(self.fc.n_faces, bool)
+        self._break_boxes(None)
+        for x in r["syms"]:
+            if x["break_share"] == 0.0:
+                verdict, col = "✔ OK", GREEN
+            elif x["forced"]:
+                verdict, col = "⚠ forced, used anyway", ORANGE
+            elif x["kept"]:
+                verdict, col = "✔ used (small breaks)", ORANGE
+            else:
+                verdict, col = "✖ NOT USED", RED
+            pairs = "<br>".join(f"{escape(m1)} ↔ {escape(m2)}: {a_ * 1e4:.1f} cm²" for (m1, m2), a_ in
+                                sorted(x["pairs"].items(), key=lambda t: -t[1])) or "–"
+            npol = int(x["polys"].sum())
+            rows.append(
+                f"<tr><td>{escape(x['name'])}{' <i>(forced)</i>' if x['forced'] else ''}</td>"
+                f"<td style='color:{col}'><b>{verdict}</b></td>"
+                f"<td align='right'>{100 * x['break_share']:.3f} %</td>"
+                f"<td align='right'>{npol if npol else '–'}</td>"
+                f"<td>{pairs}</td>"
+                f"<td align='right'>{100 * x['geo_share']:.2f} %</td></tr>")
+            sel |= x["polys"]
+        html = ("<table cellspacing='0' cellpadding='5' border='1' style='border-collapse:collapse'>"
+                "<tr style='background:#e8e8e8'><th>Symmetry</th><th>Verdict</th><th>Area changing<br>material</th>"
+                "<th>Polygons<br>selected</th><th>Material pairs (area)</th><th>Geometry<br>unmatched</th></tr>"
+                + "".join(rows) + "</table>"
+                f"<p style='color:#555'>Used by the computation while at most {lim:.1f} % of the area changes "
+                f"material. Geometry unmatched: area whose mirror image is farther than {tol_mm:g} mm from the "
+                "surface, not counted as a material break.</p>")
+        if sel.any():
+            self.sel = sel
+            nb = self._break_boxes(sel)
+            self._colours()
+            html += ("<p><b>The polygons on both sides of every material break are selected (yellow)</b>, in "
+                     f"{nb} red box{'es' if nb > 1 else ''} seen through the model, a red arrow on each face: give each pair the same material, "
+                     "then check again. Clear the selection removes the boxes.</p>")
+        box = QMessageBox(QMessageBox.Information, "Check symmetry", html, QMessageBox.Ok, self)
+        box.setTextFormat(Qt.RichText)
+        box.exec_()
 
     def save(self):
         path = MT.save_assignment(self.P, self.name, self.mats)

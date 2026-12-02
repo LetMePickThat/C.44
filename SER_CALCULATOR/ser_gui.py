@@ -22,6 +22,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 import numpy as np                                                        # noqa: E402
+try:                                   # open3d before PyQt5: loaded after Qt its DLL fails to initialise (user, 2 Dec 2026:
+    import open3d  # noqa: F401,E402    # Check symmetry of the materials editor); not needed elsewhere in this process
+except ImportError:
+    pass
 from PyQt5.QtCore import QEvent, QProcess, QProcessEnvironment, Qt, QTimer                             # noqa: E402
 from PyQt5.QtGui import QIcon, QPixmap                                    # noqa: E402
 from PyQt5.QtWidgets import (QAbstractItemView, QAbstractScrollArea, QApplication, QComboBox, QDialog, QFileDialog, QGroupBox,  # noqa: E402
@@ -320,7 +324,7 @@ class Main(QMainWindow):
         mdir = self.P.path_of("models.dir")
         self.table.setRowCount(len(names))
         sym = {"ok": "✔", "stale": "⟳", "missing": "✖"}
-        tip = {"ok": "up to date", "stale": "out of date (OBJ or parameters changed)", "missing": "not computed"}
+        tip = {"ok": "up to date", "stale": "out of date (OBJ, parameters or the model's materials changed)", "missing": "not computed"}
         from ser.stamp import forced_mirror
         mirrored = set(forced_mirror(self.P))
         self.table.blockSignals(True)
