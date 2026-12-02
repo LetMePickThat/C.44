@@ -71,7 +71,10 @@ def run_model(P, name: str, pr: Progress, out_dir: str) -> dict:
     pr.step(f"{name}: orientation")
     To, conflicts, out_flip = M.orient(V, T, topo0)
     rst = None
-    if P.get("mesh.refine_curved"):
+    from ser.stamp import refine_off
+    no_refine = name in refine_off(P)
+    if P.get("mesh.refine_curved") and not no_refine:
+        V_src, T_src = V.copy(), To.copy()
         from ser.refine import refine
         lam_min = 299792458.0 / (max(hi for _, hi in P.bands().values()) * 1e9)
         n_before = len(To)
@@ -80,6 +83,18 @@ def run_model(P, name: str, pr: Progress, out_dir: str) -> dict:
                                 float(P.get("mesh.refine_min_chord_lambda")) * lam_min)
         tobj, two_sided, tface = at["tri_obj"], at["two_sided"], at["tri_face"]
         topo0 = M.topology(To, len(V))
+        # how far the refinement moved the surface (user, 2 Dec 2026: the F-117A came out rounded)
+        import open3d as o3d
+        sc_ = o3d.t.geometry.RaycastingScene()
+        sc_.add_triangles(o3d.core.Tensor(V_src.astype(np.float32)), o3d.core.Tensor(T_src.astype(np.uint32)))
+        dc_ = sc_.compute_distance(o3d.core.Tensor(V[To].mean(1).astype(np.float32))).numpy().astype(np.float64)
+        dv_ = sc_.compute_distance(o3d.core.Tensor(V.astype(np.float32))).numpy().astype(np.float64)
+        a_ = 0.5 * np.linalg.norm(np.cross(V[To[:, 1]] - V[To[:, 0]], V[To[:, 2]] - V[To[:, 0]]), axis=1)
+        dev_tol = float(P.get("mesh.refine_warn_dev_m"))
+        rst["moved_frac"] = float(a_[dc_ > dev_tol].sum() / max(a_.sum(), 1e-300))
+        rst["moved_m2"] = float(a_[dc_ > dev_tol].sum())
+        rst["max_dev_m"] = float(dv_.max())
+        rst["warn"] = rst["moved_frac"] > float(P.get("mesh.refine_warn_area_frac"))
     topo = M.topology(To, len(V))
     vol = M.signed_volumes(V, To, topo.comp)
     pr.step(f"{name}: boundary loops")
@@ -157,7 +172,14 @@ def run_model(P, name: str, pr: Progress, out_dir: str) -> dict:
           (f"Faces meeting at less than {P.get('physics.sharp_edge_deg')} deg refined until neighbouring normals differ by at "
            f"most {P.get('mesh.refine_max_normal_deg')} deg, edges shorter than {P.get('mesh.refine_min_chord_lambda')} "
            f"lambda_min left: {rst['triangles_before']} -> {rst['triangles_after']} triangles in {rst['levels']} passes "
-           f"(edges split per pass: {', '.join(map(str, rst['split_per_level'])) or 'none'})." if rst else "Not refined (mesh.refine_curved = false)."),
+           f"(edges split per pass: {', '.join(map(str, rst['split_per_level'])) or 'none'}). Surface moved by more than "
+           f"{1e3 * float(P.get('mesh.refine_warn_dev_m')):g} mm from the source: {100 * rst['moved_frac']:.2f} % of the "
+           f"area ({rst['moved_m2']:.4g} m²); largest vertex displacement {1e3 * rst['max_dev_m']:.1f} mm."
+           + (f" **WARNING: more than {100 * float(P.get('mesh.refine_warn_area_frac')):g} % of the area moved: the model "
+              "is probably faceted (folds of less than physics.sharp_edge_deg that are true edges, rounded by the "
+              "refinement); put it in models.refine_off (Refine curves box of the GUI table).**" if rst["warn"] else "")
+           if rst else ("Not refined: the model is in models.refine_off (faceted shape, folds kept sharp)." if no_refine
+                        else "Not refined (mesh.refine_curved = false).")),
           "", "## Topology (after welding, cleaning, orientation and refinement)", "",
           "| Quantity | Value |", "|---|---|",
           f"| Edges: total / boundary / 2 faces / more than 2 faces | {topo.n_edges} / {topo.n_boundary} / {topo.n_manifold} / {topo.n_nonmanifold} |",

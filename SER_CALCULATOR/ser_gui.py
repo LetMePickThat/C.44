@@ -43,6 +43,7 @@ VIEWS = ("front", "side", "top", "three-quarter")
 ICON = os.path.join(HERE, "assets", "icons", "rcs_calculator.png")
 NAMES_RE = re.compile(r'^(names\s*=\s*\{\s*value\s*=\s*)\[[^\]]*\]', re.M)
 MIRROR_RE = re.compile(r'^(force_mirror_x\s*=\s*\{\s*value\s*=\s*)\[[^\]]*\]', re.M)
+REFINE_RE = re.compile(r'^(refine_off\s*=\s*\{\s*value\s*=\s*)\[[^\]]*\]', re.M)
 
 
 def stage_state(P, out: str, m: str):
@@ -85,6 +86,18 @@ def band_text(x, sym) -> str:
     old = [k for k, v in per.items() if v == "stale"]
     parts = ([f"✔ {'+'.join(ok)}"] if ok else []) + ([f"⟳ {'+'.join(old)}"] if old else [])
     return "  ".join(parts) or "✖"
+
+
+def _time_text(tt, x) -> str:
+    """'  (53 s)' after a stage cell: the wall time of its last computation, its bands named when not every band
+    was computed then ('  (Ku 30 s)'); nothing when the stage is missing or never timed (user, 2 Dec 2026)."""
+    from ser import stage_times
+    if not tt or x[0] == "missing":
+        return ""
+    bands = tt.get("bands") or []
+    present = [b for b, v in (x[2] or {}).items() if v != "missing"]       # the bands the cell names
+    every = not bands or set(bands) >= set(present)
+    return f"  ({'' if every else '/'.join(bands) + ' '}{stage_times.text(tt['s'])})"
 
 
 _FACES = {}
@@ -161,8 +174,10 @@ class Main(QMainWindow):
         gl = QVBoxLayout(g)
         # the source OBJ (the file managed here, watched by the stamps) and the corrected mesh written by the mesh
         # check, the one every computation uses (user, 1 Dec 2026: the two were mixed in one column)
-        self.cols = ["Name", "Source OBJ", "Source faces", "Corrected mesh", "Mesh triangles", "Half (mirror X)"]
+        self.cols = ["Name", "Source OBJ", "Source faces", "Corrected mesh", "Mesh triangles", "Half (mirror X)",
+                     "Refine curves"]
         self.mirror_col = self.cols.index("Half (mirror X)")
+        self.refine_col = self.cols.index("Refine curves")          # user, 2 Dec 2026 (models.refine_off)
         self.table = QTableWidget(0, len(self.cols) + len(STAGES) + 1)
         self.table.setHorizontalHeaderLabels(self.cols + [stage_name(s) for s, _ in STAGES] + ["Last computed"])
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
@@ -330,7 +345,11 @@ class Main(QMainWindow):
         sym = {"ok": "✔", "stale": "⟳", "missing": "✖"}
         tip = {"ok": "up to date", "stale": "out of date (OBJ, parameters or the model's materials changed)", "missing": "not computed"}
         from ser.stamp import forced_mirror
+        from ser import stage_times
         mirrored = set(forced_mirror(self.P))
+        from ser.stamp import refine_off
+        unrefined = set(refine_off(self.P))
+        times = stage_times.read(self.out)                # last wall time of every stage (user, 2 Dec 2026)
         self.table.blockSignals(True)
         for r, m in enumerate(names):
             obj = os.path.join(mdir, f"{m}.obj")
@@ -342,21 +361,30 @@ class Main(QMainWindow):
             cells = [m, f"{m}.obj" if os.path.exists(obj) else f"{m}.obj (missing!)",
                      f"{nf:,}".replace(",", " ") if nf else "–",
                      fix if os.path.exists(os.path.join(mdir, fix)) else "–",
-                     f"{tri:,}".replace(",", " ") if tri else "–", ""] + \
-                    [band_text(x, sym) for x in st] + \
+                     f"{tri:,}".replace(",", " ") if tri else "–", "", ""] + \
+                    [band_text(x, sym) + _time_text(times.get(m, {}).get(s_), x) for x, (s_, _) in zip(st, STAGES)] + \
                     [time.strftime("%Y-%m-%d %H:%M", time.localtime(last)) if last else "–"]
             for c, text in enumerate(cells):
                 it = QTableWidgetItem(text)
                 k = c - len(self.cols)
                 if 0 <= k < len(STAGES):
                     it.setTextAlignment(Qt.AlignCenter)
-                    it.setToolTip("; ".join(f"{b}: {tip[v]}" for b, v in st[k][2].items()) if st[k][2]
-                                  else tip.get(st[k][0], ""))
+                    tt = times.get(m, {}).get(STAGES[k][0])
+                    it.setToolTip(("; ".join(f"{b}: {tip[v]}" for b, v in st[k][2].items()) if st[k][2]
+                                   else tip.get(st[k][0], "")) +
+                                  ((f"\nlast computation: {tt['when']}" + (f", {'/'.join(tt['bands'])}" if tt["bands"] else "")
+                                    + f", {stage_times.text(tt['s'])}") if tt else ""))
                 elif c == self.mirror_col:            # forced left/right mirror (models.force_mirror_x), editable
                     it.setFlags(Qt.ItemIsEnabled | Qt.ItemIsSelectable | Qt.ItemIsUserCheckable)
                     it.setCheckState(Qt.Checked if m in mirrored else Qt.Unchecked)
                     it.setToolTip("Compute half the directions and mirror the other side (x -> -x), even when the "
                                   "mesh check did not find the model exactly symmetric (about twice faster, approximate)")
+                elif c == self.refine_col:            # curved-surface refinement of S0 (models.refine_off), editable
+                    it.setFlags(Qt.ItemIsEnabled | Qt.ItemIsSelectable | Qt.ItemIsUserCheckable)
+                    it.setCheckState(Qt.Unchecked if m in unrefined else Qt.Checked)
+                    it.setToolTip("The mesh check refines the curved surfaces (faces meeting at less than "
+                                  "physics.sharp_edge_deg, e.g. the sides of a cylinder). Untick it for a faceted "
+                                  "shape whose shallow folds are true edges (the F-117A came out rounded)")
                 elif c in (2, 4):
                     it.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
                 self.table.setItem(r, c, it)
@@ -429,30 +457,36 @@ class Main(QMainWindow):
             fh.write(txt2)
 
     def on_item_changed(self, it):
-        """The Half (mirror X) box of a model: rewrite models.force_mirror_x (only that line), the model's results
-        become out of date."""
-        if it.column() != self.mirror_col:
+        """The Half (mirror X) or Refine curves box of a model: rewrite models.force_mirror_x or models.refine_off
+        (only that line); the model's results become out of date."""
+        if it.column() == self.mirror_col:
+            from ser.stamp import forced_mirror as cur_list
+            title, key, rx, add = "Half (mirror X)", "models.force_mirror_x", MIRROR_RE, it.checkState() == Qt.Checked
+        elif it.column() == self.refine_col:
+            from ser.stamp import refine_off as cur_list
+            title, key, rx, add = "Refine curves", "models.refine_off", REFINE_RE, it.checkState() != Qt.Checked
+        else:
             return
-        from ser.stamp import forced_mirror
         if self.proc is not None:                    # a parameter change during a run would mix the stamps
-            QMessageBox.information(self, "Half (mirror X)", "Wait for the computation to end (or stop it) first.")
+            QMessageBox.information(self, title, "Wait for the computation to end (or stop it) first.")
             self.refresh()
             return
         m = self.table.item(it.row(), 0).text()
-        cur = forced_mirror(self.P)
-        new = sorted(set(cur) | {m}) if it.checkState() == Qt.Checked else [x for x in cur if x != m]
+        cur = cur_list(self.P)
+        new = sorted(set(cur) | {m}) if add else [x for x in cur if x != m]
         if new == cur:
             return
         path = self.P.path
         txt = open(path, encoding="utf-8").read()
-        txt2, n = MIRROR_RE.subn(lambda mo: mo.group(1) + "[" + ", ".join(f'"{x}"' for x in new) + "]", txt, count=1)
+        txt2, n = rx.subn(lambda mo: mo.group(1) + "[" + ", ".join(f'"{x}"' for x in new) + "]", txt, count=1)
         if n != 1:
-            QMessageBox.warning(self, "Half (mirror X)", f"{path}: the line models.force_mirror_x was not found")
+            QMessageBox.warning(self, title, f"{path}: the line {key} was not found")
             return
         with open(path, "w", encoding="utf-8", newline="") as fh:
             fh.write(txt2)
-        self.log.appendPlainText(f"{m}: left/right mirror {'forced' if m in new else 'not forced'} "
-                                 "(models.force_mirror_x); its results are now out of date")
+        what = ({True: "forced", False: "not forced"} if rx is MIRROR_RE else
+                {True: "not refined", False: "refined"})[m in new]
+        self.log.appendPlainText(f"{m}: {title} -> {what} ({key}); its results are now out of date")
         self.refresh()
 
     def ask(self, title, text):

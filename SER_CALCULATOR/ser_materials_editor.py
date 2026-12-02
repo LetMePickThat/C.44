@@ -141,6 +141,8 @@ class MaterialsEditor(QDialog):
             it.setData(Qt.UserRole, m)
             self.mlist.addItem(it)
         self.mlist.setCurrentRow(0)
+        self.mlist.setContextMenuPolicy(Qt.CustomContextMenu)             # right click (user, 2 Dec 2026)
+        self.mlist.customContextMenuRequested.connect(self._mat_menu)
         sl.addWidget(self.mlist)
         for text, fn in (("Assign to the selection", self.assign), ("Select every face of this material", self.select_mat),
                          ("Clear the selection", self.clear_sel), ("Check symmetry", self.check_symmetry)):
@@ -435,6 +437,31 @@ class MaterialsEditor(QDialog):
             QMessageBox.information(self, "Materials", "Select faces and a material first.")
             return
         self.mats[self.sel] = it.data(Qt.UserRole)
+        self.dirty = True
+        self._colours()
+
+    def _mat_menu(self, pos):
+        """Right click on a material: give it to every face of the model, as the base material before the details
+        (user, 2 Dec 2026); asks first, the whole assignment is replaced (not saved until Save)."""
+        it = self.mlist.itemAt(pos)
+        if it is None:
+            return
+        self.mlist.setCurrentItem(it)
+        from PyQt5.QtWidgets import QMenu
+        menu = QMenu(self)
+        act = menu.addAction("Assign to all faces (base material)")
+        if menu.exec_(self.mlist.viewport().mapToGlobal(pos)) is not act:
+            return
+        m = it.data(Qt.UserRole)
+        others = int((self.mats != m).sum())
+        if not others:
+            QMessageBox.information(self, "Materials", f"Every face is already {m}.")
+            return
+        if QMessageBox.question(self, "Materials", f"Give {m} to every face of the model? {others} of the "
+                                f"{self.fc.n_faces} polygons change material (nothing is written until Save)."
+                                ) != QMessageBox.Yes:
+            return
+        self.mats[:] = m
         self.dirty = True
         self._colours()
 

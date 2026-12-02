@@ -1,0 +1,13 @@
+{
+ "version": 1,
+ "model": "F-117A",
+ "obj": "F-117A.obj",
+ "obj_sha": "177d90ad0fbaaa488056ae45b04051b1f7957021e0914f9157996f8e9c838473",
+ "n_faces": 4329,
+ "default_material": "aluminium",
+ "saved": "2026-12-02 11:09",
+ "faces": {
+ "gold_canopy": [[4313,4328]],
+ "ram_generic": [[0,4312]]
+ }
+}

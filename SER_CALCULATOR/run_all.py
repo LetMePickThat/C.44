@@ -55,14 +55,16 @@ def stale(P, out: str, m: str, rel: str, st: str, band: str = "") -> bool:
     return band_state(P, m, st, path, band) != "ok"
 
 
-def run(cmd, pr: Progress, label: str) -> None:
+def run(cmd, pr: Progress, label: str) -> float:
     pr.step(label)
     t0 = time.perf_counter()
     r = subprocess.run([sys.executable] + cmd, cwd=HERE, capture_output=True, text=True)
     if r.returncode:
         sys.stderr.write(r.stdout[-4000:] + r.stderr[-4000:])
         raise SystemExit(f"{label}: failed (exit {r.returncode})")
-    pr.note(f"{label}: {time.perf_counter() - t0:.1f} s")
+    dt = time.perf_counter() - t0
+    pr.note(f"{label}: {dt:.1f} s")
+    return dt
 
 
 def main(argv):
@@ -124,8 +126,10 @@ def main(argv):
     # the next ones are computed
     for m in names:
         for st, bs in plan[m]:
-            run(([scripts[st]] + (["--bands", ",".join(bs)] if bs else []) + [m]), pr,
-                f"{m}: {stage_name(st)}" + (f" ({'/'.join(bs)})" if bs else ""))
+            dt = run(([scripts[st]] + (["--bands", ",".join(bs)] if bs else []) + [m]), pr,
+                     f"{m}: {stage_name(st)}" + (f" ({'/'.join(bs)})" if bs else ""))
+            from ser import stage_times
+            stage_times.record(out, m, st, dt, bs)           # shown in the GUI table (user, 2 Dec 2026)
         for st in imgs[m]:
             run(["s1_maps.py", m, "--stage", st], pr, f"{m}: {stage_name(st)} az / el maps")
             run(["s1_cuts.py", m, "--stage", st], pr, f"{m}: {stage_name(st)} polar cuts")

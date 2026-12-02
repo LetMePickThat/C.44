@@ -22,7 +22,8 @@ def file_sha(path: str) -> str:
 
 # parameters that never change a computed result: checks, display, speed-only settings
 NOT_IN_STAMP = ("checks.", "view.", "cuts.", "tool.", "physics.engine", "physics.gpu_batch", "physics.n_workers",
-                "models.names", "models.force_mirror_x")             # the list of models to compute is no input of a result (user 1 Dec 2026:
+                "models.names", "models.force_mirror_x", "models.refine_off",
+                "mesh.refine_warn_")                 # report only (S0 refinement warning)             # the list of models to compute is no input of a result (user 1 Dec 2026:
                                             # adding a model had made every other model out of date)
 
 
@@ -48,6 +49,8 @@ def params_sha(P, stage: str = "", name: str = "") -> str:
         keep = lambda k: not k.startswith(NOT_IN_STAMP)
     vals = {k: v["value"] for k, v in sorted(P._e.items()) if keep(k)}
     vals["__radar_bands__"] = P.bands()
+    if name and name in refine_off(P):                # the model's own refinement switch (every stage, S0 included)
+        vals["__refine_off__"] = True
     if name and stage not in ("", "S0") and name in forced_mirror(P):
         vals["__mirror_x_forced__"] = True
     if name and stage not in ("", "S0"):              # the model's materials (step M2): its assignment and their values
@@ -67,6 +70,14 @@ def current(P, name: str, stage: str = "") -> dict:
 
 
 MIRROR_X = "mirror az -> -az (plane nose / el 90)"     # the left/right mirror: x -> -x, plane of the nose and +Y
+
+
+def refine_off(P) -> list:
+    """Models whose curved-surface refinement is not done (models.refine_off; user, 2 Dec 2026: faceted shapes)."""
+    try:
+        return list(P.get("models.refine_off"))
+    except KeyError:
+        return []
 
 
 def forced_mirror(P) -> list:

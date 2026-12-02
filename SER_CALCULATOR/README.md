@@ -48,7 +48,7 @@ perspective, `view.window_projection`), **X** export the view as a PNG.
 
 | Step (id) | Script | What |
 |---|---|---|
-| Mesh check (S0) | `s0_mesh_check.py` | OBJ check and repair (weld, clean, back-to-back pairs merged, outward orientation), curved surfaces refined (32-sided cylinders -> 128), symmetries by distance to the surface, source polygon of every triangle kept (materials); `models/<NAME>_S0_repaired.obj` |
+| Mesh check (S0) | `s0_mesh_check.py` | OBJ check and repair (weld, clean, back-to-back pairs merged, outward orientation), curved surfaces refined (32-sided cylinders -> 128; not for the models of `models.refine_off`, Refine curves box of the table: faceted shapes such as the F-117A, whose shallow folds are true edges; the report gives the area the refinement moved), symmetries by distance to the surface, source polygon of every triangle kept (materials); `models/<NAME>_S0_repaired.obj` |
 | Single bounce (PO) (S1) | `s1_po.py` | physical optics, first bounce, exact shadowing (ray tubes, GPU) |
 | Multiple bounces (SBR) (S2) | `s2_sbr.py` | shooting and bouncing rays, up to 3 bounces, full polarisation, HV = VH enforced |
 | Bounces + edges (S3) | `s3_edges.py` | edge diffraction (Keller minus PO) and edge-to-edge double diffraction; **the truth tables** `out/S3/<NAME>_S3.npz` |
