@@ -9,6 +9,10 @@
      (main lobe, |angle| <= asin(lambda / 2 L), its first null) and checks.s3_tol_off_db outside, points deeper than checks.s3_null_db below the
      reference maximum left out. Closed forms recalled: 4 pi A^2 / lambda^2 at the normal; edge-on, one edge
      L^2 / pi for E along the edge in the plate plane (VV here; HH vanishes edge-on), the two edges interfering.
+  2. diamond PEC plate (review of 3 Dec 2026: the edge term alone, as on the swept edges of the F-117A): side
+     checks.s3_mom_plates, edges swept by checks.s3_diamond_sweep_deg, cut in the plate plane from the nose
+     (checks.s3_diamond_angles_deg); the field in the plate plane (HH here) gives the edge-normal returns, PO is zero;
+     criterion checks.s3_diamond_tol_db in the lobe of each edge normal, elsewhere (corners, tips) documented only.
 
 Output: <tool.out_dir>/_common/S3/checks.md; exit code 1 if a criterion fails. Run only with the user's OK.
 
@@ -42,6 +46,59 @@ def plate_mesh(a: float, h: float):
             p, q, r, s = idx[i, j], idx[i + 1, j], idx[i + 1, j + 1], idx[i, j + 1]
             T += [(p, q, r), (p, r, s)]
     return V, np.array(T)
+
+
+def diamond_mesh(a: float, h: float, sweep_deg: float):
+    """Diamond of side a in the legacy plane x = 0 (normal +X = el 90), long diagonal on +Y (the nose), edges swept by
+    sweep_deg (the nose half-angle is 90 - sweep): the affine image of an n x n square grid."""
+    half = np.radians(90.0 - sweep_deg)
+    L, W = a * np.cos(half), a * np.sin(half)
+    n = max(1, int(np.ceil(a / h)))
+    s = np.linspace(0, 1, n + 1)
+    S_, T_ = np.meshgrid(s, s, indexing="ij")
+    lf, nose, tail = np.array([0, 0, -W]), np.array([0, L, 0]), np.array([0, -L, 0])
+    V = lf + S_.ravel()[:, None] * (nose - lf) + T_.ravel()[:, None] * (tail - lf)
+    idx = np.arange(V.shape[0]).reshape(n + 1, n + 1)
+    T = []
+    for i in range(n):
+        for j in range(n):
+            a0, b0, c0, d0 = idx[i, j], idx[i + 1, j], idx[i + 1, j + 1], idx[i, j + 1]
+            T += [[a0, b0, c0], [a0, c0, d0]]
+    return V, np.array(T)
+
+
+def po_edges(P, Vp, Tp, U, Hs, Vs, f, band, bands):
+    """PO (S2 engine) and PO + edges (S3 engines: edges, double diffraction) of a plate at one frequency."""
+    from ser.sbr_gpu import SbrEngine
+    from ser.edge_gpu import EdgeEngine
+    lo, hi = Vp.min(0), Vp.max(0)
+    corners = np.array([[x, y, z] for x in (lo[0], hi[0]) for y in (lo[1], hi[1]) for z in (lo[2], hi[2])])
+    d = po.ray_spacing(P, band)
+    Sb, *_ = SbrEngine(Vp, Tp).run(U, Hs, Vs, np.array([f]), d, corners, int(P.get("physics.max_bounces")))
+    Spo = Sb.sum(1)[:, 0]
+    ed = ED.extract(Vp, Tp, float(P.get("physics.sharp_edge_deg")))
+    seg = ED.segments(ed, float(P.get("physics.edge_segment_lambda")) * C0 / (bands[band][1] * 1e9))
+    Se, *_ = EdgeEngine(Vp, Tp).run(U, Hs, Vs, np.array([f]), seg)
+    Spe = Spo + Se[:, 0]
+    if P.get("physics.edge_double"):
+        from ser.edge2_gpu import Edge2Engine
+        seg2 = ED.segments(ed, float(P.get("physics.edge_pair_segment_lambda")) * C0 / (bands[band][1] * 1e9))
+        Sdd, _, npair, _ = Edge2Engine(Vp, Tp).run(U, Hs, Vs, np.array([f]), seg2, None,
+                                                   float(P.get("physics.edge_pair_min_lambda")) * C0 / (bands[band][1] * 1e9))
+        x = 0.5 * (Sdd[..., 0, 1] + Sdd[..., 1, 0])
+        Sdd[..., 0, 1] = x
+        Sdd[..., 1, 0] = x
+        Spe = Spe + Sdd[:, 0]
+    return Spo, Spe
+
+
+def mom_cached(path, key, V, T, k, U, Hs, Vs):
+    if os.path.exists(path) and np.array_equal(np.load(path)["key"], key):
+        zc = np.load(path)
+        return zc["S"], int(zc["ndof"])
+    Sm, ndof = mom_cut(V, T, k, U, Hs, Vs)
+    np.savez(path, key=key, S=Sm, ndof=ndof)
+    return Sm, ndof
 
 
 def _trace(bempp, p, d, k):
@@ -94,8 +151,6 @@ def mie_check(k):
 
 
 def main():
-    from ser.sbr_gpu import SbrEngine
-    from ser.edge_gpu import EdgeEngine
     P = load()
     tol_s = float(P.get("checks.s3_tol_specular_db"))
     amax, tol_med, tol_o = (float(P.get(k)) for k in ("checks.s3_off_max_angle_deg", "checks.s3_off_median_db",
@@ -106,7 +161,14 @@ def main():
     out_dir = os.path.join(P.path_of("tool.out_dir"), "_common", "S3")     # ser/outpaths.py: COMMON
     os.makedirs(out_dir, exist_ok=True)
     bands = P.bands()
-    pr = Progress(1 + 2 * len(bands), os.path.join(out_dir, "progress_checks.txt"))
+    plates = P.get("checks.s3_mom_plates")
+    missing = [b for b in bands if b not in plates]
+    if missing:
+        raise ValueError(f"{P.path}: checks.s3_mom_plates has no plate side for {', '.join(missing)}")
+    sweep, tol_d = float(P.get("checks.s3_diamond_sweep_deg")), float(P.get("checks.s3_diamond_tol_db"))
+    d0, d1, dd_ = P.get("checks.s3_diamond_angles_deg")
+    ang_d = np.arange(d0, d1 + 1e-9, dd_)
+    pr = Progress(1 + 4 * len(bands), os.path.join(out_dir, "progress_checks.txt"))
     B = F.basis(P)
     r = ["# S3 checks -- PO + edges against the method of moments", "",
          f"SER_CALCULATOR {__version__}; {time.strftime('%Y-%m-%d %H:%M')}; edge method {P.get('physics.edge_method')}, double diffraction {P.get('physics.edge_double')}; "
@@ -121,42 +183,19 @@ def main():
         f = fc[band]
         lam = C0 / f
         k = 2 * np.pi / lam
-        a = float(P.get("checks.s3_mom_plates")[band])
+        a = float(plates[band])
         U, Hs, Vs = (x.reshape(-1, 3) for x in F.obj_vectors(B, ang, np.zeros_like(ang)))
         pr.step(f"{band}: method of moments, plate {a} m at {f / 1e9:.3f} GHz")
         Vm, Tm = plate_mesh(a, float(P.get("checks.s3_mom_mesh_lambda")) * lam)
         Vm = F.from_legacy(B, Vm)
         t0 = time.perf_counter()
-        cache = os.path.join(out_dir, f"mom_cache_{band}.npz")
         key = np.array([a, f, float(P.get("checks.s3_mom_mesh_lambda"))] + list(ang))
-        if os.path.exists(cache) and np.array_equal(np.load(cache)["key"], key):
-            zc = np.load(cache)
-            Sm, ndof = zc["S"], int(zc["ndof"])
-        else:
-            Sm, ndof = mom_cut(Vm, Tm, k, U, Hs, Vs)
-            np.savez(cache, key=key, S=Sm, ndof=ndof)
+        Sm, ndof = mom_cached(os.path.join(out_dir, f"mom_cache_{band}.npz"), key, Vm, Tm, k, U, Hs, Vs)
         tm = time.perf_counter() - t0
         pr.step(f"{band}: PO and PO + edges")
         Vp, Tp = plate_mesh(a, a)                                  # two triangles: PO is exact on a flat plate
         Vp = F.from_legacy(B, Vp)
-        lo, hi = Vp.min(0), Vp.max(0)
-        corners = np.array([[x, y, z] for x in (lo[0], hi[0]) for y in (lo[1], hi[1]) for z in (lo[2], hi[2])])
-        d = po.ray_spacing(P, band)
-        Sb, *_ = SbrEngine(Vp, Tp).run(U, Hs, Vs, np.array([f]), d, corners, int(P.get("physics.max_bounces")))
-        Spo = Sb.sum(1)[:, 0]
-        ed = ED.extract(Vp, Tp, float(P.get("physics.sharp_edge_deg")))
-        seg = ED.segments(ed, float(P.get("physics.edge_segment_lambda")) * C0 / (bands[band][1] * 1e9))
-        Se, *_ = EdgeEngine(Vp, Tp).run(U, Hs, Vs, np.array([f]), seg)
-        Spe = Spo + Se[:, 0]
-        if P.get("physics.edge_double"):
-            from ser.edge2_gpu import Edge2Engine
-            seg2 = ED.segments(ed, float(P.get("physics.edge_pair_segment_lambda")) * C0 / (bands[band][1] * 1e9))
-            Sdd, _, npair, _ = Edge2Engine(Vp, Tp).run(U, Hs, Vs, np.array([f]), seg2, None,
-                                                       float(P.get("physics.edge_pair_min_lambda")) * C0 / (bands[band][1] * 1e9))
-            x = 0.5 * (Sdd[..., 0, 1] + Sdd[..., 1, 0])
-            Sdd[..., 0, 1] = x
-            Sdd[..., 1, 0] = x
-            Spe = Spe + Sdd[:, 0]
+        Spo, Spe = po_edges(P, Vp, Tp, U, Hs, Vs, f, band, bands)
         spec = np.degrees(np.arcsin(min(1.0, lam / (2 * a))))     # main specular lobe: up to its first null
         r += [f"## {band}: plate {a} m ({a / lam:.2f} lambda) at {f / 1e9:.3f} GHz; method of moments {ndof} unknowns "
               f"({tm:.0f} s); specular lobe |angle| <= {spec:.1f} deg", "",
@@ -194,11 +233,55 @@ def main():
             summary.append(f"{pol}: median off-specular gap {med:.2f} dB (<= {tol_med:g}: {'yes' if med <= tol_med else '**no**'})")
             r.append("")
         r += ["; ".join(summary) + ".", ""]
+        ok = diamond(P, r, pr, out_dir, B, band, a, f, sweep, tol_d, ang_d, null, bands) and ok
     r += [f"All criteria met: {'yes' if ok else '**no**'}."]
     with open(os.path.join(out_dir, "checks.md"), "w", encoding="utf-8") as fh:
         fh.write("\n".join(r) + "\n")
     pr.done()
     return 0 if ok else 1
+
+
+def diamond(P, r, pr, out_dir, B, band, a, f, sweep, tol, ang, null, bands) -> bool:
+    """Item 2 of the docstring: the diamond plate in its own plane; appends its table to r, returns the criterion."""
+    lam = C0 / f
+    k = 2 * np.pi / lam
+    U, Hs, Vs = (x.reshape(-1, 3) for x in F.obj_vectors(B, ang, np.zeros_like(ang)))
+    pr.step(f"{band}: method of moments, diamond {a} m swept {sweep:g} deg at {f / 1e9:.3f} GHz")
+    Vm, Tm = diamond_mesh(a, float(P.get("checks.s3_mom_mesh_lambda")) * lam, sweep)
+    t0 = time.perf_counter()
+    key = np.array([a, f, sweep, float(P.get("checks.s3_mom_mesh_lambda"))] + list(ang))
+    Sm, ndof = mom_cached(os.path.join(out_dir, f"mom_cache_diamond_{band}.npz"), key, F.from_legacy(B, Vm), Tm, k, U, Hs, Vs)
+    tm = time.perf_counter() - t0
+    pr.step(f"{band}: diamond, PO and PO + edges")
+    Vp, Tp = diamond_mesh(a, a, sweep)                             # two triangles
+    Spo, Spe = po_edges(P, F.from_legacy(B, Vp), Tp, U, Hs, Vs, f, band, bands)
+    normals = (90.0 - sweep, 90.0 + sweep)
+    lobe = np.degrees(np.arcsin(min(1.0, lam / (2 * a))))
+    r += [f"## {band}: diamond plate, side {a} m ({a / lam:.2f} lambda), edges swept {sweep:g} deg, at {f / 1e9:.3f} GHz; "
+          f"method of moments {ndof} unknowns ({tm:.0f} s); cut in the plate plane from the nose; edge normals at "
+          f"{normals[0]:g} and {normals[1]:g} deg, lobe +-{lobe:.1f} deg", "",
+          f"Closed form at an edge normal, one edge, E along it: L^2 / pi = {10 * np.log10(a * a / np.pi):.2f} dBsm. HH: E in "
+          "the plate plane (the edge returns); VV: E normal to the plate (vanishes, documented). PO is zero in the plate plane.", "",
+          "| Angle from nose (deg) | Pol | MoM (dBsm) | PO + edges (dBsm) | Gap (dB) | Criterion |", "|---|---|---|---|---|---|"]
+    ok, gaps = True, []
+    for pol, (i, j) in (("HH", (0, 0)), ("VV", (1, 1))):
+        dm = 10 * np.log10(np.maximum(4 * np.pi * np.abs(Sm[:, i, j]) ** 2, 1e-30))
+        de = 10 * np.log10(np.maximum(4 * np.pi * np.abs(Spe[:, i, j]) ** 2, 1e-30))
+        for q, th in enumerate(ang):
+            g = de[q] - dm[q]
+            in_lobe = min(abs(th - nn) for nn in normals) <= lobe
+            if pol == "HH" and in_lobe and dm[q] >= dm.max() + null:
+                good = abs(g) <= tol
+                ok = ok and good
+                gaps.append(abs(g))
+                crit = f"edge-normal lobe, <= {tol:g} dB: " + ("yes" if good else "**no**")
+            else:
+                crit = "documented"
+            r.append(f"| {th:.0f} | {pol} | {dm[q]:.2f} | {de[q]:.2f} | {g:+.2f} | {crit} |")
+        r.append("")
+    r += [f"Diamond {band}: largest HH gap in the edge-normal lobes {max(gaps) if gaps else float('nan'):.2f} dB "
+          f"(<= {tol:g}: {'yes' if ok else '**no**'}).", ""]
+    return ok
 
 
 if __name__ == "__main__":

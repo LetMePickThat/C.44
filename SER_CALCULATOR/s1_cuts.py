@@ -36,9 +36,10 @@ from ser.units import label as rcs_label     # noqa: E402
 def titles(P) -> dict:
     from ser.frame import axis_names
     n = axis_names(P)
-    return {"el0": f"el = 0° (nose {n['nose']} / {n['az90']} OBJ plane)",
-            "az0_180": f"az = 0° / 180° (nose {n['nose']} / {n['el90']} OBJ plane)",
-            "az90_270": f"az = 90° / 270° ({n['az90']} / {n['el90']} OBJ plane)"}
+    # each plane says what its 0° and 90° point to (review of 3 Dec 2026: "az 90° = +X" was read as the 90° tick)
+    return {"el0": f"el = 0° ({n['nose']} / {n['az90']} OBJ plane)\n0° = nose {n['nose']}, 90° = {n['az90']} (az 90)",
+            "az0_180": f"az = 0° / 180° ({n['nose']} / {n['el90']} OBJ plane)\n0° = nose {n['nose']}, 90° = {n['el90']} (el +90)",
+            "az90_270": f"az = 90° / 270° ({n['az90']} / {n['el90']} OBJ plane)\n0° = {n['az90']} (az 90), 90° = {n['el90']} (el +90)"}
 POL = {"HH": (0, 0), "HV": (0, 1), "VH": (1, 0), "VV": (1, 1)}
 
 
@@ -166,7 +167,7 @@ def main(argv):
                 ax.legend(loc="lower right", fontsize=7, bbox_to_anchor=(1.12, -0.08))
                 ax.grid(True, lw=0.4)
             fig.suptitle(f"{name}, {stage} ({STAGES[stage]}), {band} {f[ic] / 1e9:.3f} GHz -- RCS in dBsm (m²); "
-                         f"0° = nose (az 90° = {P.get('frame.az90_axis')} OBJ for the last plane)", fontsize=11)
+                         "angles of each plane under its title", fontsize=11)
             fig.tight_layout()
             fn = os.path.join(out, f"{name}_{stage}_cuts_{band}.png")
             from s1_view import replace_file           # an image viewer may hold the old picture open

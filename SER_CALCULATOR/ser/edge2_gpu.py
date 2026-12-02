@@ -190,6 +190,155 @@ def _pair_kernel(U: wp.array(dtype=wp.vec3), HV: wp.array(dtype=wp.vec3), VV: wp
 
 
 @wp.kernel
+def _geom_kernel(MID: wp.array(dtype=wp.vec3), TT: wp.array(dtype=wp.vec3), E1: wp.array(dtype=wp.vec3),
+                 Y1: wp.array(dtype=wp.vec3), LEN: wp.array(dtype=float), PA: wp.array(dtype=int),
+                 PB: wp.array(dtype=int), GA: wp.array(dtype=float), GB: wp.array(dtype=float),
+                 ok: wp.array(dtype=wp.int8), rmin: float, valid: wp.array(dtype=wp.int8),
+                 BASE: wp.array(dtype=float), XAR: wp.array(dtype=float), XBR: wp.array(dtype=float),
+                 RAB: wp.array(dtype=float)):
+    """The part of a pair that does not depend on the direction (speed, user 3 Dec 2026): the tests of _pair_kernel
+    on the path (on the face, length, leaving a and reaching b along the face, pieces not along the path) and the
+    factors l_a l_b (h_out_a . h_in_b) / (4 pi^2 R_ab), l_a (r . t_a) / 2, -l_b (r . t_b) / 2, R_ab."""
+    p = wp.tid()
+    valid[p] = wp.int8(0)
+    a = PA[p]
+    b = PB[p]
+    if ok[p] == wp.int8(1):
+        rv = MID[b] - MID[a]
+        Rab = wp.length(rv)
+        la = LEN[a]
+        lb = LEN[b]
+        if Rab > wp.max(wp.max(la, lb), rmin):
+            r = rv / Rab
+            ta = TT[a]
+            tb = TT[b]
+            tol = 0.0873                                # 5 deg
+            oa = _angle(r, ta, E1[a], Y1[a])
+            ob = _angle(-r, tb, E1[b], Y1[b])
+            da = wp.min(wp.abs(oa - GA[p]), 6.28318530717959 - wp.abs(oa - GA[p]))
+            db = wp.min(wp.abs(ob - GB[p]), 6.28318530717959 - wp.abs(ob - GB[p]))
+            if da < tol and db < tol and (1.0 - wp.dot(r, ta) * wp.dot(r, ta)) > 1.0e-6 and (1.0 - wp.dot(r, tb) * wp.dot(r, tb)) > 1.0e-6:
+                soa = wp.normalize(ta - wp.dot(ta, r) * r)
+                hoa = wp.cross(r, soa)
+                sib = wp.normalize(tb - wp.dot(tb, r) * r)
+                hib = wp.cross(r, sib)
+                pi = 3.14159265358979
+                valid[p] = wp.int8(1)
+                BASE[p] = la * lb / (4.0 * pi * pi) * wp.dot(hoa, hib) / Rab
+                XAR[p] = 0.5 * la * wp.dot(r, ta)
+                XBR[p] = -0.5 * lb * wp.dot(r, tb)
+                RAB[p] = Rab
+
+
+@wp.kernel
+def _pair_fast_kernel(U: wp.array(dtype=wp.vec3), HV: wp.array(dtype=wp.vec3), VV: wp.array(dtype=wp.vec3),
+                      MID: wp.array(dtype=wp.vec3), TT: wp.array(dtype=wp.vec3), LEN: wp.array(dtype=float),
+                      ALPHA: wp.array(dtype=float), PA: wp.array(dtype=int), PB: wp.array(dtype=int),
+                      GA: wp.array(dtype=float), GB: wp.array(dtype=float), BASE: wp.array(dtype=float),
+                      XAR: wp.array(dtype=float), XBR: wp.array(dtype=float), RAB: wp.array(dtype=float),
+                      npair: int, vis: wp.array(dtype=wp.int8, ndim=2), phi: wp.array(dtype=float, ndim=2),
+                      k: wp.array(dtype=float), nf: int, uni: int, dk: float,
+                      part: wp.array(dtype=wp.float64, ndim=3), nused: wp.array(dtype=int, ndim=2)):
+    """_pair_kernel on the pairs kept by _geom_kernel (same sums): the direction-free factors read, and for evenly
+    spaced frequencies (uni = 1) the sines and cosines of the two sinc arguments and of the phase taken at the first
+    frequency, then turned by the step dk (as the SBR kernel); the transition-zone test as k < 2 / (R_ab sb^2)."""
+    i, blk = wp.tid()
+    u = U[i]
+    hq = HV[i]
+    vq = VV[i]
+    for s in range(nf * 8):
+        part[i, blk, s] = wp.float64(0.0)
+    cnt = int(0)
+    for jj in range(PAIRS_PER_THREAD):
+        p = blk * PAIRS_PER_THREAD + jj
+        if p < npair:
+            a = PA[p]
+            b = PB[p]
+            if vis[i, a] == wp.int8(1) and vis[i, b] == wp.int8(1):
+                cnt += 1
+                ga = GA[p]
+                gb = GB[p]
+                ta = TT[a]
+                tb = TT[b]
+                dA = _hard(ga, phi[i, a], ALPHA[a])
+                dB = 0.5 * _hard(phi[i, b], gb, ALPHA[b])
+                sbm = wp.min(_sb_dist(ga, phi[i, a], ALPHA[a]), _sb_dist(phi[i, b], gb, ALPHA[b]))
+                Rab = RAB[p]
+                kth = 2.0 / (Rab * wp.max(sbm * sbm, 1.0e-30))     # sb < sqrt(2 / kR)  <=>  k < kth
+                sia = wp.normalize(ta - wp.dot(ta, u) * u)
+                hia = wp.cross(-u, sia)
+                sob = wp.normalize(tb - wp.dot(tb, u) * u)
+                hob = wp.cross(u, sob)
+                cHH = wp.dot(hq, hob) * wp.dot(hq, hia)
+                cHV = wp.dot(hq, hob) * wp.dot(vq, hia)
+                cVH = wp.dot(vq, hob) * wp.dot(hq, hia)
+                cVV = wp.dot(vq, hob) * wp.dot(vq, hia)
+                base = BASE[p] * dA * dB
+                xa0 = 0.5 * LEN[a] * wp.dot(u, ta) + XAR[p]
+                xb0 = 0.5 * LEN[b] * wp.dot(u, tb) + XBR[p]
+                ph0 = wp.dot(u, MID[a]) + wp.dot(u, MID[b]) - Rab
+                k0 = k[0]
+                ca = wp.cos(k0 * xa0)
+                sa = wp.sin(k0 * xa0)
+                cb = wp.cos(k0 * xb0)
+                sb = wp.sin(k0 * xb0)
+                cp = wp.cos(k0 * ph0)
+                sp_ = wp.sin(k0 * ph0)
+                cda = wp.cos(dk * xa0)
+                sda = wp.sin(dk * xa0)
+                cdb = wp.cos(dk * xb0)
+                sdb = wp.sin(dk * xb0)
+                cdp = wp.cos(dk * ph0)
+                sdp = wp.sin(dk * ph0)
+                for f in range(nf):
+                    kk = k[f]
+                    xa = kk * xa0
+                    xb = kk * xb0
+                    s1 = float(1.0)
+                    s2 = float(1.0)
+                    cph = float(0.0)
+                    sph = float(0.0)
+                    if uni == 1:
+                        if wp.abs(xa) > 1.0e-6:
+                            s1 = sa / xa
+                        if wp.abs(xb) > 1.0e-6:
+                            s2 = sb / xb
+                        cph = cp
+                        sph = sp_
+                        t_ = ca * cda - sa * sda
+                        sa = sa * cda + ca * sda
+                        ca = t_
+                        t_ = cb * cdb - sb * sdb
+                        sb = sb * cdb + cb * sdb
+                        cb = t_
+                        t_ = cp * cdp - sp_ * sdp
+                        sp_ = sp_ * cdp + cp * sdp
+                        cp = t_
+                    else:
+                        if wp.abs(xa) > 1.0e-6:
+                            s1 = wp.sin(xa) / xa
+                        if wp.abs(xb) > 1.0e-6:
+                            s2 = wp.sin(xb) / xb
+                        cph = wp.cos(kk * ph0)
+                        sph = wp.sin(kk * ph0)
+                    amp = base * s1 * s2
+                    if kk < kth:
+                        amp = 0.0
+                    cr = amp * cph
+                    ci = amp * sph
+                    o = f * 8
+                    part[i, blk, o + 0] = part[i, blk, o + 0] + wp.float64(cHH * cr)
+                    part[i, blk, o + 1] = part[i, blk, o + 1] + wp.float64(cHH * ci)
+                    part[i, blk, o + 2] = part[i, blk, o + 2] + wp.float64(cHV * cr)
+                    part[i, blk, o + 3] = part[i, blk, o + 3] + wp.float64(cHV * ci)
+                    part[i, blk, o + 4] = part[i, blk, o + 4] + wp.float64(cVH * cr)
+                    part[i, blk, o + 5] = part[i, blk, o + 5] + wp.float64(cVH * ci)
+                    part[i, blk, o + 6] = part[i, blk, o + 6] + wp.float64(cVV * cr)
+                    part[i, blk, o + 7] = part[i, blk, o + 7] + wp.float64(cVV * ci)
+    nused[i, blk] = cnt
+
+
+@wp.kernel
 def _path_kernel(mesh: wp.uint64, MID: wp.array(dtype=wp.vec3), FN: wp.array(dtype=wp.vec3), FREG: wp.array(dtype=int),
                  PA: wp.array(dtype=int), PB: wp.array(dtype=int), PR: wp.array(dtype=int), PS: wp.array(dtype=float),
                  h: float, ok: wp.array(dtype=wp.int8)):
@@ -290,8 +439,12 @@ def _batch(batch: int, npair: int, nf: int, ns: int) -> int:
 
 
 class Edge2Engine:
-    def __init__(self, V: np.ndarray, T: np.ndarray, device: str = "cuda:0", batch: int = 256):
-        self.device, self.batch = device, batch
+    """fast = True (default, user 3 Dec 2026): direction-free pair factors computed once, the pairs failing the
+    direction-free tests dropped before the direction loop, frequency recurrence (_geom_kernel, _pair_fast_kernel);
+    fast = False: the former kernel (_pair_kernel), kept for the checks."""
+
+    def __init__(self, V: np.ndarray, T: np.ndarray, device: str = "cuda:0", batch: int = 256, fast: bool = True):
+        self.device, self.batch, self.fast = device, batch, fast
         self.points = wp.array(V.astype(np.float32), dtype=wp.vec3, device=device)
         self.indices = wp.array(T.astype(np.int32).ravel(), dtype=int, device=device)
         self.mesh = wp.Mesh(points=self.points, indices=self.indices)
@@ -328,8 +481,26 @@ class Edge2Engine:
                   inputs=[self.mesh.id, P["MID"], arr(FN, wp.vec3), arr(self.reg.astype(np.int32), int), pa, pb,
                           arr(PR, int), arr(PS, float), float(hstep), okp])
         self.n_pairs_on_face = int(okp.numpy().astype(int).sum())
-        nblk = (npair + PAIRS_PER_THREAD - 1) // PAIRS_PER_THREAD
-        batch = _batch(self.batch, npair, nf, ns)
+        nloop = npair                                    # pairs the direction loop goes through
+        if self.fast:
+            val = wp.zeros(npair, dtype=wp.int8, device=dev)
+            g4 = [wp.zeros(npair, dtype=float, device=dev) for _ in range(4)]
+            wp.launch(_geom_kernel, dim=npair, device=dev,
+                      inputs=[P["MID"], P["TT"], P["E1"], P["Y1"], P["LEN"], pa, pb, ga, gb, okp, float(rmin), val] + g4)
+            keep = np.flatnonzero(val.numpy())
+            self.n_pairs_valid = nloop = len(keep)
+            if nloop == 0:
+                return S, used, npair, 0.0
+            kp = wp.array(keep.astype(np.int32), dtype=int, device=dev)
+            gat = lambda x: wp.array(x.numpy()[keep], dtype=x.dtype, device=dev)
+            pa, pb, ga, gb = gat(pa), gat(pb), gat(ga), gat(gb)
+            BASE, XAR, XBR, RAB = (gat(x) for x in g4)
+            del val, g4, kp
+            dkk = np.diff(k)
+            uni = int(len(k) > 1 and np.allclose(dkk, dkk[0], rtol=1e-6, atol=0.0))
+            dk = float(dkk[0]) if len(k) > 1 else 0.0
+        nblk = (nloop + PAIRS_PER_THREAD - 1) // PAIRS_PER_THREAD
+        batch = _batch(self.batch, nloop, nf, ns)
         kd = wp.array(k.astype(np.float32), dtype=float, device=dev)
         n_chunks = (n + batch - 1) // batch
         t0 = time.perf_counter()
@@ -344,9 +515,14 @@ class Edge2Engine:
                               vis, phi])
             part = wp.zeros((m, nblk, nf * 8), dtype=wp.float64, device=dev)
             nu = wp.zeros((m, nblk), dtype=int, device=dev)
-            wp.launch(_pair_kernel, dim=(m, nblk), device=dev,
-                      inputs=[Ud, arr(Hs[sl], wp.vec3), arr(Vs[sl], wp.vec3), P["MID"], P["TT"], P["E1"], P["Y1"],
-                              P["LEN"], P["AL"], pa, pb, ga, gb, npair, vis, phi, kd, nf, float(rmin), okp, part, nu])
+            if self.fast:
+                wp.launch(_pair_fast_kernel, dim=(m, nblk), device=dev,
+                          inputs=[Ud, arr(Hs[sl], wp.vec3), arr(Vs[sl], wp.vec3), P["MID"], P["TT"], P["LEN"], P["AL"],
+                                  pa, pb, ga, gb, BASE, XAR, XBR, RAB, nloop, vis, phi, kd, nf, uni, dk, part, nu])
+            else:
+                wp.launch(_pair_kernel, dim=(m, nblk), device=dev,
+                          inputs=[Ud, arr(Hs[sl], wp.vec3), arr(Vs[sl], wp.vec3), P["MID"], P["TT"], P["E1"], P["Y1"],
+                                  P["LEN"], P["AL"], pa, pb, ga, gb, npair, vis, phi, kd, nf, float(rmin), okp, part, nu])
             p = part.numpy().sum(1).reshape(m, nf, 4, 2)
             S[sl] = (p[..., 0] + 1j * p[..., 1]).reshape(m, nf, 2, 2)
             used[sl] = nu.numpy().sum(1)

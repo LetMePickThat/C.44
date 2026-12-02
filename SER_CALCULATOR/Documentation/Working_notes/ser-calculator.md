@@ -354,3 +354,39 @@ LEGACY_BANDS (S 2.6-2.93 / 20, Ku 13.5-14.5 / 10). Reports S2 / S3 keep the rows
 run (ser/report.merge_kept); S3 report: new table RCS against frequency (mean of the power and median per frequency).
 S0 depends on the shortest wavelength (symmetry tolerance, refinement chord): meshes may be refined finer at 18 GHz.
 Every result out of date; full recomputation estimated 4.8 h (F-117A 3.9 h). Not run yet (ask first).
+
+2 Dec 2026 (night): OPTIMISATION CANDIDATES (code read only, nothing measured or changed; user: not tuned on one model)
+1. Double diffraction kernel (edge2_gpu._pair_kernel, ~95 % of S3 in Ku, pairs ~ f^2): per pair and frequency 5
+   transcendentals (2 sinc, cos, sin, sqrt) -> phase / sinc recurrence over the evenly spaced frequencies (as the SBR
+   kernel, uni); direction-independent pair geometry (r, Rab, oa / ob tests, hoa.hib) recomputed per direction ->
+   computed once, pairs with ok = 0 or failing the grazing test dropped before the direction loop.
+2. SBR: 34-69 % of the launched rays miss (rectangle over the projected box) -> tighter footprint per direction;
+   per-hit accumulation in float64 global memory (8 RMW per frequency) -> float32 partial sums (row sum in float64).
+3. Fine cones (39 % of the directions at 1 deg: 41025 of 106185) sized for the F-117A (24 m): for the satellites
+   (1.3-1.9 m) the lobe lambda / L is 2.9-4.5 deg in S -> fine zones by band and model size (needs a grid per band).
+4. Ray density S 20 / lambda now at 4 GHz (3.75 mm, finer than the validated 5.1 mm of the old S): 15 / lambda gives
+   5.0 mm -> S rays / 1.8.
+5. Overheads: savez_compressed of ~600 MB raw per stage (zlib, one thread, 52 %); images and CPU phases could overlap
+   the GPU computation of the next model in run_all.
+
+Optimisation 1 applied 3 Dec 2026 (ser/edge2_gpu.py, Edge2Engine(fast=True), the former kernel with fast=False):
+direction-free pair geometry once, valid pairs compacted host-side, transition test as k < kth, sin / cos recurrence
+over uniform frequencies. Checked against the former kernel (CYL_D25_L100, FR, US_B, F-117A; S and Ku; 3000
+directions): the same pairs used per direction, max |dS| / max |S| <= 5.4e-3, dB gap median ~1e-5 (worst 0.32 dB,
+cylinder Ku, cells within 30 dB of the max); speed only x0.9-x1.6 (F-117A Ku x1.1): the kernel is not the bottleneck.
+F-117A S after the 2-18 GHz switch (26 min) against the backup: medians within 0.1 dB, maxima within 0.02 dB, cell
+gaps 1.3-3 dB from the frequency offsets of the two grids (3 and 13 MHz; lobing period c / 2D ~ 7.5 MHz).
+
+Review Revue_SER_F-117A_S3.md (3 Dec 2026), answers:
+- 2.a third cut: data right (0 deg = +X, 90 deg = +Y); the titles now state 0 and 90 deg of each plane (s1_cuts).
+- 2.d broadside peak (az 90 / 270, el 0; HH +7.4 dBsm S, +13.4 Ku): a real corner of the shape, third bounce
+  Fuselage > Tail > Fuselage (aft top of the fuselage 19 deg, canted tails 45-50 deg), near grazing where ram_generic
+  attenuates only 2-4 dB TE per bounce; the internal boxes (bomb bay, gear) are hidden (0.12 m2 of 30 m2 seen).
+- 3 (PEC assumed): wrong, ram_generic on 99.4 % of the area. 2.e common radial scale: refused, one scale per image (user).
+- 2.b / 2.c: fine sweep (S 0.05 deg, Ku 0.01 deg; user) on the edge normals and the top / bottom speculars.
+- 4.4: s3_checks.py item 2, diamond PEC plate (sweep 67.5 deg, sides s3_mom_plates, now C 0.2 / X 0.15 m too: the
+  checks stopped at C since the 2-18 GHz switch), HH gap <= 2 dB in the edge-normal lobes (user), elsewhere documented.
+- Fine sweep result (F-117A, 310 s, scratch script): the 1 deg grid misses the narrow peaks. Leading-edge normals
+  (az 67.3 / 292.7): HH +10 dBsm S, +8 Ku, the whole-degree points 12-16 dB lower; trailing edges small (peaks at
+  109.5 / 115 deg, not at 112.5: other sweep). Bottom specular Ku 55.1 dBsm at el -91.2 vs 37.9 on the 1 deg points
+  (-17 dB); S +4 dB; top +0 / +1.6 dB. Remedy to decide: fine zones around the facet and edge normals (optimisation 3).
