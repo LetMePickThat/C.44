@@ -13,11 +13,11 @@ from ser import __version__
 
 
 def file_sha(path: str) -> str:
-    h = hashlib.sha256()
+    """sha256 of a text file (the model OBJ) with CRLF read as LF: git (core.autocrlf) checks the same OBJ out as CRLF
+    on one PC and LF on another, and the hash must not depend on the PC (2 Dec 2026)."""
     with open(path, "rb") as fh:
-        for blk in iter(lambda: fh.read(1 << 20), b""):
-            h.update(blk)
-    return h.hexdigest()
+        data = fh.read()
+    return hashlib.sha256(data.replace(b"\r\n", b"\n")).hexdigest()
 
 
 # parameters that never change a computed result: checks, display, speed-only settings
