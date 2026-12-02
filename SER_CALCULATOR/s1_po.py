@@ -59,11 +59,16 @@ def prepare(P, name: str):
     if tri_mat is not None and syms:
         cen = Vc[T].mean(1)
         a_ = 0.5 * np.linalg.norm(np.cross(Vc[T[:, 1]] - Vc[T[:, 0]], Vc[T[:, 2]] - Vc[T[:, 0]]), axis=1)
-        from scipy.spatial import cKDTree
-        tree = cKDTree(cen)
+        # the image of every triangle's centre is matched to the triangle of the surface closest to it (exact; the
+        # nearest triangle centre or a sampled surface misread the material borders: user, 2 Dec 2026, FR's symmetric
+        # assignment read 0.4-0.8 % asymmetric, 0.03 % exactly)
+        import open3d as o3d
+        sc = o3d.t.geometry.RaycastingScene()
+        sc.add_triangles(o3d.core.Tensor(Vc.astype(np.float32)), o3d.core.Tensor(T.astype(np.uint32)))
         keep_s = []
         for s_ in syms:
-            _, j_ = tree.query(cen @ M.symmetry_obj(s_, B).T)
+            q_ = sc.compute_closest_points(o3d.core.Tensor((cen @ M.symmetry_obj(s_, B).T).astype(np.float32)))
+            j_ = q_["primitive_ids"].numpy().astype(np.int64)
             bad = float(a_[tri_mat[j_] != tri_mat].sum() / a_.sum())
             if bad <= 1e-3 or (forced and s_ == MIRROR_X):
                 keep_s.append(s_)

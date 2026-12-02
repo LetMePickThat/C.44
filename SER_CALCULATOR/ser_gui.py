@@ -511,7 +511,9 @@ class Main(QMainWindow):
             QMessageBox.information(self, "Materials", "Select one model first.")
             return
         from ser_materials_editor import MaterialsEditor
-        MaterialsEditor(self, sel[0]).exec_()
+        ed = MaterialsEditor(self, sel[0])
+        ed.exec_()
+        ed.deleteLater()                             # destroyed now, its 3D view already released (done)
         self.preview.key = None                       # redraw the preview with the new materials
         self.refresh()
 
@@ -748,7 +750,33 @@ class Main(QMainWindow):
         e.accept()
 
 
+ERROR_LOG = os.path.join(HERE, "out", "gui_errors.log")
+
+
+def install_error_hook():
+    """An unexpected Python error in the window no longer ends the application (PyQt5 aborts on an uncaught
+    exception when sys.excepthook is the default one; user, 2 Dec 2026: closing the Materials editor crashed it, Qt5Core
+    0xc0000409, no trace since the window runs without a console): the traceback goes to out/gui_errors.log and a
+    message box names it."""
+    import traceback
+
+    def hook(t, v, tb):
+        txt = "".join(traceback.format_exception(t, v, tb))
+        try:
+            os.makedirs(os.path.dirname(ERROR_LOG), exist_ok=True)
+            with open(ERROR_LOG, "a", encoding="utf-8") as fh:
+                fh.write(f"--- {time.strftime('%Y-%m-%d %H:%M:%S')}\n{txt}\n")
+        except OSError:
+            pass
+        try:
+            QMessageBox.warning(None, "RCS Calculator", f"Unexpected error (written to {ERROR_LOG}):\n\n{v}")
+        except Exception:
+            pass
+    sys.excepthook = hook
+
+
 def main():
+    install_error_hook()
     app = QApplication(sys.argv)
     app.setApplicationName("RCS Calculator")
     w = Main()

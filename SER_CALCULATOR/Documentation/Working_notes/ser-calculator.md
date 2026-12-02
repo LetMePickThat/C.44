@@ -199,3 +199,16 @@ weights = one run to 1e-16 (FR). The user then added ram_generic to FR (0.86 m2)
 (3.7 % of the area under the mirrors, 1.8 % under the 90 deg rotation), so FR loses its 5 symmetries (~104 000
 directions instead of 21 717, ~15-25 min); FR NOT recomputed at commit time; options offered: fix the assignment /
 a Symmetrise button in the editor, or compute as is.
+
+2 Dec 2026 (user; COMMITTED AND PUSHED with this note): materials editor: Ctrl + click adds / removes a face; Ctrl +
+drag rectangle (hardware selection of the visible cells): left to right = polygons entirely inside (window), right to
+left = every visible polygon touched (crossing), Ctrl + Shift removes; the rectangle selects polygons, not whole macro
+faces (a rectangle over FR's ribbed band had selected the whole body, one macro face at 30 deg). Symmetry test of the
+materials fixed: the image of each triangle centre matched to the closest triangle of the surface (Open3D
+compute_closest_points) instead of the nearest centre (FR read 0.4-0.8 % asymmetric, exact 0.013-0.028 %: its 5
+symmetries kept, 21 717 directions); threshold 0.1 % of the area (in the code). Closing the editor crashed the GUI
+(Qt5Core 0xc0000409 = uncaught Python exception in a Qt slot, no console): every close path goes through done()
+(save prompt, 3D view released once), the dialog deleted after use; ser_gui installs an error hook (out/gui_errors.log
++ message box, the window survives); not reproduced by script, the log will name the cause if it comes back. FR's
+current assignment (user): ram_generic 1.063 m2, aluminium 0.623, cfrp 0.358, ir_mirror 0.046, gfrp 0.0006; FR NOT
+recomputed (user: compute nothing). README rewritten (window, 3D view keys, directions, materials, planned work).
