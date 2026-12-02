@@ -183,11 +183,18 @@ class Main(QMainWindow):
         self.table.setHorizontalHeaderLabels(self.cols + [stage_name(s) for s, _ in STAGES] + ["Last computed"])
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
-        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
-        self.table.horizontalHeader().setStretchLastSection(True)
+        # columns sized to their contents, then resizable by hand with the handles between the headers (user, 2 Dec
+        # 2026): a column the user has set keeps its width at every refresh; double-click a handle to fit it again
+        hh = self.table.horizontalHeader()
+        hh.setSectionResizeMode(QHeaderView.Interactive)
+        hh.setStretchLastSection(True)
+        self._user_cols = set()
+        self._auto_sizing = False
+        hh.sectionResized.connect(self._on_col_resized)
+        hh.sectionHandleDoubleClicked.connect(self._user_cols.discard)
         self.table.verticalHeader().setVisible(False)
         self.table.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        self.table.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.table.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)   # columns widened past the box
         self.table.setSizeAdjustPolicy(QAbstractScrollArea.AdjustToContents)
         self.table.itemSelectionChanged.connect(self.on_select)
         self.table.itemChanged.connect(self.on_item_changed)
@@ -390,6 +397,7 @@ class Main(QMainWindow):
                     it.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
                 self.table.setItem(r, c, it)
         self.table.blockSignals(False)
+        self.fit_columns()
         cur = self.m_combo.currentText()
         self.m_combo.blockSignals(True)
         self.m_combo.clear()
@@ -408,11 +416,28 @@ class Main(QMainWindow):
         if hasattr(self, "preview"):
             self.update_preview()
 
+    def _on_col_resized(self, col, _old, _new):
+        if not self._auto_sizing:
+            self._user_cols.add(col)
+            QTimer.singleShot(0, self.fit_models)              # a horizontal scroll bar may have appeared
+
+    def fit_columns(self):
+        """Every column the user has not resized by hand at the width of its contents."""
+        self._auto_sizing = True
+        try:
+            for c in range(self.table.columnCount() - 1):             # the last one stretches
+                if c not in self._user_cols:
+                    self.table.resizeColumnToContents(c)
+        finally:
+            self._auto_sizing = False
+
     def fit_models(self):
         """Models box at the size of its table (every row shown, no scroll bar): this is its minimum, the handle below
         it can only make it taller."""
         t = self.table
         h = t.horizontalHeader().height() + sum(t.rowHeight(r) for r in range(t.rowCount())) + 2 * t.frameWidth()
+        if t.horizontalScrollBar().maximum() > 0:          # columns wider than the box: room for the scroll bar
+            h += t.horizontalScrollBar().sizeHint().height()
         t.setMinimumHeight(h)
         t.setMaximumHeight(16777215)
         need = self.models_box.sizeHint().height()

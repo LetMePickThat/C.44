@@ -1,6 +1,6 @@
 # S0 -- mesh summary
 
-2026-12-02 17:52, SER_CALCULATOR 0.7.0.
+2026-12-02 17:57, SER_CALCULATOR 0.7.0.
 
 | Model | Repaired file | Triangles | Extent (m) | Area (m²) | Components (closed) | Boundary edges | Edges > 2 faces | Orientation conflicts | Real openings | Cracks | Back-to-back pairs merged | Symmetries used |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
