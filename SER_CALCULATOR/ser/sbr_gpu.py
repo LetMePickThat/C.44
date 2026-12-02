@@ -16,7 +16,11 @@ square: facets are flat, reflection keeps the cross section). At hit n (n = 1 ..
     triangle's material and the PO currents of the total field; the same results for a perfect conductor.
 
 sigma_qp = 4 pi |S_qp|^2, S[..., i, j]: i = receive (0 H, 1 V), j = transmit. Phases and sincs in float32,
-accumulation in float64 (per thread over its row of rays, then over rows).
+accumulation in float64 (per thread over its row of rays, then over rows, on the GPU).
+Speed (2 Dec 2026, tools/bench_sbr.py, results within 1e-4 of the earlier kernels): table abscissa (acos) once per
+node and angle in the material kernels; evenly spaced frequencies: phases / sincs rotated from one frequency to the
+next in the perfect-conductor kernel; row sums on the GPU; work arrays with the row of rays last (coalesced memory
+access); branch test of the ray tree stopped at the first coefficient reaching BRANCH_MIN.
 """
 from __future__ import annotations
 
@@ -38,6 +42,7 @@ def _sbr_kernel(mesh: wp.uint64, U: wp.array(dtype=wp.vec3), HV: wp.array(dtype=
                 E1: wp.array(dtype=wp.vec3), E2: wp.array(dtype=wp.vec3), A0: wp.array(dtype=float),
                 B0: wp.array(dtype=float), NA: wp.array(dtype=int), NB: wp.array(dtype=int),
                 k: wp.array(dtype=float), nf: int, nbounce: int, d: float, R: float, eps: float,
+                uni: int, dk: float,
                 part: wp.array(dtype=wp.float64, ndim=3), nhit: wp.array(dtype=int, ndim=3)):
     i, row = wp.tid()
     if row >= NA[i]:
@@ -50,9 +55,9 @@ def _sbr_kernel(mesh: wp.uint64, U: wp.array(dtype=wp.vec3), HV: wp.array(dtype=
     base = R * u + (A0[i] + float(row) * d) * e1
     nslot = nbounce * nf * 8
     for s in range(nslot):
-        part[i, row, s] = wp.float64(0.0)
+        part[i, s, row] = wp.float64(0.0)
     for b in range(nbounce):
-        nhit[i, row, b] = 0
+        nhit[i, b, row] = 0
     for col in range(NB[i]):
         pos = base + (B0[i] + float(col) * d) * e2
         dirn = -u
@@ -80,7 +85,7 @@ def _sbr_kernel(mesh: wp.uint64, U: wp.array(dtype=wp.vec3), HV: wp.array(dtype=
                             if qv.result:
                                 vis = 0
                         if vis == 1:
-                            nhit[i, row, b] = nhit[i, row, b] + 1
+                            nhit[i, b, row] = nhit[i, b, row] + 1
                             w = u - dirn
                             wd = wp.dot(w, dirn)
                             c1 = wp.dot(w, f1) - wd * wp.dot(n, f1) / nd
@@ -95,28 +100,67 @@ def _sbr_kernel(mesh: wp.uint64, U: wp.array(dtype=wp.vec3), HV: wp.array(dtype=
                             aVH = area * (qdv * neh - wp.dot(vq, EH) * nd)
                             aVV = area * (qdv * nev - wp.dot(vq, EV) * nd)
                             ur = wp.dot(u, pos)
+                            # evenly spaced frequencies (uni = 1): sin / cos of the phase and of the two sinc arguments
+                            # at the first frequency, then rotated by the step dk (speed, 2 Dec 2026)
+                            a1 = 0.5 * d * c1
+                            a2 = 0.5 * d * c2
+                            pl = R - L + ur
+                            k0 = k[0]
+                            cp = wp.cos(k0 * pl)
+                            sp_ = wp.sin(k0 * pl)
+                            c1r = wp.cos(k0 * a1)
+                            s1r = wp.sin(k0 * a1)
+                            c2r = wp.cos(k0 * a2)
+                            s2r = wp.sin(k0 * a2)
+                            cdp = wp.cos(dk * pl)
+                            sdp = wp.sin(dk * pl)
+                            cd1 = wp.cos(dk * a1)
+                            sd1 = wp.sin(dk * a1)
+                            cd2 = wp.cos(dk * a2)
+                            sd2 = wp.sin(dk * a2)
                             for f in range(nf):
                                 kk = k[f]
                                 x1 = 0.5 * kk * d * c1
                                 x2 = 0.5 * kk * d * c2
                                 s1 = float(1.0)
                                 s2 = float(1.0)
-                                if wp.abs(x1) > 1.0e-6:
-                                    s1 = wp.sin(x1) / x1
-                                if wp.abs(x2) > 1.0e-6:
-                                    s2 = wp.sin(x2) / x2
-                                ph = kk * (R - L + ur)
-                                cr = s1 * s2 * wp.cos(ph)
-                                ci = s1 * s2 * wp.sin(ph)
+                                cph = float(0.0)
+                                sph = float(0.0)
+                                if uni == 1:
+                                    if wp.abs(x1) > 1.0e-6:
+                                        s1 = s1r / x1
+                                    if wp.abs(x2) > 1.0e-6:
+                                        s2 = s2r / x2
+                                    cph = cp
+                                    sph = sp_
+                                    t_ = cp * cdp - sp_ * sdp
+                                    sp_ = sp_ * cdp + cp * sdp
+                                    cp = t_
+                                    t_ = c1r * cd1 - s1r * sd1
+                                    s1r = s1r * cd1 + c1r * sd1
+                                    c1r = t_
+                                    t_ = c2r * cd2 - s2r * sd2
+                                    s2r = s2r * cd2 + c2r * sd2
+                                    c2r = t_
+                                else:
+                                    if wp.abs(x1) > 1.0e-6:
+                                        s1 = wp.sin(x1) / x1
+                                    if wp.abs(x2) > 1.0e-6:
+                                        s2 = wp.sin(x2) / x2
+                                    ph = kk * pl
+                                    cph = wp.cos(ph)
+                                    sph = wp.sin(ph)
+                                cr = s1 * s2 * cph
+                                ci = s1 * s2 * sph
                                 o = (b * nf + f) * 8
-                                part[i, row, o + 0] = part[i, row, o + 0] + wp.float64(aHH * cr)
-                                part[i, row, o + 1] = part[i, row, o + 1] + wp.float64(aHH * ci)
-                                part[i, row, o + 2] = part[i, row, o + 2] + wp.float64(aHV * cr)
-                                part[i, row, o + 3] = part[i, row, o + 3] + wp.float64(aHV * ci)
-                                part[i, row, o + 4] = part[i, row, o + 4] + wp.float64(aVH * cr)
-                                part[i, row, o + 5] = part[i, row, o + 5] + wp.float64(aVH * ci)
-                                part[i, row, o + 6] = part[i, row, o + 6] + wp.float64(aVV * cr)
-                                part[i, row, o + 7] = part[i, row, o + 7] + wp.float64(aVV * ci)
+                                part[i, o + 0, row] = part[i, o + 0, row] + wp.float64(aHH * cr)
+                                part[i, o + 1, row] = part[i, o + 1, row] + wp.float64(aHH * ci)
+                                part[i, o + 2, row] = part[i, o + 2, row] + wp.float64(aHV * cr)
+                                part[i, o + 3, row] = part[i, o + 3, row] + wp.float64(aHV * ci)
+                                part[i, o + 4, row] = part[i, o + 4, row] + wp.float64(aVH * cr)
+                                part[i, o + 5, row] = part[i, o + 5, row] + wp.float64(aVH * ci)
+                                part[i, o + 6, row] = part[i, o + 6, row] + wp.float64(aVV * cr)
+                                part[i, o + 7, row] = part[i, o + 7, row] + wp.float64(aVV * ci)
                         EH = 2.0 * wp.dot(n, EH) * n - EH
                         EV = 2.0 * wp.dot(n, EV) * n - EV
                         f1 = f1 - 2.0 * wp.dot(f1, n) * n
@@ -140,6 +184,19 @@ def _sbr_kernel(mesh: wp.uint64, U: wp.array(dtype=wp.vec3), HV: wp.array(dtype=
 @wp.func
 def _gamma(tab: wp.array(dtype=float), mat: int, f: int, nf: int, nang: int, step: float, cosi: float, c: int):
     th = wp.acos(wp.clamp(cosi, 0.0, 1.0)) / step
+    return _gamma_th(tab, mat, f, nf, nang, th, c)
+
+
+@wp.func
+def _th(cosi: float, step: float):
+    """Table abscissa of an incidence (angle from the normal / table step): computed once per node and angle, then
+    read for every coefficient and frequency (speed, 2 Dec 2026: the acos of every lookup was most of the work of
+    the material kernels; same arithmetic, same results)."""
+    return wp.acos(wp.clamp(cosi, 0.0, 1.0)) / step
+
+
+@wp.func
+def _gamma_th(tab: wp.array(dtype=float), mat: int, f: int, nf: int, nang: int, th: float, c: int):
     i0 = wp.min(int(th), nang - 2)
     w = th - float(i0)
     base = ((mat * nf + f) * nang + i0) * 8 + c
@@ -173,9 +230,9 @@ def _sbr_mat_kernel(mesh: wp.uint64, U: wp.array(dtype=wp.vec3), HV: wp.array(dt
     base = R * u + (A0[i] + float(row) * d) * e1
     nslot = nbounce * nf * 8
     for s in range(nslot):
-        part[i, row, s] = wp.float64(0.0)
+        part[i, s, row] = wp.float64(0.0)
     for b in range(nbounce):
-        nhit[i, row, b] = 0
+        nhit[i, b, row] = 0
     for col in range(NB[i]):
         # 1. the geometric path of the ray (as the PEC kernel)
         pos = base + (B0[i] + float(col) * d) * e2
@@ -203,16 +260,16 @@ def _sbr_mat_kernel(mesh: wp.uint64, U: wp.array(dtype=wp.vec3), HV: wp.array(dt
                             qv = wp.mesh_query_ray(mesh, pos + eps * n, u, 4.0 * R)
                             if qv.result:
                                 vis = 0
-                        sp[i, row, b] = pos
-                        sn[i, row, b] = n
-                        sd[i, row, b] = dirn
-                        sf1[i, row, b] = f1
-                        sf2[i, row, b] = f2
-                        sL[i, row, b] = L
-                        sm[i, row, b] = tri_mat[q.face]
-                        sv[i, row, b] = vis
+                        sp[i, b, row] = pos
+                        sn[i, b, row] = n
+                        sd[i, b, row] = dirn
+                        sf1[i, b, row] = f1
+                        sf2[i, b, row] = f2
+                        sL[i, b, row] = L
+                        sm[i, b, row] = tri_mat[q.face]
+                        sv[i, b, row] = vis
                         if vis == 1:
-                            nhit[i, row, b] = nhit[i, row, b] + 1
+                            nhit[i, b, row] = nhit[i, b, row] + 1
                         nh = nh + 1
                         f1 = f1 - 2.0 * wp.dot(f1, n) * n
                         f2 = f2 - 2.0 * wp.dot(f2, n) * n
@@ -227,23 +284,23 @@ def _sbr_mat_kernel(mesh: wp.uint64, U: wp.array(dtype=wp.vec3), HV: wp.array(dt
             vr = vq                                       # transmit V
             vi = wp.vec3(0.0, 0.0, 0.0)
             for b in range(nh):
-                pb = sp[i, row, b]
-                n = sn[i, row, b]
-                dn = sd[i, row, b]
+                pb = sp[i, b, row]
+                n = sn[i, b, row]
+                dn = sd[i, b, row]
                 nd = wp.dot(n, dn)
                 dr = dn - 2.0 * nd * n
-                mt = sm[i, row, b]
-                cosi = -nd
-                gter = _gamma(tab, mt, f, nf, nang, step, cosi, 0)
-                gtei = _gamma(tab, mt, f, nf, nang, step, cosi, 1)
-                gtmr = _gamma(tab, mt, f, nf, nang, step, cosi, 2)
-                gtmi = _gamma(tab, mt, f, nf, nang, step, cosi, 3)
+                mt = sm[i, b, row]
+                thb = _th(-nd, step)
+                gter = _gamma_th(tab, mt, f, nf, nang, thb, 0)
+                gtei = _gamma_th(tab, mt, f, nf, nang, thb, 1)
+                gtmr = _gamma_th(tab, mt, f, nf, nang, thb, 2)
+                gtmi = _gamma_th(tab, mt, f, nf, nang, thb, 3)
                 t = wp.cross(n, dn)
                 tl = wp.length(t)
                 if tl > 1.0e-6:
                     t = t / tl
                 else:
-                    t0 = sf1[i, row, b]
+                    t0 = sf1[i, b, row]
                     t = wp.normalize(t0 - wp.dot(t0, n) * n)
                 sv_ = wp.cross(n, t)
                 ndr = wp.dot(n, dr)
@@ -260,7 +317,7 @@ def _sbr_mat_kernel(mesh: wp.uint64, U: wp.array(dtype=wp.vec3), HV: wp.array(dt
                     rti = (gter * at[1] + gtei * at[0]) * t + (gtmr * as_[1] + gtmi * as_[0]) * sv_
                     rr = rtr - (wp.dot(rtr, dr) / ndr) * n
                     ri = rti - (wp.dot(rti, dr) / ndr) * n
-                    if sv[i, row, b] == 1:
+                    if sv[i, b, row] == 1:
                         # J = n x (dn x E + dr x Er), M = (E + Er) x n ; contribution (1/2) q . (J + M x u)
                         jr = wp.cross(n, wp.cross(dn, er) + wp.cross(dr, rr))
                         ji = wp.cross(n, wp.cross(dn, ei) + wp.cross(dr, ri))
@@ -271,8 +328,8 @@ def _sbr_mat_kernel(mesh: wp.uint64, U: wp.array(dtype=wp.vec3), HV: wp.array(dt
                         area = d * d / (-nd)
                         w = u - dn
                         wd = wp.dot(w, dn)
-                        c1 = wp.dot(w, sf1[i, row, b]) - wd * wp.dot(n, sf1[i, row, b]) / nd
-                        c2 = wp.dot(w, sf2[i, row, b]) - wd * wp.dot(n, sf2[i, row, b]) / nd
+                        c1 = wp.dot(w, sf1[i, b, row]) - wd * wp.dot(n, sf1[i, b, row]) / nd
+                        c2 = wp.dot(w, sf2[i, b, row]) - wd * wp.dot(n, sf2[i, b, row]) / nd
                         x1 = 0.5 * kk * d * c1
                         x2 = 0.5 * kk * d * c2
                         s1 = float(1.0)
@@ -281,7 +338,7 @@ def _sbr_mat_kernel(mesh: wp.uint64, U: wp.array(dtype=wp.vec3), HV: wp.array(dt
                             s1 = wp.sin(x1) / x1
                         if wp.abs(x2) > 1.0e-6:
                             s2 = wp.sin(x2) / x2
-                        ph = kk * (R - sL[i, row, b] + wp.dot(u, pb))
+                        ph = kk * (R - sL[i, b, row] + wp.dot(u, pb))
                         cr = 0.5 * area * s1 * s2 * wp.cos(ph)
                         ci = 0.5 * area * s1 * s2 * wp.sin(ph)
                         for qq in range(2):
@@ -291,8 +348,8 @@ def _sbr_mat_kernel(mesh: wp.uint64, U: wp.array(dtype=wp.vec3), HV: wp.array(dt
                             ar = wp.dot(qv_, gr)
                             ai = wp.dot(qv_, gi)
                             o = (b * nf + f) * 8 + (qq * 2 + p) * 2
-                            part[i, row, o + 0] = part[i, row, o + 0] + wp.float64(ar * cr - ai * ci)
-                            part[i, row, o + 1] = part[i, row, o + 1] + wp.float64(ar * ci + ai * cr)
+                            part[i, o + 0, row] = part[i, o + 0, row] + wp.float64(ar * cr - ai * ci)
+                            part[i, o + 1, row] = part[i, o + 1, row] + wp.float64(ar * ci + ai * cr)
                     if p == 0:
                         hr = rr
                         hi = ri
@@ -367,9 +424,9 @@ def _sbr_tree_kernel(mesh: wp.uint64, U: wp.array(dtype=wp.vec3), HV: wp.array(d
     base = R * u + (A0[i] + float(row) * d) * e1
     nslot = nbounce * nf * 8
     for s in range(nslot):
-        part[i, row, s] = wp.float64(0.0)
+        part[i, s, row] = wp.float64(0.0)
     for b in range(nbounce):
-        nhit[i, row, b] = 0
+        nhit[i, b, row] = 0
     for col in range(NB[i]):
         # 1. the tree of the ray: the first hit, then breadth first its reflected and transmitted children
         cnt = int(0)
@@ -380,47 +437,56 @@ def _sbr_tree_kernel(mesh: wp.uint64, U: wp.array(dtype=wp.vec3), HV: wp.array(d
             if wp.dot(n, -u) > 0.0:
                 n = -n
             if wp.dot(n, -u) < -1.0e-9:
-                sp[i, row, 0] = org - q.t * u
-                sn[i, row, 0] = n
-                sd[i, row, 0] = -u
-                sf1[i, row, 0] = e1
-                sf2[i, row, 0] = e2
-                sL[i, row, 0] = q.t
-                sm[i, row, 0] = tri_mat[q.face]
-                spar[i, row, 0] = -1
-                skind[i, row, 0] = 0
-                sdep[i, row, 0] = 0
+                sp[i, 0, row] = org - q.t * u
+                sn[i, 0, row] = n
+                sd[i, 0, row] = -u
+                sf1[i, 0, row] = e1
+                sf2[i, 0, row] = e2
+                sL[i, 0, row] = q.t
+                sm[i, 0, row] = tri_mat[q.face]
+                spar[i, 0, row] = -1
+                skind[i, 0, row] = 0
+                sdep[i, 0, row] = 0
                 cnt = 1
         j = int(0)
         while j < cnt:
-            dep = sdep[i, row, j]
+            dep = sdep[i, j, row]
             if dep + 1 < nbounce:
-                pj = sp[i, row, j]
-                nj = sn[i, row, j]
-                dj = sd[i, row, j]
-                mj = sm[i, row, j]
+                pj = sp[i, j, row]
+                nj = sn[i, j, row]
+                dj = sd[i, j, row]
+                mj = sm[i, j, row]
                 ndj = wp.dot(nj, dj)
-                rmax = float(0.0)
-                tmax = float(0.0)
+                # a branch is made when one of its coefficients reaches bmin at one frequency: the test stops at the
+                # first one found, the transmission is not tested on an opaque material (speed, same decisions)
+                thj = _th(-ndj, step)
+                rmk = int(0)
+                tmk = int(0)
                 for f in range(nf):
-                    for c in range(4):
-                        g_r = _gamma(tab, mj, f, nf, nang, step, -ndj, 2 * c)
-                        g_i = _gamma(tab, mj, f, nf, nang, step, -ndj, 2 * c + 1)
-                        a = wp.sqrt(g_r * g_r + g_i * g_i)
-                        if c < 2:
-                            rmax = wp.max(rmax, a)
-                        else:
-                            tmax = wp.max(tmax, a)
+                    for c in range(2):
+                        if rmk == 0:
+                            g_r = _gamma_th(tab, mj, f, nf, nang, thj, 2 * c)
+                            g_i = _gamma_th(tab, mj, f, nf, nang, thj, 2 * c + 1)
+                            if wp.sqrt(g_r * g_r + g_i * g_i) >= bmin:
+                                rmk = 1
+                if transp[mj] == 1:
+                    for f in range(nf):
+                        for c in range(2, 4):
+                            if tmk == 0:
+                                g_r = _gamma_th(tab, mj, f, nf, nang, thj, 2 * c)
+                                g_i = _gamma_th(tab, mj, f, nf, nang, thj, 2 * c + 1)
+                                if wp.sqrt(g_r * g_r + g_i * g_i) >= bmin:
+                                    tmk = 1
                 for br in range(2):
                     make = int(0)
-                    if br == 0 and rmax >= bmin:
+                    if br == 0 and rmk == 1:
                         make = 1
-                    if br == 1 and transp[mj] == 1 and tmax >= bmin:
+                    if br == 1 and tmk == 1:
                         make = 1
                     if make == 1 and cnt < nn:
                         dn = dj
-                        g1 = sf1[i, row, j]
-                        g2 = sf2[i, row, j]
+                        g1 = sf1[i, j, row]
+                        g2 = sf2[i, j, row]
                         st = pj - eps * nj
                         if br == 0:
                             dn = dj - 2.0 * ndj * nj
@@ -433,29 +499,29 @@ def _sbr_tree_kernel(mesh: wp.uint64, U: wp.array(dtype=wp.vec3), HV: wp.array(d
                             if wp.dot(nc, dn) > 0.0:
                                 nc = -nc
                             if wp.dot(nc, dn) < -1.0e-9:
-                                sp[i, row, cnt] = st + qc.t * dn
-                                sn[i, row, cnt] = nc
-                                sd[i, row, cnt] = dn
-                                sf1[i, row, cnt] = g1
-                                sf2[i, row, cnt] = g2
-                                sL[i, row, cnt] = sL[i, row, j] + qc.t
-                                sm[i, row, cnt] = tri_mat[qc.face]
-                                spar[i, row, cnt] = j
-                                skind[i, row, cnt] = br
-                                sdep[i, row, cnt] = dep + 1
+                                sp[i, cnt, row] = st + qc.t * dn
+                                sn[i, cnt, row] = nc
+                                sd[i, cnt, row] = dn
+                                sf1[i, cnt, row] = g1
+                                sf2[i, cnt, row] = g2
+                                sL[i, cnt, row] = sL[i, j, row] + qc.t
+                                sm[i, cnt, row] = tri_mat[qc.face]
+                                spar[i, cnt, row] = j
+                                skind[i, cnt, row] = br
+                                sdep[i, cnt, row] = dep + 1
                                 cnt = cnt + 1
             j = j + 1
         # 2. the way back of every node: clear, through at most maxc transparent surfaces, or blocked
         for jj in range(cnt):
-            svis[i, row, jj] = 1
-            cm0[i, row, jj] = -1
-            cm1[i, row, jj] = -1
-            if sdep[i, row, jj] > 0 and transp[sm[i, row, jj]] == 1 and wp.dot(sn[i, row, jj], u) <= 0.0:
-                svis[i, row, jj] = 0                      # a transparent facet with the radar on its unlit side would
+            svis[i, jj, row] = 1
+            cm0[i, jj, row] = -1
+            cm1[i, jj, row] = -1
+            if sdep[i, jj, row] > 0 and transp[sm[i, jj, row]] == 1 and wp.dot(sn[i, jj, row], u) <= 0.0:
+                svis[i, jj, row] = 0                      # a transparent facet with the radar on its unlit side would
                                                           # radiate forward through itself (an opaque one blocks its own
                                                           # return ray, as in the perfect-conductor kernel)
-            if sdep[i, row, jj] > 0 and svis[i, row, jj] == 1:
-                cur = sp[i, row, jj] + eps * sn[i, row, jj]
+            if sdep[i, jj, row] > 0 and svis[i, jj, row] == 1:
+                cur = sp[i, jj, row] + eps * sn[i, jj, row]
                 ncr = int(0)
                 go = int(1)
                 for kk in range(maxc + 1):
@@ -465,70 +531,72 @@ def _sbr_tree_kernel(mesh: wp.uint64, U: wp.array(dtype=wp.vec3), HV: wp.array(d
                             mv = tri_mat[qv.face]
                             if transp[mv] == 1 and ncr < maxc:
                                 if ncr == 0:
-                                    cn0[i, row, jj] = qv.normal
-                                    cm0[i, row, jj] = mv
+                                    cn0[i, jj, row] = qv.normal
+                                    cm0[i, jj, row] = mv
                                 else:
-                                    cn1[i, row, jj] = qv.normal
-                                    cm1[i, row, jj] = mv
+                                    cn1[i, jj, row] = qv.normal
+                                    cm1[i, jj, row] = mv
                                 ncr = ncr + 1
                                 cur = cur + (qv.t + eps) * u
                             else:
-                                svis[i, row, jj] = 0
+                                svis[i, jj, row] = 0
                                 go = 0
                         else:
                             go = 0
-            if svis[i, row, jj] == 1:
-                nhit[i, row, sdep[i, row, jj]] = nhit[i, row, sdep[i, row, jj]] + 1
+            if svis[i, jj, row] == 1:
+                nhit[i, sdep[i, jj, row], row] = nhit[i, sdep[i, jj, row], row] + 1
         # 3. the fields, frequency by frequency: arriving field of every node from its parent, then its contribution
         for f in range(nf):
             kk_ = k[f]
             for jj in range(cnt):
-                pa = spar[i, row, jj]
+                pa = spar[i, jj, row]
                 if pa < 0:
-                    fhr[i, row, jj] = hq
-                    fhi[i, row, jj] = wp.vec3(0.0, 0.0, 0.0)
-                    fvr[i, row, jj] = vq
-                    fvi[i, row, jj] = wp.vec3(0.0, 0.0, 0.0)
+                    fhr[i, jj, row] = hq
+                    fhi[i, jj, row] = wp.vec3(0.0, 0.0, 0.0)
+                    fvr[i, jj, row] = vq
+                    fvi[i, jj, row] = wp.vec3(0.0, 0.0, 0.0)
                 else:
-                    np_ = sn[i, row, pa]
-                    dp = sd[i, row, pa]
-                    mp = sm[i, row, pa]
+                    np_ = sn[i, pa, row]
+                    dp = sd[i, pa, row]
+                    mp = sm[i, pa, row]
                     cp = -wp.dot(np_, dp)
-                    kd_ = skind[i, row, jj]
+                    kd_ = skind[i, jj, row]
                     o = 4 * kd_                                   # r (0) or t (4) coefficients
-                    ar = _gamma(tab, mp, f, nf, nang, step, cp, o + 0)
-                    ai = _gamma(tab, mp, f, nf, nang, step, cp, o + 1)
-                    br_ = _gamma(tab, mp, f, nf, nang, step, cp, o + 2)
-                    bi = _gamma(tab, mp, f, nf, nang, step, cp, o + 3)
-                    dout = sd[i, row, jj]
+                    thp = _th(cp, step)
+                    ar = _gamma_th(tab, mp, f, nf, nang, thp, o + 0)
+                    ai = _gamma_th(tab, mp, f, nf, nang, thp, o + 1)
+                    br_ = _gamma_th(tab, mp, f, nf, nang, thp, o + 2)
+                    bi = _gamma_th(tab, mp, f, nf, nang, thp, o + 3)
+                    dout = sd[i, jj, row]
                     tp = _tperp(np_, dp)
-                    hr0 = fhr[i, row, pa]
-                    hi0 = fhi[i, row, pa]
-                    vr0 = fvr[i, row, pa]
-                    vi0 = fvi[i, row, pa]
-                    fhr[i, row, jj] = _apply(hr0, hi0, np_, dout, tp, ar, ai, br_, bi, 0)
-                    fhi[i, row, jj] = _apply(hr0, hi0, np_, dout, tp, ar, ai, br_, bi, 1)
-                    fvr[i, row, jj] = _apply(vr0, vi0, np_, dout, tp, ar, ai, br_, bi, 0)
-                    fvi[i, row, jj] = _apply(vr0, vi0, np_, dout, tp, ar, ai, br_, bi, 1)
-                if svis[i, row, jj] == 1:
-                    n = sn[i, row, jj]
-                    dn = sd[i, row, jj]
+                    hr0 = fhr[i, pa, row]
+                    hi0 = fhi[i, pa, row]
+                    vr0 = fvr[i, pa, row]
+                    vi0 = fvi[i, pa, row]
+                    fhr[i, jj, row] = _apply(hr0, hi0, np_, dout, tp, ar, ai, br_, bi, 0)
+                    fhi[i, jj, row] = _apply(hr0, hi0, np_, dout, tp, ar, ai, br_, bi, 1)
+                    fvr[i, jj, row] = _apply(vr0, vi0, np_, dout, tp, ar, ai, br_, bi, 0)
+                    fvi[i, jj, row] = _apply(vr0, vi0, np_, dout, tp, ar, ai, br_, bi, 1)
+                if svis[i, jj, row] == 1:
+                    n = sn[i, jj, row]
+                    dn = sd[i, jj, row]
                     nd = wp.dot(n, dn)
                     dr = dn - 2.0 * nd * n
-                    mt = sm[i, row, jj]
-                    gter = _gamma(tab, mt, f, nf, nang, step, -nd, 0)
-                    gtei = _gamma(tab, mt, f, nf, nang, step, -nd, 1)
-                    gtmr = _gamma(tab, mt, f, nf, nang, step, -nd, 2)
-                    gtmi = _gamma(tab, mt, f, nf, nang, step, -nd, 3)
+                    mt = sm[i, jj, row]
+                    thn = _th(-nd, step)
+                    gter = _gamma_th(tab, mt, f, nf, nang, thn, 0)
+                    gtei = _gamma_th(tab, mt, f, nf, nang, thn, 1)
+                    gtmr = _gamma_th(tab, mt, f, nf, nang, thn, 2)
+                    gtmi = _gamma_th(tab, mt, f, nf, nang, thn, 3)
                     t = _tperp(n, dn)
                     if wp.length(wp.cross(n, dn)) <= 1.0e-6:
-                        t0 = sf1[i, row, jj]
+                        t0 = sf1[i, jj, row]
                         t = wp.normalize(t0 - wp.dot(t0, n) * n)
                     area = d * d / (-nd)
                     w = u - dn
                     wd = wp.dot(w, dn)
-                    c1 = wp.dot(w, sf1[i, row, jj]) - wd * wp.dot(n, sf1[i, row, jj]) / nd
-                    c2 = wp.dot(w, sf2[i, row, jj]) - wd * wp.dot(n, sf2[i, row, jj]) / nd
+                    c1 = wp.dot(w, sf1[i, jj, row]) - wd * wp.dot(n, sf1[i, jj, row]) / nd
+                    c2 = wp.dot(w, sf2[i, jj, row]) - wd * wp.dot(n, sf2[i, jj, row]) / nd
                     x1 = 0.5 * kk_ * d * c1
                     x2 = 0.5 * kk_ * d * c2
                     s1 = float(1.0)
@@ -537,16 +605,16 @@ def _sbr_tree_kernel(mesh: wp.uint64, U: wp.array(dtype=wp.vec3), HV: wp.array(d
                         s1 = wp.sin(x1) / x1
                     if wp.abs(x2) > 1.0e-6:
                         s2 = wp.sin(x2) / x2
-                    ph = kk_ * (R - sL[i, row, jj] + wp.dot(u, sp[i, row, jj]))
+                    ph = kk_ * (R - sL[i, jj, row] + wp.dot(u, sp[i, jj, row]))
                     cr = 0.5 * area * s1 * s2 * wp.cos(ph)
                     ci = 0.5 * area * s1 * s2 * wp.sin(ph)
-                    b = sdep[i, row, jj]
+                    b = sdep[i, jj, row]
                     for p in range(2):
-                        er = fhr[i, row, jj]
-                        ei = fhi[i, row, jj]
+                        er = fhr[i, jj, row]
+                        ei = fhi[i, jj, row]
                         if p == 1:
-                            er = fvr[i, row, jj]
-                            ei = fvi[i, row, jj]
+                            er = fvr[i, jj, row]
+                            ei = fvi[i, jj, row]
                         rr = _apply(er, ei, n, dr, t, gter, gtei, gtmr, gtmi, 0)
                         ri = _apply(er, ei, n, dr, t, gter, gtei, gtmr, gtmi, 1)
                         jr = wp.cross(n, wp.cross(dn, er) + wp.cross(dr, rr))
@@ -555,17 +623,17 @@ def _sbr_tree_kernel(mesh: wp.uint64, U: wp.array(dtype=wp.vec3), HV: wp.array(d
                         gi = ji + wp.cross(wp.cross(ei + ri, n), u)
                         # the way back through the transparent surfaces crossed
                         for cc in range(2):
-                            mc = cm0[i, row, jj]
-                            ncv = cn0[i, row, jj]
+                            mc = cm0[i, jj, row]
+                            ncv = cn0[i, jj, row]
                             if cc == 1:
-                                mc = cm1[i, row, jj]
-                                ncv = cn1[i, row, jj]
+                                mc = cm1[i, jj, row]
+                                ncv = cn1[i, jj, row]
                             if mc >= 0:
-                                cs = wp.abs(wp.dot(ncv, u))
-                                tr = _gamma(tab, mc, f, nf, nang, step, cs, 4)
-                                ti = _gamma(tab, mc, f, nf, nang, step, cs, 5)
-                                mr = _gamma(tab, mc, f, nf, nang, step, cs, 6)
-                                mi = _gamma(tab, mc, f, nf, nang, step, cs, 7)
+                                thc = _th(wp.abs(wp.dot(ncv, u)), step)
+                                tr = _gamma_th(tab, mc, f, nf, nang, thc, 4)
+                                ti = _gamma_th(tab, mc, f, nf, nang, thc, 5)
+                                mr = _gamma_th(tab, mc, f, nf, nang, thc, 6)
+                                mi = _gamma_th(tab, mc, f, nf, nang, thc, 7)
                                 tc = _tperp(ncv, u)
                                 g0r = gr
                                 g0i = gi
@@ -578,8 +646,19 @@ def _sbr_tree_kernel(mesh: wp.uint64, U: wp.array(dtype=wp.vec3), HV: wp.array(d
                             a_r = wp.dot(qv_, gr)
                             a_i = wp.dot(qv_, gi)
                             oo = (b * nf + f) * 8 + (qq * 2 + p) * 2
-                            part[i, row, oo + 0] = part[i, row, oo + 0] + wp.float64(a_r * cr - a_i * ci)
-                            part[i, row, oo + 1] = part[i, row, oo + 1] + wp.float64(a_r * ci + a_i * cr)
+                            part[i, oo + 0, row] = part[i, oo + 0, row] + wp.float64(a_r * cr - a_i * ci)
+                            part[i, oo + 1, row] = part[i, oo + 1, row] + wp.float64(a_r * ci + a_i * cr)
+
+
+@wp.kernel
+def _row_sum(part: wp.array(dtype=wp.float64, ndim=3), out: wp.array(dtype=wp.float64, ndim=2)):
+    """Sum over the rows of rays of the partial sums (speed, 2 Dec 2026: the whole array, up to ~0.7 GB per chunk,
+    was copied to the host and summed by numpy)."""
+    i, s = wp.tid()
+    acc = wp.float64(0.0)
+    for r in range(part.shape[2]):
+        acc = acc + part[i, s, r]
+    out[i, s] = acc
 
 
 def _frame(u: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
@@ -635,6 +714,8 @@ class SbrEngine:
         S = np.zeros((n, n_bounce, nf, 2, 2), np.complex128)
         hits = np.zeros((n, n_bounce), np.int64)
         kd = wp.array(k.astype(np.float32), dtype=float, device=self.device)
+        dk = float(k[1] - k[0]) if nf > 1 else 0.0          # exact step (float64): its rounding made a 1.8e-4 gap
+        uni = int(nf > 1 and np.abs(k - (k[0] + dk * np.arange(nf))).max() <= 1e-9 * k[0])
         if mat:
             from ser.materials import ANGLE_STEP_DEG
             tb = np.asarray(self.mat_table(freqs), np.float32)
@@ -647,8 +728,9 @@ class SbrEngine:
             sl = slice(i0, min(n, i0 + batch))
             m = sl.stop - sl.start
             max_na = int(NA[sl].max())
-            part = wp.zeros((m, max_na, nslot), dtype=wp.float64, device=self.device)
-            nh = wp.zeros((m, max_na, n_bounce), dtype=int, device=self.device)
+            # the row of rays (thread index) last: neighbouring threads write neighbouring addresses (speed, 2 Dec 2026)
+            part = wp.zeros((m, nslot, max_na), dtype=wp.float64, device=self.device)
+            nh = wp.zeros((m, n_bounce, max_na), dtype=int, device=self.device)
             f32 = lambda x: x.astype(np.float32)
             common = [self.mesh.id, arr(f32(U[sl]), wp.vec3), arr(f32(Hs[sl]), wp.vec3), arr(f32(Vs[sl]), wp.vec3),
                       arr(f32(E1[sl]), wp.vec3), arr(f32(E2[sl]), wp.vec3), arr(f32(A0[sl]), float),
@@ -656,7 +738,7 @@ class SbrEngine:
                       float(d), float(self.R), float(self.eps)]
             if self.tree:
                 from ser.materials import BRANCH_MIN, MAX_CROSSINGS
-                shp = (m, max_na, nn)
+                shp = (m, nn, max_na)                         # row of rays last (coalesced)
                 v3 = lambda: wp.zeros(shp, dtype=wp.vec3, device=self.device)
                 it = lambda: wp.zeros(shp, dtype=int, device=self.device)
                 sc = [v3(), v3(), v3(), v3(), v3(), wp.zeros(shp, dtype=float, device=self.device),
@@ -665,17 +747,19 @@ class SbrEngine:
                           inputs=common + [self.tri_mat_d, tab_d, nang, float(np.radians(ANGLE_STEP_DEG)), self.transp_d,
                                            float(BRANCH_MIN), int(MAX_CROSSINGS), int(nn)] + sc + [part, nh])
             elif mat:
-                shp = (m, max_na, n_bounce)
+                shp = (m, n_bounce, max_na)
                 sc = [wp.zeros(shp, dtype=wp.vec3, device=self.device) for _ in range(5)] +                      [wp.zeros(shp, dtype=float, device=self.device), wp.zeros(shp, dtype=int, device=self.device),
                       wp.zeros(shp, dtype=int, device=self.device)]
                 wp.launch(_sbr_mat_kernel, dim=(m, max_na), device=self.device,
                           inputs=common + [self.tri_mat_d, tab_d, nang, float(np.radians(ANGLE_STEP_DEG))] + sc + [part, nh])
             else:
-                wp.launch(_sbr_kernel, dim=(m, max_na), device=self.device, inputs=common + [part, nh])
-            p = part.numpy().sum(1).reshape(m, n_bounce, nf, 4, 2)
+                wp.launch(_sbr_kernel, dim=(m, max_na), device=self.device, inputs=common + [uni, dk, part, nh])
+            red = wp.zeros((m, nslot), dtype=wp.float64, device=self.device)
+            wp.launch(_row_sum, dim=(m, nslot), device=self.device, inputs=[part, red])
+            p = red.numpy().reshape(m, n_bounce, nf, 4, 2)
             I = (p[..., 0] + 1j * p[..., 1]).reshape(m, n_bounce, nf, 2, 2)
             S[sl] = -(1j * k[None, None, :, None, None] / (2 * np.pi)) * I
-            hits[sl] = nh.numpy().sum(1)
+            hits[sl] = nh.numpy().sum(2)
             if on_chunk:
                 on_chunk(j + 1, n_chunks)
         return S, NA.astype(np.int64) * NB, hits, time.perf_counter() - t0

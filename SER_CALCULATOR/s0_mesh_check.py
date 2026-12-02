@@ -178,7 +178,7 @@ def run_model(P, name: str, pr: Progress, out_dir: str) -> dict:
            f"area ({rst['moved_m2']:.4g} m²); largest vertex displacement {1e3 * rst['max_dev_m']:.1f} mm."
            + (f" **WARNING: more than {100 * float(P.get('mesh.refine_warn_area_frac')):g} % of the area moved: the model "
               "is probably faceted (folds of less than physics.sharp_edge_deg that are true edges, rounded by the "
-              "refinement); put it in models.refine_off (Refine curves box of the GUI table).**" if rst["warn"] else "")
+              "refinement); put it in models.refine_off (tick Faceted object (no auto-smoothing) in the GUI table).**" if rst["warn"] else "")
            if rst else ("Not refined: the model is in models.refine_off (faceted shape, folds kept sharp)." if no_refine
                         else "Not refined (mesh.refine_curved = false).")),
           "", "## Topology (after welding, cleaning, orientation and refinement)", "",

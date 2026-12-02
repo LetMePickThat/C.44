@@ -1,8 +1,8 @@
-# FR_S0_repaired.obj -- repaired by SER_CALCULATOR 0.7.0 step S0, 2026-12-02 10:51
+# FR_S0_repaired.obj -- repaired by SER_CALCULATOR 0.7.0 step S0, 2026-12-02 19:46
 # source: FR.obj (unchanged); ship frame, nose +Z, 1 unit = 1 m
 # triangulated, welded at 1e-05 m, collapsed / degenerate / duplicate triangles removed,
 # back-to-back pairs merged into one two-sided triangle (0), winding consistent and outward per component
-# 126858 vertices, 249734 triangles; two-sided flags and symmetries in out/S0/FR_mesh.npz
+# 126858 vertices, 249734 triangles; two-sided flags and symmetries in out/FR/S0/FR_mesh.npz
 v 0.111227 0 0.657117
 v 0.114841 0 0.556568
 v 0.10909 -0.021699 0.657117

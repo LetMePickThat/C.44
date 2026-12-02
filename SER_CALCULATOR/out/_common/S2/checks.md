@@ -1,6 +1,6 @@
 # S2 checks -- SBR engine against closed forms
 
-SER_CALCULATOR 0.6.0; 2026-11-30 22:35; seen from the nose (u = +Y OBJ, H = +Z, V = +X); up to 3 bounces; tolerance 1.0 dB on the expected polarisations; the others are given relative to the expected one.
+SER_CALCULATOR 0.7.0; 2026-12-02 19:18; seen from the nose (u = +Z OBJ, H = +X, V = +Y); up to 3 bounces; tolerance 1.0 dB on the expected polarisations; the others are given relative to the expected one.
 
 | Case | Band | f (GHz) | Closed form (dBsm) | Expected pols (dBsm) | Gap (dB) | Other pols, rel. (dB) | Within |
 |---|---|---|---|---|---|---|---|
@@ -26,50 +26,50 @@ SER_CALCULATOR 0.6.0; 2026-11-30 22:35; seen from the nose (u = +Y OBJ, H = +Z, 
 | dihedral 0.3 x 0.3 m, fold along V | Ku | 14.300 | 26.66 | HH 26.81, VV 26.68 | 0.15 | HV -327 | yes |
 | dihedral 0.3 x 0.3 m, fold along V | Ku | 14.400 | 26.72 | HH 26.82, VV 26.79 | 0.11 | HV -327 | yes |
 | dihedral 0.3 x 0.3 m, fold along V | Ku | 14.500 | 26.78 | HH 26.83, VV 26.91 | 0.13 | HV -327 | yes |
-| dihedral rolled 45 deg | S | 2.600 | 11.85 | HV 11.84, VH 11.84 | 0.01 | HH -23, VV -23 | yes |
-| dihedral rolled 45 deg | S | 2.633 | 11.96 | HV 11.95, VH 11.95 | 0.01 | HH -24, VV -24 | yes |
-| dihedral rolled 45 deg | S | 2.666 | 12.07 | HV 12.05, VH 12.05 | 0.01 | HH -25, VV -25 | yes |
-| dihedral rolled 45 deg | S | 2.699 | 12.17 | HV 12.16, VH 12.16 | 0.01 | HH -27, VV -27 | yes |
-| dihedral rolled 45 deg | S | 2.732 | 12.28 | HV 12.27, VH 12.27 | 0.01 | HH -29, VV -29 | yes |
-| dihedral rolled 45 deg | S | 2.765 | 12.38 | HV 12.37, VH 12.37 | 0.01 | HH -32, VV -32 | yes |
-| dihedral rolled 45 deg | S | 2.798 | 12.49 | HV 12.47, VH 12.47 | 0.01 | HH -38, VV -38 | yes |
-| dihedral rolled 45 deg | S | 2.831 | 12.59 | HV 12.58, VH 12.58 | 0.01 | HH -58, VV -58 | yes |
-| dihedral rolled 45 deg | S | 2.864 | 12.69 | HV 12.68, VH 12.68 | 0.01 | HH -40, VV -40 | yes |
-| dihedral rolled 45 deg | S | 2.897 | 12.79 | HV 12.78, VH 12.78 | 0.01 | HH -33, VV -33 | yes |
-| dihedral rolled 45 deg | S | 2.930 | 12.89 | HV 12.87, VH 12.87 | 0.01 | HH -30, VV -30 | yes |
-| dihedral rolled 45 deg | Ku | 13.500 | 26.16 | HV 26.17, VH 26.17 | 0.01 | HH -43, VV -43 | yes |
-| dihedral rolled 45 deg | Ku | 13.600 | 26.22 | HV 26.24, VH 26.24 | 0.01 | HH -38, VV -38 | yes |
-| dihedral rolled 45 deg | Ku | 13.700 | 26.29 | HV 26.30, VH 26.30 | 0.01 | HH -36, VV -36 | yes |
-| dihedral rolled 45 deg | Ku | 13.800 | 26.35 | HV 26.36, VH 26.36 | 0.01 | HH -37, VV -37 | yes |
-| dihedral rolled 45 deg | Ku | 13.900 | 26.41 | HV 26.42, VH 26.42 | 0.01 | HH -39, VV -39 | yes |
-| dihedral rolled 45 deg | Ku | 14.000 | 26.47 | HV 26.49, VH 26.49 | 0.01 | HH -44, VV -44 | yes |
-| dihedral rolled 45 deg | Ku | 14.100 | 26.54 | HV 26.55, VH 26.55 | 0.01 | HH -62, VV -62 | yes |
-| dihedral rolled 45 deg | Ku | 14.200 | 26.60 | HV 26.61, VH 26.61 | 0.01 | HH -43, VV -43 | yes |
-| dihedral rolled 45 deg | Ku | 14.300 | 26.66 | HV 26.67, VH 26.67 | 0.01 | HH -39, VV -39 | yes |
-| dihedral rolled 45 deg | Ku | 14.400 | 26.72 | HV 26.73, VH 26.73 | 0.01 | HH -37, VV -37 | yes |
-| dihedral rolled 45 deg | Ku | 14.500 | 26.78 | HV 26.79, VH 26.79 | 0.01 | HH -37, VV -37 | yes |
-| square trihedral, edge 0.3 m | S | 2.600 | 13.61 | HH 13.53, VV 13.58 | 0.08 | HV -51 | yes |
-| square trihedral, edge 0.3 m | S | 2.633 | 13.72 | HH 13.64, VV 13.69 | 0.08 | HV -51 | yes |
-| square trihedral, edge 0.3 m | S | 2.666 | 13.83 | HH 13.74, VV 13.80 | 0.09 | HV -51 | yes |
-| square trihedral, edge 0.3 m | S | 2.699 | 13.94 | HH 13.85, VV 13.90 | 0.09 | HV -52 | yes |
-| square trihedral, edge 0.3 m | S | 2.732 | 14.04 | HH 13.95, VV 14.01 | 0.09 | HV -52 | yes |
-| square trihedral, edge 0.3 m | S | 2.765 | 14.15 | HH 14.06, VV 14.12 | 0.08 | HV -52 | yes |
-| square trihedral, edge 0.3 m | S | 2.798 | 14.25 | HH 14.17, VV 14.23 | 0.08 | HV -52 | yes |
-| square trihedral, edge 0.3 m | S | 2.831 | 14.35 | HH 14.29, VV 14.34 | 0.06 | HV -52 | yes |
-| square trihedral, edge 0.3 m | S | 2.864 | 14.45 | HH 14.40, VV 14.46 | 0.05 | HV -51 | yes |
-| square trihedral, edge 0.3 m | S | 2.897 | 14.55 | HH 14.52, VV 14.57 | 0.03 | HV -51 | yes |
-| square trihedral, edge 0.3 m | S | 2.930 | 14.65 | HH 14.63, VV 14.68 | 0.03 | HV -51 | yes |
-| square trihedral, edge 0.3 m | Ku | 13.500 | 27.92 | HH 27.91, VV 27.93 | 0.01 | HV -61 | yes |
-| square trihedral, edge 0.3 m | Ku | 13.600 | 27.98 | HH 27.98, VV 27.99 | 0.01 | HV -61 | yes |
-| square trihedral, edge 0.3 m | Ku | 13.700 | 28.05 | HH 28.04, VV 28.05 | 0.01 | HV -61 | yes |
-| square trihedral, edge 0.3 m | Ku | 13.800 | 28.11 | HH 28.10, VV 28.12 | 0.01 | HV -61 | yes |
-| square trihedral, edge 0.3 m | Ku | 13.900 | 28.17 | HH 28.17, VV 28.18 | 0.01 | HV -61 | yes |
-| square trihedral, edge 0.3 m | Ku | 14.000 | 28.23 | HH 28.23, VV 28.24 | 0.01 | HV -60 | yes |
-| square trihedral, edge 0.3 m | Ku | 14.100 | 28.30 | HH 28.29, VV 28.31 | 0.01 | HV -59 | yes |
-| square trihedral, edge 0.3 m | Ku | 14.200 | 28.36 | HH 28.35, VV 28.37 | 0.01 | HV -59 | yes |
-| square trihedral, edge 0.3 m | Ku | 14.300 | 28.42 | HH 28.41, VV 28.43 | 0.01 | HV -58 | yes |
-| square trihedral, edge 0.3 m | Ku | 14.400 | 28.48 | HH 28.47, VV 28.49 | 0.01 | HV -58 | yes |
-| square trihedral, edge 0.3 m | Ku | 14.500 | 28.54 | HH 28.53, VV 28.55 | 0.01 | HV -58 | yes |
+| dihedral rolled 45 deg | S | 2.600 | 11.85 | HV 11.78, VH 11.78 | 0.07 | HH -23, VV -23 | yes |
+| dihedral rolled 45 deg | S | 2.633 | 11.96 | HV 11.89, VH 11.89 | 0.07 | HH -24, VV -24 | yes |
+| dihedral rolled 45 deg | S | 2.666 | 12.07 | HV 12.00, VH 12.00 | 0.07 | HH -25, VV -25 | yes |
+| dihedral rolled 45 deg | S | 2.699 | 12.17 | HV 12.11, VH 12.11 | 0.07 | HH -27, VV -27 | yes |
+| dihedral rolled 45 deg | S | 2.732 | 12.28 | HV 12.21, VH 12.21 | 0.07 | HH -29, VV -29 | yes |
+| dihedral rolled 45 deg | S | 2.765 | 12.38 | HV 12.32, VH 12.32 | 0.07 | HH -32, VV -32 | yes |
+| dihedral rolled 45 deg | S | 2.798 | 12.49 | HV 12.42, VH 12.42 | 0.07 | HH -38, VV -38 | yes |
+| dihedral rolled 45 deg | S | 2.831 | 12.59 | HV 12.52, VH 12.52 | 0.07 | HH -58, VV -58 | yes |
+| dihedral rolled 45 deg | S | 2.864 | 12.69 | HV 12.62, VH 12.62 | 0.07 | HH -40, VV -40 | yes |
+| dihedral rolled 45 deg | S | 2.897 | 12.79 | HV 12.72, VH 12.72 | 0.07 | HH -33, VV -33 | yes |
+| dihedral rolled 45 deg | S | 2.930 | 12.89 | HV 12.82, VH 12.82 | 0.07 | HH -30, VV -30 | yes |
+| dihedral rolled 45 deg | Ku | 13.500 | 26.16 | HV 26.16, VH 26.16 | 0.00 | HH -43, VV -43 | yes |
+| dihedral rolled 45 deg | Ku | 13.600 | 26.22 | HV 26.22, VH 26.22 | 0.00 | HH -38, VV -38 | yes |
+| dihedral rolled 45 deg | Ku | 13.700 | 26.29 | HV 26.29, VH 26.29 | 0.00 | HH -36, VV -36 | yes |
+| dihedral rolled 45 deg | Ku | 13.800 | 26.35 | HV 26.35, VH 26.35 | 0.00 | HH -37, VV -37 | yes |
+| dihedral rolled 45 deg | Ku | 13.900 | 26.41 | HV 26.41, VH 26.41 | 0.00 | HH -39, VV -39 | yes |
+| dihedral rolled 45 deg | Ku | 14.000 | 26.47 | HV 26.48, VH 26.48 | 0.00 | HH -44, VV -44 | yes |
+| dihedral rolled 45 deg | Ku | 14.100 | 26.54 | HV 26.54, VH 26.54 | 0.00 | HH -62, VV -62 | yes |
+| dihedral rolled 45 deg | Ku | 14.200 | 26.60 | HV 26.60, VH 26.60 | 0.00 | HH -43, VV -43 | yes |
+| dihedral rolled 45 deg | Ku | 14.300 | 26.66 | HV 26.66, VH 26.66 | 0.00 | HH -39, VV -39 | yes |
+| dihedral rolled 45 deg | Ku | 14.400 | 26.72 | HV 26.72, VH 26.72 | 0.00 | HH -37, VV -37 | yes |
+| dihedral rolled 45 deg | Ku | 14.500 | 26.78 | HV 26.78, VH 26.78 | 0.00 | HH -37, VV -37 | yes |
+| square trihedral, edge 0.3 m | S | 2.600 | 13.61 | HH 13.58, VV 13.53 | 0.08 | HV -51 | yes |
+| square trihedral, edge 0.3 m | S | 2.633 | 13.72 | HH 13.69, VV 13.64 | 0.08 | HV -51 | yes |
+| square trihedral, edge 0.3 m | S | 2.666 | 13.83 | HH 13.80, VV 13.75 | 0.08 | HV -51 | yes |
+| square trihedral, edge 0.3 m | S | 2.699 | 13.94 | HH 13.90, VV 13.85 | 0.08 | HV -51 | yes |
+| square trihedral, edge 0.3 m | S | 2.732 | 14.04 | HH 14.01, VV 13.96 | 0.08 | HV -50 | yes |
+| square trihedral, edge 0.3 m | S | 2.765 | 14.15 | HH 14.12, VV 14.07 | 0.08 | HV -50 | yes |
+| square trihedral, edge 0.3 m | S | 2.798 | 14.25 | HH 14.23, VV 14.18 | 0.07 | HV -50 | yes |
+| square trihedral, edge 0.3 m | S | 2.831 | 14.35 | HH 14.34, VV 14.29 | 0.06 | HV -50 | yes |
+| square trihedral, edge 0.3 m | S | 2.864 | 14.45 | HH 14.45, VV 14.41 | 0.04 | HV -50 | yes |
+| square trihedral, edge 0.3 m | S | 2.897 | 14.55 | HH 14.57, VV 14.52 | 0.03 | HV -51 | yes |
+| square trihedral, edge 0.3 m | S | 2.930 | 14.65 | HH 14.68, VV 14.63 | 0.03 | HV -51 | yes |
+| square trihedral, edge 0.3 m | Ku | 13.500 | 27.92 | HH 27.92, VV 27.95 | 0.03 | HV -59 | yes |
+| square trihedral, edge 0.3 m | Ku | 13.600 | 27.98 | HH 27.99, VV 28.01 | 0.03 | HV -59 | yes |
+| square trihedral, edge 0.3 m | Ku | 13.700 | 28.05 | HH 28.05, VV 28.07 | 0.02 | HV -59 | yes |
+| square trihedral, edge 0.3 m | Ku | 13.800 | 28.11 | HH 28.11, VV 28.13 | 0.03 | HV -59 | yes |
+| square trihedral, edge 0.3 m | Ku | 13.900 | 28.17 | HH 28.17, VV 28.20 | 0.03 | HV -58 | yes |
+| square trihedral, edge 0.3 m | Ku | 14.000 | 28.23 | HH 28.24, VV 28.26 | 0.03 | HV -58 | yes |
+| square trihedral, edge 0.3 m | Ku | 14.100 | 28.30 | HH 28.30, VV 28.32 | 0.03 | HV -57 | yes |
+| square trihedral, edge 0.3 m | Ku | 14.200 | 28.36 | HH 28.36, VV 28.38 | 0.03 | HV -57 | yes |
+| square trihedral, edge 0.3 m | Ku | 14.300 | 28.42 | HH 28.42, VV 28.45 | 0.03 | HV -57 | yes |
+| square trihedral, edge 0.3 m | Ku | 14.400 | 28.48 | HH 28.48, VV 28.51 | 0.03 | HV -57 | yes |
+| square trihedral, edge 0.3 m | Ku | 14.500 | 28.54 | HH 28.54, VV 28.56 | 0.02 | HV -57 | yes |
 
 Largest gap: 0.43 dB (within the 1.0 dB tolerance).
 
@@ -79,13 +79,19 @@ Largest gap: 0.43 dB (within the 1.0 dB tolerance).
 
 | Model | Band | Max relative gap of S (HH, VV) | Max |HV| at bounce 1 / max |S| |
 |---|---|---|---|
-| FR | S | 1.14e-06 | 1.9e-08 |
-| FR | Ku | 5.53e-06 | 1.4e-08 |
-| FR_B | S | 1.07e-06 | 1.2e-08 |
-| FR_B | Ku | 8.29e-06 | 1.2e-08 |
-| US | S | 7.26e-07 | 2.0e-08 |
-| US | Ku | 2.47e-06 | 1.3e-08 |
-| US_B | S | 7.77e-07 | 1.8e-08 |
-| US_B | Ku | 2.68e-06 | 7.1e-09 |
+| FR | S | 1.90e-06 | 1.8e-08 |
+| FR | Ku | 1.58e-05 | 1.2e-08 |
+| FR_B | S | 2.89e-06 | 1.1e-08 |
+| FR_B | Ku | 1.92e-05 | 9.7e-09 |
+| US | S | 1.21e-06 | 4.5e-08 |
+| US | Ku | 6.51e-06 | 3.2e-08 |
+| US_B | S | 1.25e-06 | 5.2e-08 |
+| US_B | Ku | 6.93e-06 | 1.3e-08 |
+| CYL_D50_L100 | S | 1.97e-06 | 1.3e-08 |
+| CYL_D50_L100 | Ku | 1.85e-05 | 1.0e-09 |
+| CYL_D25_L100 | S | 2.29e-06 | 2.2e-08 |
+| CYL_D25_L100 | Ku | 1.85e-05 | 2.8e-09 |
+| F-117A | S | 6.08e-06 | 1.7e-08 |
+| F-117A | Ku | 5.60e-05 | 5.2e-09 |
 
-Largest relative gap of the first bounce: 8.3e-06 (criterion 1e-4).
+Largest relative gap of the first bounce: 5.6e-05 (criterion 1e-4).

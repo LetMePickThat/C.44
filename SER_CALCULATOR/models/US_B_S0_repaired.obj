@@ -1,8 +1,8 @@
-# US_B_S0_repaired.obj -- repaired by SER_CALCULATOR 0.7.0 step S0, 2026-12-01 22:37
+# US_B_S0_repaired.obj -- repaired by SER_CALCULATOR 0.7.0 step S0, 2026-12-02 18:59
 # source: US_B.obj (unchanged); ship frame, nose +Z, 1 unit = 1 m
 # triangulated, welded at 1e-05 m, collapsed / degenerate / duplicate triangles removed,
 # back-to-back pairs merged into one two-sided triangle (790), winding consistent and outward per component
-# 268733 vertices, 531906 triangles; two-sided flags and symmetries in out/S0/US_B_mesh.npz
+# 268733 vertices, 531906 triangles; two-sided flags and symmetries in out/US_B/S0/US_B_mesh.npz
 v 0.036867 0.158569 -0.066041
 v 0.036867 0.086202 -0.066041
 v 0.036867 0.086202 -0.061506

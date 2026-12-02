@@ -75,13 +75,16 @@ def build(P, name: str, band: str, stage: str = "S1"):
     ic = len(f) // 2
     # the two fields the bubble can show (user, 1 Dec 2026): the mean over every frequency of the band (in m2, the
     # expected RCS, interference dips smoothed) and the band centre alone; key F switches them in the window
-    lin_raw = 10.0 ** (quantity_dbsm(P, z[f"S_{band}"]) / 10.0)        # (n_el, n_az, n_f), m2, the 1 deg grid
+    lin_raw = 10.0 ** (quantity_dbsm(P, z[f"S_{band}"]) / 10.0)        # (n_el, n_az, n_f), m2, the main grid
+    # a model computed at a step finer than BUBBLE_STEP_DEG: the bubble on a coarser grid (cell means in m2; user,
+    # 2 Dec 2026: millions of facets otherwise); the maps and the polar cuts keep the full step
+    lin_raw, az_g, el_g = coarsen(lin_raw, np.asarray(z["az_deg"], float), np.asarray(z["el_deg"], float))
     # the fine directions (nose cone, side band; stored as 'cone' by the stages): in their zones each grid point takes
     # the mean in m2 of the fine samples weighted by a Gaussian of the area of a 1 deg cell (disc_mean; user, 1 Dec 2026: the
     # same sampling everywhere, the narrow nose and broadside lobes no longer depend on the place of the grid poles)
     lin_fine = 10.0 ** (quantity_dbsm(P, z[f"S_cone_{band}"]) / 10.0)  # (n_fine, n_f)
     U_fine = np.asarray(F.obj_vectors(F.basis(P), z["cone_az_deg"], z["cone_el_deg"])[0], float)
-    AZ0, EL0 = np.meshgrid(z["az_deg"], z["el_deg"])
+    AZ0, EL0 = np.meshgrid(az_g, el_g)
     lin_f = disc_mean(P, lin_raw, lin_fine, F.obj_vectors(F.basis(P), AZ0, EL0)[0], U_fine)
     dbs = {"band_mean": 10.0 * np.log10(np.maximum(lin_f.mean(axis=-1), 1e-30)),
            "band_center": 10.0 * np.log10(np.maximum(lin_f[..., ic], 1e-30))}
@@ -91,7 +94,7 @@ def build(P, name: str, band: str, stage: str = "S1"):
     diag = float(np.linalg.norm(V.max(0) - V.min(0)))
     rtop = float(P.get("view.radius_at_top")) * diag
     r = np.clip(db - lo, 0.0, None) / (hi - lo) * rtop
-    AZ, EL = np.meshgrid(z["az_deg"], z["el_deg"])
+    AZ, EL = np.meshgrid(az_g, el_g)
     u = F.obj_vectors(F.basis(P), AZ, EL)[0]
     pts = z["centre_obj_m"] + r[..., None] * u
     ne, na = AZ.shape
@@ -268,7 +271,7 @@ def build(P, name: str, band: str, stage: str = "S1"):
     refs, dots, sph_ij = [], [], []
     an = F.axis_names(P)
     lin = lin_f
-    w = solid_angle_weights(z["el_deg"], len(z["az_deg"]))                 # (n_el, 1)
+    w = solid_angle_weights(el_g, len(az_g))                               # (n_el, 1)
     U = F.obj_vectors(F.basis(P), AZ, EL)[0]                               # (n_el, n_az, 3)
     # two presets of the dot values (user, 1 Dec 2026; key C in the window): track = mean in a cone of
     # view.ref_cone_deg (a track of a few seconds) of the disc means, detection = the exact direction (the computed
@@ -309,8 +312,8 @@ def build(P, name: str, band: str, stage: str = "S1"):
     cone = np.cos(np.radians(float(P.get("view.ref_cone_deg"))))
     for key, (a_, e_) in REF_DIRECTIONS.items():
         rname = an[key]                                # labelled by its OBJ axis (user, 1 Dec 2026)
-        i = int(np.argmin(np.abs(z["el_deg"] - e_)))
-        j = int(np.argmin(np.abs(np.mod(z["az_deg"] - a_ + 180.0, 360.0) - 180.0)))
+        i = int(np.argmin(np.abs(el_g - e_)))
+        j = int(np.argmin(np.abs(np.mod(az_g - a_ + 180.0, 360.0) - 180.0)))
         uu = np.asarray(F.obj_vectors(F.basis(P), a_, e_)[0], float)
         inside = (U @ uu) >= cone                                         # grid points within the cone
         ww = np.broadcast_to(w, inside.shape)[inside]
@@ -418,6 +421,34 @@ WINDOW_SHIFT = 0.0      # interactive window: the picture centred (user, 1 Dec 2
                         # colour bar strip): share of the half-width the picture is moved left by
 WINDOW_ZOOM = 1.05      # interactive window: initial zoom after the reset (margin for the labels)
 REF_HIDE_DEG = 30.0      # a direction within this angle of the line of sight points at the viewer: its label is hidden
+
+
+BUBBLE_STEP_DEG = 1.0    # the bubble's grid is never finer than this (cell means in m2 of a finer computation)
+
+
+def coarsen(lin: np.ndarray, az: np.ndarray, el: np.ndarray):
+    """(lin, az, el) of the regular grid (n_el, n_az, ...) in m2 on a grid of k times its step, k the smallest integer
+    with k * step >= BUBBLE_STEP_DEG (unchanged when the step is already as coarse): each coarse point at every k-th
+    row and column takes the mean of the k x k fine cells around it (rows weighted by cos el, az wrapping round,
+    the poles' rows alone)."""
+    st = float(np.median(np.diff(el))) if len(el) > 1 else 180.0
+    k = int(np.ceil(BUBBLE_STEP_DEG / st - 1e-9))
+    if k <= 1:
+        return lin, az, el
+    ne, na = lin.shape[:2]
+    ie, ia = np.arange(0, ne, k), np.arange(0, na, k)
+    if ie[-1] != ne - 1:                                           # keep the +90 deg pole row
+        ie = np.append(ie, ne - 1)
+    h = k // 2
+    wr = np.cos(np.radians(el))
+    out = np.empty((len(ie), len(ia)) + lin.shape[2:])
+    cols = (ia[:, None] + np.arange(-h, k - h)[None, :]) % na      # (n_coarse_az, k)
+    for r, i0 in enumerate(ie):
+        rows = np.arange(max(i0 - h, 0), min(i0 - h + k, ne)) if abs(abs(el[i0]) - 90.0) > 1e-9 else np.array([i0])
+        ww = np.maximum(wr[rows], 1e-12)
+        blk = (lin[rows] * ww.reshape((-1,) + (1,) * (lin.ndim - 1))).sum(0) / ww.sum()   # (n_az, ...): rows merged
+        out[r] = blk[cols].mean(axis=1)
+    return out, az[ia], el[ie]
 
 
 def disc_mean(P, lin, lin_fine, U_grid, U_fine) -> np.ndarray:

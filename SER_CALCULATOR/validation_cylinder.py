@@ -117,16 +117,17 @@ def main(argv):
     H_M = float(ext @ nose)                                 # along the axis (nose)
     R_M = float(0.25 * (ext.sum() - H_M))                   # half the mean of the two other extents
     rows = []
-    with np.load(OP.result(out, name, "S1")) as z1_, np.load(OP.result(out, name, "S3")) as z3_:
-        have = [b for b in P.bands() if f"S_{b}" in z1_ and f"S_{b}" in z3_]
+    # single bounce = the first bounce order kept by S2 (Sb_<band>[:, :, 0]): S1 is no longer run (user, 2 Dec 2026)
+    with np.load(OP.result(out, name, "S2")) as z1_, np.load(OP.result(out, name, "S3")) as z3_:
+        have = [b for b in P.bands() if f"Sb_{b}" in z1_ and f"S_{b}" in z3_]
     for band in have:
         fig, ax = plt.subplots(figsize=(10, 6.9 if icons else 6), dpi=150)
         for st, ls in (("S1", "-"), ("S3", "--")):
-            z = np.load(OP.result(out, name, st))
+            z = np.load(OP.result(out, name, "S2" if st == "S1" else st))
             f = z[f"f_{band}_hz"]
             ic = len(f) // 2
             e, ij = cut(P, z)
-            S = z[f"S_{band}"][:, :, ic]
+            S = z[f"Sb_{band}"][:, :, 0, ic] if st == "S1" else z[f"S_{band}"][:, :, ic]
             for pol, col in (("HH", "tab:blue"), ("VV", "tab:red")):
                 i_, j_ = "HV".index(pol[0]), "HV".index(pol[1])
                 s = np.array([4 * np.pi * abs(S[i, j, i_, j_]) ** 2 for i, j in ij])

@@ -4,7 +4,7 @@
 The corrected mesh (out/<model>/S0/<model>_mesh.npz, the one every computation uses), or the source OBJ of models.dir while S0
 has not run; drawn as the 3D view draws it (s1_view): grey shaded model (view.model_rgb), sharp edges and open
 boundaries as lines (view.model_edges, view.model_edge_rgb, physics.sharp_edge_deg), parallel projection, seen from
-the three-quarter view (az 45, el 30), no axes triad (user, 1 Dec 2026); with Half (mirror X), the mirror plane in
+the three-quarter view (az 45, el 30), no axes triad (user, 1 Dec 2026); with Render half (mirror X), the mirror plane in
 translucent orange and the half not used (-X side) in red. Mouse (ser.arcball): rotate (left, by displacement; roll Ctrl +
 left), pan (middle), zoom (wheel).
 """
@@ -20,7 +20,7 @@ from vtkmodules.qt.QVTKRenderWindowInteractor import QVTKRenderWindowInteractor
 
 from ser import frame as F
 
-UNUSED_RGB = (215, 55, 50)       # Half (mirror X): the half of the model not used
+UNUSED_RGB = (215, 55, 50)       # Render half (mirror X): the half of the model not used
 MIN_PX = 260                     # minimum width and height of the 3D view
 FIT_MARGIN = 1.08                # the model fills the view up to this margin
 
@@ -209,7 +209,7 @@ class Preview(QFrame):
             m.SetScalarModeToUseCellData()
             m.SetColorModeToDirectScalars()
         from ser.stamp import forced_mirror
-        if name in forced_mirror(P):                  # Half (mirror X): the mirror plane (user, 1 Dec 2026)
+        if name in forced_mirror(P):                  # Render half (mirror X): the mirror plane (user, 1 Dec 2026)
             self.actors += mirror_plane(pd)
             # the half not used, in red: the -X side, whose own shape is replaced by the mirror image of the +X side
             # (s1_po.prepare computes the +X side of every mirror pair)

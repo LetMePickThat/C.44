@@ -1,2 +1,3 @@
 - [SER calculator](ser-calculator.md) — RCS tool: S0-S3 (GPU), fine side band, bands S / Ku per stamp, Half (mirror X), materials M1-M4 (library, face editor, reflecting / transparent materials, edges); FR assignment set by the user, FR not recomputed (2 Dec 2026); truth-table integration later as an el/az table
 - [SER probable values](ser-probable-values.md) — RCS calculator: propose probable mid-range values, not the optimistic end (user 30 Nov 2026)
+- [No overfit on one model](no-overfit-one-model.md) — speed / method work checked on several models and both bands, never tuned on the F-117A alone; run_all skips S1 (2 Dec 2026)

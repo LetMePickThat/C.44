@@ -1,6 +1,6 @@
 # S0 -- mesh FR
 
-Source: `models/FR.obj` (unchanged); repaired model: `models/FR_S0_repaired.obj`; SER_CALCULATOR 0.7.0; 2026-12-02 10:51.
+Source: `models/FR.obj` (unchanged); repaired model: `models/FR_S0_repaired.obj`; SER_CALCULATOR 0.7.0; 2026-12-02 19:46.
 OBJ frame = ship frame (nose +Z, az +90 +X, el +90 +Y), metres.
 
 ## Geometry
@@ -30,7 +30,7 @@ OBJ frame = ship frame (nose +Z, az +90 +X, el +90 +Y), metres.
 
 ## Refinement of the curved surfaces
 
-Faces meeting at less than 30.0 deg refined until neighbouring normals differ by at most 2.8125 deg, edges shorter than 0.5 lambda_min left: 88988 -> 249734 triangles in 5 passes (edges split per pass: 24772, 53566, 2079, 192, 32).
+Faces meeting at less than 30.0 deg refined until neighbouring normals differ by at most 2.8125 deg, edges shorter than 0.5 lambda_min left: 88988 -> 249734 triangles in 5 passes (edges split per pass: 24772, 53566, 2079, 192, 32). Surface moved by more than 1 mm from the source: 0.00 % of the area (0 m²); largest vertex displacement 1.0 mm.
 
 ## Topology (after welding, cleaning, orientation and refinement)
 

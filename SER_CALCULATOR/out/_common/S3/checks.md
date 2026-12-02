@@ -1,10 +1,10 @@
 # S3 checks -- PO + edges against the method of moments
 
-SER_CALCULATOR 0.7.0; 2026-11-30 23:53; edge method keller_minus_po, double diffraction True; criteria: 1.0 dB in the specular lobe; outside it up to 70 deg from the normal, median <= 1.5 dB and max <= 4.0 dB; beyond 70 deg (grazing) documented only; points below reference max -40 dB left out.
+SER_CALCULATOR 0.7.0; 2026-12-02 19:13; edge method keller_minus_po, double diffraction True; criteria: 1.0 dB in the specular lobe; outside it up to 70 deg from the normal, median <= 1.5 dB and max <= 4.0 dB; beyond 70 deg (grazing) documented only; points below reference max -40 dB left out.
 
 Method of moments against the Mie series (PEC sphere, ka = 1.5): +0.079 dB.
 
-## S: plate 0.3 m (2.77 lambda) at 2.765 GHz; method of moments 2296 unknowns (0 s); specular lobe |angle| <= 10.4 deg
+## S: plate 0.3 m (2.77 lambda) at 2.765 GHz; method of moments 2296 unknowns (98 s); specular lobe |angle| <= 10.4 deg
 
 Closed forms: normal 4 pi A^2 / lambda^2 = 9.37 dBsm; edge-on, one edge L^2 / pi = -15.43 dBsm (VV: E along the edge in the plate plane; HH = 0 edge-on, E normal to a zero-thickness plate; two edges interfering: 0 to -9.41 dBsm).
 
@@ -52,7 +52,7 @@ Closed forms: normal 4 pi A^2 / lambda^2 = 9.37 dBsm; edge-on, one edge L^2 / pi
 
 HH: median off-specular gap 0.83 dB (<= 1.5: yes); VV: median off-specular gap 0.71 dB (<= 1.5: yes).
 
-## Ku: plate 0.1 m (4.67 lambda) at 14.000 GHz; method of moments 6533 unknowns (0 s); specular lobe |angle| <= 6.1 deg
+## Ku: plate 0.1 m (4.67 lambda) at 14.000 GHz; method of moments 6533 unknowns (168 s); specular lobe |angle| <= 6.1 deg
 
 Closed forms: normal 4 pi A^2 / lambda^2 = 4.38 dBsm; edge-on, one edge L^2 / pi = -24.97 dBsm (VV: E along the edge in the plate plane; HH = 0 edge-on, E normal to a zero-thickness plate; two edges interfering: 0 to -18.95 dBsm).
 

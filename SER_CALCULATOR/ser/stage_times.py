@@ -57,10 +57,11 @@ def _write(out: str, d: dict) -> None:
     os.replace(tmp, _path(out))
 
 
-def record(out: str, model: str, stage: str, seconds: float, bands) -> None:
+def record(out: str, model: str, stage: str, seconds: float, bands, **extra) -> None:
+    """extra: band_s {band: s} and overhead_s of a GPU stage (run_all.Tracker.split), for the progress estimates."""
     d = read(out)
     d.setdefault(model, {})[stage] = dict(s=round(float(seconds), 1), bands=list(bands or []),
-                                          when=time.strftime("%Y-%m-%d %H:%M"))
+                                          when=time.strftime("%Y-%m-%d %H:%M"), **extra)
     _write(out, d)
 
 

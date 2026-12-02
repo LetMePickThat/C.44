@@ -70,7 +70,8 @@ def prepare(P, name: str):
                 sym_dropped.append(f"{s_} ({100 * bad:.1f} % of the area changes material)")
         syms = keep_s
     mats = [M.symmetry_obj(s, B) for s in syms]
-    G = F.grids(P)
+    from ser.stamp import model_grid
+    G = F.grids(P, model_grid(P, name))                # the model's own angular step (GUI; user, 2 Dec 2026)
     AZ, EL = np.meshgrid(G["az"], G["el"])
     vm = [x.reshape(-1, 3) for x in F.obj_vectors(B, AZ, EL)]
     vc = F.obj_vectors(B, G["cone_az"], G["cone_el"])

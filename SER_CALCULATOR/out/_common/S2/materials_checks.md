@@ -1,6 +1,6 @@
 # Materials checks -- the material path of the GPU engine
 
-SER_CALCULATOR 0.7.0; 2026-12-02 00:50; tolerance 0.5 dB; reflection tables by 0.5 deg of incidence.
+SER_CALCULATOR 0.7.0; 2026-12-02 19:19; tolerance 0.5 dB; reflection tables by 0.5 deg of incidence.
 
 ## 1. Plate seen face on (0.3 m square), |S / S_pec|^2 against |gamma|^2
 
@@ -25,20 +25,20 @@ SER_CALCULATOR 0.7.0; 2026-12-02 00:50; tolerance 0.5 dB; reflection tables by 0
 
 | Model | Band | Directions | material kernel: max |S - S_pec| / max |S_pec| | ray-tree kernel (M3) | Result |
 |---|---|---|---|---|---|
-| FR | S | 64 | 6.10e-08 | 5.96e-08 | pass |
-| FR | Ku | 64 | 6.89e-08 | 6.96e-08 | pass |
-| FR_B | S | 64 | 5.45e-08 | 5.44e-08 | pass |
-| FR_B | Ku | 64 | 8.67e-08 | 8.64e-08 | pass |
-| US | S | 64 | 1.02e-07 | 1.04e-07 | pass |
-| US | Ku | 64 | 4.90e-08 | 4.90e-08 | pass |
-| US_B | S | 64 | 5.34e-08 | 5.34e-08 | pass |
-| US_B | Ku | 64 | 1.92e-08 | 1.92e-08 | pass |
-| CYL_D50_L100 | S | 64 | 8.65e-08 | 8.65e-08 | pass |
-| CYL_D50_L100 | Ku | 64 | 3.49e-08 | 3.49e-08 | pass |
-| CYL_D25_L100 | S | 64 | 1.20e-07 | 1.20e-07 | pass |
-| CYL_D25_L100 | Ku | 64 | 6.50e-08 | 6.50e-08 | pass |
-| F-117A | S | 64 | 1.58e-07 | 1.61e-07 | pass |
-| F-117A | Ku | 64 | 1.55e-07 | 1.54e-07 | pass |
+| FR | S | 64 | 1.14e-06 | 1.14e-06 | pass |
+| FR | Ku | 64 | 1.58e-05 | 1.58e-05 | pass |
+| FR_B | S | 64 | 8.16e-07 | 8.16e-07 | pass |
+| FR_B | Ku | 64 | 2.13e-05 | 2.13e-05 | pass |
+| US | S | 64 | 8.11e-07 | 8.14e-07 | pass |
+| US | Ku | 64 | 6.33e-06 | 6.33e-06 | pass |
+| US_B | S | 64 | 1.02e-06 | 1.02e-06 | pass |
+| US_B | Ku | 64 | 6.93e-06 | 6.93e-06 | pass |
+| CYL_D50_L100 | S | 64 | 1.97e-06 | 1.97e-06 | pass |
+| CYL_D50_L100 | Ku | 64 | 1.85e-05 | 1.85e-05 | pass |
+| CYL_D25_L100 | S | 64 | 1.20e-06 | 1.20e-06 | pass |
+| CYL_D25_L100 | Ku | 64 | 1.85e-05 | 1.85e-05 | pass |
+| F-117A | S | 64 | 4.05e-06 | 4.05e-06 | pass |
+| F-117A | Ku | 64 | 3.91e-05 | 3.91e-05 | pass |
 
 ## 3. Metal plate behind a transparent sheet, face on (one round trip through the sheet)
 

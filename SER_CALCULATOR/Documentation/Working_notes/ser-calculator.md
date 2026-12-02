@@ -254,3 +254,57 @@ F-117A S0-S3 out of date, NOT recomputed (the user computes from the GUI).
 files, MoM caches), `out/_common/` for the run_all log, stage_times.json, validation/, the GUI error log; one module
 `ser/outpaths.py`, the 17 scripts / modules that built paths now go through it (or its layout). Existing outputs moved
 (no recomputation; the stamps do not depend on the paths); F117_RHINE leftovers deleted (user).
+
+**2 Dec 2026, late: line endings, S1 skipped, progress bar (user).** OBJ hash read with CRLF as LF (ser/stamp.py
+file_sha: git checks the OBJ out CRLF on one PC, LF on the other). run_all skips S1 (S2 does the first bounce again
+and keeps it apart, Sb_<band>[:, :, 0]; S3 uses S2 only; --with-s1 for diagnosis). Progress bar weighted by the
+expected durations (stage_times.json, with the per-band time and fixed cost of the GPU stages), followed live inside
+the running step, images of a model in one step (render_all.py). Speed work: never tuned on one model
+([[no-overfit-one-model]]).
+
+**DEFERRED (user, 2 Dec 2026): frequencies 2-18 GHz entered by the user.** L band dropped (1-2 GHz: parts of
+0.25-1 m are in the resonance region, PO / SBR / PTD not valid). 2-18 GHz is in the validity domain already used
+(2 GHz = 23 % under the S band; cylinder D25 ka 6.8 -> 5.2). Work: (1) a list of frequencies from the user, S / Ku of
+the radar kept as a preset; (2) automatic grouping into sub-bands, one ray grid and one edge segmentation per group at
+its top frequency; (3) a ray density rule as a function of f (today 20 / lambda in S, 10 in Ku, no Ku convergence run);
+(4) outputs / stamps / GUI / maps / cuts by frequency group instead of band name (~90 places, ~20 files: the largest
+part). Revalidate the canonical checks and the MoM at 2 and 18 GHz; review the material values (chosen for S / Ku).
+Cost ~ f^2 per group (18 GHz ~ 1.65 x the Ku now, 2 GHz ~ 0.6 x the S now). Decisions to take then: input form
+(isolated frequencies or ranges + points), group relative width, ray density rule, whether the radar tables stay S / Ku.
+
+**2 Dec 2026, night: S2 GPU kernel speed (user, criterion max |dS| / max |S| <= 1e-4).** Bench tools/bench_sbr.py
+(256 directions, FR / US_B / CYL_D25 / F-117A, S and Ku; reference out/_common/bench/bench_ref.*). Profile: per-frequency
+work 25-73 % of the time, bounces >= 2 62-83 % for ~5 % of the hits, 34-69 % of the rays miss. Done in ser/sbr_gpu.py:
+work arrays with the row of rays last (coalesced; most of the gain), branch test stopped at the first coefficient,
+row sums on the GPU, phase / sinc rotation over evenly spaced frequencies in the PEC kernel (exact float64 step; a
+float32 step gave 1.8e-4), acos hoisted (no gain, the compiler did it). Per direction: F-117A S 34.0 -> 17.8 ms, Ku
+186.5 -> 72.3; US_B S 1.50 -> 0.66; CYL S x3, Ku x2.1; FR x1.25-1.3. Tree kernel identical to the reference (gap 0),
+PEC kernel <= 1.9e-5. Engine checks S2 / materials / S3 pass; S2 closed forms identical with the old kernel; first
+bounce vs S1 5.2e-5 -> 5.6e-5 (F-117A Ku). Still open: phase rotation in the tree kernel, tighter ray grid (piste c).
+
+**2 Dec 2026, night: F-117A planarisation UNDONE (user: "le F-117 corrige a recupere beaucoup d'imperfections").**
+Measured against F-117A_original.obj (same vertices and faces, positions only): 2 157 of 3 018 used vertices moved
+> 5 mm (max 73 mm, rudders; fuselage 55, panels 52, tail 30), 425 edges smooth in the original (< 1 deg) became
+creases > 2 deg (314 > 5 deg), 94 triangles flipped (0.9 m2, the bow-tie slivers), 767 triangles turned > 10 deg.
+Forcing every polygon planar with shared vertices folds the neighbours: worse than the twist it removed.
+models/F-117A.obj now = the original vertex positions exactly (no rescale) with GBU-27L / R and Hook still removed;
+materials unchanged (same faces), obj_sha updated; S0 rerun (5 262 triangles, 347.58 m2). Accepted: the original's
+slight twist (up to ~1 deg between the two triangles of a quad), which can split a specular flash in Ku. S2 / S3 of
+the F-117A out of date.
+
+2 Dec 2026 (late): polar cuts -- silhouette of the object at the centre (S0 mesh projected on the cut plane, in the
+plot's orientation, cuts.silhouette_frac 0.30 / grey 0.5 / alpha 0.4, drawn over the curves as one off-screen mask:
+under them it was hidden by the dense curves near the floor); radius scale per image min - 5 / max + 5 dBsm
+(cuts.scale_margin_db; min over HH / VV only, HV cut at the bottom, not drawn when wholly below). Maps and bubbles keep
+the fixed -30 / +35. Legacy per-stage folders out/S0..S3, S1_cpu_ref, validation and the old root .txt (untracked,
+left behind by the move to out/<model>/ in 567a004) DELETED by the user's choice, CPU S1 reference included.
+
+2 Dec 2026 (late): GUI table -- groups Info / Computation parameters / Results (Last computed in Results), one frame,
+header line; Half -> "Render half (mirror X)"; Refine curves -> "Faceted object (no auto-smoothing)" (ticked = in
+models.refine_off, box reversed); window 2560 x 1440 cut to the free area (maximised on a smaller screen); preview at
+launch as wide as the table leaves. run_all lock out/_common/run_all.lock (a second run had put the bar at 100 %).
+Per-model ANGULAR STEP (user): column "Angular step (°)", models.grid_deg {model: step} (excluded from the global
+stamp, __grid_deg__ in that model's S1+ stamps), 0.1-10 deg snapped to 30/n with <= 3 decimals (ser.stamp.snap_grid),
+confirmation with time (run_all.estimate scaled by ser.frame.n_directions; stage_times records grid_deg), RAM, disk;
+fine cones dropped when step <= nose_fine_deg; bubble coarsened to >= 1 deg (s1_view.coarsen, m2 cell means).
+Estimates at 0.1 deg: F-117A ~100 h S+Ku, 17 GB RAM per band, ~15 GB disk. Not yet run end to end at another step.

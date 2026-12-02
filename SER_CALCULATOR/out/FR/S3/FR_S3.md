@@ -1,6 +1,6 @@
 # S3 -- FR: edge (fringe) correction added to S2
 
-SER_CALCULATOR 0.7.0; 2026-12-02 10:57; method keller_minus_po; symmetries used: mirror el -> -el (plane nose / az 90), mirror az -> -az (plane nose / el 90), mirror az 90 <-> el 90 (diagonal plane), rotation 180 deg about the nose, rotation 90 deg about the nose; materials (models/<model>.materials.json): aluminium 0.02523 m², cfrp 0.4372 m², gfrp 0.419 m², gold_canopy 0.0009403 m², ir_mirror 0.04579 m², ram_generic 1.162 m²; GPU (NVIDIA Warp); total 2.65 min; bands computed in this run: S, Ku.
+SER_CALCULATOR 0.7.0; 2026-12-02 19:50; method keller_minus_po; symmetries used: mirror el -> -el (plane nose / az 90), mirror az -> -az (plane nose / el 90), mirror az 90 <-> el 90 (diagonal plane), rotation 180 deg about the nose, rotation 90 deg about the nose; materials (models/<model>.materials.json): aluminium 0.02523 m², cfrp 0.4372 m², gfrp 0.419 m², gold_canopy 0.0009403 m², ir_mirror 0.04579 m², ram_generic 1.162 m²; GPU (NVIDIA Warp); total 1.93 min; bands computed in this run: S, Ku.
 
 ## Edges
 
@@ -8,8 +8,8 @@ Sharp convex edges (normals >= 30.0 deg apart): 20948 (153.6 m); open-sheet edge
 
 | Band | Piece length max (mm) | Pieces | Visible pieces per direction (mean) | Time (s) | Double diffraction: pairs | pairs used per direction (mean) | time (s) |
 |---|---|---|---|---|---|---|---|
-| S | 204.6 | 24822 | 8049 | 10.4 | 418736 | 1593 | 40.2 |
-| Ku | 41.4 | 24894 | 8071 | 10.5 | 455176 | 9161 | 71.3 |
+| S | 204.6 | 24822 | 8049 | 7.4 | 418736 | 1593 | 26.6 |
+| Ku | 41.4 | 24894 | 8071 | 7.5 | 455176 | 9161 | 51.0 |
 
 ## Edges by material (fringe terms of a perfect conductor times w = (rho_a + rho_b) / 2, rho = -(gamma_TE + gamma_TM) / 2 at normal incidence; first-order approximation)
 

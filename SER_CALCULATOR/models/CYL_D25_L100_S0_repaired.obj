@@ -1,8 +1,8 @@
-# CYL_D25_L100_S0_repaired.obj -- repaired by SER_CALCULATOR 0.7.0 step S0, 2026-12-02 16:07
+# CYL_D25_L100_S0_repaired.obj -- repaired by SER_CALCULATOR 0.7.0 step S0, 2026-12-02 18:47
 # source: CYL_D25_L100.obj (unchanged); ship frame, nose +Z, 1 unit = 1 m
 # triangulated, welded at 1e-05 m, collapsed / degenerate / duplicate triangles removed,
 # back-to-back pairs merged into one two-sided triangle (0), winding consistent and outward per component
-# 514 vertices, 1024 triangles; two-sided flags and symmetries in out/S0/CYL_D25_L100_mesh.npz
+# 514 vertices, 1024 triangles; two-sided flags and symmetries in out/CYL_D25_L100/S0/CYL_D25_L100_mesh.npz
 v 0.125 0 -0.5
 v 0.124962352 0.003067654 -0.5
 v 0.124849432 0.006133459 -0.5

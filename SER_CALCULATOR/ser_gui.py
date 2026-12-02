@@ -31,13 +31,13 @@ from PyQt5.QtGui import QIcon, QPixmap                                    # noqa
 from PyQt5.QtWidgets import (QAbstractItemView, QAbstractScrollArea, QApplication, QComboBox, QDialog, QFileDialog, QGroupBox,  # noqa: E402
                              QHBoxLayout, QHeaderView, QInputDialog, QLabel, QMainWindow, QMessageBox,
                              QPlainTextEdit, QProgressBar, QPushButton, QScrollArea, QSplitter, QTableWidget,
-                             QTableWidgetItem, QTextBrowser, QVBoxLayout, QWidget)
+                             QTableWidgetItem, QTextBrowser, QVBoxLayout, QWidget, QFrame)
 
 from ser import __version__                                               # noqa: E402
 from ser.stages import name as stage_name                                 # noqa: E402
 from ser.params import load                                               # noqa: E402
 
-STAGES = [("S0", "{m}/S0/{m}_mesh.npz"), ("S1", "{m}/S1/{m}_S1.npz"), ("S2", "{m}/S2/{m}_S2.npz"),   # ser/outpaths.py
+STAGES = [("S0", "{m}/S0/{m}_mesh.npz"), ("S2", "{m}/S2/{m}_S2.npz"),   # S1 not run by run_all (user, 2 Dec 2026)   # ser/outpaths.py
           ("S3", "{m}/S3/{m}_S3.npz")]
 CHECKS = [(f"{stage_name(s)} engine", f"{s.lower()}_checks.py", f"_common/{s}/checks.md") for s in ("S1", "S2", "S3")] +          [("Materials", "materials_checks.py", "_common/S2/materials_checks.md")]          # step M2 (user 2 Dec 2026)
 VIEWS = ("front", "side", "top", "three-quarter")
@@ -45,6 +45,7 @@ ICON = os.path.join(HERE, "assets", "icons", "rcs_calculator.png")
 NAMES_RE = re.compile(r'^(names\s*=\s*\{\s*value\s*=\s*)\[[^\]]*\]', re.M)
 MIRROR_RE = re.compile(r'^(force_mirror_x\s*=\s*\{\s*value\s*=\s*)\[[^\]]*\]', re.M)
 REFINE_RE = re.compile(r'^(refine_off\s*=\s*\{\s*value\s*=\s*)\[[^\]]*\]', re.M)
+GRID_RE = re.compile(r'^(grid_deg\s*=\s*\{\s*value\s*=\s*)\{[^}]*\}', re.M)      # models.grid_deg
 
 
 def stage_state(P, out: str, m: str):
@@ -126,6 +127,45 @@ def triangles(out: str, m: str):
         return None
 
 
+# one style for the column headers and the group titles above them (user, 2 Dec 2026: the group row belongs to the
+# table; a line under the column headers, missing with the native Windows header)
+HEAD_CSS = ("background: palette(button); border: none; border-right: 1px solid palette(mid);"
+            " border-bottom: 1px solid palette(mid); padding: 2px 4px;")
+
+
+class GroupHeader(QWidget):
+    """A row of group titles above the column headers of a table (user, 2 Dec 2026: Info, Computation parameters,
+    Results), each over its columns; it follows the column widths, the handles and the horizontal scroll. A group
+    with an empty title fills the header row over columns without a group."""
+
+    def __init__(self, table, groups):
+        super().__init__()
+        self.table, self.groups = table, groups             # groups: (title, first column, last column)
+        self.labels = []
+        for title, _, _ in groups:
+            lab = QLabel(title, self)
+            lab.setAlignment(Qt.AlignCenter)
+            lab.setStyleSheet("QLabel { " + HEAD_CSS + " font-weight: bold; }")
+            self.labels.append(lab)
+        self.setFixedHeight(self.fontMetrics().height() + 8)
+        hh = table.horizontalHeader()
+        hh.sectionResized.connect(self.place)
+        hh.geometriesChanged.connect(self.place)
+        table.horizontalScrollBar().valueChanged.connect(self.place)
+
+    def place(self, *_):
+        t, hh = self.table, self.table.horizontalHeader()
+        x0 = t.frameWidth() + (t.verticalHeader().width() if t.verticalHeader().isVisible() else 0)
+        for lab, (_, a, b) in zip(self.labels, self.groups):
+            x = hh.sectionViewportPosition(a)
+            w = sum(hh.sectionSize(c) for c in range(a, b + 1))
+            lab.setGeometry(x0 + x, 0, w, self.height())
+
+    def resizeEvent(self, ev):
+        super().resizeEvent(ev)
+        self.place()
+
+
 class TextDialog(QDialog):
     def __init__(self, parent, title: str, path: str):
         super().__init__(parent)
@@ -175,14 +215,19 @@ class Main(QMainWindow):
         gl = QVBoxLayout(g)
         # the source OBJ (the file managed here, watched by the stamps) and the corrected mesh written by the mesh
         # check, the one every computation uses (user, 1 Dec 2026: the two were mixed in one column)
-        self.cols = ["Name", "Source OBJ", "Source faces", "Corrected mesh", "Mesh triangles", "Half (mirror X)",
-                     "Refine curves"]
-        self.mirror_col = self.cols.index("Half (mirror X)")
-        self.refine_col = self.cols.index("Refine curves")          # user, 2 Dec 2026 (models.refine_off)
+        # names of 2 Dec 2026 (user): Half (mirror X) -> Render half (mirror X); Refine curves -> Faceted object (no
+        # auto-smoothing), ticked = NOT refined (models.refine_off), the reverse of the former box
+        self.cols = ["Name", "Source OBJ", "Source faces", "Corrected mesh", "Mesh triangles", "Render half (mirror X)",
+                     "Faceted object (no auto-smoothing)", "Angular step (°)"]
+        self.mirror_col = self.cols.index("Render half (mirror X)")
+        self.refine_col = self.cols.index("Faceted object (no auto-smoothing)")   # models.refine_off
+        self.step_col = self.cols.index("Angular step (°)")          # models.grid_deg, free entry (user, 2 Dec 2026)
         self.table = QTableWidget(0, len(self.cols) + len(STAGES) + 1)
         self.table.setHorizontalHeaderLabels(self.cols + [stage_name(s) for s, _ in STAGES] + ["Last computed"])
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
-        self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        # only the Angular step cells are editable (their items alone carry ItemIsEditable)
+        self.table.setEditTriggers(QAbstractItemView.DoubleClicked | QAbstractItemView.EditKeyPressed |
+                                   QAbstractItemView.AnyKeyPressed)
         # columns sized to their contents, then resizable by hand with the handles between the headers (user, 2 Dec
         # 2026): a column the user has set keeps its width at every refresh; double-click a handle to fit it again
         hh = self.table.horizontalHeader()
@@ -200,10 +245,30 @@ class Main(QMainWindow):
         self.table.itemChanged.connect(self.on_item_changed)
         # the table and, on its right, the interactive 3D preview of the selected model, a handle between them sets
         # the width (user, 1 Dec 2026; ser_preview)
+        # group titles over the column headers (user, 2 Dec 2026; Last computed in Results too); the group row and the
+        # table in ONE frame (the table's own), the column headers in the same style
+        n_info, n_par = 5, 3
+        nc = self.table.columnCount()
+        self.groups = GroupHeader(self.table, [("Info", 0, n_info - 1),
+                                               ("Computation parameters", n_info, n_info + n_par - 1),
+                                               ("Results", n_info + n_par, nc - 1)])
+        self.table.horizontalHeader().setStyleSheet("QHeaderView::section { " + HEAD_CSS + " }")
+        tw = QFrame()
+        tw.setFrameShape(self.table.frameShape())
+        tw.setFrameShadow(self.table.frameShadow())
+        tw.setLineWidth(self.table.lineWidth())
+        tw.setMidLineWidth(self.table.midLineWidth())
+        self.table.setFrameShape(QFrame.NoFrame)
         from ser_preview import Preview
-        self.preview = Preview(frame_like=self.table)
+        self.preview = Preview(frame_like=tw)
+        tl = QVBoxLayout(tw)
+        fw = tw.frameWidth()
+        tl.setContentsMargins(fw, fw, fw, fw)
+        tl.setSpacing(0)
+        tl.addWidget(self.groups)
+        tl.addWidget(self.table)
         hs = QSplitter(Qt.Horizontal)
-        hs.addWidget(self.table)
+        hs.addWidget(tw)
         hs.addWidget(self.preview)
         hs.setStretchFactor(0, 1)
         hs.setChildrenCollapsible(False)
@@ -357,11 +422,12 @@ class Main(QMainWindow):
         mirrored = set(forced_mirror(self.P))
         from ser.stamp import refine_off
         unrefined = set(refine_off(self.P))
+        from ser.stamp import model_grid
         times = stage_times.read(self.out)                # last wall time of every stage (user, 2 Dec 2026)
         self.table.blockSignals(True)
         for r, m in enumerate(names):
             obj = os.path.join(mdir, f"{m}.obj")
-            st = stage_state(self.P, self.out, m) if os.path.exists(obj) else [("missing", None, {})] * 4
+            st = stage_state(self.P, self.out, m) if os.path.exists(obj) else [("missing", None, {})] * len(STAGES)
             tri = triangles(self.out, m)
             last = max([x[1] for x in st if x[1]] or [0])
             fix = f"{m}{self.P.get('models.repaired_suffix')}.obj"
@@ -369,11 +435,13 @@ class Main(QMainWindow):
             cells = [m, f"{m}.obj" if os.path.exists(obj) else f"{m}.obj (missing!)",
                      f"{nf:,}".replace(",", " ") if nf else "–",
                      fix if os.path.exists(os.path.join(mdir, fix)) else "–",
-                     f"{tri:,}".replace(",", " ") if tri else "–", "", ""] + \
+                     f"{tri:,}".replace(",", " ") if tri else "–", "", "", f"{model_grid(self.P, m):g}"] + \
                     [band_text(x, sym) + _time_text(times.get(m, {}).get(s_), x) for x, (s_, _) in zip(st, STAGES)] + \
                     [time.strftime("%Y-%m-%d %H:%M", time.localtime(last)) if last else "–"]
             for c, text in enumerate(cells):
                 it = QTableWidgetItem(text)
+                if c != self.step_col:
+                    it.setFlags(it.flags() & ~Qt.ItemIsEditable)
                 k = c - len(self.cols)
                 if 0 <= k < len(STAGES):
                     it.setTextAlignment(Qt.AlignCenter)
@@ -389,10 +457,18 @@ class Main(QMainWindow):
                                   "mesh check did not find the model exactly symmetric (about twice faster, approximate)")
                 elif c == self.refine_col:            # curved-surface refinement of S0 (models.refine_off), editable
                     it.setFlags(Qt.ItemIsEnabled | Qt.ItemIsSelectable | Qt.ItemIsUserCheckable)
-                    it.setCheckState(Qt.Unchecked if m in unrefined else Qt.Checked)
-                    it.setToolTip("The mesh check refines the curved surfaces (faces meeting at less than "
-                                  "physics.sharp_edge_deg, e.g. the sides of a cylinder). Untick it for a faceted "
-                                  "shape whose shallow folds are true edges (the F-117A came out rounded)")
+                    it.setCheckState(Qt.Checked if m in unrefined else Qt.Unchecked)
+                    it.setToolTip("Ticked: the mesh is used as it is, its shallow folds are true edges (faceted shape "
+                                  "such as the F-117A, which came out rounded). Unticked: the mesh check refines the "
+                                  "curved surfaces (faces meeting at less than physics.sharp_edge_deg, e.g. the sides "
+                                  "of a cylinder)")
+                elif c == self.step_col:              # angular step of the model's grid (models.grid_deg), editable
+                    it.setTextAlignment(Qt.AlignCenter)
+                    it.setToolTip("Angular step of the az / el grid of this model, 0.1 to 10 deg (double-click to "
+                                  "type it; rounded to the nearest divisor of 30 deg). Cost ~ 1 / step^2: 0.5 deg = "
+                                  "about 3 x the time of 1 deg, 0.1 deg = about 60 x. At 0.25 deg and below there is no "
+                                  "fine nose cone / side band (the grid is as fine); the RCS bubble is drawn on a grid "
+                                  "of about 1 deg, the maps and polar cuts at the full step")
                 elif c in (2, 4):
                     it.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
                 self.table.setItem(r, c, it)
@@ -448,13 +524,20 @@ class Main(QMainWindow):
         if not getattr(self, "_fitted", False) and sum(sizes):  # first layout: exactly the table's size
             self._fitted = True
             self.top_split.setSizes([need, max(sum(sizes) - need, 1)])
-            QTimer.singleShot(0, self.square_preview)          # once the layout is done
+            QTimer.singleShot(0, self.square_preview)          # once the layout is done (widest preview)
 
     def square_preview(self):
-        """The 3D preview opens square: as wide as the Models box lets it be tall (user, 1 Dec 2026); the handle
-        beside it still changes its width afterwards."""
+        """At launch the 3D preview takes every pixel the table does not need to show all its columns at their
+        contents' width (user, 2 Dec 2026; square before, 1 Dec 2026); the handle beside it still moves afterwards."""
+        t, hh = self.table, self.table.horizontalHeader()
+        last = t.columnCount() - 1                                     # it stretches: its contents' width
+        cols = sum(hh.sectionSize(c) for c in range(last)) + max(t.sizeHintForColumn(last), hh.sectionSizeHint(last),
+                                                                hh.minimumSectionSize())
+        # the box around the table: its frame and the same width of margin inside it (both sides), the table's own
+        need = cols + t.width() - t.viewport().width() + (self.models_split.widget(0).width() - t.width()) + 2  # +2: the
+        # splitter rounds the sizes it is given (1 px short measured, 2 Dec 2026)
         w = sum(self.models_split.sizes())
-        side = max(self.preview.height(), self.preview.minimumWidth())
+        side = max(w - need, self.preview.minimumSizeHint().width(), 1)
         self.models_split.setSizes([max(w - side, 1), side])
 
     def showEvent(self, e):
@@ -482,15 +565,87 @@ class Main(QMainWindow):
         with open(path, "w", encoding="utf-8", newline="") as fh:
             fh.write(txt2)
 
+    def step_estimate(self, m: str, old: float, new: float) -> str:
+        """Expected time, memory and disk of the model's S2 and S3 at the new angular step, both radar bands, from the
+        measured times scaled by the number of directions (run_all.estimate)."""
+        import run_all
+        from ser import stage_times
+        from ser.frame import n_directions
+        times = stage_times.read(self.out)
+        bands = list(self.P.bands())
+        t_old = sum(run_all.estimate(self.P, self.out, times, m, st, bands, old) for st in ("S2", "S3"))
+        t_new = sum(run_all.estimate(self.P, self.out, times, m, st, bands, new) for st in ("S2", "S3"))
+        n_new = n_directions(self.P, new)
+        nf, nb = int(self.P.get("frequencies.n_points_per_band")), int(self.P.get("physics.max_bounces"))
+        ram = n_new * nf * 4 * 16 * (1 + nb) / 2 ** 30                 # complex S and S per bounce order, one band
+        disk = 0.0
+        for st in ("S2", "S3"):
+            f_ = os.path.join(self.out, m, st, f"{m}_{st}.npz")
+            if os.path.exists(f_):
+                disk += os.path.getsize(f_) * n_new / n_directions(self.P, old) / 2 ** 30
+        tt = lambda s_: (f"{s_ / 3600:.1f} h" if s_ >= 3600 else f"{s_ / 60:.0f} min" if s_ >= 60 else f"{s_:.0f} s")
+        n_txt = f"{n_new:,}".replace(",", " ")
+        return (f"{m}: {old:g}° -> {new:g}°, {n_txt} directions per band.\n\n"
+                f"Multiple bounces + edges, {' + '.join(bands)}: about {tt(t_new)} (now about {tt(t_old)}).\n"
+                f"Memory during the computation: about {ram:.1f} GB per band.\n"
+                + (f"Results on disk: about {disk:.1f} GB.\n" if disk else "")
+                + "\nIts results become out of date.")
+
+    def on_step_changed(self, it):
+        """A new angular step typed for a model: rounded to a valid step, estimate, confirmation, models.grid_deg."""
+        from ser.stamp import grid_overrides, model_grid, snap_grid
+        m = self.table.item(it.row(), 0).text()
+        old = model_grid(self.P, m)
+        try:
+            x = float(it.text().replace(",", ".").replace("°", "").strip())
+        except ValueError:
+            QMessageBox.warning(self, "Angular step", f"'{it.text()}' is not a number (0.1 to 10 deg).")
+            self.refresh()
+            return
+        new = snap_grid(x)
+        if abs(new - old) < 1e-12:
+            self.refresh()
+            return
+        if self.proc is not None:                    # a parameter change during a run would mix the stamps
+            QMessageBox.information(self, "Angular step", "Wait for the computation to end (or stop it) first.")
+            self.refresh()
+            return
+        note = "" if abs(new - x) < 1e-12 else f"{x:g}° rounded to {new:g}° (a divisor of 30°).\n\n"
+        if not self.ask("Angular step", note + self.step_estimate(m, old, new) + "\n\nApply?"):
+            self.refresh()
+            return
+        cur = grid_overrides(self.P)
+        if abs(new - float(self.P.get("angles.grid_deg"))) < 1e-12:
+            cur.pop(m, None)                            # back to the default: no entry
+        else:
+            cur[m] = new
+        path = self.P.path
+        txt = open(path, encoding="utf-8").read()
+        body = "{" + ", ".join(f'"{k}" = {v:g}' for k, v in sorted(cur.items())) + "}"
+        txt2, n = GRID_RE.subn(lambda mo: mo.group(1) + body, txt, count=1)
+        if n != 1:
+            QMessageBox.warning(self, "Angular step", f"{path}: the line models.grid_deg was not found")
+            self.refresh()
+            return
+        with open(path, "w", encoding="utf-8", newline="") as fh:
+            fh.write(txt2)
+        self.log.appendPlainText(f"{m}: angular step {old:g}° -> {new:g}° (models.grid_deg)"
+                                 + (f", typed {x:g}°" if abs(new - x) > 1e-12 else "") + "; its results are now out of date")
+        self.refresh()
+
     def on_item_changed(self, it):
-        """The Half (mirror X) or Refine curves box of a model: rewrite models.force_mirror_x or models.refine_off
+        """The Render half (mirror X) or Faceted object box of a model: rewrite models.force_mirror_x or models.refine_off
         (only that line); the model's results become out of date."""
+        if it.column() == self.step_col:
+            QTimer.singleShot(0, lambda: self.on_step_changed(it))   # after the editor has closed
+            return
         if it.column() == self.mirror_col:
             from ser.stamp import forced_mirror as cur_list
-            title, key, rx, add = "Half (mirror X)", "models.force_mirror_x", MIRROR_RE, it.checkState() == Qt.Checked
+            title, key, rx, add = "Render half (mirror X)", "models.force_mirror_x", MIRROR_RE, it.checkState() == Qt.Checked
         elif it.column() == self.refine_col:
             from ser.stamp import refine_off as cur_list
-            title, key, rx, add = "Refine curves", "models.refine_off", REFINE_RE, it.checkState() != Qt.Checked
+            title, key, rx, add = ("Faceted object (no auto-smoothing)", "models.refine_off", REFINE_RE,
+                                  it.checkState() == Qt.Checked)
         else:
             return
         if self.proc is not None:                    # a parameter change during a run would mix the stamps
@@ -511,7 +666,7 @@ class Main(QMainWindow):
         with open(path, "w", encoding="utf-8", newline="") as fh:
             fh.write(txt2)
         what = ({True: "forced", False: "not forced"} if rx is MIRROR_RE else
-                {True: "not refined", False: "refined"})[m in new]
+                {True: "faceted, not refined", False: "curves refined"})[m in new]
         self.log.appendPlainText(f"{m}: {title} -> {what} ({key}); its results are now out of date")
         self.refresh()
 
@@ -609,6 +764,7 @@ class Main(QMainWindow):
         self.proc_label, self.after, self.progress_file = label, after, progress_file
         self.results_sig = self.results_signature()   # the table follows the results written during the run
         self.t0 = time.time()
+        self._bar_frac = 0.0
         self.log.appendPlainText(f"--- {label}: {' '.join(args)}")
         self.bar.setRange(0, 0)
         self.bar.setFormat(label)
@@ -645,9 +801,13 @@ class Main(QMainWindow):
             self.refresh()
         if self.progress_file and os.path.exists(self.progress_file) and os.path.getmtime(self.progress_file) >= self.t0 - 1:
             try:
-                lines = [ln for ln in open(self.progress_file, encoding="utf-8") if ln.startswith("step ")]
+                allx = open(self.progress_file, encoding="utf-8").readlines()
             except OSError:
-                lines = []
+                allx = []
+            prog = [ln for ln in allx if ln.startswith("progress ")]
+            if prog and self.show_progress(prog[-1], el):
+                return
+            lines = [ln for ln in allx if ln.startswith("step ")]
             if lines:
                 mo = re.match(r"step (\d+)/(\d+)\s+[\d.]+ s\s+(.*)", lines[-1])
                 if mo:
@@ -657,6 +817,27 @@ class Main(QMainWindow):
                     self.bar.setFormat(f"step {n}/{tot} · {what} · {int(el // 60)} min {int(el % 60):02d} s")
                     return
         self.bar.setFormat(f"{self.proc_label} · {int(el // 60)} min {int(el % 60):02d} s")
+
+    def show_progress(self, line: str, el: float) -> bool:
+        """Bar from a run_all 'progress' line (user, 2 Dec 2026): fraction weighted by the expected durations, moved
+        every second at the measured rate of the step running, never past the end of its current sub-step and never
+        backwards; time left."""
+        mo = re.match(r"progress ([\d.]+) cap ([\d.]+) rate (\S+) t ([\d.]+) el \d+ left (\d+) \| (.*)", line)
+        if not mo:
+            return False
+        frac, cap, rate, t, left = (float(mo.group(i)) for i in range(1, 6))
+        what = mo.group(6).strip()
+        now = time.time()
+        f = min(frac + rate * max(now - t, 0.0), max(cap, frac))
+        self._bar_frac = max(getattr(self, "_bar_frac", 0.0), min(f, 1.0))
+        left = max(left - max(now - t, 0.0), 0.0)
+        self.bar.setRange(0, 1000)
+        self.bar.setValue(int(round(1000 * self._bar_frac)))
+        lt = (f"{int(left // 3600)} h {int(left % 3600 // 60):02d} min" if left >= 3600 else
+              f"{int(left // 60)} min {int(left % 60):02d} s")
+        self.bar.setFormat(f"{100 * self._bar_frac:.1f} % · {what} · {int(el // 60)} min {int(el % 60):02d} s"
+                           f" · about {lt} left")
+        return True
 
     def done(self, code, _status):
         self.timer.stop()
@@ -848,8 +1029,32 @@ def main():
     app = QApplication(sys.argv)
     app.setApplicationName("RCS Calculator")
     w = Main()
-    w.show()
+    show_sized(w)
     sys.exit(app.exec_())
+
+
+WINDOW_PX = (2560, 1440)
+
+
+def show_sized(w) -> None:
+    """The window opens at 2560 x 1440 (user, 2 Dec 2026), centred on its screen, cut to the screen's free area
+    (task bar, title bar: on a 1440 px high screen it is as high as it can be); on a screen of lower resolution than
+    2560 x 1440 it opens maximised."""
+    scr = (w.screen() if hasattr(w, "screen") else None) or QApplication.primaryScreen()
+    full, free = scr.geometry(), scr.availableGeometry()
+    W, H = WINDOW_PX
+    if full.width() < W or full.height() < H:
+        w.showMaximized()
+        return
+    w.resize(min(W, free.width()), min(H, free.height()))
+    w.show()
+    QApplication.processEvents()                      # the frame (title bar, borders) is known once shown
+    fr, cl = w.frameGeometry(), w.geometry()
+    ex_w, ex_h = fr.width() - cl.width(), fr.height() - cl.height()
+    w.resize(min(W, free.width() - ex_w), min(H, free.height() - ex_h))
+    fr = w.frameGeometry()
+    fr.moveCenter(free.center())
+    w.move(fr.topLeft())
 
 
 if __name__ == "__main__":

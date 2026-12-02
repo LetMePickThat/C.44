@@ -11,8 +11,10 @@ comes later, probably as a simplified el / az table of the useful RCS values.
   `RCS Calculator.bat` of this folder. Every file of the tool is in this folder: launcher (`tools/gen_launcher.py`,
   `tools/launcher.cs`), icon (`tools/gen_icon.py` -> `assets/icons/`), working notes (`Documentation/Working_notes/`).
 - Command line, from this folder: `python run_all.py [model ...] [--plan] [--force] [--images] [--until S0|S1|S2|S3]
-  [--bands S|Ku|S,Ku]` recomputes only the stale stages and redraws the images, model by model (a finished model can
-  be studied while the next ones are computed).
+  [--bands S|Ku|S,Ku] [--with-s1]` recomputes only the stale stages and redraws the images, model by model (a finished
+  model can be studied while the next ones are computed). S1 is skipped (2 Dec 2026): S2 computes the first bounce
+  again and keeps it apart (`Sb_<band>[:, :, 0]`), S3 is built on S2 only; `--with-s1` (or `python s1_po.py <model>`)
+  runs it for diagnosis.
 - Adding a model: put `models/<NAME>.obj` (ship frame: nose +Z, metres) and add `<NAME>` to `models.names` of
   `ser_params.toml` (or "Add model..." in the window). An OBJ in other axes, or with openings, goes through
   `python prepare_model.py SOURCE.obj NAME --nose=<axis> --el90=<axis>` first (proper rotation onto the ship frame,
@@ -25,7 +27,11 @@ comes later, probably as a simplified el / az table of the useful RCS values.
 
 - **Models**: the table shows, per stage, the bands it is up to date for (`✔ S+Ku`, `✔ S`, `✔ S  ⟳ Ku`, `⟳`
   out of date, `✖` not computed); it follows the result files live during a run. Beside it, an interactive 3D preview
-  of the selected model (coloured by material when it has some). Column **Half (mirror X)**: the left / right mirror
+  of the selected model (coloured by material when it has some). Column **Angular step (°)** (group Computation
+  parameters, double-click to type): the step of that model's az / el grid, 0.1 to 10°, rounded to a divisor of 30°
+  (`models.grid_deg`; others `angles.grid_deg`); a confirmation gives the expected time (~ 1 / step²), memory and
+  disk; at 0.25° and below no fine nose cone / side band; the RCS bubble is drawn on a grid of about 1°, the maps and
+  polar cuts at the full step. Column **Render half (mirror X)**: the left / right mirror
   (x -> -x, plane of the nose and +Y) imposed even when the mesh check did not find it exact: half the directions
   computed (the +X side), the other side by mirror, approximate for a model not exactly symmetric; the preview shows the
   mirror plane and the unused half in red (`models.force_mirror_x`). **Materials...**: the materials editor (below).
@@ -48,11 +54,13 @@ perspective, `view.window_projection`), **X** export the view as a PNG.
 
 | Step (id) | Script | What |
 |---|---|---|
-| Mesh check (S0) | `s0_mesh_check.py` | OBJ check and repair (weld, clean, back-to-back pairs merged, outward orientation), curved surfaces refined (32-sided cylinders -> 128; not for the models of `models.refine_off`, Refine curves box of the table: faceted shapes such as the F-117A, whose shallow folds are true edges; the report gives the area the refinement moved), symmetries by distance to the surface, source polygon of every triangle kept (materials); `models/<NAME>_S0_repaired.obj` |
-| Single bounce (PO) (S1) | `s1_po.py` | physical optics, first bounce, exact shadowing (ray tubes, GPU) |
+| Mesh check (S0) | `s0_mesh_check.py` | OBJ check and repair (weld, clean, back-to-back pairs merged, outward orientation), curved surfaces refined (32-sided cylinders -> 128; not for the models of `models.refine_off`, Faceted object (no auto-smoothing) box of the table, ticked: faceted shapes such as the F-117A, whose shallow folds are true edges; the report gives the area the refinement moved), symmetries by distance to the surface, source polygon of every triangle kept (materials); `models/<NAME>_S0_repaired.obj` |
+| Single bounce (PO) (S1) | `s1_po.py` | physical optics, first bounce, exact shadowing (ray tubes, GPU); diagnosis only, not run by `run_all.py` unless `--with-s1` (S2 contains the first bounce) |
 | Multiple bounces (SBR) (S2) | `s2_sbr.py` | shooting and bouncing rays, up to 3 bounces, full polarisation, HV = VH enforced |
 | Bounces + edges (S3) | `s3_edges.py` | edge diffraction (Keller minus PO) and edge-to-edge double diffraction; **the truth tables** `out/<NAME>/S3/<NAME>_S3.npz` |
 | -- | `s1_view.py`, `s1_cuts.py`, `s1_maps.py` | RCS bubbles (3D), polar cuts, az / el maps |
+| -- | `tools/bench_sbr.py` | speed bench of the S2 GPU engine on a fixed sample of directions, several models and both bands (time per direction, per-frequency and bounce shares, rays missed; `--compare TAG`: gap with an earlier kernel) |
+| -- | `render_all.py` | every image of one model (maps, cuts, bubbles of the stages given) in one process: one step of `run_all.py` |
 | -- | `s1_checks.py`, `s2_checks.py`, `s3_checks.py`, `materials_checks.py` | engine checks: closed forms (plate, sphere, cylinder, dihedral, trihedral), method of moments (Bempp-cl), materials (plates against the closed form of the layered surface, material and ray-tree kernels against the perfect-conductor kernel, sheet over metal, energy) |
 | -- | `validation_cylinder.py` | the cylinder of the MathWorks `rcscylinder` example in its figure layout, against a PO closed form (`--icons`: a copy with the cylinder at its orientation under each tick) |
 

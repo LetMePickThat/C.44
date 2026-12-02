@@ -95,12 +95,20 @@ def side_band(step_deg: float, half_deg: float) -> Tuple[np.ndarray, np.ndarray]
     return az.ravel(), el.ravel()
 
 
-def grids(P) -> Dict[str, np.ndarray]:
-    """Main regular grid (el rows x az columns) and the fine directions (flat lists, stored as 'cone' by every stage):
-    the fine cone around the nose, then the fine side band around the directions normal to the nose (side_band)."""
+def n_directions(P, step: float = None) -> int:
+    """Number of directions of the grids at that step (main grid + fine zones), before the symmetries."""
+    G = grids(P, step)
+    return len(G["az"]) * len(G["el"]) + len(G["cone_az"])
+
+
+def grids(P, step: float = None) -> Dict[str, np.ndarray]:
+    """Main regular grid (el rows x az columns) at step deg (angles.grid_deg by default; a model's own step:
+    ser.stamp.model_grid) and the fine directions (flat lists, stored as 'cone' by every stage): the fine cone around
+    the nose, then the fine side band around the directions normal to the nose (side_band); no fine directions when
+    the grid is as fine as they are (user, 2 Dec 2026)."""
     if P.get("angles.grid_shape") != "az_el_regular":
         raise ValueError(f"{P.path}: angles.grid_shape '{P.get('angles.grid_shape')}' unknown (only 'az_el_regular')")
-    g = float(P.get("angles.grid_deg"))
+    g = float(step) if step else float(P.get("angles.grid_deg"))
     f = float(P.get("angles.nose_fine_deg"))
     h = float(P.get("angles.nose_fine_half_deg"))
     for name, step in (("angles.grid_deg", g), ("angles.nose_fine_deg", f)):
@@ -108,6 +116,9 @@ def grids(P) -> Dict[str, np.ndarray]:
             raise ValueError(f"{P.path}: {name} = {step} must divide 90 deg")
     az = np.arange(round(360.0 / g)) * g
     el = np.arange(round(180.0 / g) + 1) * g - 90.0
+    if g <= f + 1e-9:                                   # the grid is already as fine as the fine zones
+        e0 = np.zeros(0)
+        return dict(az=az, el=el, cone_az=e0, cone_el=e0, n_nose_cone=0)
     n = round(h / f)
     pa, pe = np.meshgrid(np.arange(-n, n + 1) * f, np.arange(-n, n + 1) * f)
     keep = off_nose_deg(pa, pe) <= h + 1e-9

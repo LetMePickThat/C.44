@@ -22,7 +22,7 @@ def file_sha(path: str) -> str:
 
 # parameters that never change a computed result: checks, display, speed-only settings
 NOT_IN_STAMP = ("checks.", "view.", "cuts.", "tool.", "physics.engine", "physics.gpu_batch", "physics.n_workers",
-                "models.names", "models.force_mirror_x", "models.refine_off",
+                "models.names", "models.force_mirror_x", "models.refine_off", "models.grid_deg",
                 "mesh.refine_warn_")                 # report only (S0 refinement warning)             # the list of models to compute is no input of a result (user 1 Dec 2026:
                                             # adding a model had made every other model out of date)
 
@@ -53,6 +53,8 @@ def params_sha(P, stage: str = "", name: str = "") -> str:
         vals["__refine_off__"] = True
     if name and stage not in ("", "S0") and name in forced_mirror(P):
         vals["__mirror_x_forced__"] = True
+    if name and stage not in ("", "S0") and name in grid_overrides(P):   # the model's own angular step (GUI)
+        vals["__grid_deg__"] = float(grid_overrides(P)[name])
     if name and stage not in ("", "S0"):              # the model's materials (step M2): its assignment and their values
         from ser.materials import stamp_text
         mt = stamp_text(P, name)
@@ -78,6 +80,39 @@ def refine_off(P) -> list:
         return list(P.get("models.refine_off"))
     except KeyError:
         return []
+
+
+GRID_MIN_DEG, GRID_MAX_DEG = 0.1, 10.0
+
+
+def grid_steps() -> list:
+    """The angular steps a model can take (user, 2 Dec 2026: 0.1 to 10 deg): the divisors 30 / n of 30 deg written
+    with at most 3 decimals, so that the grid holds the 30 deg nodes of the radar tables (and 90 deg) exactly."""
+    out = set()
+    for n in range(1, 1000):
+        g = 30.0 / n
+        if GRID_MIN_DEG - 1e-12 <= g <= GRID_MAX_DEG + 1e-12 and abs(g - round(g, 3)) < 1e-12:
+            out.add(round(g, 3))
+    return sorted(out)
+
+
+def snap_grid(x: float) -> float:
+    """The valid angular step nearest to x (clamped to 0.1 .. 10 deg)."""
+    x = min(max(float(x), GRID_MIN_DEG), GRID_MAX_DEG)
+    return min(grid_steps(), key=lambda g: (abs(g - x), g))
+
+
+def grid_overrides(P) -> dict:
+    """models.grid_deg: {model: angular step} set in the GUI (user, 2 Dec 2026); the others take angles.grid_deg."""
+    try:
+        return dict(P.get("models.grid_deg"))
+    except KeyError:
+        return {}
+
+
+def model_grid(P, name: str) -> float:
+    """Angular step of the main az / el grid of a model, deg."""
+    return float(grid_overrides(P).get(name, P.get("angles.grid_deg")))
 
 
 def forced_mirror(P) -> list:
