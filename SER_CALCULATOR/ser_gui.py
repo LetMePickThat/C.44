@@ -49,6 +49,7 @@ def stage_state(P, out: str, m: str):
     """Per stage: (state, time of the result file, per-band states); state 'ok', 'stale', 'missing' or 'partial'
     (bands in different states, user 1 Dec 2026: S, Ku or both computed). S0 has no band."""
     from ser.stamp import band_state, current, of_npz
+    from ser.materials import assign_path
     res = []
     try:
         cur = {st: current(P, m, st) for st, _ in STAGES}
@@ -60,7 +61,10 @@ def stage_state(P, out: str, m: str):
         if st == "S0":
             try:
                 with np.load(path) as z:
-                    res.append(("ok" if of_npz(z) == cur[st] else "stale", t, {}))
+                    # as run_all.stale: a mesh check made before materials has no face index, which a model with
+                    # materials needs (user, 2 Dec 2026: FR showed up to date and S1 stopped)
+                    no_index = "tri_face" not in z.files and os.path.exists(assign_path(P, m))
+                    res.append(("ok" if of_npz(z) == cur[st] and not no_index else "stale", t, {}))
             except Exception:                    # missing, or being written by a running stage
                 res.append(("missing", None, {}))
             continue
