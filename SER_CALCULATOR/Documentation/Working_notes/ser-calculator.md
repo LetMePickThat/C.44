@@ -12,6 +12,41 @@ RADARv6/SER_CALCULATOR: standalone Python tool computing the RCS of the satellit
 Blender, Y-up) to replace the hand-set values of targets.KKV in app/radar_system.toml. It PROPOSES values (TOML block),
 never writes radar_system.toml itself. Framing validated as a whole by the user on 30 Nov 2026 ("Tout validé").
 
+## PRIORITY ISSUE (user, 3 Dec 2026): the narrow peaks are missed by the angular grid -- to treat first
+
+State on 3 Dec 2026, to be raised at the start of the next session (other machine):
+- Found by the review Revue_SER_F-117A_S3.md (items 2.b, 2.c) and confirmed by a fine sweep of the F-117A (S 0.05 deg,
+  Ku 0.01 deg, scratch script, 310 s): at the model's Angular step (GUI column, models.grid_deg; default
+  angles.grid_deg = 1 deg, the F-117A at 1 deg) the narrow peaks fall between the grid points. Leading-edge normals
+  (az 67.3 / 292.7, el 0): HH +10 dBsm in S, +8 in Ku, the whole-degree points 12-16 dB lower; bottom specular in Ku
+  55.1 dBsm at el -91.2 against 37.9 on the 1 deg points (-17 dB). Medians and sector statistics hardly change; the
+  peaks (what a radar sees as flashes at those aspects) are underestimated by 10-17 dB.
+- Where the peaks are: a flat facet gives a peak at its normal, width ~ lambda / L; a straight edge gives a great
+  CIRCLE of the sphere (all directions normal to it), width ~ lambda / L across, slow along. Parallel facets share a
+  peak and parallel edges a circle. Multi-bounce peaks (e.g. the F-117A broadside corner Fuselage > Tail > Fuselage)
+  do not follow simply from the geometry.
+- Option A, fine zones (half-width 2 lobes, step lobe / 4; edges: band across their circle, 1 deg along), counted
+  without symmetry nor overlap removal (upper bounds): FR S 0 / C 402 / X 2010 / Ku 3216 directions (16 facet peaks,
+  no edge: none reaches 0.56 m), about +30 s over the 4 bands (5 ms / direction in Ku, 5 % more directions);
+  FR_B similar; US ~5 edge circles -> +30 000 directions (~+50 %); US_B 18 000 (edges >= 0 dBsm) to 300 000 (>= -10
+  dBsm); F-117A 100 000 facet + 135 000-440 000 edge directions in Ku: hours per band.
+- Option B, exact computation at the top of each peak (one direction per facet peak, edge circles sampled 1 deg along,
+  one row across), width from the closed form lambda / L stored with it: F-117A ~8 500 directions in Ku (~12 min at
+  0.08 s / direction), little elsewhere.
+- Proposal on the table: option A everywhere with the edge threshold raised to 0 dBsm (edge >= ~1.8 m), facet peaks
+  >= 10 dBsm (PEC 4 pi A^2 / lambda^2 at the band top); zones derived from the model's own Angular step (only where a
+  lobe is narrower than ~4 steps); the F-117A as the heavy case (B, or A with a higher threshold). Decisions open:
+  A or B, thresholds, step along the edge circles (1 deg proposed), local maxima of the multi-bounce result now or later.
+- Angular step 0.1 deg as a workaround (question of the user): physically enough for the satellites (Ku lobes 0.5-0.75
+  deg, < 0.2 dB lost), not for the F-117A in Ku (lobes 0.05-0.1 deg, a few dB still lost). Cost ~60x the directions
+  (FR ~6.5 M instead of 106 000): FR ~4-5 h over the 4 bands, F-117A unrealistic; memory: FR S2 file ~20 GB
+  compressed for 2 bands (333 MB at 1 deg), probably above the 61.6 GB of RAM for 4 bands since a stage holds all its
+  bands and bounce orders before writing (estimate, not measured). Proposed reference: FR at 0.1 deg in Ku only (time
+  and memory measured, then the truth to judge the fine zones); a test, only with the user's OK.
+- How the radar simulation will use the peaks (flashes as the aspect sweeps a peak) is decided at the truth-table
+  integration.
+
+
 Method: PO-SBR (ray tracing, Open3D/Embree; 3 bounces, 10 rays/lambda) + PTD/MEC edges (sharp >= 30 deg) later; PEC;
 full HH/VV/HV/VH matrix; 11 points per band, bands read from app/radar_system.toml; grid 1 deg + 0.25 deg within 10 deg
 of the nose; symmetries used. Reduction: frontal = power mean in a 5 deg cone; 30 deg table cells = power mean +-15 deg;

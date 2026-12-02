@@ -7,6 +7,15 @@ GHz in `../app/radar_system.toml`) and will read its frequency in the tables. It
 (`[targets.*]`) stay the designer's approximate models (user, 1 December 2026). Their integration into the simulation
 comes later, probably as a simplified el / az table of the useful RCS values.
 
+## Priority issue: narrow peaks missed by the angular grid (3 Dec 2026)
+
+At the model's **Angular step** (1 deg by default) the narrow peaks -- facet speculars (width ~ lambda / L) and the
+great circles normal to the long straight edges -- fall between the grid points: on the F-117A the leading-edge
+returns and the bottom specular in Ku are 12-17 dB above the values of the 1 deg grid (fine sweep, 3 Dec 2026). The
+medians are right, the peaks underestimated. Fine zones placed from the geometry (facet normals, edge circles) are
+being framed; a 0.1 deg step would do for the satellites but costs ~60x the time and memory. Detail, figures and
+open decisions: `Documentation/Working_notes/ser-calculator.md`, section PRIORITY ISSUE.
+
 ## Use
 
 - Window: `RCS Calculator.exe` at the root of the repository (models, computation, results, engine checks); it starts
@@ -120,6 +129,7 @@ and power (`osr`, `solar_cell`, `betacloth`). Faces not assigned take `material_
 
 ## Planned work
 
+- **First**: the narrow-peak issue above (fine zones from the geometry).
 - Integration of the Bounces + edges tables (`out/<model>/S3`) as the truth of the simulation (simplified el / az table, radar
   polarisation of the app: linear e_v transmitted, dual-polarised reception, roll of the target averaged or drawn).
 - Materials: values to be validated one by one (status D); possible `gfrp_shell` (thin sheet instead of half-space);
