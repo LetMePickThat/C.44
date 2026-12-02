@@ -10,7 +10,7 @@ at every frequency of both bands (checks.cases, gap at most checks.tol_db). Run 
 With physics.engine = gpu, a second part compares the GPU engine with the CPU reference (ser.po) on 200 directions of
 every model and both bands (median and max gap in dB, relative gap of the complex amplitude).
 
-Output: <tool.out_dir>/S1/checks.md; exit code 1 if a case is outside the tolerance.
+Output: <tool.out_dir>/_common/S1/checks.md; exit code 1 if a case is outside the tolerance.
 
   python s1_checks.py
 """
@@ -108,7 +108,7 @@ def main():
     P = load()
     names = list(P.get("checks.cases"))
     tol = float(P.get("checks.tol_db"))
-    out_dir = os.path.join(P.path_of("tool.out_dir"), "S1")
+    out_dir = os.path.join(P.path_of("tool.out_dir"), "_common", "S1")     # ser/outpaths.py: COMMON
     os.makedirs(out_dir, exist_ok=True)
     pr = Progress(len(names) * len(P.bands()), os.path.join(out_dir, "progress_checks.txt"))
     u = F.obj_vectors(F.basis(P), 0.0, 0.0)[0]

@@ -35,10 +35,10 @@ from ser.stages import take_bands                 # noqa: E402
 from ser.materials import assign_path             # noqa: E402
 from ser.stages import name as stage_name         # noqa: E402
 
-STAGES = [("S0", "s0_mesh_check.py", "S0/{m}_mesh.npz"),
-          ("S1", "s1_po.py", "S1/{m}_S1.npz"),
-          ("S2", "s2_sbr.py", "S2/{m}_S2.npz"),
-          ("S3", "s3_edges.py", "S3/{m}_S3.npz")]
+STAGES = [("S0", "s0_mesh_check.py", "{m}/S0/{m}_mesh.npz"),          # layout: ser/outpaths.py
+          ("S1", "s1_po.py", "{m}/S1/{m}_S1.npz"),
+          ("S2", "s2_sbr.py", "{m}/S2/{m}_S2.npz"),
+          ("S3", "s3_edges.py", "{m}/S3/{m}_S3.npz")]
 IMAGE_STAGES = ("S1", "S2", "S3")
 
 
@@ -118,7 +118,7 @@ def main(argv):
             print(f"{m}: compute {what(m)}; images {', '.join(map(stage_name, imgs[m])) or 'none'}")
         return
     n = sum(len(v) for v in plan.values()) + sum(3 * len(v) for v in imgs.values())
-    pr = Progress(max(n, 1), os.path.join(out, "progress_run_all.txt"))
+    pr = Progress(max(n, 1), os.path.join(out, "_common", "progress_run_all.txt"))
     for m in names:
         pr.note(f"{m}: to compute {what(m)}")
     scripts = {st: sc for st, sc, _ in stages}

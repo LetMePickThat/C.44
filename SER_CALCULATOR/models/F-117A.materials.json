@@ -2,12 +2,12 @@
  "version": 1,
  "model": "F-117A",
  "obj": "F-117A.obj",
- "obj_sha": "177d90ad0fbaaa488056ae45b04051b1f7957021e0914f9157996f8e9c838473",
- "n_faces": 4329,
+ "obj_sha": "f7e0a1b8f4714d00baf228bb14b6b3bf4e2844583b18579a9c35aa2b7c2af537",
+ "n_faces": 2839,
  "default_material": "aluminium",
- "saved": "2026-12-02 11:09",
+ "saved": "2026-12-02 15:55",
  "faces": {
- "gold_canopy": [[4313,4328]],
- "ram_generic": [[0,4312]]
+ "gold_canopy": [[2823,2838]],
+ "ram_generic": [[0,2822]]
  }
 }

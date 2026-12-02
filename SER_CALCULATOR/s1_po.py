@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """S1 -- physical optics of the first bounce with exact shadowing, every direction of the grid, both radar bands.
 
-Input: <tool.out_dir>/S0/<model>_mesh.npz (repaired mesh, symmetries usable). Directions: the regular az / el grid and
+Input: <tool.out_dir>/<model>/S0/<model>_mesh.npz (repaired mesh, symmetries usable). Directions: the regular az / el grid and
 the fine cone around the nose and the fine side band normal to it (ser.frame, ship frame since 1 December 2026); poles and symmetric directions computed
 once (ser.po.unique_directions). Bands read from the radar file, frequencies.n_points_per_band points each.
 
-Outputs in <tool.out_dir>/S1/: <model>_S1.npz (scattering matrix [[HH, HV], [VH, VV]] per direction and frequency,
+Outputs in <tool.out_dir>/<model>/S1/ (ser/outpaths.py): <model>_S1.npz (scattering matrix [[HH, HV], [VH, VV]] per direction and frequency,
 complex, sigma = 4 pi |S|^2), <model>_S1.md (report), <model>_S1_<band>_<pol>.png (maps at the band centre),
 progress.txt (step counter).
 
@@ -27,6 +27,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ser import __version__, frame as F, mesh as M, po      # noqa: E402
 from ser.params import load                                 # noqa: E402
+from ser import outpaths as OP                    # noqa: E402
 from ser.progress import Progress                           # noqa: E402
 from ser.units import label as rcs_label, ticks as rcs_ticks  # noqa: E402
 
@@ -34,7 +35,7 @@ TASKS_PER_WORKER = 10
 
 
 def prepare(P, name: str):
-    s0 = os.path.join(P.path_of("tool.out_dir"), "S0", f"{name}_mesh.npz")
+    s0 = OP.mesh(OP.root(P), name)
     if not os.path.exists(s0):
         raise FileNotFoundError(f"{s0}: run s0_mesh_check.py first")
     z = np.load(s0)
@@ -180,9 +181,8 @@ def n_chunks_of(P, n: int) -> int:
 def probe(P, name: str) -> None:
     n = int(P.get("tool.s1_probe_directions"))
     m = prepare(P, name)
-    out_dir = os.path.join(P.path_of("tool.out_dir"), "S1")
-    os.makedirs(out_dir, exist_ok=True)
-    pr = Progress(2 + 2, os.path.join(out_dir, "progress_probe.txt"))
+    out_dir = OP.sdir(OP.root(P), name, "S1", make=True)
+    pr = Progress(2 + 2, os.path.join(OP.common(OP.root(P), "S1", make=True), "progress_probe.txt"))
     pr.step(f"{name}: building the ray-tracing scene(s) ({len(m['T'])} triangles)")
     eng = Engine(P, m)
     try:
@@ -334,7 +334,7 @@ def run_model(P, name: str, pr: Progress, out_dir: str, m, bands) -> None:
 
     w = np.cos(np.radians(G["el"]))[:, None] * np.ones(len(G["az"]))[None, :]
     r = [f"# S1 -- {name}: physical optics, first bounce, exact shadowing", "",
-         f"SER_CALCULATOR {__version__}; {time.strftime('%Y-%m-%d %H:%M')}; mesh `out/S0/{name}_mesh.npz` "
+         f"SER_CALCULATOR {__version__}; {time.strftime('%Y-%m-%d %H:%M')}; mesh `out/{name}/S0/{name}_mesh.npz` "
          f"({len(m['T'])} triangles); frame {F.frame_text(P)}; symmetries used: "
          f"{syms_text(m)}; {materials_text(P, m)}; bands computed in this run: {', '.join(res)}"
          f"{'; kept from an earlier run: ' + ', '.join(kept) if kept else ''}.", "",
@@ -377,13 +377,12 @@ def main(argv):
     from ser.stages import take_bands
     bands, argv = take_bands(P, argv)
     names = argv or list(P.get("models.names"))
-    out_dir = os.path.join(P.path_of("tool.out_dir"), "S1")
-    os.makedirs(out_dir, exist_ok=True)
+    out = OP.root(P)
     prep = {n: prepare(P, n) for n in names}
     n_steps = sum(2 + len(bands) * n_chunks_of(P, len(m["first"])) for m in prep.values())
-    pr = Progress(n_steps, os.path.join(out_dir, "progress.txt"))
+    pr = Progress(n_steps, os.path.join(OP.common(out, "S1", make=True), "progress.txt"))
     for n in names:
-        run_model(P, n, pr, out_dir, prep[n], bands)
+        run_model(P, n, pr, OP.sdir(out, n, "S1", make=True), prep[n], bands)
     pr.done()
 
 

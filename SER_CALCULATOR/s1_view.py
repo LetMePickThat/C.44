@@ -9,7 +9,7 @@ frequencies of the band; band_center: its centre point; key F switches them in t
 inside, in the same frame. Reference circles (view.ring_levels_dbsm) in the three principal planes (el 0, az 0 / 180
 and az 90 / 270), labelled with their RCS: a point of the bubble in such a plane on a circle has that RCS.
 
-Outputs (view.outputs): PNG captures <tool.out_dir>/S1/<model>_bubble_<band>_<view>.png (front = seen from the nose,
+Outputs (view.outputs): PNG captures <tool.out_dir>/<model>/<stage>/<model>_bubble_<band>_<view>.png (front = seen from the nose,
 side = from az 90 (+X OBJ, face 0), top = from el 90 (+Y OBJ, face 90), three-quarter = from az 45, el 30) and an interactive window.
 
   python s1_view.py MODEL [BAND ...] [--no-window | --window-only] [--stage S1|S2|S3]     (--no-window: PNG captures only, whatever view.outputs;
@@ -27,6 +27,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ser import frame as F                        # noqa: E402
 from ser.units import label as rcs_label, ticks as rcs_ticks  # noqa: E402
 from ser.params import load                       # noqa: E402
+from ser import outpaths as OP                    # noqa: E402
 from ser.fonts import set_vtk as set_font         # noqa: E402
 
 VIEWS = {"front": (0.0, 0.0), "side": (90.0, 0.0), "top": (0.0, 90.0), "three-quarter": (45.0, 30.0)}
@@ -65,8 +66,8 @@ def build(P, name: str, band: str, stage: str = "S1"):
     import vtk
     from vtk.util.numpy_support import numpy_to_vtk, numpy_to_vtkIdTypeArray
     out = P.path_of("tool.out_dir")
-    z = np.load(os.path.join(out, stage, f"{name}_{stage}.npz"))
-    m = np.load(os.path.join(out, "S0", f"{name}_mesh.npz"))
+    z = np.load(OP.result(out, name, stage))
+    m = np.load(OP.mesh(out, name))
     mode = P.get("view.frequency")
     if mode not in FREQ_MODES:
         raise ValueError(f"{P.path}: view.frequency '{mode}' unknown ({', '.join(FREQ_MODES)})")
@@ -627,7 +628,7 @@ def main(argv):
     stage, argv = take_stage(argv)
     name, bands = argv[0], argv[1:]
     if not bands:                                    # every band computed for this stage
-        with np.load(os.path.join(P.path_of("tool.out_dir"), stage, f"{name}_{stage}.npz")) as z_:
+        with np.load(OP.result(OP.root(P), name, stage)) as z_:
             bands = [b for b in P.bands() if f"S_{b}" in z_]
     B = F.basis(P)
     for band in bands:
@@ -850,7 +851,7 @@ def main(argv):
                 cam.SetViewUp(*up)
                 ren.ResetCameraClippingRange()
                 ren.ResetCamera()
-                fn = os.path.join(P.path_of("tool.out_dir"), stage, f"{name}_bubble_{band}_{vname}.png")
+                fn = OP.sfile(OP.root(P), name, stage, f"{name}_bubble_{band}_{vname}.png")
                 sub = (f"View {vname}: from az {az:.0f}°, el {el:.0f}°; up = "
                        f"{an['nose'] + ' OBJ (nose)' if el >= 89 else an['el90'] + ' OBJ (el +90°)'}; parallel projection. " + dots_note())
                 if s["rings"]:
@@ -892,7 +893,7 @@ def main(argv):
                 az = float(np.degrees(np.arctan2(y_, x_)) % 360.0)
                 el = float(np.degrees(np.arcsin(np.clip(z_, -1.0, 1.0))))
                 stamp_ = time.strftime("%Y%m%d-%H%M%S")
-                fn = os.path.join(P.path_of("tool.out_dir"), stage, f"{name}_bubble_{band}_free_{stamp_}.png")
+                fn = OP.sfile(OP.root(P), name, stage, f"{name}_bubble_{band}_free_{stamp_}.png")
                 proj = "parallel" if cam.GetParallelProjection() else "perspective"
                 sub = f"Free view: from az {az:.0f}°, el {el:.0f}°; {proj} projection. " + dots_note()
                 png_mode(True)

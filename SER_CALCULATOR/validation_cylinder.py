@@ -12,7 +12,7 @@ at the band centre (one frequency, as MathWorks), single bounce (S1, PO) and bou
 reference: PO of the curved side, k r h^2 cos(psi) sinc^2(k h sin psi) (psi from broadside), plus PO of the two flat
 end discs, (4 pi A^2 / lambda^2) cos^2(t) [2 J1(x) / x]^2, x = 2 k r sin t (t from the disc normal), added in power.
 
-Writes <tool.out_dir>/validation/<model>_rcscylinder_<band>.png and <model>_rcscylinder.md.
+Writes <tool.out_dir>/_common/validation/<model>_rcscylinder_<band>.png and <model>_rcscylinder.md.
 
   python validation_cylinder.py [MODEL] [--icons] (default CYL_D25_L100; --icons: a copy <...>_icons.png with the
                                                   cylinder at its orientation under each elevation tick, nothing else)
@@ -28,6 +28,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ser import frame as F                        # noqa: E402
 from ser.params import load                       # noqa: E402
+from ser import outpaths as OP                    # noqa: E402
 
 C = 299792458.0                                   # r and h read from the model's mesh (CYL_D25_L100: the MathWorks one)
 
@@ -107,21 +108,21 @@ def main(argv):
     argv = [a for a in argv if a != "--icons"]
     name = argv[0] if argv else "CYL_D25_L100"
     out = P.path_of("tool.out_dir")
-    od = os.path.join(out, "validation")
+    od = OP.common(out, "validation")
     os.makedirs(od, exist_ok=True)
     db = lambda s: 10 * np.log10(np.maximum(s, 1e-30))
-    with np.load(os.path.join(out, "S0", f"{name}_mesh.npz")) as m:
+    with np.load(OP.mesh(out, name)) as m:
         ext = m["V"].max(0) - m["V"].min(0)
     nose = np.abs(np.asarray(F.obj_vectors(F.basis(P), 0.0, 0.0)[0], float))
     H_M = float(ext @ nose)                                 # along the axis (nose)
     R_M = float(0.25 * (ext.sum() - H_M))                   # half the mean of the two other extents
     rows = []
-    with np.load(os.path.join(out, "S1", f"{name}_S1.npz")) as z1_, np.load(os.path.join(out, "S3", f"{name}_S3.npz")) as z3_:
+    with np.load(OP.result(out, name, "S1")) as z1_, np.load(OP.result(out, name, "S3")) as z3_:
         have = [b for b in P.bands() if f"S_{b}" in z1_ and f"S_{b}" in z3_]
     for band in have:
         fig, ax = plt.subplots(figsize=(10, 6.9 if icons else 6), dpi=150)
         for st, ls in (("S1", "-"), ("S3", "--")):
-            z = np.load(os.path.join(out, st, f"{name}_{st}.npz"))
+            z = np.load(OP.result(out, name, st))
             f = z[f"f_{band}_hz"]
             ic = len(f) // 2
             e, ij = cut(P, z)

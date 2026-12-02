@@ -8,7 +8,7 @@ Planes (ship frame since 1 December 2026, (x_s, y_s, z_s) = (+Z, +X, +Y) of the 
 psi = 0 is the nose for el0 and az0_180, and az 90 (+X OBJ, face 0) for az90_270. Radius = RCS in dBsm on
 [view.floor_dbsm, view.top_dbsm] with its m2 equivalent; polarisations cuts.pols at the band centre (always; view.frequency sets the bubble only).
 
-Outputs: <tool.out_dir>/<stage>/<model>_<stage>_cuts_<band>.png.
+Outputs: <tool.out_dir>/<model>/<stage>/<model>_<stage>_cuts_<band>.png.
 
   python s1_cuts.py [model ...] [--stage S1|S2]
 
@@ -23,6 +23,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ser.params import load                       # noqa: E402
+from ser import outpaths as OP                    # noqa: E402
 from ser.units import label as rcs_label, ticks as rcs_ticks  # noqa: E402
 
 def titles(P) -> dict:
@@ -64,9 +65,9 @@ def main(argv):
     pols = list(P.get("cuts.pols"))
     lo, hi = float(P.get("view.floor_dbsm")), float(P.get("view.top_dbsm"))
     # the cuts stay at the band centre whatever view.frequency (which sets the RCS bubble only; user, 1 Dec 2026)
-    out = os.path.join(P.path_of("tool.out_dir"), stage)
     ticks = rcs_ticks(P)
     for name in names:
+        out = OP.sdir(OP.root(P), name, stage)
         z = np.load(os.path.join(out, f"{name}_{stage}.npz"))
         for band in [b for b in P.bands() if f"S_{b}" in z]:      # the bands computed
             f = z[f"f_{band}_hz"]

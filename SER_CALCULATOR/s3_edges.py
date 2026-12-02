@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """S3 -- edge (fringe) correction added to S2, every direction of the grid, both radar bands (GPU, ser.edge_gpu).
 
-Input: <tool.out_dir>/S0/<model>_mesh.npz (edges: ser.edges, physics.edge_kinds, physics.sharp_edge_deg, pieces of at
-most physics.edge_segment_lambda wavelengths at the top of the band) and <tool.out_dir>/S2/<model>_S2.npz.
+Input: <tool.out_dir>/<model>/S0/<model>_mesh.npz (edges: ser.edges, physics.edge_kinds, physics.sharp_edge_deg, pieces of at
+most physics.edge_segment_lambda wavelengths at the top of the band) and <tool.out_dir>/<model>/S2/<model>_S2.npz.
 
-Outputs in <tool.out_dir>/S3/: <model>_S3.npz (S_<band> = S2 + edges, Se_<band> = edges alone; same layout as S2),
+Outputs in <tool.out_dir>/<model>/S3/ (ser/outpaths.py): <model>_S3.npz (S_<band> = S2 + edges, Se_<band> = edges alone; same layout as S2),
 <model>_S3.md (report), <model>_S3_<band>_<pol>.png (maps HH, VV, HV at the band centre), progress.txt.
 
   python s3_edges.py [model ...]
@@ -21,6 +21,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ser import __version__, edges as ED, po                # noqa: E402
 from ser.params import load                                 # noqa: E402
+from ser import outpaths as OP                    # noqa: E402
 from ser.progress import Progress                           # noqa: E402
 from ser.stamp import check_obj, current                    # noqa: E402
 import s1_po                                                # noqa: E402
@@ -44,7 +45,7 @@ def run_model(P, name: str, pr: Progress, out_dir: str, m, bands=None) -> None:
         raise ValueError(f"{P.path}: physics.edge_method '{P.get('physics.edge_method')}' unknown (keller_minus_po)")
     if sorted(P.get("physics.edge_kinds")) != ["convex", "open"]:
         raise ValueError(f"{P.path}: physics.edge_kinds must be ['convex', 'open'] (the only ones coded)")
-    s2p = os.path.join(P.path_of("tool.out_dir"), "S2", f"{name}_S2.npz")
+    s2p = OP.result(OP.root(P), name, "S2")
     if not os.path.exists(s2p):
         raise FileNotFoundError(f"{s2p}: run s2_sbr.py first")
     z2 = np.load(s2p)
@@ -190,14 +191,13 @@ def main(argv):
     from ser.stages import take_bands
     bands, argv = take_bands(P, argv)
     names = argv or list(P.get("models.names"))
-    out_dir = os.path.join(P.path_of("tool.out_dir"), "S3")
-    os.makedirs(out_dir, exist_ok=True)
+    out = OP.root(P)
     prep = {n: s1_po.prepare(P, n) for n in names}
     bat = int(P.get("physics.gpu_batch"))
     pr = Progress(sum(2 + len(bands) * math.ceil(len(m["first"]) / bat) for m in prep.values()),
-                  os.path.join(out_dir, "progress.txt"))
+                  os.path.join(OP.common(out, "S3", make=True), "progress.txt"))
     for n in names:
-        run_model(P, n, pr, out_dir, prep[n], bands)
+        run_model(P, n, pr, OP.sdir(out, n, "S3", make=True), prep[n], bands)
     pr.done()
 
 

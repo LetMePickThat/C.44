@@ -2,10 +2,10 @@
 """S2 -- shooting and bouncing rays (physical optics at every hit, up to physics.max_bounces), full polarisation,
 every direction of the grid, both radar bands (GPU engine ser.sbr_gpu).
 
-Input: <tool.out_dir>/S0/<model>_mesh.npz; the directions, bands, frequencies and ray densities of S1. Symmetric
+Input: <tool.out_dir>/<model>/S0/<model>_mesh.npz; the directions, bands, frequencies and ray densities of S1. Symmetric
 directions are computed once and rebuilt with their H / V bases (ser.sbr_gpu.symmetry_bases).
 
-Outputs in <tool.out_dir>/S2/: <model>_S2.npz (S_<band> total and Sb_<band> per bounce order, [[HH, HV], [VH, VV]],
+Outputs in <tool.out_dir>/<model>/S2/ (ser/outpaths.py): <model>_S2.npz (S_<band> total and Sb_<band> per bounce order, [[HH, HV], [VH, VV]],
 complex, sigma = 4 pi |S|^2; same layout as S1), <model>_S2.md (report), <model>_S2_<band>_<pol>.png (maps HH, VV, HV
 at the band centre), progress.txt.
 
@@ -23,6 +23,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ser import __version__, frame as SF, po               # noqa: E402
 from ser.params import load                                 # noqa: E402
+from ser import outpaths as OP                    # noqa: E402
 from ser.progress import Progress                           # noqa: E402
 import s1_po                                                # noqa: E402
 
@@ -96,7 +97,7 @@ def run_model(P, name: str, pr: Progress, out_dir: str, m, nb: int, bands=None) 
     w = (np.cos(np.radians(G["el"]))[:, None] * np.ones(len(G["az"]))[None, :]).ravel()
     w = w / w.sum()
     r = [f"# S2 -- {name}: shooting and bouncing rays, physical optics at every hit, up to {nb} bounces", "",
-         f"SER_CALCULATOR {__version__}; {time.strftime('%Y-%m-%d %H:%M')}; mesh `out/S0/{name}_mesh.npz` "
+         f"SER_CALCULATOR {__version__}; {time.strftime('%Y-%m-%d %H:%M')}; mesh `out/{name}/S0/{name}_mesh.npz` "
          f"({len(m['T'])} triangles); frame {SF.frame_text(P)}, H = e_az, V = e_el; "
          f"symmetries used: {s1_po.syms_text(m)}; {s1_po.materials_text(P, m)}; GPU (NVIDIA Warp); bands computed in this run: {', '.join(res)}"
          f"{'; kept from an earlier run: ' + ', '.join(kept) if kept else ''}.", "",
@@ -146,14 +147,13 @@ def main(argv):
     from ser.stages import take_bands
     bands, argv = take_bands(P, argv)
     names = argv or list(P.get("models.names"))
-    out_dir = os.path.join(P.path_of("tool.out_dir"), "S2")
-    os.makedirs(out_dir, exist_ok=True)
+    out = OP.root(P)
     prep = {n: s1_po.prepare(P, n) for n in names}
     bat = int(P.get("physics.gpu_batch"))
     pr = Progress(sum(2 + len(bands) * math.ceil(len(m["first"]) / bat) for m in prep.values()),
-                  os.path.join(out_dir, "progress.txt"))
+                  os.path.join(OP.common(out, "S2", make=True), "progress.txt"))
     for n in names:
-        run_model(P, n, pr, out_dir, prep[n], nb, bands)
+        run_model(P, n, pr, OP.sdir(out, n, "S2", make=True), prep[n], nb, bands)
     pr.done()
 
 

@@ -342,7 +342,8 @@ def symmetry_check(P, name: str, fc: "Faces", mats: np.ndarray) -> dict:
     Raises FileNotFoundError without the mesh check result."""
     from ser import frame as F, mesh as M
     from ser.stamp import MIRROR_X, forced_mirror
-    s0 = os.path.join(P.path_of("tool.out_dir"), "S0", f"{name}_mesh.npz")
+    from ser import outpaths as OP
+    s0 = OP.mesh(OP.root(P), name)
     if not os.path.exists(s0):
         raise FileNotFoundError(f"{s0}: run the mesh check (S0) first")
     with np.load(s0) as z:

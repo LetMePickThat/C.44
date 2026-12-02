@@ -1,7 +1,7 @@
 """SER_PREVIEW -- interactive 3D preview of the model selected in the Models list of the RCS Calculator window
 (user, 1 Dec 2026).
 
-The corrected mesh (out/S0/<model>_mesh.npz, the one every computation uses), or the source OBJ of models.dir while S0
+The corrected mesh (out/<model>/S0/<model>_mesh.npz, the one every computation uses), or the source OBJ of models.dir while S0
 has not run; drawn as the 3D view draws it (s1_view): grey shaded model (view.model_rgb), sharp edges and open
 boundaries as lines (view.model_edges, view.model_edge_rgb, physics.sharp_edge_deg), parallel projection, seen from
 the three-quarter view (az 45, el 30), no axes triad (user, 1 Dec 2026); with Half (mirror X), the mirror plane in
@@ -39,7 +39,8 @@ def _polydata(V: np.ndarray, T: np.ndarray) -> vtk.vtkPolyData:
 
 def load_model(P, out: str, name: str):
     """The polydata of the model (corrected mesh, else source OBJ), None if neither exists."""
-    mesh = os.path.join(out, "S0", f"{name}_mesh.npz")
+    from ser import outpaths as OP
+    mesh = OP.mesh(out, name)
     if os.path.exists(mesh):
         try:
             with np.load(mesh) as z:
@@ -141,7 +142,7 @@ class Preview(QFrame):
 
     def show_model(self, P, out: str, name: str | None) -> None:
         """Draw this model (nothing if None); redrawn only if its mesh file or the parameters changed."""
-        files = [os.path.join(out, "S0", f"{name}_mesh.npz"), os.path.join(P.path_of("models.dir"), f"{name}.obj"),
+        files = [os.path.join(out, name, "S0", f"{name}_mesh.npz"), os.path.join(P.path_of("models.dir"), f"{name}.obj"),
                  os.path.join(P.path_of("models.dir"), f"{name}.materials.json")] if name else []
         key = (name, P.path, os.path.getmtime(P.path)) + tuple(os.path.getmtime(f) if os.path.exists(f) else 0
                                                               for f in files)

@@ -10,7 +10,7 @@
      reference maximum left out. Closed forms recalled: 4 pi A^2 / lambda^2 at the normal; edge-on, one edge
      L^2 / pi for E along the edge in the plate plane (VV here; HH vanishes edge-on), the two edges interfering.
 
-Output: <tool.out_dir>/S3/checks.md; exit code 1 if a criterion fails. Run only with the user's OK.
+Output: <tool.out_dir>/_common/S3/checks.md; exit code 1 if a criterion fails. Run only with the user's OK.
 
   python s3_checks.py
 """
@@ -103,7 +103,7 @@ def main():
     null = float(P.get("checks.s3_null_db"))
     a0, a1, da = P.get("checks.s3_angles_deg")
     ang = np.arange(a0, a1 + 1e-9, da)
-    out_dir = os.path.join(P.path_of("tool.out_dir"), "S3")
+    out_dir = os.path.join(P.path_of("tool.out_dir"), "_common", "S3")     # ser/outpaths.py: COMMON
     os.makedirs(out_dir, exist_ok=True)
     bands = P.bands()
     pr = Progress(1 + 2 * len(bands), os.path.join(out_dir, "progress_checks.txt"))

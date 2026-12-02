@@ -1,7 +1,7 @@
 """STAGE_TIMES -- the wall time of the last computation of every stage of every model (user, 2 Dec 2026: shown in the
-GUI table). run_all.py records each stage it runs in out/stage_times.json:
+GUI table). run_all.py records each stage it runs in out/_common/stage_times.json:
     {model: {stage: {"s": seconds, "bands": ["S", "Ku"] or [], "when": "YYYY-MM-DD HH:MM"}}}
-Before the first record, the last run_all log (out/progress_run_all.txt) is read once to start the file.
+Before the first record, the last run_all log (out/_common/progress_run_all.txt) is read once to start the file.
 """
 from __future__ import annotations
 
@@ -15,13 +15,13 @@ LOG = "progress_run_all.txt"
 
 
 def _path(out: str) -> str:
-    return os.path.join(out, FILE)
+    return os.path.join(out, "_common", FILE)                # ser/outpaths.py: COMMON
 
 
 def _from_log(out: str) -> dict:
     """The stage times of the last run_all log ('  <t> s    <model>: <stage name> (<bands>): <secs> s' lines)."""
     from ser.stages import NAMES
-    log = os.path.join(out, LOG)
+    log = os.path.join(out, "_common", LOG)
     if not os.path.exists(log):
         return {}
     by_name = {v: k for k, v in NAMES.items()}

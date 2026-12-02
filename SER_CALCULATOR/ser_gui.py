@@ -37,8 +37,9 @@ from ser import __version__                                               # noqa
 from ser.stages import name as stage_name                                 # noqa: E402
 from ser.params import load                                               # noqa: E402
 
-STAGES = [("S0", "S0/{m}_mesh.npz"), ("S1", "S1/{m}_S1.npz"), ("S2", "S2/{m}_S2.npz"), ("S3", "S3/{m}_S3.npz")]
-CHECKS = [(f"{stage_name(s)} engine", f"{s.lower()}_checks.py", f"{s}/checks.md") for s in ("S1", "S2", "S3")] +          [("Materials", "materials_checks.py", "S2/materials_checks.md")]          # step M2 (user 2 Dec 2026)
+STAGES = [("S0", "{m}/S0/{m}_mesh.npz"), ("S1", "{m}/S1/{m}_S1.npz"), ("S2", "{m}/S2/{m}_S2.npz"),   # ser/outpaths.py
+          ("S3", "{m}/S3/{m}_S3.npz")]
+CHECKS = [(f"{stage_name(s)} engine", f"{s.lower()}_checks.py", f"_common/{s}/checks.md") for s in ("S1", "S2", "S3")] +          [("Materials", "materials_checks.py", "_common/S2/materials_checks.md")]          # step M2 (user 2 Dec 2026)
 VIEWS = ("front", "side", "top", "three-quarter")
 ICON = os.path.join(HERE, "assets", "icons", "rcs_calculator.png")
 NAMES_RE = re.compile(r'^(names\s*=\s*\{\s*value\s*=\s*)\[[^\]]*\]', re.M)
@@ -115,7 +116,7 @@ def source_faces(path: str):
 
 
 def triangles(out: str, m: str):
-    path = os.path.join(out, "S0", f"{m}_mesh.npz")
+    path = os.path.join(out, m, "S0", f"{m}_mesh.npz")
     if not os.path.exists(path):
         return None
     try:
@@ -658,7 +659,7 @@ class Main(QMainWindow):
         subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True)
 
     def run_all(self, label, extra):
-        self.start(label, ["run_all.py"] + extra, os.path.join(self.out, "progress_run_all.txt"))
+        self.start(label, ["run_all.py"] + extra, os.path.join(self.out, "_common", "progress_run_all.txt"))
 
     def band_args(self):
         b = self.band_run.currentData()
@@ -685,14 +686,13 @@ class Main(QMainWindow):
                                          "shapes (seconds; the edge ones a few minutes when the method-of-moments cache "
                                          "is out of date)."):
             return
-        stage = rep.split("/")[0]
-        self.start(f"{label} checks", [script], os.path.join(self.out, stage, "progress_checks.txt"),
+        self.start(f"{label} checks", [script], os.path.join(self.out, os.path.dirname(rep), "progress_checks.txt"),
                    after=lambda: self.show_text(f"{label} checks", os.path.join(self.out, rep)))
 
     # ------------------------------------------------------------------ results
     def image_file(self, kind):
         m, st, b = self.m_combo.currentText(), self.st_combo.currentData(), self.b_combo.currentText()
-        d = os.path.join(self.out, st)
+        d = os.path.join(self.out, m, st)
         if kind.startswith("Map "):
             return os.path.join(d, f"{m}_{st}_{b}_{kind[4:]}.png")
         if kind == "Polar cuts":
@@ -756,15 +756,15 @@ class Main(QMainWindow):
 
     def s0_report(self):
         m = self.m_combo.currentText()
-        self.show_text(f"{stage_name('S0')} report -- {m}", os.path.join(self.out, "S0", f"{m}_S0.md"))
+        self.show_text(f"{stage_name('S0')} report -- {m}", os.path.join(self.out, m, "S0", f"{m}_S0.md"))
 
     def stage_report(self):
         m, st = self.m_combo.currentText(), self.st_combo.currentData()
-        self.show_text(f"{stage_name(st)} report -- {m}", os.path.join(self.out, st, f"{m}_{st}.md"))
+        self.show_text(f"{stage_name(st)} report -- {m}", os.path.join(self.out, m, st, f"{m}_{st}.md"))
 
     def view3d(self):
         m, st, b = self.m_combo.currentText(), self.st_combo.currentData(), self.b_combo.currentText()
-        path = os.path.join(self.out, st, f"{m}_{st}.npz")
+        path = os.path.join(self.out, m, st, f"{m}_{st}.npz")
         if not os.path.exists(path):
             QMessageBox.information(self, "3D view", f"{stage_name(st)} is not computed for {m} yet.")
             return
@@ -780,7 +780,8 @@ class Main(QMainWindow):
                                HERE)
 
     def open_results(self):
-        os.startfile(os.path.join(self.out, self.st_combo.currentData()))
+        d = os.path.join(self.out, self.m_combo.currentText(), self.st_combo.currentData())
+        os.startfile(d if os.path.isdir(d) else self.out)
 
     def closeEvent(self, e):
         if self.proc is not None:
@@ -792,13 +793,13 @@ class Main(QMainWindow):
         e.accept()
 
 
-ERROR_LOG = os.path.join(HERE, "out", "gui_errors.log")
+ERROR_LOG = os.path.join(HERE, "out", "_common", "gui_errors.log")
 
 
 def install_error_hook():
     """An unexpected Python error in the window no longer ends the application (PyQt5 aborts on an uncaught
     exception when sys.excepthook is the default one; user, 2 Dec 2026: closing the Materials editor crashed it, Qt5Core
-    0xc0000409, no trace since the window runs without a console): the traceback goes to out/gui_errors.log and a
+    0xc0000409, no trace since the window runs without a console): the traceback goes to out/_common/gui_errors.log and a
     message box names it."""
     import traceback
 

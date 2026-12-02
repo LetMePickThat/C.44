@@ -8,7 +8,7 @@ vs zero-width cracks), symmetries about the nose axis (frame.nose_axis) by dista
 sizes against the wavelengths of the radar bands. The repaired model is written to models.dir as
 <model><models.repaired_suffix>.obj, then read back and checked against the repaired mesh.
 
-Outputs in <tool.out_dir>/S0/: <model>_S0.md (report), <model>_mesh.npz (repaired mesh + two-sided flags for S1),
+Outputs in <tool.out_dir>/<model>/S0/ (ser/outpaths.py): <model>_S0.md (report), <model>_mesh.npz (repaired mesh + two-sided flags for S1),
 S0_summary.md, progress.txt (step counter). The original OBJ files are never modified.
 
   python s0_mesh_check.py [model ...]
@@ -24,6 +24,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ser import __version__, mesh as M          # noqa: E402
 from ser.params import load                      # noqa: E402
+from ser import outpaths as OP                    # noqa: E402
 from ser.progress import Progress                # noqa: E402
 
 C0 = 299792458.0
@@ -121,7 +122,7 @@ def run_model(P, name: str, pr: Progress, out_dir: str) -> dict:
         f"triangulated, welded at {tol:g} m, collapsed / degenerate / duplicate triangles removed,",
         f"back-to-back pairs {'merged into one two-sided triangle' if b2b_rule == 'merge' else 'kept'} "
         f"({cst.n_duplicate_opposite}), winding consistent and outward per component",
-        f"{len(V)} vertices, {len(To)} triangles; two-sided flags and symmetries in out/S0/{name}_mesh.npz"], unit)
+        f"{len(V)} vertices, {len(To)} triangles; two-sided flags and symmetries in out/{name}/S0/{name}_mesh.npz"], unit)
 
     pr.step(f"{name}: read-back check")
     rb = M.read_obj(rep_path, unit)
@@ -228,10 +229,10 @@ def run_model(P, name: str, pr: Progress, out_dir: str) -> dict:
 def main(argv):
     P = load()
     names = argv or list(P.get("models.names"))
-    out_dir = os.path.join(P.path_of("tool.out_dir"), "S0")
-    os.makedirs(out_dir, exist_ok=True)
+    out = OP.root(P)
+    out_dir = OP.common(out, "S0", make=True)                  # summary and progress, common to the models
     pr = Progress(STAGES * len(names), os.path.join(out_dir, "progress.txt"))
-    res = [run_model(P, n, pr, out_dir) for n in names]
+    res = [run_model(P, n, pr, OP.sdir(out, n, "S0", make=True)) for n in names]
     s = ["# S0 -- mesh summary", "", f"{time.strftime('%Y-%m-%d %H:%M')}, SER_CALCULATOR {__version__}.", "",
          "| Model | Repaired file | Triangles | Extent (m) | Area (m²) | Components (closed) | Boundary edges | Edges > 2 faces | Orientation conflicts | Real openings | Cracks | Back-to-back pairs merged | Symmetries used |",
          "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]

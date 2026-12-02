@@ -12,6 +12,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ser.params import load                       # noqa: E402
+from ser import outpaths as OP                    # noqa: E402
 import s1_po                                       # noqa: E402
 from s1_view import STAGES, take_stage             # noqa: E402
 
@@ -21,8 +22,8 @@ POLS = {"S1": ("HH", "VV"), "S2": ("HH", "VV", "HV"), "S3": ("HH", "VV", "HV")}
 def main(argv):
     stage, argv = take_stage(argv)
     P = load()
-    out = os.path.join(P.path_of("tool.out_dir"), stage)
     for m in argv or list(P.get("models.names")):
+        out = OP.sdir(OP.root(P), m, stage)
         z = np.load(os.path.join(out, f"{m}_{stage}.npz"))
         G = dict(az=z["az_deg"], el=z["el_deg"])
         res = {b: (z[f"f_{b}_hz"], z[f"S_{b}"], None) for b in P.bands() if f"S_{b}" in z}   # the bands computed

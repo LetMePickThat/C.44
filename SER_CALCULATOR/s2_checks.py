@@ -9,7 +9,7 @@ at every frequency of both bands; gap at most checks.s2_tol_db. Run only with th
   square trihedral, edge 0.3 m, axis toward the radar: sigma_HH = sigma_VV = 12 pi a^4 / lambda^2, HV ~ 0
 and the consistency of the first bounce with S1 (ser.po_gpu) on 200 directions of every model (relative gap of S).
 
-Output: <tool.out_dir>/S2/checks.md; exit code 1 if a case is outside the tolerance.
+Output: <tool.out_dir>/_common/S2/checks.md; exit code 1 if a case is outside the tolerance.
 
   python s2_checks.py
 """
@@ -87,7 +87,7 @@ def main():
     P = load()
     tol = float(P.get("checks.s2_tol_db"))
     nb = int(P.get("physics.max_bounces"))
-    out_dir = os.path.join(P.path_of("tool.out_dir"), "S2")
+    out_dir = os.path.join(P.path_of("tool.out_dir"), "_common", "S2")     # ser/outpaths.py: COMMON
     os.makedirs(out_dir, exist_ok=True)
     pr = Progress(3 * len(P.bands()) + len(P.get("models.names")), os.path.join(out_dir, "progress_checks.txt"))
     u, h, v = F.obj_vectors(F.basis(P), 0.0, 0.0)

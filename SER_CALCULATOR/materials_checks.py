@@ -10,7 +10,7 @@
      closed form of one round trip through the sheet, -(r - t^2 exp(-2 j k g)) (t^2 left out under BRANCH_MIN).
   4. (M3) energy of the transparent materials: |r|^2 + |t|^2 <= 1 at every angle, frequency and polarisation.
 
-Output: <tool.out_dir>/S2/materials_checks.md; exit code 1 if a case is outside the tolerance.
+Output: <tool.out_dir>/_common/S2/materials_checks.md; exit code 1 if a case is outside the tolerance.
 
   python materials_checks.py
 """
@@ -38,7 +38,7 @@ def main(argv):
     names = list(lib)
     tol = float(P.get("checks.tol_db"))
     models = list(P.get("models.names"))
-    out = os.path.join(P.path_of("tool.out_dir"), "S2")
+    out = os.path.join(P.path_of("tool.out_dir"), "_common", "S2")         # ser/outpaths.py: COMMON
     os.makedirs(out, exist_ok=True)
     pr = Progress(2 + len(models), os.path.join(out, "progress_materials_checks.txt"))
     ok = True

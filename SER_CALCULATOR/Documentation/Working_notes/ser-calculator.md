@@ -227,3 +227,30 @@ also when the model's materials changed (already in the S1-S3 stamps). FR assign
 +-135 deg (z 0.524 m) all cfrp except their gold_canopy lens, their 4 bases gfrp -> cfrp; the diagonal mirror and the
 90 deg rotation went 6.98 -> 0.57 cm2 of material breaks (0.0027 %, the lens / body contact), the 5 symmetries kept.
 FR S1-S3 out of date, NOT recomputed.
+
+**2 Dec 2026, evening: F-117 models.** Two Sketchfab F-117 studied with Blender 5.3 (headless export, modifiers
+applied): Rhine_Lab_Muelsyse (CC BY, 196 triangles, one closed shell, exact left/right symmetry, no interior, but
+small fins and no canopy / intakes / nozzles) and andertan (CC BY-SA, 8 396 triangles, belly missing (18.9 m2 open),
+66 pieces, scale x1.21 and unequal per axis): Rhine added as `F117_RHINE`, then removed by the user (results inconsistent),
+andertan not kept. The user judged the F-117A fins more realistic, option A chosen (clean the F-117A, autonomous):
+- interior groups never hit by rays from outside: CockpitTub, Panels, Seat (cockpit), GBU-27L / R, Hook, FLIRBox
+  (0.7 %); the canopy glass and the FLIR window are gold_canopy (resistive sheet, ~10 % of the power transmitted),
+  so the cockpit and the FLIR box are KEPT; only GBU-27L, GBU-27R and Hook (behind opaque ram_generic doors) removed:
+  8 152 -> 5 262 triangles, exterior first hits unchanged;
+- no opening to close: the remaining loops are covered by separate panes (glass, FLIR window; PO two-sided);
+- planarity: in the original 90 m2 (26 % of the area) of triangles tilted > 1 deg from their polygon's plane (71 m2
+  on the fuselage, up to 40 mm of twist over 3.4 m), i.e. split specular flashes in Ku. Every polygon made planar
+  (iterative projection on the best-fit planes, coincident vertices moved together, mirror pairs averaged; vertex
+  moves median 0.01 mm, 99 % 27 mm, max 66 mm at the fin roots), uniform rescale x1.00099 back to the original length:
+  0.59 m2 left out of plane, all in 86 sliver quads 1-2 cm wide that became bow-ties (planar, overlapping halves);
+  narrower constraints or an anchor to the original positions tried: worse (flips in the free slivers, or folds kept);
+- topology unchanged (8 083 edges, 412 boundary, 60 components); the S0 mirror test still fails (asymmetric
+  antennas / DLIR / FLIR: 0.40 % of the area beyond 1 mm), forced mirror kept; materials carried over (2 823
+  ram_generic, 16 gold_canopy); original kept as models/F-117A_original.obj (not in models.names).
+F-117A S0-S3 out of date, NOT recomputed (the user computes from the GUI).
+
+**2 Dec 2026, evening: outputs by model (user).** `out/<model>/<stage>/` for the files of one model and one stage
+(names unchanged), `out/_common/<stage>/` for the files common to the models (S0 summary, engine checks, progress
+files, MoM caches), `out/_common/` for the run_all log, stage_times.json, validation/, the GUI error log; one module
+`ser/outpaths.py`, the 17 scripts / modules that built paths now go through it (or its layout). Existing outputs moved
+(no recomputation; the stamps do not depend on the paths); F117_RHINE leftovers deleted (user).
