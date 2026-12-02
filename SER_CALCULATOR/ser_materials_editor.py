@@ -190,14 +190,17 @@ class MaterialsEditor(QDialog):
         fcen = {b: float(np.mean(po.band_freqs(self.P, b))) for b in bands}
         t = self.mlist
         t.clear()
-        t.setColumnCount(3 + len(bands))
-        # the short R / T columns before the long parameter text, so that they stay in view
+        # the short R and T columns (one value each, centred under their header so that they follow it when a column
+        # is resized; user 2 Dec 2026) before the long parameter text
         nb = len(bands)
-        t.setHeaderLabels(["Material", "Model"] + [f"{b} R / T (dB)" for b in bands] + ["Values"])
-        for k, b in enumerate(bands):
-            t.headerItem().setToolTip(2 + k, f"Power reflected (R) and, for a sheet the rays go through, transmitted (T) "
-                                             f"at normal incidence, at the centre of the {b} band ({fcen[b] / 1e9:.2f} "
-                                             "GHz); 0 dB = all of it")
+        num = [(b, w) for b in bands for w in ("R", "T")]
+        t.setColumnCount(3 + len(num))
+        t.setHeaderLabels(["Material", "Model"] + [f"{b} {w} (dB)" for b, w in num] + ["Values"])
+        for k, (b, w) in enumerate(num):
+            what = "reflected" if w == "R" else "transmitted (sheets the rays go through; — : opaque)"
+            t.headerItem().setToolTip(2 + k, f"Power {what} at normal incidence, at the centre of the {b} band "
+                                             f"({fcen[b] / 1e9:.2f} GHz); 0 dB = all of it")
+            t.headerItem().setTextAlignment(2 + k, Qt.AlignCenter)
         used = set(self.mats)
         cats = [c for c in MT.CATEGORIES if any(d["category"] == c for d in self.lib.values())]
         cats += sorted({d["category"] for d in self.lib.values()} - set(cats))
@@ -210,23 +213,26 @@ class MaterialsEditor(QDialog):
             top.setFont(0, f_)
             top.setFlags(Qt.ItemIsEnabled)
             t.addTopLevelItem(top)
+            top.setFirstColumnSpanned(True)               # the category name over the whole line, never cut
             for m in names:
                 d = self.lib[m]
                 vals = []
                 for b in bands:
                     r, tr = MT.normal_db(d, fcen[b])
-                    vals.append(f"{r:+.1f}" + (f" / {tr:+.1f}" if tr is not None else ""))
+                    vals += [f"{r:+.1f}", "—" if tr is None else f"{tr:+.1f}"]
                 it = QTreeWidgetItem([m, d["type"]] + vals + [MT.params_text(d)])
                 it.setIcon(0, _icon(d["display_rgb"]))
                 it.setData(0, Qt.UserRole, m)
-                for k in range(2, 2 + nb):
-                    it.setTextAlignment(k, Qt.AlignRight | Qt.AlignVCenter)
+                for k in range(2, 2 + 2 * nb):
+                    it.setTextAlignment(k, Qt.AlignCenter)
                 top.addChild(it)
                 if m == MT.default_material(self.P) or first is None:
                     first = it                                   # the default material picked at opening
             top.setExpanded(any(m in used for m in names))
         for k in range(t.columnCount()):
             t.resizeColumnToContents(k)
+        for k in range(2, 2 + 2 * nb):                    # some room around the centred values
+            t.setColumnWidth(k, t.columnWidth(k) + 16)
         if first is not None:
             t.setCurrentItem(first)
         t.updateGeometry()

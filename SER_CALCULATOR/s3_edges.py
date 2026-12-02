@@ -66,6 +66,28 @@ def run_model(P, name: str, pr: Progress, out_dir: str, m, bands=None) -> None:
     planned = math.ceil(len(Fi) / int(P.get("physics.gpu_batch")))      # the chunks counted in main()
     res, stats = {}, {}
     t_all = time.perf_counter()
+    # double diffraction in the step counter (user, 2 Dec 2026: in Ku it is most of the stage and showed nothing):
+    # its runs (one per edge group, one per pair of groups) and their chunks counted before the first band
+    dd = {}
+    if eng2 is not None:
+        for band in bands:
+            f = po.band_freqs(P, band)
+            seg2 = ED.segments(ed, float(P.get("physics.edge_pair_segment_lambda")) * po.C0 / (P.bands()[band][1] * 1e9))
+            c2 = g2 = None
+            if m.get("tri_mat") is not None:
+                from ser import materials as MT
+                c2, g2 = MT.edge_groups(m["tri_mat"], seg2["fa"], seg2["fb"], MT.library(P), m["mat_names"], f)
+            if c2 is None or (len(g2) == 1 and np.allclose(g2[0][1], 1.0)):
+                masks = [None]
+            else:
+                K = len(g2)
+                masks = [c2 == ci for ci in range(K)] + [(c2 == ci) | (c2 == di) for ci in range(K) for di in range(ci + 1, K)]
+            sub_ = lambda sg, sel: sg if sel is None else {kk: v[sel] for kk, v in sg.items()}
+            chunks = [eng2.n_chunks(len(Fi), len(f), sub_(seg2, mk)) for mk in masks]
+            dd[band] = dict(seg2=seg2, c2=c2, g2=g2, chunks=chunks, run=0)
+            pr.total += sum(chunks)
+        pr.note(f"{name}: double diffraction planned, chunks per band: " +
+                ", ".join(f"{b} {sum(d['chunks'])} ({len(d['chunks'])} runs)" for b, d in dd.items()))
     for band in bands:
         f = po.band_freqs(P, band)
         lmax = float(P.get("physics.edge_segment_lambda")) * po.C0 / (P.bands()[band][1] * 1e9)
@@ -91,14 +113,24 @@ def run_model(P, name: str, pr: Progress, out_dir: str, m, bands=None) -> None:
         npair, sec2, used = 0, 0.0, np.zeros(1)
         Sdd = np.zeros_like(Se)
         if eng2 is not None:
-            seg2 = ED.segments(ed, float(P.get("physics.edge_pair_segment_lambda")) * po.C0 / (P.bands()[band][1] * 1e9))
+            seg2 = dd[band]["seg2"]
             rmin = float(P.get("physics.edge_pair_min_lambda")) * po.C0 / (P.bands()[band][1] * 1e9)
-            note = lambda j, n, b=band: pr.note(f"{name} {b}: double diffraction {j}/{n}")
+            D = dd[band]
+            R = len(D["chunks"])
+
+            def note(j, n, b=band, D=D, R=R):             # one counted step per chunk, named by run and band
+                if j == 1:                                # next run with pairs (a run without any reports nothing)
+                    D["run"] += 1
+                    while D["run"] <= R and D["chunks"][D["run"] - 1] == 0:
+                        D["run"] += 1
+                r = D["run"]
+                planned_ = D["chunks"][r - 1] if r - 1 < R else n
+                pr.chunk_step(f"{name} double diffraction {r}/{R} {b}: chunk {j}/{n}", j, n, planned_)
             if cls is None or (len(keys) == 1 and np.allclose(W[0], 1.0)):
                 Sdd, used, npair, sec2 = eng2.run(*args, seg2, note, rmin)
             else:
                 # pairs inside a class c weighted w_c^2, across classes c, d by w_c w_d: S(c u d) - S(c) - S(d)
-                c2, g2 = MT.edge_groups(m["tri_mat"], seg2["fa"], seg2["fb"], lib_, m["mat_names"], f)
+                c2, g2 = D["c2"], D["g2"]
                 k2, W2 = [g_[0] for g_ in g2], [g_[1] for g_ in g2]
                 single = {}
                 for ci in range(len(k2)):

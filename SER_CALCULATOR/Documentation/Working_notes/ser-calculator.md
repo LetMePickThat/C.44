@@ -319,3 +319,11 @@ incidence at each band centre, parameter text. THICKNESS OVERRIDE per face / sel
 "thickness_mm" {mm: ranges}, key '<mat>@<t>mm' resolved by MT.Library (variant of a slab / coated_pec); assigning a
 material resets the faces to its standard thickness; in the stamps only when overrides exist. Stamps of existing
 models unchanged (category / label kept out of stamp_text).
+
+2 Dec 2026 (night): S3 DOUBLE DIFFRACTION IN THE PROGRESS (user): its notes went only to out/_common/S3/progress.txt,
+the GUI bar / run_all saw nothing for minutes (Ku: most of the stage). Now each chunk is a counted step
+('<model> double diffraction r/R <band>: chunk j/n'), the runs (one per edge group + one per pair of groups) and their
+chunks counted before the first band (edge2_gpu.pair_count / Edge2Engine.n_chunks, checked equal to the real cut on
+F-117A: S 3 runs x 206, Ku 206 + 286 + 294). F-117A Ku: 64313 pair pieces (0.5 lambda at 14.5 GHz), 15.3 M pairs
+(22x S), about 1.3 s per chunk of the large runs: ~12 min, not hours. Table of the materials editor: R and T in
+separate columns, centred under their headers.

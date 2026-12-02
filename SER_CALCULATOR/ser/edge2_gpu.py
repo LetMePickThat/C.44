@@ -269,6 +269,26 @@ def pairs(seg: dict, reg: np.ndarray, nrm: np.ndarray):
             np.concatenate(GB), np.concatenate(PR).astype(np.int32), np.concatenate(FN), np.concatenate(PS))
 
 
+def pair_count(seg: dict, reg: np.ndarray) -> int:
+    """Number of pairs pairs() would build (no arrays): for the progress plan of the double diffraction."""
+    n = len(seg["mid"])
+    if n == 0:
+        return 0
+    open_ = seg["fb"] < 0
+    side_a = reg[seg["fa"]] * 2
+    side_b = np.where(open_, reg[seg["fa"]] * 2 + 1, reg[np.maximum(seg["fb"], 0)] * 2)
+    ids = np.concatenate([side_a, side_b]).astype(np.int64)
+    edge = np.concatenate([seg["edge"], seg["edge"]]).astype(np.int64)
+    per_id = np.bincount(ids)
+    _, per_id_edge = np.unique(ids * (int(edge.max()) + 1) + edge, return_counts=True)
+    return int((per_id.astype(np.int64) ** 2).sum() - (per_id_edge.astype(np.int64) ** 2).sum())
+
+
+def _batch(batch: int, npair: int, nf: int, ns: int) -> int:
+    nblk = (npair + PAIRS_PER_THREAD - 1) // PAIRS_PER_THREAD
+    return max(1, min(batch, int(_MAX_PART_BYTES // (nblk * nf * 8 * 8 + ns * 5))))
+
+
 class Edge2Engine:
     def __init__(self, V: np.ndarray, T: np.ndarray, device: str = "cuda:0", batch: int = 256):
         self.device, self.batch = device, batch
@@ -279,6 +299,14 @@ class Edge2Engine:
         self.reg = face_regions(V, T)
         c = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]])
         self.nrm = c / np.maximum(np.linalg.norm(c, axis=1), 1e-300)[:, None]
+
+    def n_chunks(self, n_dirs: int, nf: int, seg: dict) -> int:
+        """The chunks run() will report for these pieces (0 if no pair): the progress plan (user, 2 Dec 2026)."""
+        npair = pair_count(seg, self.reg)
+        if npair == 0:
+            return 0
+        b = _batch(self.batch, npair, nf, len(seg["mid"]))
+        return (n_dirs + b - 1) // b
 
     def run(self, U, Hs, Vs, freqs, seg, on_chunk=None, rmin: float = 0.0):
         k = 2 * np.pi * np.asarray(freqs, float) / 299792458.0
@@ -301,7 +329,7 @@ class Edge2Engine:
                           arr(PR, int), arr(PS, float), float(hstep), okp])
         self.n_pairs_on_face = int(okp.numpy().astype(int).sum())
         nblk = (npair + PAIRS_PER_THREAD - 1) // PAIRS_PER_THREAD
-        batch = max(1, min(self.batch, int(_MAX_PART_BYTES // (nblk * nf * 8 * 8 + ns * 5))))
+        batch = _batch(self.batch, npair, nf, ns)
         kd = wp.array(k.astype(np.float32), dtype=float, device=dev)
         n_chunks = (n + batch - 1) // batch
         t0 = time.perf_counter()
