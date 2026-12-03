@@ -100,9 +100,10 @@ sigma = 4 pi |S|^2. The satellite OBJs were turned on that date (x, y, z) -> (z,
 
 ## Materials
 
-Library `[materials.*]` of `ser_params.toml` (values probable, status D; merged with the user's list
+Library `[materials.*]` of `ser_params.toml` (values probable, status D unless validated: `generic_metal`, `cfrp`,
+`gfrp`, `ram_generic`, `gold_canopy`, `ir_mirror` validated by 3 Dec 2026; merged with the user's list
 Materiaux_SER.xlsx on 2 Dec 2026): 31 materials in 8 categories (`category`): Metals (`generic_metal`, perfect conductor,
-stands for every metal and alloy: |Gamma| >= 0.998), Composites and structure (`cfrp` 3e4 S/m, `gfrp`, `kevlar_epoxy`,
+stands for every metal and alloy: |Gamma| >= 0.998), Composites and structure (`cfrp` 3e4 S/m, `gfrp` 2 mm sheet, `kevlar_epoxy`,
 `carbon_carbon`, `c_sic`), Radomes and windows (`radome_quartz`, `scfs`, `pyroceram`, `si3n4`, `alumina`,
 `polycarbonate`, `glass_windshield`, `plexiglas`), IR domes (`alon`, `sapphire`, `spinel`, `zns`, `znse`), Canopy films
 and sheets (`gold_canopy`, `ir_mirror`), Absorbers and coatings (`ram_generic`, `ram_thin_ku`, `ram_thick_s`,
@@ -154,7 +155,7 @@ and power (`osr`, `solar_cell`, `betacloth`). Faces not assigned take `material_
   border distance in the PO kernel, then the reruns.
 - Integration of the Bounces + edges tables (`out/<model>/S3`) as the truth of the simulation (simplified el / az table, radar
   polarisation of the app: linear e_v transmitted, dual-polarised reception, roll of the target averaged or drawn).
-- Materials: values to be validated one by one (status D); possible `gfrp_shell` (thin sheet instead of half-space);
+- Materials: values to be validated one by one (status D);
   exact impedance-wedge diffraction for the edges of non-metal faces; multiple reflections between a sheet and what
   lies behind it beyond the bounce limit.
 

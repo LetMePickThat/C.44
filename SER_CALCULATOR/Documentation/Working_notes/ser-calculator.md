@@ -705,3 +705,15 @@ statistics (the principal-cut 85 deg points among them).
   A hard threshold leaves a jump at x = x0 (far-edge p-p factor |2T - 1|^2 ~ 0.3 at x = 0.5, about -5 dB).
 
 Sheets near grazing closed by the user 3 Dec 2026 as option B (documented limit, README), option A kept for a possible later development.
+
+Materials, values one by one (user 3 Dec 2026, order ram_generic, gfrp, ir_mirror; reflection = band means at
+normal incidence S / C / X / Ku, 41 points per band, ser.materials):
+- ram_generic: kept as is (1.5 mm, eps 10 - j1, Debye chi0 15, fr 1 GHz: -8.5 / -10.7 / -12.7 / -9.6 dB; mu_r
+  1.15 - j1.49 at 10 GHz, Materiaux_SER.xlsx mu'' ~1-2). Variants shown: 1 / 2 mm, eps 12 - j1.2 (xlsx) / 7 - j0.5,
+  chi0 8 / 25, fr 0.5 / 2 GHz.
+- gfrp: dielectric half-space (opaque -8.9 dB) -> slab 2 mm, eps 4.5 - j0.07 (status V): reflection -13.4 / -8.3 /
+  -5.5 / -4.2 dB, transmission -0.2 / -0.8 / -1.6 / -2.2 dB. Used only on FR (0.407 m2, 20 % of the area): what lies
+  behind those faces now shows through. Variants shown: 1 / 3 / 5 mm, on metal (~0 dB), eps 4.2 - j0.06 / 4.8 - j0.1.
+- ir_mirror: resistive sheet kept, 0.25 -> 0.5 ohm/sq (real 100 nm film, 1.5-2x the bulk): reflection -0.023 dB,
+  transmission ~ -52 dB (under BRANCH_MIN: opaque in practice).
+FR S1-S3 out of date (material values in the stamps), not rerun; F-117A unaffected (ram_generic, gold_canopy only).
