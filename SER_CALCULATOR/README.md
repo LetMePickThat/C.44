@@ -143,11 +143,15 @@ and power (`osr`, `solar_cell`, `betacloth`). Faces not assigned take `material_
   and running back to the radar; no closed form with one coefficient fits several shapes (per-edge traveling waves,
   far-end launch, Michaeli equivalent currents and Sikta corners all tried, detail in the working notes). Small on
   irregular objects whose background is set by many scatterers; large on shapes built to be quiet.
-- **Zero-thickness sheets near grazing** (p polarisation, E in the plane of incidence): the engine is 6-18 dB too
-  high within ~15 deg of the sheet plane and gives -15 to -47 dBsm of spurious VV in the plane of non-rectangular
-  sheets (the method of moments gives exactly 0 edge-on). Two-face model under test (option A, 3 Dec 2026:
-  applied only near grazing; `diagnostics/two_face.py`, detail in the working notes); if the diagonal cut of the
-  square plate regresses, closed as a documented limit (option B).
+- **Known limit, zero-thickness sheets near grazing** (closed 3 Dec 2026, option B; option A possible later):
+  p polarisation (E in the plane of incidence), the engine is 6-18 dB too high within ~15 deg of the sheet plane
+  (square plate of item 1: 80 / 85 deg 6.5 / 18.4 dB in S) and gives -15 to -47 dBsm of spurious VV in the plane of
+  non-rectangular sheets (the method of moments gives exactly 0 edge-on; rectangular sheets are exact edge-on by the
+  cancellation of their parallel edges). Option A, kept in `diagnostics/two_face.py` / `two_face_checks.py`: two-face
+  model applied where x = sqrt(2 k D) sin(psi / 2) <= 0.5 (85 deg within 1-1.5 dB of the MoM, edge-on and in-plane
+  VV exactly 0, no regression elsewhere; wider thresholds degrade the diagonal cut in VV); its reach on a 2 m panel
+  is only +-1.6 deg (Ku) / +-3.6 deg (S) around the panel plane; porting needs the sheet polygons and a per-facet
+  border distance in the PO kernel, then the reruns.
 - Integration of the Bounces + edges tables (`out/<model>/S3`) as the truth of the simulation (simplified el / az table, radar
   polarisation of the app: linear e_v transmitted, dual-polarised reception, roll of the target averaged or drawn).
 - Materials: values to be validated one by one (status D); possible `gfrp_shell` (thin sheet instead of half-space);

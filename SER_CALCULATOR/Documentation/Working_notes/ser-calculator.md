@@ -691,3 +691,17 @@ Work 1 closed by the user with the caveat (other satellites, weaker multiple-bou
 at the end of the development (3 Dec 2026).
 
 Choice 3 Dec 2026 (user): work on sheets, option A tried with one control (two_face_checks.py, thresholds x0 0.5 / 1 / 1.5 / 2 shown, the value to be set by the user).
+
+Option A control (two_face_checks.py, 3 Dec 2026): two-face model only where x_c = sqrt(2 k D) sin(psi / 2) <= x0
+(D = sheet extent along the in-plane travel). Points below the MoM max + checks.s3_null_db are left out of the zone
+statistics (the principal-cut 85 deg points among them).
+  x0 = 0.5: every zone statistic equal to the engine's (no regression anywhere); edge-on exactly 0; in-plane VV of the
+    three shapes exactly 0; principal cut 85 deg (x 0.27-0.34) -34.8 / -36.3 / -37.2 / -40.7 dBsm against the MoM
+    -33.8 / -35.0 / -35.7 / -39.3 (engine -15.4 / -19.0 / -21.3 / -24.9); 80 deg (x 0.53-0.69) left to the engine
+    (S 6.5 dB high).
+  x0 = 1: principal 70-85 max S 6.47 -> 3.02 dB, C 3.78 -> 2.90; diagonal VV 70-85 median S 5.9 -> 15.1, C 10.0 -> 12.1
+    (regression).
+  x0 = 1.5, 2: as the model everywhere in 70-85 (diagonal VV regression 15-23 dB median).
+  A hard threshold leaves a jump at x = x0 (far-edge p-p factor |2T - 1|^2 ~ 0.3 at x = 0.5, about -5 dB).
+
+Sheets near grazing closed by the user 3 Dec 2026 as option B (documented limit, README), option A kept for a possible later development.
