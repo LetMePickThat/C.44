@@ -101,13 +101,13 @@ sigma = 4 pi |S|^2. The satellite OBJs were turned on that date (x, y, z) -> (z,
 ## Materials
 
 Library `[materials.*]` of `ser_params.toml` (values probable, status D; merged with the user's list
-Materiaux_SER.xlsx on 2 Dec 2026): 31 materials in 8 categories (`category`): Metals (`aluminium`, perfect conductor,
+Materiaux_SER.xlsx on 2 Dec 2026): 31 materials in 8 categories (`category`): Metals (`generic_metal`, perfect conductor,
 stands for every metal and alloy: |Gamma| >= 0.998), Composites and structure (`cfrp` 3e4 S/m, `gfrp`, `kevlar_epoxy`,
 `carbon_carbon`, `c_sic`), Radomes and windows (`radome_quartz`, `scfs`, `pyroceram`, `si3n4`, `alumina`,
 `polycarbonate`, `glass_windshield`, `plexiglas`), IR domes (`alon`, `sapphire`, `spinel`, `zns`, `znse`), Canopy films
 and sheets (`gold_canopy`, `ir_mirror`), Absorbers and coatings (`ram_generic`, `ram_thin_ku`, `ram_thick_s`,
 `pu_erosion`), Thermal protection and ablatives (`silica_phenolic`, `carbon_phenolic`, `cork_p50`), Satellite thermal
-and power (`osr`, `solar_cell`, `betacloth`). Faces not assigned take `material_assign.default_material` (aluminium).
+and power (`osr`, `solar_cell`, `betacloth`). Faces not assigned take `material_assign.default_material` (generic_metal).
 
 - **Materials tree** of the editor: folded by category (open: those the model uses), one line per material with a short
   description (`label`), its model, the reflected / transmitted power at normal incidence at each band centre (dB) and its parameters.

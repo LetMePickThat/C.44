@@ -4,7 +4,7 @@
  "obj": "F-117A.obj",
  "obj_sha": "3be32fa4b3effe9beb77c030c1e8813b80b17c42bf0e21b0fc1875b581e18965",
  "n_faces": 2839,
- "default_material": "aluminium",
+ "default_material": "generic_metal",
  "saved": "2026-12-02 15:55",
  "faces": {
  "gold_canopy": [[2823,2838]],

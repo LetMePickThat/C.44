@@ -431,7 +431,7 @@ fine cones dropped when step <= nose_fine_deg; bubble coarsened to >= 1 deg (s1_
 Estimates at 0.1 deg: F-117A ~100 h S+Ku, 17 GB RAM per band, ~15 GB disk. Not yet run end to end at another step.
 
 2 Dec 2026 (late): MATERIALS LIBRARY merged with the user's Materiaux_SER.xlsx (accepted): 31 materials in 8
-categories (materials.<m>.category; MT.CATEGORIES order); every metal = aluminium (pec, |Gamma| >= 0.998); cfrp
+categories (materials.<m>.category; MT.CATEGORIES order); every metal = generic_metal (pec, |Gamma| >= 0.998); cfrp
 sigma 1e4 -> 3e4 (FR results now out of date); new: kevlar_epoxy, carbon_carbon, c_sic, radome_quartz, scfs,
 pyroceram, si3n4, alumina, polycarbonate, glass_windshield, alon, sapphire, spinel, zns, znse, ram_thin_ku,
 ram_thick_s, pu_erosion, silica_phenolic, carbon_phenolic, cork_p50, osr, solar_cell, betacloth (standard thicknesses
@@ -534,3 +534,28 @@ Review Revue_SER_F-117A_S3.md (3 Dec 2026), answers:
 - Found in the same check: in the plate plane VV (E normal to the zero-thickness diamond) the MoM is exactly zero
   but PO + edges gives -16 to -47 dBsm (the hard Keller term of the edges seen across the plate, phi = 0, exact grazing
   over the face): spurious, matters for open sheets (panels) cut edge-on by the grid. To treat with the surface waves.
+
+Edge-lobe criterion redefined (user 3 Dec 2026, fidelity review point 3), s3_checks.py plate_in_plane (diamonds and
+triangle): (1) core = half-power half-width asin(1.392 lambda / (2 pi L)) of each edge lobe, HH |gap| <=
+checks.s3_diamond_tol_db (2 dB); (2) flanks = between the core and the first null, points no more than
+checks.s3_lobe_flank_db (10 dB) below the lobe peak (MoM), |gap| <= checks.s3_lobe_flank_tol_db (4 dB); deeper flanks,
+nulls, VV, tips documented. Replayed on the 67.5 deg diamond values of checks.md (MoM cache not on this PC): cores
+1.65 / 1.79 / 1.67 / 1.67 dB, flanks 3.52 / 2.28 / 2.18 / 2.18 dB (S / C / X / Ku): both pass (the whole-lobe criterion
+failed at 7 to 21 dB). The same core window becomes the traveling-wave criterion 7 (lobe non-regression).
+
+Material aluminium renamed generic_metal (user 3 Dec 2026: it stands for any metal); the older notes above keep the old name.
+
+Second shapes for the traveling waves, MoM run on this PC 3 Dec 2026 (s3_checks.py --tw-only, band by band, MoM
+saved every 5 directions; caches mom_cache_diamond45_<band> / mom_cache_triangle_<band>, 2821 unknowns for the
+diamond in S, ~16-40 min per shape and band; report out/_common/S3/checks_tw.md). Engine as is (no traveling wave),
+HH, lobe cores / flanks / median gap within 20 deg of the tips:
+  diamond 45 deg: S 3.40 / 16.97 / 5.95, C 2.51 / 23.66 / 6.92, X and Ku 2.58 / 11.57 / 6.59 dB: FAILS the cores; the
+    MoM shows no edge lobe at 45 / 135 deg (flat ~-18.5 to -19 dBsm over 36-54 deg in S) where the engine gives the
+    clean lobe of one edge (peak L^2 / pi = -15.43 dBsm, 3.4 dB high, flanks far too low). At 45 deg the lit edge has a
+    parallel edge across the plate and the two other edges lie along the line of sight (strongest traveling waves):
+    the missing mechanisms fill the lobe. Tips median only 6-7 dB (the 90 deg corners).
+  triangle 60 deg: S 0.44 / 1.85 / 16.30, C 0.35 / 0.79 / 16.83, X and Ku 0.08 / 0.28 / 16.44 dB: cores and flanks
+    pass, tips 16-17 dB low (traveling waves missing).
+X and Ku give the same numbers (same electrical size, 5 lambda). Next: the per-edge traveling-wave form with the C of
+the 67.5 deg diamond on these two shapes (numpy), then decide the model.
+Triangle apex 60 deg validated (user 3 Dec 2026). gold_canopy 10 ohm/sq validated (user 3 Dec 2026).

@@ -4,7 +4,7 @@
   1. plate of every material of the library, seen face on, every frequency of both bands: |S / S_pec|^2 against the
      reflection coefficient |gamma(f, 0)|^2 of ser.materials (closed form of the layered surface), and the phase of
      S / S_pec against -gamma; gap at most checks.tol_db.
-  2. the material kernel with an all-aluminium table against the perfect-conductor kernel, 3 bounces, on 64
+  2. the material kernel with an all-generic_metal table against the perfect-conductor kernel, 3 bounces, on 64
      directions of every model and both bands: relative gap of the complex amplitudes (float32 arithmetic, ~1e-6).
   3. (M3) a metal plate 7 and 11 cm behind each transparent sheet, face on: the bounce orders summed against the
      closed form of one round trip through the sheet, -(r - t^2 exp(-2 j k g)) (t^2 left out under BRANCH_MIN).
@@ -70,7 +70,7 @@ def main(argv):
             ok &= bool(good)
             r.append(f"| {nm} | {lib[nm]['type']} | {band} | {gap:.4f} | {pgap:.3f} | "
                      f"{10 * np.log10(abs(g[len(f) // 2]) ** 2):+.2f} | {'pass' if good else 'FAIL'} |")
-    r += ["", "## 2. Material kernel with an all-aluminium table against the perfect-conductor kernel (3 bounces)", "",
+    r += ["", "## 2. Material kernel with an all-generic_metal table against the perfect-conductor kernel (3 bounces)", "",
           "| Model | Band | Directions | material kernel: max |S - S_pec| / max |S_pec| | ray-tree kernel (M3) | Result |",
           "|---|---|---|---|---|---|"]
     for name in models:
@@ -83,9 +83,9 @@ def main(argv):
             args = (m["U"][sel], m["Hs"][sel], m["Vs"][sel], f, d, m["corners"], 3)
             S0, _, _, _ = SbrEngine(m["V"], m["T"]).run(*args)
             S1, _, _, _ = SbrEngine(m["V"], m["T"], tri_mat=np.zeros(len(m["T"]), np.int32),
-                                    mat_table=lambda fr: MT.tables(lib, ["aluminium"], fr)).run(*args)
+                                    mat_table=lambda fr: MT.tables(lib, ["generic_metal"], fr)).run(*args)
             S2, _, _, _ = SbrEngine(m["V"], m["T"], tri_mat=np.zeros(len(m["T"]), np.int32),           # ray tree (M3)
-                                    mat_table=lambda fr: MT.tables(lib, ["aluminium", "plexiglas"], fr),
+                                    mat_table=lambda fr: MT.tables(lib, ["generic_metal", "plexiglas"], fr),
                                     transparent=np.array([0, 1])).run(*args)
             rel = float(np.abs(S1 - S0).max() / max(np.abs(S0).max(), 1e-30))
             rel2 = float(np.abs(S2 - S0).max() / max(np.abs(S0).max(), 1e-30))

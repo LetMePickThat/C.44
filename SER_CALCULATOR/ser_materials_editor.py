@@ -6,7 +6,9 @@ when the model has some, can be selected from the list. Pick a material and Assi
 models/<model>.materials.json (per polygon of the OBJ, so the angle criterion only serves the selection). Mouse: the
 rotation of the 3D views (rotate left, pan middle, zoom wheel); a click without moving picks; Ctrl + click
 adds a face, Ctrl + drag selects the faces lying for more than material_assign.box_face_share of their area in a
-rectangle (Ctrl + Shift + drag removes them).
+rectangle (Ctrl + Shift + drag removes them). Right click on the model (user, 3 Dec 2026): Thickness… (the thickness
+window, with Reset = the standard thickness) and Info (the selection: polygons, faces, area, materials, thickness, OBJ
+groups, normal); a right click on an unselected face selects it first, beside the model it keeps the selection.
 
 Materials (user, 2 Dec 2026): a tree folded by category (open: the categories the model uses), one line per material
 with the values the RCS computation takes (parameters, reflected and transmitted power at normal incidence at the
@@ -131,7 +133,7 @@ class MaterialsEditor(QDialog):
         tip = QLabel("Click: one face (all its polygons within the angle). Shift or Ctrl + click: add / remove a face. Click beside the model: clear the selection. "
                      f"Ctrl + drag: the faces (visible in it) lying for more than "
                      f"{100 * self.box_share:.0f} % of their area in the rectangle. Ctrl + Shift + drag: remove them. "
-                     "Drag: turn the view.")
+                     "Drag: turn the view. Right click: thickness, info.")
         tip.setWordWrap(True)
         sl.addWidget(self.info)
         sl.addWidget(tip)
@@ -151,16 +153,14 @@ class MaterialsEditor(QDialog):
         b.setEnabled(len(self.fc.obj_names) > 1)
         sl.addWidget(b)
 
-        sl.addWidget(QLabel("Materials"))
+        sl.addWidget(QLabel("Materials library"))
         self.mlist = _MatTree()
         self._fill_tree()
         self.mlist.setContextMenuPolicy(Qt.CustomContextMenu)             # right click (user, 2 Dec 2026)
         self.mlist.customContextMenuRequested.connect(self._mat_menu)
         sl.addWidget(self.mlist)
         for text, fn in (("Assign to the selection", self.assign), ("Select every face of this material", self.select_mat),
-                         ("Thickness of the selection…", self.set_thickness),
-                         ("Standard thickness for the selection", self.reset_thickness),
-                         ("Check symmetry", self.check_symmetry)):          # clear: a click beside the model
+                         ("Thickness of the selection…", self.set_thickness)):  # clear: a click beside the model
             b = QPushButton(text)
             b.clicked.connect(fn)
             sl.addWidget(b)
@@ -169,7 +169,7 @@ class MaterialsEditor(QDialog):
         sl.addWidget(self.legend)
         sl.addStretch(1)
         row = QHBoxLayout()
-        for text, fn in (("Save", self.save), ("Close", self.reject)):
+        for text, fn in (("Check symmetry", self.check_symmetry), ("Save", self.save), ("Close", self.reject)):
             b = QPushButton(text)
             b.clicked.connect(fn)
             row.addWidget(b)
@@ -261,13 +261,32 @@ class MaterialsEditor(QDialog):
         cur = [self.thick[i] if np.isfinite(self.thick[i]) else float(self.lib[self.mats[i]]["thickness_m"])
                for i in idx[ok_]]
         std = ", ".join(f"{m} {1e3 * float(self.lib[m]['thickness_m']):g} mm" for m in mats_)
-        v, ok = QInputDialog.getDouble(self, "Thickness of the selection",
-                                       f"Thickness (mm) of {int(ok_.sum())} polygons ({', '.join(mats_)}).\n"
-                                       f"Standard: {std}." + (f"\n{int((~ok_).sum())} selected polygons without a "
-                                                              "thickness are left as they are." if (~ok_).any() else ""),
-                                       1e3 * float(np.median(cur)), 0.001, 1000.0, 3)
-        if not ok:
+        from PyQt5.QtWidgets import QDialogButtonBox
+        dlg = QDialog(self)
+        dlg.setWindowTitle("Thickness of the selection")
+        dlg.setWindowFlags(dlg.windowFlags() & ~Qt.WindowContextHelpButtonHint)
+        dl = QVBoxLayout(dlg)
+        dl.addWidget(QLabel(f"Thickness (mm) of {int(ok_.sum())} polygons ({', '.join(mats_)}).\n"
+                            f"Standard: {std}." + (f"\n{int((~ok_).sum())} selected polygons without a "
+                                                   "thickness are left as they are." if (~ok_).any() else "")))
+        spin = QDoubleSpinBox()
+        spin.setRange(0.001, 1000.0)
+        spin.setDecimals(3)
+        spin.setValue(1e3 * float(np.median(cur)))
+        dl.addWidget(spin)
+        bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Reset | QDialogButtonBox.Cancel)
+        bb.button(QDialogButtonBox.Reset).setToolTip("The standard thickness of their material for the selected faces")
+        reset = {"on": False}
+        bb.accepted.connect(dlg.accept)
+        bb.rejected.connect(dlg.reject)
+        bb.button(QDialogButtonBox.Reset).clicked.connect(lambda: (reset.update(on=True), dlg.accept()))
+        dl.addWidget(bb)
+        if dlg.exec_() != QDialog.Accepted:
             return
+        if reset["on"]:                       # Reset (user, 3 Dec 2026; was the button Standard thickness for the selection)
+            self.reset_thickness()
+            return
+        v = float(spin.value())
         for i in idx[ok_]:
             std_i = float(self.lib[self.mats[i]]["thickness_m"])
             self.thick[i] = np.nan if abs(v / 1e3 - std_i) < 1e-9 else v / 1e3
@@ -362,9 +381,13 @@ class MaterialsEditor(QDialog):
         self.press = None
         self.box = None                                      # Ctrl + drag: rectangle selection in progress
         self._ids = {}
+        self.rpress = None                                   # right click: the context menu (user, 3 Dec 2026)
         for ev, fn in (("LeftButtonPressEvent", self._press), ("LeftButtonReleaseEvent", self._release),
-                       ("MouseMoveEvent", self._move)):
+                       ("MouseMoveEvent", self._move), ("RightButtonPressEvent", self._rpress)):
             self._ids[ev] = self.iren.AddObserver(ev, fn, 2.0)
+        # VTK 9.7: the trackball style takes the right release (its zoom), the interactor's observers never see it;
+        # the end of that zoom (EndInteractionEvent, at the release) stands for it
+        self.iren.AddObserver("EndInteractionEvent", self._rrelease, 2.0)
         # the rubber band of the rectangle selection (2D, over the scene)
         self.band_pts = vtk.vtkPoints()
         self.band_pts.SetNumberOfPoints(4)
@@ -505,6 +528,96 @@ class MaterialsEditor(QDialog):
         else:
             self.sel = face.copy()
         self._colours()
+
+    def _rpress(self, obj, _ev):
+        self.rpress = self.iren.GetEventPosition()            # a right drag stays VTK's zoom
+
+    def _rrelease(self, obj, _ev):
+        """Right click without moving: a face not in the selection becomes the selection, then the menu."""
+        if self.rpress is None:                      # an end of interaction that is no right click (rotation, pan)
+            return
+        x, y = self.iren.GetEventPosition()
+        x0, y0 = self.rpress
+        self.rpress = None
+        if abs(x - x0) > CLICK_PX or abs(y - y0) > CLICK_PX:
+            return
+        if self.picker.Pick(x, y, 0, self.ren) and self.picker.GetCellId() >= 0 and self.picker.GetActor() is self.act:
+            face = self.lab == self.lab[self.fc.tri_face[self.picker.GetCellId()]]
+            if not self.sel[face].any():
+                self.sel = face.copy()
+                self._colours()
+        from PyQt5.QtGui import QCursor
+        from PyQt5.QtWidgets import QMenu
+        menu = QMenu(self)
+        a_th = menu.addAction("Thickness…")
+        a_in = menu.addAction("Info")
+        for a_ in (a_th, a_in):
+            a_.setEnabled(bool(self.sel.any()))
+        got = menu.exec_(QCursor.pos())
+        if got is a_th:
+            self.set_thickness()
+        elif got is a_in:
+            self.sel_info()
+
+    def sel_info(self):
+        """What the selection is made of: polygons, faces at the current angle, area, per material (area, model,
+        thickness standard / own), OBJ groups, mean normal (when the selection is flat)."""
+        idx = np.flatnonzero(self.sel)
+        if not len(idx):
+            return
+        A = self.fc.area[idx]
+        nface = len(np.unique(self.lab[idx]))
+        rows = []
+        for m in sorted(set(self.mats[idx])):
+            k = idx[self.mats[idx] == m]
+            d = self.lib.get(m, {})
+            th = ""
+            if d.get("type") in MT.THICK_TYPES:
+                std = 1e3 * float(d["thickness_m"])
+                own = self.thick[k][np.isfinite(self.thick[k])]
+                th = f"standard {std:g} mm" + (f"; own on {len(own)} polygons: {', '.join(f'{1e3 * x:g}' for x in np.unique(own))} mm"
+                                               if len(own) else "")
+            rows.append(f"<tr><td nowrap>{m}</td><td nowrap>{d.get('type', '?')}</td><td nowrap align='right'>{len(k)}</td>"
+                        f"<td nowrap align='right'>{self.fc.area[k].sum():.4g}</td>"
+                        f"<td nowrap align='right'>{100 * self.fc.area[k].sum() / max(A.sum(), 1e-300):.1f} %</td>"
+                        f"<td nowrap>{th or '–'}</td></tr>")
+        grp = ""
+        if len(self.fc.obj_names) > 1:
+            g = np.bincount(self.fc.face_obj[idx], minlength=len(self.fc.obj_names))
+            grp = "<p>OBJ groups: " + ", ".join(f"{self.fc.obj_names[i]} ({g[i]})" for i in np.flatnonzero(g)) + "</p>"
+        tri = np.isin(self.fc.tri_face, idx)
+        nT = self.fc.normal[tri]
+        ta = 0.5 * np.linalg.norm(np.cross(self.fc.V[self.fc.T[tri, 1]] - self.fc.V[self.fc.T[tri, 0]],
+                                           self.fc.V[self.fc.T[tri, 2]] - self.fc.V[self.fc.T[tri, 0]]), axis=1)
+        nm = (nT * ta[:, None]).sum(0)
+        flat = np.linalg.norm(nm) / max(ta.sum(), 1e-300)
+        nrm = ""
+        if flat > 0.999:                                   # within ~2.6 deg on average: a flat selection
+            n_ = nm / np.linalg.norm(nm)
+            nrm = f"<p>Normal (OBJ axes): ({n_[0]:+.3f}, {n_[1]:+.3f}, {n_[2]:+.3f})</p>"
+        ext = self.fc.V[np.unique(self.fc.T[tri])]
+        size = ext.max(0) - ext.min(0)
+        html = (f"<p><b>{len(idx)}</b> polygons in <b>{nface}</b> faces (angle {self.angle.value():g} deg), "
+                f"area <b>{A.sum():.4g} m²</b> ({100 * A.sum() / max(self.fc.area.sum(), 1e-300):.2f} % of the model); "
+                f"extent {size[0]:.3g} × {size[1]:.3g} × {size[2]:.3g} m (OBJ axes)</p>" + nrm + grp +
+                # cell borders, no line break in a cell (user, 3 Dec 2026)
+                "<table border='1' cellspacing='0' cellpadding='4' style='border-collapse: collapse; border-color: #888'>"
+                "<tr><th nowrap align='left'>Material</th><th nowrap align='left'>Model</th><th nowrap>Polygons</th>"
+                "<th nowrap>Area (m²)</th><th nowrap>Share</th><th nowrap align='left'>Thickness</th></tr>"
+                + "".join(rows) + "</table>")
+        from PyQt5.QtWidgets import QDialogButtonBox
+        box = QDialog(self)                 # a QMessageBox caps its width and wrapped the table cells
+        box.setWindowTitle("Selection")
+        box.setWindowFlags(box.windowFlags() & ~Qt.WindowContextHelpButtonHint)
+        bl = QVBoxLayout(box)
+        lab = QLabel(html)
+        lab.setTextFormat(Qt.RichText)
+        lab.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        bl.addWidget(lab)
+        bb = QDialogButtonBox(QDialogButtonBox.Ok)
+        bb.accepted.connect(box.accept)
+        bl.addWidget(bb)
+        box.exec_()
 
     def _faces_in(self, x0, y0, x1, y1) -> np.ndarray:
         """The polygons of the faces lying for more than box_share of their area in the screen rectangle (user, 2 Dec
