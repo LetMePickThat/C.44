@@ -255,7 +255,7 @@ def diamond(P, r, pr, out_dir, B, band, a, f, sweep, tol, ang, null, bands) -> b
     pr.step(f"{band}: diamond, PO and PO + edges")
     Vp, Tp = diamond_mesh(a, a, sweep)                             # two triangles
     Spo, Spe = po_edges(P, F.from_legacy(B, Vp), Tp, U, Hs, Vs, f, band, bands)
-    normals = (90.0 - sweep, 90.0 + sweep)
+    normals = (sweep, 180.0 - sweep)           # the edges make 90 - sweep with the nose axis: normals at sweep, 180 - sweep
     lobe = np.degrees(np.arcsin(min(1.0, lam / (2 * a))))
     r += [f"## {band}: diamond plate, side {a} m ({a / lam:.2f} lambda), edges swept {sweep:g} deg, at {f / 1e9:.3f} GHz; "
           f"method of moments {ndof} unknowns ({tm:.0f} s); cut in the plate plane from the nose; edge normals at "

@@ -425,3 +425,14 @@ Review Revue_SER_F-117A_S3.md (3 Dec 2026), answers:
   (az 67.3 / 292.7): HH +10 dBsm S, +8 Ku, the whole-degree points 12-16 dB lower; trailing edges small (peaks at
   109.5 / 115 deg, not at 112.5: other sweep). Bottom specular Ku 55.1 dBsm at el -91.2 vs 37.9 on the 1 deg points
   (-17 dB); S +4 dB; top +0 / +1.6 dB. Remedy to decide: fine zones around the facet and edge normals (optimisation 3).
+- s3_checks result (3 Dec 2026, out/_common/S3/checks.md; MoM 77 min, cached in mom_cache_diamond_<band>.npz):
+  first pass judged the lobes at 22.5 / 157.5 deg instead of the edge normals 67.5 / 112.5 (edges at 90 - sweep from
+  the nose axis): fixed, rerun 38 s. Mie +0.079 dB. Square plates pass in S, C, X, Ku (HH median off-specular
+  1.42 / 0.88 / 0.69 / 0.69 dB, VV 0.64 / 0.53 / 0.80 / 0.80). Diamond, HH, against MoM: within +-2.5 deg of a
+  normal max |gap| 1.65 (S) / 1.78 (C) / 1.67 (X) / 1.67 (Ku) dB; points within 10 dB of the lobe peak 3.5 / 2.3 /
+  2.2 / 2.2 dB; whole zone +-asin(lambda / 2a) (+-9.6 deg in S) 21.2 (S, null at 58 deg) / 6.9 (C, flank 74 deg) /
+  7.6 (X, Ku, flank 62 deg): the 2 dB criterion fails on the flanks and nulls only. Peak level right: S 67 deg PO +
+  edges -15.2 dBsm, MoM -13.6, closed form L^2 / pi -15.4 (edge model ~1.5 dB low at the top, item 2.c not an edge
+  model fault). X = Ku exactly (same size in lambda, 5 lambda). Gaps on the flanks: nulls placed slightly off, corner
+  diffraction not modelled. Criterion to decide (user): 2 dB in the lobe core (+-2.5 deg or half-power width; all
+  bands pass, recommended), or 4 dB on the points within 10 dB of the peak over the whole zone, or kept as is (fails).
