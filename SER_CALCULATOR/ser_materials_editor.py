@@ -1,8 +1,8 @@
 """SER_MATERIALS_EDITOR -- give the faces of a model their material (step M1, user 2 Dec 2026).
 
 The source OBJ in 3D, coloured by material. A click picks a macro face (the polygons whose normals stay within the
-angle criterion of their neighbours: a faceted cylinder is one face), Shift + click adds or removes one; the OBJ groups,
-when the model has some, can be selected from the list. Pick a material and Assign. Save writes
+angle criterion of their neighbours: a faceted cylinder is one face), Shift + click adds or removes one (the OBJ groups list
+was removed, user 3 Dec 2026). Pick a material and Assign. Save writes
 models/<model>.materials.json (per polygon of the OBJ, so the angle criterion only serves the selection). Mouse: the
 rotation of the 3D views (rotate left, pan middle, zoom wheel); a click without moving picks; Ctrl + click
 adds a face, Ctrl + drag selects the faces lying for more than material_assign.box_face_share of their area in a
@@ -33,10 +33,9 @@ try:                                   # open3d before PyQt5: loaded after Qt it
 except ImportError:
     pass
 from PyQt5.QtCore import QSize, Qt                                        # noqa: E402
-from PyQt5.QtGui import QColor, QIcon, QPixmap                           # noqa: E402
-from PyQt5.QtWidgets import (QApplication, QDialog, QDoubleSpinBox, QHBoxLayout, QLabel, QListWidget,  # noqa: E402
-                             QListWidgetItem, QMessageBox, QPushButton, QSizePolicy, QSplitter, QVBoxLayout, QWidget,
-                             QAbstractItemView, QHeaderView, QInputDialog, QTreeWidget, QTreeWidgetItem)
+from PyQt5.QtGui import QColor, QIcon, QKeySequence, QPixmap                         # noqa: E402
+from PyQt5.QtWidgets import (QApplication, QDialog, QDoubleSpinBox, QHBoxLayout, QLabel,  # noqa: E402
+                             QMessageBox, QPushButton, QShortcut, QSizePolicy, QSplitter, QVBoxLayout, QWidget, QHeaderView, QInputDialog, QTreeWidget, QTreeWidgetItem)
 from vtk.util.numpy_support import numpy_to_vtk, numpy_to_vtkIdTypeArray  # noqa: E402
 from vtkmodules.qt.QVTKRenderWindowInteractor import QVTKRenderWindowInteractor  # noqa: E402
 
@@ -138,21 +137,6 @@ class MaterialsEditor(QDialog):
         sl.addWidget(self.info)
         sl.addWidget(tip)
 
-        sl.addWidget(QLabel("OBJ groups"))
-        self.groups = QListWidget()
-        self.groups.setSelectionMode(QAbstractItemView.ExtendedSelection)
-        for i, g in enumerate(self.fc.obj_names):
-            it = QListWidgetItem(f"{g}  ({int((self.fc.face_obj == i).sum())} polygons)")
-            it.setData(Qt.UserRole, i)
-            self.groups.addItem(it)
-        self.groups.setEnabled(len(self.fc.obj_names) > 1)
-        self.groups.setMaximumHeight(160)
-        sl.addWidget(self.groups)
-        b = QPushButton("Select these groups")
-        b.clicked.connect(self.select_groups)
-        b.setEnabled(len(self.fc.obj_names) > 1)
-        sl.addWidget(b)
-
         sl.addWidget(QLabel("Materials library"))
         self.mlist = _MatTree()
         self._fill_tree()
@@ -173,7 +157,12 @@ class MaterialsEditor(QDialog):
             b = QPushButton(text)
             b.clicked.connect(fn)
             row.addWidget(b)
+            if fn == self.save:
+                b.setToolTip("Ctrl + S")
         sl.addLayout(row)
+        sc = QShortcut(QKeySequence.Save, self)           # Ctrl + S, whichever widget has the focus (user, 3 Dec 2026)
+        sc.setContext(Qt.WindowShortcut)
+        sc.activated.connect(self.save)
         if a["exists"] and not a["obj_sha_ok"]:
             QMessageBox.warning(self, "Materials", f"{os.path.basename(a['path'])} was made for another version of "
                                                    f"{name}.obj: check the assignment before saving.")
@@ -668,12 +657,6 @@ class MaterialsEditor(QDialog):
         return np.c_[ox + (ndc[:, 0] + 1) * 0.5 * w, oy + (ndc[:, 1] + 1) * 0.5 * h]
 
     # ---------------------------------------------------------------- actions
-    def select_groups(self):
-        ids = [it.data(Qt.UserRole) for it in self.groups.selectedItems()]
-        if ids:
-            self.sel = np.isin(self.fc.face_obj, ids)
-            self._colours()
-
     def assign(self):
         m = self.cur_mat()
         if m is None or not self.sel.any():
