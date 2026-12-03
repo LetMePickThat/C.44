@@ -82,15 +82,16 @@ class BandPicker(QComboBox):
     """The bands to compute, ticked in a drop-down list that stays open while ticking (user, 2 Dec 2026: any
     combination of the sub-bands); the box shows the ticked bands ('S + C + X + Ku' when all)."""
 
-    def __init__(self, bands):
+    def __init__(self, bands, none_text="(no band)", checked=None):
         super().__init__()
+        self.none_text = none_text
         from PyQt5.QtGui import QStandardItem, QStandardItemModel
         self.bands = list(bands)
         m = QStandardItemModel(self)
         for b in self.bands:
             it = QStandardItem(b)
             it.setFlags(Qt.ItemIsEnabled | Qt.ItemIsUserCheckable)
-            it.setData(Qt.Checked, Qt.CheckStateRole)
+            it.setData(Qt.Checked if checked is None or b in checked else Qt.Unchecked, Qt.CheckStateRole)
             m.appendRow(it)
         self.setModel(m)
         self.setEditable(True)                          # a read-only line shows the summary
@@ -118,12 +119,47 @@ class BandPicker(QComboBox):
 
     def _summary(self):
         c = self.checked()
-        self.lineEdit().setText(" + ".join(c) if c else "(no band)")
+        self.lineEdit().setText(" + ".join(c) if c else self.none_text)
         self.lineEdit().setCursorPosition(0)
 
     def hidePopup(self):
         super().hidePopup()
         self._summary()                                 # the combo puts the clicked row's text back otherwise
+
+
+class StagePicker(BandPicker):
+    """The stages recomputed by Recompute selected models (user, 3 Dec 2026), ticked in the same kind of list; only an
+    unbroken run of stages can be ticked (S1 and S3 without S2 is not allowed): ticking a stage ticks those between it
+    and the ticked ones, unticking a stage inside the run unticks the ones after it."""
+    ORDER = ("S0", "S1", "S2", "S3")
+
+    def __init__(self):
+        self._fixing = False
+        super().__init__(self.ORDER, "(no stage)")
+        self.model().itemChanged.connect(self._fix)
+
+    def _fix(self, it):
+        if self._fixing:
+            return
+        self._fixing = True
+        try:
+            m = self.model()
+            on = [m.item(i).checkState() == Qt.Checked for i in range(m.rowCount())]
+            k = it.row()
+            idx = [i for i, v in enumerate(on) if v]
+            if on[k] and idx:                          # ticked: fill the gap to the other ticked stages
+                lo, hi = min(idx), max(idx)
+                want = [lo <= i <= hi for i in range(len(on))]
+            elif idx and min(idx) < k < max(idx):      # unticked inside the run: the stages after it go too
+                want = [v and i < k for i, v in enumerate(on)]
+            else:
+                want = on
+            for i, v in enumerate(want):
+                if v != on[i]:
+                    m.item(i).setCheckState(Qt.Checked if v else Qt.Unchecked)
+        finally:
+            self._fixing = False
+        self._summary()
 
 
 def band_text(x, sym) -> str:
@@ -148,6 +184,12 @@ def _time_text(tt, x) -> str:
     present = [b for b, v in (x[2] or {}).items() if v != "missing"]       # the bands the cell names
     every = not bands or set(bands) >= set(present)
     return f"  ({'' if every else '/'.join(bands) + ' '}{stage_times.text(tt['s'])})"
+
+
+def _date_text(x) -> str:
+    """'  2026-12-03 22:53' after a stage cell: the time its result file was written (user, 3 Dec 2026, in place of
+    the Last computed column); nothing when the stage is missing."""
+    return f"  {time.strftime('%Y-%m-%d %H:%M', time.localtime(x[1]))}" if x[1] else ""
 
 
 _FACES = {}
@@ -270,8 +312,9 @@ class Main(QMainWindow):
         self.mirror_col = self.cols.index("Render half (mirror X)")
         self.refine_col = self.cols.index("Faceted object (no auto-smoothing)")   # models.refine_off
         self.step_col = self.cols.index("Angular step (°)")          # models.grid_deg, free entry (user, 2 Dec 2026)
-        self.table = QTableWidget(0, len(self.cols) + len(STAGES) + 1)
-        self.table.setHorizontalHeaderLabels(self.cols + [stage_name(s) for s, _ in STAGES] + ["Last computed"])
+        # no Last computed column (user, 3 Dec 2026): each stage cell carries the date of its result file
+        self.table = QTableWidget(0, len(self.cols) + len(STAGES))
+        self.table.setHorizontalHeaderLabels(self.cols + [stage_name(s) for s, _ in STAGES])
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         # only the Angular step cells are editable (their items alone carry ItemIsEditable)
         self.table.setEditTriggers(QAbstractItemView.DoubleClicked | QAbstractItemView.EditKeyPressed |
@@ -293,7 +336,7 @@ class Main(QMainWindow):
         self.table.itemChanged.connect(self.on_item_changed)
         # the table and, on its right, the interactive 3D preview of the selected model, a handle between them sets
         # the width (user, 1 Dec 2026; ser_preview)
-        # group titles over the column headers (user, 2 Dec 2026; Last computed in Results too); the group row and the
+        # group titles over the column headers (user, 2 Dec 2026); the group row and the
         # table in ONE frame (the table's own), the column headers in the same style
         n_info, n_par = 5, 3
         nc = self.table.columnCount()
@@ -346,6 +389,13 @@ class Main(QMainWindow):
             b.clicked.connect(fn)
             row.addWidget(b)
             self.run_buttons.append(b)
+            if fn == self.compute_force:              # the stages it recomputes, ticked (user, 3 Dec 2026)
+                self.stage_run = StagePicker()
+                self.stage_run.setMinimumContentsLength(14)
+                self.stage_run.setToolTip("Stages recomputed by Recompute selected models, for the selected models "
+                                          "and the ticked bands (an unbroken run of stages); the earlier stages are "
+                                          "not recomputed, their stored results are used even out of date")
+                row.addWidget(self.stage_run)
         row.addSpacing(12)
         row.addWidget(QLabel("Bands"))                 # any combination, ticked (user, 2 Dec 2026)
         self.band_run = BandPicker(load().bands())
@@ -482,15 +532,13 @@ class Main(QMainWindow):
             obj = os.path.join(mdir, f"{m}.obj")
             st = stage_state(self.P, self.out, m) if os.path.exists(obj) else [("missing", None, {})] * len(STAGES)
             tri = triangles(self.out, m)
-            last = max([x[1] for x in st if x[1]] or [0])
             fix = f"{m}{self.P.get('models.repaired_suffix')}.obj"
             nf = source_faces(obj)
             cells = [m, f"{m}.obj" if os.path.exists(obj) else f"{m}.obj (missing!)",
                      f"{nf:,}".replace(",", " ") if nf else "–",
                      fix if os.path.exists(os.path.join(mdir, fix)) else "–",
                      f"{tri:,}".replace(",", " ") if tri else "–", "", "", f"{model_grid(self.P, m):g}"] + \
-                    [band_text(x, sym) + _time_text(times.get(m, {}).get(s_), x) for x, (s_, _) in zip(st, STAGES)] + \
-                    [time.strftime("%Y-%m-%d %H:%M", time.localtime(last)) if last else "–"]
+                    [band_text(x, sym) + _time_text(times.get(m, {}).get(s_), x) + _date_text(x) for x, (s_, _) in zip(st, STAGES)]
             for c, text in enumerate(cells):
                 it = QTableWidgetItem(text)
                 if c != self.step_col:
@@ -935,17 +983,48 @@ class Main(QMainWindow):
             self.run_all("Computing what is out of date", self.selected() + ba)
 
     def compute_force(self):
+        """The ticked stages of the selected models, forced, without the earlier ones (run_all --only; user, 3 Dec 2026)."""
         sel = self.selected()
         if not sel:
             QMessageBox.information(self, "Recompute", "Select the models to recompute first.")
             return
+        stg = self.stage_run.checked()
+        if not stg:
+            QMessageBox.information(self, "Recompute", "Tick at least one stage.")
+            return
         ba = self.band_args()
         if ba is None:
             return
-        c = self.band_run.checked()
-        what = "" if not ba else f" in the {' + '.join(c)} band{'s' if len(c) > 1 else ''}"
-        if self.ask("Recompute", f"Recompute every stage of {', '.join(sel)}{what} (a few minutes per model)?"):
-            self.run_all("Recomputing", sel + ["--force"] + ba)
+        bands = self.band_run.checked()
+        order = StagePicker.ORDER
+        # the stored results the first stage ticked is built on: S1 and S2 on S0, S3 on S0 and S2 (S1 is not an input)
+        need = {"S0": [], "S1": ["S0"], "S2": ["S0"], "S3": ["S0", "S2"]}[stg[0]]
+        col = {s_: k for k, (s_, _) in enumerate(STAGES)}
+        warn, miss = [], []
+        for m in sel:
+            st = stage_state(self.P, self.out, m)
+            for s_ in need:
+                state, _, per = st[col[s_]]
+                if per:
+                    gone = [b for b in bands if per.get(b) == "missing"]
+                    old = [b for b in bands if per.get(b) == "stale"]
+                    if gone:
+                        miss.append(f"{m} {stage_name(s_)} ({'/'.join(gone)})")
+                    if old:
+                        warn.append(f"{m} {stage_name(s_)} ({'/'.join(old)})")
+                elif state == "missing":
+                    miss.append(f"{m} {stage_name(s_)}")
+                elif state != "ok":
+                    warn.append(f"{m} {stage_name(s_)}")
+        if miss:
+            QMessageBox.warning(self, "Recompute", "Not computed yet, tick it too or compute it first:\n" + "\n".join(miss))
+            return
+        what = " + ".join(stage_name(s_) for s_ in stg)
+        txt = f"Recompute {what} of {', '.join(sel)} in {' + '.join(bands)}?"
+        if warn:
+            txt += "\n\nOut of date, used as stored (not recomputed):\n" + "\n".join(warn)
+        if self.ask("Recompute", txt):
+            self.run_all(f"Recomputing {what}", sel + ["--only", ",".join(stg)] + ba)
 
     def redraw_images(self):
         self.run_all("Redrawing images", self.selected() + ["--images"])

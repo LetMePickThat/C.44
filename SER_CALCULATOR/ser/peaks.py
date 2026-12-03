@@ -206,10 +206,14 @@ def directions(P, name: str, V, T, two_sided, tri_mat, mat_names, grid_deg: floa
         w2 = np.ones(len(Sg))
     else:
         w2 = np.ones(len(Sg))
+        # rho as before physics.edge_rho_power (3 Dec 2026): the peak directions feed the S1 / S2 stamps, which that
+        # parameter does not enter; and the powers given once (edge_powers() alone reads the parameter file per call:
+        # S3 of FR spent 13 min here)
+        pw1 = {"transparent": 1.0, "opaque": 1.0}
         for i, e in enumerate(Sg):
             j = e["members"][0]
             key = (int(tri_mat[ed["fa"][j]]), int(tri_mat[ed["fb"][j]]) if ed["fb"][j] >= 0 else -1)
-            w2[i] = min(float(np.abs(MT.edge_weight(lib, mat_names, key, [ftop[b]])[0]) ** 2) for b in bands)
+            w2[i] = min(float(np.abs(MT.edge_weight(lib, mat_names, key, [ftop[b]], pw1)[0]) ** 2) for b in bands)
     Ue, nc = edge_circles(Sg, w2, p)
     per, Us = {}, [Ue]
     for b in bands:

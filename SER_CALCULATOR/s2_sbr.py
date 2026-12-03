@@ -156,10 +156,11 @@ def main(argv):
     bands, argv = take_bands(P, argv)
     names = argv or list(P.get("models.names"))
     out = OP.root(P)
-    prep = {n: s1_po.prepare(P, n) for n in names}
+    pr = Progress(1, os.path.join(OP.common(out, "S2", make=True), "progress.txt"))
+    pr.start_prep()                                   # the preparation shown step by step (user, 3 Dec 2026)
+    prep = {n: s1_po.prepare(P, n, lambda t, n=n: pr.step(f"{n}: preparing, {t}")) for n in names}
     bat = int(P.get("physics.gpu_batch"))
-    pr = Progress(sum(2 + s1_po.n_chunks_bands(P, m, bands, bat) for m in prep.values()),
-                  os.path.join(OP.common(out, "S2", make=True), "progress.txt"))
+    pr.set_total(sum(2 + s1_po.n_chunks_bands(P, m, bands, bat) for m in prep.values()))
     for n in names:
         run_model(P, n, pr, OP.sdir(out, n, "S2", make=True), prep[n], nb, bands)
     pr.done()

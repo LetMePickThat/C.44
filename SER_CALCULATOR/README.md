@@ -28,10 +28,14 @@ Diagnostic scripts (fine sweep, ray paths, fine-zone count): `diagnostics/README
   `RCS Calculator.bat` of this folder. Every file of the tool is in this folder: launcher (`tools/gen_launcher.py`,
   `tools/launcher.cs`), icon (`tools/gen_icon.py` -> `assets/icons/`), working notes (`Documentation/Working_notes/`).
 - Command line, from this folder: `python run_all.py [model ...] [--plan] [--force] [--images] [--until S0|S1|S2|S3]
-  [--bands S|Ku|S,Ku] [--with-s1]` recomputes only the stale stages and redraws the images, model by model (a finished
+  [--only S0,S1,S2,S3] [--bands S|Ku|S,Ku] [--with-s1]` recomputes only the stale stages and redraws the images, model by model (a finished
   model can be studied while the next ones are computed). S1 is skipped (2 Dec 2026): S2 computes the first bounce
   again and keeps it apart (`Sb_<band>[:, :, 0]`), S3 is built on S2 only; `--with-s1` (or `python s1_po.py <model>`)
-  runs it for diagnosis.
+  runs it for diagnosis. `--only S2,S3` recomputes only the stages named (forced), without the earlier ones, which are
+  used as stored even when out of date; in the window: **Recompute selected models** recomputes the stages ticked in the list
+  next to it (S0, S1, S2, S3; only an unbroken run can be ticked, e.g. S2 + S3, not S1 + S3) for the selected models and
+  the ticked bands (a confirmation lists the earlier stages out of date). Each stage cell of the
+  models table gives its state per band, the time of its last computation and the date of its result file.
 - Adding a model: put `models/<NAME>.obj` (ship frame: nose +Z, metres) and add `<NAME>` to `models.names` of
   `ser_params.toml` (or "Add model..." in the window). An OBJ in other axes, or with openings, goes through
   `python prepare_model.py SOURCE.obj NAME --nose=<axis> --el90=<axis>` first (proper rotation onto the ship frame,

@@ -73,7 +73,9 @@ def run_model(P, name: str, pr: Progress, out_dir: str, m, bands=None) -> None:
     # its runs (one per edge group, one per pair of groups) and their chunks counted before the first band
     dd = {}
     if eng2 is not None:
+        pr.total += len(bands)
         for band in bands:
+            pr.step(f"{name}: planning the double diffraction ({band})")
             f = po.band_freqs(P, band)
             seg2 = ED.segments(ed, float(P.get("physics.edge_pair_segment_lambda")) * po.C0 / (P.bands()[band][1] * 1e9))
             c2 = g2 = None
@@ -253,10 +255,11 @@ def main(argv):
     bands, argv = take_bands(P, argv)
     names = argv or list(P.get("models.names"))
     out = OP.root(P)
-    prep = {n: s1_po.prepare(P, n) for n in names}
+    pr = Progress(1, os.path.join(OP.common(out, "S3", make=True), "progress.txt"))
+    pr.start_prep()                                   # the preparation shown step by step (user, 3 Dec 2026)
+    prep = {n: s1_po.prepare(P, n, lambda t, n=n: pr.step(f"{n}: preparing, {t}")) for n in names}
     bat = int(P.get("physics.gpu_batch"))
-    pr = Progress(sum(2 + s1_po.n_chunks_bands(P, m, bands, bat) for m in prep.values()),
-                  os.path.join(OP.common(out, "S3", make=True), "progress.txt"))
+    pr.set_total(sum(2 + s1_po.n_chunks_bands(P, m, bands, bat) for m in prep.values()))
     for n in names:
         run_model(P, n, pr, OP.sdir(out, n, "S3", make=True), prep[n], bands)
     pr.done()

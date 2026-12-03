@@ -662,11 +662,13 @@ Probable mid-range values & The tables are the truth of the simulation: neither 
   slabs neglected; multiple reflections between a sheet and what lies behind beyond the interaction limit not
   followed; most material values status D (\code{generic\_metal}, \code{cfrp}, \code{gfrp}, \code{ram\_generic},
   \code{gold\_canopy}, \code{ir\_mirror}, \code{carbon\_carbon}, \code{c\_sic} validated).
-  \item Frequency: valid 2--18\,GHz; below, small parts become resonant. Tables are means per frequency slice; the
+  \item Frequency: valid 2--18\,GHz; below, small parts become resonant. On FR (0.36 $\times$ 0.36 $\times$
+  1.21\,m, 67 parts) every part but the body is below $ka = 10$ at 2\,GHz; one of them, the nozzle, against the MoM:
+  mean level within $\sim1\dB$ from C up, 2\,dB low in S ($ka$ 4.9), 3--4\,dB direction by direction. Tables are means per frequency slice; the
   coherent detail ($\sim7$\,MHz on 20\,m) is not followed.
   \item Geometry: the meshes are taken as the truth of the shape (the F-117A keeps the slight twist of its source,
   up to $\sim1^\circ$ within a quad, which can split a Ku specular; its mirror is imposed). Creeping waves absent
-  (small above $ka\approx10$, not checked on the small parts of the satellites).
+  (small above $ka\approx10$; below, checked on one part of FR only, the nozzle, as above).
 \end{itemize}
 
 \subsection{Summary}
@@ -695,6 +697,7 @@ Parameter (\code{ser\_params.toml}) & Value & Role \\
 \code{physics.edge\_segment\_lambda} & 2 & edge pieces \\
 \code{physics.edge\_pair\_segment\_lambda} & 0.5 & double diffraction pieces \\
 \code{physics.edge\_pair\_min\_lambda} & 1 & nearest pair \\
+\code{physics.edge\_rho\_power} & transparent 2, opaque 1 & edge weight $\rho^p$ \\
 \code{peaks.facet\_min\_dbsm}, \code{edge\_min\_dbsm} & 10, 0\,dBsm & peak thresholds \\
 \code{peaks.narrow\_steps}, \code{zone\_half\_lobes}, \code{zone\_step\_per\_lobe} & 4, 1, 4 & facet zones \\
 \code{peaks.edge\_step\_deg}, \code{flat\_tol\_deg}, \code{edge\_collinear\_deg} & $1^\circ$ each & edge circles, regions \\

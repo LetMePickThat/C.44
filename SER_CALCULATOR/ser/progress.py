@@ -6,6 +6,9 @@ import sys
 import time
 
 
+PREP_TOTAL = 10 ** 6      # provisional total while preparing: the bar of run_all stays at the start of the step
+
+
 class Progress:
     def __init__(self, total: int, path: str):
         self.total, self.path, self.n, self.t0 = total, path, 0, time.perf_counter()
@@ -26,6 +29,15 @@ class Progress:
 
     def note(self, text: str) -> None:
         self._line(f"         {time.perf_counter() - self.t0:7.1f} s    {text}")
+
+    def start_prep(self) -> None:
+        """Before the number of steps is known (the models are being prepared): the preparation steps are shown with a
+        provisional total (user, 3 Dec 2026: S3 of FR showed nothing for 9 min); set_total() gives the real one."""
+        self.total = PREP_TOTAL
+
+    def set_total(self, rest: int) -> None:
+        """The steps still to come once the preparation is done."""
+        self.total = self.n + rest
 
     def done(self) -> None:
         self._line(f"done in {time.perf_counter() - self.t0:.1f} s")

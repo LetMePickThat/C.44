@@ -31,6 +31,9 @@ S1 (single bounce PO) is skipped (user, 2 Dec 2026): S2 does the first bounce ag
       --until SX  stop after stage SX (S0, S1, S2, S3)
       --with-s1   also compute S1 (diagnosis, validation_cylinder.py); not needed by S2 / S3
       --bands S,Ku  compute only these bands (default every band of frequencies.bands); the others already computed are kept
+      --only S2,S3  recompute only these stages (S0, S1, S2, S3) of the models named, whatever their state, without
+                    the earlier ones (user, 3 Dec 2026: GUI Recompute selected models and its list of stages); an
+                    earlier stage out of date is NOT redone, the stages named are built on its stored result
 """
 from __future__ import annotations
 
@@ -282,19 +285,26 @@ def main(argv):
         i = argv.index("--bands")
         bands, rest = take_bands(P, argv[i:])
         argv = argv[:i] + rest
-    names_arg = [a for i, a in enumerate(argv) if not a.startswith("--") and not (i and argv[i - 1] == "--until")]
+    names_arg = [a for i, a in enumerate(argv) if not a.startswith("--") and not (i and argv[i - 1] in ("--until", "--only"))]
     names = names_arg or list(P.get("models.names"))
     unknown = [n for n in names if n not in P.get("models.names")]
     if unknown:
         raise SystemExit(f"not in models.names of {P.path}: {', '.join(unknown)}")
     out = P.path_of("tool.out_dir")
+    only_arg = argv[argv.index("--only") + 1].split(",") if "--only" in argv else []
     stages = [s for s in STAGES if os.path.exists(os.path.join(HERE, s[1]))
-              and (s[0] != "S1" or "--with-s1" in argv)]       # S1 skipped by default (user, 2 Dec 2026)
+              and (s[0] != "S1" or "--with-s1" in argv or "S1" in only_arg)]   # S1 skipped by default (user, 2 Dec 2026)
     if "--until" in argv:
         last = argv[argv.index("--until") + 1]
         if last not in [s[0] for s in stages]:
             raise SystemExit(f"--until must be one of {', '.join(s[0] for s in stages)}")
         stages = stages[:[s[0] for s in stages].index(last) + 1]
+    only = None
+    if "--only" in argv:                             # recompute these stages only (user, 3 Dec 2026)
+        only = only_arg
+        bad = [s_ for s_ in only if s_ not in [s[0] for s in stages]]
+        if bad:
+            raise SystemExit(f"--only: {', '.join(bad)} not among {', '.join(s[0] for s in stages)}")
     # plan: per model, the stages to run and, for S1..S3, the bands each must compute (a band is recomputed from the
     # first stage where it is missing or stale, and in every later stage; a new mesh check redoes every band)
     plan = {}
@@ -315,6 +325,8 @@ def main(argv):
                     run_b.append(b)
             if run_b:
                 todo.append((st, run_b))
+        if only is not None:                         # the stages named, forced, nothing before them
+            todo = [(st, [] if st == "S0" else list(bands)) for st, _, _ in stages if st in only]
         plan[m] = todo
     imgs = {m: [st for st in IMAGE_STAGES if (any(t[0] == st for t in plan[m]) or images) and any(s[0] == st for s in stages)]
             for m in names}

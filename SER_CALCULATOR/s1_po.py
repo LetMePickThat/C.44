@@ -34,7 +34,10 @@ from ser.units import label as rcs_label, ticks as rcs_ticks  # noqa: E402
 TASKS_PER_WORKER = 10
 
 
-def prepare(P, name: str):
+def prepare(P, name: str, note=None):
+    """note(text): optional, called at each part of the preparation (a step line of the run's counter)."""
+    note = note or (lambda _t: None)
+    note("reading the mesh check")
     s0 = OP.mesh(OP.root(P), name)
     if not os.path.exists(s0):
         raise FileNotFoundError(f"{s0}: run s0_mesh_check.py first")
@@ -55,8 +58,11 @@ def prepare(P, name: str):
     # materials (step M2, user 2 Dec 2026): the material of every triangle; a symmetry the assignment does not keep
     # is not used (the forced mirror is kept, flagged)
     from ser import materials as MT
+    note("materials")
     mat_names, tri_mat = MT.model_materials(P, name, z["tri_face"] if "tri_face" in z.files else None)
     sym_dropped = []
+    if tri_mat is not None and syms:
+        note(f"symmetries kept by the materials ({len(syms)} to check)")
     if tri_mat is not None and syms:
         a_ = 0.5 * np.linalg.norm(np.cross(Vc[T[:, 1]] - Vc[T[:, 0]], Vc[T[:, 2]] - Vc[T[:, 0]]), axis=1)
         # the image of every triangle's centre matched to the triangle of the surface closest to it (MT.mirror_partners;
@@ -73,6 +79,7 @@ def prepare(P, name: str):
     from ser.stamp import model_grid
     G = F.grids(P, model_grid(P, name))                # the model's own angular step (GUI; user, 2 Dec 2026)
     AZ, EL = np.meshgrid(G["az"], G["el"])
+    note(f"directions ({AZ.size} on the grid) and their symmetry classes")
     vm = [x.reshape(-1, 3) for x in F.obj_vectors(B, AZ, EL)]
     vc = F.obj_vectors(B, G["cone_az"], G["cone_el"])
     u_main = vm[0]
@@ -82,6 +89,7 @@ def prepare(P, name: str):
     first, inv = _unique(U, mats, forced, B)
     # narrow peaks predicted from the geometry (ser/peaks.py; user 3 Dec 2026): one list of directions per band
     from ser import peaks as PK
+    note("narrow-peak directions")
     pk = PK.directions(P, name, Vc, T, z["two_sided"], tri_mat, mat_names, model_grid(P, name), B)
     peaks = {}
     for b, d in pk["per_band"].items():
@@ -437,9 +445,10 @@ def main(argv):
     bands, argv = take_bands(P, argv)
     names = argv or list(P.get("models.names"))
     out = OP.root(P)
-    prep = {n: prepare(P, n) for n in names}
-    n_steps = sum(2 + sum(n_chunks_of(P, len(band_set(m, b)["first"])) for b in bands) for m in prep.values())
-    pr = Progress(n_steps, os.path.join(OP.common(out, "S1", make=True), "progress.txt"))
+    pr = Progress(1, os.path.join(OP.common(out, "S1", make=True), "progress.txt"))
+    pr.start_prep()
+    prep = {n: prepare(P, n, lambda t, n=n: pr.step(f"{n}: preparing, {t}")) for n in names}
+    pr.set_total(sum(2 + sum(n_chunks_of(P, len(band_set(m, b)["first"])) for b in bands) for m in prep.values()))
     for n in names:
         run_model(P, n, pr, OP.sdir(out, n, "S1", make=True), prep[n], bands)
     pr.done()
