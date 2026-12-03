@@ -32,7 +32,7 @@ STAGE_PARAMS = {
     "S0": ("radar.", "models.", "mesh.", "frame.", "angles.symmetry_rule", "angles.use_symmetry",
            "physics.sharp_edge_deg"),
     "S1": ("frequencies.", "polarisation.", "angles.", "physics.rays_per_lambda", "physics.ray_grid",
-           "physics.tube_integral"),
+           "physics.tube_integral", "peaks."),
     "S2": ("physics.max_bounces", "physics.reciprocity"),
     "S3": ("physics.edge",),
 }
@@ -129,7 +129,8 @@ def forced_mirror(P) -> list:
 # current() when that band was computed); a band never computed is absent. Files written before keep the file stamp.
 def band_keys(b: str):
     return (f"f_{b}_hz", f"S_{b}", f"S_cone_{b}", f"Sb_{b}", f"Sb_cone_{b}", f"ray_spacing_{b}_m", f"stat_{b}",
-            f"Se_{b}", f"Se_cone_{b}", f"Sdd_{b}", f"stamp_{b}")
+            f"Se_{b}", f"Se_cone_{b}", f"Sdd_{b}", f"stamp_{b}",
+            f"S_peak_{b}", f"Sb_peak_{b}", f"Se_peak_{b}", f"peak_az_deg_{b}", f"peak_el_deg_{b}")   # narrow peaks
 
 
 def band_stamp(z, b: str) -> dict:

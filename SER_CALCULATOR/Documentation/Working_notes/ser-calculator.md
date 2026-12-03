@@ -12,7 +12,93 @@ RADARv6/SER_CALCULATOR: standalone Python tool computing the RCS of the satellit
 Blender, Y-up) to replace the hand-set values of targets.KKV in app/radar_system.toml. It PROPOSES values (TOML block),
 never writes radar_system.toml itself. Framing validated as a whole by the user on 30 Nov 2026 ("Tout validé").
 
+## FIDELITY REVIEW OF THE RF MODEL (3 Dec 2026, asked by the user)
+
+Validated against exact solutions / closed forms: MoM vs Mie +0.08 dB; single bounce PO (plate, sphere, cylinder)
+<= 0.4 dB; SBR dihedral / trihedral <= 0.43 dB; cylinder D25 vs PO closed form 0.1-0.6 dB; square plate off-specular
+PO + edges vs MoM median 0.6-1.4 dB (4 bands); edge-lobe peak 1.5-1.8 dB LOW vs MoM (diamond); materials (plates,
+transmission) <= 0.01 dB vs transmission-line forms; GPU vs CPU 6e-4 of the peak. The core (facets, bounces, edge
+peaks) is sound.
+
+Known errors, by impact on what the radar will see:
+1. Narrow peaks missed by the angular grid: peaks 10-17 dB low (F-117A leading edges, Ku bottom specular). Priority
+   issue below, options A / B to decide.
+2. Edge / surface traveling waves missing: 12-20 dB low near the diamond tips; quiet-sector medians of stealth shapes
+   too low (F-117A mostly). Work in progress (section "Traveling waves" below).
+3. Edge-lobe flanks and nulls: 7-21 dB in the nulls, nulls placed off (edge model off the edge normal). Peaks pass;
+   criterion "lobe core <= 2 dB" recommended, not decided.
+4. Spurious VV at exact grazing on zero-thickness sheets: -16 to -47 dBsm where the truth is 0 (hard Keller term
+   of the edges seen across the plate, phi = 0); thin panels cut edge-on by the grid. To fix with the traveling waves.
+5. Corners: present through the truncated edge integrals, without the Sikta |F| <= 1 factor (so up to ~5 dB high
+   by that heuristic; the MoM is far higher anyway, point 2). Dropped.
+6. HV != VH off-specular (3-11 % of the peak amplitude, PO after GO bounces): averaged (user's choice).
+
+Assumed approximations: edges Keller - PO integrated over 2 lambda pieces (approximate off the edge normal;
+Michaeli equivalent currents would be the natural upgrade), one visibility ray per piece; concave edges, cracks,
+edges of > 2 faces left out; double diffraction hard pol only, pairs < 1 lambda left out. 3 bounces max, PO at every
+hit. Rays 20 / lambda S, 10 C / X / Ku, NO convergence run in Ku. Materials: non-metal edges weighted by w at normal
+incidence (no Maliuzhinets impedance wedge); lateral shift through slabs neglected; most material values status D
+(not validated one by one), ram_generic (99.4 % of the F-117A) included. Valid 2-18 GHz (below: small parts
+resonant); tables = mean RCS per frequency slice, coherent detail (~7 MHz on 20 m) not followed. F-117A: original
+slight twist kept (up to ~1 deg within a quad, can split a Ku specular), mirror imposed (0.40 % of the area beyond
+1 mm). Creeping waves absent (small above ka ~ 10, not checked on the small satellite parts).
+
+Not covered by the validation: MoM only on small plates (3-5 lambda) and a sphere; no complex body vs MoM, no
+measurement comparison; EMCC benchmarks (ogive, NASA almond) recommended in revue_SER_satellites.md not done; no
+reliable public RCS for the F-117A (its fidelity rests on that of each mechanism).
+
+Open work: (1) narrow peaks A / B / mix, thresholds, code; (2) traveling waves (below); (3) edge-lobe criterion;
+(4) material values one by one, ram_generic first; (5) later: Ku ray convergence, impedance wedge for non-metal
+edges, Michaeli currents off the edge normal, truth-table integration.
+Summary: reliable on the dominant mechanisms; weak at both ends of the dynamic range (narrow peaks too low, quiet
+sectors of stealth shapes too low), the two works in progress.
+
+## Traveling waves (framing validated by the user, 3 Dec 2026, points 1-9)
+
+Scope: (a) edge waves along straight edges, (b) surface traveling waves on flat macro faces; (c) creeping waves left
+out. Closed forms with one coefficient C (reflection gamma) per mechanism, fitted on the 67.5 deg diamond, judged on a
+second shape (45 deg diamond + triangular plate, MoM ~1.5 h, run by the user). One round trip; both ends seen from the
+radar; materials: conductor no attenuation, coated / RAM weight w at both ends plus an attenuation in dB / lambda (new
+library field, values proposed one by one, status D); criteria: tips zone median <= 6 dB, edge lobes <= 2 dB and
+square plates unchanged, same on the second shape; spurious grazing VV fixed in the same work; switch
+physics.traveling_waves, field Stw_<band> apart. Phase velocity nu = 1 for conductors (an edge wave on a knife edge
+runs at c; a fitted nu != 1 on the PEC diamond would only absorb another model error); nu < 1 only as a property of
+coated materials.
+Form (derived, gives Peters' lobe at 49.35 sqrt(lambda / L) deg): per edge, launched at the end nearer the radar,
+reflected at the far end, radiating back: S_tw = C sin(th) exp(j k u.(Pf + Pr)) exp(-j k L)
+(1 - exp(-j k L (1 - cos th))) / (j k (1 - cos th)) (q.b_s)(p.b_s), th = angle between u and the edge.
+Scratch checks (numpy, diamond in-plane HH, MoM values from checks.md; the MoM cache is on the other PC), median gap
+in the tips zone (+-20 deg) / max gap in the edge lobes (+-2.5 deg), one C fitted on S (|C| 0.176, phase -69 deg):
+engine 20.2 / 1.65 (S), 19.6 / 1.79 (C), 15.8 / 1.67 (X, Ku); + edge wave 1.2 / 1.51, 3.1 / 3.50, 3.8 / 4.38, 3.8 /
+4.38; whole-cut median ~12 -> ~3 dB. The edge lobes fail in C / X / Ku; a taper of the term inside its own edge lobe
+changes nothing (the degradation comes from the other edges' waves). The best phase of C drifts with the plate size
+(291 / 240 / 186 deg at 3 / 4 / 5 lambda): path or phase not yet right. Other paths tried, worse: (i) along two
+consecutive edges nose -> side corner -> tail 2.2 / 1.94, 5.6 / 1.23, 7.1 / 13.95; (ii) surface wave across the
+plate nose -> tail 4.6 / 1.97, 7.5 / 5.39, 9.8 / 8.82. Per-edge form kept; next: the second shape to separate a
+model fault from a feature of this diamond.
+
 ## PRIORITY ISSUE (user, 3 Dec 2026): the narrow peaks are missed by the angular grid -- to treat first
+
+CODED 3 Dec 2026 (0.8.0, user: points 1-8, then levers (b) per-band lists + (d) main lobe only, flat_tol_deg and
+edge_collinear_deg 1 deg): ser/peaks.py (flat regions within 1 deg, principal extents L1 / L2 by SVD, zone over
++-1 lobe at lobe / 4 along each axis narrower than 4 grid steps, threshold 10 dBsm with |Gamma|^2 of the material at
+the band top; straight edges = collinear chains, circle every 1 deg in the wedge exterior, threshold 0 dBsm with
+|w|^2, parallel circles shared), [peaks] in ser_params.toml (in the S1 stamps), s1_po.band_set (grid + cone shared,
+peaks per band; forced mirror: the -X peaks replaced by images of the +X ones), S1 / S2 / S3 store S_peak_<band>,
+Sb_peak / Se_peak, peak_az_deg_<band> / peak_el_deg_<band>; S3 refuses an S2 band with other peak directions;
+s1_view adds them to the fine samples (maps / cuts unchanged). Count at 2 lobes (tools/count_peaks.py): F-117A +167 %
+of the directions (Ku 497 zones, 87 601 directions; ram_generic only -7 to -12.6 dB), satellites <= +0.3 %. Computed
+directions added at 1 lobe and per band: F-117A S +2 344, C +5 459, X +8 383, Ku +13 178 (on 52 611: +4 / +10 / +16 /
++25 %); FR 0, FR_B Ku +81, US Ku +12, US_B C / X +25, Ku +29, CYL_D25 Ku +28. Not run yet (no RCS computed). The S0
+files of the second PC predate the pulled OBJs (and CYL_D50's has the old symmetry names): S0 to rerun there.
+Engine check tools/check_peaks.py (3 Dec 2026, user's OK; engines only, no stage run), Ku 15 GHz: (1) PEC plate
+0.5 m, normal at az 45.5 / el 30.5 (middle of a 1 deg cell): closed form 32.94 dBsm, best grid point within 3 deg
+27.90 (-5.03 dB), zone 32.94 (+0.00 dB); (2) PEC plate 2 x 0.3 m, long edges oblique (az 20.3 / el 10.7), first-order
+edges, level = largest singular value of S (polarisation-free): L^2 / pi 1.05 dBsm, circle max 1.05 (in the plate
+plane), the best grid point near the circle 1.01 (one happens to lie close), median along the circle -2.19 dBsm vs
+-20.42 over the grid points within 1 deg of it (+18.2 dB: the grid sits on the lobe flanks); the two parallel long
+edges share one circle (360 directions; the other 162 of the 522 are the facet zones of the plate). Stage plumbing
+(S1 -> S2 -> S3 files, 3D view) still to check on a real run (CYL_D25_L100 Ku proposed, from the GUI).
 
 State on 3 Dec 2026, to be raised at the start of the next session (other machine):
 - Found by the review Revue_SER_F-117A_S3.md (items 2.b, 2.c) and confirmed by a fine sweep of the F-117A (S 0.05 deg,
@@ -436,3 +522,15 @@ Review Revue_SER_F-117A_S3.md (3 Dec 2026), answers:
   model fault). X = Ku exactly (same size in lambda, 5 lambda). Gaps on the flanks: nulls placed slightly off, corner
   diffraction not modelled. Criterion to decide (user): 2 dB in the lobe core (+-2.5 deg or half-power width; all
   bands pass, recommended), or 4 dB on the points within 10 dB of the peak over the whole zone, or kept as is (fails).
+- Corner diffraction DROPPED (user, 3 Dec 2026, after a check): source NASA N90-11206 (Polka, Balanis), part A,
+  section B, eq. 33-46 (Pathak-Burnside coefficient used by Sikta 1983). In far-field backscatter it reduces to
+  j / (8 pi k cos beta0) {|F(.)| -/+ |F(.)| / cos psi}, i.e. exactly the end-point term of the truncated equivalent edge
+  current that the sinc integration of ser/edge_gpu.py already holds, times |F| <= 1 (0.545 = -5.3 dB at 22.5 deg).
+  Scratch check (numpy, 4 Keller half-planes, diamond in-plane HH; reproduces the S3 engine to 0.01 dB), median gap
+  to the MoM within +-20 deg of the tips: engine 20.2 / 19.6 / 15.8 / 15.8 dB (S / C / X / Ku); corners added (double
+  count) 16.0 / 15.6 / 12.0 / 12.0 and the edge-normal lobes +6 dB (criterion 2 dB broken); corners replacing the end
+  points (the correct form) 24.4 / 24.5 / 21.0 / 21.0. The missing level near the tips is guided waves (edge waves,
+  surface traveling waves): next step, surface waves (user, 3 Dec 2026).
+- Found in the same check: in the plate plane VV (E normal to the zero-thickness diamond) the MoM is exactly zero
+  but PO + edges gives -16 to -47 dBsm (the hard Keller term of the edges seen across the plate, phi = 0, exact grazing
+  over the face): spurious, matters for open sheets (panels) cut edge-on by the grid. To treat with the surface waves.

@@ -84,6 +84,10 @@ def build(P, name: str, band: str, stage: str = "S1"):
     # same sampling everywhere, the narrow nose and broadside lobes no longer depend on the place of the grid poles)
     lin_fine = 10.0 ** (quantity_dbsm(P, z[f"S_cone_{band}"]) / 10.0)  # (n_fine, n_f)
     U_fine = np.asarray(F.obj_vectors(F.basis(P), z["cone_az_deg"], z["cone_el_deg"])[0], float)
+    if f"S_peak_{band}" in z.files and len(z[f"peak_az_deg_{band}"]):   # narrow-peak directions of the band (3 Dec 2026)
+        lin_fine = np.concatenate([lin_fine, 10.0 ** (quantity_dbsm(P, z[f"S_peak_{band}"]) / 10.0)])
+        U_fine = np.concatenate([U_fine, np.asarray(F.obj_vectors(F.basis(P), z[f"peak_az_deg_{band}"],
+                                                                   z[f"peak_el_deg_{band}"])[0], float).reshape(-1, 3)])
     AZ0, EL0 = np.meshgrid(az_g, el_g)
     lin_f = disc_mean(P, lin_raw, lin_fine, F.obj_vectors(F.basis(P), AZ0, EL0)[0], U_fine)
     dbs = {"band_mean": 10.0 * np.log10(np.maximum(lin_f.mean(axis=-1), 1e-30)),

@@ -61,9 +61,12 @@ def run_model(P, name: str, pr: Progress, out_dir: str, m, bands=None) -> None:
     if P.get("physics.edge_double"):
         from ser.edge2_gpu import Edge2Engine
         eng2 = Edge2Engine(m["V"], m["T"], batch=int(P.get("physics.gpu_batch")))
-    M = symmetry_bases(m["U"], m["Hs"], m["Vs"], m["first"], m["inv"], m["mats"])
-    Fi = m["first"]
-    planned = math.ceil(len(Fi) / int(P.get("physics.gpu_batch")))      # the chunks counted in main()
+    for band in bands:                                # the peak directions of S2 must be those of this run
+        bs = s1_po.band_set(m, band)
+        if (f"peak_az_deg_{band}" not in z2 or not np.array_equal(z2[f"peak_az_deg_{band}"], bs["peak_az"])
+                or not np.array_equal(z2[f"peak_el_deg_{band}"], bs["peak_el"])):
+            raise RuntimeError(f"{s2p}: band {band} computed with other narrow-peak directions; run s2_sbr.py "
+                               f"--bands {band} {name} first")
     res, stats = {}, {}
     t_all = time.perf_counter()
     # double diffraction in the step counter (user, 2 Dec 2026: in Ku it is most of the stage and showed nothing):
@@ -83,16 +86,21 @@ def run_model(P, name: str, pr: Progress, out_dir: str, m, bands=None) -> None:
                 K = len(g2)
                 masks = [c2 == ci for ci in range(K)] + [(c2 == ci) | (c2 == di) for ci in range(K) for di in range(ci + 1, K)]
             sub_ = lambda sg, sel: sg if sel is None else {kk: v[sel] for kk, v in sg.items()}
-            chunks = [eng2.n_chunks(len(Fi), len(f), sub_(seg2, mk)) for mk in masks]
+            nF = len(s1_po.band_set(m, band)["first"])
+            chunks = [eng2.n_chunks(nF, len(f), sub_(seg2, mk)) for mk in masks]
             dd[band] = dict(seg2=seg2, c2=c2, g2=g2, chunks=chunks, run=0)
             pr.total += sum(chunks)
         pr.note(f"{name}: double diffraction planned, chunks per band: " +
                 ", ".join(f"{b} {sum(d['chunks'])} ({len(d['chunks'])} runs)" for b, d in dd.items()))
     for band in bands:
+        bs = s1_po.band_set(m, band)                  # grid + fine zones + this band's peak directions
+        Fi = bs["first"]
+        M = symmetry_bases(bs["U"], bs["Hs"], bs["Vs"], Fi, bs["inv"], m["mats"])
+        planned = math.ceil(len(Fi) / int(P.get("physics.gpu_batch")))  # the chunks counted in main()
         f = po.band_freqs(P, band)
         lmax = float(P.get("physics.edge_segment_lambda")) * po.C0 / (P.bands()[band][1] * 1e9)
         seg = ED.segments(ed, lmax)
-        args = (m["U"][Fi], m["Hs"][Fi], m["Vs"][Fi], f)
+        args = (bs["U"][Fi], bs["Hs"][Fi], bs["Vs"][Fi], f)
         # materials (step M4): the pieces in classes of the materials of their two faces, each class weighted
         cls, keys, W = None, [(0, 0)], [np.ones(len(f), complex)]
         if m.get("tri_mat") is not None:
@@ -151,10 +159,10 @@ def run_model(P, name: str, pr: Progress, out_dir: str, m, bands=None) -> None:
                 x = 0.5 * (Sdd[..., 0, 1] + Sdd[..., 1, 0])
                 Sdd[..., 0, 1] = x
                 Sdd[..., 1, 0] = x
-        Sa = expand((Se + Sdd).astype(np.complex64), m["inv"], M)
-        Sd = expand(Sdd.astype(np.complex64), m["inv"], M)
-        res[band] = (f, Sa[:m["n_main"]].reshape(m["shape"] + Sa.shape[1:]), Sa[m["n_main"]:],
-                     Sd[:m["n_main"]].reshape(m["shape"] + Sd.shape[1:]))
+        Sa = expand((Se + Sdd).astype(np.complex64), bs["inv"], M)
+        Sd = expand(Sdd.astype(np.complex64), bs["inv"], M)
+        res[band] = (f, Sa[:m["n_main"]].reshape(m["shape"] + Sa.shape[1:]), Sa[m["n_main"]:bs["n_fix"]],
+                     Sd[:m["n_main"]].reshape(m["shape"] + Sd.shape[1:]), Sa[bs["n_fix"]:])
         stats[band] = dict(nseg=len(seg["mid"]), lmax=lmax, vis=float(np.mean(vis)), wall=sec, npair=npair,
                            used=float(np.mean(used)), wall2=sec2,
                            classes=[(kk, float(seg["length"][cls == ci].sum()) if cls is not None else float(seg["length"].sum()),
@@ -167,11 +175,14 @@ def run_model(P, name: str, pr: Progress, out_dir: str, m, bands=None) -> None:
               note=np.array("S_<band> = S2 total + Se_<band> (edge fringe correction); S[..., f, i, j]: i receive, "
                             "j transmit, 0 H, 1 V; sigma = 4 pi |S|^2; phase reference = centre_obj_m"))
     tot = {}
-    for band, (f, Sm, Sc, Sd) in res.items():
+    for band, (f, Sm, Sc, Sd, Sp) in res.items():
         St, Sct = z2[f"S_{band}"] + Sm, z2[f"S_cone_{band}"] + Sc
         tot[band] = (f, St, Sct)
         sv[f"f_{band}_hz"], sv[f"S_{band}"], sv[f"S_cone_{band}"] = f, St, Sct
         sv[f"Se_{band}"], sv[f"Se_cone_{band}"], sv[f"Sdd_{band}"] = Sm, Sc, Sd
+        sv[f"S_peak_{band}"], sv[f"Se_peak_{band}"] = z2[f"S_peak_{band}"] + Sp, Sp
+        bs = s1_po.band_set(m, band)
+        sv[f"peak_az_deg_{band}"], sv[f"peak_el_deg_{band}"] = bs["peak_az"], bs["peak_el"]
     from ser.stamp import save_bands
     kept = save_bands(os.path.join(out_dir, f"{name}_S3.npz"), sv, list(res), P)
     pngs = s1_po.maps(P, name, out_dir, G, tot, "S3", LABEL, ("HH", "VV", "HV"))
@@ -179,7 +190,7 @@ def run_model(P, name: str, pr: Progress, out_dir: str, m, bands=None) -> None:
     c = ed["counts"]
     r = [f"# S3 -- {name}: edge (fringe) correction added to S2", "",
          f"SER_CALCULATOR {__version__}; {time.strftime('%Y-%m-%d %H:%M')}; method {P.get('physics.edge_method')}; "
-         f"symmetries used: {s1_po.syms_text(m)}; {s1_po.materials_text(P, m)}; GPU (NVIDIA Warp); total {(time.perf_counter() - t_all) / 60:.2f} min; "
+         f"symmetries used: {s1_po.syms_text(m)}; {s1_po.materials_text(P, m)}; {s1_po.peaks_text(m, list(res))}; GPU (NVIDIA Warp); total {(time.perf_counter() - t_all) / 60:.2f} min; "
          f"bands computed in this run: {', '.join(res)}{'; kept from an earlier run: ' + ', '.join(kept) if kept else ''}.", "",
          "## Edges", "",
          f"Sharp convex edges (normals >= {P.get('physics.sharp_edge_deg')} deg apart): {c['convex']} ({c['length_convex_m']:.1f} m); "
@@ -241,7 +252,7 @@ def main(argv):
     out = OP.root(P)
     prep = {n: s1_po.prepare(P, n) for n in names}
     bat = int(P.get("physics.gpu_batch"))
-    pr = Progress(sum(2 + len(bands) * math.ceil(len(m["first"]) / bat) for m in prep.values()),
+    pr = Progress(sum(2 + s1_po.n_chunks_bands(P, m, bands, bat) for m in prep.values()),
                   os.path.join(OP.common(out, "S3", make=True), "progress.txt"))
     for n in names:
         run_model(P, n, pr, OP.sdir(out, n, "S3", make=True), prep[n], bands)

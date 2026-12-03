@@ -7,14 +7,16 @@ GHz in `../app/radar_system.toml`) and will read its frequency in the tables. It
 (`[targets.*]`) stay the designer's approximate models (user, 1 December 2026). Their integration into the simulation
 comes later, probably as a simplified el / az table of the useful RCS values.
 
-## Priority issue: narrow peaks missed by the angular grid (3 Dec 2026)
+## Narrow peaks: directions added from the geometry (3 Dec 2026, version 0.8.0)
 
 At the model's **Angular step** (1 deg by default) the narrow peaks -- facet speculars (width ~ lambda / L) and the
-great circles normal to the long straight edges -- fall between the grid points: on the F-117A the leading-edge
-returns and the bottom specular in Ku are 12-17 dB above the values of the 1 deg grid (fine sweep, 3 Dec 2026). The
-medians are right, the peaks underestimated. Fine zones placed from the geometry (facet normals, edge circles) are
-being framed; a 0.1 deg step would do for the satellites but costs ~60x the time and memory. Detail, figures and
-open decisions: `Documentation/Working_notes/ser-calculator.md`, section PRIORITY ISSUE.
+great circles normal to the long straight edges -- fell between the grid points (F-117A: leading edges and Ku bottom
+specular 12-17 dB above the 1 deg grid). S1-S3 now add, band by band, directions predicted from the geometry
+(`ser/peaks.py`, section `[peaks]` of `ser_params.toml`): a fine zone over the main lobe of every flat region whose
+peak reaches 10 dBsm with its material (lobe narrower than 4 grid steps), and one row on the circle of every straight
+edge reaching 0 dBsm. Stored per band as `S_peak_<band>` (`peak_az_deg_<band>`, `peak_el_deg_<band>`); the 3D view
+uses them with the other fine samples, the maps and polar cuts stay on the grid. `python tools/count_peaks.py` counts
+them without computing. Cost (computed directions): satellites +0 to +0.2 %, F-117A +4 % (S) to +25 % (Ku).
 Diagnostic scripts (fine sweep, ray paths, fine-zone count): `diagnostics/README.md`.
 
 ## Use
@@ -130,7 +132,11 @@ and power (`osr`, `solar_cell`, `betacloth`). Faces not assigned take `material_
 
 ## Planned work
 
-- **First**: the narrow-peak issue above (fine zones from the geometry).
+- Narrow peaks of multiple bounces (local maxima of the S2 result refined): later.
+- **Surface and edge waves** (S3, framing of 3 Dec 2026): the diamond plate is 12-20 dB below the method of moments
+  near its tips (HH in its plane), the signature of guided waves. Corner diffraction (Sikta / Pathak-Burnside) was
+  tried and dropped on 3 Dec 2026: in far-field backscatter it equals the end-point terms that the finite edge
+  integrals of S3 already hold, times a factor |F| <= 1 (detail in the working notes).
 - Integration of the Bounces + edges tables (`out/<model>/S3`) as the truth of the simulation (simplified el / az table, radar
   polarisation of the app: linear e_v transmitted, dual-polarised reception, roll of the target averaged or drawn).
 - Materials: values to be validated one by one (status D); possible `gfrp_shell` (thin sheet instead of half-space);

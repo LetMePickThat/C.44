@@ -79,21 +79,74 @@ def prepare(P, name: str):
     U = np.concatenate([vm[0], vc[0]])
     Hs = np.concatenate([vm[1], vc[1]])              # H, V of every direction (OBJ frame), used from S2 on
     Vs = np.concatenate([vm[2], vc[2]])
-    if forced:
-        # forced mirror: the +X side (az 90 side) is the one computed for every mirror pair, the -X side is its image
-        # (user, 1 Dec 2026: the half of the model not used shown in red in the preview); np.unique keeps the first
-        # occurrence, so the directions are ordered +X side first
-        n90 = np.asarray(F.obj_vectors(B, 90.0, 0.0)[0], float)
-        order = np.argsort(U @ n90 < -1e-12, kind="stable")
-        f_, i_ = po.unique_directions(U[order], mats)
-        rank = np.empty_like(order)
-        rank[order] = np.arange(len(order))
-        first, inv = order[f_], i_[rank]
-    else:
-        first, inv = po.unique_directions(U, mats)
+    first, inv = _unique(U, mats, forced, B)
+    # narrow peaks predicted from the geometry (ser/peaks.py; user 3 Dec 2026): one list of directions per band
+    from ser import peaks as PK
+    pk = PK.directions(P, name, Vc, T, z["two_sided"], tri_mat, mat_names, model_grid(P, name), B)
+    peaks = {}
+    for b, d in pk["per_band"].items():
+        az_, el_ = d["az"], d["el"]
+        if forced and len(az_):
+            # the +X side computed, the -X side its mirror image (as the grid): the peaks of the -X side replaced by
+            # the images of those of the +X side, so that the mirror pairs share one computation
+            right = np.mod(az_, 360.0) <= 180.0
+            az_ = np.concatenate([az_[right], np.mod(-az_[right], 360.0)])
+            el_ = np.concatenate([el_[right], el_[right]])
+            u_ = np.round(F.sat_vectors(az_, el_)[0], 7)
+            _, k_ = np.unique(u_, axis=0, return_index=True)
+            az_, el_ = az_[np.sort(k_)], el_[np.sort(k_)]
+        peaks[b] = (az_, el_)
     return dict(V=Vc, T=T, centre=c, corners=corners, syms=syms, mats=mats, G=G, U=U, Hs=Hs, Vs=Vs, first=first, inv=inv,
                 n_main=len(u_main), shape=AZ.shape, forced=forced, mat_names=mat_names, tri_mat=tri_mat,
-                sym_dropped=sym_dropped)
+                sym_dropped=sym_dropped, B=B, peaks=peaks, peak_info=pk, _band={})
+
+
+def _unique(U, mats, forced, B):
+    """(first, inv) of po.unique_directions; with a forced mirror the +X side (az 90 side) is the one computed for
+    every mirror pair, the -X side is its image (user, 1 Dec 2026: the half of the model not used shown in red in the
+    preview); np.unique keeps the first occurrence, so the directions are ordered +X side first."""
+    if not forced:
+        return po.unique_directions(U, mats)
+    n90 = np.asarray(F.obj_vectors(B, 90.0, 0.0)[0], float)
+    order = np.argsort(U @ n90 < -1e-12, kind="stable")
+    f_, i_ = po.unique_directions(U[order], mats)
+    rank = np.empty_like(order)
+    rank[order] = np.arange(len(order))
+    return order[f_], i_[rank]
+
+
+def band_set(m, band: str) -> dict:
+    """The directions of one band: the grid and the fine cone / side band of the model (m['U'], shared by the bands)
+    followed by the peak directions of that band (m['peaks'][band]); U, Hs, Vs, first, inv as in prepare(), n_fix =
+    the shared part, peak_az / peak_el in deg. Cached in m."""
+    if band in m["_band"]:
+        return m["_band"][band]
+    az_, el_ = m["peaks"].get(band, (np.zeros(0), np.zeros(0)))
+    if len(az_):
+        up, hp, vp = F.obj_vectors(m["B"], az_, el_)
+        U = np.concatenate([m["U"], up.reshape(-1, 3)])
+        Hs = np.concatenate([m["Hs"], hp.reshape(-1, 3)])
+        Vs = np.concatenate([m["Vs"], vp.reshape(-1, 3)])
+        first, inv = _unique(U, m["mats"], m["forced"], m["B"])
+    else:
+        U, Hs, Vs, first, inv = m["U"], m["Hs"], m["Vs"], m["first"], m["inv"]
+    bs = dict(U=U, Hs=Hs, Vs=Vs, first=first, inv=inv, n_fix=len(m["U"]), peak_az=az_, peak_el=el_)
+    m["_band"][band] = bs
+    return bs
+
+
+def n_chunks_bands(P, m, bands, batch: int) -> int:
+    """Chunks of batch directions over the bands (each band its own peak directions)."""
+    return sum(math.ceil(len(band_set(m, b)["first"]) / batch) for b in bands)
+
+
+def peaks_text(m, bands) -> str:
+    """The peak directions of a model for the reports."""
+    pk = m["peak_info"]
+    per = ", ".join(f"{b} {len(band_set(m, b)['peak_az'])} ({pk['per_band'][b]['n_facet_zones']} facet zones)"
+                    for b in bands if b in pk["per_band"])
+    return (f"narrow-peak directions (ser/peaks.py): {pk['n_circles']} edge circles ({pk['n_edge_dirs']} directions), "
+            f"per band {per}")
 
 
 def materials_text(P, m) -> str:
@@ -134,7 +187,6 @@ class Engine:
                                mat_table=lambda fr: MT.tables(lib, names, fr),
                                transparent=MT.transparent_flags(lib, names))
             self.m = m
-            self.M = symmetry_bases(m["U"], m["Hs"], m["Vs"], m["first"], m["inv"], m["mats"])
             self.label = f"GPU {self.g.device} (NVIDIA Warp), materials, {self.batch} directions per launch"
             return
         if self.kind == "gpu":
@@ -157,10 +209,10 @@ class Engine:
     def n_chunks(self, n: int) -> int:
         return math.ceil(n / self.chunk(n))
 
-    def run(self, U, f, d, corners, on_chunk=None):
+    def run(self, U, f, d, corners, on_chunk=None, Hs=None, Vs=None):
+        """Hs, Vs: H and V of the directions U (needed with materials, full polarisation)."""
         if self.mat:
-            F_ = self.m["first"]
-            S, rays, hits, sec = self.g.run(U, self.m["Hs"][F_], self.m["Vs"][F_], f, d, corners, 1, on_chunk)
+            S, rays, hits, sec = self.g.run(U, Hs, Vs, f, d, corners, 1, on_chunk)
             return S[:, 0], rays, hits[:, 0], sec
         if self.kind == "gpu":
             return self.g.run(U, f, d, corners, self.chunk(len(U)), on_chunk)
@@ -194,7 +246,7 @@ def probe(P, name: str) -> None:
             d = po.ray_spacing(P, band)
             pr.step(f"{name} {band}: {n} directions, ray spacing {d * 1e3:.2f} mm")
             t0 = time.perf_counter()
-            S, rays, hits, busy = eng.run(m["U"][sel], f, d, m["corners"])
+            S, rays, hits, busy = eng.run(m["U"][sel], f, d, m["corners"], None, m["Hs"][sel], m["Vs"][sel])
             wall = time.perf_counter() - t0
             full = wall * len(m["first"]) / n
             lines.append(f"| {band} | {d * 1e3:.2f} | {rays.mean():.3g} | {hits.mean():.3g} | {wall:.1f} | "
@@ -298,17 +350,21 @@ def run_model(P, name: str, pr: Progress, out_dir: str, m, bands) -> None:
             f = po.band_freqs(P, band)
             d = po.ray_spacing(P, band)
             t0 = time.perf_counter()
-            planned = n_chunks_of(P, len(m["first"]))
-            S, rays, hits, busy = eng.run(m["U"][m["first"]], f, d, m["corners"],
-                                          lambda j, n, b=band: pr.chunk_step(f"{name} {b}: chunk {j}/{n}", j, n, planned))
+            bs = band_set(m, band)                     # grid + fine zones + this band's peak directions
+            Fi = bs["first"]
+            planned = n_chunks_of(P, len(Fi))
+            S, rays, hits, busy = eng.run(bs["U"][Fi], f, d, m["corners"],
+                                          lambda j, n, b=band: pr.chunk_step(f"{name} {b}: chunk {j}/{n}", j, n, planned),
+                                          bs["Hs"][Fi], bs["Vs"][Fi])
             wall = time.perf_counter() - t0
             if eng.mat:                                # full 2x2 per hit: expanded with the polarisation bases
-                from ser.sbr_gpu import expand
-                Sa = expand(S.astype(np.complex64), m["inv"], eng.M)
+                from ser.sbr_gpu import expand, symmetry_bases
+                Mb = symmetry_bases(bs["U"], bs["Hs"], bs["Vs"], Fi, bs["inv"], m["mats"])
+                Sa = expand(S.astype(np.complex64), bs["inv"], Mb)
             else:
-                Sa = po.full_matrix(S[m["inv"]])
+                Sa = po.full_matrix(S[bs["inv"]])
             Sm = Sa[:m["n_main"]].reshape(m["shape"] + Sa.shape[1:])
-            res[band] = (f, Sm, Sa[m["n_main"]:])
+            res[band] = (f, Sm, Sa[m["n_main"]:bs["n_fix"]], Sa[bs["n_fix"]:])
             stats[band] = dict(d=d, rays_mean=float(rays.mean()), rays_max=float(rays.max()),
                                hits_mean=float(hits.mean()), wall=wall)
     finally:
@@ -323,15 +379,17 @@ def run_model(P, name: str, pr: Progress, out_dir: str, m, bands) -> None:
               frame=np.array([P.get("frame.nose_axis"), P.get("frame.az90_axis"), P.get("frame.el90_axis")]),
               note=np.array("S[..., f, i, j]: i, j = 0 H, 1 V (receive, transmit); sigma = 4 pi |S|^2; phase "
                             "reference = centre_obj_m; first bounce only (HV = VH = 0)"))
-    for band, (f, Sm, Sc) in res.items():
+    for band, (f, Sm, Sc, Sp) in res.items():
         sv[f"f_{band}_hz"], sv[f"S_{band}"], sv[f"S_cone_{band}"] = f, Sm, Sc
+        sv[f"S_peak_{band}"] = Sp
+        sv[f"peak_az_deg_{band}"], sv[f"peak_el_deg_{band}"] = band_set(m, band)["peak_az"], band_set(m, band)["peak_el"]
         sv[f"ray_spacing_{band}_m"] = stats[band]["d"]
         if "row" not in stats[band]:
             s = stats[band]
             sv[f"stat_{band}"] = np.array([s["rays_mean"], s["rays_max"], s["hits_mean"], s["wall"]])
     from ser.stamp import save_bands
     kept = save_bands(npz, sv, list(res), P)            # the other bands computed before, each with its own stamp
-    pngs = maps(P, name, out_dir, G, res)
+    pngs = maps(P, name, out_dir, G, {b: v[:3] for b, v in res.items()})
 
     w = np.cos(np.radians(G["el"]))[:, None] * np.ones(len(G["az"]))[None, :]
     r = [f"# S1 -- {name}: physical optics, first bounce, exact shadowing", "",
@@ -341,7 +399,7 @@ def run_model(P, name: str, pr: Progress, out_dir: str, m, bands) -> None:
          f"{'; kept from an earlier run: ' + ', '.join(kept) if kept else ''}.", "",
          f"Directions: grid {m['shape'][0]} el × {m['shape'][1]} az + {G['n_nose_cone']} in the fine nose cone + "
          f"{len(G['cone_az']) - G['n_nose_cone']} in the fine side band = "
-         f"{len(m['U'])}, of which {len(m['first'])} distinct computed; {eng.label}; total "
+         f"{len(m['U'])}, of which {len(m['first'])} distinct computed; {peaks_text(m, list(res))}; {eng.label}; total "
          f"{(time.perf_counter() - t_all) / 60:.1f} min.", "",
          "## Computation", "",
          "| Band | Frequencies (GHz) | Ray spacing (mm) | Rays per direction (mean / max) | Hits per direction (mean) | Wall time (min) |",
@@ -355,7 +413,7 @@ def run_model(P, name: str, pr: Progress, out_dir: str, m, bands) -> None:
                  f"{s['rays_mean']:.3g} / {s['rays_max']:.3g} | {s['hits_mean']:.3g} | {s['wall'] / 60:.1f} |")
     r += ["", "## RCS at the band center (HH = VV at the first bounce, dBsm)", "",
           "| Band | f (GHz) | Nose (az 0, el 0) | Max (az, el) | Median (solid angle) | Min |", "|---|---|---|---|---|---|"]
-    for band, (f, Sm, _) in res.items():
+    for band, (f, Sm, *_) in res.items():
         ic = len(f) // 2
         s = sigma_dbsm(Sm[:, :, ic, 0, 0])
         i, j = np.unravel_index(np.argmax(s), s.shape)
@@ -380,7 +438,7 @@ def main(argv):
     names = argv or list(P.get("models.names"))
     out = OP.root(P)
     prep = {n: prepare(P, n) for n in names}
-    n_steps = sum(2 + len(bands) * n_chunks_of(P, len(m["first"])) for m in prep.values())
+    n_steps = sum(2 + sum(n_chunks_of(P, len(band_set(m, b)["first"])) for b in bands) for m in prep.values())
     pr = Progress(n_steps, os.path.join(OP.common(out, "S1", make=True), "progress.txt"))
     for n in names:
         run_model(P, n, pr, OP.sdir(out, n, "S1", make=True), prep[n], bands)

@@ -68,6 +68,18 @@ symmetry_rule    = { value = "surface", unit = "", status = "V", source = "user 
 grid_shape       = { value = "az_el_regular", unit = "", status = "V", source = "S1 framing (user 30 Nov 2026): regular az / el grid 360 x 181 at angles.grid_deg (holds the 30 deg radar table nodes exactly; poles oversampled ~40 %); the fine cone is a regular az / el patch at nose_fine_deg kept where the off-nose angle <= nose_fine_half_deg", date = "2026-11-30" }
 use_symmetry     = { value = true, unit = "", status = "V", source = "E2: use the symmetries found by S0", date = "2026-11-30" }
 
+[peaks]
+# Narrow peaks predicted from the geometry, added to the fine directions (ser/peaks.py; framing points 1-8 validated by
+# the user on 3 Dec 2026: facets = fine zones (option A), edges = one row on their circle (option B)).
+facet_min_dbsm   = { value = 10.0, unit = "dBsm", status = "V", source = "point 3 (user 3 Dec 2026): a flat region gets a zone when 4 pi A^2 |Gamma|^2 / lambda^2 at the top of the band reaches this, Gamma of its material at normal incidence", date = "2026-12-03" }
+narrow_steps     = { value = 4.0, unit = "steps", status = "V", source = "point 2 (user 3 Dec 2026): a zone only where the lobe (null to null, lambda / L) is narrower than this many steps of the model's grid", date = "2026-12-03" }
+zone_half_lobes  = { value = 1.0, unit = "lobes", status = "V", source = "lever (d) (user 3 Dec 2026, after the count: the F-117A got +167 % directions at 2): half-width of a facet zone along each narrow axis, in lobes lambda / L of that axis = the main lobe only (first side lobe ~13 dB down left to the grid); point 4 had 2", date = "2026-12-03" }
+zone_step_per_lobe = { value = 4.0, unit = "1/lobe", status = "V", source = "point 4 (user 3 Dec 2026): points per lobe in a facet zone (step lobe / 4)", date = "2026-12-03" }
+edge_min_dbsm    = { value = 0.0, unit = "dBsm", status = "V", source = "point 5 (user 3 Dec 2026): a straight edge gets its circle when L^2 / pi |w|^2 reaches this (L >= 1.8 m for a metal edge), w its material weight", date = "2026-12-03" }
+edge_step_deg    = { value = 1.0, unit = "deg", status = "V", source = "point 6 (user 3 Dec 2026): step along the circle of an edge (one row on the circle, option B)", date = "2026-12-03" }
+flat_tol_deg     = { value = 1.0, unit = "deg", status = "V", source = "validated by the user 3 Dec 2026: neighbouring triangles belong to one flat region when their normals are within this (the F-117A keeps a twist up to ~1 deg within a quad)", date = "2026-12-03" }
+edge_collinear_deg = { value = 1.0, unit = "deg", status = "V", source = "validated by the user 3 Dec 2026: mesh edges sharing an end are one straight edge when their directions (and their face 1 normals) are within this; also the tolerance of parallel edges sharing a circle (point 7)", date = "2026-12-03" }
+
 [physics]
 max_bounces      = { value = 3, unit = "-", status = "V", source = "F1: SBR bounces (confirmed at the S2 framing, user 30 Nov 2026); a hit of order >= 2 radiates only if its return path to the radar is clear (visibility ray); ray density = that of S1", date = "2026-11-30" }
 rays_per_lambda  = { value = { S = 20.0, C = 10.0, X = 10.0, Ku = 10.0 }, unit = "1/lambda", status = "V", source = "F2: ray density per band, at the top frequency of the band (user 2 Dec 2026, sub-bands 2-18 GHz: S 20, C / X / Ku 10); S raised 10 -> 20 by the user on 30 Nov 2026 after the S1 checks (plate 0.3 m: +0.40 dB at 10 rays / lambda from the ray tubes overhanging the edges, 1 cm spacing); Ku kept at 10 by the user on 30 Nov 2026 (2.07 mm spacing, plate +0.11 dB; no convergence run)", date = "2026-11-30" }
