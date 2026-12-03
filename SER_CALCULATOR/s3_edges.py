@@ -202,8 +202,11 @@ def run_model(P, name: str, pr: Progress, out_dir: str, m, bands=None) -> None:
         r.append(f"| {band} | {s['lmax'] * 1e3:.1f} | {s['nseg']} | {s['vis']:.0f} | {s['wall']:.1f} | {s['npair']} | "
                  f"{s['used']:.0f} | {s['wall2']:.1f} |")
     if m.get("tri_mat") is not None:                  # edges by material (step M4)
-        r += ["", "## Edges by material (fringe terms of a perfect conductor times w = (rho_a + rho_b) / 2, rho = "
-              "-(gamma_TE + gamma_TM) / 2 at normal incidence; first-order approximation)", "",
+        from ser import materials as MT
+        pw_ = MT.edge_powers(P)
+        r += ["", "## Edges by material (fringe terms of a perfect conductor times w = (q_a + q_b) / 2, q = rho^p, rho = "
+              f"-(gamma_TE + gamma_TM) / 2 at normal incidence, p = {pw_['transparent']:g} for the transparent types, "
+              f"{pw_['opaque']:g} for the others (physics.edge_rho_power); first-order approximation)", "",
               "| Band | Faces | Length (m) | w at the band center | |w|^2 (dB) |", "|---|---|---|---|---|"]
         for band, s_ in stats.items():
             for kk_, ln, w_ in s_["classes"]:

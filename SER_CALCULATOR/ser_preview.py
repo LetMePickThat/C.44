@@ -3,7 +3,8 @@
 
 The corrected mesh (out/<model>/S0/<model>_mesh.npz, the one every computation uses), or the source OBJ of models.dir while S0
 has not run; drawn as the 3D view draws it (s1_view): grey shaded model (view.model_rgb), sharp edges and open
-boundaries as lines (view.model_edges, view.model_edge_rgb, physics.sharp_edge_deg), parallel projection, seen from
+boundaries as lines (view.model_edges, view.model_edge_rgb, physics.sharp_edge_deg), perspective projection by default
+with a button in the top right corner of the box naming the current projection, click to switch (user, 3 Dec 2026), seen from
 the three-quarter view (az 45, el 30), no axes triad (user, 1 Dec 2026); with Render half (mirror X), the mirror plane in
 translucent orange and the half not used (-X side) in red. Mouse (ser.arcball): rotate (left, by displacement; roll Ctrl +
 left), pan (middle), zoom (wheel).
@@ -130,7 +131,14 @@ class Preview(QFrame):
         self.style = make_style(pivot=lambda: self.pivot)    # the arcball of the 3D window (kept referenced)
         self.iren.SetInteractorStyle(self.style)
         self.cam = self.ren.GetActiveCamera()
-        self.cam.ParallelProjectionOn()
+        self.cam.ParallelProjectionOff()                 # perspective by default (user, 3 Dec 2026)
+        from ser import near_plane
+        near_plane.install(self.ren, lambda: self.pts)  # no piercing zoomed in close (perspective)
+        from ser import scale_bar
+        scale_bar.install(self.ren)                      # length scale, bottom left (user, 3 Dec 2026)
+        # Parallel <-> perspective, in the top right corner of the box (ser.proj_button, shared with the materials editor)
+        from ser.proj_button import ProjectionButton
+        self.proj_btn = ProjectionButton(self.vtk, self.ren, self)
         self.actors = []
         self.key = None
         self.pts = None                  # the model's points (fit)
@@ -264,10 +272,20 @@ class Preview(QFrame):
         x, y = self.pts @ right, self.pts @ up
         cx, cy = 0.5 * (x.min() + x.max()), 0.5 * (y.min() + y.max())
         c = fp - (fp @ right) * right - (fp @ up) * up + cx * right + cy * up    # centre of the outline, same depth
-        self.cam.SetFocalPoint(*c)
-        self.cam.SetPosition(*(c - np.linalg.norm(fp - pos) * fwd))
         half = max(0.5 * (y.max() - y.min()), 0.5 * (x.max() - x.min()) * h / w)
         self.cam.SetParallelScale(half * FIT_MARGIN or 1.0)
+        if self.cam.GetParallelProjection():
+            dist = np.linalg.norm(fp - pos)
+        else:
+            # perspective: the nearest camera distance from c at which every point lies inside the view, the margin
+            # kept (point at lateral offsets x', y' and depth z beyond c: |y'| / (D + z) <= tan(view angle / 2) / margin)
+            tv = np.tan(np.radians(0.5 * self.cam.GetViewAngle())) / FIT_MARGIN
+            th = tv * w / h
+            z = (self.pts - c) @ fwd
+            dist = float(np.max(np.maximum(np.abs(y - cy) / tv, np.abs(x - cx) / th) - z))
+            dist = max(dist, 1.05 * float(-z.min()), 1e-3)
+        self.cam.SetFocalPoint(*c)
+        self.cam.SetPosition(*(c - dist * fwd))
         self.ren.ResetCameraClippingRange()
         self.vtk.GetRenderWindow().Render()
 

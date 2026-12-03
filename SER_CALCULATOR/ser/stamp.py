@@ -23,7 +23,7 @@ def file_sha(path: str) -> str:
 # parameters that never change a computed result: checks, display, speed-only settings
 NOT_IN_STAMP = ("checks.", "view.", "cuts.", "tool.", "physics.engine", "physics.gpu_batch", "physics.n_workers",
                 "models.names", "models.force_mirror_x", "models.refine_off", "models.grid_deg",
-                "mesh.refine_warn_")                 # report only (S0 refinement warning)             # the list of models to compute is no input of a result (user 1 Dec 2026:
+                "mesh.refine_warn_", "physics.edge_rho_power")                 # report only (S0 refinement warning)             # the list of models to compute is no input of a result (user 1 Dec 2026:
                                             # adding a model had made every other model out of date)
 
 
@@ -60,6 +60,16 @@ def params_sha(P, stage: str = "", name: str = "") -> str:
         mt = stamp_text(P, name)
         if mt:
             vals["__materials__"] = mt
+            # edge weights rho^p (physics.edge_rho_power, 3 Dec 2026): entered only for the materials whose p is not 1,
+            # so that the S3 results of models without such materials stay current
+            if stage == "S3":
+                from ser.materials import TRANSPARENT, edge_powers
+                pw = edge_powers(P)
+                q = {m: pw["transparent" if d["type"] in TRANSPARENT else "opaque"]
+                     for m, d in json.loads(mt)["mats"].items() if d is not None}
+                q = {m: p for m, p in q.items() if p != 1.0}
+                if q:
+                    vals["__edge_rho_power__"] = q
     return hashlib.sha256(json.dumps(vals, sort_keys=True, default=str).encode()).hexdigest()
 
 

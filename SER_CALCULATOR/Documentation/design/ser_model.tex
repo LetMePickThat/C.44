@@ -410,14 +410,24 @@ its unlit side does not radiate through itself.
 
 \subsection{Edges of non-metal faces}
 \label{sec:edgemat}
-The edge engines are perfect-conductor engines. Each edge piece is weighted by the mean of the normal-incidence
-reflection of its two faces,
+The edge engines are perfect-conductor engines. Each edge piece is weighted by the mean of a power of the
+normal-incidence reflection of its two faces,
 \begin{equation}
-  w = \tfrac12(\rho_a + \rho_b),\qquad \rho = -\tfrac12\big(\GTE(0) + \GTM(0)\big),
+  w = \tfrac12(q_a + q_b),\qquad q = \rho^{\,p},\qquad \rho = -\tfrac12\big(\GTE(0) + \GTM(0)\big),
 \end{equation}
-($\rho = 1$ for a PEC; an open sheet edge takes $\rho$ of its face). Edge pieces are grouped into classes of equal
-weight (within $2\times10^{-3}$); double diffraction between classes $c$ and $d$ is weighted $w_c w_d$. This is a
-first-order approximation: no impedance-wedge (Maliuzhinets) diffraction coefficient.
+with $p = 2$ for the transparent types (slab, resistive sheet) and $p = 1$ for the others
+(\code{physics.edge\_rho\_power}); $\rho = 1$ for a PEC; an open sheet edge takes $q$ of its face. Edge pieces are
+grouped into classes of equal weight (within $2\times10^{-3}$); double diffraction between classes $c$ and $d$ is
+weighted $w_c w_d$. This is a first-order approximation: no impedance-wedge (Maliuzhinets) diffraction coefficient.
+
+The power $p = 2$ comes from the method of moments on square resistive-sheet plates (EFIE with $\mathbf E_t = R_s
+\mathbf J$; $R_s$ = 50, 100, 377\,$\Omega$/sq and the thin-layer sheet of the 2\,mm \code{gfrp}, S band; 100 and
+377\,$\Omega$/sq in Ku). Off the specular lobe the median gap is 2.0--4.7\,dB with $p = 1$ (10 to 40\,dB too high
+far from the normal: a sheet carries no singular edge current, its edge diffracts much less than a metal edge) and
+0.6--1.7\,dB with $p = 2$. A kernel weighting each face by its reflection at its own incidence (Luebbers'
+heuristic for lossy wedges, Burnside and Burgener's for thin dielectric half-planes) did no better than $p = 1$ and
+was dropped. Coatings on metal keep $p = 1$: the metal underneath keeps a singular edge current, and no reference
+covers them.
 
 % =====================================================================================================================
 \section{Edge diffraction (stage S3)}
@@ -530,8 +540,16 @@ Gold canopy, IR mirror sheets & closed form & $\le 10^{-4}\dB$ \\
 Edge weights with unit weights & PEC path & identical to $10^{-16}$ \\
 Peak directions: plate normal mid-cell & $4\pi A^2/\lambda^2$ & $0.00\dB$ (grid point $-5.0\dB$) \\
 Edge circle, $2\times0.3$\,m plate, oblique & $L^2/\pi$ & circle maximum exact \\
+$0.25^\circ$ grid, FR in S, 20 strongest peaks & fine sweep at $0.025^\circ$ & sampling loss median 0.21\,dB,
+max 0.34\,dB \\
 $0.25^\circ$ grid, FR in Ku, 20 strongest peaks & fine sweep at $0.025^\circ$ & sampling loss median 0.13\,dB,
 max 0.44\,dB \\
+FR, S and Ku: rays $\times2$, 4--5 interactions, 4 crossings & base settings, 3030 directions & mean $\le0.1\dB$
+(deep tree $0.2\dB$), peaks $\le0.4$ (0.7)\,dB \\
+Resistive and thin dielectric sheet plates, principal cut (S: 50, 100, 377\,$\Omega$, \code{gfrp}; Ku: 100,
+377\,$\Omega$) & MoM (EFIE $+R_s$) & median off specular 0.6--1.7\,dB ($p=2$; 2.0--4.7\,dB with $p=1$) \\
+FR nozzle (C/C as PEC), cut 0--180$^\circ$ about its axis, S / C / X ($ka$ 4.9 / 9.7 / 16) & MoM on a remesh at
+$\lambda/10$ & mean over the cut $-2.2$ / $+0.6$ / $+1.3\dB$ at most; per direction median 2.5--4.3\,dB \\
 \bottomrule
 \end{longtable}
 
@@ -540,8 +558,9 @@ max 0.44\,dB \\
 $\arcsin(1.392\lambda/2\pi L)$) within 2\,dB, flanks down to 10\,dB below the peak within 4\,dB. Grazing incidence,
 nulls and the deep flanks are documented, not judged.
 
-\paragraph{Not covered.} The MoM references are small plates (3--5$\lambda$) and a sphere: no complex body was
-compared with a full-wave solution or a measurement; standard benchmarks (ogive, NASA almond) are not done; no
+\paragraph{Not covered.} The MoM references are small plates (3--5$\lambda$), a sphere and one part of FR (a nozzle):
+no whole complex body was compared with a full-wave solution or a measurement (FR in S would need $\sim$20\,600
+unknowns at $\lambda/8$, but no remesher at hand gave a usable mesh); standard benchmarks (ogive, NASA almond) are not done; no
 reliable public RCS exists for the F-117A, whose fidelity rests on that of each mechanism.
 
 % =====================================================================================================================
@@ -574,8 +593,8 @@ Corner diffraction left out & The Sikta corner term reduces, in backscatter, to 
 the truncated edge integral times $|F|\le1$: adding it double-counts, replacing it is worse. \\
 Layered-surface materials, tables by $0.5^\circ$ & Exact for flat layers, cheap at run time; covers absorbers,
 composites, radomes, films. \\
-Edge weight by normal reflection & First order; an impedance-wedge coefficient would be exact but costly and the
-materials are mostly status D. \\
+Edge weight by normal reflection, squared on transparent faces & First order, fitted on the MoM of resistive and
+thin dielectric sheets (median 0.6--1.7\,dB); an impedance-wedge coefficient would be exact but costly. \\
 Symmetries by distance to the surface & Vertex matching failed on meshes that are symmetric in shape but not in
 triangulation; up to $\times4$ fewer directions (FR). \\
 Peak directions from the geometry & Narrow lobes ($\lambda/L$ down to $0.05^\circ$) cannot be resolved by a grid;
@@ -608,7 +627,7 @@ Probable mid-range values & The tables are the truth of the simulation: neither 
 \begin{enumerate}
   \item \textbf{Narrow peaks of multiple bounces} (closed with a caveat). Single-bounce facet peaks and edge circles
   are added from the geometry; multiple-bounce peaks do not follow simply from it. The $0.25^\circ$ grid was checked
-  on FR in Ku only (loss $\le 0.44\dB$); not checked on the other satellites, nor on weaker multiple-bounce peaks. The
+  on FR in S and Ku (loss $\le 0.34$ and $0.44\dB$ at the band centre); not checked on the other satellites, nor on weaker multiple-bounce peaks. The
   F-117A stays at $1^\circ$ (its lobes of $0.05$--$0.1^\circ$ in Ku would need $\sim60\times$ the directions).
   \item \textbf{Quiet sectors of stealth shapes} (documented limit). Edge and surface travelling waves are missing:
   6--20\,dB too low in the plane of thin plates near their tips, 8--20\,dB when the radar looks obliquely at a plate
@@ -634,12 +653,15 @@ Probable mid-range values & The tables are the truth of the simulation: neither 
   \item Edges: Keller minus PO integrated over pieces of $2\lambda$, approximate off the edge normal; one visibility
   ray per piece; concave edges, cracks and edges of more than two faces left out; double diffraction hard polarisation
   only, pairs nearer than $1\lambda$ and in transition zones left out.
-  \item Rays: 3 interactions at most, PO at every hit; 20 rays per wavelength in S, 10 in C, X, Ku, with no
-  convergence run in Ku.
-  \item Materials: non-metal edges weighted by $w$ at normal incidence (no impedance wedge); lateral shift through
+  \item Rays: 3 interactions at most, PO at every hit; 20 rays per wavelength in S, 10 in C, X, Ku. Checked on FR
+  (S and Ku): doubling the rays moves the mean RCS by $\le0.03\dB$ and the peaks by $\le0.4\dB$; 4 or 5 interactions
+  by $\le0.1\dB$ (orders 4--5 carry 4.6\,\% of the power in Ku), 4 crossings instead of 2 by $\le0.04\dB$. Single
+  directions move by 0.5--0.9\,dB in median (interference), HV most.
+  \item Materials: non-metal edges weighted by $w$ at normal incidence (no impedance wedge; $\rho^2$ on transparent
+  faces fitted on four sheet cases, coatings on metal not checked); lateral shift through
   slabs neglected; multiple reflections between a sheet and what lies behind beyond the interaction limit not
   followed; most material values status D (\code{generic\_metal}, \code{cfrp}, \code{gfrp}, \code{ram\_generic},
-  \code{gold\_canopy}, \code{ir\_mirror} validated).
+  \code{gold\_canopy}, \code{ir\_mirror}, \code{carbon\_carbon}, \code{c\_sic} validated).
   \item Frequency: valid 2--18\,GHz; below, small parts become resonant. Tables are means per frequency slice; the
   coherent detail ($\sim7$\,MHz on 20\,m) is not followed.
   \item Geometry: the meshes are taken as the truth of the shape (the F-117A keeps the slight twist of its source,

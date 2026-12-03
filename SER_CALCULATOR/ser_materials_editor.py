@@ -332,6 +332,8 @@ class MaterialsEditor(QDialog):
         self.ren.AddActor(ea)
         from ser import near_plane
         near_plane.install(self.ren, np.asarray(self.fc.V, float))   # no piercing zoomed in close (user, 2 Dec 2026)
+        from ser import scale_bar
+        scale_bar.install(self.ren)                                  # length scale, bottom left (user, 3 Dec 2026)
         win = self.vtk.GetRenderWindow()
         win.AddRenderer(self.ren)
         # top layer: the red boxes around the symmetry breaks, seen through the model (user, 2 Dec 2026)
@@ -405,6 +407,9 @@ class MaterialsEditor(QDialog):
         cam.SetViewUp(*np.asarray(v, float))
         self.ren.ResetCamera()
         self.vtk.Initialize()
+        # Perspective <-> parallel, top right corner of the view: the button of the preview, same effect (user, 3 Dec 2026)
+        from ser.proj_button import ProjectionButton
+        self.proj_btn = ProjectionButton(self.vtk, self.ren, self)
 
     def _colours(self):
         rgb = {m: np.array(d["display_rgb"], float) for m, d in self.lib.items()}

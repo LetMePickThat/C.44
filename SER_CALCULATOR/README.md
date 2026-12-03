@@ -44,7 +44,8 @@ Diagnostic scripts (fine sweep, ray paths, fine-zone count): `diagnostics/README
 
 - **Models**: the table shows, per stage, the bands it is up to date for (`✔ S+C+X+Ku`, `✔ S`, `✔ S+C  ⟳ X+Ku`, `⟳`
   out of date, `✖` not computed); it follows the result files live during a run. Beside it, an interactive 3D preview
-  of the selected model (coloured by material when it has some). Column **Angular step (°)** (group Computation
+  of the selected model (coloured by material when it has some; perspective by default; the button in its top right
+  corner names the current projection, click to switch to parallel and back). Column **Angular step (°)** (group Computation
   parameters, double-click to type): the step of that model's az / el grid, 0.1 to 10°, rounded to a divisor of 30°
   (`models.grid_deg`; others `angles.grid_deg`); a confirmation gives the expected time (~ 1 / step²), memory and
   disk; at 0.25° and below no fine nose cone / side band; the RCS bubble is drawn on a grid of about 1°, the maps and
@@ -104,7 +105,7 @@ sigma = 4 pi |S|^2. The satellite OBJs were turned on that date (x, y, z) -> (z,
 ## Materials
 
 Library `[materials.*]` of `ser_params.toml` (values probable, status D unless validated: `generic_metal`, `cfrp`,
-`gfrp`, `ram_generic`, `gold_canopy`, `ir_mirror` validated by 3 Dec 2026; merged with the user's list
+`gfrp`, `ram_generic`, `gold_canopy`, `ir_mirror`, `carbon_carbon`, `c_sic` validated by 3 Dec 2026; merged with the user's list
 Materiaux_SER.xlsx on 2 Dec 2026): 31 materials in 8 categories (`category`): Metals (`generic_metal`, perfect conductor,
 stands for every metal and alloy: |Gamma| >= 0.998), Composites and structure (`cfrp` 3e4 S/m, `gfrp` 2 mm sheet, `kevlar_epoxy`,
 `carbon_carbon`, `c_sic`), Radomes and windows (`radome_quartz`, `scfs`, `pyroceram`, `si3n4`, `alumina`,

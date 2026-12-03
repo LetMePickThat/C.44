@@ -451,9 +451,11 @@ def symmetry_check(P, name: str, fc: "Faces", mats: np.ndarray) -> dict:
 
 # ---------------------------------------------------------------- edges (step M4, user 2 Dec 2026)
 # The fringe (edge) terms of S3 are those of a perfect conductor; an edge between faces of other materials is weighted
-# by w = (rho_a + rho_b) / 2, rho = -(gamma_TE + gamma_TM) / 2 at normal incidence of the face's material (1 for a
-# perfect conductor), an open sheet edge by rho of its face: first-order approximation (the exact impedance-wedge
-# diffraction, Maliuzhinets, is not modelled). A double-diffraction pair is weighted by the product of its two edges.
+# by w = (q_a + q_b) / 2, q = rho^p of the face's material, rho = -(gamma_TE + gamma_TM) / 2 at normal incidence (1 for
+# a perfect conductor), p = physics.edge_rho_power (transparent types 2, others 1: point 2 of the FR review, user
+# 3 Dec 2026, against the MoM of resistive sheets), an open sheet edge by q of its face: first-order approximation (the
+# exact impedance-wedge diffraction, Maliuzhinets, is not modelled). A double-diffraction pair is weighted by the
+# product of its two edges.
 def rho(mat: dict, freqs) -> np.ndarray:
     out = []
     for f in freqs:
@@ -472,10 +474,27 @@ def edge_classes(tri_mat, fa: np.ndarray, fb: np.ndarray):
     return np.array([idx[k] for k in zip(lo.tolist(), hi.tolist())], np.int32), keys
 
 
-def edge_weight(lib: Dict[str, dict], names: List[str], key, freqs) -> np.ndarray:
+def edge_powers(P=None) -> dict:
+    """physics.edge_rho_power: {transparent: p, opaque: p}."""
+    if P is None:
+        from ser.params import load
+        P = load()
+    v = P.get("physics.edge_rho_power")
+    return {"transparent": float(v["transparent"]), "opaque": float(v["opaque"])}
+
+
+def edge_q(mat: dict, freqs, powers: dict) -> np.ndarray:
+    """rho^p of a material (p by transparent / opaque type)."""
+    p = powers["transparent" if mat["type"] in TRANSPARENT else "opaque"]
+    r = rho(mat, freqs)
+    return r if p == 1.0 else r ** p
+
+
+def edge_weight(lib: Dict[str, dict], names: List[str], key, freqs, powers: Optional[dict] = None) -> np.ndarray:
+    powers = powers or edge_powers()
     a, b = key
-    ra = rho(lib[names[a]], freqs)
-    return ra if b < 0 else 0.5 * (ra + rho(lib[names[b]], freqs))
+    qa = edge_q(lib[names[a]], freqs, powers)
+    return qa if b < 0 else 0.5 * (qa + edge_q(lib[names[b]], freqs, powers))
 
 
 EDGE_MERGE = 2e-3                    # classes whose weights differ by less than this (relative) are computed together
@@ -486,7 +505,8 @@ def edge_groups(tri_mat, fa, fb, lib, names, freqs):
     within EDGE_MERGE at every frequency (weight of a group: the mean of its classes, by number of pieces), so that
     the per-group runs of S3 (and the pairs of double diffraction) stay few."""
     cls, keys = edge_classes(tri_mat, fa, fb)
-    W = [edge_weight(lib, names, k, freqs) for k in keys]
+    pw = edge_powers()
+    W = [edge_weight(lib, names, k, freqs, pw) for k in keys]
     n = np.bincount(cls, minlength=len(keys))
     gid = -np.ones(len(keys), int)
     groups = []

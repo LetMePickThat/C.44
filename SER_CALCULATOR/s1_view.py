@@ -700,6 +700,9 @@ def main(argv):
         for a in s["dots"] + s["refs"]:                 # reference dots and values always on top
             ren_top.AddActor(a)
         ren_text.AddViewProp(s["bar"])                   # colour bar over the scene, no strip of its own
+        # length scale of the model, bottom left above the key lines (user, 3 Dec 2026; the bubble radius is in dB, not m)
+        from ser import scale_bar
+        sbar = scale_bar.install(ren_text, ren, x=INFO_X + 2, y=INFO_Y0 + 4 * INFO_DY + 8, font=lambda tp: set_font(tp, P))
         ren_text.AddViewProp(s["bar_title"])
         for a in s["header"]:
             ren_text.AddViewProp(a)
@@ -837,6 +840,8 @@ def main(argv):
                 ren_text.RemoveViewProp(fkey)
                 ren_text.RemoveViewProp(ckey)
                 ren_text.RemoveViewProp(seen)
+                for a in sbar:                              # interactive window only
+                    ren_text.RemoveViewProp(a)
             else:
                 for lb in s["labels"] + s["refs"]:
                     lb.GetTextProperty().SetFontSize(13)
@@ -849,6 +854,8 @@ def main(argv):
                 ren_text.AddViewProp(fkey)
                 ren_text.AddViewProp(ckey)
                 ren_text.AddViewProp(seen)
+                for a in sbar:
+                    ren_text.AddViewProp(a)
             cam.SetWindowCenter(0.0, 0.0) if on else cam.SetWindowCenter(WINDOW_SHIFT, 0.0)
 
         def render_png(fn: str, sub: str) -> None:

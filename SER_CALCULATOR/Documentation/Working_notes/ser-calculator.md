@@ -722,3 +722,61 @@ FR recomputed by the user 3 Dec 2026 (S0-S3, bands S and Ku, 34.4 min S3, materi
 cfrp and the values above). S3 band-center medians (dBsm): S HH -11.1 / VV -10.8 / HV -22.6, Ku HH -11.0 / VV -11.0 /
 HV -24.3 (Ku before: -11.8 / -11.7 / -26.4). gfrp edges at Ku now |w|^2 -4.2 dB (was -8.9 dB with the half-space).
 C and X not computed.
+
+FR materials validated (user 3 Dec 2026, point 5 of the FR weaknesses review): carbon_carbon conducting half-space
+2e4 S/m (normal reflection -0.04 / -0.05 / -0.07 / -0.08 dB S / C / X / Ku, TM 80 deg Ku -0.46 dB) and c_sic conducting
+half-space 5e3 S/m (-0.07 / -0.10 / -0.13 / -0.16 dB, TM 80 deg Ku -0.91 dB), both values kept (D -> V); variants shown:
+PEC, C/C 5e3 / 1e4 / 5e4, C/SiC 1e3 / 2e3 / 1e4 S/m. Values unchanged: stamps and FR results unaffected. Every material
+used on FR is now V.
+
+FR controls (user 3 Dec 2026, run in parallel with the FR S-C-X-Ku recompute; report Working_notes/FR_s2_controls.md,
+script diagnostics/s2_controls.py, peak check out/FR/S3/FR_peak_check_S.md):
+- 0.25 deg step in S: 20 strongest peaks, fine 0.025 deg windows: sampling loss median 0.21 dB, max 0.34 dB (centre f),
+  0.50 dB (all f); reproduction of the stage 0.07 dB median. Step kept for S (Ku: max 0.44 dB).
+- S2 settings, 3000 uniform directions + 30 peaks per band, against the base (rays S 20 / Ku 10 per lambda, 3
+  bounces, 2 crossings, branch 0.03): mean power changes <= 0.03 dB (rays x2), <= 0.1 dB (4 or 5 bounces), <= 0.04 dB
+  (4 crossings), <= 0.2 dB (deep: 5 bounces, 4 crossings, branch 0.01); HH / VV peaks within -0.4 / +0.4 dB (rays x2)
+  and -0.35 / +0.7 dB (bounces, deep). Power by bounce order Ku 56 / 31 / 7.4 / 3.1 / 1.5 % (S 70 / 24 / 4.3 / 1.5 /
+  0.5 %). Per-direction |d| median 0.5-0.9 dB, 95 % 3-6 dB (HV 1.5-2.4 / 9-11 dB): interference reshuffling, not a bias.
+  Conclusion: Ku ray density converged at 10 per lambda, 3 bounces and 2 crossings enough behind the gfrp slab;
+  settings kept. HV is the least stable output (deep: HV at the copolar peaks +4 dB median, from low values).
+
+FR small parts (point 9, 3 Dec 2026, mesh analysis only): FR is 0.36 x 0.36 x 1.21 m, 2.09 m2, 67 connected parts. Main
+body (ram_generic, 1.0 m2) ka 7.5 at 2 GHz (radius 0.18 m), 15 at 4 GHz, 56 at 15 GHz; second and third bodies ka 5.4
+and 3.3 at 2 GHz; four carbon_carbon nozzles 0.11-0.15 m (ka 2-3 at 2 GHz); fins and small parts (gfrp 5 mm plates,
+ram_generic rods 23 mm, C/C parts 2-5 cm) ka 0.1-3 at 2 GHz. 66 of the 67 parts (52 % of the area) below ka 10 at 2 GHz.
+In S band FR is at the low end of the optical region (body) and resonant for its parts: PO / SBR / fringe are
+approximate there (creeping waves, resonances of nozzles and fins), damped on the body by the RAM. In Ku every part
+but the fins and the smallest parts is above ka 10. Full MoM of FR (PEC) feasible at 2 GHz only: lambda/8 ~20 600
+unknowns, 6.8 GB dense (PC 61.6 GB); 3 GHz ~46 000 unknowns, 34 GB; 4 GHz out of reach without a fast solver.
+
+Point 2, edges of non-metal faces (user 3 Dec 2026). Reference built: MoM of a resistive sheet (EFIE + R_s times the
+Gram matrix of RWG, factor +1 found among 1, -1, j, -j: normal incidence 0.505 / 0.660 for the sheet theory 0.500 /
+0.653), diagnostics/sheet_edge_mom.py. Square plates of checks.s3_mom_plates, principal cut, S and Ku, R_s 100 and 377.
+Median |gap| off specular (HH / VV, mean of the 4 cases): PO alone 1.86 / 2.46 dB; S3 today (PEC fringe x rho) 3.15 /
+3.04 dB (+10 to +40 dB far from the normal: a resistive sheet has no singular edge current, its edge diffracts far
+less); per-face kernel (Luebbers / Burnside-Burgener heuristic, r of each face at its incidence, incident-boundary
+term x (1 - T) or x rho) no better (2.2-4.1 dB): removed (user). Fringe x rho^p: p = 2 best, 1.43 / 0.98 dB (p 1.5:
+2.03 / 1.31, p 3: 1.23 / 1.29). User: w = rho^2 for the transparent types (slab, resistive_sheet), rho kept for the
+opaque ones (RAM on metal keeps a singular edge current, not covered by this reference); to be checked first on the
+thin-layer sheet of the gfrp in S (R_s = 17 + 856j ohm, bempp convention) and R_s 50, then coded and FR S3 rerun.
+Check done (S, median / max |gap| off specular, HH and VV; current = rho, rho2 = rho^2):
+  R_s 50: PO 4.50 / 4.76, rho 2.25 / 2.00, rho^2 1.63 / 0.56 dB.  R_s 100: rho 2.83 / 2.83, rho^2 1.30 / 0.70.
+  R_s 377: rho 4.66 / 4.59, rho^2 1.73 / 1.01.  gfrp thin-layer sheet: rho 3.62 / 3.08, rho^2 1.65 / 1.27 dB
+  (the model keeps the gfrp slab; MoM / PEC at normal incidence 0.044 - 0.210j, model 0.074 + 0.198j: same modulus,
+  conjugate phase from the e^-iwt convention of bempp). rho^2 better in every case: coded 3 Dec 2026,
+  physics.edge_rho_power = {transparent 2, opaque 1} (ser.materials.edge_q / edge_weight; s3_edges report text);
+  the stamp of S3 takes it only for models holding a material whose p is not 1 (FR: yes, gfrp / ir_mirror... ->
+  FR S3 out of date; models without transparent faces stay current). gfrp |w|^2 at S -13.5 -> -27.0 dB, Ku -4.2 ->
+  -8.3 dB; ir_mirror -0.05 dB (rho ~ 1, unchanged). FR S3 to rerun when the user decides. Doc ser_model.tex updated.
+
+Points 4 and 9, one part of FR against the MoM (user 3 Dec 2026: one part rather than the whole FR, whose MoM mesh no
+tool here could make; diagnostics/part_mom.py): carbon_carbon nozzle (part 3, 0.11 x 0.15 x 0.15 m, PEC), cut 0-180 deg
+about its axis by 2 deg, model S2 + S3 on the S0 mesh, MoM on a gmsh remesh at lambda / 10.
+  S 3 GHz (ka 4.9, 2137 unknowns): median |gap| HH 3.7 / VV 3.3 dB, mean over the cut -2.2 / -1.3 dB (model low).
+  C 6 GHz (ka 9.7, 7334): 2.5 / 3.7 dB, mean +0.6 / +0.7 dB.  X 10 GHz (ka 16.2, 19995): 4.3 / 3.2 dB, mean +0.6 / +1.3.
+  Per sector: worst in the bell (150-180 deg, cavity) HH 6.3-6.5 dB; smoothed over 10 deg 1.6-3.3 dB.
+Reading: the mean level is right within ~1 dB from C up (2 dB low in S, resonant part); direction by direction the
+model is 3-4 dB off at every ka here (interferences of the bell cavity and the edges, beyond SBR + first-order edges;
+part of it may be the small geometry difference between the remesh and the S0 mesh). The radar uses the levels, not
+the exact lobes: tables of a resonant part good to ~1-2 dB in mean, not in detail.
