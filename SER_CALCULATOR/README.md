@@ -7,6 +7,9 @@ GHz in `../app/radar_system.toml`) and will read its frequency in the tables. It
 (`[targets.*]`) stay the designer's approximate models (user, 1 December 2026). Their integration into the simulation
 comes later, probably as a simplified el / az table of the useful RCS values.
 
+Reference of the calculation model (equations, design choices, validation, limits):
+`Documentation/design/ser_model.tex` and its PDF (pdflatex, three passes).
+
 ## Narrow peaks: directions added from the geometry (3 Dec 2026, version 0.8.0)
 
 At the model's **Angular step** (1 deg by default) the narrow peaks -- facet speculars (width ~ lambda / L) and the

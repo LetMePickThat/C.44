@@ -1,0 +1,685 @@
+% RCS calculation model -- reference document of SER_CALCULATOR
+% Build: pdflatex ser_model.tex, three passes
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=2.3cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{bm}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{siunitx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,calc,fit}
+\usepackage{enumitem}
+\usepackage{caption}
+\usepackage[hidelinks]{hyperref}
+\usepackage{fancyhdr}
+
+\sisetup{group-separator={\,},group-minimum-digits=4,detect-all}
+\setlist{itemsep=2pt,topsep=4pt}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\renewcommand{\arraystretch}{1.15}
+
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\dB}{\,\mathrm{dB}}
+\newcommand{\dBsm}{\,\mathrm{dBsm}}
+\newcommand{\uu}{\hat{\bm u}}
+\newcommand{\nn}{\hat{\bm n}}
+\newcommand{\tv}{\hat{\bm t}}
+\newcommand{\pp}{\hat{\bm p}}
+\newcommand{\qq}{\hat{\bm q}}
+\newcommand{\Hh}{\hat{\bm H}}
+\newcommand{\Vv}{\hat{\bm V}}
+\newcommand{\rv}{\bm r}
+\newcommand{\Ev}{\bm E}
+\newcommand{\sinc}{\operatorname{sinc}}
+\newcommand{\GTE}{\Gamma_{\mathrm{TE}}}
+\newcommand{\GTM}{\Gamma_{\mathrm{TM}}}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small C.44 RCS calculator -- calculation model reference}
+\rhead{\small SER\_CALCULATOR 0.8.0}
+\cfoot{\thepage}
+
+\title{\textbf{Radar cross section of the target models}\\[4pt]
+\large Reference of the calculation model of the RCS calculator (SER\_CALCULATOR)}
+\author{C.44 project}
+\date{3 December 2026 -- SER\_CALCULATOR 0.8.0, parameter file \code{ser\_params.toml}}
+
+\begin{document}
+\maketitle
+
+\noindent\fbox{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule}{\small\textbf{How to read this document.}
+It describes the physics and numerics the RCS calculator uses to turn a 3D model (OBJ mesh) into tables of the full
+polarimetric scattering matrix versus aspect and frequency, from 2 to 18\,GHz. It gives the equations as they are
+coded, the design choices and their reasons, what was checked, and the known limits. Every numerical value quoted
+comes from \code{SER\_CALCULATOR/ser\_params.toml}, where each entry carries its value, unit, status (V validated,
+D proposed by default, ? open), source and date; when the file and this document disagree, the file is right and this
+document is out of date. The history of the work and of the decisions is in
+\code{SER\_CALCULATOR/Documentation/Working\_notes/ser-calculator.md}. The computed tables are the \emph{truth} of the
+targets of the simulation; the radar's own target classes stay the designer's approximate models. Results of test
+shapes and of the engine checks measure the fidelity of the method, not the signature of any real object.}}
+
+\tableofcontents
+\newpage
+
+% =====================================================================================================================
+\section{Purpose and scope}
+
+The calculator computes the monostatic radar cross section (RCS) of rigid objects described by triangulated surface
+meshes: the satellites of the scenario (models \code{FR}, \code{FR\_B}, \code{US}, \code{US\_B}, the \code{\_B}
+variants carrying an additional booster), two test cylinders (\code{CYL\_D25\_L100}, \code{CYL\_D50\_L100}) and an
+aircraft-sized faceted stealth shape (\code{F-117A}), used as a demanding case for the method.
+
+\begin{itemize}
+  \item \textbf{Output.} For each model, each sub-band and each aspect direction: the complex scattering amplitude
+  matrix $S$ ($2\times2$, HH, HV, VH, VV) at 11 frequencies, per stage of the computation and per mechanism
+  (bounce orders, edges). The final table is the stage S3 (\code{out/<model>/S3/<model>\_S3.npz}).
+  \item \textbf{Domain.} 2--18\,GHz in four sub-bands S 2--4, C 4--8, X 8--12, Ku 12--18\,GHz
+  (parameter \code{frequencies.bands}). Objects from about 0.25\,m to 25\,m, i.e. electrically large ($ka \gtrsim 5$ at
+  2\,GHz for the smallest parts that matter): the asymptotic high-frequency regime.
+  \item \textbf{Method.} Physical optics (PO) on the lit surface with exact shadowing, shooting and bouncing rays
+  (SBR) for up to three interactions with PO radiation at every hit, layered-surface reflection and transmission for
+  materials, and a fringe-wave edge correction (Keller's wedge diffraction minus its PO part) with edge-to-edge
+  double diffraction. This is the family of methods used by production RCS prediction codes of the SBR type.
+  \item \textbf{Out of scope.} Resonant parts (below $ka \approx 5$), creeping waves, travelling and surface waves
+  (documented as a limit, section~\ref{sec:limits}), antennas and their in-band mode, moving parts, plasma and
+  exhaust, and the radar's use of the tables (integration into the simulation comes later).
+\end{itemize}
+
+% =====================================================================================================================
+\section{Conventions}
+
+\subsection{Frames and directions}
+The OBJ axes are the ship frame of the radar application: $+Z$ is the axis and nose of the object, metres. The
+\emph{aspect frame} $(\hat x_s,\hat y_s,\hat z_s)$ is $(+Z,+X,+Y)$ of the OBJ (right-handed, \code{frame.*}). The
+direction \emph{to the radar} at azimuth $az\in[0,360)$ and elevation $el\in[-90,90]$ is
+\begin{equation}
+  \uu = (\cos el\cos az,\ \cos el\sin az,\ \sin el)_{s},\qquad
+  \theta_{\text{off-nose}} = \arccos(\cos el\cos az),
+\end{equation}
+so the nose is at $(0,0)$, $az=+90^\circ$ is $+X$, $el=+90^\circ$ is $+Y$. The incident wave travels along $-\uu$.
+The polarisation basis is
+\begin{equation}
+  \Hh = \hat e_{az} = (-\sin az,\ \cos az,\ 0)_s,\qquad
+  \Vv = \hat e_{el} = (-\sin el\cos az,\ -\sin el\sin az,\ \cos el)_s ,
+\end{equation}
+with $(\Hh,\Vv,\uu)$ right-handed, the same basis at transmission and reception.
+
+\subsection{Scattering amplitude and RCS}
+Time dependence $e^{+j\omega t}$, wavenumber $k = 2\pi f/c_0$, free-space impedance $\eta_0$. For a transmitted
+polarisation $\pp$ and a received polarisation $\qq$ ($\pp,\qq\in\{\Hh,\Vv\}$) the far scattered field is written
+\begin{equation}
+  \qq\cdot\Ev^{s} = S_{qp}\,\frac{e^{-jkR}}{R}\,E_0, \qquad \sigma_{qp} = 4\pi\,|S_{qp}|^2 ,
+\end{equation}
+$S[\dots,i,j]$ with $i$ the receive and $j$ the transmit polarisation. The phase reference is the centre of the
+model's bounding box; it does not affect $\sigma$ but is kept consistent between mechanisms, which are added
+coherently.
+
+\subsection{Frequencies}
+Each sub-band $[f_{lo},f_{hi}]$ is cut into $N_f = 11$ equal slices with one frequency at the centre of each
+(\code{frequencies.placement = slice\_centres}):
+\begin{equation}
+  f_i = f_{lo} + \left(i+\tfrac12\right)\frac{f_{hi}-f_{lo}}{N_f}, \qquad i = 0\dots N_f-1,
+\end{equation}
+so no frequency is shared by two sub-bands. Each sub-band has its own ray grid and edge segmentation, sized at its
+top frequency. The tables are means per frequency slice: the coherent RCS of a 20\,m object decorrelates every
+$c_0/2L \approx 7.5$\,MHz, which the 11 points do not follow (and need not: the radar reads band statistics).
+
+% =====================================================================================================================
+\section{Overview of the computation}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[node distance=6mm and 6mm, box/.style={draw,rounded corners,align=center,font=\small,
+  minimum height=11mm,text width=28mm}, arr/.style={-{Latex[length=2mm]},thick}]
+  \node[box,fill=gray!10] (obj) {OBJ model\\ + material\\ assignment};
+  \node[box,right=of obj] (s0) {\textbf{S0} mesh check\\ repair, refine,\\ symmetries};
+  \node[box,right=of s0] (s2) {\textbf{S2} SBR\\ PO at every hit,\\ $\le 3$ bounces};
+  \node[box,right=of s2] (s3) {\textbf{S3} edges\\ fringe + double\\ diffraction};
+  \node[box,below=of s2] (s1) {\textbf{S1} PO, first bounce\\ (diagnosis only)};
+  \node[box,below=of s3,fill=gray!10] (tab) {truth tables\\ $S(az,el,f)$};
+  \node[box,below=of s0] (dir) {directions: grid,\\ fine zones,\\ geometric peaks};
+  \draw[arr] (obj) -- (s0); \draw[arr] (s0) -- (s2); \draw[arr] (s2) -- (s3); \draw[arr] (s3) -- (tab);
+  \draw[arr,dashed] (s0.south east) -- (s1.west); \draw[arr] (dir) -- (s2.south west);
+\end{tikzpicture}
+\caption{Stages of the computation. S1 is the first bounce alone; S2 recomputes it and keeps it apart, so S1 runs only
+for diagnosis. Every stage writes a stamp (hash of the mesh, of the parameters it depends on and of the material
+assignment) and is recomputed only when its stamp changes.}
+\end{figure}
+
+\begin{center}
+\begin{tabularx}{\linewidth}{@{}l l L@{}}
+\toprule
+Stage & Script & Content \\
+\midrule
+S0 & \code{s0\_mesh\_check.py} & reading, triangulation, welding, cleaning, merging of back-to-back pairs, outward
+orientation, refinement of curved surfaces, symmetry test, source polygon of every triangle (for the materials) \\
+S1 & \code{s1\_po.py} & physical optics of the first bounce, exact shadowing by ray tubes (GPU) \\
+S2 & \code{s2\_sbr.py} & shooting and bouncing rays, full polarisation, materials, transparent surfaces; total and per
+bounce order \\
+S3 & \code{s3\_edges.py} & S2 plus the edge fringe correction and the edge-to-edge double diffraction; total and
+edges alone \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+% =====================================================================================================================
+\section{Geometry (stage S0)}
+\label{sec:geometry}
+
+\subsection{Repair}
+\begin{itemize}
+  \item Vertices closer than $10^{-5}$\,m are welded (\code{mesh.weld\_tol\_m}); triangles below $10^{-14}$\,m$^2$
+  and duplicates are removed; polygons are triangulated (ear clipping for non-convex ones).
+  \item A back-to-back pair (same vertices, opposite winding: a zero-thickness double wall) is merged into one
+  two-sided triangle (\code{mesh.back\_to\_back = merge}).
+  \item Winding is made consistent and outward per connected component. Every surface is nevertheless treated as
+  two-sided by the ray engines (an open sheet is a thin plate lit from either side; a closed outward shell is only
+  ever hit from outside), so the results do not depend on the winding.
+  \item Boundary loops whose $|\text{vector area}|/\text{perimeter}^2 < 10^{-3}$ are zero-width cracks (T-junctions),
+  not openings; they are reported and left out of the edge list.
+\end{itemize}
+
+\subsection{Refinement of curved surfaces}
+Faceted cylinders (32 sides in the source models) give a spurious ripple of $-3.5/+1.4\dB$ at broadside in Ku.
+Faces meeting at less than \code{physics.sharp\_edge\_deg} $=30^\circ$ are treated as a smooth surface: every corner
+carries the area-weighted normal of the neighbouring faces within that angle, and an edge whose end normals differ by
+more than $2.8125^\circ$ ($=360^\circ/128$) is split at the midpoint of the point-normal cubic through its ends (exact
+to second order on a circle: a 32-sided cylinder becomes a 128-sided one, new vertices on the circle). Faces are split
+conformally into 2, 3 or 4; at most 5 passes; edges shorter than $0.5\,\lambda_{min}$ are not split; flat faces are
+split only to stay conforming. A model can be marked \emph{faceted} (\code{models.refine\_off}) when its shallow folds
+are real edges (the F-117A).
+
+\subsection{Symmetries}
+A candidate symmetry $g$ (mirrors through the nose axis, rotations about it) is accepted when the transformed surface
+lies on the original one: 99.9\,\% of the area within $0.1\,\lambda_{min}$ ($\approx 1.7$\,mm at 18\,GHz) and at most
+0.5\,\% of the area beyond 1\,mm (\code{mesh.symmetry\_*}). A material assignment that breaks a symmetry on more than
+0.1\,\% of the area cancels it. A left/right mirror can be imposed on a model that is nearly symmetric
+(\code{models.force\_mirror\_x}, the F-117A: 0.40\,\% of the area beyond 1\,mm).
+Directions equivalent under the symmetry group $G$ are computed once. With full polarisation the $H/V$ bases of the
+two directions differ, so the matrix is transported:
+\begin{equation}
+  S_i = M_i\, S_{\text{rep}}\, M_i^{\mathsf T},\qquad
+  (M_i)_{ab} = \hat a_i\cdot\big(g\,\hat b_{\text{rep}}\big),\quad \hat a,\hat b\in\{\Hh,\Vv\},
+\end{equation}
+with $g\,\uu_{\text{rep}} = \uu_i$.
+
+% =====================================================================================================================
+\section{Directions}
+\label{sec:directions}
+
+\subsection{Grid and fine zones}
+\begin{itemize}
+  \item Regular $az/el$ grid at \code{angles.grid\_deg} $=0.25^\circ$ by default, per-model override
+  \code{models.grid\_deg} (the F-117A and the test cylinders keep $1^\circ$). The step is a divisor of $30^\circ$ so
+  that the nodes of the radar's $30^\circ$ tables lie on the grid. Cost $\propto 1/\text{step}^2$.
+  \item When the grid is coarser than $0.25^\circ$: a fine cone of $10^\circ$ half-angle around the nose and a fine
+  band of $\pm3^\circ$ around the directions normal to the nose, both at $0.25^\circ$. The broadside lobe of an object
+  of length $L$ has a width $\sim\lambda/L$; the regular grid concentrates its points near its poles ($\pm Y$), the
+  side band samples broadside equally at every roll.
+  \item Poles (all azimuths at $el=\pm90^\circ$) and directions equal to $10^{-6}$ are computed once.
+\end{itemize}
+
+\subsection{Narrow peaks predicted from the geometry}
+\label{sec:peaks}
+A flat facet of size $L$ returns a specular lobe of null-to-null width $\lambda/L$ at its normal; a straight edge of
+length $L$ returns on the great circle of the directions normal to it, $\lambda/L$ wide across the circle. At
+$1^\circ$ these peaks fell between grid points (F-117A leading edges and bottom specular in Ku: 12--17\,dB above the
+grid values). The directions are therefore added from the geometry, band by band (\code{ser/peaks.py},
+\code{[peaks]}):
+\begin{itemize}
+  \item \textbf{Facet zones.} A flat region is a set of connected triangles whose normals stay within
+  $1^\circ$ of each other; its principal extents $L_1,L_2$ come from a singular value decomposition. A zone is made
+  when its peak at the top of the band
+  \begin{equation}
+     \sigma_{\text{plate}} = \frac{4\pi A^2}{\lambda^2}\,|\Gamma(0)|^2 \ \ge\ 10\dBsm
+  \end{equation}
+  ($\Gamma(0)$ of its material at normal incidence) and its lobe is narrower than 4 grid steps along at least one
+  axis. Along such an axis the zone covers $\pm1$ lobe at a step of a quarter lobe; along a wide axis only the normal.
+  Regions whose normals agree within a quarter of the narrowest lobe share one zone.
+  \item \textbf{Edge circles.} A straight edge is a chain of collinear mesh edges (within $1^\circ$). Its circle is
+  sampled every $1^\circ$, in the exterior of the wedge, when
+  \begin{equation}
+     \sigma_{\text{edge}} = \frac{L^2}{\pi}\,|w|^2 \ \ge\ 0\dBsm
+  \end{equation}
+  ($w$ the edge weight of its materials, section~\ref{sec:edgemat}; $L\gtrsim1.8$\,m for a metal edge). Parallel
+  edges share their circle.
+\end{itemize}
+The engines compute these directions exactly; they are stored apart (\code{S\_peak\_<band>}) and used by the 3D view,
+while maps and polar cuts stay on the regular grid. A check on a plate whose normal lies in the middle of a $1^\circ$
+cell gives the closed-form peak to $0.00\dB$ in the zone against $-5.0\dB$ on the best grid point.
+
+% =====================================================================================================================
+\section{Physical optics of the first bounce}
+\label{sec:po}
+
+For a perfect conductor lit by $\Ev^i = \pp\,E_0\,e^{+jk\uu\cdot\rv}$ (travelling along $-\uu$), the PO surface current
+$\bm J = 2\nn\times\bm H^i$ on the lit surface $S_\ell$ radiates in the backscatter direction
+\begin{equation}
+  S_{qp} = -\frac{jk}{2\pi}\,(\qq\cdot\pp)\,I,\qquad
+  I = \iint_{S_\ell} (\nn\cdot\uu)\,e^{2jk\,\uu\cdot\rv}\,dS .
+  \label{eq:po}
+\end{equation}
+The first bounce therefore has $S_{HH}=S_{VV}$ and no cross polarisation.
+
+\paragraph{Ray tubes and exact footprint integral.}
+A square grid of rays of spacing $d$ covers the projection of the model's bounding box on the plane normal to $\uu$,
+at the distance $R$ (radius of the bounding sphere) from the centre, and is shot along $-\uu$. Only the first hit of
+each ray counts, which gives exact shadowing at the resolution $d$. A tube of cross-section $d\times d$ has
+$(\nn\cdot\uu)\,dS = d\,a\,d\,b$ on the hit facet, and the phase across its footprint is linear, so its share of
+(\ref{eq:po}) is integrated exactly (\code{physics.tube\_integral = analytic}):
+\begin{equation}
+  I_{\text{tube}} = d^2\,\sinc(k d\,p_1)\,\sinc(k d\,p_2)\,e^{2jk(R-t)},\qquad
+  p_i = \frac{\nn\cdot\hat e_i}{\nn\cdot\uu},\qquad \sinc x = \frac{\sin x}{x},
+\end{equation}
+with $t$ the hit distance along the ray and $\hat e_1,\hat e_2$ the axes of the ray grid. The rays thus sample the
+\emph{visibility}, not the phase: the result converges with $d$ much faster than a point-sampled PO sum.
+
+\paragraph{Ray density.} $d = \lambda_{top}/n_\lambda$ with $n_\lambda$ = 20 in S, 10 in C, X and Ku
+(\code{physics.rays\_per\_lambda}, $\lambda_{top}$ at the top of the sub-band). At 10 rays per wavelength in S the
+plate check was $+0.40\dB$, at 20 $+0.11\dB$.
+
+% =====================================================================================================================
+\section{Multiple bounces: shooting and bouncing rays (stage S2)}
+\label{sec:sbr}
+
+The S1 ray grid is shot again; every ray carries the incident field of \emph{both} transmit polarisations (unit
+amplitude) and its tube axes $\hat f_1,\hat f_2$ (the tube stays a $d\times d$ square: facets are flat and a reflection
+keeps the cross-section). At hit $n = 1\dots N_b$ ($N_b = 3$, \code{physics.max\_bounces}), with $\hat d_n$ the
+incoming direction, $\nn$ the facet normal facing it, $\rv_n$ the hit point and $L_n$ the path length from the shooting
+plane:
+
+\paragraph{Radiation of the hit.} The PO current of the facet radiates to the radar if the return path is clear
+(one visibility ray, always clear at the first hit):
+\begin{equation}
+  A_{qp} \mathrel{+}= -\frac{jk}{2\pi}\,\frac{d^2}{|\nn\cdot\hat d_n|}
+  \Big[(\qq\cdot\hat d_n)(\nn\cdot\Ev_p) - (\qq\cdot\Ev_p)(\nn\cdot\hat d_n)\Big]
+  \sinc\!\Big(\frac{kd\,c_1}{2}\Big)\sinc\!\Big(\frac{kd\,c_2}{2}\Big)\,e^{jk(R-L_n+\uu\cdot\rv_n)},
+  \label{eq:sbr}
+\end{equation}
+\begin{equation}
+  c_i = \bm w\cdot\hat f_i - (\bm w\cdot\hat d_n)\,\frac{\nn\cdot\hat f_i}{\nn\cdot\hat d_n},\qquad
+  \bm w = \uu - \hat d_n ,
+\end{equation}
+the exact phase over the tube footprint. At the first hit (\ref{eq:sbr}) is exactly the S1 formula.
+
+\paragraph{Reflection on a perfect conductor.}
+\begin{equation}
+  \Ev \leftarrow 2(\nn\cdot\Ev)\,\nn - \Ev,\qquad \hat d \leftarrow \hat d - 2(\nn\cdot\hat d)\,\nn,
+  \qquad \hat f_i \text{ mirrored likewise.}
+\end{equation}
+
+\paragraph{Reciprocity.} PO after geometric-optics bounces does not enforce $S_{HV}=S_{VH}$ off the specular
+directions (gap 3--11\,\% of the peak amplitude on the test models). Since the monostatic truth is reciprocal, both
+are replaced by their mean (\code{physics.reciprocity = average}):
+$S_{HV},S_{VH} \leftarrow \tfrac12(S_{HV}+S_{VH})$.
+
+\paragraph{Outputs.} The total and each bounce order are kept (\code{Sb\_<band>[\dots,n]}); on the test models the
+orders 2--3 carry 8--33\,\% of the power averaged over the sphere.
+
+% =====================================================================================================================
+\section{Materials}
+\label{sec:materials}
+
+\subsection{Assignment and library}
+Each polygon of the source OBJ carries a material (\code{models/<model>.materials.json}, checked against the hash of
+the OBJ; unassigned faces take \code{generic\_metal}). The library \code{[materials.*]} holds 31 materials in six
+physical types. Slab and coated-metal materials may take a per-face thickness. Values are \emph{probable mid-range}
+values of the open literature, not optimistic ends.
+
+\subsection{Reflection coefficients}
+With $\theta$ the incidence angle, $s^2 = \sin^2\theta$, the normal propagation constant in a layer
+$k_z = k\sqrt{\mu_r\varepsilon_r - s^2}$ (branch with $\Im k_z \le 0$) and the wave impedances
+\begin{equation}
+  Z^{\mathrm{TE}}_0 = \frac{\eta_0}{\cos\theta},\quad Z^{\mathrm{TM}}_0 = \eta_0\cos\theta,\qquad
+  Z^{\mathrm{TE}}_1 = \eta_0\,\frac{\mu_r k}{k_z},\quad Z^{\mathrm{TM}}_1 = \eta_0\,\frac{k_z}{k\,\varepsilon_r},
+\end{equation}
+the reflection of the tangential electric field is $\Gamma = (Z_{in}-Z_0)/(Z_{in}+Z_0)$ for each polarisation, with
+the input impedance $Z_{in}$ of the surface:
+
+\begin{center}
+\begin{tabularx}{\linewidth}{@{}l l L@{}}
+\toprule
+Type & $Z_{in}$ & Parameters, example \\
+\midrule
+\code{pec} & $0$ ($\Gamma=-1$) & every metal and alloy ($|\Gamma|\ge0.998$): \code{generic\_metal} \\
+\code{conductor} & $Z_1$ of the half-space, $\varepsilon_r = 1 - j\sigma/(\omega\varepsilon_0)$ & $\sigma$:
+\code{cfrp} $3\times10^4$\,S/m, \code{carbon\_carbon}, \code{c\_sic} \\
+\code{dielectric} & $Z_1$ of the half-space & $\varepsilon_r$ \\
+\code{coated\_pec} & $j Z_1 \tan(k_z h)$ & layer $h$, $\varepsilon_r$, Debye
+$\mu_r = 1 + \chi_0/(1 + jf/f_r)$: \code{ram\_generic} 1.5\,mm, $10-j1$, $\chi_0=15$, $f_r = 1$\,GHz \\
+\code{slab} & $Z_1\dfrac{Z_0 + jZ_1\tan(k_z h)}{Z_1 + jZ_0\tan(k_z h)}$ & free-standing sheet $h$, $\varepsilon_r$:
+\code{gfrp} 2\,mm $4.5-j0.07$, radomes, windows \\
+\code{resistive\_sheet} & $\dfrac{R_s Z_0}{R_s + Z_0}$ & $R_s$: \code{gold\_canopy} 10\,$\Omega/\square$,
+\code{ir\_mirror} 0.5\,$\Omega/\square$ \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\noindent Band means at normal incidence (S/C/X/Ku): \code{ram\_generic} $-8.5/-10.7/-12.7/-9.6\dB$;
+\code{gfrp} reflection $-13.4/-8.3/-5.5/-4.2\dB$, transmission $-0.2/-0.8/-1.6/-2.2\dB$.
+
+\subsection{Transmission}
+For the transparent types (\code{slab}, \code{resistive\_sheet}) the ABCD matrix of the layer between two free-space
+half-spaces gives the transmitted tangential field
+\begin{equation}
+  t = \frac{2}{A + B/Z_0 + C Z_0 + D},\quad
+  \begin{cases}
+    \text{slab: } A = D = \cos(k_z h),\ B = jZ_1\sin(k_z h),\ C = j\sin(k_z h)/Z_1,\\
+    \text{sheet: } A = D = 1,\ B = 0,\ C = 1/R_s,
+  \end{cases}
+\end{equation}
+per polarisation. The ray goes on in the same direction (the lateral shift inside a slab is neglected).
+$|\Gamma|^2 + |t|^2 \le 1$ is checked.
+
+\subsection{Materials in the ray engine}
+$\GTE$, $\GTM$, $t_{\mathrm{TE}}$, $t_{\mathrm{TM}}$ are tabulated per material and frequency every $0.5^\circ$ of
+incidence. At a hit, with $\hat t$ normal to the plane of incidence and $\hat s = \nn\times\hat t$, the reflected
+field is
+\begin{equation}
+  \Ev^r_{\parallel} = \GTE\,(\Ev\cdot\hat t)\,\hat t + \GTM\,(\Ev\cdot\hat s)\,\hat s,\qquad
+  \Ev^r = \Ev^r_{\parallel} - \frac{\Ev^r_{\parallel}\cdot\hat d_r}{\nn\cdot\hat d_r}\,\nn ,
+\end{equation}
+the normal part making it transverse to the reflected direction $\hat d_r$ (for $\Gamma=-1$ this is the PEC rule).
+The hit radiates by the PO currents of the \emph{total} field ($\eta_0 = 1$ units)
+\begin{equation}
+  \bm J = \nn\times(\hat d_n\times\Ev + \hat d_r\times\Ev^r),\qquad \bm M = (\Ev + \Ev^r)\times\nn,
+\end{equation}
+\begin{equation}
+  A_{qp} \mathrel{+}= -\frac{jk}{2\pi}\,\frac{d^2}{|\nn\cdot\hat d_n|}\,\frac12\,
+  \qq\cdot(\bm J + \bm M\times\uu)\,\sinc\!\Big(\frac{kd\,c_1}{2}\Big)\sinc\!\Big(\frac{kd\,c_2}{2}\Big)e^{j\phi},
+\end{equation}
+identical to (\ref{eq:sbr}) when $\GTE=\GTM=-1$ (checked to $10^{-13}$ in theory, $10^{-7}$ on the GPU). Each ray
+path (hits, normals, tube axes, visibility) is traced once; the complex fields are then carried frequency by
+frequency.
+
+\paragraph{Transparent surfaces: ray tree.} At a slab or sheet the ray splits into a reflected and a transmitted
+branch. A branch whose coefficient stays below 0.03 in amplitude over the band is not made (\code{BRANCH\_MIN}), a
+transmission counts as a bounce (at most $N_b = 3$ interactions), and at most two transparent surfaces are crossed on
+the return path, whose contribution is multiplied by their transmission coefficients. A transparent facet seen from
+its unlit side does not radiate through itself.
+
+\subsection{Edges of non-metal faces}
+\label{sec:edgemat}
+The edge engines are perfect-conductor engines. Each edge piece is weighted by the mean of the normal-incidence
+reflection of its two faces,
+\begin{equation}
+  w = \tfrac12(\rho_a + \rho_b),\qquad \rho = -\tfrac12\big(\GTE(0) + \GTM(0)\big),
+\end{equation}
+($\rho = 1$ for a PEC; an open sheet edge takes $\rho$ of its face). Edge pieces are grouped into classes of equal
+weight (within $2\times10^{-3}$); double diffraction between classes $c$ and $d$ is weighted $w_c w_d$. This is a
+first-order approximation: no impedance-wedge (Maliuzhinets) diffraction coefficient.
+
+% =====================================================================================================================
+\section{Edge diffraction (stage S3)}
+\label{sec:edges}
+
+\subsection{Edges kept}
+Kept: sharp convex edges between two faces (angle between the outward normals $\ge 30^\circ$) and the edges of open
+sheets (half-planes, exterior angle $2\pi$). Left out: concave edges (their interactions are the multiple bounces of
+S2), edges shared by more than two faces, cracks. Each edge has a local wedge frame: $\hat e_1$ in face 1 away from the
+edge, $\hat y_1$ the outward normal of face 1, angles $\phi$ from $\hat e_1$ toward $\hat y_1$ through the exterior,
+face 2 at $\phi = \alpha = N\pi$, $N\in(1,2]$. Edges are cut into pieces of at most $2\lambda_{top}$
+(\code{physics.edge\_segment\_lambda}).
+
+\subsection{First-order fringe correction}
+S2 already holds the PO field of the faces, including the PO contribution of their edges. The correction adds
+Keller's wedge diffraction and removes the PO edge terms of the lit faces (method \code{keller\_minus\_po},
+parameter \code{physics.edge\_method}), so that only the fringe (non-uniform current) part is added. With $\phi$ the angle of $\uu$
+projected on the plane normal to the edge, monostatic ($\phi = \phi'$), $N = \alpha/\pi$:
+\begin{equation}
+  d_{s,h} = \frac{\sin(\pi/N)}{N}\left[\frac{1}{\cos(\pi/N) - 1} \mp \frac{1}{\cos(\pi/N) - \cos(2\phi/N)}\right],
+\end{equation}
+\begin{equation}
+  f_s = d_s - \tfrac12\tan\phi\,[\phi<\pi] - \tfrac12\tan\psi\,[\psi<\pi],\qquad
+  f_h = d_h + \tfrac12\tan\phi\,[\phi<\pi] + \tfrac12\tan\psi\,[\psi<\pi],
+\end{equation}
+$\psi = \alpha - \phi$, $[\,\cdot\,]$ = 1 when the face is lit. Each visible piece of length $l$, middle $\rv_m$,
+direction $\tv$ contributes, integrated analytically along the piece,
+\begin{equation}
+  S_{qp} \mathrel{+}= \frac{l}{2\pi}\,\sinc\!\big(kl\,\uu\cdot\tv\big)\,e^{2jk\,\uu\cdot\rv_m}
+  \Big[f_s(\qq\cdot\hat b_s)(\pp\cdot\hat b_s) - f_h(\qq\cdot\hat b_h)(\pp\cdot\hat b_h)\Big],
+  \label{eq:edge}
+\end{equation}
+\begin{equation}
+  \hat b_s = \frac{\tv - (\uu\cdot\tv)\uu}{|\tv - (\uu\cdot\tv)\uu|}\ \ (\text{soft: }\Ev\text{ along the edge}),
+  \qquad \hat b_h = \uu\times\hat b_s\ \ (\text{hard}).
+\end{equation}
+The normalisation $l/2\pi$ and the signs make the PO part of (\ref{eq:edge}) equal to the exact edge term of the PO
+integral of a face (checked analytically), so the singular terms of $d$ and of the PO part cancel at the reflection
+boundaries ($\cos\phi\to0$ is moved by $2\times10^{-3}$\,rad). A piece counts when the radar sees it (one ray from its
+middle, off the edge along the exterior bisector) and the radar lies in the exterior of the wedge. Off the plane
+normal to the edge the formula is an approximation (Keller cone); the truncation of each piece is the sinc of
+(\ref{eq:edge}), which also holds the end-point (corner) term of a truncated edge current.
+
+\subsection{Edge-to-edge double diffraction}
+The wave diffracted by piece $a$ grazing along a face $F$ reaches piece $b$ of another edge of the same face side and
+diffracts back to the radar. Hard polarisation only (the soft grazing field vanishes on the face; its slope term is
+not modelled), grazing incidence at $b$ counted half (incident and reflected waves coincide):
+\begin{multline}
+  S_{qp} \mathrel{+}= \frac{l_a}{2\pi}\,\frac{l_b}{2\pi}\;
+  d_h^a(\text{graz}_a,\phi_a)\,\tfrac12\,d_h^b(\phi_b,\text{graz}_b)\;\frac{1}{R_{ab}}\;
+  (\qq\cdot\hat h^b_{out})(\hat h^a_{out}\cdot\hat h^b_{in})(\pp\cdot\hat h^a_{in})\\
+  \times\sinc\!\Big(\frac{kl_a(\uu+\hat r)\cdot\tv_a}{2}\Big)\sinc\!\Big(\frac{kl_b(\uu-\hat r)\cdot\tv_b}{2}\Big)\,
+  e^{jk(\uu\cdot\rv_a + \uu\cdot\rv_b - R_{ab})},
+\end{multline}
+with $d_h$ the hard Keller coefficient for general incidence $\phi'$ and observation $\phi$,
+$\hat r = (\rv_b - \rv_a)/R_{ab}$, $\hat h = \hat k\times\hat s$, summed over the ordered pairs (both orders:
+reciprocity). A pair counts when both pieces are visible, $\hat r$ leaves $a$ and reaches $b$ along the face (within
+$5^\circ$) on a straight path over the same planar face (checked at 1/4, 1/2, 3/4). Left out: pairs nearer than
+$\max(\text{longer piece},\,1\lambda)$ (\code{physics.edge\_pair\_min\_lambda}: the spherical-wave form does not hold
+nearer), and, at a given frequency, pairs with an end in the transition zone of a shadow or reflection boundary
+(angular distance below $\sqrt{2/kR_{ab}}$), where Keller's coefficients are infinite. Pieces of at most
+$0.5\lambda_{top}$. The normalisation was checked against the 2D strip: the stationary phase along two long parallel
+edges gives $(L/4\pi^2)\sqrt{\lambda/w}\,|d_a d_b/2|$, the 2D GTD result.
+
+\subsection{Total}
+\begin{equation}
+  S^{\mathrm{S3}} = S^{\mathrm{S2}} + S^{\text{edges}} + S^{\text{double}},
+\end{equation}
+coherent sum, the reciprocity average applied to the edge terms as to S2. The edges alone are stored as
+\code{Se\_<band>}.
+
+% =====================================================================================================================
+\section{Numerical implementation}
+
+\begin{itemize}
+  \item GPU kernels (NVIDIA Warp, CUDA): ray casting on a BVH and phase sums in one kernel; phases and sincs in
+  single precision, accumulation in double precision; phases rotated from one frequency to the next by an exact
+  double-precision step for evenly spaced frequencies. A CPU reference (Open3D/Embree, \code{ser/po.py}) is kept for
+  S1. GPU versus CPU on 200 directions, four models, two bands: median gap $0.0002\dB$, largest $|\Delta S|$
+  $6\times10^{-4}$ of the peak.
+  \item Typical cost of S2 per direction: F-117A 17.8\,ms (S) and 72.3\,ms (Ku), US\_B 0.66\,ms (S). Double diffraction
+  is $\propto f^2$ (pairs); F-117A Ku: 64\,313 pair pieces, 15.3 M pairs, about 12 min.
+  \item Stamps: every stage file holds, per band, the hash of the OBJ, of the parameters it depends on and of the
+  materials; \code{run\_all.py} recomputes only what is stale.
+\end{itemize}
+
+% =====================================================================================================================
+\section{Validation}
+\label{sec:validation}
+
+\begin{longtable}{@{}p{0.38\linewidth}p{0.30\linewidth}p{0.24\linewidth}@{}}
+\toprule
+Check & Reference & Result \\
+\midrule
+\endhead
+MoM solver (Bempp-cl) on a sphere & Mie series & $+0.08\dB$ \\
+PO first bounce: plate, sphere, cylinder & closed forms & $\le 0.4\dB$ \\
+SBR: dihedral ($0^\circ$, $45^\circ$), trihedral & closed forms & $\le 0.43\dB$; bounce 1 = S1 to $8\times10^{-6}$ \\
+Cylinder $\varnothing$0.25\,m $\times$ 1\,m & PO closed form (side and end discs) & 0.1--0.6\,dB at broadside and
+ends, lobes matched \\
+Square plates, principal cut, PO + edges, 4 bands & MoM & off-specular median HH 0.69--1.42\,dB, VV 0.53--0.80\,dB \\
+Diamond plate $67.5^\circ$, edge lobes (HH) & MoM & cores 1.65--1.79\,dB, flanks 2.2--3.5\,dB; edge peak
+$\sim1.5\dB$ low \\
+Triangle plate $60^\circ$, edge lobes (HH) & MoM & cores 0.08--0.44\,dB \\
+Diamond plate $45^\circ$, edge lobes (HH) & MoM & cores 2.5--3.4\,dB (fails the 2\,dB criterion) \\
+Materials: plates & $|\Gamma|^2$ of the layered surface & $0.0000\dB$ \\
+Material kernel vs PEC kernel ($\Gamma=-1$) & identity & $\le 1.6\times10^{-7}$ \\
+Metal plate 7 / 11\,cm behind plexiglas & one round trip $-(r - t^2e^{-2jkg})$ & $\le0.010\dB$, $0.26^\circ$ \\
+Gold canopy, IR mirror sheets & closed form & $\le 10^{-4}\dB$ \\
+Edge weights with unit weights & PEC path & identical to $10^{-16}$ \\
+Peak directions: plate normal mid-cell & $4\pi A^2/\lambda^2$ & $0.00\dB$ (grid point $-5.0\dB$) \\
+Edge circle, $2\times0.3$\,m plate, oblique & $L^2/\pi$ & circle maximum exact \\
+$0.25^\circ$ grid, FR in Ku, 20 strongest peaks & fine sweep at $0.025^\circ$ & sampling loss median 0.13\,dB,
+max 0.44\,dB \\
+\bottomrule
+\end{longtable}
+
+\noindent Acceptance criteria (\code{[checks]}): 1\,dB in the main lobe of canonical shapes; off-specular median
+1.5\,dB and maximum 4\,dB up to $70^\circ$; edge lobes: core (half-power half-width
+$\arcsin(1.392\lambda/2\pi L)$) within 2\,dB, flanks down to 10\,dB below the peak within 4\,dB. Grazing incidence,
+nulls and the deep flanks are documented, not judged.
+
+\paragraph{Not covered.} The MoM references are small plates (3--5$\lambda$) and a sphere: no complex body was
+compared with a full-wave solution or a measurement; standard benchmarks (ogive, NASA almond) are not done; no
+reliable public RCS exists for the F-117A, whose fidelity rests on that of each mechanism.
+
+% =====================================================================================================================
+\section{Design choices}
+\label{sec:choices}
+
+\begin{longtable}{@{}p{0.27\linewidth}p{0.66\linewidth}@{}}
+\toprule
+Choice & Reason \\
+\midrule
+\endhead
+PO-SBR + fringe edges (asymptotic) rather than a full-wave solver & Objects of 10--1000 wavelengths over 2--18\,GHz and
+$10^5$--$10^6$ directions: a full-wave solution is out of reach on one PC; SBR with edge corrections is the method of
+production RCS codes for such sizes. MoM is kept for references on small shapes. \\
+Exact integral over each tube footprint & The ray grid then samples visibility only; convergence at 10--20 rays per
+wavelength instead of many more for a point-sampled sum. \\
+One ray grid per sub-band, at its top frequency & The density holds at every frequency of the band, the path tracing is
+shared by the 11 frequencies. \\
+Three interactions & Captures dihedrals, trihedrals and the cavities that matter (orders 2--3: 8--33\,\% of the power);
+higher orders add little and cost much. \\
+Full polarisation, both transmit polarisations per ray & Cross-polar terms come from bounces and edges; the radar
+transmits a linear polarisation and receives both. \\
+HV and VH averaged & The monostatic truth is reciprocal; the gap is a PO-after-GO artefact. \\
+Keller minus PO (fringe form) & Adds only what PO misses, with no double count; singularities cancel at the reflection
+boundaries; equal to Michaeli's equivalent currents on the Keller cone (checked to $0.000\dB$), which gave no gain
+elsewhere and was dropped. \\
+Double diffraction along faces (hard only) & First-order edges alone were up to 7\,dB off in HH on plates; the
+face-guided edge-edge path is the dominant missing one. \\
+Corner diffraction left out & The Sikta corner term reduces, in backscatter, to the end-point term already held by
+the truncated edge integral times $|F|\le1$: adding it double-counts, replacing it is worse. \\
+Layered-surface materials, tables by $0.5^\circ$ & Exact for flat layers, cheap at run time; covers absorbers,
+composites, radomes, films. \\
+Edge weight by normal reflection & First order; an impedance-wedge coefficient would be exact but costly and the
+materials are mostly status D. \\
+Symmetries by distance to the surface & Vertex matching failed on meshes that are symmetric in shape but not in
+triangulation; up to $\times4$ fewer directions (FR). \\
+Peak directions from the geometry & Narrow lobes ($\lambda/L$ down to $0.05^\circ$) cannot be resolved by a grid;
+adding the predicted peaks costs +0 to +0.2\,\% of the directions on the satellites. \\
+Probable mid-range values & The tables are the truth of the simulation: neither optimistic nor pessimistic. \\
+\bottomrule
+\end{longtable}
+
+% =====================================================================================================================
+\section{Advantages}
+\begin{itemize}
+  \item \textbf{Complete scattering matrix} versus aspect and frequency, all mechanisms added coherently, each also
+  stored apart (bounce orders, edges, peak directions) for diagnosis.
+  \item \textbf{Sound on the dominant mechanisms}: facets, multiple bounces and edge peaks within 0.1--1.8\,dB of
+  closed forms or MoM; materials exact for flat layers.
+  \item \textbf{Materials including transparent surfaces}: what lies behind a radome, canopy or composite fairing is
+  seen through it, with the right attenuation.
+  \item \textbf{Speed}: milliseconds per direction on one GPU, a satellite in minutes per band, the 25\,m faceted
+  aircraft in a few hours over 2--18\,GHz.
+  \item \textbf{Narrow peaks not missed}: facet speculars and edge circles computed where the geometry puts them.
+  \item \textbf{Traceability}: every value in one parameter file with its status and source; stamps make every result
+  reproducible and say exactly what is stale; engine checks can be rerun from the window.
+\end{itemize}
+
+% =====================================================================================================================
+\section{Limits}
+\label{sec:limits}
+
+\subsection{Known errors, by impact on what the radar sees}
+\begin{enumerate}
+  \item \textbf{Narrow peaks of multiple bounces} (closed with a caveat). Single-bounce facet peaks and edge circles
+  are added from the geometry; multiple-bounce peaks do not follow simply from it. The $0.25^\circ$ grid was checked
+  on FR in Ku only (loss $\le 0.44\dB$); not checked on the other satellites, nor on weaker multiple-bounce peaks. The
+  F-117A stays at $1^\circ$ (its lobes of $0.05$--$0.1^\circ$ in Ku would need $\sim60\times$ the directions).
+  \item \textbf{Quiet sectors of stealth shapes} (documented limit). Edge and surface travelling waves are missing:
+  6--20\,dB too low in the plane of thin plates near their tips, 8--20\,dB when the radar looks obliquely at a plate
+  corner. The method of moments shows waves launched at the far corner of each edge and running back to the radar; no
+  closed form with one coefficient fitted several shapes (per-edge travelling waves, far-end launch, Michaeli
+  currents and corner terms were all tried). Small on irregular objects whose background is set by many scatterers;
+  large on shapes built to be quiet, where the background RCS is underestimated.
+  \item \textbf{Edge-lobe flanks and nulls}: 7--21\,dB off in the nulls, nulls slightly displaced (the edge model is
+  approximate off the plane normal to the edge). Peaks and lobe cores pass.
+  \item \textbf{Zero-thickness sheets near grazing} (documented limit). For $\Ev$ in the plane of incidence the
+  model is 6--18\,dB too high within $\sim15^\circ$ of the sheet plane and gives $-15$ to $-47\dBsm$ of spurious VV in
+  the plane of non-rectangular sheets (exactly 0 for the MoM edge-on). A two-face model kept in
+  \code{diagnostics/two\_face.py} fixes it within $x = \sqrt{2kD}\sin(\psi/2)\le0.5$ without regression elsewhere, but
+  reaches only $\pm1.6^\circ$ (Ku) to $\pm3.6^\circ$ (S) on a 2\,m panel.
+  \item \textbf{Corners}: present only through the truncated edge integrals (up to $\sim5\dB$ high by the Sikta
+  heuristic, the MoM being higher still, point 2).
+  \item \textbf{Cross polarisation off-specular}: HV and VH differ by 3--11\,\% of the peak amplitude before
+  averaging.
+\end{enumerate}
+
+\subsection{Assumed approximations}
+\begin{itemize}
+  \item Edges: Keller minus PO integrated over pieces of $2\lambda$, approximate off the edge normal; one visibility
+  ray per piece; concave edges, cracks and edges of more than two faces left out; double diffraction hard polarisation
+  only, pairs nearer than $1\lambda$ and in transition zones left out.
+  \item Rays: 3 interactions at most, PO at every hit; 20 rays per wavelength in S, 10 in C, X, Ku, with no
+  convergence run in Ku.
+  \item Materials: non-metal edges weighted by $w$ at normal incidence (no impedance wedge); lateral shift through
+  slabs neglected; multiple reflections between a sheet and what lies behind beyond the interaction limit not
+  followed; most material values status D (\code{generic\_metal}, \code{cfrp}, \code{gfrp}, \code{ram\_generic},
+  \code{gold\_canopy}, \code{ir\_mirror} validated).
+  \item Frequency: valid 2--18\,GHz; below, small parts become resonant. Tables are means per frequency slice; the
+  coherent detail ($\sim7$\,MHz on 20\,m) is not followed.
+  \item Geometry: the meshes are taken as the truth of the shape (the F-117A keeps the slight twist of its source,
+  up to $\sim1^\circ$ within a quad, which can split a Ku specular; its mirror is imposed). Creeping waves absent
+  (small above $ka\approx10$, not checked on the small parts of the satellites).
+\end{itemize}
+
+\subsection{Summary}
+The model is reliable on the dominant mechanisms. It is weakest at both ends of the dynamic range: narrow
+multiple-bounce peaks may be underestimated, and the quiet sectors of shapes designed for a low signature are too
+low. For the satellites, whose background is set by many scatterers, the second limit is small; for the F-117A it
+sets the floor of the quiet sectors.
+
+% =====================================================================================================================
+\section*{Main parameters}
+\addcontentsline{toc}{section}{Main parameters}
+
+\begin{longtable}{@{}p{0.40\linewidth}p{0.20\linewidth}p{0.33\linewidth}@{}}
+\toprule
+Parameter (\code{ser\_params.toml}) & Value & Role \\
+\midrule
+\endhead
+\code{frequencies.bands} & S 2--4, C 4--8, X 8--12, Ku 12--18\,GHz & sub-bands \\
+\code{frequencies.n\_points\_per\_band} & 11 & slice centres \\
+\code{angles.grid\_deg} & $0.25^\circ$ (F-117A, cylinders $1^\circ$) & main grid \\
+\code{angles.nose\_fine\_*}, \code{side\_fine\_*} & $0.25^\circ$, $10^\circ$ / $\pm3^\circ$ & fine zones (coarse grids) \\
+\code{physics.rays\_per\_lambda} & S 20, C/X/Ku 10 & ray spacing at $f_{top}$ \\
+\code{physics.max\_bounces} & 3 & interactions per ray \\
+\code{physics.reciprocity} & average & HV = VH \\
+\code{physics.sharp\_edge\_deg} & $30^\circ$ & sharp edge; refinement crease \\
+\code{physics.edge\_segment\_lambda} & 2 & edge pieces \\
+\code{physics.edge\_pair\_segment\_lambda} & 0.5 & double diffraction pieces \\
+\code{physics.edge\_pair\_min\_lambda} & 1 & nearest pair \\
+\code{peaks.facet\_min\_dbsm}, \code{edge\_min\_dbsm} & 10, 0\,dBsm & peak thresholds \\
+\code{peaks.narrow\_steps}, \code{zone\_half\_lobes}, \code{zone\_step\_per\_lobe} & 4, 1, 4 & facet zones \\
+\code{peaks.edge\_step\_deg}, \code{flat\_tol\_deg}, \code{edge\_collinear\_deg} & $1^\circ$ each & edge circles, regions \\
+\code{mesh.refine\_max\_normal\_deg}, \code{refine\_min\_chord\_lambda} & $2.8125^\circ$, 0.5 & refinement \\
+\code{mesh.symmetry\_max\_frac\_lambda}, \code{symmetry\_area\_frac\_max} & 0.1, 0.5\,\% & symmetry test \\
+\code{BRANCH\_MIN}, \code{MAX\_CROSSINGS} (code) & 0.03, 2 & ray tree \\
+\bottomrule
+\end{longtable}
+
+\end{document}
