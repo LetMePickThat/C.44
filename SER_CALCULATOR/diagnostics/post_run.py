@@ -16,7 +16,7 @@ in every band and stage, the analyses made and pushed at once so that the work g
 6. git add of the reports (out/<model>/**/*.md, out/_common md / json, the repaired mesh) and of the analyses,
    commit (LMPT), push.
 
-  python diagnostics/post_run.py MODEL        (log: Documentation/Working_notes/<model>_post_run.log)
+  python diagnostics/post_run.py MODEL [--since "YYYY-MM-DD HH:MM:SS"]   (--since: a run already started then; log: Documentation/Working_notes/<model>_post_run.log)
 """
 from __future__ import annotations
 
@@ -188,12 +188,13 @@ def git(args):
     return r.returncode
 
 
-def main(name):
+def main(name, since=None):
     global LOG
     os.makedirs(os.path.join(NOTES, "data"), exist_ok=True)
     LOG = os.path.join(NOTES, f"{name}_post_run.log")
-    t0 = time.time()
+    t0 = time.mktime(time.strptime(since, "%Y-%m-%d %H:%M:%S")) if since else time.time()
     P = load()
+    log(f"results newer than {time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(t0))} expected")
     bad = wait(P, name, t0)
     if bad:
         log("run not complete, nothing analysed nor committed: " + "; ".join(bad))
@@ -238,4 +239,5 @@ def main(name):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    a = sys.argv[1:]
+    main(a[0], a[a.index("--since") + 1] if "--since" in a else None)
