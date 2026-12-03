@@ -31,7 +31,7 @@ from PyQt5.QtGui import QIcon, QPixmap                                    # noqa
 from PyQt5.QtWidgets import (QAbstractItemView, QAbstractScrollArea, QApplication, QComboBox, QDialog, QFileDialog, QGroupBox,  # noqa: E402
                              QHBoxLayout, QHeaderView, QInputDialog, QLabel, QMainWindow, QMessageBox,
                              QPlainTextEdit, QProgressBar, QPushButton, QScrollArea, QSplitter, QTableWidget,
-                             QTableWidgetItem, QTextBrowser, QVBoxLayout, QWidget, QFrame)
+                             QSizePolicy, QTableWidgetItem, QTextBrowser, QVBoxLayout, QWidget, QFrame)
 
 from ser import __version__                                               # noqa: E402
 from ser.stages import name as stage_name                                 # noqa: E402
@@ -362,6 +362,13 @@ class Main(QMainWindow):
         self.bar = QProgressBar()
         self.bar.setFormat("idle")
         self.bar.setValue(0)
+        # fixed size whatever the text: text centred inside the bar (the Windows style puts it to the right
+        # and shrinks the bar as the text grows), full width, constant height (user, 3 Dec 2026)
+        self.bar.setAlignment(Qt.AlignCenter)
+        self.bar.setTextVisible(True)
+        self.bar.setFixedHeight(22)
+        self.bar.setMinimumWidth(1)
+        self.bar.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
         gl.addWidget(self.bar)
         self.log = QPlainTextEdit()
         self.log.setReadOnly(True)
