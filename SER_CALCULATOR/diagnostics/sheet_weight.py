@@ -95,7 +95,8 @@ def main(name, outdir, bands):
     op = ed["kind"] == 1
     L_ed = np.linalg.norm(ed["p2"] - ed["p1"], axis=1)
     L = [f"# {name}: weight of the zero-thickness sheets near grazing (point 7)", "",
-         f"Stored S3 of {OP.result(OP.root(P), name, 'S3')} (made with the edge weights of that run); grazing = within "
+         f"Stored S3 of {OP.result(OP.root(P), name, 'S3')} (its own edge weights: see its report); the at-risk "
+         f"fringe weighted both ways, rho and rho^p; grazing = within "
          f"{GRAZE_DEG:g} deg of the plane of an open-edge group (normals within {GROUP_DEG:g} deg); assumed excess of "
          f"the at-risk fringe {ALPHA_DB:g} dB (MoM of plates: 6-18 dB); 1 deg grid, band centre; CPU.", "",
          f"Parts: {nsh} ({area.sum():.3f} m2, {int(z0['comp_closed'].sum())} closed); open edges: {op.sum()} "
@@ -180,7 +181,7 @@ def main(name, outdir, bands):
                 d = 20 * np.log10((np.abs(s - (1 - 1 / alpha) * r) + 1e-30) / (np.abs(s) + 1e-30))
                 dg = np.abs(d[anyg]) if anyg.any() else np.zeros(1)
                 sh = lambda msk: 100 * wsol[msk].sum()
-                L.append(f"| {pol} | {'rho (stored S3)' if tag == 'old' else 'rho^p (now)'} | {sh(anyg):.1f} % | "
+                L.append(f"| {pol} | {'rho (p = 1)' if tag == 'old' else 'rho^p (physics.edge_rho_power)'} | {sh(anyg):.1f} % | "
                          f"{sh(q > -10):.1f} % | {sh(q > -3):.1f} % | {sh(q > 0):.1f} % | "
                          f"{np.median(dg):.2f} / {np.percentile(dg, 95):.2f} / {dg.max():.1f} | {sh(np.abs(d) > 1):.1f} % |")
         L.append("")
