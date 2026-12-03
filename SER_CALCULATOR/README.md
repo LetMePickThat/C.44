@@ -132,11 +132,22 @@ and power (`osr`, `solar_cell`, `betacloth`). Faces not assigned take `material_
 
 ## Planned work
 
-- Narrow peaks of multiple bounces (local maxima of the S2 result refined): later.
-- **Surface and edge waves** (S3, framing of 3 Dec 2026): the diamond plate is 12-20 dB below the method of moments
-  near its tips (HH in its plane), the signature of guided waves. Corner diffraction (Sikta / Pathak-Burnside) was
-  tried and dropped on 3 Dec 2026: in far-field backscatter it equals the end-point terms that the finite edge
-  integrals of S3 already hold, times a factor |F| <= 1 (detail in the working notes).
+- Narrow peaks of multiple bounces: closed with a caveat (3 Dec 2026), to be taken up again at the end of the
+  development: angular step 0.25 deg by default (`angles.grid_deg`; the F-117A and the test cylinders keep 1 deg in
+  `models.grid_deg`); checked on FR Ku only (`diagnostics/peak_check.py`: sampling loss at the 20 strongest peaks
+  median 0.13 dB, max 0.44 dB); not checked: the other satellites, and the weaker multiple-bounce peaks apart from
+  the strongest ones (single and multiple bounces are not stored apart).
+- **Known limit, quiet sectors** (closed 3 Dec 2026): away from the peaks the engine is too low where guided waves and
+  corners rule: 6-20 dB in the plane of thin plates near their tips, 8-20 dB when the radar looks at a plate corner
+  obliquely (square plate, diagonal cut). The method of moments shows waves launched at the far corner of each edge
+  and running back to the radar; no closed form with one coefficient fits several shapes (per-edge traveling waves,
+  far-end launch, Michaeli equivalent currents and Sikta corners all tried, detail in the working notes). Small on
+  irregular objects whose background is set by many scatterers; large on shapes built to be quiet.
+- **Zero-thickness sheets near grazing** (p polarisation, E in the plane of incidence): the engine is 6-18 dB too
+  high within ~15 deg of the sheet plane and gives -15 to -47 dBsm of spurious VV in the plane of non-rectangular
+  sheets (the method of moments gives exactly 0 edge-on). Two-face model under test (option A, 3 Dec 2026:
+  applied only near grazing; `diagnostics/two_face.py`, detail in the working notes); if the diagonal cut of the
+  square plate regresses, closed as a documented limit (option B).
 - Integration of the Bounces + edges tables (`out/<model>/S3`) as the truth of the simulation (simplified el / az table, radar
   polarisation of the app: linear e_v transmitted, dual-polarised reception, roll of the target averaged or drawn).
 - Materials: values to be validated one by one (status D); possible `gfrp_shell` (thin sheet instead of half-space);

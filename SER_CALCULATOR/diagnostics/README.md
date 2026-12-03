@@ -1,8 +1,10 @@
 # Diagnostics (3 Dec 2026)
 
 One-off scripts of the review of `Revue_SER_F-117A_S3.md` and of the narrow-peak priority issue (README, Priority
-issue; working notes, PRIORITY ISSUE). They use the engines of the tool and write nothing in `out/`; the outputs go to
-the folder given. GPU scripts: run them only when no computation is running.
+issue; working notes, PRIORITY ISSUE). They use the engines of the tool and write nothing in `out/` (but `peak_check.py`, which writes its report beside
+the model's S3 result); the outputs go to the folder given or to the screen. MoM caches are read from
+`out/_common/S3/mom_cache_*.npz` (`mec_plate_diag.py` writes its own there). GPU scripts: run them only when no
+computation is running.
 
 | Script | What | Use |
 |---|---|---|
@@ -11,3 +13,14 @@ the folder given. GPU scripts: run them only when no computation is running.
 | `fine_zone_count.py` | CPU: fine-zone directions per model and band for draft rules (facet peaks, edge circles; upper bounds, parallel facets / edges not merged) | `python fine_zone_count.py` |
 | `check_edge2_fast.py` | GPU: double diffraction, former kernel against the fast one (gap, speed) | `python check_edge2_fast.py OUTDIR [NDIR]` |
 | `cmp_old_new.py` | results of a model against the S / Ku backup made before the 2-18 GHz switch | `python cmp_old_new.py MODEL S,Ku [BACKUP_OUT_DIR]` |
+| `peak_check.py` | GPU: work 1 check of the angular step: the N strongest local maxima of a stored S3 result, fine 2D windows (0.025 deg, +-1.5 grid steps), same engines; sampling loss and reproduction of the stage; FR Ku: 20 peaks, 148 s, loss max 0.44 dB | `python peak_check.py MODEL BAND [N]` |
+| `tw_second_shapes.py` | numpy: traveling waves per edge (near-end Peters form) on the 67.5 / 45 deg diamonds and the 60 deg triangle against the MoM tables (checks.md, checks_tw.md) | `python tw_second_shapes.py` |
+| `tw_far_launch.py` | numpy: far-end launch traveling-wave form, one C fitted then frozen, and the best C per case | `python tw_far_launch.py` |
+| `edge_current.py` | MoM (bempp): current along each edge of the plates cut in their plane, fitted as driven + two free waves | `python edge_current.py` |
+| `fringe_zones.py` | MoM (bempp): MoM minus PO field radiated zone by zone (corners, edges, interior) | `python fringe_zones.py` |
+| `mec_proto.py` | numpy: Michaeli fringe equivalent edge currents and a numpy copy of the S3 edge kernel; check on the Keller cone | `python mec_proto.py` |
+| `mec_shapes.py` | numpy: MEC vs Keller vs MoM on the in-plane cuts | `python mec_shapes.py` |
+| `mec_plate_diag.py` | MoM (bempp, cached) + engines: square plate diagonal cut, engine and MEC against the MoM | `python mec_plate_diag.py BAND` |
+| `sheet_grazing.py` | GPU + numpy: square plate principal cut near grazing (HH = p): far-edge transition variants against the MoM | `python sheet_grazing.py` |
+| `two_face.py` | functions: two-face model of a zero-thickness sheet near grazing (PO p current x (2T - 1), far edges p-p x (2T - 1)^2) | imported |
+| `two_face_checks.py` | GPU + numpy: two-face model against the cached MoM (principal and diagonal cuts, in-plane VV of the three shapes), applied everywhere or only where x <= x0 (option A) | `python two_face_checks.py` |

@@ -559,3 +559,135 @@ HH, lobe cores / flanks / median gap within 20 deg of the tips:
 X and Ku give the same numbers (same electrical size, 5 lambda). Next: the per-edge traveling-wave form with the C of
 the 67.5 deg diamond on these two shapes (numpy), then decide the model.
 Triangle apex 60 deg validated (user 3 Dec 2026). gold_canopy 10 ohm/sq validated (user 3 Dec 2026).
+
+Per-edge traveling-wave form judged on the second shapes (diagnostics/tw_second_shapes.py, 3 Dec 2026; numpy edges =
+engine to 0.00 dB in the plate plane; C fitted on the 67.5 deg diamond S tips zone: |C| 0.170, phase -93 deg; tips
+zone = within 20 deg of nose / tail outside the edge lobes; cores / flanks with the new criteria), engine -> + TW:
+  diamond 67.5: tips 20.2 / 19.6 / 15.8 -> 1.2 / 2.9 / 3.3 dB (S / C / X-Ku), but cores 1.65-1.79 -> 2.6 / 3.0 / 4.2 dB.
+  diamond 45: tips 5.9 / 6.9 / 6.6 -> 8.2 / 7.2 / 9.6 (WORSE), flanks 17.0 / 23.7 / 11.6 -> 1.6 / 3.3 / 4.1, cores
+    unchanged 2.5-3.4 (the core excess is not a traveling-wave matter).
+  triangle 60: tips 11.4 / 11.9 / 14.0 -> 5.2 / 4.3 / 3.2, but cores 0.08-0.45 -> 8.5 / 8.8 / 4.0 dB.
+  Best C per shape and band for the tips: |C| 0.04-0.24, phase 0-345 deg with no pattern (diamond 67.5: 262 / 255 /
+  202; diamond 45: 345 / 15 / 158; triangle: 217 / 15 / 0).
+Verdict: the per-edge form with one C does NOT generalise (worse on the 45 deg diamond, ruins the cores of two shapes,
+its best C wanders). Its launch / reflection at the edge ends with a fixed C ignores the corner geometry.
+
+Michaeli fringe EECs (MEC), prototype 3 Dec 2026 (user's go on framing points 1-8): diagnostics/mec_proto.py
+(untruncated fringe EECs of Michaeli as quoted by P. M. Johansen, IEEE TAP 44(7) 1996 pp. 990-991, eqs (1), (4)-(8),
+face B by the substitution beta0 -> pi - beta0, beta -> pi - beta, phi0 -> N pi - phi0, phi -> N pi - phi), and
+diagnostics/mec_shapes.py. Check (a) Keller cone, N 1.25-2, phi 10-179 deg: MEC = the engine's Keller - PO to 0.000 dB
+and 0.0 deg (signs, normalisation, face B right). Check (b) the three plates cut in their own plane (grazing both faces,
+MEC averaged just above / below the plane), cores / flanks / tips median, Keller -> MEC:
+  diamond 67.5: 1.65-1.79 / 2.2-3.5 / 15.8-20.2 -> 1.68-1.88 / 2.3-3.8 / 23.5-26.5 (tips worse)
+  diamond 45: cores unchanged 2.5-3.4, flanks a little worse, tips 5.9-6.9 -> 8.9-9.1
+  triangle 60: cores / flanks unchanged, tips 11.4-14.0 -> 14.9-16.9
+  Far edges (seen across the plate) add nothing (grazing soft term = 0). The square plates of item 1 are cut in a
+  principal plane, i.e. on the Keller cone of the edges that count: MEC = engine there by construction.
+Verdict: MEC is right where Keller - PO is right and lower off the cone; it does not fill the tips nor explain the 45
+deg diamond. The missing part in the plate plane is not a first-order local edge term (traveling / surface waves,
+edge-edge interactions at grazing). MEC could only gain off the cone without grazing (non-principal cuts), not
+covered by any MoM yet.
+
+MEC judged where it could win (diagnostics/mec_plate_diag.py, 3 Dec 2026; square plate, DIAGONAL cut 0-90 deg by 1 deg,
+MoM caches mom_cache_plate_diag_S / _C, 2821 / 4961 unknowns, 21 / 29 min), engine / + MEC, gap to the MoM (dB):
+  S: specular 0.64 / - (HH), 0.33 (VV); off-specular <= 70 deg median HH 5.17 / 6.62, VV 4.42 / 5.55; max HH 38.6 /
+     24.1, VV 16.5 / 15.6; grazing median HH 5.4 / 8.4, VV 5.8 / 5.5.
+  C: specular 0.51 (HH), 0.29 (VV); off median HH 4.90 / 6.90, VV 11.14 / 10.72; max HH 17.0 / 28.4, VV 34.1 / 28.7;
+     grazing median HH 8.8 / 12.6, VV 9.8 / 7.6.
+  (MEC infinite at the exact normal, 0 deg: a removable 0 / 0 not handled by the prototype.)
+Verdict: MEC dropped (no gain off the cone either). New finding: in a non-principal cut the ENGINE itself fails item 1
+(off-specular medians 4.4-11 dB against 1.5) and is 8-20 dB LOW beyond ~35-50 deg, where the radar looks at a
+corner of the plate: the same deficit as at the diamond tips, out of the plate plane. The square plates of item 1,
+cut in a principal plane, hid it.
+
+Work 3, where is the missing field (diagnostics/fringe_zones.py, 3 Dec 2026, S band, MoM current minus PO radiated by
+zone: corners within 0.5 lambda of a vertex, edges within 0.25 lambda of an edge, interior), HH, dBsm, MoM / engine /
+corners / edges / interior:
+  diamond 67.5 at 0 deg (nose): -24.6 / -34.3 / -39.4 / -25.3 / -39.4 -> along the edges; at 10 deg: -19.7 / -52.1 /
+    -29.3 / -25.6 / -30.8 -> edges first, the three zones add up in phase.
+  triangle 60 at 0 deg: -14.7 / -38.3 / -23.4 / -17.7 / -25.5 -> edges; at 10 deg: -18.3 / -34.1 / -21.1 / -28.3 /
+    -33.2 -> corners; at 170 deg (base): -39.0 / -43.2, zones ~-22 each that cancel.
+  In the plate plane the MoM VV is exactly 0 and the engine gives -15 to -47 dBsm: the spurious grazing VV (error 4),
+  quantified.
+  Square plate diagonal cut: the projected PO current does not match the engine's PO well (one factor, ratio spread
+  0.25-1.19), so its zone split is not reliable; the hint (at 60 deg HH the corners lead, -17.0 dBsm) needs checking.
+Reading: the missing field sits mostly in the strip along the edges, with the corners leading near some tips; the
+next look is the current along one edge (amplitude and phase versus position: traveling-wave growth, standing-wave
+period lambda / (1 - cos th), reflection at the corner).
+
+Current along the edges (diagnostics/edge_current.py, 3 Dec 2026, S, in-plane HH, MoM current on the elements within
+0.25 lambda of each edge, fitted as a exp(jk (u.t) s) driven + b free wave p1 -> p2 + c free wave p2 -> p1): on the
+edges lit from the nose the free wave running BACK toward the radar from the far end dominates (|c| / |a| 3.1-5.2 on
+the diamond at 0 deg, 4.6 at 10 deg; triangle 2.1-4.1), larger than the forward one (|b| / |a| 0.6-1.3): it is
+launched at the far corner, not only reflected (a reflection could not exceed the forward wave). Current grows from
+the nose corner along the first edges. Fit residual 0.3-0.7 (the three-wave form is rough).
+Far-end launch form (diagnostics/tw_far_launch.py): S_tw = C sin th exp(2jk u.Pr) (1 - exp(-jkL(1 - cos th))) /
+(jk (1 - cos th)), one C fitted on the 67.5 deg diamond S (|C| 0.184, phase 302 deg): tips 20.2 / 19.6 / 15.8 -> 1.3 /
+4.6 / 4.1 (diamond 67.5), 5.9-6.9 -> 10.0 / 8.5 / 6.0 (diamond 45, worse in S / C), 11.4-14.0 -> 2.6 / 3.6 / 2.1
+(triangle, better than the near-end form); cores degraded on the diamond 67.5 (to 4.0) and the triangle (to 5.8);
+best C per case: |C| ~0.18 diamond 67.5, ~0.045 diamond 45, ~0.21 triangle, phase wandering with the plate size
+(308 / 262 / 68 deg at 3 / 4 / 5 lambda). Neither form with one constant generalises; the launch strength depends on
+the corner (45 deg diamond ~4x weaker) and the phase on the size: further fits on three shapes would be overfitting.
+
+Decisions 3 Dec 2026 (user): angular step 0.25 deg by default (angles.grid_deg), 1 deg kept for F-117A,
+F-117A_original, CYL_D25_L100, CYL_D50_L100 (models.grid_deg); runs one satellite and one band at a time. Work 3
+(quiet sectors) closed as a documented limit (README, Planned work); MEC dropped. Next: spurious in-plane VV of
+sheets, materials gfrp / ir_mirror, check of the 0.25 deg step on FR Ku (fine sweep around its strongest peaks).
+
+Spurious grazing return of sheets (diagnostics/sheet_grazing.py, 3 Dec 2026): square plate of item 1, HH = E normal to
+the plate (hard), principal cut: MoM 75 / 80 / 85 deg = -15.1 / -21.8 / -33.8 dBsm (S), the same law in every band
+(-6.2 to -6.8 dB from 15 to 10 deg of grazing, -11.8 to -12.0 dB from 10 to 5 deg: power ~ sin^4 psi), exactly 0
+edge-on; engine flat (-15.4 / -15.3 / -15.4 in S, 6-18 dB high at 80-85 deg), its edge-on 0 only by an exact
+cancellation of the near and far edges (no such cancellation for non-parallel edges: the -15 to -47 dBsm in-plane VV
+of the diamonds and the triangle). The far edge (seen across the sheet from its face, Keller hard f_h -> -1) carries
+the excess: removing it gives -33.0 / -36.1 / -42.3 (S), now too low by 4-18 dB. MoM amplitude relative to one edge
+(L^2 / pi) at 5 deg: 0.12 / 0.16 / 0.19 / 0.19 at 3 / 4 / 5 / 5 lambda, i.e. ~ proportional to k L sin^2 psi (an
+observation on one shape, not a law yet). Missing: the transition of the far edge, lit only by the wave grazing past
+the near edge.
+
+Prototype 1 (diagnostics/sheet_grazing.py, 3 Dec 2026): far-edge hard term x T(x)^2 (half-plane transition of the
+near edge, x = sqrt(2 k w) sin(psi / 2)). 70-75 deg within 0.0-2.2 dB of the MoM; 80 deg 1.4-2.6 dB low or high;
+85 deg still 7.8-10.6 dB high (S -23.2 vs -33.8); edge-on broken: -17.9 / -21.5 / -24.0 / -27.5 dBsm instead of 0
+(the old exact near / far cancellation is lost). Ad hoc factors min(1, 2 x^2) and 1 - exp(-2 x^2): same picture.
+Reason: edge-on with E normal to a sheet the incident wave already meets the boundary condition (no current at all),
+so the NEAR edge term must vanish too; a far-edge-only factor cannot give 0. Next: uniform (UTD, Kouyoumjian-Pathak)
+coefficients on both edges of thin sheets, where the shadow and reflection boundaries close onto the sheet plane.
+
+Prototype 2 (same script, second table, 3 Dec 2026): engine double diffraction left out, total = PO + near edges +
+far edges x G(x). Gap to the MoM, 75-90 deg, worst per band S / C / X / Ku:
+  engine as is            18.4 / 16.1 / 14.4 / 14.4 dB (85 deg); 0 edge-on only by cancellation
+  G = (2T - 1)^2          3.3 / 9.8 / 7.0 / 7.0 dB (80-85 deg, too low); edge-on 0 exactly
+  G = min(1, 2 x^2)       2.2-3.6 dB in every band (85 deg 3.6 dB high in all four); edge-on 0; ad hoc
+  at 70 deg every variant loses 3-7 dB: the engine double diffraction is real there (keep it away from grazing).
+The near edges alone are -30 to -52 dBsm (they already vanish edge-on: Keller half-plane hard 1 - 1 / cos psi).
+min(1, 2 x^2) amounts to amplitude ~ k w psi^2, the law seen on the MoM; one shape only, not adopted.
+Literature on RCS codes (3 Dec 2026): Xpatch-type SBR codes, HFSS SBR+, CST asymptotic, Feko RL-GO, SE-RAY-RCS (Oktal-SE),
+RAPPORT (TNO): PO-SBR for surfaces + PTD / equivalent edge currents (Michaeli in SE-RAY-RCS, ILDC) for edges;
+SBR+ adds UTD diffracted rays traced through the bounces and creeping waves; MoM / MLFMM for references and small
+parts. NASA plate studies (GTD, PO/PTD equivalent currents): good against MoM except near and at grazing, where
+second / third order diffraction and corner terms are needed. No vendor documents a grazing-sheet fix.
+
+Prototype 3, two-face model (diagnostics/two_face.py, checks two_face_checks.py, 3 Dec 2026): behind the entry
+edge the half-plane field is 2u T(x) on the lit face and 2u (1 - T(x)) on the other; the sheet current follows
+2u (2T - 1), 0 edge-on for the p component (E in the plane of incidence). Model: PO p current x (2T - 1), far edges
+p-p x (2T - 1)^2, p-s / s-p x (2T - 1), s-s as is, near edges as is, engine double diffraction without its p-p part.
+Gaps to the MoM, median / max dB, zones 0-50 | 50-70 | 70-85 deg:
+  square principal HH (p), 4 bands: 70-85 max 6.5 / 3.8 / 1.9 / 1.9 -> 3.3 / 2.9 / 2.7 / 2.7; edge-on exactly 0;
+    0-50 max 2.1 -> 5.1 (S), 2.2 -> 3.8 (C): the PO weight near the entry edge counts again what the near-edge
+    fringe term already holds (double count away from grazing)
+  in-plane VV of the three shapes: exactly 0, as the MoM (engine -15 to -47 dBsm)
+  diagonal cut HH (s): unchanged or slightly better (C 50-70 max 17.0 -> 10.9)
+  diagonal cut VV (p): worse, 50-70 median 9.1 -> 13.2 (S), 12.9 -> 18.0 (C); 70-85 median 5.9 -> 22.7 (S),
+    10.0 -> 15.1 (C): there the engine is already too low (the corner / back-running wave field of work 3) and the
+    model takes away more. Not adoptable as is.
+
+Work 1 check, FR Ku at 0.25 deg (diagnostics/peak_check.py, report out/FR/S3/FR_peak_check_Ku.md, 3 Dec 2026): 20
+strongest local maxima of the stored S3 (5.2-7.5 dBsm at 15 GHz), 0.75 x 0.75 deg windows at 0.025 deg, same
+engines (19 220 directions, 148 s). The run reproduces the stage at the grid nodes (median 0.02 dB, 95 % 0.45 HH /
+0.66 VV). Sampling loss of the 0.25 deg grid: centre f median 0.13 dB, max 0.44 dB; over the 11 frequencies median
+0.17, max 0.35 dB. Criterion ~1.5 dB met: work 1 closed for FR Ku (the other satellites / S band: same step, wider
+lobes in S; to be repeated when they are rerun if wanted).
+Work 1 closed by the user with the caveat (other satellites, weaker multiple-bounce peaks), to be taken up again
+at the end of the development (3 Dec 2026).
+
+Choice 3 Dec 2026 (user): work on sheets, option A tried with one control (two_face_checks.py, thresholds x0 0.5 / 1 / 1.5 / 2 shown, the value to be set by the user).
