@@ -717,3 +717,8 @@ normal incidence S / C / X / Ku, 41 points per band, ser.materials):
 - ir_mirror: resistive sheet kept, 0.25 -> 0.5 ohm/sq (real 100 nm film, 1.5-2x the bulk): reflection -0.023 dB,
   transmission ~ -52 dB (under BRANCH_MIN: opaque in practice).
 FR S1-S3 out of date (material values in the stamps), not rerun; F-117A unaffected (ram_generic, gold_canopy only).
+
+FR recomputed by the user 3 Dec 2026 (S0-S3, bands S and Ku, 34.4 min S3, materials after the reassignment c_sic /
+cfrp and the values above). S3 band-center medians (dBsm): S HH -11.1 / VV -10.8 / HV -22.6, Ku HH -11.0 / VV -11.0 /
+HV -24.3 (Ku before: -11.8 / -11.7 / -26.4). gfrp edges at Ku now |w|^2 -4.2 dB (was -8.9 dB with the half-space).
+C and X not computed.
