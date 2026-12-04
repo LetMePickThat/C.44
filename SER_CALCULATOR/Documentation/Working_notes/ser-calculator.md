@@ -912,3 +912,22 @@ untracked Documentation/Working_notes/FR_post_run.out (stdout of post_run, not t
 - User decision (4 Dec 2026): point 8 CLOSED, edge HV kept as computed, documented (README known limit "cross
   polarisation of the edges": uncertain, likely underestimated off the edge normals, 5-15 dB on PEC plates in S).
   Review still open: 4 (whole FR vs MoM, needs pymeshlab), 10 / 11 (traveling waves, edge-lobe nulls); GUI checks.
+
+## STATE 4 Dec 2026, evening (other PC)
+
+- Points 10 / 11 (traveling waves, edge-lobe nulls) measured on FR (framing a-f validated by the user: TW_DB 10 dB
+  under L^2 / pi, cone 20 deg, straight edges >= 2 lambda, all materials weighted by |w|^2, 4 bands, EDGE_DB 10 dB;
+  script values STRAIGHT_DEG 1 deg, NULL_DB 10 dB, validated): diagnostics/fr_edge_limits.py, CPU, 23 s, report
+  Documentation/Working_notes/FR_edge_limits.md. FR: 30 445 mesh edges -> 27 503 straight lines, longest 0.20 m
+  (same at 3 / 5 deg tolerance, so the chaining misses nothing); lines used S 0, C 12 (1.86 m), X 72, Ku 88 (6.98 m).
+  Point 10 bound: band-mean HH / VV <= 0.2 dB, 0.00 % > 1 dB; centre HH / VV <= 0.15 % > 1 dB; HV centre 1.6 % (Ku),
+  band mean 0.03 %. Point 11: edges counting (within 10 dB of S2) HH / VV 13-48 %, dominant in the band mean <= 1.2 %;
+  surviving band-mean minima HH / VV 0.00 %, HV 0.3-0.6 %.
+- User decision (4 Dec 2026): points 10 and 11 CLOSED, documented (README: FR weight under 'quiet sectors', new known
+  limit 'edge-lobe flanks and nulls'). Large on long straight-edged stealth shapes (F-117A), not measured there.
+- Question of the user (speed): a Rust rewrite gains nothing (kernels already compiled CUDA through Warp); RT cores
+  (OptiX) would speed only the BVH traversal of wp.mesh_query_ray (software on CUDA cores): estimate x1.3-2 on S2,
+  ~0 on S3, to be decided after a per-kernel profile of S2 (ask); AVX-512 absent on the i9-14900HX, AVX2 already in
+  numpy, CPU parts small (S1 ~12 min of ~3 h on FR). Cheaper: zlib one-thread compression, overlap of images / CPU
+  phases with the GPU in run_all.
+- Review still open: 4 (whole FR vs MoM, needs pymeshlab); GUI checks.

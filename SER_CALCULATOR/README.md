@@ -151,6 +151,18 @@ and power (`osr`, `solar_cell`, `betacloth`). Faces not assigned take `material_
   and running back to the radar; no closed form with one coefficient fits several shapes (per-edge traveling waves,
   far-end launch, Michaeli equivalent currents and Sikta corners all tried, detail in the working notes). Small on
   irregular objects whose background is set by many scatterers; large on shapes built to be quiet.
+  Weight on FR (point 10 of the review, closed by the user 4 Dec 2026): upper bound with every straight edge of at
+  least 2 lambda adding |w|^2 L^2 / pi - 10 dB in a 20 deg cone about its axis (incoherent, no shadowing;
+  `diagnostics/fr_edge_limits.py`, `Documentation/Working_notes/FR_edge_limits.md`): FR's longest straight edge is
+  0.20 m, none in S; band-mean HH / VV change <= 0.2 dB, 0.00 % of the sphere > 1 dB (C-Ku); at the band centre
+  <= 0.15 % > 1 dB (HH / VV), HV 1.6 % (Ku); band-mean HV 0.03 %.
+- **Known limit, edge-lobe flanks and nulls** (point 11 of the review, closed by the user 4 Dec 2026): on the plates
+  the edge lobes pass in their core (<= 2 dB) and flanks (<= 4 dB within 10 dB of the peak; 67.5 deg diamond,
+  60 deg triangle), but the nulls are placed off and 7-21 dB wrong; the 45 deg diamond misses its cores by 2.5-3.4 dB
+  (no clean edge lobe in the method of moments). On FR (`diagnostics/fr_edge_limits.py`) the edges are within 10 dB
+  of the bounces on 13-48 % of the sphere (HH / VV) and dominate the band mean on <= 1.2 %; no deep minimum (10 dB
+  under its 3 x 3 neighbours) survives the band averaging in HH / VV, 0.3-0.6 % of the sphere in HV: a misplaced
+  edge null does not show in the co-polar tables.
 - **Known limit, zero-thickness sheets near grazing** (closed 3 Dec 2026, option B; option A possible later):
   p polarisation (E in the plane of incidence), the engine is 6-18 dB too high within ~15 deg of the sheet plane
   (square plate of item 1: 80 / 85 deg 6.5 / 18.4 dB in S) and gives -15 to -47 dBsm of spurious VV in the plane of
