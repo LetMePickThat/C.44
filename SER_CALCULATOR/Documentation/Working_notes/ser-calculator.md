@@ -960,3 +960,6 @@ untracked Documentation/Working_notes/FR_post_run.out (stdout of post_run, not t
   adapter) left at generic_metal for the user to dress. FR_B results out of date. Offered: a reusable copy tool
   (tools/copy_materials.py), not written.
 - Radar roadmap (app/Documentation/Roadmap.md, phase 6): margin for the RCS calculator error noted (user idea).
+- User decision (5 Dec 2026, later): ALL the ways to tighten the margins (A-H, way B included) ABANDONED, ~2 dB error
+  accepted; point 4 of the review closed on that ground; remesh trials not run; copy tool for the FR_B materials not
+  wanted for now. README Planned work updated. Review: only the GUI checks left (done 4 Dec 2026 per the user).

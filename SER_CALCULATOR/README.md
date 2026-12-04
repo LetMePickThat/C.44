@@ -194,14 +194,17 @@ and power (`osr`, `solar_cell`, `betacloth`). Faces not assigned take `material_
   `Documentation/Working_notes/edge_hv_mom.md`) the model's edge HV is 5-15 dB LOW (more toward grazing): likely
   underestimated off the edge normals, not overestimated. A correction would need the corner / guided waves of the
   quiet-sector limit above.
-- **Ways to tighten the error margins** (listed 4 Dec 2026 after the fidelity review; NOT explored yet, order
-  recommended B, then A if B shows an S-band gap that matters to the radar, C only if HV is used). Present fidelity
+- **Ways to tighten the error margins** (listed 4 Dec 2026 after the fidelity review). **ABANDONED by the user on
+  5 Dec 2026: an error of ~2 dB is acceptable** (about +-11 % on the detection range, R ~ sigma^(1/4)); point 4 of
+  the review closed on that ground. B was stopped after its mesh steps (`diagnostics/mom_mesh_check.py`,
+  `diagnostics/mom_wrap.py`: alpha wrap of FR OK, remesh not finished); the list is kept for reference. The
+  planning margin for this error is a radar-side topic (app roadmap, phase 6). Present fidelity
   (synthesis, not a measurement of the whole object): FR co-polar band-mean levels ~1-2 dB (S ~2-3 dB, resonant
   parts), 3-4 dB direction by direction; HV indicative only (>= 5 dB, edge HV likely underestimated).
   - **B. Method of moments of the whole FR at 2 GHz** (point 4 of the review): measures the real error of the whole
     object instead of mechanism by mechanism. ~20 600 unknowns at lambda / 8, 6.8 GB dense (3 GHz ~46 000, 34 GB;
     4 GHz out of reach without a fast solver). Blocked by the mesh: a closed, MoM-usable remesh of the 67 parts
-    (pymeshlab to install; `diagnostics/part_mom.py` does it for one part with gmsh). NEXT.
+    (pymeshlab; `diagnostics/part_mom.py` does it for one part with gmsh). Stopped 5 Dec 2026 (see above).
   - **A. Hybrid method**: method of moments on the small resonant parts (66 of FR's 67 parts below ka 10 at 2 GHz),
     asymptotic engine on the body; the main lever on the S-band gap (~2 dB, nozzle part). Costly: coupling between
     parts, MoM per part and per frequency.
