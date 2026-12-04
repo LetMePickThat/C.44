@@ -1,0 +1,11 @@
+2026-12-04 00:15:14  results newer than 2026-12-04 00:11:00 expected
+2026-12-04 00:15:14  waiting for a new mesh check of FR (C:\Users\MAIN_PC\Documents\TLW\RADARv6\SER_CALCULATOR\out\FR\S0\FR_mesh.npz)
+2026-12-04 00:15:14  full run started; waiting for its end (no run_all.py left)
+2026-12-04 03:06:45  analyses
+2026-12-04 03:06:45  edge weights: ok
+2026-12-04 03:06:52  S2 / S3 S done
+2026-12-04 03:06:59  S2 / S3 C done
+2026-12-04 03:07:06  S2 / S3 X done
+2026-12-04 03:07:13  S2 / S3 Ku done
+2026-12-04 03:07:14  sheet weight (point 7), every band, CPU
+2026-12-04 03:16:52  commit
