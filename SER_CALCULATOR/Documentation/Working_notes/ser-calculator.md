@@ -863,3 +863,22 @@ untracked Documentation/Working_notes/FR_post_run.out (stdout of post_run, not t
   1 deg extract, or rerun FR from the GUI (~3 h).
 - Next after 8b: 8a (nozzle HV vs MoM, diagnostics/part_mom.py, HV columns to add; MoM cache on the main PC only),
   then the user's decision on the edge HV (keep, documented as uncertain, or weight it down).
+
+## STATE 4 Dec 2026, afternoon (main PC)
+
+- Point 8b RUN (diagnostics/edge_hv_classes.py FR S,C,X,Ku --sym, 132 s, GPU; report Documentation/Working_notes/FR_edge_hv_classes.md).
+  Share of the sphere where a class dominates the edge HV: ram_generic 75 / 44 / 9 / 24 % (S / C / X / Ku),
+  carbon_carbon 14 / 23 / 51 / 32 %; the other 10 classes ~0 (gfrp edges at -46.6 dBsm in S). S3 HV without
+  ram_generic in S: -24.6 (-1.84 dB, still +2.2 above S2). The +4.1 dB of S3 HV in S is mostly ram_generic at low
+  frequency; carbon_carbon takes over in X / Ku.
+- The first consistency check failed (median 4 %, max 36 % instead of ~1e-3): cause found, the SYMMETRIES. S3 computes
+  the representative directions only (16 068 of the 65 160 of the extract) and expands them; S0 accepts FR's symmetries
+  on the surface distance, not on identical vertices, so the sharp edges / pieces differ side to side. Option --sym
+  (expanded as S3): stored edges reproduced to 2e-8. Expanded vs direct, S3 total: medians unchanged (0.02-0.09 dB);
+  > 1 dB on the upper half of the sphere HH / VV 1.9 / 1.2 % (S), <= 1.2 % (C-Ku), HV 12.2 / 9.5 / 5.2 / 6.3 %
+  (S / C / X / Ku); HV > 3 dB on 7.3 / 6.1 / 3.8 / 4.2 % of the sphere.
+- User decision (4 Dec 2026): option 1, documented as a known limit ("symmetries approximate on the edges", README
+  Planned work), nothing to develop. Remedy kept in reserve: edges without symmetries on nearly symmetric models
+  (~x4 on the S3 edges, ~+50 min per FR run, estimate).
+- Next: point 8a (nozzle HV vs MoM, diagnostics/part_mom.py, HV columns to add; MoM cache on this PC), then the user's
+  decision on the edge HV (keep, documented as uncertain, or weight it down).

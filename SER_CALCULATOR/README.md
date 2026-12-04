@@ -163,6 +163,17 @@ and power (`osr`, `solar_cell`, `betacloth`). Faces not assigned take `material_
   Weight on FR (point 7 of the review, closed by the user 4 Dec 2026): if the grazing fringe of the open edges were
   10 dB too high, the total would change by more than 1 dB on at most 3.0 % of the sphere (HV, S band; HH / VV <= 1 %,
   X / Ku <= 0.6 %), 95 % percentile 0.08-0.72 dB (`diagnostics/sheet_weight.py`, `Documentation/Working_notes/FR_sheet_weight.md`).
+- **Known limit, symmetries approximate on the edges** (closed by the user 4 Dec 2026, documented, nothing to develop):
+  the stages compute the representative directions only and fill the others by the symmetries S0 accepted on the
+  surface distance (`mesh.symmetry_*`), not on identical vertices. The sharp edges and their pieces depend on the exact
+  mesh, so on a model that is only nearly symmetric the edge fringe of a mirrored direction is not the one computed
+  there. FR (1 deg grid, band centre, `diagnostics/edge_hv_classes.py --sym`, `Documentation/Working_notes/FR_edge_hv_classes.md`):
+  the stored edges are reproduced to 2e-8 by the same path; against the edges computed in every direction, the edge
+  term alone is off by > 1 dB on ~30 % of the sphere, the S3 total keeps every median (0.02-0.09 dB) and is off by
+  > 1 dB on the upper half of the sphere (S3 >= its median) on HH / VV 1.9 / 1.2 % (S), <= 1.2 % (C-Ku), HV 12.2 % (S),
+  9.5 % (C), 5.2 % (X), 6.3 % (Ku); HV > 3 dB on 7.3 / 6.1 / 3.8 / 4.2 % of the whole sphere. The HV of S3 is already
+  the least certain output (point 8 of the review). Remedy if needed: edges without symmetries on nearly symmetric
+  models (~x4 on the S3 edges, ~+50 min per FR run in 4 bands, estimate).
 - Integration of the Bounces + edges tables (`out/<model>/S3`) as the truth of the simulation (simplified el / az table, radar
   polarisation of the app: linear e_v transmitted, dual-polarised reception, roll of the target averaged or drawn).
 - Materials: values to be validated one by one (status D);
