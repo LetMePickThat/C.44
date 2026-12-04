@@ -780,3 +780,65 @@ Reading: the mean level is right within ~1 dB from C up (2 dB low in S, resonant
 model is 3-4 dB off at every ka here (interferences of the bell cavity and the edges, beyond SBR + first-order edges;
 part of it may be the small geometry difference between the remesh and the S0 mesh). The radar uses the levels, not
 the exact lobes: tables of a resonant part good to ~1-2 dB in mean, not in detail.
+
+## HANDOVER 4 Dec 2026 (night run on the main PC, for the other PC)
+
+Full FR run by the user (run_all --only S0,S1,S2,S3, bands S / C / X / Ku, edge weights rho^p), 00:11 -> 03:05:
+S0 4 s, S1 705 s, S2 5324 s (S 621 / C 621 / X 1206 / Ku 2249), S3 4250 s (S 714 / C 846 / X 999 / Ku 1216), images
+159 s. Then diagnostics/post_run.py (analyses, commit 822a3ad, pushed): reports out/FR/S*/FR_S*.md, analyses
+Documentation/Working_notes/FR_post_run.md, FR_sheet_weight.md, log FR_post_run.log, 1 deg extract
+Documentation/Working_notes/data/FR_S2_S3_1deg.npz (14 MB). The .npz results themselves (FR_S2.npz 6 GB...) are NOT
+in git: on the other PC, either rerun FR (about 3 h) or work from the 1 deg extract.
+
+Extract keys (band = S, C, X, Ku; pol = HH, VV, HV; band centre): S2_<band>_<pol>, Se_<band>_<pol> (edges: first-order
+fringe + double diffraction), Sdd_<band>_<pol> (double diffraction alone), complex64 amplitudes (sqrt m2); P2b_ /
+P3b_<band>_<pol>_dbsm band-mean power (float16, dBsm); az_deg, el_deg, f_<band>_hz. S3 total = S2 + Se.
+
+1. Edge weights: CHECKED. Every class of the new FR_S3.md equals rho^p (48 classes, 4 bands); gfrp S -13.49 ->
+   -26.97 dB, C -16.61, X -10.87, Ku -8.30 dB; gold_canopy -0.90 dB (rho^2 of a near-metal sheet); ram_generic
+   (opaque, p = 1) unchanged, -8.6 / -10.7 dB S / C. Point 2 CLOSED.
+
+2. Point 8 (HV of S3 vs S2), solid-angle weighted medians at the band centre (dBsm):
+     band  S2 HV   S3 HV   S3-S2   edges HV   edges > S2 (share)   co-pol S3-S2
+     S     -26.9   -22.8   +4.1    -25.6      45 %                 +0.4
+     C     -25.9   -24.8   +1.1    -30.4      26 %                 +0.2
+     X     -26.2   -24.9   +1.4    -31.2      24 %                 +0.1 / +0.2
+     Ku    -25.5   -24.6   +0.9    -33.3      16 %                 +0.1
+   Before (rho on gfrp): S HV -22.6, Ku -24.3: rho^2 on the gfrp edges changed HV by only 0.2-0.3 dB. So the edge
+   cross-pol does NOT come from the gfrp: it comes from the opaque edges, ram_generic (76.0 m, |w|^2 -8.6 dB in S) and
+   carbon_carbon (10.5 m, ~0 dB). Double diffraction negligible (-60 to -77 dBsm). The edge HV falls with frequency
+   (-25.6 -> -33.3) as expected of a fringe term (~lambda), the S2 HV stays ~-26: the +4 dB of S3 in S is a
+   low-frequency edge effect on FR's small resonant parts (point 9: 66 of 67 parts below ka 10 at 2 GHz).
+   Open question: is the edge HV right? Keller-PO fringe pieces off the edge normal are approximate (review
+   'assumed approximations', point 3 of the review), and HV is the least stable output (S2 controls).
+   NEXT for point 8 (other PC, no full rerun needed):
+   a. HV of the nozzle against its MoM (diagnostics/part_mom.py, MoM results cached on the main PC only: to recompute
+      on the other PC, S ~min, X longer; the HV columns are to be added if part_mom only prints HH / VV today: it does);
+   b. split the edge HV by material class: EdgeEngine on CPU per class (as sheet_weight.py
+      does per group), S band, to confirm ram_generic vs carbon_carbon;
+   c. if a reference is wanted for the fringe cross-pol: MoM of a tilted plate / diamond (sheet_edge_mom.py, PEC) off
+      the principal cuts (the square-plate principal cuts give HV = 0 by symmetry, no use).
+   Decision for the user then: keep (documented: HV in S +4 dB from edges, uncertain), or weight it down.
+
+3. Point 7 (open sheet edges near grazing), 1 deg grid, 4 bands, change of the total if the at-risk fringe were 10 dB
+   too high; share of the sphere > 1 dB (HH / VV / HV) and 95 % percentile:
+     S  1.0 / 0.8 / 3.0 %   (0.34 / 0.34 / 0.72 dB)
+     C  0.4 / 0.3 / 1.9 %   (0.16 / 0.16 / 0.49 dB)
+     X  0.1 / 0.1 / 0.4 %   (0.09 / 0.09 / 0.22 dB)
+     Ku 0.1 / 0.1 / 0.6 %   (0.09 / 0.08 / 0.24 dB)
+   Max 3-27 dB in isolated directions (nulls of the total). rho and rho^p give the same figures: the open edges of FR
+   are mostly ram_generic (10.3 m) and carbon_carbon (3.2 m); the gfrp open edges (4.5 m) are at -27 dB in S. The
+   grazing criterion covers 100 % of the sphere (1159 edge groups, curved rims), so these are upper bounds.
+   Dry run (10 deg, S, old S3) said HV 8.5 % > 1 dB: the 1 deg run gives 3.0 %. RECOMMENDATION: leave point 7 as the
+   documented limit (option B, already in the README) for FR; nothing to develop. Ask the user to close it.
+
+4. Still open in the review: 4 (whole FR vs MoM: needs pymeshlab for a usable MoM mesh), 10 and 11 (traveling waves,
+   edge-lobe nulls; small impact on FR). Later: 0.25 deg check on the other satellites when recomputed;
+   truth-table integration (el / az tables).
+
+5. To check by the user in the GUI (not checked on screen yet): scale bar no longer cut on the left (preview,
+   materials editor, 3D view), Perspective / Parallel button in the materials editor, stage picker S0-S3 (invalid
+   combinations refused, "Recompute selected models" = ticked stages only), date in each stage cell.
+
+Code state: 6e561e9, 6bb203c, 3c636fc, 27169ee, 822a3ad all pushed; nothing pending on the main PC apart from the
+untracked Documentation/Working_notes/FR_post_run.out (stdout of post_run, not to commit).
