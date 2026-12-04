@@ -174,6 +174,14 @@ and power (`osr`, `solar_cell`, `betacloth`). Faces not assigned take `material_
   9.5 % (C), 5.2 % (X), 6.3 % (Ku); HV > 3 dB on 7.3 / 6.1 / 3.8 / 4.2 % of the whole sphere. The HV of S3 is already
   the least certain output (point 8 of the review). Remedy if needed: edges without symmetries on nearly symmetric
   models (~x4 on the S3 edges, ~+50 min per FR run in 4 bands, estimate).
+- **Known limit, cross polarisation of the edges** (point 8 of the review, closed by the user 4 Dec 2026, kept as
+  computed, nothing coded): the HV of S3 is the least certain output. On FR it comes from the first-order fringe of
+  the opaque sheet edges (ram_generic in S / C, carbon_carbon in X / Ku; `diagnostics/edge_hv_classes.py`) and raises
+  the S3 HV median by +4.1 dB in S, +0.9-1.3 dB in C-Ku. Against the method of moments off the symmetry planes (PEC
+  square and diamond plates, S, conical cuts 30 / 60 / 80 deg from the normal; `diagnostics/edge_hv_mom.py`,
+  `Documentation/Working_notes/edge_hv_mom.md`) the model's edge HV is 5-15 dB LOW (more toward grazing): likely
+  underestimated off the edge normals, not overestimated. A correction would need the corner / guided waves of the
+  quiet-sector limit above.
 - Integration of the Bounces + edges tables (`out/<model>/S3`) as the truth of the simulation (simplified el / az table, radar
   polarisation of the app: linear e_v transmitted, dual-polarised reception, roll of the target averaged or drawn).
 - Materials: values to be validated one by one (status D);

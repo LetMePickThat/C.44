@@ -1,4 +1,5 @@
-"""Points 4 and 9 of the FR review (user 3 Dec 2026): one part of a model, the method against the method of moments.
+"""Points 4 and 9 of the FR review (user 3 Dec 2026): one part of a model, the method against the method of moments
+(HH / VV; HV added for point 8a, 4 Dec 2026).
 
 The part: connected piece number RANK (by decreasing area) of the corrected mesh out/<model>/S0/<model>_mesh.npz, all
 perfect conductor. Model: the S2 + S3 engines of the stages (PO + bounces, edges, double diffraction) on the part as
@@ -115,7 +116,7 @@ def main(name, rank, outdir, bands_, nl, step):
          f"{P.get('physics.max_bounces')} interactions, edges, double diffraction) on the part as the stages see it; MoM = "
          f"EFIE on the part remeshed at lambda / {nl:g}. Gap = model - MoM (dB); points more than 30 dB below the MoM "
          f"maximum of the cut left out of the statistics.", ""]
-    summ = []
+    summ, hv = [], []
     for band in bands_:
         f = 0.5 * (bands[band][0] + bands[band][1]) * 1e9
         lam = C0 / f
@@ -136,12 +137,14 @@ def main(name, rank, outdir, bands_, nl, step):
         rad = 0.5 * float(np.max(ext))
         L += [f"## {band}: {f / 1e9:.3f} GHz, ka (half the largest extent) {k * rad:.1f}; MoM {nd} unknowns on {len(Tm)} "
               f"triangles (area {a_:.4f} m2), {tm:.0f} s", "",
-              "| Angle (deg) | MoM HH | PO+bounces HH | full model HH | MoM VV | PO+bounces VV | full model VV |",
-              "|---|---|---|---|---|---|---|"]
+              "| Angle (deg) | MoM HH | PO+bounces HH | full model HH | MoM VV | PO+bounces VV | full model VV | "
+              "MoM HV | PO+bounces HV | full model HV |",
+              "|---|---|---|---|---|---|---|---|---|---|"]
         for q in range(len(th)):
             L.append(f"| {np.degrees(th[q]):g} | {db(Sm[q, 0, 0]):.1f} | {db(Spo[q, 0, 0]) - db(Sm[q, 0, 0]):+.1f} | "
                      f"{db(Spe[q, 0, 0]) - db(Sm[q, 0, 0]):+.1f} | {db(Sm[q, 1, 1]):.1f} | "
-                     f"{db(Spo[q, 1, 1]) - db(Sm[q, 1, 1]):+.1f} | {db(Spe[q, 1, 1]) - db(Sm[q, 1, 1]):+.1f} |")
+                     f"{db(Spo[q, 1, 1]) - db(Sm[q, 1, 1]):+.1f} | {db(Spe[q, 1, 1]) - db(Sm[q, 1, 1]):+.1f} | "
+                     f"{db(Sm[q, 0, 1]):.1f} | {db(Spo[q, 0, 1]):.1f} | {db(Spe[q, 0, 1]):.1f} |")
         for pol, i in (("HH", 0), ("VV", 1)):
             dm = db(Sm[:, i, i])
             use = dm >= dm.max() - 30
@@ -149,6 +152,13 @@ def main(name, rank, outdir, bands_, nl, step):
             summ.append((band, k * rad, pol, np.median(np.abs(db(Spo[:, i, i]) - dm)[use]),
                          np.median(np.abs(db(Spe[:, i, i]) - dm)[use]), np.max(np.abs(db(Spe[:, i, i]) - dm)[use]),
                          mean(Sm), mean(Spo), mean(Spe)))
+        # cross polarisation (point 8a, user 4 Dec 2026): absolute levels (a gap in dB means nothing in deep nulls)
+        pw = lambda s_, i, j: float(np.mean(4 * np.pi * np.abs(s_[:, i, j]) ** 2))
+        lv = lambda x: 10 * math.log10(max(x, 1e-30))
+        hv.append((band, k * rad, lv(pw(Sm, 0, 1)), lv(pw(Spo, 0, 1)), lv(pw(Spe, 0, 1)),
+                   lv(pw(Sm, 0, 1)) - lv(0.5 * (pw(Sm, 0, 0) + pw(Sm, 1, 1))),
+                   lv(pw(Spe, 0, 1)) - lv(0.5 * (pw(Spe, 0, 0) + pw(Spe, 1, 1))),
+                   float(np.median(db(Sm[:, 0, 1]))), float(np.median(db(Spe[:, 0, 1])))))
         L.append("")
         with open(os.path.join(outdir, f"{name}_part{rank}_mom.md"), "w", encoding="utf-8") as fo:
             fo.write("\n".join(L) + "\n")
@@ -158,7 +168,15 @@ def main(name, rank, outdir, bands_, nl, step):
         L.append(f"| {b} | {ka:.1f} | {pol} | {m1:.2f} | {m2:.2f} | {mx:.1f} | {a1:.1f} / {a2:.1f} / {a3:.1f} |")
     with open(os.path.join(outdir, f"{name}_part{rank}_mom.md"), "w", encoding="utf-8") as fo:
         fo.write("\n".join(L) + "\n")
-    print("\n".join(L[-(len(summ) + 4):]))
+    L += ["", "Cross polarisation HV (S[..., 0, 1], receive H, transmit V), dBsm: mean over the cut MoM / PO+bounces / "
+          "full; HV mean below the co-pol mean (HH, VV) of the MoM / of the full model; median over the cut MoM / full", "",
+          "| Band | ka | mean HV MoM / PO+bounces / full | HV - co-pol MoM / full (dB) | median HV MoM / full |",
+          "|---|---|---|---|---|"]
+    for b, ka, a1, a2, a3, r1, r3, m1, m3 in hv:
+        L.append(f"| {b} | {ka:.1f} | {a1:.1f} / {a2:.1f} / {a3:.1f} | {r1:.1f} / {r3:.1f} | {m1:.1f} / {m3:.1f} |")
+    with open(os.path.join(outdir, f"{name}_part{rank}_mom.md"), "w", encoding="utf-8") as fo:
+        fo.write("\n".join(L) + "\n")
+    print("\n".join(L[-(len(summ) + len(hv) + 10):]))
 
 
 if __name__ == "__main__":

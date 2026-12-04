@@ -882,3 +882,33 @@ untracked Documentation/Working_notes/FR_post_run.out (stdout of post_run, not t
   (~x4 on the S3 edges, ~+50 min per FR run, estimate).
 - Next: point 8a (nozzle HV vs MoM, diagnostics/part_mom.py, HV columns to add; MoM cache on this PC), then the user's
   decision on the edge HV (keep, documented as uncertain, or weight it down).
+- Point 8a RUN (4 Dec 2026, user away, "avance seul"): diagnostics/part_mom.py now prints HV (per angle: MoM / PO+bounces /
+  full; summary: mean over the cut, HV below co-pol, medians). FR part 3 (carbon_carbon nozzle, PEC), cut through its
+  axis, MoM from the 3 Dec cache (co-pol summary identical to 3 Dec). HV mean MoM / PO+bounces / full (dBsm):
+  S -41.5 / -44.3 / -42.3, C -36.7 / -41.2 / -41.4, X -34.8 / -40.1 / -40.1; HV below co-pol MoM / model -28 / -27 (S),
+  -25 / -30 (C), -24 / -30 (X). Reading: on the nozzle the model makes no spurious HV (within ~1-5 dB of the MoM's,
+  model lower from C up); the nozzle edges add <= 2 dB of HV (S). But this cut contains the axis of a nearly
+  axisymmetric part: a weak test of the fringe cross-pol, and the nozzle is not where FR's edge HV comes from.
+  -> point 8c (PEC plates off the symmetry planes) is the real reference: diagnostics/edge_hv_mom.py.
+- Point 8c RUN (4 Dec 2026, same afternoon): diagnostics/edge_hv_mom.py, PEC square (0.3 m, ka 9.4) and diamond (side
+  0.3 m, swept 67.5 deg) in S (3 GHz), conical cuts theta 30 / 60 / 80 deg from the normal, phi 0-90 by 2 deg
+  (proposed values, status D; 6 MoM rings ~4 min each, 24 min). Report Documentation/Working_notes/edge_hv_mom.md.
+     plate    theta  mean HV MoM / full   MoM HV - co-pol   HV gap full - MoM (median)   co-pol median |gap| HH / VV
+     square   30     -30.1 / -35.4        -10.3             -5.6                         2.6 / 2.0
+     square   60     -27.9 / -36.7        -9.7              -8.4                         3.0 / 8.7
+     square   80     -30.0 / -40.2        -5.1              -9.2                         7.1 / 3.3
+     diamond  30     -27.5 / -31.8        -8.8              -4.6                         4.5 / 3.3
+     diamond  60     -30.0 / -37.0        -8.9              -7.7                         6.2 / 8.5
+     diamond  80     -31.3 / -46.2        -7.4              -14.8                        12.1 / 10.9
+  PO alone gives no HV (-180 to -190 dBsm: a flat plate's PO has none); all of the model's HV is the edge fringe, and
+  it is 5-15 dB BELOW the MoM, more so toward grazing; the strongest MoM HV (-20 to -25 dBsm near phi 4-8 deg, flank
+  of the edge lobe) comes out ~12 dB low. Co-pol in the same off-plane sectors also low by 3-12 dB: the known limit
+  "quiet sectors" (corner / guided waves, README); the MoM HV there likely comes from the same corner waves.
+  READING for point 8: the edge HV of S3 is NOT an overestimate; if anything it is too low on isolated plates. The
+  +4.1 dB of S3 HV in S on FR (ram_generic sheet edges) is not to be weighted down. Proposal to the user: keep the
+  edge HV as computed, documented as "uncertain, likely underestimated off the edge normals (5-15 dB on PEC plates,
+  S)"; no correction coded (it would need the corner / traveling waves that the quiet-sector work could not fit).
+  Not done: other bands (C ~x4 unknowns, longer), thicker / non-PEC edges.
+- User decision (4 Dec 2026): point 8 CLOSED, edge HV kept as computed, documented (README known limit "cross
+  polarisation of the edges": uncertain, likely underestimated off the edge normals, 5-15 dB on PEC plates in S).
+  Review still open: 4 (whole FR vs MoM, needs pymeshlab), 10 / 11 (traveling waves, edge-lobe nulls); GUI checks.
