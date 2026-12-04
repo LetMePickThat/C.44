@@ -194,6 +194,32 @@ and power (`osr`, `solar_cell`, `betacloth`). Faces not assigned take `material_
   `Documentation/Working_notes/edge_hv_mom.md`) the model's edge HV is 5-15 dB LOW (more toward grazing): likely
   underestimated off the edge normals, not overestimated. A correction would need the corner / guided waves of the
   quiet-sector limit above.
+- **Ways to tighten the error margins** (listed 4 Dec 2026 after the fidelity review; NOT explored yet, order
+  recommended B, then A if B shows an S-band gap that matters to the radar, C only if HV is used). Present fidelity
+  (synthesis, not a measurement of the whole object): FR co-polar band-mean levels ~1-2 dB (S ~2-3 dB, resonant
+  parts), 3-4 dB direction by direction; HV indicative only (>= 5 dB, edge HV likely underestimated).
+  - **B. Method of moments of the whole FR at 2 GHz** (point 4 of the review): measures the real error of the whole
+    object instead of mechanism by mechanism. ~20 600 unknowns at lambda / 8, 6.8 GB dense (3 GHz ~46 000, 34 GB;
+    4 GHz out of reach without a fast solver). Blocked by the mesh: a closed, MoM-usable remesh of the 67 parts
+    (pymeshlab to install; `diagnostics/part_mom.py` does it for one part with gmsh). NEXT.
+  - **A. Hybrid method**: method of moments on the small resonant parts (66 of FR's 67 parts below ka 10 at 2 GHz),
+    asymptotic engine on the body; the main lever on the S-band gap (~2 dB, nozzle part). Costly: coupling between
+    parts, MoM per part and per frequency.
+  - **C. Impedance-wedge (Maliuzhinets) diffraction for the non-metal edges**: the HV of FR comes from the ram_generic
+    edges, weighted today by w at normal incidence; gain uncertain, possibly several dB on HV.
+  - **D. Uniform (UTD) coefficients on thin sheets**: sheets near grazing; small on FR (point 7: <= 3 % of the
+    sphere > 1 dB). Option A of the sheets (`diagnostics/two_face.py`) is the cheaper partial version.
+  - **E. Creeping waves**: shadow side of rounded bodies, mostly S band; small in Ku.
+  - **F. Edges without the symmetries**: known remedy of the 'symmetries approximate on the edges' limit (HV, 5-12 %
+    of the upper half of the sphere), ~+50 min per FR run in 4 bands.
+  - **G. EMCC benchmarks (ogive, NASA almond)**: validation of smooth bodies against published measurements; adds
+    confidence, tightens nothing.
+  - **H. Fast method of moments (MLFMM) above 2 GHz**: exact references in C / X; a new tool, for references only.
+  Already tried and dropped or adopted: see the known limits above and the working notes (per-edge traveling waves,
+  far-end launch, Michaeli equivalent currents, Sikta corners, per-face edge kernel dropped; rho^p edge weights, fine
+  peak zones, 0.25 deg step, ray / bounce convergence adopted). Not reducible by computation: the material values
+  (plausible, not measured) and the geometry of the fictional models, whose uncertainty likely outweighs the method's;
+  how far to tighten depends on the accuracy the radar needs (target fluctuation likely beyond +-2 dB), to be set.
 - Integration of the Bounces + edges tables (`out/<model>/S3`) as the truth of the simulation (simplified el / az table, radar
   polarisation of the app: linear e_v transmitted, dual-polarised reception, roll of the target averaged or drawn).
 - Materials: values to be validated one by one (status D);

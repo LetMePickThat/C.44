@@ -931,3 +931,8 @@ untracked Documentation/Working_notes/FR_post_run.out (stdout of post_run, not t
   numpy, CPU parts small (S1 ~12 min of ~3 h on FR). Cheaper: zlib one-thread compression, overlap of images / CPU
   phases with the GPU in run_all.
 - Review still open: 4 (whole FR vs MoM, needs pymeshlab); GUI checks.
+- Fidelity synthesis and ways to tighten the margins (4 Dec 2026 evening): listed A-H in the README (Planned work,
+  'Ways to tighten the error margins'), none explored. User: AT THE RESUMPTION ON THE OTHER PC (main PC), ask the user
+  to launch B (whole FR vs MoM at 2 GHz, point 4): first explain purpose / inputs / outputs and ask the values
+  (frequency 2 GHz, mesh lambda / 8 or / 10, cuts or directions, polarisations, material: PEC as part_mom.py or not),
+  install pymeshlab (ask), build the closed MoM mesh of the 67 parts, then run with the user's OK.

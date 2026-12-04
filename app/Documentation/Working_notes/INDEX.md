@@ -9,7 +9,7 @@
 - [Global scenario simulator](global-scenario-simulator.md) — future scenario sim feeds the radar sim object positions in the ship frame; radar never computes where bodies are
 - [Mission params later](mission-params-later.md) — RR targets and standard mission values are set in the operator's mission prep (Pmiss), not while building the tool
 - [Ask before tests](ask-before-tests.md) — ask before ANY test; full battery at most once a day or every 2 days on the user's call; model work first
-- [Next-session reminders](next-session-reminders.md) — SAY AT SESSION START: 1 Dec 2026 SER image layout DONE; 5.7 CLOSED 29 Nov 2026, RF model frozen V6.53.2 (7fcd263); next 5.6 framing; 14 Nov A3a/A3c work on branch v2-thermal-couplings (V2, not merged)
+- [Next-session reminders](next-session-reminders.md) — SAY AT SESSION START: ON THE MAIN PC ASK TO LAUNCH B (whole FR vs MoM at 2 GHz, pymeshlab); SER points 7, 8, 10, 11 CLOSED, ways A-H in the SER README; 5.7 CLOSED 29 Nov 2026, RF model frozen V6.53.2 (7fcd263); next 5.6 framing; 14 Nov A3a/A3c work on branch v2-thermal-couplings (V2, not merged)
 - [Live architecture](live-architecture.md) — scenario editing as merged 8 Nov 2026 (aa86f67, rollback tag avant-RS-2026-11-08): approximate live preview + real computation on demand; the planned computation front (L4-L7) was dropped, L1-L3 exist (L2-L3 unused by the UI)
 - [VTK rendering checks](vtk-rendering-checks.md) — real window needed for pixel captures; OIT bypasses MSAA on translucent lines
 - [No embedded target](no-embedded-target.md) — fictional ship, never built: no on-board / certification target; perf only for the tool and the sim
