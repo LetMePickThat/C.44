@@ -830,7 +830,8 @@ P3b_<band>_<pol>_dbsm band-mean power (float16, dBsm); az_deg, el_deg, f_<band>_
    are mostly ram_generic (10.3 m) and carbon_carbon (3.2 m); the gfrp open edges (4.5 m) are at -27 dB in S. The
    grazing criterion covers 100 % of the sphere (1159 edge groups, curved rims), so these are upper bounds.
    Dry run (10 deg, S, old S3) said HV 8.5 % > 1 dB: the 1 deg run gives 3.0 %. RECOMMENDATION: leave point 7 as the
-   documented limit (option B, already in the README) for FR; nothing to develop. Ask the user to close it.
+   documented limit (option B, already in the README) for FR; nothing to develop. CLOSED by the user 4 Dec 2026
+   (FR figures added to the README).
 
 4. Still open in the review: 4 (whole FR vs MoM: needs pymeshlab for a usable MoM mesh), 10 and 11 (traveling waves,
    edge-lobe nulls; small impact on FR). Later: 0.25 deg check on the other satellites when recomputed;
@@ -842,3 +843,23 @@ P3b_<band>_<pol>_dbsm band-mean power (float16, dBsm); az_deg, el_deg, f_<band>_
 
 Code state: 6e561e9, 6bb203c, 3c636fc, 27169ee, 822a3ad all pushed; nothing pending on the main PC apart from the
 untracked Documentation/Working_notes/FR_post_run.out (stdout of post_run, not to commit).
+
+## STATE 4 Dec 2026, late morning (other PC)
+
+- Point 7 CLOSED by the user (documented limit, option B; FR figures added to the README, Known limit "zero-thickness
+  sheets near grazing").
+- Point 8b framed and validated by the user (all values as proposed, GPU): diagnostics/edge_hv_classes.py, CODED, NOT RUN
+  yet (the user shuts the machine down; to be launched in ~2 h, with the user's OK at that time). Band S only, band
+  centre 3.000 GHz, the 1 deg grid of data/FR_S2_S3_1deg.npz (65 160 directions), the 12 classes (groups) of the S3
+  report without further merging, first-order fringe only (double diffraction left out, it stays in S3), class
+  "dominant" in a direction when it carries > 50 % of the HV power of the weighted classes (incoherent shares). Output
+  Documentation/Working_notes/FR_edge_hv_classes.md (+ _progress.txt): (1) consistency of the sum of the weighted classes
+  with the stored first-order edges (Se - Sdd of the extract; expected ~1e-3, else the S0 mesh / materials of this PC
+  differ from the main PC's), (2) per class: length, |w|^2, HH / VV / HV medians, share of the sphere where it dominates
+  the edge HV, (3) S3 HV without each class (S3 - w_c S_c): median, change of the median, share |change| > 1 dB.
+  Command: python diagnostics/edge_hv_classes.py FR S   (add other bands as "S,C,X,Ku"; --cpu for the CPU).
+  HV = S[..., 0, 1] as in the extract (receive H, transmit V).
+- This PC's out/FR/S2|S3 npz predate the 4 Dec night run (3 Dec 15:52, S / Ku, edge weights rho): work from the
+  1 deg extract, or rerun FR from the GUI (~3 h).
+- Next after 8b: 8a (nozzle HV vs MoM, diagnostics/part_mom.py, HV columns to add; MoM cache on the main PC only),
+  then the user's decision on the edge HV (keep, documented as uncertain, or weight it down).

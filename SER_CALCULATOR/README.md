@@ -160,6 +160,9 @@ and power (`osr`, `solar_cell`, `betacloth`). Faces not assigned take `material_
   VV exactly 0, no regression elsewhere; wider thresholds degrade the diagonal cut in VV); its reach on a 2 m panel
   is only +-1.6 deg (Ku) / +-3.6 deg (S) around the panel plane; porting needs the sheet polygons and a per-facet
   border distance in the PO kernel, then the reruns.
+  Weight on FR (point 7 of the review, closed by the user 4 Dec 2026): if the grazing fringe of the open edges were
+  10 dB too high, the total would change by more than 1 dB on at most 3.0 % of the sphere (HV, S band; HH / VV <= 1 %,
+  X / Ku <= 0.6 %), 95 % percentile 0.08-0.72 dB (`diagnostics/sheet_weight.py`, `Documentation/Working_notes/FR_sheet_weight.md`).
 - Integration of the Bounces + edges tables (`out/<model>/S3`) as the truth of the simulation (simplified el / az table, radar
   polarisation of the app: linear e_v transmitted, dual-polarised reception, roll of the target averaged or drawn).
 - Materials: values to be validated one by one (status D);
