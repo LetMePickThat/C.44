@@ -7,3 +7,4 @@ open3d
 warp-lang
 # for the S3 engine checks only (method of moments):
 bempp-cl
+pymeshlab

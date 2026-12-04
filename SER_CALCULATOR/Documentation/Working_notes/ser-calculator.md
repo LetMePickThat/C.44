@@ -936,3 +936,27 @@ untracked Documentation/Working_notes/FR_post_run.out (stdout of post_run, not t
   to launch B (whole FR vs MoM at 2 GHz, point 4): first explain purpose / inputs / outputs and ask the values
   (frequency 2 GHz, mesh lambda / 8 or / 10, cuts or directions, polarisations, material: PEC as part_mom.py or not),
   install pymeshlab (ask), build the closed MoM mesh of the 67 parts, then run with the user's OK.
+
+## STATE 5 Dec 2026 (main PC)
+
+- Local work on points 10 / 11 of the main PC (tw_nulls_impact.py) discarded by the user: the repo version (fr_edge_limits.py) is the reference.
+- Way B (whole FR against the MoM, point 4), values validated by the user: 2 GHz; lambda / 10 reference + lambda / 8 convergence check;
+  3 principal cuts at 0.5 deg + sphere at 5 deg; HH / VV / HV; PEC in the MoM and the model. pymeshlab installed
+  (requirements.txt); on this Windows Store Python its plugins (booleans, alpha wrap) load only with
+  os.add_dll_directory(<pymeshlab folder>) before the import (done in the scripts).
+- Step 1, diagnostics/mom_mesh_check.py (FR_mom_mesh.md): the S0 mesh is 67 OPEN parts (6-656 boundary edges each, no
+  sheet), 70 intersecting pairs, 68 in contact, 4 self-intersecting parts (body 3218 triangles): unusable as an EFIE
+  surface. User choice: alpha wrap of the whole assembly (alpha 3 mm, offset 0.3 mm).
+- Step 2, diagnostics/mom_wrap.py (FR_mom_wrap.md): wrap OK (1 component, 2-manifold, genus 0, no boundary; 22
+  self-intersecting triangles; wrap -> S0 mean 0.37 mm, max 3.03 mm; area 1.81 m2 -> ~27 200 unknowns expected at
+  lambda / 10, ~17 400 at lambda / 8). Isotropic remesh (pymeshlab, featuredeg 30, 10 iterations) NOT usable:
+  66 804 / 59 103 unknowns (71 / 56 GB), median edge 7.7 / 6.5 mm instead of 15 / 18.7, min angle 0.1 deg, up to
+  8-11 mm from the wrap (the 30 deg feature edges of the wrap pin the mesh). NEXT (to ask the user): two trials,
+  pymeshlab featuredeg 60 + 20 iterations, and gmsh (classifySurfaces 40 deg, as part_mom.remesh); keep the one with
+  ~27 000 unknowns at lambda / 10, min angle > ~15 deg, no self-intersection, < 1-2 mm from the wrap.
+- FR_B materials (user, 5 Dec 2026): models/FR_B.materials.json written from FR.materials.json: the 44 299 polygons of
+  FR found in FR_B (centroid and vertices within 5 um, nearest other polygon >= 14 um, 1.4 um export rounding at most),
+  same counts per material; the 4 514 booster polygons (928 of them at the height of the FR base, z -0.55 to -0.48 m:
+  adapter) left at generic_metal for the user to dress. FR_B results out of date. Offered: a reusable copy tool
+  (tools/copy_materials.py), not written.
+- Radar roadmap (app/Documentation/Roadmap.md, phase 6): margin for the RCS calculator error noted (user idea).
