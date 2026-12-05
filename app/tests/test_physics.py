@@ -2103,6 +2103,44 @@ def test_confirmation_probability_grows_with_margin():
         assert all(b >= a - 1e-12 for a, b in zip(succ, succ[1:]))
 
 
+@pytest.mark.skipif(trk._nb is None, reason="numba not installed")
+def test_compiled_s2_statistics_match_the_numpy_path(monkeypatch):
+    """Phase 0 of the migration (user, 5 December 2026): the compiled Ku part of ConfirmStats.s2_vec gives the S2
+    success and look energies of the numpy code to 1e-12, over the margin grid, for a Swerling case and a Gamma shape,
+    the 7-beam and a 19-beam cluster, one attempt without a common part and two attempts with one."""
+    from core import detection
+    mt, mk = (a.ravel() for a in np.meshgrid(trk.MARGIN_DB, trk.MARGIN_DB, indexing="ij"))
+    for fl in (1, detection.Fluct(0.7)):
+        for cl in trk.cluster_variants()[:2]:
+            for att, common in ((1, (0.0, math.inf)), (2, (0.5, 3.0))):
+                out = []
+                for use in (True, False):
+                    monkeypatch.setattr(trk, "USE_NUMBA", use)
+                    st = trk.ConfirmStats(fl, fl, 2.8, trk.KU_REF_GHZ, None, cl, attempts=att, common=common)
+                    out.append(st.s2_vec(mt, mk))
+                for a, b in zip(*out):
+                    assert a == pytest.approx(b, rel=1e-12, abs=1e-300)
+
+
+@pytest.mark.skipif(trk._nb is None, reason="numba not installed")
+def test_compiled_ku_statistics_match_the_numpy_path(monkeypatch):
+    """Phase 0 of the migration (user, 5 December 2026): the compiled ConfirmStats.ku gives the KU1+7 and KU7 success
+    and look energies of the numpy code to 1e-12 over the margin grid (Swerling 1 and a Gamma shape, the 7-beam,
+    superposed and 19-beam clusters, 1 to 3 attempts with and without a common part); the KU7 failure is averaged
+    directly, so the looks of a nearly certain KU7 do not carry the rounding noise of 1 - success."""
+    from core import detection
+    cls = trk.cluster_variants()
+    for fl in (1, detection.Fluct(0.7)):
+        for cl in (cls[0], cls[1], next(c for c in cls if c.name.startswith("superposition"))):
+            for att, common in ((1, (0.0, math.inf)), (3, (0.3, 5.0))):
+                out = []
+                for use in (True, False):
+                    monkeypatch.setattr(trk, "USE_NUMBA", use)
+                    st = trk.ConfirmStats(fl, fl, 2.8, trk.KU_REF_GHZ, None, cl, attempts=att, common=common)
+                    out.append(np.array([st.ku(mode, m) for m in trk.MARGIN_DB for mode in ("KU1+7", "KU7")]))
+                assert out[0] == pytest.approx(out[1], rel=1e-12, abs=1e-300)
+
+
 # ----------------------------------------------------------------------------- Ku confirmation rebuilt (step 3.2)
 def test_ku_centres_follow_the_band_and_the_exclusions():
     """A2, A5-A7: centres usable_lo + k x 10 MHz with the narrowest Ku signal inside; the coarse 50 MHz step plus the
@@ -2227,9 +2265,10 @@ def test_optimiser_solve_path_is_bit_identical_to_solve():
             assert list(r.losses) == list(mo._base_cached(w, f, 0.0, tgt, sll, v_span).losses)
 
 
-def test_s2_gains_kept_per_touch_grid_are_exact():
+def test_s2_gains_kept_per_touch_grid_are_exact(monkeypatch):
     """E2: s2_vec with the beam gains kept per touch grid equals the direct computation (bit-identical), on a cache
-    miss and on a hit."""
+    miss and on a hit; on the numpy path (the compiled one: test_compiled_s2_statistics_match_the_numpy_path)."""
+    monkeypatch.setattr(trk, "USE_NUMBA", False)
     tgt = rm.TARGETS["KKV"]
     fl = rm.look_fluctuation(tgt, 14.0, tgt.swerling, 1, 0.0)
     for cl in trk.cluster_variants()[:2]:
@@ -4281,8 +4320,10 @@ def test_mission_report_page():
 
 def test_clutter_by_blocks_is_the_same_sum(monkeypatch):
     """E2 (14 November 2026): the surface clutter summed by blocks of directions (memory: 19 GB in one matrix for a
-    whole-sphere volume near the Moon) gives the same values as in one block, with and without a sub-aperture."""
+    whole-sphere volume near the Moon) gives the same values as in one block, with and without a sub-aperture; on the
+    numpy path (the compiled one: test_compiled_clutter_matches_the_numpy_path)."""
     from core import environment as env
+    monkeypatch.setattr(env, "USE_NUMBA", False)
     s = env.Surface("MOON", (0.0, 0.6, -0.8), 1737.4, 2500.0, (0.1, 0.1), None, None)
     rng = np.random.default_rng(3)
     d = rng.normal(size=(500, 3))
@@ -4298,3 +4339,32 @@ def test_clutter_by_blocks_is_the_same_sum(monkeypatch):
             blocks = env.clutter_over_signal(s, k, d, "S", 2.8, -25.0, r_km, 50.0, 500.0, sub)
             monkeypatch.setattr(env, "CLUTTER_BLOCK_ELEMS", 10 ** 12)
             assert np.array_equal(one, blocks)
+
+
+def test_compiled_clutter_matches_the_numpy_path(monkeypatch):
+    """Phase 0 of the migration (user, 5 December 2026): the compiled surface clutter sums give the numpy values to
+    1e-10 (the order of the sums only), for the Moon and the Earth, three ranges of the visible ring, S and Ku, two RX
+    sidelobe options, every face, with the beam profiles and with each partition sub-aperture."""
+    from core import environment as env
+    if env._nb is None:
+        pytest.skip("numba not installed")
+    rng = np.random.default_rng(5)
+    d = rng.normal(size=(300, 3))
+    d /= np.linalg.norm(d, axis=1)[:, None]
+    for s in (env.Surface("MOON", (0.0, 0.6, -0.8), 1737.4, 2500.0, (0.1, 0.1), None, None),
+              env.Surface("EARTH", (0.3, -0.2, -0.93), 6371.0, 6800.0, (0.05, 0.08), None, None)):
+        for frac in (0.1, 0.5, 0.9):
+            r_km = s.d_min_km + frac * (s.d_horizon_km - s.d_min_km)
+            for band, f in (("S", 2.8), ("Ku", 14.0)):
+                for sll in (-25.0, -35.0):
+                    for sub in (None, "half_h", "half_v", "quarter"):
+                        for k in range(4):
+                            out = []
+                            for use in (True, False):
+                                monkeypatch.setattr(env, "USE_NUMBA", use)
+                                try:
+                                    out.append(env.clutter_over_signal(s, k, d, band, f, sll, r_km, 50.0, 500.0, sub))
+                                except (KeyError, ValueError):
+                                    break
+                            if len(out) == 2:
+                                assert out[0] == pytest.approx(out[1], rel=1e-10, abs=0.0)

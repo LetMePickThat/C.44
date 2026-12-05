@@ -875,6 +875,9 @@ margin_db_tol   = 0.05          # solved by bisection to this tolerance (step 3.
 s2_touch_step_db = 0.5          # S2: grid of the S touch margin (the former grid), its Ku margin by bisection (B6)
 n_snr_quantiles = 16            # quantiles of the detected-echo SNR (32 until A9, 25 Oct 2026)
 gh_nodes        = 8             # Gauss-Hermite nodes of the pointing-error average (12 until A9, 25 Oct 2026)
+use_numba       = true           # phase 0 of the migration (user, 5 Dec 2026): the S2 confirmation statistics
+                                # (ConfirmStats.s2_vec) compiled and parallel when numba is installed; false: the numpy
+                                # code (same results to rounding)
 
 [tool.redundancy]             # core/redundancy.py
 cover_full     = 0.995          # fraction of B's scanned solid angle above which B is fully redundant
@@ -936,6 +939,9 @@ position_cache_size = 32768     # position-loss laws kept per process (was unbou
 masking_offsets_cells = [1, 2, 3]   # range / Doppler offsets (resolution cells) of the masking outputs (step 2.4, D1-D2)
 
 [tool.environment]            # structure, clutter and jamming evaluation (core/environment.py, step 2.5)
+use_numba          = true       # phase 0 of the migration (user, 5 Dec 2026): the surface clutter sums
+                                # (clutter_over_signal) compiled and parallel when numba is installed; false: the numpy
+                                # code (same results to rounding)
 aperture_ray_rings = 3          # hexagonal rings of rays over the aperture tube (1 + 3 r (r + 1) rays: 37)
 block_grid_step_uv = 0.01       # (u, v) step of the per-face blockage table
 struct_noise_dirs  = 20000      # directions over the sphere for the structure far-sidelobe noise integral

@@ -41,6 +41,11 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+try:                                   # optional (requirements.txt): compiled clutter sums (clutter_over_signal)
+    import numba as _nb
+except ImportError:                    # pragma: no cover - numpy path, same result to rounding
+    _nb = None
+
 from . import antenna
 from . import radar_model as rm
 from .params import P, DEFAULT_PATH
@@ -288,6 +293,7 @@ STRUCT_DIRS: int = P.get(_TE + "struct_noise_dirs")
 RING_POINTS: int = P.get(_TE + "clutter_ring_points")
 DOPPLER_GRID: int = P.get(_TE + "doppler_grid_points")
 CLUTTER_V_SAMPLES: int = P.get(_TE + "clutter_velocity_samples")
+USE_NUMBA: bool = bool(P.get(_TE + "use_numba")) and _nb is not None   # compiled clutter sums (5 December 2026)
 CACHE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "structure_cache.npz")
 _ORIGIN_OFFSET_M = 0.05                    # rays start this far in front of the array plate
 
@@ -600,6 +606,20 @@ def clutter_over_signal(s: Surface, k: int, dirs: np.ndarray, band: str, f_ghz: 
     g2 = _two_way_profile(band, rx_sll_db)
     dirs = np.asarray(dirs, float).reshape(-1, 3)
     us, vs = pts @ eu, pts @ ev
+    if USE_NUMBA:                          # compiled sums (5 December 2026): the same formulas, no temporaries
+        tx, rx = rm.PATTERNS[band].tx, rm.rx_beam(band, rx_sll_db)
+        rxn, rxf = _profile_arrays(rx)
+        if tx_sub is None:
+            txn, txf = _profile_arrays(tx)
+            (s1, n1, g1), (s2, n2, g2) = (1.0, 0, _NO_TABLE), (1.0, 0, _NO_TABLE)
+        else:
+            txn, txf = rxn, rxf            # (unused with a sub-aperture table)
+            (s1, n1, g1), (s2, n2, g2) = _subaperture_tables(band, tx_sub)
+        out = _clutter_kernel(dirs, np.ascontiguousarray(us), np.ascontiguousarray(vs), np.ascontiguousarray(wq),
+                              np.asarray(n, float), np.asarray(eu, float), np.asarray(ev, float), float(k_lam),
+                              txn, txf, rxn, rxf, float(antenna.R_STEP), float(antenna.FAR_PROFILE_STEP),
+                              float(antenna.R_MAX), tx_sub is not None, float(s1), int(n1), g1, float(s2), int(n2), g2)
+        return sig_pt * out / rcs_m2
     out = np.empty(len(dirs))
     # (E2, user 14 November 2026: one matrix directions x ring points, ~10 temporaries of that size, reached 19 GB for
     # a whole-sphere volume near the Moon) the directions by blocks of at most CLUTTER_BLOCK_ELEMS elements: the same
@@ -620,6 +640,92 @@ def clutter_over_signal(s: Surface, k: int, dirs: np.ndarray, band: str, f_ghz: 
 
 
 CLUTTER_BLOCK_ELEMS = 2_000_000     # directions x ring points per block of clutter_over_signal (~16 MB a temporary)
+_NO_TABLE = np.zeros((1, 1))        # sub-aperture table placeholder of the compiled path (beam profiles only)
+
+
+@lru_cache(maxsize=64)
+def _profile_arrays(beam) -> Tuple[np.ndarray, np.ndarray]:
+    """(mean_near, mean_far) of a beam as arrays, for the compiled clutter sums."""
+    return np.array(beam.mean_near, dtype=float), np.array(beam.mean_far, dtype=float)
+
+
+def _profile_at(near, far, rho, r_step, far_step, r_max):
+    """_profile_gain for one distance: np.interp on the near cut (regular grid i x r_step, flat beyond its end) inside
+    r_max, the annulus mean beyond."""
+    if rho <= r_max:
+        nn = len(near)
+        if rho <= 0.0:
+            return near[0]
+        j = int(rho / r_step)
+        if j >= nn - 1:
+            return near[nn - 1]
+        x0 = j * r_step
+        if rho < x0:                       # (rounding of rho / r_step at a grid point)
+            j -= 1
+            x0 = j * r_step
+        slope = (near[j + 1] - near[j]) / ((j + 1) * r_step - x0)
+        return slope * (rho - x0) + near[j]
+    i = int(rho / far_step)
+    if i > len(far) - 1:
+        i = len(far) - 1
+    return far[i]
+
+
+def _table_at(step, n, g, u, v):
+    """Bilinear lookup of a sub-aperture table at (u, v), v >= 0 (subaperture_gain's look)."""
+    x = u / step + n
+    hi = 2 * n - 1e-9
+    x = 0.0 if not x > 0.0 else (hi if x > hi else x)
+    y = v / step
+    hy = n - 1e-9
+    y = 0.0 if not y > 0.0 else (hy if y > hy else y)
+    i, j = int(x), int(y)
+    fx, fy = x - i, y - j
+    return ((1 - fx) * (1 - fy) * g[j, i] + fx * (1 - fy) * g[j, i + 1] + (1 - fx) * fy * g[j + 1, i]
+            + fx * fy * g[j + 1, i + 1])
+
+
+def _clutter_kernel(dirs, us, vs, wq, nrm, eu, ev, k_lam, txn, txf, rxn, rxf, r_step, far_step, r_max, sub,
+                    s1, n1, g1, s2, n2, g2):
+    """The sum of clutter_over_signal for every direction (phase 0 of the migration, user 5 December 2026): over the
+    ring points, (wq / w)^2 x the two-way gain (TX and RX azimuthal profiles, or the TX sub-aperture table x the RX
+    profile), in one pass per direction."""
+    nd, npt = dirs.shape[0], len(us)
+    out = np.zeros(nd)
+    for i in _prange(nd):
+        ub = dirs[i, 0] * eu[0] + dirs[i, 1] * eu[1] + dirs[i, 2] * eu[2]
+        vb = dirs[i, 0] * ev[0] + dirs[i, 1] * ev[1] + dirs[i, 2] * ev[2]
+        wb = dirs[i, 0] * nrm[0] + dirs[i, 1] * nrm[1] + dirs[i, 2] * nrm[2]
+        if wb < 1e-6:
+            wb = 1e-6
+        acc = 0.0
+        for p in range(npt):
+            du = (us[p] - ub) * k_lam
+            dv = (vs[p] - vb) * k_lam
+            rho = math.hypot(du, dv)
+            grx = _profile_at(rxn, rxf, rho, r_step, far_step, r_max)
+            if sub:
+                if dv < 0:
+                    du, dv = -du, -dv
+                if abs(du) <= r_max and dv <= r_max:
+                    gtx = _table_at(s1, n1, g1, du, dv)
+                else:
+                    gtx = _table_at(s2, n2, g2, du, dv)
+            else:
+                gtx = _profile_at(txn, txf, rho, r_step, far_step, r_max)
+            q = wq[p] / wb
+            acc += q * q * (gtx * grx)
+        out[i] = acc
+    return out
+
+
+if USE_NUMBA:
+    _prange = _nb.prange
+    _profile_at = _nb.njit(cache=True, inline="always")(_profile_at)
+    _table_at = _nb.njit(cache=True, inline="always")(_table_at)
+    _clutter_kernel = _nb.njit(cache=True, parallel=True)(_clutter_kernel)
+else:
+    _prange = range
 
 
 def doppler_rejected(s: Surface, v_min_mps: float, v_max_mps: float) -> bool:

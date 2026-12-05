@@ -41,6 +41,10 @@ DURATIONS = os.path.join(TESTS, ".test_durations.json")
 TESTMON_DB = os.path.join(ROOT, ".testmondata")
 FAST_S = 10.0                  # N1: tests faster than this (last known duration, s)
 SNAPSHOT_TESTS = "tests/test_snapshots.py"   # N3 only (option b)
+REFERENCE_TESTS = "tests/test_reference.py"  # N3 only, with the snapshots once every case is cached (5 December 2026:
+#   inside the suite they recomputed the cases not yet cached and their reset of the trace folder erased the readers
+#   recorded by the other workers)
+FINAL_TESTS = (SNAPSHOT_TESTS, REFERENCE_TESTS)
 
 
 def _flat(d: dict, prefix: str = "") -> dict:
@@ -145,13 +149,13 @@ def choose(level: str):
         return "N3", "forced", None
     fast = fast_tests()
     if level == "N1":
-        fast = {i for i in fast if not i.startswith(SNAPSHOT_TESTS)}
+        fast = {i for i in fast if not i.startswith(FINAL_TESTS)}
         return "N1", f"forced: {len(fast)} tests under {FAST_S:g} s", sorted(fast)
     tool = ch[1] if ch else []
     mods = modules_reading(tool)
     by_tool = tests_depending_on(mods)
     by_code = testmon_selection()
-    ids = {i for i in fast | by_tool | by_code if not i.startswith(SNAPSHOT_TESTS)}
+    ids = {i for i in fast | by_tool | by_code if not i.startswith(FINAL_TESTS)}
     why = [f"{len(fast)} fast tests"]
     if by_code:
         why.append(f"{len(by_code)} affected by the code (testmon)")
@@ -344,13 +348,13 @@ def full_pass() -> int:
                                      f"import testbench as tb; tb.compute_case({c!r})"],
              _trace_env(f"case_{c}", RADAR_MAX_WORKERS=str(N3_CASE_WORKERS))) for c in cases]
     suite = [("test suite (no snapshots)", [py, "-m", "pytest", "--testmon-noselect", "-rf", "-n", str(N3_SUITE_WORKERS),
-                                            "--ignore", SNAPSHOT_TESTS],
+                                            "--ignore", SNAPSHOT_TESTS, "--ignore", REFERENCE_TESTS],
               _trace_env("suite", reset=True, RADAR_N3_REGEN="1"))]
     res.update(_run_concurrently(prog, jobs, N3_CASES_AT_ONCE, suite))
     res["impact report"] = _run_with_bar(prog, "impact report", [py, os.path.join("tests", "impact_report.py"),
                                                                  "-o", IMPACT_OUT])
     res["snapshot tests"] = _run_with_bar(prog, "snapshot tests", [py, "-m", "pytest", "--testmon-noselect", "-rf",
-                                                                   "-n", "0", SNAPSHOT_TESTS])
+                                                                   "-n", "0", SNAPSHOT_TESTS, REFERENCE_TESTS])
     if prog.tty:
         print()
     el = time.time() - prog.t0

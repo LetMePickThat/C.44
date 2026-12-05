@@ -4,7 +4,7 @@ This document is **generated** by `tools/gen_reference_cases.py`; do not edit it
 
 - Model version: **V6.53.2**; stamp of the values `e6570f738cff9650`; archived on 2026-12-05 at commit `e8048c1`
 - Generated on 2026-12-05
-- Tests: 323; cited by the design reference: 267; not cited: 56
+- Tests: 326; cited by the design reference: 270; not cited: 56
 
 ## A. Verification matrix
 
@@ -160,10 +160,11 @@ For every model of the design reference (`Documentation/design/radar_design.tex`
 | `test_subaperture_clutter_pattern_tables` | test_physics.py | Q3: the tabulated 2D pattern of a sub-aperture matches the direct sum (main lobe, sidelobes, both half planes). |
 | `test_clutter_gain_restores_the_look_pd` | test_physics.py | R1 b1: G = 1 without clutter, grows with the clutter, inf beyond what any power beats; the velocity-averaged Pd at s* G with the clutter equals the look's Pd without it. |
 | `test_requirement_brought_back_to_the_surface` | test_physics.py | Q9, R2 c2: d - guard (guard = max(surface_guard_km, resolution)), rounded UP on 5 % of the range; <= 0: no volume; one class per pointing. |
-| `test_clutter_by_blocks_is_the_same_sum` | test_physics.py | E2 (14 November 2026): the surface clutter summed by blocks of directions (memory: 19 GB in one matrix for a whole-sphere volume near the Moon) gives the same values as in one block, with and without a sub-aperture. |
+| `test_clutter_by_blocks_is_the_same_sum` | test_physics.py | E2 (14 November 2026): the surface clutter summed by blocks of directions (memory: 19 GB in one matrix for a whole-sphere volume near the Moon) gives the same values as in one block, with and without a sub-aperture; on the numpy path (the ... |
 | `test_environment_per_waveform_outputs` | test_physics.py | mission_environment: the self-protection jammer puts E_KKV_SPJ's 500 km out of the search's reach (best burn-through below it), so the sector is planned against the noise alone and flagged for a Ku burn-through search (R5 b); the Earth ... |
 | `test_surface_data_survive_a_full_sky_cache` | test_physics.py | The S surface data are kept with their sky summary even when the summary cache is cleared on insertion (a long process running every mission, as tests/update_snapshots.py). |
 | `test_environment_mission_outputs` | test_physics.py | mission_environment (test values only): Earth clutter and shadow, a self-protection jammer below the required range, stand-off jammers blinding a few positions, objects added to the confirmation, Faraday output. |
+| `test_compiled_clutter_matches_the_numpy_path` | test_physics.py | Phase 0 of the migration (user, 5 December 2026): the compiled surface clutter sums give the numpy values to 1e-10 (the order of the sums only), for the Moon and the Earth, three ranges of the visible ring, S and Ku, two RX sidelobe ... |
 
 ### Radar equation and loss budget
 
@@ -215,7 +216,7 @@ For every model of the design reference (`Documentation/design/radar_design.tex`
 | `test_single_look_pd_uses_the_exact_law` | test_physics.py | E4: the confirmation statistics use the exact detection laws; SW1 matches its closed form. |
 | `test_s2_touch_is_an_s_confirm_waveform_and_promote_is_gone` | test_physics.py | D1-D2: CONFIRM is allowed in S (the S2 touch); PROMOTE is not a role any more. |
 | `test_harmonic_cover_of_the_ku_channel` | test_physics.py | A3: the share of the Ku channel the S harmonics cover is reported (a scheduler time rule, not a frequency rule). |
-| `test_s2_gains_kept_per_touch_grid_are_exact` | test_physics.py | E2: s2_vec with the beam gains kept per touch grid equals the direct computation (bit-identical), on a cache miss and on a hit. |
+| `test_s2_gains_kept_per_touch_grid_are_exact` | test_physics.py | E2: s2_vec with the beam gains kept per touch grid equals the direct computation (bit-identical), on a cache miss and on a hit; on the numpy path (the compiled one: test_compiled_s2_statistics_match_the_numpy_path). |
 | `test_confirmation_with_a_common_part_matches_the_draws` | test_physics.py | Step 5.7, B8 pass 2: the Ku looks of a confirmation (cluster beams, attempts) share the common part of the KKV power: the success falls against independent looks, a second attempt gains less, and the analytic statistics (nodes of A) match ... |
 | `test_singer_model_is_consistent` | test_physics.py | A1: the discretised Singer model: F of a constant-acceleration model for a long time constant, Q symmetric and positive, the steady filtered covariance below the predicted one. |
 | `test_allowed_measurement_meets_the_requirement_and_shrinks_with_the_period` | test_physics.py | A7: the largest measurement error meets the predicted-angle requirement exactly; a longer period or a manoeuvring class allows less. |
@@ -236,6 +237,8 @@ For every model of the design reference (`Documentation/design/radar_design.tex`
 | `test_mc_confirmation_matches_the_analytic_success` | test_physics.py | Step 5.4 M2-4: fed with the analytic detected-SNR quantiles and independent looks (T0 = 0), the drawn KU1+7 and KU7 successes fall in the 99.9 % interval of tracking.ConfirmStats (the same Gaussian errors, averaged). |
 | `test_mc_batch_kalman_reaches_the_steady_covariance` | test_physics.py | Step 5.4 M3: the batch Kalman of the Monte-Carlo, fed each period with probability pd_update with the allowed angle measurement of a bracket, settles to the steady predicted cross-range error of trackmodel.TrackState (RMS of the drawn ... |
 | `test_start_bracket` | test_physics.py | C6: tracks start in the bracket covering the confirmation range, else in the farthest one. |
+| `test_compiled_s2_statistics_match_the_numpy_path` | test_physics.py | Phase 0 of the migration (user, 5 December 2026): the compiled Ku part of ConfirmStats.s2_vec gives the S2 success and look energies of the numpy code to 1e-12, over the margin grid, for a Swerling case and a Gamma shape, the 7-beam and a ... |
+| `test_compiled_ku_statistics_match_the_numpy_path` | test_physics.py | Phase 0 of the migration (user, 5 December 2026): the compiled ConfirmStats.ku gives the KU1+7 and KU7 success and look energies of the numpy code to 1e-12 over the margin grid (Swerling 1 and a Gamma shape, the 7-beam, superposed and ... |
 
 ### Scheduler
 

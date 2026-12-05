@@ -38,6 +38,53 @@ The exact calculation of one instant takes 56 to 540 s on 8 processes (non-regre
 Hot spots assumed, to confirm by profiling: the evaluation of the candidates of the optimiser (waveforms × frequencies ×
 lattice spacings × scan bins), the rasters of the volumes and of the sky, and the re-plannings of the allocation rule.
 
+## Phase 0: profile measured (5 December 2026)
+
+Main PC (AMD Ryzen 7 9800X3D, 8 cores / 16 threads, AVX-512, 64 GB), model V6.53.2, py-spy at 100 Hz in every process
+(`py-spy record --subprocesses`). Self time is where the CPU was when sampled: NumPy's C code is charged to the Python
+function that calls it, and the Numba kernels to their Python name.
+
+| Run | Wall time | CPU time | Where the time goes |
+| --- | --- | --- | --- |
+| A. Time profile of `MOONTEST_VELOCITY`, first 3 of its 335 instants (fast estimate + relief) | 345, 310, 283 s per instant | 29 CPU-min (≈ 1.9 cores busy) | surface clutter of the Moon 50 % (`environment.clutter_over_signal`: bilinear lookup `look` 31 %, sub-aperture and profile gains 8 %), sky noise sums 29 % (`sky._near_sum`, `_disk_sum`, **already Numba**), the relief's own plans 23 % inclusive |
+| B. Exact calculation of `MOONTEST_VELOCITY` at its `t_nav` (8 workers, resume cache off) | **11.7 min** (39–52 min measured on V6.44, 13 November) | 49 CPU-min (≈ 4.2 of 8 workers busy) | Ku confirmation and tracking budget 82 % inclusive (`tracking._ku_freq_task`): `detected_snr_quantiles` 20 %, `_interp_grid` 16 %, `pd_single` 8 %, `_tx_gain` 4 %; sky sums 17 % (Numba) |
+| C. N3 case `mission_redundancy_demo` (case cache off) | 15 min | 83 CPU-min | Ku budget 92 % inclusive: `_interp_grid` 27 %, `detected_snr_quantiles` 27 %, `pd_single` 15 %, `_tx_gain` 6 % (inside `ConfirmStats.s2_vec`, 49 %, called by the bisection of `s2_min_margins`) |
+
+Findings:
+- The time is in a few dense numerical kernels, not spread over interpreted Python: the clutter of a surface
+  (directions × ring points), the Gauss-Hermite confirmation statistics of `s2_vec` ((M, n, 12, 12) arrays, eight
+  cluster beams, one `pd_single` per beam, at every step of a bisection) and the sky sums. NumPy runs them with many
+  temporaries of the full size: memory-bound, a fused compiled kernel would run them in one pass.
+- `detected_snr_quantiles` integrates a Gamma law on 40 001 points at every call, cached by the exact value of the mean
+  SNR (256 entries), so it is recomputed for almost every margin. Its result scales exactly with the mean SNR
+  (x = snr_mean × grid, y = k × grid): computed once per fluctuation and multiplied, the same values to rounding.
+- The sky sums are already compiled: only reuse (between instants, between plans) can reduce them.
+- The exact calculation keeps about half of its 8 workers busy (sequential passes, fewer tasks than workers).
+
+Consequence for the levers: **algorithm first** (the quantile scaling, about 20 to 30 % of B and C at no cost; reuse of
+the relief plans and of the sky between instants for A), **then Numba** on the clutter and `s2_vec` kernels (fused,
+parallel, the AVX-512 of the machine used by LLVM). Rust brings nothing on these kernels that Numba does not, and the
+interpreted orchestration is small; a GPU would need FP32 to beat the CPU (FP64 at 1/64 on the RTX 4080), so a relaxed
+tolerance and a refreeze. Estimated gains (Amdahl, to confirm by measure): A ×1.8 with the clutter compiled, more with
+the reuse of the sky and relief; B ×2; C ×4 to ×5.
+
+### Phase 0: first results (5 December 2026)
+
+Done, each with the numpy path kept (switch `use_numba`) and a test of equality of the two paths:
+1. `detected_snr_quantiles` scaled from one unit curve per fluctuation: 0.39 ms → 1 µs a call, equal to 8e-15.
+2. Numba kernel of `ConfirmStats.s2_vec` (`[tool.confirmation] use_numba`): Ku pass ×20 to ×24, equal to 1.3e-15.
+3. Numba kernel of `ConfirmStats.ku()` (KU1+7 / KU7): ×10 to ×12; the KU7 failure is now averaged directly in both
+   paths (it was 1 − success, ill-conditioned: 1e-16 rounding raised to 1 / attempts gave 5e-7), equal to 2.1e-15.
+4. Numba kernel of the surface clutter `clutter_over_signal` (`[tool.environment] use_numba`): ×50 to ×140, equal to
+   2.8e-12 over 384 configurations.
+
+Measured: case C 15.1 → **7.7 min** (0 value differs from the snapshot); case A, cold caches: 345 → 315 s an instant
+only (the clutter falls to 0.6 % but the sky sums, already compiled, take 37 % and the estimate keeps 2 to 3 processes
+busy; 180 s with the on-disk profile caches warm); B not measured again. Occupancy of C (py-spy timeline, idle samples
+kept): 6.5 to 8 of 8 workers busy until the last 70 s, where 3 long Ku budgets finish alone (lever left aside by the
+user: at most 10 %). Next levers for A: reuse of the sky and of the relief plans between instants (revisits the
+decision of 30 November), parallelism of the estimate.
+
 ## Target requirements
 
 The hard requirement is the throughput during a manoeuvre: 60 exact plans per second when the ship turns at 30°/s,

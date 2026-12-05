@@ -133,7 +133,7 @@ Procedure of a step:
 |---|---|---|
 | Duration of the test suite | Solved. The gap seen on the laptop (up to 3.5 times slower on battery, precise cause not identified) came from the machine, not from the code. Since 22 October 2026 the suite runs in parallel (pytest-xdist); reference durations in §1.6. | To compare two machines, time `mission_example` sequentially (§1.6), on mains power and in performance mode. |
 | Commit hashes | 2.4 `008d583`; 2.5 `baeadcf`; 3D geometry V6.10.1 `9ea4985`; 3.0 `22114fd`; parallel tests `146cae9`; 3.1 P1 `90555d8`; wider S band `b4be91e`; 3.1 P2 `cd97216`; computing time X1-X5 `f6a526c`; 3.1 P3 `b0dbc09`; 3.1 P4 `f8fa433`; 3.1 P5 intermediate `d19829e`; then 5.2 P6 `78ba4e1`, 5.2 P7 `db1af20` (refreeze `bb2e170`), 5.3 P1 `37bcd0c`, 5.3 P2 `8565545`, 5.3 P3 `ed15e4a`, 5.3 closed `57ffac7`, 5.4 M1 `94514cb`, M2 `fd028f8`, M3 `e07619c`, chain requirement `fbac987`, returns V6.33.0 and decisions V6.34.0 with refreeze and phase 6 S1, S2, S5 `bc30175`, phase 6 S3a `6f4efce` (the rest in the progress table of `Roadmap.md`). | — |
-| Next step | **State on 29 November 2026: step 5.7 closed, RF model frozen at V6.53.2**, snapshots refrozen (`7fcd263`). Step 5.6 under way: the reference rewritten in English and completed as the model note (`0eb9ec7`), parameter traceability coded (`531bc27`, first collection of the readers at the next real N3). Local work of 14 November 2026 (step 5.7 A3a pumps derived from the flow, A3c expansion of the TRSA gap), superseded on `main` by the deferral to V2 of 19 November, kept for the second version on the branch `v2-thermal-couplings` (`74320b3`, based on `e5ebc74`, pushed), not merged. | **Resume**: finish the English rewrite of the documentation (this journal, then the roadmap, the notes and the other documents), then the remaining deliverables of 5.6 (frozen reference cases, operator manual), each framed with the user before it is written. |
+| Next step | **State on 29 November 2026: step 5.7 closed, RF model frozen at V6.53.2**, snapshots refrozen (`7fcd263`). Step 5.6 under way (state on 5 December 2026: frozen reference cases done, `63198e1`; the operator manual remains): the reference rewritten in English and completed as the model note (`0eb9ec7`), parameter traceability coded (`531bc27`, first collection of the readers at the next real N3). Local work of 14 November 2026 (step 5.7 A3a pumps derived from the flow, A3c expansion of the TRSA gap), superseded on `main` by the deferral to V2 of 19 November, kept for the second version on the branch `v2-thermal-couplings` (`74320b3`, based on `e5ebc74`, pushed), not merged. | **Resume**: finish the English rewrite of the documentation (this journal, then the roadmap, the notes and the other documents), then the remaining deliverables of 5.6 (frozen reference cases, operator manual), each framed with the user before it is written. |
 | Local backups of the history rewrite | On the laptop only: branch `backup-before-rewrite` and `refs/original/`, kept at the user's request; a `git stash` of local cache files (27 October 2026). | Delete them when the user says so; nothing to do on another machine. |
 | Files rewritten by the laptop | `core/structure_cache.npz` (and sometimes `core/cost_table.json`) are rewritten by the calculations of the laptop; a refreeze there also rewrites `tests/snapshots/model.json` with noise in the last digit. | On the laptop: do not commit them, restore `model.json` if the "model" case has not changed. On the main PC, point 4 of the procedure applies (commit the caches when they change). |
 | Documentation of step 2.4 | Part of the updates of this document (header, modules, count of entries, CFAR and coherence lines) had not been applied in commit `008d583`; caught up with step 2.5. | Check at every step that each replacement in the documentation was actually applied. |
@@ -2582,3 +2582,26 @@ waveforms the relief needs); a relief plan cache with the same 1° tolerance, li
 or third the time on this fast-moving lunar scenario (about 12 to 20 hours), more on a slow one; sharing one plan
 computation between the estimate and the relief, a tolerance proper to the profile, and fewer instants would add to
 it. **Decision of the user (30 November 2026): no change for now**; the measurement is recorded.
+
+### Step 5.6, frozen reference cases (5 December 2026, tool and documentation only, model unchanged)
+
+**Framing validated by the user** ("A+B, full, nothing of C"): A, a verification matrix that links every model of
+`radar_design` to the tests that verify it; B, an archive of the outputs of every case of the test bench at the frozen
+version, never refrozen; C (comparison with external references) left out. A gap to the archive is **reported, not
+failed** (choice of the user): a later version of the model may differ, the gap stays traced.
+
+**Implementation** (commit `63198e1`):
+- `tests/freeze_reference.py` copies the snapshots of V6.53.2 (N3 of 5 December 2026: 0 value differs) into
+  `tests/reference/V6.53.2/` with a `MANIFEST.json` (version, stamp of the values `e6570f738cff9650`, commit, date,
+  tolerance); it refuses an existing archive and a version other than the model's.
+- `tests/test_reference.py` compares every case with its reference at a relative 1e-9 and writes a `ReferenceGap`
+  warning and `tests/.reference_diff_last.md` (values that differ, key figures that changed).
+- `tools/gen_reference_cases.py` generates `Documentation/Reference_cases.md`: part A, the matrix, drawn from the
+  test citations of the "Validity, limitations and verification" subsections of the design note (no separate
+  register), each test with the first sentence of its docstring; part B, one sheet per case (what it exercises, verdict,
+  limiting resource with and without margin reuse, key figures). The N3 regenerates it at its end.
+- The design note now cites every test of the radar model: 267 of 323 (the tests of mission settings, array errors,
+  frames, interface and infrastructure were added, with paragraphs where a section had none); the 56 others are the
+  scenario simulator, outside the model. The 52 tests that had no docstring received one, written from their body and
+  parameters. **Test values, not radar performance.**
+

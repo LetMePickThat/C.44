@@ -48,6 +48,11 @@ from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 
+try:                                   # optional (requirements.txt): compiled S2 statistics (s2_vec)
+    import numba as _nb
+except ImportError:                    # pragma: no cover - numpy path, same result to rounding
+    _nb = None
+
 from . import detection
 from . import environment as env
 from . import isolation as iso
@@ -135,6 +140,7 @@ KU_DUTY_MAX = BAND.duty_max                          # Ku TRM duty ceiling
 N_SNR_Q = P.get(_T + "n_snr_quantiles")              # quantiles of the detected-echo SNR
 GH_NODES, GH_WEIGHTS = np.polynomial.hermite_e.hermegauss(P.get(_T + "gh_nodes"))
 GH_WEIGHTS = GH_WEIGHTS / GH_WEIGHTS.sum()
+USE_NUMBA: bool = bool(P.get(_T + "use_numba")) and _nb is not None   # compiled s2_vec (5 December 2026)
 _TX_LOSS_DB_PER_HPBW2 = 10.0 * math.log10(math.e) * 4.0 * math.log(2.0)   # 12.04 dB at 1 HPBW (radar_model.grid_loss_db)
 _CLUSTER_XY = np.array([(0.0, 0.0)] + [(rm.BEAM_SPACING_HPBW * math.cos(math.radians(60 * j)),
                                         rm.BEAM_SPACING_HPBW * math.sin(math.radians(60 * j))) for j in range(6)])
@@ -224,23 +230,144 @@ def _interp_grid(curve: np.ndarray, x_db: np.ndarray) -> np.ndarray:
     return curve.take(i) * (1.0 - fr) + curve.take(i + 1) * fr
 
 
+def _s2_ku_kernel(g1_db, g7_db, snr_db, wn, curves, w, a, looks, g0, gs):
+    """Ku part of s2_vec, one pass per (quantile, margin pair) cell, no temporaries (phase 0 of the migration, user 5
+    December 2026). g1_db (M, n, G, G): centre-look TX gain in dB; g7_db (B, M, n, G, G): the cluster beams with their
+    EIRP; snr_db (K, n): Ku SNR at each node of the common part; wn (K,) their weights; curves (K, L): single-look Pd
+    on the SNR grid (g0 + gs i dB) of each node's law; w (G, G): Gauss-Hermite weights; a: attempts; looks: Ku looks
+    of one cluster. Returns (s17, l17), each (M, n)."""
+    m_, n_, g_, _ = g1_db.shape
+    nb, nk, nl = g7_db.shape[0], len(wn), curves.shape[1]
+    s17 = np.zeros((m_, n_))
+    l17 = np.zeros((m_, n_))
+    for c in _prange(m_ * n_):
+        i, j = c // n_, c % n_
+        acc_s = 0.0
+        acc_l = 0.0
+        for kk in range(nk):
+            sd = snr_db[kk, j]
+            cv = curves[kk]
+            s = 0.0
+            ell = 0.0
+            for u in range(g_):
+                for v in range(g_):
+                    p1 = _pd_at(cv, g1_db[i, j, u, v] + sd, g0, gs, nl)
+                    miss = 1.0
+                    for b in range(nb):
+                        miss *= 1.0 - _pd_at(cv, g7_db[b, i, j, u, v] + sd, g0, gs, nl)
+                    q = 1.0 - (p1 + (1.0 - p1) * (1.0 - miss))
+                    qa = 1.0
+                    sumq = 0.0
+                    for _k in range(a):
+                        sumq += qa
+                        qa *= q
+                    s += w[u, v] * (1.0 - qa)
+                    ell += w[u, v] * (1.0 + (1.0 - p1) * looks) * sumq
+            acc_s += wn[kk] * s
+            acc_l += wn[kk] * ell
+        s17[i, j] = acc_s
+        l17[i, j] = acc_l
+    return s17, l17
+
+
+def _ku_kernel(sig, bias, gh, w, snr_db, curve, beams, eirp_db, shifts, looks, c_db, g0, gs):
+    """_ku_after_s for one centre-look SNR, averaged over the errors and over the quantiles (ConfirmStats.ku), in one
+    pass (phase 0 of the migration, user 5 December 2026). sig (M,): Ku angle error per quantile; bias: per axis; gh,
+    w (G,), (G, G): Gauss-Hermite nodes and weights; snr_db: the centre-look SNR; curve (L,): single-look Pd on the SNR
+    grid (g0 + gs i dB); beams (B, 4): cx, cy, ku, kv of the cluster; eirp_db: EIRP of a cluster beam; shifts (A, 2):
+    the cluster shift of each attempt; looks: Ku looks of one cluster; c_db: TX loss in dB per squared beamwidth.
+    Returns (success KU1+7, Ku look energies KU1+7, success KU7, failure KU7)."""
+    m_, g_, nb, na, nl = len(sig), len(gh), beams.shape[0], shifts.shape[0], len(curve)
+    r17 = np.zeros(m_)
+    rl = np.zeros(m_)
+    r7 = np.zeros(m_)
+    f7 = np.zeros(m_)
+    for i in _prange(m_):
+        s17 = 0.0
+        sl = 0.0
+        s7 = 0.0
+        sf7 = 0.0
+        for u in range(g_):
+            ex = bias + sig[i] * gh[u]
+            for v in range(g_):
+                ey = bias + sig[i] * gh[v]
+                p1 = _pd_at(curve, -c_db * (ex * ex + ey * ey) + snr_db, g0, gs, nl)
+                fail17 = 1.0
+                fail7 = 1.0
+                l17 = 0.0
+                for a_ in range(na):
+                    exs = ex - shifts[a_, 0]
+                    eys = ey - shifts[a_, 1]
+                    miss = 1.0
+                    for b in range(nb):
+                        dx = (exs - beams[b, 0]) / beams[b, 2]
+                        dy = (eys - beams[b, 1]) / beams[b, 3]
+                        miss *= 1.0 - _pd_at(curve, -c_db * (dx * dx + dy * dy) + eirp_db + snr_db, g0, gs, nl)
+                    p7 = 1.0 - miss
+                    p17 = p1 + (1.0 - p1) * p7
+                    l17 += fail17 * (1.0 + (1.0 - p1) * looks)
+                    fail17 *= 1.0 - p17
+                    fail7 *= 1.0 - p7
+                s17 += w[u, v] * (1.0 - fail17)
+                sl += w[u, v] * l17
+                s7 += w[u, v] * (1.0 - fail7)
+                sf7 += w[u, v] * fail7
+        r17[i] = s17
+        rl[i] = sl
+        r7[i] = s7
+        f7[i] = sf7
+    return r17.mean(), rl.mean(), r7.mean(), f7.mean()
+
+
+def _pd_at(curve, x_db, g0, gs, nl):
+    """_interp_grid for one value (linear on the regular grid, flat beyond its ends)."""
+    x = (x_db - g0) / gs
+    if not x > 0.0:                      # (also -inf and NaN, as np.clip then astype)
+        x = 0.0
+    elif x > nl - 1.0:
+        x = nl - 1.0
+    i = min(int(x), nl - 2)
+    fr = x - i
+    return curve[i] * (1.0 - fr) + curve[i + 1] * fr
+
+
+if USE_NUMBA:
+    _prange = _nb.prange
+    _pd_at = _nb.njit(cache=True, inline="always")(_pd_at)
+    _s2_ku_kernel = _nb.njit(cache=True, parallel=True)(_s2_ku_kernel)
+    _ku_kernel = _nb.njit(cache=True)(_ku_kernel)           # small (M x G x G): no thread pool
+else:
+    _prange = range
+
+
 def _snr_ref(fluct) -> float:
     """Mean SNR (linear) of a look designed for Pd = DETECT_PD (single sample)."""
     return rm.db_to_lin(detection.snr_req_db(1, fluct, rm.DETECT_PFA, rm.DETECT_PD))
 
 
-@functools.lru_cache(maxsize=256)
 def detected_snr_quantiles(snr_mean: float, fluct) -> np.ndarray:
     """SNR of the echoes that crossed the threshold, at mean SNR snr_mean (N_SNR_Q equal-probability quantiles): the
     power is Gamma(k) with mean snr_mean (k = the look's shape; steady: one value), conditioned on detection by taking
-    the strongest DETECT_PD of the law."""
+    the strongest DETECT_PD of the law. The law scales with its mean (x = snr_mean x the grid, y = k x the grid): the
+    quantiles at a mean of 1, computed once per fluctuation, times snr_mean (the same values to rounding; phase 0 of
+    the migration, 5 December 2026: the 40 001-point integration was redone for almost every margin, 20 to 27 % of an
+    exact calculation)."""
     k = detection.shape_of(fluct, 1)
     if math.isinf(k) or k > 1e4:
         return np.full(N_SNR_Q, snr_mean)
-    x = snr_mean * np.linspace(0.0, 40.0, 40001)
-    y = k * x / snr_mean
+    out = snr_mean * _detected_snr_unit(fluct)
+    out.setflags(write=False)
+    return out
+
+
+@functools.lru_cache(maxsize=64)
+def _detected_snr_unit(fluct) -> np.ndarray:
+    """detected_snr_quantiles at a mean SNR of 1 (Gamma shape k of the fluctuation, finite)."""
+    k = detection.shape_of(fluct, 1)
+    x = np.linspace(0.0, 40.0, 40001)
+    y = k * x
     with np.errstate(divide="ignore", invalid="ignore"):
-        dens = np.power(y, k - 1.0) * np.exp(-y - math.lgamma(k))   # density of y = k x / snr_mean (0^0 = 1)
+        dens = np.power(y, k - 1.0) * np.exp(-y - math.lgamma(k))   # density of y = k x (0^0 = 1)
     dens = np.where(np.isfinite(dens), dens, 0.0)             # y = 0 with k < 1: integrable, left out
     seg = 0.5 * (dens[1:] + dens[:-1]) * np.diff(y)           # trapezoids
     surv = np.concatenate([np.cumsum(seg[::-1])[::-1], [0.0]])   # P(Y > y_i)
@@ -411,10 +538,11 @@ def common_nodes(fluct, beta: float, k_a: float) -> Tuple[Tuple[float, object, f
 
 
 def _ku_after_s(sigma_ku, bias_ku: float, snr_ku, fluct, cl: ClusterTx,
-                attempts: int = 1) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+                attempts: int = 1) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """KU1+7 and KU7 statistics for angle errors of standard deviation sigma_ku per axis (Ku beamwidths, array over
     the leading axes) plus a bias per axis. snr_ku: centre-look SNR (array over margins, last axis).
-    Returns (success KU1+7, Ku look energies KU1+7, success KU7), each averaged over the Gaussian errors.
+    Returns (success KU1+7, Ku look energies KU1+7, success KU7, failure KU7), each averaged over the Gaussian errors
+    (the failure averaged directly: 1 - success is rounding noise when the success is ~1, 5 December 2026).
     attempts (K3, return on 3.2 from step 5.4): a failed confirmation is tried again on other Ku frequencies (new
     target powers) with the SAME angle error (the same S detection): failure (1 - p(e))^attempts at each error node;
     the looks of the later attempts are paid only when the earlier ones fail."""
@@ -432,7 +560,7 @@ def _ku_after_s(sigma_ku, bias_ku: float, snr_ku, fluct, cl: ClusterTx,
         fail17 = fail17 * (1.0 - p17)
         fail7 = fail7 * (1.0 - p7)
     avg = lambda a_: np.tensordot(w, a_, axes=([0, 1], [-3, -2]))         # noqa: E731
-    return avg(1.0 - fail17), avg(l17), avg(1.0 - fail7)
+    return avg(1.0 - fail17), avg(l17), avg(1.0 - fail7), avg(fail7)
 
 
 class ConfirmStats:
@@ -461,6 +589,8 @@ class ConfirmStats:
         self.snr_ku = _snr_ref(fl_ku)                                          # Ku centre-look SNR at 0 dB margin
         self.touch_snr0 = self.snr_s * rm.db_to_lin(rm.grid_loss_db(spacing_hpbw) + rm.grid_rx_loss_db())
         self._memo: Dict[tuple, Tuple[float, float]] = {}
+        self._beams = np.array(self.cl.beams, dtype=float).reshape(-1, 4)       # compiled ku(): cx, cy, ku, kv
+        self._shifts = np.array([attempt_shift(a, rm.BEAM_SPACING_HPBW) for a in range(self.attempts)], dtype=float)
 
     def ku(self, mode: str, m_db: float) -> Tuple[float, float]:
         """(success, Ku look energies per target) of KU1+7 or KU7 at margin m_db."""
@@ -468,10 +598,18 @@ class ConfirmStats:
         if key not in self._memo:
             r17 = l17_ = r7 = l7 = 0.0
             for m, fl, wn in self.nodes_ku:               # B8 pass 2: nodes of the common part (one without)
-                s17, l17, s7 = (a.mean(axis=0) for a in _ku_after_s(self.sig_ku, self.bias_ku,
-                                                                  np.array([self.snr_ku * rm.db_to_lin(m_db) * m]),
-                                                                  fl, self.cl, self.attempts))
-                f7 = 1.0 - float(s7[0])                   # looks: the attempts paid while the earlier fail
+                if USE_NUMBA:                             # compiled (5 December 2026), same formulas
+                    snr = self.snr_ku * rm.db_to_lin(m_db) * m
+                    s17, l17, s7, f7a = (np.array([x]) for x in _ku_kernel(
+                        np.asarray(self.sig_ku, dtype=float), float(self.bias_ku), GH_NODES,
+                        GH_WEIGHTS[:, None] * GH_WEIGHTS[None, :], 10.0 * math.log10(max(snr, 1e-30)),
+                        detection.pd_curve(1, fl, rm.DETECT_PFA), self._beams, 10.0 * math.log10(self.cl.eirp),
+                        self._shifts, float(self.cl.looks), _TX_LOSS_DB_PER_HPBW2, _G0, _GS))
+                else:
+                    s17, l17, s7, f7a = (a.mean(axis=0) for a in _ku_after_s(self.sig_ku, self.bias_ku,
+                                                                      np.array([self.snr_ku * rm.db_to_lin(m_db) * m]),
+                                                                      fl, self.cl, self.attempts))
+                f7 = float(f7a[0])                        # failure averaged directly (1 - s7: noise near 1)                   # looks: the attempts paid while the earlier fail
                 f7_1 = f7 ** (1.0 / self.attempts) if self.attempts > 1 else f7
                 r17, l17_, r7 = r17 + wn * float(s17[0]), l17_ + wn * float(l17[0]), r7 + wn * float(s7[0])
                 l7 = l7 + wn * float(self.cl.looks) * sum(f7_1 ** k for k in range(self.attempts))
@@ -506,6 +644,16 @@ class ConfirmStats:
         snr0 = (self.snr_ku * 10.0 ** (mk_db / 10.0))[None, :, None, None]                   # paired with mt
         w = GH_WEIGHTS[:, None] * GH_WEIGHTS[None, :]
         a = self.attempts                                     # K3: the Ku part tried again, same combined estimate
+        if USE_NUMBA:                                         # compiled Ku part (5 December 2026), same formulas
+            dbs = self._memo.get(("touch_db", key))
+            if dbs is None:
+                with np.errstate(divide="ignore"):
+                    dbs = self._memo[("touch_db", key)] = (10.0 * np.log10(g1), 10.0 * np.log10(np.stack(g7)))
+            snr_db = np.array([10.0 * np.log10(np.maximum(snr0[0, :, 0, 0] * m, 1e-30)) for m, _, _ in self.nodes_ku])
+            curves = np.array([detection.pd_curve(1, fl, rm.DETECT_PFA) for _, fl, _ in self.nodes_ku])
+            wn = np.array([float(x) for _, _, x in self.nodes_ku])
+            s17, l17 = _s2_ku_kernel(dbs[0], dbs[1], snr_db, wn, curves, w, a, float(self.cl.looks), _G0, _GS)
+            return (pt * s17).mean(axis=0), (pt * l17).mean(axis=0)
         s17 = l17 = 0.0
         for m, fl, wn in self.nodes_ku:                       # B8 pass 2: nodes of the common part (one without)
             snr = snr0 * m
