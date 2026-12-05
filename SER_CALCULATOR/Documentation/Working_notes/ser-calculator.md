@@ -973,3 +973,9 @@ untracked Documentation/Working_notes/FR_post_run.out (stdout of post_run, not t
 - Images (user, 5 Dec 2026): one scale per object for every band, view and stage (polar cuts: one radius scale;
   bubbles: fixed framing, view.png_frame_margin 0.15, render 1300 x 1000), titles without the stage name. Pushed a4a8ea4.
 - Name of the method (user, 5 Dec 2026): PO-SBR-FW (Physical Optics + Shooting and Bouncing Rays + Fringe Wave). README.
+- F-117A run started by the user then cancelled (5 Dec 2026, 12:48): its S0 files restored from git, its entry in
+  out/_common/stage_times.json put back (the FR_B times kept).
+- VERSION 1.0.0 (user, 5 Dec 2026): the version of the first truth calculations of the global radar model. Compute code
+  unchanged since 0.8.0 (last change 6bb203c, 4 Dec 00:07, before the FR run): FR and FR_B carried over to 1.0.0
+  without recomputing (user's choice), tools/restamp.py (refuses a file whose stamp differs other than by the version;
+  adds the key `restamp`). Their .md reports keep "0.8.0" (true: computed then). F-117A, US, US_B, CYL_*: 0.7.0, stale.

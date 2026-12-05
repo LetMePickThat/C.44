@@ -7,6 +7,11 @@ GHz in `../app/radar_system.toml`) and will read its frequency in the tables. It
 (`[targets.*]`) stay the designer's approximate models (user, 1 December 2026). Their integration into the simulation
 comes later, probably as a simplified el / az table of the useful RCS values.
 
+**Version 1.0.0** (5 Dec 2026, user): the version of the first truth calculations of the global radar model. The
+compute code is that of 0.8.0 (unchanged since 4 Dec 2026 00:07); the FR and FR_B results, computed with 0.8.0, were
+carried over to 1.0.0 without recomputing (`tools/restamp.py`, key `restamp` in their files). The other models
+(F-117A, US, US_B, validation cylinders) still carry 0.7.0 results: stale, to be recomputed with 1.0.0.
+
 Name of the method: **PO-SBR-FW** (Physical Optics + Shooting and Bouncing Rays + Fringe Wave; user, 5 Dec 2026):
 physical optics at the first bounce (S1), shooting and bouncing rays with physical optics at every hit up to 3
 bounces (S2), fringe-wave edge correction (Keller minus PO) and double diffraction (S3), surface materials weighting
@@ -88,6 +93,7 @@ perspective, `view.window_projection`), **X** export the view as a PNG.
 | Bounces + edges (S3) | `s3_edges.py` | edge diffraction (Keller minus PO) and edge-to-edge double diffraction; **the truth tables** `out/<NAME>/S3/<NAME>_S3.npz` |
 | -- | `s1_view.py`, `s1_cuts.py`, `s1_maps.py` | RCS bubbles (3D), polar cuts, az / el maps |
 | -- | `tools/bench_sbr.py` | speed bench of the S2 GPU engine on a fixed sample of directions, several models and both bands (time per direction, per-frequency and bounce shares, rays missed; `--compare TAG`: gap with an earlier kernel) |
+| -- | `tools/restamp.py` | carries the results of models over to a new tool version without recomputing, when the compute code did not change (`python tools/restamp.py OLD_VERSION MODEL ...`; refuses a file whose stamp differs other than by the version) |
 | -- | `render_all.py` | every image of one model (maps, cuts, bubbles of the stages given) in one process, without any window (bubbles rendered off screen): one step of `run_all.py` |
 | -- | `s1_checks.py`, `s2_checks.py`, `s3_checks.py`, `materials_checks.py` | engine checks: closed forms (plate, sphere, cylinder, dihedral, trihedral), method of moments (Bempp-cl), materials (plates against the closed form of the layered surface, material and ray-tree kernels against the perfect-conductor kernel, sheet over metal, energy) |
 | -- | `validation_cylinder.py` | the cylinder of the MathWorks `rcscylinder` example in its figure layout, against a PO closed form (`--icons`: a copy with the cylinder at its orientation under each tick) |
