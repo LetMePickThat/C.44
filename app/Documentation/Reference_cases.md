@@ -3,7 +3,7 @@
 This document is **generated** by `tools/gen_reference_cases.py`; do not edit it by hand. It holds the reference cases of step 5.6: the verification matrix of the model (part A) and the reference missions of the frozen model (part B). The values of part B come from the test missions: **they are test values, not the performance of the radar**.
 
 - Model version: **V6.53.2**; stamp of the values `e6570f738cff9650`; archived on 2026-12-05 at commit `e8048c1`
-- Generated on 2026-12-05
+- Generated on 2026-12-06
 - Tests: 326; cited by the design reference: 270; not cited: 56
 
 ## A. Verification matrix
