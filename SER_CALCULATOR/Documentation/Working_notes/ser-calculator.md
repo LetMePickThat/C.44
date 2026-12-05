@@ -963,3 +963,13 @@ untracked Documentation/Working_notes/FR_post_run.out (stdout of post_run, not t
 - User decision (5 Dec 2026, later): ALL the ways to tighten the margins (A-H, way B included) ABANDONED, ~2 dB error
   accepted; point 4 of the review closed on that ground; remesh trials not run; copy tool for the FR_B materials not
   wanted for now. README Planned work updated. Review: only the GUI checks left (done 4 Dec 2026 per the user).
+- FR_B full run by the user (5 Dec 2026, S0-S3, 4 bands, 3.7 h). FR vs FR_B direction by direction (scratch script,
+  not in the repo): FR stage identical (319 594 triangles, 1.4 um); booster z -1.55..-0.48 m, r 0.177 m, 1.59 m2 (RAM
+  1.26 m2), its front 7 cm inside the FR skirt (closest vertex 2.9 mm, intersections not checked). Band-mean HH / VV,
+  whole sphere +1.2 / +0.8 / +0.5 / +0.8 dB (S / C / X / Ku); broadside +1.3 to +2.8 dB (booster cylinder flash);
+  nose identical to 0.1 dB. Numerical noise (nose cone 0-5 deg, booster unseen, ray grid shifted with the new
+  centre): band means reproduce to +-0.3-0.6 dB (5-95 %), one frequency +-1.2-1.6 dB. HV still the weak point; RAM
+  model weighs more on FR_B (2.39 m2 vs 1.13). Note: in the S3 npz S_<band> is already S2 + edges (Se not to be added).
+- Images (user, 5 Dec 2026): one scale per object for every band, view and stage (polar cuts: one radius scale;
+  bubbles: fixed framing, view.png_frame_margin 0.15, render 1300 x 1000), titles without the stage name. Pushed a4a8ea4.
+- Name of the method (user, 5 Dec 2026): PO-SBR-FW (Physical Optics + Shooting and Bouncing Rays + Fringe Wave). README.

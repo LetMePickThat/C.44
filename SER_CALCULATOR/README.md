@@ -7,6 +7,11 @@ GHz in `../app/radar_system.toml`) and will read its frequency in the tables. It
 (`[targets.*]`) stay the designer's approximate models (user, 1 December 2026). Their integration into the simulation
 comes later, probably as a simplified el / az table of the useful RCS values.
 
+Name of the method: **PO-SBR-FW** (Physical Optics + Shooting and Bouncing Rays + Fringe Wave; user, 5 Dec 2026):
+physical optics at the first bounce (S1), shooting and bouncing rays with physical optics at every hit up to 3
+bounces (S2), fringe-wave edge correction (Keller minus PO) and double diffraction (S3), surface materials weighting
+each term.
+
 Reference of the calculation model (equations, design choices, validation, limits):
 `Documentation/design/ser_model.tex` and its PDF (pdflatex, three passes).
 
