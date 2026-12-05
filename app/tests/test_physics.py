@@ -56,6 +56,7 @@ def _replace_value(text: str, section: str, line_start: str, old: str, new: str)
 
 # ----------------------------------------------------------------------------- model self-test
 def test_model_selftest_passes():
+    """The self-test of core/radar_model.py (its own closed-form checks) passes in the process."""
     out = io.StringIO()
     with contextlib.redirect_stdout(out):
         rc = rm.selftest()
@@ -63,6 +64,7 @@ def test_model_selftest_passes():
 
 
 def test_model_cli_selftest():
+    """The same self-test from the command line (radar_model.py --selftest) ends with ALL TESTS PASSED."""
     res = subprocess.run([PYTHON, os.path.join("core", "radar_model.py"), "--selftest"], cwd=tb.ROOT,
                          capture_output=True, text=True, timeout=300)
     assert res.returncode == 0 and "ALL TESTS PASSED" in res.stdout, res.stdout + res.stderr
@@ -72,6 +74,8 @@ def test_model_cli_selftest():
 @pytest.mark.parametrize("wf,f,th", [(rm.WF_LRS, 2.8, 0.0), (rm.WF_LRS, 2.75, 60.0), (tb.KU_TRACK, 14.0, 30.0),
                                      (tb.KU_CONFIRM, 13.8, 0.0)])
 def test_range_scales_as_rcs_quarter_power(wf, f, th):
+    """Radar equation: 81 times the RCS gives 3 times the range (R ~ sigma^1/4), to 1e-12, for the S search and Ku
+    track and confirmation waveforms."""
     r1 = rm.solve(wf, f, th, rm.Target("a", 1.0, 1, 5000.0)).range_km
     r2 = rm.solve(wf, f, th, rm.Target("b", 81.0, 1, 5000.0)).range_km
     assert r2 / r1 == pytest.approx(3.0, rel=1e-12)
@@ -95,17 +99,20 @@ def test_range_independent_of_face_electrical_power():
 
 
 def test_range_decreases_with_scan_angle():
+    """The long-range search range of the ST class falls strictly with the scan angle, 0 to 75 deg by 5 deg."""
     r = [rm.solve(rm.WF_LRS, 2.8, th, rm.TARGETS["ST"]).range_km for th in range(0, 76, 5)]
     assert all(b < a for a, b in zip(r, r[1:]))
 
 
 def test_total_losses_are_the_sum_of_the_terms():
+    """The total loss of solve() is the sum of its terms in dB, and every loss of the band appears among them."""
     r = rm.solve(rm.WF_LRS, 2.8, 40.0, rm.TARGETS["KKV"])
     assert r.l_tot_db == pytest.approx(sum(r.losses.values()), rel=1e-12)
     assert set(rm.BAND_S.losses_db) <= set(r.losses)
 
 
 def test_coherent_requirement_independent_of_pulse_count():
+    """With coherent integration the SNR required of the integrated signal does not depend on the pulse count."""
     assert rm.detect_snr_req_db("COHERENT", 1, 1) == rm.detect_snr_req_db("COHERENT", 256, 1)
 
 
@@ -127,6 +134,8 @@ def test_edge_law_from_the_band_entries():
 
 
 def test_signal_must_fit_in_the_usable_band():
+    """A signal fits only inside the usable band (to 1 MHz at the edge); solve() refuses a signal that leaves it; no
+    edge loss at mid-band."""
     s = rm.BAND_S
     assert s.fits(s.usable_lo_ghz + 0.005, 10.0) and not s.fits(s.usable_lo_ghz + 0.004, 10.0)
     assert s.fits(0.5 * (s.usable_lo_ghz + s.usable_hi_ghz), s.bi_max_mhz)
@@ -168,6 +177,8 @@ def test_band_can_be_redefined_in_the_file(tmp_path):
 
 
 def test_nothing_playable_outside_the_bands_or_beyond_scan_limit():
+    """No waveform is playable outside the bands or beyond the scan limit; the edge loss is at least 100 dB just
+    outside a usable band."""
     assert rm.playable(5.0, 0.0) == [] and rm.playable(2.8, rm.BAND_S.scan_limit_deg(2.8) + 0.1) == []
     for band in rm.BANDS.values():
         assert band.edge_loss_db(band.usable_lo_ghz - 1e-6) >= 100.0
@@ -189,6 +200,8 @@ def test_aperture_derived_from_trsa_build_up():
 
 # ----------------------------------------------------------------------------- radiation pattern (step 1.1)
 def test_special_functions_of_the_taylor_law():
+    """Bessel functions coded for the Taylor law: J0(0) = 1, J1(2) and the first three zeros of J1 against the
+    tabulated values."""
     assert float(antenna.bessel_j(0, 0.0)) == pytest.approx(1.0, abs=1e-14)
     assert antenna.j1_zeros(3) == pytest.approx([3.831705970, 7.015586670, 10.173468135], abs=1e-8)
     assert float(antenna.bessel_j(1, 2.0)) == pytest.approx(0.576724808, abs=1e-9)
@@ -349,6 +362,7 @@ def test_grating_lobe_term_explains_the_70_deg_limit():
 
 
 def test_solve_applies_the_mismatch_on_tx_and_rx():
+    """The scan mismatch loss of solve() is twice the one-pass active mismatch (transmit and receive), in S and Ku."""
     for f, th in ((2.8, 0.0), (2.85, 75.0), (14.0, 60.0)):
         wf = rm.WF_LRS if f < 3 else tb.KU_TRACK
         r = rm.solve(wf, f, th, rm.TARGETS["KKV"])
@@ -413,6 +427,8 @@ def test_sector_alerts_of_step_1_2(runs):
 
 
 def test_s_trm_block_must_divide_the_ku_block(tmp_path):
+    """A parameter file whose S TRM block does not divide the Ku block of a TRSA is refused at import ('must
+    divide')."""
     text = _replace_value(_default_toml(), "aperture", "s_trm_per_trsa_side ", "5", "4")
     path = tmp_path / "radar_system.toml"
     path.write_text(text, encoding="utf-8")
@@ -490,6 +506,8 @@ def test_blind_range_eclipsing_and_unambiguous_pri():
 
 
 def test_sector_range_min_and_resolution_flags():
+    """The shortest range of interest (given, else a fraction of the range) bounds the pulse length; a value above
+    the range is refused; a range resolution out of reach is flagged, a reachable one is not."""
     sec = dict(md.new_sector([]), range_km=2000.0, range_min_km=40.0)
     default = {k: v for k, v in sec.items() if k != "range_min_km"}
     assert mo.range_min_km(sec) == 40.0 and mo.range_min_km(default) == pytest.approx(mo.RANGE_MIN_FRAC * 2000.0)
@@ -665,6 +683,7 @@ def test_polarisation_glrt_replaces_the_placeholder():
 
 
 def test_solve_scales_with_the_system_temperature():
+    """Sixteen times the system temperature halves the range (R ~ T^-1/4); the default is the band's T_sys."""
     r0 = rm.solve(rm.WF_LRS, 2.8, 0.0, rm.TARGETS["ST"])
     r1 = rm.solve(rm.WF_LRS, 2.8, 0.0, rm.TARGETS["ST"], t_sys_k=16 * rm.BAND_S.t_sys_k)
     assert r0.t_sys_k == rm.BAND_S.t_sys_k and r1.range_km / r0.range_km == pytest.approx(0.5, rel=1e-12)
@@ -707,6 +726,8 @@ def test_sun_in_the_beam_matches_the_hand_calculation():
 
 
 def test_galactic_rise_profile_and_worst_case():
+    """Galactic noise: the rise at the centre and none at the pole of a given galactic frame; without a frame the
+    worst case everywhere, scaled as f^-index."""
     from core import sky
     d = sky.unit(np.array([180.0, 0.0]), np.array([30.0, 60.0]))      # galactic centre, galactic pole
     s = sky.parse({"galactic": {"pole_phi_deg": 0.0, "pole_eps_deg": 60.0, "centre_phi_deg": 180.0, "centre_eps_deg": 30.0}})
@@ -739,6 +760,8 @@ def test_sky_sector_budget_blinds_and_takes_the_quantile(runs):
 
 
 def test_invalid_sky_is_refused():
+    """An unknown body type, an elevation out of [-90, 90] and a galactic frame whose pole and centre are not 90 deg
+    apart are refused, by the validation and by the run."""
     bad = {"bodies": [{"id": "X", "type": "comet", "phi_deg": 0.0, "eps_deg": 0.0, "angular_radius_deg": 1.0},
                       {"id": "Y", "type": "sun", "phi_deg": 0.0, "eps_deg": 95.0, "angular_radius_deg": 0.3}],
            "galactic": {"pole_phi_deg": 0.0, "pole_eps_deg": 90.0, "centre_phi_deg": 0.0, "centre_eps_deg": 45.0}}
@@ -776,6 +799,8 @@ def test_tx_chain_from_its_components():
 
 
 def test_fingerprint_follows_system_values_only(tmp_path):
+    """The fingerprint of the parameter file changes with a system value and not with a setting of the tool (the
+    raster resolution)."""
     base = params.fingerprint(params.P)
     p1 = tmp_path / "a.toml"
     p1.write_text(_replace_value(_default_toml(), "band.S.rx", "lna_nf_db ", "0.75", "0.8"), encoding="utf-8")
@@ -787,11 +812,13 @@ def test_fingerprint_follows_system_values_only(tmp_path):
 
 # ----------------------------------------------------------------------------- beam grid / geometry
 def test_positions_times_cell_area_is_sector_area():
+    """Search positions x beam cell area = sector area, in (u, v), at 2.7, 2.8 and 2.9 GHz."""
     for f in (2.7, 2.8, 2.9):
         assert rm.n_search_positions(f) * rm.beam_cell_area_uv(f) == pytest.approx(rm.sector_area_uv(), rel=1e-12)
 
 
 def test_eps_window_only_removes_positions():
+    """An elevation window can only remove search positions; the full window gives the full count."""
     full = rm.n_search_positions(2.8)
     assert rm.n_search_positions(2.8, -20.0, 90.0) < full and rm.n_search_positions(2.8, -90.0, 30.0) < full
     assert rm.n_search_positions(2.8, -90.0, 90.0) == full
@@ -826,6 +853,7 @@ def test_face_sector_radius_follows_band_scan_limits(tmp_path):
 
 
 def test_faces_partition_the_scanned_sphere():
+    """Every face owns part of the raster and no owned direction lies beyond the face sector radius."""
     sph = mo.Sphere(res_deg=1.0)
     owned = sph.owner >= 0
     assert set(sph.owner[owned].tolist()) == set(range(len(mo.FACE_PHI)))
@@ -894,6 +922,8 @@ def test_pae_law_per_band():
 
 
 def test_duty_ceiling_on_trains_only():
+    """The duty ceiling (0.65 in both bands) refuses a pulse train above it, not a single pulse; every candidate
+    train of the optimiser respects it."""
     assert rm.BAND_S.duty_max == rm.BAND_KU.duty_max == 0.65
     rm.Waveform("ok", "SEARCH", "S", 650e-6, 4, 1e-3, 10.0)
     with pytest.raises(ValueError, match="duty"):
@@ -971,6 +1001,8 @@ def test_no_frequency_above_scan_break_when_it_leaves_sky_unscanned(runs):
 
 
 def test_tracking_loads_add_up(runs):
+    """Per face, the energy load is the need over the face's limit, the S and Ku times add search, confirmation,
+    tracking and calibration, and the load is the largest of them."""
     for res in runs.values():
         for k, f in res["tracking"]["faces"].items():
             # step 5.2 (P6, pass R3a): the energy load is the face's need over its own limit (feeder or operator cap);
@@ -1092,6 +1124,8 @@ def test_fluctuation_shape_of_a_look():
 
 
 def test_target_coherence_time_drives_the_coherence_loss():
+    """A fast-rotating long target loses more coherence than the default, a still one almost none, and Ku loses more
+    than S."""
     fast = rm.Target("f", 1.0, 1, 5000.0, length_m=50.0, rotation_dps=5.0)
     assert rm.coherence_loss_db(2.8, 0.05, target=fast) > rm.coherence_loss_db(2.8, 0.05)
     assert rm.coherence_loss_db(2.8, 0.05, target=rm.Target("s", 1.0, 1, 5000.0, rotation_dps=0.0)) < 1e-3
@@ -1126,6 +1160,8 @@ def test_os_cfar_and_masking_outputs():
 
 
 def test_sector_with_a_target_class_runs_and_is_valid():
+    """A sector given by a target class only is valid and runs with the class RCS at its frequency and fluctuation;
+    an unknown class is refused."""
     sec = {**md.new_sector([], "box"), "target_type": "KKV", "range_km": 500.0, "rr_target_s": 20.0,
            "v_close_max_mps": 25000.0}
     sec.pop("rcs_m2")
@@ -1298,6 +1334,8 @@ def test_environment_mission_outputs(runs):
 
 # ----------------------------------------------------------------------------- S frequency grid (step 3.1, A)
 def test_frequency_grid_is_derived_from_the_band_and_the_exclusions():
+    """The centre grid spans the usable band; a signal fits only in a free fragment; every fragment keeps a centre
+    in the coarse pass."""
     grid = mo.centre_grid()
     assert grid[0] == rm.BAND_S.usable_lo_ghz and grid[-1] == pytest.approx(rm.BAND_S.usable_hi_ghz)
     assert len(grid) == round((rm.BAND_S.usable_hi_ghz - rm.BAND_S.usable_lo_ghz) / mo.FREQ_STEP_GHZ) + 1
@@ -1349,6 +1387,8 @@ def test_quiet_spectrum_evaluates_few_centres_and_stays_near_the_full_search(mon
 
 
 def test_ties_are_broken_deterministically():
+    """snap() merges values within rounding (1e-13 relative) so that ties between candidates are broken the same way
+    on every machine."""
     assert mo.snap(1.0 + 1e-13) == mo.snap(1.0) and mo.snap(1.0 + 1e-6) > mo.snap(1.0)
     assert np.array_equal(mo.snap(np.array([3.0, 3.0 * (1 + 1e-14)])), np.array([3.0, 3.0]))
 
@@ -1361,6 +1401,8 @@ def test_ties_are_broken_deterministically():
     ({"spectrum_exclusions_ghz": {"S": [[2.7, 2.9]]}}, {"freq_ghz_candidates": [2.8]}, "no signal of the search space fits"),
 ])
 def test_invalid_spectrum_inputs_are_refused(glob, sec, msg):
+    """Invalid spectrum inputs (an exclusion with lo >= hi or an unknown band, a candidate frequency outside the
+    band or where no signal fits) are refused with their message."""
     m = md.empty_mission()
     m["global"].update(glob)
     m["sectors"] = [{**md.new_sector([], "box"), **sec}]
@@ -1368,6 +1410,8 @@ def test_invalid_spectrum_inputs_are_refused(glob, sec, msg):
 
 
 def test_exclusions_move_the_frequency_and_are_flagged():
+    """A spectrum exclusion moves the occupied band out of it and is flagged; free fragments too narrow for any
+    signal give NO_WAVEFORM."""
     m = md.load_mission(os.path.join(tb.MISSIONS_DIR, "mission_example.json"))
     m["sectors"] = m["sectors"][:1]
     m["global"]["spectrum_exclusions_ghz"] = {"S": [[2.70, 2.80]]}
@@ -1381,6 +1425,8 @@ def test_exclusions_move_the_frequency_and_are_flagged():
 
 # ----------------------------------------------------------------------------- S waveform space (step 3.1, B)
 def test_search_space_holds_the_short_and_long_pulses_and_wide_bands():
+    """The candidate pulses include 5 us to the longest the band allows and bandwidths up to 200 MHz; the blind
+    range of 10 us is under 2 km."""
     assert {5e-6, 10e-6, 1.0e-3, 1.2e-3, 1.5e-3} <= set(mo.TAU_CAND) and max(mo.TAU_CAND) == rm.tau_max_s(rm.BAND_S)
     assert {100.0, 150.0, 200.0} <= set(mo.SIGBW_CAND)
     assert rm.blind_range_km(rm.BAND_S, 10e-6) < 2.0 < rm.blind_range_km(rm.BAND_S, 20e-6)   # 2 km self-defence (B1)
@@ -1480,6 +1526,8 @@ def test_initiation_chain_over_the_common_part():
 
 
 def test_agile_variants_fit_the_band():
+    """Frequency-agile candidates are non-coherent trains of at least two pulses whose occupied band fits the usable
+    band."""
     sec = dict(md.new_sector([]), res_max_m=20.0)
     ag = [w for w in mo.candidate_waveforms(sec) if w.agility_mhz > 0]
     width = (rm.BAND_S.usable_hi_ghz - rm.BAND_S.usable_lo_ghz) * 1e3
@@ -1487,6 +1535,8 @@ def test_agile_variants_fit_the_band():
 
 
 def test_pruning_of_dominated_candidates_is_exact():
+    """Removing the dominated candidate waveforms leaves the plan unchanged (objective to 1e-9, same short-pulse
+    fraction)."""
     m = md.load_mission(os.path.join(tb.MISSIONS_DIR, "mission_example.json"))
     sec = m["sectors"][0]
     sph = mo._sphere(-90.0, 90.0)
@@ -1511,6 +1561,8 @@ def _wf(**kw) -> "rm.Waveform":
 
 
 def test_multibeam_values_and_modes():
+    """Multibeam: superposition losses 0.4 / 0.6 / 0.8 dB for 2 / 4 / 8 beams, partition and TDM lossless, invalid
+    beam counts and modes refused, TDM not offered to the optimiser."""
     assert rm.MB_SUP_LOSS_DB == {2: 0.4, 4: 0.6, 8: 0.8} and rm.MB_PART_BEAMS == (2, 4) and rm.MB_TDM_BEAMS == (2, 4, 8)
     assert [rm.multibeam_tx_loss_db(_wf(b=b, mode=m)) for b, m in ((1, "single"), (4, "superposition"),
                                                                     (4, "partition"), (4, "tdm"))] == [0.0, 0.6, 0.0, 0.0]
@@ -1885,6 +1937,8 @@ def _strip_frames(r: dict) -> dict:
 
 
 def test_rotations_round_trip():
+    """Quaternion to matrix to quaternion and 3-2-1 Euler angles round trip to 1e-12 on random attitudes; the
+    matrices are rotations; a 90 deg turn about Z takes X to Y."""
     from core import frames
     rng = np.random.default_rng(3)
     for _ in range(20):
@@ -1899,6 +1953,8 @@ def test_rotations_round_trip():
 
 
 def test_rtn_and_limb_axes():
+    """RTN axes of an inclined orbit (R radial, T along track, N = R x T), limb depression acos(R / r) lower for a
+    higher altitude band, and the six frames offered."""
     from core import frames
     r_e = frames.BODY_RADIUS_KM["earth"]
     a, i = r_e + 400.0, math.radians(30.0)
@@ -2018,6 +2074,9 @@ def test_turning_the_ship_turns_the_faces():
     ({}, {"frame": "track"}, "unknown frame"),
 ])
 def test_invalid_frames_are_refused(glob, sec, msg):
+    """An invalid navigation (two messages, a quaternion not unit, a bad epoch, a position without velocity, no
+    orbit plane) or frame (unknown, or rtn / limb / velocity without an orbit) is refused, by the validation with
+    its message and by the run."""
     m = md.empty_mission()
     m["global"].update(glob)
     m["sectors"] = [{**md.new_sector([], "box"), **sec}]
@@ -2028,6 +2087,7 @@ def test_invalid_frames_are_refused(glob, sec, msg):
 
 
 def test_sky_inconsistent_with_the_navigation_is_flagged():
+    """An Earth of the sky away from where the navigation puts it is flagged; the consistent test mission is not."""
     from core import frames
     m = md.load_mission(os.path.join(tb.MISSIONS_DIR, "mission_frames.json"))
     assert frames.resolve(m)[1] == []
@@ -2037,6 +2097,7 @@ def test_sky_inconsistent_with_the_navigation_is_flagged():
 
 # ----------------------------------------------------------------------------- confirmation
 def test_confirmation_probability_grows_with_margin():
+    """The KU1+7 confirmation success grows with the SNR margin, Swerling 1 and 3."""
     for sw in (1, 3):
         succ, _ = trk.confirm_tables(sw, 2.8)["KU1+7"]
         assert all(b >= a - 1e-12 for a, b in zip(succ, succ[1:]))
@@ -2204,6 +2265,8 @@ def test_single_look_pd_by_index_matches_interp():
 
 # ----------------------------------------------------------------------------- parameter file
 def test_parameter_file_entries_are_complete():
+    """Every entry of the parameter file has a valid status and a source (the tool settings excepted), and the
+    summary counts them all."""
     n, counts = params.summary(params.P)
     assert n > 0 and sum(counts.values()) == n
     for p in params.P:
@@ -2281,6 +2344,8 @@ def test_traceability_document_is_current():
     ('[detection\n', "radar_system.toml"),
 ])
 def test_invalid_parameter_file_is_refused(tmp_path, text, msg):
+    """A malformed parameter file (a bare value, an invalid status, a missing or unknown field, a syntax error
+    naming the file) is refused with its message."""
     path = tmp_path / "radar_system.toml"
     path.write_text(text, encoding="utf-8")
     with pytest.raises(params.ParamError, match=msg.replace("[", r"\[").replace("]", r"\]")):
@@ -2288,11 +2353,13 @@ def test_invalid_parameter_file_is_refused(tmp_path, text, msg):
 
 
 def test_missing_parameter_file_is_refused(tmp_path):
+    """A parameter file that does not exist is refused ('not found')."""
     with pytest.raises(params.ParamError, match="not found"):
         params.load(str(tmp_path / "none.toml"))
 
 
 def test_missing_parameter_names_the_file():
+    """Reading an entry absent from the file raises an error that names radar_system.toml."""
     with pytest.raises(KeyError, match="radar_system.toml"):
         params.P.get("detection.no_such_value")
 
@@ -2311,6 +2378,7 @@ def test_cost_table_matches_the_parameter_file():
 
 # ----------------------------------------------------------------------------- mission validation
 def test_default_sectors_and_brackets_are_valid():
+    """The default box and cap sectors and the default tracking bracket of the editor are valid."""
     m = md.empty_mission()
     m["sectors"] = [md.new_sector([], "box"), md.new_sector(["S01"], "cap")]
     m["sectors"][0]["tracking"] = [md.new_bracket(m["sectors"][0])]
@@ -2318,6 +2386,7 @@ def test_default_sectors_and_brackets_are_valid():
 
 
 def test_test_missions_are_valid():
+    """Every test mission passes the validation."""
     for n in tb.MISSIONS:
         assert md.validate_mission(md.load_mission(os.path.join(tb.MISSIONS_DIR, n))) == [], n
 
@@ -2331,6 +2400,8 @@ def test_test_missions_are_valid():
     ({"tracking": [{**md.BRACKET_DEFAULTS, "r_max_km": 5000.0}]}, "beyond the required detection range"),
 ])
 def test_invalid_sector_is_refused(change, msg):
+    """A zero-width or empty sector, a zero closing speed, an unknown Swerling case, overlapping brackets and a
+    bracket beyond the detection range are refused."""
     m = md.empty_mission()
     m["sectors"] = [{**md.new_sector([], "box"), **change}]
     errs = md.validate_mission(m)
@@ -2344,6 +2415,7 @@ def test_face_power_above_the_feeder_is_refused():
 
 
 def test_gui_modules_import():
+    """The modules of the graphical interface import (offscreen Qt)."""
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     import gui.main_window  # noqa: F401
     import gui.prep_tab  # noqa: F401
@@ -2619,6 +2691,7 @@ def test_synthetic_timeline_serves_priorities():
 
 
 def test_scheduler_mission_keys():
+    """Invalid scheduler keys of a sector (self_protection, search_priority, latency_max_s) are refused."""
     m = md.empty_mission()
     m["sectors"] = [{**md.new_sector([]), "self_protection": "yes", "search_priority": 0, "latency_max_s": -1}]
     errs = md.validate_mission(m)
@@ -3166,6 +3239,8 @@ def test_margin_reuse_is_the_last_power_tier():
 
 
 def test_margin_reuse_mission_keys_validated():
+    """Margin reuse keys: the former auto_alloc_max, rr_min_s above the target, an unknown realloc_mode and a load
+    ceiling above 1 are refused; valid values pass."""
     m = md.load_mission(os.path.join(tb.MISSIONS_DIR, "mission_example.json"))
     m["global"].update({"auto_alloc_max": 0.8, "realloc_mode": "PRIO_ALL", "load_ceiling": 1.5})
     m["sectors"][0]["rr_min_s"] = m["sectors"][0]["rr_target_s"] * 2
@@ -3410,6 +3485,8 @@ def test_ku_levers_give_back_burn_through_and_confirmations():
 
 
 def test_search_rr_max_validated():
+    """rr_max_s below the revisit asked is refused, above it accepted; the crossing interpolation of the margin
+    returns the crossing or None."""
     m = md.load_mission(os.path.join(tb.MISSIONS_DIR, "mission_example.json"))
     m["sectors"][0]["rr_max_s"] = m["sectors"][0]["rr_target_s"] / 2
     assert any("rr_max_s" in e and "below rr_target_s" in e for e in md.validate_mission(m))
@@ -3420,6 +3497,7 @@ def test_search_rr_max_validated():
 
 
 def test_track_rr_min_validated():
+    """A bracket's rr_min_s must be positive and not above its update period."""
     m = md.load_mission(os.path.join(tb.MISSIONS_DIR, "mission_synthetic_mix.json"))
     sec = next(s for s in m["sectors"] if s.get("tracking"))
     sec["tracking"][0]["rr_min_s"] = sec["tracking"][0]["rr_s"] * 2

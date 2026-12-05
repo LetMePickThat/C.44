@@ -1,0 +1,1068 @@
+# Reference cases of the frozen model
+
+This document is **generated** by `tools/gen_reference_cases.py`; do not edit it by hand. It holds the reference cases of step 5.6: the verification matrix of the model (part A) and the reference missions of the frozen model (part B). The values of part B come from the test missions: **they are test values, not the performance of the radar**.
+
+- Model version: **V6.53.2**; stamp of the values `e6570f738cff9650`; archived on 2026-12-05 at commit `e8048c1`
+- Generated on 2026-12-05
+- Tests: 323; cited by the design reference: 267; not cited: 56
+
+## A. Verification matrix
+
+For every model of the design reference (`Documentation/design/radar_design.tex`), the tests that its subsection *Validity, limitations and verification* cites, and what each checks (first sentence of the docstring of the test). The kinds of evidence are described in the reference, section *How the model is verified*: closed forms and scaling laws, hand derivations, exactness of the shortcuts, consistency of the caches, Monte-Carlo against the analytic model.
+
+### Antenna model
+
+| Test | File | What it checks |
+|---|---|---|
+| `test_aperture_derived_from_trsa_build_up` | test_physics.py | 196 bi-band TRSAs (25 x 25 Ku, 5 x 5 S) in an octagon, dead gaps of 0.5 mm (2 mm in the design note, review 0.3; 0.5 mm since step 1.2). |
+| `test_special_functions_of_the_taylor_law` | test_physics.py | Bessel functions coded for the Taylor law: J0(0) = 1, J1(2) and the first three zeros of J1 against the tabulated values. |
+| `test_tx_beam_of_the_uniform_octagon` | test_physics.py | Uniform octagon: eta 1, HPBW ~1.04 lambda / D_env (0.886 was the rectangular value), nearly circular, first sidelobe ~-15.6 dB; S and Ku sample the same aperture so they agree within 0.1 %. |
+| `test_rx_weighting_reaches_each_sidelobe_option` | test_physics.py | Achieved peak sidelobe level within [target - tol, target]; lower level -> lower eta, wider beam. |
+| `test_pattern_cache_is_current` | test_physics.py | core/antenna_cache.json matches the parameter file (else the tool recomputes it at every start). |
+| `test_pattern_follows_the_build_up_without_touching_the_cache` | test_physics.py | A smaller octagon -> wider beam in degrees, about the same in lambda / D_env (same shape); a modified copy of the parameter file never rewrites the committed cache. |
+| `test_angle_accuracy_is_the_cramer_rao_bound_times_the_margin` | test_physics.py | sigma_u = margin x lambda / (2 pi x_rms sqrt(2 SNR)), independent of the RX weighting; x_rms of a filled octagon ~ D / 4 (disc: R / 2). |
+| `test_rx_weighting_only_scales_the_rx_gain` | test_physics.py | Range ratio between two options = (eta ratio)^(1/4), in search (S) and tracking (Ku); positions unchanged. |
+| `test_active_mismatch_current_sheet_with_waim` | test_physics.py | \|G_waim\| = \|cos t - cos t_m\| / (cos t + cos t_m), t_m = 45 deg in both bands; one model for S and Ku. |
+| `test_grating_lobe_term_explains_the_70_deg_limit` | test_physics.py | Mean pitch (TRSA pitch / TRMs per side) sets the grating lobes; inside the locked scan limits the margin stays positive and the mismatch below the 3 dB alert; at 2.9 GHz / 75 deg (outside the limit) the grating-lobe term adds to the WAIM ... |
+| `test_solve_applies_the_mismatch_on_tx_and_rx` | test_physics.py | The scan mismatch loss of solve() is twice the one-pass active mismatch (transmit and receive), in S and Ku. |
+| `test_gap_lobes_next_to_the_grating_lobe_match_the_subarray_factor` | test_physics.py | TRSA pitch P = side + gap: lobes at k lambda / P weighted by the factor of the n uniform TRMs of one TRSA. |
+| `test_visible_sidelobes_and_held_scan_angle` | test_physics.py | Near the axis the visible sidelobe is the near one; the far gap lobes enter with the scan (worst azimuth). |
+| `test_tx_polarisation_purity_ludwig3` | test_physics.py | Linear along e_v: no cross-pol in the principal planes, (1 + cos t) / (1 - cos t) at 45 deg azimuth. |
+| `test_s_trm_block_must_divide_the_ku_block` | test_physics.py | A parameter file whose S TRM block does not divide the Ku block of a TRSA is refused at import ('must divide'). |
+| `test_face_sector_radius_follows_band_scan_limits` | test_physics.py | The face sector radius is derived from the band scan limits (review 0.3), not a separate figure. |
+| `test_tilt_change_propagates_to_the_model` | test_physics.py | The model follows geometry.tilt_deg; the whole tool also needs the 3D model's panels at that tilt, else it refuses the file (test_ship_model_matches_the_locked_dimensions_and_its_placement_is_checked). |
+| `test_estimator_constants_share_one_margin_over_the_bounds` | test_physics.py | Angle, k_f, k_r = Cramer-Rao bound x the same 1.13 margin (review 0.3, step 1.1). |
+
+### Transmit chain and power budget
+
+| Test | File | What it checks |
+|---|---|---|
+| `test_pae_law_per_band` | test_physics.py | pae_sat x tau / (tau + t_edge) x min(1, 1 - a (d - d_ref)); single pulse at d_ref; capped below d_ref. |
+| `test_duty_ceiling_on_trains_only` | test_physics.py | The duty ceiling (0.65 in both bands) refuses a pulse train above it, not a single pulse; every candidate train of the optimiser respects it. |
+| `test_buffer_droop_and_tau_max_from_the_buffer` | test_physics.py | x = P_pk tau / PAE / E_buf; -10 log(1 - x / 2); the longest pulse sits on buffer_max_fraction = 0.2. |
+| `test_longest_pulse_follows_the_trm_buffer` | test_physics.py | The longest S candidate pulse is derived from the buffer (frac x E x pae_sat / P_pk - t_edge), and solve() accepts it. |
+| `test_tx_chain_from_its_components` | test_physics.py | PA-output convention: TX_chain = harmonic filter + circulator (shared with RX) + coupler + line. |
+| `test_time_on_air_at_least_energy_over_peak_power` | test_physics.py | f_t >= f_e x P_avg / P_pk: a face cannot radiate its energy faster than at full peak power. |
+| `test_electrical_budget_and_dissipation` | test_physics.py | The face has P_elec x CHAIN_EFF; each look costs RF / PAE; the heat is electrical - RF (> 0, < electrical). |
+| `test_always_on_consumption_and_bus_draw` | test_physics.py | B1-B6: two ADCs and two receive chains per TRM in both bands, beamforming and control; the bus draw adds the pumps and goes through the PSU and the distribution. |
+| `test_trm_supply_removes_waveforms` | test_physics.py | C1-C2: a train beyond the TRM supply (mean power or buffer recharge) is refused, a single pulse never. |
+| `test_face_power_caps_in_the_mission` | test_physics.py | A: face_elec_mw is an optional cap per face (number, list of 4, 0 = none), each at most the feeder. |
+| `test_face_power_above_the_feeder_is_refused` | test_physics.py | Step 4.1: a face cap above the face feeder is refused (the ship total is shared, judged in the budget). |
+| `test_cooling_figures_derive_from_the_coolant` | test_physics.py | C1-C3: flux = h x area factor x dT, capacity = flux x emissive area, flow for the rise, inertia and buffer. |
+| `test_junction_temperature_model` | test_physics.py | B1-B6: the junction warms with the duty and the train, stays under Tj max over the search spaces (measured: the check is off, duty_max kept); with a weak cooling the check removes the waveform. |
+
+### Band model
+
+| Test | File | What it checks |
+|---|---|---|
+| `test_edge_law_from_the_band_entries` | test_physics.py | Raised cosine between the core and usable edges (no loss in the core), max edge_derating_db at the edges, averaged over the occupied spectrum (exact integral = numerical mean). |
+| `test_signal_must_fit_in_the_usable_band` | test_physics.py | A signal fits only inside the usable band (to 1 MHz at the edge); solve() refuses a signal that leaves it; no edge loss at mid-band. |
+| `test_true_time_delay_entry_and_phase_steering_limit` | test_physics.py | Digital TTD: no bandwidth limit with scan; 'none' limits B to c / (D_env sin theta). |
+| `test_band_can_be_redefined_in_the_file` | test_physics.py | A wider S band (better TRMs) in the parameter file alone: the model, the optimiser and the search run, and an inconsistent band is refused at load time with a clear message. |
+| `test_nothing_playable_outside_the_bands_or_beyond_scan_limit` | test_physics.py | No waveform is playable outside the bands or beyond the scan limit; the edge loss is at least 100 dB just outside a usable band. |
+
+### Receive chain
+
+| Test | File | What it checks |
+|---|---|---|
+| `test_t_sys_from_the_receive_chain` | test_physics.py | T_sys is derived from [band.<b>.rx] (Friis, cold sky since step 1.5) in both bands: a 1 dB worse S LNA must raise it accordingly. |
+| `test_adc_noise_figure_from_the_converter` | test_physics.py | NF = P_FS - (6.02 ENOB + 1.76) - 10 log10(k T0 fs): one more bit = -6.02 dB, +6 dB of full scale = +6 dB; the clipping level follows the full scale and the gain; an analog chain compressing before the ADC is refused. |
+| `test_saturation_range_scales_as_rcs_quarter_power` | test_physics.py | The echo per element grows as sigma / R^4: the shortest unsaturated range scales as sigma^(1/4), and at that range the echo sits exactly on the clipping level. |
+| `test_polarisation_glrt_replaces_the_placeholder` | test_physics.py | Dual-pol detection looks: one more unknown (the polarisation) = SNR_req(n + 1) - SNR_req(n), n = 1 for a coherent dwell; smaller for long noncoherent trains; TRACK looks: the estimation residual; solve() carries it. |
+| `test_isolation_matrix_and_scheduler_rules` | test_physics.py | Same band, other faces: forbidden (sync rule); S harmonic in Ku on the same face: frequency rule; Ku -> S: allowed; the harmonic order follows the bands; 'cancel' is not implemented. |
+| `test_solve_scales_with_the_system_temperature` | test_physics.py | Sixteen times the system temperature halves the range (R ~ T^-1/4); the default is the band's T_sys. |
+| `test_sky_body_filling_the_front_half_space_adds_its_temperature` | test_physics.py | A body covering the whole front half-space adds T_b (Parseval normalisation of the mean pattern, 2 %). |
+| `test_sun_in_the_beam_matches_the_hand_calculation` | test_physics.py | S: the Sun (0.267 deg) is small against the beam: T_b Omega_sun G0 / 4 pi x the mean of a Gaussian main lobe over the disk (within 1 %); Ku: the Sun is wider than the -3 dB beam: most of T_b. |
+| `test_galactic_rise_profile_and_worst_case` | test_physics.py | Galactic noise: the rise at the centre and none at the pole of a given galactic frame; without a frame the worst case everywhere, scaled as f^-index. |
+| `test_sky_sector_budget_blinds_and_takes_the_quantile` | test_physics.py | Sky test mission: the Sun blinds part of its sector (those positions are not scanned), the budget T_sys is the (1 - short_tol) position quantile of the others, ranges follow it; a sector without bodies only gets the galaxy. |
+| `test_invalid_sky_is_refused` | test_physics.py | An unknown body type, an elevation out of [-90, 90] and a galactic frame whose pole and centre are not 90 deg apart are refused, by the validation and by the run. |
+| `test_sky_refinement_is_invariant_under_rotation` | test_physics.py | S1-S4: cells near a hot source are evaluated one by one, split into refine_subsamples^2 points (option 3); turning the sky and the sector together about the ship axis by angles off the raster changes the budget T_sys and the blinded ... |
+| `test_sky_rotation_drift_is_measured` | test_physics.py | Option 3, point 6: over larger rotations the budget T_sys drifts steadily (about 1.4 % at 2.9 deg), believed physical (the faces stay fixed, so the scan angle and the pattern change) and open until 5.6. |
+| `test_refined_cells_are_shared_point_by_point` | test_physics.py | Option 3: a refined cell on the edge of the region blinded around the Sun is scanned for a share between 0 and 1, and the positions count that share. |
+| `test_numba_sky_sums_equal_the_numpy_ones` | test_physics.py | N4: the compiled sums of body_rise_k (small body, near zone, far lobes) equal the numpy path to 1e-12: a small body (Sun) and a large one (Earth, 60 deg), beam axes around each. |
+
+### Waveforms
+
+| Test | File | What it checks |
+|---|---|---|
+| `test_modulation_choice_and_compression_loss` | test_physics.py | NLFM while f_d,max / B <= 2 % (mismatch 0.1 dB), else LFM: weighting + Doppler loss on the ridge. |
+| `test_range_weighting_follows_the_volume_sidelobes` | test_physics.py | Taylor nbar 5 weighting at the volume's RX option: loss, broadening and RMS bandwidth grow with the level; the achieved range sidelobes meet the option; k_r = RANGE_CRLB_KR / RMS ratio; NLFM: no weighting loss. |
+| `test_intra_pulse_velocity_mismatch_law` | test_physics.py | Quadratic-phase loss of a filter matched to the wrong velocity grows with n_c = 2 dv tau B / c; the velocity filters for 1 dB scale with the span and with tau B. |
+| `test_blind_range_eclipsing_and_unambiguous_pri` | test_physics.py | Blind range c (tau + recovery) / 2; an unambiguous train has PRI >= 2 R / c + tau + recovery (no echo out to R falls on its own pulses); a staggered ambiguous train pays -10 log(1 - (tau + rec) / PRI). |
+| `test_sector_range_min_and_resolution_flags` | test_physics.py | The shortest range of interest (given, else a fraction of the range) bounds the pulse length; a value above the range is refused; a range resolution out of reach is flagged, a reachable one is not. |
+| `test_frequency_agility_decorrelates_the_target` | test_physics.py | Draws = floor(df / (c / 2L)) + 1; a declared SW1 tends to SW2 (Gamma shape n) when every pulse is a draw. |
+| `test_agile_variants_fit_the_band` | test_physics.py | Frequency-agile candidates are non-coherent trains of at least two pulses whose occupied band fits the usable band. |
+| `test_multibeam_values_and_modes` | test_physics.py | Multibeam: superposition losses 0.4 / 0.6 / 0.8 dB for 2 / 4 / 8 beams, partition and TDM lossless, invalid beam counts and modes refused, TDM not offered to the optimiser. |
+| `test_superposition_range_is_the_scaled_one_beam_range` | test_physics.py | The optimiser derives a superposition's range from its one-beam twin (P / B, table loss): same as solve(). |
+| `test_partition_beam_gain_and_lattice` | test_physics.py | Half: 2450 TRMs, P / 2 and G / 2, cell x1.85 (widened beam along the cut); quadrant 1225, x3.43; both halves the same beam rotated by 90 deg, so one cut is searched; positions per dwell = B x the cell ratio. |
+| `test_time_multiplex_blocks` | test_physics.py | Q1: B full-power pulses back to back: blind range c B tau / 2, duty and PAE on B tau, one beam's energy per position, B positions per dwell; refused when B tau / PRI exceeds the duty ceiling. |
+| `test_search_space_holds_the_short_and_long_pulses_and_wide_bands` | test_physics.py | The candidate pulses include 5 us to the longest the band allows and bandwidths up to 200 MHz; the blind range of 10 us is under 2 km. |
+| `test_pulse_shortening_costs` | test_physics.py | 'No excess energy' (Q4, Q5 a): the pulse is cut to s tau, PAE of the shortened pulse, floor tau B >= 1. |
+| `test_doppler_weighting_option` | test_physics.py | Q5: Taylor -30 / -40 dB Doppler weighting on coherent trains only, its loss in the budget. |
+
+### Signal processing
+
+| Test | File | What it checks |
+|---|---|---|
+| `test_coherent_blocks_replace_the_coherence_floor` | test_physics.py | Step 2.2: no cap any more; a long coherent train is cut into the blocks minimising SNR_req(M) + block coherence loss; noncoherent and fast-fluctuating targets integrate pulse by pulse; the loss keeps growing. |
+| `test_oscillator_phase_noise_through_the_round_trip` | test_physics.py | One LO for TX and RX: the round trip filters its noise (nothing at tau_rt = 0); with the photonic-class table the loss is negligible; a 40 dB worse LO raises the variance 10^4 times; the Doppler floor is an output. |
+| `test_velocity_bank_loss_and_hypotheses` | test_physics.py | Bank step: 1 dB at half a step; the mean over the step is below it; more span -> more hypotheses; a TRACK look has one hypothesis; a single pulse only sees the intra-pulse term; a long noncoherent dwell needs a dense bank. |
+| `test_straddle_and_cfar_follow_the_processing_entries` | test_physics.py | Straddle shrinks with the grid factors, the CA-CFAR loss with the reference cells; the lumps are gone. |
+| `test_false_alarms_count_independent_cells` | test_physics.py | Confirmation budget: false alarms = positions x independent cells x Pfa, cells = range from range_min x Doppler cells of a block x velocity hypotheses x angle cells. |
+| `test_target_coherence_time_drives_the_coherence_loss` | test_physics.py | A fast-rotating long target loses more coherence than the default, a still one almost none, and Ku loses more than S. |
+| `test_coherent_requirement_independent_of_pulse_count` | test_physics.py | With coherent integration the SNR required of the integrated signal does not depend on the pulse count. |
+
+### Detection criterion
+
+| Test | File | What it checks |
+|---|---|---|
+| `test_exact_laws_match_the_closed_forms_and_shnidman` | test_physics.py | SW1 on one sample = 10 log(ln Pfa / ln Pd - 1) at any Pfa; SW1 = SW2 and SW3 = SW4 on one sample; Shnidman within 0.5 dB where it is valid; Pd grows with SNR and N. |
+| `test_cumulative_criterion_and_averaged_pd` | test_physics.py | Denser looks (smaller q = v RR / R) need less SNR at R; the averaged Pd costs more than a perfectly centred target; solve() with cum meets the cumulative target exactly at the requirement range. |
+| `test_false_alarm_policy` | test_physics.py | 'fa_rate': Pfa per cell = rate / (positions x cells), bounded, on 1/20 decade; 'pfa_cell': detection.pfa; a fixed search lattice (no dithering) is refused. |
+| `test_echo_loss_in_the_cumulative_criterion` | test_physics.py | Return on 3.2 / 5.2 from step 5.4: an echo lost whole with probability rho multiplies each look's Pd by 1 - rho; the required SNR rises, and a single look cannot meet a Pd above 1 - rho. |
+| `test_an_appearing_target_takes_n_looks_at_the_same_range` | test_physics.py | A target that appears (user, 13 November 2026): N independent looks at one range meet the cumulative Pd when each meets 1 - (1 - Pd)^(1/N); more looks need less SNR each; the look count chosen in the delay is the least load (N x SNR) ... |
+| `test_limb_watch_geometry_and_resolution` | test_physics.py | The limb watch (user, 13 November 2026): band 0 .. depression(h_min) - depression(h_max), range = the farthest emergence, a shorter time in the band for a faster target; resolved into the box, the range and the revisit. |
+| `test_mc_single_look_matches_the_exact_law` | test_physics.py | Step 5.4 B6: one look (q = 0 through a revisit of 0 s) of a steady and a Swerling 1 target, no position loss: the drawn Pd falls in the 99.9 % interval of the exact law of detection.pd_at. |
+| `test_mc_reproducible_and_matches_the_analytic_criterion` | test_physics.py | Step 5.4 G1 + B4: the same seed gives the same draws; with every position loss drawn anew at each look (the analytic assumption) the cumulative Pd of targets at the required SNR is the criterion's 0.9 within its 99.9 % interval; with the ... |
+| `test_mc_hex_reduction` | test_physics.py | Step 5.4 M1: a point reduced into the hexagonal cell is its offset to the nearest lattice site (inside the cell of radar_model._hex_cell_points, same for a point moved by a lattice vector). |
+| `test_single_look_pd_by_index_matches_interp` | test_physics.py | E3: pd_single interpolates by index on the regular grid: np.interp to rounding, flat beyond the grid ends. |
+
+### Target models
+
+| Test | File | What it checks |
+|---|---|---|
+| `test_target_library_classes_and_derived_values` | test_physics.py | Every class of the file is loaded; T0 = lambda / (2 L omega); the KKV seeker optics add max(pi (2f)^2, eta_r 4 pi A^2 / lambda^2) to the frontal RCS (about 1.3 m2 in S, 14 m2 in Ku with the class means). |
+| `test_sizing_rcs_and_kkv_sized_on_its_body` | test_physics.py | Decisions 1a and 2 (user, 28 October 2026): a class is sized at its mean RCS - rcs_sizing_sigmas x its spread (body and optics); the KKV on its body only; physical() gives the class as it is (true targets, recognition, saturation); a ... |
+| `test_target_class_added_in_the_file_only` | test_physics.py | A new class needs no code change; an incomplete class is refused at load time with a clear message. |
+| `test_sector_target_resolution` | test_physics.py | No class: the sector's RCS and Swerling (default 1) with the default class for the rest (former behaviour); a class: its values, each overridable by the sector. |
+| `test_fluctuation_shape_of_a_look` | test_physics.py | Declared case: k = 1, 2, n, 2n (inf for SW0); class: family x min(n, 1 + T_obs / T0); both x the polarisation diversity (1 + rho)^2 / (1 + rho^2); the Gamma-shape laws reproduce the Swerling cases exactly. |
+| `test_depolarisation_gain_and_acceleration_bank` | test_physics.py | The dual-pol receiver collects 1 + rho of the copolar energy; the acceleration bank grows with a_max and a TRACK look knows the acceleration. |
+| `test_os_cfar_and_masking_outputs` | test_physics.py | OS-CFAR costs more than CA-CFAR on homogeneous noise and less with fewer cells; masking envelopes: unweighted Doppler -13.26 dB beyond one cell, range at the volume's sidelobe level far out. |
+| `test_hop_decorrelation_of_a_dominant_scatterer` | test_physics.py | Step 5.7, B8: a frontal class decorrelates over its frontal depth (c / 2L), and the share beta of the variance that a hop does not decorrelate bounds the gain: beta = 0 the former model, beta = 1 no gain from the hop. |
+| `test_common_part_of_the_power_across_frequencies` | test_physics.py | Step 5.7, B8 pass 2: G = beta A + (1 - beta) B'; A (common to the frequencies) and B' share the variance of the look (beta^2 / k_a + (1 - beta)^2 / k_b = 1 / k_look); none without beta; the Gauss-Laguerre nodes of A keep its mean and ... |
+| `test_aspect_table` | test_physics.py | F6: an RCS(aspect) table scales the RCS at the class offset (the 'track' frame of F8 removed, 12 November 2026: an inertial cap at the designation). |
+| `test_aspect_policies_and_spreads` | test_physics.py | B: worst = least total RCS over every presentation, mean = solid-angle mean, frontal = at the offset; the library keeps its detection RCS (worst is the frontal value of the tables, the KKV is frontal); the spreads lower the RCS and ... |
+| `test_sector_with_a_target_class_runs_and_is_valid` | test_physics.py | A sector given by a target class only is valid and runs with the class RCS at its frequency and fluctuation; an unknown class is refused. |
+
+### Environment
+
+| Test | File | What it checks |
+|---|---|---|
+| `test_structure_cache_is_current` | test_physics.py | core/structure_cache.npz matches the [ship] geometry (else the tool recomputes it at every start). |
+| `test_ship_model_matches_the_locked_dimensions_and_its_placement_is_checked` | test_physics.py | The 3D model gives the locked length and width; a dimension, an aperture station or a tilt that no longer match the model are refused at load time with a clear message; the 3D view shows the model's own triangles. |
+| `test_ray_casting_on_the_model` | test_physics.py | The exact cone test equals a brute-force Moller-Trumbore intersection on random rays; a ray toward the axis at the widest radiator tier meets it at its tip (radiator material); a ray ahead of the nose meets nothing. |
+| `test_structure_masks_no_owned_direction_and_the_radiators_are_hidden` | test_physics.py | With the 25 deg forward tilt, the structure blocks only directions owned by another face (theta 71 to 90 deg from this face's normal) and the faces never see the radiator wings. |
+| `test_surface_shadow_and_clutter_geometry` | test_physics.py | Distance to a surface along its centre direction = D - R; the clutter needs the iso-range ring (d_min < r < horizon); the clutter-as-noise factor 1 / (1 - x) is infinite (clutter-limited) at x >= 1. |
+| `test_jammers_main_lobe_sidelobes_and_nulling` | test_physics.py | A SOJ_SHIP at 10 000 km: J/N about +57 dB in the main lobe (S), its sidelobe level nulled by 40 dB. |
+| `test_burn_through_scales_and_cfar_variants` | test_physics.py | R_bt ~ sqrt(energy / EIRP density); GO-CFAR exact loss between CA and OS at 1024 cells (0.051 dB), 0.76 dB at 64. |
+| `test_self_protection_jammer_in_the_range` | test_physics.py | Q11: S = SNR (N + J), J ~ 1 / R^2: 1 / R^4 = 1 / R_n^4 + 1 / (R_bt^2 R^2), below both ranges; the superposition shortcut keeps it exact (R_bt x (1 / (B L))^(1/2)). |
+| `test_doppler_residual_of_the_clutter` | test_physics.py | Q4-Q8: no rejection without the scenario's closing speed or without a coherent block; a clutter spectrum filling the PRF leaves the filter's noise bandwidth; a narrow one far from the target is rejected, more with a weighting; the residual ... |
+| `test_subaperture_clutter_pattern_tables` | test_physics.py | Q3: the tabulated 2D pattern of a sub-aperture matches the direct sum (main lobe, sidelobes, both half planes). |
+| `test_clutter_gain_restores_the_look_pd` | test_physics.py | R1 b1: G = 1 without clutter, grows with the clutter, inf beyond what any power beats; the velocity-averaged Pd at s* G with the clutter equals the look's Pd without it. |
+| `test_requirement_brought_back_to_the_surface` | test_physics.py | Q9, R2 c2: d - guard (guard = max(surface_guard_km, resolution)), rounded UP on 5 % of the range; <= 0: no volume; one class per pointing. |
+| `test_clutter_by_blocks_is_the_same_sum` | test_physics.py | E2 (14 November 2026): the surface clutter summed by blocks of directions (memory: 19 GB in one matrix for a whole-sphere volume near the Moon) gives the same values as in one block, with and without a sub-aperture. |
+| `test_environment_per_waveform_outputs` | test_physics.py | mission_environment: the self-protection jammer puts E_KKV_SPJ's 500 km out of the search's reach (best burn-through below it), so the sector is planned against the noise alone and flagged for a Ku burn-through search (R5 b); the Earth ... |
+| `test_surface_data_survive_a_full_sky_cache` | test_physics.py | The S surface data are kept with their sky summary even when the summary cache is cleared on insertion (a long process running every mission, as tests/update_snapshots.py). |
+| `test_environment_mission_outputs` | test_physics.py | mission_environment (test values only): Earth clutter and shadow, a self-protection jammer below the required range, stand-off jammers blinding a few positions, objects added to the confirmation, Faraday output. |
+
+### Radar equation and loss budget
+
+| Test | File | What it checks |
+|---|---|---|
+| `test_model_selftest_passes` | test_physics.py | The self-test of core/radar_model.py (its own closed-form checks) passes in the process. |
+| `test_model_cli_selftest` | test_physics.py | The same self-test from the command line (radar_model.py --selftest) ends with ALL TESTS PASSED. |
+| `test_range_scales_as_rcs_quarter_power` | test_physics.py | Radar equation: 81 times the RCS gives 3 times the range (R ~ sigma^1/4), to 1e-12, for the S search and Ku track and confirmation waveforms. |
+| `test_range_scales_as_peak_power_quarter_power` | test_physics.py | 16x the S TRM peak power -> 2x the range (R ~ P^(1/4)), and the change reaches solve() from the parameter file. |
+| `test_range_independent_of_face_electrical_power` | test_physics.py | Electrical power sets the average-power budget, not the peak power of a look. |
+| `test_range_decreases_with_scan_angle` | test_physics.py | The long-range search range of the ST class falls strictly with the scan angle, 0 to 75 deg by 5 deg. |
+| `test_total_losses_are_the_sum_of_the_terms` | test_physics.py | The total loss of solve() is the sum of its terms in dB, and every loss of the band appears among them. |
+
+### Search optimiser
+
+| Test | File | What it checks |
+|---|---|---|
+| `test_frequency_grid_is_derived_from_the_band_and_the_exclusions` | test_physics.py | The centre grid spans the usable band; a signal fits only in a free fragment; every fragment keeps a centre in the coarse pass. |
+| `test_two_pass_frequency_search_matches_the_exhaustive_one` | test_physics.py | The two-pass frequency search finds the exhaustive optimum (one lattice spacing: the frequency search is tested, not the spacing choice, which test_optimiser_keeps_the_cheapest_spacing covers; the quiet-spectrum shortcut A6 is switched off ... |
+| `test_quiet_spectrum_evaluates_few_centres_and_stays_near_the_full_search` | test_physics.py | A6 (25 October 2026): with no exclusion and no jammer, FREQ_QUIET_CENTRES centres spread over the core band; the plan stays within 3 % of the full two-pass search (one lattice spacing). |
+| `test_ties_are_broken_deterministically` | test_physics.py | snap() merges values within rounding (1e-13 relative) so that ties between candidates are broken the same way on every machine. |
+| `test_invalid_spectrum_inputs_are_refused` | test_physics.py | Invalid spectrum inputs (an exclusion with lo >= hi or an unknown band, a candidate frequency outside the band or where no signal fits) are refused with their message. |
+| `test_exclusions_move_the_frequency_and_are_flagged` | test_physics.py | A spectrum exclusion moves the occupied band out of it and is flagged; free fragments too narrow for any signal give NO_WAVEFORM. |
+| `test_pruning_of_dominated_candidates_is_exact` | test_physics.py | Removing the dominated candidate waveforms leaves the plan unchanged (objective to 1e-9, same short-pulse fraction). |
+| `test_lattice_spacing_threads_through_the_model` | test_physics.py | E7: positions go as 1 / s^2, RX beams per position as s^2, the TX grid loss grows with s, solve() and the sector positions follow the spacing given. |
+| `test_optimiser_keeps_the_cheapest_spacing` | test_physics.py | E7 a: the plan of a sector is the best over every spacing (here at one forced centre). |
+| `test_pulse_scale_never_above_full_pulse` | test_physics.py | pulse_scale is reported at full precision (step 5.7, B11; was rounded to 3 decimals) and never above 1. |
+| `test_no_frequency_above_scan_break_when_it_leaves_sky_unscanned` | test_physics.py | Optimiser rule (SPEC v2 defect 3): a frequency that leaves more of the sector unscanned never wins. |
+| `test_parallel_run_equals_sequential` | test_physics.py | The parallel and sequential runs agree. |
+| `test_optimiser_solve_path_is_bit_identical_to_solve` | test_physics.py | E1: solve_base (cached) + solve_look, without the diagnostics, gives the optimiser exactly what solve() gives, over pulse trains, integrations, TX modes, Doppler windows, Pfas, criteria, jammers, lattices and the Ku looks. |
+| `test_flight_table_spreads_over_the_band_and_flags_degraded` | test_physics.py | P5: the chosen plan first, then plans spread over the band (farthest frequency first), at most flight_table_entries_max; a plan with more of the sector unscanned or more positions short is kept, degraded. |
+| `test_flight_table_keeps_the_search_after_a_forced_plan` | test_physics.py | P5: a sector re-planned on one forced centre keeps the table of its search, the forced plan in place of the entry nearest in frequency. |
+| `test_positions_times_cell_area_is_sector_area` | test_physics.py | Search positions x beam cell area = sector area, in (u, v), at 2.7, 2.8 and 2.9 GHz. |
+| `test_faces_partition_the_scanned_sphere` | test_physics.py | Every face owns part of the raster and no owned direction lies beyond the face sector radius. |
+| `test_search_has_the_rx_grid_loss_and_counts_rx_beams` | test_physics.py | Step 2.3: the search lattice cell and the RX beam lattice enter the averaged Pd ('positions'); their mean losses are given (real patterns, close to the Gaussian 1.672 s^2 dB); RX beams per position at 1.4 HPBW. |
+| `test_eps_window_only_removes_positions` | test_physics.py | An elevation window can only remove search positions; the full window gives the full count. |
+| `test_eps_window_is_not_written_into_the_model` | test_physics.py | Mission inputs are passed explicitly; running a mission leaves the model's defaults untouched (one frequency per sector: the run, not the search, is tested). |
+
+### Confirmation and active tracking in Ku
+
+| Test | File | What it checks |
+|---|---|---|
+| `test_confirmation_probability_grows_with_margin` | test_physics.py | The KU1+7 confirmation success grows with the SNR margin, Swerling 1 and 3. |
+| `test_ku_centres_follow_the_band_and_the_exclusions` | test_physics.py | A2, A5-A7: centres usable_lo + k x 10 MHz with the narrowest Ku signal inside; the coarse 50 MHz step plus the centre-most centre of each free fragment; forced centres checked. |
+| `test_ku_cluster_superposition_loss_is_interpolated` | test_physics.py | C2: 7 beams between the 4- and 8-beam entries of [multibeam], in log2 of the count (0.76 dB); the search table keeps its own entries. |
+| `test_ku_scan_factor_is_common_to_the_waveforms` | test_physics.py | The Ku range at a scan angle is the broadside range x h(f, theta), the same for every waveform (exact). |
+| `test_ku_look_is_shortened_to_its_need` | test_physics.py | B5: the chosen look just reaches the range: pulse shortened at saturated PAs (scale <= 1, floor tau B >= 1), its energy = P_pk x n x tau' / PAE of the shortened pulse; its reach is at least the range asked. |
+| `test_confirmation_margin_is_solved_continuously` | test_physics.py | B6: the margin found is the smallest reaching p_min within the tolerance (success grows with the margin). |
+| `test_single_look_pd_uses_the_exact_law` | test_physics.py | E4: the confirmation statistics use the exact detection laws; SW1 matches its closed form. |
+| `test_s2_touch_is_an_s_confirm_waveform_and_promote_is_gone` | test_physics.py | D1-D2: CONFIRM is allowed in S (the S2 touch); PROMOTE is not a role any more. |
+| `test_harmonic_cover_of_the_ku_channel` | test_physics.py | A3: the share of the Ku channel the S harmonics cover is reported (a scheduler time rule, not a frequency rule). |
+| `test_s2_gains_kept_per_touch_grid_are_exact` | test_physics.py | E2: s2_vec with the beam gains kept per touch grid equals the direct computation (bit-identical), on a cache miss and on a hit. |
+| `test_confirmation_with_a_common_part_matches_the_draws` | test_physics.py | Step 5.7, B8 pass 2: the Ku looks of a confirmation (cluster beams, attempts) share the common part of the KKV power: the success falls against independent looks, a second attempt gains less, and the analytic statistics (nodes of A) match ... |
+| `test_singer_model_is_consistent` | test_physics.py | A1: the discretised Singer model: F of a constant-acceleration model for a long time constant, Q symmetric and positive, the steady filtered covariance below the predicted one. |
+| `test_allowed_measurement_meets_the_requirement_and_shrinks_with_the_period` | test_physics.py | A7: the largest measurement error meets the predicted-angle requirement exactly; a longer period or a manoeuvring class allows less. |
+| `test_track_state_floors_and_feasibility` | test_physics.py | E4-E6: a requirement tighter than the measurement floor cannot be held; a shorter period helps. |
+| `test_pointing_law_and_cluster_cell` | test_physics.py | B1 / B4: the pointing error costs more as it grows; the cluster cell law is a fixed loss. |
+| `test_track_look_banks_and_coupling_residual` | test_physics.py | B3 / E1 / E2: a TRACK look covers the velocity span and the acceleration it is given; the range accuracy pays the range-Doppler coupling residual of long pulses. |
+| `test_attenuator_steps` | test_physics.py | E3: attenuation on its steps, None beyond the largest; the attenuated unsaturated range. |
+| `test_track_loss_chain` | test_physics.py | B7: no loss with perfect looks; with a constant Pd the loss per update follows the renewal chain. |
+| `test_initiation_converges` | test_physics.py | C1-C3: a track settles in a finite number of looks, more for a manoeuvring class at a tight zone. |
+| `test_discrimination_indices` | test_physics.py | F1-F5: KKV and decoy are told apart; more looks never hurt; Faraday uncertainty weakens the depolarisation index unless the TX polarisation is switched. |
+| `test_intermittent_filter_and_kappa` | test_physics.py | Return on 3.3 from step 5.4: misses widen the steady prediction (pd < 1), pd = 1 is the plain Riccati; with_kappa lowers the noise parts by sqrt(kappa) and leaves the filter (what the filter sees is the allowed error). |
+| `test_fast_initiation_chain` | test_physics.py | Return on 3.3 from step 5.4 (H5): the initiation chain; two looks to detect, Pd 0.9 without degradation, three misses lose the attempt: loss 1 - P(two hits before three misses in a row), looks and time include the misses. |
+| `test_fast_initiation_keeps_the_pointing_and_lengthens_the_steps` | test_physics.py | Return on 3.3 (H1, I1): from a hand-over with an unknown transverse velocity (v_close / 3), every initiation look is pointed within init_pointing_max_hpbw where the shortest interval allows it, the intervals grow, the last one is at most ... |
+| `test_initiation_hop_frequencies` | test_physics.py | Return on 3.3 (H1): independent Ku frequencies spaced c / 2L in the core band: many for a 100 m ship, about five for a 1.5 m object, one when the length is unknown; an exclusion over the core band leaves fewer. |
+| `test_initiation_research_cluster` | test_physics.py | Lever D (D2-D3): the re-search rings cover RESEARCH_SIGMAS sigma per axis with the fewest beams (1, 7, 19, 37), capped at RESEARCH_MAX_BEAMS with the coverage it leaves; the weighted chain counts a re-search as its beams. |
+| `test_initiation_chain_over_the_common_part` | test_physics.py | Step 5.7, B8 pass 2: the initiation chain averaged over the nodes of A: the same miss at every node gives the plain chain back; misses concentrated on the low nodes (a miss announces another on the next frequency) lose more attempts than ... |
+| `test_tracking_loads_add_up` | test_physics.py | Per face, the energy load is the need over the face's limit, the S and Ku times add search, confirmation, tracking and calibration, and the load is the largest of them. |
+| `test_mc_confirmation_matches_the_analytic_success` | test_physics.py | Step 5.4 M2-4: fed with the analytic detected-SNR quantiles and independent looks (T0 = 0), the drawn KU1+7 and KU7 successes fall in the 99.9 % interval of tracking.ConfirmStats (the same Gaussian errors, averaged). |
+| `test_mc_batch_kalman_reaches_the_steady_covariance` | test_physics.py | Step 5.4 M3: the batch Kalman of the Monte-Carlo, fed each period with probability pd_update with the allowed angle measurement of a bracket, settles to the steady predicted cross-range error of trackmodel.TrackState (RMS of the drawn ... |
+| `test_start_bracket` | test_physics.py | C6: tracks start in the bracket covering the confirmation range, else in the farthest one. |
+
+### Scheduler
+
+| Test | File | What it checks |
+|---|---|---|
+| `test_priorities_and_latency_requirement` | test_physics.py | Priorities of the search volumes (P1 when self-protection, else P4_n) and the latency requirement. |
+| `test_priority_queue_and_shedding` | test_physics.py | Cobham waits grow with the priority rank; shedding stretches P4 (lowest sub-priority first), then P3, and declares the mission infeasible when P0-P2 alone exceed the time. |
+| `test_synthetic_timeline_serves_priorities` | test_physics.py | The greedy timeline serves the calibration at once and keeps the updates on time when the face is light. |
+| `test_scheduler_mission_keys` | test_physics.py | Invalid scheduler keys of a sector (self_protection, search_priority, latency_max_s) are refused. |
+| `test_bit_reversed_morton_is_prefix_uniform` | test_physics.py | V1: on a square grid of 32 x 32 points, the first 4^k pointings fall one in each of the 4^k sub-squares. |
+| `test_lattice_shifts_and_counts` | test_physics.py | V2: the shifted lattices of a uniform region have about the same number of points, area / cell area. |
+| `test_scheduler_timeline_replayed_as_built` | test_physics.py | 5.5 B (user, 13 November 2026): the Timeline window replays the scheduler's synthetic timeline from an exact result; the replay gives back, face by face and band by band, the figures the run stored (same classes, same draws), and its ... |
+| `test_mc_greedy_matches_the_scheduler_rule` | test_physics.py | Step 5.4 M2-1: the drawn timeline serves by priority then deadline without preemption, as scheduler._timeline: a P2 task released during a long P4 dwell waits for its end, then goes before the next P4. |
+
+### Compute and data
+
+| Test | File | What it checks |
+|---|---|---|
+| `test_compute_look_cost_by_hand` | test_physics.py | B1-B4: one S pulse of 1 ms PRI at 100 MHz, one beam, no bank: each function counted from the file's values. |
+| `test_compute_budget_invariants` | test_physics.py | C4, D1, F2: power = static + operations + transport, capacity from the ceiling, the scheduler's latency holds the processing latency; peak beams >= mean beams. |
+| `test_compute_partition_dwell_beams` | test_physics.py | A3: a partition's RX beams field is per TX beam (sub-aperture): the dwell forms field x b_tx beams; the other modes field x positions per dwell. |
+| `test_compute_memory_counts` | test_physics.py | Memory: per face, buffers = the sum of the bands' peaks, against the file's capacity and bandwidth. |
+
+### Re-pointing in flight
+
+| Test | File | What it checks |
+|---|---|---|
+| `test_repoint_navigation_error_by_hand` | test_physics.py | C1-C2: error of a transmission from the file's navigation values, its two-way loss in every band's losses, the acceleration that reaches the tolerance gives exactly the tolerance. |
+| `test_repoint_lever_arm_by_hand` | test_physics.py | The apertures 59.3 m from the centre of gravity: speed, acceleration, error left and coherent loss. |
+| `test_repoint_migration_skips_ship_frame_and_flags_overload` | test_physics.py | D1-D2: a ship-frame volume never migrates; a volume whose face load would overload its neighbour is flagged. |
+| `test_turning_the_ship_turns_the_faces` | test_physics.py | Volumes and sky fixed in ICRF, ship turned 90 deg about its axis: face k now does what face k+1 did (within the small asymmetry of the structure: radiator wings on +/-X, and the sampling of the sky noise, whose blocks are not invariant by ... |
+
+### Load control
+
+| Test | File | What it checks |
+|---|---|---|
+| `test_rule_enough_resources_serves_every_demand_at_least_cost` | test_physics.py | Every demand at full service; a share two faces scan goes to the cheaper face (B2), nothing moved. |
+| `test_rule_ship_short_serves_the_tiers_in_order_and_loses_range_first` | test_physics.py | Ship pool short (6.4 MW under the ceiling): P1 in full, the P4 volumes at a common level m = 0.6, their range m^(1/4) (A1, A4), their revisit kept; m below rho_min^4: range at rho_min, the revisit stretched (A2). |
+| `test_rule_moves_overlap_shares_to_the_neighbouring_face` | test_physics.py | A face capped by the operator (1 MW under the ceiling): the overlap shares it cannot serve go to the neighbour at their higher cost (B1), the volume at full service. |
+| `test_rule_progressive_filling_and_spare_to_the_revisits` | test_physics.py | Same tier: a volume on a capped face held at what the face allows, the other rising on what it cannot use (no under-use); the spare shortens the revisit of the one allowed to (D1), up to the ship pool here. |
+| `test_rule_time_budget_binds_and_never_shed_tiers_flag_the_mission` | test_physics.py | The Ku time of a face is a resource of its own (C1): a track bracket held at 0.8 / 1.6 of its load; a P2 confirmation not served in full makes the mission not tenable; a share no face scans is reported. |
+| `test_rule_exact_overlap_share_moves_to_the_neighbour` | test_physics.py | Pass R3b: the part of a volume that the neighbouring face also reaches (optimizer.face_overlap) is a share either face may serve; F1 capped at 0.5 MW (0.4 MW under the ceiling): the overlap share goes to F2, the rest on F1 sets the level ... |
+| `test_allocate_rule_on_an_exact_result` | test_physics.py | Pass R3a: the exact needs as the rule's demands. |
+| `test_moved_results_shift_the_face_totals` | test_physics.py | Pass R3c (moves at plan kept): the rule serves 40 % of F1's load of volume A on F2 at a dearer cost; A's face totals follow the rule's split, its positions leave F1 for F2 in proportion of the energy F1 loses, A is marked moved (no move ... |
+| `test_verdict_degraded_search_volume` | test_physics.py | Pass R3d (decision 6 of R3): a search volume held at rho_min or above with its revisit: DEGRADED; its revisit given way: NOK; a self-protection volume (P1, never shed): NOK; the mission state NOK > DEGRADED > ALERT > OK; the volumes below ... |
+| `test_mission_choice_relieves_the_most_loaded_face` | test_physics.py | B: a sector moves to an alternative plan when it lowers the most loaded face of the mission, even at a higher cost of its own; no alternative better for the mission -> no change. |
+| `test_couplings_feed_back_only_what_moves_a_choice` | test_physics.py | Couplings: the eclipse as the probability of a whole echo loss, the share of the common S slots, whatever its mean loss (return on 3.2 / 5.2 from step 5.4); the false-alarm cost only when the false alarms depend on the waveform (fa_mode ... |
+| `test_margin_fill_one_factor_until_a_face_or_rr_min` | test_physics.py | R3: one factor raised for every search volume; the volumes of the face that reaches X stop, the others go on until their own face reaches X or their rr_min_s. |
+| `test_margin_reuse_corrects_a_non_linear_resource` | test_physics.py | R4: a resource that grows faster than the revisit (here as g^2) is corrected by its secant and the filling redone: the real utilisation ends within the tolerance of X; realloc_mode NONE or PRIO_TRACK -> no search reuse. |
+| `test_margin_reuse_is_the_last_power_tier` | test_physics.py | R5: the part of a search drawn by its shortened revisit is tier P5, after every search P4_n. |
+| `test_load_ceiling_alert_between_ceiling_and_one` | test_physics.py | Step 5.2 P7 (V4 c): a face whose binding resource lies above the load ceiling and within 1 is flagged (safety reserve in use); above 1 it is the verdict's fault, not this alert. |
+| `test_prio_track_speeds_up_the_track_cadence_only` | test_physics.py | Step 5.2 P7: PRIO_TRACK -> one factor h on every track bracket up to the load ceiling (0.1 + 0.1 h = 0.6, h = 5), the search untouched; a bracket stops at its rr_min_s; NONE / PRIO_SEARCH -> no track reuse. |
+| `test_reuse_default_floors` | test_physics.py | Step 5.2 P7 (user): without rr_min_s the reuse stops at rr_min_track_s (0.1 s) for the tracks and rr_min_search_s (1 s) for the search; a period already at or below the floor is not sped up. |
+| `test_reuse_bisection_on_a_step_resource` | test_physics.py | Step 5.2 P7: a resource that jumps (a step, as the simultaneous Ku beams) defeats the secant: the factors are cut back together by bisection and the result stays within the load ceiling. |
+| `test_saturation_table_extra_tracks_alone` | test_physics.py | Step 5.2 P7: manageable saturation of a bracket = room up to the load ceiling / cost of one more track, the smallest over the resources; the cost comes from one probe of max(1, 10 % n) more tracks per bracket. |
+| `test_track_floor_from_the_loss_chain` | test_physics.py | Step 5.2 P7 (D1): t_max = the period where the loss per update crosses p_loss_max (log-log), the factors above sat_stretch_stage only for a bracket still within it, capped by latency_max_s. |
+| `test_critique_threshold_per_mode` | test_physics.py | Step 5.2 P7 (D3, D4): PRIO_SEARCH / NONE stretch every track (n too) to t_max with the search kept: N x cost x rr / t_max <= room + n x cost; PRIO_TRACK adds the room the P4_n search gives back at its rr_max first; the first task shed ... |
+| `test_ku_levers_give_back_burn_through_and_confirmations` | test_physics.py | Step 5.2 P7 (Q16): P3' Ku time dropped, Ku confirmations moved to S2 (Ku freed, S2 S time taken). |
+| `test_a_slower_revisit_never_meets_the_need` | test_physics.py | User, 13 November 2026: a volume's revisit is a requirement of its own (each direction looked at every rr_target_s: a target may appear inside it). |
+| `test_redundancy_uses_the_plans_given` | test_physics.py | Step 5.3 P3: with the plans of a run, find_redundancies plans no sector itself (a sector without a plan meets nobody's need: no finding). |
+| `test_redundancy_advice_comes_first_and_applies` | test_physics.py | Step 5.3 P3: a fully redundant volume weighing 0.3 on an S time in alert is advised first (drop), a partly redundant one is trimmed to its pieces; apply_changes drops or replaces the volume. |
+| `test_overlap_takeable_within_the_neighbour_margin` | test_physics.py | Step 5.3 P3: face F1 could hand over to F2 a zone that costs F2 15 % of S time; F2 is at 74 % for a ceiling of 80 %, so 0.06 / 0.15 = 40 % of the zone is takeable, relieving F1 by 40 % of its 10 %; the ship energy (faces pro rata, not ... |
+| `test_verdict_states_by_kind` | test_physics.py | Step 5.3 P1: resource OK up to the load ceiling, ALERT up to 1, NOK above; spec OK up to 1, NOK above; transient ALERT above 1; an infinite load (None) fails a resource or a spec and alerts a transient. |
+| `test_verdict_ko_alert_priorities_and_limiting` | test_physics.py | Step 5.3 P1: a face in its safety reserve alerts, a tier P2 not served in full fails the mission (P2 unreachable), a revisit stretched fails its sector; the limiting resource is the highest resource load. |
+| `test_verdict_on_the_frozen_missions` | test_physics.py | Step 5.3 P1: the verdict frozen with each mission is the one recomputed from its outputs, without NaN or infinity, and the mission state is the worst constraint state. |
+| `test_advice_laws_alone_and_uniform` | test_physics.py | Step 5.3 P2: a face 0.4 above the ceiling (S time 1.2, ceiling 0.8), a search of share 0.6 alone keeps f = 1/3 of its load: range x f^(1/4), RR / f, RCS / f, rounded to 3 digits on the relieving side; the track bracket (0.3) cannot alone; ... |
+| `test_verify_bisects_to_the_smallest_relaxation` | test_physics.py | Step 5.3 P2: a mission whose load goes as (R / 1000)^4 x 1.2 holds at the ceiling 0.8 for R <= 903.6 km; from the estimate 759 km the verification keeps the largest range that holds, within the 6 bisection steps. |
+| `test_search_law_counts_the_look_spacing` | test_physics.py | Step 5.3 P2 (user, 27 October 2026): the range of a volume is the worst one, the looks that count being spaced v RR beyond it. |
+| `test_verdict_grouped_by_constraint` | test_physics.py | 5.5 Q6 (user, 13 November 2026): the verdict grouped as the preparation's Diagnosis: Volumes first, then the faces, then the ship; every constraint once, each advice under its constraint, the worst first. |
+| `test_track_reuse_is_the_last_power_tier` | test_physics.py | Step 5.2 P7: the energy of a sped-up track bracket beyond its updates at the period asked is tier P5. |
+
+### Monte-Carlo verification
+
+| Test | File | What it checks |
+|---|---|---|
+| `test_mc_wilson_interval` | test_physics.py | Step 5.4 G3: Wilson interval at 95 % (reference values) and its limits. |
+| `test_mc_poisson_and_quantile_intervals` | test_physics.py | Step 5.4 M2: Poisson interval of a count (Byar, reference values at 95 %) and the order-statistic interval of a quantile (contains the true 95 % quantile of an exponential sample). |
+| `test_mc_rows_enter_the_verdict` | test_physics.py | Step 5.4 M4 (Q1, Q2): the rows of a Monte-Carlo run go into the verdict with the source MC, their analytic value and interval; a NOK by Monte-Carlo makes the mission NOK; the model rows keep the source "model"; the run's states are the ... |
+| `test_mc_load_ceiling_bisection` | test_physics.py | Step 5.4 M4 (Q3-Q5, one factor per band): the timelines hold while the latency (upper bound) and the late updates are within their limits; per band the ceiling is the band's most loaded face at the largest factor g_b that holds (bisection ... |
+
+### Mission settings and target presentation
+
+| Test | File | What it checks |
+|---|---|---|
+| `test_mission_settings_keys` | test_physics.py | A: mission and volume settings are checked and reach the criteria. |
+| `test_mission_rx_sidelobe_setting` | test_physics.py | Per-sector option: default when absent, validated, kept by the CSV round trip, used by the optimiser. |
+| `test_sector_alerts_of_step_1_2` | test_physics.py | Default -25 dB held everywhere (no flag); a -35 dB volume reaching large Ku scans gets the Ku flag. |
+| `test_track_model_mission_keys` | test_physics.py | Sector keys of step 3.3 are checked. |
+| `test_margin_reuse_mission_keys_validated` | test_physics.py | Margin reuse keys: the former auto_alloc_max, rr_min_s above the target, an unknown realloc_mode and a load ceiling above 1 are refused; valid values pass. |
+| `test_search_rr_max_validated` | test_physics.py | rr_max_s below the revisit asked is refused, above it accepted; the crossing interpolation of the margin returns the crossing or None. |
+| `test_track_rr_min_validated` | test_physics.py | A bracket's rr_min_s must be positive and not above its update period. |
+| `test_default_sectors_and_brackets_are_valid` | test_physics.py | The default box and cap sectors and the default tracking bracket of the editor are valid. |
+| `test_test_missions_are_valid` | test_physics.py | Every test mission passes the validation. |
+| `test_invalid_sector_is_refused` | test_physics.py | A zero-width or empty sector, a zero closing speed, an unknown Swerling case, overlapping brackets and a bracket beyond the detection range are refused. |
+
+### Fast estimate
+
+| Test | File | What it checks |
+|---|---|---|
+| `test_fingerprints_of_the_recalibration_and_the_cost_profile` | test_physics.py | Pass R3d (M3) and option (c): the recalibration of a volume holds while its geometry and requirements stay (its name aside); its cost profile does not depend on its geometry (the attitude never recomputes it), only on its requirements and ... |
+| `test_fast_estimate_always_on` | test_physics.py | Option (c), user 10 November 2026: the fast estimate's always-on has the processing at its static share (compute.static_frac x power.dbf_kw) until an exact run measures it (calib ALWAYS_ON_KEY). |
+| `test_live_allocation_from_the_fast_estimate` | test_physics.py | R2: the rule on the fast estimate. |
+| `test_instant_profile_prices_the_tracks_by_the_step_3_3_model` | test_physics.py | 5.5, renvoi of step 3.3 (user, 13 November 2026, Q5): the instant profile's track brackets are the exact budget's (tracking.sector_budget, at the peak): at the Ku frequency the exact run kept, they equal the frozen exact run of ... |
+| `test_fast_estimate_follows_the_rx_setting` | test_physics.py | Equivalent-range scaling of the cost table: -35 dB costs more energy than the table's -25 dB. |
+| `test_cost_table_matches_the_parameter_file` | test_physics.py | cost_table.json is built from the parameter file: same grid and powers (else rerun tools/gen_cost_table.py). |
+| `test_diagnosis_of_the_live_estimate` | test_physics.py | 5.5 point A (user, 13 November 2026): a volume alone is served as asked, no constraint in alert; every face capped below its need: the faces' energy at the ceiling hold the volume (ALERT, limited by them), and the lever of the volume alone ... |
+
+### Time profile along the flight plan
+
+| Test | File | What it checks |
+|---|---|---|
+| `test_profile_availability_and_longest_outage` | test_physics.py | P3 (user, 10 November 2026): each instant holds until the middle of the next interval; shares of the time held / degraded / lost, the longest run of lost instants and its ratio to the revisit asked. |
+| `test_profile_events_and_flags` | test_physics.py | P4, P5: a state worse than before, or a range down by more than flag_drop_db in energy, flags the instant; at most flag_max of them, the worst first; every state change is an event. |
+| `test_profile_sampling_keeps_turns_and_the_time_step` | test_physics.py | P1: the journal's instants kept at least every sample_max_s, at each attitude waypoint, and when the attitude has turned by sample_turn_deg (a fake scenario turning 0.1 deg/s about Z after t = 300 s, a still orbit). |
+
+### Array errors and calibration
+
+| Test | File | What it checks |
+|---|---|---|
+| `test_array_error_loss_replaces_the_lumped_calibration` | test_physics.py | B4: the 'calibration' loss of each band is the Ruze loss of the residual errors, TX and RX; no error, no loss. |
+| `test_array_error_figures_and_checks` | test_physics.py | B5-B6: sidelobe floor well under the RX options, boresight under the angle floor; the checks fire otherwise. |
+
+### Frames and navigation
+
+| Test | File | What it checks |
+|---|---|---|
+| `test_rotations_round_trip` | test_physics.py | Quaternion to matrix to quaternion and 3-2-1 Euler angles round trip to 1e-12 on random attitudes; the matrices are rotations; a 90 deg turn about Z takes X to Y. |
+| `test_rtn_and_limb_axes` | test_physics.py | RTN axes of an inclined orbit (R radial, T along track, N = R x T), limb depression acos(R / r) lower for a higher altitude band, and the six frames offered. |
+| `test_velocity_frame_follows_the_velocity` | test_physics.py | The velocity frame (user, 12 November 2026): X = v exactly on an eccentric orbit (rtn's Y is off by the flight path angle), Z = the orbit normal, right-handed; a cap at phi 0, eps 0 is centred on the direction of travel whatever the ... |
+| `test_limb_band_follows_the_altitude` | test_physics.py | A limb box is an eps band below the local horizontal, acos((R + h) / \|r\|) lower; ship pointed with +Z zenith. |
+| `test_inertial_frame_with_identity_attitude_is_the_ship_frame` | test_physics.py | Sectors and sky in ICRF axes with the identity attitude give the ship-frame run (the Sun and Moon sectors, one frequency: the frames are tested, the full mission is in the snapshots). |
+| `test_invalid_frames_are_refused` | test_physics.py | An invalid navigation (two messages, a quaternion not unit, a bad epoch, a position without velocity, no orbit plane) or frame (unknown, or rtn / limb / velocity without an orbit) is refused, by the validation with its message and by the ... |
+| `test_sky_inconsistent_with_the_navigation_is_flagged` | test_physics.py | An Earth of the sky away from where the navigation puts it is flagged; the consistent test mission is not. |
+
+### The mission-preparation tool
+
+| Test | File | What it checks |
+|---|---|---|
+| `test_gui_modules_import` | test_physics.py | The modules of the graphical interface import (offscreen Qt). |
+| `test_static_3d_scene_builds` | test_physics.py | Every builder of the static 3D scene runs (the GUI opens on it; a stale helper once broke the start-up). |
+| `test_mission_report_page` | test_physics.py | 5.5 C (user, 13 November 2026): the mission report is one self-contained HTML page with its nine sections, every constraint of the verdict once in its table, every advice, and the parameter trace (annex on request). |
+
+### Test bench and infrastructure
+
+| Test | File | What it checks |
+|---|---|---|
+| `test_fingerprint_follows_system_values_only` | test_physics.py | The fingerprint of the parameter file changes with a system value and not with a setting of the tool (the raster resolution). |
+| `test_parameter_file_entries_are_complete` | test_physics.py | Every entry of the parameter file has a valid status and a source (the tool settings excepted), and the summary counts them all. |
+| `test_every_parameter_is_read_by_the_code` | test_physics.py | An entry nothing reads is a dead value (renamed or forgotten in the code). |
+| `test_param_trace_records_the_readers` | test_physics.py | Step 5.6 (parameter traceability): with RADAR_PARAM_TRACE a process records each (entry, module, function) it reads, once, in <directory>/<pid>.jsonl; a module constant is read by "<module>", a call inside a function by that function; ... |
+| `test_traceability_document_is_current` | test_physics.py | Step 5.6: Documentation/Parameter_traceability.md carries the stamps of the values and statuses of the file; after an edit of radar_system.toml it must be generated again (python tools/gen_param_trace.py, or the next N3, which regenerates ... |
+| `test_invalid_parameter_file_is_refused` | test_physics.py | A malformed parameter file (a bare value, an invalid status, a missing or unknown field, a syntax error naming the file) is refused with its message. |
+| `test_missing_parameter_file_is_refused` | test_physics.py | A parameter file that does not exist is refused ('not found'). |
+| `test_missing_parameter_names_the_file` | test_physics.py | Reading an entry absent from the file raises an error that names radar_system.toml. |
+| `test_outputs_match_snapshot` | test_snapshots.py | The outputs of a case against its frozen snapshot, at a relative tolerance of 1e-9. |
+| `test_every_test_mission_is_a_case` | test_snapshots.py | Every mission file of tests/missions is a case of the test bench, and only those. |
+| `test_difference_engine` | test_snapshots.py | The comparison itself: within tolerance is equal, beyond is reported with its path. |
+| `test_reference_archive_is_complete` | test_reference.py | The reference archive of the frozen version exists; a case added since has no reference and is reported, not failed. |
+| `test_gap_to_reference` | test_reference.py | The outputs of a case against its archived reference (relative 1e-9); a gap is reported with the key figures that changed, never failed. |
+| `test_model_follows_the_array` | test_flexibility.py | A variant of the arrays: counts and area from the file, gain and reach move as the physics says, the whole chain runs (optimiser, tracking, scheduler, verdict, fast estimate). |
+
+### Tests not cited by the design reference
+
+The scenario simulator (`test_sim.py`): it builds the flight and the truth, outside the radar model that the design reference describes. Any other test listed here is a check that no section cites yet.
+
+| Test | File | What it checks |
+|---|---|---|
+| `test_valid_scenario_and_defaults` | test_sim.py | S1: a complete scenario is valid; the defaults come from [sim] (step, PN constant) and the format. |
+| `test_invalid_scenarios_are_explained` | test_sim.py | S1: each problem gives a clear message naming the element. |
+| `test_load_save_roundtrip` | test_sim.py | S1: save then load gives the normalised scenario; the mission path becomes absolute; a bad file is refused with every problem listed. |
+| `test_scenario_editor_forms` | test_sim.py | S5: the editor builds, adds and removes elements and manoeuvres, switches an orbit type, keeps one form per page (no stale widgets) and writes a JSON that reads back identical. |
+| `test_two_body_period_and_energy` | test_sim.py | C1-C2: without J2 a circular orbit closes after 2 pi sqrt(a^3 / mu) (RK4 at 1 s: within 1 m) and the energy holds; elements -> state gives \|r\| = a, \|v\| = sqrt(mu / a). |
+| `test_j2_nodal_regression` | test_sim.py | C1: the node regresses at -3/2 n J2 (Re / p)^2 cos i (secular rate of the Earth's J2). |
+| `test_impulse_and_burn_change_the_velocity` | test_sim.py | C3: an impulse adds its dv at t_s (rtn: along track); a burn adds a x duration, the step split at its edges. |
+| `test_relative_state_groups_and_impact` | test_sim.py | P6, P10, P11: a relative object starts range_km from the ship along its direction, closing at v_close; a group draws its members around the reference (seeded, same draw twice); an object aimed at the Earth impacts. |
+| `test_singer_statistics` | test_sim.py | C4: the drawn Singer acceleration has the class's intensity (the velocity spread grows accordingly). |
+| `test_pn_intercepts_the_ship` | test_sim.py | C5: a KKV closing from 300 km with a 200 m/s transverse error and PN from 200 km passes within a few metres; without guidance it misses by ~ 200 m/s x range / v_close. |
+| `test_pnr_frame_and_node_preview` | test_sim.py | The manoeuvre node (user, 29 October 2026): the pnr frame (X along v, Y along r x v, Z = X x Y) and the one-body preview of an impulse and a burn, which keeps within a metre of the full propagation over 900 s. |
+| `test_ship_manoeuvres` | test_sim.py | The ship takes manoeuvres as any object (user, 29 October 2026): an impulse changes its velocity from its time on (before it, the path is the free one); its pn needs a target other than itself, bounded by the class sim.ship_manoeuvre_class ... |
+| `test_attitude_conventions` | test_sim.py | Axes of the user: Z roll axis, XZ the horizontal; yaw about Y (nose toward +X), pitch about X (nose up toward +Y), roll about Z (+X wing down); the orbital reference X = -R, Y = N, Z = T; prograde with roll 0 is the orbital reference on a ... |
+| `test_slew_is_the_trapezoid` | test_sim.py | G1: a 60 deg slew at 10 deg/s with 15 deg/s2 lasts 60 / 10 + 10 / 15 = 6.67 s from t_s, the rate stays at most rate_dps, then the attitude is held (the attitudes recorded every 0.1 s here: the record step, 1 s by default, would hide the ... |
+| `test_target_tracking_unfinished_slew_and_ship_frame_state` | test_sim.py | G1-G2: the ship turns its nose toward a target and follows it; a slew still running when the next waypoint starts is logged; a relative state in the ship frame is resolved with the ship's attitude. |
+| `test_object_flies_waypoints_toward_the_ship` | test_sim.py | G2 bis: a KKV flies waypoints too (the ownship's limits); aimed at "ship", its nose follows the ship. |
+| `test_face_of_rule` | test_sim.py | G3: a face normal is owned by its face at theta 0; (u, v, w) rebuild the direction in the owner's frame; the sphere raster of the tool uses the same rule. |
+| `test_hermite_states_between_records` | test_sim.py | G4: the cubic Hermite between the 1-s records stays within 1 m of the truth at every 0.1-s step (ship in orbit, KKV under proportional navigation). |
+| `test_aspect_rcs_direction_and_structure` | test_sim.py | G5-G7: a KKV closing on the ship (nose on its relative velocity) is seen nose on, its RCS the class table at 0 deg plus its offset; its direction in the ship frame is the one it was placed at; the structure loss is the face's blockage ... |
+| `test_occultation_and_shadow` | test_sim.py | G7-G8: an object on the far side of the Earth is occulted by it, a near one is not; a ship behind the Earth from the Sun is in the umbra (the whole solar disk hidden), on the Sun side it is lit. |
+| `test_ephemerides_against_meeus` | test_sim.py | G8: Meeus, examples 25.a (Sun, 1992 October 13.0 TD: longitude 199.90988 deg, R 0.99766 AU) and 47.a (Moon, 1992 April 12.0 TD: longitude 133.162655 deg, latitude -3.229126 deg, distance 368409.7 km); the precession matrix is the identity ... |
+| `test_navigation_without_errors_is_the_truth` | test_sim.py | N1: without errors the message at t is the truth (attitude, state), every 1 / nav_rate_hz; the angular rate is the slew's (10 deg/s cruise about the ship's Y axis). |
+| `test_navigation_errors_statistics_and_latency` | test_sim.py | N2-N3: with meta.nav_errors the attitude and rate errors are white with the sigmas of [repointing], the position and velocity offsets constant over the run, the message stamped t describes t - nav_latency_s; the same seed gives the same ... |
+| `test_sky_and_mission_at_t` | test_sim.py | N4-N9: the sky at t is a valid mission sky (Sun, Earth, Moon, galactic frame, the stand-off jammer at its range), the Earth's angular radius and surface Doppler of a circular orbit; the mission at t passes the mission-preparation checks ... |
+| `test_journal_roundtrip_and_summary` | test_sim.py | N10-N13: a run writes the journal and the summary next to the scenario; the journal reads back the scenario, the truth (exactly), the geometry (float32) and the 100 Hz navigation; the summary agrees with the geometry. |
+| `test_manoeuvre_node` | test_sim.py | The manoeuvre node (user, 29 October 2026): the impulse chosen in the box shows its node on its body's path; a handle held pulled changes the delta-v along its axis, the box shows it; a time typed in the box moves the node; the node ... |
+| `test_multitracks` | test_sim.py | Multitracks (user, 29 October 2026): objects of one identity and class within MULTITRACK_PX of one another on screen are drawn as one symbol with a doubled outline, their number under it, one data box; another identity stays apart; a zoom ... |
+| `test_tree_and_view_selection` | test_sim.py | The editor's tree and the 3D view choose the same body (user, 29 October 2026): a click on an object, on a group's member or on OWNSHIP chooses it (its group) in the tree, the view keeping the member clicked; a choice in the tree selects ... |
+| `test_manoeuvre_mark_selects_everywhere` | test_sim.py | A click on a manoeuvre's mark on a path (user, 8 November 2026) chooses its body in the tree, its line in the action list and shows its node; a group's manoeuvre is marked on its first member; an appearance's mark chooses the body only. |
+| `test_labels_behind_the_camera_blank` | test_sim.py | A label whose point lies behind the camera is not drawn (user, 8 November 2026: vtkLabeledDataMapper drew it mirrored onto the screen, data boxes of bodies out of sight piled up in the sky); it comes back in front. |
+| `test_event_marks_follow_the_classification` | test_sim.py | The events' marks on the paths are in their body's colour (its identity) and follow a change of classification, which needs no propagation (user, 29 October 2026). |
+| `test_equatorial_orbit` | test_sim.py | A new central body puts the ship on a circular orbit in its equatorial plane, at 1.5 equatorial radii. |
+| `test_state_to_elements` | test_sim.py | P73: the state of elements gives them back; circular and equatorial orbits by the conventions of the docstring. |
+| `test_action_list` | test_sim.py | W1-W3: the attitude waypoints and the manoeuvres read as one chronological list (time, type, parameters), the waypoints sorted by time in the scenario (the first without a slew rate); an object of class KKV flies waypoints on demand ... |
+| `test_sim_view_offscreen` | test_sim.py | S6-S7: the view shows a propagated run in both views (Earth, Moon and Sun at their places, trajectories, objects, lines of sight, the linked mission's volumes), centres on a body (OWNSHIP or an object) and zooms, lists the events, plays ... |
+| `test_third_body_attraction` | test_sim.py | O1-O3: the Moon and the Sun pull a low-orbit object by ~1e-6 m/s2 (tidal 2 mu r / d^3 along their line), the differential term vanishes at the centre, the gridded positions match the ephemeris within 1 m; a high orbit drifts by kilometres ... |
+| `test_planets` | test_sim.py | The planets (user, 29 October 2026): JPL approximate elements within 0.2 % of the known distances at three close approaches; each one pulls the objects (sim.planets_gravity), by far less than the Sun. |
+| `test_major_moons` | test_sim.py | The major moons (user, 29 October 2026): JPL mean elements; their mean longitude rates read the table's period right (Jupiter's: the mean anomaly's, the others: sidereal; Phobos, Deimos, Triton from their IAU synchronous rotation) within ... |
+| `test_any_central_body` | test_sim.py | Any celestial body as the scenario's central body (user, 30 October 2026): the others pull (the Earth among them), a low orbit around Europa stays near circular under Jupiter's tide, the geometry adds the central body and its planet as ... |
+| `test_identity_colours_match_the_symbology` | test_sim.py | The objects' colours by classification are the identity frames' colours of the symbology. |
+| `test_ship_name` | test_sim.py | The ship is named (default OWNSHIP), renamable without propagating; no object may take its name. |
+| `test_no_propagation_for_non_physical_changes` | test_sim.py | A renaming, a classification (identity) or the scenario's name: no propagation; a characterisation (class), a value of the dynamics: propagation. |
+| `test_geometry_seen_from_the_apertures` | test_sim.py | The ship turns about its centre of gravity: range and range rate are the apertures', 59.3 m ahead on +Z. |
+| `test_lunar_interception_scenario_loads` | test_sim.py | The lunar scenario (scenarios/moon_interception.json, user 29 October 2026): OWNSHIP in a low circular orbit; SHIP_1 on an orbit at 20 deg of OWNSHIP's plane, passing it near 900 s; 20 KKV fired by SHIP_1 at 300 s with a 5000 m/s impulse ... |
+| `test_load_propagates_and_problems_block_play` | test_sim.py | A scenario created or opened is previewed at once whatever its size (the scenario editor's preview, user 8 November 2026), not with problems; while the validation fails Play is greyed and Space does nothing; a closing window stops the ... |
+| `test_window_closes_during_the_playback` | test_sim.py | No frame after the window's close: the playback's timer would draw without a render window (user, 30 October 2026). |
+| `test_labels_in_double_precision` | test_sim.py | The labels' points in double precision: in single, 31 m steps at the Moon's range shook them when zoomed in. |
+| `test_main_window_fits_the_screen` | test_sim.py | The main window starts at tool.display.window_size (2560 x 1440) on a screen large enough, cut to the available area in a direction that does not fit (5120 x 1440 with its task bar), maximised when neither fits (1920 x 1080); never larger ... |
+| `test_shared_selection` | test_sim.py | 5.5 E1 (user, 13 November 2026, Q1-Q5): one selection for the window: a volume chosen in the preparation's list is the one of the Results (verdict tree, per-sector table) and back; a face (its load column) is the verdict's face branch; the ... |
+| `test_scenario_tab_layout` | test_sim.py | R1-R6, B14: the Scenario tab: the options column (the form under the tree), the column of the information and the 3D view; the view's controls in the playback bar, the events as marks on its slider; its files, main action and status handed ... |
+| `test_document_formats` | test_sim.py | Phase 6 merge, step A: the single mission file (sections mission and scenario); a mission alone (JSON, CSV) and a scenario naming its mission file open converted; saving writes the single format, read back identical. |
+| `test_kept_exact_calculations` | test_sim.py | 5.7 F1 (user, 29 November 2026): every exact calculation kept with the mission. |
+| `test_kept_exact_calculations_marks_on_the_profile` | test_sim.py | 5.7 F1: the Profile timeline draws a mark per kept exact calculation and a click on it gives its index (a click elsewhere still picks an instant). |
+| `test_document_navigation_from_the_scenario` | test_sim.py | Step B: with a scenario, the mission computed carries the navigation of the scenario's ship at t_nav_s (its orbit state at that instant); without one, the mission as typed. |
+| `test_encounter_nodes_and_closest_approach` | test_sim.py | P70: two circular orbits 20 deg apart, at one speed: nodes half a period apart, the planes' angle, and the closest approach at the same instant (at the second node, where the two bodies meet). |
+| `test_affected_rows` | test_sim.py | The rows an edit touches (user, 8 November 2026): the edited body, the rows that read it (PN target, relative state, group reference), followed until none is left; an attitude aimed at a body moves no path. |
+
+## B. Reference missions
+
+The outputs of every case of the test bench, archived once in `tests/reference/V6.53.2/` and never refrozen (unlike the snapshots of `tests/snapshots/`). `tests/test_reference.py` compares the current outputs with them at a relative tolerance of 1e-09 and reports a gap without failing (`tests/.reference_diff_last.md`): a later version of the model may differ, the gap stays traced. **Test values, not radar performance.**
+
+### model
+
+The radar alone, without a mission: range of the long-range search waveform at 2.8 GHz on the boresight and at 70 deg of scan for the ST, KKV and SHIP classes; search positions per face at 2.7, 2.8 and 2.9 GHz; environment terms with the Sun, the Moon and the Earth on the boresight of face 0; Ku look and confirmation tables.
+
+| Key figure | Value |
+|---|---|
+| WF-LRS range ST @ 0 deg (km) | 8942 |
+| WF-LRS range ST @ 70 deg (km) | 4976 |
+| WF-LRS range KKV @ 0 deg (km) | 745 |
+| WF-LRS range KKV @ 70 deg (km) | 414.6 |
+| WF-LRS range SHIP @ 0 deg (km) | 5857 |
+| WF-LRS range SHIP @ 70 deg (km) | 3259 |
+| positions per face @ 2.7 GHz | 1547 |
+| positions per face @ 2.8 GHz | 1664 |
+| positions per face @ 2.9 GHz | 1785 |
+
+### mission_example
+
+The illustrative mission, ship frame, no sky, no tracking: S01 box (1000 m2, 5000 km, revisit 20 s), S02 cap (0.135 m2, 10-25 km/s, 500 km, revisit 5 s), S03 box over the sphere above -40 deg (3000 m2, 8000 km, revisit 120 s): the basic path of the search optimiser, the verdict and the detection of a redundancy (S02 detects the target of S03).
+
+- Verdict: **OK** (OK 97, ALERT 0, DEGRADED 0, NOK 0 constraints); NOK priorities: none
+- Limiting resource: processing power of F2, load 0.200 (ceiling 0.8)
+- With the margin reuse: memory bandwidth of F1, load 0.786
+
+| Key figure | Value |
+|---|---|
+| S01 status | OK |
+| S01 RR est. (s) | 20 |
+| S01 range at worst scan (km) | 6105 |
+| S01 positions short of range (%) | 0 |
+| S01 unscanned (%) | 0 |
+| S01 sky budget T_sys S (K) | 152.8 |
+| S01 blinded S (%) | 0 |
+| S01 flags | 0 |
+| S02 status | OK |
+| S02 RR est. (s) | 5 |
+| S02 range at worst scan (km) | 568 |
+| S02 positions short of range (%) | 0 |
+| S02 unscanned (%) | 0 |
+| S02 sky budget T_sys S (K) | 152.3 |
+| S02 blinded S (%) | 0 |
+| S02 flags | 0 |
+| S03 status | OK |
+| S03 RR est. (s) | 120 |
+| S03 range at worst scan (km) | 8211 |
+| S03 positions short of range (%) | 0 |
+| S03 unscanned (%) | 0.1 |
+| S03 sky budget T_sys S (K) | 151.8 |
+| S03 blinded S (%) | 0 |
+| S03 flags | 0 |
+| F1 energy | 0.04242 |
+| F1 S time | 0.001067 |
+| F1 Ku time | 0.0001692 |
+| F1 load (energy) | 0.04242 |
+| F2 energy | 0.04598 |
+| F2 S time | 0.001633 |
+| F2 Ku time | 0.0001913 |
+| F2 load (energy) | 0.04598 |
+| F3 energy | 0.04039 |
+| F3 S time | 0.0008333 |
+| F3 Ku time | 0.0001692 |
+| F3 load (energy) | 0.04039 |
+| F4 energy | 0.04039 |
+| F4 S time | 0.0008333 |
+| F4 Ku time | 0.0001692 |
+| F4 load (energy) | 0.04039 |
+| S01 confirmation mode | S2 |
+| S02 confirmation mode | KU1+7 |
+| S03 confirmation mode | KU1+7 |
+
+### mission_example_csv
+
+Sectors S01 and S02 of the illustrative mission read from a CSV file (box and cap): the CSV reader of the mission files.
+
+- Verdict: **OK** (OK 90, ALERT 0, DEGRADED 0, NOK 0 constraints); NOK priorities: none
+- Limiting resource: processing power of F1, load 0.200 (ceiling 0.8)
+- With the margin reuse: S beams of F1, load 0.390
+
+| Key figure | Value |
+|---|---|
+| S01 status | OK |
+| S01 RR est. (s) | 20 |
+| S01 range at worst scan (km) | 6106 |
+| S01 positions short of range (%) | 0 |
+| S01 unscanned (%) | 0 |
+| S01 sky budget T_sys S (K) | 152.8 |
+| S01 blinded S (%) | 0 |
+| S01 flags | 0 |
+| S02 status | OK |
+| S02 RR est. (s) | 5 |
+| S02 range at worst scan (km) | 568 |
+| S02 positions short of range (%) | 0 |
+| S02 unscanned (%) | 0 |
+| S02 sky budget T_sys S (K) | 152.3 |
+| S02 blinded S (%) | 0 |
+| S02 flags | 0 |
+| F1 energy | 0.00935 |
+| F1 S time | 0.0003668 |
+| F1 Ku time | 0.0001667 |
+| F1 load (energy) | 0.00935 |
+| F2 energy | 0.01031 |
+| F2 S time | 0.0008333 |
+| F2 Ku time | 0.0001888 |
+| F2 load (energy) | 0.01031 |
+| F3 energy | 0.008844 |
+| F3 S time | 3.333e-05 |
+| F3 Ku time | 0.0001667 |
+| F3 load (energy) | 0.008844 |
+| F4 energy | 0.008844 |
+| F4 S time | 3.333e-05 |
+| F4 Ku time | 0.0001667 |
+| F4 load (energy) | 0.008844 |
+| S01 confirmation mode | S2 |
+| S02 confirmation mode | KU1+7 |
+
+### mission_veille500
+
+Forward 30 deg cone split per face (ST class, 1000 m2, 8000 km, revisit 120 s) and a KV search up to 75 deg of elevation (0.135 m2, 25 km/s, 500 km, revisit 20 s): a mission bound by the energy of the faces, verdict NOK on one P4 constraint.
+
+- Verdict: **NOK** (OK 110, ALERT 0, DEGRADED 0, NOK 1 constraints); NOK priorities: P4_1
+- Limiting resource: energy of F1, load 0.378 (ceiling 0.8)
+- With the margin reuse: energy of F2, load 0.800
+
+| Key figure | Value |
+|---|---|
+| CONE_D1 status | OK |
+| CONE_D1 RR est. (s) | 120 |
+| CONE_D1 range at worst scan (km) | 8113 |
+| CONE_D1 positions short of range (%) | 0 |
+| CONE_D1 unscanned (%) | 0 |
+| CONE_D1 sky budget T_sys S (K) | 152.8 |
+| CONE_D1 blinded S (%) | 0 |
+| CONE_D1 flags | 0 |
+| CONE_D2 status | OK |
+| CONE_D2 RR est. (s) | 120 |
+| CONE_D2 range at worst scan (km) | 8113 |
+| CONE_D2 positions short of range (%) | 0 |
+| CONE_D2 unscanned (%) | 0 |
+| CONE_D2 sky budget T_sys S (K) | 152.8 |
+| CONE_D2 blinded S (%) | 0 |
+| CONE_D2 flags | 0 |
+| CONE_D3 status | OK |
+| CONE_D3 RR est. (s) | 120 |
+| CONE_D3 range at worst scan (km) | 8113 |
+| CONE_D3 positions short of range (%) | 0 |
+| CONE_D3 unscanned (%) | 0 |
+| CONE_D3 sky budget T_sys S (K) | 152.8 |
+| CONE_D3 blinded S (%) | 0 |
+| CONE_D3 flags | 0 |
+| CONE_D4 status | OK |
+| CONE_D4 RR est. (s) | 120 |
+| CONE_D4 range at worst scan (km) | 8113 |
+| CONE_D4 positions short of range (%) | 0 |
+| CONE_D4 unscanned (%) | 0 |
+| CONE_D4 sky budget T_sys S (K) | 152.8 |
+| CONE_D4 blinded S (%) | 0 |
+| CONE_D4 flags | 0 |
+| VEILLE_KV status | OK |
+| VEILLE_KV RR est. (s) | 20 |
+| VEILLE_KV range at worst scan (km) | 440 |
+| VEILLE_KV positions short of range (%) | 1.3 |
+| VEILLE_KV unscanned (%) | 14.4 |
+| VEILLE_KV sky budget T_sys S (K) | 152.3 |
+| VEILLE_KV blinded S (%) | 0 |
+| VEILLE_KV flags | 2 |
+| F1 energy | 0.378 |
+| F1 S time | 0.05253 |
+| F1 Ku time | 0.0002224 |
+| F1 load (energy) | 0.378 |
+| F2 energy | 0.378 |
+| F2 S time | 0.05253 |
+| F2 Ku time | 0.0002224 |
+| F2 load (energy) | 0.378 |
+| F3 energy | 0.378 |
+| F3 S time | 0.05253 |
+| F3 Ku time | 0.0002224 |
+| F3 load (energy) | 0.378 |
+| F4 energy | 0.378 |
+| F4 S time | 0.05253 |
+| F4 Ku time | 0.0002224 |
+| F4 load (energy) | 0.378 |
+| CONE_D1 confirmation mode | KU1+7 |
+| CONE_D2 confirmation mode | KU1+7 |
+| CONE_D3 confirmation mode | KU1+7 |
+| CONE_D4 confirmation mode | KU1+7 |
+| VEILLE_KV confirmation mode | KU1+7 |
+
+### mission_redundancy_demo
+
+Ten sectors in pairs (A / B: trimmed, edge, short and long revisit, fine grid, self-protection at 20 km): the redundancy search, its advice and the overlap between faces.
+
+- Verdict: **OK** (OK 142, ALERT 0, DEGRADED 0, NOK 0 constraints); NOK priorities: none
+- Limiting resource: S beams of F3, load 0.335 (ceiling 0.8)
+- With the margin reuse: S beams of F4, load 0.669
+
+| Key figure | Value |
+|---|---|
+| A1_TRIM status | OK |
+| A1_TRIM RR est. (s) | 10 |
+| A1_TRIM range at worst scan (km) | 2008 |
+| A1_TRIM positions short of range (%) | 0 |
+| A1_TRIM unscanned (%) | 0 |
+| A1_TRIM sky budget T_sys S (K) | 152.8 |
+| A1_TRIM blinded S (%) | 0 |
+| A1_TRIM flags | 0 |
+| B1_TRIM status | OK |
+| B1_TRIM RR est. (s) | 10 |
+| B1_TRIM range at worst scan (km) | 2115 |
+| B1_TRIM positions short of range (%) | 0 |
+| B1_TRIM unscanned (%) | 0 |
+| B1_TRIM sky budget T_sys S (K) | 152.8 |
+| B1_TRIM blinded S (%) | 0 |
+| B1_TRIM flags | 0 |
+| A2_VEILLE status | OK |
+| A2_VEILLE RR est. (s) | 300 |
+| A2_VEILLE range at worst scan (km) | 3765 |
+| A2_VEILLE positions short of range (%) | 0 |
+| A2_VEILLE unscanned (%) | 0 |
+| A2_VEILLE sky budget T_sys S (K) | 152.8 |
+| A2_VEILLE blinded S (%) | 0 |
+| A2_VEILLE flags | 0 |
+| B2_AUTOPROT status | OK |
+| B2_AUTOPROT RR est. (s) | 0.2 |
+| B2_AUTOPROT range at worst scan (km) | 299 |
+| B2_AUTOPROT positions short of range (%) | 0 |
+| B2_AUTOPROT unscanned (%) | 0 |
+| B2_AUTOPROT sky budget T_sys S (K) | 152.8 |
+| B2_AUTOPROT blinded S (%) | 0 |
+| B2_AUTOPROT flags | 1 |
+| A3_HIBAND status | OK |
+| A3_HIBAND RR est. (s) | 10 |
+| A3_HIBAND range at worst scan (km) | 3412 |
+| A3_HIBAND positions short of range (%) | 0 |
+| A3_HIBAND unscanned (%) | 15 |
+| A3_HIBAND sky budget T_sys S (K) | 151.7 |
+| A3_HIBAND blinded S (%) | 0 |
+| A3_HIBAND flags | 1 |
+| B3_EDGE status | OK |
+| B3_EDGE RR est. (s) | 10 |
+| B3_EDGE range at worst scan (km) | 2000 |
+| B3_EDGE positions short of range (%) | 0 |
+| B3_EDGE unscanned (%) | 0 |
+| B3_EDGE sky budget T_sys S (K) | 152.8 |
+| B3_EDGE blinded S (%) | 0 |
+| B3_EDGE flags | 0 |
+| A4_SEARCH status | OK |
+| A4_SEARCH RR est. (s) | 10 |
+| A4_SEARCH range at worst scan (km) | 2115 |
+| A4_SEARCH positions short of range (%) | 0 |
+| A4_SEARCH unscanned (%) | 0 |
+| A4_SEARCH sky budget T_sys S (K) | 152.8 |
+| A4_SEARCH blinded S (%) | 0 |
+| A4_SEARCH flags | 0 |
+| B4_FINE status | OK |
+| B4_FINE RR est. (s) | 10 |
+| B4_FINE range at worst scan (km) | 2226 |
+| B4_FINE positions short of range (%) | 0 |
+| B4_FINE unscanned (%) | 0 |
+| B4_FINE sky budget T_sys S (K) | 152.3 |
+| B4_FINE blinded S (%) | 0 |
+| B4_FINE flags | 1 |
+| A5_SHORT status | OK |
+| A5_SHORT RR est. (s) | 5 |
+| A5_SHORT range at worst scan (km) | 526 |
+| A5_SHORT positions short of range (%) | 0 |
+| A5_SHORT unscanned (%) | 0 |
+| A5_SHORT sky budget T_sys S (K) | 152.3 |
+| A5_SHORT blinded S (%) | 0 |
+| A5_SHORT flags | 0 |
+| B5_LONG status | RELIEVED |
+| F1 energy | 0.04932 |
+| F1 S time | 0.002014 |
+| F1 Ku time | 0.0002496 |
+| F1 load (energy) | 0.04932 |
+| F2 energy | 0.03538 |
+| F2 S time | 3.333e-05 |
+| F2 Ku time | 0.0001667 |
+| F2 load (energy) | 0.03538 |
+| F3 energy | 0.03544 |
+| F3 S time | 3.764e-05 |
+| F3 Ku time | 0.0001667 |
+| F3 load (energy) | 0.03544 |
+| F4 energy | 0.03827 |
+| F4 S time | 0.0004529 |
+| F4 Ku time | 0.0001668 |
+| F4 load (energy) | 0.03827 |
+| A1_TRIM confirmation mode | S2 |
+| B1_TRIM confirmation mode | S2 |
+| A2_VEILLE confirmation mode | KU1+7 |
+| B2_AUTOPROT confirmation mode | S2 |
+| A3_HIBAND confirmation mode | KU1+7 |
+| B3_EDGE confirmation mode | S2 |
+| A4_SEARCH confirmation mode | S2 |
+| B4_FINE confirmation mode | S2 |
+| A5_SHORT confirmation mode | S2 |
+| B5_LONG confirmation mode | KU1+7 |
+
+### mission_synthetic_mix
+
+A forward cap (1000 m2, 6000 km, revisit 120 s), a KV box with a tracking bracket (0.135 m2, 25 km/s, 500 km, revisit 20 s) and a ship-class box confirmed in KU7 (3000 m2, 3000 km, revisit 60 s): search, Ku confirmation and tracking budgets together.
+
+- Verdict: **OK** (OK 102, ALERT 0, DEGRADED 0, NOK 0 constraints); NOK priorities: none
+- Limiting resource: S beams of F3, load 0.302 (ceiling 0.8)
+- With the margin reuse: energy of F1, load 0.800
+
+| Key figure | Value |
+|---|---|
+| FWD status | OK |
+| FWD RR est. (s) | 120 |
+| FWD range at worst scan (km) | 6639 |
+| FWD positions short of range (%) | 0 |
+| FWD unscanned (%) | 0 |
+| FWD sky budget T_sys S (K) | 151.8 |
+| FWD blinded S (%) | 0 |
+| FWD flags | 0 |
+| KV status | OK |
+| KV RR est. (s) | 20 |
+| KV range at worst scan (km) | 538 |
+| KV positions short of range (%) | 0 |
+| KV unscanned (%) | 0 |
+| KV sky budget T_sys S (K) | 152.3 |
+| KV blinded S (%) | 0 |
+| KV flags | 0 |
+| SHIPW status | OK |
+| SHIPW RR est. (s) | 60 |
+| SHIPW range at worst scan (km) | 3059 |
+| SHIPW positions short of range (%) | 0 |
+| SHIPW unscanned (%) | 0 |
+| SHIPW sky budget T_sys S (K) | 152.3 |
+| SHIPW blinded S (%) | 0 |
+| SHIPW flags | 0 |
+| F1 energy | 0.2088 |
+| F1 S time | 0.02663 |
+| F1 Ku time | 0.0001764 |
+| F1 load (energy) | 0.2088 |
+| F2 energy | 0.1741 |
+| F2 S time | 0.02133 |
+| F2 Ku time | 0.0001726 |
+| F2 load (energy) | 0.1741 |
+| F3 energy | 0.03551 |
+| F3 S time | 3.333e-05 |
+| F3 Ku time | 0.000168 |
+| F3 load (energy) | 0.03551 |
+| F4 energy | 0.07007 |
+| F4 S time | 0.005333 |
+| F4 Ku time | 0.0001702 |
+| F4 load (energy) | 0.07007 |
+| FWD confirmation mode | KU1+7 |
+| KV confirmation mode | KU1+7 |
+| SHIPW confirmation mode | KU7 |
+
+### mission_sky_demo
+
+A sky in the ship frame: the Sun inside sector SUN, the Earth limb in sector EARTH, the Moon in sector MOON with Ku tracking, a galactic frame: sky noise, blinding and T_sys budgets of the volumes.
+
+- Verdict: **NOK** (OK 97, ALERT 1, DEGRADED 0, NOK 1 constraints); NOK priorities: P2
+- Limiting resource: processing power of F3, load 0.200 (ceiling 0.8)
+- With the margin reuse: energy of F3, load 0.800
+
+| Key figure | Value |
+|---|---|
+| SUN status | OK |
+| SUN RR est. (s) | 20 |
+| SUN range at worst scan (km) | 1541 |
+| SUN positions short of range (%) | 0 |
+| SUN unscanned (%) | 0 |
+| SUN sky budget T_sys S (K) | 374.5 |
+| SUN blinded S (%) | 0.9802 |
+| SUN flags | 2 |
+| EARTH status | OK |
+| EARTH RR est. (s) | 20 |
+| EARTH range at worst scan (km) | 1349 |
+| EARTH positions short of range (%) | 0.7 |
+| EARTH unscanned (%) | 0.9 |
+| EARTH sky budget T_sys S (K) | 254.9 |
+| EARTH blinded S (%) | 16.02 |
+| EARTH flags | 6 |
+| MOON status | OK |
+| MOON RR est. (s) | 10 |
+| MOON range at worst scan (km) | 3386 |
+| MOON positions short of range (%) | 0 |
+| MOON unscanned (%) | 0 |
+| MOON sky budget T_sys S (K) | 154.6 |
+| MOON blinded S (%) | 0 |
+| MOON flags | 1 |
+| F1 energy | 0.04793 |
+| F1 S time | 0.001833 |
+| F1 Ku time | 0.000237 |
+| F1 load (energy) | 0.04793 |
+| F2 energy | 0.04646 |
+| F2 S time | 0.0008333 |
+| F2 Ku time | 0.0008436 |
+| F2 load (energy) | 0.04646 |
+| F3 energy | 0.1318 |
+| F3 S time | 0.01483 |
+| F3 Ku time | 0.0001667 |
+| F3 load (energy) | 0.1318 |
+| F4 energy | 0.06261 |
+| F4 S time | 0.004233 |
+| F4 Ku time | 0.0001667 |
+| F4 load (energy) | 0.06261 |
+| SUN confirmation mode | KU1+7 |
+| EARTH confirmation mode | - |
+| MOON confirmation mode | KU1+7 |
+
+### mission_target_library
+
+One sector per class of the target library (KKV, KKV retro, SHIP, DEBRIS, DECOY): RCS, fluctuation, coherence time and discrimination taken from the library.
+
+- Verdict: **NOK** (OK 104, ALERT 6, DEGRADED 0, NOK 14 constraints); NOK priorities: P4_1
+- Limiting resource: energy of F1, load 2.292 (ceiling 0.8)
+- With the margin reuse: energy of F1, load 2.292
+
+| Key figure | Value |
+|---|---|
+| T_KKV status | OK |
+| T_KKV RR est. (s) | 58.5 |
+| T_KKV range at worst scan (km) | 291 |
+| T_KKV positions short of range (%) | 48.9 |
+| T_KKV unscanned (%) | 0 |
+| T_KKV sky budget T_sys S (K) | 151.8 |
+| T_KKV blinded S (%) | 0 |
+| T_KKV flags | 2 |
+| T_KKV_RETRO status | OK |
+| T_KKV_RETRO RR est. (s) | 33.36 |
+| T_KKV_RETRO range at worst scan (km) | 384 |
+| T_KKV_RETRO positions short of range (%) | 100 |
+| T_KKV_RETRO unscanned (%) | 0 |
+| T_KKV_RETRO sky budget T_sys S (K) | 152.8 |
+| T_KKV_RETRO blinded S (%) | 0 |
+| T_KKV_RETRO flags | 1 |
+| T_SHIP status | OK |
+| T_SHIP RR est. (s) | 2271 |
+| T_SHIP range at worst scan (km) | 5327 |
+| T_SHIP positions short of range (%) | 30.6 |
+| T_SHIP unscanned (%) | 0 |
+| T_SHIP sky budget T_sys S (K) | 151.8 |
+| T_SHIP blinded S (%) | 0 |
+| T_SHIP flags | 1 |
+| T_DEBRIS status | OK |
+| T_DEBRIS RR est. (s) | 33.36 |
+| T_DEBRIS range at worst scan (km) | 80 |
+| T_DEBRIS positions short of range (%) | 100 |
+| T_DEBRIS unscanned (%) | 0 |
+| T_DEBRIS sky budget T_sys S (K) | 152.8 |
+| T_DEBRIS blinded S (%) | 0 |
+| T_DEBRIS flags | 1 |
+| T_DECOY status | OK |
+| T_DECOY RR est. (s) | 36.93 |
+| T_DECOY range at worst scan (km) | 375 |
+| T_DECOY positions short of range (%) | 100 |
+| T_DECOY unscanned (%) | 0 |
+| T_DECOY sky budget T_sys S (K) | 152.8 |
+| T_DECOY blinded S (%) | 0 |
+| T_DECOY flags | 1 |
+| F1 energy | 2.292 |
+| F1 S time | 0.3463 |
+| F1 Ku time | 0.0003188 |
+| F1 load (energy) | 2.292 |
+| F2 energy | 0.6242 |
+| F2 S time | 0.09013 |
+| F2 Ku time | 0.0004459 |
+| F2 load (energy) | 0.6242 |
+| F3 energy | 0.8148 |
+| F3 S time | 0.1193 |
+| F3 Ku time | 0.0005036 |
+| F3 load (energy) | 0.8148 |
+| F4 energy | 0.6985 |
+| F4 S time | 0.1017 |
+| F4 Ku time | 0.0003059 |
+| F4 load (energy) | 0.6985 |
+| T_KKV confirmation mode | KU1+7 |
+| T_KKV_RETRO confirmation mode | KU1+7 |
+| T_SHIP confirmation mode | KU1+7 |
+| T_DEBRIS confirmation mode | KU1+7 |
+| T_DECOY confirmation mode | KU1+7 |
+
+### mission_environment
+
+An Earth cap at 21000 km (ship class, surface shadow and clutter, ionosphere: 50 TECU, 20000 nT), a KKV with a self-protection jammer at 500 km, a 10 m2 volume under stand-off jamming at 3000 km: environment terms, jammers and burn-through.
+
+- Verdict: **NOK** (OK 92, ALERT 0, DEGRADED 0, NOK 3 constraints); NOK priorities: P2, P4_1
+- Limiting resource: energy of F2, load 0.343 (ceiling 0.8)
+- With the margin reuse: energy of F2, load 0.800
+
+| Key figure | Value |
+|---|---|
+| E_EARTH status | OK |
+| E_EARTH RR est. (s) | 120 |
+| E_EARTH range at worst scan (km) | 19021 |
+| E_EARTH positions short of range (%) | 12.5 |
+| E_EARTH unscanned (%) | 5.7 |
+| E_EARTH sky budget T_sys S (K) | 439.7 |
+| E_EARTH blinded S (%) | 9.507 |
+| E_EARTH flags | 6 |
+| E_KKV_SPJ status | OK |
+| E_KKV_SPJ RR est. (s) | 20 |
+| E_KKV_SPJ range at worst scan (km) | 508 |
+| E_KKV_SPJ positions short of range (%) | 0 |
+| E_KKV_SPJ unscanned (%) | 0 |
+| E_KKV_SPJ sky budget T_sys S (K) | 151.8 |
+| E_KKV_SPJ blinded S (%) | 0 |
+| E_KKV_SPJ flags | 2 |
+| E_JAMMED status | OK |
+| E_JAMMED RR est. (s) | 60 |
+| E_JAMMED range at worst scan (km) | 3016 |
+| E_JAMMED positions short of range (%) | 0 |
+| E_JAMMED unscanned (%) | 0 |
+| E_JAMMED sky budget T_sys S (K) | 154.7 |
+| E_JAMMED blinded S (%) | 0.3723 |
+| E_JAMMED flags | 2 |
+| F1 energy | 0.2251 |
+| F1 S time | 0.02913 |
+| F1 Ku time | 0.0001684 |
+| F1 load (energy) | 0.2251 |
+| F2 energy | 0.3433 |
+| F2 S time | 0.04733 |
+| F2 Ku time | 0.0001667 |
+| F2 load (energy) | 0.3433 |
+| F3 energy | 0.08333 |
+| F3 S time | 0.007333 |
+| F3 Ku time | 0.0001842 |
+| F3 load (energy) | 0.08333 |
+| F4 energy | 0.1033 |
+| F4 S time | 0.01043 |
+| F4 Ku time | 0.0001916 |
+| F4 load (energy) | 0.1033 |
+| E_EARTH confirmation mode | - |
+| E_KKV_SPJ confirmation mode | - |
+| E_JAMMED confirmation mode | KU1+7 |
+
+### mission_frames
+
+Low Earth orbit at 400 km, 51.6 deg, ship pointed to the nadir; one sector per frame (ship, inertial, RTN, limb, an inertial axis) with an inertial sky consistent with the navigation: the frames of the volumes.
+
+- Verdict: **OK** (OK 121, ALERT 0, DEGRADED 0, NOK 0 constraints); NOK priorities: none
+- Limiting resource: energy of F4, load 0.314 (ceiling 0.8)
+- With the margin reuse: energy of F4, load 0.800
+
+| Key figure | Value |
+|---|---|
+| PROT status | OK |
+| PROT RR est. (s) | 20 |
+| PROT range at worst scan (km) | 338 |
+| PROT positions short of range (%) | 0 |
+| PROT unscanned (%) | 0 |
+| PROT sky budget T_sys S (K) | 436.6 |
+| PROT blinded S (%) | 0 |
+| PROT flags | 1 |
+| DEEP status | OK |
+| DEEP RR est. (s) | 20 |
+| DEEP range at worst scan (km) | 3057 |
+| DEEP positions short of range (%) | 0 |
+| DEEP unscanned (%) | 0 |
+| DEEP sky budget T_sys S (K) | 390.8 |
+| DEEP blinded S (%) | 2.671 |
+| DEEP flags | 5 |
+| ORBIT status | OK |
+| ORBIT RR est. (s) | 20 |
+| ORBIT range at worst scan (km) | 2068 |
+| ORBIT positions short of range (%) | 0 |
+| ORBIT unscanned (%) | 0 |
+| ORBIT sky budget T_sys S (K) | 147.8 |
+| ORBIT blinded S (%) | 0 |
+| ORBIT flags | 0 |
+| HORIZON status | OK |
+| HORIZON RR est. (s) | 20 |
+| HORIZON range at worst scan (km) | 2088 |
+| HORIZON positions short of range (%) | 0 |
+| HORIZON unscanned (%) | 0 |
+| HORIZON sky budget T_sys S (K) | 148.5 |
+| HORIZON blinded S (%) | 0 |
+| HORIZON flags | 0 |
+| AXIS status | OK |
+| AXIS RR est. (s) | 20 |
+| AXIS range at worst scan (km) | 2053 |
+| AXIS positions short of range (%) | 0 |
+| AXIS unscanned (%) | 0 |
+| AXIS sky budget T_sys S (K) | 146.3 |
+| AXIS blinded S (%) | 0 |
+| AXIS flags | 0 |
+| F1 energy | 0.05469 |
+| F1 S time | 0.001933 |
+| F1 Ku time | 0.001067 |
+| F1 load (energy) | 0.05469 |
+| F2 energy | 0.05805 |
+| F2 S time | 0.002633 |
+| F2 Ku time | 0.0008642 |
+| F2 load (energy) | 0.05805 |
+| F3 energy | 0.05301 |
+| F3 S time | 0.001933 |
+| F3 Ku time | 0.0008299 |
+| F3 load (energy) | 0.05301 |
+| F4 energy | 0.3137 |
+| F4 S time | 0.03373 |
+| F4 Ku time | 0.007982 |
+| F4 load (energy) | 0.3137 |
+| PROT confirmation mode | KU1+7 |
+| DEEP confirmation mode | KU1+7 |
+| ORBIT confirmation mode | KU1+7 |
+| HORIZON confirmation mode | KU1+7 |
+| AXIS confirmation mode | KU1+7 |

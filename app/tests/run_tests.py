@@ -372,6 +372,10 @@ def full_pass() -> int:
     else:
         print("[N3] traceability not regenerated: the collection of the readers is incomplete (a case, the self-test or "
               "the suite did not finish)")
+    # step 5.6: the reference cases (verification matrix from the design reference, sheets from the frozen archive)
+    g = subprocess.run([py, os.path.join("tools", "gen_reference_cases.py")], cwd=ROOT, capture_output=True, text=True)
+    print(f"[N3] reference cases: {'regenerated' if g.returncode == 0 else 'generation FAILED: '}"
+          f"{((g.stdout or '') + (g.stderr or '')).strip()[-300:]} (Documentation/Reference_cases.md)")
     if not bad:
         shutil.copyfile(PARAMS, LAST)
     print("then, if the changes are intended: python tests/update_snapshots.py (from the computed cases) and the "
