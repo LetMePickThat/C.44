@@ -11,6 +11,8 @@ and az 90 / 270), labelled with their RCS: a point of the bubble in such a plane
 
 Outputs (view.outputs): PNG captures <tool.out_dir>/<model>/<stage>/<model>_bubble_<band>_<view>.png (front = seen from the nose,
 side = from az 90 (+X OBJ, face 0), top = from el 90 (+Y OBJ, face 90), three-quarter = from az 45, el 30) and an interactive window.
+The PNGs of one object share one framing (user, 5 Dec 2026), whatever the band, view or stage: half-height = the largest
+bubble radius of the object over every band and stage computed (object_frame_radius) x (1 + view.png_frame_margin).
 
   python s1_view.py MODEL [BAND ...] [--no-window | --window-only] [--stage S1|S2|S3]     (--no-window: PNG captures only, whatever view.outputs;
   in the window, key X exports the current free view as out/<stage>/<model>_bubble_<band>_free_<date>.png)
@@ -49,6 +51,38 @@ KERNEL_SIGMA_DEG = float(1.0 / np.sqrt(2.0 * np.pi))   # 0.399 deg: a Gaussian o
 REF_PRESETS = ("track", "detection")           # view.ref_preset: the values of the reference dots (key C)
 FREQ_MODES = ("band_mean", "band_center")      # view.frequency: what the bubble shows (user, 1 Dec 2026)
 STAGES = {"S1": "PO first bounce", "S2": "PO-SBR, up to 3 bounces", "S3": "PO-SBR + edges"}
+
+
+FRAME_STAGES = ("S1", "S2", "S3")
+
+
+def object_frame_radius(P, name: str) -> float:
+    """Radius (m) that every bubble PNG of the object frames (user, 5 Dec 2026: one framing per object, the same for
+    every band, view and stage): the largest bubble radius over every stage and band computed (the field the bubble
+    shows, view.frequency, on the grid and the fine directions; the drawn bubble, cell means, is never larger), or the
+    farthest point of the model from the centre if larger."""
+    out = OP.root(P)
+    lo, hi = float(P.get("view.floor_dbsm")), float(P.get("view.top_dbsm"))
+    V = np.load(OP.mesh(out, name))["V"]
+    diag = float(np.linalg.norm(V.max(0) - V.min(0)))
+    rtop = float(P.get("view.radius_at_top")) * diag
+    mode = P.get("view.frequency")
+    R = 0.0
+    for st in FRAME_STAGES:
+        fn = OP.result(out, name, st)
+        if not os.path.exists(fn):
+            continue
+        with np.load(fn) as z:
+            R = max(R, float(np.max(np.linalg.norm(V - z["centre_obj_m"], axis=1))))
+            for band in [b for b in P.bands() if f"S_{b}" in z.files]:
+                ic = len(z[f"f_{band}_hz"]) // 2
+                for key in (f"S_{band}", f"S_cone_{band}", f"S_peak_{band}"):
+                    if key not in z.files or not z[key].size:
+                        continue
+                    lin = 10.0 ** (quantity_dbsm(P, z[key]) / 10.0)
+                    db = 10.0 * np.log10(np.maximum(lin.mean(axis=-1) if mode == "band_mean" else lin[..., ic], 1e-30))
+                    R = max(R, float(np.clip(db.max() - lo, 0.0, None) / (hi - lo) * rtop))
+    return R
 
 
 def take_stage(argv):
@@ -196,7 +230,8 @@ def build(P, name: str, band: str, stage: str = "S1"):
     bar.SetHeight(BAR_H)
     bar.SetBarRatio(1.0)                             # the whole box is the bar (no tick label strip)
     def title_of(md):
-        return (f"{name}  |  {stage} ({STAGES[stage]})  |  {band} band, " +
+        # no stage name (S1..S3, unclear to a reader outside the tool; user, 5 Dec 2026)
+        return (f"{name}  |  {STAGES[stage]}  |  {band} band, " +
                 (f"mean of {len(f)} frequencies {f[0] / 1e9:.3f}-{f[-1] / 1e9:.3f} GHz" if md == "band_mean"
                  else f"center {f[ic] / 1e9:.3f} GHz"))
 
@@ -566,17 +601,6 @@ def grab(win, sc: int) -> np.ndarray:
     return vtk_to_numpy(im.GetPointData().GetScalars()).reshape(h, w, -1)[::-1, :, :3].copy()
 
 
-def crop_box(arr: np.ndarray, margin: float = 0.02):
-    """(r0, r1, c0, c1) of the drawn (non-white) part of the render, plus a margin of the larger side."""
-    ink = arr.min(axis=-1) < 245
-    rows, cols = np.flatnonzero(ink.any(1)), np.flatnonzero(ink.any(0))
-    if not len(rows):
-        return 0, arr.shape[0], 0, arr.shape[1]
-    m = int(margin * max(arr.shape[:2]))
-    return (max(rows[0] - m, 0), min(rows[-1] + 1 + m, arr.shape[0]),
-            max(cols[0] - m, 0), min(cols[-1] + 1 + m, arr.shape[1]))
-
-
 def layout(P, h_px: int, w_px: int) -> dict:
     """Figure of the bubble PNG on the scale of the az / el maps (user, 1 Dec 2026): the same height
     (s1_po.MAP_FIGSIZE_IN) and dpi (view.map_dpi), the same text sizes in points (matplotlib defaults, as the maps),
@@ -666,6 +690,7 @@ def main(argv):
         with np.load(OP.result(OP.root(P), name, stage)) as z_:
             bands = [b for b in P.bands() if f"S_{b}" in z_]
     B = F.basis(P)
+    frame_R = object_frame_radius(P, name) if "png" in outs else 0.0
     for band in bands:
         s = build(P, name, band, stage)
         ren = vtk.vtkRenderer()
@@ -859,21 +884,17 @@ def main(argv):
             cam.SetWindowCenter(0.0, 0.0) if on else cam.SetWindowCenter(WINDOW_SHIFT, 0.0)
 
         def render_png(fn: str, sub: str) -> None:
-            """One PNG of the current camera: pass 1 without the labels gives the crop, hence the zoom of the
-            render in the PNG; the labels are then sized to the maps' text size (layout), drawn, and composed."""
-            for lb in s["labels"] + s["refs"]:
-                lb.SetVisibility(False)
-            win.Render()
-            r0, r1, c0_, c1 = crop_box(grab(win, sc))
-            L = layout(P, r1 - r0, c1 - c0_)
+            """One PNG of the current camera, the whole (square) window: the framing of the object is fixed
+            (frame_R), so no crop (user, 5 Dec 2026: one scale per object for every band, view and stage); the labels
+            are sized to the maps' text size (layout), drawn, and composed."""
+            w_, h_ = win.GetSize()
+            L = layout(P, h_ * sc, w_ * sc)
             for lb in s["labels"] + s["refs"]:
                 lb.GetTextProperty().SetFontSize(max(1, int(round(L["label_px"] / L["zoom"]))))
             place_labels(s["labels"], cam)
             place_refs(s, cam)
             win.Render()
-            img = grab(win, sc)
-            r0, r1, c0_, c1 = crop_box(img)                 # the labels may reach past the bubble
-            compose(P, fn, img[r0:r1, c0_:c1], s, sub)
+            compose(P, fn, grab(win, sc), s, sub)
 
         an = F.axis_names(P)
         nf = len(s["f_band"])
@@ -886,15 +907,17 @@ def main(argv):
                     f"{freq}.")
         if "png" in outs:
             png_mode(True)
-            win.SetSize(1000, 1000)
+            win.SetSize(1300, 1000)                     # wider than tall: room for the values beside the bubble left and right (5 Dec 2026)
             for vname, (az, el) in VIEWS.items():
                 u, _, v = F.obj_vectors(B, az, el)
                 up = v if el < 89 else F.obj_vectors(B, 0.0, 0.0)[0]
+                # fixed framing of the object, centred on its centre (user, 5 Dec 2026): the same scale in every
+                # band, view and stage, whatever the size of this bubble
                 cam.SetFocalPoint(*c)
-                cam.SetPosition(*(c + 4.0 * s["size"] * u))
+                cam.SetPosition(*(c + 4.0 * max(s["size"], frame_R) * u))
                 cam.SetViewUp(*up)
+                cam.SetParallelScale(frame_R * (1.0 + float(P.get("view.png_frame_margin"))))
                 ren.ResetCameraClippingRange()
-                ren.ResetCamera()
                 fn = OP.sfile(OP.root(P), name, stage, f"{name}_bubble_{band}_{vname}.png")
                 sub = (f"View {vname}: from az {az:.0f}°, el {el:.0f}°; up = "
                        f"{an['nose'] + ' OBJ (nose)' if el >= 89 else an['el90'] + ' OBJ (el +90°)'}; parallel projection. " + dots_note())

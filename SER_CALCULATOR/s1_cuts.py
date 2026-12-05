@@ -6,9 +6,10 @@ Planes (ship frame since 1 December 2026, (x_s, y_s, z_s) = (+Z, +X, +Y) of the 
   az0_180   psi in [-90, 90]: az 0, el psi; else az 180, el 180 - psi   (plane nose / el 90, +Z / +Y OBJ)
   az90_270  psi in [-90, 90]: az 90, el psi; else az 270, el 180 - psi  (plane az 90 / el 90, +X / +Y OBJ, across the nose)
 psi = 0 is the nose for el0 and az0_180, and az 90 (+X OBJ, face 0) for az90_270. Radius = RCS in dBsm with its m2
-equivalent, one scale per image (user 2 Dec 2026): [min - cuts.scale_margin_db, max + cuts.scale_margin_db], min over
-the co-polar curves (HH, VV) of the three planes, max over every curve drawn (a cross-polar curve below the bottom is
-cut there, one with nothing above it is not drawn), rings every view.tick_step_db on its multiples; polarisations cuts.pols at the band centre (always; view.frequency sets the bubble only).
+equivalent, one scale per OBJECT, the same for every band and every stage S1..S3 (user 5 Dec 2026; one scale per image
+from 2 Dec 2026): [min - cuts.scale_margin_db, max + cuts.scale_margin_db], min over the co-polar curves (HH, VV) of
+the three planes, max over every curve drawn, over every band and stage computed (a cross-polar curve below the bottom
+is cut there, one with nothing above it is not drawn); title without the stage name (user 5 Dec 2026), rings every view.tick_step_db on its multiples; polarisations cuts.pols at the band centre (always; view.frequency sets the bubble only).
 At the centre of each plot, the silhouette of the object (S0 mesh projected on the plane of the cut) in the plot's
 orientation: the direction psi of the object points to psi on the plot (el0: nose up, az 90 right; az0_180: nose up,
 el 90 right; az90_270: az 90 up, el 90 right), semi-transparent over the curves (under them it was hidden by the
@@ -109,6 +110,36 @@ def draw_silhouette(ax, mask: np.ndarray, grey: float, alpha: float, edge_grey: 
 
 from s1_view import take_stage, STAGES              # noqa: E402
 
+CUT_STAGES = ("S1", "S2", "S3")
+
+
+def object_curves(P, name: str, planes, pols) -> dict:
+    """(stage, band) -> (band-centre frequency Hz, {(plane, pol): (psi deg, dBsm)}) for every stage and band computed."""
+    res = {}
+    for st in CUT_STAGES:
+        fn = os.path.join(OP.sdir(OP.root(P), name, st), f"{name}_{st}.npz")
+        if not os.path.exists(fn):
+            continue
+        with np.load(fn) as z:
+            for band in [b for b in P.bands() if f"S_{b}" in z.files]:
+                f = z[f"f_{band}_hz"]
+                ic = len(f) // 2
+                S = z[f"S_{band}"][:, :, ic]
+                curves = {}
+                for plane in planes:
+                    for pol in pols:
+                        psi, s = cut(S[..., POL[pol][0], POL[pol][1]], z["az_deg"], z["el_deg"], plane)
+                        curves[plane, pol] = psi, 10 * np.log10(np.maximum(4 * np.pi * np.abs(s) ** 2, 1e-30))
+                res[st, band] = float(f[ic]), curves
+    return res
+
+
+def scale_of(allc: dict, margin: float):
+    """(lo, hi) dBsm of the object: min of the co-polar curves - margin, max of every curve + margin."""
+    every = [db for _, cv in allc.values() for db in [d for _, d in cv.values()]]
+    co = [d for _, cv in allc.values() for (_, pol), (_, d) in cv.items() if pol[0] == pol[1]] or every
+    return float(np.min([d.min() for d in co])) - margin, float(np.max([d.max() for d in every])) + margin
+
 
 def main(argv):
     import matplotlib
@@ -125,23 +156,19 @@ def main(argv):
     # the cuts stay at the band centre whatever view.frequency (which sets the RCS bubble only; user, 1 Dec 2026)
     for name in names:
         out = OP.sdir(OP.root(P), name, stage)
-        z = np.load(os.path.join(out, f"{name}_{stage}.npz"))
+        allc = object_curves(P, name, planes, pols)
+        if stage not in {st for st, _ in allc}:
+            raise SystemExit(f"{name}: no {stage} results")
+        # one scale per object, the same for every band, view and stage (user, 5 Dec 2026: the cuts of one object
+        # compare at a glance from one band to another): min of the co-polar curves - margin, max of every curve +
+        # margin, over every band and every stage computed (S1..S3)
+        lo, hi = scale_of(allc, margin)
+        ticks = np.arange(np.ceil(lo / step) * step, hi, step)
         tri, size = silhouette(P, name)
         masks = {pl: silhouette_mask(tri, size, pl, float(P.get("cuts.silhouette_frac"))) for pl in planes}
-        for band in [b for b in P.bands() if f"S_{b}" in z]:      # the bands computed
-            f = z[f"f_{band}_hz"]
-            ic = len(f) // 2
-            S = z[f"S_{band}"][:, :, ic]
-            curves = {}                                   # (plane, pol) -> (psi deg, dBsm)
-            for plane in planes:
-                for pol in pols:
-                    psi, s = cut(S[..., POL[pol][0], POL[pol][1]], z["az_deg"], z["el_deg"], plane)
-                    curves[plane, pol] = psi, 10 * np.log10(np.maximum(4 * np.pi * np.abs(s) ** 2, 1e-30))
-            # one scale per image: min of the co-polar curves - margin, max of every curve + margin (user 2 Dec 2026)
-            co = [db for (_, pol), (_, db) in curves.items() if pol[0] == pol[1]] or [db for _, db in curves.values()]
-            lo = float(np.min(co)) - margin
-            hi = float(np.max([db for _, db in curves.values()])) + margin
-            ticks = np.arange(np.ceil(lo / step) * step, hi, step)
+        for (st, band), (fc, curves) in allc.items():
+            if st != stage:
+                continue
             fig, axs = plt.subplots(1, len(planes), subplot_kw=dict(projection="polar"), figsize=(6.2 * len(planes), 6.8),
                                     dpi=200)
             axs = np.atleast_1d(axs)
@@ -166,8 +193,8 @@ def main(argv):
                 ax.set_title(titles(P)[plane], fontsize=10, pad=14)
                 ax.legend(loc="lower right", fontsize=7, bbox_to_anchor=(1.12, -0.08))
                 ax.grid(True, lw=0.4)
-            fig.suptitle(f"{name}, {stage} ({STAGES[stage]}), {band} {f[ic] / 1e9:.3f} GHz -- RCS in dBsm (m²); "
-                         "angles of each plane under its title", fontsize=11)
+            # no stage name (S1..S3, unclear to a reader outside the tool) and no note on the angles (user, 5 Dec 2026)
+            fig.suptitle(f"{name}, {STAGES[stage]}, {band} band {fc / 1e9:.3f} GHz -- RCS in dBsm (m²)", fontsize=11)
             fig.tight_layout()
             fn = os.path.join(out, f"{name}_{stage}_cuts_{band}.png")
             from s1_view import replace_file           # an image viewer may hold the old picture open
