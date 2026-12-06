@@ -664,7 +664,8 @@ def test_geometry_reads_the_rcs_files():
                  attitude=[{"t_s": 0.0, "attitude": {"type": "target", "id": "ship", "roll_deg": 0.0}}]),
             dict(base, id="N", rcs_file="none"),
             dict(base, id="W", rcs_file="none",
-                 attitude=[{"t_s": 0.0, "attitude": {"type": "target", "id": "ship", "roll_deg": 30.0}}])]
+                 attitude=[{"t_s": 0.0, "attitude": {"type": "target", "id": "ship", "roll_deg": 30.0}}]),
+            dict(base, id="S", **{"class": "SHIP"})]
     sc = _orbit_sc(2.0, objs, step=0.1)
     tr = prop.propagate(sc)
     g = geo.geometry(sc, tr, np.array([1.0]))
@@ -693,7 +694,8 @@ def test_geometry_reads_the_rcs_files():
         assert math.degrees(p_b[0]) == pytest.approx(math.degrees(psi_b), abs=0.01)
         assert got[0, b] == pytest.approx(t.dbsm(band, f, el_b, az_b, p_b)[0], abs=1e-6)
     # el / az of the radar in the body frame (user, 6 December 2026): the ones read in the table (A), given for a
-    # class model with a full attitude (W), none for a class model knowing its nose only (N); the preview agrees
+    # class model with a full attitude (W; N too: a standalone KKV flies the attitude type thrust, D1), none for a
+    # class model knowing its nose only (S, a ship without attitude); the preview agrees
     assert g.aspect_el_deg[0, a] == pytest.approx(el[0], abs=1e-9) and g.aspect_az_deg[0, a] == pytest.approx(az[0], abs=1e-9)
     cos_asp = math.cos(math.radians(g.aspect_el_deg[0, a])) * math.cos(math.radians(g.aspect_az_deg[0, a]))
     assert math.degrees(math.acos(min(1.0, cos_asp))) == pytest.approx(g.aspect_deg[0, a], abs=1e-6)
@@ -702,10 +704,11 @@ def test_geometry_reads_the_rcs_files():
     r_w /= np.linalg.norm(r_w)
     el_w, az_w, _p = rt.aspect(tr.attitude("W", 1.0)[None], -r_w[None], geo._frame_of_nose(-r_w[None])[..., 0])
     assert g.aspect_el_deg[0, w] == pytest.approx(el_w[0], abs=1e-9) and g.aspect_az_deg[0, w] == pytest.approx(az_w[0], abs=1e-9)
-    assert np.isnan(g.aspect_el_deg[0, n]) and np.isnan(g.aspect_az_deg[0, n])
+    s_ = g.ids.index("S")
+    assert np.isfinite(g.aspect_el_deg[0, n]) and np.isnan(g.aspect_el_deg[0, s_]) and np.isnan(g.aspect_az_deg[0, s_])
     lz = geo.lazy_geometry(sc, tr)
     kz = int(np.argmin(np.abs(lz.t_s - 1.0)))
-    for j in (a, w, n):
+    for j in (a, w, n, s_):
         assert np.allclose([lz.aspect_el_deg[kz][j], lz.aspect_az_deg[kz][j]],
                            [g.aspect_el_deg[0, j], g.aspect_az_deg[0, j]], atol=1e-9, equal_nan=True)
     tgt = rm.target_for_sector({"id": "N", "target_type": "KKV"})
