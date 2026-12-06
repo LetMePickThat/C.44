@@ -517,8 +517,10 @@ def test_target_tracking_unfinished_slew_and_ship_frame_state():
     assert np.allclose(d / 100.0, [1.0, 0.0, 0.0], atol=1e-6)        # ship +Z = ICRF +X after a 90 deg yaw
 
 
-def test_object_flies_waypoints_toward_the_ship():
+def test_object_flies_waypoints_toward_the_ship(monkeypatch):
     """G2 bis: a KKV flies waypoints too (its own agility since D1-Q5); aimed at "ship", its nose follows the ship."""
+    from sim import kkv_pointing as kpt       # the perfect aim (no pointing jitter, section 9)
+    monkeypatch.setattr(kpt, "KP", dataclasses.replace(kpt.KP, jitter=False))
     k = {"id": "K", "class": "KKV",
          "state": {"type": "relative", "range_km": 300.0, "phi_deg": 30.0, "eps_deg": 10.0, "v_close_mps": 5000.0,
                    "frame": "inertial"},
@@ -577,11 +579,13 @@ def test_hermite_states_between_records(monkeypatch):
     assert err * 1e3 < 1.0
 
 
-def test_aspect_rcs_direction_and_structure():
+def test_aspect_rcs_direction_and_structure(monkeypatch):
     """G5-G7: a KKV closing on the ship (nose on its relative velocity) is seen nose on, its RCS the class table at 0
     deg plus its offset; its direction in the ship frame is the one it was placed at; the structure loss is the face's
     blockage table; a GENERIC points its nose along its inertial velocity; a DEBRIS tumbles at its rotation rate; drawn
     offsets are reproducible and within the truncation."""
+    from sim import kkv_pointing as kpt       # the perfect aim (no pointing jitter, section 9)
+    monkeypatch.setattr(kpt, "KP", dataclasses.replace(kpt.KP, jitter=False))
     objs = [{"id": "K", "class": "KKV", "rcs_offset_db": 1.5, "rcs_file": "none",
              "state": {"type": "relative", "range_km": 500.0, "phi_deg": 45.0, "eps_deg": 5.0, "v_close_mps": 3000.0}},
             {"id": "G", "class": "GENERIC",
@@ -2814,6 +2818,8 @@ def test_standalone_kkv_attitude_thrust(monkeypatch):
     never above slew_rate_dps); below kkv_launch.thrust_min_mps2 (0.1 m/s2) and without target its attitude is held;
     with a pn manoeuvre not started its seeker is on its target; the paths are those without the attitude (V1); numpy
     = numba and a checkpoint taken up give the same recorded attitudes."""
+    from sim import kkv_pointing as kpt       # the perfect aim (no pointing jitter, section 9)
+    monkeypatch.setattr(kpt, "KP", dataclasses.replace(kpt.KP, jitter=False))
     import math
     import numpy as np
     from sim import fast
@@ -2876,6 +2882,8 @@ def test_kkv_waypoints_use_the_kkv_agility(monkeypatch):
     slew_accel_dps2: 360 deg/s, 360 deg/s2), a SHIP by the ownship's repointing.*: a 180 deg turn asked at 300 deg/s is
     valid for a KKV only, flown faster than the ship's bound and never above 360 deg/s; rate_dps above 360 refused;
     numpy = numba."""
+    from sim import kkv_pointing as kpt       # the perfect aim (no pointing jitter, section 9)
+    monkeypatch.setattr(kpt, "KP", dataclasses.replace(kpt.KP, jitter=False))
     import math
     from sim import fast
     from sim import kkv_launch as kl
