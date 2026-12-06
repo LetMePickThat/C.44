@@ -3,10 +3,10 @@
 This document is **generated** by `tools/gen_param_trace.py` at the end of every full test pass N3; do not edit it by hand. For every parameter of the model and of the scenario simulator it gives the value, unit, status, date and source written in `radar_system.toml`, the modules and functions of the code that read it (recorded while the N3 computes the test missions and runs the test suite), the section of the reference `Documentation/design/radar_design.tex` that describes it, and the history of its changes of value and of status taken from git. The settings of the tool (`[tool.*]`) are listed in an annex with their value and unit only.
 
 - Model version: **V6.53.2**
-- Stamp of the values: `71f8731fe3cf2eac`
-- Stamp of the statuses: `d52346550f0add84`
-- Generated on 2026-12-06, at commit `d054320`
-- Entries: 525 of the model and the simulator (V: 522, D: 3, ?: 0), 326 settings of the tool
+- Stamp of the values: `09cf18ae8a727f92`
+- Stamp of the statuses: `4807789146e42586`
+- Generated on 2026-12-06, at commit `9e0968d`
+- Entries: 526 of the model and the simulator (V: 523, D: 3, ?: 0), 326 settings of the tool
 - Readers recorded in: case_mission_environment, case_mission_example, case_mission_example_csv, case_mission_frames, case_mission_redundancy_demo, case_mission_sky_demo, case_mission_synthetic_mix, case_mission_target_library, case_mission_veille500, case_model, cost_table, self_test, suite
 - Parameters read only when a module is loaded (a module constant): 185. For those, the reader given is the module, not the function in which the value acts.
 - Parameters with no reader recorded: 0
@@ -65,6 +65,7 @@ The column "Read by" writes `module`: function, and "(module load)" marks a read
 - [`[ship.materials.radiator]`](#shipmaterialsradiator) (2)
 - [`[sim]`](#sim) (21)
 - [`[sim.kkv_launch]`](#simkkv_launch) (24)
+- [`[sim.rcs_files]`](#simrcs_files) (1)
 - [`[sim.bodies]`](#simbodies) (2)
 - [`[sim.planets]`](#simplanets) (8)
 - [`[sim.moons]`](#simmoons) (41)
@@ -1047,6 +1048,14 @@ Changes of value and of status:
 | `enemy_launch_radius_m` | 10 | m | V | 2026-12-06 | `sim/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | enemy ship: single launch point this far from the hull axis, at mid-length, on the side facing the target (game value) (user, 6 Dec 2026) |
 | `thrust_min_mps2` | 0.1 | m/s2 | V | 2026-12-06 | `sim/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | attitude type thrust of the standalone KKVs (step D1, Q4): below this commanded acceleration (PN, burn, Singer) the KKV is off thrust, its seeker on its target (none: attitude held) (user, 6 Dec 2026) |
 | `turn_step_s` | 0.01 | s | V | 2026-12-06 | `sim/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | truth sub-step while a launched KKV under thrust is still turning (pitch-over): the nose may turn 36 deg in a 0.1 s step (user, 6 Dec 2026) |
+
+No change of value or of status since the entries were added.
+
+## `[sim.rcs_files]`
+
+| Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
+|---|---|---|---|---|---|---|---|
+| `KKV` | "FR" | - | V | 2026-12-06 | `sim/rcs_truth.py`: class_files | The tool and its place in the project (scenario simulator) | F-6: default RCS file of the class KKV, the FR model of the SER calculator (user, 6 Dec 2026); an object picks another with its rcs_file, or 'none' for the class model |
 
 No change of value or of status since the entries were added.
 

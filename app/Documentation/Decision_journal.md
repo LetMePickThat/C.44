@@ -2777,4 +2777,4 @@ transmitted field (the owner face's e_v); editor field "RCS file". Figures (FR, 
 Ku 13.909 GHz 1.9 dBsm; cell spread median / 95 %: S 0.77 / 2.35 dB, Ku 1.99 / 5.08 dB; cross term within
 sqrt(PV PH) everywhere. Geometry of the KKV demo scenario (32 rows, 150 s): 0.15 s. `test_sim.py` 91 passed.
 
-**State**: steps A to F coded and tested; next N3 with the user's OK.
+**State**: steps A to F coded and tested; N3 PASSED in 81.5 min (6 December 2026), the 10 reference cases unchanged (0 value differs).

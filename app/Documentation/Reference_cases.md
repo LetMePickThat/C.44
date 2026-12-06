@@ -4,7 +4,7 @@ This document is **generated** by `tools/gen_reference_cases.py`; do not edit it
 
 - Model version: **V6.53.2**; stamp of the values `e6570f738cff9650`; archived on 2026-12-05 at commit `e8048c1`
 - Generated on 2026-12-06
-- Tests: 343; cited by the design reference: 271; not cited: 72
+- Tests: 346; cited by the design reference: 271; not cited: 75
 
 ## A. Verification matrix
 
@@ -411,6 +411,7 @@ The scenario simulator (`test_sim.py`): it builds the flight and the truth, outs
 | `test_invalid_scenarios_are_explained` | test_sim.py | S1: each problem gives a clear message naming the element. |
 | `test_load_save_roundtrip` | test_sim.py | S1: save then load gives the normalised scenario; the mission path becomes absolute; a bad file is refused with every problem listed. |
 | `test_scenario_editor_forms` | test_sim.py | S5: the editor builds, adds and removes elements and manoeuvres, switches an orbit type, keeps one form per page (no stale widgets) and writes a JSON that reads back identical. |
+| `test_scenario_editor_rcs_file` | test_sim.py | Step F (F3): the form of an object and of a group offers its RCS file: the class's default (shown with its model, FR for a KKV), every table of assets/rcs, or the class's approximate model ("none"); the default writes no key, the others ... |
 | `test_scenario_editor_launches` | test_sim.py | Phase 6, E1 (E1-1, E1-3 to E1-5): the ownship and a SHIP object launch KKVs from their action list ("+ launch": 1 KKV at the playback time, toward the first object / the ownship, block auto for the ownship only); the targets offered are ... |
 | `test_scenario_editor_launches_in_the_tree` | test_sim.py | Phase 6, E1-2: each launch is a child of its ship in the Elements tree (time, count, target by its name), following the edits without rebuilding the tree; choosing it shows its ship's form with the launch's line selected; Delete on it ... |
 | `test_two_body_period_and_energy` | test_sim.py | C1-C2: without J2 a circular orbit closes after 2 pi sqrt(a^3 / mu) (RK4 at 1 s: within 1 m) and the energy holds; elements -> state gives \|r\| = a, \|v\| = sqrt(mu / a). |
@@ -428,6 +429,8 @@ The scenario simulator (`test_sim.py`): it builds the flight and the truth, outs
 | `test_face_of_rule` | test_sim.py | G3: a face normal is owned by its face at theta 0; (u, v, w) rebuild the direction in the owner's frame; the sphere raster of the tool uses the same rule. |
 | `test_hermite_states_between_records` | test_sim.py | G4: the cubic Hermite between the 1-s records stays within 1 m of the truth at every 0.1-s step (ship in orbit, KKV under proportional navigation). |
 | `test_aspect_rcs_direction_and_structure` | test_sim.py | G5-G7: a KKV closing on the ship (nose on its relative velocity) is seen nose on, its RCS the class table at 0 deg plus its offset; its direction in the ship frame is the one it was placed at; the structure loss is the face's blockage ... |
+| `test_rcs_truth_table` | test_sim.py | Step F (F-1 to F-4): the FR truth table (assets/rcs, SER_CALCULATOR/tools/export_truth.py) holds the radar's S and Ku bands on a 0.5 deg grid; sigma(psi) is PV at psi 0, PH at 90 deg and cos^2 PV + sin^2 PH + 2 sin cos C between; linear in ... |
+| `test_geometry_reads_the_rcs_files` | test_sim.py | Step F (F-2, F-6, F-7): a KKV reads its RCS from its class's file (FR) by its full attitude: nose on the ship, the RCS is the table at the nose for the angle of the transmitted field (the owner face's e_v) from its V (body Y); a roll of 90 ... |
 | `test_occultation_and_shadow` | test_sim.py | G7-G8: an object on the far side of the Earth is occulted by it, a near one is not; a ship behind the Earth from the Sun is in the umbra (the whole solar disk hidden), on the Sun side it is lit. |
 | `test_ephemerides_against_meeus` | test_sim.py | G8: Meeus, examples 25.a (Sun, 1992 October 13.0 TD: longitude 199.90988 deg, R 0.99766 AU) and 47.a (Moon, 1992 April 12.0 TD: longitude 133.162655 deg, latitude -3.229126 deg, distance 368409.7 km); the precession matrix is the identity ... |
 | `test_navigation_without_errors_is_the_truth` | test_sim.py | N1: without errors the message at t is the truth (attitude, state), every 1 / nav_rate_hz; the angular rate is the slew's (10 deg/s cruise about the ship's Y axis). |
