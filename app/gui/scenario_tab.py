@@ -93,7 +93,11 @@ MANOEUVRE_DEFAULTS = {"impulse": {"type": "impulse", "t_s": 0.0, "dv_mps": [0.0,
                       "singer": {"type": "singer"},
                       "pn": {"type": "pn", "start_range_km": 100.0}}
 ACTION_NAMES = {"attitude": "Attitude", "impulse": "Impulse", "burn": "Burn", "singer": "Random manoeuvres",
-                "pn": "Homing guidance"}
+                "pn": "Homing guidance", "launch": "Launch"}
+# KKV launches of the ownship and the SHIP objects (step E1 of Documentation/KKV_flight_specification.md, user
+# 6 December 2026): one line each in the launcher's action list; a new one: 1 KKV at the playback time, toward the
+# first object (the ownship's) or the ownship (an enemy ship's), block auto (the ownship only)
+LAUNCH_DEFAULT_N = 1
 # a new relative object 1000 km ahead along the nose (+Z; the default attitude is prograde: along the track); at
 # phi = eps = 0 (+X = toward the central body in the orbital reference) it started below the surface (user, 29 Oct 2026)
 ORBIT_DEFAULTS = {"elements": {"type": "elements", "a_km": 7000.0, "e": 0.0, "i_deg": 51.6, "raan_deg": 0.0,
@@ -405,6 +409,12 @@ def _action_cells(kind: str, item: dict, names: Optional[Dict[str, str]] = None)
             what = f"toward {names.get(a.get('id'), a.get('id'))}" if what == "target" else what
             what += f", roll {a['roll_deg']:g} deg" if a.get("roll_deg") else ""
         return time, ACTION_NAMES[kind], what + (f", {item['rate_dps']:g} deg/s" if "rate_dps" in item else "")
+    if kind == "launch":
+        tgt = item.get("target", "?")
+        what = f"{item.get('n', '?')} x KKV -> {names.get(tgt, tgt)}"
+        if "block" in item:
+            what += f", block {item['block']}"
+        return time, ACTION_NAMES["launch"], what
     m = item.get("type")
     if m == "impulse":
         what = f"speed change ({_vec(item.get('dv_mps'))}) m/s, {FRAME_NAMES.get(item.get('frame', 'rtn'))}"
@@ -428,11 +438,15 @@ class ActionList(QWidget):
     def __init__(self, owner: dict, on_change: Callable[[], None], targets: Callable[[], List[str]] = list,
                  duration: Callable[[], float] = float, parent=None, flies: bool = False,
                  optional_attitude: bool = True, default_t: Optional[Callable[[], float]] = None,
-                 names: Callable[[], Dict[str, str]] = dict):
+                 names: Callable[[], Dict[str, str]] = dict, launcher: Optional[Callable[[], Optional[str]]] = None,
+                 launch_targets: Callable[[], List[str]] = list):
         # flies: attitude actions offered; on_select(m): the manoeuvre shown (None: none), its node in the 3D views;
         # on_values(): its values changed in the box; default_t(): the time of a new impulse or burn (the playback time);
-        # names(): id -> name shown (the ship by its current name, user 8 November 2026)
+        # names(): id -> name shown (the ship by its current name, user 8 November 2026); launcher(): "ship" or the
+        # object's id when the body may launch KKVs (None: it may not; its launches, if any, stay shown so that
+        # they can be removed, E1-5); launch_targets(): the targets offered to its launches (E1-4)
         super().__init__(parent)
+        self.launcher, self.launch_targets = launcher or (lambda: None), launch_targets
         self.names = names
         self.owner, self.on_change, self.targets, self.duration = owner, on_change, targets, duration
         self.optional_attitude, self.default_t = optional_attitude, default_t
@@ -469,6 +483,10 @@ class ActionList(QWidget):
             b = QPushButton(f"+ {ACTION_NAMES[t].lower()}")
             b.clicked.connect(lambda _c, tt=t: self._add_manoeuvre(tt))
             buttons.append(b)
+        if self.launcher() is not None:
+            b = QPushButton("+ launch")
+            b.clicked.connect(self._add_launch)
+            buttons.append(b)
         rm_b = QPushButton("Remove")
         rm_b.clicked.connect(self._remove)
         # red: set apart from the add buttons (user, 8 November 2026)
@@ -498,7 +516,9 @@ class ActionList(QWidget):
         self._filling = True
         self.table.setCurrentItem(None)
         self.rows = sorted([("attitude", w) for w in self.owner.get("attitude", [])]
-                           + [("manoeuvre", m) for m in self.manoeuvres], key=_action_key)
+                           + [("manoeuvre", m) for m in self.manoeuvres]
+                           + [("launch", la) for la in self.owner.get("launches", []) if isinstance(la, dict)],
+                           key=_action_key)
         self.table.setRowCount(len(self.rows))
         for r in range(len(self.rows)):
             self._set_row(r)
@@ -541,12 +561,37 @@ class ActionList(QWidget):
         self._refresh(m)
         self.on_change()
 
+    def _add_launch(self) -> None:
+        """A new launch (E1-3): LAUNCH_DEFAULT_N KKVs at the playback time (not before an enemy ship appears),
+        toward the first object (the ownship's) or the ownship (an enemy's), block auto for the ownship."""
+        own = self.launcher()
+        t = round(float(self.default_t()), 3) if self.default_t is not None else 0.0
+        if own != "ship":
+            t = max(t, float(self.owner.get("t_appear_s", 0.0) or 0.0))
+        offered = self.launch_targets()
+        if own == "ship":
+            tgt = next((x for x in offered if x != "ship" and scn.launcher_of(x) is None and "#" not in x),
+                       offered[0] if offered else "")
+        else:
+            tgt = "ship"
+        la = {"t_s": t, "n": LAUNCH_DEFAULT_N, "target": tgt}
+        if own == "ship":
+            la["block"] = "auto"
+        self.owner.setdefault("launches", []).append(la)
+        self._refresh(la)
+        self.on_change()
+
     def _remove(self) -> None:
         x = self.current
         if x is None:
             return
         wps = self.owner.get("attitude", [])
-        if not any(w is x for w in wps):
+        las = self.owner.get("launches", [])
+        if any(la is x for la in las):
+            las[:] = [la for la in las if la is not x]
+            if not las:
+                del self.owner["launches"]
+        elif not any(w is x for w in wps):
             self.manoeuvres[:] = [m for m in self.manoeuvres if m is not x]
         elif len(wps) > 1:
             wps[:] = [w for w in wps if w is not x]
@@ -567,6 +612,8 @@ class ActionList(QWidget):
             kind, self.current = self.rows[i]
             if kind == "attitude":
                 self._waypoint_form(self.current)
+            elif kind == "launch":
+                self._launch_form(self.current)
             else:
                 m = self.current
                 self._manoeuvre_form(m)
@@ -591,6 +638,26 @@ class ActionList(QWidget):
                 self.on_values()
         form.changed.connect(changed)
         self.form_area.addWidget(form)
+
+    def _launch_form(self, la: dict) -> None:
+        """A launch's form (E1-1): time, count, target (every row the validation accepts, E1-4), the block for the
+        ownship."""
+        fields = [_f("t_s", "time (s)", min=0.0), _f("n", "KKVs fired", "int", min=1),
+                  _f("target", "target", "choice", choices=self.launch_targets, names=self.names)]
+        if self.launcher() == "ship":
+            fields.append(_f("block", "launch block", "choice", choices=scn.BLOCKS, default="auto"))
+        before = copy.deepcopy(la)
+        form = FormWidget(fields, la)
+        self.form = form
+
+        def changed():
+            self._fill(keep=la)
+            self.on_change()
+        form.changed.connect(changed)
+        self.form_area.addWidget(form)
+        if la != before:                             # the form settled a target not offered: validated
+            self._set_row(self._row_of(la))
+            self.on_change()
 
     def _waypoint_form(self, w: dict) -> None:
         wps = self.owner["attitude"]
@@ -1235,18 +1302,40 @@ class ScenarioTab(QWidget):
         ship.setdefault("attitude", copy.deepcopy(att.DEFAULT_SHIP))
         # manoeuvres as any object's (user, 29 October 2026)
         lay.addWidget(_actions_box(self._action_list("ship", ship, lambda: [x.get("id") for x in self.sc.get("objects", [])],
-                                                     optional_attitude=False)))
+                                                     optional_attitude=False, launcher=lambda: "ship")))
         return box
 
+    def launch_targets(self, launcher: Optional[str]) -> List[str]:
+        """Every target a launch of launcher may aim at (E1-4, as validate): the ownship, the objects, the group
+        members, the KKVs launched by the other ships; never the launcher itself nor its own KKVs."""
+        out = ["ship"] + [o.get("id") for o in self.sc.get("objects", []) if isinstance(o.get("id"), str)]
+        for g in self.sc.get("groups", []):
+            n = g.get("n")
+            if isinstance(g.get("id"), str) and isinstance(n, int) and not isinstance(n, bool):
+                out += [f"{g['id']}#{k}" for k in range(max(n, 0))]
+        out += [kid for kid, _o, _j, _la in scn.launched_kkvs(self.sc)]
+        return [x for x in out if x != launcher and scn.launcher_of(x) != launcher]
+
+    def _names(self) -> Dict[str, str]:
+        """id -> name shown: the ownship by its name, its KKVs as <name>/KKV#<k> (the ids stay "ship/KKV#<k>")."""
+        name = scn.ship_name(self.sc)
+        out = {"ship": name}
+        for kid, owner, _j, _la in scn.launched_kkvs(self.sc):
+            if owner == "ship":
+                out[kid] = name + kid[len("ship"):]
+        return out
+
     def _action_list(self, row_id: str, owner: dict, targets: Optional[Callable[[], List[str]]] = None,
-                     optional_attitude: bool = True) -> "ActionList":
+                     optional_attitude: bool = True, launcher: Optional[Callable[[], Optional[str]]] = None
+                     ) -> "ActionList":
         """The actions of the ship, an object or a group (its first member), linked to the manoeuvre node of the 3D
         views (user, 29 October 2026): the manoeuvre chosen shows its node; the node's edits show in the box. targets:
         what the body can aim at when it flies waypoints (None: it does not)."""
         ml = ActionList(owner, self._changed, targets or list, self._duration, flies=targets is not None,
                         optional_attitude=optional_attitude,
                         default_t=lambda: float(getattr(self.preview, "t", 0.0)),
-                        names=lambda: {"ship": scn.ship_name(self.sc)})
+                        names=self._names, launcher=launcher,
+                        launch_targets=lambda: self.launch_targets(launcher() if launcher is not None else None))
 
         def on_edit(final: bool) -> None:
             ml.refresh()
@@ -1312,8 +1401,11 @@ class ScenarioTab(QWidget):
             # the ship (shown by its name) and the other objects by their current ids; not the groups (the
             # validation refuses them as attitude targets)
             targets = lambda: ["ship"] + [x.get("id") for x in self.sc.get("objects", []) if x is not o]  # noqa: E731
+        # KKV launches (E1): a SHIP object launches; another class keeps its launches shown, the validation
+        # refusing them, to be removed (E1-5)
+        launcher = (lambda: o.get("id")) if kind == "objects" and o.get("class") in scn.LAUNCH_CLASSES else None
         lay.addWidget(_actions_box(self._action_list(o.get("id", "") if kind == "objects" else f"{o.get('id', '')}#0",
-                                                     o, targets)))
+                                                     o, targets, launcher=launcher)))
         return box
 
     # ------------------------------------------------------------------ changes and validation

@@ -131,6 +131,53 @@ def test_scenario_editor_forms(tmp_path):
     app.processEvents()
 
 
+
+def test_scenario_editor_launches():
+    """Phase 6, E1 (E1-1, E1-3 to E1-5): the ownship and a SHIP object launch KKVs from their action list ("+ launch":
+    1 KKV at the playback time, toward the first object / the ownship, block auto for the ownship only); the targets
+    offered are every row the validation accepts but the launcher and its own KKVs; another class keeps its launches
+    shown, refused by the validation, until removed."""
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PyQt5.QtWidgets import QApplication, QPushButton
+    app = QApplication.instance() or QApplication([])
+    from gui.scenario_tab import ActionList, ScenarioTab
+
+    def actions(tab):
+        ml = tab.form_holder.findChild(ActionList)
+        return ml, [b.text() for b in ml.findChildren(QPushButton)]
+
+    tab = ScenarioTab(view=False)
+    tab.tree.setCurrentItem(tab.n_ship)
+    ml, buttons = actions(tab)
+    assert "+ launch" in buttons
+    ml._add_launch()
+    assert tab.sc["ship"]["launches"] == [{"t_s": 0.0, "n": 1, "target": "KKV-1", "block": "auto"}]
+    assert tab.messages.item(0).text() == "Scenario valid"
+    assert ml.table.item(ml._row_of(tab.sc["ship"]["launches"][0]), 2).text() == "1 x KKV -> KKV-1, block auto"
+    tab.add_object()
+    tab.sc["objects"][1]["class"] = "SHIP"
+    tab._rebuild_tree(select=("objects", 1))
+    ml, buttons = actions(tab)
+    assert "+ launch" in buttons
+    ml._add_launch()
+    enemy = tab.sc["objects"][1]
+    assert enemy["launches"] == [{"t_s": 0.0, "n": 1, "target": "ship"}]             # no block for an enemy
+    offered = tab.launch_targets("OBJ-1")
+    assert {"ship", "KKV-1", "ship/KKV#0"} <= set(offered) and "OBJ-1" not in offered
+    assert "OBJ-1/KKV#0" not in offered and "ship/KKV#0" not in tab.launch_targets("ship")
+    assert tab._names()["ship/KKV#0"] == scn.ship_name(tab.sc) + "/KKV#0"
+    assert tab.messages.item(0).text() == "Scenario valid"
+    enemy["class"] = "DECOY"                                                       # E1-5: kept, refused, removable
+    tab._rebuild_tree(select=("objects", 1))
+    tab._validate()
+    ml, buttons = actions(tab)
+    assert "+ launch" not in buttons and enemy["launches"]
+    assert any("launch" in tab.messages.item(k).text() for k in range(tab.messages.count()))
+    ml.select(ml._row_of(enemy["launches"][0]))
+    ml._remove()
+    assert "launches" not in enemy and tab.messages.item(0).text() == "Scenario valid"
+    app.processEvents()
+
 # ----------------------------------------------------------------------------- propagation (pass S2)
 import dataclasses  # noqa: E402
 import math  # noqa: E402
