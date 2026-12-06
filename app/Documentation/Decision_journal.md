@@ -2743,7 +2743,7 @@ D1 (same day; questions answered by the user, coded question by question, "work 
 | Q2 standalone KKVs | (a) attitude type `thrust` by default for every KKV without waypoints (group members included); existing KKV aspects and references change | initial nose on the velocity relative to the ship (former G5 rule), at rest; commanded acceleration = burns + PN (class bound) + Singer, gravity not counted, impulses ignored (no duration); paths unchanged (V1) |
 | Q3 off thrust, no target | attitude held | "target" = the target of its `pn` manoeuvre (seeker), also before PN starts |
 | Q4 off-thrust threshold | 0.1 m/s2 (`sim.kkv_launch.thrust_min_mps2`) | - |
-| Q5 KKVs flying waypoints | agility 360 deg/s, 360 deg/s2 | (to code) |
+| Q5 KKVs flying waypoints | agility 360 deg/s, 360 deg/s2 | bounds per class (`attitude.limits`): KKV the `sim.kkv_launch` agility, SHIP and the ownship `repointing.*`; a KKV waypoint's `rate_dps` up to 360, the editor's form bounded the same way |
 
 Cost (Q2): a Python loop per KKV made `moon_interception` (35 KKVs, 2500 s) 26.7 s instead of 1.1 s; compiled and
 parallel (`fast.thrust_attitude_all` / `_par`, `fast.quats_of` for the record, the geometry reading the KKV
@@ -2752,6 +2752,6 @@ attitudes at all instants at once): `moon_interception` 2.1 s against 1.1 s, `TE
 1.0 s against 0.9 s (10.4 s before vectorising). The waypoint flyers keep their former geometry code (references
 unchanged for them).
 
-**State**: steps A1 to C6 and D1-Q1 to Q4 coded and tested (`test_sim.py` 84 passed); next D1-Q5, E1 (editor);
+**State**: steps A1 to C6 and D1 (Q1 to Q5) coded and tested (`test_sim.py` 85 passed); next E1 (editor);
 no N3 run yet (to be run with the user's OK after C-D; the reference cases with KKVs will change). The RCS
 truth tables (export and reading in Truth) can be taken up on their own.

@@ -26,8 +26,9 @@ next point. One law at every step: a follower limited in angular acceleration (r
 (the point's rate_dps until the attitude is reached, then repointing.rate_max_dps to follow it), with the attitude's
 own rate fed forward: toward a fixed attitude it is the trapezoid, toward a moving one it follows and saturates by
 itself. Logged events: a slew not finished when the next point starts, a held attitude lost by more than
-HOLD_TOL_DEG (rate or acceleration limit), a target that does not exist. SHIP and KKV use the ownship's limits until
-classes give their own (user, 28 October 2026).
+HOLD_TOL_DEG (rate or acceleration limit), a target that does not exist. Bounds per class (limits()): the ownship
+and SHIP the ownship's repointing.* (user, 28 October 2026), KKV the KKV agility sim.kkv_launch.slew_rate_dps /
+slew_accel_dps2 (360 deg/s, 360 deg/s2; step D1-Q5 of Documentation/KKV_flight_specification.md, 6 December 2026).
 """
 from __future__ import annotations
 
@@ -40,6 +41,7 @@ from core import frames
 from core.params import P
 
 from . import fast
+from . import kkv_launch as kl
 
 TYPES = ("fixed", "prograde", "retrograde", "normal+", "normal-", "radial_out", "radial_in", "target")
 FIXED_FRAMES = ("orbital", "inertial")
@@ -50,7 +52,14 @@ RATE_MAX_DPS = float(P.get("repointing.rate_max_dps"))
 ACCEL_MAX_DPS2 = float(P.get("repointing.accel_max_dps2"))
 REACHED_TOL_DEG = 0.01                              # the slew is over below this error (then the rate limit is the max)
 HOLD_TOL_DEG = 0.1                                  # a held attitude farther than this is logged
-_A_MAX_RAD, _W_CAP_RAD = math.radians(ACCEL_MAX_DPS2), math.radians(RATE_MAX_DPS)   # (Fleet.step, the same values)
+
+
+def limits(cls: str = "") -> Tuple[float, float]:
+    """(rate_max_dps, accel_max_dps2) of a body flying waypoints: the KKV agility for the class KKV (D1-Q5), else the
+    ownship's repointing limits (the ownship, SHIP)."""
+    if cls == "KKV":
+        return float(kl.KKV.slew_rate_dps), float(kl.KKV.slew_accel_dps2)
+    return RATE_MAX_DPS, ACCEL_MAX_DPS2
 
 
 # ----------------------------------------------------------------------------- rotations
@@ -176,8 +185,12 @@ def target_attitude(att: dict, r: np.ndarray, v: np.ndarray, target_pos: Optiona
 
 
 # ----------------------------------------------------------------------------- format
-def validate(wps, tag: str, err: List[str], duration: float, targets: Dict[str, float], self_id: str) -> None:
-    """Problems of a waypoint list (targets: id -> appearance time of the objects that may be aimed at)."""
+def validate(wps, tag: str, err: List[str], duration: float, targets: Dict[str, float], self_id: str,
+             cls: str = "") -> None:
+    """Problems of a waypoint list (targets: id -> appearance time of the objects that may be aimed at; cls: the
+    body's class, its rate bound, limits())."""
+    rate_max = limits(cls)[0]
+    src = "sim.kkv_launch.slew_rate_dps" if cls == "KKV" else "repointing.rate_max_dps"
     if not isinstance(wps, list) or not wps:
         err.append(f"{tag}: a list of waypoints is needed ({{t_s, rate_dps, attitude}}, the first at t_s = 0)")
         return
@@ -197,8 +210,8 @@ def validate(wps, tag: str, err: List[str], duration: float, targets: Dict[str, 
             err.append(f"{tg}: the first waypoint is the initial attitude, at t_s = 0")
         if i > 0:
             rt = w.get("rate_dps")
-            if not isinstance(rt, (int, float)) or isinstance(rt, bool) or not 0.0 < float(rt) <= RATE_MAX_DPS:
-                err.append(f"{tg}: rate_dps must lie in ]0, {RATE_MAX_DPS:g}] (repointing.rate_max_dps)")
+            if not isinstance(rt, (int, float)) or isinstance(rt, bool) or not 0.0 < float(rt) <= rate_max:
+                err.append(f"{tg}: rate_dps must lie in ]0, {rate_max:g}] ({src})")
         prev = float(t) if isinstance(t, (int, float)) else prev
         a = w.get("attitude")
         if not isinstance(a, dict) or a.get("type") not in TYPES:
@@ -266,6 +279,8 @@ class Fleet:
         self.fixed = np.zeros((n, 3, 3))
         self.M, self.W = np.zeros((n, 3, 3)), np.zeros((n, 3))
         self.phi, self.err = np.zeros(n), np.zeros(n)
+        self.a_max = np.array([math.radians(f.accel_max_dps2) for f in self.flyers]).reshape(n)   # (per class)
+        self.w_cap = np.array([math.radians(f.rate_max_dps) for f in self.flyers]).reshape(n)
         self.has = np.zeros(n, bool)
         self.reached, self.lost = np.zeros(n, bool), np.zeros(n, bool)
         self.flags = np.zeros(n, np.int64)
@@ -289,7 +304,7 @@ class Fleet:
             e = euler(a["yaw_deg"], a["pitch_deg"], a["roll_deg"])
             self.kind[j], self.fixed[j] = (0, e) if a["frame"] == "orbital" else (1, f.axes @ e)
         self.target[j] = self.index.get(a["id"], -1) if a["type"] == "target" else -1
-        self.rate[j] = math.radians(RATE_MAX_DPS if f.k == 0 else float(f.wps[f.k]["rate_dps"]))
+        self.rate[j] = math.radians(f.rate_max_dps if f.k == 0 else float(f.wps[f.k]["rate_dps"]))
         self.next_t[j] = float(f.wps[f.k + 1]["t_s"]) if f.k + 1 < len(f.wps) else math.inf
         self._next_min = float(self.next_t.min())     # (step: Python only once a waypoint may be due)
 
@@ -307,7 +322,7 @@ class Fleet:
                 f.k, f.reached, f.lost = f.k + 1, False, False
                 self._load(j)
         nh = fast.fleet_step_all(self.rows, self.has, self.kind, self.roll, self.fixed, self.target, self.rate, active,
-                                 x, dt, _A_MAX_RAD, _W_CAP_RAD, REACHED_TOL_DEG, HOLD_TOL_DEG, self.M, self.W, self.phi,
+                                 x, dt, self.a_max, self.w_cap, REACHED_TOL_DEG, HOLD_TOL_DEG, self.M, self.W, self.phi,
                                  self.err, self.reached, self.lost, self.flags, self._hit)
         for j in self._hit[:nh]:
             f, flag = self.flyers[j], int(self.flags[j])
@@ -328,8 +343,9 @@ class Flyer:
     lost = _Held("lost")
     _err_deg = _Held("phi")
 
-    def __init__(self, row: int, wps: List[dict], axes: np.ndarray = np.eye(3)):
+    def __init__(self, row: int, wps: List[dict], axes: np.ndarray = np.eye(3), cls: str = ""):
         self._fleet: Optional[Fleet] = None
+        self.rate_max_dps, self.accel_max_dps2 = limits(cls)          # (its class's bounds, D1-Q5)
         self._j = -1
         self._m: Optional[np.ndarray] = None
         self.row, self.wps, self.axes = row, wps, axes
@@ -383,10 +399,11 @@ class Flyer:
             self.events.append({"t_s": t0, "kind": "target missing", "waypoint": self.k})
             self.w = np.zeros(3)
             return
-        a_max = math.radians(ACCEL_MAX_DPS2)
-        cap = math.radians(RATE_MAX_DPS if self.reached or self.k == 0 else float(self.wps[self.k]["rate_dps"]))
+        a_max = math.radians(self.accel_max_dps2)
+        cap = math.radians(self.rate_max_dps if self.reached or self.k == 0 else float(self.wps[self.k]["rate_dps"]))
         if fast.USE_NUMBA:                                            # compiled (sim/fast.slew): the same steps
-            self.m, self.w, phi, err = fast.slew(g0, g1, self.m, self.w, dt, a_max, cap, math.radians(RATE_MAX_DPS))
+            self.m, self.w, phi, err = fast.slew(g0, g1, self.m, self.w, dt, a_max, cap,
+                                                 math.radians(self.rate_max_dps))
             self._err_deg = math.degrees(phi)
             self._hold(t0, dt, err)
             return
@@ -399,7 +416,7 @@ class Flyer:
         sl = min(cap, -h + math.sqrt(h * h + 2.0 * a_max * phi), phi / dt) if phi > 0.0 else 0.0
         w_des = w_goal + (e / phi * sl if phi > 0.0 else 0.0)
         nd = norm3(w_des)
-        w_cap = math.radians(RATE_MAX_DPS)
+        w_cap = math.radians(self.rate_max_dps)
         if nd > w_cap:
             w_des *= w_cap / nd
         dw = w_des - self.w

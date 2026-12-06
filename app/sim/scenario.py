@@ -434,7 +434,7 @@ def validate(sc: dict) -> List[str]:
     for i, o in enumerate(sc.get("objects", [])):
         if isinstance(o, dict) and "attitude" in o and o.get("class") in att.FLYING_CLASSES:
             att.validate(o["attitude"], f"objects[{i}] ({o.get('id')}).attitude", err, duration,
-                         dict(appear, ship=0.0), o.get("id"))
+                         dict(appear, ship=0.0), o.get("id"), o.get("class", ""))
     return err
 
 

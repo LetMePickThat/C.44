@@ -603,7 +603,7 @@ class LiveSim:
             w = rows[i]
             self.pn_tgt[i] = self.idx[w.pn.get("target", "ship") if w.pn is not None else w.launch[1]["target"]]
         flyers = self.flyers = {0: att.Flyer(0, sc["ship"]["attitude"], axes)}
-        flyers.update({i: att.Flyer(i, w.spec["attitude"], axes) for i, w in enumerate(rows)
+        flyers.update({i: att.Flyer(i, w.spec["attitude"], axes, w.cls) for i, w in enumerate(rows)
                        if i and "attitude" in w.spec and not w.group})
         self.now = 0.0                                    # time of the states in x (the targets are extrapolated)
         # rows appearing later (relative states, group members), spawned in row order once their time has come

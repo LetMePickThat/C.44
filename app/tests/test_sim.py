@@ -405,7 +405,7 @@ def test_target_tracking_unfinished_slew_and_ship_frame_state():
 
 
 def test_object_flies_waypoints_toward_the_ship():
-    """G2 bis: a KKV flies waypoints too (the ownship's limits); aimed at "ship", its nose follows the ship."""
+    """G2 bis: a KKV flies waypoints too (its own agility since D1-Q5); aimed at "ship", its nose follows the ship."""
     k = {"id": "K", "class": "KKV",
          "state": {"type": "relative", "range_km": 300.0, "phi_deg": 30.0, "eps_deg": 10.0, "v_close_mps": 5000.0,
                    "frame": "inertial"},
@@ -2364,3 +2364,50 @@ def test_standalone_kkv_attitude_thrust(monkeypatch):
         monkeypatch.setattr(fast, "USE_NUMBA", False)
         b = prop.LiveSim(sc).run()
         assert np.allclose(a.truth().att_q, b.truth().att_q, rtol=0.0, atol=1e-9, equal_nan=True)
+
+
+def test_kkv_waypoints_use_the_kkv_agility(monkeypatch):
+    """Phase 6, D1 (Q5): a KKV flying waypoints is bounded by the KKV agility (sim.kkv_launch.slew_rate_dps,
+    slew_accel_dps2: 360 deg/s, 360 deg/s2), a SHIP by the ownship's repointing.*: a 180 deg turn asked at 300 deg/s is
+    valid for a KKV only, flown faster than the ship's bound and never above 360 deg/s; rate_dps above 360 refused;
+    numpy = numba."""
+    import math
+    from sim import fast
+    from sim import kkv_launch as kl
+    from core.params import P
+
+    def sc(cls, rate):
+        k = {"id": "K", "class": cls,
+             "state": {"type": "relative", "range_km": 300.0, "phi_deg": 30.0, "eps_deg": 10.0, "v_close_mps": 5000.0,
+                       "frame": "inertial"},
+             "attitude": [{"t_s": 0.0, "attitude": _fixed()},
+                          {"t_s": 1.0, "rate_dps": rate, "attitude": _fixed(yaw=180.0)}]}
+        return {"meta": {"name": "p", "epoch_utc": "2050-01-01T00:00:00Z", "duration_s": 6.0, "step_s": 0.1},
+                "ship": {"orbit": {"type": "elements", "a_km": 7000.0, "e": 0.0, "i_deg": 51.6, "raan_deg": 30.0,
+                                   "argp_deg": 0.0, "nu_deg": 0.0},
+                         "attitude": [{"t_s": 0.0, "attitude": {"type": "prograde"}}]},
+                "objects": [k], "groups": []}                       # (not validated here: some are refused)
+
+    assert att.limits("KKV") == (kl.KKV.slew_rate_dps, kl.KKV.slew_accel_dps2) == (360.0, 360.0)
+    assert att.limits("SHIP") == att.limits() == (P.get("repointing.rate_max_dps"), P.get("repointing.accel_max_dps2"))
+    assert scn.validate(sc("KKV", 300.0)) == []
+    assert any("rate_dps must lie in ]0, 360]" in e for e in scn.validate(sc("KKV", 400.0)))
+    assert any("repointing.rate_max_dps" in e for e in scn.validate(sc("SHIP", 300.0)))
+
+    def turned(tr):
+        return [_nose_off_deg(tr.attitude("K", t), tr.attitude("K", 0.0)[:, 2]) for t in (1.0, 2.0, 3.0)]
+    a = prop.propagate(scn.normalise(sc("KKV", 300.0)))
+    off = turned(a)
+    # 180 deg at 360 deg/s2 (peak ~255 deg/s, below the 300 asked): about 1.4 s, ~150 deg after 1 s (a SHIP at
+    # 15 deg/s2 would need ~7 s)
+    assert off[0] < 1e-6 and 120.0 < off[1] < 180.0 and abs(off[2] - 180.0) < 1e-3
+    sim = prop.LiveSim(scn.normalise(sc("KKV", 300.0)))
+    j = sim.idx["K"]
+    w_max = 0.0
+    while sim.step():
+        w_max = max(w_max, float(np.linalg.norm(sim.flyers[j].w)))
+    assert 30.0 < math.degrees(w_max) <= 360.0 + 1e-9
+    if fast.USE_NUMBA:
+        monkeypatch.setattr(fast, "USE_NUMBA", False)
+        b = prop.propagate(scn.normalise(sc("KKV", 300.0)))
+        assert np.allclose(a.att_q, b.att_q, rtol=0.0, atol=1e-9, equal_nan=True)

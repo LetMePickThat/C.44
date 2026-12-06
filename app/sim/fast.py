@@ -413,7 +413,7 @@ def fleet_step(sel, rows, kind, roll, fixed, target, rate, active, x, dt, a_max,
                phi_deg, err_deg, reached, lost, flags):
     """One step dt of the attitudes sel (indices into the fleet's arrays, sim/attitude.Fleet) on the states x (n, 6) at
     the step start: their goals at both ends, slew, then the slew's state as Flyer._hold; flags: 0, 1 hold lost, 2 hold
-    recovered, 3 target missing (no turn, no rate)."""
+    recovered, 3 target missing (no turn, no rate); a_max, w_cap: each attitude's bounds (rad/s2, rad/s)."""
     for q in range(sel.shape[0]):
         _fly(sel[q], rows, kind, roll, fixed, target, rate, active, x, dt, a_max, w_cap, reached_deg, hold_deg, m, w,
              phi_deg, err_deg, reached, lost, flags)
@@ -455,7 +455,8 @@ def _fly(j, rows, kind, roll, fixed, target, rate, active, x, dt, a_max, w_cap, 
         d1 = x[s, :3] + x[s, 3:] * dt - r1
     g0 = _goal(kind[j], roll[j], fixed[j].copy(), r0, v0, d0)
     g1 = _goal(kind[j], roll[j], fixed[j].copy(), r1, v0, d1)
-    m2, w2, phi, err = slew(g0, g1, m[j].copy(), w[j].copy(), dt, a_max, w_cap if reached[j] else rate[j], w_cap)
+    m2, w2, phi, err = slew(g0, g1, m[j].copy(), w[j].copy(), dt, a_max[j], w_cap[j] if reached[j] else rate[j],
+                            w_cap[j])
     m[j, :, :] = m2
     w[j, :] = w2
     phi_deg[j] = math.degrees(phi)

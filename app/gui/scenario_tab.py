@@ -524,7 +524,8 @@ class ActionList(QWidget):
         wps = self.owner.get("attitude")
         if wps:
             w = {"t_s": min(float(wps[-1].get("t_s", 0.0)) + 10.0, self.duration()),
-                 "attitude": copy.deepcopy(ATT_DEFAULTS["prograde"]), "rate_dps": min(5.0, att.RATE_MAX_DPS)}
+                 "attitude": copy.deepcopy(ATT_DEFAULTS["prograde"]),
+                 "rate_dps": min(5.0, att.limits(self.owner.get("class", ""))[0])}
             wps.append(w)
         else:                                        # the first one is the initial attitude
             w = {"t_s": 0.0, "attitude": copy.deepcopy(ATT_DEFAULTS["target"])}
@@ -596,7 +597,8 @@ class ActionList(QWidget):
         before = copy.deepcopy(w)
         fields = [_f("t_s", "time (s, start of the slew)", min=0.0)]
         if w is not wps[0]:
-            fields.append(_f("rate_dps", "slew rate (deg/s)", min=0.001, max=att.RATE_MAX_DPS))
+            fields.append(_f("rate_dps", "slew rate (deg/s)", min=0.001,
+                             max=att.limits(self.owner.get("class", ""))[0]))   # (KKV: its agility, D1-Q5)
         form = FormWidget(fields, w)
         att_fields: Dict[str, List[Field]] = {
             "fixed": [_f("frame", "frame", "choice", choices=att.FIXED_FRAMES, names=FRAME_NAMES),
