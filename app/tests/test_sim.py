@@ -2332,7 +2332,8 @@ def test_kkv_launch_dispersion_ejection_direction(monkeypatch):
 
 def test_kkv_launch_dispersion_ignition_delay(monkeypatch):
     """Launch dispersion, step 3 (user, 6 December 2026): each launched KKV ignites after its own delay, drawn around
-    ignition_delay_s (ignition_sigma_s, at least 10 % of the nominal), its burn as long as before; the record gives
+    ignition_delay_s (ignition_sigma_s, at least 10 % of the nominal), its burn its delta-v over its own motor
+    acceleration (step 4); the record gives
     it; without dispersion, the nominal delay for all."""
     from sim import kkv_launch as kl
     sc = _base()
@@ -2352,7 +2353,7 @@ def test_kkv_launch_dispersion_ignition_delay(monkeypatch):
             r = rec[f"E/KKV#{k}"]
             out.append(r["ignition_time_s"] - r["launch_time_s"])
             i = s.idx[f"E/KKV#{k}"]
-            assert s.kkv_t_end[i] - s.kkv_t_ign[i] == pytest.approx(kl.KKV.burn_time_s)
+            assert s.kkv_t_end[i] - s.kkv_t_ign[i] == pytest.approx(kl.KKV.motor_dv_mps / s.kkv_g[i])
         return np.array(out)
     d = delays()
     assert np.allclose(d, delays())
@@ -2361,6 +2362,44 @@ def test_kkv_launch_dispersion_ignition_delay(monkeypatch):
     monkeypatch.setattr(kl, "KKV", dataclasses.replace(kl.KKV, dispersion=False))
     assert np.allclose(delays(), kl.KKV.ignition_delay_s)
 
+
+def test_kkv_launch_dispersion_motor_accel(monkeypatch):
+    """Launch dispersion, step 4 (user, 6 December 2026): each launched KKV's main motor has its own acceleration,
+    drawn around motor_accel_mps2 (motor_accel_sigma_pct, not clipped), its delta-v fixed: the burn lasts
+    motor_dv_mps / that acceleration, the record gives the full delta-v after burn-out; the same at every run;
+    without dispersion, the nominal acceleration and burn time for all."""
+    from sim import kkv_launch as kl
+    sc = _base()
+    sc["meta"]["duration_s"] = 20.0
+    sc["groups"] = []
+    sc["objects"] = [{"id": "E", "class": "SHIP", "state": {"type": "relative", "range_km": 300.0, "phi_deg": 0.0,
+                                                           "eps_deg": 90.0, "v_close_mps": 0.0},
+                      "launches": [{"t_s": 1.0, "n": 8, "target": "ship"}]}]
+    sc = scn.normalise(sc)
+    k0 = kl.KKV
+
+    def accels():
+        s = prop.LiveSim(sc)
+        s.advance_to(16.0)                            # every burn over (ignition < 1.5 s, burn < 12.7 s)
+        rec = s.kkv_record()
+        g = []
+        for k in range(8):
+            kid = f"E/KKV#{k}"
+            i, r = s.idx[kid], rec[kid]
+            g.append(s.kkv_g[i])
+            assert s.kkv_g[i] == prop.motor_accel_mps2(s.seed, kid)
+            assert s.kkv_t_end[i] - s.kkv_t_ign[i] == pytest.approx(k0.motor_dv_mps / s.kkv_g[i])
+            assert r["motor_end_time_s"] - r["ignition_time_s"] == pytest.approx(prop.burn_time_s(s.seed, kid))
+            assert r["motor_dv_used_mps"] == pytest.approx(k0.motor_dv_mps)
+        return np.array(g)
+    g = accels()
+    assert np.array_equal(g, accels())
+    assert np.ptp(g) > 0.005 * k0.motor_accel_mps2
+    assert np.all(np.abs(g / k0.motor_accel_mps2 - 1.0) < 0.05 * k0.motor_accel_sigma_pct)
+    monkeypatch.setattr(kl, "KKV", dataclasses.replace(kl.KKV, dispersion=False))
+    assert np.allclose(accels(), k0.motor_accel_mps2)
+    with pytest.raises(kl.ParamError):
+        kl.load(lambda key: 40.0 if key.endswith(".motor_accel_sigma_pct") else P.get(key))
 
 def test_kkv_launch_pitchover_and_burn(monkeypatch):
     """Phase 6, C3: a launched KKV slews from its ejection toward the predicted intercept point within its agility

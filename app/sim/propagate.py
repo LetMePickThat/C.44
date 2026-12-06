@@ -516,6 +516,20 @@ def ignition_delay_s(seed: int, kid: str) -> float:
     return d if z is None else max(0.1 * d, d + kl.KKV.ignition_sigma_s * float(z[3]))
 
 
+def motor_accel_mps2(seed: int, kid: str) -> float:
+    """A launched KKV's main motor acceleration: kkv_launch.motor_accel_mps2, dispersed (step 4) by
+    motor_accel_sigma_pct (not clipped; 3 sigma below 100 % checked at load time); its delta-v stays
+    motor_dv_mps (solid motor), so its burn time is motor_dv_mps / this (burn_time_s)."""
+    a = kl.KKV.motor_accel_mps2
+    z = kkv_draws(seed, kid)
+    return a if z is None else a * (1.0 + 0.01 * kl.KKV.motor_accel_sigma_pct * float(z[4]))
+
+
+def burn_time_s(seed: int, kid: str) -> float:
+    """A launched KKV's burn time: the fixed delta-v over its own motor acceleration (step 4)."""
+    return kl.KKV.motor_dv_mps / motor_accel_mps2(seed, kid)
+
+
 def _event_times(rows: List[_Row], groups: List[dict], duration: float, seed: int = 0) -> np.ndarray:
     ev = set()
     for w in rows:                                    # the ship's manoeuvres too (user, 29 October 2026)
@@ -523,7 +537,7 @@ def _event_times(rows: List[_Row], groups: List[dict], duration: float, seed: in
             ev.add(w.t_appear)
         if w.launch is not None:                      # a launched KKV: its ignition and its burn-out (step C3)
             t_ign = w.t_appear + ignition_delay_s(seed, w.id)
-            ev.update((t_ign, t_ign + kl.KKV.burn_time_s))
+            ev.update((t_ign, t_ign + burn_time_s(seed, w.id)))
         ev.update(float(m["t_s"]) for m in w.impulses)
         for m in w.burns:
             ev.update((float(m["t_s"]), float(m["t_s"]) + float(m["duration_s"])))
@@ -573,9 +587,11 @@ class LiveSim:
         self.kkv_tgt = np.array([self.idx.get(rows[i].launch[1]["target"], -1) for i in kr], int)
         self.kkv_t_ign = np.full(n, np.nan)               # its ignition and burn-out times (from its launch time)
         self.kkv_t_end = np.full(n, np.nan)
+        self.kkv_g = np.full(n, kl.KKV.motor_accel_mps2)  # its main motor acceleration (m/s2, dispersion step 4)
         for i in kr:
             self.kkv_t_ign[i] = rows[i].t_appear + ignition_delay_s(seed, rows[i].id)
-            self.kkv_t_end[i] = self.kkv_t_ign[i] + kl.KKV.burn_time_s
+            self.kkv_g[i] = motor_accel_mps2(seed, rows[i].id)
+            self.kkv_t_end[i] = self.kkv_t_ign[i] + kl.KKV.motor_dv_mps / self.kkv_g[i]
         self.kkv_t_po = np.full(n, np.nan)                # the end of its pitch-over (error < REACHED_TOL_DEG)
         self.kkv_acc = np.zeros((n, 3))                   # C4: its thrust acceleration over the sub-step (km/s2, ICRF)
         self.kkv_on = np.zeros(n, bool)                   # ... applied (motor running or DACS firing)
@@ -833,8 +849,8 @@ class LiveSim:
         if tg < 0 or not self.active[tg]:
             return None
         dr, dv = self.x[tg, :3] - self.x[i, :3], self.x[tg, 3:] - self.x[i, 3:]
-        left = max(0.0, min(kl.KKV.burn_time_s, self.kkv_t_end[i] - max(t, self.kkv_t_ign[i])))
-        vk = 1e-3 * kl.KKV.motor_accel_mps2 * left        # the motor's delta-v left, km/s
+        left = max(0.0, self.kkv_t_end[i] - max(t, self.kkv_t_ign[i]))
+        vk = 1e-3 * self.kkv_g[i] * left                  # the motor's delta-v left, km/s
         a, b, c = dv @ dv - vk * vk, 2.0 * (dr @ dv), dr @ dr
         tau = math.nan
         if abs(a) < 1e-15:
@@ -874,7 +890,7 @@ class LiveSim:
         if not len(kr) or h <= 0.0:
             return
         k = kl.KKV
-        g_m, d_m = k.motor_accel_mps2, k.dacs_accel_mps2
+        d_m = k.dacs_accel_mps2
         live = (self.active[kr] & self.spawned[kr] & ~self.pn_done[kr]
                 & ((t < self.kkv_t_end[kr] - 1e-9) | self.pn_on[kr]))
         if only is not None:
@@ -883,6 +899,7 @@ class LiveSim:
         w_cap = math.radians(k.slew_rate_dps)
         for i, tg in zip(kr[live].tolist(), self.kkv_tgt[live].tolist()):
             burning = self.kkv_t_ign[i] - 1e-9 <= t < self.kkv_t_end[i] - 1e-9
+            g_m = float(self.kkv_g[i])                    # its own motor acceleration (dispersion step 4)
             guided = bool(self.pn_on[i]) and tg >= 0 and self.active[tg]
             want = None                                   # the lateral acceleration wanted (m/s2), the DACS allowed
             dacs_left = 0.0
@@ -897,7 +914,7 @@ class LiveSim:
                         res = a_c + math.sqrt(g_m * g_m - am * am) * u_los
                         u = res / g_m
                     else:                                 # 25 to 79.06 g: exact (saturated above)
-                        top = k.max_resultant_mps2
+                        top = math.hypot(g_m, d_m)         # largest resultant motor + DACS (C1)
                         if am > top:
                             a_c, am = a_c * (top / am), top
                         c = g_m / am
@@ -1426,7 +1443,7 @@ class LiveSim:
                 "ignition_time_s": when(self.kkv_t_ign[i], now) if launched else None,
                 "pitchover_end_time_s": when(self.kkv_t_po[i], now),
                 "motor_end_time_s": when(self.kkv_t_end[i], now) if launched else None,
-                "motor_dv_used_mps": k.motor_accel_mps2 * burn,
+                "motor_dv_used_mps": float(self.kkv_g[i]) * burn,
                 "dacs_dv_used_mps": dacs,
                 "dacs_budget_empty": dacs >= k.dacs_dv_mps - 1e-6,
                 "miss_distance_m": 1e3 * float(self.miss[i]) if math.isfinite(self.miss[i]) else None}
