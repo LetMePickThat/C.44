@@ -2267,6 +2267,7 @@ def test_kkv_launch_dispersion_ejection_speed(monkeypatch):
     leave at ejection speeds drawn around eject_speed_mps (eject_speed_sigma_mps, from the scenario seed and the KKV's
     id: the same at every run), so their paths differ; dispersion = false gives the one nominal speed back."""
     from sim import kkv_launch as kl
+    monkeypatch.setattr(kl, "KKV", dataclasses.replace(kl.KKV, ignition_sigma_s=0.0))   # (all still coasting at 1.1 s)
     sc = _base()
     sc["meta"]["duration_s"] = 2.0
     sc["groups"] = []
@@ -2329,14 +2330,47 @@ def test_kkv_launch_dispersion_ejection_direction(monkeypatch):
     assert np.allclose(d0, d0[0], atol=1e-9)
 
 
-def test_kkv_launch_pitchover_and_burn():
+def test_kkv_launch_dispersion_ignition_delay(monkeypatch):
+    """Launch dispersion, step 3 (user, 6 December 2026): each launched KKV ignites after its own delay, drawn around
+    ignition_delay_s (ignition_sigma_s, at least 10 % of the nominal), its burn as long as before; the record gives
+    it; without dispersion, the nominal delay for all."""
+    from sim import kkv_launch as kl
+    sc = _base()
+    sc["meta"]["duration_s"] = 20.0
+    sc["groups"] = []
+    sc["objects"] = [{"id": "E", "class": "SHIP", "state": {"type": "relative", "range_km": 300.0, "phi_deg": 0.0,
+                                                           "eps_deg": 90.0, "v_close_mps": 0.0},
+                      "launches": [{"t_s": 1.0, "n": 8, "target": "ship"}]}]
+    sc = scn.normalise(sc)
+
+    def delays():
+        s = prop.LiveSim(sc)
+        s.advance_to(3.0)
+        rec = s.kkv_record()
+        out = []
+        for k in range(8):
+            r = rec[f"E/KKV#{k}"]
+            out.append(r["ignition_time_s"] - r["launch_time_s"])
+            i = s.idx[f"E/KKV#{k}"]
+            assert s.kkv_t_end[i] - s.kkv_t_ign[i] == pytest.approx(kl.KKV.burn_time_s)
+        return np.array(out)
+    d = delays()
+    assert np.allclose(d, delays())
+    assert np.ptp(d) > 0.02 and d.min() >= 0.1 * kl.KKV.ignition_delay_s - 1e-12
+    assert np.all(np.abs(d - kl.KKV.ignition_delay_s) < 5 * kl.KKV.ignition_sigma_s)
+    monkeypatch.setattr(kl, "KKV", dataclasses.replace(kl.KKV, dispersion=False))
+    assert np.allclose(delays(), kl.KKV.ignition_delay_s)
+
+
+def test_kkv_launch_pitchover_and_burn(monkeypatch):
     """Phase 6, C3: a launched KKV slews from its ejection toward the predicted intercept point within its agility
     (360 deg/s, 360 deg/s2), ignites 10 / 75 s after its launch, thrusts 25 g along its real nose for 12.24 s
     (3 km/s), its pitch-over ending at 0.01 deg under thrust; the steps are cut at turn_step_s while it turns; a
-    checkpoint taken up in the burn gives the same run."""
+    checkpoint taken up in the burn gives the same run (the nominal flight: no dispersion)."""
     import math
     import numpy as np
     from sim import kkv_launch as kl
+    monkeypatch.setattr(kl, "KKV", dataclasses.replace(kl.KKV, dispersion=False))
     from sim import propagate as prop
     k = kl.KKV
     sc = _base()
@@ -2429,13 +2463,15 @@ def test_kkv_launch_guidance_and_dacs():
     assert again.miss[i] == sim.miss[i] and again.kkv_dacs[i] == sim.kkv_dacs[i]
 
 
-def test_kkv_launch_truth_record():
+def test_kkv_launch_truth_record(monkeypatch):
     """Phase 6, C5: Truth gives the record of each launched KKV (point C7): launch, ignition, end of pitch-over, end
     of burn (None until reached), motor delta-v spent (3 km/s after burn-out), DACS spent and budget empty, miss
     distance = miss_km x 1000; a KKV whose launcher is gone is not launched; the record survives the journal's JSON
-    and a checkpoint taken up."""
+    and a checkpoint taken up (the nominal flight: no dispersion)."""
     import json
     import math
+    from sim import kkv_launch as kl
+    monkeypatch.setattr(kl, "KKV", dataclasses.replace(kl.KKV, dispersion=False))
     import numpy as np
     from sim import engine
     from sim import kkv_launch as kl
@@ -2589,11 +2625,14 @@ def test_kkv_launch_attitude_in_truth():
     assert np.array_equal(again.truth().att_q, tr.att_q, equal_nan=True)
 
 
-def test_kkv_launch_in_the_editor_preview():
+def test_kkv_launch_in_the_editor_preview(monkeypatch):
     """Phase 6, E1 follow-up (user, 6 December 2026, option a): the editor's preview flies the launched KKVs (pitch-over,
     motor, DACS, guidance at fine steps up to their burn-out): a NISO salvo and an enemy KKV hit as in the real
-    computation (miss below 1 m), pitch-over end within a step, DACS spent within 15 %; the salvo previews quickly."""
+    computation (miss below 1 m), pitch-over end within a step, DACS spent within 15 %; the salvo previews quickly
+    (the nominal flight: no dispersion)."""
     import time
+    from sim import kkv_launch as kl
+    monkeypatch.setattr(kl, "KKV", dataclasses.replace(kl.KKV, dispersion=False))
     from sim import preview as pv
     from sim import propagate as prop
     for n, enemy in ((16, False), (1, True)):

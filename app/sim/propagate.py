@@ -499,13 +499,30 @@ def _ship_row(sc: dict) -> _Row:
     return _Row("ship", "", spec, bound_cls=SHIP_MANOEUVRE_CLASS)
 
 
-def _event_times(rows: List[_Row], groups: List[dict], duration: float) -> np.ndarray:
+def kkv_draws(seed: int, kid: str) -> Optional[np.ndarray]:
+    """The launch dispersion of the launched KKV kid (user, 6 December 2026): kkv_launch.N_DRAWS standard normals
+    from the scenario seed and its id (the same at every run, at every restart of the live run, whatever the other
+    rows); None without dispersion ([sim.kkv_launch] dispersion = false)."""
+    if not kl.KKV.dispersion:
+        return None
+    return np.random.default_rng(row_seed(seed, SEED_KKV_DISPERSION, kid)).standard_normal(kl.N_DRAWS)
+
+
+def ignition_delay_s(seed: int, kid: str) -> float:
+    """A launched KKV's ignition after its launch: kkv_launch.ignition_delay_s, dispersed (step 3) by
+    ignition_sigma_s, kept at least 10 % of the nominal delay."""
+    d = kl.KKV.ignition_delay_s
+    z = kkv_draws(seed, kid)
+    return d if z is None else max(0.1 * d, d + kl.KKV.ignition_sigma_s * float(z[3]))
+
+
+def _event_times(rows: List[_Row], groups: List[dict], duration: float, seed: int = 0) -> np.ndarray:
     ev = set()
     for w in rows:                                    # the ship's manoeuvres too (user, 29 October 2026)
         if w.late:
             ev.add(w.t_appear)
         if w.launch is not None:                      # a launched KKV: its ignition and its burn-out (step C3)
-            t_ign = w.t_appear + kl.KKV.ignition_delay_s
+            t_ign = w.t_appear + ignition_delay_s(seed, w.id)
             ev.update((t_ign, t_ign + kl.KKV.burn_time_s))
         ev.update(float(m["t_s"]) for m in w.impulses)
         for m in w.burns:
@@ -557,7 +574,7 @@ class LiveSim:
         self.kkv_t_ign = np.full(n, np.nan)               # its ignition and burn-out times (from its launch time)
         self.kkv_t_end = np.full(n, np.nan)
         for i in kr:
-            self.kkv_t_ign[i] = rows[i].t_appear + kl.KKV.ignition_delay_s
+            self.kkv_t_ign[i] = rows[i].t_appear + ignition_delay_s(seed, rows[i].id)
             self.kkv_t_end[i] = self.kkv_t_ign[i] + kl.KKV.burn_time_s
         self.kkv_t_po = np.full(n, np.nan)                # the end of its pitch-over (error < REACHED_TOL_DEG)
         self.kkv_acc = np.zeros((n, 3))                   # C4: its thrust acceleration over the sub-step (km/s2, ICRF)
@@ -613,7 +630,7 @@ class LiveSim:
         self.imp = sorted(((float(m["t_s"]), i, m) for i, w in enumerate(rows) for m in w.impulses), key=lambda e: e[0])
         self.imp_t = np.array([e[0] for e in self.imp])
 
-        self.events = _event_times(rows, self.groups, self.duration)
+        self.events = _event_times(rows, self.groups, self.duration, seed)
         self.n_steps = int(math.ceil(self.duration / self.dt - 1e-9))
         n_log = self.n_steps // self.n_log_every + 1 + (1 if self.n_steps % self.n_log_every else 0)
         self.t_log = np.empty(n_log)
@@ -799,12 +816,8 @@ class LiveSim:
         return True
 
     def _kkv_draws(self, kid: str) -> Optional[np.ndarray]:
-        """The launch dispersion of the launched KKV kid (user, 6 December 2026): kkv_launch.N_DRAWS standard
-        normals from the scenario seed and its id (the same at every run, at every restart of the live run, whatever
-        the other rows); None without dispersion ([sim.kkv_launch] dispersion = false)."""
-        if not kl.KKV.dispersion:
-            return None
-        return np.random.default_rng(row_seed(self.seed, SEED_KKV_DISPERSION, kid)).standard_normal(kl.N_DRAWS)
+        """kkv_draws of this run's seed."""
+        return kkv_draws(self.seed, kid)
 
     def _kkv_turning(self, t: float) -> bool:
         """A launched KKV under thrust at t has not finished its pitch-over (the step is then cut at turn_step_s)."""
