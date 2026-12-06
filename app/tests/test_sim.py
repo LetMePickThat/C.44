@@ -2030,3 +2030,49 @@ def test_kkv_launch_rows_and_cells():
     again.run()
     assert np.array_equal(again.truth().r_km, tr.r_km, equal_nan=True)
     assert np.array_equal(again.kkv_cell, sim.kkv_cell) and np.array_equal(again.kkv_block, sim.kkv_block)
+
+
+def test_kkv_launch_pitchover_and_burn():
+    """Phase 6, C3: a launched KKV slews from its ejection toward the predicted intercept point within its agility
+    (360 deg/s, 360 deg/s2), ignites 10 / 75 s after its launch, thrusts 25 g along its real nose for 12.24 s
+    (3 km/s), its pitch-over ending at 0.01 deg under thrust; the steps are cut at turn_step_s while it turns; a
+    checkpoint taken up in the burn gives the same run."""
+    import math
+    import numpy as np
+    from sim import kkv_launch as kl
+    from sim import propagate as prop
+    k = kl.KKV
+    sc = _base()
+    sc["meta"]["duration_s"] = 30.0
+    sc["objects"][0]["manoeuvres"] = []
+    sc["objects"][0]["state"] = {"type": "relative", "range_km": 300.0, "phi_deg": 0.0, "eps_deg": 90.0,
+                                 "v_close_mps": 2000.0}                # ahead of the ship (its nose, prograde)
+    sc["groups"] = []
+    sc["ship"]["launches"] = [{"t_s": 5.0, "n": 1, "target": "K1", "block": "-Y"}]   # ejected sideways: ~90 deg
+    sc = scn.normalise(sc)
+    sim = prop.LiveSim(sc)
+    i, tg = sim.idx["ship/KKV#0"], sim.idx["K1"]
+    assert math.isclose(sim.kkv_t_ign[i], 5.0 + 10.0 / 75.0) and math.isclose(sim.kkv_t_end[i] - sim.kkv_t_ign[i],
+                                                                             3000.0 / (25 * 9.80665))
+    w_max, ts, v_rel = 0.0, [], {}
+    while sim.step():
+        if sim.active[i]:
+            w_max = max(w_max, float(np.linalg.norm(sim.kkv_w[i])))
+            v_rel[round(sim.t, 6)] = sim.x[i, 3:] - sim.x[0, 3:]
+        ts.append(sim.t)
+    assert w_max <= math.radians(360.0) + 1e-12
+    t_po = sim.kkv_t_po[i]
+    assert sim.kkv_t_ign[i] < t_po < sim.kkv_t_ign[i] + 2.0                       # bang-bang: < 1 s per 90 deg
+    # after the pitch-over the nose stays on the intercept direction: the relative velocity grows by 25 g x time
+    t_a, t_b = math.ceil(t_po * 10) / 10 + 0.1, math.floor(sim.kkv_t_end[i] * 10) / 10
+    gained = 1e3 * np.linalg.norm(v_rel[round(t_b, 6)] - v_rel[round(t_a, 6)])
+    assert abs(gained - k.motor_accel_mps2 * (t_b - t_a)) < 0.01 * k.motor_accel_mps2 * (t_b - t_a)
+    # burn-out: no more thrust (the relative velocity only drifts with the gravity difference)
+    t_c = math.ceil(sim.kkv_t_end[i] * 10) / 10 + 0.1
+    assert 1e3 * np.linalg.norm(v_rel[round(t_c + 2.0, 6)] - v_rel[round(t_c, 6)]) < 1.0
+    again = prop.LiveSim(sc)
+    again.advance_to(12.0)
+    again.restore(again.checkpoint_before(11.0))
+    again.run()
+    assert np.array_equal(again.truth().r_km, sim.truth().r_km, equal_nan=True)
+    assert again.kkv_t_po[i] == t_po

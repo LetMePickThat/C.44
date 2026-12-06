@@ -51,12 +51,19 @@ class KkvLaunch:
     niso_cells_along: int
     set_interval_s: float
     enemy_launch_radius_m: float
+    turn_step_s: float
 
     # ---- derived values ----
     @property
     def burn_time_s(self) -> float:
         """Duration of the main motor's single burn."""
         return self.motor_dv_mps / self.motor_accel_mps2
+
+    @property
+    def ignition_delay_s(self) -> float:
+        """Ignition after the launch: the KKV ejected at eject_speed_mps is ignition_dist_m from its cell (which moves
+        with the ship; user, 6 December 2026)."""
+        return self.ignition_dist_m / self.eject_speed_mps
 
     @property
     def dacs_in_burn_mps(self) -> float:
@@ -105,10 +112,11 @@ class KkvLaunch:
 _FLOATS = ("eject_speed_mps", "ignition_dist_m", "motor_accel_mps2", "motor_dv_mps", "dacs_accel_mps2",
            "dacs_dv_mps", "dacs_reserve_mps", "slew_rate_dps", "slew_accel_dps2", "niso_deck_y_m",
            "niso_deck_x_min_m", "niso_deck_x_max_m", "niso_deck_z_min_m", "niso_deck_z_max_m",
-           "niso_set_pitch_m", "niso_cell_pitch_m", "set_interval_s", "enemy_launch_radius_m")
+           "niso_set_pitch_m", "niso_cell_pitch_m", "set_interval_s", "enemy_launch_radius_m", "turn_step_s")
 _INTS = ("niso_sets_across", "niso_sets_along", "niso_cells_across", "niso_cells_along")
 _POSITIVE = ("eject_speed_mps", "motor_accel_mps2", "motor_dv_mps", "dacs_accel_mps2", "slew_rate_dps",
-             "slew_accel_dps2", "niso_deck_y_m", "niso_set_pitch_m", "niso_cell_pitch_m", "set_interval_s") + _INTS
+             "slew_accel_dps2", "niso_deck_y_m", "niso_set_pitch_m", "niso_cell_pitch_m", "set_interval_s",
+             "turn_step_s") + _INTS
 _NON_NEGATIVE = ("ignition_dist_m", "dacs_dv_mps", "dacs_reserve_mps", "enemy_launch_radius_m")
 
 

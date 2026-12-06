@@ -223,6 +223,19 @@ Implementation choices of step C1 (6 December 2026, game details, to change on r
 - the ownship's rotation for w x r: the angular velocity of its flown attitude at the launch (user, 6 December 2026);
 - a KKV whose launcher no longer exists at its launch time (impact) never leaves.
 
+Settled by the user for step C3 (6 December 2026, the recommended options):
+- ignition `ignition_dist_m` from the **cell** (which moves with the ship), i.e. at launch + 10 / 75 = 0.133 s, an
+  event of the truth steps; burn-out at ignition + 12.24 s, an event too;
+- the pitch-over starts **at the ejection** (the KKV already turns during the 0.133 s of coast);
+- PIP: target at constant velocity, smallest tau > 0 of |dr + dv tau| = V tau with V the motor's delta-v left; no
+  root: the target itself; the nose turns onto it by the shortest turn (no roll command);
+- slew law: `sim/fast.slew` (the ships' bounded slew) with 360 deg/s and 360 deg/s2; initial rotation of the KKV =
+  the launcher's;
+- `turn_step_s` = 0.01 s (new key): the truth sub-steps while a KKV under thrust has not finished its pitch-over;
+  the thrust of a sub-step is along the mean of the nose at its two ends;
+- implementation: the launched KKVs' attitudes are stepped in Python one by one and a step with a motor running goes
+  the numpy way (`_rk4`); a compiled version is for later if the cost shows (measure on a large salvo).
+
 ## 5. Scenario format (step B; identifiers settled)
 
 A new list `"launches"` under the ship and under an object of class SHIP:
@@ -311,7 +324,7 @@ only with the user's OK. Update the box here in the same commit as the step (the
 | B2 | live editing: `first_change` returns the time of a launch added, removed or changed | `sim/live.py` (`first_change` KKV by KKV, renumbering included; `affected_rows`: the launched KKVs read their launcher's path and attitude and their target's path), test `test_kkv_launches_live_changes` | **done** 6 Dec 2026 (test passed) |
 | C1 | rows of the launched KKVs: ids (`ship/KKV#<k>`, `<id>/KKV#<k>`), block choice, cell per KKV (sets fore to aft, 16 in parallel, 0.5 s), launch times as events; KKVs placed and flying ballistic only | `sim/propagate.py` (`_kkv_row`, `_Row.late`, `_launch_place`, state `kkv_block` / `kkv_cell` saved by `checkpoint`), `sim/kkv_launch.py` (`salvo_offset_s`, `pick_block`, `niso_cell`), `sim/geometry.py` (`_specs`), `scenario.identity_of`, test `test_kkv_launch_rows_and_cells` | **done** 6 Dec 2026 (test passed) |
 | C2 | ejection (C4 / C5): ship velocity + w x r + 75 m/s along the cell normal, enemy single point; initial nose along the cell normal | `sim/propagate.py` (`_launch_place`, `_hull`, state `kkv_nose`), test `test_kkv_launch_rows_and_cells` (launch instants) | **done** 6 Dec 2026 (test passed) |
-| C3 | per-KKV phase state: coast to 10 m, pitch-over limited by the agility toward the PIP (C3), main burn 25 g along the real nose until 3 km/s; numpy path | `sim/propagate.py` (`_accel`, `_burning`) | to do |
+| C3 | per-KKV phase state: coast to 10 m, pitch-over limited by the agility toward the PIP (C3), main burn 25 g along the real nose until 3 km/s; numpy path | `sim/propagate.py` (`_kkv_attitude`, `_kkv_wanted`, `_kkv_burning`, `_kkv_turning`, events ignition / burn-out, state `kkv_m` / `kkv_w` / `kkv_dir` / `kkv_t_po`), key `turn_step_s`, test `test_kkv_launch_pitchover_and_burn`; whole `test_sim.py` 77 passed | **done** 6 Dec 2026 (test passed) |
 | C4 | guidance: PN from the end of the pitch-over (0.01 deg), rule C1(a), DACS lateral with the 300 / 700 m/s reserve, DACS only after burn-out, ballistic when empty | `sim/propagate.py`, `sim/fast.py` (`pn_command` reused) | to do |
 | C5 | Truth record C7 (`miss_distance_m` = `miss_km` x 1000) and save / restore of every new state in `checkpoint` / `restore` | `sim/propagate.py` (`Truth`, `_STATE`) | to do |
 | C6 | tests of section 7 (ejection, ignition, 12.2 s burn, budgets and reserve, salvo timing, intercepts, numpy = numba, checkpoint = one run); run with the user's OK | `tests/test_sim.py` | to do |
