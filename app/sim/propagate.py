@@ -777,6 +777,15 @@ class LiveSim:
         speed = kl.KKV.eject_speed_mps
         if z is not None:                                 # dispersion step 1: the ejection speed
             speed += kl.KKV.eject_speed_sigma_mps * z[0]
+            # step 2: the ejection direction tilted from the cell normal (two axes normal to it, Gaussian on each;
+            # the nose leaves along it too: tip-off)
+            e1 = np.cross(normal, [1.0, 0.0, 0.0] if abs(normal[0]) < 0.9 else [0.0, 1.0, 0.0])
+            e1 /= np.linalg.norm(e1)
+            e2 = np.cross(normal, e1)
+            a1, a2 = np.radians(kl.KKV.eject_dir_sigma_deg) * z[1:3]
+            tilt = math.hypot(a1, a2)
+            if tilt > 0.0:
+                normal = math.cos(tilt) * normal + math.sin(tilt) * (a1 * e1 + a2 * e2) / tilt
         x[i, :3] = x[src, :3] + 1e-3 * rel
         x[i, 3:] = x[src, 3:] + 1e-3 * (np.cross(omega, rel) + speed * normal)
         self.kkv_nose[i] = normal

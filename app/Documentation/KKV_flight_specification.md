@@ -366,7 +366,7 @@ app before the next.
 | Step | Content | Files | State |
 |---|---|---|---|
 | D-1 | ejection speed: `eject_speed_mps` + `eject_speed_sigma_mps` (1 m/s) x z0 (3 sigma below the nominal speed); the ignition delay stays nominal (step D-3) | `radar_system.toml`, `sim/kkv_launch.py` (`dispersion`, `eject_speed_sigma_mps`, `N_DRAWS`), `sim/propagate.py` (`_kkv_draws`, `_launch_place`), test `test_kkv_launch_dispersion_ejection_speed` (`test_kkv_launch_rows_and_cells` without dispersion); demo scenario: SHIP_1's 4 KKVs 0.2-1.1 m apart 1 s after launch, 1.5-11 m after 15 s, all 22 KKVs hit | **done** 6 Dec 2026, to be tried in the app by the user |
-| D-2 | ejection direction (2 deg, 1 sigma) | | to do |
+| D-2 | ejection direction: tilted from the cell normal by `eject_dir_sigma_deg` (2 deg) x z1, z2 on two axes normal to it; the nose leaves along it (tip-off), the launch point unchanged | `radar_system.toml`, `sim/kkv_launch.py`, `sim/propagate.py` (`_launch_place`), test `test_kkv_launch_dispersion_ejection_direction`; demo scenario: SHIP_1's 4 KKVs 1.6-7.5 m apart 1 s after launch, 20-128 m after 15 s, all 22 KKVs hit | **done** 6 Dec 2026, to be tried in the app by the user |
 | D-3 | ignition delay (0.05 s, 1 sigma) | | to do |
 | D-4 | main motor acceleration (1 %, 1 sigma) | | to do |
 | D-5 | thrust misalignment (0.2 deg, 1 sigma) | | to do |

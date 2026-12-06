@@ -2293,6 +2293,42 @@ def test_kkv_launch_dispersion_ejection_speed(monkeypatch):
     assert np.ptp(v0) < 1e-6
 
 
+def test_kkv_launch_dispersion_ejection_direction(monkeypatch):
+    """Launch dispersion, step 2 (user, 6 December 2026): the KKVs of one enemy salvo leave in directions tilted from
+    the launch normal (eject_dir_sigma_deg per axis), their noses along them (tip-off), from the one launch point;
+    without dispersion, one direction for all."""
+    from sim import kkv_launch as kl
+    sc = _base()
+    sc["meta"]["duration_s"] = 2.0
+    sc["groups"] = []
+    sc["objects"] = [{"id": "E", "class": "SHIP", "state": {"type": "relative", "range_km": 300.0, "phi_deg": 0.0,
+                                                           "eps_deg": 90.0, "v_close_mps": 0.0},
+                      "launches": [{"t_s": 1.0, "n": 8, "target": "ship"}]}]
+    sc = scn.normalise(sc)
+
+    def dirs():
+        s = prop.LiveSim(sc)
+        s.advance_to(1.1)
+        e = s.idx["E"]
+        out, noses, pos = [], [], []
+        for k in range(8):
+            i = s.idx[f"E/KKV#{k}"]
+            dv = s.x[i, 3:] - s.x[e, 3:]
+            out.append(dv / np.linalg.norm(dv))
+            noses.append(s.kkv_nose[i])                          # (its nose at the ejection)
+        return np.array(out), np.array(noses)
+    d, n = dirs()
+    ang = np.degrees(np.arccos(np.clip(d @ d.mean(0) / np.linalg.norm(d.mean(0)), -1, 1)))
+    assert ang.max() > 0.5 and ang.max() < 5 * kl.KKV.eject_dir_sigma_deg
+    assert np.all(np.einsum("ij,ij->i", d, n) > 0.995)                   # noses along the ejection (tip-off;
+    # the velocity also has the launcher's rotation w x r and 0.1 s of differential gravity)
+    an = np.degrees(np.arccos(np.clip(n @ n.mean(0) / np.linalg.norm(n.mean(0)), -1, 1)))
+    assert an.max() > 0.5
+    monkeypatch.setattr(kl, "KKV", dataclasses.replace(kl.KKV, dispersion=False))
+    d0, _n0 = dirs()
+    assert np.allclose(d0, d0[0], atol=1e-9)
+
+
 def test_kkv_launch_pitchover_and_burn():
     """Phase 6, C3: a launched KKV slews from its ejection toward the predicted intercept point within its agility
     (360 deg/s, 360 deg/s2), ignites 10 / 75 s after its launch, thrusts 25 g along its real nose for 12.24 s

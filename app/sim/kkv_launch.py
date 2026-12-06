@@ -54,6 +54,7 @@ class KkvLaunch:
     turn_step_s: float
     thrust_min_mps2: float
     eject_speed_sigma_mps: float = 0.0
+    eject_dir_sigma_deg: float = 0.0
     dispersion: bool = False
 
     # ---- derived values ----
@@ -116,16 +117,16 @@ _FLOATS = ("eject_speed_mps", "ignition_dist_m", "motor_accel_mps2", "motor_dv_m
            "dacs_dv_mps", "dacs_reserve_mps", "slew_rate_dps", "slew_accel_dps2", "niso_deck_y_m",
            "niso_deck_x_min_m", "niso_deck_x_max_m", "niso_deck_z_min_m", "niso_deck_z_max_m",
            "niso_set_pitch_m", "niso_cell_pitch_m", "set_interval_s", "enemy_launch_radius_m", "turn_step_s",
-           "thrust_min_mps2", "eject_speed_sigma_mps")
+           "thrust_min_mps2", "eject_speed_sigma_mps", "eject_dir_sigma_deg")
 _BOOLS = ("dispersion",)
 _INTS = ("niso_sets_across", "niso_sets_along", "niso_cells_across", "niso_cells_along")
 _POSITIVE = ("eject_speed_mps", "motor_accel_mps2", "motor_dv_mps", "dacs_accel_mps2", "slew_rate_dps",
              "slew_accel_dps2", "niso_deck_y_m", "niso_set_pitch_m", "niso_cell_pitch_m", "set_interval_s",
              "turn_step_s", "thrust_min_mps2") + _INTS
 _NON_NEGATIVE = ("ignition_dist_m", "dacs_dv_mps", "dacs_reserve_mps", "enemy_launch_radius_m",
-                 "eject_speed_sigma_mps")
-N_DRAWS = 8     # standard normals drawn per launched KKV at once (dispersion: [0] ejection speed, the others for the
-                # next steps), so that a step added later leaves the earlier draws as they were
+                 "eject_speed_sigma_mps", "eject_dir_sigma_deg")
+N_DRAWS = 8     # standard normals drawn per launched KKV at once (dispersion: [0] ejection speed, [1:3] ejection
+                # direction, the others for the next steps), so that a step added later leaves the earlier draws as they were
 
 
 def load(get: Optional[Callable[[str], Any]] = None) -> KkvLaunch:
