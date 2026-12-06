@@ -650,12 +650,14 @@ def test_rcs_truth_table():
             assert a[1][0] == pytest.approx(az, abs=1e-9) and math.degrees(a[2][0]) == pytest.approx(psi, abs=1e-9)
 
 
-def test_geometry_reads_the_rcs_files():
+def test_geometry_reads_the_rcs_files(monkeypatch):
     """Step F (F-2, F-6, F-7): a KKV reads its RCS from its class's file (FR) by its full attitude: nose on the ship,
     the RCS is the table at the nose for the angle of the transmitted field (the owner face's e_v) from its V (body
     Y); a roll of 90 deg swaps V and H; no class offset, the scenario's rcs_offset_db added; rcs_file "none" gives
-    the class model back; an unknown rcs_file is refused."""
+    the class model back; an unknown rcs_file is refused (the perfect aim: no pointing jitter)."""
     from sim import rcs_truth as rt
+    from sim import kkv_pointing as kpt
+    monkeypatch.setattr(kpt, "KP", dataclasses.replace(kpt.KP, jitter=False))
     base = {"class": "KKV", "state": {"type": "relative", "range_km": 50.0, "phi_deg": 0.0, "eps_deg": 0.0,
                                       "v_close_mps": 0.0}}
     objs = [dict(base, id="A", attitude=[{"t_s": 0.0, "attitude": {"type": "target", "id": "ship", "roll_deg": 0.0}}]),
@@ -717,6 +719,49 @@ def test_geometry_reads_the_rcs_files():
            "ship": sc["ship"], "objects": [dict(base, id="X", rcs_file="NOPE")], "groups": []}
     assert any("rcs_file must be one of" in e for e in scn.validate(bad))
 
+
+def test_kkv_pointing_jitter_in_geometry(monkeypatch, tmp_path):
+    """KKV pointing jitter, J4 (user, 6 December 2026): a KKV aiming at OWNSHIP no longer shows one frozen aspect:
+    its angle off the nose oscillates (0.71 deg per axis, 1 sigma) and its RCS read in the FR table varies; the same
+    at every run; Truth.attitude and the geometry agree; the preview's geometry gives the same; the trajectory is
+    unchanged; a journal keeps the terms; jitter = false gives the perfect aim back."""
+    from sim import engine
+    from sim import kkv_pointing as kpt
+    objs = [{"id": "A", "class": "KKV", "state": {"type": "relative", "range_km": 50.0, "phi_deg": 0.0,
+                                                  "eps_deg": 0.0, "v_close_mps": 0.0},
+             "attitude": [{"t_s": 0.0, "attitude": {"type": "target", "id": "ship", "roll_deg": 0.0}}]}]
+    sc = _orbit_sc(20.0, objs, step=0.1)
+    tr = prop.propagate(sc)
+    g = geo.geometry(sc, tr, np.arange(0.0, 20.0, 0.05))   # (finer than the record: the jitter is a function of t)
+    a = g.ids.index("A")
+    asp = g.aspect_deg[:, a]
+    assert np.isfinite(asp).all() and 0.3 < float(np.std(asp)) and float(np.max(asp)) < 6.0
+    assert len(np.unique(np.round(g.rcs_ku_dbsm[:, a], 3))) > 20
+    assert float(np.ptp(g.rcs_ku_dbsm[:, a])) > 0.1
+    g2 = geo.geometry(sc, prop.propagate(sc), g.t_s)
+    assert np.array_equal(g2.aspect_deg[:, a], asp) and np.array_equal(g2.rcs_s_dbsm[:, a], g.rcs_s_dbsm[:, a])
+    lz = geo.lazy_geometry(sc, tr)
+    kz = int(np.argmin(np.abs(lz.t_s - 7.3)))
+    t = float(lz.t_s[kz])                               # a recorded instant (the preview's)
+    k = int(np.argmin(np.abs(g.t_s - t)))
+    assert g.t_s[k] == pytest.approx(t, abs=1e-9)
+    r, _v = geo.states_at(tr, t)
+    los = r[tr.row("A")] - (r[0] + tr.attitude("ship", t) @ geo.ARRAY_KM)
+    los /= np.linalg.norm(los)
+    nose = tr.attitude("A", t)[:, 2]
+    assert math.degrees(math.acos(min(1.0, float(-los @ nose)))) == pytest.approx(asp[k], abs=1e-6)
+    assert lz.aspect_deg[kz][a] == pytest.approx(asp[k], abs=1e-9)
+    assert lz.rcs_ku_dbsm[kz][a] == pytest.approx(g.rcs_ku_dbsm[k, a], abs=1e-9)
+    path = str(tmp_path / "j.npz")
+    engine.save_journal(path, sc, tr, g)
+    _sc, tr2, _g, _n, _m = engine.load_journal(path)
+    assert np.array_equal(tr2.att_jit, tr.att_jit)
+    assert tr2.attitude("A", t) == pytest.approx(tr.attitude("A", t), abs=1e-12)
+    monkeypatch.setattr(kpt, "KP", dataclasses.replace(kpt.KP, jitter=False))
+    tr0 = prop.propagate(sc)
+    assert np.array_equal(tr0.r_km, tr.r_km) and np.array_equal(tr0.att_q, tr.att_q)    # the flight unchanged
+    g0 = geo.geometry(sc, tr0)
+    assert float(np.max(g0.aspect_deg[:, a])) < 0.1
 
 def test_occultation_and_shadow():
     """G7-G8: an object on the far side of the Earth is occulted by it, a near one is not; a ship behind the Earth
