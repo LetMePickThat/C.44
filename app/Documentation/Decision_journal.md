@@ -2651,6 +2651,16 @@ acceptable when they simplify.
 - order of work validated: parameters, scenario format, flight, attitude, editor, then the RCS truth tables, an N3
   and a commit after each stage that touches the model.
 
+**Flight rules completed by the user later on 6 December 2026**:
+- guidance: proportional navigation takes over **during the main burn, as soon as the pitch-over ends** (the axial
+  thrust then follows the guidance command instead of the intercept point); the divert system adds its lateral share
+  within its own budget;
+- intercept point (PIP): predicted with the target at **constant velocity**, recomputed at every step;
+- pitch-over between ejection and ignition: **limited by the KKV agility** (360 deg/s, 360 deg/s2);
+- salvos: the sets are filled **from fore to aft**; beyond one shot per set, the next shot of each set leaves 0.5 s
+  later;
+- enemy ships: the common launch point lies **10 m from the hull axis** (game value, no model of the hull);
+- **gravity** (central body, J2, other bodies) applies over the whole flight, as for every object.
+
 **State**: decisions recorded; **the coding of the flight of the launched KKVs is not started** (it could not be
-produced in the session of 6 December 2026); the RCS truth tables (export and reading in Truth) can be taken up on
-their own.
+produced in the sessions of 6 December 2026); the RCS truth tables (export and reading in Truth) can be taken up on their own.
