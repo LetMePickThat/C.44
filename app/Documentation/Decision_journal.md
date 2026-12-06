@@ -2660,7 +2660,19 @@ acceptable when they simplify.
 - salvos: the sets are filled **from fore to aft**; beyond one shot per set, the next shot of each set leaves 0.5 s
   later;
 - enemy ships: the common launch point lies **10 m from the hull axis** (game value, no model of the hull);
-- **gravity** (central body, J2, other bodies) applies over the whole flight, as for every object.
+- **gravity** (central body, J2, other bodies) applies over the whole flight, as for every object;
+- the limited pitch-over **drives the thrust direction**: the main motor thrusts along the real nose given by the
+  attitude (for the launched KKVs this departs from option B, where the attitude does not drive the trajectory);
+- the **main motor and the DACS together realise the PN command**: the motor's 25 g along the real nose plus the
+  DACS lateral acceleration (up to 75 g, within its 1000 m/s budget);
+- NISO cell layout confirmed: 4 cells across x and 2 along z per set; fore = toward the nose (+Z), the set nearest
+  ship z = -89.30 m fires first; the deck values are in the ship frame (the OBJ turned 180 deg about X, z = 0 at the
+  apertures' station, `ship.model_array_station_z_m`);
+- the ship's centre of gravity stays **at the centre of the model** for now (`ship.model_cg_z_m = 0.0`, ship
+  z = -59.298 m).
+
+Specification for the implementation of the flight, with every variable, the reasoning, the points still open and
+the places in the code: `KKV_flight_specification.md`.
 
 **State**: decisions recorded; **the coding of the flight of the launched KKVs is not started** (it could not be
 produced in the sessions of 6 December 2026); the RCS truth tables (export and reading in Truth) can be taken up on their own.

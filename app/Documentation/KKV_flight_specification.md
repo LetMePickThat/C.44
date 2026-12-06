@@ -1,0 +1,229 @@
+# Flight of the launched KKVs: specification for the implementer
+
+State on 6 December 2026. This note gathers every variable of the flight of the KKVs launched by the ships of a
+scenario, the decisions taken so far and the reasoning behind them, and where the work plugs into the code. Its
+source is the entry "Phase 6: RCS of the calculator in Truth, full attitude and launch of the KKVs (6 December
+2026)" of `Decision_journal.md` and the user's answers of the same day.
+
+## 1. Context and scope
+
+- The project serves a **video game set in 2050**. The ships (NISO, the ownship) and the KKVs are fictional;
+  deviations from real life are acceptable when they simplify (user).
+- The work concerns **Truth only**: the global scenario simulator `app/sim/` (propagation `sim/propagate.py`,
+  attitudes `sim/attitude.py`, scenario format `sim/scenario.py`, editor `gui/`). The radar model (`core/`) and its
+  target classes `[targets.*]` of `radar_system.toml` **are not changed**: the KKV class keeps
+  `accel_max_mps2 = 98.0665` for the radar; the propulsion values below go to **new keys used by Truth only**.
+- Truth simulates the KKVs of every side, our own interceptors included. Every fired KKV, friend or foe, is launched
+  by a ship and leaves it. **Standalone KKVs** (appearing in flight, as today: an object of class KKV with a relative
+  state and a `pn` manoeuvre) **stay possible**.
+- Order of work validated by the user: **A** parameters, **B** scenario format, **C** flight (propagation and its
+  compiled path), **D** attitude type `thrust`, **E** editor, **F** RCS truth tables (separate, not part of this
+  note). A full test battery (N3) and a commit after C-D and after F, each only with the user's OK.
+
+## 2. Variables
+
+Proposed key names; section `[sim.kkv_launch]` of `app/radar_system.toml` unless said otherwise. Every key follows
+the file's format `{ value, unit, status, source, date }` (status V = validated by the user) and is read with
+`P.get("sim.kkv_launch.<key>")` (`core/params.py`). All values are editable and "to test in a scenario" (user).
+
+### 2.1 Propulsion and agility of a KKV
+
+| Proposed key | Value | Unit | Meaning / source |
+|---|---|---|---|
+| `eject_speed_mps` | 75 | m/s | ejection speed out of the cell, normal to the deck, relative to the ship |
+| `ignition_dist_m` | 10 | m | main motor ignition at this distance from the ship |
+| `motor_accel_mps2` | 245.17 (25 g) | m/s2 | solid main motor, single burn, axial thrust along the nose (+Z body), constant acceleration |
+| `motor_dv_mps` | 3000 | m/s | delta-v of the main motor (burn time = 3000 / 245.17 = 12.2 s) |
+| `dacs_accel_mps2` | 735.5 (75 g) | m/s2 | divert and attitude control system (DACS; on the FR model, 16 lateral carbon nozzles in 8 pairs), lateral acceleration, normal to the body axis |
+| `dacs_dv_mps` | 1000 | m/s | separate delta-v budget of the DACS; empty budget: no more divert |
+| `slew_rate_dps` | 360 | deg/s | KKV agility, every axis |
+| `slew_accel_dps2` | 360 | deg/s2 | KKV angular acceleration, every axis |
+| (existing) `sim.pn_n` | 4 | - | navigation constant of the proportional navigation, already in `[sim]` |
+
+Notes:
+- the masses are not modelled: the accelerations are constant (user's values in g, g = 9.80665 m/s2);
+- the old radar value "10 g divert" (98 m/s2) was judged too low for Truth by the user; it stays for the radar class.
+
+### 2.2 Launch cells of NISO (ownship)
+
+Measured by the user on `app/assets/models/LP_NISO.obj` (ship frame: Z = nose / roll axis, the four radar faces
+around it; the radiators lie in the "wings" plane, ship +-X) and rounded to multiples of 5 cm.
+
+| Proposed key | Value | Unit | Meaning |
+|---|---|---|---|
+| `niso_blocks` | 2: `+Y` (back) and `-Y` (belly) | - | two blocks 180 deg apart, on the two quadrants without radiators |
+| `niso_deck_y_m` | +-7.10 | m | flat deck of each block, ship frame |
+| `niso_deck_x_m` | -4.00 .. +4.00 | m | width of the deck: two sets across, 0.80 m gap between them |
+| `niso_deck_z_m` | -106.70 .. -89.30 | m | length of the deck: 8 sets along |
+| `niso_set_pitch_m` | 2.20 | m | pitch of the sets along z |
+| `niso_cell_pitch_m` | 0.90 | m | pitch of the cells |
+| `niso_sets_per_block` | 16 (2 across x 8 along) | - | 128 cells per block, 256 on the ship |
+| `niso_cells_per_set` | 8 (2 x 4) | - | |
+| `set_interval_s` | 0.5 | s | within one set, one shot every 0.5 s |
+
+Layout derived from these values (confirmed by the user): 4 cells across x per set (4 x 0.90 = 3.60 m; 2 sets +
+0.80 m gap = 8.00 m, the deck width) and 2 cells along z (1.80 m inside the 2.20 m set pitch; 8 sets:
+7 x 2.20 + 1.80 = 17.20 m against a deck of 17.40 m).
+
+Ship frame vs the OBJ file (`[ship]` of `radar_system.toml`, `core/environment.py`): the ship frame is the model
+turned 180 deg about X (`model_nose_axis = "-Z"`) with z = 0 at the radar apertures' station
+(`model_array_station_z_m = -59.298`), so x_ship = x_model, y_ship = -y_model, z_ship = -z_model - 59.298. The deck
+values above are in the **ship frame** (aft part of the hull, near the radiator wings at ship z -116.5 .. -66.0 m).
+
+Rules:
+- the cells are **normal to the deck**: a KKV of the +Y block leaves along ship +Y, one of the -Y block along -Y;
+- the **16 sets of a block fire in parallel**: up to 16 KKVs every 0.5 s per block;
+- **default block: the one on the target's side** (sign of the target direction's Y component in the ship frame);
+  the scenario may force one;
+- **salvo order: the sets are filled from fore to aft** (confirmed): fore = toward the nose (+Z), the set nearest
+  z = -89.30 m first; beyond 16 KKVs, the next shot of each set leaves 0.5 s later;
+- the propagated ship state is its **centre of gravity, at the centre of the model for now** (user, 6 December 2026;
+  the existing key `ship.model_cg_z_m = 0.0`, model z, on the axis: ship z = -59.298 m). A cell's position relative
+  to the CG is therefore (x, y, z_ship + 59.298) m in the ship frame; `core/environment.ARRAY_FROM_CG_M` already gives
+  the CG -> apertures offset the same way.
+
+### 2.3 Launch from an enemy ship (simple rule)
+
+| Proposed key | Value | Unit | Meaning |
+|---|---|---|---|
+| `enemy_launch_radius_m` | 10 | m | the single launch point lies this far from the hull axis (game value, user: "peu importe pour le jeu") |
+| (same) `set_interval_s`, 16 in parallel | 0.5 | s | the same intervals as NISO |
+
+- the cells are normal to the hull, in one plane at **mid-length**, on the side facing the target; **every KKV of the
+  ship leaves from the same point**;
+- ejection normal to the ship's axis, toward the target's side, at `eject_speed_mps`.
+
+### 2.4 Existing simulator values that apply
+
+| Key | Value | Meaning |
+|---|---|---|
+| `sim.step_s` | 0.1 s | fixed RK4 step of the truth (split at events) |
+| `sim.log_step_s` | 1 s | recording interval of the truth |
+| `sim.checkpoint_s` | 10 s | full state kept for the live editing (`LiveSim.checkpoint`) |
+| `sim.pn_n` | 4 | navigation constant |
+| `sim.use_numba` | true | compiled kernels (`sim/fast.py`); the numpy path must give the same results |
+
+## 3. Flight of a launched KKV: decisions and reasoning
+
+Phases, in order:
+
+1. **Ejection**: the KKV appears in its cell at the launch time, with the ship's velocity plus `eject_speed_mps`
+   along the cell axis (normal to the deck for NISO, toward the target's side for an enemy). Its body attitude at
+   launch: nose along the cell axis (to confirm; natural for a vertical launch cell).
+2. **Coast to ignition**: no thrust until the KKV is `ignition_dist_m` (10 m) from the ship.
+3. **Pitch-over**: the body turns toward the wanted thrust direction (toward the predicted intercept point),
+   **limited by the KKV agility** (360 deg/s, 360 deg/s2; user's answer 3: "limitée"). Reason: the main engine is
+   fixed along the nose; the DACS orients the body, hence the thrust. **The limited pitch-over drives the thrust
+   direction** (user, 6 December 2026): the main motor thrusts along the real nose given by the attitude, not along
+   the wanted direction.
+4. **Main burn**: 25 g axial along the nose until `motor_dv_mps` (3 km/s) is spent (~12.2 s). Before the end of the
+   pitch-over the thrust is pointed **toward the predicted intercept point (PIP)**.
+   - **PIP**: computed with the target at **constant velocity**, **recomputed at every step** (user's answer 2).
+5. **Guidance**: **proportional navigation takes over during the main burn, as soon as the pitch-over ends**
+   (user's answer 1b): **the main motor and the DACS together realise the PN command** (user, 6 December 2026): the
+   motor's axial thrust along the real nose plus the DACS lateral acceleration (normal to the nose, up to 75 g,
+   within its 1000 m/s budget) combine to give the commanded acceleration. The existing PN law of the simulator applies
+   (`sim/propagate.py`, `LiveSim._accel`, and `sim/fast.pn_command`: navigation constant `sim.pn_n`, command normal to
+   the line of sight); the acceleration bound of a launched KKV is the new DACS / motor values, not the radar class's
+   `accel_max_mps2`.
+6. **After the burn**: DACS only (lateral, budget permitting); empty budget: ballistic.
+7. **End**: as today, the guidance ends when the range opens again; the miss distance is the closest approach over
+   the step (`_pn_update`).
+
+Throughout: **gravity applies** (central body, J2, other bodies, as for every object; user's answer 6).
+
+Attitude (step D):
+- the KKVs get a **full attitude** as the ships (needed to read an el / az RCS map in step F): a KKV's velocity need
+  not lie along its body axis;
+- **V1, option B (decided)**: new attitude type `thrust`: the attitude follows the commanded thrust direction;
+  off thrust, **the seeker (nose) is aligned on the target**; thrust axis = nose +Z. For the launched KKVs the user
+  settled on 6 December 2026 that the limited pitch-over drives the thrust direction (section 3, phase 3), so the
+  main motor's thrust follows the real attitude during the flight of a launched KKV;
+- **V2, option A (roadmap, open points)**: the attitude drives the thrust (only its component along the real body
+  axis, or none until aligned), propagation and attitude coupled step by step.
+
+## 4. Points settled and points left open
+
+Settled by the user on 6 December 2026: the limited pitch-over drives the thrust direction; the motor and the DACS
+together realise the PN command; the cell layout and the fore-to-aft order of section 2.2; the ship's centre of
+gravity at the centre of the model for now.
+
+Left open:
+
+1. **Split between motor and DACS**: the motor gives a fixed 25 g along the real nose; the DACS gives up to 75 g
+   normal to it. The way the attitude is steered so that the sum meets the PN command (and what happens when the
+   command cannot be met, or once the motor has burnt out) is for the implementer to propose and the user to accept.
+2. **End of the pitch-over**: criterion (angle between nose and wanted direction below a tolerance; the attitude
+   module uses `REACHED_TOL_DEG = 0.01` deg for its slews).
+3. **Which "intercept point"** when the target is the ownship and when it is another object (`target`: "ship", an
+   object id, a group member `<group>#<k>`, as the existing `pn` manoeuvre).
+4. **Ship rotation** (w x r) added to the ejection velocity or not; attitude of the KKV at ejection (nose along the
+   cell axis assumed).
+5. **Enemy launch**: which axis is the enemy hull axis (its body Z, as for every flying body), and whether its
+   KKVs also eject at 75 m/s.
+6. **Delta-v accounting**: whether the DACS budget is spent during the burn too (by its lateral share) and whether
+   gravity losses count (they should not: budgets count the thrust's own acceleration).
+7. **What the record keeps** per launched KKV (launch time, ignition, end of burn, DACS used, budget empty), for the
+   views and the tests.
+
+## 5. Scenario format (step B, proposal)
+
+A new list `"launches"` under the ship and under an object of class SHIP:
+
+```
+"launches": [{"t_s": >= 0, "n": >= 1, "target": "ship" | an object id | "<group>#<k>",
+              "block": "auto" (default, the target's side) | "+Y" | "-Y"   (NISO only)}]
+```
+
+- each launched KKV becomes a row of its own, class KKV, id `<ship id>/KKV#<k>` (the ownship: `OWNSHIP/KKV#<k>` or
+  `ship/KKV#<k>`, to choose), identity inherited from the ship;
+- the editor holds them **under their ship in the Elements tree** (step E);
+- validation and normalisation in `sim/scenario.py` (`validate`, defaults filled, clear error messages; the
+  module docstring describes the format and must be updated);
+- live editing: `sim/live.first_change` must return the launch time of a launch added, removed or changed (a
+  launch changes the paths).
+
+## 6. Where it plugs into the code
+
+`app/sim/propagate.py` (class `LiveSim`, one row per propagated body, states `x` (n, 6) in km and km/s, ICRF axes of
+the central body):
+- `LiveSim.row_specs`: add the rows of the launched KKVs (after the objects and the groups, or after their ship; the
+  order of rows fixes the results, keep it stable and document it);
+- `_Row`: per-row settings (today: impulses, burns, PN, Singer, acceleration bound `a_max_kms2`);
+- `_event_times`: the launch times (and ignition / end of burn if they are events) split the RK4 steps;
+- `_spawn`: today places relative-state objects and group members at their appearance time; a launched KKV is
+  placed there from its ship's state and attitude (`self.flyers[0].m` maps the ship frame to the inertial axes:
+  `los = m @ d` in `_spawn`);
+- `_accel`: the forces of the active rows (gravity, burns, PN command); the thrust of the launched KKVs goes here;
+- `_burning` / `_rk4_compiled`: the compiled step (`fast.rk4_step`) handles gravity, Singer and PN only; while a
+  burn runs the step takes the numpy path (`_rk4`). Launched KKVs under thrust can take the same way first; a
+  compiled version later must give the same bits (pattern: `tests/test_sim.py`, numpy vs numba equality tests);
+- `_pn_update`: PN start / end and miss distance per guided row;
+- `checkpoint` / `restore` (`_STATE`): every new per-row state (phase, dv used, ...) must be saved and restored, or
+  the live editing restarts give different results;
+- `Truth`: add what section 4 point 7 decides.
+
+`app/sim/attitude.py`: the flown attitudes (`Flyer`, the compiled `Fleet` via `sim/fast.fleet_step_all`); a new type
+`thrust` (step D) and per-class agility (today SHIP and KKV use the ownship's `repointing.*` limits "until classes
+give their own": the 360 deg/s and 360 deg/s2 are those values for the KKVs).
+
+`app/sim/geometry.py` (G5 / G6): the default attitude of a KKV is its velocity relative to the ship; a launched KKV
+with a full attitude uses it instead (needed by step F).
+
+`app/gui/` (step E): `scenario_tab.py`, `selection.py`, `scenario_window.py`, `maneuver_node.py` (forms, Elements
+tree).
+
+## 7. Conventions of the project
+
+- Units inside the propagation: km, km/s, s; in the parameter file: SI with the unit field.
+- Body axes: Z = nose (roll axis), X Z = "horizontal" plane; ship frame = the ownship's body frame.
+- Random draws seeded by the row's name (`row_seed`), never by its rank.
+- Every new variable goes to `radar_system.toml` with its source and date (one parameter file for fast edits);
+  `Documentation/Parameter_traceability.md` is regenerated by the full test battery.
+- Each decision recorded in `Decision_journal.md`; the roadmap's status table updated after each step.
+- Tests in `app/tests/test_sim.py` style (one docstring per test); proposed: the ejection direction and speed per
+  block, the 10 m ignition, the burn time (12.2 s) and the 3 km/s spent, the DACS budget never exceeded, the salvo
+  timing (16 per 0.5 s, fore to aft), an intercept of the ship and of an object, numpy = numba, checkpoint / restore
+  giving the same results as one run.
+- Repository rules: commits as `LMPT <72825026+LetMePickThat@users.noreply.github.com>`; no line in commits or files
+  naming the tools used to write the code.
