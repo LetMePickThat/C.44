@@ -16,8 +16,13 @@ impacts), integrated by RK4 at two rates instead of 0.1 s everywhere (compiled, 
     both ends, as the playback);
   - the other bodies: only those whose tidal pull on the scenario's orbits moves a body more than TIDE_MIN_KM over the
     run (the planets hardly count around the Earth).
+  - the KKVs launched by the ships (KKV_flight_specification.md, user 6 December 2026): from their launch to their
+    burn-out at FINE_STEP_S (kkv_launch.turn_step_s while one turns under thrust), then as the other guided rows; their
+    control (pitch-over, motor, DACS, guidance: LiveSim._kkv_control) at each of their steps, their thrust held over
+    it (as a burn in the inertial axes).
 Approximations: no Singer manoeuvres (their mean path, none); the attitudes advanced at the free rows' steps (a slew
-within a step); the bodies left out above.
+within a step); the bodies left out above; a launched KKV after its burn-out steps as a guided row (its DACS held
+over steps longer than the real computation's).
 The record: every free step, every RECORD_MIN_S at most within the fine ones (as the real computation's), and twice at
 an impulse (just before it, PRE_IMPULSE_S earlier, then after it: the playback's cubic does not smooth the jump).
 Truth as the real computation's; its instants are not evenly spaced.
@@ -32,6 +37,7 @@ import numpy as np
 
 from . import fast
 from . import fast_preview as fp
+from . import kkv_launch as kl
 from . import propagate as prop
 
 PREVIEW_STEP_S = 15.0          # a free row's step, s (user, 8 November 2026: 30 s segments visible)
@@ -152,6 +158,13 @@ class PreviewSim(prop.LiveSim):
             b_fr = np.array([fp.FRAME_CODE.get(f, 0) for f in self.b_frame[run]], np.int64)
         else:
             b_k, b_acc, b_fr = _NO_INT, _NO_VEC, _NO_INT
+        kk = self.kkv_rows
+        if len(kk):                                      # the launched KKVs' thrust (_kkv_control), ICRF -> axes
+            th = kk[mine[kk] & act[kk] & self.kkv_on[kk]]
+            if len(th):
+                b_k = np.r_[b_k, pos[th]].astype(np.int64)
+                b_acc = np.ascontiguousarray(np.vstack([b_acc, self.kkv_acc[th] @ self.axes]))
+                b_fr = np.r_[b_fr, np.zeros(len(th), np.int64)].astype(np.int64)
         on = np.flatnonzero(self.pn_on & mine)
         if len(on):
             tg = self.pn_tgt[on]
@@ -198,6 +211,12 @@ class PreviewSim(prop.LiveSim):
                     d_start = np.where(by_range, HALF * (rng - r0) / vc, np.inf)
                     d_pn = np.where(on & closing, PN_SHARE * rng / vc, np.inf)
                 need[i] = np.minimum(need[i], np.maximum(FINE_STEP_S, np.minimum(d_start, d_pn)))
+        kr = self.kkv_rows
+        if len(kr):                                      # a launched KKV up to its burn-out: fine, finer turning
+            up = act[kr] & self.spawned[kr] & ~self.pn_done[kr] & (t < self.kkv_t_end[kr] - 1e-9)
+            need[kr[up]] = np.minimum(need[kr[up]], FINE_STEP_S)
+            turn = up & (self.kkv_t_ign[kr] - 1e-9 <= t) & np.isnan(self.kkv_t_po[kr])
+            need[kr[turn]] = np.minimum(need[kr[turn]], kl.KKV.turn_step_s)
         r = np.linalg.norm(x[:, :3], axis=1)
         with np.errstate(invalid="ignore", divide="ignore"):
             vr = np.einsum("ij,ij->i", x[:, :3], x[:, 3:]) / r
@@ -266,6 +285,9 @@ class PreviewSim(prop.LiveSim):
                     self.flyers[i].step(t0, h, x[i, :3], x[i, 3:], self._tpos)
         self._thrust_attitude(t0, h)                      # (the standalone KKVs' attitude type thrust, D1)
         if h > 1e-12:
+            free_mask = np.zeros(self.n, bool)
+            free_mask[free] = True
+            self._kkv_control(t0, h, free_mask)            # (launched KKVs stepping freely: after their burn-out)
             self._rk4_rows(free, t0, h)
         self.k += 1
         self.steps += 1
@@ -334,6 +356,7 @@ class PreviewSim(prop.LiveSim):
             else:
                 drv = _NO_DRV
             prev_f = x.copy()
+            self._kkv_control(ta, hf, is_fine)              # (the launched KKVs stepping finely)
             self._rk4_rows(np.r_[live, drv_rows].astype(np.int64), ta, hf, drv_rows, drv)
             self.fine_steps += 1
             if len(drv_rows):

@@ -825,19 +825,25 @@ class LiveSim:
         u = los / rn
         return 1e3 * self.pn_n[i] * vc * np.cross(omega, u), u
 
-    def _kkv_control(self, t: float, h: float) -> None:
+    def _kkv_control(self, t: float, h: float, only: Optional[np.ndarray] = None) -> None:
         """The launched KKVs over the sub-step t -> t + h (states at t): the wanted nose (intercept point before the
         end of the pitch-over, then the guidance C4), the attitude slewed toward it, the thrust direction (mean of the
         nose at the two ends), and the acceleration held over the sub-step (motor along that direction, DACS normal
-        to it, its budget debited)."""
+        to it, its budget debited); only: a row mask (n,), the launched KKVs outside it left as they are (the
+        editor's preview steps them at two rates, sim/preview)."""
         kr = self.kkv_rows
-        self.kkv_on[:] = False
+        if only is None:
+            self.kkv_on[:] = False
+        elif len(kr):
+            self.kkv_on[kr[only[kr]]] = False
         if not len(kr) or h <= 0.0:
             return
         k = kl.KKV
         g_m, d_m = k.motor_accel_mps2, k.dacs_accel_mps2
         live = (self.active[kr] & self.spawned[kr] & ~self.pn_done[kr]
                 & ((t < self.kkv_t_end[kr] - 1e-9) | self.pn_on[kr]))
+        if only is not None:
+            live &= only[kr]
         a_max = math.radians(k.slew_accel_dps2)
         w_cap = math.radians(k.slew_rate_dps)
         for i, tg in zip(kr[live].tolist(), self.kkv_tgt[live].tolist()):

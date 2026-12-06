@@ -2760,7 +2760,13 @@ a launched KKV clicked in the 3D view chooses its launch (E1-6). Seen while test
 (`sim/preview.py`) does not fly the launched KKVs (no motor, no guidance: ballistic from the ejection); the real
 computation (`sim.run`) does.
 
-**State**: steps A1 to C6, D1 (Q1 to Q5) and E1 coded and tested; next: the launched KKVs in the editor's preview
-(question to the user), then N3 with the user's OK;
+Preview (same day, the user chose option a): the editor's preview flies the launched KKVs, at fine steps up to their
+burn-out (0.1 s, 0.01 s while turning under thrust), then as the guided rows; their control at each of their steps,
+their thrust as an inertial burn of the compiled preview step. On the test engagement: hit (miss below 1 um), pitch-over
+end 6.03 s against 6.00 s, DACS 144 against 155 m/s; a 16-KKV salvo previews in 0.2 s (8.75 s before, flying
+ballistic). Approximation kept: after the burn-out the DACS is held over the guided rows' preview steps.
+
+**State**: steps A1 to C6, D1 (Q1 to Q5), E1 and the launched KKVs in the preview coded and tested (`test_sim.py`
+88 passed); next N3 with the user's OK;
 no N3 run yet (to be run with the user's OK after C-D; the reference cases with KKVs will change). The RCS
 truth tables (export and reading in Truth) can be taken up on their own.

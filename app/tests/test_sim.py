@@ -2377,6 +2377,28 @@ def test_kkv_launch_attitude_in_truth():
     assert np.array_equal(again.truth().att_q, tr.att_q, equal_nan=True)
 
 
+def test_kkv_launch_in_the_editor_preview():
+    """Phase 6, E1 follow-up (user, 6 December 2026, option a): the editor's preview flies the launched KKVs (pitch-over,
+    motor, DACS, guidance at fine steps up to their burn-out): a NISO salvo and an enemy KKV hit as in the real
+    computation (miss below 1 m), pitch-over end within a step, DACS spent within 15 %; the salvo previews quickly."""
+    import time
+    from sim import preview as pv
+    from sim import propagate as prop
+    for n, enemy in ((16, False), (1, True)):
+        sc = _kkv_engagement(n=n, enemy=enemy)
+        t0 = time.perf_counter()
+        p = pv.preview_sim(sc)
+        p.run()
+        took = time.perf_counter() - t0
+        real = prop.LiveSim(sc).run().truth().kkv
+        for kid, a in p.truth().kkv.items():
+            b = real[kid]
+            assert a["miss_distance_m"] is not None and a["miss_distance_m"] < 1.0
+            assert abs(a["pitchover_end_time_s"] - b["pitchover_end_time_s"]) <= 0.1 + 1e-9
+            assert abs(a["dacs_dv_used_mps"] - b["dacs_dv_used_mps"]) <= 0.15 * b["dacs_dv_used_mps"] + 1.0
+        assert took < 5.0
+
+
 def _standalone_kkv(manoeuvres: list, duration: float = 60.0) -> dict:
     """D1 (Q2-Q4): K1, a standalone KKV 300 km ahead of the ship closing at 2 km/s, with the given manoeuvres."""
     sc = _base()
