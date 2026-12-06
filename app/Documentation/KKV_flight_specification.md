@@ -361,7 +361,7 @@ only with the user's OK. Update the box here in the same commit as the step (the
 exactly the same path. Option (a): a dispersion per launched KKV (NISO's and the enemies'), drawn once from the
 scenario seed and the KKV's id (8 standard normals at once, stream `SEED_KKV_DISPERSION`), switch
 `[sim.kkv_launch] dispersion` (false: the perfect flight); five steps, one parameter each, the user testing in the
-app before the next.
+app before the next. Steps D-1 to D-4 done; D-5 deferred to V2 (user, 6 December 2026).
 
 | Step | Content | Files | State |
 |---|---|---|---|
@@ -369,4 +369,4 @@ app before the next.
 | D-2 | ejection direction: tilted from the cell normal by `eject_dir_sigma_deg` (2 deg) x z1, z2 on two axes normal to it; the nose leaves along it (tip-off), the launch point unchanged | `radar_system.toml`, `sim/kkv_launch.py`, `sim/propagate.py` (`_launch_place`), test `test_kkv_launch_dispersion_ejection_direction`; demo scenario: SHIP_1's 4 KKVs 1.6-7.5 m apart 1 s after launch, 20-128 m after 15 s, all 22 KKVs hit | **done** 6 Dec 2026, to be tried in the app by the user |
 | D-3 | ignition delay: `ignition_delay_s` (10 / 75 = 0.133 s) + `ignition_sigma_s` (0.05 s) x z3, at least 10 % of the nominal; the burn keeps its length; ignition and burn-out events per KKV | `radar_system.toml`, `sim/kkv_launch.py`, `sim/propagate.py` (`kkv_draws`, `ignition_delay_s`, `_event_times`), test `test_kkv_launch_dispersion_ignition_delay` (the C3, C5 and preview tests fly the nominal flight); demo scenario: SHIP_1's delays 0.103-0.153 s, its 4 KKVs 2.4-7.8 m apart 1 s after launch, 30-125 m after 15 s, all 22 KKVs hit | **done** 6 Dec 2026, to be tried in the app by the user |
 | D-4 | main motor acceleration: `motor_accel_mps2` x (1 + `motor_accel_sigma_pct` (1 %) / 100 x z4), no clipping (load check: 3 sigma below 100 %); the delta-v `motor_dv_mps` stays fixed (solid motor: the charge is fixed, the burn rate varies), the burn time = dv / accel per KKV; burn-out event, guidance (delta-v left, rule C1(a), 25 g clip, largest resultant) and Truth `motor_dv_used_mps` per KKV; the DACS allowance in the burn unchanged (user, 6 Dec 2026) | `radar_system.toml`, `sim/kkv_launch.py`, `sim/propagate.py`, test `test_kkv_launch_dispersion_motor_accel` (the D-3 test: burn = dv / own accel); whole `test_sim.py` 96 passed | **done** 6 Dec 2026, to be tried in the app by the user |
-| D-5 | thrust misalignment (0.2 deg, 1 sigma) | | to do |
+| D-5 | thrust misalignment (0.2 deg, 1 sigma) | -- | **deferred to V2** (user, 6 Dec 2026: effect judged small; see the V2 table of `Roadmap.md`); the draws z5, z6 stay free for it |
