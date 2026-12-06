@@ -36,6 +36,7 @@ the file's format `{ value, unit, status, source, date }` (status V = validated 
 | `motor_dv_mps` | 3000 | m/s | delta-v of the main motor (burn time = 3000 / 245.17 = 12.2 s) |
 | `dacs_accel_mps2` | 735.5 (75 g) | m/s2 | divert and attitude control system (DACS; on the FR model, 16 lateral carbon nozzles in 8 pairs), lateral acceleration, normal to the body axis |
 | `dacs_dv_mps` | 1000 | m/s | separate delta-v budget of the DACS; empty budget: no more divert |
+| `dacs_reserve_mps` | 700 | m/s | part of the DACS budget kept for after the main motor's burn-out: during the burn the DACS may spend at most `dacs_dv_mps - dacs_reserve_mps` = 300 m/s (C6, user 6 December 2026) |
 | `slew_rate_dps` | 360 | deg/s | KKV agility, every axis |
 | `slew_accel_dps2` | 360 | deg/s2 | KKV angular acceleration, every axis |
 | (existing) `sim.pn_n` | 4 | - | navigation constant of the proportional navigation, already in `[sim]` |
@@ -123,7 +124,8 @@ Phases, in order:
    (user's answer 1b; end of the pitch-over at 0.01 deg, C2): **the main motor and the DACS together realise the PN
    command** (user, 6 December 2026): the motor's axial thrust along the real nose plus the DACS lateral acceleration
    (normal to the nose, up to 75 g, within its 1000 m/s budget) combine to give the commanded acceleration, with the
-   saturation rules of C1 and the intermittent DACS of C6 (section 4). The existing PN law of the simulator applies
+   saturation rules of C1 (below 25 g the motor surplus goes along the line of sight, rule 1(a)) and the DACS
+   reserve of C6 (300 m/s at most during the burn, 700 m/s kept for after burn-out) (section 4). The existing PN law of the simulator applies
    (`sim/propagate.py`, `LiveSim._accel`, and `sim/fast.pn_command`: navigation constant `sim.pn_n`, command normal to
    the line of sight); the acceleration bound of a launched KKV is the new DACS / motor values, not the radar class's
    `accel_max_mps2`.
@@ -156,9 +158,18 @@ Settled by the user on 6 December 2026 (step C, points C1-C7):
 
   | PN command | Behaviour |
   |---|---|
-  | below 25 g | resultant held at 25 g, in the direction of the PN command (the motor cannot be throttled) |
-  | 25 to 79.06 g | command realised exactly by motor + DACS |
+  | PN command a_c (normal to the line of sight) | Behaviour |
+  |---|---|
+  | below 25 g | **rule 1(a)**: the lateral part stays a_c; the surplus of the unthrottled motor goes **along the line of sight, toward the target**: wanted resultant = a_c + sqrt(25^2 - \|a_c\|^2) g x u_los (norm 25 g); the nose aims this resultant; a_c = 0 gives a push straight at the target |
+  | 25 to 79.06 g | command realised exactly by motor + DACS (no surplus along the line of sight) |
   | above 79.06 g | saturated at 79.06 g, in the direction of the PN command |
+
+  Remark 1 of section 4 bis, settled by the user on 6 December 2026 (option a): the direction is always defined, no
+  overcorrection, the closing speed rises. Consequence: below 25 g the command is realised by the pointed nose; the
+  DACS serves during the burn only between 25 and 79.06 g and to make up the lag of the agility (lateral part of the
+  wanted resultant normal to the real nose). When the DACS cannot deliver (in-burn allowance of C6 spent, or budget
+  empty), the motor alone acts along the real nose and the nose keeps aiming at the resultant of rule 1(a) with the
+  lateral part clipped to 25 g.
 
   The DACS budget is debited by the lateral acceleration actually delivered; once it is empty the KKV keeps only its
   axial thrust until burn-out, then flies ballistic.
@@ -176,21 +187,24 @@ Settled by the user on 6 December 2026 (step C, points C1-C7):
   too; gravity losses are not counted. The DACS is **intermittent**: it switches on when a lateral correction is
   needed, off when not, and on again later, so as to **keep divert in reserve for after the main motor's burn-out**.
   After burn-out it serves the PN while its budget lasts; once empty, ballistic.
+  **Reserve rule (remark 2, option a, user 6 December 2026)**: `dacs_reserve_mps` = 700 m/s is kept for after
+  burn-out; during the main burn the DACS spends at most 1000 - 700 = 300 m/s, then stays off until burn-out (the
+  motor alone acts, C1). After burn-out the whole remainder (at least 700 m/s) serves the PN, lateral up to 75 g.
+  "Intermittent" is the result of C1(a): the DACS is on only when the wanted lateral part normal to the real nose is
+  not zero.
 - **C7, record of Truth per launched KKV** (for the views and the tests; saved and restored by `checkpoint` /
   `restore`): `launch_time_s`, `ignition_time_s`, `pitchover_end_time_s`, `motor_end_time_s`, `motor_dv_used_mps`,
-  `dacs_dv_used_mps`, `dacs_budget_empty`, `miss_distance_m`.
+  `dacs_dv_used_mps`, `dacs_budget_empty`, `miss_distance_m`. **`miss_distance_m` = the existing `miss_km` of the
+  row (`_pn_update`) x 1000**, no second computation (remark 3, confirmed by the user on 6 December 2026).
 
-## 4 bis. Remarks to check before coding
+## 4 bis. Remarks checked before coding (settled by the user on 6 December 2026)
 
-1. **C1 below 25 g**: the PN command is normal to the line of sight; holding the resultant at 25 g "in the direction
-   of the command" turns a small correction into a 25 g sideways push (overcorrection, chattering), and the
-   direction is undefined when the command tends to zero (KKV already on a collision course). Where the surplus of
-   the unthrottled motor goes (for instance along the line of sight, raising the closing speed, the lateral part
-   staying the PN command) is to be decided.
-2. **C6, reserve of divert**: the rule that keeps the DACS off "to keep divert" is not given (a reserve in m/s kept
-   for after burn-out? a dead band on the command?); without one, C1 spends the DACS whenever the command needs it.
-3. **C7, miss distance**: Truth already records `miss_km` for every guided row (`_pn_update`); `miss_distance_m`
-   should be that value (unit aside), not a second computation.
+1. **C1 below 25 g** -> option (a): lateral part = PN command, motor surplus along the line of sight toward the
+   target, nose on the 25 g resultant (C1 above). Options rejected: surplus along the KKV velocity (b), rule kept as
+   written (c).
+2. **C6, reserve of divert** -> option (a): reserve of 700 m/s for after burn-out, 300 m/s allowed during the burn
+   (C6 above). Options rejected: dead band in g (b), no DACS during the burn (c).
+3. **C7, miss distance** -> `miss_distance_m` = `miss_km` x 1000 (C7 above).
 
 ## 5. Scenario format (step B; identifiers settled)
 
@@ -258,3 +272,27 @@ tree).
   giving the same results as one run.
 - Repository rules: commits as `LMPT <72825026+LetMePickThat@users.noreply.github.com>`; no line in commits or files
   naming the tools used to write the code.
+
+## 8. Coding plan in small steps (progress tracker)
+
+Rule (user, 6 December 2026): the code is written in small steps; **each step ends with a commit and a push**
+("save regularly"), so that the work can resume at the first unchecked step after an interruption. Each step starts
+by restating its purpose / inputs / outputs and asking every value it needs (project method); the tests are run
+only with the user's OK. Update the box and the commit id here in the same commit as the step.
+
+| Step | Content | Files | State |
+|---|---|---|---|
+| A1 | section `[sim.kkv_launch]`: every key of section 2 (values confirmed one by one by the user), load-time checks (reserve < budget, positive values, deck bounds) | `radar_system.toml`, `core/params.py` or `sim/` loader | to do |
+| B1 | `launches` list under the ship and the SHIP objects: validation, defaults, error messages, module docstring | `sim/scenario.py` | to do |
+| B2 | live editing: `first_change` returns the time of a launch added, removed or changed | `sim/live.py` | to do |
+| C1 | rows of the launched KKVs: ids (`ship/KKV#<k>`, `<id>/KKV#<k>`), block choice, cell per KKV (sets fore to aft, 16 in parallel, 0.5 s), launch times as events; KKVs placed and flying ballistic only | `sim/propagate.py` (`row_specs`, `_Row`, `_event_times`) | to do |
+| C2 | ejection (C4 / C5): ship velocity + w x r + 75 m/s along the cell normal, enemy single point; initial nose along the cell normal | `sim/propagate.py` (`_spawn`) | to do |
+| C3 | per-KKV phase state: coast to 10 m, pitch-over limited by the agility toward the PIP (C3), main burn 25 g along the real nose until 3 km/s; numpy path | `sim/propagate.py` (`_accel`, `_burning`) | to do |
+| C4 | guidance: PN from the end of the pitch-over (0.01 deg), rule C1(a), DACS lateral with the 300 / 700 m/s reserve, DACS only after burn-out, ballistic when empty | `sim/propagate.py`, `sim/fast.py` (`pn_command` reused) | to do |
+| C5 | Truth record C7 (`miss_distance_m` = `miss_km` x 1000) and save / restore of every new state in `checkpoint` / `restore` | `sim/propagate.py` (`Truth`, `_STATE`) | to do |
+| C6 | tests of section 7 (ejection, ignition, 12.2 s burn, budgets and reserve, salvo timing, intercepts, numpy = numba, checkpoint = one run); run with the user's OK | `tests/test_sim.py` | to do |
+| D1 | attitude type `thrust` (follows the thrust, seeker on the target off thrust), KKV agility 360 deg/s, 360 deg/s2 | `sim/attitude.py`, `sim/fast.py`, `sim/geometry.py` | to do |
+| E1 | editor: launches under their ship in the Elements tree, forms | `gui/` | to do |
+| -- | N3 and commit of phase C-D with the user's OK; journal and roadmap | | to do |
+
+Step F (RCS truth tables) is tracked apart (section 1).

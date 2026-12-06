@@ -2691,5 +2691,17 @@ the places in the code: `KKV_flight_specification.md`.
 Remarks to check before coding (specification §4 bis): C1 below 25 g (sideways push, direction undefined near a
 zero command), the reserve rule of C6, `miss_distance_m` = the existing `miss_km`.
 
+**Remarks settled by the user (6 December 2026, the recommended options)**:
+
+| Remark | Options proposed | Decision |
+|---|---|---|
+| 1, C1 below 25 g | (a) lateral part = PN command, motor surplus along the line of sight toward the target, nose on the 25 g resultant; (b) surplus along the KKV velocity; (c) rule kept as written | **(a)**: direction always defined (a zero command gives a push straight at the target), no overcorrection, closing speed raised; below 25 g the pointed nose realises the command, the DACS works during the burn only from 25 to 79.06 g and to make up the agility lag |
+| 2, C6 reserve of divert | (a) reserve in m/s kept for after burn-out; (b) dead band in g; (c) no DACS during the burn | **(a)**, reserve **700 m/s** (new key `sim.kkv_launch.dacs_reserve_mps`): at most 300 m/s spent during the burn, then the motor alone; after burn-out the remainder serves the PN |
+| 3, C7 miss distance | `miss_distance_m` = `miss_km` x 1000 | **confirmed**, no second computation |
+
+Method for the coding (user, same day): the documentation is updated before any code; the code is written in small
+steps (A1, B1-B2, C1-C6, D1, E1; tracker in `KKV_flight_specification.md` §8), each ended by a commit and a push so
+that the work resumes at the first unchecked step.
+
 **State**: decisions recorded; **the coding of the flight of the launched KKVs is not started** (it could not be
 produced in the sessions of 6 December 2026); the RCS truth tables (export and reading in Truth) can be taken up on their own.
