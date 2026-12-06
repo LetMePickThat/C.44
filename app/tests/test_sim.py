@@ -1854,3 +1854,29 @@ def test_affected_rows():
         assert not np.allclose(tr.r_km[-1, moved], base.r_km[-1, moved])
     assert live.affected_rows(sc, edit(lambda s: s["objects"][0].__setitem__("identity", "friendly"))) == (set(), set())
     assert live.affected_rows(sc, edit(lambda s: s["meta"].__setitem__("step_s", 0.2))) is None
+
+
+def test_kkv_launch_parameters():
+    """Phase 6, A1: [sim.kkv_launch] is read and checked at load time; derived values of the flight (burn time
+    12.2 s, 300 m/s of DACS during the burn, 79.06 g at most, NISO layout 128 cells per block, 0.80 m gap, 17.20 m
+    used along a 17.40 m deck); an inconsistent file is refused with a clear message."""
+    from core.params import ParamError
+    from sim import kkv_launch as kl
+    k = kl.KKV
+    g = 9.80665
+    assert k.motor_accel_mps2 == pytest.approx(25 * g) and k.dacs_accel_mps2 == pytest.approx(75 * g)
+    assert k.burn_time_s == pytest.approx(3000.0 / (25 * g)) and 12.2 < k.burn_time_s < 12.3
+    assert k.dacs_in_burn_mps == pytest.approx(300.0)
+    assert k.max_resultant_mps2 / g == pytest.approx(79.0569, abs=1e-4)
+    assert (k.sets_per_block, k.cells_per_set, k.cells_per_block) == (16, 8, 128)
+    assert k.gap_across_m == pytest.approx(0.80) and k.length_used_m == pytest.approx(17.20)
+
+    def getter(**over):
+        return lambda key: over.get(key.rsplit(".", 1)[1], P.get(key))
+    for over, word in (({"dacs_reserve_mps": 1200.0}, "reserve"), ({"motor_dv_mps": 0.0}, "motor_dv_mps"),
+                       ({"niso_cells_across": 5}, "deck width"), ({"niso_cells_along": 3}, "set pitch"),
+                       ({"niso_sets_along": 9}, "deck length"), ({"niso_sets_across": 2.5}, "whole number"),
+                       ({"niso_deck_z_max_m": -110.0}, "must exceed")):
+        with pytest.raises(ParamError, match=word):
+            kl.load(getter(**over))
+    assert kl.load(getter(dacs_reserve_mps=1000.0)).dacs_in_burn_mps == 0.0   # the whole budget kept: allowed

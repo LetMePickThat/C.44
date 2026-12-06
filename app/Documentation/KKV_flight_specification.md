@@ -278,11 +278,11 @@ tree).
 Rule (user, 6 December 2026): the code is written in small steps; **each step ends with a commit and a push**
 ("save regularly"), so that the work can resume at the first unchecked step after an interruption. Each step starts
 by restating its purpose / inputs / outputs and asking every value it needs (project method); the tests are run
-only with the user's OK. Update the box and the commit id here in the same commit as the step.
+only with the user's OK. Update the box here in the same commit as the step (the commit is found with `git log -- Documentation/KKV_flight_specification.md`).
 
 | Step | Content | Files | State |
 |---|---|---|---|
-| A1 | section `[sim.kkv_launch]`: every key of section 2 (values confirmed one by one by the user), load-time checks (reserve < budget, positive values, deck bounds) | `radar_system.toml`, `core/params.py` or `sim/` loader | to do |
+| A1 | section `[sim.kkv_launch]`: every key of section 2 (values confirmed by the user on 6 December 2026), load-time checks (reserve <= budget, positive values, whole counts, deck bounds and layout) and derived values (burn time, DACS in burn, 79.06 g, deck gap) | `radar_system.toml`, `sim/kkv_launch.py` (`KKV`, `load`), test `test_kkv_launch_parameters` | **done** 6 Dec 2026 (test written, run with the user's OK) |
 | B1 | `launches` list under the ship and the SHIP objects: validation, defaults, error messages, module docstring | `sim/scenario.py` | to do |
 | B2 | live editing: `first_change` returns the time of a launch added, removed or changed | `sim/live.py` | to do |
 | C1 | rows of the launched KKVs: ids (`ship/KKV#<k>`, `<id>/KKV#<k>`), block choice, cell per KKV (sets fore to aft, 16 in parallel, 0.5 s), launch times as events; KKVs placed and flying ballistic only | `sim/propagate.py` (`row_specs`, `_Row`, `_event_times`) | to do |

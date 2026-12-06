@@ -1163,6 +1163,30 @@ nav_pos_sigma_m   = { value = 1.0, unit = "m", status = "V", source = "N3: ship 
 nav_vel_sigma_mps = { value = 1.0e-3, unit = "m/s", status = "V", source = "N3: ship velocity knowledge, 1 sigma per axis, constant offset drawn once per run; only with meta.nav_errors (user, 29 Oct 2026); locked at 5.7 block E (user, 2026-11-20)", date = "2026-11-20" }
 galactic = { value = { pole_ra_deg = 192.85948, pole_dec_deg = 27.12825, centre_ra_deg = 266.40510, centre_dec_deg = -28.93617 }, unit = "deg", status = "V", source = "N6: north galactic pole and galactic centre in ICRF (IAU / Hipparcos), turned into the ship frame for the mission sky (user, 29 Oct 2026); locked at 5.7 block E (user, 2026-11-20)", date = "2026-11-20" }
 
+[sim.kkv_launch]        # flight of the KKVs launched by the ships, Truth only (radar classes unchanged); Documentation/KKV_flight_specification.md
+eject_speed_mps = { value = 75.0, unit = "m/s", status = "V", source = "ejection speed out of the cell along its normal, relative to the ship (NISO and enemy ships, C4-C5) (user, 6 Dec 2026)", date = "2026-12-06" }
+ignition_dist_m = { value = 10.0, unit = "m", status = "V", source = "main motor ignition when the KKV is this far from the ship (user, 6 Dec 2026)", date = "2026-12-06" }
+motor_accel_mps2 = { value = 245.16625, unit = "m/s2", status = "V", source = "solid main motor, single burn, constant axial acceleration along the nose (+Z body), 25 g; masses not modelled (user, 6 Dec 2026)", date = "2026-12-06" }
+motor_dv_mps = { value = 3000.0, unit = "m/s", status = "V", source = "delta-v of the main motor (burn time 3000 / 245.17 = 12.2 s) (user, 6 Dec 2026)", date = "2026-12-06" }
+dacs_accel_mps2 = { value = 735.49875, unit = "m/s2", status = "V", source = "divert and attitude control system, lateral acceleration normal to the body axis, 75 g (largest resultant with the motor sqrt(25^2 + 75^2) = 79.06 g, C1) (user, 6 Dec 2026)", date = "2026-12-06" }
+dacs_dv_mps = { value = 1000.0, unit = "m/s", status = "V", source = "delta-v budget of the DACS, separate from the motor; every lateral acceleration delivered spends it, gravity losses not counted (C6); empty: no more divert (user, 6 Dec 2026)", date = "2026-12-06" }
+dacs_reserve_mps = { value = 700.0, unit = "m/s", status = "V", source = "part of the DACS budget kept for after the motor's burn-out: during the burn the DACS spends at most dacs_dv_mps - this (C6, option a) (user, 6 Dec 2026)", date = "2026-12-06" }
+slew_rate_dps = { value = 360.0, unit = "deg/s", status = "V", source = "KKV agility, every axis (pitch-over and attitude type thrust) (user, 6 Dec 2026)", date = "2026-12-06" }
+slew_accel_dps2 = { value = 360.0, unit = "deg/s2", status = "V", source = "KKV angular acceleration, every axis (user, 6 Dec 2026)", date = "2026-12-06" }
+niso_deck_y_m = { value = 7.10, unit = "m", status = "V", source = "NISO launch blocks: flat deck at ship y = +this (back, block +Y) and -this (belly, block -Y), cells normal to the deck; measured on LP_NISO.obj, ship frame (user, 6 Dec 2026)", date = "2026-12-06" }
+niso_deck_x_min_m = { value = -4.00, unit = "m", status = "V", source = "NISO deck width, ship x, lower bound (user, 6 Dec 2026)", date = "2026-12-06" }
+niso_deck_x_max_m = { value = 4.00, unit = "m", status = "V", source = "NISO deck width, ship x, upper bound (user, 6 Dec 2026)", date = "2026-12-06" }
+niso_deck_z_min_m = { value = -106.70, unit = "m", status = "V", source = "NISO deck length, ship z, aft bound (user, 6 Dec 2026)", date = "2026-12-06" }
+niso_deck_z_max_m = { value = -89.30, unit = "m", status = "V", source = "NISO deck length, ship z, fore bound (the sets are filled from here, fore to aft) (user, 6 Dec 2026)", date = "2026-12-06" }
+niso_set_pitch_m = { value = 2.20, unit = "m", status = "V", source = "pitch of the sets along z (user, 6 Dec 2026)", date = "2026-12-06" }
+niso_cell_pitch_m = { value = 0.90, unit = "m", status = "V", source = "pitch of the cells, x and z (user, 6 Dec 2026)", date = "2026-12-06" }
+niso_sets_across = { value = 2, unit = "-", status = "V", source = "sets across the deck (x) per block; the gap between them follows from the deck width (user, 6 Dec 2026)", date = "2026-12-06" }
+niso_sets_along = { value = 8, unit = "-", status = "V", source = "sets along the deck (z) per block; 16 sets, 128 cells per block, 256 on the ship (user, 6 Dec 2026)", date = "2026-12-06" }
+niso_cells_across = { value = 4, unit = "-", status = "V", source = "cells across (x) per set (user, 6 Dec 2026)", date = "2026-12-06" }
+niso_cells_along = { value = 2, unit = "-", status = "V", source = "cells along (z) per set (user, 6 Dec 2026)", date = "2026-12-06" }
+set_interval_s = { value = 0.5, unit = "s", status = "V", source = "one shot every this per set; the sets of a block fire in parallel (NISO and enemy ships) (user, 6 Dec 2026)", date = "2026-12-06" }
+enemy_launch_radius_m = { value = 10.0, unit = "m", status = "V", source = "enemy ship: single launch point this far from the hull axis, at mid-length, on the side facing the target (game value) (user, 6 Dec 2026)", date = "2026-12-06" }
+
 [sim.bodies]
 earth = { value = { mu_km3_s2 = 398600.4418, j2 = 1.08262668e-3, r_eq_km = 6378.137, radius_km = 6371.0, pole_ra_deg = 0.0, pole_dec_deg = 90.0 }, unit = "km3/s2, -, km, km, deg, deg", status = "V", source = "C1: WGS 84 / EGM 2008 (mu, J2, equatorial radius); mean radius as sky.surface.earth; pole = ICRF Z, precession left out (P2) (user, 28 Oct 2026)", date = "2026-10-28" }
 moon  = { value = { mu_km3_s2 = 4902.800066, j2 = 2.0330e-4, r_eq_km = 1738.1, radius_km = 1737.4, pole_ra_deg = 269.9949, pole_dec_deg = 66.5392 }, unit = "km3/s2, -, km, km, deg, deg", status = "V", source = "C1: usual lunar values (GRAIL); mean radius as sky.surface.moon; IAU pole, constant terms (P2) (user, 28 Oct 2026)", date = "2026-10-28" }
