@@ -28,33 +28,26 @@ from PyQt5.QtCore import QEventLoop, QProcess
 from PyQt5.QtWidgets import QProgressDialog, QWidget
 
 from core import frames
+from sim import document
 from sim import engine
 from sim import run as srun
 from sim import scenario as scn
 
 APP_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCENARIO_DIR = os.path.join(APP_DIR, "scenarios")
-LINK_KEY = "scenario_link"                       # {"t_s": the mission's instant} (+ "path" in the former format)
-FLIGHT_PLAN_KEY = "flight_plan"                  # {"scenario": the scenario copied, "source": its file, "imported_utc"}
-RESULTS_KEY = "results"                          # {"kept": [{"exact", "computed", "t_s", "mission_sig", "mission"}]} (5.7 F1)
-PROFILE_KEY = "profile"                          # {"key": its fingerprint, "profile": the profile along the plan}
-DERIVED_KEYS = (RESULTS_KEY, PROFILE_KEY)        # what a calculation never reads
-CACHE_DIR = os.path.join(APP_DIR, ".flight_plan_cache")   # the runs of the copied flight plans (recomputed if gone)
+# (the keys, the signature and the flight plan's file live in sim/document.py since 6 December 2026: the radar run
+# reads them without the interface)
+LINK_KEY = document.LINK_KEY                     # {"t_s": the mission's instant} (+ "path" in the former format)
+FLIGHT_PLAN_KEY = document.FLIGHT_PLAN_KEY       # {"scenario": the scenario copied, "source": its file, "imported_utc"}
+RESULTS_KEY = document.RESULTS_KEY               # {"kept": [{"exact", "computed", "t_s", "mission_sig", "mission"}]} (5.7 F1)
+PROFILE_KEY = document.PROFILE_KEY               # {"key": its fingerprint, "profile": the profile along the plan}
+DERIVED_KEYS = document.DERIVED_KEYS             # what a calculation never reads
+CACHE_DIR = document.CACHE_DIR                   # the runs of the copied flight plans (recomputed if gone)
 
 
 def embedded_path(sc: dict) -> str:
-    """One file per mission (user, 11 November 2026): the mission keeps a COPY of its flight plan (the scenario); its
-    run is a cache, recomputed when missing: the copy is written once into CACHE_DIR under a fingerprint of the
-    scenario and of the parameter file, and its run computed next to it (the Scenario Editor's sim.run, unchanged)."""
-    import hashlib
-    key = hashlib.sha1((json.dumps(sc, sort_keys=True, default=str) + "|" + engine.params_hash())
-                       .encode("utf-8")).hexdigest()[:16]
-    os.makedirs(CACHE_DIR, exist_ok=True)
-    path = os.path.join(CACHE_DIR, f"flight_plan_{key}.json")
-    if not os.path.exists(path):
-        with open(path, "w", encoding="utf-8", newline="\n") as fh:
-            json.dump(sc, fh, indent=1, ensure_ascii=False)
-    return path
+    """The flight plan's copy for its run (sim/document.flight_plan_path)."""
+    return document.flight_plan_path(sc)
 
 
 def copy_run(src_path: str, dst_path: str) -> None:
@@ -66,10 +59,8 @@ def copy_run(src_path: str, dst_path: str) -> None:
 
 
 def mission_signature(mission: dict) -> str:
-    """The mission as a calculation reads it (the stored results and profile left out)."""
-    import hashlib
-    core = {k: v for k, v in mission.items() if k not in DERIVED_KEYS}
-    return hashlib.sha1(json.dumps(core, sort_keys=True, default=str).encode("utf-8")).hexdigest()
+    """The mission as a calculation reads it (sim/document.mission_signature)."""
+    return document.mission_signature(mission)
 
 
 def for_calculation(mission: dict) -> dict:

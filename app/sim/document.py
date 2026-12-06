@@ -225,3 +225,63 @@ def read_section(path: str, name: str):
     except DocumentError:
         return None
     return {"mission": doc.mission, "scenario": doc.scenario}.get(name, doc.extras.get(name))
+
+
+# ----------------------------------------------------------------------------- the mission as the preparation holds it
+# (moved here from gui/ on 6 December 2026, step 6.4-1 e: the radar run (sim/radar_run.py) must see the mission, its
+# signature and its flight plan's run exactly as the mission preparation does, without the interface)
+LINK_KEY = "scenario_link"                       # {"t_s": the mission's instant}
+FLIGHT_PLAN_KEY = "flight_plan"                  # {"scenario": the scenario, "source": its file}
+RESULTS_KEY, PROFILE_KEY = EXTRA_SECTIONS        # the kept exact calculations, the profile
+DERIVED_KEYS = (RESULTS_KEY, PROFILE_KEY)        # what a calculation never reads
+APP_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CACHE_DIR = os.path.join(APP_DIR, ".flight_plan_cache")   # the runs of the copied flight plans (recomputed if gone)
+
+
+def working_mission(doc: Document, path: str) -> dict:
+    """The mission as the mission preparation holds it once the work file at path is open: the mission section
+    (t_nav_s turned into the link's instant), its flight plan (the scenario, its source the file's name) and the
+    computed sections (results, profile)."""
+    mission = dict(doc.mission)
+    t = float(mission.pop("t_nav_s", 0.0) or 0.0)
+    if doc.scenario is not None:
+        mission[FLIGHT_PLAN_KEY] = {"scenario": doc.scenario, "source": os.path.basename(path)}
+        mission[LINK_KEY] = {"t_s": t}
+    for k, v in doc.extras.items():
+        mission[k] = v
+    return mission
+
+
+def mission_signature(mission: dict) -> str:
+    """The mission as a calculation reads it (the stored results and profile left out)."""
+    import hashlib
+    core = {k: v for k, v in mission.items() if k not in DERIVED_KEYS}
+    return hashlib.sha1(json.dumps(core, sort_keys=True, default=str).encode("utf-8")).hexdigest()
+
+
+def kept_entries(section) -> List[dict]:
+    """The exact calculations kept in a "results" section, oldest first (the former single-calculation format
+    included): the rule of gui/kept_results.entries."""
+    def valid(e) -> bool:
+        return isinstance(e, dict) and isinstance(e.get("exact"), dict)
+    if not isinstance(section, dict):
+        return []
+    if "kept" in section:
+        return [e for e in (section.get("kept") or []) if valid(e)]
+    return [section] if valid(section) else []
+
+
+def flight_plan_path(sc: dict) -> str:
+    """One file per mission (user, 11 November 2026): the mission keeps a COPY of its flight plan (the scenario); its
+    run is a cache, recomputed when missing: the copy is written once into CACHE_DIR under a fingerprint of the
+    scenario and of the parameter file, and its run computed next to it (the Scenario Editor's sim.run, unchanged)."""
+    import hashlib
+    from . import engine
+    key = hashlib.sha1((json.dumps(sc, sort_keys=True, default=str) + "|" + engine.params_hash())
+                       .encode("utf-8")).hexdigest()[:16]
+    os.makedirs(CACHE_DIR, exist_ok=True)
+    path = os.path.join(CACHE_DIR, f"flight_plan_{key}.json")
+    if not os.path.exists(path):
+        with open(path, "w", encoding="utf-8", newline="\n") as fh:
+            json.dump(sc, fh, indent=1, ensure_ascii=False)
+    return path

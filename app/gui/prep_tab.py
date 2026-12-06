@@ -2208,13 +2208,7 @@ class PrepTab(QWidget):
         except Exception as exc:  # noqa: BLE001 -- bad path / file: say so and keep the mission shown
             QMessageBox.critical(self, "Open", f"Could not open {path}: {exc}")
             return False
-        mission = dict(doc.mission)
-        t = float(mission.pop("t_nav_s", 0.0) or 0.0)
-        if doc.scenario is not None:
-            mission[slink.FLIGHT_PLAN_KEY] = {"scenario": doc.scenario, "source": os.path.basename(path)}
-            mission[slink.LINK_KEY] = {"t_s": t}
-        for k, v in doc.extras.items():
-            mission[k] = v
+        mission = document.working_mission(doc, path)   # (the rule shared with the radar run, sim/document)
         self._load(mission, path, saved=is_doc)
         return True
 
