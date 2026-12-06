@@ -12,9 +12,10 @@ cooperative cancel.
 """
 from __future__ import annotations
 
+import os
 from typing import List, Optional
 
-from PyQt5.QtCore import QThread, Qt, pyqtSignal
+from PyQt5.QtCore import QThread, QTimer, Qt, pyqtSignal
 from PyQt5.QtGui import QKeySequence
 from PyQt5.QtWidgets import (QApplication, QFrame, QHBoxLayout, QMainWindow, QMenu, QMessageBox, QProgressDialog,
                              QShortcut, QStackedWidget, QTabBar, QVBoxLayout, QWidget)
@@ -39,9 +40,10 @@ class OptimizeWorker(QThread):
     finished_ok = pyqtSignal(dict)           # full run() result
     failed = pyqtSignal(str)                 # error message
 
-    def __init__(self, mission: dict, parent=None):
+    def __init__(self, mission: dict, parent=None, progress_file: Optional[str] = None):
         super().__init__(parent)
         self.mission = mission
+        self.progress_file = progress_file          # (the progress of the exact calculation, core/progress.py)
         self._cancelled = False
 
     def cancel(self) -> None:
@@ -50,7 +52,7 @@ class OptimizeWorker(QThread):
     def run(self) -> None:
         try:
             result = mo.run(self.mission, progress_cb=self._on_progress, cancel_cb=lambda: self._cancelled,
-                            stage_cb=lambda text: self.progress.emit(-1, -1, text))
+                            stage_cb=lambda text: self.progress.emit(-1, -1, text), progress_file=self.progress_file)
         except Exception as exc:  # noqa: BLE001 -- surface any model error to the UI instead of crashing
             self.failed.emit(f"calculation failed: {exc}")
             return
@@ -256,7 +258,8 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------------ calculation
     def _run(self, mission: dict) -> None:
         """`mission` is the frozen copy the results tab will show."""
-        self._progress_dlg = QProgressDialog("Calculating...", "Cancel", 0, len(mission["sectors"]), self)
+        self._progress_dlg = QProgressDialog("Calculating...", "Cancel", 0, 1000, self)
+        self._progress_dlg.setMinimumWidth(640)
         self._progress_dlg.setWindowModality(Qt.WindowModal)
         self._progress_dlg.setMinimumDuration(0)
         self._progress_dlg.setAutoClose(False)        # (user, 11 November 2026: it closed itself at the last sector
@@ -264,7 +267,19 @@ class MainWindow(QMainWindow):
         from core import background                  # (user, 13 November 2026: the fast estimate paused while
         background.pause_estimate(True)               # the exact calculation runs, resumed at its end)
         self.prep.view._update_badge()
-        self._worker = OptimizeWorker(mission, self)
+        # the progress (Documentation/Exact_calculation_progress_specification.md, user 6 December 2026): the bar from
+        # the parts of the work done, weighed by their last measured durations, read every second from the progress
+        # file next to the mission (the tool's folder for a mission not saved yet)
+        from core import progress as pgr
+        stem = os.path.splitext(self.prep.path)[0] if self.prep.path else os.path.join(pgr.APP_DIR, "unsaved_mission")
+        pfile = f"{stem}.progress.txt"
+        open(pfile, "w", encoding="utf-8").close()
+        self._tracker = pgr.Tracker(pfile, {})
+        self._progress_timer = QTimer(self)
+        self._progress_timer.timeout.connect(self._show_progress)
+        self._progress_timer.start(1000)
+        self._worker = OptimizeWorker(mission, self, progress_file=pfile)
+        self._worker.finished.connect(self._progress_timer.stop)
         self._worker.finished.connect(self._resume_estimate)    # (done, failed or cancelled; the window's thread)
         self._worker.progress.connect(self._on_worker_progress)
         self._worker.finished_ok.connect(lambda result: self._on_worker_finished(mission, result))
@@ -283,18 +298,19 @@ class MainWindow(QMainWindow):
             pass
 
     def _on_worker_progress(self, done: int, total: int, sector_id: str) -> None:
-        if self._progress_dlg and done < 0:          # a mission-level stage (its text in sector_id)
-            self._progress_dlg.setRange(0, 0)
-            self._progress_dlg.setLabelText(sector_id)
+        """A sector done or a mission-level stage begun: the bar shown at once (else every second)."""
+        self._show_progress()
+
+    def _show_progress(self) -> None:
+        """The bar and its label from the progress file (core/progress.Tracker): fraction of the work done, the
+        parts running and their sub-step, elapsed time, time left."""
+        if not self._progress_dlg or getattr(self, "_tracker", None) is None:
             return
-        if self._progress_dlg:
-            if done >= total:                         # the sectors planned: the mission-level passes go on
-                self._progress_dlg.setRange(0, 0)     # (busy)
-                self._progress_dlg.setLabelText("All sectors planned: global optimisation, budgets, allocation "
-                                                "confirmation...")
-            else:
-                self._progress_dlg.setLabelText(f"Sector {sector_id} done ({done}/{total})")
-                self._progress_dlg.setValue(done)
+        from core import progress as pgr
+        s = self._tracker.state()
+        self._progress_dlg.setValue(int(round(1000 * s["fraction"])))
+        self._progress_dlg.setLabelText(f"{100 * s['fraction']:.1f} %  ·  {pgr.fmt_s(s['elapsed_s'])} elapsed  ·  "
+                                        f"about {pgr.fmt_s(s['left_s'])} left\n{s['label']}")
 
     def _on_worker_finished(self, mission: dict, result: dict) -> None:
         if self._progress_dlg:

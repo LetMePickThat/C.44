@@ -96,3 +96,31 @@ def test_progress_events_of_the_exact_calculation(tmp_path, monkeypatch):
     assert ("stage|Verdict", "Verdict") in pg.stages(mkey, str(tmp_path / "durations.json"))
     tr = pg.Tracker(fp, {}, durations_path=str(tmp_path / "durations.json"))
     assert tr.state()["fraction"] == pytest.approx(1.0)
+
+
+def test_progress_dialog_of_rmp(tmp_path):
+    """Task d: the dialog of the exact calculation shows the Tracker's fraction (0-1000), the elapsed time, the time
+    left and the part running with its sub-step (offscreen)."""
+    import os
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from types import SimpleNamespace
+    from PyQt5.QtWidgets import QApplication, QProgressDialog
+    from gui.main_window import MainWindow
+    app = QApplication.instance() or QApplication([])
+    fp = str(tmp_path / "m.progress.txt")
+    tr = pg.Tracker(fp, {}, durations_path=str(tmp_path / "d.json"))
+    with open(fp, "w", encoding="utf-8") as fh:
+        _line(fh, tr.t0, "expect", "sector|a", "Sector S01 (1/2)", "")
+        _line(fh, tr.t0, "expect", "sector|b", "Sector S02 (2/2)", "")
+        _line(fh, tr.t0, "begin", "sector|a", "Sector S01 (1/2)")
+        _line(fh, tr.t0, "end", "sector|a")
+        _line(fh, tr.t0, "begin", "sector|b", "Sector S02 (2/2)")
+        _line(fh, tr.t0, "phase", "sector|b", "frequencies", 0, 10)
+    dlg = QProgressDialog("", "Cancel", 0, 1000)
+    me = SimpleNamespace(_progress_dlg=dlg, _tracker=tr)
+    MainWindow._show_progress(me)
+    app.processEvents()
+    assert 500 <= dlg.value() < 1000
+    text = dlg.labelText()
+    assert "elapsed" in text and "left" in text and "Sector S02 (2/2) - frequencies 0/10" in text
+    dlg.close()
