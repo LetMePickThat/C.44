@@ -3,10 +3,10 @@
 This document is **generated** by `tools/gen_param_trace.py` at the end of every full test pass N3; do not edit it by hand. For every parameter of the model and of the scenario simulator it gives the value, unit, status, date and source written in `radar_system.toml`, the modules and functions of the code that read it (recorded while the N3 computes the test missions and runs the test suite), the section of the reference `Documentation/design/radar_design.tex` that describes it, and the history of its changes of value and of status taken from git. The settings of the tool (`[tool.*]`) are listed in an annex with their value and unit only.
 
 - Model version: **V6.53.2**
-- Stamp of the values: `09cf18ae8a727f92`
-- Stamp of the statuses: `4807789146e42586`
-- Generated on 2026-12-06, at commit `9e0968d`
-- Entries: 526 of the model and the simulator (V: 523, D: 3, ?: 0), 326 settings of the tool
+- Stamp of the values: `b4db6b69bcfe351b`
+- Stamp of the statuses: `df39154e24fef494`
+- Generated on 2026-12-06, at commit `7c36f41`
+- Entries: 537 of the model and the simulator (V: 534, D: 3, ?: 0), 329 settings of the tool
 - Readers recorded in: case_mission_environment, case_mission_example, case_mission_example_csv, case_mission_frames, case_mission_redundancy_demo, case_mission_sky_demo, case_mission_synthetic_mix, case_mission_target_library, case_mission_veille500, case_model, cost_table, self_test, suite
 - Parameters read only when a module is loaded (a module constant): 185. For those, the reader given is the module, not the function in which the value acts.
 - Parameters with no reader recorded: 0
@@ -64,7 +64,8 @@ The column "Read by" writes `module`: function, and "(module load)" marks a read
 - [`[ship.materials.hull]`](#shipmaterialshull) (2)
 - [`[ship.materials.radiator]`](#shipmaterialsradiator) (2)
 - [`[sim]`](#sim) (21)
-- [`[sim.kkv_launch]`](#simkkv_launch) (24)
+- [`[sim.kkv_launch]`](#simkkv_launch) (29)
+- [`[sim.kkv_pointing]`](#simkkv_pointing) (6)
 - [`[sim.rcs_files]`](#simrcs_files) (1)
 - [`[sim.bodies]`](#simbodies) (2)
 - [`[sim.planets]`](#simplanets) (8)
@@ -1047,7 +1048,25 @@ Changes of value and of status:
 | `set_interval_s` | 0.5 | s | V | 2026-12-06 | `sim/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | one shot every this per set; the sets of a block fire in parallel (NISO and enemy ships) (user, 6 Dec 2026) |
 | `enemy_launch_radius_m` | 10 | m | V | 2026-12-06 | `sim/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | enemy ship: single launch point this far from the hull axis, at mid-length, on the side facing the target (game value) (user, 6 Dec 2026) |
 | `thrust_min_mps2` | 0.1 | m/s2 | V | 2026-12-06 | `sim/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | attitude type thrust of the standalone KKVs (step D1, Q4): below this commanded acceleration (PN, burn, Singer) the KKV is off thrust, its seeker on its target (none: attitude held) (user, 6 Dec 2026) |
+| `dispersion` | vrai | - | V | 2026-12-06 | `sim/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | launch dispersion of every launched KKV (NISO's and the enemy ships'), drawn once per KKV from the scenario seed and its id: without it the KKVs of one enemy salvo fly exactly the same path (user, 6 Dec 2026, option a in five steps); false: the perfect flight (tests) |
+| `eject_speed_sigma_mps` | 1 | m/s | V | 2026-12-06 | `sim/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | dispersion step 1: standard deviation of the ejection speed out of the cell, around eject_speed_mps (user, 6 Dec 2026) |
+| `eject_dir_sigma_deg` | 2 | deg | V | 2026-12-06 | `sim/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | dispersion step 2: standard deviation of the ejection direction about the cell normal, per axis normal to it (tip-off: the velocity and the nose leave along the drawn direction) (user, 6 Dec 2026) |
+| `ignition_sigma_s` | 0.05 | s | V | 2026-12-06 | `sim/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | dispersion step 3: standard deviation of the main motor's ignition delay around ignition_delay_s (ignition_dist_m / eject_speed_mps), kept at least 10 % of it (user, 6 Dec 2026) |
+| `motor_accel_sigma_pct` | 1 | % | V | 2026-12-06 | `sim/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | dispersion step 4: standard deviation of the main motor acceleration around motor_accel_mps2, in percent, not clipped (3 sigma below 100 %); the delta-v motor_dv_mps stays fixed, the burn time = dv / accel per KKV (user, 6 Dec 2026) |
 | `turn_step_s` | 0.01 | s | V | 2026-12-06 | `sim/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | truth sub-step while a launched KKV under thrust is still turning (pitch-over): the nose may turn 36 deg in a 0.1 s step (user, 6 Dec 2026) |
+
+No change of value or of status since the entries were added.
+
+## `[sim.kkv_pointing]`
+
+| Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
+|---|---|---|---|---|---|---|---|
+| `jitter` | vrai | - | V | 2026-12-06 | `sim/kkv_pointing.py`: load | The tool and its place in the project (scenario simulator) | the attitude of every KKV as read (RCS, el / az, 3D view) oscillates about the perfect aim; false: the perfect aim (tests) (user, 6 Dec 2026) |
+| `seeker_sigma_deg` | 0.5 | deg | V | 2026-12-06 | `sim/kkv_pointing.py`: load | The tool and its place in the project (scenario simulator) | seeker (AD) tracking error and noise, 1 sigma per axis, every axis (pitch, yaw, roll) (user, 6 Dec 2026) |
+| `attitude_sigma_deg` | 0.5 | deg | V | 2026-12-06 | `sim/kkv_pointing.py`: load | The tool and its place in the project (scenario simulator) | attitude control limit cycle (on-off DACS about a dead band), 1 sigma per axis, every axis; independent of the seeker's (user, 6 Dec 2026) |
+| `f_min_hz` | 0.2 | Hz | V | 2026-12-06 | `sim/kkv_pointing.py`: load | The tool and its place in the project (scenario simulator) | lowest frequency of the jitter sines (user, 6 Dec 2026) |
+| `f_max_hz` | 2 | Hz | V | 2026-12-06 | `sim/kkv_pointing.py`: load | The tool and its place in the project (scenario simulator) | highest frequency of the jitter sines (user, 6 Dec 2026) |
+| `n_sines` | 3 | - | V | 2026-12-06 | `sim/kkv_pointing.py`: load | The tool and its place in the project (scenario simulator) | sines per source and per axis, equal amplitudes sigma x sqrt(2 / n), frequencies uniform in f_min_hz-f_max_hz, phases uniform, drawn once per KKV (user, 6 Dec 2026) |
 
 No change of value or of status since the entries were added.
 
@@ -1383,6 +1402,7 @@ Changes of value and of status:
 | `tool.display.view_global.object_labels` | vrai |  |
 | `tool.display.view_global.object_labels_full` | vrai |  |
 | `tool.display.view_global.symbols` | vrai |  |
+| `tool.display.view_global.grouping` | vrai |  |
 | `tool.display.view_global.all_orbits` | vrai |  |
 | `tool.display.view_global.events` | vrai |  |
 | `tool.display.view_global.planned_trajectory` | vrai |  |
@@ -1405,6 +1425,7 @@ Changes of value and of status:
 | `tool.display.view_ship.object_labels` | vrai |  |
 | `tool.display.view_ship.object_labels_full` | vrai |  |
 | `tool.display.view_ship.symbols` | vrai |  |
+| `tool.display.view_ship.grouping` | vrai |  |
 | `tool.display.view_ship.all_orbits` | faux |  |
 | `tool.display.view_ship.events` | vrai |  |
 | `tool.display.view_ship.planned_trajectory` | vrai |  |
@@ -1427,6 +1448,7 @@ Changes of value and of status:
 | `tool.display.view_orbital.object_labels` | vrai |  |
 | `tool.display.view_orbital.object_labels_full` | vrai |  |
 | `tool.display.view_orbital.symbols` | vrai |  |
+| `tool.display.view_orbital.grouping` | vrai |  |
 | `tool.display.view_orbital.all_orbits` | faux |  |
 | `tool.display.view_orbital.events` | vrai |  |
 | `tool.display.view_orbital.planned_trajectory` | faux |  |
