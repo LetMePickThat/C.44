@@ -178,6 +178,39 @@ def test_scenario_editor_launches():
     assert "launches" not in enemy and tab.messages.item(0).text() == "Scenario valid"
     app.processEvents()
 
+
+def test_scenario_editor_launches_in_the_tree():
+    """Phase 6, E1-2: each launch is a child of its ship in the Elements tree (time, count, target by its name),
+    following the edits without rebuilding the tree; choosing it shows its ship's form with the launch's line
+    selected; Delete on it removes that launch."""
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PyQt5.QtWidgets import QApplication
+    app = QApplication.instance() or QApplication([])
+    from gui.scenario_tab import ActionList, ScenarioTab
+    tab = ScenarioTab(view=False)
+    tab.tree.setCurrentItem(tab.n_ship)
+    ml = tab.form_holder.findChild(ActionList)
+    ml._add_launch()
+    ml._add_launch()
+    las = tab.sc["ship"]["launches"]
+    assert tab.n_ship.childCount() == 2 and tab.n_ship.child(0).text(0) == "Launch 0 s: 1 x KKV -> KKV-1"
+    assert tab.tree.currentItem() is tab.n_ship and tab.form_holder.findChild(ActionList) is ml   # form kept
+    las[1]["n"], las[1]["t_s"] = 16, 5.0
+    tab._changed()
+    assert tab.n_ship.child(1).text(0) == "Launch 5 s: 16 x KKV -> KKV-1"
+    tab.tree.setCurrentItem(tab.n_ship.child(1))
+    ml = tab.form_holder.findChild(ActionList)
+    assert ml.owner is tab.sc["ship"] and ml.current is las[1]
+    tab.add_object()
+    tab.sc["objects"][1].update({"class": "SHIP", "launches": [{"t_s": 1.0, "n": 2, "target": "ship"}]})
+    tab._changed(rebuild=("objects", 1))
+    item = tab.n_obj.child(1)
+    assert item.childCount() == 1 and item.child(0).text(0) == f"Launch 1 s: 2 x KKV -> {scn.ship_name(tab.sc)}"
+    tab.tree.setCurrentItem(tab.n_ship.child(0))
+    tab.delete()
+    assert [la["n"] for la in tab.sc["ship"]["launches"]] == [16] and tab.n_ship.childCount() == 1
+    app.processEvents()
+
 # ----------------------------------------------------------------------------- propagation (pass S2)
 import dataclasses  # noqa: E402
 import math  # noqa: E402

@@ -1076,9 +1076,56 @@ class ScenarioTab(QWidget):
                 parent.addChild(it)
                 if select == (kind, i):
                     found = it
+        self._sync_launch_items()
+        if select is not None and select[0] == "launch":
+            found = self._launch_item(*select[1])
         self.tree.expandAll()
         self.tree.blockSignals(False)
         self.tree.setCurrentItem(found or self.n_ship)
+
+    def _launchers(self) -> List[Tuple[QTreeWidgetItem, str, int, dict]]:
+        """(tree item, owner kind, owner index, owner) of the ownship and of every object that has launches."""
+        out = [(self.n_ship, "ship", -1, self.sc.get("ship", {}))]
+        for i, o in enumerate(self.sc.get("objects", [])[:self.n_obj.childCount()]):
+            if isinstance(o, dict) and o.get("launches"):
+                out.append((self.n_obj.child(i), "objects", i, o))
+        return out
+
+    def _launch_label(self, la: dict) -> str:
+        t, n, tgt = la.get("t_s", "?"), la.get("n", "?"), la.get("target", "?")
+        t = f"{t:g}" if isinstance(t, (int, float)) else str(t)
+        return f"Launch {t} s: {n} x KKV -> {self._names().get(tgt, tgt)}"
+
+    def _launch_item(self, owner_kind: str, owner_i: int, k: int) -> Optional[QTreeWidgetItem]:
+        for item, kind, i, _o in self._launchers():
+            if (kind, i) == (owner_kind, owner_i) and 0 <= k < item.childCount():
+                return item.child(k)
+        return None
+
+    def _sync_launch_items(self) -> None:
+        """E1-2 (user, 6 December 2026): one child per launch under its ship in the Elements tree (its time, count,
+        target), kept in step with the launches without rebuilding the tree (the form being edited stays)."""
+        blocked = self.tree.blockSignals(True)
+        try:
+            cur = self.tree.currentItem()
+            for item, kind, i, o in [(self.n_ship, "ship", -1, self.sc.get("ship", {}))] + [
+                    (self.n_obj.child(j), "objects", j, x) for j, x in
+                    enumerate(self.sc.get("objects", [])[:self.n_obj.childCount()])]:
+                las = [la for la in (o.get("launches") or []) if isinstance(la, dict)] if isinstance(o, dict) else []
+                while item.childCount() > len(las):
+                    gone = item.takeChild(item.childCount() - 1)
+                    if gone is cur:
+                        self.tree.setCurrentItem(item)
+                        cur = item
+                for k, la in enumerate(las):
+                    if k >= item.childCount():
+                        child = QTreeWidgetItem([""])
+                        child.setData(0, Qt.UserRole, ("launch", (kind, i, k)))
+                        item.addChild(child)
+                        item.setExpanded(True)
+                    item.child(k).setText(0, self._launch_label(la))
+        finally:
+            self.tree.blockSignals(blocked)
 
     def _item_label(self, kind: str, o: dict) -> str:
         if kind == "groups":
@@ -1123,6 +1170,14 @@ class ScenarioTab(QWidget):
 
     def delete(self) -> None:
         kind, i = self._selected()
+        if kind == "launch":                             # a launch chosen in the tree: removed (E1-2)
+            owner_kind, owner_i, k = i
+            o = self.sc.get("ship", {}) if owner_kind == "ship" else self.sc["objects"][owner_i]
+            del o["launches"][k]
+            if not o["launches"]:
+                del o["launches"]
+            self._changed(rebuild=("ship", -1) if owner_kind == "ship" else ("objects", owner_i))
+            return
         if kind in ("objects", "groups") and i >= 0:
             del self.sc[kind][i]
             self._changed(rebuild=(kind, max(0, i - 1)) if self.sc[kind] else ("ship", -1))
@@ -1135,6 +1190,10 @@ class ScenarioTab(QWidget):
         if item is None:
             return
         kind, i = item.data(0, Qt.UserRole)
+        launch = None
+        if kind == "launch":                             # E1-2: its ship's form, the launch's line chosen
+            launch = i
+            kind, i = ("ship", -1) if i[0] == "ship" else ("objects", i[1])
         if kind == "ship":
             w = self._ship_form()
         elif kind in ("objects", "groups") and i >= 0:
@@ -1143,8 +1202,19 @@ class ScenarioTab(QWidget):
             w = QLabel("Select an element in the tree above, or add one with '+'.")
         self.form_layout.addWidget(w)
         self.form_layout.addStretch(1)
+        if launch is not None:
+            self._open_launch(launch)
         QTimer.singleShot(0, self._fit_form)
         self._select_in_view(kind, i)
+
+    def _open_launch(self, launch: Tuple[str, int, int]) -> None:
+        """The line of launch (owner kind, owner index, rank) chosen in the action list shown."""
+        owner_kind, owner_i, k = launch
+        o = self.sc.get("ship", {}) if owner_kind == "ship" else self.sc["objects"][owner_i]
+        ml = self.form_holder.findChild(ActionList)
+        las = o.get("launches") or []
+        if ml is not None and ml.owner is o and 0 <= k < len(las):
+            ml.select(ml._row_of(las[k]))
 
     def _pick_from_view(self, key: str) -> None:
         """A body clicked in the 3D view chosen in the tree too (user, 29 October 2026): OWNSHIP, an object, the
@@ -1414,7 +1484,9 @@ class ScenarioTab(QWidget):
         self._update_title()
         if rebuild is not None:
             self._rebuild_tree(select=rebuild)
-        elif relabel is not None:                     # every line: a rename shows in the groups' "around" too
+        else:
+            self._sync_launch_items()                    # (E1-2: launches added, removed or edited)
+        if rebuild is None and relabel is not None:                     # every line: a rename shows in the groups' "around" too
             for kind, parent in (("objects", self.n_obj), ("groups", self.n_grp)):
                 for i, o in enumerate(self.sc.get(kind, [])[:parent.childCount()]):
                     parent.child(i).setText(0, self._item_label(kind, o))
