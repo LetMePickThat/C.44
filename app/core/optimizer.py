@@ -2678,13 +2678,17 @@ def _confirm(mission: dict, sectors: List[dict], results: List[dict], out: dict,
 
 def run(mission: dict, progress_cb=None, cancel_cb=None, workers: Optional[int] = None, keep_plans: bool = False,
         stage_cb=None, _reuse: Optional[Dict[str, dict]] = None,
-        _relieved: Optional[Dict[str, dict]] = None, progress_file: Optional[str] = None) -> dict:
+        _relieved: Optional[Dict[str, dict]] = None, progress_file: Optional[str] = None,
+        diagnostics: bool = True) -> dict:
     """The exact calculation (_run). progress_file (Documentation/Exact_calculation_progress_specification.md):
     the progress events written there (core/progress.py: the sectors and their frequency batches and plan, each
     mission-level pass), the measured durations kept at the end for the next calculation; None: no events, the
-    calculation as before (the results never depend on it)."""
+    calculation as before (the results never depend on it). diagnostics False (decision I6 b of the radar in the
+    loop, user 6 December 2026): neither the saturation table (with its critique) nor the redundancies, the
+    operator's diagnostics the plan never depends on (the verdict then lacks their summary and advice)."""
     if not progress_file:
-        return _run(mission, progress_cb, cancel_cb, workers, keep_plans, stage_cb, _reuse, _relieved)
+        return _run(mission, progress_cb, cancel_cb, workers, keep_plans, stage_cb, _reuse, _relieved,
+                    diagnostics=diagnostics)
     open(progress_file, "w", encoding="utf-8").close()
     tracker = pgr.Tracker(progress_file, {})
     pgr.set(progress_file)
@@ -2707,7 +2711,8 @@ def run(mission: dict, progress_cb=None, cancel_cb=None, workers: Optional[int] 
         if stage_cb is not None:
             stage_cb(text)
     try:
-        out = _run(mission, progress_cb, cancel_cb, workers, keep_plans, staged, _reuse, _relieved, _prog=True)
+        out = _run(mission, progress_cb, cancel_cb, workers, keep_plans, staged, _reuse, _relieved, _prog=True,
+                   diagnostics=diagnostics)
         if state["key"]:
             pgr.end(state["key"])
         if not out.get("cancelled"):
@@ -2719,7 +2724,7 @@ def run(mission: dict, progress_cb=None, cancel_cb=None, workers: Optional[int] 
 
 def _run(mission: dict, progress_cb=None, cancel_cb=None, workers: Optional[int] = None, keep_plans: bool = False,
          stage_cb=None, _reuse: Optional[Dict[str, dict]] = None,
-         _relieved: Optional[Dict[str, dict]] = None, _prog: bool = False) -> dict:
+         _relieved: Optional[Dict[str, dict]] = None, _prog: bool = False, diagnostics: bool = True) -> dict:
     """progress_cb(done, total, sector_id) is called after each sector (optional, e.g. for a UI
     progress bar). cancel_cb() is polled between sectors (every 0.2 s in parallel mode); if it returns True,
     run() stops early and returns the partial result with "cancelled": True (sectors not computed are absent).
@@ -2886,7 +2891,8 @@ def _run(mission: dict, progress_cb=None, cancel_cb=None, workers: Optional[int]
                         **{"global": dict(mission.get("global", {}), _listen_ext=ext)})
             out2 = run(mis2, None, cancel_cb, workers, keep_plans, stage_cb,
                        _reuse={sid: r for sid, r in first_plans.items() if sid not in rl},
-                       _relieved={sid: {"by": v["by"], "first": first_plans.get(sid)} for sid, v in rl.items()})
+                       _relieved={sid: {"by": v["by"], "first": first_plans.get(sid)} for sid, v in rl.items()},
+                       diagnostics=diagnostics)
             # (the code: the calibration measures the estimate of the same relieved volume, b1, 12 November 2026)
             out2["relief"] = {sid: {"share": v["share"], "by": list(v["by"]), "code": v["code"]} for sid, v in rl.items()}
             out2.setdefault("warnings", []).extend(
@@ -2903,9 +2909,9 @@ def _run(mission: dict, progress_cb=None, cancel_cb=None, workers: Optional[int]
         pk = asm_pk(mis_pk, out["sectors"])
         out["peak"] = peak_absorption(mission, out, pk)
         out["warnings"].extend(out["peak"]["flags"])
-        if stage_cb is not None:
+        if stage_cb is not None and diagnostics:
             stage_cb("Saturation table: how many more tracks than the peak each bracket could take")
-        sat = margin.saturation(                                                         # step 5.2 (P7), at the peak
+        sat = None if not diagnostics else margin.saturation(                           # step 5.2 (P7), at the peak
             mis_pk, pk, asm_pk,
             lambda sec, r: ranges_at_rr(dict(sec, **keep.get(sec["id"], {})), r, eps_min, eps_max, sky))
         if sat is not None:
@@ -2915,7 +2921,7 @@ def _run(mission: dict, progress_cb=None, cancel_cb=None, workers: Optional[int]
             mr = margin.reuse_tracks(mis_pk, pk, asm_pk)     # peak's; with no track present it stays free)
             out["margin_reuse"] = mr
             out["warnings"].extend(mr["flags"])
-    if not cancelled:                        # step 5.3 (P3): "the plan of A holds the need of B", plans kept
+    if not cancelled and diagnostics:        # step 5.3 (P3): "the plan of A holds the need of B", plans kept
         from . import redundancy
         if stage_cb is not None:
             stage_cb("Redundancy: which volumes already meet the need of others (with the plans kept)")

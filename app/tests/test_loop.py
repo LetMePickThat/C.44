@@ -74,14 +74,15 @@ def test_plan_select_compare_rebuild(tmp_path):
     assert path.endswith("m.plan_abcdef0123456789_10.000.pkl")
     calls = []
 
-    def run(mission, keep_plans=False, progress_cb=None):
-        calls.append(keep_plans)
+    def run(mission, keep_plans=False, progress_cb=None, diagnostics=True):
+        calls.append((keep_plans, diagnostics))
         return copy.deepcopy(same)
     p =lp.rebuild(entries[0], path, run)
-    assert calls == [True] and p["result"]["sectors"][0]["id"] == "S01" and p["t_s"] == 10.0
-    assert lp.rebuild(entries[0], path, run)["mission_sig"] == "abc" and calls == [True]      # (from the cache)
+    assert calls == [(True, False)] and p["result"]["sectors"][0]["id"] == "S01" and p["t_s"] == 10.0
+    assert lp.rebuild(entries[0], path, run)["mission_sig"] == "abc" and calls == [(True, False)]      # (from the cache)
     with pytest.raises(lp.PlanError, match="differs from the kept exact calculation"):
-        lp.rebuild(entries[0], None, lambda m, keep_plans=False, progress_cb=None: {"sectors": [], "verdict": {}})
+        lp.rebuild(entries[0], None, lambda m, keep_plans=False, progress_cb=None, diagnostics=True:
+                   {"sectors": [], "verdict": {}})
 
 
 def test_oracle_echoes():
@@ -189,3 +190,20 @@ def test_journals_and_driver(tmp_path, monkeypatch):
     rp, spp = rr.run(wp)
     assert rp == str(tmp_path / "work.radar.npz") and spp == str(tmp_path / "work.scoring.npz")
     assert lj.read(rp)["meta"]["mission"] == "work.json" and rr.read_scoring(spp) == []
+
+
+def test_plan_identity_without_diagnostics():
+    """I6 b (user, 6 December 2026): the rebuilt plan skips the operator's diagnostics; the identity check leaves out
+    the saturation table, the redundancies, their verdict summary, the redundancy advice (the others renumbered) and
+    the saturation warnings, and still sees any other difference."""
+    from loop import plan as lp
+    kept = {"sectors": [{"id": "S01", "freq_ghz": 2.8}], "saturation": {"brackets": {"a": 3}},
+            "redundancy": [{"sector": "S02"}], "warnings": ["saturation: bracket a has none", "other"],
+            "verdict": {"state": "OK", "saturation": {"x": 1}, "redundancy": [1],
+                        "advice": [{"n": 1, "kind": "redundancy"}, {"n": 2, "kind": "range_km", "note": "x"}]}}
+    rebuilt = {"sectors": [{"id": "S01", "freq_ghz": 2.8}], "warnings": ["other"],
+               "verdict": {"state": "OK", "saturation": {"x": 0},
+                           "advice": [{"n": 1, "kind": "range_km", "note": "x"}]}}
+    assert lp.compare(lp.without_diagnostics(rebuilt), lp.without_diagnostics(kept)) == []
+    rebuilt["sectors"][0]["freq_ghz"] = 2.9
+    assert len(lp.compare(lp.without_diagnostics(rebuilt), lp.without_diagnostics(kept))) == 1

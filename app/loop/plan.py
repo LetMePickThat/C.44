@@ -63,6 +63,24 @@ def cache_path(mission_path: str, mission_sig: str, t_s: Optional[float]) -> str
     return f"{stem}.plan_{mission_sig[:16]}_{t}.pkl"
 
 
+DIAGNOSTIC_KEYS = ("saturation", "redundancy")      # I6 b: the operator's diagnostics (and the verdict's summary)
+
+
+def without_diagnostics(x):
+    """A result without the operator's diagnostics (I6 b): the keys DIAGNOSTIC_KEYS at every level, the verdict's
+    advice of kind "redundancy" (the others renumbered), the warnings of the saturation table."""
+    if isinstance(x, dict):
+        return {k: without_diagnostics(v) for k, v in x.items() if k not in DIAGNOSTIC_KEYS}
+    if isinstance(x, (list, tuple)):
+        items = [v for v in x if not (isinstance(v, dict) and v.get("kind") == "redundancy")
+                 and not (isinstance(v, str) and v.startswith("saturation:"))]
+        items = [without_diagnostics(v) for v in items]
+        if len(items) != len(x) and all(isinstance(v, dict) and "n" in v for v in items):
+            items = [dict(v, n=i + 1) for i, v in enumerate(items)]
+        return items
+    return x
+
+
 def compare(rebuilt, kept, path: str = "", out: Optional[List[str]] = None) -> List[str]:
     """The differences between a rebuilt result and the kept one (empty: identical): same keys and lengths, the same
     strings, booleans and whole numbers, floats within RTOL relative (both NaN, or equal infinities, are equal); the
@@ -130,10 +148,12 @@ def rebuild(entry: dict, path: Optional[str] = None, run: Optional[Callable] = N
     if run is None:
         from core import optimizer
         run = optimizer.run
-    result = run(copy.deepcopy(entry["mission"]), keep_plans=True, progress_cb=progress_cb)
+    # I6 b (user, 6 December 2026): the operator's diagnostics (saturation table, redundancies) are not rebuilt (the
+    # plan never depends on them) and are left out of the identity check on both sides
+    result = run(copy.deepcopy(entry["mission"]), keep_plans=True, progress_cb=progress_cb, diagnostics=False)
     if result.get("cancelled"):
         raise PlanError("the rebuild of the plan was cancelled")
-    diffs = compare(result, entry["exact"])
+    diffs = compare(without_diagnostics(result), without_diagnostics(entry["exact"]))
     if diffs:
         more = " (first ones)" if len(diffs) >= MAX_DIFFS else ""
         raise PlanError("the rebuilt plan differs from the kept exact calculation (model or parameters changed "
