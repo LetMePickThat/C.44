@@ -662,7 +662,9 @@ def test_geometry_reads_the_rcs_files():
             dict(base, id="B", attitude=[{"t_s": 0.0, "attitude": {"type": "target", "id": "ship", "roll_deg": 90.0}}]),
             dict(base, id="C", rcs_offset_db=2.0,
                  attitude=[{"t_s": 0.0, "attitude": {"type": "target", "id": "ship", "roll_deg": 0.0}}]),
-            dict(base, id="N", rcs_file="none")]
+            dict(base, id="N", rcs_file="none"),
+            dict(base, id="W", rcs_file="none",
+                 attitude=[{"t_s": 0.0, "attitude": {"type": "target", "id": "ship", "roll_deg": 30.0}}])]
     sc = _orbit_sc(2.0, objs, step=0.1)
     tr = prop.propagate(sc)
     g = geo.geometry(sc, tr, np.array([1.0]))
@@ -690,6 +692,22 @@ def test_geometry_reads_the_rcs_files():
         el_b, az_b, p_b = rt.aspect(mb[None], -los[None], ev[None])         # (B sits where A does)
         assert math.degrees(p_b[0]) == pytest.approx(math.degrees(psi_b), abs=0.01)
         assert got[0, b] == pytest.approx(t.dbsm(band, f, el_b, az_b, p_b)[0], abs=1e-6)
+    # el / az of the radar in the body frame (user, 6 December 2026): the ones read in the table (A), given for a
+    # class model with a full attitude (W), none for a class model knowing its nose only (N); the preview agrees
+    assert g.aspect_el_deg[0, a] == pytest.approx(el[0], abs=1e-9) and g.aspect_az_deg[0, a] == pytest.approx(az[0], abs=1e-9)
+    cos_asp = math.cos(math.radians(g.aspect_el_deg[0, a])) * math.cos(math.radians(g.aspect_az_deg[0, a]))
+    assert math.degrees(math.acos(min(1.0, cos_asp))) == pytest.approx(g.aspect_deg[0, a], abs=1e-6)
+    w = g.ids.index("W")
+    r_w = r[tr.row("W")] - (r[0] + tr.attitude("ship", 1.0) @ geo.ARRAY_KM)
+    r_w /= np.linalg.norm(r_w)
+    el_w, az_w, _p = rt.aspect(tr.attitude("W", 1.0)[None], -r_w[None], geo._frame_of_nose(-r_w[None])[..., 0])
+    assert g.aspect_el_deg[0, w] == pytest.approx(el_w[0], abs=1e-9) and g.aspect_az_deg[0, w] == pytest.approx(az_w[0], abs=1e-9)
+    assert np.isnan(g.aspect_el_deg[0, n]) and np.isnan(g.aspect_az_deg[0, n])
+    lz = geo.lazy_geometry(sc, tr)
+    kz = int(np.argmin(np.abs(lz.t_s - 1.0)))
+    for j in (a, w, n):
+        assert np.allclose([lz.aspect_el_deg[kz][j], lz.aspect_az_deg[kz][j]],
+                           [g.aspect_el_deg[0, j], g.aspect_az_deg[0, j]], atol=1e-9, equal_nan=True)
     tgt = rm.target_for_sector({"id": "N", "target_type": "KKV"})
     assert g.rcs_s_dbsm[0, n] == pytest.approx(tgt.aspect_table_db(g.f_s_ghz)[0] + g.rcs_offset_db[n], abs=0.05)
     bad = {"meta": {"name": "p", "epoch_utc": "2050-01-01T00:00:00Z", "duration_s": 2.0, "step_s": 0.1},
@@ -1390,7 +1408,9 @@ def test_sim_view_offscreen(tmp_path):
     s_db, ku_db = float(v.g.rcs_s_dbsm[kk][jk]), float(v.g.rcs_ku_dbsm[kk][jk])
     assert f"\nRCS S {s_db:.1f} dBsm ({10.0 ** (s_db / 10.0):.3g} m²)" in kb[0]
     assert f"\nRCS Ku {ku_db:.1f} dBsm ({10.0 ** (ku_db / 10.0):.3g} m²)" in kb[0]
-    assert kb[0].endswith(f"\naspect {float(v.g.aspect_deg[kk][jk]):.1f} deg")
+    el_k, az_k = (float(x[jk]) for x in v._el_az(kk))  # el / az when known, else the angle off the nose
+    want = f"el {el_k:.1f} / az {az_k:.1f} deg" if np.isfinite(el_k) else f"{float(v.g.aspect_deg[kk][jk]):.1f} deg"
+    assert kb[0].endswith(f"\naspect {want}")
     v.tg_object_full.setChecked(False)                 # partial: the id, the range and the closing speed only
     kb = [b for b in v._lab[DYN + "labels"]._last if b.startswith("K\n")]
     assert kb and kb[0].split("\n")[1].startswith("range ") and kb[0].split("\n")[2].startswith("closing speed ")

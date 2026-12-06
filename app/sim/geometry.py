@@ -117,6 +117,12 @@ class Geometry:
     nose_rule: List[str] = field(default_factory=list)
     body_names: List[str] = field(default_factory=lambda: list(BODIES))
     rcs_file: List[str] = field(default_factory=list)   # (n_o,) model of the RCS table, "" = the class model (F)
+    # (n_t, n_o) direction of the radar in the body frame (rcs_truth.aspect: nose +Z = el 0 az 0, az 90 toward +X,
+    # el 90 toward +Y; user, 6 December 2026): the angles read in the RCS table of an object with a file, given for
+    # information for an object of a class model with a full attitude (flown by waypoints, a KKV's); NaN otherwise
+    # (a class model knows the nose only: aspect_deg); None in a journal written before
+    aspect_el_deg: Optional[np.ndarray] = None
+    aspect_az_deg: Optional[np.ndarray] = None
 
 
 @lru_cache(maxsize=64)
@@ -333,11 +339,17 @@ def geometry(sc: dict, truth: Truth, times: Optional[np.ndarray] = None) -> Geom
     f_kkv = np.array([k for k, j in enumerate(fcols) if rules[j] == "kkv"], int)
     f_kkv_att = np.array([truth.att_ids.index(truth.ids[rows[fcols[k]]]) for k in f_kkv], int)
     f_fly = [(k, truth.ids[rows[fcols[k]]]) for k, j in enumerate(fcols) if rules[j] == "waypoints"]
+    # the class-model objects with a full attitude: their el / az in the body frame, for information
+    acols = np.array([j for j in range(n_o) if not files[j] and rules[j] in ("waypoints", "kkv")], int)
+    a_kkv = np.array([k for k, j in enumerate(acols) if rules[j] == "kkv"], int)
+    a_kkv_att = np.array([truth.att_ids.index(truth.ids[rows[acols[k]]]) for k in a_kkv], int)
+    a_fly = [(k, truth.ids[rows[acols[k]]]) for k, j in enumerate(acols) if rules[j] == "waypoints"]
     ev_faces = np.array([opt.face_frame(p)[2] for p in opt.FACE_PHI] + [(0.0, 0.0, 1.0)])   # [-1]: no face
 
     shp = (n_t, n_o)
     out = {k: np.full(shp, np.nan) for k in ("range_km", "range_rate_mps", "theta_deg", "u", "v", "aspect_deg",
-                                              "rcs_s_dbsm", "rcs_ku_dbsm", "block_f", "block_loss_db")}
+                                              "rcs_s_dbsm", "rcs_ku_dbsm", "block_f", "block_loss_db",
+                                              "aspect_el_deg", "aspect_az_deg")}
     exists = np.zeros(shp, bool)
     dir_ship = np.full(shp + (3,), np.nan)
     nose_sh = np.full(shp + (3,), np.nan)
@@ -444,6 +456,11 @@ def geometry(sc: dict, truth: Truth, times: Optional[np.ndarray] = None) -> Geom
         if len(fcols):                                   # step F: the calculator's tables
             _table_rcs(truth, ts, sl, fcols, by_model, f_kkv, f_kkv_att, f_fly, un[:, fcols], lu[:, fcols],
                        ex[:, fcols], fo[:, fcols], M, ev_faces, offs, out)
+        if len(acols):
+            mats = _body_mats(truth, ts, un[:, acols], a_kkv, a_kkv_att, a_fly, ex[:, acols])
+            to_radar = -lu[:, acols]
+            el, az, _psi = rt.aspect(mats, to_radar, _frame_of_nose(to_radar)[..., 0])
+            _put_el_az(out, sl, acols, el, az, ex[:, acols])
         # G7 occultation by the bodies but the Sun (segment ship -> object against each sphere)
         oc = occ[sl]
         for k in range(1, nb):
@@ -482,26 +499,41 @@ def _frame_of_nose(nose: np.ndarray) -> np.ndarray:
     return np.stack([x, np.cross(nose, x), nose], axis=-1)
 
 
-def _table_rcs(truth, ts, sl, fcols, by_model, f_kkv, f_kkv_att, f_fly, un, lu, ex, fo, M, ev_faces, offs, out):
-    """RCS S and Ku of the objects fcols read from their tables (step F, see G6) into out[...][sl]."""
+def _body_mats(truth, ts, un, kkv_k, kkv_att, fly, ex) -> np.ndarray:
+    """(n_t, k, 3, 3) body -> ICRF of k objects: their recorded attitude (KKVs kkv_k: truth attitude columns kkv_att;
+    fly: (column, id) flown by waypoints), else the frame of their nose un (_frame_of_nose)."""
     mats = _frame_of_nose(np.where(np.isfinite(un), un, np.array([0.0, 0.0, 1.0])))
-    if len(f_kkv):
-        q = _recorded_quats(truth, ts, f_kkv_att)
+    if len(kkv_k):
+        q = _recorded_quats(truth, ts, kkv_att)
         ok = np.isfinite(q[..., 0])
         mk = _quats_to_matrices(np.where(ok[..., None], q, np.array([1.0, 0, 0, 0])).reshape(-1, 4))
         mk = mk.reshape(q.shape[:2] + (3, 3))
-        sub = mats[:, f_kkv]
+        sub = mats[:, kkv_k]
         sub[ok] = mk[ok]
-        mats[:, f_kkv] = sub
-    for k, oid in f_fly:
+        mats[:, kkv_k] = sub
+    for k, oid in fly:
         for t_i in np.flatnonzero(ex[:, k]):
             mo = truth.attitude(oid, float(ts[t_i]))
             if mo is not None:
                 mats[t_i, k] = mo
+    return mats
+
+
+def _put_el_az(out, sl, cols, el, az, ex) -> None:
+    """el / az (n_t, k) of the columns cols into out[...][sl], NaN where the object does not exist."""
+    out["aspect_el_deg"][sl, cols] = np.where(ex, el, np.nan)
+    out["aspect_az_deg"][sl, cols] = np.where(ex, az, np.nan)
+
+
+def _table_rcs(truth, ts, sl, fcols, by_model, f_kkv, f_kkv_att, f_fly, un, lu, ex, fo, M, ev_faces, offs, out):
+    """RCS S and Ku of the objects fcols read from their tables (step F, see G6) into out[...][sl], with the el / az
+    read."""
+    mats = _body_mats(truth, ts, un, f_kkv, f_kkv_att, f_fly, ex)
     to_radar = -lu
     ev = np.einsum("tij,tkj->tki", M, ev_faces[fo.astype(int)])          # the owner face's e_v, ICRF
     ev = _unit(ev - np.einsum("tki,tki->tk", ev, to_radar)[..., None] * to_radar)
     el, az, psi = rt.aspect(mats, to_radar, ev)
+    _put_el_az(out, sl, fcols, el, az, ex)
     for model, ks in by_model.items():
         tab = rt.table(model)
         sel = ex[:, ks]
@@ -626,7 +658,7 @@ def lazy_geometry(sc: dict, truth: Truth) -> LazyGeometry:
                      body_angle_deg=None, ship_m=m, body_dir_ship=None, body_range_km=None, body_radius_deg=None,
                      body_face=None, body_theta_deg=None, ship_shadow=None, body_names=names, sc=sc, truth=truth,
                      rcs_file=[rt.file_of(sp, truth.classes[i]) or "" for i, sp in enumerate(_specs(sc, truth)) if i])
-    for name in ("face", "theta_deg", "aspect_deg", "nose_ship", "rcs_s_dbsm", "rcs_ku_dbsm", "occulted_by",
+    for name in ("face", "theta_deg", "aspect_deg", "aspect_el_deg", "aspect_az_deg", "nose_ship", "rcs_s_dbsm", "rcs_ku_dbsm", "occulted_by",
                  "block_f", "block_loss_db", "masked", "body_angle_deg", "body_dir_ship", "body_range_km",
                  "body_radius_deg", "body_face", "body_theta_deg", "u", "v"):
         object.__setattr__(g, name, _AtInstant(g, name))

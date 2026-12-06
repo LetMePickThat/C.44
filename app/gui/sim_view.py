@@ -1164,6 +1164,14 @@ def _rcs_text(band: str, dbsm: float) -> str:
     return f"RCS {band} {dbsm:.1f} dBsm ({m2:.3g} m²)"
 
 
+def _aspect_text(angle: float, el: float, az: float) -> str:
+    """An object's aspect (user, 6 December 2026): el / az of the radar in its body frame when known (an RCS table, or
+    a full attitude: for information), else its single angle off the nose (a class model); '--' when unknown."""
+    if np.isfinite(el) and np.isfinite(az):
+        return f"el {el:.1f} / az {az:.1f} deg"
+    return f"{angle:.1f} deg" if np.isfinite(angle) else "--"
+
+
 def body_info_lines(name: str) -> List[str]:
     """The facts of a celestial body (celestial_info.json), one per row, under their short labels."""
     info = celestial_info()
@@ -4044,10 +4052,19 @@ class SimView(QWidget):
         self._box_pts[name] = pts
         self._labels(name, self._box_anchor(pts), texts, TEXT_COLOR, DATA_FONT, box=True)
 
+    def _el_az(self, k: int) -> Tuple[np.ndarray, np.ndarray]:
+        """The el / az (deg) of the radar in the bodies' frames at the record k, all objects (NaN: none; a journal
+        written before them: none for all)."""
+        g = self.g
+        if g.aspect_el_deg is None or g.aspect_az_deg is None:
+            nan = np.full(len(g.ids), np.nan)
+            return nan, nan
+        return g.aspect_el_deg[k], g.aspect_az_deg[k]
+
     def _box_texts(self, rows: np.ndarray, r: np.ndarray, v: np.ndarray) -> List[str]:
         """The data box of each truth row (0: OWNSHIP): its name, altitude and orbital speed; for an object also its
         range, closing speed, time to and range of its closest approach to OWNSHIP (_cpa_all), its radar cross sections
-        S and Ku (dBsm, m2) and aspect angle at the record nearest t (user, 6 December 2026). Partial: the name, and
+        S and Ku (dBsm, m2) and aspect (el / az, else the angle off the nose) at the record nearest t (user, 6 December 2026). Partial: the name, and
         for an object its range and closing speed."""
         tr = self.truth
         r, v = self._live_rv(r, v)                    # (the node's body on its live path)
@@ -4061,6 +4078,7 @@ class SimView(QWidget):
         if full and len(rows):                        # the record nearest t (geometry column j = truth row j + 1)
             k = self._k()
             asp, rcs_s, rcs_ku = self.g.aspect_deg[k], self.g.rcs_s_dbsm[k], self.g.rcs_ku_dbsm[k]
+            el, az = self._el_az(k)
         out = []
         for n, i in enumerate(rows):
             lines = [self.own_name() if i == 0 else tr.ids[i]]
@@ -4071,7 +4089,7 @@ class SimView(QWidget):
             if i and full:
                 lines += self._cpa_box(t_c[i - 1], d_c[i - 1], reached[i - 1])
                 lines += [_rcs_text("S", rcs_s[i - 1]), _rcs_text("Ku", rcs_ku[i - 1]),
-                          f"aspect {asp[i - 1]:.1f} deg" if np.isfinite(asp[i - 1]) else "aspect --"]
+                          "aspect " + _aspect_text(asp[i - 1], el[i - 1], az[i - 1])]
             out.append("\n".join(lines))
         return out
 
@@ -5000,7 +5018,7 @@ class SimView(QWidget):
         lines.append(_kv("radar face", f"F{f + 1}" if f >= 0 else "none"))
         if f >= 0:
             lines.append(_kv("angle off the face axis", f"{math.degrees(math.acos(min(1.0, float(w)))):.2f} deg"))
-        lines += [_kv("recorded at", f"{g.t_s[k]:.1f} s"), _kv("aspect angle", f"{g.aspect_deg[k, j]:.1f} deg"),
+        lines += [_kv("recorded at", f"{g.t_s[k]:.1f} s"), _kv("aspect", _aspect_text(g.aspect_deg[k, j], *(a[j] for a in self._el_az(k)))),
                   _kv("radar cross section (S band)", f"{g.rcs_s_dbsm[k, j]:.1f} dBsm"), _kv("radar cross section (Ku band)", f"{g.rcs_ku_dbsm[k, j]:.1f} dBsm"),
                   _kv("cross section from", (f"table {g.rcs_file[j]}" if j < len(g.rcs_file) and g.rcs_file[j]
                                              else "class model")),
