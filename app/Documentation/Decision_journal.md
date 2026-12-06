@@ -2778,3 +2778,59 @@ Ku 13.909 GHz 1.9 dBsm; cell spread median / 95 %: S 0.77 / 2.35 dB, Ku 1.99 / 5
 sqrt(PV PH) everywhere. Geometry of the KKV demo scenario (32 rows, 150 s): 0.15 s. `test_sim.py` 91 passed.
 
 **State**: steps A to F coded and tested; N3 PASSED in 81.5 min (6 December 2026), the 10 reference cases unchanged (0 value differs).
+
+### Phase 6, end of 6 December 2026: KKV launch and pointing, data box, radar in the loop framed (6.4-1), progress of the exact calculation
+
+**KKV launch dispersion and pointing** (detail and trackers in `KKV_flight_specification.md` §7 and §9):
+- D-4: the main motor's acceleration drawn per launched KKV, **1 % at 1 sigma**; the **delta-v is fixed**, the burn
+  time follows (dv / own acceleration);
+- D-5 (thrust misalignment) **cancelled for now** (the user: its effect seems small), **added to the V2 features**
+  (`Roadmap.md`);
+- **pointing jitter of every KKV**, whole flight: the user noted that with a seeker always on OWNSHIP the KKVs kept a
+  constant RCS (a perfect aim); the seeker (AD) and the attitude control are not ideal: **0.5 deg each, every axis
+  (roll included)**, sums of **3 sines in 0.2-2 Hz** per KKV, seeded; applied to the attitude at read time, the
+  trajectory unchanged (Truth only, `sim/kkv_pointing.py`). N3 PASSED in 47.6 min.
+
+**Data box of the 3D view** (full mode, every object): the RCS on **two lines, S and Ku, in dBsm with the m² in
+brackets**, and the aspect as **el / az** wherever the attitude is known (calculator tables, full attitudes; shown "as
+an indication"), the single angle off the nose only for the objects known by their nose. The RCS fluctuation is real
+in Truth (the cell's spread of the calculator) and a model choice on the radar side (Swerling): drawn with 6.4.
+
+**Operator manual**: written at the very end of the development, **step 7.1** (step 5.6 closed without it).
+
+**Bug of the mission preparation** (found by the user): paused, the scenario still advanced in RMP; the read-only
+view embedded in the global view kept its own clock and the Space shortcut. Fixed (`a7bc208`), confirmed by the user.
+
+**Radar in the loop, step 6.4, framed** (decisions Q1-Q6, interface I1-I7, oracle O1-O4 and tracker in
+`Radar_in_the_loop_specification.md`): deferred run writing a radar journal; look by look with fast tables; the
+Pmiss plan computed at `t_nav_s` held fixed for the whole run; order S detection, Ku confirmation, tracking; friendly
+objects detected like the others (flagged by the data links); no run-time target for the exact mode. Interface:
+the plan is the exact calculation kept at `t_nav_s`, its detailed plan **rebuilt** at the run's start and checked
+identical (rtol 1e-9, cached next to the mission); navigation from the scenario's stream; Hermite states between the
+records; new package `loop/`, which never imports `sim/`. **The radar never receives an identity** (the user: "the
+radar does no classification (identity), only attempts at a radar characterisation, completed at CMS level by a
+behavioural characterisation"): the oracle answers a look with measurable echoes only, the association echo -> object
+goes to a separate scoring file. Oracle: an echo within **3 HPBW** of the beam axis; none from an object occulted by a
+body, absent, destroyed or impacted; an object masked by the ship's structure keeps its echo (its loss in 6.4-3).
+**I6 b** (after the user's run on KKV test): the rebuild **skips the operator's diagnostics** (saturation table with
+its critique, redundancies: the plan never depends on them, they are never computed during a run either) and the
+identity check leaves them out on both sides. 6.4-1 coded (tasks a-e; `tests/test_loop.py` 6 passed); task f (the
+identity on a real mission) waits for a kept calculation of KKV test.
+
+**Fingerprint of the derived files**: the setting `[tool.loop] plan_identity_rtol` had entered the fingerprint of
+`core/cost_table.json`, which RMP then said stale ("fast estimate ... cost_table.py"); `tool.loop.` is now left out of
+the fingerprint like `sim.` (the settings of the radar in the loop never change the cost table).
+
+**Progress of the exact calculation in RMP** (requested by the user on the model of the SER calculator; decisions
+P1-P4 and tracker in `Exact_calculation_progress_specification.md`): the weight of each part of the work is its
+**last measured duration** (per sector and per mission-level pass, an estimate for a part never measured); the grain
+inside a sector is **the batches of candidate frequencies then the plan**; a **time left** is shown; the progress is
+also **written to a file** next to the mission (`<mission>.progress.txt`). The bar never goes backwards nor past the
+end of the sub-step running. Without a progress file the calculation is unchanged (equality test).
+
+**Measured on KKV test** (two volumes, the user's run in RMP at `t_nav_s` = 330 s): the sectors take 3 min (S01, the
+whole sphere to 500 km with 150 tracks, 109 s; S02 27 s); then 6 min without an event (assembly, now its own stage
+"Assembly"), the global optimisation passes about 4.5 min each, reallocation 8 min, relief 6 min, after which **the
+relief computes the mission again** (its passes now labelled "Relief re-run - ..."); the saturation table of the
+second run was still running after **more than 80 min**. A performance risk for the operator's exact calculation,
+to be recorded with the total duration (`performance-risks`).
