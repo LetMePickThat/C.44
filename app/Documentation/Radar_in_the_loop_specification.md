@@ -1,0 +1,66 @@
+# Radar in the loop (roadmap step 6.4): specification for the implementer
+
+State: framing of 6 December 2026 (the user's decisions below); each sub-step is framed with the user before it is
+coded, then coded in small tasks, each ended by a commit and a push, with this file's tracker (section 5) kept up to
+date so that a new session resumes at the first task not done.
+
+## 1. Purpose, inputs, outputs
+
+**Purpose**: the radar executes, in time, the plan of the mission preparation (Pmiss) against the reality of a
+scenario: what it would really have detected, confirmed and tracked, to be compared later with the Pmiss predictions
+(6.6, 6.7).
+
+**Inputs**:
+- radar side (what the radar knows): the Pmiss plan (waveforms, frequencies, priorities, flight tables), the
+  navigation messages and the sky drawn from the scenario (`sim/engine.py`, step 6.3); the radar never reads where the
+  objects are (interface of step 3.0);
+- Truth side (hidden from the radar, used only to decide the outcome of each look): per object its range, Doppler,
+  face, scan angle, occultation and masking by the structure (`sim/geometry.py`), its RCS at the transmitted
+  frequency and polarisation with its fluctuation (`sim/rcs_truth.py`, the SER calculator tables), the jammers.
+
+**Outputs**: a radar journal per run: the looks executed (instant, face, direction, waveform, frequency), the
+detections (true and false), the confirmations, the tracks (creation, updates, losses); shown in the 3D view (beams,
+detections, tracks).
+
+**Reused**: the scheduler (4.3), the scan order (4.3 bis), the re-pointing (4.5), the Monte-Carlo of 5.4 (exact
+detection decision, false alarms, drawn confirmation, timelines per face), the track model (3.3), the navigation and
+the sky (6.3).
+
+## 2. Decisions (the user, 6 December 2026)
+
+| Point | Decision |
+|---|---|
+| Q1 mode | **deferred run**: the run is launched, it writes a radar journal, the journal is played back afterwards (as "Record run"); a live mode in the editor later |
+| Q2 fidelity | **look by look** (every dwell), with fast tables (the performance risk 1 of the project: the fast models of 6.5 are built with 6.4, not after) |
+| Q3 plan | the Pmiss plan computed at the instant `t_nav_s`, **held fixed for the whole run**, only the frequency reselected; replanning in flight in 6.5 |
+| Q4 order | search and detection (S band) first, then Ku confirmation, then tracking, each usable on its own |
+| Q5 friendly objects | **detected like the others** (physics); the tactical data links flag them as known |
+| Q6 run time | **no target for the exact mode**; a light approximate mode, real time, later (outside 6.4) |
+
+## 3. Sub-steps
+
+| Sub-step | Content |
+|---|---|
+| 6.4-1 | versioned radar / simulator interface: what the radar receives at each instant, what Truth keeps to itself |
+| 6.4-2 | execution of the plan in time: the sequence of looks of each face (instant, direction, waveform, frequency) |
+| 6.4-3 | outcome of a look: the objects in the beam, their SNR (Truth RCS at the transmitted frequency, with fluctuation), the detection draw, the false alarms |
+| 6.4-4 | Ku confirmation and track initiation |
+| 6.4-5 | tracking: updates, losses, multiple tracks |
+| 6.4-6 | radar journal and minimal 3D display (beams, detections, tracks) |
+
+Points to frame in the sub-steps (referrals already noted in the roadmap, phase 6): the fluctuation law of the truth
+RCS (the cell spreads sdV / sdH of the tables), the identities and the tactical data links, the margin for the error
+of the RCS calculator (planning only), the dense scene (masking, polluted CFAR), the in-flight rules (margin reuse,
+overload, tracking saturation: 6.5), the validity of the flight tables outside the prepared situation (6.5).
+
+## 4. Conventions
+
+As the rest of the project: values in `radar_system.toml` (value, unit, status, source, date), each asked of the user;
+documentation before code; tests asked before they are run; English in the code and the documents.
+
+## 5. Tracker
+
+| Task | Content | Files | State |
+|---|---|---|---|
+| 0 | framing of 6.4 (Q1-Q6), this specification, roadmap | this file, `Roadmap.md` | **done** 6 Dec 2026 |
+| 6.4-1 | to frame with the user | | to do |
