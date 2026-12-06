@@ -4,7 +4,7 @@ This document is **generated** by `tools/gen_reference_cases.py`; do not edit it
 
 - Model version: **V6.53.2**; stamp of the values `e6570f738cff9650`; archived on 2026-12-05 at commit `e8048c1`
 - Generated on 2026-12-06
-- Tests: 327; cited by the design reference: 271; not cited: 56
+- Tests: 343; cited by the design reference: 271; not cited: 72
 
 ## A. Verification matrix
 
@@ -411,6 +411,8 @@ The scenario simulator (`test_sim.py`): it builds the flight and the truth, outs
 | `test_invalid_scenarios_are_explained` | test_sim.py | S1: each problem gives a clear message naming the element. |
 | `test_load_save_roundtrip` | test_sim.py | S1: save then load gives the normalised scenario; the mission path becomes absolute; a bad file is refused with every problem listed. |
 | `test_scenario_editor_forms` | test_sim.py | S5: the editor builds, adds and removes elements and manoeuvres, switches an orbit type, keeps one form per page (no stale widgets) and writes a JSON that reads back identical. |
+| `test_scenario_editor_launches` | test_sim.py | Phase 6, E1 (E1-1, E1-3 to E1-5): the ownship and a SHIP object launch KKVs from their action list ("+ launch": 1 KKV at the playback time, toward the first object / the ownship, block auto for the ownship only); the targets offered are ... |
+| `test_scenario_editor_launches_in_the_tree` | test_sim.py | Phase 6, E1-2: each launch is a child of its ship in the Elements tree (time, count, target by its name), following the edits without rebuilding the tree; choosing it shows its ship's form with the launch's line selected; Delete on it ... |
 | `test_two_body_period_and_energy` | test_sim.py | C1-C2: without J2 a circular orbit closes after 2 pi sqrt(a^3 / mu) (RK4 at 1 s: within 1 m) and the energy holds; elements -> state gives \|r\| = a, \|v\| = sqrt(mu / a). |
 | `test_j2_nodal_regression` | test_sim.py | C1: the node regresses at -3/2 n J2 (Re / p)^2 cos i (secular rate of the Earth's J2). |
 | `test_impulse_and_burn_change_the_velocity` | test_sim.py | C3: an impulse adds its dv at t_s (rtn: along track); a burn adds a x duration, the step split at its edges. |
@@ -422,7 +424,7 @@ The scenario simulator (`test_sim.py`): it builds the flight and the truth, outs
 | `test_attitude_conventions` | test_sim.py | Axes of the user: Z roll axis, XZ the horizontal; yaw about Y (nose toward +X), pitch about X (nose up toward +Y), roll about Z (+X wing down); the orbital reference X = -R, Y = N, Z = T; prograde with roll 0 is the orbital reference on a ... |
 | `test_slew_is_the_trapezoid` | test_sim.py | G1: a 60 deg slew at 10 deg/s with 15 deg/s2 lasts 60 / 10 + 10 / 15 = 6.67 s from t_s, the rate stays at most rate_dps, then the attitude is held (the attitudes recorded every 0.1 s here: the record step, 1 s by default, would hide the ... |
 | `test_target_tracking_unfinished_slew_and_ship_frame_state` | test_sim.py | G1-G2: the ship turns its nose toward a target and follows it; a slew still running when the next waypoint starts is logged; a relative state in the ship frame is resolved with the ship's attitude. |
-| `test_object_flies_waypoints_toward_the_ship` | test_sim.py | G2 bis: a KKV flies waypoints too (the ownship's limits); aimed at "ship", its nose follows the ship. |
+| `test_object_flies_waypoints_toward_the_ship` | test_sim.py | G2 bis: a KKV flies waypoints too (its own agility since D1-Q5); aimed at "ship", its nose follows the ship. |
 | `test_face_of_rule` | test_sim.py | G3: a face normal is owned by its face at theta 0; (u, v, w) rebuild the direction in the owner's frame; the sphere raster of the tool uses the same rule. |
 | `test_hermite_states_between_records` | test_sim.py | G4: the cubic Hermite between the 1-s records stays within 1 m of the truth at every 0.1-s step (ship in orbit, KKV under proportional navigation). |
 | `test_aspect_rcs_direction_and_structure` | test_sim.py | G5-G7: a KKV closing on the ship (nose on its relative velocity) is seen nose on, its RCS the class table at 0 deg plus its offset; its direction in the ship frame is the one it was placed at; the structure loss is the face's blockage ... |
@@ -463,6 +465,20 @@ The scenario simulator (`test_sim.py`): it builds the flight and the truth, outs
 | `test_document_navigation_from_the_scenario` | test_sim.py | Step B: with a scenario, the mission computed carries the navigation of the scenario's ship at t_nav_s (its orbit state at that instant); without one, the mission as typed. |
 | `test_encounter_nodes_and_closest_approach` | test_sim.py | P70: two circular orbits 20 deg apart, at one speed: nodes half a period apart, the planes' angle, and the closest approach at the same instant (at the second node, where the two bodies meet). |
 | `test_affected_rows` | test_sim.py | The rows an edit touches (user, 8 November 2026): the edited body, the rows that read it (PN target, relative state, group reference), followed until none is left; an attitude aimed at a body moves no path. |
+| `test_kkv_launch_parameters` | test_sim.py | Phase 6, A1: [sim.kkv_launch] is read and checked at load time; derived values of the flight (burn time 12.2 s, 300 m/s of DACS during the burn, 79.06 g at most, NISO layout 128 cells per block, 0.80 m gap, 17.20 m used along a 17.40 m ... |
+| `test_kkv_launches_format` | test_sim.py | Phase 6, B1: the "launches" of the ownship and of a SHIP object are validated and normalised; the launched KKVs get ids from the launcher's stable id ("ship/KKV#<k>", "<id>/KKV#<k>", k over the launches in list order); any target is ... |
+| `test_kkv_launches_live_changes` | test_sim.py | Phase 6, B2: an edit of the launches restarts the live run at the launch time of the first KKV it touches, compared KKV by KKV (a launch inserted before another renumbers the KKVs after it); a rename of the ship changes nothing; ... |
+| `test_kkv_launch_rows_and_cells` | test_sim.py | Phase 6, C1: the launched KKVs are rows after every object and group member; they appear at t_s + 0.5 s per 16 (the sets in parallel); the ownship's in a cell of the block (auto: the target's side; a full block hands over to the other), at ... |
+| `test_kkv_launch_pitchover_and_burn` | test_sim.py | Phase 6, C3: a launched KKV slews from its ejection toward the predicted intercept point within its agility (360 deg/s, 360 deg/s2), ignites 10 / 75 s after its launch, thrusts 25 g along its real nose for 12.24 s (3 km/s), its pitch-over ... |
+| `test_kkv_launch_guidance_and_dacs` | test_sim.py | Phase 6, C4: the proportional navigation of a launched KKV starts at the end of its pitch-over; the DACS spends at most 1000 - 700 = 300 m/s during the burn and 1000 m/s in all; a target at constant velocity is hit (miss below 1 m), the ... |
+| `test_kkv_launch_truth_record` | test_sim.py | Phase 6, C5: Truth gives the record of each launched KKV (point C7): launch, ignition, end of pitch-over, end of burn (None until reached), motor delta-v spent (3 km/s after burn-out), DACS spent and budget empty, miss distance = miss_km x ... |
+| `test_kkv_launch_numpy_equals_numba` | test_sim.py | Phase 6, C6: a scenario with launched KKVs gives the same paths with the compiled kernels (sim.use_numba) and with the numpy code (the records to the bit on the desktop, the miss distances to rounding). |
+| `test_kkv_launch_enemy_intercepts_the_ship` | test_sim.py | Phase 6, C6: a KKV launched by an enemy ship at the ownship ("ship") ejects from its 10 m point, flies its pitch-over, burn and guidance, and hits NISO's centre of gravity (miss below 1 m), its DACS within budget. |
+| `test_kkv_launch_live_edit_resumes_as_a_full_run` | test_sim.py | Phase 6, C6: an edit of the launches while the run goes on (a launch added later, a target changed) takes the run up from the last checkpoint before the change (sim/live.resume) and gives the same truth as a full run of the edited scenario. |
+| `test_kkv_launch_attitude_in_truth` | test_sim.py | Phase 6, D1 (Q1): the attitude of a launched KKV (kkv_m) is recorded in Truth (att_ids, att_q) from its launch; the geometry's nose (G5) is its body Z, no longer its velocity relative to the ship; a checkpoint taken up gives the same ... |
+| `test_kkv_launch_in_the_editor_preview` | test_sim.py | Phase 6, E1 follow-up (user, 6 December 2026, option a): the editor's preview flies the launched KKVs (pitch-over, motor, DACS, guidance at fine steps up to their burn-out): a NISO salvo and an enemy KKV hit as in the real computation ... |
+| `test_standalone_kkv_attitude_thrust` | test_sim.py | Phase 6, D1 (Q2-Q4): a standalone KKV without waypoints flies the attitude type thrust: it starts with its nose on its velocity relative to the ship; under a burn its nose turns onto the burn's direction (KKV agility, rate never above ... |
+| `test_kkv_waypoints_use_the_kkv_agility` | test_sim.py | Phase 6, D1 (Q5): a KKV flying waypoints is bounded by the KKV agility (sim.kkv_launch.slew_rate_dps, slew_accel_dps2: 360 deg/s, 360 deg/s2), a SHIP by the ownship's repointing.*: a 180 deg turn asked at 300 deg/s is valid for a KKV only, ... |
 
 ## B. Reference missions
 

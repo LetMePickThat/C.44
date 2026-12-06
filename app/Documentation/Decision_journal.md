@@ -2767,6 +2767,6 @@ end 6.03 s against 6.00 s, DACS 144 against 155 m/s; a 16-KKV salvo previews in 
 ballistic). Approximation kept: after the burn-out the DACS is held over the guided rows' preview steps.
 
 **State**: steps A1 to C6, D1 (Q1 to Q5), E1 and the launched KKVs in the preview coded and tested (`test_sim.py`
-88 passed); next N3 with the user's OK;
+88 passed); N3 PASSED in 70.0 min (6 December 2026), the 10 reference cases unchanged (0 value differs);
 no N3 run yet (to be run with the user's OK after C-D; the reference cases with KKVs will change). The RCS
 truth tables (export and reading in Truth) can be taken up on their own.

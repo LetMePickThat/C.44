@@ -3,10 +3,10 @@
 This document is **generated** by `tools/gen_param_trace.py` at the end of every full test pass N3; do not edit it by hand. For every parameter of the model and of the scenario simulator it gives the value, unit, status, date and source written in `radar_system.toml`, the modules and functions of the code that read it (recorded while the N3 computes the test missions and runs the test suite), the section of the reference `Documentation/design/radar_design.tex` that describes it, and the history of its changes of value and of status taken from git. The settings of the tool (`[tool.*]`) are listed in an annex with their value and unit only.
 
 - Model version: **V6.53.2**
-- Stamp of the values: `8e5c66190a603c29`
-- Stamp of the statuses: `3261240b47117a1a`
-- Generated on 2026-12-06, at commit `61b0597`
-- Entries: 501 of the model and the simulator (V: 498, D: 3, ?: 0), 326 settings of the tool
+- Stamp of the values: `71f8731fe3cf2eac`
+- Stamp of the statuses: `d52346550f0add84`
+- Generated on 2026-12-06, at commit `d054320`
+- Entries: 525 of the model and the simulator (V: 522, D: 3, ?: 0), 326 settings of the tool
 - Readers recorded in: case_mission_environment, case_mission_example, case_mission_example_csv, case_mission_frames, case_mission_redundancy_demo, case_mission_sky_demo, case_mission_synthetic_mix, case_mission_target_library, case_mission_veille500, case_model, cost_table, self_test, suite
 - Parameters read only when a module is loaded (a module constant): 185. For those, the reader given is the module, not the function in which the value acts.
 - Parameters with no reader recorded: 0
@@ -64,6 +64,7 @@ The column "Read by" writes `module`: function, and "(module load)" marks a read
 - [`[ship.materials.hull]`](#shipmaterialshull) (2)
 - [`[ship.materials.radiator]`](#shipmaterialsradiator) (2)
 - [`[sim]`](#sim) (21)
+- [`[sim.kkv_launch]`](#simkkv_launch) (24)
 - [`[sim.bodies]`](#simbodies) (2)
 - [`[sim.planets]`](#simplanets) (8)
 - [`[sim.moons]`](#simmoons) (41)
@@ -116,7 +117,7 @@ Changes of value and of status:
 | Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
 | `beam_spacing_hpbw` | 1.4 | HPBW | V | 2026-10-21 | `core/radar_model.py`: (module load) | Detection criterion; Search optimiser | hexagonal TX beam lattice of the search, in TX beamwidths: optimum of the step-2.3 criterion (Pd AVERAGED over the cell, real pattern): 1.4 at Pd 0.9 per look, 1.6 at 0.5, flat within 0.1 dB from 1.3 to 1.6; was 1.04 (worst-point optimum, V6.0.10). Corner of a cell -7.9 dB, so the lattice must be shifted every frame (grid_dithering). Per-sector tuning at 3.1 |
-| `beam_spacing_options_hpbw` | [1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2.0] | HPBW | V | 2026-10-23 | `core/cost_estimate.py`: _live_allocation<br>`core/radar_model.py`: (module load) | Detection criterion; Search optimiser | spacings the search optimiser tries for every sector, at every centre frequency, the cheapest kept (step 3.1, P5 E7 a: exact search; range 1.3-2.0 on a 0.1 step, user: the cumulative criterion lowers the Pd asked of a look, so the optimum often reached 1.6, the top of the step-2.3 range); beam_spacing_hpbw stays the value of the functions without a sector (fast estimate, model checks) |
+| `beam_spacing_options_hpbw` | [1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2.0] | HPBW | V | 2026-10-23 | `core/cost_estimate.py`: _live_allocation<br>`core/cost_profile.py`: compute<br>`core/radar_model.py`: (module load) | Detection criterion; Search optimiser | spacings the search optimiser tries for every sector, at every centre frequency, the cheapest kept (step 3.1, P5 E7 a: exact search; range 1.3-2.0 on a 0.1 step, user: the cumulative criterion lowers the Pd asked of a look, so the optimum often reached 1.6, the top of the step-2.3 range); beam_spacing_hpbw stays the value of the functions without a sector (fast estimate, model checks) |
 | `grid_dithering` | vrai |  | V | 2026-10-21 | `core/radar_model.py`: (module load) | Detection criterion; Search optimiser | the scheduler shifts the search lattice every frame (random or 3-4 offset sequence, step 2.3 option a): a radially closing target does not stay at the same place of its cell, so its position is drawn anew at each revisit (only 'true' is implemented; scheduler rule for 4.3) |
 | `rx_beam_spacing_hpbw` | 0.5 | HPBW_RX | V | 2026-10-20 | `core/radar_model.py`: (module load) | Detection criterion; Search optimiser | lattice of the digital RX beams formed in each TX position, in RX beamwidths (step 1.1, option C): residual RX grid loss 1.672 x 0.5^2 = 0.42 dB, ~3.4 RX beams per TX position at -25 dB (count -> compute load, 4.4); optimiser may tune it at 3.1 / 5.2 |
 | `enable_grid_loss` | vrai |  | V | 2026-10-20 | `core/radar_model.py`: (module load) | Detection criterion; Search optimiser | mean TX grid loss over the cell (V6.0.1); mean vs worst point revisited at 2.3 |
@@ -979,7 +980,7 @@ No change of value or of status since the entries were added.
 | Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
 | `step_s` | 0.1 | s | V | 2026-10-28 | `sim/scenario.py`: normalise | The tool and its place in the project (scenario simulator) | B2: fixed truth step of the propagation (user, 28 Oct 2026) |
-| `pn_n` | 4 | - | V | 2026-10-28 | `gui/scenario_tab.py`: (module load)<br>`sim/scenario.py`: normalise | The tool and its place in the project (scenario simulator) | C5: navigation constant of the KKV terminal guidance (proportional navigation, user, 28 Oct 2026) |
+| `pn_n` | 4 | - | V | 2026-10-28 | `gui/scenario_tab.py`: (module load)<br>`sim/propagate.py`: __init__<br>`sim/scenario.py`: normalise | The tool and its place in the project (scenario simulator) | C5: navigation constant of the KKV terminal guidance (proportional navigation, user, 28 Oct 2026) |
 | `ship_manoeuvre_class` | "SHIP" | - | V | 2026-10-29 | `sim/propagate.py`: (module load) | The tool and its place in the project (scenario simulator) | OWNSHIP's manoeuvres (pn, singer): the maximum acceleration of this target class (1 g for SHIP) (user, 29 Oct 2026) |
 | `ship_maneuver_tau_s` | 20 | s | V | 2026-10-29 | `sim/propagate.py`: (module load) | The tool and its place in the project (scenario simulator) | OWNSHIP's Singer manoeuvre time constant (user, 29 Oct 2026; the class SHIP has 60 s) |
 | `new_body_orbit_radii` | 1.5 | - | V | 2026-10-30 | `sim/scenario.py`: equatorial_orbit | The tool and its place in the project (scenario simulator) | OWNSHIP's circular equatorial orbit when the scenario's central body changes: semi-major axis in equatorial radii of the body (user, 30 Oct 2026) |
@@ -1017,6 +1018,37 @@ Changes of value and of status:
 - 2026-11-20 (`497de02`) `tai_utc_s`: status D → V
 - 2026-11-20 (`497de02`) `third_body`: status D → V
 - 2026-11-20 (`497de02`) `use_numba`: status D → V
+
+## `[sim.kkv_launch]`
+
+| Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
+|---|---|---|---|---|---|---|---|
+| `eject_speed_mps` | 75 | m/s | V | 2026-12-06 | `sim/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | ejection speed out of the cell along its normal, relative to the ship (NISO and enemy ships, C4-C5) (user, 6 Dec 2026) |
+| `ignition_dist_m` | 10 | m | V | 2026-12-06 | `sim/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | main motor ignition when the KKV is this far from the ship (user, 6 Dec 2026) |
+| `motor_accel_mps2` | 245.166 | m/s2 | V | 2026-12-06 | `sim/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | solid main motor, single burn, constant axial acceleration along the nose (+Z body), 25 g; masses not modelled (user, 6 Dec 2026) |
+| `motor_dv_mps` | 3000 | m/s | V | 2026-12-06 | `sim/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | delta-v of the main motor (burn time 3000 / 245.17 = 12.2 s) (user, 6 Dec 2026) |
+| `dacs_accel_mps2` | 735.499 | m/s2 | V | 2026-12-06 | `sim/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | divert and attitude control system, lateral acceleration normal to the body axis, 75 g (largest resultant with the motor sqrt(25^2 + 75^2) = 79.06 g, C1) (user, 6 Dec 2026) |
+| `dacs_dv_mps` | 1000 | m/s | V | 2026-12-06 | `sim/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | delta-v budget of the DACS, separate from the motor; every lateral acceleration delivered spends it, gravity losses not counted (C6); empty: no more divert (user, 6 Dec 2026) |
+| `dacs_reserve_mps` | 700 | m/s | V | 2026-12-06 | `sim/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | part of the DACS budget kept for after the motor's burn-out: during the burn the DACS spends at most dacs_dv_mps - this (C6, option a) (user, 6 Dec 2026) |
+| `slew_rate_dps` | 360 | deg/s | V | 2026-12-06 | `sim/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | KKV agility, every axis (pitch-over and attitude type thrust) (user, 6 Dec 2026) |
+| `slew_accel_dps2` | 360 | deg/s2 | V | 2026-12-06 | `sim/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | KKV angular acceleration, every axis (user, 6 Dec 2026) |
+| `niso_deck_y_m` | 7.1 | m | V | 2026-12-06 | `sim/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | NISO launch blocks: flat deck at ship y = +this (back, block +Y) and -this (belly, block -Y), cells normal to the deck; measured on LP_NISO.obj, ship frame (user, 6 Dec 2026) |
+| `niso_deck_x_min_m` | -4 | m | V | 2026-12-06 | `sim/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | NISO deck width, ship x, lower bound (user, 6 Dec 2026) |
+| `niso_deck_x_max_m` | 4 | m | V | 2026-12-06 | `sim/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | NISO deck width, ship x, upper bound (user, 6 Dec 2026) |
+| `niso_deck_z_min_m` | -106.7 | m | V | 2026-12-06 | `sim/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | NISO deck length, ship z, aft bound (user, 6 Dec 2026) |
+| `niso_deck_z_max_m` | -89.3 | m | V | 2026-12-06 | `sim/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | NISO deck length, ship z, fore bound (the sets are filled from here, fore to aft) (user, 6 Dec 2026) |
+| `niso_set_pitch_m` | 2.2 | m | V | 2026-12-06 | `sim/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | pitch of the sets along z (user, 6 Dec 2026) |
+| `niso_cell_pitch_m` | 0.9 | m | V | 2026-12-06 | `sim/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | pitch of the cells, x and z (user, 6 Dec 2026) |
+| `niso_sets_across` | 2 | - | V | 2026-12-06 | `sim/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | sets across the deck (x) per block; the gap between them follows from the deck width (user, 6 Dec 2026) |
+| `niso_sets_along` | 8 | - | V | 2026-12-06 | `sim/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | sets along the deck (z) per block; 16 sets, 128 cells per block, 256 on the ship (user, 6 Dec 2026) |
+| `niso_cells_across` | 4 | - | V | 2026-12-06 | `sim/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | cells across (x) per set (user, 6 Dec 2026) |
+| `niso_cells_along` | 2 | - | V | 2026-12-06 | `sim/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | cells along (z) per set (user, 6 Dec 2026) |
+| `set_interval_s` | 0.5 | s | V | 2026-12-06 | `sim/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | one shot every this per set; the sets of a block fire in parallel (NISO and enemy ships) (user, 6 Dec 2026) |
+| `enemy_launch_radius_m` | 10 | m | V | 2026-12-06 | `sim/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | enemy ship: single launch point this far from the hull axis, at mid-length, on the side facing the target (game value) (user, 6 Dec 2026) |
+| `thrust_min_mps2` | 0.1 | m/s2 | V | 2026-12-06 | `sim/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | attitude type thrust of the standalone KKVs (step D1, Q4): below this commanded acceleration (PN, burn, Singer) the KKV is off thrust, its seeker on its target (none: attitude held) (user, 6 Dec 2026) |
+| `turn_step_s` | 0.01 | s | V | 2026-12-06 | `sim/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | truth sub-step while a launched KKV under thrust is still turning (pitch-over): the nose may turn 36 deg in a 0.1 s step (user, 6 Dec 2026) |
+
+No change of value or of status since the entries were added.
 
 ## `[sim.bodies]`
 
