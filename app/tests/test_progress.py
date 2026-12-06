@@ -83,7 +83,7 @@ def test_progress_events_of_the_exact_calculation(tmp_path, monkeypatch):
         return {k: v for k, v in x.items() if not str(k).startswith("_")} if isinstance(x, dict) else x
     assert json.dumps(clean(got), sort_keys=True, default=str) == json.dumps(clean(ref), sort_keys=True, default=str)
     ev = [ln.split("\t") for ln in open(fp, encoding="utf-8").read().splitlines() if "\t" in ln]
-    kinds = [(e[1], e[2].split("|")[0]) for e in ev]
+    kinds = [(e[1], e[2].split("|")[0]) for e in ev if e[1] != "options"]   # (P8: the options line first)
     assert kinds[0] == ("expect", "sector") and ("begin", "sector") in kinds and ("end", "sector") in kinds
     phases = [e[3] for e in ev if e[1] == "phase"]
     assert "frequencies" in phases and phases[-1] == "plan"
@@ -187,7 +187,7 @@ def test_resume_after_an_interruption(tmp_path):
     from testbench import differences
     a = dict(md.new_sector([]), id="S01", eps_min_deg=-30.0, eps_max_deg=30.0, phi_min_deg=0.0, phi_max_deg=90.0,
              range_km=500.0)
-    b = dict(md.new_sector([a]), id="S02", eps_min_deg=-20.0, eps_max_deg=40.0, phi_min_deg=60.0, phi_max_deg=150.0,
+    b = dict(md.new_sector(["S01"]), id="S02", eps_min_deg=-20.0, eps_max_deg=40.0, phi_min_deg=60.0, phi_max_deg=150.0,
              range_km=400.0)
     mission = {"global": md.empty_mission()["global"], "sectors": [a, b]}
     ref = _plain(mo.run(mission, workers=1))
@@ -222,11 +222,14 @@ def test_resume_after_an_interruption(tmp_path):
     with pytest.raises(ckp.Interrupted):                  # another mission: the parts of the first not used
         mo.run(mission, workers=1, checkpoint_dir=folder, _stop_after=2)
     other = dict(mission, sectors=[dict(a, range_km=450.0), b])
-    seen = {}
     real = ckp.start
-    ckp.start = lambda *x, **y: seen.setdefault("ck", real(*x, **y))
-    try:
-        mo.run(other, workers=1, checkpoint_dir=folder)
-    finally:
-        ckp.start = real
-    assert seen["ck"].hits == 0
+    hits = []
+    for f in (folder, str(tmp_path / "fresh.checkpoints")):   # (its own repeats only: as in a fresh folder)
+        seen = {}
+        ckp.start = lambda *x, **y: seen.setdefault("ck", real(*x, **y))
+        try:
+            mo.run(other, workers=1, checkpoint_dir=f)
+        finally:
+            ckp.start = real
+        hits.append(seen["ck"].hits)
+    assert hits[0] == hits[1], hits
