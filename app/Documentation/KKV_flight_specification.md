@@ -397,7 +397,7 @@ before has none (no jitter).
 | Step | Content | Files | State |
 |---|---|---|---|
 | J1 | documentation and parameters `[sim.kkv_pointing]` | this section, `radar_system.toml` | **done** 6 Dec 2026 |
-| J2 | module `sim/kkv_pointing.py`: load and checks, the terms of a KKV, the jitter rotation (quaternions) at any instants, vectorised; test of its statistics | `sim/kkv_pointing.py`, test `test_kkv_pointing_jitter_law` | coded 6 Dec 2026 (test to run) |
-| J3 | Truth `att_jit` built by the propagation; `Truth.attitude` and the geometry (`_recorded_quats`) apply it; journal save / load (absent: none) | `sim/propagate.py` (`Truth.att_jit`, `_jit_terms`, `LiveSim._att_jit`), `sim/geometry.py` (`_recorded_quats`), `sim/engine.py` (`_TRUTH_ARRAYS`) | coded 6 Dec 2026 (tests to run) |
-| J4 | tests: a KKV aiming at OWNSHIP sees its RCS vary, el / az within a few sigma of the perfect aim, the same at every run, preview = full geometry, jitter = false gives the perfect aim | `tests/test_sim.py` (`test_kkv_pointing_jitter_in_geometry`; `test_geometry_reads_the_rcs_files` without jitter) | coded 6 Dec 2026 (tests to run) |
+| J2 | module `sim/kkv_pointing.py`: load and checks, the terms of a KKV, the jitter rotation (quaternions) at any instants, vectorised; test of its statistics | `sim/kkv_pointing.py`, test `test_kkv_pointing_jitter_law` | **done** 6 Dec 2026 (test passed) |
+| J3 | Truth `att_jit` built by the propagation; `Truth.attitude` and the geometry (`_recorded_quats`) apply it; journal save / load (absent: none) | `sim/propagate.py` (`Truth.att_jit`, `_jit_terms`, `LiveSim._att_jit`), `sim/geometry.py` (`_recorded_quats`), `sim/engine.py` (`_TRUTH_ARRAYS`) | **done** 6 Dec 2026 (tests passed) |
+| J4 | tests: a KKV aiming at OWNSHIP sees its RCS vary, el / az within a few sigma of the perfect aim, the same at every run, preview = full geometry, jitter = false gives the perfect aim | `tests/test_sim.py` (`test_kkv_pointing_jitter_in_geometry`; `test_geometry_reads_the_rcs_files` without jitter) | **done** 6 Dec 2026 (tests passed) |
 | J5 | whole `test_sim.py` with the user's OK; the user tries it in the app | | to do |
