@@ -67,6 +67,7 @@ from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 
+from . import checkpoint as ckp                    # resume of an interrupted exact calculation (P7)
 from . import progress as pgr                      # progress of the exact calculation (events only)
 from . import detection
 from . import environment as env
@@ -2248,13 +2249,28 @@ def release_memory() -> None:
     tracking._SPACES.clear()
 
 
+def _sector_key(sec: dict, eps_min: float, eps_max: float, p_avg_max: float, sky) -> str:
+    """The checkpoint key of a sector's plan (P7): everything the plan depends on (the parameters and the model are
+    in the validity of the checkpoints)."""
+    return "sector:" + ckp.content_key([sec, eps_min, eps_max, p_avg_max, sky])
+
+
 def _run_sequential(sectors, eps_min, eps_max, p_avg_max, progress_cb, cancel_cb, sky=None,
                     progs=None) -> Tuple[List[dict], bool]:
     results = []
     for i, sec in enumerate(sectors):
         if cancel_cb is not None and cancel_cb():
             return results, True
-        results.append(_optimise_task(sec, eps_min, eps_max, p_avg_max, sky, None if progs is None else progs[i]))
+        prog = None if progs is None else progs[i]
+        ck = _sector_key(sec, eps_min, eps_max, p_avg_max, sky)        # P7: a sector done by a former run
+        hit, r = ckp.cached(ck)
+        if not hit:
+            r = _optimise_task(sec, eps_min, eps_max, p_avg_max, sky, prog)
+            ckp.save_cached(ck, r)
+        elif prog is not None:
+            pgr.begin(prog[1], prog[2] + " (resumed)")
+            pgr.end(prog[1])
+        results.append(r)
         if progress_cb is not None:
             progress_cb(i + 1, len(sectors), sec["id"])
     return results, False
@@ -2269,9 +2285,22 @@ def _run_parallel(sectors, eps_min, eps_max, p_avg_max, progress_cb, cancel_cb, 
     out: List[Optional[dict]] = [None] * len(sectors)
     try:
         ex = _executor()
-        index = {ex.submit(_optimise_task, sec, eps_min, eps_max, p_avg_max, sky, None if progs is None else progs[i]): i
-                 for i, sec in enumerate(sectors)}
-        pending, n_done = set(index), 0
+        keys = [_sector_key(sec, eps_min, eps_max, p_avg_max, sky) for sec in sectors]
+        index, n_done = {}, 0
+        for i, sec in enumerate(sectors):
+            hit, r = ckp.cached(keys[i])                  # P7: a sector done by a former run
+            if hit:
+                out[i] = r
+                n_done += 1
+                if progs is not None:
+                    pgr.begin(progs[i][1], progs[i][2] + " (resumed)")
+                    pgr.end(progs[i][1])
+                if progress_cb is not None:
+                    progress_cb(n_done, len(sectors), sec["id"])
+                continue
+            index[ex.submit(_optimise_task, sec, eps_min, eps_max, p_avg_max, sky,
+                            None if progs is None else progs[i])] = i
+        pending = set(index)
         while pending:
             if cancel_cb is not None and cancel_cb():
                 for fut in pending:
@@ -2282,6 +2311,7 @@ def _run_parallel(sectors, eps_min, eps_max, p_avg_max, progress_cb, cancel_cb, 
             for fut in done:
                 i = index[fut]
                 out[i] = fut.result()
+                ckp.save_cached(keys[i], out[i])
                 n_done += 1
                 if progress_cb is not None:
                     progress_cb(n_done, len(sectors), sectors[i]["id"])
@@ -2326,6 +2356,12 @@ def _assemble(mission: dict, sectors: List[dict], results: List[dict], cancelled
     kept: allocation.moved_results), once more on the moved face totals, so that the tracking, compute, scheduler and
     heat budgets see the split the rule serves; the moves under power_allocation["moves"]."""
     pgr.check_cancel()                              # (P5: a stop asked is seen within one assembly)
+    if cancelled:                                   # (P7: a part of a cancelled run is never written)
+        return _assemble_moved(mission, sectors, results, cancelled, *args)
+    return ckp.part("assemble", lambda: _assemble_moved(mission, sectors, results, cancelled, *args))
+
+
+def _assemble_moved(mission: dict, sectors: List[dict], results: List[dict], cancelled: bool, *args) -> dict:
     out = _assemble_once(mission, sectors, results, cancelled, *args)
     from . import allocation
     moved, moves = allocation.moved_results(out)
@@ -2680,29 +2716,47 @@ def _confirm(mission: dict, sectors: List[dict], results: List[dict], out: dict,
 def run(mission: dict, progress_cb=None, cancel_cb=None, workers: Optional[int] = None, keep_plans: bool = False,
         stage_cb=None, _reuse: Optional[Dict[str, dict]] = None,
         _relieved: Optional[Dict[str, dict]] = None, progress_file: Optional[str] = None,
-        diagnostics: bool = True) -> dict:
-    """The exact calculation (_run_top). cancel_cb is also polled inside the mission-level passes (P5, user
+        diagnostics: bool = True, checkpoint_dir: Optional[str] = None, _stop_after: Optional[int] = None) -> dict:
+    """The exact calculation (_run_top). checkpoint_dir (P7, user 7 December 2026, core/checkpoint.py): every part
+    of the work written there as soon as it is done (each sector's plan, each assembly, the relief, the
+    redundancies); a new run of the same calculation (same mission, parameters, model and options) resumes after
+    the last part done, with the same result; the folder removed once the calculation has ended (not cancelled);
+    None: no checkpoints. _stop_after (tests): an interruption after that many parts written.
+    cancel_cb is also polled inside the mission-level passes (P5, user
     7 December 2026: core/progress.check_cancel in every assembly and every long loop): a stop asked there ends the
     calculation within one assembly, with {"cancelled": True, "sectors": []} (the sectors' own cancel, between
     sectors, still gives the partial result)."""
     prev = pgr.get_cancel()
     if cancel_cb is not None:
         pgr.set_cancel(cancel_cb)
+    own_ck = checkpoint_dir is not None and ckp.active() is None     # (a nested run uses the outer one's)
+    resumed = 0
+    if own_ck:
+        validity = ckp.fingerprint(mission, {"diagnostics": diagnostics, "keep_plans": keep_plans,
+                                             "reuse": sorted(_reuse or {}), "relieved": sorted(_relieved or {})})
+        resumed = ckp.saved_parts(checkpoint_dir, validity)
+        ckp.start(checkpoint_dir, validity, _stop_after)
     try:
-        return _run_top(mission, progress_cb, cancel_cb, workers, keep_plans, stage_cb, _reuse, _relieved,
-                        progress_file, diagnostics)
+        out = _run_top(mission, progress_cb, cancel_cb, workers, keep_plans, stage_cb, _reuse, _relieved,
+                       progress_file, diagnostics, resumed)
+        if own_ck and not out.get("cancelled"):
+            ckp.stop()
+            ckp.clear(checkpoint_dir)               # (P7: the calculation ended, its parts no longer needed)
+        return out
     except pgr.Cancelled:
         if prev is not None:                      # (a nested run: the outer one answers)
             raise
         return {"cancelled": True, "sectors": [], "warnings": ["cancelled during a mission-level pass"]}
     finally:
         pgr.set_cancel(prev)
+        if own_ck:
+            ckp.stop()
 
 
 def _run_top(mission: dict, progress_cb=None, cancel_cb=None, workers: Optional[int] = None, keep_plans: bool = False,
              stage_cb=None, _reuse: Optional[Dict[str, dict]] = None,
              _relieved: Optional[Dict[str, dict]] = None, progress_file: Optional[str] = None,
-             diagnostics: bool = True) -> dict:
+             diagnostics: bool = True, resumed: int = 0) -> dict:
     """The exact calculation (_run). progress_file (Documentation/Exact_calculation_progress_specification.md):
     the progress events written there (core/progress.py: the sectors and their frequency batches and plan, each
     mission-level pass), the measured durations kept at the end for the next calculation; None: no events, the
@@ -2717,7 +2771,8 @@ def _run_top(mission: dict, progress_cb=None, cancel_cb=None, workers: Optional[
     pgr.set(progress_file)
     mkey = pgr.part_key("mission", mission.get("sectors"))
     g0 = mission.get("global", {}) or {}                # P8: the options that change the duration, first
-    pgr.options(f"Options: saturation table {'ON (long)' if g0.get('compute_saturation') and diagnostics else 'OFF'}")
+    pgr.options(f"Options: saturation table {'ON (long)' if g0.get('compute_saturation') and diagnostics else 'OFF'}"
+                + (f"  ·  resumed: {resumed} parts done by the interrupted run" if resumed else ""))
     for key, label in pgr.stages(mkey):              # the passes of the last calculation of this mission
         pgr.expect(key, label)
     state = {"key": None, "relief": False, "rerun": False}
@@ -2743,7 +2798,7 @@ def _run_top(mission: dict, progress_cb=None, cancel_cb=None, workers: Optional[
                    diagnostics=diagnostics)
         if state["key"]:
             pgr.end(state["key"])
-        if not out.get("cancelled"):
+        if not out.get("cancelled") and not resumed:      # (a resumed run's durations are not the work's)
             tracker.finish(mission_key=mkey)
     finally:
         pgr.set(None)
@@ -2902,7 +2957,7 @@ def _run(mission: dict, progress_cb=None, cancel_cb=None, workers: Optional[int]
         served = {s["id"]: (float(vols.get(s["id"], {}).get("rho", 1.0)),
                             float(vols.get(s["id"], {}).get("rr_tenable_s", s["rr_target_s"]))) for s in sectors}
         try:
-            rl = redundancy.relief(sectors, sph, eps_min, eps_max, sky, g, served, plans)
+            rl = ckp.part("relief", lambda: redundancy.relief(sectors, sph, eps_min, eps_max, sky, g, served, plans))
         except Exception:  # noqa: BLE001 -- a relief the model refuses: the run as it is
             rl = {}
         if rl:
@@ -2957,7 +3012,8 @@ def _run(mission: dict, progress_cb=None, cancel_cb=None, workers: Optional[int]
         if stage_cb is not None:
             stage_cb("Redundancy: which volumes already meet the need of others (with the plans kept)")
         plans = {r["id"]: r["_plan"] for r in out["sectors"] if r.get("_plan")}
-        out["redundancy"] = redundancy.in_plan(mission, plans, _sphere(eps_min, eps_max), out, _relieved)
+        out["redundancy"] = ckp.part("redundancy", lambda: redundancy.in_plan(mission, plans, _sphere(eps_min, eps_max),
+                                                                            out, _relieved))
         if stage_cb is not None:
             stage_cb("Verdict: the constraints table")
     from . import validation                 # step 5.3 (P1): the verdict, one table of constraints

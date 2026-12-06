@@ -1,2 +1,6 @@
 __pycache__/
 *.pyc
+
+# exact calculation: progress files and checkpoints (core/progress.py, core/checkpoint.py)
+*.progress.txt
+*.checkpoints/

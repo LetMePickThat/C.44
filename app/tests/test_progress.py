@@ -159,3 +159,74 @@ def test_cancel_inside_the_mission_level_passes():
     assert pg.get_cancel() is None
     again = mo.run(mission, workers=1)
     assert not again.get("cancelled") and again["sectors"]
+
+
+def _plain(x):
+    """The result as plain values (arrays as lists), for a comparison."""
+    import numpy as np
+    if isinstance(x, dict):
+        return {str(k): _plain(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [_plain(v) for v in x]
+    if isinstance(x, np.ndarray):
+        return _plain(x.tolist())
+    if isinstance(x, np.generic):
+        return x.item()
+    return x
+
+
+def test_resume_after_an_interruption(tmp_path):
+    """P7 (user, 7 December 2026): every part of the exact calculation written as soon as it is done; a run
+    interrupted after k parts, then run again, resumes after the last part done (parts read back, fewer written)
+    and gives the result of an uninterrupted run; the checkpoints removed at the end; another mission (or other
+    parameters, model, options) does not use them."""
+    from core import checkpoint as ckp
+    from core import mission as md
+    from core import optimizer as mo
+    import os
+    from testbench import differences
+    a = dict(md.new_sector([]), id="S01", eps_min_deg=-30.0, eps_max_deg=30.0, phi_min_deg=0.0, phi_max_deg=90.0,
+             range_km=500.0)
+    b = dict(md.new_sector([a]), id="S02", eps_min_deg=-20.0, eps_max_deg=40.0, phi_min_deg=60.0, phi_max_deg=150.0,
+             range_km=400.0)
+    mission = {"global": md.empty_mission()["global"], "sectors": [a, b]}
+    ref = _plain(mo.run(mission, workers=1))
+    folder = str(tmp_path / "m.checkpoints")
+    full = {}
+
+    def counted(**kw):
+        seen = {}
+        real = ckp.start
+
+        def spy(*args, **kws):
+            seen["ck"] = real(*args, **kws)
+            return seen["ck"]
+        ckp.start = spy
+        try:
+            return mo.run(mission, workers=1, checkpoint_dir=folder, **kw), seen["ck"]
+        finally:
+            ckp.start = real
+    out, ck = counted()                                  # (an uninterrupted run with checkpoints: the parts it has)
+    assert not differences(ref, _plain(out)) and not os.path.exists(folder)
+    full["parts"], full["hits"] = ck.saved, ck.hits      # (hits: a sector asked twice with the same content)
+    assert full["parts"] >= 5, full                       # (2 sectors and the assemblies at least)
+    for k in (1, full["parts"] // 2, full["parts"] - 1):  # interrupted after the first, the middle and the last part
+        with pytest.raises(ckp.Interrupted):
+            mo.run(mission, workers=1, checkpoint_dir=folder, _stop_after=k)
+        assert os.path.isdir(folder)
+        out, ck = counted()
+        assert ck.hits == full["hits"] + k and ck.saved == full["parts"] - k, (k, ck.hits, ck.saved, full)
+        diff = differences(ref, _plain(out))
+        assert not diff, (k, diff[:5])
+        assert not os.path.exists(folder)                 # (removed once the calculation ended)
+    with pytest.raises(ckp.Interrupted):                  # another mission: the parts of the first not used
+        mo.run(mission, workers=1, checkpoint_dir=folder, _stop_after=2)
+    other = dict(mission, sectors=[dict(a, range_km=450.0), b])
+    seen = {}
+    real = ckp.start
+    ckp.start = lambda *x, **y: seen.setdefault("ck", real(*x, **y))
+    try:
+        mo.run(other, workers=1, checkpoint_dir=folder)
+    finally:
+        ckp.start = real
+    assert seen["ck"].hits == 0

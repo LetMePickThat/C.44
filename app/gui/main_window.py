@@ -40,9 +40,11 @@ class OptimizeWorker(QThread):
     finished_ok = pyqtSignal(dict)           # full run() result
     failed = pyqtSignal(str)                 # error message
 
-    def __init__(self, mission: dict, parent=None, progress_file: Optional[str] = None):
+    def __init__(self, mission: dict, parent=None, progress_file: Optional[str] = None,
+                 checkpoint_dir: Optional[str] = None):
         super().__init__(parent)
         self.mission = mission
+        self.checkpoint_dir = checkpoint_dir        # (P7: the parts done, for a resume after an interruption)
         self.progress_file = progress_file          # (the progress of the exact calculation, core/progress.py)
         self._cancelled = False
 
@@ -52,7 +54,8 @@ class OptimizeWorker(QThread):
     def run(self) -> None:
         try:
             result = mo.run(self.mission, progress_cb=self._on_progress, cancel_cb=lambda: self._cancelled,
-                            stage_cb=lambda text: self.progress.emit(-1, -1, text), progress_file=self.progress_file)
+                            stage_cb=lambda text: self.progress.emit(-1, -1, text), progress_file=self.progress_file,
+                            checkpoint_dir=self.checkpoint_dir)
         except Exception as exc:  # noqa: BLE001 -- surface any model error to the UI instead of crashing
             self.failed.emit(f"calculation failed: {exc}")
             return
@@ -282,7 +285,9 @@ class MainWindow(QMainWindow):
         self._progress_timer = QTimer(self)
         self._progress_timer.timeout.connect(self._show_progress)
         self._progress_timer.start(1000)
-        self._worker = OptimizeWorker(mission, self, progress_file=pfile)
+        # P7 (user, 7 December 2026): each part of the work saved as soon as it is done, next to the mission; a new
+        # calculation of the same mission after a cancel, a crash or a closed tool resumes after the last part done
+        self._worker = OptimizeWorker(mission, self, progress_file=pfile, checkpoint_dir=f"{stem}.checkpoints")
         self._worker.finished.connect(self._progress_timer.stop)
         self._worker.finished.connect(self._resume_estimate)    # (done, failed or cancelled; the window's thread)
         self._worker.progress.connect(self._on_worker_progress)
