@@ -27,6 +27,20 @@ the bar moved by the completion of parts of the work.
 Rules taken from the SER calculator: the bar never goes backwards; inside the part running it moves at the measured
 rate, never past the end of the current sub-step; a part that ends sets the bar to its end.
 
+### 2.1 After the run of 6-7 December 2026 (the user)
+
+A run of KKV test computed the saturation table while the user had not ticked its case (cause not reproduced: only
+the case writes the key, and the files and a fresh RMP have it off), Cancel did nothing and the modal dialog blocked
+the menus; 5 hours of computation were lost in the day. Decisions:
+
+| # | Decision |
+|---|---|
+| P5 | **Cancel works**: the dialog no longer comes back after Cancel ("Cancelling..."); the calculation checks the cancel in every assembly and every iteration of the long passes, so that it stops within one assembly |
+| P6 | **Non-modal dialog**: RMP stays usable during the calculation (the mission computed is a frozen copy); a second calculation and closing the window are refused while it runs |
+| P7 | **Resume after an interruption**: every part of the work is saved to disk as soon as it is done (each sector, each mission-level pass, each pass of the global optimisation, the relief's run with its own parts); a new run of the same mission resumes after the last part done; the result of a resumed run equals the one of an uninterrupted run (test). Stored **next to the mission** (`<mission>.checkpoints/`, the tool's folder for a mission not saved, excluded from git); valid only for the **same mission signature, parameter fingerprint and model version** (else the run starts again from the beginning); **deleted** once the calculation has ended and is kept |
+| P8 | **The options of the calculation shown from its start** (in the dialog and the progress file: saturation table ON / OFF, diagnostics), so that a wrong option is seen in the first second |
+| P9 | The bar **set on the measured durations** (a pass never measured for a mission: the median of the same pass measured on the others; a mission never computed expects the passes of the last calculation) and **counters inside the passes** (the sections of each assembly, the volumes re-planned, the iterations of the reallocation, the pairs of the relief and redundancy) |
+
 ## 3. Design (to be validated with the tracker)
 
 - `core/progress.py` (new, no interface): the events written as short lines to the progress file by whichever process
@@ -47,3 +61,9 @@ rate, never past the end of the current sub-step; a part that ends sets the bar 
 | c | `core/optimizer.py`: `run(..., progress_file=)` wraps `_run` (no file: unchanged); the sectors expected (size = cells x range / 1000 km for a first estimate) and their part in the worker, frequency batches (`frequencies`, `fine frequencies`, `beam spacings`) and `plan`; each mission-level pass a part (its stage text up to the colon), the passes of the last calculation of the same mission expected; durations kept at the end; test `test_progress_events_of_the_exact_calculation` | **done** 6 Dec 2026 (test passed) |
 | d | `gui/main_window.py`: the dialog 0-1000 driven every second (and at each sector or stage signal) by the Tracker of `<mission>.progress.txt` (unsaved mission: `app/unsaved_mission.progress.txt`; local, excluded from git), label `x % · elapsed · about y left` then the parts running with their sub-step; test `test_progress_dialog_of_rmp` | **done** 6 Dec 2026 (test passed) |
 | e | Check on a real mission (KKV test, the user's run in RMP at t = 330 s, 6 Dec 2026): sectors 50-186 s (S01 109 s, S02 27 s), then 369 s without an event (assembly, couplings, mission choice), global optimisation passes 2 and 3 about 270 s each, reallocation 492 s, relief 352 s, then the relief computes the mission again. Fixes: stage `Assembly` for the gap; the passes of the relief's run apart (`Relief re-run - ...`, from the second `Assembly` after `Relief`: a relief that re-plans nothing is not a re-run, found by the test) | in progress (the user's run to finish) |
+| f | P5 Cancel in the dialog (no re-show, "Cancelling...") | to do |
+| g | P6 non-modal dialog, second calculation and close refused while running | to do |
+| h | P8 options shown from the start | to do |
+| i | P5 cancel checked in every assembly and long iteration | to do |
+| j | P7 checkpoints and resume (run split into resumable parts; equality test resumed = uninterrupted) | to do |
+| k | P9 bar set on measured durations, counters inside the passes | to do |
