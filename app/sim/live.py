@@ -15,7 +15,10 @@ doubt:
     user 8 November 2026); singer added or removed: 0 (its draws run from t = 0);
   - an object or a group: its entry (0 for an absolute state, its appearance time for a relative state or a group,
     the earlier of the two times when it changes) for a change of state, class, overrides, n, reference or spread;
-    attitude waypoints and manoeuvres as the ship's; added or removed: its entry (0 with singer).
+    attitude waypoints and manoeuvres as the ship's; added or removed: its entry (0 with singer);
+  - the launches of the ship or of a SHIP object (phase 6, step B2): the launch time of each launched KKV whose launch
+    differs, compared KKV by KKV ("<launcher>/KKV#<k>", sim/scenario.launched_kkvs): a launch added, removed or
+    changed (time, number, target, block), and the KKVs renumbered by it, count from their own launch time.
 """
 from __future__ import annotations
 
@@ -23,6 +26,7 @@ import json
 from typing import Dict, List, Optional, Tuple
 
 from . import propagate as prop
+from . import scenario as scn
 
 # keys with no effect on the propagation
 _FREE_META = {"name", "nav_errors", "log_nav", "sun_type", "earth_type"}
@@ -68,6 +72,27 @@ def _waypoints_change(old: List[dict], new: List[dict], entry: float) -> Optiona
     return None
 
 
+def _kkvs_of(launches) -> List[str]:
+    """One entry per KKV of a launcher's launches, in numbering order (k = the rank): its launch, as text."""
+    out: List[str] = []
+    for la in launches or []:
+        if isinstance(la, dict) and isinstance(la.get("n"), int):
+            out += [json.dumps(la, sort_keys=True, default=str)] * max(la["n"], 0)
+    return out
+
+
+def _launches_change(old, new) -> Tuple[Optional[float], set]:
+    """(the earliest launch time of the KKVs whose launch differs, their ranks k) between two launch lists."""
+    a, b = _kkvs_of(old), _kkvs_of(new)
+    ts, ks = [], set()
+    for k in range(max(len(a), len(b))):
+        x, y = (a[k] if k < len(a) else None), (b[k] if k < len(b) else None)
+        if x != y:
+            ks.add(k)
+            ts += [float(json.loads(z)["t_s"]) for z in (x, y) if z is not None]
+    return (min(ts) if ts else None), ks
+
+
 def _body_change(o: Optional[dict], n: Optional[dict]) -> Optional[float]:
     """The first instant an object, a group or the ship differs (None: no physical change)."""
     if o is None and n is None:
@@ -94,6 +119,10 @@ def _body_change(o: Optional[dict], n: Optional[dict]) -> Optional[float]:
             if sa != sb:
                 return 0.0                                  # Singer's draws run from t = 0
             t = _list_change(a or [], b or [], _manoeuvre_time)
+            if t is not None:
+                ts.append(t)
+        elif k == "launches":
+            t = _launches_change(a, b)[0]
             if t is not None:
                 ts.append(t)
         elif k == "t_appear_s":
@@ -154,6 +183,10 @@ def _upstream(sc: dict) -> Dict[tuple, set]:
     for g in sc.get("groups", []):
         for k in range(int(g.get("n", 0))):
             up.update(edges(f"{g['id']}#{k}", g, False, g.get("around", "ship")))
+    for kid, owner, _j, la in scn.launched_kkvs(sc):   # a launched KKV: its launcher (state and attitude at the
+        tgt = ("p", la.get("target", "ship"))          # launch) and its target (intercept point, guidance)
+        up[("p", kid)] = {("p", owner), ("a", owner), tgt}
+        up[("a", kid)] = {("p", kid), tgt}
     return up
 
 
@@ -172,13 +205,25 @@ def affected_rows(old: dict, new: dict) -> Optional[Tuple[set, set]]:
     if any(not _same(mo.get(k), mn.get(k)) for k in (set(mo) | set(mn)) - _FREE_META):
         return None
     seeds = set()
-    if _body_change(old.get("ship"), new.get("ship")) is not None:
+
+    def bare(x):                                        # a body without its launches (they move only its KKVs)
+        return None if x is None else {k: v for k, v in x.items() if k != "launches"}
+
+    def kkvs(owner, x, y):                              # the launched KKVs whose launch differs
+        if x is not None and y is not None:
+            return {f"{owner}{scn.KKV_TAG}{k}" for k in _launches_change(x.get("launches"), y.get("launches"))[1]}
+        z = x if x is not None else y
+        return {f"{owner}{scn.KKV_TAG}{k}" for k in range(len(_kkvs_of(z.get("launches"))))}
+    if _body_change(bare(old.get("ship")), bare(new.get("ship"))) is not None:
         seeds.add("ship")
+    seeds |= kkvs("ship", old.get("ship"), new.get("ship"))
     for key in ("objects", "groups"):
         a = {x["id"]: x for x in old.get(key, [])}
         b = {x["id"]: x for x in new.get(key, [])}
         for oid in set(a) | set(b):
-            if _body_change(a.get(oid), b.get(oid)) is None:
+            if key == "objects":
+                seeds |= kkvs(oid, a.get(oid), b.get(oid))
+            if _body_change(bare(a.get(oid)), bare(b.get(oid))) is None:
                 continue
             if key == "objects":
                 seeds.add(oid)

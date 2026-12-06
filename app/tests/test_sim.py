@@ -1927,3 +1927,36 @@ def test_kkv_launches_format():
     s["objects"][1]["id"] = "S9"
     scn.rename_refs(s, "S1", "S9")
     assert [la["target"] for la in s["ship"]["launches"]] == ["S9", "S9/KKV#0"] and scn.validate(s) == []
+
+
+def test_kkv_launches_live_changes():
+    """Phase 6, B2: an edit of the launches restarts the live run at the launch time of the first KKV it touches,
+    compared KKV by KKV (a launch inserted before another renumbers the KKVs after it); a rename of the ship changes
+    nothing; affected_rows takes the launched KKVs and not their launcher."""
+    from sim import live
+    sc = _base()
+    sc["objects"].append({"id": "S1", "class": "SHIP", "state": {"type": "relative", "range_km": 500.0,
+                                                                  "phi_deg": 10.0, "eps_deg": 0.0, "v_close_mps": 0.0},
+                          "launches": [{"t_s": 30.0, "n": 2, "target": "ship"}]})
+    sc["ship"]["launches"] = [{"t_s": 10.0, "n": 2, "target": "S1"}, {"t_s": 40.0, "n": 1, "target": "K1"}]
+    base = scn.normalise(sc)
+
+    def edit(change):
+        s = copy.deepcopy(base)
+        change(s)
+        return s
+    ship_l = lambda s: s["ship"]["launches"]
+    assert live.first_change(base, edit(lambda s: ship_l(s).append({"t_s": 50.0, "n": 1, "target": "S1",
+                                                                    "block": "auto"}))) == 50.0
+    assert live.first_change(base, edit(lambda s: ship_l(s)[1].__setitem__("target", "S1"))) == 40.0
+    assert live.first_change(base, edit(lambda s: ship_l(s)[0].__setitem__("block", "-Y"))) == 10.0
+    assert live.first_change(base, edit(lambda s: ship_l(s).insert(0, {"t_s": 100.0, "n": 1, "target": "S1",
+                                                                       "block": "auto"}))) == 10.0   # renumbered
+    assert live.first_change(base, edit(lambda s: s["objects"][1]["launches"][0].__setitem__("n", 3))) == 30.0
+    assert live.first_change(base, edit(lambda s: s["ship"].__setitem__("name", "NISO"))) is None
+    paths, _atts = live.affected_rows(base, edit(lambda s: ship_l(s)[1].__setitem__("target", "S1")))
+    assert paths == {"ship/KKV#2"}
+    paths, _atts = live.affected_rows(base, edit(lambda s: s["objects"][1]["launches"][0].__setitem__("n", 3)))
+    assert paths == {"S1/KKV#0", "S1/KKV#1", "S1/KKV#2"}             # the same launch, its n changed
+    paths, _atts = live.affected_rows(base, edit(lambda s: s["objects"][1]["state"].__setitem__("range_km", 600.0)))
+    assert {"S1", "S1/KKV#0", "S1/KKV#1", "ship/KKV#0", "ship/KKV#1"} <= paths and "ship" not in paths
