@@ -2693,6 +2693,8 @@ def run(mission: dict, progress_cb=None, cancel_cb=None, workers: Optional[int] 
     tracker = pgr.Tracker(progress_file, {})
     pgr.set(progress_file)
     mkey = pgr.part_key("mission", mission.get("sectors"))
+    g0 = mission.get("global", {}) or {}                # P8: the options that change the duration, first
+    pgr.options(f"Options: saturation table {'ON (long)' if g0.get('compute_saturation') and diagnostics else 'OFF'}")
     for key, label in pgr.stages(mkey):              # the passes of the last calculation of this mission
         pgr.expect(key, label)
     state = {"key": None, "relief": False, "rerun": False}

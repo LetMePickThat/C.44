@@ -66,6 +66,11 @@ def _write(fields: List[str], step_what: str) -> None:
             pass
 
 
+def options(text: str) -> None:
+    """The options of the calculation (P8), first line of the file."""
+    _write(["options", "-", text], text)
+
+
 def expect(key: str, label: str, size: Optional[float] = None) -> None:
     _write(["expect", key, label, "" if size is None else f"{float(size):.6g}"], f"{label}: to come")
 

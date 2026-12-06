@@ -104,7 +104,8 @@ def test_progress_dialog_of_rmp(tmp_path):
     import os
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from types import SimpleNamespace
-    from PyQt5.QtWidgets import QApplication, QProgressDialog
+    from PyQt5.QtWidgets import QApplication
+    from gui.calc_progress import CalcProgress, options_text
     from gui.main_window import MainWindow
     app = QApplication.instance() or QApplication([])
     fp = str(tmp_path / "m.progress.txt")
@@ -116,11 +117,22 @@ def test_progress_dialog_of_rmp(tmp_path):
         _line(fh, tr.t0, "end", "sector|a")
         _line(fh, tr.t0, "begin", "sector|b", "Sector S02 (2/2)")
         _line(fh, tr.t0, "phase", "sector|b", "frequencies", 0, 10)
-    dlg = QProgressDialog("", "Cancel", 0, 1000)
+    dlg = CalcProgress(None, "Exact calculation", options_text({"global": {"compute_saturation": True}}))
+    assert "saturation table ON" in dlg.lbl_options.text()
+    assert "saturation table OFF" in options_text({"global": {}})
     me = SimpleNamespace(_progress_dlg=dlg, _tracker=tr)
     MainWindow._show_progress(me)
     app.processEvents()
-    assert 500 <= dlg.value() < 1000
-    text = dlg.labelText()
+    assert 500 <= dlg.bar.value() < 1000
+    text = dlg.lbl_text.text()
     assert "elapsed" in text and "left" in text and "Sector S02 (2/2) - frequencies 0/10" in text
-    dlg.close()
+    asked = []                                  # P5: Cancel asks once, the window stays and says so
+    dlg.cancel_requested.connect(lambda: asked.append(1))
+    dlg.show()
+    dlg.btn_cancel.click()
+    dlg.close()                                 # (closing = Cancel, already asked: nothing more)
+    MainWindow._show_progress(me)
+    app.processEvents()
+    assert asked == [1] and dlg.isVisible() and "Cancelling" in dlg.lbl_text.text()
+    assert not dlg.btn_cancel.isEnabled() and dlg.windowModality() == 0   # (Qt.NonModal: P6)
+    dlg.finish()

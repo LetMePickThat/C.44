@@ -61,9 +61,9 @@ the menus; 5 hours of computation were lost in the day. Decisions:
 | c | `core/optimizer.py`: `run(..., progress_file=)` wraps `_run` (no file: unchanged); the sectors expected (size = cells x range / 1000 km for a first estimate) and their part in the worker, frequency batches (`frequencies`, `fine frequencies`, `beam spacings`) and `plan`; each mission-level pass a part (its stage text up to the colon), the passes of the last calculation of the same mission expected; durations kept at the end; test `test_progress_events_of_the_exact_calculation` | **done** 6 Dec 2026 (test passed) |
 | d | `gui/main_window.py`: the dialog 0-1000 driven every second (and at each sector or stage signal) by the Tracker of `<mission>.progress.txt` (unsaved mission: `app/unsaved_mission.progress.txt`; local, excluded from git), label `x % · elapsed · about y left` then the parts running with their sub-step; test `test_progress_dialog_of_rmp` | **done** 6 Dec 2026 (test passed) |
 | e | Check on a real mission (KKV test, the user's run in RMP at t = 330 s, 6 Dec 2026): sectors 50-186 s (S01 109 s, S02 27 s), then 369 s without an event (assembly, couplings, mission choice), global optimisation passes 2 and 3 about 270 s each, reallocation 492 s, relief 352 s, then the relief computes the mission again. Fixes: stage `Assembly` for the gap; the passes of the relief's run apart (`Relief re-run - ...`, from the second `Assembly` after `Relief`: a relief that re-plans nothing is not a re-run, found by the test) | in progress (the user's run to finish) |
-| f | P5 Cancel in the dialog (no re-show, "Cancelling...") | to do |
-| g | P6 non-modal dialog, second calculation and close refused while running | to do |
-| h | P8 options shown from the start | to do |
+| f | P5 Cancel in the dialog (no re-show, "Cancelling..."; closing the window = Cancel): `gui/calc_progress.py` | done 7 Dec 2026 (test_progress_dialog_of_rmp passed) |
+| g | P6 non-modal dialog, second calculation and close refused while running (`MainWindow.calculation_running`) | done 7 Dec 2026 (no test of the refusals yet) |
+| h | P8 options shown from the start: bold line of the window, `options` line first in the progress file | done 7 Dec 2026 |
 | i | P5 cancel checked in every assembly and long iteration | to do |
 | j | P7 checkpoints and resume (run split into resumable parts; equality test resumed = uninterrupted) | to do |
 | k | P9 bar set on measured durations, counters inside the passes | to do |
