@@ -2730,6 +2730,10 @@ ship accelerates about 1.3 g at most (values unchanged).
 C5 (same day): `Truth.kkv`, the record of each launched KKV at the time of the record (point C7, plus launcher,
 target, block, cell and whether it left), written to the `.npz` journal; `test_sim.py` 79 passed.
 
-**State**: steps A1 to C5 coded and tested; next C6 (further
-tests), D1 (attitude type `thrust`), E1 (editor); no N3 run yet (to be run with the user's OK after C-D). The RCS
+C6 (same day, the user: "work on your own without asking"): numpy = numba on a launch scenario (records equal to
+the bit), an enemy KKV hits NISO (miss below 1 um), a live edit of the launches resumes as a full run; cost: a
+128-KKV salvo 7.9 s for 90 s simulated against 0.12 s for one KKV (the Python loop of `_kkv_control`; compiling it
+is the remedy if needed); `test_sim.py` 82 passed.
+
+**State**: steps A1 to C6 coded and tested; next D1 (attitude type `thrust`), E1 (editor); no N3 run yet (to be run with the user's OK after C-D). The RCS
 truth tables (export and reading in Truth) can be taken up on their own.

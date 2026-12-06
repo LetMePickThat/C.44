@@ -11,6 +11,8 @@ Assessment asked by the user on 10 Nov 2026 (machine: 16 logical CPUs). Keep it 
 1.4 s); 3D playback 0.10 s per instant (light playback), 1.2 s per full rebuild; fast estimate ~0.2 s per instant, cost
 profile 3-5 s per volume once; exact run of one mission at one instant 1.5-9 min (N3 cases 56-540 s, 8 workers).
 
+**Phase 0 profile (5 Dec 2026, py-spy, V6.53.2; detail in app/Documentation/Migration to a fast software architecture ... .md):** exact MOONTEST_VELOCITY now 11.7 min (was 39-52), ~4.2/8 workers busy, 82 % in the Ku budget (detected_snr_quantiles recomputed per margin though it scales exactly with snr_mean; s2_vec dense Gauss-Hermite arrays); time profile 283-345 s per instant, 50 % Moon clutter (dense directions x ring points, numpy temporaries), 29 % sky sums (already Numba); N3 case redundancy_demo 92 % Ku budget. Advice given: algorithm first, then Numba fused kernels; Rust and GPU not worth it now (FP64 1/64 on RTX 4080). User decision pending.
+
 **Risks, most serious first:**
 1. **6.4 radar in the loop: HIGH if naive.** ~4 faces x ~1000 positions per revisit + tracks = hundreds to thousands of
    looks per scenario second, millions per hour of scenario; the full RF model per look in Python (~1 ms cached) =
@@ -32,3 +34,5 @@ profile 3-5 s per volume once; exact run of one mission at one instant 1.5-9 min
 **Proposal made to the user (not decided yet):** set a target duration per use (e.g. Pmiss < 1 min interactive, a
 1-hour scenario with the radar in the loop < 10 min) to steer these choices. See [[radar-roadmap]],
 [[next-session-reminders]].
+
+KKV launches (6 Dec 2026, step C6): a 128-KKV salvo costs 7.9 s for 90 s simulated (1 KKV 0.12 s); the per-KKV Python loop of propagate._kkv_control dominates; remedy = compile it (numba) if big salvos must run live.

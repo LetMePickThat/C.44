@@ -2225,3 +2225,78 @@ def test_kkv_launch_truth_record():
     again.restore(again.checkpoint_before(25.0))
     again.run()
     assert again.truth().kkv == tr.kkv
+
+
+def _kkv_engagement(n: int = 1, enemy: bool = False, duration: float = 90.0) -> dict:
+    """A launch scenario of the KKV tests (C6): K1 300 km ahead of the ship (its nose, prograde), closing at 2 km/s,
+    not manoeuvring; NISO fires n KKVs at it, or K1 (made a SHIP) fires one at NISO."""
+    sc = _base()
+    sc["meta"]["duration_s"] = duration
+    sc["groups"] = []
+    sc["objects"][0]["manoeuvres"] = []
+    sc["objects"][0]["state"] = {"type": "relative", "range_km": 300.0, "phi_deg": 0.0, "eps_deg": 90.0,
+                                 "v_close_mps": 2000.0}
+    if enemy:
+        sc["objects"][0]["class"] = "SHIP"
+        sc["objects"][0]["launches"] = [{"t_s": 5.0, "n": 1, "target": "ship"}]
+    else:
+        sc["ship"]["launches"] = [{"t_s": 5.0, "n": n, "target": "K1"}]
+    return scn.normalise(sc)
+
+
+def test_kkv_launch_numpy_equals_numba(monkeypatch):
+    """Phase 6, C6: a scenario with launched KKVs gives the same paths with the compiled kernels (sim.use_numba) and
+    with the numpy code (the records to the bit on the desktop, the miss distances to rounding)."""
+    import numpy as np
+    from sim import fast
+    from sim import propagate as prop
+    if not fast.USE_NUMBA:
+        pytest.skip("numba not installed or sim.use_numba false")
+    sc = _kkv_engagement(n=3)
+    a = prop.LiveSim(sc).run()
+    monkeypatch.setattr(fast, "USE_NUMBA", False)
+    b = prop.LiveSim(sc).run()
+    ra, rb = a.truth().r_km, b.truth().r_km
+    assert np.array_equal(np.isnan(ra), np.isnan(rb))
+    assert np.allclose(ra, rb, rtol=0.0, atol=1e-9, equal_nan=True)            # (1 um)
+    for k in range(3):
+        i = a.idx[f"ship/KKV#{k}"]
+        assert abs(a.miss[i] - b.miss[i]) < 1e-9 and a.kkv_t_po[i] == b.kkv_t_po[i]
+        assert abs(a.kkv_dacs[i] - b.kkv_dacs[i]) < 1e-6
+
+
+def test_kkv_launch_enemy_intercepts_the_ship():
+    """Phase 6, C6: a KKV launched by an enemy ship at the ownship ("ship") ejects from its 10 m point, flies its
+    pitch-over, burn and guidance, and hits NISO's centre of gravity (miss below 1 m), its DACS within budget."""
+    from sim import kkv_launch as kl
+    from sim import propagate as prop
+    sim = prop.LiveSim(_kkv_engagement(enemy=True)).run()
+    r = sim.truth().kkv["K1/KKV#0"]
+    assert r["launched"] and r["block"] is None and r["pitchover_end_time_s"] is not None
+    assert r["miss_distance_m"] < 1.0 and r["dacs_dv_used_mps"] <= kl.KKV.dacs_dv_mps
+    assert sim.pn_tgt[sim.idx["K1/KKV#0"]] == 0
+
+
+def test_kkv_launch_live_edit_resumes_as_a_full_run():
+    """Phase 6, C6: an edit of the launches while the run goes on (a launch added later, a target changed) takes the
+    run up from the last checkpoint before the change (sim/live.resume) and gives the same truth as a full run of the
+    edited scenario."""
+    import copy
+    import numpy as np
+    from sim import live
+    from sim import propagate as prop
+    sc = _kkv_engagement(n=2)
+    for change in (lambda s: s["ship"]["launches"].append({"t_s": 32.0, "n": 1, "target": "K1", "block": "auto"}),
+                   lambda s: s["ship"]["launches"][0].__setitem__("n", 3)):
+        sim = prop.LiveSim(sc).run()
+        new = copy.deepcopy(sc)
+        change(new)
+        t = live.first_change(sc, new)
+        assert t is not None and t > 0.0
+        resumed = live.resume(sim, new)
+        assert resumed.t <= t
+        resumed.run()
+        full = prop.LiveSim(new).run()
+        assert [w.id for w in resumed.rows] == [w.id for w in full.rows]
+        assert np.array_equal(resumed.truth().r_km, full.truth().r_km, equal_nan=True)
+        assert resumed.truth().kkv == full.truth().kkv
