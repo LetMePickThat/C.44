@@ -43,7 +43,7 @@ rate, never past the end of the current sub-step; a part that ends sets the bar 
 | Task | What | State |
 |---|---|---|
 | a | This specification, decisions P1-P4 | done 6 Dec 2026 |
-| b | `core/progress.py`: events, file, Tracker (weights, rate, cap, time left), durations kept; unit test | to do |
+| b | `core/progress.py`: events, file, Tracker (weights, rate, cap, time left), durations kept in `.exact_durations.json` (local, excluded from git); test `tests/test_progress.py::test_progress_tracker` | coded 6 Dec 2026 (test to run) |
 | c | `core/optimizer.py`: the events (results unchanged: equality test on a mission) | to do |
 | d | `gui/main_window.py`: the bar and its label from the Tracker; offscreen test | to do |
 | e | Check on a real mission (KKV test) | to do |
