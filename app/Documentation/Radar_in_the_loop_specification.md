@@ -37,6 +37,16 @@ the sky (6.3).
 | Q5 friendly objects | **detected like the others** (physics); the tactical data links flag them as known |
 | Q6 run time | **no target for the exact mode**; a light approximate mode, real time, later (outside 6.4) |
 
+### 2.1 Interface (sub-step 6.4-1, the user, 6 December 2026)
+
+| Point | Decision |
+|---|---|
+| I1 plan | the exact calculation **kept with the mission** at the instant `t_nav_s` (`gui/kept_results.py`); the run is refused, with a message proposing the calculation, when there is none or when the mission changed since (its signature) |
+| I2 navigation | the radar points with the scenario's navigation stream (`engine.Navigation`, 100 Hz), noisy when `meta.nav_errors` is set, exact otherwise |
+| I3 instants | the states at the instant of a look interpolated between the Truth records (`states_at`, Hermite; a few metres at worst during a KKV burn, beams of kilometres); the attitudes by SLERP with the pointing jitter |
+| I4 code | new package `loop/` (radar in the loop), apart from `core/` (the radar model) and `sim/` (the world); Truth and its oracle stay in `sim/` |
+| I5 identities | **never given to the radar**: the oracle answers a look with measurable echoes only (range, Doppler, SNR, angle offsets in the beam); the association echo -> object is written by Truth in a separate scoring file (6.6). **The radar does no classification (identity)**, only attempts at radar characterisation (class from its measurements), completed at CMS level by a behavioural characterisation (outside the radar) |
+
 ## 3. Sub-steps
 
 | Sub-step | Content |

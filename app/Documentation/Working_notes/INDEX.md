@@ -23,3 +23,4 @@
 - [SER image scale per object](ser-image-scale-per-object.md) — one constant scale per object across bands and aspects (cuts, bubbles); user 5 Dec 2026
 - [FR first](fr-first.md) — SER calculator: work on the FR model first (3 Dec 2026)
 - [SER truth integration](ser-truth-integration.md) — Truth RCS from calculator files per object (KKV -> FR default); 6 Dec: emitted freq, 0.5 deg, FR only, F-117A ignored; class offset removed with a file; KKV full attitude (thrust coupling) open
+- [Radar no identity](radar-no-identity.md) — radar never classifies identity, only radar characterisation; CMS adds behaviour; truth ids never reach loop/
