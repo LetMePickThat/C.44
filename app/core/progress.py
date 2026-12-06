@@ -66,6 +66,31 @@ def _write(fields: List[str], step_what: str) -> None:
             pass
 
 
+# ------------------------------------------------------------------------------------------------- cancel (P5)
+class Cancelled(Exception):
+    """The calculation was asked to stop (check_cancel)."""
+
+
+_CANCEL = None                      # the calculation's cancel_cb, polled by check_cancel (one calculation at a time)
+
+
+def set_cancel(cb) -> None:
+    global _CANCEL
+    _CANCEL = cb
+
+
+def get_cancel():
+    return _CANCEL
+
+
+def check_cancel() -> None:
+    """Raise Cancelled when the calculation was asked to stop (called in every assembly and every long loop of the
+    mission-level passes: P5, user 7 December 2026)."""
+    cb = _CANCEL
+    if cb is not None and cb():
+        raise Cancelled()
+
+
 def options(text: str) -> None:
     """The options of the calculation (P8), first line of the file."""
     _write(["options", "-", text], text)

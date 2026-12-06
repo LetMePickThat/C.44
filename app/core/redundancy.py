@@ -59,6 +59,7 @@ from . import frames
 from . import geometry as geo
 from . import mission as md
 from . import optimizer as mo
+from . import progress as pgr
 from . import radar_model as rm
 from .params import P
 
@@ -290,6 +291,7 @@ def find_redundancies(mission: dict, grid: geo.SphereGrid,
         for i, sa in enumerate(sectors):
             if i == j:
                 continue
+            pgr.check_cancel()                      # (P5: the calculation's stop, user 7 December 2026)
             ma = masks[i]
             if ma is None:
                 continue
@@ -421,6 +423,7 @@ def relief_and_cover(sectors_ship: List[dict], grid, eps_min: float, eps_max: fl
 
     met_all: Dict[Tuple[int, int], np.ndarray] = {}    # (a, b): where a meets b's need, any priority (the cover)
     for a in masks:
+        pgr.check_cancel()                          # (P5)
         for b in masks:
             if a == b:
                 continue

@@ -2325,6 +2325,7 @@ def _assemble(mission: dict, sectors: List[dict], results: List[dict], cancelled
     """_assemble_once, then, when the final allocation rule moves search shares to a neighbouring face (pass R3c, plan
     kept: allocation.moved_results), once more on the moved face totals, so that the tracking, compute, scheduler and
     heat budgets see the split the rule serves; the moves under power_allocation["moves"]."""
+    pgr.check_cancel()                              # (P5: a stop asked is seen within one assembly)
     out = _assemble_once(mission, sectors, results, cancelled, *args)
     from . import allocation
     moved, moves = allocation.moved_results(out)
@@ -2680,6 +2681,28 @@ def run(mission: dict, progress_cb=None, cancel_cb=None, workers: Optional[int] 
         stage_cb=None, _reuse: Optional[Dict[str, dict]] = None,
         _relieved: Optional[Dict[str, dict]] = None, progress_file: Optional[str] = None,
         diagnostics: bool = True) -> dict:
+    """The exact calculation (_run_top). cancel_cb is also polled inside the mission-level passes (P5, user
+    7 December 2026: core/progress.check_cancel in every assembly and every long loop): a stop asked there ends the
+    calculation within one assembly, with {"cancelled": True, "sectors": []} (the sectors' own cancel, between
+    sectors, still gives the partial result)."""
+    prev = pgr.get_cancel()
+    if cancel_cb is not None:
+        pgr.set_cancel(cancel_cb)
+    try:
+        return _run_top(mission, progress_cb, cancel_cb, workers, keep_plans, stage_cb, _reuse, _relieved,
+                        progress_file, diagnostics)
+    except pgr.Cancelled:
+        if prev is not None:                      # (a nested run: the outer one answers)
+            raise
+        return {"cancelled": True, "sectors": [], "warnings": ["cancelled during a mission-level pass"]}
+    finally:
+        pgr.set_cancel(prev)
+
+
+def _run_top(mission: dict, progress_cb=None, cancel_cb=None, workers: Optional[int] = None, keep_plans: bool = False,
+             stage_cb=None, _reuse: Optional[Dict[str, dict]] = None,
+             _relieved: Optional[Dict[str, dict]] = None, progress_file: Optional[str] = None,
+             diagnostics: bool = True) -> dict:
     """The exact calculation (_run). progress_file (Documentation/Exact_calculation_progress_specification.md):
     the progress events written there (core/progress.py: the sectors and their frequency batches and plan, each
     mission-level pass), the measured durations kept at the end for the next calculation; None: no events, the

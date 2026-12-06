@@ -322,7 +322,7 @@ class MainWindow(QMainWindow):
         if result.get("cancelled"):
             n_done, n_total = len(result["sectors"]), len(mission["sectors"])
             if n_done == 0:
-                QMessageBox.information(self, "Calculation", "Calculation cancelled before any sector was computed.")
+                QMessageBox.information(self, "Calculation", "Calculation cancelled.")
                 return
             answer = QMessageBox.question(
                 self, "Calculation cancelled",

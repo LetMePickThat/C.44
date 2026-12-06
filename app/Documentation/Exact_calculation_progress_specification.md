@@ -64,6 +64,6 @@ the menus; 5 hours of computation were lost in the day. Decisions:
 | f | P5 Cancel in the dialog (no re-show, "Cancelling..."; closing the window = Cancel): `gui/calc_progress.py` | done 7 Dec 2026 (test_progress_dialog_of_rmp passed) |
 | g | P6 non-modal dialog, second calculation and close refused while running (`MainWindow.calculation_running`) | done 7 Dec 2026 (no test of the refusals yet) |
 | h | P8 options shown from the start: bold line of the window, `options` line first in the progress file | done 7 Dec 2026 |
-| i | P5 cancel checked in every assembly and long iteration | to do |
+| i | P5 cancel checked in every assembly (`_assemble`), the pairs of the redundancy and of the relief (`core/progress.check_cancel`, the calculation's cancel_cb registered by `optimizer.run`); a stop there returns `{"cancelled": True, "sectors": []}`; test `test_cancel_inside_the_mission_level_passes` | coded 7 Dec 2026 (test to run) |
 | j | P7 checkpoints and resume (run split into resumable parts; equality test resumed = uninterrupted) | to do |
 | k | P9 bar set on measured durations, counters inside the passes | to do |

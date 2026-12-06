@@ -136,3 +136,26 @@ def test_progress_dialog_of_rmp(tmp_path):
     assert asked == [1] and dlg.isVisible() and "Cancelling" in dlg.lbl_text.text()
     assert not dlg.btn_cancel.isEnabled() and dlg.windowModality() == 0   # (Qt.NonModal: P6)
     dlg.finish()
+
+
+def test_cancel_inside_the_mission_level_passes():
+    """P5 (user, 7 December 2026): a stop asked during a mission-level pass ends the calculation within one assembly
+    (cancelled, no result), instead of the end of the pass; the next calculation is not affected."""
+    import time
+    from core import mission as md
+    from core import optimizer as mo
+    sec = dict(md.new_sector([]), eps_min_deg=-60.0, eps_max_deg=60.0, phi_min_deg=0.0, phi_max_deg=90.0,
+               range_km=500.0)
+    mission = {"global": md.empty_mission()["global"], "sectors": [sec]}
+    asked = {"stop": False, "t": None, "stages": []}
+
+    def stage(text):
+        asked["stages"].append(text.split(":")[0])
+        if text.startswith("Assembly") and not asked["stop"]:
+            asked["stop"], asked["t"] = True, time.perf_counter()
+    out = mo.run(mission, workers=1, cancel_cb=lambda: asked["stop"], stage_cb=stage)
+    assert out["cancelled"] and out["sectors"] == []
+    assert asked["stages"] == ["Assembly"]                       # stopped in the first assembly, nothing after
+    assert pg.get_cancel() is None
+    again = mo.run(mission, workers=1)
+    assert not again.get("cancelled") and again["sectors"]
