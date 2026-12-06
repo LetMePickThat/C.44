@@ -2196,9 +2196,10 @@ def test_kkv_launch_truth_record():
     sc["objects"][0]["manoeuvres"] = []
     sc["objects"][0]["state"] = {"type": "relative", "range_km": 300.0, "phi_deg": 0.0, "eps_deg": 90.0,
                                  "v_close_mps": 2000.0}
-    sc["objects"].append({"id": "LOW", "class": "SHIP", "state": {"type": "relative", "range_km": 6000.0,
-                                                                  "phi_deg": 0.0, "eps_deg": -90.0, "v_close_mps": 0.0},
-                          "launches": [{"t_s": 20.0, "n": 1, "target": "ship"}]})     # inside the Earth: gone
+    sc["objects"].append({"id": "LOW", "class": "SHIP",       # 1000 km from the Earth's centre: impacted at once
+                          "state": {"type": "relative", "range_km": 6000.0, "phi_deg": 180.0, "eps_deg": 0.0,
+                                    "v_close_mps": 0.0, "frame": "inertial"},      # (the ship on +X, nu = 0)
+                          "launches": [{"t_s": 20.0, "n": 1, "target": "ship"}]})
     sc["ship"]["launches"] = [{"t_s": 5.0, "n": 1, "target": "K1", "block": "-Y"}]
     sc = scn.normalise(sc)
     sim = prop.LiveSim(sc)
