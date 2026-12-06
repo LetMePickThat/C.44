@@ -2429,6 +2429,41 @@ def test_kkv_launch_dispersion_motor_accel(monkeypatch):
     with pytest.raises(kl.ParamError):
         kl.load(lambda key: 40.0 if key.endswith(".motor_accel_sigma_pct") else P.get(key))
 
+def test_kkv_pointing_jitter_law():
+    """KKV pointing jitter, J2 (user, 6 December 2026): per KKV and per axis the seeker's and the attitude control's
+    sums of sines (0.5 deg each, 1 sigma): RMS sqrt(0.5^2 + 0.5^2) deg per axis over a long time, frequencies in
+    0.2-2 Hz, the same at every call, another KKV another draw; the quaternion turns the attitude in the body frame;
+    jitter = false: no rotation; bad values refused at load time."""
+    from core import frames
+    from core.params import ParamError
+    from sim import kkv_pointing as kp
+    k = kp.KP
+    tm = kp.terms(7, "E/KKV#0")
+    m = 2 * k.n_sines
+    assert tm.shape == (3, m, 3) and np.array_equal(tm, kp.terms(7, "E/KKV#0"))
+    assert not np.allclose(tm, kp.terms(7, "E/KKV#1")) and not np.allclose(tm, kp.terms(8, "E/KKV#0"))
+    f = tm[..., 1] / (2 * math.pi)
+    assert f.min() >= k.f_min_hz and f.max() <= k.f_max_hz
+    t = np.arange(0.0, 2000.0, 0.01)
+    w = np.degrees(kp.rotvec(tm, t))                     # (n_t, 3)
+    assert w.shape == (len(t), 3)
+    want = math.hypot(k.seeker_sigma_deg, k.attitude_sigma_deg)
+    assert np.allclose(np.sqrt(np.mean(w * w, axis=0)), want, rtol=0.03)
+    assert np.abs(w).max() < 2.0 * math.sqrt(2.0 * k.n_sines) * want
+    q = np.array([0.9, 0.1, -0.3, 0.2]) / np.linalg.norm([0.9, 0.1, -0.3, 0.2])
+    dq = kp.quats(tm, np.array([3.7]))[0]
+    rv = kp.rotvec(tm, np.array([3.7]))[0]
+    a = np.linalg.norm(rv)
+    rot = frames.quat_to_matrix(np.r_[math.cos(a / 2), math.sin(a / 2) * rv / a])
+    assert np.allclose(frames.quat_to_matrix(kp.apply(q, dq)), frames.quat_to_matrix(q) @ rot, atol=1e-12)
+    assert np.isnan(kp.apply(np.full(4, np.nan), dq)).all()
+    off = dataclasses.replace(k, jitter=False)
+    assert np.allclose(kp.rotvec(kp.terms(7, "E/KKV#0", off), t[:100]), 0.0)
+    assert np.allclose(kp.quats(kp.terms(7, "E/KKV#0", off), t[:3]), [1.0, 0.0, 0.0, 0.0])
+    for key, bad in (("f_min_hz", 3.0), ("n_sines", 0), ("seeker_sigma_deg", -1.0), ("jitter", 1)):
+        with pytest.raises(ParamError):
+            kp.load(lambda name, key=key, bad=bad: bad if name.endswith("." + key) else P.get(name))
+
 def test_kkv_launch_pitchover_and_burn(monkeypatch):
     """Phase 6, C3: a launched KKV slews from its ejection toward the predicted intercept point within its agility
     (360 deg/s, 360 deg/s2), ignites 10 / 75 s after its launch, thrusts 25 g along its real nose for 12.24 s
