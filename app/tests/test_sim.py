@@ -1852,6 +1852,22 @@ def test_load_propagates_and_problems_block_play():
     assert not v._live and not v.preview_timer.isActive()   # (with problems: nothing computed)
 
 
+def test_read_only_view_has_no_own_clock():
+    """Bug of 6 December 2026 (user: paused, the scenario went on in the mission preparation): the global view of the
+    preparation (SimView read only, its playback bar hidden) has neither a Space shortcut nor a clock of its own; its
+    instant is the preparation's playback."""
+    _qt()
+    from PyQt5.QtWidgets import QShortcut
+    from gui import sim_view as sv
+    v = sv.SimView(read_only=True)
+    v.sc = {}                                           # (a run shown: the guard, not the missing scenario, refuses)
+    v.toggle_play()
+    assert not v._playing and not v.timer.isActive()
+    assert not [s for s in v.findChildren(QShortcut) if s.key().toString() == "Space"]
+    e = sv.SimView()
+    assert [s for s in e.findChildren(QShortcut) if s.key().toString() == "Space"]   # (the editor keeps it)
+
+
 def test_window_closes_during_the_playback():
     """No frame after the window's close: the playback's timer would draw without a render window (user, 30 October
     2026)."""

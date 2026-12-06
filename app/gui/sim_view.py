@@ -1484,7 +1484,8 @@ class SimView(QWidget):
             play.addWidget(w)
         play.addWidget(self.slider, 1)
         play.addWidget(self.time_label)
-        QShortcut(QKeySequence(Qt.Key_Space), self, self.toggle_play, context=Qt.WindowShortcut)   # user: Space
+        if not self.read_only:                        # (read only, the mission preparation: its instant is the owner's,
+            QShortcut(QKeySequence(Qt.Key_Space), self, self.toggle_play, context=Qt.WindowShortcut)   # no own clock)
         self.timer = QTimer(self)
         self.timer.setSingleShot(True)                # rescheduled by _tick: the event loop always gets its turn
         self.timer.timeout.connect(self._tick)
@@ -1963,6 +1964,8 @@ class SimView(QWidget):
         self.set_time(float(tl[int(np.clip(i, 0, len(tl) - 1))]))
 
     def toggle_play(self) -> None:
+        if self.read_only and not self._playing:      # (bug of 6 December 2026: the hidden clock of the mission
+            return                                    # preparation's global view went on after its pause)
         if self._playing:
             self._playing = False
             self.timer.stop()

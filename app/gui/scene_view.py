@@ -43,9 +43,9 @@ from typing import Dict, Iterable, List, Optional, Set
 import numpy as np
 import pyvista as pv
 from PyQt5.QtCore import QObject, QRectF, QTimer, Qt, pyqtSignal
-from PyQt5.QtGui import QBrush, QColor, QPainter, QPen
+from PyQt5.QtGui import QBrush, QColor, QKeySequence, QPainter, QPen
 from PyQt5.QtWidgets import (QComboBox, QGridLayout, QGroupBox, QHBoxLayout, QLabel, QPushButton, QSlider, QSplitter,
-                             QStackedWidget, QVBoxLayout, QWidget)
+                             QShortcut, QStackedWidget, QVBoxLayout, QWidget)
 from pyvistaqt import QtInteractor
 
 from core import frames
@@ -715,6 +715,9 @@ class SceneView(QWidget):
             top_v.setContentsMargins(0, 0, 0, 0)
         top_v.addWidget(self._stack, 1)                # (the view takes the free height: 5.5 A, user)
         top_v.addWidget(self._build_play_bar())        # (user, 10 November 2026)
+        # Space: this playback (the global view's own clock has none: bug of 6 December 2026)
+        QShortcut(QKeySequence(Qt.Key_Space), self, lambda: self._play_bar.isVisible() and self.toggle_play(),
+                  context=Qt.WidgetWithChildrenShortcut)
         if diagnosis:
             from gui.diagnosis_panel import DiagnosisPanel
             self.diagnosis = DiagnosisPanel()
