@@ -6,6 +6,8 @@ P1-P4 of the user, 6 December 2026), on the model of the SER calculator (run_all
 
 Events (no interface, any process): the calculation writes short lines to a progress file, from whichever process
 computes (the main process, the sector workers, the frequency workers: each task is handed the file's path, set()):
+    <t>  expect <key>  <label>  <size>       a part known to come (the sectors at the start, the passes of the last
+                                             calculation of the same mission); size: for an estimate, else empty
     <t>  begin  <key>  <label>               a part of the work starts (a sector, a mission-level pass)
     <t>  phase  <key>  <phase>  <j>  <n>     inside it, sub-step j of n of a phase is done (j = 0: the phase starts)
     <t>  end    <key>                        the part is done
@@ -33,6 +35,7 @@ DEFAULT_PART_S = 30.0          # a part never measured, when no other part of th
 
 _PATH: Optional[str] = None
 _LOCK = threading.Lock()
+_LOCAL = threading.local()          # the part this thread computes
 _T0 = time.time()
 _STEP = 0
 
@@ -61,6 +64,22 @@ def _write(fields: List[str], step_what: str) -> None:
                 fh.write(line + "\n" + f"step {os.getpid()}.{_STEP}  {now - _T0:.1f} s  {step_what}\n")
         except OSError:
             pass
+
+
+def expect(key: str, label: str, size: Optional[float] = None) -> None:
+    _write(["expect", key, label, "" if size is None else f"{float(size):.6g}"], f"{label}: to come")
+
+
+def current(key: Optional[str]) -> None:
+    """The part this thread computes (phase_now's key)."""
+    _LOCAL.key = key
+
+
+def phase_now(name: str, j: int, n: int) -> None:
+    """A phase event of the part this thread computes (nothing outside a part)."""
+    key = getattr(_LOCAL, "key", None)
+    if key:
+        phase(key, name, j, n)
 
 
 def begin(key: str, label: str) -> None:
@@ -97,9 +116,9 @@ class _Part:
     rate: float = 0.0        # share per second, measured
 
 
-def load_durations(p: str = DURATIONS_PATH) -> dict:
+def load_durations(p: Optional[str] = None) -> dict:
     try:
-        with open(p, encoding="utf-8") as fh:
+        with open(p or DURATIONS_PATH, encoding="utf-8") as fh:
             d = json.load(fh)
         return d if isinstance(d, dict) else {}
     except (OSError, ValueError):
@@ -112,11 +131,13 @@ class Tracker:
     weighed when they begin."""
 
     def __init__(self, file_path: str, expected: Dict[str, Tuple[str, Optional[float]]],
-                 durations_path: str = DURATIONS_PATH):
-        self.path, self.durations_path = file_path, durations_path
+                 durations_path: Optional[str] = None):
+        self.path, self.durations_path = file_path, durations_path or DURATIONS_PATH
         self.known = load_durations(durations_path)
         self.expected = dict(expected)
         self.parts: Dict[str, _Part] = {}
+        self.sizes: Dict[str, float] = {k: float(s) for k, (_l, s) in self.expected.items() if s}
+        self.order: List[str] = []                       # the parts begun, in order
         self.t0 = time.time()
         self.offset = 0
         self.bar = 0.0
@@ -161,11 +182,20 @@ class Tracker:
             return
         for line in data.splitlines():
             f = line.split("\t")
-            if len(f) < 3 or f[1] not in ("begin", "phase", "end"):
+            if len(f) < 3 or f[1] not in ("expect", "begin", "phase", "end"):
                 continue
             t, kind, key = float(f[0]), f[1], f[2]
+            if kind == "expect":
+                size = float(f[4]) if len(f) > 4 and f[4] else None
+                if size:
+                    self.sizes[key] = size
+                if key not in self.est:
+                    self.est[key] = self._estimate(key, size)
+                continue
             if kind == "begin":
                 self.parts[key] = _Part(label=f[3] if len(f) > 3 else key, t0=t, t_sub=t)
+                if key not in self.order:
+                    self.order.append(key)
                 if key not in self.est:
                     self.est[key] = self._estimate(key, None)
             elif key in self.parts:
@@ -214,10 +244,11 @@ class Tracker:
         return f"{100 * s['fraction']:.1f} % · {s['label']} · {fmt_s(s['elapsed_s'])} · about {fmt_s(s['left_s'])} left"
 
     # durations kept ------------------------------------------------------------------------------------------------
-    def finish(self, sizes: Optional[Dict[str, float]] = None) -> None:
-        """The measured durations of the parts done, kept for the next calculation (P1)."""
+    def finish(self, sizes: Optional[Dict[str, float]] = None, mission_key: Optional[str] = None) -> None:
+        """The measured durations of the parts done, kept for the next calculation (P1); mission_key: the
+        mission-level passes run, kept for that mission (expected at its next calculation, stages())."""
         self.poll()
-        sizes = sizes or {}
+        sizes = dict(self.sizes, **(sizes or {}))
         for key, p in self.parts.items():
             if p.t_end is None:
                 continue
@@ -230,6 +261,9 @@ class Tracker:
                 rec["phases"] = {n: round(max((starts[i + 1][1] if i + 1 < len(starts) else p.t_end) - t, 0.0), 3)
                                  for i, (n, t) in enumerate(starts)}
             self.known[key] = rec
+        if mission_key:
+            self.known[mission_key] = {"stages": [k for k in self.order if k.startswith("stage|")
+                                                and self.parts[k].t_end is not None]}
         tmp = f"{self.durations_path}.{os.getpid()}.tmp"
         try:
             with open(tmp, "w", encoding="utf-8") as fh:
@@ -237,6 +271,13 @@ class Tracker:
             os.replace(tmp, self.durations_path)
         except OSError:
             pass
+
+
+def stages(mission_key: str, durations_path: Optional[str] = None) -> List[Tuple[str, str]]:
+    """(key, label) of the mission-level passes of the last calculation of that mission."""
+    d = load_durations(durations_path)
+    rec = d.get(mission_key) or {}
+    return [(k, (d.get(k) or {}).get("label", k.split("|", 1)[-1])) for k in rec.get("stages", [])]
 
 
 def fmt_s(s: float) -> str:

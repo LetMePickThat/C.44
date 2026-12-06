@@ -44,6 +44,6 @@ rate, never past the end of the current sub-step; a part that ends sets the bar 
 |---|---|---|
 | a | This specification, decisions P1-P4 | done 6 Dec 2026 |
 | b | `core/progress.py`: events, file, Tracker (weights, rate, cap, time left), durations kept in `.exact_durations.json` (local, excluded from git); test `tests/test_progress.py::test_progress_tracker` | coded 6 Dec 2026 (test to run) |
-| c | `core/optimizer.py`: the events (results unchanged: equality test on a mission) | to do |
+| c | `core/optimizer.py`: `run(..., progress_file=)` wraps `_run` (no file: unchanged); the sectors expected (size = cells x range / 1000 km for a first estimate) and their part in the worker, frequency batches (`frequencies`, `fine frequencies`, `beam spacings`) and `plan`; each mission-level pass a part (its stage text up to the colon), the passes of the last calculation of the same mission expected; durations kept at the end; test `test_progress_events_of_the_exact_calculation` | coded 6 Dec 2026 (test to run) |
 | d | `gui/main_window.py`: the bar and its label from the Tracker; offscreen test | to do |
 | e | Check on a real mission (KKV test) | to do |

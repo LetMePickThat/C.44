@@ -67,6 +67,7 @@ from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 
+from . import progress as pgr                      # progress of the exact calculation (events only)
 from . import detection
 from . import environment as env
 from . import frames
@@ -1693,7 +1694,7 @@ def _best_plan(sec: dict, sph: Sphere, m: np.ndarray, p_avg_max_w: float, sky: O
     bw_min = min(w.sig_bw_mhz for w in cands)
     evaluated: Dict[float, Optional[tuple]] = {}
 
-    def evaluate_all(fs, spacings) -> None:
+    def evaluate_all(fs, spacings, phase_name: str = "frequencies") -> None:
         """Positions, ranges and plan at each new centre and each lattice spacing given (step 3.1, P5 E7; None: no
         position or no plan there); the ranges are computed in parallel processes when allowed (step 3.1, X3:
         identical results)."""
@@ -1703,14 +1704,21 @@ def _best_plan(sec: dict, sph: Sphere, m: np.ndarray, p_avg_max_w: float, sky: O
         by_f: Dict[float, List[float]] = {}
         for f, sp in jobs:
             by_f.setdefault(f, []).append(sp)
+        pgr.phase_now(phase_name, 0, len(by_f))       # (progress of the exact calculation, P2: one event per batch)
         if _freq_parallel_ok(len(by_f)):
             ex = _executor()
-            out = list(ex.map(_freq_task, [sec] * len(by_f), [sph.window[0]] * len(by_f), [sph.window[1]] * len(by_f),
-                              list(by_f), [sky] * len(by_f), [tuple(v) for v in by_f.values()]))
+            out = []
+            for x_ in ex.map(_freq_task, [sec] * len(by_f), [sph.window[0]] * len(by_f), [sph.window[1]] * len(by_f),
+                             list(by_f), [sky] * len(by_f), [tuple(v) for v in by_f.values()]):
+                out.append(x_)
+                pgr.phase_now(phase_name, len(out), len(by_f))
             got = {(f, sp): x for (f, sps), xs in zip(by_f.items(), out) for sp, x in zip(sps, xs)}
             res = [got[j] for j in jobs]
         else:
-            res = [_freq_ranges(dict(sec, _grid_spacing=sp), sph, m, f, sky, cands, tgt, excl) for f, sp in jobs]
+            res = []
+            for k_, (f, sp) in enumerate(jobs, 1):
+                res.append(_freq_ranges(dict(sec, _grid_spacing=sp), sph, m, f, sky, cands, tgt, excl))
+                pgr.phase_now(phase_name, k_, len(jobs))
         for (f, sp), x in zip(jobs, res):
             evaluated[f, sp] = None if x is None else _freq_plan(f, sp, x)
 
@@ -1761,11 +1769,11 @@ def _best_plan(sec: dict, sph: Sphere, m: np.ndarray, p_avg_max_w: float, sky: O
         evaluate_all(coarse_centres(bw_min, excl), sp0)
         b = best_of()
         if b is not None:
-            evaluate_all(fine_centres(b[0], bw_min, excl, {fc for fc, _ in evaluated}), sp0)
+            evaluate_all(fine_centres(b[0], bw_min, excl, {fc for fc, _ in evaluated}), sp0, "fine frequencies")
     if SPACING_AFTER_FREQ and sec.get("_force_plan") is None:
         b = best_of()
         if b is not None:
-            evaluate_all([b[0]], rm.BEAM_SPACING_OPTIONS)
+            evaluate_all([b[0]], rm.BEAM_SPACING_OPTIONS, "beam spacings")
     if not evaluated:
         return {"id": sec["id"], "status": "NO_WAVEFORM",
                 "note": f"no S centre where a signal of the search space ({bw_min:g} MHz at least) fits inside the band "
@@ -1871,6 +1879,7 @@ def _table_summary(entries: List[dict], centres: int) -> dict:
 
 def optimise_sector(sec: dict, sph: Sphere, m: np.ndarray, p_avg_max_w: float, sky: Optional[dict] = None) -> dict:
     best = _best_plan(sec, sph, m, p_avg_max_w, sky)
+    pgr.phase_now("plan", 0, 1)
     if isinstance(best, dict):
         return best
     f, P, unscanned, plan, cands, sky_s, pfas, sp = best
@@ -2197,10 +2206,23 @@ def _sphere(eps_min: float, eps_max: float) -> Sphere:
         return s
 
 
-def _optimise_task(sec: dict, eps_min: float, eps_max: float, p_avg_max: float, sky: Optional[dict] = None) -> dict:
-    """Worker-process entry point (module level so it can be pickled)."""
+def _optimise_task(sec: dict, eps_min: float, eps_max: float, p_avg_max: float, sky: Optional[dict] = None,
+                   prog: Optional[tuple] = None) -> dict:
+    """Worker-process entry point (module level so it can be pickled). prog: (progress file, part key, label) of
+    the progress of the exact calculation (core/progress.py), None: no events."""
     sph = _sphere(eps_min, eps_max)
-    return optimise_sector(sec, sph, sph.mask(sec), p_avg_max, sky)
+    if prog is None:
+        return optimise_sector(sec, sph, sph.mask(sec), p_avg_max, sky)
+    if pgr.path() != prog[0]:
+        pgr.set(prog[0])
+    pgr.current(prog[1])
+    pgr.begin(prog[1], prog[2])
+    try:
+        out = optimise_sector(sec, sph, sph.mask(sec), p_avg_max, sky)
+    finally:
+        pgr.current(None)
+    pgr.end(prog[1])
+    return out
 
 
 def _executor() -> ProcessPoolExecutor:
@@ -2226,19 +2248,20 @@ def release_memory() -> None:
     tracking._SPACES.clear()
 
 
-def _run_sequential(sectors, eps_min, eps_max, p_avg_max, progress_cb, cancel_cb, sky=None) -> Tuple[List[dict], bool]:
+def _run_sequential(sectors, eps_min, eps_max, p_avg_max, progress_cb, cancel_cb, sky=None,
+                    progs=None) -> Tuple[List[dict], bool]:
     results = []
     for i, sec in enumerate(sectors):
         if cancel_cb is not None and cancel_cb():
             return results, True
-        results.append(_optimise_task(sec, eps_min, eps_max, p_avg_max, sky))
+        results.append(_optimise_task(sec, eps_min, eps_max, p_avg_max, sky, None if progs is None else progs[i]))
         if progress_cb is not None:
             progress_cb(i + 1, len(sectors), sec["id"])
     return results, False
 
 
 def _run_parallel(sectors, eps_min, eps_max, p_avg_max, progress_cb, cancel_cb, idle=None,
-                  sky=None) -> Tuple[List[dict], bool]:
+                  sky=None, progs=None) -> Tuple[List[dict], bool]:
     """Sectors spread over the worker pool. Cancel is polled every 0.2 s: queued sectors are dropped at once,
     sectors already running finish in the background and their results are discarded. idle() is a short
     main-process job run while waiting (returns False when it has nothing left to do)."""
@@ -2246,7 +2269,8 @@ def _run_parallel(sectors, eps_min, eps_max, p_avg_max, progress_cb, cancel_cb, 
     out: List[Optional[dict]] = [None] * len(sectors)
     try:
         ex = _executor()
-        index = {ex.submit(_optimise_task, sec, eps_min, eps_max, p_avg_max, sky): i for i, sec in enumerate(sectors)}
+        index = {ex.submit(_optimise_task, sec, eps_min, eps_max, p_avg_max, sky, None if progs is None else progs[i]): i
+                 for i, sec in enumerate(sectors)}
         pending, n_done = set(index), 0
         while pending:
             if cancel_cb is not None and cancel_cb():
@@ -2654,7 +2678,45 @@ def _confirm(mission: dict, sectors: List[dict], results: List[dict], out: dict,
 
 def run(mission: dict, progress_cb=None, cancel_cb=None, workers: Optional[int] = None, keep_plans: bool = False,
         stage_cb=None, _reuse: Optional[Dict[str, dict]] = None,
-        _relieved: Optional[Dict[str, dict]] = None) -> dict:
+        _relieved: Optional[Dict[str, dict]] = None, progress_file: Optional[str] = None) -> dict:
+    """The exact calculation (_run). progress_file (Documentation/Exact_calculation_progress_specification.md):
+    the progress events written there (core/progress.py: the sectors and their frequency batches and plan, each
+    mission-level pass), the measured durations kept at the end for the next calculation; None: no events, the
+    calculation as before (the results never depend on it)."""
+    if not progress_file:
+        return _run(mission, progress_cb, cancel_cb, workers, keep_plans, stage_cb, _reuse, _relieved)
+    open(progress_file, "w", encoding="utf-8").close()
+    tracker = pgr.Tracker(progress_file, {})
+    pgr.set(progress_file)
+    mkey = pgr.part_key("mission", mission.get("sectors"))
+    for key, label in pgr.stages(mkey):              # the passes of the last calculation of this mission
+        pgr.expect(key, label)
+    state = {"key": None}
+
+    def staged(text: str) -> None:
+        name = str(text).split(":")[0].strip()
+        key = "stage|" + name
+        if key != state["key"]:
+            if state["key"]:
+                pgr.end(state["key"])
+            pgr.begin(key, name)
+            state["key"] = key
+        if stage_cb is not None:
+            stage_cb(text)
+    try:
+        out = _run(mission, progress_cb, cancel_cb, workers, keep_plans, staged, _reuse, _relieved, _prog=True)
+        if state["key"]:
+            pgr.end(state["key"])
+        if not out.get("cancelled"):
+            tracker.finish(mission_key=mkey)
+    finally:
+        pgr.set(None)
+    return out
+
+
+def _run(mission: dict, progress_cb=None, cancel_cb=None, workers: Optional[int] = None, keep_plans: bool = False,
+         stage_cb=None, _reuse: Optional[Dict[str, dict]] = None,
+         _relieved: Optional[Dict[str, dict]] = None, _prog: bool = False) -> dict:
     """progress_cb(done, total, sector_id) is called after each sector (optional, e.g. for a UI
     progress bar). cancel_cb() is polled between sectors (every 0.2 s in parallel mode); if it returns True,
     run() stops early and returns the partial result with "cancelled": True (sectors not computed are absent).
@@ -2688,11 +2750,20 @@ def run(mission: dict, progress_cb=None, cancel_cb=None, workers: Optional[int] 
 
     reuse = _reuse or {}                             # (the relief pass: the volumes it leaves alone not planned again)
     todo0 = [sec for sec in sectors if sec["id"] not in reuse]
+    progs = None
+    if _prog:                                       # the sectors to come, with a size for a first estimate
+        progs = []
+        for i_, sec in enumerate(todo0):
+            key = pgr.part_key("sector", sec)
+            label = f"Sector {sec['id']} ({i_ + 1}/{len(todo0)})"
+            m_ = masks.setdefault(sec["id"], _sphere(eps_min, eps_max).mask(sec))
+            pgr.expect(key, label, float(np.count_nonzero(m_)) * float(sec.get("range_km", 1000.0)) / 1000.0)
+            progs.append((pgr.path(), key, label))
     if parallel and len(todo0) > 1:
         results, cancelled = _run_parallel(todo0, eps_min, eps_max, p_avg_max, progress_cb, cancel_cb,
-                                           idle=build_next_mask, sky=sky)
+                                           idle=build_next_mask, sky=sky, progs=progs)
     else:
-        results, cancelled = _run_sequential(todo0, eps_min, eps_max, p_avg_max, progress_cb, cancel_cb, sky)
+        results, cancelled = _run_sequential(todo0, eps_min, eps_max, p_avg_max, progress_cb, cancel_cb, sky, progs)
     if reuse:
         got = {r["id"]: r for r in results}
         results = [reuse[sec["id"]] if sec["id"] in reuse else got[sec["id"]] for sec in sectors

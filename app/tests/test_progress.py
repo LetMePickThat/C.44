@@ -62,3 +62,37 @@ def test_progress_tracker(tmp_path):
     lines = open(ev, encoding="utf-8").read().splitlines()
     assert [ln.split("\t")[1] for ln in lines if "\t" in ln] == ["begin", "phase", "end"]
     assert sum(ln.startswith("step ") for ln in lines) == 3
+
+
+def test_progress_events_of_the_exact_calculation(tmp_path, monkeypatch):
+    """Task c: the exact calculation with a progress file gives the same result as without; the file holds the sector
+    (expected, begun, its frequency batches, its plan, ended) and the mission-level passes, and the measured
+    durations are kept (the next calculation of the same mission expects its passes)."""
+    import json
+    from core import mission as md
+    from core import optimizer as mo
+    monkeypatch.setattr(pg, "DURATIONS_PATH", str(tmp_path / "durations.json"))
+    sec = dict(md.new_sector([]), eps_min_deg=-60.0, eps_max_deg=60.0, phi_min_deg=0.0, phi_max_deg=90.0,
+               range_km=500.0)
+    mission = {"global": md.empty_mission()["global"], "sectors": [sec]}
+    ref = mo.run(json.loads(json.dumps(mission)), workers=1)
+    fp = str(tmp_path / "m.progress.txt")
+    got = mo.run(json.loads(json.dumps(mission)), workers=1, progress_file=fp)
+
+    def clean(x):
+        return {k: v for k, v in x.items() if not str(k).startswith("_")} if isinstance(x, dict) else x
+    assert json.dumps(clean(got), sort_keys=True, default=str) == json.dumps(clean(ref), sort_keys=True, default=str)
+    ev = [ln.split("\t") for ln in open(fp, encoding="utf-8").read().splitlines() if "\t" in ln]
+    kinds = [(e[1], e[2].split("|")[0]) for e in ev]
+    assert kinds[0] == ("expect", "sector") and ("begin", "sector") in kinds and ("end", "sector") in kinds
+    phases = [e[3] for e in ev if e[1] == "phase"]
+    assert "frequencies" in phases and phases[-1] == "plan"
+    assert any(e[1] == "begin" and e[2] == "stage|Verdict" for e in ev)
+    assert pg.path() is None                                  # the events stopped with the calculation
+    kept = pg.load_durations(str(tmp_path / "durations.json"))
+    sectors = [k for k in kept if k.startswith("sector|")]
+    assert len(sectors) == 1 and kept[sectors[0]]["total_s"] > 0 and "plan" in kept[sectors[0]]["phases"]
+    mkey = pg.part_key("mission", mission["sectors"])
+    assert ("stage|Verdict", "Verdict") in pg.stages(mkey, str(tmp_path / "durations.json"))
+    tr = pg.Tracker(fp, {}, durations_path=str(tmp_path / "durations.json"))
+    assert tr.state()["fraction"] == pytest.approx(1.0)
