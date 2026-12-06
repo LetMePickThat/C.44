@@ -1189,6 +1189,9 @@ enemy_launch_radius_m = { value = 10.0, unit = "m", status = "V", source = "enem
 thrust_min_mps2 = { value = 0.1, unit = "m/s2", status = "V", source = "attitude type thrust of the standalone KKVs (step D1, Q4): below this commanded acceleration (PN, burn, Singer) the KKV is off thrust, its seeker on its target (none: attitude held) (user, 6 Dec 2026)", date = "2026-12-06" }
 turn_step_s = { value = 0.01, unit = "s", status = "V", source = "truth sub-step while a launched KKV under thrust is still turning (pitch-over): the nose may turn 36 deg in a 0.1 s step (user, 6 Dec 2026)", date = "2026-12-06" }
 
+[sim.rcs_files]         # step F of Documentation/KKV_flight_specification.md: the truth RCS of a class read from a calculator table (assets/rcs/<model>_truth.npz, SER_CALCULATOR/tools/export_truth.py) instead of its approximate radar model; a class not listed keeps its model
+KKV = { value = "FR", unit = "-", status = "V", source = "F-6: default RCS file of the class KKV, the FR model of the SER calculator (user, 6 Dec 2026); an object picks another with its rcs_file, or 'none' for the class model", date = "2026-12-06" }
+
 [sim.bodies]
 earth = { value = { mu_km3_s2 = 398600.4418, j2 = 1.08262668e-3, r_eq_km = 6378.137, radius_km = 6371.0, pole_ra_deg = 0.0, pole_dec_deg = 90.0 }, unit = "km3/s2, -, km, km, deg, deg", status = "V", source = "C1: WGS 84 / EGM 2008 (mu, J2, equatorial radius); mean radius as sky.surface.earth; pole = ICRF Z, precession left out (P2) (user, 28 Oct 2026)", date = "2026-10-28" }
 moon  = { value = { mu_km3_s2 = 4902.800066, j2 = 2.0330e-4, r_eq_km = 1738.1, radius_km = 1737.4, pole_ra_deg = 269.9949, pole_dec_deg = 66.5392 }, unit = "km3/s2, -, km, km, deg, deg", status = "V", source = "C1: usual lunar values (GRAIL); mean radius as sky.surface.moon; IAU pole, constant terms (P2) (user, 28 Oct 2026)", date = "2026-10-28" }

@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+RCS_TRUTH -- the truth RCS of an object from the SER calculator's tables (step F of
+Documentation/KKV_flight_specification.md, decisions F-1 to F-8 of the user, 6 December 2026).
+
+A table assets/rcs/<model>_truth.npz (SER_CALCULATOR/tools/export_truth.py) holds, per radar band (S, Ku), on a
+0.5 deg grid of el (-90..90) and az (0..359.5) and at the calculator's frequencies that bracket the band, three
+powers (m^2): PV, PH and the cross term C, so that a dual-polarised receiver gets for a linear transmission
+e = cos(psi) V + sin(psi) H
+    sigma = cos^2 psi PV + sin^2 psi PH + 2 sin psi cos psi C
+with the calculator's aspect frame (SER_CALCULATOR/ser/frame.py): u, the direction TO THE RADAR in the body frame of
+the object, = (cos el cos az, cos el sin az, sin el) in (nose, az 90, el 90) = (body +Z, +X, +Y);
+H = e_az = (-sin az, cos az, 0), V = e_el = (-sin el cos az, -sin el sin az, cos el).
+Read: linear in power between the frequencies (F-3), bilinear in power over el / az (az wraps), at any frequency
+(the geometry uses the band centres today, F-4; the radar in the loop, step 6.4, its transmitted one).
+
+The file of an object (F-6): its "rcs_file" in the scenario ("none": the class's approximate model), else the default
+of its class ([sim.rcs_files]), else none.
+"""
+from __future__ import annotations
+
+import glob
+import math
+import os
+from functools import lru_cache
+from typing import Dict, List, Optional, Tuple
+
+import numpy as np
+
+from core.params import P
+
+RCS_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "rcs")
+NONE = "none"                                       # an object's rcs_file: the class's approximate model
+
+
+def class_files() -> Dict[str, str]:
+    """[sim.rcs_files]: class -> default model."""
+    try:
+        return {k: str(v) for k, v in P.section("sim.rcs_files").items()}
+    except KeyError:
+        return {}
+
+
+def models() -> List[str]:
+    """The models that have a truth table in RCS_DIR."""
+    return sorted(os.path.basename(f)[:-len("_truth.npz")] for f in glob.glob(os.path.join(RCS_DIR, "*_truth.npz")))
+
+
+def path_of(model: str) -> str:
+    return os.path.join(RCS_DIR, f"{model}_truth.npz")
+
+
+def file_of(spec: dict, cls: str) -> Optional[str]:
+    """The model whose table gives the RCS of an object (its scenario entry spec, its class), None: the class model."""
+    m = spec.get("rcs_file") if isinstance(spec, dict) else None
+    if m == NONE:
+        return None
+    if isinstance(m, str) and m:
+        return m
+    return class_files().get(cls)
+
+
+class Table:
+    """A model's truth table (see the module)."""
+
+    def __init__(self, model: str):
+        self.model = model
+        z = np.load(path_of(model), allow_pickle=False)
+        self.el = z["el_deg"].astype(float)
+        self.az = z["az_deg"].astype(float)
+        self.step = float(z["step_deg"])
+        self.tool_version = str(z["tool_version"])
+        self.bands = {}
+        for b in ("S", "Ku"):
+            if f"PV_{b}" in z.files:
+                self.bands[b] = (z[f"f_{b}_hz"].astype(float), z[f"PV_{b}"], z[f"PH_{b}"], z[f"C_{b}"])
+        self._at: Dict[Tuple[str, float], Tuple[np.ndarray, ...]] = {}
+
+    def at_frequency(self, band: str, f_ghz: float) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """(PV, PH, C) (n_el, n_az) at f_ghz: linear in power between the table's frequencies (held beyond them)."""
+        key = (band, round(float(f_ghz), 9))
+        out = self._at.get(key)
+        if out is None:
+            f, pv, ph, c = self.bands[band]
+            x = float(f_ghz) * 1e9
+            k = int(np.clip(np.searchsorted(f, x) - 1, 0, len(f) - 2)) if len(f) > 1 else 0
+            w = float(np.clip((x - f[k]) / (f[k + 1] - f[k]), 0.0, 1.0)) if len(f) > 1 else 0.0
+            k1 = min(k + 1, len(f) - 1)
+            out = tuple(((1.0 - w) * a[..., k].astype(float) + w * a[..., k1].astype(float)) for a in (pv, ph, c))
+            self._at[key] = out
+        return out
+
+    def sigma_m2(self, band: str, f_ghz: float, el_deg: np.ndarray, az_deg: np.ndarray,
+                 psi_rad: np.ndarray) -> np.ndarray:
+        """RCS (m^2) seen at (el, az) of the aspect frame, transmission at psi from V toward H (arrays, one shape)."""
+        pv, ph, c = self.at_frequency(band, f_ghz)
+        ne, na = pv.shape
+        fe = np.clip((np.asarray(el_deg, float) - self.el[0]) / self.step, 0.0, ne - 1.0)
+        e0 = np.minimum(np.floor(fe).astype(int), ne - 2)
+        we = fe - e0
+        fa = np.mod(np.asarray(az_deg, float) - self.az[0], 360.0) / self.step
+        a0 = np.floor(fa).astype(int) % na
+        wa = fa - np.floor(fa)
+        a1 = (a0 + 1) % na
+
+        def bil(t):
+            return ((1 - we) * ((1 - wa) * t[e0, a0] + wa * t[e0, a1])
+                    + we * ((1 - wa) * t[e0 + 1, a0] + wa * t[e0 + 1, a1]))
+        cp, sp = np.cos(psi_rad), np.sin(psi_rad)
+        return np.maximum(cp * cp * bil(pv) + sp * sp * bil(ph) + 2.0 * sp * cp * bil(c), 0.0)
+
+    def dbsm(self, band: str, f_ghz: float, el_deg, az_deg, psi_rad) -> np.ndarray:
+        return 10.0 * np.log10(np.maximum(self.sigma_m2(band, f_ghz, el_deg, az_deg, psi_rad), 1e-30))
+
+
+@lru_cache(maxsize=16)
+def table(model: str) -> Table:
+    return Table(model)
+
+
+def aspect(m_body: np.ndarray, to_radar: np.ndarray, e_tx: np.ndarray):
+    """(el deg, az deg, psi rad) of the directions to_radar (..., 3, ICRF, unit) seen from bodies of attitudes m_body
+    (..., 3, 3: body -> ICRF, columns X, Y, Z) for the transmitted field e_tx (..., 3, ICRF, normal to to_radar)."""
+    d = np.einsum("...ji,...j->...i", m_body, to_radar)          # body frame
+    e = np.einsum("...ji,...j->...i", m_body, e_tx)
+    xs, ys, zs = d[..., 2], d[..., 0], d[..., 1]                  # aspect frame: nose +Z, az 90 +X, el 90 +Y
+    el = np.arcsin(np.clip(zs, -1.0, 1.0))
+    az = np.arctan2(ys, xs)
+    ca, sa, ce, se = np.cos(az), np.sin(az), np.cos(el), np.sin(el)
+    ex, ey, ez = e[..., 2], e[..., 0], e[..., 1]
+    h = -sa * ex + ca * ey
+    v = -se * ca * ex - se * sa * ey + ce * ez
+    return np.degrees(el), np.mod(np.degrees(az), 360.0), np.arctan2(h, v)

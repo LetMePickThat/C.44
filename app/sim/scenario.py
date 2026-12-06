@@ -26,7 +26,9 @@ It describes the WORLD only (the radar is the mission file it cites); values of 
              "attitude": [WAYPOINT, ...] (optional, classes SHIP and KKV; else the class's default attitude),
              "t_appear_s": >= 0 (default 0), "jammer": a jammer class (optional),
              "rcs_offset_db": the object's RCS against its class mean (optional; else drawn once from the class
-             spread, sim/geometry.py G6),
+             spread, sim/geometry.py G6; with an RCS file: added to the table, 0 by default),
+             "rcs_file": a model of assets/rcs (its truth table, sim/rcs_truth.py) | "none" (the class's model)
+             (optional; default [sim.rcs_files] of its class),
              "state": ORBIT | RELATIVE, "manoeuvres": [MANOEUVRE, ...] (optional),
              "launches": [LAUNCH, ...] (optional, class SHIP only)}
   (the ship also takes "manoeuvres": [MANOEUVRE, ...] (optional, user 29 October 2026): its pn needs a target
@@ -43,7 +45,7 @@ It describes the WORLD only (the radar is the mission file it cites); values of 
                                           terminal guidance toward the target, bounded by the class's acceleration
   GROUP     {"id", "class", "identity" (its members'), "n": >= 1, "around": an object id or "ship", "pos_sigma_m",
              "vel_sigma_mps", "t_appear_s",
-             "overrides", "manoeuvres", "rcs_offset_db"}   n objects drawn around the reference object at t_appear_s (decoys, debris)
+             "overrides", "manoeuvres", "rcs_offset_db", "rcs_file"}   n objects drawn around the reference object at t_appear_s (decoys, debris)
   LAUNCH    {"t_s": in [0, duration] (and >= the ship object's t_appear_s), "n": >= 1 KKVs fired,
              "target": "ship" | an object id | a group member "<group>#<k>" | a launched KKV "<launcher>/KKV#<k>",
                        never the launcher itself nor one of its own KKVs (no other limit, user 6 December 2026),
@@ -71,6 +73,7 @@ from core import radar_model as rm
 from core.params import P
 
 from . import attitude as att
+from . import rcs_truth as rt
 
 FORMAT_VERSION = 1
 # the identities an object can be given (user, 29 October 2026; default "pending"). For later (radar in the loop,
@@ -251,6 +254,14 @@ def launcher_of(kid: str) -> Optional[str]:
     return head if sep and head and k.isdigit() else None
 
 
+def _check_rcs_file(o: dict, tag: str, err: List[str]) -> None:
+    """rcs_file (step F): a model that has a truth table in assets/rcs, or "none"."""
+    if "rcs_file" in o:
+        ok = rt.models()
+        if o["rcs_file"] != rt.NONE and o["rcs_file"] not in ok:
+            err.append(f"{tag}: rcs_file must be one of {', '.join(ok + [rt.NONE])} (assets/rcs/<model>_truth.npz)")
+
+
 def _check_launches(o: dict, tag: str, err: List[str], duration: float, is_ship: bool) -> None:
     """The form of a launcher's launches (the targets are checked once every id is known)."""
     ls = o.get("launches", [])
@@ -351,6 +362,7 @@ def validate(sc: dict) -> List[str]:
                 err.append(f"{tag}: overrides not known: {', '.join(bad)}")
         if "rcs_offset_db" in o and not _num(o["rcs_offset_db"]):
             err.append(f"{tag}: rcs_offset_db must be a number (dB)")
+        _check_rcs_file(o, tag, err)
         if "jammer" in o and o["jammer"] not in jams:
             err.append(f"{tag}: jammer must be one of {', '.join(sorted(jams))}")
         if not _num(o.get("t_appear_s", 0.0)) or not (0.0 <= float(o.get("t_appear_s", 0.0)) <= max(duration, 0.0)):
@@ -384,6 +396,7 @@ def validate(sc: dict) -> List[str]:
             err.append(f"{tag}: around must name an object of 'objects' or 'ship'")
         if "rcs_offset_db" in g and not _num(g["rcs_offset_db"]):
             err.append(f"{tag}: rcs_offset_db must be a number (dB)")
+        _check_rcs_file(g, tag, err)
         for k in ("pos_sigma_m", "vel_sigma_mps"):
             if not _num(g.get(k, 0.0)) or float(g.get(k, 0.0)) < 0.0:
                 err.append(f"{tag}: {k} must be >= 0")

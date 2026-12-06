@@ -31,7 +31,7 @@ from . import scenario as scn
 # keys with no effect on the propagation
 _FREE_META = {"name", "nav_errors", "log_nav", "sun_type", "earth_type"}
 _FREE_TOP = {"mission", "format_version"}
-_FREE_BODY = {"name", "identity", "jammer", "rcs_offset_db"}
+_FREE_BODY = {"name", "identity", "jammer", "rcs_offset_db", "rcs_file"}
 
 
 def _same(a, b) -> bool:

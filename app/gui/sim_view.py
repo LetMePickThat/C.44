@@ -4977,6 +4977,8 @@ class SimView(QWidget):
             lines.append(_kv("angle off the face axis", f"{math.degrees(math.acos(min(1.0, float(w)))):.2f} deg"))
         lines += [_kv("recorded at", f"{g.t_s[k]:.1f} s"), _kv("aspect angle", f"{g.aspect_deg[k, j]:.1f} deg"),
                   _kv("radar cross section (S band)", f"{g.rcs_s_dbsm[k, j]:.1f} dBsm"), _kv("radar cross section (Ku band)", f"{g.rcs_ku_dbsm[k, j]:.1f} dBsm"),
+                  _kv("cross section from", (f"table {g.rcs_file[j]}" if j < len(g.rcs_file) and g.rcs_file[j]
+                                             else "class model")),
                   _kv("hidden by", g.body_names[occ] if occ >= 0 else "no")]
         if np.isfinite(g.block_loss_db[k, j]):
             lines += [_kv("masked by the ship", "yes" if g.masked[k, j] else "no"),

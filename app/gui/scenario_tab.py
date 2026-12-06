@@ -27,6 +27,7 @@ from core.params import P
 from gui import controls as uc
 from gui.widgets import DecimalSpinBox, FlowLayout
 from sim import attitude as att
+from sim import rcs_truth as rt
 from sim import scenario as scn
 
 # a manoeuvre's vector components in the colours of the manoeuvre node's handles (gui/maneuver_node.py, user 8 November
@@ -1466,6 +1467,11 @@ class ScenarioTab(QWidget):
                           names=lambda: {"ship": scn.ship_name(self.sc)}),
                        _f("pos_sigma_m", "position spread (m, 1 sigma)", min=0.0),
                        _f("vel_sigma_mps", "velocity spread (m/s, 1 sigma)", min=0.0)]
+        # the RCS of the truth (step F of Documentation/KKV_flight_specification.md): the class's default file, a
+        # calculator table of assets/rcs, or the class's approximate model
+        fields.append(_f("rcs_file", "RCS file", "choice", choices=lambda: [""] + rt.models() + [rt.NONE],
+                         names=lambda: {"": f"class default ({rt.class_files().get(o.get('class'), 'class model')})",
+                                        rt.NONE: "class model (approximate)"}))
         fields.append(_f("overrides", "class overrides (JSON)", "json"))
         form = FormWidget(fields, o)
         cls0 = o.get("class")

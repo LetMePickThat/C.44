@@ -239,7 +239,11 @@ and power (`osr`, `solar_cell`, `betacloth`). Faces not assigned take `material_
   S and Ku bands, 0.5 deg el / az grid, VV and HV for the linear e_v transmitted and dual-polarised reception, the
   stamps), read by the simulation at the transmitted frequency; one file per object, FR by default for the KKV class,
   FR_B as a custom file; the roll of the target comes from its full attitude in the scenario; the class RCS offset is
-  not applied to an object with a file. The F-117A model is a personal test, never a truth model.
+  not applied to an object with a file. The F-117A model is a personal test, never a truth model. **Done 6 Dec 2026**:
+  `python tools/export_truth.py <MODEL>` writes `../app/assets/rcs/<MODEL>_truth.npz` and its report (0.5 deg cells:
+  mean power and spread in dB of the 0.25 deg points; PV, PH and the cross term C for any transmitted polarisation;
+  the 4 frequencies bracketing each radar band), read by `../app/sim/rcs_truth.py`; FR exported, FR_B once
+  recomputed.
 - Materials: values to be validated one by one (status D);
   exact impedance-wedge diffraction for the edges of non-metal faces; multiple reflections between a sheet and what
   lies behind it beyond the bounce limit.

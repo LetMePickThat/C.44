@@ -23,6 +23,12 @@ body is (the truth is the scenario's, the radar gets only its navigation and its
      (Target.aspect_table_db: the class as it is, no sizing margin) at the centres of the usable S and Ku bands, plus
      an offset per object drawn once from the class spread (rcs_spread_db, truncated at sim.rcs_trunc_sigmas) or
      given by the scenario (rcs_offset_db); the Swerling fluctuation is NOT drawn here (radar in the loop, step 6.4);
+     an object with an RCS file (step F of Documentation/KKV_flight_specification.md, sim/rcs_truth.py: its
+     rcs_file, else its class's default, [sim.rcs_files]) reads instead the calculator's truth table at the band
+     centres, at (el, az) of the direction of the apertures in its body frame (its full attitude: recorded or flown;
+     a body without one: X normal to its nose and the ICRF Z) and at the angle psi of the transmitted field (the
+     owner face's e_v, the ship's Z with no face, made normal to the line of sight) from the table's V; no class
+     offset drawn, only the scenario's rcs_offset_db (F-7);
   G7 occultation: the line of sight cut by the Earth or the Moon (spheres of mean radius); structure: the blocked
      fraction of the owner face's aperture tube toward the object (core.environment.blockage, geometric, the same in
      S and Ku), its loss per pass and the mask flag (above ship.block_mask_db);
@@ -47,6 +53,7 @@ from core.params import P
 
 from . import attitude as att
 from . import ephemeris as eph
+from . import rcs_truth as rt
 from . import scenario as scn
 from .propagate import Truth, row_seed
 
@@ -109,6 +116,7 @@ class Geometry:
     ship_shadow: np.ndarray                   # (n_t,) share of the solar disk hidden
     nose_rule: List[str] = field(default_factory=list)
     body_names: List[str] = field(default_factory=lambda: list(BODIES))
+    rcs_file: List[str] = field(default_factory=list)   # (n_o,) model of the RCS table, "" = the class model (F)
 
 
 @lru_cache(maxsize=64)
@@ -223,6 +231,13 @@ def _disk_overlap(rs: float, rb: float, d: float) -> float:
 def _recorded_noses(truth: Truth, ts: np.ndarray, cols: np.ndarray) -> np.ndarray:
     """(n_t, k, 3) noses (body Z, ICRF) of the recorded attitude columns cols at the instants ts, all at once: the
     SLERP of Truth.attitude between the recorded steps (attitude.slerp, element-wise); NaN where an end is missing."""
+    q = _recorded_quats(truth, ts, cols)
+    w, x, y, z = q[..., 0], q[..., 1], q[..., 2], q[..., 3]
+    return np.stack([2 * (x * z + w * y), 2 * (y * z - w * x), 1 - 2 * (x * x + y * y)], axis=-1)
+
+
+def _recorded_quats(truth: Truth, ts: np.ndarray, cols: np.ndarray) -> np.ndarray:
+    """(n_t, k, 4) unit quaternions of the recorded attitude columns cols at the instants ts (see _recorded_noses)."""
     ta = truth.att_t_s
     k = np.clip(np.searchsorted(ta, ts, side="right") - 1, 0, len(ta) - 2)
     u = np.clip((ts - ta[k]) / (ta[k + 1] - ta[k]), 0.0, 1.0)[:, None]
@@ -236,9 +251,7 @@ def _recorded_noses(truth: Truth, ts: np.ndarray, cols: np.ndarray) -> np.ndarra
         th = np.arccos(np.minimum(d, 1.0))
         sth = np.sin(th)
         sl = (np.sin((1.0 - u) * th)[..., None] * q0 + np.sin(u * th)[..., None] * q1) / sth[..., None]
-    q = np.where((d > 0.9995)[..., None], lin, sl)
-    w, x, y, z = q[..., 0], q[..., 1], q[..., 2], q[..., 3]
-    return np.stack([2 * (x * z + w * y), 2 * (y * z - w * x), 1 - 2 * (x * x + y * y)], axis=-1)
+    return np.where((d > 0.9995)[..., None], lin, sl)
 
 
 def _unit(x: np.ndarray) -> np.ndarray:
@@ -274,14 +287,17 @@ def geometry(sc: dict, truth: Truth, times: Optional[np.ndarray] = None) -> Geom
     radius = {b: (SUN_RADIUS_KM if b == "sun" else float(scn.bodies()[b]["radius_km"])) for b in names}
 
     # per object: class target, aspect tables, RCS offset, nose rule, tumble axis
-    tabs, offs, rules, tumble = [], np.zeros(n_o), [], {}
+    tabs, offs, rules, tumble, files = [], np.zeros(n_o), [], {}, []
     for j, i in enumerate(rows):
         cls, sp = truth.classes[i], specs[i]
         ov = json.dumps(sp.get("overrides", {}), sort_keys=True)
         tgt = rm.target_for_sector({"id": truth.ids[i], "target_type": cls, **sp.get("overrides", {})})
         tabs.append(_aspect_tables(cls, ov))
+        files.append(rt.file_of(sp, cls) or "")
         if "rcs_offset_db" in sp:
             offs[j] = float(sp["rcs_offset_db"])
+        elif files[j]:                                   # a table: no class offset (F-7)
+            offs[j] = 0.0
         else:
             g = np.random.default_rng(row_seed(seed, SEED_RCS, truth.ids[i]))     # by name (user, 8 Nov 2026)
             offs[j] = float(np.clip(g.standard_normal(), -RCS_TRUNC_SIGMAS, RCS_TRUNC_SIGMAS)) * tgt.rcs_spread_db
@@ -311,6 +327,13 @@ def geometry(sc: dict, truth: Truth, times: Optional[np.ndarray] = None) -> Geom
     tab_ku = np.array([tb[1] for tb in tabs]).reshape(n_o, len(grid))
     fly_ids = [truth.ids[rows[j]] for j in rule_cols["waypoints"]]
     kkv_att = np.array([truth.att_ids.index(truth.ids[rows[j]]) for j in rule_cols["kkv"]], int)
+    # step F: the objects read from a table, by model; their attitude source
+    fcols = np.array([j for j in range(n_o) if files[j]], int)
+    by_model = {m: np.flatnonzero(np.array([files[j] for j in fcols]) == m) for m in sorted(set(files) - {""})}
+    f_kkv = np.array([k for k, j in enumerate(fcols) if rules[j] == "kkv"], int)
+    f_kkv_att = np.array([truth.att_ids.index(truth.ids[rows[fcols[k]]]) for k in f_kkv], int)
+    f_fly = [(k, truth.ids[rows[fcols[k]]]) for k, j in enumerate(fcols) if rules[j] == "waypoints"]
+    ev_faces = np.array([opt.face_frame(p)[2] for p in opt.FACE_PHI] + [(0.0, 0.0, 1.0)])   # [-1]: no face
 
     shp = (n_t, n_o)
     out = {k: np.full(shp, np.nan) for k in ("range_km", "range_rate_mps", "theta_deg", "u", "v", "aspect_deg",
@@ -418,6 +441,9 @@ def geometry(sc: dict, truth: Truth, times: Optional[np.ndarray] = None) -> Geom
         fr = a_e - k0
         out["rcs_s_dbsm"][a0 + qe, e] = tab_s[e, k0] + fr * (tab_s[e, k0 + 1] - tab_s[e, k0]) + offs[e]
         out["rcs_ku_dbsm"][a0 + qe, e] = tab_ku[e, k0] + fr * (tab_ku[e, k0 + 1] - tab_ku[e, k0]) + offs[e]
+        if len(fcols):                                   # step F: the calculator's tables
+            _table_rcs(truth, ts, sl, fcols, by_model, f_kkv, f_kkv_att, f_fly, un[:, fcols], lu[:, fcols],
+                       ex[:, fcols], fo[:, fcols], M, ev_faces, offs, out)
         # G7 occultation by the bodies but the Sun (segment ship -> object against each sphere)
         oc = occ[sl]
         for k in range(1, nb):
@@ -444,7 +470,46 @@ def geometry(sc: dict, truth: Truth, times: Optional[np.ndarray] = None) -> Geom
                     f_s_ghz=F_S_GHZ, f_ku_ghz=F_KU_GHZ, rcs_offset_db=offs, exists=exists,
                     dir_ship=dir_ship, nose_ship=nose_sh, face=face, occulted_by=occ, masked=masked, body_angle_deg=b_ang,
                     ship_m=ship_m, body_dir_ship=b_dir, body_range_km=b_rng, body_radius_deg=b_rad, body_face=b_face,
-                    body_theta_deg=b_th, ship_shadow=shadow, nose_rule=rules, body_names=names, **out)
+                    body_theta_deg=b_th, ship_shadow=shadow, nose_rule=rules, body_names=names, rcs_file=files,
+                    **out)
+
+
+def _frame_of_nose(nose: np.ndarray) -> np.ndarray:
+    """(..., 3, 3) body -> ICRF of a body known by its nose only (unit, ICRF): Z the nose, X normal to it and to the
+    ICRF Z (the ICRF X when the nose is along Z), Y = Z x X."""
+    ref = np.where((np.abs(nose[..., 2]) > 0.999)[..., None], np.array([1.0, 0.0, 0.0]), np.array([0.0, 0.0, 1.0]))
+    x = _unit(np.cross(ref, nose))
+    return np.stack([x, np.cross(nose, x), nose], axis=-1)
+
+
+def _table_rcs(truth, ts, sl, fcols, by_model, f_kkv, f_kkv_att, f_fly, un, lu, ex, fo, M, ev_faces, offs, out):
+    """RCS S and Ku of the objects fcols read from their tables (step F, see G6) into out[...][sl]."""
+    mats = _frame_of_nose(np.where(np.isfinite(un), un, np.array([0.0, 0.0, 1.0])))
+    if len(f_kkv):
+        q = _recorded_quats(truth, ts, f_kkv_att)
+        ok = np.isfinite(q[..., 0])
+        mk = _quats_to_matrices(np.where(ok[..., None], q, np.array([1.0, 0, 0, 0])).reshape(-1, 4))
+        mk = mk.reshape(q.shape[:2] + (3, 3))
+        sub = mats[:, f_kkv]
+        sub[ok] = mk[ok]
+        mats[:, f_kkv] = sub
+    for k, oid in f_fly:
+        for t_i in np.flatnonzero(ex[:, k]):
+            mo = truth.attitude(oid, float(ts[t_i]))
+            if mo is not None:
+                mats[t_i, k] = mo
+    to_radar = -lu
+    ev = np.einsum("tij,tkj->tki", M, ev_faces[fo.astype(int)])          # the owner face's e_v, ICRF
+    ev = _unit(ev - np.einsum("tki,tki->tk", ev, to_radar)[..., None] * to_radar)
+    el, az, psi = rt.aspect(mats, to_radar, ev)
+    for model, ks in by_model.items():
+        tab = rt.table(model)
+        sel = ex[:, ks]
+        qe, kk = np.nonzero(sel)
+        cols = fcols[ks[kk]]
+        e_, a_, p_ = el[qe, ks[kk]], az[qe, ks[kk]], psi[qe, ks[kk]]
+        out["rcs_s_dbsm"][sl][qe, cols] = tab.dbsm("S", F_S_GHZ, e_, a_, p_) + offs[cols]
+        out["rcs_ku_dbsm"][sl][qe, cols] = tab.dbsm("Ku", F_KU_GHZ, e_, a_, p_) + offs[cols]
 
 
 # ----------------------------------------------------------------------------- the scenario editor's geometry
@@ -559,7 +624,8 @@ def lazy_geometry(sc: dict, truth: Truth) -> LazyGeometry:
                      face=None, theta_deg=None, u=nan, v=nan, aspect_deg=None, nose_ship=None, rcs_s_dbsm=None,
                      rcs_ku_dbsm=None, occulted_by=None, block_f=None, block_loss_db=None, masked=None,
                      body_angle_deg=None, ship_m=m, body_dir_ship=None, body_range_km=None, body_radius_deg=None,
-                     body_face=None, body_theta_deg=None, ship_shadow=None, body_names=names, sc=sc, truth=truth)
+                     body_face=None, body_theta_deg=None, ship_shadow=None, body_names=names, sc=sc, truth=truth,
+                     rcs_file=[rt.file_of(sp, truth.classes[i]) or "" for i, sp in enumerate(_specs(sc, truth)) if i])
     for name in ("face", "theta_deg", "aspect_deg", "nose_ship", "rcs_s_dbsm", "rcs_ku_dbsm", "occulted_by",
                  "block_f", "block_loss_db", "masked", "body_angle_deg", "body_dir_ship", "body_range_km",
                  "body_radius_deg", "body_face", "body_theta_deg", "u", "v"):

@@ -131,6 +131,34 @@ def test_scenario_editor_forms(tmp_path):
     app.processEvents()
 
 
+def test_scenario_editor_rcs_file():
+    """Step F (F3): the form of an object and of a group offers its RCS file: the class's default (shown with its
+    model, FR for a KKV), every table of assets/rcs, or the class's approximate model ("none"); the default writes no
+    key, the others the key rcs_file, and the scenario stays valid."""
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PyQt5.QtWidgets import QApplication, QComboBox
+    app = QApplication.instance() or QApplication([])
+    from gui.scenario_tab import ScenarioTab
+    tab = ScenarioTab(view=False)
+    tab.add_object()
+    tab.add_group()
+    for node, o in ((tab.n_obj.child(0), tab.sc["objects"][0]), (tab.n_grp.child(0), tab.sc["groups"][0])):
+        tab.tree.setCurrentItem(node)
+        box = next(c for c in tab.form_holder.findChildren(QComboBox)
+                   if any("class default" in c.itemText(k) for k in range(c.count())))
+        items = [box.itemText(k) for k in range(box.count())]
+        if o["class"] == "KKV":
+            assert items[0] == "class default (FR)"
+        assert "FR" in items and "class model (approximate)" in items and "rcs_file" not in o
+        box.setCurrentText("class model (approximate)")
+        assert o["rcs_file"] == "none"
+        box.setCurrentText("FR")
+        assert o["rcs_file"] == "FR"
+        assert tab.messages.item(0).text() == "Scenario valid"
+        box.setCurrentIndex(0)
+        assert "rcs_file" not in o
+    app.processEvents()
+
 
 def test_scenario_editor_launches():
     """Phase 6, E1 (E1-1, E1-3 to E1-5): the ownship and a SHIP object launch KKVs from their action list ("+ launch":
@@ -554,7 +582,7 @@ def test_aspect_rcs_direction_and_structure():
     deg plus its offset; its direction in the ship frame is the one it was placed at; the structure loss is the face's
     blockage table; a GENERIC points its nose along its inertial velocity; a DEBRIS tumbles at its rotation rate; drawn
     offsets are reproducible and within the truncation."""
-    objs = [{"id": "K", "class": "KKV", "rcs_offset_db": 1.5,
+    objs = [{"id": "K", "class": "KKV", "rcs_offset_db": 1.5, "rcs_file": "none",
              "state": {"type": "relative", "range_km": 500.0, "phi_deg": 45.0, "eps_deg": 5.0, "v_close_mps": 3000.0}},
             {"id": "G", "class": "GENERIC",
              "state": {"type": "relative", "range_km": 800.0, "phi_deg": 200.0, "eps_deg": 20.0, "v_close_mps": 500.0,
@@ -587,6 +615,86 @@ def test_aspect_rcs_direction_and_structure():
                                            for x, c in zip(g.ids, g.classes)])
     assert g.rcs_offset_db[k] == 1.5 and (np.abs(g.rcs_offset_db) <= lim + 1e-12).all()
     assert np.array_equal(geo.geometry(sc, tr, np.array([0.0])).rcs_offset_db, g.rcs_offset_db)
+
+
+def test_rcs_truth_table():
+    """Step F (F-1 to F-4): the FR truth table (assets/rcs, SER_CALCULATOR/tools/export_truth.py) holds the radar's S
+    and Ku bands on a 0.5 deg grid; sigma(psi) is PV at psi 0, PH at 90 deg and cos^2 PV + sin^2 PH + 2 sin cos C
+    between; linear in power between two frequencies; aspect(): a direction to the radar along the body +Z is el 0 az
+    0, +X az 90, +Y el 90, the field along the body Y at the nose psi 0 (V), along X psi 90 deg (H)."""
+    from sim import rcs_truth as rt
+    assert "FR" in rt.models() and rt.class_files().get("KKV") == "FR"
+    t = rt.table("FR")
+    assert t.step == 0.5 and t.el[0] == -90.0 and t.el[-1] == 90.0 and t.az[0] == 0.0 and t.az[-1] == 359.5
+    f, pv, ph, c = t.bands["Ku"]
+    assert f[0] * 1e-9 <= 13.5 and f[-1] * 1e-9 >= 14.5
+    i0 = int(np.argmin(np.abs(t.el)))
+    one = np.array([1.0])
+    for psi, want in ((0.0, pv[i0, 0, 1]), (math.pi / 2, ph[i0, 0, 1])):
+        assert t.sigma_m2("Ku", f[1] * 1e-9, 0 * one, 0 * one, psi * one)[0] == pytest.approx(float(want), rel=1e-5)
+    p = math.radians(30.0)
+    want = math.cos(p) ** 2 * pv[i0, 0, 1] + math.sin(p) ** 2 * ph[i0, 0, 1] + 2 * math.sin(p) * math.cos(p) * c[i0, 0, 1]
+    assert t.sigma_m2("Ku", f[1] * 1e-9, 0 * one, 0 * one, p * one)[0] == pytest.approx(float(want), rel=1e-5)
+    mid = 0.5 * (f[1] + f[2]) * 1e-9
+    assert t.sigma_m2("Ku", mid, 0 * one, 0 * one, 0 * one)[0] == pytest.approx(0.5 * float(pv[i0, 0, 1] + pv[i0, 0, 2]), rel=1e-5)
+    # bilinear in el / az, az wrapping: half way between 359.5 and 0 deg
+    e_ = np.array([0.25])
+    want = 0.25 * float(pv[i0, -1, 1] + pv[i0, 0, 1] + pv[i0 + 1, -1, 1] + pv[i0 + 1, 0, 1])
+    assert t.sigma_m2("Ku", f[1] * 1e-9, e_, np.array([359.75]), 0 * one)[0] == pytest.approx(want, rel=1e-5)
+    eye = np.eye(3)[None]
+    for d, e, el, az, psi in (((0, 0, 1), (0, 1, 0), 0.0, 0.0, 0.0), ((0, 0, 1), (1, 0, 0), 0.0, 0.0, 90.0),
+                              ((1, 0, 0), (0, 1, 0), 0.0, 90.0, 0.0), ((0, 1, 0), (0, 0, -1), 90.0, None, None)):
+        a = rt.aspect(eye, np.array([d], float), np.array([e], float))
+        assert a[0][0] == pytest.approx(el, abs=1e-9)
+        if az is not None:
+            assert a[1][0] == pytest.approx(az, abs=1e-9) and math.degrees(a[2][0]) == pytest.approx(psi, abs=1e-9)
+
+
+def test_geometry_reads_the_rcs_files():
+    """Step F (F-2, F-6, F-7): a KKV reads its RCS from its class's file (FR) by its full attitude: nose on the ship,
+    the RCS is the table at the nose for the angle of the transmitted field (the owner face's e_v) from its V (body
+    Y); a roll of 90 deg swaps V and H; no class offset, the scenario's rcs_offset_db added; rcs_file "none" gives
+    the class model back; an unknown rcs_file is refused."""
+    from sim import rcs_truth as rt
+    base = {"class": "KKV", "state": {"type": "relative", "range_km": 50.0, "phi_deg": 0.0, "eps_deg": 0.0,
+                                      "v_close_mps": 0.0}}
+    objs = [dict(base, id="A", attitude=[{"t_s": 0.0, "attitude": {"type": "target", "id": "ship", "roll_deg": 0.0}}]),
+            dict(base, id="B", attitude=[{"t_s": 0.0, "attitude": {"type": "target", "id": "ship", "roll_deg": 90.0}}]),
+            dict(base, id="C", rcs_offset_db=2.0,
+                 attitude=[{"t_s": 0.0, "attitude": {"type": "target", "id": "ship", "roll_deg": 0.0}}]),
+            dict(base, id="N", rcs_file="none")]
+    sc = _orbit_sc(2.0, objs, step=0.1)
+    tr = prop.propagate(sc)
+    g = geo.geometry(sc, tr, np.array([1.0]))
+    a, b, c, n = (g.ids.index(x) for x in "ABCN")
+    assert g.rcs_file[a] == "FR" and g.rcs_file[n] == "" and g.rcs_offset_db[a] == 0.0 and g.rcs_offset_db[c] == 2.0
+    assert g.aspect_deg[0, a] < 0.1                     # (aimed at the centre of gravity, seen from the apertures)
+    m = tr.attitude("A", 1.0)
+    r, _v = geo.states_at(tr, 1.0)
+    los = r[tr.row("A")] - (r[0] + tr.attitude("ship", 1.0) @ geo.ARRAY_KM)
+    los /= np.linalg.norm(los)
+    fo = int(g.face[0, a])
+    ev = tr.attitude("ship", 1.0) @ np.array(opt.face_frame(opt.FACE_PHI[fo])[2] if fo >= 0 else (0, 0, 1.0))
+    ev = ev - (ev @ los) * los
+    ev /= np.linalg.norm(ev)
+    psi = math.atan2(float(ev @ m[:, 0]), float(ev @ m[:, 1]))          # nose on: V = body Y, H = body X
+    t = rt.table("FR")
+    el, az, _p = rt.aspect(m[None], -los[None], ev[None])
+    for band, f, got in (("S", g.f_s_ghz, g.rcs_s_dbsm), ("Ku", g.f_ku_ghz, g.rcs_ku_dbsm)):
+        want = t.dbsm(band, f, el, az, np.array([psi]))[0]
+        assert got[0, a] == pytest.approx(want, abs=1e-6)
+        assert got[0, c] == pytest.approx(got[0, a] + 2.0, abs=1e-6)
+        mb = tr.attitude("B", 1.0)
+        psi_b = math.atan2(float(ev @ mb[:, 0]), float(ev @ mb[:, 1]))
+        assert abs(abs(math.degrees(psi_b - psi)) % 180.0 - 90.0) < 0.1
+        el_b, az_b, p_b = rt.aspect(mb[None], -los[None], ev[None])         # (B sits where A does)
+        assert math.degrees(p_b[0]) == pytest.approx(math.degrees(psi_b), abs=0.01)
+        assert got[0, b] == pytest.approx(t.dbsm(band, f, el_b, az_b, p_b)[0], abs=1e-6)
+    tgt = rm.target_for_sector({"id": "N", "target_type": "KKV"})
+    assert g.rcs_s_dbsm[0, n] == pytest.approx(tgt.aspect_table_db(g.f_s_ghz)[0] + g.rcs_offset_db[n], abs=0.05)
+    bad = {"meta": {"name": "p", "epoch_utc": "2050-01-01T00:00:00Z", "duration_s": 2.0, "step_s": 0.1},
+           "ship": sc["ship"], "objects": [dict(base, id="X", rcs_file="NOPE")], "groups": []}
+    assert any("rcs_file must be one of" in e for e in scn.validate(bad))
 
 
 def test_occultation_and_shadow():

@@ -2767,6 +2767,14 @@ end 6.03 s against 6.00 s, DACS 144 against 155 m/s; a 16-KKV salvo previews in 
 ballistic). Approximation kept: after the burn-out the DACS is held over the guided rows' preview steps.
 
 **State**: steps A1 to C6, D1 (Q1 to Q5), E1 and the launched KKVs in the preview coded and tested (`test_sim.py`
-88 passed); N3 PASSED in 70.0 min (6 December 2026), the 10 reference cases unchanged (0 value differs);
-no N3 run yet (to be run with the user's OK after C-D; the reference cases with KKVs will change). The RCS
-truth tables (export and reading in Truth) can be taken up on their own.
+88 passed); N3 PASSED in 70.0 min (6 December 2026), the 10 reference cases unchanged (0 value differs).
+
+**Step F, the calculator's RCS in Truth** (6 December 2026, recommendations F-1 to F-8 validated by the user; detail
+and tracker in `KKV_flight_specification.md` §8): F-1 truth grid 0.5 deg, each cell the mean power of the calculator's 0.25 deg points (weights 1/4, 1/2, 1/4 per axis) plus their standard deviation in dB (for the future fluctuation law); F-2 three powers per cell PV, PH and the cross term C, so that the dual-polarised receiver gets sigma(psi) = cos^2 psi PV + sin^2 psi PH + 2 sin psi cos psi C for any angle psi of the transmitted e_v from the target's V; F-3 the 4 calculator frequencies that bracket each radar band (S 2.455-3.000 GHz, Ku 13.364-15.000 GHz), linear in power between them; F-4 Truth reads at the band centres today, the reader takes any frequency (radar in the loop, 6.4); F-5 tables versioned in `app/assets/rcs/`; F-6 default file per class `[sim.rcs_files]` (KKV = FR), `rcs_file` per object or group (`none`: the class model); F-7 a scenario `rcs_offset_db` is still added to a table, the drawn class offset is not; F-8 FR only, FR_B once recomputed.
+Coded: export `SER_CALCULATOR/tools/export_truth.py` -> `assets/rcs/FR_truth.npz` (25 MB); reader
+`sim/rcs_truth.py`; the geometry reads the table by the full attitude of the object and the polarisation angle of the
+transmitted field (the owner face's e_v); editor field "RCS file". Figures (FR, nose cell): S 2.818 GHz -2.9 dBsm,
+Ku 13.909 GHz 1.9 dBsm; cell spread median / 95 %: S 0.77 / 2.35 dB, Ku 1.99 / 5.08 dB; cross term within
+sqrt(PV PH) everywhere. Geometry of the KKV demo scenario (32 rows, 150 s): 0.15 s. `test_sim.py` 91 passed.
+
+**State**: steps A to F coded and tested; next N3 with the user's OK.
