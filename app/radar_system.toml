@@ -1166,6 +1166,9 @@ nav_pos_sigma_m   = { value = 1.0, unit = "m", status = "V", source = "N3: ship 
 nav_vel_sigma_mps = { value = 1.0e-3, unit = "m/s", status = "V", source = "N3: ship velocity knowledge, 1 sigma per axis, constant offset drawn once per run; only with meta.nav_errors (user, 29 Oct 2026); locked at 5.7 block E (user, 2026-11-20)", date = "2026-11-20" }
 galactic = { value = { pole_ra_deg = 192.85948, pole_dec_deg = 27.12825, centre_ra_deg = 266.40510, centre_dec_deg = -28.93617 }, unit = "deg", status = "V", source = "N6: north galactic pole and galactic centre in ICRF (IAU / Hipparcos), turned into the ship frame for the mission sky (user, 29 Oct 2026); locked at 5.7 block E (user, 2026-11-20)", date = "2026-11-20" }
 
+[tool.loop]             # radar in the loop (step 6.4, Documentation/Radar_in_the_loop_specification.md)
+plan_identity_rtol = { value = 1e-9, unit = "-", status = "V", source = "6.4-1 (I7): the plan rebuilt at the run's start must equal the kept exact calculation, every float within this relative tolerance, else the run is refused (user, 6 Dec 2026)", date = "2026-12-06" }
+
 [sim.kkv_launch]        # flight of the KKVs launched by the ships, Truth only (radar classes unchanged); Documentation/KKV_flight_specification.md
 eject_speed_mps = { value = 75.0, unit = "m/s", status = "V", source = "ejection speed out of the cell along its normal, relative to the ship (NISO and enemy ships, C4-C5) (user, 6 Dec 2026)", date = "2026-12-06" }
 ignition_dist_m = { value = 10.0, unit = "m", status = "V", source = "main motor ignition when the KKV is this far from the ship (user, 6 Dec 2026)", date = "2026-12-06" }

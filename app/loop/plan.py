@@ -1,0 +1,149 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+PLAN -- the detailed plan the radar executes in the loop (step 6.4-1 c, decisions I1, I6, I7 of
+Documentation/Radar_in_the_loop_specification.md, the user, 6 December 2026).
+
+The plan is the exact calculation KEPT WITH THE MISSION at the instant t_nav_s (gui/kept_results.py: {"exact", "t_s",
+"mission_sig", "mission"}). A kept calculation holds the results, not the plan of each scan bin ("_plan", Python
+objects): the run rebuilds it at its start with the same exact calculation (core.optimizer.run, keep_plans) on the kept
+mission (its navigation and sky at t_s already in it), checks that the results are the kept ones (compare(): every
+value equal, floats within tool.loop.plan_identity_rtol relative; the "_" keys, the run's own, left out), then caches
+it next to the mission (cache_path()). Refusals (PlanError): no calculation kept at that instant, the mission changed
+since, a rebuilt result that differs.
+
+Uses core/ only (the radar's model), never sim/.
+"""
+from __future__ import annotations
+
+import copy
+import math
+import os
+import pickle
+from typing import Callable, List, Optional, Sequence
+
+from core.params import P
+
+PLAN_VERSION = 1                 # the cached file's layout
+T_TOL_S = 1e-6                   # two instants this close are the same instant (as gui/kept_results.T_TOL_S)
+RTOL = float(P.get("tool.loop.plan_identity_rtol"))
+MAX_DIFFS = 20                   # differences listed in a refusal
+
+
+class PlanError(Exception):
+    pass
+
+
+def select(entries: Sequence[dict], t_s: Optional[float], mission_sig: str) -> dict:
+    """The kept calculation the run uses: the last one at the instant t_s (decision I1); PlanError when there is none
+    or when the mission changed since (its signature)."""
+    at = [e for e in entries if isinstance(e, dict) and isinstance(e.get("exact"), dict)
+          and _same_instant(e.get("t_s"), t_s)]
+    if not at:
+        when = "without a scenario" if t_s is None else f"at t = {float(t_s):g} s"
+        raise PlanError(f"no exact calculation kept {when}: run the exact calculation in the mission preparation at "
+                        f"that instant, then launch the radar run again")
+    entry = at[-1]
+    if entry.get("mission_sig") != mission_sig:
+        raise PlanError("the mission changed since its exact calculation at that instant: run the exact calculation "
+                        "again in the mission preparation, then launch the radar run again")
+    return entry
+
+
+def _same_instant(a, b) -> bool:
+    if a is None or b is None:
+        return a is None and b is None
+    return abs(float(a) - float(b)) <= T_TOL_S
+
+
+def cache_path(mission_path: str, mission_sig: str, t_s: Optional[float]) -> str:
+    """<mission>.plan_<signature>_<t_s>.pkl next to the mission file (decision I7)."""
+    stem = os.path.splitext(mission_path)[0]
+    t = "none" if t_s is None else f"{float(t_s):.3f}"
+    return f"{stem}.plan_{mission_sig[:16]}_{t}.pkl"
+
+
+def compare(rebuilt, kept, path: str = "", out: Optional[List[str]] = None) -> List[str]:
+    """The differences between a rebuilt result and the kept one (empty: identical): same keys and lengths, the same
+    strings, booleans and whole numbers, floats within RTOL relative (both NaN, or equal infinities, are equal); the
+    keys starting with "_" (the run's own: "_plan", "_computed_local", ...) left out."""
+    out = [] if out is None else out
+    if len(out) >= MAX_DIFFS:
+        return out
+    if isinstance(kept, dict) and isinstance(rebuilt, dict):
+        ka = {k for k in kept if not str(k).startswith("_")}
+        kb = {k for k in rebuilt if not str(k).startswith("_")}
+        for k in sorted(ka ^ kb, key=str):
+            out.append(f"{path}/{k}: {'missing' if k in ka else 'extra'} in the rebuilt result")
+        for k in sorted(ka & kb, key=str):
+            compare(rebuilt[k], kept[k], f"{path}/{k}", out)
+        return out
+    if isinstance(kept, (list, tuple)) and isinstance(rebuilt, (list, tuple)):
+        if len(kept) != len(rebuilt):
+            out.append(f"{path}: {len(rebuilt)} items rebuilt, {len(kept)} kept")
+            return out
+        for i, (a, b) in enumerate(zip(rebuilt, kept)):
+            compare(a, b, f"{path}[{i}]", out)
+        return out
+    if _is_float(kept) or _is_float(rebuilt):
+        if not (_is_number(kept) and _is_number(rebuilt)):
+            out.append(f"{path}: {rebuilt!r} rebuilt, {kept!r} kept")
+        elif not _close(float(rebuilt), float(kept)):
+            out.append(f"{path}: {rebuilt!r} rebuilt, {kept!r} kept")
+        return out
+    if rebuilt != kept or type(rebuilt) is not type(kept) and not (_is_number(rebuilt) and _is_number(kept)):
+        out.append(f"{path}: {rebuilt!r} rebuilt, {kept!r} kept")
+    return out
+
+
+def _is_float(x) -> bool:
+    return isinstance(x, float) or type(x).__name__.startswith("float")
+
+
+def _is_number(x) -> bool:
+    return not isinstance(x, bool) and (isinstance(x, (int, float)) or type(x).__name__.startswith(("float", "int")))
+
+
+def _close(a: float, b: float) -> bool:
+    if math.isnan(a) or math.isnan(b):
+        return math.isnan(a) and math.isnan(b)
+    if math.isinf(a) or math.isinf(b):
+        return a == b
+    return abs(a - b) <= RTOL * max(abs(a), abs(b))
+
+
+def rebuild(entry: dict, path: Optional[str] = None, run: Optional[Callable] = None, progress_cb=None) -> dict:
+    """The detailed plan of a kept calculation: {"version", "t_s", "mission_sig", "result"} (result: the exact run
+    with "_plan" per sector). Read from the cache file path when it is there and of this version, else rebuilt with
+    run(mission, keep_plans=True, progress_cb=...) (core.optimizer.run by default), checked against the kept result
+    (PlanError listing the differences) and written to path."""
+    if path and os.path.exists(path):
+        try:
+            with open(path, "rb") as fh:
+                plan = pickle.load(fh)
+            if (isinstance(plan, dict) and plan.get("version") == PLAN_VERSION
+                    and plan.get("mission_sig") == entry.get("mission_sig")
+                    and _same_instant(plan.get("t_s"), entry.get("t_s"))):
+                return plan
+        except Exception:  # noqa: BLE001 -- a cache that does not read is rebuilt
+            pass
+    if run is None:
+        from core import optimizer
+        run = optimizer.run
+    result = run(copy.deepcopy(entry["mission"]), keep_plans=True, progress_cb=progress_cb)
+    if result.get("cancelled"):
+        raise PlanError("the rebuild of the plan was cancelled")
+    diffs = compare(result, entry["exact"])
+    if diffs:
+        more = " (first ones)" if len(diffs) >= MAX_DIFFS else ""
+        raise PlanError("the rebuilt plan differs from the kept exact calculation (model or parameters changed "
+                        "since?): run the exact calculation again in the mission preparation. Differences" + more
+                        + ":\n  " + "\n  ".join(diffs))
+    plan = {"version": PLAN_VERSION, "t_s": entry.get("t_s"), "mission_sig": entry.get("mission_sig"),
+            "result": result}
+    if path:
+        tmp = f"{path}.{os.getpid()}.tmp"
+        with open(tmp, "wb") as fh:
+            pickle.dump(plan, fh, protocol=pickle.HIGHEST_PROTOCOL)
+        os.replace(tmp, path)
+    return plan
