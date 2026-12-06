@@ -20,7 +20,7 @@ def test_progress_tracker(tmp_path):
     a, b = pg.part_key("sector", {"id": "A"}), pg.part_key("sector", {"id": "B"})
     tr = pg.Tracker(fp, {a: ("Sector A (1/2)", 1.0), b: ("Sector B (2/2)", 3.0)}, durations_path=dp)
     assert tr.est[a] == tr.est[b] == pg.DEFAULT_PART_S          # nothing measured yet
-    t0 = tr.t0
+    t0 = round(tr.t0, 3)                                         # (the file holds the times to the ms)
     with open(fp, "w", encoding="utf-8") as fh:
         _line(fh, t0, "begin", a, "Sector A (1/2)")
         _line(fh, t0 + 1, "phase", a, "frequencies", 0, 4)

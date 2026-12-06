@@ -2695,13 +2695,16 @@ def run(mission: dict, progress_cb=None, cancel_cb=None, workers: Optional[int] 
     mkey = pgr.part_key("mission", mission.get("sectors"))
     for key, label in pgr.stages(mkey):              # the passes of the last calculation of this mission
         pgr.expect(key, label)
-    state = {"key": None, "relief": False}
+    state = {"key": None, "relief": False, "rerun": False}
 
     def staged(text: str) -> None:
         name = str(text).split(":")[0].strip()
-        if state["relief"] and name != "Relief":    # the relief pass computes the mission again: its passes apart
+        if name == "Relief":
+            state["relief"] = True
+        elif name == "Assembly" and state["relief"]:   # the relief pass computes the mission again (its own
+            state["rerun"] = True                      # assembly): its passes apart
+        if state["rerun"] and name != "Relief":
             name = "Relief re-run - " + name
-        state["relief"] = state["relief"] or name == "Relief"
         key = "stage|" + name
         if key != state["key"]:
             if state["key"]:
