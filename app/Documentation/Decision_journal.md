@@ -2605,3 +2605,52 @@ failed** (choice of the user): a later version of the model may differ, the gap 
   scenario simulator, outside the model. The 52 tests that had no docstring received one, written from their body and
   parameters. **Test values, not radar performance.**
 
+### Phase 6: RCS of the calculator in Truth, full attitude and launch of the KKVs (6 December 2026, decisions only)
+
+**Context recalled by the user**: the project serves a video game set in 2050; deviations from real life are
+acceptable when they simplify.
+
+**RCS of the objects from the SER calculator** (step 6.3, Truth):
+- an RCS file of the calculator is **assigned per object**, with a **default per class**: FR for the KKV class (FR_B
+  selectable as a custom file for a situation it fits better); the other classes keep their aspect table for now
+  (FR only at first, the others later);
+- the radar's target classes `[targets.*]` stay the designer's approximate models (decision of 1 December 2026); the
+  radar is **left as it is**, adjusted later if needed;
+- the RCS is read **at the frequency actually transmitted** (interpolated between the calculator's frequencies), not a
+  band mean;
+- a **compact truth table** exported by the calculator (the S3 file is 4.5 GB per model): the radar's S and Ku bands,
+  **0.5 deg** el / az grid, VV and HV, the stamps of the model; proposed: the mean RCS and its local fluctuation law per
+  cell (in Ku the lobing, about 0.2 deg for a few metres, is not resolved by the 0.25 deg grid of the calculator);
+- the **RCS offset drawn from the class spread is removed** when an RCS file is loaded (in time every class will have a
+  default file);
+- the F-117A model of the calculator was a personal test: never a truth model.
+
+**Full attitude of the KKVs** (needed to read an el / az map):
+- a KKV's velocity need not lie along its body axis: under a strong manoeuvre the attitude thrusters orient the body,
+  hence the fixed main engine, toward the wanted thrust; the scenario editor and what follows from it give the KKVs a
+  full attitude, as the ships;
+- **V1, option B**: the attitude follows the commanded thrust direction (attitude type `thrust`), the trajectory
+  unchanged; **V2, option A** (roadmap, open points): the attitude drives the thrust, propagation and attitude coupled;
+- agility of a KKV: **360 deg/s and 360 deg/s2** on every axis; off thrust, the seeker is aligned on the target; thrust
+  along the nose (+Z);
+- the radar's KKV class is not changed: the propulsion values below go to new Truth-only keys.
+
+**Launch of the KKVs from the ships** (Truth simulates our own interceptors too):
+- every fired KKV, friend or foe, is launched by a ship and leaves it; in the editor each ship holds its KKVs under it
+  in the Elements tree; standalone KKVs appearing in flight stay possible;
+- NISO: two blocks of cells 180 deg apart, on the back and the belly (ship +-Y; the radiators lie in the "wings" plane,
+  ship +-X), each 16 sets of 2 x 4 cells (128 cells, 256 on the ship), measured on `assets/models/LP_NISO.obj` and
+  rounded: flat deck at y = +-7.10 m, x from -4.00 to +4.00 m (two sets across, 0.80 m apart), z from -106.70 to
+  -89.30 m (8 sets along, set pitch 2.20 m, cell pitch 0.90 m); cells normal to the deck; the 16 sets fire in parallel,
+  one shot every 0.5 s per set; the block on the target's side fires by default;
+- enemy ships (simple rule): cells normal to the hull at mid-length on the side facing the target, every KKV from the
+  same point, the same intervals as NISO;
+- ejection 75 m/s, ignition 10 m from the ship; solid main motor, single burn, 25 g axial, 3 km/s; attitude and divert
+  system (DACS; on FR, 16 lateral carbon nozzles in 8 pairs) 75 g lateral, separate budget of 1000 m/s; all to test in a
+  scenario and editable;
+- order of work validated: parameters, scenario format, flight, attitude, editor, then the RCS truth tables, an N3
+  and a commit after each stage that touches the model.
+
+**State**: decisions recorded; **the coding of the flight of the launched KKVs is not started** (it could not be
+produced in the session of 6 December 2026); the RCS truth tables (export and reading in Truth) can be taken up on
+their own.

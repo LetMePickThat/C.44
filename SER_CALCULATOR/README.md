@@ -234,8 +234,12 @@ and power (`osr`, `solar_cell`, `betacloth`). Faces not assigned take `material_
   peak zones, 0.25 deg step, ray / bounce convergence adopted). Not reducible by computation: the material values
   (plausible, not measured) and the geometry of the fictional models, whose uncertainty likely outweighs the method's;
   how far to tighten depends on the accuracy the radar needs (target fluctuation likely beyond +-2 dB), to be set.
-- Integration of the Bounces + edges tables (`out/<model>/S3`) as the truth of the simulation (simplified el / az table, radar
-  polarisation of the app: linear e_v transmitted, dual-polarised reception, roll of the target averaged or drawn).
+- Integration of the Bounces + edges tables (`out/<model>/S3`) as the truth of the simulation, decisions of 6 Dec 2026
+  (user; `../app/Documentation/Decision_journal.md`, phase 6): an export of a compact truth table per model (the radar's
+  S and Ku bands, 0.5 deg el / az grid, VV and HV for the linear e_v transmitted and dual-polarised reception, the
+  stamps), read by the simulation at the transmitted frequency; one file per object, FR by default for the KKV class,
+  FR_B as a custom file; the roll of the target comes from its full attitude in the scenario; the class RCS offset is
+  not applied to an object with a file. The F-117A model is a personal test, never a truth model.
 - Materials: values to be validated one by one (status D);
   exact impedance-wedge diffraction for the edges of non-metal faces; multiple reflections between a sheet and what
   lies behind it beyond the bounce limit.
