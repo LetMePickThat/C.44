@@ -2076,3 +2076,101 @@ def test_kkv_launch_pitchover_and_burn():
     again.run()
     assert np.array_equal(again.truth().r_km, sim.truth().r_km, equal_nan=True)
     assert again.kkv_t_po[i] == t_po
+
+
+def test_kkv_launch_guidance_and_dacs():
+    """Phase 6, C4: the proportional navigation of a launched KKV starts at the end of its pitch-over; a target at
+    constant velocity is hit (miss below 1 m) and the guidance ends when the range opens; the DACS spends at most
+    1000 - 700 = 300 m/s during the burn and 1000 m/s in all, also against a target that outruns the budget; a
+    checkpoint taken up in the guidance gives the same run."""
+    import math
+    import numpy as np
+    from sim import kkv_launch as kl
+    from sim import propagate as prop
+    k = kl.KKV
+
+    def scenario(acc_mps2: float) -> dict:
+        sc = _base()
+        sc["meta"]["duration_s"] = 90.0
+        sc["groups"] = []
+        sc["objects"][0]["state"] = {"type": "relative", "range_km": 300.0, "phi_deg": 0.0, "eps_deg": 90.0,
+                                     "v_close_mps": 2000.0}
+        sc["objects"][0]["manoeuvres"] = ([{"type": "burn", "t_s": 0.0, "duration_s": 90.0,
+                                            "accel_mps2": [0.0, 0.0, acc_mps2], "frame": "rtn"}] if acc_mps2 else [])
+        sc["ship"]["launches"] = [{"t_s": 5.0, "n": 1, "target": "K1", "block": "-Y"}]
+        return scn.normalise(sc)
+
+    for acc in (0.0, 20.0):
+        sim = prop.LiveSim(scenario(acc))
+        i = sim.idx["ship/KKV#0"]
+        in_burn = None
+        while sim.step():
+            if in_burn is None and sim.t >= sim.kkv_t_end[i] - 1e-9:
+                in_burn = float(sim.kkv_dacs[i])
+        assert in_burn is not None and in_burn <= k.dacs_in_burn_mps + 1e-9
+        assert sim.kkv_dacs[i] <= k.dacs_dv_mps + 1e-9
+        assert math.isfinite(sim.kkv_t_po[i]) and sim.t_pn[i] == sim.kkv_t_po[i]        # PN from the pitch-over end
+        assert sim.pn_done[i]                                                        # the range opened: guidance over
+        if acc == 0.0:
+            assert 1e3 * sim.miss[i] < 1.0 and sim.kkv_dacs[i] < k.dacs_dv_mps          # hit, budget left
+            base = sim
+        else:
+            assert sim.kkv_dacs[i] == pytest.approx(k.dacs_dv_mps)                     # 2 g all along: budget spent
+    again = prop.LiveSim(scenario(0.0))
+    again.advance_to(35.0)
+    again.restore(again.checkpoint_before(32.0))
+    again.run()
+    assert np.array_equal(again.truth().r_km, base.truth().r_km, equal_nan=True)
+    assert again.miss[i] == base.miss[i] and again.kkv_dacs[i] == base.kkv_dacs[i]
+
+
+def test_kkv_launch_guidance_and_dacs():
+    """Phase 6, C4: the proportional navigation of a launched KKV starts at the end of its pitch-over; the DACS spends
+    at most 1000 - 700 = 300 m/s during the burn and 1000 m/s in all; a target at constant velocity is hit (miss
+    below 1 m), the guidance ends when the range opens; a target accelerating 2 g throughout empties the budget;
+    a checkpoint taken up during the guidance gives the same run."""
+    import math
+    import numpy as np
+    from sim import kkv_launch as kl
+    from sim import propagate as prop
+    k = kl.KKV
+
+    def scenario(acc_mps2):
+        sc = _base()
+        sc["meta"]["duration_s"] = 90.0
+        sc["groups"] = []
+        sc["objects"][0]["state"] = {"type": "relative", "range_km": 300.0, "phi_deg": 0.0, "eps_deg": 90.0,
+                                     "v_close_mps": 2000.0}            # ahead of the ship
+        sc["objects"][0]["manoeuvres"] = ([{"type": "burn", "t_s": 0.0, "duration_s": 90.0,
+                                            "accel_mps2": [0.0, 0.0, acc_mps2], "frame": "rtn"}] if acc_mps2 else [])
+        sc["ship"]["launches"] = [{"t_s": 5.0, "n": 1, "target": "K1", "block": "-Y"}]
+        return scn.normalise(sc)
+
+    def fly(sc):
+        sim = prop.LiveSim(sc)
+        i = sim.idx["ship/KKV#0"]
+        in_burn = None
+        while sim.step():
+            if in_burn is None and sim.t >= sim.kkv_t_end[i] - 1e-9:
+                in_burn = float(sim.kkv_dacs[i])                 # the DACS spent up to the burn-out
+        return sim, i, in_burn
+
+    sim, i, in_burn = fly(scenario(0.0))
+    assert math.isfinite(sim.kkv_t_po[i]) and sim.t_pn[i] == sim.kkv_t_po[i]          # PN from the pitch-over end
+    assert sim.kkv_t_po[i] < sim.kkv_t_end[i]
+    assert in_burn <= k.dacs_in_burn_mps + 1e-9 and sim.kkv_dacs[i] <= k.dacs_dv_mps + 1e-9
+    assert sim.pn_done[i] and sim.miss[i] < 1e-3                               # hit: below 1 m, then the range opens
+    tr = sim.truth()
+    assert tr.t_pn_start_s[sim.idx["ship/KKV#0"]] == sim.t_pn[i] and tr.miss_km[i] == sim.miss[i]
+
+    hard, j, in_burn = fly(scenario(2.0 * 9.80665))
+    assert in_burn <= k.dacs_in_burn_mps + 1e-9
+    assert abs(hard.kkv_dacs[j] - k.dacs_dv_mps) < 1e-6                       # the budget spent, no more
+    assert hard.miss[j] > 1.0                                                  # 2 g for ~50 s: out of reach
+
+    again = prop.LiveSim(scenario(0.0))
+    again.advance_to(35.0)
+    again.restore(again.checkpoint_before(25.0))                               # in the guidance, after burn-out
+    again.run()
+    assert np.array_equal(again.truth().r_km, tr.r_km, equal_nan=True)
+    assert again.miss[i] == sim.miss[i] and again.kkv_dacs[i] == sim.kkv_dacs[i]
