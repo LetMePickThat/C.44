@@ -13,7 +13,8 @@ body is (the truth is the scenario's, the radar gets only its navigation and its
      from the recorded end it has;
      Everything the radar sees is taken from the apertures, not from the ship's point, its centre of gravity (user,
      30 October 2026): array_state, r + m d and v + w x (m d), d = env.ARRAY_FROM_CG_M;
-  G5 default attitudes of the objects (nose = body Z), unless the object flies waypoints (SHIP, KKV): KKV and DECOY
+  G5 default attitudes of the objects (nose = body Z), unless the object flies waypoints (SHIP, KKV) or is a launched
+     KKV (its recorded attitude, step D1 of Documentation/KKV_flight_specification.md): KKV and DECOY
      nose on their velocity relative to the ship, GENERIC and SHIP on their inertial velocity (central-body frame),
      DEBRIS tumbling at the class's rotation_dps about an axis drawn once (nose normal to it), ST toward the ship;
      a class not listed points at the ship;

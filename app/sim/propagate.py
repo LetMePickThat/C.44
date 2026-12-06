@@ -397,7 +397,8 @@ def rtn_matrix(r: np.ndarray, v: np.ndarray) -> np.ndarray:
 class Truth:
     """The propagated scenario: per row (0 = ship, then the objects, then the group members in order) its id, class,
     recorded states (t_s (n_log,), r_km and v_kms (n_log, n_rows, 3), NaN when the row does not exist), its appearance
-    time, impact time, PN start and miss distance (NaN when none). Attitudes flown by waypoints: att_ids (the rows),
+    time, impact time, PN start and miss distance (NaN when none). Attitudes flown by waypoints, then those of the
+    launched KKVs (step D1, Q1: their attitude kkv_m, nose = body Z): att_ids (the rows),
     att_q (n_att_t, n_att, 4) body -> ICRF quaternions at the instants att_t_s (those of the record, sim.log_step_s,
     user 29 October 2026: memory with many objects flying waypoints; NaN before the body exists),
     att_events (slews not finished, holds lost, targets missing). kkv: the record of each launched KKV (step C5,
@@ -423,7 +424,8 @@ class Truth:
     kkv: Dict[str, dict] = field(default_factory=dict)
 
     def attitude(self, oid: str, t_s: float) -> Optional[np.ndarray]:
-        """Body -> ICRF matrix of a body flying waypoints at t_s (SLERP between steps); None before it exists."""
+        """Body -> ICRF matrix of a body flying waypoints, or of a launched KKV, at t_s (SLERP between steps); None
+        before it exists."""
         j = self.att_ids.index(oid)
         t = self.att_t_s
         k = int(np.clip(np.searchsorted(t, t_s, side="right") - 1, 0, len(t) - 2))
@@ -601,7 +603,9 @@ class LiveSim:
         self.r_log = np.full((n_log, n, 3), np.nan)
         self.v_log = np.full((n_log, n, 3), np.nan)
         self.att_rows = sorted(flyers)
-        self.att_q = np.full((n_log, len(self.att_rows), 4), np.nan)    # at the recorded instants (sim.log_step_s)
+        # recorded attitude columns: the waypoint flyers, then the launched KKVs (step D1, Q1: kkv_m)
+        self.att_cols = self.att_rows + self.kkv_rows.tolist()
+        self.att_q = np.full((n_log, len(self.att_cols), 4), np.nan)    # at the recorded instants (sim.log_step_s)
 
         for i in self.att_rows:
             if spawned[i]:
@@ -1075,6 +1079,10 @@ class LiveSim:
         for jj, i in enumerate(self.att_rows):
             if self.flyers[i].m is not None and self.active[i]:
                 self.att_q[j, jj] = self.flyers[i].quat()
+        na = len(self.att_rows)
+        for jj, i in enumerate(self.kkv_rows.tolist()):
+            if self.active[i] and self.spawned[i] and np.isfinite(self.kkv_m[i]).all():
+                self.att_q[j, na + jj] = frames.matrix_to_quat(self.kkv_m[i])
 
     # ------------------------------------------------------------------ checkpoints (L2)
     _STATE = ("x", "active", "spawned", "t_appear", "t_impact", "t_pn", "miss", "pn_on", "pn_done", "a_sing",
@@ -1125,9 +1133,9 @@ class LiveSim:
             self.r_log[:j] = np.nan
             self.v_log[:j] = np.nan
             self.r_log[:j, cols], self.v_log[:j, cols] = source.r_log[:j, scol], source.v_log[:j, scol]
-            satt = {source.rows[i].id: jj for jj, i in enumerate(source.att_rows)}
+            satt = {source.rows[i].id: jj for jj, i in enumerate(source.att_cols)}
             self.att_q[:j] = np.nan
-            for jj, i in enumerate(self.att_rows):
+            for jj, i in enumerate(self.att_cols):
                 if ids[i] in satt:
                     self.att_q[:j, jj] = source.att_q[:j, satt[ids[i]]]
             self.checkpoints = [c for c in source.checkpoints if c["t"] <= ck["t"] + 1e-9]
@@ -1257,7 +1265,7 @@ class LiveSim:
         return Truth(body=self.body, ids=[w.id for w in rows], classes=[w.cls for w in rows], t_s=self.t_log[:j],
                      r_km=self.r_log[:j], v_kms=self.v_log[:j], t_appear_s=self.t_appear, t_impact_s=self.t_impact,
                      t_pn_start_s=self.t_pn, miss_km=self.miss, group_of=[w.group for w in rows],
-                     att_ids=[rows[i].id for i in self.att_rows], att_t_s=self.t_log[:j].copy(),
+                     att_ids=[rows[i].id for i in self.att_cols], att_t_s=self.t_log[:j].copy(),
                      att_q=self.att_q[:j],
                      att_events=[dict(e, id=rows[i].id) for i in self.att_rows for e in self.flyers[i].events],
                      kkv=self.kkv_record())

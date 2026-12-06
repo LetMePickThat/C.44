@@ -150,6 +150,13 @@ Attitude (step D):
   off thrust, **the seeker (nose) is aligned on the target**; thrust axis = nose +Z. For the launched KKVs the user
   settled on 6 December 2026 that the limited pitch-over drives the thrust direction (section 3, phase 3), so the
   main motor's thrust follows the real attitude during the flight of a launched KKV;
+- **D1 answers (user, 6 December 2026)**: Q1 the attitude of a launched KKV is recorded in Truth and the geometry
+  reads its nose (aspect, RCS) instead of the velocity relative to the ship; Q2 option (a): the type `thrust` is the
+  **default** of every standalone KKV without waypoints (nose along the commanded acceleration, PN or burn; off
+  thrust the seeker on its target), the existing scenarios' KKV aspects and references change; Q3 a standalone KKV
+  off thrust and without target **holds its attitude**; Q4 "off thrust" = commanded acceleration below
+  **0.1 m/s2**; Q5 the KKVs flying waypoints use the KKV agility 360 deg/s, 360 deg/s2 (keys `slew_rate_dps`,
+  `slew_accel_dps2`) instead of the ownship's `repointing.*`. Coded **question by question** (user), one commit each;
 - **V2, option A (roadmap, open points)**: the attitude drives the thrust (only its component along the real body
   axis, or none until aligned), propagation and attitude coupled step by step.
 
@@ -332,7 +339,9 @@ only with the user's OK. Update the box here in the same commit as the step (the
 | C4 | guidance: PN from the end of the pitch-over (0.01 deg), rule C1(a), DACS lateral with the 300 / 700 m/s reserve, DACS only after burn-out, ballistic when empty | `sim/propagate.py` (`_kkv_control`, `_kkv_command`, the KKVs in `pn_rows` with a zero bound, state `kkv_acc` / `kkv_on` / `kkv_dacs`) | code written; first runs: non-manoeuvring target hit (miss < 1 cm, DACS 155 m/s), a target accelerating 2 g or 6 g throughout escapes once the 1000 m/s are spent; test `test_kkv_launch_guidance_and_dacs` passed; the C3 test adapted (after burn-out the velocity changes by the DACS spent, no longer ballistic); whole `test_sim.py` 78 passed -> **done** 6 Dec 2026 |
 | C5 | Truth record C7 (`miss_distance_m` = `miss_km` x 1000) and save / restore of every new state in `checkpoint` / `restore` | `sim/propagate.py` (`Truth.kkv`, `LiveSim.kkv_record`; record also gives launcher, target, block, cell, launched), `sim/engine.py` (journal list `kkv`, older journals still load), test `test_kkv_launch_truth_record`; whole `test_sim.py` 79 passed | **done** 6 Dec 2026 |
 | C6 | tests of section 7 (ejection, ignition, 12.2 s burn, budgets and reserve, salvo timing, intercepts, numpy = numba, checkpoint = one run); run with the user's OK | `tests/test_sim.py`: `test_kkv_launch_numpy_equals_numba` (records equal to the bit, miss to 1e-17 km), `test_kkv_launch_enemy_intercepts_the_ship` (miss < 1 um), `test_kkv_launch_live_edit_resumes_as_a_full_run`, helper `_kkv_engagement`; cost measured: 1 KKV 0.12 s, a 128-KKV salvo 7.9 s for 90 s simulated (all hit), the per-KKV Python control loop dominating -> compiling `_kkv_control` is the remedy if salvos of this size must run live; whole `test_sim.py` 82 passed | **done** 6 Dec 2026 |
-| D1 | attitude type `thrust` (follows the thrust, seeker on the target off thrust), KKV agility 360 deg/s, 360 deg/s2 | `sim/attitude.py`, `sim/fast.py`, `sim/geometry.py` | to do |
+| D1-Q1 | launched KKVs: attitude `kkv_m` recorded in Truth (`att_cols` = waypoint flyers then launched KKVs; `att_ids`, `att_q`), the geometry (G5 / G6) and the view read their nose; checkpoint / restore and live edit keep the columns | `sim/propagate.py` (`att_cols`, `_record`, `restore`, `truth`), `sim/geometry.py` (docstring), test `test_kkv_launch_attitude_in_truth` (the shadowed first copy of `test_kkv_launch_guidance_and_dacs` removed) | **done** 6 Dec 2026 (test passed) |
+| D1-Q2/Q3/Q4 | standalone KKVs without waypoints: attitude type `thrust` by default (nose on the commanded acceleration above 0.1 m/s2, else seeker on the target, no target: attitude held), agility 360 / 360 | `sim/attitude.py`, `sim/propagate.py`, `sim/fast.py`, `sim/geometry.py`, new key | to do |
+| D1-Q5 | KKVs flying waypoints: agility 360 deg/s, 360 deg/s2 | `sim/attitude.py`, `sim/fast.py` | to do |
 | E1 | editor: launches under their ship in the Elements tree, forms | `gui/` | to do |
 | -- | N3 and commit of phase C-D with the user's OK; journal and roadmap | | to do |
 

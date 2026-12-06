@@ -2081,52 +2081,6 @@ def test_kkv_launch_pitchover_and_burn():
 
 
 def test_kkv_launch_guidance_and_dacs():
-    """Phase 6, C4: the proportional navigation of a launched KKV starts at the end of its pitch-over; a target at
-    constant velocity is hit (miss below 1 m) and the guidance ends when the range opens; the DACS spends at most
-    1000 - 700 = 300 m/s during the burn and 1000 m/s in all, also against a target that outruns the budget; a
-    checkpoint taken up in the guidance gives the same run."""
-    import math
-    import numpy as np
-    from sim import kkv_launch as kl
-    from sim import propagate as prop
-    k = kl.KKV
-
-    def scenario(acc_mps2: float) -> dict:
-        sc = _base()
-        sc["meta"]["duration_s"] = 90.0
-        sc["groups"] = []
-        sc["objects"][0]["state"] = {"type": "relative", "range_km": 300.0, "phi_deg": 0.0, "eps_deg": 90.0,
-                                     "v_close_mps": 2000.0}
-        sc["objects"][0]["manoeuvres"] = ([{"type": "burn", "t_s": 0.0, "duration_s": 90.0,
-                                            "accel_mps2": [0.0, 0.0, acc_mps2], "frame": "rtn"}] if acc_mps2 else [])
-        sc["ship"]["launches"] = [{"t_s": 5.0, "n": 1, "target": "K1", "block": "-Y"}]
-        return scn.normalise(sc)
-
-    for acc in (0.0, 20.0):
-        sim = prop.LiveSim(scenario(acc))
-        i = sim.idx["ship/KKV#0"]
-        in_burn = None
-        while sim.step():
-            if in_burn is None and sim.t >= sim.kkv_t_end[i] - 1e-9:
-                in_burn = float(sim.kkv_dacs[i])
-        assert in_burn is not None and in_burn <= k.dacs_in_burn_mps + 1e-9
-        assert sim.kkv_dacs[i] <= k.dacs_dv_mps + 1e-9
-        assert math.isfinite(sim.kkv_t_po[i]) and sim.t_pn[i] == sim.kkv_t_po[i]        # PN from the pitch-over end
-        assert sim.pn_done[i]                                                        # the range opened: guidance over
-        if acc == 0.0:
-            assert 1e3 * sim.miss[i] < 1.0 and sim.kkv_dacs[i] < k.dacs_dv_mps          # hit, budget left
-            base = sim
-        else:
-            assert sim.kkv_dacs[i] == pytest.approx(k.dacs_dv_mps)                     # 2 g all along: budget spent
-    again = prop.LiveSim(scenario(0.0))
-    again.advance_to(35.0)
-    again.restore(again.checkpoint_before(32.0))
-    again.run()
-    assert np.array_equal(again.truth().r_km, base.truth().r_km, equal_nan=True)
-    assert again.miss[i] == base.miss[i] and again.kkv_dacs[i] == base.kkv_dacs[i]
-
-
-def test_kkv_launch_guidance_and_dacs():
     """Phase 6, C4: the proportional navigation of a launched KKV starts at the end of its pitch-over; the DACS spends
     at most 1000 - 700 = 300 m/s during the burn and 1000 m/s in all; a target at constant velocity is hit (miss
     below 1 m), the guidance ends when the range opens; a target accelerating 2 g throughout empties the budget;
@@ -2300,3 +2254,39 @@ def test_kkv_launch_live_edit_resumes_as_a_full_run():
         assert [w.id for w in resumed.rows] == [w.id for w in full.rows]
         assert np.array_equal(resumed.truth().r_km, full.truth().r_km, equal_nan=True)
         assert resumed.truth().kkv == full.truth().kkv
+
+
+def test_kkv_launch_attitude_in_truth():
+    """Phase 6, D1 (Q1): the attitude of a launched KKV (kkv_m) is recorded in Truth (att_ids, att_q) from its launch;
+    the geometry's nose (G5) is its body Z, no longer its velocity relative to the ship; a checkpoint taken up gives
+    the same recorded attitudes."""
+    import numpy as np
+    from sim import geometry as sgeo
+    from sim import propagate as prop
+    sc = _kkv_engagement()
+    sim = prop.LiveSim(sc).run()
+    tr = sim.truth()
+    kid = "ship/KKV#0"
+    i = sim.idx[kid]
+    assert kid in tr.att_ids
+    q = tr.att_q[:, tr.att_ids.index(kid)]
+    born = tr.t_s >= tr.t_appear_s[i] - 1e-9
+    alive = born & np.isfinite(tr.r_km[:, i, 0])
+    assert np.isnan(q[~born]).all() and np.isfinite(q[alive]).all() and alive.sum() > 10
+    assert np.allclose(np.linalg.norm(q[alive], axis=1), 1.0)
+    g = sgeo.geometry(sc, tr)
+    j = g.ids.index(kid)
+    seen = 0
+    for n, t in enumerate(g.t_s):
+        m = tr.attitude(kid, float(t))
+        if m is None or not np.isfinite(g.nose_ship[n, j, 0]):
+            continue
+        want = sgeo._ship_m(tr, float(t)).T @ m[:, 2]
+        assert np.allclose(g.nose_ship[n, j], want, atol=1e-9)
+        seen += 1
+    assert seen > 10
+    again = prop.LiveSim(sc)
+    again.advance_to(35.0)
+    again.restore(again.checkpoint_before(12.0))                               # in the burn
+    again.run()
+    assert np.array_equal(again.truth().att_q, tr.att_q, equal_nan=True)
