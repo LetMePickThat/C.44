@@ -107,9 +107,9 @@ Rules:
 
 Phases, in order:
 
-1. **Ejection**: the KKV appears in its cell at the launch time, with the ship's velocity plus `eject_speed_mps`
-   along the cell axis (normal to the deck for NISO, toward the target's side for an enemy). Its body attitude at
-   launch: nose along the cell axis (to confirm; natural for a vertical launch cell).
+1. **Ejection**: the KKV appears in its cell at the launch time, with the ship's velocity plus the rotation term
+   w x r plus `eject_speed_mps` along the cell axis (normal to the deck for NISO, toward the target's side for an
+   enemy; section 4, C4-C5). Its body attitude at launch: nose along the cell normal (C4).
 2. **Coast to ignition**: no thrust until the KKV is `ignition_dist_m` (10 m) from the ship.
 3. **Pitch-over**: the body turns toward the wanted thrust direction (toward the predicted intercept point),
    **limited by the KKV agility** (360 deg/s, 360 deg/s2; user's answer 3: "limitée"). Reason: the main engine is
@@ -120,15 +120,16 @@ Phases, in order:
    pitch-over the thrust is pointed **toward the predicted intercept point (PIP)**.
    - **PIP**: computed with the target at **constant velocity**, **recomputed at every step** (user's answer 2).
 5. **Guidance**: **proportional navigation takes over during the main burn, as soon as the pitch-over ends**
-   (user's answer 1b): **the main motor and the DACS together realise the PN command** (user, 6 December 2026): the
-   motor's axial thrust along the real nose plus the DACS lateral acceleration (normal to the nose, up to 75 g,
-   within its 1000 m/s budget) combine to give the commanded acceleration. The existing PN law of the simulator applies
+   (user's answer 1b; end of the pitch-over at 0.01 deg, C2): **the main motor and the DACS together realise the PN
+   command** (user, 6 December 2026): the motor's axial thrust along the real nose plus the DACS lateral acceleration
+   (normal to the nose, up to 75 g, within its 1000 m/s budget) combine to give the commanded acceleration, with the
+   saturation rules of C1 and the intermittent DACS of C6 (section 4). The existing PN law of the simulator applies
    (`sim/propagate.py`, `LiveSim._accel`, and `sim/fast.pn_command`: navigation constant `sim.pn_n`, command normal to
    the line of sight); the acceleration bound of a launched KKV is the new DACS / motor values, not the radar class's
    `accel_max_mps2`.
-6. **After the burn**: DACS only (lateral, budget permitting); empty budget: ballistic.
+6. **After the burn**: DACS only (lateral, budget permitting, the reserve kept by C6); empty budget: ballistic.
 7. **End**: as today, the guidance ends when the range opens again; the miss distance is the closest approach over
-   the step (`_pn_update`).
+   the step (`_pn_update`). What Truth records per launched KKV: C7.
 
 Throughout: **gravity applies** (central body, J2, other bodies, as for every object; user's answer 6).
 
@@ -142,31 +143,56 @@ Attitude (step D):
 - **V2, option A (roadmap, open points)**: the attitude drives the thrust (only its component along the real body
   axis, or none until aligned), propagation and attitude coupled step by step.
 
-## 4. Points settled and points left open
+## 4. Points settled
 
-Settled by the user on 6 December 2026: the limited pitch-over drives the thrust direction; the motor and the DACS
-together realise the PN command; the cell layout and the fore-to-aft order of section 2.2; the ship's centre of
-gravity at the centre of the model for now.
+Settled by the user on 6 December 2026 (first list): the limited pitch-over drives the thrust direction; the motor
+and the DACS together realise the PN command; the cell layout and the fore-to-aft order of section 2.2; the ship's
+centre of gravity at the centre of the model for now.
 
-Left open:
+Settled by the user on 6 December 2026 (step C, points C1-C7):
 
-1. **Split between motor and DACS**: the motor gives a fixed 25 g along the real nose; the DACS gives up to 75 g
-   normal to it. The way the attitude is steered so that the sum meets the PN command (and what happens when the
-   command cannot be met, or once the motor has burnt out) is for the implementer to propose and the user to accept.
-2. **End of the pitch-over**: criterion (angle between nose and wanted direction below a tolerance; the attitude
-   module uses `REACHED_TOL_DEG = 0.01` deg for its slews).
-3. **Which "intercept point"** when the target is the ownship and when it is another object (`target`: "ship", an
-   object id, a group member `<group>#<k>`, as the existing `pn` manoeuvre).
-4. **Ship rotation** (w x r) added to the ejection velocity or not; attitude of the KKV at ejection (nose along the
-   cell axis assumed).
-5. **Enemy launch**: which axis is the enemy hull axis (its body Z, as for every flying body), and whether its
-   KKVs also eject at 75 m/s.
-6. **Delta-v accounting**: whether the DACS budget is spent during the burn too (by its lateral share) and whether
-   gravity losses count (they should not: budgets count the thrust's own acceleration).
-7. **What the record keeps** per launched KKV (launch time, ignition, end of burn, DACS used, budget empty), for the
-   views and the tests.
+- **C1, split between motor and DACS**: the motor gives 25 g along the real nose, the DACS the lateral part (normal
+  to the nose, up to 75 g); the largest resultant is sqrt(25^2 + 75^2) = 79.06 g.
 
-## 5. Scenario format (step B, proposal)
+  | PN command | Behaviour |
+  |---|---|
+  | below 25 g | resultant held at 25 g, in the direction of the PN command (the motor cannot be throttled) |
+  | 25 to 79.06 g | command realised exactly by motor + DACS |
+  | above 79.06 g | saturated at 79.06 g, in the direction of the PN command |
+
+  The DACS budget is debited by the lateral acceleration actually delivered; once it is empty the KKV keeps only its
+  axial thrust until burn-out, then flies ballistic.
+- **C2, end of the pitch-over**: angle between the nose and the wanted direction <= 0.01 deg, the existing
+  `attitude.REACHED_TOL_DEG`; no new parameter.
+- **C3, intercept point (PIP)**: `target = "ship"`: the ownship's centre of gravity; an object id: that object's
+  position; `<group>#<k>`: that member's position; in every case predicted with the target at constant velocity,
+  recomputed at every step.
+- **C4, ejection**: initial velocity = ship velocity + w x r (rotation of the ship, r = launch point from the CG) +
+  ejection velocity, for NISO and the enemy ships; initial attitude: nose along the cell normal (NISO: +Y or -Y
+  according to the block; enemy: toward the target's side).
+- **C5, enemy ships**: ejection at 75 m/s as NISO, single point 10 m from the hull axis, at mid-length, on the side
+  facing the target, normal to the ship's axis, every KKV from that point.
+- **C6, DACS delta-v**: every lateral acceleration actually delivered spends the 1000 m/s budget, during the main burn
+  too; gravity losses are not counted. The DACS is **intermittent**: it switches on when a lateral correction is
+  needed, off when not, and on again later, so as to **keep divert in reserve for after the main motor's burn-out**.
+  After burn-out it serves the PN while its budget lasts; once empty, ballistic.
+- **C7, record of Truth per launched KKV** (for the views and the tests; saved and restored by `checkpoint` /
+  `restore`): `launch_time_s`, `ignition_time_s`, `pitchover_end_time_s`, `motor_end_time_s`, `motor_dv_used_mps`,
+  `dacs_dv_used_mps`, `dacs_budget_empty`, `miss_distance_m`.
+
+## 4 bis. Remarks to check before coding
+
+1. **C1 below 25 g**: the PN command is normal to the line of sight; holding the resultant at 25 g "in the direction
+   of the command" turns a small correction into a 25 g sideways push (overcorrection, chattering), and the
+   direction is undefined when the command tends to zero (KKV already on a collision course). Where the surplus of
+   the unthrottled motor goes (for instance along the line of sight, raising the closing speed, the lateral part
+   staying the PN command) is to be decided.
+2. **C6, reserve of divert**: the rule that keeps the DACS off "to keep divert" is not given (a reserve in m/s kept
+   for after burn-out? a dead band on the command?); without one, C1 spends the DACS whenever the command needs it.
+3. **C7, miss distance**: Truth already records `miss_km` for every guided row (`_pn_update`); `miss_distance_m`
+   should be that value (unit aside), not a second computation.
+
+## 5. Scenario format (step B; identifiers settled)
 
 A new list `"launches"` under the ship and under an object of class SHIP:
 
@@ -175,8 +201,13 @@ A new list `"launches"` under the ship and under an object of class SHIP:
               "block": "auto" (default, the target's side) | "+Y" | "-Y"   (NISO only)}]
 ```
 
-- each launched KKV becomes a row of its own, class KKV, id `<ship id>/KKV#<k>` (the ownship: `OWNSHIP/KKV#<k>` or
-  `ship/KKV#<k>`, to choose), identity inherited from the ship;
+- each launched KKV becomes a row of its own, class KKV, identity inherited from the ship;
+- **identifier (settled by the user, 6 December 2026)**: internal id built from the **stable id of the launching
+  ship**, never from its display name: `ship/KKV#<k>` for the ownship (the row id of the ship is `ship`,
+  `propagate._ship_row`), `<object id>/KKV#<k>` for an enemy ship (e.g. `SHIP_1/KKV#3`); the views and the Elements
+  tree show the launcher's display name (`OWNSHIP/KKV#3`, `ship.name` being renamable). Reason: `row_seed` derives
+  the draws from the row id, and `first_change`, `checkpoint` and `restore` match rows by id; a rename must change
+  neither;
 - the editor holds them **under their ship in the Elements tree** (step E);
 - validation and normalisation in `sim/scenario.py` (`validate`, defaults filled, clear error messages; the
   module docstring describes the format and must be updated);
@@ -201,7 +232,7 @@ the central body):
 - `_pn_update`: PN start / end and miss distance per guided row;
 - `checkpoint` / `restore` (`_STATE`): every new per-row state (phase, dv used, ...) must be saved and restored, or
   the live editing restarts give different results;
-- `Truth`: add what section 4 point 7 decides.
+- `Truth`: add the record of section 4, C7.
 
 `app/sim/attitude.py`: the flown attitudes (`Flyer`, the compiled `Fleet` via `sim/fast.fleet_step_all`); a new type
 `thrust` (step D) and per-class agility (today SHIP and KKV use the ownship's `repointing.*` limits "until classes

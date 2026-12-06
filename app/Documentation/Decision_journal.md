@@ -2674,5 +2674,22 @@ acceptable when they simplify.
 Specification for the implementation of the flight, with every variable, the reasoning, the points still open and
 the places in the code: `KKV_flight_specification.md`.
 
+**Identifiers and step C settled by the user (6 December 2026, detail in `KKV_flight_specification.md` §4-5)**:
+- internal id of a launched KKV from the stable id of its ship: `ship/KKV#<k>` for the ownship, `<object id>/KKV#<k>`
+  for an enemy ship; the views show the launcher's display name (`ship.name` never enters an id: `row_seed`,
+  `first_change`, `checkpoint` and `restore` work on ids);
+- C1 motor / DACS: PN command below 25 g -> resultant 25 g in its direction; 25-79.06 g -> exact; above -> saturated
+  at 79.06 g (sqrt(25^2 + 75^2)); DACS budget debited by the lateral acceleration delivered;
+- C2 end of the pitch-over at 0.01 deg (`REACHED_TOL_DEG`); C3 PIP: the ship's CG, an object or a group member, target
+  at constant velocity, recomputed every step;
+- C4 initial velocity = ship velocity + w x r + ejection; nose along the cell normal; C5 enemy ships eject at 75 m/s
+  too;
+- C6 DACS budget spent during the burn too, gravity losses not counted; the DACS is intermittent, to keep divert for
+  after burn-out;
+- C7 record per launched KKV: launch, ignition, end of pitch-over, end of burn, motor and DACS delta-v used, budget
+  empty, miss distance.
+Remarks to check before coding (specification §4 bis): C1 below 25 g (sideways push, direction undefined near a
+zero command), the reserve rule of C6, `miss_distance_m` = the existing `miss_km`.
+
 **State**: decisions recorded; **the coding of the flight of the launched KKVs is not started** (it could not be
 produced in the sessions of 6 December 2026); the RCS truth tables (export and reading in Truth) can be taken up on their own.
