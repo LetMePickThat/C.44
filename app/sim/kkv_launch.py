@@ -53,6 +53,8 @@ class KkvLaunch:
     enemy_launch_radius_m: float
     turn_step_s: float
     thrust_min_mps2: float
+    eject_speed_sigma_mps: float = 0.0
+    dispersion: bool = False
 
     # ---- derived values ----
     @property
@@ -114,12 +116,16 @@ _FLOATS = ("eject_speed_mps", "ignition_dist_m", "motor_accel_mps2", "motor_dv_m
            "dacs_dv_mps", "dacs_reserve_mps", "slew_rate_dps", "slew_accel_dps2", "niso_deck_y_m",
            "niso_deck_x_min_m", "niso_deck_x_max_m", "niso_deck_z_min_m", "niso_deck_z_max_m",
            "niso_set_pitch_m", "niso_cell_pitch_m", "set_interval_s", "enemy_launch_radius_m", "turn_step_s",
-           "thrust_min_mps2")
+           "thrust_min_mps2", "eject_speed_sigma_mps")
+_BOOLS = ("dispersion",)
 _INTS = ("niso_sets_across", "niso_sets_along", "niso_cells_across", "niso_cells_along")
 _POSITIVE = ("eject_speed_mps", "motor_accel_mps2", "motor_dv_mps", "dacs_accel_mps2", "slew_rate_dps",
              "slew_accel_dps2", "niso_deck_y_m", "niso_set_pitch_m", "niso_cell_pitch_m", "set_interval_s",
              "turn_step_s", "thrust_min_mps2") + _INTS
-_NON_NEGATIVE = ("ignition_dist_m", "dacs_dv_mps", "dacs_reserve_mps", "enemy_launch_radius_m")
+_NON_NEGATIVE = ("ignition_dist_m", "dacs_dv_mps", "dacs_reserve_mps", "enemy_launch_radius_m",
+                 "eject_speed_sigma_mps")
+N_DRAWS = 8     # standard normals drawn per launched KKV at once (dispersion: [0] ejection speed, the others for the
+                # next steps), so that a step added later leaves the earlier draws as they were
 
 
 def load(get: Optional[Callable[[str], Any]] = None) -> KkvLaunch:
@@ -143,6 +149,14 @@ def load(get: Optional[Callable[[str], Any]] = None) -> KkvLaunch:
     for name in _NON_NEGATIVE:
         if raw[name] < 0:
             raise ParamError(f"{SECTION}.{name} = {raw[name]!r}: must be >= 0")
+    for name in _BOOLS:
+        v = get(f"{SECTION}.{name}")
+        if not isinstance(v, bool):
+            raise ParamError(f"{SECTION}.{name} = {v!r}: true or false is expected")
+        raw[name] = v
+    if raw["eject_speed_sigma_mps"] * 3.0 >= raw["eject_speed_mps"]:
+        raise ParamError(f"{SECTION}.eject_speed_sigma_mps = {raw['eject_speed_sigma_mps']}: 3 sigma must stay below "
+                         f"eject_speed_mps = {raw['eject_speed_mps']}")
     k = KkvLaunch(**raw)
     if k.dacs_reserve_mps > k.dacs_dv_mps:
         raise ParamError(f"{SECTION}.dacs_reserve_mps = {k.dacs_reserve_mps} exceeds the DACS budget "

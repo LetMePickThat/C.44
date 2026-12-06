@@ -356,3 +356,17 @@ only with the user's OK. Update the box here in the same commit as the step (the
 | F2 | Truth reads the tables: `sim/rcs_truth.py` (`Table.sigma_m2`, bilinear el / az with az wrapping, frequency interpolation, `aspect`: el, az, psi from the body attitude, the direction of the apertures and the transmitted field); the geometry uses them for every object with a file (full attitude recorded or flown; a body without one: X normal to its nose and the ICRF Z; field: the owner face's e_v, the ship's Z with no face, made normal to the line of sight); `Geometry.rcs_file`; `rcs_file` validated; a free key for the live edit | `radar_system.toml` (`[sim.rcs_files]`), `sim/rcs_truth.py`, `sim/geometry.py` (`_table_rcs`, `_frame_of_nose`, `_recorded_quats`), `sim/scenario.py` (`_check_rcs_file`), `sim/live.py`, tests `test_rcs_truth_table`, `test_geometry_reads_the_rcs_files` (`test_aspect_rcs_direction_and_structure` keeps the class model with `rcs_file: none`) | **done** 6 Dec 2026 |
 | F3 | editor: "RCS file" in the form of an object and of a group (class default shown with its model, the tables of `assets/rcs`, class model); the 3D view's panel tells where the RCS comes from | `gui/scenario_tab.py`, `gui/sim_view.py`, `sim/geometry.py` (`lazy_geometry`), test `test_scenario_editor_rcs_file`; whole `test_sim.py` 91 passed | **done** 6 Dec 2026 |
 | -- | N3 with the user's OK (expected: reference cases unchanged, as after the KKV flight) | N3 launched by the user | **done** 6 Dec 2026: N3 PASSED in 81.5 min (the user using the app meanwhile), 10 reference cases unchanged (0 value differs), traceability +1 entry (`sim.rcs_files.KKV`), Reference_cases.md 346 tests |
+
+**Launch dispersion** (user, 6 December 2026): the KKVs of one enemy salvo (one launch point, one instant) flew
+exactly the same path. Option (a): a dispersion per launched KKV (NISO's and the enemies'), drawn once from the
+scenario seed and the KKV's id (8 standard normals at once, stream `SEED_KKV_DISPERSION`), switch
+`[sim.kkv_launch] dispersion` (false: the perfect flight); five steps, one parameter each, the user testing in the
+app before the next.
+
+| Step | Content | Files | State |
+|---|---|---|---|
+| D-1 | ejection speed: `eject_speed_mps` + `eject_speed_sigma_mps` (1 m/s) x z0 (3 sigma below the nominal speed); the ignition delay stays nominal (step D-3) | `radar_system.toml`, `sim/kkv_launch.py` (`dispersion`, `eject_speed_sigma_mps`, `N_DRAWS`), `sim/propagate.py` (`_kkv_draws`, `_launch_place`), test `test_kkv_launch_dispersion_ejection_speed` (`test_kkv_launch_rows_and_cells` without dispersion); demo scenario: SHIP_1's 4 KKVs 0.2-1.1 m apart 1 s after launch, 1.5-11 m after 15 s, all 22 KKVs hit | **done** 6 Dec 2026, to be tried in the app by the user |
+| D-2 | ejection direction (2 deg, 1 sigma) | | to do |
+| D-3 | ignition delay (0.05 s, 1 sigma) | | to do |
+| D-4 | main motor acceleration (1 %, 1 sigma) | | to do |
+| D-5 | thrust misalignment (0.2 deg, 1 sigma) | | to do |

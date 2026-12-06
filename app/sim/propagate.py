@@ -93,6 +93,7 @@ _NO_BODIES, _NO_MU = np.zeros((0, 3)), np.zeros(0)  # no other body (sim.third_b
 _NO_GRID = np.zeros((4, 0, 3))                       # ... their grid (fast.coast_path)
 BURN_SUBSTEPS = 20                                 # manoeuvre node preview: a burn in this many RK4 steps at least
 SEED_SINGER, SEED_GROUP = 0, 1                     # L3: the generators named [seed, this, crc32(row id)]
+SEED_KKV_DISPERSION = 2                             # the launch dispersion of a launched KKV (kkv_launch.N_DRAWS)
 
 
 def row_seed(seed: int, kind: int, oid: str) -> list:
@@ -772,8 +773,12 @@ class LiveSim:
                     side = np.cross(axis, [1.0, 0.0, 0.0])
             normal = side / np.linalg.norm(side)
             rel = kl.KKV.enemy_launch_radius_m * normal
+        z = self._kkv_draws(w.id)
+        speed = kl.KKV.eject_speed_mps
+        if z is not None:                                 # dispersion step 1: the ejection speed
+            speed += kl.KKV.eject_speed_sigma_mps * z[0]
         x[i, :3] = x[src, :3] + 1e-3 * rel
-        x[i, 3:] = x[src, 3:] + 1e-3 * (np.cross(omega, rel) + kl.KKV.eject_speed_mps * normal)
+        x[i, 3:] = x[src, 3:] + 1e-3 * (np.cross(omega, rel) + speed * normal)
         self.kkv_nose[i] = normal
         ref = m[:, 0] if owner == "ship" else axis      # its X: the ship's X (NISO), the hull axis (enemy)
         zx = np.cross(normal, ref)
@@ -783,6 +788,14 @@ class LiveSim:
         self.kkv_m[i] = np.column_stack([np.cross(ky, normal), ky, normal])
         self.kkv_w[i] = omega
         return True
+
+    def _kkv_draws(self, kid: str) -> Optional[np.ndarray]:
+        """The launch dispersion of the launched KKV kid (user, 6 December 2026): kkv_launch.N_DRAWS standard
+        normals from the scenario seed and its id (the same at every run, at every restart of the live run, whatever
+        the other rows); None without dispersion ([sim.kkv_launch] dispersion = false)."""
+        if not kl.KKV.dispersion:
+            return None
+        return np.random.default_rng(row_seed(self.seed, SEED_KKV_DISPERSION, kid)).standard_normal(kl.N_DRAWS)
 
     def _kkv_turning(self, t: float) -> bool:
         """A launched KKV under thrust at t has not finished its pitch-over (the step is then cut at turn_step_s)."""

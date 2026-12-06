@@ -2190,12 +2190,14 @@ def test_kkv_launches_live_changes():
     assert {"S1", "S1/KKV#0", "S1/KKV#1", "ship/KKV#0", "ship/KKV#1"} <= paths and "ship" not in paths
 
 
-def test_kkv_launch_rows_and_cells():
+def test_kkv_launch_rows_and_cells(monkeypatch):
     """Phase 6, C1: the launched KKVs are rows after every object and group member; they appear at t_s + 0.5 s per
     16 (the sets in parallel); the ownship's in a cell of the block (auto: the target's side; a full block hands
     over to the other), at the cell on the ship's attitude from its centre of gravity; an enemy ship's at its centre;
-    identity of the launcher; a checkpoint taken up gives the same run."""
+    identity of the launcher; a checkpoint taken up gives the same run (the nominal ejection: no dispersion)."""
     import numpy as np
+    from sim import kkv_launch as kl
+    monkeypatch.setattr(kl, "KKV", dataclasses.replace(kl.KKV, dispersion=False))
     from core import environment as env
     from sim import kkv_launch as kl
     from sim import propagate as prop
@@ -2258,6 +2260,37 @@ def test_kkv_launch_rows_and_cells():
     again.run()
     assert np.array_equal(again.truth().r_km, tr.r_km, equal_nan=True)
     assert np.array_equal(again.kkv_cell, sim.kkv_cell) and np.array_equal(again.kkv_block, sim.kkv_block)
+
+
+def test_kkv_launch_dispersion_ejection_speed(monkeypatch):
+    """Launch dispersion, step 1 (user, 6 December 2026): the KKVs of one enemy salvo (one launch point, one instant)
+    leave at ejection speeds drawn around eject_speed_mps (eject_speed_sigma_mps, from the scenario seed and the KKV's
+    id: the same at every run), so their paths differ; dispersion = false gives the one nominal speed back."""
+    from sim import kkv_launch as kl
+    sc = _base()
+    sc["meta"]["duration_s"] = 2.0
+    sc["groups"] = []
+    sc["objects"] = [{"id": "E", "class": "SHIP", "state": {"type": "relative", "range_km": 300.0, "phi_deg": 0.0,
+                                                           "eps_deg": 90.0, "v_close_mps": 0.0},
+                      "launches": [{"t_s": 1.0, "n": 4, "target": "ship"}]}]
+    assert scn.validate(sc) == []
+    sc = scn.normalise(sc)
+
+    def speeds():
+        s = prop.LiveSim(sc)
+        s.advance_to(1.1)                                          # (launched at 1 s, coasting to its ignition)
+        e = s.idx["E"]
+        out = []
+        for k in range(4):
+            i = s.idx[f"E/KKV#{k}"]
+            out.append(1e3 * float(np.linalg.norm(s.x[i, 3:] - s.x[e, 3:])))
+        return np.array(out)
+    v = speeds()
+    assert np.allclose(v, speeds())                                # reproducible
+    assert np.ptp(v) > 0.05 and np.all(np.abs(v - kl.KKV.eject_speed_mps) < 4 * kl.KKV.eject_speed_sigma_mps + 0.5)
+    monkeypatch.setattr(kl, "KKV", dataclasses.replace(kl.KKV, dispersion=False))
+    v0 = speeds()
+    assert np.ptp(v0) < 1e-6
 
 
 def test_kkv_launch_pitchover_and_burn():
