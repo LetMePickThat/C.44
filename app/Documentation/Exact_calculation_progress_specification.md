@@ -1,0 +1,49 @@
+# Progress of the exact calculation (Radar Mission Preparation)
+
+Requested by the user on 6 December 2026: the progress bar of the exact calculation in RMP rebuilt on the model of the
+SER calculator (`SER_CALCULATOR/run_all.py` Tracker, `ser_gui.py` show_progress): a precise description of each step,
+the bar moved by the completion of parts of the work.
+
+## 1. Purpose, inputs, outputs
+
+- **Before**: the bar counts finished sectors only (2 sectors: two jumps), then turns "busy" for the whole mission-level
+  passes (global optimisation, allocation, reallocation, relief, peak, saturation, redundancy, verdict), with no weight
+  and no time left.
+- **Inputs**: the events of the calculation (`core.optimizer.run`): a sector starts, a batch of candidate frequencies is
+  evaluated (coarse centres, fine centres, beam spacings), the sector's plan is built, the sector ends; each
+  mission-level pass starts and ends. The durations measured at the last calculation.
+- **Outputs**: the bar of RMP (fraction, step and sub-step, elapsed time, time left) and a progress file next to the
+  mission, read the same way by a calculation run outside the interface (command line, tests).
+
+## 2. Decisions (user, 6 December 2026)
+
+| # | Decision |
+|---|---|
+| P1 | Weight of each part of the work = its **last measured duration** (per sector and per mission-level pass, kept in a file); a sector never computed: an estimate from its size (domain, range, targets), scaled by the speed seen on the others. |
+| P2 | Grain inside a sector: **the candidate frequencies** (each batch evaluated: coarse centres k/N, fine centres k/N, beam spacings k/N) **then the plan** (waveform set, tracking, bins). |
+| P3 | **Time left** shown ("about X min left"), corrected by the speed measured during the calculation. |
+| P4 | **Progress file** written next to the mission (step n, elapsed, part running), as the SER calculator's `progress_run_all.txt` and the N3's step counter. |
+
+Rules taken from the SER calculator: the bar never goes backwards; inside the part running it moves at the measured
+rate, never past the end of the current sub-step; a part that ends sets the bar to its end.
+
+## 3. Design (to be validated with the tracker)
+
+- `core/progress.py` (new, no interface): the events written as short lines to the progress file by whichever process
+  computes (main process, sector workers, frequency workers: the path inherited through an environment variable);
+  a `Tracker` that reads the lines, weighs them with the measured durations and gives (fraction, cap, rate, label,
+  time left); the durations measured at the end saved for the next calculation.
+- `core/optimizer.py`: events only (no change of any result): sector start / end, each frequency batch done (the
+  results of `ex.map` taken one by one), plan start, each mission-level stage start / end.
+- `gui/main_window.py`: the dialog's bar and label driven by the Tracker every second (format
+  `38.2 % · Sector S01 (1/2) - coarse frequencies 37/120 · 4 min 12 s · about 6 min left`).
+
+## 4. Tracker
+
+| Task | What | State |
+|---|---|---|
+| a | This specification, decisions P1-P4 | done 6 Dec 2026 |
+| b | `core/progress.py`: events, file, Tracker (weights, rate, cap, time left), durations kept; unit test | to do |
+| c | `core/optimizer.py`: the events (results unchanged: equality test on a mission) | to do |
+| d | `gui/main_window.py`: the bar and its label from the Tracker; offscreen test | to do |
+| e | Check on a real mission (KKV test) | to do |
