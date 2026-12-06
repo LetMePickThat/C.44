@@ -53,6 +53,7 @@ from core.params import P
 
 from . import attitude as att
 from . import ephemeris as eph
+from . import kkv_pointing as kpt
 from . import rcs_truth as rt
 from . import scenario as scn
 from .propagate import Truth, row_seed
@@ -243,7 +244,8 @@ def _recorded_noses(truth: Truth, ts: np.ndarray, cols: np.ndarray) -> np.ndarra
 
 
 def _recorded_quats(truth: Truth, ts: np.ndarray, cols: np.ndarray) -> np.ndarray:
-    """(n_t, k, 4) unit quaternions of the recorded attitude columns cols at the instants ts (see _recorded_noses)."""
+    """(n_t, k, 4) unit quaternions of the recorded attitude columns cols at the instants ts (see _recorded_noses),
+    with the pointing jitter of the KKVs (Truth.att_jit, section 9 of KKV_flight_specification.md)."""
     ta = truth.att_t_s
     k = np.clip(np.searchsorted(ta, ts, side="right") - 1, 0, len(ta) - 2)
     u = np.clip((ts - ta[k]) / (ta[k + 1] - ta[k]), 0.0, 1.0)[:, None]
@@ -257,7 +259,12 @@ def _recorded_quats(truth: Truth, ts: np.ndarray, cols: np.ndarray) -> np.ndarra
         th = np.arccos(np.minimum(d, 1.0))
         sth = np.sin(th)
         sl = (np.sin((1.0 - u) * th)[..., None] * q0 + np.sin(u * th)[..., None] * q1) / sth[..., None]
-    return np.where((d > 0.9995)[..., None], lin, sl)
+    q = np.where((d > 0.9995)[..., None], lin, sl)
+    jt = truth.att_jit
+    if len(jt) and len(cols) and jt[cols, :, :, 0].any():
+        tt = np.broadcast_to(np.asarray(ts, float)[:, None], q.shape[:2])
+        q = kpt.apply(q, kpt.quats(jt[cols][None], tt))
+    return q
 
 
 def _unit(x: np.ndarray) -> np.ndarray:

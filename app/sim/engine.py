@@ -205,7 +205,8 @@ def params_hash() -> str:
     return values_stamp(P)
 
 
-_TRUTH_ARRAYS = ("t_s", "r_km", "v_kms", "t_appear_s", "t_impact_s", "t_pn_start_s", "miss_km", "att_t_s", "att_q")
+_TRUTH_ARRAYS = ("t_s", "r_km", "v_kms", "t_appear_s", "t_impact_s", "t_pn_start_s", "miss_km", "att_t_s", "att_q",
+                 "att_jit")                         # att_jit: KKV pointing jitter (absent from an older journal: none)
 _TRUTH_LISTS = ("ids", "classes", "group_of", "att_ids", "att_events", "kkv")   # kkv: launched KKVs (phase 6, C5)
 
 
@@ -249,7 +250,7 @@ def load_journal(path: str) -> Tuple[dict, Truth, geo.Geometry, Optional[Dict[st
         if int(z["journal_version"]) != JOURNAL_VERSION:
             raise ValueError(f"{path}: journal version {int(z['journal_version'])}, this tool reads {JOURNAL_VERSION}")
         sc = json.loads(str(z["scenario_json"]))
-        kw = {k: z[f"truth.{k}"] for k in _TRUTH_ARRAYS}
+        kw = {k: z[f"truth.{k}"] for k in _TRUTH_ARRAYS if f"truth.{k}" in z.files}   # (added since: its default)
         kw.update({k: json.loads(str(z[f"truth.{k}"])) for k in _TRUTH_LISTS
                    if f"truth.{k}" in z.files})                   # (a field added since: its default)
         truth = Truth(body=Body.of(str(z["truth.body"])), **kw)

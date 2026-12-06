@@ -62,6 +62,7 @@ The truth is recorded every sim.log_step_s (the playback interpolates with a cub
 from __future__ import annotations
 
 import copy
+from functools import lru_cache
 import math
 import zlib
 from dataclasses import dataclass, field
@@ -77,6 +78,7 @@ from core.params import P
 from . import attitude as att
 from . import fast
 from . import kkv_launch as kl
+from . import kkv_pointing as kpt
 from . import ephemeris as eph
 from . import scenario as scn
 
@@ -410,7 +412,9 @@ class Truth:
     point C7 of Documentation/KKV_flight_specification.md), by its id, as known at the time of the record: launcher,
     target, block and cell (NISO), launch_time_s, ignition_time_s, pitchover_end_time_s, motor_end_time_s (None until
     reached), motor_dv_used_mps, dacs_dv_used_mps, dacs_budget_empty, miss_distance_m (= miss_km x 1000, None before
-    the guidance)."""
+    the guidance). att_jit (n_att, 3, m, 3): the pointing jitter terms of each attitude column (section 9 of
+    Documentation/KKV_flight_specification.md: a KKV's, zero amplitudes otherwise; empty: none), applied where the
+    attitude is read (attitude(), geometry), not to the flight."""
     body: Body
     ids: List[str]
     classes: List[str]
@@ -427,10 +431,11 @@ class Truth:
     att_q: np.ndarray = field(default_factory=lambda: np.zeros((0, 0, 4)))
     att_events: List[dict] = field(default_factory=list)
     kkv: Dict[str, dict] = field(default_factory=dict)
+    att_jit: np.ndarray = field(default_factory=lambda: np.zeros((0, 3, 0, 3)))
 
     def attitude(self, oid: str, t_s: float) -> Optional[np.ndarray]:
-        """Body -> ICRF matrix of a body flying waypoints, or of a launched KKV, at t_s (SLERP between steps); None
-        before it exists."""
+        """Body -> ICRF matrix of a body flying waypoints, or of a launched KKV, at t_s (SLERP between steps), with
+        its pointing jitter (a KKV, att_jit); None before it exists."""
         j = self.att_ids.index(oid)
         t = self.att_t_s
         k = int(np.clip(np.searchsorted(t, t_s, side="right") - 1, 0, len(t) - 2))
@@ -438,7 +443,10 @@ class Truth:
         if not (np.isfinite(q0).all() and np.isfinite(q1).all()):
             return None
         u = float(np.clip((t_s - t[k]) / (t[k + 1] - t[k]), 0.0, 1.0))
-        return frames.quat_to_matrix(att.slerp(q0, q1, u))
+        q = att.slerp(q0, q1, u)
+        if j < len(self.att_jit) and self.att_jit[j, :, :, 0].any():
+            q = kpt.apply(np.asarray(q, float), kpt.quats(self.att_jit[j], np.array(float(t_s))))
+        return frames.quat_to_matrix(q)
 
     def exists(self) -> np.ndarray:
         return np.isfinite(self.r_km[..., 0])
@@ -497,6 +505,17 @@ def _ship_row(sc: dict) -> _Row:
     spec = {"manoeuvres": sc["ship"].get("manoeuvres", []),
             "overrides": {"maneuver_tau_s": SHIP_MANEUVER_TAU_S}}
     return _Row("ship", "", spec, bound_cls=SHIP_MANOEUVRE_CLASS)
+
+
+@lru_cache(maxsize=16)
+def _jit_terms(seed: int, ids: tuple, kkv: tuple, kp) -> np.ndarray:
+    """(n_att, 3, m, 3) pointing jitter terms of the attitude columns ids (kkv: a KKV's or not), read-only."""
+    out = np.zeros((len(ids), 3, kp.n_terms, 3))
+    for j, (oid, is_kkv) in enumerate(zip(ids, kkv)):
+        if is_kkv:
+            out[j] = kpt.terms(seed, oid, kp)
+    out.flags.writeable = False
+    return out
 
 
 def kkv_draws(seed: int, kid: str) -> Optional[np.ndarray]:
@@ -1415,7 +1434,14 @@ class LiveSim:
                      att_ids=[rows[i].id for i in self.att_cols], att_t_s=self.t_log[:j].copy(),
                      att_q=self.att_q[:j],
                      att_events=[dict(e, id=rows[i].id) for i in self.att_rows for e in self.flyers[i].events],
-                     kkv=self.kkv_record())
+                     kkv=self.kkv_record(), att_jit=self._att_jit())
+
+    def _att_jit(self) -> np.ndarray:
+        """The pointing jitter terms of the attitude columns (section 9 of KKV_flight_specification.md): a KKV's
+        (class KKV: launched, standalone, flying waypoints), zero amplitudes for the other bodies."""
+        ids = tuple(self.rows[i].id for i in self.att_cols)
+        kkv = tuple(self.rows[i].cls == "KKV" for i in self.att_cols)
+        return _jit_terms(self.seed, ids, kkv, kpt.KP)
 
     def kkv_record(self) -> Dict[str, dict]:
         """The record of each launched KKV at the current time (step C5, point C7): times reached so far (None
