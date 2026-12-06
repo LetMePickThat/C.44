@@ -370,3 +370,34 @@ app before the next. Steps D-1 to D-4 done; D-5 deferred to V2 (user, 6 December
 | D-3 | ignition delay: `ignition_delay_s` (10 / 75 = 0.133 s) + `ignition_sigma_s` (0.05 s) x z3, at least 10 % of the nominal; the burn keeps its length; ignition and burn-out events per KKV | `radar_system.toml`, `sim/kkv_launch.py`, `sim/propagate.py` (`kkv_draws`, `ignition_delay_s`, `_event_times`), test `test_kkv_launch_dispersion_ignition_delay` (the C3, C5 and preview tests fly the nominal flight); demo scenario: SHIP_1's delays 0.103-0.153 s, its 4 KKVs 2.4-7.8 m apart 1 s after launch, 30-125 m after 15 s, all 22 KKVs hit | **done** 6 Dec 2026, to be tried in the app by the user |
 | D-4 | main motor acceleration: `motor_accel_mps2` x (1 + `motor_accel_sigma_pct` (1 %) / 100 x z4), no clipping (load check: 3 sigma below 100 %); the delta-v `motor_dv_mps` stays fixed (solid motor: the charge is fixed, the burn rate varies), the burn time = dv / accel per KKV; burn-out event, guidance (delta-v left, rule C1(a), 25 g clip, largest resultant) and Truth `motor_dv_used_mps` per KKV; the DACS allowance in the burn unchanged (user, 6 Dec 2026) | `radar_system.toml`, `sim/kkv_launch.py`, `sim/propagate.py`, test `test_kkv_launch_dispersion_motor_accel` (the D-3 test: burn = dv / own accel); whole `test_sim.py` 96 passed | **done** 6 Dec 2026, to be tried in the app by the user |
 | D-5 | thrust misalignment (0.2 deg, 1 sigma) | -- | **deferred to V2** (user, 6 Dec 2026: effect judged small; see the V2 table of `Roadmap.md`); the draws z5, z6 stay free for it |
+
+## 9. Pointing jitter of the KKVs (user, 6 December 2026)
+
+**Why**: off thrust the seeker of a KKV is held exactly on its target, so a KKV aiming at OWNSHIP showed the radar
+one frozen aspect, hence a constant RCS. A real KKV oscillates about the perfect aim: its seeker (AD) has a tracking
+error and measurement noise, and its attitude control (on-off DACS thrusters about a dead band) holds the body only
+within a limit cycle.
+
+**Decisions** (user, 6 December 2026):
+
+| Point | Decision |
+|---|---|
+| phases | the whole flight (ejection, pitch-over, burn, guidance, off thrust) |
+| sources | two independent sources, the seeker (AD) and the attitude control, 0.5 deg (1 sigma) each, on every axis (pitch, yaw, roll): 0.71 deg (1 sigma) per axis in all |
+| law | pseudo-random: per source and per axis a sum of `n_sines` (3) sines of equal amplitude sigma x sqrt(2 / n), frequencies drawn uniform in 0.2-2 Hz (limit cycle of the dead band), phases uniform; drawn once per KKV from the scenario seed and its id (stream `SEED_KKV_POINTING`); a function of time, so the same at any instant whatever the record step, in the preview as in the full run |
+| roll | oscillates too (it changes the azimuth and the polarisation angle psi) |
+| objects | every KKV (class KKV): launched, standalone, flying waypoints |
+| effect | the attitude of a KKV as it is read (geometry: RCS, el / az; the 3D view's nose) = the flown attitude x the small rotation of the jitter (body frame); the trajectory, the guidance and the thrust are unchanged (V1 option B: the attitude follows the thrust, it does not drive it) |
+| switch | `[sim.kkv_pointing] jitter` (false: the perfect aim, tests) |
+
+**Storage**: Truth keeps the drawn terms per attitude column (`att_jit`, (n_att, 3 axes, m terms, 3): amplitude rad,
+angular frequency rad/s, phase rad; m = 2 x n_sines; zero amplitude for a body that is not a KKV); a journal written
+before has none (no jitter).
+
+| Step | Content | Files | State |
+|---|---|---|---|
+| J1 | documentation and parameters `[sim.kkv_pointing]` | this section, `radar_system.toml` | **done** 6 Dec 2026 |
+| J2 | module `sim/kkv_pointing.py`: load and checks, the terms of a KKV, the jitter rotation (quaternions) at any instants, vectorised; test of its statistics | `sim/kkv_pointing.py`, test `test_kkv_pointing_jitter_law` | to do |
+| J3 | Truth `att_jit` built by the propagation; `Truth.attitude` and the geometry (`_recorded_quats`) apply it; journal save / load (absent: none) | `sim/propagate.py`, `sim/geometry.py`, `sim/engine.py` | to do |
+| J4 | tests: a KKV aiming at OWNSHIP sees its RCS vary, el / az within a few sigma of the perfect aim, the same at every run, preview = full geometry, jitter = false gives the perfect aim | `tests/test_sim.py` | to do |
+| J5 | whole `test_sim.py` with the user's OK; the user tries it in the app | | to do |

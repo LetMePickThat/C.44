@@ -1197,6 +1197,14 @@ ignition_sigma_s = { value = 0.05, unit = "s", status = "V", source = "dispersio
 motor_accel_sigma_pct = { value = 1.0, unit = "%", status = "V", source = "dispersion step 4: standard deviation of the main motor acceleration around motor_accel_mps2, in percent, not clipped (3 sigma below 100 %); the delta-v motor_dv_mps stays fixed, the burn time = dv / accel per KKV (user, 6 Dec 2026)", date = "2026-12-06" }
 turn_step_s = { value = 0.01, unit = "s", status = "V", source = "truth sub-step while a launched KKV under thrust is still turning (pitch-over): the nose may turn 36 deg in a 0.1 s step (user, 6 Dec 2026)", date = "2026-12-06" }
 
+[sim.kkv_pointing]      # pointing jitter of every KKV (Truth only): section 9 of Documentation/KKV_flight_specification.md
+jitter = { value = true, unit = "-", status = "V", source = "the attitude of every KKV as read (RCS, el / az, 3D view) oscillates about the perfect aim; false: the perfect aim (tests) (user, 6 Dec 2026)", date = "2026-12-06" }
+seeker_sigma_deg = { value = 0.5, unit = "deg", status = "V", source = "seeker (AD) tracking error and noise, 1 sigma per axis, every axis (pitch, yaw, roll) (user, 6 Dec 2026)", date = "2026-12-06" }
+attitude_sigma_deg = { value = 0.5, unit = "deg", status = "V", source = "attitude control limit cycle (on-off DACS about a dead band), 1 sigma per axis, every axis; independent of the seeker's (user, 6 Dec 2026)", date = "2026-12-06" }
+f_min_hz = { value = 0.2, unit = "Hz", status = "V", source = "lowest frequency of the jitter sines (user, 6 Dec 2026)", date = "2026-12-06" }
+f_max_hz = { value = 2.0, unit = "Hz", status = "V", source = "highest frequency of the jitter sines (user, 6 Dec 2026)", date = "2026-12-06" }
+n_sines = { value = 3, unit = "-", status = "V", source = "sines per source and per axis, equal amplitudes sigma x sqrt(2 / n), frequencies uniform in f_min_hz-f_max_hz, phases uniform, drawn once per KKV (user, 6 Dec 2026)", date = "2026-12-06" }
+
 [sim.rcs_files]         # step F of Documentation/KKV_flight_specification.md: the truth RCS of a class read from a calculator table (assets/rcs/<model>_truth.npz, SER_CALCULATOR/tools/export_truth.py) instead of its approximate radar model; a class not listed keeps its model
 KKV = { value = "FR", unit = "-", status = "V", source = "F-6: default RCS file of the class KKV, the FR model of the SER calculator (user, 6 Dec 2026); an object picks another with its rcs_file, or 'none' for the class model", date = "2026-12-06" }
 
