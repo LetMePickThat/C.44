@@ -2707,5 +2707,26 @@ Method for the coding (user, same day): the documentation is updated before any 
 steps (A1, B1-B2, C1-C6, D1, E1; tracker in `KKV_flight_specification.md` §8), each ended by a commit and a push so
 that the work resumes at the first unchecked step.
 
-**State**: decisions recorded; **the coding of the flight of the launched KKVs is not started** (it could not be
-produced in the sessions of 6 December 2026); the RCS truth tables (export and reading in Truth) can be taken up on their own.
+**Coding, steps A1 to C4 done (6 December 2026, one commit and push each; detail and choices in
+`KKV_flight_specification.md` §4-5 and the tracker §8)**:
+
+| Step | What | Choices settled by the user (the recommended options unless said) |
+|---|---|---|
+| A1 | `[sim.kkv_launch]` (22 keys, then `turn_step_s`), `sim/kkv_launch.py` (load-time checks, derived values: burn 12.24 s, DACS 300 m/s in burn, 79.06 g, 128 cells per block) | values of the specification; min / max and across / along as separate keys |
+| B1 | scenario list `launches` (ownship and SHIP objects), ids `ship/KKV#<k>`, `<id>/KKV#<k>` | a full NISO block hands over to the other; no cell limit for enemy ships; any target except the launcher and its own KKVs (an enemy may fire at NISO's KKVs); `target` required; object ids without "/" |
+| B2 | live editing: `first_change` KKV by KKV, `affected_rows` | - |
+| C1 | one row per launched KKV after every object and group (existing results unchanged), salvo 16 per 0.5 s, cells fore to aft, block auto at the launch | row order after the objects and groups; implementation choices (salvo delay per launch, cells reused after 256, ownship's KKVs `friendly`, no launch when the launcher is gone) |
+| C2 | ejection: launcher velocity + w x r + 75 m/s along the cell normal; enemy point 10 m from the hull axis on the target's side | hull axis: +Z of a ship flying waypoints, else its inertial velocity (class SHIP default); NISO rotation: its flown attitude's rate |
+| C3 | pitch-over from the ejection toward the predicted intercept point (bounded slew 360 deg/s, 360 deg/s2), ignition 10 / 75 s after the launch, 25 g along the real nose for 12.24 s | ignition 10 m from the cell; PIP |dr + dv tau| = V tau (V the motor's delta-v left); the ships' slew law; KKV starts with the launcher's rotation; `turn_step_s` = 0.01 s while a KKV under thrust turns |
+| C4 | PN from the end of the pitch-over, motor + DACS (rule C1(a), exact 25-79.06 g, saturated above), DACS 300 m/s in burn then motor alone, after burn-out DACS alone with the nose on the target, ballistic after the PN end | nose between 25 and 79.06 g in the plane (command, line of sight) on the target's side; acceleration held per sub-step; seeker on the target after burn-out; DACS off and attitude frozen after the PN end |
+
+Tests (`tests/test_sim.py`, run with the user's OK): `test_kkv_launch_parameters`, `test_kkv_launches_format`,
+`test_kkv_launches_live_changes`, `test_kkv_launch_rows_and_cells`, `test_kkv_launch_pitchover_and_burn`,
+`test_kkv_launch_guidance_and_dacs`; the whole file 78 passed after C4. First engagements (target 300 km ahead,
+closing at 2 km/s): non-manoeuvring target hit (miss below 1 cm, DACS 155 m/s); a target accelerating 2 g during the
+whole approach empties the 1000 m/s and escapes (8.4 km). Game value given by the user for information: a NISO-type
+ship accelerates about 1.3 g at most (values unchanged).
+
+**State**: steps A1 to C4 coded and tested; next C5 (record per launched KKV in Truth, point C7), then C6 (further
+tests), D1 (attitude type `thrust`), E1 (editor); no N3 run yet (to be run with the user's OK after C-D). The RCS
+truth tables (export and reading in Truth) can be taken up on their own.
