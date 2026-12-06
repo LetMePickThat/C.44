@@ -1,0 +1,82 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+JOURNAL -- the radar journal of a run in the loop (step 6.4-1 e, decision I7 of
+Documentation/Radar_in_the_loop_specification.md): <mission>.radar.npz next to the mission file, uncompressed, written
+atomically; what the RADAR did and measured, never the truth (the association echo -> body is the world's scoring
+file, sim/radar_run.py).
+
+  meta            JSON: the run's information (mission, instant, plan signature, scenario name, duration, versions)
+  look.*          one row per look (loop.interface.Look): look_id, t_s, face, band, dir_ship (3), freq_ghz, pol,
+                  waveform, hpbw_deg
+  echo.*          one row per echo (loop.interface.Echo): look_id, range_km, range_rate_mps, off_u_deg, off_v_deg,
+                  rcs_dbsm, snr_db (NaN when not computed)
+The later sub-steps (detections, confirmations, tracks) add their own tables and raise JOURNAL_VERSION.
+"""
+from __future__ import annotations
+
+import json
+import os
+from typing import List, Sequence
+
+import numpy as np
+
+from .interface import INTERFACE_VERSION, Echo, Look
+
+JOURNAL_VERSION = 1
+_LOOK_FIELDS = ("look_id", "t_s", "face", "band", "dir_ship", "freq_ghz", "pol", "waveform", "hpbw_deg")
+_ECHO_FIELDS = ("look_id", "range_km", "range_rate_mps", "off_u_deg", "off_v_deg", "rcs_dbsm", "snr_db")
+
+
+def radar_path(mission_path: str) -> str:
+    """<mission>.radar.npz next to the mission file (I7)."""
+    return f"{os.path.splitext(mission_path)[0]}.radar.npz"
+
+
+def write(path: str, meta: dict, looks: Sequence[Look], echoes: Sequence[Echo]) -> None:
+    z = {"journal_version": np.array(JOURNAL_VERSION), "interface_version": np.array(INTERFACE_VERSION),
+         "meta": np.array(json.dumps(meta, default=str, ensure_ascii=False))}
+    z["look.look_id"] = np.array([lk.look_id for lk in looks], np.int64)
+    z["look.t_s"] = np.array([lk.t_s for lk in looks], np.float64)
+    z["look.face"] = np.array([lk.face for lk in looks], np.int8)
+    z["look.band"] = np.array([lk.band for lk in looks], "U2")
+    z["look.dir_ship"] = np.array([lk.dir_ship for lk in looks], np.float64).reshape(-1, 3)
+    z["look.freq_ghz"] = np.array([lk.freq_ghz for lk in looks], np.float64)
+    z["look.pol"] = np.array([lk.pol for lk in looks], "U1")
+    z["look.waveform"] = np.array([lk.waveform for lk in looks], "U32")
+    z["look.hpbw_deg"] = np.array([lk.hpbw_deg for lk in looks], np.float64)
+    z["echo.look_id"] = np.array([e.look_id for e in echoes], np.int64)
+    for name in _ECHO_FIELDS[1:]:
+        z[f"echo.{name}"] = np.array([np.nan if getattr(e, name) is None else getattr(e, name) for e in echoes],
+                                     np.float64)
+    tmp = f"{path}.{os.getpid()}.tmp"
+    with open(tmp, "wb") as fh:
+        np.savez(fh, **z)
+    os.replace(tmp, path)
+
+
+def read(path: str) -> dict:
+    """{"meta", "looks": [Look], "echoes": [Echo]}; ValueError for another journal or interface version."""
+    with np.load(path, allow_pickle=False) as z:
+        for key, want in (("journal_version", JOURNAL_VERSION), ("interface_version", INTERFACE_VERSION)):
+            got = int(z[key])
+            if got != want:
+                raise ValueError(f"{path}: {key} {got}, this tool reads {want}")
+        meta = json.loads(str(z["meta"]))
+        n = len(z["look.look_id"])
+        looks: List[Look] = [Look(look_id=int(z["look.look_id"][k]), t_s=float(z["look.t_s"][k]),
+                                  face=int(z["look.face"][k]), band=str(z["look.band"][k]),
+                                  dir_ship=tuple(float(c) for c in z["look.dir_ship"][k]),
+                                  freq_ghz=float(z["look.freq_ghz"][k]), pol=str(z["look.pol"][k]),
+                                  waveform=str(z["look.waveform"][k]), hpbw_deg=float(z["look.hpbw_deg"][k]))
+                             for k in range(n)]
+        m = len(z["echo.look_id"])
+        cols = {name: z[f"echo.{name}"] for name in _ECHO_FIELDS[1:]}
+        echoes: List[Echo] = []
+        for k in range(m):
+            snr = float(cols["snr_db"][k])
+            echoes.append(Echo(look_id=int(z["echo.look_id"][k]), range_km=float(cols["range_km"][k]),
+                               range_rate_mps=float(cols["range_rate_mps"][k]), off_u_deg=float(cols["off_u_deg"][k]),
+                               off_v_deg=float(cols["off_v_deg"][k]), rcs_dbsm=float(cols["rcs_dbsm"][k]),
+                               snr_db=None if np.isnan(snr) else snr))
+    return {"meta": meta, "looks": looks, "echoes": echoes}

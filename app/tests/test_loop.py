@@ -135,3 +135,57 @@ def test_oracle_echoes():
     assert len(e2) == 1 and math.hypot(e2[0].off_u_deg, e2[0].off_v_deg) == pytest.approx(2.0, abs=1e-6)
     assert orc.look(look("A", off_deg=4.0, look_id=11)) == []
     assert so.CONE_HPBW == 3.0
+
+
+def test_journals_and_driver(tmp_path, monkeypatch):
+    """6.4-1 e (I1, I7): the radar journal and the scoring file read back what was written (versions checked); the
+    driver reads the work file as the preparation does, refuses without a kept calculation at t_nav_s, else hands the
+    radar its inputs as functions (navigation message at t, oracle) and writes both files next to the mission."""
+    import json
+    from core import mission as cm
+    from loop import journal as lj
+    from loop import plan as lp
+    from loop.interface import Echo, Look
+    from sim import document
+    from sim import radar_run as rr
+    from test_sim import _orbit_sc
+    lk = Look(look_id=3, t_s=1.25, face=1, band="Ku", dir_ship=(1.0, 0.0, 0.0), freq_ghz=14.0, pol="H",
+              waveform="KU7", hpbw_deg=0.3)
+    ec = [Echo(look_id=3, range_km=12.5, range_rate_mps=-40.0, off_u_deg=0.01, off_v_deg=-0.02, rcs_dbsm=-12.0),
+          Echo(look_id=3, range_km=13.0, range_rate_mps=5.0, off_u_deg=0.0, off_v_deg=0.0, rcs_dbsm=-3.0, snr_db=14.0)]
+    p = str(tmp_path / "j.radar.npz")
+    lj.write(p, {"a": 1}, [lk], ec)
+    back = lj.read(p)
+    assert back["meta"] == {"a": 1} and back["looks"] == [lk] and back["echoes"] == ec
+    lj.write(p, {}, [], [])
+    assert lj.read(p)["looks"] == [] and lj.read(p)["echoes"] == []
+    sp = str(tmp_path / "j.scoring.npz")
+    rr.write_scoring(sp, {}, [(3, 0, "A"), (3, 1, "E/KKV#2")])
+    assert rr.read_scoring(sp) == [(3, 0, "A"), (3, 1, "E/KKV#2")]
+    # the driver on a work file
+    sc = _orbit_sc(3.0, [{"id": "A", "class": "KKV", "state": {"type": "relative", "range_km": 50.0, "phi_deg": 0.0,
+                                                               "eps_deg": 0.0, "v_close_mps": 0.0}}], step=0.1)
+    mission = cm.empty_mission()
+    mission["t_nav_s"] = 1.0
+    wp = str(tmp_path / "work.json")
+    with open(wp, "w", encoding="utf-8") as fh:
+        json.dump({"format_version": 1, "mission": mission, "scenario": sc}, fh)
+    with pytest.raises(lp.PlanError, match="no exact calculation kept at t = 1 s"):
+        rr.prepare(wp)
+    doc = document.load(wp)
+    sig = document.mission_signature(document.working_mission(doc, wp))
+    kept = {"sectors": [], "verdict": {"state": "OK"}}
+    with open(wp, "w", encoding="utf-8") as fh:
+        json.dump({"format_version": 1, "mission": mission, "scenario": sc,
+                   "results": {"kept": [{"exact": kept, "t_s": 1.0, "mission_sig": sig, "mission": {}}]}}, fh)
+    monkeypatch.setattr(lp, "rebuild", lambda entry, path=None, run=None, progress_cb=None:
+                        {"version": lp.PLAN_VERSION, "t_s": entry["t_s"], "mission_sig": entry["mission_sig"],
+                         "result": entry["exact"]})
+    setup = rr.prepare(wp)
+    nav = setup.inputs.nav(1.0)
+    assert "q_ship_to_icrf" in nav and setup.inputs.meta["t_nav_s"] == 1.0 and setup.inputs.meta["mission_sig"] == sig
+    assert isinstance(setup.inputs.oracle(Look(look_id=0, t_s=1.0, face=0, band="S", dir_ship=(0.0, 0.0, 1.0), freq_ghz=2.8,
+                                               pol="V", waveform="W", hpbw_deg=1.0)), list)
+    rp, spp = rr.run(wp)
+    assert rp == str(tmp_path / "work.radar.npz") and spp == str(tmp_path / "work.scoring.npz")
+    assert lj.read(rp)["meta"]["mission"] == "work.json" and rr.read_scoring(spp) == []
