@@ -182,7 +182,7 @@ def test_scenario_editor_launches():
 def test_scenario_editor_launches_in_the_tree():
     """Phase 6, E1-2: each launch is a child of its ship in the Elements tree (time, count, target by its name),
     following the edits without rebuilding the tree; choosing it shows its ship's form with the launch's line
-    selected; Delete on it removes that launch."""
+    selected; Delete on it removes that launch; E1-6: a launched KKV picked in the 3D view chooses its launch."""
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PyQt5.QtWidgets import QApplication
     app = QApplication.instance() or QApplication([])
@@ -206,6 +206,11 @@ def test_scenario_editor_launches_in_the_tree():
     tab._changed(rebuild=("objects", 1))
     item = tab.n_obj.child(1)
     assert item.childCount() == 1 and item.child(0).text(0) == f"Launch 1 s: 2 x KKV -> {scn.ship_name(tab.sc)}"
+    tab._pick_from_view("ship/KKV#9")                           # E1-6: the 9th KKV comes from the second launch
+    assert tab.tree.currentItem() is tab.n_ship.child(1)
+    assert tab.form_holder.findChild(ActionList).current is las[1]
+    tab._pick_from_view("OBJ-1/KKV#1")
+    assert tab.tree.currentItem() is item.child(0)
     tab.tree.setCurrentItem(tab.n_ship.child(0))
     tab.delete()
     assert [la["n"] for la in tab.sc["ship"]["launches"]] == [16] and tab.n_ship.childCount() == 1

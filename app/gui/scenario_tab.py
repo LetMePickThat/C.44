@@ -1226,6 +1226,8 @@ class ScenarioTab(QWidget):
         item = None
         if key == OWNSHIP:
             item = self.n_ship
+        elif scn.launcher_of(key) is not None:            # E1-6: a launched KKV, its launch under its ship
+            item = self._launch_item_of(key)
         else:
             objs = [o.get("id") for o in self.sc.get("objects", [])]
             grps = [g.get("id") for g in self.sc.get("groups", [])]
@@ -1240,6 +1242,23 @@ class ScenarioTab(QWidget):
             self.tree.setCurrentItem(item)
         finally:
             self._from_view = False
+
+    def _launch_item_of(self, kid: str) -> Optional[QTreeWidgetItem]:
+        """The tree item of the launch a launched KKV (its id "<launcher>/KKV#<k>") comes from (E1-6), None when the
+        scenario no longer has it."""
+        hit = next(((owner, la) for x, owner, _j, la in scn.launched_kkvs(self.sc) if x == kid), None)
+        if hit is None:
+            return None
+        owner, la = hit
+        if owner == "ship":
+            kind, i, o = "ship", -1, self.sc.get("ship", {})
+        else:
+            i = next((n for n, x in enumerate(self.sc.get("objects", [])) if x.get("id") == owner), None)
+            if i is None:
+                return None
+            kind, o = "objects", self.sc["objects"][i]
+        k = next((n for n, x in enumerate(o.get("launches") or []) if x is la), None)
+        return self._launch_item(kind, i, k) if k is not None else None
 
     def _pick_manoeuvre(self, kind: str, oid: str, k: int) -> None:
         """An event's mark of a manoeuvre clicked in the 3D view (user, 8 November 2026): after its body (picked, the

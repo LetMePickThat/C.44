@@ -2752,6 +2752,15 @@ attitudes at all instants at once): `moon_interception` 2.1 s against 1.1 s, `TE
 1.0 s against 0.9 s (10.4 s before vectorising). The waypoint flyers keep their former geometry code (references
 unchanged for them).
 
-**State**: steps A1 to C6 and D1 (Q1 to Q5) coded and tested (`test_sim.py` 85 passed); next E1 (editor);
+E1 (same day; the user validated every recommendation): a launch is an action "Launch" of the launcher's action
+list (E1-1), a child of its ship in the Elements tree (E1-2), new: 1 KKV at the playback time toward the first
+object (ownship) or the ownship (enemy), block auto (E1-3), targets every row the validation accepts but the launcher
+and its own KKVs (E1-4), launches of a class changed away from SHIP kept, refused by the validation, removable (E1-5),
+a launched KKV clicked in the 3D view chooses its launch (E1-6). Seen while testing: the editor's preview
+(`sim/preview.py`) does not fly the launched KKVs (no motor, no guidance: ballistic from the ejection); the real
+computation (`sim.run`) does.
+
+**State**: steps A1 to C6, D1 (Q1 to Q5) and E1 coded and tested; next: the launched KKVs in the editor's preview
+(question to the user), then N3 with the user's OK;
 no N3 run yet (to be run with the user's OK after C-D; the reference cases with KKVs will change). The RCS
 truth tables (export and reading in Truth) can be taken up on their own.
