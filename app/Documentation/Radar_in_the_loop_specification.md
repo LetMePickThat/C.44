@@ -47,6 +47,7 @@ the sky (6.3).
 | I4 code | new package `loop/` (radar in the loop), apart from `core/` (the radar model) and `sim/` (the world); Truth and its oracle stay in `sim/` |
 | I5 identities | **never given to the radar**: the oracle answers a look with measurable echoes only (range, Doppler, SNR, angle offsets in the beam); the association echo -> object is written by Truth in a separate scoring file (6.6). **The radar does no classification (identity)**, only attempts at radar characterisation (class from its measurements), completed at CMS level by a behavioural characterisation (outside the radar) |
 | I6 detailed plan | the kept calculation holds the results, not the plan of each scan bin (`_plan`, Python objects; the one the Monte-Carlo of 5.4 reads): the run **rebuilds** it at its start, the same exact calculation with `keep_plans` on the kept mission at its instant `t_s` (navigation and sky of the scenario there), checks that its results are identical to the kept ones (the same plan), and caches it on disk next to the mission; 1.5 to 9 min at the first run, nothing after (the user, 6 December 2026) |
+| I7 values | `INTERFACE_VERSION` = 1, raised whenever a field changes; next to the mission file: the radar journal `<mission>.radar.npz`, the scoring file `<mission>.scoring.npz`, the plan cache `<mission>.plan_<signature>_<t_s>.pkl` (regenerable, excluded locally from git); identity of the rebuilt plan: per volume the same choices (waveform, frequency, beam spacing), the same verdict states, the loads equal within 1e-9 relative, else the run is refused (the user, 6 December 2026) |
 
 ## 3. Sub-steps
 
@@ -75,7 +76,7 @@ documentation before code; tests asked before they are run; English in the code 
 |---|---|---|---|
 | 0 | framing of 6.4 (Q1-Q6), this specification, roadmap | this file, `Roadmap.md` | **done** 6 Dec 2026 |
 | 6.4-1 a | decisions I1-I6 written here | this file | **done** 6 Dec 2026 |
-| 6.4-1 b | package `loop/`: interface types (a look asked, an echo answered, the radar's inputs), `INTERFACE_VERSION`; `loop/` never imports the world (`sim/`), checked by a test | `loop/__init__.py`, `loop/interface.py` | to do |
+| 6.4-1 b | package `loop/`: interface types (a look asked, an echo answered, the radar's inputs), `INTERFACE_VERSION`; `loop/` never imports the world (`sim/`), checked by a test | `loop/__init__.py`, `loop/interface.py`, tests `test_loop_never_imports_the_world`, `test_interface_types` (`tests/test_loop.py`) | coded 6 Dec 2026 (tests to run) |
 | 6.4-1 c | the detailed plan: rebuilt from the kept calculation at `t_s`, identity check, disk cache; refusal messages (no calculation, mission changed) | `loop/plan.py` | to do |
 | 6.4-1 d | the oracle (Truth side): a look -> the echoes (range, Doppler, angle offsets, RCS at the transmitted frequency and polarisation; the SNR in 6.4-3), states interpolated at the look instant, attitudes with the jitter; the scoring rows apart | `sim/oracle.py` | to do |
 | 6.4-1 e | the run driver (world side: navigation stream and oracle handed to the radar as functions) and the journals (radar journal, scoring file) with their versions, empty of looks for now | `sim/radar_run.py`, `loop/journal.py` | to do |

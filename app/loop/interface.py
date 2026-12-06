@@ -1,0 +1,71 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+INTERFACE -- what passes between the world (Truth, sim/) and the radar (loop/) (step 6.4-1, decisions I1-I6 of
+Documentation/Radar_in_the_loop_specification.md, the user, 6 December 2026). Versioned: INTERFACE_VERSION goes up
+whenever a field changes; the journals carry it.
+
+  Look         a look asked by the radar: instant, face, band, commanded direction in the ship frame AS THE RADAR
+               KNOWS IT (from its navigation: the world turns it into the real direction with the true attitude, so a
+               navigation error is a real pointing error), frequency, polarisation, waveform, beam width;
+  Echo         what comes back from one body in the beam: measurable quantities only (range, range rate, angle
+               offsets in the beam, RCS seen at the look's frequency and polarisation; SNR from step 6.4-3); never the
+               body's identity, id or class (decision I5: the radar characterises from its measurements, the
+               identity is the CMS's);
+  RadarInputs  the radar's inputs for a run: the detailed plan (loop/plan.py), the navigation stream (t -> message of
+               core/frames.py) and the oracle (Look -> echoes), as functions: nothing else of the world.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any, Callable, List, Optional, Tuple
+
+INTERFACE_VERSION = 1           # the user, 6 December 2026: raised whenever a field of this module changes
+
+BANDS = ("S", "Ku")
+POLARISATIONS = ("V", "H")      # the transmitted field along the face's e_v (V) or e_h (H)
+
+
+@dataclass(frozen=True)
+class Look:
+    look_id: int                                # unique within a run, increasing with t_s
+    t_s: float                                  # transmission instant, from the scenario's epoch
+    face: int                                   # 0..3
+    band: str                                   # "S" or "Ku"
+    dir_ship: Tuple[float, float, float]        # commanded direction, unit, ship frame as the radar knows it
+    freq_ghz: float
+    pol: str                                    # "V" or "H"
+    waveform: str                               # the plan's waveform name
+    hpbw_deg: float                             # half-power beam width at freq_ghz on this axis
+
+    def __post_init__(self) -> None:
+        if self.band not in BANDS:
+            raise ValueError(f"Look.band = {self.band!r}: one of {BANDS}")
+        if self.pol not in POLARISATIONS:
+            raise ValueError(f"Look.pol = {self.pol!r}: one of {POLARISATIONS}")
+        if not 0 <= int(self.face) <= 3:
+            raise ValueError(f"Look.face = {self.face!r}: 0 to 3")
+        n2 = sum(c * c for c in self.dir_ship)
+        if abs(n2 - 1.0) > 1e-9:
+            raise ValueError(f"Look.dir_ship must be a unit vector (|d|^2 = {n2})")
+        if not (self.freq_ghz > 0.0 and self.hpbw_deg > 0.0):
+            raise ValueError("Look.freq_ghz and Look.hpbw_deg must be > 0")
+
+
+@dataclass(frozen=True)
+class Echo:
+    look_id: int
+    range_km: float                             # from the apertures
+    range_rate_mps: float                       # > 0: opening
+    off_u_deg: float                            # angle offsets from the commanded direction, in the face frame
+    off_v_deg: float
+    rcs_dbsm: float                             # seen at the look's frequency and polarisation (fluctuation: 6.4-3)
+    snr_db: Optional[float] = None              # step 6.4-3
+
+
+@dataclass
+class RadarInputs:
+    plan: Any                                   # the detailed plan (loop/plan.py)
+    nav: Callable[[float], dict]                # t -> navigation message (core/frames.py format)
+    oracle: Callable[[Look], List[Echo]]        # a look -> its echoes
+    meta: dict = field(default_factory=dict)    # run information (mission, scenario, signatures, versions)
