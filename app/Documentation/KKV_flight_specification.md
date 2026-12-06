@@ -216,7 +216,11 @@ Implementation choices of step C1 (6 December 2026, game details, to change on r
 - the block `auto` is chosen at the launch instant from the sign of the target's ship-frame y (+Y when the target
   does not exist then); the cells are counted from the KKVs of the ship already launched;
 - the ownship's KKVs have the identity `friendly`, an enemy ship's KKVs its identity;
-- an enemy ship's KKVs appear at its centre of gravity until step C2 (launch point 10 m from the axis);
+- an enemy ship's hull axis (user, 6 December 2026): its +Z when it flies waypoints, else the default attitude of
+  the class SHIP (nose on its inertial velocity, `geometry.NOSE_RULES`), turning at the rate of that velocity's
+  direction under the central body's gravity (for w x r); launch point 10 m from the axis on the target's side
+  (perpendicular part of the target direction; no target or a target on the axis: any normal to the hull);
+- the ownship's rotation for w x r: the angular velocity of its flown attitude at the launch (user, 6 December 2026);
 - a KKV whose launcher no longer exists at its launch time (impact) never leaves.
 
 ## 5. Scenario format (step B; identifiers settled)
@@ -306,7 +310,7 @@ only with the user's OK. Update the box here in the same commit as the step (the
 | B1 | `launches` list under the ship and the SHIP objects: validation, defaults, error messages, module docstring | `sim/scenario.py` (`launched_kkvs`, `launcher_of`, `_check_launches`, `rename_refs`), test `test_kkv_launches_format` | **done** 6 Dec 2026 (test passed) |
 | B2 | live editing: `first_change` returns the time of a launch added, removed or changed | `sim/live.py` (`first_change` KKV by KKV, renumbering included; `affected_rows`: the launched KKVs read their launcher's path and attitude and their target's path), test `test_kkv_launches_live_changes` | **done** 6 Dec 2026 (test passed) |
 | C1 | rows of the launched KKVs: ids (`ship/KKV#<k>`, `<id>/KKV#<k>`), block choice, cell per KKV (sets fore to aft, 16 in parallel, 0.5 s), launch times as events; KKVs placed and flying ballistic only | `sim/propagate.py` (`_kkv_row`, `_Row.late`, `_launch_place`, state `kkv_block` / `kkv_cell` saved by `checkpoint`), `sim/kkv_launch.py` (`salvo_offset_s`, `pick_block`, `niso_cell`), `sim/geometry.py` (`_specs`), `scenario.identity_of`, test `test_kkv_launch_rows_and_cells` | **done** 6 Dec 2026 (test passed) |
-| C2 | ejection (C4 / C5): ship velocity + w x r + 75 m/s along the cell normal, enemy single point; initial nose along the cell normal | `sim/propagate.py` (`_spawn`) | to do |
+| C2 | ejection (C4 / C5): ship velocity + w x r + 75 m/s along the cell normal, enemy single point; initial nose along the cell normal | `sim/propagate.py` (`_launch_place`, `_hull`, state `kkv_nose`), test `test_kkv_launch_rows_and_cells` (launch instants) | **done** 6 Dec 2026 (test passed) |
 | C3 | per-KKV phase state: coast to 10 m, pitch-over limited by the agility toward the PIP (C3), main burn 25 g along the real nose until 3 km/s; numpy path | `sim/propagate.py` (`_accel`, `_burning`) | to do |
 | C4 | guidance: PN from the end of the pitch-over (0.01 deg), rule C1(a), DACS lateral with the 300 / 700 m/s reserve, DACS only after burn-out, ballistic when empty | `sim/propagate.py`, `sim/fast.py` (`pn_command` reused) | to do |
 | C5 | Truth record C7 (`miss_distance_m` = `miss_km` x 1000) and save / restore of every new state in `checkpoint` / `restore` | `sim/propagate.py` (`Truth`, `_STATE`) | to do |

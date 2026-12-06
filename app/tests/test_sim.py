@@ -1996,14 +1996,32 @@ def test_kkv_launch_rows_and_cells():
     assert (blk == 1).sum() == 127 and (blk == -1).sum() == 3      # +Y full after 1 + 127, the rest on -Y
     assert sim.kkv_cell[i["ship/KKV#2"]] == 1 and sim.kkv_cell[i["ship/KKV#131"]] == 3   # -Y: KKV#1 in cell 0
     tr = sim.truth()
-    j = int(np.searchsorted(tr.t_s, 11.0))                           # 1 s after the launch at 10 s
-    m = tr.attitude("ship", 11.0)
+    at = prop.LiveSim(sc)                                            # C2: the states at the launch instants
+    at.advance_to(3.0)
+    k0 = at.idx["UP/KKV#0"]
+    d = 1e3 * (at.x[k0, :3] - at.x[at.idx["UP"], :3])
+    axis, om = at._hull(at.idx["UP"])
+    assert abs(np.linalg.norm(d) - kl.KKV.enemy_launch_radius_m) < 1e-6 and abs(d @ axis) < 1e-6   # 10 m, mid-length
+    assert d @ (at.x[0, :3] - at.x[at.idx["UP"], :3]) > 0.0                   # on the target's side
+    dv = 1e3 * (at.x[k0, 3:] - at.x[at.idx["UP"], 3:])
+    assert np.allclose(dv, np.cross(om, d) + 75.0 * d / 10.0, atol=1e-6)     # w x r + 75 m/s along the normal
+    assert np.allclose(at.kkv_nose[k0], d / 10.0)
+    at.advance_to(10.0)
+    m = at.flyers[0].m
     for k in (2, 20):
         kid = f"ship/KKV#{k}"
-        b, c = sim.kkv_block[i[kid]], sim.kkv_cell[i[kid]]
-        d_m = 1e3 * m.T @ (tr.r_km[j, i[kid]] - tr.r_km[j, 0])
-        assert np.allclose(d_m, kl.niso_cell(b, c) + env.ARRAY_FROM_CG_M, atol=0.5)   # ballistic: still at its cell
-    assert np.allclose(tr.r_km[j, i["UP/KKV#0"]], tr.r_km[j, i["UP"]], atol=1e-3)
+        q = at.idx[kid]
+        if k == 20:
+            assert not at.spawned[q]                                 # the second salvo leaves 0.5 s later
+            at.advance_to(10.5)
+            m = at.flyers[0].m
+        b, c = at.kkv_block[q], at.kkv_cell[q]
+        rel = kl.niso_cell(b, c) + env.ARRAY_FROM_CG_M
+        assert np.allclose(1e3 * m.T @ (at.x[q, :3] - at.x[0, :3]), rel, atol=1e-6)     # at its cell
+        dv = 1e3 * (at.x[q, 3:] - at.x[0, 3:])
+        normal = m[:, 1] * b
+        assert np.allclose(dv, np.cross(at.flyers[0].w, m @ rel) + 75.0 * normal, atol=1e-6)
+        assert np.allclose(at.kkv_nose[q], normal)
     assert np.isnan(tr.r_km[int(np.searchsorted(tr.t_s, 2.0)), i["UP/KKV#0"]]).all()          # not before 3 s
     assert scn.identity_of(sc, "UP/KKV#1") == "hostile" and scn.identity_of(sc, "ship/KKV#0") == "friendly"
     again = prop.LiveSim(sc)

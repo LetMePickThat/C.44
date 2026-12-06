@@ -32,8 +32,10 @@ central body (ICRF axes, km, km/s, s):
     their ranks: a scenario without launches gives the same results); a KKV appears at its launch time t_s +
     kkv_launch.salvo_offset_s (16 per 0.5 s), the ownship's in a cell of the block chosen at that instant (auto: the
     target's side, the sign of its ship-frame y; a full block hands over to the other), placed at the cell on the
-    ship's attitude, an enemy ship's at its centre of gravity (C2 adds the ejection); ballistic until the flight
-    (C3-C4) is coded;
+    ship's attitude, an enemy ship's at kkv_launch.enemy_launch_radius_m from its hull axis at mid-length, on the
+    target's side; ejected (C2, C4-C5) at the launcher's velocity + w x r (its rotation) + eject_speed_mps along the
+    cell normal (NISO: ship +-Y; enemy: the outward radial), its nose along that normal (kkv_nose); ballistic until
+    the flight (C3-C4) is coded;
   - an object below the body's mean radius is marked impacted and stops; the ship below it (its own manoeuvres,
     user 29 October 2026: the radar is lost) ends the run there, its last record at the impact (Truth.t_s ends
     before meta.duration_s; nothing spawns after it).
@@ -505,6 +507,7 @@ class LiveSim:
         self.pn_done = np.zeros(n, bool)
         self.kkv_block = np.zeros(n, int)                 # a launched KKV of the ownship: its block (+1 / -1), its cell
         self.kkv_cell = np.full(n, -1)
+        self.kkv_nose = np.full((n, 3), np.nan)           # a launched KKV's nose at its launch (ICRF unit vector)
         self.axes = axes = body.equator()
         x, active, spawned = self.x, self.active, self.spawned
 
@@ -647,32 +650,61 @@ class LiveSim:
             if i in self.flyers:
                 self.flyers[i].start(x[i, :3], x[i, 3:], self._tpos)
 
+    def _hull(self, src: int) -> Tuple[np.ndarray, np.ndarray]:
+        """(hull axis, angular velocity rad/s) of an enemy ship, ICRF: its +Z and rate when it flies waypoints, else
+        the default attitude of the class SHIP (sim/geometry.py NOSE_RULES: nose on its inertial velocity), turning
+        at the rate of that velocity's direction under the central body's gravity."""
+        f = self.flyers.get(src)
+        if f is not None and f.m is not None:
+            return f.m[:, 2].copy(), np.array(f.w, float)
+        r, v = self.x[src, :3], self.x[src, 3:]
+        vn = float(np.linalg.norm(v))
+        if vn < 1e-12:
+            return np.array([0.0, 0.0, 1.0]), np.zeros(3)
+        g = -self.body.mu * r / float(np.linalg.norm(r)) ** 3
+        return v / vn, np.cross(v, g) / vn ** 2
+
     def _launch_place(self, i: int, w: _Row) -> bool:
-        """Place a launched KKV at its launch (step C1): the ownship's in its cell (block chosen now, cells counted
-        from the KKVs of this ship already launched), on the ship's attitude, relative to its centre of gravity; an
-        enemy ship's at its centre of gravity; the launcher's velocity. False when the launcher no longer exists."""
+        """Place a launched KKV at its launch (steps C1-C2): the ownship's in its cell (block chosen now, cells
+        counted from the KKVs of this ship already launched), on the ship's attitude, relative to its centre of
+        gravity; an enemy ship's enemy_launch_radius_m from its hull axis at mid-length (its centre of gravity), on the
+        target's side; velocity = launcher's + w x r + eject_speed_mps along the cell normal, nose along it. False
+        when the launcher no longer exists."""
         owner, la, _j = w.launch
         src = self.idx[owner]
         if not self.active[src]:
             return False
         x = self.x
+        ti = self.idx.get(la["target"])
+        to_tgt = x[ti, :3] - x[src, :3] if ti is not None and self.active[ti] else None
         if owner == "ship":
             from core import environment as env
             m = self.flyers[0].m                          # ship frame -> inertial
             wanted = {"+Y": 1, "-Y": -1}.get(la.get("block", "auto"), 0)
             if wanted == 0:                               # auto: the target's side (its ship-frame y), +Y without one
-                ti = self.idx.get(la["target"])
-                d = m.T @ (x[ti, :3] - x[0, :3]) if ti is not None and self.active[ti] else np.ones(3)
+                d = m.T @ to_tgt if to_tgt is not None else np.ones(3)
                 wanted = 1 if d[1] >= 0.0 else -1
             mine = np.array([r.launch is not None and r.launch[0] == "ship" for r in self.rows]) & self.spawned
             b, c = kl.pick_block(wanted, int((self.kkv_block[mine] == 1).sum()),
                                  int((self.kkv_block[mine] == -1).sum()))
             self.kkv_block[i], self.kkv_cell[i] = b, c
-            rel_m = kl.niso_cell(b, c) + env.ARRAY_FROM_CG_M  # from the centre of gravity, ship frame
-            x[i, :3] = x[0, :3] + 1e-3 * (m @ rel_m)
+            rel = m @ (kl.niso_cell(b, c) + env.ARRAY_FROM_CG_M)   # from the centre of gravity, m, ICRF
+            normal = m[:, 1] * b                          # the cell's axis: ship +Y or -Y
+            omega = np.array(self.flyers[0].w, float)
         else:
-            x[i, :3] = x[src, :3]
-        x[i, 3:] = x[src, 3:]
+            axis, omega = self._hull(src)
+            side = None
+            if to_tgt is not None:
+                side = to_tgt - (to_tgt @ axis) * axis
+            if side is None or np.linalg.norm(side) < 1e-12:   # no target, or on the axis: any normal to the hull
+                side = np.cross(axis, [0.0, 0.0, 1.0])
+                if np.linalg.norm(side) < 1e-9:
+                    side = np.cross(axis, [1.0, 0.0, 0.0])
+            normal = side / np.linalg.norm(side)
+            rel = kl.KKV.enemy_launch_radius_m * normal
+        x[i, :3] = x[src, :3] + 1e-3 * rel
+        x[i, 3:] = x[src, 3:] + 1e-3 * (np.cross(omega, rel) + kl.KKV.eject_speed_mps * normal)
+        self.kkv_nose[i] = normal
         return True
 
     def _impulses(self, t: float) -> None:
@@ -860,7 +892,7 @@ class LiveSim:
 
     # ------------------------------------------------------------------ checkpoints (L2)
     _STATE = ("x", "active", "spawned", "t_appear", "t_impact", "t_pn", "miss", "pn_on", "pn_done", "a_sing",
-              "kkv_block", "kkv_cell")
+              "kkv_block", "kkv_cell", "kkv_nose")
     _FLEET = ("M", "W", "phi", "err", "has", "reached", "lost", "flags")
 
     def checkpoint(self) -> dict:
@@ -920,7 +952,7 @@ class LiveSim:
         self.t_appear[fresh] = [self.rows[i].t_appear for i in np.flatnonzero(fresh)]
         self.t_impact[fresh] = self.t_pn[fresh] = self.miss[fresh] = np.nan
         self.a_sing[fresh] = 0.0
-        self.kkv_block[fresh], self.kkv_cell[fresh] = 0, -1
+        self.kkv_block[fresh], self.kkv_cell[fresh], self.kkv_nose[fresh] = 0, -1, np.nan
         for k in self._STATE:
             getattr(self, k)[new_rows] = ck[k][old_rows]
         late = np.array([w.late for w in self.rows], bool) & self.spawned
