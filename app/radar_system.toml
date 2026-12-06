@@ -1200,6 +1200,9 @@ ignition_sigma_s = { value = 0.05, unit = "s", status = "V", source = "dispersio
 motor_accel_sigma_pct = { value = 1.0, unit = "%", status = "V", source = "dispersion step 4: standard deviation of the main motor acceleration around motor_accel_mps2, in percent, not clipped (3 sigma below 100 %); the delta-v motor_dv_mps stays fixed, the burn time = dv / accel per KKV (user, 6 Dec 2026)", date = "2026-12-06" }
 turn_step_s = { value = 0.01, unit = "s", status = "V", source = "truth sub-step while a launched KKV under thrust is still turning (pitch-over): the nose may turn 36 deg in a 0.1 s step (user, 6 Dec 2026)", date = "2026-12-06" }
 
+[sim.oracle]            # the world's answer to a look of the radar in the loop (step 6.4-1 d, Documentation/Radar_in_the_loop_specification.md)
+beam_cone_hpbw = { value = 3.0, unit = "HPBW", status = "V", source = "O1: a body within this many half-power beam widths of the beam axis gives an echo (main lobe and first side lobes, weighed by the antenna gain in 6.4-3), none beyond (user, 6 Dec 2026)", date = "2026-12-06" }
+
 [sim.kkv_pointing]      # pointing jitter of every KKV (Truth only): section 9 of Documentation/KKV_flight_specification.md
 jitter = { value = true, unit = "-", status = "V", source = "the attitude of every KKV as read (RCS, el / az, 3D view) oscillates about the perfect aim; false: the perfect aim (tests) (user, 6 Dec 2026)", date = "2026-12-06" }
 seeker_sigma_deg = { value = 0.5, unit = "deg", status = "V", source = "seeker (AD) tracking error and noise, 1 sigma per axis, every axis (pitch, yaw, roll) (user, 6 Dec 2026)", date = "2026-12-06" }

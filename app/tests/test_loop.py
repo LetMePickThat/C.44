@@ -82,3 +82,56 @@ def test_plan_select_compare_rebuild(tmp_path):
     assert lp.rebuild(entries[0], path, run)["mission_sig"] == "abc" and calls == [True]      # (from the cache)
     with pytest.raises(lp.PlanError, match="differs from the kept exact calculation"):
         lp.rebuild(entries[0], None, lambda m, keep_plans=False, progress_cb=None: {"sectors": [], "verdict": {}})
+
+
+def test_oracle_echoes():
+    """6.4-1 d (I3, I5, O1, O3): a look commanded at a body gives its echo (range, range rate, zero offsets, RCS at
+    the look's frequency and polarisation = the run's geometry at a record, for a table body (KKV, FR) and a class
+    body (SHIP)); 2 HPBW off the axis the echo is still there with its offset, 4 HPBW off there is none; the scoring
+    row names the body, the echo does not."""
+    import math
+    import numpy as np
+    from core import optimizer as opt
+    from loop.interface import Look
+    from sim import geometry as geo
+    from sim import oracle as so
+    from sim import propagate as prop
+    from test_sim import _orbit_sc
+    rel = {"type": "relative", "phi_deg": 0.0, "eps_deg": 0.0, "v_close_mps": 100.0}
+    objs = [{"id": "A", "class": "KKV", "state": dict(rel, range_km=50.0),
+             "attitude": [{"t_s": 0.0, "attitude": {"type": "target", "id": "ship", "roll_deg": 20.0}}]},
+            {"id": "S", "class": "SHIP", "state": dict(rel, range_km=80.0, phi_deg=120.0, eps_deg=10.0)}]
+    sc = _orbit_sc(4.0, objs, step=0.1)
+    tr = prop.propagate(sc)
+    g = geo.geometry(sc, tr)
+    orc = so.Oracle(sc, tr, g)
+    t = 2.0
+    k = int(np.argmin(np.abs(g.t_s - t)))
+    assert g.t_s[k] == pytest.approx(t)
+    m = tr.attitude("ship", t)
+    r, _v = geo.states_at(tr, t)
+    ra = r[0] + m @ geo.ARRAY_KM
+
+    def look(oid, off_deg=0.0, look_id=0):
+        d = (r[tr.row(oid)] - ra) @ m
+        d /= np.linalg.norm(d)
+        f, _w, _u, _v2 = opt.face_of(np.array([d[0]]), np.array([d[1]]), np.array([d[2]]))
+        if off_deg:                                     # turned about an axis normal to it
+            ax = np.cross(d, [0.0, 0.0, 1.0])
+            ax /= np.linalg.norm(ax)
+            a = math.radians(off_deg)
+            d = d * math.cos(a) + np.cross(ax, d) * math.sin(a)
+        return Look(look_id=look_id, t_s=t, face=int(f[0]), band="S", dir_ship=tuple(float(x) for x in d),
+                    freq_ghz=geo.F_S_GHZ, pol="V", waveform="W", hpbw_deg=1.0)
+    for oid in ("A", "S"):
+        j = g.ids.index(oid)
+        e = orc.look(look(oid, look_id=j))
+        assert len(e) == 1 and abs(e[0].off_u_deg) < 1e-6 and abs(e[0].off_v_deg) < 1e-6
+        assert e[0].range_km == pytest.approx(g.range_km[k, j], rel=1e-9)
+        assert e[0].range_rate_mps == pytest.approx(g.range_rate_mps[k, j], abs=1e-6)
+        assert e[0].rcs_dbsm == pytest.approx(g.rcs_s_dbsm[k, j], abs=1e-6)
+        assert orc.scoring[-1] == (j, 0, oid)
+    e2 = orc.look(look("A", off_deg=2.0, look_id=10))
+    assert len(e2) == 1 and math.hypot(e2[0].off_u_deg, e2[0].off_v_deg) == pytest.approx(2.0, abs=1e-6)
+    assert orc.look(look("A", off_deg=4.0, look_id=11)) == []
+    assert so.CONE_HPBW == 3.0
