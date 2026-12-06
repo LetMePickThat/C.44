@@ -365,15 +365,32 @@ class PrepTab(QWidget):
         form.addRow("Load ceiling", self.sb_ceiling)
         form.addRow("Power cap / face (MW)", self.sb_elec)   # (built with the scan zone, its handler kept; user, 12 Nov)
         form.addRow("", self.chk_bt)
+        self.chk_sat = QCheckBox("Compute saturation limit")          # (user, 6 December 2026: off by default)
+        self.chk_sat.setToolTip("The saturation table (step 5.2 P7): how many more tracks than the specification "
+                                "each bracket could take, the binding resource, the critical limit. Off by "
+                                "default: the exact calculation will probably be very long the first time the "
+                                "mission is computed")
+        form.addRow("", self.chk_sat)
         for sb in (self.sb_p_min, self.sb_rate, self.sb_accel, self.sb_ceiling):
             sb.valueChanged.connect(self._on_mission_settings_changed)
         self.cb_realloc.currentTextChanged.connect(self._on_mission_settings_changed)
         self.chk_bt.toggled.connect(self._on_mission_settings_changed)
+        self.chk_sat.toggled.connect(self._on_saturation_toggled)
         return box
+
+    def _on_saturation_toggled(self, on: bool) -> None:
+        """The saturation limit asked: the warning (user, 6 December 2026), then the mission's setting."""
+        if on:
+            QMessageBox.warning(self, "Compute saturation limit",
+                                "The saturation limit adds many complete assemblies of the mission to the exact "
+                                "calculation: it will probably be very long the first time the mission is "
+                                "computed (more than an hour was seen on a mission of two volumes).")
+        self._on_mission_settings_changed()
 
     def _load_mission_settings(self) -> None:
         g = self.mission["global"]
-        for sb in (self.sb_p_min, self.sb_rate, self.sb_accel, self.sb_ceiling, self.cb_realloc, self.chk_bt):
+        for sb in (self.sb_p_min, self.sb_rate, self.sb_accel, self.sb_ceiling, self.cb_realloc, self.chk_bt,
+                   self.chk_sat):
             sb.blockSignals(True)
         self.sb_p_min.setValue(g.get("confirm_p_min", MISSION_DEFAULTS["confirm_p_min"]))
         self.sb_rate.setValue(g.get("ship_rate_max_dps", MISSION_DEFAULTS["ship_rate_max_dps"]))
@@ -381,7 +398,9 @@ class PrepTab(QWidget):
         self.sb_ceiling.setValue(g.get("load_ceiling", MISSION_DEFAULTS["load_ceiling"]))
         self.cb_realloc.setCurrentText(g.get("realloc_mode", margin.MODE_DEFAULT))
         self.chk_bt.setChecked(bool(g.get("burn_through_allowed", False)))
-        for sb in (self.sb_p_min, self.sb_rate, self.sb_accel, self.sb_ceiling, self.cb_realloc, self.chk_bt):
+        self.chk_sat.setChecked(bool(g.get("compute_saturation", False)))
+        for sb in (self.sb_p_min, self.sb_rate, self.sb_accel, self.sb_ceiling, self.cb_realloc, self.chk_bt,
+                   self.chk_sat):
             sb.blockSignals(False)
 
     def _on_mission_settings_changed(self, *_args) -> None:
@@ -400,6 +419,10 @@ class PrepTab(QWidget):
             g["burn_through_allowed"] = True
         else:
             g.pop("burn_through_allowed", None)
+        if self.chk_sat.isChecked():                  # (absent = off: the missions without it keep their signature)
+            g["compute_saturation"] = True
+        else:
+            g.pop("compute_saturation", None)
         self._schedule_refresh()
 
     def _build_nav_group(self) -> QGroupBox:

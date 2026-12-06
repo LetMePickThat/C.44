@@ -4403,3 +4403,22 @@ def test_compiled_clutter_matches_the_numpy_path(monkeypatch):
                                     break
                             if len(out) == 2:
                                 assert out[0] == pytest.approx(out[1], rel=1e-10, abs=0.0)
+
+
+def test_saturation_table_only_when_asked():
+    """User, 6 December 2026: the saturation table (5.2 P7) is never computed by default (more than an hour on a
+    two-volume mission, the plan never depends on it); the mission's compute_saturation = true asks for it; the plan
+    and the verdict's state are the same either way."""
+    from core import mission as md_
+    from core import optimizer as mo_
+    sec = dict(md_.new_sector([]), eps_min_deg=-60.0, eps_max_deg=60.0, phi_min_deg=0.0, phi_max_deg=90.0,
+               range_km=500.0, tracking=[dict(md_.BRACKET_DEFAULTS, r_min_km=0.0, r_max_km=300.0, n_targets=5.0)])
+    g = md_.empty_mission()["global"]
+    assert md_.validate_global(dict(g, compute_saturation="yes"))
+    assert not md_.validate_global(dict(g, compute_saturation=True))
+    off = mo_.run({"global": dict(g), "sectors": [sec]}, workers=1)
+    on = mo_.run({"global": dict(g, compute_saturation=True), "sectors": [sec]}, workers=1)
+    assert "saturation" not in off and on.get("saturation") and on["saturation"]["brackets"]
+    assert [r.get("freq_ghz") for r in off["sectors"]] == [r.get("freq_ghz") for r in on["sectors"]]
+    assert off["verdict"]["state"] == on["verdict"]["state"]
+    assert off["verdict"]["saturation"]["state_at_spec"] == on["verdict"]["saturation"]["state_at_spec"]

@@ -2912,9 +2912,12 @@ def _run(mission: dict, progress_cb=None, cancel_cb=None, workers: Optional[int]
         pk = asm_pk(mis_pk, out["sectors"])
         out["peak"] = peak_absorption(mission, out, pk)
         out["warnings"].extend(out["peak"]["flags"])
-        if stage_cb is not None and diagnostics:
+        # the saturation table (step 5.2 P7) only when the mission asks for it (user, 6 December 2026: never by
+        # default, more than an hour on a two-volume mission; the plan never depends on it)
+        want_sat = diagnostics and bool(g.get("compute_saturation", False))
+        if stage_cb is not None and want_sat:
             stage_cb("Saturation table: how many more tracks than the peak each bracket could take")
-        sat = None if not diagnostics else margin.saturation(                           # step 5.2 (P7), at the peak
+        sat = None if not want_sat else margin.saturation(                              # step 5.2 (P7), at the peak
             mis_pk, pk, asm_pk,
             lambda sec, r: ranges_at_rr(dict(sec, **keep.get(sec["id"], {})), r, eps_min, eps_max, sky))
         if sat is not None:

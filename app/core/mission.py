@@ -163,6 +163,8 @@ def validate_global(g: dict) -> List[str]:
         errs.append(f"mission: load_ceiling ({lc}) must lie in ]0, 1]")
     if g.get("burn_through_allowed") is not None and not isinstance(g["burn_through_allowed"], bool):
         errs.append("mission: burn_through_allowed must be true or false")
+    if g.get("compute_saturation") is not None and not isinstance(g["compute_saturation"], bool):
+        errs.append("mission: compute_saturation must be true or false")      # (user, 6 December 2026)
     for k in ("ship_rate_max_dps", "ship_accel_max_dps2"):
         if g.get(k) is not None and (not isinstance(g[k], (int, float)) or isinstance(g[k], bool) or g[k] <= 0):
             errs.append(f"mission: {k} must be > 0")
