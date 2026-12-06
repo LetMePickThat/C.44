@@ -8,8 +8,9 @@ the echoes, as loop.interface.Echo; the association echo -> body goes to the sco
 A look (loop.interface.Look) is commanded in the ship frame as the radar knows it; the array forms the beam in the TRUE
 ship frame, so the beam axis is dir_ship in the true ship frame, and a navigation error is a real pointing error. For
 each body at the look's instant:
-  - its state interpolated between the Truth records (geometry.states_at, Hermite: I3), seen from the apertures (the
-    true attitude of the ship, SLERP between the records);
+  - its state interpolated between the Truth records (geometry.states_at, Hermite: I3), seen from the apertures
+    (geometry.array_state: the true attitude of the ship, SLERP between the records, the apertures' speed from its
+    rotation);
   - O4: no echo from a body that does not exist at that instant (not appeared yet, gone, impact);
   - O2: no echo from a body hidden by a celestial body (occultation of the nearest record of the run's geometry);
   - O1: an echo when the body lies within beam_cone_hpbw x hpbw of the beam axis (main lobe and first side lobes: the
@@ -74,9 +75,9 @@ class Oracle:
 
     def look(self, lk: Look) -> List[Echo]:
         tr, t = self.truth, float(lk.t_s)
-        m = tr.attitude("ship", t)                                  # true ship body -> ICRF
+        m = geo._ship_m(tr, t)                                      # true ship body -> ICRF
         r, v = geo.states_at(tr, t)
-        ra = r[0] + m @ geo.ARRAY_KM
+        ra, va = geo.array_state(tr, t, r[0], v[0])                 # the apertures (with the ship's rotation)
         d_c = np.asarray(lk.dir_ship, float)                        # the beam axis, true ship frame
         los = r[self.rows] - ra                                     # (n_o, 3) ICRF
         rng = np.linalg.norm(los, axis=1)
@@ -101,7 +102,7 @@ class Oracle:
         for j in js.tolist():
             i = self.rows[j]
             dt = d_t[j]
-            rr = 1e3 * float(u[j] @ (v[i] - v[0]))                  # > 0: opening
+            rr = 1e3 * float(u[j] @ (v[i] - va))                    # > 0: opening
             off_u = math.degrees(math.atan2(float(dt @ a_h), float(dt @ d_c)))
             off_v = math.degrees(math.atan2(float(dt @ a_v), float(dt @ d_c)))
             rcs = self._rcs(j, t, k, -u[j], e_tx, lk)
