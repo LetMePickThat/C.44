@@ -2727,6 +2727,9 @@ closing at 2 km/s): non-manoeuvring target hit (miss below 1 cm, DACS 155 m/s); 
 whole approach empties the 1000 m/s and escapes (8.4 km). Game value given by the user for information: a NISO-type
 ship accelerates about 1.3 g at most (values unchanged).
 
-**State**: steps A1 to C4 coded and tested; next C5 (record per launched KKV in Truth, point C7), then C6 (further
+C5 (same day): `Truth.kkv`, the record of each launched KKV at the time of the record (point C7, plus launcher,
+target, block, cell and whether it left), written to the `.npz` journal; `test_sim.py` 79 passed.
+
+**State**: steps A1 to C5 coded and tested; next C6 (further
 tests), D1 (attitude type `thrust`), E1 (editor); no N3 run yet (to be run with the user's OK after C-D). The RCS
 truth tables (export and reading in Truth) can be taken up on their own.
