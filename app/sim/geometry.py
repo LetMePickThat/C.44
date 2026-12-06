@@ -13,8 +13,9 @@ body is (the truth is the scenario's, the radar gets only its navigation and its
      from the recorded end it has;
      Everything the radar sees is taken from the apertures, not from the ship's point, its centre of gravity (user,
      30 October 2026): array_state, r + m d and v + w x (m d), d = env.ARRAY_FROM_CG_M;
-  G5 default attitudes of the objects (nose = body Z), unless the object flies waypoints (SHIP, KKV) or is a launched
-     KKV (its recorded attitude, step D1 of Documentation/KKV_flight_specification.md): KKV and DECOY
+  G5 default attitudes of the objects (nose = body Z), unless the object flies waypoints (SHIP, KKV) or is a KKV
+     (its recorded attitude, step D1 of Documentation/KKV_flight_specification.md: launched, or attitude type thrust
+     of a standalone KKV; read at all the instants at once): DECOY (and a KKV without record)
      nose on their velocity relative to the ship, GENERIC and SHIP on their inertial velocity (central-body frame),
      DEBRIS tumbling at the class's rotation_dps about an axis drawn once (nose normal to it), ST toward the ship;
      a class not listed points at the ship;
@@ -219,6 +220,27 @@ def _disk_overlap(rs: float, rb: float, d: float) -> float:
     return a1 + a2 - k
 
 
+def _recorded_noses(truth: Truth, ts: np.ndarray, cols: np.ndarray) -> np.ndarray:
+    """(n_t, k, 3) noses (body Z, ICRF) of the recorded attitude columns cols at the instants ts, all at once: the
+    SLERP of Truth.attitude between the recorded steps (attitude.slerp, element-wise); NaN where an end is missing."""
+    ta = truth.att_t_s
+    k = np.clip(np.searchsorted(ta, ts, side="right") - 1, 0, len(ta) - 2)
+    u = np.clip((ts - ta[k]) / (ta[k + 1] - ta[k]), 0.0, 1.0)[:, None]
+    q0, q1 = truth.att_q[k][:, cols], truth.att_q[k + 1][:, cols]
+    d = np.einsum("tkc,tkc->tk", q0, q1)
+    q1 = np.where((d < 0.0)[..., None], -q1, q1)
+    d = np.abs(d)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        lin = q0 + u[..., None] * (q1 - q0)
+        lin = lin / np.sqrt(np.einsum("tkc,tkc->tk", lin, lin))[..., None]
+        th = np.arccos(np.minimum(d, 1.0))
+        sth = np.sin(th)
+        sl = (np.sin((1.0 - u) * th)[..., None] * q0 + np.sin(u * th)[..., None] * q1) / sth[..., None]
+    q = np.where((d > 0.9995)[..., None], lin, sl)
+    w, x, y, z = q[..., 0], q[..., 1], q[..., 2], q[..., 3]
+    return np.stack([2 * (x * z + w * y), 2 * (y * z - w * x), 1 - 2 * (x * x + y * y)], axis=-1)
+
+
 def _unit(x: np.ndarray) -> np.ndarray:
     with np.errstate(invalid="ignore", divide="ignore"):
         return x / np.linalg.norm(x, axis=-1, keepdims=True)
@@ -264,7 +286,9 @@ def geometry(sc: dict, truth: Truth, times: Optional[np.ndarray] = None) -> Geom
             g = np.random.default_rng(row_seed(seed, SEED_RCS, truth.ids[i]))     # by name (user, 8 Nov 2026)
             offs[j] = float(np.clip(g.standard_normal(), -RCS_TRUNC_SIGMAS, RCS_TRUNC_SIGMAS)) * tgt.rcs_spread_db
         flies = truth.ids[i] in truth.att_ids
-        rule = "waypoints" if flies else NOSE_RULES.get(cls, "ship")
+        # a recorded attitude: flown by waypoints (its entry has them), else a KKV's (step D1: attitude type thrust
+        # of a standalone KKV, or a launched KKV), read for all the instants at once
+        rule = ("waypoints" if "attitude" in sp else "kkv") if flies else NOSE_RULES.get(cls, "ship")
         rules.append(rule)
         if rule == "tumble":
             g = np.random.default_rng(row_seed(seed, SEED_TUMBLE, truth.ids[i]))
@@ -276,7 +300,7 @@ def geometry(sc: dict, truth: Truth, times: Optional[np.ndarray] = None) -> Geom
     # per rule, the objects (columns) concerned; tumble axes and rates as arrays (speed with 1000+ objects, user,
     # 29 October 2026: every instant handles all the objects at once)
     rule_cols = {r: np.array([j for j, x in enumerate(rules) if x == r], int)
-                 for r in ("waypoints", "relative", "inertial", "tumble")}
+                 for r in ("waypoints", "kkv", "relative", "inertial", "tumble")}
     tum = rule_cols["tumble"]
     tum_a = np.array([tumble[j][0] for j in tum]).reshape(-1, 3)
     tum_n0 = np.array([tumble[j][1] for j in tum]).reshape(-1, 3)
@@ -286,6 +310,7 @@ def geometry(sc: dict, truth: Truth, times: Optional[np.ndarray] = None) -> Geom
     tab_s = np.array([tb[0] for tb in tabs]).reshape(n_o, len(grid))      # (also with no object at all)
     tab_ku = np.array([tb[1] for tb in tabs]).reshape(n_o, len(grid))
     fly_ids = [truth.ids[rows[j]] for j in rule_cols["waypoints"]]
+    kkv_att = np.array([truth.att_ids.index(truth.ids[rows[j]]) for j in rule_cols["kkv"]], int)
 
     shp = (n_t, n_o)
     out = {k: np.full(shp, np.nan) for k in ("range_km", "range_rate_mps", "theta_deg", "u", "v", "aspect_deg",
@@ -376,6 +401,8 @@ def geometry(sc: dict, truth: Truth, times: Optional[np.ndarray] = None) -> Geom
             for q in np.flatnonzero(ex[:, j]):
                 mo = truth.attitude(oid, float(ts[q]))
                 nose[q, j] = mo[:, 2] if mo is not None else -lu[q, j]
+        if len(kkv_att):
+            nose[:, rule_cols["kkv"]] = _recorded_noses(truth, ts, kkv_att)   # (NaN before it exists: on the ship)
         with np.errstate(invalid="ignore"):
             weak = ~(np.linalg.norm(nose, axis=2) > 1e-12)       # no velocity: nose on the ship
         nose[weak] = -lu[weak]

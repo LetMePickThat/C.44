@@ -27,6 +27,10 @@ central body (ICRF axes, km, km/s, s):
     draws its n objects around its reference at t_appear_s (isotropic Gaussian, seeded);
   - attitudes flown by waypoints (pass S3a, sim/attitude.py): the ownship and the SHIP / KKV objects that have an
     "attitude" list, advanced at every step and recorded at every step (attitude() interpolates by SLERP);
+  - standalone KKVs (class KKV, not launched, no waypoints; step D1 of KKV_flight_specification.md): attitude type
+    thrust in kkv_m / kkv_w (nose toward the commanded acceleration, burns + PN + Singer, from
+    kkv_launch.thrust_min_mps2, else the seeker on its pn target, else held; KKV agility), recorded in Truth; their
+    paths unchanged (fast.thrust_attitude_all);
   - KKVs launched by the ship or a SHIP object (phase 6, Documentation/KKV_flight_specification.md; step C1): one
     row each, after every object and group member, in the order of scenario.launched_kkvs (the rows before them keep
     their ranks: a scenario without launches gives the same results); a KKV appears at its launch time t_s +
@@ -442,6 +446,18 @@ class Truth:
         return self.ids.index(oid)
 
 
+def _nose_goal(m: np.ndarray, u: Optional[np.ndarray]) -> np.ndarray:
+    """The attitude m turned the shortest way so that its nose (Z) lies on the unit vector u (None: m itself)."""
+    if u is None:
+        return m
+    z0 = m[:, 2]
+    ax = np.cross(z0, u)
+    s_, c_ = float(np.linalg.norm(ax)), float(z0 @ u)
+    if s_ < 1e-12:                                    # already on it, or opposite: half a turn about X
+        return m if c_ > 0.0 else fast._expm(math.pi * m[:, 0]) @ m
+    return fast._expm(ax / s_ * math.atan2(s_, c_)) @ m
+
+
 class _Row:
     """Settings of one propagated row (manoeuvres, Singer, PN) and its spawn rule."""
 
@@ -603,8 +619,14 @@ class LiveSim:
         self.r_log = np.full((n_log, n, 3), np.nan)
         self.v_log = np.full((n_log, n, 3), np.nan)
         self.att_rows = sorted(flyers)
-        # recorded attitude columns: the waypoint flyers, then the launched KKVs (step D1, Q1: kkv_m)
-        self.att_cols = self.att_rows + self.kkv_rows.tolist()
+        # D1 (Q2-Q4): the standalone KKVs (class KKV, not launched, group members included) without waypoints fly
+        # the attitude type "thrust" in kkv_m / kkv_w (as the launched ones)
+        self.thr_rows = np.array([i for i, w in enumerate(rows) if w.cls == "KKV" and w.launch is None
+                                  and i not in flyers], int)
+        self.has_pn = np.array([w.pn is not None for w in rows], bool)
+        # recorded attitude columns: the waypoint flyers, the standalone KKVs, then the launched KKVs (D1, Q1: kkv_m)
+        self.att_cols = self.att_rows + self.thr_rows.tolist() + self.kkv_rows.tolist()
+        self.att_kkv = np.array(self.att_cols[len(self.att_rows):], np.int64)
         self.att_q = np.full((n_log, len(self.att_cols), 4), np.nan)    # at the recorded instants (sim.log_step_s)
 
         for i in self.att_rows:
@@ -848,15 +870,7 @@ class LiveSim:
                 u = self._kkv_wanted(i, tg, t)
             m = self.kkv_m[i]
             z0 = m[:, 2].copy()
-            if u is None:                                 # no target: the attitude held
-                goal = m
-            else:
-                ax = np.cross(z0, u)
-                s_, c_ = float(np.linalg.norm(ax)), float(z0 @ u)
-                if s_ < 1e-12:                            # already on it, or opposite: half a turn about X
-                    goal = m if c_ > 0.0 else fast._expm(math.pi * m[:, 0]) @ m
-                else:
-                    goal = fast._expm(ax / s_ * math.atan2(s_, c_)) @ m   # the shortest turn of the nose onto u
+            goal = _nose_goal(m, u)                       # (no target: the attitude held)
             m2, w2, _phi, err = fast.slew(goal, goal, m, self.kkv_w[i], h, a_max, w_cap, w_cap)
             self.kkv_m[i], self.kkv_w[i] = m2, w2
             d = z0 + m2[:, 2]
@@ -882,6 +896,78 @@ class LiveSim:
                 if tg >= 0 and self.active[tg] and not self.pn_done[i]:
                     self.pn_on[i], self.t_pn[i] = True, t + h
                     self._glue = None
+
+    # ------------------------------------------------------------------ attitude type thrust (D1, Q2-Q4)
+    def _thrust_start(self) -> None:
+        """The standalone KKVs that exist without an attitude yet get one: nose on their velocity relative to the ship
+        (the former rule G5; none: toward the ship; on the ship: prograde), X in the orbital plane (as
+        attitude.pointing, numpy), at rest."""
+        tr = self.thr_rows
+        if not len(tr):
+            return
+        for i in tr[self.active[tr] & self.spawned[tr] & np.isnan(self.kkv_m[tr, 0, 0])].tolist():
+            r, v = self.x[i, :3], self.x[i, 3:]
+            d = v - self.x[0, 3:]
+            if not float(np.linalg.norm(d)) > 1e-12:
+                d = self.x[0, :3] - r
+            if not float(np.linalg.norm(d)) > 1e-12:      # on the ship itself, at its speed: prograde
+                d = v.copy()
+            rr, t, n = att.orbital_axes(r, v)
+            z = d / np.linalg.norm(d)
+            xa = np.cross(n, z)
+            if np.linalg.norm(xa) < 1e-6:
+                xa = t - (t @ z) * z
+            xa = xa / np.linalg.norm(xa)
+            self.kkv_m[i] = np.column_stack([xa, np.cross(z, xa), z])
+            self.kkv_w[i] = 0.0
+
+    def _thrust_burns(self, rows: np.ndarray, t: float) -> np.ndarray:
+        """The burns of the standalone KKVs rows running at t ((k, 3) km/s2, ICRF; zeros when none)."""
+        a = np.zeros((len(rows), 3))
+        b_row = self.b_row
+        if not len(b_row):
+            return a
+        pos = np.full(self.n, -1)
+        pos[rows] = np.arange(len(rows))
+        run = (self.b_t0 - 1e-9 <= t) & (t < self.b_t1 - 1e-9) & (pos[b_row] >= 0)
+        if run.any():
+            x = self.x
+            ks, bi = pos[b_row[run]], b_row[run]
+            acc = self.b_acc[run].copy()
+            fr = self.b_frame[run]
+            for name in ("rtn", "pnr"):
+                rt = fr == name
+                if rt.any():
+                    acc[rt] = np.einsum("nij,nj->ni", frame_matrix(name, x[bi[rt], :3], x[bi[rt], 3:], self.axes),
+                                        acc[rt])
+            rt = fr == "inertial"
+            acc[rt] = acc[rt] @ self.axes.T
+            np.add.at(a, ks, acc)
+        return a
+
+    def _thrust_attitude(self, t: float, h: float) -> None:
+        """The standalone KKVs' attitudes over t -> t + h (states at t; attitude type thrust, D1 Q2-Q4): the
+        commanded acceleration (burns, PN bounded by the class, Singer; gravity not counted), from
+        kkv_launch.thrust_min_mps2 on the nose toward it, else the seeker on the target of its pn manoeuvre, else
+        held; slews bounded by the KKV agility (slew_rate_dps, slew_accel_dps2); all the rows in one call of
+        fast.thrust_attitude_all (on all the cores from sim.parallel_min_rows rows). The trajectory is not changed
+        (V1)."""
+        tr = self.thr_rows
+        if not len(tr) or h <= 0.0:
+            return
+        self._thrust_start()
+        rows = tr[self.active[tr] & self.spawned[tr]]
+        if not len(rows):
+            return
+        k = kl.KKV
+        args = (self.x, self.kkv_m, self.kkv_w, rows.astype(np.int64), self._thrust_burns(rows, t), self.a_sing,
+                self.pn_on, self.pn_tgt, self.active, self.has_pn, self.pn_n, self.a_max, float(h),
+                float(k.thrust_min_mps2), math.radians(k.slew_accel_dps2), math.radians(k.slew_rate_dps))
+        if fast.USE_NUMBA and len(rows) >= PARALLEL_MIN_ROWS:   # on all the cores, the same bits
+            with fast.PAR_LOCK:
+                fast.thrust_attitude_par(*args)
+        else:
+            fast.thrust_attitude_all(*args)
 
     def _kkv_burning(self, t0: float, act: np.ndarray) -> np.ndarray:
         """The launched KKVs with a thrust (motor or DACS) over the current sub-step (rows)."""
@@ -1079,10 +1165,12 @@ class LiveSim:
         for jj, i in enumerate(self.att_rows):
             if self.flyers[i].m is not None and self.active[i]:
                 self.att_q[j, jj] = self.flyers[i].quat()
+        self._thrust_start()
         na = len(self.att_rows)
-        for jj, i in enumerate(self.kkv_rows.tolist()):
-            if self.active[i] and self.spawned[i] and np.isfinite(self.kkv_m[i]).all():
-                self.att_q[j, na + jj] = frames.matrix_to_quat(self.kkv_m[i])
+        kc = self.att_kkv
+        if len(kc):                                       # the KKVs' attitudes (D1), in one call
+            ok = self.active[kc] & self.spawned[kc] & np.isfinite(self.kkv_m[kc, 0, 0])
+            fast.quats_of(self.kkv_m, kc, ok, self.att_q[j, na:])
 
     # ------------------------------------------------------------------ checkpoints (L2)
     _STATE = ("x", "active", "spawned", "t_appear", "t_impact", "t_pn", "miss", "pn_on", "pn_done", "a_sing",
@@ -1202,6 +1290,7 @@ class LiveSim:
             for i in self.att_rows:
                 if active[i] and self.flyers[i].m is not None:
                     self.flyers[i].step(t0, t1 - t0, x[i, :3], x[i, 3:], self._tpos)
+        self._thrust_attitude(t0, t1 - t0)                # (D1: the standalone KKVs, the same way)
         t = t0
         while self.e_ptr < len(events) and events[self.e_ptr] <= t0 + 1e-9:
             self.e_ptr += 1

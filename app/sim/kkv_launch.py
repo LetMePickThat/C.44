@@ -52,6 +52,7 @@ class KkvLaunch:
     set_interval_s: float
     enemy_launch_radius_m: float
     turn_step_s: float
+    thrust_min_mps2: float
 
     # ---- derived values ----
     @property
@@ -112,11 +113,12 @@ class KkvLaunch:
 _FLOATS = ("eject_speed_mps", "ignition_dist_m", "motor_accel_mps2", "motor_dv_mps", "dacs_accel_mps2",
            "dacs_dv_mps", "dacs_reserve_mps", "slew_rate_dps", "slew_accel_dps2", "niso_deck_y_m",
            "niso_deck_x_min_m", "niso_deck_x_max_m", "niso_deck_z_min_m", "niso_deck_z_max_m",
-           "niso_set_pitch_m", "niso_cell_pitch_m", "set_interval_s", "enemy_launch_radius_m", "turn_step_s")
+           "niso_set_pitch_m", "niso_cell_pitch_m", "set_interval_s", "enemy_launch_radius_m", "turn_step_s",
+           "thrust_min_mps2")
 _INTS = ("niso_sets_across", "niso_sets_along", "niso_cells_across", "niso_cells_along")
 _POSITIVE = ("eject_speed_mps", "motor_accel_mps2", "motor_dv_mps", "dacs_accel_mps2", "slew_rate_dps",
              "slew_accel_dps2", "niso_deck_y_m", "niso_set_pitch_m", "niso_cell_pitch_m", "set_interval_s",
-             "turn_step_s") + _INTS
+             "turn_step_s", "thrust_min_mps2") + _INTS
 _NON_NEGATIVE = ("ignition_dist_m", "dacs_dv_mps", "dacs_reserve_mps", "enemy_launch_radius_m")
 
 

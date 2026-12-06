@@ -264,6 +264,7 @@ class PreviewSim(prop.LiveSim):
             for i in self.att_rows:
                 if act[i] and self.flyers[i].m is not None:
                     self.flyers[i].step(t0, h, x[i, :3], x[i, 3:], self._tpos)
+        self._thrust_attitude(t0, h)                      # (the standalone KKVs' attitude type thrust, D1)
         if h > 1e-12:
             self._rk4_rows(free, t0, h)
         self.k += 1

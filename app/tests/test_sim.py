@@ -2290,3 +2290,77 @@ def test_kkv_launch_attitude_in_truth():
     again.restore(again.checkpoint_before(12.0))                               # in the burn
     again.run()
     assert np.array_equal(again.truth().att_q, tr.att_q, equal_nan=True)
+
+
+def _standalone_kkv(manoeuvres: list, duration: float = 60.0) -> dict:
+    """D1 (Q2-Q4): K1, a standalone KKV 300 km ahead of the ship closing at 2 km/s, with the given manoeuvres."""
+    sc = _base()
+    sc["meta"]["duration_s"] = duration
+    sc["groups"] = []
+    sc["objects"][0]["manoeuvres"] = manoeuvres
+    sc["objects"][0]["state"] = {"type": "relative", "range_km": 300.0, "phi_deg": 0.0, "eps_deg": 90.0,
+                                 "v_close_mps": 2000.0}
+    return scn.normalise(sc)
+
+
+def test_standalone_kkv_attitude_thrust(monkeypatch):
+    """Phase 6, D1 (Q2-Q4): a standalone KKV without waypoints flies the attitude type thrust: it starts with its nose
+    on its velocity relative to the ship; under a burn its nose turns onto the burn's direction (KKV agility, rate
+    never above slew_rate_dps); below kkv_launch.thrust_min_mps2 (0.1 m/s2) and without target its attitude is held;
+    with a pn manoeuvre not started its seeker is on its target; the paths are those without the attitude (V1); numpy
+    = numba and a checkpoint taken up give the same recorded attitudes."""
+    import math
+    import numpy as np
+    from sim import fast
+    from sim import geometry as sgeo
+    from sim import kkv_launch as kl
+    from sim import propagate as prop
+
+    def nose(tr, t):
+        return tr.attitude("K1", t)[:, 2]
+
+    def ang(a, b):
+        return math.degrees(math.acos(float(np.clip(a @ b / np.linalg.norm(a) / np.linalg.norm(b), -1.0, 1.0))))
+
+    burn = [{"type": "burn", "t_s": 10.0, "duration_s": 20.0, "accel_mps2": [0.0, 5.0, 0.0], "frame": "rtn"}]
+    sim = prop.LiveSim(_standalone_kkv(burn))
+    i = sim.idx["K1"]
+    assert sim.thr_rows.tolist() == [i]
+    w_max = 0.0
+    while sim.step():
+        w_max = max(w_max, float(np.linalg.norm(sim.kkv_w[i])))
+    assert math.degrees(w_max) <= kl.KKV.slew_rate_dps + 1e-9 and w_max > 0.0
+    tr = sim.truth()
+    assert "K1" in tr.att_ids
+    assert ang(nose(tr, 0.0), tr.v_kms[0, i] - tr.v_kms[0, 0]) < 1e-9           # starts on the relative velocity
+    k = int(np.flatnonzero(np.isclose(tr.t_s, 20.0))[0])
+    want = prop.frame_matrix("rtn", tr.r_km[k, i], tr.v_kms[k, i], sim.axes) @ np.array([0.0, 5.0, 0.0])
+    assert ang(nose(tr, 20.0), want) < 0.01                                     # on the burn's direction
+    assert ang(nose(tr, 40.0), nose(tr, 59.0)) < 1e-9                           # no thrust, no target: held
+    g = sgeo.geometry(_standalone_kkv(burn), tr)                                # the geometry reads it (G5)
+    q = int(np.flatnonzero(np.isclose(g.t_s, 20.0))[0])
+    assert np.allclose(g.nose_ship[q, g.ids.index("K1")], sgeo._ship_m(tr, 20.0).T @ nose(tr, 20.0), atol=1e-9)
+
+    bare = prop.LiveSim(_standalone_kkv(burn))                                  # the same paths without attitude
+    bare.thr_rows = bare.thr_rows[:0]
+    bare.run()
+    assert np.array_equal(bare.truth().r_km, tr.r_km, equal_nan=True)
+
+    weak = prop.LiveSim(_standalone_kkv([dict(burn[0], accel_mps2=[0.0, 0.09, 0.0])])).run().truth()
+    assert ang(nose(weak, 0.0), nose(weak, 50.0)) < 1e-9                        # below 0.1 m/s2: held
+
+    seek = prop.LiveSim(_standalone_kkv([{"type": "pn", "start_range_km": 1.0, "target": "ship"}])).run().truth()
+    k = int(np.flatnonzero(np.isclose(seek.t_s, 20.0))[0])
+    assert ang(nose(seek, 20.0), seek.r_km[k, 0] - seek.r_km[k, i]) < 0.01     # seeker on the target
+
+    sc = _standalone_kkv(burn + [{"type": "pn", "start_range_km": 250.0, "target": "ship"}])
+    a = prop.LiveSim(sc).run()
+    again = prop.LiveSim(sc)
+    again.advance_to(35.0)
+    again.restore(again.checkpoint_before(15.0))
+    again.run()
+    assert np.array_equal(again.truth().att_q, a.truth().att_q, equal_nan=True)
+    if fast.USE_NUMBA:
+        monkeypatch.setattr(fast, "USE_NUMBA", False)
+        b = prop.LiveSim(sc).run()
+        assert np.allclose(a.truth().att_q, b.truth().att_q, rtol=0.0, atol=1e-9, equal_nan=True)

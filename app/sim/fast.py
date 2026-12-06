@@ -13,6 +13,8 @@ compilation, a few seconds).
   slew      one step of a flown attitude toward its goal (sim/attitude.Flyer.step): feed-forward of the goal's rate,
             the slew rate that still stops on it, the rate and acceleration bounds, the turn by expm
   fleet_step  the same for every flyer of a run at once, with the goals of its attitude kinds (sim/attitude.Fleet)
+  thrust_attitude_all  the attitude type thrust of the standalone KKVs (step D1 of KKV_flight_specification.md)
+  quats_of    the quaternions of a set of attitude matrices (the record of the KKVs' attitudes)
   multitrack_labels  the groups of objects close on screen (gui/sim_view._multitracks)
   pn_command  the proportional-navigation command of the guided rows (in the acceleration)
   rk4_step    one RK4 step of the full computation's active rows in one call (no burn running), the same bits as
@@ -274,6 +276,106 @@ def slew(g0, g1, m, w, dt, a_max, cap, w_cap):
     m2 = _expm(w2 * dt) @ m
     err = math.degrees(_norm(_rotvec(g1 @ m2.T)))
     return m2, w2, phi, err
+
+
+@_jit
+def nose_goal(m, u):
+    """The attitude m turned the shortest way so that its nose (Z) lies on the unit vector u (sim/propagate._nose_goal)."""
+    z0 = m[:, 2].copy()
+    ax = _cross(z0, u)
+    s_ = _norm(ax)
+    c_ = z0[0] * u[0] + z0[1] * u[1] + z0[2] * u[2]
+    if s_ < 1e-12:                                       # already on it, or opposite: half a turn about X
+        if c_ > 0.0:
+            return m.copy()
+        return _expm(math.pi * m[:, 0].copy()) @ m
+    return _expm(ax / s_ * math.atan2(s_, c_)) @ m
+
+
+@_jit
+def _thrust_row(k, x, m, w, rows, a_burn, a_sing, pn_on, pn_tgt, active, has_pn, pn_n, a_lim, dt, thr_mps2, a_max,
+                w_cap):
+    i = rows[k]
+    a = a_burn[k] + a_sing[i]                            # km/s2: the burns running, the Singer acceleration
+    tg = pn_tgt[i]
+    if pn_on[i] and active[tg]:                          # the PN command, bounded by the class (as _accel)
+        los = x[tg, :3] - x[i, :3]
+        vrel = x[tg, 3:] - x[i, 3:]
+        rn2 = los[0] * los[0] + los[1] * los[1] + los[2] * los[2]
+        rn = math.sqrt(rn2)
+        omega = _cross(los, vrel) / rn2
+        vc = -(los[0] * vrel[0] + los[1] * vrel[1] + los[2] * vrel[2]) / rn
+        cmd = pn_n[i] * vc * _cross(omega, los / rn)
+        nm = _norm(cmd)
+        if nm > a_lim[i]:
+            cmd = cmd * (a_lim[i] / max(nm, 1e-300))
+        a = a + cmd
+    an = _norm(a)
+    has = False
+    u = np.zeros(3)
+    if 1e3 * an >= thr_mps2:                             # under thrust: the nose on the commanded acceleration
+        u = a / an
+        has = True
+    elif has_pn[i] and active[tg]:                       # off thrust: the seeker on the target
+        d = x[tg, :3] - x[i, :3]
+        dn = _norm(d)
+        if dn > 0.0:
+            u = d / dn
+            has = True
+    if not has and w[i, 0] == 0.0 and w[i, 1] == 0.0 and w[i, 2] == 0.0:
+        return                                           # held at rest: slew would give m itself, exactly
+    mi = m[i].copy()
+    g = nose_goal(mi, u) if has else mi.copy()
+    m2, w2, _phi, _err = slew(g, g, mi, w[i].copy(), dt, a_max, w_cap, w_cap)
+    m[i] = m2
+    w[i] = w2
+
+
+@_jit
+def thrust_attitude_all(x, m, w, rows, a_burn, a_sing, pn_on, pn_tgt, active, has_pn, pn_n, a_lim, dt, thr_mps2,
+                        a_max, w_cap):
+    """One step dt of the attitude type thrust of the standalone KKVs rows (sim/propagate.LiveSim._thrust_attitude,
+    step D1 of KKV_flight_specification.md), states x at the step start: the commanded acceleration (a_burn: the burns
+    running per row, km/s2; Singer; PN bounded by a_lim), from thr_mps2 on the nose toward it, else the seeker on
+    the pn target, else held; each attitude m[i] (body -> ICRF, rotation w[i] rad/s) slewed within the agility,
+    in place. thrust_attitude_par: the same on all the cores (rows independent, the same bits)."""
+    for k in range(len(rows)):
+        _thrust_row(k, x, m, w, rows, a_burn, a_sing, pn_on, pn_tgt, active, has_pn, pn_n, a_lim, dt, thr_mps2,
+                    a_max, w_cap)
+
+
+@_jit_parallel
+def thrust_attitude_par(x, m, w, rows, a_burn, a_sing, pn_on, pn_tgt, active, has_pn, pn_n, a_lim, dt, thr_mps2,
+                        a_max, w_cap):
+    for k in _prange(len(rows)):
+        _thrust_row(k, x, m, w, rows, a_burn, a_sing, pn_on, pn_tgt, active, has_pn, pn_n, a_lim, dt, thr_mps2,
+                    a_max, w_cap)
+
+
+@_jit
+def quats_of(m, rows, ok, out):
+    """out[k] = the unit quaternion [w, x, y, z] (w >= 0) of m[rows[k]] where ok[k] (core/frames.matrix_to_quat,
+    Shepperd, the same operations); the others left as they are."""
+    for k in range(len(rows)):
+        if not ok[k]:
+            continue
+        a = m[rows[k]]
+        t = a[0, 0] + a[1, 1] + a[2, 2]
+        if t > 0:
+            s = 2.0 * math.sqrt(1.0 + t)
+            q0, q1, q2, q3 = 0.25 * s, (a[2, 1] - a[1, 2]) / s, (a[0, 2] - a[2, 0]) / s, (a[1, 0] - a[0, 1]) / s
+        elif a[0, 0] > a[1, 1] and a[0, 0] > a[2, 2]:
+            s = 2.0 * math.sqrt(1.0 + a[0, 0] - a[1, 1] - a[2, 2])
+            q0, q1, q2, q3 = (a[2, 1] - a[1, 2]) / s, 0.25 * s, (a[0, 1] + a[1, 0]) / s, (a[0, 2] + a[2, 0]) / s
+        elif a[1, 1] > a[2, 2]:
+            s = 2.0 * math.sqrt(1.0 + a[1, 1] - a[0, 0] - a[2, 2])
+            q0, q1, q2, q3 = (a[0, 2] - a[2, 0]) / s, (a[0, 1] + a[1, 0]) / s, 0.25 * s, (a[1, 2] + a[2, 1]) / s
+        else:
+            s = 2.0 * math.sqrt(1.0 + a[2, 2] - a[0, 0] - a[1, 1])
+            q0, q1, q2, q3 = (a[1, 0] - a[0, 1]) / s, (a[0, 2] + a[2, 0]) / s, (a[1, 2] + a[2, 1]) / s, 0.25 * s
+        if q0 < 0:
+            q0, q1, q2, q3 = -q0, -q1, -q2, -q3
+        out[k, 0], out[k, 1], out[k, 2], out[k, 3] = q0, q1, q2, q3
 
 
 @_jit
