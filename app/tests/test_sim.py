@@ -1386,7 +1386,12 @@ def test_sim_view_offscreen(tmp_path):
     box = v._lab[DYN + "labels"]._last    # the data boxes: name, altitude, orbital speed (+ range, Vc, CPA)
     kb = [b for b in box if b.startswith("K\n")]
     assert kb and kb[0].startswith("K\naltitude ") and "\nclosing speed " in kb[0] and "\nclosest distance " in kb[0]
-    v.tg_object_full.setChecked(False)                  # partial: the id, the range and the closing speed only
+    jk, kk = v.g.ids.index("K"), v._k()                 # full: RCS S and Ku (dBsm, m2) and aspect at the record nearest t
+    s_db, ku_db = float(v.g.rcs_s_dbsm[kk][jk]), float(v.g.rcs_ku_dbsm[kk][jk])
+    assert f"\nRCS S {s_db:.1f} dBsm ({10.0 ** (s_db / 10.0):.3g} m²)" in kb[0]
+    assert f"\nRCS Ku {ku_db:.1f} dBsm ({10.0 ** (ku_db / 10.0):.3g} m²)" in kb[0]
+    assert kb[0].endswith(f"\naspect {float(v.g.aspect_deg[kk][jk]):.1f} deg")
+    v.tg_object_full.setChecked(False)                 # partial: the id, the range and the closing speed only
     kb = [b for b in v._lab[DYN + "labels"]._last if b.startswith("K\n")]
     assert kb and kb[0].split("\n")[1].startswith("range ") and kb[0].split("\n")[2].startswith("closing speed ")
     assert kb[0].count("\n") == 2

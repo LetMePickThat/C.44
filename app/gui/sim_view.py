@@ -1155,6 +1155,15 @@ def _dist_text(d: float) -> str:
     return f"{d:.3f} km" if d >= 1.0 else f"{1e3 * d:.1f} m" if d >= 1e-3 else f"{1e3 * d:.4f} m"
 
 
+def _rcs_text(band: str, dbsm: float) -> str:
+    """A data box's radar cross section (user, 6 December 2026): in dBsm, in m2 between brackets; '--' when unknown
+    (the object not there at that record)."""
+    if not np.isfinite(dbsm):
+        return f"RCS {band} --"
+    m2 = 10.0 ** (dbsm / 10.0)
+    return f"RCS {band} {dbsm:.1f} dBsm ({m2:.3g} m²)"
+
+
 def body_info_lines(name: str) -> List[str]:
     """The facts of a celestial body (celestial_info.json), one per row, under their short labels."""
     info = celestial_info()
@@ -4037,7 +4046,8 @@ class SimView(QWidget):
 
     def _box_texts(self, rows: np.ndarray, r: np.ndarray, v: np.ndarray) -> List[str]:
         """The data box of each truth row (0: OWNSHIP): its name, altitude and orbital speed; for an object also its
-        range, closing speed, time to and range of its closest approach to OWNSHIP (_cpa_all). Partial: the name, and
+        range, closing speed, time to and range of its closest approach to OWNSHIP (_cpa_all), its radar cross sections
+        S and Ku (dBsm, m2) and aspect angle at the record nearest t (user, 6 December 2026). Partial: the name, and
         for an object its range and closing speed."""
         tr = self.truth
         r, v = self._live_rv(r, v)                    # (the node's body on its live path)
@@ -4048,6 +4058,9 @@ class SimView(QWidget):
         close = -1e3 * np.einsum("ij,ij->i", rel, vrel) / np.maximum(rng, 1e-12)        # m/s, > 0 closing
         t_c, d_c, reached = self._cpa_now()
         full = self.tg_object_full.isChecked()
+        if full and len(rows):                        # the record nearest t (geometry column j = truth row j + 1)
+            k = self._k()
+            asp, rcs_s, rcs_ku = self.g.aspect_deg[k], self.g.rcs_s_dbsm[k], self.g.rcs_ku_dbsm[k]
         out = []
         for n, i in enumerate(rows):
             lines = [self.own_name() if i == 0 else tr.ids[i]]
@@ -4057,6 +4070,8 @@ class SimView(QWidget):
                 lines += [f"range {_dist_text(rng[n])}", f"closing speed {close[n]:+.0f} m/s"]
             if i and full:
                 lines += self._cpa_box(t_c[i - 1], d_c[i - 1], reached[i - 1])
+                lines += [_rcs_text("S", rcs_s[i - 1]), _rcs_text("Ku", rcs_ku[i - 1]),
+                          f"aspect {asp[i - 1]:.1f} deg" if np.isfinite(asp[i - 1]) else "aspect --"]
             out.append("\n".join(lines))
         return out
 
