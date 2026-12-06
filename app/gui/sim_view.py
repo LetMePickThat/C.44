@@ -1341,6 +1341,11 @@ class SimView(QWidget):
         # the objects drawn by their symbol (classification frame, characterisation glyph), else by a dot (user)
         self.cb_symbols = uc.Toggle("symbols")
         self.cb_symbols.toggled.connect(lambda _on: self._draw_frame())
+        # the multitracks on or off (user, 6 December 2026): off, every object its own symbol, however close
+        self.cb_grouping = uc.Toggle("grouping", tip="With the symbols: the objects of one classification and "
+                                     "characterisation close on screen drawn as one symbol with their number")
+        self.cb_grouping.toggled.connect(lambda _on: self._draw_frame())
+        self.cb_symbols.toggled.connect(self.cb_grouping.setEnabled)
         # every celestial body's orbit, whatever the selection (user, 30 October 2026; the global view)
         self.cb_all_orbits = uc.Toggle("all orbits", tip="Global view: the orbits of every planet and moon, "
                                        "whatever body is selected")
@@ -1360,7 +1365,7 @@ class SimView(QWidget):
         self._profile_widgets = {
             "skybox": self.tg_sky, "constellations": self.cb_const,
             "celestial_labels": self.cb_celestial_labels, "object_labels": self.cb_object_labels,
-            "object_labels_full": self.tg_object_full, "symbols": self.cb_symbols, "events": self.cb_events, "all_orbits": self.cb_all_orbits, "planned_trajectory": self.cb_planned,
+            "object_labels_full": self.tg_object_full, "symbols": self.cb_symbols, "grouping": self.cb_grouping, "events": self.cb_events, "all_orbits": self.cb_all_orbits, "planned_trajectory": self.cb_planned,
             "trails": self.cb_trails, "trail_s": self.sp_trail, "orbital_vector": self.cb_orbit,
             "orbital_vector_s": self.sp_orbit, "ship_axes": self.cb_axes, "noses": self.cb_vectors,
             "mission_volumes": self.cb_volumes, "responsibility_zones": self.cb_zones,
@@ -1371,7 +1376,7 @@ class SimView(QWidget):
         wide = max(self.cb_trails.sizeHint().width(), self.cb_orbit.sizeHint().width())
         self.cb_trails.setMinimumWidth(wide)
         self.cb_orbit.setMinimumWidth(wide)
-        self._common = (_row(self.tg_sky), _row(self.cb_const), _row(self.cb_celestial_labels), _row(self.cb_symbols),
+        self._common = (_row(self.tg_sky), _row(self.cb_const), _row(self.cb_celestial_labels), _row(self.cb_symbols), _row(self.cb_grouping),
                         _pair(self.cb_object_labels, self.lb_object_partial, self.tg_object_full),
                         _row(self.cb_planned), _row(self.cb_all_orbits),
                         _row(self.cb_trails, self.sp_trail), _row(self.cb_axes),
@@ -2060,6 +2065,7 @@ class SimView(QWidget):
         self.lb_object_partial.setEnabled(self.cb_object_labels.isChecked())
         self.lb_proj_partial.setEnabled(self.cb_proj.isChecked())
         self.cb_const.setEnabled(self.tg_sky.isChecked())
+        self.cb_grouping.setEnabled(self.cb_symbols.isChecked())
         self.sky.set_visible(self.tg_sky.isChecked(), self.cb_const.isChecked())
 
     def _turn_axis(self) -> np.ndarray:
@@ -3585,7 +3591,11 @@ class SimView(QWidget):
         return groups, self._row_rgb[[g[0] for g in groups]].reshape(-1, 3)
 
     def _frame_clusters(self, rows: np.ndarray, pts: np.ndarray) -> List[dict]:
-        return self._multitracks(rows, pts) if self.cb_symbols.isChecked() else []
+        return self._multitracks(rows, pts) if self._grouping() else []
+
+    def _grouping(self) -> bool:
+        """The multitracks formed: the symbols shown and the grouping on."""
+        return self.cb_symbols.isChecked() and self.cb_grouping.isChecked()
 
     def _draw_bodies(self, rows: np.ndarray, pts: np.ndarray, r: np.ndarray, v: np.ndarray, dot_px: int,
                      clusters: Optional[List[dict]] = None) -> None:
@@ -3596,7 +3606,7 @@ class SimView(QWidget):
         symbols = self.cb_symbols.isChecked()
         if clusters is None:
             clusters = self._frame_clusters(rows, pts)
-        self._mt_input = (rows, pts) if symbols else None
+        self._mt_input = (rows, pts) if self._grouping() else None
         self._mt_sig = self._mt_signature(rows, clusters)
         lone = np.ones(len(rows), bool)
         for c in clusters:

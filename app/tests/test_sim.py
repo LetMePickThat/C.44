@@ -979,6 +979,41 @@ def test_multitracks():
     app.processEvents()
 
 
+def test_grouping_toggle():
+    """Display option "grouping" (user, 6 December 2026): on (default), close objects of one identity and class form
+    a multitrack; off, every object keeps its own symbol and no multitrack is formed; greyed without the symbols;
+    each view keeps its own setting."""
+    app = _qt()
+    from gui import sim_view as sv
+    objs = [{"id": f"K{k}", "class": "KKV", "identity": "hostile",
+             "state": {"type": "relative", "range_km": 500.0 + 0.2 * k, "phi_deg": 30.0, "eps_deg": 10.0,
+                       "v_close_mps": 0.0}} for k in range(4)]
+    sc = _orbit_sc(20.0, objs, step=0.1)
+    tr = prop.propagate(sc)
+    v = sv.SimView()
+    v.plotter.ren_win.SetSize(900, 700)
+    v.show_run(sc, tr, geo.geometry(sc, tr), "test")
+    v.set_time(5.0)
+    assert v.cb_grouping.isChecked() and v.cb_grouping.isEnabled() and v._mt_click
+    v.cb_grouping.setChecked(False)
+    assert not v._mt_click and v._mt_input is None and not v._mt_of
+    multi = v._dyn.get(sv.DYN + "sym_multi_hostile_KKV.png")
+    assert multi is None or not multi[2].GetVisibility()           # (the multitrack symbol hidden)
+    assert v._dyn[sv.DYN + "sym_hostile_KKV.png"][0] == 4          # (the four on their own)
+    v.set_view("ship")                                  # each view its own setting: on there
+    assert v.cb_grouping.isChecked()
+    v.set_view("global")
+    assert not v.cb_grouping.isChecked()
+    v.cb_grouping.setChecked(True)
+    assert v._mt_click
+    v.cb_symbols.setChecked(False)
+    assert not v.cb_grouping.isEnabled() and not v._mt_click
+    v.cb_symbols.setChecked(True)
+    assert v.cb_grouping.isEnabled() and v._mt_click
+    v.plotter.close()
+    app.processEvents()
+
+
 def test_tree_and_view_selection():
     """The editor's tree and the 3D view choose the same body (user, 29 October 2026): a click on an object, on a
     group's member or on OWNSHIP chooses it (its group) in the tree, the view keeping the member clicked; a choice
