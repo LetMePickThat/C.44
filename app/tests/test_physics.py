@@ -1028,6 +1028,41 @@ def test_parallel_run_equals_sequential():
     assert json.dumps(mo.run(m, workers=1), sort_keys=True) == json.dumps(mo.run(m, workers=2), sort_keys=True)
 
 
+
+def test_plans_side_by_side_equal_the_loop(monkeypatch):
+    """Phase 0 of the migration (user, 6 December 2026): the relief with the plans of its volumes computed side by
+    side in threads (core/optimizer.side_by_side, its caches shared under a lock) is identical to the bit to the
+    relief planned one volume after the other; the three sectors of test_parallel_run_equals_sequential, the overlapping
+    pair among them. A dry pass records each profile once (core/cost_profile.collect_requests)."""
+    from core import cost_profile as cp
+    from core import geometry as geo
+    from core import redundancy as red
+    m = md.load_mission(os.path.join(tb.MISSIONS_DIR, "mission_redundancy_demo.json"))
+    m["sectors"] = [s for s in m["sectors"] if s["id"] in ("A2_VEILLE", "B2_AUTOPROT", "B3_EDGE")]
+    m = _one_frequency(m)
+    g = m.get("global", {})
+    from core import frames as fr
+    ships = [dict(fr.resolve_sector(s, g), id=s["id"]) for s in m["sectors"]]
+    grid = geo.SphereGrid(res_deg=2.0)
+    eps = (float(g.get("eps_min_deg", -90.0)), float(g.get("eps_max_deg", 90.0)))
+    out = []
+    for side in (False, True):
+        monkeypatch.setattr(mo, "_side_by_side_ok", lambda s_=side: s_)
+        monkeypatch.setattr(red, "_PLANS", {})
+        out.append(json.dumps(red.relief_and_cover(ships, grid, *eps, g.get("sky"), g), sort_keys=True, default=str))
+    assert out[0] == out[1]
+    calls = []
+    monkeypatch.setattr(mo, "_side_by_side_ok", lambda: True)
+    assert mo.side_by_side(lambda a, b: calls.append(a) or a * b, [(2, 3), (4, 5), (6, 7)]) == [6, 20, 42]
+    assert sorted(calls) == [2, 4, 6]
+
+    def dry():
+        assert cp.get({"id": "X"}, 1.0, [0.0], 2.8, wait=True) is None
+        assert cp.get({"id": "X"}, 1.0, [0.0], 2.8, wait=True) is None
+    monkeypatch.setattr(cp, "_load", lambda: {})
+    assert [r[0] for r in cp.collect_requests(dry)] == ["cost"]
+    assert getattr(cp._collect, "reqs", None) is None
+
 # ----------------------------------------------------------------------------- target models (step 2.4)
 def _target_toml(name: str, extra: str = "") -> str:
     """A target class appended to the default parameter file (the library is extended in the file only)."""

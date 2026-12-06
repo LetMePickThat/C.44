@@ -98,6 +98,8 @@ PLAN_FIELDS = geo.SECTOR_GEOMETRY_FIELDS + frames.SECTOR_FRAME_FIELDS + (
 
 _PLANS: Dict[str, Optional[dict]] = {}
 _PLAN_CACHE_MAX = P.get("tool.redundancy.plan_cache_max")
+_PLANS_LOCK = threading.Lock()
+_MISS = object()
 
 
 @dataclass
@@ -128,11 +130,16 @@ def sector_signature(sec: dict) -> str:
 
 def _plan(sec: dict, eps_min: float, eps_max: float, p_avg_max_w: float, sky: Optional[dict] = None) -> Optional[dict]:
     key = json.dumps([sec.get(f) for f in PLAN_FIELDS] + [eps_min, eps_max, p_avg_max_w, sky], default=str)
-    if key not in _PLANS:
+    with _PLANS_LOCK:                                 # (plans may run side by side in threads: mo.side_by_side)
+        hit = _PLANS.get(key, _MISS)
+    if hit is not _MISS:
+        return hit
+    res = mo.sector_plan(sec, eps_min, eps_max, p_avg_max_w, sky)
+    with _PLANS_LOCK:
         if len(_PLANS) >= _PLAN_CACHE_MAX:
             _PLANS.clear()
-        _PLANS[key] = mo.sector_plan(sec, eps_min, eps_max, p_avg_max_w, sky)
-    return _PLANS[key]
+        _PLANS[key] = res
+    return res
 
 
 def guaranteed_range_km(range_km: float, rr_s: float, v_mps: float) -> float:
@@ -394,14 +401,23 @@ def relief_and_cover(sectors_ship: List[dict], grid, eps_min: float, eps_max: fl
     ids = {i: str(secs[i].get("id")) for i in masks}
     plan_of: Dict[int, Optional[dict]] = {}
 
+    def one(i):
+        sa = secs[i]
+        try:
+            return plans[sa["id"]] if sa["id"] in plans else _plan(sa, eps_min, eps_max, p_avg, sky)
+        except (KeyError, TypeError, ValueError, ZeroDivisionError):
+            return None
+
     def plan(i):
         if i not in plan_of:
-            sa = secs[i]
-            try:
-                plan_of[i] = plans[sa["id"]] if sa["id"] in plans else _plan(sa, eps_min, eps_max, p_avg, sky)
-            except (KeyError, TypeError, ValueError, ZeroDivisionError):
-                plan_of[i] = None
+            plan_of[i] = one(i)
         return plan_of[i]
+
+    # the plans the pairs below will ask (every volume sharing directions with another), computed side by side
+    # (user, 6 December 2026: the same plans, the worker pool filled with the frequencies of all of them)
+    need = [i for i in masks if any(b != i and (masks[i] & masks[b]).any() for b in masks)]
+    for i, p_ in zip(need, mo.side_by_side(one, [(i,) for i in need])):
+        plan_of[i] = p_
 
     met_all: Dict[Tuple[int, int], np.ndarray] = {}    # (a, b): where a meets b's need, any priority (the cover)
     for a in masks:

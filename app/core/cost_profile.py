@@ -39,6 +39,7 @@ _GEOMETRY = ("id", "name", "label", "colour", "color", "visible", "hidden", "not
              "phi_min_deg", "phi_max_deg", "eps_min_deg", "eps_max_deg", "phi0_deg", "eps0_deg", "radius_deg",
              "half_width_deg", "half_height_deg", "rot_deg", "tracking")
 _lock = threading.Lock()
+_collect = threading.local()   # (5 December 2026) a dry pass records the profiles it would compute (collect_requests)
 _cache: Optional[Dict[str, dict]] = None
 _jobs: Dict[str, Future] = {}
 _pool: Optional[ProcessPoolExecutor] = None
@@ -197,10 +198,14 @@ def get(sec: dict, positions: float, th: Sequence[float], f_ghz: float, wait: bo
     """The volume's profile, or None while it is being computed (started in the background on the first call);
     wait=True computes it here (tools, tests)."""
     k = key(sec, positions, th, f_ghz)
+    reqs = getattr(_collect, "reqs", None)
     with _lock:
         hit = _load().get(k)
         if hit is not None:
             return hit["profile"]
+        if wait and reqs is not None:                 # (a dry pass: recorded, computed by fetch())
+            reqs.setdefault(("cost", k), ("cost", (dict(sec), float(positions), list(th), float(f_ghz))))
+            return None
         if wait:
             pass
         elif k not in _jobs:
@@ -545,11 +550,16 @@ def get_instant(sec: dict, sky: Optional[dict], eps_min: float, eps_max: float, 
     """(the volume's instant profile, fresh): fresh when its geometry holds within V2; else the last one of the volume
     (or None) while the new one is computed in the background (wait=True: computed here)."""
     k = instant_key(sec, f_ghz)
+    reqs = getattr(_collect, "reqs", None)
     with _lock:
         entries = _iload().get(k, [])
         for e in reversed(entries):
             if close_enough(e, sec, sky):
                 return e["profile"], True
+        if wait and reqs is not None:                 # (a dry pass: recorded, computed by fetch())
+            reqs.setdefault(("instant", k), ("instant", (dict(sec), sky, float(eps_min), float(eps_max),
+                                                         float(f_ghz))))
+            return None, True
         last = entries[-1]["profile"] if entries else None
         snap = _snapshot(sec, sky)
         fut = None
@@ -568,6 +578,27 @@ def get_instant(sec: dict, sky: Optional[dict], eps_min: float, eps_max: float, 
     with _lock:
         _istore(k, snap, res)
     return res, True
+
+
+def collect_requests(fn) -> List[tuple]:
+    """fn() run as a dry pass: the profiles it would compute here (get / get_instant with wait=True, not in the
+    caches) are recorded instead of computed, each once, in the order asked (those calls return None meanwhile).
+    Then fetch(*request) computes and stores each, as the call would have (5 December 2026: the volumes' profiles
+    computed side by side, core/optimizer.side_by_side; the pass after it finds them in the caches)."""
+    _collect.reqs = {}
+    try:
+        fn()
+        return list(_collect.reqs.values())
+    finally:
+        _collect.reqs = None
+
+
+def fetch(kind: str, args: tuple) -> None:
+    """One request of collect_requests() computed and stored (get / get_instant with wait=True)."""
+    if kind == "cost":
+        get(*args, wait=True)
+    else:
+        get_instant(*args, wait=True)
 
 
 def instant_pending() -> int:

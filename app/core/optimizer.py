@@ -60,6 +60,7 @@ import json
 import math
 import os
 import sys
+import threading
 from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
 from concurrent.futures.process import BrokenProcessPool
 from typing import Dict, List, Optional, Tuple
@@ -444,6 +445,7 @@ def positions_table(sph: Sphere, m: np.ndarray, f_ghz: float, spacing_hpbw: Opti
 
 # ----------------------------------------------------------------------------- sky noise (step 1.5)
 _SKY_CACHE: Dict[tuple, Tuple[dict, np.ndarray]] = {}
+_CACHE_LOCK = threading.RLock()   # the process caches below, shared by the plans run side by side in threads (5 December 2026)
 
 
 def _env_key(sec: dict) -> tuple:
@@ -577,6 +579,12 @@ def _surface_env_s(sec: dict, f_ghz: float, sll: float, dirs: np.ndarray, owners
 
 
 def sector_sky(sec: dict, sph: Sphere, m: np.ndarray, f_ghz: float, band_name: str, sky: Optional[dict]) -> Tuple[dict, np.ndarray]:
+    """_sky_and_env() without the S surface data (below)."""
+    return _sky_and_env(sec, sph, m, f_ghz, band_name, sky)[0]
+
+
+def _sky_and_env(sec: dict, sph: Sphere, m: np.ndarray, f_ghz: float, band_name: str,
+                 sky: Optional[dict]) -> Tuple[Tuple[dict, np.ndarray], Optional[dict]]:
     """T_sys over the sector's scanned positions at f in a band (core/sky.py): (summary, scanned share of each raster
     cell: 0 blinded, 1 scanned; step 3.1, P5: the refined cells are shared, point by point).
     T_sys is evaluated every sky.EVAL_STEP_HPBW TX beamwidths (blocks of raster cells share the value of their block
@@ -587,9 +595,10 @@ def sector_sky(sec: dict, sph: Sphere, m: np.ndarray, f_ghz: float, band_name: s
     process (sky, sector geometry and environment values, raster, frequency, band, RX option)."""
     sll, tol = rx_sll_db(sec), sec.get("short_tol", SHORT_TOL)
     key = _sky_cache_key(sec, sph, f_ghz, band_name, sky)
-    hit = _SKY_CACHE.get(key)
-    if hit is not None:
-        return hit
+    with _CACHE_LOCK:                      # (the result and its surface data read together: a clearing by another
+        hit = _SKY_CACHE.get(key)          # thread cannot separate them)
+        if hit is not None:
+            return hit, _S_ENV.get(key)
     band = rm.BANDS[band_name]
     s_env = None
     sky_obj = skym.parse(sky)
@@ -658,13 +667,15 @@ def sector_sky(sec: dict, sph: Sphere, m: np.ndarray, f_ghz: float, band_name: s
         keep[ii, jj] = 1.0 - frac
         res = (summary, keep)
     keep.setflags(write=False)
-    if len(_SKY_CACHE) >= MASK_CACHE_SIZE:
-        _SKY_CACHE.clear()
-        _S_ENV.clear()
-    _SKY_CACHE[key] = res
-    if band_name == "S" and ii.size and s_env is not None:
-        _S_ENV[key] = s_env                # after the clearing, so the two caches always hold the same keys
-    return res
+    env_out = s_env if (band_name == "S" and ii.size and s_env is not None) else None
+    with _CACHE_LOCK:
+        if len(_SKY_CACHE) >= MASK_CACHE_SIZE:
+            _SKY_CACHE.clear()
+            _S_ENV.clear()
+        _SKY_CACHE[key] = res
+        if env_out is not None:
+            _S_ENV[key] = env_out          # after the clearing, so the two caches always hold the same keys
+    return res, env_out
 
 
 _S_ENV: Dict[tuple, dict] = {}
@@ -736,8 +747,7 @@ def sector_env_s(sec: dict, sph: Sphere, m: np.ndarray, f_ghz: float, sky: Optio
     """The S surface data of a sector at f (step 3.1, P4), None without surfaces: per raster cell of the scanned
     sector (ii, jj, weights, theta, blinded by the sky / structure / no volume) and per evaluation direction (inv):
     requirement class, clutter ratios per TX beam and surface."""
-    sector_sky(sec, sph, m, f_ghz, "S", sky)
-    return _S_ENV.get(_sky_cache_key(sec, sph, f_ghz, "S", sky))
+    return _sky_and_env(sec, sph, m, f_ghz, "S", sky)[1]
 
 
 _EMPTY_ENV = {"masked_by_structure_pct": 0.0, "structure_rise_k_max": 0.0, "surfaces": {}, "limbs": [],
@@ -854,11 +864,12 @@ _LAW_LIST: List[tuple] = []
 
 
 def _law_id(law: tuple) -> int:
-    i = _LAWS.get(law)
-    if i is None:
-        i = _LAWS[law] = len(_LAW_LIST)
-        _LAW_LIST.append(law)
-    return i
+    with _CACHE_LOCK:
+        i = _LAWS.get(law)
+        if i is None:
+            i = _LAWS[law] = len(_LAW_LIST)
+            _LAW_LIST.append(law)
+        return i
 
 
 @functools.lru_cache(maxsize=SOLVE_CACHE_SIZE)
@@ -1644,6 +1655,25 @@ def _freq_parallel_ok(n_freqs: int) -> bool:
             and os.environ.get("RADAR_FREQ_PARALLEL", "1") != "0")
 
 
+PLANS_SIDE_BY_SIDE = True       # (5 December 2026) plans of several volumes run in threads sharing the worker pool
+
+
+def _side_by_side_ok() -> bool:
+    return PLANS_SIDE_BY_SIDE and _freq_parallel_ok(3)
+
+
+def side_by_side(fn, jobs: List[tuple]) -> list:
+    """[fn(*job) for job in jobs], the jobs run side by side in threads of this process when the frequencies of a
+    plan may go to the worker pool (_freq_parallel_ok): each plan sends its frequencies to the pool, which then holds
+    the frequencies of all of them instead of the few of one (phase 0 of the migration, user 6 December 2026). The
+    results are the same, in the order of the jobs; the first exception is raised as in the loop."""
+    if len(jobs) < 2 or not _side_by_side_ok():
+        return [fn(*j) for j in jobs]
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=min(len(jobs), MAX_WORKERS), thread_name_prefix="plan") as ex:
+        return list(ex.map(lambda j: fn(*j), jobs))
+
+
 def _best_plan(sec: dict, sph: Sphere, m: np.ndarray, p_avg_max_w: float, sky: Optional[dict] = None):
     """Frequency and waveform plan chosen for a sector: (f, P, unscanned, plan, cands, sky summary), or a status dict
     (NO_POSITIONS / NO_WAVEFORM) when there is none. sky: the mission sky (core/sky.py; None = cold sky with the
@@ -2159,10 +2189,12 @@ _EXECUTOR: Optional[ProcessPoolExecutor] = None
 def _sphere(eps_min: float, eps_max: float) -> Sphere:
     """One sphere raster per process, rebuilt only when the eps window changes."""
     key = (eps_min, eps_max)
-    if key not in _SPHERES:
-        _SPHERES.clear()
-        _SPHERES[key] = Sphere(eps_min, eps_max)
-    return _SPHERES[key]
+    with _CACHE_LOCK:
+        s = _SPHERES.get(key)
+        if s is None:
+            _SPHERES.clear()
+            s = _SPHERES[key] = Sphere(eps_min, eps_max)
+        return s
 
 
 def _optimise_task(sec: dict, eps_min: float, eps_max: float, p_avg_max: float, sky: Optional[dict] = None) -> dict:
@@ -2173,9 +2205,10 @@ def _optimise_task(sec: dict, eps_min: float, eps_max: float, p_avg_max: float, 
 
 def _executor() -> ProcessPoolExecutor:
     global _EXECUTOR
-    if _EXECUTOR is None:
-        _EXECUTOR = ProcessPoolExecutor(max_workers=MAX_WORKERS, initializer=_mark_pool_worker)   # spawned on demand
-    return _EXECUTOR
+    with _CACHE_LOCK:
+        if _EXECUTOR is None:
+            _EXECUTOR = ProcessPoolExecutor(max_workers=MAX_WORKERS, initializer=_mark_pool_worker)   # on demand
+        return _EXECUTOR
 
 
 def release_memory() -> None:

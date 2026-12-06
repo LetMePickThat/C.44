@@ -4,7 +4,7 @@ This document is **generated** by `tools/gen_reference_cases.py`; do not edit it
 
 - Model version: **V6.53.2**; stamp of the values `e6570f738cff9650`; archived on 2026-12-05 at commit `e8048c1`
 - Generated on 2026-12-06
-- Tests: 326; cited by the design reference: 270; not cited: 56
+- Tests: 327; cited by the design reference: 271; not cited: 56
 
 ## A. Verification matrix
 
@@ -194,6 +194,7 @@ For every model of the design reference (`Documentation/design/radar_design.tex`
 | `test_pulse_scale_never_above_full_pulse` | test_physics.py | pulse_scale is reported at full precision (step 5.7, B11; was rounded to 3 decimals) and never above 1. |
 | `test_no_frequency_above_scan_break_when_it_leaves_sky_unscanned` | test_physics.py | Optimiser rule (SPEC v2 defect 3): a frequency that leaves more of the sector unscanned never wins. |
 | `test_parallel_run_equals_sequential` | test_physics.py | The parallel and sequential runs agree. |
+| `test_plans_side_by_side_equal_the_loop` | test_physics.py | Phase 0 of the migration (user, 6 December 2026): the relief with the plans of its volumes computed side by side in threads (core/optimizer.side_by_side, its caches shared under a lock) is identical to the bit to the relief planned one ... |
 | `test_optimiser_solve_path_is_bit_identical_to_solve` | test_physics.py | E1: solve_base (cached) + solve_look, without the diagnostics, gives the optimiser exactly what solve() gives, over pulse trains, integrations, TX modes, Doppler windows, Pfas, criteria, jammers, lattices and the Ku looks. |
 | `test_flight_table_spreads_over_the_band_and_flags_degraded` | test_physics.py | P5: the chosen plan first, then plans spread over the band (farthest frequency first), at most flight_table_entries_max; a plan with more of the sector unscanned or more positions short is kept, degraded. |
 | `test_flight_table_keeps_the_search_after_a_forced_plan` | test_physics.py | P5: a sector re-planned on one forced centre keeps the table of its search, the forced plan in place of the entry nearest in frequency. |

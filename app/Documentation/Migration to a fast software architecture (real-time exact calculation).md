@@ -85,6 +85,17 @@ kept): 6.5 to 8 of 8 workers busy until the last 70 s, where 3 long Ku budgets f
 user: at most 10 %). Next levers for A: reuse of the sky and of the relief plans between instants (revisits the
 decision of 30 November), parallelism of the estimate.
 
+6 December 2026 (user): the plans of one instant side by side. The relief plans of its volumes, and the cost and
+instant profiles of the estimate (found by a dry pass, `cost_profile.collect_requests`), run in threads sharing the
+8-process pool (`optimizer.side_by_side`; the process caches under a lock); results identical to the bit
+(`test_plans_side_by_side_equal_the_loop`). Instant t = 0 of MOONTEST: 180 → 127-140 s warm, 315 → 246-252 s cold. The
+machine is then nearly saturated (the sky sums already use the 16 Numba threads of every process; 2 threads instead:
+187 s). A process cache of the ranges per (centre, spacing), to share them between the instant profile and the relief
+plan of a volume, was tried and dropped: they share one evaluation in twelve (the instant profile at the table's
+centre, the relief at four quiet centres, then every spacing at its best). Time of a cold instant: profiles ≈ 125 s
+(slowest volume), relief plans ≈ 122 s; warm: the relief plans only. What remains is computing less: reuse of the sky
+and of the relief plans between instants (the decision of 30 November).
+
 ## Target requirements
 
 The hard requirement is the throughput during a manoeuvre: 60 exact plans per second when the ship turns at 30°/s,

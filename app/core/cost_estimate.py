@@ -785,6 +785,15 @@ def _live_allocation(table: CostTable, sectors_ship: List[dict], grid: geo.Spher
     other: Dict[str, dict] = {}
     blind: Dict[str, dict] = {}
     tracked: List[str] = []
+    from . import optimizer as mo
+    if profiles == "wait" and mo._side_by_side_ok():
+        # the volumes' profiles this pass computes, computed first side by side (user, 6 December 2026: the same
+        # profiles; the pass below finds them in the caches)
+        from . import cost_profile
+        reqs = cost_profile.collect_requests(lambda: allocation_demands(
+            table, sectors_ship, grid, eps_min, eps_max, sky, gk, calib=calib, profiles=profiles, estimating=[],
+            reach_out={}, instant_out=[], other_out={}, blind_out={}, tracks_out=[]))
+        mo.side_by_side(cost_profile.fetch, reqs)
     demands, budgets = allocation_demands(table, sectors_ship, grid, eps_min, eps_max, sky, gk, calib=calib,
                                           profiles=profiles, estimating=estimating, reach_out=reach,
                                           instant_out=instant, other_out=other, blind_out=blind, tracks_out=tracked)
