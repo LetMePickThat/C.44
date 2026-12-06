@@ -27,6 +27,13 @@ central body (ICRF axes, km, km/s, s):
     draws its n objects around its reference at t_appear_s (isotropic Gaussian, seeded);
   - attitudes flown by waypoints (pass S3a, sim/attitude.py): the ownship and the SHIP / KKV objects that have an
     "attitude" list, advanced at every step and recorded at every step (attitude() interpolates by SLERP);
+  - KKVs launched by the ship or a SHIP object (phase 6, Documentation/KKV_flight_specification.md; step C1): one
+    row each, after every object and group member, in the order of scenario.launched_kkvs (the rows before them keep
+    their ranks: a scenario without launches gives the same results); a KKV appears at its launch time t_s +
+    kkv_launch.salvo_offset_s (16 per 0.5 s), the ownship's in a cell of the block chosen at that instant (auto: the
+    target's side, the sign of its ship-frame y; a full block hands over to the other), placed at the cell on the
+    ship's attitude, an enemy ship's at its centre of gravity (C2 adds the ejection); ballistic until the flight
+    (C3-C4) is coded;
   - an object below the body's mean radius is marked impacted and stops; the ship below it (its own manoeuvres,
     user 29 October 2026: the radar is lost) ends the run there, its last record at the impact (Truth.t_s ends
     before meta.duration_s; nothing spawns after it).
@@ -50,6 +57,7 @@ from core.params import P
 
 from . import attitude as att
 from . import fast
+from . import kkv_launch as kl
 from . import ephemeris as eph
 from . import scenario as scn
 
@@ -415,10 +423,12 @@ class Truth:
 class _Row:
     """Settings of one propagated row (manoeuvres, Singer, PN) and its spawn rule."""
 
-    def __init__(self, oid: str, cls: str, spec: dict, group: Optional[str] = None, bound_cls: Optional[str] = None):
+    def __init__(self, oid: str, cls: str, spec: dict, group: Optional[str] = None, bound_cls: Optional[str] = None,
+                 launch: Optional[Tuple[str, dict, int]] = None):
         # bound_cls: the class whose acceleration and Singer time bound the manoeuvres, when not the row's own (the
-        # ship: no class of its own, sim.ship_manoeuvre_class)
-        self.id, self.cls, self.spec, self.group = oid, cls, spec, group
+        # ship: no class of its own, sim.ship_manoeuvre_class); launch: a launched KKV's (launcher id, launch, rank j
+        # in the launch)
+        self.id, self.cls, self.spec, self.group, self.launch = oid, cls, spec, group, launch
         self.t_appear = float(spec.get("t_appear_s", 0.0))
         bound = bound_cls or cls
         tgt = rm.target_for_sector({"id": oid, "target_type": bound, **spec.get("overrides", {})}) if bound else None
@@ -433,6 +443,13 @@ class _Row:
             s2 = tgt.accel_max_mps2 ** 2 / 3.0 * (1.0 + 4.0 * tm.P_MAX - tm.P0)      # Singer intensity (A3), m/s2
             self.singer = (math.sqrt(s2) * 1e-3, float(tgt.maneuver_tau_s))
         self.relative = spec.get("state", {}).get("type") == "relative"
+        self.late = self.relative or bool(group) or launch is not None   # spawned at t_appear (not at t = 0)
+
+
+def _kkv_row(kid: str, owner: str, j: int, la: dict) -> _Row:
+    """A launched KKV's row (step C1): class KKV, appearing at its launch time plus its salvo delay."""
+    spec = {"t_appear_s": float(la["t_s"]) + kl.salvo_offset_s(j), "manoeuvres": [], "overrides": {}}
+    return _Row(kid, "KKV", spec, launch=(owner, la, j))
 
 
 def _ship_row(sc: dict) -> _Row:
@@ -446,7 +463,7 @@ def _ship_row(sc: dict) -> _Row:
 def _event_times(rows: List[_Row], groups: List[dict], duration: float) -> np.ndarray:
     ev = set()
     for w in rows:                                    # the ship's manoeuvres too (user, 29 October 2026)
-        if w.relative or w.group:
+        if w.late:
             ev.add(w.t_appear)
         ev.update(float(m["t_s"]) for m in w.impulses)
         for m in w.burns:
@@ -486,13 +503,15 @@ class LiveSim:
         self.miss = np.full(n, np.nan)
         self.pn_on = np.zeros(n, bool)
         self.pn_done = np.zeros(n, bool)
+        self.kkv_block = np.zeros(n, int)                 # a launched KKV of the ownship: its block (+1 / -1), its cell
+        self.kkv_cell = np.full(n, -1)
         self.axes = axes = body.equator()
         x, active, spawned = self.x, self.active, self.spawned
 
         x[0] = self._absolute(sc["ship"]["orbit"])
         active[0] = spawned[0] = True
         for i, w in enumerate(rows[1:], 1):
-            if not w.relative and not w.group:
+            if not w.late:
                 x[i] = self._absolute(w.spec["state"])
                 active[i] = spawned[i] = True
 
@@ -523,7 +542,7 @@ class LiveSim:
                        if i and "attitude" in w.spec and not w.group})
         self.now = 0.0                                    # time of the states in x (the targets are extrapolated)
         # rows appearing later (relative states, group members), spawned in row order once their time has come
-        self.pending = np.array([i for i, w in enumerate(rows) if (w.relative or w.group)], int)
+        self.pending = np.array([i for i, w in enumerate(rows) if w.late], int)
         # impulses sorted by time (row order kept at equal times), found by bisection
         self.imp = sorted(((float(m["t_s"]), i, m) for i, w in enumerate(rows) for m in w.impulses), key=lambda e: e[0])
         self.imp_t = np.array([e[0] for e in self.imp])
@@ -563,10 +582,11 @@ class LiveSim:
 
     @staticmethod
     def row_specs(sc: dict) -> List[_Row]:
-        """The rows of a scenario in order: the ship, the objects, then the group members."""
+        """The rows of a scenario in order: the ship, the objects, the group members, then the launched KKVs."""
         rows = [_ship_row(sc)] + [_Row(o["id"], o["class"], o) for o in sc["objects"]]
         for g in sc.get("groups", []):
             rows += [_Row(f"{g['id']}#{k}", g["class"], g, group=g["id"]) for k in range(int(g["n"]))]
+        rows += [_kkv_row(kid, owner, j, la) for kid, owner, j, la in scn.launched_kkvs(sc)]
         return rows
 
     # ------------------------------------------------------------------ the scenario's states
@@ -594,7 +614,11 @@ class LiveSim:
         x, axes = self.x, self.axes
         for i in todo.tolist():
             w = self.rows[i]
-            if w.relative:
+            if w.launch is not None:
+                if not self._launch_place(i, w):
+                    self.spawned[i] = True                # the launcher is gone: the KKV never leaves
+                    continue
+            elif w.relative:
                 st = w.spec["state"]
                 d = frames.unit(float(st["phi_deg"]), float(st["eps_deg"]))
                 rs, vs = x[0, :3], x[0, 3:]
@@ -622,6 +646,34 @@ class LiveSim:
             self.t_appear[i] = t
             if i in self.flyers:
                 self.flyers[i].start(x[i, :3], x[i, 3:], self._tpos)
+
+    def _launch_place(self, i: int, w: _Row) -> bool:
+        """Place a launched KKV at its launch (step C1): the ownship's in its cell (block chosen now, cells counted
+        from the KKVs of this ship already launched), on the ship's attitude, relative to its centre of gravity; an
+        enemy ship's at its centre of gravity; the launcher's velocity. False when the launcher no longer exists."""
+        owner, la, _j = w.launch
+        src = self.idx[owner]
+        if not self.active[src]:
+            return False
+        x = self.x
+        if owner == "ship":
+            from core import environment as env
+            m = self.flyers[0].m                          # ship frame -> inertial
+            wanted = {"+Y": 1, "-Y": -1}.get(la.get("block", "auto"), 0)
+            if wanted == 0:                               # auto: the target's side (its ship-frame y), +Y without one
+                ti = self.idx.get(la["target"])
+                d = m.T @ (x[ti, :3] - x[0, :3]) if ti is not None and self.active[ti] else np.ones(3)
+                wanted = 1 if d[1] >= 0.0 else -1
+            mine = np.array([r.launch is not None and r.launch[0] == "ship" for r in self.rows]) & self.spawned
+            b, c = kl.pick_block(wanted, int((self.kkv_block[mine] == 1).sum()),
+                                 int((self.kkv_block[mine] == -1).sum()))
+            self.kkv_block[i], self.kkv_cell[i] = b, c
+            rel_m = kl.niso_cell(b, c) + env.ARRAY_FROM_CG_M  # from the centre of gravity, ship frame
+            x[i, :3] = x[0, :3] + 1e-3 * (m @ rel_m)
+        else:
+            x[i, :3] = x[src, :3]
+        x[i, 3:] = x[src, 3:]
+        return True
 
     def _impulses(self, t: float) -> None:
         lo, hi = np.searchsorted(self.imp_t, t - 1e-9), np.searchsorted(self.imp_t, t + 1e-9, side="right")
@@ -807,7 +859,8 @@ class LiveSim:
                 self.att_q[j, jj] = self.flyers[i].quat()
 
     # ------------------------------------------------------------------ checkpoints (L2)
-    _STATE = ("x", "active", "spawned", "t_appear", "t_impact", "t_pn", "miss", "pn_on", "pn_done", "a_sing")
+    _STATE = ("x", "active", "spawned", "t_appear", "t_impact", "t_pn", "miss", "pn_on", "pn_done", "a_sing",
+              "kkv_block", "kkv_cell")
     _FLEET = ("M", "W", "phi", "err", "has", "reached", "lost", "flags")
 
     def checkpoint(self) -> dict:
@@ -867,9 +920,10 @@ class LiveSim:
         self.t_appear[fresh] = [self.rows[i].t_appear for i in np.flatnonzero(fresh)]
         self.t_impact[fresh] = self.t_pn[fresh] = self.miss[fresh] = np.nan
         self.a_sing[fresh] = 0.0
+        self.kkv_block[fresh], self.kkv_cell[fresh] = 0, -1
         for k in self._STATE:
             getattr(self, k)[new_rows] = ck[k][old_rows]
-        late = np.array([w.relative or bool(w.group) for w in self.rows], bool) & self.spawned
+        late = np.array([w.late for w in self.rows], bool) & self.spawned
         spec_t = np.array([w.t_appear for w in self.rows])
         self.t_appear[~late] = spec_t[~late]              # (appearance times of the scenario given, edited ones too)
         self.t, self.k, self.now, self.j_log, self.done = ck["t"], ck["k"], ck["now"], ck["j_log"], ck["done"]
@@ -893,8 +947,8 @@ class LiveSim:
                     f = self.flyers[here[oid]]
                     f.m, f.w = (None if m is None else m.copy()), w.copy()
                     f.reached, f.lost, f._err_deg = reached, lost, err
-        relative = np.array([w.relative or bool(w.group) for w in self.rows], bool)
-        self.pending = np.flatnonzero(relative & ~self.spawned)
+        late = np.array([w.late for w in self.rows], bool)
+        self.pending = np.flatnonzero(late & ~self.spawned)
         self.e_ptr = int(np.searchsorted(self.events, self.t - 1e-6))   # (the step skips those up to its start)
         self.r_log[self.j_log:] = np.nan                  # the record after the checkpoint dropped
         self.v_log[self.j_log:] = np.nan

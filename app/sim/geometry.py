@@ -229,10 +229,12 @@ def _angle_deg(a: np.ndarray, b: np.ndarray) -> np.ndarray:
 
 # ----------------------------------------------------------------------------- the geometry
 def _specs(sc: dict, truth: Truth) -> List[dict]:
-    """The scenario entry behind each truth row (the group's for its members; {} for the ship)."""
+    """The scenario entry behind each truth row (the group's for its members; {} for the ship and for a launched KKV,
+    "<launcher>/KKV#<k>": the class's values, its RCS offset drawn by its id)."""
     by_id = {o["id"]: o for o in sc.get("objects", [])}
     by_id.update({g["id"]: g for g in sc.get("groups", [])})
-    return [{}] + [by_id[truth.group_of[i] or oid] for i, oid in enumerate(truth.ids) if i]
+    return [{}] + [by_id[truth.group_of[i] or oid] if scn.launcher_of(oid) is None else {}
+                   for i, oid in enumerate(truth.ids) if i]
 
 
 def geometry(sc: dict, truth: Truth, times: Optional[np.ndarray] = None) -> Geometry:

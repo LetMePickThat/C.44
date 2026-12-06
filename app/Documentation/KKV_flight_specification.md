@@ -210,6 +210,15 @@ Settled by the user on 6 December 2026 (step C, points C1-C7):
    (C6 above). Options rejected: dead band in g (b), no DACS during the burn (c).
 3. **C7, miss distance** -> `miss_distance_m` = `miss_km` x 1000 (C7 above).
 
+Implementation choices of step C1 (6 December 2026, game details, to change on request):
+- the salvo delay is counted **per launch** (KKV j of a launch at t_s + (j // 16) x 0.5 s): two launches of one ship
+  closer than their salvos may use a set twice within 0.5 s;
+- the block `auto` is chosen at the launch instant from the sign of the target's ship-frame y (+Y when the target
+  does not exist then); the cells are counted from the KKVs of the ship already launched;
+- the ownship's KKVs have the identity `friendly`, an enemy ship's KKVs its identity;
+- an enemy ship's KKVs appear at its centre of gravity until step C2 (launch point 10 m from the axis);
+- a KKV whose launcher no longer exists at its launch time (impact) never leaves.
+
 ## 5. Scenario format (step B; identifiers settled)
 
 A new list `"launches"` under the ship and under an object of class SHIP:
@@ -296,7 +305,7 @@ only with the user's OK. Update the box here in the same commit as the step (the
 | A1 | section `[sim.kkv_launch]`: every key of section 2 (values confirmed by the user on 6 December 2026), load-time checks (reserve <= budget, positive values, whole counts, deck bounds and layout) and derived values (burn time, DACS in burn, 79.06 g, deck gap) | `radar_system.toml`, `sim/kkv_launch.py` (`KKV`, `load`), test `test_kkv_launch_parameters` | **done** 6 Dec 2026 (test passed) |
 | B1 | `launches` list under the ship and the SHIP objects: validation, defaults, error messages, module docstring | `sim/scenario.py` (`launched_kkvs`, `launcher_of`, `_check_launches`, `rename_refs`), test `test_kkv_launches_format` | **done** 6 Dec 2026 (test passed) |
 | B2 | live editing: `first_change` returns the time of a launch added, removed or changed | `sim/live.py` (`first_change` KKV by KKV, renumbering included; `affected_rows`: the launched KKVs read their launcher's path and attitude and their target's path), test `test_kkv_launches_live_changes` | **done** 6 Dec 2026 (test passed) |
-| C1 | rows of the launched KKVs: ids (`ship/KKV#<k>`, `<id>/KKV#<k>`), block choice, cell per KKV (sets fore to aft, 16 in parallel, 0.5 s), launch times as events; KKVs placed and flying ballistic only | `sim/propagate.py` (`row_specs`, `_Row`, `_event_times`) | to do |
+| C1 | rows of the launched KKVs: ids (`ship/KKV#<k>`, `<id>/KKV#<k>`), block choice, cell per KKV (sets fore to aft, 16 in parallel, 0.5 s), launch times as events; KKVs placed and flying ballistic only | `sim/propagate.py` (`_kkv_row`, `_Row.late`, `_launch_place`, state `kkv_block` / `kkv_cell` saved by `checkpoint`), `sim/kkv_launch.py` (`salvo_offset_s`, `pick_block`, `niso_cell`), `sim/geometry.py` (`_specs`), `scenario.identity_of`, test `test_kkv_launch_rows_and_cells` | **done** 6 Dec 2026 (test passed) |
 | C2 | ejection (C4 / C5): ship velocity + w x r + 75 m/s along the cell normal, enemy single point; initial nose along the cell normal | `sim/propagate.py` (`_spawn`) | to do |
 | C3 | per-KKV phase state: coast to 10 m, pitch-over limited by the agility toward the PIP (C3), main burn 25 g along the real nose until 3 km/s; numpy path | `sim/propagate.py` (`_accel`, `_burning`) | to do |
 | C4 | guidance: PN from the end of the pitch-over (0.01 deg), rule C1(a), DACS lateral with the 300 / 700 m/s reserve, DACS only after burn-out, ballistic when empty | `sim/propagate.py`, `sim/fast.py` (`pn_command` reused) | to do |

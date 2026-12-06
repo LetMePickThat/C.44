@@ -1960,3 +1960,55 @@ def test_kkv_launches_live_changes():
     assert paths == {"S1/KKV#0", "S1/KKV#1", "S1/KKV#2"}             # the same launch, its n changed
     paths, _atts = live.affected_rows(base, edit(lambda s: s["objects"][1]["state"].__setitem__("range_km", 600.0)))
     assert {"S1", "S1/KKV#0", "S1/KKV#1", "ship/KKV#0", "ship/KKV#1"} <= paths and "ship" not in paths
+
+
+def test_kkv_launch_rows_and_cells():
+    """Phase 6, C1: the launched KKVs are rows after every object and group member; they appear at t_s + 0.5 s per
+    16 (the sets in parallel); the ownship's in a cell of the block (auto: the target's side; a full block hands
+    over to the other), at the cell on the ship's attitude from its centre of gravity; an enemy ship's at its centre;
+    identity of the launcher; a checkpoint taken up gives the same run."""
+    import numpy as np
+    from core import environment as env
+    from sim import kkv_launch as kl
+    from sim import propagate as prop
+    rel = lambda phi: {"type": "relative", "range_km": 200.0, "phi_deg": phi, "eps_deg": 0.0, "v_close_mps": 0.0}
+    sc = _base()
+    sc["meta"]["duration_s"] = 40.0
+    sc["objects"][0]["manoeuvres"] = []
+    sc["objects"] += [{"id": "UP", "class": "SHIP", "identity": "hostile", "state": rel(90.0),
+                       "launches": [{"t_s": 3.0, "n": 2, "target": "ship"}]},
+                      {"id": "DOWN", "class": "SHIP", "state": rel(-90.0)}]
+    sc["ship"]["launches"] = [{"t_s": 5.0, "n": 1, "target": "UP"}, {"t_s": 5.0, "n": 1, "target": "DOWN"},
+                              {"t_s": 10.0, "n": 130, "target": "UP", "block": "+Y"}]
+    assert scn.validate(sc) == []
+    sc = scn.normalise(sc)
+    rows = prop.LiveSim.row_specs(sc)
+    ids = [w.id for w in rows]
+    assert ids[:7] == ["ship", "K1", "UP", "DOWN", "G1#0", "G1#1", "G1#2"]
+    assert ids[9:12] == ["ship/KKV#0", "ship/KKV#1", "ship/KKV#2"] and ids[-2:] == ["UP/KKV#0", "UP/KKV#1"]
+    t_app = {w.id: w.t_appear for w in rows}
+    assert t_app["ship/KKV#2"] == 10.0 and t_app["ship/KKV#17"] == 10.0 and t_app["ship/KKV#18"] == 10.5
+    assert t_app["ship/KKV#131"] == 10.0 + (129 // 16) * 0.5 and t_app["UP/KKV#1"] == 3.0
+    sim = prop.LiveSim(sc).run()
+    i = sim.idx
+    assert (sim.kkv_block[i["ship/KKV#0"]], sim.kkv_block[i["ship/KKV#1"]]) == (1, -1)          # auto: target's side
+    blk = sim.kkv_block[[i[f"ship/KKV#{k}"] for k in range(2, 132)]]
+    assert (blk == 1).sum() == 127 and (blk == -1).sum() == 3      # +Y full after 1 + 127, the rest on -Y
+    assert sim.kkv_cell[i["ship/KKV#2"]] == 1 and sim.kkv_cell[i["ship/KKV#131"]] == 3   # -Y: KKV#1 in cell 0
+    tr = sim.truth()
+    j = int(np.searchsorted(tr.t_s, 11.0))                           # 1 s after the launch at 10 s
+    m = tr.attitude("ship", 11.0)
+    for k in (2, 20):
+        kid = f"ship/KKV#{k}"
+        b, c = sim.kkv_block[i[kid]], sim.kkv_cell[i[kid]]
+        d_m = 1e3 * m.T @ (tr.r_km[j, i[kid]] - tr.r_km[j, 0])
+        assert np.allclose(d_m, kl.niso_cell(b, c) + env.ARRAY_FROM_CG_M, atol=0.5)   # ballistic: still at its cell
+    assert np.allclose(tr.r_km[j, i["UP/KKV#0"]], tr.r_km[j, i["UP"]], atol=1e-3)
+    assert np.isnan(tr.r_km[int(np.searchsorted(tr.t_s, 2.0)), i["UP/KKV#0"]]).all()          # not before 3 s
+    assert scn.identity_of(sc, "UP/KKV#1") == "hostile" and scn.identity_of(sc, "ship/KKV#0") == "friendly"
+    again = prop.LiveSim(sc)
+    again.advance_to(25.0)
+    again.restore(again.checkpoint_before(15.0))
+    again.run()
+    assert np.array_equal(again.truth().r_km, tr.r_km, equal_nan=True)
+    assert np.array_equal(again.kkv_cell, sim.kkv_cell) and np.array_equal(again.kkv_block, sim.kkv_block)

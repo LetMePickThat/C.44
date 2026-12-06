@@ -17,7 +17,9 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import Any, Callable, Optional
+from typing import Any, Callable, Optional, Tuple
+
+import numpy as np
 
 from core.params import P, ParamError
 
@@ -154,6 +156,38 @@ def load(get: Optional[Callable[[str], Any]] = None) -> KkvLaunch:
         raise ParamError(f"{SECTION}: {k.niso_sets_along} sets along take {k.length_used_m:.3f} m, more than the "
                          f"deck length {length:.3f} m")
     return k
+
+
+def salvo_offset_s(j: int, k: Optional[KkvLaunch] = None) -> float:
+    """Launch delay of the j-th KKV (0, 1, ...) of one launch after its t_s: the sets of a block fire in parallel, one
+    shot per set every set_interval_s (16 KKVs at t_s, the next 16 at t_s + 0.5 s, ...). Per launch: two launches of
+    one ship closer than their salvos may share a set within the interval (game simplification, 6 December 2026)."""
+    k = k or KKV
+    return (j // k.sets_per_block) * k.set_interval_s
+
+
+def pick_block(wanted: int, used_plus: int, used_minus: int, k: Optional[KkvLaunch] = None) -> Tuple[int, int]:
+    """(block +1 / -1, cell index 0..cells_per_block-1) of the next NISO KKV: the wanted block while it has cells, else
+    the other one (user, 6 December 2026); both full: the cells are used again in the same order (no limit)."""
+    k = k or KKV
+    n = k.cells_per_block
+    used = {1: used_plus, -1: used_minus}
+    b = wanted if used[wanted] < n or used[-wanted] >= n else -wanted
+    return b, used[b] % n
+
+
+def niso_cell(block: int, c: int, k: Optional[KkvLaunch] = None) -> np.ndarray:
+    """Centre of cell c (0..127) of block +1 (+Y, back) or -1 (-Y, belly) on the deck, ship frame, m. Order: the sets
+    filled fore to aft (c % 16: the fore pair first, -x then +x across), c // 16 the shot of each set (its 8 cells:
+    the fore row first, -x to +x)."""
+    k = k or KKV
+    rank, shot = c % k.sets_per_block, (c // k.sets_per_block) % k.cells_per_set
+    s_along, s_across = divmod(rank, k.niso_sets_across)
+    c_along, c_across = divmod(shot, k.niso_cells_across)
+    x = (k.niso_deck_x_min_m + s_across * (k.set_width_m + k.gap_across_m)
+         + (c_across + 0.5) * k.niso_cell_pitch_m)
+    z = k.niso_deck_z_max_m - s_along * k.niso_set_pitch_m - (c_along + 0.5) * k.niso_cell_pitch_m
+    return np.array([x, block * k.niso_deck_y_m, z])
 
 
 KKV = load()   # the values of the parameter file, checked once at import

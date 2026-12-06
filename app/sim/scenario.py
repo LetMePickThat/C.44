@@ -488,7 +488,13 @@ def ship_name(sc: dict) -> str:
 
 
 def identity_of(sc: dict, oid: str, group: Optional[str] = None) -> str:
-    """The identity of an object of the run (a group's member: its group's), the default when not given."""
+    """The identity of an object of the run (a group's member: its group's; a launched KKV: its launcher's, "friendly"
+    for the ownship's), the default when not given."""
+    owner = None if group else launcher_of(oid)
+    if owner == "ship":
+        return "friendly"
+    if owner is not None:
+        oid = owner
     for o in sc.get("groups", []) if group else sc.get("objects", []):
         if o.get("id") == (group or oid):
             return o.get("identity", DEFAULT_IDENTITY)
