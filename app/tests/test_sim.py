@@ -2054,11 +2054,12 @@ def test_kkv_launch_pitchover_and_burn():
     i, tg = sim.idx["ship/KKV#0"], sim.idx["K1"]
     assert math.isclose(sim.kkv_t_ign[i], 5.0 + 10.0 / 75.0) and math.isclose(sim.kkv_t_end[i] - sim.kkv_t_ign[i],
                                                                              3000.0 / (25 * 9.80665))
-    w_max, ts, v_rel = 0.0, [], {}
+    w_max, ts, v_rel, dacs = 0.0, [], {}, {}
     while sim.step():
         if sim.active[i]:
             w_max = max(w_max, float(np.linalg.norm(sim.kkv_w[i])))
             v_rel[round(sim.t, 6)] = sim.x[i, 3:] - sim.x[0, 3:]
+            dacs[round(sim.t, 6)] = float(sim.kkv_dacs[i])
         ts.append(sim.t)
     assert w_max <= math.radians(360.0) + 1e-12
     t_po = sim.kkv_t_po[i]
@@ -2067,9 +2068,10 @@ def test_kkv_launch_pitchover_and_burn():
     t_a, t_b = math.ceil(t_po * 10) / 10 + 0.1, math.floor(sim.kkv_t_end[i] * 10) / 10
     gained = 1e3 * np.linalg.norm(v_rel[round(t_b, 6)] - v_rel[round(t_a, 6)])
     assert abs(gained - k.motor_accel_mps2 * (t_b - t_a)) < 0.01 * k.motor_accel_mps2 * (t_b - t_a)
-    # burn-out: no more thrust (the relative velocity only drifts with the gravity difference)
+    # burn-out: no more motor; only the DACS of the guidance (C4) and the gravity difference change the velocity
     t_c = math.ceil(sim.kkv_t_end[i] * 10) / 10 + 0.1
-    assert 1e3 * np.linalg.norm(v_rel[round(t_c + 2.0, 6)] - v_rel[round(t_c, 6)]) < 1.0
+    spent = dacs[round(t_c + 2.0, 6)] - dacs[round(t_c, 6)]
+    assert 1e3 * np.linalg.norm(v_rel[round(t_c + 2.0, 6)] - v_rel[round(t_c, 6)]) < spent + 1.0
     again = prop.LiveSim(sc)
     again.advance_to(12.0)
     again.restore(again.checkpoint_before(11.0))
