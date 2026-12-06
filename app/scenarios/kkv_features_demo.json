@@ -1,0 +1,49 @@
+{
+  "meta": {
+    "name": "Demo KKV - NISO tire 16 KKV sur SHIP_1 a 10 s puis 2 KKV sur un KKV ennemi a 40 s ; SHIP_1 tire 4 KKV sur NISO a 20 s ; KKV autonomes (attitude thrust, chercheur, attitude tenue), KKV a waypoints (360 deg/s), groupe de KKV",
+    "epoch_utc": "2050-01-01T00:00:00Z",
+    "duration_s": 150.0,
+    "step_s": 0.1,
+    "seed": 1
+  },
+  "central_body": "earth",
+  "ship": {
+    "name": "NISO",
+    "orbit": {"type": "elements", "a_km": 7000.0, "e": 0.0, "i_deg": 51.6, "raan_deg": 0.0, "argp_deg": 0.0, "nu_deg": 0.0},
+    "attitude": [{"t_s": 0.0, "attitude": {"type": "prograde", "roll_deg": 0.0}}],
+    "manoeuvres": [],
+    "launches": [
+      {"t_s": 10.0, "n": 16, "target": "SHIP_1", "block": "auto"},
+      {"t_s": 40.0, "n": 2, "target": "SHIP_1/KKV#0", "block": "+Y"}
+    ]
+  },
+  "objects": [
+    {"id": "SHIP_1", "class": "SHIP", "identity": "hostile", "t_appear_s": 0.0,
+     "state": {"type": "relative", "range_km": 200.0, "phi_deg": 0.0, "eps_deg": 90.0, "frame": "ship",
+               "v_close_mps": 1000.0, "v_transverse_mps": [0.0, 0.0]},
+     "attitude": [{"t_s": 0.0, "attitude": {"type": "target", "id": "ship", "roll_deg": 0.0}}],
+     "manoeuvres": [],
+     "launches": [{"t_s": 20.0, "n": 4, "target": "ship"}]},
+    {"id": "K_THRUST", "class": "KKV", "identity": "hostile", "t_appear_s": 0.0,
+     "state": {"type": "relative", "range_km": 200.0, "phi_deg": 30.0, "eps_deg": 80.0, "frame": "ship",
+               "v_close_mps": 2000.0, "v_transverse_mps": [0.0, 0.0]},
+     "manoeuvres": [{"type": "burn", "t_s": 5.0, "duration_s": 20.0, "accel_mps2": [0.0, 20.0, 0.0], "frame": "rtn"},
+                    {"type": "pn", "start_range_km": 150.0, "target": "ship"}]},
+    {"id": "K_HOLD", "class": "KKV", "identity": "pending", "t_appear_s": 0.0,
+     "state": {"type": "relative", "range_km": 150.0, "phi_deg": -45.0, "eps_deg": 60.0, "frame": "ship",
+               "v_close_mps": 300.0, "v_transverse_mps": [50.0, 0.0]},
+     "manoeuvres": [{"type": "burn", "t_s": 10.0, "duration_s": 30.0, "accel_mps2": [0.05, 0.0, 0.0], "frame": "rtn"}]},
+    {"id": "K_WAYPOINTS", "class": "KKV", "identity": "hostile", "t_appear_s": 0.0,
+     "state": {"type": "relative", "range_km": 100.0, "phi_deg": 90.0, "eps_deg": 45.0, "frame": "ship",
+               "v_close_mps": 500.0, "v_transverse_mps": [0.0, 0.0]},
+     "attitude": [{"t_s": 0.0, "attitude": {"type": "fixed", "frame": "inertial", "yaw_deg": 0.0, "pitch_deg": 0.0, "roll_deg": 0.0}},
+                  {"t_s": 30.0, "rate_dps": 300.0, "attitude": {"type": "fixed", "frame": "inertial", "yaw_deg": 180.0, "pitch_deg": 0.0, "roll_deg": 0.0}},
+                  {"t_s": 60.0, "rate_dps": 300.0, "attitude": {"type": "target", "id": "ship", "roll_deg": 0.0}}],
+     "manoeuvres": []}
+  ],
+  "groups": [
+    {"id": "G_KKV", "class": "KKV", "identity": "hostile", "n": 5, "around": "K_THRUST", "pos_sigma_m": 2000.0,
+     "vel_sigma_mps": 20.0, "t_appear_s": 0.0,
+     "manoeuvres": [{"type": "pn", "start_range_km": 120.0, "target": "ship"}]}
+  ]
+}
