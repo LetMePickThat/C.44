@@ -400,7 +400,11 @@ class Truth:
     time, impact time, PN start and miss distance (NaN when none). Attitudes flown by waypoints: att_ids (the rows),
     att_q (n_att_t, n_att, 4) body -> ICRF quaternions at the instants att_t_s (those of the record, sim.log_step_s,
     user 29 October 2026: memory with many objects flying waypoints; NaN before the body exists),
-    att_events (slews not finished, holds lost, targets missing)."""
+    att_events (slews not finished, holds lost, targets missing). kkv: the record of each launched KKV (step C5,
+    point C7 of Documentation/KKV_flight_specification.md), by its id, as known at the time of the record: launcher,
+    target, block and cell (NISO), launch_time_s, ignition_time_s, pitchover_end_time_s, motor_end_time_s (None until
+    reached), motor_dv_used_mps, dacs_dv_used_mps, dacs_budget_empty, miss_distance_m (= miss_km x 1000, None before
+    the guidance)."""
     body: Body
     ids: List[str]
     classes: List[str]
@@ -416,6 +420,7 @@ class Truth:
     att_t_s: np.ndarray = field(default_factory=lambda: np.zeros(0))
     att_q: np.ndarray = field(default_factory=lambda: np.zeros((0, 0, 4)))
     att_events: List[dict] = field(default_factory=list)
+    kkv: Dict[str, dict] = field(default_factory=dict)
 
     def attitude(self, oid: str, t_s: float) -> Optional[np.ndarray]:
         """Body -> ICRF matrix of a body flying waypoints at t_s (SLERP between steps); None before it exists."""
@@ -1254,7 +1259,40 @@ class LiveSim:
                      t_pn_start_s=self.t_pn, miss_km=self.miss, group_of=[w.group for w in rows],
                      att_ids=[rows[i].id for i in self.att_rows], att_t_s=self.t_log[:j].copy(),
                      att_q=self.att_q[:j],
-                     att_events=[dict(e, id=rows[i].id) for i in self.att_rows for e in self.flyers[i].events])
+                     att_events=[dict(e, id=rows[i].id) for i in self.att_rows for e in self.flyers[i].events],
+                     kkv=self.kkv_record())
+
+    def kkv_record(self) -> Dict[str, dict]:
+        """The record of each launched KKV at the current time (step C5, point C7): times reached so far (None
+        before), delta-v spent by the motor (25 g over the burn run so far, up to an impact) and the DACS, budget
+        empty, miss distance in m (the guided rows' miss_km x 1000)."""
+        k = kl.KKV
+        out: Dict[str, dict] = {}
+
+        def when(v: float, now: float) -> Optional[float]:
+            return float(v) if math.isfinite(v) and v <= now + 1e-9 else None
+        for i in self.kkv_rows.tolist():
+            w = self.rows[i]
+            owner, la, _j = w.launch
+            gone = self.spawned[i] and not math.isfinite(self.kkv_nose[i, 0])    # the launcher was gone: no launch
+            launched = bool(self.spawned[i]) and not gone
+            now = min(self.t, float(self.t_impact[i])) if math.isfinite(self.t_impact[i]) else self.t
+            burn = max(0.0, min(now, self.kkv_t_end[i]) - self.kkv_t_ign[i]) if launched else 0.0
+            dacs = float(self.kkv_dacs[i])
+            out[w.id] = {
+                "launcher": owner, "target": la["target"],
+                "block": int(self.kkv_block[i]) if self.kkv_block[i] else None,
+                "cell": int(self.kkv_cell[i]) if self.kkv_cell[i] >= 0 else None,
+                "launched": launched,
+                "launch_time_s": float(self.t_appear[i]) if launched else None,
+                "ignition_time_s": when(self.kkv_t_ign[i], now) if launched else None,
+                "pitchover_end_time_s": when(self.kkv_t_po[i], now),
+                "motor_end_time_s": when(self.kkv_t_end[i], now) if launched else None,
+                "motor_dv_used_mps": k.motor_accel_mps2 * burn,
+                "dacs_dv_used_mps": dacs,
+                "dacs_budget_empty": dacs >= k.dacs_dv_mps - 1e-6,
+                "miss_distance_m": 1e3 * float(self.miss[i]) if math.isfinite(self.miss[i]) else None}
+        return out
 
 
 def propagate(sc: dict, progress_cb=None) -> Truth:

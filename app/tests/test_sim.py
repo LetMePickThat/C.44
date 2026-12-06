@@ -2176,3 +2176,51 @@ def test_kkv_launch_guidance_and_dacs():
     again.run()
     assert np.array_equal(again.truth().r_km, tr.r_km, equal_nan=True)
     assert again.miss[i] == sim.miss[i] and again.kkv_dacs[i] == sim.kkv_dacs[i]
+
+
+def test_kkv_launch_truth_record():
+    """Phase 6, C5: Truth gives the record of each launched KKV (point C7): launch, ignition, end of pitch-over, end
+    of burn (None until reached), motor delta-v spent (3 km/s after burn-out), DACS spent and budget empty, miss
+    distance = miss_km x 1000; a KKV whose launcher is gone is not launched; the record survives the journal's JSON
+    and a checkpoint taken up."""
+    import json
+    import math
+    import numpy as np
+    from sim import engine
+    from sim import kkv_launch as kl
+    from sim import propagate as prop
+    k = kl.KKV
+    sc = _base()
+    sc["meta"]["duration_s"] = 90.0
+    sc["groups"] = []
+    sc["objects"][0]["manoeuvres"] = []
+    sc["objects"][0]["state"] = {"type": "relative", "range_km": 300.0, "phi_deg": 0.0, "eps_deg": 90.0,
+                                 "v_close_mps": 2000.0}
+    sc["objects"].append({"id": "LOW", "class": "SHIP", "state": {"type": "relative", "range_km": 6000.0,
+                                                                  "phi_deg": 0.0, "eps_deg": -90.0, "v_close_mps": 0.0},
+                          "launches": [{"t_s": 20.0, "n": 1, "target": "ship"}]})     # inside the Earth: gone
+    sc["ship"]["launches"] = [{"t_s": 5.0, "n": 1, "target": "K1", "block": "-Y"}]
+    sc = scn.normalise(sc)
+    sim = prop.LiveSim(sc)
+    i = sim.idx["ship/KKV#0"]
+    sim.advance_to(10.0)                                                      # in the burn
+    r = sim.truth().kkv["ship/KKV#0"]
+    assert r["launcher"] == "ship" and r["target"] == "K1" and r["block"] == -1 and r["cell"] == 0 and r["launched"]
+    assert r["launch_time_s"] == 5.0 and math.isclose(r["ignition_time_s"], 5.0 + 10.0 / 75.0)
+    assert r["pitchover_end_time_s"] == sim.kkv_t_po[i] and r["motor_end_time_s"] is None
+    assert math.isclose(r["motor_dv_used_mps"], k.motor_accel_mps2 * (10.0 - r["ignition_time_s"]))
+    assert r["miss_distance_m"] is not None or not sim.pn_on[i]
+    sim.run()
+    tr = sim.truth()
+    r = tr.kkv["ship/KKV#0"]
+    assert r["motor_end_time_s"] == sim.kkv_t_end[i] and math.isclose(r["motor_dv_used_mps"], k.motor_dv_mps)
+    assert r["dacs_dv_used_mps"] == sim.kkv_dacs[i] and not r["dacs_budget_empty"]
+    assert r["miss_distance_m"] == 1e3 * tr.miss_km[i] and r["miss_distance_m"] < 1.0
+    low = tr.kkv["LOW/KKV#0"]
+    assert not low["launched"] and low["launch_time_s"] is None and low["motor_dv_used_mps"] == 0.0
+    assert "kkv" in engine._TRUTH_LISTS and json.loads(json.dumps(tr.kkv, default=float)) == tr.kkv
+    again = prop.LiveSim(sc)
+    again.advance_to(30.0)
+    again.restore(again.checkpoint_before(25.0))
+    again.run()
+    assert again.truth().kkv == tr.kkv

@@ -206,7 +206,7 @@ def params_hash() -> str:
 
 
 _TRUTH_ARRAYS = ("t_s", "r_km", "v_kms", "t_appear_s", "t_impact_s", "t_pn_start_s", "miss_km", "att_t_s", "att_q")
-_TRUTH_LISTS = ("ids", "classes", "group_of", "att_ids", "att_events")
+_TRUTH_LISTS = ("ids", "classes", "group_of", "att_ids", "att_events", "kkv")   # kkv: launched KKVs (phase 6, C5)
 
 
 def journal_paths(scenario_path: str) -> Tuple[str, str]:
@@ -250,7 +250,8 @@ def load_journal(path: str) -> Tuple[dict, Truth, geo.Geometry, Optional[Dict[st
             raise ValueError(f"{path}: journal version {int(z['journal_version'])}, this tool reads {JOURNAL_VERSION}")
         sc = json.loads(str(z["scenario_json"]))
         kw = {k: z[f"truth.{k}"] for k in _TRUTH_ARRAYS}
-        kw.update({k: json.loads(str(z[f"truth.{k}"])) for k in _TRUTH_LISTS})
+        kw.update({k: json.loads(str(z[f"truth.{k}"])) for k in _TRUTH_LISTS
+                   if f"truth.{k}" in z.files})                   # (a field added since: its default)
         truth = Truth(body=Body.of(str(z["truth.body"])), **kw)
         gk = {}
         for f in dataclasses.fields(geo.Geometry):
