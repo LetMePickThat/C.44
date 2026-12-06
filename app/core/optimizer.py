@@ -2691,10 +2691,13 @@ def run(mission: dict, progress_cb=None, cancel_cb=None, workers: Optional[int] 
     mkey = pgr.part_key("mission", mission.get("sectors"))
     for key, label in pgr.stages(mkey):              # the passes of the last calculation of this mission
         pgr.expect(key, label)
-    state = {"key": None}
+    state = {"key": None, "relief": False}
 
     def staged(text: str) -> None:
         name = str(text).split(":")[0].strip()
+        if state["relief"] and name != "Relief":    # the relief pass computes the mission again: its passes apart
+            name = "Relief re-run - " + name
+        state["relief"] = state["relief"] or name == "Relief"
         key = "stage|" + name
         if key != state["key"]:
             if state["key"]:
@@ -2788,6 +2791,9 @@ def _run(mission: dict, progress_cb=None, cancel_cb=None, workers: Optional[int]
             masks[sec["id"]] = sph.mask(sec)
     masks = {sec["id"]: masks[sec["id"]] for sec in sectors if sec["id"] in done_ids}   # mission order
     args = (masks, eps_min, eps_max, elec, cap, p_avg_max, sky, framed, frame_alerts)
+    if stage_cb is not None and not cancelled:       # (user, 6 December 2026: 6 min said nothing on a mission)
+        stage_cb("Assembly: the volumes' plans put together on the faces, couplings between the volumes and the "
+                 "mission's choice")
     out = _assemble(mission, sectors, results, cancelled, *args)
     # step 5.2: global optimiser, a fixed point over the search plans and the budgets (at most GOPT_MAX_ITER passes):
     # the couplings (eclipse, false-alarm confirmation) and the mission-level choice re-plan only the sectors they move
