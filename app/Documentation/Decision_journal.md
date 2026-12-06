@@ -2699,6 +2699,10 @@ zero command), the reserve rule of C6, `miss_distance_m` = the existing `miss_km
 | 2, C6 reserve of divert | (a) reserve in m/s kept for after burn-out; (b) dead band in g; (c) no DACS during the burn | **(a)**, reserve **700 m/s** (new key `sim.kkv_launch.dacs_reserve_mps`): at most 300 m/s spent during the burn, then the motor alone; after burn-out the remainder serves the PN |
 | 3, C7 miss distance | `miss_distance_m` = `miss_km` x 1000 | **confirmed**, no second computation |
 
+Launch rules for step B1 (user, same day: "a game detail", "a gameplay mechanic, the player decides"): a full NISO
+block hands over to the other block (both full: the cells are used again, no limit); no cell limit for the enemy
+ships; any target except the launcher itself and its own KKVs (an enemy ship may fire at NISO's KKVs).
+
 Method for the coding (user, same day): the documentation is updated before any code; the code is written in small
 steps (A1, B1-B2, C1-C6, D1, E1; tracker in `KKV_flight_specification.md` §8), each ended by a commit and a push so
 that the work resumes at the first unchecked step.

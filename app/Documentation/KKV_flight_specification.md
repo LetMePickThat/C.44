@@ -78,6 +78,9 @@ Rules:
   the scenario may force one;
 - **salvo order: the sets are filled from fore to aft** (confirmed): fore = toward the nose (+Z), the set nearest
   z = -89.30 m first; beyond 16 KKVs, the next shot of each set leaves 0.5 s later;
+- **a block's 128 cells all used: the next KKVs take the other block** (user, 6 December 2026: "a game detail");
+  both blocks used (256): the cells are used again in the same order (no limit, gameplay; implementer's choice,
+  to be changed on request);
 - the propagated ship state is its **centre of gravity, at the centre of the model for now** (user, 6 December 2026;
   the existing key `ship.model_cg_z_m = 0.0`, model z, on the axis: ship z = -59.298 m). A cell's position relative
   to the CG is therefore (x, y, z_ship + 59.298) m in the ship frame; `core/environment.ARRAY_FROM_CG_M` already gives
@@ -92,7 +95,8 @@ Rules:
 
 - the cells are normal to the hull, in one plane at **mid-length**, on the side facing the target; **every KKV of the
   ship leaves from the same point**;
-- ejection normal to the ship's axis, toward the target's side, at `eject_speed_mps`.
+- ejection normal to the ship's axis, toward the target's side, at `eject_speed_mps`;
+- **no cell limit** for an enemy ship (user, 6 December 2026: a gameplay mechanic, the player decides).
 
 ### 2.4 Existing simulator values that apply
 
@@ -211,9 +215,16 @@ Settled by the user on 6 December 2026 (step C, points C1-C7):
 A new list `"launches"` under the ship and under an object of class SHIP:
 
 ```
-"launches": [{"t_s": >= 0, "n": >= 1, "target": "ship" | an object id | "<group>#<k>",
+"launches": [{"t_s": >= 0, "n": >= 1,
+              "target": "ship" | an object id | "<group>#<k>" | a launched KKV "<launcher>/KKV#<k>" (required),
               "block": "auto" (default, the target's side) | "+Y" | "-Y"   (NISO only)}]
 ```
+
+- **targets (user, 6 December 2026)**: no limit except firing at oneself or at one's own KKVs: an enemy ship may fire
+  at NISO's KKVs, NISO at an enemy's KKVs, any ship at any object or group member;
+- numbering: k = 0, 1, ... over the launcher's launches in list order (`scenario.launched_kkvs`), as the members of a
+  group; the ids of the objects and groups may no longer contain "/" (reserved);
+- an object id renamed in the editor: the launch targets follow, its KKVs' ids included (`rename_refs`);
 
 - each launched KKV becomes a row of its own, class KKV, identity inherited from the ship;
 - **identifier (settled by the user, 6 December 2026)**: internal id built from the **stable id of the launching
@@ -283,7 +294,7 @@ only with the user's OK. Update the box here in the same commit as the step (the
 | Step | Content | Files | State |
 |---|---|---|---|
 | A1 | section `[sim.kkv_launch]`: every key of section 2 (values confirmed by the user on 6 December 2026), load-time checks (reserve <= budget, positive values, whole counts, deck bounds and layout) and derived values (burn time, DACS in burn, 79.06 g, deck gap) | `radar_system.toml`, `sim/kkv_launch.py` (`KKV`, `load`), test `test_kkv_launch_parameters` | **done** 6 Dec 2026 (test written, run with the user's OK) |
-| B1 | `launches` list under the ship and the SHIP objects: validation, defaults, error messages, module docstring | `sim/scenario.py` | to do |
+| B1 | `launches` list under the ship and the SHIP objects: validation, defaults, error messages, module docstring | `sim/scenario.py` (`launched_kkvs`, `launcher_of`, `_check_launches`, `rename_refs`), test `test_kkv_launches_format` | **done** 6 Dec 2026 (test written, run with the user's OK) |
 | B2 | live editing: `first_change` returns the time of a launch added, removed or changed | `sim/live.py` | to do |
 | C1 | rows of the launched KKVs: ids (`ship/KKV#<k>`, `<id>/KKV#<k>`), block choice, cell per KKV (sets fore to aft, 16 in parallel, 0.5 s), launch times as events; KKVs placed and flying ballistic only | `sim/propagate.py` (`row_specs`, `_Row`, `_event_times`) | to do |
 | C2 | ejection (C4 / C5): ship velocity + w x r + 75 m/s along the cell normal, enemy single point; initial nose along the cell normal | `sim/propagate.py` (`_spawn`) | to do |

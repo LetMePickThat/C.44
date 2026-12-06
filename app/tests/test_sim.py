@@ -1880,3 +1880,50 @@ def test_kkv_launch_parameters():
         with pytest.raises(ParamError, match=word):
             kl.load(getter(**over))
     assert kl.load(getter(dacs_reserve_mps=1000.0)).dacs_in_burn_mps == 0.0   # the whole budget kept: allowed
+
+
+def test_kkv_launches_format():
+    """Phase 6, B1: the "launches" of the ownship and of a SHIP object are validated and normalised; the launched
+    KKVs get ids from the launcher's stable id ("ship/KKV#<k>", "<id>/KKV#<k>", k over the launches in list order);
+    any target is allowed except the launcher and its own KKVs (an enemy ship may fire at the ownship's KKVs);
+    block for the ownship only; a renamed SHIP takes its KKV ids along in the targets."""
+    sc = _base()
+    sc["objects"].append({"id": "S1", "class": "SHIP", "identity": "hostile",
+                          "state": {"type": "relative", "range_km": 500.0, "phi_deg": 10.0, "eps_deg": 0.0,
+                                    "v_close_mps": 0.0},
+                          "launches": [{"t_s": 5.0, "n": 2, "target": "ship"},
+                                       {"t_s": 20.0, "n": 1, "target": "ship/KKV#1"}]})
+    sc["ship"]["launches"] = [{"t_s": 10.0, "n": 3, "target": "S1"}, {"t_s": 12.0, "n": 1, "target": "S1/KKV#0",
+                                                                      "block": "-Y"}]
+    assert scn.validate(sc) == []
+    assert [(kid, owner, j) for kid, owner, j, _la in scn.launched_kkvs(sc)] == [
+        ("ship/KKV#0", "ship", 0), ("ship/KKV#1", "ship", 1), ("ship/KKV#2", "ship", 2), ("ship/KKV#3", "ship", 0),
+        ("S1/KKV#0", "S1", 0), ("S1/KKV#1", "S1", 1), ("S1/KKV#2", "S1", 0)]
+    assert scn.launcher_of("S1/KKV#2") == "S1" and scn.launcher_of("ship/KKV#0") == "ship"
+    assert scn.launcher_of("S1") is None and scn.launcher_of("G1#2") is None
+    n = scn.normalise(sc)
+    assert [la["block"] for la in n["ship"]["launches"]] == ["auto", "-Y"]
+    assert "block" not in n["objects"][1]["launches"][0] and n["objects"][0].get("launches") is None
+
+    def errs(change):
+        s = copy.deepcopy(sc)
+        change(s)
+        return " | ".join(scn.validate(s))
+    assert "launcher itself" in errs(lambda s: s["ship"]["launches"][0].__setitem__("target", "ship"))
+    assert "launcher itself" in errs(lambda s: s["ship"]["launches"][0].__setitem__("target", "ship/KKV#3"))
+    assert "launcher itself" in errs(lambda s: s["objects"][1]["launches"][0].__setitem__("target", "S1"))
+    assert "unknown" in errs(lambda s: s["ship"]["launches"][0].__setitem__("target", "S1/KKV#9"))
+    assert errs(lambda s: s["ship"]["launches"][0].__setitem__("target", "G1#4")) == ""      # a group member
+    assert errs(lambda s: s["objects"][1]["launches"][0].__setitem__("target", "K1")) == ""  # any object
+    assert "target is needed" in errs(lambda s: s["ship"]["launches"][0].pop("target"))
+    assert "integer >= 1" in errs(lambda s: s["ship"]["launches"][0].__setitem__("n", 0))
+    assert "[0, duration]" in errs(lambda s: s["ship"]["launches"][0].__setitem__("t_s", 900.0))
+    assert "ownship only" in errs(lambda s: s["objects"][1]["launches"][0].__setitem__("block", "+Y"))
+    assert "block must be" in errs(lambda s: s["ship"]["launches"][0].__setitem__("block", "+X"))
+    assert "keys not known" in errs(lambda s: s["ship"]["launches"][0].__setitem__("salvo", 2))
+    assert "only the classes SHIP" in errs(lambda s: s["objects"][0].__setitem__("launches", []))
+    assert "may not contain '/'" in errs(lambda s: s["objects"][0].__setitem__("id", "K/1"))
+    s = copy.deepcopy(sc)
+    s["objects"][1]["id"] = "S9"
+    scn.rename_refs(s, "S1", "S9")
+    assert [la["target"] for la in s["ship"]["launches"]] == ["S9", "S9/KKV#0"] and scn.validate(s) == []
