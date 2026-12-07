@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+ENGINE -- the radar in the loop advanced in time, one engine for both modes (RMPv2 step R1 f,
+Documentation/RMPv2_specification.md, decisions A1, T8 of the user, 7 December 2026): played (RMPv2, x1 to x100: the
+player's clock calls advance(dt) every tool.loop.play_step_s of real time) and headless at full speed (sim.radar_run:
+advance to the end, the radar journal written).
+
+Radar side: it gets its inputs as functions (loop.interface.RadarInputs: the detailed plan, the navigation, the
+oracle) and never reads the world. Each advance(dt):
+  1. the online scheduler (loop/schedule.py) is advanced LOOKAHEAD_S beyond the new time, so that the common slots
+     in which the echoes of the step return are known (B3);
+  2. every look started before the new time is answered by the oracle (the echoes) and judged by the outcome
+     (loop/outcome.py: SNR, detection, false alarms, eclipse);
+  3. the step's tasks, looks, echoes and detections are returned (the played mode shows them, the headless mode keeps
+     them for the journal).
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import List, Optional
+
+from core import scheduler as sch
+from core.params import P
+
+from . import tables as lt
+from .interface import Echo, Look, RadarInputs
+from .outcome import Detection, Outcome, false_alarms_per_pointing
+from .schedule import Event, OnlineScheduler
+
+C_KMPS = 299792.458
+PLAY_STEP_S = float(P.get("tool.loop.play_step_s"))
+DEFAULT_SEED = int(P.get("tool.loop.seed"))
+
+
+@dataclass
+class Step:
+    """What the radar did over [t0_s, t1_s)."""
+    t0_s: float
+    t1_s: float
+    events: List[Event] = field(default_factory=list)
+    looks: List[Look] = field(default_factory=list)
+    echoes: List[Echo] = field(default_factory=list)
+    detections: List[Detection] = field(default_factory=list)
+
+
+class Engine:
+    """The radar of one session: advance(dt) -> Step."""
+
+    def __init__(self, inputs: RadarInputs, mission: dict, seed: int = DEFAULT_SEED,
+                 tables_path: Optional[str] = None, t0_s: float = 0.0):
+        """mission: the kept calculation's mission (its frames are resolved at the navigation instant as the
+        calculation had them, core.scheduler.mission_for_replay); tables_path: the look tables' cache."""
+        self.inputs = inputs
+        res = inputs.plan["result"]
+        self.mission = sch.mission_for_replay(mission, res)
+        self.sched = OnlineScheduler(self.mission, res, seed=seed)
+        self.tables = lt.load_or_build(inputs.plan, self.mission, tables_path)
+        secs = {s["id"]: s for s in self.mission.get("sectors", [])}
+        volume = {sid: (float(s.get("range_km", 0.0)), float(s.get("v_close_max_mps", 0.0))) for sid, s in secs.items()}
+        self.outcome = Outcome(self.tables, seed, false_alarms_per_pointing(res, self.sched.scans), volume)
+        r_max = max([v[0] for v in volume.values()] + [0.0])
+        self.lookahead_s = 2.0 * r_max / C_KMPS + 1e-3
+        self.t = float(t0_s)
+        self._pending: List[Event] = []
+        self._horizon = float(t0_s)
+
+    def advance(self, dt: float) -> Step:
+        t1 = self.t + float(dt)
+        h = t1 + self.lookahead_s
+        if h > self._horizon:
+            self._pending.extend(self.sched.advance(h))
+            self._horizon = h
+        now = [e for e in self._pending if e.t_s < t1]
+        self._pending = [e for e in self._pending if e.t_s >= t1]
+        step = Step(self.t, t1, now)
+        for ev in now:
+            for lk in ev.looks:
+                echoes = self.inputs.oracle(lk)
+                ech, det = self.outcome.look(lk, echoes, self.sched.slots(lk.band))
+                step.looks.append(lk)
+                step.echoes.extend(ech)
+                step.detections.extend(det)
+        self.t = t1
+        return step
+
+    def run_to(self, t_end: float, step_s: float = 1.0, progress_cb=None) -> Step:
+        """Headless: every step up to t_end gathered in one Step; progress_cb(t, step) after each."""
+        total = Step(self.t, self.t)
+        while self.t < t_end - 1e-12:
+            st = self.advance(min(step_s, t_end - self.t))
+            total.events.extend(st.events)
+            total.looks.extend(st.looks)
+            total.echoes.extend(st.echoes)
+            total.detections.extend(st.detections)
+            total.t1_s = st.t1_s
+            if progress_cb is not None:
+                progress_cb(self.t, st)
+        return total
+
+
+def tables_cache_path(plan_cache: Optional[str]) -> Optional[str]:
+    return lt.cache_path(plan_cache) if plan_cache else None
+

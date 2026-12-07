@@ -184,6 +184,7 @@ class OnlineScheduler:
             sky = mission.get("global", {}).get("sky")
             scans = {r["id"]: [so.sector_scan(secs[r["id"]], r, sph, sky, shift) for shift in range(so.N_SHIFTS)]
                      for r in res.get("sectors", []) if r.get("status") == "OK" and r["id"] in secs}
+        self.scans = scans                      # per sector, one scan per lattice shift (the false alarms, R1 e)
         self.plans = {r["id"]: r.get("_plan") for r in res.get("sectors", []) if r.get("_plan")}
         harm = set((res.get("scheduler") or {}).get("harmonic_faces", []))
         trk = res.get("tracking", {})

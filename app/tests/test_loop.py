@@ -472,3 +472,38 @@ def test_outcome_of_a_look(small_plan):
     a = lo.Outcome(tabs, seed=5).look(lk, [on] * 5)
     b = lo.Outcome(tabs, seed=5).look(lk, [on] * 5)
     assert a == b
+
+
+def test_engine_played_equals_headless(small_plan, tmp_path):
+    """RMPv2 R1 f (A1, T8): one engine for both modes: advanced by the play clock's steps (0.05 s) it gives exactly
+    the looks, echoes and detections of the headless run (1 s steps) with the same seed; every look is answered by the
+    oracle and judged; the journal reads the detections back."""
+    from loop import engine as le
+    from loop import journal as lj
+    from loop.interface import Echo, RadarInputs
+    mission, res = small_plan
+    plan = {"version": 1, "t_s": None, "mission_sig": "test", "result": res}
+
+    def oracle(lk):                                  # one strong echo on the axis of every look, two weak off it
+        return [Echo(look_id=lk.look_id, range_km=200.0, range_rate_mps=-300.0, off_u_deg=0.0, off_v_deg=0.0,
+                     rcs_dbsm=20.0),
+                Echo(look_id=lk.look_id, range_km=450.0, range_rate_mps=50.0, off_u_deg=0.5, off_v_deg=-0.3,
+                     rcs_dbsm=-30.0)]
+    inputs = RadarInputs(plan=plan, nav=lambda t: {}, oracle=oracle)
+    tp = str(tmp_path / "t.tables.pkl")
+    a = le.Engine(inputs, mission, seed=8, tables_path=tp)
+    played = le.Step(0.0, 0.0)
+    while a.t < 3.0 - 1e-12:
+        st = a.advance(le.PLAY_STEP_S)
+        played.looks += st.looks
+        played.echoes += st.echoes
+        played.detections += st.detections
+    b = le.Engine(inputs, mission, seed=8, tables_path=tp).run_to(3.0, 1.0)
+    assert played.looks and played.looks == b.looks and played.echoes == b.echoes
+    assert played.detections == b.detections
+    assert len(b.echoes) == 2 * len(b.looks) and all(e.snr_db is not None for e in b.echoes)
+    strong = [d for d in b.detections if d.echo_index == 0]
+    assert len(strong) >= 0.8 * len(b.looks)
+    p = str(tmp_path / "j.radar.npz")
+    lj.write(p, {}, b.looks, b.echoes, b.detections)
+    assert lj.read(p)["detections"] == b.detections

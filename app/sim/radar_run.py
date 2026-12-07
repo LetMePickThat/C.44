@@ -45,6 +45,9 @@ class Setup:
     inputs: RadarInputs                        # what the radar gets
     oracle: Oracle                             # the world's side (scoring rows)
     duration_s: float
+    mission: Optional[dict] = None             # the kept calculation's mission (RMPv2 R1 f: the engine's plan)
+    plan_cache: Optional[str] = None           # the plan's cache file (the look tables are cached next to it)
+    seed: int = 1
 
 
 def scoring_path(mission_path: str) -> str:
@@ -53,7 +56,7 @@ def scoring_path(mission_path: str) -> str:
 
 
 def prepare(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
-            stage_cb: Optional[Callable[[str], None]] = None) -> Setup:
+            stage_cb: Optional[Callable[[str], None]] = None, seed: Optional[int] = None) -> Setup:
     """The run's setup from the work file at path (RadarRunError / loop.plan.PlanError with the reason). The rebuild
     of the plan writes the progress of the exact calculation next to the work file (<work file>.progress.txt, as the
     mission preparation: core/progress.py) and its checkpoints (<work file>.rebuild.checkpoints/: a rebuild
@@ -72,7 +75,8 @@ def prepare(path: str, progress_cb: Optional[Callable[[str, float], None]] = Non
     entry = lp.select(document.kept_entries(mission.get(document.RESULTS_KEY)), t_nav, sig)
     say("rebuilding the plan of the kept exact calculation", 0.0)
     stem = os.path.splitext(path)[0]
-    plan = lp.rebuild(entry, lp.cache_path(path, sig, t_nav),
+    plan_cache = lp.cache_path(path, sig, t_nav)
+    plan = lp.rebuild(entry, plan_cache,
                       progress_cb=lambda done, total, _sid: say("rebuilding the plan: sectors", done / max(total, 1)),
                       progress_file=stem + ".progress.txt", checkpoint_dir=stem + ".rebuild.checkpoints",
                       stage_cb=stage_cb)
@@ -82,16 +86,18 @@ def prepare(path: str, progress_cb: Optional[Callable[[str, float], None]] = Non
         say("computing the run of the flight plan", 0.0)
         srun.run(fp, progress_cb)
     sc, truth, g, _nav, meta = engine.load_journal(npz)
-    oracle = Oracle(sc, truth, g)
+    from loop.engine import DEFAULT_SEED
+    seed = DEFAULT_SEED if seed is None else int(seed)
+    oracle = Oracle(sc, truth, g, seed=seed)                   # RMPv2 R1 d: the Truth RCS drawn per look
     navigation = engine.Navigation(sc, truth)
     duration = float(truth.t_s[-1]) if len(truth.t_s) else 0.0
     run_meta = {"mission": os.path.basename(path), "mission_sig": sig, "t_nav_s": t_nav,
                 "scenario": sc["meta"].get("name"), "duration_s": duration, "interface_version": INTERFACE_VERSION,
-                "plan_version": lp.PLAN_VERSION, "model_version": meta.get("model_version"),
+                "plan_version": lp.PLAN_VERSION, "model_version": meta.get("model_version"), "seed": seed,
                 "params_hash": meta.get("params_hash")}
     inputs = RadarInputs(plan=plan, nav=lambda t: navigation.message(float(t)), oracle=lambda lk: oracle.look(lk),
                          meta=run_meta)
-    return Setup(path, inputs, oracle, duration)
+    return Setup(path, inputs, oracle, duration, mission, plan_cache, seed)
 
 
 def write_scoring(path: str, meta: dict, rows: Sequence[Tuple[int, int, str]]) -> None:
@@ -114,14 +120,38 @@ def read_scoring(path: str) -> List[Tuple[int, int, str]]:
 
 
 def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
-        stage_cb: Optional[Callable[[str], None]] = None) -> Tuple[str, str]:
-    """A run of the radar in the loop on the work file at path: (radar journal, scoring file) written next to it.
-    Step 6.4-1: the inputs are prepared and the journals written, no look executed yet (6.4-2)."""
-    setup = prepare(path, progress_cb, stage_cb)
-    looks, echoes = [], []                     # 6.4-2: the radar executes its plan here
+        stage_cb: Optional[Callable[[str], None]] = None, seed: Optional[int] = None,
+        t_end_s: Optional[float] = None) -> Tuple[str, str]:
+    """A run of the radar in the loop on the work file at path, headless at full speed (RMPv2 R1 f, mode A1): the
+    engine (loop/engine.py) advanced to the end of the scenario (or t_end_s), (radar journal, scoring file) written
+    next to it. The progress (step n, elapsed, scenario time, looks, detections) goes to stage_cb and to
+    <work file>.radar_progress.txt."""
+    from loop.engine import Engine, tables_cache_path
+    setup = prepare(path, progress_cb, stage_cb, seed)
+    if stage_cb:
+        stage_cb("look tables and online scheduler")
+    eng = Engine(setup.inputs, setup.mission or {"global": {}, "sectors": []}, seed=setup.seed,
+                 tables_path=tables_cache_path(setup.plan_cache))
+    t_end = setup.duration_s if t_end_s is None else min(float(t_end_s), setup.duration_s)
+    prog = f"{os.path.splitext(setup.path)[0]}.radar_progress.txt"
+    t0 = time.time()
+    counts = {"n": 0, "looks": 0, "det": 0}
+
+    def tick(t: float, st) -> None:
+        counts["n"] += 1
+        counts["looks"] += len(st.looks)
+        counts["det"] += len(st.detections)
+        line = (f"step {counts['n']} | elapsed {time.time() - t0:.1f} s | scenario {t:.1f} / {t_end:.1f} s | "
+                f"looks {counts['looks']} | detections {counts['det']}")
+        with open(prog, "w", encoding="utf-8") as fh:
+            fh.write(line + "\n")
+        if stage_cb and (counts["n"] % 10 == 0 or t >= t_end - 1e-9):
+            stage_cb(line)
+    total = eng.run_to(t_end, 1.0, tick)
+    meta = dict(setup.inputs.meta, t_end_s=t_end, run_s=time.time() - t0)
     rp, sp = lj.radar_path(setup.path), scoring_path(setup.path)
-    lj.write(rp, setup.inputs.meta, looks, echoes)
-    write_scoring(sp, setup.inputs.meta, setup.oracle.scoring)
+    lj.write(rp, meta, total.looks, total.echoes, total.detections)
+    write_scoring(sp, meta, setup.oracle.scoring)
     return rp, sp
 
 
