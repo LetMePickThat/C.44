@@ -65,10 +65,25 @@ def main():
              "mission_synthetic_mix.json", "mission_sky_demo.json", "mission_target_library.json",
              "mission_environment.json", "mission_frames.json")
     jobs = [(n, p) for n in names for p in (False, True)]
+    # each run is kept in b1_partial.jsonl as soon as it ends (8 Dec 2026: a run killed for lack of memory lost its
+    # finished missions); a rerun skips the runs already there. Memory: each optimizer.run opens its own process pools
+    # (about 9 processes of ~1 GB): 2 or 3 workers on a 64 GB PC, never beside an N3.
+    from concurrent.futures import as_completed
+    part = os.path.join(os.path.dirname(os.path.abspath(__file__)), "b1_partial.jsonl")
     out = {}
-    with ProcessPoolExecutor(max_workers=int(sys.argv[2]) if len(sys.argv) > 2 else 6) as ex:
-        for r in ex.map(one, jobs):
+    if os.path.exists(part):
+        for line in open(part, encoding="utf-8"):
+            r = json.loads(line)
             out[(r[0], r[1])] = r
+    todo = [j for j in jobs if j not in out]
+    with ProcessPoolExecutor(max_workers=int(sys.argv[2]) if len(sys.argv) > 2 else 3) as ex:
+        futs = {ex.submit(one, j): j for j in todo}
+        for f in as_completed(futs):
+            r = f.result()
+            out[(r[0], r[1])] = r
+            with open(part, "a", encoding="utf-8") as fh:
+                fh.write(json.dumps(r, default=str) + "
+")
             print("done", r[0], "lattice" if r[1] else "analytic", f"{r[2]:.0f} s", flush=True)
     rows = []
     for n in names:

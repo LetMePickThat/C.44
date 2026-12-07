@@ -140,7 +140,10 @@ disagree beyond the user's +/-10 % (T6). Cause A (5-deg scan bins, +12 %) is alr
 **Measurement before coding** (tools/rmpv2_fidelity/b1_lattice_count.py, positions_table replaced in memory, 9 test
 missions x 2): run time of the exact calculation +15 % (mission_example), +7 % (mission_example.csv), +6 %
 (mission_veille500) on the first three; the full table (positions / time / energy per sector, verdict state changes)
-is in tools/rmpv2_fidelity/b1_result.txt and section 7.1 once the run ends.
+was NOT obtained: the run of 7-8 December 2026 (6 workers) was killed for lack of memory after 1 h 15, with only
+these three missions finished (no positions / verdict table: the old script printed the table at the end only). TO
+DO FIRST on the other machine: rerun it with 3 workers (it now keeps each finished run in b1_partial.jsonl and resumes),
+then read b1_result.txt (positions / time / energy per sector, verdict state changes) and record it here as 7.1.
 
 **Where to code.**
 - core/optimizer.positions_table (about line 425): per face k, the lattice points of so.lattice(sel & owner == k,
