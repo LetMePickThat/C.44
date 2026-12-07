@@ -82,8 +82,7 @@ def main():
             r = f.result()
             out[(r[0], r[1])] = r
             with open(part, "a", encoding="utf-8") as fh:
-                fh.write(json.dumps(r, default=str) + "
-")
+                fh.write(json.dumps(r, default=str) + "\n")
             print("done", r[0], "lattice" if r[1] else "analytic", f"{r[2]:.0f} s", flush=True)
     rows = []
     for n in names:
