@@ -2273,6 +2273,8 @@ def _run_sequential(sectors, eps_min, eps_max, p_avg_max, progress_cb, cancel_cb
         results.append(r)
         if progress_cb is not None:
             progress_cb(i + 1, len(sectors), sec["id"])
+        if progs is None:                            # (P9: a pass re-planning volumes)
+            pgr.phase_now("volumes re-planned", i + 1, len(sectors))
     return results, False
 
 
@@ -2313,6 +2315,8 @@ def _run_parallel(sectors, eps_min, eps_max, p_avg_max, progress_cb, cancel_cb, 
                 out[i] = fut.result()
                 ckp.save_cached(keys[i], out[i])
                 n_done += 1
+                if progs is None:                    # (P9: a pass re-planning volumes)
+                    pgr.phase_now("volumes re-planned", n_done, len(sectors))
                 if progress_cb is not None:
                     progress_cb(n_done, len(sectors), sectors[i]["id"])
     except BrokenProcessPool:
@@ -2362,6 +2366,7 @@ def _assemble(mission: dict, sectors: List[dict], results: List[dict], cancelled
 
 
 def _assemble_moved(mission: dict, sectors: List[dict], results: List[dict], cancelled: bool, *args) -> dict:
+    pgr.new_assembly()                              # (P9: the assemblies of the pass numbered)
     out = _assemble_once(mission, sectors, results, cancelled, *args)
     from . import allocation
     moved, moves = allocation.moved_results(out)
@@ -2431,6 +2436,7 @@ def _assemble_once(mission: dict, sectors: List[dict], results: List[dict], canc
     from . import tracking   # imported here: core.tracking imports this module
     out["tracking"] = tracking.budget(mission, out)
     warn.extend(out["tracking"].pop("warnings"))
+    pgr.phase_now(f"assembly {pgr.assembly()} - other budgets" if pgr.assembly() else "other budgets", 0, 1)
     from . import compute                    # step 4.4: data, beams, processing load, power, latency
     out["compute"] = compute.budget(mission, out)
     warn.extend(out["compute"]["flags"])
@@ -2773,7 +2779,12 @@ def _run_top(mission: dict, progress_cb=None, cancel_cb=None, workers: Optional[
     g0 = mission.get("global", {}) or {}                # P8: the options that change the duration, first
     pgr.options(f"Options: saturation table {'ON (long)' if g0.get('compute_saturation') and diagnostics else 'OFF'}"
                 + (f"  ·  resumed: {resumed} parts done by the interrupted run" if resumed else ""))
-    for key, label in pgr.stages(mkey):              # the passes of the last calculation of this mission
+    want_sat = bool(g0.get("compute_saturation")) and diagnostics
+    exp = [(k, lab) for k, lab in pgr.stages(mkey)   # the passes of the last calculation of this mission (else of
+           if want_sat or "Saturation table" not in k]   # the last calculation: P9); the table only when asked
+    if want_sat and not any("Saturation table" in k for k, _ in exp):
+        exp.append(("stage|Saturation table", "Saturation table"))
+    for key, label in exp:
         pgr.expect(key, label)
     state = {"key": None, "relief": False, "rerun": False}
 
@@ -2790,6 +2801,7 @@ def _run_top(mission: dict, progress_cb=None, cancel_cb=None, workers: Optional[
             if state["key"]:
                 pgr.end(state["key"])
             pgr.begin(key, name)
+            pgr.current(key)                         # (P9: its counters, this thread)
             state["key"] = key
         if stage_cb is not None:
             stage_cb(text)
@@ -2798,6 +2810,7 @@ def _run_top(mission: dict, progress_cb=None, cancel_cb=None, workers: Optional[
                    diagnostics=diagnostics)
         if state["key"]:
             pgr.end(state["key"])
+        pgr.current(None)
         if not out.get("cancelled") and not resumed:      # (a resumed run's durations are not the work's)
             tracker.finish(mission_key=mkey)
     finally:

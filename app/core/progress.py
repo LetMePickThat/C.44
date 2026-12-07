@@ -31,6 +31,7 @@ from typing import Dict, List, Optional, Tuple
 APP_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DURATIONS_PATH = os.path.join(APP_DIR, ".exact_durations.json")     # local, rebuilt by each calculation
 SECTOR_PHASES = ("frequencies", "fine frequencies", "beam spacings", "plan")
+LAST_KEY = "mission|last"      # the passes of the last calculation (expected by a mission never computed)
 DEFAULT_PART_S = 30.0          # a part never measured, when no other part of the calculation was measured either
 
 _PATH: Optional[str] = None
@@ -101,8 +102,19 @@ def expect(key: str, label: str, size: Optional[float] = None) -> None:
 
 
 def current(key: Optional[str]) -> None:
-    """The part this thread computes (phase_now's key)."""
+    """The part this thread computes (phase_now's key); its assemblies counted from 1."""
     _LOCAL.key = key
+    _LOCAL.assembly = 0
+
+
+def new_assembly() -> int:
+    """The rank of the next assembly of the mission in the stage running (P9: "assembly 2 - Ku budget 3/8")."""
+    _LOCAL.assembly = getattr(_LOCAL, "assembly", 0) + 1
+    return _LOCAL.assembly
+
+
+def assembly() -> int:
+    return getattr(_LOCAL, "assembly", 0)
 
 
 def phase_now(name: str, j: int, n: int) -> None:
@@ -186,10 +198,19 @@ class Tracker:
                      if isinstance(r, dict) and r.get("total_s") and k.split("|")[0] == key.split("|")[0]]
         return sorted(same_kind)[len(same_kind) // 2] if same_kind else DEFAULT_PART_S
 
-    def _phase_share(self, key: str, name: str) -> Tuple[float, float]:
-        """(start, width) of a phase inside its part: the last measured shares, else equal shares of the phases."""
+    def _phase_share(self, key: str, name: str) -> Optional[Tuple[float, float]]:
+        """(start, width) of a phase inside its part: the last measured shares, else equal shares of the phases
+        (sectors); a mission-level pass whose phases were never measured: None (P9: its counter shown, the bar on
+        its expected duration)."""
         rec = self.known.get(key) or {}
         shares = rec.get("phases") if isinstance(rec, dict) else None
+        if not key.startswith("sector"):
+            if not isinstance(shares, dict) or name not in shares:
+                return None
+            names = list(shares)                       # (in the order they ran)
+            w = [max(float(shares[n]), 1e-3) for n in names]
+            tot, i = sum(w), names.index(name)
+            return sum(w[:i]) / tot, w[i] / tot
         names = list(SECTOR_PHASES) if key.startswith("sector") else [name]
         if name not in names:
             names.append(name)
@@ -236,7 +257,11 @@ class Tracker:
                     name, j, n = f[3], int(f[4]), max(int(f[5]), 1)
                     if name != p.phase:
                         p.phases.setdefault(name, t)
-                    a, w = self._phase_share(key, name)
+                    share = self._phase_share(key, name)
+                    if share is None:                  # (the counter shown, the bar on the expected duration)
+                        p.phase, p.j, p.n = name, j, n
+                        continue
+                    a, w = share
                     new = a + w * min(j / n, 1.0)
                     if new > p.frac and t > p.t_sub:
                         p.rate = (new - p.frac) / (t - p.t_sub)
@@ -260,7 +285,7 @@ class Tracker:
                 continue
             live = min(p.frac + p.rate * max(now - p.t_sub, 0.0), max(p.cap, p.frac))
             if p.rate == 0.0:                       # no sub-step measured yet: its expected duration, to the cap
-                live = min(max(now - p.t0, 0.0) / e, max(p.cap, 0.95 if not p.phase else p.cap))
+                live = min(max(now - p.t0, 0.0) / e, max(p.cap, 0.95 if p.cap == 0.0 else p.cap))
             done += e * live
             running.append(p)
         self.bar = max(self.bar, min(done / tot, 1.0))
@@ -294,6 +319,7 @@ class Tracker:
         if mission_key:
             self.known[mission_key] = {"stages": [k for k in self.order if k.startswith("stage|")
                                                 and self.parts[k].t_end is not None]}
+            self.known[LAST_KEY] = self.known[mission_key]     # (P9: a mission never computed expects these)
         tmp = f"{self.durations_path}.{os.getpid()}.tmp"
         try:
             with open(tmp, "w", encoding="utf-8") as fh:
@@ -304,9 +330,10 @@ class Tracker:
 
 
 def stages(mission_key: str, durations_path: Optional[str] = None) -> List[Tuple[str, str]]:
-    """(key, label) of the mission-level passes of the last calculation of that mission."""
+    """(key, label) of the mission-level passes of the last calculation of that mission; a mission never computed:
+    those of the last calculation of any mission (P9)."""
     d = load_durations(durations_path)
-    rec = d.get(mission_key) or {}
+    rec = d.get(mission_key) or d.get(LAST_KEY) or {}
     return [(k, (d.get(k) or {}).get("label", k.split("|", 1)[-1])) for k in rec.get("stages", [])]
 
 

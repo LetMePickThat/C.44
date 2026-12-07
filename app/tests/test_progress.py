@@ -233,3 +233,37 @@ def test_resume_after_an_interruption(tmp_path):
             ckp.start = real
         hits.append(seen["ck"].hits)
     assert hits[0] == hits[1], hits
+
+
+def test_progress_counters_inside_the_passes(tmp_path):
+    """P9 (user, 7 December 2026): inside a mission-level pass, the counters shown ("assembly 2 - Ku budget 3/8");
+    phases never measured: the bar on the pass's expected duration; measured: on their shares; a mission never
+    computed expects the passes of the last calculation, the saturation table only when asked."""
+    fp, dp = str(tmp_path / "m.progress.txt"), str(tmp_path / "durations.json")
+    s = "stage|Reallocation"
+    t0 = 1000.0
+    with open(fp, "w", encoding="utf-8") as fh:
+        _line(fh, t0, "begin", s, "Reallocation")
+        _line(fh, t0 + 10, "phase", s, "assembly 1 - Ku budget", 3, 8)
+    tr = pg.Tracker(fp, {}, dp)
+    tr.known[s] = {"label": "Reallocation", "total_s": 100.0}
+    tr.est[s] = 100.0
+    st = tr.state(now=t0 + 20)
+    assert "Reallocation - assembly 1 - Ku budget 3/8" in st["label"]
+    assert st["fraction"] == pytest.approx(0.20, abs=0.01)            # (20 s of the 100 expected)
+    with open(fp, "a", encoding="utf-8") as fh:
+        _line(fh, t0 + 30, "phase", s, "assembly 1 - other budgets", 0, 1)
+        _line(fh, t0 + 40, "phase", s, "assembly 2 - Ku budget", 8, 8)
+        _line(fh, t0 + 50, "end", s)
+    tr.state(now=t0 + 50)
+    tr.finish(mission_key="mission|A")
+    rec = pg.load_durations(dp)[s]
+    assert list(rec["phases"]) == ["assembly 1 - Ku budget", "assembly 1 - other budgets", "assembly 2 - Ku budget"]
+    fp2 = str(tmp_path / "m2.progress.txt")                            # the next calculation: the measured shares
+    with open(fp2, "w", encoding="utf-8") as fh:
+        _line(fh, t0, "begin", s, "Reallocation")
+        _line(fh, t0 + 1, "phase", s, "assembly 2 - Ku budget", 4, 8)
+    tr2 = pg.Tracker(fp2, {}, dp)
+    f2 = tr2.state(now=t0 + 1)["fraction"]
+    assert f2 == pytest.approx((20 + 10 + 0.5 * 10) / 40, abs=0.02)   # (shares 20, 10, 10 s: half of the third)
+    assert pg.stages("mission|never", dp) == pg.stages("mission|A", dp) == [(s, "Reallocation")]

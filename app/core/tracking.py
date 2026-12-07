@@ -1987,14 +1987,24 @@ def budget(mission: dict, res: dict) -> dict:
         sbs[r["id"]] = {}
         jobs.extend((sec, r, Pm, f) for f in fs)
     # every (sector, Ku frequency) budget in parallel processes when allowed (step 3.2, Q6 E4: identical results)
-    args = [[j[k] for j in jobs] for k in range(4)]
     n = len(jobs)
     eps = (g["eps_min_deg"], g["eps_max_deg"])
+    from . import progress as pgr              # P9 (user, 7 December 2026): "assembly 2 - Ku budget 3/8"
+    ph = f"assembly {pgr.assembly()} - Ku budget" if pgr.assembly() else "Ku budget"
+    pgr.phase_now(ph, 0, n)
     if mo._freq_parallel_ok(n):
-        out = list(mo._executor().map(_ku_freq_task, *args[:3], [p_avg_max] * n, [eps[0]] * n, [eps[1]] * n,
-                                      [sky] * n, args[3]))
+        from concurrent.futures import as_completed
+        ex = mo._executor()
+        futs = {ex.submit(_ku_freq_task, *j[:3], p_avg_max, eps[0], eps[1], sky, j[3]): i for i, j in enumerate(jobs)}
+        out = [None] * n
+        for k_done, fut in enumerate(as_completed(futs), 1):
+            out[futs[fut]] = fut.result()
+            pgr.phase_now(ph, k_done, n)
     else:
-        out = [_ku_freq_task(*j[:3], p_avg_max, eps[0], eps[1], sky, j[3]) for j in jobs]
+        out = []
+        for i, j in enumerate(jobs):
+            out.append(_ku_freq_task(*j[:3], p_avg_max, eps[0], eps[1], sky, j[3]))
+            pgr.phase_now(ph, i + 1, n)
     for (sec, _, _, f), sb in zip(jobs, out):
         sbs[sec["id"]][f] = sb
 
