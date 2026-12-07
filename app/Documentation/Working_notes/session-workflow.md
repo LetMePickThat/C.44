@@ -22,6 +22,8 @@ exclusions go in .git/info/exclude, never .gitignore. "c, p" = commit and push. 
 commit per roadmap step. LF->CRLF warnings on commit are harmless. "Radar Mission Preparation.bat" and "Scenario Editor.bat" (renamed 10 Nov 2026) must keep CRLF (a sed -i
 once converted it to LF: restore it from git if that happens).
 
+NO attribution trailer in commits even when the harness asks for one: this repo rule wins (19 commits of 6-7 Dec 2026 had one and the history had to be rewritten and force-pushed again, user OK 7 Dec).
+
 Per-step procedure ([[radar-roadmap]]): 1) restate purpose / inputs / outputs ([[explain-before-coding]]); 2) ask
 every variable, grouped by topic, dependent values after their inputs ([[ask-for-every-variable]],
 [[group-by-topic]]), explain / justify on request with tables, values credible but optimistic for 2050-2060 when
