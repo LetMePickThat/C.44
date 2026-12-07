@@ -4,6 +4,8 @@ State: framing of 6 December 2026 (the user's decisions below); each sub-step is
 coded, then coded in small tasks, each ended by a commit and a push, with this file's tracker (section 5) kept up to
 date so that a new session resumes at the first task not done.
 
+**7 December 2026 (the user): the sub-steps 6.4-2 to 6.4-6 are absorbed into RMPv2** (`RMPv2_specification.md`): one engine, designed for real time, with a played mode (RMPv2) and a headless mode (the radar journal of this file); Q1, Q3 and Q6 revised there (section 2.1); 6.4-1 below stays the base.
+
 ## 1. Purpose, inputs, outputs
 
 **Purpose**: the radar executes, in time, the plan of the mission preparation (Pmiss) against the reality of a

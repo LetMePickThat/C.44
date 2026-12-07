@@ -1,0 +1,107 @@
+# RMPv2, real-time test of a radar configuration: specification for the implementer
+
+State: framing of 7 December 2026 (the user's decisions below). Each step R1 to R6 is framed with the user before it
+is coded (every variable asked), then coded in small tasks, each ended by a commit and a push, with the tracker
+(section 6) kept up to date so that a new session resumes at the first task not done.
+
+## 1. Purpose
+
+In the game, the player configures the ship for a mission that will be played in the campaign:
+
+1. **Scenario editor**: the player builds the reference scenario from the briefing.
+2. **RMPv2, scenario loaded**: the player builds the radar configuration (the mission preparation, Pmiss). This is
+   the **preparation stage**: everything heavy is computed here, without a duration limit (one or two hours are
+   acceptable), the whole PC (CPU and GPU) being dedicated to it (the game engine, UE5, is not loaded then).
+3. **Test**: the player plays the scenario in **real time, accelerated up to x100 if possible**, and sees how the
+   configuration holds: the moments of detection, the automatic radar characterisation then the behavioural
+   characterisation (CMS), the consumption of the resources, etc.
+4. **Two views** during the test: **Truth shown** (the real situation) or **Truth hidden**, a pure radar view: what
+   the ship's CMS *understands* of Truth.
+
+Why a new tool: the exact calculation is the best plan found at **one instant** (about 28 min on KKV test, several
+minutes for the N3 cases), and the fast estimate still costs minutes per instant near a body (clutter); neither can
+follow time. A real radar does not optimise in real time either: it executes prepared plans with a fast resource
+manager. RMPv2 does the same: a heavy **preparation** stage, then a light **play** stage.
+
+## 2. Decisions (the user, 7 December 2026)
+
+| Point | Decision |
+|---|---|
+| T1 tool | **RMPv2**, a new tool in the V6 repository with a **shared core**: `core/`, `sim/` and `loop/` are reused, not copied |
+| T2 reference | **RMP is kept untouched** as the reference (git tag `avant-RMPv2-2026-12-07`); a real-time need that rewrites a part of the core is added **beside** the present code, never replacing RMP's exact path; the frozen snapshots and the N3 guard RMP |
+| T3 speed | real time wished, acceleration **up to x100** if possible |
+| T4 pace not held | the play **slows down and shows it** (the fidelity is kept, never lowered to hold the pace) |
+| T5 preparation | no duration limit (one or two hours acceptable); the whole PC, GPU included, is available during the Pmiss |
+| T6 fidelity | the play stage within **+/-10 %** of the exact calculation (resources per face), checked on witness instants; the exact calculation stays the arbiter |
+| T7 test outputs | live views (Truth / CMS), resources, and a **log** of the session |
+| T8 one engine | the steps 6.4-2 to 6.4-6 of `Radar_in_the_loop_specification.md` are **absorbed** into RMPv2: one engine, designed for real time from the start, with two modes: **played** (RMPv2, x1 to x100) and **headless at full speed** (`sim.radar_run`, writing the radar journal; tests, validation). 6.4-1 (interface, rebuilt plan, oracle, journals) is the base and stays as coded |
+
+### 2.1 Changes to the decisions of 6.4 (6 December 2026)
+
+| 6.4 point | Was | Becomes |
+|---|---|---|
+| Q1 mode | deferred run, a live mode later | live play in RMPv2 **and** the headless mode writing the journal (A1) |
+| Q3 plan | the Pmiss plan at `t_nav_s` held fixed for the whole run | kept **for R1**; the choice of the prepared plan by instant comes with R2 and R4 (A2) |
+| Q6 run time | no target for the exact mode, a real-time light mode later | real time is the target (T3, T4) |
+
+Unchanged: Q2 (look by look, fast tables), Q4 (search, then Ku confirmation, then tracking), Q5 (friendly objects
+detected like the others), I1 to I7, O1 to O4 (the radar never reads Truth; no identity given to the radar).
+
+## 3. Architecture
+
+| Stage | When | Role | Duration tolerated |
+|---|---|---|---|
+| **Preparation** (R4) | when the player builds or changes the configuration | heavy calculation: the plans (exact calculation) at the instants of the scenario, the waveform library per volume, frequency and angle, the SNR tables, the clutter maps along the trajectory; a preparation pack kept next to the mission | 1 to 2 h |
+| **Play** (R1-R3, R5) | during the test | online resource manager with the existing rules (priorities P0-P4, shedding P5 then P4, just need), each look read in the tables, the oracle answers, online confirmation, tracking, radar characterisation and CMS | microseconds per look |
+
+Order of magnitude: up to a few thousand looks per second of scenario; at x100, 1e5 to 1e6 looks per second, that is
+about **1 us per look**: compiled code (numba on the CPU first, the GPU only if x100 is not held).
+
+Relation with `Migration to a fast software architecture (real-time exact calculation).md` (12 November 2026, phase 0
+done): that study aims at the exact calculation itself in real time (x1e4). RMPv2 does not need it for the play (the
+plans are prepared); its phases 1 to 3 would shorten the preparation stage (R4) and remain an option.
+
+## 4. Steps
+
+| Step | Content |
+|---|---|
+| R0 | reference tag of RMP, this specification, roadmap and decision journal |
+| R1 | **look engine** (ex 6.4-2 and 6.4-3, real time): the online sequence of looks per face, the outcome of each look (SNR by tables, Truth RCS fluctuation, detection draw, false alarms), compiled, both modes |
+| R2 | **online resource manager**: priorities, shedding, just need, the prepared plan chosen by instant, replanning triggers |
+| R3 | **confirmation, tracking, characterisation** (ex 6.4-4 and 6.4-5): Ku confirmation, track initiation, updates, losses, multiple tracks, radar characterisation (from measurements only), then the CMS (behavioural characterisation) |
+| R4 | **preparation stage**: plans and tables along the scenario (GPU if useful), the preparation pack, its signature |
+| R5 | **RMPv2 playable**: clock x1 to x100, slow-down shown, Truth / CMS views, live resources (ex 6.4-6 display) |
+| R6 | **log** of the session, then **validation** against the exact calculation (+/-10 % on witness instants) |
+
+## 5. R1, look engine: decisions (the user, 7 December 2026, all as recommended)
+
+| # | Point | Decision |
+|---|---|---|
+| A1 | modes | live play (RMPv2) and headless at full speed (radar journal), the same engine |
+| A2 | plan | the plan at `t_nav_s` held fixed for R1 only |
+| B1 | sequence of looks | an **online scheduler** with the present rules (greedy, priority then deadline, no preemption, recharge pauses: `core/scheduler.py` step 4.3 b), reacting to confirmations and tracks |
+| B2 | search order | the real dwells of the scan order (step 4.3 bis), as in the Timeline |
+| B3 | common slots | the common S / Ku slots per band (faces deaf in them) modelled look by look |
+| C1 | SNR | by tables (exact R^4 scaling, off-axis gain, scan losses, Truth RCS); error tolerated against the full model **+/-0.5 dB** |
+| C2 | RCS fluctuation law | **log-normal**, spread of the table cell (sdV / sdH) |
+| C3 | correlation | **one draw per look** (scan to scan) in V1 |
+| C4 | detection | the decision of the Monte-Carlo of 5.4 (exact Pd from SNR, Pfa, integration), drawn |
+| C5 | false alarms | **Poisson draw per look** (Pfa x cells), range, Doppler and angle drawn in the cell |
+| C6 | masking / dense scene | the structure masking (O3) as a loss on the SNR; the dense scene (polluted CFAR) deferred |
+| C7 | random | reproducible session: one **seed** per session, changeable |
+| D1 | reference scene | **KKV test** for the x1 and x100 measures |
+| D2 | implementation | **numba on the CPU** first, the GPU only if x100 is not held |
+| D3 | play clock | step of **50 ms** of real time (display refresh; the looks keep their exact instants) |
+
+Values to put in `radar_system.toml` when R1 is coded (value, unit, status, source, date): C1 0.5 dB, C7 the default
+seed, D3 0.05 s.
+
+## 6. Tracker
+
+| Task | Content | Files | State |
+|---|---|---|---|
+| R0 a | framing of RMPv2 (T1-T8), R1 decisions (A1-D3), this specification | this file | **done** 7 Dec 2026 |
+| R0 b | roadmap, 6.4 specification (6.4-2 to 6.4-6 absorbed), decision journal | `Roadmap.md`, `Radar_in_the_loop_specification.md`, `Decision_journal.md` | **done** 7 Dec 2026 |
+| R0 c | reference tag of RMP `avant-RMPv2-2026-12-07`, pushed | git | **done** 7 Dec 2026 |
+| R1 | to cut into tasks at the start of R1 (structure of the engine, scheduler online, SNR tables, fluctuation, detection, false alarms, compilation, headless mode, measure on KKV test) | | to do |
+| R2-R6 | framed each in turn with the user | | to do |
