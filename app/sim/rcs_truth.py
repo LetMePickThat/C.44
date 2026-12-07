@@ -72,10 +72,16 @@ class Table:
         self.step = float(z["step_deg"])
         self.tool_version = str(z["tool_version"])
         self.bands = {}
+        self.spreads = {}
         for b in ("S", "Ku"):
             if f"PV_{b}" in z.files:
                 self.bands[b] = (z[f"f_{b}_hz"].astype(float), z[f"PV_{b}"], z[f"PH_{b}"], z[f"C_{b}"])
+                # RMPv2 R1 d (C2): the spread of the calculator's points in each cell (dB), none in an older file
+                zero = np.zeros_like(z[f"PV_{b}"])
+                self.spreads[b] = (z[f"sdV_{b}"] if f"sdV_{b}" in z.files else zero,
+                                   z[f"sdH_{b}"] if f"sdH_{b}" in z.files else zero)
         self._at: Dict[Tuple[str, float], Tuple[np.ndarray, ...]] = {}
+        self._sd_at: Dict[Tuple[str, float], Tuple[np.ndarray, ...]] = {}
 
     def at_frequency(self, band: str, f_ghz: float) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
         """(PV, PH, C) (n_el, n_az) at f_ghz: linear in power between the table's frequencies (held beyond them)."""
@@ -109,6 +115,41 @@ class Table:
                     + we * ((1 - wa) * t[e0 + 1, a0] + wa * t[e0 + 1, a1]))
         cp, sp = np.cos(psi_rad), np.sin(psi_rad)
         return np.maximum(cp * cp * bil(pv) + sp * sp * bil(ph) + 2.0 * sp * cp * bil(c), 0.0)
+
+    def _interp_f(self, arrays, f_hz: np.ndarray, f_ghz: float) -> Tuple[np.ndarray, ...]:
+        x = float(f_ghz) * 1e9
+        k = int(np.clip(np.searchsorted(f_hz, x) - 1, 0, len(f_hz) - 2)) if len(f_hz) > 1 else 0
+        w = float(np.clip((x - f_hz[k]) / (f_hz[k + 1] - f_hz[k]), 0.0, 1.0)) if len(f_hz) > 1 else 0.0
+        k1 = min(k + 1, len(f_hz) - 1)
+        return tuple(((1.0 - w) * a[..., k].astype(float) + w * a[..., k1].astype(float)) for a in arrays)
+
+    def spread_db(self, band: str, f_ghz: float, el_deg: np.ndarray, az_deg: np.ndarray,
+                  psi_rad: np.ndarray) -> np.ndarray:
+        """Standard deviation (dB) of the RCS inside the cell seen at (el, az), transmission at psi (RMPv2 R1 d, C2):
+        the cell spreads sdV / sdH (linear between the frequencies, bilinear over el / az) weighed by the power each
+        polarisation brings, cos^2 psi PV and sin^2 psi PH."""
+        key = (band, round(float(f_ghz), 9))
+        sd = self._sd_at.get(key)
+        if sd is None:
+            sd = self._interp_f(self.spreads[band], self.bands[band][0], f_ghz)
+            self._sd_at[key] = sd
+        pv, ph, _c = self.at_frequency(band, f_ghz)
+        ne, na = pv.shape
+        fe = np.clip((np.asarray(el_deg, float) - self.el[0]) / self.step, 0.0, ne - 1.0)
+        e0 = np.minimum(np.floor(fe).astype(int), ne - 2)
+        we = fe - e0
+        fa = np.mod(np.asarray(az_deg, float) - self.az[0], 360.0) / self.step
+        a0 = np.floor(fa).astype(int) % na
+        wa = fa - np.floor(fa)
+        a1 = (a0 + 1) % na
+
+        def bil(t):
+            return ((1 - we) * ((1 - wa) * t[e0, a0] + wa * t[e0, a1])
+                    + we * ((1 - wa) * t[e0 + 1, a0] + wa * t[e0 + 1, a1]))
+        cp2, sp2 = np.cos(psi_rad) ** 2, np.sin(psi_rad) ** 2
+        wv, wh = cp2 * np.maximum(bil(pv), 0.0), sp2 * np.maximum(bil(ph), 0.0)
+        tot = wv + wh
+        return np.where(tot > 0.0, (wv * bil(sd[0]) + wh * bil(sd[1])) / np.where(tot > 0.0, tot, 1.0), 0.0)
 
     def dbsm(self, band: str, f_ghz: float, el_deg, az_deg, psi_rad) -> np.ndarray:
         return 10.0 * np.log10(np.maximum(self.sigma_m2(band, f_ghz, el_deg, az_deg, psi_rad), 1e-30))

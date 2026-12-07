@@ -355,3 +355,59 @@ def test_online_scheduler_on_a_plan(small_plan):
         d = np.array(lk.dir_ship)
         n = np.array(mo.face_frame(mo.FACE_PHI[lk.face])[0])
         assert d @ n > 0.0 and lk.freq_ghz == f and lk.waveform
+
+
+def test_oracle_draws_the_rcs_per_look():
+    """RMPv2 R1 d (C2, C3, C7, E3, E4): with a session seed the oracle draws the RCS of each echo per look: a body
+    with a calculator table (KKV -> FR) log-normal with the cell's spread, its mean power kept; a class body (SHIP,
+    SW1/2) a Gamma power of shape 1, mean 1; the same seed gives the same draws; no seed: the mean (6.4-1)."""
+    import math
+    from core import optimizer as opt
+    from loop.interface import Look
+    from sim import geometry as geo
+    from sim import oracle as so
+    from sim import propagate as prop
+    from sim import rcs_truth as rt
+    from test_sim import _orbit_sc
+    rel = {"type": "relative", "phi_deg": 0.0, "eps_deg": 0.0, "v_close_mps": 100.0}
+    objs = [{"id": "A", "class": "KKV", "state": dict(rel, range_km=50.0),
+             "attitude": [{"t_s": 0.0, "attitude": {"type": "target", "id": "ship", "roll_deg": 20.0}}]},
+            {"id": "S", "class": "SHIP", "state": dict(rel, range_km=80.0, phi_deg=120.0, eps_deg=10.0)}]
+    sc = _orbit_sc(4.0, objs, step=0.1)
+    tr = prop.propagate(sc)
+    g = geo.geometry(sc, tr)
+    t = 2.0
+    m = tr.attitude("ship", t)
+    r, _v = geo.states_at(tr, t)
+    ra = r[0] + m @ geo.ARRAY_KM
+
+    def look(oid):
+        d = (r[tr.row(oid)] - ra) @ m
+        d /= np.linalg.norm(d)
+        f, _w, _u, _v2 = opt.face_of(np.array([d[0]]), np.array([d[1]]), np.array([d[2]]))
+        return Look(look_id=0, t_s=t, face=int(f[0]), band="S", dir_ship=tuple(float(x) for x in d),
+                    freq_ghz=geo.F_S_GHZ, pol="V", waveform="W", hpbw_deg=1.0)
+    mean = {oid: so.Oracle(sc, tr, g).look(look(oid))[0].rcs_dbsm for oid in ("A", "S")}
+    orc = so.Oracle(sc, tr, g, seed=11)
+    n = 6000
+    draws = {oid: np.array([orc.look(look(oid))[0].rcs_dbsm for _ in range(n)]) for oid in ("A", "S")}
+    again = so.Oracle(sc, tr, g, seed=11)
+    assert [again.look(look("A"))[0].rcs_dbsm for _ in range(5)] == list(draws["A"][:5])
+    # table body: the spread of the cell, the mean power
+    j = orc.ids.index("A")
+    assert orc.files[j]
+    mb = orc._body_matrix(j, t, orc._record(t))
+    lk = look("A")
+    to_radar = -(r[tr.row("A")] - ra) / np.linalg.norm(r[tr.row("A")] - ra)
+    e_tx = m @ so._FACES[lk.face][2]
+    e = e_tx - (e_tx @ to_radar) * to_radar
+    e /= np.linalg.norm(e)
+    el, az, psi = rt.aspect(mb[None], to_radar[None], e[None])
+    sd = float(rt.table(orc.files[j]).spread_db("S", geo.F_S_GHZ, el, az, psi)[0])
+    assert sd > 0.0
+    assert float(np.std(draws["A"])) == pytest.approx(sd, rel=0.05)
+    p_mean = 10.0 * math.log10(float(np.mean(10.0 ** (draws["A"] / 10.0))))
+    assert p_mean == pytest.approx(mean["A"], abs=3.0 * sd / math.sqrt(n) * 3.0 + 0.05)
+    # class body: exponential power (SW1/2), mean 1
+    x = 10.0 ** ((draws["S"] - mean["S"]) / 10.0)
+    assert float(np.mean(x)) == pytest.approx(1.0, abs=0.05) and float(np.var(x)) == pytest.approx(1.0, abs=0.12)

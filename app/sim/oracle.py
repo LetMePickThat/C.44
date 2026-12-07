@@ -26,7 +26,7 @@ from __future__ import annotations
 
 import math
 from functools import lru_cache
-from typing import List, Tuple
+from typing import List, Optional, Tuple
 
 import numpy as np
 
@@ -43,6 +43,17 @@ CONE_HPBW = float(P.get("sim.oracle.beam_cone_hpbw"))
 _FACES = [tuple(np.array(v, float) for v in opt.face_frame(p)) for p in opt.FACE_PHI]      # (n, e_u, e_v) per face
 
 
+LN10_10 = math.log(10.0) / 10.0
+
+
+@lru_cache(maxsize=256)
+def _class_shape(cls: str, overrides_json: str, f_ghz: float) -> float:
+    """Gamma shape of a class's power from one look to the next (its Swerling case: SW1/2 1, SW3/4 2, SW0 steady)."""
+    import json
+    tgt = rm.target_for_sector({"id": "oracle", "target_type": cls, **json.loads(overrides_json)})
+    return float(rm.FLUCTUATIONS[tgt.fluctuation(float(f_ghz))])
+
+
 @lru_cache(maxsize=256)
 def _class_table(cls: str, overrides_json: str, f_ghz: float) -> np.ndarray:
     """A class's aspect table (181 values, dBsm, 0..180 deg off the nose) at f_ghz."""
@@ -55,9 +66,13 @@ class Oracle:
     """The answers of one run's world to the looks: look(lk) -> [Echo]; scoring: rows (look_id, echo index, body id)
     of the echoes given (Truth side, for 6.6)."""
 
-    def __init__(self, sc: dict, truth: Truth, g: "geo.Geometry"):
+    def __init__(self, sc: dict, truth: Truth, g: "geo.Geometry", seed: Optional[int] = None):
+        """seed (RMPv2 R1 d, C2 C3 C7 E3 E4): the RCS of every echo is drawn per look (log-normal with the spread of
+        the calculator's cell, mean power kept; a body without a file: a Gamma power of its class's Swerling shape,
+        mean 1), with this session seed; None: the mean RCS (no draw, as step 6.4-1)."""
         import json
         self.sc, self.truth, self.g = sc, truth, g
+        self.rng = np.random.default_rng([int(seed), 6401]) if seed is not None else None
         specs = geo._specs(sc, truth)
         self.rows = list(range(1, len(truth.ids)))                 # geometry column j = truth row j + 1
         self.ids = [truth.ids[i] for i in self.rows]
@@ -128,7 +143,18 @@ class Oracle:
         e /= np.linalg.norm(e)
         if self.files[j]:
             el, az, psi = rt.aspect(mb[None], to_radar[None], e[None])
-            return float(rt.table(self.files[j]).dbsm(lk.band, float(lk.freq_ghz), el, az, psi)[0]) + float(self.offs[j])
+            tab = rt.table(self.files[j])
+            mean = float(tab.dbsm(lk.band, float(lk.freq_ghz), el, az, psi)[0]) + float(self.offs[j])
+            if self.rng is None:
+                return mean
+            s = float(tab.spread_db(lk.band, float(lk.freq_ghz), el, az, psi)[0]) * LN10_10
+            return mean + (s * float(self.rng.standard_normal()) - 0.5 * s * s) / LN10_10 if s > 0.0 else mean
         a = math.degrees(math.acos(max(-1.0, min(1.0, float(mb[:, 2] @ to_radar)))))
         tab = _class_table(self.cls[j], self.ov[j], round(float(lk.freq_ghz), 4))
-        return float(np.interp(a, np.arange(len(tab), dtype=float), tab)) + float(self.offs[j])
+        mean = float(np.interp(a, np.arange(len(tab), dtype=float), tab)) + float(self.offs[j])
+        if self.rng is None:
+            return mean
+        k = _class_shape(self.cls[j], self.ov[j], round(float(lk.freq_ghz), 4))
+        if not math.isfinite(k):
+            return mean
+        return mean + 10.0 * math.log10(max(float(self.rng.gamma(k, 1.0 / k)), 1e-30))
