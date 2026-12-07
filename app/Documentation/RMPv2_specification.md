@@ -124,3 +124,48 @@ Reused as they are: the task classes per face and band (`scheduler._classes`), t
 | R1 g | **speed** on KKV test (D1, main PC, 100 s of scenario, 163 271 looks, 520 detections; engine init 38 s, preparation): pure Python first x2.7 (226 us per look, 86 % in the oracle recomputing the ship's attitude and every state per look); then (1) the oracle's batch `look_many` (vectorised pre-filter over the looks of a step, the exact `look` for the candidates only, identical answers and draws), (2) the scheduler's pointing geometry and next release cached, the harmonic slot check by bisection (it was quadratic), (3) B3 alignment: an idle face brings its next dwell (due within its dwell step) into the common slot (S slots 163 738 -> 41 140; slot share 0.80 % against 0.48 % in the model of 4.3 and 0.6 % of S load per face: to examine in R6, about 0.035 dB here): **x52** (1.9 s per 100 s: scheduler 1.28 s, oracle 0.60 s, outcome 0.34 s). Left: numba (D2) on the scheduler and the outcome to reach x100 | `sim/oracle.py` (`look_many`, `PREFILTER_*`), `loop/interface.py` (`RadarInputs.oracle_many`, `INTERFACE_VERSION` 3), `loop/engine.py`, `loop/schedule.py` (`pull`, `align`), `sim/radar_run.py` (`--seed`, `--t-end`); tests `test_oracle_look_many_equals_one_at_a_time`, slots shared in `test_online_scheduler_on_a_plan` (`tests/test_loop.py` 14 passed) | **in progress** 7 Dec 2026: x52, numba next. Fidelity (user, 7 Dec): search transmit time +24 % against the plan on KKV test = (A) the scan order read the 5-deg report bins (+12 %): fixed in the shared core, V6.53.3 (scan_tx_by_bin, N3 and refreeze 7 Dec); (B) the real lattice has more pointings off axis than the plan's analytic count (+3.5 to +12.6 %): option B1 (the plan counts on the real lattice) chosen, its cost and verdict effect being measured |
 | R1 h | tests of R1 (run with the user's OK), values in `radar_system.toml` (C1 0.5 dB, C7 seed, D3 0.05 s), working notes, decision journal | | to do |
 | R2-R6 | framed each in turn with the user | | to do |
+
+## 7. Open work handed over: option B1, the plan counts the search positions on the real lattice
+
+Decided by the user, 7 December 2026 (Decision_journal.md, "Phase 6, 7 December 2026 (late)"); to be coded from the
+OTHER machine (user, 8 December 2026). Everything needed is in the repository; nothing lives only on the main PC.
+
+**Why.** The engine replays the real scan lattice (core/scanorder.py, step 4.3 bis); the exact calculation counts the
+search positions analytically (core/optimizer.positions_table: w dOmega / hexagonal cell per face and 1-deg scan bin).
+The real lattice has more pointings, mostly at the edges and off axis where the pulses are longest: KKV test S01 817
+pointings per face against 799 positions, +10.2 % search transmit time; scan_tx_vs_plan.py: x1.035 to x1.126 on two
+small missions. The plan (time, energy, margins, verdict) is optimistic by that much and the engine and the plan
+disagree beyond the user's +/-10 % (T6). Cause A (5-deg scan bins, +12 %) is already fixed (V6.53.3, ad5ddd6).
+
+**Measurement before coding** (tools/rmpv2_fidelity/b1_lattice_count.py, positions_table replaced in memory, 9 test
+missions x 2): run time of the exact calculation +15 % (mission_example), +7 % (mission_example.csv), +6 %
+(mission_veille500) on the first three; the full table (positions / time / energy per sector, verdict state changes)
+is in tools/rmpv2_fidelity/b1_result.txt and section 7.1 once the run ends.
+
+**Where to code.**
+- core/optimizer.positions_table (about line 425): per face k, the lattice points of so.lattice(sel & owner == k,
+  *so.face_uv(sph, k), d, shift) for every shift in range(so.N_SHIFTS), d = spacing x HPBW_TX x lambda / D_env (the
+  same d as scanorder.sector_scan), theta = asin(|(u, v)|), histogram per THETA_BIN_DEG, mean over the shifts. Keep
+  the unscanned fraction as now (solid angle). scanorder imports optimizer: import scanorder lazily inside the
+  function (or move lattice / face_uv into a small module both import).
+- keep (sky blinding, fractional per raster cell): the lattice keeps a cell when keep > 0.5 (as the scan order
+  does); the analytic count weighs by keep. Use the scan order's rule so that plan and engine agree.
+- Surface classes (optimizer.py about line 1335, positions_table on m & (raster_cls == k)): do NOT build one lattice
+  per class (edges counted twice; the measurement did, so its figures are slightly high near a body). Build the
+  lattice once on the whole mask and give each point the class of the raster cell it falls in.
+- Speed: so.lattice is a Python loop over rows; positions_table is called per frequency centre. Cache per (mask
+  hash, f, spacing, keep hash) or vectorise the lattice if the measured cost is too high.
+
+**After coding.**
+1. MODEL_VERSION 6.53.3 -> 6.53.4 (header change log: tool only, RF model unchanged, positions counted on the real
+   lattice); tests/testbench.REFERENCE_VERSION -> "V6.53.4" and python tests/freeze_reference.py (reference cases).
+2. Check: tools/rmpv2_fidelity/scan_tx_vs_plan.py must give x1.00 (+/- 1 %) on every face; then, after the KKV test
+   exact calculation is redone in RMP, engine_vs_plan_loads.py: search ratio about 1.0 (was 1.254).
+3. A test in tests/test_physics.py: positions_table equals the scan order's pointings per 1-deg bin (mean of the
+   shifts) on a small sector.
+4. Ask the user before the N3 (rule), then refreeze with a tests/snapshots/JOURNAL.md entry (waveforms and verdict
+   states that moved), Decision_journal entry, tracker row R1 g.
+
+**Also pending, not B1.** The KKV test exact calculation kept in its work file predates V6.53.3: redo it in RMP
+(about 45 min) before any RMPv2 run on it. numba on the scheduler / outcome for x100 (engine at x52): the user
+chooses now or after R3.

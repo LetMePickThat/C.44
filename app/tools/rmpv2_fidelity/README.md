@@ -1,0 +1,16 @@
+# RMPv2 fidelity and speed measurements (7-8 December 2026)
+
+Measurement scripts of RMPv2 step R1 g (Documentation/RMPv2_specification.md, Decision_journal.md "Phase 6,
+7 December 2026 (late)"). Run from app/ (python tools/rmpv2_fidelity/<script> ...). Test values only.
+
+| Script | What it measures | Needs |
+|---|---|---|
+| `engine_vs_plan_loads.py` | transmit time share per face, band and class: online scheduler (engine) against the plan's rho (`core.scheduler._classes`); the +24 % search gap was found with it | KKV test with its plan cache (exact calc at t_nav) |
+| `scan_vs_plan_split.py` | splits the search gap into cause A (5-deg scan bins) and cause B (lattice pointings vs analytic positions), pointings per 5-deg theta group | idem |
+| `scan_tx_vs_plan.py` | scan frame transmit time / revisit against the plan's time_fraction on two small missions (fix A check: ~x1.04-1.13 left = cause B) | none |
+| `b1_lattice_count.py` | option B1: optimizer.positions_table replaced IN MEMORY by the real lattice count, 9 test missions x (analytic, lattice): run time, positions / time / energy per sector, verdict state changes; writes b1_result.txt next to itself | none; `python tools/rmpv2_fidelity/b1_lattice_count.py . 6` (6 workers, about 1 h, ~1 GB per process; never beside an N3: memory) |
+| `engine_speed_split.py` | engine speed over 100 s of KKV test: scheduler / oracle / outcome times, S slot share against the model | KKV plan cache |
+| `engine_profile.py` | cProfile of the engine: `python tools/rmpv2_fidelity/engine_profile.py . "scenarios/KKV test.json" 20` | KKV plan cache |
+
+Note (8 Dec 2026): the KKV test exact calculation kept in the work file predates V6.53.3 (fix A): redo it in RMP
+before the scripts that need the plan cache (the rebuild is refused otherwise).
