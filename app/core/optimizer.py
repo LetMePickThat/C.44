@@ -1978,6 +1978,12 @@ def optimise_sector(sec: dict, sph: Sphere, m: np.ndarray, p_avg_max_w: float, s
     out["_alternatives"] = getattr(plan, "alternatives", [])        # step 5.2
     out["flight_table"] = getattr(plan, "flight_table", None)       # step 5.2 (P5): plans kept for the flight
     out["_choice"] = [int(c) for c in plan.choice]                   # step 5.2 (P4): ranges at the real revisit
+    # RMPv2 R1 (user, 7 December 2026): the transmit time of a position and the positions per dwell in every 1-deg
+    # scan bin, with the bin's own shortened pulse, as the plan's time fraction counts them (the scan order of step
+    # 4.3 bis read the 5-deg report bins, whose pulse is sized at the bin's widest angle: +12 % on KKV test)
+    out["scan_tx_by_bin"] = [[float(cands[c].n * cands[c].tau_s * float(plan.s_bin[i]) / rm.cells_per_dwell(cands[c])),
+                              float(rm.cells_per_dwell(cands[c]))] if c >= 0 else None
+                             for i, c in enumerate(plan.choice)]
     out["_plan"] = {"freq_ghz": f, "beam_spacing_hpbw": sp,          # step 5.3 (P3): the redundancy test, plan kept
                     "wf": [cands[c] if c >= 0 else None for c in plan.choice],
                     "pfa": [pfas[c] if c >= 0 else None for c in plan.choice],

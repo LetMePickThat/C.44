@@ -4,7 +4,7 @@ This document is **generated** by `tools/gen_reference_cases.py`; do not edit it
 
 - Model version: **V6.53.2**; stamp of the values `e6570f738cff9650`; archived on 2026-12-05 at commit `e8048c1`
 - Generated on 2026-12-07
-- Tests: 367; cited by the design reference: 272; not cited: 95
+- Tests: 375; cited by the design reference: 272; not cited: 103
 
 ## A. Verification matrix
 
@@ -414,6 +414,14 @@ The scenario simulator (`test_sim.py`): it builds the flight and the truth, outs
 | `test_oracle_echoes` | test_loop.py | 6.4-1 d (I3, I5, O1, O3): a look commanded at a body gives its echo (range, range rate, zero offsets, RCS at the look's frequency and polarisation = the run's geometry at a record, for a table body (KKV, FR) and a class body (SHIP)); 2 ... |
 | `test_journals_and_driver` | test_loop.py | 6.4-1 e (I1, I7): the radar journal and the scoring file read back what was written (versions checked); the driver reads the work file as the preparation does, refuses without a kept calculation at t_nav_s, else hands the radar its inputs ... |
 | `test_plan_identity_without_diagnostics` | test_loop.py | I6 b (user, 6 December 2026): the rebuilt plan skips the operator's diagnostics; the identity check leaves out the saturation table, the redundancies, their verdict summary, the redundancy advice (the others renumbered) and the saturation ... |
+| `test_look_tables_snr_within_tolerance` | test_loop.py | RMPv2 R1 b (decision C1, the user, 7 December 2026): the SNR read in the look tables (loop/tables.py) at any scan angle of a bin and any range stays within tool.loop.snr_table_tol_db of the full model (montecarlo.bin_model solved at that ... |
+| `test_online_scheduler_equals_the_offline_rule` | test_loop.py | RMPv2 R1 c (B1): with a single face the online scheduler starts every task when the offline rule of step 4.3 does (montecarlo._greedy: priority then deadline, no preemption, recharge pauses), advanced in several steps. |
+| `test_online_scheduler_common_slots_and_harmonic` | test_loop.py | RMPv2 R1 c (B3): the faces transmit a band in common slots (never overlapping, every task inside one, a slot as long as its longest task); a Ku task of a harmonic face never overlaps an S slot. |
+| `test_online_scheduler_on_a_plan` | test_loop.py | RMPv2 R1 c: on a computed plan the online scheduler gives search looks (unit ship directions on their face, the plan's frequency and waveforms) and calibrations, increasing look ids, reproducible with the seed. |
+| `test_oracle_draws_the_rcs_per_look` | test_loop.py | RMPv2 R1 d (C2, C3, C7, E3, E4): with a session seed the oracle draws the RCS of each echo per look: a body with a calculator table (KKV -> FR) log-normal with the cell's spread, its mean power kept; a class body (SHIP, SW1/2) a Gamma ... |
+| `test_outcome_of_a_look` | test_loop.py | RMPv2 R1 e (C1, C4, C5, B3, E5, O3): the SNR of an echo on the beam axis is the look table's, minus the structure's path loss; half a TX beam width off the axis the TX gain costs about 3 dB; a strong echo is always detected, a very weak ... |
+| `test_engine_played_equals_headless` | test_loop.py | RMPv2 R1 f (A1, T8): one engine for both modes: advanced by the play clock's steps (0.05 s) it gives exactly the looks, echoes and detections of the headless run (1 s steps) with the same seed; every look is answered by the oracle and ... |
+| `test_oracle_look_many_equals_one_at_a_time` | test_loop.py | RMPv2 R1 g: the oracle's batch (vectorised pre-filter, then the exact look) gives exactly the echoes, the RCS draws and the scoring rows of the looks answered one at a time, on looks at the bodies, near them and far off. |
 | `test_saturation_table_only_when_asked` | test_physics.py | User, 6 December 2026: the saturation table (5.2 P7) is never computed by default (more than an hour on a two-volume mission, the plan never depends on it); the mission's compute_saturation = true asks for it; the plan and the verdict's ... |
 | `test_progress_tracker` | test_progress.py | Weights from the last measured durations (P1), the bar moved by the sub-steps done and never past the end of the one running nor backwards, the label of the parts running, the durations kept for the next calculation; events written by set ... |
 | `test_progress_events_of_the_exact_calculation` | test_progress.py | Task c: the exact calculation with a progress file gives the same result as without; the file holds the sector (expected, begun, its frequency batches, its plan, ended) and the mission-level passes, and the measured durations are kept (the ... |

@@ -4,6 +4,18 @@ One entry per intended refreeze of the test snapshots (`python tests/update_snap
 model, and the waveform / mode changes it caused in the test missions. Test missions and test values only: these are
 not radar requirements or achieved performance.
 
+## 2026-12-07 -- V6.53.3, scan order at the plan's 1-deg bins (RMPv2 R1, fix A)
+
+- The scan order (core/scanorder.py, step 4.3 bis) gives each pointing the transmit time of its 1-deg scan bin with
+  the bin's own shortened pulse (new sector key scan_tx_by_bin, the plan's time fraction), instead of the 5-deg report
+  bin sized at its widest angle. The RF model is unchanged.
+- Changed in every mission case: the new key scan_tx_by_bin, the scan frames' frame_tx_s (down to -20 % on
+  mission_sky_demo S2, typically -5 to -10 %) and the scheduler timelines that follow (end_s, delays and spreads of
+  the order of microseconds), under run/scheduler and run/peak/budgets/scheduler only. No verdict, no waveform, no
+  key figure changed; the model case is unchanged.
+- N3 of 7 December 2026 (84 min): 408 passed; 2 failed for lack of memory (a measurement ran beside it), both passed
+  alone afterwards; the 9 mission snapshots refrozen.
+
 ## 2026-10-20 -- review 0.3, batches 1-5
 
 Model changes (radar_model V6.0.13, see its header):

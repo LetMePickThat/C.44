@@ -132,7 +132,18 @@ def mean_step_deg(pts: np.ndarray, order: np.ndarray) -> float:
 
 
 def _bin_time(r: dict) -> List[Tuple[float, float, float, int]]:
-    """(theta_lo, theta_hi, transmit time per position, positions per dwell) of the plan's scan bins."""
+    """(theta_lo, theta_hi, transmit time per position, positions per dwell) of the plan's scan bins: its 1-deg bins
+    with their own shortened pulse (scan_tx_by_bin, the plan's time fraction; user, 7 December 2026), a bin without a
+    waveform taking the one below it; a result without them (computed before): the 5-deg report bins (wf_by_bin)."""
+    fine = r.get("scan_tx_by_bin")
+    if fine:
+        out, last = [], None
+        w_deg = float(mo.THETA_BIN_DEG)
+        for i, x in enumerate(fine):
+            last = x if x is not None else last
+            if last is not None:
+                out.append((i * w_deg, (i + 1) * w_deg, float(last[0]), int(round(max(1.0, float(last[1]))))))
+        return out
     out = []
     for b in r.get("wf_by_bin", []):
         w = b["wf"]

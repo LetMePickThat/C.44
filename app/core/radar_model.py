@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # ============================================================
-# Radar Performance Model - V6.53.2
+# Radar Performance Model - V6.53.3
 #
 # Port of V5.4.0 to the current space AESA (4 faces, S-band surveillance +
 # Ku-band confirmation/tracking, fully digital TRM architecture).
@@ -10,6 +10,11 @@
 #                         [?] known conflict between sources, to settle
 # Every value, with its tag and source, lives in radar_system.toml (repository root).
 #
+# Changes V6.53.2 -> V6.53.3 (RMPv2 R1, user 7 December 2026; tool only, the RF model is unchanged): the scan order
+#   (core/scanorder.py, step 4.3 bis) gives each pointing the transmit time of its 1-deg scan bin with the bin's own
+#   shortened pulse (sector key scan_tx_by_bin, the plan's time fraction) instead of the 5-deg report bin sized at its
+#   widest angle (+12 % of search transmit time on KKV test): the scheduler's timelines, the Timeline window, the
+#   Monte-Carlo timelines (M2) and the radar in the loop follow.
 # Changes V6.53.1 -> V6.53.2 (step 5.7, block E7, user 20 November 2026): jamming.null_min_offset_hpbw 1.0 -> 1.3, the
 #   first null of the receive patterns lies at 1.28-1.56 HPBW, so no null is placed inside the main lobe.
 # Changes V6.53.0 -> V6.53.1 (step 5.7, block E6, user 20 November 2026): thermal.ship_heat_rejection_mw 6 -> 8 MW,
@@ -833,7 +838,7 @@ except ImportError:            # run as a script: python core/radar_model.py
     import detection
     from params import P
 
-MODEL_VERSION = "6.53.2"
+MODEL_VERSION = "6.53.3"
 
 # =============================================================================
 # PARAMETERS -- all values come from radar_system.toml (core/params.py): edit them there, not here.
