@@ -210,21 +210,30 @@ def test_plan_identity_without_diagnostics():
     assert len(lp.compare(lp.without_diagnostics(rebuilt), lp.without_diagnostics(kept))) == 1
 
 
-def test_look_tables_snr_within_tolerance(tmp_path):
-    """RMPv2 R1 b (decision C1, the user, 7 December 2026): the SNR read in the look tables (loop/tables.py) at any
-    scan angle of a bin and any range stays within tool.loop.snr_table_tol_db of the full model (montecarlo.bin_model
-    solved at that very angle, the plan's waveform, Pfa and pulse scale); the tables are cached and read back."""
+@pytest.fixture(scope="module")
+def small_plan():
+    """A one-sector mission computed with its plans kept (as the rebuilt plan of a run), shared by the R1 tests."""
     import json
-    import math
     from core import mission as md
-    from core import montecarlo as mc
     from core import optimizer as mo
-    from core import radar_model as rm
-    from loop import tables as lt
     sec = dict(md.new_sector([]), eps_min_deg=-60.0, eps_max_deg=60.0, phi_min_deg=0.0, phi_max_deg=90.0,
                range_km=500.0)
     mission = {"global": md.empty_mission()["global"], "sectors": [sec]}
     res = mo.run(json.loads(json.dumps(mission)), workers=1, keep_plans=True, diagnostics=False)
+    return mission, res
+
+
+def test_look_tables_snr_within_tolerance(tmp_path, small_plan):
+    """RMPv2 R1 b (decision C1, the user, 7 December 2026): the SNR read in the look tables (loop/tables.py) at any
+    scan angle of a bin and any range stays within tool.loop.snr_table_tol_db of the full model (montecarlo.bin_model
+    solved at that very angle, the plan's waveform, Pfa and pulse scale); the tables are cached and read back."""
+    import math
+    from core import montecarlo as mc
+    from core import optimizer as mo
+    from core import radar_model as rm
+    from loop import tables as lt
+    mission, res = small_plan
+    sec = mission["sectors"][0]
     plan = {"version": 1, "t_s": None, "mission_sig": "test", "result": res}
     path = str(tmp_path / "m.plan_test.tables.pkl")
     tabs = lt.load_or_build(plan, mission, path)
@@ -250,3 +259,99 @@ def test_look_tables_snr_within_tolerance(tmp_path):
                 worst = max(worst, abs(st.snr_db(th, r, st.rcs_ref_dbsm + 3.0) - 3.0 - full))
                 checked += 1
     assert checked > 10 and worst <= lt.SNR_TOL_DB, f"worst {worst:.3f} dB over {checked} checks"
+
+
+class _ListSource:
+    """A source of given tasks (the online scheduler's interface: next_t, pop)."""
+
+    def __init__(self, tasks):
+        self.tasks = sorted(tasks, key=lambda x: x.release)
+        self.next_t = self.tasks[0].release if self.tasks else float("inf")
+
+    def pop(self):
+        task = self.tasks.pop(0)
+        self.next_t = self.tasks[0].release if self.tasks else float("inf")
+        return task
+
+
+def _bare_scheduler(lanes_by_band):
+    from loop import schedule as ls
+    o = ls.OnlineScheduler.__new__(ls.OnlineScheduler)
+    o.lanes = lanes_by_band
+    o.t = {b: 0.0 for b in ls.BANDS}
+    o._slots = {b: [] for b in ls.BANDS}
+    o.plans, o.look_id = {}, 0
+    return o
+
+
+def test_online_scheduler_equals_the_offline_rule():
+    """RMPv2 R1 c (B1): with a single face the online scheduler starts every task when the offline rule of step 4.3
+    does (montecarlo._greedy: priority then deadline, no preemption, recharge pauses), advanced in several steps."""
+    from core import montecarlo as mc
+    from loop import schedule as ls
+    rng = np.random.default_rng(5)
+    tasks = []
+    for n in range(400):
+        prio = (int(rng.integers(0, 5)), int(rng.integers(0, 2)))
+        rel = float(rng.uniform(0.0, 2.0))
+        tasks.append(ls.Task(rel, prio, rel + float(rng.uniform(0.0, 0.5)), float(rng.uniform(1e-4, 8e-3)),
+                             f"c{prio}", "search"))
+    lim, ratio = 0.05, 0.3
+    delay, pauses = mc._greedy([(x.release, x.prio, x.deadline, x.duration) for x in tasks], lim, ratio)
+    want = sorted(x.release + d for x, d in zip(tasks, delay))
+    lane = ls._Lane(0, "S", [_ListSource(tasks)], lim, ratio)
+    o = _bare_scheduler({"S": [lane], "Ku": []})
+    got = []
+    for t_end in (0.3, 0.31, 1.0, 1.7, 10.0):
+        got += [e.t_s for e in o.advance(t_end)]
+    assert len(got) == len(tasks) and len(lane.pauses) == pauses
+    assert np.allclose(sorted(got), want, rtol=0, atol=1e-12)
+
+
+def test_online_scheduler_common_slots_and_harmonic():
+    """RMPv2 R1 c (B3): the faces transmit a band in common slots (never overlapping, every task inside one, a slot
+    as long as its longest task); a Ku task of a harmonic face never overlaps an S slot."""
+    from loop import schedule as ls
+    rng = np.random.default_rng(7)
+
+    def lane(face, band, n, harmonic=False):
+        ts = []
+        for _ in range(n):
+            rel = float(rng.uniform(0.0, 1.0))
+            ts.append(ls.Task(rel, (4, 0), rel + 1.0, float(rng.uniform(1e-4, 4e-3)), "x", "search"))
+        ln = ls._Lane(face, band, [_ListSource(ts)], 1e9, 0.0)
+        ln.harmonic = harmonic
+        return ln
+    o = _bare_scheduler({"S": [lane(k, "S", 150) for k in range(4)],
+                         "Ku": [lane(0, "Ku", 100, True), lane(1, "Ku", 100)]})
+    ev = o.advance(50.0)
+    assert len(ev) == 4 * 150 + 200
+    for b in ("S", "Ku"):
+        sl = o.slots(b)
+        assert all(sl[i][1] <= sl[i + 1][0] + 1e-15 for i in range(len(sl) - 1))
+        for e in (x for x in ev if x.band == b):
+            assert any(a - 1e-15 <= e.t_s and e.t_s + e.duration_s <= c + 1e-12 for a, c in sl)
+    s_sl = o.slots("S")
+    for e in (x for x in ev if x.band == "Ku" and x.face == 0):
+        assert not any(a < e.t_s + e.duration_s and c > e.t_s for a, c in s_sl)
+
+
+def test_online_scheduler_on_a_plan(small_plan):
+    """RMPv2 R1 c: on a computed plan the online scheduler gives search looks (unit ship directions on their face,
+    the plan's frequency and waveforms) and calibrations, increasing look ids, reproducible with the seed."""
+    from core import optimizer as mo
+    from core import scheduler as sch
+    from loop import schedule as ls
+    mission, res = small_plan
+    m = sch.mission_for_replay(mission, res)
+    a = ls.OnlineScheduler(m, res, seed=3).advance(3.0)
+    b = ls.OnlineScheduler(m, res, seed=3).advance(3.0)
+    looks = [lk for e in a for lk in e.looks]
+    assert looks and [lk.look_id for lk in looks] == list(range(len(looks)))
+    assert [(e.t_s, e.face, e.kind) for e in a] == [(e.t_s, e.face, e.kind) for e in b]
+    assert any(e.kind == "cal" for e in a)
+    f = res["sectors"][0]["_plan"]["freq_ghz"]
+    for lk in looks:
+        d = np.array(lk.dir_ship)
+        n = np.array(mo.face_frame(mo.FACE_PHI[lk.face])[0])
+        assert d @ n > 0.0 and lk.freq_ghz == f and lk.waveform

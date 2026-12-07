@@ -1,0 +1,313 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+ONLINE SCHEDULER -- the looks of each face and band, decided as the time goes (RMPv2 step R1 c,
+Documentation/RMPv2_specification.md, decisions B1-B3, E1, E2 of the user, 7 December 2026).
+
+The same task classes as the scheduler of step 4.3 (core.scheduler._classes) and the same rule (greedy by priority
+then deadline, no preemption, a recharge pause of busy x ratio after the longest contiguous transmission of the face:
+core.scheduler._timeline, core.montecarlo._greedy), played online over the whole run instead of a window:
+  - search (P1 / P4): the real dwells of the volume on the face in scan order (step 4.3 bis), frame after frame, the
+    lattice shifted every frame (tool.scanorder.n_shifts); every pointing of a dwell is a Look (a multibeam dwell
+    serves several pointings at once); the waveform is the plan's in the pointing's scan bin;
+  - calibration (P0): released every cal_interval_s, deadline cal_max_delay_frac of it;
+  - E1 (until R3): the confirmations, initiations, track updates and burn-through are a RESERVED load: tasks drawn as
+    the Monte-Carlo (Poisson arrivals at the class rate, periodic updates), which occupy the face without a Look;
+  - B3 common cadence per band: the faces transmit a band in COMMON SLOTS: at a slot's start every face takes its best
+    ready task, the slot lasts as long as the longest of them, and a face whose task is shorter fills the slot with
+    the next ready tasks that fit; every face is deaf in the slots (the outcome checks the echo's return against them,
+    R1 e); on a face flagged for the S harmonic (scheduler "harmonic_faces") the Ku tasks never overlap an S slot.
+  - E2 (R1 only): the plan is the one of the kept calculation at t_nav, fixed; the pointings are fixed in the ship
+    frame as the radar knows it.
+With a single face the rule is exactly the offline one (test test_online_scheduler_equals_the_offline_rule).
+"""
+from __future__ import annotations
+
+import heapq
+import math
+from dataclasses import dataclass, field
+from typing import Dict, List, Optional, Sequence, Tuple
+
+import numpy as np
+
+from core import optimizer as mo
+from core import radar_model as rm
+from core import scanorder as so
+from core import scheduler as sch
+
+from .interface import Look
+
+BANDS = ("S", "Ku")
+
+
+@dataclass
+class Task:
+    """One task released on a face and band."""
+    release: float
+    prio: Tuple[int, int]
+    deadline: float
+    duration: float
+    label: str
+    kind: str                                   # cal, search, confirm, init, update, burn_through
+    sector: Optional[str] = None
+    pointings: Tuple[Tuple[float, float], ...] = ()    # search: the (u, v) served by the dwell
+
+
+@dataclass
+class Event:
+    """A task executed: its start, the face and band, and the looks it transmitted (search only until R3)."""
+    t_s: float
+    duration_s: float
+    face: int
+    band: str
+    kind: str
+    label: str
+    prio: Tuple[int, int]
+    release_s: float
+    looks: List[Look] = field(default_factory=list)
+
+
+def plan_ref(sector: str, scan_bin: int) -> str:
+    """Look.waveform of a search look: the plan's reference "<sector>:<scan bin>" (the look tables' row, R1 e; the
+    plan's waveform objects carry no meaningful name)."""
+    return f"{sector}:{int(scan_bin)}"
+
+
+def parse_plan_ref(ref: str) -> Tuple[str, int]:
+    sid, _, i = ref.rpartition(":")
+    return sid, int(i)
+
+
+class _Source:
+    """The releases of one task class on one face, generated lazily."""
+
+    def __init__(self, face: int, band: str, c: "sch.Klass", rng: np.random.Generator,
+                 frames: Optional[List[Tuple[List[float], list]]] = None):
+        self.face, self.band, self.c, self.rng = face, band, c, rng
+        self.frames = frames                    # search: per lattice shift, (dwell times, dwell pointings)
+        self.j = 0                              # dwell counter (search) / release counter
+        self.next_t = math.inf
+        k = c.kind
+        if c.s <= 0 or c.rho <= 0:
+            return
+        if k == "cal":
+            self.next_t = 0.0
+        elif k == "search" and frames:
+            self.frame, self.idx = 0, 0
+            self.next_t = float(rng.random()) * self._step()
+        elif k in ("search", "update"):
+            if c.count > 0:
+                self.next_t = float(rng.random()) * c.period / c.count
+        elif c.rate > 0:
+            self.next_t = float(rng.exponential(1.0 / c.rate))
+
+    def _step(self) -> float:
+        dw = self.frames[self.frame % len(self.frames)][0]
+        return self.c.period / max(1, len(dw))
+
+    def pop(self) -> Task:
+        """The next release, and the one after it prepared."""
+        c, t = self.c, self.next_t
+        if c.kind == "cal":
+            task = Task(t, c.prio, t + c.period * sch.CAL_MAX_DELAY_FRAC, c.s, c.label, c.kind)
+            self.next_t = t + c.period
+        elif c.kind == "search" and self.frames:
+            dw, uv = self.frames[self.frame % len(self.frames)]
+            task = Task(t, c.prio, t + c.period, float(dw[self.idx]), c.label, c.kind, c.sector,
+                        tuple(tuple(p) for p in uv[self.idx]) if uv else ())
+            step = self._step()
+            self.idx += 1
+            if self.idx >= len(dw):
+                self.idx, self.frame = 0, self.frame + 1
+            self.next_t = t + step
+        elif c.kind in ("search", "update"):
+            dl = t + (c.period if c.kind == "search" else sch.UPDATE_JITTER_FRAC * c.period)
+            task = Task(t, c.prio, dl, c.s, c.label, c.kind, c.sector)
+            self.next_t = t + c.period / c.count
+        else:
+            task = Task(t, c.prio, t + 1e9, c.s, c.label, c.kind, c.sector)
+            self.next_t = t + float(self.rng.exponential(1.0 / c.rate))
+        self.j += 1
+        return task
+
+
+class _Lane:
+    """One face and band: its sources, its ready queue, its contiguous transmission and pauses."""
+
+    def __init__(self, face: int, band: str, sources: List[_Source], lim: float, ratio: float):
+        self.face, self.band, self.sources = face, band, sources
+        self.lim, self.ratio = lim, ratio
+        self.ready: List[tuple] = []
+        self.seq = 0
+        self.busy_run = 0.0
+        self.free_at = 0.0                      # end of the face's pause
+        self.after_pause: Optional[Task] = None  # the task chosen when the pause began: it starts right after it
+        self.pauses: List[Tuple[float, float]] = []
+        self.harmonic = False
+
+    def next_release(self) -> float:
+        return min((s.next_t for s in self.sources), default=math.inf)
+
+    def release_until(self, t: float) -> None:
+        for s in self.sources:
+            while s.next_t <= t:
+                task = s.pop()
+                heapq.heappush(self.ready, (task.prio, task.deadline, task.release, self.seq, task))
+                self.seq += 1
+
+    def peek(self) -> Optional[Task]:
+        if self.after_pause is not None:
+            return self.after_pause
+        return self.ready[0][4] if self.ready else None
+
+    def take(self) -> Task:
+        if self.after_pause is not None:
+            task, self.after_pause = self.after_pause, None
+            return task
+        return heapq.heappop(self.ready)[4]
+
+    def has_work(self) -> bool:
+        return self.after_pause is not None or bool(self.ready)
+
+
+class OnlineScheduler:
+    """The looks of every face and band from the plan, advanced in time: advance(t_until) -> the events started
+    before t_until, in time order; slots(band): the common slots so far (start, end)."""
+
+    def __init__(self, mission: dict, res: dict, seed: int = 1, scans: Optional[dict] = None,
+                 faces: Sequence[int] = (0, 1, 2, 3)):
+        self.mission, self.res = mission, res
+        secs = {s["id"]: s for s in mission["sectors"]}
+        g = res.get("global", {})
+        if scans is None:
+            sph = mo._sphere(g.get("eps_min_deg", -90.0), g.get("eps_max_deg", 90.0))
+            sky = mission.get("global", {}).get("sky")
+            scans = {r["id"]: [so.sector_scan(secs[r["id"]], r, sph, sky, shift) for shift in range(so.N_SHIFTS)]
+                     for r in res.get("sectors", []) if r.get("status") == "OK" and r["id"] in secs}
+        self.plans = {r["id"]: r.get("_plan") for r in res.get("sectors", []) if r.get("_plan")}
+        harm = set((res.get("scheduler") or {}).get("harmonic_faces", []))
+        trk = res.get("tracking", {})
+        self.lanes: Dict[str, List[_Lane]] = {b: [] for b in BANDS}
+        for k in faces:
+            classes = sch._classes(k, mission, res, {sid: v[0] for sid, v in scans.items()})
+            for bi, b in enumerate(BANDS):
+                srcs = []
+                for ci, c in enumerate(classes[b]):
+                    rng = np.random.default_rng([int(seed), int(k), bi, ci])
+                    fr = None
+                    if c.kind == "search" and c.sector in scans:
+                        fr = [(v[k]["dwell_times_s"], v[k]["dwell_uv"]) for v in scans[c.sector] if k in v]
+                    srcs.append(_Source(k, b, c, rng, fr or None))
+                lim, ratio = sch._contiguous(k, b, trk)
+                lane = _Lane(k, b, srcs, lim, ratio)
+                lane.harmonic = (b == "Ku" and k in harm)
+                self.lanes[b].append(lane)
+        self.t = {b: 0.0 for b in BANDS}
+        self._slots: Dict[str, List[Tuple[float, float]]] = {b: [] for b in BANDS}
+        self.look_id = 0
+        self._frames = [tuple(np.array(v, float) for v in mo.face_frame(p)) for p in mo.FACE_PHI]
+
+    # ----------------------------------------------------------------------------------------------- the looks
+    def _looks(self, task: Task, t: float, face: int, band: str) -> List[Look]:
+        if task.kind != "search" or not task.pointings or task.sector not in self.plans:
+            return []
+        p = self.plans[task.sector]
+        f = float(p["freq_ghz"])
+        pat = rm._pattern(f)
+        hp0 = math.degrees(pat.tx.hpbw * rm.lambda_m(f) / rm.ARRAY_ENVELOPE_M)
+        n, eu, ev = self._frames[face]
+        out = []
+        for (u, v) in task.pointings:
+            w = math.sqrt(max(0.0, 1.0 - u * u - v * v))
+            d = u * eu + v * ev + w * n
+            d = d / np.linalg.norm(d)
+            theta = math.degrees(math.asin(min(1.0, math.hypot(u, v))))
+            i = min(int(theta // mo.THETA_BIN_DEG), len(p["wf"]) - 1)
+            while i > 0 and p["wf"][i] is None:      # a pointing at the scan limit: the last planned bin
+                i -= 1
+            out.append(Look(look_id=self.look_id, t_s=float(t), face=int(face), band=band,
+                            dir_ship=(float(d[0]), float(d[1]), float(d[2])), freq_ghz=f, pol="V",
+                            waveform=plan_ref(task.sector, i), hpbw_deg=hp0 / max(w, 1e-3)))
+            self.look_id += 1
+        return out
+
+    # ----------------------------------------------------------------------------------------------- one band
+    def _blocked(self, lane: _Lane, t: float, dur: float) -> Optional[float]:
+        """Ku task on a harmonic face: the end of the S slot it would overlap, else None."""
+        if not lane.harmonic:
+            return None
+        for a, b in reversed(self._slots["S"]):
+            if b <= t:
+                break
+            if a < t + dur and b > t:
+                return b
+        return None
+
+    def _advance_band(self, band: str, t_until: float, out: List[Event]) -> None:
+        lanes = self.lanes[band]
+        t = self.t[band]
+        while True:
+            for ln in lanes:
+                ln.release_until(t)
+            starts = []                          # (lane, first task) of this slot
+            for ln in lanes:
+                if ln.free_at > t or not ln.has_work():
+                    if not ln.has_work():
+                        ln.busy_run = 0.0        # idle: the contiguous transmission ends
+                    continue
+                task = ln.peek()
+                if ln.busy_run + task.duration > ln.lim and ln.busy_run > 0:
+                    pause = ln.busy_run * ln.ratio   # (the offline rule: the task chosen runs right after it)
+                    ln.after_pause = ln.take()
+                    ln.pauses.append((t, pause))
+                    ln.free_at = t + pause
+                    ln.busy_run = 0.0
+                    continue
+                if self._blocked(ln, t, task.duration) is not None:
+                    continue
+                starts.append(ln)
+            if not starts:
+                nxt = min([ln.next_release() for ln in lanes] + [ln.free_at for ln in lanes if ln.free_at > t]
+                          + [b for ln in lanes if ln.has_work() and ln.harmonic
+                             for b in [self._blocked(ln, t, ln.peek().duration)] if b is not None]
+                          + [math.inf])
+                if not math.isfinite(nxt) or nxt >= t_until:
+                    self.t[band] = max(t, min(nxt, t_until)) if math.isfinite(nxt) else t_until
+                    return
+                t = nxt
+                continue
+            if t >= t_until:
+                self.t[band] = t
+                return
+            length = max(ln.peek().duration for ln in starts)
+            for ln in starts:
+                used = 0.0
+                while ln.has_work():
+                    task = ln.peek()
+                    if used > 0.0 and (used + task.duration > length + 1e-15
+                                       or ln.busy_run + task.duration > ln.lim
+                                       or self._blocked(ln, t + used, task.duration) is not None):
+                        break
+                    ln.take()
+                    ts = t + used
+                    out.append(Event(ts, task.duration, ln.face, band, task.kind, task.label, task.prio,
+                                     task.release, self._looks(task, ts, ln.face, band)))
+                    used += task.duration
+                    ln.busy_run += task.duration
+                    ln.release_until(t + used)  # tasks released inside the slot may fill it
+            self._slots[band].append((t, t + length))
+            t += length
+
+    def advance(self, t_until: float) -> List[Event]:
+        """Every task started before t_until (S first: the harmonic faces' Ku looks avoid its slots)."""
+        out: List[Event] = []
+        for b in BANDS:
+            self._advance_band(b, float(t_until), out)
+        out.sort(key=lambda e: (e.t_s, e.band, e.face))
+        return out
+
+    def slots(self, band: str) -> List[Tuple[float, float]]:
+        return self._slots[band]
+
+    def pauses(self) -> Dict[Tuple[int, str], List[Tuple[float, float]]]:
+        return {(ln.face, b): ln.pauses for b in BANDS for ln in self.lanes[b]}
