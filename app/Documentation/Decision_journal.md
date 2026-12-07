@@ -2818,6 +2818,13 @@ its critique, redundancies: the plan never depends on them, they are never compu
 identity check leaves them out on both sides. 6.4-1 coded (tasks a-e; `tests/test_loop.py` 6 passed); task f (the
 identity on a real mission) waits for a kept calculation of KKV test.
 
+**6.4-1 f, identity on KKV test** (7 Dec 2026, second machine; the 06:33 run on the main PC abandoned): the first
+rebuild (1715 s) was refused, '/warnings: 18 items rebuilt, 19 kept': the filter of I6 b left out the warnings
+starting with 'saturation:' but not the one of the table's critique ('saturation critique: cumulative cut back by
+bisection ...', `core/margin.py`), which the rebuild never computes. Fix: `loop/plan.SATURATION_WARNING_PREFIXES`
+(both prefixes). Second rebuild 1666 s: **identical** (radar and scoring journals written). Not a model or parameter
+change; the plan itself was never in question.
+
 **Fingerprint of the derived files**: the setting `[tool.loop] plan_identity_rtol` had entered the fingerprint of
 `core/cost_table.json`, which RMP then said stale ("fast estimate ... cost_table.py"); `tool.loop.` is now left out of
 the fingerprint like `sim.` (the settings of the radar in the loop never change the cost table).

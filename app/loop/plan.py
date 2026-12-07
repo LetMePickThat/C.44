@@ -64,16 +64,18 @@ def cache_path(mission_path: str, mission_sig: str, t_s: Optional[float]) -> str
 
 
 DIAGNOSTIC_KEYS = ("saturation", "redundancy")      # I6 b: the operator's diagnostics (and the verdict's summary)
+SATURATION_WARNING_PREFIXES = ("saturation:", "saturation critique:")   # I6 b: warnings of the table and its critique
 
 
 def without_diagnostics(x):
     """A result without the operator's diagnostics (I6 b): the keys DIAGNOSTIC_KEYS at every level, the verdict's
-    advice of kind "redundancy" (the others renumbered), the warnings of the saturation table."""
+    advice of kind "redundancy" (the others renumbered), the warnings of the saturation table and of its critique
+    ("saturation:", "saturation critique:")."""
     if isinstance(x, dict):
         return {k: without_diagnostics(v) for k, v in x.items() if k not in DIAGNOSTIC_KEYS}
     if isinstance(x, (list, tuple)):
         items = [v for v in x if not (isinstance(v, dict) and v.get("kind") == "redundancy")
-                 and not (isinstance(v, str) and v.startswith("saturation:"))]
+                 and not (isinstance(v, str) and v.startswith(SATURATION_WARNING_PREFIXES))]
         items = [without_diagnostics(v) for v in items]
         if len(items) != len(x) and all(isinstance(v, dict) and "n" in v for v in items):
             items = [dict(v, n=i + 1) for i, v in enumerate(items)]
