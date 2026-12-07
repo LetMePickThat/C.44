@@ -130,11 +130,13 @@ def _close(a: float, b: float) -> bool:
     return abs(a - b) <= RTOL * max(abs(a), abs(b))
 
 
-def rebuild(entry: dict, path: Optional[str] = None, run: Optional[Callable] = None, progress_cb=None) -> dict:
+def rebuild(entry: dict, path: Optional[str] = None, run: Optional[Callable] = None, progress_cb=None,
+            **run_kw) -> dict:
     """The detailed plan of a kept calculation: {"version", "t_s", "mission_sig", "result"} (result: the exact run
     with "_plan" per sector). Read from the cache file path when it is there and of this version, else rebuilt with
     run(mission, keep_plans=True, progress_cb=...) (core.optimizer.run by default), checked against the kept result
-    (PlanError listing the differences) and written to path."""
+    (PlanError listing the differences) and written to path. run_kw: passed to run (the progress file, the
+    checkpoints and the stages of the exact calculation, 7 December 2026)."""
     if path and os.path.exists(path):
         try:
             with open(path, "rb") as fh:
@@ -150,7 +152,8 @@ def rebuild(entry: dict, path: Optional[str] = None, run: Optional[Callable] = N
         run = optimizer.run
     # I6 b (user, 6 December 2026): the operator's diagnostics (saturation table, redundancies) are not rebuilt (the
     # plan never depends on them) and are left out of the identity check on both sides
-    result = run(copy.deepcopy(entry["mission"]), keep_plans=True, progress_cb=progress_cb, diagnostics=False)
+    result = run(copy.deepcopy(entry["mission"]), keep_plans=True, progress_cb=progress_cb, diagnostics=False,
+                 **run_kw)
     if result.get("cancelled"):
         raise PlanError("the rebuild of the plan was cancelled")
     diffs = compare(without_diagnostics(result), without_diagnostics(entry["exact"]))

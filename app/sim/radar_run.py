@@ -16,6 +16,7 @@ Command line: python -m sim.radar_run <work file>
 from __future__ import annotations
 
 import json
+import time
 import os
 import sys
 from dataclasses import dataclass
@@ -51,8 +52,12 @@ def scoring_path(mission_path: str) -> str:
     return f"{os.path.splitext(mission_path)[0]}.scoring.npz"
 
 
-def prepare(path: str, progress_cb: Optional[Callable[[str, float], None]] = None) -> Setup:
-    """The run's setup from the work file at path (RadarRunError / loop.plan.PlanError with the reason)."""
+def prepare(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
+            stage_cb: Optional[Callable[[str], None]] = None) -> Setup:
+    """The run's setup from the work file at path (RadarRunError / loop.plan.PlanError with the reason). The rebuild
+    of the plan writes the progress of the exact calculation next to the work file (<work file>.progress.txt, as the
+    mission preparation: core/progress.py) and its checkpoints (<work file>.rebuild.checkpoints/: a rebuild
+    interrupted resumes after its last part done, core/checkpoint.py); stage_cb(text): each mission-level pass."""
     say = progress_cb or (lambda _s, _f: None)
     path = os.path.abspath(path)
     try:
@@ -66,8 +71,11 @@ def prepare(path: str, progress_cb: Optional[Callable[[str, float], None]] = Non
     t_nav = float(mission[document.LINK_KEY]["t_s"])
     entry = lp.select(document.kept_entries(mission.get(document.RESULTS_KEY)), t_nav, sig)
     say("rebuilding the plan of the kept exact calculation", 0.0)
+    stem = os.path.splitext(path)[0]
     plan = lp.rebuild(entry, lp.cache_path(path, sig, t_nav),
-                      progress_cb=lambda done, total, _sid: say("rebuilding the plan", done / max(total, 1)))
+                      progress_cb=lambda done, total, _sid: say("rebuilding the plan: sectors", done / max(total, 1)),
+                      progress_file=stem + ".progress.txt", checkpoint_dir=stem + ".rebuild.checkpoints",
+                      stage_cb=stage_cb)
     fp = document.flight_plan_path(doc.scenario)
     npz = engine.journal_paths(fp)[0]
     if not os.path.exists(npz):
@@ -105,10 +113,11 @@ def read_scoring(path: str) -> List[Tuple[int, int, str]]:
         return [(int(a), int(b), str(c)) for a, b, c in zip(z["look_id"], z["echo_index"], z["body_id"])]
 
 
-def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None) -> Tuple[str, str]:
+def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
+        stage_cb: Optional[Callable[[str], None]] = None) -> Tuple[str, str]:
     """A run of the radar in the loop on the work file at path: (radar journal, scoring file) written next to it.
     Step 6.4-1: the inputs are prepared and the journals written, no look executed yet (6.4-2)."""
-    setup = prepare(path, progress_cb)
+    setup = prepare(path, progress_cb, stage_cb)
     looks, echoes = [], []                     # 6.4-2: the radar executes its plan here
     rp, sp = lj.radar_path(setup.path), scoring_path(setup.path)
     lj.write(rp, setup.inputs.meta, looks, echoes)
@@ -121,7 +130,9 @@ def main(argv: List[str]) -> int:
         print("usage: python -m sim.radar_run <work file>")
         return 2
     try:
-        rp, sp = run(argv[0], lambda s, f: print(f"[radar run] {s} {100 * f:.0f} %", flush=True))
+        t0 = time.time()
+        rp, sp = run(argv[0], lambda s, f: print(f"[radar run] {s} {100 * f:.0f} %", flush=True),
+                     lambda text: print(f"[radar run] {time.time() - t0:7.0f} s  {text}", flush=True))
     except (RadarRunError, lp.PlanError) as exc:
         print(f"[radar run] refused: {exc}")
         return 1

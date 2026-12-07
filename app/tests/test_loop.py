@@ -179,7 +179,7 @@ def test_journals_and_driver(tmp_path, monkeypatch):
     with open(wp, "w", encoding="utf-8") as fh:
         json.dump({"format_version": 1, "mission": mission, "scenario": sc,
                    "results": {"kept": [{"exact": kept, "t_s": 1.0, "mission_sig": sig, "mission": {}}]}}, fh)
-    monkeypatch.setattr(lp, "rebuild", lambda entry, path=None, run=None, progress_cb=None:
+    monkeypatch.setattr(lp, "rebuild", lambda entry, path=None, run=None, progress_cb=None, **kw:
                         {"version": lp.PLAN_VERSION, "t_s": entry["t_s"], "mission_sig": entry["mission_sig"],
                          "result": entry["exact"]})
     setup = rr.prepare(wp)

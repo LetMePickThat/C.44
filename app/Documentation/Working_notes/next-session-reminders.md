@@ -9,6 +9,8 @@ metadata:
 
 At the start of the next session, remind the user (in French) of:
 
+**7 Dec 2026 morning (main PC) — RESUMPTION ON THE OTHER MACHINE, FIRST THING (user)**: after `git fetch` / fast-forward, propose to RUN AGAIN the identity check of 6.4-1 f: `cd app && python -m sim.radar_run "scenarios/KKV test.json"` (KKV test committed 03ba9e6 with its exact calculation kept, t_nav 330 s; ~30 min: rebuild without the saturation table and redundancy, I6 b; prints each pass; progress in scenarios/KKV test.progress.txt; resumable from scenarios/KKV test.rebuild.checkpoints/). The run started 06:33 on the main PC may not have been read. Expected: '[radar run] written: ...radar.npz, ...scoring.npz'; a PlanError = the rebuilt plan differs (report the differences). Then, with the user's OK: rerun test_progress.py (events, cancel, resume: the Ku budget is now submitted one by one, task k) and the full test_sim.py; refreeze the snapshots in the next N3 (compute_saturation off). Also tell the user: 18 commits of 6-7 Dec carry an attribution trailer line against the repo-neutrality rule (stopped from 7 Dec morning); rewriting them needs a force push: ask. Exact calculation work f-l done (Exact_calculation_progress_specification.md).
+
 
 **5 Dec 2026 evening**: 5.6 frozen reference cases committed and pushed (63198e1), roadmap / journal updated after it (uncommitted until 'cp'). An N3 was launched right after: check its result (PASSED? test_reference 0 gaps? tests/.reference_diff_last.md), then commit the regenerated Reference_cases.md / Parameter_traceability.md. Next in 5.6: the operator manual (frame it with the user). Ask the user to review the 10 case descriptions in Reference_cases.md (CASES in tools/gen_reference_cases.py).
 

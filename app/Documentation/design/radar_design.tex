@@ -1533,11 +1533,37 @@ An exact calculation of a mission at one instant runs through the following stag
         rule does not serve in full is planned again for real at the range it can hold, until the plan fits under the
         ceiling.
   \item The free margin is reused according to the reallocation mode of the mission (Section~\ref{sec:reuse}).
-  \item The peak of targets is tested on the same plan (Section~\ref{sec:peak}), and the saturation table of the
-        tracks is computed at the peak.
+  \item The peak of targets is tested on the same plan (Section~\ref{sec:peak}). The saturation table of the tracks
+        is computed at the peak only when the mission asks for it (case \emph{Compute saturation limit}, mission key
+        \code{compute\_saturation}, off by default since 6 December 2026): it adds many complete assemblies of the
+        mission (5\,544~s of the 7\,287~s of a two-volume test mission) and the plan never depends on it.
   \item The verdict judges every resource and requirement at the revisits asked, with the figures of the state
         actually played beside them (Section~\ref{sec:verdict}).
 \end{enumerate}
+
+\paragraph{Running the exact calculation.} The calculation (\code{core/optimizer.run}) can take tens of minutes to
+hours, so it is followed, stopped and resumed as follows (decisions of 6--7 December 2026).
+\begin{itemize}
+  \item \emph{Progress.} Every part of the work (each sector with its frequency batches and plan, each mission-level
+        pass, inside a pass each assembly numbered with its Ku budget counted per volume and frequency, the volumes
+        re-planned) writes events to a progress file next to the mission (\code{core/progress.py}). The bar weighs
+        each part by its last measured duration (\code{.exact\_durations.json}); a pass never measured takes the
+        median of the same kind, a mission never computed expects the passes of the last calculation. The bar never
+        goes backwards and shows the time left. The options that change the duration (saturation table) are shown
+        from the first second.
+  \item \emph{Window.} The progress window is not modal: the mission preparation stays usable on its frozen copy;
+        a second calculation and closing the tool are refused while one runs (\code{gui/calc\_progress.py}).
+  \item \emph{Cancel.} The cancel is polled between sectors and inside every assembly and the pair loops of the
+        relief and the redundancy: a stop takes effect within one assembly.
+  \item \emph{Resume.} Each part is written to disk as soon as it is done (\code{core/checkpoint.py}: each sector's
+        plan by its content, each assembly, the relief, the redundancies), in \code{<mission>.checkpoints/}. A new
+        run of the same calculation (same mission, parameter fingerprint, model version and options) replays the
+        control flow, reads back the parts already done and resumes after the last one, with the same result as an
+        uninterrupted run (\code{test\_resume\_after\_an\_interruption}); anything else starts from the beginning.
+        The checkpoints are removed once the calculation has ended. The rebuild of the plan for the radar in the loop
+        (\code{sim/radar\_run.py}) uses the same progress file and its own checkpoints
+        (\code{<work file>.rebuild.checkpoints/}).
+\end{itemize}
 
 \subsection{Final allocation rule}\label{sec:rule}
 The rule (\code{core/allocation.py}) shares, at one instant, the resources of the ship among all the needs of the
