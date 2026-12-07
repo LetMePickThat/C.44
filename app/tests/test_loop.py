@@ -31,7 +31,7 @@ def test_interface_types():
     """6.4-1 b: a look checks its fields; an echo carries measurable quantities only (no id, no class)."""
     from dataclasses import fields
     from loop import interface as itf
-    assert itf.INTERFACE_VERSION == 1
+    assert itf.INTERFACE_VERSION == 2
     lk = itf.Look(look_id=0, t_s=1.5, face=2, band="S", dir_ship=(0.0, 0.6, 0.8), freq_ghz=2.8, pol="V",
                   waveform="W1", hpbw_deg=1.2)
     assert lk.face == 2
@@ -411,3 +411,64 @@ def test_oracle_draws_the_rcs_per_look():
     # class body: exponential power (SW1/2), mean 1
     x = 10.0 ** ((draws["S"] - mean["S"]) / 10.0)
     assert float(np.mean(x)) == pytest.approx(1.0, abs=0.05) and float(np.var(x)) == pytest.approx(1.0, abs=0.12)
+
+
+def test_outcome_of_a_look(small_plan):
+    """RMPv2 R1 e (C1, C4, C5, B3, E5, O3): the SNR of an echo on the beam axis is the look table's, minus the
+    structure's path loss; half a TX beam width off the axis the TX gain costs about 3 dB; a strong echo is always
+    detected, a very weak one never, one returning in a common slot never; the false alarms per look average the
+    plan's mean per pointing; the same seed gives the same outcome."""
+    import math
+    from core import scheduler as sch
+    from loop import outcome as lo
+    from loop import schedule as ls
+    from loop import tables as lt
+    from loop.interface import Echo
+    mission, res = small_plan
+    plan = {"version": 1, "t_s": None, "mission_sig": "test", "result": res}
+    tabs = lt.build(plan, mission)
+    o = ls.OnlineScheduler(sch.mission_for_replay(mission, res), res, seed=2)
+    lk = next(x for e in o.advance(2.0) for x in e.looks)
+    sid, i = ls.parse_plan_ref(lk.waveform)
+    st = tabs.sectors[sid]
+    oc = lo.Outcome(tabs, seed=4)
+    n_f = oc._faces[lk.face][0]
+    theta = math.degrees(math.acos(float(np.asarray(lk.dir_ship) @ n_f)))
+    r = 0.5 * float(st.r_bin_km[i])
+    on = Echo(look_id=lk.look_id, range_km=r, range_rate_mps=-100.0, off_u_deg=0.0, off_v_deg=0.0,
+              rcs_dbsm=st.rcs_ref_dbsm)
+    base = float(st.x_avail_db[i]) + 40.0 * math.log10(float(st.r_bin_km[i]) / r) \
+        + 40.0 * math.log10(float(np.interp(theta, st.theta_deg, st.h)) / float(st.h[i]))
+    assert oc.mean_snr_db(lk, on) == pytest.approx(base, abs=1e-9)
+    masked = Echo(**{**on.__dict__, "path_loss_db": 4.0})
+    assert oc.mean_snr_db(lk, masked) == pytest.approx(base - 4.0, abs=1e-9)
+    from core import radar_model as rm
+    single = [x for e in o.advance(6.0) for x in e.looks
+              if st.models.get(ls.parse_plan_ref(x.waveform)[1]) is not None
+              and st.models[ls.parse_plan_ref(x.waveform)[1]].tx_beam is not None]
+    if single:                                     # a single-beam look: the TX gain at its real offset
+        lk1 = single[0]
+        bm1 = st.models[ls.parse_plan_ref(lk1.waveform)[1]]
+        on1 = Echo(**{**on.__dict__, "look_id": lk1.look_id})
+        half = math.degrees(0.5 * bm1.tx_beam.hpbw * rm.lambda_m(lk1.freq_ghz) / rm.ARRAY_ENVELOPE_M)
+        _nf, e_u, _ev, _dc, a_h, _av = oc._local_axes(lk1)
+        off = Echo(**{**on1.__dict__, "off_u_deg": half / max(abs(float(a_h @ e_u)), 1e-3)})
+        tx_loss = oc.mean_snr_db(lk1, on1) - oc.mean_snr_db(lk1, off)
+        assert 2.0 < tx_loss < 4.5
+    else:                                          # partition beams only: their TX lattice loss is drawn per look
+        assert all(m.tx_samples is not None for m in st.models.values())
+    strong = Echo(**{**on.__dict__, "rcs_dbsm": st.rcs_ref_dbsm + 40.0})
+    weak = Echo(**{**on.__dict__, "rcs_dbsm": st.rcs_ref_dbsm - 60.0})
+    got = [oc.look(lk, [strong, weak]) for _ in range(300)]
+    assert all(any(d.echo_index == 0 for d in det) for _e, det in got)
+    assert not any(d.echo_index == 1 for _e, det in got for d in det)
+    assert all(e[0].snr_db is not None for e, _d in got)
+    t_rx = lk.t_s + 2.0 * strong.range_km / lo.C_KMPS
+    assert not any(d.echo_index == 0 for _ in range(100)
+                   for d in oc.look(lk, [strong], [(t_rx - 1e-6, t_rx + 1e-6)])[1])
+    oc_fa = lo.Outcome(tabs, seed=9, fa_per_pointing={(sid, lk.face): 0.2}, volume={sid: (500.0, 1000.0)})
+    counts = [sum(d.echo_index == -1 for d in oc_fa.look(lk, [])[1]) for _ in range(20000)]
+    assert float(np.mean(counts)) == pytest.approx(0.2, abs=4.0 * math.sqrt(0.2 / 20000))
+    a = lo.Outcome(tabs, seed=5).look(lk, [on] * 5)
+    b = lo.Outcome(tabs, seed=5).look(lk, [on] * 5)
+    assert a == b

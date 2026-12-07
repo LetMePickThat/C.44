@@ -10,7 +10,7 @@ file, sim/radar_run.py).
   look.*          one row per look (loop.interface.Look): look_id, t_s, face, band, dir_ship (3), freq_ghz, pol,
                   waveform, hpbw_deg
   echo.*          one row per echo (loop.interface.Echo): look_id, range_km, range_rate_mps, off_u_deg, off_v_deg,
-                  rcs_dbsm, snr_db (NaN when not computed)
+                  rcs_dbsm, snr_db (NaN when not computed), path_loss_db
 The later sub-steps (detections, confirmations, tracks) add their own tables and raise JOURNAL_VERSION.
 """
 from __future__ import annotations
@@ -23,9 +23,9 @@ import numpy as np
 
 from .interface import INTERFACE_VERSION, Echo, Look
 
-JOURNAL_VERSION = 1
+JOURNAL_VERSION = 2              # 2 (RMPv2 R1 e): echo.path_loss_db
 _LOOK_FIELDS = ("look_id", "t_s", "face", "band", "dir_ship", "freq_ghz", "pol", "waveform", "hpbw_deg")
-_ECHO_FIELDS = ("look_id", "range_km", "range_rate_mps", "off_u_deg", "off_v_deg", "rcs_dbsm", "snr_db")
+_ECHO_FIELDS = ("look_id", "range_km", "range_rate_mps", "off_u_deg", "off_v_deg", "rcs_dbsm", "snr_db", "path_loss_db")
 
 
 def radar_path(mission_path: str) -> str:
@@ -78,5 +78,6 @@ def read(path: str) -> dict:
             echoes.append(Echo(look_id=int(z["echo.look_id"][k]), range_km=float(cols["range_km"][k]),
                                range_rate_mps=float(cols["range_rate_mps"][k]), off_u_deg=float(cols["off_u_deg"][k]),
                                off_v_deg=float(cols["off_v_deg"][k]), rcs_dbsm=float(cols["rcs_dbsm"][k]),
-                               snr_db=None if np.isnan(snr) else snr))
+                               snr_db=None if np.isnan(snr) else snr,
+                               path_loss_db=float(cols["path_loss_db"][k])))
     return {"meta": meta, "looks": looks, "echoes": echoes}

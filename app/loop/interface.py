@@ -9,7 +9,8 @@ whenever a field changes; the journals carry it.
                KNOWS IT (from its navigation: the world turns it into the real direction with the true attitude, so a
                navigation error is a real pointing error), frequency, polarisation, waveform, beam width;
   Echo         what comes back from one body in the beam: measurable quantities only (range, range rate, angle
-               offsets in the beam, RCS seen at the look's frequency and polarisation; SNR from step 6.4-3); never the
+               offsets in the beam, RCS seen at the look's frequency and polarisation, the two-way loss of the path
+               through the ship's structure; SNR from step 6.4-3); never the
                body's identity, id or class (decision I5: the radar characterises from its measurements, the
                identity is the CMS's);
   RadarInputs  the radar's inputs for a run: the detailed plan (loop/plan.py), the navigation stream (t -> message of
@@ -20,7 +21,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Callable, List, Optional, Tuple
 
-INTERFACE_VERSION = 1           # the user, 6 December 2026: raised whenever a field of this module changes
+INTERFACE_VERSION = 2           # the user, 6 December 2026: raised whenever a field of this module changes
+#                                 2 (RMPv2 R1 e, 7 December 2026): Echo.path_loss_db; Echo.rcs_dbsm drawn per look (R1 d)
 
 BANDS = ("S", "Ku")
 POLARISATIONS = ("V", "H")      # the transmitted field along the face's e_v (V) or e_h (H)
@@ -59,8 +61,9 @@ class Echo:
     range_rate_mps: float                       # > 0: opening
     off_u_deg: float                            # angle offsets from the commanded direction, in the face frame
     off_v_deg: float
-    rcs_dbsm: float                             # seen at the look's frequency and polarisation (fluctuation: 6.4-3)
-    snr_db: Optional[float] = None              # step 6.4-3
+    rcs_dbsm: float                             # seen at the look's frequency and polarisation, drawn per look (R1 d)
+    snr_db: Optional[float] = None              # step 6.4-3 (RMPv2 R1 e: loop/outcome.py)
+    path_loss_db: float = 0.0                   # two-way propagation loss on the way (the ship's structure, O3)
 
 
 @dataclass

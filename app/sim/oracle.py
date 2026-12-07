@@ -121,8 +121,10 @@ class Oracle:
             off_u = math.degrees(math.atan2(float(dt @ a_h), float(dt @ d_c)))
             off_v = math.degrees(math.atan2(float(dt @ a_v), float(dt @ d_c)))
             rcs = self._rcs(j, t, k, -u[j], e_tx, lk)
+            bl = float(self.g.block_loss_db[k, j]) if self.g.block_loss_db is not None else 0.0
             out.append(Echo(look_id=int(lk.look_id), range_km=float(rng[j]), range_rate_mps=rr, off_u_deg=off_u,
-                            off_v_deg=off_v, rcs_dbsm=rcs))
+                            off_v_deg=off_v, rcs_dbsm=rcs,
+                            path_loss_db=2.0 * bl if math.isfinite(bl) else 0.0))   # O3: two passes
             self.scoring.append((int(lk.look_id), len(out) - 1, self.ids[j]))
         return out
 
