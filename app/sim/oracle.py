@@ -26,7 +26,7 @@ from __future__ import annotations
 
 import math
 from functools import lru_cache
-from typing import List, Optional, Tuple
+from typing import List, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -44,6 +44,9 @@ _FACES = [tuple(np.array(v, float) for v in opt.face_frame(p)) for p in opt.FACE
 
 
 LN10_10 = math.log(10.0) / 10.0
+PREFILTER_MARGIN = 1.2          # RMPv2 R1 g: look_many's pre-filter cone, x the exact cone (the exact test follows)
+PREFILTER_ABS_DEG = 0.5         # ... plus this (the ship's motion between the records)
+PREFILTER_POS_KM = 1.0          # ... plus the angle of this position error (linear states between the records)
 
 
 @lru_cache(maxsize=256)
@@ -127,6 +130,75 @@ class Oracle:
                             path_loss_db=2.0 * bl if math.isfinite(bl) else 0.0))   # O3: two passes
             self.scoring.append((int(lk.look_id), len(out) - 1, self.ids[j]))
         return out
+
+    # ---------------------------------------------------------------------------------------------------------------
+    def look_many(self, looks: Sequence[Look]) -> List[List[Echo]]:
+        """[look(lk) for lk in looks], the same echoes and draws (RMPv2 R1 g): a vectorised pre-filter over all the
+        looks at once (states interpolated linearly between the records, the ship's attitude by SLERP, the cone
+        widened by PREFILTER_MARGIN) keeps the looks that may have an echo; look() decides them exactly, in order
+        (the draws come in the same order as one look at a time: a look without an echo draws nothing)."""
+        n = len(looks)
+        out: List[List[Echo]] = [[] for _ in range(n)]
+        if n == 0 or len(self.rows) == 0:
+            return out
+        cand = self._candidates(looks)
+        for i in np.flatnonzero(cand):
+            out[int(i)] = self.look(looks[int(i)])
+        return out
+
+    def _ship_m_many(self, ts: np.ndarray) -> np.ndarray:
+        tr = self.truth
+        ta = tr.att_t_s
+        j = tr.att_ids.index("ship")
+        if j < len(tr.att_jit) and tr.att_jit[j, :, :, 0].any():          # (a jittered ship: one at a time)
+            return np.array([geo._ship_m(tr, float(t)) for t in ts])
+        t = np.clip(ts, float(ta[0]), float(ta[-1]))
+        k = np.clip(np.searchsorted(ta, t, side="right") - 1, 0, len(ta) - 2)
+        q0, q1 = tr.att_q[k, j].astype(float), tr.att_q[k + 1, j].astype(float)
+        u = np.clip((t - ta[k]) / (ta[k + 1] - ta[k]), 0.0, 1.0)[:, None]
+        d = np.sum(q0 * q1, axis=1)
+        q1 = np.where(d[:, None] < 0.0, -q1, q1)
+        d = np.abs(d)
+        th = np.arccos(np.clip(d, -1.0, 1.0))[:, None]
+        sn = np.sin(th)
+        lin = (d > 0.9995)[:, None]
+        with np.errstate(invalid="ignore", divide="ignore"):
+            w0 = np.where(lin, 1.0 - u, np.sin((1.0 - u) * th) / sn)
+            w1 = np.where(lin, u, np.sin(u * th) / sn)
+        q = w0 * q0 + w1 * q1
+        q /= np.linalg.norm(q, axis=1)[:, None]
+        w, x, y, z = q[:, 0], q[:, 1], q[:, 2], q[:, 3]
+        return np.stack([np.stack([1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y)], -1),
+                         np.stack([2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x)], -1),
+                         np.stack([2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)], -1)], 1)
+
+    def _candidates(self, looks: Sequence[Look]) -> np.ndarray:
+        tr = self.truth
+        ts = np.array([lk.t_s for lk in looks], float)
+        tl = tr.t_s
+        rows = np.asarray(self.rows)
+        if len(tl) > 1:
+            k = np.clip(np.searchsorted(tl, ts, side="right") - 1, 0, len(tl) - 2)
+            w = ((ts - tl[k]) / (tl[k + 1] - tl[k]))[:, None, None]
+            r = (1.0 - w) * tr.r_km[k][:, rows] + w * tr.r_km[k + 1][:, rows]           # (n_l, n_o, 3)
+            r0 = (1.0 - w[:, 0]) * tr.r_km[k, 0] + w[:, 0] * tr.r_km[k + 1, 0]          # (n_l, 3)
+        else:
+            r = np.broadcast_to(tr.r_km[0][rows], (len(ts), len(rows), 3))
+            r0 = np.broadcast_to(tr.r_km[0, 0], (len(ts), 3))
+        ex = (ts[:, None] >= tr.t_appear_s[rows][None, :] - 1e-9) & ~(ts[:, None] >= tr.t_impact_s[rows][None, :] - 1e-9)
+        m = self._ship_m_many(ts)                                                     # (n_l, 3, 3)
+        ra = r0 + np.einsum("lij,j->li", m, geo.ARRAY_KM)
+        los = r - ra[:, None, :]
+        rng = np.linalg.norm(los, axis=2)
+        with np.errstate(invalid="ignore", divide="ignore"):
+            d_ship = np.einsum("loi,lij->loj", los / rng[..., None], m)                 # ship frame
+            d_c = np.array([lk.dir_ship for lk in looks], float)
+            cosang = np.einsum("loj,lj->lo", d_ship, d_c)
+        cone = np.radians(np.array([CONE_HPBW * lk.hpbw_deg for lk in looks]) * PREFILTER_MARGIN + PREFILTER_ABS_DEG)
+        with np.errstate(invalid="ignore", divide="ignore"):
+            cone = cone[:, None] + np.arctan(PREFILTER_POS_KM / rng)                   # a close fast body
+        ok = ex & np.isfinite(rng) & (rng > 0.0) & (cosang >= np.cos(np.minimum(cone, math.pi)))
+        return ok.any(axis=1)
 
     def _body_matrix(self, j: int, t: float, k: int) -> np.ndarray:
         """Body -> ICRF of the body of column j at t: its recorded attitude (with a KKV's jitter), else the frame of its

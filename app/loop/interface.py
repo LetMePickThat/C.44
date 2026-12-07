@@ -21,8 +21,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Callable, List, Optional, Tuple
 
-INTERFACE_VERSION = 2           # the user, 6 December 2026: raised whenever a field of this module changes
+INTERFACE_VERSION = 3           # the user, 6 December 2026: raised whenever a field of this module changes
 #                                 2 (RMPv2 R1 e, 7 December 2026): Echo.path_loss_db; Echo.rcs_dbsm drawn per look (R1 d)
+#                                 3 (R1 g): RadarInputs.oracle_many (the looks of a step at once, the same answers)
 
 BANDS = ("S", "Ku")
 POLARISATIONS = ("V", "H")      # the transmitted field along the face's e_v (V) or e_h (H)
@@ -72,3 +73,4 @@ class RadarInputs:
     nav: Callable[[float], dict]                # t -> navigation message (core/frames.py format)
     oracle: Callable[[Look], List[Echo]]        # a look -> its echoes
     meta: dict = field(default_factory=dict)    # run information (mission, scenario, signatures, versions)
+    oracle_many: Optional[Callable[[List[Look]], List[List[Echo]]]] = None   # R1 g: [oracle(lk) for lk], faster

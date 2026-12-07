@@ -74,13 +74,14 @@ class Engine:
         now = [e for e in self._pending if e.t_s < t1]
         self._pending = [e for e in self._pending if e.t_s >= t1]
         step = Step(self.t, t1, now)
-        for ev in now:
-            for lk in ev.looks:
-                echoes = self.inputs.oracle(lk)
-                ech, det = self.outcome.look(lk, echoes, self.sched.slots(lk.band))
-                step.looks.append(lk)
-                step.echoes.extend(ech)
-                step.detections.extend(det)
+        looks = [lk for ev in now for lk in ev.looks]
+        many = self.inputs.oracle_many
+        answers = many(looks) if many is not None else [self.inputs.oracle(lk) for lk in looks]
+        for lk, echoes in zip(looks, answers):
+            ech, det = self.outcome.look(lk, echoes, self.sched.slots(lk.band))
+            step.looks.append(lk)
+            step.echoes.extend(ech)
+            step.detections.extend(det)
         self.t = t1
         return step
 

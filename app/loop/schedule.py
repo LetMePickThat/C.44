@@ -23,6 +23,7 @@ With a single face the rule is exactly the offline one (test test_online_schedul
 """
 from __future__ import annotations
 
+import bisect
 import heapq
 import math
 from dataclasses import dataclass, field
@@ -84,7 +85,9 @@ class _Source:
     def __init__(self, face: int, band: str, c: "sch.Klass", rng: np.random.Generator,
                  frames: Optional[List[Tuple[List[float], list]]] = None):
         self.face, self.band, self.c, self.rng = face, band, c, rng
-        self.frames = frames                    # search: per lattice shift, (dwell times, dwell pointings)
+        # search: per lattice shift, (dwell times, dwell pointings as tuples, made once: R1 g)
+        self.frames = [(dw, [tuple(tuple(p) for p in grp) for grp in uv] if uv else None)
+                       for dw, uv in frames] if frames else frames
         self.j = 0                              # dwell counter (search) / release counter
         self.next_t = math.inf
         k = c.kind
@@ -114,7 +117,7 @@ class _Source:
         elif c.kind == "search" and self.frames:
             dw, uv = self.frames[self.frame % len(self.frames)]
             task = Task(t, c.prio, t + c.period, float(dw[self.idx]), c.label, c.kind, c.sector,
-                        tuple(tuple(p) for p in uv[self.idx]) if uv else ())
+                        uv[self.idx] if uv else ())
             step = self._step()
             self.idx += 1
             if self.idx >= len(dw):
@@ -144,16 +147,20 @@ class _Lane:
         self.after_pause: Optional[Task] = None  # the task chosen when the pause began: it starts right after it
         self.pauses: List[Tuple[float, float]] = []
         self.harmonic = False
+        self.nr = min((s.next_t for s in sources), default=math.inf)   # the next release (R1 g: kept, not searched)
 
     def next_release(self) -> float:
-        return min((s.next_t for s in self.sources), default=math.inf)
+        return self.nr
 
     def release_until(self, t: float) -> None:
+        if t < self.nr:
+            return
         for s in self.sources:
             while s.next_t <= t:
                 task = s.pop()
                 heapq.heappush(self.ready, (task.prio, task.deadline, task.release, self.seq, task))
                 self.seq += 1
+        self.nr = min((s.next_t for s in self.sources), default=math.inf)
 
     def peek(self) -> Optional[Task]:
         if self.after_pause is not None:
@@ -165,6 +172,24 @@ class _Lane:
             task, self.after_pause = self.after_pause, None
             return task
         return heapq.heappop(self.ready)[4]
+
+    def pull(self, t: float) -> bool:
+        """Common cadence (B3): with nothing ready at a slot, the next search dwell of the face is brought forward
+        to t when it is due within its own dwell step (the face joins the common slot instead of opening its own; its
+        later releases keep their schedule, so its revisit is unchanged). True when a dwell was brought."""
+        best = None
+        for src in self.sources:
+            c = getattr(src, "c", None)
+            if c is not None and c.kind == "search" and src.frames and src.next_t - t <= src._step():
+                if best is None or src.next_t < best.next_t:
+                    best = src
+        if best is None:
+            return False
+        task = best.pop()
+        heapq.heappush(self.ready, (task.prio, task.deadline, task.release, self.seq, task))
+        self.seq += 1
+        self.nr = min((s.next_t for s in self.sources), default=math.inf)
+        return True
 
     def has_work(self) -> bool:
         return self.after_pause is not None or bool(self.ready)
@@ -206,29 +231,39 @@ class OnlineScheduler:
         self.t = {b: 0.0 for b in BANDS}
         self._slots: Dict[str, List[Tuple[float, float]]] = {b: [] for b in BANDS}
         self.look_id = 0
+        self.align = True                       # B3: idle faces bring their next dwell into the common slot
+        self._geo: Dict[tuple, list] = {}
         self._frames = [tuple(np.array(v, float) for v in mo.face_frame(p)) for p in mo.FACE_PHI]
 
     # ----------------------------------------------------------------------------------------------- the looks
     def _looks(self, task: Task, t: float, face: int, band: str) -> List[Look]:
         if task.kind != "search" or not task.pointings or task.sector not in self.plans:
             return []
-        p = self.plans[task.sector]
-        f = float(p["freq_ghz"])
-        pat = rm._pattern(f)
-        hp0 = math.degrees(pat.tx.hpbw * rm.lambda_m(f) / rm.ARRAY_ENVELOPE_M)
-        n, eu, ev = self._frames[face]
+        key = (task.sector, face, task.pointings)
+        geo = self._geo.get(key)
+        if geo is None:                          # the pointings of a dwell: computed once (R1 g)
+            p = self.plans[task.sector]
+            f = float(p["freq_ghz"])
+            pat = rm._pattern(f)
+            hp0 = math.degrees(pat.tx.hpbw * rm.lambda_m(f) / rm.ARRAY_ENVELOPE_M)
+            n, eu, ev = self._frames[face]
+            geo = []
+            for (u, v) in task.pointings:
+                w = math.sqrt(max(0.0, 1.0 - u * u - v * v))
+                d = u * eu + v * ev + w * n
+                d = d / np.linalg.norm(d)
+                theta = math.degrees(math.asin(min(1.0, math.hypot(u, v))))
+                i = min(int(theta // mo.THETA_BIN_DEG), len(p["wf"]) - 1)
+                while i > 0 and p["wf"][i] is None:  # a pointing at the scan limit: the last planned bin
+                    i -= 1
+                geo.append(((float(d[0]), float(d[1]), float(d[2])), f, plan_ref(task.sector, i),
+                            hp0 / max(w, 1e-3)))
+            self._geo[key] = geo
         out = []
-        for (u, v) in task.pointings:
-            w = math.sqrt(max(0.0, 1.0 - u * u - v * v))
-            d = u * eu + v * ev + w * n
-            d = d / np.linalg.norm(d)
-            theta = math.degrees(math.asin(min(1.0, math.hypot(u, v))))
-            i = min(int(theta // mo.THETA_BIN_DEG), len(p["wf"]) - 1)
-            while i > 0 and p["wf"][i] is None:      # a pointing at the scan limit: the last planned bin
-                i -= 1
-            out.append(Look(look_id=self.look_id, t_s=float(t), face=int(face), band=band,
-                            dir_ship=(float(d[0]), float(d[1]), float(d[2])), freq_ghz=f, pol="V",
-                            waveform=plan_ref(task.sector, i), hpbw_deg=hp0 / max(w, 1e-3)))
+        tf, fc = float(t), int(face)
+        for d, f, ref, hp in geo:
+            out.append(Look(look_id=self.look_id, t_s=tf, face=fc, band=band, dir_ship=d, freq_ghz=f, pol="V",
+                            waveform=ref, hpbw_deg=hp))
             self.look_id += 1
         return out
 
@@ -237,39 +272,45 @@ class OnlineScheduler:
         """Ku task on a harmonic face: the end of the S slot it would overlap, else None."""
         if not lane.harmonic:
             return None
-        for a, b in reversed(self._slots["S"]):
-            if b <= t:
-                break
-            if a < t + dur and b > t:
-                return b
+        sl = self._slots["S"]                    # sorted, never overlapping: the first slot ending after t
+        k = bisect.bisect_right(sl, (t, math.inf))
+        if k > 0 and sl[k - 1][1] > t:
+            k -= 1
+        if k < len(sl) and sl[k][0] < t + dur and sl[k][1] > t:
+            return sl[k][1]
         return None
 
     def _advance_band(self, band: str, t_until: float, out: List[Event]) -> None:
-        lanes = self.lanes[band]
+        lanes = [ln for ln in self.lanes[band] if ln.sources]
+        slots = self._slots[band]
+        looks_of = self._looks
+        harm = any(ln.harmonic for ln in lanes)
         t = self.t[band]
         while True:
+            starts = []                          # the lanes that transmit in this slot
             for ln in lanes:
-                ln.release_until(t)
-            starts = []                          # (lane, first task) of this slot
-            for ln in lanes:
-                if ln.free_at > t or not ln.has_work():
-                    if not ln.has_work():
-                        ln.busy_run = 0.0        # idle: the contiguous transmission ends
+                if t >= ln.nr:
+                    ln.release_until(t)
+                head = ln.after_pause if ln.after_pause is not None else (ln.ready[0][4] if ln.ready else None)
+                if head is None:
+                    ln.busy_run = 0.0            # idle: the contiguous transmission ends
                     continue
-                task = ln.peek()
-                if ln.busy_run + task.duration > ln.lim and ln.busy_run > 0:
+
+                if ln.free_at > t:
+                    continue
+                if ln.busy_run > 0 and ln.busy_run + head.duration > ln.lim:
                     pause = ln.busy_run * ln.ratio   # (the offline rule: the task chosen runs right after it)
                     ln.after_pause = ln.take()
                     ln.pauses.append((t, pause))
                     ln.free_at = t + pause
                     ln.busy_run = 0.0
                     continue
-                if self._blocked(ln, t, task.duration) is not None:
+                if harm and ln.harmonic and self._blocked(ln, t, head.duration) is not None:
                     continue
-                starts.append(ln)
+                starts.append((ln, head))
             if not starts:
-                nxt = min([ln.next_release() for ln in lanes] + [ln.free_at for ln in lanes if ln.free_at > t]
-                          + [b for ln in lanes if ln.has_work() and ln.harmonic
+                nxt = min([ln.nr for ln in lanes] + [ln.free_at for ln in lanes if ln.free_at > t]
+                          + [b for ln in lanes if ln.harmonic and ln.has_work()
                              for b in [self._blocked(ln, t, ln.peek().duration)] if b is not None]
                           + [math.inf])
                 if not math.isfinite(nxt) or nxt >= t_until:
@@ -280,23 +321,32 @@ class OnlineScheduler:
             if t >= t_until:
                 self.t[band] = t
                 return
-            length = max(ln.peek().duration for ln in starts)
-            for ln in starts:
+            if self.align:                       # B3: the idle faces join the common slot with their next dwell
+                busy = {id(ln) for ln, _h in starts}
+                for ln in lanes:
+                    if (id(ln) not in busy and ln.free_at <= t and ln.after_pause is None and not ln.ready
+                            and not (ln.harmonic and band == "Ku") and ln.pull(t)):
+                        head = ln.ready[0][4]
+                        if not (ln.busy_run > 0 and ln.busy_run + head.duration > ln.lim):
+                            starts.append((ln, head))
+            length = max(h.duration for _ln, h in starts)
+            for ln, task in starts:
                 used = 0.0
-                while ln.has_work():
-                    task = ln.peek()
-                    if used > 0.0 and (used + task.duration > length + 1e-15
-                                       or ln.busy_run + task.duration > ln.lim
-                                       or self._blocked(ln, t + used, task.duration) is not None):
-                        break
+                face, lim = ln.face, ln.lim
+                while True:
                     ln.take()
                     ts = t + used
-                    out.append(Event(ts, task.duration, ln.face, band, task.kind, task.label, task.prio,
-                                     task.release, self._looks(task, ts, ln.face, band)))
+                    out.append(Event(ts, task.duration, face, band, task.kind, task.label, task.prio,
+                                     task.release, looks_of(task, ts, face, band)))
                     used += task.duration
                     ln.busy_run += task.duration
-                    ln.release_until(t + used)  # tasks released inside the slot may fill it
-            self._slots[band].append((t, t + length))
+                    if t + used >= ln.nr:
+                        ln.release_until(t + used)   # tasks released inside the slot may fill it
+                    task = ln.after_pause if ln.after_pause is not None else (ln.ready[0][4] if ln.ready else None)
+                    if (task is None or used + task.duration > length + 1e-15 or ln.busy_run + task.duration > lim
+                            or (ln.harmonic and self._blocked(ln, t + used, task.duration) is not None)):
+                        break
+            slots.append((t, t + length))
             t += length
 
     def advance(self, t_until: float) -> List[Event]:

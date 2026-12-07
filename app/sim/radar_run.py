@@ -11,7 +11,7 @@ the navigation stream and the oracle's answer to a look): the radar never sees t
 Outputs next to the mission file (I7): the radar journal <mission>.radar.npz (loop/journal.py) and the scoring file
 <mission>.scoring.npz (the association echo -> body, Truth side, for 6.6). Step 6.4-1: no look executed yet (6.4-2).
 
-Command line: python -m sim.radar_run <work file>
+Command line: python -m sim.radar_run <work file> [--seed N] [--t-end s]
 """
 from __future__ import annotations
 
@@ -96,7 +96,7 @@ def prepare(path: str, progress_cb: Optional[Callable[[str, float], None]] = Non
                 "plan_version": lp.PLAN_VERSION, "model_version": meta.get("model_version"), "seed": seed,
                 "params_hash": meta.get("params_hash")}
     inputs = RadarInputs(plan=plan, nav=lambda t: navigation.message(float(t)), oracle=lambda lk: oracle.look(lk),
-                         meta=run_meta)
+                         meta=run_meta, oracle_many=lambda lks: oracle.look_many(lks))
     return Setup(path, inputs, oracle, duration, mission, plan_cache, seed)
 
 
@@ -156,13 +156,17 @@ def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
 
 
 def main(argv: List[str]) -> int:
-    if len(argv) != 1:
-        print("usage: python -m sim.radar_run <work file>")
-        return 2
+    import argparse
+    ap = argparse.ArgumentParser(prog="python -m sim.radar_run", description="radar in the loop, headless run")
+    ap.add_argument("work_file")
+    ap.add_argument("--seed", type=int, default=None, help="session seed (default [tool.loop] seed)")
+    ap.add_argument("--t-end", type=float, default=None, help="stop at this scenario time (s)")
+    a = ap.parse_args(argv)
     try:
         t0 = time.time()
-        rp, sp = run(argv[0], lambda s, f: print(f"[radar run] {s} {100 * f:.0f} %", flush=True),
-                     lambda text: print(f"[radar run] {time.time() - t0:7.0f} s  {text}", flush=True))
+        rp, sp = run(a.work_file, lambda s, f: print(f"[radar run] {s} {100 * f:.0f} %", flush=True),
+                     lambda text: print(f"[radar run] {time.time() - t0:7.0f} s  {text}", flush=True),
+                     seed=a.seed, t_end_s=a.t_end)
     except (RadarRunError, lp.PlanError) as exc:
         print(f"[radar run] refused: {exc}")
         return 1

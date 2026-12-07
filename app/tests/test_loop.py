@@ -31,7 +31,7 @@ def test_interface_types():
     """6.4-1 b: a look checks its fields; an echo carries measurable quantities only (no id, no class)."""
     from dataclasses import fields
     from loop import interface as itf
-    assert itf.INTERFACE_VERSION == 2
+    assert itf.INTERFACE_VERSION == 3
     lk = itf.Look(look_id=0, t_s=1.5, face=2, band="S", dir_ship=(0.0, 0.6, 0.8), freq_ghz=2.8, pol="V",
                   waveform="W1", hpbw_deg=1.2)
     assert lk.face == 2
@@ -281,6 +281,7 @@ def _bare_scheduler(lanes_by_band):
     o.t = {b: 0.0 for b in ls.BANDS}
     o._slots = {b: [] for b in ls.BANDS}
     o.plans, o.look_id = {}, 0
+    o.align = True
     return o
 
 
@@ -350,6 +351,11 @@ def test_online_scheduler_on_a_plan(small_plan):
     assert looks and [lk.look_id for lk in looks] == list(range(len(looks)))
     assert [(e.t_s, e.face, e.kind) for e in a] == [(e.t_s, e.face, e.kind) for e in b]
     assert any(e.kind == "cal" for e in a)
+    o = ls.OnlineScheduler(m, res, seed=3)
+    ev = o.advance(3.0)
+    faces = {e.face for e in ev if e.band == "S"}
+    if len(faces) > 1:                               # B3: the faces share the common slots (idle faces join them)
+        assert len(o.slots("S")) < 0.8 * sum(1 for e in ev if e.band == "S")
     f = res["sectors"][0]["_plan"]["freq_ghz"]
     for lk in looks:
         d = np.array(lk.dir_ship)
@@ -507,3 +513,50 @@ def test_engine_played_equals_headless(small_plan, tmp_path):
     p = str(tmp_path / "j.radar.npz")
     lj.write(p, {}, b.looks, b.echoes, b.detections)
     assert lj.read(p)["detections"] == b.detections
+
+
+def test_oracle_look_many_equals_one_at_a_time():
+    """RMPv2 R1 g: the oracle's batch (vectorised pre-filter, then the exact look) gives exactly the echoes, the RCS
+    draws and the scoring rows of the looks answered one at a time, on looks at the bodies, near them and far off."""
+    import math
+    from core import optimizer as opt
+    from loop.interface import Look
+    from sim import geometry as geo
+    from sim import oracle as so
+    from sim import propagate as prop
+    from test_sim import _orbit_sc
+    rel = {"type": "relative", "phi_deg": 0.0, "eps_deg": 0.0, "v_close_mps": 900.0}
+    objs = [{"id": "A", "class": "KKV", "state": dict(rel, range_km=30.0),
+             "attitude": [{"t_s": 0.0, "attitude": {"type": "target", "id": "ship", "roll_deg": 20.0}}]},
+            {"id": "S", "class": "SHIP", "state": dict(rel, range_km=80.0, phi_deg=120.0, eps_deg=10.0)},
+            {"id": "B", "class": "DECOY", "state": dict(rel, range_km=5.0, phi_deg=60.0, eps_deg=-20.0)}]
+    sc = _orbit_sc(6.0, objs, step=0.1)
+    tr = prop.propagate(sc)
+    g = geo.geometry(sc, tr)
+    rng = np.random.default_rng(3)
+    looks = []
+    for n in range(600):
+        t = float(rng.uniform(0.2, 5.8))
+        m = tr.attitude("ship", t)
+        r, _v = geo.states_at(tr, t)
+        ra = r[0] + m @ geo.ARRAY_KM
+        oid = ("A", "S", "B")[n % 3]
+        d = (r[tr.row(oid)] - ra) @ m
+        d /= np.linalg.norm(d)
+        if n % 4 == 1:                                   # near: up to 4 beam widths off
+            ax = np.cross(d, rng.standard_normal(3))
+            ax /= np.linalg.norm(ax)
+            a = math.radians(float(rng.uniform(0.0, 4.0)))
+            d = d * math.cos(a) + np.cross(ax, d) * math.sin(a)
+        elif n % 4 == 2:                                 # anywhere
+            d = rng.standard_normal(3)
+            d /= np.linalg.norm(d)
+        f, _w, _u, _v2 = opt.face_of(np.array([d[0]]), np.array([d[1]]), np.array([d[2]]))
+        looks.append(Look(look_id=n, t_s=t, face=int(max(f[0], 0)), band="S", dir_ship=tuple(float(x) for x in d),
+                          freq_ghz=geo.F_S_GHZ, pol="V", waveform="W", hpbw_deg=1.0))
+    looks.sort(key=lambda x: x.t_s)
+    a, b = so.Oracle(sc, tr, g, seed=4), so.Oracle(sc, tr, g, seed=4)
+    one = [a.look(lk) for lk in looks]
+    many = b.look_many(looks)
+    assert many == one and a.scoring == b.scoring
+    assert sum(len(e) for e in one) > 100 and sum(1 for e in one if not e) > 100
