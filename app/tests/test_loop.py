@@ -2,6 +2,7 @@
 import ast
 import os
 
+import numpy as np
 import pytest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -207,3 +208,45 @@ def test_plan_identity_without_diagnostics():
     assert lp.compare(lp.without_diagnostics(rebuilt), lp.without_diagnostics(kept)) == []
     rebuilt["sectors"][0]["freq_ghz"] = 2.9
     assert len(lp.compare(lp.without_diagnostics(rebuilt), lp.without_diagnostics(kept))) == 1
+
+
+def test_look_tables_snr_within_tolerance(tmp_path):
+    """RMPv2 R1 b (decision C1, the user, 7 December 2026): the SNR read in the look tables (loop/tables.py) at any
+    scan angle of a bin and any range stays within tool.loop.snr_table_tol_db of the full model (montecarlo.bin_model
+    solved at that very angle, the plan's waveform, Pfa and pulse scale); the tables are cached and read back."""
+    import json
+    import math
+    from core import mission as md
+    from core import montecarlo as mc
+    from core import optimizer as mo
+    from core import radar_model as rm
+    from loop import tables as lt
+    sec = dict(md.new_sector([]), eps_min_deg=-60.0, eps_max_deg=60.0, phi_min_deg=0.0, phi_max_deg=90.0,
+               range_km=500.0)
+    mission = {"global": md.empty_mission()["global"], "sectors": [sec]}
+    res = mo.run(json.loads(json.dumps(mission)), workers=1, keep_plans=True, diagnostics=False)
+    plan = {"version": 1, "t_s": None, "mission_sig": "test", "result": res}
+    path = str(tmp_path / "m.plan_test.tables.pkl")
+    tabs = lt.load_or_build(plan, mission, path)
+    assert os.path.exists(path) and lt.load_or_build(plan, mission, path).sectors.keys() == tabs.sectors.keys()
+    st = tabs.sectors[sec["id"]]
+    p = res["sectors"][0]["_plan"]
+    tgt = mo.sector_target(sec)
+    worst, checked = 0.0, 0
+    for i in map(int, np.flatnonzero(st.valid)):
+        w = p["wf"][i]
+        r_c = rm.solve(w, st.freq_ghz, float(st.theta_deg[i]), tgt).range_km
+        for dth in (-0.45, 0.3):
+            th = float(st.theta_deg[i]) + dth
+            if st.bin_of(th) != i or th < 0.0:
+                continue
+            reach = float(p["range_km"][i]) * rm.solve(w, st.freq_ghz, th, tgt).range_km / r_c \
+                * float(p["pulse_scale"][i]) ** 0.25
+            bm = mc.bin_model(w, st.freq_ghz, th, tgt, sec, float(p["pfa"][i]), p.get("beam_spacing_hpbw"), reach,
+                              bool(p["short"][i]))
+            for frac in (0.3, 1.0):
+                r = frac * float(st.r_bin_km[i])
+                full = bm.x_avail_db + 40.0 * math.log10(bm.r_bin_km / r)
+                worst = max(worst, abs(st.snr_db(th, r, st.rcs_ref_dbsm + 3.0) - 3.0 - full))
+                checked += 1
+    assert checked > 10 and worst <= lt.SNR_TOL_DB, f"worst {worst:.3f} dB over {checked} checks"

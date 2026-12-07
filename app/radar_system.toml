@@ -1168,6 +1168,7 @@ galactic = { value = { pole_ra_deg = 192.85948, pole_dec_deg = 27.12825, centre_
 
 [tool.loop]             # radar in the loop (step 6.4, Documentation/Radar_in_the_loop_specification.md)
 plan_identity_rtol = { value = 1e-9, unit = "-", status = "V", source = "6.4-1 (I7): the plan rebuilt at the run's start must equal the kept exact calculation, every float within this relative tolerance, else the run is refused (user, 6 Dec 2026)", date = "2026-12-06" }
+snr_table_tol_db = { value = 0.5, unit = "dB", status = "V", source = "RMPv2 R1 (C1): the SNR read in the look tables (loop/tables.py) within this of the full model (user, 7 December 2026)", date = "2026-12-07" }
 
 [sim.kkv_launch]        # flight of the KKVs launched by the ships, Truth only (radar classes unchanged); Documentation/KKV_flight_specification.md
 eject_speed_mps = { value = 75.0, unit = "m/s", status = "V", source = "ejection speed out of the cell along its normal, relative to the ship (NISO and enemy ships, C4-C5) (user, 6 Dec 2026)", date = "2026-12-06" }
