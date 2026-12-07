@@ -2850,3 +2850,26 @@ to be recorded with the total duration (`performance-risks`).
 Discussion after the N3 of the main PC: the exact calculation is the best plan found at **one instant** (not a global optimum: discrete candidates, design rules [D]); the Timeline replays that fixed plan over the longest revisit (at most 60 s) with stationary statistics; projecting the exact calculation in time is out of reach (about 28 min per instant on KKV test), and so is the fast estimate near a body (5 to 9 min per instant, clutter).
 
 **Decisions of the user**: the target is a real-time play of the test scenario (x1, up to x100) after a preparation stage without a duration limit (1 to 2 h, whole PC and GPU, UE5 not loaded); the pace not held slows the play down (shown), never the fidelity; +/-10 % against the exact calculation; Truth shown or hidden (CMS view); a session log. Tool: **RMPv2**, new, in the V6 repository, **shared core**; RMP kept untouched (tag `avant-RMPv2-2026-12-07`). 6.4-2 to 6.4-6 absorbed into one engine (played and headless modes). R1 (look engine) decided as recommended: online scheduler with the present rules, scan-order dwells, common S / Ku slots, SNR by tables within +/-0.5 dB, log-normal RCS fluctuation per look (cell spread sdV / sdH), the detection decision of 5.4, Poisson false alarms per look, structure masking as an SNR loss (dense scene deferred), seed per session, KKV test as reference scene, numba on the CPU first, play clock 50 ms. Detail: `RMPv2_specification.md`.
+
+
+### Phase 6, 7 December 2026 (late): RMPv2 engine fidelity against the exact calculation, fix A, option B1
+
+- Measured (KKV test, sector S01, 200 s): the engine's search transmit time per face is +24 % above the plan's time
+  fraction (0.00583 against 0.00465); confirmations within 0-7 %. The engine replays the scan order (step 4.3 bis)
+  faithfully: the gap is between the scan order and the plan, in two causes that multiply.
+- Cause A (+12 %): the scan order read the 5-deg report bins (wf_by_bin), whose pulse is shortened to the bin's widest
+  angle, while the plan shortens the pulse per 1-deg bin. User: fix it in the shared core. Done, V6.53.3 (sector key
+  scan_tx_by_bin; core/scanorder._bin_time reads it, the 5-deg bins only for a result without it). Effect on the test
+  missions: scan frame transmit time -5 to -20 %, scheduler timelines by microseconds; no verdict, waveform or key
+  figure changed. N3 (84 min) and refreeze. The Timeline window, the scheduler and the Monte-Carlo timelines (M2)
+  carried the same bias since step 4.3 bis.
+- Cause B (+3.5 to +12.6 %): the real hexagonal lattice of the scan has more pointings than the plan's analytic count
+  (area / cell), mostly at the edges and off axis where pulses are longest (KKV test: 817 against 799 per face, 19
+  against 13.3 at 70-75 deg). Physical: the engine is closer to reality, the plan is optimistic. Options proposed: B1
+  the plan counts on the real lattice, B2 analytic edge correction, B3 budgets corrected after the optimisation, B4
+  the engine plays the plan's count (advised against), B5 accept and show. User: B1, measure its cost and its effect
+  on the verdicts first (measurement running, positions_table replaced in memory on the 9 test missions; the surface
+  classes' lattice per class is approximate in this measurement). The reference version stays V6.53.2 until B1.
+- Also in R1 g: idle faces bring their next search dwell into the common slot (B3 alignment): S slots 163 738 ->
+  41 140 per 100 s on KKV test; slot share 0.80 % against 0.48 % in the model (most of it is cause A and B), to recheck
+  after B1.
