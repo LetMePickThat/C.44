@@ -96,6 +96,18 @@ plans are prepared); its phases 1 to 3 would shorten the preparation stage (R4) 
 Values to put in `radar_system.toml` when R1 is coded (value, unit, status, source, date): C1 0.5 dB, C7 the default
 seed, D3 0.05 s.
 
+### 5.1 R1, points found in the code (the user, 7 December 2026, all as recommended)
+
+| # | Point | Decision |
+|---|---|---|
+| E1 | Ku, confirmation and track load during R1 (real tasks only in R3) | kept as a **reserved load drawn as in the Monte-Carlo** (Poisson arrivals, `montecarlo._arrivals`), so the S search meets a realistic competition; replaced by real tasks in R3 |
+| E2 | pointing with the fixed plan (A2) | the dwells stay fixed in the ship frame of `t_nav`; a volume tied to another frame drifts when the ship turns: **accepted for R1**, lifted in R2 |
+| E3 | fluctuation of a body without a calculator file (approximate model of its class, no sdV / sdH) | the **Swerling of its class**: a Gamma power drawn per look, as the Monte-Carlo B5 |
+| E4 | side of the fluctuation draw | **the world (the oracle)**, with the session seed: physics of the target, the radar never knows the spread; `Echo.rcs_dbsm` becomes the drawn value (meaning changed, structure unchanged) |
+| E5 | position losses | the **real angle offsets** given by the oracle with the real TX / RX patterns replace the analytic position law; the range and Doppler straddles stay drawn per look (as 5.4) |
+
+Reused as they are: the task classes per face and band (`scheduler._classes`), the scan-order dwells and their (u, v) (`scanorder.sector_scan`), the greedy rule with recharge pauses (`scheduler._timeline`, `montecarlo._greedy`), the look model per scan bin (`montecarlo.bin_model`: available SNR at the bin's range, samples, threshold from the Pfa, straddle samples), the exact decision (noncentral chi-square) and the Poisson false alarms (5.4), the oracle (6.4-1).
+
 ## 6. Tracker
 
 | Task | Content | Files | State |
@@ -103,5 +115,12 @@ seed, D3 0.05 s.
 | R0 a | framing of RMPv2 (T1-T8), R1 decisions (A1-D3), this specification | this file | **done** 7 Dec 2026 |
 | R0 b | roadmap, 6.4 specification (6.4-2 to 6.4-6 absorbed), decision journal | `Roadmap.md`, `Radar_in_the_loop_specification.md`, `Decision_journal.md` | **done** 7 Dec 2026 |
 | R0 c | reference tag of RMP `avant-RMPv2-2026-12-07`, pushed | git | **done** 7 Dec 2026 |
-| R1 | to cut into tasks at the start of R1 (structure of the engine, scheduler online, SNR tables, fluctuation, detection, false alarms, compilation, headless mode, measure on KKV test) | | to do |
+| R1 a | the cut of R1 below and the points E1-E5 written here | this file | **done** 7 Dec 2026 |
+| R1 b | **look tables**: at the session's start, one compact model per sector, face and scan bin from the rebuilt plan (`montecarlo.bin_model`), cached on disk next to the plan cache; test: the SNR of the tables against `bin_model` within C1 (0.5 dB) | `loop/tables.py` | to do |
+| R1 c | **online scheduler** per face and band: the same classes, the same rule, the common S / Ku slots (B3), the reserved load of E1; `advance(t)` gives the `Look`s (ship direction from (u, v), frequency, waveform, polarisation); test: the same sequence as the offline rule on the same tasks | `loop/schedule.py` | to do |
+| R1 d | **Truth fluctuation, world side** (E3, E4): `rcs_truth` loads sdV / sdH; the oracle draws the log-normal RCS per look with the session seed (Swerling of the class without a file); `Echo.rcs_dbsm` = the drawn value | `sim/rcs_truth.py`, `sim/oracle.py` | to do |
+| R1 e | **outcome of a look**, radar side: SNR = table + 40 log10(R_bin / R) + (Truth RCS - design RCS of the bin) - real off-axis loss (TX / RX patterns at the oracle's offsets, E5) - drawn straddles - structure masking (O3); exact decision (C4); false alarms (C5); `Echo.snr_db` filled | `loop/outcome.py` | to do |
+| R1 f | **streaming engine** `Engine.advance(dt)` for both modes (A1); the headless mode (`sim.radar_run`) writes the looks and the detections in the radar journal (journal version raised) | `loop/engine.py`, `loop/journal.py`, `sim/radar_run.py` | to do |
+| R1 g | **numba** on the hot paths (D2); measure x1 / x100 on KKV test (D1) with step counter and progress file | `loop/*` | to do |
+| R1 h | tests of R1 (run with the user's OK), values in `radar_system.toml` (C1 0.5 dB, C7 seed, D3 0.05 s), working notes, decision journal | | to do |
 | R2-R6 | framed each in turn with the user | | to do |
