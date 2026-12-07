@@ -1091,23 +1091,23 @@
        "bands": {
         "Ku": {
          "beams_max": 32,
-         "beams_mean": 0.7813088524563314,
+         "beams_mean": 0.7813088524563316,
          "beams_peak": 1,
-         "bits_per_s": 612597060027.2097,
+         "bits_per_s": 612597060027.2098,
          "buffer_peak_GB": 0.02,
          "face_input_peak_tbps": 3.136,
          "link_trsa_peak_tbps": 0.016,
-         "open_windows_mean": 0.7813088524563314,
+         "open_windows_mean": 0.7813088524563316,
          "ops_per_s": {
-          "banks": 95004800989.50739,
-          "beamforming": 95871439894258.31,
-          "cfar": 7422401624.035757,
-          "compression": 17828361993.19818,
+          "banks": 95004800989.5074,
+          "beamforming": 95871439894258.33,
+          "cfar": 7422401624.035759,
+          "compression": 17828361993.198185,
           "nulling": 0.0,
-          "repointing": 1957.547913894037,
+          "repointing": 1957.5479138940373,
           "tracks": 10000.0
          },
-         "ops_total_per_s": 95991695470822.61,
+         "ops_total_per_s": 95991695470822.62,
          "transport": "subarray_beams"
         },
         "S": {
@@ -1132,12 +1132,12 @@
          "transport": "raw"
         }
        },
-       "bits_per_s": 2092007267639.1233,
+       "bits_per_s": 2092007267639.1235,
        "bus_draw_MW_actual": 0.09466204712591073,
        "capacity_ops_per_s": 3.999989539963662e+18,
        "face_heat_kW_actual": 74.3975079934414,
        "jammers_nulled": 0,
-       "load": 2.5025939913432816e-05,
+       "load": 2.502593991343282e-05,
        "memory": {
         "bandwidth_TB_per_s": 200.0,
         "buffers_peak_TB": 0.0002699279314810329,
@@ -1146,13 +1146,13 @@
         "traffic_TB_per_s": 0.2631158650462498
        },
        "non_tx_kW_actual": 66.88110563534218,
-       "ops_total_per_s": 100103497881490.38,
+       "ops_total_per_s": 100103497881490.39,
        "power_kW": {
         "ceiling": 50.0,
-        "ops": 0.0010010349788149037,
+        "ops": 0.001001034978814904,
         "static": 10.0,
         "total": 10.001105635342197,
-        "transport": 0.00010460036338195617
+        "transport": 0.00010460036338195618
        }
       },
       "2": {
@@ -1465,8 +1465,8 @@
          "0": {
           "Ku time": 7.835007351610262e-05,
           "S time": 0.0,
-          "energy": 1385.055992008214,
-          "share": 0.49999999999999994
+          "energy": 1385.0559920082142,
+          "share": 0.5
          },
          "1": {
           "Ku time": 7.835007351610262e-05,
@@ -1486,7 +1486,7 @@
        {
         "faces": {
          "1": {
-          "Ku time": 0.0007029371278447268,
+          "Ku time": 0.0007029371278447269,
           "S time": 0.0,
           "energy": 11897.851572321719,
           "share": 1.0
@@ -1536,8 +1536,8 @@
         }
        },
        "1": {
-        "Ku time": 0.0009522837742710305,
-        "Ku time load": 0.0009522837742710305,
+        "Ku time": 0.0009522837742710306,
+        "Ku time load": 0.0009522837742710306,
         "S time": 0.0008317627148105424,
         "S time load": 0.0008317627148105424,
         "energy": 94637.86036089604,
@@ -1597,8 +1597,8 @@
       },
       {
        "fraction": 1.0,
-       "need_MW": 0.014667963585674073,
-       "served_MW": 0.014667963585674073,
+       "need_MW": 0.014667963585674074,
+       "served_MW": 0.014667963585674074,
        "tier": "P2 confirmation / initiation"
       },
       {
@@ -1681,10 +1681,10 @@
        "Ku": {
         "capacity": 0.9851525389358093,
         "feasible": true,
-        "load": 0.000952283776175598,
+        "load": 0.0009522837761755981,
         "load_by_priority": {
          "P0": 0.0001666666666666667,
-         "P2": 0.0007853411919899961,
+         "P2": 0.0007853411919899962,
          "P3": 2.7591751893518917e-07
         },
         "mean_wait_s": {
@@ -1952,7 +1952,7 @@
       }
      ],
      "slots": {
-      "Ku": 0.000952283776175598,
+      "Ku": 0.0009522837761755981,
       "S": 0.014847461064190682
      }
     },
@@ -1985,7 +1985,7 @@
        "calibration_ku_time": 0.0001666666666666667,
        "calibration_s_time": 3.3333333333333335e-05,
        "cap_MW": 2.0,
-       "confirm_energy": 0.0007340264064454382,
+       "confirm_energy": 0.0007340264064454383,
        "confirm_ku_time": 7.835007367280277e-05,
        "confirm_s_time": 0.0,
        "coolant_flow_L_s": 5.5958728267369615,
@@ -2036,7 +2036,7 @@
        "calibration_s_time": 3.3333333333333335e-05,
        "cap_MW": 2.0,
        "confirm_energy": 0.007039430147842145,
-       "confirm_ku_time": 0.0007812872029234039,
+       "confirm_ku_time": 0.000781287202923404,
        "confirm_s_time": 0.0,
        "coolant_flow_L_s": 5.71982011790496,
        "cooling_capacity_kW": 15899.520000000002,
@@ -2067,7 +2067,7 @@
        "store_obs_ok": true,
        "store_usable_MJ": 4.0,
        "total_energy": 0.04731893027508588,
-       "total_ku_time": 0.000952283776175598,
+       "total_ku_time": 0.0009522837761755981,
        "total_s_time": 0.0008333333333333334,
        "transient_MW_per_us": {
         "Ku": 141.34615384615387,
@@ -2195,7 +2195,7 @@
          "admissible": true,
          "faces": {
           "0": {
-           "energy_fraction": 0.0007340264064454382,
+           "energy_fraction": 0.0007340264064454383,
            "ku_time_fraction": 7.835007367280277e-05,
            "s_time_fraction": 0.0
           },
@@ -2212,13 +2212,13 @@
          "admissible": true,
          "faces": {
           "0": {
-           "energy_fraction": 0.0010218618244494868,
-           "ku_time_fraction": 0.00011460199922397104,
+           "energy_fraction": 0.001021861824449486,
+           "ku_time_fraction": 0.00011460199922397099,
            "s_time_fraction": 0.0
           },
           "1": {
-           "energy_fraction": 0.001021861824449487,
-           "ku_time_fraction": 0.00011460199922397106,
+           "energy_fraction": 0.0010218618244494863,
+           "ku_time_fraction": 0.00011460199922397099,
            "s_time_fraction": 0.0
           }
          },
@@ -2239,7 +2239,7 @@
         "cluster_tx": "sequential x37",
         "faces": {
          "0": {
-          "energy_fraction": 0.0007340264064454382,
+          "energy_fraction": 0.0007340264064454383,
           "ku_time_fraction": 7.835007367280277e-05,
           "s_time_fraction": 0.0
          },
@@ -2250,7 +2250,7 @@
          }
         },
         "ku_looks_fa": 76.0,
-        "ku_looks_true": 15.990650596760428,
+        "ku_looks_true": 15.990650596760437,
         "margin_db": 3.223,
         "round_trips": 2,
         "success": 0.9995037121307114,
@@ -2356,12 +2356,12 @@
          "faces": {
           "2": {
            "energy_fraction": 0.004387564400460972,
-           "ku_time_fraction": 0.0005320408711519892,
+           "ku_time_fraction": 0.000532040871151989,
            "s_time_fraction": 0.0
           },
           "3": {
-           "energy_fraction": 0.0004290043013906272,
-           "ku_time_fraction": 5.2515970257522344e-05,
+           "energy_fraction": 0.00042900430139062716,
+           "ku_time_fraction": 5.251597025752234e-05,
            "s_time_fraction": 0.0
           }
          },
@@ -2467,7 +2467,7 @@
          "faces": {
           "1": {
            "energy_fraction": 0.006305403741396706,
-           "ku_time_fraction": 0.000702937129250601,
+           "ku_time_fraction": 0.0007029371292506012,
            "s_time_fraction": 0.0
           }
          },
@@ -2478,8 +2478,8 @@
          "admissible": true,
          "faces": {
           "1": {
-           "energy_fraction": 0.007726694608028208,
-           "ku_time_fraction": 0.0008816030929609177,
+           "energy_fraction": 0.007726694608028206,
+           "ku_time_fraction": 0.0008816030929609172,
            "s_time_fraction": 0.0
           }
          },
@@ -2491,7 +2491,7 @@
          "faces": {
           "1": {
            "energy_fraction": 0.006549887828297868,
-           "ku_time_fraction": 2.4377622122172444e-06,
+           "ku_time_fraction": 2.437762212217245e-06,
            "s_time_fraction": 0.0009491255932627038
           }
          },
@@ -2576,16 +2576,16 @@
         "faces": {
          "1": {
           "energy_fraction": 0.006305403741396706,
-          "ku_time_fraction": 0.000702937129250601,
+          "ku_time_fraction": 0.0007029371292506012,
           "s_time_fraction": 0.0
          }
         },
         "ku_looks_fa": 124.0,
-        "ku_looks_true": 35.68453591734452,
+        "ku_looks_true": 35.68453591734453,
         "margin_db": 4.072,
         "round_trips": 2,
         "success": 0.9995080321770626,
-        "success_first_attempt": 0.9855180751150583,
+        "success_first_attempt": 0.9855180751150582,
         "targets_view": "peak",
         "why_not": ""
        },
@@ -2639,7 +2639,7 @@
         "structure_rise_k_max": 2.3472537683397963e-05,
         "surfaces": {
          "EARTH": {
-          "clutter_ratio_max_db": -89.13878394867154,
+          "clutter_ratio_max_db": -89.13878394867156,
           "doppler_rejected": false,
           "in_main_lobe_pct": 0.0,
           "min_distance_km": null,
@@ -3067,87 +3067,6 @@
    "rate_max_dps": 30.0,
    "sectors": {},
    "track_axis_sigma_deg": 0.001225149325113947
-  },
-  "saturation": {
-   "brackets": {
-    "MOON/0": {
-     "binding_alone": "F2 energy",
-     "cost_per_track": {
-      "F2 Ku beams": 2.2695505232095403e-08,
-      "F2 Ku time": 1.474403483176347e-07,
-      "F2 compute": 8.912942842678956e-11,
-      "F2 energy": 1.4965501699756856e-06,
-      "F2 heat": 9.21639719672282e-08,
-      "F2 memory bandwidth": 1.437987211510422e-09,
-      "ship energy": 3.741375424887172e-07
-     },
-     "extra_alone": 502944,
-     "n_targets": 2.0,
-     "r_min_km": 5.0,
-     "target_type": null
-    }
-   },
-   "critique": {
-    "brackets": {
-     "MOON/0": {
-      "binding_critique": "F2 energy",
-      "extra_critique": 1199409
-     }
-    },
-    "cumulative": {
-     "assemblies": 9,
-     "binding": "F2 energy (bisection)",
-     "bisected": true,
-     "extra": {
-      "MOON/0": 1016686
-     },
-     "p": 508343.4401070828,
-     "verified": true
-    },
-    "first_shed": "tracks of bracket MOON/0 (other), the farthest first",
-    "ku_levers": false,
-    "mode": "PRIO_SEARCH",
-    "search_floors": {},
-    "track_floors": {
-     "MOON/0": {
-      "limited_by": "p_loss_max",
-      "p_loss_per_update": {
-       "2.0": 0.00036106682100409994,
-       "4.0": 0.0020872310696619448,
-       "8.0": 1.0
-      },
-      "t_max_s": 4.769542584409689
-     }
-    }
-   },
-   "cumulative": {
-    "assemblies": 1,
-    "binding": "F2 energy",
-    "bisected": false,
-    "extra": {
-     "MOON/0": 502944
-    },
-    "p": 251472.04712059302,
-    "verified": true
-   },
-   "extrapolated": true,
-   "flags": [
-    "saturation critique: cumulative cut back by bisection (F2 energy above 80 % at the linear estimate)"
-   ],
-   "load_ceiling": 0.8,
-   "probe": {
-    "MOON/0": 1.0
-   },
-   "room": {
-    "F2 Ku beams": 0.76875,
-    "F2 Ku time": 0.7990333641354624,
-    "F2 compute": 0.7999749740600867,
-    "F2 energy": 0.7526810697249142,
-    "F2 heat": 0.7928050405070028,
-    "F2 memory bandwidth": 0.7986844206747687,
-    "ship energy": 0.7275704403115448
-   },
-   "tracking_budgets": 1
   },
   "scheduler": {
    "eclipse_db": {
@@ -4229,7 +4148,7 @@
      "structure_rise_k_max": 7.310709671226906e-05,
      "surfaces": {
       "EARTH": {
-       "clutter_ratio_max_db": 57.765831993581465,
+       "clutter_ratio_max_db": 57.76583199358147,
        "doppler_rejected": null,
        "in_main_lobe_pct": 43.88840992432604,
        "min_distance_km": 1368.6149901649515,
@@ -5018,7 +4937,7 @@
      "structure_rise_k_max": 9.682878638146774e-05,
      "surfaces": {
       "EARTH": {
-       "clutter_ratio_max_db": -59.71874559682068,
+       "clutter_ratio_max_db": -59.718745596820696,
        "doppler_rejected": null,
        "in_main_lobe_pct": 0.0,
        "min_distance_km": null,
@@ -5613,7 +5532,7 @@
       },
       "faces_peak": {
        "0": {
-        "energy_fraction": 0.0007340264064454382,
+        "energy_fraction": 0.0007340264064454383,
         "ku_time_fraction": 7.835007367280277e-05,
         "s_time_fraction": 0.0
        },
@@ -5624,7 +5543,7 @@
        }
       },
       "ku_looks_fa": 76.0,
-      "ku_looks_true": 15.990650596760428,
+      "ku_looks_true": 15.990650596760437,
       "margin_db": 3.223,
       "round_trips": 2,
       "success": 0.9995037121307114,
@@ -5972,16 +5891,16 @@
       "faces_peak": {
        "1": {
         "energy_fraction": 0.006305403741396706,
-        "ku_time_fraction": 0.000702937129250601,
+        "ku_time_fraction": 0.0007029371292506012,
         "s_time_fraction": 0.0
        }
       },
       "ku_looks_fa": 124.0,
-      "ku_looks_true": 35.68453591734452,
+      "ku_looks_true": 35.68453591734453,
       "margin_db": 4.072,
       "round_trips": 2,
       "success": 0.9995080321770626,
-      "success_first_attempt": 0.9855180751150583,
+      "success_first_attempt": 0.9855180751150582,
       "targets_view": "nominal",
       "why_not": ""
      },
@@ -6035,7 +5954,7 @@
       "structure_rise_k_max": 2.3472537683397963e-05,
       "surfaces": {
        "EARTH": {
-        "clutter_ratio_max_db": -89.13878394867154,
+        "clutter_ratio_max_db": -89.13878394867156,
         "doppler_rejected": false,
         "in_main_lobe_pct": 0.0,
         "min_distance_km": null,
@@ -8371,19 +8290,9 @@
    ],
    "redundancy": [],
    "saturation": {
-    "brackets": {
-     "MOON/0": {
-      "binding": "F2 energy",
-      "critical_alone": 1199409,
-      "critical_cumulative": 1016686,
-      "manageable_alone": 502944,
-      "manageable_cumulative": 502944,
-      "n_targets": 2.0,
-      "t_max_s": 4.769542584409689
-     }
-    },
-    "first_shed": "tracks of bracket MOON/0 (other), the farthest first",
-    "load_ceiling": 0.8,
+    "brackets": {},
+    "first_shed": null,
+    "load_ceiling": null,
     "mode": "PRIO_SEARCH",
     "p2_unreachable": [],
     "state_at_spec": "nominal"
@@ -8440,8 +8349,7 @@
    "at the real revisits: S: common transmit slots take 11.8 % of the time: echoes eclipsed, 0.54 dB (step 4.3; not in the plan yet, step 5.2)",
    "at the real revisits: sector EARTH: no admissible confirmation mode at any Ku frequency (part of the sector is out of Ku reach; part of the sector is out of Ku reach; part of the sector is out of Ku reach; confirmation probability < 0.9995 even with 15 dB margin)",
    "at the real revisits: sector MOON: no admissible confirmation mode at any Ku frequency (confirmation probability < 0.9995 even with 15 dB margin; confirmation probability < 0.9995 even with 15 dB margin; confirmation probability < 0.9995 even with 15 dB margin)",
-   "at the real revisits: sector SUN: 1.00 % of the Ku positions above the budget T_sys (235.0 K): sky noise up to +10.0 dB, range reduced there",
-   "saturation critique: cumulative cut back by bisection (F2 energy above 80 % at the linear estimate)"
+   "at the real revisits: sector SUN: 1.00 % of the Ku positions above the budget T_sys (235.0 K): sky noise up to +10.0 dB, range reduced there"
   ]
  },
  "validation": []

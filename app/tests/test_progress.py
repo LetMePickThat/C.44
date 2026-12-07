@@ -85,7 +85,7 @@ def test_progress_events_of_the_exact_calculation(tmp_path, monkeypatch):
     ev = [ln.split("\t") for ln in open(fp, encoding="utf-8").read().splitlines() if "\t" in ln]
     kinds = [(e[1], e[2].split("|")[0]) for e in ev if e[1] != "options"]   # (P8: the options line first)
     assert kinds[0] == ("expect", "sector") and ("begin", "sector") in kinds and ("end", "sector") in kinds
-    phases = [e[3] for e in ev if e[1] == "phase"]
+    phases = [e[3] for e in ev if e[1] == "phase" and e[2].startswith("sector|")]   # (task k: the stages have their own)
     assert "frequencies" in phases and phases[-1] == "plan"
     assert any(e[1] == "begin" and e[2] == "stage|Verdict" for e in ev)
     assert pg.path() is None                                  # the events stopped with the calculation

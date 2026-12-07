@@ -5,22 +5,22 @@
     "at_avg_power_kw": 0.0,
     "at_ku_time_fraction": 0.0,
     "at_unreachable_tracks": 0.0,
-    "avg_power_kw": 38.47244578023225,
-    "energy_fraction": 0.02156986677668576,
-    "energy_j_per_refresh": 4616693.49362787,
+    "avg_power_kw": 38.472445780232285,
+    "energy_fraction": 0.02156986677668578,
+    "energy_j_per_refresh": 4616693.493627874,
     "positions": 105.94333742071925,
-    "time_fraction_min": 0.0031406078187944694,
+    "time_fraction_min": 0.0031406078187944724,
     "unreachable_pct": 0.0
    },
    "1": {
     "at_avg_power_kw": 0.0,
     "at_ku_time_fraction": 0.0,
     "at_unreachable_tracks": 0.0,
-    "avg_power_kw": 18.759069249812054,
-    "energy_fraction": 0.010517413602567844,
-    "energy_j_per_refresh": 2251088.3099774467,
+    "avg_power_kw": 18.759069249812057,
+    "energy_fraction": 0.010517413602567846,
+    "energy_j_per_refresh": 2251088.309977447,
     "positions": 39.57959225172561,
-    "time_fraction_min": 0.0015313525918213922,
+    "time_fraction_min": 0.0015313525918213926,
     "unreachable_pct": 0.0
    },
    "2": {
@@ -38,11 +38,11 @@
     "at_avg_power_kw": 0.0,
     "at_ku_time_fraction": 0.0,
     "at_unreachable_tracks": 0.0,
-    "avg_power_kw": 18.759069249812054,
-    "energy_fraction": 0.010517413602567844,
-    "energy_j_per_refresh": 2251088.3099774467,
+    "avg_power_kw": 18.75906924981206,
+    "energy_fraction": 0.010517413602567848,
+    "energy_j_per_refresh": 2251088.3099774476,
     "positions": 39.57959225172561,
-    "time_fraction_min": 0.0015313525918213922,
+    "time_fraction_min": 0.001531352591821393,
     "unreachable_pct": 0.0
    }
   },
@@ -73,11 +73,11 @@
     "at_avg_power_kw": 0.0038053554166243408,
     "at_ku_time_fraction": 1.876084517209031e-07,
     "at_unreachable_tracks": 0.0,
-    "avg_power_kw": 131.91803857713478,
-    "energy_fraction": 0.07396084287972483,
-    "energy_j_per_refresh": 2638284.6644343636,
+    "avg_power_kw": 131.9180385771348,
+    "energy_fraction": 0.07396084287972485,
+    "energy_j_per_refresh": 2638284.664434364,
     "positions": 213.25675491698502,
-    "time_fraction_min": 0.010768508834425972,
+    "time_fraction_min": 0.010768508834425976,
     "unreachable_pct": 0.25974814349510184
    }
   },
@@ -86,22 +86,22 @@
     "at_avg_power_kw": 0.0,
     "at_ku_time_fraction": 0.0,
     "at_unreachable_tracks": 0.0,
-    "avg_power_kw": 3.5290836075797976,
-    "energy_fraction": 0.0019786073309223926,
-    "energy_j_per_refresh": 211745.01645478784,
+    "avg_power_kw": 3.529083607579799,
+    "energy_fraction": 0.0019786073309223935,
+    "energy_j_per_refresh": 211745.01645478792,
     "positions": 482.29612078131845,
-    "time_fraction_min": 0.00028808845776161614,
+    "time_fraction_min": 0.00028808845776161625,
     "unreachable_pct": 0.0
    },
    "3": {
     "at_avg_power_kw": 0.0,
     "at_ku_time_fraction": 0.0,
     "at_unreachable_tracks": 0.0,
-    "avg_power_kw": 0.8106832799512299,
-    "energy_fraction": 0.00045451569277717786,
-    "energy_j_per_refresh": 48640.99679707379,
+    "avg_power_kw": 0.8106832799512304,
+    "energy_fraction": 0.00045451569277717813,
+    "energy_j_per_refresh": 48640.99679707382,
     "positions": 83.31685083379817,
-    "time_fraction_min": 6.617822693479428e-05,
+    "time_fraction_min": 6.617822693479432e-05,
     "unreachable_pct": 0.0
    }
   }
@@ -1343,7 +1343,7 @@
           "cfar": 1971840.8045747078,
           "compression": 13137076.276109388,
           "nulling": 0.0,
-          "repointing": 8.017878292598125,
+          "repointing": 8.017878292598123,
           "tracks": 0.0
          },
          "ops_total_per_s": 75074802739.19171,
@@ -1784,15 +1784,15 @@
        {
         "faces": {
          "2": {
-          "Ku time": 2.511457425685669e-07,
+          "Ku time": 2.511457425685668e-07,
           "S time": 0.0,
-          "energy": 11.958320037151188,
+          "energy": 11.958320037151186,
           "share": 0.8447369685489671
          },
          "3": {
-          "Ku time": 5.222236477869565e-08,
+          "Ku time": 5.2222364778695646e-08,
           "S time": 0.0,
-          "energy": 2.1979445545268512,
+          "energy": 2.197944554526851,
           "share": 0.15526303145103293
          }
         },
@@ -2602,23 +2602,23 @@
          "admissible": true,
          "faces": {
           "0": {
-           "energy_fraction": 9.12567548357447e-05,
-           "ku_time_fraction": 9.279608821399704e-06,
+           "energy_fraction": 9.125675483574462e-05,
+           "ku_time_fraction": 9.279608821399696e-06,
            "s_time_fraction": 0.0
           },
           "1": {
-           "energy_fraction": 4.2928768296064816e-05,
-           "ku_time_fraction": 4.376098954920367e-06,
+           "energy_fraction": 4.292876829606479e-05,
+           "ku_time_fraction": 4.376098954920364e-06,
            "s_time_fraction": 0.0
           },
           "2": {
-           "energy_fraction": 1.634891938319338e-05,
-           "ku_time_fraction": 1.7625629673048085e-06,
+           "energy_fraction": 1.6348919383193366e-05,
+           "ku_time_fraction": 1.7625629673048068e-06,
            "s_time_fraction": 0.0
           },
           "3": {
-           "energy_fraction": 4.292876829606482e-05,
-           "ku_time_fraction": 4.376098954920367e-06,
+           "energy_fraction": 4.292876829606478e-05,
+           "ku_time_fraction": 4.376098954920364e-06,
            "s_time_fraction": 0.0
           }
          },
@@ -2686,8 +2686,8 @@
         "ku_looks_true": 15.729669384982143,
         "margin_db": 3.164,
         "round_trips": 2,
-        "success": 0.9995020535702488,
-        "success_first_attempt": 0.9847579297518565,
+        "success": 0.9995020535702487,
+        "success_first_attempt": 0.9847579297518566,
         "targets_view": "peak",
         "why_not": ""
        },
@@ -2783,18 +2783,18 @@
          "admissible": true,
          "faces": {
           "0": {
-           "energy_fraction": 5.400363958420058e-05,
-           "ku_time_fraction": 5.36037248553453e-06,
+           "energy_fraction": 5.400363958420057e-05,
+           "ku_time_fraction": 5.360372485534528e-06,
            "s_time_fraction": 0.0
           },
           "1": {
-           "energy_fraction": 4.405099620199334e-05,
-           "ku_time_fraction": 4.3293085808275855e-06,
+           "energy_fraction": 4.405099620199332e-05,
+           "ku_time_fraction": 4.329308580827583e-06,
            "s_time_fraction": 0.0
           },
           "3": {
-           "energy_fraction": 9.952643382207229e-06,
-           "ku_time_fraction": 1.0310639047069435e-06,
+           "energy_fraction": 9.952643382207225e-06,
+           "ku_time_fraction": 1.0310639047069431e-06,
            "s_time_fraction": 0.0
           }
          },
@@ -3077,13 +3077,13 @@
          "admissible": true,
          "faces": {
           "2": {
-           "energy_fraction": 6.337449702136309e-06,
-           "ku_time_fraction": 2.5114574307085837e-07,
+           "energy_fraction": 6.3374497021363085e-06,
+           "ku_time_fraction": 2.511457430708583e-07,
            "s_time_fraction": 0.0
           },
           "3": {
-           "energy_fraction": 1.1648260808477815e-06,
-           "ku_time_fraction": 5.222236488314038e-08,
+           "energy_fraction": 1.1648260808477813e-06,
+           "ku_time_fraction": 5.222236488314037e-08,
            "s_time_fraction": 0.0
           }
          },
@@ -3117,18 +3117,18 @@
         "cluster_tx": "sequential x19",
         "faces": {
          "2": {
-          "energy_fraction": 6.337449702136309e-06,
-          "ku_time_fraction": 2.5114574307085837e-07,
+          "energy_fraction": 6.3374497021363085e-06,
+          "ku_time_fraction": 2.511457430708583e-07,
           "s_time_fraction": 0.0
          },
          "3": {
-          "energy_fraction": 1.1648260808477815e-06,
-          "ku_time_fraction": 5.222236488314038e-08,
+          "energy_fraction": 1.1648260808477813e-06,
+          "ku_time_fraction": 5.222236488314037e-08,
           "s_time_fraction": 0.0
          }
         },
         "ku_looks_fa": 38.0,
-        "ku_looks_true": 19.41956234410251,
+        "ku_looks_true": 19.419562344102488,
         "margin_db": 4.98,
         "round_trips": 1,
         "success": 0.9995123751784244,
@@ -3648,155 +3648,6 @@
    "rate_max_dps": 30.0,
    "sectors": {},
    "track_axis_sigma_deg": 0.001225149325113947
-  },
-  "saturation": {
-   "brackets": {
-    "KV/0": {
-     "binding_alone": "F1 Ku beams",
-     "cost_per_track": {
-      "F1 Ku beams": 0.0001409984515396662,
-      "F1 Ku time": 6.451275878393519e-08,
-      "F1 compute": 5.545840045003849e-07,
-      "F1 energy": 8.561876476608628e-07,
-      "F1 heat": 4.1406130586173165e-08,
-      "F1 memory bandwidth": 8.933661889555062e-06,
-      "F2 Ku beams": 0.00011985066202916116,
-      "F2 Ku time": 5.282590414822242e-08,
-      "F2 compute": 4.713997007711292e-07,
-      "F2 energy": 7.126647714872563e-07,
-      "F2 heat": 3.445625688972784e-08,
-      "F2 memory bandwidth": 7.593737946167311e-06,
-      "F4 Ku beams": 2.114778951050489e-05,
-      "F4 Ku time": 1.1686854635713133e-08,
-      "F4 compute": 8.317557392558164e-08,
-      "F4 energy": 1.435230824031332e-07,
-      "F4 heat": 6.951133520339807e-09,
-      "F4 memory bandwidth": 1.3399239433854267e-06,
-      "ship energy": 4.280938238304738e-07
-     },
-     "extra_alone": 5452,
-     "n_targets": 5.0,
-     "r_min_km": 0.0,
-     "target_type": null
-    },
-    "KV/1": {
-     "binding_alone": "F1 energy",
-     "cost_per_track": {
-      "F1 Ku beams": 7.049922576983304e-05,
-      "F1 Ku time": 3.475663159013721e-05,
-      "F1 compute": 2.772920022501922e-07,
-      "F1 energy": 0.000276996141993815,
-      "F1 heat": 1.3395823285464043e-05,
-      "F1 memory bandwidth": 4.466830944777527e-06,
-      "F2 Ku beams": 5.992533101458077e-05,
-      "F2 Ku time": 2.9543875845900103e-05,
-      "F2 compute": 2.3569985038556533e-07,
-      "F2 energy": 0.00023540988938512754,
-      "F2 heat": 1.1381709813028709e-05,
-      "F2 memory bandwidth": 3.7968689730836674e-06,
-      "F4 Ku beams": 1.0573894755252464e-05,
-      "F4 Ku time": 5.212755744237273e-06,
-      "F4 compute": 4.158778696279089e-08,
-      "F4 energy": 4.158625240245798e-05,
-      "F4 heat": 2.0141122126131745e-06,
-      "F4 memory bandwidth": 6.699619716927145e-07,
-      "ship energy": 0.00013849807099692137
-     },
-     "extra_alone": 2127,
-     "n_targets": 3.0,
-     "r_min_km": 250.0,
-     "target_type": null
-    }
-   },
-   "critique": {
-    "brackets": {
-     "KV/0": {
-      "binding_critique": "F1 Ku beams",
-      "extra_critique": 13251
-     },
-     "KV/1": {
-      "binding_critique": "F1 energy",
-      "extra_critique": 2127
-     }
-    },
-    "cumulative": {
-     "assemblies": 1,
-     "binding": "F1 energy",
-     "bisected": false,
-     "extra": {
-      "KV/0": 3538,
-      "KV/1": 2123
-     },
-     "p": 707.7173751608877,
-     "verified": true
-    },
-    "first_shed": "tracks of bracket KV/1 (other), the farthest first",
-    "ku_levers": false,
-    "mode": "PRIO_SEARCH",
-    "search_floors": {},
-    "track_floors": {
-     "KV/0": {
-      "limited_by": "p_loss_max",
-      "p_loss_per_update": {
-       "1.0": 0.0002981034794049643,
-       "2.0": 0.0016606107959355422,
-       "4.0": 1.0
-      },
-      "t_max_s": 2.4292419958474403
-     },
-     "KV/1": {
-      "limited_by": "loss already above p_loss_max at the period asked",
-      "p_loss_per_update": {
-       "2.0": 0.040350299627481205,
-       "4.0": 0.04040004153725282,
-       "8.0": 0.040610169788757894
-      },
-      "t_max_s": 2.0
-     }
-    }
-   },
-   "cumulative": {
-    "assemblies": 1,
-    "binding": "F1 energy",
-    "bisected": false,
-    "extra": {
-     "KV/0": 3528,
-     "KV/1": 2116
-    },
-    "p": 705.5802966468808,
-    "verified": true
-   },
-   "extrapolated": true,
-   "flags": [
-    "saturation: bracket KV/1 loses 4 % of its tracks per update at its period asked (above p_loss_max 1 %): no stretching"
-   ],
-   "load_ceiling": 0.8,
-   "probe": {
-    "KV/0": 1.0,
-    "KV/1": 1.0
-   },
-   "room": {
-    "F1 Ku beams": 0.76875,
-    "F1 Ku time": 0.7995914987193575,
-    "F1 compute": 0.7999674832927771,
-    "F1 energy": 0.5893496057862222,
-    "F1 heat": 0.788951742308721,
-    "F1 memory bandwidth": 0.7703661052176716,
-    "F2 Ku beams": 0.76875,
-    "F2 Ku time": 0.7996295803444117,
-    "F2 compute": 0.7999726404236056,
-    "F2 energy": 0.6243323615661218,
-    "F2 heat": 0.7898121545713076,
-    "F2 memory bandwidth": 0.7750547319492888,
-    "F4 Ku beams": 0.76875,
-    "F4 Ku time": 0.799791010196299,
-    "F4 compute": 0.7999949046355554,
-    "F4 energy": 0.7296509632500338,
-    "F4 heat": 0.7924177215323869,
-    "F4 memory bandwidth": 0.7954582780347424,
-    "ship energy": 0.6769557861571343
-   },
-   "tracking_budgets": 1
   },
   "scheduler": {
    "eclipse_db": {
@@ -7204,8 +7055,8 @@
       "ku_looks_true": 15.729669384982143,
       "margin_db": 3.164,
       "round_trips": 2,
-      "success": 0.9995020535702488,
-      "success_first_attempt": 0.9847579297518565,
+      "success": 0.9995020535702487,
+      "success_first_attempt": 0.9847579297518566,
       "targets_view": "nominal",
       "why_not": ""
      },
@@ -7710,18 +7561,18 @@
       },
       "faces_peak": {
        "2": {
-        "energy_fraction": 6.337449702136309e-06,
-        "ku_time_fraction": 2.5114574307085837e-07,
+        "energy_fraction": 6.3374497021363085e-06,
+        "ku_time_fraction": 2.511457430708583e-07,
         "s_time_fraction": 0.0
        },
        "3": {
-        "energy_fraction": 1.1648260808477815e-06,
-        "ku_time_fraction": 5.222236488314038e-08,
+        "energy_fraction": 1.1648260808477813e-06,
+        "ku_time_fraction": 5.222236488314037e-08,
         "s_time_fraction": 0.0
        }
       },
       "ku_looks_fa": 38.0,
-      "ku_looks_true": 19.41956234410251,
+      "ku_looks_true": 19.419562344102488,
       "margin_db": 4.98,
       "round_trips": 1,
       "success": 0.9995123751784244,
@@ -8042,7 +7893,7 @@
      "id": "FWD.P confirm",
      "kind": "spec",
      "limit": 0.9995,
-     "load": 0.9958928595025216,
+     "load": 0.9958928595027436,
      "note": "",
      "object": "FWD",
      "priority": "P2",
@@ -8050,12 +7901,12 @@
      "state": "OK",
      "step": "3.2",
      "unit": "",
-     "value": 0.9995020535702488,
+     "value": 0.9995020535702487,
      "with_reuse": {
-      "load": 0.9821970982734045,
+      "load": 0.9821970982731825,
       "state": "OK",
       "unit": "",
-      "value": 0.9995089014508634
+      "value": 0.9995089014508635
      }
     },
     {
@@ -8283,10 +8134,10 @@
      "unit": "",
      "value": 0.9995123751784244,
      "with_reuse": {
-      "load": 0.9803158921864976,
+      "load": 0.9803158921862756,
       "state": "OK",
       "unit": "",
-      "value": 0.9995098420539068
+      "value": 0.9995098420539069
      }
     },
     {
@@ -10232,28 +10083,9 @@
    ],
    "redundancy": [],
    "saturation": {
-    "brackets": {
-     "KV/0": {
-      "binding": "F1 Ku beams",
-      "critical_alone": 13251,
-      "critical_cumulative": 3538,
-      "manageable_alone": 5452,
-      "manageable_cumulative": 3528,
-      "n_targets": 5.0,
-      "t_max_s": 2.4292419958474403
-     },
-     "KV/1": {
-      "binding": "F1 energy",
-      "critical_alone": 2127,
-      "critical_cumulative": 2123,
-      "manageable_alone": 2127,
-      "manageable_cumulative": 2116,
-      "n_targets": 3.0,
-      "t_max_s": 2.0
-     }
-    },
-    "first_shed": "tracks of bracket KV/1 (other), the farthest first",
-    "load_ceiling": 0.8,
+    "brackets": {},
+    "first_shed": null,
+    "load_ceiling": null,
     "mode": "PRIO_SEARCH",
     "p2_unreachable": [],
     "state_at_spec": "nominal"
@@ -10308,8 +10140,7 @@
    "face F1: the transmissions of a revisit, packed together, would exhaust the face storage: the scheduler must spread them (at most 0.32 s of contiguous transmission at peak power) (step 4.1)",
    "face F2: the transmissions of a revisit, packed together, would exhaust the face storage: the scheduler must spread them (at most 0.32 s of contiguous transmission at peak power) (step 4.1)",
    "face F4: the transmissions of a revisit, packed together, would exhaust the face storage: the scheduler must spread them (at most 0.32 s of contiguous transmission at peak power) (step 4.1)",
-   "at the real revisits: S: common transmit slots take 11.7 % of the time: echoes eclipsed, 0.54 dB (step 4.3; not in the plan yet, step 5.2)",
-   "saturation: bracket KV/1 loses 4 % of its tracks per update at its period asked (above p_loss_max 1 %): no stretching"
+   "at the real revisits: S: common transmit slots take 11.7 % of the time: echoes eclipsed, 0.54 dB (step 4.3; not in the plan yet, step 5.2)"
   ]
  },
  "validation": []

@@ -829,3 +829,14 @@ snapshots 17656 values differ (17658 on the desktop: 2 values of float noise bet
 and no constraint state changed in any of the 9 missions (checked row by row). The S01 frequency change explained
 (above). REFROZEN from the computed cases (update_snapshots.py); then the snapshot tests, the false-alarm test and the
 frozen-verdict test: 14 passed.
+
+N3 of 7 December 2026 (main PC, 41.5 min, code 687d3d1): self-test, cost table and the 10 cases OK; test suite 401
+passed, 1 failed, 1 skipped: test_every_parameter_is_read_by_the_code, TEST DEFECT (loop.plan and sim.oracle, 6.4-1,
+read tool.loop.plan_identity_rtol and sim.oracle.beam_cone_hpbw at import, never imported by the test; and
+sim.rcs_files was read only through other tests' order): imports and rcs_truth.class_files() added in the test.
+Before it, test_progress.py::test_progress_events_of_the_exact_calculation (TEST DEFECT since task k: the
+mission-level stages now have their own phases): the 'last phase = plan' check restricted to the sector phases.
+Snapshots: 16 values differ in 3 cases (synthetic_mix 6, sky_demo 5, target_library 5), all the saturation table
+(/run/saturation, verdict saturation brackets / first_shed / load_ceiling) and its warning(s): EXPECTED, saturation
+table never computed by default (user, 6 December 2026, 8c50ef9: "snapshots to refreeze in the next N3"); no other
+value changed. REFROZEN from the computed cases (update_snapshots.py); snapshot tests 12 passed, the fixed tests passed.

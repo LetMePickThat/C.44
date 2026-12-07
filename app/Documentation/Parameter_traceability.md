@@ -3,12 +3,12 @@
 This document is **generated** by `tools/gen_param_trace.py` at the end of every full test pass N3; do not edit it by hand. For every parameter of the model and of the scenario simulator it gives the value, unit, status, date and source written in `radar_system.toml`, the modules and functions of the code that read it (recorded while the N3 computes the test missions and runs the test suite), the section of the reference `Documentation/design/radar_design.tex` that describes it, and the history of its changes of value and of status taken from git. The settings of the tool (`[tool.*]`) are listed in an annex with their value and unit only.
 
 - Model version: **V6.53.2**
-- Stamp of the values: `b4db6b69bcfe351b`
-- Stamp of the statuses: `df39154e24fef494`
-- Generated on 2026-12-06, at commit `7c36f41`
-- Entries: 537 of the model and the simulator (V: 534, D: 3, ?: 0), 329 settings of the tool
+- Stamp of the values: `a98cb63238243b74`
+- Stamp of the statuses: `2fa7393d88ae0ed0`
+- Generated on 2026-12-07, at commit `687d3d1`
+- Entries: 538 of the model and the simulator (V: 535, D: 3, ?: 0), 330 settings of the tool
 - Readers recorded in: case_mission_environment, case_mission_example, case_mission_example_csv, case_mission_frames, case_mission_redundancy_demo, case_mission_sky_demo, case_mission_synthetic_mix, case_mission_target_library, case_mission_veille500, case_model, cost_table, self_test, suite
-- Parameters read only when a module is loaded (a module constant): 185. For those, the reader given is the module, not the function in which the value acts.
+- Parameters read only when a module is loaded (a module constant): 186. For those, the reader given is the module, not the function in which the value acts.
 - Parameters with no reader recorded: 0
 
 The column "Read by" writes `module`: function, and "(module load)" marks a read when the module is loaded. The column "Reference" names the section of the reference that describes the parameter.
@@ -65,6 +65,7 @@ The column "Read by" writes `module`: function, and "(module load)" marks a read
 - [`[ship.materials.radiator]`](#shipmaterialsradiator) (2)
 - [`[sim]`](#sim) (21)
 - [`[sim.kkv_launch]`](#simkkv_launch) (29)
+- [`[sim.oracle]`](#simoracle) (1)
 - [`[sim.kkv_pointing]`](#simkkv_pointing) (6)
 - [`[sim.rcs_files]`](#simrcs_files) (1)
 - [`[sim.bodies]`](#simbodies) (2)
@@ -119,7 +120,7 @@ Changes of value and of status:
 | Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
 | `beam_spacing_hpbw` | 1.4 | HPBW | V | 2026-10-21 | `core/radar_model.py`: (module load) | Detection criterion; Search optimiser | hexagonal TX beam lattice of the search, in TX beamwidths: optimum of the step-2.3 criterion (Pd AVERAGED over the cell, real pattern): 1.4 at Pd 0.9 per look, 1.6 at 0.5, flat within 0.1 dB from 1.3 to 1.6; was 1.04 (worst-point optimum, V6.0.10). Corner of a cell -7.9 dB, so the lattice must be shifted every frame (grid_dithering). Per-sector tuning at 3.1 |
-| `beam_spacing_options_hpbw` | [1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2.0] | HPBW | V | 2026-10-23 | `core/cost_estimate.py`: _live_allocation<br>`core/cost_profile.py`: compute<br>`core/radar_model.py`: (module load) | Detection criterion; Search optimiser | spacings the search optimiser tries for every sector, at every centre frequency, the cheapest kept (step 3.1, P5 E7 a: exact search; range 1.3-2.0 on a 0.1 step, user: the cumulative criterion lowers the Pd asked of a look, so the optimum often reached 1.6, the top of the step-2.3 range); beam_spacing_hpbw stays the value of the functions without a sector (fast estimate, model checks) |
+| `beam_spacing_options_hpbw` | [1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2.0] | HPBW | V | 2026-10-23 | `core/cost_estimate.py`: _live_allocation<br>`core/radar_model.py`: (module load) | Detection criterion; Search optimiser | spacings the search optimiser tries for every sector, at every centre frequency, the cheapest kept (step 3.1, P5 E7 a: exact search; range 1.3-2.0 on a 0.1 step, user: the cumulative criterion lowers the Pd asked of a look, so the optimum often reached 1.6, the top of the step-2.3 range); beam_spacing_hpbw stays the value of the functions without a sector (fast estimate, model checks) |
 | `grid_dithering` | vrai |  | V | 2026-10-21 | `core/radar_model.py`: (module load) | Detection criterion; Search optimiser | the scheduler shifts the search lattice every frame (random or 3-4 offset sequence, step 2.3 option a): a radially closing target does not stay at the same place of its cell, so its position is drawn anew at each revisit (only 'true' is implemented; scheduler rule for 4.3) |
 | `rx_beam_spacing_hpbw` | 0.5 | HPBW_RX | V | 2026-10-20 | `core/radar_model.py`: (module load) | Detection criterion; Search optimiser | lattice of the digital RX beams formed in each TX position, in RX beamwidths (step 1.1, option C): residual RX grid loss 1.672 x 0.5^2 = 0.42 dB, ~3.4 RX beams per TX position at -25 dB (count -> compute load, 4.4); optimiser may tune it at 3.1 / 5.2 |
 | `enable_grid_loss` | vrai |  | V | 2026-10-20 | `core/radar_model.py`: (module load) | Detection criterion; Search optimiser | mean TX grid loss over the cell (V6.0.1); mean vs worst point revisited at 2.3 |
@@ -1057,6 +1058,14 @@ Changes of value and of status:
 
 No change of value or of status since the entries were added.
 
+## `[sim.oracle]`
+
+| Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
+|---|---|---|---|---|---|---|---|
+| `beam_cone_hpbw` | 3 | HPBW | V | 2026-12-06 | `sim/oracle.py`: (module load) | The tool and its place in the project (scenario simulator) | O1: a body within this many half-power beam widths of the beam axis gives an echo (main lobe and first side lobes, weighed by the antenna gain in 6.4-3), none beyond (user, 6 Dec 2026) |
+
+No change of value or of status since the entries were added.
+
 ## `[sim.kkv_pointing]`
 
 | Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
@@ -1500,3 +1509,4 @@ Changes of value and of status:
 | `tool.mission_defaults.bracket.angle_zone_deg` | 0.2 |  |
 | `tool.mission_defaults.bracket.range_acc_m` | 10 |  |
 | `tool.mission_defaults.bracket.vr_acc_mps` | 5 |  |
+| `tool.loop.plan_identity_rtol` | 1e-09 | - |

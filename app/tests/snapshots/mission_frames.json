@@ -5,22 +5,22 @@
     "at_avg_power_kw": 0.0,
     "at_ku_time_fraction": 0.0,
     "at_unreachable_tracks": 0.0,
-    "avg_power_kw": 654.4097631276076,
-    "energy_fraction": 0.3668997673986654,
-    "energy_j_per_refresh": 13088195.262552151,
+    "avg_power_kw": 654.4097631276056,
+    "energy_fraction": 0.36689976739866437,
+    "energy_j_per_refresh": 13088195.262552112,
     "positions": 32.188523300184514,
-    "time_fraction_min": 0.05342120515327409,
+    "time_fraction_min": 0.053421205153273935,
     "unreachable_pct": 0.0
    },
    "2": {
     "at_avg_power_kw": 0.0,
     "at_ku_time_fraction": 0.0,
     "at_unreachable_tracks": 0.0,
-    "avg_power_kw": 654.4097631276076,
-    "energy_fraction": 0.3668997673986654,
-    "energy_j_per_refresh": 13088195.26255215,
+    "avg_power_kw": 654.4097631276056,
+    "energy_fraction": 0.36689976739866437,
+    "energy_j_per_refresh": 13088195.262552112,
     "positions": 32.188523300184514,
-    "time_fraction_min": 0.05342120515327409,
+    "time_fraction_min": 0.053421205153273935,
     "unreachable_pct": 0.0
    }
   },
@@ -42,33 +42,33 @@
     "at_avg_power_kw": 0.0,
     "at_ku_time_fraction": 0.0,
     "at_unreachable_tracks": 0.0,
-    "avg_power_kw": 476.9200614785195,
-    "energy_fraction": 0.2673888280455027,
-    "energy_j_per_refresh": 9538401.229570389,
+    "avg_power_kw": 476.920061478519,
+    "energy_fraction": 0.26738882804550246,
+    "energy_j_per_refresh": 9538401.22957038,
     "positions": 20.650679073133603,
-    "time_fraction_min": 0.038932249916613836,
+    "time_fraction_min": 0.0389322499166138,
     "unreachable_pct": 100.0
    },
    "1": {
     "at_avg_power_kw": 0.0,
     "at_ku_time_fraction": 0.0,
     "at_unreachable_tracks": 0.0,
-    "avg_power_kw": 264.7185876085674,
-    "energy_fraction": 0.14841647189904097,
-    "energy_j_per_refresh": 5294371.752171349,
+    "avg_power_kw": 264.7185876085668,
+    "energy_fraction": 0.14841647189904061,
+    "energy_j_per_refresh": 5294371.752171336,
     "positions": 11.845312926151493,
-    "time_fraction_min": 0.02160968062110755,
+    "time_fraction_min": 0.021609680621107494,
     "unreachable_pct": 26.282391601357364
    },
    "3": {
     "at_avg_power_kw": 0.0,
     "at_ku_time_fraction": 0.0,
     "at_unreachable_tracks": 0.0,
-    "avg_power_kw": 264.7185876085674,
-    "energy_fraction": 0.14841647189904097,
-    "energy_j_per_refresh": 5294371.752171349,
+    "avg_power_kw": 264.7185876085668,
+    "energy_fraction": 0.14841647189904061,
+    "energy_j_per_refresh": 5294371.752171336,
     "positions": 11.845312926151493,
-    "time_fraction_min": 0.02160968062110755,
+    "time_fraction_min": 0.021609680621107494,
     "unreachable_pct": 26.282391601357364
    }
   },
@@ -77,11 +77,11 @@
     "at_avg_power_kw": 0.0,
     "at_ku_time_fraction": 0.0,
     "at_unreachable_tracks": 0.0,
-    "avg_power_kw": 664.499447831125,
-    "energy_fraction": 0.3725566251954593,
-    "energy_j_per_refresh": 13289988.9566225,
+    "avg_power_kw": 664.4994478311247,
+    "energy_fraction": 0.3725566251954592,
+    "energy_j_per_refresh": 13289988.956622496,
     "positions": 28.40452120223688,
-    "time_fraction_min": 0.05424485288417347,
+    "time_fraction_min": 0.05424485288417346,
     "unreachable_pct": 100.0
    },
    "1": {
@@ -99,11 +99,11 @@
     "at_avg_power_kw": 0.0,
     "at_ku_time_fraction": 0.0,
     "at_unreachable_tracks": 0.0,
-    "avg_power_kw": 664.499447831125,
-    "energy_fraction": 0.3725566251954593,
-    "energy_j_per_refresh": 13289988.9566225,
+    "avg_power_kw": 664.4994478311247,
+    "energy_fraction": 0.3725566251954592,
+    "energy_j_per_refresh": 13289988.956622494,
     "positions": 28.40452120223688,
-    "time_fraction_min": 0.05424485288417347,
+    "time_fraction_min": 0.05424485288417346,
     "unreachable_pct": 100.0
    },
    "3": {
@@ -123,44 +123,44 @@
     "at_avg_power_kw": 0.0,
     "at_ku_time_fraction": 0.0,
     "at_unreachable_tracks": 0.0,
-    "avg_power_kw": 2.0912811753535667,
-    "energy_fraction": 0.0011724925574693975,
-    "energy_j_per_refresh": 41825.62350707133,
+    "avg_power_kw": 2.091281175353567,
+    "energy_fraction": 0.0011724925574693977,
+    "energy_j_per_refresh": 41825.623507071345,
     "positions": 359.0417121374728,
-    "time_fraction_min": 0.00017071683064110747,
+    "time_fraction_min": 0.00017071683064110753,
     "unreachable_pct": 0.0
    },
    "1": {
     "at_avg_power_kw": 0.0,
     "at_ku_time_fraction": 0.0,
     "at_unreachable_tracks": 0.0,
-    "avg_power_kw": 2.0912811753535667,
-    "energy_fraction": 0.0011724925574693975,
-    "energy_j_per_refresh": 41825.62350707133,
+    "avg_power_kw": 2.091281175353567,
+    "energy_fraction": 0.0011724925574693977,
+    "energy_j_per_refresh": 41825.623507071345,
     "positions": 359.0417121374728,
-    "time_fraction_min": 0.00017071683064110747,
+    "time_fraction_min": 0.00017071683064110753,
     "unreachable_pct": 0.0
    },
    "2": {
     "at_avg_power_kw": 0.0,
     "at_ku_time_fraction": 0.0,
     "at_unreachable_tracks": 0.0,
-    "avg_power_kw": 2.0912811753535667,
-    "energy_fraction": 0.0011724925574693975,
-    "energy_j_per_refresh": 41825.62350707133,
+    "avg_power_kw": 2.091281175353567,
+    "energy_fraction": 0.0011724925574693977,
+    "energy_j_per_refresh": 41825.623507071345,
     "positions": 359.0417121374728,
-    "time_fraction_min": 0.00017071683064110747,
+    "time_fraction_min": 0.00017071683064110753,
     "unreachable_pct": 0.0
    },
    "3": {
     "at_avg_power_kw": 0.0,
     "at_ku_time_fraction": 0.0,
     "at_unreachable_tracks": 0.0,
-    "avg_power_kw": 2.0912811753535667,
-    "energy_fraction": 0.0011724925574693975,
-    "energy_j_per_refresh": 41825.62350707133,
+    "avg_power_kw": 2.091281175353567,
+    "energy_fraction": 0.0011724925574693977,
+    "energy_j_per_refresh": 41825.623507071345,
     "positions": 359.0417121374728,
-    "time_fraction_min": 0.00017071683064110747,
+    "time_fraction_min": 0.00017071683064110753,
     "unreachable_pct": 0.0
    }
   }
@@ -1517,7 +1517,7 @@
           "cfar": 43809277097.494675,
           "compression": 32422873780.122734,
           "nulling": 0.0,
-          "repointing": 956.0560287310391,
+          "repointing": 956.0560287310392,
           "tracks": 0.0
          },
          "ops_total_per_s": 159188546258841.06,
@@ -1640,23 +1640,23 @@
        "bands": {
         "Ku": {
          "beams_max": 32,
-         "beams_mean": 0.3909591788345773,
+         "beams_mean": 0.39095917883457737,
          "beams_peak": 1,
-         "bits_per_s": 398174759832.58075,
+         "bits_per_s": 398174759832.5808,
          "buffer_peak_GB": 0.04,
          "face_input_peak_tbps": 1.568,
          "link_trsa_peak_tbps": 0.008,
-         "open_windows_mean": 0.3909591788345773,
+         "open_windows_mean": 0.39095917883457737,
          "ops_per_s": {
-          "banks": 89442268267.26682,
-          "beamforming": 62314349913798.89,
-          "cfar": 6987697095.958758,
+          "banks": 89442268267.26683,
+          "beamforming": 62314349913798.9,
+          "cfar": 6987697095.958759,
           "compression": 11880385172.931046,
           "nulling": 0.0,
-          "repointing": 979.6424023785412,
+          "repointing": 979.6424023785413,
           "tracks": 0.0
          },
-         "ops_total_per_s": 62422660265314.69,
+         "ops_total_per_s": 62422660265314.695,
          "transport": "subarray_beams"
         },
         "S": {
@@ -1681,12 +1681,12 @@
          "transport": "raw"
         }
        },
-       "bits_per_s": 2757377959343.5063,
+       "bits_per_s": 2757377959343.507,
        "bus_draw_MW_actual": 0.10713073241659671,
        "capacity_ops_per_s": 3.9999862131102034e+18,
        "face_heat_kW_actual": 75.80620663942335,
        "jammers_nulled": 0,
-       "load": 1.6605433489905726e-05,
+       "load": 1.660543348990573e-05,
        "memory": {
         "bandwidth_TB_per_s": 200.0,
         "buffers_peak_TB": 0.00019345991750287228,
@@ -1695,13 +1695,13 @@
         "traffic_TB_per_s": 0.34595926865814314
        },
        "non_tx_kW_actual": 66.88080208394818,
-       "ops_total_per_s": 66421505022341.35,
+       "ops_total_per_s": 66421505022341.36,
        "power_kW": {
         "ceiling": 50.0,
         "ops": 0.0006642150502234135,
         "static": 10.0,
         "total": 10.00080208394819,
-        "transport": 0.00013786889796717534
+        "transport": 0.00013786889796717536
        }
       },
       "3": {
@@ -2086,7 +2086,7 @@
        {
         "faces": {
          "0": {
-          "Ku time": 0.00046766716042319703,
+          "Ku time": 0.00046766716042319714,
           "S time": 0.0,
           "energy": 7148.150687290266,
           "share": 0.3173246194922374
@@ -2098,7 +2098,7 @@
           "share": 0.1826753805077626
          },
          "2": {
-          "Ku time": 0.00046766716042319714,
+          "Ku time": 0.0004676671604231972,
           "S time": 0.0,
           "energy": 7148.150687290266,
           "share": 0.3173246194922374
@@ -2127,7 +2127,7 @@
           "share": 0.5304533878852417
          },
          "1": {
-          "Ku time": 0.00023226638495095703,
+          "Ku time": 0.00023226638495095706,
           "S time": 0.0,
           "energy": 3611.809518370438,
           "share": 0.23477330605737926
@@ -2156,7 +2156,7 @@
           "share": 0.5
          },
          "2": {
-          "Ku time": 0.00027403102361628947,
+          "Ku time": 0.0002740310236162895,
           "S time": 0.0,
           "energy": 4315.352166049351,
           "share": 0.5
@@ -2173,8 +2173,8 @@
       ],
       "faces": {
        "0": {
-        "Ku time": 0.0011636404184145477,
-        "Ku time load": 0.0011636404184145477,
+        "Ku time": 0.0011636404184145479,
+        "Ku time load": 0.0011636404184145479,
         "S time": 0.0019257467101490046,
         "S time load": 0.0019257467101490046,
         "energy": 110852.2736189241,
@@ -2201,8 +2201,8 @@
         }
        },
        "2": {
-        "Ku time": 0.0009084784936785217,
-        "Ku time load": 0.0009084784936785217,
+        "Ku time": 0.0009084784936785218,
+        "Ku time load": 0.0009084784936785218,
         "S time": 0.0019443392229093462,
         "S time load": 0.0019443392229093462,
         "energy": 107221.0888834498,
@@ -2270,7 +2270,7 @@
        "Ku": {
         "capacity": 0.9662890053449911,
         "feasible": true,
-        "load": 0.0011636404207418284,
+        "load": 0.0011636404207418286,
         "load_by_priority": {
          "P0": 0.0001666666666666667,
          "P2": 0.0009969737540751619
@@ -2406,16 +2406,16 @@
        "Ku": {
         "capacity": 0.9662890053449911,
         "feasible": true,
-        "load": 0.0009084784954954786,
+        "load": 0.0009084784954954787,
         "load_by_priority": {
          "P0": 0.0001666666666666667,
          "P2": 0.000741811828828812
         },
         "mean_wait_s": {
-         "calibration Ku": 4.916328709296575e-06,
-         "confirmation AXIS": 4.920799149504552e-06,
-         "confirmation ORBIT": 4.920799149504552e-06,
-         "confirmation PROT": 4.920799149504552e-06
+         "calibration Ku": 4.9163287092965756e-06,
+         "confirmation AXIS": 4.920799149504553e-06,
+         "confirmation ORBIT": 4.920799149504553e-06,
+         "confirmation PROT": 4.920799149504553e-06
         },
         "stretch": {},
         "timeline": {
@@ -2938,7 +2938,7 @@
        "store_obs_ok": true,
        "store_usable_MJ": 4.0,
        "total_energy": 0.053610544548945975,
-       "total_ku_time": 0.0009084784954954786,
+       "total_ku_time": 0.0009084784954954787,
        "total_s_time": 0.0019333333333333333,
        "transient_MW_per_us": {
         "Ku": 141.34615384615387,
@@ -2961,8 +2961,8 @@
        "confirm_s_time": 0.0,
        "coolant_flow_L_s": 11.803909124844449,
        "cooling_capacity_kW": 15899.520000000002,
-       "dissipation_kW": 126.66488480087156,
-       "dissipation_kW_m2": 9.526254083877708,
+       "dissipation_kW": 126.66488480087155,
+       "dissipation_kW_m2": 9.526254083877706,
        "face_heat_kW": 236.07818249688896,
        "heat_burst_deficit_MJ": 0.0,
        "heat_burst_ok": true,
@@ -3051,23 +3051,23 @@
          "admissible": true,
          "faces": {
           "0": {
-           "energy_fraction": 5.269825609470189e-06,
-           "ku_time_fraction": 2.0330152902966883e-07,
+           "energy_fraction": 5.269825609470187e-06,
+           "ku_time_fraction": 2.0330152902966872e-07,
            "s_time_fraction": 0.0
           },
           "1": {
-           "energy_fraction": 5.269825609470188e-06,
-           "ku_time_fraction": 2.0330152902966877e-07,
+           "energy_fraction": 5.269825609470186e-06,
+           "ku_time_fraction": 2.0330152902966864e-07,
            "s_time_fraction": 0.0
           },
           "2": {
-           "energy_fraction": 5.269825609470187e-06,
-           "ku_time_fraction": 2.0330152902966872e-07,
+           "energy_fraction": 5.269825609470186e-06,
+           "ku_time_fraction": 2.0330152902966864e-07,
            "s_time_fraction": 0.0
           },
           "3": {
-           "energy_fraction": 5.269825609470187e-06,
-           "ku_time_fraction": 2.0330152902966872e-07,
+           "energy_fraction": 5.269825609470186e-06,
+           "ku_time_fraction": 2.0330152902966861e-07,
            "s_time_fraction": 0.0
           }
          },
@@ -3109,11 +3109,11 @@
          }
         },
         "ku_looks_fa": 40.0,
-        "ku_looks_true": 5.7926725203863745,
+        "ku_looks_true": 5.792672520386374,
         "margin_db": 2.402,
         "round_trips": 2,
-        "success": 0.9995031718432947,
-        "success_first_attempt": 0.9863116498819167,
+        "success": 0.9995031718432948,
+        "success_first_attempt": 0.9863116498819168,
         "targets_view": "peak",
         "why_not": ""
        },
@@ -3203,8 +3203,8 @@
          "admissible": true,
          "faces": {
           "3": {
-           "energy_fraction": 0.08579523086705967,
-           "ku_time_fraction": 0.010794543873609636,
+           "energy_fraction": 0.0857952308670596,
+           "ku_time_fraction": 0.01079454387360963,
            "s_time_fraction": 0.0
           }
          },
@@ -3231,7 +3231,7 @@
          }
         },
         "ku_looks_fa": 76.0,
-        "ku_looks_true": 17.59569873196898,
+        "ku_looks_true": 17.59569873196897,
         "margin_db": 4.482,
         "round_trips": 2,
         "success": 0.9995056899383445,
@@ -3322,7 +3322,7 @@
          "faces": {
           "0": {
            "energy_fraction": 0.0037882449460505617,
-           "ku_time_fraction": 0.0004676671613585313,
+           "ku_time_fraction": 0.0004676671613585314,
            "s_time_fraction": 0.0
           },
           "1": {
@@ -3332,7 +3332,7 @@
           },
           "2": {
            "energy_fraction": 0.0037882449460505617,
-           "ku_time_fraction": 0.0004676671613585314,
+           "ku_time_fraction": 0.00046766716135853147,
            "s_time_fraction": 0.0
           },
           "3": {
@@ -3348,23 +3348,23 @@
          "admissible": true,
          "faces": {
           "0": {
-           "energy_fraction": 0.005224285088567797,
-           "ku_time_fraction": 0.000648529535915331,
+           "energy_fraction": 0.005224285088567793,
+           "ku_time_fraction": 0.0006485295359153306,
            "s_time_fraction": 0.0
           },
           "1": {
-           "energy_fraction": 0.0030053950111869803,
-           "ku_time_fraction": 0.0003741980146973599,
+           "energy_fraction": 0.003005395011186978,
+           "ku_time_fraction": 0.0003741980146973596,
            "s_time_fraction": 0.0
           },
           "2": {
-           "energy_fraction": 0.005224285088567798,
-           "ku_time_fraction": 0.0006485295359153311,
+           "energy_fraction": 0.005224285088567793,
+           "ku_time_fraction": 0.0006485295359153307,
            "s_time_fraction": 0.0
           },
           "3": {
-           "energy_fraction": 0.0030053950111869803,
-           "ku_time_fraction": 0.0003741980146973599,
+           "energy_fraction": 0.003005395011186978,
+           "ku_time_fraction": 0.0003741980146973596,
            "s_time_fraction": 0.0
           }
          },
@@ -3386,7 +3386,7 @@
         "faces": {
          "0": {
           "energy_fraction": 0.0037882449460505617,
-          "ku_time_fraction": 0.0004676671613585313,
+          "ku_time_fraction": 0.0004676671613585314,
           "s_time_fraction": 0.0
          },
          "1": {
@@ -3396,7 +3396,7 @@
          },
          "2": {
           "energy_fraction": 0.0037882449460505617,
-          "ku_time_fraction": 0.0004676671613585314,
+          "ku_time_fraction": 0.00046766716135853147,
           "s_time_fraction": 0.0
          },
          "3": {
@@ -3406,11 +3406,11 @@
          }
         },
         "ku_looks_fa": 76.0,
-        "ku_looks_true": 17.10433789125867,
+        "ku_looks_true": 17.104337891258673,
         "margin_db": 3.574,
         "round_trips": 2,
-        "success": 0.9995024780090556,
-        "success_first_attempt": 0.9859650860971039,
+        "success": 0.9995024780090558,
+        "success_first_attempt": 0.985965086097104,
         "targets_view": "peak",
         "why_not": ""
        },
@@ -3462,7 +3462,7 @@
         "structure_rise_k_max": 0.002732864067959114,
         "surfaces": {
          "EARTH": {
-          "clutter_ratio_max_db": -29.576822498302825,
+          "clutter_ratio_max_db": -29.576822498302818,
           "doppler_rejected": false,
           "in_main_lobe_pct": 0.0,
           "min_distance_km": null,
@@ -3498,7 +3498,7 @@
           },
           "1": {
            "energy_fraction": 0.001914120134371549,
-           "ku_time_fraction": 0.0002322663854154898,
+           "ku_time_fraction": 0.00023226638541548982,
            "s_time_fraction": 0.0
           },
           "3": {
@@ -3514,18 +3514,18 @@
          "admissible": true,
          "faces": {
           "0": {
-           "energy_fraction": 0.00585807808364788,
-           "ku_time_fraction": 0.0007222466841491756,
+           "energy_fraction": 0.005858078083647877,
+           "ku_time_fraction": 0.0007222466841491753,
            "s_time_fraction": 0.0
           },
           "1": {
-           "energy_fraction": 0.002595138447097841,
-           "ku_time_fraction": 0.00031786778123813495,
+           "energy_fraction": 0.002595138447097839,
+           "ku_time_fraction": 0.00031786778123813473,
            "s_time_fraction": 0.0
           },
           "3": {
-           "energy_fraction": 0.002595138447097841,
-           "ku_time_fraction": 0.00031786778123813495,
+           "energy_fraction": 0.002595138447097839,
+           "ku_time_fraction": 0.00031786778123813473,
            "s_time_fraction": 0.0
           }
          },
@@ -3552,7 +3552,7 @@
          },
          "1": {
           "energy_fraction": 0.001914120134371549,
-          "ku_time_fraction": 0.0002322663854154898,
+          "ku_time_fraction": 0.00023226638541548982,
           "s_time_fraction": 0.0
          },
          "3": {
@@ -3562,11 +3562,11 @@
          }
         },
         "ku_looks_fa": 76.0,
-        "ku_looks_true": 17.10433789125867,
+        "ku_looks_true": 17.104337891258673,
         "margin_db": 3.574,
         "round_trips": 2,
-        "success": 0.9995024780090556,
-        "success_first_attempt": 0.9859650860971039,
+        "success": 0.9995024780090558,
+        "success_first_attempt": 0.985965086097104,
         "targets_view": "peak",
         "why_not": ""
        },
@@ -3617,7 +3617,7 @@
         "structure_rise_k_max": 0.00041797571655556945,
         "surfaces": {
          "EARTH": {
-          "clutter_ratio_max_db": -26.86913764028471,
+          "clutter_ratio_max_db": -26.869137640284706,
           "doppler_rejected": false,
           "in_main_lobe_pct": 0.0,
           "min_distance_km": null,
@@ -3652,7 +3652,7 @@
           },
           "2": {
            "energy_fraction": 0.0022869706793578913,
-           "ku_time_fraction": 0.0002740310241643515,
+           "ku_time_fraction": 0.00027403102416435156,
            "s_time_fraction": 0.0
           }
          },
@@ -3663,13 +3663,13 @@
          "admissible": true,
          "faces": {
           "1": {
-           "energy_fraction": 0.003149442789922367,
-           "ku_time_fraction": 0.0003821664040340901,
+           "energy_fraction": 0.0031494427899223638,
+           "ku_time_fraction": 0.00038216640403408985,
            "s_time_fraction": 0.0
           },
           "2": {
-           "energy_fraction": 0.003149442789922366,
-           "ku_time_fraction": 0.00038216640403409,
+           "energy_fraction": 0.0031494427899223638,
+           "ku_time_fraction": 0.0003821664040340897,
            "s_time_fraction": 0.0
           }
          },
@@ -3696,16 +3696,16 @@
          },
          "2": {
           "energy_fraction": 0.0022869706793578913,
-          "ku_time_fraction": 0.0002740310241643515,
+          "ku_time_fraction": 0.00027403102416435156,
           "s_time_fraction": 0.0
          }
         },
         "ku_looks_fa": 76.0,
-        "ku_looks_true": 17.10433789125867,
+        "ku_looks_true": 17.104337891258673,
         "margin_db": 3.574,
         "round_trips": 2,
-        "success": 0.9995024780090556,
-        "success_first_attempt": 0.9859650860971039,
+        "success": 0.9995024780090558,
+        "success_first_attempt": 0.985965086097104,
         "targets_view": "peak",
         "why_not": ""
        },
@@ -6842,7 +6842,7 @@
      "structure_rise_k_max": 0.0010570105863367332,
      "surfaces": {
       "EARTH": {
-       "clutter_ratio_max_db": -3.7251111060054614,
+       "clutter_ratio_max_db": -3.7251111060054685,
        "doppler_rejected": null,
        "in_main_lobe_pct": 0.0,
        "min_distance_km": null,
@@ -7395,7 +7395,7 @@
      "structure_rise_k_max": 0.0010570105863367332,
      "surfaces": {
       "EARTH": {
-       "clutter_ratio_max_db": 2.1273950596848126,
+       "clutter_ratio_max_db": 2.1273950596848055,
        "doppler_rejected": null,
        "in_main_lobe_pct": 0.0,
        "min_distance_km": null,
@@ -8555,11 +8555,11 @@
        }
       },
       "ku_looks_fa": 40.0,
-      "ku_looks_true": 5.7926725203863745,
+      "ku_looks_true": 5.792672520386374,
       "margin_db": 2.402,
       "round_trips": 2,
-      "success": 0.9995031718432947,
-      "success_first_attempt": 0.9863116498819167,
+      "success": 0.9995031718432948,
+      "success_first_attempt": 0.9863116498819168,
       "targets_view": "nominal",
       "why_not": ""
      },
@@ -8684,7 +8684,7 @@
        }
       },
       "ku_looks_fa": 76.0,
-      "ku_looks_true": 17.59569873196898,
+      "ku_looks_true": 17.59569873196897,
       "margin_db": 4.482,
       "round_trips": 2,
       "success": 0.9995056899383445,
@@ -8861,7 +8861,7 @@
       "faces_peak": {
        "0": {
         "energy_fraction": 0.0037882449460505617,
-        "ku_time_fraction": 0.0004676671613585313,
+        "ku_time_fraction": 0.0004676671613585314,
         "s_time_fraction": 0.0
        },
        "1": {
@@ -8871,7 +8871,7 @@
        },
        "2": {
         "energy_fraction": 0.0037882449460505617,
-        "ku_time_fraction": 0.0004676671613585314,
+        "ku_time_fraction": 0.00046766716135853147,
         "s_time_fraction": 0.0
        },
        "3": {
@@ -8881,11 +8881,11 @@
        }
       },
       "ku_looks_fa": 76.0,
-      "ku_looks_true": 17.10433789125867,
+      "ku_looks_true": 17.104337891258673,
       "margin_db": 3.574,
       "round_trips": 2,
-      "success": 0.9995024780090556,
-      "success_first_attempt": 0.9859650860971039,
+      "success": 0.9995024780090558,
+      "success_first_attempt": 0.985965086097104,
       "targets_view": "nominal",
       "why_not": ""
      },
@@ -8937,7 +8937,7 @@
       "structure_rise_k_max": 0.002732864067959114,
       "surfaces": {
        "EARTH": {
-        "clutter_ratio_max_db": -29.576822498302825,
+        "clutter_ratio_max_db": -29.576822498302818,
         "doppler_rejected": false,
         "in_main_lobe_pct": 0.0,
         "min_distance_km": null,
@@ -9044,7 +9044,7 @@
        },
        "1": {
         "energy_fraction": 0.001914120134371549,
-        "ku_time_fraction": 0.0002322663854154898,
+        "ku_time_fraction": 0.00023226638541548982,
         "s_time_fraction": 0.0
        },
        "3": {
@@ -9054,11 +9054,11 @@
        }
       },
       "ku_looks_fa": 76.0,
-      "ku_looks_true": 17.10433789125867,
+      "ku_looks_true": 17.104337891258673,
       "margin_db": 3.574,
       "round_trips": 2,
-      "success": 0.9995024780090556,
-      "success_first_attempt": 0.9859650860971039,
+      "success": 0.9995024780090558,
+      "success_first_attempt": 0.985965086097104,
       "targets_view": "nominal",
       "why_not": ""
      },
@@ -9109,7 +9109,7 @@
       "structure_rise_k_max": 0.00041797571655556945,
       "surfaces": {
        "EARTH": {
-        "clutter_ratio_max_db": -26.86913764028471,
+        "clutter_ratio_max_db": -26.869137640284706,
         "doppler_rejected": false,
         "in_main_lobe_pct": 0.0,
         "min_distance_km": null,
@@ -9200,16 +9200,16 @@
        },
        "2": {
         "energy_fraction": 0.0022869706793578913,
-        "ku_time_fraction": 0.0002740310241643515,
+        "ku_time_fraction": 0.00027403102416435156,
         "s_time_fraction": 0.0
        }
       },
       "ku_looks_fa": 76.0,
-      "ku_looks_true": 17.10433789125867,
+      "ku_looks_true": 17.104337891258673,
       "margin_db": 3.574,
       "round_trips": 2,
-      "success": 0.9995024780090556,
-      "success_first_attempt": 0.9859650860971039,
+      "success": 0.9995024780090558,
+      "success_first_attempt": 0.985965086097104,
       "targets_view": "nominal",
       "why_not": ""
      },
@@ -9666,7 +9666,7 @@
      "id": "PROT.P confirm",
      "kind": "spec",
      "limit": 0.9995,
-     "load": 0.9936563134106386,
+     "load": 0.9936563134104166,
      "note": "",
      "object": "PROT",
      "priority": "P2",
@@ -9674,7 +9674,7 @@
      "state": "OK",
      "step": "3.2",
      "unit": "",
-     "value": 0.9995031718432947,
+     "value": 0.9995031718432948,
      "with_reuse": {
       "load": 0.9949976048849715,
       "state": "OK",
@@ -9792,7 +9792,7 @@
      "id": "ORBIT.P confirm",
      "kind": "spec",
      "limit": 0.9995,
-     "load": 0.9950439818889864,
+     "load": 0.9950439818885423,
      "note": "",
      "object": "ORBIT",
      "priority": "P2",
@@ -9800,12 +9800,12 @@
      "state": "OK",
      "step": "3.2",
      "unit": "",
-     "value": 0.9995024780090556,
+     "value": 0.9995024780090558,
      "with_reuse": {
-      "load": 0.9843041633351675,
+      "load": 0.9843041633349454,
       "state": "OK",
       "unit": "",
-      "value": 0.9995078479183325
+      "value": 0.9995078479183326
      }
     },
     {
@@ -9855,7 +9855,7 @@
      "id": "HORIZON.P confirm",
      "kind": "spec",
      "limit": 0.9995,
-     "load": 0.9950439818889864,
+     "load": 0.9950439818885423,
      "note": "",
      "object": "HORIZON",
      "priority": "P2",
@@ -9863,12 +9863,12 @@
      "state": "OK",
      "step": "3.2",
      "unit": "",
-     "value": 0.9995024780090556,
+     "value": 0.9995024780090558,
      "with_reuse": {
-      "load": 0.9843041633351675,
+      "load": 0.9843041633349454,
       "state": "OK",
       "unit": "",
-      "value": 0.9995078479183325
+      "value": 0.9995078479183326
      }
     },
     {
@@ -9918,7 +9918,7 @@
      "id": "AXIS.P confirm",
      "kind": "spec",
      "limit": 0.9995,
-     "load": 0.9950439818889864,
+     "load": 0.9950439818885423,
      "note": "",
      "object": "AXIS",
      "priority": "P2",
@@ -9926,12 +9926,12 @@
      "state": "OK",
      "step": "3.2",
      "unit": "",
-     "value": 0.9995024780090556,
+     "value": 0.9995024780090558,
      "with_reuse": {
-      "load": 0.9984358793754244,
+      "load": 0.9984358793749804,
       "state": "OK",
       "unit": "",
-      "value": 0.9995007820603123
+      "value": 0.9995007820603126
      }
     },
     {

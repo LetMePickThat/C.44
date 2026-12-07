@@ -2360,6 +2360,10 @@ def test_every_parameter_is_read_by_the_code():
     import gui.sim_view  # noqa: F401                                # phase 6: the 3D views (Scenario Editor)
     import gui.maneuver_node  # noqa: F401                           # ... and their manoeuvre node
     import gui.timeline_window  # noqa: F401                         # step 5.5 B: imported lazily by the Results tab
+    import loop.plan  # noqa: F401                                   # 6.4-1: the plan identity of the radar run
+    import sim.oracle  # noqa: F401                                  # 6.4-1: the echo oracle
+    from sim import rcs_truth
+    rcs_truth.class_files()                                          # [sim.rcs_files]: read when a scenario object resolves its model
     from sim import scenario as scn                                  # phase 6: [sim] is read when a scenario is
     from gui.scenario_tab import new_scenario                        # validated and normalised
     sc = new_scenario()

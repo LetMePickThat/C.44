@@ -3,8 +3,8 @@
 This document is **generated** by `tools/gen_reference_cases.py`; do not edit it by hand. It holds the reference cases of step 5.6: the verification matrix of the model (part A) and the reference missions of the frozen model (part B). The values of part B come from the test missions: **they are test values, not the performance of the radar**.
 
 - Model version: **V6.53.2**; stamp of the values `e6570f738cff9650`; archived on 2026-12-05 at commit `e8048c1`
-- Generated on 2026-12-06
-- Tests: 353; cited by the design reference: 271; not cited: 82
+- Generated on 2026-12-07
+- Tests: 367; cited by the design reference: 272; not cited: 95
 
 ## A. Verification matrix
 
@@ -276,6 +276,7 @@ For every model of the design reference (`Documentation/design/radar_design.tex`
 
 | Test | File | What it checks |
 |---|---|---|
+| `test_resume_after_an_interruption` | test_progress.py | P7 (user, 7 December 2026): every part of the exact calculation written as soon as it is done; a run interrupted after k parts, then run again, resumes after the last part done (parts read back, fewer written) and gives the result of an ... |
 | `test_rule_enough_resources_serves_every_demand_at_least_cost` | test_physics.py | Every demand at full service; a share two faces scan goes to the cheaper face (B2), nothing moved. |
 | `test_rule_ship_short_serves_the_tiers_in_order_and_loses_range_first` | test_physics.py | Ship pool short (6.4 MW under the ceiling): P1 in full, the P4 volumes at a common level m = 0.6, their range m^(1/4) (A1, A4), their revisit kept; m below rho_min^4: range at rho_min, the revisit stretched (A2). |
 | `test_rule_moves_overlap_shares_to_the_neighbouring_face` | test_physics.py | A face capped by the operator (1 MW under the ceiling): the overlap shares it cannot serve go to the neighbour at their higher cost (B1), the volume at full service. |
@@ -407,6 +408,18 @@ The scenario simulator (`test_sim.py`): it builds the flight and the truth, outs
 
 | Test | File | What it checks |
 |---|---|---|
+| `test_loop_never_imports_the_world` | test_loop.py | 6.4-1 b (decisions I4, I5): the radar's package imports nothing of sim/ (the world gives it functions). |
+| `test_interface_types` | test_loop.py | 6.4-1 b: a look checks its fields; an echo carries measurable quantities only (no id, no class). |
+| `test_plan_select_compare_rebuild` | test_loop.py | 6.4-1 c (I1, I6, I7): the kept calculation at t_nav_s is selected (none, or the mission changed: refused with a message); the rebuilt result must equal the kept one (floats within the tolerance, "_" keys left out); the plan is cached next ... |
+| `test_oracle_echoes` | test_loop.py | 6.4-1 d (I3, I5, O1, O3): a look commanded at a body gives its echo (range, range rate, zero offsets, RCS at the look's frequency and polarisation = the run's geometry at a record, for a table body (KKV, FR) and a class body (SHIP)); 2 ... |
+| `test_journals_and_driver` | test_loop.py | 6.4-1 e (I1, I7): the radar journal and the scoring file read back what was written (versions checked); the driver reads the work file as the preparation does, refuses without a kept calculation at t_nav_s, else hands the radar its inputs ... |
+| `test_plan_identity_without_diagnostics` | test_loop.py | I6 b (user, 6 December 2026): the rebuilt plan skips the operator's diagnostics; the identity check leaves out the saturation table, the redundancies, their verdict summary, the redundancy advice (the others renumbered) and the saturation ... |
+| `test_saturation_table_only_when_asked` | test_physics.py | User, 6 December 2026: the saturation table (5.2 P7) is never computed by default (more than an hour on a two-volume mission, the plan never depends on it); the mission's compute_saturation = true asks for it; the plan and the verdict's ... |
+| `test_progress_tracker` | test_progress.py | Weights from the last measured durations (P1), the bar moved by the sub-steps done and never past the end of the one running nor backwards, the label of the parts running, the durations kept for the next calculation; events written by set ... |
+| `test_progress_events_of_the_exact_calculation` | test_progress.py | Task c: the exact calculation with a progress file gives the same result as without; the file holds the sector (expected, begun, its frequency batches, its plan, ended) and the mission-level passes, and the measured durations are kept (the ... |
+| `test_progress_dialog_of_rmp` | test_progress.py | Task d: the dialog of the exact calculation shows the Tracker's fraction (0-1000), the elapsed time, the time left and the part running with its sub-step (offscreen). |
+| `test_cancel_inside_the_mission_level_passes` | test_progress.py | P5 (user, 7 December 2026): a stop asked during a mission-level pass ends the calculation within one assembly (cancelled, no result), instead of the end of the pass; the next calculation is not affected. |
+| `test_progress_counters_inside_the_passes` | test_progress.py | P9 (user, 7 December 2026): inside a mission-level pass, the counters shown ("assembly 2 - Ku budget 3/8"); phases never measured: the bar on the pass's expected duration; measured: on their shares; a mission never computed expects the ... |
 | `test_valid_scenario_and_defaults` | test_sim.py | S1: a complete scenario is valid; the defaults come from [sim] (step, PN constant) and the format. |
 | `test_invalid_scenarios_are_explained` | test_sim.py | S1: each problem gives a clear message naming the element. |
 | `test_load_save_roundtrip` | test_sim.py | S1: save then load gives the normalised scenario; the mission path becomes absolute; a bad file is refused with every problem listed. |
@@ -459,6 +472,7 @@ The scenario simulator (`test_sim.py`): it builds the flight and the truth, outs
 | `test_geometry_seen_from_the_apertures` | test_sim.py | The ship turns about its centre of gravity: range and range rate are the apertures', 59.3 m ahead on +Z. |
 | `test_lunar_interception_scenario_loads` | test_sim.py | The lunar scenario (scenarios/moon_interception.json, user 29 October 2026): OWNSHIP in a low circular orbit; SHIP_1 on an orbit at 20 deg of OWNSHIP's plane, passing it near 900 s; 20 KKV fired by SHIP_1 at 300 s with a 5000 m/s impulse ... |
 | `test_load_propagates_and_problems_block_play` | test_sim.py | A scenario created or opened is previewed at once whatever its size (the scenario editor's preview, user 8 November 2026), not with problems; while the validation fails Play is greyed and Space does nothing; a closing window stops the ... |
+| `test_read_only_view_has_no_own_clock` | test_sim.py | Bug of 6 December 2026 (user: paused, the scenario went on in the mission preparation): the global view of the preparation (SimView read only, its playback bar hidden) has neither a Space shortcut nor a clock of its own; its instant is the ... |
 | `test_window_closes_during_the_playback` | test_sim.py | No frame after the window's close: the playback's timer would draw without a render window (user, 30 October 2026). |
 | `test_labels_in_double_precision` | test_sim.py | The labels' points in double precision: in single, 31 m steps at the Moon's range shook them when zoomed in. |
 | `test_main_window_fits_the_screen` | test_sim.py | The main window starts at tool.display.window_size (2560 x 1440) on a screen large enough, cut to the available area in a direction that does not fit (5120 x 1440 with its task bar), maximised when neither fits (1920 x 1080); never larger ... |

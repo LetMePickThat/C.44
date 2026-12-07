@@ -5,11 +5,11 @@
     "at_avg_power_kw": 0.0,
     "at_ku_time_fraction": 0.0,
     "at_unreachable_tracks": 0.0,
-    "avg_power_kw": 541.5670114898192,
-    "energy_fraction": -5.067056619478098,
-    "energy_j_per_refresh": 10831340.229796384,
+    "avg_power_kw": 541.5670114898197,
+    "energy_fraction": -5.0670566194781035,
+    "energy_j_per_refresh": 10831340.229796395,
     "positions": 996.1985040129617,
-    "time_fraction_min": 0.044209551958352584,
+    "time_fraction_min": 0.04420955195835263,
     "unreachable_pct": 0.0
    }
   },
@@ -1933,8 +1933,8 @@
          "admissible": true,
          "faces": {
           "0": {
-           "energy_fraction": 0.0006164395503527445,
-           "ku_time_fraction": 5.338871351657781e-05,
+           "energy_fraction": 0.0006164395503527442,
+           "ku_time_fraction": 5.338871351657777e-05,
            "s_time_fraction": 0.0
           }
          },
@@ -2054,8 +2054,8 @@
          "admissible": true,
          "faces": {
           "1": {
-           "energy_fraction": 0.0005563036436174434,
-           "ku_time_fraction": 3.8637987622258954e-05,
+           "energy_fraction": 0.000556303643617443,
+           "ku_time_fraction": 3.8637987622258934e-05,
            "s_time_fraction": 0.0
           }
          },
@@ -2082,7 +2082,7 @@
          }
         },
         "ku_looks_fa": 40.0,
-        "ku_looks_true": 6.516547061889557,
+        "ku_looks_true": 6.516547061889555,
         "margin_db": 2.93,
         "round_trips": 2,
         "success": 0.999500220682584,
@@ -4451,7 +4451,7 @@
        }
       },
       "ku_looks_fa": 40.0,
-      "ku_looks_true": 6.516547061889557,
+      "ku_looks_true": 6.516547061889555,
       "margin_db": 2.93,
       "round_trips": 2,
       "success": 0.999500220682584,
@@ -4780,10 +4780,10 @@
      "unit": "",
      "value": 0.999500220682584,
      "with_reuse": {
-      "load": 0.9949241387604543,
+      "load": 0.9949241387608984,
       "state": "OK",
       "unit": "",
-      "value": 0.9995025379306198
+      "value": 0.9995025379306196
      }
     },
     {
