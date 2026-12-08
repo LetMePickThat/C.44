@@ -2888,3 +2888,18 @@ Discussion after the N3 of the main PC: the exact calculation is the best plan f
 - N3 (58.9 min): 406 passed, 5 failed, all tests written for the analytic count; fixed, refrozen (JOURNAL),
   reference cases V6.53.4 archived. Left: scan_tx_vs_plan.py and engine_vs_plan_loads.py after the KKV test exact
   calculation is redone in RMP; step B1-e (fast estimate on the lattice) to frame.
+
+### Phase 6, 8 December 2026 (evening): RMPv2 B1-f, pointings beyond the scan limit brought back to it (V6.53.5)
+
+- Why: the lattice kept points of occupancy squares straddling the scan limit, up to ~0.3 deg beyond it, where
+  nothing is playable (test_nothing_playable_outside_the_bands_or_beyond_scan_limit); the plan already counted them
+  at the limit, the scan order and the engine pointed them beyond it.
+- Decisions of the user (recommendations kept): radial projection onto |(u, v)| = sin(limit) in scanorder.lattice
+  (scan order, engine and plan together); every projected point kept, no merge of close neighbours (count unchanged,
+  time prudent); r_max a required argument (in the lattice cache key); MODEL_VERSION 6.53.5; order: B1-f, then the
+  KKV test exact calculation redone in RMP and the scan_tx_vs_plan / engine_vs_plan_loads checks, then B1-e.
+- Detail: a projected point sits on a whole degree (75 / 70 deg); scanorder.pointing_theta_deg adds 1e-9 deg so
+  that round-off never drops it into the bin below (evaluated at lim - 0.5 deg, optimistic).
+- N3 (46.0 min, main PC): 411 passed, 1 failed not B1-f (test_every_parameter_is_read_by_the_code missed the imports
+  of loop.engine / loop.tables, order-dependent; fixed); 252 values changed, all small (largest -0.23 %), no verdict
+  or waveform change; refrozen (JOURNAL), reference cases V6.53.5 archived.

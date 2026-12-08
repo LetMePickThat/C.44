@@ -4,6 +4,20 @@ One entry per intended refreeze of the test snapshots (`python tests/update_snap
 model, and the waveform / mode changes it caused in the test missions. Test missions and test values only: these are
 not radar requirements or achieved performance.
 
+## 2026-12-08 -- V6.53.5, pointings beyond the scan limit brought back to it (RMPv2 B1-f)
+
+- A search pointing of the scan lattice beyond the scan limit (up to ~0.3 deg: occupancy square of a cell still
+  scanned) is moved radially onto the limit, |(u, v)| = sin(limit), every point kept (scanorder.lattice, r_max
+  required); it stays in the limit's 1-deg bin, evaluated at the limit as before (scanorder.pointing_theta_deg).
+  The RF model is unchanged. User 8 December 2026.
+- 252 output values changed (impact report of the N3), all small: mission_redundancy_demo 234 (largest F1 Ku time
+  -0.23 %), mission_veille500 12, mission_sky_demo 4, mission_environment 2 (~0.00 %); the 6 other cases and the
+  model case unchanged. No verdict state, no waveform set changed.
+- N3 of 8 December 2026 evening (46.0 min, main PC): 411 passed, 1 failed, not B1-f:
+  test_every_parameter_is_read_by_the_code did not import loop.engine / loop.tables itself (passed or failed with the
+  test order in its worker); both imports added, passed alone. The 9 mission snapshots refrozen; reference cases
+  V6.53.5 archived.
+
 ## 2026-12-08 -- V6.53.4, search positions counted on the real scan lattice (RMPv2 B1)
 
 - The exact calculation counts its search positions on the real scan lattice (core/optimizer.positions_table: the

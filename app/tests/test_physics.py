@@ -2368,6 +2368,8 @@ def test_every_parameter_is_read_by_the_code():
     import gui.timeline_window  # noqa: F401                         # step 5.5 B: imported lazily by the Results tab
     import loop.plan  # noqa: F401                                   # 6.4-1: the plan identity of the radar run
     import sim.oracle  # noqa: F401                                  # 6.4-1: the echo oracle
+    import loop.engine  # noqa: F401                                 # RMPv2 R1 f: [tool.loop] seed, play_step_s
+    import loop.tables  # noqa: F401                                 # RMPv2 R1 b: [tool.loop] snr_table_tol_db
     from sim import rcs_truth
     rcs_truth.class_files()                                          # [sim.rcs_files]: read when a scenario object resolves its model
     from sim import scenario as scn                                  # phase 6: [sim] is read when a scenario is
