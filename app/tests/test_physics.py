@@ -1819,7 +1819,9 @@ def test_sky_rotation_drift_is_measured():
 
 def test_refined_cells_are_shared_point_by_point():
     """Option 3: a refined cell on the edge of the region blinded around the Sun is scanned for a share between 0 and
-    1, and the positions count that share."""
+    1. Since B1 (V6.53.4, user 8 December 2026) the positions are the scan lattice's, which keeps a cell when its
+    share is above one half, as the scan order does: the count lies between the fully scanned cells and every cell
+    touched, and equals the lattice on the cells kept."""
     sph = mo._sphere(-90.0, 90.0)
     sec, sky = _sun_sector()
     m = sph.mask(sec)
@@ -1829,8 +1831,10 @@ def test_refined_cells_are_shared_point_by_point():
     pos, _, _, _ = mo.search_positions(sec, sph, m, 2.8, sky)
     pos_bin, _ = mo.positions_table(sph, m & (keep == 1.0), 2.8, mo.grid_spacing(sec))
     pos_all, _ = mo.positions_table(sph, m & (keep > 0.0), 2.8, mo.grid_spacing(sec))
+    pos_half, _ = mo.positions_table(sph, m & (keep > 0.5), 2.8, mo.grid_spacing(sec))
     tot = lambda p: sum(float(v.sum()) for v in p.values())    # noqa: E731
-    assert tot(pos_bin) < tot(pos) < tot(pos_all)
+    assert tot(pos_bin) <= tot(pos) <= tot(pos_all) and tot(pos_bin) < tot(pos_all)
+    assert all(np.allclose(pos[f], pos_half[f]) for f in range(4))
 
 
 def test_numba_sky_sums_equal_the_numpy_ones():

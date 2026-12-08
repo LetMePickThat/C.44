@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # ============================================================
-# Radar Performance Model - V6.53.3
+# Radar Performance Model - V6.53.4
 #
 # Port of V5.4.0 to the current space AESA (4 faces, S-band surveillance +
 # Ku-band confirmation/tracking, fully digital TRM architecture).
@@ -10,6 +10,12 @@
 #                         [?] known conflict between sources, to settle
 # Every value, with its tag and source, lives in radar_system.toml (repository root).
 #
+# Changes V6.53.3 -> V6.53.4 (RMPv2 B1, user 8 December 2026; tool only, the RF model is unchanged): the exact
+#   calculation counts its search positions on the real scan lattice (optimizer.positions_table: the pointings of
+#   scanorder.lattice per face and 1-deg scan bin, mean over the frame shifts; blinded cells keep <= 0.5 left out as
+#   the scan order does; the class count in one lattice, optimizer.positions_by_class) instead of w dOmega / cell,
+#   which was optimistic by +1 to +29 % of search time on the test missions (RMPv2 spec 7.1); counts cached
+#   (tool.optimizer.lattice_cache_size). The fast estimate (core/cost_estimate.py) still counts analytically.
 # Changes V6.53.2 -> V6.53.3 (RMPv2 R1, user 7 December 2026; tool only, the RF model is unchanged): the scan order
 #   (core/scanorder.py, step 4.3 bis) gives each pointing the transmit time of its 1-deg scan bin with the bin's own
 #   shortened pulse (sector key scan_tx_by_bin, the plan's time fraction) instead of the 5-deg report bin sized at its
@@ -838,7 +844,7 @@ except ImportError:            # run as a script: python core/radar_model.py
     import detection
     from params import P
 
-MODEL_VERSION = "6.53.3"
+MODEL_VERSION = "6.53.4"
 
 # =============================================================================
 # PARAMETERS -- all values come from radar_system.toml (core/params.py): edit them there, not here.
