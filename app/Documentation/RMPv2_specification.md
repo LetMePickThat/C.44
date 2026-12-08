@@ -234,6 +234,6 @@ Speed: a cache first (the vectorised lattice only if the cache gain is not enoug
 | Step | Content | State |
 |---|---|---|
 | B1-a | positions_table on the real lattice (scanorder.lattice, mean over N_SHIFTS), class count in one lattice, cache + counters, parameter lattice_cache_size | coded 8 Dec (optimizer.positions_table / positions_by_class / _face_lattice_counts, scanorder.lattice cells=True), not run yet |
-| B1-b | test in tests/test_physics.py: positions_table equals the scan order's pointings per 1-deg bin (mean of the shifts) on a small sector; cache hit gives the same table | to do |
+| B1-b | test in tests/test_physics.py: positions_table equals the scan order's pointings per 1-deg bin (mean of the shifts) on a small sector; cache hit gives the same table | done 8 Dec: test_plan_positions_are_the_scan_lattice_pointings (passed; also the class count, one and two classes) |
 | B1-c | cache gain measured (RADAR_LATTICE_STATS, one short mission then mission_target_library, with the user's OK); vectorise only if needed | to do |
 | B1-d | MODEL_VERSION 6.53.4 + change log, REFERENCE_VERSION, scan_tx_vs_plan.py x1.00 +/- 1 %, N3 and refreeze with the user's OK, JOURNAL / Decision_journal / tracker R1 g | to do |

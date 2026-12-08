@@ -2805,6 +2805,43 @@ def test_lattice_shifts_and_counts():
     assert not np.allclose(p0[:5], p1[:5])
 
 
+def test_plan_positions_are_the_scan_lattice_pointings():
+    """B1 (V6.53.4): positions_table counts, per face and 1-deg scan bin, the pointings of the scan order's lattice
+    (mean over the frame shifts) on a small sector across two faces; a second call is served by the cache with the
+    same table; the class count with one class everywhere equals it, and two classes split it without loss."""
+    sph = mo.Sphere(res_deg=0.5)
+    m = (sph.phi > 30.0) & (sph.phi < 60.0) & (np.abs(sph.eps) < 15.0)      # across the az = 45 deg boundary
+    f = 2.8
+    d = mo.lattice_step_uv(f)
+    lim = rm.band_for_frequency(f).scan_limit_deg(f)
+    nb = int(math.ceil(rm.SECTOR_RADIUS_DEG / mo.THETA_BIN_DEG)) + 1
+    sel = m & sph.scan_zone & (sph.theta <= lim)
+    mo._LATTICE_CACHE.clear()
+    pos, _ = mo.positions_table(sph, m, f)
+    faces = 0
+    for k in range(4):
+        s = sel & (sph.owner == k)
+        ref = np.zeros(nb)
+        if s.any():
+            faces += 1
+            uu, vv = so.face_uv(sph, k)
+            for sh in range(so.N_SHIFTS):
+                pts = so.lattice(s, uu, vv, d, sh)
+                th = np.degrees(np.arcsin(np.minimum(1.0, np.hypot(pts[:, 0], pts[:, 1]))))
+                np.add.at(ref, np.minimum((th / mo.THETA_BIN_DEG).astype(int), nb - 1), 1.0 / so.N_SHIFTS)
+        assert np.allclose(pos[k], ref, atol=1e-12)
+    assert faces == 2 and sum(float(v.sum()) for v in pos.values()) > 10
+    hits = mo.LATTICE_STATS["hits"]
+    pos2, _ = mo.positions_table(sph, m, f)
+    assert mo.LATTICE_STATS["hits"] == hits + faces
+    assert all(np.array_equal(pos[k], pos2[k]) for k in range(4))
+    one = mo.positions_by_class(sph, m, np.zeros(sph.phi.shape, dtype=int), 1, f)
+    assert all(np.allclose(one[k, 0], pos[k], atol=1e-12) for k in range(4))
+    two = mo.positions_by_class(sph, m, (sph.eps > 0).astype(int), 2, f)
+    assert all(np.allclose(two[k].sum(axis=0), pos[k], atol=1e-12) for k in range(4))
+    assert all(two[k, c].sum() > 0 for k in range(4) if pos[k].sum() > 0 for c in (0, 1))
+
+
 
 # ----------------------------------------------------------------------------- compute and data (step 4.4)
 from core import compute as cmp  # noqa: E402
