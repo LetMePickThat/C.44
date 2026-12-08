@@ -3,6 +3,11 @@ cost and verdict effect on the test missions. python b1.py <app dir>"""
 import json, math, os, sys, time
 from concurrent.futures import ProcessPoolExecutor
 
+# 8 Dec 2026: the replacement lives in memory in this script's worker only; the exact calculation's own process pools
+# (optimizer, montecarlo) re-import the original positions_table, so with MAX_WORKERS > 1 most sectors were counted
+# analytically in BOTH runs (0.0 % everywhere but the small missions). One process per exact calculation, always.
+os.environ["RADAR_MAX_WORKERS"] = "1"
+
 APP = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.getcwd()
 STAT = {"n": 0, "t": 0.0}
 

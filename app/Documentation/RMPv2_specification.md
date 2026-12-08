@@ -138,12 +138,14 @@ small missions. The plan (time, energy, margins, verdict) is optimistic by that 
 disagree beyond the user's +/-10 % (T6). Cause A (5-deg scan bins, +12 %) is already fixed (V6.53.3, ad5ddd6).
 
 **Measurement before coding** (tools/rmpv2_fidelity/b1_lattice_count.py, positions_table replaced in memory, 9 test
-missions x 2): run time of the exact calculation +15 % (mission_example), +7 % (mission_example.csv), +6 %
-(mission_veille500) on the first three; the full table (positions / time / energy per sector, verdict state changes)
-was NOT obtained: the run of 7-8 December 2026 (6 workers) was killed for lack of memory after 1 h 15, with only
-these three missions finished (no positions / verdict table: the old script printed the table at the end only). TO
-DO FIRST on the other machine: rerun it with 3 workers (it now keeps each finished run in b1_partial.jsonl and resumes),
-then read b1_result.txt (positions / time / energy per sector, verdict state changes) and record it here as 7.1.
+missions x 2): done 8 December 2026 on the main PC, results in 7.1 below. The two earlier runs (night of 7-8 December,
+killed for lack of memory; morning of 8 December, complete) were VOID: the replacement lived in the script's worker
+only and the exact calculation's own process pools re-imported the analytic count, so most sectors were counted
+analytically in both runs (0.0 % everywhere but the small missions). The script now sets RADAR_MAX_WORKERS=1.
+
+**Decisions (the user, 8 December 2026).** Points 1-3 of "Where to code" below kept as written (lattice as
+scanorder.sector_scan with the mean over N_SHIFTS, keep > 0.5, one lattice on the whole mask with the class of each
+point's raster cell). Speed (cache or vectorised lattice): decided after the measurement (see 7.1, cost).
 
 **Where to code.**
 - core/optimizer.positions_table (about line 425): per face k, the lattice points of so.lattice(sel & owner == k,
@@ -172,3 +174,37 @@ then read b1_result.txt (positions / time / energy per sector, verdict state cha
 **Also pending, not B1.** The KKV test exact calculation kept in its work file predates V6.53.3: redo it in RMP
 (about 45 min) before any RMPv2 run on it. numba on the scheduler / outcome for x100 (engine at x52): the user
 chooses now or after R3.
+
+### 7.1 B1 measurement (8 December 2026, main PC, 9 test missions)
+
+Analytic count (V6.53.3) -> real lattice (replacement in memory, one process per calculation). Test missions only:
+these figures detect the size of the bias, they are not radar performance. Near a body the lattice was built once per
+surface class (edges counted twice), so those sectors are slightly high (sky_demo, E_EARTH, frames HORIZON / ORBIT).
+
+| Mission | Search time per sector (transmit fraction) | Verdict state changes |
+|---|---|---|
+| mission_example | S01 +3.1 %, S02 +3.2 %, S03 +5.1 % | none |
+| mission_example.csv | S01 0.0 %, S02 +1.8 % | none |
+| mission_veille500 | CONE_D1-D4 +9.3 %, VEILLE_KV +15.2 % (positions +17.2 %) | VEILLE_KV confirmation mode OK (KU1+7) -> NOK, P confirm gone (NOK 1 -> 2) |
+| mission_redundancy_demo | 0 to +5.5 % (B3_EDGE +16.5 % on 1 position) | none |
+| mission_synthetic_mix | FWD +15.8 %, KV +3.2 %, SHIPW +4.1 % | none |
+| mission_sky_demo | SUN +4.6 %, EARTH +6.0 %, MOON 0.0 % | EARTH range ALERT (1261, load 0.8) -> NOK (886, 1.3) |
+| mission_target_library | T_KKV +0.7 %, T_KKV_RETRO / T_DEBRIS / T_DECOY +4.9 %, T_SHIP +25.7 % | F1 energy OK 0.798 -> ALERT 0.800; F3 energy OK 0.800 -> ALERT 0.833; T_KKV shed at the peak -> ALERT |
+| mission_environment | E_EARTH +8.7 %, E_KKV_SPJ +0.3 %, E_JAMMED +1.8 % | none |
+| mission_frames | PROT +3.1 %, DEEP +1.2 %, ORBIT +20.0 %, HORIZON +29.3 %, AXIS +7.1 % | none |
+
+Reading.
+- Search transmit time goes up on every sector but a few unchanged ones: mostly +1 to +9 %, up to +15-29 % on
+  small or off-axis sectors (VEILLE_KV, T_SHIP, ORBIT, HORIZON). The bias found on KKV test (+10.2 %) is general.
+- The NUMBER of positions can go down while the time goes up (frames AXIS -21.5 % positions / +7.1 % time, PROT, DEEP,
+  sky_demo SUN / EARTH, E_JAMMED): the lattice puts its points where the scan really goes, i.e. more off axis, where
+  the pulses are longer. Positions alone are not the measure; time and energy are.
+- Verdicts: 4 missions out of 9 change state (one OK -> NOK confirmation mode, one ALERT -> NOK range, two energy
+  OK -> ALERT on faces at the 0.8 threshold, one shed at the peak). The analytic count is optimistic enough to hide
+  real limits; B1 is needed.
+
+Cost. Run times of the two passes are NOT comparable (analytic in the pools, lattice in one process). The lattice
+count itself (positions_table, single process, sum over the run): 9 s (example.csv), 41 s (veille500), 72 s
+(example), 159 s (frames), 173 s (synthetic_mix), 195 s (sky_demo), 405 s (redundancy_demo), 858 s (environment),
+1303 s (target_library, 62 % of its 2089 s run). Too slow as is: the speed option (cache per mask / frequency /
+spacing / keep, or a vectorised lattice) is needed; the user decides it with this table.
