@@ -380,10 +380,11 @@ def format_differences(diffs: List[Tuple[str, Any, Any]], limit: int = 40) -> st
 
 
 # ----------------------------------------------------------------------------- reference cases (step 5.6)
-# The outputs of the frozen model V6.53.2 archived ONCE (user, 5 December 2026): never refrozen, unlike the snapshots;
+# The outputs of the frozen model archived ONCE per model version (V6.53.2: user, 5 December 2026; V6.53.4: RMPv2 B1,
+# user 8 December 2026): never refrozen, unlike the snapshots;
 # a later version of the model is compared with them and the gap is reported, not failed (tests/test_reference.py).
 REFERENCE_DIR = os.path.join(TESTS_DIR, "reference")
-REFERENCE_VERSION = "V6.53.2"
+REFERENCE_VERSION = "V6.53.4"
 
 
 def reference_path(case: str, version: str = REFERENCE_VERSION) -> str:

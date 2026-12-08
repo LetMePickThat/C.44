@@ -2873,3 +2873,18 @@ Discussion after the N3 of the main PC: the exact calculation is the best plan f
 - Also in R1 g: idle faces bring their next search dwell into the common slot (B3 alignment): S slots 163 738 ->
   41 140 per 100 s on KKV test; slot share 0.80 % against 0.48 % in the model (most of it is cause A and B), to recheck
   after B1.
+
+### Phase 6, 8 December 2026: RMPv2 B1, the exact calculation counts its search positions on the real lattice (V6.53.4)
+
+- Measurement (RMPv2_specification.md 7.1, 9 test missions): search time +1 to +9 % on most sectors, up to +29 %;
+  4 missions of 9 change verdict state. Two earlier runs were void (the replacement lived in the script's worker
+  only; the optimizer's own pools counted analytically): the script forces RADAR_MAX_WORKERS=1.
+- Decisions of the user: points 1-3 of the handover kept (lattice as the scan order, keep > 0.5, one lattice for the
+  surface classes); a cache first (exact key per face, swept zone and lattice step; lattice_cache_size 4096 per
+  process; no disk cache); B1 in the SHARED core, RMP corrected too (a bias of the model, not a real-time addition;
+  T2 read accordingly); the fast estimate to be aligned on the lattice next (option a).
+- Cost: lattice build 5.6 s against 1303 s in the measurement on mission_target_library (78 % of the calls reused);
+  no vectorisation needed.
+- N3 (58.9 min): 406 passed, 5 failed, all tests written for the analytic count; fixed, refrozen (JOURNAL),
+  reference cases V6.53.4 archived. Left: scan_tx_vs_plan.py and engine_vs_plan_loads.py after the KKV test exact
+  calculation is redone in RMP; step B1-e (fast estimate on the lattice) to frame.

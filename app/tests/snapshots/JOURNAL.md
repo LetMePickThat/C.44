@@ -4,6 +4,27 @@ One entry per intended refreeze of the test snapshots (`python tests/update_snap
 model, and the waveform / mode changes it caused in the test missions. Test missions and test values only: these are
 not radar requirements or achieved performance.
 
+## 2026-12-08 -- V6.53.4, search positions counted on the real scan lattice (RMPv2 B1)
+
+- The exact calculation counts its search positions on the real scan lattice (core/optimizer.positions_table: the
+  pointings of scanorder.lattice per face and 1-deg scan bin, mean over the frame shifts; cells blinded with
+  keep <= 0.5 left out as the scan order does; the class count in one lattice, positions_by_class) instead of the
+  analytic w dOmega / cell. The RF model is unchanged. User 8 December 2026: in the shared core, RMP follows.
+- 19179 output values changed (impact report of the N3). Search time per face up by about 0 to +12 % (mission_example
+  F1 S time +9.5 %, mission_example_csv F2 +12 %), ranges at the worst scan up to +4.3 % (the last planned bin now
+  sits at the scan limit). Verdict states that moved (as measured in RMPv2 spec 7.1): mission_veille500 VEILLE_KV
+  confirmation mode KU1+7 -> none (NOK); mission_sky_demo EARTH range ALERT -> NOK; mission_target_library F1 and F3
+  energy OK -> ALERT, T_KKV shed at the peak -> ALERT.
+- Waveform sets that changed: VEILLE_KV (x16 -> x12 coherent), A2_VEILLE (50 us dropped), SUN / EARTH / MOON (shorter
+  pulses added or swapped), T_KKV (x24 dropped), T_SHIP (coherent x16-x32 -> non-coherent x6-x8), E_EARTH, E_JAMMED,
+  DEEP, ORBIT, HORIZON (one waveform added or swapped each).
+- N3 of 8 December 2026 (58.9 min): 406 passed, 5 failed, all tests written for the analytic count, none an error of
+  the calculation: test_sky_sector_budget_blinds_and_takes_the_quantile (blinded share within one pointing),
+  test_lattice_spacing_threads_through_the_model (1 / s^2 within 2 %, edges), test_online_scheduler_on_a_plan (look
+  ids unique, not in the sorted order), test_look_tables_snr_within_tolerance (no probe beyond the scan limit),
+  test_instant_profile_prices_the_tracks_by_the_step_3_3_model (read the old snapshot: passes after the refreeze).
+  The 5 passed after the fixes and the refreeze; the 9 mission snapshots refrozen; reference cases V6.53.4 archived.
+
 ## 2026-12-07 -- V6.53.3, scan order at the plan's 1-deg bins (RMPv2 R1, fix A)
 
 - The scan order (core/scanorder.py, step 4.3 bis) gives each pointing the transmit time of its 1-deg scan bin with

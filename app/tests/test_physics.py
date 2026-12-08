@@ -754,7 +754,8 @@ def test_sky_sector_budget_blinds_and_takes_the_quantile(runs):
     pos_sky, _, _, _ = mo.search_positions(sec, sph, sph.mask(sec), 2.8, m["global"]["sky"])
     pos_cold, _ = mo.positions_table(sph, sph.mask(sec), 2.8)
     blinded = 1.0 - sum(v.sum() for v in pos_sky.values()) / sum(v.sum() for v in pos_cold.values())
-    assert blinded == pytest.approx(sun["blinded_pct"] / 100.0, abs=2e-3)
+    n_cold = sum(v.sum() for v in pos_cold.values())        # B1 (V6.53.4): lattice positions, within one pointing
+    assert blinded == pytest.approx(sun["blinded_pct"] / 100.0, abs=max(2e-3, 1.0 / n_cold))
     trk_sun = next(s for s in res["tracking"]["sectors"] if s["id"] == "SUN")
     assert trk_sun["ku_sky"]["band"] == "Ku" and trk_sun["ku_sky"]["blinded_by"] == ["SUN"]
 
@@ -1897,7 +1898,8 @@ def test_lattice_spacing_threads_through_the_model():
     sph = mo._sphere(-90.0, 90.0)
     p13 = mo.search_positions(dict(sec, _grid_spacing=1.3), sph, sph.mask(sec), 2.8, None)[0]
     p16 = mo.search_positions(dict(sec, _grid_spacing=1.6), sph, sph.mask(sec), 2.8, None)[0]
-    assert sum(p13[k].sum() for k in p13) == pytest.approx(sum(p16[k].sum() for k in p16) * (1.6 / 1.3) ** 2, rel=1e-9)
+    # B1 (V6.53.4): the positions are the real lattice's, 1 / s^2 up to the edges of the sector (0.7 % here)
+    assert sum(p13[k].sum() for k in p13) == pytest.approx(sum(p16[k].sum() for k in p16) * (1.6 / 1.3) ** 2, rel=0.02)
 
 
 def test_optimiser_keeps_the_cheapest_spacing(monkeypatch):

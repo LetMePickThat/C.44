@@ -247,8 +247,8 @@ def test_look_tables_snr_within_tolerance(tmp_path, small_plan):
         r_c = rm.solve(w, st.freq_ghz, float(st.theta_deg[i]), tgt).range_km
         for dth in (-0.45, 0.3):
             th = float(st.theta_deg[i]) + dth
-            if st.bin_of(th) != i or th < 0.0:
-                continue
+            if st.bin_of(th) != i or th < 0.0 or th > rm.band_for_frequency(st.freq_ghz).scan_limit_deg(st.freq_ghz):
+                continue                             # (B1: the last planned bin may sit at the scan limit)
             reach = float(p["range_km"][i]) * rm.solve(w, st.freq_ghz, th, tgt).range_km / r_c \
                 * float(p["pulse_scale"][i]) ** 0.25
             bm = mc.bin_model(w, st.freq_ghz, th, tgt, sec, float(p["pfa"][i]), p.get("beam_spacing_hpbw"), reach,
@@ -348,7 +348,8 @@ def test_online_scheduler_on_a_plan(small_plan):
     a = ls.OnlineScheduler(m, res, seed=3).advance(3.0)
     b = ls.OnlineScheduler(m, res, seed=3).advance(3.0)
     looks = [lk for e in a for lk in e.looks]
-    assert looks and [lk.look_id for lk in looks] == list(range(len(looks)))
+    # look ids: unique, numbered in creation order (two faces in one slot may be created out of the sorted order)
+    assert looks and sorted(lk.look_id for lk in looks) == list(range(len(looks)))
     assert [(e.t_s, e.face, e.kind) for e in a] == [(e.t_s, e.face, e.kind) for e in b]
     assert any(e.kind == "cal" for e in a)
     o = ls.OnlineScheduler(m, res, seed=3)

@@ -2,11 +2,11 @@
 
 This document is **generated** by `tools/gen_param_trace.py` at the end of every full test pass N3; do not edit it by hand. For every parameter of the model and of the scenario simulator it gives the value, unit, status, date and source written in `radar_system.toml`, the modules and functions of the code that read it (recorded while the N3 computes the test missions and runs the test suite), the section of the reference `Documentation/design/radar_design.tex` that describes it, and the history of its changes of value and of status taken from git. The settings of the tool (`[tool.*]`) are listed in an annex with their value and unit only.
 
-- Model version: **V6.53.3**
-- Stamp of the values: `9f72c2c80072c84a`
+- Model version: **V6.53.4**
+- Stamp of the values: `b72403b59655cc51`
 - Stamp of the statuses: `2fa7393d88ae0ed0`
-- Generated on 2026-12-07, at commit `3cea42f`
-- Entries: 538 of the model and the simulator (V: 535, D: 3, ?: 0), 333 settings of the tool
+- Generated on 2026-12-08, at commit `95c9fb1`
+- Entries: 538 of the model and the simulator (V: 535, D: 3, ?: 0), 334 settings of the tool
 - Readers recorded in: case_mission_environment, case_mission_example, case_mission_example_csv, case_mission_frames, case_mission_redundancy_demo, case_mission_sky_demo, case_mission_synthetic_mix, case_mission_target_library, case_mission_veille500, case_model, cost_table, self_test, suite
 - Parameters read only when a module is loaded (a module constant): 186. For those, the reader given is the module, not the function in which the value acts.
 - Parameters with no reader recorded: 0
@@ -1206,6 +1206,7 @@ Changes of value and of status:
 | `tool.optimizer.solve_cache_size` | 262144 |  |
 | `tool.optimizer.solve_base_cache_size` | 16384 |  |
 | `tool.optimizer.mask_cache_size` | 64 |  |
+| `tool.optimizer.lattice_cache_size` | 4096 |  |
 | `tool.optimizer.parallel_min_sectors` | 6 |  |
 | `tool.optimizer.max_workers` | 0 |  |
 | `tool.global_opt.max_iterations` | 3 |  |
