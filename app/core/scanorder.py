@@ -84,12 +84,17 @@ def lattice(sel: np.ndarray, uu: np.ndarray, vv: np.ndarray, d: float, shift: in
     return (p, np.array(idx, dtype=np.int64)) if cells else p
 
 
-THETA_EPS_DEG = 1e-9   # (B1-f) a point projected onto the limit (a whole degree) stays in the limit's bin despite round-off
-
-
 def pointing_theta_deg(pts: np.ndarray) -> np.ndarray:
-    """Scan angle (deg) of lattice points (u, v), as the plan and the scan order bin them (B1-f, V6.53.5)."""
-    return np.degrees(np.arcsin(np.clip(np.hypot(pts[:, 0], pts[:, 1]), 0.0, 1.0))) + THETA_EPS_DEG
+    """Scan angle (deg) of lattice points (u, v)."""
+    return np.degrees(np.arcsin(np.clip(np.hypot(pts[:, 0], pts[:, 1]), 0.0, 1.0)))
+
+
+def pointing_bins(theta_deg: np.ndarray, lim_deg: float, bin_deg: float, nb: int) -> np.ndarray:
+    """1-deg scan bin of each pointing: floor(theta / bin), a pointing on the scan limit (B1-f) in the last bin INSIDE
+    the cone, [lim - bin, lim] (V6.53.6, user 8 December 2026: a bin beyond the limit made a 75-80 deg report group,
+    judged at 76 deg, out of Ku reach: no confirmation mode on KKV test S01), whatever the round-off."""
+    last = min(nb, max(1, int(math.ceil(lim_deg / bin_deg - 1e-9)))) - 1
+    return np.minimum((theta_deg / bin_deg).astype(int), last)
 
 
 def _spread(x: np.ndarray) -> np.ndarray:

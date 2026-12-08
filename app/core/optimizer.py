@@ -467,8 +467,7 @@ def _face_lattice_counts(sph: Sphere, s: np.ndarray, k: int, d: float, nb: int, 
         pts, idx = so.lattice(every, us, vs, d, sh, r_max, cells=True)
         if not len(pts):
             continue
-        th = so.pointing_theta_deg(pts)
-        b = np.minimum((th / THETA_BIN_DEG).astype(int), nb - 1)
+        b = so.pointing_bins(so.pointing_theta_deg(pts), math.degrees(math.asin(r_max)), THETA_BIN_DEG, nb)
         c = np.zeros(len(pts), dtype=int) if cls is None else cls.ravel()[flat[idx]].astype(int)
         ok = c >= 0
         np.add.at(out, (c[ok], b[ok]), 1.0 / so.N_SHIFTS)

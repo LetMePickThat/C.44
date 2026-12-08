@@ -2816,7 +2816,7 @@ def test_lattice_shifts_and_counts():
 def test_lattice_points_brought_back_to_the_scan_limit():
     """B1-f (V6.53.5): on cells inside a 75-deg scan limit, the lattice keeps the points of occupancy squares straddling
     the limit; with r_max = sin(limit) none lies beyond it, the count is unchanged, the inner points do not move and
-    the outer ones are moved radially onto the limit, binned in the limit's 1-deg bin."""
+    the outer ones are moved radially onto the limit, binned in the last 1-deg bin inside the cone (V6.53.6)."""
     lim = 75.0
     r_max = math.sin(math.radians(lim))
     uu, vv = np.meshgrid(np.linspace(-1.0, 1.0, 801), np.linspace(-1.0, 1.0, 801), indexing="ij")
@@ -2832,7 +2832,30 @@ def test_lattice_points_brought_back_to_the_scan_limit():
         assert np.array_equal(pts[~out], free[~out])
         assert np.allclose(r1[out], r_max, rtol=1e-12)
         assert np.allclose(np.arctan2(pts[out, 1], pts[out, 0]), np.arctan2(free[out, 1], free[out, 0]), atol=1e-12)
-        assert (np.floor(so.pointing_theta_deg(pts[out])) == lim).all()
+        assert (so.pointing_bins(so.pointing_theta_deg(pts[out]), lim, 1.0, 100) == lim - 1).all()
+
+
+def test_no_scan_bin_beyond_the_scan_limit():
+    """V6.53.6 (KKV test S01, 8 December 2026): a sector reaching past the scan limit puts its lattice pointings, those
+    brought back onto the limit included, in 1-deg bins inside the cone only; the 5-deg groups of the confirmation
+    (tracking._groups) are then judged at the limit at most, within Ku reach (no group 75-80 judged at 76 deg)."""
+    from core import tracking as trk
+    sph = mo.Sphere(res_deg=0.5)
+    m = (sph.phi > -40.0) & (sph.phi < 40.0) & (np.abs(sph.eps) < 85.0)      # face 1 out to beyond its scan limit
+    f = 2.7
+    lim = rm.band_for_frequency(f).scan_limit_deg(f)
+    mo._LATTICE_CACHE.clear()
+    pos, _ = mo.positions_table(sph, m, f)
+    P = np.array([pos[k] for k in range(4)])
+    n_in = int(math.ceil(lim / mo.THETA_BIN_DEG))
+    assert P[:, :n_in].sum() > 100 and P[:, n_in - 1].sum() > 0 and P[:, n_in:].sum() == 0.0
+    wf = {"freq_ghz": f}
+    r = {"wf_by_bin": [{"theta_lo_deg": lo * mo.THETA_BIN_DEG, "wf": wf, "elec_J_per_position": 1.0,
+                        "pae_at_scale": 1.0} for lo in range(0, P.shape[1], mo.BIN_DEG)]}
+    groups = trk._groups(P, r)
+    assert groups and max(g["theta"] for g in groups) <= lim + 1e-9
+    assert max(g["theta"] for g in groups) <= trk.BAND.scan_limit_deg(trk.KU_REF_GHZ) or \
+        trk.BAND.scan_limit_deg(trk.KU_REF_GHZ) < lim
 
 
 def test_plan_positions_are_the_scan_lattice_pointings():
@@ -2858,7 +2881,7 @@ def test_plan_positions_are_the_scan_lattice_pointings():
             for sh in range(so.N_SHIFTS):
                 pts = so.lattice(s, uu, vv, d, sh, math.sin(math.radians(lim)))
                 th = so.pointing_theta_deg(pts)
-                np.add.at(ref, np.minimum((th / mo.THETA_BIN_DEG).astype(int), nb - 1), 1.0 / so.N_SHIFTS)
+                np.add.at(ref, so.pointing_bins(th, lim, mo.THETA_BIN_DEG, nb), 1.0 / so.N_SHIFTS)
         assert np.allclose(pos[k], ref, atol=1e-12)
     assert faces == 2 and sum(float(v.sum()) for v in pos.values()) > 10
     hits = mo.LATTICE_STATS["hits"]

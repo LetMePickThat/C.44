@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # ============================================================
-# Radar Performance Model - V6.53.5
+# Radar Performance Model - V6.53.6
 #
 # Port of V5.4.0 to the current space AESA (4 faces, S-band surveillance +
 # Ku-band confirmation/tracking, fully digital TRM architecture).
@@ -10,6 +10,11 @@
 #                         [?] known conflict between sources, to settle
 # Every value, with its tag and source, lives in radar_system.toml (repository root).
 #
+# Changes V6.53.5 -> V6.53.6 (RMPv2 B1-f fix, user 8 December 2026; tool only, the RF model is unchanged): a search
+#   pointing on the scan limit falls in the last 1-deg bin INSIDE the cone, [lim - 1, lim] (scanorder.pointing_bins),
+#   no longer in a bin beyond it: that bin made a 75-80 deg report group judged at 76 deg, beyond the Ku scan limit,
+#   so 0.7 % of KKV test S01 was "out of Ku reach", no confirmation mode was admissible (P2 NOK) and 9 track
+#   brackets lost 1.04 tracks (P3 NOK); with B1 (V6.53.4) the points 0-0.3 deg beyond the limit did the same.
 # Changes V6.53.4 -> V6.53.5 (RMPv2 B1-f, user 8 December 2026; tool only, the RF model is unchanged): a search pointing
 #   of the scan lattice beyond the scan limit (up to ~0.3 deg: occupancy square of a cell still scanned) is moved
 #   radially onto the limit, |(u, v)| = sin(limit), every point kept (scanorder.lattice, argument r_max required):
@@ -849,7 +854,7 @@ except ImportError:            # run as a script: python core/radar_model.py
     import detection
     from params import P
 
-MODEL_VERSION = "6.53.5"
+MODEL_VERSION = "6.53.6"
 
 # =============================================================================
 # PARAMETERS -- all values come from radar_system.toml (core/params.py): edit them there, not here.

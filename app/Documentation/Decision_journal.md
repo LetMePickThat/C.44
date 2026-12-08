@@ -2903,3 +2903,12 @@ Discussion after the N3 of the main PC: the exact calculation is the best plan f
 - N3 (46.0 min, main PC): 411 passed, 1 failed not B1-f (test_every_parameter_is_read_by_the_code missed the imports
   of loop.engine / loop.tables, order-dependent; fixed); 252 values changed, all small (largest -0.23 %), no verdict
   or waveform change; refrozen (JOURNAL), reference cases V6.53.5 archived.
+- KKV test exact calculation redone (8 Dec 21:25): NOK (10 constraints of S01: confirmation mode P2, 9 track brackets
+  P3). Cause, a fault of the tool: the points on the limit sat in the 1-deg bin [75, 76) (the +1e-9 deg above), which
+  made a 75-80 deg report group; tracking._groups judges a group at its upper edge, 76 deg, beyond the Ku scan limit
+  (75 deg): 0.7 % of the positions "out of Ku reach", no admissible confirmation mode, 1.04 tracks of 150 lost.
+  B1 (V6.53.4) had the same fault for its points 0-0.3 deg beyond the limit (the mission_veille500 VEILLE_KV
+  confirmation NOK of its refreeze is likely this artifact). User 8 December 2026, option b (recommended): a pointing
+  on the limit belongs to the last bin INSIDE the cone, [lim - 1, lim], evaluated at its centre as every bin
+  (scanorder.pointing_bins); no bin, report group or Ku judgement beyond the limit anywhere. V6.53.6; option a
+  (clamp only the groups' angle in _groups) left aside, it fixed one reader only.
