@@ -34,7 +34,7 @@ def install(patched):
                 continue
             uu, vv = so.face_uv(sph, k)
             for sh in range(so.N_SHIFTS):
-                pts = so.lattice(s, uu, vv, d, sh)
+                pts = so.lattice(s, uu, vv, d, sh, math.sin(math.radians(lim)))
                 if len(pts):
                     th = np.degrees(np.arcsin(np.minimum(1.0, np.hypot(pts[:, 0], pts[:, 1]))))
                     np.add.at(out[k], np.minimum((th / mo.THETA_BIN_DEG).astype(int), nb - 1), 1.0 / so.N_SHIFTS)

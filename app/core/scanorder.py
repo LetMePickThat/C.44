@@ -47,10 +47,13 @@ def face_uv(sph: "mo.Sphere", k: int) -> Tuple[np.ndarray, np.ndarray]:
     return dx * eu[0] + dy * eu[1], dx * ev[0] + dy * ev[1] + dz * ev[2]
 
 
-def lattice(sel: np.ndarray, uu: np.ndarray, vv: np.ndarray, d: float, shift: int, cells: bool = False):
+def lattice(sel: np.ndarray, uu: np.ndarray, vv: np.ndarray, d: float, shift: int, r_max: float,
+            cells: bool = False):
     """Points (N, 2) of the hexagonal lattice of spacing d, shifted by shift/3 (a + b), inside the cells sel (an
-    occupancy grid in (u, v) of step d/4 built from the raster cells). cells=True (B1, V6.53.4: the plan's class
-    count): also the flat index in sel's array of one raster cell of each point's occupancy square."""
+    occupancy grid in (u, v) of step d/4 built from the raster cells). r_max = sin(scan limit): a point of a square
+    still occupied but beyond it (up to ~0.3 deg) is moved radially onto |(u, v)| = r_max, every point kept (B1-f,
+    V6.53.5, user 8 December 2026: nothing is playable beyond the scan limit). cells=True (B1, V6.53.4: the plan's
+    class count): also the flat index in sel's array of one raster cell of each point's occupancy square."""
     us, vs = uu[sel], vv[sel]
     if us.size == 0:
         return (np.zeros((0, 2)), np.zeros(0, dtype=np.int64)) if cells else np.zeros((0, 2))
@@ -73,7 +76,20 @@ def lattice(sel: np.ndarray, uu: np.ndarray, vv: np.ndarray, d: float, shift: in
                 pts.append((x, y))
                 idx.append(c)
     p = np.array(pts) if pts else np.zeros((0, 2))
+    if len(p):
+        r = np.hypot(p[:, 0], p[:, 1])
+        out_ = r > r_max
+        if out_.any():
+            p[out_] *= (r_max / r[out_])[:, None]
     return (p, np.array(idx, dtype=np.int64)) if cells else p
+
+
+THETA_EPS_DEG = 1e-9   # (B1-f) a point projected onto the limit (a whole degree) stays in the limit's bin despite round-off
+
+
+def pointing_theta_deg(pts: np.ndarray) -> np.ndarray:
+    """Scan angle (deg) of lattice points (u, v), as the plan and the scan order bin them (B1-f, V6.53.5)."""
+    return np.degrees(np.arcsin(np.clip(np.hypot(pts[:, 0], pts[:, 1]), 0.0, 1.0))) + THETA_EPS_DEG
 
 
 def _spread(x: np.ndarray) -> np.ndarray:
@@ -174,11 +190,11 @@ def sector_scan(sec: dict, r: dict, sph: "mo.Sphere", sky: Optional[dict], shift
         if str(k) not in r.get("faces", {}):
             continue
         uu, vv = face_uv(sph, k)
-        pts = lattice(sel0 & (sph.owner == k), uu, vv, d, shift)
+        pts = lattice(sel0 & (sph.owner == k), uu, vv, d, shift, math.sin(math.radians(lim)))
         if len(pts) == 0:
             continue
         order = order_bitrev_morton(pts, d)
-        theta = np.degrees(np.arcsin(np.clip(np.hypot(pts[:, 0], pts[:, 1]), 0.0, 1.0)))
+        theta = pointing_theta_deg(pts)
         dur = np.zeros(len(pts))
         cpd = np.ones(len(pts), dtype=int)
         for lo_, hi_, t, c in bins:

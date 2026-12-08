@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # ============================================================
-# Radar Performance Model - V6.53.4
+# Radar Performance Model - V6.53.5
 #
 # Port of V5.4.0 to the current space AESA (4 faces, S-band surveillance +
 # Ku-band confirmation/tracking, fully digital TRM architecture).
@@ -10,6 +10,11 @@
 #                         [?] known conflict between sources, to settle
 # Every value, with its tag and source, lives in radar_system.toml (repository root).
 #
+# Changes V6.53.4 -> V6.53.5 (RMPv2 B1-f, user 8 December 2026; tool only, the RF model is unchanged): a search pointing
+#   of the scan lattice beyond the scan limit (up to ~0.3 deg: occupancy square of a cell still scanned) is moved
+#   radially onto the limit, |(u, v)| = sin(limit), every point kept (scanorder.lattice, argument r_max required):
+#   the scan order, the RMPv2 engine and the plan's lattice count serve only playable pointings; such points stay
+#   in the limit's 1-deg bin, evaluated at the limit as before (scanorder.pointing_theta_deg).
 # Changes V6.53.3 -> V6.53.4 (RMPv2 B1, user 8 December 2026; tool only, the RF model is unchanged): the exact
 #   calculation counts its search positions on the real scan lattice (optimizer.positions_table: the pointings of
 #   scanorder.lattice per face and 1-deg scan bin, mean over the frame shifts; blinded cells keep <= 0.5 left out as
@@ -844,7 +849,7 @@ except ImportError:            # run as a script: python core/radar_model.py
     import detection
     from params import P
 
-MODEL_VERSION = "6.53.4"
+MODEL_VERSION = "6.53.5"
 
 # =============================================================================
 # PARAMETERS -- all values come from radar_system.toml (core/params.py): edit them there, not here.

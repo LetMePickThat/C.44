@@ -235,12 +235,12 @@ def pointing_events(path: str, duration: float = None) -> dict:
                 continue
             uu, vv = so.face_uv(sph, k)
             for fr in range(n_frames):
-                pts = so.lattice(sel0 & (sph.owner == k), uu, vv, d, fr)
+                pts = so.lattice(sel0 & (sph.owner == k), uu, vv, d, fr, math.sin(math.radians(lim)))
                 if len(pts) == 0:
                     continue
                 order = so.order_bitrev_morton(pts, d)
                 u, v = pts[order, 0], pts[order, 1]
-                theta = np.degrees(np.arcsin(np.clip(np.hypot(u, v), 0.0, 1.0)))
+                theta = so.pointing_theta_deg(pts[order])
                 bin_of = np.zeros(len(order), dtype=int)
                 for j, (lo, _, _, _) in enumerate(bins):
                     bin_of[theta >= lo - 1e-9] = j

@@ -2804,11 +2804,33 @@ def test_lattice_shifts_and_counts():
     uu, vv = np.meshgrid(np.linspace(-0.3, 0.3, 301), np.linspace(-0.3, 0.3, 301), indexing="ij")
     sel = np.ones(uu.shape, bool)
     d = 0.02
-    n = [len(so.lattice(sel, uu, vv, d, s_)) for s_ in range(so.N_SHIFTS)]
+    n = [len(so.lattice(sel, uu, vv, d, s_, 1.0)) for s_ in range(so.N_SHIFTS)]
     expect = 0.6 * 0.6 / (math.sqrt(3) / 2 * d * d)
     assert all(abs(x - expect) / expect < 0.05 for x in n)
-    p0, p1 = so.lattice(sel, uu, vv, d, 0), so.lattice(sel, uu, vv, d, 1)
+    p0, p1 = so.lattice(sel, uu, vv, d, 0, 1.0), so.lattice(sel, uu, vv, d, 1, 1.0)
     assert not np.allclose(p0[:5], p1[:5])
+
+
+def test_lattice_points_brought_back_to_the_scan_limit():
+    """B1-f (V6.53.5): on cells inside a 75-deg scan limit, the lattice keeps the points of occupancy squares straddling
+    the limit; with r_max = sin(limit) none lies beyond it, the count is unchanged, the inner points do not move and
+    the outer ones are moved radially onto the limit, binned in the limit's 1-deg bin."""
+    lim = 75.0
+    r_max = math.sin(math.radians(lim))
+    uu, vv = np.meshgrid(np.linspace(-1.0, 1.0, 801), np.linspace(-1.0, 1.0, 801), indexing="ij")
+    sel = np.hypot(uu, vv) <= r_max
+    d = 0.03
+    for sh in range(so.N_SHIFTS):
+        free = so.lattice(sel, uu, vv, d, sh, 1.0)
+        pts, idx = so.lattice(sel, uu, vv, d, sh, r_max, cells=True)
+        r0, r1 = np.hypot(free[:, 0], free[:, 1]), np.hypot(pts[:, 0], pts[:, 1])
+        out = r0 > r_max
+        assert len(pts) == len(free) == len(idx) and out.sum() > 10
+        assert (r1 <= r_max * (1.0 + 1e-12)).all()
+        assert np.array_equal(pts[~out], free[~out])
+        assert np.allclose(r1[out], r_max, rtol=1e-12)
+        assert np.allclose(np.arctan2(pts[out, 1], pts[out, 0]), np.arctan2(free[out, 1], free[out, 0]), atol=1e-12)
+        assert (np.floor(so.pointing_theta_deg(pts[out])) == lim).all()
 
 
 def test_plan_positions_are_the_scan_lattice_pointings():
@@ -2832,8 +2854,8 @@ def test_plan_positions_are_the_scan_lattice_pointings():
             faces += 1
             uu, vv = so.face_uv(sph, k)
             for sh in range(so.N_SHIFTS):
-                pts = so.lattice(s, uu, vv, d, sh)
-                th = np.degrees(np.arcsin(np.minimum(1.0, np.hypot(pts[:, 0], pts[:, 1]))))
+                pts = so.lattice(s, uu, vv, d, sh, math.sin(math.radians(lim)))
+                th = so.pointing_theta_deg(pts)
                 np.add.at(ref, np.minimum((th / mo.THETA_BIN_DEG).astype(int), nb - 1), 1.0 / so.N_SHIFTS)
         assert np.allclose(pos[k], ref, atol=1e-12)
     assert faces == 2 and sum(float(v.sum()) for v in pos.values()) > 10

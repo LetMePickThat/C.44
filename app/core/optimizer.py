@@ -439,12 +439,13 @@ _LATTICE_CACHE: "collections.OrderedDict[tuple, np.ndarray]" = collections.Order
 LATTICE_STATS = {"calls": 0, "hits": 0, "build_s": 0.0}   # this process (RADAR_LATTICE_STATS=1 prints them after run)
 
 
-def _face_lattice_counts(sph: Sphere, s: np.ndarray, k: int, d: float, nb: int,
+def _face_lattice_counts(sph: Sphere, s: np.ndarray, k: int, d: float, nb: int, r_max: float,
                          cls: Optional[np.ndarray] = None, n_cls: int = 1) -> np.ndarray:
     """Pointings of the scan lattice of face k on the swept cells s, per class and 1-deg scan bin ([n_cls, nb], mean
-    over the shifts). cls: the class of every raster cell (-1: none, the point not counted); None: one class."""
+    over the shifts), those beyond the scan limit brought back onto it (r_max = sin(limit), B1-f). cls: the class of
+    every raster cell (-1: none, the point not counted); None: one class."""
     flat = np.flatnonzero(s)
-    key = (sph.n_phi, sph.n_eps, k, d, nb, n_cls, hashlib.blake2b(flat.tobytes(), digest_size=16).digest(),
+    key = (sph.n_phi, sph.n_eps, k, d, nb, r_max, n_cls, hashlib.blake2b(flat.tobytes(), digest_size=16).digest(),
            None if cls is None else hashlib.blake2b(np.ascontiguousarray(cls.ravel()[flat]).tobytes(),
                                                     digest_size=16).digest())
     with _CACHE_LOCK:
@@ -463,10 +464,10 @@ def _face_lattice_counts(sph: Sphere, s: np.ndarray, k: int, d: float, nb: int,
     every = np.ones(len(flat), dtype=bool)
     out = np.zeros((n_cls, nb))
     for sh in range(so.N_SHIFTS):
-        pts, idx = so.lattice(every, us, vs, d, sh, cells=True)
+        pts, idx = so.lattice(every, us, vs, d, sh, r_max, cells=True)
         if not len(pts):
             continue
-        th = np.degrees(np.arcsin(np.minimum(1.0, np.hypot(pts[:, 0], pts[:, 1]))))
+        th = so.pointing_theta_deg(pts)
         b = np.minimum((th / THETA_BIN_DEG).astype(int), nb - 1)
         c = np.zeros(len(pts), dtype=int) if cls is None else cls.ravel()[flat[idx]].astype(int)
         ok = c >= 0
@@ -499,11 +500,12 @@ def positions_table(sph: Sphere, m: np.ndarray, f_ghz: float, spacing_hpbw: Opti
     nb = int(math.ceil(rm.SECTOR_RADIUS_DEG / THETA_BIN_DEG)) + 1
     d = lattice_step_uv(f_ghz, spacing_hpbw)
     sel, unscanned = _swept(sph, m, f_ghz, keep)
+    r_max = math.sin(math.radians(rm.band_for_frequency(f_ghz).scan_limit_deg(f_ghz)))
     out = {k: np.zeros(nb) for k in range(4)}
     for k in range(4):
         s = sel & (sph.owner == k)
         if s.any():
-            out[k] = _face_lattice_counts(sph, s, k, d, nb)[0]
+            out[k] = _face_lattice_counts(sph, s, k, d, nb, r_max)[0]
     return out, unscanned
 
 
@@ -515,11 +517,12 @@ def positions_by_class(sph: Sphere, m: np.ndarray, cls: np.ndarray, n_cls: int, 
     nb = int(math.ceil(rm.SECTOR_RADIUS_DEG / THETA_BIN_DEG)) + 1
     d = lattice_step_uv(f_ghz, spacing_hpbw)
     sel, _ = _swept(sph, m, f_ghz, keep)
+    r_max = math.sin(math.radians(rm.band_for_frequency(f_ghz).scan_limit_deg(f_ghz)))
     out = np.zeros((4, n_cls, nb))
     for k in range(4):
         s = sel & (sph.owner == k)
         if s.any():
-            out[k] = _face_lattice_counts(sph, s, k, d, nb, cls, n_cls)
+            out[k] = _face_lattice_counts(sph, s, k, d, nb, r_max, cls, n_cls)
     return out
 
 
