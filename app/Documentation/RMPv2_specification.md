@@ -208,3 +208,26 @@ count itself (positions_table, single process, sum over the run): 9 s (example.c
 (example), 159 s (frames), 173 s (synthetic_mix), 195 s (sky_demo), 405 s (redundancy_demo), 858 s (environment),
 1303 s (target_library, 62 % of its 2089 s run). Too slow as is: the speed option (cache per mask / frequency /
 spacing / keep, or a vectorised lattice) is needed; the user decides it with this table.
+
+### 7.2 Coding B1 (decisions of the user, 8 December 2026, all as proposed) and tracker
+
+Speed: a cache first (the vectorised lattice only if the cache gain is not enough).
+- Key: the swept zone of one face (sector mask & scan zone & theta <= scan limit & keep > 0.5 & owner == face, and
+  for the class count the raster classes inside it), as a hash of the mask bytes, with the raster's identity and the
+  exact lattice step d (no rounding). Two calls with the same zone and step share the result, whatever the sector.
+- Content: the count of the face per 1-deg scan bin (per class for the class count): a few hundred bytes. The
+  unscanned fraction stays the solid-angle one, not cached.
+- In memory, per process, LRU: tool.optimizer.lattice_cache_size = 4096 entries (~2 MB). No disk cache for now.
+- Reuse counter and lattice build time: printed at the end of an exact calculation when RADAR_LATTICE_STATS=1
+  (development only; main process only when the pools run).
+- Class count (point 3): one lattice on the whole sector mask; each point takes the class of a raster cell of its
+  occupancy square (the d/4 square of the lattice construction); points on cells of no class (unusable,
+  clutter-blind) are not counted, as the analytic count left those cells out.
+- face_overlap (step 5.3, information only) keeps its analytic count for now.
+
+| Step | Content | State |
+|---|---|---|
+| B1-a | positions_table on the real lattice (scanorder.lattice, mean over N_SHIFTS), class count in one lattice, cache + counters, parameter lattice_cache_size | to do |
+| B1-b | test in tests/test_physics.py: positions_table equals the scan order's pointings per 1-deg bin (mean of the shifts) on a small sector; cache hit gives the same table | to do |
+| B1-c | cache gain measured (RADAR_LATTICE_STATS, one short mission then mission_target_library, with the user's OK); vectorise only if needed | to do |
+| B1-d | MODEL_VERSION 6.53.4 + change log, REFERENCE_VERSION, scan_tx_vs_plan.py x1.00 +/- 1 %, N3 and refreeze with the user's OK, JOURNAL / Decision_journal / tracker R1 g | to do |
