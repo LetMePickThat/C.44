@@ -47,18 +47,20 @@ def face_uv(sph: "mo.Sphere", k: int) -> Tuple[np.ndarray, np.ndarray]:
     return dx * eu[0] + dy * eu[1], dx * ev[0] + dy * ev[1] + dz * ev[2]
 
 
-def lattice(sel: np.ndarray, uu: np.ndarray, vv: np.ndarray, d: float, shift: int) -> np.ndarray:
+def lattice(sel: np.ndarray, uu: np.ndarray, vv: np.ndarray, d: float, shift: int, cells: bool = False):
     """Points (N, 2) of the hexagonal lattice of spacing d, shifted by shift/3 (a + b), inside the cells sel (an
-    occupancy grid in (u, v) of step d/4 built from the raster cells)."""
+    occupancy grid in (u, v) of step d/4 built from the raster cells). cells=True (B1, V6.53.4: the plan's class
+    count): also the flat index in sel's array of one raster cell of each point's occupancy square."""
     us, vs = uu[sel], vv[sel]
     if us.size == 0:
-        return np.zeros((0, 2))
+        return (np.zeros((0, 2)), np.zeros(0, dtype=np.int64)) if cells else np.zeros((0, 2))
     step = d / 4.0
-    occ = set(zip(np.floor(us / step).astype(int).tolist(), np.floor(vs / step).astype(int).tolist()))
+    occ = dict(zip(zip(np.floor(us / step).astype(int).tolist(), np.floor(vs / step).astype(int).tolist()),
+                   np.flatnonzero(sel).tolist()))
     a, b = np.array([d, 0.0]), np.array([d / 2.0, d * math.sqrt(3.0) / 2.0])
     off = (shift % N_SHIFTS) / N_SHIFTS * (a + b)
     jmin, jmax = int(math.floor(vs.min() / b[1])) - 1, int(math.ceil(vs.max() / b[1])) + 1
-    pts = []
+    pts, idx = [], []
     for j in range(jmin, jmax + 1):
         y = j * b[1] + off[1]
         x0 = j * b[0] + off[0]
@@ -66,9 +68,12 @@ def lattice(sel: np.ndarray, uu: np.ndarray, vv: np.ndarray, d: float, shift: in
         imax = int(math.ceil((us.max() - x0) / d)) + 1
         for i in range(imin, imax + 1):
             x = x0 + i * d
-            if (int(math.floor(x / step)), int(math.floor(y / step))) in occ:
+            c = occ.get((int(math.floor(x / step)), int(math.floor(y / step))))
+            if c is not None:
                 pts.append((x, y))
-    return np.array(pts) if pts else np.zeros((0, 2))
+                idx.append(c)
+    p = np.array(pts) if pts else np.zeros((0, 2))
+    return (p, np.array(idx, dtype=np.int64)) if cells else p
 
 
 def _spread(x: np.ndarray) -> np.ndarray:

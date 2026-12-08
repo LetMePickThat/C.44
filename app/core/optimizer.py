@@ -53,14 +53,17 @@ Performance:
     and lazily started, so its start-up cost (~1-2 s on Windows) is paid once per session, and each worker keeps
     its own solve() cache and sphere raster between runs.
 """
+import collections
 import csv
 import dataclasses
 import functools
+import hashlib
 import json
 import math
 import os
 import sys
 import threading
+import time
 from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
 from concurrent.futures.process import BrokenProcessPool
 from typing import Dict, List, Optional, Tuple
@@ -422,27 +425,102 @@ def grid_spacing(sec: dict) -> float:
     return float(sec.get("_grid_spacing", rm.BEAM_SPACING_HPBW))
 
 
-def positions_table(sph: Sphere, m: np.ndarray, f_ghz: float, spacing_hpbw: Optional[float] = None,
-                    keep: Optional[np.ndarray] = None) -> Tuple[Dict[int, np.ndarray], float]:
-    """Beam positions per face and per 1-deg scan bin inside mask m, each raster cell counted for its scanned share keep
-    (sector_sky; whole if None). Also the unscanned sector fraction (solid angle, geometry only)."""
-    cell = rm.beam_cell_area_uv(f_ghz, spacing_hpbw)
+def lattice_step_uv(f_ghz: float, spacing_hpbw: Optional[float] = None) -> float:
+    """Spacing d of the search TX lattice in (u, v): spacing x HPBW_TX x lambda / D_env (as scanorder.sector_scan)."""
+    return rm._spacing(spacing_hpbw) * rm._pattern(f_ghz).tx.hpbw * rm.lambda_m(f_ghz) / rm.ARRAY_ENVELOPE_M
+
+
+# B1 (V6.53.4, user 8 December 2026): the plan counts its search positions on the real scan lattice (scanorder.lattice,
+# mean over the N_SHIFTS frame shifts), the pointings the scan order and the RMPv2 engine really serve, instead of the
+# analytic w dOmega / cell (optimistic by +1 to +29 % of search time on the test missions, RMPv2 spec 7.1). Counts
+# cached per face, swept zone and lattice step (exact key, LRU, lattice_cache_size entries per process).
+LATTICE_CACHE_SIZE = int(P.get(_T + "lattice_cache_size"))
+_LATTICE_CACHE: "collections.OrderedDict[tuple, np.ndarray]" = collections.OrderedDict()
+LATTICE_STATS = {"calls": 0, "hits": 0, "build_s": 0.0}   # this process (RADAR_LATTICE_STATS=1 prints them after run)
+
+
+def _face_lattice_counts(sph: Sphere, s: np.ndarray, k: int, d: float, nb: int,
+                         cls: Optional[np.ndarray] = None, n_cls: int = 1) -> np.ndarray:
+    """Pointings of the scan lattice of face k on the swept cells s, per class and 1-deg scan bin ([n_cls, nb], mean
+    over the shifts). cls: the class of every raster cell (-1: none, the point not counted); None: one class."""
+    flat = np.flatnonzero(s)
+    key = (sph.n_phi, sph.n_eps, k, d, nb, n_cls, hashlib.blake2b(flat.tobytes(), digest_size=16).digest(),
+           None if cls is None else hashlib.blake2b(np.ascontiguousarray(cls.ravel()[flat]).tobytes(),
+                                                    digest_size=16).digest())
+    with _CACHE_LOCK:
+        LATTICE_STATS["calls"] += 1
+        hit = _LATTICE_CACHE.get(key)
+        if hit is not None:
+            _LATTICE_CACHE.move_to_end(key)
+            LATTICE_STATS["hits"] += 1
+            return hit.copy()
+    t0 = time.perf_counter()
+    from . import scanorder as so                       # (scanorder imports this module)
+    n, eu, ev = face_frame(FACE_PHI[k])
+    p, e = np.radians(sph.phi.ravel()[flat]), np.radians(sph.eps.ravel()[flat])
+    dx, dy, dz = np.cos(e) * np.cos(p), np.cos(e) * np.sin(p), np.sin(e)
+    us, vs = dx * eu[0] + dy * eu[1], dx * ev[0] + dy * ev[1] + dz * ev[2]     # (so.face_uv on the swept cells)
+    every = np.ones(len(flat), dtype=bool)
+    out = np.zeros((n_cls, nb))
+    for sh in range(so.N_SHIFTS):
+        pts, idx = so.lattice(every, us, vs, d, sh, cells=True)
+        if not len(pts):
+            continue
+        th = np.degrees(np.arcsin(np.minimum(1.0, np.hypot(pts[:, 0], pts[:, 1]))))
+        b = np.minimum((th / THETA_BIN_DEG).astype(int), nb - 1)
+        c = np.zeros(len(pts), dtype=int) if cls is None else cls.ravel()[flat[idx]].astype(int)
+        ok = c >= 0
+        np.add.at(out, (c[ok], b[ok]), 1.0 / so.N_SHIFTS)
+    with _CACHE_LOCK:
+        LATTICE_STATS["build_s"] += time.perf_counter() - t0
+        _LATTICE_CACHE[key] = out
+        if len(_LATTICE_CACHE) > LATTICE_CACHE_SIZE:
+            _LATTICE_CACHE.popitem(last=False)
+    return out.copy()
+
+
+def _swept(sph: Sphere, m: np.ndarray, f_ghz: float, keep: Optional[np.ndarray]):
+    """(cells swept by the scan: m & scan zone & theta <= scan limit, the blinded ones (keep <= 0.5, as the scan
+    order) left out; unscanned fraction of m by solid angle, geometry only)."""
     lim = rm.band_for_frequency(f_ghz).scan_limit_deg(f_ghz)
-    nb = int(math.ceil(rm.SECTOR_RADIUS_DEG / THETA_BIN_DEG)) + 1
-    out = {k: np.zeros(nb) for k in range(4)}
     tot_om = float((sph.d_omega * m).sum())
     sel = m & sph.scan_zone & (sph.theta <= lim)
+    scanned_om = float((sph.d_omega * sel).sum())
+    if keep is not None:
+        sel = sel & (np.asarray(keep) > 0.5)
+    return sel, ((1.0 - scanned_om / tot_om) if tot_om > 0 else 1.0)
+
+
+def positions_table(sph: Sphere, m: np.ndarray, f_ghz: float, spacing_hpbw: Optional[float] = None,
+                    keep: Optional[np.ndarray] = None) -> Tuple[Dict[int, np.ndarray], float]:
+    """Beam positions per face and per 1-deg scan bin inside mask m: the pointings of the real scan lattice (B1,
+    V6.53.4; mean over the frame shifts), the cells blinded by the sky (keep <= 0.5, sector_sky; none if keep is None)
+    left out as the scan order does. Also the unscanned sector fraction (solid angle, geometry only)."""
+    nb = int(math.ceil(rm.SECTOR_RADIUS_DEG / THETA_BIN_DEG)) + 1
+    d = lattice_step_uv(f_ghz, spacing_hpbw)
+    sel, unscanned = _swept(sph, m, f_ghz, keep)
+    out = {k: np.zeros(nb) for k in range(4)}
     for k in range(4):
         s = sel & (sph.owner == k)
-        if not s.any():
-            continue
-        wgt = sph.w[s] * sph.d_omega[s] / cell
-        if keep is not None:
-            wgt = wgt * keep[s]
-        idx = np.minimum((sph.theta[s] / THETA_BIN_DEG).astype(int), nb - 1)
-        np.add.at(out[k], idx, wgt)
-    scanned_om = float((sph.d_omega * sel).sum())
-    return out, (1.0 - scanned_om / tot_om) if tot_om > 0 else 1.0
+        if s.any():
+            out[k] = _face_lattice_counts(sph, s, k, d, nb)[0]
+    return out, unscanned
+
+
+def positions_by_class(sph: Sphere, m: np.ndarray, cls: np.ndarray, n_cls: int, f_ghz: float,
+                       spacing_hpbw: Optional[float] = None, keep: Optional[np.ndarray] = None) -> np.ndarray:
+    """positions_table per requirement class ([4, n_cls, nb]): ONE lattice on the whole swept mask (not one per class:
+    the edges between classes would be counted twice), each point taking the class of a raster cell of its occupancy
+    square (cls = -1: not counted, as the analytic count left those cells out)."""
+    nb = int(math.ceil(rm.SECTOR_RADIUS_DEG / THETA_BIN_DEG)) + 1
+    d = lattice_step_uv(f_ghz, spacing_hpbw)
+    sel, _ = _swept(sph, m, f_ghz, keep)
+    out = np.zeros((4, n_cls, nb))
+    for k in range(4):
+        s = sel & (sph.owner == k)
+        if s.any():
+            out[k] = _face_lattice_counts(sph, s, k, d, nb, cls, n_cls)
+    return out
 
 
 # ----------------------------------------------------------------------------- sky noise (step 1.5)
@@ -1331,9 +1409,9 @@ def _surface_columns(sec: dict, sph: Sphere, m: np.ndarray, f: float, tgt, cands
     keep_r = np.ones(sph.phi.shape)
     keep_r[ii, jj] = keep_c
     Pc = np.zeros((4, K * nb))
+    pos_c = positions_by_class(sph, m, raster_cls, K, f, grid_spacing(sec), keep_r)   # (B1: one lattice, V6.53.4)
     for k in range(K):
-        pos_k, _ = positions_table(sph, m & (raster_cls == k), f, grid_spacing(sec), keep_r)
-        Pc[:, k * nb:(k + 1) * nb] = np.array([pos_k[i] for i in range(4)])
+        Pc[:, k * nb:(k + 1) * nb] = pos_c[:, k, :]
     # clutter quantile per column, TX beam and surface (Q2)
     bins = np.minimum((se["theta"] / THETA_BIN_DEG).astype(int), nb - 1)
     yq = {pt: np.zeros((K * nb, ns)) for pt in y_cell}
@@ -2048,7 +2126,8 @@ def face_overlap(sec: dict, sph: Sphere, m: np.ndarray, f: float, plan: "_Plan",
     the scan angle seen from j is the plan's own where the plan has that scan bin (range, pulse scale, cost: exact);
     beyond, the waveform of the nearest bin of the plan, its range scaled by range_at() between the two angles (the
     sector's T_sys, jamming and eclipse terms carried over), the pulse scale (R / r)^4 and PositionCosts (unreachable
-    above full pulse). The positions follow positions_table() (w dOmega / cell), the sky blinding left aside."""
+    above full pulse). The positions are the analytic w dOmega / cell (positions_table counts on the scan lattice
+    since B1, V6.53.4; this information keeps the analytic count), the sky blinding left aside."""
     lim = rm.band_for_frequency(f).scan_limit_deg(f)
     sel = m & sph.scan_zone & (sph.theta <= lim)
     pop = np.flatnonzero(plan.choice >= 0)
@@ -2754,6 +2833,11 @@ def run(mission: dict, progress_cb=None, cancel_cb=None, workers: Optional[int] 
         if own_ck and not out.get("cancelled"):
             ckp.stop()
             ckp.clear(checkpoint_dir)               # (P7: the calculation ended, its parts no longer needed)
+        if os.environ.get("RADAR_LATTICE_STATS"):  # (B1 development: reuse of the lattice counts, this process)
+            st = LATTICE_STATS
+            print(f"[lattice] calls {st['calls']}, reused {st['hits']} "
+                  f"({100.0 * st['hits'] / max(st['calls'], 1):.1f} %), lattice build {st['build_s']:.1f} s "
+                  f"(this process; RADAR_MAX_WORKERS=1 for the whole run)", flush=True)
         return out
     except pgr.Cancelled:
         if prev is not None:                      # (a nested run: the outer one answers)

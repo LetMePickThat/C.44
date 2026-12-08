@@ -757,6 +757,8 @@ sphere_res_deg       = 0.2      # (phi, eps) raster of the exact calculation
 solve_cache_size     = 262144   # memoised solve() ranges per process (~50 MB when full)
 solve_base_cache_size = 16384   # memoised solve_base() parts per process, ~2 KB each (step 3.2, Q6 E1; exact)
 mask_cache_size      = 64       # sector masks kept per raster
+lattice_cache_size   = 4096     # search-lattice counts kept per process, per face / swept zone / lattice step (B1, V6.53.4,
+                                # user 8 Dec 2026; a few hundred bytes each, ~2 MB when full; exact key)
 parallel_min_sectors = 6        # below this, sequential run
 max_workers          = 0        # 0 = automatic (half the logical CPUs)
 

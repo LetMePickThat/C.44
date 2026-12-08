@@ -211,6 +211,10 @@ spacing / keep, or a vectorised lattice) is needed; the user decides it with thi
 
 ### 7.2 Coding B1 (decisions of the user, 8 December 2026, all as proposed) and tracker
 
+Scope (the user, 8 December 2026, against T2 read strictly): B1 goes into the SHARED core and corrects RMP's exact
+calculation too (a bias of the model, not a real-time addition, as fix A); RMP's verdicts move as measured in 7.1,
+with the N3 and the refreeze.
+
 Speed: a cache first (the vectorised lattice only if the cache gain is not enough).
 - Key: the swept zone of one face (sector mask & scan zone & theta <= scan limit & keep > 0.5 & owner == face, and
   for the class count the raster classes inside it), as a hash of the mask bytes, with the raster's identity and the
@@ -224,10 +228,12 @@ Speed: a cache first (the vectorised lattice only if the cache gain is not enoug
   occupancy square (the d/4 square of the lattice construction); points on cells of no class (unusable,
   clutter-blind) are not counted, as the analytic count left those cells out.
 - face_overlap (step 5.3, information only) keeps its analytic count for now.
+- Open (to put to the user): the fast estimate (core/cost_estimate.py) still counts w dOmega / cell; after B1 it
+  reads lower than the exact calculation by the same bias (estimate-vs-exact, V6.45.0 -12 / +6 % per face).
 
 | Step | Content | State |
 |---|---|---|
-| B1-a | positions_table on the real lattice (scanorder.lattice, mean over N_SHIFTS), class count in one lattice, cache + counters, parameter lattice_cache_size | to do |
+| B1-a | positions_table on the real lattice (scanorder.lattice, mean over N_SHIFTS), class count in one lattice, cache + counters, parameter lattice_cache_size | coded 8 Dec (optimizer.positions_table / positions_by_class / _face_lattice_counts, scanorder.lattice cells=True), not run yet |
 | B1-b | test in tests/test_physics.py: positions_table equals the scan order's pointings per 1-deg bin (mean of the shifts) on a small sector; cache hit gives the same table | to do |
 | B1-c | cache gain measured (RADAR_LATTICE_STATS, one short mission then mission_target_library, with the user's OK); vectorise only if needed | to do |
 | B1-d | MODEL_VERSION 6.53.4 + change log, REFERENCE_VERSION, scan_tx_vs_plan.py x1.00 +/- 1 %, N3 and refreeze with the user's OK, JOURNAL / Decision_journal / tracker R1 g | to do |
