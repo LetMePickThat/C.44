@@ -1,0 +1,12 @@
+{
+ "version": 1,
+ "model": "CYL_D25_L100",
+ "obj": "CYL_D25_L100.obj",
+ "obj_sha": "06df9c224e652437f832d66be598fdd43544038b38e7e4115f08e2ca4f0b25df",
+ "n_faces": 768,
+ "default_material": "generic_metal",
+ "saved": "2026-12-08 14:33",
+ "faces": {
+ "ram_thick_s": [[0,767]]
+ }
+}

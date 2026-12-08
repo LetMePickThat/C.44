@@ -233,8 +233,9 @@ Speed: a cache first (the vectorised lattice only if the cache gain is not enoug
   (estimate-vs-exact, V6.45.0 -12 / +6 % per face). The failing instant-profile test of the N3 was NOT this gap
   (it read the snapshot frozen before B1).
 - Pointings up to ~0.3 deg beyond the scan limit (lattice points of occupancy squares of cells still scanned):
-  in the scan order since 4.3 bis, now counted by the plan too (last bin, evaluated at the limit). Dropping or
-  clamping them: possible later, to put to the user.
+  in the scan order since 4.3 bis, now counted by the plan too (last bin, evaluated at the limit). User 8 December
+  2026: BRING THEM BACK TO THE LIMIT (step B1-f): such a pointing is moved radially onto the scan-limit circle in
+  (u, v) (|(u, v)| = sin(limit)), in the shared lattice so that the scan order, the engine and the plan agree.
 
 | Step | Content | State |
 |---|---|---|
@@ -242,3 +243,5 @@ Speed: a cache first (the vectorised lattice only if the cache gain is not enoug
 | B1-b | test in tests/test_physics.py: positions_table equals the scan order's pointings per 1-deg bin (mean of the shifts) on a small sector; cache hit gives the same table | done 8 Dec: test_plan_positions_are_the_scan_lattice_pointings (passed; also the class count, one and two classes) |
 | B1-c | cache gain measured (RADAR_LATTICE_STATS, one short mission then mission_target_library, with the user's OK); vectorise only if needed | done 8 Dec, one process: mission_example.csv 74 calls, 73 % reused, lattice build 0.8 s (measurement 9.0 s); mission_target_library 972 calls, 78 % reused, build 5.6 s (measurement 1303 s), run 905 s (measurement 2089 s); positions, times and verdict counts identical to 7.1 on both. No vectorisation needed |
 | B1-d | MODEL_VERSION 6.53.4 + change log, REFERENCE_VERSION, scan_tx_vs_plan.py x1.00 +/- 1 %, N3 and refreeze with the user's OK, JOURNAL / Decision_journal / tracker R1 g | done 8 Dec except scan_tx_vs_plan.py: N3 58.9 min, 406 passed, 5 failed (tests written for the analytic count, fixed; 4 needed a fix, 1 read the old snapshot), the 5 passed after the refreeze; snapshots refrozen (JOURNAL), reference cases V6.53.4 archived. LEFT: scan_tx_vs_plan.py and engine_vs_plan_loads.py once the KKV test exact calculation is redone in RMP (the user starts it) |
+| B1-e | the fast estimate (core/cost_estimate.py, cost profiles) counts on the lattice (user: option a) | to frame with the user (purpose, inputs, outputs, values) before coding |
+| B1-f | pointings beyond the scan limit brought back to the limit (user 8 Dec): radial projection onto |(u, v)| = sin(limit) in scanorder.lattice (scan order, engine and plan together), then N3 and refreeze with the user's OK | to do (not coded) |

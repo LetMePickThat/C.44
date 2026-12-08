@@ -1,0 +1,62 @@
+{
+ "format_version": 1,
+ "scenario": {
+  "meta": {
+   "name": "new scenario",
+   "epoch_utc": "2050-01-01T00:00:00Z",
+   "duration_s": 600.0,
+   "seed": 1
+  },
+  "central_body": "earth",
+  "ship": {
+   "orbit": {
+    "type": "elements",
+    "a_km": 7000.0,
+    "e": 0.0,
+    "i_deg": 51.6,
+    "raan_deg": 0.0,
+    "argp_deg": 0.0,
+    "nu_deg": 0.0
+   },
+   "attitude": [
+    {
+     "t_s": 0.0,
+     "attitude": {
+      "type": "prograde",
+      "roll_deg": 0.0
+     }
+    }
+   ],
+   "manoeuvres": []
+  },
+  "objects": [
+   {
+    "id": "KKV-1",
+    "class": "KKV",
+    "t_appear_s": 0.0,
+    "state": {
+     "type": "relative",
+     "range_km": 1000.0,
+     "phi_deg": 0.0,
+     "eps_deg": 90.0,
+     "frame": "ship",
+     "v_close_mps": 5000.0,
+     "v_transverse_mps": [
+      0.0,
+      0.0
+     ]
+    },
+    "manoeuvres": []
+   }
+  ],
+  "groups": []
+ },
+ "mission": {
+  "global": {
+   "eps_min_deg": -90.0,
+   "eps_max_deg": 90.0,
+   "face_elec_mw": 0.0
+  },
+  "sectors": []
+ }
+}
