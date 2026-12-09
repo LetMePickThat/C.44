@@ -2,9 +2,9 @@
 
 This document is **generated** by `tools/gen_reference_cases.py`; do not edit it by hand. It holds the reference cases of step 5.6: the verification matrix of the model (part A) and the reference missions of the frozen model (part B). The values of part B come from the test missions: **they are test values, not the performance of the radar**.
 
-- Model version: **V6.53.7**; stamp of the values `b72403b59655cc51`; archived on 2026-12-09 at commit `226678c`
+- Model version: **V6.53.8**; stamp of the values `667d14b6020f5d04`; archived on 2026-12-09 at commit `d70afb9`
 - Generated on 2026-12-09
-- Tests: 379; cited by the design reference: 272; not cited: 107
+- Tests: 385; cited by the design reference: 272; not cited: 113
 
 ## A. Verification matrix
 
@@ -418,19 +418,25 @@ The scenario simulator (`test_sim.py`): it builds the flight and the truth, outs
 | `test_online_scheduler_equals_the_offline_rule` | test_loop.py | RMPv2 R1 c (B1): with a single face the online scheduler starts every task when the offline rule of step 4.3 does (montecarlo._greedy: priority then deadline, no preemption, recharge pauses), advanced in several steps. |
 | `test_online_scheduler_common_slots_and_harmonic` | test_loop.py | RMPv2 R1 c (B3): the faces transmit a band in common slots (never overlapping, every task inside one, a slot as long as its longest task); a Ku task of a harmonic face never overlaps an S slot. |
 | `test_online_scheduler_on_a_plan` | test_loop.py | RMPv2 R1 c: on a computed plan the online scheduler gives search looks (unit ship directions on their face, the plan's frequency and waveforms) and calibrations, increasing look ids, reproducible with the seed. |
+| `test_online_calibrations_staggered_per_face_and_band` | test_loop.py | RMPv2 engine calibration phase (spec section 8, Q2-Q3): face k and band b release their first calibration at (k x cal_phase_face_frac + [Ku] cal_phase_ku_frac) x the interval, all distinct, then one per interval: exactly N over N ... |
 | `test_oracle_draws_the_rcs_per_look` | test_loop.py | RMPv2 R1 d (C2, C3, C7, E3, E4): with a session seed the oracle draws the RCS of each echo per look: a body with a calculator table (KKV -> FR) log-normal with the cell's spread, its mean power kept; a class body (SHIP, SW1/2) a Gamma ... |
 | `test_outcome_of_a_look` | test_loop.py | RMPv2 R1 e (C1, C4, C5, B3, E5, O3): the SNR of an echo on the beam axis is the look table's, minus the structure's path loss; half a TX beam width off the axis the TX gain costs about 3 dB; a strong echo is always detected, a very weak ... |
 | `test_engine_played_equals_headless` | test_loop.py | RMPv2 R1 f (A1, T8): one engine for both modes: advanced by the play clock's steps (0.05 s) it gives exactly the looks, echoes and detections of the headless run (1 s steps) with the same seed; every look is answered by the oracle and ... |
+| `test_fast_scheduler_equals_the_online_scheduler` | test_loop.py | RMPv2 R1 g (spec section 9): the compiled scheduler gives exactly the events (instants, durations, kinds, priorities, releases, looks with their ids and geometry), the common slots and the recharge pauses of the Python online scheduler, ... |
+| `test_fast_engine_equals_the_python_engine` | test_loop.py | RMPv2 R1 g (N2, N3): without false alarms the fast engine gives exactly the Python engine's looks, echoes and detections; with them, it is the same in the played mode (0.05 s steps) and headless (1 s steps); the oracle's pre-filter on ... |
+| `test_fast_engine_draws_statistically_equal` | test_loop.py | RMPv2 R1 g (N2): with false alarms the fast engine draws other values than the Python engine (its own generators), with the same laws: over 6 seeds, the false alarms and the echo detections of the two engines agree within 3 sigma ... |
 | `test_oracle_look_many_equals_one_at_a_time` | test_loop.py | RMPv2 R1 g: the oracle's batch (vectorised pre-filter, then the exact look) gives exactly the echoes, the RCS draws and the scoring rows of the looks answered one at a time, on looks at the bodies, near them and far off. |
 | `test_lattice_points_brought_back_to_the_scan_limit` | test_physics.py | B1-f (V6.53.5): on cells inside a 75-deg scan limit, the lattice keeps the points of occupancy squares straddling the limit; with r_max = sin(limit) none lies beyond it, the count is unchanged, the inner points do not move and the outer ... |
 | `test_no_scan_bin_beyond_the_scan_limit` | test_physics.py | V6.53.6 (KKV test S01, 8 December 2026): a sector reaching past the scan limit puts its lattice pointings, those brought back onto the limit included, in 1-deg bins inside the cone only; the 5-deg groups of the confirmation ... |
 | `test_plan_positions_are_the_scan_lattice_pointings` | test_physics.py | B1 (V6.53.4): positions_table counts, per face and 1-deg scan bin, the pointings of the scan order's lattice (mean over the frame shifts) on a small sector across two faces; a second call is served by the cache with the same table; the ... |
 | `test_fast_estimate_positions_are_the_plan_lattice_count` | test_physics.py | B1-e (V6.53.7): the fast estimate's search positions per face (estimate_sector_faces, and the cells' scaled weights path A uses, cost_estimate.lattice_scale) equal the plan's lattice count (positions_table on the sphere_res_deg raster) on ... |
+| `test_margin_fill_tie_names_the_first_declared_constraint` | test_physics.py | V6.53.8 (user, 9 December 2026): in the margin reuse, two constraints reached together within margin.TIE_REL name the limit by the first declared (ship energy before the faces' resources), whatever the rounding (CONE_D2 of ... |
 | `test_saturation_table_only_when_asked` | test_physics.py | User, 6 December 2026: the saturation table (5.2 P7) is never computed by default (more than an hour on a two-volume mission, the plan never depends on it); the mission's compute_saturation = true asks for it; the plan and the verdict's ... |
 | `test_progress_tracker` | test_progress.py | Weights from the last measured durations (P1), the bar moved by the sub-steps done and never past the end of the one running nor backwards, the label of the parts running, the durations kept for the next calculation; events written by set ... |
 | `test_progress_events_of_the_exact_calculation` | test_progress.py | Task c: the exact calculation with a progress file gives the same result as without; the file holds the sector (expected, begun, its frequency batches, its plan, ended) and the mission-level passes, and the measured durations are kept (the ... |
 | `test_progress_dialog_of_rmp` | test_progress.py | Task d: the dialog of the exact calculation shows the Tracker's fraction (0-1000), the elapsed time, the time left and the part running with its sub-step (offscreen). |
 | `test_cancel_inside_the_mission_level_passes` | test_progress.py | P5 (user, 7 December 2026): a stop asked during a mission-level pass ends the calculation within one assembly (cancelled, no result), instead of the end of the pass; the next calculation is not affected. |
+| `test_resume_with_a_volume_relieved_in_full` | test_progress.py | V6.53.8 (user, 9 December 2026, option b): a volume relieved in full (RELIEVED) has the in-mission revisit of the volumes that relieve it (the slowest of them), set by the mission totals; a calculation interrupted at any part, even inside ... |
 | `test_progress_counters_inside_the_passes` | test_progress.py | P9 (user, 7 December 2026): inside a mission-level pass, the counters shown ("assembly 2 - Ku budget 3/8"); phases never measured: the bar on the pass's expected duration; measured: on their shares; a mission never computed expects the ... |
 | `test_valid_scenario_and_defaults` | test_sim.py | S1: a complete scenario is valid; the defaults come from [sim] (step, PN constant) and the format. |
 | `test_invalid_scenarios_are_explained` | test_sim.py | S1: each problem gives a clear message naming the element. |
@@ -518,7 +524,7 @@ The scenario simulator (`test_sim.py`): it builds the flight and the truth, outs
 
 ## B. Reference missions
 
-The outputs of every case of the test bench, archived once in `tests/reference/V6.53.7/` and never refrozen (unlike the snapshots of `tests/snapshots/`). `tests/test_reference.py` compares the current outputs with them at a relative tolerance of 1e-09 and reports a gap without failing (`tests/.reference_diff_last.md`): a later version of the model may differ, the gap stays traced. **Test values, not radar performance.**
+The outputs of every case of the test bench, archived once in `tests/reference/V6.53.8/` and never refrozen (unlike the snapshots of `tests/snapshots/`). `tests/test_reference.py` compares the current outputs with them at a relative tolerance of 1e-09 and reports a gap without failing (`tests/.reference_diff_last.md`): a later version of the model may differ, the gap stays traced. **Test values, not radar performance.**
 
 ### model
 

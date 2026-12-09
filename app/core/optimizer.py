@@ -2487,8 +2487,16 @@ def _assemble_once(mission: dict, sectors: List[dict], results: List[dict], canc
     for r in results:
         if r["status"] != "OK":
             continue
-        # (a volume relieved in full by another one has no face of its own: its revisit as asked)
         r["rr_est_mission_s"] = r["rr_target_s"] * max((dil[int(k)] for k in r["faces"]), default=1.0)
+    # a volume relieved in full (V6.53.8, user 9 December 2026, option b): no face of its own, its directions revisited
+    # by the volumes that relieve it: the slowest of their revisits in the mission (its own target when none is
+    # found). Set here every time, never inherited from its first plan (a resumed calculation reads that plan back
+    # from its checkpoint, written before these totals: the key was missing there, stale in a fresh run)
+    est = {r["id"]: r["rr_est_mission_s"] for r in results if r["status"] == "OK"}
+    for r in results:
+        if r["status"] == "RELIEVED":
+            by = [est[b] for b in r.get("relieved_by", []) if b in est]
+            r["rr_est_mission_s"] = max(by) if by else r["rr_target_s"]
     # overlaps (only among sectors actually computed, in case of an early cancellation)
     warn = [f"sectors {a} / {b} share {ov:.3f} sr: each is budgeted independently there -- fine for intentional "
             f"layered coverage (different RCS/range/RR on the same sky), check for a duplicated requirement if not"

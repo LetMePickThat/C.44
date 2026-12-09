@@ -4,6 +4,20 @@ One entry per intended refreeze of the test snapshots (`python tests/update_snap
 model, and the waveform / mode changes it caused in the test missions. Test missions and test values only: these are
 not radar requirements or achieved performance.
 
+## 2026-12-09 -- V6.53.8, revisit of a volume relieved in full; tie of the margin reuse
+
+- A volume relieved in full (RELIEVED) gets its in-mission revisit from the volumes that relieve it (the slowest of
+  their rr_est_mission_s, its own target when none is found), set by optimizer._mission_totals at every pass, no
+  longer inherited from its first plan (a resumed exact calculation lacked the key). User 9 December 2026, option b.
+- In the margin reuse (margin._fill), constraints reached together within TIE_REL = 1e-9 (relative) name the limit by
+  the first declared (ship energy before the faces' resources), whatever the rounding of the machine; the values are
+  unchanged. User 9 December 2026, option b.
+- 3 output values changed (impact report of the N3): mission_redundancy_demo B5_LONG rr_est_mission_s 10 -> 5 s (the
+  revisit of A5_SHORT, which relieves it); mission_veille500 CONE_D2 limited_by "F2 energy" -> "ship energy" (margin
+  reuse and verdict with reuse; the tie of V6.53.7, now fixed). No verdict state, no waveform set changed.
+- N3 of 9 December 2026 evening (45.4 min, main PC): 420 passed, 0 failed outside the snapshots; the 10 snapshots
+  refrozen from the N3's cases; reference cases V6.53.8 archived.
+
 ## 2026-12-09 -- V6.53.7, the fast estimate counts its search positions on the real lattice (RMPv2 B1-e)
 
 - The fast estimate (cost_estimate: path A of allocation_demands, estimate_sector_faces) scales its analytic

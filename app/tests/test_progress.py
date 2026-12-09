@@ -235,6 +235,44 @@ def test_resume_after_an_interruption(tmp_path):
     assert hits[0] == hits[1], hits
 
 
+def test_resume_with_a_volume_relieved_in_full(tmp_path, monkeypatch):
+    """V6.53.8 (user, 9 December 2026, option b): a volume relieved in full (RELIEVED) has the in-mission revisit of
+    the volumes that relieve it (the slowest of them), set by the mission totals; a calculation interrupted at any
+    part, even inside the relief pass, then resumed gives the whole result of an uninterrupted run (the key was
+    missing after a resume: the relieved volume's first plan read back from its checkpoint, written before the
+    mission totals). The pair A5_SHORT / B5_LONG of mission_redundancy_demo."""
+    from core import checkpoint as ckp
+    from core import mission as md
+    from core import optimizer as mo
+    from core import redundancy as red
+    from testbench import differences
+    monkeypatch.setattr(red, "RELIEF_ON", True)
+    common = dict(shape="box", swerling=1, v_close_min_mps=100.0, confirm_mode="auto", new_targets_per_rr=1.0)
+    a = dict(md.new_sector([]), id="A5_SHORT", phi_min_deg=310.0, phi_max_deg=340.0, eps_min_deg=0.0, eps_max_deg=20.0,
+             rcs_m2=0.01, range_km=500.0, rr_target_s=5.0, v_close_max_mps=2000.0, **common)
+    b = dict(md.new_sector(["A5_SHORT"]), id="B5_LONG", phi_min_deg=320.0, phi_max_deg=330.0, eps_min_deg=5.0,
+             eps_max_deg=15.0, rcs_m2=1000.0, range_km=3000.0, rr_target_s=10.0, v_close_max_mps=3000.0, **common)
+    mission = {"global": md.empty_mission()["global"], "sectors": [a, b]}
+    raw = mo.run(mission, workers=1)
+    by_id = {r["id"]: r for r in raw["sectors"]}
+    assert by_id["B5_LONG"]["status"] == "RELIEVED" and by_id["B5_LONG"]["relieved_by"] == ["A5_SHORT"], by_id
+    assert by_id["B5_LONG"]["rr_est_mission_s"] == by_id["A5_SHORT"]["rr_est_mission_s"]     # (option b)
+    ref = _plain(raw)
+    folder = str(tmp_path / "m.checkpoints")
+    seen = {}
+    real = ckp.start
+    monkeypatch.setattr(ckp, "start", lambda *x, **y: seen.setdefault("ck", real(*x, **y)))
+    out = mo.run(mission, workers=1, checkpoint_dir=folder)
+    n_parts = seen["ck"].saved
+    monkeypatch.setattr(ckp, "start", real)
+    assert not differences(ref, _plain(out)) and n_parts >= 5, n_parts
+    for k in sorted({1, n_parts // 2, n_parts - 2, n_parts - 1}):   # (the last parts: inside the relief pass)
+        with pytest.raises(ckp.Interrupted):
+            mo.run(mission, workers=1, checkpoint_dir=folder, _stop_after=k)
+        diff = differences(ref, _plain(mo.run(mission, workers=1, checkpoint_dir=folder)))
+        assert not diff, (k, diff[:5])
+
+
 def test_progress_counters_inside_the_passes(tmp_path):
     """P9 (user, 7 December 2026): inside a mission-level pass, the counters shown ("assembly 2 - Ku budget 3/8");
     phases never measured: the bar on the pass's expected duration; measured: on their shares; a mission never

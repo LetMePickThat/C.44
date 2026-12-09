@@ -2954,3 +2954,60 @@ Discussion after the N3 of the main PC: the exact calculation is the best plan f
   on the mean of the frame shifts; Q5 the KKV test check on the main PC (the plan rebuild crashed on this machine,
   BrokenProcessPool in the tracking budget, cause not verified).
 
+
+### Phase 6, 9 December 2026 (evening, main PC): R1 g-4 and C-4 measured, g-5 deferred, checkpoint resume defect (V6.53.8)
+
+- g-4 on the main PC (KKV test, 300 s): fast engine headless x162, played x113 (x100 required met, x150 aimed not
+  met in played mode), Python x67. **g-5 (oracle compiled) not now** (user): looked at again at the MVP (R5-min) if
+  needed; options then the pre-filter alone (about x150-170 estimated) or the whole oracle.
+- C-4 on the main PC (engine_vs_plan_loads.py, 600 s): calibration S and Ku x1.000 on the 4 faces (2 / 2), search
+  x1.000, confirmation 0.97-1.03: the x1.5 closed. No tracking class in the KKV test plan: tracking engine / plan to
+  compare elsewhere (or R6).
+- **Checkpoint resume defect.** A volume relieved in full (RELIEVED) took rr_est_mission_s from its first plan, by a
+  side effect: in a fresh run the mission totals of the first pass had written the key into that same dict; in a
+  resumed run the first plan was read back from its checkpoint (written before the totals) and the "assemble" part
+  too, so the key was missing; _mission_totals itself skipped every volume not OK. A resumed calculation then
+  differed from a fresh one. Decisions (user, all as recommended): (1) **option b**: the in-mission revisit of a
+  RELIEVED volume is the slowest in-mission revisit of the volumes that relieve it (its own target when none is
+  found), set by _mission_totals at every pass; (2) MODEL_VERSION 6.53.8, REFERENCE_VERSION V6.53.8; (3) a test on a
+  small synthetic mission (the pair A5_SHORT / B5_LONG of mission_redundancy_demo): fresh run gives B5_LONG the
+  revisit of A5_SHORT (5 s; 10 s before, its own target), and a run interrupted after 1 part, the middle part and
+  the 2 last parts (inside the relief pass), then resumed, gives the whole result of an uninterrupted run
+  (test_resume_with_a_volume_relieved_in_full; failed on the old code, passes). The snapshots do not hold the revisit
+  of a RELIEVED volume (test bench and verdict skip it): none expected to move.
+- **Tie of the margin reuse** (found by the first N3 of the evening, 43.3 min, 419 passed outside the snapshots):
+  mission_veille500 CONE_D2 `limited_by` flipped "F2 energy" -> "ship energy" (two places), not from the fix above:
+  the two constraints are reached within 1e-11, the strict comparison of margin._fill chose by the rounding of the
+  machine (the second machine had refrozen "F2 energy" this morning). Decision (user, option b): constraints reached
+  together within TIE_REL = 1e-9 (relative) name the limit by the first declared (ship energy before the faces'
+  resources), the step still the smallest (values unchanged); in V6.53.8; test
+  test_margin_fill_tie_names_the_first_declared_constraint. N3 run again since _fill serves every mission.
+
+### Phase 6, 9 December 2026 (night): tracks live outside the search volumes, domain of interest (decisions only)
+
+User's finding: the model kept every track inside the search volume that formed it (core/tracking.py spreads a
+volume's track budget over its faces and scan angles like its search positions, at its range brackets, with its
+environment). A search volume says where tracks FORM, not where they live. Decisions of the user:
+1. **Domain of interest (DI)**: one global volume where tracks may live (no use tracking at huge ranges for a
+   prohibitive cost). First version: a sphere around the ship, its radius set by the user in the radar configuration.
+2. **Track parameters**: neither those of the volume that formed the track (a near, fast-refresh volume would ask
+   untenable rates further out) nor those of the volume crossed (a track may be in the DI and in no volume). To come
+   (the user frames it): parameters common to all volumes, a function of the threat the object poses (supposed class,
+   kinematics, ...), a mathematical score of the track. (Note: only radar characterisation and kinematics, never
+   identity: radar-no-identity rule; the CMS adds behaviour.)
+3. **End of a track**: dropped when it leaves the DI by default; plus an automatic cut-off for objects too costly to
+   track (e.g. a very small object at the edge of the DI) or of very low threat.
+4. **Resources**: several options to study; proposed: each new track allocated dynamically, from the unused resources
+   (no reallocation allowed) or by degrading the search.
+5. **When**: now, before going on with RMPv2: a large model change whose viability must be checked in every method
+   of calculation (exact, fast estimate, recalibrated real time, ...).
+6. **Role of the exact calculation** (user, same evening): the final gameplay is: the user defines the scenario and
+   the radar configuration, then runs the scenario; the radar model with that configuration decides what the radar
+   sees of Truth and shows it to the player. The exact calculation computes a "slice" of exactness at a moment the
+   player wants to analyse: its inputs at T = x are the results at T = x-1 of the real-time approximate radar model
+   (its tracks, ...), a real situation, never a supposed one (a supposed track population proposed for the exact
+   plan: rejected).
+7. **The exact slice** (user, same evening): Q1 its input is the radar's own estimate (track file: estimated
+   positions, velocities, scores), Truth only on the oracle side; Q2 a complete verdict at that instant (the search
+   planned again under the tracks' load, the revisits actually held); Q3 the operator's peak `n_targets` per volume
+   kept for now (sizing check of the preparation).

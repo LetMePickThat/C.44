@@ -56,6 +56,7 @@ if SAT_STRETCH_TRACK[0] != 1.0 or sorted(SAT_STRETCH_TRACK) != SAT_STRETCH_TRACK
 TOL = 0.005                      # utilisation tolerance of the check (absolute)
 G_MAX = 1e4                      # guard: no resource bounds a volume (should not happen)
 SHIP = "ship energy"
+TIE_REL = 1e-9                   # constraints reached together within this (relative): the first declared names the limit
 
 
 def realloc_mode(mission: dict) -> str:
@@ -226,8 +227,12 @@ def _fill(cons: Dict[str, dict], ids: List[str], g_max: Dict[str, float], x: flo
             if rate <= 1e-15:
                 continue
             t = (x - _value(c, g)) / rate
-            if t < step:
-                step, hit = t, name
+            # (V6.53.8, user 9 December 2026: constraints reached together within TIE_REL keep the first one in the
+            # declaration order, ship energy before the faces' resources, whatever the rounding of the machine; the
+            # step is still the smallest one, the values unchanged)
+            if hit is None or t < step * (1.0 - TIE_REL):
+                hit = name
+            step = min(step, t)
         t_min = min(g_max[s] - g[s] for s in free)
         if t_min <= step:
             step, hit = t_min, None

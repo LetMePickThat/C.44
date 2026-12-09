@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # ============================================================
-# Radar Performance Model - V6.53.7
+# Radar Performance Model - V6.53.8
 #
 # Port of V5.4.0 to the current space AESA (4 faces, S-band surveillance +
 # Ku-band confirmation/tracking, fully digital TRM architecture).
@@ -10,6 +10,14 @@
 #                         [?] known conflict between sources, to settle
 # Every value, with its tag and source, lives in radar_system.toml (repository root).
 #
+# Changes V6.53.7 -> V6.53.8 (checkpoint resume defect, user 9 December 2026, option b; tool only, the RF model is
+#   unchanged): the in-mission revisit (rr_est_mission_s) of a volume relieved in full (RELIEVED) is set by
+#   optimizer._mission_totals as the slowest in-mission revisit of the volumes that relieve it (its own target when
+#   none is found), no longer inherited from its first plan: a resumed exact calculation lacked the key (first plan
+#   read back from its checkpoint, written before the mission totals), a fresh one carried the first pass's value.
+#   Also: in the margin reuse (margin._fill), constraints reached together within 1e-9 relative (TIE_REL) name the
+#   limit by the first declared (ship energy before the faces' resources): the label no longer depends on the
+#   rounding of the machine (mission_veille500 CONE_D2 flipped between the two PCs); the values unchanged.
 # Changes V6.53.6 -> V6.53.7 (RMPv2 B1-e, user 8-9 December 2026, option a; tool only, the RF model is unchanged): the
 #   fast estimate (cost_estimate: allocation_demands where no instant profile prices the volume, estimate_sector_faces)
 #   counts its search positions on the real scan lattice, as the plan since B1: per owner face and 1-deg bin the
@@ -861,7 +869,7 @@ except ImportError:            # run as a script: python core/radar_model.py
     import detection
     from params import P
 
-MODEL_VERSION = "6.53.7"
+MODEL_VERSION = "6.53.8"
 
 # =============================================================================
 # PARAMETERS -- all values come from radar_system.toml (core/params.py): edit them there, not here.

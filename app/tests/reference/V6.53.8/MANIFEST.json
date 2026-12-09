@@ -1,0 +1,21 @@
+{
+ "model_version": "V6.53.8",
+ "values_stamp": "667d14b6020f5d04",
+ "commit": "d70afb9",
+ "date": "2026-12-09",
+ "cases": [
+  "model",
+  "mission_example",
+  "mission_example_csv",
+  "mission_veille500",
+  "mission_redundancy_demo",
+  "mission_synthetic_mix",
+  "mission_sky_demo",
+  "mission_target_library",
+  "mission_environment",
+  "mission_frames"
+ ],
+ "rel_tol": 1e-09,
+ "source": "tests/snapshots (N3 of the date: 0 value differs)",
+ "note": "Outputs of the frozen model on the test missions; test values, not radar performance. Never refrozen (step 5.6, user 5 December 2026)."
+}

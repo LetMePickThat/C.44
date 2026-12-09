@@ -3901,6 +3901,24 @@ def test_redundancy_advice_comes_first_and_applies(monkeypatch):
     assert "B removed" in val_.changes_text(adv[0]) and "C_2" in val_.changes_text(adv[1])
 
 
+def test_margin_fill_tie_names_the_first_declared_constraint():
+    """V6.53.8 (user, 9 December 2026): in the margin reuse, two constraints reached together within margin.TIE_REL
+    name the limit by the first declared (ship energy before the faces' resources), whatever the rounding (CONE_D2
+    of mission_veille500 flipped between the two PCs); a constraint reached clearly sooner still names it; the
+    factor reached is the smallest step either way."""
+    from core import margin as mg
+    for eps in (1e-12, -1e-12):                  # the face constraint a hair sooner, then a hair later
+        cons = {mg.SHIP: {"fixed": 0.0, "a": {"A": 0.1}, "face": None},
+                "F2 energy": {"fixed": 0.0, "a": {"A": 0.1 * (1.0 + eps)}, "face": 1}}
+        g, why = mg._fill(cons, ["A"], {"A": math.inf}, 1.0, {})
+        assert why["A"] == mg.SHIP, (eps, why)
+        assert g["A"] == pytest.approx(10.0 / (1.0 + max(eps, 0.0)), rel=1e-15)   # (0.1 g = 1, the smaller g)
+    cons = {mg.SHIP: {"fixed": 0.0, "a": {"A": 0.1}, "face": None},
+            "F2 energy": {"fixed": 0.0, "a": {"A": 0.101}, "face": 1}}
+    g, why = mg._fill(cons, ["A"], {"A": math.inf}, 1.0, {})
+    assert why["A"] == "F2 energy" and g["A"] == pytest.approx(1.0 / 0.101, rel=1e-12)
+
+
 def test_a_slower_revisit_never_meets_the_need():
     """User, 13 November 2026: a volume's revisit is a requirement of its own (each direction looked at every
     rr_target_s: a target may appear inside it). A covering volume reaching further but revisiting more slowly meets
