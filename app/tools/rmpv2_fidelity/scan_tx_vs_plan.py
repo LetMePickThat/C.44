@@ -1,3 +1,6 @@
+"""Scan frame transmit time / revisit against the plan's time_fraction on two small missions (fix A check), averaged
+over the N_SHIFTS frame shifts of the lattice as the plan counts its positions (spec section 8, Q4, 9 December 2026).
+Run from app/: python tools/rmpv2_fidelity/scan_tx_vs_plan.py"""
 import sys, json
 def main():
     sys.path.insert(0, ".")
@@ -10,13 +13,15 @@ def main():
         r = res["sectors"][0]
         g = res["global"]
         sph = mo._sphere(g.get("eps_min_deg", -90.0), g.get("eps_max_deg", 90.0))
-        sc = so.sector_scan(m["sectors"][0], r, sph, m["global"].get("sky"))
-        old = dict(r); old.pop("scan_tx_by_bin")
-        sc_old = so.sector_scan(m["sectors"][0], old, sph, m["global"].get("sky"))
-        for k, v in sc.items():
+        scans = [so.sector_scan(m["sectors"][0], r, sph, m["global"].get("sky"), sh) for sh in range(so.N_SHIFTS)]
+        rr = float(r["rr_target_s"])
+        for k in sorted(scans[0]):
             tf = r["faces"][str(k)]["time_fraction"]
-            print(f"range {rng_km:g} face {k}: plan {tf:.6f}  scan 1-deg {v['frame_tx_s'] / r['rr_target_s']:.6f} "
-                  f"(x{v['frame_tx_s'] / r['rr_target_s'] / tf:.3f})  scan 5-deg {sc_old[k]['frame_tx_s'] / r['rr_target_s'] / tf:.3f}"
-                  f"  pointings {v['pointings']} / {v['plan_positions']:.1f}")
+            per = [sc[k]["frame_tx_s"] / rr for sc in scans if k in sc]
+            pts = [sc[k]["pointings"] for sc in scans if k in sc]
+            mean = sum(per) / len(per)
+            print(f"range {rng_km:g} face {k}: plan {tf:.6f}  scan (mean of {len(per)} shifts) {mean:.6f} (x{mean / tf:.4f}; "
+                  f"per shift " + " ".join(f"x{p / tf:.4f}" for p in per) + f")  pointings {sum(pts) / len(pts):.1f} / "
+                  f"{scans[0][k]['plan_positions']:.1f}")
 if __name__ == "__main__":
     main()

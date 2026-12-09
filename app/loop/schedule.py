@@ -10,7 +10,9 @@ core.scheduler._timeline, core.montecarlo._greedy), played online over the whole
   - search (P1 / P4): the real dwells of the volume on the face in scan order (step 4.3 bis), frame after frame, the
     lattice shifted every frame (tool.scanorder.n_shifts); every pointing of a dwell is a Look (a multibeam dwell
     serves several pointings at once); the waveform is the plan's in the pointing's scan bin;
-  - calibration (P0): released every cal_interval_s, deadline cal_max_delay_frac of it;
+  - calibration (P0): released every cal_interval_s, deadline cal_max_delay_frac of it; the first release of face k
+    and band b at its phase (k x cal_phase_face_frac + b x cal_phase_ku_frac, modulo 1) x the interval (user,
+    9 December 2026, spec section 8): no two faces deaf together (RMP's offline scheduler keeps t = 0, one window);
   - E1 (until R3): the confirmations, initiations, track updates and burn-through are a RESERVED load: tasks drawn as
     the Monte-Carlo (Poisson arrivals at the class rate, periodic updates), which occupy the face without a Look;
   - B3 common cadence per band: the faces transmit a band in COMMON SLOTS: at a slot's start every face takes its best
@@ -35,10 +37,20 @@ from core import optimizer as mo
 from core import radar_model as rm
 from core import scanorder as so
 from core import scheduler as sch
+from core.params import P
 
 from .interface import Look
 
 BANDS = ("S", "Ku")
+CAL_PHASE_FACE_FRAC = float(P.get("tool.loop.cal_phase_face_frac"))   # (spec section 8, Q2)
+CAL_PHASE_KU_FRAC = float(P.get("tool.loop.cal_phase_ku_frac"))
+
+
+def cal_phase_frac(face: int, band: str, face_frac: float = None, ku_frac: float = None) -> float:
+    """Share of the calibration interval at which face and band release their first calibration."""
+    ff = CAL_PHASE_FACE_FRAC if face_frac is None else face_frac
+    kf = CAL_PHASE_KU_FRAC if ku_frac is None else ku_frac
+    return (int(face) * ff + (kf if band == "Ku" else 0.0)) % 1.0
 
 
 @dataclass
@@ -83,7 +95,7 @@ class _Source:
     """The releases of one task class on one face, generated lazily."""
 
     def __init__(self, face: int, band: str, c: "sch.Klass", rng: np.random.Generator,
-                 frames: Optional[List[Tuple[List[float], list]]] = None):
+                 frames: Optional[List[Tuple[List[float], list]]] = None, cal_phase_s: float = 0.0):
         self.face, self.band, self.c, self.rng = face, band, c, rng
         # search: per lattice shift, (dwell times, dwell pointings as tuples, made once: R1 g)
         self.frames = [(dw, [tuple(tuple(p) for p in grp) for grp in uv] if uv else None)
@@ -94,7 +106,7 @@ class _Source:
         if c.s <= 0 or c.rho <= 0:
             return
         if k == "cal":
-            self.next_t = 0.0
+            self.next_t = float(cal_phase_s)
         elif k == "search" and frames:
             self.frame, self.idx = 0, 0
             self.next_t = float(rng.random()) * self._step()
@@ -200,7 +212,9 @@ class OnlineScheduler:
     before t_until, in time order; slots(band): the common slots so far (start, end)."""
 
     def __init__(self, mission: dict, res: dict, seed: int = 1, scans: Optional[dict] = None,
-                 faces: Sequence[int] = (0, 1, 2, 3)):
+                 faces: Sequence[int] = (0, 1, 2, 3), cal_phase: Optional[Tuple[float, float]] = None):
+        """cal_phase: (face, Ku) shares of the calibration interval of the first releases (None: the toml's,
+        tool.loop.cal_phase_face_frac / cal_phase_ku_frac; (0, 0): every calibration at t = 0, as the offline rule)."""
         self.mission, self.res = mission, res
         secs = {s["id"]: s for s in mission["sectors"]}
         g = res.get("global", {})
@@ -223,7 +237,10 @@ class OnlineScheduler:
                     fr = None
                     if c.kind == "search" and c.sector in scans:
                         fr = [(v[k]["dwell_times_s"], v[k]["dwell_uv"]) for v in scans[c.sector] if k in v]
-                    srcs.append(_Source(k, b, c, rng, fr or None))
+                    ph = 0.0
+                    if c.kind == "cal" and c.period:
+                        ph = cal_phase_frac(k, b, *(cal_phase or (None, None))) * float(c.period)
+                    srcs.append(_Source(k, b, c, rng, fr or None, ph))
                 lim, ratio = sch._contiguous(k, b, trk)
                 lane = _Lane(k, b, srcs, lim, ratio)
                 lane.harmonic = (b == "Ku" and k in harm)

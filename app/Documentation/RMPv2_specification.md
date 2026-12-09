@@ -266,6 +266,6 @@ point of the model remains: the four faces calibrate together at t = 0, deaf at 
 | Step | Content | State |
 |---|---|---|
 | C-1 | this section, decision journal | done 9 Dec |
-| C-2 | `[tool.loop] cal_phase_face_frac` 0.25 and `cal_phase_ku_frac` 0.125 in `radar_system.toml`; `OnlineScheduler` releases the calibration of face k and band b at its phase (argument, the toml values by default, 0 in the offline-equality test); test: calibrations staggered per face and band, exactly N per N intervals (run with the user's OK) | to do |
-| C-3 | `engine_vs_plan_loads.py` over 600 s with the calibration count; `scan_tx_vs_plan.py` on the mean of the shifts | to do |
+| C-2 | `[tool.loop] cal_phase_face_frac` 0.25 and `cal_phase_ku_frac` 0.125 in `radar_system.toml`; `OnlineScheduler` releases the calibration of face k and band b at its phase (argument, the toml values by default, 0 in the offline-equality test); test: calibrations staggered per face and band, exactly N per N intervals (run with the user's OK) | **done** 9 Dec: `loop/schedule.py` (`cal_phase_frac`, `OnlineScheduler(cal_phase=...)`), test `test_online_calibrations_staggered_per_face_and_band` (`tests/test_loop.py` 15 passed) |
+| C-3 | `engine_vs_plan_loads.py` over 600 s with the calibration count; `scan_tx_vs_plan.py` on the mean of the shifts | **done** 9 Dec: scan_tx_vs_plan x1.0000 on the 4 faces of the 2 missions (mean of the 3 shifts; per shift x0.94 to x1.04), pointings equal to the plan's positions |
 | C-4 | KKV test: engine / plan calibration x1.00 on the main PC (the user's OK) | to do |

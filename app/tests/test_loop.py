@@ -364,6 +364,33 @@ def test_online_scheduler_on_a_plan(small_plan):
         assert d @ n > 0.0 and lk.freq_ghz == f and lk.waveform
 
 
+def test_online_calibrations_staggered_per_face_and_band(small_plan):
+    """RMPv2 engine calibration phase (spec section 8, Q2-Q3): face k and band b release their first calibration at
+    (k x cal_phase_face_frac + [Ku] cal_phase_ku_frac) x the interval, all distinct, then one per interval: exactly N
+    over N intervals; phase (0, 0) gives every calibration at t = 0 (the offline rule's window)."""
+    from core import scheduler as sch
+    from loop import schedule as ls
+    mission, res = small_plan
+    m = sch.mission_for_replay(mission, res)
+
+    def cal_sources(o):
+        return [(ln.face, ln.band, s) for b in ls.BANDS for ln in o.lanes[b] for s in ln.sources
+                if s.c.kind == "cal" and s.c.s > 0 and s.c.rho > 0]
+    got = cal_sources(ls.OnlineScheduler(m, res, seed=3))
+    assert len(got) == 8                              # 4 faces x 2 bands
+    firsts = []
+    for k, b, s in got:
+        per = float(s.c.period)
+        assert s.next_t == pytest.approx(ls.cal_phase_frac(k, b) * per, abs=1e-12)
+        firsts.append(round(s.next_t / per, 9))
+        n_int = 3
+        rel = [s.pop().release for _ in range(n_int + 1)]
+        assert sum(1 for t in rel if t < n_int * per) == n_int
+        assert np.allclose(np.diff(rel), per, rtol=0, atol=1e-9)
+    assert len(set(firsts)) == 8                      # no two faces / bands released together
+    assert all(s.next_t == 0.0 for _k, _b, s in cal_sources(ls.OnlineScheduler(m, res, seed=3, cal_phase=(0, 0))))
+
+
 def test_oracle_draws_the_rcs_per_look():
     """RMPv2 R1 d (C2, C3, C7, E3, E4): with a session seed the oracle draws the RCS of each echo per look: a body
     with a calculator table (KKV -> FR) log-normal with the cell's spread, its mean power kept; a class body (SHIP,
