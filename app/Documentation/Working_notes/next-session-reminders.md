@@ -9,6 +9,10 @@ metadata:
 
 At the start of the next session, remind the user (in French) of:
 
+**9 Dec 2026 late night (MAIN PC)**: autonomous run up to the end of DI-4f, done and pushed (fade823). Review the
+[D] choices of Decision_journal 14-22 with the user; next DI-4g (GUI), DI-4h N3 with the user's OK (snapshots of
+the missions with brackets will move), refreeze, V6.54.0.
+
 **9 Dec 2026 night (MAIN PC)**: V6.53.8 CLOSED (N3 45.4 min, 420 passed, refrozen, ref V6.53.8 archived): RELIEVED volume revisit = slowest of its relievers (resume defect fixed, test_resume_with_a_volume_relieved_in_full), margin._fill tie TIE_REL 1e-9 names the first declared constraint (CONE_D2 'ship energy' on both machines now). g-5 deferred to the MVP (R5-min). NEW BIG STEP, treated NOW before R1 h / R5-min (user): TRACKING DOMAIN OF INTEREST (Documentation/Tracking_domain_specification.md; decisions 1-7 in Decision_journal 'tracks live outside the search volumes'): volumes = where tracks form; DI sphere (radius in radar config); threat-scored common track parameters (DI-2: THE USER frames it, ask where he is); drop out of DI + cost / low-threat cut-off; dynamic allocation; the exact calculation = a slice at T=x from the real-time model's ESTIMATE at T=x-1, complete verdict; peak n_targets kept for now. DI-1 inventory done; next DI-2 (user) then DI-3 full framing (every variable asked).
 
 **9 Dec 2026 evening (MAIN PC)**: g-4 measured here (fast_engine_speed.py, KKV test 300 s, plan cache reused): Python x67, fast headless x162, fast played x113 (x100 MET, x150 aimed not met in played), played = headless. C-4 DONE (engine_vs_plan_loads.py 600, 25 s): calibration x1.000 everywhere (2 / 2), search x1.000, confirmation 0.97-1.03; the x1.5 closed; no tracking class in the KKV plan (tracking engine / plan still to compare). NEXT, with the user: g-5 decision (oracle compiled or not; pros / cons given 9 Dec), then the checkpoint resume defect (rr_est_mission_s RELIEVED, core/optimizer.py, to frame), R1 h, frame R5-min. N3 not run since R1 g.
