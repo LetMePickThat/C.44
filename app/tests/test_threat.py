@@ -158,3 +158,27 @@ def test_domain_of_interest_radius_is_a_mission_option():
     assert not md.validate_global(dict(g, di_radius_km=500.0))
     assert any("di_radius_km" in e for e in md.validate_global(dict(g, di_radius_km=0.0)))
     assert any("di_radius_km" in e for e in md.validate_global(dict(g, di_radius_km="far")))
+
+
+def test_domain_and_cut_offs():
+    """DI-4c: dropped when it leaves the domain of interest (even protected); protected (designated or level >=
+    protected_from_level) never cut else; cut when cost > kappa x S; cut when S < s_drop for t_drop_s; the cut order
+    is cost / S."""
+    R = th.di_radius_km(None)
+    kap, sd, td = P.get("threat.kappa"), P.get("threat.s_drop"), P.get("threat.t_drop_s")
+    top = P.get("threat.protected_from_level")
+    inside, outside = (R * 0.5, 0.0, 0.0), (0.0, R * 1.01, 0.0)
+    assert th.in_domain(inside) and not th.in_domain(outside)
+    assert th.in_domain(outside, {"global": {"di_radius_km": R * 2}})
+    assert th.cut_reason(outside, 1.0, 9, 0.0, 0.0, designated=True) == th.OUT_OF_DOMAIN
+    assert th.cut_reason(inside, 0.5, 5, 0.0, 0.0) is None
+    assert th.cut_reason(inside, 0.5, 5, kap * 0.5 * 1.01, 0.0) == th.TOO_COSTLY
+    assert th.cut_reason(inside, 0.5, 5, kap * 0.5 * 0.99, 0.0) is None
+    assert th.cut_reason(inside, 0.5, top, 1.0, 0.0) is None                       # protected level
+    assert th.cut_reason(inside, 0.5, 3, 1.0, 0.0, designated=True) is None         # designated
+    s = sd / 2
+    since = th.low_since(None, 100.0, s)
+    assert since == 100.0 and th.low_since(since, 110.0, s) == 100.0 and th.low_since(since, 120.0, sd) is None
+    assert th.cut_reason(inside, s, 0, 0.0, 100.0 + td * 0.9, low_since_s=since) is None
+    assert th.cut_reason(inside, s, 0, 0.0, 100.0 + td, low_since_s=since) == th.LOW_THREAT
+    assert th.cost_per_threat(0.02, 0.1) > th.cost_per_threat(0.02, 0.5) > th.cost_per_threat(0.01, 0.5)

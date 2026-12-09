@@ -143,6 +143,20 @@ Variables to fix with the user (DI-3): w_c (6 classes), p_min, lam, w_id (6 iden
 (manoeuvre threshold, tau_sep), D0, T0, k_sig, rho_open, c_min / i_min / o_min, a_c / a_i / a_o, s_ka, s_friend,
 D_coll, the level thresholds and h, the parameter set of each level, s_drop / t_drop, kappa, the protected levels.
 
+## 3 ter. DI-4d framing (user, 9 December 2026, as proposed)
+
+1. **Class sizing the Ku looks of a track**: among the plausible classes (p >= p_min), the one of smallest RCS
+   (prudent: the look must detect the worst plausible case).
+2. **Ku frequency of a track**: that of the volume that formed it (the track file carries its origin volume).
+3. **Environment of a track** (sky, jammers, clutter): each track becomes a small virtual volume (a cap of its
+   angular zone, in its direction, at its range, its sizing class, its origin volume's settings), priced by the
+   existing code (sky, clutter, scan groups, `_track_update`) with one bracket of one target at its level.
+4. **Peak sizing check** (preparation, no track): `n_targets_peak` targets at `peak_level` (L6), spread like the
+   volume's positions, one bracket from 0 to the volume's range.
+5. **Cut**: d1 track file format, track -> virtual volume, cost of one track (tests on test track files); d2
+   `tracking.budget` (brackets -> peak bracket with migration at loading, tracks of the file added per face); d3 the
+   consumers (scheduler, allocation, margin, Monte-Carlo, verdict), then N3 with the user's OK, MODEL_VERSION 6.54.0.
+
 ## 4. Open questions for DI-3 (collected)
 
 - DI: centre (ship), radius value, one per radar configuration (parameter file) or per mission.

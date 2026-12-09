@@ -2386,6 +2386,7 @@ def test_every_parameter_is_read_by_the_code():
     th.level_of(0.5, previous=4)
     th.level_params(4)                                               # DI-4b: [threat.level_L0 / L9]
     th.di_radius_km(None)                                            # DI-4b: [tool.mission_defaults] di_radius_km
+    th.cut_reason((1.0, 0.0, 0.0), 0.05, 0, 0.0, 99.0, low_since_s=0.0)   # DI-4c: kappa, s_drop, t_drop_s, protected_from_level
     unread = sorted(p.path for p in params.P if p.path not in params.P.read_keys and p.path != "meta.file_version")
     assert not unread, f"parameters read by no module: {unread}"
 

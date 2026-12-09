@@ -249,3 +249,47 @@ def validate_di(g: dict) -> list:
     if not isinstance(v, (int, float)) or isinstance(v, bool) or not v > 0:
         return [f"mission: di_radius_km ({v}) must be a radius > 0 km"]
     return []
+
+
+# --- domain of interest and cut-offs (DI-4c, user DI-3b / DI-3c) ------------------------------------------------------
+OUT_OF_DOMAIN = "out of the domain of interest"
+TOO_COSTLY = "too costly for its threat"
+LOW_THREAT = "low threat"
+
+
+def in_domain(r_km, mission: Optional[dict] = None) -> bool:
+    """The estimated position (ship frame, km) inside the domain of interest: a sphere on the ship."""
+    return float(np.linalg.norm(np.asarray(r_km, float))) <= di_radius_km(mission)
+
+
+def protected(level: int, designated: bool = False) -> bool:
+    """Never cut but by leaving the domain of interest: designated, or level >= protected_from_level."""
+    return bool(designated) or int(level) >= int(P.get("threat.protected_from_level"))
+
+
+def low_since(previous_since_s: Optional[float], t_s: float, s: float) -> Optional[float]:
+    """Start of the present low-threat run (S < s_drop), carried from one update to the next; None when S is not low."""
+    if float(s) >= _p("s_drop"):
+        return None
+    return float(t_s) if previous_since_s is None else float(previous_since_s)
+
+
+def cost_per_threat(cost: float, s: float) -> float:
+    """The cut order when the resources lack (DI-3c): the unprotected track with the largest cost / S first."""
+    return float(cost) / max(float(s), 1e-12)
+
+
+def cut_reason(r_km, s: float, level: int, cost: float, t_s: float, low_since_s: Optional[float] = None,
+               designated: bool = False, mission: Optional[dict] = None) -> Optional[str]:
+    """Why a track is dropped now, None if it is kept. cost: the larger of the Ku time and energy fractions of its face
+    the track takes at its level's quality. Out of the domain of interest: always dropped; a protected track: never
+    else; too costly: cost > kappa x S; low threat: S < s_drop for t_drop_s (low_since_s from low_since)."""
+    if not in_domain(r_km, mission):
+        return OUT_OF_DOMAIN
+    if protected(level, designated):
+        return None
+    if float(cost) > _p("kappa") * float(s):
+        return TOO_COSTLY
+    if low_since_s is not None and float(s) < _p("s_drop") and float(t_s) - float(low_since_s) >= _p("t_drop_s"):
+        return LOW_THREAT
+    return None

@@ -3048,3 +3048,12 @@ environment). A search volume says where tracks FORM, not where they live. Decis
    `global.di_radius_km` (optional mission key, default `[tool.mission_defaults] di_radius_km` 3000 km),
    `threat.di_radius_km(mission)`, checked > 0 by `mission.validate_global`. Tests 9 passed in tests/test_threat.py
    and the parameter coverage test. No existing mission uses the key: no snapshot change expected.
+15. **DI-4c coded** (9 December 2026): `threat.in_domain` (sphere of radius di_radius_km on the ship),
+   `protected` (designated or level >= `protected_from_level` 8), `low_since` (start of a run with S < s_drop),
+   `cut_reason` (out of the domain always; else protected kept; cost > kappa x S; S < s_drop for t_drop_s),
+   `cost_per_threat` (cut order when resources lack); `kappa`, `s_drop`, `t_drop_s`, `protected_from_level` in
+   `[threat]`. tests/test_threat.py 10 passed, parameter coverage passed.
+16. **DI-4d framing** (user, same evening, as proposed): sizing class = smallest RCS among the plausible
+   classes; Ku frequency = the origin volume's; each track priced as a small virtual volume by the existing code;
+   peak sizing check = n_targets_peak at peak_level L6 over one bracket; cut d1 / d2 / d3, N3, V6.54.0
+   (Tracking_domain_specification.md section 3 ter).
