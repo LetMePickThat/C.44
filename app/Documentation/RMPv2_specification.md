@@ -269,3 +269,41 @@ point of the model remains: the four faces calibrate together at t = 0, deaf at 
 | C-2 | `[tool.loop] cal_phase_face_frac` 0.25 and `cal_phase_ku_frac` 0.125 in `radar_system.toml`; `OnlineScheduler` releases the calibration of face k and band b at its phase (argument, the toml values by default, 0 in the offline-equality test); test: calibrations staggered per face and band, exactly N per N intervals (run with the user's OK) | **done** 9 Dec: `loop/schedule.py` (`cal_phase_frac`, `OnlineScheduler(cal_phase=...)`), test `test_online_calibrations_staggered_per_face_and_band` (`tests/test_loop.py` 15 passed) |
 | C-3 | `engine_vs_plan_loads.py` over 600 s with the calibration count; `scan_tx_vs_plan.py` on the mean of the shifts | **done** 9 Dec: scan_tx_vs_plan x1.0000 on the 4 faces of the 2 missions (mean of the 3 shifts; per shift x0.94 to x1.04), pointings equal to the plan's positions |
 | C-4 | KKV test: engine / plan calibration x1.00 on the main PC (the user's OK) | to do |
+
+## 9. R1 g, numba toward x100 (decisions of the user, 9 December 2026, all as recommended; work in autonomy)
+
+Starting point (7 Dec, KKV test, 100 s, 163 271 looks, 520 detections): x52, 1.9 s per 100 s (scheduler 1.28 s,
+oracle 0.60 s, outcome 0.34 s). Much of it is the Python objects (one `Event` per task, one `Look` per pointing) and
+the draws one by one; numba pays only with the data in arrays.
+
+| # | Point | Decision |
+|---|---|---|
+| N1 | scope | an **array pipeline**: the scheduler gives arrays of looks; the look geometry and the outcome in arrays; the oracle's pre-filter on arrays; objects only for the candidate looks, the echoes, the detections and the journal. The oracle compiled only if the measure asks for it |
+| N2 | draws | new draw streams allowed (same laws, reproducible with the seed, not identical draw by draw to the Python engine), checked by statistical equivalence. Where it costs nothing the fast path keeps the very draws of the Python engine (scheduler: block draws of the same generators, identical) |
+| N3 | Python engine | **kept** as the reference (`Engine(..., fast=False)`), used by the tests |
+| N4 | acceptance | x100 required, **x150 aimed** on KKV test (headroom for R2 / R3) |
+| N5 | journal | played mode: no `Look` object (arrays only, detections as objects); headless mode: every look written as today (materialised for the journal) |
+| N6 | where | coded on the second machine, **measured on the main PC** (KKV plan cache) |
+| N7 | compilation | numba `cache=True` (10 to 30 s at the first session), the tests' own numba caches |
+
+Design (fast path, `loop/fastsched.py`, `loop/fastengine.py`):
+- **scheduler kernel** (numba): the same rule as `loop/schedule.py` (`_advance_band`: common slots, greedy priority
+  then deadline, recharge pauses, harmonic Ku lanes outside the S slots, B3 alignment) on flattened arrays: sources
+  (kind, priorities, period, service, next release, frame and dwell counters), the frames of the scan order (dwell
+  durations, pointings), a binary heap per lane, the slots per band; the Poisson sources (E1 reserved load) read
+  block draws of their own numpy generator (the same values as one at a time); the kernel returns at a clean point
+  when a buffer must grow or be refilled. Identical events to the Python scheduler (test);
+- **looks**: the geometry of every pointing of the scan order computed once (direction, frequency, plan reference,
+  beam width); a search event's looks are a slice of them; look ids in emission order as the Python scheduler;
+- **oracle**: `Oracle.candidates(ts, dirs, hpbw)` (the same pre-filter on arrays); `Look` objects only for the
+  candidates, answered by the exact `look()` in the same order (identical echoes and RCS draws);
+- **outcome**: the false alarms drawn per look in one batch (their own generator), the echoes judged one by one as
+  today (their own generator); eclipse by `searchsorted` on the slot arrays.
+
+| Step | Content | State |
+|---|---|---|
+| g-0 | profile of today's code on the main PC (`engine_profile.py`) | to do (main PC) |
+| g-1 | this section; the fast scheduler kernel and its flattened state; test: identical events and looks to `OnlineScheduler` on a plan (several seeds, steps) | to do |
+| g-2 | `FastEngine`: looks as arrays, oracle candidates on arrays, batch outcome; tests: played = headless, statistical equivalence with the Python engine (detections and false alarms per look within 3 sigma over several seeds) | to do |
+| g-3 | `sim.radar_run` and the tools on the fast engine (`--python` keeps the reference); speed measured on a small plan here | to do |
+| g-4 | measure on KKV test on the main PC: x100 required, x150 aimed; else g-5 the oracle compiled | to do (main PC) |
