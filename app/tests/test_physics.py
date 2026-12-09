@@ -2384,6 +2384,8 @@ def test_every_parameter_is_read_by_the_code():
         th.score(th.TrackView(r_km=(100.0, 50.0, 0.0), v_kmps=kw.pop("v_kmps", (-1.0, 0.0, 0.0)),
                               class_probs={"KKV": 1.0}, t_since_separation_s=1.0, **kw))
     th.level_of(0.5, previous=4)
+    th.level_params(4)                                               # DI-4b: [threat.level_L0 / L9]
+    th.di_radius_km(None)                                            # DI-4b: [tool.mission_defaults] di_radius_km
     unread = sorted(p.path for p in params.P if p.path not in params.P.read_keys and p.path != "meta.file_version")
     assert not unread, f"parameters read by no module: {unread}"
 

@@ -724,6 +724,24 @@ d_collision_km = { value = 1.0, unit = "km", status = "D", source = "6.4-DI thre
 n_levels = { value = 10, unit = "-", status = "D", source = "6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: threat levels L0 to L(n-1), level k for S in [k/n, (k+1)/n) (user: 10)", date = "2026-12-09" }
 hysteresis = { value = 0.03, unit = "-", status = "D", source = "6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: a track changes level only when S passes the threshold by this", date = "2026-12-09" }
 
+# track parameter set of each threat level (DI-2e): L0 and the top level set here; the levels between interpolated
+# (geometric for the period, zone and accuracies, linear for the Pd); a level is edited by adding its own section
+# [threat.level_Lk] with any of the five keys (core/threat.level_params); rank inside P3 = the level
+
+[threat.level_L0]   # the lowest level
+period_s = { value = 20.0, unit = "s", status = "D", source = "6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: update period of a track of level L0", date = "2026-12-09" }
+angle_zone_deg = { value = 1.0, unit = "deg", status = "D", source = "6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: angular uncertainty zone, full width at +/-2 sigma of a track of level L0", date = "2026-12-09" }
+range_acc_m = { value = 200.0, unit = "m", status = "D", source = "6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: range accuracy, 1 sigma of a track of level L0", date = "2026-12-09" }
+vr_acc_mps = { value = 50.0, unit = "m/s", status = "D", source = "6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: radial-velocity accuracy, 1 sigma of a track of level L0", date = "2026-12-09" }
+pd_update = { value = 0.8, unit = "-", status = "D", source = "6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: Pd of one update look of a track of level L0", date = "2026-12-09" }
+
+[threat.level_L9]   # the top level (fire control); its name follows threat.n_levels - 1
+period_s = { value = 0.5, unit = "s", status = "D", source = "6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: update period of a track of level L9", date = "2026-12-09" }
+angle_zone_deg = { value = 0.1, unit = "deg", status = "D", source = "6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: angular uncertainty zone, full width at +/-2 sigma of a track of level L9", date = "2026-12-09" }
+range_acc_m = { value = 5.0, unit = "m", status = "D", source = "6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: range accuracy, 1 sigma of a track of level L9", date = "2026-12-09" }
+vr_acc_mps = { value = 2.0, unit = "m/s", status = "D", source = "6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: radial-velocity accuracy, 1 sigma of a track of level L9", date = "2026-12-09" }
+pd_update = { value = 0.95, unit = "-", status = "D", source = "6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: Pd of one update look of a track of level L9", date = "2026-12-09" }
+
 [threat.class_weight]   # capability weight of each supposed class (radar characterisation), the user's order
 DEBRIS = { value = 0.1, unit = "-", status = "D", source = "6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: capability weight of the class DEBRIS", date = "2026-12-09" }
 DECOY = { value = 0.1, unit = "-", status = "D", source = "6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: capability weight of the class DECOY", date = "2026-12-09" }
@@ -1138,6 +1156,7 @@ range_projection = true
 range_projection_full = true
 
 [tool.mission_defaults]       # values of a new mission / sector / AT bracket (operator inputs, not the radar)
+di_radius_km = 3000.0          # 6.4-DI (user, 9 Dec 2026): radius of the domain of interest, a sphere on the ship, where tracks may live; the mission option global.di_radius_km overrides it (D)
 eps_min_deg = -90.0             # rear limit of the scan window (-90 = no limit)
 eps_max_deg = 90.0              # front limit (90 = no limit)
 res_max_m   = 2.0               # range resolution requested when a sector gives none: PHYSICAL resolution since step 2.1

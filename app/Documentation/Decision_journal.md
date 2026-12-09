@@ -3042,3 +3042,9 @@ environment). A search volume says where tracks FORM, not where they live. Decis
    tests/test_threat.py (6 passed) and the parameter coverage test (passed). Not used by the model yet (DI-4d).
    Progress page: the whole project since step 0.1 (phases 0 to 6 from the roadmap), the path to the MVP and what
    comes after it (user).
+14. **DI-4b coded** (9 December 2026): `[threat.level_L0]` and `[threat.level_L9]` (period, angular zone,
+   range and radial-velocity accuracies, Pd of an update), `threat.level_params(k)` (geometric interpolation, linear
+   for the Pd, a level edited by its own section `[threat.level_Lk]`, rank in P3 = the level); the DI radius
+   `global.di_radius_km` (optional mission key, default `[tool.mission_defaults] di_radius_km` 3000 km),
+   `threat.di_radius_km(mission)`, checked > 0 by `mission.validate_global`. Tests 9 passed in tests/test_threat.py
+   and the parameter coverage test. No existing mission uses the key: no snapshot change expected.

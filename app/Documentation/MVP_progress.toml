@@ -141,7 +141,7 @@ tasks = [
   { id = "DI-3g", title = "Before R3 the real-time model has no tracks: the slice tested on track files written by the tests (test inputs only)", state = "done", owner = "both", date = "2026-12-09" },
   { id = "DI-3h", title = "Model version, impact plan on the snapshots, test plan, cut of DI-4 into tasks", state = "done", owner = "both", date = "2026-12-09" },
   { id = "DI-4a", title = "core/threat.py: score, levels, hysteresis, overrides, tests", state = "done", owner = "claude", date = "2026-12-09", note = "[threat] in radar_system.toml; tests/test_threat.py 6 passed" },
-  { id = "DI-4b", title = "Parameter sets of the levels in radar_system.toml; DI radius in the mission file and its default", state = "todo", owner = "claude" },
+  { id = "DI-4b", title = "Parameter sets of the levels in radar_system.toml; DI radius in the mission file and its default", state = "done", owner = "claude", date = "2026-12-09", note = "threat.level_params, threat.di_radius_km, mission validation; tests/test_threat.py 9 passed" },
   { id = "DI-4c", title = "Domain of interest and cut-offs", state = "todo", owner = "claude" },
   { id = "DI-4d", title = "Tracking budget per track from a track file (core/tracking.py rebuilt, scheduler, allocation, margin, Monte-Carlo)", state = "todo", owner = "claude" },
   { id = "DI-4e", title = "Exact slice entry point: track file in, complete verdict out", state = "todo", owner = "claude" },

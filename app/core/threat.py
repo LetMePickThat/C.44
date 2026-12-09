@@ -182,3 +182,70 @@ def level_of(s: float, previous: Optional[int] = None) -> int:
     if down < prev:
         return max(down, 0)
     return prev
+
+
+# --- track parameter set of each level (DI-4b) ----------------------------------------------------------------------
+LEVEL_KEYS = ("period_s", "angle_zone_deg", "range_acc_m", "vr_acc_mps", "pd_update")
+_GEOMETRIC = ("period_s", "angle_zone_deg", "range_acc_m", "vr_acc_mps")      # (the Pd: linear)
+
+
+@dataclasses.dataclass(frozen=True)
+class LevelParams:
+    """The track parameters of one threat level (they replace the range brackets of the volumes, user DI-3f)."""
+    level: int
+    period_s: float                 # update period
+    angle_zone_deg: float           # angular uncertainty zone, full width at +/-2 sigma
+    range_acc_m: float              # range accuracy, 1 sigma
+    vr_acc_mps: float               # radial-velocity accuracy, 1 sigma
+    pd_update: float                # Pd of one update look
+    rank: int                       # rank inside P3 (the higher served first): the level
+
+
+def _level_section(k: int) -> dict:
+    try:
+        return dict(P.section(f"threat.level_L{k}"))
+    except KeyError:
+        return {}
+
+
+def level_params(k: int) -> LevelParams:
+    """Parameters of level k: L0 and the top level from [threat.level_L0] / [threat.level_L(n-1)], the levels between
+    interpolated (geometric for the period, zone and accuracies, linear for the Pd), each key of a level overridden by
+    its own section [threat.level_Lk] when it exists."""
+    n = n_levels()
+    k = int(k)
+    if not 0 <= k < n:
+        raise ValueError(f"threat level {k} outside L0-L{n - 1}")
+    lo, hi = _level_section(0), _level_section(n - 1)
+    missing = [f"L{i}.{key}" for i, sec in ((0, lo), (n - 1, hi)) for key in LEVEL_KEYS if key not in sec]
+    if missing:
+        raise KeyError(f"threat level parameters missing from radar_system.toml: {', '.join(missing)}")
+    x = k / (n - 1) if n > 1 else 1.0
+    own = _level_section(k)
+    vals = {}
+    for key in LEVEL_KEYS:
+        if key in own:
+            vals[key] = float(own[key])
+        elif key in _GEOMETRIC:
+            vals[key] = float(lo[key]) * (float(hi[key]) / float(lo[key])) ** x
+        else:
+            vals[key] = float(lo[key]) + (float(hi[key]) - float(lo[key])) * x
+    return LevelParams(level=k, rank=k, **vals)
+
+
+# --- domain of interest (DI-4b: its radius, a mission parameter) ------------------------------------------------------
+def di_radius_km(mission: Optional[dict] = None) -> float:
+    """Radius of the domain of interest (a sphere on the ship): the mission option global.di_radius_km, else the
+    default of [tool.mission_defaults] (user DI-3a)."""
+    g = (mission or {}).get("global") or {}
+    v = g.get("di_radius_km")
+    return float(v) if v is not None else float(P.get("tool.mission_defaults.di_radius_km"))
+
+
+def validate_di(g: dict) -> list:
+    v = (g or {}).get("di_radius_km")
+    if v is None:
+        return []
+    if not isinstance(v, (int, float)) or isinstance(v, bool) or not v > 0:
+        return [f"mission: di_radius_km ({v}) must be a radius > 0 km"]
+    return []

@@ -171,6 +171,8 @@ def validate_global(g: dict) -> List[str]:
     errs.extend(sky.validate(g.get("sky")))
     errs.extend(frames.validate_nav(g.get("nav")) + frames.validate_sky_frame(g.get("sky")))   # step 3.0
     errs.extend(validate_spectrum(g.get("spectrum_exclusions_ghz")))                           # step 3.1
+    from .threat import validate_di                                                             # 6.4-DI (DI-3a)
+    errs.extend(validate_di(g))
     return errs
 
 

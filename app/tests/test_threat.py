@@ -117,3 +117,44 @@ def test_levels_and_hysteresis():
     assert th.level_of(0.5 - h / 2, previous=5) == 5                  # just below: stays
     assert th.level_of(0.5 - h - 1e-9, previous=5) == 4               # passed by h: moves down
     assert th.level_of(0.95, previous=2) == 9 and th.level_of(0.05, previous=8) == 0
+
+
+def test_level_parameter_sets():
+    """DI-4b: L0 and the top level as set; between, geometric for the period, zone and accuracies, linear for the
+    Pd; the rank in P3 is the level; a level's own section overrides its keys; a level out of range refused."""
+    n = th.n_levels()
+    lo, hi = P.section("threat.level_L0"), P.section(f"threat.level_L{n - 1}")
+    l0, l9 = th.level_params(0), th.level_params(n - 1)
+    for key in th.LEVEL_KEYS:
+        assert getattr(l0, key) == pytest.approx(lo[key]) and getattr(l9, key) == pytest.approx(hi[key])
+    ps = [th.level_params(k) for k in range(n)]
+    assert all(a.period_s > b.period_s and a.range_acc_m > b.range_acc_m and a.pd_update < b.pd_update
+               for a, b in zip(ps, ps[1:]))
+    k = 6
+    x = k / (n - 1)
+    assert ps[k].period_s == pytest.approx(lo["period_s"] * (hi["period_s"] / lo["period_s"]) ** x)
+    assert ps[k].pd_update == pytest.approx(lo["pd_update"] + (hi["pd_update"] - lo["pd_update"]) * x)
+    assert [p.rank for p in ps] == list(range(n))
+    with pytest.raises(ValueError):
+        th.level_params(n)
+
+
+def test_a_level_section_overrides_its_keys(monkeypatch):
+    real = th._level_section
+    monkeypatch.setattr(th, "_level_section", lambda k: {"period_s": 7.0} if k == 4 else real(k))
+    p4 = th.level_params(4)
+    assert p4.period_s == 7.0 and p4.pd_update == pytest.approx(real(0)["pd_update"] + (real(th.n_levels() - 1)
+                                                                  ["pd_update"] - real(0)["pd_update"]) * 4 / 9)
+
+
+def test_domain_of_interest_radius_is_a_mission_option():
+    """DI-3a: global.di_radius_km of the mission, else the default of [tool.mission_defaults]; checked > 0 by the
+    mission validation."""
+    from core import mission as md
+    dflt = P.get("tool.mission_defaults.di_radius_km")
+    assert th.di_radius_km(None) == dflt and th.di_radius_km({"global": {}}) == dflt
+    assert th.di_radius_km({"global": {"di_radius_km": 1234.0}}) == 1234.0
+    g = md.empty_mission()["global"]
+    assert not md.validate_global(dict(g, di_radius_km=500.0))
+    assert any("di_radius_km" in e for e in md.validate_global(dict(g, di_radius_km=0.0)))
+    assert any("di_radius_km" in e for e in md.validate_global(dict(g, di_radius_km="far")))
