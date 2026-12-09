@@ -3057,3 +3057,12 @@ environment). A search volume says where tracks FORM, not where they live. Decis
    classes; Ku frequency = the origin volume's; each track priced as a small virtual volume by the existing code;
    peak sizing check = n_targets_peak at peak_level L6 over one bracket; cut d1 / d2 / d3, N3, V6.54.0
    (Tracking_domain_specification.md section 3 ter).
+17. **DI-4d1 coded** (9 December 2026): `core/trackfile.py`: track file `radar-tracks/1` (the radar's estimate at
+   one instant, origin volume, position / velocity in the ship frame, class probabilities, threat cues, level so
+   far), `validate_tracks`, `track_view`, `sizing_class`, `direction`, `virtual_volume`, `track_cost` (the load of
+   one track on its face per second at its level, by `_track_update` of the volume budget). tests/test_trackfile.py
+   4 passed. Measured: about 15 s per track, 90 % in `TrackState` (steady filter state, `steady_pd`, existing code):
+   speed decision asked to the user before d2.
+18. **Speed of the track cost** (user, 9 December 2026, option a): kept as it is for the MVP, the tracks of a
+   slice spread over processes like the volume budget; option b (faster `steady_pd`, same values) noted for the
+   refinement after the MVP; option c (cache on a rounded range) not taken.
