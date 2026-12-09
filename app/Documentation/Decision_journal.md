@@ -2915,3 +2915,29 @@ Discussion after the N3 of the main PC: the exact calculation is the best plan f
 - N3 (55.6 min): 413 passed, 0 failed outside the snapshots; 1314 values changed, mission_veille500 VEILLE_KV
   confirmation mode back to KU1+7 (confirms the B1 NOK was the same artifact); refrozen (JOURNAL), reference cases
   V6.53.6 archived.
+
+### Phase 6, 9 December 2026: RMPv2 B1-e, the fast estimate counts its search positions on the real lattice (V6.53.7)
+
+- Framed 8 December (spec 7.2, all 7 proposals kept): path A only, count on the exact calculation's raster
+  (sphere_res_deg 0.2 deg), track split and Pfa bucket analytic, live cost measured first.
+- Live cost (tools/rmpv2_fidelity/b1e_live_cost.py, MOONTEST_VELOCITY, 5 instants, second machine): +2.8 to +3.5 s
+  per instant (0.2-deg masks ~1 s, lattice cold ~2 s, warm 0.12 s; raster 0.7 s once per eps window) against a live
+  estimate of 2-21 s with cached profiles and 64-181 s at the first visit, in the estimate's worker. The +0.5 s
+  acceptance was not met. Question to the user: (a) accept, criterion "extra <= 15 % of the live estimate, off the
+  window's thread"; (b) optimise first (cached masks, vectorised lattice); (c) the 0.5-deg display grid (refused in
+  decision 1, undercounts). User: **a**.
+- Coded (V6.53.7): cost_estimate.lattice_scale, per owner face and 1-deg bin N_lattice / N_analytic (N_lattice from
+  optimizer.positions_table, the plan's code and lattice cache; lattice points of a bin without grid cell given to
+  the nearest bin of that face, the face total kept; cached with lattice_cache_size entries), applied to path A of
+  allocation_demands and to estimate_sector_faces (positions, energy, S time; track split kept analytic). Test
+  test_fast_estimate_positions_are_the_plan_lattice_count.
+- N3 (59.3 min, second machine): 414 passed, 0 failed outside the snapshots; 384 values changed, all in the fast
+  estimate (positions +1.3 to +5.8 % per mission, up to +21 % on a horizon volume and x2.3 on a 1.6-position edge
+  volume), plus a tie label in the exact run of mission_veille500 (CONE_D2 limited by "ship energy" -> "F2 energy",
+  loads equal to 1e-11); exact calculation, waveforms and verdicts unchanged; refrozen (JOURNAL), reference cases
+  V6.53.7 archived.
+- Order of RMPv2 changed (user 9 December 2026): a minimal R5 (clock, Truth / radar view, raw detections on KKV test
+  with the fixed plan) right after R1 (R1 g numba, R1 h), before R2-R4 (spec tracker row R5-min).
+- Left: exact vs estimate again on MOONTEST_VELOCITY t=0 (V6.45: -12 / +6 % per face); engine calibration x1.5;
+  scan_tx_vs_plan.py on the mean of the 3 shifts.
+

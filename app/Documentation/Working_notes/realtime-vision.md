@@ -21,3 +21,5 @@ Architecture proposed (framing to do): two stages -- offline preparation (wavefo
 
 **Why:** the exact calc (~28 min / instant on KKV test) and the fast estimate (5-9 min / instant near a body) cannot follow time; see [[performance-risks]].
 **How to apply:** frame the fork from these values; still ask the remaining variables ([[ask-for-every-variable]]) before coding.
+
+Order changed (user 9 Dec 2026): a MINIMAL R5 (clock, Truth / radar view, raw detections on KKV test, fixed plan) comes right after R1 (R1 g numba, R1 h), before R2-R4, then grows with each step (spec tracker row R5-min).

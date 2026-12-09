@@ -4,6 +4,21 @@ One entry per intended refreeze of the test snapshots (`python tests/update_snap
 model, and the waveform / mode changes it caused in the test missions. Test missions and test values only: these are
 not radar requirements or achieved performance.
 
+## 2026-12-09 -- V6.53.7, the fast estimate counts its search positions on the real lattice (RMPv2 B1-e)
+
+- The fast estimate (cost_estimate: path A of allocation_demands, estimate_sector_faces) scales its analytic
+  positions w dOmega / cell per owner face and 1-deg bin to the plan's lattice count (cost_estimate.lattice_scale,
+  optimizer.positions_table on the sphere_res_deg raster); the track split and the Pfa bucket stay analytic. The
+  RF model and the exact calculation are unchanged. User 8-9 December 2026, option a.
+- 384 output values changed (impact report of the N3), all under fast_estimate: positions per mission +1.3 %
+  (mission_example) to +5.8 % (mission_sky_demo); largest per volume mission_frames HORIZON +21 %,
+  mission_redundancy_demo B3_EDGE 1.6 -> 3.7 positions; energy and S time follow, unreachable shares slightly up.
+  One label of the exact run: mission_veille500 CONE_D2 limited_by "ship energy" -> "F2 energy" (a tie, loads equal
+  to 1e-11). No verdict state, no waveform set changed. The other snapshot changes are last-digit round-off of this
+  machine (within 1e-9).
+- N3 of 9 December 2026 (59.3 min, second machine): 414 passed, 0 failed outside the snapshots; the 10 snapshots
+  refrozen from the N3's cases; reference cases V6.53.7 archived.
+
 ## 2026-12-08 -- V6.53.6, no scan bin beyond the scan limit (RMPv2 B1-f-3)
 
 - A search pointing on the scan limit falls in the last 1-deg bin inside the cone, [lim - 1, lim], evaluated at its

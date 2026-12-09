@@ -2,9 +2,9 @@
 
 This document is **generated** by `tools/gen_reference_cases.py`; do not edit it by hand. It holds the reference cases of step 5.6: the verification matrix of the model (part A) and the reference missions of the frozen model (part B). The values of part B come from the test missions: **they are test values, not the performance of the radar**.
 
-- Model version: **V6.53.5**; stamp of the values `b72403b59655cc51`; archived on 2026-12-08 at commit `60851b6`
-- Generated on 2026-12-08
-- Tests: 378; cited by the design reference: 272; not cited: 106
+- Model version: **V6.53.7**; stamp of the values `b72403b59655cc51`; archived on 2026-12-09 at commit `226678c`
+- Generated on 2026-12-09
+- Tests: 379; cited by the design reference: 272; not cited: 107
 
 ## A. Verification matrix
 
@@ -425,6 +425,7 @@ The scenario simulator (`test_sim.py`): it builds the flight and the truth, outs
 | `test_lattice_points_brought_back_to_the_scan_limit` | test_physics.py | B1-f (V6.53.5): on cells inside a 75-deg scan limit, the lattice keeps the points of occupancy squares straddling the limit; with r_max = sin(limit) none lies beyond it, the count is unchanged, the inner points do not move and the outer ... |
 | `test_no_scan_bin_beyond_the_scan_limit` | test_physics.py | V6.53.6 (KKV test S01, 8 December 2026): a sector reaching past the scan limit puts its lattice pointings, those brought back onto the limit included, in 1-deg bins inside the cone only; the 5-deg groups of the confirmation ... |
 | `test_plan_positions_are_the_scan_lattice_pointings` | test_physics.py | B1 (V6.53.4): positions_table counts, per face and 1-deg scan bin, the pointings of the scan order's lattice (mean over the frame shifts) on a small sector across two faces; a second call is served by the cache with the same table; the ... |
+| `test_fast_estimate_positions_are_the_plan_lattice_count` | test_physics.py | B1-e (V6.53.7): the fast estimate's search positions per face (estimate_sector_faces, and the cells' scaled weights path A uses, cost_estimate.lattice_scale) equal the plan's lattice count (positions_table on the sphere_res_deg raster) on ... |
 | `test_saturation_table_only_when_asked` | test_physics.py | User, 6 December 2026: the saturation table (5.2 P7) is never computed by default (more than an hour on a two-volume mission, the plan never depends on it); the mission's compute_saturation = true asks for it; the plan and the verdict's ... |
 | `test_progress_tracker` | test_progress.py | Weights from the last measured durations (P1), the bar moved by the sub-steps done and never past the end of the one running nor backwards, the label of the parts running, the durations kept for the next calculation; events written by set ... |
 | `test_progress_events_of_the_exact_calculation` | test_progress.py | Task c: the exact calculation with a progress file gives the same result as without; the file holds the sector (expected, begun, its frequency batches, its plan, ended) and the mission-level passes, and the measured durations are kept (the ... |
@@ -517,7 +518,7 @@ The scenario simulator (`test_sim.py`): it builds the flight and the truth, outs
 
 ## B. Reference missions
 
-The outputs of every case of the test bench, archived once in `tests/reference/V6.53.5/` and never refrozen (unlike the snapshots of `tests/snapshots/`). `tests/test_reference.py` compares the current outputs with them at a relative tolerance of 1e-09 and reports a gap without failing (`tests/.reference_diff_last.md`): a later version of the model may differ, the gap stays traced. **Test values, not radar performance.**
+The outputs of every case of the test bench, archived once in `tests/reference/V6.53.7/` and never refrozen (unlike the snapshots of `tests/snapshots/`). `tests/test_reference.py` compares the current outputs with them at a relative tolerance of 1e-09 and reports a gap without failing (`tests/.reference_diff_last.md`): a later version of the model may differ, the gap stays traced. **Test values, not radar performance.**
 
 ### model
 
@@ -638,7 +639,7 @@ Sectors S01 and S02 of the illustrative mission read from a CSV file (box and ca
 
 Forward 30 deg cone split per face (ST class, 1000 m2, 8000 km, revisit 120 s) and a KV search up to 75 deg of elevation (0.135 m2, 25 km/s, 500 km, revisit 20 s): a mission bound by the energy of the faces, verdict NOK on one P4 constraint.
 
-- Verdict: **NOK** (OK 108, ALERT 0, DEGRADED 0, NOK 2 constraints); NOK priorities: P2, P4_1
+- Verdict: **NOK** (OK 110, ALERT 0, DEGRADED 0, NOK 1 constraints); NOK priorities: P4_1
 - Limiting resource: energy of F1, load 0.430 (ceiling 0.8)
 - With the margin reuse: energy of F1, load 0.800
 
@@ -678,7 +679,7 @@ Forward 30 deg cone split per face (ST class, 1000 m2, 8000 km, revisit 120 s) a
 | CONE_D4 flags | 0 |
 | VEILLE_KV status | OK |
 | VEILLE_KV RR est. (s) | 20 |
-| VEILLE_KV range at worst scan (km) | 435 |
+| VEILLE_KV range at worst scan (km) | 446 |
 | VEILLE_KV positions short of range (%) | 1.3 |
 | VEILLE_KV unscanned (%) | 14.4 |
 | VEILLE_KV sky budget T_sys S (K) | 152.3 |
@@ -686,25 +687,25 @@ Forward 30 deg cone split per face (ST class, 1000 m2, 8000 km, revisit 120 s) a
 | VEILLE_KV flags | 2 |
 | F1 energy | 0.4301 |
 | F1 S time | 0.06053 |
-| F1 Ku time | 0.0002165 |
+| F1 Ku time | 0.0002187 |
 | F1 load (energy) | 0.4301 |
 | F2 energy | 0.4301 |
 | F2 S time | 0.06053 |
-| F2 Ku time | 0.0002165 |
+| F2 Ku time | 0.0002187 |
 | F2 load (energy) | 0.4301 |
 | F3 energy | 0.4301 |
 | F3 S time | 0.06053 |
-| F3 Ku time | 0.0002165 |
+| F3 Ku time | 0.0002187 |
 | F3 load (energy) | 0.4301 |
 | F4 energy | 0.4301 |
 | F4 S time | 0.06053 |
-| F4 Ku time | 0.0002165 |
+| F4 Ku time | 0.0002187 |
 | F4 load (energy) | 0.4301 |
 | CONE_D1 confirmation mode | KU1+7 |
 | CONE_D2 confirmation mode | KU1+7 |
 | CONE_D3 confirmation mode | KU1+7 |
 | CONE_D4 confirmation mode | KU1+7 |
-| VEILLE_KV confirmation mode | - |
+| VEILLE_KV confirmation mode | KU1+7 |
 
 ### mission_redundancy_demo
 
@@ -750,7 +751,7 @@ Ten sectors in pairs (A / B: trimmed, edge, short and long revisit, fine grid, s
 | B2_AUTOPROT flags | 1 |
 | A3_HIBAND status | OK |
 | A3_HIBAND RR est. (s) | 10 |
-| A3_HIBAND range at worst scan (km) | 3351 |
+| A3_HIBAND range at worst scan (km) | 3405 |
 | A3_HIBAND positions short of range (%) | 0 |
 | A3_HIBAND unscanned (%) | 15 |
 | A3_HIBAND sky budget T_sys S (K) | 151.7 |
@@ -789,10 +790,10 @@ Ten sectors in pairs (A / B: trimmed, edge, short and long revisit, fine grid, s
 | A5_SHORT blinded S (%) | 0 |
 | A5_SHORT flags | 0 |
 | B5_LONG status | RELIEVED |
-| F1 energy | 0.04965 |
+| F1 energy | 0.04964 |
 | F1 S time | 0.002079 |
-| F1 Ku time | 0.0002531 |
-| F1 load (energy) | 0.04965 |
+| F1 Ku time | 0.0002526 |
+| F1 load (energy) | 0.04964 |
 | F2 energy | 0.03538 |
 | F2 S time | 3.333e-05 |
 | F2 Ku time | 0.0001667 |
@@ -1008,7 +1009,7 @@ An Earth cap at 21000 km (ship class, surface shadow and clutter, ionosphere: 50
 |---|---|
 | E_EARTH status | OK |
 | E_EARTH RR est. (s) | 120 |
-| E_EARTH range at worst scan (km) | 19863 |
+| E_EARTH range at worst scan (km) | 20320 |
 | E_EARTH positions short of range (%) | 12.4 |
 | E_EARTH unscanned (%) | 5.7 |
 | E_EARTH sky budget T_sys S (K) | 439.6 |
