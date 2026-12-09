@@ -1,0 +1,98 @@
+"""SINC S2: the fast estimate (cost_estimate.live_allocation, as the live views compute it: cost profiles computed
+here, "wait") against the exact calculation, per face (energy drawn, S time, Ku time) and per volume (revisit
+served), on the test missions whose exact run is frozen in tests/snapshots (V6.54.0: no new exact calculation).
+Two variants: B raw (realloc NONE, no calibration: a mission never computed exactly) judged against
+tool.sinc.face_tol_pct, and C recalibrated (the calibration measured on this exact run, as after an exact
+calculation of the same instant) for information. Each mission saved as soon as it is done (results/S2.json:
+resumes after a crash). Run from app/: python tools/sinc/s2_fast_estimate.py [mission ...]"""
+from __future__ import annotations
+
+import os
+import sys
+
+from common import APP, TOL, Steps, gap_pct, load, save, state   # noqa: E402
+
+sys.path.insert(0, os.path.join(APP, "tests"))
+import testbench as tb                                       # noqa: E402
+from core import calibration, frames, margin                 # noqa: E402
+from core import cost_estimate as ce                         # noqa: E402
+from core import geometry as geo                             # noqa: E402
+from core import mission as md                               # noqa: E402
+from core.params import P                                    # noqa: E402
+
+E_FLOOR_MW = 1e-3          # faces below 1 kW: no meaningful ratio
+T_FLOOR = 1e-5             # time shares below 1e-5: idem
+
+
+def faces_exact(res: dict) -> list:
+    _s, u = margin.utilisation(res)
+    return [{"energy_MW": float(res["power_allocation"]["faces"][str(k)]["need_MW"]), "S_time": float(u[k]["S time"]),
+             "Ku_time": float(u[k]["Ku time"])} for k in range(4)]
+
+
+def faces_est(alloc: dict) -> list:
+    return [{"energy_MW": float(alloc["faces"][str(k)]["energy"]) / 1e6, "S_time": float(alloc["faces"][str(k)]["S time"]),
+             "Ku_time": float(alloc["faces"][str(k)]["Ku time"])} for k in range(4)]
+
+
+def compare(est: list, ex: list) -> list:
+    rows = []
+    for k in range(4):
+        for q, fl in (("energy_MW", E_FLOOR_MW), ("S_time", T_FLOOR), ("Ku_time", T_FLOOR)):
+            g = gap_pct(est[k][q], ex[k][q], fl)
+            rows.append({"face": k + 1, "quantity": q, "estimate": est[k][q], "exact": ex[k][q], "gap_pct": g,
+                         "state": state(g, TOL["face_tol_pct"])})
+    return rows
+
+
+def one(name: str, steps: Steps) -> dict:
+    case = os.path.splitext(name)[0] + ("_csv" if name.endswith(".csv") else "")
+    res = tb.load_snapshot(case)["run"]
+    mission = md.load_mission(os.path.join(tb.MISSIONS_DIR, name))
+    meas = calibration.measure(mission, res)
+    resolved, _ = frames.resolve(mission)
+    g = {**md.GLOBAL_DEFAULTS, **resolved["global"]}
+    secs = [dict(s) for s in resolved["sectors"]]
+    e0, e1 = float(g.get("eps_min_deg", -90.0)), float(g.get("eps_max_deg", 90.0))
+    grid = geo.SphereGrid(float(P.get("tool.display.grid_res_deg")))
+    table = ce.cached_table()
+    meas_c = {sid: {"e": v["e"], "t": v["t"]} for sid, v in meas.items()}
+    meas_c[ce.ALWAYS_ON_KEY] = [float(res["power_allocation"]["faces"][str(k)]["always_on_MW"]) * 1e6 for k in range(4)]
+    ex = faces_exact(res)
+    out = {"exact": ex, "variants": {}}
+    for tag, calib in (("B_raw", None), ("C_recalibrated", meas_c)):
+        steps(f"{case}: live estimate {tag}")
+        alloc = ce.live_allocation(table, secs, grid, e0, e1, g.get("sky"), dict(g, realloc_mode="NONE"), calib=calib,
+                                   profiles="wait", relief="wait")
+        est = faces_est(alloc)
+        rr = {sid: float(r.get("rr_tenable_s", 0.0)) for sid, r in (alloc.get("by_sector") or {}).items()}
+        rr_ex = {s["id"]: s.get("rr_est_mission_s") for s in res["sectors"]}
+        vol = [{"volume": sid, "rr_estimate_s": rr[sid], "rr_exact_s": rr_ex.get(sid),
+                "gap_pct": gap_pct(rr[sid], rr_ex.get(sid), 1e-9),
+                "state": state(gap_pct(rr[sid], rr_ex.get(sid), 1e-9), TOL["volume_tol_pct"])} for sid in sorted(rr)]
+        out["variants"][tag] = {"faces": compare(est, ex), "volumes": vol, "status": alloc.get("status"),
+                                "measure_e": {s: v["e"] for s, v in meas.items()},
+                                "measure_t": {s: v["t"] for s, v in meas.items()}}
+    return out
+
+
+def main(argv: list) -> int:
+    names = argv[1:] or list(tb.MISSIONS)
+    done = load("S2")
+    steps = Steps("S2", total=2 * len(names))
+    for n in names:
+        if n in done:
+            print(f"{n}: already measured (results/S2.json)", flush=True)
+            continue
+        try:
+            done[n] = one(n, steps)
+        except Exception as exc:                       # noqa: BLE001 -- one mission's failure recorded, the next goes on
+            done[n] = {"error": f"{type(exc).__name__}: {exc}"}
+            print(f"{n}: ERROR {done[n]['error']}", flush=True)
+        save("S2", done)
+    steps("done")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

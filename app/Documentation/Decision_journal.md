@@ -3145,3 +3145,9 @@ environment). A search volume says where tracks FORM, not where they live. Decis
    its values in [tool.loop] (seed 1, play_step_s 0.05 s, snr_table_tol_db 0.5 dB, status V since 7 December);
    the engine has no tracking yet (R3) and its tracking load is not compared with the plan: left to SINC-b.
    Next: the sincerisation pass SINC (framing SINC-a with the user), then R5-min.
+29. **SINC framed** (user, 10 December 2026, SINC-a accepted as proposed with the three additions: tolerances in
+   the parameter file, the measured gap and margin reported, a floor and a tightening price per model):
+   Sincerisation_specification.md; models S1-S6, witness cases (9 test missions, KKV test with 3 slices,
+   MOONTEST_VELOCITY), tolerances [tool.sinc] (face 10 %, volume 15 %, track 20 %, track sum 10 %, probabilities
+   0.03, false alarms 3 sigma / 10 %, slice identity 1e-9), all D; work in autonomy up to SINC-d with frequent
+   pushed saves. New task SINC-c2 (engine statistics vs Monte-Carlo).

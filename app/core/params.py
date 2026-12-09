@@ -152,7 +152,7 @@ def load(path: Optional[str] = None) -> Params:
 
 # Values a derived file (core/cost_table.json) does NOT depend on: GUI, CLI and mission-prep settings
 _FINGERPRINT_SKIP = ("meta.", "tool.cli.", "tool.display.", "tool.mission_defaults.", "tool.redundancy.", "tool.confirmation.",
-                     "tool.frames.", "tool.robustness.", "tool.montecarlo.", "tool.profile.", "tool.loop.", "sim.")
+                     "tool.frames.", "tool.robustness.", "tool.montecarlo.", "tool.profile.", "tool.loop.", "tool.sinc.", "sim.")
 
 
 # Values no computation depends on (GUI and CLI settings, file metadata): left out of the cache stamps

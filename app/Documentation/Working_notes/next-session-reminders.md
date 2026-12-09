@@ -9,6 +9,12 @@ metadata:
 
 At the start of the next session, remind the user (in French) of:
 
+**10 Dec 2026 (MAIN PC), SINC IN AUTONOMY up to SINC-d (user)**: framing done (Sincerisation_specification.md,
+[tool.sinc], journal 29). Tools in tools/sinc/ (common.py, exact_workfile.py, s2_fast_estimate.py), results in
+tools/sinc/results/ (each committed + pushed). RESUME: read Sincerisation_specification.md section 6 (progress) and
+tools/sinc/results/*.progress.txt; each script resumes where it stopped (rerun the same command). KKV test exact
+at t_nav was redone headless (scenarios/KKV test.json results section; backup .bak_before_exact).
+
 **9-10 Dec 2026 (MAIN PC), 6.4-DI and R1 CLOSED**: V6.54.0 (N3 48.7 min, 441 passed, refrozen, reference V6.54.0
 archived, 47329a4); DI-4i on-screen check OK (user); DI-4j coded (peak = remaining reserve with a track file,
 25029ce); R1 h done (tests/test_loop.py 18 passed; [tool.loop] values in since 7 Dec). R5-min framed (RMPv2 spec

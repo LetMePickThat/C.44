@@ -244,11 +244,12 @@ tasks = [
 group = "mvp"
 id = "SINC"
 title = "Sincerisation pass: every model against the exact calculation (user, 9 December 2026: after R1)"
-spec = "Decision_journal.md"
+spec = "Sincerisation_specification.md"
 tasks = [
-  { id = "SINC-a", title = "Framing with the user: models, quantities, witness cases, tolerances", state = "todo", owner = "both" },
+  { id = "SINC-a", title = "Framing with the user: models, quantities, witness cases, tolerances", state = "done", version = "V6.54.0", date = "2026-12-10", note = "Sincerisation_specification.md, [tool.sinc], journal 29", owner = "both" },
   { id = "SINC-b", title = "Real-time engine vs plan: tracking (not compared yet), with tracks outside the search volumes", state = "todo", owner = "claude" },
-  { id = "SINC-c", title = "Fast estimate vs exact: search, confirmation, tracks (sky noise, clutter, jammers, tracks outside the volumes)", state = "todo", owner = "claude" },
+  { id = "SINC-c", title = "Fast estimate vs exact: search, confirmation, tracks (sky noise, clutter, jammers, tracks outside the volumes)", state = "doing", owner = "claude" },
+  { id = "SINC-c2", title = "Engine statistics vs the Monte-Carlo: cumulative Pd, false alarms per face, confirmation", state = "todo", owner = "claude" },
   { id = "SINC-d", title = "Corrections where a gap is out of tolerance (e.g. sky noise in the fast track cost, recalibration on the slice DI-3e)", state = "todo", owner = "both" },
 ]
 
