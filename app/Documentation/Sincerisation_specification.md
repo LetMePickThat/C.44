@@ -82,3 +82,5 @@ classes), the absolute correctness of the exact calculation, the played speed of
 | Step | State |
 |---|---|
 | SINC-a | done 10 Dec 2026 (this file, `[tool.sinc]`, journal 29) |
+| SINC-c | in progress 10 Dec 2026: S2 (s2_fast_estimate.py), S3 (s3_track_cost.py, 324 tracks), S4 (s4_slice.py) running; report tools/sinc/report.py -> Sincerisation_report.md |
+| SINC-b | waiting for the KKV test exact calculation at t_nav (exact_workfile.py, redone: the mission changed with V6.54.0) |
