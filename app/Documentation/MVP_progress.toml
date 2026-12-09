@@ -235,9 +235,9 @@ id = "R1h"
 title = "R1 h: close the look engine"
 spec = "RMPv2_specification.md"
 tasks = [
-  { id = "R1h-a", title = "Tests of R1 (user's OK)", state = "todo", owner = "both" },
-  { id = "R1h-b", title = "Values in radar_system.toml (C1 0.5 dB, C7 seed, D3 0.05 s)", state = "todo", owner = "claude" },
-  { id = "R1h-c", title = "Working notes, decision journal", state = "todo", owner = "claude" },
+  { id = "R1h-a", title = "Tests of R1 (user's OK)", state = "done", version = "V6.54.0", date = "2026-12-09", note = "tests/test_loop.py: 18 passed in 39 s (user OK)", owner = "both" },
+  { id = "R1h-b", title = "Values in radar_system.toml (C1 0.5 dB, C7 seed, D3 0.05 s)", state = "done", version = "V6.54.0", date = "2026-12-09", note = "already in [tool.loop] since 7 Dec 2026 (seed 1, play_step_s 0.05, snr_table_tol_db 0.5), read by loop/engine.py and loop/tables.py", owner = "claude" },
+  { id = "R1h-c", title = "Working notes, decision journal", state = "done", version = "V6.54.0", date = "2026-12-09", note = "RMPv2_specification R1 h row, decision journal 28, working notes", owner = "claude" },
 ]
 
 [[phase]]

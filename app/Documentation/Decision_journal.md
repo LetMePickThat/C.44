@@ -3141,3 +3141,7 @@ environment). A search volume says where tracks FORM, not where they live. Decis
    peak_level, on the volume's faces; the real tracks are priced on the face that really sees them. Before: the
    whole peak added to the file's tracks (a live track counted twice). Coded 9 December 2026 (DI-4j): live = the
    tracks of the file without _cut (a track cut by the admission gives its place back) [D].
+28. **R1 closed** (9 December 2026): the look engine (R1 a-g, B1, C-1..C-4) tested (tests/test_loop.py, 18 passed),
+   its values in [tool.loop] (seed 1, play_step_s 0.05 s, snr_table_tol_db 0.5 dB, status V since 7 December);
+   the engine has no tracking yet (R3) and its tracking load is not compared with the plan: left to SINC-b.
+   Next: the sincerisation pass SINC (framing SINC-a with the user), then R5-min.

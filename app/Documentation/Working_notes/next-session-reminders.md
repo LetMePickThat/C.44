@@ -9,6 +9,13 @@ metadata:
 
 At the start of the next session, remind the user (in French) of:
 
+**9-10 Dec 2026 (MAIN PC), 6.4-DI and R1 CLOSED**: V6.54.0 (N3 48.7 min, 441 passed, refrozen, reference V6.54.0
+archived, 47329a4); DI-4i on-screen check OK (user); DI-4j coded (peak = remaining reserve with a track file,
+25029ce); R1 h done (tests/test_loop.py 18 passed; [tool.loop] values in since 7 Dec). R5-min framed (RMPv2 spec
+section 10, M1-M10). Progress page: model version per task + preliminary work Dec 2025 - Oct 2026. NEXT: SINC-a,
+framing of the sincerisation pass with the user (models, quantities, witness cases, tolerances; Monte-Carlo as a
+witness proposed), then SINC b-d, then R5-min coded.
+
 **9 Dec 2026 late night (MAIN PC)**: autonomous run up to the end of DI-4f, done and pushed (fade823). Review the
 [D] choices of Decision_journal 14-22 with the user; next DI-4g (GUI), DI-4h N3 with the user's OK (snapshots of
 the missions with brackets will move), refreeze, V6.54.0.
