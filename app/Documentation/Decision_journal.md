@@ -3029,3 +3029,10 @@ environment). A search volume says where tracks FORM, not where they live. Decis
    k/10, hysteresis 0.03, L9 0.5 s / 0.1 deg / 5 m / 2 m/s / 0.95, L0 20 s / 1.0 deg / 200 m / 50 m/s / 0.80, between
    geometric / linear, rank in P3 = level), cut-offs (kappa 0.05 on max(Ku time, energy) of the face, s_drop 0.1 for
    30 s, L8 / L9 / designated protected). All [D], first values: measured and refined after the MVP.
+11. **Domain of interest radius (DI-3a)** (user, same evening): a mission parameter, a user option of the mission
+   file (`global.di_radius_km`, mission settings of the GUI), default in `[tool.mission_defaults]` (3000 km [D]).
+12. **DI-3c to DI-3h** (user, same evening, as proposed): dynamic allocation order (unused resources, degraded
+   search P5 then P4 never P1, then cut the worst cost / S); the exact slice from a state file at T = x-1 with a
+   complete verdict; one track list in every method; brackets replaced by `n_targets_peak` and `peak_level` (L6),
+   missions migrated at loading; slice tested on track files of the tests before R3; MODEL_VERSION 6.54.0, N3 after
+   DI-4d and at DI-4h. Detail: Tracking_domain_specification.md section 3 bis.

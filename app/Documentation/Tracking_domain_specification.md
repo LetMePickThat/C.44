@@ -50,8 +50,8 @@ positions** (`share = gr["pos"] / p_all * n_targets`), in the volume's environme
 |---|---|---|
 | DI-0 | close V6.53.8 (N3, refreeze, reference cases, push) | in progress |
 | DI-1 | inventory above | **done** 9 Dec 2026 (draft, to complete while framing) |
-| DI-2 | threat score and common track parameters | the user frames it |
-| DI-3 | full framing with the user: DI (centre, radius), cut-offs (cost, threat), dynamic allocation, the slice from the live state, how each method represents it (exact slice, fast estimate, real time recalibrated), file format and migration of the missions, model version | to do |
+| DI-2 | threat score and common track parameters | **done** 9 Dec 2026 (section 3 bis) |
+| DI-3 | **done** 9 Dec 2026 (section 3 bis) - full framing with the user: DI (centre, radius), cut-offs (cost, threat), dynamic allocation, the slice from the live state, how each method represents it (exact slice, fast estimate, real time recalibrated), file format and migration of the missions, model version | to do |
 | DI-4... | coding in small tasks, N3 at the main milestones | to do |
 
 ## 3 bis. DI-2: threat score, proposal under discussion (9 December 2026, nothing decided)
@@ -122,6 +122,22 @@ below is a first value [D], to be measured and refined once the MVP runs:
 | cut-offs | cost c = max(Ku time fraction, energy fraction) of its face taken by the track at its level's quality; cut when c > kappa x S | kappa = 0.05 (5 % of a face at S = 1, 0.5 % at S = 0.1) |
 | cut-offs | low threat: S < s_drop for t_drop | s_drop = 0.1, t_drop = 30 s |
 | cut-offs | protected (never cut but by leaving the DI) | L8, L9, designated |
+
+**DI-3a decided by the user (9 December 2026)**: the DI radius is a **mission parameter**, a user option in the
+mission file (`global.di_radius_km`), set in the mission settings of the GUI; its default in
+`[tool.mission_defaults]` of `radar_system.toml` (first value 3000 km [D]). A sphere centred on the ship.
+
+**DI-3c to DI-3h decided by the user (9 December 2026, as proposed)**: (c) a new track takes the unused resources
+(margin of the plan with no target present), else degrades the search if reallocation is allowed (P5 then P4, never
+P1), else the unprotected track with the worst cost / S is cut; (d) the exact slice reads a state file at T = x-1
+(per track: estimated position, velocity, covariance in the ship frame, class probabilities, identity, cues, score,
+level, face; the plan in force, the resources engaged) and gives a complete verdict, each track a fixed Ku load at
+its real geometry, the search planned again under it; (e) one track list in every method: exact slice (exact Ku
+look per track, tracking.ku_look), fast estimate (Ku cost table per range and angle), real time (look tables),
+recalibration (slice / real time per face); (f) the range brackets removed, each volume keeps `n_targets_peak` (sum
+of its brackets' n_targets) and `peak_level` (L6) for the peak sizing check, missions migrated at loading, the GUI
+bracket editor replaced by these two fields; (g) before R3 the slice is tested on track files written by the tests
+(test inputs only); (h) MODEL_VERSION 6.54.0, N3 after DI-4d and at DI-4h.
 
 Variables to fix with the user (DI-3): w_c (6 classes), p_min, lam, w_id (6 identities), b_k and the cue laws
 (manoeuvre threshold, tau_sep), D0, T0, k_sig, rho_open, c_min / i_min / o_min, a_c / a_i / a_o, s_ka, s_friend,
