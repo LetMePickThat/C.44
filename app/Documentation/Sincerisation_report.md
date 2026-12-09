@@ -1,6 +1,6 @@
 # Sincerisation report (SINC)
 
-Generated 2026-12-10 00:38 by tools/sinc/report.py from tools/sinc/results/. Test values only: the gaps measure each model against the exact calculation (the arbiter), never the radar's performance. Tolerances: radar_system.toml [tool.sinc] (D, MVP values; Sincerisation_specification.md).
+Generated 2026-12-10 00:42 by tools/sinc/report.py from tools/sinc/results/. Test values only: the gaps measure each model against the exact calculation (the arbiter), never the radar's performance. Tolerances: radar_system.toml [tool.sinc] (D, MVP values; Sincerisation_specification.md).
 
 ## Gaps out of tolerance (for SINC-d)
 
@@ -18,6 +18,12 @@ Generated 2026-12-10 00:38 by tools/sinc/report.py from tools/sinc/results/. Tes
 | S2 | mission_synthetic_mix.json | F4 energy_MW -11.4 % | tolerance 10 % |
 | S2 | mission_synthetic_mix.json | F2 S_time -12.4 % | tolerance 10 % |
 | S2 | mission_synthetic_mix.json | F4 S_time -21.9 % | tolerance 10 % |
+| S2 | mission_target_library.json | F2 energy_MW +120.6 % | tolerance 10 % |
+| S2 | mission_target_library.json | F4 energy_MW +63.5 % | tolerance 10 % |
+| S2 | mission_target_library.json | F2 S_time +135.6 % | tolerance 10 % |
+| S2 | mission_target_library.json | F4 S_time +69.3 % | tolerance 10 % |
+| S2 | mission_target_library.json | F2 Ku_time -10.8 % | tolerance 10 % |
+| S2 | mission_target_library.json | F3 Ku_time -22.4 % | tolerance 10 % |
 | S2 | mission_veille500.json | F1 energy_MW -21.7 % | tolerance 10 % |
 | S2 | mission_veille500.json | F2 energy_MW -24.2 % | tolerance 10 % |
 | S2 | mission_veille500.json | F3 energy_MW -24.2 % | tolerance 10 % |
@@ -68,6 +74,7 @@ Variant B raw (no calibration: a mission never computed exactly) judged at +/-10
 | mission_redundancy_demo.json | -2.4 .. +2.0 % | -25.8 .. +4.2 % | -0.2 .. +20.6 % | OUT | -1.0 .. +1.4 % | -11.4 .. +1.2 % | -0.2 .. +20.6 % | -15.8 pts |
 | mission_sky_demo.json | -36.1 .. +12.3 % | -64.4 .. +16.3 % | -6.5 .. -0.0 % | OUT | -47.9 .. +39.8 % | -85.9 .. +51.3 % | -6.5 .. -0.0 % | -54.4 pts |
 | mission_synthetic_mix.json | -11.4 .. -0.1 % | -21.9 .. -4.0 % | -2.9 .. -0.1 % | OUT | -2.2 .. +6.0 % | -2.6 .. +11.8 % | -2.9 .. -0.1 % | -11.9 pts |
+| mission_target_library.json | -4.0 .. +120.6 % | -3.7 .. +135.6 % | -22.4 .. -7.4 % | OUT | -4.0 .. +120.6 % | -4.2 .. +135.2 % | -22.4 .. -7.4 % | -125.6 pts |
 | mission_veille500.json | -26.8 .. -21.7 % | -28.9 .. -23.4 % | -4.7 .. -4.7 % | OUT | -0.4 .. +6.4 % | -0.4 .. +7.0 % | -4.7 .. -4.7 % | -18.9 pts |
 
 ## S3 fast cost of a track vs exact
@@ -130,6 +137,7 @@ Worst tracks out of tolerance:
 | Mission | empty file = plan | differences | peak reserve (DI-4j) |
 |---|---|---|---|
 | mission_example.json | OK | 0 | n/a |
+| mission_synthetic_mix.json | OK | 0 | KV: [8.0] -> [7.0] OK |
 
 ## S5 engine statistics vs Monte-Carlo
 

@@ -4,5 +4,22 @@
   "identity_diffs": 0,
   "identity_state": "OK",
   "rtol": 1e-09
+ },
+ "mission_synthetic_mix.json": {
+  "first_diffs": [],
+  "identity_diffs": 0,
+  "identity_state": "OK",
+  "peak_reserve": {
+   "bracket_before": [
+    8.0
+   ],
+   "bracket_with_one_live_track": [
+    7.0
+   ],
+   "n_targets_peak": 8.0,
+   "state": "OK",
+   "volume": "KV"
+  },
+  "rtol": 1e-09
  }
 }
