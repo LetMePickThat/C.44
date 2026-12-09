@@ -1,0 +1,44 @@
+[step   1 |    0.0 min] memory cap 3 GB applied (pid 25800) | RAM main 0.1 GB, no worker, PC free 22.5 GB
+[step   2 |    0.0 min] workers 6 (this run), resume cache on | RAM main 0.1 GB, no worker, PC free 22.5 GB
+[step   3 |    0.0 min] load MOONTEST_VELOCITY.json | RAM main 0.1 GB, no worker, PC free 22.5 GB
+[step   4 |    1.1 min] resume cache: SP solved in 1.0 min, saved | RAM main 0.3 GB, 3 workers 0.9 GB (max 0.3), PC free 20.7 GB
+[step   5 |    1.7 min] resume cache: S01 solved in 0.7 min, saved | RAM main 0.5 GB, 3 workers 1.1 GB (max 0.4), PC free 20.3 GB
+[step   6 |    2.3 min] resume cache: S02 solved in 0.6 min, saved | RAM main 0.7 GB, 3 workers 1.3 GB (max 0.4), PC free 19.9 GB
+[step   7 |    2.9 min] resume cache: S03 solved in 0.6 min, saved | RAM main 0.8 GB, 3 workers 1.5 GB (max 0.5), PC free 19.6 GB
+[step   8 |    2.9 min] Assembly: the volumes' plans put together on the faces, couplings between the volumes and the mission's choice | RAM main 0.8 GB, 3 workers 1.5 GB (max 0.5), PC free 19.6 GB
+[step   9 |    3.8 min] Global optimisation, pass 2 of at most 3: re-planning S01, S02, S03, SP (couplings between the volumes) | RAM main 0.8 GB, 6 workers 2.5 GB (max 0.5), PC free 18.5 GB
+[step  10 |    4.3 min] resume cache: SP solved in 0.6 min, saved | RAM main 0.8 GB, 6 workers 2.7 GB (max 0.6), PC free 18.2 GB
+[step  11 |    4.8 min] resume cache: S01 solved in 0.5 min, saved | RAM main 0.8 GB, 6 workers 2.8 GB (max 0.6), PC free 18.0 GB
+[step  12 |    5.3 min] resume cache: S02 solved in 0.5 min, saved | RAM main 0.9 GB, 6 workers 2.9 GB (max 0.7), PC free 18.1 GB
+[step  13 |    5.8 min] resume cache: S03 solved in 0.5 min, saved | RAM main 0.9 GB, 6 workers 3.1 GB (max 0.7), PC free 17.2 GB
+[step  14 |    6.4 min] Global optimisation, pass 3 of at most 3: re-planning S01, S02, S03, SP (couplings between the volumes) | RAM main 0.8 GB, 6 workers 3.3 GB (max 0.7), PC free 17.5 GB
+[step  15 |    6.9 min] resume cache: SP solved in 0.5 min, saved | RAM main 0.8 GB, 6 workers 3.5 GB (max 0.7), PC free 17.2 GB
+[step  16 |    7.3 min] resume cache: S01 solved in 0.4 min, saved | RAM main 0.8 GB, 6 workers 3.6 GB (max 0.7), PC free 17.1 GB
+[step  17 |    7.7 min] resume cache: S02 solved in 0.4 min, saved | RAM main 0.9 GB, 6 workers 3.7 GB (max 0.7), PC free 16.9 GB
+[step  18 |    8.1 min] resume cache: S03 solved in 0.4 min, saved | RAM main 0.9 GB, 6 workers 3.9 GB (max 0.8), PC free 16.6 GB
+[step  19 |    8.7 min] Allocation: checking that the resources hold every volume | RAM main 0.9 GB, 6 workers 4.1 GB (max 0.8), PC free 16.8 GB
+[step  20 |    8.7 min] Reallocation: the spare shortens the search revisits (PRIO_SEARCH) | RAM main 0.9 GB, 6 workers 4.1 GB (max 0.8), PC free 16.8 GB
+[step  21 |    9.9 min] Relief: does a volume already meet another's need, with what it is served | RAM main 0.9 GB, 6 workers 4.3 GB (max 0.9), PC free 17.8 GB
+[step  22 |    9.9 min] Relief: S02 without its 46 % served by S01, S03 without its 100 % served by S01, S02, SP: planned again | RAM main 0.9 GB, 6 workers 4.3 GB (max 0.9), PC free 17.8 GB
+[step  23 |   10.2 min] resume cache: S02 solved in 0.3 min, saved | RAM main 1.0 GB, 6 workers 4.4 GB (max 0.9), PC free 17.6 GB
+[step  24 |   10.9 min] resume cache: S03 solved in 0.6 min, saved | RAM main 1.1 GB, 6 workers 4.5 GB (max 0.9), PC free 17.3 GB
+[step  25 |   10.9 min] Assembly: the volumes' plans put together on the faces, couplings between the volumes and the mission's choice | RAM main 1.1 GB, 6 workers 4.5 GB (max 0.9), PC free 17.3 GB
+[step  26 |   11.5 min] Global optimisation, pass 2 of at most 3: re-planning S01, S02, S03, SP (couplings between the volumes) | RAM main 1.1 GB, 6 workers 4.6 GB (max 0.9), PC free 17.2 GB
+[step  27 |   11.9 min] resume cache: SP solved in 0.5 min, saved | RAM main 1.1 GB, 6 workers 4.8 GB (max 0.9), PC free 17.1 GB
+[step  28 |   12.3 min] resume cache: S01 solved in 0.3 min, saved | RAM main 1.1 GB, 6 workers 4.8 GB (max 0.9), PC free 17.1 GB
+[step  29 |   12.4 min] resume cache: S02 solved in 0.2 min, saved | RAM main 1.2 GB, 6 workers 4.9 GB (max 0.9), PC free 17.3 GB
+[step  30 |   12.5 min] resume cache: S03 solved in 0.0 min, saved | RAM main 1.1 GB, 6 workers 4.9 GB (max 0.9), PC free 17.3 GB
+[step  31 |   12.5 min] Global optimisation, pass 3 of at most 3: re-planning S01, S02, S03, SP (couplings between the volumes) | RAM main 1.1 GB, 6 workers 4.9 GB (max 0.9), PC free 17.4 GB
+[step  32 |   12.7 min] resume cache: SP solved in 0.1 min, saved | RAM main 1.1 GB, 6 workers 5.0 GB (max 1.0), PC free 17.3 GB
+[step  33 |   12.8 min] resume cache: S01 solved in 0.1 min, saved | RAM main 1.2 GB, 6 workers 5.0 GB (max 1.0), PC free 17.2 GB
+[step  34 |   12.9 min] resume cache: S02 solved in 0.1 min, saved | RAM main 1.2 GB, 6 workers 5.1 GB (max 1.0), PC free 17.1 GB
+[step  35 |   13.1 min] resume cache: S03 solved in 0.2 min, saved | RAM main 1.2 GB, 6 workers 5.2 GB (max 1.0), PC free 17.0 GB
+[step  36 |   13.4 min] Allocation: checking that the resources hold every volume | RAM main 1.1 GB, 6 workers 5.2 GB (max 1.0), PC free 17.0 GB
+[step  37 |   13.4 min] Reallocation: the spare shortens the search revisits (PRIO_SEARCH) | RAM main 1.1 GB, 6 workers 5.2 GB (max 1.0), PC free 17.0 GB
+[step  38 |   13.7 min] Peak of targets: every target of new_targets_per_rr and n_targets present, same plan | RAM main 1.2 GB, 6 workers 5.3 GB (max 1.0), PC free 16.9 GB
+[step  39 |   13.8 min] Redundancy: which volumes already meet the need of others (with the plans kept) | RAM main 1.1 GB, 6 workers 5.3 GB (max 1.0), PC free 17.0 GB
+[step  40 |   13.8 min] Verdict: the constraints table | RAM main 1.2 GB, 6 workers 5.3 GB (max 1.0), PC free 16.9 GB
+[step  41 |   13.8 min] exact calculation done: pickling the result | RAM main 1.2 GB, 6 workers 5.3 GB (max 1.0), PC free 16.9 GB
+[step  42 |   13.8 min] report: NOMINAL utilisation and memory traffic | RAM main 1.2 GB, 6 workers 5.3 GB (max 1.0), PC free 16.9 GB
+[step  43 |   13.8 min] report: PEAK utilisation and memory traffic | RAM main 1.2 GB, 6 workers 5.3 GB (max 1.0), PC free 16.9 GB
+[step  44 |   13.8 min] done (tools/.exact_compare.pkl) | RAM main 1.2 GB, 6 workers 5.3 GB (max 1.0), PC free 16.9 GB

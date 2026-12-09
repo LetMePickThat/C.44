@@ -170,7 +170,8 @@ def install_cache(cache_dir: str, steps: Steps) -> None:
     fp = fingerprint()
     orig = mo._optimise_task
 
-    def cached(sec, eps_min, eps_max, p_avg_max, sky=None):
+    def cached(sec, eps_min, eps_max, p_avg_max, sky=None, prog=None):
+        # (prog: the progress events of the exact calculation, passed through, not part of the key)
         args = [sec, eps_min, eps_max, p_avg_max, sky]
         try:
             blob = json.dumps(args, sort_keys=True, default=_plain).encode()
@@ -187,7 +188,7 @@ def install_cache(cache_dir: str, steps: Steps) -> None:
             except Exception:  # noqa: BLE001 -- a damaged entry: solved again
                 pass
         t = time.perf_counter()
-        r = orig(sec, eps_min, eps_max, p_avg_max, sky)
+        r = orig(sec, eps_min, eps_max, p_avg_max, sky, prog)
         try:
             with open(path + ".tmp", "wb") as f:
                 pickle.dump(r, f, protocol=pickle.HIGHEST_PROTOCOL)

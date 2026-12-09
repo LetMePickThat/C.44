@@ -147,3 +147,5 @@ bandwidth face split (F2-F4 121 % against 149 %).
 (a worker killed while the PC went on battery, power saving; in the second pass started by the relief, S frequency
 evaluation of a re-planned volume: code V6.44.0 does not touch it; cause not verified). No figure. TO DO: run
 tools/exact_compare.py on the MAIN PC (more memory), on mains power, after asking the user (expect 30 min or more).
+
+**V6.53.7 (RMPv2 B1-e-3), 9 Dec 2026, second machine**: exact run 13.8 min (`--workers 6 --cap-gb 3`, PC free min 14.6 GB), OK 116/116 (memory bandwidth now 200 TB/s), per face 0.297 MW, S 1.46 %, Ku 0.26 %. Window estimate (4 volumes on their instant profile, path B): raw -8.4 / -0.3 % energy, -11.6 / +1.4 % S time per face; recalibrated -5.4 / +0.3 %, -7.5 / +1.4 %; per volume exact / estimate 0.99-1.07. Path A alone (no instant profile; tools/rmpv2_fidelity/b1e_path_a.py), analytic -> lattice: SP 2.99 -> 2.77, S01 0.91 -> 0.86, S02 0.85 -> 0.80, S03 3.36 -> 1.00: B1-e fixes the count; path A keeps a large energy-per-position gap on SP (x2.8), seen only until the instant profile is ready.
