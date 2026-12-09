@@ -521,12 +521,15 @@ TRACK_RANGE_STEP = 1.02         # ... and range rounded UP on this ratio (D, pru
 _TRACK_TABLE: Dict[tuple, Optional[dict]] = {}
 
 
-def _with_peak(sectors: List[dict]) -> List[dict]:
-    """The volumes with n_targets_peak given their derived peak bracket (copies; core/mission.normalise_tracking)."""
+def _with_peak(sectors: List[dict], track_doc: Optional[dict] = None) -> List[dict]:
+    """The volumes with n_targets_peak given their derived peak bracket (copies; core/mission.normalise_tracking);
+    with a track file, only the remaining reserve of each peak (DI-4j)."""
     if not any(isinstance(s, dict) and "n_targets_peak" in s for s in sectors):
         return sectors
     from . import mission as md
     m = {"sectors": [dict(s) for s in sectors]}
+    if track_doc:
+        m["_track_file"] = track_doc
     md.normalise_tracking(m, migrate=False)
     return m["sectors"]
 
@@ -655,7 +658,7 @@ def allocation_demands(table: CostTable, sectors_ship: List[dict], grid: geo.Sph
     from . import allocation as al
     from . import margin
     g = g or {}
-    sectors_ship = _with_peak(sectors_ship)                 # 6.4-DI: the peak bracket of n_targets_peak
+    sectors_ship = _with_peak(sectors_ship, g.get("_track_file"))   # 6.4-DI: the peak bracket (DI-4j: its reserve)
     p_avail = rm.face_elec_avail_w(rm.FACE_ELEC_POWER_MW)
     on = (calib or {}).get(ALWAYS_ON_KEY)
     demands = []
@@ -1014,7 +1017,7 @@ def _live_allocation(table: CostTable, sectors_ship: List[dict], grid: geo.Spher
                 out["flags"].append(f"{n} at {100 * v:.0f} %, above the load ceiling {100 * budgets.ceiling:.0f} %")
     if gk.get("_track_file"):                         # 6.4-DI (DI-4f): each track's fast cost and cut-off
         try:
-            out["track_file"] = track_file_demands(gk["_track_file"], _with_peak(sectors_ship), gk,
+            out["track_file"] = track_file_demands(gk["_track_file"], _with_peak(sectors_ship, gk["_track_file"]), gk,
                                                    rm.face_elec_avail_w(rm.FACE_ELEC_POWER_MW))[1]
         except (KeyError, TypeError, ValueError):
             out["track_file"] = []

@@ -54,7 +54,7 @@ import csv
 import json
 import math
 import re
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 # Re-use the optimiser's loader so JSON/CSV parsing never diverges from what run() expects.
 from . import frames
@@ -463,14 +463,17 @@ def peak_level_of(sec: dict) -> int:
     return int(P.get("threat.peak_level")) if v is None else int(v)
 
 
-def peak_bracket(sec: dict) -> dict:
+def peak_bracket(sec: dict, n_live: float = 0.0) -> dict:
     """The one AT bracket of a volume's peak sizing check (DI-4d framing 4): n_targets_peak tracks at the parameters
     of its peak_level, from its shortest range of interest to its range; p_discrimination and track_rr_min_s (the
-    shortest update period of the margin reuse, at most the level's period) carried when the volume sets them."""
+    shortest update period of the margin reuse, at most the level's period) carried when the volume sets them.
+    n_live (DI-4j, user 9 December 2026, option b): the live tracks of a track file born in this volume; the bracket
+    then holds only the remaining reserve max(0, n_targets_peak - n_live), the live tracks being priced one by one."""
     from .threat import level_params
     lp = level_params(peak_level_of(sec))
+    peak = float(sec.get("n_targets_peak") or 0.0)
     b = {"r_min_km": min(mo.range_min_km(sec), float(sec["range_km"]) * 0.5), "r_max_km": float(sec["range_km"]),
-         "n_targets": float(sec.get("n_targets_peak") or 0.0), "rr_s": lp.period_s,
+         "n_targets": max(0.0, peak - float(n_live)), "rr_s": lp.period_s,
          "angle_zone_deg": lp.angle_zone_deg, "range_acc_m": lp.range_acc_m, "vr_acc_mps": lp.vr_acc_mps,
          "pd_update": lp.pd_update, "level": lp.level, PEAK_KEY: True}
     if sec.get("p_discrimination") is not None:
@@ -502,11 +505,23 @@ def migrate_tracking(sec: dict) -> bool:
     return True
 
 
+def live_tracks_by_origin(track_doc: Optional[dict]) -> Dict[str, float]:
+    """DI-4j: the live tracks of a track file per origin volume (those not cut by the exact slice's admission, no
+    "_cut" key) -- what the peak reserve of each volume gives back."""
+    out: Dict[str, float] = {}
+    for t in ((track_doc or {}).get("tracks") or []):
+        if isinstance(t, dict) and not t.get("_cut") and t.get("origin_volume") is not None:
+            out[str(t["origin_volume"])] = out.get(str(t["origin_volume"]), 0.0) + 1.0
+    return out
+
+
 def normalise_tracking(mission: dict, migrate: bool = True) -> List[str]:
     """In place: every volume with n_targets_peak gets its derived peak bracket as "tracking" (none when 0); with
     migrate, the volumes of the former format first converted (migrate_tracking). A volume with explicit brackets
-    and no n_targets_peak (built in code, not read from a file) is left as it is. Notes of the conversions."""
+    and no n_targets_peak (built in code, not read from a file) is left as it is. With a track file (mission key
+    _track_file, the exact slice), each peak holds only its remaining reserve (DI-4j). Notes of the conversions."""
     notes = []
+    live = live_tracks_by_origin(mission.get("_track_file"))
     for sec in mission.get("sectors") or []:
         if not isinstance(sec, dict):
             continue
@@ -515,7 +530,8 @@ def normalise_tracking(mission: dict, migrate: bool = True) -> List[str]:
                          f"{sec['n_targets_peak']:g} at level L{peak_level_of(sec)} (6.4-DI)")
         if "n_targets_peak" in sec and not _legacy_brackets(sec) and sec.get("range_km") is not None:
             try:
-                sec["tracking"] = [peak_bracket(sec)] if float(sec["n_targets_peak"] or 0.0) > 0.0 else []
+                b = peak_bracket(sec, live.get(str(sec.get("id")), 0.0))
+                sec["tracking"] = [b] if b["n_targets"] > 0.0 else []
             except (TypeError, ValueError, KeyError):
                 pass                                    # left to the validation
     return notes

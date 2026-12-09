@@ -3139,4 +3139,5 @@ environment). A search volume says where tracks FORM, not where they live. Decis
 27. **Peak of tracks in the exact slice: the remaining reserve only** (user, 9 December 2026, option b): with a
    track file, a volume's peak counts max(0, n_targets_peak - live tracks of the file born in this volume) at
    peak_level, on the volume's faces; the real tracks are priced on the face that really sees them. Before: the
-   whole peak added to the file's tracks (a live track counted twice). To code after DI-4h (DI-4j).
+   whole peak added to the file's tracks (a live track counted twice). Coded 9 December 2026 (DI-4j): live = the
+   tracks of the file without _cut (a track cut by the admission gives its place back) [D].

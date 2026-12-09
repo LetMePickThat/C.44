@@ -136,6 +136,30 @@ def test_peak_bracket_follows_the_level_and_the_count():
     assert any("together" in e for e in md.validate_tracking(both, "S02"))
 
 
+def test_peak_holds_only_the_remaining_reserve_with_a_track_file():
+    """DI-4j (user, 9 December 2026, option b): with a track file, a volume's peak holds max(0, n_targets_peak - live
+    tracks born in it); a track cut by the admission (_cut) gives its place back; the fast estimate does the same."""
+    from core import cost_estimate as ce
+    secs = [_cap_sector(n_targets_peak=3), _cap_sector(id="S03", n_targets_peak=1)]
+    doc = {"format": tf.FORMAT, "t_s": 0.0, "tracks": [_track(id="A", origin_volume="S02"),
+                                                       _track(id="B", origin_volume="S02"),
+                                                       _track(id="C", origin_volume="S02", _cut="lack"),
+                                                       _track(id="D", origin_volume="S03"),
+                                                       _track(id="E", origin_volume="S03")]}
+    assert md.live_tracks_by_origin(doc) == {"S02": 2.0, "S03": 2.0}
+    m = {"global": {}, "sectors": [dict(s) for s in secs], "_track_file": doc}
+    md.normalise_tracking(m)
+    assert m["sectors"][0]["tracking"][0]["n_targets"] == pytest.approx(1.0)      # 3 - 2 live (C cut)
+    assert m["sectors"][1]["tracking"] == []                                     # 1 - 2 -> no reserve left
+    assert m["sectors"][0]["n_targets_peak"] == 3                                # the operator's value untouched
+    plain = {"global": {}, "sectors": [dict(s) for s in secs]}
+    md.normalise_tracking(plain)
+    assert plain["sectors"][0]["tracking"][0]["n_targets"] == pytest.approx(3.0)  # no file: the whole peak
+    fast = ce._with_peak([dict(s) for s in secs], doc)
+    assert fast[0]["tracking"][0]["n_targets"] == pytest.approx(1.0) and fast[1]["tracking"] == []
+    assert ce._with_peak([dict(s) for s in secs])[0]["tracking"][0]["n_targets"] == pytest.approx(3.0)
+
+
 def test_budget_with_a_track_file():
     """The tracks of a track file add their loads to their faces; a track beyond the domain of interest is dropped
     (a track file written by the test, not a reference of the radar's performance)."""
