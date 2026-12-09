@@ -1,1 +1,0 @@
-13.5 min | now: RAM main 1.2 GB, 6 workers 5.3 GB (max 1.0), PC free 16.9 GB | peak: main 1.2 GB, workers 6.0 GB (one 1.6), PC free min 14.6 GB
