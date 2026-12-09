@@ -6,11 +6,106 @@
 # domain of interest (6.4-DI) and R1 h.
 
 [meta]
-title = "RMPv2: path to the MVP"
+title = "Radar project: progress, path to the MVP"
 mvp = "R5-min: minimal playable RMPv2 on KKV test (clock, Truth / radar view, raw detections), after 6.4-DI and R1 h"
 updated = "2026-12-09"
 
 [[phase]]
+id = "P0"
+title = "Phase 0: foundations"
+group = "history"
+spec = "Roadmap.md, Decision_journal.md"
+tasks = [
+  { id = "0.1", title = "Single, versioned parameter repository", state = "done", owner = "both", date = "2026-10-20", ref = "cc14375" },
+  { id = "0.2", title = "pytest test bench", state = "done", owner = "both", date = "2026-10-20", ref = "1fb4bc7" },
+  { id = "0.3", title = "Review of all the [?] values", state = "done", owner = "both", date = "2026-10-20", ref = "c5c2400" },
+]
+
+[[phase]]
+id = "P1"
+title = "Phase 1: antenna and RF"
+group = "history"
+spec = "Roadmap.md, Decision_journal.md"
+tasks = [
+  { id = "1.1", title = "Consistent antenna geometry", state = "done", owner = "both", date = "2026-10-20", ref = "fc511b3" },
+  { id = "1.2", title = "Radiation pattern", state = "done", owner = "both", date = "2026-10-20", ref = "32df57b" },
+  { id = "1.3", title = "TRM and transmit chain S and Ku", state = "done", owner = "both", date = "2026-10-20", ref = "c814182" },
+  { id = "1.4", title = "Band", state = "done", owner = "both", date = "2026-10-20", ref = "7099b38" },
+  { id = "1.5", title = "Reception", state = "done", owner = "both", date = "2026-10-21", ref = "4bcaa5d" },
+]
+
+[[phase]]
+id = "P2"
+title = "Phase 2: signal and detection"
+group = "history"
+spec = "Roadmap.md, Decision_journal.md"
+tasks = [
+  { id = "2.1", title = "Parametric waveforms", state = "done", owner = "both", date = "2026-10-21", ref = "d1654ac" },
+  { id = "2.2", title = "Processing", state = "done", owner = "both", date = "2026-10-21", ref = "90573c9" },
+  { id = "2.3", title = "Detection criterion", state = "done", owner = "both", date = "2026-10-21", ref = "102ea6f" },
+  { id = "2.4", title = "Target models", state = "done", owner = "both", date = "2026-10-22", ref = "008d583" },
+  { id = "2.5", title = "Environment", state = "done", owner = "both", date = "2026-10-22", ref = "baeadcf" },
+]
+
+[[phase]]
+id = "P3"
+title = "Phase 3: radar functions"
+group = "history"
+spec = "Roadmap.md, Decision_journal.md"
+tasks = [
+  { id = "3.0", title = "Mission frame and attitude", state = "done", owner = "both", date = "2026-10-22", ref = "22114fd" },
+  { id = "3.1", title = "S search rebuilt on the new models", state = "done", owner = "both", date = "2026-10-22", ref = "90555d8" },
+  { id = "3.2", title = "Ku confirmation rebuilt", state = "done", owner = "both", date = "2026-10-25", ref = "8720343" },
+  { id = "3.3", title = "Tracking", state = "done", owner = "both", date = "2026-10-25", note = "coded; in the RF model frozen at V6.53.2" },
+  { id = "3.4", title = "Ancillary functions", state = "done", owner = "both", date = "2026-10-25", note = "coded; in the RF model frozen at V6.53.2" },
+]
+
+[[phase]]
+id = "P4"
+title = "Phase 4: resources of the system"
+group = "history"
+spec = "Roadmap.md, Decision_journal.md"
+tasks = [
+  { id = "4.1", title = "Electrical power", state = "done", owner = "both", date = "2026-10-25", note = "coded; in the RF model frozen at V6.53.2" },
+  { id = "4.2", title = "Thermal", state = "done", owner = "both", date = "2026-10-25" },
+  { id = "4.3", title = "Scheduler", state = "done", owner = "both", date = "2026-10-25", note = "coded; in the RF model frozen at V6.53.2" },
+  { id = "4.3 bis", title = "Order of the pointings within a volume", state = "done", owner = "both", date = "2026-10-25", note = "coded; in the RF model frozen at V6.53.2" },
+  { id = "4.4", title = "Computing and data", state = "done", owner = "both", date = "2026-10-25", note = "coded; in the RF model frozen at V6.53.2" },
+  { id = "4.5", title = "In-flight re-pointing", state = "done", owner = "both", date = "2026-10-25", note = "coded; in the RF model frozen at V6.53.2" },
+]
+
+[[phase]]
+id = "P5"
+title = "Phase 5: mission and validation (Pmiss; RF model frozen at V6.53.2 on 29 November 2026)"
+group = "history"
+spec = "Roadmap.md, Decision_journal.md"
+tasks = [
+  { id = "5.1", title = "Enriched mission model", state = "done", owner = "both", date = "2026-10-25", note = "coded; in the RF model frozen at V6.53.2" },
+  { id = "5.2", title = "Global optimiser", state = "done", owner = "both", date = "2026-10-26" },
+  { id = "5.3", title = "Validation engine", state = "done", owner = "both", date = "2026-10-27", ref = "37bcd0c" },
+  { id = "5.4", title = "Discrete-event Monte-Carlo simulation", state = "done", owner = "both", date = "2026-11-13", ref = "94514cb" },
+  { id = "5.4 bis", title = "Time profile of the mission along the flight plan", state = "done", owner = "both", date = "2026-11-10", note = "T1 computation and T2 Profile tab done; T3 dropped by the user (13 Nov 2026)" },
+  { id = "5.5", title = "Operator interface", state = "done", owner = "both", date = "2026-11-13", note = "points A-E done; finished subject to the N3 and on-screen checks (done since)" },
+  { id = "5.6", title = "Verification, validation and documentation", state = "done", owner = "both", date = "2026-12-06", ref = "63198e1", note = "traceability, design note, reference cases (63198e1); operator manual moved to 7.1" },
+  { id = "5.7", title = "End of development of the Pmiss", state = "done", owner = "both", date = "2026-11-29", ref = "7fcd263", note = "RF model frozen at V6.53.2, snapshots refrozen" },
+]
+
+[[phase]]
+id = "P6"
+title = "Phase 6: global scenario simulator and radar in the loop (before RMPv2)"
+group = "history"
+spec = "Roadmap.md, Radar_in_the_loop_specification.md, KKV_flight_specification.md"
+tasks = [
+  { id = "6.1-6.3", title = "Scenario tool, first version: format, propagation, editor, 3D views", state = "done", owner = "both", date = "2026-11-10" },
+  { id = "6.x KKV", title = "Flight of the KKVs launched by the ships (steps A to E), launch dispersion D-1 to D-4, pointing jitter", state = "done", owner = "both", date = "2026-12-06", note = "D-5 thrust misalignment deferred to V2" },
+  { id = "6.x RCS", title = "RCS of the SER calculator in Truth (FR table, full attitude, polarisation), data box RCS S / Ku and el / az", state = "done", owner = "both", date = "2026-12-06", note = "chain checked by the user: calculator -> scenario editor -> scenario -> Pmiss" },
+  { id = "6.4", title = "Radar in the loop framed: deferred run writing a radar journal, look by look", state = "done", owner = "both", date = "2026-12-06" },
+  { id = "6.4-1 a-e", title = "Radar / simulator interface (loop/), plan rebuilt and identity check, echo oracle, run driver and journals", state = "done", owner = "claude", date = "2026-12-06" },
+  { id = "6.4-1 f", title = "Identity of the rebuilt plan on KKV test", state = "done", owner = "claude", date = "2026-12-07", note = "test_progress.py / test_sim.py to run again with the user's OK" },
+]
+
+[[phase]]
+group = "mvp"
 id = "R0-R1g"
 title = "RMPv2 R0 to R1 g (look engine, fidelity, speed)"
 spec = "RMPv2_specification.md"
@@ -24,6 +119,7 @@ tasks = [
 ]
 
 [[phase]]
+group = "mvp"
 id = "DI"
 title = "6.4-DI: tracks live in a domain of interest (threat score, dynamic allocation, exact slice)"
 spec = "Tracking_domain_specification.md"
@@ -44,7 +140,7 @@ tasks = [
   { id = "DI-3f", title = "Fate of the range brackets per volume, peak n_targets (kept), migration of the mission files, GUI preparation", state = "done", owner = "both", date = "2026-12-09" },
   { id = "DI-3g", title = "Before R3 the real-time model has no tracks: the slice tested on track files written by the tests (test inputs only)", state = "done", owner = "both", date = "2026-12-09" },
   { id = "DI-3h", title = "Model version, impact plan on the snapshots, test plan, cut of DI-4 into tasks", state = "done", owner = "both", date = "2026-12-09" },
-  { id = "DI-4a", title = "core/threat.py: score, levels, hysteresis, overrides, tests", state = "doing", owner = "claude" },
+  { id = "DI-4a", title = "core/threat.py: score, levels, hysteresis, overrides, tests", state = "done", owner = "claude", date = "2026-12-09", note = "[threat] in radar_system.toml; tests/test_threat.py 6 passed" },
   { id = "DI-4b", title = "Parameter sets of the levels in radar_system.toml; DI radius in the mission file and its default", state = "todo", owner = "claude" },
   { id = "DI-4c", title = "Domain of interest and cut-offs", state = "todo", owner = "claude" },
   { id = "DI-4d", title = "Tracking budget per track from a track file (core/tracking.py rebuilt, scheduler, allocation, margin, Monte-Carlo)", state = "todo", owner = "claude" },
@@ -56,6 +152,7 @@ tasks = [
 ]
 
 [[phase]]
+group = "mvp"
 id = "R1h"
 title = "R1 h: close the look engine"
 spec = "RMPv2_specification.md"
@@ -66,6 +163,7 @@ tasks = [
 ]
 
 [[phase]]
+group = "mvp"
 id = "R5min"
 title = "R5-min: the MVP, a minimal playable RMPv2 on KKV test"
 spec = "RMPv2_specification.md"
@@ -77,4 +175,20 @@ tasks = [
   { id = "R5m-e", title = "Speed measured in the window (x100 held?); g-5 decided again if not", state = "todo", owner = "both" },
   { id = "R5m-f", title = "Tests (user's OK)", state = "todo", owner = "both" },
   { id = "R5m-g", title = "On-screen check by the user: MVP reached", state = "todo", owner = "user" },
+]
+
+[[phase]]
+id = "after"
+group = "after"
+title = "After the MVP"
+spec = "Roadmap.md, RMPv2_specification.md"
+tasks = [
+  { id = "refine", title = "Threat model and DI values measured on complete scenarios and refined (every value [D])", state = "todo", owner = "both" },
+  { id = "R2", title = "Online resource manager: priorities, shedding, just need, the plan chosen by instant, replanning triggers", state = "todo", owner = "both" },
+  { id = "R3", title = "Confirmation, tracking in the DI, characterisation, then the CMS; tracking fidelity against the plan", state = "todo", owner = "both" },
+  { id = "R4", title = "Preparation stage: plans and tables along the scenario, the preparation pack", state = "todo", owner = "both", note = "BrokenProcessPool of the tracking budget (second machine) to diagnose" },
+  { id = "R5", title = "RMPv2 playable: clock x1 to x100, Truth / CMS views, live resources", state = "todo", owner = "both" },
+  { id = "R6", title = "Session log, validation against exact slices asked during the play (+/-10 %)", state = "todo", owner = "both" },
+  { id = "6.5+", title = "Following steps of phase 6", state = "todo", owner = "both" },
+  { id = "7.1", title = "Operator manual (very end of development)", state = "todo", owner = "both" },
 ]

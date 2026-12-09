@@ -2379,6 +2379,11 @@ def test_every_parameter_is_read_by_the_code():
     assert not scn.validate(sc)
     scn.normalise(sc)
     scn.equatorial_orbit("earth")                                    # read on a change of central body only
+    from core import threat as th                                    # 6.4-DI: [threat], read per track (DI-4a)
+    for kw in ({"identity": "friendly", "kill_assessment": True}, {"v_kmps": (1.0, 0.0, 0.0)}):
+        th.score(th.TrackView(r_km=(100.0, 50.0, 0.0), v_kmps=kw.pop("v_kmps", (-1.0, 0.0, 0.0)),
+                              class_probs={"KKV": 1.0}, t_since_separation_s=1.0, **kw))
+    th.level_of(0.5, previous=4)
     unread = sorted(p.path for p in params.P if p.path not in params.P.read_keys and p.path != "meta.file_version")
     assert not unread, f"parameters read by no module: {unread}"
 

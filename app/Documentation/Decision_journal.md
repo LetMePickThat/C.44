@@ -3036,3 +3036,9 @@ environment). A search volume says where tracks FORM, not where they live. Decis
    complete verdict; one track list in every method; brackets replaced by `n_targets_peak` and `peak_level` (L6),
    missions migrated at loading; slice tested on track files of the tests before R3; MODEL_VERSION 6.54.0, N3 after
    DI-4d and at DI-4h. Detail: Tracking_domain_specification.md section 3 bis.
+13. **DI-4a coded** (9 December 2026): `core/threat.py` (TrackView of a track estimate, capability, intent with
+   the cues, opportunity at the closest approach, score with floors and overrides, levels with hysteresis), every
+   value in `[threat]`, `[threat.class_weight]`, `[threat.identity_weight]` of `radar_system.toml` (status D);
+   tests/test_threat.py (6 passed) and the parameter coverage test (passed). Not used by the model yet (DI-4d).
+   Progress page: the whole project since step 0.1 (phases 0 to 6 from the roadmap), the path to the MVP and what
+   comes after it (user).

@@ -40,9 +40,12 @@ h1{font-size:22px;margin:0 0 4px}h2{font-size:17px;margin:28px 0 8px}
 .meter{height:8px;background:var(--grid);border-radius:4px;overflow:hidden;margin-top:6px}
 .meter>span{display:block;height:100%;background:var(--fill);border-radius:4px}
 .phase{border:1px solid var(--ring);border-radius:8px;margin:12px 0;overflow:hidden}
-.phase>header{display:flex;gap:16px;align-items:center;padding:10px 14px;background:var(--surface-2)}
-.phase>header .t{flex:1;font-weight:600}.phase>header .n{color:var(--text-2);white-space:nowrap}
-.phase>header .meter{width:180px;margin:0}
+.phase>summary{list-style:none;cursor:pointer}.phase>summary::-webkit-details-marker{display:none}
+.phase>summary .t::before{content:"▸  ";color:var(--text-2)}.phase[open]>summary .t::before{content:"▾  "}
+.phase>summary{display:flex;gap:16px;align-items:center;padding:10px 14px;background:var(--surface-2)}
+h3{font-size:15px;margin:22px 0 6px;color:var(--text-2);text-transform:uppercase;letter-spacing:.05em}
+.phase>summary .t{flex:1;font-weight:600}.phase>summary .n{color:var(--text-2);white-space:nowrap}
+.phase>summary .meter{width:180px;margin:0}
 table{width:100%;border-collapse:collapse}
 th,td{text-align:left;padding:6px 14px;border-top:1px solid var(--grid);vertical-align:top}
 th{color:var(--text-2);font-weight:500;font-size:12px}
@@ -63,7 +66,8 @@ footer{color:var(--text-2);font-size:12px;margin-top:28px}
 JS = """
 const bs=document.querySelectorAll('.filters button');
 bs.forEach(b=>b.addEventListener('click',()=>{bs.forEach(x=>x.setAttribute('aria-pressed',x===b));
-const f=b.dataset.f;document.querySelectorAll('tr[data-s]').forEach(r=>{r.hidden=!(f==='all'||r.dataset.s===f||
+const f=b.dataset.f;if(f!=='all')document.querySelectorAll('details.phase').forEach(d=>d.open=true);
+document.querySelectorAll('tr[data-s]').forEach(r=>{r.hidden=!(f==='all'||r.dataset.s===f||
 (f==='open'&&r.dataset.s!=='done'))});}));
 """
 
@@ -88,19 +92,25 @@ def build(data: dict) -> str:
             raise SystemExit(f"{t['id']}: unknown state {t['state']!r} (one of {', '.join(STATES)})")
     n = len(every)
     n_done = sum(t["state"] == "done" for _, t in every)
-    cur = next(((p, t) for p, t in every if t["state"] != "done"), None)
+    mvp = [(p, t) for p, t in every if p.get("group", "mvp") == "mvp"]
+    n_mvp, d_mvp = len(mvp), sum(t["state"] == "done" for _, t in mvp)
+    cur = next(((p, t) for p, t in mvp if t["state"] != "done"), None)
     waiting = [(p, t) for p, t in every if t["state"] == "user"]
-    nxt = [(p, t) for p, t in every if t["state"] in ("todo", "doing")][:4]
+    nxt = [(p, t) for p, t in mvp if t["state"] in ("todo", "doing") and (cur is None or t is not cur[1])][:4]
     pct = 100.0 * n_done / n if n else 100.0
+    pct_mvp = 100.0 * d_mvp / n_mvp if n_mvp else 100.0
     m = data.get("meta", {})
     out = ["<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'>",
            "<meta name='viewport' content='width=device-width,initial-scale=1'>",
            f"<title>{_e(m.get('title', 'Progress'))}</title><style>{CSS}</style></head><body><main>",
            f"<h1>{_e(m.get('title', 'Progress'))}</h1>",
            f"<p class='sub'>MVP: {_e(m.get('mvp', ''))}</p>", "<div class='tiles'>",
-           f"<div class='tile'><div class='k'>Tasks done</div><div class='v'>{pct:.0f} %</div>"
-           f"<div>{n_done} of {n}</div><div class='meter' role='img' aria-label='{n_done} of {n} tasks done'>"
-           f"<span style='width:{pct:.1f}%'></span></div></div>"]
+           f"<div class='tile'><div class='k'>Path to the MVP</div><div class='v'>{pct_mvp:.0f} %</div>"
+           f"<div>{d_mvp} of {n_mvp} tasks</div><div class='meter' role='img' aria-label='{d_mvp} of {n_mvp} MVP "
+           f"tasks done'><span style='width:{pct_mvp:.1f}%'></span></div>"
+           f"<div class='k' style='margin-top:12px'>Whole project</div><div>{n_done} of {n} tasks, {pct:.0f} %</div>"
+           f"<div class='meter' role='img' aria-label='{n_done} of {n} tasks done'><span style='width:{pct:.1f}%'>"
+           f"</span></div></div>"]
     if cur:
         p, t = cur
         lab = STATES[t["state"]][0]
@@ -117,13 +127,20 @@ def build(data: dict) -> str:
                "<button data-f='all' aria-pressed='true'>All</button><button data-f='open' aria-pressed='false'>Open"
                "</button>" + "".join(f"<button data-f='{k}' aria-pressed='false'>{v[1]} {_e(v[0])}</button>"
                                      for k, v in STATES.items()) + "</div>")
+    groups = {"history": "Since the start of the project", "mvp": "Path to the MVP", "after": "After the MVP"}
+    shown = None
     for p in phases:
+        g = p.get("group", "mvp")
+        if g != shown:
+            out.append(f"<h3>{_e(groups.get(g, g))}</h3>")
+            shown = g
         ts = p["tasks"]
         d = sum(t["state"] == "done" for t in ts)
         pp = 100.0 * d / len(ts) if ts else 100.0
-        out.append(f"<section class='phase'><header><span class='t'>{_e(p['title'])}</span>"
+        opened = "" if (ts and d == len(ts)) else " open"
+        out.append(f"<details class='phase'{opened}><summary><span class='t'>{_e(p['title'])}</span>"
                    f"<span class='n'>{d} / {len(ts)}</span><div class='meter' role='img' aria-label='{d} of "
-                   f"{len(ts)} done'><span style='width:{pp:.1f}%'></span></div></header>")
+                   f"{len(ts)} done'><span style='width:{pp:.1f}%'></span></div></summary>")
         out.append("<table><thead><tr><th>Task</th><th>Content</th><th>State</th><th>Who</th><th>Date</th>"
                    "<th>Ref</th></tr></thead><tbody>")
         for t in ts:
@@ -135,7 +152,7 @@ def build(data: dict) -> str:
                        f"{_e(lab)}</td><td class='ow'>{_e(OWNERS.get(t.get('owner'), ''))}</td><td class='dt'>"
                        f"{_e(t.get('date', ''))}</td><td class='dt'>{_e(t.get('ref', ''))}</td></tr>")
         out.append(f"</tbody></table><div class='note' style='padding:6px 14px'>Detail: {_e(p.get('spec', ''))}"
-                   f"</div></section>")
+                   f"</div></details>")
     stamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
     out.append(f"<footer>Generated {stamp} from Documentation/MVP_progress.toml (source updated "
                f"{_e(m.get('updated', ''))}, commit {_e(_commit())}) by tools/gen_progress.py.</footer>")
@@ -149,9 +166,11 @@ def main() -> int:
     page = build(data)
     with open(OUT, "w", encoding="utf-8") as fh:
         fh.write(page)
-    every = [t for p in data["phase"] for t in p["tasks"]]
-    done = sum(t["state"] == "done" for t in every)
-    print(f"{OUT}: {done} / {len(every)} tasks done")
+    every = [(p, t) for p in data["phase"] for t in p["tasks"]]
+    done = sum(t["state"] == "done" for _, t in every)
+    mvp = [t for p, t in every if p.get("group", "mvp") == "mvp"]
+    print(f"{OUT}: {done} / {len(every)} tasks done, path to the MVP {sum(t['state'] == 'done' for t in mvp)} / "
+          f"{len(mvp)}")
     return 0
 
 

@@ -1,6 +1,6 @@
 <!DOCTYPE html><html lang='en'><head><meta charset='utf-8'>
 <meta name='viewport' content='width=device-width,initial-scale=1'>
-<title>RMPv2: path to the MVP</title><style>
+<title>Radar project: progress, path to the MVP</title><style>
 :root{--surface:#ffffff;--surface-2:#f6f6f6;--text:#191919;--text-2:#666666;--grid:#e7e7e7;--axis:#c2c2c2;
 --fill:#257de0;--good:#0aac23;--warn:#fbb315;--crit:#dc3c3d;--ring:rgba(11,11,11,0.10)}
 @media (prefers-color-scheme:dark){:root{--surface:#191919;--surface-2:#222222;--text:#efefef;--text-2:#9c9c9c;
@@ -19,9 +19,12 @@ h1{font-size:22px;margin:0 0 4px}h2{font-size:17px;margin:28px 0 8px}
 .meter{height:8px;background:var(--grid);border-radius:4px;overflow:hidden;margin-top:6px}
 .meter>span{display:block;height:100%;background:var(--fill);border-radius:4px}
 .phase{border:1px solid var(--ring);border-radius:8px;margin:12px 0;overflow:hidden}
-.phase>header{display:flex;gap:16px;align-items:center;padding:10px 14px;background:var(--surface-2)}
-.phase>header .t{flex:1;font-weight:600}.phase>header .n{color:var(--text-2);white-space:nowrap}
-.phase>header .meter{width:180px;margin:0}
+.phase>summary{list-style:none;cursor:pointer}.phase>summary::-webkit-details-marker{display:none}
+.phase>summary .t::before{content:"▸  ";color:var(--text-2)}.phase[open]>summary .t::before{content:"▾  "}
+.phase>summary{display:flex;gap:16px;align-items:center;padding:10px 14px;background:var(--surface-2)}
+h3{font-size:15px;margin:22px 0 6px;color:var(--text-2);text-transform:uppercase;letter-spacing:.05em}
+.phase>summary .t{flex:1;font-weight:600}.phase>summary .n{color:var(--text-2);white-space:nowrap}
+.phase>summary .meter{width:180px;margin:0}
 table{width:100%;border-collapse:collapse}
 th,td{text-align:left;padding:6px 14px;border-top:1px solid var(--grid);vertical-align:top}
 th{color:var(--text-2);font-weight:500;font-size:12px}
@@ -38,15 +41,76 @@ tr.cur td{background:color-mix(in srgb,var(--fill) 10%,transparent)}
 color:var(--text);cursor:pointer}.filters button[aria-pressed=true]{border-color:var(--fill);font-weight:600}
 footer{color:var(--text-2);font-size:12px;margin-top:28px}
 </style></head><body><main>
-<h1>RMPv2: path to the MVP</h1>
+<h1>Radar project: progress, path to the MVP</h1>
 <p class='sub'>MVP: R5-min: minimal playable RMPv2 on KKV test (clock, Truth / radar view, raw detections), after 6.4-DI and R1 h</p>
 <div class='tiles'>
-<div class='tile'><div class='k'>Tasks done</div><div class='v'>54 %</div><div>22 of 41</div><div class='meter' role='img' aria-label='22 of 41 tasks done'><span style='width:53.7%'></span></div></div>
-<div class='tile'><div class='k'>Where we are</div><div class='v' style='font-size:20px'>DI-4a</div><div>core/threat.py: score, levels, hysteresis, overrides, tests</div><div class='note'>DI &middot; In progress</div></div>
+<div class='tile'><div class='k'>Path to the MVP</div><div class='v'>56 %</div><div>23 of 41 tasks</div><div class='meter' role='img' aria-label='23 of 41 MVP tasks done'><span style='width:56.1%'></span></div><div class='k' style='margin-top:12px'>Whole project</div><div>61 of 87 tasks, 70 %</div><div class='meter' role='img' aria-label='61 of 87 tasks done'><span style='width:70.1%'></span></div></div>
+<div class='tile'><div class='k'>Where we are</div><div class='v' style='font-size:20px'>DI-4b</div><div>Parameter sets of the levels in radar_system.toml; DI radius in the mission file and its default</div><div class='note'>DI &middot; To do</div></div>
 <div class='tile'><div class='k'>Waiting for the user</div><div class='note'>nothing</div></div>
-<div class='tile'><div class='k'>Next</div><ul><li><b>DI-4a</b> core/threat.py: score, levels, hysteresis, overrides, tests <span class='note'>(Claude)</span></li><li><b>DI-4b</b> Parameter sets of the levels in radar_system.toml; DI radius in the mission file and its default <span class='note'>(Claude)</span></li><li><b>DI-4c</b> Domain of interest and cut-offs <span class='note'>(Claude)</span></li><li><b>DI-4d</b> Tracking budget per track from a track file (core/tracking.py rebuilt, scheduler, allocation, margin, Monte-Carlo) <span class='note'>(Claude)</span></li></ul></div></div>
+<div class='tile'><div class='k'>Next</div><ul><li><b>DI-4c</b> Domain of interest and cut-offs <span class='note'>(Claude)</span></li><li><b>DI-4d</b> Tracking budget per track from a track file (core/tracking.py rebuilt, scheduler, allocation, margin, Monte-Carlo) <span class='note'>(Claude)</span></li><li><b>DI-4e</b> Exact slice entry point: track file in, complete verdict out <span class='note'>(Claude)</span></li><li><b>DI-4f</b> Fast estimate and cost profiles follow <span class='note'>(Claude)</span></li></ul></div></div>
 <h2>Phases</h2><div class='filters' role='group' aria-label='Filter the tasks'><button data-f='all' aria-pressed='true'>All</button><button data-f='open' aria-pressed='false'>Open</button><button data-f='done' aria-pressed='false'>✔ Done</button><button data-f='doing' aria-pressed='false'>◐ In progress</button><button data-f='user' aria-pressed='false'>⏸ Waiting for the user</button><button data-f='todo' aria-pressed='false'>○ To do</button><button data-f='blocked' aria-pressed='false'>✖ Blocked</button></div>
-<section class='phase'><header><span class='t'>RMPv2 R0 to R1 g (look engine, fidelity, speed)</span><span class='n'>6 / 6</span><div class='meter' role='img' aria-label='6 of 6 done'><span style='width:100.0%'></span></div></header>
+<h3>Since the start of the project</h3>
+<details class='phase'><summary><span class='t'>Phase 0: foundations</span><span class='n'>3 / 3</span><div class='meter' role='img' aria-label='3 of 3 done'><span style='width:100.0%'></span></div></summary>
+<table><thead><tr><th>Task</th><th>Content</th><th>State</th><th>Who</th><th>Date</th><th>Ref</th></tr></thead><tbody>
+<tr data-s='done'><td class='id'>0.1</td><td>Single, versioned parameter repository</td><td class='st s-done'><i aria-hidden='true'>✔</i>Done</td><td class='ow'>Both</td><td class='dt'>2026-10-20</td><td class='dt'>cc14375</td></tr>
+<tr data-s='done'><td class='id'>0.2</td><td>pytest test bench</td><td class='st s-done'><i aria-hidden='true'>✔</i>Done</td><td class='ow'>Both</td><td class='dt'>2026-10-20</td><td class='dt'>1fb4bc7</td></tr>
+<tr data-s='done'><td class='id'>0.3</td><td>Review of all the [?] values</td><td class='st s-done'><i aria-hidden='true'>✔</i>Done</td><td class='ow'>Both</td><td class='dt'>2026-10-20</td><td class='dt'>c5c2400</td></tr>
+</tbody></table><div class='note' style='padding:6px 14px'>Detail: Roadmap.md, Decision_journal.md</div></details>
+<details class='phase'><summary><span class='t'>Phase 1: antenna and RF</span><span class='n'>5 / 5</span><div class='meter' role='img' aria-label='5 of 5 done'><span style='width:100.0%'></span></div></summary>
+<table><thead><tr><th>Task</th><th>Content</th><th>State</th><th>Who</th><th>Date</th><th>Ref</th></tr></thead><tbody>
+<tr data-s='done'><td class='id'>1.1</td><td>Consistent antenna geometry</td><td class='st s-done'><i aria-hidden='true'>✔</i>Done</td><td class='ow'>Both</td><td class='dt'>2026-10-20</td><td class='dt'>fc511b3</td></tr>
+<tr data-s='done'><td class='id'>1.2</td><td>Radiation pattern</td><td class='st s-done'><i aria-hidden='true'>✔</i>Done</td><td class='ow'>Both</td><td class='dt'>2026-10-20</td><td class='dt'>32df57b</td></tr>
+<tr data-s='done'><td class='id'>1.3</td><td>TRM and transmit chain S and Ku</td><td class='st s-done'><i aria-hidden='true'>✔</i>Done</td><td class='ow'>Both</td><td class='dt'>2026-10-20</td><td class='dt'>c814182</td></tr>
+<tr data-s='done'><td class='id'>1.4</td><td>Band</td><td class='st s-done'><i aria-hidden='true'>✔</i>Done</td><td class='ow'>Both</td><td class='dt'>2026-10-20</td><td class='dt'>7099b38</td></tr>
+<tr data-s='done'><td class='id'>1.5</td><td>Reception</td><td class='st s-done'><i aria-hidden='true'>✔</i>Done</td><td class='ow'>Both</td><td class='dt'>2026-10-21</td><td class='dt'>4bcaa5d</td></tr>
+</tbody></table><div class='note' style='padding:6px 14px'>Detail: Roadmap.md, Decision_journal.md</div></details>
+<details class='phase'><summary><span class='t'>Phase 2: signal and detection</span><span class='n'>5 / 5</span><div class='meter' role='img' aria-label='5 of 5 done'><span style='width:100.0%'></span></div></summary>
+<table><thead><tr><th>Task</th><th>Content</th><th>State</th><th>Who</th><th>Date</th><th>Ref</th></tr></thead><tbody>
+<tr data-s='done'><td class='id'>2.1</td><td>Parametric waveforms</td><td class='st s-done'><i aria-hidden='true'>✔</i>Done</td><td class='ow'>Both</td><td class='dt'>2026-10-21</td><td class='dt'>d1654ac</td></tr>
+<tr data-s='done'><td class='id'>2.2</td><td>Processing</td><td class='st s-done'><i aria-hidden='true'>✔</i>Done</td><td class='ow'>Both</td><td class='dt'>2026-10-21</td><td class='dt'>90573c9</td></tr>
+<tr data-s='done'><td class='id'>2.3</td><td>Detection criterion</td><td class='st s-done'><i aria-hidden='true'>✔</i>Done</td><td class='ow'>Both</td><td class='dt'>2026-10-21</td><td class='dt'>102ea6f</td></tr>
+<tr data-s='done'><td class='id'>2.4</td><td>Target models</td><td class='st s-done'><i aria-hidden='true'>✔</i>Done</td><td class='ow'>Both</td><td class='dt'>2026-10-22</td><td class='dt'>008d583</td></tr>
+<tr data-s='done'><td class='id'>2.5</td><td>Environment</td><td class='st s-done'><i aria-hidden='true'>✔</i>Done</td><td class='ow'>Both</td><td class='dt'>2026-10-22</td><td class='dt'>baeadcf</td></tr>
+</tbody></table><div class='note' style='padding:6px 14px'>Detail: Roadmap.md, Decision_journal.md</div></details>
+<details class='phase'><summary><span class='t'>Phase 3: radar functions</span><span class='n'>5 / 5</span><div class='meter' role='img' aria-label='5 of 5 done'><span style='width:100.0%'></span></div></summary>
+<table><thead><tr><th>Task</th><th>Content</th><th>State</th><th>Who</th><th>Date</th><th>Ref</th></tr></thead><tbody>
+<tr data-s='done'><td class='id'>3.0</td><td>Mission frame and attitude</td><td class='st s-done'><i aria-hidden='true'>✔</i>Done</td><td class='ow'>Both</td><td class='dt'>2026-10-22</td><td class='dt'>22114fd</td></tr>
+<tr data-s='done'><td class='id'>3.1</td><td>S search rebuilt on the new models</td><td class='st s-done'><i aria-hidden='true'>✔</i>Done</td><td class='ow'>Both</td><td class='dt'>2026-10-22</td><td class='dt'>90555d8</td></tr>
+<tr data-s='done'><td class='id'>3.2</td><td>Ku confirmation rebuilt</td><td class='st s-done'><i aria-hidden='true'>✔</i>Done</td><td class='ow'>Both</td><td class='dt'>2026-10-25</td><td class='dt'>8720343</td></tr>
+<tr data-s='done'><td class='id'>3.3</td><td>Tracking<div class='note'>coded; in the RF model frozen at V6.53.2</div></td><td class='st s-done'><i aria-hidden='true'>✔</i>Done</td><td class='ow'>Both</td><td class='dt'>2026-10-25</td><td class='dt'></td></tr>
+<tr data-s='done'><td class='id'>3.4</td><td>Ancillary functions<div class='note'>coded; in the RF model frozen at V6.53.2</div></td><td class='st s-done'><i aria-hidden='true'>✔</i>Done</td><td class='ow'>Both</td><td class='dt'>2026-10-25</td><td class='dt'></td></tr>
+</tbody></table><div class='note' style='padding:6px 14px'>Detail: Roadmap.md, Decision_journal.md</div></details>
+<details class='phase'><summary><span class='t'>Phase 4: resources of the system</span><span class='n'>6 / 6</span><div class='meter' role='img' aria-label='6 of 6 done'><span style='width:100.0%'></span></div></summary>
+<table><thead><tr><th>Task</th><th>Content</th><th>State</th><th>Who</th><th>Date</th><th>Ref</th></tr></thead><tbody>
+<tr data-s='done'><td class='id'>4.1</td><td>Electrical power<div class='note'>coded; in the RF model frozen at V6.53.2</div></td><td class='st s-done'><i aria-hidden='true'>✔</i>Done</td><td class='ow'>Both</td><td class='dt'>2026-10-25</td><td class='dt'></td></tr>
+<tr data-s='done'><td class='id'>4.2</td><td>Thermal</td><td class='st s-done'><i aria-hidden='true'>✔</i>Done</td><td class='ow'>Both</td><td class='dt'>2026-10-25</td><td class='dt'></td></tr>
+<tr data-s='done'><td class='id'>4.3</td><td>Scheduler<div class='note'>coded; in the RF model frozen at V6.53.2</div></td><td class='st s-done'><i aria-hidden='true'>✔</i>Done</td><td class='ow'>Both</td><td class='dt'>2026-10-25</td><td class='dt'></td></tr>
+<tr data-s='done'><td class='id'>4.3 bis</td><td>Order of the pointings within a volume<div class='note'>coded; in the RF model frozen at V6.53.2</div></td><td class='st s-done'><i aria-hidden='true'>✔</i>Done</td><td class='ow'>Both</td><td class='dt'>2026-10-25</td><td class='dt'></td></tr>
+<tr data-s='done'><td class='id'>4.4</td><td>Computing and data<div class='note'>coded; in the RF model frozen at V6.53.2</div></td><td class='st s-done'><i aria-hidden='true'>✔</i>Done</td><td class='ow'>Both</td><td class='dt'>2026-10-25</td><td class='dt'></td></tr>
+<tr data-s='done'><td class='id'>4.5</td><td>In-flight re-pointing<div class='note'>coded; in the RF model frozen at V6.53.2</div></td><td class='st s-done'><i aria-hidden='true'>✔</i>Done</td><td class='ow'>Both</td><td class='dt'>2026-10-25</td><td class='dt'></td></tr>
+</tbody></table><div class='note' style='padding:6px 14px'>Detail: Roadmap.md, Decision_journal.md</div></details>
+<details class='phase'><summary><span class='t'>Phase 5: mission and validation (Pmiss; RF model frozen at V6.53.2 on 29 November 2026)</span><span class='n'>8 / 8</span><div class='meter' role='img' aria-label='8 of 8 done'><span style='width:100.0%'></span></div></summary>
+<table><thead><tr><th>Task</th><th>Content</th><th>State</th><th>Who</th><th>Date</th><th>Ref</th></tr></thead><tbody>
+<tr data-s='done'><td class='id'>5.1</td><td>Enriched mission model<div class='note'>coded; in the RF model frozen at V6.53.2</div></td><td class='st s-done'><i aria-hidden='true'>✔</i>Done</td><td class='ow'>Both</td><td class='dt'>2026-10-25</td><td class='dt'></td></tr>
+<tr data-s='done'><td class='id'>5.2</td><td>Global optimiser</td><td class='st s-done'><i aria-hidden='true'>✔</i>Done</td><td class='ow'>Both</td><td class='dt'>2026-10-26</td><td class='dt'></td></tr>
+<tr data-s='done'><td class='id'>5.3</td><td>Validation engine</td><td class='st s-done'><i aria-hidden='true'>✔</i>Done</td><td class='ow'>Both</td><td class='dt'>2026-10-27</td><td class='dt'>37bcd0c</td></tr>
+<tr data-s='done'><td class='id'>5.4</td><td>Discrete-event Monte-Carlo simulation</td><td class='st s-done'><i aria-hidden='true'>✔</i>Done</td><td class='ow'>Both</td><td class='dt'>2026-11-13</td><td class='dt'>94514cb</td></tr>
+<tr data-s='done'><td class='id'>5.4 bis</td><td>Time profile of the mission along the flight plan<div class='note'>T1 computation and T2 Profile tab done; T3 dropped by the user (13 Nov 2026)</div></td><td class='st s-done'><i aria-hidden='true'>✔</i>Done</td><td class='ow'>Both</td><td class='dt'>2026-11-10</td><td class='dt'></td></tr>
+<tr data-s='done'><td class='id'>5.5</td><td>Operator interface<div class='note'>points A-E done; finished subject to the N3 and on-screen checks (done since)</div></td><td class='st s-done'><i aria-hidden='true'>✔</i>Done</td><td class='ow'>Both</td><td class='dt'>2026-11-13</td><td class='dt'></td></tr>
+<tr data-s='done'><td class='id'>5.6</td><td>Verification, validation and documentation<div class='note'>traceability, design note, reference cases (63198e1); operator manual moved to 7.1</div></td><td class='st s-done'><i aria-hidden='true'>✔</i>Done</td><td class='ow'>Both</td><td class='dt'>2026-12-06</td><td class='dt'>63198e1</td></tr>
+<tr data-s='done'><td class='id'>5.7</td><td>End of development of the Pmiss<div class='note'>RF model frozen at V6.53.2, snapshots refrozen</div></td><td class='st s-done'><i aria-hidden='true'>✔</i>Done</td><td class='ow'>Both</td><td class='dt'>2026-11-29</td><td class='dt'>7fcd263</td></tr>
+</tbody></table><div class='note' style='padding:6px 14px'>Detail: Roadmap.md, Decision_journal.md</div></details>
+<details class='phase'><summary><span class='t'>Phase 6: global scenario simulator and radar in the loop (before RMPv2)</span><span class='n'>6 / 6</span><div class='meter' role='img' aria-label='6 of 6 done'><span style='width:100.0%'></span></div></summary>
+<table><thead><tr><th>Task</th><th>Content</th><th>State</th><th>Who</th><th>Date</th><th>Ref</th></tr></thead><tbody>
+<tr data-s='done'><td class='id'>6.1-6.3</td><td>Scenario tool, first version: format, propagation, editor, 3D views</td><td class='st s-done'><i aria-hidden='true'>✔</i>Done</td><td class='ow'>Both</td><td class='dt'>2026-11-10</td><td class='dt'></td></tr>
+<tr data-s='done'><td class='id'>6.x KKV</td><td>Flight of the KKVs launched by the ships (steps A to E), launch dispersion D-1 to D-4, pointing jitter<div class='note'>D-5 thrust misalignment deferred to V2</div></td><td class='st s-done'><i aria-hidden='true'>✔</i>Done</td><td class='ow'>Both</td><td class='dt'>2026-12-06</td><td class='dt'></td></tr>
+<tr data-s='done'><td class='id'>6.x RCS</td><td>RCS of the SER calculator in Truth (FR table, full attitude, polarisation), data box RCS S / Ku and el / az<div class='note'>chain checked by the user: calculator -&gt; scenario editor -&gt; scenario -&gt; Pmiss</div></td><td class='st s-done'><i aria-hidden='true'>✔</i>Done</td><td class='ow'>Both</td><td class='dt'>2026-12-06</td><td class='dt'></td></tr>
+<tr data-s='done'><td class='id'>6.4</td><td>Radar in the loop framed: deferred run writing a radar journal, look by look</td><td class='st s-done'><i aria-hidden='true'>✔</i>Done</td><td class='ow'>Both</td><td class='dt'>2026-12-06</td><td class='dt'></td></tr>
+<tr data-s='done'><td class='id'>6.4-1 a-e</td><td>Radar / simulator interface (loop/), plan rebuilt and identity check, echo oracle, run driver and journals</td><td class='st s-done'><i aria-hidden='true'>✔</i>Done</td><td class='ow'>Claude</td><td class='dt'>2026-12-06</td><td class='dt'></td></tr>
+<tr data-s='done'><td class='id'>6.4-1 f</td><td>Identity of the rebuilt plan on KKV test<div class='note'>test_progress.py / test_sim.py to run again with the user&#x27;s OK</div></td><td class='st s-done'><i aria-hidden='true'>✔</i>Done</td><td class='ow'>Claude</td><td class='dt'>2026-12-07</td><td class='dt'></td></tr>
+</tbody></table><div class='note' style='padding:6px 14px'>Detail: Roadmap.md, Radar_in_the_loop_specification.md, KKV_flight_specification.md</div></details>
+<h3>Path to the MVP</h3>
+<details class='phase'><summary><span class='t'>RMPv2 R0 to R1 g (look engine, fidelity, speed)</span><span class='n'>6 / 6</span><div class='meter' role='img' aria-label='6 of 6 done'><span style='width:100.0%'></span></div></summary>
 <table><thead><tr><th>Task</th><th>Content</th><th>State</th><th>Who</th><th>Date</th><th>Ref</th></tr></thead><tbody>
 <tr data-s='done'><td class='id'>R0</td><td>Framing of RMPv2, reference tag of RMP</td><td class='st s-done'><i aria-hidden='true'>✔</i>Done</td><td class='ow'>Both</td><td class='dt'>2026-12-07</td><td class='dt'></td></tr>
 <tr data-s='done'><td class='id'>R1 a-f</td><td>Look tables, online scheduler, Truth RCS fluctuation, outcome of a look, streaming engine</td><td class='st s-done'><i aria-hidden='true'>✔</i>Done</td><td class='ow'>Claude</td><td class='dt'>2026-12-07</td><td class='dt'></td></tr>
@@ -54,8 +118,8 @@ footer{color:var(--text-2);font-size:12px;margin-top:28px}
 <tr data-s='done'><td class='id'>C-1..C-4</td><td>Engine calibration phase: x1.5 explained, stagger per face and band, KKV check x1.000</td><td class='st s-done'><i aria-hidden='true'>✔</i>Done</td><td class='ow'>Claude</td><td class='dt'>2026-12-09</td><td class='dt'>d70afb9</td></tr>
 <tr data-s='done'><td class='id'>R1 g</td><td>numba fast scheduler and engine: KKV test played x113 (x100 met), headless x162</td><td class='st s-done'><i aria-hidden='true'>✔</i>Done</td><td class='ow'>Claude</td><td class='dt'>2026-12-09</td><td class='dt'>d70afb9</td></tr>
 <tr data-s='done'><td class='id'>g-5</td><td>Oracle compiled: deferred to the MVP (looked at again in R5-min if needed)<div class='note'>decision: not now</div></td><td class='st s-done'><i aria-hidden='true'>✔</i>Done</td><td class='ow'>User</td><td class='dt'>2026-12-09</td><td class='dt'></td></tr>
-</tbody></table><div class='note' style='padding:6px 14px'>Detail: RMPv2_specification.md</div></section>
-<section class='phase'><header><span class='t'>6.4-DI: tracks live in a domain of interest (threat score, dynamic allocation, exact slice)</span><span class='n'>16 / 25</span><div class='meter' role='img' aria-label='16 of 25 done'><span style='width:64.0%'></span></div></header>
+</tbody></table><div class='note' style='padding:6px 14px'>Detail: RMPv2_specification.md</div></details>
+<details class='phase' open><summary><span class='t'>6.4-DI: tracks live in a domain of interest (threat score, dynamic allocation, exact slice)</span><span class='n'>17 / 25</span><div class='meter' role='img' aria-label='17 of 25 done'><span style='width:68.0%'></span></div></summary>
 <table><thead><tr><th>Task</th><th>Content</th><th>State</th><th>Who</th><th>Date</th><th>Ref</th></tr></thead><tbody>
 <tr data-s='done'><td class='id'>DI-0</td><td>Close V6.53.8 (resume defect, tie of the margin reuse, N3, refreeze, reference cases)</td><td class='st s-done'><i aria-hidden='true'>✔</i>Done</td><td class='ow'>Claude</td><td class='dt'>2026-12-09</td><td class='dt'>86a3761</td></tr>
 <tr data-s='done'><td class='id'>DI-1</td><td>Inventory: where the model assumes a track lives in its volume (~15 modules)</td><td class='st s-done'><i aria-hidden='true'>✔</i>Done</td><td class='ow'>Claude</td><td class='dt'>2026-12-09</td><td class='dt'>86a3761</td></tr>
@@ -73,8 +137,8 @@ footer{color:var(--text-2);font-size:12px;margin-top:28px}
 <tr data-s='done'><td class='id'>DI-3f</td><td>Fate of the range brackets per volume, peak n_targets (kept), migration of the mission files, GUI preparation</td><td class='st s-done'><i aria-hidden='true'>✔</i>Done</td><td class='ow'>Both</td><td class='dt'>2026-12-09</td><td class='dt'></td></tr>
 <tr data-s='done'><td class='id'>DI-3g</td><td>Before R3 the real-time model has no tracks: the slice tested on track files written by the tests (test inputs only)</td><td class='st s-done'><i aria-hidden='true'>✔</i>Done</td><td class='ow'>Both</td><td class='dt'>2026-12-09</td><td class='dt'></td></tr>
 <tr data-s='done'><td class='id'>DI-3h</td><td>Model version, impact plan on the snapshots, test plan, cut of DI-4 into tasks</td><td class='st s-done'><i aria-hidden='true'>✔</i>Done</td><td class='ow'>Both</td><td class='dt'>2026-12-09</td><td class='dt'></td></tr>
-<tr data-s='doing' class=cur><td class='id'>DI-4a</td><td>core/threat.py: score, levels, hysteresis, overrides, tests</td><td class='st s-doing'><i aria-hidden='true'>◐</i>In progress</td><td class='ow'>Claude</td><td class='dt'></td><td class='dt'></td></tr>
-<tr data-s='todo'><td class='id'>DI-4b</td><td>Parameter sets of the levels in radar_system.toml; DI radius in the mission file and its default</td><td class='st s-todo'><i aria-hidden='true'>○</i>To do</td><td class='ow'>Claude</td><td class='dt'></td><td class='dt'></td></tr>
+<tr data-s='done'><td class='id'>DI-4a</td><td>core/threat.py: score, levels, hysteresis, overrides, tests<div class='note'>[threat] in radar_system.toml; tests/test_threat.py 6 passed</div></td><td class='st s-done'><i aria-hidden='true'>✔</i>Done</td><td class='ow'>Claude</td><td class='dt'>2026-12-09</td><td class='dt'></td></tr>
+<tr data-s='todo' class=cur><td class='id'>DI-4b</td><td>Parameter sets of the levels in radar_system.toml; DI radius in the mission file and its default</td><td class='st s-todo'><i aria-hidden='true'>○</i>To do</td><td class='ow'>Claude</td><td class='dt'></td><td class='dt'></td></tr>
 <tr data-s='todo'><td class='id'>DI-4c</td><td>Domain of interest and cut-offs</td><td class='st s-todo'><i aria-hidden='true'>○</i>To do</td><td class='ow'>Claude</td><td class='dt'></td><td class='dt'></td></tr>
 <tr data-s='todo'><td class='id'>DI-4d</td><td>Tracking budget per track from a track file (core/tracking.py rebuilt, scheduler, allocation, margin, Monte-Carlo)</td><td class='st s-todo'><i aria-hidden='true'>○</i>To do</td><td class='ow'>Claude</td><td class='dt'></td><td class='dt'></td></tr>
 <tr data-s='todo'><td class='id'>DI-4e</td><td>Exact slice entry point: track file in, complete verdict out</td><td class='st s-todo'><i aria-hidden='true'>○</i>To do</td><td class='ow'>Claude</td><td class='dt'></td><td class='dt'></td></tr>
@@ -82,14 +146,14 @@ footer{color:var(--text-2);font-size:12px;margin-top:28px}
 <tr data-s='todo'><td class='id'>DI-4g</td><td>Mission files migrated, GUI (preparation, results)</td><td class='st s-todo'><i aria-hidden='true'>○</i>To do</td><td class='ow'>Claude</td><td class='dt'></td><td class='dt'></td></tr>
 <tr data-s='todo'><td class='id'>DI-4h</td><td>N3, impact report, refreeze, reference cases (user&#x27;s OK)</td><td class='st s-todo'><i aria-hidden='true'>○</i>To do</td><td class='ow'>Both</td><td class='dt'></td><td class='dt'></td></tr>
 <tr data-s='todo'><td class='id'>DI-4i</td><td>Documentation: decision journal, design note, roadmap, user&#x27;s on-screen check</td><td class='st s-todo'><i aria-hidden='true'>○</i>To do</td><td class='ow'>Both</td><td class='dt'></td><td class='dt'></td></tr>
-</tbody></table><div class='note' style='padding:6px 14px'>Detail: Tracking_domain_specification.md</div></section>
-<section class='phase'><header><span class='t'>R1 h: close the look engine</span><span class='n'>0 / 3</span><div class='meter' role='img' aria-label='0 of 3 done'><span style='width:0.0%'></span></div></header>
+</tbody></table><div class='note' style='padding:6px 14px'>Detail: Tracking_domain_specification.md</div></details>
+<details class='phase' open><summary><span class='t'>R1 h: close the look engine</span><span class='n'>0 / 3</span><div class='meter' role='img' aria-label='0 of 3 done'><span style='width:0.0%'></span></div></summary>
 <table><thead><tr><th>Task</th><th>Content</th><th>State</th><th>Who</th><th>Date</th><th>Ref</th></tr></thead><tbody>
 <tr data-s='todo'><td class='id'>R1h-a</td><td>Tests of R1 (user&#x27;s OK)</td><td class='st s-todo'><i aria-hidden='true'>○</i>To do</td><td class='ow'>Both</td><td class='dt'></td><td class='dt'></td></tr>
 <tr data-s='todo'><td class='id'>R1h-b</td><td>Values in radar_system.toml (C1 0.5 dB, C7 seed, D3 0.05 s)</td><td class='st s-todo'><i aria-hidden='true'>○</i>To do</td><td class='ow'>Claude</td><td class='dt'></td><td class='dt'></td></tr>
 <tr data-s='todo'><td class='id'>R1h-c</td><td>Working notes, decision journal</td><td class='st s-todo'><i aria-hidden='true'>○</i>To do</td><td class='ow'>Claude</td><td class='dt'></td><td class='dt'></td></tr>
-</tbody></table><div class='note' style='padding:6px 14px'>Detail: RMPv2_specification.md</div></section>
-<section class='phase'><header><span class='t'>R5-min: the MVP, a minimal playable RMPv2 on KKV test</span><span class='n'>0 / 7</span><div class='meter' role='img' aria-label='0 of 7 done'><span style='width:0.0%'></span></div></header>
+</tbody></table><div class='note' style='padding:6px 14px'>Detail: RMPv2_specification.md</div></details>
+<details class='phase' open><summary><span class='t'>R5-min: the MVP, a minimal playable RMPv2 on KKV test</span><span class='n'>0 / 7</span><div class='meter' role='img' aria-label='0 of 7 done'><span style='width:0.0%'></span></div></summary>
 <table><thead><tr><th>Task</th><th>Content</th><th>State</th><th>Who</th><th>Date</th><th>Ref</th></tr></thead><tbody>
 <tr data-s='todo'><td class='id'>R5m-a</td><td>Framing with the user (every variable): clock, views, what is shown of the detections</td><td class='st s-todo'><i aria-hidden='true'>○</i>To do</td><td class='ow'>Both</td><td class='dt'></td><td class='dt'></td></tr>
 <tr data-s='todo'><td class='id'>R5m-b</td><td>Clock x1 to x100, slow-down shown when the pace is not held</td><td class='st s-todo'><i aria-hidden='true'>○</i>To do</td><td class='ow'>Claude</td><td class='dt'></td><td class='dt'></td></tr>
@@ -98,11 +162,24 @@ footer{color:var(--text-2);font-size:12px;margin-top:28px}
 <tr data-s='todo'><td class='id'>R5m-e</td><td>Speed measured in the window (x100 held?); g-5 decided again if not</td><td class='st s-todo'><i aria-hidden='true'>○</i>To do</td><td class='ow'>Both</td><td class='dt'></td><td class='dt'></td></tr>
 <tr data-s='todo'><td class='id'>R5m-f</td><td>Tests (user&#x27;s OK)</td><td class='st s-todo'><i aria-hidden='true'>○</i>To do</td><td class='ow'>Both</td><td class='dt'></td><td class='dt'></td></tr>
 <tr data-s='todo'><td class='id'>R5m-g</td><td>On-screen check by the user: MVP reached</td><td class='st s-todo'><i aria-hidden='true'>○</i>To do</td><td class='ow'>User</td><td class='dt'></td><td class='dt'></td></tr>
-</tbody></table><div class='note' style='padding:6px 14px'>Detail: RMPv2_specification.md</div></section>
-<footer>Generated 2026-12-09 21:30 from Documentation/MVP_progress.toml (source updated 2026-12-09, commit b272942) by tools/gen_progress.py.</footer>
+</tbody></table><div class='note' style='padding:6px 14px'>Detail: RMPv2_specification.md</div></details>
+<h3>After the MVP</h3>
+<details class='phase' open><summary><span class='t'>After the MVP</span><span class='n'>0 / 8</span><div class='meter' role='img' aria-label='0 of 8 done'><span style='width:0.0%'></span></div></summary>
+<table><thead><tr><th>Task</th><th>Content</th><th>State</th><th>Who</th><th>Date</th><th>Ref</th></tr></thead><tbody>
+<tr data-s='todo'><td class='id'>refine</td><td>Threat model and DI values measured on complete scenarios and refined (every value [D])</td><td class='st s-todo'><i aria-hidden='true'>○</i>To do</td><td class='ow'>Both</td><td class='dt'></td><td class='dt'></td></tr>
+<tr data-s='todo'><td class='id'>R2</td><td>Online resource manager: priorities, shedding, just need, the plan chosen by instant, replanning triggers</td><td class='st s-todo'><i aria-hidden='true'>○</i>To do</td><td class='ow'>Both</td><td class='dt'></td><td class='dt'></td></tr>
+<tr data-s='todo'><td class='id'>R3</td><td>Confirmation, tracking in the DI, characterisation, then the CMS; tracking fidelity against the plan</td><td class='st s-todo'><i aria-hidden='true'>○</i>To do</td><td class='ow'>Both</td><td class='dt'></td><td class='dt'></td></tr>
+<tr data-s='todo'><td class='id'>R4</td><td>Preparation stage: plans and tables along the scenario, the preparation pack<div class='note'>BrokenProcessPool of the tracking budget (second machine) to diagnose</div></td><td class='st s-todo'><i aria-hidden='true'>○</i>To do</td><td class='ow'>Both</td><td class='dt'></td><td class='dt'></td></tr>
+<tr data-s='todo'><td class='id'>R5</td><td>RMPv2 playable: clock x1 to x100, Truth / CMS views, live resources</td><td class='st s-todo'><i aria-hidden='true'>○</i>To do</td><td class='ow'>Both</td><td class='dt'></td><td class='dt'></td></tr>
+<tr data-s='todo'><td class='id'>R6</td><td>Session log, validation against exact slices asked during the play (+/-10 %)</td><td class='st s-todo'><i aria-hidden='true'>○</i>To do</td><td class='ow'>Both</td><td class='dt'></td><td class='dt'></td></tr>
+<tr data-s='todo'><td class='id'>6.5+</td><td>Following steps of phase 6</td><td class='st s-todo'><i aria-hidden='true'>○</i>To do</td><td class='ow'>Both</td><td class='dt'></td><td class='dt'></td></tr>
+<tr data-s='todo'><td class='id'>7.1</td><td>Operator manual (very end of development)</td><td class='st s-todo'><i aria-hidden='true'>○</i>To do</td><td class='ow'>Both</td><td class='dt'></td><td class='dt'></td></tr>
+</tbody></table><div class='note' style='padding:6px 14px'>Detail: Roadmap.md, RMPv2_specification.md</div></details>
+<footer>Generated 2026-12-09 21:35 from Documentation/MVP_progress.toml (source updated 2026-12-09, commit 2decc2d) by tools/gen_progress.py.</footer>
 </main><script>
 const bs=document.querySelectorAll('.filters button');
 bs.forEach(b=>b.addEventListener('click',()=>{bs.forEach(x=>x.setAttribute('aria-pressed',x===b));
-const f=b.dataset.f;document.querySelectorAll('tr[data-s]').forEach(r=>{r.hidden=!(f==='all'||r.dataset.s===f||
+const f=b.dataset.f;if(f!=='all')document.querySelectorAll('details.phase').forEach(d=>d.open=true);
+document.querySelectorAll('tr[data-s]').forEach(r=>{r.hidden=!(f==='all'||r.dataset.s===f||
 (f==='open'&&r.dataset.s!=='done'))});}));
 </script></body></html>
