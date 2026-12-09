@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-PREP_TAB -- mission-preparation tab: watch-sector form (incl. confirmation mode and active-tracking range brackets) +
+PREP_TAB -- mission-preparation tab: watch-sector form (incl. confirmation mode and the peak of tracks, n_targets_peak / peak_level, 6.4-DI) +
 real-time 3D view + fast cost estimate (per-face gauges) +
 alerts (incl. redundant watch volumes, core/redundancy.py) + mission-prep validation. "Calculate" hands a frozen
 copy of the mission to the main window, which runs the optimiser and opens the results tab; the mission stays
@@ -38,6 +38,7 @@ from core import optimizer as mo
 from core import radar_model as rm
 from core import redundancy as red
 from core import repoint
+from core import threat as th
 from core import tracking as trk
 from core import trackmodel as tm
 from gui import controls as uc
@@ -50,28 +51,17 @@ from gui.widgets import DecimalSpinBox
 DEBOUNCE_MS = 200
 REDUNDANCY_DEBOUNCE_MS = 600    # the redundancy check plans sectors with the optimiser: wait for typing to settle
 ALERT_COLOR = "#c0392b"
-# AT range-bracket table: (mission field, column header, tooltip)
-AT_COLUMNS = (
-    ("r_min_km", "Rmin\n(km)", "Near limit of the range bracket (km)"),
-    ("r_max_km", "Rmax\n(km)", "Far limit of the range bracket (km); tracks are costed at this range"),
-    ("n_targets", "Targets", "Number of targets in active tracking in this bracket"),
-    ("rr_s", "RR\n(s)", "Track update period (s)"),
-    ("angle_zone_deg", "Zone\n(deg)", "Opening of the angular uncertainty zone = full width at +/-2 sigma "
-                                       "(sigma = zone / 4), per axis"),
-    ("range_acc_m", "sR\n(m)", "Range accuracy, 1 sigma (m)"),
-    ("vr_acc_mps", "sV\n(m/s)", "Radial-velocity accuracy, 1 sigma (m/s)"),
-    ("pd_update", "Pd\nupd", "Pd of a track update (step 5.1; default tracking.pd_update)"),
-    ("p_discrimination", "P\ndiscr", "Probability of telling the target from the class it must be told from "
-                                      "(step 5.1; default tracking.p_discrimination)"),
-    ("rr_min_s", "RR\nmin (s)", "Shortest update period when the margin speeds up the tracks (Reallocation "
-                                "PRIO_TRACK, step 5.2 P7); 0 = the default floor tool.global_opt.rr_min_track_s"),
-)
-AT_DEFAULTS = {**md.BRACKET_DEFAULTS, "pd_update": tm.PD_UPDATE, "p_discrimination": tm.P_DISCRIMINATION,
-               "rr_min_s": 0.0}
+def _level_text(lp) -> str:
+    """The parameters of a threat level, for the GUI (6.4-DI)."""
+    return (f"update every {lp.period_s:.3g} s, zone {lp.angle_zone_deg:.3g} deg, sR {lp.range_acc_m:.3g} m, "
+            f"sV {lp.vr_acc_mps:.3g} m/s, Pd {lp.pd_update:.3g}")
+
+
 # step 5.1: mission settings (stored in the mission only when they differ from the parameter file)
 MISSION_DEFAULTS = {"confirm_p_min": trk.CONFIRM_P_MIN, "ship_rate_max_dps": repoint.RATE_MAX_DPS,
                     "ship_accel_max_dps2": repoint.ACCEL_MAX_DPS2,
-                    "load_ceiling": margin.CEILING_DEFAULT}             # step 5.2 (P7)
+                    "load_ceiling": margin.CEILING_DEFAULT,             # step 5.2 (P7)
+                    "di_radius_km": th.di_radius_km(None)}              # 6.4-DI (DI-3a): a mission option
 CONFIRM_TIPS = {
     "auto": "Chosen per sector by the calculation: lowest load of the most loaded face, P confirm >= 0.98",
     "KU1+7": "One Ku look on the S estimate, then a 7-beam Ku cluster if it fails",
@@ -355,6 +345,10 @@ class PrepTab(QWidget):
         self.sb_ceiling.setDecimals(2)
         self.sb_ceiling.setToolTip("Load ceiling: utilisation of the binding resource never exceeded by the "
                                    "reallocation; above it a safety reserve (alert when a face uses it)")
+        self.sb_di = self._spin(1.0, 1.0e7, 100.0, MISSION_DEFAULTS["di_radius_km"])      # 6.4-DI (DI-3a)
+        self.sb_di.setDecimals(0)
+        self.sb_di.setToolTip("Radius of the domain of interest, a sphere on the ship: a track leaving it is dropped "
+                              "(default [tool.mission_defaults] di_radius_km)")
         self.chk_bt = QCheckBox("Ku burn-through allowed (P3')")
         self.chk_bt.setToolTip("Forbidden by default: the Ku look in a self-protection jammer's axis is only reported. "
                                "Allowed: budgeted (one look per revisit) and scheduled after the track updates")
@@ -363,6 +357,7 @@ class PrepTab(QWidget):
         form.addRow("Ship acceleration max (deg/s2)", self.sb_accel)
         form.addRow("Reallocation", self.cb_realloc)
         form.addRow("Load ceiling", self.sb_ceiling)
+        form.addRow("Domain of interest (km)", self.sb_di)
         form.addRow("Power cap / face (MW)", self.sb_elec)   # (built with the scan zone, its handler kept; user, 12 Nov)
         form.addRow("", self.chk_bt)
         self.chk_sat = QCheckBox("Compute saturation limit")          # (user, 6 December 2026: off by default)
@@ -371,7 +366,7 @@ class PrepTab(QWidget):
                                 "default: the exact calculation will probably be very long the first time the "
                                 "mission is computed")
         form.addRow("", self.chk_sat)
-        for sb in (self.sb_p_min, self.sb_rate, self.sb_accel, self.sb_ceiling):
+        for sb in (self.sb_p_min, self.sb_rate, self.sb_accel, self.sb_ceiling, self.sb_di):
             sb.valueChanged.connect(self._on_mission_settings_changed)
         self.cb_realloc.currentTextChanged.connect(self._on_mission_settings_changed)
         self.chk_bt.toggled.connect(self._on_mission_settings_changed)
@@ -390,23 +385,25 @@ class PrepTab(QWidget):
     def _load_mission_settings(self) -> None:
         g = self.mission["global"]
         for sb in (self.sb_p_min, self.sb_rate, self.sb_accel, self.sb_ceiling, self.cb_realloc, self.chk_bt,
-                   self.chk_sat):
+                   self.chk_sat, self.sb_di):
             sb.blockSignals(True)
         self.sb_p_min.setValue(g.get("confirm_p_min", MISSION_DEFAULTS["confirm_p_min"]))
         self.sb_rate.setValue(g.get("ship_rate_max_dps", MISSION_DEFAULTS["ship_rate_max_dps"]))
         self.sb_accel.setValue(g.get("ship_accel_max_dps2", MISSION_DEFAULTS["ship_accel_max_dps2"]))
         self.sb_ceiling.setValue(g.get("load_ceiling", MISSION_DEFAULTS["load_ceiling"]))
+        self.sb_di.setValue(g.get("di_radius_km", MISSION_DEFAULTS["di_radius_km"]))
         self.cb_realloc.setCurrentText(g.get("realloc_mode", margin.MODE_DEFAULT))
         self.chk_bt.setChecked(bool(g.get("burn_through_allowed", False)))
         self.chk_sat.setChecked(bool(g.get("compute_saturation", False)))
         for sb in (self.sb_p_min, self.sb_rate, self.sb_accel, self.sb_ceiling, self.cb_realloc, self.chk_bt,
-                   self.chk_sat):
+                   self.chk_sat, self.sb_di):
             sb.blockSignals(False)
 
     def _on_mission_settings_changed(self, *_args) -> None:
         g = self.mission["global"]
         for key, sb in (("confirm_p_min", self.sb_p_min), ("ship_rate_max_dps", self.sb_rate),
-                        ("ship_accel_max_dps2", self.sb_accel), ("load_ceiling", self.sb_ceiling)):
+                        ("ship_accel_max_dps2", self.sb_accel), ("load_ceiling", self.sb_ceiling),
+                        ("di_radius_km", self.sb_di)):
             if abs(sb.value() - MISSION_DEFAULTS[key]) > 1e-12:
                 g[key] = sb.value()
             else:
@@ -1097,30 +1094,30 @@ class PrepTab(QWidget):
         form.addRow("New targets / RR", self.sb_new_targets)
         v.addLayout(form)
 
-        self.table_at = QTableWidget(0, len(AT_COLUMNS))
-        self.table_at.setHorizontalHeaderLabels([c[1] for c in AT_COLUMNS])
-        for c, (_f, _h, tip) in enumerate(AT_COLUMNS):
-            self.table_at.horizontalHeaderItem(c).setToolTip(tip)
-        self.table_at.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
-        self.table_at.verticalHeader().setVisible(False)
-        self.table_at.setSelectionBehavior(QAbstractItemView.SelectRows)
-        self.table_at.setSelectionMode(QAbstractItemView.SingleSelection)
-        self.table_at.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)   # (as tall as its rows: no scrolling)
-        self.table_at.itemChanged.connect(self._on_at_item_changed)
-        v.addWidget(self.table_at)
-        row = QHBoxLayout()
-        self.btn_at_add = QPushButton("+ Range bracket")
-        self.btn_at_del = QPushButton("Remove bracket")
-        self.btn_at_add.clicked.connect(self._add_bracket)
-        self.btn_at_del.clicked.connect(self._remove_bracket)
-        row.addWidget(self.btn_at_add)
-        row.addWidget(self.btn_at_del)
-        v.addLayout(row)
-        note = QLabel("Zone = full width of the angular uncertainty zone at +/-2 sigma; sR and sV are 1 sigma. "
-                      "Brackets stay within the required range (targets are tracked once detected).")
-        note.setWordWrap(True)
-        note.setStyleSheet("color: gray; font-size: 11px;")
-        v.addWidget(note)
+        # 6.4-DI (DI-3f, user 9 December 2026): the AT range brackets replaced by the peak of tracks of the volume
+        # (n_targets_peak tracks at peak_level, the sizing check of the preparation); the tracks live in the whole
+        # domain of interest at the parameters of their threat level
+        form2 = QFormLayout()
+        self.sb_peak = self._spin(0, 10000, 1, 0)
+        self.sb_peak.setDecimals(0)
+        self.sb_peak.setToolTip("Tracks of the volume at its peak (sizing check of the preparation, no track "
+                                "present); 0 = the volume forms no track to size")
+        self.sb_peak.valueChanged.connect(self._on_peak_changed)
+        self.cb_peak_level = QComboBox()
+        for k in range(th.n_levels()):
+            lp = th.level_params(k)
+            self.cb_peak_level.addItem(f"L{k}")
+            self.cb_peak_level.setItemData(k, _level_text(lp), Qt.ToolTipRole)
+        self.cb_peak_level.setToolTip("Threat level of the peak tracks: their update period and accuracies "
+                                      "(radar_system.toml [threat.level_L0] / [threat.level_L9], interpolated)")
+        self.cb_peak_level.currentIndexChanged.connect(self._on_peak_changed)
+        form2.addRow("Tracks at the peak", self.sb_peak)
+        form2.addRow("Peak level", self.cb_peak_level)
+        v.addLayout(form2)
+        self.lbl_peak = QLabel("")
+        self.lbl_peak.setWordWrap(True)
+        self.lbl_peak.setStyleSheet("color: gray; font-size: 11px;")
+        v.addWidget(self.lbl_peak)
         return self.grp_at
 
     def _build_alerts_group(self) -> QGroupBox:
@@ -1400,73 +1397,43 @@ class PrepTab(QWidget):
                     f"the limb; {r['_popup_dwell_s']:.0f} s in the band at most (at the mission instant)")
         self.lbl_popup.setText(txt)
 
-    # ------------------------------------------------------------------ AT range brackets
+    # ------------------------------------------------------------------ peak of tracks (6.4-DI)
     def _fill_at_table(self, sec: Optional[dict]) -> None:
-        brackets = sec.get("tracking", []) if sec else []
-        self.table_at.blockSignals(True)
-        self.table_at.setRowCount(len(brackets))
-        for r, b in enumerate(brackets):
-            for c, (f, _h, _t) in enumerate(AT_COLUMNS):
-                item = QTableWidgetItem(f"{b.get(f, AT_DEFAULTS[f]):g}")
-                item.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
-                self.table_at.setItem(r, c, item)
-        self.table_at.blockSignals(False)
-        self.btn_at_del.setEnabled(bool(brackets))
-        self._fit_at_table()
+        """The volume's peak of tracks in its fields (a former volume with brackets was converted at loading)."""
+        for w in (self.sb_peak, self.cb_peak_level):
+            w.blockSignals(True)
+        self.sb_peak.setValue(float((sec or {}).get("n_targets_peak") or 0.0))
+        self.cb_peak_level.setCurrentIndex(md.peak_level_of(sec or {}))
+        for w in (self.sb_peak, self.cb_peak_level):
+            w.blockSignals(False)
+        self._peak_note(sec)
 
-    def _fit_at_table(self) -> None:
-        """The tracking table exactly as tall as its header and rows (user, 29 November 2026: no scrolling in the
-        volume's window, which grows with it)."""
-        t = self.table_at
-        h = t.horizontalHeader().height() + 2 * t.frameWidth()
-        h += sum(t.rowHeight(r) for r in range(t.rowCount()))
-        if t.horizontalScrollBar().isVisible():
-            h += t.horizontalScrollBar().height()
-        t.setFixedHeight(h)
-        if getattr(self, "sector_dialog", None) is not None:
-            QTimer.singleShot(0, self.sector_dialog.fit_height)
+    def _peak_note(self, sec: Optional[dict]) -> None:
+        if not sec:
+            self.lbl_peak.setText("")
+            return
+        lp = th.level_params(md.peak_level_of(sec))
+        extra = []
+        if sec.get("p_discrimination") is not None:
+            extra.append(f"P discrimination {sec['p_discrimination']:g}")
+        if sec.get("track_rr_min_s") is not None:
+            extra.append(f"update period min {sec['track_rr_min_s']:g} s")
+        self.lbl_peak.setText(f"L{lp.level}: {_level_text(lp)}" + (f"; {', '.join(extra)} (mission file)"
+                                                                     if extra else "")
+                              + ". The tracks live in the whole domain of interest (mission setting).")
 
-    def _on_at_item_changed(self, item: QTableWidgetItem) -> None:
+    def _on_peak_changed(self, *_args) -> None:
         if self._updating_form or self._cur_index < 0:
             return
         sec = self.mission["sectors"][self._cur_index]
-        b = sec["tracking"][item.row()]
-        field = AT_COLUMNS[item.column()][0]
-        try:
-            b[field] = float(item.text().replace(",", "."))
-        except ValueError:
-            pass   # not a number: the cell goes back to the stored value
-        if field in ("pd_update", "p_discrimination", "rr_min_s") and b.get(field) == AT_DEFAULTS[field]:
-            b.pop(field)          # step 5.1: an optional bracket setting at the file's value is not stored
-        elif field == "rr_min_s" and b.get(field, 0.0) < 0:
-            b.pop(field)
-        self.table_at.blockSignals(True)
-        item.setText(f"{b.get(field, AT_DEFAULTS[field]):g}")
-        self.table_at.blockSignals(False)
-        self._schedule_refresh()
-
-    def _add_bracket(self) -> None:
-        if self._cur_index < 0:
-            return
-        sec = self.mission["sectors"][self._cur_index]
-        new = md.new_bracket(sec)
-        brackets = sec.setdefault("tracking", [])
-        brackets.append(new)
-        brackets.sort(key=lambda b: b["r_min_km"])
-        self._fill_at_table(sec)
-        self.table_at.selectRow(next(i for i, b in enumerate(brackets) if b is new))
-        self._schedule_refresh()
-
-    def _remove_bracket(self) -> None:
-        if self._cur_index < 0:
-            return
-        sec = self.mission["sectors"][self._cur_index]
-        brackets = sec.get("tracking", [])
-        row = self.table_at.currentRow()
-        if not brackets:
-            return
-        brackets.pop(row if 0 <= row < len(brackets) else len(brackets) - 1)
-        self._fill_at_table(sec)
+        sec["n_targets_peak"] = float(self.sb_peak.value())
+        lv = self.cb_peak_level.currentIndex()
+        if lv == int(th.P.get("threat.peak_level")):
+            sec.pop("peak_level", None)                   # (at the parameter file's value: not stored)
+        else:
+            sec["peak_level"] = lv
+        md.normalise_tracking({"sectors": [sec]}, migrate=False)     # its derived peak bracket
+        self._peak_note(sec)
         self._schedule_refresh()
 
     def _on_id_changed(self, text: str) -> None:

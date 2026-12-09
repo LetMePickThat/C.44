@@ -3112,3 +3112,17 @@ environment). A search volume says where tracks FORM, not where they live. Decis
    cannot hold for the sizing class (a KKV at L2 measured infeasible) is served at the first higher level that
    holds them (`level_served`) [D]. Not done for the MVP: the recalibration of the fast estimate on the slice per
    face (DI-3e). tests/test_trackfile.py 14 passed.
+23. **Infeasible level** (user, 9 December 2026, option 1): a level whose period and accuracies the filter cannot
+   hold for the sizing class (a KKV, 10 g, at L2: 3.8 km of unknown manoeuvre in 8.8 s against a zone sigma of
+   2.1 km at 800 km) is served at the first higher level that holds it (`level_served`), for the MVP; the longest
+   tenable period at the level's accuracies (option 2) or a floor level per class (option 3) to see at the
+   refinement, with a faster steady_pd.
+24. **DI-4g coded** (9 December 2026): the Volume window's AT range-bracket table replaced by two fields,
+   'Tracks at the peak' (n_targets_peak) and 'Peak level' (L0-L9, the level's parameters in its tooltip and below,
+   peak_level stored only when it differs from the parameter file), the derived bracket refreshed at each change;
+   the mission settings gain 'Domain of interest (km)' (global.di_radius_km, stored only when it differs from the
+   default). The former missions are converted at loading; the files on disk (test missions, user scenarios) are
+   not rewritten [D]: they take the new format when saved. p_discrimination / track_rr_min_s stay file keys
+   (shown under the fields when set). The results tab reads the derived bracket as before. Checked offscreen on
+   mission_synthetic_mix (KV: 5 + 3 tracks -> 8 at L6; L9 -> period 0.5 s; saved without the derived bracket,
+   reloaded valid).
