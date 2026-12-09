@@ -3011,3 +3011,14 @@ environment). A search volume says where tracks FORM, not where they live. Decis
    positions, velocities, scores), Truth only on the oracle side; Q2 a complete verdict at that instant (the search
    planned again under the tracks' load, the revisits actually held); Q3 the operator's peak `n_targets` per volume
    kept for now (sizing check of the preparation).
+8. **Threat score, structure (DI-2c)** (user, same evening): inputs = the user's list (supposed characterisation,
+   relative velocity, passing distance, operator / CMS classification) plus all the additions (time to the closest
+   approach, uncertainty of the passing distance, manoeuvre, separation, jamming emitted, confidence of the
+   characterisation, designation and kill assessment, hostile origin); score S = weighted geometric mean of
+   capability C, intent I and opportunity O with floors, overrides (designated S = 1, kill assessment, friendly cap);
+   **10 threat levels** with a hysteresis, each its track parameter set; cut-off cost > kappa x S (plus S < s_drop
+   for t_drop, protected levels). Detail: Tracking_domain_specification.md section 3 bis.
+9. **Threat score, values group 1 (DI-2d)** (user, same evening, as proposed): w_c debris 0.10, decoy 0.10,
+   generic 0.30, ST 0.30, ship 0.50, KKV 1.00; lam 0.5, p_min 0.20; w_id friendly 0.05, neutral 0.05, pending 0.40,
+   unknown 0.50, suspect 0.75, hostile 1.00; the 10 levels: L0 and L9 set by hand, the others interpolated
+   (geometric for periods and accuracies), each editable.
