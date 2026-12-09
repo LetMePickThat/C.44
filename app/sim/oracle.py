@@ -173,8 +173,18 @@ class Oracle:
                          np.stack([2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)], -1)], 1)
 
     def _candidates(self, looks: Sequence[Look]) -> np.ndarray:
+        return self.candidates(np.array([lk.t_s for lk in looks], float),
+                               np.array([lk.dir_ship for lk in looks], float),
+                               np.array([lk.hpbw_deg for lk in looks], float))
+
+    def candidates(self, ts: np.ndarray, d_c: np.ndarray, hpbw_deg: np.ndarray) -> np.ndarray:
+        """The pre-filter of look_many on arrays (RMPv2 R1 g, the fast engine: no Look object): per look (instant,
+        commanded direction in the ship frame, beam width), True when a body may give an echo (look() decides)."""
         tr = self.truth
-        ts = np.array([lk.t_s for lk in looks], float)
+        ts = np.asarray(ts, float)
+        n = len(ts)
+        if n == 0 or len(self.rows) == 0:
+            return np.zeros(n, bool)
         tl = tr.t_s
         rows = np.asarray(self.rows)
         if len(tl) > 1:
@@ -192,9 +202,8 @@ class Oracle:
         rng = np.linalg.norm(los, axis=2)
         with np.errstate(invalid="ignore", divide="ignore"):
             d_ship = np.einsum("loi,lij->loj", los / rng[..., None], m)                 # ship frame
-            d_c = np.array([lk.dir_ship for lk in looks], float)
-            cosang = np.einsum("loj,lj->lo", d_ship, d_c)
-        cone = np.radians(np.array([CONE_HPBW * lk.hpbw_deg for lk in looks]) * PREFILTER_MARGIN + PREFILTER_ABS_DEG)
+            cosang = np.einsum("loj,lj->lo", d_ship, np.asarray(d_c, float))
+        cone = np.radians(CONE_HPBW * np.asarray(hpbw_deg, float) * PREFILTER_MARGIN + PREFILTER_ABS_DEG)
         with np.errstate(invalid="ignore", divide="ignore"):
             cone = cone[:, None] + np.arctan(PREFILTER_POS_KM / rng)                   # a close fast body
         ok = ex & np.isfinite(rng) & (rng > 0.0) & (cosang >= np.cos(np.minimum(cone, math.pi)))

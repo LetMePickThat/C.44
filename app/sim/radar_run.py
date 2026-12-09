@@ -96,7 +96,8 @@ def prepare(path: str, progress_cb: Optional[Callable[[str, float], None]] = Non
                 "plan_version": lp.PLAN_VERSION, "model_version": meta.get("model_version"), "seed": seed,
                 "params_hash": meta.get("params_hash")}
     inputs = RadarInputs(plan=plan, nav=lambda t: navigation.message(float(t)), oracle=lambda lk: oracle.look(lk),
-                         meta=run_meta, oracle_many=lambda lks: oracle.look_many(lks))
+                         meta=run_meta, oracle_many=lambda lks: oracle.look_many(lks),
+                         oracle_candidates=oracle.candidates)
     return Setup(path, inputs, oracle, duration, mission, plan_cache, seed)
 
 
@@ -121,16 +122,18 @@ def read_scoring(path: str) -> List[Tuple[int, int, str]]:
 
 def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
         stage_cb: Optional[Callable[[str], None]] = None, seed: Optional[int] = None,
-        t_end_s: Optional[float] = None) -> Tuple[str, str]:
+        t_end_s: Optional[float] = None, python: bool = False) -> Tuple[str, str]:
     """A run of the radar in the loop on the work file at path, headless at full speed (RMPv2 R1 f, mode A1): the
     engine (loop/engine.py) advanced to the end of the scenario (or t_end_s), (radar journal, scoring file) written
     next to it. The progress (step n, elapsed, scenario time, looks, detections) goes to stage_cb and to
-    <work file>.radar_progress.txt."""
+    <work file>.radar_progress.txt. The fast engine (loop/fastengine.py, RMPv2 R1 g); python: the Python engine
+    (loop/engine.py, the reference: its false alarms drawn otherwise, the same laws)."""
     from loop.engine import Engine, tables_cache_path
+    from loop.fastengine import FastEngine
     setup = prepare(path, progress_cb, stage_cb, seed)
     if stage_cb:
         stage_cb("look tables and online scheduler")
-    eng = Engine(setup.inputs, setup.mission or {"global": {}, "sectors": []}, seed=setup.seed,
+    eng = (Engine if python else FastEngine)(setup.inputs, setup.mission or {"global": {}, "sectors": []}, seed=setup.seed,
                  tables_path=tables_cache_path(setup.plan_cache))
     t_end = setup.duration_s if t_end_s is None else min(float(t_end_s), setup.duration_s)
     prog = f"{os.path.splitext(setup.path)[0]}.radar_progress.txt"
@@ -139,7 +142,7 @@ def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
 
     def tick(t: float, st) -> None:
         counts["n"] += 1
-        counts["looks"] += len(st.looks)
+        counts["looks"] += st.n_looks if hasattr(st, "n_looks") else len(st.looks)
         counts["det"] += len(st.detections)
         line = (f"step {counts['n']} | elapsed {time.time() - t0:.1f} s | scenario {t:.1f} / {t_end:.1f} s | "
                 f"looks {counts['looks']} | detections {counts['det']}")
@@ -148,7 +151,7 @@ def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
         if stage_cb and (counts["n"] % 10 == 0 or t >= t_end - 1e-9):
             stage_cb(line)
     total = eng.run_to(t_end, 1.0, tick)
-    meta = dict(setup.inputs.meta, t_end_s=t_end, run_s=time.time() - t0)
+    meta = dict(setup.inputs.meta, t_end_s=t_end, run_s=time.time() - t0, engine="python" if python else "fast")
     rp, sp = lj.radar_path(setup.path), scoring_path(setup.path)
     lj.write(rp, meta, total.looks, total.echoes, total.detections)
     write_scoring(sp, meta, setup.oracle.scoring)
@@ -161,12 +164,13 @@ def main(argv: List[str]) -> int:
     ap.add_argument("work_file")
     ap.add_argument("--seed", type=int, default=None, help="session seed (default [tool.loop] seed)")
     ap.add_argument("--t-end", type=float, default=None, help="stop at this scenario time (s)")
+    ap.add_argument("--python", action="store_true", help="the Python engine (the reference) instead of the fast one")
     a = ap.parse_args(argv)
     try:
         t0 = time.time()
         rp, sp = run(a.work_file, lambda s, f: print(f"[radar run] {s} {100 * f:.0f} %", flush=True),
                      lambda text: print(f"[radar run] {time.time() - t0:7.0f} s  {text}", flush=True),
-                     seed=a.seed, t_end_s=a.t_end)
+                     seed=a.seed, t_end_s=a.t_end, python=a.python)
     except (RadarRunError, lp.PlanError) as exc:
         print(f"[radar run] refused: {exc}")
         return 1
