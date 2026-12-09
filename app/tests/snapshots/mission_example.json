@@ -155,7 +155,7 @@
       "bandwidth_TB_per_s": 200.0,
       "buffers_peak_TB": 0.0009730556293069132,
       "capacity_TB": 4.0,
-      "flight_tables_TB": 4.992e-09,
+      "flight_tables_TB": 4.864e-09,
       "traffic_TB_per_s": 6.338670668043584
      },
      "non_tx_kW_actual": 66.88393570979513,
@@ -223,7 +223,7 @@
       "bandwidth_TB_per_s": 200.0,
       "buffers_peak_TB": 0.0014845834439603698,
       "capacity_TB": 4.0,
-      "flight_tables_TB": 3.968e-09,
+      "flight_tables_TB": 3.84e-09,
       "traffic_TB_per_s": 10.720921374157246
      },
      "non_tx_kW_actual": 66.88598037881597,
@@ -291,7 +291,7 @@
       "bandwidth_TB_per_s": 200.0,
       "buffers_peak_TB": 0.0004915278146534566,
       "capacity_TB": 4.0,
-      "flight_tables_TB": 3.008e-09,
+      "flight_tables_TB": 2.88e-09,
       "traffic_TB_per_s": 2.538885838779099
      },
      "non_tx_kW_actual": 66.88147300185727,
@@ -359,7 +359,7 @@
       "bandwidth_TB_per_s": 200.0,
       "buffers_peak_TB": 0.0004915278146534566,
       "capacity_TB": 4.0,
-      "flight_tables_TB": 3.008e-09,
+      "flight_tables_TB": 2.88e-09,
       "traffic_TB_per_s": 2.538885838779099
      },
      "non_tx_kW_actual": 66.88147300185727,
@@ -377,7 +377,7 @@
    "reselect_ops": {
     "S01": 310000.0,
     "S02": 150000.0,
-    "S03": 470000.0
+    "S03": 450000.0
    },
    "sectors": {
     "S01": {
@@ -390,7 +390,7 @@
     },
     "S03": {
      "processing_s": 1.1892474008362534e-06,
-     "reselect_ops": 470000.0
+     "reselect_ops": 450000.0
     }
    }
   },
@@ -523,7 +523,7 @@
       "compute": 3.5294122369986734e-05,
       "energy": 0.04272846657815118,
       "heat": 0.006905154110762629,
-      "memory": 0.0002432651553267283,
+      "memory": 0.0002432651233267283,
       "memory bandwidth": 0.03169335334021792
      },
      "resources_real": {
@@ -534,7 +534,7 @@
       "compute": 0.0008570799697146962,
       "energy": 0.24620575867439692,
       "heat": 0.011919547984667331,
-      "memory": 0.0039751057188910175,
+      "memory": 0.003975105686891018,
       "memory bandwidth": 0.7999996945345577
      }
     },
@@ -551,7 +551,7 @@
       "compute": 4.2630411306801535e-05,
       "energy": 0.04639764973114798,
       "heat": 0.007019187825501681,
-      "memory": 0.00037114685299009245,
+      "memory": 0.00037114682099009247,
       "memory bandwidth": 0.053604606870786234
      },
      "resources_real": {
@@ -562,7 +562,7 @@
       "compute": 0.0004978378212061833,
       "energy": 0.2287801653544106,
       "heat": 0.011505878980035206,
-      "memory": 0.0028991678799207394,
+      "memory": 0.0028991678479207395,
       "memory bandwidth": 0.5886235453840944
      }
     },
@@ -579,7 +579,7 @@
       "compute": 1.1529642342611912e-05,
       "energy": 0.040640364313724746,
       "heat": 0.006851502439844634,
-      "memory": 0.00012288270566336416,
+      "memory": 0.00012288267366336415,
       "memory bandwidth": 0.012694429193895495
      },
      "resources_real": {
@@ -590,7 +590,7 @@
       "compute": 0.0003807823950468601,
       "energy": 0.20900396972154905,
       "heat": 0.01096345195157954,
-      "memory": 0.0021693759179405546,
+      "memory": 0.0021693758859405547,
       "memory bandwidth": 0.42002121160810924
      }
     },
@@ -607,7 +607,7 @@
       "compute": 1.1529642342611912e-05,
       "energy": 0.040640364313724746,
       "heat": 0.006851502439844634,
-      "memory": 0.00012288270566336416,
+      "memory": 0.00012288267366336415,
       "memory bandwidth": 0.012694429193895495
      },
      "resources_real": {
@@ -618,7 +618,7 @@
       "compute": 0.0003807823950468601,
       "energy": 0.20900396972154905,
       "heat": 0.01096345195157954,
-      "memory": 0.0021693759179405546,
+      "memory": 0.0021693758859405547,
       "memory bandwidth": 0.42002121160810924
      }
     }
@@ -1160,7 +1160,7 @@
         "bandwidth_TB_per_s": 200.0,
         "buffers_peak_TB": 0.0009730556293069132,
         "capacity_TB": 4.0,
-        "flight_tables_TB": 4.992e-09,
+        "flight_tables_TB": 4.864e-09,
         "traffic_TB_per_s": 6.3386856869796695
        },
        "non_tx_kW_actual": 66.8839359019823,
@@ -1228,7 +1228,7 @@
         "bandwidth_TB_per_s": 200.0,
         "buffers_peak_TB": 0.0014845834439603698,
         "capacity_TB": 4.0,
-        "flight_tables_TB": 3.968e-09,
+        "flight_tables_TB": 3.84e-09,
         "traffic_TB_per_s": 10.721629264651808
        },
        "non_tx_kW_actual": 66.88598947572652,
@@ -1296,7 +1296,7 @@
         "bandwidth_TB_per_s": 200.0,
         "buffers_peak_TB": 0.0004915278146534566,
         "capacity_TB": 4.0,
-        "flight_tables_TB": 3.008e-09,
+        "flight_tables_TB": 2.88e-09,
         "traffic_TB_per_s": 2.53890016201313
        },
        "non_tx_kW_actual": 66.8814731851453,
@@ -1364,7 +1364,7 @@
         "bandwidth_TB_per_s": 200.0,
         "buffers_peak_TB": 0.0004915278146534566,
         "capacity_TB": 4.0,
-        "flight_tables_TB": 3.008e-09,
+        "flight_tables_TB": 2.88e-09,
         "traffic_TB_per_s": 2.53890016201313
        },
        "non_tx_kW_actual": 66.8814731851453,
@@ -1382,7 +1382,7 @@
      "reselect_ops": {
       "S01": 310000.0,
       "S02": 150000.0,
-      "S03": 470000.0
+      "S03": 450000.0
      },
      "sectors": {
       "S01": {
@@ -1395,7 +1395,7 @@
       },
       "S03": {
        "processing_s": 1.1892476713386882e-06,
-       "reselect_ops": 470000.0
+       "reselect_ops": 450000.0
       }
      }
     },
@@ -5414,16 +5414,16 @@
     },
     "flags": [],
     "flight_table": {
-     "bytes": 3008.0,
+     "bytes": 2880.0,
      "centres_evaluated": 3,
      "degraded": 0,
      "entries": [
       {
        "chosen": false,
        "degraded": false,
-       "energy_max": 0.005877727290763589,
+       "energy_max": 0.0058617138430163305,
        "freq_ghz": 2.695,
-       "groups": 16,
+       "groups": 15,
        "occupied_ghz": [
         2.645,
         2.745
@@ -5431,15 +5431,15 @@
        "range_worst_km": 8025,
        "short_pct": 0.0,
        "spacing": 1.4,
-       "time_max": 0.0008532550231579661,
+       "time_max": 0.0008509234390215607,
        "unscanned_pct": 0.1
       },
       {
        "chosen": false,
        "degraded": false,
-       "energy_max": 0.0058269655111714185,
+       "energy_max": 0.005825449893328571,
        "freq_ghz": 2.77,
-       "groups": 16,
+       "groups": 15,
        "occupied_ghz": [
         2.72,
         2.82
@@ -5447,7 +5447,7 @@
        "range_worst_km": 8057,
        "short_pct": 0.0,
        "spacing": 1.4,
-       "time_max": 0.0008457151362840822,
+       "time_max": 0.0008454944598516857,
        "unscanned_pct": 0.1
       },
       {
@@ -5467,7 +5467,7 @@
        "unscanned_pct": 0.1
       }
      ],
-     "entry_groups": 47,
+     "entry_groups": 45,
      "worst_fallback_short_pct": 0.0,
      "worst_fallback_unscanned_pct": 0.1
     },
@@ -7949,7 +7949,7 @@
      "id": "F1.memory",
      "kind": "resource",
      "limit": 1.0,
-     "load": 0.0002432651553267283,
+     "load": 0.0002432651233267283,
      "note": "",
      "object": "F1",
      "priority": null,
@@ -7957,12 +7957,12 @@
      "state": "OK",
      "step": "4.4",
      "unit": "",
-     "value": 0.0002432651553267283,
+     "value": 0.0002432651233267283,
      "with_reuse": {
-      "load": 0.0039751057188910175,
+      "load": 0.003975105686891018,
       "state": "OK",
       "unit": "",
-      "value": 0.0039751057188910175
+      "value": 0.003975105686891018
      }
     },
     {
@@ -8333,7 +8333,7 @@
      "id": "F2.memory",
      "kind": "resource",
      "limit": 1.0,
-     "load": 0.00037114685299009245,
+     "load": 0.00037114682099009247,
      "note": "",
      "object": "F2",
      "priority": null,
@@ -8341,12 +8341,12 @@
      "state": "OK",
      "step": "4.4",
      "unit": "",
-     "value": 0.00037114685299009245,
+     "value": 0.00037114682099009247,
      "with_reuse": {
-      "load": 0.0028991678799207394,
+      "load": 0.0028991678479207395,
       "state": "OK",
       "unit": "",
-      "value": 0.0028991678799207394
+      "value": 0.0028991678479207395
      }
     },
     {
@@ -8717,7 +8717,7 @@
      "id": "F3.memory",
      "kind": "resource",
      "limit": 1.0,
-     "load": 0.00012288270566336416,
+     "load": 0.00012288267366336415,
      "note": "",
      "object": "F3",
      "priority": null,
@@ -8725,12 +8725,12 @@
      "state": "OK",
      "step": "4.4",
      "unit": "",
-     "value": 0.00012288270566336416,
+     "value": 0.00012288267366336415,
      "with_reuse": {
-      "load": 0.0021693759179405546,
+      "load": 0.0021693758859405547,
       "state": "OK",
       "unit": "",
-      "value": 0.0021693759179405546
+      "value": 0.0021693758859405547
      }
     },
     {
@@ -9101,7 +9101,7 @@
      "id": "F4.memory",
      "kind": "resource",
      "limit": 1.0,
-     "load": 0.00012288270566336416,
+     "load": 0.00012288267366336415,
      "note": "",
      "object": "F4",
      "priority": null,
@@ -9109,12 +9109,12 @@
      "state": "OK",
      "step": "4.4",
      "unit": "",
-     "value": 0.00012288270566336416,
+     "value": 0.00012288267366336415,
      "with_reuse": {
-      "load": 0.0021693759179405546,
+      "load": 0.0021693758859405547,
       "state": "OK",
       "unit": "",
-      "value": 0.0021693759179405546
+      "value": 0.0021693758859405547
      }
     },
     {

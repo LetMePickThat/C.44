@@ -125,8 +125,8 @@
       "bandwidth_TB_per_s": 200.0,
       "buffers_peak_TB": 0.2921690737949418,
       "capacity_TB": 4.0,
-      "flight_tables_TB": 1.1264e-08,
-      "traffic_TB_per_s": 45.98443282283823
+      "flight_tables_TB": 1.0752e-08,
+      "traffic_TB_per_s": 45.98443282283824
      },
      "non_tx_kW_actual": 67.79267533269311,
      "ops_total_per_s": 8.943273850102334e+16,
@@ -345,14 +345,14 @@
    },
    "flags": [],
    "reselect_ops": {
-    "E_EARTH": 810000.0,
+    "E_EARTH": 730000.0,
     "E_JAMMED": 950000.0,
     "E_KKV_SPJ": 780000.0
    },
    "sectors": {
     "E_EARTH": {
      "processing_s": 0.017040749222112118,
-     "reselect_ops": 810000.0
+     "reselect_ops": 730000.0
     },
     "E_JAMMED": {
      "processing_s": 3.1586346168777427e-07,
@@ -498,8 +498,8 @@
       "compute": 0.022368445001721814,
       "energy": 0.3332823397871782,
       "heat": 0.013913810425714658,
-      "memory": 0.07304227126473545,
-      "memory bandwidth": 0.22992216411419114
+      "memory": 0.07304227113673545,
+      "memory bandwidth": 0.2299221641141912
      },
      "resources_real": {
       "Ku beams": 0.03125,
@@ -509,7 +509,7 @@
       "compute": 0.057454165985736175,
       "energy": 0.7999966787965735,
       "heat": 0.02518027852119594,
-      "memory": 0.17738122619150035,
+      "memory": 0.17738122606350035,
       "memory bandwidth": 0.5901385994323984
      }
     },
@@ -960,8 +960,7 @@
       25405,
       19234,
       19494,
-      21983,
-      21484
+      21983
      ],
      "range_km_nominal": [
       23757,
@@ -973,8 +972,7 @@
       22718,
       17778,
       18214,
-      20320,
-      19863
+      20320
      ],
      "rr_min_s": 1.0,
      "rr_real_s": 46.7527900168521,
@@ -1110,8 +1108,8 @@
         "bandwidth_TB_per_s": 200.0,
         "buffers_peak_TB": 0.2921690737949418,
         "capacity_TB": 4.0,
-        "flight_tables_TB": 1.1264e-08,
-        "traffic_TB_per_s": 45.984448115563495
+        "flight_tables_TB": 1.0752e-08,
+        "traffic_TB_per_s": 45.9844481155635
        },
        "non_tx_kW_actual": 67.7926755287059,
        "ops_total_per_s": 8.94327574967709e+16,
@@ -1330,14 +1328,14 @@
      },
      "flags": [],
      "reselect_ops": {
-      "E_EARTH": 810000.0,
+      "E_EARTH": 730000.0,
       "E_JAMMED": 950000.0,
       "E_KKV_SPJ": 780000.0
      },
      "sectors": {
       "E_EARTH": {
        "processing_s": 0.01704074930756705,
-       "reselect_ops": 810000.0
+       "reselect_ops": 730000.0
       },
       "E_JAMMED": {
        "processing_s": 3.1586346327174753e-07,
@@ -2194,8 +2192,8 @@
          "admissible": false,
          "faces": {
           "0": {
-           "energy_fraction": 0.009224652981840486,
-           "ku_time_fraction": 0.0011597332325331282,
+           "energy_fraction": 0.009998866050262761,
+           "ku_time_fraction": 0.001257344637295969,
            "s_time_fraction": 0.0
           }
          },
@@ -2206,8 +2204,8 @@
          "admissible": false,
          "faces": {
           "0": {
-           "energy_fraction": 0.013724628078651048,
-           "ku_time_fraction": 0.0017266346695801796,
+           "energy_fraction": 0.014851706462663278,
+           "ku_time_fraction": 0.0018687578903307214,
            "s_time_fraction": 0.0
           }
          },
@@ -2218,9 +2216,9 @@
          "admissible": false,
          "faces": {
           "0": {
-           "energy_fraction": 0.40710052157271975,
-           "ku_time_fraction": 1.5024185688556506e-05,
-           "s_time_fraction": 0.0592480774780207
+           "energy_fraction": 0.40710961237770427,
+           "ku_time_fraction": 1.6170763641074074e-05,
+           "s_time_fraction": 0.05924807747802068
           }
          },
          "mission_max_load": 0.7211,
@@ -2243,7 +2241,7 @@
        "flags": [
         "10.34 % of the Ku positions look at EARTH closer than the required range (down to 20020 km): nothing can come from behind its surface",
         "clutter edge in the Ku sector (limb of EARTH): GO-CFAR advised there (choice per position at 4.3 / 5.2)",
-        "47.3 % of the positions are out of Ku reach (scan limit, range, jammer or clutter): no Ku confirmation or track there",
+        "46.6 % of the positions are out of Ku reach (scan limit, range, jammer or clutter): no Ku confirmation or track there",
         "S waveform WF-E_EARTH-1: its harmonics (13.950-14.450 GHz) cover 75 % of the Ku channel 14 GHz / 200 MHz on the same face",
         "S waveform WF-E_EARTH-2: its harmonics (13.825-14.575 GHz) cover 100 % of the Ku channel 14 GHz / 200 MHz on the same face",
         "S waveform WF-E_EARTH-3: its harmonics (13.825-14.575 GHz) cover 100 % of the Ku channel 14 GHz / 200 MHz on the same face"
@@ -3311,17 +3309,17 @@
     "faces": {
      "0": {
       "avg_power_kW": 550.8453474562223,
-      "dissipation_kW": 110.25555993568886,
-      "dissipation_kW_m2": 8.292136212485248,
+      "dissipation_kW": 110.25555993568888,
+      "dissipation_kW_m2": 8.29213621248525,
       "energy_J_per_refresh": 66101441.69474667,
       "energy_fraction": 0.3088355969636034,
       "positions": 252.7,
-      "theta_max_deg": 76.0,
+      "theta_max_deg": 75.0,
       "time_fraction": 0.0449581415837279
      }
     },
     "flags": [
-     "range 21000 km not reached on 12.4 % of positions at full power (worst scan 19863 km)",
+     "range 21000 km not reached on 12.4 % of positions at full power (worst scan 20320 km)",
      "5.7 % of the sector is outside the scanned zone (scan limit / eps window)",
      "9.19 % of the S positions blinded by the sky (clutter: T_sys rise above 10 dB), not scanned",
      "9.19 % of the S positions clutter-limited (surface echo in the target's range cell above what any power can beat): blinded",
@@ -3329,7 +3327,7 @@
      "clutter edge in the S sector (limb of EARTH): GO-CFAR advised there (choice per position at 4.3 / 5.2)"
     ],
     "flight_table": {
-     "bytes": 5184.0,
+     "bytes": 4672.0,
      "centres_evaluated": 19,
      "degraded": 7,
      "entries": [
@@ -3338,7 +3336,7 @@
        "degraded": true,
        "energy_max": 0.2884515063416048,
        "freq_ghz": 2.66,
-       "groups": 10,
+       "groups": 9,
        "occupied_ghz": [
         2.61,
         2.71
@@ -3354,7 +3352,7 @@
        "degraded": true,
        "energy_max": 0.3088451560248522,
        "freq_ghz": 2.68,
-       "groups": 10,
+       "groups": 9,
        "occupied_ghz": [
         2.605,
         2.755
@@ -3362,7 +3360,7 @@
        "range_worst_km": 13309,
        "short_pct": 15.4,
        "spacing": 1.4,
-       "time_max": 0.044960432843096795,
+       "time_max": 0.04496043284309679,
        "unscanned_pct": 5.7
       },
       {
@@ -3370,7 +3368,7 @@
        "degraded": true,
        "energy_max": 0.3004305785283172,
        "freq_ghz": 2.7,
-       "groups": 10,
+       "groups": 9,
        "occupied_ghz": [
         2.6,
         2.8
@@ -3386,7 +3384,7 @@
        "degraded": true,
        "energy_max": 0.3163445120615418,
        "freq_ghz": 2.74,
-       "groups": 10,
+       "groups": 9,
        "occupied_ghz": [
         2.64,
         2.84
@@ -3402,7 +3400,7 @@
        "degraded": true,
        "energy_max": 0.30807937919733563,
        "freq_ghz": 2.765,
-       "groups": 10,
+       "groups": 9,
        "occupied_ghz": [
         2.665,
         2.865
@@ -3418,7 +3416,7 @@
        "degraded": true,
        "energy_max": 0.32616425522578046,
        "freq_ghz": 2.8,
-       "groups": 11,
+       "groups": 10,
        "occupied_ghz": [
         2.7,
         2.9
@@ -3426,7 +3424,7 @@
        "range_worst_km": 11589,
        "short_pct": 16.2,
        "spacing": 1.4,
-       "time_max": 0.047481334185054506,
+       "time_max": 0.0474813341850545,
        "unscanned_pct": 5.7
       },
       {
@@ -3434,7 +3432,7 @@
        "degraded": false,
        "energy_max": 0.3088355969636034,
        "freq_ghz": 2.84,
-       "groups": 11,
+       "groups": 10,
        "occupied_ghz": [
         2.765,
         2.915
@@ -3448,21 +3446,21 @@
       {
        "chosen": false,
        "degraded": true,
-       "energy_max": 0.23149720397715023,
+       "energy_max": 0.23579064327600285,
        "freq_ghz": 2.88,
-       "groups": 9,
+       "groups": 8,
        "occupied_ghz": [
         2.83,
         2.93
        ],
        "range_worst_km": 15519,
-       "short_pct": 6.6,
+       "short_pct": 7.7,
        "spacing": 1.4,
-       "time_max": 0.033698109187025135,
+       "time_max": 0.03432372984752378,
        "unscanned_pct": 15.5
       }
      ],
-     "entry_groups": 81,
+     "entry_groups": 73,
      "worst_fallback_short_pct": 17.3,
      "worst_fallback_unscanned_pct": 15.5
     },
@@ -3477,12 +3475,12 @@
      ]
     },
     "id": "E_EARTH",
-    "mismatch_db_per_pass_max": 1.0640368340491366,
+    "mismatch_db_per_pass_max": 0.9982212433570847,
     "pd_cumulative": 0.9,
     "positions_total": 252.7,
     "range_km": {
      "at_best_scan": 23757,
-     "at_worst_scan": 19863,
+     "at_worst_scan": 20320,
      "positions_short_of_range_pct": 12.4,
      "requested": 21000.0
     },
@@ -3712,10 +3710,7 @@
       0.0639936,
       1.0
      ],
-     [
-      0.0639936,
-      1.0
-     ]
+     null
     ],
     "sky": {
      "above_budget_pct": 0.999946559701508,
@@ -4220,57 +4215,11 @@
      {
       "elec_J_per_position": 784000.0000000001,
       "pae_at_scale": 0.79992,
-      "positions": 14.0,
+      "positions": 16.0,
       "pulse_scale": 1.0,
       "range_km_at_bin_max": 20320,
       "theta_hi_deg": 75.0,
       "theta_lo_deg": 70.0,
-      "wf": {
-       "acceleration_hypotheses": 26,
-       "agility_mhz": 0.0,
-       "b_tx": 1,
-       "band": "S",
-       "blind_range_km": 299.76997356565,
-       "block_ms": 2.0,
-       "cells_in_pulse": 10.005922163658967,
-       "coherent_blocks": 32,
-       "doppler_max_kHz": 94.7,
-       "doppler_window_db": null,
-       "duty_pct": 1.407,
-       "dwell_ms": 4407.0,
-       "freq_ghz": 2.84,
-       "frequency_draws": 1,
-       "integration": "COHERENT",
-       "junction_c": 53.06783900658333,
-       "modulation": "nlfm",
-       "n_pulses": 32,
-       "name": "WF-E_EARTH-2",
-       "pae": 0.79992,
-       "pfa": 1e-14,
-       "positions_per_dwell": 1.0,
-       "pri_ms": 142.097,
-       "pulses_per_block": 1,
-       "range_resolution_m": 1.1828767741817197,
-       "rx_beams_per_position": 6.118998226960277,
-       "rx_deaf_us": 1999.85,
-       "sig_bw_mhz": 150.0,
-       "staggered": false,
-       "tau_us": 1999.8,
-       "tx_cut": null,
-       "tx_mode": "single",
-       "unamb_range_km": 21300,
-       "velocity_hypotheses": 9348,
-       "velocity_hypotheses_1db": 4
-      }
-     },
-     {
-      "elec_J_per_position": 784000.0000000001,
-      "pae_at_scale": 0.79992,
-      "positions": 2.0,
-      "pulse_scale": 1.0,
-      "range_km_at_bin_max": 19863,
-      "theta_hi_deg": 80.0,
-      "theta_lo_deg": 75.0,
       "wf": {
        "acceleration_hypotheses": 26,
        "agility_mhz": 0.0,
@@ -4383,7 +4332,7 @@
       "sig_bw_mhz": 150.0,
       "staggered": false,
       "tau_us": 1999.8,
-      "theta_hi_deg": 76.0,
+      "theta_hi_deg": 75.0,
       "theta_lo_deg": 45.0,
       "tx_cut": null,
       "tx_mode": "single",
@@ -7036,8 +6985,8 @@
        "admissible": false,
        "faces": {
         "0": {
-         "energy_fraction": 0.006352124785247354,
-         "ku_time_fraction": 0.0007980715643739255,
+         "energy_fraction": 0.006907504316613593,
+         "ku_time_fraction": 0.0008680825850908003,
          "s_time_fraction": 0.0
         }
        },
@@ -7048,8 +6997,8 @@
        "admissible": false,
        "faces": {
         "0": {
-         "energy_fraction": 0.007218518108492574,
-         "ku_time_fraction": 0.0009074919409464122,
+         "energy_fraction": 0.007849951207304851,
+         "ku_time_fraction": 0.0009871018906228398,
          "s_time_fraction": 0.0
         }
        },
@@ -7062,7 +7011,7 @@
         "0": {
          "energy_fraction": 0.15905126750588292,
          "ku_time_fraction": 0.0,
-         "s_time_fraction": 0.023154593855180015
+         "s_time_fraction": 0.023154593855180008
         }
        },
        "mission_max_load": 0.4731,
@@ -7085,7 +7034,7 @@
      "flags": [
       "10.34 % of the Ku positions look at EARTH closer than the required range (down to 20020 km): nothing can come from behind its surface",
       "clutter edge in the Ku sector (limb of EARTH): GO-CFAR advised there (choice per position at 4.3 / 5.2)",
-      "47.3 % of the positions are out of Ku reach (scan limit, range, jammer or clutter): no Ku confirmation or track there",
+      "46.6 % of the positions are out of Ku reach (scan limit, range, jammer or clutter): no Ku confirmation or track there",
       "S waveform WF-E_EARTH-1: its harmonics (13.950-14.450 GHz) cover 75 % of the Ku channel 14 GHz / 200 MHz on the same face",
       "S waveform WF-E_EARTH-2: its harmonics (13.825-14.575 GHz) cover 100 % of the Ku channel 14 GHz / 200 MHz on the same face",
       "S waveform WF-E_EARTH-3: its harmonics (13.825-14.575 GHz) cover 100 % of the Ku channel 14 GHz / 200 MHz on the same face"
@@ -7538,7 +7487,7 @@
       "E_EARTH.confirmation mode",
       "E_KKV_SPJ.confirmation mode"
      ],
-     "note": "short bins 60-65 deg (17778 km), 65-70 deg (18214 km), 70-75 deg (20320 km), 75-80 deg (19863 km); or more energy on their faces",
+     "note": "short bins 60-65 deg (17778 km), 65-70 deg (18214 km), 70-75 deg (20320 km); or more energy on their faces",
      "object": "E_EARTH",
      "others_left": [],
      "quantity": "range",
@@ -7582,12 +7531,12 @@
      "state": "NOK",
      "step": "3.1",
      "unit": "km",
-     "value": 19863,
+     "value": 20320,
      "with_reuse": {
       "load": 12.4,
       "state": "NOK",
       "unit": "km",
-      "value": 19863
+      "value": 20320
      }
     },
     {
@@ -7994,7 +7943,7 @@
      "id": "F1.memory",
      "kind": "resource",
      "limit": 1.0,
-     "load": 0.07304227126473545,
+     "load": 0.07304227113673545,
      "note": "",
      "object": "F1",
      "priority": null,
@@ -8002,12 +7951,12 @@
      "state": "OK",
      "step": "4.4",
      "unit": "",
-     "value": 0.07304227126473545,
+     "value": 0.07304227113673545,
      "with_reuse": {
-      "load": 0.17738122619150035,
+      "load": 0.17738122606350035,
       "state": "OK",
       "unit": "",
-      "value": 0.17738122619150035
+      "value": 0.17738122606350035
      }
     },
     {
@@ -8015,7 +7964,7 @@
      "id": "F1.memory bandwidth",
      "kind": "resource",
      "limit": 1.0,
-     "load": 0.22992216411419114,
+     "load": 0.2299221641141912,
      "note": "",
      "object": "F1",
      "priority": null,
@@ -8023,7 +7972,7 @@
      "state": "OK",
      "step": "4.4",
      "unit": "",
-     "value": 0.22992216411419114,
+     "value": 0.2299221641141912,
      "with_reuse": {
       "load": 0.5901385994323984,
       "state": "OK",
@@ -9767,7 +9716,7 @@
    "sector E_EARTH: no admissible confirmation mode at any Ku frequency (part of the sector is out of Ku reach; part of the sector is out of Ku reach; part of the sector is out of Ku reach)",
    "sector E_EARTH: 10.34 % of the Ku positions look at EARTH closer than the required range (down to 20020 km): nothing can come from behind its surface",
    "sector E_EARTH: clutter edge in the Ku sector (limb of EARTH): GO-CFAR advised there (choice per position at 4.3 / 5.2)",
-   "sector E_EARTH: 47.3 % of the positions are out of Ku reach (scan limit, range, jammer or clutter): no Ku confirmation or track there",
+   "sector E_EARTH: 46.6 % of the positions are out of Ku reach (scan limit, range, jammer or clutter): no Ku confirmation or track there",
    "sector E_EARTH: S waveform WF-E_EARTH-1: its harmonics (13.950-14.450 GHz) cover 75 % of the Ku channel 14 GHz / 200 MHz on the same face",
    "sector E_EARTH: S waveform WF-E_EARTH-2: its harmonics (13.825-14.575 GHz) cover 100 % of the Ku channel 14 GHz / 200 MHz on the same face",
    "sector E_EARTH: S waveform WF-E_EARTH-3: its harmonics (13.825-14.575 GHz) cover 100 % of the Ku channel 14 GHz / 200 MHz on the same face",

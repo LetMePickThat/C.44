@@ -2,9 +2,9 @@
 
 This document is **generated** by `tools/gen_reference_cases.py`; do not edit it by hand. It holds the reference cases of step 5.6: the verification matrix of the model (part A) and the reference missions of the frozen model (part B). The values of part B come from the test missions: **they are test values, not the performance of the radar**.
 
-- Model version: **V6.53.4**; stamp of the values `b72403b59655cc51`; archived on 2026-12-08 at commit `95c9fb1`
+- Model version: **V6.53.5**; stamp of the values `b72403b59655cc51`; archived on 2026-12-08 at commit `60851b6`
 - Generated on 2026-12-08
-- Tests: 377; cited by the design reference: 272; not cited: 105
+- Tests: 378; cited by the design reference: 272; not cited: 106
 
 ## A. Verification matrix
 
@@ -423,6 +423,7 @@ The scenario simulator (`test_sim.py`): it builds the flight and the truth, outs
 | `test_engine_played_equals_headless` | test_loop.py | RMPv2 R1 f (A1, T8): one engine for both modes: advanced by the play clock's steps (0.05 s) it gives exactly the looks, echoes and detections of the headless run (1 s steps) with the same seed; every look is answered by the oracle and ... |
 | `test_oracle_look_many_equals_one_at_a_time` | test_loop.py | RMPv2 R1 g: the oracle's batch (vectorised pre-filter, then the exact look) gives exactly the echoes, the RCS draws and the scoring rows of the looks answered one at a time, on looks at the bodies, near them and far off. |
 | `test_lattice_points_brought_back_to_the_scan_limit` | test_physics.py | B1-f (V6.53.5): on cells inside a 75-deg scan limit, the lattice keeps the points of occupancy squares straddling the limit; with r_max = sin(limit) none lies beyond it, the count is unchanged, the inner points do not move and the outer ... |
+| `test_no_scan_bin_beyond_the_scan_limit` | test_physics.py | V6.53.6 (KKV test S01, 8 December 2026): a sector reaching past the scan limit puts its lattice pointings, those brought back onto the limit included, in 1-deg bins inside the cone only; the 5-deg groups of the confirmation ... |
 | `test_plan_positions_are_the_scan_lattice_pointings` | test_physics.py | B1 (V6.53.4): positions_table counts, per face and 1-deg scan bin, the pointings of the scan order's lattice (mean over the frame shifts) on a small sector across two faces; a second call is served by the cache with the same table; the ... |
 | `test_saturation_table_only_when_asked` | test_physics.py | User, 6 December 2026: the saturation table (5.2 P7) is never computed by default (more than an hour on a two-volume mission, the plan never depends on it); the mission's compute_saturation = true asks for it; the plan and the verdict's ... |
 | `test_progress_tracker` | test_progress.py | Weights from the last measured durations (P1), the bar moved by the sub-steps done and never past the end of the one running nor backwards, the label of the parts running, the durations kept for the next calculation; events written by set ... |
@@ -516,7 +517,7 @@ The scenario simulator (`test_sim.py`): it builds the flight and the truth, outs
 
 ## B. Reference missions
 
-The outputs of every case of the test bench, archived once in `tests/reference/V6.53.4/` and never refrozen (unlike the snapshots of `tests/snapshots/`). `tests/test_reference.py` compares the current outputs with them at a relative tolerance of 1e-09 and reports a gap without failing (`tests/.reference_diff_last.md`): a later version of the model may differ, the gap stays traced. **Test values, not radar performance.**
+The outputs of every case of the test bench, archived once in `tests/reference/V6.53.5/` and never refrozen (unlike the snapshots of `tests/snapshots/`). `tests/test_reference.py` compares the current outputs with them at a relative tolerance of 1e-09 and reports a gap without failing (`tests/.reference_diff_last.md`): a later version of the model may differ, the gap stays traced. **Test values, not radar performance.**
 
 ### model
 
@@ -790,7 +791,7 @@ Ten sectors in pairs (A / B: trimmed, edge, short and long revisit, fine grid, s
 | B5_LONG status | RELIEVED |
 | F1 energy | 0.04965 |
 | F1 S time | 0.002079 |
-| F1 Ku time | 0.0002537 |
+| F1 Ku time | 0.0002531 |
 | F1 load (energy) | 0.04965 |
 | F2 energy | 0.03538 |
 | F2 S time | 3.333e-05 |

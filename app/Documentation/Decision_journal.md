@@ -2912,3 +2912,6 @@ Discussion after the N3 of the main PC: the exact calculation is the best plan f
   on the limit belongs to the last bin INSIDE the cone, [lim - 1, lim], evaluated at its centre as every bin
   (scanorder.pointing_bins); no bin, report group or Ku judgement beyond the limit anywhere. V6.53.6; option a
   (clamp only the groups' angle in _groups) left aside, it fixed one reader only.
+- N3 (55.6 min): 413 passed, 0 failed outside the snapshots; 1314 values changed, mission_veille500 VEILLE_KV
+  confirmation mode back to KU1+7 (confirms the B1 NOK was the same artifact); refrozen (JOURNAL), reference cases
+  V6.53.6 archived.

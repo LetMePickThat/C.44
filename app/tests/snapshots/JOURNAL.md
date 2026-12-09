@@ -4,6 +4,19 @@ One entry per intended refreeze of the test snapshots (`python tests/update_snap
 model, and the waveform / mode changes it caused in the test missions. Test missions and test values only: these are
 not radar requirements or achieved performance.
 
+## 2026-12-08 -- V6.53.6, no scan bin beyond the scan limit (RMPv2 B1-f-3)
+
+- A search pointing on the scan limit falls in the last 1-deg bin inside the cone, [lim - 1, lim], evaluated at its
+  centre like every bin (scanorder.pointing_bins), no longer in a bin beyond the limit: that bin made a 75-80 deg
+  report group judged at 76 deg, beyond the Ku scan limit (KKV test S01 NOK: no confirmation mode, 9 track brackets).
+  The RF model is unchanged. User 8 December 2026, option b.
+- 1314 output values changed (impact report of the N3): mission_veille500 829, mission_redundancy_demo 383,
+  mission_environment 47, mission_example 44, mission_sky_demo 11; model and the 4 other missions unchanged.
+  VEILLE_KV confirmation mode None -> KU1+7 (back as before B1: the NOK of the B1 refreeze was this same artifact),
+  VEILLE_KV range at the worst scan 435 -> 446 km (+2.5 %), Ku times +1 %; energies +0.01 %.
+- N3 of 8 December 2026 late evening (55.6 min, the KKV exact calculation queued after it): 413 passed, 0 failed
+  outside the snapshots; the 10 snapshots refrozen; reference cases V6.53.6 archived.
+
 ## 2026-12-08 -- V6.53.5, pointings beyond the scan limit brought back to it (RMPv2 B1-f)
 
 - A search pointing of the scan lattice beyond the scan limit (up to ~0.3 deg: occupancy square of a cell still

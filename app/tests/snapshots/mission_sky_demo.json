@@ -2378,18 +2378,18 @@
        "confirm_p_min": 0.9995,
        "confirmation": {},
        "discrimination": null,
-       "false_alarms_per_rr": 9.3,
+       "false_alarms_per_rr": 9.5,
        "false_alarms_per_rr_face": [
         0.0,
         0.0,
-        8.262915404350766,
-        1.0407092819784611
+        8.336688062619315,
+        1.1144819402470096
        ],
-       "false_tracks_per_s": 4.6518123431646137e-07,
+       "false_tracks_per_s": 4.7255850014331623e-07,
        "flags": [
         "5.96 % of the Ku positions look at EARTH closer than the required range (down to 1369 km): nothing can come from behind its surface",
         "clutter edge in the Ku sector (limb of EARTH): GO-CFAR advised there (choice per position at 4.3 / 5.2)",
-        "25.9 % of the positions are out of Ku reach (scan limit, range, jammer or clutter): no Ku confirmation or track there"
+        "27.5 % of the positions are out of Ku reach (scan limit, range, jammer or clutter): no Ku confirmation or track there"
        ],
        "forced": false,
        "id": "EARTH",
@@ -6049,18 +6049,18 @@
      "confirm_p_min": 0.9995,
      "confirmation": {},
      "discrimination": null,
-     "false_alarms_per_rr": 9.3,
+     "false_alarms_per_rr": 9.5,
      "false_alarms_per_rr_face": [
       0.0,
       0.0,
-      8.262915404350766,
-      1.0407092819784611
+      8.336688062619315,
+      1.1144819402470096
      ],
-     "false_tracks_per_s": 4.6518123431646137e-07,
+     "false_tracks_per_s": 4.7255850014331623e-07,
      "flags": [
       "5.96 % of the Ku positions look at EARTH closer than the required range (down to 1369 km): nothing can come from behind its surface",
       "clutter edge in the Ku sector (limb of EARTH): GO-CFAR advised there (choice per position at 4.3 / 5.2)",
-      "25.9 % of the positions are out of Ku reach (scan limit, range, jammer or clutter): no Ku confirmation or track there"
+      "27.5 % of the positions are out of Ku reach (scan limit, range, jammer or clutter): no Ku confirmation or track there"
      ],
      "forced": false,
      "id": "EARTH",
@@ -8700,7 +8700,7 @@
    "sector EARTH: no admissible confirmation mode at any Ku frequency (part of the sector is out of Ku reach; part of the sector is out of Ku reach; part of the sector is out of Ku reach; confirmation probability < 0.9995 even with 15 dB margin)",
    "sector EARTH: 5.96 % of the Ku positions look at EARTH closer than the required range (down to 1369 km): nothing can come from behind its surface",
    "sector EARTH: clutter edge in the Ku sector (limb of EARTH): GO-CFAR advised there (choice per position at 4.3 / 5.2)",
-   "sector EARTH: 25.9 % of the positions are out of Ku reach (scan limit, range, jammer or clutter): no Ku confirmation or track there",
+   "sector EARTH: 27.5 % of the positions are out of Ku reach (scan limit, range, jammer or clutter): no Ku confirmation or track there",
    "sector MOON: 1.00 % of the Ku positions above the budget T_sys (231.4 K): sky noise up to +2.6 dB, range reduced there",
    "sector MOON: clutter edge in the Ku sector (limb of MOON): GO-CFAR advised there (choice per position at 4.3 / 5.2)",
    "sector MOON: AT 5-1000 km starts below the sector's shortest range of interest (300 km, range_min_km): Ku looks only need a blind range below that",
