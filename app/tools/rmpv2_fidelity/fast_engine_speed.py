@@ -1,7 +1,8 @@
 """RMPv2 R1 g-4 (spec section 9): speed of the fast engine against the Python engine on a work file, headless (1 s
 steps) and played (0.05 s steps), with the counts of both (looks, echoes, detections, false alarms).
     python tools/rmpv2_fidelity/fast_engine_speed.py "scenarios/KKV test.json" 300
-Needs the plan cache of the work file (the rebuild otherwise: long). x = scenario time / wall time."""
+Needs the plan cache of the work file (the rebuild otherwise: long). x = scenario time / wall time. Each run has its
+own oracle (one RCS generator per oracle): played and headless of the fast engine must then give the same counts."""
 import os
 import sys
 import time
@@ -23,6 +24,7 @@ def main(argv):
         for mode, step in (("headless", 1.0), ("played", PLAY_STEP_S)):
             if name == "python" and mode == "played" and T > 60.0:
                 continue                                                              # (long: headless is enough)
+            setup = rr.prepare(path)                 # (a new oracle: its RCS generator is not shared between runs)
             eng = cls(setup.inputs, setup.mission, seed=1, tables_path=tp)
             t0 = time.perf_counter()
             r = eng.run_to(T, step)

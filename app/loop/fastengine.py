@@ -33,6 +33,9 @@ from .interface import Echo, Look, RadarInputs
 from .outcome import Detection, Outcome, false_alarms_per_pointing
 
 
+SCHED_CHUNK_S = 0.5      # the scheduler advanced by blocks of this length beyond the step's horizon (played: fewer calls)
+
+
 def _cat(parts: List[np.ndarray], dtype) -> np.ndarray:
     return np.concatenate(parts) if parts else np.zeros(0, dtype)
 
@@ -163,6 +166,7 @@ class FastEngine:
         t1 = t0 + float(dt)
         h = t1 + self.lookahead_s
         if h > self._horizon:
+            h += SCHED_CHUNK_S                      # (ahead by blocks: the scheduler's result does not depend on them)
             ev = self.sched.advance(h)
             if self._pending and len(self._pending["t_s"]):
                 self._pending = {k: np.concatenate([self._pending[k], ev[k]]) for k in ev}
