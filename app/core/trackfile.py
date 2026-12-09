@@ -164,18 +164,30 @@ def track_cost(t: dict, origin: dict, f_ku: float, p_avg_max_w: float, eps_min: 
     if level is None:
         level = t.get("level")
     lev = th.level_of(thr.score, previous=None) if level is None else int(level)
-    lp = th.level_params(lev)
     dr = direction(t["r_km"])
-    vsec = virtual_volume(t, origin, lp, f_ku)
-    if mission_global:
-        vsec = trk._with_mission_settings(vsec, mission_global)
-    out = {"id": t["id"], "origin_volume": origin.get("id"), "level": lev, "score": thr.score, "face": dr["face"],
-           "theta_deg": dr["theta_deg"], "range_km": dr["range_km"], "sizing_class": vsec["target_type"],
-           "f_ku_ghz": f_ku, "period_s": lp.period_s, "e": 0.0, "tk": 0.0, "q_w": 0.0, "cost": math.inf,
+    out = {"id": t["id"], "origin_volume": origin.get("id"), "level": lev, "level_served": lev, "score": thr.score,
+           "face": dr["face"], "theta_deg": dr["theta_deg"], "range_km": dr["range_km"],
+           "sizing_class": sizing_class(t["class_probs"], f_ku), "f_ku_ghz": f_ku,
+           "period_s": th.level_params(lev).period_s, "e": 0.0, "tk": 0.0, "q_w": 0.0, "cost": math.inf,
            "reachable": False, "mode": None, "p_loss": None, "why": None}
     if dr["face"] < 0 or dr["theta_deg"] > trk.BAND.scan_limit_deg(f_ku):
         out["why"] = "out of every face's Ku scan zone"
         return out
+    # a level whose period and accuracies the filter cannot hold for the sizing class (its manoeuvres: the steady
+    # state not feasible) is served at the first higher level that holds them (6.4-DI, DI-4f [D])
+    lev_s = lev
+    while True:
+        lp = th.level_params(lev_s)
+        vsec = virtual_volume(t, origin, lp, f_ku)
+        if mission_global:
+            vsec = trk._with_mission_settings(vsec, mission_global)
+        tgt = mo.sector_target(vsec)
+        st = tm.TrackState(tgt, lp.period_s, dr["range_km"], lp.angle_zone_deg, lp.range_acc_m, lp.vr_acc_mps, f_ku,
+                           0.0, pd_update=lp.pd_update, nav_axis_deg=vsec.get("_nav_axis_sigma_deg"))
+        if st.feasible or lev_s >= th.n_levels() - 1:
+            break
+        lev_s += 1
+    out.update(level_served=lev_s, period_s=lp.period_s)
     sph = mo._sphere(eps_min, eps_max)
     m = sph.mask(vsec)
     if not m.any():
@@ -186,13 +198,10 @@ def track_cost(t: dict, origin: dict, f_ku: float, p_avg_max_w: float, eps_min: 
     rad = vsec["radius_deg"]
     th_t = dr["theta_deg"]
     clutter = (lambda gr, r: clut({"theta_lo": max(0.0, th_t - rad), "theta": th_t + rad}, r)) if clut else None
-    tgt = mo.sector_target(vsec)
     sll = mo.rx_sll_db(vsec)
     ctx = (p_avg_max_w, sll, ku_sky["t_sys_budget_k"] if ku_sky is not None else None, mo.range_min_km(vsec), f_ku,
            env.spj_density_w_hz(vsec, f_ku), trk.exclusions_ku(vsec), clutter)
     b = vsec["tracking"][0]
-    st = tm.TrackState(tgt, lp.period_s, dr["range_km"], lp.angle_zone_deg, lp.range_acc_m, lp.vr_acc_mps, f_ku,
-                       0.0, pd_update=lp.pd_update, nav_axis_deg=vsec.get("_nav_axis_sigma_deg"))
     gr = {"theta": th_t, "theta_lo": th_t, "pos": np.eye(4)[dr["face"]]}
     upd = trk._track_update(gr, tgt, st, b["r_max_km"], ctx) if st.feasible else None
     if upd is None:

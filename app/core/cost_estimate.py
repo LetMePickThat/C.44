@@ -515,6 +515,118 @@ def _instant_rows(inst: dict, sec: dict, grid: geo.SphereGrid, eps_min: float, e
     return rows, other
 
 
+# ----------------------------------------------------------------------------- 6.4-DI (DI-4f): peak and track file
+TRACK_THETA_STEP_DEG = 1.0      # the fast track cost table: scan angle rounded UP on this step (D, prudent)
+TRACK_RANGE_STEP = 1.02         # ... and range rounded UP on this ratio (D, prudent)
+_TRACK_TABLE: Dict[tuple, Optional[dict]] = {}
+
+
+def _with_peak(sectors: List[dict]) -> List[dict]:
+    """The volumes with n_targets_peak given their derived peak bracket (copies; core/mission.normalise_tracking)."""
+    if not any(isinstance(s, dict) and "n_targets_peak" in s for s in sectors):
+        return sectors
+    from . import mission as md
+    m = {"sectors": [dict(s) for s in sectors]}
+    md.normalise_tracking(m, migrate=False)
+    return m["sectors"]
+
+
+TRACK_STATE_RANGE_STEP = 1.25   # ... and the filter's steady state shared on this range ratio, rounded UP (D)
+_TRACK_STATES: Dict[tuple, object] = {}
+
+
+def fast_track_cost(t: dict, origin: dict, level: int, p_avail_w: float, f_ghz: float = trk.KU_REF_GHZ) -> dict:
+    """The fast estimate of one track of the track file (decision DI-3e: a Ku cost table per range and angle, filled
+    as the tracks come): the exact update of the exact slice (tracking._track_update: the filter's steady state,
+    pointing law, velocity and acceleration banks) at the track's level (raised as the exact one when the filter
+    cannot hold it), its sizing class, under a cold sky with no clutter nor jammer (the lower bound of the search
+    table), the scan angle and range rounded UP on the table's grid (TRACK_THETA_STEP_DEG, TRACK_RANGE_STEP), the
+    steady state shared on TRACK_STATE_RANGE_STEP."""
+    from . import optimizer as mo
+    from . import threat as th
+    from . import trackfile as tf
+    from . import trackmodel as tm
+    d = tf.direction(t["r_km"])
+    out = {"id": t["id"], "face": d["face"], "level": int(level), "level_served": int(level),
+           "period_s": th.level_params(level).period_s, "e": 0.0, "tk": 0.0, "cost": math.inf, "reachable": False}
+    if d["face"] < 0 or d["theta_deg"] > rm.BAND_KU.scan_limit_deg(f_ghz):
+        return out
+    cls = tf.sizing_class(t["class_probs"], f_ghz)
+    th_q = math.ceil(d["theta_deg"] / TRACK_THETA_STEP_DEG - 1e-9) * TRACK_THETA_STEP_DEG
+    up = lambda x, q: q ** math.ceil(math.log(max(x, 1e-3)) / math.log(q) - 1e-9)      # noqa: E731
+    r_q, r_s = up(d["range_km"], TRACK_RANGE_STEP), up(d["range_km"], TRACK_STATE_RANGE_STEP)
+    sll = origin.get("rx_sll_db")
+    v_c = float(origin.get("v_close_max_mps", 0.0) or 0.0)
+    key = (cls, round(th_q, 6), round(r_q, 6), round(r_s, 6), int(level), sll, v_c, round(p_avail_w, 3), f_ghz,
+           origin.get("range_km"), origin.get("blind_range_km"))
+    if key not in _TRACK_TABLE:
+        tgt = rm.target_for_sector({"id": cls, "target_type": cls, "v_close_max_mps": v_c})
+        lev = int(level)
+        while True:
+            lp = th.level_params(lev)
+            sk = (cls, round(r_s, 6), lev, v_c, f_ghz)
+            st = _TRACK_STATES.get(sk)
+            if st is None:
+                st = _TRACK_STATES[sk] = tm.TrackState(tgt, lp.period_s, r_s, lp.angle_zone_deg, lp.range_acc_m,
+                                                       lp.vr_acc_mps, f_ghz, 0.0, pd_update=lp.pd_update)
+            if st.feasible or lev >= th.n_levels() - 1:
+                break
+            lev += 1
+        ctx = (p_avail_w, mo.rx_sll_db(origin), None, mo.range_min_km(origin), f_ghz, None, (), None)
+        gr = {"theta": th_q, "theta_lo": th_q, "pos": np.eye(4)[d["face"]]}
+        upd = trk._track_update(gr, tgt, st, r_q, ctx) if st.feasible else None
+        if upd is None:
+            _TRACK_TABLE[key] = None
+        else:
+            e, tk, _q = trk.look_cost(upd["look"], 1.0)
+            _TRACK_TABLE[key] = {"energy_J": e * upd["mult"], "time_s": tk * upd["mult"], "level_served": lev,
+                                 "period_s": lp.period_s}
+    lk = _TRACK_TABLE[key]
+    if lk is None:
+        return out
+    out.update(e=lk["energy_J"] / lk["period_s"] / p_avail_w, tk=lk["time_s"] / lk["period_s"], reachable=True,
+               level_served=lk["level_served"], period_s=lk["period_s"])
+    out["cost"] = max(out["e"], out["tk"])
+    return out
+
+
+def track_file_demands(doc: dict, sectors: List[dict], g: dict, p_avail_w: float) -> Tuple[list, List[dict]]:
+    """The allocation demands of the tracks of a track file in the fast estimate, with the same score, level,
+    cut-offs and tiers as the exact slice (tracking.track_file_loads, allocation.items): (demands, rows)."""
+    from . import allocation as al
+    from . import margin
+    from . import threat as th
+    from . import trackfile as tf
+    by_id = {str(s.get("id")): s for s in sectors}
+    mission = {"global": g, "sectors": sectors}
+    realloc = margin.realloc_mode(mission) == "PRIO_TRACK"
+    n_lv = th.n_levels()
+    t_now = float(doc.get("t_s", 0.0))
+    demands, rows = [], []
+    for t in doc.get("tracks", []):
+        origin = by_id.get(str(t.get("origin_volume")))
+        if origin is None:
+            continue
+        thr = th.score(tf.track_view(t))
+        lev = th.level_of(thr.score, previous=t.get("level"))
+        c = fast_track_cost(t, origin, lev, p_avail_w)
+        low = th.low_since(t.get("low_since_s"), t_now, thr.score)
+        why = th.cut_reason(t["r_km"], thr.score, lev, c["cost"], t_now, low, bool(t.get("designated")), mission)
+        if why != th.OUT_OF_DOMAIN and not c["reachable"]:
+            why = "unreachable"
+        rows.append({**c, "score": thr.score, "kept": why is None, "cut_reason": why,
+                     "origin_volume": t.get("origin_volume")})
+        if why is not None:
+            continue
+        prot = th.protected(lev, bool(t.get("designated")))
+        tier = (3, -1 - lev) if (realloc or prot) else (4, al.TRACK_AFTER_SEARCH + n_lv - 1 - lev)
+        r = np.full((1, 4, 3), np.nan)
+        r[0, c["face"]] = (c["e"] * p_avail_w / rm.CHAIN_EFF, 0.0, c["tk"])
+        demands.append(al.Demand(f"track {t['id']}", tier, "track", r, rr_s=float(c["period_s"]), n_targets=1.0,
+                                 sector=t.get("origin_volume")))
+    return demands, rows
+
+
 def allocation_demands(table: CostTable, sectors_ship: List[dict], grid: geo.SphereGrid, eps_min: float,
                        eps_max: float, sky: Optional[dict] = None, g: Optional[dict] = None,
                        f_ghz: float = geo.VIZ_FREQ_GHZ, calib: Optional[dict] = None,
@@ -543,6 +655,7 @@ def allocation_demands(table: CostTable, sectors_ship: List[dict], grid: geo.Sph
     from . import allocation as al
     from . import margin
     g = g or {}
+    sectors_ship = _with_peak(sectors_ship)                 # 6.4-DI: the peak bracket of n_targets_peak
     p_avail = rm.face_elec_avail_w(rm.FACE_ELEC_POWER_MW)
     on = (calib or {}).get(ALWAYS_ON_KEY)
     demands = []
@@ -716,6 +829,12 @@ def allocation_demands(table: CostTable, sectors_ship: List[dict], grid: geo.Sph
             add_tracks(sec, sid, mask_all if mask_all is not None else mask, inst)
         except (KeyError, TypeError, ValueError, ZeroDivisionError):
             continue                                   # (a sector mid-edit: left out)
+    if g.get("_track_file"):                          # 6.4-DI (DI-4f): the tracks of the radar's estimate, a load
+        try:
+            t_dem = track_file_demands(g["_track_file"], sectors_ship, g, p_avail)[0]
+        except (KeyError, TypeError, ValueError):
+            t_dem = []
+        demands.extend(t_dem)
     budgets = al.Budgets(face_w=_cap_w(g), ceiling=float(g.get("load_ceiling") or al.LOAD_CEILING))
     return demands, budgets
 
@@ -831,7 +950,7 @@ def _live_allocation(table: CostTable, sectors_ship: List[dict], grid: geo.Spher
     priced by the table while their cost profile is computed; profiles as allocation_demands). A result with volumes
     estimating is not kept in the cache (the next call takes the profiles that are ready)."""
     from . import allocation as al
-    gk = {k: (g or {}).get(k) for k in ("face_elec_mw", "realloc_mode", "load_ceiling")}
+    gk = {k: (g or {}).get(k) for k in ("face_elec_mw", "realloc_mode", "load_ceiling", "di_radius_km", "_track_file")}
     key = _key([sectors_ship, eps_min, eps_max, sky, gk, id(grid), calib, profiles])
     hit = _LIVE_CACHE.get(key)
     if hit is not None:
@@ -867,7 +986,8 @@ def _live_allocation(table: CostTable, sectors_ship: List[dict], grid: geo.Spher
     # a load: the spare goes to realloc_mode), then the peak apart (every track present, no spare: the P4 search
     # shed, never P1). The confirmation of the false alarms (nominal view) comes with each volume's instant profile
     # (d, 12 November 2026); the true detections of new_targets_per_rr at the peak stay the exact calculation's.
-    nominal = [d for d in demands if d.kind != "track"]
+    # (6.4-DI: the tracks of a track file are there, a load in the nominal view too; the brackets are the peak)
+    nominal = [d for d in demands if d.kind != "track" or d.label.startswith("track ")]
     out = al.solve(nominal, budgets)
     if len(nominal) < len(demands):
         import dataclasses as _dcs
@@ -892,6 +1012,12 @@ def _live_allocation(table: CostTable, sectors_ship: List[dict], grid: geo.Spher
                 out["status"] = "NOT_TENABLE"
             elif v > budgets.ceiling + 1e-9:
                 out["flags"].append(f"{n} at {100 * v:.0f} %, above the load ceiling {100 * budgets.ceiling:.0f} %")
+    if gk.get("_track_file"):                         # 6.4-DI (DI-4f): each track's fast cost and cut-off
+        try:
+            out["track_file"] = track_file_demands(gk["_track_file"], _with_peak(sectors_ship), gk,
+                                                   rm.face_elec_avail_w(rm.FACE_ELEC_POWER_MW))[1]
+        except (KeyError, TypeError, ValueError):
+            out["track_file"] = []
     out["reach"] = reach                              # per volume: the range reachable at full pulse per scan angle
     out["blind"] = blind                              # per volume: the blind range of each scan-angle bin (5.5)
     out["out_of_reach"] = {}                           # per volume: the share of its directions out of reach
@@ -1138,7 +1264,7 @@ def live_allocation_async(table: CostTable, sectors_ship: List[dict], grid: geo.
     """live_allocation (profiles "background") computed in the worker process: the result of these inputs when known,
     else the last one given to `tag` with "stale": True (None the first time); the views poll core.background and
     are redrawn when a result differs (core.cost_profile.generation)."""
-    gk = {k: (g or {}).get(k) for k in ("face_elec_mw", "realloc_mode", "load_ceiling", "spectrum_exclusions_ghz")}
+    gk = {k: (g or {}).get(k) for k in ("face_elec_mw", "realloc_mode", "load_ceiling", "spectrum_exclusions_ghz", "di_radius_km", "_track_file")}
     res_deg = float(getattr(grid, "res_deg", 1.0))
     key = _key([sectors_ship, eps_min, eps_max, sky, gk, res_deg, calib, relief])
     with _A_LOCK:

@@ -157,6 +157,15 @@ D_coll, the level thresholds and h, the parameter set of each level, s_drop / t_
    `tracking.budget` (brackets -> peak bracket with migration at loading, tracks of the file added per face); d3 the
    consumers (scheduler, allocation, margin, Monte-Carlo, verdict), then N3 with the user's OK, MODEL_VERSION 6.54.0.
 
+## 3 quater. DI-4 progress (9 December 2026)
+
+DI-4a threat score, DI-4b level parameter sets and DI radius, DI-4c domain and cut-offs, DI-4d1 track file and the
+cost of a track (`core/trackfile.py`), DI-4d2 peak of tracks and migration of the brackets, tracks of the file in
+`tracking.budget`, DI-4d3 scheduler, DI-4e exact slice (`core/exact_slice.py`), DI-4f fast estimate
+(`cost_estimate.fast_track_cost`, `track_file_demands`): done, decision journal items 14-22 (the choices marked
+[D] there for the user's review). Next: DI-4g GUI (n_targets_peak / peak_level fields, DI radius), DI-4h N3,
+refreeze, reference cases, MODEL_VERSION 6.54.0, DI-4i docs and the user's check.
+
 ## 4. Open questions for DI-3 (collected)
 
 - DI: centre (ship), radius value, one per radar configuration (parameter file) or per mission.

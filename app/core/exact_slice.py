@@ -105,5 +105,5 @@ def exact_slice(mission: dict, track_doc: dict, plan: Optional[dict] = None, wor
 
 
 # the keys of a track's cost (core/trackfile.track_cost) carried to the second pass
-tf_COST_KEYS = ("id", "origin_volume", "level", "score", "face", "theta_deg", "range_km", "sizing_class", "f_ku_ghz",
+tf_COST_KEYS = ("id", "origin_volume", "level", "level_served", "score", "face", "theta_deg", "range_km", "sizing_class", "f_ku_ghz",
                 "period_s", "e", "tk", "q_w", "cost", "reachable", "mode", "p_loss", "why", "driver")

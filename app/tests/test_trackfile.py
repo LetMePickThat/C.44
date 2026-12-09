@@ -237,3 +237,51 @@ def test_track_tiers_of_the_allocation():
     assert al.tier_name((3, -1 - 7)) == "P3 track L7"
     assert al.tier_name((4, al.TRACK_AFTER_SEARCH + n - 1 - 2)) == "P4' track L2 (after the search)"
     assert (3, -1 - 9) < (3, -1 - 2) < (3, 0) and (4, 2) < (4, al.TRACK_AFTER_SEARCH) < (5, 0)
+
+
+# ----------------------------------------------------------------------------- DI-4f: the fast estimate
+def test_fast_track_cost_follows_the_exact_one():
+    """The fast estimate of a track (the exact update under a cold sky, on a grid rounded up) stays at or above the
+    exact cost of the slice and close to it (cold sky, no clutter: the same look); measured 1.00-1.21 on eight cases
+    of mission_example (9 December 2026)."""
+    from core import cost_estimate as ce
+    m = md.load_mission(MISSION)
+    origin = m["sectors"][0]
+    pw = rm.face_elec_avail_w(rm.FACE_ELEC_POWER_MW)
+    t = _track()
+    x = tf.track_cost(t, origin, trk.KU_REF_GHZ, pw, -90.0, 90.0, None, level=6)
+    f = ce.fast_track_cost(t, origin, 6, pw)
+    assert f["reachable"] and f["face"] == x["face"] and f["level_served"] == x["level_served"]
+    assert 0.99 <= f["cost"] / x["cost"] <= 1.3
+    g = ce.fast_track_cost(dict(t, r_km=[v * 1.004 for v in t["r_km"]]), origin, 6, pw)
+    assert g["cost"] == pytest.approx(f["cost"])                      # the same cell of the table
+    assert not ce.fast_track_cost(_track(r_km=[0.0, 0.0, -900.0]), origin, 6, pw)["reachable"]
+
+
+def test_track_file_in_the_fast_estimate():
+    """The tracks of a track file in the fast estimate's allocation: the same levels, cut-offs and tiers as the
+    exact slice; the volumes with n_targets_peak get their peak bracket."""
+    from core import allocation as al
+    from core import cost_estimate as ce
+    sec = _cap_sector(n_targets_peak=2)
+    pk = ce._with_peak([sec])[0]
+    assert pk["tracking"][0][md.PEAK_KEY] and "tracking" not in sec          # (a copy)
+    u = (0.0, math.cos(math.radians(20)), math.sin(math.radians(20)))
+    R = th.di_radius_km(None)
+    doc = {"format": tf.FORMAT, "t_s": 0.0, "tracks": [
+        {"id": "IN", "origin_volume": "S02", "r_km": [300 * x for x in u], "v_kmps": [-5 * x for x in u],
+         "class_probs": {"KKV": 1.0}, "identity": "hostile"},
+        {"id": "MILD", "origin_volume": "S02", "r_km": [400 * x for x in u], "v_kmps": [0.1, 0.0, 0.0],
+         "class_probs": {"DEBRIS": 1.0}, "identity": "unknown"},
+        {"id": "FAR", "origin_volume": "S02", "r_km": [R * 1.1 * x for x in u], "v_kmps": [0.0, 0.0, 0.0],
+         "class_probs": {"KKV": 1.0}}]}
+    pw = rm.face_elec_avail_w(rm.FACE_ELEC_POWER_MW)
+    dem, rows = ce.track_file_demands(doc, [pk], {}, pw)
+    by = {r["id"]: r for r in rows}
+    assert by["FAR"]["cut_reason"] == th.OUT_OF_DOMAIN and by["IN"]["kept"]
+    tiers = {d.label: d.tier for d in dem}
+    assert tiers["track IN"] == (3, -1 - by["IN"]["level"])                  # protected: may degrade the search
+    if by["MILD"]["kept"]:
+        assert tiers["track MILD"][0] == 4 and tiers["track MILD"][1] >= al.TRACK_AFTER_SEARCH
+    dem2, _ = ce.track_file_demands(doc, [pk], {"realloc_mode": "PRIO_TRACK"}, pw)
+    assert all(d.tier[0] == 3 for d in dem2)

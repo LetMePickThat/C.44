@@ -3097,3 +3097,18 @@ environment). A search volume says where tracks FORM, not where they live. Decis
    dropped by the policy OK; cut for resources DEGRADED, NOK when protected; beyond the Ku reach ALERT). A track
    still partly served by the rule is reported (`tracks_partly_served`, no further cut [D]). An unreachable track
    is reported unreachable, not too costly. tests/test_trackfile.py 11 passed.
+22. **DI-4f coded** (9 December 2026): the fast estimate prices a track of the track file by
+   `cost_estimate.fast_track_cost`: the exact update of the slice (`tracking._track_update`) under a cold sky, no
+   clutter nor jammer, on a table filled as the tracks come (scan angle rounded up on 1 deg, range on 2 %, the
+   filter's steady state shared on 25 % of range) [D]. Measured on eight tracks of mission_example (6 classes,
+   levels 2-9): 1.00 to 1.21 x the exact cost (prudent); first call of a cell 0.4-12 s, then a few ms. The
+   simpler look of the volume brackets' estimate (acceleration zero, no pointing law) was measured first and
+   refused: 0.06 to 1.0 x the exact cost (median 0.49), no constant factor holds. `track_file_demands`: the same
+   score, level, cut-offs and tiers as the slice; mission key `_track_file` of the global settings (`g`) carried
+   to the live rule and its cache; the tracks of the file stay in the nominal view (a load), the brackets remain
+   the peak; `live_allocation` reports `track_file` (each track's fast cost and cut-off). The volumes with
+   n_targets_peak get their peak bracket in the fast estimate (`_with_peak`), so the cost profiles (their key
+   holds the brackets) follow the peak level. Also (both methods) a level whose period and accuracies the filter
+   cannot hold for the sizing class (a KKV at L2 measured infeasible) is served at the first higher level that
+   holds them (`level_served`) [D]. Not done for the MVP: the recalibration of the fast estimate on the slice per
+   face (DI-3e). tests/test_trackfile.py 14 passed.
