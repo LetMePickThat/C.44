@@ -1,0 +1,188 @@
+{
+ "A": [
+  {
+   "band": "S",
+   "class": "calibration S",
+   "engine": 3.3333333333333335e-05,
+   "face": 1,
+   "gap_pct": 0.0,
+   "kind": "cal",
+   "rho": 3.3333333333333335e-05,
+   "state": "info"
+  },
+  {
+   "band": "S",
+   "class": "search S01",
+   "engine": 0.005088119387873599,
+   "face": 1,
+   "gap_pct": 0.0003431177285406761,
+   "kind": "search",
+   "rho": 0.005088101929693832,
+   "state": "OK"
+  },
+  {
+   "band": "S",
+   "class": "confirmation S01",
+   "engine": 8.959230147357792e-05,
+   "face": 1,
+   "gap_pct": -2.793615048092757,
+   "kind": "confirm",
+   "rho": 9.216709531776499e-05,
+   "state": "info"
+  },
+  {
+   "band": "Ku",
+   "class": "calibration Ku",
+   "engine": 0.0001666666666666667,
+   "face": 1,
+   "gap_pct": 0.0,
+   "kind": "cal",
+   "rho": 0.0001666666666666667,
+   "state": "OK"
+  },
+  {
+   "band": "S",
+   "class": "calibration S",
+   "engine": 3.3333333333333335e-05,
+   "face": 2,
+   "gap_pct": 0.0,
+   "kind": "cal",
+   "rho": 3.3333333333333335e-05,
+   "state": "info"
+  },
+  {
+   "band": "S",
+   "class": "search S01",
+   "engine": 0.005088101929693078,
+   "face": 2,
+   "gap_pct": -1.4810375148499588e-11,
+   "kind": "search",
+   "rho": 0.005088101929693832,
+   "state": "OK"
+  },
+  {
+   "band": "S",
+   "class": "confirmation S01",
+   "engine": 9.201371502691778e-05,
+   "face": 2,
+   "gap_pct": -0.1664154547980523,
+   "kind": "confirm",
+   "rho": 9.216709531776499e-05,
+   "state": "info"
+  },
+  {
+   "band": "Ku",
+   "class": "calibration Ku",
+   "engine": 0.0001666666666666667,
+   "face": 2,
+   "gap_pct": 0.0,
+   "kind": "cal",
+   "rho": 0.0001666666666666667,
+   "state": "OK"
+  },
+  {
+   "band": "S",
+   "class": "calibration S",
+   "engine": 3.3333333333333335e-05,
+   "face": 3,
+   "gap_pct": 0.0,
+   "kind": "cal",
+   "rho": 3.3333333333333335e-05,
+   "state": "info"
+  },
+  {
+   "band": "S",
+   "class": "search S01",
+   "engine": 0.005088119387873599,
+   "face": 3,
+   "gap_pct": 0.0003431177285406761,
+   "kind": "search",
+   "rho": 0.005088101929693832,
+   "state": "OK"
+  },
+  {
+   "band": "S",
+   "class": "confirmation S01",
+   "engine": 9.519978549183864e-05,
+   "face": 3,
+   "gap_pct": 3.29042611532655,
+   "kind": "confirm",
+   "rho": 9.216709531776499e-05,
+   "state": "info"
+  },
+  {
+   "band": "Ku",
+   "class": "calibration Ku",
+   "engine": 0.0001666666666666667,
+   "face": 3,
+   "gap_pct": 0.0,
+   "kind": "cal",
+   "rho": 0.0001666666666666667,
+   "state": "OK"
+  },
+  {
+   "band": "S",
+   "class": "calibration S",
+   "engine": 3.3333333333333335e-05,
+   "face": 4,
+   "gap_pct": 0.0,
+   "kind": "cal",
+   "rho": 3.3333333333333335e-05,
+   "state": "info"
+  },
+  {
+   "band": "S",
+   "class": "search S01",
+   "engine": 0.005088101929693078,
+   "face": 4,
+   "gap_pct": -1.4810375148499588e-11,
+   "kind": "search",
+   "rho": 0.005088101929693832,
+   "state": "OK"
+  },
+  {
+   "band": "S",
+   "class": "confirmation S01",
+   "engine": 9.175882938972411e-05,
+   "face": 4,
+   "gap_pct": -0.4429627804080294,
+   "kind": "confirm",
+   "rho": 9.216709531776499e-05,
+   "state": "info"
+  },
+  {
+   "band": "Ku",
+   "class": "calibration Ku",
+   "engine": 0.0001666666666666667,
+   "face": 4,
+   "gap_pct": 0.0,
+   "kind": "cal",
+   "rho": 0.0001666666666666667,
+   "state": "OK"
+  }
+ ],
+ "T_s": 600.0,
+ "_outs": [],
+ "_report_lines": [
+  "Engine (loop/fastengine scheduler) against the plan's rho on KKV test over 600 s; judged per class at +/-10 % when rho >= 0.0001.",
+  "",
+  "| Face | Band | Class | plan rho | engine | gap | state |",
+  "|---|---|---|---|---|---|---|",
+  "| F1 | S | calibration S | 0.00003 | 0.00003 | +0.0 % | info |",
+  "| F1 | S | search S01 | 0.00509 | 0.00509 | +0.0 % | OK |",
+  "| F1 | S | confirmation S01 | 0.00009 | 0.00009 | -2.8 % | info |",
+  "| F1 | Ku | calibration Ku | 0.00017 | 0.00017 | +0.0 % | OK |",
+  "| F2 | S | calibration S | 0.00003 | 0.00003 | +0.0 % | info |",
+  "| F2 | S | search S01 | 0.00509 | 0.00509 | -0.0 % | OK |",
+  "| F2 | S | confirmation S01 | 0.00009 | 0.00009 | -0.2 % | info |",
+  "| F2 | Ku | calibration Ku | 0.00017 | 0.00017 | +0.0 % | OK |",
+  "| F3 | S | calibration S | 0.00003 | 0.00003 | +0.0 % | info |",
+  "| F3 | S | search S01 | 0.00509 | 0.00509 | +0.0 % | OK |",
+  "| F3 | S | confirmation S01 | 0.00009 | 0.00010 | +3.3 % | info |",
+  "| F3 | Ku | calibration Ku | 0.00017 | 0.00017 | +0.0 % | OK |",
+  "| F4 | S | calibration S | 0.00003 | 0.00003 | +0.0 % | info |",
+  "| F4 | S | search S01 | 0.00509 | 0.00509 | -0.0 % | OK |",
+  "| F4 | S | confirmation S01 | 0.00009 | 0.00009 | -0.4 % | info |",
+  "| F4 | Ku | calibration Ku | 0.00017 | 0.00017 | +0.0 % | OK |"
+ ]
+}

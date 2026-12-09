@@ -1,11 +1,23 @@
 # Sincerisation report (SINC)
 
-Generated 2026-12-10 00:22 by tools/sinc/report.py from tools/sinc/results/. Test values only: the gaps measure each model against the exact calculation (the arbiter), never the radar's performance. Tolerances: radar_system.toml [tool.sinc] (D, MVP values; Sincerisation_specification.md).
+Generated 2026-12-10 00:38 by tools/sinc/report.py from tools/sinc/results/. Test values only: the gaps measure each model against the exact calculation (the arbiter), never the radar's performance. Tolerances: radar_system.toml [tool.sinc] (D, MVP values; Sincerisation_specification.md).
 
 ## Gaps out of tolerance (for SINC-d)
 
 | Model | Where | Gap | Note |
 |---|---|---|---|
+| S2 | mission_redundancy_demo.json | F4 S_time -25.8 % | tolerance 10 % |
+| S2 | mission_redundancy_demo.json | F1 Ku_time +20.6 % | tolerance 10 % |
+| S2 | mission_sky_demo.json | F3 energy_MW +12.3 % | tolerance 10 % |
+| S2 | mission_sky_demo.json | F4 energy_MW -36.1 % | tolerance 10 % |
+| S2 | mission_sky_demo.json | F1 S_time +16.1 % | tolerance 10 % |
+| S2 | mission_sky_demo.json | F2 S_time -12.4 % | tolerance 10 % |
+| S2 | mission_sky_demo.json | F3 S_time +16.3 % | tolerance 10 % |
+| S2 | mission_sky_demo.json | F4 S_time -64.4 % | tolerance 10 % |
+| S2 | mission_synthetic_mix.json | F2 energy_MW -10.2 % | tolerance 10 % |
+| S2 | mission_synthetic_mix.json | F4 energy_MW -11.4 % | tolerance 10 % |
+| S2 | mission_synthetic_mix.json | F2 S_time -12.4 % | tolerance 10 % |
+| S2 | mission_synthetic_mix.json | F4 S_time -21.9 % | tolerance 10 % |
 | S2 | mission_veille500.json | F1 energy_MW -21.7 % | tolerance 10 % |
 | S2 | mission_veille500.json | F2 energy_MW -24.2 % | tolerance 10 % |
 | S2 | mission_veille500.json | F3 energy_MW -24.2 % | tolerance 10 % |
@@ -20,6 +32,30 @@ Generated 2026-12-10 00:22 by tools/sinc/report.py from tools/sinc/results/. Tes
 | S3 | mission_sky_demo.json F2 | sum of track costs -20.6 % | tolerance 10 % |
 | S3 | reachability | 12 tracks reachable by one model only | no Ku look holds the track at its level (range, jammer, clut |
 | S3 | per track | 67 of 324 tracks beyond +/-20 % | see the table |
+| S5 / exact | KKV test, tracking budget | false alarms -50 % vs budget | relieved volume S02 counted again in the exact plan's budget |
+
+## S1 real-time engine vs plan
+
+Engine (loop/fastengine scheduler) against the plan's rho on KKV test over 600 s; judged per class at +/-10 % when rho >= 0.0001.
+
+| Face | Band | Class | plan rho | engine | gap | state |
+|---|---|---|---|---|---|---|
+| F1 | S | calibration S | 0.00003 | 0.00003 | +0.0 % | info |
+| F1 | S | search S01 | 0.00509 | 0.00509 | +0.0 % | OK |
+| F1 | S | confirmation S01 | 0.00009 | 0.00009 | -2.8 % | info |
+| F1 | Ku | calibration Ku | 0.00017 | 0.00017 | +0.0 % | OK |
+| F2 | S | calibration S | 0.00003 | 0.00003 | +0.0 % | info |
+| F2 | S | search S01 | 0.00509 | 0.00509 | -0.0 % | OK |
+| F2 | S | confirmation S01 | 0.00009 | 0.00009 | -0.2 % | info |
+| F2 | Ku | calibration Ku | 0.00017 | 0.00017 | +0.0 % | OK |
+| F3 | S | calibration S | 0.00003 | 0.00003 | +0.0 % | info |
+| F3 | S | search S01 | 0.00509 | 0.00509 | +0.0 % | OK |
+| F3 | S | confirmation S01 | 0.00009 | 0.00010 | +3.3 % | info |
+| F3 | Ku | calibration Ku | 0.00017 | 0.00017 | +0.0 % | OK |
+| F4 | S | calibration S | 0.00003 | 0.00003 | +0.0 % | info |
+| F4 | S | search S01 | 0.00509 | 0.00509 | -0.0 % | OK |
+| F4 | S | confirmation S01 | 0.00009 | 0.00009 | -0.4 % | info |
+| F4 | Ku | calibration Ku | 0.00017 | 0.00017 | +0.0 % | OK |
 
 ## S2 fast estimate vs exact (test missions, per face)
 
@@ -29,6 +65,9 @@ Variant B raw (no calibration: a mission never computed exactly) judged at +/-10
 |---|---|---|---|---|---|---|---|---|
 | mission_example.csv | -0.1 .. -0.0 % | -1.7 .. +0.3 % | -0.1 .. -0.0 % | OK | -0.1 .. +0.1 % | -1.1 .. +1.1 % | -0.1 .. -0.0 % | +8.3 pts |
 | mission_example.json | -0.9 .. +0.2 % | -6.4 .. +1.4 % | -0.2 .. -0.2 % | OK | -0.4 .. +0.6 % | -2.6 .. +3.4 % | -0.2 .. -0.2 % | +3.6 pts |
+| mission_redundancy_demo.json | -2.4 .. +2.0 % | -25.8 .. +4.2 % | -0.2 .. +20.6 % | OUT | -1.0 .. +1.4 % | -11.4 .. +1.2 % | -0.2 .. +20.6 % | -15.8 pts |
+| mission_sky_demo.json | -36.1 .. +12.3 % | -64.4 .. +16.3 % | -6.5 .. -0.0 % | OUT | -47.9 .. +39.8 % | -85.9 .. +51.3 % | -6.5 .. -0.0 % | -54.4 pts |
+| mission_synthetic_mix.json | -11.4 .. -0.1 % | -21.9 .. -4.0 % | -2.9 .. -0.1 % | OUT | -2.2 .. +6.0 % | -2.6 .. +11.8 % | -2.9 .. -0.1 % | -11.9 pts |
 | mission_veille500.json | -26.8 .. -21.7 % | -28.9 .. -23.4 % | -4.7 .. -4.7 % | OUT | -0.4 .. +6.4 % | -0.4 .. +7.0 % | -4.7 .. -4.7 % | -18.9 pts |
 
 ## S3 fast cost of a track vs exact
@@ -85,4 +124,27 @@ Worst tracks out of tolerance:
 | mission_environment.json|E_KKV_SPJ|az+0|r0.2|L6 | F2 | 10 deg |  | -100.0 % |
 | mission_environment.json|E_KKV_SPJ|az+90|r0.6|L0 | F3 | 10 deg |  | -100.0 % |
 | mission_environment.json|E_KKV_SPJ|az+90|r0.6|L6 | F3 | 10 deg |  | -100.0 % |
+
+## S4 exact slice consistency
+
+| Mission | empty file = plan | differences | peak reserve (DI-4j) |
+|---|---|---|---|
+| mission_example.json | OK | 0 | n/a |
+
+## S5 engine statistics vs Monte-Carlo
+
+KKV test over 600 s, seed 1. False alarms per face: the engine's count against the mean of its own draws (the plan's false alarms per pointing x looks) and against the tracking budget's false_alarms_per_rr_face / revisit.
+
+| Face | count | mean of the draws | sigma | budget mean | draws vs budget | state |
+|---|---|---|---|---|---|---|
+| F1 | 700 | 723.5 | -0.87 | 1461.2 | -50.5 % | OK |
+| F2 | 764 | 723.5 | +1.51 | 1461.2 | -50.5 % | OK |
+| F3 | 762 | 723.5 | +1.43 | 1461.2 | -50.5 % | OK |
+| F4 | 708 | 723.5 | -0.58 | 1461.2 | -50.5 % | OK |
+
+True echoes: 11703, detected 1658 (fraction 0.1417), mean Pd of their SNR 0.1430, difference -0.0014 (standard error 0.0032), OK. Eclipsed echoes count as not detected in the fraction (a small bias down).
+
+Not compared yet: cumulative Pd and confirmation probability (the engine's confirmation and tracking chain comes with R3).
+
+Draws vs budget -50 %: on KKV test S02 is RELIEVED (its positions scanned by S01) and the tracking budget of the exact plan still counts its false alarms (S01 2.41 + S02 2.46 per revisit of 2 s per face), the engine draws those of S01 only (2.41 / 2 s x 600 s = 723 = the mean of its draws): the exact plan counts the false alarms of a relieved volume twice (confirmation load of the false alarms overestimated in the arbiter).
 
