@@ -1,0 +1,6 @@
+{
+ "_outs": [],
+ "_report_lines": [
+  "tests/test_loop.py::test_look_tables_snr_within_tolerance (C1: the SNR of the look tables against the full model montecarlo.bin_model within tool.loop.snr_table_tol_db = 0.5 dB) passed on 9 December 2026 in R1 h (tests/test_loop.py, 18 passed, model V6.54.0); not run again in SINC (no code change of the tables since). State: OK."
+ ]
+}

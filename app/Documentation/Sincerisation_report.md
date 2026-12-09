@@ -1,6 +1,6 @@
 # Sincerisation report (SINC)
 
-Generated 2026-12-10 00:47 by tools/sinc/report.py from tools/sinc/results/. Test values only: the gaps measure each model against the exact calculation (the arbiter), never the radar's performance. Tolerances: radar_system.toml [tool.sinc] (D, MVP values; Sincerisation_specification.md).
+Generated 2026-12-10 00:49 by tools/sinc/report.py from tools/sinc/results/. Test values only: the gaps measure each model against the exact calculation (the arbiter), never the radar's performance. Tolerances: radar_system.toml [tool.sinc] (D, MVP values; Sincerisation_specification.md).
 
 ## Gaps out of tolerance (for SINC-d)
 
@@ -66,6 +66,17 @@ Engine (loop/fastengine scheduler) against the plan's rho on KKV test over 600 s
 | F4 | S | search S01 | 0.00509 | 0.00509 | -0.0 % | OK |
 | F4 | S | confirmation S01 | 0.00009 | 0.00009 | -0.4 % | info |
 | F4 | Ku | calibration Ku | 0.00017 | 0.00017 | +0.0 % | OK |
+
+Tracks of a track file (Truth geometry at t = 330 s, 6 tracks; slice verdict OK): admitted 6, track classes in the scheduler 6.
+
+| Face | Track class | rho | engine | gap | state |
+|---|---|---|---|---|---|
+| F1 | track OBJ-1 L4 | 2.24e-07 | 2.24e-07 | -0.4 % | info |
+| F1 | track OBJ-1/KKV#0 L6 | 1.73e-04 | 1.73e-04 | +0.0 % | OK |
+| F1 | track OBJ-1/KKV#1 L6 | 1.73e-04 | 1.73e-04 | +0.0 % | OK |
+| F1 | track OBJ-1/KKV#2 L6 | 1.74e-04 | 1.74e-04 | +0.0 % | OK |
+| F1 | track OBJ-1/KKV#3 L6 | 1.73e-04 | 1.73e-04 | +0.0 % | OK |
+| F1 | track OBJ-1/KKV#4 L6 | 1.74e-04 | 1.74e-04 | +0.0 % | OK |
 
 ## S2 fast estimate vs exact (test missions, per face)
 
@@ -161,4 +172,8 @@ True echoes: 11703, detected 1658 (fraction 0.1417), mean Pd of their SNR 0.1430
 Not compared yet: cumulative Pd and confirmation probability (the engine's confirmation and tracking chain comes with R3).
 
 Draws vs budget -50 %: on KKV test S02 is RELIEVED (its positions scanned by S01) and the tracking budget of the exact plan still counts its false alarms (S01 2.41 + S02 2.46 per revisit of 2 s per face), the engine draws those of S01 only (2.41 / 2 s x 600 s = 723 = the mean of its draws): the exact plan counts the false alarms of a relieved volume twice (confirmation load of the false alarms overestimated in the arbiter).
+
+## S6 look tables vs full model
+
+tests/test_loop.py::test_look_tables_snr_within_tolerance (C1: the SNR of the look tables against the full model montecarlo.bin_model within tool.loop.snr_table_tol_db = 0.5 dB) passed on 9 December 2026 in R1 h (tests/test_loop.py, 18 passed, model V6.54.0); not run again in SINC (no code change of the tables since). State: OK.
 
