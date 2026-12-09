@@ -295,6 +295,58 @@ def _sky_surfaces(sky: Optional[dict]):
         return ()
 
 
+# B1-e (V6.53.7, user 8-9 December 2026, option a): the fast estimate counts its search positions on the real scan
+# lattice, as the plan (optimizer.positions_table, B1) and the RMPv2 engine: per owner face and 1-deg scan bin, the
+# analytic weights w dOmega / cell of the display grid are scaled by N_lattice / N_analytic, N_lattice counted on the
+# exact calculation's raster (sphere_res_deg, the plan's code and lattice cache), so that the scaled weights of the
+# volume add up to the plan's positions face by face. The track split between faces and the cost profiles' Pfa bucket
+# stay analytic (decision 3); the instant profile (path B) is already rescaled on the plan's positions. Live cost
+# measured 9 December 2026: +2.8 to +3.5 s per instant on MOONTEST_VELOCITY, in the estimate's worker.
+_SCALE_CACHE: "Dict[str, np.ndarray]" = {}
+_SCALE_LOCK = threading.Lock()
+
+
+def lattice_scale(sec: dict, grid: geo.SphereGrid, eps_min: float, eps_max: float, f_ghz: float) -> np.ndarray:
+    """Factor (grid shape) turning the analytic positions per cell of the grid (grid.w dOmega / beam_cell_area_uv(f_ghz))
+    into lattice ones: per owner face k and 1-deg bin b, N_lattice[k, b] / N_analytic[k, b] over the volume's swept
+    directions (mask, eps window, scan limit); a bin with lattice points but no grid cell gives them to the nearest
+    bin of that face with cells (the face total kept); 1 outside the faces. Cached (read-only)."""
+    from . import optimizer as mo
+    from . import scanorder as so
+    key = repr((mo.sector_geometry_key(sec), eps_min, eps_max, f_ghz, grid.n_phi, grid.n_eps))
+    with _SCALE_LOCK:
+        hit = _SCALE_CACHE.get(key)
+    if hit is not None:
+        return hit
+    sph = mo._sphere(eps_min, eps_max)
+    pos, _ = mo.positions_table(sph, sph.mask(sec), f_ghz)
+    nb = len(pos[0])
+    lim = rm.band_for_frequency(f_ghz).scan_limit_deg(f_ghz)
+    whole = grid.sector_mask(sec) & grid.scanned(eps_min, eps_max) & (grid.theta <= lim)
+    own = np.clip(grid.owner, 0, 3)
+    b_cell = so.pointing_bins(grid.theta, lim, mo.THETA_BIN_DEG, nb)
+    weight = grid.w * grid.d_omega / rm.beam_cell_area_uv(f_ghz)
+    ratio = np.ones((4, nb))
+    for k in range(4):
+        sel = whole & (grid.owner == k)
+        est = np.bincount(b_cell[sel], weights=weight[sel], minlength=nb)[:nb]
+        lat = np.asarray(pos[k], float).copy()
+        have = np.flatnonzero(est > 0.0)
+        if not len(have):
+            continue
+        lost = np.flatnonzero((lat > 0.0) & (est <= 0.0))
+        for b in lost:                                 # (lattice points in a bin no grid cell centre falls in)
+            lat[have[np.argmin(np.abs(have - b))]] += lat[b]
+        ratio[k] = np.where(est > 0.0, lat / np.where(est > 0.0, est, 1.0), 1.0)
+    out = np.where(grid.owner >= 0, ratio[own, b_cell], 1.0)
+    out.setflags(write=False)
+    with _SCALE_LOCK:
+        if len(_SCALE_CACHE) >= mo.LATTICE_CACHE_SIZE:   # (the plan's lattice_cache_size: one entry per volume)
+            _SCALE_CACHE.clear()
+        _SCALE_CACHE[key] = out
+    return out
+
+
 def estimate_sector_faces(table: CostTable, sec: dict, grid: geo.SphereGrid, eps_min: float, eps_max: float,
                            p_avg_max_w: float, f_ghz: float = geo.VIZ_FREQ_GHZ,
                            sky: Optional[dict] = None) -> Dict[int, FaceBudgetEstimate]:
@@ -305,7 +357,9 @@ def estimate_sector_faces(table: CostTable, sec: dict, grid: geo.SphereGrid, eps
     if not mask.any():
         return {}
     cell = rm.beam_cell_area_uv(f_ghz)
-    weight = grid.w * grid.d_omega / cell  # beam positions per raster cell (same convention as the optimiser)
+    # beam positions per raster cell, on the scan lattice (B1-e: the plan's count, same convention as the optimiser)
+    weight_a = grid.w * grid.d_omega / cell     # (analytic: the track split between faces, decision 3)
+    weight = weight_a * lattice_scale(sec, grid, eps_min, eps_max, f_ghz)
     rr = sec.get("rr_target_s", 1.0) or 1.0
     # Another RX weighting than the table's only changes eta_illum_rx: the SNR scales as eta / R^4, so the energy of
     # the sector's range is the table's at the equivalent range R (eta_table / eta)^(1/4)
@@ -328,13 +382,15 @@ def estimate_sector_faces(table: CostTable, sec: dict, grid: geo.SphereGrid, eps
         if not mask.any():
             return {}
     face_sel: Dict[int, Tuple[np.ndarray, np.ndarray]] = {}
+    face_sel_a: Dict[int, Tuple[np.ndarray, np.ndarray]] = {}
     npos_all = 0.0
     for k in range(4):
         sel = mask & (grid.owner == k)
         if sel.any():
             face_sel[k] = (sel, weight[sel])
-            npos_all += float(weight[sel].sum())
-    at_by_face = _estimate_at_faces(sec, grid, face_sel, npos_all, p_avg_max_w)
+            face_sel_a[k] = (sel, weight_a[sel])
+            npos_all += float(weight_a[sel].sum())
+    at_by_face = _estimate_at_faces(sec, grid, face_sel_a, npos_all, p_avg_max_w)
 
     out: Dict[int, FaceBudgetEstimate] = {}
     for k, (sel, w_sel) in face_sel.items():
@@ -642,7 +698,8 @@ def allocation_demands(table: CostTable, sectors_ship: List[dict], grid: geo.Sph
                                                      sector=sid))
             if rows is None:
                 rows = np.full((int(mask.sum()), 4, 3), np.nan)
-                base = (weight * fac)[mask] / rr
+                # (B1-e: the positions on the scan lattice, as the plan counts them)
+                base = (weight * fac * lattice_scale(sec, grid, eps_min, eps_max, f_ghz))[mask] / rr
                 for k in range(4):
                     ok = reach[k][mask]
                     e = np.exp(np.interp(np.clip(theta[k][mask][ok], th_grid[0], th_grid[-1]), th_grid, log_e)) * base[ok]

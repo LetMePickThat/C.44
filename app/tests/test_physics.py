@@ -2895,6 +2895,32 @@ def test_plan_positions_are_the_scan_lattice_pointings():
     assert all(two[k, c].sum() > 0 for k in range(4) if pos[k].sum() > 0 for c in (0, 1))
 
 
+def test_fast_estimate_positions_are_the_plan_lattice_count():
+    """B1-e (V6.53.7): the fast estimate's search positions per face (estimate_sector_faces, and the cells' scaled
+    weights path A uses, cost_estimate.lattice_scale) equal the plan's lattice count (positions_table on the
+    sphere_res_deg raster) on a box across two faces and on a cap; the factor is cached and read-only."""
+    from core import geometry as geo
+    grid = geo.SphereGrid(res_deg=tb.GRID_RES_DEG)
+    table = ce.load_table()
+    f = geo.VIZ_FREQ_GHZ
+    sph = mo._sphere(-90.0, 90.0)
+    for sec in ({"id": "A", "shape": "box", "phi_min_deg": 20.0, "phi_max_deg": 70.0, "eps_min_deg": -10.0,
+                 "eps_max_deg": 30.0, "range_km": 2000.0, "rr_target_s": 10.0},
+                {"id": "B", "shape": "cap", "phi0_deg": 0.0, "eps0_deg": 40.0, "radius_deg": 25.0, "range_km": 2000.0,
+                 "rr_target_s": 10.0}):
+        pos, _ = mo.positions_table(sph, sph.mask(sec), f)
+        est = ce.estimate_sector_faces(table, sec, grid, -90.0, 90.0, 1e6, f_ghz=f)
+        sc = ce.lattice_scale(sec, grid, -90.0, 90.0, f)
+        assert sc is ce.lattice_scale(sec, grid, -90.0, 90.0, f) and not sc.flags.writeable
+        w = grid.w * grid.d_omega / rm.beam_cell_area_uv(f) * sc
+        m = grid.sector_mask(sec) & grid.scanned(-90.0, 90.0)
+        assert sum(float(p.sum()) for p in pos.values()) > 10
+        for k in range(4):
+            assert est.get(k) is None or est[k].positions == pytest.approx(float(pos[k].sum()), rel=1e-9)
+            if pos[k].sum() > 0:
+                assert float(w[m & (grid.owner == k)].sum()) == pytest.approx(float(pos[k].sum()), rel=1e-9)
+
+
 
 # ----------------------------------------------------------------------------- compute and data (step 4.4)
 from core import compute as cmp  # noqa: E402

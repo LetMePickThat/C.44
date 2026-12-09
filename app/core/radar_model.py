@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # ============================================================
-# Radar Performance Model - V6.53.6
+# Radar Performance Model - V6.53.7
 #
 # Port of V5.4.0 to the current space AESA (4 faces, S-band surveillance +
 # Ku-band confirmation/tracking, fully digital TRM architecture).
@@ -10,6 +10,13 @@
 #                         [?] known conflict between sources, to settle
 # Every value, with its tag and source, lives in radar_system.toml (repository root).
 #
+# Changes V6.53.6 -> V6.53.7 (RMPv2 B1-e, user 8-9 December 2026, option a; tool only, the RF model is unchanged): the
+#   fast estimate (cost_estimate: allocation_demands where no instant profile prices the volume, estimate_sector_faces)
+#   counts its search positions on the real scan lattice, as the plan since B1: per owner face and 1-deg bin the
+#   analytic weights w dOmega / cell scaled by N_lattice / N_analytic (cost_estimate.lattice_scale, N_lattice from
+#   optimizer.positions_table on the sphere_res_deg raster); the track split between faces and the cost profiles'
+#   Pfa bucket stay analytic; the recalibration ratios (path C) are measured again. Live cost +2.8 to +3.5 s per
+#   instant on MOONTEST_VELOCITY, in the estimate's worker (accepted by the user, 9 December 2026).
 # Changes V6.53.5 -> V6.53.6 (RMPv2 B1-f fix, user 8 December 2026; tool only, the RF model is unchanged): a search
 #   pointing on the scan limit falls in the last 1-deg bin INSIDE the cone, [lim - 1, lim] (scanorder.pointing_bins),
 #   no longer in a bin beyond it: that bin made a 75-80 deg report group judged at 76 deg, beyond the Ku scan limit,
@@ -854,7 +861,7 @@ except ImportError:            # run as a script: python core/radar_model.py
     import detection
     from params import P
 
-MODEL_VERSION = "6.53.6"
+MODEL_VERSION = "6.53.7"
 
 # =============================================================================
 # PARAMETERS -- all values come from radar_system.toml (core/params.py): edit them there, not here.
