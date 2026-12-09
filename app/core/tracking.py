@@ -2268,19 +2268,26 @@ def track_file_loads(doc: dict, mission: dict, secs: Dict[str, dict], f_ku: Dict
         jobs.append((t, thr, lev))
     args = [(t, secs[t["origin_volume"]], f_ku.get(t["origin_volume"], KU_REF_GHZ), p_avg_max, eps[0], eps[1], sky,
              lev, g) for t, _, lev in jobs]
-    n = len(args)
-    if n and mo._freq_parallel_ok(n):
+    # a cost already computed for the same Ku frequency and level (the exact slice's admission, "_cost") is taken
+    # as it is; a track cut by the admission ("_cut") keeps its cost, it is not counted
+    todo = [i for i, a in enumerate(args) if not _cost_reusable(a[0].get("_cost"), a[2], a[7])]
+    costs = [a[0].get("_cost") for a in args]
+    if todo and mo._freq_parallel_ok(len(todo)):
         ex = mo._executor()
-        costs = list(ex.map(_track_cost_task, args))
+        for i, c in zip(todo, ex.map(_track_cost_task, [args[i] for i in todo])):
+            costs[i] = c
     else:
-        costs = [_track_cost_task(a) for a in args]
+        for i in todo:
+            costs[i] = _track_cost_task(args[i])
     e, tk, q = np.zeros(4), np.zeros(4), np.zeros(4)
     rows = []
     for (t, thr, lev), c in zip(jobs, costs):
         low = th_.low_since(t.get("low_since_s"), t_now, thr.score)
         why = th_.cut_reason(t["r_km"], thr.score, lev, c["cost"], t_now, low, bool(t.get("designated")), mission)
-        if why is None and not c["reachable"]:
+        if why != th_.OUT_OF_DOMAIN and not c["reachable"]:       # (its cost is infinite: unreachable, not costly)
             why = "unreachable: " + str(c["why"])
+        if why is None and t.get("_cut"):
+            why = str(t["_cut"])
         kept = why is None
         if kept:
             k = c["face"]
@@ -2288,6 +2295,7 @@ def track_file_loads(doc: dict, mission: dict, secs: Dict[str, dict], f_ku: Dict
             tk[k] += c["tk"]
             q[k] += c["q_w"]
         rows.append({**{k_: v_ for k_, v_ in c.items()}, "kept": kept, "cut_reason": why, "low_since_s": low,
+                     "designated": bool(t.get("designated")),
                      "capability": thr.capability, "intent": thr.intent, "opportunity": thr.opportunity,
                      "override": thr.override,
                      "cost_per_threat": th_.cost_per_threat(c["cost"], thr.score) if c["reachable"] else math.inf})
@@ -2296,6 +2304,10 @@ def track_file_loads(doc: dict, mission: dict, secs: Dict[str, dict], f_ku: Dict
             "faces": {str(k): {"energy_fraction": float(e[k]), "ku_time_fraction": float(tk[k]),
                                "tracks": sum(1 for r in rows if r["kept"] and r["face"] == k)} for k in range(4)},
             "_e": e, "_tk": tk, "_q": q}
+
+
+def _cost_reusable(c: Optional[dict], f: float, lev: int) -> bool:
+    return bool(c) and c.get("level") == lev and abs(float(c.get("f_ku_ghz", -1.0)) - float(f)) < 1e-9
 
 
 def _track_cost_task(a: tuple) -> dict:

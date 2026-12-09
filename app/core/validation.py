@@ -209,6 +209,31 @@ def _tracking(t: _Table, out: dict, secs: Dict[str, dict]) -> None:
                       f"against {d.get('against')}: {d['looks']} looks", state="ALERT" if late else None, unit="km")
 
 
+def _track_file(t: _Table, out: dict) -> None:
+    """6.4-DI (DI-4e): one row per track of the track file (the exact slice): held, dropped by the policy (out of the
+    domain of interest, too costly, low threat: information, OK), cut for lack of resources (DEGRADED; NOK for a
+    protected track), or beyond the Ku reach (ALERT)."""
+    from . import threat as th_
+    tf_ = (out.get("tracking") or {}).get("track_file") or {}
+    policy = (th_.OUT_OF_DOMAIN, th_.TOO_COSTLY, th_.LOW_THREAT)
+    for r in tf_.get("tracks", []):
+        obj = f"track {r['id']} L{r['level']}"
+        pr = f"P3 track L{r['level']}"
+        face = f"face F{r['face'] + 1}" if r.get("face", -1) >= 0 else "no face"
+        if r.get("kept"):
+            t.add("track", obj, "track held", "spec", 1.0, 1.0, 0.0, pr, "6.4",
+                  f"{face}, cost {r['cost']:.3g} of the face, score {r['score']:.3f}")
+            continue
+        why = str(r.get("cut_reason"))
+        if why in policy:
+            state = "OK"
+        elif why.startswith("unreachable"):
+            state = "ALERT"
+        else:
+            state = "NOK" if th_.protected(int(r["level"]), bool(r.get("designated"))) else "DEGRADED"
+        t.add("track", obj, "track held", "spec", 0.0, 1.0, None, pr, "6.4", f"{face}: {why}", state=state)
+
+
 def _faces(t: _Table, out: dict) -> Dict[str, dict]:
     """Face resources; returns per face its binding resource and load."""
     _ship, util = margin.utilisation(out)
@@ -436,6 +461,7 @@ def verdict(mission: dict, out: dict, real: Optional[tuple] = None) -> dict:
     t = _Table(ceiling)
     _sectors(t, out, secs)
     _tracking(t, out, secs)
+    _track_file(t, out)                                  # 6.4-DI: the tracks of the exact slice
     faces = _faces(t, out)
     ship = _ship(t, out, secs)
     _flight(t, out)
@@ -758,8 +784,8 @@ def _items(mission: dict, out: dict) -> Dict[tuple, dict]:
 
     for it in allocation.items(mission, out):
         kind = it["kind"]
-        if kind not in ("search", "confirm", "track", "burn_through"):
-            continue
+        if kind not in ("search", "confirm", "track", "burn_through") or it.get("track_id"):
+            continue                       # (6.4-DI: a track of the track file has no lever of the preparation)
         br = int(it["label"].rsplit("/", 1)[1]) if kind == "track" else None
         x = item((kind, it["sector"], br))
         x["ship"] += sum(it["w"]) / ship_w

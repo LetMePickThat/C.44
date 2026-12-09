@@ -3086,3 +3086,14 @@ environment). A search volume says where tracks FORM, not where they live. Decis
    speeds up the brackets only, the tracks of the file keep their level's period [D]); the Monte-Carlo verifies the
    brackets only, a track of the file keeps the loss probability of its `_track_update` [D]. The N3 and
    MODEL_VERSION 6.54.0 are moved to DI-4h (one N3 for the whole of DI-4, the user's OK asked then).
+21. **DI-4e coded** (9 December 2026): `core/exact_slice.exact_slice(mission, track_doc, plan=None)`: (1) every
+   track priced at its level of now (`tracking.track_file_loads`); (2) `admit`: protected first, then the higher
+   level, then the lower cost / S; a track takes what the plan in force leaves under the load ceiling (energy drawn
+   through the power chain over the face's cap, Ku time); beyond, admitted if protected or if realloc_mode is
+   PRIO_TRACK (the search degraded by the allocation rule), else cut for lack of resources [D: 'reallocation
+   allowed' read as PRIO_TRACK]; (3) `optimizer.run` with `_track_file` (costs reused, the cut tracks marked),
+   the allocation rule with a demand per kept track (tier P3 by level when it may degrade the search, else after
+   P4: `P4' track Lk (after the search)`), the scheduler, and `validation.verdict` with one row per track (held OK;
+   dropped by the policy OK; cut for resources DEGRADED, NOK when protected; beyond the Ku reach ALERT). A track
+   still partly served by the rule is reported (`tracks_partly_served`, no further cut [D]). An unreachable track
+   is reported unreachable, not too costly. tests/test_trackfile.py 11 passed.

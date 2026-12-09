@@ -55,8 +55,13 @@ TIER_NAMES = {(0, 0): "always-on", (1, 0): "P1 self-protection search", (2, 0): 
 def tier_name(t: Tuple[int, int]) -> str:
     if t in TIER_NAMES:
         return TIER_NAMES[t]
+    if t[0] == 3 and t[1] < 0:                         # 6.4-DI: a track of the track file, by its level
+        return f"P3 track L{-1 - t[1]}"
     if t[0] == 3:
         return "P3 tracks " + next((c for c, r in CLASS_RANK.items() if r == t[1]), "other")
+    if t[0] == 4 and t[1] >= TRACK_AFTER_SEARCH:     # 6.4-DI: a track served after the search
+        from .threat import n_levels
+        return f"P4' track L{n_levels() - 1 - (t[1] - TRACK_AFTER_SEARCH)} (after the search)"
     return f"P4_{t[1]} search"
 
 
@@ -140,7 +145,32 @@ def items(mission: dict, res: dict) -> List[dict]:
                         "tier": (3, 9), "w": w, "ts": [0.0] * 4,
                         "tk": [float(bt.get("faces", {}).get(str(k), {}).get("ku_time_fraction", 0.0))
                                for k in range(4)]})
+    # 6.4-DI (DI-4e, decision DI-3c): each kept track of the track file a demand of one track on its face; it may
+    # degrade the search (tier P3, the higher level first) when the mission allows the reallocation to the tracks
+    # (realloc_mode PRIO_TRACK) or when it is protected, else it takes only what the search leaves (after P4)
+    tfile = trk.get("track_file") or {}
+    if tfile.get("tracks"):
+        from . import margin as _mg
+        from . import threat as _th
+        n_lv = _th.n_levels()
+        realloc = _mg.realloc_mode(mission) == "PRIO_TRACK"
+        for t in tfile["tracks"]:
+            if not t.get("kept") or t.get("face") is None or t["face"] < 0:
+                continue
+            k = int(t["face"])
+            prot = _th.protected(int(t["level"]), bool(t.get("designated")))
+            tier = (3, -1 - int(t["level"])) if (realloc or prot) else (4, TRACK_AFTER_SEARCH + n_lv - 1 - int(t["level"]))
+            w = [0.0] * 4
+            tk = [0.0] * 4
+            w[k] = float(t["e"]) * k_w
+            tk[k] = float(t["tk"])
+            out.append({"label": f"track {t['id']}", "sector": t.get("origin_volume"), "kind": "track",
+                        "tier": tier, "w": w, "ts": [0.0] * 4, "tk": tk, "n_targets": 1.0,
+                        "rr_s": float(t["period_s"]), "track_id": t["id"]})
     return out
+
+
+TRACK_AFTER_SEARCH = 1000      # 6.4-DI: tier (4, 1000 + ...) of a track that may not degrade the search (after P4_n)
 
 
 # ============================================================================= final allocation rule (pass R1)

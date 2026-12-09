@@ -172,3 +172,68 @@ def test_budget_with_a_track_file():
                 if c.label.startswith("track ")]
     out = sch.schedule(m, res2)
     assert str(near["face"]) in out["faces"]
+
+
+# ----------------------------------------------------------------------------- DI-4e: the exact slice
+def _row(id_, level, face=0, e=0.0, tk=0.1, cps=1.0, designated=False, kept=True, why=None):
+    return {"id": id_, "level": level, "face": face, "e": e, "tk": tk, "cost_per_threat": cps,
+            "designated": designated, "kept": kept, "cut_reason": why}
+
+
+def test_admission_order_and_lack_of_resources():
+    """DI-3c: protected first, then the higher level, then the lower cost / S; what the plan leaves is taken first;
+    beyond it a protected track (or any with realloc_mode PRIO_TRACK) degrades the search, the others are cut."""
+    from core import exact_slice as xs
+    plan = {"global": {"face_elec_avail_kW": 1000.0},
+            "tracking": {"faces": {str(k): {"total_energy": 0.0, "total_ku_time": 0.5, "cap_MW": 10.0}
+                                   for k in range(4)}}}
+    m = {"global": {"load_ceiling": 0.8}, "sectors": []}
+    rows = [_row("low", 2, tk=0.2, cps=1.0), _row("high", 7, tk=0.2, cps=5.0), _row("cheap2", 2, tk=0.05, cps=0.1),
+            _row("prot", 3, tk=0.35, designated=True), _row("gone", 5, kept=False, why=th.OUT_OF_DOMAIN)]
+    adm = {a["id"]: a for a in xs.admit(rows, plan, m)}
+    order = [a["id"] for a in xs.admit(rows, plan, m) if a["id"] != "gone"]
+    assert order == ["prot", "high", "cheap2", "low"]
+    assert adm["prot"]["admitted"] and adm["prot"]["reason"].startswith("protected")   # 0.5 + 0.35 > 0.8
+    assert not adm["high"]["admitted"] and adm["high"]["reason"] == xs.LACK
+    assert not adm["low"]["admitted"] and not adm["gone"]["admitted"] and adm["gone"]["reason"] == th.OUT_OF_DOMAIN
+    m2 = {"global": {"load_ceiling": 0.8, "realloc_mode": "PRIO_TRACK"}, "sectors": []}
+    adm2 = {a["id"]: a for a in xs.admit(rows, plan, m2)}
+    assert adm2["high"]["admitted"] and "PRIO_TRACK" in adm2["high"]["reason"]
+
+
+def test_exact_slice_end_to_end():
+    """The slice of a track file written by the test: the plan in force, the admission, the search planned again
+    under the tracks and the complete verdict with a row per track (test inputs, not a reference)."""
+    import math as _m
+    from core import exact_slice as xs
+    m = {"global": {}, "sectors": [_cap_sector(n_targets_peak=1)]}
+    u = (_m.cos(_m.radians(20)) * _m.cos(_m.radians(90)), _m.cos(_m.radians(20)) * _m.sin(_m.radians(90)),
+         _m.sin(_m.radians(20)))
+    doc = {"format": tf.FORMAT, "t_s": 100.0, "tracks": [
+        {"id": "IN", "origin_volume": "S02", "r_km": [300 * x for x in u], "v_kmps": [-5 * x for x in u],
+         "class_probs": {"KKV": 1.0}, "identity": "hostile"},
+        {"id": "BELOW", "origin_volume": "S02", "r_km": [0.0, 0.0, -400.0], "v_kmps": [0.0, 0.0, 1.0],
+         "class_probs": {"DEBRIS": 1.0}}]}
+    out = xs.exact_slice(m, doc, workers=1)
+    adm = {a["id"]: a for a in out["admission"]}
+    assert adm["IN"]["admitted"] and adm["IN"]["reason"] == "unused resources"
+    assert not adm["BELOW"]["admitted"] and adm["BELOW"]["reason"].startswith("unreachable")
+    rows = {r["object"].split()[1]: r for r in out["verdict"]["constraints"] if r["object"].startswith("track ")
+            and r["quantity"] == "track held"}
+    assert rows["IN"]["state"] == "OK" and rows["BELOW"]["state"] == "ALERT"
+    tr = {t["id"]: t for t in out["tracks"]}
+    k = str(tr["IN"]["face"])
+    assert out["result"]["tracking"]["faces"][k]["track_file_ku_time"] == pytest.approx(tr["IN"]["tk"])
+    dem = [d for d in out["result"]["power_allocation"]["rule"]["demands"] if d["label"] == "track IN"]
+    lv = tr["IN"]["level"]
+    assert th.protected(lv)                                        # a closing hostile KKV: protected, may degrade
+    assert len(dem) == 1 and dem[0]["tier"] == f"P3 track L{lv}" and out["tracks_partly_served"] == []
+    assert "_track_file" not in m                                  # the caller's mission untouched
+
+
+def test_track_tiers_of_the_allocation():
+    from core import allocation as al
+    n = th.n_levels()
+    assert al.tier_name((3, -1 - 7)) == "P3 track L7"
+    assert al.tier_name((4, al.TRACK_AFTER_SEARCH + n - 1 - 2)) == "P4' track L2 (after the search)"
+    assert (3, -1 - 9) < (3, -1 - 2) < (3, 0) and (4, 2) < (4, al.TRACK_AFTER_SEARCH) < (5, 0)
