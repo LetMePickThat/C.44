@@ -3080,3 +3080,9 @@ environment). A search volume says where tracks FORM, not where they live. Decis
    to their faces (`track_file_energy`, `track_file_ku_time`, report `track_file`). The Ku frequency / confirmation
    choice is made without the tracks [D]. tests/test_trackfile.py 7 passed; the snapshots of the missions with
    brackets will move (N3 at DI-4h).
+20. **DI-4d3 coded** (9 December 2026): the scheduler gives every kept track of the track file a P3 update class
+   on its face, priority (3, (n-1-level)/n) (the higher level first, all before the burn-through P3') [D]; the
+   margin reuse, the allocation and the verdict read the face totals, which hold the tracks (the margin reuse
+   speeds up the brackets only, the tracks of the file keep their level's period [D]); the Monte-Carlo verifies the
+   brackets only, a track of the file keeps the loss probability of its `_track_update` [D]. The N3 and
+   MODEL_VERSION 6.54.0 are moved to DI-4h (one N3 for the whole of DI-4, the user's OK asked then).

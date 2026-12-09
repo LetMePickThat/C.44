@@ -162,3 +162,13 @@ def test_budget_with_a_track_file():
     k = str(near["face"])
     assert near["tk"] > 0.0 and withf["faces"][k]["track_file_ku_time"] == pytest.approx(near["tk"])
     assert withf["faces"][k]["total_ku_time"] == pytest.approx(plain["faces"][k]["total_ku_time"] + near["tk"])
+    # DI-4d3: the kept track is a P3 update class of its face, ranked by its level, scheduled with the others
+    from core import scheduler as sch
+    res2 = dict(res, tracking=withf)
+    cls = [c for c in sch._classes(near["face"], m, res2)["Ku"] if c.label.startswith("track ")]
+    assert len(cls) == 1 and cls[0].kind == "update" and cls[0].prio[0] == 3 and cls[0].prio < (3, 1)
+    assert cls[0].period == pytest.approx(near["period_s"]) and cls[0].rho == pytest.approx(near["tk"])
+    assert not [c for k in range(4) if k != near["face"] for c in sch._classes(k, m, res2)["Ku"]
+                if c.label.startswith("track ")]
+    out = sch.schedule(m, res2)
+    assert str(near["face"]) in out["faces"]

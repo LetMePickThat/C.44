@@ -127,6 +127,15 @@ def _classes(k: int, mission: dict, res: dict, scans: Optional[Dict[str, Dict[in
         tk = float(bt.get("faces", {}).get(str(k), {}).get("ku_time_fraction", 0.0))
         if tk > 0.0 and bt.get("time_s"):
             out["Ku"].append(Klass((3, 1), f"burn-through {r['id']}", tk, float(bt["time_s"]), "burn_through", r["id"]))
+    # 6.4-DI (DI-4d3): each kept track of the track file, its updates in P3 ranked by its level (the higher first,
+    # all before the burn-through P3')
+    from .threat import n_levels
+    n = n_levels()
+    for t in (trk.get("track_file") or {}).get("tracks", []):
+        if t.get("kept") and t.get("face") == k and t.get("tk", 0.0) > 0.0:
+            out["Ku"].append(Klass((3, (n - 1 - int(t["level"])) / n), f"track {t['id']} L{t['level']}",
+                                   float(t["tk"]), float(t["tk"]) * float(t["period_s"]), "update",
+                                   t.get("origin_volume"), float(t["period_s"]), 1.0))
     return out
 
 
