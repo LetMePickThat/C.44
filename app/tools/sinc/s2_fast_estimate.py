@@ -4,7 +4,7 @@ served), on the test missions whose exact run is frozen in tests/snapshots (V6.5
 Two variants: B raw (realloc NONE, no calibration: a mission never computed exactly) judged against
 tool.sinc.face_tol_pct, and C recalibrated (the calibration measured on this exact run, as after an exact
 calculation of the same instant) for information. Each mission saved as soon as it is done (results/S2.json:
-resumes after a crash). Run from app/: python tools/sinc/s2_fast_estimate.py [mission ...]"""
+resumes after a crash). Run from app/: python tools/sinc/s2_fast_estimate.py [mission ... | path of a work file with its exact kept]"""
 from __future__ import annotations
 
 import os
@@ -45,10 +45,27 @@ def compare(est: list, ex: list) -> list:
     return rows
 
 
+def _work(path: str):
+    """A work file (scenario + mission): the mission as the exact calculation used it and its last kept exact result
+    at t_nav (tools/sinc/exact_workfile.py)."""
+    from sim import document as d
+    doc = d.load(path)
+    mission = d.working_mission(doc, path)
+    t = (mission.get(d.LINK_KEY) or {}).get("t_s")
+    ent = [e for e in d.kept_entries(mission.get(d.RESULTS_KEY)) if e.get("t_s") == t]
+    if not ent:
+        raise ValueError(f"{path}: no exact calculation kept at t = {t}: run tools/sinc/exact_workfile.py first")
+    used = {k: v for k, v in mission.items() if k not in d.DERIVED_KEYS}
+    return used, ent[-1]["exact"]
+
+
 def one(name: str, steps: Steps) -> dict:
-    case = os.path.splitext(name)[0] + ("_csv" if name.endswith(".csv") else "")
-    res = tb.load_snapshot(case)["run"]
-    mission = md.load_mission(os.path.join(tb.MISSIONS_DIR, name))
+    case = os.path.splitext(os.path.basename(name))[0] + ("_csv" if name.endswith(".csv") else "")
+    if name.endswith(".json") and os.path.sep in os.path.normpath(name) and os.path.exists(name):
+        mission, res = _work(name)
+    else:
+        res = tb.load_snapshot(case)["run"]
+        mission = md.load_mission(os.path.join(tb.MISSIONS_DIR, name))
     meas = calibration.measure(mission, res)
     resolved, _ = frames.resolve(mission)
     g = {**md.GLOBAL_DEFAULTS, **resolved["global"]}
