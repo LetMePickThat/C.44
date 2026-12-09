@@ -2941,3 +2941,16 @@ Discussion after the N3 of the main PC: the exact calculation is the best plan f
 - Left: exact vs estimate again on MOONTEST_VELOCITY t=0 (V6.45: -12 / +6 % per face); engine calibration x1.5;
   scan_tx_vs_plan.py on the mean of the 3 shifts.
 
+### Phase 6, 9 December 2026 (afternoon): RMPv2 engine calibration phase (framing, spec section 8)
+
+- The "engine calibration x1.5" left open by B1-f-4 is the measurement window: 200 s of KKV test measured against a
+  calibration interval of 300 s, the first calibration of every face released at t = 0 (one per 200 s against the
+  plan's one per 300 s). A real point remains: the four faces deaf together at t = 0.
+- Questions to the user and decisions (all as recommended): Q1 the diagnostic over 600 s, calibration compared by
+  count too; Q2 fixed stagger, face k at k x 0.25 x interval, Ku offset by 0.125 x interval; Q3 first proposed in the
+  shared core, then corrected before coding: the offline scheduler of RMP builds one window per face and band with
+  one calibration at t = 0 to measure its delay, a phase would push it out of the window and the faces are
+  independent there: **the RMPv2 engine only**, RMP unchanged (no model version, no snapshot); Q4 scan_tx_vs_plan.py
+  on the mean of the frame shifts; Q5 the KKV test check on the main PC (the plan rebuild crashed on this machine,
+  BrokenProcessPool in the tracking budget, cause not verified).
+
