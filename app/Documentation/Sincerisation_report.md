@@ -1,11 +1,15 @@
 # Sincerisation report (SINC)
 
-Generated 2026-12-10 00:42 by tools/sinc/report.py from tools/sinc/results/. Test values only: the gaps measure each model against the exact calculation (the arbiter), never the radar's performance. Tolerances: radar_system.toml [tool.sinc] (D, MVP values; Sincerisation_specification.md).
+Generated 2026-12-10 00:47 by tools/sinc/report.py from tools/sinc/results/. Test values only: the gaps measure each model against the exact calculation (the arbiter), never the radar's performance. Tolerances: radar_system.toml [tool.sinc] (D, MVP values; Sincerisation_specification.md).
 
 ## Gaps out of tolerance (for SINC-d)
 
 | Model | Where | Gap | Note |
 |---|---|---|---|
+| S2 | mission_environment.json | F2 energy_MW -18.1 % | tolerance 10 % |
+| S2 | mission_environment.json | F2 S_time -19.8 % | tolerance 10 % |
+| S2 | mission_frames.json | F2 S_time -21.5 % | tolerance 10 % |
+| S2 | mission_frames.json | F1 Ku_time -10.7 % | tolerance 10 % |
 | S2 | mission_redundancy_demo.json | F4 S_time -25.8 % | tolerance 10 % |
 | S2 | mission_redundancy_demo.json | F1 Ku_time +20.6 % | tolerance 10 % |
 | S2 | mission_sky_demo.json | F3 energy_MW +12.3 % | tolerance 10 % |
@@ -69,8 +73,10 @@ Variant B raw (no calibration: a mission never computed exactly) judged at +/-10
 
 | Mission | B energy | B S time | B Ku time | B state | C energy | C S time | C Ku time | worst margin (B) |
 |---|---|---|---|---|---|---|---|---|
+| mission_environment.json | -18.1 .. +3.3 % | -19.8 .. +4.3 % | -4.8 .. +1.8 % | OUT | -2.0 .. +7.8 % | -3.5 .. +8.8 % | -4.8 .. +1.8 % | -9.8 pts |
 | mission_example.csv | -0.1 .. -0.0 % | -1.7 .. +0.3 % | -0.1 .. -0.0 % | OK | -0.1 .. +0.1 % | -1.1 .. +1.1 % | -0.1 .. -0.0 % | +8.3 pts |
 | mission_example.json | -0.9 .. +0.2 % | -6.4 .. +1.4 % | -0.2 .. -0.2 % | OK | -0.4 .. +0.6 % | -2.6 .. +3.4 % | -0.2 .. -0.2 % | +3.6 pts |
+| mission_frames.json | -7.7 .. +0.3 % | -21.5 .. +5.3 % | -10.7 .. -4.1 % | OUT | -11.2 .. +11.2 % | -32.4 .. +45.3 % | -10.7 .. -4.1 % | -11.5 pts |
 | mission_redundancy_demo.json | -2.4 .. +2.0 % | -25.8 .. +4.2 % | -0.2 .. +20.6 % | OUT | -1.0 .. +1.4 % | -11.4 .. +1.2 % | -0.2 .. +20.6 % | -15.8 pts |
 | mission_sky_demo.json | -36.1 .. +12.3 % | -64.4 .. +16.3 % | -6.5 .. -0.0 % | OUT | -47.9 .. +39.8 % | -85.9 .. +51.3 % | -6.5 .. -0.0 % | -54.4 pts |
 | mission_synthetic_mix.json | -11.4 .. -0.1 % | -21.9 .. -4.0 % | -2.9 .. -0.1 % | OUT | -2.2 .. +6.0 % | -2.6 .. +11.8 % | -2.9 .. -0.1 % | -11.9 pts |
