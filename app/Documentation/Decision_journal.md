@@ -3022,3 +3022,10 @@ environment). A search volume says where tracks FORM, not where they live. Decis
    generic 0.30, ST 0.30, ship 0.50, KKV 1.00; lam 0.5, p_min 0.20; w_id friendly 0.05, neutral 0.05, pending 0.40,
    unknown 0.50, suspect 0.75, hostile 1.00; the 10 levels: L0 and L9 set by hand, the others interpolated
    (geometric for periods and accuracies), each editable.
+10. **Threat model, every remaining value** (user, same evening: "apply every suggestion, on every step of the
+   threat model; we aim at the MVP and refine afterwards on complete scenarios"): cues (manoeuvre z0 3 / z1 6 / b 0.6,
+   jamming b 0.8, separation tau 60 s / b 0.5, hostile origin b 0.7), kinematics (D0 50 km, T0 300 s, k_sig 2,
+   rho_open 0.2), assembly (exponents 1/3, floors 0.05, s_ka 0.8, s_friend 0.1 unless d* < 1 km), levels (thresholds
+   k/10, hysteresis 0.03, L9 0.5 s / 0.1 deg / 5 m / 2 m/s / 0.95, L0 20 s / 1.0 deg / 200 m / 50 m/s / 0.80, between
+   geometric / linear, rank in P3 = level), cut-offs (kappa 0.05 on max(Ku time, energy) of the face, s_drop 0.1 for
+   30 s, L8 / L9 / designated protected). All [D], first values: measured and refined after the MVP.
