@@ -5,22 +5,22 @@
     "at_avg_power_kw": 0.0,
     "at_ku_time_fraction": 0.0,
     "at_unreachable_tracks": 0.0,
-    "avg_power_kw": 715.4668881463077,
-    "energy_fraction": 0.4011319048599521,
-    "energy_j_per_refresh": 14309337.762926154,
+    "avg_power_kw": 715.4668881463057,
+    "energy_fraction": 0.401131904859951,
+    "energy_j_per_refresh": 14309337.762926113,
     "positions": 35.33333333333333,
-    "time_fraction_min": 0.05840546025684145,
+    "time_fraction_min": 0.058405460256841284,
     "unreachable_pct": 0.0
    },
    "2": {
     "at_avg_power_kw": 0.0,
     "at_ku_time_fraction": 0.0,
     "at_unreachable_tracks": 0.0,
-    "avg_power_kw": 707.8103402093673,
-    "energy_fraction": 0.39683920353515173,
-    "energy_j_per_refresh": 14156206.804187344,
+    "avg_power_kw": 707.8103402093652,
+    "energy_fraction": 0.3968392035351506,
+    "energy_j_per_refresh": 14156206.804187305,
     "positions": 34.66666666666667,
-    "time_fraction_min": 0.057780435935458556,
+    "time_fraction_min": 0.05778043593545839,
     "unreachable_pct": 0.0
    }
   },
@@ -42,33 +42,33 @@
     "at_avg_power_kw": 0.0,
     "at_ku_time_fraction": 0.0,
     "at_unreachable_tracks": 0.0,
-    "avg_power_kw": 592.5958141026313,
-    "energy_fraction": 0.3322433108524413,
-    "energy_j_per_refresh": 11851916.282052627,
+    "avg_power_kw": 592.5958141026307,
+    "energy_fraction": 0.33224331085244097,
+    "energy_j_per_refresh": 11851916.282052614,
     "positions": 25.66666666666666,
-    "time_fraction_min": 0.048375168498173984,
+    "time_fraction_min": 0.04837516849817394,
     "unreachable_pct": 100.0
    },
    "1": {
     "at_avg_power_kw": 0.0,
     "at_ku_time_fraction": 0.0,
     "at_unreachable_tracks": 0.0,
-    "avg_power_kw": 313.97746045575093,
-    "energy_fraction": 0.17603383033143324,
-    "energy_j_per_refresh": 6279549.209115019,
+    "avg_power_kw": 313.97746045575025,
+    "energy_fraction": 0.17603383033143286,
+    "energy_j_per_refresh": 6279549.209115004,
     "positions": 14.0,
-    "time_fraction_min": 0.02563081309842865,
+    "time_fraction_min": 0.025630813098428594,
     "unreachable_pct": 32.17565523606332
    },
    "3": {
     "at_avg_power_kw": 0.0,
     "at_ku_time_fraction": 0.0,
     "at_unreachable_tracks": 0.0,
-    "avg_power_kw": 312.67003718056196,
-    "energy_fraction": 0.1753008136153228,
-    "energy_j_per_refresh": 6253400.74361124,
+    "avg_power_kw": 312.6700371805612,
+    "energy_fraction": 0.17530081361532235,
+    "energy_j_per_refresh": 6253400.743611224,
     "positions": 14.0,
-    "time_fraction_min": 0.02552408466780098,
+    "time_fraction_min": 0.025524084667800918,
     "unreachable_pct": 29.794702855110938
    }
   },
@@ -77,11 +77,11 @@
     "at_avg_power_kw": 0.0,
     "at_ku_time_fraction": 0.0,
     "at_unreachable_tracks": 0.0,
-    "avg_power_kw": 678.7819670979243,
-    "energy_fraction": 0.38056422730061584,
-    "energy_j_per_refresh": 13575639.341958486,
+    "avg_power_kw": 678.781967097924,
+    "energy_fraction": 0.3805642273006157,
+    "energy_j_per_refresh": 13575639.341958482,
     "positions": 29.0,
-    "time_fraction_min": 0.05541077282432035,
+    "time_fraction_min": 0.05541077282432033,
     "unreachable_pct": 100.0
    },
    "1": {
@@ -99,11 +99,11 @@
     "at_avg_power_kw": 0.0,
     "at_ku_time_fraction": 0.0,
     "at_unreachable_tracks": 0.0,
-    "avg_power_kw": 678.7819670979242,
-    "energy_fraction": 0.3805642273006158,
-    "energy_j_per_refresh": 13575639.341958484,
+    "avg_power_kw": 678.781967097924,
+    "energy_fraction": 0.3805642273006157,
+    "energy_j_per_refresh": 13575639.341958482,
     "positions": 28.999999999999996,
-    "time_fraction_min": 0.055410772824320345,
+    "time_fraction_min": 0.05541077282432033,
     "unreachable_pct": 100.0
    },
    "3": {
@@ -123,44 +123,44 @@
     "at_avg_power_kw": 0.0,
     "at_ku_time_fraction": 0.0,
     "at_unreachable_tracks": 0.0,
-    "avg_power_kw": 2.144853546111203,
-    "energy_fraction": 0.0012025283110254443,
-    "energy_j_per_refresh": 42897.070922224055,
+    "avg_power_kw": 2.1448535461112033,
+    "energy_fraction": 0.0012025283110254446,
+    "energy_j_per_refresh": 42897.07092222406,
     "positions": 367.33333333333337,
-    "time_fraction_min": 0.0001750900853968329,
+    "time_fraction_min": 0.00017509008539683292,
     "unreachable_pct": 0.0
    },
    "1": {
     "at_avg_power_kw": 0.0,
     "at_ku_time_fraction": 0.0,
     "at_unreachable_tracks": 0.0,
-    "avg_power_kw": 2.144853546111202,
-    "energy_fraction": 0.001202528311025444,
-    "energy_j_per_refresh": 42897.07092222404,
+    "avg_power_kw": 2.144853546111203,
+    "energy_fraction": 0.0012025283110254443,
+    "energy_j_per_refresh": 42897.070922224055,
     "positions": 367.33333333333326,
-    "time_fraction_min": 0.00017509008539683284,
+    "time_fraction_min": 0.0001750900853968329,
     "unreachable_pct": 0.0
    },
    "2": {
     "at_avg_power_kw": 0.0,
     "at_ku_time_fraction": 0.0,
     "at_unreachable_tracks": 0.0,
-    "avg_power_kw": 2.144853546111202,
-    "energy_fraction": 0.001202528311025444,
-    "energy_j_per_refresh": 42897.07092222404,
+    "avg_power_kw": 2.144853546111203,
+    "energy_fraction": 0.0012025283110254443,
+    "energy_j_per_refresh": 42897.070922224055,
     "positions": 367.33333333333326,
-    "time_fraction_min": 0.00017509008539683284,
+    "time_fraction_min": 0.0001750900853968329,
     "unreachable_pct": 0.0
    },
    "3": {
     "at_avg_power_kw": 0.0,
     "at_ku_time_fraction": 0.0,
     "at_unreachable_tracks": 0.0,
-    "avg_power_kw": 2.144853546111202,
-    "energy_fraction": 0.001202528311025444,
-    "energy_j_per_refresh": 42897.07092222404,
+    "avg_power_kw": 2.144853546111203,
+    "energy_fraction": 0.0012025283110254443,
+    "energy_j_per_refresh": 42897.070922224055,
     "positions": 367.33333333333326,
-    "time_fraction_min": 0.00017509008539683284,
+    "time_fraction_min": 0.0001750900853968329,
     "unreachable_pct": 0.0
    }
   }
@@ -2845,6 +2845,8 @@
        "total_energy": 0.05866490583380563,
        "total_ku_time": 0.0011212134680578106,
        "total_s_time": 0.002433333333333333,
+       "track_file_energy": 0.0,
+       "track_file_ku_time": 0.0,
        "transient_MW_per_us": {
         "Ku": 141.34615384615387,
         "S": 61.25000000000001
@@ -2895,6 +2897,8 @@
        "total_energy": 0.06203278017407931,
        "total_ku_time": 0.0009232480875310221,
        "total_s_time": 0.0032333333333333333,
+       "track_file_energy": 0.0,
+       "track_file_ku_time": 0.0,
        "transient_MW_per_us": {
         "Ku": 141.34615384615387,
         "S": 61.25000000000001
@@ -2945,6 +2949,8 @@
        "total_energy": 0.0549102480395538,
        "total_ku_time": 0.0008961700191991262,
        "total_s_time": 0.002133333333333333,
+       "track_file_energy": 0.0,
+       "track_file_ku_time": 0.0,
        "transient_MW_per_us": {
         "Ku": 141.34615384615387,
         "S": 61.25000000000001
@@ -2995,6 +3001,8 @@
        "total_energy": 0.32632933664262515,
        "total_ku_time": 0.009012212756828585,
        "total_s_time": 0.03443333333333334,
+       "track_file_energy": 0.0,
+       "track_file_ku_time": 0.0,
        "transient_MW_per_us": {
         "Ku": 141.34615384615387,
         "S": 61.25000000000001
@@ -3816,7 +3824,8 @@
        4.739
       ]
      },
-     "targets_view": "peak"
+     "targets_view": "peak",
+     "track_file": null
     }
    },
    "flags": [],
@@ -9140,6 +9149,8 @@
      "total_energy": 0.05792783392215197,
      "total_ku_time": 0.0010241751103804847,
      "total_s_time": 0.002433333333333333,
+     "track_file_energy": 0.0,
+     "track_file_ku_time": 0.0,
      "transient_MW_per_us": {
       "Ku": 141.34615384615387,
       "S": 61.25000000000001
@@ -9190,6 +9201,8 @@
      "total_energy": 0.0614319912571294,
      "total_ku_time": 0.0008445092901359521,
      "total_s_time": 0.0032333333333333333,
+     "track_file_energy": 0.0,
+     "track_file_ku_time": 0.0,
      "transient_MW_per_us": {
       "Ku": 141.34615384615387,
       "S": 61.25000000000001
@@ -9240,6 +9253,8 @@
      "total_energy": 0.054328113549186687,
      "total_ku_time": 0.0008197851379023936,
      "total_s_time": 0.002133333333333333,
+     "track_file_energy": 0.0,
+     "track_file_ku_time": 0.0,
      "transient_MW_per_us": {
       "Ku": 141.34615384615387,
       "S": 61.25000000000001
@@ -9290,6 +9305,8 @@
      "total_energy": 0.31905691828346067,
      "total_ku_time": 0.008048379896097312,
      "total_s_time": 0.03443333333333334,
+     "track_file_energy": 0.0,
+     "track_file_ku_time": 0.0,
      "transient_MW_per_us": {
       "Ku": 141.34615384615387,
       "S": 61.25000000000001
@@ -10191,7 +10208,8 @@
      4.714
     ]
    },
-   "targets_view": "nominal"
+   "targets_view": "nominal",
+   "track_file": null
   },
   "verdict": {
    "advice": [],

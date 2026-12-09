@@ -3126,3 +3126,17 @@ environment). A search volume says where tracks FORM, not where they live. Decis
    (shown under the fields when set). The results tab reads the derived bracket as before. Checked offscreen on
    mission_synthetic_mix (KV: 5 + 3 tracks -> 8 at L6; L9 -> period 0.5 s; saved without the derived bracket,
    reloaded valid).
+25. **Sincerisation pass** (user, 9 December 2026): the fidelity of the models against the exact calculation
+   (real-time engine, fast estimate, tracks outside the search volumes, sky / clutter / jammers) is checked in one
+   large pass after R1, to make sure everything runs as expected; no separate measurement before (tracker phase
+   SINC). Known open points for it: engine tracking never compared with the plan; the fast track cost measured
+   under a cold sky only, mostly on tracks inside their volume (1.00-1.21 x exact).
+26. **R5-min framed** (user, 9 December 2026, all as proposed: RMPv2_specification.md section 10, M1-M10): a Radar
+   layer in the Scenario Editor's ship view and a launcher RMPv2.bat; the fixed Pmiss plan; the fast engine played
+   per frame in a worker thread; speeds capped at x100, slow-down shown (x asked / x achieved); views Truth / Radar
+   / Both; one fading dot per detection (5 s), true and false alike; per-face counters; seek restarts the engine;
+   order DI-4h, R1 h, SINC, then R5-min coded.
+27. **Peak of tracks in the exact slice: the remaining reserve only** (user, 9 December 2026, option b): with a
+   track file, a volume's peak counts max(0, n_targets_peak - live tracks of the file born in this volume) at
+   peak_level, on the volume's faces; the real tracks are priced on the face that really sees them. Before: the
+   whole peak added to the file's tracks (a live track counted twice). To code after DI-4h (DI-4j).

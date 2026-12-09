@@ -2,9 +2,9 @@
 
 This document is **generated** by `tools/gen_reference_cases.py`; do not edit it by hand. It holds the reference cases of step 5.6: the verification matrix of the model (part A) and the reference missions of the frozen model (part B). The values of part B come from the test missions: **they are test values, not the performance of the radar**.
 
-- Model version: **V6.53.8**; stamp of the values `667d14b6020f5d04`; archived on 2026-12-09 at commit `d70afb9`
+- Model version: **V6.54.0**; stamp of the values `3069e9d33f68359b`; archived on 2026-12-09 at commit `5d02031`
 - Generated on 2026-12-09
-- Tests: 385; cited by the design reference: 272; not cited: 113
+- Tests: 407; cited by the design reference: 272; not cited: 135
 
 ## A. Verification matrix
 
@@ -332,7 +332,7 @@ For every model of the design reference (`Documentation/design/radar_design.tex`
 | `test_margin_reuse_mission_keys_validated` | test_physics.py | Margin reuse keys: the former auto_alloc_max, rr_min_s above the target, an unknown realloc_mode and a load ceiling above 1 are refused; valid values pass. |
 | `test_search_rr_max_validated` | test_physics.py | rr_max_s below the revisit asked is refused, above it accepted; the crossing interpolation of the margin returns the crossing or None. |
 | `test_track_rr_min_validated` | test_physics.py | A bracket's rr_min_s must be positive and not above its update period. |
-| `test_default_sectors_and_brackets_are_valid` | test_physics.py | The default box and cap sectors and the default tracking bracket of the editor are valid. |
+| `test_default_sectors_and_brackets_are_valid` | test_physics.py | The default box and cap sectors (with their peak of tracks, 6.4-DI) and a default tracking bracket on a volume of the former format (no n_targets_peak: the brackets built in code) are valid. |
 | `test_test_missions_are_valid` | test_physics.py | Every test mission passes the validation. |
 | `test_invalid_sector_is_refused` | test_physics.py | A zero-width or empty sector, a zero closing speed, an unknown Swerling case, overlapping brackets and a bracket beyond the detection range are refused. |
 
@@ -521,10 +521,32 @@ The scenario simulator (`test_sim.py`): it builds the flight and the truth, outs
 | `test_kkv_launch_in_the_editor_preview` | test_sim.py | Phase 6, E1 follow-up (user, 6 December 2026, option a): the editor's preview flies the launched KKVs (pitch-over, motor, DACS, guidance at fine steps up to their burn-out): a NISO salvo and an enemy KKV hit as in the real computation ... |
 | `test_standalone_kkv_attitude_thrust` | test_sim.py | Phase 6, D1 (Q2-Q4): a standalone KKV without waypoints flies the attitude type thrust: it starts with its nose on its velocity relative to the ship; under a burn its nose turns onto the burn's direction (KKV agility, rate never above ... |
 | `test_kkv_waypoints_use_the_kkv_agility` | test_sim.py | Phase 6, D1 (Q5): a KKV flying waypoints is bounded by the KKV agility (sim.kkv_launch.slew_rate_dps, slew_accel_dps2: 360 deg/s, 360 deg/s2), a SHIP by the ownship's repointing.*: a 180 deg turn asked at 300 deg/s is valid for a KKV only, ... |
+| `test_capability_follows_the_users_order_and_the_worst_plausible_class` | test_threat.py | Weights in the user's order (debris = decoy < generic = ST < ship << KKV); C = (1 - lam) expected + lam worst plausible (p >= p_min); probabilities normalised; an unknown class refused. |
+| `test_intent_identity_order_and_behaviour_cues` | test_threat.py | Identity weights in the user's order (friendly = neutral < pending < unknown < suspect < hostile); the cues raise the intent by a noisy OR (an unknown that manoeuvres clearly: 1 - 0.5 x 0.4 = 0.8). |
+| `test_opportunity_closest_approach_and_prudent_distance` | test_threat.py | t_cpa, d_cpa of the straight relative motion; d* = d_cpa - k sigma; closing O = P x U; opening rho_open x proximity of the present distance; a still object is not closing. |
+| `test_score_examples_and_monotony` | test_threat.py | A hostile KKV closing on the ship is in the top level, a receding debris in the bottom one; S never decreases when one factor grows; the floors keep a debris on a collision course above zero. |
+| `test_overrides` | test_threat.py | Friendly / neutral capped unless on a collision course; a kill assessment lifts S; designated S = 1. |
+| `test_levels_and_hysteresis` | test_threat.py | L_k for S in [k/n, (k+1)/n), S = 1 in the top level; from a previous level a track moves only when S passes the threshold by the hysteresis; a large jump moves at once. |
+| `test_level_parameter_sets` | test_threat.py | DI-4b: L0 and the top level as set; between, geometric for the period, zone and accuracies, linear for the Pd; the rank in P3 is the level; a level's own section overrides its keys; a level out of range refused. |
+| `test_a_level_section_overrides_its_keys` | test_threat.py | (no docstring) |
+| `test_domain_of_interest_radius_is_a_mission_option` | test_threat.py | DI-3a: global.di_radius_km of the mission, else the default of [tool.mission_defaults]; checked > 0 by the mission validation. |
+| `test_domain_and_cut_offs` | test_threat.py | DI-4c: dropped when it leaves the domain of interest (even protected); protected (designated or level >= protected_from_level) never cut else; cut when cost > kappa x S; cut when S < s_drop for t_drop_s; the cut order is cost / S. |
+| `test_track_file_round_trip_and_validation` | test_trackfile.py | (no docstring) |
+| `test_sizing_class_is_the_smallest_plausible_rcs` | test_trackfile.py | (no docstring) |
+| `test_virtual_volume_of_a_track` | test_trackfile.py | (no docstring) |
+| `test_cost_of_a_track_grows_with_its_level` | test_trackfile.py | The same track at L6 and at the top level: a shorter period and finer accuracies cost more; a track with no face (straight below the ship) is unreachable at no computing cost. |
+| `test_former_brackets_migrate_to_the_peak` | test_trackfile.py | DI-3f: a mission file with AT range brackets read as n_targets_peak (their sum) at the default peak level, the largest p_discrimination and the shortest rr_min_s kept; the derived bracket is never saved. |
+| `test_peak_bracket_follows_the_level_and_the_count` | test_trackfile.py | (no docstring) |
+| `test_budget_with_a_track_file` | test_trackfile.py | The tracks of a track file add their loads to their faces; a track beyond the domain of interest is dropped (a track file written by the test, not a reference of the radar's performance). |
+| `test_admission_order_and_lack_of_resources` | test_trackfile.py | DI-3c: protected first, then the higher level, then the lower cost / S; what the plan leaves is taken first; beyond it a protected track (or any with realloc_mode PRIO_TRACK) degrades the search, the others are cut. |
+| `test_exact_slice_end_to_end` | test_trackfile.py | The slice of a track file written by the test: the plan in force, the admission, the search planned again under the tracks and the complete verdict with a row per track (test inputs, not a reference). |
+| `test_track_tiers_of_the_allocation` | test_trackfile.py | (no docstring) |
+| `test_fast_track_cost_follows_the_exact_one` | test_trackfile.py | The fast estimate of a track (the exact update under a cold sky, on a grid rounded up) stays at or above the exact cost of the slice and close to it (cold sky, no clutter: the same look); measured 1.00-1.21 on eight cases of ... |
+| `test_track_file_in_the_fast_estimate` | test_trackfile.py | The tracks of a track file in the fast estimate's allocation: the same levels, cut-offs and tiers as the exact slice; the volumes with n_targets_peak get their peak bracket. |
 
 ## B. Reference missions
 
-The outputs of every case of the test bench, archived once in `tests/reference/V6.53.8/` and never refrozen (unlike the snapshots of `tests/snapshots/`). `tests/test_reference.py` compares the current outputs with them at a relative tolerance of 1e-09 and reports a gap without failing (`tests/.reference_diff_last.md`): a later version of the model may differ, the gap stays traced. **Test values, not radar performance.**
+The outputs of every case of the test bench, archived once in `tests/reference/V6.54.0/` and never refrozen (unlike the snapshots of `tests/snapshots/`). `tests/test_reference.py` compares the current outputs with them at a relative tolerance of 1e-09 and reports a gap without failing (`tests/.reference_diff_last.md`): a later version of the model may differ, the gap stays traced. **Test values, not radar performance.**
 
 ### model
 
@@ -827,7 +849,7 @@ Ten sectors in pairs (A / B: trimmed, edge, short and long revisit, fine grid, s
 
 A forward cap (1000 m2, 6000 km, revisit 120 s), a KV box with a tracking bracket (0.135 m2, 25 km/s, 500 km, revisit 20 s) and a ship-class box confirmed in KU7 (3000 m2, 3000 km, revisit 60 s): search, Ku confirmation and tracking budgets together.
 
-- Verdict: **OK** (OK 102, ALERT 0, DEGRADED 0, NOK 0 constraints); NOK priorities: none
+- Verdict: **OK** (OK 100, ALERT 0, DEGRADED 0, NOK 0 constraints); NOK priorities: none
 - Limiting resource: S beams of F3, load 0.302 (ceiling 0.8)
 - With the margin reuse: energy of F1, load 0.800
 
@@ -859,11 +881,11 @@ A forward cap (1000 m2, 6000 km, revisit 120 s), a KV box with a tracking bracke
 | SHIPW flags | 0 |
 | F1 energy | 0.2139 |
 | F1 S time | 0.02743 |
-| F1 Ku time | 0.0001765 |
+| F1 Ku time | 0.0001755 |
 | F1 load (energy) | 0.2139 |
 | F2 energy | 0.1782 |
 | F2 S time | 0.02193 |
-| F2 Ku time | 0.0001729 |
+| F2 Ku time | 0.0001721 |
 | F2 load (energy) | 0.1782 |
 | F3 energy | 0.03553 |
 | F3 S time | 3.333e-05 |
@@ -871,7 +893,7 @@ A forward cap (1000 m2, 6000 km, revisit 120 s), a KV box with a tracking bracke
 | F3 load (energy) | 0.03553 |
 | F4 energy | 0.07222 |
 | F4 S time | 0.005633 |
-| F4 Ku time | 0.0001705 |
+| F4 Ku time | 0.0001703 |
 | F4 load (energy) | 0.07222 |
 | FWD confirmation mode | KU1+7 |
 | KV confirmation mode | KU1+7 |

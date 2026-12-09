@@ -929,3 +929,18 @@ Snapshots: 16 values differ in 3 cases (synthetic_mix 6, sky_demo 5, target_libr
 (/run/saturation, verdict saturation brackets / first_shed / load_ceiling) and its warning(s): EXPECTED, saturation
 table never computed by default (user, 6 December 2026, 8c50ef9: "snapshots to refreeze in the next N3"); no other
 value changed. REFROZEN from the computed cases (update_snapshots.py); snapshot tests 12 passed, the fixed tests passed.
+
+## 9 December 2026 -- 6.4-DI, tracking domain of interest (model V6.54.0), REFROZEN
+
+N3 of 9 December 2026 (main PC, 48.7 min): self-test, cost table and the 10 cases OK; test suite 441 passed, 1
+failed, 1 skipped: test_verdict_on_the_frozen_missions (EXPECTED: the missions are migrated at loading, the frozen
+outputs had the former brackets). Before it, the phase-1 tests: test_default_sectors_and_brackets_are_valid (TEST
+DEFECT: a former bracket added to a volume carrying n_targets_peak; the two formats now checked apart);
+cost_table.json rebuilt (radar_system.toml changed: [threat], di_radius_km; content identical within 3e-15).
+Snapshots: 1347 values differ in 9 cases. Six cases: 18 each, the new keys track_file / track_file_energy /
+track_file_ku_time at 0 or None only. Three cases with brackets migrated to the peak of tracks (sum of n_targets,
+one derived bracket from the shortest range of interest to the range): synthetic_mix 661 (KV 0-250 + 250-500 km ->
+50-500 km, tracking Ku time -0.1 to -0.6 % per face, energy unchanged, OK -> OK), target_library 395 (T_DECOY
+200-600 -> 100-1000 km, shed at the peak 1.048 -> 1.081, ALERT -> ALERT, mission NOK -> NOK), sky_demo 183 (MOON
+5-1000 -> 300-3000 km, NOK -> NOK). No constraint state changed in any mission (checked row by row). REFROZEN from
+the computed cases (update_snapshots.py) with the user's OK.

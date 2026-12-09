@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # ============================================================
-# Radar Performance Model - V6.53.8
+# Radar Performance Model - V6.54.0
 #
 # Port of V5.4.0 to the current space AESA (4 faces, S-band surveillance +
 # Ku-band confirmation/tracking, fully digital TRM architecture).
@@ -10,6 +10,15 @@
 #                         [?] known conflict between sources, to settle
 # Every value, with its tag and source, lives in radar_system.toml (repository root).
 #
+# Changes V6.53.8 -> V6.54.0 (row 6.4-DI, tracking domain of interest, user 9 December 2026; THE MODEL CHANGES): the
+#   tracks live in a domain of interest (a sphere on the ship, global.di_radius_km, default 3000 km), not in the
+#   search volumes; a threat score of the track estimate (core/threat.py) sets its level L0-L9 and the level its
+#   period, angular zone, accuracies and Pd ([threat.level_L0] / [threat.level_L9]); the AT range brackets of a volume
+#   are replaced by its peak of tracks (n_targets_peak at peak_level L6: one derived bracket from the shortest range
+#   of interest to the range), the former missions converted at loading (sum of their tracks); a track file (the
+#   radar's estimate) priced track by track at its real geometry (core/trackfile.py), cut-offs (out of the domain,
+#   cost > kappa x S, low threat), an allocation demand and a scheduler class per track, a verdict row per track; the
+#   exact slice (core/exact_slice.py) and the fast estimate of the tracks (cost_estimate.fast_track_cost).
 # Changes V6.53.7 -> V6.53.8 (checkpoint resume defect, user 9 December 2026, option b; tool only, the RF model is
 #   unchanged): the in-mission revisit (rr_est_mission_s) of a volume relieved in full (RELIEVED) is set by
 #   optimizer._mission_totals as the slowest in-mission revisit of the volumes that relieve it (its own target when
@@ -869,7 +878,7 @@ except ImportError:            # run as a script: python core/radar_model.py
     import detection
     from params import P
 
-MODEL_VERSION = "6.53.8"
+MODEL_VERSION = "6.54.0"
 
 # =============================================================================
 # PARAMETERS -- all values come from radar_system.toml (core/params.py): edit them there, not here.

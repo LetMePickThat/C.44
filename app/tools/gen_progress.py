@@ -1,6 +1,7 @@
 """Progress page of the path to the MVP (user, 9 December 2026): reads Documentation/MVP_progress.toml (the single
 source, edited at every step) and writes Documentation/Progress.html, one standalone file (no network, no library),
-light and dark. Run from app/:  python tools/gen_progress.py"""
+light and dark; a model version per task (the version the step brought, or the one in force: "tool" = no
+model change). Run from app/:  python tools/gen_progress.py"""
 import datetime
 import html
 import os
@@ -127,7 +128,8 @@ def build(data: dict) -> str:
                "<button data-f='all' aria-pressed='true'>All</button><button data-f='open' aria-pressed='false'>Open"
                "</button>" + "".join(f"<button data-f='{k}' aria-pressed='false'>{v[1]} {_e(v[0])}</button>"
                                      for k, v in STATES.items()) + "</div>")
-    groups = {"history": "Since the start of the project", "mvp": "Path to the MVP", "after": "After the MVP"}
+    groups = {"pre": "Preliminary work (December 2025 - October 2026, other folders of Documents/TLW)",
+              "history": "Since the start of the project", "mvp": "Path to the MVP", "after": "After the MVP"}
     shown = None
     for p in phases:
         g = p.get("group", "mvp")
@@ -141,14 +143,14 @@ def build(data: dict) -> str:
         out.append(f"<details class='phase'{opened}><summary><span class='t'>{_e(p['title'])}</span>"
                    f"<span class='n'>{d} / {len(ts)}</span><div class='meter' role='img' aria-label='{d} of "
                    f"{len(ts)} done'><span style='width:{pp:.1f}%'></span></div></summary>")
-        out.append("<table><thead><tr><th>Task</th><th>Content</th><th>State</th><th>Who</th><th>Date</th>"
+        out.append("<table><thead><tr><th>Task</th><th>Version</th><th>Content</th><th>State</th><th>Who</th><th>Date</th>"
                    "<th>Ref</th></tr></thead><tbody>")
         for t in ts:
             lab, ico, cls = STATES[t["state"]]
             iscur = cur is not None and t is cur[1]
             note = f"<div class='note'>{_e(t['note'])}</div>" if t.get("note") else ""
             out.append(f"<tr data-s='{t['state']}'{' class=cur' if iscur else ''}><td class='id'>{_e(t['id'])}"
-                       f"</td><td>{_e(t['title'])}{note}</td><td class='st {cls}'><i aria-hidden='true'>{ico}</i>"
+                       f"</td><td class='dt'>{_e(t.get('version', ''))}</td><td>{_e(t['title'])}{note}</td><td class='st {cls}'><i aria-hidden='true'>{ico}</i>"
                        f"{_e(lab)}</td><td class='ow'>{_e(OWNERS.get(t.get('owner'), ''))}</td><td class='dt'>"
                        f"{_e(t.get('date', ''))}</td><td class='dt'>{_e(t.get('ref', ''))}</td></tr>")
         out.append(f"</tbody></table><div class='note' style='padding:6px 14px'>Detail: {_e(p.get('spec', ''))}"

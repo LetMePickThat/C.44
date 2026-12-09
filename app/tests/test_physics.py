@@ -2473,10 +2473,17 @@ def test_cost_table_matches_the_parameter_file():
 
 # ----------------------------------------------------------------------------- mission validation
 def test_default_sectors_and_brackets_are_valid():
-    """The default box and cap sectors and the default tracking bracket of the editor are valid."""
+    """The default box and cap sectors (with their peak of tracks, 6.4-DI) and a default tracking bracket on a volume
+    of the former format (no n_targets_peak: the brackets built in code) are valid."""
     m = md.empty_mission()
     m["sectors"] = [md.new_sector([], "box"), md.new_sector(["S01"], "cap")]
-    m["sectors"][0]["tracking"] = [md.new_bracket(m["sectors"][0])]
+    assert all("n_targets_peak" in s_ for s_ in m["sectors"])
+    m["sectors"][0]["n_targets_peak"] = 3.0
+    md.normalise_tracking(m)
+    assert md.validate_mission(m) == []
+    old = {k: v for k, v in md.new_sector(["S01", "S02"], "box").items() if k != "n_targets_peak"}
+    old["tracking"] = [md.new_bracket(old)]
+    m["sectors"].append(old)
     assert md.validate_mission(m) == []
 
 

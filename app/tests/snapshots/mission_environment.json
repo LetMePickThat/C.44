@@ -18,33 +18,33 @@
     "at_avg_power_kw": 0.0,
     "at_ku_time_fraction": 0.0,
     "at_unreachable_tracks": 0.0,
-    "avg_power_kw": 258.81031668288153,
-    "energy_fraction": 0.14510395526114397,
-    "energy_j_per_refresh": 15528619.000972893,
+    "avg_power_kw": 258.8103166828819,
+    "energy_fraction": 0.14510395526114414,
+    "energy_j_per_refresh": 15528619.000972914,
     "positions": 63.66666666666665,
-    "time_fraction_min": 0.021127372790439313,
+    "time_fraction_min": 0.021127372790439337,
     "unreachable_pct": 0.0
    },
    "2": {
     "at_avg_power_kw": 0.0,
     "at_ku_time_fraction": 0.0,
     "at_unreachable_tracks": 0.0,
-    "avg_power_kw": 2428.8865703308707,
-    "energy_fraction": 1.361773567425164,
-    "energy_j_per_refresh": 145733194.21985224,
+    "avg_power_kw": 2428.886570330872,
+    "energy_fraction": 1.3617735674251648,
+    "energy_j_per_refresh": 145733194.21985233,
     "positions": 873.9999999999993,
-    "time_fraction_min": 0.19827645472088742,
+    "time_fraction_min": 0.19827645472088753,
     "unreachable_pct": 0.0
    },
    "3": {
     "at_avg_power_kw": 0.0,
     "at_ku_time_fraction": 0.0,
     "at_unreachable_tracks": 0.0,
-    "avg_power_kw": 3460.857366119669,
-    "energy_fraction": 1.9403557742790896,
-    "energy_j_per_refresh": 207651441.96718016,
+    "avg_power_kw": 3460.857366119673,
+    "energy_fraction": 1.9403557742790916,
+    "energy_j_per_refresh": 207651441.96718037,
     "positions": 1184.6666666666665,
-    "time_fraction_min": 0.28251896866283016,
+    "time_fraction_min": 0.2825189686628305,
     "unreachable_pct": 0.0
    }
   },
@@ -2012,6 +2012,8 @@
        "total_energy": 0.33328352646961257,
        "total_ku_time": 0.0001685559035619452,
        "total_s_time": 0.045733333333333334,
+       "track_file_energy": 0.0,
+       "track_file_ku_time": 0.0,
        "transient_MW_per_us": {
         "Ku": 141.34615384615387,
         "S": 61.25000000000001
@@ -2062,6 +2064,8 @@
        "total_energy": 0.35043590452712714,
        "total_ku_time": 0.0001666666666666667,
        "total_s_time": 0.048433333333333335,
+       "track_file_energy": 0.0,
+       "track_file_ku_time": 0.0,
        "transient_MW_per_us": {
         "Ku": 141.34615384615387,
         "S": 61.25000000000001
@@ -2112,6 +2116,8 @@
        "total_energy": 0.08451017773316256,
        "total_ku_time": 0.00018567057527435206,
        "total_s_time": 0.007533333333333333,
+       "track_file_energy": 0.0,
+       "track_file_ku_time": 0.0,
        "transient_MW_per_us": {
         "Ku": 141.34615384615387,
         "S": 61.25000000000001
@@ -2162,6 +2168,8 @@
        "total_energy": 0.10506026581514763,
        "total_ku_time": 0.00019363350423682202,
        "total_s_time": 0.010733333333333333,
+       "track_file_energy": 0.0,
+       "track_file_ku_time": 0.0,
        "transient_MW_per_us": {
         "Ku": 141.34615384615387,
         "S": 61.25000000000001
@@ -2617,7 +2625,8 @@
        1.054
       ]
      },
-     "targets_view": "peak"
+     "targets_view": "peak",
+     "track_file": null
     }
    },
    "flags": [],
@@ -6805,6 +6814,8 @@
      "total_energy": 0.3332823397871782,
      "total_ku_time": 0.00016840143158959914,
      "total_s_time": 0.045733333333333334,
+     "track_file_energy": 0.0,
+     "track_file_ku_time": 0.0,
      "transient_MW_per_us": {
       "Ku": 141.34615384615387,
       "S": 61.25000000000001
@@ -6855,6 +6866,8 @@
      "total_energy": 0.35043590452712714,
      "total_ku_time": 0.0001666666666666667,
      "total_s_time": 0.048433333333333335,
+     "track_file_energy": 0.0,
+     "track_file_ku_time": 0.0,
      "transient_MW_per_us": {
       "Ku": 141.34615384615387,
       "S": 61.25000000000001
@@ -6905,6 +6918,8 @@
      "total_energy": 0.08449834480225445,
      "total_ku_time": 0.0001841374138562374,
      "total_s_time": 0.007533333333333333,
+     "track_file_energy": 0.0,
+     "track_file_ku_time": 0.0,
      "transient_MW_per_us": {
       "Ku": 141.34615384615387,
       "S": 61.25000000000001
@@ -6955,6 +6970,8 @@
      "total_energy": 0.10504347167333844,
      "total_ku_time": 0.0001914556373685326,
      "total_s_time": 0.010733333333333333,
+     "track_file_energy": 0.0,
+     "track_file_ku_time": 0.0,
      "transient_MW_per_us": {
       "Ku": 141.34615384615387,
       "S": 61.25000000000001
@@ -7427,7 +7444,8 @@
      1.054
     ]
    },
-   "targets_view": "nominal"
+   "targets_view": "nominal",
+   "track_file": null
   },
   "verdict": {
    "advice": [

@@ -5,11 +5,11 @@
     "at_avg_power_kw": 0.0,
     "at_ku_time_fraction": 0.0,
     "at_unreachable_tracks": 0.0,
-    "avg_power_kw": 551.1817350739457,
-    "energy_fraction": 0.3090241952175608,
-    "energy_j_per_refresh": 11023634.701478915,
+    "avg_power_kw": 551.1817350739465,
+    "energy_fraction": 0.3090241952175612,
+    "energy_j_per_refresh": 11023634.701478928,
     "positions": 1008.9999999999993,
-    "time_fraction_min": 0.04499442735297516,
+    "time_fraction_min": 0.04499442735297522,
     "unreachable_pct": 0.0
    }
   },
@@ -31,44 +31,44 @@
     "at_avg_power_kw": 0.0,
     "at_ku_time_fraction": 0.0,
     "at_unreachable_tracks": 0.0,
-    "avg_power_kw": 557.3387507557616,
-    "energy_fraction": 0.31247617247830906,
-    "energy_j_per_refresh": 66880650.09069139,
+    "avg_power_kw": 557.3387507557622,
+    "energy_fraction": 0.31247617247830944,
+    "energy_j_per_refresh": 66880650.09069147,
     "positions": 1654.333333333333,
-    "time_fraction_min": 0.04549704087802135,
+    "time_fraction_min": 0.04549704087802141,
     "unreachable_pct": 1.4107502628538513
    },
    "1": {
     "at_avg_power_kw": 0.0,
     "at_ku_time_fraction": 0.0,
     "at_unreachable_tracks": 0.0,
-    "avg_power_kw": 557.3387507557618,
-    "energy_fraction": 0.31247617247830917,
-    "energy_j_per_refresh": 66880650.09069141,
+    "avg_power_kw": 557.3387507557625,
+    "energy_fraction": 0.31247617247830956,
+    "energy_j_per_refresh": 66880650.09069149,
     "positions": 1654.333333333333,
-    "time_fraction_min": 0.04549704087802137,
+    "time_fraction_min": 0.04549704087802142,
     "unreachable_pct": 1.4107502628538515
    },
    "2": {
     "at_avg_power_kw": 0.0,
     "at_ku_time_fraction": 0.0,
     "at_unreachable_tracks": 0.0,
-    "avg_power_kw": 557.3387507557617,
-    "energy_fraction": 0.3124761724783091,
-    "energy_j_per_refresh": 66880650.090691395,
+    "avg_power_kw": 557.3387507557624,
+    "energy_fraction": 0.3124761724783095,
+    "energy_j_per_refresh": 66880650.090691485,
     "positions": 1654.333333333333,
-    "time_fraction_min": 0.04549704087802136,
+    "time_fraction_min": 0.045497040878021415,
     "unreachable_pct": 1.4107502628538515
    },
    "3": {
     "at_avg_power_kw": 0.0,
     "at_ku_time_fraction": 0.0,
     "at_unreachable_tracks": 0.0,
-    "avg_power_kw": 557.3387507557617,
-    "energy_fraction": 0.3124761724783091,
-    "energy_j_per_refresh": 66880650.090691395,
+    "avg_power_kw": 557.3387507557624,
+    "energy_fraction": 0.3124761724783095,
+    "energy_j_per_refresh": 66880650.090691485,
     "positions": 1654.3333333333335,
-    "time_fraction_min": 0.04549704087802136,
+    "time_fraction_min": 0.045497040878021415,
     "unreachable_pct": 1.410750262853851
    }
   }
@@ -2137,6 +2137,8 @@
        "total_energy": 0.04284951396703471,
        "total_ku_time": 0.00016972662887335048,
        "total_s_time": 0.0011855913579494396,
+       "track_file_energy": 0.0,
+       "track_file_ku_time": 0.0,
        "transient_MW_per_us": {
         "Ku": 141.34615384615387,
         "S": 61.25000000000001
@@ -2187,6 +2189,8 @@
        "total_energy": 0.046417114431574924,
        "total_ku_time": 0.00019185016524340964,
        "total_s_time": 0.0016333333333333334,
+       "track_file_energy": 0.0,
+       "track_file_ku_time": 0.0,
        "transient_MW_per_us": {
         "Ku": 141.34615384615387,
         "S": 61.25000000000001
@@ -2237,6 +2241,8 @@
        "total_energy": 0.04064267724275386,
        "total_ku_time": 0.0001695860830035476,
        "total_s_time": 0.0008333333333333334,
+       "track_file_energy": 0.0,
+       "track_file_ku_time": 0.0,
        "transient_MW_per_us": {
         "Ku": 141.34615384615387,
         "S": 61.25000000000001
@@ -2287,6 +2293,8 @@
        "total_energy": 0.04064267724275386,
        "total_ku_time": 0.0001695860830035476,
        "total_s_time": 0.0008333333333333334,
+       "track_file_energy": 0.0,
+       "track_file_ku_time": 0.0,
        "transient_MW_per_us": {
         "Ku": 141.34615384615387,
         "S": 61.25000000000001
@@ -2770,7 +2778,8 @@
        1.937
       ]
      },
-     "targets_view": "peak"
+     "targets_view": "peak",
+     "track_file": null
     }
    },
    "flags": [],
@@ -6793,6 +6802,8 @@
      "total_energy": 0.04272846657815118,
      "total_ku_time": 0.00016929672474030687,
      "total_s_time": 0.0011678257634696718,
+     "track_file_energy": 0.0,
+     "track_file_ku_time": 0.0,
      "transient_MW_per_us": {
       "Ku": 141.34615384615387,
       "S": 61.25000000000001
@@ -6843,6 +6854,8 @@
      "total_energy": 0.04639764973114798,
      "total_ku_time": 0.00018980937450408078,
      "total_s_time": 0.0016333333333333334,
+     "track_file_energy": 0.0,
+     "track_file_ku_time": 0.0,
      "transient_MW_per_us": {
       "Ku": 141.34615384615387,
       "S": 61.25000000000001
@@ -6893,6 +6906,8 @@
      "total_energy": 0.040640364313724746,
      "total_ku_time": 0.00016929672474030687,
      "total_s_time": 0.0008333333333333334,
+     "track_file_energy": 0.0,
+     "track_file_ku_time": 0.0,
      "transient_MW_per_us": {
       "Ku": 141.34615384615387,
       "S": 61.25000000000001
@@ -6943,6 +6958,8 @@
      "total_energy": 0.040640364313724746,
      "total_ku_time": 0.00016929672474030687,
      "total_s_time": 0.0008333333333333334,
+     "track_file_energy": 0.0,
+     "track_file_ku_time": 0.0,
      "transient_MW_per_us": {
       "Ku": 141.34615384615387,
       "S": 61.25000000000001
@@ -7462,7 +7479,8 @@
      1.938
     ]
    },
-   "targets_view": "nominal"
+   "targets_view": "nominal",
+   "track_file": null
   },
   "verdict": {
    "advice": [],

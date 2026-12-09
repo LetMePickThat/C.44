@@ -2,11 +2,11 @@
 
 This document is **generated** by `tools/gen_param_trace.py` at the end of every full test pass N3; do not edit it by hand. For every parameter of the model and of the scenario simulator it gives the value, unit, status, date and source written in `radar_system.toml`, the modules and functions of the code that read it (recorded while the N3 computes the test missions and runs the test suite), the section of the reference `Documentation/design/radar_design.tex` that describes it, and the history of its changes of value and of status taken from git. The settings of the tool (`[tool.*]`) are listed in an annex with their value and unit only.
 
-- Model version: **V6.53.8**
-- Stamp of the values: `667d14b6020f5d04`
-- Stamp of the statuses: `2fa7393d88ae0ed0`
-- Generated on 2026-12-09, at commit `d70afb9`
-- Entries: 538 of the model and the simulator (V: 535, D: 3, ?: 0), 336 settings of the tool
+- Model version: **V6.54.0**
+- Stamp of the values: `3069e9d33f68359b`
+- Stamp of the statuses: `85840e2148cfcbf3`
+- Generated on 2026-12-09, at commit `5d02031`
+- Entries: 589 of the model and the simulator (V: 535, D: 54, ?: 0), 338 settings of the tool
 - Readers recorded in: case_mission_environment, case_mission_example, case_mission_example_csv, case_mission_frames, case_mission_redundancy_demo, case_mission_sky_demo, case_mission_synthetic_mix, case_mission_target_library, case_mission_veille500, case_model, cost_table, self_test, suite
 - Parameters read only when a module is loaded (a module constant): 186. For those, the reader given is the module, not the function in which the value acts.
 - Parameters with no reader recorded: 0
@@ -59,6 +59,11 @@ The column "Read by" writes `module`: function, and "(module load)" marks a read
 - [`[targets.DECOY]`](#targetsdecoy) (14)
 - [`[confirmation]`](#confirmation) (4)
 - [`[tracking]`](#tracking) (26)
+- [`[threat]`](#threat) (29)
+- [`[threat.level_L0]`](#threatlevel_l0) (5)
+- [`[threat.level_L9]`](#threatlevel_l9) (5)
+- [`[threat.class_weight]`](#threatclass_weight) (6)
+- [`[threat.identity_weight]`](#threatidentity_weight) (6)
 - [`[ship]`](#ship) (10)
 - [`[ship.material_regions]`](#shipmaterial_regions) (1)
 - [`[ship.materials.hull]`](#shipmaterialshull) (2)
@@ -120,7 +125,7 @@ Changes of value and of status:
 | Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
 | `beam_spacing_hpbw` | 1.4 | HPBW | V | 2026-10-21 | `core/radar_model.py`: (module load) | Detection criterion; Search optimiser | hexagonal TX beam lattice of the search, in TX beamwidths: optimum of the step-2.3 criterion (Pd AVERAGED over the cell, real pattern): 1.4 at Pd 0.9 per look, 1.6 at 0.5, flat within 0.1 dB from 1.3 to 1.6; was 1.04 (worst-point optimum, V6.0.10). Corner of a cell -7.9 dB, so the lattice must be shifted every frame (grid_dithering). Per-sector tuning at 3.1 |
-| `beam_spacing_options_hpbw` | [1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2.0] | HPBW | V | 2026-10-23 | `core/cost_estimate.py`: _live_allocation<br>`core/radar_model.py`: (module load) | Detection criterion; Search optimiser | spacings the search optimiser tries for every sector, at every centre frequency, the cheapest kept (step 3.1, P5 E7 a: exact search; range 1.3-2.0 on a 0.1 step, user: the cumulative criterion lowers the Pd asked of a look, so the optimum often reached 1.6, the top of the step-2.3 range); beam_spacing_hpbw stays the value of the functions without a sector (fast estimate, model checks) |
+| `beam_spacing_options_hpbw` | [1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2.0] | HPBW | V | 2026-10-23 | `core/cost_estimate.py`: _live_allocation<br>`core/cost_profile.py`: compute<br>`core/radar_model.py`: (module load) | Detection criterion; Search optimiser | spacings the search optimiser tries for every sector, at every centre frequency, the cheapest kept (step 3.1, P5 E7 a: exact search; range 1.3-2.0 on a 0.1 step, user: the cumulative criterion lowers the Pd asked of a look, so the optimum often reached 1.6, the top of the step-2.3 range); beam_spacing_hpbw stays the value of the functions without a sector (fast estimate, model checks) |
 | `grid_dithering` | vrai |  | V | 2026-10-21 | `core/radar_model.py`: (module load) | Detection criterion; Search optimiser | the scheduler shifts the search lattice every frame (random or 3-4 offset sequence, step 2.3 option a): a radially closing target does not stay at the same place of its cell, so its position is drawn anew at each revisit (only 'true' is implemented; scheduler rule for 4.3) |
 | `rx_beam_spacing_hpbw` | 0.5 | HPBW_RX | V | 2026-10-20 | `core/radar_model.py`: (module load) | Detection criterion; Search optimiser | lattice of the digital RX beams formed in each TX position, in RX beamwidths (step 1.1, option C): residual RX grid loss 1.672 x 0.5^2 = 0.42 dB, ~3.4 RX beams per TX position at -25 dB (count -> compute load, 4.4); optimiser may tune it at 3.1 / 5.2 |
 | `enable_grid_loss` | vrai |  | V | 2026-10-20 | `core/radar_model.py`: (module load) | Detection criterion; Search optimiser | mean TX grid loss over the cell (V6.0.1); mean vs worst point revisited at 2.3 |
@@ -930,6 +935,92 @@ Changes of value and of status:
 - 2026-11-20 (`497de02`) `pd_init`: status D → V
 - 2026-11-20 (`497de02`) `pd_research`: status D → V
 
+## `[threat]`
+
+| Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
+|---|---|---|---|---|---|---|---|
+| `lam` | 0.5 | - | D | 2026-12-09 | `core/threat.py`: _p | — | 6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: capability C = (1 - lam) x expected class weight + lam x weight of the worst plausible class |
+| `p_min` | 0.2 | - | D | 2026-12-09 | `core/threat.py`: _p<br>`core/trackfile.py`: sizing_class | — | 6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: a class is plausible (enters the worst-class term) from this probability |
+| `manoeuvre_z0` | 3 | sigma | D | 2026-12-09 | `core/threat.py`: _p | — | 6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: manoeuvre cue f = 0 below this \|a\| / sigma_a |
+| `manoeuvre_z1` | 6 | sigma | D | 2026-12-09 | `core/threat.py`: _p | — | 6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: manoeuvre cue f = 1 above this \|a\| / sigma_a, linear between |
+| `b_manoeuvre` | 0.6 | - | D | 2026-12-09 | `core/threat.py`: _p | — | 6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: strength of the manoeuvre cue in the intent (noisy OR) |
+| `b_jamming` | 0.8 | - | D | 2026-12-09 | `core/threat.py`: _p | — | 6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: strength of the cue: jamming emitted in the track's direction |
+| `b_separation` | 0.5 | - | D | 2026-12-09 | `core/threat.py`: _p | — | 6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: strength of the separation cue (mother and daughter tracks) |
+| `tau_separation_s` | 60 | s | D | 2026-12-09 | `core/threat.py`: _p | — | 6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: separation cue f = exp(-t since the event / this) |
+| `b_hostile_origin` | 0.7 | - | D | 2026-12-09 | `core/threat.py`: _p | — | 6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: strength of the cue: launched from a known hostile ship or body (CMS) |
+| `d0_km` | 50 | km | D | 2026-12-09 | `core/threat.py`: _p | — | 6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: proximity P = 1 / (1 + (d* / d0)^2) of the prudent passing distance d* |
+| `t0_s` | 300 | s | D | 2026-12-09 | `core/threat.py`: _p | — | 6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: urgency U = 1 / (1 + t_cpa / t0) of the time to the closest approach |
+| `k_sigma` | 2 | sigma | D | 2026-12-09 | `core/threat.py`: _p | — | 6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: prudent passing distance d* = d_cpa - k_sigma x sigma of d_cpa |
+| `rho_open` | 0.2 | - | D | 2026-12-09 | `core/threat.py`: _p | — | 6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: opportunity of an opening track = rho_open x proximity of its present distance |
+| `a_capability` | 0.333333 | - | D | 2026-12-09 | `core/threat.py`: _p | — | 6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: exponent of C in the weighted geometric mean (the three exponents add up to 1) |
+| `a_intent` | 0.333333 | - | D | 2026-12-09 | `core/threat.py`: _p | — | 6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: exponent of I in the weighted geometric mean |
+| `a_opportunity` | 0.333333 | - | D | 2026-12-09 | `core/threat.py`: _p | — | 6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: exponent of O in the weighted geometric mean |
+| `floor_capability` | 0.05 | - | D | 2026-12-09 | `core/threat.py`: _p | — | 6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: floor of C in the score |
+| `floor_intent` | 0.05 | - | D | 2026-12-09 | `core/threat.py`: _p | — | 6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: floor of I in the score |
+| `floor_opportunity` | 0.05 | - | D | 2026-12-09 | `core/threat.py`: _p | — | 6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: floor of O in the score |
+| `s_kill_assessment` | 0.8 | - | D | 2026-12-09 | `core/threat.py`: _p | — | 6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: score at least this while a kill assessment is in progress |
+| `s_friend_cap` | 0.1 | - | D | 2026-12-09 | `core/threat.py`: _p | — | 6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: score of a friendly or neutral track at most this (unless on a collision course) |
+| `d_collision_km` | 1 | km | D | 2026-12-09 | `core/threat.py`: _p | — | 6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: collision course: closing with a prudent passing distance below this (lifts the friendly cap) |
+| `n_levels` | 10 | - | D | 2026-12-09 | `core/threat.py`: n_levels | — | 6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: threat levels L0 to L(n-1), level k for S in [k/n, (k+1)/n) (user: 10) |
+| `hysteresis` | 0.03 | - | D | 2026-12-09 | `core/threat.py`: _p | — | 6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: a track changes level only when S passes the threshold by this |
+| `kappa` | 0.05 | - | D | 2026-12-09 | `core/threat.py`: _p | — | 6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: cut-off: a track is cut when its cost (max of the Ku time and energy fractions of its face) exceeds kappa x S |
+| `s_drop` | 0.1 | - | D | 2026-12-09 | `core/threat.py`: _p | — | 6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: cut-off: a track is cut when S stays below this for t_drop_s |
+| `t_drop_s` | 30 | s | D | 2026-12-09 | `core/threat.py`: _p | — | 6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: cut-off: duration of the low threat before a track is cut |
+| `protected_from_level` | 8 | - | D | 2026-12-09 | `core/threat.py`: protected | — | 6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: tracks of this level and above (and designated ones) are never cut but by leaving the domain of interest |
+| `peak_level` | 6 | - | D | 2026-12-09 | `core/mission.py`: peak_level_of | — | 6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: threat level of the targets of the peak sizing check of a volume (n_targets_peak, no track present), a volume may set its own peak_level |
+
+No change of value or of status since the entries were added.
+
+## `[threat.level_L0]`
+
+| Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
+|---|---|---|---|---|---|---|---|
+| `period_s` | 20 | s | D | 2026-12-09 | `core/threat.py`: _level_section | — | 6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: update period of a track of level L0 |
+| `angle_zone_deg` | 1 | deg | D | 2026-12-09 | `core/threat.py`: _level_section | — | 6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: angular uncertainty zone, full width at +/-2 sigma of a track of level L0 |
+| `range_acc_m` | 200 | m | D | 2026-12-09 | `core/threat.py`: _level_section | — | 6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: range accuracy, 1 sigma of a track of level L0 |
+| `vr_acc_mps` | 50 | m/s | D | 2026-12-09 | `core/threat.py`: _level_section | — | 6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: radial-velocity accuracy, 1 sigma of a track of level L0 |
+| `pd_update` | 0.8 | - | D | 2026-12-09 | `core/threat.py`: _level_section | — | 6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: Pd of one update look of a track of level L0 |
+
+No change of value or of status since the entries were added.
+
+## `[threat.level_L9]`
+
+| Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
+|---|---|---|---|---|---|---|---|
+| `period_s` | 0.5 | s | D | 2026-12-09 | `core/threat.py`: _level_section | — | 6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: update period of a track of level L9 |
+| `angle_zone_deg` | 0.1 | deg | D | 2026-12-09 | `core/threat.py`: _level_section | — | 6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: angular uncertainty zone, full width at +/-2 sigma of a track of level L9 |
+| `range_acc_m` | 5 | m | D | 2026-12-09 | `core/threat.py`: _level_section | — | 6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: range accuracy, 1 sigma of a track of level L9 |
+| `vr_acc_mps` | 2 | m/s | D | 2026-12-09 | `core/threat.py`: _level_section | — | 6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: radial-velocity accuracy, 1 sigma of a track of level L9 |
+| `pd_update` | 0.95 | - | D | 2026-12-09 | `core/threat.py`: _level_section | — | 6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: Pd of one update look of a track of level L9 |
+
+No change of value or of status since the entries were added.
+
+## `[threat.class_weight]`
+
+| Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
+|---|---|---|---|---|---|---|---|
+| `DEBRIS` | 0.1 | - | D | 2026-12-09 | `core/threat.py`: class_weights | — | 6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: capability weight of the class DEBRIS |
+| `DECOY` | 0.1 | - | D | 2026-12-09 | `core/threat.py`: class_weights | — | 6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: capability weight of the class DECOY |
+| `GENERIC` | 0.3 | - | D | 2026-12-09 | `core/threat.py`: class_weights | — | 6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: capability weight of the class GENERIC |
+| `ST` | 0.3 | - | D | 2026-12-09 | `core/threat.py`: class_weights | — | 6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: capability weight of the class ST |
+| `SHIP` | 0.5 | - | D | 2026-12-09 | `core/threat.py`: class_weights | — | 6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: capability weight of the class SHIP |
+| `KKV` | 1 | - | D | 2026-12-09 | `core/threat.py`: class_weights | — | 6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: capability weight of the class KKV |
+
+No change of value or of status since the entries were added.
+
+## `[threat.identity_weight]`
+
+| Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
+|---|---|---|---|---|---|---|---|
+| `friendly` | 0.05 | - | D | 2026-12-09 | `core/threat.py`: identity_weights | — | 6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: intent weight of the identity friendly |
+| `neutral` | 0.05 | - | D | 2026-12-09 | `core/threat.py`: identity_weights | — | 6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: intent weight of the identity neutral |
+| `pending` | 0.4 | - | D | 2026-12-09 | `core/threat.py`: identity_weights | — | 6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: intent weight of the identity pending |
+| `unknown` | 0.5 | - | D | 2026-12-09 | `core/threat.py`: identity_weights | — | 6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: intent weight of the identity unknown |
+| `suspect` | 0.75 | - | D | 2026-12-09 | `core/threat.py`: identity_weights | — | 6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: intent weight of the identity suspect |
+| `hostile` | 1 | - | D | 2026-12-09 | `core/threat.py`: identity_weights | — | 6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: intent weight of the identity hostile |
+
+No change of value or of status since the entries were added.
+
 ## `[ship]`
 
 | Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
@@ -1474,11 +1565,13 @@ Changes of value and of status:
 | `tool.display.view_orbital.array_lines` | faux |  |
 | `tool.display.view_orbital.range_projection` | vrai |  |
 | `tool.display.view_orbital.range_projection_full` | vrai |  |
+| `tool.mission_defaults.di_radius_km` | 3000 |  |
 | `tool.mission_defaults.eps_min_deg` | -90 |  |
 | `tool.mission_defaults.eps_max_deg` | 90 |  |
 | `tool.mission_defaults.res_max_m` | 2 |  |
 | `tool.mission_defaults.range_min_frac` | 0.1 |  |
 | `tool.mission_defaults.popup_delay_s` | 30 |  |
+| `tool.mission_defaults.sector.n_targets_peak` | 0 |  |
 | `tool.mission_defaults.sector.rcs_m2` | 1000 |  |
 | `tool.mission_defaults.sector.swerling` | 1 |  |
 | `tool.mission_defaults.sector.range_km` | 2000 |  |

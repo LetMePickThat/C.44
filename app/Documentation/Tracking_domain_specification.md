@@ -48,13 +48,15 @@ positions** (`share = gr["pos"] / p_all * n_targets`), in the volume's environme
 
 | Step | Content | State |
 |---|---|---|
-| DI-0 | close V6.53.8 (N3, refreeze, reference cases, push) | in progress |
-| DI-1 | inventory above | **done** 9 Dec 2026 (draft, to complete while framing) |
+| DI-0 | close V6.53.8 (N3, refreeze, reference cases, push) | **done** 9 Dec 2026 |
+| DI-1 | inventory above | **done** 9 Dec 2026 |
 | DI-2 | threat score and common track parameters | **done** 9 Dec 2026 (section 3 bis) |
-| DI-3 | **done** 9 Dec 2026 (section 3 bis) - full framing with the user: DI (centre, radius), cut-offs (cost, threat), dynamic allocation, the slice from the live state, how each method represents it (exact slice, fast estimate, real time recalibrated), file format and migration of the missions, model version | to do |
-| DI-4... | coding in small tasks, N3 at the main milestones | to do |
+| DI-3 | full framing with the user: DI (centre, radius), cut-offs (cost, threat), dynamic allocation, the slice from the live state, how each method represents it (exact slice, fast estimate, real time recalibrated), file format and migration of the missions, model version | **done** 9 Dec 2026 (section 3 bis) |
+| DI-4a-g | coding: threat score, level parameter sets and DI radius, domain and cut-offs, track file and cost of a track, peak of tracks and migration, scheduler / allocation / verdict, exact slice, fast estimate, GUI | **done** 9 Dec 2026 (sections 3 ter, 3 quater, 5; decision journal 14-24) |
+| DI-4h | tests of the physics, N3, refreeze, reference cases, MODEL_VERSION 6.54.0 (the user's OK, 9 Dec) | in progress |
+| DI-4i | documentation (this file, roadmap, decision journal), the user's on-screen check | documentation done 9 Dec; on-screen check: the user |
 
-## 3 bis. DI-2: threat score, proposal under discussion (9 December 2026, nothing decided)
+## 3 bis. DI-2: threat score (decided by the user on 9 December 2026, every value [D], refined after the MVP)
 
 Inputs of the user (9 December 2026): supposed characterisation (debris = decoy < generic = ST < ship << KKV),
 relative velocity (closing more threatening than opening), passing distance (closer more threatening), manual or
@@ -153,6 +155,8 @@ D_coll, the level thresholds and h, the parameter set of each level, s_drop / t_
    existing code (sky, clutter, scan groups, `_track_update`) with one bracket of one target at its level.
 4. **Peak sizing check** (preparation, no track): `n_targets_peak` targets at `peak_level` (L6), spread like the
    volume's positions, one bracket from 0 to the volume's range.
+   With a track file (exact slice), only the remaining reserve: max(0, n_targets_peak - live tracks of the file
+   born in this volume) (user, 9 December 2026, option b, DI-4j).
 5. **Cut**: d1 track file format, track -> virtual volume, cost of one track (tests on test track files); d2
    `tracking.budget` (brackets -> peak bracket with migration at loading, tracks of the file added per face); d3 the
    consumers (scheduler, allocation, margin, Monte-Carlo, verdict), then N3 with the user's OK, MODEL_VERSION 6.54.0.
@@ -166,7 +170,7 @@ cost of a track (`core/trackfile.py`), DI-4d2 peak of tracks and migration of th
 [D] there for the user's review). Next: DI-4g GUI (n_targets_peak / peak_level fields, DI radius), DI-4h N3,
 refreeze, reference cases, MODEL_VERSION 6.54.0, DI-4i docs and the user's check.
 
-## 4. Open questions for DI-3 (collected)
+## 4. Questions of DI-3 (collected on 9 December 2026, all answered in sections 3 bis, 3 ter and 5)
 
 - DI: centre (ship), radius value, one per radar configuration (parameter file) or per mission.
 - Cut-off: cost measure (Ku time / energy per update?) and its threshold; threat threshold (after DI-2).
@@ -176,3 +180,61 @@ refreeze, reference cases, MODEL_VERSION 6.54.0, DI-4i docs and the user's check
   it is handed over; the preparation's plans with no target present (just need) unchanged?
 - Confirmation and initiation stay in the volume that formed the detection; hand-over of a track between faces.
 - What the brackets become (removed, or kept only as the peak `n_targets` sizing check, Q3).
+
+## 5. Design note: the model as coded (DI-4a to DI-4g, 9 December 2026)
+
+### 5.1 Data and keys
+
+| Where | Key / object | Meaning |
+|---|---|---|
+| `radar_system.toml [threat]` | weights, cue laws, floors, overrides, `n_levels` 10, `hysteresis`, `kappa`, `s_drop`, `t_drop_s`, `protected_from_level` 8, `peak_level` 6 | the threat model and the cut-offs, every value [D] |
+| `radar_system.toml [threat.level_L0]`, `[threat.level_L9]` | period, angular zone, range and radial-velocity accuracies, Pd of an update | the two ends; the levels between interpolated (geometric, linear for the Pd); a level edited by its own section `[threat.level_Lk]` |
+| `[tool.mission_defaults]` `di_radius_km` 3000 | default radius of the domain of interest | |
+| mission `global.di_radius_km` | the mission's own radius (GUI: Domain of interest) | optional |
+| volume `n_targets_peak`, `peak_level` | the peak of tracks of the volume (GUI: Tracks at the peak, Peak level) | replace the AT range brackets |
+| volume `p_discrimination`, `track_rr_min_s` | kept from the former brackets | file keys |
+| volume `tracking` | ONE derived bracket (marked `_peak`, from the shortest range of interest to the range, the level's parameters), never saved | read by every former consumer |
+| mission `_track_file` (exact) / global `_track_file` (fast estimate) | the track file of a slice | internal, never saved |
+| track file `radar-tracks/1` | per track: id, origin volume, position and velocity (ship frame), class probabilities, identity, cues, level so far, low-threat start | the radar's ESTIMATE at T = x-1, never Truth |
+
+### 5.2 Modules
+
+| Module | Role |
+|---|---|
+| `core/threat.py` | score S = C^1/3 I^1/3 O^1/3 with floors and overrides, level with hysteresis, `level_params`, `di_radius_km`, `in_domain`, `protected`, `low_since`, `cut_reason`, `cost_per_threat` |
+| `core/trackfile.py` | track file (load, save, validate), `sizing_class` (smallest RCS among the plausible classes), `virtual_volume`, `track_cost` (the exact load of one track on its face at its level, `_track_update` of the volume budget; a level the filter cannot hold for the class served at the first higher level, `level_served`) |
+| `core/mission.py` | `peak_bracket`, `migrate_tracking` (brackets -> peak at loading), `normalise_tracking` (also at the start of `optimizer.run`), `strip_derived` (save) |
+| `core/tracking.py` | `track_file_loads` (every track priced, tracks over processes, cut-offs), loads added per face in `budget` (`track_file_energy`, `track_file_ku_time`, report `track_file`) |
+| `core/allocation.py` | a demand per kept track: tier `P3 track Lk` (may degrade the search: protected, or realloc_mode PRIO_TRACK) or `P4' track Lk (after the search)` |
+| `core/scheduler.py` | a P3 update class per kept track, ranked by level, before the burn-through P3' |
+| `core/validation.py` | a verdict row per track: held OK, dropped by the policy OK, cut for resources DEGRADED (NOK if protected), beyond the Ku reach ALERT |
+| `core/exact_slice.py` | `exact_slice(mission, track_doc, plan=None)`: price, admit (protected, level, cost / S; unused resources, else the search degraded when allowed, else cut), plan the search again under the admitted tracks, complete verdict |
+| `core/cost_estimate.py` | `fast_track_cost` (the exact update under a cold sky on a table filled as the tracks come), `track_file_demands`, peak brackets in the live estimate (`_with_peak`), the tracks of a file kept in the nominal view |
+| `gui/prep_tab.py` | Tracks at the peak / Peak level in the Volume window, Domain of interest in the mission settings |
+
+### 5.3 One track list in every method
+
+| Method | Cost of a track | Allocation | State |
+|---|---|---|---|
+| Exact slice | `trackfile.track_cost` at its geometry (sky, clutter, jammer of its direction) | `allocation.solve` with the track demands, the search planned again | coded, tested on test track files |
+| Fast estimate | `cost_estimate.fast_track_cost` (cold sky; 1.00-1.21 x exact on 8 cases) | the live rule with the same demands | coded; environment gap to measure (phase SINC) |
+| Real time (RMPv2) | look tables (to come) | the online scheduler | not coded: R steps |
+| Recalibration fast / slice (DI-3e) | - | - | after the MVP |
+
+### 5.4 Choices marked [D] for the user's review (decision journal 14-24)
+
+Brackets migrated as the sum of their tracks, the largest p_discrimination and the shortest rr_min_s; "reallocation
+allowed" read as realloc_mode PRIO_TRACK; tiers of the track demands; admission order; Ku frequency and confirmation
+choice made without the tracks; Monte-Carlo on the brackets only; no further cut of a track partly served; grid of
+the fast track cost table (1 deg, 2 %, state 25 %); files on disk not rewritten. Accepted by the user: the
+infeasible-level rule (option 1, item 23), the speed of the track cost (option a, item 18).
+
+### 5.5 Known limits (for the sincerisation pass SINC after R1, item 25)
+
+- Cost of one exact track about 15 s (90 % in the filter's steady state, `steady_pd`): a faster `steady_pd` after
+  the MVP.
+- The fast track cost ignores the sky noise, clutter and jammers: it reads low where they matter (tracks outside
+  their volume, in front of the limb or a surface), not measured.
+- The real-time engine has no domain of interest yet; engine tracking never compared with the plan.
+- Confirmation and initiation stay in the volume that formed the detection; the hand-over of a track between faces
+  is the face of its present direction (no hysteresis between faces).
