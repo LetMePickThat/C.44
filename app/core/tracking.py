@@ -2053,6 +2053,15 @@ def budget(mission: dict, res: dict) -> dict:
     if view == NOMINAL:
         sbs = {sid: {f: _nominal_loads(sb) for f, sb in per_f.items()} for sid, per_f in sbs.items()}
     tot = _face_loads(base, sbs, choice)
+    # 6.4-DI (DI-4d2): the tracks of a track file (the radar's estimate, mission key _track_file, the exact slice),
+    # each priced at its level on its face (core/trackfile), those its cut-offs drop left out; they are there, so
+    # in every targets view. (The Ku frequency and confirmation choice above is made without them.)
+    tf_rep = None
+    if mission.get("_track_file"):
+        tf_rep = track_file_loads(mission["_track_file"], mission, secs, {s_: c[0] for s_, c in choice.items()},
+                                  p_avg_max, eps, sky)
+        tot["e"] = tot["e"] + tf_rep["_e"]
+        tot["tk"] = tot["tk"] + tf_rep["_tk"]
 
     # per-sector report
     out_secs, warn = [], []
@@ -2148,6 +2157,8 @@ def budget(mission: dict, res: dict) -> dict:
                      + sum(chosen[s]["modes"][mode_of[s]]["q_w"][k] for s in sbs if mode_of[s] is not None)
                      + sum(b["q_w"][k] for s in sbs for b in chosen[s]["at"])
                      + sum(chosen[s]["bt_load"]["q_w"][k] for s in sbs if chosen[s].get("bt_load")))
+        if tf_rep is not None:                          # 6.4-DI: the heat of the tracks of the track file
+            heat += float(tf_rep["_q"][k])
         load = {key: float(tot[key][k]) for key in _RES}
         # step 4.1 (A): the face draws from the ship total in common, up to its feeder and the operator's cap
         tx_w = load["e"] * p_avg_max
@@ -2168,6 +2179,8 @@ def budget(mission: dict, res: dict) -> dict:
                          "confirm_ku_time": float(conf_tk), "at_ku_time": float(at_tk), "total_ku_time": load["tk"],
                          "burn_through_energy": float(bt_e), "burn_through_ku_time": float(bt_tk),
                          "calibration_s_time": cal_s, "calibration_ku_time": cal_ku,
+                         "track_file_energy": float(tf_rep["_e"][k]) if tf_rep else 0.0,       # 6.4-DI
+                         "track_file_ku_time": float(tf_rep["_tk"][k]) if tf_rep else 0.0,
                          "load": load[worst], "binding": _RES_NAME[worst],
                          "status": "OK" if load[worst] <= 1.0 else "OVER-SUBSCRIBED",
                          "p_left_kW": max(0.0, cap_w - draw) / 1e3,
@@ -2231,7 +2244,65 @@ def budget(mission: dict, res: dict) -> dict:
             "separability": tm.separability(KU_REF_GHZ, _snr_ref(1)),
             # step 3.4: residual array errors (gain loss, sidelobe floor, boresight, calibration share of the time)
             "array_errors": {b: rm.array_errors(b) for b in ("S", "Ku")},
-            "ship_power": ship}                          # step 4.1
+            "ship_power": ship,                          # step 4.1
+            "track_file": ({k_: v_ for k_, v_ in tf_rep.items() if not k_.startswith("_")} if tf_rep else None)}
+
+
+def track_file_loads(doc: dict, mission: dict, secs: Dict[str, dict], f_ku: Dict[str, float], p_avg_max: float,
+                     eps: Tuple[float, float], sky: Optional[dict]) -> dict:
+    """6.4-DI (DI-4d2): every track of a track file at its level of now (its score, with the hysteresis of its level
+    so far), its cost on its face (core/trackfile.track_cost, at its origin volume's Ku frequency, the tracks spread
+    over processes, user option a), its cut-off (core/threat.cut_reason: out of the domain of interest, too costly,
+    low threat); the loads per face of the tracks kept ("_e", "_tk", "_q", per second, fractions as the others)."""
+    from . import threat as th_
+    from . import trackfile as tf_
+    errs = tf_.validate_tracks(doc, mission)
+    if errs:
+        raise ValueError("track file: " + "; ".join(errs))
+    t_now = float(doc["t_s"])
+    g = mission.get("global", {})
+    jobs = []
+    for t in doc["tracks"]:
+        thr = th_.score(tf_.track_view(t))
+        lev = th_.level_of(thr.score, previous=t.get("level"))
+        jobs.append((t, thr, lev))
+    args = [(t, secs[t["origin_volume"]], f_ku.get(t["origin_volume"], KU_REF_GHZ), p_avg_max, eps[0], eps[1], sky,
+             lev, g) for t, _, lev in jobs]
+    n = len(args)
+    if n and mo._freq_parallel_ok(n):
+        ex = mo._executor()
+        costs = list(ex.map(_track_cost_task, args))
+    else:
+        costs = [_track_cost_task(a) for a in args]
+    e, tk, q = np.zeros(4), np.zeros(4), np.zeros(4)
+    rows = []
+    for (t, thr, lev), c in zip(jobs, costs):
+        low = th_.low_since(t.get("low_since_s"), t_now, thr.score)
+        why = th_.cut_reason(t["r_km"], thr.score, lev, c["cost"], t_now, low, bool(t.get("designated")), mission)
+        if why is None and not c["reachable"]:
+            why = "unreachable: " + str(c["why"])
+        kept = why is None
+        if kept:
+            k = c["face"]
+            e[k] += c["e"]
+            tk[k] += c["tk"]
+            q[k] += c["q_w"]
+        rows.append({**{k_: v_ for k_, v_ in c.items()}, "kept": kept, "cut_reason": why, "low_since_s": low,
+                     "capability": thr.capability, "intent": thr.intent, "opportunity": thr.opportunity,
+                     "override": thr.override,
+                     "cost_per_threat": th_.cost_per_threat(c["cost"], thr.score) if c["reachable"] else math.inf})
+    return {"t_s": t_now, "di_radius_km": th_.di_radius_km(mission), "tracks": rows,
+            "n_kept": sum(r["kept"] for r in rows), "n_cut": sum(not r["kept"] for r in rows),
+            "faces": {str(k): {"energy_fraction": float(e[k]), "ku_time_fraction": float(tk[k]),
+                               "tracks": sum(1 for r in rows if r["kept"] and r["face"] == k)} for k in range(4)},
+            "_e": e, "_tk": tk, "_q": q}
+
+
+def _track_cost_task(a: tuple) -> dict:
+    """Worker entry point of track_file_loads (one track)."""
+    from . import trackfile as tf_
+    t, sec, f, p, e0, e1, sky, lev, g = a
+    return tf_.track_cost(t, sec, f, p, e0, e1, sky, level=lev, mission_global=g)
 
 
 def _relax_advice(k: int, key: str, load: float, res: dict, sbs: Dict[str, dict], choice: Dict[str, Optional[str]],

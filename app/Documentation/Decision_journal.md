@@ -3066,3 +3066,17 @@ environment). A search volume says where tracks FORM, not where they live. Decis
 18. **Speed of the track cost** (user, 9 December 2026, option a): kept as it is for the MVP, the tracks of a
    slice spread over processes like the volume budget; option b (faster `steady_pd`, same values) noted for the
    refinement after the MVP; option c (cache on a rounded range) not taken.
+19. **DI-4d2 coded** (9 December 2026, autonomous run asked by the user up to the end of DI-4f; choices marked
+   [D] for the user's review): volume keys `n_targets_peak` (default 0 = no tracking) and `peak_level` (default
+   `[threat] peak_level` 6), optional `p_discrimination` and `track_rr_min_s`; `mission.peak_bracket` (one bracket
+   from the shortest range of interest to the range, the level's parameters, marked `_peak`, never saved);
+   `migrate_tracking` at loading (mission files and work files): n_targets_peak = sum of the former brackets'
+   tracks [D], largest p_discrimination [D], shortest rr_min_s capped at the level's period [D];
+   `normalise_tracking` also at the start of `optimizer.run` (in place, the consumers read the same); a volume
+   built in code with explicit brackets and no n_targets_peak is left as it is (unit tests of the bracket
+   machinery). `tracking.budget` reads the mission key `_track_file` (the slice): `track_file_loads` prices every
+   track at its level of now (score, hysteresis on its level so far) at its origin volume's chosen Ku frequency,
+   tracks over processes (option a), applies `threat.cut_reason`, adds the kept tracks' energy, Ku time and heat
+   to their faces (`track_file_energy`, `track_file_ku_time`, report `track_file`). The Ku frequency / confirmation
+   choice is made without the tracks [D]. tests/test_trackfile.py 7 passed; the snapshots of the missions with
+   brackets will move (N3 at DI-4h).

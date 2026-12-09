@@ -2929,6 +2929,8 @@ def _run(mission: dict, progress_cb=None, cancel_cb=None, workers: Optional[int]
     keep_plans (step 5.4): the waveform plan of each sector stays under "_plan" (Python objects, not JSON) for the
     Monte-Carlo verification (core/montecarlo.py)."""
     framed = frames.uses_frames(mission)
+    from . import mission as _md                     # 6.4-DI: the peak bracket of the volumes with n_targets_peak
+    _md.normalise_tracking(mission, migrate=False)   # (in place: the consumers after the run read the same)
     mission, frame_alerts = frames.resolve(mission)
     mission = with_spectrum(mission)                 # step 3.1: the S exclusions seen by every sector
     g = mission.get("global", {})

@@ -88,6 +88,7 @@ def load(path: str) -> Document:
         mission = {kk: vv for kk, vv in data.items() if kk not in ("flight_plan", "scenario_link") + EXTRA_SECTIONS}
         mission.setdefault("global", dict(cm.GLOBAL_DEFAULTS))
         mission.setdefault("sectors", [])
+        cm.normalise_tracking(mission)                           # 6.4-DI: former AT brackets -> peak of tracks
         mission["t_nav_s"] = float((data.get("scenario_link") or {}).get("t_s", 0.0))
         sc = data["flight_plan"].get("scenario")
         return Document(mission, None if sc is None else _scenario(sc, path),
@@ -114,6 +115,7 @@ def load(path: str) -> Document:
         mission = copy.deepcopy(data["mission"])
         mission.setdefault("global", dict(cm.GLOBAL_DEFAULTS))
         mission.setdefault("sectors", [])
+        cm.normalise_tracking(mission)                           # 6.4-DI: former AT brackets -> peak of tracks
         sc = data.get("scenario")
         return Document(mission, None if sc is None else _scenario(sc, path), [],
                         {kk: data[kk] for kk in EXTRA_SECTIONS if kk in data})
@@ -157,7 +159,7 @@ def mission_for_calc(doc: Document) -> tuple:
 
 def to_json(doc: Document, check: bool = True) -> dict:
     """The JSON of a document (the scenario section validated unless check is False, without a "mission" key)."""
-    out = {"format_version": FORMAT_VERSION, "mission": doc.mission}
+    out = {"format_version": FORMAT_VERSION, "mission": cm.strip_derived(doc.mission)}   # (6.4-DI: no derived bracket)
     if doc.scenario is not None:
         sc = {k: v for k, v in doc.scenario.items() if k != "mission"}
         err = scn.validate(sc) if check else []
@@ -197,6 +199,8 @@ def save_sections(path: str, sections: dict, check: bool = True) -> None:
         if v is None:
             base.pop(k, None)
             continue
+        if k == "mission":
+            v = cm.strip_derived(v)                              # 6.4-DI: the derived peak bracket is never saved
         if k == "scenario":
             v = {kk: vv for kk, vv in v.items() if kk != "mission"}
             err = scn.validate(v) if check else []

@@ -727,6 +727,7 @@ kappa = { value = 0.05, unit = "-", status = "D", source = "6.4-DI threat model,
 s_drop = { value = 0.1, unit = "-", status = "D", source = "6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: cut-off: a track is cut when S stays below this for t_drop_s", date = "2026-12-09" }
 t_drop_s = { value = 30.0, unit = "s", status = "D", source = "6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: cut-off: duration of the low threat before a track is cut", date = "2026-12-09" }
 protected_from_level = { value = 8, unit = "-", status = "D", source = "6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: tracks of this level and above (and designated ones) are never cut but by leaving the domain of interest", date = "2026-12-09" }
+peak_level = { value = 6, unit = "-", status = "D", source = "6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: threat level of the targets of the peak sizing check of a volume (n_targets_peak, no track present), a volume may set its own peak_level", date = "2026-12-09" }
 
 # track parameter set of each threat level (DI-2e): L0 and the top level set here; the levels between interpolated
 # (geometric for the period, zone and accuracies, linear for the Pd); a level is edited by adding its own section
@@ -1169,6 +1170,7 @@ range_min_frac = 0.1            # sector range_min_km when absent = this x range
 popup_delay_s  = 30.0           # a target that appears (sector 'popup' or limb watch; user 13 Nov 2026: reaction time, at least 30 s): detected with the sector's cumulative Pd within this delay when absent
 
 [tool.mission_defaults.sector]
+n_targets_peak = 0.0          # 6.4-DI (DI-3f): tracks of the volume at its peak, sizing check at peak_level (they replace the AT brackets; 0 = no tracking) (D)
 rcs_m2 = 1000.0
 swerling = 1
 range_km = 2000.0

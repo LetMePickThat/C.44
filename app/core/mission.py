@@ -363,6 +363,24 @@ def validate_environment(sec: dict, tag: str) -> List[str]:
     return errs
 
 
+def _validate_peak(sec: dict, tag: str) -> List[str]:
+    errs = []
+    num = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)          # noqa: E731
+    n = sec.get("n_targets_peak")
+    if n is not None and (not num(n) or n < 0):
+        errs.append(f"{tag}: n_targets_peak ({n}) must be a number >= 0")
+    lv = sec.get("peak_level")
+    if lv is not None:
+        from .threat import n_levels
+        if not isinstance(lv, int) or isinstance(lv, bool) or not 0 <= lv < n_levels():
+            errs.append(f"{tag}: peak_level ({lv}) must be an integer in 0-{n_levels() - 1}")
+    errs.extend(_probabilities(sec, ("p_discrimination",), tag))
+    rmin = sec.get("track_rr_min_s")
+    if rmin is not None and (not num(rmin) or rmin <= 0):
+        errs.append(f"{tag}: track_rr_min_s must be > 0 (shortest update period of the margin reuse, PRIO_TRACK)")
+    return errs
+
+
 def validate_tracking(sec: dict, tag: str) -> List[str]:
     """Confirmation mode, new targets per refresh and the AT range brackets of one sector."""
     errs = []
@@ -375,6 +393,10 @@ def validate_tracking(sec: dict, tag: str) -> List[str]:
     brackets = sec.get("tracking", [])
     if not isinstance(brackets, list):
         return errs + [f"{tag}: tracking must be a list of range brackets"]
+    errs.extend(_validate_peak(sec, tag))                                                       # 6.4-DI (DI-3f)
+    if "n_targets_peak" in sec and _legacy_brackets(sec):
+        errs.append(f"{tag}: n_targets_peak and AT range brackets together: the brackets are replaced by the peak "
+                    f"of tracks (6.4-DI)")
     r_req = sec.get("range_km")
     spans = []
     for i, b in enumerate(brackets):
@@ -432,16 +454,94 @@ def validate_mission(mission: dict) -> List[str]:
 
 
 # ----------------------------------------------------------------------------- I/O
+# ----------------------------------------------------------------------------- 6.4-DI: the peak of tracks (DI-3f)
+PEAK_KEY = "_peak"                   # mark of the bracket derived from n_targets_peak (never saved)
+
+
+def peak_level_of(sec: dict) -> int:
+    v = sec.get("peak_level")
+    return int(P.get("threat.peak_level")) if v is None else int(v)
+
+
+def peak_bracket(sec: dict) -> dict:
+    """The one AT bracket of a volume's peak sizing check (DI-4d framing 4): n_targets_peak tracks at the parameters
+    of its peak_level, from its shortest range of interest to its range; p_discrimination and track_rr_min_s (the
+    shortest update period of the margin reuse, at most the level's period) carried when the volume sets them."""
+    from .threat import level_params
+    lp = level_params(peak_level_of(sec))
+    b = {"r_min_km": min(mo.range_min_km(sec), float(sec["range_km"]) * 0.5), "r_max_km": float(sec["range_km"]),
+         "n_targets": float(sec.get("n_targets_peak") or 0.0), "rr_s": lp.period_s,
+         "angle_zone_deg": lp.angle_zone_deg, "range_acc_m": lp.range_acc_m, "vr_acc_mps": lp.vr_acc_mps,
+         "pd_update": lp.pd_update, "level": lp.level, PEAK_KEY: True}
+    if sec.get("p_discrimination") is not None:
+        b["p_discrimination"] = float(sec["p_discrimination"])
+    if sec.get("track_rr_min_s") is not None:
+        b["rr_min_s"] = min(float(sec["track_rr_min_s"]), lp.period_s)
+    return b
+
+
+def _legacy_brackets(sec: dict) -> list:
+    return [b for b in (sec.get("tracking") or []) if isinstance(b, dict) and not b.get(PEAK_KEY)]
+
+
+def migrate_tracking(sec: dict) -> bool:
+    """A volume of the former format (AT range brackets, before 6.4-DI) turned into its peak (decision DI-3f): the
+    tracks of every bracket summed in n_targets_peak, the default peak_level, the largest p_discrimination and the
+    shortest rr_min_s kept; the brackets dropped. True when the volume changed."""
+    old = _legacy_brackets(sec)
+    if "n_targets_peak" in sec or not old:
+        return False
+    sec["n_targets_peak"] = float(sum(float(b.get("n_targets") or 0.0) for b in old))
+    pdisc = [float(b["p_discrimination"]) for b in old if b.get("p_discrimination") is not None]
+    if pdisc and "p_discrimination" not in sec:
+        sec["p_discrimination"] = max(pdisc)
+    rmin = [float(b["rr_min_s"]) for b in old if b.get("rr_min_s") is not None]
+    if rmin and "track_rr_min_s" not in sec:
+        sec["track_rr_min_s"] = min(rmin)
+    sec["tracking"] = []
+    return True
+
+
+def normalise_tracking(mission: dict, migrate: bool = True) -> List[str]:
+    """In place: every volume with n_targets_peak gets its derived peak bracket as "tracking" (none when 0); with
+    migrate, the volumes of the former format first converted (migrate_tracking). A volume with explicit brackets
+    and no n_targets_peak (built in code, not read from a file) is left as it is. Notes of the conversions."""
+    notes = []
+    for sec in mission.get("sectors") or []:
+        if not isinstance(sec, dict):
+            continue
+        if migrate and migrate_tracking(sec):
+            notes.append(f"sector {sec.get('id')}: AT range brackets converted to n_targets_peak "
+                         f"{sec['n_targets_peak']:g} at level L{peak_level_of(sec)} (6.4-DI)")
+        if "n_targets_peak" in sec and not _legacy_brackets(sec) and sec.get("range_km") is not None:
+            try:
+                sec["tracking"] = [peak_bracket(sec)] if float(sec["n_targets_peak"] or 0.0) > 0.0 else []
+            except (TypeError, ValueError, KeyError):
+                pass                                    # left to the validation
+    return notes
+
+
+def strip_derived(mission: dict) -> dict:
+    """A copy of the mission without the derived peak brackets (what is saved)."""
+    out = copy.deepcopy(mission)
+    for sec in out.get("sectors") or []:
+        if isinstance(sec, dict) and isinstance(sec.get("tracking"), list):
+            sec["tracking"] = [b for b in sec["tracking"] if not (isinstance(b, dict) and b.get(PEAK_KEY))]
+    return out
+
+
 def load_mission(path: str) -> dict:
-    """Mission file (JSON or CSV) with its global parameters completed by the defaults (a CSV has none)."""
+    """Mission file (JSON or CSV) with its global parameters completed by the defaults (a CSV has none), its volumes
+    of the former format converted to their peak of tracks (6.4-DI)."""
     mission = mo.load_mission(path)
     mission.setdefault("global", dict(GLOBAL_DEFAULTS))
+    normalise_tracking(mission)
     return mission
 
 
 def save_mission_json(path: str, mission: dict) -> None:
     with open(path, "w", encoding="utf-8") as fh:
-        json.dump(mission, fh, indent=2, ensure_ascii=False)
+        json.dump(strip_derived(mission), fh, indent=2, ensure_ascii=False)
 
 
 _CSV_FIELDS = [

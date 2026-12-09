@@ -85,3 +85,80 @@ def test_cost_of_a_track_grows_with_its_level():
     assert c9["cost"] > c6["cost"] and c9["period_s"] < c6["period_s"]
     low = tf.track_cost(_track(r_km=[0.0, 0.0, -1000.0]), *args, level=6)
     assert not low["reachable"] and low["cost"] == math.inf and low["face"] == -1
+
+
+# ----------------------------------------------------------------------------- DI-4d2
+def _cap_sector(**kw):
+    s = {"id": "S02", "shape": "cap", "phi0_deg": 90, "eps0_deg": 20, "radius_deg": 15, "rcs_m2": 0.135,
+         "swerling": 1, "range_km": 500, "rr_target_s": 5, "v_close_min_mps": 10000, "v_close_max_mps": 25000}
+    s.update(kw)
+    return s
+
+
+def test_former_brackets_migrate_to_the_peak(tmp_path):
+    """DI-3f: a mission file with AT range brackets read as n_targets_peak (their sum) at the default peak level, the
+    largest p_discrimination and the shortest rr_min_s kept; the derived bracket is never saved."""
+    import json
+    old = [{"r_min_km": 0, "r_max_km": 200, "n_targets": 3, "rr_s": 2, "angle_zone_deg": 0.2, "range_acc_m": 10,
+            "vr_acc_mps": 5, "p_discrimination": 0.9, "rr_min_s": 0.5},
+           {"r_min_km": 200, "r_max_km": 500, "n_targets": 2, "rr_s": 4, "angle_zone_deg": 0.3, "range_acc_m": 20,
+            "vr_acc_mps": 8, "p_discrimination": 0.95, "rr_min_s": 0.3}]
+    p = tmp_path / "m.json"
+    p.write_text(json.dumps({"global": {}, "sectors": [_cap_sector(tracking=old)]}), encoding="utf-8")
+    m = md.load_mission(str(p))
+    sec = m["sectors"][0]
+    assert sec["n_targets_peak"] == 5.0 and sec["p_discrimination"] == 0.95 and sec["track_rr_min_s"] == 0.3
+    lp = th.level_params(th.P.get("threat.peak_level"))
+    b, = sec["tracking"]
+    assert b[md.PEAK_KEY] and b["n_targets"] == 5.0 and b["rr_s"] == pytest.approx(lp.period_s)
+    assert b["angle_zone_deg"] == pytest.approx(lp.angle_zone_deg) and b["r_max_km"] == 500.0
+    assert b["rr_min_s"] == pytest.approx(min(0.3, lp.period_s)) and b["p_discrimination"] == 0.95
+    assert md.validate_mission(m) == []
+    q = tmp_path / "saved.json"
+    md.save_mission_json(str(q), m)
+    saved = json.loads(q.read_text(encoding="utf-8"))
+    assert saved["sectors"][0]["tracking"] == [] and saved["sectors"][0]["n_targets_peak"] == 5.0
+    assert md.load_mission(str(q))["sectors"][0]["tracking"] == sec["tracking"]
+
+
+def test_peak_bracket_follows_the_level_and_the_count():
+    m = {"global": {}, "sectors": [_cap_sector(n_targets_peak=2, peak_level=th.n_levels() - 1),
+                                   _cap_sector(id="S03", n_targets_peak=0)]}
+    md.normalise_tracking(m)
+    top = th.level_params(th.n_levels() - 1)
+    assert m["sectors"][0]["tracking"][0]["rr_s"] == pytest.approx(top.period_s)
+    assert m["sectors"][1]["tracking"] == []
+    bad = _cap_sector(n_targets_peak=-1, peak_level=th.n_levels(), track_rr_min_s=0)
+    errs = " | ".join(md.validate_tracking(bad, "S02"))
+    assert "n_targets_peak" in errs and "peak_level" in errs and "track_rr_min_s" in errs
+    both = _cap_sector(n_targets_peak=1, tracking=[{"r_min_km": 0, "r_max_km": 100, "n_targets": 1, "rr_s": 1,
+                                                     "angle_zone_deg": 0.2, "range_acc_m": 10, "vr_acc_mps": 5}])
+    assert any("together" in e for e in md.validate_tracking(both, "S02"))
+
+
+def test_budget_with_a_track_file():
+    """The tracks of a track file add their loads to their faces; a track beyond the domain of interest is dropped
+    (a track file written by the test, not a reference of the radar's performance)."""
+    from core import optimizer as mo
+    m = {"global": {}, "sectors": [_cap_sector(n_targets_peak=1)]}
+    res = mo.run(m, workers=1)
+    assert m["sectors"][0]["tracking"][0][md.PEAK_KEY]           # normalised in place by the run
+    import math as _m
+    u = (_m.cos(_m.radians(20)) * _m.cos(_m.radians(90)), _m.cos(_m.radians(20)) * _m.sin(_m.radians(90)),
+         _m.sin(_m.radians(20)))
+    R = th.di_radius_km(m)
+    doc = {"format": tf.FORMAT, "t_s": 0.0, "tracks": [
+        {"id": "IN", "origin_volume": "S02", "r_km": [300 * x for x in u], "v_kmps": [-5 * x for x in u],
+         "class_probs": {"KKV": 1.0}, "identity": "hostile"},
+        {"id": "FAR", "origin_volume": "S02", "r_km": [R * 1.2 * x for x in u], "v_kmps": [5 * x for x in u],
+         "class_probs": {"KKV": 1.0}, "designated": True}]}
+    plain = trk.budget(m, res)
+    withf = trk.budget(dict(m, _track_file=doc), res)
+    rep = withf["track_file"]
+    assert plain["track_file"] is None and rep["n_kept"] == 1 and rep["n_cut"] == 1
+    far = next(r for r in rep["tracks"] if r["id"] == "FAR")
+    near = next(r for r in rep["tracks"] if r["id"] == "IN")
+    assert far["cut_reason"] == th.OUT_OF_DOMAIN and near["kept"] and near["reachable"]
+    k = str(near["face"])
+    assert near["tk"] > 0.0 and withf["faces"][k]["track_file_ku_time"] == pytest.approx(near["tk"])
+    assert withf["faces"][k]["total_ku_time"] == pytest.approx(plain["faces"][k]["total_ku_time"] + near["tk"])
