@@ -85,4 +85,22 @@ classes), the absolute correctness of the exact calculation, the played speed of
 | SINC-b | done 10 Dec 2026: S1 (s1_engine.py: class loads over 600 s, tracks of Truth-geometry track files at 330, 430, 520 s with the plan of t_nav, A2) and S6 (C1 test of R1 h); KKV test exact at t_nav redone headless (14.5 min) |
 | SINC-c | done 10 Dec 2026: S2 (9 test missions + MOONTEST_VELOCITY, exact redone 14.9 min), S3 (324 test tracks), S4 (2 missions) |
 | SINC-c2 | done 10 Dec 2026: S5 (false alarms per face, Pd of the true echoes; cumulative Pd and confirmation probability wait for R3) |
-| SINC-d | waiting for the user: the seven findings D1-D7 of Sincerisation_report.md (synthesis) |
+| SINC-d | in progress (user, 10 Dec 2026: "advance in autonomy from D1 to D7, with the recommendations each time, save often"): section 7 |
+
+## 7. SINC-d: findings D1-D7 (autonomous analysis, recommendations for the user)
+
+Each finding: cause found, recommendation, what was done. A model change (MODEL_VERSION, N3) is only proposed: the
+user decides it and the N3 runs with his OK. Resume at the first row not done.
+
+| # | State | Cause | Recommendation | Done |
+|---|---|---|---|---|
+| D1 | analysed | the exact run's second pass (step 5.2, `optimizer._couplings`) re-plans every volume with the eclipse of the common S slots (`_eclipse_rho` = the S slot share, 0.2-6 % on the test missions): an echo lost whole in a slot asks more energy per look, most for few looks (a KKV at 25 km/s, RR 20 s: +33 %), and may change the lattice spacing. The fast estimate's instant profile (`cost_profile.compute_instant`) is the plan without couplings (`instant_key` drops the `_` keys). Measured per volume (d_findings.py d1): plain -3 .. -25 %, with the exact's coupling keys -0.1 .. +4 % on veille500, synthetic_mix, frames, environment (one outlier HORIZON F1 +17 %: relief). redundancy_demo: rho 0.2 %, no effect; its gaps are on loads of 0.02-0.06 % of the face time (relative tolerance meaningless there) | (1) **model change, user's call**: the fast estimate prices its instant profiles with an eclipse rho (the estimate's own S slot share, max over the faces of the S time, rounded UP on a step, e.g. 1 %, 1-2 passes; the last exact run's rho when known), `_eclipse_rho` in the instant key; cost: one profile per volume and rho step (3-5 s, background); MODEL_VERSION, N3; expected: raw S2 within ~4 % on these missions. (2) tool, no model change: S2 judged with an absolute floor too (out only when beyond face_tol_pct AND beyond e.g. 1 % of the face resource: new [tool.sinc] key, D) | measured; nothing coded |
+| D2 | analysed | same cause as D1: sky_demo's gap is the EARTH volume (exact / estimate 1.32, 1.32, 1.12, 2.61 per face; SUN and MOON within 1-6 %): with the exact's rho 1.9 % the plan goes from spacing 1.9 to 1.4 HPBW and gives the exact per face within 0.1 % (4.664 / 1.680 MJ against 4.657 / 1.678). Not the sky noise itself. The recalibration does not hold because the recalibrated profile keeps spacing 1.9 (another split between faces) | D1 (1) fixes it; re-measure S2 on sky_demo after | measured; nothing coded |
+| D3 | analysed | target_library is saturated (exact verdict NOK: every range NOK, 'ship power served' 0.18-0.34, re-planned at 80 % of the range with revisits x1.2-2.3). The estimate is the allocation rule without the exact's pass R3c (re-planning at rho x R): it assumes cost ~ R^4, cuts every volume to the same level (0.78 = 94 % of the range, revisits as asked) and spreads the overload over the face overlaps (every face at the 1.6 MW ceiling), status DEGRADED. The per-face energies are not comparable (different degraded plans); the real difference is the verdict, DEGRADED instead of NOK, and the severity (94 % vs 80 % of range, revisits) | for the MVP accept [D]: a DEGRADED / NOT_TENABLE live estimate says 'indicative: run the exact calculation' (GUI text, no model change); S2 judges a saturated mission by its verdict and binding faces, not by face energy (tool). Later (refinement): the estimate re-prices a cut volume on its instant profile at rho x R (as R3c), at a profile per rho step | measured; nothing coded |
+| D4 | to do | - | - | - |
+| D5 | to do | - | - | - |
+| D6 | to do | - | - | - |
+| D7 | to do | - | - | - |
+
+Scratch measurements of SINC-d: tools/sinc/d_findings.py (one sub-command per finding), results in
+tools/sinc/results/D*.json.
