@@ -210,3 +210,12 @@ Proposed (model change, N3 and refreeze; the user decides):
   recalibrated estimate exact on E_EARTH); the raw estimate keeps the gap of the table frequency (2.8 against 2.67 GHz:
   0.340 against 0.325 MJ/s on that volume, about 4 %).
 - Not proposed: the raw estimate running the exact's frequency search per volume (the cost of the exact).
+
+### 8.6 After P1 / P2, refrozen V6.55.1 (10 December 2026 night)
+
+S2 against the V6.55.1 exact (S2_V6551): **every raw variant within tolerance (0 face out)**: environment -2.8 ..
++3.2 % (E_EARTH exact / estimate 1.29 -> 1.05; was -14 %), sky_demo -10.7 .. +14.7 % S time, energy -4.0 .. +2.7 %
+(OK, floor), veille500 within 4.3 %, synthetic_mix, frames, redundancy_demo, example within tolerance (floor counted),
+target_library judged by its verdict (OK). Recalibrated (information): sky_demo 2 faces out (-23 .. +11 % energy,
+-41 .. +15 % S time: EARTH F4 1.23, the aliasing of the lattice on the Earth's edge at the table frequency), the
+others within tolerance.
