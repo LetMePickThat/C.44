@@ -9,6 +9,8 @@ metadata:
 
 At the start of the next session, remind the user (in French) of:
 
+**10 Dec 2026 night, N3 V6.55.0 DONE (49.2 min, FAILURES)**: 446 passed, 1 skipped; 6 snapshot cases differ as expected (veille500 -7 %, environment F1 -24 % E_EARTH via D8 with short 12.4 -> 15.7 %, sky_demo, redundancy_demo, frames, example), synthetic_mix / target_library / model unchanged; 1 PRE-EXISTING failure test_physics::test_instant_profile_prices_the_tracks_by_the_step_3_3_model (instant profile keeps 2 AT brackets, exact budget 1 peak bracket since DI-4d2; fails identically at cb9b449~1, before SINC-d). Waiting for the user: refreeze (update_snapshots, REFERENCE_VERSION V6.55.0), the pre-existing test, then S2 again.
+
 **10 Dec 2026 night, later**: KKV test exact redone V6.55.0 (OK, 11.7 min, pushed de33f97): D7 checked (S02 RELIEVED 0 false alarm, confirmation -6 %). Fidelity table before/after: spec section 8.3. N3 LAUNCHED (python tests/run_tests.py N3, log in the scratchpad): if cut, relaunch it; failures expected on frozen snapshots (model changed) -> refreeze only with the user's OK, then S2 again to check D8.
 
 **10 Dec 2026 night (other machine), open points CORRECTED (user: fix, then KKV exact, then N3)**: D8 coded (optimizer short_rank: plans within short_rank_band 0.05 of the least short share rank equal when that share > short_tol, cost chooses; radar_system.toml short_rank_band) and fast track cost grid finer (0.5 deg, 1.01, state 1.01, 0.1 dB): S3_after2 324 tracks +0.4..+8.4 %, face sums +3..+6 %. KKV test exact redone started (tools/sinc/exact_workfile.py, log tools/sinc/results/KKV_exact_V6.55.log, backup scenarios/KKV test.json.bak_before_exact); then N3 (user OK given), then refreeze only with OK.

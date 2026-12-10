@@ -3,8 +3,8 @@
 This document is **generated** by `tools/gen_reference_cases.py`; do not edit it by hand. It holds the reference cases of step 5.6: the verification matrix of the model (part A) and the reference missions of the frozen model (part B). The values of part B come from the test missions: **they are test values, not the performance of the radar**.
 
 - Model version: **V6.54.0**; stamp of the values `3069e9d33f68359b`; archived on 2026-12-09 at commit `5d02031`
-- Generated on 2026-12-09
-- Tests: 407; cited by the design reference: 272; not cited: 135
+- Generated on 2026-12-10
+- Tests: 412; cited by the design reference: 272; not cited: 140
 
 ## A. Verification matrix
 
@@ -521,6 +521,10 @@ The scenario simulator (`test_sim.py`): it builds the flight and the truth, outs
 | `test_kkv_launch_in_the_editor_preview` | test_sim.py | Phase 6, E1 follow-up (user, 6 December 2026, option a): the editor's preview flies the launched KKVs (pitch-over, motor, DACS, guidance at fine steps up to their burn-out): a NISO salvo and an enemy KKV hit as in the real computation ... |
 | `test_standalone_kkv_attitude_thrust` | test_sim.py | Phase 6, D1 (Q2-Q4): a standalone KKV without waypoints flies the attitude type thrust: it starts with its nose on its velocity relative to the ship; under a burn its nose turns onto the burn's direction (KKV agility, rate never above ... |
 | `test_kkv_waypoints_use_the_kkv_agility` | test_sim.py | Phase 6, D1 (Q5): a KKV flying waypoints is bounded by the KKV agility (sim.kkv_launch.slew_rate_dps, slew_accel_dps2: 360 deg/s, 360 deg/s2), a SHIP by the ownship's repointing.*: a 180 deg turn asked at 300 deg/s is valid for a KKV only, ... |
+| `test_fa_scale_of_a_relieved_volume` | test_sinc_corrections.py | D7: a volume relieved in full makes no false alarm of its own; one relieved in part makes those of its own planned positions per face; a volume the relief did not touch is not scaled. |
+| `test_eclipse_rounded_up` | test_sinc_corrections.py | D1: the eclipse of the common S slots rounded UP on tool.cost_profile.eclipse_rho_step; 0 stays 0. |
+| `test_eclipse_in_the_instant_key` | test_sinc_corrections.py | D1: an instant profile planned with an eclipse is another profile than the one without. |
+| `test_state_range_rounded_down` | test_sinc_corrections.py | D6: the fast track cost shares the filter's steady state on a range rounded DOWN (prudent: larger angular errors), the look on a range rounded UP. |
 | `test_capability_follows_the_users_order_and_the_worst_plausible_class` | test_threat.py | Weights in the user's order (debris = decoy < generic = ST < ship << KKV); C = (1 - lam) expected + lam worst plausible (p >= p_min); probabilities normalised; an unknown class refused. |
 | `test_intent_identity_order_and_behaviour_cues` | test_threat.py | Identity weights in the user's order (friendly = neutral < pending < unknown < suspect < hostile); the cues raise the intent by a noisy OR (an unknown that manoeuvres clearly: 1 - 0.5 x 0.4 = 0.8). |
 | `test_opportunity_closest_approach_and_prudent_distance` | test_threat.py | t_cpa, d_cpa of the straight relative motion; d* = d_cpa - k sigma; closing O = P x U; opening rho_open x proximity of the present distance; a still object is not closing. |
@@ -537,11 +541,12 @@ The scenario simulator (`test_sim.py`): it builds the flight and the truth, outs
 | `test_cost_of_a_track_grows_with_its_level` | test_trackfile.py | The same track at L6 and at the top level: a shorter period and finer accuracies cost more; a track with no face (straight below the ship) is unreachable at no computing cost. |
 | `test_former_brackets_migrate_to_the_peak` | test_trackfile.py | DI-3f: a mission file with AT range brackets read as n_targets_peak (their sum) at the default peak level, the largest p_discrimination and the shortest rr_min_s kept; the derived bracket is never saved. |
 | `test_peak_bracket_follows_the_level_and_the_count` | test_trackfile.py | (no docstring) |
+| `test_peak_holds_only_the_remaining_reserve_with_a_track_file` | test_trackfile.py | DI-4j (user, 9 December 2026, option b): with a track file, a volume's peak holds max(0, n_targets_peak - live tracks born in it); a track cut by the admission (_cut) gives its place back; the fast estimate does the same. |
 | `test_budget_with_a_track_file` | test_trackfile.py | The tracks of a track file add their loads to their faces; a track beyond the domain of interest is dropped (a track file written by the test, not a reference of the radar's performance). |
 | `test_admission_order_and_lack_of_resources` | test_trackfile.py | DI-3c: protected first, then the higher level, then the lower cost / S; what the plan leaves is taken first; beyond it a protected track (or any with realloc_mode PRIO_TRACK) degrades the search, the others are cut. |
 | `test_exact_slice_end_to_end` | test_trackfile.py | The slice of a track file written by the test: the plan in force, the admission, the search planned again under the tracks and the complete verdict with a row per track (test inputs, not a reference). |
 | `test_track_tiers_of_the_allocation` | test_trackfile.py | (no docstring) |
-| `test_fast_track_cost_follows_the_exact_one` | test_trackfile.py | The fast estimate of a track (the exact update under a cold sky, on a grid rounded up) stays at or above the exact cost of the slice and close to it (cold sky, no clutter: the same look); measured 1.00-1.21 on eight cases of ... |
+| `test_fast_track_cost_follows_the_exact_one` | test_trackfile.py | The fast estimate of a track (the exact update with the T_sys of its direction and the volume's jammer, on a grid rounded up, the filter state on a range rounded down) stays at or above the exact cost of the slice and close to it; measured ... |
 | `test_track_file_in_the_fast_estimate` | test_trackfile.py | The tracks of a track file in the fast estimate's allocation: the same levels, cut-offs and tiers as the exact slice; the volumes with n_targets_peak get their peak bracket. |
 
 ## B. Reference missions
