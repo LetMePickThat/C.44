@@ -117,6 +117,7 @@ if os.environ.get("RADAR_MAX_WORKERS"):     # (the N3 runs several cases at once
 BIN_DEG = P.get(_T + "bin_deg")                      # scan-angle bins (in 1-deg bins) sharing one waveform
 MAX_WF_PER_SECTOR = P.get(_T + "max_wf_per_sector")  # default cap on distinct waveforms per sector (sector key "max_wf_per_sector")
 SHORT_TOL = P.get(_T + "short_tol")                  # positions-short-of-range fractions within it rank equal (sector key "short_tol")
+SHORT_STRUCT_MIN = P.get(_T + "short_struct_min")    # SINC-d P1: least short share above it = short by structure
 SHORT_RANK_BAND = P.get(_T + "short_rank_band")      # SINC-d D8: a volume short of range by structure, its plans
 #                                                   within this of its least short share rank equal, then cost
 ALPHAS = np.linspace(0.0, 1.0, P.get(_T + "n_alphas"))   # energy weight of the scalarised energy/time cost
@@ -1832,15 +1833,18 @@ def _best_plan(sec: dict, sph: Sphere, m: np.ndarray, p_avg_max_w: float, sky: O
 
     def short_rank(x: tuple, min_uns: float) -> int:
         """The range criterion of a plan: its share of positions short of range on short_tol steps; SINC-d D8 (user,
-        10 December 2026): a volume short of range by structure (its least short plan above short_tol: the ground, a
-        body) ranks its plans within SHORT_RANK_BAND of that least share equal (0), the cost then choosing; a spacing
-        no longer picked on the noise of that share (E_EARTH of mission_environment: 1.4 or 1.8 HPBW, 66 or 45 MJ,
-        on 12-18 % short)."""
+        10 December 2026): a volume short of range by structure (its least short plan above SHORT_STRUCT_MIN: the
+        ground, a body; P1, below it a share is lattice aliasing on a body's edge) ranks its acceptable plans equal,
+        the cost then choosing: a plan is acceptable when within SHORT_RANK_BAND of the least share of ITS frequency,
+        that frequency's least share within SHORT_RANK_BAND of the overall least (P2: the band local to a frequency,
+        so that the instant profile, which sees one frequency, keeps the exact's spacing at the exact's frequency)."""
         sf = float(x[3].short_frac)
-        same = [float(y[3].short_frac) for y in evaluated.values()
+        same = [(y[0], float(y[3].short_frac)) for y in evaluated.values()
                 if y is not None and y[3] is not None and round(y[2] - min_uns, 3) == 0]
-        sf_min = min(same, default=sf)
-        if sf_min > short_tol and sf <= sf_min + SHORT_RANK_BAND + 1e-12:
+        sf_min = min((v for _, v in same), default=sf)
+        sf_min_f = min((v for f_, v in same if f_ == x[0]), default=sf)
+        if (sf_min > SHORT_STRUCT_MIN and sf_min_f <= sf_min + SHORT_RANK_BAND + 1e-12
+                and sf <= sf_min_f + SHORT_RANK_BAND + 1e-12):
             return round(sf_min / short_tol)
         return round(sf / short_tol)
 

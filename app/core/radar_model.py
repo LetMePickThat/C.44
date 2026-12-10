@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # ============================================================
-# Radar Performance Model - V6.55.0
+# Radar Performance Model - V6.55.1
 #
 # Port of V5.4.0 to the current space AESA (4 faces, S-band surveillance +
 # Ku-band confirmation/tracking, fully digital TRM architecture).
@@ -10,6 +10,11 @@
 #                         [?] known conflict between sources, to settle
 # Every value, with its tag and source, lives in radar_system.toml (repository root).
 #
+# Changes V6.55.0 -> V6.55.1 (SINC-d P1 / P2, user 10 December 2026; THE MODEL CHANGES): the D8 band of the plan's
+#   range criterion opens only for a volume short by structure (least short share above short_struct_min 0.05, below
+#   it lattice aliasing on a body edge), and is local to each frequency (a plan within short_rank_band of its
+#   frequency's least share, that frequency within short_rank_band of the overall least): the instant profile at the
+#   exact's frequency keeps the exact's spacing.
 # Changes V6.54.0 -> V6.55.0 (SINC-d, user 10 December 2026: "apply every recommendation, D1 to D7"; THE MODEL
 #   CHANGES): (D7, the exact) tracking.budget counts a relieved volume's false alarms from its own planned positions only
 #   (tracking.fa_scale: 0 relieved in full), the relieving volumes' looks already make them; (D6, the exact and the fast
@@ -888,7 +893,7 @@ except ImportError:            # run as a script: python core/radar_model.py
     import detection
     from params import P
 
-MODEL_VERSION = "6.55.0"
+MODEL_VERSION = "6.55.1"
 
 # =============================================================================
 # PARAMETERS -- all values come from radar_system.toml (core/params.py): edit them there, not here.
