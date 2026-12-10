@@ -139,7 +139,10 @@ Each gap: what, why it matters, size (S / M / L), dependency.
   restore); the judging order is the decision instants, by cycles: played = headless, the Python engine the
   reference (one cycle at a time). Player: confirmed plots full, rejected gone, conf/s, rej/s, 95 % latency against
   the required one, the confirmation looks drawn; radar journal version 4. Tests tests/test_confirm.py (4, to run).
-  Not in E: the Ku eclipse of the confirmation looks' echoes, the confirmations in progress at a plan swap (lost).
+  Same day (user): the confirmation looks' echoes follow the search's eclipse rule (B3: lost in a common slot of
+  their band, counted, cecl/s in the Player); E10 corrected: a Ku look takes its TIME ON AIR in the queue (pulses x
+  pulse length x margin, the plan's Ku TX time; it was pulses x PRI by mistake). Not in E: the confirmations in
+  progress at a plan swap (lost).
 
 ### F. Tracking in the play (R3)
 - Initiation, a simple filter (alpha-beta or Kalman; `trackmodel` gives the accuracy laws), update looks scheduled by

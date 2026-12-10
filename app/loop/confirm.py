@@ -150,7 +150,8 @@ class ConfirmManager:
             m = c["margin_db"]
             mt, mk = (float(m[0]), float(m[1])) if isinstance(m, (list, tuple)) else (0.0, float(m))
             wf = t.get("ku_confirm_wf") or {}
-            look_s = float(wf.get("n_pulses", 1)) * float(wf.get("pri_ms", 1.0)) * 1e-3 * 10.0 ** (mk / 10.0)
+            # its time on air (the scheduler's durations, the plan's Ku TX time): pulses x pulse length x margin
+            look_s = float(wf.get("n_pulses", 1)) * float(wf.get("tau_us", 1.0)) * 1e-6 * 10.0 ** (mk / 10.0)
             att = max(1, int(c.get("attempts", 1)))
             per = ("ku7",) if mode == "KU7" else ("ku1", "ku7")
             stages = (("touch",) if mode == "S2" else ()) + per * att
@@ -167,6 +168,9 @@ class ConfirmManager:
         self.next_stage: Dict[int, List[int]] = {}            # cycle -> jobs whose next stage starts
         self.known: List[Tuple[float, np.ndarray, float, float, float, float, float]] = []   # confirmed plots
         self.results: List[dict] = []
+        # (the engine's eclipse test: band, instant of the echo's return -> the face is deaf, a common slot of the band)
+        self.eclipsed: Optional[Callable[[str, float], bool]] = None
+        self.n_eclipsed = np.zeros(4, np.int64)               # echoes of confirmation looks lost in a slot, per face
         self.looks: List[Look] = []                           # the confirmation looks transmitted (drained)
         self.echoes: list = []
         self._jid = 0
@@ -361,8 +365,10 @@ class ConfirmManager:
         for e in oracle(lk):
             if not self._in_gate(j, e, t_s):
                 continue
-            snr = self.outcome.mean_snr_db(lk, e) + sc.m_touch_db - self._losses_db(bm)
             self.echoes.append(e)
+            if self._lost(lk, e):
+                continue
+            snr = self.outcome.mean_snr_db(lk, e) + sc.m_touch_db - self._losses_db(bm)
             if not math.isfinite(snr):
                 continue
             lam = 10.0 ** (snr / 10.0)
@@ -382,6 +388,13 @@ class ConfirmManager:
         j.sig_deg = sig
         if e is not None:
             j.r_km, j.vr_mps, j.t_r = float(e.range_km), float(e.range_rate_mps), float(t_s)
+        return True
+
+    def _lost(self, lk: Look, e) -> bool:
+        """The echo returns while the face is deaf (a common slot of its band, the search's rule B3): lost, counted."""
+        if self.eclipsed is None or not self.eclipsed(lk.band, lk.t_s + 2.0 * float(e.range_km) / C_KMPS):
+            return False
+        self.n_eclipsed[int(lk.face)] += 1
         return True
 
     def _losses_db(self, bm) -> float:
@@ -418,6 +431,8 @@ class ConfirmManager:
                 if not self._in_gate(j, e, t) or not e.range_km > 0.0:
                     continue
                 self.echoes.append(e)
+                if self._lost(lk, e):
+                    continue
                 snr = (gain0 * (sc.r_det_km / float(e.range_km)) ** 4
                        * 10.0 ** ((float(e.rcs_dbsm) - sc.rcs_cls_ku_db - float(e.path_loss_db)) / 10.0)
                        * eirp * float(trk._tx_gain(e.off_u_deg / hp, e.off_v_deg / hp, ku, kv)))
@@ -428,7 +443,7 @@ class ConfirmManager:
         return hit
 
     # ------------------------------------------------------------------------------------------- output
-    def drain(self) -> Tuple[List[Look], list, List[dict]]:
-        out = (self.looks, self.echoes, self.results)
-        self.looks, self.echoes, self.results = [], [], []
+    def drain(self) -> Tuple[List[Look], list, List[dict], np.ndarray]:
+        out = (self.looks, self.echoes, self.results, self.n_eclipsed)
+        self.looks, self.echoes, self.results, self.n_eclipsed = [], [], [], np.zeros(4, np.int64)
         return out

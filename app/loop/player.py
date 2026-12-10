@@ -147,7 +147,8 @@ class RadarPlayer:
             return float(eng.t)
 
     def _take(self, st) -> None:
-        c = np.zeros((6, 4))                       # looks, detections, false alarms, lost, confirmed, rejected
+        c = np.zeros((7, 4))           # looks, detections, false alarms, lost, confirmed, rejected, conf. eclipsed
+        c[6] = np.asarray(getattr(st, "conf_eclipsed", np.zeros(4)), float)[:4]
         c[3] = np.asarray(getattr(st, "lost", np.zeros(4)), float)[:4]       # gap A: lost by rotation
         for r in getattr(st, "confirm", ()):          # gap E
             self._status[int(r["job"])] = r["status"]
@@ -241,11 +242,12 @@ class RadarPlayer:
         with self._lock:
             t = float(self._eng.t)
             span = min(RATE_WINDOW_S, t - self.t_start)
-            tot = sum((c for _t, c in self._counts), np.zeros((6, 4)))
+            tot = sum((c for _t, c in self._counts), np.zeros((7, 4)))
             k = 1.0 / span if span > 1e-9 else 0.0
             return {f: {"looks_per_s": float(tot[0, f] * k), "detections_per_s": float(tot[1, f] * k),
                         "false_alarms_per_s": float(tot[2, f] * k), "lost_per_s": float(tot[3, f] * k),
-                        "confirmed_per_s": float(tot[4, f] * k), "rejected_per_s": float(tot[5, f] * k)}
+                        "confirmed_per_s": float(tot[4, f] * k), "rejected_per_s": float(tot[5, f] * k),
+                        "conf_eclipsed_per_s": float(tot[6, f] * k)}
                     for f in range(4)}
 
 

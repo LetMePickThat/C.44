@@ -85,6 +85,7 @@ class FastStep:
         self.conf_looks: List[Look] = []                 # gap E: the confirmation looks transmitted
         self.conf_echoes: List[Echo] = []
         self.confirm: List[dict] = []                     # gap E: the confirmations finished in the step
+        self.conf_eclipsed = np.zeros(4, np.int64)        # gap E: confirmation echoes lost in a slot, per face
         self._looks: Optional[List[Look]] = None
 
     @property
@@ -152,6 +153,7 @@ class FastStep:
             out.conf_looks.extend(st.conf_looks)
             out.conf_echoes.extend(st.conf_echoes)
             out.confirm.extend(st.confirm)
+            out.conf_eclipsed = out.conf_eclipsed + st.conf_eclipsed
         return out
 
 
@@ -223,6 +225,7 @@ class FastEngine:
         # (gap E) the confirmations; the decision instant of each pointing's look: t + its listening window + the
         # plan's processing
         self.cm = ConfirmManager(res, self.mission, self.tables, self.outcome, s.plans, inputs, seed)
+        self.cm.eclipsed = lambda band, t_rx: self._eclipsed(band, t_rx)    # (the search's rule, B3)
         self.q = self.cm.q
         self.p_rtt = np.full(n_p, 0.0)
         for p in range(n_p):
@@ -439,7 +442,7 @@ class FastEngine:
                         _ev_cat(o["ev"]))
         step.echoes = o["echoes"]
         step.detections = o["dets"]
-        step.conf_looks, step.conf_echoes, step.confirm = self.cm.drain()
+        step.conf_looks, step.conf_echoes, step.confirm, step.conf_eclipsed = self.cm.drain()
         return step
 
     def _eclipsed(self, band: str, t_rx: float) -> bool:

@@ -143,3 +143,23 @@ def test_known_plot_not_confirmed_again_and_merge(plan_s2, tmp_path):
     assert any(d.job == -2 for d in r.detections)
     jobs = [d.job for d in r.detections if d.job >= 0]
     assert len(set(jobs)) == len(r.confirm)
+
+
+def test_confirmation_echoes_eclipsed_by_the_slots(plan_s2, tmp_path):
+    """The confirmation looks' echoes follow the search's eclipse rule (B3): an echo returning in a common slot of
+    its band is lost and counted; a face always deaf confirms nothing. The Ku looks take their time on air in the
+    queue (pulses x pulse length x margin), as the plan's Ku TX time."""
+    from loop import fastengine as fe
+    mission, res = plan_s2
+    tp = str(tmp_path / "t.tables.pkl")
+    f = fe.FastEngine(_inputs(res, [TARGET]), mission, seed=4, tables_path=tp)
+    f.p_fa[:] = 0.0
+    sc = f.cm.secs["S01"]
+    wf = next(t for t in res["tracking"]["sectors"] if t["id"] == "S01")["ku_confirm_wf"]
+    assert sc.ku_look_s == pytest.approx(wf["n_pulses"] * wf["tau_us"] * 1e-6 * 10.0 ** (sc.m_ku_db / 10.0))
+    search = f._eclipsed
+    f.cm.eclipsed = lambda band, t_rx: True                       # the confirmations' echoes only
+    f._eclipsed = search
+    r = f.run_to(40.0, 1.0)
+    assert r.confirm and all(c["status"] == "rejected" for c in r.confirm if not c["false_alarm"])
+    assert int(np.sum(r.conf_eclipsed)) > 0

@@ -49,6 +49,7 @@ class Step:
     conf_looks: List[Look] = field(default_factory=list)            # gap E: the confirmation looks (not in looks)
     conf_echoes: List[Echo] = field(default_factory=list)
     confirm: List[dict] = field(default_factory=list)               # gap E: the confirmations finished
+    conf_eclipsed: List[int] = field(default_factory=lambda: [0, 0, 0, 0])   # gap E: their echoes lost in a slot
 
 
 class Engine:
@@ -81,6 +82,7 @@ class Engine:
         # (gap E, user 10 December 2026) the confirmations, by manager cycles: the reference rule of
         # loop.fastengine.FastEngine without its scheduling ahead (one cycle at a time)
         self.cm = ConfirmManager(res, self.mission, self.tables, self.outcome, self.sched.plans, inputs, seed)
+        self.cm.eclipsed = lambda band, t_rx: self.outcome.eclipsed(t_rx, self.sched.slots(band))   # (B3)
         self.q = self.cm.q
         self._listen_r = {sid: v[0] for sid, v in volume.items()}
         self.k_c = cycle_of(float(t0_s), self.q)
@@ -167,7 +169,8 @@ class Engine:
             self._cycle()
         st, self._step = self._step, Step(t1, t1)
         st.t0_s, st.t1_s = self.t, t1
-        st.conf_looks, st.conf_echoes, st.confirm = self.cm.drain()
+        st.conf_looks, st.conf_echoes, st.confirm, ecl = self.cm.drain()
+        st.conf_eclipsed = [int(x) for x in ecl]
         self.t = t1
         return st
 
@@ -205,6 +208,7 @@ class Engine:
             total.conf_looks.extend(st.conf_looks)
             total.conf_echoes.extend(st.conf_echoes)
             total.confirm.extend(st.confirm)
+            total.conf_eclipsed = [a + b for a, b in zip(total.conf_eclipsed, st.conf_eclipsed)]
             total.lost = [a + b for a, b in zip(total.lost, st.lost)]
             total.t1_s = st.t1_s
             if progress_cb is not None:

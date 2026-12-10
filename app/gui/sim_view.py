@@ -2214,7 +2214,7 @@ class SimView(QWidget):
             return
         self._radar_box_wall = now
         from sim import radar_drift as rd
-        lines = [("face  looks/s  dets/s   FA/s  lost/s  conf/s  rej/s  lat95/req s", TEXT_COLOR)]
+        lines = [("face  looks/s  dets/s   FA/s  lost/s  conf/s  rej/s  cecl/s  lat95/req s", TEXT_COLOR)]
         rates = self.radar.rates() or {}
         lat = self.radar.latency() if hasattr(self.radar, "latency") else {}
         for f in range(4):
@@ -2224,7 +2224,7 @@ class SimView(QWidget):
             late = math.isfinite(q95) and q95 > req
             lines.append((f"F{f}   {r.get('looks_per_s', 0.0):7.1f} {r.get('detections_per_s', 0.0):7.1f} "
                           f"{r.get('false_alarms_per_s', 0.0):6.1f} {lost:7.1f} {r.get('confirmed_per_s', 0.0):7.1f} "
-                          f"{r.get('rejected_per_s', 0.0):6.1f}  "
+                          f"{r.get('rejected_per_s', 0.0):6.1f} {r.get('conf_eclipsed_per_s', 0.0):7.1f}  "
                           + (f"{q95:5.2f}/{req:.2f}" if math.isfinite(q95) else "  -"),
                           ALERT_COLOR if (lost > 0 or late) else TEXT_COLOR))
         val, err = self.radar.drift()
