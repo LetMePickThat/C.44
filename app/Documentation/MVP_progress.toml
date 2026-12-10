@@ -283,6 +283,24 @@ tasks = [
   { id = "RP-5", title = "Ablation against the exact, decisions per dimension", state = "doing", owner = "both", note = "first pass: median x1.00, no OK -> NOK; 5 relief cases re-run on V6.55.2; fixed modes variant run (spec 7.5)" },
   { id = "RP-6", title = "Re-planning in the mission play (M15)", state = "doing", owner = "both", note = "coded: loop/replan.py, headless --replan, BackgroundReplanner in the player; headless trial to run (spec 7.4)" },
   { id = "RP-7", title = "Clean-up, N3, refreeze, documentation", state = "todo", owner = "both" },
+  { id = "RP-FA", title = "V6.55.2: false alarms of a relieved volume (plan budget and both engines; the user saw none in S02 relieved by S01)", state = "done", owner = "claude", date = "2026-12-10", note = "be40164, 46bdf5d; ablation of the 5 relief cases, exacts, N3 and refreeze to run (night)" },
+  { id = "RP-P6t", title = "P6 headless trial on KKV test", state = "done", owner = "claude", date = "2026-12-10", note = "8 re-plans in 550 s of scenario, ~200 s of computing each (loaded machine): not real time" },
+]
+
+[[phase]]
+group = "mvp"
+id = "SK"
+title = "Radar skeleton of the final game: gaps A-K (user, 10 December 2026: 'focus on the radar management')"
+spec = "Radar_skeleton_gap_analysis.md"
+tasks = [
+  { id = "SK-0", title = "Inventory: what exists (plan / play) and what is missing, proposed order", state = "done", owner = "claude", date = "2026-12-10", note = "e553c88; order 1 A, 2 E, 3 F, 4 B, 5 C, 6 D I H J G, 7 K accepted (A first)" },
+  { id = "SK-A", title = "A. Attitude and faces in the play: re-pointing at transmit time, planned waveform at the true scan angle, looks out of the face's field lost by rotation, re-plan on 2 deg of attitude", state = "doing", owner = "claude", note = "framing accepted 10 Dec (values A1-A6 as proposed)" },
+  { id = "SK-E", title = "E. Ku confirmation in the play", state = "todo", owner = "both" },
+  { id = "SK-F", title = "F. Tracking in the play (initiation, filter, updates, losses, face handover)", state = "todo", owner = "both" },
+  { id = "SK-B", title = "B. Online resource manager (live energy / time / compute, shedding, admission, re-plan triggers, face handover of the search)", state = "todo", owner = "both" },
+  { id = "SK-C", title = "C. Planning fast enough (incremental re-plan, warm start, or plans prepared along the scenario)", state = "todo", owner = "both" },
+  { id = "SK-D", title = "D, I, H, J, G: live environment, electronic protection, calibration, degraded modes, characterisation", state = "todo", owner = "both" },
+  { id = "SK-K", title = "K. Validation of the play", state = "todo", owner = "both" },
 ]
 
 [[phase]]
