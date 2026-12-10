@@ -58,12 +58,12 @@ left to Claude; re-planning time: the lowest possible, measured at every step.
 | Step | Content | State |
 |---|---|---|
 | P0 | Inventory: every decision of the exact chain (optimiser, margin, relief, saturation) classified A / B / C; the exact's real choices read on the reference missions (frequencies, spacings, weightings, multibeam modes, PRF regimes, pulses) to ground the rules | **done** 10 December 2026 (section 6) |
-| P1 | Environment corrections tabulated: sky rise as a function of (beam-to-body distance, apparent radius) per band, surface clutter, jamming; accuracy against the full model | **doing**: first the measurement of where the time goes (section 7.1) |
-| P2 | Constructive waveform: PRI from the range and the closing speed, bandwidth from the resolution, the longest pulse allowed, N by inverting the cumulative criterion per scan bin, frequency by default moved only for an exclusion or a jammer; spacing, weighting, multibeam by rule | todo |
-| P3 | Allocation: rules B kept; reallocation PRIO_TRACK / PRIO_SEARCH / NO_REALLOC by greedy filling (each volume at its just need, the rest by priority up to its revisit floor or the first saturated resource) | todo |
-| P4 | In the mission preparation: the planner replaces the fast estimate and the recalibration in the live display; the exact on demand as a comparison | todo |
-| P5 | Ablation against the exact: per dimension, the loss (energy, S / Ku time per face, range, verdict) and the computing time; the variant "fixed modes per range class" tested; the user decides per dimension | todo |
-| P6 | Re-planning in the mission play (correction M15 of the fixed plan A2) | todo |
+| P1 | Environment corrections tabulated: sky rise as a function of (beam-to-body distance, apparent radius) per band, surface clutter, jamming; accuracy against the full model | **done as measured** 10 December 2026: the environment corrections are not where the time goes; the Ku budget's centres were (section 7.1); no table built |
+| P2 | Constructive waveform: PRI from the range and the closing speed, bandwidth from the resolution, the longest pulse allowed, N by inverting the cumulative criterion per scan bin, frequency by default moved only for an exclusion or a jammer; spacing, weighting, multibeam by rule | **done** (first version, values D; section 7.2) |
+| P3 | Allocation: rules B kept; reallocation PRIO_TRACK / PRIO_SEARCH / NO_REALLOC by greedy filling (each volume at its just need, the rest by priority up to its revisit floor or the first saturated resource) | **done** (`allocation.solve_greedy`, section 7.2) |
+| P4 | In the mission preparation: the planner replaces the fast estimate and the recalibration in the live display; the exact on demand as a comparison | **done** (section 7.3; the live preview stays the estimate) |
+| P5 | Ablation against the exact: per dimension, the loss (energy, S / Ku time per face, range, verdict) and the computing time; the variant "fixed modes per range class" tested; the user decides per dimension | **doing**: first full pass done, the 5 cases with a relief re-run on V6.55.2 (section 7.5) |
+| P6 | Re-planning in the mission play (correction M15 of the fixed plan A2) | **coded** (section 7.4), headless trial on KKV test to run |
 | P7 | Clean-up and closure: the cost table, the recalibration and the SINC tolerances without object removed; N3 (the user's OK), refreeze, documentation | todo |
 
 ## 6. P0 inventory (10 December 2026)
@@ -128,21 +128,42 @@ Tool: `tools/rule_planner/p0_choices.py` (read only), results `tools/rule_planne
   of CPU in the workers;
 - the Ku budget of the tracking, recomputed at every assembly over 3 Ku centres per volume: ~30 s in the workers;
 - the sky, the surfaces and the jamming are absent from this mission: the environment corrections are not where the
-  time goes on it (to measure on MOONTEST_VELOCITY / KKV test, P1).
+  time goes on it.
+
+mission_environment (Earth in a volume, a self-protection jammer, a jammed volume), **rule-based** plan: 418 s.
+- 295 s in the five assemblies, nearly all of it the Ku budget of the tracking: an encumbered Ku spectrum gave **19 Ku
+  centres per volume and per assembly** (coarse grid), each a full budget (2.4-7.1 s per volume per centre);
+- the sector plans 117 s (the S frequency choice 24 s); the sky and environment summaries 4 s, the surface clutter of
+  the Ku budget below 0.1 s per volume.
+
+Rule (P1, kept): in an encumbered Ku spectrum the rules evaluate the quiet centres and the middle of each free fragment
+(`tracking.ku_centres`), not the coarse grid: **418 s -> 175 s**, every volume within 0.5 % of the previous choice but
+E_EARTH (Ku 2.660 GHz instead of 2.670), same verdict. **No environment table built**: the sky rise, clutter and
+jamming cost seconds per plan; tabulating them is left for the sub-second live preview (after the MVP).
 
 ### 7.2 The rules coded (P2, P3 first cut)
 
 - Switch: mission global `planner` = `RULES` (`core/rules.py`, `rules.plan(mission)`); every sector marked `_rules`
   (the plans may run in worker processes), a context flag for the allocation; the exact's path untouched otherwise.
-- P2: one S centre (rank `freq_centre_rank` among the exact's quiet centres; an encumbered spectrum: its coarse
-  centres), one Ku centre (same rank); spacings `spacings_hpbw` = 1.4, 2.0, 1.7 (the first rule, "narrower when
-  energy-limited", missed 29 % on mission_example S01, where the exact takes 2.0: replaced by this 3-point sweep);
-  catalogue: the narrowest bandwidth meeting the resolution, TX modes single + partition (6552 -> far fewer
-  candidates); the per-bin choice of pulse / pulses / PRI stays the exact's inversion of the criterion over that
-  catalogue; global loop: couplings kept, mission-level choice dropped, 2 passes at most.
+- P2 (as it stands after the ablation, section 7.5):
+  - S frequency: one centre (rank `freq_centre_rank` among the quiet centres) at the first spacing; **every quiet
+    centre** when the volume is short by structure (D8), a body blinds it, the sky rises more than `hot_sky_rise_db`
+    (1 dB) or the target decorrelates with frequency (an agile train possible: near a band edge the excursion does not
+    fit, synthetic_mix KV x1.50 at the lowest centre); an encumbered spectrum: its coarse centres.
+  - Ku frequency: one centre in a quiet spectrum; in an encumbered one the quiet centres and the middle of each free
+    fragment (P1).
+  - Spacing: the frequency chosen at 1.4 HPBW, then `spacings_hpbw` = 1.4, 2.0, 1.7, 1.3 at that frequency (the first
+    rule, "narrower when energy-limited", missed 29 % on mission_example S01: replaced by this sweep; 1.3 added for
+    VEILLE_KV).
+  - Catalogue: every bandwidth meeting the resolution (`narrowest_bandwidth` = false: the narrowest alone left
+    sky_demo EARTH at 895 km instead of 2010), TX modes single + partition (superposition and TDM dropped: never
+    chosen, no gain measured); the per-bin choice of pulse / pulses / PRI stays the exact's inversion of the
+    criterion over that catalogue.
+  - Global loop: couplings kept, mission-level choice dropped, 2 passes at most; up to 4 re-plannings of a degraded
+    volume (`confirm_replans`, 1 left 7 verdicts of target_library OK -> NOK).
 - P3: `allocation.solve_greedy`: each share on its cheapest face, the tiers in order, a common level per tier
   rising until the first resource reaches the ceiling (max-min in closed form for fixed faces), the spare to the
-  revisits the same way; one re-planning of a degraded volume (`confirm_replans` = 1). The margin reuse (PRIO_SEARCH,
+  revisits the same way (test: the greedy levels equal the LP's when no share moves). The margin reuse (PRIO_SEARCH,
   PRIO_TRACK) was already a greedy water-filling (`core/margin._fill`): kept.
 - mission_example: 169 s -> **40 s**; energy and time per volume within 0-2 % of the exact, ranges >= asked, verdict
   OK -> OK.
@@ -177,3 +198,48 @@ Tool: `tools/rule_planner/p0_choices.py` (read only), results `tools/rule_planne
 - Not carried over a swap (MVP): the scheduler's state (the new plan starts its scans at the instant), the drift
   meter's reference (still the plan of t_nav); confirmation and tracking stay out of the loop (M9).
 
+### 7.5 Ablation against the exact (P5)
+
+Tool: `tools/rule_planner/ablation.py <variant> [--set JSON] [--only cases]` (results `tools/rule_planner/results/
+ablation_<variant>.md / .json`, summary `summary.py`); the exact's computing time `time_exact.py`. Cases: the 9
+reference missions of V6.55.1 that have a mission file (mission_example_csv has none) and the work files KKV test,
+MOONTEST_VELOCITY against their kept exact.
+
+| Variant | What changed | Result |
+|---|---|---|
+| baseline | first rules | energy median x1.011, 90 % x1.248, worst x2.31; 7 verdicts OK -> NOK (target_library); sky_demo EARTH 895 km (exact 2010) |
+| v2 | spacing 1.3 added, 4 re-plannings | target_library fixed (F1 / F3 energy better than the exact); VEILLE_KV 445 km (exact 446) |
+| v3 | every quiet centre for a volume short by structure | EARTH 1143 km |
+| v4 | every bandwidth meeting the resolution | EARTH 2013 km (exact 2010): the cause was the catalogue's bandwidth |
+| v5 | superposition back | no gain: dropped |
+| final | all of the above + hot sky + agile target + Ku fragments | below |
+
+**final** (10 cases, 1644 s for all the rule-based plans; first pass, before V6.55.2):
+- energy and S time per volume, rules / exact: median x1.00; 46 of 51 volumes within +/-3 %; better: T_SHIP x0.85,
+  T_DECOY x0.89 (both kept their range), T_KKV_RETRO / T_DEBRIS x0.97; worse: **E_EARTH x1.23** (spacing 1.7: the
+  exact's 1.9 is not swept), **VEILLE_KV x1.12** (2.845 GHz / 1.4 instead of 2.770 / 1.3: the frequency chosen at the
+  first spacing), MOONTEST S02 x1.11, MOONTEST S03 x8.34 (a relieved volume in the exact; re-run on V6.55.2);
+- verdicts: **no OK -> NOK**; target_library better in 3 (F1, F3 energy, T_KKV no longer shed at the peak);
+- ranges at the worst scan: all >= the request where the exact's are, T_DECOY 372 km (exact 383, both short of 800 by
+  structure);
+- rule-based computing time: 24 s (veille500) to 451 s (target_library), 51 s on mission_example (exact 169 s); the
+  exact's time on every case: `time_exact.py`, running.
+
+Re-run on V6.55.2 (the relief's false alarms change the exact): mission_example, mission_frames,
+mission_redundancy_demo, KKV test, MOONTEST_VELOCITY (the other five have no relief: their results stand).
+
+Variant **fixed modes per range class** (`--set '{"fixed_modes": true}'`: one spacing per class, below 1000 km 2.0,
+1000-5000 km 1.4, beyond 1.4): run on the 8 missions; results to read.
+
+### 7.6 False alarms of a relief (V6.55.2, user 10 December 2026)
+
+Seen by the user in the play: false alarms in S01, none in S02 relieved by S01. The plan's budget counted the relieving
+volume's range cells out to its own range only, and the engines drew a false alarm's range up to the pointing's own
+volume range. Now (`tracking.sector_budget`, `loop.outcome.listen_weights`, both engines): a relieving volume's
+positions in the relief cells test the cells out to the relieved range (more false alarms, more Ku confirmation), their
+share of the (volume, face)'s false alarms follows their range extent, drawn out to that range. Test
+`tests/test_rules.py::test_relief_false_alarms`. The exact changes where there is a relief: V6.55.2, N3 and refreeze.
+
+The user's remark that follows (to frame after P6): a volume could offer a farther watch wherever its waveforms meet
+another class's need (`redundancy.need_met` over its whole extent), at the cost of the false alarms of the cells added,
+the eclipse of a longer reception and the processing.

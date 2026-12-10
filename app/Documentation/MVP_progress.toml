@@ -276,12 +276,12 @@ title = "Rule-based planner (after the RF physics closed at V6.55.1)"
 spec = "Rule_planner_specification.md"
 tasks = [
   { id = "RP-0", title = "Inventory: decisions of the exact chain classified A / B / C; the exact's real choices on the reference missions", state = "done", owner = "claude", date = "2026-12-10", note = "45 volumes (9 reference missions V6.55.1, KKV test, MOONTEST_VELOCITY): tools/rule_planner/p0_choices.py; spec section 6" },
-  { id = "RP-1", title = "Environment corrections tabulated (sky, clutter, jamming)", state = "doing", owner = "claude", note = "doing: profile of the exact first (spec section 7.1)" },
-  { id = "RP-2", title = "Constructive waveform per scan bin (PRI, bandwidth, pulse, N, frequency, spacing, weighting, multibeam)", state = "doing", owner = "both", note = "doing: first cut coded (core/rules.py, optimizer hooks; spec section 7.2)" },
-  { id = "RP-3", title = "Allocation rules kept, greedy reallocation PRIO_TRACK / PRIO_SEARCH / NO_REALLOC", state = "doing", owner = "both", note = "doing: greedy allocation coded (allocation.solve_greedy)" },
-  { id = "RP-4", title = "The planner live in the mission preparation (V6.60.0), the exact on demand", state = "todo", owner = "claude" },
-  { id = "RP-5", title = "Ablation against the exact, decisions per dimension", state = "todo", owner = "both" },
-  { id = "RP-6", title = "Re-planning in the mission play (M15)", state = "todo", owner = "both" },
+  { id = "RP-1", title = "Environment corrections tabulated (sky, clutter, jamming)", state = "done", owner = "claude", date = "2026-12-10", note = "measured: the environment corrections cost seconds, the Ku budget's 19 centres per volume were the time (mission_environment 418 -> 175 s with the Ku fragment rule); no table built (spec 7.1)" },
+  { id = "RP-2", title = "Constructive waveform per scan bin (PRI, bandwidth, pulse, N, frequency, spacing, weighting, multibeam)", state = "done", owner = "both", date = "2026-12-10", note = "first version, values D to confirm (tool.rules; spec 7.2)" },
+  { id = "RP-3", title = "Allocation rules kept, greedy reallocation PRIO_TRACK / PRIO_SEARCH / NO_REALLOC", state = "done", owner = "both", date = "2026-12-10", note = "allocation.solve_greedy, equal to the LP levels without moves (test)" },
+  { id = "RP-4", title = "The planner live in the mission preparation (V6.60.0), the exact on demand", state = "done", owner = "claude", date = "2026-12-10", note = "Calculate: rule-based plan (default) / exact (benchmark) / profile; badge and kept label; live preview stays the estimate (spec 7.3)" },
+  { id = "RP-5", title = "Ablation against the exact, decisions per dimension", state = "doing", owner = "both", note = "first pass: median x1.00, no OK -> NOK; 5 relief cases re-run on V6.55.2; fixed modes variant run (spec 7.5)" },
+  { id = "RP-6", title = "Re-planning in the mission play (M15)", state = "doing", owner = "both", note = "coded: loop/replan.py, headless --replan, BackgroundReplanner in the player; headless trial to run (spec 7.4)" },
   { id = "RP-7", title = "Clean-up, N3, refreeze, documentation", state = "todo", owner = "both" },
 ]
 
