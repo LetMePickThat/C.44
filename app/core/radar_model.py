@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # ============================================================
-# Radar Performance Model - V6.55.1
+# Radar Performance Model - V6.55.2
 #
 # Port of V5.4.0 to the current space AESA (4 faces, S-band surveillance +
 # Ku-band confirmation/tracking, fully digital TRM architecture).
@@ -10,6 +10,13 @@
 #                         [?] known conflict between sources, to settle
 # Every value, with its tag and source, lives in radar_system.toml (repository root).
 #
+# Changes V6.55.1 -> V6.55.2 (user 10 December 2026: no false alarm was ever seen in a relieved volume; THE MODEL
+#   CHANGES): the false alarms of a relief. tracking.sector_budget counts, for a volume relieving others, the range
+#   cells its positions in their directions listen to out to their range (the mission's _listen_ext, the share of its
+#   positions there), at the same Pfa per cell: more false alarms and Ku confirmation load for the relieving volume.
+#   The engines (loop.fastengine, loop.engine via loop.outcome.listen_weights) give the pointings in the relief cells
+#   their share of the (volume, face)'s false alarms (weight = range extent, mean 1) and draw them out to the relieved
+#   range. Rule-based planner (core/rules.py, Rule_planner_specification.md) added alongside: the exact unchanged.
 # Changes V6.55.0 -> V6.55.1 (SINC-d P1 / P2, user 10 December 2026; THE MODEL CHANGES): the D8 band of the plan's
 #   range criterion opens only for a volume short by structure (least short share above short_struct_min 0.05, below
 #   it lattice aliasing on a body edge), and is local to each frequency (a plan within short_rank_band of its
@@ -893,7 +900,7 @@ except ImportError:            # run as a script: python core/radar_model.py
     import detection
     from params import P
 
-MODEL_VERSION = "6.55.1"
+MODEL_VERSION = "6.55.2"
 
 # =============================================================================
 # PARAMETERS -- all values come from radar_system.toml (core/params.py): edit them there, not here.

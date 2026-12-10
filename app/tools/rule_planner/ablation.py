@@ -29,6 +29,7 @@ sys.path.insert(0, APP)
 
 WORK_FILES = ("KKV test.json", "MOONTEST_VELOCITY.json")
 RES = os.path.join(HERE, "results")
+EXACT_DIR = os.path.join(RES, "exact")         # (time_exact.py: the exact recomputed with the current model)
 
 
 def _latest_reference() -> str:
@@ -45,7 +46,11 @@ def cases(only=None, skip_work=False):
         mpath = os.path.join(APP, "tests", "missions", name + ".json")
         if not os.path.exists(mpath):
             continue
-        yield name, ("mission", mpath), (lambda f=f: json.load(open(f, encoding="utf-8"))["run"])
+        fresh = os.path.join(EXACT_DIR, name + ".json")
+        if os.path.exists(fresh):
+            yield name, ("mission", mpath), (lambda f=fresh: json.load(open(f, encoding="utf-8")))
+        else:
+            yield name, ("mission", mpath), (lambda f=f: json.load(open(f, encoding="utf-8"))["run"])
     if skip_work:
         return
     for wf in WORK_FILES:
