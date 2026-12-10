@@ -1,0 +1,179 @@
+# What exists, what is missing: the radar skeleton of the final game
+
+Written 10 December 2026 at the user's request ("I am not confident at all in the model: list precisely what exists
+on the RF side and in the scheduling rules, and what is missing to reach a skeleton of the radar as it must be in the
+final game, working on all its functions: search, tracking, calibration..."). Read from the code (`core/`, `loop/`,
+`sim/`) and the specifications, not from memory. Nothing here is decided: section 4 is a proposal.
+
+**Skeleton** (definition used here): every radar function present end to end in the play, at a simple but honest
+level, in real time (x1 at least, x100 aimed), driven by the scenario's geometry as it evolves (attitude, bodies,
+threats), with its resources accounted live. Fidelity is refined later, function by function.
+
+## 1. Two worlds that do not do the same thing
+
+| World | What it does | Where |
+|---|---|---|
+| **Plan** (mission preparation) | sizes, for ONE instant, the waveforms, pointings and loads of every function, and says whether the mission holds (verdict) | `core/` (exact optimiser, rule-based planner, fast estimate) |
+| **Play** (radar in the loop) | executes that plan look by look against the Truth of the scenario | `loop/` (engine, scheduler, outcome), `sim/` (Truth, oracle) |
+
+Most of the radar exists **in the plan as budgets** (averages per volume and face). In the play, **only the S-band
+search is really executed**; everything else is a time reservation without action.
+
+## 2. What exists, function by function
+
+State: **E** = executed in the play; **B** = budget in the plan only (average load, no action in the play);
+**T** = time reserved in the play, no action; **-** = absent.
+
+### 2.1 RF and environment
+
+| Function | Plan | Play | Notes |
+|---|---|---|---|
+| Look budget, Pd / Pfa, detector, fluctuation, straddles, scan loss, patterns (S and Ku) | complete | **E** via tables built from the plan per volume and scan bin (`loop/tables.py`), Truth RCS fluctuation, detection draw | physics declared closed at V6.55.1 (now V6.55.2) |
+| Sky noise (Sun, Earth, Moon, galaxy) | complete | **frozen**: the tables hold the plan instant's sky; the drift meter only SHOWS the gap (`sim/radar_drift.py`) | a body entering a beam after t_nav is not felt by the detection |
+| Surface clutter of bodies | complete | **frozen** in the tables | same |
+| Jamming (self-protection, stand-off, nulled faces) | complete (budgets, burn-through class) | **frozen** in the tables; burn-through **T** | no jammer appears or moves in the play |
+| Eclipse (deaf while transmitting) | complete | **E** (common slots) | |
+| False alarms | complete (relief included since V6.55.2) | **E** (drawn per look, out to the range listened to) | |
+| Masking by the ship structure | complete | **frozen** (plan) | |
+| Navigation pointing errors, lever arm (`core/repoint.py`) | **B** (average losses in the budget) | - | |
+
+### 2.2 Radar functions
+
+| Function | Plan | Play |
+|---|---|---|
+| S search (waveforms per scan bin, lattice, scan order, revisits) | complete (exact; rules since 10 Dec) | **E** (the plan's pointings, dwell times and order) |
+| Relief between volumes | complete | **E** (relief cells, their false alarms) |
+| Ku confirmation of a detection | **B** (rate x cost per face, statistical) | **T** (no direction, no Ku look outcome: a detection is never confirmed or rejected) |
+| Track initiation | **B** | **T** |
+| Active tracking, updates, track physics (`core/trackmodel.py`) | **B** (n tracks per volume and face, update rate) | **T** (no track exists in the play) |
+| Domain of interest, threat score, track file, exact slice (6.4-DI) | coded **offline** (track file format, threat score, cost of a track: exact ~15 s, fast table) | - (the play has no tracks to feed them) |
+| Radar characterisation (measurements only) | - | - |
+| CMS interface (behaviour, identity outside the radar) | - | - |
+| Calibration (S and Ku, per face) | **B** as a periodic time share (`cal_interval_s`, `cal_duration_s`) | **T** (time taken; no calibration state, no effect of a missed calibration) |
+| Burn-through on a jammer | **B** | **T** |
+
+### 2.3 Resources
+
+| Resource | Plan | Play |
+|---|---|---|
+| S / Ku transmit time per face, priorities, deadlines, common slots, recharge pauses | complete (`core/scheduler.py`) | **E** (online scheduler, the same rule, compiled: `loop/fastsched.py`) |
+| Energy and power per face, ship power allocation over 4 faces (tiers, shedding P5 then P4, just need) | complete (`core/allocation.py`, `margin.py`) | **not accounted** (only the recharge pause rule; no live energy, no shedding) |
+| Processing and memory per face (`core/compute.py`) | complete | not accounted |
+| Heat (cooling) | inside the power budget | not accounted |
+| Live display of resources | - | minimal: looks / detections / false alarms per second per face (M7, M17); the gauges are R5 |
+
+### 2.4 Geometry: attitude, frames, faces
+
+| Item | Plan | Play |
+|---|---|---|
+| Volume frames (ship, inertial, orbital, limb, body) | resolved **at the plan instant** (`core/frames.py`) | the pointings stay **fixed in the ship frame** of the plan instant (`p_dir_t`) |
+| Re-pointing in flight (`core/repoint.py`, design B3: each pointing turned into the face's (u, v) at its transmit instant, with the navigation) | designed; used for the average losses, the face-migration check and the compute cost | **not implemented**: a turning ship watches the wrong sky until the next plan |
+| Face handover of a volume part crossing a face boundary | **B**: a check (load of the face left + load of the face entered <= 1, else alert) | - |
+| Handover of a track between faces | - | - (no tracks) |
+| Re-planning along the scenario | time profile (prep, minutes per instant); P6 (10 Dec): rule-based re-plan every `replan_period_s`, engine swapped | **E by steps**: measured on KKV test, 8 re-plans in 550 s of scenario, ~200 s of computing each (loaded machine): at x1 a plan comes out every ~3-4 min, not every 60 s |
+
+### 2.5 Speed
+
+| Item | Measured |
+|---|---|
+| Fast engine, S search only | x113 on KKV test (g-4, 9 Dec) |
+| Exact plan of one instant (loaded machine, 10 Dec) | 109-577 s (mission_example to mission_frames) |
+| Rule-based plan of one instant | 24-451 s; only 2-4 x faster than the exact (the exact was accelerated since the 8-52 min of the framing) |
+| Fast estimate | milliseconds, but mimics the exact for the S time (calibration ratio) |
+| Cost of one track (exact) | ~15 s; fast table 0.4-12 s first call then ms |
+
+### 2.6 Truth side (the world)
+
+Scenario format, orbital propagation, attitude by waypoints, KKV flight and pointing jitter, RCS truth tables (FR
+model by default), oracle answering each look with echoes (measurable quantities only), scoring file. Complete
+enough for the skeleton; jammers and new bodies moving in the play depend on the radar side reading them live (2.1).
+
+## 3. What is missing for the skeleton
+
+Each gap: what, why it matters, size (S / M / L), dependency.
+
+### A. Attitude and faces in the play (the grossest error today)
+- **A1 Re-pointing at transmit time** (implement `repoint` B3 in the engine): the lattice of a volume kept in its own
+  frame, each pointing turned into the ship frame with the navigation of the instant, the face that sees it chosen
+  then. Without it every manoeuvre puts the search on the wrong sky. **M**. No dependency.
+- **A2 Waveform by the actual scan angle**: the tables are already per scan bin: pick the bin of the actual (u, v),
+  not the planned one. **S**, with A1.
+- **A3 Face handover of the search**: positions crossing a boundary served by the neighbouring face, its load
+  checked online (part of B). **M**, with A1 and B.
+- **A4 Re-plan triggered by the attitude** (rotation since the last plan above a threshold), not only a period. **S**.
+
+### B. Online resource manager (R2)
+- Live accounting per face of energy / power, S and Ku time, processing; the ship's power shared live.
+- Online shedding (P5 then P4, never P1), just need, admission of new tracks (DI dynamic allocation).
+- Re-plan triggers: attitude (A4), environment change (a body or jammer entering), overload, new threat.
+- **L**. Needs A1 (loads move with the geometry) and, for the tracks, F.
+
+### C. Planning fast enough
+- Today 24-451 s per instant. Needed: seconds (re-plan at x1), sub-second for x100 or for the live preview.
+- Ways: **incremental re-plan** (only the volumes whose geometry or environment changed beyond a threshold), **warm
+  start** (previous frequency and spacing, one evaluation), one assembly pass, Ku budget reused when its inputs did
+  not change; or plans prepared along the scenario before the play (R4, the preparation pack).
+- **M-L**. A decision is needed: re-plan live, prepared plans, or both.
+
+### D. Live environment in the play
+- Sky, body clutter, jamming per look from the geometry of the instant instead of the plan's frozen tables: the
+  environment tables of rule-planner P1 become needed here (not for the planner's speed). **M**.
+
+### E. Ku confirmation in the play (R3, first part)
+- A detection triggers a Ku look in its direction (the face that sees it), its outcome drawn (Ku tables), a false
+  alarm rejected, a true target confirmed. **M**. Needs Ku tables per volume (the plan has the Ku budget).
+
+### F. Tracking in the play (R3)
+- Initiation, a simple filter (alpha-beta or Kalman; `trackmodel` gives the accuracy laws), update looks scheduled by
+  priority / threat (DI), loss, association of several detections, tracks living in the domain of interest, cost
+  cut-off.
+- **Track handover between faces**: an update served by whichever face sees the track at that instant (natural once
+  A1 exists).
+- Speed: a track update must cost microseconds in the engine (not the exact's 15 s per track): the filter in the
+  engine, the exact track cost kept for the slices.
+- **L**. Needs E, A1, B (admission).
+
+### G. Characterisation and CMS
+- Radar characterisation from measurements only (RCS, kinematics); the CMS adds behaviour; identity never from the
+  radar. **M**. Needs F.
+
+### H. Calibration as a function
+- Today a time share. To decide with the user: does a calibration have a state (age, drift of the phase / amplitude
+  errors, degraded sidelobes or pointing if late), can it be deferred under load, is it per face and band.
+  **S to M** once framed.
+
+### I. Electronic protection in the play
+- Jammers appearing and moving, their detection (strobe), burn-through looks with a direction, frequency agility
+  against a jammer. **M**. Needs D, B.
+
+### J. Degraded modes
+- A face lost or degraded (TRM failures, power cut, nulled face): the plan knows nulled faces for jamming; no failure
+  injection in the play. **M**. To frame.
+
+### K. Validation of the play
+- The play against exact slices at witness instants (+/-10 %, R6), Monte Carlo of the play against the plan's Pmiss.
+  **M**. After E-F.
+
+## 4. Proposed order (to discuss)
+
+| Step | Content | Why first |
+|---|---|---|
+| 1 | A1 + A2 + A4: re-pointing at transmit time, waveform by actual scan bin, attitude trigger | removes the grossest error; cheap (tables per bin exist) |
+| 2 | E: Ku confirmation in the play | first function beyond search; false alarms get rejected |
+| 3 | F minimal: initiation, simple filter, updates, losses, face handover | the tracks exist; DI and threat score get fed |
+| 4 | B minimal: live accounting, shedding, re-plan triggers | the loads follow what really happens |
+| 5 | C: incremental re-plan with warm start | plans follow the geometry within seconds |
+| 6 | D, I, H, J, G | environment live, electronic protection, calibration, degraded modes, characterisation |
+| 7 | K | validation of the whole play |
+
+Steps 1 to 4 give the skeleton of search + confirmation + tracking with live resources; 5 to 7 bring it to the game.
+
+## 5. What this says about confidence
+
+- The **RF physics of one look** is the most mature part (phases 1-3, frozen references, N3 at each change).
+- The **plan** is a sizing tool: averages per volume and face at one instant. Its verdict is a statement about that
+  instant, not about a mission flown.
+- The **play** today is a search simulator on a plan frozen in the ship frame, with a frozen environment. It shows
+  detections and false alarms; it does not confirm, track, characterise, calibrate or account energy.
+- The **rule-based planner** is measured only against the exact (self-consistency of the model), never against an
+  outside reference; its speed gain is x2-4, not enough for real time.
