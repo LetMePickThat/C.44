@@ -147,3 +147,33 @@ Tool: `tools/rule_planner/p0_choices.py` (read only), results `tools/rule_planne
 - mission_example: 169 s -> **40 s**; energy and time per volume within 0-2 % of the exact, ranges >= asked, verdict
   OK -> OK.
 
+### 7.3 The planner in the mission preparation (P4)
+
+- "Calculate" offers three kinds: **rule-based plan** (the default), **exact (benchmark)**, along the flight plan
+  (profile, unchanged). The kind sets the mission's `global.planner` on the frozen copy computed (`RULES` / `EXACT`);
+  the progress window, the Results badge (RULE-BASED PLAN, teal / EXACT, green) and the kept selector ("rules" /
+  "exact") say which planner made a result. A rule-based result carries `planner: {kind: RULES}` (an exact's result
+  is unchanged: no key) and its computing time under `_planner_wall_s` (left out of the plan identity of the radar
+  in the loop, so a kept rule-based plan is rebuilt identically by `loop/plan.rebuild`).
+- The kept calculation, the radar in the loop and the Radar Mission Player take a rule-based result as they take an
+  exact one (same format): the play of a mission no longer waits for hours of exact calculation.
+- The fast estimate stays the instant preview under the view (milliseconds, every edit); its recalibration is now
+  measured on whatever plan the operator computed (rules by default). Replacing the live preview itself by the
+  rules needs the plan under a second: not reached (section 7.5), left for after the MVP.
+
+### 7.4 Re-planning in the mission play (P6, correction M15 of the plan fixed at t_nav)
+
+- `loop/replan.py`: the instants t_nav + k x period (k any integer but 0, `tool.loop.replan_period_s`, 0 = off),
+  the mission at each instant **given by the world** (`sim/radar_run.mission_at_fn`: the scenario's navigation and
+  sky at t, `sim/engine.mission_at`; the radar never computes where a body is), planned by the rules
+  (`keep_plans`), the engine swapped (`swap_engine`): a new engine on the new plan brought to the instant like a
+  restart (M8), its look ids following the old one's (unique over the run).
+- Headless: `python -m sim.radar_run <work file> --replan <s>` (the journal's meta lists every re-planning: instant,
+  wall time, volumes planned).
+- Radar Mission Player: `BackgroundReplanner` computes the next instant's plan **ahead**, in a process of its own
+  (the display and the engine keep the interpreter); the swap happens when the play reaches the instant and the plan
+  is ready, else at the instant reached (the delay logged and shown in orange); a seek drops the plan in progress.
+  The info box says "plan of t = ... s (... s to plan[, ... s late])".
+- Not carried over a swap (MVP): the scheduler's state (the new plan starts its scans at the instant), the drift
+  meter's reference (still the plan of t_nav); confirmation and tracking stay out of the loop (M9).
+

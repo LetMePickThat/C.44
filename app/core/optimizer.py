@@ -1870,7 +1870,8 @@ def _best_plan(sec: dict, sph: Sphere, m: np.ndarray, p_avg_max_w: float, sky: O
     if sec.get("_force_plan") is not None:             # step 5.2: the plan the mission-level choice kept
         evaluate_all([float(sec["_force_plan"][0])], (float(sec["_force_plan"][1]),))
     elif use_rules:                                    # rule-based planner P2: one centre at the first spacing of
-        sp_d = (rules.SPACINGS[0],)                    # the rule, then its other spacings there (below)
+        sps = rules.spacings_for(sec)                  # the rule, then its other spacings there (below)
+        sp_d = sps[:1]
         if forced is not None:
             evaluate_all([float(f) for f in forced], sp_d, "rule frequency")
         elif quiet_spectrum(sec, sky):
@@ -1880,8 +1881,8 @@ def _best_plan(sec: dict, sph: Sphere, m: np.ndarray, p_avg_max_w: float, sky: O
         else:
             evaluate_all(coarse_centres(bw_min, excl), sp_d, "rule frequency")
         b = best_of()
-        if b is not None and len(rules.SPACINGS) > 1:
-            evaluate_all([b[0]], rules.SPACINGS[1:], "rule spacings")
+        if b is not None and len(sps) > 1:
+            evaluate_all([b[0]], sps[1:], "rule spacings")
     elif forced is not None:
         evaluate_all([float(f) for f in forced], sp0)
     elif FREQ_QUIET_CENTRES > 0 and quiet_spectrum(sec, sky):

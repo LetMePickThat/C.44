@@ -45,6 +45,9 @@ NARROWEST_BW = bool(_get("narrowest_bandwidth"))
 GLOBAL_PASSES = int(_get("global_passes"))
 CONFIRM_REPLANS = int(_get("confirm_replans"))
 GREEDY = bool(_get("greedy_allocation"))
+FIXED_MODES = bool(_get("fixed_modes"))
+FIXED_CLASSES_KM = tuple(float(x) for x in _get("fixed_modes_classes_km"))
+FIXED_SPACINGS = tuple(float(x) for x in _get("fixed_modes_spacings_hpbw"))
 
 RULES, EXACT = "RULES", "EXACT"
 SECTOR_KEY = "_rules"            # set on every sector of a RULES run (the sector plans may run in other processes)
@@ -78,6 +81,16 @@ def mark(mission: dict) -> dict:
 
 def sector_on(sec: dict) -> bool:
     return bool(sec.get(SECTOR_KEY))
+
+
+def spacings_for(sec: dict) -> tuple:
+    """P2: the beam spacings a volume's plan evaluates (the first one at the frequency's choice): the sweep of
+    tool.rules.spacings_hpbw, or the variant fixed_modes: the one spacing of its range class (P5)."""
+    if not FIXED_MODES:
+        return SPACINGS
+    r = float(sec.get("range_km", 0.0))
+    k = sum(1 for b in FIXED_CLASSES_KM if r >= b)
+    return (FIXED_SPACINGS[min(k, len(FIXED_SPACINGS) - 1)],)
 
 
 def plan(mission: dict, **kw) -> dict:
