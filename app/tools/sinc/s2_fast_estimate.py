@@ -103,7 +103,11 @@ def one(name: str, steps: Steps) -> dict:
                                    profiles="wait", relief="wait")
         est = faces_est(alloc)
         verdict = judge_verdict(alloc, res)
-        saturated = verdict["estimate"] != "OK" or verdict["exact"] != "OK"
+        # (saturated: the estimate does not serve every volume, or the exact rule is SHORT of a face's power; an exact
+        # NOK for other reasons, e.g. tracks out of reach, is no saturation and its faces stay judged)
+        saturated = verdict["estimate"] != "OK" or (res.get("power_allocation") or {}).get("status") == "SHORT"
+        if not saturated:
+            verdict["state"] = "n/a"
         rr = {sid: float(r.get("rr_tenable_s", 0.0)) for sid, r in (alloc.get("by_sector") or {}).items()}
         rr_ex = {s["id"]: s.get("rr_est_mission_s") for s in res["sectors"]}
         vol = [{"volume": sid, "rr_estimate_s": rr[sid], "rr_exact_s": rr_ex.get(sid),

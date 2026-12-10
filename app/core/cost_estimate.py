@@ -684,6 +684,7 @@ def track_file_demands(doc: dict, sectors: List[dict], g: dict, p_avail_w: float
     return demands, rows
 
 
+ECLIPSE_PASSES = 3                      # D1: passes at most toward the estimate's own S slot share (it grows with rho)
 ECLIPSE_KEY = "__eclipse_rho__"         # calib: the eclipse of the common S slots measured by the last exact run (D1)
 
 
@@ -1032,9 +1033,10 @@ def _live_allocation(table: CostTable, sectors_ship: List[dict], grid: geo.Spher
     # estimate's own: a first pass without, then one pass at its S slot share (the busiest face's S time) when it
     # changes the rounded value (g["_eclipse_rho"] given: that one, no second pass)
     forced = (g or {}).get("_eclipse_rho")
+    passes = int((g or {}).get("_eclipse_pass", 0) or 0)
     known = (calib or {}).get(ECLIPSE_KEY)
     gk["_eclipse_rho"] = _cp.eclipse_q(forced if forced is not None else known)
-    key = _key([sectors_ship, eps_min, eps_max, sky, gk, id(grid), calib, profiles])
+    key = _key([sectors_ship, eps_min, eps_max, sky, gk, id(grid), calib, profiles, forced is not None, passes])
     hit = _LIVE_CACHE.get(key)
     if hit is not None:
         return hit
@@ -1208,12 +1210,13 @@ def _live_allocation(table: CostTable, sectors_ship: List[dict], grid: geo.Spher
                                 "confirm": sid not in out["no_confirmation"],   # (said on a line of its own)
                                 "confirm_max_km": (out.get("confirm_max_km") or {}).get(sid)}
     out["eclipse_rho"] = gk["_eclipse_rho"]
-    if profiles and forced is None and known is None and not estimating:
+    if profiles and (forced is None or passes > 0) and known is None and not estimating \
+            and passes < ECLIPSE_PASSES:
         s_max = max((float((f_ or {}).get("S time", 0.0)) for f_ in (out.get("faces") or {}).values()), default=0.0)
         q = _cp.eclipse_q(s_max)
-        if q > gk["_eclipse_rho"] + 1e-12:              # (D1: the second pass, at the estimate's own slot share)
-            out = _live_allocation(table, sectors_ship, grid, eps_min, eps_max, sky, dict(g or {}, _eclipse_rho=q),
-                                   calib, profiles)
+        if q > gk["_eclipse_rho"] + 1e-12:              # (D1: another pass, at the estimate's own slot share)
+            out = _live_allocation(table, sectors_ship, grid, eps_min, eps_max, sky,
+                                   dict(g or {}, _eclipse_rho=q, _eclipse_pass=passes + 1), calib, profiles)
             if not out.get("estimating"):
                 _LIVE_CACHE[key] = out
             return out
