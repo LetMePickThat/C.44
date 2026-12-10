@@ -222,8 +222,8 @@ class LayerPage(QWidget):
 
 
 class ScenarioPage(QWidget):
-    """The Scenario layer until its editing tools come (G3): one line of what the document holds, then the suite's
-    3D view of its scenario, read-only (G2 value 8), built at the layer's first entry (G0 value 7)."""
+    """The Scenario layer's place: its editor (suite/scenario_layer.py, G3) built at the layer's first entry (G0
+    value 7), under one line of what the document holds."""
 
     def __init__(self, L: dict):
         super().__init__()
@@ -234,17 +234,17 @@ class ScenarioPage(QWidget):
         self.summary = QLabel()
         self.summary.setStyleSheet(f"background: {_hex_mix(L['colour'], 0.85)}; padding: 4px 10px")
         lay.addWidget(self.summary)
-        self.view = None
+        self.layer = None
 
-    def ensure_view(self):
-        if self.view is None:
-            from .view3d import View3D
-            self.view = View3D(self)
-            self.layout().addWidget(self.view, 1)
-        return self.view
+    def ensure_layer(self, wd):
+        if self.layer is None:
+            from .scenario_layer import ScenarioLayer
+            self.layer = ScenarioLayer(wd, self)
+            self.layout().addWidget(self.layer, 1)
+        return self.layer
 
     def show_state(self, summary: str, state=None) -> None:
-        self.summary.setText(summary + f"   <span style='color:{MUTED}'>(editing with step {self.L['step']})</span>")
+        self.summary.setText(summary)
 
 
 class SuiteWindow(QMainWindow):
@@ -297,10 +297,13 @@ class SuiteWindow(QMainWindow):
 
     # ------------------------------------------------------------------------------------------------ layers
     def show_layer(self, i: int) -> None:
-        if i == 0 and self.layer_pages[0].view is None:          # (the 3D view built at the first entry)
-            v = self.layer_pages[0].ensure_view()
-            v.status.connect(lambda text: self.statusBar().showMessage(text))
-            v.set_scenario(self.wd.doc.scenario)
+        if i == 0 and self.layer_pages[0].layer is None:         # (the editor built at the first entry)
+            lay = self.layer_pages[0].ensure_layer(self.wd)
+            lay.status.connect(lambda text: self.statusBar().showMessage(text))
+            prim = self.banners.widget(0).primary
+            prim.setEnabled(True)
+            prim.setToolTip("The real computation of the flight plan (the run the radar plays), in the background")
+            prim.clicked.connect(lay.simulate)
         self.banners.setCurrentIndex(i)
         self.banners.setFixedHeight(self.banners.currentWidget().sizeHint().height())
         self.pages.setCurrentIndex(i)
@@ -312,12 +315,12 @@ class SuiteWindow(QMainWindow):
 
     # ------------------------------------------------------------------------------------------------ states
     def _on_changed(self, name: str) -> None:
-        """A change of the document: the states; the 3D view's scenario when the scenario (or all) changed."""
+        """A change of the document: the states; the whole document (new, open, save): the layers reload it (the
+        scenario layer's own edits come back here as "scenario": nothing to reload)."""
         self._refresh()
-        view = self.layer_pages[0].view
-        if view is not None and name in ("", "scenario"):
-            if name == "scenario" or view.sc is not self.wd.doc.scenario:
-                view.set_scenario(self.wd.doc.scenario)
+        lay = self.layer_pages[0].layer
+        if lay is not None and name == "":
+            lay.reload()
 
     def _refresh(self) -> None:
         """After every change of the document: the title, the steps' states and the layers' pages (computed from
@@ -446,8 +449,8 @@ class SuiteWindow(QMainWindow):
         if not self.confirm_discard():
             event.ignore()
             return
-        if self.layer_pages[0].view is not None:
-            self.layer_pages[0].view.close_view()
+        if self.layer_pages[0].layer is not None:
+            self.layer_pages[0].layer.close_layer()
         super().closeEvent(event)
 
     def show_default(self) -> None:

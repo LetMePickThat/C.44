@@ -117,3 +117,39 @@ def test_view_body_sphere():
     assert np.allclose(top / 1737.4, axes[:, 2], atol=1e-4)
     uv = np.asarray(mesh.active_texture_coordinates)
     assert uv.min() >= 0.0 and uv.max() <= 1.0
+
+
+def test_scenario_layer_defaults_are_valid():
+    """G3: a new scenario is valid; so is every default the editor inserts (orbits, manoeuvres aimed at an object,
+    attitudes, an object, a group, a launch) -- validated by sim/scenario.validate."""
+    import copy
+    from sim import scenario as scn
+    from suite import scenario_layer as sl
+    sc = sl.new_scenario()
+    assert scn.validate(sc) == []
+    sc["objects"].append({"id": "OBJ-1", "class": "SHIP", "identity": "pending", "t_appear_s": 0.0,
+                          "state": sl.orbit_default("relative", sc), "manoeuvres": [], "launches": []})
+    sc["groups"].append({"id": "GRP-1", "class": "DECOY", "identity": "pending", "n": 5, "around": "ship",
+                         "pos_sigma_m": 100.0, "vel_sigma_mps": 1.0, "t_appear_s": 0.0, "manoeuvres": []})
+    assert scn.validate(sc) == []
+    for kind in ("elements", "state", "relative"):
+        s = copy.deepcopy(sc)
+        s["objects"][0]["state"] = sl.orbit_default(kind, s)
+        assert scn.validate(s) == [], kind
+    for kind in scn._MAN_TYPES:
+        s = copy.deepcopy(sc)
+        m = sl.manoeuvre_default(kind, s)
+        if "target" in m:
+            m["target"] = "OBJ-1"
+        s["ship"]["manoeuvres"].append(m)
+        assert scn.validate(s) == [], kind
+    for kind in ("fixed", "prograde", "target"):
+        s = copy.deepcopy(sc)
+        a = sl.attitude_default(kind, s)
+        if kind == "target":
+            a["id"] = "OBJ-1"
+        s["ship"]["attitude"].append({"t_s": 10.0, "rate_dps": 1.0, "attitude": a})
+        assert scn.validate(s) == [], kind
+    s = copy.deepcopy(sc)
+    s["ship"]["launches"].append({"t_s": 10.0, "n": 1, "target": "OBJ-1", "block": "auto"})
+    assert scn.validate(s) == []
