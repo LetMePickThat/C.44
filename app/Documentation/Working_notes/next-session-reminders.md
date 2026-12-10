@@ -9,6 +9,8 @@ metadata:
 
 At the start of the next session, remind the user (in French) of:
 
+**10 Dec 2026 (other machine), SINC-d D1-D7 ANALYSED in autonomy (user)**: causes + recommendations in Sincerisation_specification.md section 7 (also report synthesis, journal 31), measurements tools/sinc/d_findings.py (d1, d45, d6). D1/D2 eclipse coupling missing from the fast estimate's instant profiles; D3 saturated mission without R3c (accept for MVP); D4/D5 fast track cost lacks jammer + sky T_sys; D6 filter state on a range rounded UP (not prudent) + level thresholds (decision 23: serve the cheapest tenable level?); D7 relieved volume's false alarms in tracking.budget. NOTHING CODED. NEXT: show the user the section 7 table in French and take his decision on each fix (most are model changes -> MODEL_VERSION, N3 with his OK); then R5-min.
+
 **10 Dec 2026 night (MAIN PC), SINC b / c / c2 DONE in autonomy**: Sincerisation_report.md (synthesis D1-D7),
 results in tools/sinc/results/. RESUME ON THE OTHER MACHINE: git pull, then ASK AGAIN FIRST (user's request 10 Dec): show the D1-D7 table of the
 report synthesis in French and ask "on les reprend un par un ?". NEXT: SINC-d with the user: decide D1-D7 one by one (fix / recalibrate / accept D);
