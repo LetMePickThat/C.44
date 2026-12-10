@@ -4,6 +4,21 @@ One entry per intended refreeze of the test snapshots (`python tests/update_snap
 model, and the waveform / mode changes it caused in the test missions. Test missions and test values only: these are
 not radar requirements or achieved performance.
 
+## 2026-12-10 -- V6.55.0, SINC-d corrections (D1-D8)
+
+- D7: a relieved volume prices only the false alarms of its own looks (tracking.fa_scale; RELIEVED: none).
+- D8: a volume short of range by structure ranks its plans within short_rank_band (0.05) of its least short share
+  equal, the cost choosing (optimizer short_rank). User 10 December 2026.
+- D1-D6 (fast estimate and fast track cost: eclipse of the S slots, per-face positions, jammer, sky T_sys, filter
+  state rounded down, cheapest tenable level, finer grid) and the exact track cost's cheapest tenable level >= asked.
+- 5217 output values changed (impact report of the N3): mission_veille500 energy -6.9 % per face (VEILLE_KV short
+  1.3 -> 1.8 %, one waveform COHE x12 -> x16); mission_environment F1 energy -24 % (E_EARTH short 12.4 -> 15.7 %,
+  range at worst scan 20320 -> 18768 km, waveform set changed); mission_frames F1 Ku time -8 %; small changes in
+  sky_demo, redundancy_demo, example; synthetic_mix, target_library, example_csv and model unchanged.
+- N3 of 10 December 2026 night (49.2 min, other machine): 446 passed, 6 snapshot cases differing as intended, 1 stale
+  test fixed after (instant profile read on the raw mission file); the 10 snapshots refrozen from the N3's cases;
+  reference cases V6.55.0 archived.
+
 ## 2026-12-09 -- V6.53.8, revisit of a volume relieved in full; tie of the margin reuse
 
 - A volume relieved in full (RELIEVED) gets its in-mission revisit from the volumes that relieve it (the slowest of
