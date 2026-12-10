@@ -2370,6 +2370,7 @@ def test_every_parameter_is_read_by_the_code():
     import sim.oracle  # noqa: F401                                  # 6.4-1: the echo oracle
     import loop.engine  # noqa: F401                                 # RMPv2 R1 f: [tool.loop] seed, play_step_s
     import loop.player  # noqa: F401                                 # RMPv2 R5-min: [tool.loop] persistence, pace, speeds
+    import sim.radar_drift  # noqa: F401                             # RMPv2 R5-min M18: [tool.loop] drift alerts
     import loop.tables  # noqa: F401                                 # RMPv2 R1 b: [tool.loop] snr_table_tol_db
     spec = importlib.util.spec_from_file_location("sinc_common", os.path.join(tb.ROOT, "tools", "sinc", "common.py"))
     spec.loader.exec_module(importlib.util.module_from_spec(spec))   # SINC: [tool.sinc] tolerances

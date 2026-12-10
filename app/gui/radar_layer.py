@@ -14,6 +14,9 @@ M14 of Documentation/RMPv2_specification.md section 10, the user, 9-10 December 
   commands        play, pause, set_speed, seek: the latest of each kept and applied at the engine's next turn (a slider
                   dragged restarts the engine once per turn at most, M8).
 
+  drift           M18: a thread of its own (sim/radar_drift.py) measures about once a second of wall time the attitude
+                  turned since t_nav and, per face, the real sky noise against the plan's over its recent looks.
+
 Note (M10, R5m-e): the engine and the display share the Python interpreter (GIL); the pace held in the window is to
 be measured there.
 """
@@ -28,6 +31,7 @@ from PyQt5.QtCore import QObject, QThread, pyqtSignal
 from core.params import P
 
 FPS = int(P.get("tool.display.sim_fps"))
+DRIFT_PERIOD_S = 1.0                                # M18: the drift measured about this often (wall time)
 
 
 class _SetupWorker(QThread):
@@ -51,7 +55,11 @@ class _SetupWorker(QThread):
             tp = tables_cache_path(setup.plan_cache)
             self.progress.emit("look tables and engine", -1.0)
             player = RadarPlayer(lambda: FastEngine(setup.inputs, setup.mission, seed=setup.seed, tables_path=tp))
-            self.done.emit(setup, player)
+            self.progress.emit("drift meter (the sky of the plan)", -1.0)
+            from sim import radar_drift as rd
+            meter = rd.DriftMeter(setup.oracle.sc, setup.oracle.truth, float(setup.inputs.meta["t_nav_s"]),
+                                  rd.plan_rx_sll_db(setup.inputs.plan["result"]))
+            self.done.emit(setup, (player, meter))
         except Exception as exc:                    # (RadarRunError, PlanError and any other: shown, never raised)
             self.failed.emit(f"{type(exc).__name__}: {exc}")
 
@@ -109,6 +117,35 @@ class _EngineThread(threading.Thread):
                 self._wake.clear()
 
 
+class _DriftThread(threading.Thread):
+    """M18: the drift of the world from the plan at the engine's instant, about once per DRIFT_PERIOD_S of wall time."""
+
+    def __init__(self, meter, player, engine: "_EngineThread"):
+        super().__init__(daemon=True, name="radar-drift")
+        self.meter, self.player, self.engine = meter, player, engine
+        self._stop = threading.Event()
+        self.value = None                            # (t, attitude deg, {face: dB or None}), read by the display
+        self.error: Optional[str] = None
+
+    def stop(self) -> None:
+        self._stop.set()
+
+    def run(self) -> None:
+        last_t = None
+        while not self._stop.is_set():
+            t = float(self.engine.t)
+            if t != last_t:
+                try:
+                    att = self.meter.attitude_deg(t)
+                    sky = self.meter.sky_db(t, self.player.recent_looks())
+                    self.value = (t, att, sky)
+                    last_t = t
+                except Exception as exc:             # (shown in the box; the thread stops)
+                    self.error = f"{type(exc).__name__}: {exc}"
+                    return
+            self._stop.wait(DRIFT_PERIOD_S)
+
+
 class RadarLayer(QObject):
     """The radar layer of a SimView: its setup, its engine thread and the commands of the view's clock."""
     status = pyqtSignal(str, float)                 # (text, fraction; < 0: no fraction)
@@ -121,6 +158,7 @@ class RadarLayer(QObject):
         self.player = None
         self._worker: Optional[_SetupWorker] = None
         self._engine: Optional[_EngineThread] = None
+        self._drift: Optional[_DriftThread] = None
 
     # ------------------------------------------------------------------------------------------------- state
     @property
@@ -148,6 +186,20 @@ class RadarLayer(QObject):
     def error(self) -> Optional[str]:
         return self._engine.error if self._engine is not None else None
 
+    def plots_at(self, t_s: float):
+        """M6, M12: the detections to draw at t_s with their opacity ([] when the radar does not run)."""
+        return self.player.plots_at(t_s) if self.player is not None and self.active else []
+
+    def rates(self):
+        """M7, M17: per face looks / detections / false alarms per second (None when the radar does not run)."""
+        return self.player.rates() if self.player is not None and self.active else None
+
+    def drift(self):
+        """M18: (t, attitude deg since t_nav, {face: sky gap dB or None}), or None not measured yet; its error, if any."""
+        if self._drift is None:
+            return None, None
+        return self._drift.value, self._drift.error
+
     # ------------------------------------------------------------------------------------------------- life
     def activate(self, path: str, t0_s: float = 0.0, speed: float = 1.0) -> None:
         """The setup of the work file at path, in the background; ready() then the engine runs (paused) at t0_s."""
@@ -160,14 +212,17 @@ class RadarLayer(QObject):
         self.status.emit("radar: preparing the plan of the kept exact calculation", -1.0)
         self._worker.start()
 
-    def _on_ready(self, setup, player) -> None:
+    def _on_ready(self, setup, made) -> None:
         from loop.player import PlayClock
+        player, meter = made
         self.setup, self.player = setup, player
         if self._t0 > 0.0:
             player.restart(min(self._t0, setup.duration_s))
         clock = PlayClock(player, speed=self._speed0, t_end_s=setup.duration_s, budget_s=0.8 / max(FPS, 1))
         self._engine = _EngineThread(clock)
         self._engine.start()
+        self._drift = _DriftThread(meter, player, self._engine)
+        self._drift.start()
         self.status.emit("radar: ready", 1.0)
         self.ready.emit()
 
@@ -176,6 +231,9 @@ class RadarLayer(QObject):
         self.failed.emit(msg)
 
     def deactivate(self) -> None:
+        if self._drift is not None:
+            self._drift.stop()
+            self._drift = None
         if self._engine is not None:
             self._engine.stop()
             self._engine.join(timeout=2.0)

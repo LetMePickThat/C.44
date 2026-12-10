@@ -346,8 +346,9 @@ Presentation in the Radar Mission Player (user, 10 December 2026, all as recomme
 | M16 | view selector (M5) | three buttons **Truth / Radar / Both** in the playback bar, beside the pace badge; **Both** at opening; Radar hides the objects (markers, labels, paths), keeps the bodies, the sky and the mission volumes |
 | M17 | per-face counters (M7) | a small table over the 3D view, top left: 4 faces x looks / s, detections / s, false alarms / s (window 1 s, `loop/player.RATE_WINDOW_S`) |
 | M18 | drift of the fixed plan (M15) | a line under the counters: the attitude turned since `t_nav` (deg) and, per face, the real sky noise against the plan's (dB); orange beyond `tool.loop.drift_att_alert_deg` = 1 deg and `tool.loop.drift_sky_alert_db` = 0.5 dB |
+| M19 | sky gap measured on | per face, up to 64 distinct pointings looked at over the last second of play (`loop/player.RECENT_LOOKS_MAX`), the signed gap of largest size (a Sun entering one beam seen at once); T_sys with the sky of `t_nav` (`sim.engine.sky_at`, the plan's) and the sky at t, same ship-frame directions, bodies + galaxy + stand-off jammers + structure (`sim/radar_drift.py`, a thread of its own, about once a second of wall time) |
 
 Sub-steps proposed: R5m-b1 clock -> engine adapter (`loop/player.py`, no GUI, headless test), R5m-b2 the clock
 (speeds, slow-down badge; first as a switch of the editor, moved the same day into the Radar Mission Player, M1),
-R5m-c the view selector, R5m-d the detections and the per-face counters, R5m-e the launcher (`Radar Mission
+R5m-c the view selector and R5m-d the detections, the per-face counters and the drift (both coded 10 December 2026, not run yet), R5m-e the launcher (`Radar Mission
 Player.bat`, done with R5m-b2) and the speed measured in the window.

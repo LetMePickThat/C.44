@@ -883,6 +883,24 @@ def test_sky_and_mission_at_t():
     assert m["global"]["nav"][0]["central_body"] == "earth" and m["global"]["sky"] == sky
 
 
+def test_radar_drift_meter():
+    """RMPv2 R5-min M18: at t_nav the world has not moved from the plan (attitude 0 deg, every face's sky gap 0 dB);
+    later, the attitude turned is the angle between the two attitudes and a face without a look has no gap."""
+    from sim import radar_drift as rd
+    sc = _orbit_sc(20.0, [])
+    tr = prop.propagate(sc)
+    meter = rd.DriftMeter(sc, tr, 2.0, -25.0)
+    looks = {f: [(tuple(rd._FRAMES[f][0]), "S", 3.0), (tuple(rd._FRAMES[f][0]), "Ku", 15.0)] for f in range(3)}
+    assert meter.attitude_deg(2.0) == pytest.approx(0.0, abs=1e-6)
+    at_nav = meter.sky_db(2.0, looks)
+    assert all(at_nav[f] == pytest.approx(0.0, abs=1e-9) for f in range(3)) and at_nav[3] is None
+    m0, m1 = tr.attitude("ship", 2.0), tr.attitude("ship", 15.0)
+    want = math.degrees(math.acos(np.clip((np.trace(m0.T @ m1) - 1.0) / 2.0, -1.0, 1.0)))
+    assert meter.attitude_deg(15.0) == pytest.approx(want, abs=1e-9)
+    later = meter.sky_db(15.0, looks)
+    assert all(np.isfinite(later[f]) for f in range(3)) and later[3] is None
+
+
 def test_journal_roundtrip_and_summary(tmp_path):
     """N10-N13: a run writes the journal and the summary next to the scenario; the journal reads back the scenario,
     the truth (exactly), the geometry (float32) and the 100 Hz navigation; the summary agrees with the geometry."""

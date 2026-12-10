@@ -484,8 +484,9 @@ class InfoBox:
 
     MARGIN_PX = 10
 
-    def __init__(self, plotter, size: int = 12):
+    def __init__(self, plotter, size: int = 12, mono: bool = False):
         self.base_size = size
+        self.mono = mono                              # a fixed-width font (columns of figures)
         self._plotter = weakref.ref(plotter)
         self._actors: list = []
         self._lines: List[Tuple[str, str]] = []
@@ -521,6 +522,8 @@ class InfoBox:
             tp = a.GetTextProperty()
             tp.SetColor(*(c / 255.0 for c in rgb(colour)))
             tp.SetFontSize(self._size())
+            if self.mono:
+                tp.SetFontFamilyToCourier()
             a.SetVisibility(self.visible)
         self._lines = list(lines)
         p.render()

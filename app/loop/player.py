@@ -33,11 +33,13 @@ from core import optimizer as opt
 from core.params import P
 
 from .engine import PLAY_STEP_S
+from .interface import BANDS
 
 PERSIST_S = float(P.get("tool.loop.detection_persist_s"))      # M6: a detection shown this long (scenario time)
 PACE_ALERT_FRAC = float(P.get("tool.loop.pace_alert_frac"))    # M4: x achieved below this share of x asked: alert
 SPEEDS: Tuple[float, ...] = tuple(float(x) for x in P.get("tool.loop.play_speeds"))   # M13
 RATE_WINDOW_S = 1.0          # M7: the per-face rates over the last this of scenario time
+RECENT_LOOKS_MAX = 64        # M18: the looks of a face whose sky noise is compared (user, 10 December 2026)
 PACE_WINDOW_S = 2.0          # x achieved measured over the last this of wall time
 _FACE_AX = [tuple(np.array(v, float) for v in opt.face_frame(p)) for p in opt.FACE_PHI]   # (n, e_u, e_v) per face
 
@@ -103,6 +105,8 @@ class RadarPlayer:
             self._eng = eng
             self._plots: Deque[Plot] = deque()
             self._counts: Deque[Tuple[float, np.ndarray]] = deque()   # (t1 of a step, [looks, dets, fa] x 4 faces)
+            self._recent: Deque[Tuple[float, np.ndarray, np.ndarray, np.ndarray]] = deque()   # (t1, face, band,
+            #                                                                    pointing) of the looks of a step
             self.t_start = t0
 
     # ------------------------------------------------------------------------------------------------- advance
@@ -123,7 +127,10 @@ class RadarPlayer:
     def _take(self, st) -> None:
         c = np.zeros((3, 4))
         if st.n_looks:
-            c[0] = np.bincount(np.asarray(st.ev["face"])[st.lk_e], minlength=4)[:4]
+            faces = np.asarray(st.ev["face"])[st.lk_e]
+            c[0] = np.bincount(faces, minlength=4)[:4]
+            self._recent.append((float(st.t1_s), faces.astype(np.int64), np.asarray(st.ev["band"])[st.lk_e].astype(
+                np.int64), np.asarray(st.lk_p, np.int64)))
         if st.detections:
             where = {int(lid): j for j, lid in enumerate(st.lk_id.tolist())}
             for d in st.detections:
@@ -141,6 +148,8 @@ class RadarPlayer:
             self._plots.popleft()
         while self._counts and self._counts[0][0] <= t_now - RATE_WINDOW_S:
             self._counts.popleft()
+        while self._recent and self._recent[0][0] <= t_now - RATE_WINDOW_S:
+            self._recent.popleft()
 
     # ------------------------------------------------------------------------------------------------- reading
     def plots_at(self, t_now: float) -> List[Tuple[Plot, float]]:
@@ -164,6 +173,29 @@ class RadarPlayer:
             k = 1.0 / span if span > 1e-9 else 0.0
             return {f: {"looks_per_s": float(tot[0, f] * k), "detections_per_s": float(tot[1, f] * k),
                         "false_alarms_per_s": float(tot[2, f] * k)} for f in range(4)}
+
+
+    def recent_looks(self, n_max: int = RECENT_LOOKS_MAX) -> Dict[int, List[Tuple[tuple, str, float]]]:
+        """M18: per face, up to n_max distinct pointings looked at over the last RATE_WINDOW_S of scenario time
+        (spread evenly over them): (direction in the ship frame, band, frequency GHz). The radar's own knowledge."""
+        with self._lock:
+            s = self._eng.sched
+            out: Dict[int, List[Tuple[tuple, str, float]]] = {}
+            if not self._recent:
+                return out
+            faces = np.concatenate([f for _t, f, _b, _p in self._recent])
+            bands = np.concatenate([b for _t, _f, b, _p in self._recent])
+            pts = np.concatenate([p for _t, _f, _b, p in self._recent])
+            for face in range(4):
+                sel = faces == face
+                ps, first = np.unique(pts[sel], return_index=True)
+                bs = bands[sel][first]
+                if len(ps) > n_max:
+                    k = np.linspace(0, len(ps) - 1, n_max).round().astype(int)
+                    ps, bs = ps[k], bs[k]
+                out[face] = [(tuple(float(x) for x in s.p_dir_t[int(p)]), BANDS[int(b)], float(s.p_freq[int(p)]))
+                             for p, b in zip(ps, bs)]
+            return out
 
 
 class PlayClock:

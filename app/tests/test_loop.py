@@ -744,6 +744,12 @@ def test_player_clock_to_engine_adapter(small_plan, tmp_path):
     r = pl.rates()
     assert sum(v["looks_per_s"] for v in r.values()) > 0.0
     assert all(v["detections_per_s"] >= 0.0 and v["false_alarms_per_s"] >= 0.0 for v in r.values())
+    rl = pl.recent_looks()                                      # M18: the recent pointings per face
+    assert set(rl) == {0, 1, 2, 3} and sum(len(v) for v in rl.values()) > 0
+    for f, items in rl.items():
+        assert len(items) <= lp.RECENT_LOOKS_MAX and len(set(d for d, _b, _f in items)) == len(items)
+        for d, band, fq in items:
+            assert np.linalg.norm(d) == pytest.approx(1.0) and band in ("S", "Ku") and fq > 0.0
     assert pl.plots_at(2.0 + lp.PERSIST_S) == []
     pl.restart(1.5)
     assert pl.t == pytest.approx(1.5) and pl.plots_at(1.5) == []

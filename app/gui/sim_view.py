@@ -200,6 +200,9 @@ SUN_LIMB_COLOR = (205, 105, 35)
 SUN_GLARE_COLOR = (255, 238, 210)
 OCC_COLOR = "#a0a0a0"
 MASK_COLOR = "#e07b00"
+ALERT_COLOR = "#ff8c00"                             # the radar layer's alerts (pace badge M4, drift M18)
+PLOT_SIZE_PX = 6.0                                  # M12: a detection's dot (user, 10 December 2026)
+RADAR_BOX_PERIOD_S = 0.25                           # M17: the counters' box refreshed at most this often (wall time)
 MIN_IDLE_MS = 1                                   # event-loop time kept between two frames (mouse live while playing)
 SIDEREAL_MONTH_S = 27.321661 * 86400.0            # the Moon's orbit drawn over one sidereal month
 SIDEREAL_YEAR_S = 365.256363 * 86400.0            # the Earth's orbit around the Sun drawn over one sidereal year
@@ -1491,11 +1494,31 @@ class SimView(QWidget):
         self.lb_pace.setToolTip("Radar layer: speed asked / speed the engine achieves (orange below "
                                 f"{100 * float(P.get('tool.loop.pace_alert_frac')):.0f} %: the clock slows down)")
         self.lb_pace.setVisible(False)
+        # M16 (user, 10 December 2026): Truth / Radar / Both, in the playback bar, while the radar runs; Both at start
+        self.radar_view = "both"
+        self._radar_view_group = QButtonGroup(self)
+        self._radar_view_group.setExclusive(True)
+        self.radar_view_buttons: Dict[str, QToolButton] = {}
+        for mode, text, tip in (("truth", "Truth", "The scenario's objects only (no detection)"),
+                                ("radar", "Radar", "The radar's detections only (the objects hidden)"),
+                                ("both", "Both", "The objects and the radar's detections")):
+            b = QToolButton()
+            b.setText(text)
+            b.setCheckable(True)
+            b.setChecked(mode == self.radar_view)
+            b.setToolTip(tip)
+            b.setVisible(False)
+            b.clicked.connect(lambda _c=False, m=mode: self.set_radar_view(m))
+            self._radar_view_group.addButton(b)
+            self.radar_view_buttons[mode] = b
+        self._radar_box = None                          # M17, M18: the counters and the drift over the 3D view
+        self._radar_box_wall = 0.0
         self.slider = uc.MarkedSlider()                 # L4: the events as marks on it
         self.slider.setRange(0, 10000)
         self.slider.valueChanged.connect(self._on_slider)
         self.time_label = QLabel()
-        for w in (self.bt_back, self.bt_play, self.bt_fwd, self.cb_speed, self.lb_pace):
+        for w in (self.bt_back, self.bt_play, self.bt_fwd, self.cb_speed, self.lb_pace,
+                  *self.radar_view_buttons.values()):
             play.addWidget(w)
         play.addWidget(self.slider, 1)
         play.addWidget(self.time_label)
@@ -2018,6 +2041,7 @@ class SimView(QWidget):
         self.radar.deactivate()
         self._set_speeds(SPEEDS)
         self.lb_pace.setVisible(False)
+        self._radar_hidden()
 
     def _radar_status(self, text: str, frac: float) -> None:
         self.status.setText(text)
@@ -2028,10 +2052,88 @@ class SimView(QWidget):
         self._set_speeds(RADAR_SPEEDS)
         self.radar.seek(self.t)
         self.lb_pace.setVisible(True)
+        for b in self.radar_view_buttons.values():
+            b.setVisible(True)
+        if self._radar_box is None:
+            self._radar_box = v3.InfoBox(self.plotter, mono=True)
+        self._radar_box.set_visible(True)
         self._show_pace()
+        self._draw_frame()
+
+    def set_radar_view(self, mode: str) -> None:
+        """M16: "truth", "radar" or "both"."""
+        self.radar_view = mode
+        self.radar_view_buttons[mode].setChecked(True)
+        if self.truth is not None:
+            self._draw_frame()
+
+    def _radar_shows_truth(self) -> bool:
+        return not (self.radar.active and self.radar_view == "radar")
+
+    def _radar_shows_plots(self) -> bool:
+        return self.radar.active and self.radar_view != "truth" and not self._global()
+
+    def _draw_detections(self) -> None:
+        """M6, M11, M12: one 6-px dot per detection at its measured direction and range, the pending colour (no
+        association in R5-min), its opacity falling linearly over tool.loop.detection_persist_s; true targets and
+        false alarms alike."""
+        name = f"{DYN}radar_plots"
+        plots = self.radar.plots_at(self.t) if self._radar_shows_plots() else []
+        if not plots:
+            self._poly(name, np.zeros((0, 3)))
+            return
+        pos = np.array([p.pos_ship_km for p, _a in plots], float)
+        pts = (sgeo.ARRAY_KM + pos) @ self._ship_to_view(self.t).T
+        rgba = np.empty((len(plots), 4), np.uint8)
+        rgba[:, :3] = _rgb(IDENTITY_COLORS.get("pending", "#FFFF00"))
+        rgba[:, 3] = np.clip(np.array([a for _p, a in plots]) * 255.0, 0, 255).astype(np.uint8)
+        self._poly(name, pts, rgb=rgba, style="points", point_size=PLOT_SIZE_PX, render_points_as_spheres=False,
+                   lighting=False)
+
+    def _show_radar_box(self, force: bool = False) -> None:
+        """M17, M18: per face looks / detections / false alarms per second, then the attitude turned since t_nav and
+        the real sky noise against the plan's per face (orange beyond tool.loop.drift_*_alert_*); a few times a
+        second of wall time at most."""
+        box = self._radar_box
+        if box is None:
+            return
+        if not self.radar.active:
+            box.set_visible(False)
+            return
+        now = time.perf_counter()
+        if not force and now - self._radar_box_wall < RADAR_BOX_PERIOD_S:
+            return
+        self._radar_box_wall = now
+        from sim import radar_drift as rd
+        lines = [("face  looks/s  dets/s   FA/s", TEXT_COLOR)]
+        rates = self.radar.rates() or {}
+        for f in range(4):
+            r = rates.get(f, {})
+            lines.append((f"F{f}   {r.get('looks_per_s', 0.0):7.1f} {r.get('detections_per_s', 0.0):7.1f} "
+                          f"{r.get('false_alarms_per_s', 0.0):6.1f}", TEXT_COLOR))
+        val, err = self.radar.drift()
+        if err:
+            lines.append((f"drift: stopped ({err[:60]})", ALERT_COLOR))
+        elif val is None:
+            lines.append(("drift: measuring...", TEXT_COLOR))
+        else:
+            _t, att, sky = val
+            lines.append((f"attitude since t_nav {att:6.2f} deg", ALERT_COLOR if att > rd.ATT_ALERT_DEG else TEXT_COLOR))
+            parts = [f"F{f} " + ("  n/a" if sky.get(f) is None else f"{sky[f]:+5.2f}") for f in range(4)]
+            bad = any(v is not None and abs(v) > rd.SKY_ALERT_DB for v in sky.values())
+            lines.append(("sky vs plan dB " + "  ".join(parts), ALERT_COLOR if bad else TEXT_COLOR))
+        box.set_visible(True)
+        box.set_lines(lines)
 
     def _radar_failed(self, msg: str) -> None:
         self.lb_pace.setVisible(False)
+        self._radar_hidden()
+
+    def _radar_hidden(self) -> None:
+        for b in self.radar_view_buttons.values():
+            b.setVisible(False)
+        if self._radar_box is not None:
+            self._radar_box.set_visible(False)
 
     def _set_speeds(self, speeds) -> None:
         """The speed list (the editor's, or the radar layer's capped at x100: M4, M13), the nearest speed kept."""
@@ -2055,13 +2157,14 @@ class SimView(QWidget):
         if err:
             self.lb_pace.setText("radar stopped")
             self.lb_pace.setToolTip(err)
-            self.lb_pace.setStyleSheet("color: #ff8c00;")
+            self.lb_pace.setStyleSheet(f"color: {ALERT_COLOR};")
             return
         asked, got, alert = self.radar.pace()
         if asked is None:
             return
+        self._show_radar_box()
         self.lb_pace.setText(f"x{asked:g} / " + (f"x{got:.0f}" if got is not None else "-"))
-        self.lb_pace.setStyleSheet("color: #ff8c00; font-weight: bold;" if alert else "")
+        self.lb_pace.setStyleSheet(f"color: {ALERT_COLOR}; font-weight: bold;" if alert else "")
 
     def _after_pause(self) -> None:
         if not self._playing:
@@ -4313,6 +4416,7 @@ class SimView(QWidget):
             self._frame_global()
         else:
             self._frame_ship()
+        self._draw_detections()
         self._draw_selection()
         self._draw_encounter()
         self._hide_unused()
@@ -4406,6 +4510,8 @@ class SimView(QWidget):
         rows = np.arange(1, len(tr.ids))
         ro = r[rows]
         ex = np.isfinite(ro[:, 0])
+        if not self._radar_shows_truth():             # M16 Radar: the objects hidden, the bodies and volumes kept
+            ex[:] = False
         if not ex.any():
             self._screen_pts = {}
             self._update_rings()
