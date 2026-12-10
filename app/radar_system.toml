@@ -1247,6 +1247,9 @@ play_step_s = { value = 0.05, unit = "s", status = "V", source = "RMPv2 R1 (D3):
 snr_table_tol_db = { value = 0.5, unit = "dB", status = "V", source = "RMPv2 R1 (C1): the SNR read in the look tables (loop/tables.py) within this of the full model (user, 7 December 2026)", date = "2026-12-07" }
 cal_phase_face_frac = { value = 0.25, unit = "-", status = "V", source = "RMPv2 engine (spec section 8, Q2): face k releases its first calibration at k x this x cal_interval_s, no two faces deaf together (user, 9 December 2026)", date = "2026-12-09" }
 cal_phase_ku_frac = { value = 0.125, unit = "-", status = "V", source = "RMPv2 engine (spec section 8, Q2): the Ku calibration of a face offset from its S one by this x cal_interval_s (user, 9 December 2026)", date = "2026-12-09" }
+detection_persist_s = { value = 5.0, unit = "s", status = "V", source = "RMPv2 R5-min (M6): a detection of the radar layer shown this long in scenario time, fading (user, 9 December 2026)", date = "2026-12-09" }
+pace_alert_frac = { value = 0.9, unit = "-", status = "V", source = "RMPv2 R5-min (M4): the radar layer's pace badge turns orange when x achieved is below this share of x asked (user, 9 December 2026)", date = "2026-12-09" }
+play_speeds = { value = [1.0, 10.0, 30.0, 50.0, 100.0], unit = "-", status = "V", source = "RMPv2 R5-min (M13): the speeds offered with the radar layer on, x100 at most (M4) (user, 10 December 2026)", date = "2026-12-10" }
 
 [tool.sinc]             # sincerisation pass: every model against the exact calculation (Documentation/Sincerisation_specification.md)
 face_tol_pct = { value = 10.0, unit = "%", status = "D", source = "SINC-a (user, 10 December 2026, framing accepted, MVP value to tighten later by measurement): energy, S and Ku time per face of a model against the exact calculation (T6)", date = "2026-12-10" }
