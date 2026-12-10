@@ -1410,8 +1410,9 @@ class SimView(QWidget):
                         _row(self.cb_trails, self.sp_trail), _row(self.cb_axes),
                         _row(self.cb_orbit, self.sp_orbit), _row(self.cb_events), _row(self.cb_volumes))
         proj_pair = _pair(self.cb_proj, self.lb_proj_partial, self.tg_proj_full)
-        self._ship_only = (_row(self.cb_vectors), _row(self.cb_zones), _row(self.cb_bodies),
-                           _row(self.cb_los)) + proj_pair + (() if read_only else (_row(self.cb_radar),))
+        ship_rows = (_row(self.cb_vectors), _row(self.cb_zones), _row(self.cb_bodies), _row(self.cb_los))
+        radar_rows = () if read_only else (_row(self.cb_radar),)
+        self._ship_only = ship_rows + proj_pair + radar_rows
         # UI size (user, 29 October 2026): the icons and texts of the 3D view, - / + (shared: gui/view3d.py)
         self.ui_scale = UI_SCALE_START
         self.ui_size = v3.UiSize(self)
@@ -1470,7 +1471,7 @@ class SimView(QWidget):
         vcol.addLayout(head)
         vcol.addWidget(self.ui_size.widget())
         vcol.addLayout(v3.options_grid(((_title("General display options"), self._common),
-                                        (self._ship_titles[0], self._ship_only[:-3] + (proj_pair,)))))
+                                        (self._ship_titles[0], ship_rows + (proj_pair,) + radar_rows))))
 
         # ---- L1 playback
         play = QHBoxLayout()
