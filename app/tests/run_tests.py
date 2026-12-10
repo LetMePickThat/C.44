@@ -76,7 +76,7 @@ def params_changes() -> tuple:
 def modules_reading(sections) -> list:
     """Python modules of the tool whose source names one of the [tool.*] sections."""
     out = []
-    for d in ("core", "gui", "tools"):
+    for d in ("core", "gui", "suite", "tools"):
         for f in sorted(glob.glob(os.path.join(ROOT, d, "**", "*.py"), recursive=True)):
             src = open(f, encoding="utf-8").read()
             if any(re.search(re.escape(s) + r"[.\"']", src) for s in sections):

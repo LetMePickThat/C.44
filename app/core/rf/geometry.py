@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 GEOMETRY -- shared ship-frame geometry and PyVista mesh builders for the radar coverage 3D views
-(mission-preparation and results tabs; the plotter itself is driven by gui/scene_view.py).
+(mission-preparation and results tabs; the plotter itself is driven by suite/scene_view.py).
 
 Single source of truth for the ship frame: the direction raster IS the optimiser's (SphereGrid subclasses
 core.plan.optimizer.Sphere: same face frame, ownership and sector masks), so the 3D picture never drifts from the

@@ -4,8 +4,8 @@
 SCENARIO_WINDOW -- the scenario tool, separate from the mission preparation (user, 29 October 2026: "sortir
 complètement la partie scénario de l'outil Pmiss, et en faire un outil complètement séparé pour l'instant"): one
 header line (the menu of the scenario's files, "Propagate" on the right when the scenario is too large for the
-automatic propagation), the scenario editor and its 3D views with the playback (gui/scenario_tab.py,
-gui/sim_view.py), the file name, the validation and the propagation's state in the status bar. P1 (user, 29 October
+automatic propagation), the scenario editor and its 3D views with the playback (suite/scenario_tab.py,
+suite/sim_view.py), the file name, the validation and the propagation's state in the status bar. P1 (user, 29 October
 2026): the tool starts on the 3D view alone, its editor and controls shown once a file is created (its properties
 asked in a dialog) or opened. The mission file the
 scenario names is drawn in the ship view; "Export mission at t" writes the mission with the scenario's navigation
@@ -19,9 +19,9 @@ from PyQt5.QtGui import QKeySequence
 from PyQt5.QtWidgets import QFrame, QHBoxLayout, QMainWindow, QMenu, QShortcut, QVBoxLayout, QWidget
 
 from core.rf import geometry as geo
-from gui import controls as uc
+from suite import controls as uc
 from gui.main_window import GRID_RES_DEG, HEADER_STYLE, PRIMARY_STYLE
-from gui.scenario_tab import ScenarioTab
+from suite.scenario_tab import ScenarioTab
 
 TITLE = "Scenario Editor"
 

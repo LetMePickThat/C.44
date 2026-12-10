@@ -311,12 +311,12 @@ Design (fast path, `loop/fastsched.py`, `loop/fastengine.py`):
 ## 10. R5-min, the MVP: framing (decisions of the user, 9 December 2026, all as proposed)
 
 Goal: play KKV test in a window in real time up to x100 and see what the radar detects beside Truth. Base: the 3D
-view and clock of the Scenario Editor (`gui/sim_view.py`) and the fast engine in played mode (`loop/fastengine.py`,
+view and clock of the Scenario Editor (`suite/sim_view.py`) and the fast engine in played mode (`loop/fastengine.py`,
 x113 played on the main PC).
 
 | # | Point | Decision [D] |
 |---|---|---|
-| M1 | where | ~~no new window: a Radar layer in the Scenario Editor~~ **changed 10 December 2026 (user): a dedicated application, the Radar Mission Player** (`radar_player.py`, `gui/player_window.py`, launcher `Radar Mission Player.bat`): it opens a work file prepared in the Scenario Editor then computed in the mission preparation and plays it from the radar's point of view (the editor prepares, it does not play; its radar switch removed). Same core (the editor's 3D view `gui/sim_view.py`, nothing editable, and `gui/radar_layer.py`); Truth shown = the flight plan's run the radar's oracle answers from (not the editor's preview); ship view at start; refused with the reason without a scenario, without an exact calculation kept at `t_nav`, with a cancelled one or a mission changed since; a verdict other than OK asked (play anyway?). **V2: the three tools brought together and harmonised in one application** |
+| M1 | where | ~~no new window: a Radar layer in the Scenario Editor~~ **changed 10 December 2026 (user): a dedicated application, the Radar Mission Player** (`radar_player.py`, `gui/player_window.py`, launcher `Radar Mission Player.bat`): it opens a work file prepared in the Scenario Editor then computed in the mission preparation and plays it from the radar's point of view (the editor prepares, it does not play; its radar switch removed). Same core (the editor's 3D view `suite/sim_view.py`, nothing editable, and `suite/radar_layer.py`); Truth shown = the flight plan's run the radar's oracle answers from (not the editor's preview); ship view at start; refused with the reason without a scenario, without an exact calculation kept at `t_nav`, with a cancelled one or a mission changed since; a verdict other than OK asked (play anyway?). **V2: the three tools brought together and harmonised in one application** |
 | M2 | plan | the Pmiss plan at `t_nav` of the work file, fixed (A2); without an exact result in the file, a message "compute the mission in RMP first" |
 | M3 | engine | fast engine, played mode, one advance per frame (`tool.display.sim_fps`), fixed seed (C7), in a worker thread (the display never frozen) |
 | M4 | clock | the existing controls; with the radar layer the speeds capped at x100; pace not held: the clock slows down and shows it (T4), badge "x asked / x achieved", orange below 90 % |

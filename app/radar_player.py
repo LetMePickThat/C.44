@@ -38,7 +38,7 @@ def main() -> int:
     set_app_id()
     app = QApplication(sys.argv)
     app.setWindowIcon(QIcon(ICON))
-    from gui import controls as uc
+    from suite import controls as uc
     app._wheel = uc.wheel_scrolls_page(app)
     from gui.player_window import PlayerWindow
     win = PlayerWindow(sys.argv[1] if len(sys.argv) > 1 else None)

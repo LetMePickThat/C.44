@@ -25,7 +25,7 @@ from core.infra import mission as md
 from core.plan import optimizer as mo
 from core.rf import radar_model as rm
 from core.infra.params import P
-from gui import controls as uc
+from suite import controls as uc
 from gui.results_tab import ResultsTab
 from gui.prep_tab import PrepTab
 from gui.profile_tab import ProfileTab
@@ -365,7 +365,7 @@ class MainWindow(QMainWindow):
             return
         if index is None:
             index = len(self.prep.stored_results()) - 1
-        from gui import scenario_link as slink
+        from suite import scenario_link as slink
         if self.prep.stored_result_fits() or not isinstance(stored.get("mission"), dict):
             used = slink.for_calculation(self.prep.mission)
         else:                                   # (the volumes computed, with the mission's own flight plan)
@@ -383,7 +383,7 @@ class MainWindow(QMainWindow):
     def _refresh_kept(self) -> None:
         """5.7 F1: the kept calculations in the Results selector and as marks on the Profile timeline."""
         from gui import kept_results
-        from gui import scenario_link as slink
+        from suite import scenario_link as slink
         section = self.prep.mission.get(slink.RESULTS_KEY)
         sig = slink.mission_signature(self.prep.mission)
         if getattr(self, "profile", None) is not None:            # (signals may come before the Profile exists)
@@ -396,7 +396,7 @@ class MainWindow(QMainWindow):
         """The Results tab said outdated while the mission differs from the one it was computed for (user, 13 November
         2026: no lock, the result kept and marked stale; back to the computed mission: current again)."""
         if self.results is not None:
-            from gui import scenario_link as slink
+            from suite import scenario_link as slink
             sig = getattr(self.results, "mission_sig", None)
             self.results.set_outdated(sig is not None and sig != slink.mission_signature(self.prep.mission))
 
@@ -414,7 +414,7 @@ class MainWindow(QMainWindow):
         self.results.reopened = reopened
         self.results.kept_index = kept_index                         # 5.7 F1: its place among the kept calculations
         self.results.kept_picked.connect(self._show_kept)
-        from gui import scenario_link as slink
+        from suite import scenario_link as slink
         self.results.mission_sig = slink.mission_signature(mission)    # (what _check_outdated compares)
         self.results.exported = not result.get("cancelled")   # (kept in the mission: closing it loses nothing)
         self.results.view.set_mission_volumes(mission)   # (the global view: the computed mission's volumes)

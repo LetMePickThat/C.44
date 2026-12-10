@@ -43,7 +43,7 @@ class PerfLog:
         if path:
             try:
                 with open(path, "w", encoding="utf-8") as f:
-                    f.write("# Radar Mission Player: wall time per section, once a second (gui/player_perf.py)\n"
+                    f.write("# Radar Mission Player: wall time per section, once a second (suite/player_perf.py)\n"
                             "# columns: wall s | section | calls | wall ms per s | CPU ms per s | wait ms per s "
                             "(wall - CPU) | max wall ms of one call\n")
                 self._open = True

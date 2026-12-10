@@ -5,15 +5,15 @@ SCENE_VIEW -- the 3D coverage view shared by the mission-preparation and results
 switch per face responsibility zone, show/hide every watch volume, 1:1 scale and its graduated km axes, the view's
 frame, the sky) in the "3D view" panel of the tab's side column, and a PyVista plotter holding the static ship
 scene, the face layer and the watch-sector overlays.
-Aligned with the Scenario Editor (user, 10 November 2026, pass V2) through the shared parts of gui/view3d.py: the
+Aligned with the Scenario Editor (user, 10 November 2026, pass V2) through the shared parts of suite/view3d.py: the
 black of space and the stars (in the ship frame, only when the mission has a navigation), the options panel in
 sections over two columns with "Recenter view" and "UI size", the right-button turntable (the left button left to
 the labels' drag and, later, to picking).
-A linked scenario (pass S2, gui/scenario_link.py) adds its objects at the instant t: their MIL-STD symbols on the
+A linked scenario (pass S2, suite/scenario_link.py) adds its objects at the instant t: their MIL-STD symbols on the
 unit sphere at their direction (in 1:1 scale at their range), their trajectories over t +/- SCN_TRAIL_S in the colour
 of their identity, their names, and the data box of the object clicked (name, class, identity, range, range rate,
 face).
-"global" (user, 10 November 2026: where the volumes lie in real space): the Scenario Editor's view (gui/sim_view.py,
+"global" (user, 10 November 2026: where the volumes lie in real space): the Scenario Editor's view (suite/sim_view.py,
 read only, no playback bar: the instant is the mission's) in place of the sphere, its Info and options column beside
 it: the central body, the orbits, the objects, the ship, and the mission's volumes at their true size from the ship's
 place at t, turned by its attitude at t.
@@ -51,9 +51,9 @@ from pyvistaqt import QtInteractor
 from core.rf import frames
 from core.rf import geometry as geo
 from core.infra.params import P
-from gui import controls as uc
-from gui import view3d as v3                     # (used inside functions only: view3d imports this module)
-from gui.widgets import DecimalSpinBox
+from suite import controls as uc
+from suite import view3d as v3                     # (used inside functions only: view3d imports this module)
+from suite.widgets import DecimalSpinBox
 from sim import scenario as scn
 
 ICRF_AXES = (("X", "X (node of the equator)"), ("Y", "Y"), ("Z", "Z (pole)"))   # the view frame's axes (H3)
@@ -719,7 +719,7 @@ class SceneView(QWidget):
         QShortcut(QKeySequence(Qt.Key_Space), self, lambda: self._play_bar.isVisible() and self.toggle_play(),
                   context=Qt.WidgetWithChildrenShortcut)
         if diagnosis:
-            from gui.diagnosis_panel import DiagnosisPanel
+            from suite.diagnosis_panel import DiagnosisPanel
             self.diagnosis = DiagnosisPanel()
             self.diagnosis.sector_selected.connect(self.sector_selected)
             self.diagnosis.face_selected.connect(self.face_selected)
@@ -745,7 +745,7 @@ class SceneView(QWidget):
         self._sim = None                               # gui/sim_view.SimView, read only
         self._sim_run = None                           # the run it shows
         self._sim_mission: Optional[tuple] = None      # (mission, hidden sector ids) for its volumes
-        self.ui_size = v3.UiSize(self)                 # the view's icons and texts (shared: gui/view3d.py)
+        self.ui_size = v3.UiSize(self)                 # the view's icons and texts (shared: suite/view3d.py)
         self.ui_size.changed.connect(self._ui_scale_changed)
         self.ui_size.changed.connect(self._sync_global_options)
         self.plotter._ui_scale = self.ui_size.scale
@@ -1431,7 +1431,7 @@ class SceneView(QWidget):
             tg.setEnabled(on)                                                    # (the orbits: global view only)
         if on and (self._scn_link is not None or self._nav_msg() is not None):
             if self._sim is None:
-                from gui.sim_view import SimView             # (late: sim_view imports this module)
+                from suite.sim_view import SimView             # (late: sim_view imports this module)
                 self._sim = SimView(self.grid, read_only=True)
                 self._sim.estimate_allowed = lambda: self.estimate_allowed()
                 self._sim.range_gauge = self.display_bar.tg_gauge.isChecked()
@@ -1484,8 +1484,8 @@ class SceneView(QWidget):
         """The global view (user, 10 November 2026): the flight plan only, the linked scenario's ship (its states and
         attitude as flown, no object) at t, else the mission's navigation alone; the mission's volumes from the ship;
         the view alone, centred on OWNSHIP."""
-        from gui import scenario_link as slink
-        from gui.sim_view import OWNSHIP
+        from suite import scenario_link as slink
+        from suite.sim_view import OWNSHIP
         link, sim = self._scn_link, self._sim
         try:
             if link is not None:
@@ -1741,7 +1741,7 @@ class SceneView(QWidget):
             self._sim_info.set_lines(self._info_lines)
 
     def view_panel(self) -> QGroupBox:
-        """The view's options, as the Scenario Editor's (gui/view3d.py): Recenter view, UI size, the switches in
+        """The view's options, as the Scenario Editor's (suite/view3d.py): Recenter view, UI size, the switches in
         sections over two columns. Built once; the owning tab puts it at the top of its side column."""
         if getattr(self, "_view_panel", None) is not None:
             return self._view_panel
@@ -1810,7 +1810,7 @@ class SceneView(QWidget):
     def recentre(self) -> None:
         """Back to the default view in the frame chosen (global: on OWNSHIP, the volumes framed)."""
         if self._global_shown() and getattr(self, "_sim", None) is not None:
-            from gui.sim_view import OWNSHIP
+            from suite.sim_view import OWNSHIP
             self._sim.set_centre(OWNSHIP)
             self._frame_volumes()
             return

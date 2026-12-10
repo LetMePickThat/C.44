@@ -2364,8 +2364,8 @@ def test_every_parameter_is_read_by_the_code():
     spec = importlib.util.spec_from_file_location("robustness", os.path.join(tb.ROOT, "tools", "robustness.py"))
     spec.loader.exec_module(importlib.util.module_from_spec(spec))   # robustness test (on demand)
     import sim.propagate  # noqa: F401                               # phase 6: the truth (pass S2)
-    import gui.sim_view  # noqa: F401                                # phase 6: the 3D views (Scenario Editor)
-    import gui.maneuver_node  # noqa: F401                           # ... and their manoeuvre node
+    import suite.sim_view  # noqa: F401                                # phase 6: the 3D views (Scenario Editor)
+    import suite.maneuver_node  # noqa: F401                           # ... and their manoeuvre node
     import gui.timeline_window  # noqa: F401                         # step 5.5 B: imported lazily by the Results tab
     import loop.plan  # noqa: F401                                   # 6.4-1: the plan identity of the radar run
     import sim.oracle  # noqa: F401                                  # 6.4-1: the echo oracle
@@ -2378,7 +2378,7 @@ def test_every_parameter_is_read_by_the_code():
     from sim import rcs_truth
     rcs_truth.class_files()                                          # [sim.rcs_files]: read when a scenario object resolves its model
     from sim import scenario as scn                                  # phase 6: [sim] is read when a scenario is
-    from gui.scenario_tab import new_scenario                        # validated and normalised
+    from suite.scenario_tab import new_scenario                        # validated and normalised
     sc = new_scenario()
     sc["objects"][0]["manoeuvres"] = [{"type": "pn", "start_range_km": 1.0}]
     assert not scn.validate(sc)
@@ -2528,7 +2528,7 @@ def test_gui_modules_import():
     import gui.prep_tab  # noqa: F401
     import gui.results_tab  # noqa: F401
     import gui.timeline_window  # noqa: F401
-    import gui.diagnosis_panel  # noqa: F401
+    import suite.diagnosis_panel  # noqa: F401
 
 
 # ----------------------------------------------------------------------------- track model (step 3.3)

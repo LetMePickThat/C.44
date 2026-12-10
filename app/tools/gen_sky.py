@@ -1,5 +1,5 @@
 """Star background of the scenario tool's 3D views (user, 29 October 2026): converts the downloaded sources into the
-files of assets/sky that gui/sky.py reads.
+files of assets/sky that suite/sky.py reads.
 
   stars                Yale Bright Star Catalogue, 5th revised edition (Hoffleit & Warren 1991, CDS V/50), 9 110
                        stars to about magnitude 6.5, J2000; the NASA HEASARC copy (heasarc_bsc5p.tdat.gz,

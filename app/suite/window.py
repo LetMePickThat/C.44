@@ -222,8 +222,9 @@ class LayerPage(QWidget):
 
 
 class ScenarioPage(QWidget):
-    """The Scenario layer's place: its editor (suite/scenario_layer.py, G3) built at the layer's first entry (G0
-    value 7), under one line of what the document holds."""
+    """The Scenario layer's place: the Scenario Editor bound to the document (suite/scenario_layer.py), built at the
+    layer's first entry (G0 value 7), under one line of what the document holds; "Create a scenario" for a work file
+    without one."""
 
     def __init__(self, L: dict):
         super().__init__()
@@ -231,20 +232,35 @@ class ScenarioPage(QWidget):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(0)
+        row = QHBoxLayout()
+        row.setContentsMargins(10, 3, 10, 3)
         self.summary = QLabel()
-        self.summary.setStyleSheet(f"background: {_hex_mix(L['colour'], 0.85)}; padding: 4px 10px")
-        lay.addWidget(self.summary)
+        row.addWidget(self.summary, 1)
+        self.b_create = QToolButton()
+        self.b_create.setText("Create a scenario")
+        self.b_create.setVisible(False)
+        row.addWidget(self.b_create)
+        bar = QWidget()
+        bar.setObjectName("sumbar")
+        bar.setAttribute(Qt.WA_StyledBackground, True)
+        bar.setStyleSheet(f"#sumbar {{background: {_hex_mix(L['colour'], 0.85)}}}")
+        bar.setLayout(row)
+        lay.addWidget(bar)
         self.layer = None
 
     def ensure_layer(self, wd):
         if self.layer is None:
+            from core.rf import geometry as geo
+            from core.infra.params import P
             from .scenario_layer import ScenarioLayer
-            self.layer = ScenarioLayer(wd, self)
+            self.layer = ScenarioLayer(wd, geo.SphereGrid(res_deg=P.get("tool.display.grid_res_deg")))
             self.layout().addWidget(self.layer, 1)
+            self.b_create.clicked.connect(self.layer.create)
         return self.layer
 
-    def show_state(self, summary: str, state=None) -> None:
+    def show_state(self, summary: str, state=None, has_scenario: bool = True) -> None:
         self.summary.setText(summary)
+        self.b_create.setVisible(self.layer is not None and not has_scenario)
 
 
 class SuiteWindow(QMainWindow):
@@ -298,17 +314,31 @@ class SuiteWindow(QMainWindow):
     # ------------------------------------------------------------------------------------------------ layers
     def show_layer(self, i: int) -> None:
         if i == 0 and self.layer_pages[0].layer is None:         # (the editor built at the first entry)
+            from .scenario_layer import primary_slot
             lay = self.layer_pages[0].ensure_layer(self.wd)
-            lay.status.connect(lambda text: self.statusBar().showMessage(text))
+            self._scenario_status = [w for w in lay.status_widgets() if w is not lay.file_label]
+            for w in self._scenario_status:
+                self.statusBar().addWidget(w)
+            lay.file_label.setVisible(False)
             prim = self.banners.widget(0).primary
-            prim.setEnabled(True)
-            prim.setToolTip("The real computation of the flight plan (the run the radar plays), in the background")
-            prim.clicked.connect(lay.simulate)
+            slot = primary_slot(lay)
+            prim.setEnabled(slot is not None)
+            prim.setToolTip("The real computation of the flight plan (sim.run, the journal written next to the work "
+                            "file): save the work file first")
+            if slot is not None:
+                prim.clicked.connect(lambda: slot())
+            self._refresh()
         self.banners.setCurrentIndex(i)
         self.banners.setFixedHeight(self.banners.currentWidget().sizeHint().height())
         self.pages.setCurrentIndex(i)
         self.steps.set_current(i)
-        self.statusBar().showMessage(f"{LAYERS[i]['name'].title()}: {LAYERS[i]['question']}")
+        own = getattr(self, "_scenario_status", [])
+        for w in own:                                             # (each layer's own status widgets)
+            w.setVisible(i == 0)
+        if i == 0 and own:
+            self.statusBar().clearMessage()                       # (a message would hide the editor's widgets)
+        else:
+            self.statusBar().showMessage(f"{LAYERS[i]['name'].title()}: {LAYERS[i]['question']}")
 
     def current_layer(self) -> int:
         return self.pages.currentIndex()
@@ -343,8 +373,9 @@ class SuiteWindow(QMainWindow):
         s1 = (f"Mission: {len(doc.mission.get('sectors') or [])} volume(s){t}, {kept} calculation(s) kept"
               f"<br>{states[1].detail}")
         s2 = states[2].detail if states[2].level != BLOCK else "The mission cannot be played yet."
-        for page, text, st in zip(self.layer_pages, (s0, s1, s2), states):
-            page.show_state(text, st if page is self.layer_pages[2] else None)
+        self.layer_pages[0].show_state(s0, None, sc is not None)
+        self.layer_pages[1].show_state(s1, None)
+        self.layer_pages[2].show_state(s2, states[2])
 
     def _title(self) -> None:
         mod = self.wd.modified()
@@ -366,15 +397,22 @@ class SuiteWindow(QMainWindow):
             ic = std_icon(self, icon)
             if ic is not None:
                 act.setIcon(ic)
+        lay = self.layer_pages[0].layer
+        if lay is not None:                                   # the Scenario layer's own commands, in its sub-menu
+            sub = self.menu.addMenu("Scenario")
+            sub.setEnabled(bool(lay.loaded))
+            for text, slot, icon in lay.own_commands():
+                act = sub.addAction(text, slot)
+                ic = std_icon(self, icon)
+                if ic is not None:
+                    act.setIcon(ic)
         self.menu.addSeparator()
         self.menu.addAction("About...", self._about)
 
     def _about(self) -> None:
-        """File > About: the suite's name and the attributions of the textures of its 3D view."""
-        from .view3d import TEXTURE_ATTRIBUTIONS
-        QMessageBox.about(self, "About", f"<b>{TITLE}</b><p>Scenario, mission and play of the radar on one work "
-                                         f"file.</p><p>Textures of the celestial bodies:<br>"
-                                         + "<br>".join(TEXTURE_ATTRIBUTIONS) + "</p>")
+        """File > About: the suite's name and the attributions (textures, sky, 3D models) of its 3D views."""
+        from .controls import show_about
+        show_about(self, TITLE)
 
     def confirm_discard(self) -> bool:
         """G1 value 8: one question for the whole document before it is replaced or the window closed."""

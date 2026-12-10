@@ -29,8 +29,8 @@ from core.rf import geometry as geo
 from core.plan import optimizer as mo
 from core.rf import radar_model as rm
 from core.plan import validation
-from gui import controls as uc
-from gui.scene_view import SceneView, SectorDraw
+from suite import controls as uc
+from suite.scene_view import SceneView, SectorDraw
 
 VERDICT_COLS = ["constraint", "state", "source", "priority", "load %", "load % (reuse)", "value", "value (reuse)",
                 "limit", "analytic", "MC interval", "note"]   # (reuse: the state played with the margin reuse)

@@ -85,7 +85,7 @@ class _EngineThread(threading.Thread):
         self.achieved: Optional[float] = None
         self.alert = False
         self.error: Optional[str] = None
-        self.perf: Optional[PerfLog] = None         # R5m-e: where the wall time goes (gui/player_perf.py)
+        self.perf: Optional[PerfLog] = None         # R5m-e: where the wall time goes (suite/player_perf.py)
         self.replanner = None                       # rule planner P6: loop.replan.BackgroundReplanner (None: off)
         self.seed = 1
         self.last_replan: Optional[dict] = None     # the last swap's log entry, read by the display

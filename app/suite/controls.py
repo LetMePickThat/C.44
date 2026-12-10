@@ -98,7 +98,7 @@ def show_about(parent: QWidget, tool: str) -> None:
     box.setWindowTitle("About")
     box.setTextFormat(Qt.RichText)
     box.setText(f"<b>{tool}</b>")
-    from gui.sky import ATTRIBUTIONS as SKY
+    from suite.sky import ATTRIBUTIONS as SKY
     box.setInformativeText("<p style='white-space:pre'>Textures of the Earth, the Moon and the Sun:<br>"
                            + "<br>".join(TEXTURE_ATTRIBUTIONS) + "<br><br>Sky:<br>" + "<br>".join(SKY)
                            + "<br><br>3D models:<br>" + "<br>".join(MODEL_ATTRIBUTIONS)

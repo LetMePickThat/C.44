@@ -6,7 +6,7 @@ State on 30 October 2026 (decisions P48 and P49 of the decision journal `Decisio
 ## Expected formats
 
 - **Map**: equirectangular 2:1, north up. The longitude convention of each map is noted in `MAP_LON`
-  (`gui/sim_view.py`): by default longitude 0 at the centre and east to the right; otherwise east longitude from 0 to
+  (`suite/sim_view.py`): by default longitude 0 at the centre and east to the right; otherwise east longitude from 0 to
   360° from the left edge. Every map is read in RGB and reduced to 8 192 px wide at most.
 - **Model**: OBJ in km, or of unit size brought back to the mean radius. Its axes are taken as those of the frame of
   the body (X the long axis, turned toward the planet; Z the pole), which is set model by model in `SHAPE_MODELS`. The

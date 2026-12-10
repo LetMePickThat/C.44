@@ -1,362 +1,657 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-VIEW3D -- Radar Suite's 3D view (step G2, user 10 December 2026, values 1-8 [D]), new, shared by the three layers (one
-instance per layer, built at the layer's first entry). It computes no position: it shows what the simulator gives
-(value 4) -- the flight plan's run (sim/engine journal) when it exists for this very scenario, else the simulator's
-preview (sim/preview, computed in a thread: the window stays fluid).
-  shown       the central body (a textured sphere, its pole and equator from sim/scenario.equator_axes; no prime
-              meridian in [sim.bodies]: the texture's longitude origin is the equator's ascending node), the ship and
-              its axes (X red, Y green, Z blue: its attitude), the other rows as markers of a fixed size on screen with
-              their names, the trajectories as lines (value 2; real distances, value 7)
-  views       "world": centred on the central body, ICRF axes; "ship": centred on the ship, its axes (value 3) -- the
-              same ICRF geometry under one transform per frame
-  time        a slider, play / pause, x1 to x100 (value 5)
-  mouse       left: rotate about the view's centre, wheel: zoom, right: pan (value 6)
+VIEW3D -- the parts of a 3D view shared by the two tools (user, 10 November 2026: the Radar Mission Preparation's view
+aligned with the Scenario Editor's, one component each, one behaviour to maintain):
+
+  - the background: the black of space (BG_COLOR), light texts (TEXT_COLOR), the stars under the scene (suite/sky.py)
+    -- space_background;
+  - the view's options panel: switches in sections over OPTION_COLUMNS columns, pairs in a small frame (row, pair,
+    title, options_grid), the "Recenter view" button (recenter_button) and the "UI size" control (UiSize);
+  - the labels at 3D points that follow the UI size and are blanked behind the camera (Labels, apply_ui_scale);
+  - the mouse rotation: a turntable on the right button about the view's vertical, the camera turning about the
+    scene's pivot, the left button left to picking (install_rotation; gui/scene_view.install_turntable, lock_pivot);
+  - the objects' symbols (MIL-STD-2525C, tools/gen_symbols.py) as square billboards facing the camera, SYMBOL_PX on
+    screen x the UI size, and the identity colours (symbol_path, symbol_texture, billboard, SymbolLayer;
+    IDENTITY_COLORS, tool.display.identity_colors).
+
+First user: suite/sim_view.py (the Scenario Editor, unchanged on screen); then suite/scene_view.py (pass V2).
 """
 from __future__ import annotations
 
 import math
 import os
-import time
-from typing import Optional
+import weakref
+from functools import lru_cache
+from pathlib import Path
+from typing import Callable, Dict, List, Optional, Sequence, Tuple, Union
 
 import numpy as np
-from PyQt5.QtCore import QThread, QTimer, Qt, pyqtSignal
-from PyQt5.QtWidgets import (QComboBox, QHBoxLayout, QLabel, QSlider, QToolButton, QVBoxLayout, QWidget)
+import pyvista as pv
+from PyQt5.QtCore import QEvent, QObject, Qt, pyqtSignal
+from PyQt5.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton, QWidget
+from vtkmodules.util.numpy_support import numpy_to_vtk
 
-from .app import APP_DIR
+from core.infra.params import P
+from suite import scene_view as sv
+from suite import sky as gsky
 
-TEXTURES = os.path.join(APP_DIR, "assets", "textures")
-TEXTURE_ATTRIBUTIONS = ("Creative Commons Attribution 4.0 International", "NASA")   # (the textures of assets/)
-SPEEDS = (1, 2, 5, 10, 20, 50, 100)                    # value 5: x1 to x100
-FRAME_MS = 33                                          # the play's frame period (about 30 frames/s)
-SLIDER_STEPS_PER_S = 10                                # the time slider's resolution: 0.1 s
-MARKER_PX = 9                                          # value 7: a row's marker, fixed size on screen
-SHIP_COLOUR, ROW_COLOUR, PATH_COLOUR = "#FFD24A", "#7FD3FF", "#5A7FA6"
-AXES_SHARE = 0.08                                      # the ship's axes: this share of the camera's distance
-BACKGROUND = "#0B0F17"
-
-
-class _Loader(QThread):
-    """The truth of a scenario: its flight plan's run when on disk (exact), else the preview (approximate)."""
-    done = pyqtSignal(int, object, str)                 # generation, Truth (or None), source label / error
-    failed = pyqtSignal(int, str)
-
-    def __init__(self, gen: int, sc: dict):
-        super().__init__()
-        self.gen, self.sc = gen, sc
-
-    def run(self) -> None:
-        try:
-            from sim import document as sd
-            from sim import engine
-            npz = engine.journal_paths(sd.flight_plan_path(self.sc))[0]
-            if os.path.exists(npz):
-                _sc, truth, _g, _nav, _meta = engine.load_journal(npz)
-                self.done.emit(self.gen, truth, "flight plan run")
-                return
-            from sim import preview
-            self.done.emit(self.gen, preview.preview(self.sc), "preview (approximate)")
-        except Exception as exc:  # noqa: BLE001 -- said in the view's bar, the window kept
-            self.failed.emit(self.gen, f"{type(exc).__name__}: {exc}")
+BG_COLOR = "#000000"                              # background of the 3D views: the black of space (user, 29 October 2026)
+TEXT_COLOR = "#e6e6e6"
+MUTED_COLOR = "#9aa0aa"
+TURN_DEG_PX = float(P.get("tool.display.mouse_turn_deg_px"))   # mouse rotation (user)
+OPTION_COLUMNS = 2                                # the view's switches: two columns, one grid for its sections (user)
+PAIR_NAME = "optionPair"
+PAIR_PAD = 2                                      # px above and under the switches in a pair's frame
+OPTION_MARGIN = 5                                 # px left of every switch: a pair's frame fits in it, all aligned
+# "UI size" of the view's options (user, 29 October 2026): the icons and texts of the 3D view (symbols, the
+# selection's square, labels: ids, range and azimuth marks, sectors, axes, events, bodies) x one of these
+UI_SCALES = (0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0)
+UI_SCALE_START = 1.0                              # (the sizes below: those of the former 150 %, user 30 October 2026)
+UI_BUTTON_PX = 28                                 # the width of the UI size's - and + buttons, px
+SYMBOL_DIR = Path(__file__).resolve().parent.parent / "assets" / "symbols"   # <classification>_<class>.png
+SYMBOL_PX = 42                                    # px: a symbol on screen in the 3D views (user, 30 October 2026: 28 x 1.5)
+# the objects in the colour of their classification (user, 29 October 2026), the identity frames' colours of the
+# symbology (tools/gen_symbols.py), both read from tool.display.identity_colors
+IDENTITY_COLORS = dict(P.section("tool.display.identity_colors"))
 
 
-def _body_mesh(name: str, radius_km: float, axes: np.ndarray):
-    """A lat-lon sphere with texture coordinates (equirectangular), turned into ICRF by the body's equator axes."""
-    import pyvista as pv
-    lon = np.radians(np.linspace(-180.0, 180.0, 181))
-    lat = np.radians(np.linspace(-90.0, 90.0, 91))
-    LON, LAT = np.meshgrid(lon, lat, indexing="ij")
-    p = np.stack([np.cos(LAT) * np.cos(LON), np.cos(LAT) * np.sin(LON), np.sin(LAT)], axis=-1) * radius_km
-    p = p @ axes.T                                      # (body equatorial -> ICRF: columns of axes)
-    grid = pv.StructuredGrid(p[..., 0], p[..., 1], p[..., 2])
-    uv = np.stack([(np.degrees(LON) + 180.0) / 360.0, (np.degrees(LAT) + 90.0) / 180.0], axis=-1)
-    grid.active_texture_coordinates = uv.reshape(-1, 2, order="F").astype(np.float32)
-    return grid.extract_surface(algorithm="dataset_surface")
+def rgb(hex_color: str) -> Tuple[int, int, int]:
+    h = hex_color.lstrip("#")
+    return int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
 
 
-class View3D(QWidget):
-    """The view and its time bar; set_scenario(sc) loads its truth (thread), the play runs on a timer."""
-    status = pyqtSignal(str)
+# ----------------------------------------------------------------------------- background
+def space_background(plotter) -> gsky.Sky:
+    """The black of space behind the scene and the stars under it (their own renderer); returns the sky."""
+    plotter.set_background(BG_COLOR)
+    return gsky.Sky(plotter, BG_COLOR)
+
+
+# ----------------------------------------------------------------------------- mouse
+class _KeepScale(QObject):
+    """keep_scale_on_resize's event filter on a plotter's widget."""
+
+    def __init__(self, plotter):
+        super().__init__(plotter.interactor)
+        self._p = weakref.ref(plotter)
+
+    def eventFilter(self, obj, ev):  # noqa: N802 (Qt)
+        if ev.type() == QEvent.Resize:
+            h0, h1 = ev.oldSize().height(), ev.size().height()
+            p = self._p()
+            if p is not None and h0 >= MIN_RESIZE_PX and h1 >= MIN_RESIZE_PX and h0 != h1:
+                try:
+                    cam = p.renderer.GetActiveCamera()
+                    k = h1 / h0
+                    if cam.GetParallelProjection():
+                        cam.SetParallelScale(cam.GetParallelScale() * k)
+                    else:
+                        t = math.tan(math.radians(cam.GetViewAngle()) / 2.0) * k
+                        cam.SetViewAngle(min(MAX_VIEW_ANGLE_DEG, max(MIN_VIEW_ANGLE_DEG, 2.0 * math.degrees(math.atan(t)))))
+                    p.renderer.ResetCameraClippingRange()
+                except Exception:  # noqa: BLE001 -- a plotter being closed
+                    pass
+        return False
+
+
+MIN_RESIZE_PX = 50                 # (the first layout passes of a window: not a resize by the operator)
+MIN_VIEW_ANGLE_DEG, MAX_VIEW_ANGLE_DEG = 0.5, 170.0
+
+
+def keep_scale_on_resize(plotter) -> None:
+    """The view keeps its zoom when its widget is resized (user, 13 November 2026: the Diagnosis panel or the left
+    column moved with the mouse): VTK keeps the vertical view angle, so a shorter view showed the scene smaller; the
+    angle (the parallel scale in a parallel projection) follows the height, the pixels per unit stay."""
+    f = _KeepScale(plotter)
+    plotter.interactor.installEventFilter(f)
+    plotter._keep_scale = f
+
+
+def install_rotation(plotter, axis: Callable[[], Sequence[float]], on_click: Optional[Callable] = None) -> None:
+    """The mouse rotation of both tools (user, 29 October 2026): right drag = turntable about the view's vertical
+    axis(), TURN_DEG_PX per pixel, the camera turning about the scene's pivot; a right click without a drag calls
+    on_click; the left button is left to picking."""
+    sv.lock_pivot(plotter)
+    sv.install_turntable(plotter, TURN_DEG_PX, button="right", axis=axis, on_click=on_click)
+
+
+# ----------------------------------------------------------------------------- options panel
+def row(*widgets: QWidget) -> QWidget:
+    """Widgets side by side on one line of the options."""
+    w = QWidget()
+    lay = QHBoxLayout(w)
+    lay.setContentsMargins(OPTION_MARGIN, 0, 0, 0)
+    for x in widgets:
+        lay.addWidget(x)
+    lay.addStretch(1)
+    return w
+
+
+def pair(first: QWidget, off_label: QLabel, second: QWidget) -> Tuple[QFrame, QWidget, QWidget]:
+    """Settings working as a pair, in a small frame over the whole line (user, 30 October 2026): (the frame, the
+    widget of the first column, the one of the second), the two-way switch in line with that column's switches, the
+    name of its off side before it."""
+    frame = QFrame()
+    frame.setObjectName(PAIR_NAME)
+    frame.setStyleSheet(f"#{PAIR_NAME} {{ border: 1px solid {MUTED_COLOR}; border-radius: 3px; }}")
+    frame.setAttribute(Qt.WA_TransparentForMouseEvents)     # (it lies over the switches)
+    left = QWidget()
+    lay = QHBoxLayout(left)
+    lay.setContentsMargins(OPTION_MARGIN, PAIR_PAD, 0, PAIR_PAD)
+    lay.addWidget(first)
+    lay.addStretch(1)
+    lay.addWidget(off_label)
+    right = row(second)
+    right.layout().setContentsMargins(OPTION_MARGIN, PAIR_PAD, 0, PAIR_PAD)
+    return frame, left, right
+
+
+def title(text: str) -> QLabel:
+    """A section title among the view's switches."""
+    lb = QLabel(f"{text}:")
+    lb.setStyleSheet("font-weight: bold;")
+    return lb
+
+
+Item = Union[QWidget, Tuple[QFrame, QWidget, QWidget]]
+
+
+def options_grid(sections: Sequence[Tuple[QLabel, Sequence[Item]]]) -> QGridLayout:
+    """The view's switches (user, 30 October 2026): one grid for all its sections, OPTION_COLUMNS columns, each
+    section under its title; a pair (see pair) on a whole line, its two widgets in the two columns."""
+    grid = QGridLayout()
+    grid.setContentsMargins(0, 0, 0, 0)
+    grid.setVerticalSpacing(4)
+    line = 0
+    for head, ws in sections:
+        grid.addWidget(head, line, 0, 1, OPTION_COLUMNS)
+        line += 1
+        col = 0
+        for w in ws:
+            if isinstance(w, tuple):
+                line += 1 if col else 0
+                col = 0
+                grid.addWidget(w[0], line, 0, 1, OPTION_COLUMNS)
+                grid.addWidget(w[1], line, 0)
+                grid.addWidget(w[2], line, 1)
+                line += 1
+            else:
+                grid.addWidget(w, line, col)
+                col = (col + 1) % OPTION_COLUMNS
+                line += 0 if col else 1
+        line += 1 if col else 0
+    for col in range(OPTION_COLUMNS):
+        grid.setColumnStretch(col, 1)
+    return grid
+
+
+def recenter_button(slot: Callable[[], None], tip: str) -> QPushButton:
+    """The view's "Recenter view" (a plain button, user 30 October 2026)."""
+    b = QPushButton("Recenter view")
+    b.clicked.connect(lambda _c=False: slot())
+    b.setToolTip(tip)
+    return b
+
+
+class UiSize(QObject):
+    """The view's "UI size" (user, 29 October 2026): - / + among UI_SCALES and the percentage between them; changed
+    sends the new scale (the owner applies it: apply_ui_scale, then its own symbols)."""
+    changed = pyqtSignal(float)
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        from pyvistaqt import QtInteractor
-        lay = QVBoxLayout(self)
-        lay.setContentsMargins(0, 0, 0, 0)
-        lay.setSpacing(0)
-        self.plotter = QtInteractor(self)
-        self.plotter.set_background(BACKGROUND)
-        self.plotter.enable_trackball_style()
-        self._mouse()
-        lay.addWidget(self.plotter.interactor, 1)
-        lay.addWidget(self._time_bar())
-        self.truth = None
-        self.sc: Optional[dict] = None
-        self.source = ""
-        self.view = "world"
-        self.t = 0.0
-        self.speed = 1
-        self._gen = 0
-        self._loader: Optional[_Loader] = None
-        self._actors = []
-        self._timer = QTimer(self)
-        self._timer.timeout.connect(self._tick)
-        self._last = None
-        self._show_empty("No scenario")
+        self.scale = UI_SCALE_START
+        self.minus = QPushButton("-")                 # plain buttons, seen as clickable (user, 30 October 2026)
+        self.minus.clicked.connect(lambda _c=False: self.step(-1))
+        self.minus.setToolTip("Smaller icons and texts in the 3D view")
+        self.plus = QPushButton("+")
+        self.plus.clicked.connect(lambda _c=False: self.step(1))
+        self.plus.setToolTip("Larger icons and texts in the 3D view")
+        for b in (self.minus, self.plus):
+            b.setFixedWidth(UI_BUTTON_PX)
+        self.label = QLabel()
+        self.show()
 
-    # ------------------------------------------------------------------------------------------------ controls
-    def _mouse(self) -> None:
-        """Value 6: right button pans (VTK's trackball zooms with it); left rotates, the wheel zooms."""
-        style = self.plotter.iren.interactor.GetInteractorStyle()
-        style.AddObserver("RightButtonPressEvent", lambda o, e: o.StartPan())
-        style.AddObserver("RightButtonReleaseEvent", lambda o, e: o.EndPan())
-        self._style = style
+    def widget(self) -> QWidget:
+        """Its line of the options panel."""
+        return row(QLabel("UI size"), self.minus, self.label, self.plus)
 
-    def _time_bar(self) -> QWidget:
-        bar = QWidget()
-        bar.setStyleSheet("background: #1b2130; color: #d8dde6")
-        h = QHBoxLayout(bar)
-        h.setContentsMargins(8, 4, 8, 4)
-        self.b_play = QToolButton()
-        self.b_play.setText("▶")
-        self.b_play.setToolTip("Play / pause (Space)")
-        self.b_play.setShortcut(Qt.Key_Space)
-        self.b_play.clicked.connect(self.toggle_play)
-        h.addWidget(self.b_play)
-        self.speed_box = QComboBox()
-        for s in SPEEDS:
-            self.speed_box.addItem(f"x{s}", s)
-        self.speed_box.currentIndexChanged.connect(lambda i: setattr(self, "speed", SPEEDS[i]))
-        h.addWidget(self.speed_box)
-        self.slider = QSlider(Qt.Horizontal)
-        self.slider.valueChanged.connect(self._on_slider)
-        h.addWidget(self.slider, 1)
-        self.t_label = QLabel()
-        self.t_label.setMinimumWidth(150)
-        h.addWidget(self.t_label)
-        self.view_box = QComboBox()
-        self.view_box.addItem("World view", "world")
-        self.view_box.addItem("Ship view", "ship")
-        self.view_box.setToolTip("World: centred on the central body, ICRF axes. Ship: centred on the ship, its axes.")
-        self.view_box.currentIndexChanged.connect(lambda i: self.set_view(self.view_box.itemData(i)))
-        h.addWidget(self.view_box)
-        self.src_label = QLabel()
-        self.src_label.setStyleSheet("color: #9aa4b5")
-        h.addWidget(self.src_label)
-        return bar
+    def step(self, k: int) -> None:
+        """One step down (-1) or up (+1)."""
+        i = int(np.argmin([abs(x - self.scale) for x in UI_SCALES]))
+        self.scale = UI_SCALES[int(np.clip(i + k, 0, len(UI_SCALES) - 1))]
+        self.show()
+        self.changed.emit(self.scale)
 
-    def toggle_play(self) -> None:
-        if self.truth is None:
+    def show(self) -> None:
+        self.label.setText(f"{100 * self.scale:.0f} %")
+        self.minus.setEnabled(self.scale > UI_SCALES[0])
+        self.plus.setEnabled(self.scale < UI_SCALES[-1])
+
+
+def apply_ui_scale(plotter, scale: float) -> None:
+    """The plotter's labels (Labels) at this UI size."""
+    plotter._ui_scale = scale
+    for lab in list(getattr(plotter, "_ui_labels", ())):
+        lab.rescale()
+
+
+# ----------------------------------------------------------------------------- labels
+class Labels:
+    """Text labels at 3D points, always on top (vtkLabeledDataMapper): one actor, its points and texts updated in
+    place (pyvista's add_point_labels rebuilds its whole pipeline at each call)."""
+
+    def __init__(self, plotter, color: str, size: int, box: bool = False):
+        # box: a data box (several lines, its top-left corner at the point, user 29 October 2026)
+        self.box = box
+        # the view's "UI size" (plotter._ui_scale) applies to every label of the plotter (rescale)
+        self.base_size = size
+        if not hasattr(plotter, "_ui_labels"):
+            plotter._ui_labels = weakref.WeakSet()
+        plotter._ui_labels.add(self)
+        self._plotter = weakref.ref(plotter)
+        from vtkmodules.vtkCommonCore import vtkPoints, vtkStringArray
+        from vtkmodules.vtkCommonDataModel import vtkPolyData
+        from vtkmodules.vtkRenderingCore import vtkActor2D
+        from vtkmodules.vtkRenderingLabel import vtkLabeledDataMapper
+        self.points, self.texts = vtkPoints(), vtkStringArray()
+        self.points.SetDataTypeToDouble()             # float32 (VTK's default): 30 m steps at the Moon, labels shake zoomed in
+        self.texts.SetName("labels")
+        self.poly = vtkPolyData()
+        self.poly.SetPoints(self.points)
+        self.poly.GetPointData().AddArray(self.texts)
+        self.mapper = vtkLabeledDataMapper()
+        self.mapper.SetInputData(self.poly)
+        self.mapper.SetLabelModeToLabelFieldData()
+        self.mapper.SetFieldDataName("labels")
+        tp = self.mapper.GetLabelTextProperty()
+        tp.SetColor(*(c / 255.0 for c in rgb(color)))
+        tp.SetFontSize(max(1, round(size * getattr(plotter, "_ui_scale", 1.0))))
+        tp.SetShadow(False)
+        tp.SetBold(False)
+        tp.SetItalic(False)
+        tp.SetJustificationToLeft()
+        if box:
+            tp.SetVerticalJustificationToTop()
+        self.actor = vtkActor2D()
+        self.actor.SetMapper(self.mapper)
+        plotter.add_actor(self.actor, reset_camera=False, render=False)
+        self._last: List[str] = []
+        self._pts = np.zeros((0, 3))
+        self._shown: Optional[np.ndarray] = None      # the labels written with their text (the others blank)
+        # the mapper draws the points behind the camera too, mirrored onto the screen (user, 8 November 2026: data
+        # boxes of bodies out of sight piled up in the sky): before each render, their texts blanked
+        me = weakref.ref(self)
+        plotter.renderer.AddObserver("StartEvent", lambda *_a: me() is not None and me()._cull())
+
+    def rescale(self) -> None:
+        """The font at the plotter's UI size."""
+        p = self._plotter()
+        size = max(1, round(self.base_size * getattr(p, "_ui_scale", 1.0)))
+        self.mapper.GetLabelTextProperty().SetFontSize(size)
+        self.mapper.Modified()
+
+    def _front(self) -> np.ndarray:
+        """Which points lie in front of the camera."""
+        p = self._plotter()
+        if p is None or not len(self._pts):
+            return np.ones(len(self._pts), bool)
+        cam = p.renderer.GetActiveCamera()
+        fwd = np.asarray(cam.GetDirectionOfProjection(), float)
+        return (self._pts - np.asarray(cam.GetPosition(), float)) @ fwd > 0.0
+
+    def _write(self, shown: np.ndarray) -> None:
+        """The texts, blank where not shown."""
+        self.texts.SetNumberOfValues(len(self._last))
+        for i, t in enumerate(self._last):
+            self.texts.SetValue(i, "" if not shown[i] else (t if self.box else f" {t}"))
+        self._shown = shown
+        self.texts.Modified()
+        self.poly.Modified()
+
+    def _cull(self) -> None:
+        """Before a render: the labels of the points behind the camera blanked (only when that changed)."""
+        if not self.actor.GetVisibility() or len(self._pts) != len(self._last):
             return
-        if self._timer.isActive():
-            self._timer.stop()
-            self.b_play.setText("▶")
-        else:
-            if self.t >= self.duration() - 1e-9:
-                self.t = 0.0
-            self._last = time.perf_counter()
-            self._timer.start(FRAME_MS)
-            self.b_play.setText("⏸")
+        shown = self._front()
+        if self._shown is None or not np.array_equal(shown, self._shown):
+            self._write(shown)
 
-    def _tick(self) -> None:
-        now = time.perf_counter()
-        dt = (now - self._last) * self.speed
-        self._last = now
-        t = min(self.t + dt, self.duration())
-        self.set_time(t)
-        if t >= self.duration():
-            self.toggle_play()
-
-    def _on_slider(self, v: int) -> None:
-        if not self._timer.isActive():
-            self.set_time(v / SLIDER_STEPS_PER_S, from_slider=True)
-
-    def duration(self) -> float:
-        if self.truth is None:
-            return 0.0
-        d = float((self.sc or {}).get("meta", {}).get("duration_s", self.truth.t_s[-1]))
-        return min(d, float(self.truth.t_s[-1]))
-
-    # ------------------------------------------------------------------------------------------------ data
-    def set_scenario(self, sc: Optional[dict]) -> None:
-        """The scenario shown: its truth loaded in a thread (the previous load, if any, ignored when it ends)."""
-        self._gen += 1
-        self.sc = sc
-        if self._timer.isActive():
-            self.toggle_play()
-        if sc is None:
-            self.truth = None
-            self._show_empty("No scenario")
+    def set(self, pts: np.ndarray, texts: List[str]) -> None:
+        same = list(texts) == self._last
+        if not same:
+            self._last = list(texts)
+            self._shown = None
+        pts = np.asarray(pts, float).reshape(-1, 3)
+        if same and np.array_equal(pts, self._pts):    # (fixed: every text mapper would be rebuilt for nothing)
+            self.actor.SetVisibility(True)
             return
-        self._show_empty("Computing the scenario's preview...")
-        self.src_label.setText("computing...")
-        loader = _Loader(self._gen, sc)
-        loader.done.connect(self._loaded)
-        loader.failed.connect(self._failed)
-        loader.finished.connect(loader.deleteLater)
-        self._loader = loader
-        loader.start()
+        self._pts = pts.copy()
+        self.points.SetData(numpy_to_vtk(pts, deep=True))
+        self.points.Modified()
+        shown = self._front() if len(self._pts) == len(self._last) else np.ones(len(self._last), bool)
+        if self._shown is None or not np.array_equal(shown, self._shown):
+            self._write(shown)
+        self.poly.Modified()
+        self.actor.SetVisibility(True)
 
-    def _failed(self, gen: int, msg: str) -> None:
-        if gen == self._gen:
-            self.truth = None
-            self._show_empty(f"The scenario cannot be shown: {msg}")
-            self.src_label.setText("")
 
-    def _loaded(self, gen: int, truth, source: str) -> None:
-        if gen != self._gen:
-            return                                       # (a scenario changed since: its own load follows)
-        self.truth, self.source = truth, source
-        self.src_label.setText(source)
-        self.slider.blockSignals(True)
-        self.slider.setRange(0, int(round(self.duration() * SLIDER_STEPS_PER_S)))
-        self.slider.setValue(0)
-        self.slider.blockSignals(False)
-        self._build()
-        self.t = -1.0
-        self.set_time(0.0)
-        self._frame_camera()
-        self.status.emit(f"3D view: {source}, {len(truth.ids)} row(s), {self.duration():g} s")
+# ----------------------------------------------------------------------------- symbols
+def symbol_path(identity: str, cls: Optional[str], multi: bool = False) -> Optional[str]:
+    """The symbol of a classification / characterisation couple (tools/gen_symbols.py), "ownship" for the ship,
+    multi: its multitrack (doubled outline); None when its file is missing."""
+    name = "ownship" if identity == "ownship" else f"{'multi_' if multi else ''}{identity}_{cls}"
+    path = SYMBOL_DIR / f"{name}.png"
+    return str(path) if path.exists() else None
 
-    # ------------------------------------------------------------------------------------------------ scene
-    def _show_empty(self, text: str) -> None:
-        p = self.plotter
-        p.clear()
-        self._actors = []
-        p.add_text(text, position="upper_left", font_size=10, color="#9aa4b5", name="msg")
+
+@lru_cache(maxsize=64)
+def symbol_texture(path: str) -> pv.Texture:
+    tex = pv.Texture(path)
+    tex.interpolate = True
+    return tex
+
+
+def billboard(plotter, q: np.ndarray, px: float) -> np.ndarray:
+    """The four corners (4 n, 3) of a square of px on screen centred on each point of q (n, 3), facing the camera."""
+    cam = plotter.camera
+    pos = np.asarray(cam.GetPosition())
+    fwd = np.asarray(cam.GetDirectionOfProjection())
+    up = np.asarray(cam.GetViewUp(), float)
+    up = up - (up @ fwd) * fwd
+    up /= np.linalg.norm(up)
+    right = np.cross(fwd, up)
+    h_px = max(plotter.ren_win.GetSize()[1], 1)
+    k = 2.0 * math.tan(math.radians(0.5 * cam.GetViewAngle())) / h_px * 0.5 * px
+    q = np.asarray(q, float)
+    half = np.maximum((q - pos) @ fwd, 1e-12)[:, None] * k                 # world size of px / 2
+    return np.stack([q - half * right - half * up, q + half * right - half * up,
+                     q + half * right + half * up, q - half * right + half * up], axis=1).reshape(-1, 3)
+
+
+class SymbolLayer:
+    """Symbols at 3D points (the mission preparation's scenario objects; the Scenario Editor keeps its own placement,
+    on the same billboard): one textured mesh per symbol file, resized and turned toward the camera by place();
+    actor names start with prefix (the owner's visibility rules)."""
+
+    def __init__(self, plotter, prefix: str):
+        self.plotter, self.prefix = plotter, prefix
+        self._items: Dict[str, list] = {}           # name -> [n, mesh, actor, points]
+
+    def names(self) -> List[str]:
+        return list(self._items)
+
+    def set(self, pts: np.ndarray, paths: List[Optional[str]]) -> None:
+        """The symbols of these points (a point without a symbol file: none)."""
+        pts = np.asarray(pts, float).reshape(-1, 3)
+        groups: Dict[str, List[int]] = {}
+        for n, path in enumerate(paths):
+            if path:
+                groups.setdefault(path, []).append(n)
+        px = SYMBOL_PX * getattr(self.plotter, "_ui_scale", 1.0)
+        for name in set(self._items) - {f"{self.prefix}{os.path.basename(p)}" for p in groups}:
+            self._items[name][2].SetVisibility(False)
+            self._items[name][3] = np.zeros((0, 3))
+        for path, rows in groups.items():
+            name = f"{self.prefix}{os.path.basename(path)}"
+            q = pts[rows]
+            corners = billboard(self.plotter, q, px)
+            e = self._items.get(name)
+            if e is not None and e[0] == len(rows):
+                e[1].points = corners
+                e[1].Modified()
+                e[3] = q
+                continue
+            n = len(rows)
+            faces = np.hstack([np.full((n, 1), 4), (4 * np.arange(n))[:, None] + np.arange(4)]).ravel()
+            mesh = pv.PolyData(corners, faces=faces)
+            mesh.active_texture_coordinates = np.tile([[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]], (n, 1))
+            actor = self.plotter.add_mesh(mesh, texture=symbol_texture(path), lighting=False, name=name,
+                                          render=False)
+            self._items[name] = [n, mesh, actor, q]
+
+    def place(self) -> None:
+        """After a camera or UI size change: every symbol resized and turned toward the camera."""
+        px = SYMBOL_PX * getattr(self.plotter, "_ui_scale", 1.0)
+        for e in self._items.values():
+            if len(e[3]) and e[0] == len(e[3]):
+                e[1].points = billboard(self.plotter, e[3], px)
+                e[1].Modified()
+
+    def set_visible(self, on: bool) -> None:
+        for e in self._items.values():
+            e[2].SetVisibility(bool(on) and len(e[3]) > 0)
+
+
+def achieved_text(a: dict) -> str:
+    """The 3D label's second line: the worst range held over the directions that see the sky, the range the ground
+    leaves where it cuts the volume (terrain mask), the revisit held."""
+    parts = []
+    rl = a.get("relief")                               # (user, 11 November 2026: the part another volume serves;
+    if rl and a.get("worst_km") is None and not a.get("ground_km"):     # who serves it: relief_text, a line of its own)
+        return f"need met  RR {a['rr_s']:.3g} s"
+    lim = {"reach": " (reach limit)", "power": " (power limit)"}.get(a.get("limit"), "")
+    if a.get("worst_km") is not None:
+        parts.append(f"worst {a['worst_km']:.0f} km" + lim)
+        lim = ""
+    g = a.get("ground_km")
+    if g:
+        parts.append(f"ground {g[0]:.0f}-{g[1]:.0f} km")
+    parts.append(f"RR {a['rr_s']:.3g} s" + lim)
+    return ", ".join(parts[:-1]) + "  " + parts[-1] if len(parts) > 1 else parts[0]
+
+
+RELIEF_TOTAL_SHARE = 0.995          # a share served by others at least this: "totally" (display rounding only)
+
+
+def relief_text(a: dict) -> Optional[str]:
+    """The 3D label's line under the achieved one when other volumes meet part of the need (user, 12 November 2026):
+    'handled totally by SP' or 'handled partially by SP (21 %)'; None when no other volume serves it."""
+    rl = a.get("relief")
+    if not rl or not rl.get("by"):
+        return None
+    by = ", ".join(rl["by"])
+    share = float(rl.get("share", 0.0) or 0.0)
+    if share >= RELIEF_TOTAL_SHARE or (a.get("worst_km") is None and not a.get("ground_km")):
+        return f"handled totally by {by}"
+    return f"handled partially by {by} ({100 * share:.0f} %)"
+
+
+def label_extra_lines(a: Optional[dict]) -> list:
+    """The 3D label's lines under the achieved one: [(text, ok)] -- who handles the need, the confirmation alert."""
+    if not a:
+        return []
+    out = []
+    t = relief_text(a)
+    if t:
+        out.append((t, True))
+    if a.get("confirm") is False:
+        out.append((no_confirmation_text(a), False))
+    return out
+
+
+def no_confirmation_text(a: dict) -> str:
+    """The 3D label's alert line when the detections cannot be confirmed: the longest range where they can."""
+    cm = a.get("confirm_max_km")
+    return ("no confirmation (Ku)" + (f" beyond ~{cm:.0f} km" if cm else ": its detections cannot become tracks"))
+
+
+class InfoBox:
+    """A fixed box of text lines in a corner of a 3D view (user, 29 November 2026: the navigation shown in the view,
+    no longer in the panel): one vtkTextActor per line, each its own colour, stacked from the top-left corner on a
+    dark translucent background, placed again before every render (the window may be resized)."""
+
+    MARGIN_PX = 10
+
+    def __init__(self, plotter, size: int = 12, mono: bool = False):
+        self.base_size = size
+        self.mono = mono                              # a fixed-width font (columns of figures)
+        self._plotter = weakref.ref(plotter)
+        self._actors: list = []
+        self._lines: List[Tuple[str, str]] = []
+        self.visible = True
+        me = weakref.ref(self)
+        plotter.renderer.AddObserver("StartEvent", lambda *_a: me() is not None and me()._place())
+
+    def _size(self) -> int:
+        p = self._plotter()
+        return max(1, round(self.base_size * getattr(p, "_ui_scale", 1.0)))
+
+    def set_lines(self, lines: Sequence[Tuple[str, str]]) -> None:
+        """The lines [(text, colour)], top to bottom; an empty list hides the box."""
+        from vtkmodules.vtkRenderingCore import vtkTextActor
+        p = self._plotter()
+        if p is None:
+            return
+        while len(self._actors) < len(lines):
+            a = vtkTextActor()
+            tp = a.GetTextProperty()
+            tp.SetShadow(False)
+            tp.SetJustificationToLeft()
+            tp.SetVerticalJustificationToTop()
+            tp.SetBackgroundColor(0.0, 0.0, 0.0)
+            tp.SetBackgroundOpacity(0.7)
+            a.PickableOff()
+            p.renderer.AddViewProp(a)
+            self._actors.append(a)
+        while len(self._actors) > len(lines):
+            p.renderer.RemoveViewProp(self._actors.pop())
+        for a, (text, colour) in zip(self._actors, lines):
+            a.SetInput(f" {text} ")
+            tp = a.GetTextProperty()
+            tp.SetColor(*(c / 255.0 for c in rgb(colour)))
+            tp.SetFontSize(self._size())
+            if self.mono:
+                tp.SetFontFamilyToCourier()
+            a.SetVisibility(self.visible)
+        self._lines = list(lines)
         p.render()
 
-    def _build(self) -> None:
-        """The scene in ICRF once: the body, the trajectories, the markers and the ship's axes (updated per frame)."""
-        import pyvista as pv
-        from sim import scenario as scn
-        p = self.plotter
-        p.clear()
-        tr = self.truth
-        body = tr.body
-        tex_path = os.path.join(TEXTURES, f"{body.name}.jpg")
-        mesh = _body_mesh(body.name, body.radius_km, scn.equator_axes(body.name))
-        if os.path.exists(tex_path):
-            self._body = p.add_mesh(mesh, texture=pv.read_texture(tex_path), smooth_shading=True, name="body")
-        else:
-            self._body = p.add_mesh(mesh, color="#8a8a8a", smooth_shading=True, name="body")
-        self._paths = []
-        ex = np.isfinite(tr.r_km[..., 0])
-        for j, oid in enumerate(tr.ids):
-            pts = tr.r_km[ex[:, j], j]
-            if len(pts) < 2:
-                continue
-            line = pv.lines_from_points(pts)
-            a = p.add_mesh(line, color=SHIP_COLOUR if j == 0 else PATH_COLOUR, line_width=1.5 if j == 0 else 1.0,
-                           opacity=0.9 if j == 0 else 0.6, name=f"path_{j}")
-            self._paths.append(a)
-        import vtk
-        n = len(tr.ids)
-        self._pts = pv.PolyData(np.zeros((n, 3)))
-        self._rgba = np.array([[255, 210, 74, 255]] + [[127, 211, 255, 255]] * (n - 1), dtype=np.uint8)
-        self._pts["colour"] = self._rgba.copy()
-        self._markers = p.add_mesh(self._pts, scalars="colour", rgba=True, point_size=MARKER_PX,
-                                   render_points_as_spheres=True, name="markers")
-        self._labels = []
-        for oid in tr.ids:                                  # (3D billboards: placed in the view's frame per frame)
-            lab = vtk.vtkBillboardTextActor3D()
-            lab.SetInput(f"  {oid}")
-            tp = lab.GetTextProperty()
-            tp.SetFontSize(13)
-            tp.SetColor(0.85, 0.87, 0.90)
-            tp.SetJustificationToLeft()
-            tp.SetVerticalJustificationToCentered()
-            p.renderer.AddActor(lab)
-            self._labels.append(lab)
-        self._axes = []
-        for k, c in enumerate(("#E74C3C", "#2ECC71", "#3498DB")):
-            seg = pv.Line((0, 0, 0), (1, 0, 0))
-            self._axes.append((seg, p.add_mesh(seg, color=c, line_width=3, name=f"axis_{k}")))
-        self._world_actors = [self._body] + self._paths          # (ICRF geometry under the view's matrix)
-        p.add_axes(interactive=False)
+    def set_visible(self, on: bool) -> None:
+        self.visible = bool(on)
+        for a in self._actors:
+            a.SetVisibility(self.visible)
 
-    def set_view(self, view: str) -> None:
-        if view != self.view:
-            self.view = view
-            if self.truth is not None:
-                self.set_time(self.t, force=True)
-                self._frame_camera()
-
-    def _transform(self, r_ship: np.ndarray, m: np.ndarray) -> np.ndarray:
-        """4x4 ICRF -> the view's frame: identity (world), or the ship at the origin in its axes (ship)."""
-        T = np.eye(4)
-        if self.view == "ship":
-            T[:3, :3] = m.T
-            T[:3, 3] = -m.T @ r_ship
-        return T
-
-    def set_time(self, t: float, from_slider: bool = False, force: bool = False) -> None:
-        """The frame at t: the markers, the ship's axes, the view's transform, the time line."""
-        if self.truth is None or (abs(t - self.t) < 1e-9 and not force):
+    def _place(self) -> None:
+        p = self._plotter()
+        if p is None or not self._actors:
             return
-        import vtk
-        from sim import geometry as sg
-        self.t = t
-        tr = self.truth
-        r, _v = sg.states_at(tr, t)
-        m = sg._ship_m(tr, t)
-        T = self._transform(r[0], m)
-        ok = np.isfinite(r[:, 0])
-        to_view = lambda x: x @ T[:3, :3].T + T[:3, 3]          # noqa: E731 -- ICRF -> the view's frame
-        pts = to_view(np.where(ok[:, None], r, r[0]))          # (a row not existing at t: on the ship, unseen)
-        self._pts.points = pts
-        rgba = self._rgba.copy()
-        rgba[~ok, 3] = 0
-        self._pts["colour"] = rgba
-        for lab, q, on in zip(self._labels, pts, ok):
-            lab.SetPosition(*q)
-            lab.SetVisibility(bool(on))
-        cam_d = self.plotter.camera.distance if self.plotter.camera is not None else 1000.0
-        L = AXES_SHARE * cam_d
-        for k, (seg, _a) in enumerate(self._axes):
-            seg.points = to_view(np.array([r[0], r[0] + L * m[:, k]]))
-        vm = vtk.vtkMatrix4x4()
-        for i in range(4):
-            for j in range(4):
-                vm.SetElement(i, j, T[i, j])
-        for a in self._world_actors:
-            a.SetUserMatrix(vm)
-        if not from_slider:
-            self.slider.blockSignals(True)
-            self.slider.setValue(int(round(t * SLIDER_STEPS_PER_S)))
-            self.slider.blockSignals(False)
-        self.t_label.setText(f"t = {t:8.1f} s / {self.duration():g} s")
-        self.plotter.renderer.ResetCameraClippingRange()
-        self.plotter.render()
+        h = p.renderer.GetSize()[1]
+        y = h - self.MARGIN_PX
+        step = round(self._size() * 1.45)
+        for a in self._actors:
+            a.GetTextProperty().SetFontSize(self._size())
+            a.GetPositionCoordinate().SetCoordinateSystemToDisplay()
+            a.GetPositionCoordinate().SetValue(self.MARGIN_PX, y)
+            y -= step
 
-    def _frame_camera(self) -> None:
-        """World: the body and every path in view; ship: the rows around the ship at t (10 km at least)."""
-        tr = self.truth
-        p = self.plotter
-        if self.view == "world":
-            r = tr.r_km[np.isfinite(tr.r_km[..., 0])]
-            ext = max(tr.body.radius_km, float(np.max(np.linalg.norm(r, axis=1))) if len(r) else 0.0)
-            focus, dist = np.zeros(3), 3.0 * ext
-            up = (0.0, 0.0, 1.0)
-            pos = focus + dist * np.array([1.0, -1.0, 0.6]) / np.linalg.norm([1.0, -1.0, 0.6])
-        else:
-            from sim import geometry as sg
-            rr, _v = sg.states_at(tr, self.t)
-            rel = rr[np.isfinite(rr[:, 0])] - rr[0]
-            ext = max(10.0, float(np.max(np.linalg.norm(rel, axis=1))) if len(rel) else 10.0)
-            focus, dist = np.zeros(3), 2.5 * ext
-            up = (0.0, 0.0, 1.0)
-            pos = np.array([-dist, -0.4 * dist, 0.5 * dist])
-        p.camera_position = [tuple(pos), tuple(focus), up]
-        p.reset_camera_clipping_range()
-        self.set_time(self.t, force=True)
 
-    def close_view(self) -> None:
-        self._timer.stop()
-        self._gen += 1
-        try:
-            self.plotter.close()
-        except Exception:  # noqa: BLE001
-            pass
+class LineLabels:
+    """Labels of several lines, each line its own colour (user, 11 November 2026: a volume's label, what is asked in
+    grey over what is achieved in green or red): one vtkTextActor per line, placed on the screen under the previous one
+    before every render from the label's 3D point (VTK's label mappers draw one colour per label, drop a blank first
+    line and hide a label laid over another). Hidden when the point is behind the camera."""
+
+    def __init__(self, plotter, size: int, box: bool = True):
+        self.base_size, self.box = size, box
+        self._plotter = weakref.ref(plotter)
+        self._items: Dict[str, dict] = {}            # key -> {"pt", "lines": [(text, colour)], "actors", "visible"}
+        self._selected: Optional[str] = None        # (5.5 E1: the selected volume's label framed)
+        me = weakref.ref(self)
+        plotter.renderer.AddObserver("StartEvent", lambda *_a: me() is not None and me()._place())
+
+    def _size(self) -> int:
+        p = self._plotter()
+        return max(1, round(self.base_size * getattr(p, "_ui_scale", 1.0)))
+
+    def put(self, key: str, point, lines: Sequence[Tuple[str, str]]) -> None:
+        """The label `key` at the 3D point: lines [(text, colour)], top to bottom."""
+        from vtkmodules.vtkRenderingCore import vtkTextActor
+        p = self._plotter()
+        if p is None:
+            return
+        it = self._items.get(key)
+        if it is None:
+            it = self._items[key] = {"actors": [], "visible": True}
+        while len(it["actors"]) < len(lines):
+            a = vtkTextActor()
+            tp = a.GetTextProperty()
+            tp.SetBold(True)
+            tp.SetShadow(False)
+            tp.SetJustificationToLeft()
+            tp.SetVerticalJustificationToTop()
+            if self.box:
+                tp.SetBackgroundColor(0.0, 0.0, 0.0)
+                tp.SetBackgroundOpacity(0.75)
+            p.add_actor(a, reset_camera=False, render=False)
+            it["actors"].append(a)
+        while len(it["actors"]) > len(lines):
+            p.remove_actor(it["actors"].pop(), render=False)
+        for a, (text, colour) in zip(it["actors"], lines):
+            a.SetInput(f" {text} ")
+            a.GetTextProperty().SetColor(*(c / 255.0 for c in rgb(colour)))
+            a.GetTextProperty().SetFontSize(self._size())
+        it["pt"] = np.asarray(point, float).reshape(3)
+        it["lines"] = list(lines)
+        self._frame(key)
+
+    def _frame(self, key: str) -> None:
+        on = key == self._selected
+        for a in (self._items.get(key) or {}).get("actors", []):
+            tp = a.GetTextProperty()
+            tp.SetFrame(1 if on else 0)
+            if on:
+                tp.SetFrameColor(1.0, 1.0, 1.0)
+                tp.SetFrameWidth(2)
+
+    def set_selected(self, key: Optional[str]) -> None:
+        """The label of the selected volume framed in white (5.5 E1), the others not."""
+        old, self._selected = self._selected, key
+        for k in {old, key} - {None}:
+            self._frame(k)
+
+    def keep(self, keys) -> None:
+        """Only these labels kept (the others removed)."""
+        for k in [k for k in self._items if k not in set(keys)]:
+            self.remove(k)
+
+    def remove(self, key: str) -> None:
+        it = self._items.pop(key, None)
+        p = self._plotter()
+        if it is not None and p is not None:
+            for a in it["actors"]:
+                p.remove_actor(a, render=False)
+
+    def clear(self) -> None:
+        for k in list(self._items):
+            self.remove(k)
+
+    def set_visible(self, key: str, on: bool) -> None:
+        if key in self._items:
+            self._items[key]["visible"] = bool(on)
+
+    def set_all_visible(self, on: bool) -> None:
+        for it in self._items.values():
+            it["visible"] = bool(on)
+
+    def _place(self) -> None:
+        """Before a render: each line at its label's point on the screen, under the previous one."""
+        p = self._plotter()
+        if p is None or not self._items:
+            return
+        ren = p.renderer
+        cam = ren.GetActiveCamera()
+        pos, fwd = np.asarray(cam.GetPosition(), float), np.asarray(cam.GetDirectionOfProjection(), float)
+        line_h = self._size() * 1.3
+        for it in self._items.values():
+            front = float((it["pt"] - pos) @ fwd) > 0.0
+            show = it["visible"] and front
+            if show:
+                ren.SetWorldPoint(*it["pt"], 1.0)
+                ren.WorldToDisplay()
+                x, y, _z = ren.GetDisplayPoint()
+            for i, a in enumerate(it["actors"]):
+                a.SetVisibility(show)
+                if show:
+                    a.SetDisplayPosition(int(x), int(y - i * line_h))

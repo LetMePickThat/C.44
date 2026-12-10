@@ -39,12 +39,12 @@ def main() -> int:
     set_app_id()
     app = QApplication(sys.argv)
     app.setWindowIcon(QIcon(ICON))         # the window's title bar and the taskbar (user, 30 October 2026)
-    from gui import controls as uc
+    from suite import controls as uc
     app._wheel = uc.wheel_scrolls_page(app)   # the wheel scrolls the page, never changes a value (user, 10 Nov 2026)
     win = ScenarioWindow(sys.argv[1] if len(sys.argv) > 1 else None)
     win.show_default()                     # maximised on its screen
     rc = app.exec_()
-    from gui import controls as _uc
+    from suite import controls as _uc
     _uc.exit_now(rc)          # (no waiting for a calculation still running: user, 29 November 2026)
     return rc
 

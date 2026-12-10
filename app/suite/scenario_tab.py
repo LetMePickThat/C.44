@@ -5,7 +5,7 @@ SCENARIO_TAB -- the scenario editor of the global simulator (roadmap phase 6, pa
 28 October 2026): a tree of the scenario (time and body, ship, objects, groups), a form per element generated from a
 field description, validation at every change (sim.scenario.validate, one line in the window's status bar), JSON load
 and save (the window's menu), attitude waypoints and manoeuvres in one chronological list. On the right the 3D views and the
-playback (gui/sim_view.py, passes S6 and S7).
+playback (suite/sim_view.py, passes S6 and S7).
 """
 from __future__ import annotations
 
@@ -24,13 +24,13 @@ from PyQt5.QtWidgets import (QAbstractItemView, QApplication, QComboBox, QInputD
 from core.rf import geometry as cgeo
 from core.rf import radar_model as rm
 from core.infra.params import P
-from gui import controls as uc
-from gui.widgets import DecimalSpinBox, FlowLayout
+from suite import controls as uc
+from suite.widgets import DecimalSpinBox, FlowLayout
 from sim import attitude as att
 from sim import rcs_truth as rt
 from sim import scenario as scn
 
-# a manoeuvre's vector components in the colours of the manoeuvre node's handles (gui/maneuver_node.py, user 8 November
+# a manoeuvre's vector components in the colours of the manoeuvre node's handles (suite/maneuver_node.py, user 8 November
 # 2026): pnr's prograde, normal, radial are the handles' axes; rtn's radial, along-track, cross-track the nearest
 # ones (exact for cross-track and on a circular orbit); inertial none
 _HANDLE_RGB = tuple(cgeo.COLORS[k] for k in ("axis_x", "axis_y", "axis_z"))      # prograde, normal, radial
@@ -760,7 +760,7 @@ class ScenarioTab(QWidget):
         self._col_need = 0
 
         if view:                                   # passes S6 / S7: 3D views and playback
-            from gui.sim_view import SimView
+            from suite.sim_view import SimView
             self.preview = SimView(grid, get_path=lambda: None if self.modified else self.path)
             self.scenario_changed.connect(self.preview.set_scenario)
             self.validated.connect(self.preview.set_valid)
@@ -912,7 +912,7 @@ class ScenarioTab(QWidget):
             return
         path, _ = QFileDialog.getOpenFileName(self, "Open a scenario", SCENARIO_DIR, "Scenario (*.json)")   # (always)
         if path:
-            from gui import controls as _uc
+            from suite import controls as _uc
             with _uc.busy(self, f"Opening {os.path.basename(path)}..."):
                 self.open_path(path)
 
@@ -1221,7 +1221,7 @@ class ScenarioTab(QWidget):
         """A body clicked in the 3D view chosen in the tree too (user, 29 October 2026): OWNSHIP, an object, the
         group of a group member, a multitrack's first member's; the view keeps the body clicked (a group's member
         stays the one clicked)."""
-        from gui.sim_view import MT_SEL, OWNSHIP
+        from suite.sim_view import MT_SEL, OWNSHIP
         if key.startswith(MT_SEL):
             key = key[len(MT_SEL):].split("|")[0]
         item = None
@@ -1282,7 +1282,7 @@ class ScenarioTab(QWidget):
         an object, a group by its first member; a heading of the tree changes nothing."""
         if not hasattr(self.preview, "select") or getattr(self, "_from_view", False):
             return                                     # (chosen by a click in the view: it keeps what was clicked)
-        from gui.sim_view import OWNSHIP
+        from suite.sim_view import OWNSHIP
         if kind == "ship":
             self.preview.select(OWNSHIP)
         elif kind in ("objects", "groups") and 0 <= i < len(self.sc.get(kind, [])):

@@ -3,7 +3,7 @@
 """
 ENCOUNTER -- the geometry of a rendezvous between two paths (user, 1 November 2026): orbit planes, the passages of a path
 through a plane (the nodes) and the closest approach, the two bodies at the same instant. Paths: arrays on one time grid,
-(n_t, 3), km and km/s, NaN where the body is not there. No Qt, no drawing (gui/sim_view.py draws them).
+(n_t, 3), km and km/s, NaN where the body is not there. No Qt, no drawing (suite/sim_view.py draws them).
 """
 from __future__ import annotations
 

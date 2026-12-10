@@ -11,7 +11,7 @@ application for everything is a V2 matter).
   shown     the run of the flight plan (sim.engine journal: the Truth the radar's oracle answers from, not the
             editor's approximate preview), its mission's volumes, the ship view at start; the 3D view of the editor
             (gui/sim_view.SimView), nothing editable.
-  played    the radar layer (gui/radar_layer.py): its plan rebuilt in the background when its cache is missing or
+  played    the radar layer (suite/radar_layer.py): its plan rebuilt in the background when its cache is missing or
             stale (progress in the status bar), then the clock drives the engine, x1 to x100, x asked / x achieved.
   output    the display only: the work file is never written.
 """
@@ -26,7 +26,7 @@ from PyQt5.QtWidgets import (QFileDialog, QFrame, QHBoxLayout, QLabel, QMainWind
                              QSplitter, QVBoxLayout, QWidget)
 
 from core.rf import geometry as geo
-from gui import controls as uc
+from suite import controls as uc
 from gui.main_window import GRID_RES_DEG, HEADER_STYLE
 
 TITLE = "Radar Mission Player"
@@ -38,7 +38,7 @@ class PlayerWindow(QMainWindow):
         super().__init__()
         self.setWindowTitle(TITLE)
         self.path: Optional[str] = None
-        from gui.sim_view import SimView
+        from suite.sim_view import SimView
         self.view = SimView(geo.SphereGrid(res_deg=GRID_RES_DEG), get_path=lambda: self.path)
         self.view.node.enabled = False                  # (nothing edited here)
         self.view.radar.failed.connect(self._radar_failed)

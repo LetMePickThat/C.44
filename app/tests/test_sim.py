@@ -103,7 +103,7 @@ def test_scenario_editor_forms(tmp_path):
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PyQt5.QtWidgets import QApplication, QComboBox
     app = QApplication.instance() or QApplication([])
-    from gui.scenario_tab import ActionList, FormWidget, ScenarioTab
+    from suite.scenario_tab import ActionList, FormWidget, ScenarioTab
     tab = ScenarioTab(view=False)
     assert tab.messages.item(0).text() == "Scenario valid"
     tab.add_object()
@@ -138,7 +138,7 @@ def test_scenario_editor_rcs_file():
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PyQt5.QtWidgets import QApplication, QComboBox
     app = QApplication.instance() or QApplication([])
-    from gui.scenario_tab import ScenarioTab
+    from suite.scenario_tab import ScenarioTab
     tab = ScenarioTab(view=False)
     tab.add_object()
     tab.add_group()
@@ -168,7 +168,7 @@ def test_scenario_editor_launches():
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PyQt5.QtWidgets import QApplication, QPushButton
     app = QApplication.instance() or QApplication([])
-    from gui.scenario_tab import ActionList, ScenarioTab
+    from suite.scenario_tab import ActionList, ScenarioTab
 
     def actions(tab):
         ml = tab.form_holder.findChild(ActionList)
@@ -214,7 +214,7 @@ def test_scenario_editor_launches_in_the_tree():
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PyQt5.QtWidgets import QApplication
     app = QApplication.instance() or QApplication([])
-    from gui.scenario_tab import ActionList, ScenarioTab
+    from suite.scenario_tab import ActionList, ScenarioTab
     tab = ScenarioTab(view=False)
     tab.tree.setCurrentItem(tab.n_ship)
     ml = tab.form_holder.findChild(ActionList)
@@ -941,8 +941,8 @@ def test_manoeuvre_node():
     a handle held pulled changes the delta-v along its axis, the box shows it; a time typed in the box moves the node;
     the node dragged along the path changes the time; the body's planned trajectory follows at once."""
     app = _qt()
-    from gui.scenario_tab import ActionList, ScenarioTab
-    from gui import maneuver_node as mn
+    from suite.scenario_tab import ActionList, ScenarioTab
+    from suite import maneuver_node as mn
     tab = ScenarioTab()
     k = {"id": "K", "class": "KKV", "manoeuvres": [{"type": "impulse", "t_s": 20.0, "dv_mps": [0.0, 0.0, 0.0],
                                                     "frame": "pnr"}],
@@ -1004,7 +1004,7 @@ def test_multitracks():
     screen are drawn as one symbol with a doubled outline, their number under it, one data box; another identity
     stays apart; a zoom in splits them; a click on one shows its members in the Info box."""
     app = _qt()
-    from gui import sim_view as sv
+    from suite import sim_view as sv
     objs = [{"id": f"K{k}", "class": "KKV", "identity": "hostile",
              "state": {"type": "relative", "range_km": 500.0 + 0.2 * k, "phi_deg": 30.0, "eps_deg": 10.0,
                        "v_close_mps": 0.0}} for k in range(4)]
@@ -1072,7 +1072,7 @@ def test_grouping_toggle():
     a multitrack; off, every object keeps its own symbol and no multitrack is formed; greyed without the symbols;
     each view keeps its own setting."""
     app = _qt()
-    from gui import sim_view as sv
+    from suite import sim_view as sv
     objs = [{"id": f"K{k}", "class": "KKV", "identity": "hostile",
              "state": {"type": "relative", "range_km": 500.0 + 0.2 * k, "phi_deg": 30.0, "eps_deg": 10.0,
                        "v_close_mps": 0.0}} for k in range(4)]
@@ -1107,8 +1107,8 @@ def test_tree_and_view_selection():
     group's member or on OWNSHIP chooses it (its group) in the tree, the view keeping the member clicked; a choice
     in the tree selects the body in the view."""
     app = _qt()
-    from gui.scenario_tab import ScenarioTab
-    from gui.sim_view import OWNSHIP
+    from suite.scenario_tab import ScenarioTab
+    from suite.sim_view import OWNSHIP
     tab = ScenarioTab()
     objs = [{"id": "A", "class": "KKV", "state": {"type": "relative", "range_km": 300.0, "phi_deg": 30.0,
                                                    "eps_deg": 10.0, "v_close_mps": 0.0}}]
@@ -1150,8 +1150,8 @@ def test_manoeuvre_mark_selects_everywhere():
     action list and shows its node; a group's manoeuvre is marked on its first member; an appearance's mark chooses
     the body only."""
     app = _qt()
-    from gui.scenario_tab import ActionList, ScenarioTab
-    from gui.sim_view import OWNSHIP
+    from suite.scenario_tab import ActionList, ScenarioTab
+    from suite.sim_view import OWNSHIP
     tab = ScenarioTab()
     objs = [{"id": "A", "class": "KKV", "state": {"type": "relative", "range_km": 300.0, "phi_deg": 30.0,
                                                    "eps_deg": 10.0, "v_close_mps": 0.0},
@@ -1208,7 +1208,7 @@ def test_labels_behind_the_camera_blank():
     """A label whose point lies behind the camera is not drawn (user, 8 November 2026: vtkLabeledDataMapper drew it
     mirrored onto the screen, data boxes of bodies out of sight piled up in the sky); it comes back in front."""
     import pyvista as pv
-    from gui.sim_view import _Labels
+    from suite.sim_view import _Labels
     p = pv.Plotter(off_screen=True, window_size=(400, 300))
     p.camera.position, p.camera.focal_point, p.camera.up = (0.0, 0.0, 10.0), (0.0, 0.0, 0.0), (0.0, 1.0, 0.0)
     lab = _Labels(p, "#ffffff", 12, box=True)
@@ -1226,7 +1226,7 @@ def test_event_marks_follow_the_classification():
     classification, which needs no propagation (user, 29 October 2026)."""
     app = _qt()
     from vtkmodules.util.numpy_support import vtk_to_numpy
-    from gui import sim_view as sv
+    from suite import sim_view as sv
     o = {"id": "K", "class": "KKV", "identity": "hostile", "t_appear_s": 5.0,
          "manoeuvres": [{"type": "impulse", "t_s": 10.0, "dv_mps": [1.0, 0.0, 0.0], "frame": "pnr"}],
          "state": {"type": "relative", "range_km": 300.0, "phi_deg": 30.0, "eps_deg": 10.0, "v_close_mps": 0.0}}
@@ -1283,7 +1283,7 @@ def test_action_list():
     waypoints sorted by time in the scenario (the first without a slew rate); an object of class KKV flies waypoints
     on demand (toward the ship by default) and goes back to its class attitude without them."""
     app = _qt()
-    from gui.scenario_tab import ActionList, FormWidget, ScenarioTab
+    from suite.scenario_tab import ActionList, FormWidget, ScenarioTab
     tab = ScenarioTab(view=False)
     tab.tree.setCurrentItem(tab.n_ship)
     wl = tab.form_holder.findChild(ActionList)
@@ -1331,7 +1331,7 @@ def test_sim_view_offscreen(tmp_path):
     lists the events, plays and steps, informs on an object and the ship, computes in the background and replays a
     journal."""
     app = _qt()
-    from gui.sim_view import CENTRAL, DYN, OWNSHIP, VIEW_COLORS, VIEW_PROFILES, VOL, SimView
+    from suite.sim_view import CENTRAL, DYN, OWNSHIP, VIEW_COLORS, VIEW_PROFILES, VOL, SimView
     objs = [{"id": "K", "class": "KKV", "t_appear_s": 2.0, "manoeuvres": [{"type": "pn", "start_range_km": 30.0}],
              "state": {"type": "relative", "range_km": 60.0, "phi_deg": 45.0, "eps_deg": 5.0, "v_close_mps": 4000.0}},
             {"id": "D", "class": "DEBRIS", "state": {"type": "relative", "range_km": 300.0, "phi_deg": 200.0,
@@ -1387,7 +1387,7 @@ def test_sim_view_offscreen(tmp_path):
     v.set_time(0.0)
     assert {"body_earth", "body_earth_atm", "body_moon", "body_sun"} <= set(names)
     # a celestial body selected: its orbit and those of the bodies orbiting it (user, 29 October 2026)
-    from gui.sim_view import BODY_SEL
+    from suite.sim_view import BODY_SEL
     def orbits():                                       # the orbits drawn: one actor each (its part near t)
         return sorted(n[len(DYN) + 6:-5] for n, e in v._dyn.items()
                       if n.startswith(DYN + "orbit_") and n.endswith("_near") and e[2].GetVisibility())
@@ -1401,7 +1401,7 @@ def test_sim_view_offscreen(tmp_path):
     assert np.linalg.norm(near - v._bodies_at()["earth"], axis=1).min() < 1.0     # (km: its part near t)
     v.select(None)                                      # nothing selected: the central body's orbit alone
     assert orbits() == ["earth"]
-    from gui.sim_view import BODY_PARENT
+    from suite.sim_view import BODY_PARENT
     v.cb_all_orbits.setChecked(True)                    # "all orbits": every body's, whatever the selection
     assert len(orbits()) == len(BODY_PARENT)
     v.cb_all_orbits.setChecked(False)
@@ -1521,7 +1521,7 @@ def test_sim_view_offscreen(tmp_path):
     v.set_centre("K")                   # ship view centred on an object
     assert np.allclose(v.plotter.camera.GetFocalPoint(), v._screen_pts["K"], atol=1e-9)
     v.set_centre(CENTRAL)
-    from gui import sim_view as sv_
+    from suite import sim_view as sv_
     # 1:1 scale (the only one, user 29 October 2026): an object at its true range (km) from the ship
     v.set_time(10.0)
     r, _ = geo.states_at(tr, 10.0)
@@ -1719,7 +1719,7 @@ def test_major_moons():
         el = eph._MOONS[n]
         r = np.linalg.norm(eph.satellite_planetocentric_km(n, T))
         assert el["a_km"] * (1 - el["e"]) * 0.999 < r < el["a_km"] * (1 + el["e"]) * 1.001
-    from gui import sim_view as sv
+    from suite import sim_view as sv
     mesh = sv._phobos_mesh()
     if mesh is not None:
         ext = np.ptp(mesh.points, axis=0)
@@ -1757,7 +1757,7 @@ def test_any_central_body():
 def test_identity_colours_match_the_symbology():
     """The objects' colours by classification are the identity frames' colours of the symbology."""
     import importlib.util
-    from gui.sim_view import IDENTITY_COLORS
+    from suite.sim_view import IDENTITY_COLORS
     spec = importlib.util.spec_from_file_location("gen_symbols", os.path.join(ROOT, "tools", "gen_symbols.py"))
     sym = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(sym)
@@ -1767,7 +1767,7 @@ def test_identity_colours_match_the_symbology():
 
 def test_ship_name():
     """The ship is named (default OWNSHIP), renamable without propagating; no object may take its name."""
-    from gui.sim_view import _renaming
+    from suite.sim_view import _renaming
     sc = scn.normalise(_base())
     assert sc["ship"]["name"] == scn.ship_name(sc) == "OWNSHIP"
     new = copy.deepcopy(sc)
@@ -1782,7 +1782,7 @@ def test_ship_name():
 def test_no_propagation_for_non_physical_changes():
     """A renaming, a classification (identity) or the scenario's name: no propagation; a characterisation (class),
     a value of the dynamics: propagation."""
-    from gui.sim_view import _renaming
+    from suite.sim_view import _renaming
     old = scn.normalise(_base())
     new = copy.deepcopy(old)
     new["objects"][0]["identity"] = "hostile"
@@ -1851,8 +1851,8 @@ def test_load_propagates_and_problems_block_play():
     November 2026), not with problems; while the validation fails Play is greyed and Space does nothing; a closing
     window stops the preview to come (user, 30 October 2026)."""
     app = _qt()
-    from gui.scenario_tab import ScenarioTab
-    from gui.scenario_tab import new_scenario as scn_tab_new
+    from suite.scenario_tab import ScenarioTab
+    from suite.scenario_tab import new_scenario as scn_tab_new
     tab = ScenarioTab()
     v = tab.preview
     tab._set_scenario(scn_tab_new(), None)
@@ -1876,7 +1876,7 @@ def test_read_only_view_has_no_own_clock():
     instant is the preparation's playback."""
     app = _qt()                                         # (kept: a QApplication dropped at once kills the process)
     from PyQt5.QtWidgets import QShortcut
-    from gui import sim_view as sv
+    from suite import sim_view as sv
     v = sv.SimView(read_only=True)
     v.sc = {}                                           # (a run shown: the guard, not the missing scenario, refuses)
     v.toggle_play()
@@ -1891,7 +1891,7 @@ def test_window_closes_during_the_playback():
     2026)."""
     app = _qt()
     from gui.scenario_window import ScenarioWindow
-    from gui.scenario_tab import new_scenario as scn_tab_new
+    from suite.scenario_tab import new_scenario as scn_tab_new
     w = ScenarioWindow()
     v = w.scenario.preview
     w.scenario._set_scenario(scn_tab_new(), None)
@@ -1909,7 +1909,7 @@ def test_window_closes_during_the_playback():
 def test_labels_in_double_precision():
     """The labels' points in double precision: in single, 31 m steps at the Moon's range shook them when zoomed in."""
     app = _qt()
-    from gui import sim_view as sv
+    from suite import sim_view as sv
     from vtkmodules.vtkCommonCore import VTK_DOUBLE
     v = sv.SimView()
     lab = sv._Labels(v.plotter, "#ffffff", 15)
@@ -1955,7 +1955,7 @@ def test_shared_selection():
     app = _qt()
     from core.infra import mission as md
     from gui import main_window as mw
-    from gui.scene_view import sector_actor_names
+    from suite.scene_view import sector_actor_names
     here = os.path.dirname(__file__)
     m = md.load_mission(os.path.join(here, "missions", "mission_synthetic_mix.json"))
     win = mw.MainWindow(m)
@@ -1990,9 +1990,9 @@ def test_scenario_tab_layout():
     the 3D view; the view's controls in the playback bar, the events as marks on its slider; its files, main action and status handed to the window (menu, header,
     status bar)."""
     app = _qt()
-    from gui.scenario_tab import ScenarioTab
-    from gui.scenario_tab import new_scenario as scn_tab_new
-    from gui.sim_view import OWNSHIP
+    from suite.scenario_tab import ScenarioTab
+    from suite.scenario_tab import new_scenario as scn_tab_new
+    from suite.sim_view import OWNSHIP
     tab = ScenarioTab()
     assert not tab.loaded and tab.left_col.isHidden() and tab.preview.view_panel.isHidden()   # P1: the view alone
     tab._set_scenario(scn_tab_new(), None)                                    # (New: after its properties dialog)

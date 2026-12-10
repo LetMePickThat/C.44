@@ -69,12 +69,12 @@ from core.rf import frames
 from core.rf import geometry as cgeo
 from core.plan import optimizer as opt
 from core.infra.params import P
-from gui import scene_view as sv
-from gui import controls as uc
-from gui import radar_layer as rl
-from gui.player_perf import Timed
-from gui import sky as gsky
-from gui import view3d as v3
+from suite import scene_view as sv
+from suite import controls as uc
+from suite import radar_layer as rl
+from suite.player_perf import Timed
+from suite import sky as gsky
+from suite import view3d as v3
 from sim import attitude as att
 from sim import encounter as enc
 from sim import engine
@@ -104,7 +104,7 @@ PROP_TIP_NEEDED = "The scenario changed and is too large for the automatic propa
 MAX_VIEW_MARGIN = float(P.get("tool.display.sim_max_view_margin"))   # farthest zoom out: the solar system (user)
 FARTHEST_APHELION_KM = max(el[0] * (1.0 + el[1]) for el, _r in eph.PLANET_ELEMENTS.values()) * eph.AU_KM
 MIN_CAMERA_KM = 1e-3 * float(P.get("tool.display.sim_min_camera_m"))   # nearest zoom in, to any focal point (user)
-TURN_DEG_PX = v3.TURN_DEG_PX                      # mouse rotation (shared: gui/view3d.py)
+TURN_DEG_PX = v3.TURN_DEG_PX                      # mouse rotation (shared: suite/view3d.py)
 SPEEDS = (1, 10, 100, 1000, 10000, 100000)     # x10 000 and x100 000: the Moon on its orbit (user)
 RADAR_SPEEDS = tuple(int(x) if float(x).is_integer() else float(x)
                      for x in P.get("tool.loop.play_speeds"))   # RMPv2 R5-min M13: with the radar layer on
@@ -132,13 +132,13 @@ COAST_STEPS = (20, 200)                           # ... its step count kept betw
 # the objects and their geometry (points, trajectories, trails, range projection) in the colour of their
 # classification (user, 29 October 2026), the identity frames' colours of the symbology (tools/gen_symbols.py), both
 # read from tool.display.identity_colors
-IDENTITY_COLORS = v3.IDENTITY_COLORS                # (shared: gui/view3d.py)
+IDENTITY_COLORS = v3.IDENTITY_COLORS                # (shared: suite/view3d.py)
 if set(IDENTITY_COLORS) != set(scn.IDENTITIES):
     raise ValueError(f"tool.display.identity_colors: one colour per identity expected, {', '.join(scn.IDENTITIES)}")
 OWNSHIP_IDENTITY = "friendly"                     # OWNSHIP is friendly (user): always drawn in that colour
 SHIP_COLOR = IDENTITY_COLORS[OWNSHIP_IDENTITY]    # its point, trajectory and trail
 KM_PER_MODEL_UNIT = 1e-3 / cgeo._M                # 1:1: the model's scene units to km (its true size)
-# the view's options panel, background and text colours: shared with the mission preparation (gui/view3d.py)
+# the view's options panel, background and text colours: shared with the mission preparation (suite/view3d.py)
 OPTION_COLUMNS, PAIR_NAME, PAIR_PAD, OPTION_MARGIN = v3.OPTION_COLUMNS, v3.PAIR_NAME, v3.PAIR_PAD, v3.OPTION_MARGIN
 BG_COLOR, TEXT_COLOR = v3.BG_COLOR, v3.TEXT_COLOR
 # the widest Info lines of an object or the ship (side_width: the column fits them and the bodies' facts)
@@ -1045,7 +1045,7 @@ def _view_button_style(color: str) -> str:
             f"QToolButton:checked {{ background: {color}; color: white; }}")
 
 
-_row, _pair, _title = v3.row, v3.pair, v3.title   # the options panel (shared: gui/view3d.py)
+_row, _pair, _title = v3.row, v3.pair, v3.title   # the options panel (shared: suite/view3d.py)
 
 
 def _add_atmosphere(p, name: str):
@@ -1141,7 +1141,7 @@ def _place_halo(p, act, centre, radius_km: float) -> None:
     act.SetScale(float(radius_km))
 
 
-_Labels = v3.Labels                               # labels at 3D points (shared: gui/view3d.py)
+_Labels = v3.Labels                               # labels at 3D points (shared: suite/view3d.py)
 
 
 BODY_SEL = "<body>"                               # a celestial body's selection key: BODY_SEL + its name
@@ -1198,7 +1198,7 @@ def _vec_lines(label: str, vec, unit: str, dec: int) -> List[str]:
     return [_kv(f"{label} {a}", f"{float(x):.{dec}f} {unit}".rstrip()) for a, x in zip("xyz", vec)]
 
 
-symbol_path, _symbol_texture = v3.symbol_path, v3.symbol_texture   # (shared: gui/view3d.py)
+symbol_path, _symbol_texture = v3.symbol_path, v3.symbol_texture   # (shared: suite/view3d.py)
 
 
 def _path_stride(truth, n_records: float) -> int:
@@ -1420,7 +1420,7 @@ class SimView(QWidget):
         proj_pair = _pair(self.cb_proj, self.lb_proj_partial, self.tg_proj_full)
         self._ship_only = (_row(self.cb_vectors), _row(self.cb_zones), _row(self.cb_bodies),
                            _row(self.cb_los)) + proj_pair
-        # UI size (user, 29 October 2026): the icons and texts of the 3D view, - / + (shared: gui/view3d.py)
+        # UI size (user, 29 October 2026): the icons and texts of the 3D view, - / + (shared: suite/view3d.py)
         self.ui_scale = UI_SCALE_START
         self.ui_size = v3.UiSize(self)
         self.ui_size.changed.connect(self._ui_scale_changed)
@@ -1447,7 +1447,7 @@ class SimView(QWidget):
         self._box_slots: Dict[tuple, int] = {}          # each data box's place (_place_boxes)
         self.plotter.iren.interactor.AddObserver("LeftButtonPressEvent", self._on_click, 1.0)
         # the manoeuvre node (user, 29 October 2026): its own presses before the click above
-        from gui.maneuver_node import NodeTool
+        from suite.maneuver_node import NodeTool
         self.node = NodeTool(self)
         self.node.enabled = not self.read_only
         self.node.install(self.plotter.iren.interactor)
@@ -1460,7 +1460,7 @@ class SimView(QWidget):
         self._fps_times: List[float] = []
         self._add_fps()
         self.plotter.renderer.AddObserver("StartEvent", lambda *_a: self._fps_tick())
-        # R5m-e: the render of the window timed for the player's perf log (gui/player_perf.py)
+        # R5m-e: the render of the window timed for the player's perf log (suite/player_perf.py)
         self._render_t: Optional[tuple] = None
         self._tick_end: Optional[float] = None
         self._vol_heavy = 0.0                            # R5m-e: the last full rebuild of the volumes while playing
@@ -1871,7 +1871,7 @@ class SimView(QWidget):
             proc.waitForFinished(2000)
 
     def open_journal(self) -> None:
-        from gui.scenario_tab import SCENARIO_DIR            # the journals are written next to their scenarios
+        from suite.scenario_tab import SCENARIO_DIR            # the journals are written next to their scenarios
         start = os.path.dirname(self.get_path()) if self.get_path() else SCENARIO_DIR
         path, _ = QFileDialog.getOpenFileName(self, "Open a run", start, "Simulator journal (*.npz)")
         if not path:
@@ -3088,7 +3088,7 @@ class SimView(QWidget):
     def edit_manoeuvre(self, row_id: Optional[str], owner: Optional[dict] = None, m: Optional[dict] = None,
                        on_edit: Optional[Callable[[bool], None]] = None,
                        on_release: Optional[Callable[[], None]] = None) -> None:
-        """The manoeuvre chosen in the editor (gui/maneuver_node.py): its node on the path of the body row_id;
+        """The manoeuvre chosen in the editor (suite/maneuver_node.py): its node on the path of the body row_id;
         on_release() when a click in the view lets it go; None: no node."""
         self.node.set_target(row_id, owner, m, on_edit, on_release)
         if self.truth is not None:
@@ -3314,7 +3314,7 @@ class SimView(QWidget):
             pts.append(rot @ c + origin)
         ll = vol.get("line_labels")
         if ll is not None:
-            from gui.scene_view import LABEL_ASKED, LABEL_NOK, LABEL_OK
+            from suite.scene_view import LABEL_ASKED, LABEL_NOK, LABEL_OK
             shown = bool(pts) and (self.cb_object_labels.isChecked() or getattr(self, "sector_labels_always", False))
             ach = getattr(self, "_achieved", {}) or {}
             ids = vol.get("ids") or [str(i) for i in range(len(vol["texts"]))]
@@ -4206,7 +4206,7 @@ class SimView(QWidget):
         dist = np.linalg.norm(rel, axis=1)
         pull = np.minimum(getattr(self, "_model_r_km", 0.0), 0.9 * dist)
         q = q - (pull / np.maximum(dist, 1e-300))[:, None] * rel
-        return v3.billboard(self.plotter, q, px)        # (shared: gui/view3d.py)
+        return v3.billboard(self.plotter, q, px)        # (shared: suite/view3d.py)
 
     def _place_symbols(self) -> None:
         """After a camera change: every shown symbol (and the selection's square) resized and turned toward the
