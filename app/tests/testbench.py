@@ -384,7 +384,7 @@ def format_differences(diffs: List[Tuple[str, Any, Any]], limit: int = 40) -> st
 # user 8 December 2026): never refrozen, unlike the snapshots;
 # a later version of the model is compared with them and the gap is reported, not failed (tests/test_reference.py).
 REFERENCE_DIR = os.path.join(TESTS_DIR, "reference")
-REFERENCE_VERSION = "V6.55.0"
+REFERENCE_VERSION = "V6.55.1"
 
 
 def reference_path(case: str, version: str = REFERENCE_VERSION) -> str:

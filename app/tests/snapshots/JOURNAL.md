@@ -4,6 +4,19 @@ One entry per intended refreeze of the test snapshots (`python tests/update_snap
 model, and the waveform / mode changes it caused in the test missions. Test missions and test values only: these are
 not radar requirements or achieved performance.
 
+## 2026-12-10 -- V6.55.1, SINC-d P1 / P2 (the D8 band)
+
+- P1: the D8 band opens only for a volume short of range by structure (least short share above short_struct_min
+  0.05; below, lattice aliasing on a body edge). P2: the band is local to each frequency (a plan within
+  short_rank_band of its frequency's least share, that frequency within short_rank_band of the overall least), so
+  that the instant profile at the exact's frequency keeps the exact's spacing. User 10 December 2026.
+- 3459 output values changed (impact report of the N3): mission_veille500 back to its V6.54.0 plan (VEILLE_KV short
+  1.8 -> 1.3 %, energy +7.4 % per face, COHE x16 -> x12); mission_environment F1 energy -15.7 % (E_EARTH short
+  15.7 -> 18.5 %, range at worst scan 18768 -> 18131 km, waveform set changed); mission_sky_demo +0.03 % at most;
+  the 7 other cases unchanged.
+- N3 of 10 December 2026 night (53.9 min, other machine): 447 passed, 1 skipped, 3 snapshot cases differing as
+  intended; the 10 snapshots refrozen from the N3's cases; reference cases V6.55.1 archived.
+
 ## 2026-12-10 -- V6.55.0, SINC-d corrections (D1-D8)
 
 - D7: a relieved volume prices only the false alarms of its own looks (tracking.fa_scale; RELIEVED: none).

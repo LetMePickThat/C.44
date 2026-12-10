@@ -2,9 +2,9 @@
 
 This document is **generated** by `tools/gen_reference_cases.py`; do not edit it by hand. It holds the reference cases of step 5.6: the verification matrix of the model (part A) and the reference missions of the frozen model (part B). The values of part B come from the test missions: **they are test values, not the performance of the radar**.
 
-- Model version: **V6.54.0**; stamp of the values `3069e9d33f68359b`; archived on 2026-12-09 at commit `5d02031`
+- Model version: **V6.55.0**; stamp of the values `704f64a452f0422c`; archived on 2026-12-10 at commit `7cbaff9`
 - Generated on 2026-12-10
-- Tests: 412; cited by the design reference: 272; not cited: 140
+- Tests: 413; cited by the design reference: 272; not cited: 141
 
 ## A. Verification matrix
 
@@ -426,6 +426,7 @@ The scenario simulator (`test_sim.py`): it builds the flight and the truth, outs
 | `test_fast_engine_equals_the_python_engine` | test_loop.py | RMPv2 R1 g (N2, N3): without false alarms the fast engine gives exactly the Python engine's looks, echoes and detections; with them, it is the same in the played mode (0.05 s steps) and headless (1 s steps); the oracle's pre-filter on ... |
 | `test_fast_engine_draws_statistically_equal` | test_loop.py | RMPv2 R1 g (N2): with false alarms the fast engine draws other values than the Python engine (its own generators), with the same laws: over 6 seeds, the false alarms and the echo detections of the two engines agree within 3 sigma ... |
 | `test_oracle_look_many_equals_one_at_a_time` | test_loop.py | RMPv2 R1 g: the oracle's batch (vectorised pre-filter, then the exact look) gives exactly the echoes, the RCS draws and the scoring rows of the looks answered one at a time, on looks at the bodies, near them and far off. |
+| `test_player_clock_to_engine_adapter` | test_loop.py | RMPv2 R5-min R5m-b1 (M10): the clock -> engine adapter. |
 | `test_lattice_points_brought_back_to_the_scan_limit` | test_physics.py | B1-f (V6.53.5): on cells inside a 75-deg scan limit, the lattice keeps the points of occupancy squares straddling the limit; with r_max = sin(limit) none lies beyond it, the count is unchanged, the inner points do not move and the outer ... |
 | `test_no_scan_bin_beyond_the_scan_limit` | test_physics.py | V6.53.6 (KKV test S01, 8 December 2026): a sector reaching past the scan limit puts its lattice pointings, those brought back onto the limit included, in 1-deg bins inside the cone only; the 5-deg groups of the confirmation ... |
 | `test_plan_positions_are_the_scan_lattice_pointings` | test_physics.py | B1 (V6.53.4): positions_table counts, per face and 1-deg scan bin, the pointings of the scan order's lattice (mean over the frame shifts) on a small sector across two faces; a second call is served by the cache with the same table; the ... |
@@ -551,7 +552,7 @@ The scenario simulator (`test_sim.py`): it builds the flight and the truth, outs
 
 ## B. Reference missions
 
-The outputs of every case of the test bench, archived once in `tests/reference/V6.54.0/` and never refrozen (unlike the snapshots of `tests/snapshots/`). `tests/test_reference.py` compares the current outputs with them at a relative tolerance of 1e-09 and reports a gap without failing (`tests/.reference_diff_last.md`): a later version of the model may differ, the gap stays traced. **Test values, not radar performance.**
+The outputs of every case of the test bench, archived once in `tests/reference/V6.55.0/` and never refrozen (unlike the snapshots of `tests/snapshots/`). `tests/test_reference.py` compares the current outputs with them at a relative tolerance of 1e-09 and reports a gap without failing (`tests/.reference_diff_last.md`): a later version of the model may differ, the gap stays traced. **Test values, not radar performance.**
 
 ### model
 
@@ -609,7 +610,7 @@ The illustrative mission, ship frame, no sky, no tracking: S01 box (1000 m2, 500
 | F1 load (energy) | 0.04273 |
 | F2 energy | 0.0464 |
 | F2 S time | 0.001633 |
-| F2 Ku time | 0.0001898 |
+| F2 Ku time | 0.0001895 |
 | F2 load (energy) | 0.0464 |
 | F3 energy | 0.04064 |
 | F3 S time | 0.0008333 |
@@ -673,14 +674,14 @@ Sectors S01 and S02 of the illustrative mission read from a CSV file (box and ca
 Forward 30 deg cone split per face (ST class, 1000 m2, 8000 km, revisit 120 s) and a KV search up to 75 deg of elevation (0.135 m2, 25 km/s, 500 km, revisit 20 s): a mission bound by the energy of the faces, verdict NOK on one P4 constraint.
 
 - Verdict: **NOK** (OK 110, ALERT 0, DEGRADED 0, NOK 1 constraints); NOK priorities: P4_1
-- Limiting resource: energy of F1, load 0.430 (ceiling 0.8)
-- With the margin reuse: energy of F1, load 0.800
+- Limiting resource: energy of F1, load 0.400 (ceiling 0.8)
+- With the margin reuse: energy of F2, load 0.800
 
 | Key figure | Value |
 |---|---|
 | CONE_D1 status | OK |
 | CONE_D1 RR est. (s) | 120 |
-| CONE_D1 range at worst scan (km) | 8464 |
+| CONE_D1 range at worst scan (km) | 8493 |
 | CONE_D1 positions short of range (%) | 0 |
 | CONE_D1 unscanned (%) | 0 |
 | CONE_D1 sky budget T_sys S (K) | 152.8 |
@@ -688,7 +689,7 @@ Forward 30 deg cone split per face (ST class, 1000 m2, 8000 km, revisit 120 s) a
 | CONE_D1 flags | 0 |
 | CONE_D2 status | OK |
 | CONE_D2 RR est. (s) | 120 |
-| CONE_D2 range at worst scan (km) | 8464 |
+| CONE_D2 range at worst scan (km) | 8493 |
 | CONE_D2 positions short of range (%) | 0 |
 | CONE_D2 unscanned (%) | 0 |
 | CONE_D2 sky budget T_sys S (K) | 152.8 |
@@ -696,7 +697,7 @@ Forward 30 deg cone split per face (ST class, 1000 m2, 8000 km, revisit 120 s) a
 | CONE_D2 flags | 0 |
 | CONE_D3 status | OK |
 | CONE_D3 RR est. (s) | 120 |
-| CONE_D3 range at worst scan (km) | 8464 |
+| CONE_D3 range at worst scan (km) | 8493 |
 | CONE_D3 positions short of range (%) | 0 |
 | CONE_D3 unscanned (%) | 0 |
 | CONE_D3 sky budget T_sys S (K) | 152.8 |
@@ -704,7 +705,7 @@ Forward 30 deg cone split per face (ST class, 1000 m2, 8000 km, revisit 120 s) a
 | CONE_D3 flags | 0 |
 | CONE_D4 status | OK |
 | CONE_D4 RR est. (s) | 120 |
-| CONE_D4 range at worst scan (km) | 8464 |
+| CONE_D4 range at worst scan (km) | 8493 |
 | CONE_D4 positions short of range (%) | 0 |
 | CONE_D4 unscanned (%) | 0 |
 | CONE_D4 sky budget T_sys S (K) | 152.8 |
@@ -712,28 +713,28 @@ Forward 30 deg cone split per face (ST class, 1000 m2, 8000 km, revisit 120 s) a
 | CONE_D4 flags | 0 |
 | VEILLE_KV status | OK |
 | VEILLE_KV RR est. (s) | 20 |
-| VEILLE_KV range at worst scan (km) | 446 |
-| VEILLE_KV positions short of range (%) | 1.3 |
+| VEILLE_KV range at worst scan (km) | 439 |
+| VEILLE_KV positions short of range (%) | 1.8 |
 | VEILLE_KV unscanned (%) | 14.4 |
 | VEILLE_KV sky budget T_sys S (K) | 152.3 |
 | VEILLE_KV blinded S (%) | 0 |
 | VEILLE_KV flags | 2 |
-| F1 energy | 0.4301 |
-| F1 S time | 0.06053 |
+| F1 energy | 0.4004 |
+| F1 S time | 0.05593 |
 | F1 Ku time | 0.0002187 |
-| F1 load (energy) | 0.4301 |
-| F2 energy | 0.4301 |
-| F2 S time | 0.06053 |
+| F1 load (energy) | 0.4004 |
+| F2 energy | 0.4004 |
+| F2 S time | 0.05593 |
 | F2 Ku time | 0.0002187 |
-| F2 load (energy) | 0.4301 |
-| F3 energy | 0.4301 |
-| F3 S time | 0.06053 |
+| F2 load (energy) | 0.4004 |
+| F3 energy | 0.4004 |
+| F3 S time | 0.05593 |
 | F3 Ku time | 0.0002187 |
-| F3 load (energy) | 0.4301 |
-| F4 energy | 0.4301 |
-| F4 S time | 0.06053 |
+| F3 load (energy) | 0.4004 |
+| F4 energy | 0.4004 |
+| F4 S time | 0.05593 |
 | F4 Ku time | 0.0002187 |
-| F4 load (energy) | 0.4301 |
+| F4 load (energy) | 0.4004 |
 | CONE_D1 confirmation mode | KU1+7 |
 | CONE_D2 confirmation mode | KU1+7 |
 | CONE_D3 confirmation mode | KU1+7 |
@@ -823,18 +824,18 @@ Ten sectors in pairs (A / B: trimmed, edge, short and long revisit, fine grid, s
 | A5_SHORT blinded S (%) | 0 |
 | A5_SHORT flags | 0 |
 | B5_LONG status | RELIEVED |
-| F1 energy | 0.04964 |
+| F1 energy | 0.04929 |
 | F1 S time | 0.002079 |
-| F1 Ku time | 0.0002526 |
-| F1 load (energy) | 0.04964 |
+| F1 Ku time | 0.0002172 |
+| F1 load (energy) | 0.04929 |
 | F2 energy | 0.03538 |
 | F2 S time | 3.333e-05 |
 | F2 Ku time | 0.0001667 |
 | F2 load (energy) | 0.03538 |
-| F3 energy | 0.03544 |
-| F3 S time | 3.767e-05 |
+| F3 energy | 0.03543 |
+| F3 S time | 3.643e-05 |
 | F3 Ku time | 0.0001667 |
-| F3 load (energy) | 0.03544 |
+| F3 load (energy) | 0.03543 |
 | F4 energy | 0.03885 |
 | F4 S time | 0.0005811 |
 | F4 Ku time | 0.0001668 |
@@ -946,14 +947,14 @@ A sky in the ship frame: the Sun inside sector SUN, the Earth limb in sector EAR
 | F2 S time | 0.001533 |
 | F2 Ku time | 0.0008788 |
 | F2 load (energy) | 0.05116 |
-| F3 energy | 0.1591 |
+| F3 energy | 0.159 |
 | F3 S time | 0.01903 |
 | F3 Ku time | 0.0001667 |
-| F3 load (energy) | 0.1591 |
-| F4 energy | 0.07993 |
+| F3 load (energy) | 0.159 |
+| F4 energy | 0.07991 |
 | F4 S time | 0.006833 |
 | F4 Ku time | 0.0001667 |
-| F4 load (energy) | 0.07993 |
+| F4 load (energy) | 0.07991 |
 | SUN confirmation mode | KU1+7 |
 | EARTH confirmation mode | - |
 | MOON confirmation mode | KU1+7 |
@@ -1035,22 +1036,22 @@ One sector per class of the target library (KKV, KKV retro, SHIP, DEBRIS, DECOY)
 An Earth cap at 21000 km (ship class, surface shadow and clutter, ionosphere: 50 TECU, 20000 nT), a KKV with a self-protection jammer at 500 km, a 10 m2 volume under stand-off jamming at 3000 km: environment terms, jammers and burn-through.
 
 - Verdict: **NOK** (OK 92, ALERT 0, DEGRADED 0, NOK 3 constraints); NOK priorities: P2, P4_1
-- Limiting resource: energy of F2, load 0.350 (ceiling 0.8)
+- Limiting resource: energy of F2, load 0.346 (ceiling 0.8)
 - With the margin reuse: energy of F2, load 0.800
 
 | Key figure | Value |
 |---|---|
 | E_EARTH status | OK |
 | E_EARTH RR est. (s) | 120 |
-| E_EARTH range at worst scan (km) | 20320 |
-| E_EARTH positions short of range (%) | 12.4 |
+| E_EARTH range at worst scan (km) | 18768 |
+| E_EARTH positions short of range (%) | 15.7 |
 | E_EARTH unscanned (%) | 5.7 |
-| E_EARTH sky budget T_sys S (K) | 439.6 |
-| E_EARTH blinded S (%) | 9.186 |
+| E_EARTH sky budget T_sys S (K) | 440.6 |
+| E_EARTH blinded S (%) | 10.5 |
 | E_EARTH flags | 6 |
 | E_KKV_SPJ status | OK |
 | E_KKV_SPJ RR est. (s) | 20 |
-| E_KKV_SPJ range at worst scan (km) | 506 |
+| E_KKV_SPJ range at worst scan (km) | 507 |
 | E_KKV_SPJ positions short of range (%) | 0 |
 | E_KKV_SPJ unscanned (%) | 0 |
 | E_KKV_SPJ sky budget T_sys S (K) | 152 |
@@ -1058,28 +1059,28 @@ An Earth cap at 21000 km (ship class, surface shadow and clutter, ionosphere: 50
 | E_KKV_SPJ flags | 2 |
 | E_JAMMED status | OK |
 | E_JAMMED RR est. (s) | 60 |
-| E_JAMMED range at worst scan (km) | 3000 |
+| E_JAMMED range at worst scan (km) | 3002 |
 | E_JAMMED positions short of range (%) | 0 |
 | E_JAMMED unscanned (%) | 0 |
 | E_JAMMED sky budget T_sys S (K) | 154.7 |
 | E_JAMMED blinded S (%) | 0.371 |
 | E_JAMMED flags | 2 |
-| F1 energy | 0.3333 |
-| F1 S time | 0.04573 |
+| F1 energy | 0.2522 |
+| F1 S time | 0.03333 |
 | F1 Ku time | 0.0001684 |
-| F1 load (energy) | 0.3333 |
-| F2 energy | 0.3504 |
-| F2 S time | 0.04843 |
+| F1 load (energy) | 0.2522 |
+| F2 energy | 0.3458 |
+| F2 S time | 0.04773 |
 | F2 Ku time | 0.0001667 |
-| F2 load (energy) | 0.3504 |
-| F3 energy | 0.0845 |
+| F2 load (energy) | 0.3458 |
+| F3 energy | 0.08438 |
 | F3 S time | 0.007533 |
 | F3 Ku time | 0.0001841 |
-| F3 load (energy) | 0.0845 |
-| F4 energy | 0.105 |
-| F4 S time | 0.01073 |
+| F3 load (energy) | 0.08438 |
+| F4 energy | 0.1049 |
+| F4 S time | 0.01063 |
 | F4 Ku time | 0.0001915 |
-| F4 load (energy) | 0.105 |
+| F4 load (energy) | 0.1049 |
 | E_EARTH confirmation mode | - |
 | E_KKV_SPJ confirmation mode | - |
 | E_JAMMED confirmation mode | KU1+7 |
@@ -1134,10 +1135,10 @@ Low Earth orbit at 400 km, 51.6 deg, ship pointed to the nadir; one sector per f
 | AXIS sky budget T_sys S (K) | 146.2 |
 | AXIS blinded S (%) | 0 |
 | AXIS flags | 0 |
-| F1 energy | 0.05793 |
+| F1 energy | 0.05727 |
 | F1 S time | 0.002433 |
-| F1 Ku time | 0.001024 |
-| F1 load (energy) | 0.05793 |
+| F1 Ku time | 0.0009397 |
+| F1 load (energy) | 0.05727 |
 | F2 energy | 0.06143 |
 | F2 S time | 0.003233 |
 | F2 Ku time | 0.0008445 |
