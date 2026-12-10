@@ -184,3 +184,29 @@ energy -13.4 .. +13.7 %, S -16.8 .. +25.0 % (2 out; within 15 % against V6.54.0)
 veille500 within 7 %; synthetic_mix, frames, redundancy_demo, example within tolerance (floor counted); target_library
 judged by its verdict (OK). Open: why sky_demo raw moved with D8 (the estimate and the exact may pick different
 spacings on a small eclipse difference).
+
+### 8.5 Analysis of the two S2 gaps after V6.55.0 (10 December 2026 night)
+
+Both gaps come from ONE volume each, and from the D8 band, not from the eclipse (rho 0.0477 / 0.05 and 0.019 / 0.02
+give the same spacing tables).
+
+- **mission_environment F1 (-14 %), E_EARTH (exact / estimate 1.29)**: short shares 13.9-20.5 % at every spacing
+  (the ground: structural). The exact ranks its band against the least short share over ALL frequencies it evaluated;
+  the instant profile sees one frequency only, so its band is wider. At the exact's own frequency (2.67 GHz) the
+  profile keeps 1.9 HPBW (18.5 %, 39 MJ), the exact 1.7 HPBW (15.7 %, 48 MJ). Even with the exact's frequency
+  (recalibrated variant) the profile would differ; at the table frequency 2.8 GHz the profile keeps 2.0 HPBW (41 MJ).
+- **mission_sky_demo F3 -13 % / F4 +14 %, EARTH**: short shares jump with spacing and frequency (0.5 .. 14.9 %, the
+  lattice against the Earth's edge: aliasing, not structure). At the exact's 2.695 GHz the least share is 0.5 %
+  (<= short_tol, no band): 1.4 HPBW as before D8. At the table's 2.8 GHz the least share is 1.1 % (> short_tol): the
+  band opens (up to 6.1 %) and the cheapest, 1.7 HPBW, wins, another split between F3 and F4.
+
+Proposed (model change, N3 and refreeze; the user decides):
+- P1: open the D8 band only for a volume short by structure: least short share above a threshold (e.g. 5 %, new
+  parameter short_struct_min), not just above short_tol (1 %). Fixes sky_demo (back to its pre-D8 plan); no effect
+  on E_EARTH.
+- P2: make the band local to each frequency: a plan is acceptable when within short_rank_band of the least share of
+  ITS frequency, and its frequency's least share within short_rank_band of the overall least; the cost then chooses
+  among the acceptable plans. The instant profile at the exact's frequency then keeps the exact's spacing (the
+  recalibrated estimate exact on E_EARTH); the raw estimate keeps the gap of the table frequency (2.8 against 2.67 GHz:
+  0.340 against 0.325 MJ/s on that volume, about 4 %).
+- Not proposed: the raw estimate running the exact's frequency search per volume (the cost of the exact).
