@@ -336,7 +336,8 @@ Variables settled before coding (user, 10 December 2026):
 | M11 | colour of a detection | the colour of the classification it is associated with, `pending` by default until the CMS or the operator applies one (`[tool.display.identity_colors]`, pending #FFFF00); in R5-min no association (no tracks): every detection pending |
 | M12 | size and fading | 6 px, opacity falling linearly over the 5 s of scenario time of M6 |
 | M13 | speeds with the radar layer | x1, x10, x30, x50, x100 |
-| M14 | plan cache | open: the user asked the impact of a missing cache and of a cache computed on another scenario than the one played (answer given 10 December 2026, decision pending) |
+| M14 | plan cache | missing or stale: rebuilt in the background at the radar layer's activation, with a progress bar (about the time of the exact calculation, 12 min on KKV test); the plan's signature covers today the whole scenario (threats included): narrowing it to what the plan reads (the mission's volumes, the ship's navigation and the sky at `t_nav`) is a separate step AFTER the MVP, once checked what the exact calculation reads of the scenario (decisions I1 / I7 touched) |
+| M15 | A2 fixed plan | **to revisit in V2** (user, 10 December 2026): the plan fixed at `t_nav` drifts from the situation when the sky or the ship's attitude change during the run (beyond the plan by instant of R2 / R4) |
 
 Sub-steps proposed: R5m-b1 clock -> engine adapter (`loop/player.py`, no GUI, headless test), R5m-b2 the editor's
 clock (radar layer switch, speeds, slow-down badge), R5m-c the view selector, R5m-d the detections and the per-face
