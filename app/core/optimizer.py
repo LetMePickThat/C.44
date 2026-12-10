@@ -1878,6 +1878,14 @@ def _best_plan(sec: dict, sph: Sphere, m: np.ndarray, p_avg_max_w: float, sky: O
             qc = quiet_centres(valid_centres(bw_min, excl), FREQ_QUIET_CENTRES or 3, rm.BAND_S)
             if qc:
                 evaluate_all([qc[min(rules.FREQ_CENTRE_RANK, len(qc) - 1)]], sp_d, "rule frequency")
+                b = best_of()
+                # a volume short of range by structure (a body, the ground: SINC-d P1, ranked across the frequencies
+                # by D8) or with a hot sky (a body blinding or a rise above tool.rules.hot_sky_rise_db): the
+                # frequency matters there, the exact's quiet centres evaluated (P5: sky_demo SUN x1.21)
+                sky_b = (b[4] or {}) if b is not None else {}
+                if b is not None and (float(b[3].short_frac) > SHORT_STRUCT_MIN or sky_b.get("blinded_by")
+                                      or float(sky_b.get("rise_db") or 0.0) > rules.HOT_SKY_RISE_DB):
+                    evaluate_all(qc, sp_d, "rule frequency (short by structure)")
         else:
             evaluate_all(coarse_centres(bw_min, excl), sp_d, "rule frequency")
         b = best_of()
