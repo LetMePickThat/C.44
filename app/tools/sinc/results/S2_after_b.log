@@ -1,0 +1,9 @@
+[step 1/8 |    0.0 min] mission_environment: live estimate B_raw
+[step 2/8 |    0.0 min] mission_environment: live estimate C_recalibrated
+[step 3/8 |    0.0 min] mission_sky_demo: live estimate B_raw
+[step 4/8 |    0.0 min] mission_sky_demo: live estimate C_recalibrated
+[step 5/8 |    0.1 min] mission_frames: live estimate B_raw
+[step 6/8 |    1.5 min] mission_frames: live estimate C_recalibrated
+[step 7/8 |    1.5 min] mission_redundancy_demo: live estimate B_raw
+[step 8/8 |    2.5 min] mission_redundancy_demo: live estimate C_recalibrated
+[step 9/8 |    2.5 min] done

@@ -1,0 +1,19 @@
+[step 1/18 |    1.0 min] mission_example: live estimate B_raw
+[step 2/18 |    2.3 min] mission_example: live estimate C_recalibrated
+[step 3/18 |    2.4 min] mission_example_csv: live estimate B_raw
+[step 4/18 |    2.6 min] mission_example_csv: live estimate C_recalibrated
+[step 5/18 |    3.0 min] mission_veille500: live estimate B_raw
+[step 6/18 |    3.9 min] mission_veille500: live estimate C_recalibrated
+[step 7/18 |    5.3 min] mission_redundancy_demo: live estimate B_raw
+[step 8/18 |    8.2 min] mission_redundancy_demo: live estimate C_recalibrated
+[step 9/18 |    9.4 min] mission_synthetic_mix: live estimate B_raw
+[step 10/18 |   10.6 min] mission_synthetic_mix: live estimate C_recalibrated
+[step 11/18 |   11.5 min] mission_sky_demo: live estimate B_raw
+[step 12/18 |   12.7 min] mission_sky_demo: live estimate C_recalibrated
+[step 13/18 |   15.5 min] mission_target_library: live estimate B_raw
+[step 14/18 |   18.9 min] mission_target_library: live estimate C_recalibrated
+[step 15/18 |   20.3 min] mission_environment: live estimate B_raw
+[step 16/18 |   21.0 min] mission_environment: live estimate C_recalibrated
+[step 17/18 |   22.2 min] mission_frames: live estimate B_raw
+[step 18/18 |   24.5 min] mission_frames: live estimate C_recalibrated
+[step 19/18 |   24.5 min] done

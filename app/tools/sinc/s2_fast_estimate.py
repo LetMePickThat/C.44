@@ -92,7 +92,7 @@ def one(name: str, steps: Steps) -> dict:
     e0, e1 = float(g.get("eps_min_deg", -90.0)), float(g.get("eps_max_deg", 90.0))
     grid = geo.SphereGrid(float(P.get("tool.display.grid_res_deg")))
     table = ce.cached_table()
-    meas_c = {sid: {"e": v["e"], "t": v["t"]} for sid, v in meas.items()}
+    meas_c = {sid: {"e": v["e"], "t": v["t"], "f": v.get("f")} for sid, v in meas.items()}   # (as the view: the exact's f)
     meas_c[ce.ALWAYS_ON_KEY] = [float(res["power_allocation"]["faces"][str(k)]["always_on_MW"]) * 1e6 for k in range(4)]
     meas_c[ce.ECLIPSE_KEY] = calibration.eclipse_rho(res)     # (SINC-d D1: the exact run's eclipse of the S slots)
     ex = faces_exact(res)

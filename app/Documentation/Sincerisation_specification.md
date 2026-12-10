@@ -117,4 +117,25 @@ and the refreeze only with the user's OK.
 | C6b | decision 23 revisited: a track served at the cheapest tenable level at or above its level (exact track_cost and fast cost) | coded: trackfile._cost_at_level, every tenable level at or above tried, the cheapest kept; S02 exact now monotonic (200 km 1.98e-6, was 9.17e-5) |
 | C12 | fast estimate: eclipse rho in the instant profiles (rho step 1 %, the last exact run's rho when known, else the estimate's own S slot share) | coded: cost_profile.eclipse_q ([tool.cost_profile] eclipse_rho_step 0.01, D), _eclipse_rho in the instant key, _live_allocation second pass at its own S slot share, calibration.measure / record / view_calibration with the exact's scheduler.slots.S (cost_estimate.ECLIPSE_KEY) |
 | C3 | live views: a DEGRADED / NOT_TENABLE fast estimate marked 'indicative: run the exact calculation'; S2 judges a saturated mission by its verdict; S2 absolute floor [tool.sinc] | coded: scene_view load status '... - indicative' and its tooltip; S2 compare() with face_abs_floor 0.01 (D) and judge_verdict for a saturated mission |
-| CV | MODEL_VERSION 6.55.0, change log, parameter file entries, journal, re-measure S2 / S3 / S5 with the d_findings tools, then propose the N3 | to do |
+| CV | MODEL_VERSION 6.55.0, change log, parameter file entries, journal, re-measure S2 / S3 / S5 with the d_findings tools, then propose the N3 | done except the N3, the refreeze and the KKV test exact redone (the user's OK) |
+
+### 8.1 Measured after the corrections (10 December 2026, against the V6.54.0 exact snapshots)
+
+| Model | Before | After |
+|---|---|---|
+| S3 fast track cost (324 tracks, S3_after) | 67 out of +/-20 %, 12 reachability disagreements, -100 .. +16 % | 0 out, 0 disagreement, -12 .. +16 %; sums per face +8 .. +14 % (prudent, above the 10 % sum tolerance) |
+| D6 S02 100-500 km (D6_after) | exact spikes (200 km 9.2e-5), fast -89 .. +847 % | exact monotonic, fast +1 .. +13 % |
+| S2 raw, veille500 | -29 .. -22 % | -4.3 .. +4.0 % |
+| S2 raw, sky_demo | -64 .. +16 % | -10.7 .. +14.7 % (energy -4.0 .. +2.7 %) |
+| S2 raw, synthetic_mix | -22 .. -0.1 % | -11.8 .. +5.7 % |
+| S2 recalibrated, environment | -3.5 .. +8.8 % | -2.2 .. +3.4 % |
+| S2 raw, environment | -19.8 .. +4.3 % | -32.7 .. +1.5 % (F1, E_EARTH: D8) |
+| S2 recalibrated, sky_demo / frames | -86 .. +51 % / -32 .. +45 % | -41 .. +15 % / -26 .. +42 % (S time; D8 suspected) |
+
+**New finding D8 (for the user)**: the exact optimiser ranks a volume's lattice spacings first on its share of
+positions short of range rounded to 1 % (short_tol), then on cost. A volume structurally short of range (E_EARTH of
+mission_environment: 12-18 % short, the ground) picks its spacing on the noise of that share: at 2.8 GHz with an eclipse
+of 0.05 it keeps 1.8 HPBW (45 MJ per revisit), at 2.84 GHz 1.4 HPBW (66 MJ). A tiny change (frequency, eclipse) moves
+the plan by 30 %, in the exact and in the fast estimate's instant profiles alike. Options: rank on a coarser band of
+the short share (e.g. 5 %), or on the cost among plans within the tolerance; a change of the arbiter (N3).
+The redone exact of KKV test (S5, D7 effect), the N3 and the refreeze wait for the user.
