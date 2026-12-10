@@ -9,6 +9,8 @@ metadata:
 
 At the start of the next session, remind the user (in French) of:
 
+**10 Dec 2026 night, END**: refrozen V6.55.0, test_snapshots + test_reference pass; S2_V6550: environment raw -14 % (1 out), sky_demo raw 2 out (S -17 .. +25 %), rest OK (spec 8.4). Next (ask): analyse sky_demo raw after D8, then R5-min.
+
 **10 Dec 2026 night, REFROZEN V6.55.0 (user OK)**: stale test fixed (7cbaff9: the test read the raw mission file, the instant profile itself was right), snapshots refrozen + reference V6.55.0 archived (08ccc4f); test_snapshots + test_reference check running; S2 against the V6.55.0 exact running (result name S2_V6550, tools/sinc/results) to check D8 on mission_environment; then regenerate the SINC report and the progress page.
 
 **10 Dec 2026 night, N3 V6.55.0 DONE (49.2 min, FAILURES)**: 446 passed, 1 skipped; 6 snapshot cases differ as expected (veille500 -7 %, environment F1 -24 % E_EARTH via D8 with short 12.4 -> 15.7 %, sky_demo, redundancy_demo, frames, example), synthetic_mix / target_library / model unchanged; 1 PRE-EXISTING failure test_physics::test_instant_profile_prices_the_tracks_by_the_step_3_3_model (instant profile keeps 2 AT brackets, exact budget 1 peak bracket since DI-4d2; fails identically at cb9b449~1, before SINC-d). Waiting for the user: refreeze (update_snapshots, REFERENCE_VERSION V6.55.0), the pre-existing test, then S2 again.

@@ -174,3 +174,13 @@ Against the V6.54.0 exact snapshots (S2 before D8: the S2 after D8 comes after t
 | S4 exact slice | exact | empty file gives the plan back | unchanged | OK |
 | S5 engine draws / D7 budget | 1.6 sigma / -50 % | false alarms -50 % vs budget (S01 9.6 + S02 9.8 per revisit) | KKV test exact V6.55.0 (11.7 min, OK): S02 RELIEVED counts 0, S01 9.6 alone, the engine's draws; confirmation -6 % per face | OK (S5 draws to re-run after the refreeze) |
 | S6 look tables | exact | OK | unchanged | OK |
+
+### 8.4 After the refreeze V6.55.0 (10 December 2026 night)
+
+N3 (49.2 min): 446 passed, 6 snapshot cases differing as intended, 1 stale test fixed (it read the raw mission file);
+refrozen, reference V6.55.0 archived, test_snapshots and test_reference pass. S2 against the V6.55.0 exact (S2_V6550):
+environment raw -13.8 .. +2.4 % energy, S -15.7 % on F1 (1 out; was -30 %), recalibrated within 4 %; sky_demo raw
+energy -13.4 .. +13.7 %, S -16.8 .. +25.0 % (2 out; within 15 % against V6.54.0), recalibrated 2 out unchanged;
+veille500 within 7 %; synthetic_mix, frames, redundancy_demo, example within tolerance (floor counted); target_library
+judged by its verdict (OK). Open: why sky_demo raw moved with D8 (the estimate and the exact may pick different
+spacings on a small eclipse difference).
