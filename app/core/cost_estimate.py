@@ -525,8 +525,9 @@ def _instant_rows(inst: dict, sec: dict, grid: geo.SphereGrid, eps_min: float, e
 
 
 # ----------------------------------------------------------------------------- 6.4-DI (DI-4f): peak and track file
-TRACK_THETA_STEP_DEG = 1.0      # the fast track cost table: scan angle rounded UP on this step (D, prudent)
-TRACK_RANGE_STEP = 1.02         # ... and range rounded UP on this ratio (D, prudent)
+TRACK_THETA_STEP_DEG = 0.5      # the fast track cost table: scan angle rounded UP on this step (D, prudent; 1.0 before
+#                                 SINC-d: face sums +8 .. +14 %, now +3 .. +6 %)
+TRACK_RANGE_STEP = 1.01         # ... and range rounded UP on this ratio (D, prudent; 1.02 before SINC-d)
 _TRACK_TABLE: Dict[tuple, Optional[dict]] = {}
 
 
@@ -543,10 +544,10 @@ def _with_peak(sectors: List[dict], track_doc: Optional[dict] = None) -> List[di
     return m["sectors"]
 
 
-TRACK_STATE_RANGE_STEP = 1.02   # ... and the filter's steady state shared on this range ratio, rounded DOWN (SINC-d D6:
+TRACK_STATE_RANGE_STEP = 1.01   # ... and the filter's steady state shared on this range ratio, rounded DOWN (SINC-d D6:
 #                                 a shorter range means larger angular errors and a harder level: prudent; rounded UP
 #                                 on 1.25 before, which missed the level thresholds, -89 .. +847 %)
-TRACK_TSYS_STEP_DB = 0.25       # SINC-d D5: the T_sys of the track's direction rounded UP on this step (D, prudent)
+TRACK_TSYS_STEP_DB = 0.1        # SINC-d D5: the T_sys of the track's direction rounded UP on this step (D, prudent)
 TRACK_TSYS_DIR_DEG = 1.0        # ... computed once per direction cell of this size (memo)
 _TRACK_STATES: Dict[tuple, object] = {}
 _TRACK_TSYS: Dict[tuple, Optional[float]] = {}

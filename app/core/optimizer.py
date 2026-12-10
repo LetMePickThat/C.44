@@ -117,6 +117,8 @@ if os.environ.get("RADAR_MAX_WORKERS"):     # (the N3 runs several cases at once
 BIN_DEG = P.get(_T + "bin_deg")                      # scan-angle bins (in 1-deg bins) sharing one waveform
 MAX_WF_PER_SECTOR = P.get(_T + "max_wf_per_sector")  # default cap on distinct waveforms per sector (sector key "max_wf_per_sector")
 SHORT_TOL = P.get(_T + "short_tol")                  # positions-short-of-range fractions within it rank equal (sector key "short_tol")
+SHORT_RANK_BAND = P.get(_T + "short_rank_band")      # SINC-d D8: a volume short of range by structure, its plans
+#                                                   within this of its least short share rank equal, then cost
 ALPHAS = np.linspace(0.0, 1.0, P.get(_T + "n_alphas"))   # energy weight of the scalarised energy/time cost
 SHORT_PENALTY = P.get(_T + "short_penalty")          # DP penalty per fraction of positions short of range (ranks range before cost)
 SKY_ABOVE_BUDGET_ALERT_DB = P.get("tool.alerts.sky_above_budget_db")   # flag positions this far above the sky budget
@@ -1828,9 +1830,23 @@ def _best_plan(sec: dict, sph: Sphere, m: np.ndarray, p_avg_max_w: float, sky: O
         # nearest the centre of the core band)
         return min(ranked, key=lambda x: rank_key(x, min_uns), default=None)
 
+    def short_rank(x: tuple, min_uns: float) -> int:
+        """The range criterion of a plan: its share of positions short of range on short_tol steps; SINC-d D8 (user,
+        10 December 2026): a volume short of range by structure (its least short plan above short_tol: the ground, a
+        body) ranks its plans within SHORT_RANK_BAND of that least share equal (0), the cost then choosing; a spacing
+        no longer picked on the noise of that share (E_EARTH of mission_environment: 1.4 or 1.8 HPBW, 66 or 45 MJ,
+        on 12-18 % short)."""
+        sf = float(x[3].short_frac)
+        same = [float(y[3].short_frac) for y in evaluated.values()
+                if y is not None and y[3] is not None and round(y[2] - min_uns, 3) == 0]
+        sf_min = min(same, default=sf)
+        if sf_min > short_tol and sf <= sf_min + SHORT_RANK_BAND + 1e-12:
+            return round(sf_min / short_tol)
+        return round(sf / short_tol)
+
     def rank_key(x: tuple, min_uns: float) -> tuple:
         core = (rm.BAND_S.core_lo_ghz + rm.BAND_S.core_hi_ghz) / 2.0
-        return (round(x[2] - min_uns, 3), round(x[3].short_frac / short_tol), snap(x[3].objective),
+        return (round(x[2] - min_uns, 3), short_rank(x, min_uns), snap(x[3].objective),
                 snap(float(x[3].fe.sum())), snap(float(x[3].ft.sum())), len(set(x[3].choice[x[3].choice >= 0])),
                 round(abs(x[9] - rm.BEAM_SPACING_HPBW), 9), round(abs(x[0] - core), 9), x[0], x[9])
 
@@ -1866,8 +1882,8 @@ def _best_plan(sec: dict, sph: Sphere, m: np.ndarray, p_avg_max_w: float, sky: O
         return {"id": sec["id"], "status": "NO_WAVEFORM", "note": "no playable waveform in the search space"}
     # step 5.2: the next best plans of the same coverage and range class, for the mission-level choice
     alts = sorted((x for x in evaluated.values() if x is not None and x[3] is not None and x is not best
-                   and round(x[2] - best[2], 3) == 0 and round(x[3].short_frac / short_tol)
-                   == round(best[3].short_frac / short_tol)), key=lambda x: (snap(x[3].objective), x[0], x[9]))
+                   and round(x[2] - best[2], 3) == 0 and short_rank(x, best[2])
+                   == short_rank(best, best[2])), key=lambda x: (snap(x[3].objective), x[0], x[9]))
     alternatives = [{"freq_ghz": float(x[0]), "spacing": float(x[9]), "fe": [float(v) for v in x[3].fe],
                      "ft": [float(v) for v in x[3].ft], "objective": float(x[3].objective)}
                     for x in alts[:GOPT_ALTERNATIVES]]

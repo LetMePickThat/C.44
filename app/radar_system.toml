@@ -818,6 +818,7 @@ theta_bin_deg        = 1.0      # scan-angle bin of the position count
 bin_deg              = 5        # 1-deg bins sharing one waveform
 max_wf_per_sector    = 4        # default; sector key "max_wf_per_sector"
 short_tol            = 0.01     # default; sector key "short_tol"
+short_rank_band      = 0.05     # SINC-d D8 (user, 10 Dec 2026): a volume short of range by structure (least short plan above short_tol) ranks its plans within this of its least short share equal, the cost then choosing (D)
 n_alphas             = 21       # energy weights of the scalarised energy/time cost, 0..1
 short_penalty        = 1e6      # DP penalty per fraction of positions short of range
 sphere_res_deg       = 0.2      # (phi, eps) raster of the exact calculation
