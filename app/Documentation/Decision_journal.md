@@ -3166,3 +3166,16 @@ environment). A search volume says where tracks FORM, not where they live. Decis
    tracks). D6: the fast cost's filter state on a range rounded up is not prudent (state at its own range: +0.4 ..
    +7.2 %); the exact's spikes are level thresholds (the first tenable level served, decision 23, can cost 16 x L9).
    D7: tracking.budget counts a relieved volume's false alarms over its whole extent (arbiter change).
+32. **SINC-d corrections applied** (user, 10 December 2026: "apply every recommendation, D1 to D7, with frequent
+   saves"; model V6.55.0, Sincerisation_specification.md section 8): D7 the exact budget counts a relieved volume's
+   false alarms from its own planned positions (tracking.fa_scale), the fast estimate's confirmation of a volume
+   relieved in part likewise; D6 decision 23 revisited: a track is served at the CHEAPEST level at or above its level
+   that the filter holds and a look reaches (exact and fast; S02 of mission_example now monotonic in range); the fast
+   track cost's filter state on a range rounded DOWN by 1.02 [D] (1.05 gave +28.7 %, the track's own range +13 % at
+   most), its look with the T_sys of the track's direction rounded up 0.25 dB [D] and the origin volume's jammer,
+   exclusions and deception (D4-D5), clutter still out (no effect measured); D1-D2 the fast estimate's instant profiles
+   planned with the eclipse of the common S slots, rounded up on tool.cost_profile.eclipse_rho_step 0.01 [D], the last
+   exact run's (scheduler.slots.S, kept with the calibration) else the estimate's own S slot share (a second pass);
+   D3 a non-OK live estimate marked 'indicative' (load status and tooltip), S2 judges a saturated mission by its
+   verdict, and every face gap against tool.sinc.face_abs_floor 0.01 of the face resource too [D]. The N3 and the
+   refreeze wait for the user's OK.
