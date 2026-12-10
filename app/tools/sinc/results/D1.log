@@ -1,0 +1,35 @@
+[step 1/6 |    0.0 min] mission_veille500: instant profiles plain / coupled
+  CONE_D1: exact 8.392e+04 J, plain -6.323639353553978, coupled -0.7214767682014012 %  {'_eclipse_rho': 0.060536}
+  CONE_D2: exact 8.392e+04 J, plain -6.323639353564559, coupled -0.7214767682025558 %  {'_eclipse_rho': 0.060536}
+  CONE_D3: exact 8.392e+04 J, plain -6.323639353707334, coupled -0.721476768218865 %  {'_eclipse_rho': 0.060536}
+  CONE_D4: exact 8.392e+04 J, plain -6.323639353374455, coupled -0.7214767681808953 %  {'_eclipse_rho': 0.060536}
+  VEILLE_KV: exact 5.934e+07 J, plain -25.035836244038812, coupled -2.789251584323049 %  {'_eclipse_rho': 0.060536}
+[step 2/6 |    0.8 min] mission_synthetic_mix: instant profiles plain / coupled
+  FWD: exact 2.229e+05 J, plain -2.9197523706344097, coupled 0.03038525860272756 %  {'_eclipse_rho': 0.027389}
+  KV: exact 1.345e+07 J, plain -10.099636459622607, coupled 0.11751874651955152 %  {'_eclipse_rho': 0.027389}
+  SHIPW: exact 5981 J, plain -2.9423009547266177, coupled 0.036432005904885045 %  {'_eclipse_rho': 0.027389}
+[step 3/6 |    2.2 min] mission_frames: instant profiles plain / coupled
+  PROT: exact 6.648e+04 J, plain -7.79743957418253, coupled 0.01219087954487108 %  {'_eclipse_rho': 0.034459}
+  DEEP: exact 7.942e+06 J, plain -3.286449478596909, coupled 0.012044418754020292 %  {'_eclipse_rho': 0.034459}
+  ORBIT: exact 1.456e+06 J, plain -3.2745740345268226, coupled 1.4127414242988579 %  {'_eclipse_rho': 0.034459}
+  HORIZON: exact 5.096e+05 J, plain 4.011092533449845, coupled 9.30977119109151 %  {'_eclipse_rho': 0.034459}
+  AXIS: exact 3.617e+05 J, plain -3.326378226217086, coupled 0.012169705796982733 %  {'_eclipse_rho': 0.034459}
+[step 4/6 |    4.1 min] mission_environment: instant profiles plain / coupled
+  E_EARTH: exact 6.61e+07 J, plain -2.660380800021467, coupled 0.05573234192499665 %  {'_eclipse_rho': 0.048403}
+  E_KKV_SPJ: exact 1.186e+07 J, plain -20.805796412794052, coupled 0.26186288874612274 %  {'_eclipse_rho': 0.048403}
+  E_JAMMED: exact 1.393e+07 J, plain -6.666230514984539, coupled 0.3705436690747188 %  {'_eclipse_rho': 0.048403}
+[step 5/6 |    5.0 min] mission_redundancy_demo: instant profiles plain / coupled
+  A1_TRIM: exact 214.7 J, plain -0.11946937245841394, coupled 2.220446049250313e-14 %  {'_eclipse_rho': 0.002051}
+  B1_TRIM: exact 205.9 J, plain 102.96076050244216, coupled 103.20370749926452 %  {'_eclipse_rho': 0.002051}
+  A2_VEILLE: exact 1.814e+04 J, plain -0.37104347094193413, coupled 1.1102230246251565e-13 %  {'_eclipse_rho': 0.002051}
+  B2_AUTOPROT: exact 3.691 J, plain 2.220446049250313e-14, coupled 2.220446049250313e-14 %  {'_eclipse_rho': 0.002051}
+  A3_HIBAND: exact 1440 J, plain -0.1203628619014574, coupled 0.0 %  {'_eclipse_rho': 0.002051}
+  B3_EDGE: exact 14.06 J, plain -0.12994026115280555, coupled 0.0 %  {'_eclipse_rho': 0.002051}
+  A4_SEARCH: exact 188.9 J, plain -0.12997323889319956, coupled 1.5543122344752192e-13 %  {'_eclipse_rho': 0.002051}
+  B4_FINE: exact 13.28 J, plain -0.1108342720353761, coupled 6.661338147750939e-14 %  {'_eclipse_rho': 0.002051}
+  A5_SHORT: exact 8.208e+04 J, plain -0.1479909483227071, coupled 4.440892098500626e-14 %  {'_eclipse_rho': 0.002051}
+[step 6/6 |    6.1 min] mission_example: instant profiles plain / coupled
+  S01: exact 6.998e+04 J, plain -0.11443896538297915, coupled 2.886579864025407e-13 %  {'_eclipse_rho': 0.001655}
+  S02: exact 5.319e+04 J, plain -0.26599329266892013, coupled 2.220446049250313e-14 %  {'_eclipse_rho': 0.001655}
+  S03: exact 4.669e+06 J, plain 1.7390443831607483, coupled 1.9020791120130331 %  {'_eclipse_rho': 0.001655}
+[step 7/6 |    6.6 min] done
