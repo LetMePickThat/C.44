@@ -1,11 +1,12 @@
 # Sincerisation report (SINC)
 
-Generated 2026-12-10 00:49 by tools/sinc/report.py from tools/sinc/results/. Test values only: the gaps measure each model against the exact calculation (the arbiter), never the radar's performance. Tolerances: radar_system.toml [tool.sinc] (D, MVP values; Sincerisation_specification.md).
+Generated 2026-12-10 01:09 by tools/sinc/report.py from tools/sinc/results/. Test values only: the gaps measure each model against the exact calculation (the arbiter), never the radar's performance. Tolerances: radar_system.toml [tool.sinc] (D, MVP values; Sincerisation_specification.md).
 
 ## Gaps out of tolerance (for SINC-d)
 
 | Model | Where | Gap | Note |
 |---|---|---|---|
+| S2 | ../../scenarios/MOONTEST_VELOCITY.json | F4 S_time -11.2 % | tolerance 10 % |
 | S2 | mission_environment.json | F2 energy_MW -18.1 % | tolerance 10 % |
 | S2 | mission_environment.json | F2 S_time -19.8 % | tolerance 10 % |
 | S2 | mission_frames.json | F2 S_time -21.5 % | tolerance 10 % |
@@ -78,12 +79,24 @@ Tracks of a track file (Truth geometry at t = 330 s, 6 tracks; slice verdict OK)
 | F1 | track OBJ-1/KKV#3 L6 | 1.73e-04 | 1.73e-04 | +0.0 % | OK |
 | F1 | track OBJ-1/KKV#4 L6 | 1.74e-04 | 1.74e-04 | +0.0 % | OK |
 
+Tracks of a track file (Truth geometry at t = 430 s, 6 tracks; slice verdict OK): admitted 6, track classes in the scheduler 6.
+
+| Face | Track class | rho | engine | gap | state |
+|---|---|---|---|---|---|
+| F1 | track OBJ-1 L4 | 1.12e-07 | 1.12e-07 | -0.4 % | info |
+| F1 | track OBJ-1/KKV#0 L6 | 1.13e-05 | 1.13e-05 | +0.0 % | info |
+| F1 | track OBJ-1/KKV#1 L6 | 1.13e-05 | 1.13e-05 | +0.0 % | info |
+| F1 | track OBJ-1/KKV#2 L6 | 1.13e-05 | 1.13e-05 | +0.0 % | info |
+| F1 | track OBJ-1/KKV#3 L6 | 1.13e-05 | 1.13e-05 | +0.0 % | info |
+| F1 | track OBJ-1/KKV#4 L6 | 1.15e-05 | 1.15e-05 | +0.0 % | info |
+
 ## S2 fast estimate vs exact (test missions, per face)
 
 Variant B raw (no calibration: a mission never computed exactly) judged at +/-10 %; variant C recalibrated on the same exact run, for information. Gap = estimate / exact - 1; n/a: the exact is below the floor (1 kW, 1e-5 of time).
 
 | Mission | B energy | B S time | B Ku time | B state | C energy | C S time | C Ku time | worst margin (B) |
 |---|---|---|---|---|---|---|---|---|
+| ../../scenarios/MOONTEST_VELOCITY.json | -8.5 .. -0.3 % | -11.2 .. +1.6 % | -6.7 .. +1.5 % | OUT | -5.4 .. +0.3 % | -7.0 .. +2.0 % | -6.7 .. +1.5 % | -1.2 pts |
 | mission_environment.json | -18.1 .. +3.3 % | -19.8 .. +4.3 % | -4.8 .. +1.8 % | OUT | -2.0 .. +7.8 % | -3.5 .. +8.8 % | -4.8 .. +1.8 % | -9.8 pts |
 | mission_example.csv | -0.1 .. -0.0 % | -1.7 .. +0.3 % | -0.1 .. -0.0 % | OK | -0.1 .. +0.1 % | -1.1 .. +1.1 % | -0.1 .. -0.0 % | +8.3 pts |
 | mission_example.json | -0.9 .. +0.2 % | -6.4 .. +1.4 % | -0.2 .. -0.2 % | OK | -0.4 .. +0.6 % | -2.6 .. +3.4 % | -0.2 .. -0.2 % | +3.6 pts |
