@@ -456,6 +456,7 @@ _TURN: Dict[int, dict] = {}                   # per turntable style: its plotter
 
 TURN_SMOOTH_S = 1e-3 * float(P.get("tool.display.mouse_turn_smooth_ms"))   # mouse rotation's glide (user)
 TURN_TICK_MS = 8                              # ms: the glide's timer, about 120 turns a second (finer than the mouse's)
+WHEEL_FACTOR = float(P.get("tool.display.mouse_wheel_factor"))   # the wheel's zoom per notch, x VTK's (user)
 TURN_REST_PX = 0.02                           # px: a glide left with less than this to go ends there
 
 
@@ -593,6 +594,7 @@ def install_turntable(plotter, deg_per_px: float, button: str = "left", axis=lam
         style.add_observer("RightButtonPressEvent", lambda *_a: style._start())
         style.add_observer("RightButtonReleaseEvent", lambda *_a: style._end())
     style.add_observer("MouseMoveEvent", _turn_move)
+    style.SetMouseWheelMotionFactor(WHEEL_FACTOR)      # (the wheel's zoom per notch: user, 11 December 2026)
     plotter.iren.style = style
     return style
 
