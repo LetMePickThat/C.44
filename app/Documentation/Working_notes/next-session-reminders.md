@@ -9,6 +9,8 @@ metadata:
 
 At the start of the next session, remind the user (in French) of:
 
+**10 Dec 2026 night, P1 + P2 CODED V6.55.1 (user: apply, then N3, refreeze, S2)**: spec 8.5 analysis; optimizer short_rank: band opens above short_struct_min 0.05 (toml) and is local to each frequency (fde829b). N3 LAUNCHED (log scratchpad n3b.log); then refreeze (update_snapshots, REFERENCE_VERSION V6.55.1, freeze_reference, snapshots JOURNAL entry) and S2 (SINC_S2_NAME=S2_V6551) — all OK'd by the user.
+
 **10 Dec 2026 night, END**: refrozen V6.55.0, test_snapshots + test_reference pass; S2_V6550: environment raw -14 % (1 out), sky_demo raw 2 out (S -17 .. +25 %), rest OK (spec 8.4). Next (ask): analyse sky_demo raw after D8, then R5-min.
 
 **10 Dec 2026 night, REFROZEN V6.55.0 (user OK)**: stale test fixed (7cbaff9: the test read the raw mission file, the instant profile itself was right), snapshots refrozen + reference V6.55.0 archived (08ccc4f); test_snapshots + test_reference check running; S2 against the V6.55.0 exact running (result name S2_V6550, tools/sinc/results) to check D8 on mission_environment; then regenerate the SINC report and the progress page.
