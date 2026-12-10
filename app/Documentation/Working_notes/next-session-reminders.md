@@ -9,6 +9,8 @@ metadata:
 
 At the start of the next session, remind the user (in French) of:
 
+**10 Dec 2026 night, R5m-b1 CODED (c7ac9f9, test not run)**: loop/player.py (RadarPlayer, PlayClock) + test_player_clock_to_engine_adapter in tests/test_loop.py. ITS 3 [tool.loop] VALUES (detection_persist_s 5, pace_alert_frac 0.9, play_speeds [1,10,30,50,100]) ARE NOT IN radar_system.toml YET: set aside during the N3 (copy in the scratchpad radar_system.with_player.toml); add them back right after the N3, before any import of loop.player. R5-min decisions M11-M15 in RMPv2 spec section 10 (detection colour = classification, pending default; 6 px; speeds; plan cache rebuilt in background, signature narrowed after the MVP; A2 revisited in V2).
+
 **10 Dec 2026 night, P1 + P2 CODED V6.55.1 (user: apply, then N3, refreeze, S2)**: spec 8.5 analysis; optimizer short_rank: band opens above short_struct_min 0.05 (toml) and is local to each frequency (fde829b). N3 LAUNCHED (log scratchpad n3b.log); then refreeze (update_snapshots, REFERENCE_VERSION V6.55.1, freeze_reference, snapshots JOURNAL entry) and S2 (SINC_S2_NAME=S2_V6551) — all OK'd by the user.
 
 **10 Dec 2026 night, END**: refrozen V6.55.0, test_snapshots + test_reference pass; S2_V6550: environment raw -14 % (1 out), sky_demo raw 2 out (S -17 .. +25 %), rest OK (spec 8.4). Next (ask): analyse sky_demo raw after D8, then R5-min.
