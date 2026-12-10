@@ -187,7 +187,10 @@ def ku_centres(sec: dict, sky: Optional[dict] = None) -> List[float]:
             return [qc[min(rplan.FREQ_CENTRE_RANK, len(qc) - 1)]]
         return qc
     k = int(round(KU_FREQ_COARSE_GHZ / KU_FREQ_STEP_GHZ))
-    out = {f for f in valid if int(round((f - BAND.usable_lo_ghz) / KU_FREQ_STEP_GHZ)) % k == 0}
+    if rplan.sector_on(sec):                       # rule-based planner P1 (mission_environment: 19 Ku centres per
+        out = set(mo.quiet_centres(valid, 3, BAND))   # volume and per assembly, 300 of the 418 s): the quiet centres
+    else:                                          # and the middle of every free fragment, not the coarse grid
+        out = {f for f in valid if int(round((f - BAND.usable_lo_ghz) / KU_FREQ_STEP_GHZ)) % k == 0}
     for a, b in mo.free_fragments(excl, BAND):
         inside = [f for f in valid if a <= f <= b]
         if inside:

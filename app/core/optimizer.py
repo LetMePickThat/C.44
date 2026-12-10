@@ -1883,7 +1883,10 @@ def _best_plan(sec: dict, sph: Sphere, m: np.ndarray, p_avg_max_w: float, sky: O
                 # by D8) or with a hot sky (a body blinding or a rise above tool.rules.hot_sky_rise_db): the
                 # frequency matters there, the exact's quiet centres evaluated (P5: sky_demo SUN x1.21)
                 sky_b = (b[4] or {}) if b is not None else {}
-                if b is not None and (float(b[3].short_frac) > SHORT_STRUCT_MIN or sky_b.get("blinded_by")
+                # or a target that decorrelates with frequency (an agile train possible: near a band edge the
+                # excursion does not fit, P5 synthetic_mix KV x1.50 at the lowest centre)
+                agile = agility_for(sec, max(N_CAND), bw_min) > 0.0
+                if b is not None and (float(b[3].short_frac) > SHORT_STRUCT_MIN or sky_b.get("blinded_by") or agile
                                       or float(sky_b.get("rise_db") or 0.0) > rules.HOT_SKY_RISE_DB):
                     evaluate_all(qc, sp_d, "rule frequency (short by structure)")
         else:
