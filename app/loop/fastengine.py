@@ -31,6 +31,7 @@ from .engine import C_KMPS, DEFAULT_SEED, PLAY_STEP_S  # noqa: F401  (PLAY_STEP_
 from .fastsched import BANDS, FastScheduler
 from .interface import Echo, Look, RadarInputs
 from .outcome import Detection, Outcome, false_alarms_per_pointing, listen_weights
+from .pointing import Pointer
 
 
 def opt_range_min(sec: dict) -> float:
@@ -50,8 +51,14 @@ class FastStep:
 
     def __init__(self, t0_s: float, t1_s: float, sched: FastScheduler, ev: Optional[Dict[str, np.ndarray]] = None,
                  lk_p: Optional[np.ndarray] = None, lk_id: Optional[np.ndarray] = None,
-                 lk_e: Optional[np.ndarray] = None):
+                 lk_e: Optional[np.ndarray] = None, lk_dir: Optional[np.ndarray] = None,
+                 lk_hpbw: Optional[np.ndarray] = None, lost: Optional[np.ndarray] = None):
         self.t0_s, self.t1_s, self._s = t0_s, t1_s, sched
+        # (gap A, loop/pointing.py) the direction and beam width each look was really transmitted with (None: the
+        # planned ones, every volume tied to the ship); per face, the looks lost by rotation (not transmitted)
+        self.lk_dir = lk_dir
+        self.lk_hpbw = lk_hpbw
+        self.lost = lost if lost is not None else np.zeros(4, np.int64)
         self.ev = ev if ev is not None else {}
         self.lk_p = lk_p if lk_p is not None else np.zeros(0, np.int64)        # pointing index of each look
         self.lk_id = lk_id if lk_id is not None else np.zeros(0, np.int64)
@@ -68,11 +75,28 @@ class FastStep:
     def lk_t(self) -> np.ndarray:
         return self.ev["t_s"][self.lk_e] if len(self.lk_e) else np.zeros(0)
 
+    @property
+    def dirs(self) -> np.ndarray:
+        """(n, 3) the directions the looks were transmitted with, ship frame."""
+        if self.lk_dir is not None:
+            return self.lk_dir
+        return self._s.p_dir[self.lk_p] if len(self.lk_p) else np.zeros((0, 3))
+
+    @property
+    def hpbws(self) -> np.ndarray:
+        if self.lk_hpbw is not None:
+            return self.lk_hpbw
+        return self._s.p_hpbw[self.lk_p] if len(self.lk_p) else np.zeros(0)
+
     def look_object(self, j: int) -> Look:
         s, p, e = self._s, int(self.lk_p[j]), int(self.lk_e[j])
+        if self.lk_dir is not None:
+            dr, hp = tuple(float(x) for x in self.lk_dir[j]), float(self.lk_hpbw[j])
+        else:
+            dr, hp = s.p_dir_t[p], float(s.p_hpbw[p])
         return Look(look_id=int(self.lk_id[j]), t_s=float(self.ev["t_s"][e]), face=int(self.ev["face"][e]),
-                    band=BANDS[int(self.ev["band"][e])], dir_ship=s.p_dir_t[p], freq_ghz=float(s.p_freq[p]),
-                    pol="V", waveform=s.p_ref[p], hpbw_deg=float(s.p_hpbw[p]))
+                    band=BANDS[int(self.ev["band"][e])], dir_ship=dr, freq_ghz=float(s.p_freq[p]),
+                    pol="V", waveform=s.p_ref[p], hpbw_deg=hp)
 
     @property
     def looks(self) -> List[Look]:
@@ -97,8 +121,12 @@ class FastStep:
         for st in steps:
             lk_e.append(st.lk_e + off)
             off += len(st.ev["t_s"]) if st.ev else 0
+        turned = any(st.lk_dir is not None for st in steps)
         out = FastStep(steps[0].t0_s, steps[-1].t1_s, sched, ev, _cat([st.lk_p for st in steps], np.int64),
-                       _cat([st.lk_id for st in steps], np.int64), _cat(lk_e, np.int64))
+                       _cat([st.lk_id for st in steps], np.int64), _cat(lk_e, np.int64),
+                       np.concatenate([st.dirs for st in steps]) if turned else None,
+                       np.concatenate([st.hpbws for st in steps]) if turned else None,
+                       sum((st.lost for st in steps), np.zeros(4, np.int64)))
         for st in steps:
             out.echoes.extend(st.echoes)
             out.detections.extend(st.detections)
@@ -157,6 +185,12 @@ class FastEngine:
                                             self.p_valid, self.p_face)
         self.p_fa *= w_l
         self.p_fa_w = w_l
+        # (gap A) the pointings of the volumes not tied to the ship follow them with the navigation
+        self.pointer = Pointer(mission, inputs.nav, s.sector_ids, nav_many=inputs.nav_many)
+        self.p_cos0 = np.ones(n_p)
+        if self.pointer.active:
+            ok = self.p_face >= 0
+            self.p_cos0[ok] = self.pointer.planned_cos(s.p_dir[ok], self.p_face[ok])
         self._slot_arr = {b: None for b in BANDS}
 
     # ------------------------------------------------------------------------------------------------- the step
@@ -191,13 +225,25 @@ class FastEngine:
             self.t = t1
             return FastStep(t0, t1, self.sched)
         lk_p, lk_id, lk_e = self.sched.look_index(now)
-        step = FastStep(t0, t1, self.sched, now, lk_p, lk_id, lk_e)
+        lk_dir = lk_hp = None
+        lost_n = np.zeros(4, np.int64)
+        if len(lk_p) and self.pointer.active:       # gap A: turned at their transmit instant, lost beyond the face
+            s = self.sched
+            faces = np.asarray(now["face"], np.int64)[lk_e]
+            lk_dir, cos_t, lost = self.pointer.turn(now["t_s"][lk_e], s.p_sector[lk_p], s.p_dir[lk_p], faces,
+                                                     np.asarray(now["band"], np.int64)[lk_e], s.p_freq[lk_p])
+            if lost.any():
+                lost_n = np.bincount(faces[lost], minlength=4)[:4].astype(np.int64)
+                keep = ~lost
+                lk_p, lk_id, lk_e, lk_dir, cos_t = lk_p[keep], lk_id[keep], lk_e[keep], lk_dir[keep], cos_t[keep]
+            lk_hp = s.p_hpbw[lk_p] * self.p_cos0[lk_p] / np.maximum(cos_t, 1e-3)
+        step = FastStep(t0, t1, self.sched, now, lk_p, lk_id, lk_e, lk_dir, lk_hp, lost_n)
         n = len(lk_p)
         if n:
             ts = now["t_s"][lk_e]
             cand_fn = self.inputs.oracle_candidates
             if cand_fn is not None:
-                cand = np.asarray(cand_fn(ts, self.sched.p_dir[lk_p], self.sched.p_hpbw[lk_p]), bool)
+                cand = np.asarray(cand_fn(ts, step.dirs, step.hpbws), bool)
             else:
                 cand = np.ones(n, bool)
             fa_n = self.rng_fa_n.poisson(self.p_fa[lk_p])

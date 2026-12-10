@@ -18,6 +18,10 @@ the simulator gives it) and plans it again with the rules (core/rules.plan, keep
                  advanced to t without any look judged), its look ids following the old engine's (unique over the
                  run); the looks the old engine had scheduled beyond t are dropped (a re-planning interrupts them).
 
+Radar skeleton gap A4 (user, 10 December 2026): the play also plans again when the ship has turned by
+REPLAN_ATTITUDE_DEG since the instant of the plan it plays, seen in the radar's own navigation at the instant (never
+the future attitude): the plan of that instant, which comes after its computing time in the played mode.
+
 What a swap does not carry (MVP, to refine): the scheduler's state (the tasks in progress, the revisit phases: the
 new plan starts its scans at t), the confirmations / tracks (out of the MVP, M9); the drift meter (M18) keeps the
 t_nav plan as its reference. Uses core/ and loop/ only; the mission at t comes from the caller.
@@ -35,22 +39,43 @@ from core.params import P
 from .plan import PLAN_VERSION
 
 REPLAN_PERIOD_S = float(P.get("tool.loop.replan_period_s"))     # 0: no re-planning (the plan of t_nav throughout)
+REPLAN_ATTITUDE_DEG = float(P.get("tool.loop.replan_attitude_deg"))   # gap A4 (0: the period alone)
+
+
+def turned_deg(nav: Optional[Callable[[float], dict]], t_ref: float, t: float) -> float:
+    """The angle the ship has turned between t_ref and t in the radar's navigation (deg; 0 without navigation)."""
+    if nav is None:
+        return 0.0
+    from core import frames
+    import numpy as np
+    a, b = nav(float(t_ref)) or {}, nav(float(t)) or {}
+    if a.get("q_ship_to_icrf") is None or b.get("q_ship_to_icrf") is None:
+        return 0.0
+    m = frames.quat_to_matrix(a["q_ship_to_icrf"]).T @ frames.quat_to_matrix(b["q_ship_to_icrf"])
+    return float(np.degrees(np.arccos(np.clip((np.trace(m) - 1.0) / 2.0, -1.0, 1.0))))
 
 
 class Replanner:
     """The rule-based plans of a played mission: mission_at(t) -> the mission at t (world side)."""
 
     def __init__(self, mission_at: Callable[[float], dict], t_nav_s: float, period_s: float = REPLAN_PERIOD_S,
-                 workers: Optional[int] = None):
+                 workers: Optional[int] = None, nav: Optional[Callable[[float], dict]] = None,
+                 attitude_deg: float = REPLAN_ATTITUDE_DEG):
         self.mission_at = mission_at
         self.t_nav = float(t_nav_s)
         self.period = float(period_s)
         self.workers = workers
+        self.nav = nav                            # gap A4: the radar's navigation (None: the period alone)
+        self.attitude_deg = float(attitude_deg)
         self.log: List[dict] = []                 # per plan: instant, wall time, volumes OK
 
     @property
     def on(self) -> bool:
         return self.period > 0.0
+
+    def attitude_due(self, t_ref: float, t: float) -> bool:
+        """Gap A4: the ship has turned by attitude_deg or more since t_ref, the instant of the plan played."""
+        return self.on and self.attitude_deg > 0.0 and turned_deg(self.nav, t_ref, t) >= self.attitude_deg
 
     def next_after(self, t: float) -> Optional[float]:
         """The first re-planning instant strictly after t on the grid t_nav + k x period (k any integer but 0: the
@@ -117,12 +142,15 @@ class BackgroundReplanner:
     (mission_at), computed here in the caller's thread (navigation and sky: cheap)."""
 
     def __init__(self, mission_at: Callable[[float], dict], t_nav_s: float, duration_s: float,
-                 period_s: float = REPLAN_PERIOD_S):
-        self.grid = Replanner(mission_at, t_nav_s, period_s)
+                 period_s: float = REPLAN_PERIOD_S, nav: Optional[Callable[[float], dict]] = None,
+                 attitude_deg: float = REPLAN_ATTITUDE_DEG):
+        self.grid = Replanner(mission_at, t_nav_s, period_s, nav=nav, attitude_deg=attitude_deg)
         self.duration_s = float(duration_s)
         self._ex = None
         self._fut = None
         self._t_k: Optional[float] = None
+        self._why = "period"
+        self.t_ref = float(t_nav_s)                # the instant of the plan played (gap A4's reference)
         self.log: List[dict] = []                 # per swap: instant asked, instant done, plan wall time, delay
 
     @property
@@ -140,6 +168,7 @@ class BackgroundReplanner:
         if self._fut is not None:
             self._fut.cancel()
         self._fut, self._t_k = None, None
+        self.t_ref = self.grid.t_nav                # (the engine restarts on the plan of t_nav)
 
     def poll(self, player, seed: int) -> Optional[dict]:
         """Called at each turn of the engine: the next plan launched when none is in progress, the engine swapped
@@ -148,7 +177,10 @@ class BackgroundReplanner:
             return None
         t = player.t
         if self._fut is None:
-            t_k = self.grid.next_after(t)
+            if self.grid.attitude_due(self.t_ref, t):       # gap A4: the plan of now, ready after its computing
+                t_k, self._why = t, "attitude"
+            else:
+                t_k, self._why = self.grid.next_after(t), "period"
             if t_k is None or t_k > self.duration_s + 1e-9:
                 return None
             self._t_k = t_k
@@ -165,8 +197,9 @@ class BackgroundReplanner:
             self.log.append(rec)
             return rec
         t_done = player.swap_plan(plan, seed)
+        self.t_ref = t_k
         rec = {"t_asked_s": t_k, "t_done_s": t_done, "plan_wall_s": float(plan.get("wall_s", 0.0)),
-               "delay_s": max(0.0, t_done - t_k)}
+               "delay_s": max(0.0, t_done - t_k), "why": self._why}
         self.log.append(rec)
         return rec
 

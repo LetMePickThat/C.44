@@ -21,7 +21,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Callable, List, Optional, Tuple
 
-INTERFACE_VERSION = 4           # the user, 6 December 2026: raised whenever a field of this module changes
+INTERFACE_VERSION = 5           # the user, 6 December 2026: raised whenever a field of this module changes
 #                                 2 (RMPv2 R1 e, 7 December 2026): Echo.path_loss_db; Echo.rcs_dbsm drawn per look (R1 d)
 #                                 3 (R1 g): RadarInputs.oracle_many (the looks of a step at once, the same answers)
 #                                 4 (R1 g, fast engine): RadarInputs.oracle_candidates (the pre-filter on arrays)
@@ -78,3 +78,6 @@ class RadarInputs:
     # R1 g (fast engine, spec section 9): (t_s, dir_ship (n, 3), hpbw_deg) arrays -> True where a look may have an
     # echo; the other looks get none without a Look object (None: every look asked to the oracle)
     oracle_candidates: Optional[Callable[[Any, Any, Any], Any]] = None
+    # radar skeleton gap A (10 December 2026, INTERFACE_VERSION 5): ts (n,) -> (m ship -> ICRF (n, 3, 3), r km (n, 3),
+    # v km/s (n, 3)) of the navigation at those instants, all at once, or None (then nav(t) once per slice)
+    nav_many: Optional[Callable[[Any], Any]] = None

@@ -60,7 +60,8 @@ class _SetupWorker(QThread):
             player = RadarPlayer(lambda: FastEngine(setup.inputs, setup.mission, seed=setup.seed, tables_path=tp))
             from loop import replan as lr          # rule planner P6: the plan again every replan_period_s
             replanner = (lr.BackgroundReplanner(rr.mission_at_fn(setup), float(setup.inputs.meta["t_nav_s"]),
-                                                setup.duration_s) if lr.REPLAN_PERIOD_S > 0 else None)
+                                                setup.duration_s, nav=setup.inputs.nav)
+                         if lr.REPLAN_PERIOD_S > 0 else None)
             self.progress.emit("drift meter (the sky of the plan)", -1.0)
             from sim import radar_drift as rd
             meter = rd.DriftMeter(setup.oracle.sc, setup.oracle.truth, float(setup.inputs.meta["t_nav_s"]),

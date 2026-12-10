@@ -147,30 +147,7 @@ class Oracle:
         return out
 
     def _ship_m_many(self, ts: np.ndarray) -> np.ndarray:
-        tr = self.truth
-        ta = tr.att_t_s
-        j = tr.att_ids.index("ship")
-        if j < len(tr.att_jit) and tr.att_jit[j, :, :, 0].any():          # (a jittered ship: one at a time)
-            return np.array([geo._ship_m(tr, float(t)) for t in ts])
-        t = np.clip(ts, float(ta[0]), float(ta[-1]))
-        k = np.clip(np.searchsorted(ta, t, side="right") - 1, 0, len(ta) - 2)
-        q0, q1 = tr.att_q[k, j].astype(float), tr.att_q[k + 1, j].astype(float)
-        u = np.clip((t - ta[k]) / (ta[k + 1] - ta[k]), 0.0, 1.0)[:, None]
-        d = np.sum(q0 * q1, axis=1)
-        q1 = np.where(d[:, None] < 0.0, -q1, q1)
-        d = np.abs(d)
-        th = np.arccos(np.clip(d, -1.0, 1.0))[:, None]
-        sn = np.sin(th)
-        lin = (d > 0.9995)[:, None]
-        with np.errstate(invalid="ignore", divide="ignore"):
-            w0 = np.where(lin, 1.0 - u, np.sin((1.0 - u) * th) / sn)
-            w1 = np.where(lin, u, np.sin(u * th) / sn)
-        q = w0 * q0 + w1 * q1
-        q /= np.linalg.norm(q, axis=1)[:, None]
-        w, x, y, z = q[:, 0], q[:, 1], q[:, 2], q[:, 3]
-        return np.stack([np.stack([1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y)], -1),
-                         np.stack([2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x)], -1),
-                         np.stack([2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)], -1)], 1)
+        return geo.ship_m_many(self.truth, ts)
 
     def _candidates(self, looks: Sequence[Look]) -> np.ndarray:
         return self.candidates(np.array([lk.t_s for lk in looks], float),

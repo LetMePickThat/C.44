@@ -97,7 +97,7 @@ def prepare(path: str, progress_cb: Optional[Callable[[str, float], None]] = Non
                 "params_hash": meta.get("params_hash")}
     inputs = RadarInputs(plan=plan, nav=lambda t: navigation.message(float(t)), oracle=lambda lk: oracle.look(lk),
                          meta=run_meta, oracle_many=lambda lks: oracle.look_many(lks),
-                         oracle_candidates=oracle.candidates)
+                         oracle_candidates=oracle.candidates, nav_many=navigation.many)
     return Setup(path, inputs, oracle, duration, mission, plan_cache, seed)
 
 
@@ -163,24 +163,39 @@ def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
             stage_cb(line)
     from loop import replan as lr
     period = lr.REPLAN_PERIOD_S if replan_period_s is None else float(replan_period_s)
-    rpl = lr.Replanner(mission_at_fn(setup), float(setup.inputs.meta["t_nav_s"]), period) if not python else None
+    rpl = lr.Replanner(mission_at_fn(setup), float(setup.inputs.meta["t_nav_s"]), period,
+                       nav=setup.inputs.nav) if not python else None
     looks, echoes, dets = [], [], []
+    t_ref = float(setup.inputs.meta["t_nav_s"])          # the instant of the plan played (gap A4)
+    lost = np.zeros(4, np.int64)
     while eng.t < t_end - 1e-9:
         t_k = rpl.next_after(eng.t) if rpl is not None else None
         t_stop = t_end if t_k is None else min(t_end, t_k)
+        if rpl is not None and rpl.attitude_deg > 0.0:
+            t_stop = min(t_stop, eng.t + 1.0)              # (gap A4: the attitude checked every second)
         seg = eng.run_to(t_stop, 1.0, tick)
         looks.extend(seg.looks)
         echoes.extend(seg.echoes)
         dets.extend(seg.detections)
-        if t_k is not None and t_stop < t_end - 1e-9:
+        lost += np.asarray(getattr(seg, "lost", np.zeros(4)), np.int64)[:4]
+        why = None
+        if rpl is not None and t_stop < t_end - 1e-9:
+            if t_k is not None and abs(t_stop - t_k) <= 1e-9:
+                why = "period"
+            elif rpl.attitude_due(t_ref, t_stop):
+                why = "attitude"
+        if why is not None:
             if stage_cb:
-                stage_cb(f"re-planning by the rules at t = {t_stop:g} s")
+                stage_cb(f"re-planning by the rules at t = {t_stop:g} s ({why})")
             plan = rpl.plan_at(t_stop)
+            rpl.log[-1]["why"] = why
+            t_ref = t_stop
             eng = lr.swap_engine(eng, plan, t_stop, setup.seed)
             if stage_cb:
                 stage_cb(f"re-planned at t = {t_stop:g} s in {rpl.log[-1]['wall_s']:.1f} s "
                          f"({rpl.log[-1]['volumes_ok']}/{rpl.log[-1]['volumes']} volumes planned)")
     meta = dict(setup.inputs.meta, t_end_s=t_end, run_s=time.time() - t0, engine="python" if python else "fast",
+                lost_by_rotation=[int(x) for x in lost],
                 replan_period_s=period if rpl is not None else 0.0, replans=rpl.log if rpl is not None else [])
     rp, sp = lj.radar_path(setup.path), scoring_path(setup.path)
     lj.write(rp, meta, looks, echoes, dets)

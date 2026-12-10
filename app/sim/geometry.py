@@ -184,6 +184,53 @@ def array_state(truth: Truth, t: float, rs: np.ndarray, vs: np.ndarray) -> Tuple
 GEO_CHUNK = 256                # C4: the instants of a block computed at once (memory: blocks x objects x bodies) (D)
 
 
+def ship_m_many(truth: Truth, ts: np.ndarray) -> np.ndarray:
+    """The ship's attitude matrices (ship -> ICRF) at the instants ts, all at once: the SLERP of the recorded steps as
+    _ship_m (a jittered ship: one at a time)."""
+    tr = truth
+    ta = tr.att_t_s
+    j = tr.att_ids.index("ship")
+    if j < len(tr.att_jit) and tr.att_jit[j, :, :, 0].any():          # (a jittered ship: one at a time)
+        return np.array([_ship_m(tr, float(t)) for t in ts])
+    t = np.clip(ts, float(ta[0]), float(ta[-1]))
+    k = np.clip(np.searchsorted(ta, t, side="right") - 1, 0, len(ta) - 2)
+    q0, q1 = tr.att_q[k, j].astype(float), tr.att_q[k + 1, j].astype(float)
+    u = np.clip((t - ta[k]) / (ta[k + 1] - ta[k]), 0.0, 1.0)[:, None]
+    d = np.sum(q0 * q1, axis=1)
+    q1 = np.where(d[:, None] < 0.0, -q1, q1)
+    d = np.abs(d)
+    th = np.arccos(np.clip(d, -1.0, 1.0))[:, None]
+    sn = np.sin(th)
+    lin = (d > 0.9995)[:, None]
+    with np.errstate(invalid="ignore", divide="ignore"):
+        w0 = np.where(lin, 1.0 - u, np.sin((1.0 - u) * th) / sn)
+        w1 = np.where(lin, u, np.sin(u * th) / sn)
+    q = w0 * q0 + w1 * q1
+    q /= np.linalg.norm(q, axis=1)[:, None]
+    w, x, y, z = q[:, 0], q[:, 1], q[:, 2], q[:, 3]
+    return np.stack([np.stack([1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y)], -1),
+                     np.stack([2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x)], -1),
+                     np.stack([2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)], -1)], 1)
+
+
+def ship_states_many(truth: Truth, ts: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+    """(r km, v km/s) (n, 3) of the ship (row 0) at the instants ts, all at once: the Hermite of states_at."""
+    tl = truth.t_s
+    ts = np.asarray(ts, float)
+    if len(tl) == 1:
+        return np.repeat(truth.r_km[0, 0][None], len(ts), 0), np.repeat(truth.v_kms[0, 0][None], len(ts), 0)
+    k = np.clip(np.searchsorted(tl, ts, side="right") - 1, 0, len(tl) - 2)
+    t0, t1 = tl[k], tl[k + 1]
+    h = (t1 - t0)[:, None]
+    s = ((ts - t0) / (t1 - t0))[:, None]
+    r0, r1, v0, v1 = truth.r_km[k, 0], truth.r_km[k + 1, 0], truth.v_kms[k, 0], truth.v_kms[k + 1, 0]
+    h00, h10, h01, h11 = 2 * s ** 3 - 3 * s ** 2 + 1, s ** 3 - 2 * s ** 2 + s, -2 * s ** 3 + 3 * s ** 2, s ** 3 - s ** 2
+    d00, d10, d01, d11 = 6 * s ** 2 - 6 * s, 3 * s ** 2 - 4 * s + 1, -6 * s ** 2 + 6 * s, 3 * s ** 2 - 2 * s
+    r = h00 * r0 + h10 * h * v0 + h01 * r1 + h11 * h * v1
+    v = (d00 * r0 + d10 * h * v0 + d01 * r1 + d11 * h * v1) / h
+    return r, v
+
+
 class _ShipAttitude:
     """The ship's attitude and apertures at the geometry's instants (C4): as truth.attitude("ship"), _ship_m and
     array_state, with the attitudes and the rate of each recorded step computed once (they were four times per

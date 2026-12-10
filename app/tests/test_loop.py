@@ -31,7 +31,7 @@ def test_interface_types():
     """6.4-1 b: a look checks its fields; an echo carries measurable quantities only (no id, no class)."""
     from dataclasses import fields
     from loop import interface as itf
-    assert itf.INTERFACE_VERSION == 4
+    assert itf.INTERFACE_VERSION == 5
     lk = itf.Look(look_id=0, t_s=1.5, face=2, band="S", dir_ship=(0.0, 0.6, 0.8), freq_ghz=2.8, pol="V",
                   waveform="W1", hpbw_deg=1.2)
     assert lk.face == 2

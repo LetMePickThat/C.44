@@ -107,10 +107,10 @@ class RadarPlayer:
             self._eng = eng
             self._plots: Deque[Plot] = deque()
             self._counts: Deque[Tuple[float, np.ndarray]] = deque()   # (t1 of a step, [looks, dets, fa] x 4 faces)
-            self._recent: Deque[Tuple[float, np.ndarray, np.ndarray, np.ndarray]] = deque()   # (t1, face, band,
-            #                                                                    pointing) of the looks of a step
-            self._looks: Deque[Tuple[float, np.ndarray, np.ndarray, np.ndarray, np.ndarray]] = deque()   # M20: (last
-            #                                         end, start, end, pointing, rank in the dwell) of a step's looks
+            self._recent: Deque[tuple] = deque()   # (t1, face, band, pointing, direction as transmitted) of the
+            #                                        looks of a step
+            self._looks: Deque[tuple] = deque()   # M20: (last end, start, end, pointing, rank in the dwell, (u, v) as
+            #                                       transmitted or None) of a step's looks
             self._shapes = None                                         # M20: loop.beams.BeamShapes, at first use
             self.t_start = t0
 
@@ -144,16 +144,21 @@ class RadarPlayer:
             return float(eng.t)
 
     def _take(self, st) -> None:
-        c = np.zeros((3, 4))
+        c = np.zeros((4, 4))
+        c[3] = np.asarray(getattr(st, "lost", np.zeros(4)), float)[:4]       # gap A: lost by rotation
         if st.n_looks:
             faces = np.asarray(st.ev["face"])[st.lk_e]
             c[0] = np.bincount(faces, minlength=4)[:4]
+            dirs = np.asarray(st.dirs, float)                                # (gap A: as transmitted)
             self._recent.append((float(st.t1_s), faces.astype(np.int64), np.asarray(st.ev["band"])[st.lk_e].astype(
-                np.int64), np.asarray(st.lk_p, np.int64)))
+                np.int64), np.asarray(st.lk_p, np.int64), dirs))
             ts = np.asarray(st.ev["t_s"], float)[st.lk_e]
             te = ts + np.asarray(st.ev["duration_s"], float)[st.lk_e]
             lk_p = np.asarray(st.lk_p, np.int64)
-            self._looks.append((float(te.max()), ts, te, lk_p, lk_p - np.asarray(st.ev["p0"], np.int64)[st.lk_e]))
+            from .pointing import uv_on_face
+            uv = uv_on_face(dirs, faces) if st.lk_dir is not None else None
+            self._looks.append((float(te.max()), ts, te, lk_p, lk_p - np.asarray(st.ev["p0"], np.int64)[st.lk_e],
+                                uv))
         if st.detections:
             where = {int(lid): j for j, lid in enumerate(st.lk_id.tolist())}
             for d in st.detections:
@@ -194,10 +199,11 @@ class RadarPlayer:
         with self._lock:
             t = float(self._eng.t)
             span = min(RATE_WINDOW_S, t - self.t_start)
-            tot = sum((c for _t, c in self._counts), np.zeros((3, 4)))
+            tot = sum((c for _t, c in self._counts), np.zeros((4, 4)))
             k = 1.0 / span if span > 1e-9 else 0.0
             return {f: {"looks_per_s": float(tot[0, f] * k), "detections_per_s": float(tot[1, f] * k),
-                        "false_alarms_per_s": float(tot[2, f] * k)} for f in range(4)}
+                        "false_alarms_per_s": float(tot[2, f] * k), "lost_per_s": float(tot[3, f] * k)}
+                    for f in range(4)}
 
 
     def beams_between(self, t_a: float, t_b: float, n_max: int = BEAM_MAX):
@@ -211,8 +217,8 @@ class RadarPlayer:
             if self._shapes is None:
                 self._shapes = bm.BeamShapes(self._eng)
             t_a, t_b = float(t_a), float(t_b)
-            ps, qs, ts = [], [], []
-            for t_last, t0, t1, p, q in self._looks:
+            ps, qs, ts, uvs = [], [], [], []
+            for t_last, t0, t1, p, q, uv in self._looks:
                 if t_last < t_a:
                     continue
                 sel = (t0 <= t_b) & ((t1 > t_a) if t_b > t_a else (t1 >= t_a))
@@ -220,13 +226,14 @@ class RadarPlayer:
                     ps.append(p[sel])
                     qs.append(q[sel])
                     ts.append(t0[sel])
+                    uvs.append(uv[sel] if uv is not None else self._eng.sched.p_uv[p[sel]])
             if not ps:
                 return self._shapes.shapes(np.zeros(0, np.int64), np.zeros(0, np.int64))
-            p, q, t0 = np.concatenate(ps), np.concatenate(qs), np.concatenate(ts)
+            p, q, t0, uv = np.concatenate(ps), np.concatenate(qs), np.concatenate(ts), np.concatenate(uvs)
             if n_max and len(p) > n_max:
                 keep = np.argsort(t0, kind="stable")[-int(n_max):]
-                p, q = p[keep], q[keep]
-            return self._shapes.shapes(p, q)
+                p, q, uv = p[keep], q[keep], uv[keep]
+            return self._shapes.shapes(p, q, uv)
 
     def recent_looks(self, n_max: int = RECENT_LOOKS_MAX) -> Dict[int, List[Tuple[tuple, str, float]]]:
         """M18: per face, up to n_max distinct pointings looked at over the last RATE_WINDOW_S of scenario time
@@ -236,18 +243,19 @@ class RadarPlayer:
             out: Dict[int, List[Tuple[tuple, str, float]]] = {}
             if not self._recent:
                 return out
-            faces = np.concatenate([f for _t, f, _b, _p in self._recent])
-            bands = np.concatenate([b for _t, _f, b, _p in self._recent])
-            pts = np.concatenate([p for _t, _f, _b, p in self._recent])
+            faces = np.concatenate([f for _t, f, _b, _p, _d in self._recent])
+            bands = np.concatenate([b for _t, _f, b, _p, _d in self._recent])
+            pts = np.concatenate([p for _t, _f, _b, p, _d in self._recent])
+            dirs = np.concatenate([d for _t, _f, _b, _p, d in self._recent])    # (gap A: as transmitted)
             for face in range(4):
-                sel = faces == face
+                sel = np.flatnonzero(faces == face)
                 ps, first = np.unique(pts[sel], return_index=True)
-                bs = bands[sel][first]
+                rows = sel[first]
                 if len(ps) > n_max:
                     k = np.linspace(0, len(ps) - 1, n_max).round().astype(int)
-                    ps, bs = ps[k], bs[k]
-                out[face] = [(tuple(float(x) for x in s.p_dir_t[int(p)]), BANDS[int(b)], float(s.p_freq[int(p)]))
-                             for p, b in zip(ps, bs)]
+                    ps, rows = ps[k], rows[k]
+                out[face] = [(tuple(float(x) for x in dirs[r]), BANDS[int(bands[r])], float(s.p_freq[int(p)]))
+                             for p, r in zip(ps, rows)]
             return out
 
 

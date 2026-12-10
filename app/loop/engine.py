@@ -17,7 +17,7 @@ oracle) and never reads the world. Each advance(dt):
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import List, Optional
 
 from core import scheduler as sch
@@ -25,7 +25,8 @@ from core.params import P
 
 from . import tables as lt
 from .interface import Echo, Look, RadarInputs
-from .outcome import Detection, Outcome, dir_key, false_alarms_per_pointing
+from .outcome import Detection, Outcome, dir_key, false_alarms_per_pointing, parse_plan_ref
+from .pointing import BANDS, Pointer
 from .schedule import Event, OnlineScheduler
 
 C_KMPS = 299792.458
@@ -42,6 +43,7 @@ class Step:
     looks: List[Look] = field(default_factory=list)
     echoes: List[Echo] = field(default_factory=list)
     detections: List[Detection] = field(default_factory=list)
+    lost: List[int] = field(default_factory=lambda: [0, 0, 0, 0])   # gap A: looks lost by rotation, per face
 
 
 class Engine:
@@ -67,6 +69,9 @@ class Engine:
                                    for p in range(len(fs.p_sector)) if fe_.p_valid[p]}
         r_max = max([v[0] for v in volume.values()] + [0.0])
         self.lookahead_s = 2.0 * r_max / C_KMPS + 1e-3
+        # (gap A, loop/pointing.py) the pointings of the volumes not tied to the ship follow them
+        self._sid_ix = {sid: i for i, sid in enumerate(secs)}
+        self.pointer = Pointer(mission, inputs.nav, list(secs), nav_many=inputs.nav_many)
         self.t = float(t0_s)
         self._pending: List[Event] = []
         self._horizon = float(t0_s)
@@ -81,15 +86,39 @@ class Engine:
         self._pending = [e for e in self._pending if e.t_s >= t1]
         step = Step(self.t, t1, now)
         looks = [lk for ev in now for lk in ev.looks]
+        planned = [None] * len(looks)
+        if looks and self.pointer.active:            # gap A: turned at their transmit instant, lost beyond the face
+            looks, planned, step.lost = self._turn(looks)
         many = self.inputs.oracle_many
         answers = many(looks) if many is not None else [self.inputs.oracle(lk) for lk in looks]
-        for lk, echoes in zip(looks, answers):
-            ech, det = self.outcome.look(lk, echoes, self.sched.slots(lk.band))
+        for lk, echoes, pd in zip(looks, answers, planned):
+            ech, det = self.outcome.look(lk, echoes, self.sched.slots(lk.band), pd)
             step.looks.append(lk)
             step.echoes.extend(ech)
             step.detections.extend(det)
         self.t = t1
         return step
+
+    def _turn(self, looks: List[Look]):
+        """(the looks as transmitted, their planned directions, lost per face): loop.pointing.Pointer.turn."""
+        import numpy as np
+        ts = np.array([lk.t_s for lk in looks])
+        ix = np.array([self._sid_ix.get(parse_plan_ref(lk.waveform)[0], -1) for lk in looks], np.int64)
+        d0 = np.array([lk.dir_ship for lk in looks], float)
+        face = np.array([lk.face for lk in looks], np.int64)
+        band = np.array([BANDS.index(lk.band) for lk in looks], np.int64)
+        f = np.array([lk.freq_ghz for lk in looks])
+        d, cos_t, lost = self.pointer.turn(ts, ix, d0, face, band, f)
+        cos0 = self.pointer.planned_cos(d0, face)
+        out, planned, n_lost = [], [], [0, 0, 0, 0]
+        for j, lk in enumerate(looks):
+            if lost[j]:
+                n_lost[lk.face] += 1
+                continue
+            out.append(replace(lk, dir_ship=tuple(float(x) for x in d[j]),
+                               hpbw_deg=float(lk.hpbw_deg * cos0[j] / max(cos_t[j], 1e-3))))
+            planned.append(lk.dir_ship)
+        return out, planned, n_lost
 
     def run_to(self, t_end: float, step_s: float = 1.0, progress_cb=None) -> Step:
         """Headless: every step up to t_end gathered in one Step; progress_cb(t, step) after each."""
@@ -100,6 +129,7 @@ class Engine:
             total.looks.extend(st.looks)
             total.echoes.extend(st.echoes)
             total.detections.extend(st.detections)
+            total.lost = [a + b for a, b in zip(total.lost, st.lost)]
             total.t1_s = st.t1_s
             if progress_cb is not None:
                 progress_cb(self.t, st)

@@ -166,9 +166,10 @@ class BeamShapes:
                 inside = serves & opt.relief_cells(code, phi, eps)
                 self._rng[new[inside]] = np.maximum(self._rng[new[inside]], self._range[vid])
 
-    def shapes(self, p: np.ndarray, q: np.ndarray):
+    def shapes(self, p: np.ndarray, q: np.ndarray, uv: Optional[np.ndarray] = None):
         """For looks at pointings p of ranks q in their dwells: (base (n, SIDES, 3) metres from the aperture station
-        in the ship frame, unit directions (n, SIDES, 3), range km (n,), face (n,))."""
+        in the ship frame, unit directions (n, SIDES, 3), range km (n,), face (n,)). uv: the (u, v) each look was
+        really transmitted at on its face (gap A, the pointing turned with the ship); None: the planned ones."""
         p = np.asarray(p, np.int64)
         q = np.asarray(q, np.int64)
         n = len(p)
@@ -180,7 +181,7 @@ class BeamShapes:
         du, dv, rng, kind = self._du[p], self._dv[p], self._rng[p], self._kind[p]
         fr = self._frames[face]                                         # (n, 3, 3): n, e_u, e_v
         nn, eu, ev = fr[:, 0], fr[:, 1], fr[:, 2]
-        uv = self.s.p_uv[p]
+        uv = self.s.p_uv[p] if uv is None else np.asarray(uv, float).reshape(-1, 2)
         u = uv[:, 0:1] + 0.5 * du[:, None] * np.cos(PSI)[None, :]
         v = uv[:, 1:2] + 0.5 * dv[:, None] * np.sin(PSI)[None, :]
         r2 = u * u + v * v

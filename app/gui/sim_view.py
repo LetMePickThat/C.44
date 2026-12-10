@@ -2183,12 +2183,13 @@ class SimView(QWidget):
             return
         self._radar_box_wall = now
         from sim import radar_drift as rd
-        lines = [("face  looks/s  dets/s   FA/s", TEXT_COLOR)]
+        lines = [("face  looks/s  dets/s   FA/s  lost/s", TEXT_COLOR)]
         rates = self.radar.rates() or {}
         for f in range(4):
             r = rates.get(f, {})
+            lost = r.get("lost_per_s", 0.0)         # (gap A: looks turned beyond the face by the ship's rotation)
             lines.append((f"F{f}   {r.get('looks_per_s', 0.0):7.1f} {r.get('detections_per_s', 0.0):7.1f} "
-                          f"{r.get('false_alarms_per_s', 0.0):6.1f}", TEXT_COLOR))
+                          f"{r.get('false_alarms_per_s', 0.0):6.1f} {lost:7.1f}", ALERT_COLOR if lost > 0 else TEXT_COLOR))
         val, err = self.radar.drift()
         if err:
             lines.append((f"drift: stopped ({err[:60]})", ALERT_COLOR))

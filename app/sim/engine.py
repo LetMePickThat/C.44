@@ -94,6 +94,16 @@ class Navigation:
             w = w + RATE_SIGMA_DPS * g.standard_normal(3)
         return m, w, r, v
 
+    def many(self, ts: np.ndarray):
+        """(m ship -> ICRF (n, 3, 3), r km (n, 3), v km/s (n, 3)) of the messages stamped ts, all at once (radar
+        skeleton gap A: the pointings turned at every look); None with navigation errors (the latency and the noise
+        are drawn per message: one at a time, Navigation.state)."""
+        if self.errors:
+            return None
+        ts = np.asarray(ts, float)
+        r, v = geo.ship_states_many(self.truth, ts)
+        return geo.ship_m_many(self.truth, ts), r + self.dr_km, v + self.dv_kms
+
     def message(self, t: float, label: Optional[str] = None) -> dict:
         """A navigation message in the format of core/frames.py (+ w_ship_dps)."""
         m, w, r, v = self.state(t)

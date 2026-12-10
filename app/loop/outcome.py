@@ -129,8 +129,10 @@ class Outcome:
         k = bisect.bisect_right(slots, (t_rx, math.inf)) - 1
         return k >= 0 and slots[k][0] <= t_rx < slots[k][1]
 
-    def look(self, lk: Look, echoes: Sequence[Echo],
-             slots: Sequence[Tuple[float, float]] = ()) -> Tuple[List[Echo], List[Detection]]:
+    def look(self, lk: Look, echoes: Sequence[Echo], slots: Sequence[Tuple[float, float]] = (),
+             plan_dir: Optional[Sequence[float]] = None) -> Tuple[List[Echo], List[Detection]]:
+        """plan_dir: the look's planned direction when the play turned it (gap A, loop/pointing.py): the key of its
+        false-alarm weight (the relief); None: its own direction."""
         sid, i = parse_plan_ref(lk.waveform)
         st = self.tables.sectors.get(sid)
         if st is None or not st.valid[i]:
@@ -147,7 +149,7 @@ class Outcome:
                 det.append(Detection(lk.look_id, lk.t_s, lk.face, lk.band, e.range_km, e.range_rate_mps,
                                      e.off_u_deg, e.off_v_deg, snr, idx))
         mean_fa = self.fa.get((sid, int(lk.face)), 0.0)
-        lw = self.listen.get(dir_key(lk.dir_ship)) if self.listen else None
+        lw = self.listen.get(dir_key(lk.dir_ship if plan_dir is None else plan_dir)) if self.listen else None
         if lw is not None:
             mean_fa *= lw[0]
         if mean_fa > 0.0:
