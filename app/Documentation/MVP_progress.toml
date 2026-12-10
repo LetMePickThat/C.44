@@ -304,6 +304,21 @@ tasks = [
 ]
 
 [[phase]]
+id = "GUI"
+group = "after"
+title = "Radar Suite: the Scenario Editor, the mission preparation and the Player in one application, three layers Scenario / Mission / Play (user, 10 December 2026: a trial, the three tools kept)"
+spec = "proposal accepted 10 December 2026, values 1-8 [D] (name, layers, step bar on top, colours, shared document without autosave, hard block of Play, 3D views kept, first screen trial after G2)"
+tasks = [
+  { id = "G0", title = "Shell: step bar with each layer's state, banners in their colours, File menu, Ctrl+1/2/3, empty layers", state = "done", owner = "claude", date = "2026-12-10", note = "4dcff7f: gui/suite_window.py, radar_suite.py, Radar Suite.bat; states read from the work file (scenario, exact plan and verdict, play ready / blocked with the reason)" },
+  { id = "G1", title = "Scenario layer: the Scenario Editor (ScenarioTab) in the layer, its primary action Simulate the flight plan, File New / Save / Save as on the work file", state = "todo", owner = "claude" },
+  { id = "G2", title = "Mission layer: Preparation, Profile and Results as sub-tabs, its primary action Compute", state = "todo", owner = "claude" },
+  { id = "G2-check", title = "First screen trial of the suite (G0-G2) by the user", state = "todo", owner = "user" },
+  { id = "G3", title = "Play layer: the Player's 3D view and radar layer, read-only, red edge while playing, paused when left", state = "todo", owner = "claude" },
+  { id = "G4", title = "States between layers: one document in memory, Mission stale and Play blocked after an edit, 'go to' links from a block", state = "todo", owner = "claude" },
+  { id = "G5", title = "Menus, shortcuts and status bars made uniform; graphics memory measured with two 3D views open", state = "todo", owner = "both" },
+]
+
+[[phase]]
 id = "after"
 group = "after"
 title = "After the MVP"
@@ -316,6 +331,5 @@ tasks = [
   { id = "R5", title = "RMPv2 playable: clock x1 to x100, Truth / CMS views, live resources", state = "todo", owner = "both" },
   { id = "R6", title = "Session log, validation against exact slices asked during the play (+/-10 %)", state = "todo", owner = "both" },
   { id = "6.5+", title = "Following steps of phase 6", state = "todo", owner = "both" },
-  { id = "GUI", title = "Radar Suite: Scenario Editor, mission preparation and Player in one application, three layers (Scenario / Mission / Play), G0-G5 (a trial, the three tools kept)", state = "doing", owner = "both", note = "proposal accepted 10 Dec, values 1-8 [D]; G0 shell coded 10 Dec (gui/suite_window.py, radar_suite.py, Radar Suite.bat): step bar with states read from the work file, banners, colours, File menu, Ctrl+1/2/3; next G1 Scenario layer" },
   { id = "7.1", title = "Operator manual (very end of development)", state = "todo", owner = "both" },
 ]
