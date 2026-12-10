@@ -260,11 +260,11 @@ title = "R5-min: the MVP, a minimal playable RMPv2 on KKV test"
 spec = "RMPv2_specification.md"
 tasks = [
   { id = "R5m-a", title = "Framing with the user (every variable): clock, views, what is shown of the detections", state = "done", owner = "both", date = "2026-12-09", note = "RMPv2_specification.md section 10, M1-M10, all as proposed; coded after R1 h and SINC" },
-  { id = "R5m-b", title = "Clock x1 to x100, slow-down shown when the pace is not held", state = "todo", owner = "claude", version = "V6.55.1", note = "b1 clock -> engine adapter loop/player.py done 10 Dec 2026 (headless test passed); b2 the editor's clock next" },
-  { id = "R5m-c", title = "Truth / radar view", state = "todo", owner = "claude" },
-  { id = "R5m-d", title = "Raw detections live on KKV test with the fixed plan", state = "todo", owner = "claude" },
-  { id = "R5m-e", title = "Speed measured in the window (x100 held?); g-5 decided again if not", state = "todo", owner = "both" },
-  { id = "R5m-f", title = "Tests (user's OK)", state = "todo", owner = "both" },
+  { id = "R5m-b", title = "Clock x1 to x100, slow-down shown when the pace is not held", state = "done", owner = "claude", date = "2026-12-10", version = "V6.55.1", note = "b1 loop/player.py (headless test passed); b2 the clock: first a switch of the Scenario Editor, moved the same day (user) into a dedicated Radar Mission Player (radar_player.py, gui/player_window.py, Radar Mission Player.bat; M1 changed, one application for the three tools in V2)" },
+  { id = "R5m-c", title = "Truth / radar view", state = "done", owner = "claude", date = "2026-12-10", note = "Truth / Radar / Both in the playback bar, Both at start (M16); not checked on screen yet" },
+  { id = "R5m-d", title = "Raw detections live on KKV test with the fixed plan", state = "done", owner = "claude", date = "2026-12-10", note = "6 px pending dots fading over 5 s; per-face counters box; drift lines: attitude since t_nav, real vs plan sky noise per face, orange > 1 deg / 0.5 dB (M17-M19, sim/radar_drift.py); not checked on screen yet" },
+  { id = "R5m-e", title = "Speed measured in the window (x100 held?); g-5 decided again if not", state = "todo", owner = "both", note = "launcher done with R5m-b (Radar Mission Player.bat); the pace at x100 to read on the badge during the on-screen check" },
+  { id = "R5m-f", title = "Tests (user's OK)", state = "done", owner = "both", date = "2026-12-10", note = "adapter (with recent looks), drift meter, parameters read: passed (a first drift failure fixed: attitude angle by atan2)" },
   { id = "R5m-g", title = "On-screen check by the user: MVP reached", state = "todo", owner = "user" },
 ]
 

@@ -2,11 +2,11 @@
 
 This document is **generated** by `tools/gen_param_trace.py` at the end of every full test pass N3; do not edit it by hand. For every parameter of the model and of the scenario simulator it gives the value, unit, status, date and source written in `radar_system.toml`, the modules and functions of the code that read it (recorded while the N3 computes the test missions and runs the test suite), the section of the reference `Documentation/design/radar_design.tex` that describes it, and the history of its changes of value and of status taken from git. The settings of the tool (`[tool.*]`) are listed in an annex with their value and unit only.
 
-- Model version: **V6.55.0**
-- Stamp of the values: `704f64a452f0422c`
+- Model version: **V6.55.1**
+- Stamp of the values: `abc9158b644fb7fb`
 - Stamp of the statuses: `85840e2148cfcbf3`
-- Generated on 2026-12-10, at commit `2d464e2`
-- Entries: 589 of the model and the simulator (V: 535, D: 54, ?: 0), 349 settings of the tool
+- Generated on 2026-12-10, at commit `8a990b0`
+- Entries: 589 of the model and the simulator (V: 535, D: 54, ?: 0), 350 settings of the tool
 - Readers recorded in: case_mission_environment, case_mission_example, case_mission_example_csv, case_mission_frames, case_mission_redundancy_demo, case_mission_sky_demo, case_mission_synthetic_mix, case_mission_target_library, case_mission_veille500, case_model, cost_table, self_test, suite
 - Parameters read only when a module is loaded (a module constant): 186. For those, the reader given is the module, not the function in which the value acts.
 - Parameters with no reader recorded: 0
@@ -1292,6 +1292,7 @@ Changes of value and of status:
 | `tool.optimizer.max_wf_per_sector` | 4 |  |
 | `tool.optimizer.short_tol` | 0.01 |  |
 | `tool.optimizer.short_rank_band` | 0.05 |  |
+| `tool.optimizer.short_struct_min` | 0.05 |  |
 | `tool.optimizer.n_alphas` | 21 |  |
 | `tool.optimizer.short_penalty` | 1e+06 |  |
 | `tool.optimizer.sphere_res_deg` | 0.2 |  |
