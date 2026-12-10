@@ -81,14 +81,14 @@ def sector_on(sec: dict) -> bool:
 
 
 def plan(mission: dict, **kw) -> dict:
-    """The rule-based plan of a mission (core/optimizer.run with planner RULES), in the exact's result format, with
-    its computing time under "planner"."""
+    """The rule-based plan of a mission (core/optimizer.run with planner RULES), in the exact's result format
+    ("planner": {"kind": "RULES"}), its computing time under "_planner_wall_s"."""
     from . import optimizer as mo
     mis = copy.deepcopy(mission)
     mis.setdefault("global", {})["planner"] = RULES
     t0 = time.perf_counter()
     out = mo.run(mis, **kw)
-    out["planner"] = {"kind": RULES, "wall_s": time.perf_counter() - t0}
+    out["_planner_wall_s"] = time.perf_counter() - t0      # ("_": the run's own, left out of the plan identity)
     return out
 
 

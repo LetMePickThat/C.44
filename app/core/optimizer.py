@@ -2880,9 +2880,12 @@ def run(mission: dict, progress_cb=None, cancel_cb=None, workers: Optional[int] 
         resumed = ckp.saved_parts(checkpoint_dir, validity)
         ckp.start(checkpoint_dir, validity, _stop_after)
     try:
-        with rules.running(rules.is_rules(mission)):   # rule-based planner: the allocation reads it (P3)
+        use_rules = rules.is_rules(mission)
+        with rules.running(use_rules):                 # rule-based planner: the allocation reads it (P3)
             out = _run_top(mission, progress_cb, cancel_cb, workers, keep_plans, stage_cb, _reuse, _relieved,
                            progress_file, diagnostics, resumed)
+        if use_rules:                                  # (the result says which planner made it; an exact's says
+            out["planner"] = {"kind": rules.RULES}     # nothing: its format unchanged)
         if own_ck and not out.get("cancelled"):
             ckp.stop()
             ckp.clear(checkpoint_dir)               # (P7: the calculation ended, its parts no longer needed)

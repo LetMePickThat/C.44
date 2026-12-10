@@ -79,7 +79,7 @@ def test_rules_plan_and_engine_swap(tmp_path):
     mission = {"global": md.empty_mission()["global"], "sectors": [sec]}
     ex = mo.run(json.loads(json.dumps(mission)), workers=1, keep_plans=True, diagnostics=False)
     ru = rules.plan(json.loads(json.dumps(mission)), workers=1, keep_plans=True, diagnostics=False)
-    assert ru["planner"]["kind"] == "RULES" and ru["planner"]["wall_s"] > 0
+    assert ru["planner"]["kind"] == "RULES" and ru["_planner_wall_s"] > 0 and "planner" not in ex
     assert set(ex) <= set(ru)
     assert set(ex["sectors"][0]) - {"_plan"} <= set(ru["sectors"][0])
     assert all(rules.SECTOR_KEY not in r for r in ru["sectors"])

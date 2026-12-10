@@ -189,9 +189,11 @@ class ResultsTab(QWidget):
         self._badge_detail = (inst + (f", computed {when}" if when else "")
                               + (f", model V{ver}" if ver else ", model version not recorded")
                               + (f" (the tool is at V{rm.MODEL_VERSION})" if ver and ver != rm.MODEL_VERSION else ""))
-        self.badge = uc.source_badge("exact", self._badge_detail,
-                                     tip="Exact calculation of the mission at this instant (the live load under the "
-                                         "view stays an estimate)")   # U3 (user, 11 November 2026)
+        self._rules = (self.result.get("planner") or {}).get("kind") == "RULES"     # rule-based planner P4
+        self.badge = uc.source_badge("rules" if self._rules else "exact", self._badge_detail,
+                                     tip=("Rule-based plan" if self._rules else "Exact calculation")
+                                     + " of the mission at this instant (the live load under the view stays an "
+                                       "estimate)")   # U3 (user, 11 November 2026)
         v.addWidget(self.badge)
         self.cb_kept = QComboBox()                 # 5.7 F1: every exact calculation kept with the mission
         self.cb_kept.setToolTip("The exact calculations kept with the mission (instant, time of the calculation, "
@@ -661,8 +663,10 @@ class ResultsTab(QWidget):
     def set_outdated(self, outdated: bool) -> None:
         """One file: a result reopened with its mission, the mission edited since (the result kept, said outdated)."""
         self.outdated = bool(outdated)
-        uc.set_source(self.badge, "exact" if not outdated else "outdated", self._badge_detail,
-                      "Exact calculation of the mission at this instant" + (
+        kind = "rules" if getattr(self, "_rules", False) else "exact"
+        uc.set_source(self.badge, kind if not outdated else kind + "_outdated" if kind == "rules" else "outdated",
+                      self._badge_detail,
+                      ("Rule-based plan" if kind == "rules" else "Exact calculation") + " of the mission at this instant" + (
                           "; the mission was edited since: calculate again" if outdated else ""))
 
     def set_kept(self, labels: List[str], current: int) -> None:

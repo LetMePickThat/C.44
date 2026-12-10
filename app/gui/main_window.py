@@ -266,11 +266,13 @@ class MainWindow(QMainWindow):
     def _run(self, mission: dict) -> None:
         """`mission` is the frozen copy the results tab will show."""
         if self.calculation_running():                # (P6: the window is not modal any more)
-            QMessageBox.information(self, "Calculation", "An exact calculation is already running: wait for its end "
+            QMessageBox.information(self, "Calculation", "A calculation is already running: wait for its end "
                                     "or cancel it first.")
             return
+        from core import rules
         from gui.calc_progress import CalcProgress, options_text
-        self._progress_dlg = CalcProgress(self, "Exact calculation", options_text(mission))   # P5, P6, P8
+        title = "Rule-based plan" if rules.is_rules(mission) else "Exact calculation (benchmark)"   # planner P4
+        self._progress_dlg = CalcProgress(self, title, options_text(mission))   # P5, P6, P8
         from core import background                  # (user, 13 November 2026: the fast estimate paused while
         background.pause_estimate(True)               # the exact calculation runs, resumed at its end)
         self.prep.view._update_badge()

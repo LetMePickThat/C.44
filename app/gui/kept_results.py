@@ -69,7 +69,9 @@ def label(entry: dict, mission_sig: str) -> str:
     t = entry.get("t_s")
     inst = f"t = {float(t):g} s" if t is not None else "mission instant"
     when = entry.get("computed") or ""
-    return inst + (f" · {when}" if when else "") + (" · current" if fits(entry, mission_sig) else " · stale")
+    kind = "rules" if ((entry.get("exact") or {}).get("planner") or {}).get("kind") == "RULES" else "exact"   # P4
+    return (inst + f" · {kind}" + (f" · {when}" if when else "")
+            + (" · current" if fits(entry, mission_sig) else " · stale"))
 
 
 def markers(section, mission_sig: str) -> List[tuple]:
