@@ -105,8 +105,8 @@ def test_progress_dialog_of_rmp(tmp_path):
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from types import SimpleNamespace
     from PyQt5.QtWidgets import QApplication
-    from gui.calc_progress import CalcProgress, options_text
-    from gui.main_window import MainWindow
+    from suite.calc_progress import CalcProgress, options_text
+    from suite.main_window import MainWindow
     app = QApplication.instance() or QApplication([])
     fp = str(tmp_path / "m.progress.txt")
     tr = pg.Tracker(fp, {}, durations_path=str(tmp_path / "d.json"))

@@ -1925,7 +1925,7 @@ def test_main_window_fits_the_screen(monkeypatch):
     app = _qt()
     from PyQt5.QtCore import QRect, Qt
     from core.infra import mission as md
-    from gui import main_window as mw
+    from suite import main_window as mw
 
     class _Screen:
         def __init__(self, r):
@@ -1954,7 +1954,7 @@ def test_shared_selection():
     face branch; the selected volume's outline is drawn thick; setting the same selection again emits nothing."""
     app = _qt()
     from core.infra import mission as md
-    from gui import main_window as mw
+    from suite import main_window as mw
     from suite.scene_view import sector_actor_names
     here = os.path.dirname(__file__)
     m = md.load_mission(os.path.join(here, "missions", "mission_synthetic_mix.json"))
@@ -2062,7 +2062,7 @@ def test_kept_exact_calculations():
     """5.7 F1 (user, 29 November 2026): every exact calculation kept with the mission. M1 the same instant of the
     same mission replaced, of an edited mission both kept, another instant added; M2 no cap; M3 stale ones kept and
     said so; M4 the last made shown first; the former single-calculation section read as a list of one."""
-    from gui import kept_results as kr
+    from suite import kept_results as kr
 
     def e(t, sig, tag):
         return {"exact": {"tag": tag}, "computed": tag, "t_s": t, "mission_sig": sig, "mission": {}}
@@ -2096,7 +2096,7 @@ def test_kept_exact_calculations_marks_on_the_profile():
     from PyQt5.QtGui import QMouseEvent
     from PyQt5.QtWidgets import QApplication
     app = QApplication.instance() or QApplication([])
-    from gui import profile_tab as pt
+    from suite import profile_tab as pt
     tl = pt.Timeline()
     tl.resize(800, 300)
     tl.set_profile({"t_s": [0.0, 50.0, 100.0], "duration_s": 100.0, "volumes": {}, "faces": {}, "events": []})

@@ -39,8 +39,8 @@ positions** (`share = gr["pos"] / p_all * n_targets`), in the volume's environme
 | `core/plan/validation.py` (~l.153-215, 323) | verdict lines per volume and bracket (tracks held, unreachable) | the slice's complete verdict |
 | `core/estimate/cost_estimate.py` (~l.236-250, 567-598), `core/estimate/cost_profile.py` (~l.445-470) | fast estimate: track split per volume like its positions, peak per bracket | |
 | `core/plan/compute.py` (~l.209-243), `core/infra/report.py`, `core/estimate/diagnosis.py`, `core/track/repoint.py` | per-volume track figures (compute load, report, diagnosis) | |
-| `gui/prep_tab.py` (~l.57, 1405-1464) | bracket editor inside each volume | operator interface |
-| `gui/results_tab.py` (~l.131, 485, 773, 932) | track results per volume and bracket | |
+| `suite/prep_tab.py` (~l.57, 1405-1464) | bracket editor inside each volume | operator interface |
+| `suite/results_tab.py` (~l.131, 485, 773, 932) | track results per volume and bracket | |
 | `loop/schedule.py` (~l.229), `loop/outcome.py` (~l.164) | RMPv2: the plan's track classes (E1 reserved load until R3) | R3 real tracks: they follow Truth anywhere |
 | tests: `tests/test_physics.py` (~58 places), `tests/testbench.py`, `tests/impact_report.py`, every test mission | brackets per volume | large snapshot impact expected |
 
@@ -210,7 +210,7 @@ refreeze, reference cases, MODEL_VERSION 6.54.0, DI-4i docs and the user's check
 | `core/plan/validation.py` | a verdict row per track: held OK, dropped by the policy OK, cut for resources DEGRADED (NOK if protected), beyond the Ku reach ALERT |
 | `core/track/exact_slice.py` | `exact_slice(mission, track_doc, plan=None)`: price, admit (protected, level, cost / S; unused resources, else the search degraded when allowed, else cut), plan the search again under the admitted tracks, complete verdict |
 | `core/estimate/cost_estimate.py` | `fast_track_cost` (the exact update under a cold sky on a table filled as the tracks come), `track_file_demands`, peak brackets in the live estimate (`_with_peak`), the tracks of a file kept in the nominal view |
-| `gui/prep_tab.py` | Tracks at the peak / Peak level in the Volume window, Domain of interest in the mission settings |
+| `suite/prep_tab.py` | Tracks at the peak / Peak level in the Volume window, Domain of interest in the mission settings |
 
 ### 5.3 One track list in every method
 

@@ -27,7 +27,7 @@ from PyQt5.QtWidgets import (QFileDialog, QFrame, QHBoxLayout, QLabel, QMainWind
 
 from core.rf import geometry as geo
 from suite import controls as uc
-from gui.main_window import GRID_RES_DEG, HEADER_STYLE
+from suite.main_window import GRID_RES_DEG, HEADER_STYLE
 
 TITLE = "Radar Mission Player"
 SCENARIO_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scenarios")

@@ -2357,7 +2357,7 @@ def test_parameter_file_entries_are_complete():
 
 def test_every_parameter_is_read_by_the_code():
     """An entry nothing reads is a dead value (renamed or forgotten in the code)."""
-    import gui.main_window  # noqa: F401  (GUI defaults)
+    import suite.main_window  # noqa: F401  (GUI defaults)
     import core.plan.montecarlo  # noqa: F401  (step 5.4, command line only until M4)
     spec = importlib.util.spec_from_file_location("gen_cost_table", os.path.join(tb.ROOT, "tools", "gen_cost_table.py"))
     spec.loader.exec_module(importlib.util.module_from_spec(spec))
@@ -2366,7 +2366,7 @@ def test_every_parameter_is_read_by_the_code():
     import sim.propagate  # noqa: F401                               # phase 6: the truth (pass S2)
     import suite.sim_view  # noqa: F401                                # phase 6: the 3D views (Scenario Editor)
     import suite.maneuver_node  # noqa: F401                           # ... and their manoeuvre node
-    import gui.timeline_window  # noqa: F401                         # step 5.5 B: imported lazily by the Results tab
+    import suite.timeline_window  # noqa: F401                         # step 5.5 B: imported lazily by the Results tab
     import loop.plan  # noqa: F401                                   # 6.4-1: the plan identity of the radar run
     import sim.oracle  # noqa: F401                                  # 6.4-1: the echo oracle
     import loop.engine  # noqa: F401                                 # RMPv2 R1 f: [tool.loop] seed, play_step_s
@@ -2524,10 +2524,10 @@ def test_face_power_above_the_feeder_is_refused():
 def test_gui_modules_import():
     """The modules of the graphical interface import (offscreen Qt)."""
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-    import gui.main_window  # noqa: F401
-    import gui.prep_tab  # noqa: F401
-    import gui.results_tab  # noqa: F401
-    import gui.timeline_window  # noqa: F401
+    import suite.main_window  # noqa: F401
+    import suite.prep_tab  # noqa: F401
+    import suite.results_tab  # noqa: F401
+    import suite.timeline_window  # noqa: F401
     import suite.diagnosis_panel  # noqa: F401
 
 

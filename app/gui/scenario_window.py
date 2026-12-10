@@ -20,7 +20,7 @@ from PyQt5.QtWidgets import QFrame, QHBoxLayout, QMainWindow, QMenu, QShortcut, 
 
 from core.rf import geometry as geo
 from suite import controls as uc
-from gui.main_window import GRID_RES_DEG, HEADER_STYLE, PRIMARY_STYLE
+from suite.main_window import GRID_RES_DEG, HEADER_STYLE, PRIMARY_STYLE
 from suite.scenario_tab import ScenarioTab
 
 TITLE = "Scenario Editor"

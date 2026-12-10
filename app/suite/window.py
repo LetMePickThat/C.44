@@ -246,6 +246,28 @@ class ScenarioPage(QWidget):
         """(the editor shows the scenario itself)"""
 
 
+class MissionPage(QWidget):
+    """The Mission layer's place: the mission preparation bound to the document (suite/mission_layer.py), built at
+    the layer's first entry (G4, user 11 December 2026: the finished tool's code reused)."""
+
+    def __init__(self, L: dict):
+        super().__init__()
+        self.L = L
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        self.layer = None
+
+    def ensure_layer(self, wd, on_modes):
+        if self.layer is None:
+            from .mission_layer import MissionLayer
+            self.layer = MissionLayer(wd, on_modes)
+            self.layout().addWidget(self.layer, 1)
+        return self.layer
+
+    def show_state(self, summary: str, state=None) -> None:
+        """(the preparation shows the mission itself)"""
+
+
 class SuiteWindow(QMainWindow):
     """Radar Suite: the step bar, the banner and work area of the current layer, the File menu, the status bar; the
     work file held in memory (suite/document.WorkDocument, G1)."""
@@ -271,7 +293,8 @@ class SuiteWindow(QMainWindow):
         self.layer_pages: list = []
         for L in LAYERS:
             self.banners.addWidget(LayerBanner(L))
-            page = ScenarioPage(L) if L["key"] == "scenario" else LayerPage(L, self.show_layer)
+            page = ScenarioPage(L) if L["key"] == "scenario" else MissionPage(L) if L["key"] == "mission" \
+                else LayerPage(L, self.show_layer)
             self.pages.addWidget(page)
             self.layer_pages.append(page)
         self.banners.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
@@ -310,6 +333,8 @@ class SuiteWindow(QMainWindow):
             if slot is not None:
                 prim.clicked.connect(lambda: slot())
             self._refresh()
+        if i == 1:
+            self._enter_mission()
         self.banners.setCurrentIndex(i)
         self.banners.setFixedHeight(self.banners.currentWidget().sizeHint().height())
         self.pages.setCurrentIndex(i)
@@ -322,6 +347,49 @@ class SuiteWindow(QMainWindow):
         else:
             self.statusBar().showMessage(f"{LAYERS[i]['name'].title()}: {LAYERS[i]['question']}")
 
+    def _enter_mission(self) -> None:
+        """The Mission layer: built at its first entry (its banner's sub-tabs and "Compute" driving the preparation's
+        tabs and Calculate, with its menu of kinds); at each entry its flight plan follows the scenario's edits."""
+        page = self.layer_pages[1]
+        if page.layer is None:
+            lay = page.ensure_layer(self.wd, self._mission_tabs)
+            lay.prep.confirm_discard = self.confirm_discard     # (its import asks the suite: one file, written whole)
+            lay.prep.save = self.save
+            lay.prep.save_as = self.save_as
+            banner = self.banners.widget(1)
+            for k, b in enumerate(banner.tab_buttons):
+                b.setCheckable(True)
+                b.setToolTip("")
+                b.clicked.connect(lambda _c=False, k=k: self._mission_tab(k))
+            prim = banner.primary
+            run = lay.calc_button()
+            prim.setEnabled(True)
+            prim.setToolTip(run.toolTip())
+            prim.setMenu(run.menu())
+            prim.setPopupMode(QToolButton.MenuButtonPopup)
+            prim.clicked.connect(run.click)
+            self._mission_tabs()
+        else:
+            page.layer.sync_scenario()
+
+    def _mission_tab(self, k: int) -> None:
+        lay = self.layer_pages[1].layer
+        idx = lay.sub_tabs()[k]
+        if idx is not None:
+            lay.modes.setCurrentIndex(idx)
+        self._mission_tabs()
+
+    def _mission_tabs(self) -> None:
+        """The banner's sub-tabs as the preparation's modes: the one shown checked, Results only with a result."""
+        lay = self.layer_pages[1].layer
+        if lay is None:
+            return
+        cur = lay.modes.currentIndex()
+        for b, idx in zip(self.banners.widget(1).tab_buttons, lay.sub_tabs()):
+            b.setEnabled(idx is not None)
+            b.setChecked(idx is not None and idx == cur)
+        self.banners.widget(1).primary.setVisible(cur == lay.sub_tabs()[0])
+
     def current_layer(self) -> int:
         return self.pages.currentIndex()
 
@@ -330,9 +398,10 @@ class SuiteWindow(QMainWindow):
         """A change of the document: the states; the whole document (new, open, save): the layers reload it (the
         scenario layer's own edits come back here as "scenario": nothing to reload)."""
         self._refresh()
-        lay = self.layer_pages[0].layer
-        if lay is not None and name == "":
-            lay.reload()
+        if name == "":
+            for page in self.layer_pages[:2]:
+                if page.layer is not None:
+                    page.layer.reload()
 
     def _refresh(self) -> None:
         """After every change of the document: the title, the steps' states and the layers' pages (computed from
@@ -384,6 +453,25 @@ class SuiteWindow(QMainWindow):
             sub.setEnabled(bool(lay.loaded))
             for text, slot, icon in lay.own_commands():
                 act = sub.addAction(text, slot)
+                ic = std_icon(self, icon)
+                if ic is not None:
+                    act.setIcon(ic)
+        mis = self.layer_pages[1].layer
+        if mis is not None:                                   # the Mission layer's own commands, in its sub-menu
+            sub = self.menu.addMenu("Mission")
+            heads = {}
+            for text, slot, icon, enabled in mis.own_commands():
+                if text == "---":
+                    sub.addSeparator()
+                    continue
+                menu = sub
+                if "::" in text:                              # "Submenu::Command"
+                    head, text = text.split("::", 1)
+                    if head not in heads:
+                        heads[head] = sub.addMenu(head)
+                    menu = heads[head]
+                act = menu.addAction(text, slot)
+                act.setEnabled(enabled)
                 ic = std_icon(self, icon)
                 if ic is not None:
                     act.setIcon(ic)
@@ -476,11 +564,18 @@ class SuiteWindow(QMainWindow):
         return True
 
     def closeEvent(self, event) -> None:
+        mis = self.layer_pages[1].layer
+        if mis is not None and mis.calculation_running():
+            QMessageBox.information(self, "Close", "A calculation is running: cancel it (its window) and wait for it "
+                                    "to stop before closing.")
+            event.ignore()
+            return
         if not self.confirm_discard():
             event.ignore()
             return
-        if self.layer_pages[0].layer is not None:
-            self.layer_pages[0].layer.close_layer()
+        for page in self.layer_pages[:2]:
+            if page.layer is not None:
+                page.layer.close_layer()
         super().closeEvent(event)
 
     def show_default(self) -> None:

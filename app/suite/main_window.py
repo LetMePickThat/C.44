@@ -26,9 +26,9 @@ from core.plan import optimizer as mo
 from core.rf import radar_model as rm
 from core.infra.params import P
 from suite import controls as uc
-from gui.results_tab import ResultsTab
-from gui.prep_tab import PrepTab
-from gui.profile_tab import ProfileTab
+from suite.results_tab import ResultsTab
+from suite.prep_tab import PrepTab
+from suite.profile_tab import ProfileTab
 
 GRID_RES_DEG = P.get("tool.display.grid_res_deg")   # direction-sphere raster of the 3D views and the fast estimate (shared by both tabs)
 
@@ -123,7 +123,7 @@ class MainWindow(QMainWindow):
         self._add_mode("Mission preparation", self.prep, [self.prep.file_label], self.prep.b_run)
         # the mission along its linked scenario's flight plan (option A, passes T1-T3, user 10 November 2026)
         self.profile = ProfileTab(lambda: (self.prep.mission, getattr(self.prep, "_link", None), self.prep.path))
-        from gui.selection import Selection           # (5.5 E1: one selection for the whole window, Q3)
+        from suite.selection import Selection           # (5.5 E1: one selection for the whole window, Q3)
         self.selection = Selection(self)
         self.prep.attach_selection(self.selection)
         self.profile.attach_selection(self.selection)
@@ -225,8 +225,8 @@ class MainWindow(QMainWindow):
         self.menu.addAction("About...", lambda: uc.show_about(self, TITLE_V))
 
     def _open_params(self) -> None:
-        """The parameter file (gui/params_window.py), modal: the values apply when the tool starts again."""
-        from gui.params_window import ParamsWindow
+        """The parameter file (suite/params_window.py), modal: the values apply when the tool starts again."""
+        from suite.params_window import ParamsWindow
         ParamsWindow(self).exec_()
 
     def _shortcut(self, cmd: str) -> None:
@@ -270,7 +270,7 @@ class MainWindow(QMainWindow):
                                     "or cancel it first.")
             return
         from core.estimate import rules
-        from gui.calc_progress import CalcProgress, options_text
+        from suite.calc_progress import CalcProgress, options_text
         title = "Rule-based plan" if rules.is_rules(mission) else "Exact calculation (benchmark)"   # planner P4
         self._progress_dlg = CalcProgress(self, title, options_text(mission))   # P5, P6, P8
         from core.estimate import background  # (user, 13 November 2026: the fast estimate paused while
@@ -382,7 +382,7 @@ class MainWindow(QMainWindow):
 
     def _refresh_kept(self) -> None:
         """5.7 F1: the kept calculations in the Results selector and as marks on the Profile timeline."""
-        from gui import kept_results
+        from suite import kept_results
         from suite import scenario_link as slink
         section = self.prep.mission.get(slink.RESULTS_KEY)
         sig = slink.mission_signature(self.prep.mission)

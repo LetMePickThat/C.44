@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-MAIN -- entry point of the mission-preparation tool: opens the main window (gui/main_window.py) on an empty mission,
+MAIN -- entry point of the mission-preparation tool: opens the main window (suite/main_window.py) on an empty mission,
 or on the mission file given on the command line; the window imports / exports missions itself; the results open
 once a calculation finishes. The scenario is a separate tool: scenario_tool.py.
 Usage: python main.py [mission.json | mission.csv]   (--new, kept for old shortcuts, is the same as no argument)
@@ -20,7 +20,7 @@ from PyQt5.QtGui import QIcon
 from PyQt5.QtWidgets import QApplication, QMessageBox
 
 from core.infra import mission as md
-from gui.main_window import MainWindow
+from suite.main_window import MainWindow
 
 ICON = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "icons", "radar_mission_preparation.ico")
 APP_ID = "TLW.RadarMissionPreparation"

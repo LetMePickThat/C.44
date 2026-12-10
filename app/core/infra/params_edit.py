@@ -12,7 +12,7 @@ only the value of an entry's own line is rewritten, so every comment, alignment 
   check(text, edits)               the edited text loaded by the parameter loader: every value edited as asked, every
                                    other value unchanged (ParamError otherwise)
 
-No Qt dependency (gui/params_window.py shows it). The values are read once per process: an edit applies after the
+No Qt dependency (suite/params_window.py shows it). The values are read once per process: an edit applies after the
 tool is started again.
 """
 from __future__ import annotations

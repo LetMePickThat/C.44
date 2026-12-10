@@ -39,12 +39,12 @@ ends up counting as redundant), naming the dominant REASON_* this module's physi
 overlap A does not cover for B -- e.g. a long-range/slow-revisit watch sector and a short-range/fast-closing
 self-defence one can geometrically overlap and never be redundant either way (REASON_RANGE never closes in the
 slow-revisit direction, and the short-range side simply cannot reach the other's need). Since both directions of a
-geometric overlap are tested, a pair can carry up to two notes, one per direction -- gui.prep_tab looks up both.
+geometric overlap are tested, a pair can carry up to two notes, one per direction -- suite.prep_tab looks up both.
 core.plan.optimizer.overlaps() flags every geometric overlap on its own, independently of this module and without
-planning any waveform; gui.prep_tab uses pair_notes to turn that generic "budgeted independently, check for a
+planning any waveform; suite.prep_tab uses pair_notes to turn that generic "budgeted independently, check for a
 duplicated requirement if not" into the actual reason(s), instead of running a second, duplicate physics check.
 
-No Qt dependency: gui.prep_tab.RedundancyWorker runs find_redundancies() on a background thread.
+No Qt dependency: suite.prep_tab.RedundancyWorker runs find_redundancies() on a background thread.
 """
 from __future__ import annotations
 

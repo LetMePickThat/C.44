@@ -42,7 +42,7 @@ from core.track import threat as th
 from core.track import tracking as trk
 from core.track import trackmodel as tm
 from suite import controls as uc
-from gui import kept_results
+from suite import kept_results
 from suite import scenario_link as slink
 from sim import attitude as att
 from suite.scene_view import SceneView, SectorDraw

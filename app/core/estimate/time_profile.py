@@ -218,7 +218,7 @@ def events(ts: List[float], vols: Dict[str, dict]) -> List[dict]:
 
 def compute(mission: dict, link, progress_cb: Optional[Callable[[int, int], None]] = None,
             cancel_cb: Optional[Callable[[], bool]] = None) -> dict:
-    """The profile (format in gui/profile_tab.py's docstring); "cancelled": True when stopped early (partial)."""
+    """The profile (format in suite/profile_tab.py's docstring); "cancelled": True when stopped early (partial)."""
     ts_all = sample_instants(link)
     table = ce.cached_table()
     if table is None:

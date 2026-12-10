@@ -394,7 +394,7 @@ class ResultsTab(QWidget):
             self._open_timeline(int(name[1]) - 1)
 
     def _open_timeline(self, face) -> None:
-        from gui.timeline_window import TimelineWindow
+        from suite.timeline_window import TimelineWindow
         if not self.result.get("scheduler"):
             self.lbl_verify.setText("No scheduler output in this result: no timeline.")
             return
