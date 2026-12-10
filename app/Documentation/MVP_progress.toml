@@ -316,5 +316,6 @@ tasks = [
   { id = "R5", title = "RMPv2 playable: clock x1 to x100, Truth / CMS views, live resources", state = "todo", owner = "both" },
   { id = "R6", title = "Session log, validation against exact slices asked during the play (+/-10 %)", state = "todo", owner = "both" },
   { id = "6.5+", title = "Following steps of phase 6", state = "todo", owner = "both" },
+  { id = "GUI", title = "Radar Suite: Scenario Editor, mission preparation and Player in one application, three layers (Scenario / Mission / Play), G0-G5 (a trial, the three tools kept)", state = "doing", owner = "both", note = "proposal accepted 10 Dec, values 1-8 [D]; G0 shell coded 10 Dec (gui/suite_window.py, radar_suite.py, Radar Suite.bat): step bar with states read from the work file, banners, colours, File menu, Ctrl+1/2/3; next G1 Scenario layer" },
   { id = "7.1", title = "Operator manual (very end of development)", state = "todo", owner = "both" },
 ]

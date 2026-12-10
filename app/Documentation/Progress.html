@@ -44,7 +44,7 @@ footer{color:var(--text-2);font-size:12px;margin-top:28px}
 <h1>Radar project: progress, path to the MVP</h1>
 <p class='sub'>MVP: R5-min: minimal playable RMPv2 on KKV test (clock, Truth / radar view, raw detections), after 6.4-DI and R1 h</p>
 <div class='tiles'>
-<div class='tile'><div class='k'>Path to the MVP</div><div class='v'>82 %</div><div>56 of 68 tasks</div><div class='meter' role='img' aria-label='56 of 68 MVP tasks done'><span style='width:82.4%'></span></div><div class='k' style='margin-top:12px'>Whole project</div><div>125 of 145 tasks, 86 %</div><div class='meter' role='img' aria-label='125 of 145 tasks done'><span style='width:86.2%'></span></div></div>
+<div class='tile'><div class='k'>Path to the MVP</div><div class='v'>82 %</div><div>56 of 68 tasks</div><div class='meter' role='img' aria-label='56 of 68 MVP tasks done'><span style='width:82.4%'></span></div><div class='k' style='margin-top:12px'>Whole project</div><div>125 of 146 tasks, 86 %</div><div class='meter' role='img' aria-label='125 of 146 tasks done'><span style='width:85.6%'></span></div></div>
 <div class='tile'><div class='k'>Where we are</div><div class='v' style='font-size:20px'>SINC-d</div><div>Corrections where a gap is out of tolerance (e.g. sky noise in the fast track cost, recalibration on the slice DI-3e)</div><div class='note'>SINC &middot; Waiting for the user</div></div>
 <div class='tile'><div class='k'>Waiting for the user</div><ul><li><b>SINC-d</b> Corrections where a gap is out of tolerance (e.g. sky noise in the fast track cost, recalibration on the slice DI-3e)</li></ul></div>
 <div class='tile'><div class='k'>Next</div><ul><li><b>R5m-g</b> On-screen check by the user: MVP reached <span class='note'>(User)</span></li><li><b>RP-5</b> Ablation against the exact, decisions per dimension <span class='note'>(Both)</span></li><li><b>RP-6</b> Re-planning in the mission play (M15) <span class='note'>(Both)</span></li><li><b>RP-7</b> Clean-up, N3, refreeze, documentation <span class='note'>(Both)</span></li></ul></div></div>
@@ -247,7 +247,7 @@ footer{color:var(--text-2);font-size:12px;margin-top:28px}
 <tr data-s='todo'><td class='id'>SK-K</td><td class='dt'></td><td>K. Validation of the play</td><td class='st s-todo'><i aria-hidden='true'>○</i>To do</td><td class='ow'>Both</td><td class='dt'></td><td class='dt'></td></tr>
 </tbody></table><div class='note' style='padding:6px 14px'>Detail: Radar_skeleton_gap_analysis.md</div></details>
 <h3>After the MVP</h3>
-<details class='phase' open><summary><span class='t'>After the MVP</span><span class='n'>0 / 8</span><div class='meter' role='img' aria-label='0 of 8 done'><span style='width:0.0%'></span></div></summary>
+<details class='phase' open><summary><span class='t'>After the MVP</span><span class='n'>0 / 9</span><div class='meter' role='img' aria-label='0 of 9 done'><span style='width:0.0%'></span></div></summary>
 <table><thead><tr><th>Task</th><th>Version</th><th>Content</th><th>State</th><th>Who</th><th>Date</th><th>Ref</th></tr></thead><tbody>
 <tr data-s='todo'><td class='id'>refine</td><td class='dt'></td><td>Threat model and DI values measured on complete scenarios and refined (every value [D])</td><td class='st s-todo'><i aria-hidden='true'>○</i>To do</td><td class='ow'>Both</td><td class='dt'></td><td class='dt'></td></tr>
 <tr data-s='todo'><td class='id'>R2</td><td class='dt'></td><td>Online resource manager: priorities, shedding, just need, the plan chosen by instant, replanning triggers</td><td class='st s-todo'><i aria-hidden='true'>○</i>To do</td><td class='ow'>Both</td><td class='dt'></td><td class='dt'></td></tr>
@@ -256,9 +256,10 @@ footer{color:var(--text-2);font-size:12px;margin-top:28px}
 <tr data-s='todo'><td class='id'>R5</td><td class='dt'></td><td>RMPv2 playable: clock x1 to x100, Truth / CMS views, live resources</td><td class='st s-todo'><i aria-hidden='true'>○</i>To do</td><td class='ow'>Both</td><td class='dt'></td><td class='dt'></td></tr>
 <tr data-s='todo'><td class='id'>R6</td><td class='dt'></td><td>Session log, validation against exact slices asked during the play (+/-10 %)</td><td class='st s-todo'><i aria-hidden='true'>○</i>To do</td><td class='ow'>Both</td><td class='dt'></td><td class='dt'></td></tr>
 <tr data-s='todo'><td class='id'>6.5+</td><td class='dt'></td><td>Following steps of phase 6</td><td class='st s-todo'><i aria-hidden='true'>○</i>To do</td><td class='ow'>Both</td><td class='dt'></td><td class='dt'></td></tr>
+<tr data-s='doing'><td class='id'>GUI</td><td class='dt'></td><td>Radar Suite: Scenario Editor, mission preparation and Player in one application, three layers (Scenario / Mission / Play), G0-G5 (a trial, the three tools kept)<div class='note'>proposal accepted 10 Dec, values 1-8 [D]; G0 shell coded 10 Dec (gui/suite_window.py, radar_suite.py, Radar Suite.bat): step bar with states read from the work file, banners, colours, File menu, Ctrl+1/2/3; next G1 Scenario layer</div></td><td class='st s-doing'><i aria-hidden='true'>◐</i>In progress</td><td class='ow'>Both</td><td class='dt'></td><td class='dt'></td></tr>
 <tr data-s='todo'><td class='id'>7.1</td><td class='dt'></td><td>Operator manual (very end of development)</td><td class='st s-todo'><i aria-hidden='true'>○</i>To do</td><td class='ow'>Both</td><td class='dt'></td><td class='dt'></td></tr>
 </tbody></table><div class='note' style='padding:6px 14px'>Detail: Roadmap.md, RMPv2_specification.md</div></details>
-<footer>Generated 2026-12-10 23:08 from Documentation/MVP_progress.toml (source updated 2026-12-09, commit 813ea3f) by tools/gen_progress.py.</footer>
+<footer>Generated 2026-12-10 23:17 from Documentation/MVP_progress.toml (source updated 2026-12-09, commit d64af0a) by tools/gen_progress.py.</footer>
 </main><script>
 const bs=document.querySelectorAll('.filters button');
 bs.forEach(b=>b.addEventListener('click',()=>{bs.forEach(x=>x.setAttribute('aria-pressed',x===b));
