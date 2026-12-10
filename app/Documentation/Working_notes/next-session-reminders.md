@@ -10,7 +10,8 @@ metadata:
 At the start of the next session, remind the user (in French) of:
 
 **10 Dec 2026 night (MAIN PC), SINC b / c / c2 DONE in autonomy**: Sincerisation_report.md (synthesis D1-D7),
-results in tools/sinc/results/. NEXT: SINC-d with the user: decide D1-D7 one by one (fix / recalibrate / accept D);
+results in tools/sinc/results/. RESUME ON THE OTHER MACHINE: git pull, then ASK AGAIN FIRST (user's request 10 Dec): show the D1-D7 table of the
+report synthesis in French and ask "on les reprend un par un ?". NEXT: SINC-d with the user: decide D1-D7 one by one (fix / recalibrate / accept D);
 D7 (exact plan counts a relieved volume's false alarms again) is a model change (N3 with the user's OK). Then R5-min.
 
 **10 Dec 2026 (MAIN PC), SINC IN AUTONOMY up to SINC-d (user)**: framing done (Sincerisation_specification.md,
