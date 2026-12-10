@@ -1532,6 +1532,7 @@ class SimView(QWidget):
         self.bt_beams.setToolTip("The search beams the arrays transmit (real aperture and -3 dB beamwidth), each shown "
                                  "for its real dwell, at least one frame")
         self.bt_beams.setVisible(False)
+        self._radar_on = False                          # (the radar's controls shown only while it plays)
         self.bt_beams.toggled.connect(lambda _c: self._draw_frame() if self.truth is not None else None)
         self._beam_t_prev: Optional[float] = None        # M20: the instant of the frame before (the looks between)
         self._radar_box = None                          # M17, M18: the counters and the drift over the 3D view
@@ -1978,10 +1979,11 @@ class SimView(QWidget):
         before a file is created or opened; the 3D view alone."""
         self._controls = on
         self.view_panel.setVisible(on)
+        radar_only = (self.lb_pace, self.bt_beams, *self.radar_view_buttons.values())
         for i in range(self.play_bar.count()):
             w = self.play_bar.itemAt(i).widget()
-            if w is not None:
-                w.setVisible(on)
+            if w is not None:                           # (user, 11 December 2026: Truth / Radar / Both / Beams and
+                w.setVisible(on and (w not in radar_only or self._radar_on))   # the pace only with the radar)
         for w in (self.status, self.progress, self.bt_prop):
             if not on:
                 w.setVisible(False)
@@ -2062,6 +2064,7 @@ class SimView(QWidget):
         if self._playing:
             self.toggle_play()
         self.radar.deactivate()
+        self._radar_on = False
         self._set_speeds(SPEEDS)
         self.lb_pace.setVisible(False)
         self._radar_hidden()
@@ -2072,6 +2075,7 @@ class SimView(QWidget):
             self.progress.setValue(int(round(1000 * frac)))
 
     def _radar_ready(self) -> None:
+        self._radar_on = True
         self._set_speeds(RADAR_SPEEDS)
         self.radar.seek(self.t)
         self.lb_pace.setVisible(True)
@@ -2257,6 +2261,7 @@ class SimView(QWidget):
         self._radar_hidden()
 
     def _radar_hidden(self) -> None:
+        self._radar_on = False
         for b in self.radar_view_buttons.values():
             b.setVisible(False)
         self.bt_beams.setVisible(False)
