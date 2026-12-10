@@ -3157,3 +3157,12 @@ environment). A search volume says where tracks FORM, not where they live. Decis
    on several missions (recalibrated within 8 %), D2 sky noise in the fast estimate, D3 saturated mission spread
    evenly by the estimate, D4 jammer and clutter ignored by the fast track cost, D5 sky noise ignored by it, D6 short
    range exact track cost not monotonic, D7 the exact plan counts a relieved volume's false alarms again.
+31. **SINC-d analysed** (10 December 2026, autonomy asked by the user: "from D1 to D7, with the recommendations each
+   time"): causes found for the seven findings, nothing coded, each fix the user's call (Sincerisation_specification.md
+   section 7, tools/sinc/d_findings.py). D1 / D2: the fast estimate's instant profiles lack the exact's step 5.2 eclipse
+   coupling (with the exact's rho every volume within -0.1 .. +4 %). D3: a saturated mission, the estimate is the rule
+   without the re-planning R3c (DEGRADED against NOK). D4 / D5: the fast track cost lacks the self-protection jammer
+   and the sky T_sys of the track's direction (each the only term where it acts; clutter without effect on these
+   tracks). D6: the fast cost's filter state on a range rounded up is not prudent (state at its own range: +0.4 ..
+   +7.2 %); the exact's spikes are level thresholds (the first tenable level served, decision 23, can cost 16 x L9).
+   D7: tracking.budget counts a relieved volume's false alarms over its whole extent (arbiter change).

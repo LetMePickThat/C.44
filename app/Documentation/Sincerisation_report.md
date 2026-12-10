@@ -1,6 +1,6 @@
 # Sincerisation report (SINC)
 
-Generated 2026-12-10 01:11 by tools/sinc/report.py from tools/sinc/results/. Test values only: the gaps measure each model against the exact calculation (the arbiter), never the radar's performance. Tolerances: radar_system.toml [tool.sinc] (D, MVP values; Sincerisation_specification.md).
+Generated 2026-12-10 09:03 by tools/sinc/report.py from tools/sinc/results/. Test values only: the gaps measure each model against the exact calculation (the arbiter), never the radar's performance. Tolerances: radar_system.toml [tool.sinc] (D, MVP values; Sincerisation_specification.md).
 
 ## Synthesis for SINC-d (10 December 2026)
 
@@ -21,6 +21,19 @@ the true echoes 0.1417 against 0.1430); S6 the look tables (C1); S2 on mission_e
 | D5 | fast track cost | sky noise ignored (cold sky by design, DI-3e): -32 .. -44 % for tracks in the Sun / Earth / Moon volumes | sky_demo |
 | D6 | track cost (exact) | short range: the exact cost is not monotonic (200 km x8.5 the cost at 300 km, mission_example S02 L6), the fast cost misses it (x0.12); at 100 km -38 % | mission_example S02 |
 | D7 | exact plan (arbiter) | the tracking budget counts the false alarms of a RELIEVED volume again (S02 of KKV test: 2.46 per revisit on top of S01's 2.41): the confirmation load of the false alarms twice; the engine draws S01's only | KKV test |
+
+**SINC-d analysis** (10 December 2026, autonomy; measurements tools/sinc/d_findings.py, results D1 / D45 / D6; detail
+and recommendations in Sincerisation_specification.md section 7, each fix the user's call):
+
+| # | Cause found | Recommended |
+|---|---|---|
+| D1 | the exact's step 5.2 eclipse coupling (rho = S slot share) is missing from the fast estimate's instant profiles: with it each volume within -0.1 .. +4 % (plain -3 .. -25 %) | eclipse rho in the instant profiles (model change); S2 with an absolute floor too (tool) |
+| D2 | the same coupling (EARTH: spacing 1.9 -> 1.4, then within 0.1 %), not the sky noise | D1's fix |
+| D3 | the estimate is the rule without the exact's re-planning R3c: range 94 % at the revisits asked against 80 % and revisits x1.2-2.3; DEGRADED against NOK | accept for the MVP, 'indicative' shown; S2 judges a saturated mission by its verdict |
+| D4 | the self-protection jammer is the only missing term of the fast track cost (and the 12 reachability disagreements); the clutter has no effect here, E_EARTH's gap is sky noise | jammer in the fast track cost (free) |
+| D5 | sky noise only (T_sys 380-520 K): without it within -5 .. +12 % | T_sys of the direction in the fast track cost (0.07 s per new direction) |
+| D6 | the fast cost's filter state on a range rounded UP (not prudent); with the state at its own range +0.4 .. +7.2 % everywhere; the exact's spikes are level thresholds (a marginal level 16 x dearer than L9) | state at the track's range; serve the cheapest tenable level >= asked (decision 23 revisited) |
+| D7 | budget() prices a relieved volume's false alarms over its whole extent | scale its false alarms by its own planned positions (arbiter change, N3) |
 
 ## Gaps out of tolerance (for SINC-d)
 
