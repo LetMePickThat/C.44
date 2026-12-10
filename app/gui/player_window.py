@@ -33,37 +33,6 @@ TITLE = "Radar Mission Player"
 SCENARIO_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scenarios")
 
 
-class PlayerError(Exception):
-    pass
-
-
-def check_work_file(path: str):
-    """(scenario, mission, verdict state) of a work file the player can play; PlayerError with the reason else."""
-    from loop import plan as lp
-    from sim import document
-    try:
-        doc = document.load(path)
-    except document.DocumentError as exc:
-        raise PlayerError(str(exc)) from None
-    if doc.scenario is None:
-        raise PlayerError("no scenario in this file: prepare it in the Scenario Editor first")
-    try:
-        mission = document.working_mission(doc, path)
-        t_nav = float(mission[document.LINK_KEY]["t_s"])
-        entry = lp.select(document.kept_entries(mission.get(document.RESULTS_KEY)), t_nav,
-                          document.mission_signature(mission))
-    except lp.PlanError as exc:
-        raise PlayerError(str(exc)) from None
-    except (KeyError, TypeError, ValueError) as exc:
-        raise PlayerError(f"no mission linked to the scenario at an instant ({exc}): export it from the Scenario "
-                          f"Editor, then run its exact calculation in the mission preparation") from None
-    exact = entry["exact"]
-    if exact.get("cancelled"):
-        raise PlayerError("the exact calculation kept was cancelled: run it again in the mission preparation")
-    state = (exact.get("verdict") or {}).get("state")
-    return doc.scenario, mission, state
-
-
 class PlayerWindow(QMainWindow):
     def __init__(self, path: Optional[str] = None):
         super().__init__()
@@ -118,10 +87,11 @@ class PlayerWindow(QMainWindow):
 
     def open_path(self, path: str) -> None:
         """The work file checked, its flight plan's run shown in the ship view, its radar prepared then played."""
+        from sim import document
         path = os.path.abspath(path)
         try:
-            sc, mission, state = check_work_file(path)
-        except PlayerError as exc:
+            sc, mission, state = document.playable(path)
+        except document.NotPlayable as exc:
             QMessageBox.warning(self, TITLE, f"{os.path.basename(path)} cannot be played:\n\n{exc}")
             return
         if state != "OK":

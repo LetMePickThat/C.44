@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-SUITE_WINDOW -- Radar Suite, the three tools in one application (a development trial: the Scenario Editor, the
-mission preparation and the Radar Mission Player stay as they are; proposal accepted by the user, 10 December 2026,
-values 1-8 [D]):
+WINDOW -- Radar Suite's window (proposal accepted by the user, 10 December 2026, values 1-8 [D]; built from a blank
+page, user 10 December 2026: nothing of gui/ nor of the former tools, which may not ship in the final product):
   three layers, one work file, one reading direction:
     1 SCENARIO  "In which world?"            the ship, the bodies, the flight plan, the threats      (writes the scenario)
     2 MISSION   "What must the radar do?"    the volumes, the plan computed, its profile and results (writes the mission)
@@ -11,8 +10,8 @@ values 1-8 [D]):
   the step bar on top (always visible): each layer's state (saved / modified, plan and verdict, ready / blocked),
   Ctrl+1 / 2 / 3; under it the layer's banner in its own colour (ochre / blue / anthracite): its name, one sentence of
   what is done there, its sub-tabs and its one primary action; the File menu common to the three (the work file).
-Steps: G0 the shell (this file: the bar, the banners, the colours, the File menu, the layers empty), G1 the Scenario
-layer, G2 the Mission layer, G3 the Play layer, G4 the states, blocks and "go to" links, G5 menus and status bars.
+Steps: G0' the shell (this file: the bar, the banners, the colours, the File menu, the layers empty), G1 the document
+in memory, G2 the 3D view, G3 the Scenario layer, G4 the Mission layer, G5 the Play layer, G6 harmonisation.
 """
 from __future__ import annotations
 
@@ -21,27 +20,26 @@ from typing import Dict, List, Optional
 
 from PyQt5.QtCore import Qt
 from PyQt5.QtGui import QKeySequence
-from PyQt5.QtWidgets import (QFileDialog, QFrame, QHBoxLayout, QLabel, QMainWindow, QMenu, QShortcut,
-                             QStackedWidget, QToolButton, QVBoxLayout, QWidget)
+from PyQt5.QtWidgets import (QFileDialog, QFrame, QHBoxLayout, QLabel, QMainWindow, QMenu, QMessageBox, QShortcut,
+                             QSizePolicy, QStackedWidget, QStyle, QToolButton, QVBoxLayout, QWidget)
 
-from gui import controls as uc
+from .app import APP_DIR, TITLE
 
-TITLE = "Radar Suite"
-SCENARIO_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scenarios")
+SCENARIO_DIR = os.path.join(APP_DIR, "scenarios")
 
 # the layers: key, name, question, sentence of the banner, colour, primary action, sub-tabs, step that fills it
 LAYERS = (
     {"key": "scenario", "name": "SCENARIO", "question": "In which world?", "colour": "#B07D2B",
      "sentence": "Build the world: the ship, the bodies, the flight plan, the threats.",
-     "primary": "Simulate the flight plan", "tabs": (), "step": "G1"},
+     "primary": "Simulate the flight plan", "tabs": (), "step": "G3"},
     {"key": "mission", "name": "MISSION", "question": "What must the radar do?", "colour": "#2B5797",
      "sentence": "Define what the radar must do, then compute its plan.",
-     "primary": "Compute", "tabs": ("Preparation", "Profile", "Results"), "step": "G2"},
+     "primary": "Compute", "tabs": ("Preparation", "Profile", "Results"), "step": "G4"},
     {"key": "play", "name": "PLAY", "question": "What does the radar see?", "colour": "#3A3F44",
      "sentence": "Play the mission from the radar's point of view, x1 to x100, truth or CMS view.",
-     "primary": "Play", "tabs": (), "step": "G3", "readonly": True},
+     "primary": "Play", "tabs": (), "step": "G5", "readonly": True},
 )
-PLAYING_EDGE = "#C0392B"           # the Play layer's banner while the mission is played (G3)
+PLAYING_EDGE = "#C0392B"           # the Play layer's banner while the mission is played (G5)
 MUTED = "#8a8a8a"
 
 
@@ -49,6 +47,24 @@ def _hex_mix(c: str, w: float) -> str:
     """c lightened towards white by w (0: c, 1: white)."""
     r, g, b = (int(c[i:i + 2], 16) for i in (1, 3, 5))
     return "#{:02x}{:02x}{:02x}".format(*(int(x + (255 - x) * w) for x in (r, g, b)))
+
+
+def std_icon(widget: QWidget, name: Optional[str]):
+    """A standard Qt icon by its QStyle name (e.g. "SP_DialogOpenButton"), or None."""
+    sp = getattr(QStyle, name, None) if name else None
+    return widget.style().standardIcon(sp) if sp is not None else None
+
+
+def menu_word(text: str, menu: QMenu, tip: str = "") -> QToolButton:
+    """A menu-bar-like word ("File") that opens its menu at once."""
+    b = QToolButton()
+    b.setText(text)
+    b.setAutoRaise(True)
+    b.setToolTip(tip)
+    b.setMenu(menu)
+    b.setPopupMode(QToolButton.InstantPopup)
+    b.setStyleSheet("QToolButton {padding: 0 6px} QToolButton::menu-indicator {image: none}")
+    return b
 
 
 class StepBar(QFrame):
@@ -114,7 +130,7 @@ class LayerBanner(QFrame):
         text = QLabel(L["sentence"] + ("   \U0001F512 read-only" if L.get("readonly") else ""))
         text.setStyleSheet("color: white")
         lay.addWidget(text)
-        self.tabs_box = QHBoxLayout()                       # (the layer's sub-tabs, filled from G1 on)
+        self.tabs_box = QHBoxLayout()                       # (the layer's sub-tabs, filled from G3 on)
         self.tabs_box.setSpacing(4)
         lay.addLayout(self.tabs_box)
         self.tab_buttons: List[QToolButton] = []
@@ -158,7 +174,7 @@ class SuiteWindow(QMainWindow):
         header.setStyleSheet("#header {border-bottom: 1px solid #d0d0d0}")
         hl = QHBoxLayout(header)
         hl.setContentsMargins(6, 4, 8, 4)
-        hl.addWidget(uc.menu_button("File", self.menu, tip="The work file (Ctrl+N / O / S)", arrow=False))
+        hl.addWidget(menu_word("File", self.menu, tip="The work file (Ctrl+N / O / S)"))
         self.file_label = QLabel("no work file")
         self.file_label.setStyleSheet(f"color: {MUTED}")
         hl.addWidget(self.file_label)
@@ -175,8 +191,7 @@ class SuiteWindow(QMainWindow):
             page.setStyleSheet(f"color: {MUTED}; font-size: 13pt; background: {_hex_mix(L['colour'], 0.94)}")
             self.pages.addWidget(page)
             self.layers[L["key"]] = {"banner": ban, "page": page, "status": []}
-        self.banners.setSizePolicy(self.banners.sizePolicy().horizontalPolicy(),
-                                   self.banners.sizePolicy().Fixed)
+        self.banners.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
         central = QWidget()
         cl = QVBoxLayout(central)
         cl.setContentsMargins(0, 0, 0, 0)
@@ -208,12 +223,12 @@ class SuiteWindow(QMainWindow):
 
     # ------------------------------------------------------------------------------------------------ states
     def _refresh_states(self) -> None:
-        """Each step's state from the work file (G0: read only; G4 adds stale and blocked from the edits)."""
+        """Each step's state from the work file on disk (G0'; G1 computes them from the document in memory, with
+        stale and blocked after an edit)."""
         if self.path is None:
             for i in range(3):
                 self.steps.set_state(i, "")
             return
-        from gui.player_window import PlayerError, check_work_file
         from sim import document
         try:
             doc = document.load(self.path)
@@ -222,10 +237,10 @@ class SuiteWindow(QMainWindow):
             has_sc = False
         self.steps.set_state(0, ("● modified" if self.modified else "✓") if has_sc else "— none")
         try:
-            _sc, _m, state = check_work_file(self.path)
+            _sc, _m, state = document.playable(self.path)
             self.steps.set_state(1, f"✓ exact plan · {state or '?'}")
             self.steps.set_state(2, "▶ ready" if state == "OK" else "▶ ready (verdict not OK)")
-        except PlayerError as exc:
+        except document.NotPlayable as exc:
             self.steps.set_state(1, "— no plan")
             self.steps.set_state(2, "⛔ blocked")
             self.steps.buttons[2].setToolTip(f"Play: blocked -- {exc}")
@@ -238,14 +253,20 @@ class SuiteWindow(QMainWindow):
                                      ("Save", None, "SP_DialogSaveButton", False),
                                      ("Save as...", None, None, False)):
             act = self.menu.addAction(text, slot) if slot else self.menu.addAction(text)
-            ic = uc.std_icon(self, icon)
+            ic = std_icon(self, icon)
             if ic is not None:
                 act.setIcon(ic)
             act.setEnabled(on)
             if not on:
                 act.setToolTip("with G1")
         self.menu.addSeparator()
-        self.menu.addAction("About...", lambda: uc.show_about(self, TITLE))
+        self.menu.addAction("About...", self._about)
+
+    def _about(self) -> None:
+        """File > About: the suite's name and its stage (the attributions of the textures and 3D models come with
+        the 3D view, G2)."""
+        QMessageBox.about(self, "About", f"<b>{TITLE}</b><p>Scenario, mission and play of the radar on one work "
+                                         f"file.</p>")
 
     def open(self) -> None:
         start = os.path.dirname(self.path) if self.path else SCENARIO_DIR
@@ -254,7 +275,7 @@ class SuiteWindow(QMainWindow):
             self.open_path(path)
 
     def open_path(self, path: str) -> None:
-        """G0: the work file named and its steps' states read; its layers are filled from G1 on."""
+        """G0': the work file named and its steps' states read; the document is held in memory from G1 on."""
         self.path = os.path.abspath(path)
         self.modified = False
         self._title()

@@ -289,3 +289,34 @@ def flight_plan_path(sc: dict) -> str:
         with open(path, "w", encoding="utf-8", newline="\n") as fh:
             json.dump(sc, fh, indent=1, ensure_ascii=False)
     return path
+
+
+class NotPlayable(ValueError):
+    """A work file the radar cannot play, with the reason."""
+
+
+def playable(path: str):
+    """(scenario, mission, verdict state) of a work file the radar can play (moved from the Player, user 10 December
+    2026: shared with Radar Suite): a scenario, a mission linked to it at an instant t_nav, an exact calculation kept
+    at t_nav for that mission, not cancelled; NotPlayable with the reason else. The verdict ("OK" or not) is the
+    caller's question."""
+    from loop import plan as lp
+    try:
+        doc = load(path)
+    except DocumentError as exc:
+        raise NotPlayable(str(exc)) from None
+    if doc.scenario is None:
+        raise NotPlayable("no scenario in this file: prepare its scenario first")
+    try:
+        mission = working_mission(doc, path)
+        t = float(mission[LINK_KEY]["t_s"])
+        entry = lp.select(kept_entries(mission.get(RESULTS_KEY)), t, mission_signature(mission))
+    except lp.PlanError as exc:
+        raise NotPlayable(str(exc)) from None
+    except (KeyError, TypeError, ValueError) as exc:
+        raise NotPlayable(f"no mission linked to the scenario at an instant ({exc}): link it to the scenario at an "
+                          f"instant, then run its exact calculation") from None
+    exact = entry["exact"]
+    if exact.get("cancelled"):
+        raise NotPlayable("the exact calculation kept was cancelled: run it again")
+    return doc.scenario, mission, (exact.get("verdict") or {}).get("state")
