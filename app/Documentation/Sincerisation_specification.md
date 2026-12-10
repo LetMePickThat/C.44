@@ -148,3 +148,29 @@ The redone exact of KKV test (S5, D7 effect), the N3 and the refreeze wait for t
 | Fast track cost face sums +8 .. +14 % | grid finer: scan angle 0.5 deg, range 1.01, filter state 1.01 (down), T_sys 0.1 dB | S3_after2: 324 tracks +0.4 .. +8.4 %, face sums +3 .. +6 %, 0 out, 0 disagreement |
 
 Next: KKV test exact redone (S5, D7 effect), then the N3; refreeze only with the user's OK.
+
+### 8.3 Fidelity of the models, before / after SINC-d (10 December 2026 night)
+
+Against the V6.54.0 exact snapshots (S2 before D8: the S2 after D8 comes after the refreeze). Test values only.
+
+| Model | Tolerance | Before SINC-d | After SINC-d | State |
+|---|---|---|---|---|
+| S1 engine vs plan (KKV test) | +/-10 % | search / calibration x1.000, tracks +0.03 % | unchanged (not touched) | OK |
+| S2 raw, veille500 | +/-10 % | -29 .. -22 % | -4.3 .. +4.0 % | OK |
+| S2 raw, sky_demo | +/-10 % | -64 .. +16 % | -10.7 .. +14.7 % (energy -4 .. +3 %) | OK (floor) |
+| S2 raw, synthetic_mix | +/-10 % | -22 .. -0.1 % | -11.8 .. +5.7 % | OK (floor) |
+| S2 raw, frames | +/-10 % | -21.5 .. +5.3 % | -31.7 .. +23.9 % (small S times) | OK (floor) |
+| S2 raw, redundancy_demo | +/-10 % | -25.8 .. +20.6 % | -25.5 .. +20.6 % (small times) | OK (floor) |
+| S2 raw, environment | +/-10 % | -19.8 .. +4.3 % | -32.7 .. +1.8 % (F1, D8 before its fix) | OUT (2) |
+| S2 raw, example | +/-10 % | -6.4 .. +1.4 % | -5.5 .. +2.3 % | OK |
+| S2 raw, target_library (saturated) | verdict | DEGRADED vs NOK, +136 % | same figures, verdict judged | OK (verdict) |
+| S2 recalibrated, environment / veille500 / example | info | within 9 % | within 6 % | OK |
+| S2 recalibrated, sky_demo | info | -86 .. +51 % | -41 .. +15 % | OUT (2) |
+| S2 recalibrated, frames / redundancy_demo | info | -32 .. +45 % / -11 .. +21 % | -26 .. +42 % / -47 .. +13 % (small times) | OK (floor) |
+| S3 fast track cost, per track (324) | +/-20 % | 67 out, -100 .. +16 % | 0 out, +0.4 .. +8.4 % | OK |
+| S3 reachability | 0 | 12 disagreements | 0 | OK |
+| S3 sums per face | +/-10 % | -99.9 .. +8.5 % | +3.0 .. +5.9 % | OK |
+| D6 S02 100-500 km | monotonic | exact spikes, fast -89 .. +847 % | exact monotonic, fast +1 .. +13 % (old grid) | OK |
+| S4 exact slice | exact | empty file gives the plan back | unchanged | OK |
+| S5 engine draws / D7 budget | 1.6 sigma / -50 % | false alarms -50 % vs budget | KKV test exact redone running | to measure |
+| S6 look tables | exact | OK | unchanged | OK |
