@@ -294,7 +294,7 @@ title = "Radar skeleton of the final game: gaps A-K (user, 10 December 2026: 'fo
 spec = "Radar_skeleton_gap_analysis.md"
 tasks = [
   { id = "SK-0", title = "Inventory: what exists (plan / play) and what is missing, proposed order", state = "done", owner = "claude", date = "2026-12-10", note = "e553c88; order 1 A, 2 E, 3 F, 4 B, 5 C, 6 D I H J G, 7 K accepted (A first)" },
-  { id = "SK-A", title = "A. Attitude and faces in the play: re-pointing at transmit time, planned waveform at the true scan angle, looks out of the face's field lost by rotation, re-plan on 2 deg of attitude", state = "doing", owner = "claude", note = "framing accepted 10 Dec (values A1-A6 as proposed)" },
+  { id = "SK-A", title = "A. Attitude and faces in the play: re-pointing at transmit time, planned waveform at the true scan angle, looks out of the face's field lost by rotation, re-plan on 2 deg of attitude", state = "doing", owner = "claude", note = "coded 10 Dec (4348020): loop/pointing.py, exact per look with nav_many (1e-6 deg, 1.2 ms per scenario s), lost by rotation counted, attitude re-plan 2 deg; tests/test_pointing.py 4 passed; test_loop / test_rules and a headless KKV run to do (user OK)" },
   { id = "SK-E", title = "E. Ku confirmation in the play", state = "todo", owner = "both" },
   { id = "SK-F", title = "F. Tracking in the play (initiation, filter, updates, losses, face handover)", state = "todo", owner = "both" },
   { id = "SK-B", title = "B. Online resource manager (live energy / time / compute, shedding, admission, re-plan triggers, face handover of the search)", state = "todo", owner = "both" },
