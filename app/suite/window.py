@@ -223,29 +223,14 @@ class LayerPage(QWidget):
 
 class ScenarioPage(QWidget):
     """The Scenario layer's place: the Scenario Editor bound to the document (suite/scenario_layer.py), built at the
-    layer's first entry (G0 value 7), under one line of what the document holds; "Create a scenario" for a work file
-    without one."""
+    layer's first entry (G0 value 7); nothing above it (user, 10 December 2026: the line "no scenario..." and its
+    "Create a scenario" doubled the File menu: File > New creates the scenario)."""
 
     def __init__(self, L: dict):
         super().__init__()
         self.L = L
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
-        lay.setSpacing(0)
-        row = QHBoxLayout()
-        row.setContentsMargins(10, 3, 10, 3)
-        self.summary = QLabel()
-        row.addWidget(self.summary, 1)
-        self.b_create = QToolButton()
-        self.b_create.setText("Create a scenario")
-        self.b_create.setVisible(False)
-        row.addWidget(self.b_create)
-        bar = QWidget()
-        bar.setObjectName("sumbar")
-        bar.setAttribute(Qt.WA_StyledBackground, True)
-        bar.setStyleSheet(f"#sumbar {{background: {_hex_mix(L['colour'], 0.85)}}}")
-        bar.setLayout(row)
-        lay.addWidget(bar)
         self.layer = None
 
     def ensure_layer(self, wd):
@@ -255,12 +240,10 @@ class ScenarioPage(QWidget):
             from .scenario_layer import ScenarioLayer
             self.layer = ScenarioLayer(wd, geo.SphereGrid(res_deg=P.get("tool.display.grid_res_deg")))
             self.layout().addWidget(self.layer, 1)
-            self.b_create.clicked.connect(self.layer.create)
         return self.layer
 
-    def show_state(self, summary: str, state=None, has_scenario: bool = True) -> None:
-        self.summary.setText(summary)
-        self.b_create.setVisible(self.layer is not None and not has_scenario)
+    def show_state(self, summary: str, state=None) -> None:
+        """(the editor shows the scenario itself)"""
 
 
 class SuiteWindow(QMainWindow):
@@ -361,9 +344,8 @@ class SuiteWindow(QMainWindow):
             self.steps.set_state(i, st.text, st.level, st.detail)
         doc = self.wd.doc
         sc = doc.scenario
-        if sc is None:
-            s0 = "No scenario in this work file: a mission alone (static analysis)."
-        else:
+        s0 = ""
+        if sc is not None:
             meta = sc.get("meta") or {}
             s0 = (f"Scenario <b>{meta.get('name') or self.wd.name}</b>: {len(sc.get('objects') or [])} object(s), "
                   f"{len(sc.get('groups') or [])} group(s), {float(meta.get('duration_s', 0)):g} s, central body "
@@ -373,7 +355,7 @@ class SuiteWindow(QMainWindow):
         s1 = (f"Mission: {len(doc.mission.get('sectors') or [])} volume(s){t}, {kept} calculation(s) kept"
               f"<br>{states[1].detail}")
         s2 = states[2].detail if states[2].level != BLOCK else "The mission cannot be played yet."
-        self.layer_pages[0].show_state(s0, None, sc is not None)
+        self.layer_pages[0].show_state(s0, None)
         self.layer_pages[1].show_state(s1, None)
         self.layer_pages[2].show_state(s2, states[2])
 
@@ -430,9 +412,20 @@ class SuiteWindow(QMainWindow):
         return False
 
     def new(self) -> None:
-        if self.confirm_discard():
-            self.wd.new()
-            self.statusBar().showMessage("New work file: named at its first save")
+        """A new work file with its scenario, its properties asked first as in the Scenario Editor (Cancel: nothing
+        changes); named at its first save."""
+        if not self.confirm_discard():
+            return
+        self.show_layer(0)
+        lay = self.layer_pages[0].layer
+        from .scenario_tab import new_scenario
+        sc = new_scenario()
+        if not lay.edit_properties(sc, "New scenario"):
+            return
+        self.wd.new()
+        self.wd.set_section("scenario", sc)           # (never saved: shown modified, closing asks)
+        lay.reload()
+        self.statusBar().showMessage("New work file: named at its first save")
 
     def open(self) -> None:
         if not self.confirm_discard():

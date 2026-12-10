@@ -10,7 +10,8 @@ scenario editor was finished, take its code into the suite"), bound to the suite
           section (the steps' states follow); the files (New, Open, Save, Save as) are the suite's, never the editor's
   kept    its menu's own commands (properties, export of the mission at t, record a run, open a run), its status
           widgets, its primary action (the real computation of the flight plan: SimView.run_journal)
-  none    a work file without scenario: the editor's 3D view alone (P1), "Create a scenario" asks its properties
+  none    a work file without scenario: the editor's 3D view alone (P1); File > New creates one, its properties
+          asked first
 """
 from __future__ import annotations
 
@@ -61,15 +62,6 @@ class ScenarioLayer(ScenarioTab):
             ScenarioTab._update_title(self)
         finally:
             self._binding = False
-
-    def create(self) -> bool:
-        """A scenario for a work file without one: its properties asked first (Cancel: none created)."""
-        sc = new_scenario()
-        if not self.edit_properties(sc, "New scenario"):
-            return False
-        self.wd.set_section("scenario", sc)
-        self.reload()
-        return True
 
     # ------------------------------------------------------------------------------------------------ out
     def _update_title(self) -> None:
