@@ -71,6 +71,7 @@ from core import optimizer as opt
 from core.params import P
 from gui import scene_view as sv
 from gui import controls as uc
+from gui import radar_layer as rl
 from gui import sky as gsky
 from gui import view3d as v3
 from sim import attitude as att
@@ -104,6 +105,8 @@ FARTHEST_APHELION_KM = max(el[0] * (1.0 + el[1]) for el, _r in eph.PLANET_ELEMEN
 MIN_CAMERA_KM = 1e-3 * float(P.get("tool.display.sim_min_camera_m"))   # nearest zoom in, to any focal point (user)
 TURN_DEG_PX = v3.TURN_DEG_PX                      # mouse rotation (shared: gui/view3d.py)
 SPEEDS = (1, 10, 100, 1000, 10000, 100000)     # x10 000 and x100 000: the Moon on its orbit (user)
+RADAR_SPEEDS = tuple(int(x) if float(x).is_integer() else float(x)
+                     for x in P.get("tool.loop.play_speeds"))   # RMPv2 R5-min M13: with the radar layer on
 VOL_REBUILD_DEG = 0.5                             # V5: a volume is turned in place, rebuilt past this turn of its frame
 #   or this move of the central body seen from the ship (G1, user 10 November 2026: 5 deg let a volume low on the
 #   horizon pass through the ground until the next rebuild; was 5)
@@ -1346,6 +1349,14 @@ class SimView(QWidget):
         # D: the faces' responsibility zones (ship view), one switch for the four (user, 29 October 2026)
         self.cb_zones = uc.Toggle("responsibility zones")
         self.cb_zones.toggled.connect(lambda _on: (self._show_faces(), self._render()))
+        # RMPv2 R5-min (M1, user 9 December 2026): the radar layer, the work file's radar played beside Truth
+        self.radar = rl.RadarLayer(self)
+        self.radar.status.connect(self._radar_status)
+        self.radar.ready.connect(self._radar_ready)
+        self.radar.failed.connect(self._radar_failed)
+        self.cb_radar = uc.Toggle("radar", tip="Ship view: the radar of the saved work file played with the clock "
+                                  "(its exact calculation kept at t_nav, its plan fixed; x100 at most)")
+        self.cb_radar.toggled.connect(self._on_radar_toggled)
         # the axes the ship carries (user, 29 October 2026): its X, Y, Z axes and the faces' (arrays') normals of
         # the model, the 1:1 ship axes, the attitude triad of the global view
         self.cb_los = uc.Toggle("array lines", tip="Ship view: a line from the ship to each object, in the "
@@ -1400,7 +1411,7 @@ class SimView(QWidget):
                         _row(self.cb_orbit, self.sp_orbit), _row(self.cb_events), _row(self.cb_volumes))
         proj_pair = _pair(self.cb_proj, self.lb_proj_partial, self.tg_proj_full)
         self._ship_only = (_row(self.cb_vectors), _row(self.cb_zones), _row(self.cb_bodies),
-                           _row(self.cb_los)) + proj_pair
+                           _row(self.cb_los)) + proj_pair + (() if read_only else (_row(self.cb_radar),))
         # UI size (user, 29 October 2026): the icons and texts of the 3D view, - / + (shared: gui/view3d.py)
         self.ui_scale = UI_SCALE_START
         self.ui_size = v3.UiSize(self)
@@ -1476,11 +1487,17 @@ class SimView(QWidget):
         self.cb_speed = QComboBox()
         self.cb_speed.addItems([f"x{s}" for s in SPEEDS])
         self.cb_speed.setCurrentIndex(1)
+        self.cb_speed.currentIndexChanged.connect(self._on_speed)
+        self._speeds = SPEEDS                           # (RADAR_SPEEDS while the radar layer runs)
+        self.lb_pace = QLabel()                         # R5-min M4: x asked / x achieved, orange when not held
+        self.lb_pace.setToolTip("Radar layer: speed asked / speed the engine achieves (orange below "
+                                f"{100 * float(P.get('tool.loop.pace_alert_frac')):.0f} %: the clock slows down)")
+        self.lb_pace.setVisible(False)
         self.slider = uc.MarkedSlider()                 # L4: the events as marks on it
         self.slider.setRange(0, 10000)
         self.slider.valueChanged.connect(self._on_slider)
         self.time_label = QLabel()
-        for w in (self.bt_back, self.bt_play, self.bt_fwd, self.cb_speed):
+        for w in (self.bt_back, self.bt_play, self.bt_fwd, self.cb_speed, self.lb_pace):
             play.addWidget(w)
         play.addWidget(self.slider, 1)
         play.addWidget(self.time_label)
@@ -1954,6 +1971,7 @@ class SimView(QWidget):
     def _on_slider(self, v: int) -> None:
         if self.sc is not None:
             self.set_time(v / 10000.0 * self.span())    # (L5: beyond the front, held at it)
+            self.radar.seek(self.t)                      # (R5-min M8: the engine restarts there, empty)
 
     def step(self, k: int) -> None:
         if self.truth is None:
@@ -1962,6 +1980,7 @@ class SimView(QWidget):
         i = int(np.searchsorted(tl, self.t + (1e-9 if k > 0 else -1e-9), side="right" if k > 0 else "left"))
         i = i if k > 0 else i - 1
         self.set_time(float(tl[int(np.clip(i, 0, len(tl) - 1))]))
+        self.radar.seek(self.t)
 
     def toggle_play(self) -> None:
         if self.read_only and not self._playing:      # (bug of 6 December 2026: the hidden clock of the mission
@@ -1969,6 +1988,7 @@ class SimView(QWidget):
         if self._playing:
             self._playing = False
             self.timer.stop()
+            self.radar.pause()
             self.bt_play.setIcon(uc.std_icon(self.bt_play, "SP_MediaPlay"))
             self.bt_play.repaint()                    # (the pause shown at once, user 11 November 2026)
             QTimer.singleShot(0, self._after_pause)
@@ -1977,8 +1997,76 @@ class SimView(QWidget):
                 self.t = 0.0
             self._playing = True
             self._wall = time.perf_counter()
+            if self.radar.active:
+                if self.t != self.radar.t:
+                    self.radar.seek(self.t)
+                self.radar.play()
             self.timer.start(0)
             self.bt_play.setIcon(uc.std_icon(self.bt_play, "SP_MediaPause"))
+
+    # ------------------------------------------------------------------ RMPv2 R5-min: the radar layer
+    def _on_radar_toggled(self, on: bool) -> None:
+        """M1, M14: on, the saved work file's radar prepared in the background (its plan rebuilt when its cache is
+        missing or stale), then played with the clock; off, stopped and the editor's speeds back."""
+        if self._playing:
+            self.toggle_play()
+        if not on:
+            self.radar.deactivate()
+            self._set_speeds(SPEEDS)
+            self.lb_pace.setVisible(False)
+            return
+        path = self.get_path()
+        if not path:
+            self.status.setText("radar: save the work file first (the radar plays the saved file)")
+            self.cb_radar.setChecked(False)
+            return
+        self.radar.activate(path, t0_s=self.t, speed=1.0)
+
+    def _radar_status(self, text: str, frac: float) -> None:
+        self.status.setText(text)
+        if frac >= 0.0:
+            self.progress.setValue(int(round(1000 * frac)))
+
+    def _radar_ready(self) -> None:
+        self._set_speeds(RADAR_SPEEDS)
+        self.radar.seek(self.t)
+        self.lb_pace.setVisible(True)
+        self._show_pace()
+
+    def _radar_failed(self, msg: str) -> None:
+        self.cb_radar.blockSignals(True)
+        self.cb_radar.setChecked(False)
+        self.cb_radar.blockSignals(False)
+
+    def _set_speeds(self, speeds) -> None:
+        """The speed list (the editor's, or the radar layer's capped at x100: M4, M13), the nearest speed kept."""
+        cur = self._speeds[self.cb_speed.currentIndex()] if self.cb_speed.count() else 1
+        self.cb_speed.blockSignals(True)
+        self.cb_speed.clear()
+        self.cb_speed.addItems([f"x{s:g}" for s in speeds])
+        k = max((i for i, s in enumerate(speeds) if s <= cur), default=0)
+        self.cb_speed.setCurrentIndex(k)
+        self.cb_speed.blockSignals(False)
+        self._speeds = tuple(speeds)
+        self._on_speed(k)
+
+    def _on_speed(self, k: int) -> None:
+        if 0 <= k < len(self._speeds):
+            self.radar.set_speed(float(self._speeds[k]))
+
+    def _show_pace(self) -> None:
+        """M4: x asked / x achieved, orange when the engine does not hold the pace (the clock slows down)."""
+        err = self.radar.error()
+        if err:
+            self.lb_pace.setText("radar stopped")
+            self.lb_pace.setToolTip(err)
+            self.lb_pace.setStyleSheet("color: #ff8c00;")
+            return
+        asked, got, alert = self.radar.pace()
+        if asked is None:
+            return
+        self.lb_pace.setText(f"x{asked:g} / " + (f"x{got:.0f}" if got is not None else "-"))
+        self.lb_pace.setStyleSheet("color: #ff8c00; font-weight: bold;" if alert else "")
 
     def _after_pause(self) -> None:
         if not self._playing:
@@ -1991,9 +2079,12 @@ class SimView(QWidget):
         if not self._playing:
             return
         now = time.perf_counter()
-        dt = (now - self._wall) * SPEEDS[self.cb_speed.currentIndex()]
+        dt = (now - self._wall) * self._speeds[self.cb_speed.currentIndex()]
         self._wall = now
         t = self.t + dt
+        if self.radar.active:                         # R5-min M4: the instant the radar engine reached
+            t = self.radar.t
+            self._show_pace()
         if t >= self.duration():                      # L5: the end of the run, or the front: the clock waits there
             t = self.duration()
             if self._run_complete():
