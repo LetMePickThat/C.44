@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # ============================================================
-# Radar Performance Model - V6.54.0
+# Radar Performance Model - V6.55.0
 #
 # Port of V5.4.0 to the current space AESA (4 faces, S-band surveillance +
 # Ku-band confirmation/tracking, fully digital TRM architecture).
@@ -10,6 +10,16 @@
 #                         [?] known conflict between sources, to settle
 # Every value, with its tag and source, lives in radar_system.toml (repository root).
 #
+# Changes V6.54.0 -> V6.55.0 (SINC-d, user 10 December 2026: "apply every recommendation, D1 to D7"; THE MODEL
+#   CHANGES): (D7, the exact) tracking.budget counts a relieved volume's false alarms from its own planned positions only
+#   (tracking.fa_scale: 0 relieved in full), the relieving volumes' looks already make them; (D6, the exact and the fast
+#   estimate) a track is served at the cheapest level at or above its level that the filter holds and a look reaches
+#   (trackfile._cost_at_level; decision 23 revisited: the first tenable level could be marginal, 16 x the L9 cost);
+#   (fast estimate only) the instant profiles are planned with the eclipse of the common S slots (step 5.2 coupling,
+#   rounded up on tool.cost_profile.eclipse_rho_step; the last exact run's, else the estimate's own S slot share, D1-D2);
+#   fast_track_cost takes the T_sys of the track's direction (rounded up 0.25 dB) and the origin volume's jammer,
+#   exclusions and deception (D4-D5), its filter state on a range rounded DOWN by 1.02 (D6); a non-OK live estimate
+#   is marked indicative (D3).
 # Changes V6.53.8 -> V6.54.0 (row 6.4-DI, tracking domain of interest, user 9 December 2026; THE MODEL CHANGES): the
 #   tracks live in a domain of interest (a sphere on the ship, global.di_radius_km, default 3000 km), not in the
 #   search volumes; a threat score of the track estimate (core/threat.py) sets its level L0-L9 and the level its
@@ -878,7 +888,7 @@ except ImportError:            # run as a script: python core/radar_model.py
     import detection
     from params import P
 
-MODEL_VERSION = "6.54.0"
+MODEL_VERSION = "6.55.0"
 
 # =============================================================================
 # PARAMETERS -- all values come from radar_system.toml (core/params.py): edit them there, not here.
