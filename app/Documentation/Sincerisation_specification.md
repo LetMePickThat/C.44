@@ -104,3 +104,17 @@ user decides it and the N3 runs with his OK. Resume at the first row not done.
 
 Scratch measurements of SINC-d: tools/sinc/d_findings.py (one sub-command per finding), results in
 tools/sinc/results/D*.json.
+
+## 8. SINC-d corrections (user, 10 December 2026: "apply every recommendation, D1 to D7, with frequent saves")
+
+Model V6.54.0 -> V6.55.0. Each step committed and pushed; resume at the first step not done. The N3 (full battery)
+and the refreeze only with the user's OK.
+
+| Step | Content | State |
+|---|---|---|
+| C7 | tracking.budget: a relieved volume's false alarms scaled by its own planned positions per face | to do |
+| C456 | fast_track_cost: jammer (SPJ density, exclusions, deception), T_sys of the direction (rounded up 0.25 dB), filter state at the track's own range | to do |
+| C6b | decision 23 revisited: a track served at the cheapest tenable level at or above its level (exact track_cost and fast cost) | to do |
+| C12 | fast estimate: eclipse rho in the instant profiles (rho step 1 %, the last exact run's rho when known, else the estimate's own S slot share) | to do |
+| C3 | live views: a DEGRADED / NOT_TENABLE fast estimate marked 'indicative: run the exact calculation'; S2 judges a saturated mission by its verdict; S2 absolute floor [tool.sinc] | to do |
+| CV | MODEL_VERSION 6.55.0, change log, parameter file entries, journal, re-measure S2 / S3 / S5 with the d_findings tools, then propose the N3 | to do |
