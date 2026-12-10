@@ -486,10 +486,19 @@ def _instant_rows(inst: dict, sec: dict, grid: geo.SphereGrid, eps_min: float, e
     th_own = np.take_along_axis(theta, own[None], axis=0)[0]
     b_own = np.clip((th_own / bd).astype(int), 0, nb - 1)
     est_b = np.bincount(b_own[whole], weights=w_i[whole], minlength=nb)[:nb]
-    plan_b = np.asarray(inst["pos"], float).sum(axis=0)
+    pos_kb = np.asarray(inst["pos"], float)
+    plan_b = pos_kb.sum(axis=0)
     with np.errstate(invalid="ignore", divide="ignore"):
         keep_b = np.where(est_b > 0.0, np.clip(plan_b / est_b, 0.0, 1.5), 1.0)
-    base = w_i[mask] * keep_b[b_own[mask]] / rr
+        # SINC-d D2 (10 December 2026): per owner face too (as lattice_scale): a surface or a body that cuts the volume
+        # unlike on each face (EARTH of mission_sky_demo: exact / estimate 1.65 on F4) keeps each face's own positions;
+        # a face and bin without grid cell keep the volume's ratio of the bin
+        keep_kb = np.empty((4, nb))
+        for k in range(4):
+            sel = whole & (own == k) & (grid.owner == k)
+            est_k = np.bincount(b_own[sel], weights=w_i[sel], minlength=nb)[:nb]
+            keep_kb[k] = np.where(est_k > 0.0, np.clip(pos_kb[k] / np.where(est_k > 0.0, est_k, 1.0), 0.0, 1.5), keep_b)
+    base = w_i[mask] * keep_kb[own[mask], b_own[mask]] / rr
     rows = np.full((int(mask.sum()), 4, 3), np.nan)
     bins = np.zeros((int(mask.sum()), 4), int)
     for k in range(4):
