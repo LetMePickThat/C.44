@@ -139,3 +139,12 @@ of 0.05 it keeps 1.8 HPBW (45 MJ per revisit), at 2.84 GHz 1.4 HPBW (66 MJ). A t
 the plan by 30 %, in the exact and in the fast estimate's instant profiles alike. Options: rank on a coarser band of
 the short share (e.g. 5 %), or on the cost among plans within the tolerance; a change of the arbiter (N3).
 The redone exact of KKV test (S5, D7 effect), the N3 and the refreeze wait for the user.
+
+### 8.2 Open points corrected (user, 10 December 2026 night)
+
+| Point | Correction | Measured |
+|---|---|---|
+| D8 spacing ranked on a noisy short-of-range share | optimizer `short_rank`: when the least short plan of a volume is above short_tol, plans within `short_rank_band` (0.05, radar_system.toml) of it rank equal, the cost choosing | to measure in the N3 and the S2 after refreeze |
+| Fast track cost face sums +8 .. +14 % | grid finer: scan angle 0.5 deg, range 1.01, filter state 1.01 (down), T_sys 0.1 dB | S3_after2: 324 tracks +0.4 .. +8.4 %, face sums +3 .. +6 %, 0 out, 0 disagreement |
+
+Next: KKV test exact redone (S5, D7 effect), then the N3; refreeze only with the user's OK.
