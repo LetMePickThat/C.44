@@ -101,3 +101,19 @@ def test_document_saves_whole_and_atomic(tmp_path):
     other = str(tmp_path / "other name.json")
     wd.save(other)
     assert wd.path == other and wd.states()[1].level == WARN
+
+
+def test_view_body_sphere():
+    """G2: the central body's sphere at its mean radius, its north pole on the pole of sim/scenario.equator_axes, its
+    texture coordinates in [0, 1]."""
+    import numpy as np
+    from sim import scenario as scn
+    from suite.view3d import _body_mesh
+    axes = scn.equator_axes("moon")
+    mesh = _body_mesh("moon", 1737.4, axes)
+    r = np.linalg.norm(mesh.points, axis=1)
+    assert np.allclose(r, 1737.4, rtol=1e-5)
+    top = mesh.points[np.argmax(mesh.points @ axes[:, 2])]
+    assert np.allclose(top / 1737.4, axes[:, 2], atol=1e-4)
+    uv = np.asarray(mesh.active_texture_coordinates)
+    assert uv.min() >= 0.0 and uv.max() <= 1.0

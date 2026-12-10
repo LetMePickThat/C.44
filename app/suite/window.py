@@ -221,6 +221,32 @@ class LayerPage(QWidget):
                             + ("Compute" if target == 1 else "build the scenario"))
 
 
+class ScenarioPage(QWidget):
+    """The Scenario layer until its editing tools come (G3): one line of what the document holds, then the suite's
+    3D view of its scenario, read-only (G2 value 8), built at the layer's first entry (G0 value 7)."""
+
+    def __init__(self, L: dict):
+        super().__init__()
+        self.L = L
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(0)
+        self.summary = QLabel()
+        self.summary.setStyleSheet(f"background: {_hex_mix(L['colour'], 0.85)}; padding: 4px 10px")
+        lay.addWidget(self.summary)
+        self.view = None
+
+    def ensure_view(self):
+        if self.view is None:
+            from .view3d import View3D
+            self.view = View3D(self)
+            self.layout().addWidget(self.view, 1)
+        return self.view
+
+    def show_state(self, summary: str, state=None) -> None:
+        self.summary.setText(summary + f"   <span style='color:{MUTED}'>(editing with step {self.L['step']})</span>")
+
+
 class SuiteWindow(QMainWindow):
     """Radar Suite: the step bar, the banner and work area of the current layer, the File menu, the status bar; the
     work file held in memory (suite/document.WorkDocument, G1)."""
@@ -228,7 +254,7 @@ class SuiteWindow(QMainWindow):
     def __init__(self, path: Optional[str] = None):
         super().__init__()
         self.wd = WorkDocument()
-        self.wd.changed.connect(lambda _name: self._refresh())
+        self.wd.changed.connect(self._on_changed)
         self.menu = QMenu(self)
         self.menu.aboutToShow.connect(self._fill_menu)
         header = QFrame()
@@ -243,10 +269,10 @@ class SuiteWindow(QMainWindow):
         self.steps = StepBar(self.show_layer)
         self.banners = QStackedWidget()
         self.pages = QStackedWidget()
-        self.layer_pages: List[LayerPage] = []
+        self.layer_pages: list = []
         for L in LAYERS:
             self.banners.addWidget(LayerBanner(L))
-            page = LayerPage(L, self.show_layer)
+            page = ScenarioPage(L) if L["key"] == "scenario" else LayerPage(L, self.show_layer)
             self.pages.addWidget(page)
             self.layer_pages.append(page)
         self.banners.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
@@ -271,6 +297,10 @@ class SuiteWindow(QMainWindow):
 
     # ------------------------------------------------------------------------------------------------ layers
     def show_layer(self, i: int) -> None:
+        if i == 0 and self.layer_pages[0].view is None:          # (the 3D view built at the first entry)
+            v = self.layer_pages[0].ensure_view()
+            v.status.connect(lambda text: self.statusBar().showMessage(text))
+            v.set_scenario(self.wd.doc.scenario)
         self.banners.setCurrentIndex(i)
         self.banners.setFixedHeight(self.banners.currentWidget().sizeHint().height())
         self.pages.setCurrentIndex(i)
@@ -281,6 +311,14 @@ class SuiteWindow(QMainWindow):
         return self.pages.currentIndex()
 
     # ------------------------------------------------------------------------------------------------ states
+    def _on_changed(self, name: str) -> None:
+        """A change of the document: the states; the 3D view's scenario when the scenario (or all) changed."""
+        self._refresh()
+        view = self.layer_pages[0].view
+        if view is not None and name in ("", "scenario"):
+            if name == "scenario" or view.sc is not self.wd.doc.scenario:
+                view.set_scenario(self.wd.doc.scenario)
+
     def _refresh(self) -> None:
         """After every change of the document: the title, the steps' states and the layers' pages (computed from
         memory, G1 values 4-7)."""
@@ -329,10 +367,11 @@ class SuiteWindow(QMainWindow):
         self.menu.addAction("About...", self._about)
 
     def _about(self) -> None:
-        """File > About: the suite's name (the attributions of the textures and 3D models come with the 3D view,
-        G2)."""
+        """File > About: the suite's name and the attributions of the textures of its 3D view."""
+        from .view3d import TEXTURE_ATTRIBUTIONS
         QMessageBox.about(self, "About", f"<b>{TITLE}</b><p>Scenario, mission and play of the radar on one work "
-                                         f"file.</p>")
+                                         f"file.</p><p>Textures of the celestial bodies:<br>"
+                                         + "<br>".join(TEXTURE_ATTRIBUTIONS) + "</p>")
 
     def confirm_discard(self) -> bool:
         """G1 value 8: one question for the whole document before it is replaced or the window closed."""
@@ -407,6 +446,8 @@ class SuiteWindow(QMainWindow):
         if not self.confirm_discard():
             event.ignore()
             return
+        if self.layer_pages[0].view is not None:
+            self.layer_pages[0].view.close_view()
         super().closeEvent(event)
 
     def show_default(self) -> None:
