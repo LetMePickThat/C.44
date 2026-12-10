@@ -1500,6 +1500,10 @@ def sector_budget(sec: dict, r: dict, P: np.ndarray, p_avg_max_w: float, ku_sky:
     #     look at the sector's detection range (S touch = the search look pointed, i.e. without grid loss)
     n_new = float(sec.get("new_targets_per_rr", 1.0)) + float(sec.get("objects_per_rr", 0.0))
     fa = np.zeros(4)
+    # SINC-d D7 (user, 10 December 2026): a false alarm is born of a search look actually made; a volume relieved by
+    # others (core/redundancy) makes only its own planned positions, the relieving volumes count those of its extent.
+    # Per face, its own planned positions over those of its whole extent (budget(): 0 relieved in full, 1 not relieved)
+    fa_scale = np.clip(np.asarray(sec.get("_fa_scale", np.ones(4)), float), 0.0, 1.0)
     cg = []
     ku_missing = 0.0
     v_span = mo.velocity_span_mps(sec)
@@ -1508,7 +1512,7 @@ def sector_budget(sec: dict, r: dict, P: np.ndarray, p_avg_max_w: float, ku_sky:
         cells = rm.independent_cells(r_min_sec, r_det, w["sig_bw_mhz"], w["pulses_per_block"],
                                      w["velocity_hypotheses"] * w.get("acceleration_hypotheses", 1),
                                      angle_cells)          # independent cells per position (step 2.2 E1-E5, 2.4 C2)
-        fa_g = gr["pos"] * cells * w.get("pfa", rm.DETECT_PFA)    # Pfa per cell of the waveform (step 2.3)
+        fa_g = gr["pos"] * cells * w.get("pfa", rm.DETECT_PFA) * fa_scale   # Pfa per cell of the waveform (2.3)
         fa += fa_g
         look = (ku_look(gr["theta"], tgt, r_det, p_avg_max_w, rx_sll_db=sll, t_sys_k=t_ku, r_min_km=r_min_sec,
                         v_span_mps=v_span, f_ghz=f_ku, spj=spj,
@@ -1952,6 +1956,22 @@ def _thermal_checks(tx_heat_w: float, t_frac: float, k: int, res: dict) -> dict:
             "t_cont_s": t_cont}
 
 
+def fa_scale(r: dict, Pm: np.ndarray, relieved: bool) -> Optional[List[float]]:
+    """SINC-d D7 (user, 10 December 2026): per face, the share of a volume's whole extent (Pm: its positions per face
+    and scan bin) that it scans itself, for a volume the relief touched (relieved: in the result's "relief"): its own
+    planned positions (the plan's faces, before the moves of the rule) over those of the extent; 0 when relieved in
+    full (RELIEVED). None: not relieved, no scaling. The false alarms of the rest come from the relieving volumes'
+    looks, already counted with them."""
+    if r.get("status") == "RELIEVED":
+        return [0.0] * 4
+    if not relieved:
+        return None
+    faces = r.get("_faces_planned") or r.get("faces") or {}
+    own = np.array([float((faces.get(str(k)) or {}).get("positions", 0.0) or 0.0) for k in range(4)])
+    whole = np.asarray(Pm, float).reshape(4, -1).sum(axis=1)
+    return [float(min(1.0, own[k] / whole[k])) if whole[k] > 0 else 0.0 for k in range(4)]
+
+
 def budget(mission: dict, res: dict) -> dict:
     """Mission confirmation + AT budget on top of an optimizer.run() result: per sector the Ku frequency and the
     confirmation mode (with the reason) and the AT cost per bracket, per face the search / confirmation / AT shares and
@@ -1982,6 +2002,9 @@ def budget(mission: dict, res: dict) -> dict:
         sec_s = dict(sec, _grid_spacing=r.get("beam_spacing_hpbw", rm.BEAM_SPACING_HPBW))   # its lattice (P5)
         P, _, _, _ = mo.search_positions(sec_s, sph, m, r["wf"]["freq_ghz"], sky)    # blinded positions left out
         Pm = np.array([P[k] for k in range(4)])
+        sc = fa_scale(r, Pm, bool(secs[r["id"]].get("_relief")))   # SINC-d D7: false alarms of its own looks
+        if sc is not None:
+            sec = dict(sec, _fa_scale=sc)
         fs = ku_centres(sec, sky) or [KU_REF_GHZ]
         n_cands[r["id"]] = len(fs)
         sbs[r["id"]] = {}

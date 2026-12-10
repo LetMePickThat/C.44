@@ -112,7 +112,7 @@ and the refreeze only with the user's OK.
 
 | Step | Content | State |
 |---|---|---|
-| C7 | tracking.budget: a relieved volume's false alarms scaled by its own planned positions per face | to do |
+| C7 | tracking.budget: a relieved volume's false alarms scaled by its own planned positions per face | coded: tracking.fa_scale (budget, from the mission's _relief), the fast estimate's confirmation of a volume relieved in part scaled by its own share |
 | C456 | fast_track_cost: jammer (SPJ density, exclusions, deception), T_sys of the direction (rounded up 0.25 dB), filter state at the track's own range | to do |
 | C6b | decision 23 revisited: a track served at the cheapest tenable level at or above its level (exact track_cost and fast cost) | to do |
 | C12 | fast estimate: eclipse rho in the instant profiles (rho step 1 %, the last exact run's rho when known, else the estimate's own S slot share) | to do |

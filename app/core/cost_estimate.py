@@ -802,12 +802,18 @@ def allocation_demands(table: CostTable, sectors_ship: List[dict], grid: geo.Sph
                         other_out[sid] = oth
                     cf = inst.get("confirm")
                     if cf:                             # d: the confirmation of its false alarms (P2, never shed)
+                        # SINC-d D7 (user, 10 December 2026): a volume relieved in part, the false alarms of its own
+                        # looks only (its share of the whole volume's positions; the relieving volumes count the rest)
+                        own = 1.0
+                        if mask_all is not None:
+                            w_all = float(weight[mask_all].sum())
+                            own = min(1.0, float(weight[mask].sum()) / w_all) if w_all > 0 else 0.0
                         c_rows = []
                         for k in range(4):
-                            w_c = float(cf["e"][k]) * p_avail / rm.CHAIN_EFF
+                            w_c = float(cf["e"][k]) * p_avail / rm.CHAIN_EFF * own
                             if w_c > 0 or cf["ts"][k] > 0 or cf["tk"][k] > 0:
                                 r_c = np.full((4, 3), np.nan)
-                                r_c[k] = (w_c, float(cf["ts"][k]), float(cf["tk"][k]))
+                                r_c[k] = (w_c, float(cf["ts"][k]) * own, float(cf["tk"][k]) * own)
                                 c_rows.append(r_c)
                         if c_rows:
                             demands.append(al.Demand(f"confirmation {sid}", (2, 0), "other", np.array(c_rows),
