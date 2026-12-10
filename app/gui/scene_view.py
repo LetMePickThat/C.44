@@ -48,9 +48,9 @@ from PyQt5.QtWidgets import (QComboBox, QGridLayout, QGroupBox, QHBoxLayout, QLa
                              QShortcut, QStackedWidget, QVBoxLayout, QWidget)
 from pyvistaqt import QtInteractor
 
-from core import frames
-from core import geometry as geo
-from core.params import P
+from core.rf import frames
+from core.rf import geometry as geo
+from core.infra.params import P
 from gui import controls as uc
 from gui import view3d as v3                     # (used inside functions only: view3d imports this module)
 from gui.widgets import DecimalSpinBox
@@ -1011,7 +1011,7 @@ class SceneView(QWidget):
     def _allocation(self, draws: List["SectorDraw"], sky: Optional[dict]) -> Optional[dict]:
         """The final allocation rule over every volume of the mission (hidden ones included: the radar executes
         them; hiding is the display's), at the instant shown; None without the fast-estimate table."""
-        from core import cost_estimate as ce
+        from core.estimate import cost_estimate as ce
         table = ce.cached_table()
         if table is None or self._eps is None or not self.estimate_allowed():
             return None
@@ -1025,7 +1025,7 @@ class SceneView(QWidget):
     def _poll_profiles(self) -> None:
         """Option (c): something computed in the background became ready (a cost profile, a relief): the volumes and
         the live load again; the badge follows whatever still runs (core/background)."""
-        from core import background, cost_profile
+        from core.estimate import background, cost_profile
         if cost_profile.generation() != self._profile_gen:
             self._profile_poll_on = False
             if self._eps is not None:
@@ -1040,7 +1040,7 @@ class SceneView(QWidget):
     def watch_background(self) -> None:
         """A computation started elsewhere (the redundancy check): the badge shows it until it ends."""
         if not getattr(self, "_profile_poll_on", False):
-            from core import cost_profile
+            from core.estimate import cost_profile
             self._profile_poll_on, self._profile_gen = True, cost_profile.generation()
             QTimer.singleShot(PROFILE_POLL_MS, self._poll_profiles)
         self._update_badge()
@@ -1065,20 +1065,20 @@ class SceneView(QWidget):
         self._update_badge()
 
     def _on_badge_clicked(self, event) -> None:
-        from core import cost_estimate as ce
+        from core.estimate import cost_estimate as ce
         if ce.held():
             self.rerun_requested.emit()
 
     def _update_badge(self) -> None:
         """The ESTIMATE badge (U3): a progress bar while anything of the estimate is computed (the cost profiles, the
         reliefs, the redundancy check: core/background, user 11 November 2026), else where the figures come from."""
-        from core import background
+        from core.estimate import background
         lb = getattr(self, "_load_badge", None)
         if lb is None or getattr(self, "_exact_load", None) is not None:   # (the Results tab: EXACT stays)
             return
         a = getattr(self, "_last_alloc", None) or {}
         gauge = " (the range gauge uses the same figures)"
-        from core import cost_estimate as ce
+        from core.estimate import cost_estimate as ce
         if ce.held():                                  # (user, 13 November 2026: held after an edit of the volumes)
             uc.set_source(lb, "obsolete", tip="The volumes were edited since this estimate: the figures shown are the "
                           "former ones. Click to compute the estimate again (each edit no longer starts it)")
@@ -1179,7 +1179,7 @@ class SceneView(QWidget):
             return
         a = self._allocation(draws, sky)
         if self.diagnosis is not None:
-            from core import diagnosis as dg
+            from core.estimate import diagnosis as dg
             try:
                 self.diagnosis.set_diagnosis(dg.live(a, [{**d.sec, "id": d.sid} for d in draws]))
             except Exception:  # noqa: BLE001 -- a result mid-edit: no diagnosis rather than no load
@@ -1189,9 +1189,9 @@ class SceneView(QWidget):
             for col in self._load_cols.values():
                 col.set_bars(None, "")
             self._load_status.setText("")
-            from core import background                # (the first estimate still in its worker: redrawn when ready)
+            from core.estimate import background  # (the first estimate still in its worker: redrawn when ready)
             if background.pending() and not getattr(self, "_profile_poll_on", False):
-                from core import cost_profile
+                from core.estimate import cost_profile
                 self._profile_poll_on, self._profile_gen = True, cost_profile.generation()
                 QTimer.singleShot(PROFILE_POLL_MS, self._poll_profiles)
             self._update_badge()
@@ -1201,10 +1201,10 @@ class SceneView(QWidget):
             self._refresh_labels()
         self._last_alloc = a                           # U3 (and R3d M1): where these figures come from
         self._update_badge()
-        from core import background
+        from core.estimate import background
         if ((a.get("estimating") or a.get("relief_pending") or background.pending())
                 and not getattr(self, "_profile_poll_on", False)):
-            from core import cost_profile               # option (c): redrawn when ready (and the relief, A)
+            from core.estimate import cost_profile  # option (c): redrawn when ready (and the relief, A)
             self._profile_poll_on, self._profile_gen = True, cost_profile.generation()
             QTimer.singleShot(PROFILE_POLL_MS, self._poll_profiles)
         ref = float(a["ref_w"])

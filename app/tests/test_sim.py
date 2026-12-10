@@ -7,7 +7,7 @@ import time
 
 import pytest
 
-from core.params import P
+from core.infra.params import P
 from sim import scenario as scn
 
 
@@ -250,7 +250,7 @@ import math  # noqa: E402
 
 import numpy as np  # noqa: E402
 
-from core import radar_model as rm  # noqa: E402
+from core.rf import radar_model as rm  # noqa: E402
 from sim import propagate as prop  # noqa: E402
 
 MU = 398600.4418
@@ -534,9 +534,9 @@ def test_object_flies_waypoints_toward_the_ship(monkeypatch):
 
 
 # ----------------------------------------------------------------------------- geometry (pass S3b)
-from core import environment as env  # noqa: E402
-from core import optimizer as opt  # noqa: E402
-from core import frames  # noqa: E402
+from core.rf import environment as env  # noqa: E402
+from core.plan import optimizer as opt  # noqa: E402
+from core.rf import frames  # noqa: E402
 from sim import ephemeris as eph  # noqa: E402
 from sim import geometry as geo  # noqa: E402
 
@@ -810,7 +810,7 @@ def test_ephemerides_against_meeus():
 
 
 # ----------------------------------------------------------------------------- navigation, sky, journal (pass S4)
-from core import sky as skym  # noqa: E402
+from core.rf import sky as skym  # noqa: E402
 from sim import engine  # noqa: E402
 from sim import run as simrun  # noqa: E402
 
@@ -1340,7 +1340,7 @@ def test_sim_view_offscreen(tmp_path):
     tr = prop.propagate(sc)
     g = geo.geometry(sc, tr)
     v = SimView()
-    from core import mission as cm
+    from core.infra import mission as cm
     v.set_mission(cm.load_mission(MISSION))           # D: the mission being edited, drawn in the ship view
     v.show_run(sc, tr, g, "test")
     names = list(v.plotter.actors)
@@ -1924,7 +1924,7 @@ def test_main_window_fits_the_screen(monkeypatch):
     never larger than the screen."""
     app = _qt()
     from PyQt5.QtCore import QRect, Qt
-    from core import mission as md
+    from core.infra import mission as md
     from gui import main_window as mw
 
     class _Screen:
@@ -1953,7 +1953,7 @@ def test_shared_selection():
     is the one of the Results (verdict tree, per-sector table) and back; a face (its load column) is the verdict's
     face branch; the selected volume's outline is drawn thick; setting the same selection again emits nothing."""
     app = _qt()
-    from core import mission as md
+    from core.infra import mission as md
     from gui import main_window as mw
     from gui.scene_view import sector_actor_names
     here = os.path.dirname(__file__)
@@ -2122,7 +2122,7 @@ def test_document_navigation_from_the_scenario():
     """Step B: with a scenario, the mission computed carries the navigation of the scenario's ship at t_nav_s (its
     orbit state at that instant); without one, the mission as typed."""
     from sim import document as doc
-    from core import mission as cm
+    from core.infra import mission as cm
     mission = cm.load_mission(MISSION)
     m0, _ = doc.mission_for_calc(doc.Document(dict(mission, t_nav_s=5.0)))
     assert "t_nav_s" not in m0 and m0.get("global", {}).get("nav") == mission.get("global", {}).get("nav")
@@ -2199,7 +2199,7 @@ def test_kkv_launch_parameters():
     """Phase 6, A1: [sim.kkv_launch] is read and checked at load time; derived values of the flight (burn time
     12.2 s, 300 m/s of DACS during the burn, 79.06 g at most, NISO layout 128 cells per block, 0.80 m gap, 17.20 m
     used along a 17.40 m deck); an inconsistent file is refused with a clear message."""
-    from core.params import ParamError
+    from core.infra.params import ParamError
     from sim import kkv_launch as kl
     k = kl.KKV
     g = 9.80665
@@ -2309,7 +2309,7 @@ def test_kkv_launch_rows_and_cells(monkeypatch):
     import numpy as np
     from sim import kkv_launch as kl
     monkeypatch.setattr(kl, "KKV", dataclasses.replace(kl.KKV, dispersion=False))
-    from core import environment as env
+    from core.rf import environment as env
     from sim import kkv_launch as kl
     from sim import propagate as prop
     rel = lambda phi: {"type": "relative", "range_km": 200.0, "phi_deg": phi, "eps_deg": 0.0, "v_close_mps": 0.0}
@@ -2517,8 +2517,8 @@ def test_kkv_pointing_jitter_law():
     sums of sines (0.5 deg each, 1 sigma): RMS sqrt(0.5^2 + 0.5^2) deg per axis over a long time, frequencies in
     0.2-2 Hz, the same at every call, another KKV another draw; the quaternion turns the attitude in the body frame;
     jitter = false: no rotation; bad values refused at load time."""
-    from core import frames
-    from core.params import ParamError
+    from core.rf import frames
+    from core.infra.params import ParamError
     from sim import kkv_pointing as kp
     k = kp.KP
     tm = kp.terms(7, "E/KKV#0")
@@ -2921,7 +2921,7 @@ def test_kkv_waypoints_use_the_kkv_agility(monkeypatch):
     import math
     from sim import fast
     from sim import kkv_launch as kl
-    from core.params import P
+    from core.infra.params import P
 
     def sc(cls, rate):
         k = {"id": "K", "class": cls,

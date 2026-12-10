@@ -10,8 +10,8 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(os.path.dirname(HERE)))
 
-from core import optimizer as mo  # noqa: E402
-from core import rules  # noqa: E402
+from core.plan import optimizer as mo  # noqa: E402
+from core.estimate import rules  # noqa: E402
 
 
 def main() -> None:

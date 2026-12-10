@@ -37,8 +37,8 @@ from typing import Callable, Dict, List, Optional, Tuple
 
 import numpy as np
 
-from core import frames
-from core.params import P
+from core.rf import frames
+from core.infra.params import P
 
 from . import fast
 from . import kkv_launch as kl

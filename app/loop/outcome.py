@@ -15,7 +15,7 @@ common slots of the scheduler; never the world.
       - range, Doppler and velocity-filter straddles drawn per look (the samples of step 2.3, as the Monte-Carlo 5.4)
     The Truth RCS is already drawn per look by the world (R1 d): the target is steady within the look (C3).
   Decision (C4): Z = sum of the n noncoherent samples (noncentral chi-square, 2n degrees of freedom, noncentrality
-    2 x SNR) against the threshold of the bin's Pfa (core.montecarlo); the CFAR loss stays in the plan.
+    2 x SNR) against the threshold of the bin's Pfa (core.plan.montecarlo); the CFAR loss stays in the plan.
   Eclipse (B3): an echo whose return t + 2R / c falls in a common slot of its band is lost (the face is deaf).
   False alarms (C5): a Poisson count per look of the plan's mean per pointing (the tracking budget's false alarms per
     revisit of the face / the face's pointings of the volume), each with a range drawn uniform up to the volume's range,
@@ -33,9 +33,9 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
-from core import montecarlo as mc
-from core import optimizer as mo
-from core import radar_model as rm
+from core.plan import montecarlo as mc
+from core.plan import optimizer as mo
+from core.rf import radar_model as rm
 
 from .interface import Echo, Look
 from .schedule import parse_plan_ref
@@ -190,7 +190,7 @@ def listen_ranges(res: dict, sched, ranges: Dict[str, float]) -> np.ndarray:
     farthest of the volumes its volume relieves where the pointing falls in their relief cells (core/redundancy:
     the relief's code in the ship frame, res["relief"]) -- user, 10 December 2026: the false alarms of a relieved
     volume come from the relieving looks, out to its range."""
-    from core import optimizer as opt
+    from core.plan import optimizer as opt
     n_p = len(sched.p_sector)
     out = np.full(n_p, np.nan)
     own = np.array([sched.sector_ids[int(i)] if int(i) >= 0 else None for i in sched.p_sector], object)

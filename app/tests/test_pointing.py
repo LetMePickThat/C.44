@@ -61,8 +61,8 @@ def _frame_inputs(res, nav):
 @pytest.fixture(scope="module")
 def small_plan():
     import json
-    from core import mission as md
-    from core import optimizer as mo
+    from core.infra import mission as md
+    from core.plan import optimizer as mo
     sec = dict(md.new_sector([]), eps_min_deg=-60.0, eps_max_deg=60.0, phi_min_deg=0.0, phi_max_deg=90.0,
                range_km=500.0)
     mission = {"global": md.empty_mission()["global"], "sectors": [sec]}

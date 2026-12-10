@@ -4,9 +4,9 @@
 ONLINE SCHEDULER -- the looks of each face and band, decided as the time goes (RMPv2 step R1 c,
 Documentation/RMPv2_specification.md, decisions B1-B3, E1, E2 of the user, 7 December 2026).
 
-The same task classes as the scheduler of step 4.3 (core.scheduler._classes) and the same rule (greedy by priority
+The same task classes as the scheduler of step 4.3 (core.plan.scheduler._classes) and the same rule (greedy by priority
 then deadline, no preemption, a recharge pause of busy x ratio after the longest contiguous transmission of the face:
-core.scheduler._timeline, core.montecarlo._greedy), played online over the whole run instead of a window:
+core.plan.scheduler._timeline, core.plan.montecarlo._greedy), played online over the whole run instead of a window:
   - search (P1 / P4): the real dwells of the volume on the face in scan order (step 4.3 bis), frame after frame, the
     lattice shifted every frame (tool.scanorder.n_shifts); every pointing of a dwell is a Look (a multibeam dwell
     serves several pointings at once); the waveform is the plan's in the pointing's scan bin;
@@ -33,11 +33,11 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
-from core import optimizer as mo
-from core import radar_model as rm
-from core import scanorder as so
-from core import scheduler as sch
-from core.params import P
+from core.plan import optimizer as mo
+from core.rf import radar_model as rm
+from core.plan import scanorder as so
+from core.plan import scheduler as sch
+from core.infra.params import P
 
 from .interface import Look
 

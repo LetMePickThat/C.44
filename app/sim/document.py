@@ -5,7 +5,7 @@ DOCUMENT -- the single mission file (roadmap phase 6, merge of the mission prepa
 framing validated by the user on 29 October 2026): one JSON with two sections,
 
   {"format_version": 1,
-   "mission":  {"global": {...}, "sectors": [...],           the mission preparation (core/mission.py), as the
+   "mission":  {"global": {...}, "sectors": [...],           the mission preparation (core/infra/mission.py), as the
                 "t_nav_s": instant of the scenario giving       optimiser reads it
                 the navigation (default 0, step B)}
    "scenario": {"meta": ..., "central_body": ..., "ship": ..., "objects": [...], "groups": [...]}
@@ -37,7 +37,7 @@ import os
 from dataclasses import dataclass, field
 from typing import List, Optional
 
-from core import mission as cm
+from core.infra import mission as cm
 
 from . import scenario as scn
 

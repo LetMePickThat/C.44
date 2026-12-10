@@ -5,7 +5,7 @@ CONFIRM -- the Ku confirmation of the S detections played in the loop (radar ske
 user 10 December 2026, Documentation/Radar_skeleton_gap_analysis.md; values E1-E17 [D]).
 
 Every S detection, true target or false alarm (the radar cannot tell them apart), is confirmed or rejected by real
-looks answered by the oracle, as the plan chose its confirmation (core/tracking.py, sector "confirm_mode"):
+looks answered by the oracle, as the plan chose its confirmation (core/track/tracking.py, sector "confirm_mode"):
   - S2: a pointed S touch (the sector's search waveform at the detection's scan bin, lengthened by the touch margin),
     then per attempt a Ku look on the improved estimate and, when it fails, the 7-beam cluster; KU1+7: the same without
     the touch; KU7: the cluster per attempt. The attempts after the first shift the cluster (tracking.attempt_shift).
@@ -33,12 +33,12 @@ from typing import Callable, Dict, List, Optional, Tuple
 
 import numpy as np
 
-from core import detection
-from core import optimizer as mo
-from core import radar_model as rm
-from core import scheduler as sch
-from core import tracking as trk
-from core.params import P
+from core.rf import detection
+from core.plan import optimizer as mo
+from core.rf import radar_model as rm
+from core.plan import scheduler as sch
+from core.track import tracking as trk
+from core.infra.params import P
 
 from .interface import Look
 from .schedule import plan_ref
@@ -51,7 +51,7 @@ MERGE_HPBW = float(P.get("tool.loop.merge_hpbw"))
 KNOWN_SIGMA = float(P.get("tool.loop.confirmed_gate_sigma"))
 KNOWN_RANGE_CELLS = float(P.get("tool.loop.confirmed_gate_range_cells"))
 KNOWN_MEMORY_RR = float(P.get("tool.loop.confirmed_memory_rr"))
-PRIO = (2, 0)                                   # P2 (core/scheduler.py: confirmation and track initiation)
+PRIO = (2, 0)                                   # P2 (core/plan/scheduler.py: confirmation and track initiation)
 CONF_LOOK_ID0 = 10 ** 12                         # the confirmation looks' ids (the search looks' count from 0)
 
 
@@ -132,7 +132,7 @@ class ConfirmManager:
         secs = {s["id"]: s for s in mission.get("sectors", [])}
         self.secs: Dict[str, SectorConfirm] = {}
         self.proc_s: Dict[str, float] = {}
-        from core import compute
+        from core.plan import compute
         for t in (res.get("tracking") or {}).get("sectors", []):
             sid = t["id"]
             c = t.get("confirmation") or {}
@@ -193,7 +193,7 @@ class ConfirmManager:
             if got is not None:
                 m = np.asarray(got[0][0], float)
         if m is None:
-            from core import frames
+            from core.rf import frames
             msg = self.inputs.nav(float(t)) or {}
             m = (frames.parse_nav([msg]).r_si if msg.get("q_ship_to_icrf") is not None else np.eye(3))
         if len(self._rot_cache) > 4096:

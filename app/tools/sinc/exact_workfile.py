@@ -10,8 +10,8 @@ import time
 from datetime import datetime
 
 sys.path.insert(0, ".")
-from core import optimizer as mo          # noqa: E402
-from core import radar_model as rm        # noqa: E402
+from core.plan import optimizer as mo  # noqa: E402
+from core.rf import radar_model as rm  # noqa: E402
 from gui import kept_results              # noqa: E402
 from sim import document as d             # noqa: E402
 

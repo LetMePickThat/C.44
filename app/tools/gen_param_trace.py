@@ -5,7 +5,7 @@ GEN_PARAM_TRACE -- traceability of the parameters (step 5.6, framed with the use
 
 Builds Documentation/Parameter_traceability.md from three sources, never by hand:
   - radar_system.toml: value, unit, status, source and date of every entry;
-  - the readers recorded by the full test pass N3 (core/params.py, RADAR_PARAM_TRACE, in tests/.param_reads/): which
+  - the readers recorded by the full test pass N3 (core/infra/params.py, RADAR_PARAM_TRACE, in tests/.param_reads/): which
     module and function read each entry while the test missions were computed and the test suite ran;
   - the git history of radar_system.toml: every change of value or status of each entry, with its date and commit.
 It also names, for each entry, the section of the reference Documentation/design/radar_design.tex that describes it.
@@ -33,7 +33,7 @@ from typing import Dict, List, Optional, Set, Tuple
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))      # app/
 sys.path.insert(0, ROOT)
 
-from core import params as pm  # noqa: E402
+from core.infra import params as pm  # noqa: E402
 
 DOC_OUT = os.path.join(ROOT, "Documentation", "Parameter_traceability.md")
 READS_DIR = os.path.join(ROOT, "tests", ".param_reads")
@@ -219,7 +219,7 @@ def build(params=None) -> Tuple[str, dict]:
     params = params if params is not None else pm.P
     reads, items = readers()
     hist = history()
-    from core import radar_model as rm
+    from core.rf import radar_model as rm
     head = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
     system = [p for p in params if not p.path.startswith("tool.")]
     tool = [p for p in params if p.path.startswith("tool.")]

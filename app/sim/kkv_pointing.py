@@ -24,7 +24,7 @@ from typing import Any, Callable, Optional
 
 import numpy as np
 
-from core.params import P, ParamError
+from core.infra.params import P, ParamError
 
 SECTION = "sim.kkv_pointing"
 SEED_KKV_POINTING = 3          # generator stream [seed, this, crc32(id)] (propagation streams 0, 1, 2)

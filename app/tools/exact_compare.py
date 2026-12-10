@@ -65,9 +65,9 @@ if __name__ != "__main__" and os.environ.get(_CAP_ENV):   # a spawned worker (mo
     if "NOT" in _msg:
         print("worker: " + _msg, flush=True)
 
-from core import compute, margin                       # noqa: E402
-from core import optimizer as mo                       # noqa: E402
-from core import tracking as trk                       # noqa: E402
+from core.plan import compute, margin  # noqa: E402
+from core.plan import optimizer as mo  # noqa: E402
+from core.track import tracking as trk  # noqa: E402
 from sim import document as doc_m                      # noqa: E402
 
 

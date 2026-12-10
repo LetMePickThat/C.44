@@ -2,7 +2,7 @@ import sys, pickle, glob, math
 import numpy as np
 def main():
     sys.path.insert(0, ".")
-    from core import scheduler as sch, optimizer as mo, scanorder as so
+    from core.plan import scheduler as sch, optimizer as mo, scanorder as so
     p = [x for x in glob.glob("scenarios/KKV test.plan_*.pkl") if not x.endswith(".tables.pkl")][0]
     plan = pickle.load(open(p, "rb")); res = plan["result"]
     from sim import radar_run as rr

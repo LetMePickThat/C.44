@@ -28,7 +28,7 @@ source is the entry "Phase 6: RCS of the calculator in Truth, full attitude and 
 
 Proposed key names; section `[sim.kkv_launch]` of `app/radar_system.toml` unless said otherwise. Every key follows
 the file's format `{ value, unit, status, source, date }` (status V = validated by the user) and is read with
-`P.get("sim.kkv_launch.<key>")` (`core/params.py`). All values are editable and "to test in a scenario" (user).
+`P.get("sim.kkv_launch.<key>")` (`core/infra/params.py`). All values are editable and "to test in a scenario" (user).
 
 ### 2.1 Propulsion and agility of a KKV
 
@@ -70,7 +70,7 @@ Layout derived from these values (confirmed by the user): 4 cells across x per s
 0.80 m gap = 8.00 m, the deck width) and 2 cells along z (1.80 m inside the 2.20 m set pitch; 8 sets:
 7 x 2.20 + 1.80 = 17.20 m against a deck of 17.40 m).
 
-Ship frame vs the OBJ file (`[ship]` of `radar_system.toml`, `core/environment.py`): the ship frame is the model
+Ship frame vs the OBJ file (`[ship]` of `radar_system.toml`, `core/rf/environment.py`): the ship frame is the model
 turned 180 deg about X (`model_nose_axis = "-Z"`) with z = 0 at the radar apertures' station
 (`model_array_station_z_m = -59.298`), so x_ship = x_model, y_ship = -y_model, z_ship = -z_model - 59.298. The deck
 values above are in the **ship frame** (aft part of the hull, near the radiator wings at ship z -116.5 .. -66.0 m).

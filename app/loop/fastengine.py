@@ -24,8 +24,8 @@ from typing import Dict, List, Optional
 
 import numpy as np
 
-from core import radar_model as rm
-from core import scheduler as sch
+from core.rf import radar_model as rm
+from core.plan import scheduler as sch
 
 from . import tables as lt
 from .engine import C_KMPS, DEFAULT_SEED, PLAY_STEP_S  # noqa: F401  (PLAY_STEP_S re-exported for the callers)
@@ -37,11 +37,11 @@ from .pointing import Pointer
 
 
 def opt_range_min(sec: dict) -> float:
-    from core import optimizer as opt
+    from core.plan import optimizer as opt
     return opt.range_min_km(sec)
 
 
-from core.params import P as _P  # noqa: E402
+from core.infra.params import P as _P  # noqa: E402
 
 SCHED_CHUNK_S = float(_P.get("tool.loop.sched_chunk_s"))   # gap E (E16): the scheduler run this far ahead
 

@@ -20,7 +20,7 @@ from datetime import datetime, timezone
 
 import numpy as np
 
-from core.params import P
+from core.infra.params import P
 
 AU_KM = 149597870.7
 TAI_UTC_S = float(P.get("sim.tai_utc_s"))

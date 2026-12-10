@@ -23,17 +23,17 @@ if ROOT not in sys.path:
 
 import numpy as np  # noqa: E402
 
-from core import cost_estimate as ce  # noqa: E402
-from core import detection  # noqa: E402
-from core import frames  # noqa: E402
-from core import geometry as geo  # noqa: E402
-from core import isolation as iso  # noqa: E402
-from core import mission as md  # noqa: E402
-from core import optimizer as mo  # noqa: E402
-from core import radar_model as rm  # noqa: E402
-from core import redundancy as red  # noqa: E402
-from core import sky  # noqa: E402
-from core import tracking as trk  # noqa: E402
+from core.estimate import cost_estimate as ce  # noqa: E402
+from core.rf import detection  # noqa: E402
+from core.rf import frames  # noqa: E402
+from core.rf import geometry as geo  # noqa: E402
+from core.rf import isolation as iso  # noqa: E402
+from core.infra import mission as md  # noqa: E402
+from core.plan import optimizer as mo  # noqa: E402
+from core.rf import radar_model as rm  # noqa: E402
+from core.plan import redundancy as red  # noqa: E402
+from core.rf import sky  # noqa: E402
+from core.track import tracking as trk  # noqa: E402
 
 TESTS_DIR = os.path.dirname(os.path.abspath(__file__))
 MISSIONS_DIR = os.path.join(TESTS_DIR, "missions")
@@ -57,7 +57,7 @@ KU_CONFIRM = rm.Waveform(name="TEST-KU-CONF", role="CONFIRM", band="Ku", tau_s=1
 
 def environment_terms() -> dict:
     """Step 2.5 terms of the model case: structure tables per face, CFAR variants, jammer classes, surfaces."""
-    from core import environment as env
+    from core.rf import environment as env
     t = env.tables()
     out = {"cfar_db": {f"{kind} {n}": fn(n, 1e-8) for n in (64, 1024)
                        for kind, fn in (("CA", rm.cfar_loss_db), ("OS", rm.os_cfar_loss_db), ("GO", rm.go_cfar_loss_db))},
@@ -248,8 +248,8 @@ def code_fingerprint() -> str:
     import glob
     import hashlib
     h = hashlib.sha256()
-    files = (sorted(glob.glob(os.path.join(ROOT, "core", "*.py"))) + [os.path.join(TESTS_DIR, "testbench.py"),
-             os.path.join(ROOT, "radar_system.toml"), os.path.join(ROOT, "core", "cost_table.json")]
+    files = (sorted(glob.glob(os.path.join(ROOT, "core", "**", "*.py"), recursive=True)) + [os.path.join(TESTS_DIR, "testbench.py"),
+             os.path.join(ROOT, "radar_system.toml"), os.path.join(ROOT, "core", "estimate", "cost_table.json")]
              + sorted(glob.glob(os.path.join(MISSIONS_DIR, "*"))))
     for f in files:
         h.update(os.path.relpath(f, ROOT).encode())

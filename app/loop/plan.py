@@ -6,7 +6,7 @@ Documentation/Radar_in_the_loop_specification.md, the user, 6 December 2026).
 
 The plan is the exact calculation KEPT WITH THE MISSION at the instant t_nav_s (gui/kept_results.py: {"exact", "t_s",
 "mission_sig", "mission"}). A kept calculation holds the results, not the plan of each scan bin ("_plan", Python
-objects): the run rebuilds it at its start with the same exact calculation (core.optimizer.run, keep_plans) on the kept
+objects): the run rebuilds it at its start with the same exact calculation (core.plan.optimizer.run, keep_plans) on the kept
 mission (its navigation and sky at t_s already in it), checks that the results are the kept ones (compare(): every
 value equal, floats within tool.loop.plan_identity_rtol relative; the "_" keys, the run's own, left out), then caches
 it next to the mission (cache_path()). Refusals (PlanError): no calculation kept at that instant, the mission changed
@@ -22,7 +22,7 @@ import os
 import pickle
 from typing import Callable, List, Optional, Sequence
 
-from core.params import P
+from core.infra.params import P
 
 PLAN_VERSION = 1                 # the cached file's layout
 T_TOL_S = 1e-6                   # two instants this close are the same instant (as gui/kept_results.T_TOL_S)
@@ -136,7 +136,7 @@ def rebuild(entry: dict, path: Optional[str] = None, run: Optional[Callable] = N
             **run_kw) -> dict:
     """The detailed plan of a kept calculation: {"version", "t_s", "mission_sig", "result"} (result: the exact run
     with "_plan" per sector). Read from the cache file path when it is there and of this version, else rebuilt with
-    run(mission, keep_plans=True, progress_cb=...) (core.optimizer.run by default), checked against the kept result
+    run(mission, keep_plans=True, progress_cb=...) (core.plan.optimizer.run by default), checked against the kept result
     (PlanError listing the differences) and written to path. run_kw: passed to run (the progress file, the
     checkpoints and the stages of the exact calculation, 7 December 2026)."""
     if path and os.path.exists(path):
@@ -150,7 +150,7 @@ def rebuild(entry: dict, path: Optional[str] = None, run: Optional[Callable] = N
         except Exception:  # noqa: BLE001 -- a cache that does not read is rebuilt
             pass
     if run is None:
-        from core import optimizer
+        from core.plan import optimizer
         run = optimizer.run
     # I6 b (user, 6 December 2026): the operator's diagnostics (saturation table, redundancies) are not rebuilt (the
     # plan never depends on them) and are left out of the identity check on both sides

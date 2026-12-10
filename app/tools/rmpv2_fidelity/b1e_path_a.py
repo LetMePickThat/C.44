@@ -2,8 +2,8 @@
 import os, pickle, sys
 sys.path.insert(0, os.getcwd())
 import numpy as np
-from core import calibration, cost_profile
-from core import cost_estimate as ce
+from core.estimate import calibration, cost_profile
+from core.estimate import cost_estimate as ce
 d = pickle.load(open("tools/.exact_compare.pkl", "rb"))
 cost_profile.get_instant = lambda *a, **k: (None, True)       # path B off: path A (cost profile per volume) only
 orig = ce.lattice_scale

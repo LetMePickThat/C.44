@@ -32,7 +32,7 @@ from PyQt5.QtCore import QEvent, QObject, Qt, pyqtSignal
 from PyQt5.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton, QWidget
 from vtkmodules.util.numpy_support import numpy_to_vtk
 
-from core.params import P
+from core.infra.params import P
 from gui import scene_view as sv
 from gui import sky as gsky
 

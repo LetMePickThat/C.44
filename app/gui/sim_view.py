@@ -65,10 +65,10 @@ from PyQt5.QtWidgets import (QButtonGroup, QMenu, QToolButton, QCheckBox, QCombo
 from PyQt5.QtGui import QCursor, QKeySequence
 from pyvistaqt import QtInteractor
 
-from core import frames
-from core import geometry as cgeo
-from core import optimizer as opt
-from core.params import P
+from core.rf import frames
+from core.rf import geometry as cgeo
+from core.plan import optimizer as opt
+from core.infra.params import P
 from gui import scene_view as sv
 from gui import controls as uc
 from gui import radar_layer as rl
@@ -4860,7 +4860,7 @@ class SimView(QWidget):
 
     def _poll_profiles(self) -> None:
         """Option (c): a volume's cost profile became ready in the background: the range gauge again."""
-        from core import cost_profile
+        from core.estimate import cost_profile
         if cost_profile.generation() != self._profile_gen:
             self._profile_poll_on = False
             self._draw_volumes(force=True)
@@ -4949,12 +4949,12 @@ class SimView(QWidget):
         vol = {"actors": [], "frames": [], "per_sector": [], "centres": [], "texts": [], "ground": _ground_view(nav)}
         alloc = None
         if self.range_gauge or getattr(self, "played_only", False):                         # gauge (c): the final allocation rule over every volume (R2)
-            from core import cost_estimate as ce
+            from core.estimate import cost_estimate as ce
             table = ce.cached_table()
             secs = [{**sec, "id": raw.get("id") or f"_idx{i}"}
                     for i, (raw, sec) in enumerate(zip(mis.get("sectors", []), res.get("sectors", []))) if sec is not None]
             try:
-                from core import calibration          # pass R3d (M1): the last exact run of each volume
+                from core.estimate import calibration  # pass R3d (M1): the last exact run of each volume
                 raws = mis.get("sectors", [])
                 calib = calibration.view_calibration(raws, [raw.get("id") or f"_idx{i}" for i, raw in enumerate(raws)])
                 alloc = (ce.live_allocation_async(table, secs, self.grid, e0, e1, sky_ship, gl, calib=calib,
@@ -4964,7 +4964,7 @@ class SimView(QWidget):
                 alloc = None
             if (not alloc or alloc.get("stale") or alloc.get("estimating") or alloc.get("relief_pending")) \
                     and table is not None and not getattr(self, "_profile_poll_on", False):
-                from core import cost_profile          # option (c): the gauge redrawn when the profiles are ready
+                from core.estimate import cost_profile  # option (c): the gauge redrawn when the profiles are ready
                 self._profile_poll_on, self._profile_gen = True, cost_profile.generation()
                 QTimer.singleShot(700, self._poll_profiles)
         for i, (raw, sec) in enumerate(zip(mis.get("sectors", []), res.get("sectors", []))):

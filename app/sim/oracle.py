@@ -30,9 +30,9 @@ from typing import List, Optional, Sequence, Tuple
 
 import numpy as np
 
-from core import optimizer as opt
-from core import radar_model as rm
-from core.params import P
+from core.plan import optimizer as opt
+from core.rf import radar_model as rm
+from core.infra.params import P
 from loop.interface import Echo, Look
 
 from . import geometry as geo

@@ -21,7 +21,7 @@ from typing import Any, Callable, Optional, Tuple
 
 import numpy as np
 
-from core.params import P, ParamError
+from core.infra.params import P, ParamError
 
 SECTION = "sim.kkv_launch"
 _TOL_M = 1e-9   # rounding allowance on the deck layout checks

@@ -12,9 +12,9 @@ The real system will have to plan its resources with the exact model, not with t
 `MOONTEST_VELOCITY` the estimate says OK where the exact calculation says NOK (memory bandwidth at 119–149 %). The same
 code must serve the mission preparation on the ground and on board.
 
-**In scope:** the exact calculation of one instant (`core/optimizer.py`, `core/allocation.py`, `core/redundancy.py`,
-`core/margin.py`, `core/validation.py`, `core/tracking.py`, `core/radar_model.py` and their dependencies) and its
-repetition over a series of instants (`core/time_profile.py`).
+**In scope:** the exact calculation of one instant (`core/plan/optimizer.py`, `core/plan/allocation.py`, `core/plan/redundancy.py`,
+`core/plan/margin.py`, `core/plan/validation.py`, `core/track/tracking.py`, `core/rf/radar_model.py` and their dependencies) and its
+repetition over a series of instants (`core/estimate/time_profile.py`).
 
 **Out of scope:** the on-board signal processing (beamforming, banks, CFAR, about 5·10¹⁸ op/s per face), which belongs
 to the hardware of 2050; the Monte-Carlo verification, which stays outside the real-time loop; the graphical interface
@@ -28,8 +28,8 @@ The exact calculation of one instant takes 56 to 540 s on 8 processes (non-regre
 | Element | Today | Consequence for the speed |
 | --- | --- | --- |
 | Language of the exact calculation | pure Python for the optimiser, the allocation, the tracking, the relief; NumPy for the rasters | interpreted loops and function calls, a cost per call of the order of a microsecond |
-| Compiled code | Numba only in `core/sky.py`, `sim/fast.py`, `sim/propagate.py` and one kernel of `core/radar_model.py` | most of the exact calculation does not benefit from it |
-| Parallelism | `ProcessPoolExecutor` in `core/optimizer.py`, half the cores by default | data copied between processes, one cache per process |
+| Compiled code | Numba only in `core/rf/sky.py`, `sim/fast.py`, `sim/propagate.py` and one kernel of `core/rf/radar_model.py` | most of the exact calculation does not benefit from it |
+| Parallelism | `ProcessPoolExecutor` in `core/plan/optimizer.py`, half the cores by default | data copied between processes, one cache per process |
 | Caches | memoisation of `solve()` and `solve_base()` per process (≈ 50 MB), masks, sky, `antenna_cache.json`, `cost_table.json`, `.calibration_cache.json` | lost at every start of the tool, warmed up again at every calculation |
 | Mission data | Python dictionaries (`sec: dict`) passed everywhere | slow access by key, no contiguous memory layout |
 | Sequence | the whole instant is recomputed, up to 4 re-plannings per degraded volume (secant) | no reuse of the previous plan, an incompressible sequential part |
@@ -107,7 +107,7 @@ attitude.
 | Plan on an event (new target, jamming, failure, navigation deviation) | ≤ 1 s | proposal, to validate |
 | Throughput during a manoeuvre | 60 plans/s at 30°/s | `repointing.rate_max_dps` 30°/s, rebuild threshold 0.5° (pass G1) |
 | Lead of the planning ahead | ≥ 1 s on the commanded attitude | proposal |
-| Mission profile (`core/time_profile.py`) | the whole flight plan in exact calculation in < 1 min | proposal; today at most 8 instants go to the exact calculation |
+| Mission profile (`core/estimate/time_profile.py`) | the whole flight plan in exact calculation in < 1 min | proposal; today at most 8 instants go to the exact calculation |
 | Fidelity | results identical at rel 1e-9 to the frozen values, on every test mission | present rule of the snapshots |
 | Determinism | same input, same plan, whatever the number of cores | required for certification and to compare ground and board |
 | Source of the values | `radar_system.toml` remains the single source | rule of the global parameter file |
@@ -167,9 +167,9 @@ designates as costly is compiled.
 | 0. Profiling | profile the N3 cases and `MOONTEST_VELOCITY` with `tools/exact_compare.py` (step counter) and a sampler (py-spy or cProfile) | split of the time per function; number of calls to `solve()` per volume; sequential share | table of the gains revised with measured figures |
 | 1. Data model | replace the dictionaries of the mission and of the volumes by typed structures and contiguous arrays, without changing the calculations | `core` readable by a compiled kernel | frozen values identical at rel 1e-9 |
 | 2. Compiled kernel | `solve_base` / `solve_look`, `detection.required_snr_db`, position losses, rasters of the volumes and of the sky | native kernel + Python path kept as the reference | identical at rel 1e-9; gain ≥ ×20 measured |
-| 3. Optimiser and allocation | loop of the candidates, pruning of the dominated ones, allocation rule, secant of the re-plannings, in threads | `core/optimizer.py` and `core/allocation.py` on the kernel | identical; an N3 plan in < 5 s on 16 cores |
+| 3. Optimiser and allocation | loop of the candidates, pruning of the dominated ones, allocation rule, secant of the re-plannings, in threads | `core/plan/optimizer.py` and `core/plan/allocation.py` on the kernel | identical; an N3 plan in < 5 s on 16 cores |
 | 4. Planning service | permanent process, caches kept, input = state (attitude, targets, health), output = plan; incremental recalculation | service called by the mission-preparation tool and by the profile | plan on an event ≤ 1 s on the reference machine |
-| 5. Planning ahead | queue of future plans along the commanded attitude; mission profile entirely exact | `core/time_profile.py` without the fast estimate | 60 plans/s sustained; complete profile < 1 min |
+| 5. Planning ahead | queue of future plans along the commanded attitude; mission profile entirely exact | `core/estimate/time_profile.py` without the fast estimate | 60 plans/s sustained; complete profile < 1 min |
 | 6. On-board port (option) | deterministic code, bounded memory, real-time partitioning | certifiable kernel | out of the scope of this study |
 
 The passage of phase 2 depends on the choice of language (open question): Numba keeps everything in Python but does

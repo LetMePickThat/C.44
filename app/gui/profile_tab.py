@@ -4,7 +4,7 @@
 PROFILE TAB -- the mission judged along the flight plan of its linked scenario (option A, framed with the user on
 10 November 2026, decisions P1 to P5; Decision_journal, last entry of 10 November).
 
-The profile (core/time_profile.py, pass T1) evaluates the mission at the instants sampled along the flight plan (P1),
+The profile (core/estimate/time_profile.py, pass T1) evaluates the mission at the instants sampled along the flight plan (P1),
 each instant with its own optimal plan (the final allocation rule on the fast estimate), and judges each watched volume
 by its availability (P2, P3); the instants where the fast estimate flags a loss are recomputed exactly (P4, P5, pass
 T3). This tab (pass T2) shows it:
@@ -38,7 +38,7 @@ from PyQt5.QtWidgets import (QAbstractItemView, QHBoxLayout, QHeaderView, QLabel
                              QTableWidget,
                              QTableWidgetItem, QVBoxLayout, QWidget)
 
-from core import geometry as geo
+from core.rf import geometry as geo
 from gui import controls as uc
 
 STATE_COLORS = {"held": "#2fa35a", "degraded": "#c8551e", "lost": "#d6453d"}   # the verdict's colours (R3d)
@@ -52,7 +52,7 @@ EXACT_MARK_H = 8                                 # px of the marks of the kept e
 
 
 class ProfileWorker(QThread):
-    """core.time_profile.compute off the UI thread, with progress and a cooperative cancel."""
+    """core.estimate.time_profile.compute off the UI thread, with progress and a cooperative cancel."""
     progress = pyqtSignal(int, int)
     finished_ok = pyqtSignal(dict)
     failed = pyqtSignal(str)
@@ -64,7 +64,7 @@ class ProfileWorker(QThread):
 
     def run(self) -> None:
         try:
-            from core import time_profile
+            from core.estimate import time_profile
             prof = time_profile.compute(self.mission, self.link, progress_cb=lambda d, n: self.progress.emit(d, n),
                                         cancel_cb=lambda: self.cancelled)
         except Exception as exc:  # noqa: BLE001 -- shown in the tab
@@ -292,7 +292,7 @@ class ProfileTab(QWidget):
         beside the mission (P: '<mission>.profile.json') loaded when it matches."""
         mission, link, path = self._source()
         try:
-            from core import time_profile  # noqa: F401
+            from core.estimate import time_profile  # noqa: F401
             ready = True
         except ImportError:
             ready = False
@@ -311,7 +311,7 @@ class ProfileTab(QWidget):
         if not isinstance(saved, dict):
             return
         try:
-            from core import time_profile
+            from core.estimate import time_profile
             if saved.get("key") == time_profile.key(slink.for_calculation(mission), link):
                 self.show_profile(saved["profile"], "profile kept with the mission")
         except (KeyError, ImportError, AttributeError, TypeError, ValueError):
@@ -367,7 +367,7 @@ class ProfileTab(QWidget):
         mission, link, _path = self._source()
         if not cancelled and link is not None:          # one file: kept in the mission (saved with it)
             try:
-                from core import time_profile
+                from core.estimate import time_profile
                 from gui import scenario_link as slink
                 mission[slink.PROFILE_KEY] = {"key": time_profile.key(slink.for_calculation(mission), link),
                                               "profile": prof}

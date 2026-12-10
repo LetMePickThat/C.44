@@ -27,7 +27,7 @@ from typing import List, Optional, Tuple
 from PyQt5.QtCore import QEventLoop, QProcess
 from PyQt5.QtWidgets import QProgressDialog, QWidget
 
-from core import frames
+from core.rf import frames
 from sim import document
 from sim import engine
 from sim import run as srun

@@ -14,7 +14,7 @@ whenever a field changes; the journals carry it.
                body's identity, id or class (decision I5: the radar characterises from its measurements, the
                identity is the CMS's);
   RadarInputs  the radar's inputs for a run: the detailed plan (loop/plan.py), the navigation stream (t -> message of
-               core/frames.py) and the oracle (Look -> echoes), as functions: nothing else of the world.
+               core/rf/frames.py) and the oracle (Look -> echoes), as functions: nothing else of the world.
 """
 from __future__ import annotations
 
@@ -71,7 +71,7 @@ class Echo:
 @dataclass
 class RadarInputs:
     plan: Any                                   # the detailed plan (loop/plan.py)
-    nav: Callable[[float], dict]                # t -> navigation message (core/frames.py format)
+    nav: Callable[[float], dict]                # t -> navigation message (core/rf/frames.py format)
     oracle: Callable[[Look], List[Echo]]        # a look -> its echoes
     meta: dict = field(default_factory=dict)    # run information (mission, scenario, signatures, versions)
     oracle_many: Optional[Callable[[List[Look]], List[List[Echo]]]] = None   # R1 g: [oracle(lk) for lk], faster

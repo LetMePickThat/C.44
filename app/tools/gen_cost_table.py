@@ -1,14 +1,14 @@
-"""Builds core/cost_table.json, the table behind the fast cost estimate (core/cost_estimate.py).
+"""Builds core/estimate/cost_table.json, the table behind the fast cost estimate (core/estimate/cost_estimate.py).
 Run from anywhere: python tools/gen_cost_table.py"""
 import os, sys, json, itertools, dataclasses
 from multiprocessing import Pool
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-_OUT = os.environ.get("RADAR_COST_TABLE") or os.path.join(_ROOT, "core", "cost_table.json")   # (N4: elsewhere)
+_OUT = os.environ.get("RADAR_COST_TABLE") or os.path.join(_ROOT, "core", "estimate", "cost_table.json")   # (N4: elsewhere)
 sys.path.insert(0, _ROOT)
-from core import optimizer as mo  # noqa: E402
-from core import radar_model as rm  # noqa: E402
-from core import params  # noqa: E402
-from core.params import P  # noqa: E402
+from core.plan import optimizer as mo  # noqa: E402
+from core.rf import radar_model as rm  # noqa: E402
+from core.infra import params  # noqa: E402
+from core.infra.params import P  # noqa: E402
 PPK = rm.BAND_S.p_pk_total_w; F = P.get("tool.cost_table.freq_ghz"); ELEC = P.get("power.face_elec_mw")
 # Grid in radar_system.toml [tool.cost_table]: dense enough that interpolation between rows stays within the
 # E ~ R^4 law's comfort zone (the old 7000 -> 10000 gap made an 8000 km request look unreachable at every scan

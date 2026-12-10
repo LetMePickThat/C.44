@@ -4,7 +4,8 @@ Run from app/: python tools/rmpv2_fidelity/scan_tx_vs_plan.py"""
 import sys, json
 def main():
     sys.path.insert(0, ".")
-    from core import mission as md, optimizer as mo, scanorder as so, scheduler as sch
+    from core.infra import mission as md
+    from core.plan import optimizer as mo, scanorder as so, scheduler as sch
     for rng_km, eps in ((500.0, (-60.0, 60.0)), (2000.0, (-30.0, 50.0))):
         sec = dict(md.new_sector([]), eps_min_deg=eps[0], eps_max_deg=eps[1], phi_min_deg=0.0, phi_max_deg=90.0, range_km=rng_km)
         mission = {"global": md.empty_mission()["global"], "sectors": [sec]}

@@ -19,10 +19,10 @@ import numpy as np
 
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, _ROOT)
-from core import montecarlo as mcm  # noqa: E402
-from core import optimizer as mo  # noqa: E402
-from core import radar_model as rm  # noqa: E402
-from core.params import P  # noqa: E402
+from core.plan import montecarlo as mcm  # noqa: E402
+from core.plan import optimizer as mo  # noqa: E402
+from core.rf import radar_model as rm  # noqa: E402
+from core.infra.params import P  # noqa: E402
 
 _T = "tool.robustness."
 MISSION_PATH = os.path.join(_ROOT, "tools", "robustness_mission.json")
@@ -79,8 +79,8 @@ def fingerprint() -> str:
     """Hash of everything the plan depends on: the code, the parameter values (not the simulator's [sim] nor this
     test's own settings, which do not change the plan), the cost table, the mission."""
     h = hashlib.sha256()
-    files = sorted(glob.glob(os.path.join(_ROOT, "core", "*.py"))) + [
-        os.path.join(_ROOT, "core", "cost_table.json"), MISSION_PATH]
+    files = sorted(glob.glob(os.path.join(_ROOT, "core", "**", "*.py"), recursive=True)) + [
+        os.path.join(_ROOT, "core", "estimate", "cost_table.json"), MISSION_PATH]
     for f in files:
         with open(f, "rb") as fh:
             h.update(fh.read().replace(bytes([13, 10]), bytes([10])))

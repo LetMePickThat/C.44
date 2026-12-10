@@ -31,7 +31,7 @@ import threading
 
 import numpy as np
 
-from core.params import P
+from core.infra.params import P
 
 try:                                   # optional (requirements.txt): the numpy code runs without it
     import numba as _nb

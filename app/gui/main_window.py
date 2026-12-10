@@ -7,7 +7,7 @@ calculation has run, the results, closable; the scenario is a separate tool sinc
 gui/scenario_window.py) and the mode's main action on the right ("Calculate"); under it the working area of the
 mode (its other commands where they act: over the 3D view, on the sector list), its state in the status bar. The mission is locked while the results are open, so the results always describe
 the mission on screen; closing them (after an export prompt if the result was never exported) makes it editable
-again. The exact calculation (core.optimizer.run) runs on a background thread with a progress dialog and a
+again. The exact calculation (core.plan.optimizer.run) runs on a background thread with a progress dialog and a
 cooperative cancel.
 """
 from __future__ import annotations
@@ -20,11 +20,11 @@ from PyQt5.QtGui import QKeySequence
 from PyQt5.QtWidgets import (QApplication, QFrame, QHBoxLayout, QMainWindow, QMenu, QMessageBox,
                              QShortcut, QStackedWidget, QTabBar, QVBoxLayout, QWidget)
 
-from core import geometry as geo
-from core import mission as md
-from core import optimizer as mo
-from core import radar_model as rm
-from core.params import P
+from core.rf import geometry as geo
+from core.infra import mission as md
+from core.plan import optimizer as mo
+from core.rf import radar_model as rm
+from core.infra.params import P
 from gui import controls as uc
 from gui.results_tab import ResultsTab
 from gui.prep_tab import PrepTab
@@ -34,7 +34,7 @@ GRID_RES_DEG = P.get("tool.display.grid_res_deg")   # direction-sphere raster of
 
 
 class OptimizeWorker(QThread):
-    """core.optimizer.run() on a background thread, with per-sector progress and a cooperative cancel (checked
+    """core.plan.optimizer.run() on a background thread, with per-sector progress and a cooperative cancel (checked
     between sectors: the sector being solved when Cancel is pressed still finishes, there is no hard kill)."""
     progress = pyqtSignal(int, int, str)     # done, total, sector_id just finished
     finished_ok = pyqtSignal(dict)           # full run() result
@@ -45,7 +45,7 @@ class OptimizeWorker(QThread):
         super().__init__(parent)
         self.mission = mission
         self.checkpoint_dir = checkpoint_dir        # (P7: the parts done, for a resume after an interruption)
-        self.progress_file = progress_file          # (the progress of the exact calculation, core/progress.py)
+        self.progress_file = progress_file          # (the progress of the exact calculation, core/infra/progress.py)
         self._cancelled = False
 
     def cancel(self) -> None:
@@ -269,17 +269,17 @@ class MainWindow(QMainWindow):
             QMessageBox.information(self, "Calculation", "A calculation is already running: wait for its end "
                                     "or cancel it first.")
             return
-        from core import rules
+        from core.estimate import rules
         from gui.calc_progress import CalcProgress, options_text
         title = "Rule-based plan" if rules.is_rules(mission) else "Exact calculation (benchmark)"   # planner P4
         self._progress_dlg = CalcProgress(self, title, options_text(mission))   # P5, P6, P8
-        from core import background                  # (user, 13 November 2026: the fast estimate paused while
+        from core.estimate import background  # (user, 13 November 2026: the fast estimate paused while
         background.pause_estimate(True)               # the exact calculation runs, resumed at its end)
         self.prep.view._update_badge()
         # the progress (Documentation/Exact_calculation_progress_specification.md, user 6 December 2026): the bar from
         # the parts of the work done, weighed by their last measured durations, read every second from the progress
         # file next to the mission (the tool's folder for a mission not saved yet)
-        from core import progress as pgr
+        from core.infra import progress as pgr
         stem = os.path.splitext(self.prep.path)[0] if self.prep.path else os.path.join(pgr.APP_DIR, "unsaved_mission")
         pfile = f"{stem}.progress.txt"
         open(pfile, "w", encoding="utf-8").close()
@@ -301,7 +301,7 @@ class MainWindow(QMainWindow):
 
     def _resume_estimate(self) -> None:
         """The exact calculation ended: the fast estimate resumed and the live view asked again."""
-        from core import background
+        from core.estimate import background
         background.pause_estimate(False)
         try:
             self.prep.view.refresh_estimate()
@@ -317,7 +317,7 @@ class MainWindow(QMainWindow):
         parts running and their sub-step, elapsed time, time left."""
         if not self._progress_dlg or getattr(self, "_tracker", None) is None:
             return
-        from core import progress as pgr
+        from core.infra import progress as pgr
         s = self._tracker.state()
         self._progress_dlg.set_progress(s["fraction"], f"{100 * s['fraction']:.1f} %  ·  {pgr.fmt_s(s['elapsed_s'])} "
                                         f"elapsed  ·  about {pgr.fmt_s(s['left_s'])} left\n{s['label']}")
@@ -340,7 +340,7 @@ class MainWindow(QMainWindow):
                 return
         else:                                    # pass R3d (M1): the fast estimate recalibrated by this exact run
             try:
-                from core import calibration
+                from core.estimate import calibration
                 calibration.record(mission, result)
             except Exception:  # noqa: BLE001 -- the recalibration is a convenience: never blocks the result
                 pass

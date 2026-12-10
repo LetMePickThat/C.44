@@ -29,7 +29,7 @@ from typing import Optional
 
 from PyQt5.QtCore import QObject, QThread, pyqtSignal
 
-from core.params import P
+from core.infra.params import P
 
 from .player_perf import PerfLog, Timed
 

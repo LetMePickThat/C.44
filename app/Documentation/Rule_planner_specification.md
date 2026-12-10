@@ -5,14 +5,14 @@ file and `MVP_progress.toml` (phase `RP`).
 
 ## 1. Why
 
-- The **exact optimiser** (`core/optimizer.py` with `core/margin.py`, the relief of `core/redundancy.py`) seeks a
+- The **exact optimiser** (`core/plan/optimizer.py` with `core/plan/margin.py`, the relief of `core/plan/redundancy.py`) seeks a
   perfect optimisation of the instant under the model's hypotheses: frequency grids, the whole waveform catalogue per
   scan bin, every beam spacing at every frequency, receive weightings, Pfa candidates, multibeam variants, the margin
   reuse solver, the relief's second pass. Minutes per instant (8 to 52 min on the test missions), 25 to 45 hours for a
   time profile. No radar plans this way and it is not tenable in real time.
-- The **fast estimate** (`core/cost_estimate.py`, `cost_table.json`, `cost_profile.py`) is RF for the energy and the
+- The **fast estimate** (`core/estimate/cost_estimate.py`, `cost_table.json`, `cost_profile.py`) is RF for the energy and the
   reach (same equations, simplified choices) but **mimics** the exact for the S time (a lower bound raw, up to x27 per
-  cell; the recalibration ratio of `core/calibration.py` carries it), and that ratio, measured at the exact's instant,
+  cell; the recalibration ratio of `core/estimate/calibration.py` carries it), and that ratio, measured at the exact's instant,
   is applied at any attitude without measurement.
 - The split "exact / estimate" of the mission preparation only exists because the exact is too heavy.
 
@@ -143,7 +143,7 @@ jamming cost seconds per plan; tabulating them is left for the sub-second live p
 
 ### 7.2 The rules coded (P2, P3 first cut)
 
-- Switch: mission global `planner` = `RULES` (`core/rules.py`, `rules.plan(mission)`); every sector marked `_rules`
+- Switch: mission global `planner` = `RULES` (`core/estimate/rules.py`, `rules.plan(mission)`); every sector marked `_rules`
   (the plans may run in worker processes), a context flag for the allocation; the exact's path untouched otherwise.
 - P2 (as it stands after the ablation, section 7.5):
   - S frequency: one centre (rank `freq_centre_rank` among the quiet centres) at the first spacing; **every quiet

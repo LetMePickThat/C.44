@@ -34,10 +34,10 @@ from typing import Callable, Dict, Optional, Sequence, Tuple
 
 import numpy as np
 
-from core import frames
-from core import optimizer as mo
-from core import radar_model as rm
-from core.params import P
+from core.rf import frames
+from core.plan import optimizer as mo
+from core.rf import radar_model as rm
+from core.infra.params import P
 
 REPOINT_STEP_S = float(P.get("tool.loop.repoint_step_s"))
 BANDS = ("S", "Ku")
@@ -176,7 +176,7 @@ class Pointer:
 
 
 def _axes_many(z: np.ndarray, x_hint: np.ndarray) -> np.ndarray:
-    """core.frames._axes on rows: (n, 3, 3) matrices ICRF -> frame (rows X, Y, Z), Z along z, X = x_hint made
+    """core.rf.frames._axes on rows: (n, 3, 3) matrices ICRF -> frame (rows X, Y, Z), Z along z, X = x_hint made
     orthogonal to Z."""
     z = z / np.linalg.norm(z, axis=1, keepdims=True)
     x = x_hint - np.sum(x_hint * z, axis=1, keepdims=True) * z

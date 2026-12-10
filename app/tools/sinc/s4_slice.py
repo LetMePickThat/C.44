@@ -15,10 +15,10 @@ from common import APP, TOL, Steps, load, save   # noqa: E402
 
 sys.path.insert(0, os.path.join(APP, "tests"))
 import testbench as tb                           # noqa: E402
-from core import exact_slice as xs               # noqa: E402
-from core import mission as md                   # noqa: E402
-from core import optimizer as mo                 # noqa: E402
-from core import trackfile as tf                 # noqa: E402
+from core.track import exact_slice as xs  # noqa: E402
+from core.infra import mission as md  # noqa: E402
+from core.plan import optimizer as mo  # noqa: E402
+from core.track import trackfile as tf  # noqa: E402
 
 MISSIONS = ("mission_example.json", "mission_synthetic_mix.json")
 

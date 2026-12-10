@@ -26,9 +26,9 @@ from typing import Dict, List, Optional, Sequence, Tuple
 import numpy as np
 from numba import njit
 
-from core import optimizer as mo
-from core import radar_model as rm
-from core import scheduler as sch
+from core.plan import optimizer as mo
+from core.rf import radar_model as rm
+from core.plan import scheduler as sch
 
 from . import schedule as ls
 

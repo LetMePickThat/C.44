@@ -18,7 +18,7 @@ from typing import Optional
 from PyQt5.QtGui import QKeySequence
 from PyQt5.QtWidgets import QFrame, QHBoxLayout, QMainWindow, QMenu, QShortcut, QVBoxLayout, QWidget
 
-from core import geometry as geo
+from core.rf import geometry as geo
 from gui import controls as uc
 from gui.main_window import GRID_RES_DEG, HEADER_STYLE, PRIMARY_STYLE
 from gui.scenario_tab import ScenarioTab

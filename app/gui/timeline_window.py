@@ -21,7 +21,7 @@ from PyQt5.QtGui import QBrush, QColor, QPainter, QPen
 from PyQt5.QtWidgets import (QDialog, QHBoxLayout, QLabel, QPushButton, QToolTip, QTreeWidget, QTreeWidgetItem,
                              QVBoxLayout, QWidget, QSplitter)
 
-from core.params import P
+from core.infra.params import P
 
 VIEW_S = float(P.get("tool.display.timeline_view_s"))
 PRIO_COLORS = {"cal": "#8a8f99", "P1": "#d6453d", "confirm": "#e08a1e", "init": "#c9a227", "update": "#7b4fd6",
@@ -86,7 +86,7 @@ class ReplayWorker(QThread):
             return
         try:
             from concurrent.futures import ProcessPoolExecutor
-            from core import optimizer as mo, scheduler as sch
+            from core.plan import optimizer as mo, scheduler as sch
             with ProcessPoolExecutor(max_workers=1, initializer=mo._mark_pool_worker) as ex:
                 rp = ex.submit(sch.replay_task, self.mission, self.result).result()
             _CACHE[id(self.result)] = rp

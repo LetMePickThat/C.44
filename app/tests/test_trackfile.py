@@ -1,4 +1,4 @@
-"""6.4-DI DI-4d1: track file, virtual volume of a track and its cost (core/trackfile.py), on track files written by the
+"""6.4-DI DI-4d1: track file, virtual volume of a track and its cost (core/track/trackfile.py), on track files written by the
 test (never a reference of the radar's performance: regression detection only)."""
 import math
 import os
@@ -8,11 +8,11 @@ import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from core import mission as md                      # noqa: E402
-from core import radar_model as rm                  # noqa: E402
-from core import threat as th                       # noqa: E402
-from core import trackfile as tf                    # noqa: E402
-from core import tracking as trk                    # noqa: E402
+from core.infra import mission as md  # noqa: E402
+from core.rf import radar_model as rm  # noqa: E402
+from core.track import threat as th  # noqa: E402
+from core.track import trackfile as tf  # noqa: E402
+from core.track import tracking as trk  # noqa: E402
 
 MISSION = os.path.join(os.path.dirname(__file__), "missions", "mission_example.json")
 
@@ -139,7 +139,7 @@ def test_peak_bracket_follows_the_level_and_the_count():
 def test_peak_holds_only_the_remaining_reserve_with_a_track_file():
     """DI-4j (user, 9 December 2026, option b): with a track file, a volume's peak holds max(0, n_targets_peak - live
     tracks born in it); a track cut by the admission (_cut) gives its place back; the fast estimate does the same."""
-    from core import cost_estimate as ce
+    from core.estimate import cost_estimate as ce
     secs = [_cap_sector(n_targets_peak=3), _cap_sector(id="S03", n_targets_peak=1)]
     doc = {"format": tf.FORMAT, "t_s": 0.0, "tracks": [_track(id="A", origin_volume="S02"),
                                                        _track(id="B", origin_volume="S02"),
@@ -163,7 +163,7 @@ def test_peak_holds_only_the_remaining_reserve_with_a_track_file():
 def test_budget_with_a_track_file():
     """The tracks of a track file add their loads to their faces; a track beyond the domain of interest is dropped
     (a track file written by the test, not a reference of the radar's performance)."""
-    from core import optimizer as mo
+    from core.plan import optimizer as mo
     m = {"global": {}, "sectors": [_cap_sector(n_targets_peak=1)]}
     res = mo.run(m, workers=1)
     assert m["sectors"][0]["tracking"][0][md.PEAK_KEY]           # normalised in place by the run
@@ -187,7 +187,7 @@ def test_budget_with_a_track_file():
     assert near["tk"] > 0.0 and withf["faces"][k]["track_file_ku_time"] == pytest.approx(near["tk"])
     assert withf["faces"][k]["total_ku_time"] == pytest.approx(plain["faces"][k]["total_ku_time"] + near["tk"])
     # DI-4d3: the kept track is a P3 update class of its face, ranked by its level, scheduled with the others
-    from core import scheduler as sch
+    from core.plan import scheduler as sch
     res2 = dict(res, tracking=withf)
     cls = [c for c in sch._classes(near["face"], m, res2)["Ku"] if c.label.startswith("track ")]
     assert len(cls) == 1 and cls[0].kind == "update" and cls[0].prio[0] == 3 and cls[0].prio < (3, 1)
@@ -207,7 +207,7 @@ def _row(id_, level, face=0, e=0.0, tk=0.1, cps=1.0, designated=False, kept=True
 def test_admission_order_and_lack_of_resources():
     """DI-3c: protected first, then the higher level, then the lower cost / S; what the plan leaves is taken first;
     beyond it a protected track (or any with realloc_mode PRIO_TRACK) degrades the search, the others are cut."""
-    from core import exact_slice as xs
+    from core.track import exact_slice as xs
     plan = {"global": {"face_elec_avail_kW": 1000.0},
             "tracking": {"faces": {str(k): {"total_energy": 0.0, "total_ku_time": 0.5, "cap_MW": 10.0}
                                    for k in range(4)}}}
@@ -229,7 +229,7 @@ def test_exact_slice_end_to_end():
     """The slice of a track file written by the test: the plan in force, the admission, the search planned again
     under the tracks and the complete verdict with a row per track (test inputs, not a reference)."""
     import math as _m
-    from core import exact_slice as xs
+    from core.track import exact_slice as xs
     m = {"global": {}, "sectors": [_cap_sector(n_targets_peak=1)]}
     u = (_m.cos(_m.radians(20)) * _m.cos(_m.radians(90)), _m.cos(_m.radians(20)) * _m.sin(_m.radians(90)),
          _m.sin(_m.radians(20)))
@@ -256,7 +256,7 @@ def test_exact_slice_end_to_end():
 
 
 def test_track_tiers_of_the_allocation():
-    from core import allocation as al
+    from core.plan import allocation as al
     n = th.n_levels()
     assert al.tier_name((3, -1 - 7)) == "P3 track L7"
     assert al.tier_name((4, al.TRACK_AFTER_SEARCH + n - 1 - 2)) == "P4' track L2 (after the search)"
@@ -269,7 +269,7 @@ def test_fast_track_cost_follows_the_exact_one():
     grid rounded up, the filter state on a range rounded down) stays at or above the exact cost of the slice and close
     to it; measured 1.00-1.21 on eight cases of mission_example (9 December 2026), +1 .. +13 % on S02 from 100 to
     500 km at L0 / L6 / L9 after SINC-d (10 December 2026)."""
-    from core import cost_estimate as ce
+    from core.estimate import cost_estimate as ce
     m = md.load_mission(MISSION)
     origin = m["sectors"][0]
     pw = rm.face_elec_avail_w(rm.FACE_ELEC_POWER_MW)
@@ -286,8 +286,8 @@ def test_fast_track_cost_follows_the_exact_one():
 def test_track_file_in_the_fast_estimate():
     """The tracks of a track file in the fast estimate's allocation: the same levels, cut-offs and tiers as the
     exact slice; the volumes with n_targets_peak get their peak bracket."""
-    from core import allocation as al
-    from core import cost_estimate as ce
+    from core.plan import allocation as al
+    from core.estimate import cost_estimate as ce
     sec = _cap_sector(n_targets_peak=2)
     pk = ce._with_peak([sec])[0]
     assert pk["tracking"][0][md.PEAK_KEY] and "tracking" not in sec          # (a copy)

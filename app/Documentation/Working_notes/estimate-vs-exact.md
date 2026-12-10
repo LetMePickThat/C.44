@@ -26,13 +26,13 @@ The Results-tab live bars show the badge "ESTIMATE" (not "recalibrated"): they a
 
 **Findings so far (code read, not yet measured)**
 1. The fast estimate prices only energy, S time and Ku time (the live bars). Memory bandwidth (and memory, compute,
-   heat, beams) exist only in the exact run: core/compute.py (look_cost: mem_bits = writes of the received samples +
+   heat, beams) exist only in the exact run: core/plan/compute.py (look_cost: mem_bits = writes of the received samples +
    one read per dwell; flag at line ~289), margin.utilisation "memory bandwidth" = traffic / memory_bw_tbps
    (50 TB/s per face, radar_system.toml). So an estimate "OK" says nothing on the memory: structural blind spot.
 2. The NOK is NOT caused by the PRIO_SEARCH reuse: margin.py R2 already counts memory bandwidth among the reuse
    constraints and the verdict is on the revisit asked (R5); the advice (RR 30 -> 102/164 s) shows ~150 % at the
    asked 30 s already.
-3. The calibration of the estimate by the exact run (core/.calibration_cache.json, per volume, e and t only) shows
+3. The calibration of the estimate by the exact run (core/estimate/.calibration_cache.json, per volume, e and t only) shows
    large per-volume gaps on energy / S time too: factors x4.2-4.6, x0.85, x0.36, x1.5-2.7 (4 volumes, order 1-4,
    presumably SP, S01, S02, S03: to confirm). Even without the memory, the raw estimate is far from the exact run.
 4. Labels of the estimate: worst RR 2.71 s for S01/S02/S03 (PRIO_SEARCH served revisit), target 30 s.

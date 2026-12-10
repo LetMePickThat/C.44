@@ -16,13 +16,13 @@ import numpy as np
 import pytest
 
 import testbench as tb
-from core import antenna
-from core import cost_estimate as ce
-from core import mission as md
-from core import optimizer as mo
-from core import params
-from core import radar_model as rm
-from core import tracking as trk
+from core.rf import antenna
+from core.estimate import cost_estimate as ce
+from core.infra import mission as md
+from core.plan import optimizer as mo
+from core.infra import params
+from core.rf import radar_model as rm
+from core.track import tracking as trk
 
 PYTHON = sys.executable
 
@@ -56,7 +56,7 @@ def _replace_value(text: str, section: str, line_start: str, old: str, new: str)
 
 # ----------------------------------------------------------------------------- model self-test
 def test_model_selftest_passes():
-    """The self-test of core/radar_model.py (its own closed-form checks) passes in the process."""
+    """The self-test of core/rf/radar_model.py (its own closed-form checks) passes in the process."""
     out = io.StringIO()
     with contextlib.redirect_stdout(out):
         rc = rm.selftest()
@@ -65,7 +65,7 @@ def test_model_selftest_passes():
 
 def test_model_cli_selftest():
     """The same self-test from the command line (radar_model.py --selftest) ends with ALL TESTS PASSED."""
-    res = subprocess.run([PYTHON, os.path.join("core", "radar_model.py"), "--selftest"], cwd=tb.ROOT,
+    res = subprocess.run([PYTHON, os.path.join("core", "rf", "radar_model.py"), "--selftest"], cwd=tb.ROOT,
                          capture_output=True, text=True, timeout=300)
     assert res.returncode == 0 and "ALL TESTS PASSED" in res.stdout, res.stdout + res.stderr
 
@@ -171,7 +171,7 @@ def test_band_can_be_redefined_in_the_file(tmp_path):
     bad = _replace_value(_default_toml(), "band.S", "core_lo_ghz ", "2.66", "2.55")
     path = tmp_path / "bad.toml"
     path.write_text(bad, encoding="utf-8")
-    res = subprocess.run([PYTHON, "-c", "import core.radar_model"], cwd=tb.ROOT, capture_output=True, text=True,
+    res = subprocess.run([PYTHON, "-c", "import core.rf.radar_model"], cwd=tb.ROOT, capture_output=True, text=True,
                          env={**os.environ, params.PARAMS_ENV: str(path)}, timeout=120)
     assert res.returncode != 0 and "core band" in res.stderr
 
@@ -233,7 +233,7 @@ def test_rx_weighting_reaches_each_sidelobe_option():
 
 
 def test_pattern_cache_is_current():
-    """core/antenna_cache.json matches the parameter file (else the tool recomputes it at every start)."""
+    """core/rf/antenna_cache.json matches the parameter file (else the tool recomputes it at every start)."""
     _, key = antenna.input_key(rm.TRSA_ROWS, rm.TRSA_SIDE_M, rm.TRSA_GAP_M,
                                {"S": rm.S_TRM_PER_TRSA_SIDE, "Ku": rm.KU_TRM_PER_TRSA_SIDE}, rm.ARRAY_ENVELOPE_M,
                                rm.RX_SLL_OPTIONS_DB, params.P.get("aperture.rx_taper_nbar"),
@@ -319,7 +319,7 @@ def test_mission_rx_sidelobe_setting(tmp_path):
 def test_fast_estimate_follows_the_rx_setting():
     """Equivalent-range scaling of the cost table: -35 dB costs more energy than the table's -25 dB."""
     table = ce.load_table()
-    from core import geometry as geo
+    from core.rf import geometry as geo
     grid = geo.SphereGrid(res_deg=tb.GRID_RES_DEG)
     sec = md.new_sector([])
     p = rm.face_elec_avail_w(2.0)
@@ -373,7 +373,7 @@ def test_gap_lobes_next_to_the_grating_lobe_match_the_subarray_factor():
     """TRSA pitch P = side + gap: lobes at k lambda / P weighted by the factor of the n uniform TRMs of one TRSA. Where
     they dominate (Ku, 2 mm gaps: the step-1.2 finding) the one next to the grating lobe (k = n - 1) is the analytic
     -16.7 dB; with the 0.5 mm gaps it is far weaker, and the far scan of the model sees at least that lobe."""
-    from core import antenna
+    from core.rf import antenna
 
     def lobe_db(gap: float) -> float:
         xs, ys, mult, present, _ = antenna._quadrant(rm.TRSA_ROWS, rm.TRSA_SIDE_M, gap, 25)
@@ -432,7 +432,7 @@ def test_s_trm_block_must_divide_the_ku_block(tmp_path):
     text = _replace_value(_default_toml(), "aperture", "s_trm_per_trsa_side ", "5", "4")
     path = tmp_path / "radar_system.toml"
     path.write_text(text, encoding="utf-8")
-    res = subprocess.run([PYTHON, "-c", "import core.radar_model"], cwd=tb.ROOT, capture_output=True, text=True,
+    res = subprocess.run([PYTHON, "-c", "import core.rf.radar_model"], cwd=tb.ROOT, capture_output=True, text=True,
                          env={**os.environ, params.PARAMS_ENV: str(path)}, timeout=120)
     assert res.returncode != 0 and "must divide" in res.stderr
 
@@ -525,7 +525,7 @@ def test_sector_range_min_and_resolution_flags():
 def test_exact_laws_match_the_closed_forms_and_shnidman():
     """SW1 on one sample = 10 log(ln Pfa / ln Pd - 1) at any Pfa; SW1 = SW2 and SW3 = SW4 on one sample; Shnidman
     within 0.5 dB where it is valid; Pd grows with SNR and N."""
-    from core import detection as d
+    from core.rf import detection as d
     for pfa in (1e-6, 1e-8, 1e-12, 1e-14):
         assert d.snr_req_db(1, 1, pfa, 0.9) == pytest.approx(10 * math.log10(math.log(pfa) / math.log(0.9) - 1), abs=0.01)
     assert d.snr_req_db(1, 2, 1e-8, 0.9) == pytest.approx(d.snr_req_db(1, 1, 1e-8, 0.9), abs=0.01)
@@ -540,7 +540,7 @@ def test_exact_laws_match_the_closed_forms_and_shnidman():
 def test_cumulative_criterion_and_averaged_pd():
     """Denser looks (smaller q = v RR / R) need less SNR at R; the averaged Pd costs more than a perfectly centred
     target; solve() with cum meets the cumulative target exactly at the requirement range."""
-    from core import detection as d
+    from core.rf import detection as d
     reqs = [d.required_snr_db(1, 1, 1e-8, 0.9, q=q) for q in (0.5, 0.2, 0.05, 0.01)]
     assert all(b < a for a, b in zip(reqs, reqs[1:]))
     law = rm.position_losses("S", -25.0, -25.0, True, False, (0.0, 1e-4, 75.0, 1e-4, 1, True))
@@ -564,7 +564,7 @@ def test_false_alarm_policy(tmp_path):
     bad = _replace_value(_default_toml(), "search_grid", "grid_dithering ", "true", "false")
     path = tmp_path / "bad.toml"
     path.write_text(bad, encoding="utf-8")
-    res = subprocess.run([PYTHON, "-c", "import core.radar_model"], cwd=tb.ROOT, capture_output=True, text=True,
+    res = subprocess.run([PYTHON, "-c", "import core.rf.radar_model"], cwd=tb.ROOT, capture_output=True, text=True,
                          env={**os.environ, params.PARAMS_ENV: str(path)}, timeout=120)
     assert res.returncode != 0 and "not implemented" in res.stderr
 
@@ -651,7 +651,7 @@ def test_adc_noise_figure_from_the_converter(tmp_path):
     bad = _replace_value(_default_toml(), "band.Ku.rx", "post_lna_op1db_dbm ", "15.0", "12.0")
     path = tmp_path / "bad.toml"
     path.write_text(bad, encoding="utf-8")
-    res = subprocess.run([PYTHON, "-c", "import core.radar_model"], cwd=tb.ROOT, capture_output=True, text=True,
+    res = subprocess.run([PYTHON, "-c", "import core.rf.radar_model"], cwd=tb.ROOT, capture_output=True, text=True,
                          env={**os.environ, params.PARAMS_ENV: str(path)}, timeout=120)
     assert res.returncode != 0 and "compress before" in res.stderr
 
@@ -670,7 +670,7 @@ def test_polarisation_glrt_replaces_the_placeholder():
     """Dual-pol detection looks: one more unknown (the polarisation) = SNR_req(n + 1) - SNR_req(n), n = 1 for a
     coherent dwell; smaller for long noncoherent trains; TRACK looks: the estimation residual; solve() carries it."""
     s = rm.BAND_S
-    from core import detection
+    from core.rf import detection
     g1 = rm.pol_recombination_loss_db(s, "SEARCH", 1, 1)
     assert g1 == pytest.approx(detection.snr_req_db(2, 1, rm.DETECT_PFA, rm.DETECT_PD)
                                - detection.snr_req_db(1, 1, rm.DETECT_PFA, rm.DETECT_PD))
@@ -690,14 +690,14 @@ def test_solve_scales_with_the_system_temperature():
 
 
 def _boresight_body(typ: str, radius_deg: float, **kw) -> "sky.Body":
-    from core import sky
+    from core.rf import sky
     return sky.parse({"bodies": [{"id": typ, "type": typ, "phi_deg": 0.0, "eps_deg": rm.SECTOR_TILT_DEG,
                                   "angular_radius_deg": radius_deg, **kw}]}).bodies[0]
 
 
 def test_sky_body_filling_the_front_half_space_adds_its_temperature():
     """A body covering the whole front half-space adds T_b (Parseval normalisation of the mean pattern, 2 %)."""
-    from core import sky
+    from core.rf import sky
     d = sky.unit(np.array([0.0]), np.array([rm.SECTOR_TILT_DEG]))
     for b, f in (("S", 2.8), ("Ku", 14.0)):
         for sll in rm.RX_SLL_OPTIONS_DB:
@@ -709,7 +709,7 @@ def test_sun_in_the_beam_matches_the_hand_calculation():
     """S: the Sun (0.267 deg) is small against the beam: T_b Omega_sun G0 / 4 pi x the mean of a Gaussian main lobe
     over the disk (within 1 %); Ku: the Sun is wider than the -3 dB beam: most of T_b. Both blind the position (rise >
     sky.blind_rise_db). Behind the face: nothing."""
-    from core import sky
+    from core.rf import sky
     d = sky.unit(np.array([0.0]), np.array([rm.SECTOR_TILT_DEG]))
     sun = _boresight_body("sun", 0.267)
     rs = sky.body_rise_k(sun, "S", 2.8, -25.0, mo.face_frame(0.0), d)[0]
@@ -728,7 +728,7 @@ def test_sun_in_the_beam_matches_the_hand_calculation():
 def test_galactic_rise_profile_and_worst_case():
     """Galactic noise: the rise at the centre and none at the pole of a given galactic frame; without a frame the
     worst case everywhere, scaled as f^-index."""
-    from core import sky
+    from core.rf import sky
     d = sky.unit(np.array([180.0, 0.0]), np.array([30.0, 60.0]))      # galactic centre, galactic pole
     s = sky.parse({"galactic": {"pole_phi_deg": 0.0, "pole_eps_deg": 60.0, "centre_phi_deg": 180.0, "centre_eps_deg": 30.0}})
     r = sky.galactic_rise_k(s, d, sky.GAL_REF_GHZ)
@@ -776,7 +776,7 @@ def test_invalid_sky_is_refused():
 def test_isolation_matrix_and_scheduler_rules(tmp_path):
     """Same band, other faces: forbidden (sync rule); S harmonic in Ku on the same face: frequency rule; Ku -> S:
     allowed; the harmonic order follows the bands; 'cancel' is not implemented."""
-    from core import isolation as iso
+    from core.rf import isolation as iso
     v = {(p["tx"], p["rx"], p["relation"]): p["verdict"] for p in iso.matrix()}
     assert v[("S", "S", "same")] == v[("Ku", "Ku", "same")] == "eclipsing"
     assert all(v[(b, b, r)] == "forbidden" for b in ("S", "Ku") for r in ("adjacent", "opposite"))
@@ -788,7 +788,7 @@ def test_isolation_matrix_and_scheduler_rules(tmp_path):
     text = _replace_value(_default_toml(), "isolation", "interface_mode ", '"sync"', '"cancel"')
     path = tmp_path / "bad.toml"
     path.write_text(text, encoding="utf-8")
-    res = subprocess.run([PYTHON, "-c", "import core.isolation"], cwd=tb.ROOT, capture_output=True, text=True,
+    res = subprocess.run([PYTHON, "-c", "import core.rf.isolation"], cwd=tb.ROOT, capture_output=True, text=True,
                          env={**os.environ, params.PARAMS_ENV: str(path)}, timeout=120)
     assert res.returncode != 0 and "not implemented" in res.stderr
 
@@ -975,7 +975,7 @@ def test_coherent_blocks_replace_the_coherence_floor():
     w = rm.Waveform("w", "SEARCH", "S", 1e-3, 32, 60e-3, 75.0, integration="COHERENT")
     r = rm.solve(w, 2.8, 0.0, rm.TARGETS["ST"])
     assert r.pulse["coherent_blocks"] == m_long or r.pulse["coherent_blocks"] > 1
-    from core import detection
+    from core.rf import detection
     fl = detection.Fluct(r.pulse["target"]["gamma_shape"])        # ST: SW1/2 with its T0 and diversity (step 2.4)
     assert r.snr_req_db == pytest.approx(detection.snr_req_db(r.pulse["coherent_blocks"], fl, rm.DETECT_PFA, rm.DETECT_PD))
 
@@ -1035,14 +1035,14 @@ def test_plans_side_by_side_equal_the_loop(monkeypatch):
     side in threads (core/optimizer.side_by_side, its caches shared under a lock) is identical to the bit to the
     relief planned one volume after the other; the three sectors of test_parallel_run_equals_sequential, the overlapping
     pair among them. A dry pass records each profile once (core/cost_profile.collect_requests)."""
-    from core import cost_profile as cp
-    from core import geometry as geo
-    from core import redundancy as red
+    from core.estimate import cost_profile as cp
+    from core.rf import geometry as geo
+    from core.plan import redundancy as red
     m = md.load_mission(os.path.join(tb.MISSIONS_DIR, "mission_redundancy_demo.json"))
     m["sectors"] = [s for s in m["sectors"] if s["id"] in ("A2_VEILLE", "B2_AUTOPROT", "B3_EDGE")]
     m = _one_frequency(m)
     g = m.get("global", {})
-    from core import frames as fr
+    from core.rf import frames as fr
     ships = [dict(fr.resolve_sector(s, g), id=s["id"]) for s in m["sectors"]]
     grid = geo.SphereGrid(res_deg=2.0)
     eps = (float(g.get("eps_min_deg", -90.0)), float(g.get("eps_max_deg", 90.0)))
@@ -1105,7 +1105,7 @@ def test_sizing_rcs_and_kkv_sized_on_its_body():
     assert g.rcs_at(2.8) == pytest.approx(g.physical().rcs_at(2.8) * 10 ** (-rm.RCS_SIZING_SIGMAS * g.rcs_spread_db / 10))
     assert rm.TARGETS["ST"].rcs_at(2.8) == rm.TARGETS["ST"].physical().rcs_at(2.8)        # no spread
     assert rm.target_for_sector({"id": "A", "rcs_m2": 50.0, "v_close_max_mps": 4000.0}).rcs_at(2.8) == 50.0
-    from core import montecarlo as mc_
+    from core.plan import montecarlo as mc_
     assert mc_._aspect_table(k, 14.0)[0] == pytest.approx(10 * math.log10(k.physical().rcs_at(14.0)))
 
 
@@ -1119,7 +1119,7 @@ def test_target_class_added_in_the_file_only(tmp_path):
     bad = bad[:bad.rindex("depol_db")]                                        # last band entry missing
     path = tmp_path / "bad.toml"
     path.write_text(bad, encoding="utf-8")
-    res = subprocess.run([PYTHON, "-c", "import core.radar_model"], cwd=tb.ROOT, capture_output=True, text=True,
+    res = subprocess.run([PYTHON, "-c", "import core.rf.radar_model"], cwd=tb.ROOT, capture_output=True, text=True,
                          env={**os.environ, params.PARAMS_ENV: str(path)}, timeout=120)
     assert res.returncode != 0 and "target class 'BAD' misses" in res.stderr
 
@@ -1143,7 +1143,7 @@ def test_sector_target_resolution():
 def test_fluctuation_shape_of_a_look():
     """Declared case: k = 1, 2, n, 2n (inf for SW0); class: family x min(n, 1 + T_obs / T0); both x the
     polarisation diversity (1 + rho)^2 / (1 + rho^2); the Gamma-shape laws reproduce the Swerling cases exactly."""
-    from core import detection
+    from core.rf import detection
     for sw in range(5):
         assert detection.snr_req_db(6, detection.Fluct(detection.shape_of(sw, 6)), 1e-8, 0.9) == \
             detection.snr_req_db(6, sw, 1e-8, 0.9)
@@ -1213,11 +1213,11 @@ def test_sector_with_a_target_class_runs_and_is_valid():
 
 
 # ----------------------------------------------------------------------------- environment (step 2.5)
-from core import environment as env  # noqa: E402
+from core.rf import environment as env  # noqa: E402
 
 
 def test_structure_cache_is_current():
-    """core/structure_cache.npz matches the [ship] geometry (else the tool recomputes it at every start)."""
+    """core/rf/structure_cache.npz matches the [ship] geometry (else the tool recomputes it at every start)."""
     assert env.cache_is_current()
 
 
@@ -1234,10 +1234,10 @@ def test_ship_model_matches_the_locked_dimensions_and_its_placement_is_checked(t
     for i, (text, msg) in enumerate(cases):
         path = tmp_path / f"bad{i}.toml"
         path.write_text(text, encoding="utf-8")
-        res = subprocess.run([PYTHON, "-c", "import core.environment"], cwd=tb.ROOT, capture_output=True, text=True,
+        res = subprocess.run([PYTHON, "-c", "import core.rf.environment"], cwd=tb.ROOT, capture_output=True, text=True,
                              env={**os.environ, params.PARAMS_ENV: str(path)}, timeout=300)
         assert res.returncode != 0 and msg in res.stderr, (msg, res.stderr[-500:])
-    from core import geometry as geo
+    from core.rf import geometry as geo
     import pyvista as pv
     b = pv.MultiBlock([h["mesh"] for h in geo.build_ship()["hull"]]).bounds
     assert b[5] / geo._M - b[4] / geo._M == pytest.approx(np.ptp(env.MODEL_VERTICES[:, 2]), abs=1e-6)
@@ -1245,7 +1245,7 @@ def test_ship_model_matches_the_locked_dimensions_and_its_placement_is_checked(t
 
 def test_static_3d_scene_builds():
     """Every builder of the static 3D scene runs (the GUI opens on it; a stale helper once broke the start-up)."""
-    from core import geometry as geo
+    from core.rf import geometry as geo
     assert geo.build_axes() and geo.build_face_normals() and geo.build_ship()["hull"]
 
 
@@ -1318,7 +1318,7 @@ def test_jammers_main_lobe_sidelobes_and_nulling():
     assert rm.lin_to_db(main / rm.BAND_S.t_sys_k) == pytest.approx(57.0, abs=1.5)
     off = np.array([mo.face_frame(0.0)[1]]) * math.sin(math.radians(30)) + n * math.cos(math.radians(30))
     one = env.jammer_rise_k(j, 0, off, "S", 2.8, -25.0)["J"][0]
-    import core.environment as e2
+    import core.rf.environment as e2
     saved = e2.JAM_MAX_NULLED
     try:
         e2.JAM_MAX_NULLED = 0
@@ -1505,7 +1505,7 @@ def test_common_part_of_the_power_across_frequencies():
     """Step 5.7, B8 pass 2: G = beta A + (1 - beta) B'; A (common to the frequencies) and B' share the variance of
     the look (beta^2 / k_a + (1 - beta)^2 / k_b = 1 / k_look); none without beta; the Gauss-Laguerre nodes of A keep
     its mean and variance; beta = 1 leaves B steady; a class without beta keeps one node (the former model)."""
-    from core import tracking as trk_
+    from core.track import tracking as trk_
     kkv, ship = rm.TARGETS["KKV"], rm.TARGETS["SHIP"]
     assert rm.common_part(ship, 14.0, ship.swerling) == (0.0, math.inf)
     b, ka = rm.common_part(kkv, 14.0, kkv.swerling)
@@ -1518,7 +1518,7 @@ def test_common_part_of_the_power_across_frequencies():
     a, w = trk_.common_a_nodes(ka)
     assert (a * w).sum() == pytest.approx(1.0) and ((a - 1.0) ** 2 * w).sum() == pytest.approx(1.0 / ka)
     assert len(trk_.common_nodes(1, 0.0, math.inf)) == 1
-    from core import detection
+    from core.rf import detection
     assert len(trk_.common_nodes(detection.Fluct(2.0), b, ka)) == trk_.COMMON_NODES
 
 
@@ -1526,7 +1526,8 @@ def test_confirmation_with_a_common_part_matches_the_draws():
     """Step 5.7, B8 pass 2: the Ku looks of a confirmation (cluster beams, attempts) share the common part of the KKV
     power: the success falls against independent looks, a second attempt gains less, and the analytic statistics
     (nodes of A) match the Monte-Carlo draws (A drawn once per detection, B' per frequency)."""
-    from core import tracking as trk_, montecarlo as mc_
+    from core.track import tracking as trk_
+    from core.plan import montecarlo as mc_
     kkv = rm.TARGETS["KKV"]
     com = rm.common_part(kkv, 14.0, kkv.swerling)
     fl = rm.look_fluctuation(kkv, 14.0, kkv.swerling, 1, 0.0)
@@ -1547,7 +1548,7 @@ def test_initiation_chain_over_the_common_part():
     """Step 5.7, B8 pass 2: the initiation chain averaged over the nodes of A: the same miss at every node gives the
     plain chain back; misses concentrated on the low nodes (a miss announces another on the next frequency) lose
     more attempts than independent looks of the same Pd."""
-    from core import tracking as trk_, trackmodel as tm
+    from core.track import tracking as trk_, trackmodel as tm
     ka = 1.02
     a, _ = trk_.common_a_nodes(ka)
     pds, iv, w = [0.9, 0.9, 0.9], [0.01, 0.1], [1.0, 1.0, 1.0]
@@ -1727,7 +1728,7 @@ def test_subaperture_clutter_pattern_tables():
 def test_clutter_gain_restores_the_look_pd():
     """R1 b1: G = 1 without clutter, grows with the clutter, inf beyond what any power beats; the velocity-averaged Pd
     at s* G with the clutter equals the look's Pd without it."""
-    from core import detection
+    from core.rf import detection
     law = (1, detection.Fluct(1.0), 1e-6, (0.0,), (1.0,))
     lid = mo._law_id(law)
     curves = mo._curves(np.array([lid]))
@@ -1841,7 +1842,7 @@ def test_refined_cells_are_shared_point_by_point():
 def test_numba_sky_sums_equal_the_numpy_ones():
     """N4: the compiled sums of body_rise_k (small body, near zone, far lobes) equal the numpy path to 1e-12: a small
     body (Sun) and a large one (Earth, 60 deg), beam axes around each."""
-    from core import sky as skym
+    from core.rf import sky as skym
     if skym._nb is None:
         pytest.skip("numba not installed")
     sky = skym.parse({"bodies": [{"id": "SUN", "type": "sun", "phi_deg": 20.0, "eps_deg": 20.0,
@@ -1874,7 +1875,7 @@ def test_numba_sky_sums_equal_the_numpy_ones():
 
 
 def sky_mod_parse(sky):
-    from core import sky as skym
+    from core.rf import sky as skym
     return skym.parse(sky)
 
 
@@ -1918,7 +1919,7 @@ def test_optimiser_keeps_the_cheapest_spacing(monkeypatch):
 def test_surface_data_survive_a_full_sky_cache():
     """The S surface data are kept with their sky summary even when the summary cache is cleared on insertion (a
     long process running every mission, as tests/update_snapshots.py)."""
-    from core import frames
+    from core.rf import frames
     m, _ = frames.resolve(md.load_mission(os.path.join(tb.MISSIONS_DIR, "mission_environment.json")))
     sec = next(s for s in m["sectors"] if s["id"] == "E_EARTH")
     sky = m["global"].get("sky")
@@ -1980,7 +1981,7 @@ def _strip_frames(r: dict) -> dict:
 def test_rotations_round_trip():
     """Quaternion to matrix to quaternion and 3-2-1 Euler angles round trip to 1e-12 on random attitudes; the
     matrices are rotations; a 90 deg turn about Z takes X to Y."""
-    from core import frames
+    from core.rf import frames
     rng = np.random.default_rng(3)
     for _ in range(20):
         q = rng.normal(size=4)
@@ -1996,7 +1997,7 @@ def test_rotations_round_trip():
 def test_rtn_and_limb_axes():
     """RTN axes of an inclined orbit (R radial, T along track, N = R x T), limb depression acos(R / r) lower for a
     higher altitude band, and the six frames offered."""
-    from core import frames
+    from core.rf import frames
     r_e = frames.BODY_RADIUS_KM["earth"]
     a, i = r_e + 400.0, math.radians(30.0)
     nav = frames.Nav({"q_ship_to_icrf": [1, 0, 0, 0], "central_body": "earth", "r_km": [0.0, a, 0.0],
@@ -2013,7 +2014,7 @@ def test_velocity_frame_follows_the_velocity():
     """The velocity frame (user, 12 November 2026): X = v exactly on an eccentric orbit (rtn's Y is off by the flight
     path angle), Z = the orbit normal, right-handed; a cap at phi 0, eps 0 is centred on the direction of travel
     whatever the attitude."""
-    from core import frames
+    from core.rf import frames
     r_e = frames.BODY_RADIUS_KM["earth"]
     r, v = np.array([r_e + 2000.0, 0.0, 0.0]), np.array([1.5, 8.0, 0.5])          # climbing: gamma ~ 10.6 deg
     gamma = math.degrees(math.asin(float(r @ v) / (np.linalg.norm(r) * np.linalg.norm(v))))
@@ -2039,7 +2040,7 @@ def test_velocity_frame_follows_the_velocity():
 
 def test_limb_band_follows_the_altitude():
     """A limb box is an eps band below the local horizontal, acos((R + h) / |r|) lower; ship pointed with +Z zenith."""
-    from core import frames
+    from core.rf import frames
     r_e = frames.BODY_RADIUS_KM["earth"]
     sph = mo.Sphere(res_deg=1.0)
     for alt in (400.0, 2000.0):
@@ -2129,7 +2130,7 @@ def test_invalid_frames_are_refused(glob, sec, msg):
 
 def test_sky_inconsistent_with_the_navigation_is_flagged():
     """An Earth of the sky away from where the navigation puts it is flagged; the consistent test mission is not."""
-    from core import frames
+    from core.rf import frames
     m = md.load_mission(os.path.join(tb.MISSIONS_DIR, "mission_frames.json"))
     assert frames.resolve(m)[1] == []
     m["global"]["sky"]["bodies"][0]["phi_deg"] = 170.0
@@ -2149,7 +2150,7 @@ def test_compiled_s2_statistics_match_the_numpy_path(monkeypatch):
     """Phase 0 of the migration (user, 5 December 2026): the compiled Ku part of ConfirmStats.s2_vec gives the S2
     success and look energies of the numpy code to 1e-12, over the margin grid, for a Swerling case and a Gamma shape,
     the 7-beam and a 19-beam cluster, one attempt without a common part and two attempts with one."""
-    from core import detection
+    from core.rf import detection
     mt, mk = (a.ravel() for a in np.meshgrid(trk.MARGIN_DB, trk.MARGIN_DB, indexing="ij"))
     for fl in (1, detection.Fluct(0.7)):
         for cl in trk.cluster_variants()[:2]:
@@ -2169,7 +2170,7 @@ def test_compiled_ku_statistics_match_the_numpy_path(monkeypatch):
     and look energies of the numpy code to 1e-12 over the margin grid (Swerling 1 and a Gamma shape, the 7-beam,
     superposed and 19-beam clusters, 1 to 3 attempts with and without a common part); the KU7 failure is averaged
     directly, so the looks of a nearly certain KU7 do not carry the rounding noise of 1 - success."""
-    from core import detection
+    from core.rf import detection
     cls = trk.cluster_variants()
     for fl in (1, detection.Fluct(0.7)):
         for cl in (cls[0], cls[1], next(c for c in cls if c.name.startswith("superposition"))):
@@ -2357,7 +2358,7 @@ def test_parameter_file_entries_are_complete():
 def test_every_parameter_is_read_by_the_code():
     """An entry nothing reads is a dead value (renamed or forgotten in the code)."""
     import gui.main_window  # noqa: F401  (GUI defaults)
-    import core.montecarlo  # noqa: F401  (step 5.4, command line only until M4)
+    import core.plan.montecarlo  # noqa: F401  (step 5.4, command line only until M4)
     spec = importlib.util.spec_from_file_location("gen_cost_table", os.path.join(tb.ROOT, "tools", "gen_cost_table.py"))
     spec.loader.exec_module(importlib.util.module_from_spec(spec))
     spec = importlib.util.spec_from_file_location("robustness", os.path.join(tb.ROOT, "tools", "robustness.py"))
@@ -2383,7 +2384,7 @@ def test_every_parameter_is_read_by_the_code():
     assert not scn.validate(sc)
     scn.normalise(sc)
     scn.equatorial_orbit("earth")                                    # read on a change of central body only
-    from core import threat as th                                    # 6.4-DI: [threat], read per track (DI-4a)
+    from core.track import threat as th  # 6.4-DI: [threat], read per track (DI-4a)
     for kw in ({"identity": "friendly", "kill_assessment": True}, {"v_kmps": (1.0, 0.0, 0.0)}):
         th.score(th.TrackView(r_km=(100.0, 50.0, 0.0), v_kmps=kw.pop("v_kmps", (-1.0, 0.0, 0.0)),
                               class_probs={"KKV": 1.0}, t_since_separation_s=1.0, **kw))
@@ -2408,7 +2409,7 @@ def test_param_trace_records_the_readers(tmp_path):
     reads, once, in <directory>/<pid>.jsonl; a module constant is read by "<module>", a call inside a function by that
     function; without the variable nothing is written."""
     import subprocess
-    code = ("import sys; sys.path.insert(0, '.'); from core import detection; from core.params import P\n"
+    code = ("import sys; sys.path.insert(0, '.'); from core import detection; from core.infra.params import P\n"
             "def reader():\n    return P.get('detection.pfa')\nreader(); reader()\n")
     script = tmp_path / "reader_probe.py"
     script.write_text(code, encoding="utf-8")
@@ -2416,7 +2417,7 @@ def test_param_trace_records_the_readers(tmp_path):
     env = dict(os.environ, RADAR_PARAM_TRACE=str(d))
     subprocess.run([sys.executable, str(script)], cwd=tb.ROOT, env=env, check=True)
     rows = [json.loads(ln) for f in d.glob("*.jsonl") for ln in f.read_text(encoding="utf-8").splitlines()]
-    assert {"key": "tool.detection.cum_snr_tol_db", "module": "core/detection.py", "function": "<module>"} in rows
+    assert {"key": "tool.detection.cum_snr_tol_db", "module": "core/rf/detection.py", "function": "<module>"} in rows
     probe = [r for r in rows if r["key"] == "detection.pfa" and r["function"] == "reader"]
     assert len(probe) == 1                                   # read twice, recorded once
     files = sorted(d.glob("*.jsonl"))
@@ -2531,8 +2532,8 @@ def test_gui_modules_import():
 
 
 # ----------------------------------------------------------------------------- track model (step 3.3)
-from core import frames as fr_  # noqa: E402
-from core import trackmodel as tm  # noqa: E402
+from core.rf import frames as fr_  # noqa: E402
+from core.track import trackmodel as tm  # noqa: E402
 
 
 def test_singer_model_is_consistent():
@@ -2757,7 +2758,7 @@ def test_junction_temperature_model():
 
 
 # ----------------------------------------------------------------------------- scheduler (step 4.3)
-from core import scheduler as sch  # noqa: E402
+from core.plan import scheduler as sch  # noqa: E402
 
 
 def test_priorities_and_latency_requirement():
@@ -2805,7 +2806,7 @@ def test_scheduler_mission_keys():
 
 
 # ----------------------------------------------------------------------------- scan order (step 4.3 bis)
-from core import scanorder as so  # noqa: E402
+from core.plan import scanorder as so  # noqa: E402
 
 
 def test_bit_reversed_morton_is_prefix_uniform():
@@ -2859,7 +2860,7 @@ def test_no_scan_bin_beyond_the_scan_limit():
     """V6.53.6 (KKV test S01, 8 December 2026): a sector reaching past the scan limit puts its lattice pointings, those
     brought back onto the limit included, in 1-deg bins inside the cone only; the 5-deg groups of the confirmation
     (tracking._groups) are then judged at the limit at most, within Ku reach (no group 75-80 judged at 76 deg)."""
-    from core import tracking as trk
+    from core.track import tracking as trk
     sph = mo.Sphere(res_deg=0.5)
     m = (sph.phi > -40.0) & (sph.phi < 40.0) & (np.abs(sph.eps) < 85.0)      # face 1 out to beyond its scan limit
     f = 2.7
@@ -2919,7 +2920,7 @@ def test_fast_estimate_positions_are_the_plan_lattice_count():
     """B1-e (V6.53.7): the fast estimate's search positions per face (estimate_sector_faces, and the cells' scaled
     weights path A uses, cost_estimate.lattice_scale) equal the plan's lattice count (positions_table on the
     sphere_res_deg raster) on a box across two faces and on a cap; the factor is cached and read-only."""
-    from core import geometry as geo
+    from core.rf import geometry as geo
     grid = geo.SphereGrid(res_deg=tb.GRID_RES_DEG)
     table = ce.load_table()
     f = geo.VIZ_FREQ_GHZ
@@ -2943,7 +2944,7 @@ def test_fast_estimate_positions_are_the_plan_lattice_count():
 
 
 # ----------------------------------------------------------------------------- compute and data (step 4.4)
-from core import compute as cmp  # noqa: E402
+from core.plan import compute as cmp  # noqa: E402
 
 
 def test_compute_look_cost_by_hand():
@@ -3019,7 +3020,7 @@ def test_compute_memory_counts(runs):
 
 
 # ----------------------------------------------------------------------------- re-pointing in flight (step 4.5)
-from core import repoint as rpt  # noqa: E402
+from core.track import repoint as rpt  # noqa: E402
 
 
 def test_repoint_navigation_error_by_hand():
@@ -3115,7 +3116,7 @@ def test_mission_settings_keys():
 
 
 # ----------------------------------------------------------------------------- global optimiser (step 5.2)
-from core import allocation as alloc_  # noqa: E402
+from core.plan import allocation as alloc_  # noqa: E402
 
 
 # ----------------------------------------------------------------------------- final allocation rule (pass R1)
@@ -3300,7 +3301,7 @@ def test_fingerprints_of_the_recalibration_and_the_cost_profile():
     """Pass R3d (M3) and option (c): the recalibration of a volume holds while its geometry and requirements stay
     (its name aside); its cost profile does not depend on its geometry (the attitude never recomputes it), only on
     its requirements and its positions by factors of 2."""
-    from core import calibration as cal, cost_profile as cp
+    from core.estimate import calibration as cal, cost_profile as cp
     sec = dict(md.new_sector([]), id="A")
     assert cal.fingerprint(dict(sec, id="B", name="x")) == cal.fingerprint(sec)
     assert cal.fingerprint(dict(sec, range_km=sec["range_km"] + 1)) != cal.fingerprint(sec)
@@ -3316,7 +3317,7 @@ def test_fingerprints_of_the_recalibration_and_the_cost_profile():
 def test_fast_estimate_always_on():
     """Option (c), user 10 November 2026: the fast estimate's always-on has the processing at its static share
     (compute.static_frac x power.dbf_kw) until an exact run measures it (calib ALWAYS_ON_KEY)."""
-    from core import geometry as geo
+    from core.rf import geometry as geo
     dbf = float(params.P.get("power.dbf_kw")) * 1e3
     want = (rm.non_tx_power_w() - dbf * (1.0 - float(params.P.get("compute.static_frac")))) / rm.CHAIN_EFF
     assert ce.always_on_static_w() == pytest.approx(want) and want < rm.non_tx_power_w() / rm.CHAIN_EFF
@@ -3332,7 +3333,7 @@ def test_live_allocation_from_the_fast_estimate():
     """R2: the rule on the fast estimate. A volume alone: full service, no resource binding. Every face capped by the
     operator below what it needs: its range held at rho < 1, a face's energy binding; the range gauge (c) gives rho
     in a direction a face scans, 0 in the coverage hole (the aft cap)."""
-    from core import geometry as geo
+    from core.rf import geometry as geo
     table = ce.load_table()
     grid = geo.SphereGrid(res_deg=tb.GRID_RES_DEG)
     sec = dict(md.new_sector([]), id="A")
@@ -3383,7 +3384,7 @@ def test_couplings_feed_back_only_what_moves_a_choice(monkeypatch):
 
 
 # ----------------------------------------------------------------------------- margin reuse (step 5.2, P4)
-from core import margin as margin_  # noqa: E402
+from core.plan import margin as margin_  # noqa: E402
 
 
 def test_margin_fill_one_factor_until_a_face_or_rr_min():
@@ -3760,7 +3761,7 @@ def test_flight_table_keeps_the_search_after_a_forced_plan():
 
 
 # ----------------------------------------------------------------------------- step 5.3: verdict
-from core import validation as val_  # noqa: E402
+from core.plan import validation as val_  # noqa: E402
 
 
 def test_verdict_states_by_kind():
@@ -3926,7 +3927,7 @@ def test_margin_fill_tie_names_the_first_declared_constraint():
     name the limit by the first declared (ship energy before the faces' resources), whatever the rounding (CONE_D2
     of mission_veille500 flipped between the two PCs); a constraint reached clearly sooner still names it; the
     factor reached is the smallest step either way."""
-    from core import margin as mg
+    from core.plan import margin as mg
     for eps in (1e-12, -1e-12):                  # the face constraint a hair sooner, then a hair later
         cons = {mg.SHIP: {"fixed": 0.0, "a": {"A": 0.1}, "face": None},
                 "F2 energy": {"fixed": 0.0, "a": {"A": 0.1 * (1.0 + eps)}, "face": 1}}
@@ -3944,8 +3945,8 @@ def test_a_slower_revisit_never_meets_the_need():
     rr_target_s: a target may appear inside it). A covering volume reaching further but revisiting more slowly meets
     none of its need (REASON_REVISIT), the same one at the same revisit does; the relief, exact and fast estimate
     alike, goes through this test (redundancy.need_met)."""
-    from core import geometry as geo
-    from core import redundancy as red
+    from core.rf import geometry as geo
+    from core.plan import redundancy as red
     grid = geo.SphereGrid(res_deg=2.0)
     a = {"id": "A", "shape": "cap", "phi0_deg": 0.0, "eps0_deg": 20.0, "radius_deg": 4.0, "rcs_m2": 3000.0,
          "swerling": 1, "range_km": 3000.0, "rr_target_s": 60.0, "v_close_min_mps": 500.0, "v_close_max_mps": 3000.0,
@@ -3963,8 +3964,8 @@ def test_a_slower_revisit_never_meets_the_need():
 def test_redundancy_uses_the_plans_given(monkeypatch):
     """Step 5.3 P3: with the plans of a run, find_redundancies plans no sector itself (a sector without a plan meets
     nobody's need: no finding)."""
-    from core import geometry as geo
-    from core import redundancy as red
+    from core.rf import geometry as geo
+    from core.plan import redundancy as red
 
     def no_plan(*a, **k):
         raise AssertionError("planned again")
@@ -3977,8 +3978,8 @@ def _mc_bin(n=4, shape=1.0, pfa=1e-6, x_db=None, r_km=500.0, short=False, lattic
     """A scan bin of the Monte-Carlo (step 5.4) built without the optimiser: a range straddle of +/- 0.5 dB and, with
     lattice, the S TX and RX lattices of the search; its analytic law from the same samples; x_db None = the SNR the
     criterion requires (cumulative over looks spaced q)."""
-    from core import detection as det
-    from core import montecarlo as mc
+    from core.rf import detection as det
+    from core.plan import montecarlo as mc
     rng_s = np.linspace(0.0, 1.0, 401)
     tx_cell = tx_beam = rx_cell = rx_beam = None
     law = (np.array(det.quantiles(rng_s, rm.OFFSET_QUANTILES)[0]), np.full(rm.OFFSET_QUANTILES, 1.0 / rm.OFFSET_QUANTILES))
@@ -4002,7 +4003,7 @@ def _mc_bin(n=4, shape=1.0, pfa=1e-6, x_db=None, r_km=500.0, short=False, lattic
 def test_mc_hex_reduction():
     """Step 5.4 M1: a point reduced into the hexagonal cell is its offset to the nearest lattice site (inside the
     cell of radar_model._hex_cell_points, same for a point moved by a lattice vector)."""
-    from core import montecarlo as mc
+    from core.plan import montecarlo as mc
     d = 1.7
     rng = np.random.default_rng(3)
     p = rng.uniform(-5, 5, (2000, 2))
@@ -4016,7 +4017,7 @@ def test_mc_hex_reduction():
 
 def test_mc_wilson_interval():
     """Step 5.4 G3: Wilson interval at 95 % (reference values) and its limits."""
-    from core import montecarlo as mc
+    from core.plan import montecarlo as mc
     lo, hi = mc.wilson(90, 100, 0.95)
     assert abs(lo - 0.8256) < 2e-4 and abs(hi - 0.9448) < 2e-4
     assert mc.wilson(0, 50)[0] == 0.0 and mc.wilson(50, 50)[1] == 1.0
@@ -4025,8 +4026,8 @@ def test_mc_wilson_interval():
 def test_mc_single_look_matches_the_exact_law():
     """Step 5.4 B6: one look (q = 0 through a revisit of 0 s) of a steady and a Swerling 1 target, no position loss:
     the drawn Pd falls in the 99.9 % interval of the exact law of detection.pd_at."""
-    from core import detection as det
-    from core import montecarlo as mc
+    from core.rf import detection as det
+    from core.plan import montecarlo as mc
     for shape, sw in ((math.inf, 0), (1.0, 1)):
         bm = _mc_bin(n=4, shape=shape, x_db=13.0)
         bm.range_samples = np.zeros(1)
@@ -4040,7 +4041,7 @@ def test_mc_reproducible_and_matches_the_analytic_criterion():
     """Step 5.4 G1 + B4: the same seed gives the same draws; with every position loss drawn anew at each look (the
     analytic assumption) the cumulative Pd of targets at the required SNR is the criterion's 0.9 within its 99.9 %
     interval; with the lattice point fixed per target the draws differ (the effect M1 measures)."""
-    from core import montecarlo as mc
+    from core.plan import montecarlo as mc
     bm = _mc_bin(lattice=True, q=1.0)
     v = np.full(6000, 25000.0)
     a = mc.draw_targets(bm, np.random.default_rng(11), 6000, 20.0, v, 0.0, correlated=False)[0]
@@ -4057,7 +4058,7 @@ def test_mc_reproducible_and_matches_the_analytic_criterion():
 def test_mc_poisson_and_quantile_intervals():
     """Step 5.4 M2: Poisson interval of a count (Byar, reference values at 95 %) and the order-statistic interval of a
     quantile (contains the true 95 % quantile of an exponential sample)."""
-    from core import montecarlo as mc
+    from core.plan import montecarlo as mc
     lo, hi = mc.poisson_ci(10, 0.95)
     assert abs(lo - 4.80) < 0.03 and abs(hi - 18.39) < 0.05
     assert mc.poisson_ci(0)[0] == 0.0
@@ -4069,7 +4070,7 @@ def test_mc_poisson_and_quantile_intervals():
 def test_mc_greedy_matches_the_scheduler_rule():
     """Step 5.4 M2-1: the drawn timeline serves by priority then deadline without preemption, as scheduler._timeline:
     a P2 task released during a long P4 dwell waits for its end, then goes before the next P4."""
-    from core import montecarlo as mc
+    from core.plan import montecarlo as mc
     tasks = [(0.0, (4, 1), 10.0, 1.0), (0.5, (2, 0), 1e9, 0.1), (0.2, (4, 1), 10.0, 1.0)]
     d, pauses = mc._greedy(tasks, math.inf, 0.0)
     assert np.allclose(d, [0.0, 0.5, 0.9], atol=1e-12) and pauses == 0
@@ -4087,7 +4088,7 @@ def test_mc_rows_enter_the_verdict():
     """Step 5.4 M4 (Q1, Q2): the rows of a Monte-Carlo run go into the verdict with the source MC, their analytic
     value and interval; a NOK by Monte-Carlo makes the mission NOK; the model rows keep the source "model"; the run's
     states are the verdict's words (OK / ALERT / NOK)."""
-    from core import montecarlo as mc_
+    from core.plan import montecarlo as mc_
     mission = {"sectors": [{"id": "A", "target_type": "KKV"}]}
     v = {"state": "OK", "load_ceiling": 0.8, "counts": {"OK": 1, "ALERT": 0, "NOK": 0}, "nok_priorities": [],
          "constraints": [{"id": "F1.energy", "family": "face", "object": "F1", "quantity": "energy",
@@ -4123,7 +4124,7 @@ def test_mc_load_ceiling_bisection(monkeypatch):
     updates are within their limits; per band the ceiling is the band's most loaded face at the largest factor g_b
     that holds (bisection between 1 and a full transmit time of that face, the other band at its specification);
     the proposal is the lower band, never applied, at most 1; none when the specification fails."""
-    from core import montecarlo as mc_
+    from core.plan import montecarlo as mc_
     assert mc_.holds(_mc_fake_timelines(1.0, 0.0))[0]
     assert not mc_.holds(_mc_fake_timelines(1.9, 0.0))[0]           # upper bound 2.09 s > 2 s required
     assert not mc_.holds(_mc_fake_timelines(1.0, 2.0 * mc_.LATE_UPDATE_MAX))[0]
@@ -4154,8 +4155,8 @@ def test_mc_load_ceiling_bisection(monkeypatch):
 def test_mc_confirmation_matches_the_analytic_success():
     """Step 5.4 M2-4: fed with the analytic detected-SNR quantiles and independent looks (T0 = 0), the drawn KU1+7 and
     KU7 successes fall in the 99.9 % interval of tracking.ConfirmStats (the same Gaussian errors, averaged)."""
-    from core import montecarlo as mc
-    from core import tracking as trk_
+    from core.plan import montecarlo as mc
+    from core.track import tracking as trk_
     cl = trk_.cluster_variants()[0]
     st = trk_.ConfirmStats(1, 1, 2.8, 14.0, None, cl)
     snr = np.tile(np.asarray(st.x_det), 3000)
@@ -4171,8 +4172,8 @@ def test_mc_batch_kalman_reaches_the_steady_covariance():
     """Step 5.4 M3: the batch Kalman of the Monte-Carlo, fed each period with probability pd_update with the allowed
     angle measurement of a bracket, settles to the steady predicted cross-range error of trackmodel.TrackState (RMS of the drawn errors within
     5 %)."""
-    from core import montecarlo as mc
-    from core import trackmodel as tm
+    from core.plan import montecarlo as mc
+    from core.track import trackmodel as tm
     tgt = mo.sector_target({"id": "T", "rcs_m2": 1.0, "swerling": 1})
     st = tm.TrackState(tgt, 1.0, 500.0, 0.2, None, 5.0, 14.0, 0.0)
     rng = np.random.default_rng(4)
@@ -4198,7 +4199,7 @@ def test_mc_batch_kalman_reaches_the_steady_covariance():
 def test_fast_initiation_chain():
     """Return on 3.3 from step 5.4 (H5): the initiation chain; two looks to detect, Pd 0.9 without degradation, three
     misses lose the attempt: loss 1 - P(two hits before three misses in a row), looks and time include the misses."""
-    from core import trackmodel as tm
+    from core.track import trackmodel as tm
     ch = tm.init_chain([0.01, 0.1], [0.9, 0.9, 0.9], 0.001)
     assert abs(ch["loss_prob"] - 0.001999) < 1e-5
     assert 2.0 < ch["looks"] < 2.3 and 0.11 < ch["time_s"] < 0.12
@@ -4210,7 +4211,7 @@ def test_fast_initiation_keeps_the_pointing_and_lengthens_the_steps():
     """Return on 3.3 (H1, I1): from a hand-over with an unknown transverse velocity (v_close / 3), every initiation
     look is pointed within init_pointing_max_hpbw where the shortest interval allows it, the intervals grow, the
     last one is at most the period, and the sequence ends."""
-    from core import trackmodel as tm
+    from core.track import trackmodel as tm
     tgt = mo.sector_target({"id": "T", "rcs_m2": 1.0, "swerling": 1, "target_type": "KKV"})
     st = tm.TrackState(tgt, 1.0, 162.5, 0.2, 10.0, 5.0, 14.0, 0.0)
     seq = tm.fast_initiation(st, tgt, 2.4e-4, 10.0, 5.0, 0.2, 10.0, 5.0, 1.1e-3, 0.0)
@@ -4223,7 +4224,7 @@ def test_fast_initiation_keeps_the_pointing_and_lengthens_the_steps():
 def test_initiation_hop_frequencies():
     """Return on 3.3 (H1): independent Ku frequencies spaced c / 2L in the core band: many for a 100 m ship, about
     five for a 1.5 m object, one when the length is unknown; an exclusion over the core band leaves fewer."""
-    from core import tracking as trk_
+    from core.track import tracking as trk_
     r = {"wf": {"freq_ghz": 2.7, "sig_bw_mhz": 10.0, "name": "W"}}
     f = 14.0
     ship, kkv = trk_.init_hop_freqs(r, f, 100.0, 100.0, ()), trk_.init_hop_freqs(r, f, 100.0, 1.5, ())
@@ -4234,7 +4235,7 @@ def test_initiation_hop_frequencies():
 def test_initiation_research_cluster():
     """Lever D (D2-D3): the re-search rings cover RESEARCH_SIGMAS sigma per axis with the fewest beams (1, 7, 19, 37),
     capped at RESEARCH_MAX_BEAMS with the coverage it leaves; the weighted chain counts a re-search as its beams."""
-    from core import trackmodel as tm
+    from core.track import trackmodel as tm
     assert tm.research_cluster(0.1, 1.4)[0] == 1 and tm.research_cluster(0.3, 1.4)[0] == 7
     assert tm.research_cluster(1.0, 1.4)[0] == 19
     nb, cov = tm.research_cluster(5.0, 1.4)
@@ -4244,7 +4245,7 @@ def test_initiation_research_cluster():
     assert ch["looks"] > 2.0 + 0.2 * 7 * 0.9
 
 
-from core import detection  # noqa: E402
+from core.rf import detection  # noqa: E402
 
 
 def test_echo_loss_in_the_cumulative_criterion():
@@ -4276,7 +4277,7 @@ def test_intermittent_filter_and_kappa():
 
 
 # ----------------------------------------------------------------------------- time profile (option A, pass T1)
-from core import time_profile as tprof  # noqa: E402
+from core.estimate import time_profile as tprof  # noqa: E402
 
 
 def test_profile_availability_and_longest_outage():
@@ -4340,7 +4341,7 @@ def test_an_appearing_target_takes_n_looks_at_the_same_range():
     """A target that appears (user, 13 November 2026): N independent looks at one range meet the cumulative Pd when
     each meets 1 - (1 - Pd)^(1/N); more looks need less SNR each; the look count chosen in the delay is the least
     load (N x SNR) within popup_looks_max; the optimiser's criterion carries N and solve_look drops the approach."""
-    from core import detection
+    from core.rf import detection
     fl = rm.look_fluctuation(rm.Target("t", 1.0, 1, 1000.0), 2.8, 1, 1, 0.0)
     x1 = detection.required_snr_db(1, fl, rm.DETECT_PFA, 0.9, n_looks=1)
     assert x1 == pytest.approx(detection.required_snr_db(1, fl, rm.DETECT_PFA, 0.9), abs=1e-9)
@@ -4365,7 +4366,7 @@ def test_limb_watch_geometry_and_resolution():
     """The limb watch (user, 13 November 2026): band 0 .. depression(h_min) - depression(h_max), range = the farthest
     emergence, a shorter time in the band for a faster target; resolved into the box, the range and the revisit."""
     from types import SimpleNamespace
-    from core import frames
+    from core.rf import frames
     R, alt = 1737.4, 763.0
     nav = SimpleNamespace(body_radius_km=R, r=np.array([R + alt, 0.0, 0.0]), v=np.array([0.0, 1.715, 0.0]),
                           has_orbit=True)
@@ -4392,7 +4393,8 @@ def test_instant_profile_prices_the_tracks_by_the_step_3_3_model(monkeypatch):
     run of synthetic_mix / KV to 1e-6 per face (energy, Ku time); the brackets are part of the instant key.
     The mission read as the tool reads it (md.load_mission: its former AT brackets turned into the one peak bracket,
     6.4-DI DI-4d2), as the exact run did; the raw file kept the former brackets (SINC-d N3, 10 December 2026)."""
-    from core import cost_profile as cp, frames
+    from core.estimate import cost_profile as cp
+    from core.rf import frames
     mission = md.load_mission(os.path.join(os.path.dirname(__file__), "missions", "mission_synthetic_mix.json"))
     snap = json.loads(open(os.path.join(os.path.dirname(__file__), "snapshots", "mission_synthetic_mix.json"),
                            encoding="utf-8").read())["run"]
@@ -4417,7 +4419,9 @@ def test_diagnosis_of_the_live_estimate():
     """5.5 point A (user, 13 November 2026): a volume alone is served as asked, no constraint in alert; every face
     capped below its need: the faces' energy at the ceiling hold the volume (ALERT, limited by them), and the lever of
     the volume alone on such a face follows the rule's law (range rho x R, the revisit beyond rho_min)."""
-    from core import allocation as al, diagnosis as dg, geometry as geo
+    from core.plan import allocation as al
+    from core.estimate import diagnosis as dg
+    from core.rf import geometry as geo
     table = ce.load_table()
     grid = geo.SphereGrid(res_deg=tb.GRID_RES_DEG)
     sec = dict(md.new_sector([]), id="A")
@@ -4443,7 +4447,7 @@ def test_diagnosis_of_the_live_estimate():
 def test_verdict_grouped_by_constraint():
     """5.5 Q6 (user, 13 November 2026): the verdict grouped as the preparation's Diagnosis: Volumes first, then the
     faces, then the ship; every constraint once, each advice under its constraint, the worst first."""
-    from core import validation
+    from core.plan import validation
     here = os.path.dirname(__file__)
     m = json.loads(open(os.path.join(here, "missions", "mission_target_library.json"), encoding="utf-8").read())
     vd = json.loads(open(os.path.join(here, "snapshots", "mission_target_library.json"),
@@ -4470,7 +4474,7 @@ def test_scheduler_timeline_replayed_as_built():
     """5.5 B (user, 13 November 2026): the Timeline window replays the scheduler's synthetic timeline from an exact
     result; the replay gives back, face by face and band by band, the figures the run stored (same classes, same
     draws), and its transmissions never overlap on one face and band."""
-    from core import scheduler as sch
+    from core.plan import scheduler as sch
     here = os.path.dirname(__file__)
     snap = json.loads(open(os.path.join(here, "snapshots", "mission_synthetic_mix.json"), encoding="utf-8").read())["run"]
     m = sch.mission_for_replay(md.load_mission(os.path.join(here, "missions", "mission_synthetic_mix.json")), snap)
@@ -4496,7 +4500,7 @@ def test_mission_report_page():
     """5.5 C (user, 13 November 2026): the mission report is one self-contained HTML page with its nine sections, every
     constraint of the verdict once in its table, every advice, and the parameter trace (annex on request)."""
     import re
-    from core import report
+    from core.infra import report
     here = os.path.dirname(__file__)
     m = md.load_mission(os.path.join(here, "missions", "mission_target_library.json"))
     res = json.loads(open(os.path.join(here, "snapshots", "mission_target_library.json"), encoding="utf-8").read())["run"]
@@ -4516,7 +4520,7 @@ def test_clutter_by_blocks_is_the_same_sum(monkeypatch):
     """E2 (14 November 2026): the surface clutter summed by blocks of directions (memory: 19 GB in one matrix for a
     whole-sphere volume near the Moon) gives the same values as in one block, with and without a sub-aperture; on the
     numpy path (the compiled one: test_compiled_clutter_matches_the_numpy_path)."""
-    from core import environment as env
+    from core.rf import environment as env
     monkeypatch.setattr(env, "USE_NUMBA", False)
     s = env.Surface("MOON", (0.0, 0.6, -0.8), 1737.4, 2500.0, (0.1, 0.1), None, None)
     rng = np.random.default_rng(3)
@@ -4539,7 +4543,7 @@ def test_compiled_clutter_matches_the_numpy_path(monkeypatch):
     """Phase 0 of the migration (user, 5 December 2026): the compiled surface clutter sums give the numpy values to
     1e-10 (the order of the sums only), for the Moon and the Earth, three ranges of the visible ring, S and Ku, two RX
     sidelobe options, every face, with the beam profiles and with each partition sub-aperture."""
-    from core import environment as env
+    from core.rf import environment as env
     if env._nb is None:
         pytest.skip("numba not installed")
     rng = np.random.default_rng(5)
@@ -4568,8 +4572,8 @@ def test_saturation_table_only_when_asked():
     """User, 6 December 2026: the saturation table (5.2 P7) is never computed by default (more than an hour on a
     two-volume mission, the plan never depends on it); the mission's compute_saturation = true asks for it; the plan
     and the verdict's state are the same either way."""
-    from core import mission as md_
-    from core import optimizer as mo_
+    from core.infra import mission as md_
+    from core.plan import optimizer as mo_
     sec = dict(md_.new_sector([]), eps_min_deg=-60.0, eps_max_deg=60.0, phi_min_deg=0.0, phi_max_deg=90.0,
                range_km=500.0, tracking=[dict(md_.BRACKET_DEFAULTS, r_min_km=0.0, r_max_km=300.0, n_targets=5.0)])
     g = md_.empty_mission()["global"]

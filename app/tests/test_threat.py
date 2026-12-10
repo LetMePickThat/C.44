@@ -1,10 +1,10 @@
-"""Threat score and threat level of a track (row 6.4-DI, step DI-4a, user 9 December 2026; core/threat.py)."""
+"""Threat score and threat level of a track (row 6.4-DI, step DI-4a, user 9 December 2026; core/track/threat.py)."""
 import math
 
 import pytest
 
-from core import threat as th
-from core.params import P
+from core.track import threat as th
+from core.infra.params import P
 
 KKV = {"KKV": 1.0}
 
@@ -150,7 +150,7 @@ def test_a_level_section_overrides_its_keys(monkeypatch):
 def test_domain_of_interest_radius_is_a_mission_option():
     """DI-3a: global.di_radius_km of the mission, else the default of [tool.mission_defaults]; checked > 0 by the
     mission validation."""
-    from core import mission as md
+    from core.infra import mission as md
     dflt = P.get("tool.mission_defaults.di_radius_km")
     assert th.di_radius_km(None) == dflt and th.di_radius_km({"global": {}}) == dflt
     assert th.di_radius_km({"global": {"di_radius_km": 1234.0}}) == 1234.0

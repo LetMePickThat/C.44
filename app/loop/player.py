@@ -29,8 +29,8 @@ from typing import Callable, Deque, Dict, List, Optional, Tuple
 
 import numpy as np
 
-from core import optimizer as opt
-from core.params import P
+from core.plan import optimizer as opt
+from core.infra.params import P
 
 from .engine import PLAY_STEP_S
 from .interface import BANDS

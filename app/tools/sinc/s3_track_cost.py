@@ -16,13 +16,13 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 
 from common import APP, TOL, Steps, gap_pct, load, save, state   # noqa: E402
 
-from core import cost_estimate as ce                         # noqa: E402
-from core import frames                                      # noqa: E402
-from core import mission as md                               # noqa: E402
-from core import radar_model as rm                           # noqa: E402
-from core import threat as th                                # noqa: E402
-from core import tracking as trk                             # noqa: E402
-from core import trackfile as tf                             # noqa: E402
+from core.estimate import cost_estimate as ce  # noqa: E402
+from core.rf import frames  # noqa: E402
+from core.infra import mission as md  # noqa: E402
+from core.rf import radar_model as rm  # noqa: E402
+from core.track import threat as th  # noqa: E402
+from core.track import tracking as trk  # noqa: E402
+from core.track import trackfile as tf  # noqa: E402
 
 MISSIONS = ("mission_example.json", "mission_sky_demo.json", "mission_environment.json")
 D_AZ = (0.0, 25.0, 90.0, 180.0)

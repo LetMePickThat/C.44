@@ -30,10 +30,10 @@ from typing import Dict, Optional, Tuple
 
 import numpy as np
 
-from core import environment as env
-from core import optimizer as opt
-from core import radar_model as rm
-from core.params import P
+from core.rf import environment as env
+from core.plan import optimizer as opt
+from core.rf import radar_model as rm
+from core.infra.params import P
 
 from .schedule import parse_plan_ref
 

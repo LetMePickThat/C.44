@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 RULE PLANNER P5 -- the computing time of the exact on the ablation's cases (the time dimension of the ablation).
-The exact (core.optimizer.run, default workers, the machine's pool) timed on each case of tools/rule_planner/
+The exact (core.plan.optimizer.run, default workers, the machine's pool) timed on each case of tools/rule_planner/
 ablation.py; its results are not compared here (the frozen references and the kept calculations are the exact's).
 
     python tools/rule_planner/time_exact.py [--only name,name] [--skip-work]
@@ -30,7 +30,7 @@ def main(argv: list) -> int:
     only, skip_work = None, "--skip-work" in argv
     if "--only" in argv:
         only = set(argv[argv.index("--only") + 1].split(","))
-    from core import optimizer as mo
+    from core.plan import optimizer as mo
     out_p = os.path.join(ab.RES, "time_exact.json")
     done = json.load(open(out_p, encoding="utf-8")) if os.path.exists(out_p) else {}
     todo = [c for c in ab.cases(only, skip_work) if c[0] not in done]

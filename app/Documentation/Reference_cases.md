@@ -18,7 +18,7 @@ For every model of the design reference (`Documentation/design/radar_design.tex`
 | `test_special_functions_of_the_taylor_law` | test_physics.py | Bessel functions coded for the Taylor law: J0(0) = 1, J1(2) and the first three zeros of J1 against the tabulated values. |
 | `test_tx_beam_of_the_uniform_octagon` | test_physics.py | Uniform octagon: eta 1, HPBW ~1.04 lambda / D_env (0.886 was the rectangular value), nearly circular, first sidelobe ~-15.6 dB; S and Ku sample the same aperture so they agree within 0.1 %. |
 | `test_rx_weighting_reaches_each_sidelobe_option` | test_physics.py | Achieved peak sidelobe level within [target - tol, target]; lower level -> lower eta, wider beam. |
-| `test_pattern_cache_is_current` | test_physics.py | core/antenna_cache.json matches the parameter file (else the tool recomputes it at every start). |
+| `test_pattern_cache_is_current` | test_physics.py | core/rf/antenna_cache.json matches the parameter file (else the tool recomputes it at every start). |
 | `test_pattern_follows_the_build_up_without_touching_the_cache` | test_physics.py | A smaller octagon -> wider beam in degrees, about the same in lambda / D_env (same shape); a modified copy of the parameter file never rewrites the committed cache. |
 | `test_angle_accuracy_is_the_cramer_rao_bound_times_the_margin` | test_physics.py | sigma_u = margin x lambda / (2 pi x_rms sqrt(2 SNR)), independent of the RX weighting; x_rms of a filled octagon ~ D / 4 (disc: R / 2). |
 | `test_rx_weighting_only_scales_the_rx_gain` | test_physics.py | Range ratio between two options = (eta ratio)^(1/4), in search (S) and tracking (Ku); positions unchanged. |
@@ -148,7 +148,7 @@ For every model of the design reference (`Documentation/design/radar_design.tex`
 
 | Test | File | What it checks |
 |---|---|---|
-| `test_structure_cache_is_current` | test_physics.py | core/structure_cache.npz matches the [ship] geometry (else the tool recomputes it at every start). |
+| `test_structure_cache_is_current` | test_physics.py | core/rf/structure_cache.npz matches the [ship] geometry (else the tool recomputes it at every start). |
 | `test_ship_model_matches_the_locked_dimensions_and_its_placement_is_checked` | test_physics.py | The 3D model gives the locked length and width; a dimension, an aperture station or a tilt that no longer match the model are refused at load time with a clear message; the 3D view shows the model's own triangles. |
 | `test_ray_casting_on_the_model` | test_physics.py | The exact cone test equals a brute-force Moller-Trumbore intersection on random rays; a ray toward the axis at the widest radiator tier meets it at its tip (radiator material); a ray ahead of the nose meets nothing. |
 | `test_structure_masks_no_owned_direction_and_the_radiators_are_hidden` | test_physics.py | With the 25 deg forward tilt, the structure blocks only directions owned by another face (theta 71 to 90 deg from this face's normal) and the faces never see the radiator wings. |
@@ -170,7 +170,7 @@ For every model of the design reference (`Documentation/design/radar_design.tex`
 
 | Test | File | What it checks |
 |---|---|---|
-| `test_model_selftest_passes` | test_physics.py | The self-test of core/radar_model.py (its own closed-form checks) passes in the process. |
+| `test_model_selftest_passes` | test_physics.py | The self-test of core/rf/radar_model.py (its own closed-form checks) passes in the process. |
 | `test_model_cli_selftest` | test_physics.py | The same self-test from the command line (radar_model.py --selftest) ends with ALL TESTS PASSED. |
 | `test_range_scales_as_rcs_quarter_power` | test_physics.py | Radar equation: 81 times the RCS gives 3 times the range (R ~ sigma^1/4), to 1e-12, for the S search and Ku track and confirmation waveforms. |
 | `test_range_scales_as_peak_power_quarter_power` | test_physics.py | 16x the S TRM peak power -> 2x the range (R ~ P^(1/4)), and the change reaches solve() from the parameter file. |

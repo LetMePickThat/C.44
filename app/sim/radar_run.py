@@ -59,8 +59,8 @@ def prepare(path: str, progress_cb: Optional[Callable[[str, float], None]] = Non
             stage_cb: Optional[Callable[[str], None]] = None, seed: Optional[int] = None) -> Setup:
     """The run's setup from the work file at path (RadarRunError / loop.plan.PlanError with the reason). The rebuild
     of the plan writes the progress of the exact calculation next to the work file (<work file>.progress.txt, as the
-    mission preparation: core/progress.py) and its checkpoints (<work file>.rebuild.checkpoints/: a rebuild
-    interrupted resumes after its last part done, core/checkpoint.py); stage_cb(text): each mission-level pass."""
+    mission preparation: core/infra/progress.py) and its checkpoints (<work file>.rebuild.checkpoints/: a rebuild
+    interrupted resumes after its last part done, core/infra/checkpoint.py); stage_cb(text): each mission-level pass."""
     say = progress_cb or (lambda _s, _f: None)
     path = os.path.abspath(path)
     try:

@@ -18,7 +18,7 @@ Two cameras: 'ship' (close to the hull) and 'full' (1:1, the whole scene); a sca
 Each watch volume is outlined in its colour at its range: its boundary on the sphere of radius range_km (traced on a
 0.5 deg raster of its mask, so within 0.25 deg), a faint surface, and the radial edges from the ship to its corners.
 The play lasts --duration (default: the longest revisit), each volume looping on its own revisit (a 20 s volume
-loops 6 times in 120 s). The pointings are those of core/scanorder.py: the hexagonal lattice of each volume's plan in the face's (u, v),
+loops 6 times in 120 s). The pointings are those of core/plan/scanorder.py: the hexagonal lattice of each volume's plan in the face's (u, v),
 shifted frame to frame, in bit-reversed Morton order; pointing i of a frame is drawn at i x RR / N (the release times
 of the scheduler's synthetic timeline). Three timings (key m, option --timing): 'trace' draws each beam for a share of
 its volume's revisit (--fade, a visual trace, NOT a physical duration); 'physical' draws it for its real duration, the
@@ -47,12 +47,12 @@ import pyvista as pv  # noqa: E402
 from scipy.constants import c as C_LIGHT  # noqa: E402
 import vtk  # noqa: E402
 
-from core import environment as env  # noqa: E402
-from core import frames  # noqa: E402
-from core import geometry as geo  # noqa: E402
-from core import optimizer as mo  # noqa: E402
-from core import radar_model as rm  # noqa: E402
-from core import scanorder as so  # noqa: E402
+from core.rf import environment as env  # noqa: E402
+from core.rf import frames  # noqa: E402
+from core.rf import geometry as geo  # noqa: E402
+from core.plan import optimizer as mo  # noqa: E402
+from core.rf import radar_model as rm  # noqa: E402
+from core.plan import scanorder as so  # noqa: E402
 
 PALETTE = ["#4fc3f7", "#ffb74d", "#81c784", "#e57373", "#ba68c8", "#fff176", "#4db6ac", "#f06292", "#aed581", "#90a4ae"]
 KM = 1e-3                                                   # scene unit: km (the model is in metres)
@@ -75,8 +75,8 @@ def mission_path(arg: str) -> str:
 
 def _fingerprint(path: str) -> str:
     h = hashlib.sha256()
-    for f in (sorted(glob.glob(os.path.join(ROOT, "core", "*.py"))) + [os.path.join(ROOT, "radar_system.toml"),
-              os.path.join(ROOT, "core", "cost_table.json"), path]):
+    for f in (sorted(glob.glob(os.path.join(ROOT, "core", "**", "*.py"), recursive=True)) + [os.path.join(ROOT, "radar_system.toml"),
+              os.path.join(ROOT, "core", "estimate", "cost_table.json"), path]):
         with open(f, "rb") as fh:
             h.update(fh.read().replace(b"\r\n", b"\n"))
     return h.hexdigest()[:20]
@@ -181,7 +181,7 @@ SUBAPERTURE_OF_BASE = {1: "half_h", 2: "half_h", 3: "half_v", 4: "half_v", 5: "q
 
 def pointing_events(path: str, duration: float = None) -> dict:
     """Every transmit beam of each volume and face over duration s (default: the longest revisit), each volume looping
-    on its own revisit. The pointings of a frame (core/scanorder.py) are grouped into dwells as the scan order serves
+    on its own revisit. The pointings of a frame (core/plan/scanorder.py) are grouped into dwells as the scan order serves
     them (the next positions_per_dwell pointings of the order), the dwells spread over the revisit; per dwell, by the TX
     mode of its scan bin's waveform (step 3.1, block C):
       single         one beam of the full aperture;
@@ -436,7 +436,7 @@ def _ship_dirs(sec: dict, phi_deg: np.ndarray, eps_deg: np.ndarray) -> np.ndarra
 
 def volume_outline(sec: dict, res_deg: float = 0.5):
     """(boundary lines, faint surface, radial edges) of a watch volume at its range (km): the sector's mask
-    (core.optimizer.Sphere._mask, so every frame of step 3.0 is honoured) on a raster of directions on the sphere of
+    (core.plan.optimizer.Sphere._mask, so every frame of step 3.0 is honoured) on a raster of directions on the sphere of
     radius range_km."""
     r = float(sec["range_km"])
     phi = np.arange(0.0, 360.0 + res_deg / 2, res_deg)

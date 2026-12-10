@@ -14,7 +14,7 @@ import os
 import sys
 
 import testbench as tb
-from core import optimizer as mo  # noqa: E402  (path set by testbench)
+from core.plan import optimizer as mo  # noqa: E402  (path set by testbench)
 
 
 def _fmt(v) -> str:

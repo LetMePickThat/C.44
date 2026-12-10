@@ -93,7 +93,7 @@ def test_oracle_echoes():
     row names the body, the echo does not."""
     import math
     import numpy as np
-    from core import optimizer as opt
+    from core.plan import optimizer as opt
     from loop.interface import Look
     from sim import geometry as geo
     from sim import oracle as so
@@ -144,7 +144,7 @@ def test_journals_and_driver(tmp_path, monkeypatch):
     driver reads the work file as the preparation does, refuses without a kept calculation at t_nav_s, else hands the
     radar its inputs as functions (navigation message at t, oracle) and writes both files next to the mission."""
     import json
-    from core import mission as cm
+    from core.infra import mission as cm
     from loop import journal as lj
     from loop import plan as lp
     from loop.interface import Echo, Look
@@ -217,8 +217,8 @@ def test_plan_identity_without_diagnostics():
 def small_plan():
     """A one-sector mission computed with its plans kept (as the rebuilt plan of a run), shared by the R1 tests."""
     import json
-    from core import mission as md
-    from core import optimizer as mo
+    from core.infra import mission as md
+    from core.plan import optimizer as mo
     sec = dict(md.new_sector([]), eps_min_deg=-60.0, eps_max_deg=60.0, phi_min_deg=0.0, phi_max_deg=90.0,
                range_km=500.0)
     mission = {"global": md.empty_mission()["global"], "sectors": [sec]}
@@ -231,9 +231,9 @@ def test_look_tables_snr_within_tolerance(tmp_path, small_plan):
     scan angle of a bin and any range stays within tool.loop.snr_table_tol_db of the full model (montecarlo.bin_model
     solved at that very angle, the plan's waveform, Pfa and pulse scale); the tables are cached and read back."""
     import math
-    from core import montecarlo as mc
-    from core import optimizer as mo
-    from core import radar_model as rm
+    from core.plan import montecarlo as mc
+    from core.plan import optimizer as mo
+    from core.rf import radar_model as rm
     from loop import tables as lt
     mission, res = small_plan
     sec = mission["sectors"][0]
@@ -291,7 +291,7 @@ def _bare_scheduler(lanes_by_band):
 def test_online_scheduler_equals_the_offline_rule():
     """RMPv2 R1 c (B1): with a single face the online scheduler starts every task when the offline rule of step 4.3
     does (montecarlo._greedy: priority then deadline, no preemption, recharge pauses), advanced in several steps."""
-    from core import montecarlo as mc
+    from core.plan import montecarlo as mc
     from loop import schedule as ls
     rng = np.random.default_rng(5)
     tasks = []
@@ -343,8 +343,8 @@ def test_online_scheduler_common_slots_and_harmonic():
 def test_online_scheduler_on_a_plan(small_plan):
     """RMPv2 R1 c: on a computed plan the online scheduler gives search looks (unit ship directions on their face,
     the plan's frequency and waveforms) and calibrations, increasing look ids, reproducible with the seed."""
-    from core import optimizer as mo
-    from core import scheduler as sch
+    from core.plan import optimizer as mo
+    from core.plan import scheduler as sch
     from loop import schedule as ls
     mission, res = small_plan
     m = sch.mission_for_replay(mission, res)
@@ -371,7 +371,7 @@ def test_online_calibrations_staggered_per_face_and_band(small_plan):
     """RMPv2 engine calibration phase (spec section 8, Q2-Q3): face k and band b release their first calibration at
     (k x cal_phase_face_frac + [Ku] cal_phase_ku_frac) x the interval, all distinct, then one per interval: exactly N
     over N intervals; phase (0, 0) gives every calibration at t = 0 (the offline rule's window)."""
-    from core import scheduler as sch
+    from core.plan import scheduler as sch
     from loop import schedule as ls
     mission, res = small_plan
     m = sch.mission_for_replay(mission, res)
@@ -399,7 +399,7 @@ def test_oracle_draws_the_rcs_per_look():
     with a calculator table (KKV -> FR) log-normal with the cell's spread, its mean power kept; a class body (SHIP,
     SW1/2) a Gamma power of shape 1, mean 1; the same seed gives the same draws; no seed: the mean (6.4-1)."""
     import math
-    from core import optimizer as opt
+    from core.plan import optimizer as opt
     from loop.interface import Look
     from sim import geometry as geo
     from sim import oracle as so
@@ -456,7 +456,7 @@ def test_outcome_of_a_look(small_plan):
     detected, a very weak one never, one returning in a common slot never; the false alarms per look average the
     plan's mean per pointing; the same seed gives the same outcome."""
     import math
-    from core import scheduler as sch
+    from core.plan import scheduler as sch
     from loop import outcome as lo
     from loop import schedule as ls
     from loop import tables as lt
@@ -479,7 +479,7 @@ def test_outcome_of_a_look(small_plan):
     assert oc.mean_snr_db(lk, on) == pytest.approx(base, abs=1e-9)
     masked = Echo(**{**on.__dict__, "path_loss_db": 4.0})
     assert oc.mean_snr_db(lk, masked) == pytest.approx(base - 4.0, abs=1e-9)
-    from core import radar_model as rm
+    from core.rf import radar_model as rm
     single = [x for e in o.advance(6.0) for x in e.looks
               if st.models.get(ls.parse_plan_ref(x.waveform)[1]) is not None
               and st.models[ls.parse_plan_ref(x.waveform)[1]].tx_beam is not None]
@@ -565,7 +565,7 @@ def test_fast_scheduler_equals_the_online_scheduler(small_plan):
     limit (pauses), from small buffers (heap growth by the release bound, flushes, buffer and slot growth, a refill of
     the Poisson draws)."""
     import copy
-    from core import scheduler as sch
+    from core.plan import scheduler as sch
     from loop import fastsched as fs
     from loop import schedule as ls
     mission, res = small_plan
@@ -668,7 +668,7 @@ def test_oracle_look_many_equals_one_at_a_time():
     """RMPv2 R1 g: the oracle's batch (vectorised pre-filter, then the exact look) gives exactly the echoes, the RCS
     draws and the scoring rows of the looks answered one at a time, on looks at the bodies, near them and far off."""
     import math
-    from core import optimizer as opt
+    from core.plan import optimizer as opt
     from loop.interface import Look
     from sim import geometry as geo
     from sim import oracle as so
@@ -789,8 +789,8 @@ def test_player_search_beams(small_plan, tmp_path):
     edge directions around the pointing at the real -3 dB beamwidth (the scan broadening along the scan plane only),
     its length the volume's range; a restart keeps no look before it. (The small plan's looks are quarter-face
     partition beams: their widths are the sub-aperture's.)"""
-    from core import environment as env
-    from core import radar_model as rm
+    from core.rf import environment as env
+    from core.rf import radar_model as rm
     from loop import fastengine as fe
     from loop import player as lp
     from loop.schedule import parse_plan_ref

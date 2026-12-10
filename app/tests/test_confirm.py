@@ -11,8 +11,8 @@ import pytest
 
 @pytest.fixture(scope="module")
 def plan_s2():
-    from core import mission as md
-    from core import optimizer as mo
+    from core.infra import mission as md
+    from core.plan import optimizer as mo
     sec = dict(md.new_sector([]), eps_min_deg=-60.0, eps_max_deg=60.0, phi_min_deg=0.0, phi_max_deg=90.0,
                range_km=500.0, frame="ship")
     mission = {"global": md.empty_mission()["global"], "sectors": [sec]}
@@ -23,7 +23,7 @@ def plan_s2():
 def _inputs(res, targets=(), rcs_dbsm=15.0):
     """A world of point targets (unit direction in the ship frame, range km at t = 0, range rate m/s), answered
     geometrically: off-axis angles in the oracle's local axes, the range moving with the range rate."""
-    from core import optimizer as mo
+    from core.plan import optimizer as mo
     from loop.interface import Echo, RadarInputs
     plan = {"version": 1, "t_s": None, "mission_sig": "test", "result": res}
     faces = [tuple(np.array(v, float) for v in mo.face_frame(p)) for p in mo.FACE_PHI]
@@ -52,7 +52,7 @@ TARGET = ((0.8, 0.3, 0.1), 300.0, -300.0)
 def test_schedulers_inject_alike_and_come_back(plan_s2):
     """A task injected at a cycle gives the same events in the Python and fast schedulers; the fast scheduler
     advanced ahead, brought back (restore) and advanced again gives what it gave without the detour."""
-    from core import scheduler as sch
+    from core.plan import scheduler as sch
     from loop import fastsched as fs
     from loop import schedule as ls
     mission, res = plan_s2

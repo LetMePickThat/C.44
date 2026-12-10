@@ -69,7 +69,7 @@ def _kept_exact(p: str):
 
 
 def load_mission(kind: str, path: str) -> dict:
-    from core import optimizer as mo
+    from core.plan import optimizer as mo
     if kind == "mission":
         return mo.load_mission(path)
     from sim import document as doc_m
@@ -177,7 +177,7 @@ def main(argv: list) -> int:
     while i < len(argv):
         a = argv[i]
         if a == "--set":
-            os.environ["RADAR_RULES_SET"] = argv[i + 1]       # (before core.rules is imported: workers inherit it)
+            os.environ["RADAR_RULES_SET"] = argv[i + 1]       # (before core.estimate.rules is imported: workers inherit it)
             i += 2
             continue
         if a == "--only":
@@ -189,7 +189,7 @@ def main(argv: list) -> int:
         else:
             variant = a
         i += 1
-    from core import rules
+    from core.estimate import rules
     os.makedirs(RES, exist_ok=True)
     base = os.path.join(RES, f"ablation_{variant}")
     todo = list(cases(only, skip_work))

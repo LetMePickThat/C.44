@@ -6,7 +6,7 @@ validated by the user on 29 October 2026). It reads the truth (sim/propagate.py)
 body is (the truth is the scenario's, the radar gets only its navigation and its own detections, pass S4 / step 6.4).
 
   G3 face and off-boresight: the direction of each object in the ship frame (the ship's flown attitude), its owner
-     face by core.optimizer.face_of (the same rule as the sphere raster of the tool), theta from the face normal and
+     face by core.plan.optimizer.face_of (the same rule as the sphere raster of the tool), theta from the face normal and
      (u, v) in the face frame; -1 = no face covers it;
   G4 any instant: states by a cubic Hermite on position and velocity between the recorded points (sim.log_step_s),
      attitudes by SLERP between the steps; a row that appears or ends inside an interval is extrapolated linearly
@@ -30,7 +30,7 @@ body is (the truth is the scenario's, the radar gets only its navigation and its
      owner face's e_v, the ship's Z with no face, made normal to the line of sight) from the table's V; no class
      offset drawn, only the scenario's rcs_offset_db (F-7);
   G7 occultation: the line of sight cut by the Earth or the Moon (spheres of mean radius); structure: the blocked
-     fraction of the owner face's aperture tube toward the object (core.environment.blockage, geometric, the same in
+     fraction of the owner face's aperture tube toward the object (core.rf.environment.blockage, geometric, the same in
      S and Ku), its loss per pass and the mask flag (above ship.block_mask_db);
   G8 Sun, Earth and Moon (sim/ephemeris.py): direction in the ship frame, distance, apparent radius, owner face and
      theta, the angle of every object from each of them (Sun in the beam, object against a disk), and the share of
@@ -46,10 +46,10 @@ from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 
-from core import environment as env
-from core import optimizer as opt
-from core import radar_model as rm
-from core.params import P
+from core.rf import environment as env
+from core.plan import optimizer as opt
+from core.rf import radar_model as rm
+from core.infra.params import P
 
 from . import attitude as att
 from . import ephemeris as eph

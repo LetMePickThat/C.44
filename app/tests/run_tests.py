@@ -23,6 +23,7 @@ successful run is kept in tests/.params_last_run.toml (local, not in the reposit
 """
 from __future__ import annotations
 
+import glob
 import json
 import os
 import re
@@ -76,12 +77,10 @@ def modules_reading(sections) -> list:
     """Python modules of the tool whose source names one of the [tool.*] sections."""
     out = []
     for d in ("core", "gui", "tools"):
-        for f in sorted(os.listdir(os.path.join(ROOT, d))):
-            if not f.endswith(".py"):
-                continue
-            src = open(os.path.join(ROOT, d, f), encoding="utf-8").read()
+        for f in sorted(glob.glob(os.path.join(ROOT, d, "**", "*.py"), recursive=True)):
+            src = open(f, encoding="utf-8").read()
             if any(re.search(re.escape(s) + r"[.\"']", src) for s in sections):
-                out.append(f"{d}/{f}")
+                out.append(os.path.relpath(f, ROOT).replace(os.sep, "/"))
     return out
 
 
@@ -308,7 +307,7 @@ PARAM_READS = os.path.join(TESTS, ".param_reads")   # step 5.6: readers of the p
 
 
 def _trace_env(item: str, reset: bool = False, **extra) -> dict:
-    """Environment of an N3 item with its own directory of parameter readers (core/params.py, RADAR_PARAM_TRACE).
+    """Environment of an N3 item with its own directory of parameter readers (core/infra/params.py, RADAR_PARAM_TRACE).
     reset: the item always runs in full, so its former readers go first (a case resets its own directory only when it
     is computed again, tests/testbench.compute_case)."""
     d = os.path.join(PARAM_READS, item)
@@ -337,7 +336,7 @@ def full_pass() -> int:
     items = (["self-test"] + (["cost table"] if stale else []) + [f"case {c}" for c in cases]
              + ["test suite (no snapshots)", "impact report", "snapshot tests"])
     prog = N3Progress(items)
-    res = {"self-test": _run_with_bar(prog, "self-test", [py, os.path.join("core", "radar_model.py"), "--selftest"],
+    res = {"self-test": _run_with_bar(prog, "self-test", [py, os.path.join("core", "rf", "radar_model.py"), "--selftest"],
                                       env=_trace_env("self_test", reset=True))}
     if stale:
         res["cost table"] = _run_with_bar(prog, "cost table", [py, os.path.join("tools", "gen_cost_table.py")],
@@ -412,7 +411,7 @@ def main(argv) -> int:
     if lvl == "N3":
         return full_pass()
     t0 = time.time()
-    st = subprocess.run([sys.executable, os.path.join("core", "radar_model.py"), "--selftest"], cwd=ROOT).returncode
+    st = subprocess.run([sys.executable, os.path.join("core", "rf", "radar_model.py"), "--selftest"], cwd=ROOT).returncode
     cmd = [sys.executable, "-m", "pytest", "--testmon-noselect", "-rf"]
     if ids is not None:
         ids = sorted(set(ids) & _collect())   # durations may name tests renamed since: pytest refuses an unknown id

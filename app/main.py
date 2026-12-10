@@ -19,7 +19,7 @@ import traceback
 from PyQt5.QtGui import QIcon
 from PyQt5.QtWidgets import QApplication, QMessageBox
 
-from core import mission as md
+from core.infra import mission as md
 from gui.main_window import MainWindow
 
 ICON = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "icons", "radar_mission_preparation.ico")

@@ -10,7 +10,7 @@ plan) and the sky; the radar never sees it. Shown by the Radar Mission Player, n
   sky_db(t, looks)  per face, among the face's recent looks (direction in the ship frame, band, frequency), the
                     signed gap of largest size 10 log10(T_sys real / T_sys plan): T_sys with the sky of t_nav (the
                     plan's) and with the sky at t, at the same ship-frame directions (bodies, galaxy, stand-off
-                    jammers, the ship's structure; core/sky.py, core/environment.py). > 0: noisier than planned.
+                    jammers, the ship's structure; core/rf/sky.py, core/rf/environment.py). > 0: noisier than planned.
 """
 from __future__ import annotations
 
@@ -19,11 +19,11 @@ from typing import Dict, Optional, Sequence, Tuple
 
 import numpy as np
 
-from core import environment as env
-from core import radar_model as rm
-from core import sky as skym
-from core.optimizer import FACE_PHI, face_frame
-from core.params import P
+from core.rf import environment as env
+from core.rf import radar_model as rm
+from core.rf import sky as skym
+from core.plan.optimizer import FACE_PHI, face_frame
+from core.infra.params import P
 
 from . import engine
 

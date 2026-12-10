@@ -68,9 +68,9 @@ from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 
-from core import frames
-from core import radar_model as rm
-from core.params import P
+from core.rf import frames
+from core.rf import radar_model as rm
+from core.infra.params import P
 
 from . import attitude as att
 from . import rcs_truth as rt

@@ -16,8 +16,8 @@ from PyQt5.QtGui import QBrush, QColor, QFont
 from PyQt5.QtWidgets import (QDialog, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPushButton, QTreeWidget,
                              QTreeWidgetItem, QVBoxLayout)
 
-from core import params as pm
-from core import params_edit as pe
+from core.infra import params as pm
+from core.infra import params_edit as pe
 
 COL_KEY, COL_VALUE, COL_UNIT, COL_STATUS, COL_SOURCE, COL_DATE = range(6)
 EDITED = QColor("#2b579a")

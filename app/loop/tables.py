@@ -6,7 +6,7 @@ again (RMPv2 step R1 b, Documentation/RMPv2_specification.md, decisions C1 and E
 
 Built once at the session's start from the detailed plan (loop/plan.py: the exact calculation rebuilt with its
 "_plan" per sector), cached on disk next to the plan cache. Per search sector and per 1-deg scan bin of its plan, the
-look model of the Monte-Carlo of step 5.4 (core.montecarlo.bin_model: the same solve as the optimiser): the mean SNR
+look model of the Monte-Carlo of step 5.4 (core.plan.montecarlo.bin_model: the same solve as the optimiser): the mean SNR
 the plan gives at the bin's range before the position losses (x_avail_db, the eclipse the plan holds inside it), the
 noncoherent samples, the threshold of the bin's Pfa, the target's look shape, the range / Doppler / velocity straddle
 samples. The faces share it (the bin is a scan angle). The SNR of a body at range R and scan angle theta:
@@ -29,9 +29,9 @@ from typing import Dict, List, Optional
 
 import numpy as np
 
-from core import montecarlo as mc
-from core import optimizer as mo
-from core.params import P
+from core.plan import montecarlo as mc
+from core.plan import optimizer as mo
+from core.infra.params import P
 
 TABLES_VERSION = 1              # raised whenever the content of a table changes
 SNR_TOL_DB = float(P.get("tool.loop.snr_table_tol_db"))
@@ -84,7 +84,7 @@ def _scan_h(f: float, nb: int) -> np.ndarray:
     if h is not None:
         return np.asarray(h, float)
     # the property of the scan factor broke (a model change): solve every centre on a reference waveform
-    from core import radar_model as rm
+    from core.rf import radar_model as rm
     th = mo._theta_centres(f, nb)
     w = mo.make_wf("ref1", 50e-6, 1, 1e-3, 1.0, 1, "NONCOHERENT")
     tgt = rm.Target("ref", 1.0, 1, 5000.0)
@@ -94,7 +94,7 @@ def _scan_h(f: float, nb: int) -> np.ndarray:
 
 def sector_table(sec: dict, plan: dict, eclipse_rho: float = 0.0) -> SectorTable:
     """The tables of one sector from its kept plan (the arguments of montecarlo.sector_mc)."""
-    from core import radar_model as rm
+    from core.rf import radar_model as rm
     f = float(plan["freq_ghz"])
     nb = len(plan["wf"])
     theta = mo._theta_centres(f, nb)

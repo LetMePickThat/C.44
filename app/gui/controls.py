@@ -443,7 +443,7 @@ SOURCE_STYLES = {                       # (user, 11 November 2026: estimates and
     "estimating": ("CALCULATING ESTIMATE", "#b7791f"),   # being computed: the detail says the step (scene_view)
     "exact": ("EXACT", "#2f8a4f"),                            # an exact calculation
     "outdated": ("EXACT · OUTDATED", "#a8432f"),           # an exact result, the mission edited since
-    "rules": ("RULE-BASED PLAN", "#2f7a8a"),                 # rule-based planner P4 (core/rules.py)
+    "rules": ("RULE-BASED PLAN", "#2f7a8a"),                 # rule-based planner P4 (core/estimate/rules.py)
     "rules_outdated": ("RULE-BASED PLAN · OUTDATED", "#a8432f"),
     "obsolete": ("OBSOLETE ESTIMATE - RERUN", "#a8432f"),  # volumes edited, the estimate held (click: rerun)
     "paused": ("ESTIMATE PAUSED - EXACT RUNNING", "#6b7280"),

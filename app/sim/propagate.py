@@ -70,10 +70,10 @@ from typing import Callable, Dict, List, Optional, Tuple
 
 import numpy as np
 
-from core import frames
-from core import radar_model as rm
-from core import trackmodel as tm
-from core.params import P
+from core.rf import frames
+from core.rf import radar_model as rm
+from core.track import trackmodel as tm
+from core.infra.params import P
 
 from . import attitude as att
 from . import fast
@@ -801,7 +801,7 @@ class LiveSim:
         ti = self.idx.get(la["target"])
         to_tgt = x[ti, :3] - x[src, :3] if ti is not None and self.active[ti] else None
         if owner == "ship":
-            from core import environment as env
+            from core.rf import environment as env
             m = self.flyers[0].m                          # ship frame -> inertial
             wanted = {"+Y": 1, "-Y": -1}.get(la.get("block", "auto"), 0)
             if wanted == 0:                               # auto: the target's side (its ship-frame y), +Y without one

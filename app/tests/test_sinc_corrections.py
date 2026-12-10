@@ -6,9 +6,9 @@ import math
 import numpy as np
 import pytest
 
-from core import cost_estimate as ce
-from core import cost_profile as cp
-from core import tracking as trk
+from core.estimate import cost_estimate as ce
+from core.estimate import cost_profile as cp
+from core.track import tracking as trk
 
 
 def test_fa_scale_of_a_relieved_volume():

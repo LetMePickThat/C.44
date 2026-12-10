@@ -1,9 +1,9 @@
 # =====================================================================================================================
-# RADAR SYSTEM PARAMETERS -- single source of every value the tool uses (core/params.py loads it).
+# RADAR SYSTEM PARAMETERS -- single source of every value the tool uses (core/infra/params.py loads it).
 #
 # Edit a value here, restart the tool: every module (model, optimiser, tracking, fast estimate, 3D view, GUI) follows.
-# Derived files must then be rebuilt:  python tools/gen_cost_table.py   (core/cost_table.json, fast estimate); the
-# radiation-pattern cache core/antenna_cache.json rebuilds itself (~8 s at the next start).
+# Derived files must then be rebuilt:  python tools/gen_cost_table.py   (core/estimate/cost_table.json, fast estimate); the
+# radiation-pattern cache core/rf/antenna_cache.json rebuilds itself (~8 s at the next start).
 # The rationale of every value is in the source field and in Documentation/Decision_journal.md (French).
 # Another file can be used without touching this one: set the environment variable RADAR_PARAMS=<path>.
 #
@@ -35,10 +35,10 @@ tilt_deg         = { value = 25.0, unit = "deg", status = "V", source = "all fou
 # 13.2496 m2, total area with the gaps 13.2964 m2 (fill 99.65 %), envelope 4.1675 m (16 TRSAs + 15 gaps), element
 # pitch S 52 mm / Ku 10.4 mm inside a TRSA (gap 0.5 mm since step 1.2, was 2 mm). The inter-TRSA gaps are a dead
 # (non-radiating) region: the gain uses the emissive area.
-# Radiation pattern (step 1.1): COMPUTED from this build-up by core/antenna.py (isotropic elements, near boresight, in
+# Radiation pattern (step 1.1): COMPUTED from this build-up by core/rf/antenna.py (isotropic elements, near boresight, in
 # lambda / D_env): TX uniform HPBW ~1.04 lambda / D_env (was 0.886 = rectangular aperture, V5.6.0); RX circular Taylor
 # fitted so that the achieved peak sidelobe level is the volume's option -> eta_illum_rx and the RX beamwidth are
-# derived (no entries); RMS aperture extent -> angle Cramer-Rao bound. Cached in core/antenna_cache.json.
+# derived (no entries); RMS aperture extent -> angle Cramer-Rao bound. Cached in core/rf/antenna_cache.json.
 # Scan dependence (step 1.2): gain = geometric projection cos(theta) x the active-mismatch transmission 1 - |Gamma|^2,
 # ONE model for S and Ku, applied on TX and on RX (reciprocity), separate from the band-edge derating (TRMs / filters,
 # step 1.4):  |Gamma|^2 = 1 - (1 - |G_waim|^2)(1 - |G_gl|^2) with
@@ -96,7 +96,7 @@ pae_duty_ref       = { value = 0.10, unit = "-", status = "V", source = "duty at
 psu_eff            = { value = 0.95, unit = "-", status = "V", source = "power supply efficiency (CHAIN_EFF factor)", date = "2026-10-20" }
 distribution_eff   = { value = 0.995, unit = "-", status = "V", source = "distribution efficiency (CHAIN_EFF factor)", date = "2026-10-20" }
 adc_w              = { value = 0.1, unit = "W", status = "V", source = "one ADC (250 Msps, 13 bits), two per TRM (polarisations), always on (step 4.1, B1; optimistic end, today 0.3-1 W); replaces overhead_frac 3 %", date = "2026-10-25" }
-dbf_kw             = { value = 50.0, unit = "kW", status = "V", source = "CEILING of the digital beamforming and processing power per face (step 4.4, C4; was the always-on consumption of step 4.1, B3): it sets the processing capacity (core/compute.py) and stays the always-on figure of the power and heat budgets that size the plan (conservative); the consumption computed by step 4.4 is reported beside them. Since step 5.2 the ship's power allocation counts the consumption computed by step 4.4 (static share + load), and the fast estimate its static share (compute.static_frac) until an exact run measures it (user, 10 Nov 2026)", date = "2026-10-25" }
+dbf_kw             = { value = 50.0, unit = "kW", status = "V", source = "CEILING of the digital beamforming and processing power per face (step 4.4, C4; was the always-on consumption of step 4.1, B3): it sets the processing capacity (core/plan/compute.py) and stays the always-on figure of the power and heat budgets that size the plan (conservative); the consumption computed by step 4.4 is reported beside them. Since step 5.2 the ship's power allocation counts the consumption computed by step 4.4 (static share + load), and the fast estimate its static share (compute.static_frac) until an exact run measures it (user, 10 Nov 2026)", date = "2026-10-25" }
 control_kw         = { value = 2.0, unit = "kW", status = "V", source = "control and housekeeping per face (step 4.1, B4)", date = "2026-10-25" }
 pump_frac          = { value = 0.02, unit = "-", status = "V", source = "cooling pumps: this fraction of the face's mean dissipated heat (step 4.1, B5; step 4.2)", date = "2026-10-25" }
 face_feeder_max_mw = { value = 8.0, unit = "MW", status = "V", source = "mean power one face's feeder / converter / distribution can carry (step 4.1, A): a face may draw up to the whole ship budget when the others are idle", date = "2026-10-25" }
@@ -115,7 +115,7 @@ bank_max_loss_db  = { value = 1.0, unit = "dB", status = "V", source = "velocity
 # compute load at 4.4). Superposition: every TRM sends the phase-only sum of the B beams (constant envelope, PAs
 # saturated, PAE unchanged), P / B per beam, full TX gain. Partition: the face is cut into B sub-apertures (B = 2:
 # halves, cut horizontal 'h' or vertical 'v'; B = 4: quadrants), P / B and G x N_sub / N per beam, TX beam of the
-# sub-aperture (computed pattern, core/antenna.py) on its own lattice: fewer positions. Time multiplex: B full-power
+# sub-aperture (computed pattern, core/rf/antenna.py) on its own lattice: fewer positions. Time multiplex: B full-power
 # pulses back to back per PRI (blind range c B tau / 2, buffer B tau, duty B tau / PRI); modelled, not offered to the
 # optimiser (same energy and time per position as one beam, never better: exact). Linear superposition and frequency
 # multiplex left out (block C). Replaces l8_db / p (V5.6.0 law of unknown definition).
@@ -193,7 +193,7 @@ update_jitter_frac = { value = 0.1, unit = "-", status = "V", source = "a track 
 calibration_max_delay_frac = { value = 0.1, unit = "-", status = "V", source = "a calibration may slip by at most this x its interval (A5)", date = "2026-10-25" }
 eclipse_flag_db    = { value = 0.5, unit = "dB", status = "V", source = "eclipse of the echoes by the common transmit slots flagged above this (C2)", date = "2026-10-25" }
 
-# Re-pointing in flight (step 4.5, core/repoint.py): the navigation keeps the pointings on their volumes and tracks
+# Re-pointing in flight (step 4.5, core/track/repoint.py): the navigation keeps the pointings on their volumes and tracks
 # while the ship turns; its errors cost a beam-shape loss (band losses 'nav_pointing') and a track pointing error;
 # the maximum rate moves the sectors between faces. Rate and acceleration are editable here (user, 25 October 2026).
 # The ship turns about its centre of gravity (ship.model_cg_z_m), so the turn moves the apertures: the navigation
@@ -208,7 +208,7 @@ rate_sigma_dps        = { value = 1.0e-4, unit = "deg/s", status = "V", source =
 tolerance_hpbw        = { value = 0.05, unit = "HPBW", status = "V", source = "C2: rms navigation pointing error allowed, in beamwidths", date = "2026-10-25" }
 ops_per_pointing      = { value = 100.0, unit = "op", status = "V", source = "E1: rotation, (u, v) and face choice of one pointing; also per raster direction for the mask of a volume not tied to the ship, once per frame", date = "2026-10-25" }
 
-# Compute and data (step 4.4, core/compute.py): data rates from the ADCs to the face processor, simultaneous RX beams,
+# Compute and data (step 4.4, core/plan/compute.py): data rates from the ADCs to the face processor, simultaneous RX beams,
 # processing load per function, buffers, processing latency (replaces scheduler.processing_s) and the power of the
 # processing (ceiling power.dbf_kw). Technology values for 2050-2060, optimistic end; every value may change as the
 # architecture is refined (user, 25 October 2026): nothing below is written in the code.
@@ -252,7 +252,7 @@ pae_sat             = { value = 0.8, unit = "-", status = "V", source = "(step 3
 pae_t_edge_s        = { value = 0.2e-6, unit = "s", status = "V", source = "DC-on time without full RF per pulse (drain switching, gate-bias / phase settling): today 0.5-2 us; 0.2 us = fast integrated switches + local buffer (2050-60); -1 % PAE on a 20 us pulse; locked at 5.7 E9 (user, 2026-11-20)", date = "2026-11-20" }
 pae_duty_slope      = { value = 0.05, unit = "-", status = "V", source = "relative PAE loss per unit duty above pae_duty_ref (channel heating), GaN-on-diamond + microchannels: -2.75 % at d = 0.65; locked at 5.7 E9 (user, 2026-11-20)", date = "2026-11-20" }
 eta_illum_tx        = { value = 1.0, unit = "-", status = "V", source = "TX illumination efficiency", date = "2026-10-20" }
-# eta_illum_rx is DERIVED from the RX weighting of the volume (core/antenna.py, aperture.rx_sll_options_db)
+# eta_illum_rx is DERIVED from the RX weighting of the volume (core/rf/antenna.py, aperture.rx_sll_options_db)
 # t_sys_k is DERIVED from [band.S.rx] (Friis cascade at the antenna port, cold sky): 144.5 K since step 1.5 (154.3 K
 # at review 0.3, 346.5 K entered as a block before); the sky in front of the face adds to it by direction ([sky])
 allowed_roles       = { value = ["SEARCH", "TWS", "CONFIRM"], unit = "", status = "V", source = "S = search / TWS, and CONFIRM for the S2 touch (the sector's search waveform pointed on a detection, step 3.2 D1): radar-software band-use policy, defined with the radar functions and scheduler (3.x / 4.3); TWS reserved for track-while-scan (3.3); locked at 5.7 E10 (user, 2026-11-20)", date = "2026-11-20" }
@@ -302,7 +302,7 @@ cal_duration_s     = { value = 0.01, unit = "s", status = "V", source = "duratio
 rx_chain_w         = { value = 0.5, unit = "W", status = "V", source = "receive chain per polarisation channel (LNA, amplifiers, LO distribution), always on (step 4.1, B2)", date = "2026-10-25" }
 attenuator_max_db  = { value = 30.0, unit = "dB", status = "V", source = "switchable attenuator per look AFTER the LNA (no noise-figure penalty while the echo is strong), for close tracking below the unsaturated range: that range / 10^(A/40) (step 3.3, E3)", date = "2026-10-25" }
 attenuator_step_db = { value = 10.0, unit = "dB", status = "V", source = "attenuator steps (step 3.3, E3)", date = "2026-10-25" }
-t_ant_k            = { value = 3.2, unit = "K", status = "V", source = "COLD-SKY antenna temperature in S: CMB 2.73 K + minimum galactic ~0.5 K at high latitude (step 1.5; was 10 K = CMB + a median galactic). The galactic plane and the bodies in front of the face are added by direction from the mission sky ([sky], core/sky.py)", date = "2026-10-21" }
+t_ant_k            = { value = 3.2, unit = "K", status = "V", source = "COLD-SKY antenna temperature in S: CMB 2.73 K + minimum galactic ~0.5 K at high latitude (step 1.5; was 10 K = CMB + a median galactic). The galactic plane and the bodies in front of the face are added by direction from the mission sky ([sky], core/rf/sky.py)", date = "2026-10-21" }
 t_phys_frontend_k  = { value = 320.0, unit = "K", status = "V", source = "physical temperature of the front end, median of 290-350 K (TRM dissipation, see 4.2)", date = "2026-10-20" }
 circulator_loss_db = { value = 0.3, unit = "dB", status = "V", source = "circulator / T-R switch, median of 0.2-0.4 dB", date = "2026-10-20" }
 limiter_loss_db    = { value = 0.35, unit = "dB", status = "V", source = "LNA protection limiter (TX leakage of 2 kW), median of 0.2-0.5 dB", date = "2026-10-20" }
@@ -350,7 +350,7 @@ pae_sat             = { value = 0.65, unit = "-", status = "V", source = "Ku-ban
 pae_t_edge_s        = { value = 0.1e-6, unit = "s", status = "V", source = "as S, smaller devices: 0.1 us; -1 % PAE on a 10 us pulse; locked at 5.7 E12 (user, 2026-11-20)", date = "2026-11-20" }
 pae_duty_slope      = { value = 0.08, unit = "-", status = "V", source = "as S, smaller chips / higher power density: -4.4 % at d = 0.65; locked at 5.7 E12 (user, 2026-11-20)", date = "2026-11-20" }
 eta_illum_tx        = { value = 1.0, unit = "-", status = "V", source = "TX illumination efficiency: uniform, PAs at saturation, as in S (was 0.88 from V5.6.0, which reduced the gain but not the radiated power); sidelobe control by the RX weighting of each volume (step 1.1: TX stays uniform, HPBW 1.035 lambda / D_env)", date = "2026-10-20" }
-# eta_illum_rx is DERIVED from the RX weighting of the volume (core/antenna.py), same options as S
+# eta_illum_rx is DERIVED from the RX weighting of the volume (core/rf/antenna.py), same options as S
 # t_sys_k is DERIVED from [band.Ku.rx] (Friis cascade at the antenna port, cold sky): 230.8 K since step 1.5 (238.7 K
 # at review 0.3, 400 K entered as a block in V5.6.0); the sky adds to it by direction ([sky])
 allowed_roles       = { value = ["CONFIRM", "TRACK"], unit = "", status = "V", source = "Ku = confirmation / tracking only: radar-software band-use policy, defined with the radar functions and scheduler (3.x / 4.3); PROMOTE removed at step 3.2 (D2, never defined); locked at 5.7 E13 (user, 2026-11-20)", date = "2026-11-20" }
@@ -430,7 +430,7 @@ line_to_element_db = { value = 0.2, unit = "dB", status = "V", source = "line an
 # MISSION gives the sky in the SHIP frame (global key "sky": bodies with type, direction, angular radius, optional
 # T_b; optional galactic frame); later the global scenario simulator fills it (the radar model never computes where a
 # body is). A body adds T_b x (A eta_rx / D_env^2) x the integral of the azimuthal-mean RX power pattern over the body
-# seen in (u, v) (core/sky.py, core/antenna.py: exact main lobe, near and far sidelobes, nothing behind the ground
+# seen in (u, v) (core/rf/sky.py, core/rf/antenna.py: exact main lobe, near and far sidelobes, nothing behind the ground
 # plane). A position whose T_sys rises above blind_rise_db is blinded (not scanned, reported); the sector budget uses
 # the (1 - short_tol) position quantile of T_sys over the other positions (optimizer short_tol, worst point up to it).
 [sky]
@@ -509,7 +509,7 @@ erp_dbw_mhz = { value = 5.0, unit = "dBW/MHz", status = "V", source = "as S (ste
 
 # Isolation between bands and faces (step 1.5; optimistic end of each range, user). Leak to ONE receive element,
 # three checks: LNA blocking (P1dB - lna_block_backoff_db), ADC clipping (clip level), desensitisation of the received
-# channel (noise - desens_margin_db). Output: radar_model / core/isolation.py matrix, scheduler rules (step 4.3).
+# channel (noise - desens_margin_db). Output: radar_model / core/rf/isolation.py matrix, scheduler rules (step 4.3).
 [isolation]
 interface_mode       = { value = "sync", unit = "", status = "V", source = "how faces share a band: sync = common TX / RX cadence of all faces per band (no face receives a band while another transmits it: about 143 dB of isolation would be needed); 'cancel' (active cancellation) is to be revisited with the scheduler (4.3), not implemented", date = "2026-10-21" }
 coupling_adjacent_db = { value = 90.0, unit = "dB", status = "V", source = "total TX power of a face -> one element of an ADJACENT face (normals 80 deg apart, near field, far sidelobes and grazing element pattern), optimistic end of 60-90 dB (EM simulation needed)", date = "2026-10-21" }
@@ -521,7 +521,7 @@ lna_block_backoff_db = { value = 6.0, unit = "dB", status = "V", source = "margi
 
 # --- targets (step 2.4: target library) ---------------------------------------------------------------------------
 # One table per target CLASS. The values are CLASS MEANS, not the specification of one weapon (the adversary's hardware
-# is unknown): a sector picks a class with its key "target_type" and may override any value (core/radar_model.py,
+# is unknown): a sector picks a class with its key "target_type" and may override any value (core/rf/radar_model.py,
 # target_for_sector). A class is added or changed here only, without touching the code; the loader refuses an
 # incomplete class. Schema:
 #   [targets.<NAME>]           v_close_mps, length_m (L), rotation_dps (omega), accel_max_mps2 (line-of-sight)
@@ -653,7 +653,7 @@ rcs_m2      = { value = 0.135, unit = "m2", status = "V", source = "imitates the
 fluctuation = { value = "SW0", unit = "", status = "V", source = "balloon, steady (step 2.4, F)", date = "2026-10-22" }
 depol_db    = { value = -20.0, unit = "dB", status = "V", source = "smooth balloon (step 2.4, F)", date = "2026-10-22" }
 
-# --- confirmation and active tracking (core/tracking.py) ----------------------------------------------------------
+# --- confirmation and active tracking (core/track/tracking.py) ----------------------------------------------------------
 [confirmation]
 bias_mrad        = { value = 1.1, unit = "mrad", status = "V", source = "residual S/Ku alignment bias per axis, as an ABSOLUTE angle (direction cosines, i.e. constant across scan); was 1/20 of the S beamwidth (1.13 mrad at 2.8 GHz), which would have grown with the beamwidth; S/Ku calibration at 3.2", date = "2026-10-20" }
 confirm_attempts = { value = 2, unit = "-", status = "V", source = "K3 (return on 3.2 from step 5.4, user, 27 Oct 2026): confirmations of one detection at most, the later ones on other Ku frequencies with the same angle error; replaces p_min 0.98 (V), now derived from tracking.p_track_fail_max x chain_split (K5); locked at 5.7 block E (user, 2026-11-20)", date = "2026-11-20" }
@@ -696,7 +696,7 @@ faraday_uncert_frac = { value = 0.2, unit = "-", status = "V", source = "uncerta
 # azimuth from +X toward +Y, faces at geometry.face_phi_deg) with model_nose_axis and model_array_station_z_m, and
 # checks at load time the overall dimensions below and the four apertures (centre on the panel front face of the
 # model, normal at geometry.tilt_deg): a new model only needs these entries (and the material regions) updated.
-# --- threat evaluation of a track (core/threat.py, row 6.4-DI; Tracking_domain_specification.md section 3 bis):
+# --- threat evaluation of a track (core/track/threat.py, row 6.4-DI; Tracking_domain_specification.md section 3 bis):
 # S = C^a_c x I^a_i x O^a_o (capability x intent x opportunity), every input read on the track ESTIMATE
 [threat]
 lam = { value = 0.5, unit = "-", status = "D", source = "6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: capability C = (1 - lam) x expected class weight + lam x weight of the worst plausible class", date = "2026-12-09" }
@@ -789,13 +789,13 @@ emissivity = { value = [0.05, 0.05], unit = "-", status = "V", source = "RF emis
 t_phys_k   = { value = 750.0, unit = "K", status = "V", source = "radiator temperature, median for a nuclear ship (user, step 2.5, B2)", date = "2026-10-22" }
 
 # ------------------------------------------------------------------------------------------------------- tool
-[tool.cli]                    # defaults of: python core/radar_model.py
+[tool.cli]                    # defaults of: python core/rf/radar_model.py
 refresh_s = 120.0               # refresh of the CLI report's frame-feasibility check (WF-LRS benchmark); missions use their sector RR
 frequency_ghz = 2.8
 scan_angle_deg = 0.0
 target = "ST"                    # a class of [targets.*] (ST = the reference target)
 
-[tool.optimizer]              # S search waveform space and ranking (core/optimizer.py)
+[tool.optimizer]              # S search waveform space and ranking (core/plan/optimizer.py)
 freq_step_mhz        = 5.0      # S centre-frequency grid, DERIVED from the band: usable_lo + k x step, the signal inside the
                                 # band and outside the mission's spectrum_exclusions_ghz (step 3.1, A1-A2)
 freq_coarse_mhz      = 20.0     # first pass over the valid centres on this step, + the centre-most one of every free fragment (A5-A6)
@@ -848,16 +848,16 @@ rho_min           = 0.80         # final allocation rule (user, 10 Nov 2026, A2)
 alloc_ratio_bin_db = 0.5        # final allocation rule: shares of a volume scanned by the same faces merged when their cost ratios between faces agree within this (numerical, D)
 confirm_replans   = 4           # final allocation rule, pass R3c (user, 10 Nov 2026; 3 -> 4 the same day: a volume over 4 faces needed one more): exact re-plannings at most of a volume the rule degrades, at rho x R and its revisit tenable, until its level is within 0.005 of 1 (D)
 
-[tool.profile]                # the mission along its linked scenario's flight plan (core/time_profile.py; option A, decisions P1-P5 of the user, 10 Nov 2026)
+[tool.profile]                # the mission along its linked scenario's flight plan (core/estimate/time_profile.py; option A, decisions P1-P5 of the user, 10 Nov 2026)
 sample_turn_deg = 2.0           # P1: an instant kept when the attitude, or the central body seen from the ship, has moved by this
 sample_max_s    = 60.0          # P1: and at least this often
 flag_drop_db    = 0.5           # P4: a range drop (energy, 40 log10 rho) above this flags the instant for the exact computation
 flag_max        = 8             # P5: exact computations at most per profile (the strongest losses first)
 
-[tool.validation]             # step 5.3: verdict and relaxation advice (core/validation.py)
+[tool.validation]             # step 5.3: verdict and relaxation advice (core/plan/validation.py)
 verify_bisections = 6           # P2: recomputations of the mission bisecting the verified figure of one advice (D, user, 27 Oct 2026)
 
-[tool.montecarlo]             # step 5.4: Monte-Carlo verification of the plan (core/montecarlo.py), on demand only
+[tool.montecarlo]             # step 5.4: Monte-Carlo verification of the plan (core/plan/montecarlo.py), on demand only
 seed            = 1             # G1: random draws reproducible (D, user, 27 Oct 2026)
 n_min           = 200           # G2: test targets per sector at least (D)
 n_max           = 5000          # G2: test targets per sector at most (D)
@@ -913,7 +913,7 @@ revisit_flag_frac = 0.1         # V5: revisit of a direction off the target by m
 junction_check = false          # B6: waveforms whose junction exceeds tj_max_c removed (true) or only reported (false);
                                 # false until the user decides on the measured impact (duty_max stays the limit)
 
-[tool.tracking]               # track model settings (core/trackmodel.py, step 3.3)
+[tool.tracking]               # track model settings (core/track/trackmodel.py, step 3.3)
 n_ranges     = 8                # D1: ranges of a bracket over which the update cost is averaged (targets uniform in range)
 floor_tau_s  = 60.0             # time constant of the process-noise floor for a non-manoeuvring class
 rr_alert_iter = 14              # A8: bisection steps of the longest tenable update period
@@ -926,7 +926,7 @@ kappa_step_db = 0.25            # kappa rounded UP on this grid (dB): the groups
 kappa_mode = "energy"            # decision 4 (user, 28 Oct 2026): "energy" = same waveform, energy x kappa (no new look
                                  # space, computing time); "resize" = the look sized again at each kappa (exact, slow)
 
-[tool.confirmation]           # Ku look search space and statistics (core/tracking.py)
+[tool.confirmation]           # Ku look search space and statistics (core/track/tracking.py)
 ku_tau_s        = [5e-6, 10e-6, 20e-6, 50e-6, 100e-6, 200e-6, 400e-6, 800e-6, 1.5e-3]   # + tau_max (2.08 ms, from
                                 # the TRM buffer) added by the code (step 3.2 B1: 5 us for 2 km self-defence ranges)
 ku_n_pulses     = [1, 2, 4, 8, 16, 32, 64]
@@ -950,7 +950,7 @@ use_numba       = true           # phase 0 of the migration (user, 5 Dec 2026): 
                                 # (ConfirmStats.s2_vec) compiled and parallel when numba is installed; false: the numpy
                                 # code (same results to rounding)
 
-[tool.redundancy]             # core/redundancy.py
+[tool.redundancy]             # core/plan/redundancy.py
 cover_full     = 0.995          # fraction of B's scanned solid angle above which B is fully redundant
 cover_min      = 0.01           # partial overlaps below this fraction are not reported
 range_tol      = 0.01           # same tolerance as the optimiser's "short of range"
@@ -959,27 +959,27 @@ plan_cache_max = 256
 relief         = true           # A (11 Nov 2026): a volume's directions whose need a volume of the same or higher
                                 # priority already meets (with what it is served) are taken out of its budget
 
-[tool.cost_table]             # grid of core/cost_table.json (tools/gen_cost_table.py), at power.face_elec_mw
+[tool.cost_table]             # grid of core/estimate/cost_table.json (tools/gen_cost_table.py), at power.face_elec_mw
 freq_ghz  = 2.8
 range_km  = [100, 150, 200, 300, 500, 700, 1000, 1500, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000, 10000, 12000, 15000, 20000]
 rcs_m2    = [0.1, 1, 10, 100, 1000, 10000]
 v_mps     = [1000, 5000, 12000, 25000]
 theta_deg = [0, 20, 40, 55, 65, 70, 75]
 
-[tool.cost_profile]           # fast estimate: the instant profile of a volume (core/cost_profile.py, user 12 Nov 2026, b2-b4)
+[tool.cost_profile]           # fast estimate: the instant profile of a volume (core/estimate/cost_profile.py, user 12 Nov 2026, b2-b4)
 instant_sky_move_deg   = 1.0    # V2: an instant profile is computed again when a body, the galactic frame or the volume moved more than this in the ship frame
 instant_sky_radius_rel = 0.10   # V2: ... or when a body's apparent radius (or its closing-speed spread) changed by more than this fraction
-instant_cache_max      = 256    # instant profiles kept on disk (core/.instant_profile_cache.json), the oldest dropped first
+instant_cache_max      = 256    # instant profiles kept on disk (core/estimate/.instant_profile_cache.json), the oldest dropped first
 eclipse_rho_step       = 0.01   # SINC-d D1 (user, 10 Dec 2026): the eclipse of the common S slots (step 5.2 coupling) in the instant profiles, rounded UP on this step (D, prudent; 0 = no eclipse in the fast estimate)
 
-[tool.pattern]                # radiation-pattern computation (core/antenna.py)
+[tool.pattern]                # radiation-pattern computation (core/rf/antenna.py)
 r_max_lam_d  = 8.0              # radius evaluated around boresight, lambda / D_env (main lobe + near sidelobes)
 r_step_lam_d = 0.01             # radial step of a cut
 phi_step_deg = 1.5              # azimuth step between cuts (0..45 deg with the octagon symmetry)
 fit_tol_db   = 0.05             # fitted RX sidelobe level within [target - tol, target]
 far_step_lam_d = 0.125          # grid step of the far-sidelobe scan over the visible region (step 1.2), lambda / D_env
 
-[tool.sky]                    # sky-noise evaluation (core/sky.py)
+[tool.sky]                    # sky-noise evaluation (core/rf/sky.py)
 eval_step_hpbw  = 0.5            # T_sys evaluated every 0.5 TX beamwidth over a sector (at least the optimiser raster)
 use_numba       = true           # step 3.1 (user): compiled parallel sums of the body noise when numba is installed
                                  # (same formulas in float64, ~1e-14 relative from the numpy path; false = numpy)
@@ -998,7 +998,7 @@ small_body_lam_d = 2.0           # bodies of radius up to this (lambda / D_env):
 body_rings_max  = 16            # at most this many rings (6 (2j + 1) points on ring j)
 chunk           = 2048           # directions evaluated per numpy block
 
-[tool.detection]              # detection criterion (core/detection.py, step 2.3)
+[tool.detection]              # detection criterion (core/rf/detection.py, step 2.3)
 offset_quantiles = 16           # quantiles of each random position loss (grid, straddle, velocity filter)
 pos_law_step_db = 0.02          # position-loss laws rounded to this step (A1, 25 Oct 2026: distinct laws / 6, required SNR
                                 # within 0.003 dB measured); 0 = exact
@@ -1010,7 +1010,7 @@ mean_curve_cache_size = 8192    # position-averaged Pd curves kept per process (
 position_cache_size = 32768     # position-loss laws kept per process (was unbounded, T3)
 masking_offsets_cells = [1, 2, 3]   # range / Doppler offsets (resolution cells) of the masking outputs (step 2.4, D1-D2)
 
-[tool.environment]            # structure, clutter and jamming evaluation (core/environment.py, step 2.5)
+[tool.environment]            # structure, clutter and jamming evaluation (core/rf/environment.py, step 2.5)
 use_numba          = true       # phase 0 of the migration (user, 5 Dec 2026): the surface clutter sums
                                 # (clutter_over_signal) compiled and parallel when numba is installed; false: the numpy
                                 # code (same results to rounding)
@@ -1031,7 +1031,7 @@ aspect_policy = "worst"          # step 5.1 (user): RCS of detection = the worst
 rcs_sizing_sigmas = 2.0          # decision 2 (user, 28 October 2026): sizing RCS = class mean - this many sigmas of the
                                  # class spread rcs_spread_db (prudent value); the true targets are drawn around the mean
 
-[tool.frames]                 # frames of the volumes and navigation message (core/frames.py, step 3.0)
+[tool.frames]                 # frames of the volumes and navigation message (core/rf/frames.py, step 3.0)
 q_norm_tol          = 1e-3      # attitude quaternion: |q| within 1 +/- this is normalised, beyond it is refused (B3)
 sky_nav_tol_deg     = 0.5       # alert when the sky's central body differs from the navigation by more (direction, radius) (R8)
 limb_alt_km         = 0.0       # frame 'limb': grazing altitude of the limb when the sector gives no limb_alt_km (R4)
@@ -1184,7 +1184,7 @@ confirm_mode = "auto"
 new_targets_per_rr = 1.0
 rx_sll_db = -25.0               # RX peak sidelobe level of the volume, one of aperture.rx_sll_options_db (S and Ku)
 fa_per_rr = 10.0                # false alarms tolerated per sector and per revisit (detection.fa_mode 'fa_rate', step 2.3 C2)
-frame = "inertial"              # frame of a new sector (core/frames.py, step 3.0 R6); a sector without the key is in the ship frame
+frame = "inertial"              # frame of a new sector (core/rf/frames.py, step 3.0 R6); a sector without the key is in the ship frame
 surface_guard_km = 10.0         # a pointing that meets a surface at d < range_km must reach d - max(this, the range
                                 # resolution) (step 3.1, P4 Q9: 10 km, user)
 

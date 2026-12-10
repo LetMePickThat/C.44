@@ -34,7 +34,7 @@ import time
 from dataclasses import replace
 from typing import Callable, List, Optional
 
-from core.params import P
+from core.infra.params import P
 
 from .plan import PLAN_VERSION
 
@@ -46,7 +46,7 @@ def turned_deg(nav: Optional[Callable[[float], dict]], t_ref: float, t: float) -
     """The angle the ship has turned between t_ref and t in the radar's navigation (deg; 0 without navigation)."""
     if nav is None:
         return 0.0
-    from core import frames
+    from core.rf import frames
     import numpy as np
     a, b = nav(float(t_ref)) or {}, nav(float(t)) or {}
     if a.get("q_ship_to_icrf") is None or b.get("q_ship_to_icrf") is None:
@@ -91,7 +91,7 @@ class Replanner:
 
     def plan_at(self, t: float, stage_cb=None) -> dict:
         """The detailed plan at t by the rules (the mission at t from the world)."""
-        from core import rules
+        from core.estimate import rules
         t0 = time.perf_counter()
         mission = self.mission_at(float(t))
         res = rules.plan(mission, keep_plans=True, diagnostics=False, workers=self.workers, stage_cb=stage_cb)
@@ -120,8 +120,8 @@ def swap_engine(old, plan: dict, t: float, seed: int, engine_cls=None):
 def _plan_job(mission: dict, t: float) -> dict:
     """Worker entry point of BackgroundReplanner: the rule-based plan of the mission at t, sequential in the worker
     (no nested pool)."""
-    from core import optimizer as mo
-    from core import rules
+    from core.plan import optimizer as mo
+    from core.estimate import rules
     mo._mark_pool_worker()
     t0 = time.perf_counter()
     res = rules.plan(mission, keep_plans=True, diagnostics=False, workers=1)

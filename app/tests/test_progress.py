@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import pytest
 
-from core import progress as pg
+from core.infra import progress as pg
 
 
 def _line(fh, t, *f):
@@ -69,8 +69,8 @@ def test_progress_events_of_the_exact_calculation(tmp_path, monkeypatch):
     (expected, begun, its frequency batches, its plan, ended) and the mission-level passes, and the measured
     durations are kept (the next calculation of the same mission expects its passes)."""
     import json
-    from core import mission as md
-    from core import optimizer as mo
+    from core.infra import mission as md
+    from core.plan import optimizer as mo
     monkeypatch.setattr(pg, "DURATIONS_PATH", str(tmp_path / "durations.json"))
     sec = dict(md.new_sector([]), eps_min_deg=-60.0, eps_max_deg=60.0, phi_min_deg=0.0, phi_max_deg=90.0,
                range_km=500.0)
@@ -142,8 +142,8 @@ def test_cancel_inside_the_mission_level_passes():
     """P5 (user, 7 December 2026): a stop asked during a mission-level pass ends the calculation within one assembly
     (cancelled, no result), instead of the end of the pass; the next calculation is not affected."""
     import time
-    from core import mission as md
-    from core import optimizer as mo
+    from core.infra import mission as md
+    from core.plan import optimizer as mo
     sec = dict(md.new_sector([]), eps_min_deg=-60.0, eps_max_deg=60.0, phi_min_deg=0.0, phi_max_deg=90.0,
                range_km=500.0)
     mission = {"global": md.empty_mission()["global"], "sectors": [sec]}
@@ -180,9 +180,9 @@ def test_resume_after_an_interruption(tmp_path):
     interrupted after k parts, then run again, resumes after the last part done (parts read back, fewer written)
     and gives the result of an uninterrupted run; the checkpoints removed at the end; another mission (or other
     parameters, model, options) does not use them."""
-    from core import checkpoint as ckp
-    from core import mission as md
-    from core import optimizer as mo
+    from core.infra import checkpoint as ckp
+    from core.infra import mission as md
+    from core.plan import optimizer as mo
     import os
     from testbench import differences
     a = dict(md.new_sector([]), id="S01", eps_min_deg=-30.0, eps_max_deg=30.0, phi_min_deg=0.0, phi_max_deg=90.0,
@@ -241,10 +241,10 @@ def test_resume_with_a_volume_relieved_in_full(tmp_path, monkeypatch):
     part, even inside the relief pass, then resumed gives the whole result of an uninterrupted run (the key was
     missing after a resume: the relieved volume's first plan read back from its checkpoint, written before the
     mission totals). The pair A5_SHORT / B5_LONG of mission_redundancy_demo."""
-    from core import checkpoint as ckp
-    from core import mission as md
-    from core import optimizer as mo
-    from core import redundancy as red
+    from core.infra import checkpoint as ckp
+    from core.infra import mission as md
+    from core.plan import optimizer as mo
+    from core.plan import redundancy as red
     from testbench import differences
     monkeypatch.setattr(red, "RELIEF_ON", True)
     common = dict(shape="box", swerling=1, v_close_min_mps=100.0, confirm_mode="auto", new_targets_per_rr=1.0)

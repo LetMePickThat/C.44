@@ -14,11 +14,13 @@ from common import APP, TOL, Steps, gap_pct, load, save, state   # noqa: E402
 
 sys.path.insert(0, os.path.join(APP, "tests"))
 import testbench as tb                                       # noqa: E402
-from core import calibration, frames, margin                 # noqa: E402
-from core import cost_estimate as ce                         # noqa: E402
-from core import geometry as geo                             # noqa: E402
-from core import mission as md                               # noqa: E402
-from core.params import P                                    # noqa: E402
+from core.estimate import calibration  # noqa: E402
+from core.rf import frames
+from core.plan import margin
+from core.estimate import cost_estimate as ce  # noqa: E402
+from core.rf import geometry as geo  # noqa: E402
+from core.infra import mission as md  # noqa: E402
+from core.infra.params import P                                    # noqa: E402
 
 E_FLOOR_MW = 1e-3          # faces below 1 kW: no meaningful ratio
 T_FLOOR = 1e-5             # time shares below 1e-5: idem
@@ -39,7 +41,7 @@ def compare(est: list, ex: list, saturated: bool = False) -> list:
     """Per face and quantity: the gap, judged against face_tol_pct AND the absolute floor face_abs_floor (a share of
     the face resource: the reference power for the energy, the time for S and Ku; SINC-d D1); a saturated mission
     (SINC-d D3) is judged by its verdict (judge_verdict), its face figures given for information."""
-    from core import radar_model as rm
+    from core.rf import radar_model as rm
     ref = {"energy_MW": float(rm.FACE_ELEC_POWER_MW), "S_time": 1.0, "Ku_time": 1.0}
     rows = []
     for k in range(4):

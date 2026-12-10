@@ -3,7 +3,7 @@
 """
 PREP_TAB -- mission-preparation tab: watch-sector form (incl. confirmation mode and the peak of tracks, n_targets_peak / peak_level, 6.4-DI) +
 real-time 3D view + fast cost estimate (per-face gauges) +
-alerts (incl. redundant watch volumes, core/redundancy.py) + mission-prep validation. "Calculate" hands a frozen
+alerts (incl. redundant watch volumes, core/plan/redundancy.py) + mission-prep validation. "Calculate" hands a frozen
 copy of the mission to the main window, which runs the optimiser and opens the results tab; the mission stays
 editable (user, 13 November 2026): the results tab is then said outdated (its badge) until the mission is back to the
 one it was computed for; set_locked is kept but no longer called with True.
@@ -29,18 +29,18 @@ from PyQt5.QtWidgets import (
     QSplitter, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
-from core import cost_estimate as ce
-from core import frames
-from core import geometry as geo
-from core import margin
-from core import mission as md
-from core import optimizer as mo
-from core import radar_model as rm
-from core import redundancy as red
-from core import repoint
-from core import threat as th
-from core import tracking as trk
-from core import trackmodel as tm
+from core.estimate import cost_estimate as ce
+from core.rf import frames
+from core.rf import geometry as geo
+from core.plan import margin
+from core.infra import mission as md
+from core.plan import optimizer as mo
+from core.rf import radar_model as rm
+from core.plan import redundancy as red
+from core.track import repoint
+from core.track import threat as th
+from core.track import tracking as trk
+from core.track import trackmodel as tm
 from gui import controls as uc
 from gui import kept_results
 from gui import scenario_link as slink
@@ -71,7 +71,7 @@ CONFIRM_TIPS = {
 
 
 class RedundancyWorker(QThread):
-    """Runs core.redundancy.find_redundancies() off the UI thread (it plans the earlier sectors with the optimiser).
+    """Runs core.plan.redundancy.find_redundancies() off the UI thread (it plans the earlier sectors with the optimiser).
     `token` is handed back untouched so the caller can tell whether the result is still current."""
     finished_ok = pyqtSignal(object, object)   # (list of redundancy.Finding, pair_notes dict), token
     failed = pyqtSignal(str)
@@ -188,7 +188,7 @@ class PrepTab(QWidget):
         self._cur_index: int = -1
         self._updating_form = False
         self._hidden_sectors: set = set()     # id() of the sector dicts whose volume is hidden in 3D
-        # redundancy check (core/redundancy.py): findings are valid while the mission signature they were computed
+        # redundancy check (core/plan/redundancy.py): findings are valid while the mission signature they were computed
         # for is the current one; "Keep both" acknowledgements are per sector content and covering sectors
         self._redundancy: Dict[int, red.Finding] = {}   # id() of the redundant sector dict -> finding
         self._redundancy_notes: Dict[tuple, str] = {}    # (earlier id, later id) -> why overlapping isn't redundant
@@ -423,7 +423,7 @@ class PrepTab(QWidget):
         self._schedule_refresh()
 
     def _build_nav_group(self) -> QGroupBox:
-        """Navigation of the mission (step 3.0, core/frames.py), read only (user, 12 November 2026: the navigation
+        """Navigation of the mission (step 3.0, core/rf/frames.py), read only (user, 12 November 2026: the navigation
         comes from the flight plan, the Scenario Editor's; no hand-typed navigation any more): the mission's instant
         of the linked scenario, or the navigation of the mission file (test missions), or none."""
         # (user, 29 November 2026) no group in the panel any more: the text goes to a box in the top-left corner of the
@@ -1624,14 +1624,14 @@ class PrepTab(QWidget):
         """(user, 13 November 2026) an edit of the volumes holds the fast estimate (each edit, even a small one,
         started a whole computation): \"OBSOLETE ESTIMATE - RERUN\" on the badge until it is clicked; back to the
         volumes last estimated (an edit undone): current again. A mission opened is estimated at once."""
-        from core import cost_estimate as ce
+        from core.estimate import cost_estimate as ce
         sig = self._volumes_sig()
         if getattr(self, "_est_sig", None) is None:
             self._est_sig = sig
         ce.hold(sig != self._est_sig)
 
     def _rerun_estimate(self) -> None:
-        from core import cost_estimate as ce
+        from core.estimate import cost_estimate as ce
         self._est_sig = self._volumes_sig()
         ce.hold(False)
         self._schedule_refresh()
@@ -1689,7 +1689,7 @@ class PrepTab(QWidget):
     def _update_scene(self, eps_min: float, eps_max: float) -> None:
         self.view.set_mission_global(self.mission["global"])
         try:                                     # pass R3d (M1): ratios of the last exact run of each volume
-            from core import calibration
+            from core.estimate import calibration
             secs = self.mission["sectors"]
             self.view.set_calibration(calibration.view_calibration(secs, [self._draw_sid(i, s)
                                                                           for i, s in enumerate(secs)]))
@@ -1709,7 +1709,7 @@ class PrepTab(QWidget):
     def _profiles_ready(self, gen: int, eps: tuple) -> None:
         """A cost profile computed in the background: the range alerts again (user, 11 November 2026: they kept
         saying 'being computed' until the next edit)."""
-        from core import cost_profile
+        from core.estimate import cost_profile
         if cost_profile.generation() != gen:
             self._update_gauges(*eps)
             self._update_alerts(*eps)
@@ -1762,7 +1762,7 @@ class PrepTab(QWidget):
                 # (the view's calibration: the same inputs as the live load, so that one computation serves both,
                 # user 11 November 2026: it was computed twice per edit, ~1.8 s each on a large mission)
                 try:
-                    from core import calibration
+                    from core.estimate import calibration
                     secs_ = self.mission["sectors"]
                     calib = calibration.view_calibration(secs_, [self._draw_sid(i, s_) for i, s_ in enumerate(secs_)])
                 except Exception:  # noqa: BLE001 -- a volume mid-edit: not recalibrated
@@ -1787,7 +1787,7 @@ class PrepTab(QWidget):
                         and not alloc.get("relief_pending"):
                     self._apply_redundancy(alloc)
                 if pending or alloc.get("relief_pending") or alloc.get("stale") or not alloc:                                  # the alerts again once the profiles are ready
-                    from core import cost_profile
+                    from core.estimate import cost_profile
                     gen = cost_profile.generation()
                     QTimer.singleShot(700, lambda g=gen, e=(eps_min, eps_max): self._profiles_ready(g, e))
             except Exception:  # noqa: BLE001 -- a mission mid-edit: the table's alerts kept
@@ -1797,7 +1797,7 @@ class PrepTab(QWidget):
         self.list_alerts.clear()
         sectors = self.mission["sectors"]
         if self.cost_table is not None and not self.cost_table.is_current:
-            self.list_alerts.addItem("Fast estimate: core/cost_table.json was built with other radar parameters "
+            self.list_alerts.addItem("Fast estimate: core/estimate/cost_table.json was built with other radar parameters "
                                      "(radar_system.toml changed) -- rebuild it: python tools/gen_cost_table.py")
         self._add_redundancy_alerts()
         with_finding = {str(s.get("id")) for s in sectors if self._shown_finding(s) is not None}
@@ -1888,7 +1888,7 @@ class PrepTab(QWidget):
             red.round_served(getattr(self, "_served", {}) or {}), sort_keys=True)
 
     def _schedule_redundancy_check(self) -> None:
-        from core import cost_estimate as ce
+        from core.estimate import cost_estimate as ce
         if ce.held():
             return    # (the estimate held after an edit: the check waits for the rerun, 13 November 2026)
         if red.RELIEF_ON and self.cost_table is not None:
@@ -2352,7 +2352,7 @@ class PrepTab(QWidget):
             self.b_run.setText(f"Calculate: {name}" + (f" (t = {float(t):g} s)" if t is not None else ""))
             self.b_run.setToolTip(("The exact calculation (the benchmark: every search of the optimiser, hours on a "
                                    "large mission)" if kind == "exact" else
-                                   "The plan by the rules (core/rules.py: the exact's physics and management rules, "
+                                   "The plan by the rules (core/estimate/rules.py: the exact's physics and management rules, "
                                    "its searches replaced by rules; seconds to minutes)")
                                   + " at the mission's instant (set it with 'Use this instant' under the view); opens "
                                     "the Results. The arrow: the other kinds")

@@ -21,8 +21,8 @@ import math
 from dataclasses import dataclass, field, replace
 from typing import List, Optional
 
-from core import scheduler as sch
-from core.params import P
+from core.plan import scheduler as sch
+from core.infra.params import P
 
 from . import tables as lt
 from .interface import Echo, Look, RadarInputs
@@ -58,7 +58,7 @@ class Engine:
     def __init__(self, inputs: RadarInputs, mission: dict, seed: int = DEFAULT_SEED,
                  tables_path: Optional[str] = None, t0_s: float = 0.0):
         """mission: the kept calculation's mission (its frames are resolved at the navigation instant as the
-        calculation had them, core.scheduler.mission_for_replay); tables_path: the look tables' cache."""
+        calculation had them, core.plan.scheduler.mission_for_replay); tables_path: the look tables' cache."""
         self.inputs = inputs
         res = inputs.plan["result"]
         self.mission = sch.mission_for_replay(mission, res)

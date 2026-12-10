@@ -21,9 +21,9 @@ from PyQt5.QtWidgets import (QAbstractItemView, QApplication, QComboBox, QInputD
                              QListWidgetItem, QMenu, QMessageBox, QDialog, QDialogButtonBox, QPushButton, QShortcut, QScrollArea, QSizePolicy, QSpinBox, QSplitter, QStyle,
                              QTableWidget, QTableWidgetItem, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
-from core import geometry as cgeo
-from core import radar_model as rm
-from core.params import P
+from core.rf import geometry as cgeo
+from core.rf import radar_model as rm
+from core.infra.params import P
 from gui import controls as uc
 from gui.widgets import DecimalSpinBox, FlowLayout
 from sim import attitude as att
@@ -1023,7 +1023,7 @@ class ScenarioTab(QWidget):
         out, _ = QFileDialog.getSaveFileName(self, "Save the mission", self._dir(), "Mission (*.json)")
         if not out:
             return
-        from core import mission as cm
+        from core.infra import mission as cm
         from sim import engine, propagate
         try:
             short = copy.deepcopy(sc)
@@ -1534,7 +1534,7 @@ class ScenarioTab(QWidget):
         try:
             mtime = os.path.getmtime(path)
             if self._mission_cache is None or self._mission_cache[:2] != (path, mtime):
-                from core import mission as cm
+                from core.infra import mission as cm
                 m = document.read_section(path, "mission") if own else cm.load_mission(path)
                 if not isinstance(m, dict) or not m.get("sectors"):
                     self._mission_cache = None

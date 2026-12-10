@@ -28,17 +28,17 @@ positions** (`share = gr["pos"] / p_all * n_targets`), in the volume's environme
 
 | Where | What it assumes | Note |
 |---|---|---|
-| `core/mission.py` (header, `_SECTOR_DEFAULTS_NEED`, checks ~l.114, ~l.373) | the brackets are a key of each sector | file format of every mission (test missions, scenarios) |
-| `core/tracking.py` `sector_budget` (~l.1462, AT ~l.1622-1745) | per bracket: tracks spread like the search positions, Ku update looks at the bracket's ranges, the volume's class and environment, initiation in the start bracket (`_start_bracket`), losses / re-initiation | the core of the change |
-| `core/tracking.py` `budget` (~l.1955) | per volume, per face sums; Ku frequency per volume; peak view (`PEAK`) | |
-| `core/tracking.py` confirmation (same function, before AT) | the confirmation of a detection in its volume | **stays per volume**: detections form there |
-| `core/scheduler.py` `_classes` (~l.80-123) | initiation / track-update classes per volume and bracket, `tracks_face` | offline scheduler, timelines |
-| `core/montecarlo.py` (~l.692, 765, 807, 1457) | arrivals and track states per volume / bracket | |
-| `core/allocation.py` (~l.78, 119-134, 458) | track demand per volume (P3), `tracks_tenable` | priorities, shedding |
-| `core/margin.py` (~l.101, 393-406) | reallocation search / tracking per volume and bracket, `tracks_face` | P7 `realloc_mode`, "degrading the search" exists here |
-| `core/validation.py` (~l.153-215, 323) | verdict lines per volume and bracket (tracks held, unreachable) | the slice's complete verdict |
-| `core/cost_estimate.py` (~l.236-250, 567-598), `core/cost_profile.py` (~l.445-470) | fast estimate: track split per volume like its positions, peak per bracket | |
-| `core/compute.py` (~l.209-243), `core/report.py`, `core/diagnosis.py`, `core/repoint.py` | per-volume track figures (compute load, report, diagnosis) | |
+| `core/infra/mission.py` (header, `_SECTOR_DEFAULTS_NEED`, checks ~l.114, ~l.373) | the brackets are a key of each sector | file format of every mission (test missions, scenarios) |
+| `core/track/tracking.py` `sector_budget` (~l.1462, AT ~l.1622-1745) | per bracket: tracks spread like the search positions, Ku update looks at the bracket's ranges, the volume's class and environment, initiation in the start bracket (`_start_bracket`), losses / re-initiation | the core of the change |
+| `core/track/tracking.py` `budget` (~l.1955) | per volume, per face sums; Ku frequency per volume; peak view (`PEAK`) | |
+| `core/track/tracking.py` confirmation (same function, before AT) | the confirmation of a detection in its volume | **stays per volume**: detections form there |
+| `core/plan/scheduler.py` `_classes` (~l.80-123) | initiation / track-update classes per volume and bracket, `tracks_face` | offline scheduler, timelines |
+| `core/plan/montecarlo.py` (~l.692, 765, 807, 1457) | arrivals and track states per volume / bracket | |
+| `core/plan/allocation.py` (~l.78, 119-134, 458) | track demand per volume (P3), `tracks_tenable` | priorities, shedding |
+| `core/plan/margin.py` (~l.101, 393-406) | reallocation search / tracking per volume and bracket, `tracks_face` | P7 `realloc_mode`, "degrading the search" exists here |
+| `core/plan/validation.py` (~l.153-215, 323) | verdict lines per volume and bracket (tracks held, unreachable) | the slice's complete verdict |
+| `core/estimate/cost_estimate.py` (~l.236-250, 567-598), `core/estimate/cost_profile.py` (~l.445-470) | fast estimate: track split per volume like its positions, peak per bracket | |
+| `core/plan/compute.py` (~l.209-243), `core/infra/report.py`, `core/estimate/diagnosis.py`, `core/track/repoint.py` | per-volume track figures (compute load, report, diagnosis) | |
 | `gui/prep_tab.py` (~l.57, 1405-1464) | bracket editor inside each volume | operator interface |
 | `gui/results_tab.py` (~l.131, 485, 773, 932) | track results per volume and bracket | |
 | `loop/schedule.py` (~l.229), `loop/outcome.py` (~l.164) | RMPv2: the plan's track classes (E1 reserved load until R3) | R3 real tracks: they follow Truth anywhere |
@@ -164,8 +164,8 @@ D_coll, the level thresholds and h, the parameter set of each level, s_drop / t_
 ## 3 quater. DI-4 progress (9 December 2026)
 
 DI-4a threat score, DI-4b level parameter sets and DI radius, DI-4c domain and cut-offs, DI-4d1 track file and the
-cost of a track (`core/trackfile.py`), DI-4d2 peak of tracks and migration of the brackets, tracks of the file in
-`tracking.budget`, DI-4d3 scheduler, DI-4e exact slice (`core/exact_slice.py`), DI-4f fast estimate
+cost of a track (`core/track/trackfile.py`), DI-4d2 peak of tracks and migration of the brackets, tracks of the file in
+`tracking.budget`, DI-4d3 scheduler, DI-4e exact slice (`core/track/exact_slice.py`), DI-4f fast estimate
 (`cost_estimate.fast_track_cost`, `track_file_demands`): done, decision journal items 14-22 (the choices marked
 [D] there for the user's review). Next: DI-4g GUI (n_targets_peak / peak_level fields, DI radius), DI-4h N3,
 refreeze, reference cases, MODEL_VERSION 6.54.0, DI-4i docs and the user's check.
@@ -201,15 +201,15 @@ refreeze, reference cases, MODEL_VERSION 6.54.0, DI-4i docs and the user's check
 
 | Module | Role |
 |---|---|
-| `core/threat.py` | score S = C^1/3 I^1/3 O^1/3 with floors and overrides, level with hysteresis, `level_params`, `di_radius_km`, `in_domain`, `protected`, `low_since`, `cut_reason`, `cost_per_threat` |
-| `core/trackfile.py` | track file (load, save, validate), `sizing_class` (smallest RCS among the plausible classes), `virtual_volume`, `track_cost` (the exact load of one track on its face at its level, `_track_update` of the volume budget; a level the filter cannot hold for the class served at the first higher level, `level_served`) |
-| `core/mission.py` | `peak_bracket`, `migrate_tracking` (brackets -> peak at loading), `normalise_tracking` (also at the start of `optimizer.run`), `strip_derived` (save) |
-| `core/tracking.py` | `track_file_loads` (every track priced, tracks over processes, cut-offs), loads added per face in `budget` (`track_file_energy`, `track_file_ku_time`, report `track_file`) |
-| `core/allocation.py` | a demand per kept track: tier `P3 track Lk` (may degrade the search: protected, or realloc_mode PRIO_TRACK) or `P4' track Lk (after the search)` |
-| `core/scheduler.py` | a P3 update class per kept track, ranked by level, before the burn-through P3' |
-| `core/validation.py` | a verdict row per track: held OK, dropped by the policy OK, cut for resources DEGRADED (NOK if protected), beyond the Ku reach ALERT |
-| `core/exact_slice.py` | `exact_slice(mission, track_doc, plan=None)`: price, admit (protected, level, cost / S; unused resources, else the search degraded when allowed, else cut), plan the search again under the admitted tracks, complete verdict |
-| `core/cost_estimate.py` | `fast_track_cost` (the exact update under a cold sky on a table filled as the tracks come), `track_file_demands`, peak brackets in the live estimate (`_with_peak`), the tracks of a file kept in the nominal view |
+| `core/track/threat.py` | score S = C^1/3 I^1/3 O^1/3 with floors and overrides, level with hysteresis, `level_params`, `di_radius_km`, `in_domain`, `protected`, `low_since`, `cut_reason`, `cost_per_threat` |
+| `core/track/trackfile.py` | track file (load, save, validate), `sizing_class` (smallest RCS among the plausible classes), `virtual_volume`, `track_cost` (the exact load of one track on its face at its level, `_track_update` of the volume budget; a level the filter cannot hold for the class served at the first higher level, `level_served`) |
+| `core/infra/mission.py` | `peak_bracket`, `migrate_tracking` (brackets -> peak at loading), `normalise_tracking` (also at the start of `optimizer.run`), `strip_derived` (save) |
+| `core/track/tracking.py` | `track_file_loads` (every track priced, tracks over processes, cut-offs), loads added per face in `budget` (`track_file_energy`, `track_file_ku_time`, report `track_file`) |
+| `core/plan/allocation.py` | a demand per kept track: tier `P3 track Lk` (may degrade the search: protected, or realloc_mode PRIO_TRACK) or `P4' track Lk (after the search)` |
+| `core/plan/scheduler.py` | a P3 update class per kept track, ranked by level, before the burn-through P3' |
+| `core/plan/validation.py` | a verdict row per track: held OK, dropped by the policy OK, cut for resources DEGRADED (NOK if protected), beyond the Ku reach ALERT |
+| `core/track/exact_slice.py` | `exact_slice(mission, track_doc, plan=None)`: price, admit (protected, level, cost / S; unused resources, else the search degraded when allowed, else cut), plan the search again under the admitted tracks, complete verdict |
+| `core/estimate/cost_estimate.py` | `fast_track_cost` (the exact update under a cold sky on a table filled as the tracks come), `track_file_demands`, peak brackets in the live estimate (`_with_peak`), the tracks of a file kept in the nominal view |
 | `gui/prep_tab.py` | Tracks at the peak / Peak level in the Volume window, Domain of interest in the mission settings |
 
 ### 5.3 One track list in every method

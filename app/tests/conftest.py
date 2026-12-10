@@ -49,7 +49,7 @@ def _is_controller(config) -> bool:
 
 
 def _share_threads():
-    """Each parallel test process gets its share of the logical CPUs for the numba sums (core/sky.py)."""
+    """Each parallel test process gets its share of the logical CPUs for the numba sums (core/rf/sky.py)."""
     n = os.environ.get("PYTEST_XDIST_WORKER_COUNT")
     if not n:
         return

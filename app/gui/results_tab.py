@@ -6,7 +6,7 @@ coloured by result (achieved RR / target RR, or % energy), with WF / range / RR 
 verdict (step 5.3: state, limiting resource, constraints in alert or failed), per-sector
 summary table, waveforms by scan-angle bin, per-face totals, confirmation + active tracking (AT) budget (search +
 confirmation + AT per face, confirmation mode per sector, AT cost per range bracket, what to relax); JSON/CSV export. It shows the frozen copy of the mission
-that was optimised. Step 5.4 M4 (H3): a "Monte-Carlo" button runs core.montecarlo on demand in the background (the
+that was optimised. Step 5.4 M4 (H3): a "Monte-Carlo" button runs core.plan.montecarlo on demand in the background (the
 plan is computed again with its plans kept), adds its rows to the verdict (source MC), shows its report and the load
 ceiling it proposes (never applied).
 """
@@ -24,11 +24,11 @@ from PyQt5.QtWidgets import (
     QScrollArea, QSplitter, QTableWidget, QTableWidgetItem, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget,
 )
 
-from core import frames
-from core import geometry as geo
-from core import optimizer as mo
-from core import radar_model as rm
-from core import validation
+from core.rf import frames
+from core.rf import geometry as geo
+from core.plan import optimizer as mo
+from core.rf import radar_model as rm
+from core.plan import validation
 from gui import controls as uc
 from gui.scene_view import SceneView, SectorDraw
 
@@ -38,7 +38,7 @@ ROLE_SECTOR, ROLE_ADVICE = Qt.UserRole, Qt.UserRole + 1
 
 
 class MonteCarloWorker(QThread):
-    """core.montecarlo.run() of the mission on a background thread (step 5.4 M4, H3); cancel() stops it at its next
+    """core.plan.montecarlo.run() of the mission on a background thread (step 5.4 M4, H3); cancel() stops it at its next
     progress report."""
     progress = pyqtSignal(str)
     done = pyqtSignal(dict)
@@ -57,7 +57,7 @@ class MonteCarloWorker(QThread):
         self.progress.emit(f"{label} ({d}/{n})")
 
     def run(self) -> None:
-        from core import montecarlo
+        from core.plan import montecarlo
         try:
             mc = montecarlo.run(self.mission, progress_cb=self._cb)
         except Exception as exc:  # noqa: BLE001 -- surface any model error (or the cancellation) to the UI
@@ -67,7 +67,7 @@ class MonteCarloWorker(QThread):
 
 
 class VerifyWorker(QThread):
-    """core.validation.verify() of one advice on a background thread (step 5.3, P2): several whole recomputations."""
+    """core.plan.validation.verify() of one advice on a background thread (step 5.3, P2): several whole recomputations."""
     progress = pyqtSignal(str)
     done = pyqtSignal(dict)
     failed = pyqtSignal(str)
@@ -436,7 +436,7 @@ class ResultsTab(QWidget):
         self._mc_worker.start()
 
     def _on_mc_done(self, mc: dict) -> None:
-        from core import montecarlo
+        from core.plan import montecarlo
         self.result["montecarlo"] = montecarlo._clean({k: v for k, v in mc.items()})
         if self.result.get("verdict"):
             self.result["verdict"] = validation.merge_montecarlo(self.mission, self.result["verdict"], mc)
@@ -456,7 +456,7 @@ class ResultsTab(QWidget):
         self.lbl_mc.setText(f"Monte-Carlo: {msg}")
 
     def _show_mc_report(self) -> None:
-        from core import montecarlo
+        from core.plan import montecarlo
         mc = self.result.get("montecarlo")
         if not mc:
             return
@@ -972,7 +972,7 @@ class ResultsTab(QWidget):
             return None
 
     def export_report(self) -> None:
-        """Step 5.5 C (user, 13 November 2026): the mission report, one self-contained HTML page (core/report.py)."""
+        """Step 5.5 C (user, 13 November 2026): the mission report, one self-contained HTML page (core/infra/report.py)."""
         ctx = self.report_context() if callable(getattr(self, "report_context", None)) else {}
         stem = os.path.splitext(os.path.basename(ctx.get("file") or "mission"))[0] or "mission"
         path, _ = QFileDialog.getSaveFileName(self, "Export the mission report", f"{stem}_report.html",
@@ -987,7 +987,7 @@ class ResultsTab(QWidget):
         box.setStandardButtons(QMessageBox.Ok | QMessageBox.Cancel)
         if box.exec_() != QMessageBox.Ok:
             return
-        from core import report
+        from core.infra import report
         t_s = (self.mission.get("scenario_link") or {}).get("t_s")
         meta = {"file": ctx.get("file"), "t_s": t_s, "utc": ctx.get("utc"), "outdated": getattr(self, "outdated", False)}
         try:

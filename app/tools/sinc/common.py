@@ -14,7 +14,7 @@ APP = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))
 if APP not in sys.path:
     sys.path.insert(0, APP)
 
-from core.params import P                     # noqa: E402
+from core.infra.params import P                     # noqa: E402
 
 RESULTS = os.path.join(APP, "tools", "sinc", "results")
 TOL = {k: float(P.get(f"tool.sinc.{k}")) for k in (

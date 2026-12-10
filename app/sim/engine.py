@@ -5,13 +5,13 @@ ENGINE -- what the radar and the mission preparation read from a run of the glob
 step 6.3, pass S4; framing N1-N14 validated by the user on 29 October 2026). The radar gets its navigation and the
 sky, never the truth of the objects.
 
-  N1-N3 navigation: messages at repointing.nav_rate_hz in the format of core/frames.py ("nav": epoch,
+  N1-N3 navigation: messages at repointing.nav_rate_hz in the format of core/rf/frames.py ("nav": epoch,
         q_ship_to_icrf, central_body, r_km, v_kms) plus w_ship_dps (angular rate, ship frame), computed on demand
         from the truth (Hermite states, SLERP attitude; the same seed gives the same stream). Errors only with
         meta.nav_errors: white noise per message on the attitude (repointing.attitude_sigma_arcsec per axis) and the
         rate (repointing.rate_sigma_dps), the message stamped t describes t - repointing.nav_latency_s, and constant
         offsets drawn once per run on the position and velocity (sim.nav_pos_sigma_m, sim.nav_vel_sigma_mps);
-  N4-N8 sky at t, the mission "sky" format of core/sky.py in the ship frame: Sun (meta.sun_type), Earth
+  N4-N8 sky at t, the mission "sky" format of core/rf/sky.py in the ship frame: Sun (meta.sun_type), Earth
         (meta.earth_type) and Moon from the geometry, a body fully hidden behind a nearer one left out; the galactic
         frame (sim.galactic, ICRF) turned into the ship frame; the surface Doppler of the Earth and the Moon
         (closing_mps = speed toward the body centre, closing_spread_mps = horizontal speed x sin(angular radius));
@@ -36,12 +36,12 @@ from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 
-from core import environment as env
-from core import frames
-from core import optimizer as opt
-from core import radar_model as rm
-from core import sky as skym
-from core.params import P
+from core.rf import environment as env
+from core.rf import frames
+from core.plan import optimizer as opt
+from core.rf import radar_model as rm
+from core.rf import sky as skym
+from core.infra.params import P
 
 from . import attitude as att
 from . import ephemeris as eph
@@ -105,7 +105,7 @@ class Navigation:
         return geo.ship_m_many(self.truth, ts), r + self.dr_km, v + self.dv_kms
 
     def message(self, t: float, label: Optional[str] = None) -> dict:
-        """A navigation message in the format of core/frames.py (+ w_ship_dps)."""
+        """A navigation message in the format of core/rf/frames.py (+ w_ship_dps)."""
         m, w, r, v = self.state(t)
         ep = self.epoch + timedelta(seconds=float(t))
         return {"label": label or f"t = {t:g} s", "epoch": ep.isoformat().replace("+00:00", "Z"),
@@ -130,7 +130,7 @@ def _phi_eps(d: np.ndarray) -> Tuple[float, float]:
 
 
 def sky_at(sc: dict, truth: Truth, t: float, g: Optional[geo.Geometry] = None) -> dict:
-    """The mission sky at t, ship frame (core/sky.py format). g: the geometry at [t] when already computed."""
+    """The mission sky at t, ship frame (core/rf/sky.py format). g: the geometry at [t] when already computed."""
     g = geo.geometry(sc, truth, np.array([float(t)])) if g is None else g
     meta = sc["meta"]
     # the radar sky knows the Sun, the Earth and the Moon (their types); another body (the central one, its planet:
@@ -192,7 +192,7 @@ def mission_at(sc: dict, truth: Truth, t: float, mission: Optional[dict] = None)
     if mission is None:
         if not sc.get("mission"):
             raise scn.ScenarioError("the scenario names no mission file")
-        from core import mission as cm
+        from core.infra import mission as cm
         mission = cm.load_mission(sc["mission"])
     m = copy.deepcopy(mission)
     gl = m.setdefault("global", {})
@@ -210,8 +210,8 @@ def mission_at(sc: dict, truth: Truth, t: float, mission: Optional[dict] = None)
 # ----------------------------------------------------------------------------- N10-N13 journal and summary
 def params_hash() -> str:
     """Hash of the values of the parameter file the computations use (sim. included; meta., tool.cli. and
-    tool.display. left out: core.params.values_stamp)."""
-    from core.params import values_stamp
+    tool.display. left out: core.infra.params.values_stamp)."""
+    from core.infra.params import values_stamp
     return values_stamp(P)
 
 

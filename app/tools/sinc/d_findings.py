@@ -29,7 +29,10 @@ D1_DEFAULT = ["mission_veille500", "mission_synthetic_mix", "mission_frames", "m
 def d1(names: list) -> int:
     import numpy as np
     import testbench as tb
-    from core import cost_profile as cp, frames, mission as md, optimizer as mo
+    from core.estimate import cost_profile as cp
+    from core.rf import frames
+    from core.infra import mission as md
+    from core.plan import optimizer as mo
     done = load("D1")
     steps = Steps("D1", total=len(names))
     for name in names:
@@ -76,8 +79,10 @@ def _track_cost_terms(t: dict, origin: dict, f_ku: float, pw: float, eps_min: fl
     of the fast cost. Same code path as the exact otherwise (kept in step with core/trackfile.track_cost)."""
     import math
     import numpy as np
-    from core import environment as env, optimizer as mo, threat as th, tracking as trk, trackfile as tf
-    from core import trackmodel as tm
+    from core.rf import environment as env
+    from core.plan import optimizer as mo
+    from core.track import threat as th, tracking as trk, trackfile as tf
+    from core.track import trackmodel as tm
     dr = tf.direction(t["r_km"])
     if dr["face"] < 0 or dr["theta_deg"] > trk.BAND.scan_limit_deg(f_ku):
         return {"reachable": False, "cost": None}
@@ -146,7 +151,9 @@ def d45(workers: int) -> int:
 
 def _d45_case(c: dict) -> dict:
     import math
-    from core import frames, mission as md, radar_model as rm, tracking as trk
+    from core.rf import frames, radar_model as rm
+    from core.infra import mission as md
+    from core.track import tracking as trk
     m = md.load_mission(os.path.join(APP, "tests", "missions", c["mission"]))
     r, _ = frames.resolve(m)
     g = {**md.GLOBAL_DEFAULTS, **r["global"]}
@@ -175,7 +182,10 @@ def d6() -> int:
     rounded UP by TRACK_STATE_RANGE_STEP) and with the state at the track's own range (step ~1): does the state's
     rounding make the fast cost miss the short-range rise? Also the update mode (single look / cluster)."""
     import math
-    from core import cost_estimate as ce, frames, mission as md, radar_model as rm, tracking as trk, trackfile as tf
+    from core.estimate import cost_estimate as ce
+    from core.rf import frames, radar_model as rm
+    from core.infra import mission as md
+    from core.track import tracking as trk, trackfile as tf
     m = md.load_mission(os.path.join(APP, "tests", "missions", "mission_example.json"))
     r, _ = frames.resolve(m)
     g = {**md.GLOBAL_DEFAULTS, **r["global"]}

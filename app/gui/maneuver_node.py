@@ -28,8 +28,8 @@ from typing import Callable, List, Optional, Tuple
 import numpy as np
 from PyQt5.QtCore import QTimer
 
-from core import geometry as cgeo
-from core.params import P
+from core.rf import geometry as cgeo
+from core.infra.params import P
 from sim import geometry as sgeo
 from sim import propagate as prop
 from sim import scenario as scn

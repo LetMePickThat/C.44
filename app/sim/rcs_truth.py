@@ -28,7 +28,7 @@ from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 
-from core.params import P
+from core.infra.params import P
 
 RCS_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "rcs")
 NONE = "none"                                       # an object's rcs_file: the class's approximate model
