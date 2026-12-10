@@ -44,8 +44,9 @@ class DriftMeter:
     def attitude_deg(self, t_s: float) -> float:
         """The rotation angle between the ship's attitude at t_s and at t_nav (deg)."""
         m = np.asarray(self.truth.attitude("ship", float(t_s)), float)
-        c = (float(np.trace(self.m_nav.T @ m)) - 1.0) / 2.0
-        return math.degrees(math.acos(min(1.0, max(-1.0, c))))
+        r = self.m_nav.T @ m                         # (atan2 of the rotation's sine and cosine: exact near 0)
+        sin = 0.5 * float(np.linalg.norm([r[2, 1] - r[1, 2], r[0, 2] - r[2, 0], r[1, 0] - r[0, 1]]))
+        return math.degrees(math.atan2(sin, (float(np.trace(r)) - 1.0) / 2.0))
 
     def _t_sys(self, sky: dict, face: int, band: str, f_ghz: float, dirs: np.ndarray) -> np.ndarray:
         sll = self.rx_sll_db
