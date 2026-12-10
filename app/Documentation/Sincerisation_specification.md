@@ -82,5 +82,7 @@ classes), the absolute correctness of the exact calculation, the played speed of
 | Step | State |
 |---|---|
 | SINC-a | done 10 Dec 2026 (this file, `[tool.sinc]`, journal 29) |
-| SINC-c | in progress 10 Dec 2026: S2 (s2_fast_estimate.py), S3 (s3_track_cost.py, 324 tracks), S4 (s4_slice.py) running; report tools/sinc/report.py -> Sincerisation_report.md |
-| SINC-b | waiting for the KKV test exact calculation at t_nav (exact_workfile.py, redone: the mission changed with V6.54.0) |
+| SINC-b | done 10 Dec 2026: S1 (s1_engine.py: class loads over 600 s, tracks of Truth-geometry track files at 330, 430, 520 s with the plan of t_nav, A2) and S6 (C1 test of R1 h); KKV test exact at t_nav redone headless (14.5 min) |
+| SINC-c | done 10 Dec 2026: S2 (9 test missions + MOONTEST_VELOCITY, exact redone 14.9 min), S3 (324 test tracks), S4 (2 missions) |
+| SINC-c2 | done 10 Dec 2026: S5 (false alarms per face, Pd of the true echoes; cumulative Pd and confirmation probability wait for R3) |
+| SINC-d | waiting for the user: the seven findings D1-D7 of Sincerisation_report.md (synthesis) |

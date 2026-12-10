@@ -247,10 +247,10 @@ title = "Sincerisation pass: every model against the exact calculation (user, 9 
 spec = "Sincerisation_specification.md"
 tasks = [
   { id = "SINC-a", title = "Framing with the user: models, quantities, witness cases, tolerances", state = "done", version = "V6.54.0", date = "2026-12-10", note = "Sincerisation_specification.md, [tool.sinc], journal 29", owner = "both" },
-  { id = "SINC-b", title = "Real-time engine vs plan: tracking (not compared yet), with tracks outside the search volumes", state = "todo", owner = "claude" },
-  { id = "SINC-c", title = "Fast estimate vs exact: search, confirmation, tracks (sky noise, clutter, jammers, tracks outside the volumes)", state = "doing", owner = "claude" },
-  { id = "SINC-c2", title = "Engine statistics vs the Monte-Carlo: cumulative Pd, false alarms per face, confirmation", state = "todo", owner = "claude" },
-  { id = "SINC-d", title = "Corrections where a gap is out of tolerance (e.g. sky noise in the fast track cost, recalibration on the slice DI-3e)", state = "todo", owner = "both" },
+  { id = "SINC-b", title = "Real-time engine vs plan: tracking (not compared yet), with tracks outside the search volumes", state = "done", version = "V6.54.0", date = "2026-12-10", note = "S1 engine x1.000, tracks of a file +0.03 % (330/430/520 s); S6", owner = "claude" },
+  { id = "SINC-c", title = "Fast estimate vs exact: search, confirmation, tracks (sky noise, clutter, jammers, tracks outside the volumes)", state = "done", version = "V6.54.0", date = "2026-12-10", note = "S2 10 cases, S3 324 tracks, S4 2 missions; findings D1-D6", owner = "claude" },
+  { id = "SINC-c2", title = "Engine statistics vs the Monte-Carlo: cumulative Pd, false alarms per face, confirmation", state = "done", version = "V6.54.0", date = "2026-12-10", note = "S5 false alarms and Pd OK; D7 relieved volume in the exact budget", owner = "claude" },
+  { id = "SINC-d", title = "Corrections where a gap is out of tolerance (e.g. sky noise in the fast track cost, recalibration on the slice DI-3e)", state = "user", version = "V6.54.0", date = "2026-12-10", note = "seven findings D1-D7 to decide (Sincerisation_report.md synthesis)", owner = "both" },
 ]
 
 [[phase]]

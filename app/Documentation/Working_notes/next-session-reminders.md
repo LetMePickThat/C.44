@@ -9,6 +9,10 @@ metadata:
 
 At the start of the next session, remind the user (in French) of:
 
+**10 Dec 2026 night (MAIN PC), SINC b / c / c2 DONE in autonomy**: Sincerisation_report.md (synthesis D1-D7),
+results in tools/sinc/results/. NEXT: SINC-d with the user: decide D1-D7 one by one (fix / recalibrate / accept D);
+D7 (exact plan counts a relieved volume's false alarms again) is a model change (N3 with the user's OK). Then R5-min.
+
 **10 Dec 2026 (MAIN PC), SINC IN AUTONOMY up to SINC-d (user)**: framing done (Sincerisation_specification.md,
 [tool.sinc], journal 29). Tools in tools/sinc/ (common.py, exact_workfile.py, s2_fast_estimate.py), results in
 tools/sinc/results/ (each committed + pushed). RESUME: read Sincerisation_specification.md section 6 (progress) and

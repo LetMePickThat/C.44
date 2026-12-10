@@ -1,0 +1,7 @@
+[step 1/4 |    0.0 min] prepare KKV test (plan cache, Truth journal)
+[step 2/4 |    0.0 min] C: exact slice at t = 430 s with 6 tracks from the Truth geometry
+[step 3/4 |   15.5 min] C: scheduler on the slice's result over T
+[step 4/4 |   15.6 min] C: exact slice at t = 520 s with 6 tracks from the Truth geometry
+[step 5/4 |   20.2 min] C: scheduler on the slice's result over T
+[step 6/4 |   20.3 min] done
+exit 0

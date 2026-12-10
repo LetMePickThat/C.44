@@ -1,0 +1,19 @@
+[exact] sectors 1/2 S01 | elapsed 1.3 min
+[exact] sectors 2/2 S02 | elapsed 1.7 min
+[exact] Assembly: the volumes' plans put together on the faces, couplings between the volumes and the mission's choice | elapsed 1.7 min
+[exact] Global optimisation, pass 2 of at most 3: re-planning S01, S02 (couplings between the volumes) | elapsed 2.8 min
+[exact] Global optimisation, pass 3 of at most 3: re-planning S01, S02 (couplings between the volumes) | elapsed 5.1 min
+[exact] Allocation: checking that the resources hold every volume | elapsed 6.6 min
+[exact] Reallocation: the spare shortens the search revisits (PRIO_SEARCH) | elapsed 6.6 min
+[exact] Relief: does a volume already meet another's need, with what it is served | elapsed 8.4 min
+[exact] Relief: S02 without its 100 % served by S01: planned again | elapsed 8.4 min
+[exact] Assembly: the volumes' plans put together on the faces, couplings between the volumes and the mission's choice | elapsed 8.4 min
+[exact] Global optimisation, pass 2 of at most 3: re-planning S01 (couplings between the volumes) | elapsed 9.9 min
+[exact] Global optimisation, pass 3 of at most 3: re-planning S01 (couplings between the volumes) | elapsed 11.4 min
+[exact] Allocation: checking that the resources hold every volume | elapsed 13.4 min
+[exact] Reallocation: the spare shortens the search revisits (PRIO_SEARCH) | elapsed 13.4 min
+[exact] Peak of targets: every target of new_targets_per_rr and n_targets present, same plan | elapsed 14.1 min
+[exact] Redundancy: which volumes already meet the need of others (with the plans kept) | elapsed 14.5 min
+[exact] Verdict: the constraints table | elapsed 14.5 min
+[exact] done in 14.5 min, verdict OK, kept 3
+exit 0

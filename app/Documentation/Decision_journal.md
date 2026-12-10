@@ -3151,3 +3151,9 @@ environment). A search volume says where tracks FORM, not where they live. Decis
    MOONTEST_VELOCITY), tolerances [tool.sinc] (face 10 %, volume 15 %, track 20 %, track sum 10 %, probabilities
    0.03, false alarms 3 sigma / 10 %, slice identity 1e-9), all D; work in autonomy up to SINC-d with frequent
    pushed saves. New task SINC-c2 (engine statistics vs Monte-Carlo).
+30. **SINC measured** (10 December 2026, autonomy, tools/sinc, Sincerisation_report.md): within tolerance the engine
+   (x1.000, tracks of a file +0.03 %), the exact slice, the engine's draws, the look tables, the fast estimate on
+   mission_example and MOONTEST_VELOCITY. Out of tolerance, seven findings for SINC-d: D1 raw fast estimate -10..-29 %
+   on several missions (recalibrated within 8 %), D2 sky noise in the fast estimate, D3 saturated mission spread
+   evenly by the estimate, D4 jammer and clutter ignored by the fast track cost, D5 sky noise ignored by it, D6 short
+   range exact track cost not monotonic, D7 the exact plan counts a relieved volume's false alarms again.

@@ -1,6 +1,26 @@
 # Sincerisation report (SINC)
 
-Generated 2026-12-10 01:09 by tools/sinc/report.py from tools/sinc/results/. Test values only: the gaps measure each model against the exact calculation (the arbiter), never the radar's performance. Tolerances: radar_system.toml [tool.sinc] (D, MVP values; Sincerisation_specification.md).
+Generated 2026-12-10 01:11 by tools/sinc/report.py from tools/sinc/results/. Test values only: the gaps measure each model against the exact calculation (the arbiter), never the radar's performance. Tolerances: radar_system.toml [tool.sinc] (D, MVP values; Sincerisation_specification.md).
+
+## Synthesis for SINC-d (10 December 2026)
+
+**Within tolerance**: S1 the engine against the plan (search and calibration x1.000, confirmation 0.97-1.03, the tracks
+of a track file +0.03 % at 330, 430 and 520 s of KKV test); S4 the exact slice (an empty file gives the plan back
+exactly, peak reserve 8 -> 7); S5 the engine's draws (false alarms within 1.6 sigma of their mean on every face, Pd of
+the true echoes 0.1417 against 0.1430); S6 the look tables (C1); S2 on mission_example and MOONTEST_VELOCITY (raw
+-11.2 .. +1.6 %, recalibrated within 7 %).
+
+**Out of tolerance, grouped** (the user decides each in SINC-d):
+
+| # | Model | Finding | Where |
+|---|---|---|---|
+| D1 | fast estimate (raw) | under-estimates S time and energy by 10-29 % on most missions with several volumes; recalibration on an exact run brings them within 8 % | veille500 (-22..-29 % uniform), synthetic_mix, frames, environment, redundancy_demo |
+| D2 | fast estimate | sky noise: S time -64 .. +16 % per face, recalibration does not hold (-86 .. +51 %) | sky_demo |
+| D3 | fast estimate | a saturated mission: the estimate fills every face to the load ceiling (1.6 MW each), the exact spends what each face needs (0.73-1.67 MW) | target_library (NOK) |
+| D4 | fast track cost | the self-protection jammer and the clutter are ignored: -31 .. -100 % per face, 12 tracks unreachable for the exact and reachable for the fast cost | environment |
+| D5 | fast track cost | sky noise ignored (cold sky by design, DI-3e): -32 .. -44 % for tracks in the Sun / Earth / Moon volumes | sky_demo |
+| D6 | track cost (exact) | short range: the exact cost is not monotonic (200 km x8.5 the cost at 300 km, mission_example S02 L6), the fast cost misses it (x0.12); at 100 km -38 % | mission_example S02 |
+| D7 | exact plan (arbiter) | the tracking budget counts the false alarms of a RELIEVED volume again (S02 of KKV test: 2.46 per revisit on top of S01's 2.41): the confirmation load of the false alarms twice; the engine draws S01's only | KKV test |
 
 ## Gaps out of tolerance (for SINC-d)
 
@@ -89,6 +109,17 @@ Tracks of a track file (Truth geometry at t = 430 s, 6 tracks; slice verdict OK)
 | F1 | track OBJ-1/KKV#2 L6 | 1.13e-05 | 1.13e-05 | +0.0 % | info |
 | F1 | track OBJ-1/KKV#3 L6 | 1.13e-05 | 1.13e-05 | +0.0 % | info |
 | F1 | track OBJ-1/KKV#4 L6 | 1.15e-05 | 1.15e-05 | +0.0 % | info |
+
+Tracks of a track file (Truth geometry at t = 520 s, 6 tracks; slice verdict OK): admitted 6, track classes in the scheduler 6.
+
+| Face | Track class | rho | engine | gap | state |
+|---|---|---|---|---|---|
+| F1 | track OBJ-1 L4 | 5.17e-08 | 5.15e-08 | -0.4 % | info |
+| F1 | track OBJ-1/KKV#0 L7 | 1.93e-08 | 1.93e-08 | -0.1 % | info |
+| F1 | track OBJ-1/KKV#1 L7 | 1.97e-08 | 1.97e-08 | -0.1 % | info |
+| F1 | track OBJ-1/KKV#2 L7 | 2.02e-08 | 2.02e-08 | -0.1 % | info |
+| F1 | track OBJ-1/KKV#3 L7 | 1.95e-08 | 1.95e-08 | -0.1 % | info |
+| F1 | track OBJ-1/KKV#4 L7 | 2.07e-08 | 2.07e-08 | +0.1 % | info |
 
 ## S2 fast estimate vs exact (test missions, per face)
 

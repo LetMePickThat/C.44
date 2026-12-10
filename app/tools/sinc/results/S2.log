@@ -1,0 +1,19 @@
+mission_example.json: already measured (results/S2.json)
+[step 1/18 |    0.9 min] mission_example_csv: live estimate B_raw
+[step 2/18 |    1.3 min] mission_example_csv: live estimate C_recalibrated
+[step 3/18 |    2.4 min] mission_veille500: live estimate B_raw
+[step 4/18 |    3.2 min] mission_veille500: live estimate C_recalibrated
+[step 5/18 |    8.3 min] mission_redundancy_demo: live estimate B_raw
+[step 6/18 |    9.9 min] mission_redundancy_demo: live estimate C_recalibrated
+[step 7/18 |   12.8 min] mission_synthetic_mix: live estimate B_raw
+[step 8/18 |   14.2 min] mission_synthetic_mix: live estimate C_recalibrated
+[step 9/18 |   16.6 min] mission_sky_demo: live estimate B_raw
+[step 10/18 |   17.8 min] mission_sky_demo: live estimate C_recalibrated
+[step 11/18 |   23.0 min] mission_target_library: live estimate B_raw
+[step 12/18 |   27.1 min] mission_target_library: live estimate C_recalibrated
+[step 13/18 |   28.4 min] mission_environment: live estimate B_raw
+[step 14/18 |   28.9 min] mission_environment: live estimate C_recalibrated
+[step 15/18 |   31.5 min] mission_frames: live estimate B_raw
+[step 16/18 |   33.1 min] mission_frames: live estimate C_recalibrated
+[step 17/18 |   33.1 min] done
+exit 0

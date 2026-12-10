@@ -1,0 +1,4 @@
+[step 1/2 |    2.0 min] MOONTEST_VELOCITY: live estimate B_raw
+[step 2/2 |    4.2 min] MOONTEST_VELOCITY: live estimate C_recalibrated
+[step 3/2 |    4.2 min] done
+exit 0

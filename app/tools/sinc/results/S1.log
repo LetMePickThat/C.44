@@ -1,0 +1,6 @@
+[step 1/4 |    0.0 min] prepare KKV test (plan cache, Truth journal)
+[step 2/4 |    0.0 min] A + S5: fast engine headless over T
+[step 3/4 |    0.6 min] C: exact slice at t = 330 s with 6 tracks from the Truth geometry
+[step 4/4 |   12.0 min] C: scheduler on the slice's result over T
+[step 5/4 |   12.0 min] done
+exit 0

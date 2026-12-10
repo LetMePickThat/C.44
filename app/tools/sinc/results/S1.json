@@ -495,6 +495,173 @@
   ],
   "verdict_state": "OK"
  },
+ "C_520": {
+  "admission": [
+   {
+    "admitted": true,
+    "id": "OBJ-1/KKV#0",
+    "reason": "unused resources"
+   },
+   {
+    "admitted": true,
+    "id": "OBJ-1/KKV#3",
+    "reason": "unused resources"
+   },
+   {
+    "admitted": true,
+    "id": "OBJ-1/KKV#1",
+    "reason": "unused resources"
+   },
+   {
+    "admitted": true,
+    "id": "OBJ-1/KKV#2",
+    "reason": "unused resources"
+   },
+   {
+    "admitted": true,
+    "id": "OBJ-1/KKV#4",
+    "reason": "unused resources"
+   },
+   {
+    "admitted": true,
+    "id": "OBJ-1",
+    "reason": "unused resources"
+   }
+  ],
+  "n_tracks": 6,
+  "rows": [
+   {
+    "band": "Ku",
+    "class": "track OBJ-1 L4",
+    "engine": 5.1546307372200285e-08,
+    "face": 1,
+    "gap_pct": -0.3739748511849106,
+    "kind": "update",
+    "rho": 5.1739801216804196e-08,
+    "state": "info"
+   },
+   {
+    "band": "Ku",
+    "class": "track OBJ-1/KKV#0 L7",
+    "engine": 1.9321411876951074e-08,
+    "face": 1,
+    "gap_pct": -0.06019737712140705,
+    "kind": "update",
+    "rho": 1.933304986588791e-08,
+    "state": "info"
+   },
+   {
+    "band": "Ku",
+    "class": "track OBJ-1/KKV#1 L7",
+    "engine": 1.9667310233362457e-08,
+    "face": 1,
+    "gap_pct": -0.060197377121040674,
+    "kind": "update",
+    "rho": 1.9679156569456813e-08,
+    "state": "info"
+   },
+   {
+    "band": "Ku",
+    "class": "track OBJ-1/KKV#2 L7",
+    "engine": 2.0183380719962214e-08,
+    "face": 1,
+    "gap_pct": -0.060197377120740914,
+    "kind": "update",
+    "rho": 2.0195537904075894e-08,
+    "state": "info"
+   },
+   {
+    "band": "Ku",
+    "class": "track OBJ-1/KKV#3 L7",
+    "engine": 1.949910032986574e-08,
+    "face": 1,
+    "gap_pct": -0.06019737712162909,
+    "kind": "update",
+    "rho": 1.9510845347018902e-08,
+    "state": "info"
+   },
+   {
+    "band": "Ku",
+    "class": "track OBJ-1/KKV#4 L7",
+    "engine": 2.0708599109464422e-08,
+    "face": 1,
+    "gap_pct": 0.06535513873648924,
+    "kind": "update",
+    "rho": 2.069507381526084e-08,
+    "state": "info"
+   }
+  ],
+  "t_s": 520.0,
+  "tracks": [
+   {
+    "cut_reason": null,
+    "face": 0,
+    "id": "OBJ-1",
+    "kept": true,
+    "level": 4,
+    "level_served": 4,
+    "period_s": 3.8815334473564285,
+    "reachable": true,
+    "tk": 5.1739801216804196e-08
+   },
+   {
+    "cut_reason": null,
+    "face": 0,
+    "id": "OBJ-1/KKV#0",
+    "kept": true,
+    "level": 7,
+    "level_served": 8,
+    "period_s": 0.753315095147334,
+    "reachable": true,
+    "tk": 1.933304986588791e-08
+   },
+   {
+    "cut_reason": null,
+    "face": 0,
+    "id": "OBJ-1/KKV#1",
+    "kept": true,
+    "level": 7,
+    "level_served": 8,
+    "period_s": 0.753315095147334,
+    "reachable": true,
+    "tk": 1.9679156569456813e-08
+   },
+   {
+    "cut_reason": null,
+    "face": 0,
+    "id": "OBJ-1/KKV#2",
+    "kept": true,
+    "level": 7,
+    "level_served": 8,
+    "period_s": 0.753315095147334,
+    "reachable": true,
+    "tk": 2.0195537904075894e-08
+   },
+   {
+    "cut_reason": null,
+    "face": 0,
+    "id": "OBJ-1/KKV#3",
+    "kept": true,
+    "level": 7,
+    "level_served": 8,
+    "period_s": 0.753315095147334,
+    "reachable": true,
+    "tk": 1.9510845347018902e-08
+   },
+   {
+    "cut_reason": null,
+    "face": 0,
+    "id": "OBJ-1/KKV#4",
+    "kept": true,
+    "level": 7,
+    "level_served": 8,
+    "period_s": 0.753315095147334,
+    "reachable": true,
+    "tk": 2.069507381526084e-08
+   }
+  ],
+  "verdict_state": "OK"
+ },
  "T_s": 600.0,
  "_outs": [],
  "_report_lines": [
@@ -539,6 +706,17 @@
   "| F1 | track OBJ-1/KKV#1 L6 | 1.13e-05 | 1.13e-05 | +0.0 % | info |",
   "| F1 | track OBJ-1/KKV#2 L6 | 1.13e-05 | 1.13e-05 | +0.0 % | info |",
   "| F1 | track OBJ-1/KKV#3 L6 | 1.13e-05 | 1.13e-05 | +0.0 % | info |",
-  "| F1 | track OBJ-1/KKV#4 L6 | 1.15e-05 | 1.15e-05 | +0.0 % | info |"
+  "| F1 | track OBJ-1/KKV#4 L6 | 1.15e-05 | 1.15e-05 | +0.0 % | info |",
+  "",
+  "Tracks of a track file (Truth geometry at t = 520 s, 6 tracks; slice verdict OK): admitted 6, track classes in the scheduler 6.",
+  "",
+  "| Face | Track class | rho | engine | gap | state |",
+  "|---|---|---|---|---|---|",
+  "| F1 | track OBJ-1 L4 | 5.17e-08 | 5.15e-08 | -0.4 % | info |",
+  "| F1 | track OBJ-1/KKV#0 L7 | 1.93e-08 | 1.93e-08 | -0.1 % | info |",
+  "| F1 | track OBJ-1/KKV#1 L7 | 1.97e-08 | 1.97e-08 | -0.1 % | info |",
+  "| F1 | track OBJ-1/KKV#2 L7 | 2.02e-08 | 2.02e-08 | -0.1 % | info |",
+  "| F1 | track OBJ-1/KKV#3 L7 | 1.95e-08 | 1.95e-08 | -0.1 % | info |",
+  "| F1 | track OBJ-1/KKV#4 L7 | 2.07e-08 | 2.07e-08 | +0.1 % | info |"
  ]
 }

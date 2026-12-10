@@ -1,0 +1,21 @@
+F1 S  calibration S                plan rho 0.00003  engine 0.00003  ratio 1.000  count 2 / 2 expected
+F1 S  search S01                   plan rho 0.00509  engine 0.00509  ratio 1.000  scan frame/period 0.00515
+F1 S  confirmation S01             plan rho 0.00009  engine 0.00009  ratio 0.972
+F1 Ku calibration Ku               plan rho 0.00017  engine 0.00017  ratio 1.000  count 2 / 2 expected
+F2 S  calibration S                plan rho 0.00003  engine 0.00003  ratio 1.000  count 2 / 2 expected
+F2 S  search S01                   plan rho 0.00509  engine 0.00509  ratio 1.000  scan frame/period 0.00515
+F2 S  confirmation S01             plan rho 0.00009  engine 0.00009  ratio 0.998
+F2 Ku calibration Ku               plan rho 0.00017  engine 0.00017  ratio 1.000  count 2 / 2 expected
+F3 S  calibration S                plan rho 0.00003  engine 0.00003  ratio 1.000  count 2 / 2 expected
+F3 S  search S01                   plan rho 0.00509  engine 0.00509  ratio 1.000  scan frame/period 0.00515
+F3 S  confirmation S01             plan rho 0.00009  engine 0.00010  ratio 1.033
+F3 Ku calibration Ku               plan rho 0.00017  engine 0.00017  ratio 1.000  count 2 / 2 expected
+F4 S  calibration S                plan rho 0.00003  engine 0.00003  ratio 1.000  count 2 / 2 expected
+F4 S  search S01                   plan rho 0.00509  engine 0.00509  ratio 1.000  scan frame/period 0.00515
+F4 S  confirmation S01             plan rho 0.00009  engine 0.00009  ratio 0.996
+F4 Ku calibration Ku               plan rho 0.00017  engine 0.00017  ratio 1.000  count 2 / 2 expected
+S01 face 0 positions 770.3 time_fraction 0.005088101929693832 scan pointings 770 plan_positions 770.3
+S01 face 1 positions 770.3 time_fraction 0.005088101929693832 scan pointings 770 plan_positions 770.3
+S01 face 2 positions 770.3 time_fraction 0.005088101929693832 scan pointings 770 plan_positions 770.3
+S01 face 3 positions 770.3 time_fraction 0.005088101929693832 scan pointings 770 plan_positions 770.3
+exit 0

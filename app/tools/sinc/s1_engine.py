@@ -150,8 +150,8 @@ def truth_track_file(setup, t_s: float) -> dict:
     return {"format": tf.FORMAT, "t_s": float(g.t_s[i]), "tracks": tracks}
 
 
-def part_c(setup, T: float, steps: Steps):
-    t_nav = float(setup.inputs.meta["t_nav_s"])
+def part_c(setup, T: float, steps: Steps, t_s=None):
+    t_nav = float(setup.inputs.meta["t_nav_s"]) if t_s is None else float(t_s)
     doc = truth_track_file(setup, t_nav)
     steps(f"C: exact slice at t = {doc['t_s']:g} s with {len(doc['tracks'])} tracks from the Truth geometry")
     plan_res = setup.inputs.plan["result"]
@@ -177,8 +177,9 @@ def lines_s1(d: dict) -> list:
     for r in d["A"]:
         out.append(f"| F{r['face']} | {r['band']} | {r['class']} | {r['rho']:.5f} | {r['engine']:.5f} | "
                    + ("n/a" if r["gap_pct"] is None else f"{r['gap_pct']:+.1f} %") + f" | {r['state']} |")
-    c = d.get("C")
-    if c:
+    for key in [k for k in d if k == "C" or k.startswith("C_")]:
+      c = d[key]
+      if c:
         out += ["", f"Tracks of a track file (Truth geometry at t = {c['t_s']:g} s, {c['n_tracks']} tracks; slice verdict "
                 f"{c['verdict_state']}): admitted {sum(a['admitted'] for a in c['admission'])}, track classes in the "
                 f"scheduler {len(c['rows'])}.", "", "| Face | Track class | rho | engine | gap | state |",
@@ -232,9 +233,20 @@ def main(argv: list) -> int:
             for r in d1["C"]["rows"] if r["state"] == "OUT"]
         d1["_report_lines"] = lines_s1(d1)
         save("S1", d1)
+    for t_x in EXTRA_T:                      # the other instants of the engagement, with the plan of t_nav held
+        key = f"C_{t_x:g}"                   # (A2: as the MVP plays it)
+        if key not in d1:
+            d1[key] = part_c(setup, T, steps, t_s=t_x)
+            d1["_outs"] = list(d1.get("_outs", [])) + [
+                ("S1", f"t {t_x:g} s F{r['face']} {r['class']}", f"{r['gap_pct']:+.1f} %", "track of the file: engine vs rho")
+                for r in d1[key]["rows"] if r["state"] == "OUT"]
+            d1["_report_lines"] = lines_s1(d1)
+            save("S1", d1)
     steps("done")
     return 0
 
+
+EXTRA_T = (430.0, 520.0)     # KKV test: the KKVs in flight from 234 s to 530 s, t_nav 330 s (mid, end)
 
 if __name__ == "__main__":
     sys.exit(main(sys.argv))
