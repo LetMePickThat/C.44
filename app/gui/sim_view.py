@@ -1349,14 +1349,12 @@ class SimView(QWidget):
         # D: the faces' responsibility zones (ship view), one switch for the four (user, 29 October 2026)
         self.cb_zones = uc.Toggle("responsibility zones")
         self.cb_zones.toggled.connect(lambda _on: (self._show_faces(), self._render()))
-        # RMPv2 R5-min (M1, user 9 December 2026): the radar layer, the work file's radar played beside Truth
+        # RMPv2 R5-min (M1): the radar layer, the work file's radar played beside Truth; started by the Radar
+        # Mission Player only (gui/player_window.py; user 10 December 2026: the editor prepares, it does not play)
         self.radar = rl.RadarLayer(self)
         self.radar.status.connect(self._radar_status)
         self.radar.ready.connect(self._radar_ready)
         self.radar.failed.connect(self._radar_failed)
-        self.cb_radar = uc.Toggle("radar", tip="Ship view: the radar of the saved work file played with the clock "
-                                  "(its exact calculation kept at t_nav, its plan fixed; x100 at most)")
-        self.cb_radar.toggled.connect(self._on_radar_toggled)
         # the axes the ship carries (user, 29 October 2026): its X, Y, Z axes and the faces' (arrays') normals of
         # the model, the 1:1 ship axes, the attitude triad of the global view
         self.cb_los = uc.Toggle("array lines", tip="Ship view: a line from the ship to each object, in the "
@@ -1410,9 +1408,8 @@ class SimView(QWidget):
                         _row(self.cb_trails, self.sp_trail), _row(self.cb_axes),
                         _row(self.cb_orbit, self.sp_orbit), _row(self.cb_events), _row(self.cb_volumes))
         proj_pair = _pair(self.cb_proj, self.lb_proj_partial, self.tg_proj_full)
-        ship_rows = (_row(self.cb_vectors), _row(self.cb_zones), _row(self.cb_bodies), _row(self.cb_los))
-        radar_rows = () if read_only else (_row(self.cb_radar),)
-        self._ship_only = ship_rows + proj_pair + radar_rows
+        self._ship_only = (_row(self.cb_vectors), _row(self.cb_zones), _row(self.cb_bodies),
+                           _row(self.cb_los)) + proj_pair
         # UI size (user, 29 October 2026): the icons and texts of the 3D view, - / + (shared: gui/view3d.py)
         self.ui_scale = UI_SCALE_START
         self.ui_size = v3.UiSize(self)
@@ -1471,7 +1468,7 @@ class SimView(QWidget):
         vcol.addLayout(head)
         vcol.addWidget(self.ui_size.widget())
         vcol.addLayout(v3.options_grid(((_title("General display options"), self._common),
-                                        (self._ship_titles[0], ship_rows + (proj_pair,) + radar_rows))))
+                                        (self._ship_titles[0], self._ship_only[:-3] + (proj_pair,)))))
 
         # ---- L1 playback
         play = QHBoxLayout()
@@ -1739,6 +1736,7 @@ class SimView(QWidget):
         goes (a frame drawn without its render window)."""
         self._playing = False
         self.timer.stop()
+        self.radar.deactivate()
         self.load_timer.stop()
         self.debounce.stop()
         self.preview_timer.stop()
@@ -2006,22 +2004,20 @@ class SimView(QWidget):
             self.bt_play.setIcon(uc.std_icon(self.bt_play, "SP_MediaPause"))
 
     # ------------------------------------------------------------------ RMPv2 R5-min: the radar layer
-    def _on_radar_toggled(self, on: bool) -> None:
-        """M1, M14: on, the saved work file's radar prepared in the background (its plan rebuilt when its cache is
-        missing or stale), then played with the clock; off, stopped and the editor's speeds back."""
+    def start_radar(self, path: str) -> None:
+        """M1, M14 (the Radar Mission Player): the work file's radar prepared in the background (its plan rebuilt when
+        its cache is missing or stale), then played with the clock."""
         if self._playing:
             self.toggle_play()
-        if not on:
-            self.radar.deactivate()
-            self._set_speeds(SPEEDS)
-            self.lb_pace.setVisible(False)
-            return
-        path = self.get_path()
-        if not path:
-            self.status.setText("radar: save the work file first (the radar plays the saved file)")
-            self.cb_radar.setChecked(False)
-            return
         self.radar.activate(path, t0_s=self.t, speed=1.0)
+
+    def stop_radar(self) -> None:
+        """The radar stopped, the view's own speeds back."""
+        if self._playing:
+            self.toggle_play()
+        self.radar.deactivate()
+        self._set_speeds(SPEEDS)
+        self.lb_pace.setVisible(False)
 
     def _radar_status(self, text: str, frac: float) -> None:
         self.status.setText(text)
@@ -2035,9 +2031,7 @@ class SimView(QWidget):
         self._show_pace()
 
     def _radar_failed(self, msg: str) -> None:
-        self.cb_radar.blockSignals(True)
-        self.cb_radar.setChecked(False)
-        self.cb_radar.blockSignals(False)
+        self.lb_pace.setVisible(False)
 
     def _set_speeds(self, speeds) -> None:
         """The speed list (the editor's, or the radar layer's capped at x100: M4, M13), the nearest speed kept."""
