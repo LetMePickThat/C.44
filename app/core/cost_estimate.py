@@ -534,17 +534,48 @@ def _with_peak(sectors: List[dict], track_doc: Optional[dict] = None) -> List[di
     return m["sectors"]
 
 
-TRACK_STATE_RANGE_STEP = 1.25   # ... and the filter's steady state shared on this range ratio, rounded UP (D)
+TRACK_STATE_RANGE_STEP = 1.02   # ... and the filter's steady state shared on this range ratio, rounded DOWN (SINC-d D6:
+#                                 a shorter range means larger angular errors and a harder level: prudent; rounded UP
+#                                 on 1.25 before, which missed the level thresholds, -89 .. +847 %)
+TRACK_TSYS_STEP_DB = 0.25       # SINC-d D5: the T_sys of the track's direction rounded UP on this step (D, prudent)
+TRACK_TSYS_DIR_DEG = 1.0        # ... computed once per direction cell of this size (memo)
 _TRACK_STATES: Dict[tuple, object] = {}
+_TRACK_TSYS: Dict[tuple, Optional[float]] = {}
 
 
-def fast_track_cost(t: dict, origin: dict, level: int, p_avail_w: float, f_ghz: float = trk.KU_REF_GHZ) -> dict:
+def _track_t_sys(vsec: dict, d: dict, sky: Optional[dict], eps_min: float, eps_max: float, f_ghz: float):
+    """(T_sys of the track's direction in K, rounded UP on TRACK_TSYS_STEP_DB; None outside the scan window), as the
+    exact cost takes it (optimizer.sector_sky of the track's virtual volume), memoised per direction cell."""
+    from . import optimizer as mo
+    q = TRACK_TSYS_DIR_DEG
+    key = (round(d["phi_deg"] / q), round(d["eps_deg"] / q), round(float(vsec["radius_deg"]), 6), mo.rx_sll_db(vsec),
+           float(eps_min), float(eps_max), f_ghz, _key(sky))
+    if key not in _TRACK_TSYS:
+        sph = mo._sphere(eps_min, eps_max)
+        m = sph.mask(vsec)
+        if not m.any():
+            _TRACK_TSYS[key] = None
+        else:
+            ku_sky, _keep = mo.sector_sky(vsec, sph, m, f_ghz, "Ku", sky)
+            t = float(ku_sky["t_sys_budget_k"]) if ku_sky is not None else float(rm.BAND_KU.t_sys_k)
+            t0 = float(rm.BAND_KU.t_sys_k)
+            n = math.ceil(10.0 * math.log10(max(t, 1e-9) / t0) / TRACK_TSYS_STEP_DB - 1e-9)
+            _TRACK_TSYS[key] = t0 * 10.0 ** (n * TRACK_TSYS_STEP_DB / 10.0)
+    return _TRACK_TSYS[key]
+
+
+def fast_track_cost(t: dict, origin: dict, level: int, p_avail_w: float, f_ghz: float = trk.KU_REF_GHZ,
+                    sky: Optional[dict] = None, eps_min: float = -90.0, eps_max: float = 90.0,
+                    mission_global: Optional[dict] = None) -> dict:
     """The fast estimate of one track of the track file (decision DI-3e: a Ku cost table per range and angle, filled
     as the tracks come): the exact update of the exact slice (tracking._track_update: the filter's steady state,
-    pointing law, velocity and acceleration banks) at the track's level (raised as the exact one when the filter
-    cannot hold it), its sizing class, under a cold sky with no clutter nor jammer (the lower bound of the search
-    table), the scan angle and range rounded UP on the table's grid (TRACK_THETA_STEP_DEG, TRACK_RANGE_STEP), the
-    steady state shared on TRACK_STATE_RANGE_STEP."""
+    pointing law, velocity and acceleration banks), its sizing class, at the cheapest level at or above its level that
+    the filter holds and a look reaches (SINC-d D6, as the exact), with the T_sys of its direction (D5) and the origin
+    volume's self-protection jammer, spectrum exclusions and deception verification (D4), no clutter (no effect
+    measured, SINC-d); the scan angle and range rounded UP on the table's grid (TRACK_THETA_STEP_DEG,
+    TRACK_RANGE_STEP), the T_sys UP on TRACK_TSYS_STEP_DB, the steady state shared on a range rounded DOWN
+    (TRACK_STATE_RANGE_STEP)."""
+    from . import environment as env
     from . import optimizer as mo
     from . import threat as th
     from . import trackfile as tf
@@ -557,43 +588,61 @@ def fast_track_cost(t: dict, origin: dict, level: int, p_avail_w: float, f_ghz: 
     cls = tf.sizing_class(t["class_probs"], f_ghz)
     th_q = math.ceil(d["theta_deg"] / TRACK_THETA_STEP_DEG - 1e-9) * TRACK_THETA_STEP_DEG
     up = lambda x, q: q ** math.ceil(math.log(max(x, 1e-3)) / math.log(q) - 1e-9)      # noqa: E731
-    r_q, r_s = up(d["range_km"], TRACK_RANGE_STEP), up(d["range_km"], TRACK_STATE_RANGE_STEP)
+    down = lambda x, q: q ** math.floor(math.log(max(x, 1e-3)) / math.log(q) + 1e-9)   # noqa: E731
+    r_q, r_s = up(d["range_km"], TRACK_RANGE_STEP), down(d["range_km"], TRACK_STATE_RANGE_STEP)
     sll = origin.get("rx_sll_db")
     v_c = float(origin.get("v_close_max_mps", 0.0) or 0.0)
-    key = (cls, round(th_q, 6), round(r_q, 6), round(r_s, 6), int(level), sll, v_c, round(p_avail_w, 3), f_ghz,
-           origin.get("range_km"), origin.get("blind_range_km"))
-    if key not in _TRACK_TABLE:
-        tgt = rm.target_for_sector({"id": cls, "target_type": cls, "v_close_max_mps": v_c})
-        lev = int(level)
-        while True:
-            lp = th.level_params(lev)
+    tgt = rm.target_for_sector({"id": cls, "target_type": cls, "v_close_max_mps": v_c})
+    best = None
+    for lev in range(int(level), th.n_levels()):
+        lp = th.level_params(lev)
+        vsec = tf.virtual_volume(t, origin, lp, f_ghz)
+        if mission_global:
+            vsec = trk._with_mission_settings(vsec, mission_global)
+        t_sys = _track_t_sys(vsec, d, sky, eps_min, eps_max, f_ghz)
+        if t_sys is None:
+            continue
+        spj = env.spj_density_w_hz(vsec, f_ghz)
+        excl = tuple(tuple(x) if isinstance(x, (list, tuple)) else x for x in (trk.exclusions_ku(vsec) or ()))
+        dec = bool(vsec.get("jammer_deceptive")) and vsec.get("jammer_type") is not None
+        key = (cls, round(th_q, 6), round(r_q, 6), round(r_s, 6), lev, sll, v_c, round(p_avail_w, 3), f_ghz,
+               origin.get("range_km"), origin.get("blind_range_km"), round(t_sys, 6), spj, excl, dec)
+        if key not in _TRACK_TABLE:
             sk = (cls, round(r_s, 6), lev, v_c, f_ghz)
             st = _TRACK_STATES.get(sk)
             if st is None:
                 st = _TRACK_STATES[sk] = tm.TrackState(tgt, lp.period_s, r_s, lp.angle_zone_deg, lp.range_acc_m,
                                                        lp.vr_acc_mps, f_ghz, 0.0, pd_update=lp.pd_update)
-            if st.feasible or lev >= th.n_levels() - 1:
-                break
-            lev += 1
-        ctx = (p_avail_w, mo.rx_sll_db(origin), None, mo.range_min_km(origin), f_ghz, None, (), None)
-        gr = {"theta": th_q, "theta_lo": th_q, "pos": np.eye(4)[d["face"]]}
-        upd = trk._track_update(gr, tgt, st, r_q, ctx) if st.feasible else None
-        if upd is None:
-            _TRACK_TABLE[key] = None
-        else:
-            e, tk, _q = trk.look_cost(upd["look"], 1.0)
-            _TRACK_TABLE[key] = {"energy_J": e * upd["mult"], "time_s": tk * upd["mult"], "level_served": lev,
-                                 "period_s": lp.period_s}
-    lk = _TRACK_TABLE[key]
-    if lk is None:
+            if not st.feasible:
+                _TRACK_TABLE[key] = "infeasible"
+            else:
+                ctx = (p_avail_w, mo.rx_sll_db(origin), t_sys, mo.range_min_km(origin), f_ghz, spj,
+                       trk.exclusions_ku(vsec), None)
+                gr = {"theta": th_q, "theta_lo": th_q, "pos": np.eye(4)[d["face"]]}
+                upd = trk._track_update(gr, tgt, st, r_q, ctx)
+                if upd is None:
+                    _TRACK_TABLE[key] = None
+                else:
+                    e, tk, _q = trk.look_cost(upd["look"], 1.0)
+                    mult = upd["mult"] * (1.0 + (tm.DECEPTION_VERIFY_RATE if dec else 0.0))
+                    _TRACK_TABLE[key] = {"energy_J": e * mult, "time_s": tk * mult, "level_served": lev,
+                                         "period_s": lp.period_s}
+        lk = _TRACK_TABLE[key]
+        if not isinstance(lk, dict):
+            continue
+        e_ = lk["energy_J"] / lk["period_s"] / p_avail_w
+        tk_ = lk["time_s"] / lk["period_s"]
+        if best is None or max(e_, tk_) < best[0] * (1.0 - 1e-12):
+            best = (max(e_, tk_), e_, tk_, lk)
+    if best is None:
         return out
-    out.update(e=lk["energy_J"] / lk["period_s"] / p_avail_w, tk=lk["time_s"] / lk["period_s"], reachable=True,
-               level_served=lk["level_served"], period_s=lk["period_s"])
-    out["cost"] = max(out["e"], out["tk"])
+    cost, e_, tk_, lk = best
+    out.update(e=e_, tk=tk_, reachable=True, level_served=lk["level_served"], period_s=lk["period_s"], cost=cost)
     return out
 
 
-def track_file_demands(doc: dict, sectors: List[dict], g: dict, p_avail_w: float) -> Tuple[list, List[dict]]:
+def track_file_demands(doc: dict, sectors: List[dict], g: dict, p_avail_w: float, sky: Optional[dict] = None,
+                       eps_min: float = -90.0, eps_max: float = 90.0) -> Tuple[list, List[dict]]:
     """The allocation demands of the tracks of a track file in the fast estimate, with the same score, level,
     cut-offs and tiers as the exact slice (tracking.track_file_loads, allocation.items): (demands, rows)."""
     from . import allocation as al
@@ -612,7 +661,7 @@ def track_file_demands(doc: dict, sectors: List[dict], g: dict, p_avail_w: float
             continue
         thr = th.score(tf.track_view(t))
         lev = th.level_of(thr.score, previous=t.get("level"))
-        c = fast_track_cost(t, origin, lev, p_avail_w)
+        c = fast_track_cost(t, origin, lev, p_avail_w, sky=sky, eps_min=eps_min, eps_max=eps_max)
         low = th.low_since(t.get("low_since_s"), t_now, thr.score)
         why = th.cut_reason(t["r_km"], thr.score, lev, c["cost"], t_now, low, bool(t.get("designated")), mission)
         if why != th.OUT_OF_DOMAIN and not c["reachable"]:
@@ -840,7 +889,7 @@ def allocation_demands(table: CostTable, sectors_ship: List[dict], grid: geo.Sph
             continue                                   # (a sector mid-edit: left out)
     if g.get("_track_file"):                          # 6.4-DI (DI-4f): the tracks of the radar's estimate, a load
         try:
-            t_dem = track_file_demands(g["_track_file"], sectors_ship, g, p_avail)[0]
+            t_dem = track_file_demands(g["_track_file"], sectors_ship, g, p_avail, sky, eps_min, eps_max)[0]
         except (KeyError, TypeError, ValueError):
             t_dem = []
         demands.extend(t_dem)
@@ -1024,7 +1073,8 @@ def _live_allocation(table: CostTable, sectors_ship: List[dict], grid: geo.Spher
     if gk.get("_track_file"):                         # 6.4-DI (DI-4f): each track's fast cost and cut-off
         try:
             out["track_file"] = track_file_demands(gk["_track_file"], _with_peak(sectors_ship, gk["_track_file"]), gk,
-                                                   rm.face_elec_avail_w(rm.FACE_ELEC_POWER_MW))[1]
+                                                   rm.face_elec_avail_w(rm.FACE_ELEC_POWER_MW), sky, eps_min,
+                                                   eps_max)[1]
         except (KeyError, TypeError, ValueError):
             out["track_file"] = []
     out["reach"] = reach                              # per volume: the range reachable at full pulse per scan angle

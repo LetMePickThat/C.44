@@ -183,8 +183,9 @@ def d6() -> int:
     pw = rm.face_elec_avail_w(float(g["face_elec_mw"]))
     p, e = math.radians(float(origin["phi0_deg"])), math.radians(float(origin["eps0_deg"]))
     u = (math.cos(e) * math.cos(p), math.cos(e) * math.sin(p), math.sin(e))
-    done = load("D6")
-    steps = Steps("D6", total=len(D6_RANGES) * 3)
+    res_name = os.environ.get("SINC_D6_NAME", "D6")
+    done = load(res_name)
+    steps = Steps(res_name, total=len(D6_RANGES) * 3)
     step0 = ce.TRACK_STATE_RANGE_STEP
     for lev in (0, 6, 9):
         for rk in D6_RANGES:
@@ -202,12 +203,13 @@ def d6() -> int:
                 ce.TRACK_STATE_RANGE_STEP = stp
                 ce._TRACK_TABLE.clear()
                 ce._TRACK_STATES.clear()
-                f = ce.fast_track_cost(t, origin, lev, pw)
+                f = ce.fast_track_cost(t, origin, lev, pw, sky=g.get("sky"), eps_min=float(g["eps_min_deg"]),
+                                       eps_max=float(g["eps_max_deg"]), mission_global=g)
                 row[tag] = f["cost"] if f["reachable"] else None
                 row[tag + "_gap_pct"] = gap_pct(row[tag], row["exact"], 0.0)
             ce.TRACK_STATE_RANGE_STEP = step0
             done[key] = row
-            save("D6", done)
+            save(res_name, done)
             print(f"  {key}: exact {row['exact']:.3g} ({row['exact_mode']}, L{row['exact_level_served']}), fast "
                   f"{row['fast_gap_pct']:+.1f} %, state at own range {row['fast_state_exact_range_gap_pct']:+.1f} %",
                   flush=True)

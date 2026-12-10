@@ -6,7 +6,7 @@ Earth clutter, self-protection jammer, jammed volume), four directions (the volu
 +180 deg of azimuth = outside, the last ones on other faces), three ranges (0.2, 0.6, 1.0 x min(range, DI radius)),
 three levels (L0, L6, L9), a closing track at 5 km/s of the volume's target class. Judged per track against
 tool.sinc.track_tol_pct and per face (sum) against track_face_tol_pct. Each case saved as soon as it is done
-(results/S3.json: resumes). Run from app/: python tools/sinc/s3_track_cost.py [workers]"""
+(results/S3.json: resumes). Run from app/: python tools/sinc/s3_track_cost.py [workers] [result name, default S3]"""
 from __future__ import annotations
 
 import math
@@ -73,7 +73,8 @@ def run_case(c: dict) -> dict:
     pw = rm.face_elec_avail_w(float(g["face_elec_mw"]))
     x = tf.track_cost(t, origin, trk.KU_REF_GHZ, pw, float(g["eps_min_deg"]), float(g["eps_max_deg"]), g.get("sky"),
                       level=c["level"], mission_global=g)
-    f = ce.fast_track_cost(t, origin, c["level"], pw)
+    f = ce.fast_track_cost(t, origin, c["level"], pw, sky=g.get("sky"), eps_min=float(g["eps_min_deg"]),
+                           eps_max=float(g["eps_max_deg"]), mission_global=g)
     xe, fe = (x["cost"] if x["reachable"] else None), (f["cost"] if f["reachable"] else None)
     gap = gap_pct(fe, xe, 0.0) if (xe is not None and fe is not None) else None
     return {**c, "face": x.get("face"), "theta_deg": x.get("theta_deg"), "exact_reachable": bool(x["reachable"]),
@@ -86,9 +87,10 @@ def run_case(c: dict) -> dict:
 
 def main(argv: list) -> int:
     workers = int(argv[1]) if len(argv) > 1 else 6
-    done = load("S3")
+    name = argv[2] if len(argv) > 2 else "S3"
+    done = load(name)
     todo = [c for c in cases() if c["key"] not in done]
-    steps = Steps("S3", total=len(todo))
+    steps = Steps(name, total=len(todo))
     print(f"S3: {len(done)} cases already measured, {len(todo)} to do, {workers} workers", flush=True)
     with ProcessPoolExecutor(workers) as ex:
         futs = {ex.submit(run_case, c): c for c in todo}
@@ -102,8 +104,8 @@ def main(argv: list) -> int:
             steps(f"{c['key']}: " + ("error" if "error" in done[c["key"]] else
                                      ("gap n/a" if g is None else f"gap {g:+.1f} %")))
             if i % 10 == 9 or i == len(todo) - 1:
-                save("S3", done)
-    save("S3", done)
+                save(name, done)
+    save(name, done)
     return 0
 
 

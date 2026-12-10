@@ -174,25 +174,46 @@ def track_cost(t: dict, origin: dict, f_ku: float, p_avg_max_w: float, eps_min: 
         out["why"] = "out of every face's Ku scan zone"
         return out
     # a level whose period and accuracies the filter cannot hold for the sizing class (its manoeuvres: the steady
-    # state not feasible) is served at the first higher level that holds them (6.4-DI, DI-4f [D])
-    lev_s = lev
-    while True:
-        lp = th.level_params(lev_s)
-        vsec = virtual_volume(t, origin, lp, f_ku)
-        if mission_global:
-            vsec = trk._with_mission_settings(vsec, mission_global)
-        tgt = mo.sector_target(vsec)
-        st = tm.TrackState(tgt, lp.period_s, dr["range_km"], lp.angle_zone_deg, lp.range_acc_m, lp.vr_acc_mps, f_ku,
-                           0.0, pd_update=lp.pd_update, nav_axis_deg=vsec.get("_nav_axis_sigma_deg"))
-        if st.feasible or lev_s >= th.n_levels() - 1:
-            break
-        lev_s += 1
-    out.update(level_served=lev_s, period_s=lp.period_s)
+    # state not feasible) is served at a higher level (6.4-DI, DI-4f [D]); SINC-d D6 (user, 10 December 2026, decision
+    # 23 revisited): at the CHEAPEST level at or above it that the filter holds and a Ku look reaches (a level just
+    # tenable is marginal and dear: 16 x the L9 cost measured at 200 km), never below the level asked
+    best, why = None, None
+    for lev_s in range(lev, th.n_levels()):
+        x = _cost_at_level(t, origin, f_ku, p_avg_max_w, eps_min, eps_max, sky, lev_s, mission_global, dr)
+        if x.get("why_level") == "infeasible":
+            continue
+        if not x["reachable"]:
+            why = why or x["why"]
+            continue
+        if best is None or x["cost"] < best["cost"] * (1.0 - 1e-12):
+            best = x
+    if best is None:
+        lp = th.level_params(th.n_levels() - 1)
+        out.update(level_served=th.n_levels() - 1, period_s=lp.period_s,
+                   why=why or "no Ku look holds the track at its level (range, jammer, clutter or accuracy)")
+        return out
+    out.update({k: v for k, v in best.items() if k not in ("why_level",)})
+    return out
+
+
+def _cost_at_level(t: dict, origin: dict, f_ku: float, p_avg_max_w: float, eps_min: float, eps_max: float,
+                   sky: Optional[dict], lev_s: int, mission_global: Optional[dict], dr: dict) -> dict:
+    """The exact cost of a track served at level lev_s (track_cost): "why_level" 'infeasible' when the filter cannot
+    hold the level for the sizing class; else reachable / cost / e / tk / q_w / mode / p_loss / driver / why."""
+    lp = th.level_params(lev_s)
+    out = {"level_served": lev_s, "period_s": lp.period_s, "reachable": False, "cost": math.inf, "why": None}
+    vsec = virtual_volume(t, origin, lp, f_ku)
+    if mission_global:
+        vsec = trk._with_mission_settings(vsec, mission_global)
+    tgt = mo.sector_target(vsec)
+    st = tm.TrackState(tgt, lp.period_s, dr["range_km"], lp.angle_zone_deg, lp.range_acc_m, lp.vr_acc_mps, f_ku,
+                       0.0, pd_update=lp.pd_update, nav_axis_deg=vsec.get("_nav_axis_sigma_deg"))
+    if not st.feasible:
+        return dict(out, why_level="infeasible")
     sph = mo._sphere(eps_min, eps_max)
     m = sph.mask(vsec)
     if not m.any():
-        out["why"] = "direction outside the scan window (eps limits)"
-        return out
+        return dict(out, why="direction outside the scan window (eps limits)")
     ku_sky, keep = mo.sector_sky(vsec, sph, m, f_ku, "Ku", sky)
     clut = trk._SectorClutter(vsec, sph, m, sky, f_ku, keep) if env.surfaces(sky) else None
     rad = vsec["radius_deg"]
@@ -203,10 +224,9 @@ def track_cost(t: dict, origin: dict, f_ku: float, p_avg_max_w: float, eps_min: 
            env.spj_density_w_hz(vsec, f_ku), trk.exclusions_ku(vsec), clutter)
     b = vsec["tracking"][0]
     gr = {"theta": th_t, "theta_lo": th_t, "pos": np.eye(4)[dr["face"]]}
-    upd = trk._track_update(gr, tgt, st, b["r_max_km"], ctx) if st.feasible else None
+    upd = trk._track_update(gr, tgt, st, b["r_max_km"], ctx)
     if upd is None:
-        out["why"] = "no Ku look holds the track at its level (range, jammer, clutter or accuracy)"
-        return out
+        return dict(out, why="no Ku look holds the track at its level (range, jammer, clutter or accuracy)")
     deceptive = bool(vsec.get("jammer_deceptive")) and vsec.get("jammer_type") is not None
     mult = upd["mult"] * (1.0 + (tm.DECEPTION_VERIFY_RATE if deceptive else 0.0))
     e, tk, q = trk.look_cost(upd["look"], 1.0)

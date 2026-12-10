@@ -265,9 +265,10 @@ def test_track_tiers_of_the_allocation():
 
 # ----------------------------------------------------------------------------- DI-4f: the fast estimate
 def test_fast_track_cost_follows_the_exact_one():
-    """The fast estimate of a track (the exact update under a cold sky, on a grid rounded up) stays at or above the
-    exact cost of the slice and close to it (cold sky, no clutter: the same look); measured 1.00-1.21 on eight cases
-    of mission_example (9 December 2026)."""
+    """The fast estimate of a track (the exact update with the T_sys of its direction and the volume's jammer, on a
+    grid rounded up, the filter state on a range rounded down) stays at or above the exact cost of the slice and close
+    to it; measured 1.00-1.21 on eight cases of mission_example (9 December 2026), +1 .. +13 % on S02 from 100 to
+    500 km at L0 / L6 / L9 after SINC-d (10 December 2026)."""
     from core import cost_estimate as ce
     m = md.load_mission(MISSION)
     origin = m["sectors"][0]
@@ -278,7 +279,7 @@ def test_fast_track_cost_follows_the_exact_one():
     assert f["reachable"] and f["face"] == x["face"] and f["level_served"] == x["level_served"]
     assert 0.99 <= f["cost"] / x["cost"] <= 1.3
     g = ce.fast_track_cost(dict(t, r_km=[v * 1.004 for v in t["r_km"]]), origin, 6, pw)
-    assert g["cost"] == pytest.approx(f["cost"])                      # the same cell of the table
+    assert g["cost"] == pytest.approx(f["cost"], rel=0.05)            # a neighbouring cell of the table
     assert not ce.fast_track_cost(_track(r_km=[0.0, 0.0, -900.0]), origin, 6, pw)["reachable"]
 
 
