@@ -172,5 +172,5 @@ Against the V6.54.0 exact snapshots (S2 before D8: the S2 after D8 comes after t
 | S3 sums per face | +/-10 % | -99.9 .. +8.5 % | +3.0 .. +5.9 % | OK |
 | D6 S02 100-500 km | monotonic | exact spikes, fast -89 .. +847 % | exact monotonic, fast +1 .. +13 % (old grid) | OK |
 | S4 exact slice | exact | empty file gives the plan back | unchanged | OK |
-| S5 engine draws / D7 budget | 1.6 sigma / -50 % | false alarms -50 % vs budget | KKV test exact redone running | to measure |
+| S5 engine draws / D7 budget | 1.6 sigma / -50 % | false alarms -50 % vs budget (S01 9.6 + S02 9.8 per revisit) | KKV test exact V6.55.0 (11.7 min, OK): S02 RELIEVED counts 0, S01 9.6 alone, the engine's draws; confirmation -6 % per face | OK (S5 draws to re-run after the refreeze) |
 | S6 look tables | exact | OK | unchanged | OK |
