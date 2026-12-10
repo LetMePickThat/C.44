@@ -541,6 +541,7 @@ TRACK_TSYS_STEP_DB = 0.25       # SINC-d D5: the T_sys of the track's direction 
 TRACK_TSYS_DIR_DEG = 1.0        # ... computed once per direction cell of this size (memo)
 _TRACK_STATES: Dict[tuple, object] = {}
 _TRACK_TSYS: Dict[tuple, Optional[float]] = {}
+_NO_TSYS = "none"                # _track_t_sys: in the window, no budget T_sys (the look takes its default)
 
 
 def _track_t_sys(vsec: dict, d: dict, sky: Optional[dict], eps_min: float, eps_max: float, f_ghz: float):
@@ -557,10 +558,13 @@ def _track_t_sys(vsec: dict, d: dict, sky: Optional[dict], eps_min: float, eps_m
             _TRACK_TSYS[key] = None
         else:
             ku_sky, _keep = mo.sector_sky(vsec, sph, m, f_ghz, "Ku", sky)
-            t = float(ku_sky["t_sys_budget_k"]) if ku_sky is not None else float(rm.BAND_KU.t_sys_k)
-            t0 = float(rm.BAND_KU.t_sys_k)
-            n = math.ceil(10.0 * math.log10(max(t, 1e-9) / t0) / TRACK_TSYS_STEP_DB - 1e-9)
-            _TRACK_TSYS[key] = t0 * 10.0 ** (n * TRACK_TSYS_STEP_DB / 10.0)
+            t = None if ku_sky is None else ku_sky.get("t_sys_budget_k")
+            if t is None:                              # (no budget T_sys, e.g. blinded: as the exact, the look's own)
+                _TRACK_TSYS[key] = _NO_TSYS
+            else:
+                t0 = float(rm.BAND_KU.t_sys_k)
+                n = math.ceil(10.0 * math.log10(max(float(t), 1e-9) / t0) / TRACK_TSYS_STEP_DB - 1e-9)
+                _TRACK_TSYS[key] = t0 * 10.0 ** (n * TRACK_TSYS_STEP_DB / 10.0)
     return _TRACK_TSYS[key]
 
 
@@ -602,11 +606,12 @@ def fast_track_cost(t: dict, origin: dict, level: int, p_avail_w: float, f_ghz: 
         t_sys = _track_t_sys(vsec, d, sky, eps_min, eps_max, f_ghz)
         if t_sys is None:
             continue
+        t_sys = None if t_sys == _NO_TSYS else t_sys
         spj = env.spj_density_w_hz(vsec, f_ghz)
         excl = tuple(tuple(x) if isinstance(x, (list, tuple)) else x for x in (trk.exclusions_ku(vsec) or ()))
         dec = bool(vsec.get("jammer_deceptive")) and vsec.get("jammer_type") is not None
         key = (cls, round(th_q, 6), round(r_q, 6), round(r_s, 6), lev, sll, v_c, round(p_avail_w, 3), f_ghz,
-               origin.get("range_km"), origin.get("blind_range_km"), round(t_sys, 6), spj, excl, dec)
+               origin.get("range_km"), origin.get("blind_range_km"), None if t_sys is None else round(t_sys, 6), spj, excl, dec)
         if key not in _TRACK_TABLE:
             sk = (cls, round(r_s, 6), lev, v_c, f_ghz)
             st = _TRACK_STATES.get(sk)
