@@ -61,6 +61,7 @@ from . import radar_model as rm
 from . import repoint
 from . import sky as skym
 from . import trackmodel as tm
+from . import rules as rplan
 from .params import P
 
 # Values from radar_system.toml ([confirmation], [tracking], [band.Ku], [tool.confirmation]).
@@ -181,7 +182,10 @@ def ku_centres(sec: dict, sky: Optional[dict] = None) -> List[float]:
         return sorted({round(float(f), 9) for f in forced if mo.signal_fits(float(f), min(KU_BW), excl, BAND)})
     valid = ku_valid_centres(excl)
     if KU_FREQ_QUIET_CENTRES > 0 and not excl and not env.jammers(sky) and sec.get("jammer_type") is None:
-        return mo.quiet_centres(valid, KU_FREQ_QUIET_CENTRES, BAND)       # A8 (25 October 2026): quiet Ku spectrum
+        qc = mo.quiet_centres(valid, KU_FREQ_QUIET_CENTRES, BAND)         # A8 (25 October 2026): quiet Ku spectrum
+        if rplan.sector_on(sec) and qc:            # rule-based planner P2: one Ku centre (the rank of the S rule)
+            return [qc[min(rplan.FREQ_CENTRE_RANK, len(qc) - 1)]]
+        return qc
     k = int(round(KU_FREQ_COARSE_GHZ / KU_FREQ_STEP_GHZ))
     out = {f for f in valid if int(round((f - BAND.usable_lo_ghz) / KU_FREQ_STEP_GHZ)) % k == 0}
     for a, b in mo.free_fragments(excl, BAND):

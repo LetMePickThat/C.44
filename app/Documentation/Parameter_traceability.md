@@ -3,10 +3,10 @@
 This document is **generated** by `tools/gen_param_trace.py` at the end of every full test pass N3; do not edit it by hand. For every parameter of the model and of the scenario simulator it gives the value, unit, status, date and source written in `radar_system.toml`, the modules and functions of the code that read it (recorded while the N3 computes the test missions and runs the test suite), the section of the reference `Documentation/design/radar_design.tex` that describes it, and the history of its changes of value and of status taken from git. The settings of the tool (`[tool.*]`) are listed in an annex with their value and unit only.
 
 - Model version: **V6.55.1**
-- Stamp of the values: `acc8918938f8be31`
+- Stamp of the values: `a9968c54fd161802`
 - Stamp of the statuses: `85840e2148cfcbf3`
-- Generated on 2026-12-10, at commit `9deb75b`
-- Entries: 589 of the model and the simulator (V: 535, D: 54, ?: 0), 360 settings of the tool
+- Generated on 2026-12-10, at commit `a42c26a`
+- Entries: 589 of the model and the simulator (V: 535, D: 54, ?: 0), 367 settings of the tool
 - Readers recorded in: case_mission_environment, case_mission_example, case_mission_example_csv, case_mission_frames, case_mission_redundancy_demo, case_mission_sky_demo, case_mission_synthetic_mix, case_mission_target_library, case_mission_veille500, case_model, cost_table, self_test, suite
 - Parameters read only when a module is loaded (a module constant): 186. For those, the reader given is the module, not the function in which the value acts.
 - Parameters with no reader recorded: 0
@@ -1631,3 +1631,10 @@ Changes of value and of status:
 | `tool.sinc.fa_tol_pct` | 10 | % |
 | `tool.sinc.slice_identity_rtol` | 1e-09 | - |
 | `tool.sinc.face_abs_floor` | 0.01 | - |
+| `tool.rules.freq_centre_rank` | 0 | - |
+| `tool.rules.spacings_hpbw` | [1.4, 2.0, 1.7] | HPBW |
+| `tool.rules.tx_modes` | ["single", "partition"] | - |
+| `tool.rules.narrowest_bandwidth` | vrai | - |
+| `tool.rules.global_passes` | 2 | - |
+| `tool.rules.confirm_replans` | 1 | - |
+| `tool.rules.greedy_allocation` | vrai | - |

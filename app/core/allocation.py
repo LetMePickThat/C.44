@@ -406,7 +406,11 @@ def _fill(prog: _Programme, level: np.ndarray, members: List[int], lo: float, hi
 
 def solve(demands: List[Demand], budgets: Optional[Budgets] = None, rho_min: float = RHO_MIN) -> dict:
     """The final allocation rule (pass R1) at one instant: every demand's level, its effect (range held, revisit or
-    tracks tenable) and its split over the faces; the faces' and the ship's loads; the binding resources; the flags."""
+    tracks tenable) and its split over the faces; the faces' and the ship's loads; the binding resources; the flags.
+    In a rule-based planner run (core/rules.py, P3) the same rule served by progressive filling in closed form."""
+    from . import rules
+    if rules.active() and rules.GREEDY:
+        return solve_greedy(demands, budgets, rho_min)
     b = budgets or Budgets()
     prog = _Programme(demands, b)
     n = len(demands)
@@ -422,6 +426,90 @@ def solve(demands: List[Demand], budgets: Optional[Budgets] = None, rho_min: flo
     if res is None:
         out["status"] = "FAILED"
         out["flags"].insert(0, "allocation programme failed: no split over the faces found")
+    return out
+
+
+def solve_greedy(demands: List[Demand], budgets: Optional[Budgets] = None, rho_min: float = RHO_MIN) -> dict:
+    """Rule-based planner P3: the allocation rule of solve() served without linear programmes. Each share goes to the
+    face that serves it at the least physical cost (no move between faces: the rule's moves in the overlaps are a
+    search, left to the exact); the tiers are served in order, within a tier a common level rises for every demand
+    until a resource it uses reaches the load ceiling (or the demand its own ceiling), the demands that use that
+    resource stopping there and the others rising on (max-min, no under-use, exact for fixed faces); the spare then
+    shortens the revisits of the demands allowed to (h_max > 1) the same way. Same report as solve()."""
+    b = budgets or Budgets()
+    prog = _Programme(demands, b)
+    n = len(demands)
+    nr = prog.nr
+    y = np.zeros(prog.nv)
+    # each share on its cheapest face: the cost per demand, per resource row (13: 4 faces x 3 resources + ship)
+    best = np.full(nr, -1, int)
+    if prog.nv:
+        c_row = np.full((nr, 4), np.inf)
+        c_row[prog.var_row, prog.var_face] = prog.c_cost
+        f_best = np.argmin(c_row, axis=1)
+        idx = np.full((nr, 4), -1, int)
+        idx[prog.var_row, prog.var_face] = np.arange(prog.nv)
+        best = idx[np.arange(nr), f_best]
+    use_d = np.zeros((n, 13))
+    for r in range(nr):
+        v = best[r]
+        if v < 0:
+            continue
+        k = int(prog.var_face[v])
+        d = int(prog.row_d[r])
+        use_d[d, 3 * k:3 * k + 3] += prog.cost[v]
+        use_d[d, 12] += prog.cost[v, 0]
+    cap = np.asarray(prog.b_ub, float)
+    level = np.zeros(n)
+    used = np.zeros(13)
+
+    def fill(members: List[int], lo: float, hi: Dict[int, float]) -> None:
+        nonlocal used
+        for d in members:
+            level[d] = lo
+        used = (level[:, None] * use_d).sum(axis=0)
+        free = [d for d in members if hi[d] > lo + _TOL]
+        t = lo
+        while free:
+            rate = use_d[free].sum(axis=0)
+            with np.errstate(divide="ignore", invalid="ignore"):
+                step_r = np.where(rate > 1e-300, (cap - used) / rate, np.inf)
+            step_r = np.maximum(step_r, 0.0)
+            j = int(np.argmin(step_r))
+            step = float(step_r[j])
+            top = min(hi[d] for d in free) - t
+            if top <= step:
+                step = top
+                j = -1
+            if not math.isfinite(step):
+                step = 0.0
+            t += step
+            for d in free:
+                level[d] = t
+            used = (level[:, None] * use_d).sum(axis=0)
+            if j < 0:
+                done = [d for d in free if hi[d] <= t + _TOL]
+            else:
+                done = [d for d in free if use_d[d, j] > 0]
+            if not done:
+                done = list(free)
+            free = [d for d in free if d not in done]
+
+    for t_ in sorted({dm.tier for dm in demands}):
+        members = [d for d in range(n) if demands[d].tier == t_]
+        fill(members, 0.0, {d: 1.0 for d in members})
+    spare = [d for d in range(n) if demands[d].h_max > 1.0 and level[d] >= 1.0 - 1e-6]
+    if spare:
+        lo = min(level[d] for d in spare)
+        others = [d for d in range(n) if d not in spare]
+        keep = level.copy()
+        fill(spare, lo, {d: float(demands[d].h_max) for d in spare})
+        level[others] = keep[others]
+    for r in range(nr):
+        if best[r] >= 0:
+            y[best[r]] = level[prog.row_d[r]]
+    out = _report(demands, b, prog, level, y, rho_min)
+    out["solver"] = "greedy"
     return out
 
 

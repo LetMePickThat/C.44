@@ -78,6 +78,7 @@ from . import frames
 from . import radar_model as rm
 from . import sky as skym
 from .params import P
+from . import rules
 
 # Values from radar_system.toml ([geometry], [tool.optimizer], [tool.mission_defaults]).
 _T = "tool.optimizer."
@@ -1095,11 +1096,16 @@ def candidate_waveforms(sec: dict, sky: Optional[dict] = None) -> List:
     r_want = sec["range_km"]
     res_max = sec.get("res_max_m", RES_MAX_M_DEFAULT)
     bws = [b for b in SIGBW_CAND if resolution_m(sec, b) <= res_max + 1e-9] or [max(SIGBW_CAND)]
+    variants = tx_variants()
+    if rules.sector_on(sec):                 # rule-based planner P2: the narrowest bandwidth, the TX modes of the rule
+        if rules.NARROWEST_BW:
+            bws = [min(bws)]
+        variants = [v for v in variants if v[0] in rules.TX_MODES]
     r_min = range_min_km(sec)
     wins = doppler_windows(sec, sky)
     out = []
     for integ in ("COHERENT", "NONCOHERENT"):
-        for mode, b, cut in tx_variants():
+        for mode, b, cut in variants:
             for bw in bws:
                 for n in N_CAND:
                     for tau in TAU_CAND:
@@ -1860,8 +1866,22 @@ def _best_plan(sec: dict, sph: Sphere, m: np.ndarray, p_avg_max_w: float, sky: O
     # in frequency there; an encumbered one keeps the two-pass search.
     sp0 = (rm.BEAM_SPACING_HPBW,) if SPACING_AFTER_FREQ else tuple(rm.BEAM_SPACING_OPTIONS)
     forced = sec.get("freq_ghz_candidates")
+    use_rules = rules.sector_on(sec)
     if sec.get("_force_plan") is not None:             # step 5.2: the plan the mission-level choice kept
         evaluate_all([float(sec["_force_plan"][0])], (float(sec["_force_plan"][1]),))
+    elif use_rules:                                    # rule-based planner P2: one centre at the first spacing of
+        sp_d = (rules.SPACINGS[0],)                    # the rule, then its other spacings there (below)
+        if forced is not None:
+            evaluate_all([float(f) for f in forced], sp_d, "rule frequency")
+        elif quiet_spectrum(sec, sky):
+            qc = quiet_centres(valid_centres(bw_min, excl), FREQ_QUIET_CENTRES or 3, rm.BAND_S)
+            if qc:
+                evaluate_all([qc[min(rules.FREQ_CENTRE_RANK, len(qc) - 1)]], sp_d, "rule frequency")
+        else:
+            evaluate_all(coarse_centres(bw_min, excl), sp_d, "rule frequency")
+        b = best_of()
+        if b is not None and len(rules.SPACINGS) > 1:
+            evaluate_all([b[0]], rules.SPACINGS[1:], "rule spacings")
     elif forced is not None:
         evaluate_all([float(f) for f in forced], sp0)
     elif FREQ_QUIET_CENTRES > 0 and quiet_spectrum(sec, sky):
@@ -1871,7 +1891,7 @@ def _best_plan(sec: dict, sph: Sphere, m: np.ndarray, p_avg_max_w: float, sky: O
         b = best_of()
         if b is not None:
             evaluate_all(fine_centres(b[0], bw_min, excl, {fc for fc, _ in evaluated}), sp0, "fine frequencies")
-    if SPACING_AFTER_FREQ and sec.get("_force_plan") is None:
+    if SPACING_AFTER_FREQ and sec.get("_force_plan") is None and not use_rules:
         b = best_of()
         if b is not None:
             evaluate_all([b[0]], rm.BEAM_SPACING_OPTIONS, "beam spacings")
@@ -2758,7 +2778,8 @@ def _confirm(mission: dict, sectors: List[dict], results: List[dict], out: dict,
     state: Dict[str, Tuple[float, float]] = {}
     seen: Dict[str, Tuple[float, float]] = {}        # per volume, the last (rho planned, level read) at the revisit asked
     history, converged, cancelled = [], True, False
-    for it in range(CONFIRM_REPLANS + 1):
+    n_rep = rules.CONFIRM_REPLANS if rules.active() else CONFIRM_REPLANS     # rule-based planner P3: one shot
+    for it in range(n_rep + 1):
         demands, b, _its = allocation.exact_demands(mission, out)
         for d in demands:
             if d.kind == "search" and d.label == f"search {d.sector}" and d.sector in state:
@@ -2794,7 +2815,7 @@ def _confirm(mission: dict, sectors: List[dict], results: List[dict], out: dict,
             want[sid] = (rho, rr)
         if not want:
             break
-        if it == CONFIRM_REPLANS:
+        if it == n_rep:
             converged = False
             break
         todo = []
@@ -2825,12 +2846,13 @@ def _confirm(mission: dict, sectors: List[dict], results: List[dict], out: dict,
         out = _assemble(mission, sectors, results, cancelled, *args)
         if cancelled:
             break
-    out["confirmation"] = {"replans": len(history), "max_replans": CONFIRM_REPLANS, "converged": converged,
+    out["confirmation"] = {"replans": len(history), "max_replans": n_rep, "converged": converged,
                            "history": history,
                            "volumes": {sid: {"rho": v[0], "rr_tenable_s": v[1]} for sid, v in state.items()}}
-    if not converged:
-        out["warnings"].append(f"allocation confirmation not converged after {CONFIRM_REPLANS} exact re-plannings "
-                               f"(tool.global_opt.confirm_replans): the last plans are kept")
+    if not converged and not rules.active():     # (rules: one re-planning by design, P3)
+        out["warnings"].append(f"allocation confirmation not converged after {n_rep} exact re-plannings "
+                               f"({'tool.rules' if rules.active() else 'tool.global_opt'}.confirm_replans): the last "
+                               f"plans are kept")
     return results, out, cancelled
 
 
@@ -2858,8 +2880,9 @@ def run(mission: dict, progress_cb=None, cancel_cb=None, workers: Optional[int] 
         resumed = ckp.saved_parts(checkpoint_dir, validity)
         ckp.start(checkpoint_dir, validity, _stop_after)
     try:
-        out = _run_top(mission, progress_cb, cancel_cb, workers, keep_plans, stage_cb, _reuse, _relieved,
-                       progress_file, diagnostics, resumed)
+        with rules.running(rules.is_rules(mission)):   # rule-based planner: the allocation reads it (P3)
+            out = _run_top(mission, progress_cb, cancel_cb, workers, keep_plans, stage_cb, _reuse, _relieved,
+                           progress_file, diagnostics, resumed)
         if own_ck and not out.get("cancelled"):
             ckp.stop()
             ckp.clear(checkpoint_dir)               # (P7: the calculation ended, its parts no longer needed)
@@ -2953,6 +2976,9 @@ def _run(mission: dict, progress_cb=None, cancel_cb=None, workers: Optional[int]
     _md.normalise_tracking(mission, migrate=False)   # (in place: the consumers after the run read the same)
     mission, frame_alerts = frames.resolve(mission)
     mission = with_spectrum(mission)                 # step 3.1: the S exclusions seen by every sector
+    use_rules = rules.is_rules(mission)              # rule-based planner: every sector marked (P2)
+    if use_rules:
+        mission = rules.mark(mission)
     g = mission.get("global", {})
     eps_min, eps_max = g.get("eps_min_deg", -90.0), g.get("eps_max_deg", 90.0)
     # step 4.1 (A): the faces share the ship total; the optimiser weighs energy against time with the REFERENCE
@@ -3021,11 +3047,12 @@ def _run(mission: dict, progress_cb=None, cancel_cb=None, workers: Optional[int]
     # step 5.2: global optimiser, a fixed point over the search plans and the budgets (at most GOPT_MAX_ITER passes):
     # the couplings (eclipse, false-alarm confirmation) and the mission-level choice re-plan only the sectors they move
     history, applied = [], {sec["id"]: {} for sec in sectors}
-    for it in range(1, GOPT_MAX_ITER):
+    n_passes = rules.GLOBAL_PASSES if use_rules else GOPT_MAX_ITER
+    for it in range(1, n_passes):
         if cancelled:
             break
         keys = _couplings(mission, out)
-        choice = _mission_choice(out)
+        choice = {} if use_rules else _mission_choice(out)   # (rules: no mission-level choice of plans, a search)
         redo = {}
         for sec in sectors:
             sid = sec["id"]
@@ -3055,8 +3082,8 @@ def _run(mission: dict, progress_cb=None, cancel_cb=None, workers: Optional[int]
         results = [new.get(r["id"], r) for r in results]
         applied.update(redo)
         out = _assemble(mission, sectors, results, cancelled, *args)
-    out["global_opt"] = {"passes": 1 + len(history), "max_passes": GOPT_MAX_ITER, "history": history,
-                         "converged": len(history) < GOPT_MAX_ITER - 1}
+    out["global_opt"] = {"passes": 1 + len(history), "max_passes": n_passes, "history": history,
+                         "converged": len(history) < n_passes - 1}
     if not cancelled:                        # final allocation rule, pass R3c: the degraded volumes re-planned
         keep = {sid: {x: v for x, v in k.items() if x != "_force_plan"} for sid, k in applied.items()}
         if stage_cb is not None:

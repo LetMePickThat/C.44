@@ -276,9 +276,9 @@ title = "Rule-based planner (after the RF physics closed at V6.55.1)"
 spec = "Rule_planner_specification.md"
 tasks = [
   { id = "RP-0", title = "Inventory: decisions of the exact chain classified A / B / C; the exact's real choices on the reference missions", state = "done", owner = "claude", date = "2026-12-10", note = "45 volumes (9 reference missions V6.55.1, KKV test, MOONTEST_VELOCITY): tools/rule_planner/p0_choices.py; spec section 6" },
-  { id = "RP-1", title = "Environment corrections tabulated (sky, clutter, jamming)", state = "todo", owner = "claude" },
-  { id = "RP-2", title = "Constructive waveform per scan bin (PRI, bandwidth, pulse, N, frequency, spacing, weighting, multibeam)", state = "todo", owner = "both" },
-  { id = "RP-3", title = "Allocation rules kept, greedy reallocation PRIO_TRACK / PRIO_SEARCH / NO_REALLOC", state = "todo", owner = "both" },
+  { id = "RP-1", title = "Environment corrections tabulated (sky, clutter, jamming)", state = "doing", owner = "claude", note = "doing: profile of the exact first (spec section 7.1)" },
+  { id = "RP-2", title = "Constructive waveform per scan bin (PRI, bandwidth, pulse, N, frequency, spacing, weighting, multibeam)", state = "doing", owner = "both", note = "doing: first cut coded (core/rules.py, optimizer hooks; spec section 7.2)" },
+  { id = "RP-3", title = "Allocation rules kept, greedy reallocation PRIO_TRACK / PRIO_SEARCH / NO_REALLOC", state = "doing", owner = "both", note = "doing: greedy allocation coded (allocation.solve_greedy)" },
   { id = "RP-4", title = "The planner live in the mission preparation (V6.60.0), the exact on demand", state = "todo", owner = "claude" },
   { id = "RP-5", title = "Ablation against the exact, decisions per dimension", state = "todo", owner = "both" },
   { id = "RP-6", title = "Re-planning in the mission play (M15)", state = "todo", owner = "both" },

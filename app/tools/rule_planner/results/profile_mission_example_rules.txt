@@ -1,0 +1,49 @@
+wall 38.0 s
+         16165932 function calls (16095925 primitive calls) in 37.960 seconds
+
+   Ordered by: cumulative time
+   List reduced from 3698 to 40 due to restriction <40>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+      3/1    0.000    0.000   29.327   29.327 C:\Users\MAIN_PC\Documents\TLW\RADARv6\app\core\optimizer.py:2863(run)
+      3/1    0.001    0.000   29.327   29.327 C:\Users\MAIN_PC\Documents\TLW\RADARv6\app\core\optimizer.py:2909(_run_top)
+      3/1    0.000    0.000   29.327   29.327 C:\Users\MAIN_PC\Documents\TLW\RADARv6\app\core\optimizer.py:2968(_run)
+    12/11    0.000    0.000   23.181    2.107 C:\Users\MAIN_PC\Documents\TLW\RADARv6\app\core\checkpoint.py:124(part)
+     10/9    0.000    0.000   22.889    2.543 C:\Users\MAIN_PC\Documents\TLW\RADARv6\app\core\optimizer.py:2489(_assemble)
+     10/9    0.000    0.000   22.888    2.543 C:\Users\MAIN_PC\Documents\TLW\RADARv6\app\core\optimizer.py:2496(<lambda>)
+     10/9    0.000    0.000   22.888    2.543 C:\Users\MAIN_PC\Documents\TLW\RADARv6\app\core\optimizer.py:2499(_assemble_moved)
+     10/9    0.006    0.001   22.888    2.543 C:\Users\MAIN_PC\Documents\TLW\RADARv6\app\core\optimizer.py:2511(_assemble_once)
+       36    0.001    0.000   18.257    0.507 C:\Program Files\WindowsApps\PythonSoftwareFoundation.Python.3.13_3.13.3824.0_x64__qbz5n2kfra8p0\Lib\concurrent\futures\_base.py:199(as_completed)
+       37    0.000    0.000   18.047    0.488 C:\Program Files\WindowsApps\PythonSoftwareFoundation.Python.3.13_3.13.3824.0_x64__qbz5n2kfra8p0\Lib\concurrent\futures\process.py:405(wait_result_broken_or_wakeup)
+       91    0.001    0.000   18.021    0.198 C:\Program Files\WindowsApps\PythonSoftwareFoundation.Python.3.13_3.13.3824.0_x64__qbz5n2kfra8p0\Lib\multiprocessing\connection.py:1070(wait)
+       91    0.000    0.000   17.583    0.193 C:\Program Files\WindowsApps\PythonSoftwareFoundation.Python.3.13_3.13.3824.0_x64__qbz5n2kfra8p0\Lib\multiprocessing\connection.py:1036(_exhaustive_wait)
+  137/106   18.014    0.131   17.582    0.166 {built-in method _winapi.WaitForMultipleObjects}
+        4    0.000    0.000   12.213    3.053 C:\Users\MAIN_PC\Documents\TLW\RADARv6\app\core\optimizer.py:2389(_run_sequential)
+       10    0.000    0.000   12.212    1.221 C:\Users\MAIN_PC\Documents\TLW\RADARv6\app\core\optimizer.py:2341(_optimise_task)
+       10    0.026    0.003   11.911    1.191 C:\Users\MAIN_PC\Documents\TLW\RADARv6\app\core\optimizer.py:2005(optimise_sector)
+       26    0.011    0.000   10.538    0.405 C:\Users\MAIN_PC\Documents\TLW\RADARv6\app\core\optimizer.py:1654(_freq_ranges)
+       10    0.000    0.000   10.246    1.025 C:\Users\MAIN_PC\Documents\TLW\RADARv6\app\core\optimizer.py:1768(_best_plan)
+       20    0.000    0.000    9.285    0.464 C:\Users\MAIN_PC\Documents\TLW\RADARv6\app\core\optimizer.py:1787(evaluate_all)
+        2    0.000    0.000    8.199    4.099 C:\Users\MAIN_PC\Documents\TLW\RADARv6\app\core\margin.py:345(reuse)
+       26    0.032    0.001    7.734    0.297 C:\Users\MAIN_PC\Documents\TLW\RADARv6\app\core\optimizer.py:1248(_range_parts)
+    17556    0.022    0.000    7.596    0.000 C:\Users\MAIN_PC\Documents\TLW\RADARv6\app\core\optimizer.py:1018(parts_at)
+    15917    0.025    0.000    7.540    0.000 C:\Users\MAIN_PC\Documents\TLW\RADARv6\app\core\optimizer.py:961(_parts_cached)
+    16071    0.080    0.000    7.280    0.000 C:\Users\MAIN_PC\Documents\TLW\RADARv6\app\core\radar_model.py:3172(solve_look)
+        2    0.000    0.000    5.955    2.977 C:\Users\MAIN_PC\Documents\TLW\RADARv6\app\core\margin.py:258(_solve)
+        4    0.000    0.000    5.953    1.488 C:\Users\MAIN_PC\Documents\TLW\RADARv6\app\core\margin.py:366(<lambda>)
+        4    0.000    0.000    5.929    1.482 C:\Users\MAIN_PC\Documents\TLW\RADARv6\app\core\optimizer.py:3109(<lambda>)
+        9    0.033    0.004    4.430    0.492 C:\Users\MAIN_PC\Documents\TLW\RADARv6\app\core\scheduler.py:269(schedule)
+       27    0.351    0.013    4.188    0.155 C:\Users\MAIN_PC\Documents\TLW\RADARv6\app\core\scanorder.py:182(sector_scan)
+    32142    0.132    0.000    3.823    0.000 C:\Users\MAIN_PC\Documents\TLW\RADARv6\app\core\detection.py:235(required_snr_db)
+     3221    0.029    0.000    3.582    0.001 C:\Users\MAIN_PC\Documents\TLW\RADARv6\app\core\detection.py:251(_required_snr_db)
+      324    0.007    0.000    3.566    0.011 C:\Users\MAIN_PC\Documents\TLW\RADARv6\app\core\detection.py:145(pd_curve)
+      323    0.102    0.000    3.297    0.010 C:\Users\MAIN_PC\Documents\TLW\RADARv6\app\core\detection.py:137(_steady_curve)
+      323    2.723    0.008    3.027    0.009 C:\Users\MAIN_PC\Documents\TLW\RADARv6\app\core\detection.py:91(_pd_steady)
+       54    2.571    0.048    2.571    0.048 C:\Users\MAIN_PC\Documents\TLW\RADARv6\app\core\scanorder.py:42(face_uv)
+        6    0.000    0.000    2.220    0.370 C:\Users\MAIN_PC\Documents\TLW\RADARv6\app\core\optimizer.py:3110(<lambda>)
+        6    0.001    0.000    2.220    0.370 C:\Users\MAIN_PC\Documents\TLW\RADARv6\app\core\optimizer.py:2594(ranges_at_rr)
+     3375    0.020    0.000    2.101    0.001 C:\Users\MAIN_PC\Documents\TLW\RADARv6\app\core\detection.py:193(mean_curve)
+     1170    0.082    0.000    2.064    0.002 C:\Users\MAIN_PC\Documents\TLW\RADARv6\app\core\detection.py:182(_mean_curve_cached)
+       96    1.148    0.012    1.938    0.020 C:\Users\MAIN_PC\Documents\TLW\RADARv6\app\core\scanorder.py:50(lattice)
+
+

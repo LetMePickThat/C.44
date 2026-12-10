@@ -58,7 +58,7 @@ left to Claude; re-planning time: the lowest possible, measured at every step.
 | Step | Content | State |
 |---|---|---|
 | P0 | Inventory: every decision of the exact chain (optimiser, margin, relief, saturation) classified A / B / C; the exact's real choices read on the reference missions (frequencies, spacings, weightings, multibeam modes, PRF regimes, pulses) to ground the rules | **done** 10 December 2026 (section 6) |
-| P1 | Environment corrections tabulated: sky rise as a function of (beam-to-body distance, apparent radius) per band, surface clutter, jamming; accuracy against the full model | todo |
+| P1 | Environment corrections tabulated: sky rise as a function of (beam-to-body distance, apparent radius) per band, surface clutter, jamming; accuracy against the full model | **doing**: first the measurement of where the time goes (section 7.1) |
 | P2 | Constructive waveform: PRI from the range and the closing speed, bandwidth from the resolution, the longest pulse allowed, N by inverting the cumulative criterion per scan bin, frequency by default moved only for an exclusion or a jammer; spacing, weighting, multibeam by rule | todo |
 | P3 | Allocation: rules B kept; reallocation PRIO_TRACK / PRIO_SEARCH / NO_REALLOC by greedy filling (each volume at its just need, the rest by priority up to its revisit floor or the first saturated resource) | todo |
 | P4 | In the mission preparation: the planner replaces the fast estimate and the recalibration in the live display; the exact on demand as a comparison | todo |
@@ -116,3 +116,34 @@ Tool: `tools/rule_planner/p0_choices.py` (read only), results `tools/rule_planne
    jammer, to be measured in P5.
 5. Spacing and multibeam: the real lever (x1.2-x3.7 in some volumes): a rule from the volume's state (energy-limited ->
    narrow spacing, single beam; time-limited -> wide spacing, partition), to be measured in P5.
+
+## 7. Work log (autonomous, user 10 December 2026: "advance alone up to the end of P6, small saved tasks, c, p often")
+
+### 7.1 Where the exact's time goes (P1, measurement first)
+
+`tools/rule_planner/profile_exact.py` (cProfile, sequential), mission_example, exact V6.55.1: **169 s**.
+- the allocation's linear programmes (`allocation._fill` / `_lp`, HiGHS): about 140 s of the main process over the
+  assemblies (progressive filling = one programme per level step and per demand probed);
+- the sector plans (`_best_plan`: 11 frequency x spacing evaluations per volume, each `_freq_ranges` ~0.4 s): ~110 s
+  of CPU in the workers;
+- the Ku budget of the tracking, recomputed at every assembly over 3 Ku centres per volume: ~30 s in the workers;
+- the sky, the surfaces and the jamming are absent from this mission: the environment corrections are not where the
+  time goes on it (to measure on MOONTEST_VELOCITY / KKV test, P1).
+
+### 7.2 The rules coded (P2, P3 first cut)
+
+- Switch: mission global `planner` = `RULES` (`core/rules.py`, `rules.plan(mission)`); every sector marked `_rules`
+  (the plans may run in worker processes), a context flag for the allocation; the exact's path untouched otherwise.
+- P2: one S centre (rank `freq_centre_rank` among the exact's quiet centres; an encumbered spectrum: its coarse
+  centres), one Ku centre (same rank); spacings `spacings_hpbw` = 1.4, 2.0, 1.7 (the first rule, "narrower when
+  energy-limited", missed 29 % on mission_example S01, where the exact takes 2.0: replaced by this 3-point sweep);
+  catalogue: the narrowest bandwidth meeting the resolution, TX modes single + partition (6552 -> far fewer
+  candidates); the per-bin choice of pulse / pulses / PRI stays the exact's inversion of the criterion over that
+  catalogue; global loop: couplings kept, mission-level choice dropped, 2 passes at most.
+- P3: `allocation.solve_greedy`: each share on its cheapest face, the tiers in order, a common level per tier
+  rising until the first resource reaches the ceiling (max-min in closed form for fixed faces), the spare to the
+  revisits the same way; one re-planning of a degraded volume (`confirm_replans` = 1). The margin reuse (PRIO_SEARCH,
+  PRIO_TRACK) was already a greedy water-filling (`core/margin._fill`): kept.
+- mission_example: 169 s -> **40 s**; energy and time per volume within 0-2 % of the exact, ranges >= asked, verdict
+  OK -> OK.
+
