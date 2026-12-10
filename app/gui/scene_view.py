@@ -1258,10 +1258,16 @@ class SceneView(QWidget):
             col.set_bars(bars, "\n".join(tip))
         n_bad = sum(1 for r in a["demands"] if r["level"] < 1.0 - 1e-6)
         st = a["status"]
-        self._load_status.setText(st if not n_bad else f"{st} ({n_bad})")
+        txt = st if not n_bad else f"{st} ({n_bad})"
+        # SINC-d D3 (user, 10 December 2026): a mission the fast estimate does not serve in full is only indicated
+        # (the rule cuts every volume alike, cost ~ R^4); the exact calculation re-plans the cut volumes (pass R3c)
+        self._load_status.setText(txt if st == "OK" else f"{txt} - indicative")
         self._load_status.setStyleSheet(f"color: {LOAD_OK if st == 'OK' else LOAD_HIGH if st == 'DEGRADED' else LOAD_OVER};"
                                         " font-weight: bold;")
         lines = [f"allocation: {st}; binding: {', '.join(a['binding']) or 'none'}"]
+        if st != "OK":
+            lines.append("indicative (fast estimate): run the exact calculation, which re-plans the volumes cut "
+                         "(range and revisit) and gives the verdict")
         lines += [f"{r['label']}: range {100 * r['rho']:.0f} %, revisit {r['rr_tenable_s']:.3g} s"
                   for r in a["demands"] if r["kind"] == "search"]
         lines += a["flags"]

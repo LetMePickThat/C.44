@@ -299,6 +299,16 @@ from .params import P as _P                       # (read at import: test_every_
 INSTANT_MOVE_DEG = float(_P.get("tool.cost_profile.instant_sky_move_deg"))
 INSTANT_RADIUS_REL = float(_P.get("tool.cost_profile.instant_sky_radius_rel"))
 INSTANT_CACHE_MAX = int(_P.get("tool.cost_profile.instant_cache_max"))
+ECLIPSE_RHO_STEP = float(_P.get("tool.cost_profile.eclipse_rho_step"))
+
+
+def eclipse_q(rho: Optional[float]) -> float:
+    """SINC-d D1 (user, 10 December 2026): the eclipse probability of the common S slots (optimizer._couplings,
+    "_eclipse_rho") as the fast estimate prices it, rounded UP on ECLIPSE_RHO_STEP (0: none)."""
+    r = float(rho or 0.0)
+    if ECLIPSE_RHO_STEP <= 0.0 or r <= 0.0:
+        return 0.0
+    return round(math.ceil(r / ECLIPSE_RHO_STEP - 1e-9) * ECLIPSE_RHO_STEP, 6)
 
 
 def _itol() -> Tuple[float, float, int]:
@@ -311,6 +321,9 @@ def instant_key(sec: dict, f_ghz: float) -> str:
     keep = {k: v for k, v in sec.items()
             if k not in _IDISPLAY and not str(k).startswith("_") and not str(k).startswith("frame")}
     keep["frame"] = sec.get("frame")
+    rho = float(sec.get("_eclipse_rho", 0.0) or 0.0)       # SINC-d D1: the eclipse the profile is planned with
+    if rho > 0.0:
+        keep["_eclipse_rho"] = round(rho, 6)
     txt = json.dumps([keep, round(float(f_ghz), 6), INSTANT_FORMAT], sort_keys=True, default=str) + "|" + _stamp()
     return hashlib.sha1(txt.encode("utf-8")).hexdigest()
 

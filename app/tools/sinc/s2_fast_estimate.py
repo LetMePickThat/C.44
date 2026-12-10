@@ -35,14 +35,33 @@ def faces_est(alloc: dict) -> list:
              "Ku_time": float(alloc["faces"][str(k)]["Ku time"])} for k in range(4)]
 
 
-def compare(est: list, ex: list) -> list:
+def compare(est: list, ex: list, saturated: bool = False) -> list:
+    """Per face and quantity: the gap, judged against face_tol_pct AND the absolute floor face_abs_floor (a share of
+    the face resource: the reference power for the energy, the time for S and Ku; SINC-d D1); a saturated mission
+    (SINC-d D3) is judged by its verdict (judge_verdict), its face figures given for information."""
+    from core import radar_model as rm
+    ref = {"energy_MW": float(rm.FACE_ELEC_POWER_MW), "S_time": 1.0, "Ku_time": 1.0}
     rows = []
     for k in range(4):
         for q, fl in (("energy_MW", E_FLOOR_MW), ("S_time", T_FLOOR), ("Ku_time", T_FLOOR)):
             g = gap_pct(est[k][q], ex[k][q], fl)
+            st = state(g, TOL["face_tol_pct"])
+            if st == "OUT" and abs(est[k][q] - ex[k][q]) <= TOL["face_abs_floor"] * ref[q]:
+                st = "OK (floor)"
+            if saturated and st != "n/a":
+                st = "info"
             rows.append({"face": k + 1, "quantity": q, "estimate": est[k][q], "exact": ex[k][q], "gap_pct": g,
-                         "state": state(g, TOL["face_tol_pct"])})
+                         "state": st})
     return rows
+
+
+def judge_verdict(alloc: dict, res: dict) -> dict:
+    """SINC-d D3: a saturated mission (the estimate's status or the exact verdict not OK): the two agree when both say
+    the mission is not served as asked (estimate DEGRADED / NOT_TENABLE, exact ALERT / NOK) or both OK."""
+    e_st = str(alloc.get("status"))
+    x_st = str((res.get("verdict") or {}).get("state"))
+    agree = (e_st == "OK") == (x_st == "OK")
+    return {"estimate": e_st, "exact": x_st, "state": "OK" if agree else "OUT"}
 
 
 def _work(path: str):
@@ -75,6 +94,7 @@ def one(name: str, steps: Steps) -> dict:
     table = ce.cached_table()
     meas_c = {sid: {"e": v["e"], "t": v["t"]} for sid, v in meas.items()}
     meas_c[ce.ALWAYS_ON_KEY] = [float(res["power_allocation"]["faces"][str(k)]["always_on_MW"]) * 1e6 for k in range(4)]
+    meas_c[ce.ECLIPSE_KEY] = calibration.eclipse_rho(res)     # (SINC-d D1: the exact run's eclipse of the S slots)
     ex = faces_exact(res)
     out = {"exact": ex, "variants": {}}
     for tag, calib in (("B_raw", None), ("C_recalibrated", meas_c)):
@@ -82,21 +102,25 @@ def one(name: str, steps: Steps) -> dict:
         alloc = ce.live_allocation(table, secs, grid, e0, e1, g.get("sky"), dict(g, realloc_mode="NONE"), calib=calib,
                                    profiles="wait", relief="wait")
         est = faces_est(alloc)
+        verdict = judge_verdict(alloc, res)
+        saturated = verdict["estimate"] != "OK" or verdict["exact"] != "OK"
         rr = {sid: float(r.get("rr_tenable_s", 0.0)) for sid, r in (alloc.get("by_sector") or {}).items()}
         rr_ex = {s["id"]: s.get("rr_est_mission_s") for s in res["sectors"]}
         vol = [{"volume": sid, "rr_estimate_s": rr[sid], "rr_exact_s": rr_ex.get(sid),
                 "gap_pct": gap_pct(rr[sid], rr_ex.get(sid), 1e-9),
                 "state": state(gap_pct(rr[sid], rr_ex.get(sid), 1e-9), TOL["volume_tol_pct"])} for sid in sorted(rr)]
-        out["variants"][tag] = {"faces": compare(est, ex), "volumes": vol, "status": alloc.get("status"),
+        out["variants"][tag] = {"faces": compare(est, ex, saturated), "volumes": vol, "status": alloc.get("status"),
+                                "verdict": verdict, "saturated": saturated, "eclipse_rho": alloc.get("eclipse_rho"),
                                 "measure_e": {s: v["e"] for s, v in meas.items()},
                                 "measure_t": {s: v["t"] for s, v in meas.items()}}
     return out
 
 
 def main(argv: list) -> int:
+    res_name = os.environ.get("SINC_S2_NAME", "S2")         # (SINC-d: S2_after, the measure after the corrections)
     names = argv[1:] or list(tb.MISSIONS)
-    done = load("S2")
-    steps = Steps("S2", total=2 * len(names))
+    done = load(res_name)
+    steps = Steps(res_name, total=2 * len(names))
     for n in names:
         if n in done:
             print(f"{n}: already measured (results/S2.json)", flush=True)
@@ -106,7 +130,7 @@ def main(argv: list) -> int:
         except Exception as exc:                       # noqa: BLE001 -- one mission's failure recorded, the next goes on
             done[n] = {"error": f"{type(exc).__name__}: {exc}"}
             print(f"{n}: ERROR {done[n]['error']}", flush=True)
-        save("S2", done)
+        save(res_name, done)
     steps("done")
     return 0
 

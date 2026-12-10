@@ -19,7 +19,7 @@ from core.params import P                     # noqa: E402
 RESULTS = os.path.join(APP, "tools", "sinc", "results")
 TOL = {k: float(P.get(f"tool.sinc.{k}")) for k in (
     "face_tol_pct", "volume_tol_pct", "track_tol_pct", "track_face_tol_pct", "prob_tol_abs", "fa_tol_sigma",
-    "fa_tol_pct", "slice_identity_rtol")}
+    "fa_tol_pct", "slice_identity_rtol", "face_abs_floor")}
 
 
 class Steps:

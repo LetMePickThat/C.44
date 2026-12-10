@@ -679,6 +679,16 @@ def track_file_demands(doc: dict, sectors: List[dict], g: dict, p_avail_w: float
     return demands, rows
 
 
+ECLIPSE_KEY = "__eclipse_rho__"         # calib: the eclipse of the common S slots measured by the last exact run (D1)
+
+
+def _eclipsed(sec: dict, g: Optional[dict]) -> dict:
+    """SINC-d D1 (user, 10 December 2026): the volume as its instant profile plans it, with the eclipse of the common
+    S slots of g["_eclipse_rho"] (already rounded up by cost_profile.eclipse_q; none: as before)."""
+    rho = float((g or {}).get("_eclipse_rho") or 0.0)
+    return dict(sec, _eclipse_rho=rho) if rho > 0.0 else sec
+
+
 def allocation_demands(table: CostTable, sectors_ship: List[dict], grid: geo.SphereGrid, eps_min: float,
                        eps_max: float, sky: Optional[dict] = None, g: Optional[dict] = None,
                        f_ghz: float = geo.VIZ_FREQ_GHZ, calib: Optional[dict] = None,
@@ -784,7 +794,8 @@ def allocation_demands(table: CostTable, sectors_ship: List[dict], grid: geo.Sph
                     if profiles and sec.get("tracking"):   # (Q4: its instant profile on the whole volume, for them)
                         from . import cost_profile
                         f_i = float(((calib or {}).get(sid) or {}).get("f") or table_freq_ghz())
-                        inst_t, fresh = cost_profile.get_instant({k_: v_ for k_, v_ in sec.items() if k_ != "_relief"},
+                        inst_t, fresh = cost_profile.get_instant(_eclipsed({k_: v_ for k_, v_ in sec.items()
+                                                                           if k_ != "_relief"}, g),
                                                                  sky, eps_min, eps_max, f_i, wait=profiles == "wait")
                         if not fresh and estimating is not None and sid not in estimating:
                             estimating.append(sid)
@@ -830,7 +841,7 @@ def allocation_demands(table: CostTable, sectors_ship: List[dict], grid: geo.Sph
             if profiles:                              # b2-b4 (user, 12 November 2026): the exact plan at the instant
                 from . import cost_profile
                 f_i = float(((calib or {}).get(sid) or {}).get("f") or table_freq_ghz())
-                sec_i = {k_: v_ for k_, v_ in sec.items() if k_ != "_relief"}
+                sec_i = _eclipsed({k_: v_ for k_, v_ in sec.items() if k_ != "_relief"}, g)
                 inst, fresh = cost_profile.get_instant(sec_i, sky, eps_min, eps_max, f_i, wait=profiles == "wait")
                 if not fresh and estimating is not None and sid not in estimating:
                     estimating.append(sid)
@@ -979,7 +990,8 @@ def live_allocation(table: CostTable, sectors_ship: List[dict], grid: geo.Sphere
     if not rl:
         return dict(raw, relief={}, relief_pending=False, served=served, **extra)
     secs = [dict(s, _relief=rl[str(s.get("id"))]["code"]) if str(s.get("id")) in rl else s for s in sectors_ship]
-    out = dict(_live_allocation(table, secs, grid, eps_min, eps_max, sky, g, calib, profiles))
+    g_r = dict(g or {}, _eclipse_rho=raw.get("eclipse_rho", 0.0))   # (D1: the eclipse the raw pass settled on)
+    out = dict(_live_allocation(table, secs, grid, eps_min, eps_max, sky, g_r, calib, profiles))
     out["relief"] = {sid: {"share": v["share"], "by": list(v["by"]), "code": v["code"]} for sid, v in rl.items()}
     out["relief_pending"] = False
     out["served"] = served
@@ -1008,7 +1020,15 @@ def _live_allocation(table: CostTable, sectors_ship: List[dict], grid: geo.Spher
     priced by the table while their cost profile is computed; profiles as allocation_demands). A result with volumes
     estimating is not kept in the cache (the next call takes the profiles that are ready)."""
     from . import allocation as al
+    from . import cost_profile as _cp
     gk = {k: (g or {}).get(k) for k in ("face_elec_mw", "realloc_mode", "load_ceiling", "di_radius_km", "_track_file")}
+    # SINC-d D1 (user, 10 December 2026): the exact plans every volume again with the eclipse of the common S slots
+    # (step 5.2); the instant profiles take the last exact run's eclipse when known (calib ECLIPSE_KEY), else the
+    # estimate's own: a first pass without, then one pass at its S slot share (the busiest face's S time) when it
+    # changes the rounded value (g["_eclipse_rho"] given: that one, no second pass)
+    forced = (g or {}).get("_eclipse_rho")
+    known = (calib or {}).get(ECLIPSE_KEY)
+    gk["_eclipse_rho"] = _cp.eclipse_q(forced if forced is not None else known)
     key = _key([sectors_ship, eps_min, eps_max, sky, gk, id(grid), calib, profiles])
     hit = _LIVE_CACHE.get(key)
     if hit is not None:
@@ -1182,6 +1202,16 @@ def _live_allocation(table: CostTable, sectors_ship: List[dict], grid: geo.Spher
                                 and rr <= rr_asked * (1.0 + 1e-9),           # (range and revisit only)
                                 "confirm": sid not in out["no_confirmation"],   # (said on a line of its own)
                                 "confirm_max_km": (out.get("confirm_max_km") or {}).get(sid)}
+    out["eclipse_rho"] = gk["_eclipse_rho"]
+    if profiles and forced is None and known is None and not estimating:
+        s_max = max((float((f_ or {}).get("S time", 0.0)) for f_ in (out.get("faces") or {}).values()), default=0.0)
+        q = _cp.eclipse_q(s_max)
+        if q > gk["_eclipse_rho"] + 1e-12:              # (D1: the second pass, at the estimate's own slot share)
+            out = _live_allocation(table, sectors_ship, grid, eps_min, eps_max, sky, dict(g or {}, _eclipse_rho=q),
+                                   calib, profiles)
+            if not out.get("estimating"):
+                _LIVE_CACHE[key] = out
+            return out
     if estimating:
         return out
     if len(_LIVE_CACHE) > 8:

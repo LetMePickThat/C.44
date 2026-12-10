@@ -83,6 +83,15 @@ def _per_face(rows: np.ndarray) -> np.ndarray:
     return out
 
 
+def eclipse_rho(result: dict) -> float:
+    """The eclipse of the common S slots of an exact run (the share of the S slots, scheduler.slots.S: the coupling
+    optimizer._couplings gave every volume), 0 when absent (SINC-d D1)."""
+    try:
+        return float(((result.get("scheduler") or {}).get("slots") or {}).get("S", 0.0) or 0.0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
 def measure(mission: dict, result: dict) -> Dict[str, dict]:
     """{sector id: {"e": [4], "t": [4], "fp": fingerprint}} of an exact result: per face, exact / estimate for the
     energy drawn and for the S time (the plan's own face totals, before the moves of the rule); a face where only one
@@ -99,6 +108,9 @@ def measure(mission: dict, result: dict) -> Dict[str, dict]:
     g = result["global"]
     k_w = float(g["face_elec_avail_kW"]) * 1e3 / rm.CHAIN_EFF
     grid = _grid(geo)
+    # SINC-d D1: the estimate measured with the eclipse the live estimate will take from this run (eclipse_rho)
+    from . import cost_profile as _cp
+    rho_q = _cp.eclipse_q(eclipse_rho(result))
     out = {}
     for sec in resolved["sectors"]:
         r = by_id.get(sec["id"])
@@ -118,8 +130,8 @@ def measure(mission: dict, result: dict) -> Dict[str, dict]:
             # against what the live load shows (c): the sky of the run in the ship frame (the result's global has none,
             # 12 November 2026), the instant profile at the frequency the run kept (V1)
             demands, _b = ce.allocation_demands(table, [ask], grid, g["eps_min_deg"], g["eps_max_deg"],
-                                                resolved["global"].get("sky"), profiles="wait",
-                                                calib={str(sec["id"]): {"f": f_x}})
+                                                resolved["global"].get("sky"), {"_eclipse_rho": rho_q},
+                                                profiles="wait", calib={str(sec["id"]): {"f": f_x}})
         except (KeyError, TypeError, ValueError, ZeroDivisionError):
             continue
         d = next((d for d in demands if d.kind == "search" and d.sector == str(sec["id"])), None)
@@ -163,7 +175,8 @@ def record(mission: dict, result: dict) -> Dict[str, dict]:
     faces = (result.get("power_allocation") or {}).get("faces", {})
     if all(str(k) in faces for k in range(4)):           # option (c): the always-on the exact run counted
         c[mission_key(mission.get("sectors", []))] = {
-            "always_on_w": [float(faces[str(k)]["always_on_MW"]) * 1e6 for k in range(4)], "order": order + len(got) + 1}
+            "always_on_w": [float(faces[str(k)]["always_on_MW"]) * 1e6 for k in range(4)], "order": order + len(got) + 1,
+            "eclipse_rho": eclipse_rho(result)}                 # (SINC-d D1)
     try:
         _save()
     except OSError:
@@ -203,6 +216,10 @@ def view_calibration(sectors: List[dict], ids: List[str]) -> dict:
     on = always_on(sectors)
     if on is not None:
         out[ALWAYS_ON_KEY] = on
+    v = _load().get(mission_key(sectors)) or {}
+    if v.get("eclipse_rho") is not None:                # SINC-d D1: the last exact run's eclipse of the S slots
+        from .cost_estimate import ECLIPSE_KEY
+        out[ECLIPSE_KEY] = float(v["eclipse_rho"])
     return out
 
 

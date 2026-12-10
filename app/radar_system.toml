@@ -968,6 +968,7 @@ theta_deg = [0, 20, 40, 55, 65, 70, 75]
 instant_sky_move_deg   = 1.0    # V2: an instant profile is computed again when a body, the galactic frame or the volume moved more than this in the ship frame
 instant_sky_radius_rel = 0.10   # V2: ... or when a body's apparent radius (or its closing-speed spread) changed by more than this fraction
 instant_cache_max      = 256    # instant profiles kept on disk (core/.instant_profile_cache.json), the oldest dropped first
+eclipse_rho_step       = 0.01   # SINC-d D1 (user, 10 Dec 2026): the eclipse of the common S slots (step 5.2 coupling) in the instant profiles, rounded UP on this step (D, prudent; 0 = no eclipse in the fast estimate)
 
 [tool.pattern]                # radiation-pattern computation (core/antenna.py)
 r_max_lam_d  = 8.0              # radius evaluated around boresight, lambda / D_env (main lobe + near sidelobes)
@@ -1254,6 +1255,7 @@ prob_tol_abs = { value = 0.03, unit = "-", status = "D", source = "SINC-a (user,
 fa_tol_sigma = { value = 3.0, unit = "-", status = "D", source = "SINC-a (user, 10 December 2026, framing accepted, MVP value to tighten later by measurement): false-alarm rate per face of the engine within this many sigma of the draws", date = "2026-12-10" }
 fa_tol_pct = { value = 10.0, unit = "%", status = "D", source = "SINC-a (user, 10 December 2026, framing accepted, MVP value to tighten later by measurement): else within this relative gap", date = "2026-12-10" }
 slice_identity_rtol = { value = 1e-9, unit = "-", status = "D", source = "SINC-a (user, 10 December 2026, framing accepted, MVP value to tighten later by measurement): an exact slice with an empty track file gives the plan back within this", date = "2026-12-10" }
+face_abs_floor = { value = 0.01, unit = "-", status = "D", source = "SINC-d (user, 10 December 2026, recommendation D1 applied): a face quantity is out of tolerance only when beyond face_tol_pct AND beyond this share of the face resource (energy: of the face reference power; S, Ku time: of the time), the relative gap of a tiny load meaning nothing", date = "2026-12-10" }
 
 [sim.kkv_launch]        # flight of the KKVs launched by the ships, Truth only (radar classes unchanged); Documentation/KKV_flight_specification.md
 eject_speed_mps = { value = 75.0, unit = "m/s", status = "V", source = "ejection speed out of the cell along its normal, relative to the ship (NISO and enemy ships, C4-C5) (user, 6 Dec 2026)", date = "2026-12-06" }
