@@ -709,3 +709,69 @@ def test_oracle_look_many_equals_one_at_a_time():
     many = b.look_many(looks)
     assert many == one and a.scoring == b.scoring
     assert sum(len(e) for e in one) > 100 and sum(1 for e in one if not e) > 100
+
+
+def test_player_clock_to_engine_adapter(small_plan, tmp_path):
+    """RMPv2 R5-min R5m-b1 (M10): the clock -> engine adapter. Advance: the played detections are the fast engine's,
+    each placed at its range along the look's direction moved by its offsets; the rates per face. Restart (M8): a new
+    engine at t with an empty state, its looks those of a full run from t on (the scheduler brought there, no look
+    before t judged). Clock (M4): x achieved = x asked when the engine holds the pace; under a wall-time budget the
+    clock slows down and the alert is raised; the speeds capped at the last of play_speeds; persistence (M6)."""
+    from loop import fastengine as fe
+    from loop import player as lp
+    mission, res = small_plan
+    inputs = _fast_inputs(res)
+    tp = str(tmp_path / "t.tables.pkl")
+    make = lambda: fe.FastEngine(inputs, mission, seed=8, tables_path=tp)        # noqa: E731
+    ref = make()
+    steps = []
+    while ref.t < 2.0 - 1e-12:
+        steps.append(ref.advance(lp.PLAY_STEP_S))
+    full = fe.FastStep.merge(steps, ref.sched)
+    pl = lp.RadarPlayer(make)
+    assert pl.advance_to(2.0) == pytest.approx(2.0)
+    shown = pl.plots_at(2.0)
+    plots = [p for p, _a in shown]
+    assert full.detections and len(plots) == len(full.detections)
+    assert all(0.0 < a <= 1.0 for _p, a in shown)
+    looks = {lk.look_id: lk for lk in full.looks}
+    for p, d in zip(plots, full.detections):
+        assert p.t_s == d.t_s and p.range_km == d.range_km and p.false_alarm == (d.echo_index < 0)
+        assert np.linalg.norm(p.pos_ship_km) == pytest.approx(d.range_km)
+        u_c = np.asarray(looks[d.look_id].dir_ship, float)
+        off = np.degrees(np.arccos(np.clip(np.dot(p.dir_ship, u_c / np.linalg.norm(u_c)), -1.0, 1.0)))
+        assert off == pytest.approx(np.hypot(d.off_u_deg, d.off_v_deg), abs=0.01)
+    r = pl.rates()
+    assert sum(v["looks_per_s"] for v in r.values()) > 0.0
+    assert all(v["detections_per_s"] >= 0.0 and v["false_alarms_per_s"] >= 0.0 for v in r.values())
+    assert pl.plots_at(2.0 + lp.PERSIST_S) == []
+    pl.restart(1.5)
+    assert pl.t == pytest.approx(1.5) and pl.plots_at(1.5) == []
+    pl.advance_to(2.0)
+    assert all(p.t_s >= 1.5 for p, _a in pl.plots_at(2.0))
+    again = make()
+    again.sched.advance(1.5)
+    again.t = again._horizon = 1.5
+    st = again.advance(0.5)
+    want = sorted(float(t) for t in full.lk_t if t >= 1.5)
+    assert sorted(float(t) for t in st.lk_t) == pytest.approx(want)
+    now = [0.0]
+    wall = lambda: now[0]                                                       # noqa: E731
+    pc = lp.PlayClock(lp.RadarPlayer(make, wall=wall), speed=10.0, wall=wall)
+    pc.play()
+    for _ in range(3):
+        now[0] += 0.1
+        pc.tick()
+    assert pc.t == pytest.approx(3.0) and pc.achieved == pytest.approx(10.0) and not pc.alert
+
+    def slow():                                                                  # every wall reading: 0.05 s later
+        now[0] += 0.05
+        return now[0]
+    pc2 = lp.PlayClock(lp.RadarPlayer(make, wall=slow), speed=100.0, wall=slow, budget_s=0.0)
+    pc2.play()
+    for _ in range(3):
+        pc2.tick()
+    assert pc2.t < 3 * 100.0 * 0.1 and pc2.achieved < lp.PACE_ALERT_FRAC * 100.0 and pc2.alert
+    pc2.seek(4.0)
+    assert pc2.t == pytest.approx(4.0) and pc2.achieved is None
+    assert pc2.set_speed(1000.0) == lp.SPEEDS[-1] == 100.0 and pc2.set_speed(40.0) == 30.0

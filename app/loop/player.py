@@ -1,0 +1,237 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+PLAYER -- the clock -> engine adapter of the radar layer (RMPv2 R5-min, step R5m-b1, decisions M3, M4, M6, M7, M8 and
+M13 of Documentation/RMPv2_specification.md section 10, the user, 9-10 December 2026). No GUI: the Scenario Editor's
+radar layer (R5m-b2) runs it in a worker thread and reads what it shows from it.
+
+  RadarPlayer  the fast engine (loop/fastengine.py) advanced in played steps (tool.loop.play_step_s) up to an asked
+               instant, within a wall-time budget when one is given; restart(t) after a move of the slider: a new
+               engine at t with an empty state (M8: its scheduler brought to t without any look judged); the
+               detections kept for tool.loop.detection_persist_s of scenario time with their fading (M6, M12), placed
+               at the direction and range the engine gives (the look's commanded direction and the echo's offsets in
+               the face frame); per face the looks, detections and false alarms per second (M7).
+  PlayClock    the clock of the layer: it asks speed x wall time, never beyond what the engine reached (T4: the clock
+               slows down when the engine does not hold the pace and says so: x asked, x achieved, alert below
+               tool.loop.pace_alert_frac of the asked speed, M4); the speeds of tool.loop.play_speeds (M13, x100 at most).
+
+The wall clock is injectable (tests). Every public method of RadarPlayer takes its lock: the display thread may read
+while the worker advances. Uses loop/ and core/ only (never sim/): the engine comes from a factory.
+"""
+from __future__ import annotations
+
+import math
+import threading
+import time
+from collections import deque
+from dataclasses import dataclass
+from typing import Callable, Deque, Dict, List, Optional, Tuple
+
+import numpy as np
+
+from core import optimizer as opt
+from core.params import P
+
+from .engine import PLAY_STEP_S
+
+PERSIST_S = float(P.get("tool.loop.detection_persist_s"))      # M6: a detection shown this long (scenario time)
+PACE_ALERT_FRAC = float(P.get("tool.loop.pace_alert_frac"))    # M4: x achieved below this share of x asked: alert
+SPEEDS: Tuple[float, ...] = tuple(float(x) for x in P.get("tool.loop.play_speeds"))   # M13
+RATE_WINDOW_S = 1.0          # M7: the per-face rates over the last this of scenario time
+PACE_WINDOW_S = 2.0          # x achieved measured over the last this of wall time
+_FACE_AX = [tuple(np.array(v, float) for v in opt.face_frame(p)) for p in opt.FACE_PHI]   # (n, e_u, e_v) per face
+
+
+def detection_dir(dir_ship, face: int, off_u_deg: float, off_v_deg: float) -> np.ndarray:
+    """The unit direction (ship frame) of an echo at (off_u, off_v) from the look's commanded direction, in the face's
+    local axes at the beam axis: the inverse of sim/oracle.Oracle.look (off = atan2(d . a, d . d_c))."""
+    d_c = np.asarray(dir_ship, float)
+    d_c = d_c / np.linalg.norm(d_c)
+    e_u = _FACE_AX[int(face)][1]
+    a_h = e_u - (e_u @ d_c) * d_c
+    a_h = a_h / np.linalg.norm(a_h)
+    a_v = np.cross(d_c, a_h)
+    d = d_c + math.tan(math.radians(off_u_deg)) * a_h + math.tan(math.radians(off_v_deg)) * a_v
+    return d / np.linalg.norm(d)
+
+
+@dataclass(frozen=True)
+class Plot:
+    """A detection as the radar layer draws it: instant, face, band, measured range and range rate, direction and
+    position in the ship frame (km). false_alarm: for the counters of M7 only, never for the drawing (the radar
+    cannot tell them apart, M6)."""
+    t_s: float
+    face: int
+    band: str
+    range_km: float
+    range_rate_mps: float
+    dir_ship: Tuple[float, float, float]
+    pos_ship_km: Tuple[float, float, float]
+    false_alarm: bool
+
+
+class RadarPlayer:
+    """The fast engine played up to an asked instant; engine_factory(): a FastEngine at t = 0 (its scheduler not
+    advanced yet)."""
+
+    def __init__(self, engine_factory: Callable[[], object], t0_s: float = 0.0, step_s: float = PLAY_STEP_S,
+                 persist_s: float = PERSIST_S, wall: Callable[[], float] = time.perf_counter):
+        self._factory = engine_factory
+        self.step_s = float(step_s)
+        self.persist_s = float(persist_s)
+        self._wall = wall
+        self._lock = threading.RLock()
+        self.restart(t0_s)
+
+    # ------------------------------------------------------------------------------------------------- state
+    @property
+    def t(self) -> float:
+        with self._lock:
+            return float(self._eng.t)
+
+    def restart(self, t0_s: float) -> None:
+        """M8: a new engine at t0_s with an empty state (no detection kept, no track): its scheduler brought to t0_s,
+        the looks before t0_s never judged."""
+        with self._lock:
+            eng = self._factory()
+            t0 = max(0.0, float(t0_s))
+            if t0 > 0.0:
+                eng.sched.advance(t0)                   # (the tasks started before t0 dropped: no look judged)
+                eng.t = t0
+                eng._horizon = t0
+                eng._pending = {}
+            self._eng = eng
+            self._plots: Deque[Plot] = deque()
+            self._counts: Deque[Tuple[float, np.ndarray]] = deque()   # (t1 of a step, [looks, dets, fa] x 4 faces)
+            self.t_start = t0
+
+    # ------------------------------------------------------------------------------------------------- advance
+    def advance_to(self, t_target: float, budget_s: Optional[float] = None) -> float:
+        """Played steps up to t_target, stopped early when budget_s of wall time is spent (the clock then slows
+        down); the instant reached."""
+        with self._lock:
+            eng = self._eng
+            start = self._wall()
+            while eng.t < float(t_target) - 1e-12:
+                st = eng.advance(min(self.step_s, float(t_target) - eng.t))
+                self._take(st)
+                if budget_s is not None and self._wall() - start >= budget_s:
+                    break
+            self._prune(eng.t)
+            return float(eng.t)
+
+    def _take(self, st) -> None:
+        c = np.zeros((3, 4))
+        if st.n_looks:
+            c[0] = np.bincount(np.asarray(st.ev["face"])[st.lk_e], minlength=4)[:4]
+        if st.detections:
+            where = {int(lid): j for j, lid in enumerate(st.lk_id.tolist())}
+            for d in st.detections:
+                fa = d.echo_index < 0
+                c[2 if fa else 1, int(d.face)] += 1
+                lk = st.look_object(where[int(d.look_id)])
+                u = detection_dir(lk.dir_ship, d.face, d.off_u_deg, d.off_v_deg)
+                self._plots.append(Plot(float(d.t_s), int(d.face), d.band, float(d.range_km),
+                                        float(d.range_rate_mps), tuple(float(x) for x in u),
+                                        tuple(float(x) for x in u * d.range_km), bool(fa)))
+        self._counts.append((float(st.t1_s), c))
+
+    def _prune(self, t_now: float) -> None:
+        while self._plots and self._plots[0].t_s < t_now - self.persist_s:
+            self._plots.popleft()
+        while self._counts and self._counts[0][0] <= t_now - RATE_WINDOW_S:
+            self._counts.popleft()
+
+    # ------------------------------------------------------------------------------------------------- reading
+    def plots_at(self, t_now: float) -> List[Tuple[Plot, float]]:
+        """The detections to draw at t_now, each with its opacity: 1 at its instant, falling linearly to 0 after
+        persist_s (M6, M12); none after t_now (the clock may lag the engine by a step)."""
+        with self._lock:
+            out = []
+            for p in self._plots:
+                age = float(t_now) - p.t_s
+                if 0.0 <= age < self.persist_s:
+                    out.append((p, 1.0 - age / self.persist_s))
+            return out
+
+    def rates(self) -> Dict[int, Dict[str, float]]:
+        """M7: per face the looks, detections and false alarms per second over the last RATE_WINDOW_S of scenario
+        time played (or since the start, when shorter)."""
+        with self._lock:
+            t = float(self._eng.t)
+            span = min(RATE_WINDOW_S, t - self.t_start)
+            tot = sum((c for _t, c in self._counts), np.zeros((3, 4)))
+            k = 1.0 / span if span > 1e-9 else 0.0
+            return {f: {"looks_per_s": float(tot[0, f] * k), "detections_per_s": float(tot[1, f] * k),
+                        "false_alarms_per_s": float(tot[2, f] * k)} for f in range(4)}
+
+
+class PlayClock:
+    """The radar layer's clock (M4, T4): tick() asks the engine speed x the wall time since the last tick and keeps
+    the instant the engine reached; x achieved over the last PACE_WINDOW_S of wall time."""
+
+    def __init__(self, player: RadarPlayer, speed: float = 1.0, t_end_s: Optional[float] = None,
+                 wall: Callable[[], float] = time.perf_counter, budget_s: Optional[float] = None):
+        self.player = player
+        self.t_end_s = t_end_s
+        self._wall = wall
+        self.budget_s = budget_s
+        self.t = player.t
+        self.playing = False
+        self._last = 0.0
+        self._pace: Deque[Tuple[float, float]] = deque()      # (wall dt, scenario dt) of the last ticks
+        self.speed = SPEEDS[0]
+        self.set_speed(speed)
+
+    def set_speed(self, x: float) -> float:
+        """The speed asked, among tool.loop.play_speeds (the nearest at or below x; x100 at most, M4)."""
+        ok = [s for s in SPEEDS if s <= float(x) + 1e-9]
+        self.speed = ok[-1] if ok else SPEEDS[0]
+        self._pace.clear()
+        return self.speed
+
+    def play(self) -> None:
+        self.playing = True
+        self._last = self._wall()
+        self._pace.clear()
+
+    def pause(self) -> None:
+        self.playing = False
+
+    def seek(self, t_s: float) -> None:
+        """M8: the slider moved: the engine restarts at t_s with an empty state."""
+        self.player.restart(t_s)
+        self.t = self.player.t
+        self._last = self._wall()
+        self._pace.clear()
+
+    def tick(self) -> float:
+        """One frame: the engine advanced toward t + speed x (wall time since the last tick); the instant shown."""
+        if not self.playing:
+            return self.t
+        now = self._wall()
+        dw = max(0.0, now - self._last)
+        self._last = now
+        target = self.t + self.speed * dw
+        if self.t_end_s is not None:
+            target = min(target, float(self.t_end_s))
+        t_new = self.player.advance_to(target, self.budget_s)
+        self._pace.append((dw, t_new - self.t))
+        self.t = t_new
+        while len(self._pace) > 1 and sum(w for w, _s in self._pace) - self._pace[0][0] >= PACE_WINDOW_S:
+            self._pace.popleft()
+        if self.t_end_s is not None and self.t >= float(self.t_end_s) - 1e-12:
+            self.playing = False
+        return self.t
+
+    @property
+    def achieved(self) -> Optional[float]:
+        """x achieved (scenario time / wall time) over the last ticks; None before two ticks."""
+        w = sum(x for x, _s in self._pace)
+        return sum(s for _w, s in self._pace) / w if w > 1e-9 else None
+
+    @property
+    def alert(self) -> bool:
+        """M4: x achieved below pace_alert_frac of x asked (the badge turns orange)."""
+        a = self.achieved
+        return a is not None and a < PACE_ALERT_FRAC * self.speed
