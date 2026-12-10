@@ -328,3 +328,16 @@ x113 played on the main PC).
 | M10 | checks | a headless test of the clock -> engine adapter (advance, slow-down, restart), x achieved measured in the window (R5m-e, g-5 decided again if x100 is not held), the user's on-screen check |
 
 Order (user, 9 December 2026, as recommended): DI-4h, then R1 h, then the sincerisation pass SINC, then R5-min coded.
+
+Variables settled before coding (user, 10 December 2026):
+
+| # | Point | Decision |
+|---|---|---|
+| M11 | colour of a detection | the colour of the classification it is associated with, `pending` by default until the CMS or the operator applies one (`[tool.display.identity_colors]`, pending #FFFF00); in R5-min no association (no tracks): every detection pending |
+| M12 | size and fading | 6 px, opacity falling linearly over the 5 s of scenario time of M6 |
+| M13 | speeds with the radar layer | x1, x10, x30, x50, x100 |
+| M14 | plan cache | open: the user asked the impact of a missing cache and of a cache computed on another scenario than the one played (answer given 10 December 2026, decision pending) |
+
+Sub-steps proposed: R5m-b1 clock -> engine adapter (`loop/player.py`, no GUI, headless test), R5m-b2 the editor's
+clock (radar layer switch, speeds, slow-down badge), R5m-c the view selector, R5m-d the detections and the per-face
+counters, R5m-e the launcher `RMPv2.bat` and the speed measured in the window.
