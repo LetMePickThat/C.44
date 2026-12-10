@@ -202,6 +202,10 @@ OCC_COLOR = "#a0a0a0"
 MASK_COLOR = "#e07b00"
 ALERT_COLOR = "#ff8c00"                             # the radar layer's alerts (pace badge M4, drift M18)
 PLOT_SIZE_PX = 6.0                                  # M12: a detection's dot (user, 10 December 2026)
+BEAM_COLOR = str(P.get("tool.loop.beam_color"))     # M20: the search beams really transmitted (user, 10 December 2026)
+BEAM_OPACITY = float(P.get("tool.loop.beam_opacity"))
+BEAM_OUTLINE_OPACITY = float(P.get("tool.loop.beam_outline_opacity"))
+BEAM_KEEP_S = 10.0                                  # M20: a longer gap between two frames: the instant alone
 RADAR_BOX_PERIOD_S = 0.25                           # M17: the counters' box refreshed at most this often (wall time)
 MIN_IDLE_MS = 1                                   # event-loop time kept between two frames (mouse live while playing)
 SIDEREAL_MONTH_S = 27.321661 * 86400.0            # the Moon's orbit drawn over one sidereal month
@@ -1511,6 +1515,16 @@ class SimView(QWidget):
             b.clicked.connect(lambda _c=False, m=mode: self.set_radar_view(m))
             self._radar_view_group.addButton(b)
             self.radar_view_buttons[mode] = b
+        # M20 (user, 10 December 2026): the search beams really transmitted, shown with the detections; on at start
+        self.bt_beams = QToolButton()
+        self.bt_beams.setText("Beams")
+        self.bt_beams.setCheckable(True)
+        self.bt_beams.setChecked(True)
+        self.bt_beams.setToolTip("The search beams the arrays transmit (real aperture and -3 dB beamwidth), each shown "
+                                 "for its real dwell, at least one frame")
+        self.bt_beams.setVisible(False)
+        self.bt_beams.toggled.connect(lambda _c: self._draw_frame() if self.truth is not None else None)
+        self._beam_t_prev: Optional[float] = None        # M20: the instant of the frame before (the looks between)
         self._radar_box = None                          # M17, M18: the counters and the drift over the 3D view
         self._radar_box_wall = 0.0
         self.slider = uc.MarkedSlider()                 # L4: the events as marks on it
@@ -1518,7 +1532,7 @@ class SimView(QWidget):
         self.slider.valueChanged.connect(self._on_slider)
         self.time_label = QLabel()
         for w in (self.bt_back, self.bt_play, self.bt_fwd, self.cb_speed, self.lb_pace,
-                  *self.radar_view_buttons.values()):
+                  *self.radar_view_buttons.values(), self.bt_beams):
             play.addWidget(w)
         play.addWidget(self.slider, 1)
         play.addWidget(self.time_label)
@@ -2054,6 +2068,7 @@ class SimView(QWidget):
         self.lb_pace.setVisible(True)
         for b in self.radar_view_buttons.values():
             b.setVisible(True)
+        self.bt_beams.setVisible(True)
         if self._radar_box is None:
             self._radar_box = v3.InfoBox(self.plotter, mono=True)
         self._radar_box.set_visible(True)
@@ -2089,6 +2104,62 @@ class SimView(QWidget):
         rgba[:, 3] = np.clip(np.array([a for _p, a in plots]) * 255.0, 0, 255).astype(np.uint8)
         self._poly(name, pts, rgb=rgba, style="points", point_size=PLOT_SIZE_PX, render_points_as_spheres=False,
                    lighting=False)
+
+    def _draw_beams(self) -> None:
+        """M20: the search beams the arrays transmit, each a truncated cone from its real aperture (the face, or the
+        sub-aperture of a partition dwell) at its real -3 dB TX beamwidth to its volume's range (loop/beams.py),
+        shown for its real dwell: the looks met since the frame before (a look shorter than a frame drawn in one
+        frame); paused, the looks transmitting at the instant. Blue, constant opacity; the confirmations and the
+        track updates have no beam before R3 (E1)."""
+        name, edge = f"{DYN}radar_beams", f"{DYN}radar_beam_ends"
+        t = float(self.t)
+        t_a = self._beam_t_prev
+        self._beam_t_prev = t
+        got = None
+        if self._radar_shows_plots() and self.bt_beams.isChecked():
+            if t_a is None or t_a > t or t - t_a > BEAM_KEEP_S:   # (a jump, a restart: the instant alone)
+                t_a = t
+            got = self.radar.beams_between(t_a, t)
+        if got is None or len(got[2]) == 0:
+            self._surface(name, np.zeros((0, 3)), np.zeros(0, np.int64))
+            self._poly(edge, np.zeros((0, 3)))
+            return
+        base, d, rng, _face = got
+        n, k = base.shape[0], base.shape[1]
+        near = sgeo.ARRAY_KM + 1e-3 * base                                  # (n, k, 3) km from the centre of gravity
+        far = near + rng[:, None, None] * d
+        m = self._ship_to_view(t).T
+        pts = np.concatenate([near, far], axis=1).reshape(-1, 3) @ m        # per beam: k near, then k far
+        i = np.arange(k)
+        j = (i + 1) % k
+        quad = np.c_[np.full(k, 4), i, j, k + j, k + i]                     # (k, 5) for one beam
+        off = (2 * k * np.arange(n))[:, None, None]
+        faces = np.concatenate([np.full((n, k, 1), 4, np.int64), quad[None, :, 1:] + off], axis=2)
+        self._surface(name, pts, faces.ravel(), color=BEAM_COLOR, opacity=BEAM_OPACITY, lighting=False)
+        ring = np.c_[np.full(n, k + 1), (k + np.r_[i, 0])[None, :] + 2 * k * np.arange(n)[:, None]]
+        self._poly(edge, pts, lines=ring.ravel().astype(np.int64), color=BEAM_COLOR, opacity=BEAM_OUTLINE_OPACITY,
+                   lighting=False)
+
+    def _surface(self, name: str, pts: np.ndarray, faces: np.ndarray, **style) -> None:
+        """A dynamic surface (the M20 beams): one actor, its mesh replaced in place at each frame (the count of
+        beams changes); hidden when not drawn in a frame."""
+        self._used.add(name)
+        e = self._dyn.get(name)
+        if len(pts) == 0:
+            if e is not None:
+                e[2].SetVisibility(False)
+            return
+        new = pv.PolyData(np.asarray(pts, float), faces=np.asarray(faces, np.int64))
+        if e is None:
+            mesh = new
+            actor = self.plotter.add_mesh(mesh, name=name, render=False, **style)
+            _near_camera_precision(actor, mesh)
+            self._dyn[name] = [("surface",), mesh, actor]
+            self._poly_color[name] = style.get("color")
+            return
+        e[1].ShallowCopy(new)
+        e[1].Modified()
+        e[2].SetVisibility(True)
 
     def _show_radar_box(self, force: bool = False) -> None:
         """M17, M18: per face looks / detections / false alarms per second, then the attitude turned since t_nav and
@@ -2132,6 +2203,7 @@ class SimView(QWidget):
     def _radar_hidden(self) -> None:
         for b in self.radar_view_buttons.values():
             b.setVisible(False)
+        self.bt_beams.setVisible(False)
         if self._radar_box is not None:
             self._radar_box.set_visible(False)
 
@@ -4417,6 +4489,7 @@ class SimView(QWidget):
         else:
             self._frame_ship()
         self._draw_detections()
+        self._draw_beams()
         self._draw_selection()
         self._draw_encounter()
         self._hide_unused()

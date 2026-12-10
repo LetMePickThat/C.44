@@ -265,6 +265,7 @@ tasks = [
   { id = "R5m-d", title = "Raw detections live on KKV test with the fixed plan", state = "done", owner = "claude", date = "2026-12-10", note = "6 px pending dots fading over 5 s; per-face counters box; drift lines: attitude since t_nav, real vs plan sky noise per face, orange > 1 deg / 0.5 dB (M17-M19, sim/radar_drift.py); not checked on screen yet" },
   { id = "R5m-e", title = "Speed measured in the window (x100 held?); g-5 decided again if not", state = "todo", owner = "both", note = "launcher done with R5m-b (Radar Mission Player.bat); the pace at x100 to read on the badge during the on-screen check" },
   { id = "R5m-f", title = "Tests (user's OK)", state = "done", owner = "both", date = "2026-12-10", note = "adapter (with recent looks), drift meter, parameters read: passed (a first drift failure fixed: attitude angle by atan2)" },
+  { id = "R5m-h", title = "Search beams really transmitted, drawn in the player (M20)", state = "done", owner = "both", date = "2026-12-10", note = "asked by the user: truncated cones from the real aperture (face octagon or partition sub-aperture) at the real -3 dB TX beamwidth, to the farthest range of the volumes served (relief, option B), real dwell (one frame at least), blue, Beams button; search only (confirmation / tracking in R3); test_player_search_beams passed; checked on screen by the user (KKV test)" },
   { id = "R5m-g", title = "On-screen check by the user: MVP reached", state = "todo", owner = "user" },
 ]
 

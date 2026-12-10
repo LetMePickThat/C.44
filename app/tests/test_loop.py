@@ -781,3 +781,67 @@ def test_player_clock_to_engine_adapter(small_plan, tmp_path):
     pc2.seek(4.0)
     assert pc2.t == pytest.approx(4.0) and pc2.achieved is None
     assert pc2.set_speed(1000.0) == lp.SPEEDS[-1] == 100.0 and pc2.set_speed(40.0) == 30.0
+
+
+def test_player_search_beams(small_plan, tmp_path):
+    """RMPv2 R5-min M20: the search beams of a frame. The looks drawn in a frame covering (t_a, t_b] are those whose
+    real transmission [t, t + dwell] meets it (paused: those transmitting at the instant), the search looks only; at
+    most n_max, the latest. Each beam: its base on the face's aperture (in the face plane, within the octagon), its
+    edge directions around the pointing at the real -3 dB beamwidth (the scan broadening along the scan plane only),
+    its length the volume's range; a restart keeps no look before it. (The small plan's looks are quarter-face
+    partition beams: their widths are the sub-aperture's.)"""
+    from core import environment as env
+    from core import radar_model as rm
+    from loop import fastengine as fe
+    from loop import player as lp
+    from loop.schedule import parse_plan_ref
+    mission, res = small_plan
+    inputs = _fast_inputs(res)
+    tp = str(tmp_path / "t.tables.pkl")
+    make = lambda: fe.FastEngine(inputs, mission, seed=8, tables_path=tp)        # noqa: E731
+    ref = make()
+    steps = []
+    while ref.t < 2.0 - 1e-12:
+        steps.append(ref.advance(lp.PLAY_STEP_S))
+    full = fe.FastStep.merge(steps, ref.sched)
+    ts = np.asarray(full.ev["t_s"])[full.lk_e]
+    te = ts + np.asarray(full.ev["duration_s"])[full.lk_e]
+    pl = lp.RadarPlayer(make)
+    pl.advance_to(2.0)
+    base, d, rng, face = pl.beams_between(1.0, 1.5)
+    want = int(((ts <= 1.5) & (te > 1.0)).sum())
+    assert want > 0 and len(rng) == want == len(base) == len(d) == len(face)
+    paused = pl.beams_between(1.2, 1.2)
+    assert len(paused[2]) == int(((ts <= 1.2) & (te >= 1.2)).sum())
+    ranges = {s["id"]: float(s["range_km"]) for s in mission["sectors"]}
+    assert all(any(r == pytest.approx(v) for v in ranges.values()) for r in rng)
+    assert np.allclose(np.linalg.norm(d, axis=-1), 1.0)
+    sel = (ts <= 1.5) & (te > 1.0)
+    p = np.asarray(full.lk_p)[sel]
+    s = ref.sched
+    for j in range(len(rng)):
+        n, eu, ev = (np.asarray(x) for x in env.face_frame(int(face[j])))
+        c = env.array_centre_m(int(face[j]))
+        assert np.allclose((base[j] - c) @ n, 0.0, atol=1e-9)              # on the face's plane
+        assert np.linalg.norm(base[j] - c, axis=-1).max() < 0.6 * 4.2       # within the octagon (envelope 4.17 m)
+        i = int(p[j])
+        sid, ib = parse_plan_ref(s.p_ref[i])
+        wf = s.plans[sid]["wf"][ib]
+        kind = rm.tx_subaperture(wf)
+        f = float(s.p_freq[i])
+        k = rm.lambda_m(f) / rm.ARRAY_ENVELOPE_M
+        if kind is None:                                                    # the real -3 dB widths in (u, v)
+            du = dv = rm._pattern(f).tx.hpbw * k
+        else:
+            sa = rm.subaperture(wf.band, kind)
+            du, dv = sa.hpbw_u * k, sa.hpbw_v * k
+            off = np.linalg.norm(base[j].mean(axis=0) - c)                  # the base on its sub-aperture
+            assert off > 0.5
+        u0, v0 = (float(x) for x in s.p_uv[i])
+        uu, vv = d[j] @ eu, d[j] @ ev
+        if np.all(uu * uu + vv * vv < 0.9998):                              # (not clipped at the face's horizon)
+            assert np.allclose(((uu - u0) / (du / 2)) ** 2 + ((vv - v0) / (dv / 2)) ** 2, 1.0, atol=1e-6)
+    few = pl.beams_between(1.0, 1.5, n_max=3)
+    assert len(few[2]) == 3
+    pl.restart(1.5)
+    assert len(pl.beams_between(1.0, 1.4)[2]) == 0

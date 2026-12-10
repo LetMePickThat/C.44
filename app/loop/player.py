@@ -39,6 +39,8 @@ PERSIST_S = float(P.get("tool.loop.detection_persist_s"))      # M6: a detection
 PACE_ALERT_FRAC = float(P.get("tool.loop.pace_alert_frac"))    # M4: x achieved below this share of x asked: alert
 SPEEDS: Tuple[float, ...] = tuple(float(x) for x in P.get("tool.loop.play_speeds"))   # M13
 RATE_WINDOW_S = 1.0          # M7: the per-face rates over the last this of scenario time
+BEAM_MAX = int(P.get("tool.loop.beam_max_per_frame"))        # M20: beams of one frame at most (0: no cap)
+BEAM_KEEP_S = 10.0           # M20: the looks kept this long after their end (scenario time) for the frames to come
 RECENT_LOOKS_MAX = 64        # M18: the looks of a face whose sky noise is compared (user, 10 December 2026)
 PACE_WINDOW_S = 2.0          # x achieved measured over the last this of wall time
 _FACE_AX = [tuple(np.array(v, float) for v in opt.face_frame(p)) for p in opt.FACE_PHI]   # (n, e_u, e_v) per face
@@ -107,6 +109,9 @@ class RadarPlayer:
             self._counts: Deque[Tuple[float, np.ndarray]] = deque()   # (t1 of a step, [looks, dets, fa] x 4 faces)
             self._recent: Deque[Tuple[float, np.ndarray, np.ndarray, np.ndarray]] = deque()   # (t1, face, band,
             #                                                                    pointing) of the looks of a step
+            self._looks: Deque[Tuple[float, np.ndarray, np.ndarray, np.ndarray, np.ndarray]] = deque()   # M20: (last
+            #                                         end, start, end, pointing, rank in the dwell) of a step's looks
+            self._shapes = None                                         # M20: loop.beams.BeamShapes, at first use
             self.t_start = t0
 
     # ------------------------------------------------------------------------------------------------- advance
@@ -131,6 +136,10 @@ class RadarPlayer:
             c[0] = np.bincount(faces, minlength=4)[:4]
             self._recent.append((float(st.t1_s), faces.astype(np.int64), np.asarray(st.ev["band"])[st.lk_e].astype(
                 np.int64), np.asarray(st.lk_p, np.int64)))
+            ts = np.asarray(st.ev["t_s"], float)[st.lk_e]
+            te = ts + np.asarray(st.ev["duration_s"], float)[st.lk_e]
+            lk_p = np.asarray(st.lk_p, np.int64)
+            self._looks.append((float(te.max()), ts, te, lk_p, lk_p - np.asarray(st.ev["p0"], np.int64)[st.lk_e]))
         if st.detections:
             where = {int(lid): j for j, lid in enumerate(st.lk_id.tolist())}
             for d in st.detections:
@@ -150,6 +159,8 @@ class RadarPlayer:
             self._counts.popleft()
         while self._recent and self._recent[0][0] <= t_now - RATE_WINDOW_S:
             self._recent.popleft()
+        while self._looks and self._looks[0][0] < t_now - BEAM_KEEP_S:
+            self._looks.popleft()
 
     # ------------------------------------------------------------------------------------------------- reading
     def plots_at(self, t_now: float) -> List[Tuple[Plot, float]]:
@@ -174,6 +185,34 @@ class RadarPlayer:
             return {f: {"looks_per_s": float(tot[0, f] * k), "detections_per_s": float(tot[1, f] * k),
                         "false_alarms_per_s": float(tot[2, f] * k)} for f in range(4)}
 
+
+    def beams_between(self, t_a: float, t_b: float, n_max: int = BEAM_MAX):
+        """M20: the search beams to draw in a frame covering (t_a, t_b] of scenario time: every look whose real
+        transmission [t, t + dwell] meets it (a look shorter than a frame is thus drawn in one frame), or, when
+        t_a == t_b (paused), the looks transmitting at t_b; at most n_max of the latest (0: all). (base (n, sides,
+        3) metres from the aperture station in the ship frame, unit directions (n, sides, 3), range km (n,), face
+        (n,)): loop.beams.BeamShapes.shapes."""
+        from . import beams as bm
+        with self._lock:
+            if self._shapes is None:
+                self._shapes = bm.BeamShapes(self._eng)
+            t_a, t_b = float(t_a), float(t_b)
+            ps, qs, ts = [], [], []
+            for t_last, t0, t1, p, q in self._looks:
+                if t_last < t_a:
+                    continue
+                sel = (t0 <= t_b) & ((t1 > t_a) if t_b > t_a else (t1 >= t_a))
+                if sel.any():
+                    ps.append(p[sel])
+                    qs.append(q[sel])
+                    ts.append(t0[sel])
+            if not ps:
+                return self._shapes.shapes(np.zeros(0, np.int64), np.zeros(0, np.int64))
+            p, q, t0 = np.concatenate(ps), np.concatenate(qs), np.concatenate(ts)
+            if n_max and len(p) > n_max:
+                keep = np.argsort(t0, kind="stable")[-int(n_max):]
+                p, q = p[keep], q[keep]
+            return self._shapes.shapes(p, q)
 
     def recent_looks(self, n_max: int = RECENT_LOOKS_MAX) -> Dict[int, List[Tuple[tuple, str, float]]]:
         """M18: per face, up to n_max distinct pointings looked at over the last RATE_WINDOW_S of scenario time

@@ -190,6 +190,11 @@ class RadarLayer(QObject):
         """M6, M12: the detections to draw at t_s with their opacity ([] when the radar does not run)."""
         return self.player.plots_at(t_s) if self.player is not None and self.active else []
 
+    def beams_between(self, t_a: float, t_b: float):
+        """M20: the search beams of a frame covering (t_a, t_b] (loop.player.RadarPlayer.beams_between), None when
+        the radar does not run."""
+        return self.player.beams_between(t_a, t_b) if self.player is not None and self.active else None
+
     def rates(self):
         """M7, M17: per face looks / detections / false alarms per second (None when the radar does not run)."""
         return self.player.rates() if self.player is not None and self.active else None
