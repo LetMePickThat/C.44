@@ -9,6 +9,8 @@ metadata:
 
 At the start of the next session, remind the user (in French) of:
 
+**10 Dec 2026 late (other machine), SINC-d CORRECTIONS CODED (user: apply all D1-D7)**: model V6.55.0, spec section 8 tracker, journal 32, tests/test_sinc_corrections.py (NOT RUN). Measured: S3_after 0 track out of tolerance (was 67), 0 reach disagreement (was 12), face sums +8..+14 % (prudent, above the 10 % sum tolerance); D6_after S02 monotonic, fast +1..+13 %; S2_after (tools/sinc/results) re-run with eclipse passes and per-face keep. Residuals to tell the user: raw estimate at the table frequency (2.8 GHz) can pick another plan than the exact (E_EARTH -31 %); EARTH F4 1.23. NOT DONE (needs the user's OK): N3, refreeze (REFERENCE_VERSION), the KKV test exact redone for S5 / D7.
+
 **10 Dec 2026 (other machine), SINC-d D1-D7 ANALYSED in autonomy (user)**: causes + recommendations in Sincerisation_specification.md section 7 (also report synthesis, journal 31), measurements tools/sinc/d_findings.py (d1, d45, d6). D1/D2 eclipse coupling missing from the fast estimate's instant profiles; D3 saturated mission without R3c (accept for MVP); D4/D5 fast track cost lacks jammer + sky T_sys; D6 filter state on a range rounded UP (not prudent) + level thresholds (decision 23: serve the cheapest tenable level?); D7 relieved volume's false alarms in tracking.budget. NOTHING CODED. NEXT: show the user the section 7 table in French and take his decision on each fix (most are model changes -> MODEL_VERSION, N3 with his OK); then R5-min.
 
 **10 Dec 2026 night (MAIN PC), SINC b / c / c2 DONE in autonomy**: Sincerisation_report.md (synthesis D1-D7),
