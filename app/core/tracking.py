@@ -1511,14 +1511,22 @@ def sector_budget(sec: dict, r: dict, P: np.ndarray, p_avg_max_w: float, ku_sky:
     # others (core/redundancy) makes only its own planned positions, the relieving volumes count those of its extent.
     # Per face, its own planned positions over those of its whole extent (budget(): 0 relieved in full, 1 not relieved)
     fa_scale = np.clip(np.asarray(sec.get("_fa_scale", np.ones(4)), float), 0.0, 1.0)
+    # (user, 10 December 2026: no false alarm was ever seen in a relieved volume) a volume that relieves others listens,
+    # with the share of its positions in their directions, out to their range (core/redundancy, the relief: the
+    # mission's "_listen_ext"): those positions test the range cells out there too, at the same Pfa per cell
+    ext = [(float(f_), max(float(rb), float(r_det))) for f_, rb in (sec.get("_listen_ext") or []) if float(f_) > 0]
+    f_ext = min(1.0, sum(f_ for f_, _r in ext))
+    ext_norm = f_ext / max(sum(f_ for f_, _r in ext), 1e-12)
     cg = []
     ku_missing = 0.0
     v_span = mo.velocity_span_mps(sec)
     for gr in groups:
         w = gr["wf"]
-        cells = rm.independent_cells(r_min_sec, r_det, w["sig_bw_mhz"], w["pulses_per_block"],
-                                     w["velocity_hypotheses"] * w.get("acceleration_hypotheses", 1),
-                                     angle_cells)          # independent cells per position (step 2.2 E1-E5, 2.4 C2)
+        cells_at = lambda r_far: rm.independent_cells(                                            # noqa: E731
+            r_min_sec, r_far, w["sig_bw_mhz"], w["pulses_per_block"],
+            w["velocity_hypotheses"] * w.get("acceleration_hypotheses", 1),
+            angle_cells)                               # independent cells per position (step 2.2 E1-E5, 2.4 C2)
+        cells = (1.0 - f_ext) * cells_at(r_det) + sum(f_ * ext_norm * cells_at(rb) for f_, rb in ext)
         fa_g = gr["pos"] * cells * w.get("pfa", rm.DETECT_PFA) * fa_scale   # Pfa per cell of the waveform (2.3)
         fa += fa_g
         look = (ku_look(gr["theta"], tgt, r_det, p_avg_max_w, rx_sll_db=sll, t_sys_k=t_ku, r_min_km=r_min_sec,
@@ -1998,6 +2006,7 @@ def budget(mission: dict, res: dict) -> dict:
     sky = mission.get("global", {}).get("sky")
     sbs: Dict[str, Dict[float, dict]] = {}
     n_cands: Dict[str, int] = {}
+    listen_ext = (mission.get("global") or {}).get("_listen_ext") or {}
     jobs = []                                         # (sector, its result, its S positions per face, Ku frequency)
     for r in res["sectors"]:
         if r["status"] not in ("OK", "RELIEVED") or (r["status"] == "RELIEVED" and not r.get("wf")):
@@ -2005,6 +2014,8 @@ def budget(mission: dict, res: dict) -> dict:
         # (user, 11 November 2026: the relief takes the search, not the targets; they are confirmed and tracked over
         # the volume's whole extent, whoever detects them)
         sec = {k_: v_ for k_, v_ in secs[r["id"]].items() if k_ != "_relief"}
+        if listen_ext.get(r["id"]):                   # (the relief: it listens further for the volumes it relieves)
+            sec["_listen_ext"] = [tuple(x) for x in listen_ext[r["id"]]]
         m = sph.mask(sec)
         sec_s = dict(sec, _grid_spacing=r.get("beam_spacing_hpbw", rm.BEAM_SPACING_HPBW))   # its lattice (P5)
         P, _, _, _ = mo.search_positions(sec_s, sph, m, r["wf"]["freq_ghz"], sky)    # blinded positions left out

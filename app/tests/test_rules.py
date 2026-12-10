@@ -96,3 +96,43 @@ def test_rules_plan_and_engine_swap(tmp_path):
     st = pl._eng.advance(0.5)
     assert st.n_looks > 0 and int(st.lk_id.min()) >= id_before
     assert float(st.lk_t.min()) >= 1.0 - 1e-9
+
+
+def test_relief_false_alarms(tmp_path):
+    """User, 10 December 2026: a relieved volume's false alarms come from the relieving looks, out to its range. The
+    plan counts the range cells the relieving volume listens to for it (tracking budget, "_listen_ext"); the engines
+    give the pointings in the relief cells the larger share of the (volume, face)'s false alarms (their total kept)
+    and draw them out to the relieved volume's range."""
+    from core import mission as md
+    from core import optimizer as mo
+    from core import tracking as tr
+    from loop import fastengine as fe
+    from loop.interface import RadarInputs
+    base = dict(md.new_sector([]), eps_min_deg=-20.0, eps_max_deg=20.0, phi_min_deg=20.0, phi_max_deg=60.0)
+    mission = {"global": md.empty_mission()["global"],
+               "sectors": [dict(base, id="S01", range_km=500.0, rcs_m2=0.5),
+                           dict(base, id="S02", range_km=2500.0, rcs_m2=500.0, phi_min_deg=30.0, phi_max_deg=50.0)]}
+    res = mo.run(json.loads(json.dumps(mission)), workers=1, keep_plans=True, diagnostics=False)
+    assert "S02" in (res.get("relief") or {}) and res["relief"]["S02"]["by"] == ["S01"]
+    # the plan: S01's false alarms with and without the listening out to S02's range
+    trk = {t["id"]: t for t in res["tracking"]["sectors"]}
+    fa_with = sum(trk["S01"]["false_alarms_per_rr_face"])
+    mis_no = json.loads(json.dumps(mission))
+    no = tr.budget(dict(mis_no, sectors=[dict(s, _relief=None) for s in mis_no["sectors"]]), res)
+    fa_without = sum(next(t for t in no["sectors"] if t["id"] == "S01")["false_alarms_per_rr_face"])
+    assert fa_with > 1.5 * fa_without
+    # the engine: weights above 1 in the relief cells, their mean 1 per (volume, face); ranges out to 2500 km
+    plan = {"version": 1, "t_s": None, "mission_sig": "t", "result": res}
+    eng = fe.FastEngine(RadarInputs(plan=plan, nav=lambda t: {}, oracle=lambda lk: []), mission, seed=3)
+    v = eng.p_valid
+    assert set(np.unique(np.round(eng.p_listen[v]))) == {500.0, 2500.0}
+    s01 = v & (np.array([eng.sched.sector_ids[int(i)] if i >= 0 else "" for i in eng.sched.p_sector]) == "S01")
+    for k in range(4):
+        g = s01 & (eng.p_face == k)
+        if g.any():
+            assert eng.p_fa_w[g].mean() == pytest.approx(1.0, rel=1e-9)
+            assert eng.p_fa_w[g & (eng.p_listen > 600)].min() > 1.0
+    rr = []
+    while eng.t < 20.0:
+        rr += [d.range_km for d in eng.advance(0.5).detections if d.echo_index < 0]
+    assert max(rr) > 500.0 and max(rr) <= 2500.0

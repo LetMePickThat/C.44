@@ -70,6 +70,9 @@ class Outcome:
         self.rng = np.random.default_rng([int(seed), 6403])
         self.fa = fa_per_pointing or {}
         self.volume = volume or {}
+        # (the relief, user 10 December 2026) direction -> (weight of its false alarms, range it listens to), set by
+        # the engine when the plan has a relief (listen_weights); None: every pointing alike, out to its volume's range
+        self.listen: Optional[Dict[tuple, Tuple[float, float]]] = None
         self._faces = [tuple(np.array(v, float) for v in mo.face_frame(p)) for p in mo.FACE_PHI]
 
     # -------------------------------------------------------------------------------------------- geometry
@@ -144,8 +147,13 @@ class Outcome:
                 det.append(Detection(lk.look_id, lk.t_s, lk.face, lk.band, e.range_km, e.range_rate_mps,
                                      e.off_u_deg, e.off_v_deg, snr, idx))
         mean_fa = self.fa.get((sid, int(lk.face)), 0.0)
+        lw = self.listen.get(dir_key(lk.dir_ship)) if self.listen else None
+        if lw is not None:
+            mean_fa *= lw[0]
         if mean_fa > 0.0:
             r_max, v_max = self.volume.get(sid, (float(st.r_bin_km[i]), 0.0))
+            if lw is not None and math.isfinite(lw[1]):
+                r_max = max(r_max, lw[1])
             cell = bm.tx_cell * rm.lambda_m(lk.freq_ghz) / rm.ARRAY_ENVELOPE_M if bm.tx_cell > 0.0 else 0.0
             for _ in range(int(self.rng.poisson(mean_fa))):
                 rho = 0.5 * math.degrees(cell) * math.sqrt(float(self.rng.random()))
@@ -172,3 +180,60 @@ def false_alarms_per_pointing(res: dict, scans: dict) -> Dict[Tuple[str, int], f
             if n_p > 0 and fa > 0.0:
                 out[(t["id"], int(k))] = fa / n_p
     return out
+
+
+def listen_ranges(res: dict, sched, ranges: Dict[str, float]) -> np.ndarray:
+    """Per pointing of the scheduler, the range its look listens to (km; NaN: no volume): its own volume's, or the
+    farthest of the volumes its volume relieves where the pointing falls in their relief cells (core/redundancy:
+    the relief's code in the ship frame, res["relief"]) -- user, 10 December 2026: the false alarms of a relieved
+    volume come from the relieving looks, out to its range."""
+    from core import optimizer as opt
+    n_p = len(sched.p_sector)
+    out = np.full(n_p, np.nan)
+    own = np.array([sched.sector_ids[int(i)] if int(i) >= 0 else None for i in sched.p_sector], object)
+    for sid, r in ranges.items():
+        out[own == sid] = float(r)
+    relief = [(str(vid), [str(b) for b in (v.get("by") or [])], v["code"])
+              for vid, v in (res.get("relief") or {}).items() if v.get("code") and str(vid) in ranges]
+    if relief and n_p:
+        d = np.asarray(sched.p_dir_t, float).reshape(-1, 3)
+        phi = np.degrees(np.arctan2(d[:, 1], d[:, 0]))
+        eps = np.degrees(np.arcsin(np.clip(d[:, 2] / np.linalg.norm(d, axis=1), -1.0, 1.0)))
+        for vid, by, code in relief:
+            serves = np.isin(own, by)
+            if not serves.any():
+                continue
+            inside = serves & opt.relief_cells(code, phi, eps)
+            out[inside] = np.fmax(out[inside], float(ranges[vid]))
+    return out
+
+
+def dir_key(d) -> tuple:
+    return tuple(round(float(x), 9) for x in d)
+
+
+def listen_weights(res: dict, sched, ranges: Dict[str, float], range_min: Dict[str, float],
+                   valid: Optional[np.ndarray] = None, faces: Optional[np.ndarray] = None) -> Tuple[np.ndarray, np.ndarray]:
+    """(weight of each pointing's false alarms, range it listens to): the weight its range extent over its volume's
+    (cells linear in R - R_min), normalised to a mean of 1 over the pointings of each (volume, face), so that the
+    plan's false alarms per (volume, face) are kept; weight 1 everywhere without a relief."""
+    r_l = listen_ranges(res, sched, ranges)
+    n_p = len(sched.p_sector)
+    w = np.ones(n_p)
+    if not res.get("relief") or not n_p:
+        return w, r_l
+    ids = np.array([sched.sector_ids[int(i)] if int(i) >= 0 else "" for i in sched.p_sector], object)
+    ok = np.ones(n_p, bool) if valid is None else np.asarray(valid, bool)
+    fc = np.zeros(n_p, np.int64) if faces is None else np.asarray(faces, np.int64)
+    for sid, r_own in ranges.items():
+        rmn = float(range_min.get(sid, 0.0))
+        if r_own <= rmn:
+            continue
+        for k in np.unique(fc):
+            g = np.nonzero((ids == sid) & (fc == k) & ok)[0]
+            if not len(g):
+                continue
+            x = np.maximum(np.nan_to_num(r_l[g], nan=r_own) - rmn, 0.0) / (r_own - rmn)
+            if x.sum() > 0:
+                w[g] = x * len(g) / x.sum()
+    return w, r_l

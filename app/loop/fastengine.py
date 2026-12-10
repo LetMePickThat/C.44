@@ -30,7 +30,12 @@ from . import tables as lt
 from .engine import C_KMPS, DEFAULT_SEED, PLAY_STEP_S  # noqa: F401  (PLAY_STEP_S re-exported for the callers)
 from .fastsched import BANDS, FastScheduler
 from .interface import Echo, Look, RadarInputs
-from .outcome import Detection, Outcome, false_alarms_per_pointing
+from .outcome import Detection, Outcome, false_alarms_per_pointing, listen_weights
+
+
+def opt_range_min(sec: dict) -> float:
+    from core import optimizer as opt
+    return opt.range_min_km(sec)
 
 
 SCHED_CHUNK_S = 0.5      # the scheduler advanced by blocks of this length beyond the step's horizon (played: fewer calls)
@@ -144,6 +149,14 @@ class FastEngine:
                 continue
             self.p_valid[p] = True
             self.p_fa[p] = float(fa.get((sid, int(self.p_face[p])), 0.0))
+        # (user, 10 December 2026) a pointing that also listens for the volumes its volume relieves tests the range
+        # cells out to their range: its share of the (sector, face)'s false alarms grows with its range extent
+        # (cells linear in R - R_min, the same Pfa per cell), their total kept (the plan's, which counts them)
+        w_l, self.p_listen = listen_weights(res, s, {sid: v[0] for sid, v in volume.items()},
+                                            {sid: float(opt_range_min(sec)) for sid, sec in secs.items()},
+                                            self.p_valid, self.p_face)
+        self.p_fa *= w_l
+        self.p_fa_w = w_l
         self._slot_arr = {b: None for b in BANDS}
 
     # ------------------------------------------------------------------------------------------------- the step
@@ -238,6 +251,8 @@ class FastEngine:
         bm = st.models[i]
         n, thr = int(st.n_samples[i]), float(st.threshold[i])
         r_max, v_max = self.outcome.volume.get(sid, (float(st.r_bin_km[i]), 0.0))
+        if math.isfinite(float(self.p_listen[p])):       # (the relief: out to the farthest range it listens to)
+            r_max = max(r_max, float(self.p_listen[p]))
         cell = bm.tx_cell * rm.lambda_m(lk.freq_ghz) / rm.ARRAY_ENVELOPE_M if bm.tx_cell > 0.0 else 0.0
         r = self.rng_fa_d
         out = []

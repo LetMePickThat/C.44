@@ -25,7 +25,7 @@ from core.params import P
 
 from . import tables as lt
 from .interface import Echo, Look, RadarInputs
-from .outcome import Detection, Outcome, false_alarms_per_pointing
+from .outcome import Detection, Outcome, dir_key, false_alarms_per_pointing
 from .schedule import Event, OnlineScheduler
 
 C_KMPS = 299792.458
@@ -59,6 +59,12 @@ class Engine:
         secs = {s["id"]: s for s in self.mission.get("sectors", [])}
         volume = {sid: (float(s.get("range_km", 0.0)), float(s.get("v_close_max_mps", 0.0))) for sid, s in secs.items()}
         self.outcome = Outcome(self.tables, seed, false_alarms_per_pointing(res, self.sched.scans), volume)
+        if res.get("relief"):                       # (user, 10 December 2026: the relief's false alarms, the laws
+            from .fastengine import FastEngine      # of the fast engine: its pointings, weights and ranges)
+            fe_ = FastEngine(inputs, mission, seed=seed, tables_path=tables_path)
+            fs = fe_.sched
+            self.outcome.listen = {dir_key(fs.p_dir_t[p]): (float(fe_.p_fa_w[p]), float(fe_.p_listen[p]))
+                                   for p in range(len(fs.p_sector)) if fe_.p_valid[p]}
         r_max = max([v[0] for v in volume.values()] + [0.0])
         self.lookahead_s = 2.0 * r_max / C_KMPS + 1e-3
         self.t = float(t0_s)
