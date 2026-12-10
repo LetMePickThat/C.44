@@ -25,7 +25,8 @@ import numpy as np
 
 from .interface import INTERFACE_VERSION, Echo, Look
 
-JOURNAL_VERSION = 3              # 2 (RMPv2 R1 e): echo.path_loss_db; 3 (R1 f): det.*
+JOURNAL_VERSION = 4              # 2 (RMPv2 R1 e): echo.path_loss_db; 3 (R1 f): det.*; 4 (gap E): det.job, conf.*,
+#                                  the confirmation looks and their echoes with the others
 _LOOK_FIELDS = ("look_id", "t_s", "face", "band", "dir_ship", "freq_ghz", "pol", "waveform", "hpbw_deg")
 _ECHO_FIELDS = ("look_id", "range_km", "range_rate_mps", "off_u_deg", "off_v_deg", "rcs_dbsm", "snr_db", "path_loss_db")
 
@@ -36,10 +37,14 @@ def radar_path(mission_path: str) -> str:
 
 
 _DET_FIELDS = ("look_id", "t_s", "face", "band", "range_km", "range_rate_mps", "off_u_deg", "off_v_deg", "snr_db",
-               "echo_index")
+               "echo_index", "job")
+# gap E: the confirmations finished (loop/confirm.py results)
+_CONF_FIELDS = ("job", "sector", "face", "t_det_s", "t_end_s", "status", "latency_s", "required_s", "look_id",
+                "false_alarm", "range_km", "stages")
 
 
-def write(path: str, meta: dict, looks: Sequence[Look], echoes: Sequence[Echo], detections: Sequence = ()) -> None:
+def write(path: str, meta: dict, looks: Sequence[Look], echoes: Sequence[Echo], detections: Sequence = (),
+          confirm: Sequence[dict] = ()) -> None:
     z = {"journal_version": np.array(JOURNAL_VERSION), "interface_version": np.array(INTERFACE_VERSION),
          "meta": np.array(json.dumps(meta, default=str, ensure_ascii=False))}
     z["look.look_id"] = np.array([lk.look_id for lk in looks], np.int64)
@@ -57,8 +62,13 @@ def write(path: str, meta: dict, looks: Sequence[Look], echoes: Sequence[Echo], 
                                      np.float64)
     for name in _DET_FIELDS:
         vals = [getattr(d, name) for d in detections]
-        dt = {"look_id": np.int64, "face": np.int8, "band": "U2", "echo_index": np.int64}.get(name, np.float64)
+        dt = {"look_id": np.int64, "face": np.int8, "band": "U2", "echo_index": np.int64, "job": np.int64}.get(
+            name, np.float64)
         z[f"det.{name}"] = np.array(vals, dt)
+    for name in _CONF_FIELDS:
+        dt = {"job": np.int64, "sector": "U32", "face": np.int8, "status": "U12", "look_id": np.int64,
+              "false_alarm": np.bool_, "stages": np.int64}.get(name, np.float64)
+        z[f"conf.{name}"] = np.array([c[name] for c in confirm], dt)
     tmp = f"{path}.{os.getpid()}.tmp"
     with open(tmp, "wb") as fh:
         np.savez(fh, **z)
@@ -95,5 +105,7 @@ def read(path: str) -> dict:
         dets = [Detection(int(z["det.look_id"][k]), float(z["det.t_s"][k]), int(z["det.face"][k]),
                           str(z["det.band"][k]), float(z["det.range_km"][k]), float(z["det.range_rate_mps"][k]),
                           float(z["det.off_u_deg"][k]), float(z["det.off_v_deg"][k]), float(z["det.snr_db"][k]),
-                          int(z["det.echo_index"][k])) for k in range(nd)]
-    return {"meta": meta, "looks": looks, "echoes": echoes, "detections": dets}
+                          int(z["det.echo_index"][k]), int(z["det.job"][k])) for k in range(nd)]
+        nc = len(z["conf.job"])
+        conf = [{name: z[f"conf.{name}"][k].item() for name in _CONF_FIELDS} for k in range(nc)]
+    return {"meta": meta, "looks": looks, "echoes": echoes, "detections": dets, "confirm": conf}

@@ -111,13 +111,9 @@ def swap_engine(old, plan: dict, t: float, seed: int, engine_cls=None):
     inputs = replace(old.inputs, plan={k: v for k, v in plan.items() if k != "mission"},
                      meta=dict(old.inputs.meta, plan_t_s=float(plan["t_s"]), planner="RULES"))
     eng = engine_cls(inputs, copy.deepcopy(plan["mission"]), seed=seed, tables_path=None)
-    t = float(t)
-    if t > 0.0:
-        eng.sched.advance(t)                         # (the tasks started before t dropped: no look judged)
-        eng.t = t
-        eng._horizon = t
-        eng._pending = {}
-    eng.sched.look_id = max(int(eng.sched.look_id), int(old.sched.look_id))   # (unique look ids over the run)
+    # (the tasks started before t dropped: no look judged; the look ids follow old's; gap E: the confirmations in
+    # progress in old end with it, its confirmed plots are not handed over: until the tracking, gap F)
+    eng.start_at(float(t), after=old)
     return eng
 
 

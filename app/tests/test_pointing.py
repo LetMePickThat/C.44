@@ -86,6 +86,9 @@ def test_engines_turn_the_looks(small_plan, tmp_path):
     ship = fe.FastEngine(_frame_inputs(res, lambda t: {}), mission, seed=4, tables_path=tp)
     still = fe.FastEngine(_frame_inputs(res, _spin_nav(0.0)), inert, seed=4, tables_path=tp)
     assert not ship.pointer.active and still.pointer.active
+    # (gap A alone: every look of this oracle detects; the confirmations, gap E, are tested in tests/test_confirm.py)
+    for e_ in (ship, still):
+        e_.cm.secs.clear()
     ship.p_fa[:] = 0.0
     still.p_fa[:] = 0.0
     a, b = ship.run_to(5.0, 1.0), still.run_to(5.0, 1.0)
@@ -99,6 +102,8 @@ def test_engines_turn_the_looks(small_plan, tmp_path):
     p = le.Engine(_frame_inputs(res, nav), inert, seed=4, tables_path=tp)
     f.p_fa[:] = 0.0
     p.outcome.fa = {}
+    f.cm.secs.clear()
+    p.cm.secs.clear()
     rf, rp = f.run_to(12.0, 1.0), p.run_to(12.0, 1.0)
     assert rf.looks and len(rf.looks) == len(rp.looks)
     for x, y in zip(rf.looks, rp.looks):
@@ -107,11 +112,14 @@ def test_engines_turn_the_looks(small_plan, tmp_path):
     assert [d.look_id for d in rf.detections] == [d.look_id for d in rp.detections]
     assert list(rf.lost) == list(rp.lost) and sum(rf.lost) > 0            # (72 deg turned: some leave face 0/1)
     # a turned look is its planned direction turned back by the angle turned at its instant
-    planned = {lk.look_id: lk.dir_ship for lk in fe.FastEngine(_frame_inputs(res, lambda t: {}), mission, seed=4,
-                                                                tables_path=tp).run_to(12.0, 1.0).looks}
+    ref = fe.FastEngine(_frame_inputs(res, lambda t: {}), mission, seed=4, tables_path=tp)
+    ref.cm.secs.clear()
+    planned = {}                      # (gap E: the look ids follow the judging order, lost looks have none)
+    for lk in ref.run_to(12.0, 1.0).looks:
+        planned.setdefault((round(lk.t_s, 9), lk.face), []).append(np.asarray(lk.dir_ship))
     for lk in rf.looks[::97]:
-        want = _rot_z(math.radians(6.0 * lk.t_s)).T @ np.asarray(planned[lk.look_id])
-        assert np.allclose(lk.dir_ship, want, atol=1e-5)
+        rot = _rot_z(math.radians(6.0 * lk.t_s)).T
+        assert any(np.allclose(lk.dir_ship, rot @ d0, atol=1e-5) for d0 in planned[(round(lk.t_s, 9), lk.face)])
 
 
 def test_attitude_triggers_a_replan():

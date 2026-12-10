@@ -756,8 +756,7 @@ def test_player_clock_to_engine_adapter(small_plan, tmp_path):
     pl.advance_to(2.0)
     assert all(p.t_s >= 1.5 for p, _a in pl.plots_at(2.0))
     again = make()
-    again.sched.advance(1.5)
-    again.t = again._horizon = 1.5
+    again.start_at(1.5)
     st = again.advance(0.5)
     want = sorted(float(t) for t in full.lk_t if t >= 1.5)
     assert sorted(float(t) for t in st.lk_t) == pytest.approx(want)

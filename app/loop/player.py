@@ -72,6 +72,7 @@ class Plot:
     dir_ship: Tuple[float, float, float]
     pos_ship_km: Tuple[float, float, float]
     false_alarm: bool
+    job: int = -1                     # gap E: its confirmation (loop/confirm.py; -2: a confirmed plot seen again)
 
 
 class RadarPlayer:
@@ -100,10 +101,7 @@ class RadarPlayer:
             eng = self._factory()
             t0 = max(0.0, float(t0_s))
             if t0 > 0.0:
-                eng.sched.advance(t0)                   # (the tasks started before t0 dropped: no look judged)
-                eng.t = t0
-                eng._horizon = t0
-                eng._pending = {}
+                eng.start_at(t0)                        # (the tasks started before t0 dropped: no look judged)
             self._eng = eng
             self._plots: Deque[Plot] = deque()
             self._counts: Deque[Tuple[float, np.ndarray]] = deque()   # (t1 of a step, [looks, dets, fa] x 4 faces)
@@ -112,6 +110,11 @@ class RadarPlayer:
             self._looks: Deque[tuple] = deque()   # M20: (last end, start, end, pointing, rank in the dwell, (u, v) as
             #                                       transmitted or None) of a step's looks
             self._shapes = None                                         # M20: loop.beams.BeamShapes, at first use
+            # gap E: the status of each confirmation (confirmed / rejected), the confirmation looks (t, direction,
+            # range km), the latencies (t, face, latency, required)
+            self._status: Dict[int, str] = {}
+            self._conf_looks: Deque[tuple] = deque()
+            self._lat: Deque[tuple] = deque()
             self.t_start = t0
 
     def swap_plan(self, plan: dict, seed: int) -> float:
@@ -144,8 +147,18 @@ class RadarPlayer:
             return float(eng.t)
 
     def _take(self, st) -> None:
-        c = np.zeros((4, 4))
+        c = np.zeros((6, 4))                       # looks, detections, false alarms, lost, confirmed, rejected
         c[3] = np.asarray(getattr(st, "lost", np.zeros(4)), float)[:4]       # gap A: lost by rotation
+        for r in getattr(st, "confirm", ()):          # gap E
+            self._status[int(r["job"])] = r["status"]
+            c[4 if r["status"] == "confirmed" else 5, int(r["face"])] += 1
+            self._lat.append((float(r["t_end_s"]), int(r["face"]), float(r["latency_s"]), float(r["required_s"])))
+        if len(self._status) > 200000:
+            self._status = dict(list(self._status.items())[-100000:])
+        vol = getattr(getattr(self._eng, "outcome", None), "volume", {})
+        for lk in getattr(st, "conf_looks", ()):
+            sid = str(lk.waveform).rpartition(":")[0]
+            self._conf_looks.append((float(lk.t_s), lk.dir_ship, float(vol.get(sid, (1000.0,))[0]), lk.band))
         if st.n_looks:
             faces = np.asarray(st.ev["face"])[st.lk_e]
             c[0] = np.bincount(faces, minlength=4)[:4]
@@ -168,7 +181,7 @@ class RadarPlayer:
                 u = detection_dir(lk.dir_ship, d.face, d.off_u_deg, d.off_v_deg)
                 self._plots.append(Plot(float(d.t_s), int(d.face), d.band, float(d.range_km),
                                         float(d.range_rate_mps), tuple(float(x) for x in u),
-                                        tuple(float(x) for x in u * d.range_km), bool(fa)))
+                                        tuple(float(x) for x in u * d.range_km), bool(fa), int(getattr(d, "job", -1))))
         self._counts.append((float(st.t1_s), c))
 
     def _prune(self, t_now: float) -> None:
@@ -180,6 +193,10 @@ class RadarPlayer:
             self._recent.popleft()
         while self._looks and self._looks[0][0] < t_now - BEAM_KEEP_S:
             self._looks.popleft()
+        while self._conf_looks and self._conf_looks[0][0] < t_now - BEAM_KEEP_S:
+            self._conf_looks.popleft()
+        while self._lat and self._lat[0][0] <= t_now - RATE_WINDOW_S:
+            self._lat.popleft()
 
     # ------------------------------------------------------------------------------------------------- reading
     def plots_at(self, t_now: float) -> List[Tuple[Plot, float]]:
@@ -189,8 +206,33 @@ class RadarPlayer:
             out = []
             for p in self._plots:
                 age = float(t_now) - p.t_s
-                if 0.0 <= age < self.persist_s:
+                if 0.0 <= age < self.persist_s and self._status.get(p.job) != "rejected":   # (gap E: rejected: gone)
                     out.append((p, 1.0 - age / self.persist_s))
+            return out
+
+    def confirmed(self, p: Plot) -> bool:
+        """Gap E: the plot's confirmation succeeded (or it is a confirmed plot seen again)."""
+        return p.job == -2 or self._status.get(p.job) == "confirmed"
+
+    def conf_looks_between(self, t_a: float, t_b: float) -> Tuple[np.ndarray, np.ndarray, List[str]]:
+        """Gap E: the confirmation looks transmitted in (t_a, t_b] (paused: within BEAM_KEEP_S before t_b): their
+        directions (n, 3) in the ship frame, their volume's range km (n,), band."""
+        with self._lock:
+            lo = float(t_a) if t_b > t_a else float(t_b) - 0.05
+            sel = [x for x in self._conf_looks if lo < x[0] <= float(t_b)]
+            if not sel:
+                return np.zeros((0, 3)), np.zeros(0), []
+            return (np.array([x[1] for x in sel], float), np.array([x[2] for x in sel], float), [x[3] for x in sel])
+
+    def latency(self) -> Dict[int, Tuple[float, float]]:
+        """Gap E: per face, the 95 % confirmation latency over the last RATE_WINDOW_S and the required one (the
+        shortest of its volumes')."""
+        with self._lock:
+            out = {}
+            for f in range(4):
+                v = [x[2] for x in self._lat if x[1] == f]
+                if v:
+                    out[f] = (float(np.quantile(v, 0.95)), min(x[3] for x in self._lat if x[1] == f))
             return out
 
     def rates(self) -> Dict[int, Dict[str, float]]:
@@ -199,10 +241,11 @@ class RadarPlayer:
         with self._lock:
             t = float(self._eng.t)
             span = min(RATE_WINDOW_S, t - self.t_start)
-            tot = sum((c for _t, c in self._counts), np.zeros((4, 4)))
+            tot = sum((c for _t, c in self._counts), np.zeros((6, 4)))
             k = 1.0 / span if span > 1e-9 else 0.0
             return {f: {"looks_per_s": float(tot[0, f] * k), "detections_per_s": float(tot[1, f] * k),
-                        "false_alarms_per_s": float(tot[2, f] * k), "lost_per_s": float(tot[3, f] * k)}
+                        "false_alarms_per_s": float(tot[2, f] * k), "lost_per_s": float(tot[3, f] * k),
+                        "confirmed_per_s": float(tot[4, f] * k), "rejected_per_s": float(tot[5, f] * k)}
                     for f in range(4)}
 
 

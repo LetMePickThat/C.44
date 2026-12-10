@@ -17,6 +17,7 @@ oracle) and never reads the world. Each advance(dt):
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field, replace
 from typing import List, Optional
 
@@ -25,6 +26,7 @@ from core.params import P
 
 from . import tables as lt
 from .interface import Echo, Look, RadarInputs
+from .confirm import CONF_LOOK_ID0, ConfirmManager, cycle_of
 from .outcome import Detection, Outcome, dir_key, false_alarms_per_pointing, parse_plan_ref
 from .pointing import BANDS, Pointer
 from .schedule import Event, OnlineScheduler
@@ -44,6 +46,9 @@ class Step:
     echoes: List[Echo] = field(default_factory=list)
     detections: List[Detection] = field(default_factory=list)
     lost: List[int] = field(default_factory=lambda: [0, 0, 0, 0])   # gap A: looks lost by rotation, per face
+    conf_looks: List[Look] = field(default_factory=list)            # gap E: the confirmation looks (not in looks)
+    conf_echoes: List[Echo] = field(default_factory=list)
+    confirm: List[dict] = field(default_factory=list)               # gap E: the confirmations finished
 
 
 class Engine:
@@ -73,31 +78,98 @@ class Engine:
         self._sid_ix = {sid: i for i, sid in enumerate(secs)}
         self.pointer = Pointer(mission, inputs.nav, list(secs), nav_many=inputs.nav_many)
         self.t = float(t0_s)
-        self._pending: List[Event] = []
-        self._horizon = float(t0_s)
+        # (gap E, user 10 December 2026) the confirmations, by manager cycles: the reference rule of
+        # loop.fastengine.FastEngine without its scheduling ahead (one cycle at a time)
+        self.cm = ConfirmManager(res, self.mission, self.tables, self.outcome, self.sched.plans, inputs, seed)
+        self.q = self.cm.q
+        self._listen_r = {sid: v[0] for sid, v in volume.items()}
+        self.k_c = cycle_of(float(t0_s), self.q)
+        if self.k_c > 0:
+            self.sched.advance(self.k_c * self.q)
+        self._items: List[tuple] = []                  # (key, cycle, kind, payload)
+        self._lid = 0
+        self._conf_lid = CONF_LOOK_ID0
+        self._step = Step(self.t, self.t)
+
+    def _next_conf_id(self) -> int:
+        self._conf_lid += 1
+        return self._conf_lid - 1
+
+    def start_at(self, t: float, after=None) -> None:
+        """loop.fastengine.FastEngine.start_at."""
+        k = cycle_of(float(t), self.q)
+        if k > self.k_c:
+            self.sched.advance(k * self.q)
+            self.k_c = k
+        self.t = float(t)
+        self._step = Step(self.t, self.t)
+        if after is not None:
+            self._lid = max(self._lid, int(getattr(after, "_lid", 0)))
+            self._conf_lid = max(self._conf_lid, int(getattr(after, "_conf_lid", CONF_LOOK_ID0)))
+
+    def _cycle(self) -> None:
+        """One manager cycle: the scheduler to its end, the looks decided in it judged in the order of their decision
+        instants, the tasks born of them injected at its end."""
+        k = self.k_c + 1
+        evs = self.sched.advance(k * self.q)
+        st = self._step
+        st.events.extend(evs)
+        looks, durs = [], []
+        for ev in evs:
+            if ev.job >= 0:
+                d = self.cm.stage_decision_s(ev.job, ev.t_s)
+                self._items.append(((d, ev.t_s, BANDS.index(ev.band), ev.face, 0), cycle_of(d, self.q), "conf",
+                                    (ev.job, ev.t_s)))
+            for q, lk in enumerate(ev.looks):
+                looks.append((lk, q))
+                durs.append(ev.duration_s)
+        planned = [None] * len(looks)
+        lks = [lk for lk, _q in looks]
+        if lks and self.pointer.active:              # gap A: turned at their transmit instant, lost beyond the face
+            lks2, planned, lost, kept = self._turn(lks)
+            st.lost = [a + b for a, b in zip(st.lost, lost)]
+            looks = [(lk2, looks[j][1]) for lk2, j in zip(lks2, kept)]
+            durs = [durs[j] for j in kept]
+        for (lk, q), pd, dur in zip(looks, planned, durs):
+            sid, i = parse_plan_ref(lk.waveform)
+            r_l = self._listen_r.get(sid, 0.0)
+            lw = self.outcome.listen.get(dir_key(lk.dir_ship if pd is None else pd)) if self.outcome.listen else None
+            if lw is not None and math.isfinite(lw[1]):
+                r_l = lw[1]
+            d = self.cm.decision_s(sid, lk.t_s, r_l)
+            self._items.append(((d, lk.t_s, BANDS.index(lk.band), lk.face, q), cycle_of(d, self.q), "look",
+                                (lk, pd, dur, sid, i)))
+        now = sorted((x for x in self._items if x[1] <= k), key=lambda x: x[0])
+        self._items = [x for x in self._items if x[1] > k]
+        inject = False
+        for key, _c, kind, pl in now:
+            if kind == "conf":
+                inject |= self.cm.judge_stage(pl[0], pl[1], self._next_conf_id, self.inputs.oracle) is not None
+                continue
+            lk, pd, dur, sid, i = pl
+            lk = replace(lk, look_id=self._lid)
+            self._lid += 1
+            ech, det = self.outcome.look(lk, self.inputs.oracle(lk), self.sched.slots(lk.band), pd)
+            st.looks.append(lk)
+            st.echoes.extend(ech)
+            st.detections.extend(det)
+            for dt_ in det:
+                inject |= self.cm.detect(dt_, lk, sid, i, key[0], dur) is not None
+        self.k_c = k
+        if inject:
+            for task in self.cm.flush(k):
+                self.sched.inject(*task)
 
     def advance(self, dt: float) -> Step:
         t1 = self.t + float(dt)
-        h = t1 + self.lookahead_s
-        if h > self._horizon:
-            self._pending.extend(self.sched.advance(h))
-            self._horizon = h
-        now = [e for e in self._pending if e.t_s < t1]
-        self._pending = [e for e in self._pending if e.t_s >= t1]
-        step = Step(self.t, t1, now)
-        looks = [lk for ev in now for lk in ev.looks]
-        planned = [None] * len(looks)
-        if looks and self.pointer.active:            # gap A: turned at their transmit instant, lost beyond the face
-            looks, planned, step.lost = self._turn(looks)
-        many = self.inputs.oracle_many
-        answers = many(looks) if many is not None else [self.inputs.oracle(lk) for lk in looks]
-        for lk, echoes, pd in zip(looks, answers, planned):
-            ech, det = self.outcome.look(lk, echoes, self.sched.slots(lk.band), pd)
-            step.looks.append(lk)
-            step.echoes.extend(ech)
-            step.detections.extend(det)
+        k_end = cycle_of(t1 + self.lookahead_s, self.q)
+        while self.k_c < k_end:
+            self._cycle()
+        st, self._step = self._step, Step(t1, t1)
+        st.t0_s, st.t1_s = self.t, t1
+        st.conf_looks, st.conf_echoes, st.confirm = self.cm.drain()
         self.t = t1
-        return step
+        return st
 
     def _turn(self, looks: List[Look]):
         """(the looks as transmitted, their planned directions, lost per face): loop.pointing.Pointer.turn."""
@@ -110,7 +182,7 @@ class Engine:
         f = np.array([lk.freq_ghz for lk in looks])
         d, cos_t, lost = self.pointer.turn(ts, ix, d0, face, band, f)
         cos0 = self.pointer.planned_cos(d0, face)
-        out, planned, n_lost = [], [], [0, 0, 0, 0]
+        out, planned, n_lost, kept = [], [], [0, 0, 0, 0], []
         for j, lk in enumerate(looks):
             if lost[j]:
                 n_lost[lk.face] += 1
@@ -118,7 +190,8 @@ class Engine:
             out.append(replace(lk, dir_ship=tuple(float(x) for x in d[j]),
                                hpbw_deg=float(lk.hpbw_deg * cos0[j] / max(cos_t[j], 1e-3))))
             planned.append(lk.dir_ship)
-        return out, planned, n_lost
+            kept.append(j)
+        return out, planned, n_lost, kept
 
     def run_to(self, t_end: float, step_s: float = 1.0, progress_cb=None) -> Step:
         """Headless: every step up to t_end gathered in one Step; progress_cb(t, step) after each."""
@@ -129,6 +202,9 @@ class Engine:
             total.looks.extend(st.looks)
             total.echoes.extend(st.echoes)
             total.detections.extend(st.detections)
+            total.conf_looks.extend(st.conf_looks)
+            total.conf_echoes.extend(st.conf_echoes)
+            total.confirm.extend(st.confirm)
             total.lost = [a + b for a, b in zip(total.lost, st.lost)]
             total.t1_s = st.t1_s
             if progress_cb is not None:

@@ -1,0 +1,145 @@
+"""Radar skeleton gap E (user, 10 December 2026): the Ku confirmation played in the loop with a real queue
+(loop/confirm.py, the injection into the schedulers, the fast engine's scheduling ahead and its return to a cycle)."""
+from __future__ import annotations
+
+import copy
+import json
+
+import numpy as np
+import pytest
+
+
+@pytest.fixture(scope="module")
+def plan_s2():
+    from core import mission as md
+    from core import optimizer as mo
+    sec = dict(md.new_sector([]), eps_min_deg=-60.0, eps_max_deg=60.0, phi_min_deg=0.0, phi_max_deg=90.0,
+               range_km=500.0, frame="ship")
+    mission = {"global": md.empty_mission()["global"], "sectors": [sec]}
+    res = mo.run(json.loads(json.dumps(mission)), workers=1, keep_plans=True, diagnostics=False)
+    return mission, res
+
+
+def _inputs(res, targets=(), rcs_dbsm=15.0):
+    """A world of point targets (unit direction in the ship frame, range km at t = 0, range rate m/s), answered
+    geometrically: off-axis angles in the oracle's local axes, the range moving with the range rate."""
+    from core import optimizer as mo
+    from loop.interface import Echo, RadarInputs
+    plan = {"version": 1, "t_s": None, "mission_sig": "test", "result": res}
+    faces = [tuple(np.array(v, float) for v in mo.face_frame(p)) for p in mo.FACE_PHI]
+    tg = [(np.asarray(u, float) / np.linalg.norm(u), float(r), float(vr)) for u, r, vr in targets]
+
+    def oracle(lk):
+        d = np.asarray(lk.dir_ship, float)
+        out = []
+        for u, r0, vr in tg:
+            if np.degrees(np.arccos(np.clip(d @ u, -1.0, 1.0))) > 3.0 * lk.hpbw_deg:
+                continue
+            _n, e_u, _e_v = faces[lk.face]
+            a_h = e_u - (e_u @ d) * d
+            a_h /= np.linalg.norm(a_h)
+            a_v = np.cross(d, a_h)
+            out.append(Echo(look_id=lk.look_id, range_km=r0 + vr * 1e-3 * lk.t_s, range_rate_mps=vr,
+                            off_u_deg=float(np.degrees(np.arctan((u @ a_h) / (u @ d)))),
+                            off_v_deg=float(np.degrees(np.arctan((u @ a_v) / (u @ d)))), rcs_dbsm=rcs_dbsm))
+        return out
+    return RadarInputs(plan=plan, nav=lambda t: {}, oracle=oracle)
+
+
+TARGET = ((0.8, 0.3, 0.1), 300.0, -300.0)
+
+
+def test_schedulers_inject_alike_and_come_back(plan_s2):
+    """A task injected at a cycle gives the same events in the Python and fast schedulers; the fast scheduler
+    advanced ahead, brought back (restore) and advanced again gives what it gave without the detour."""
+    from core import scheduler as sch
+    from loop import fastsched as fs
+    from loop import schedule as ls
+    mission, res = plan_s2
+    m = sch.mission_for_replay(mission, res)
+    a = ls.OnlineScheduler(m, res, seed=3)
+    b = fs.FastScheduler(m, res, seed=3, base=copy.deepcopy(a))
+    c = fs.FastScheduler(m, res, seed=3, base=copy.deepcopy(a))
+    ea = a.advance(0.5)
+    eb = b.events_as_objects(b.advance(0.5))
+    snap = c.snapshot()
+    c.advance(1.3)
+    c.restore(snap)
+    ec = c.events_as_objects(c.advance(0.5))
+    for s_ in (a, b, c):
+        s_.inject(0, "Ku", 0.5, (2, 0), 1.0, 0.03, "confirmation x", 7)
+        s_.inject(0, "S", 0.5, (2, 0), 1.0, 0.02, "confirmation x", 8)
+    ea += a.advance(1.5)
+    eb += b.events_as_objects(b.advance(1.5))
+    ec += c.events_as_objects(c.advance(1.5))
+    key = [(e.t_s, e.face, e.band, e.kind, e.job) for e in ea]
+    assert key == [(e.t_s, e.face, e.band, e.kind, e.job) for e in eb] == [(e.t_s, e.face, e.band, e.kind, e.job)
+                                                                          for e in ec]
+    assert sorted(e.job for e in ea if e.kind == "confirm") == [7, 8]
+
+
+def test_true_target_confirmed_and_engines_equal(plan_s2, tmp_path, monkeypatch):
+    """A strong target is confirmed every time it is detected (its plot forgotten at once: every revisit confirms
+    again), within the volume's required latency; without false alarms the fast and Python engines give the same
+    looks, detections, confirmation looks and confirmations."""
+    from loop import confirm as lc
+    from loop import engine as le
+    from loop import fastengine as fe
+    monkeypatch.setattr(lc, "KNOWN_MEMORY_RR", 0.0)
+    mission, res = plan_s2
+    tp = str(tmp_path / "t.tables.pkl")
+    f = fe.FastEngine(_inputs(res, [TARGET]), mission, seed=4, tables_path=tp)
+    p = le.Engine(_inputs(res, [TARGET]), mission, seed=4, tables_path=tp)
+    assert f.cm.active and f.cm.secs["S01"].stages[0] in ("touch", "ku1", "ku7")
+    f.p_fa[:] = 0.0
+    p.outcome.fa = {}
+    rf, rp = f.run_to(70.0, 0.37), p.run_to(70.0, 1.0)
+    assert rf.confirm and rf.confirm == rp.confirm
+    assert [(d.look_id, d.job) for d in rf.detections] == [(d.look_id, d.job) for d in rp.detections]
+    assert rf.looks == rp.looks and rf.conf_looks == rp.conf_looks
+    ok = [c for c in rf.confirm if c["status"] == "confirmed"]
+    assert len(ok) >= 0.95 * len(rf.confirm) and len(rf.confirm) >= 2
+    assert all(c["latency_s"] <= c["required_s"] for c in ok)
+    # the confirmation tasks really ran in the queue: their events carry their stage
+    assert any(e.kind == "confirm" and e.job >= 0 for e in rp.events)
+
+
+def test_false_alarms_rejected_and_play_equals_headless(plan_s2, tmp_path):
+    """The S false alarms (many: x200) are rejected (no target there: only a Ku false alarm in the gate could confirm
+    one, Pfa x cells); the fast engine played by 0.05 s steps gives exactly its headless run (1 s steps): the return
+    to a cycle does not depend on the display step."""
+    from loop import engine as le
+    from loop import fastengine as fe
+    mission, res = plan_s2
+    tp = str(tmp_path / "t.tables.pkl")
+
+    def make():
+        e = fe.FastEngine(_inputs(res, [TARGET]), mission, seed=6, tables_path=tp)
+        e.p_fa[:] *= 200.0
+        return e
+    a = make()
+    steps = []
+    while a.t < 12.0 - 1e-12:
+        steps.append(a.advance(le.PLAY_STEP_S))
+    played = fe.FastStep.merge(steps, a.sched)
+    head = make().run_to(12.0, 1.0)
+    assert played.confirm == head.confirm and played.looks == head.looks and played.conf_looks == head.conf_looks
+    assert [(d.look_id, d.job) for d in played.detections] == [(d.look_id, d.job) for d in head.detections]
+    fa = [c for c in head.confirm if c["false_alarm"]]
+    assert len(fa) > 100
+    assert sum(c["status"] == "confirmed" for c in fa) <= 0.01 * len(fa)
+
+
+def test_known_plot_not_confirmed_again_and_merge(plan_s2, tmp_path):
+    """E15: a target confirmed is not confirmed again at its next revisits (its detections flagged -2); E14: the
+    detections of one face and cycle close in range and angle make one confirmation."""
+    from loop import fastengine as fe
+    mission, res = plan_s2
+    tp = str(tmp_path / "t.tables.pkl")
+    f = fe.FastEngine(_inputs(res, [TARGET]), mission, seed=4, tables_path=tp)
+    f.p_fa[:] = 0.0
+    r = f.run_to(70.0, 1.0)
+    assert sum(c["status"] == "confirmed" for c in r.confirm) == 1
+    assert any(d.job == -2 for d in r.detections)
+    jobs = [d.job for d in r.detections if d.job >= 0]
+    assert len(set(jobs)) == len(r.confirm)

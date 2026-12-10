@@ -1,0 +1,434 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+CONFIRM -- the Ku confirmation of the S detections played in the loop (radar skeleton gap E, framing accepted by the
+user 10 December 2026, Documentation/Radar_skeleton_gap_analysis.md; values E1-E17 [D]).
+
+Every S detection, true target or false alarm (the radar cannot tell them apart), is confirmed or rejected by real
+looks answered by the oracle, as the plan chose its confirmation (core/tracking.py, sector "confirm_mode"):
+  - S2: a pointed S touch (the sector's search waveform at the detection's scan bin, lengthened by the touch margin),
+    then per attempt a Ku look on the improved estimate and, when it fails, the 7-beam cluster; KU1+7: the same without
+    the touch; KU7: the cluster per attempt. The attempts after the first shift the cluster (tracking.attempt_shift).
+  - Time (E7-E11): the manager works by cycles of tool.loop.rm_cycle_s; an S look's detection is decided at the end of
+    its listening window (+ the plan's processing time), a confirmation stage at the end of its looks' windows; what
+    is decided within a cycle enters the queue at the start of the next one, as a real task of priority P2 (the plan's)
+    whose deadline is the volume's required latency after the detection; it competes with the search in the face's
+    scheduler (loop/schedule.py inject).
+  - Measures (E3, E12): the S detection's direction = the echo's true direction + the S/Ku bias + a Gaussian error of
+    sigma K x HPBW_S / sqrt(SNR) per axis (the plan's law); the touch: the S tables' SNR + its margin, the decision of
+    the search; Ku: the plan's reference SNR (a look designed for Pd at the detection range, the class RCS) x its margin
+    x (R_det / R)^4 x the true RCS / the class's x the beam's gain at the real offset, one sample, exact decision.
+  - Gates (E13-E15): echoes within +/- confirm_gate_cells S range cells of the prediction; false alarms Pfa per cell
+    over the gate; the detections of one face and cycle closer than merge_range_cells cells and merge_hpbw beamwidths
+    merged (the strongest kept); a detection in the gate of a confirmed plot or of a confirmation in progress is not
+    confirmed again (until the tracking, gap F).
+The manager draws from its own generator (seed, 6406) in the order the engine judges (the decision instants): the two
+engines give the same confirmations.
+"""
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+from typing import Callable, Dict, List, Optional, Tuple
+
+import numpy as np
+
+from core import detection
+from core import optimizer as mo
+from core import radar_model as rm
+from core import scheduler as sch
+from core import tracking as trk
+from core.params import P
+
+from .interface import Look
+from .schedule import plan_ref
+
+C_KMPS = 299792.458
+RM_CYCLE_S = float(P.get("tool.loop.rm_cycle_s"))
+GATE_CELLS = int(P.get("tool.loop.confirm_gate_cells"))
+MERGE_RANGE_CELLS = float(P.get("tool.loop.merge_range_cells"))
+MERGE_HPBW = float(P.get("tool.loop.merge_hpbw"))
+KNOWN_SIGMA = float(P.get("tool.loop.confirmed_gate_sigma"))
+KNOWN_RANGE_CELLS = float(P.get("tool.loop.confirmed_gate_range_cells"))
+KNOWN_MEMORY_RR = float(P.get("tool.loop.confirmed_memory_rr"))
+PRIO = (2, 0)                                   # P2 (core/scheduler.py: confirmation and track initiation)
+CONF_LOOK_ID0 = 10 ** 12                         # the confirmation looks' ids (the search looks' count from 0)
+
+
+def _set_job(det, job: int) -> None:
+    """The detection's confirmation (Detection is frozen: its job is set once, here)."""
+    object.__setattr__(det, "job", int(job))
+
+
+def cycle_of(t: float, q: float = RM_CYCLE_S) -> int:
+    """The manager cycle at whose start something decided at t enters the queue (t on a boundary: that one)."""
+    return int(math.ceil(t / q - 1e-9))
+
+
+def offset_dir(d: np.ndarray, n_face: np.ndarray, e_u: np.ndarray, du_deg: float, dv_deg: float) -> np.ndarray:
+    """The direction at (du, dv) degrees from d in the oracle's local axes (loop.outcome.Outcome._local_axes)."""
+    a_h = e_u - (e_u @ d) * d
+    a_h = a_h / np.linalg.norm(a_h)
+    a_v = np.cross(d, a_h)
+    x = d + math.tan(math.radians(du_deg)) * a_h + math.tan(math.radians(dv_deg)) * a_v
+    return x / np.linalg.norm(x)
+
+
+@dataclass
+class SectorConfirm:
+    sid: str
+    mode: str
+    m_touch_db: float
+    m_ku_db: float
+    attempts: int
+    cl: "trk.ClusterTx"
+    f_s: float
+    f_ku: float
+    ku_look_s: float                    # one Ku look at its margin
+    snr_ku_ref: float                   # linear, at r_det, class RCS, 0 dB margin
+    rcs_cls_ku_db: float
+    r_det_km: float
+    rr_s: float
+    latency_s: float
+    stages: Tuple[str, ...]
+
+
+@dataclass
+class Job:
+    jid: int
+    sid: str
+    face: int
+    bin: int
+    t_det: float                        # decision instant of the S detection
+    d_in: np.ndarray                    # estimated direction, inertial
+    r_km: float
+    vr_mps: float
+    t_r: float                          # instant of r_km
+    snr_lin: float
+    sig_deg: float
+    cell_km: float
+    hp_s_deg: float
+    search_dur_s: float
+    det: object
+    k: int = 0                          # stage index
+    n_cluster: int = 0                  # clusters already sent (the attempt's shift)
+    status: str = "pending"
+    t_end: float = math.nan
+    merged: List[object] = field(default_factory=list)
+
+
+class ConfirmManager:
+    """The confirmations of one session (both engines). detect() at each S detection, flush(cycle) the tasks to inject
+    at a cycle, stage_item() / judge_stage() for the executed confirmation tasks; results: the finished ones."""
+
+    def __init__(self, res: dict, mission: dict, tables, outcome, plans: Dict[str, dict], inputs, seed: int):
+        self.tables, self.outcome, self.plans, self.inputs = tables, outcome, plans, inputs
+        self.rng = np.random.default_rng([int(seed), 6406])
+        self.q = RM_CYCLE_S
+        self.thr1 = float(detection.threshold(1, rm.DETECT_PFA))
+        self.bias_deg = math.degrees(trk.BIAS_MRAD * 1e-3)
+        self.n_cells = (2 * GATE_CELLS + 1) ** 2
+        g = mission.get("global", {})
+        secs = {s["id"]: s for s in mission.get("sectors", [])}
+        self.secs: Dict[str, SectorConfirm] = {}
+        self.proc_s: Dict[str, float] = {}
+        from core import compute
+        for t in (res.get("tracking") or {}).get("sectors", []):
+            sid = t["id"]
+            c = t.get("confirmation") or {}
+            mode = t.get("confirm_mode")
+            if sid not in secs or sid not in plans or not mode or c.get("margin_db") is None \
+                    or not c.get("admissible", True):
+                continue
+            cl = next((x for x in trk.cluster_variants() if x.name == c.get("cluster_tx")), None)
+            if cl is None:
+                continue
+            s = trk._with_mission_settings(secs[sid], g)
+            tgt = mo.sector_target(s)
+            f_ku = float(t["ku_freq_ghz"])
+            fl_ku = rm.look_fluctuation(tgt, f_ku, tgt.swerling, 1, 0.0)
+            m = c["margin_db"]
+            mt, mk = (float(m[0]), float(m[1])) if isinstance(m, (list, tuple)) else (0.0, float(m))
+            wf = t.get("ku_confirm_wf") or {}
+            look_s = float(wf.get("n_pulses", 1)) * float(wf.get("pri_ms", 1.0)) * 1e-3 * 10.0 ** (mk / 10.0)
+            att = max(1, int(c.get("attempts", 1)))
+            per = ("ku7",) if mode == "KU7" else ("ku1", "ku7")
+            stages = (("touch",) if mode == "S2" else ()) + per * att
+            self.secs[sid] = SectorConfirm(sid, mode, mt, mk, att, cl, float(plans[sid]["freq_ghz"]), f_ku, look_s,
+                                           float(trk._snr_ref(fl_ku)), 10.0 * math.log10(max(tgt.rcs_at(f_ku), 1e-30)),
+                                           float(s["range_km"]), float(s["rr_target_s"]),
+                                           float(sch.latency_requirement_s(s)), stages)
+            self.proc_s[sid] = float(compute.processing_s(res, sid))
+        self.jobs: Dict[int, Job] = {}
+        # scheduler job -> (job, stage, duration, range km, range rate, its instant, gate km) as the stage was queued
+        # (kept after it ran: the fast engine may see its event again when it comes back to a cycle)
+        self.runs: Dict[int, Tuple[int, int, float, float, float, float, float]] = {}
+        self.batch: Dict[int, List[Job]] = {}                 # cycle -> new detections to merge and start
+        self.next_stage: Dict[int, List[int]] = {}            # cycle -> jobs whose next stage starts
+        self.known: List[Tuple[float, np.ndarray, float, float, float, float, float]] = []   # confirmed plots
+        self.results: List[dict] = []
+        self.looks: List[Look] = []                           # the confirmation looks transmitted (drained)
+        self.echoes: list = []
+        self._jid = 0
+        self._run = 0
+        self._rot_cache: Dict[float, np.ndarray] = {}
+
+    @property
+    def active(self) -> bool:
+        return bool(self.secs)
+
+    # ------------------------------------------------------------------------------------------- frames
+    def rot(self, t: float) -> np.ndarray:
+        """Ship -> inertial at t, from the radar's navigation (identity without one)."""
+        m = self._rot_cache.get(t)
+        if m is not None:
+            return m
+        m = None
+        if self.inputs.nav_many is not None:
+            got = self.inputs.nav_many(np.array([float(t)]))
+            if got is not None:
+                m = np.asarray(got[0][0], float)
+        if m is None:
+            from core import frames
+            msg = self.inputs.nav(float(t)) or {}
+            m = (frames.parse_nav([msg]).r_si if msg.get("q_ship_to_icrf") is not None else np.eye(3))
+        if len(self._rot_cache) > 4096:
+            self._rot_cache.clear()
+        self._rot_cache[t] = m
+        return m
+
+    def _face(self, face: int):
+        return self.outcome._faces[int(face)]
+
+    # ------------------------------------------------------------------------------------------- detections
+    def decision_s(self, sid: str, t_look: float, r_listen_km: float) -> float:
+        return t_look + (2.0 * r_listen_km / C_KMPS + self.proc_s.get(sid, 0.0))     # (the same float in both engines)
+
+    def detect(self, det, look: Look, sid: str, i_bin: int, t_dec: float, search_dur_s: float) -> Optional[int]:
+        """An S detection decided at t_dec: its measured direction drawn; None when it needs no confirmation (its volume
+        has none, or it falls in the gate of a confirmed plot / a confirmation in progress: _set_job(det, -2)), else the
+        cycle at which it enters the queue (det.job = its confirmation)."""
+        sc = self.secs.get(sid)
+        if sc is None:
+            return None
+        n_f, e_u, _e_v = self._face(look.face)
+        d0 = np.asarray(look.dir_ship, float)
+        d_true = offset_dir(d0, n_f, e_u, det.off_u_deg, det.off_v_deg)
+        snr = 10.0 ** (det.snr_db / 10.0)
+        hp = float(look.hpbw_deg)
+        sig = trk.K_ML_S * hp / math.sqrt(max(snr, 1e-12))
+        ex = self.bias_deg + sig * float(self.rng.standard_normal())
+        ey = self.bias_deg + sig * float(self.rng.standard_normal())
+        d_meas = offset_dir(d_true, n_f, e_u, ex, ey)
+        d_in = self.rot(look.t_s) @ d_meas
+        wf = self.plans[sid]["wf"][i_bin]
+        cell = 0.15 / max(float(getattr(wf, "sig_bw_mhz", 1.0)), 1e-6)
+        job = Job(-1, sid, int(look.face), int(i_bin), float(t_dec), d_in, float(det.range_km),
+                  float(det.range_rate_mps), float(look.t_s), snr, sig, cell, hp, float(search_dur_s), det)
+        if self._is_known(job):
+            _set_job(det, -2)
+            return None
+        job.jid = self._jid
+        self._jid += 1
+        _set_job(det, job.jid)
+        k = cycle_of(t_dec, self.q)
+        self.batch.setdefault(k, []).append(job)
+        return k
+
+    def _is_known(self, job: Job) -> bool:
+        t = job.t_r
+        self.known = [x for x in self.known if x[0] >= t]
+        for until, d, r, vr, tr, sig, cell in self.known:
+            if self._same(job, d, r + vr * (t - tr) * 1e-3, sig, cell):
+                return True
+        for j in self.jobs.values():
+            if j.status == "pending" and self._same(job, j.d_in, j.r_km + j.vr_mps * (t - j.t_r) * 1e-3, j.sig_deg,
+                                                    j.cell_km):
+                return True
+        return False
+
+    @staticmethod
+    def _same(job: Job, d: np.ndarray, r_pred: float, sig: float, cell: float) -> bool:
+        ang = math.degrees(math.acos(max(-1.0, min(1.0, float(job.d_in @ d)))))
+        return (ang <= KNOWN_SIGMA * math.hypot(job.sig_deg, sig)
+                and abs(job.r_km - r_pred) <= KNOWN_RANGE_CELLS * max(job.cell_km, cell))
+
+    # ------------------------------------------------------------------------------------------- the cycle
+    def flush(self, k: int) -> List[tuple]:
+        """The tasks entering the queue at cycle k: (face, band, release, prio, deadline, duration, label, run)."""
+        t0 = k * self.q
+        jobs = []
+        new = self.batch.pop(k, [])
+        by_face: Dict[int, List[Job]] = {}
+        for j in new:
+            by_face.setdefault(j.face, []).append(j)
+        for face in sorted(by_face):
+            kept: List[Job] = []
+            for j in sorted(by_face[face], key=lambda x: (-x.snr_lin, x.jid)):        # E14
+                m = next((x for x in kept if abs(x.r_km - j.r_km) < MERGE_RANGE_CELLS * max(x.cell_km, j.cell_km)
+                          and math.degrees(math.acos(max(-1.0, min(1.0, float(x.d_in @ j.d_in)))))
+                          < MERGE_HPBW * max(x.hp_s_deg, j.hp_s_deg)), None)
+                if m is not None:
+                    _set_job(j.det, m.jid)
+                    m.merged.append(j.det)
+                    continue
+                kept.append(j)
+                self.jobs[j.jid] = j
+            jobs.extend(kept)
+        jobs.extend(self.jobs[i] for i in self.next_stage.pop(k, []))
+        out = []
+        for j in sorted(jobs, key=lambda x: x.jid):
+            sc = self.secs[j.sid]
+            st = sc.stages[j.k]
+            if st == "touch":
+                band, dur = "S", j.search_dur_s * 10.0 ** (sc.m_touch_db / 10.0)
+            else:
+                band = "Ku"
+                dur = sc.ku_look_s * (len(sc.cl.beams) if (st == "ku7" and sc.cl.name == "sequential") else 1)
+            run = self._run
+            self._run += 1
+            self.runs[run] = (j.jid, j.k, dur, j.r_km, j.vr_mps, j.t_r, self._gate_km(j))
+            if len(self.runs) > 200000:
+                for old in [x for x in self.runs if x < run - 100000]:
+                    del self.runs[old]
+            out.append((j.face, band, t0, PRIO, j.t_det + sc.latency_s, dur, f"confirmation {j.sid}", run))
+        return out
+
+    def pending_cycles(self) -> List[int]:
+        return sorted(set(self.batch) | set(self.next_stage))
+
+    # ------------------------------------------------------------------------------------------- a stage
+    def _gate_km(self, j: Job) -> float:
+        return GATE_CELLS * j.cell_km
+
+    def stage_decision_s(self, run: int, t_s: float) -> float:
+        """The decision instant of a stage executed at t_s (the end of its looks' listening, pure)."""
+        _jid, _k, dur, r0, vr, tr, gate = self.runs[run]
+        return t_s + dur + 2.0 * (r0 + vr * (t_s - tr) * 1e-3 + gate) / C_KMPS
+
+    def judge_stage(self, run: int, t_s: float, look_id: Callable[[], int], oracle) -> Optional[int]:
+        """The stage executed at t_s: its looks answered and decided; the cycle at which the next stage enters the
+        queue, None when the confirmation ends (results)."""
+        jid, k = self.runs[run][:2]
+        j = self.jobs[jid]
+        sc = self.secs[j.sid]
+        st = sc.stages[k]
+        t_dec = self.stage_decision_s(run, t_s)
+        ok = self._touch(j, sc, t_s, look_id, oracle) if st == "touch" else \
+            self._ku(j, sc, st, t_s, look_id, oracle)
+        if st == "ku7":
+            j.n_cluster += 1
+        # a Ku look that sees it confirms; a touch that does not, or the last stage failed, rejects; else the next
+        # stage (after the touch: the Ku look; after a Ku look: the cluster; after a cluster: the next attempt)
+        final = None
+        if ok and st != "touch":
+            final = "confirmed"
+        elif (not ok and st == "touch") or k + 1 >= len(sc.stages):
+            final = "rejected"
+        if final is not None:
+            j.status, j.t_end = final, t_dec
+            if final == "confirmed":
+                self.known.append((t_dec + KNOWN_MEMORY_RR * sc.rr_s, j.d_in, j.r_km, j.vr_mps, j.t_r, j.sig_deg,
+                                   j.cell_km))
+            self.results.append({"job": jid, "sector": j.sid, "face": j.face, "t_det_s": j.t_det, "t_end_s": t_dec,
+                                 "status": final, "latency_s": t_dec - j.t_det, "required_s": sc.latency_s,
+                                 "look_id": j.det.look_id, "false_alarm": j.det.echo_index < 0,
+                                 "range_km": j.r_km, "stages": k + 1})
+            del self.jobs[jid]
+            return None
+        j.k = k + 1
+        c = cycle_of(t_dec, self.q)
+        self.next_stage.setdefault(c, []).append(jid)
+        return c
+
+    def _in_gate(self, j: Job, e, t: float) -> bool:
+        r = j.r_km + j.vr_mps * (t - j.t_r) * 1e-3
+        return abs(float(e.range_km) - r) <= self._gate_km(j)
+
+    def _touch(self, j: Job, sc: SectorConfirm, t_s: float, look_id, oracle) -> bool:
+        n_f, e_u, _ = self._face(j.face)
+        d = self.rot(t_s).T @ j.d_in
+        hp = j.hp_s_deg                                  # (the detection's beam: the same scan to first order)
+        lk = Look(look_id=look_id(), t_s=float(t_s), face=j.face, band="S", dir_ship=tuple(float(x) for x in d),
+                  freq_ghz=sc.f_s, pol="V", waveform=plan_ref(j.sid, j.bin), hpbw_deg=hp)
+        self.looks.append(lk)
+        st = self.tables.sectors.get(j.sid)
+        if st is None or not st.valid[j.bin]:
+            return False
+        bm = st.models[j.bin]
+        n, thr = int(st.n_samples[j.bin]), float(st.threshold[j.bin])
+        best = None
+        for e in oracle(lk):
+            if not self._in_gate(j, e, t_s):
+                continue
+            snr = self.outcome.mean_snr_db(lk, e) + sc.m_touch_db - self._losses_db(bm)
+            self.echoes.append(e)
+            if not math.isfinite(snr):
+                continue
+            lam = 10.0 ** (snr / 10.0)
+            z = 0.5 * float(self.rng.noncentral_chisquare(2 * n, max(2.0 * lam, 1e-300)))
+            if z > thr and (best is None or lam > best[0]):
+                best = (lam, offset_dir(d, n_f, e_u, e.off_u_deg, e.off_v_deg), e)
+        n_fa = int(self.rng.poisson(float(st.pfa[j.bin]) * self.n_cells))
+        if best is None and n_fa > 0:
+            best = (1.0, d, None)                        # a false alarm in the gate: the estimate stays
+        if best is None:
+            return False
+        lam, d_true, e = best
+        sig = trk.K_ML_S * hp / math.sqrt(max(j.snr_lin + lam, 1e-12))
+        ex = self.bias_deg + sig * float(self.rng.standard_normal())
+        ey = self.bias_deg + sig * float(self.rng.standard_normal())
+        j.d_in = self.rot(t_s) @ offset_dir(d_true, n_f, e_u, ex, ey)
+        j.sig_deg = sig
+        if e is not None:
+            j.r_km, j.vr_mps, j.t_r = float(e.range_km), float(e.range_rate_mps), float(t_s)
+        return True
+
+    def _losses_db(self, bm) -> float:
+        r = self.rng
+        loss = float(bm.range_samples[r.integers(0, len(bm.range_samples))])
+        loss += float(bm.doppler_samples[r.integers(0, len(bm.doppler_samples))])
+        loss += float(bm.velocity_samples[r.integers(0, len(bm.velocity_samples))])
+        if bm.tx_samples is not None:
+            loss += float(bm.tx_samples[r.integers(0, len(bm.tx_samples))])
+        return loss
+
+    def _ku(self, j: Job, sc: SectorConfirm, st: str, t_s: float, look_id, oracle) -> bool:
+        n_f, e_u, _ = self._face(j.face)
+        cl = sc.cl
+        if st == "ku1":
+            beams = ((0.0, 0.0, 1.0, 1.0),)
+            sx = sy = 0.0
+            eirp, seq = 1.0, True
+        else:
+            beams = cl.beams
+            sx, sy = (float(x) for x in trk.attempt_shift(j.n_cluster, rm.BEAM_SPACING_HPBW))
+            eirp, seq = float(cl.eirp), cl.name == "sequential"
+        gain0 = sc.snr_ku_ref * 10.0 ** (sc.m_ku_db / 10.0)
+        hit = False
+        for q, (cx, cy, ku, kv) in enumerate(beams):
+            t = t_s + (q * sc.ku_look_s if seq else 0.0)
+            d = self.rot(t).T @ j.d_in
+            hp = rm.hpbw_deg(sc.f_ku) / max(float(d @ n_f), 1e-3)
+            db = offset_dir(d, n_f, e_u, (sx + cx) * hp, (sy + cy) * hp) if (cx or cy or sx or sy) else d
+            lk = Look(look_id=look_id(), t_s=float(t), face=j.face, band="Ku", dir_ship=tuple(float(x) for x in db),
+                      freq_ghz=sc.f_ku, pol="V", waveform=f"{j.sid}:ku", hpbw_deg=float(hp))
+            self.looks.append(lk)
+            for e in oracle(lk):
+                if not self._in_gate(j, e, t) or not e.range_km > 0.0:
+                    continue
+                self.echoes.append(e)
+                snr = (gain0 * (sc.r_det_km / float(e.range_km)) ** 4
+                       * 10.0 ** ((float(e.rcs_dbsm) - sc.rcs_cls_ku_db - float(e.path_loss_db)) / 10.0)
+                       * eirp * float(trk._tx_gain(e.off_u_deg / hp, e.off_v_deg / hp, ku, kv)))
+                if 0.5 * float(self.rng.noncentral_chisquare(2, max(2.0 * snr, 1e-300))) > self.thr1:
+                    hit = True
+            if int(self.rng.poisson(rm.DETECT_PFA * self.n_cells)) > 0:
+                hit = True
+        return hit
+
+    # ------------------------------------------------------------------------------------------- output
+    def drain(self) -> Tuple[List[Look], list, List[dict]]:
+        out = (self.looks, self.echoes, self.results)
+        self.looks, self.echoes, self.results = [], [], []
+        return out

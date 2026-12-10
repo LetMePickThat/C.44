@@ -422,7 +422,7 @@ class FastScheduler:
             base = ls.OnlineScheduler(mission, res, seed=seed, scans=scans, faces=faces, cal_phase=cal_phase)
         self.base = base
         self.scans, self.plans, self.align = base.scans, base.plans, base.align
-        lanes = [(bi, ln) for bi, b in enumerate(BANDS) for ln in base.lanes[b] if ln.sources]
+        lanes = [(bi, ln) for bi, b in enumerate(BANDS) for ln in base.lanes[b]]   # (gap E: every lane, injected tasks)
         self.n_lanes = L = len(lanes)
         self.lane_face = np.array([ln.face for _bi, ln in lanes], np.int64)
         self.lane_band = np.array([bi for bi, _ln in lanes], np.int64)
@@ -509,6 +509,7 @@ class FastScheduler:
         self.dur_max = float(max(self.d_dur.max(initial=0.0), self.src_f[:, 3].max(initial=0.0)))
         self.need = np.zeros(2, np.int64)
         self.pbuf = np.zeros((max(1, len(self._pgen)), POIS_BLOCK))
+        self._jobs: Dict[int, Tuple[str, Tuple[int, int]]] = {}    # gap E: injected task -> (label, priority)
         for row, (g, scale) in enumerate(self._pgen):
             self.pbuf[row] = g.exponential(scale, size=POIS_BLOCK)
         # ---- buffers
@@ -626,6 +627,48 @@ class FastScheduler:
             self._pauses.append((int(self.pz_i[j]), float(self.pz_f[j, 0]), float(self.pz_f[j, 1])))
         self.n_pz[0] = 0
 
+    # ------------------------------------------------------------------------------------------- gap E
+    def inject(self, face: int, band: str, release: float, prio: Tuple[int, int], deadline: float, duration: float,
+               label: str, job: int) -> None:
+        """loop.schedule.OnlineScheduler.inject on the arrays (the dwell field carries -2 - job)."""
+        bi = BANDS.index(band)
+        l = next(i for i in range(self.n_lanes) if self.lane_band[i] == bi and self.lane_face[i] == int(face))
+        if self.hn[l] + 1 >= self.hk.shape[1]:
+            self.need[0] = self.hk.shape[1] + 1
+            self._handle(GROW_HEAP)
+        _push(self.hk, self.hi, self.hd, self.hn, l, float(prio[0]), float(prio[1]), float(deadline), float(release),
+              float(self.seq[l]), -1, -2 - int(job), float(duration))
+        self.seq[l] += 1
+        self._jobs[int(job)] = (label, tuple(prio))
+        if float(duration) > self.dur_max:
+            self.dur_max = float(duration)
+
+    _STATE = ("busy", "free", "nr", "seq", "has_after", "ak", "ai", "ad", "hn", "src_next", "src_frame", "src_idx",
+              "src_ppos", "pbuf", "band_t", "n_sl")
+
+    def snapshot(self) -> dict:
+        """The state the scheduling changes (gap E: the fast engine schedules ahead and comes back to a cycle)."""
+        m = int(self.hn.max(initial=0))
+        snap = {k: getattr(self, k).copy() for k in self._STATE}
+        snap.update(hk=self.hk[:, :m].copy(), hi=self.hi[:, :m].copy(), hd=self.hd[:, :m].copy(), look_id=self.look_id,
+                    n_pauses=len(self._pauses), dur_max=self.dur_max,
+                    gens=[g.bit_generator.state for g, _s in self._pgen])
+        return snap
+
+    def restore(self, snap: dict) -> None:
+        for k in self._STATE:
+            a = getattr(self, k)
+            if a.shape == snap[k].shape:
+                a[...] = snap[k]
+            else:
+                setattr(self, k, snap[k].copy())
+        m = snap["hk"].shape[1]
+        self.hk[:, :m], self.hi[:, :m], self.hd[:, :m] = snap["hk"], snap["hi"], snap["hd"]
+        self.look_id, self.dur_max = snap["look_id"], snap["dur_max"]
+        del self._pauses[snap["n_pauses"]:]
+        for (g, _s), st in zip(self._pgen, snap["gens"]):
+            g.bit_generator.state = st
+
     def _advance_band(self, bi: int, t_until: float) -> None:
         if self.band_l[bi, 1] <= self.band_l[bi, 0]:
             self.band_t[bi] = max(self.band_t[bi], t_until)
@@ -668,8 +711,9 @@ class FastScheduler:
         o = np.argsort(face, kind="stable")
         o = o[np.argsort(band_key[o], kind="stable")]
         o = o[np.argsort(ef[o, 0], kind="stable")]
+        job = np.where(dwell <= -2, -2 - dwell, -1)
         return {"t_s": ef[o, 0], "duration_s": ef[o, 1], "release_s": ef[o, 2], "face": face[o], "band": band[o],
-                "src": src[o], "p0": p0[o], "n_looks": nlk[o], "look_id0": lid0[o]}
+                "src": src[o], "p0": p0[o], "n_looks": nlk[o], "look_id0": lid0[o], "job": job[o]}
 
     # ------------------------------------------------------------------------------------------- views
     def slots(self, band: str) -> np.ndarray:
@@ -710,6 +754,12 @@ class FastScheduler:
                 looks.append(Look(look_id=lid + q, t_s=t, face=face, band=band, dir_ship=self.p_dir_t[p],
                                   freq_ghz=float(self.p_freq[p]), pol="V", waveform=self.p_ref[p],
                                   hpbw_deg=float(self.p_hpbw[p])))
+            if s < 0:                                # gap E: an injected confirmation stage
+                j = int(ev["job"][e])
+                lab, pr = self._jobs.get(j, ("confirmation", (2, 0)))
+                out.append(ls.Event(t, float(ev["duration_s"][e]), face, band, "confirm", lab, pr,
+                                    float(ev["release_s"][e]), looks, j))
+                continue
             out.append(ls.Event(t, float(ev["duration_s"][e]), face, band, self.src_kind[s], self.src_label[s],
                                 self.src_prio[s], float(ev["release_s"][e]), looks))
         return out

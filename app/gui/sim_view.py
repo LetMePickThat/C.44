@@ -203,6 +203,8 @@ OCC_COLOR = "#a0a0a0"
 MASK_COLOR = "#e07b00"
 ALERT_COLOR = "#ff8c00"                             # the radar layer's alerts (pace badge M4, drift M18)
 PLOT_SIZE_PX = 6.0                                  # M12: a detection's dot (user, 10 December 2026)
+CONFIRMED_SIZE_PX = 9.0                             # gap E (E5): a confirmed plot, full and bigger [D]
+CONF_LOOK_COLOR = "#FFD700"                         # gap E (E5): the confirmation looks [D]
 BEAM_COLOR = str(P.get("tool.loop.beam_color"))     # M20: the search beams really transmitted (user, 10 December 2026)
 BEAM_OPACITY = float(P.get("tool.loop.beam_opacity"))
 BEAM_OUTLINE_OPACITY = float(P.get("tool.loop.beam_outline_opacity"))
@@ -2103,14 +2105,25 @@ class SimView(QWidget):
         plots = self.radar.plots_at(self.t) if self._radar_shows_plots() else []
         if not plots:
             self._poly(name, np.zeros((0, 3)))
+            self._poly(f"{DYN}radar_plots_confirmed", np.zeros((0, 3)))
             return
+        # gap E (user, 10 December 2026): the confirmed plots full and bigger, the rejected ones gone (plots_at), the
+        # pending ones as before
+        conf = np.array([self.radar.confirmed(p) for p, _a in plots], bool)
         pos = np.array([p.pos_ship_km for p, _a in plots], float)
         pts = (sgeo.ARRAY_KM + pos) @ self._ship_to_view(self.t).T
-        rgba = np.empty((len(plots), 4), np.uint8)
-        rgba[:, :3] = _rgb(IDENTITY_COLORS.get("pending", "#FFFF00"))
-        rgba[:, 3] = np.clip(np.array([a for _p, a in plots]) * 255.0, 0, 255).astype(np.uint8)
-        self._poly(name, pts, rgb=rgba, style="points", point_size=PLOT_SIZE_PX, render_points_as_spheres=False,
-                   lighting=False)
+        alpha = np.array([a for _p, a in plots])
+        for nm, sel, size, col, a in ((name, ~conf, PLOT_SIZE_PX, "pending", alpha),
+                                      (f"{DYN}radar_plots_confirmed", conf, CONFIRMED_SIZE_PX, "unknown",
+                                       np.ones(len(plots)))):
+            if not sel.any():
+                self._poly(nm, np.zeros((0, 3)))
+                continue
+            rgba = np.empty((int(sel.sum()), 4), np.uint8)
+            rgba[:, :3] = _rgb(IDENTITY_COLORS.get(col, "#FFFF00"))
+            rgba[:, 3] = np.clip(a[sel] * 255.0, 0, 255).astype(np.uint8)
+            self._poly(nm, pts[sel], rgb=rgba, style="points", point_size=size, render_points_as_spheres=False,
+                       lighting=False)
 
     def _draw_beams(self) -> None:
         """M20: the search beams the arrays transmit, each a truncated cone from its real aperture (the face, or the
@@ -2130,6 +2143,7 @@ class SimView(QWidget):
         if got is None or len(got[2]) == 0:
             self._surface(name, np.zeros((0, 3)), np.zeros(0, np.int64))
             self._poly(edge, np.zeros((0, 3)))
+            self._draw_conf_looks(t_a, t)
             return
         base, d, rng, _face = got
         n, k = base.shape[0], base.shape[1]
@@ -2146,6 +2160,23 @@ class SimView(QWidget):
         ring = np.c_[np.full(n, k + 1), (k + np.r_[i, 0])[None, :] + 2 * k * np.arange(n)[:, None]]
         self._poly(edge, pts, lines=ring.ravel().astype(np.int64), color=BEAM_COLOR, opacity=BEAM_OUTLINE_OPACITY,
                    lighting=False)
+        self._draw_conf_looks(t_a, t)
+
+    def _draw_conf_looks(self, t_a, t) -> None:
+        """Gap E: the confirmation looks (S touch, Ku looks and clusters) of the frame, one line each from the arrays
+        to its volume's range, in the confirmation colour."""
+        name = f"{DYN}radar_conf_looks"
+        d, rng, _b = (self.radar.conf_looks_between(t_a if t_a is not None else t, t)
+                      if (self._radar_shows_plots() and self.bt_beams.isChecked()) else (np.zeros((0, 3)), [], []))
+        if not len(d):
+            self._poly(name, np.zeros((0, 3)))
+            return
+        near = np.repeat(sgeo.ARRAY_KM[None, :], len(d), axis=0)
+        far = near + np.asarray(rng, float)[:, None] * d
+        pts = np.concatenate([near, far], axis=0) @ self._ship_to_view(t).T
+        n = len(d)
+        lines = np.c_[np.full(n, 2), np.arange(n), n + np.arange(n)].ravel().astype(np.int64)
+        self._poly(name, pts, lines=lines, color=CONF_LOOK_COLOR, opacity=1.0, lighting=False)
 
     def _surface(self, name: str, pts: np.ndarray, faces: np.ndarray, **style) -> None:
         """A dynamic surface (the M20 beams): one actor, its mesh replaced in place at each frame (the count of
@@ -2183,13 +2214,19 @@ class SimView(QWidget):
             return
         self._radar_box_wall = now
         from sim import radar_drift as rd
-        lines = [("face  looks/s  dets/s   FA/s  lost/s", TEXT_COLOR)]
+        lines = [("face  looks/s  dets/s   FA/s  lost/s  conf/s  rej/s  lat95/req s", TEXT_COLOR)]
         rates = self.radar.rates() or {}
+        lat = self.radar.latency() if hasattr(self.radar, "latency") else {}
         for f in range(4):
             r = rates.get(f, {})
             lost = r.get("lost_per_s", 0.0)         # (gap A: looks turned beyond the face by the ship's rotation)
+            q95, req = lat.get(f, (math.nan, math.nan))    # (gap E: the confirmation latency, 95 %, and required)
+            late = math.isfinite(q95) and q95 > req
             lines.append((f"F{f}   {r.get('looks_per_s', 0.0):7.1f} {r.get('detections_per_s', 0.0):7.1f} "
-                          f"{r.get('false_alarms_per_s', 0.0):6.1f} {lost:7.1f}", ALERT_COLOR if lost > 0 else TEXT_COLOR))
+                          f"{r.get('false_alarms_per_s', 0.0):6.1f} {lost:7.1f} {r.get('confirmed_per_s', 0.0):7.1f} "
+                          f"{r.get('rejected_per_s', 0.0):6.1f}  "
+                          + (f"{q95:5.2f}/{req:.2f}" if math.isfinite(q95) else "  -"),
+                          ALERT_COLOR if (lost > 0 or late) else TEXT_COLOR))
         val, err = self.radar.drift()
         if err:
             lines.append((f"drift: stopped ({err[:60]})", ALERT_COLOR))

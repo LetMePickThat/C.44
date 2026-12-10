@@ -57,6 +57,7 @@ class Detection:
     off_v_deg: float
     snr_db: float                     # the signal SNR (true echo) or the statistic's excess (false alarm)
     echo_index: int
+    job: int = -1                     # gap E: its confirmation (loop/confirm.py; -2: a known plot, not confirmed again)
 
 
 class Outcome:

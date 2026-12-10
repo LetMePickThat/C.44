@@ -165,7 +165,7 @@ def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
     period = lr.REPLAN_PERIOD_S if replan_period_s is None else float(replan_period_s)
     rpl = lr.Replanner(mission_at_fn(setup), float(setup.inputs.meta["t_nav_s"]), period,
                        nav=setup.inputs.nav) if not python else None
-    looks, echoes, dets = [], [], []
+    looks, echoes, dets, conf = [], [], [], []
     t_ref = float(setup.inputs.meta["t_nav_s"])          # the instant of the plan played (gap A4)
     lost = np.zeros(4, np.int64)
     while eng.t < t_end - 1e-9:
@@ -177,6 +177,9 @@ def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
         looks.extend(seg.looks)
         echoes.extend(seg.echoes)
         dets.extend(seg.detections)
+        looks.extend(getattr(seg, "conf_looks", ()))            # gap E: the confirmations
+        echoes.extend(getattr(seg, "conf_echoes", ()))
+        conf.extend(getattr(seg, "confirm", ()))
         lost += np.asarray(getattr(seg, "lost", np.zeros(4)), np.int64)[:4]
         why = None
         if rpl is not None and t_stop < t_end - 1e-9:
@@ -196,9 +199,10 @@ def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
                          f"({rpl.log[-1]['volumes_ok']}/{rpl.log[-1]['volumes']} volumes planned)")
     meta = dict(setup.inputs.meta, t_end_s=t_end, run_s=time.time() - t0, engine="python" if python else "fast",
                 lost_by_rotation=[int(x) for x in lost],
+                confirmations={s: sum(1 for c in conf if c["status"] == s) for s in ("confirmed", "rejected")},
                 replan_period_s=period if rpl is not None else 0.0, replans=rpl.log if rpl is not None else [])
     rp, sp = lj.radar_path(setup.path), scoring_path(setup.path)
-    lj.write(rp, meta, looks, echoes, dets)
+    lj.write(rp, meta, looks, echoes, dets, conf)
     write_scoring(sp, meta, setup.oracle.scoring)
     return rp, sp
 

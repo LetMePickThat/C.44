@@ -64,6 +64,7 @@ class Task:
     kind: str                                   # cal, search, confirm, init, update, burn_through
     sector: Optional[str] = None
     pointings: Tuple[Tuple[float, float], ...] = ()    # search: the (u, v) served by the dwell
+    job: int = -1                               # gap E: the confirmation stage it executes (loop/confirm.py)
 
 
 @dataclass
@@ -78,6 +79,7 @@ class Event:
     prio: Tuple[int, int]
     release_s: float
     looks: List[Look] = field(default_factory=list)
+    job: int = -1                               # gap E: the confirmation stage it executed
 
 
 def plan_ref(sector: str, scan_bin: int) -> str:
@@ -212,9 +214,12 @@ class OnlineScheduler:
     before t_until, in time order; slots(band): the common slots so far (start, end)."""
 
     def __init__(self, mission: dict, res: dict, seed: int = 1, scans: Optional[dict] = None,
-                 faces: Sequence[int] = (0, 1, 2, 3), cal_phase: Optional[Tuple[float, float]] = None):
+                 faces: Sequence[int] = (0, 1, 2, 3), cal_phase: Optional[Tuple[float, float]] = None,
+                 live_confirm: bool = True):
         """cal_phase: (face, Ku) shares of the calibration interval of the first releases (None: the toml's,
-        tool.loop.cal_phase_face_frac / cal_phase_ku_frac; (0, 0): every calibration at t = 0, as the offline rule)."""
+        tool.loop.cal_phase_face_frac / cal_phase_ku_frac; (0, 0): every calibration at t = 0, as the offline rule).
+        live_confirm (gap E, user 10 December 2026): the confirmations are real tasks injected by the engine
+        (inject), the plan's reserved confirmation load is not drawn; False: the reserved load (the offline rule)."""
         self.mission, self.res = mission, res
         secs = {s["id"]: s for s in mission["sectors"]}
         g = res.get("global", {})
@@ -233,6 +238,8 @@ class OnlineScheduler:
             for bi, b in enumerate(BANDS):
                 srcs = []
                 for ci, c in enumerate(classes[b]):
+                    if live_confirm and c.kind == "confirm":
+                        continue
                     rng = np.random.default_rng([int(seed), int(k), bi, ci])
                     fr = None
                     if c.kind == "search" and c.sector in scans:
@@ -298,7 +305,7 @@ class OnlineScheduler:
         return None
 
     def _advance_band(self, band: str, t_until: float, out: List[Event]) -> None:
-        lanes = [ln for ln in self.lanes[band] if ln.sources]
+        lanes = self.lanes[band]                 # (gap E: a lane without sources may get injected tasks)
         slots = self._slots[band]
         looks_of = self._looks
         harm = any(ln.harmonic for ln in lanes)
@@ -354,7 +361,7 @@ class OnlineScheduler:
                     ln.take()
                     ts = t + used
                     out.append(Event(ts, task.duration, face, band, task.kind, task.label, task.prio,
-                                     task.release, looks_of(task, ts, face, band)))
+                                     task.release, looks_of(task, ts, face, band), task.job))
                     used += task.duration
                     ln.busy_run += task.duration
                     if t + used >= ln.nr:
@@ -376,6 +383,15 @@ class OnlineScheduler:
 
     def slots(self, band: str) -> List[Tuple[float, float]]:
         return self._slots[band]
+
+    def inject(self, face: int, band: str, release: float, prio: Tuple[int, int], deadline: float, duration: float,
+               label: str, job: int) -> None:
+        """Gap E: a task born of an event (a confirmation stage) put in the ready queue of its face and band; the
+        engine calls it at a manager cycle the scheduler has just reached (release = that instant)."""
+        lane = next(ln for ln in self.lanes[band] if ln.face == int(face))
+        task = Task(float(release), tuple(prio), float(deadline), float(duration), label, "confirm", None, (), int(job))
+        heapq.heappush(lane.ready, (task.prio, task.deadline, task.release, lane.seq, task))
+        lane.seq += 1
 
     def pauses(self) -> Dict[Tuple[int, str], List[Tuple[float, float]]]:
         return {(ln.face, b): ln.pauses for b in BANDS for ln in self.lanes[b]}

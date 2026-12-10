@@ -101,6 +101,10 @@ Each gap: what, why it matters, size (S / M / L), dependency.
 - **A3 Face handover of the search**: positions crossing a boundary served by the neighbouring face, its load
   checked online (part of B). **M**, with A1 and B.
 - **A4 Re-plan triggered by the attitude** (rotation since the last plan above a threshold), not only a period. **S**.
+- **Status (10 December 2026): CODED** (4348020, loop/pointing.py): A1 exact per look with the simulator's navigation
+  of many instants (slices of tool.loop.repoint_step_s as fallback), A2 the planned waveform at the true scan angle
+  (h(theta) in the outcome), looks turned beyond their face lost and counted (lost/s), A4 re-plan on
+  replan_attitude_deg = 2 deg; A3 (handover to the neighbouring face) stays with B.
 
 ### B. Online resource manager (R2)
 - Live accounting per face of energy / power, S and Ku time, processing; the ship's power shared live.
@@ -122,6 +126,20 @@ Each gap: what, why it matters, size (S / M / L), dependency.
 ### E. Ku confirmation in the play (R3, first part)
 - A detection triggers a Ku look in its direction (the face that sees it), its outcome drawn (Ku tables), a false
   alarm rejected, a true target confirmed. **M**. Needs Ku tables per volume (the plan has the Ku budget).
+- **Status (10 December 2026): CODED with a real queue** (user's choice: the queue in E, not in B; values E1-E17 [D],
+  tool.loop.rm_cycle_s ... confirmed_memory_rr). loop/confirm.py: every S detection (true or false alarm) is
+  confirmed by the plan's mode (S2: pointed S touch, then per attempt a Ku look and the 7-beam cluster; KU1+7; KU7)
+  with real looks answered by the oracle; each stage is a P2 task injected in the face's scheduler at the start of the
+  manager cycle (10 ms) after its decision (end of the listening window), deadline = the volume's required latency;
+  the plan's reserved confirmation load is no longer drawn (init / update / burn-through stay reserved until F).
+  Measures: S angle error K x HPBW_S / sqrt(SNR) + the S/Ku bias; touch on the S tables + its margin; Ku from the
+  plan's reference SNR x margin x (R_det / R)^4 x RCS ratio x beam gain at the real offset; range gate +/- 3 S cells,
+  false alarms Pfa per cell over the gate; merge (E14) and no re-confirmation of a confirmed plot (E15) until F.
+  The fast engine schedules 0.1 s ahead and goes back to the cycle when a task must enter (FastScheduler.snapshot /
+  restore); the judging order is the decision instants, by cycles: played = headless, the Python engine the
+  reference (one cycle at a time). Player: confirmed plots full, rejected gone, conf/s, rej/s, 95 % latency against
+  the required one, the confirmation looks drawn; radar journal version 4. Tests tests/test_confirm.py (4, to run).
+  Not in E: the Ku eclipse of the confirmation looks' echoes, the confirmations in progress at a plan swap (lost).
 
 ### F. Tracking in the play (R3)
 - Initiation, a simple filter (alpha-beta or Kalman; `trackmodel` gives the accuracy laws), update looks scheduled by

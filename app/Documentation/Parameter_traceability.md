@@ -2,11 +2,11 @@
 
 This document is **generated** by `tools/gen_param_trace.py` at the end of every full test pass N3; do not edit it by hand. For every parameter of the model and of the scenario simulator it gives the value, unit, status, date and source written in `radar_system.toml`, the modules and functions of the code that read it (recorded while the N3 computes the test missions and runs the test suite), the section of the reference `Documentation/design/radar_design.tex` that describes it, and the history of its changes of value and of status taken from git. The settings of the tool (`[tool.*]`) are listed in an annex with their value and unit only.
 
-- Model version: **V6.55.1**
-- Stamp of the values: `d67d643031510358`
+- Model version: **V6.55.2**
+- Stamp of the values: `6e0dc7dd29714b64`
 - Stamp of the statuses: `85840e2148cfcbf3`
-- Generated on 2026-12-10, at commit `43cd9ec`
-- Entries: 589 of the model and the simulator (V: 535, D: 54, ?: 0), 368 settings of the tool
+- Generated on 2026-12-10, at commit `ab1c4b9`
+- Entries: 589 of the model and the simulator (V: 535, D: 54, ?: 0), 382 settings of the tool
 - Readers recorded in: case_mission_environment, case_mission_example, case_mission_example_csv, case_mission_frames, case_mission_redundancy_demo, case_mission_sky_demo, case_mission_synthetic_mix, case_mission_target_library, case_mission_veille500, case_model, cost_table, self_test, suite
 - Parameters read only when a module is loaded (a module constant): 186. For those, the reader given is the module, not the function in which the value acts.
 - Parameters with no reader recorded: 0
@@ -1623,6 +1623,16 @@ Changes of value and of status:
 | `tool.loop.beam_outline_opacity` | 0.5 | - |
 | `tool.loop.beam_max_per_frame` | 0 | - |
 | `tool.loop.replan_period_s` | 60 | s |
+| `tool.loop.repoint_step_s` | 0.01 | s |
+| `tool.loop.replan_attitude_deg` | 2 | deg |
+| `tool.loop.rm_cycle_s` | 0.01 | s |
+| `tool.loop.sched_chunk_s` | 0.1 | s |
+| `tool.loop.confirm_gate_cells` | 3 | - |
+| `tool.loop.merge_range_cells` | 2 | - |
+| `tool.loop.merge_hpbw` | 1 | - |
+| `tool.loop.confirmed_gate_sigma` | 3 | - |
+| `tool.loop.confirmed_gate_range_cells` | 2 | - |
+| `tool.loop.confirmed_memory_rr` | 2 | - |
 | `tool.sinc.face_tol_pct` | 10 | % |
 | `tool.sinc.volume_tol_pct` | 15 | % |
 | `tool.sinc.track_tol_pct` | 20 | % |
@@ -1633,9 +1643,13 @@ Changes of value and of status:
 | `tool.sinc.slice_identity_rtol` | 1e-09 | - |
 | `tool.sinc.face_abs_floor` | 0.01 | - |
 | `tool.rules.freq_centre_rank` | 0 | - |
-| `tool.rules.spacings_hpbw` | [1.4, 2.0, 1.7] | HPBW |
+| `tool.rules.spacings_hpbw` | [1.4, 2.0, 1.7, 1.3] | HPBW |
 | `tool.rules.tx_modes` | ["single", "partition"] | - |
-| `tool.rules.narrowest_bandwidth` | vrai | - |
+| `tool.rules.narrowest_bandwidth` | faux | - |
+| `tool.rules.hot_sky_rise_db` | 1 | dB |
 | `tool.rules.global_passes` | 2 | - |
-| `tool.rules.confirm_replans` | 1 | - |
+| `tool.rules.confirm_replans` | 4 | - |
 | `tool.rules.greedy_allocation` | vrai | - |
+| `tool.rules.fixed_modes` | faux | - |
+| `tool.rules.fixed_modes_classes_km` | [1000.0, 5000.0] | km |
+| `tool.rules.fixed_modes_spacings_hpbw` | [2.0, 1.4, 1.4] | HPBW |
