@@ -120,14 +120,25 @@ def read_scoring(path: str) -> List[Tuple[int, int, str]]:
         return [(int(a), int(b), str(c)) for a, b, c in zip(z["look_id"], z["echo_index"], z["body_id"])]
 
 
+def mission_at_fn(setup: Setup) -> Callable[[float], dict]:
+    """The world's answer to the radar's re-planning (rule-based planner P6): the kept mission with the navigation
+    and the sky of the scenario at t (sim/engine.mission_at; the radar never computes where a body is)."""
+    sc, truth = setup.oracle.sc, setup.oracle.truth
+    base = setup.mission or {"global": {}, "sectors": []}
+    return lambda t: engine.mission_at(sc, truth, float(t), mission=base)[0]
+
+
 def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
         stage_cb: Optional[Callable[[str], None]] = None, seed: Optional[int] = None,
-        t_end_s: Optional[float] = None, python: bool = False) -> Tuple[str, str]:
+        t_end_s: Optional[float] = None, python: bool = False,
+        replan_period_s: Optional[float] = None) -> Tuple[str, str]:
     """A run of the radar in the loop on the work file at path, headless at full speed (RMPv2 R1 f, mode A1): the
     engine (loop/engine.py) advanced to the end of the scenario (or t_end_s), (radar journal, scoring file) written
     next to it. The progress (step n, elapsed, scenario time, looks, detections) goes to stage_cb and to
     <work file>.radar_progress.txt. The fast engine (loop/fastengine.py, RMPv2 R1 g); python: the Python engine
-    (loop/engine.py, the reference: its false alarms drawn otherwise, the same laws)."""
+    (loop/engine.py, the reference: its false alarms drawn otherwise, the same laws). replan_period_s (rule-based
+    planner P6): the plan computed again by the rules every this much scenario time (loop/replan.py; None: the
+    parameter tool.loop.replan_period_s; 0: the plan of t_nav throughout); the re-plannings logged in the meta."""
     from loop.engine import Engine, tables_cache_path
     from loop.fastengine import FastEngine
     setup = prepare(path, progress_cb, stage_cb, seed)
@@ -150,10 +161,29 @@ def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
             fh.write(line + "\n")
         if stage_cb and (counts["n"] % 10 == 0 or t >= t_end - 1e-9):
             stage_cb(line)
-    total = eng.run_to(t_end, 1.0, tick)
-    meta = dict(setup.inputs.meta, t_end_s=t_end, run_s=time.time() - t0, engine="python" if python else "fast")
+    from loop import replan as lr
+    period = lr.REPLAN_PERIOD_S if replan_period_s is None else float(replan_period_s)
+    rpl = lr.Replanner(mission_at_fn(setup), float(setup.inputs.meta["t_nav_s"]), period) if not python else None
+    looks, echoes, dets = [], [], []
+    while eng.t < t_end - 1e-9:
+        t_k = rpl.next_after(eng.t) if rpl is not None else None
+        t_stop = t_end if t_k is None else min(t_end, t_k)
+        seg = eng.run_to(t_stop, 1.0, tick)
+        looks.extend(seg.looks)
+        echoes.extend(seg.echoes)
+        dets.extend(seg.detections)
+        if t_k is not None and t_stop < t_end - 1e-9:
+            if stage_cb:
+                stage_cb(f"re-planning by the rules at t = {t_stop:g} s")
+            plan = rpl.plan_at(t_stop)
+            eng = lr.swap_engine(eng, plan, t_stop, setup.seed)
+            if stage_cb:
+                stage_cb(f"re-planned at t = {t_stop:g} s in {rpl.log[-1]['wall_s']:.1f} s "
+                         f"({rpl.log[-1]['volumes_ok']}/{rpl.log[-1]['volumes']} volumes planned)")
+    meta = dict(setup.inputs.meta, t_end_s=t_end, run_s=time.time() - t0, engine="python" if python else "fast",
+                replan_period_s=period if rpl is not None else 0.0, replans=rpl.log if rpl is not None else [])
     rp, sp = lj.radar_path(setup.path), scoring_path(setup.path)
-    lj.write(rp, meta, total.looks, total.echoes, total.detections)
+    lj.write(rp, meta, looks, echoes, dets)
     write_scoring(sp, meta, setup.oracle.scoring)
     return rp, sp
 
@@ -165,12 +195,15 @@ def main(argv: List[str]) -> int:
     ap.add_argument("--seed", type=int, default=None, help="session seed (default [tool.loop] seed)")
     ap.add_argument("--t-end", type=float, default=None, help="stop at this scenario time (s)")
     ap.add_argument("--python", action="store_true", help="the Python engine (the reference) instead of the fast one")
+    ap.add_argument("--replan", type=float, default=None,
+                    help="re-plan by the rules every this many seconds of scenario time (0: never; default "
+                         "[tool.loop] replan_period_s)")
     a = ap.parse_args(argv)
     try:
         t0 = time.time()
         rp, sp = run(a.work_file, lambda s, f: print(f"[radar run] {s} {100 * f:.0f} %", flush=True),
                      lambda text: print(f"[radar run] {time.time() - t0:7.0f} s  {text}", flush=True),
-                     seed=a.seed, t_end_s=a.t_end, python=a.python)
+                     seed=a.seed, t_end_s=a.t_end, python=a.python, replan_period_s=a.replan)
     except (RadarRunError, lp.PlanError) as exc:
         print(f"[radar run] refused: {exc}")
         return 1

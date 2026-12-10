@@ -58,11 +58,14 @@ class _SetupWorker(QThread):
             tp = tables_cache_path(setup.plan_cache)
             self.progress.emit("look tables and engine", -1.0)
             player = RadarPlayer(lambda: FastEngine(setup.inputs, setup.mission, seed=setup.seed, tables_path=tp))
+            from loop import replan as lr          # rule planner P6: the plan again every replan_period_s
+            replanner = (lr.BackgroundReplanner(rr.mission_at_fn(setup), float(setup.inputs.meta["t_nav_s"]),
+                                                setup.duration_s) if lr.REPLAN_PERIOD_S > 0 else None)
             self.progress.emit("drift meter (the sky of the plan)", -1.0)
             from sim import radar_drift as rd
             meter = rd.DriftMeter(setup.oracle.sc, setup.oracle.truth, float(setup.inputs.meta["t_nav_s"]),
                                   rd.plan_rx_sll_db(setup.inputs.plan["result"]))
-            self.done.emit(setup, (player, meter))
+            self.done.emit(setup, (player, meter, replanner))
         except Exception as exc:                    # (RadarRunError, PlanError and any other: shown, never raised)
             self.failed.emit(f"{type(exc).__name__}: {exc}")
 
@@ -82,6 +85,9 @@ class _EngineThread(threading.Thread):
         self.alert = False
         self.error: Optional[str] = None
         self.perf: Optional[PerfLog] = None         # R5m-e: where the wall time goes (gui/player_perf.py)
+        self.replanner = None                       # rule planner P6: loop.replan.BackgroundReplanner (None: off)
+        self.seed = 1
+        self.last_replan: Optional[dict] = None     # the last swap's log entry, read by the display
 
     def command(self, **kw) -> None:
         with self._lock:
@@ -103,6 +109,8 @@ class _EngineThread(threading.Thread):
                     c.set_speed(cmd["speed"])
                 if "seek" in cmd:
                     c.seek(cmd["seek"])
+                    if self.replanner is not None:      # (P6: the plan in progress dropped, t_nav's until the next)
+                        self.replanner.reset()
                 if cmd.get("play") is True and not c.playing:
                     c.play()
                 elif cmd.get("play") is False:
@@ -111,6 +119,11 @@ class _EngineThread(threading.Thread):
                 if c.playing:
                     with Timed(self.perf, "engine.tick"):
                         c.tick()
+                    if self.replanner is not None:      # P6: the next plan launched / swapped in
+                        with Timed(self.perf, "engine.replan"):
+                            rec = self.replanner.poll(c.player, self.seed)
+                        if rec is not None:
+                            self.last_replan = rec
                 self.t, self.achieved, self.alert = c.t, c.achieved, c.alert
             except Exception as exc:                # (shown by the layer; the thread stops)
                 self.error = f"{type(exc).__name__}: {exc}"
@@ -206,6 +219,12 @@ class RadarLayer(QObject):
         """M7, M17: per face looks / detections / false alarms per second (None when the radar does not run)."""
         return self.player.rates() if self.player is not None and self.active else None
 
+    def replan(self):
+        """Rule planner P6: (period s or 0 when off, the last swap's log entry or None)."""
+        if self._engine is None or self._engine.replanner is None:
+            return 0.0, None
+        return self._engine.replanner.grid.period, self._engine.last_replan
+
     def drift(self):
         """M18: (t, attitude deg since t_nav, {face: sky gap dB or None}), or None not measured yet; its error, if any."""
         if self._drift is None:
@@ -227,13 +246,14 @@ class RadarLayer(QObject):
 
     def _on_ready(self, setup, made) -> None:
         from loop.player import PlayClock
-        player, meter = made
+        player, meter, replanner = made
         self.setup, self.player = setup, player
         if self._t0 > 0.0:
             player.restart(min(self._t0, setup.duration_s))
         clock = PlayClock(player, speed=self._speed0, t_end_s=setup.duration_s, budget_s=0.8 / max(FPS, 1))
         self._engine = _EngineThread(clock)
         self._engine.perf = self.perf
+        self._engine.replanner, self._engine.seed = replanner, setup.seed
         self._engine.start()
         self._drift = _DriftThread(meter, player, self._engine)
         self._drift.start()
@@ -251,6 +271,8 @@ class RadarLayer(QObject):
         if self._engine is not None:
             self._engine.stop()
             self._engine.join(timeout=2.0)
+            if self._engine.replanner is not None:
+                self._engine.replanner.close()
             self._engine = None
         if self._worker is not None:
             try:

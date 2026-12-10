@@ -2200,6 +2200,17 @@ class SimView(QWidget):
             parts = [f"F{f} " + ("  n/a" if sky.get(f) is None else f"{sky[f]:+5.2f}") for f in range(4)]
             bad = any(v is not None and abs(v) > rd.SKY_ALERT_DB for v in sky.values())
             lines.append(("sky vs plan dB " + "  ".join(parts), ALERT_COLOR if bad else TEXT_COLOR))
+        period, rec = self.radar.replan()             # rule planner P6: the re-planning of the play
+        if period > 0:
+            if rec is None:
+                lines.append((f"re-planning every {period:g} s: plan of t_nav", TEXT_COLOR))
+            elif rec.get("error"):
+                lines.append((f"re-planning failed at {rec['t_asked_s']:.0f} s ({rec['error'][:50]})", ALERT_COLOR))
+            else:
+                late = rec["delay_s"] > 1e-6
+                lines.append((f"plan of t = {rec['t_asked_s']:.0f} s ({rec['plan_wall_s']:.0f} s to plan"
+                              + (f", {rec['delay_s']:.0f} s late" if late else "") + ")",
+                              ALERT_COLOR if late else TEXT_COLOR))
         box.set_visible(True)
         box.set_lines(lines)
 

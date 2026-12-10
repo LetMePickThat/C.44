@@ -114,6 +114,20 @@ class RadarPlayer:
             self._shapes = None                                         # M20: loop.beams.BeamShapes, at first use
             self.t_start = t0
 
+    def swap_plan(self, plan: dict, seed: int) -> float:
+        """Rule-based planner P6: the engine swapped for one on plan at the instant reached (loop/replan.swap_engine);
+        the detections and counters kept, the looks of the old plan (beams, recent pointings) dropped: their
+        pointings are the old plan's. The instant of the swap."""
+        from .replan import swap_engine
+        with self._lock:
+            t = float(self._eng.t)
+            self._eng = swap_engine(self._eng, plan, t, seed)
+            self._looks.clear()
+            self._recent.clear()
+            self._shapes = None
+            self.plan_t_s = float(plan["t_s"])
+            return t
+
     # ------------------------------------------------------------------------------------------------- advance
     def advance_to(self, t_target: float, budget_s: Optional[float] = None) -> float:
         """Played steps up to t_target, stopped early when budget_s of wall time is spent (the clock then slows

@@ -1,0 +1,177 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+RE-PLANNING -- the plan of the radar in the loop computed again as the mission is played (rule-based planner P6,
+correction M15 of the plan fixed at t_nav, decision A2 of Documentation/RMPv2_specification.md;
+Documentation/Rule_planner_specification.md).
+
+Until P6 the engine played the exact calculation kept at t_nav for the whole scenario (A2): as the ship turns and the
+bodies move, the plan's ship-frame volumes, sky and lattice drift from the world (M18 measures it). With the
+rule-based planner a plan takes seconds to minutes instead of hours: every REPLAN_PERIOD_S of scenario time the radar
+asks the world for the mission at that instant (its navigation and sky: the radar never computes where a body is,
+the simulator gives it) and plans it again with the rules (core/rules.plan, keep_plans), then the engine is swapped.
+
+  Replanner      the plans to come: the instants t_k = t_nav + k x period (k >= 1), the mission at t_k (a function the
+                 world side gives: mission_at(t) -> mission), the rule-based plan (the same detailed plan format as
+                 loop/plan.rebuild: {"version", "t_s", "mission_sig", "result"}).
+  swap_engine    a new engine on the new plan, brought to the instant of the swap like a restart (M8: its scheduler
+                 advanced to t without any look judged), its look ids following the old engine's (unique over the
+                 run); the looks the old engine had scheduled beyond t are dropped (a re-planning interrupts them).
+
+What a swap does not carry (MVP, to refine): the scheduler's state (the tasks in progress, the revisit phases: the
+new plan starts its scans at t), the confirmations / tracks (out of the MVP, M9); the drift meter (M18) keeps the
+t_nav plan as its reference. Uses core/ and loop/ only; the mission at t comes from the caller.
+"""
+from __future__ import annotations
+
+import copy
+import math
+import time
+from dataclasses import replace
+from typing import Callable, List, Optional
+
+from core.params import P
+
+from .plan import PLAN_VERSION
+
+REPLAN_PERIOD_S = float(P.get("tool.loop.replan_period_s"))     # 0: no re-planning (the plan of t_nav throughout)
+
+
+class Replanner:
+    """The rule-based plans of a played mission: mission_at(t) -> the mission at t (world side)."""
+
+    def __init__(self, mission_at: Callable[[float], dict], t_nav_s: float, period_s: float = REPLAN_PERIOD_S,
+                 workers: Optional[int] = None):
+        self.mission_at = mission_at
+        self.t_nav = float(t_nav_s)
+        self.period = float(period_s)
+        self.workers = workers
+        self.log: List[dict] = []                 # per plan: instant, wall time, volumes OK
+
+    @property
+    def on(self) -> bool:
+        return self.period > 0.0
+
+    def next_after(self, t: float) -> Optional[float]:
+        """The first re-planning instant strictly after t on the grid t_nav + k x period (k any integer but 0: the
+        plan of t_nav is the kept calculation; a play started before t_nav re-plans on the same grid); None when
+        off."""
+        if not self.on:
+            return None
+        k = math.floor((float(t) - self.t_nav) / self.period) + 1
+        tk = self.t_nav + k * self.period
+        while tk <= float(t) + 1e-9 or abs(tk - self.t_nav) <= 1e-9:
+            tk += self.period
+        return tk
+
+    def plan_at(self, t: float, stage_cb=None) -> dict:
+        """The detailed plan at t by the rules (the mission at t from the world)."""
+        from core import rules
+        t0 = time.perf_counter()
+        mission = self.mission_at(float(t))
+        res = rules.plan(mission, keep_plans=True, diagnostics=False, workers=self.workers, stage_cb=stage_cb)
+        wall = time.perf_counter() - t0
+        n_ok = sum(1 for r in res.get("sectors", []) if r.get("status") in ("OK", "RELIEVED"))
+        self.log.append({"t_s": float(t), "wall_s": wall, "volumes_ok": n_ok,
+                         "volumes": len(res.get("sectors", []))})
+        return {"version": PLAN_VERSION, "t_s": float(t), "mission_sig": f"rules@{float(t):.3f}", "result": res,
+                "mission": mission}
+
+
+def swap_engine(old, plan: dict, t: float, seed: int, engine_cls=None):
+    """A new engine on plan, at the instant t (M8 restart), its look ids following old's; old's inputs (navigation,
+    oracle) kept."""
+    if engine_cls is None:
+        from .fastengine import FastEngine as engine_cls
+    inputs = replace(old.inputs, plan={k: v for k, v in plan.items() if k != "mission"},
+                     meta=dict(old.inputs.meta, plan_t_s=float(plan["t_s"]), planner="RULES"))
+    eng = engine_cls(inputs, copy.deepcopy(plan["mission"]), seed=seed, tables_path=None)
+    t = float(t)
+    if t > 0.0:
+        eng.sched.advance(t)                         # (the tasks started before t dropped: no look judged)
+        eng.t = t
+        eng._horizon = t
+        eng._pending = {}
+    eng.sched.look_id = max(int(eng.sched.look_id), int(old.sched.look_id))   # (unique look ids over the run)
+    return eng
+
+
+def _plan_job(mission: dict, t: float) -> dict:
+    """Worker entry point of BackgroundReplanner: the rule-based plan of the mission at t, sequential in the worker
+    (no nested pool)."""
+    from core import optimizer as mo
+    from core import rules
+    mo._mark_pool_worker()
+    t0 = time.perf_counter()
+    res = rules.plan(mission, keep_plans=True, diagnostics=False, workers=1)
+    return {"version": PLAN_VERSION, "t_s": float(t), "mission_sig": f"rules@{float(t):.3f}", "result": res,
+            "mission": mission, "wall_s": time.perf_counter() - t0}
+
+
+class BackgroundReplanner:
+    """P6 in the played mode (the Radar Mission Player): the next re-planning instant's plan computed AHEAD in a
+    process of its own (the display and the engine keep the interpreter: no GIL taken), as soon as the previous swap
+    is done; the engine swapped when the play reaches that instant and the plan is ready (late when the plan comes
+    after the instant: the swap at the instant reached, the delay logged). A seek drops the plan in progress (the
+    plan of t_nav until the next instant, as a restart). The mission at the instant comes from the world side
+    (mission_at), computed here in the caller's thread (navigation and sky: cheap)."""
+
+    def __init__(self, mission_at: Callable[[float], dict], t_nav_s: float, duration_s: float,
+                 period_s: float = REPLAN_PERIOD_S):
+        self.grid = Replanner(mission_at, t_nav_s, period_s)
+        self.duration_s = float(duration_s)
+        self._ex = None
+        self._fut = None
+        self._t_k: Optional[float] = None
+        self.log: List[dict] = []                 # per swap: instant asked, instant done, plan wall time, delay
+
+    @property
+    def on(self) -> bool:
+        return self.grid.on
+
+    def _executor(self):
+        if self._ex is None:
+            from concurrent.futures import ProcessPoolExecutor
+            self._ex = ProcessPoolExecutor(max_workers=1)
+        return self._ex
+
+    def reset(self) -> None:
+        """A seek or a restart: the plan in progress dropped."""
+        if self._fut is not None:
+            self._fut.cancel()
+        self._fut, self._t_k = None, None
+
+    def poll(self, player, seed: int) -> Optional[dict]:
+        """Called at each turn of the engine: the next plan launched when none is in progress, the engine swapped
+        when its instant is reached and it is ready; the swap's log entry when one was done."""
+        if not self.on:
+            return None
+        t = player.t
+        if self._fut is None:
+            t_k = self.grid.next_after(t)
+            if t_k is None or t_k > self.duration_s + 1e-9:
+                return None
+            self._t_k = t_k
+            self._fut = self._executor().submit(_plan_job, self.grid.mission_at(t_k), t_k)
+            return None
+        if t < self._t_k - 1e-9 or not self._fut.done():
+            return None
+        fut, t_k = self._fut, self._t_k
+        self._fut, self._t_k = None, None
+        try:
+            plan = fut.result()
+        except Exception as exc:  # noqa: BLE001 -- a plan that fails: the current plan kept, said in the log
+            rec = {"t_asked_s": t_k, "t_done_s": t, "error": f"{type(exc).__name__}: {exc}"}
+            self.log.append(rec)
+            return rec
+        t_done = player.swap_plan(plan, seed)
+        rec = {"t_asked_s": t_k, "t_done_s": t_done, "plan_wall_s": float(plan.get("wall_s", 0.0)),
+               "delay_s": max(0.0, t_done - t_k)}
+        self.log.append(rec)
+        return rec
+
+    def close(self) -> None:
+        self.reset()
+        if self._ex is not None:
+            self._ex.shutdown(wait=False, cancel_futures=True)
+            self._ex = None
