@@ -72,6 +72,7 @@ from core.params import P
 from gui import scene_view as sv
 from gui import controls as uc
 from gui import radar_layer as rl
+from gui.player_perf import Timed
 from gui import sky as gsky
 from gui import view3d as v3
 from sim import attitude as att
@@ -1457,6 +1458,12 @@ class SimView(QWidget):
         self._fps_times: List[float] = []
         self._add_fps()
         self.plotter.renderer.AddObserver("StartEvent", lambda *_a: self._fps_tick())
+        # R5m-e: the render of the window timed for the player's perf log (gui/player_perf.py)
+        self._render_t: Optional[tuple] = None
+        self._tick_end: Optional[float] = None
+        self._vol_heavy = 0.0                            # R5m-e: the last full rebuild of the volumes while playing
+        self.plotter.ren_win.AddObserver("StartEvent", lambda *_a: self._perf_render(True))
+        self.plotter.ren_win.AddObserver("EndEvent", lambda *_a: self._perf_render(False))
         self.plotter.add_axes(color=TEXT_COLOR)
         self.plotter.renderer.GetActiveCamera().AddObserver("ModifiedEvent", lambda *_a: self._on_camera())
         # user, 29 October 2026: the view's options under the Info box, in the side column (no longer in the
@@ -2249,18 +2256,41 @@ class SimView(QWidget):
         if not self._playing:
             return
         now = time.perf_counter()
+        log = self._perf()
+        if log is not None and self._tick_end is not None and now - self._tick_end < 1.0:   # (not after a pause)
+            log.add("view.gap", now - self._tick_end, 0.0)
+        c0 = time.thread_time()
         dt = (now - self._wall) * self._speeds[self.cb_speed.currentIndex()]
         self._wall = now
         t = self.t + dt
         if self.radar.active:                         # R5-min M4: the instant the radar engine reached
             t = self.radar.t
-            self._show_pace()
+            with Timed(log, "view.pace_box"):
+                self._show_pace()
         if t >= self.duration():                      # L5: the end of the run, or the front: the clock waits there
             t = self.duration()
             if self._run_complete():
                 self.toggle_play()
-        self.set_time(t)
-        self._draw_volumes()
+        with Timed(log, "view.set_time"):
+            self.set_time(t)
+        # light playback in the player (R5m-e, user 10 December 2026: the rule of the RMP, scene_view.PLAY_HEAVY_S):
+        # while the radar plays, the volumes are only turned with their frames, rebuilt at most every PLAY_HEAVY_S
+        # (a rebuild cost up to 440 ms per frame at x100) and on pause (_after_pause)
+        light = self.radar.active and now - self._vol_heavy < sv.PLAY_HEAVY_S
+        self.defer_rebuild = light
+        try:
+            with Timed(log, "view.volumes"):
+                self._draw_volumes()
+        finally:
+            self.defer_rebuild = False
+        if self.radar.active and not light:
+            self._vol_heavy = now
+        if log is not None:
+            end = time.perf_counter()
+            log.add("view.frame", end - now, time.thread_time() - c0)
+            asked, achieved, _al = self.radar.pace()
+            log.frame(float(self.t), asked, achieved)
+            self._tick_end = end
         if self._playing:
             spent_ms = 1000.0 * (time.perf_counter() - now)
             self.timer.start(int(max(MIN_IDLE_MS, 1000.0 / max(FPS, 1) - spent_ms)))
@@ -2906,6 +2936,21 @@ class SimView(QWidget):
         a.PickableOff()
         self.plotter.renderer.AddViewProp(a)
         self._fps_actor = a
+
+    def _perf(self):
+        """R5m-e: the player's perf log while the radar runs, else None (nothing timed)."""
+        return self.radar.perf if self.radar.active else None
+
+    def _perf_render(self, start: bool) -> None:
+        log = self._perf()
+        if log is None:
+            return
+        if start:
+            self._render_t = (time.perf_counter(), time.thread_time())
+        elif self._render_t is not None:
+            w, c = self._render_t
+            log.add("view.render", time.perf_counter() - w, time.thread_time() - c)
+            self._render_t = None
 
     def _fps_tick(self) -> None:
         """Before each render: the renders per second over the last second ("-" with fewer than two: an idle view
@@ -4484,18 +4529,28 @@ class SimView(QWidget):
         self._used = set()
         self._screen_src = {}                         # the lines drawn on screen's terms (_screen_lines)
         self._proj_src = None
-        if self._global():
-            self._frame_global()
-        else:
-            self._frame_ship()
-        self._draw_detections()
-        self._draw_beams()
-        self._draw_selection()
-        self._draw_encounter()
-        self._hide_unused()
-        self._place_boxes()
-        self._show_info()
-        self._render()
+        log = self._perf()
+        with Timed(log, "view.ship"):
+            if self._global():
+                self._frame_global()
+            else:
+                self._frame_ship()
+        with Timed(log, "view.plots"):
+            self._draw_detections()
+        with Timed(log, "view.beams"):
+            self._draw_beams()
+        with Timed(log, "view.selection"):
+            self._draw_selection()
+        with Timed(log, "view.encounter"):
+            self._draw_encounter()
+        with Timed(log, "view.hide"):
+            self._hide_unused()
+        with Timed(log, "view.boxes"):
+            self._place_boxes()
+        with Timed(log, "view.info"):
+            self._show_info()
+        with Timed(log, "view.update"):
+            self._render()
 
     def _update_time_label(self) -> None:
         if self.sc is None:

@@ -22,6 +22,7 @@ be measured there.
 """
 from __future__ import annotations
 
+import os
 import threading
 import time
 from typing import Optional
@@ -29,6 +30,8 @@ from typing import Optional
 from PyQt5.QtCore import QObject, QThread, pyqtSignal
 
 from core.params import P
+
+from .player_perf import PerfLog, Timed
 
 FPS = int(P.get("tool.display.sim_fps"))
 DRIFT_PERIOD_S = 1.0                                # M18: the drift measured about this often (wall time)
@@ -78,6 +81,7 @@ class _EngineThread(threading.Thread):
         self.achieved: Optional[float] = None
         self.alert = False
         self.error: Optional[str] = None
+        self.perf: Optional[PerfLog] = None         # R5m-e: where the wall time goes (gui/player_perf.py)
 
     def command(self, **kw) -> None:
         with self._lock:
@@ -105,13 +109,15 @@ class _EngineThread(threading.Thread):
                     c.pause()
                 t0 = time.perf_counter()
                 if c.playing:
-                    c.tick()
+                    with Timed(self.perf, "engine.tick"):
+                        c.tick()
                 self.t, self.achieved, self.alert = c.t, c.achieved, c.alert
             except Exception as exc:                # (shown by the layer; the thread stops)
                 self.error = f"{type(exc).__name__}: {exc}"
                 return
             if c.playing:
-                time.sleep(max(0.002, frame - (time.perf_counter() - t0)))
+                with Timed(self.perf, "engine.sleep"):
+                    time.sleep(max(0.002, frame - (time.perf_counter() - t0)))
             else:
                 self._wake.wait(0.05)
                 self._wake.clear()
@@ -159,6 +165,7 @@ class RadarLayer(QObject):
         self._worker: Optional[_SetupWorker] = None
         self._engine: Optional[_EngineThread] = None
         self._drift: Optional[_DriftThread] = None
+        self.perf: Optional[PerfLog] = None
 
     # ------------------------------------------------------------------------------------------------- state
     @property
@@ -210,6 +217,7 @@ class RadarLayer(QObject):
         """The setup of the work file at path, in the background; ready() then the engine runs (paused) at t0_s."""
         self.deactivate()
         self._t0, self._speed0 = float(t0_s), float(speed)
+        self.perf = PerfLog(os.path.splitext(path)[0] + ".player_perf.txt")    # R5m-e
         self._worker = _SetupWorker(path, self)
         self._worker.progress.connect(lambda s, f: self.status.emit(s, f))
         self._worker.done.connect(self._on_ready)
@@ -225,6 +233,7 @@ class RadarLayer(QObject):
             player.restart(min(self._t0, setup.duration_s))
         clock = PlayClock(player, speed=self._speed0, t_end_s=setup.duration_s, budget_s=0.8 / max(FPS, 1))
         self._engine = _EngineThread(clock)
+        self._engine.perf = self.perf
         self._engine.start()
         self._drift = _DriftThread(meter, player, self._engine)
         self._drift.start()

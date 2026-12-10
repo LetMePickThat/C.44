@@ -263,10 +263,26 @@ tasks = [
   { id = "R5m-b", title = "Clock x1 to x100, slow-down shown when the pace is not held", state = "done", owner = "claude", date = "2026-12-10", version = "V6.55.1", note = "b1 loop/player.py (headless test passed); b2 the clock: first a switch of the Scenario Editor, moved the same day (user) into a dedicated Radar Mission Player (radar_player.py, gui/player_window.py, Radar Mission Player.bat; M1 changed, one application for the three tools in V2)" },
   { id = "R5m-c", title = "Truth / radar view", state = "done", owner = "claude", date = "2026-12-10", note = "Truth / Radar / Both in the playback bar, Both at start (M16); not checked on screen yet" },
   { id = "R5m-d", title = "Raw detections live on KKV test with the fixed plan", state = "done", owner = "claude", date = "2026-12-10", note = "6 px pending dots fading over 5 s; per-face counters box; drift lines: attitude since t_nav, real vs plan sky noise per face, orange > 1 deg / 0.5 dB (M17-M19, sim/radar_drift.py); not checked on screen yet" },
-  { id = "R5m-e", title = "Speed measured in the window (x100 held?); g-5 decided again if not", state = "todo", owner = "both", note = "launcher done with R5m-b (Radar Mission Player.bat); the pace at x100 to read on the badge during the on-screen check" },
+  { id = "R5m-e", title = "Speed measured in the window (x100 held?); g-5 decided again if not", state = "done", owner = "both", date = "2026-12-10", note = "measured with gui/player_perf.py on KKV test: x1 / x10 held (44-48 fps), x100 NOT held (x30-x50, 3-10 fps: engine and display share the GIL, ship view 11-48 ms per frame); light playback of the volumes applied (160 -> 20 ms per frame); remedies (engine process, g-5, ship view) deferred to V2 by the user (Roadmap, open points)" },
   { id = "R5m-f", title = "Tests (user's OK)", state = "done", owner = "both", date = "2026-12-10", note = "adapter (with recent looks), drift meter, parameters read: passed (a first drift failure fixed: attitude angle by atan2)" },
   { id = "R5m-h", title = "Search beams really transmitted, drawn in the player (M20)", state = "done", owner = "both", date = "2026-12-10", note = "asked by the user: truncated cones from the real aperture (face octagon or partition sub-aperture) at the real -3 dB TX beamwidth, to the farthest range of the volumes served (relief, option B), real dwell (one frame at least), blue, Beams button; search only (confirmation / tracking in R3); test_player_search_beams passed; checked on screen by the user (KKV test)" },
   { id = "R5m-g", title = "On-screen check by the user: MVP reached", state = "todo", owner = "user" },
+]
+
+[[phase]]
+group = "mvp"
+id = "RP"
+title = "Rule-based planner (after the RF physics closed at V6.55.1)"
+spec = "Rule_planner_specification.md"
+tasks = [
+  { id = "RP-0", title = "Inventory: decisions of the exact chain classified A / B / C; the exact's real choices on the reference missions", state = "done", owner = "claude", date = "2026-12-10", note = "45 volumes (9 reference missions V6.55.1, KKV test, MOONTEST_VELOCITY): tools/rule_planner/p0_choices.py; spec section 6" },
+  { id = "RP-1", title = "Environment corrections tabulated (sky, clutter, jamming)", state = "todo", owner = "claude" },
+  { id = "RP-2", title = "Constructive waveform per scan bin (PRI, bandwidth, pulse, N, frequency, spacing, weighting, multibeam)", state = "todo", owner = "both" },
+  { id = "RP-3", title = "Allocation rules kept, greedy reallocation PRIO_TRACK / PRIO_SEARCH / NO_REALLOC", state = "todo", owner = "both" },
+  { id = "RP-4", title = "The planner live in the mission preparation (V6.60.0), the exact on demand", state = "todo", owner = "claude" },
+  { id = "RP-5", title = "Ablation against the exact, decisions per dimension", state = "todo", owner = "both" },
+  { id = "RP-6", title = "Re-planning in the mission play (M15)", state = "todo", owner = "both" },
+  { id = "RP-7", title = "Clean-up, N3, refreeze, documentation", state = "todo", owner = "both" },
 ]
 
 [[phase]]
