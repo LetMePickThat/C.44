@@ -300,11 +300,17 @@ def playable(path: str):
     2026: shared with Radar Suite): a scenario, a mission linked to it at an instant t_nav, an exact calculation kept
     at t_nav for that mission, not cancelled; NotPlayable with the reason else. The verdict ("OK" or not) is the
     caller's question."""
-    from loop import plan as lp
     try:
         doc = load(path)
     except DocumentError as exc:
         raise NotPlayable(str(exc)) from None
+    return playable_doc(doc, path)
+
+
+def playable_doc(doc: Document, path: str):
+    """playable for a document already read (Radar Suite: the document held in memory, judged at each edit); path:
+    the file it is (or will be) saved to, whose name is part of the mission's signature (the flight plan's source)."""
+    from loop import plan as lp
     if doc.scenario is None:
         raise NotPlayable("no scenario in this file: prepare its scenario first")
     try:

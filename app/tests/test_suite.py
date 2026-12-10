@@ -47,3 +47,57 @@ def test_suite_loads_nothing_of_the_former_tools():
     out = subprocess.run([sys.executable, "-c", code], cwd=APP, capture_output=True, text=True, timeout=300)
     assert out.returncode == 0, out.stderr[-2000:]
     assert out.stdout.strip().splitlines()[-1] == "[]", out.stdout
+
+
+def test_document_in_memory_states(tmp_path):
+    """G1: the steps' states computed from memory -- KKV test ready; a mission edit makes the plan stale and blocks
+    the play (go to Mission), undone it is ready again; a scenario edit is seen by the scenario and the plan; a new
+    document blocks the play (go to Scenario); KKV test itself is never written."""
+    import copy
+    import shutil
+    from suite.document import BLOCK, OK, WARN, WorkDocument
+    src = os.path.join(APP, "scenarios", "KKV test.json")
+    work = str(tmp_path / "KKV test.json")
+    shutil.copyfile(src, work)
+    wd = WorkDocument()
+    st = wd.states()
+    assert st[2].level == BLOCK and st[2].go_to == 0
+    wd.open(work)
+    assert not wd.modified() and [s.level for s in wd.states()] == [OK, OK, OK]
+    m = copy.deepcopy(wd.doc.mission)
+    m["global"]["_probe"] = 1
+    wd.set_section("mission", m)
+    st = wd.states()
+    assert wd.modified("mission") and st[1].level == WARN and "stale" in st[1].text
+    assert st[2].level == BLOCK and st[2].go_to == 1
+    del m["global"]["_probe"]
+    wd.set_section("mission", m)
+    assert not wd.modified() and [s.level for s in wd.states()] == [OK, OK, OK]
+    sc = copy.deepcopy(wd.doc.scenario)
+    sc["meta"]["duration_s"] = float(sc["meta"]["duration_s"]) + 1.0
+    wd.set_section("scenario", sc)
+    st = wd.states()
+    assert st[0].level == WARN and st[1].level == WARN and st[2].level == BLOCK
+
+
+def test_document_saves_whole_and_atomic(tmp_path):
+    """G1 value 2: Save writes every section in one write (read back equal), no temporary file left; the file name is
+    part of the plan's signature, so a copy saved under another name has its plan stale (as the radar run reads it)."""
+    import json
+    import shutil
+    from sim import document as sd
+    from suite.document import OK, WARN, WorkDocument
+    src = os.path.join(APP, "scenarios", "KKV test.json")
+    work = str(tmp_path / "KKV test.json")
+    shutil.copyfile(src, work)
+    wd = WorkDocument()
+    wd.open(work)
+    wd.save()
+    assert not os.path.exists(work + ".tmp") and not wd.modified()
+    with open(work, encoding="utf-8") as fh:
+        back = json.load(fh)
+    assert back == json.loads(json.dumps(sd.to_json(wd.doc)))
+    assert [s.level for s in wd.states()] == [OK, OK, OK]
+    other = str(tmp_path / "other name.json")
+    wd.save(other)
+    assert wd.path == other and wd.states()[1].level == WARN

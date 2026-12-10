@@ -10,8 +10,8 @@ page, user 10 December 2026: nothing of gui/ nor of the former tools, which may 
   the step bar on top (always visible): each layer's state (saved / modified, plan and verdict, ready / blocked),
   Ctrl+1 / 2 / 3; under it the layer's banner in its own colour (ochre / blue / anthracite): its name, one sentence of
   what is done there, its sub-tabs and its one primary action; the File menu common to the three (the work file).
-Steps: G0' the shell (this file: the bar, the banners, the colours, the File menu, the layers empty), G1 the document
-in memory, G2 the 3D view, G3 the Scenario layer, G4 the Mission layer, G5 the Play layer, G6 harmonisation.
+Steps: G0' the shell (this file: the bar, the banners, the colours, the File menu), G1 the document in memory
+(suite/document.py: the steps' states and the layers' summaries computed from it, the blocks and their links), G2 the 3D view, G3 the Scenario layer, G4 the Mission layer, G5 the Play layer, G6 harmonisation.
 """
 from __future__ import annotations
 
@@ -23,7 +23,10 @@ from PyQt5.QtGui import QKeySequence
 from PyQt5.QtWidgets import (QFileDialog, QFrame, QHBoxLayout, QLabel, QMainWindow, QMenu, QMessageBox, QShortcut,
                              QSizePolicy, QStackedWidget, QStyle, QToolButton, QVBoxLayout, QWidget)
 
+from sim import document as sd
+
 from .app import APP_DIR, TITLE
+from .document import BLOCK, WorkDocument
 
 SCENARIO_DIR = os.path.join(APP_DIR, "scenarios")
 
@@ -41,6 +44,7 @@ LAYERS = (
 )
 PLAYING_EDGE = "#C0392B"           # the Play layer's banner while the mission is played (G5)
 MUTED = "#8a8a8a"
+LEVEL_COLOUR = {"warn": "#E67E22", "block": "#C0392B"}     # a step's border when its state warns or blocks
 
 
 def _hex_mix(c: str, w: float) -> str:
@@ -79,6 +83,7 @@ class StepBar(QFrame):
         lay.setSpacing(6)
         self.buttons: List[QToolButton] = []
         self.states: List[str] = [""] * len(LAYERS)
+        self.levels: List[str] = [""] * len(LAYERS)
         for i, L in enumerate(LAYERS):
             if i:
                 arrow = QLabel("──▶")
@@ -94,8 +99,12 @@ class StepBar(QFrame):
         lay.addStretch(1)
         self.current = 0
 
-    def set_state(self, i: int, text: str) -> None:
-        self.states[i] = text
+    def set_state(self, i: int, text: str, level: str = "", detail: str = "") -> None:
+        """A step's state line, its level (its border's colour: WARN orange, BLOCK red) and its reason (tooltip)."""
+        self.states[i], self.levels[i] = text, level
+        L = LAYERS[i]
+        self.buttons[i].setToolTip(f"{L['name'].title()}: {L['question']} (Ctrl+{i + 1})"
+                                   + (f"\n{detail}" if detail else ""))
         self._paint()
 
     def set_current(self, i: int) -> None:
@@ -106,11 +115,12 @@ class StepBar(QFrame):
         for i, (b, L) in enumerate(zip(self.buttons, LAYERS)):
             on = i == self.current
             c = L["colour"]
+            edge = LEVEL_COLOUR.get(self.levels[i], c)
             b.setText(f"{i + 1}  {L['name']}" + (f"   {self.states[i]}" if self.states[i] else ""))
             b.setStyleSheet(
                 f"QToolButton {{padding: 5px 14px; border-radius: 4px; font-weight: {'bold' if on else 'normal'};"
                 f" color: {'white' if on else c}; background: {c if on else _hex_mix(c, 0.88)};"
-                f" border: 1px solid {c}}}")
+                f" border: {2 if edge != c else 1}px solid {edge}}}")
 
 
 class LayerBanner(QFrame):
@@ -160,13 +170,65 @@ class LayerBanner(QFrame):
         self.setStyleSheet(f"#banner {{background: {self.L['colour']}; {edge}}}")
 
 
+class LayerPage(QWidget):
+    """A layer's work area until its tools come (G3-G5): what the document holds for this layer, and for a blocked
+    layer its reason and the "go to" link that lifts it (G1 value 7)."""
+
+    def __init__(self, L: dict, go_to):
+        super().__init__()
+        self.setObjectName("page")
+        self.setAttribute(Qt.WA_StyledBackground, True)          # (a plain QWidget paints its background only so)
+        self.setStyleSheet(f"#page {{background: {_hex_mix(L['colour'], 0.94)}}}")
+        lay = QVBoxLayout(self)
+        lay.addStretch(1)
+        self.summary = QLabel()
+        self.summary.setAlignment(Qt.AlignCenter)
+        self.summary.setStyleSheet("font-size: 12pt")
+        lay.addWidget(self.summary)
+        self.reason = QLabel()
+        self.reason.setAlignment(Qt.AlignCenter)
+        self.reason.setWordWrap(True)
+        self.reason.setStyleSheet(f"color: {LEVEL_COLOUR['block']}; font-size: 12pt")
+        lay.addWidget(self.reason)
+        row = QHBoxLayout()
+        row.addStretch(1)
+        self.go = QToolButton()
+        self.go.setCursor(Qt.PointingHandCursor)
+        self.go.setStyleSheet("QToolButton {padding: 6px 16px; font-weight: bold}")
+        self.go.clicked.connect(lambda: go_to(self._target))
+        row.addWidget(self.go)
+        row.addStretch(1)
+        lay.addLayout(row)
+        later = QLabel(f"Its tools arrive with step {L['step']}.")
+        later.setAlignment(Qt.AlignCenter)
+        later.setStyleSheet(f"color: {MUTED}")
+        lay.addSpacing(18)
+        lay.addWidget(later)
+        lay.addStretch(1)
+        self._target = 0
+
+    def show_state(self, summary: str, state=None) -> None:
+        """The summary; a blocked state's reason and its link (state.go_to: the layer to go to)."""
+        self.summary.setText(summary)
+        blocked = state is not None and state.level == BLOCK
+        self.reason.setVisible(blocked)
+        self.reason.setText(f"⛔ {state.detail}" if blocked else "")
+        target = state.go_to if blocked else None
+        self.go.setVisible(target is not None)
+        if target is not None:
+            self._target = target
+            self.go.setText(f"Go to {LAYERS[target]['name'].title()} › "
+                            + ("Compute" if target == 1 else "build the scenario"))
+
+
 class SuiteWindow(QMainWindow):
-    """Radar Suite: the step bar, the banner and work area of the current layer, the File menu, the status bar."""
+    """Radar Suite: the step bar, the banner and work area of the current layer, the File menu, the status bar; the
+    work file held in memory (suite/document.WorkDocument, G1)."""
 
     def __init__(self, path: Optional[str] = None):
         super().__init__()
-        self.path: Optional[str] = None
-        self.modified = False
+        self.wd = WorkDocument()
+        self.wd.changed.connect(lambda _name: self._refresh())
         self.menu = QMenu(self)
         self.menu.aboutToShow.connect(self._fill_menu)
         header = QFrame()
@@ -174,23 +236,19 @@ class SuiteWindow(QMainWindow):
         header.setStyleSheet("#header {border-bottom: 1px solid #d0d0d0}")
         hl = QHBoxLayout(header)
         hl.setContentsMargins(6, 4, 8, 4)
-        hl.addWidget(menu_word("File", self.menu, tip="The work file (Ctrl+N / O / S)"))
-        self.file_label = QLabel("no work file")
-        self.file_label.setStyleSheet(f"color: {MUTED}")
+        hl.addWidget(menu_word("File", self.menu, tip="The work file (Ctrl+N / O / S, Ctrl+Shift+S)"))
+        self.file_label = QLabel()
         hl.addWidget(self.file_label)
         hl.addStretch(1)
         self.steps = StepBar(self.show_layer)
         self.banners = QStackedWidget()
         self.pages = QStackedWidget()
-        self.layers: Dict[str, dict] = {}
+        self.layer_pages: List[LayerPage] = []
         for L in LAYERS:
-            ban = LayerBanner(L)
-            self.banners.addWidget(ban)
-            page = QLabel(f"{L['name'].title()} layer: its tools arrive with step {L['step']}.\n\n{L['question']}")
-            page.setAlignment(Qt.AlignCenter)
-            page.setStyleSheet(f"color: {MUTED}; font-size: 13pt; background: {_hex_mix(L['colour'], 0.94)}")
+            self.banners.addWidget(LayerBanner(L))
+            page = LayerPage(L, self.show_layer)
             self.pages.addWidget(page)
-            self.layers[L["key"]] = {"banner": ban, "page": page, "status": []}
+            self.layer_pages.append(page)
         self.banners.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
         central = QWidget()
         cl = QVBoxLayout(central)
@@ -203,10 +261,11 @@ class SuiteWindow(QMainWindow):
         self.setCentralWidget(central)
         for i in range(len(LAYERS)):
             QShortcut(QKeySequence(f"Ctrl+{i + 1}"), self, activated=lambda k=i: self.show_layer(k))
-        QShortcut(QKeySequence.Open, self, activated=self.open)
-        self._title()
-        self._refresh_states()
+        for key, slot in ((QKeySequence.New, self.new), (QKeySequence.Open, self.open), (QKeySequence.Save, self.save),
+                          (QKeySequence("Ctrl+Shift+S"), self.save_as)):
+            QShortcut(key, self, activated=slot)
         self.show_layer(0)
+        self._refresh()
         if path:
             self.open_path(path)
 
@@ -222,70 +281,141 @@ class SuiteWindow(QMainWindow):
         return self.pages.currentIndex()
 
     # ------------------------------------------------------------------------------------------------ states
-    def _refresh_states(self) -> None:
-        """Each step's state from the work file on disk (G0'; G1 computes them from the document in memory, with
-        stale and blocked after an edit)."""
-        if self.path is None:
-            for i in range(3):
-                self.steps.set_state(i, "")
-            return
-        from sim import document
-        try:
-            doc = document.load(self.path)
-            has_sc = doc.scenario is not None
-        except document.DocumentError:
-            has_sc = False
-        self.steps.set_state(0, ("● modified" if self.modified else "✓") if has_sc else "— none")
-        try:
-            _sc, _m, state = document.playable(self.path)
-            self.steps.set_state(1, f"✓ exact plan · {state or '?'}")
-            self.steps.set_state(2, "▶ ready" if state == "OK" else "▶ ready (verdict not OK)")
-        except document.NotPlayable as exc:
-            self.steps.set_state(1, "— no plan")
-            self.steps.set_state(2, "⛔ blocked")
-            self.steps.buttons[2].setToolTip(f"Play: blocked -- {exc}")
+    def _refresh(self) -> None:
+        """After every change of the document: the title, the steps' states and the layers' pages (computed from
+        memory, G1 values 4-7)."""
+        self._title()
+        states = self.wd.states()
+        for i, st in enumerate(states):
+            self.steps.set_state(i, st.text, st.level, st.detail)
+        doc = self.wd.doc
+        sc = doc.scenario
+        if sc is None:
+            s0 = "No scenario in this work file: a mission alone (static analysis)."
+        else:
+            meta = sc.get("meta") or {}
+            s0 = (f"Scenario <b>{meta.get('name') or self.wd.name}</b>: {len(sc.get('objects') or [])} object(s), "
+                  f"{len(sc.get('groups') or [])} group(s), {float(meta.get('duration_s', 0)):g} s, central body "
+                  f"{(sc.get('central_body') or {}).get('name', '?') if isinstance(sc.get('central_body'), dict) else sc.get('central_body', '?')}")
+        kept = len(sd.kept_entries(doc.extras.get(sd.RESULTS_KEY)))
+        t = f", t_nav = {sd.t_nav(doc):g} s" if sc is not None else ""
+        s1 = (f"Mission: {len(doc.mission.get('sectors') or [])} volume(s){t}, {kept} calculation(s) kept"
+              f"<br>{states[1].detail}")
+        s2 = states[2].detail if states[2].level != BLOCK else "The mission cannot be played yet."
+        for page, text, st in zip(self.layer_pages, (s0, s1, s2), states):
+            page.show_state(text, st if page is self.layer_pages[2] else None)
+
+    def _title(self) -> None:
+        mod = self.wd.modified()
+        name = self.wd.name + (" *" if mod else "")
+        self.file_label.setText(name)
+        self.file_label.setStyleSheet(f"color: {MUTED}" if self.wd.path is None and not mod else "")
+        self.setWindowTitle(f"{TITLE} - {name}")
 
     # ------------------------------------------------------------------------------------------------ files
     def _fill_menu(self) -> None:
         self.menu.clear()
-        for text, slot, icon, on in (("New...", None, "SP_FileIcon", False),
-                                     ("Open...", self.open, "SP_DialogOpenButton", True),
-                                     ("Save", None, "SP_DialogSaveButton", False),
-                                     ("Save as...", None, None, False)):
-            act = self.menu.addAction(text, slot) if slot else self.menu.addAction(text)
+        for text, slot, icon, key in (("New", self.new, "SP_FileIcon", QKeySequence.New),
+                                      ("Open...", self.open, "SP_DialogOpenButton", QKeySequence.Open),
+                                      ("Save", self.save, "SP_DialogSaveButton", QKeySequence.Save),
+                                      ("Save as...", self.save_as, None, QKeySequence("Ctrl+Shift+S"))):
+            act = self.menu.addAction(text, slot)
+            act.setShortcut(QKeySequence(key))
+            act.setShortcutContext(Qt.WidgetShortcut)        # (shown only: the window's shortcuts act)
             ic = std_icon(self, icon)
             if ic is not None:
                 act.setIcon(ic)
-            act.setEnabled(on)
-            if not on:
-                act.setToolTip("with G1")
         self.menu.addSeparator()
         self.menu.addAction("About...", self._about)
 
     def _about(self) -> None:
-        """File > About: the suite's name and its stage (the attributions of the textures and 3D models come with
-        the 3D view, G2)."""
+        """File > About: the suite's name (the attributions of the textures and 3D models come with the 3D view,
+        G2)."""
         QMessageBox.about(self, "About", f"<b>{TITLE}</b><p>Scenario, mission and play of the radar on one work "
                                          f"file.</p>")
 
+    def confirm_discard(self) -> bool:
+        """G1 value 8: one question for the whole document before it is replaced or the window closed."""
+        if not self.wd.modified():
+            return True
+        box = QMessageBox(QMessageBox.Question, TITLE, f"Save the changes to {self.wd.name}?",
+                          QMessageBox.Save | QMessageBox.Discard | QMessageBox.Cancel, self)
+        box.setDefaultButton(QMessageBox.Save)
+        box.button(QMessageBox.Discard).setText("Don't save")
+        answer = box.exec_()
+        if answer == QMessageBox.Discard:
+            return True
+        if answer == QMessageBox.Save:
+            return self.save()
+        return False
+
+    def new(self) -> None:
+        if self.confirm_discard():
+            self.wd.new()
+            self.statusBar().showMessage("New work file: named at its first save")
+
     def open(self) -> None:
-        start = os.path.dirname(self.path) if self.path else SCENARIO_DIR
-        path, _f = QFileDialog.getOpenFileName(self, "Open work file", start, "Work files (*.json)")
+        if not self.confirm_discard():
+            return
+        start = os.path.dirname(self.wd.path) if self.wd.path else SCENARIO_DIR
+        path, _f = QFileDialog.getOpenFileName(self, "Open work file", start,
+                                               "Work files (*.json);;Former missions (*.json *.csv)")
         if path:
-            self.open_path(path)
+            self.open_path(path, ask=False)
 
-    def open_path(self, path: str) -> None:
-        """G0': the work file named and its steps' states read; the document is held in memory from G1 on."""
-        self.path = os.path.abspath(path)
-        self.modified = False
-        self._title()
-        self._refresh_states()
+    def open_path(self, path: str, ask: bool = True) -> bool:
+        """The work file read once into memory (a former mission or scenario file converted, shown modified)."""
+        if ask and not self.confirm_discard():
+            return False
+        try:
+            self.wd.open(path)
+        except sd.DocumentError as exc:
+            QMessageBox.warning(self, TITLE, f"{os.path.basename(path)} cannot be opened:\n\n{exc}")
+            return False
+        if self.wd.notes:
+            self.statusBar().showMessage("; ".join(self.wd.notes))
+        return True
 
-    def _title(self) -> None:
-        name = os.path.basename(self.path) if self.path else None
-        self.file_label.setText((name + ("  ● modified" if self.modified else "")) if name else "no work file")
-        self.file_label.setStyleSheet("" if name else f"color: {MUTED}")
-        self.setWindowTitle(f"{TITLE} - {name}" if name else TITLE)
+    def save(self) -> bool:
+        return self.save_as() if self.wd.path is None else self._write(self.wd.path)
+
+    def save_as(self) -> bool:
+        start = self.wd.path or os.path.join(SCENARIO_DIR, sd_name(self.wd))
+        path, _f = QFileDialog.getSaveFileName(self, "Save the work file as", start, "Work files (*.json)")
+        if not path:
+            return False
+        return self._write(path if path.lower().endswith(".json") else path + ".json")
+
+    def _write(self, path: str) -> bool:
+        """The whole document written; a scenario with problems only on the user's yes."""
+        try:
+            try:
+                self.wd.save(path)
+            except sd.DocumentError as exc:
+                ans = QMessageBox.question(self, TITLE, f"{exc}\n\nSave anyway?", QMessageBox.Yes | QMessageBox.No,
+                                           QMessageBox.No)
+                if ans != QMessageBox.Yes:
+                    return False
+                self.wd.save(path, check=False)
+        except OSError as exc:
+            QMessageBox.critical(self, TITLE, f"{path}: {exc}")
+            return False
+        self.statusBar().showMessage(f"Saved: {path}")
+        return True
+
+    def closeEvent(self, event) -> None:
+        if not self.confirm_discard():
+            event.ignore()
+            return
+        super().closeEvent(event)
 
     def show_default(self) -> None:
         self.showMaximized()
+
+
+def sd_name(wd: WorkDocument) -> str:
+    """The proposed file name of a document never saved: its scenario's name, else "untitled.json"."""
+    import re
+    name = ((wd.doc.scenario or {}).get("meta") or {}).get("name") or ""
+    name = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", str(name)).strip(" .")
+    return (name or "untitled") + ".json"
