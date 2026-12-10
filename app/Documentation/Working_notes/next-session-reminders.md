@@ -9,6 +9,8 @@ metadata:
 
 At the start of the next session, remind the user (in French) of:
 
+**10 Dec 2026 night, V6.55.1 REFROZEN (e25338c)**: N3 53.9 min, 447 passed, 3 snapshot cases as intended (veille500 back to V6.54 plan, environment E_EARTH F1 -15.7 % with short 18.5 %); reference V6.55.1 archived. Player [tool.loop] values back in the toml (bf457fd). S2_V6551 running. Next: S2 result, then ask OK to run test_player_clock_to_engine_adapter, then R5m-b2 (editor's clock). User 10 Dec: R5-min first, then the fixed-plan drift (M15: world sky noise per look first, then the radar's re-planning); R5-min shows the drift.
+
 **10 Dec 2026 night, R5m-b1 CODED (c7ac9f9, test not run)**: loop/player.py (RadarPlayer, PlayClock) + test_player_clock_to_engine_adapter in tests/test_loop.py. ITS 3 [tool.loop] VALUES (detection_persist_s 5, pace_alert_frac 0.9, play_speeds [1,10,30,50,100]) ARE NOT IN radar_system.toml YET: set aside during the N3 (copy in the scratchpad radar_system.with_player.toml); add them back right after the N3, before any import of loop.player. R5-min decisions M11-M15 in RMPv2 spec section 10 (detection colour = classification, pending default; 6 px; speeds; plan cache rebuilt in background, signature narrowed after the MVP; A2 revisited in V2).
 
 **10 Dec 2026 night, P1 + P2 CODED V6.55.1 (user: apply, then N3, refreeze, S2)**: spec 8.5 analysis; optimizer short_rank: band opens above short_struct_min 0.05 (toml) and is local to each frequency (fde829b). N3 LAUNCHED (log scratchpad n3b.log); then refreeze (update_snapshots, REFERENCE_VERSION V6.55.1, freeze_reference, snapshots JOURNAL entry) and S2 (SINC_S2_NAME=S2_V6551) — all OK'd by the user.
