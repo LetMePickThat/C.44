@@ -302,7 +302,6 @@ class SuiteWindow(QMainWindow):
             self._scenario_status = [w for w in lay.status_widgets() if w is not lay.file_label]
             for w in self._scenario_status:
                 self.statusBar().addWidget(w)
-            lay.file_label.setVisible(False)
             prim = self.banners.widget(0).primary
             slot = primary_slot(lay)
             prim.setEnabled(slot is not None)

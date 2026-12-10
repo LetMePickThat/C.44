@@ -36,8 +36,16 @@ class ScenarioLayer(ScenarioTab):
         self.wd = wd
         self._binding = True                         # (no write-back while the editor builds itself)
         super().__init__(grid)
+        self.file_label.setParent(self)              # (the suite shows the file's name: never a window of its own)
+        self.file_label.hide()
         self._binding = False
         self.reload()
+
+    def _set_loaded(self, on: bool) -> None:
+        """The editor's P1 shows its file-name label with the file: in the suite it stays hidden (user, 10 December
+        2026: it opened as a small window of its own, having no parent)."""
+        super()._set_loaded(on)
+        self.file_label.hide()
 
     # ------------------------------------------------------------------------------------------------ in
     def reload(self) -> None:
