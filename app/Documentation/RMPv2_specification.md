@@ -339,6 +339,14 @@ Variables settled before coding (user, 10 December 2026):
 | M14 | plan cache | missing or stale: rebuilt in the background at the radar layer's activation, with a progress bar (about the time of the exact calculation, 12 min on KKV test); the plan's signature covers today the whole scenario (threats included): narrowing it to what the plan reads (the mission's volumes, the ship's navigation and the sky at `t_nav`) is a separate step AFTER the MVP, once checked what the exact calculation reads of the scenario (decisions I1 / I7 touched) |
 | M15 | A2 fixed plan | **blocking for combat, corrected RIGHT AFTER R5-min** (user, 10 December 2026: "R5-min reached, then corrected"; was "V2" the same day): the plan fixed at `t_nav` drifts when the ship's attitude or the sky change (in combat the attitude changes all the time, the sky fast when the orbit is altered). Two drifts: (1) the WORLD's physics: the look tables carry the sky noise the plan expected, not that of the direction actually aimed at t (a Sun or Earth entering a beam unseen): a simulation error, to correct first (sky noise per look at its real direction); (2) the RADAR's plan: pointings fixed in the ship frame of `t_nav` (E2), waveforms and energy of the former sky: a realistic behaviour once the radar re-plans itself, to frame with the user (a: pointings re-projected each frame, waveform of the face's scan angle; b: background re-planning by the fast estimate every N s or on an attitude / sky change; c: a library of plans, not recommended). R5-min shows the drift (attitude since `t_nav`, real sky noise against the plan's) |
 
+Presentation in the Radar Mission Player (user, 10 December 2026, all as recommended):
+
+| # | Point | Decision |
+|---|---|---|
+| M16 | view selector (M5) | three buttons **Truth / Radar / Both** in the playback bar, beside the pace badge; **Both** at opening; Radar hides the objects (markers, labels, paths), keeps the bodies, the sky and the mission volumes |
+| M17 | per-face counters (M7) | a small table over the 3D view, top left: 4 faces x looks / s, detections / s, false alarms / s (window 1 s, `loop/player.RATE_WINDOW_S`) |
+| M18 | drift of the fixed plan (M15) | a line under the counters: the attitude turned since `t_nav` (deg) and, per face, the real sky noise against the plan's (dB); orange beyond `tool.loop.drift_att_alert_deg` = 1 deg and `tool.loop.drift_sky_alert_db` = 0.5 dB |
+
 Sub-steps proposed: R5m-b1 clock -> engine adapter (`loop/player.py`, no GUI, headless test), R5m-b2 the clock
 (speeds, slow-down badge; first as a switch of the editor, moved the same day into the Radar Mission Player, M1),
 R5m-c the view selector, R5m-d the detections and the per-face counters, R5m-e the launcher (`Radar Mission
