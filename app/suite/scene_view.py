@@ -901,7 +901,7 @@ class SceneView(QWidget):
             h = QHBoxLayout(bar)
             h.setContentsMargins(4, 0, 4, 2)
         lb = QLabel("Live load:")
-        lb.setToolTip("The final allocation rule at the instant shown (fast estimate, recalibrated by the last exact "
+        lb.setToolTip("The final allocation rule at the instant shown (fast estimate, recalibrated by the last REFERENCE "
                       "run of each volume when there is one). Energy: 100 % = the face reference (ship pool / 4); "
                       "beyond, power taken from the others' share (darker red). Time: lower bound (energy / peak "
                       "power) for a volume not recalibrated")
@@ -1092,7 +1092,7 @@ class SceneView(QWidget):
                           "flight plan) gives the navigation and the sky")
             return
         if background.estimate_paused():              # (user, 13 November 2026: the exact calculation first)
-            uc.set_source(lb, "paused", tip="An exact calculation is running: the fast estimate is paused (its "
+            uc.set_source(lb, "paused", tip="A calculation is running: the fast estimate is paused (its "
                           "processes suspended, nothing new started) and resumes when it ends; the figures shown are "
                           "the last ones")
             return
@@ -1114,10 +1114,10 @@ class SceneView(QWidget):
                 tip += "\nVolumes whose costs are not known yet: " + ", ".join(a["estimating"]) + gauge
             uc.set_source(lb, "estimating", detail=detail, tip=tip, progress=st[0]["fraction"])
         elif a.get("not_recalibrated"):
-            uc.set_source(lb, "estimate", tip="Fast estimate (~20 %); not recalibrated by an exact calculation: "
+            uc.set_source(lb, "estimate", tip="Fast estimate (~20 %); not recalibrated by a REFERENCE calculation: "
                           + ", ".join(a["not_recalibrated"]) + gauge)
         elif a:
-            uc.set_source(lb, "recalibrated", tip="Fast estimate corrected by the last exact calculation of every "
+            uc.set_source(lb, "recalibrated", tip="Fast estimate corrected by the last REFERENCE calculation of every "
                           "volume" + gauge)
         else:
             uc.set_source(lb, "estimate", tip="Fast estimate")
@@ -1170,9 +1170,9 @@ class SceneView(QWidget):
         self._load_status.setText(st)
         self._load_status.setStyleSheet(f"color: {LOAD_OK if st == 'OK' else LOAD_HIGH if st in ('ALERT', 'DEGRADED') else LOAD_OVER};"
                                         " font-weight: bold;")
-        self._load_status.setToolTip("The verdict of the exact calculation")
-        self._load_lbl.setText("Load (exact):")
-        uc.set_source(self._load_badge, "exact", tip="Loads of the exact calculation shown in this tab"
+        self._load_status.setToolTip("The verdict of the calculation shown")
+        self._load_lbl.setText("Load (plan):")
+        uc.set_source(self._load_badge, "exact", tip="Loads of the plan shown in this tab"
                       + (" at the real revisits of the margin reuse" if real else ""))
 
     def _show_load(self, draws: List["SectorDraw"], sky: Optional[dict]) -> None:
@@ -1250,7 +1250,7 @@ class SceneView(QWidget):
             tip.append(f"  S time >= {100 * f['S time']:.1f} %, Ku time {100 * f['Ku time']:.1f} % "
                        f"(ceiling {100 * ceil:.0f} %" + (f"; not recalibrated: {', '.join(a['not_recalibrated'])}, "
                                                           f"their time a lower bound)" if a.get("not_recalibrated")
-                                                          else "; recalibrated by the exact runs)"))
+                                                          else "; recalibrated by the REFERENCE runs)"))
             for r in vols.get(k, []):
                 if r["kind"] == "search":
                     tip.append(f"  {r['label']}: range {100 * r['rho']:.0f} %, revisit {r['rr_tenable_s']:.3g} s, "
@@ -1268,7 +1268,7 @@ class SceneView(QWidget):
                                         " font-weight: bold;")
         lines = [f"allocation: {st}; binding: {', '.join(a['binding']) or 'none'}"]
         if st != "OK":
-            lines.append("indicative (fast estimate): run the exact calculation, which re-plans the volumes cut "
+            lines.append("indicative (fast estimate): run the REFERENCE plan, which re-plans the volumes cut "
                          "(range and revisit) and gives the verdict")
         lines += [f"{r['label']}: range {100 * r['rho']:.0f} %, revisit {r['rr_tenable_s']:.3g} s"
                   for r in a["demands"] if r["kind"] == "search"]

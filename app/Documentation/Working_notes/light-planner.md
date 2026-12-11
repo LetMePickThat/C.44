@@ -1,29 +1,35 @@
 ---
 name: light-planner
-description: "LIGHT planner 11 Dec 2026 (user): no-search plan, RF exact in the play; levers 1-5 pushed (ca8ef56), 6-7 coded uncommitted; mission_example warm 1.67 s (RULES 28 s); next commit (ask) then L4"
+description: "LIGHT planner 11 Dec 2026 (user): no-search plan, RF exact in the play; v2 ablation median x1.00; KKV play re-plans 64-135 s, Ku track-update budget is the cost; version lock removed; uncommitted since 0f379b3"
 metadata:
   type: project
 ---
 
 User, 11 Dec 2026: a radar scheduler cheaper than EXACT and RULES; scenarios played exact at the RF level (engine /
-oracle per look unchanged) on a lightened plan. Framed in app/Documentation/Rule_planner_specification.md section 8,
-progress tasks LP-0..LP-5 (answers SK-C).
+oracle per look unchanged) on a lightened plan. Spec: app/Documentation/Rule_planner_specification.md section 8
+(8.1-8.13), progress tasks LP-0..LP-5 (answers SK-C).
 
 Decisions (all as proposed): 1) < 1 s per plan on mission_example, < 5 s heaviest; 2) +/-10 % energy / time per face
-vs exact, OK -> NOK flagged; 3) waveform in closed form first, precomputed table only if the cost is missed;
-4) third kind LIGHT in Calculate, default of the in-play re-planning, RULES stays default of the preparation.
+vs exact, OK -> NOK flagged; 3) closed form first; 4) Calculate kind LIGHT, default of in-play re-planning
+(tool.loop.replan_planner), RULES stays the preparation default.
 
-Not the shelved catalogue redesign ([[radar-control-redesign]]): do not pull that catalogue in without asking.
+State: levers 1-7 pushed (ca8ef56, 0f379b3); LIGHT v2 (4 pulse ratios, spacings 1.4/2.0/1.3) coded after the v1
+ablation failed decision 2; v2 ablation median x1.00, 30/41 within 10 %, no OK->NOK but target_library. mission_example
+warm 1.67 s. KKV test play: re-plans 64-135 s, of which the Ku track-update budget (~34 s warm) dominates; search
+plans < 1 s. User 11 Dec: version lock of the play removed (loop/plan.rebuild plays a differing rebuilt plan,
+"differs" key). A LIGHT plan was added to KKV test's kept calculations by Claude (user "fais tout"); backup in scratchpad.
 
-L0 (11 Dec): searches are not the cost (RULES minimal 32.6 s vs 29.3 s); levers 1-5 accepted and coded (spec 8.6-8.7):
-exact Pd-curve store on disk, constructed catalogue 128 candidates, margin reuse 1 correction / no bisection, Ku budget
-once per plan, lattice cache; Calculate kind LIGHT, tool.loop.replan_planner = LIGHT. Levers 1 and 5 touch EXACT /
-RULES too (bit-identical by construction, to confirm by the N3).
+Not the shelved catalogue redesign ([[radar-control-redesign]]).
 
-**Why:** RULES still costs 24-451 s per plan (~200 s per re-plan on KKV test): no real-time re-planning.
-Measured 11 Dec: LIGHT cold 21.6 s, warm 1.67 s (RULES 75 / 28-32 s), verdict OK, cold = warm identical; levers 6-7 =
-shared ConfirmStats memo + face_overlap geometry cache (bit-identical, all planners). Levers 1-5 pushed ca8ef56; the
-commit of 6-7 was refused by the permission check: ask the user.
+Track budget (user 11 Dec "a, c, et b si nécessaire"): c done (exact caches of the Ku clutter gain and kappa, KKV
+warm 10 s); a done with thresholds 0.5 deg / 2 % / 300 s, whole sky never fires on KKV (ship holds the Moon, Sun
+turns 1.7 deg/min) so also per body: KKV re-plans 19-22 s (65 before), plan identical; b (Ku catalogue) values to ask.
+Attitude trigger (user 11 Dec "appliquer"): one re-plan per turn, settle 0.5 deg/s, hold max 30 s (D); KKV 16 -> 11.
 
-**How to apply:** next L4 (ablation vs EXACT / RULES, KKV play re-planning timing) then L5 N3, each with the user's
-OK ([[ask-before-tests]]).
+Names shown (user 11 Dec, option 1: display only, identifiers EXACT/RULES/LIGHT kept in code and files): REFERENCE,
+RULES STANDARD, RULES LIGHT; use these words with the user. ESTIMATE kept as is for now (replacing it by RULES LIGHT
+considered, deferred; ESTIMATE is NOT ~1 s: 0.2 s per instant bare, 80-140 s with relief on MOONTEST).
+
+**Why:** RULES costs 24-451 s per plan; real-time re-planning needs seconds.
+**How to apply:** next = frame lever b with the user (Ku track budget ~13-19 s still first), commit the pending v2 / lock work on "c, p"; tests only with OK
+([[ask-before-tests]]).

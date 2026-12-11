@@ -96,7 +96,7 @@ class PlayerWindow(QMainWindow):
             return
         if state != "OK":
             ans = QMessageBox.question(
-                self, TITLE, f"The exact calculation kept for {os.path.basename(path)} has the verdict "
+                self, TITLE, f"The plan kept for {os.path.basename(path)} has the verdict "
                 f"{state or 'unknown'}, not OK.\n\nPlay it anyway?", QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
             if ans != QMessageBox.Yes:
                 return

@@ -11,6 +11,7 @@ time shares, their sums, the verdict (counts, state), the allocation, the peak; 
 OK with the rules flagged "!!" (decision 4: no threshold, the gap reported).
 
     python tools/rule_planner/ablation.py [variant] [--set '{"spacing_time_hpbw": 1.8}'] [--only name,name] [--skip-work]
+                                          [--light]   (the LIGHT planner, spec section 8, instead of RULES)
 
 Writes tools/rule_planner/results/ablation_<variant>.json and .md, a progress line per case in
 ablation_<variant>.progress.txt (step n / total, elapsed, case).
@@ -172,7 +173,7 @@ def markdown(variant: str, rows: list) -> str:
 
 
 def main(argv: list) -> int:
-    variant, only, skip_work = "baseline", None, False
+    variant, only, skip_work, planner = "baseline", None, False, "RULES"
     i = 1
     while i < len(argv):
         a = argv[i]
@@ -186,6 +187,8 @@ def main(argv: list) -> int:
             continue
         if a == "--skip-work":
             skip_work = True
+        elif a == "--light":
+            planner = "LIGHT"
         else:
             variant = a
         i += 1
@@ -206,7 +209,7 @@ def main(argv: list) -> int:
             continue
         mission = load_mission(kind, path)
         t0 = time.perf_counter()
-        ru = rules.plan(mission)
+        ru = rules.plan(mission, kind=planner)
         dt = time.perf_counter() - t0
         rows.append({"case": name, "rules_s": dt, "compare": compare(ex, ru)})
         with open(base + ".json", "w", encoding="utf-8") as f:

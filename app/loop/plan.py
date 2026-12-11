@@ -10,7 +10,9 @@ objects): the run rebuilds it at its start with the same exact calculation (core
 mission (its navigation and sky at t_s already in it), checks that the results are the kept ones (compare(): every
 value equal, floats within tool.loop.plan_identity_rtol relative; the "_" keys, the run's own, left out), then caches
 it next to the mission (cache_path()). Refusals (PlanError): no calculation kept at that instant, the mission changed
-since, a rebuilt result that differs.
+since. A rebuilt result that differs (a model or parameter change since the calculation) is no longer refused (user,
+11 December 2026: "supprime ce verrou de version"): the run plays the rebuilt plan, the current model's, and the plan
+carries the differences under "differs" (the run says so).
 
 Uses core/ only (the radar's model), never sim/.
 """
@@ -159,13 +161,10 @@ def rebuild(entry: dict, path: Optional[str] = None, run: Optional[Callable] = N
     if result.get("cancelled"):
         raise PlanError("the rebuild of the plan was cancelled")
     diffs = compare(without_diagnostics(result), without_diagnostics(entry["exact"]))
-    if diffs:
-        more = " (first ones)" if len(diffs) >= MAX_DIFFS else ""
-        raise PlanError("the rebuilt plan differs from the kept exact calculation (model or parameters changed "
-                        "since?): run the exact calculation again in the mission preparation. Differences" + more
-                        + ":\n  " + "\n  ".join(diffs))
     plan = {"version": PLAN_VERSION, "t_s": entry.get("t_s"), "mission_sig": entry.get("mission_sig"),
             "result": result}
+    if diffs:                       # (user, 11 December 2026: no lock; the current model's plan played, said so)
+        plan["differs"] = list(diffs)
     if path:
         tmp = f"{path}.{os.getpid()}.tmp"
         with open(tmp, "wb") as fh:

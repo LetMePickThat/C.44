@@ -71,7 +71,7 @@ def label(entry: dict, mission_sig: str) -> str:
     when = entry.get("computed") or ""
     from core.estimate import rules
     kind = rules.gui_kind(entry.get("exact"))   # P4; LIGHT (spec 8)
-    return (inst + f" · {kind}" + (f" · {when}" if when else "")
+    return (inst + f" · {rules.display_name(kind)}" + (f" · {when}" if when else "")
             + (" · current" if fits(entry, mission_sig) else " · stale"))
 
 

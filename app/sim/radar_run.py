@@ -4,7 +4,7 @@
 RADAR_RUN -- the driver of a run of the radar in the loop (step 6.4-1 e, Documentation/Radar_in_the_loop_specification.md).
 World side: it reads the work file as the mission preparation does (sim/document.working_mission), selects the exact
 calculation kept at the mission's instant t_nav_s and rebuilds its detailed plan (loop/plan.py: refused when there is
-none, when the mission changed, when the rebuilt plan differs), loads the run of the flight plan (computed when
+none or when the mission changed; a rebuilt plan that differs is played, the differences said), loads the run of the flight plan (computed when
 missing, as the preparation does), then hands the radar its inputs as plain functions (loop.interface.RadarInputs:
 the navigation stream and the oracle's answer to a look): the radar never sees the world.
 
@@ -73,13 +73,17 @@ def prepare(path: str, progress_cb: Optional[Callable[[str, float], None]] = Non
     sig = document.mission_signature(mission)
     t_nav = float(mission[document.LINK_KEY]["t_s"])
     entry = lp.select(document.kept_entries(mission.get(document.RESULTS_KEY)), t_nav, sig)
-    say("rebuilding the plan of the kept exact calculation", 0.0)
+    say("rebuilding the plan of the kept calculation", 0.0)
     stem = os.path.splitext(path)[0]
     plan_cache = lp.cache_path(path, sig, t_nav)
     plan = lp.rebuild(entry, plan_cache,
                       progress_cb=lambda done, total, _sid: say("rebuilding the plan: sectors", done / max(total, 1)),
                       progress_file=stem + ".progress.txt", checkpoint_dir=stem + ".rebuild.checkpoints",
                       stage_cb=stage_cb)
+    if plan.get("differs"):
+        n = len(plan["differs"])
+        say(f"the rebuilt plan differs from the kept calculation ({n}{'+' if n >= lp.MAX_DIFFS else ''} values: model or "
+            f"parameters changed since); the current model's plan is played", 1.0)
     fp = document.flight_plan_path(doc.scenario)
     npz = engine.journal_paths(fp)[0]
     if not os.path.exists(npz):
@@ -94,7 +98,7 @@ def prepare(path: str, progress_cb: Optional[Callable[[str, float], None]] = Non
     run_meta = {"mission": os.path.basename(path), "mission_sig": sig, "t_nav_s": t_nav,
                 "scenario": sc["meta"].get("name"), "duration_s": duration, "interface_version": INTERFACE_VERSION,
                 "plan_version": lp.PLAN_VERSION, "model_version": meta.get("model_version"), "seed": seed,
-                "params_hash": meta.get("params_hash")}
+                "params_hash": meta.get("params_hash"), "plan_differs": len(plan.get("differs") or [])}
     inputs = RadarInputs(plan=plan, nav=lambda t: navigation.message(float(t)), oracle=lambda lk: oracle.look(lk),
                          meta=run_meta, oracle_many=lambda lks: oracle.look_many(lks),
                          oracle_candidates=oracle.candidates, nav_many=navigation.many)
@@ -162,6 +166,7 @@ def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
         if stage_cb and (counts["n"] % 10 == 0 or t >= t_end - 1e-9):
             stage_cb(line)
     from loop import replan as lr
+    from core.estimate import rules as _rules
     period = lr.REPLAN_PERIOD_S if replan_period_s is None else float(replan_period_s)
     rpl = lr.Replanner(mission_at_fn(setup), float(setup.inputs.meta["t_nav_s"]), period,
                        nav=setup.inputs.nav) if not python else None
@@ -191,14 +196,15 @@ def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
                 why = "attitude"
         if why is not None:
             if stage_cb:
-                stage_cb(f"re-planning by the rules at t = {t_stop:g} s ({why})")
+                stage_cb(f"re-planning ({_rules.display_name(lr.REPLAN_PLANNER)}) at t = {t_stop:g} s ({why})")
             plan = rpl.plan_at(t_stop)
             rpl.log[-1]["why"] = why
             t_ref = t_stop
             eng = lr.swap_engine(eng, plan, t_stop, setup.seed)
             if stage_cb:
                 stage_cb(f"re-planned at t = {t_stop:g} s in {rpl.log[-1]['wall_s']:.1f} s "
-                         f"({rpl.log[-1]['volumes_ok']}/{rpl.log[-1]['volumes']} volumes planned)")
+                         f"({rpl.log[-1]['volumes_ok']}/{rpl.log[-1]['volumes']} volumes planned"
+                         f"{', sky of the previous plan' if rpl.log[-1].get('sky_reused') else ''})")
     meta = dict(setup.inputs.meta, t_end_s=t_end, run_s=time.time() - t0, engine="python" if python else "fast",
                 lost_by_rotation=[int(x) for x in lost],
                 confirmations={s: sum(1 for c in conf if c["status"] == s) for s in ("confirmed", "rejected")},

@@ -124,11 +124,19 @@ def test_engines_turn_the_looks(small_plan, tmp_path):
 
 def test_attitude_triggers_a_replan():
     """A4: the play plans again when the ship has turned by replan_attitude_deg since the plan's instant, seen in its
-    navigation; not without navigation or below the angle."""
+    navigation; not without navigation or below the angle; one re-plan per turn (spec 8.15)."""
     from loop import replan as lr
-    r = lr.Replanner(lambda t: {}, 0.0, 60.0, nav=_spin_nav(1.0), attitude_deg=2.0)
     assert lr.turned_deg(_spin_nav(1.0), 1.0, 4.0) == pytest.approx(3.0, abs=1e-9)
-    assert not r.attitude_due(0.0, 1.9) and r.attitude_due(0.0, 2.1) and not r.attitude_due(5.0, 6.5)
+    # a slow turn (below replan_settle_dps): due as soon as the angle is reached
+    slow = 0.5 * lr.REPLAN_SETTLE_DPS
+    r = lr.Replanner(lambda t: {}, 0.0, 60.0, nav=_spin_nav(slow), attitude_deg=2.0)
+    t2 = 2.0 / slow
+    assert not r.attitude_due(0.0, t2 - 0.1) and r.attitude_due(0.0, t2 + 0.1) and not r.attitude_due(t2, t2 + 1.0)
+    # one re-plan per turn (spec 8.15): a fast turn waits until replan_hold_max_s after it was first seen
+    r = lr.Replanner(lambda t: {}, 0.0, 60.0, nav=_spin_nav(1.0), attitude_deg=2.0)
+    assert not r.attitude_due(0.0, 1.9) and not r.attitude_due(0.0, 2.1)
+    assert not r.attitude_due(0.0, 2.1 + lr.REPLAN_HOLD_MAX_S - 0.5)
+    assert r.attitude_due(0.0, 2.1 + lr.REPLAN_HOLD_MAX_S)
     assert not lr.Replanner(lambda t: {}, 0.0, 60.0).attitude_due(0.0, 100.0)
 
 

@@ -81,9 +81,11 @@ def test_plan_select_compare_rebuild(tmp_path):
     p =lp.rebuild(entries[0], path, run)
     assert calls == [(True, False)] and p["result"]["sectors"][0]["id"] == "S01" and p["t_s"] == 10.0
     assert lp.rebuild(entries[0], path, run)["mission_sig"] == "abc" and calls == [(True, False)]      # (from the cache)
-    with pytest.raises(lp.PlanError, match="differs from the kept exact calculation"):
-        lp.rebuild(entries[0], None, lambda m, keep_plans=False, progress_cb=None, diagnostics=True:
-                   {"sectors": [], "verdict": {}})
+    # (user, 11 December 2026: no version lock) a rebuilt plan that differs is played, its differences carried
+    p2 = lp.rebuild(entries[0], None, lambda m, keep_plans=False, progress_cb=None, diagnostics=True:
+                    {"sectors": [], "verdict": {}})
+    assert p2["differs"] and p2["result"] == {"sectors": [], "verdict": {}}
+    assert "differs" not in p
 
 
 def test_oracle_echoes():

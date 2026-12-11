@@ -797,7 +797,7 @@ class PrepTab(QWidget):
                     out.append((f"attitude ({ref}): yaw {y:.1f}, pitch {p_:.1f}, roll {r_:.1f} deg", NAV_TEXT))
             if link is not None:
                 same = shown is None or abs(shown[0] - t_m) < 0.05
-                out.append((f"Exact calculation at the mission instant t = {t_m:g} s"
+                out.append((f"Plan calculated at the mission instant t = {t_m:g} s"
                             + ("" if same else ": 'Use this instant' to compute the instant shown"),
                             NAV_MUTED if same else ALERT_COLOR))
         note = getattr(self, "_nav_note", ("", ""))
@@ -1136,11 +1136,11 @@ class PrepTab(QWidget):
         # one chosen, its arrow chooses
         self.b_run = uc.tool_button("Calculate", self._on_calculate, "SP_MediaPlay")
         self._calc_menu = QMenu(self.b_run)
-        self._act_rules = self._calc_menu.addAction("Rule-based plan, at the mission's instant",    # planner P4
+        self._act_rules = self._calc_menu.addAction("RULES STANDARD plan, at the mission's instant",    # planner P4
                                                     lambda: self._set_calc_kind("rules", run=True))
-        self._act_light = self._calc_menu.addAction("LIGHT plan (no search), at the mission's instant",   # spec 8
+        self._act_light = self._calc_menu.addAction("RULES LIGHT plan (no search), at the mission's instant",   # spec 8
                                                     lambda: self._set_calc_kind("light", run=True))
-        self._act_exact = self._calc_menu.addAction("Exact (benchmark), at the mission's instant",
+        self._act_exact = self._calc_menu.addAction("REFERENCE plan (benchmark), at the mission's instant",
                                                     lambda: self._set_calc_kind("exact", run=True))
         self._act_profile = self._calc_menu.addAction("Along the flight plan (profile)",
                                                       lambda: self._set_calc_kind("profile", run=True))
@@ -2350,14 +2350,14 @@ class PrepTab(QWidget):
         if kind in ("exact", "rules", "light"):
             t = (self.mission.get(slink.LINK_KEY) or {}).get("t_s") if isinstance(self.mission.get(slink.LINK_KEY),
                                                                                     dict) else None
-            name = {"exact": "exact", "rules": "rule-based plan", "light": "LIGHT plan"}[kind]
+            name = {"exact": "REFERENCE plan", "rules": "RULES STANDARD plan", "light": "RULES LIGHT plan"}[kind]
             self.b_run.setText(f"Calculate: {name}" + (f" (t = {float(t):g} s)" if t is not None else ""))
-            self.b_run.setToolTip(("The exact calculation (the benchmark: every search of the optimiser, hours on a "
+            self.b_run.setToolTip(("The REFERENCE plan (the benchmark: every search of the optimiser, hours on a "
                                    "large mission)" if kind == "exact" else
-                                   "The LIGHT plan (the rule-based chain with no search at all: one frequency, one "
+                                   "The RULES LIGHT plan (the rule-based chain with no search at all: one frequency, one "
                                    "spacing per range class, a constructed catalogue; about a second, the play "
                                    "staying exact at the RF level)" if kind == "light" else
-                                   "The plan by the rules (core/estimate/rules.py: the exact's physics and management rules, "
+                                   "The RULES STANDARD plan (core/estimate/rules.py: the reference's physics and management rules, "
                                    "its searches replaced by rules; seconds to minutes)")
                                   + " at the mission's instant (set it with 'Use this instant' under the view); opens "
                                     "the Results. The arrow: the other kinds")

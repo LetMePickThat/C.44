@@ -441,14 +441,14 @@ SOURCE_STYLES = {                       # (user, 11 November 2026: estimates and
     "estimate": ("ESTIMATE", "#6b7280"),                     # fast estimate, not recalibrated
     "recalibrated": ("ESTIMATE \u00b7 recalibrated", "#2b579a"),   # fast estimate corrected by exact runs
     "estimating": ("CALCULATING ESTIMATE", "#b7791f"),   # being computed: the detail says the step (scene_view)
-    "exact": ("EXACT", "#2f8a4f"),                            # an exact calculation
-    "outdated": ("EXACT · OUTDATED", "#a8432f"),           # an exact result, the mission edited since
-    "rules": ("RULE-BASED PLAN", "#2f7a8a"),                 # rule-based planner P4 (core/estimate/rules.py)
-    "rules_outdated": ("RULE-BASED PLAN · OUTDATED", "#a8432f"),
-    "light": ("LIGHT PLAN", "#6a7a2f"),                       # LIGHT planner (Rule_planner_specification.md section 8)
-    "light_outdated": ("LIGHT PLAN · OUTDATED", "#a8432f"),
+    "exact": ("REFERENCE PLAN", "#2f8a4f"),                            # an exact calculation
+    "outdated": ("REFERENCE PLAN · OUTDATED", "#a8432f"),           # an exact result, the mission edited since
+    "rules": ("RULES STANDARD PLAN", "#2f7a8a"),                 # rule-based planner P4 (core/estimate/rules.py)
+    "rules_outdated": ("RULES STANDARD PLAN · OUTDATED", "#a8432f"),
+    "light": ("RULES LIGHT PLAN", "#6a7a2f"),                       # LIGHT planner (Rule_planner_specification.md section 8)
+    "light_outdated": ("RULES LIGHT PLAN · OUTDATED", "#a8432f"),
     "obsolete": ("OBSOLETE ESTIMATE - RERUN", "#a8432f"),  # volumes edited, the estimate held (click: rerun)
-    "paused": ("ESTIMATE PAUSED - EXACT RUNNING", "#6b7280"),
+    "paused": ("ESTIMATE PAUSED - PLAN RUNNING", "#6b7280"),
     "noscenario": ("NO SCENARIO - NO ESTIMATE", "#6b7280"),   # nothing estimated before a scenario (user, 13 Nov 2026)  # an exact calculation running (user, 13 Nov 2026)
 }
 

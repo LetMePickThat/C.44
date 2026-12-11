@@ -241,7 +241,7 @@ class ProfileTab(QWidget):
         self._worker: Optional[ProfileWorker] = None
         self.b_compute = QPushButton("Recompute")          # U2: started by 'Calculate: flight plan' in the header
         self.b_compute.setToolTip("The mission at the instants sampled along the linked scenario's flight plan, each "
-                                  "with its own plan (fast estimate), and the exact computation where it flags a loss")
+                                  "with its own plan (fast estimate), and the REFERENCE plan where it flags a loss")
         self.b_compute.clicked.connect(self.compute)
         self.b_cancel = QPushButton("Cancel")
         self.b_cancel.clicked.connect(self.cancel)
@@ -250,7 +250,7 @@ class ProfileTab(QWidget):
         self.bar.setVisible(False)
         self.status = QLabel("")
         self.badge = uc.source_badge("estimate", "along the flight plan",
-                                     tip="Each instant by the fast estimate (recalibrated where exact calculations "
+                                     tip="Each instant by the fast estimate (recalibrated where REFERENCE calculations "
                                          "exist); the instants recomputed exactly say so in the events table")
         head = QHBoxLayout()
         head.addWidget(self.badge)
@@ -269,7 +269,7 @@ class ProfileTab(QWidget):
         self.table_avail.verticalHeader().setVisible(False)
         self.table_events = QTableWidget(0, 4)
         self.table_events.setEditTriggers(QAbstractItemView.NoEditTriggers)   # a result: read only (user, 29 Nov 2026)
-        self.table_events.setHorizontalHeaderLabels(["t (s)", "Object", "Event", "Exact"])
+        self.table_events.setHorizontalHeaderLabels(["t (s)", "Object", "Event", "Reference"])
         self.table_events.horizontalHeader().setSectionResizeMode(2, QHeaderView.Stretch)
         self.table_events.verticalHeader().setVisible(False)
         self.table_events.cellClicked.connect(self._on_event)

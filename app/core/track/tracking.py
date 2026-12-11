@@ -866,21 +866,38 @@ def _clutter_gain(sp: _LookSpace, clutter: Optional[List[dict]], tgt: rm.Target)
     look's range cell c / 2B and coherent blocks, through its Doppler filter, Pd averaged over the target speeds)."""
     if not clutter or not sp.det:
         return np.ones(len(sp.det))
+    # LIGHT lever c (spec 8.14, user 11 December 2026; every planner, bit-identical): the gain kept per (look space,
+    # target, surfaces), and each surface's per-candidate factor beta x rho (which does not depend on its clutter
+    # ratio y) kept per (look space, target, velocities, closing speed, spread)
     v_lo, v_hi = clutter[0]["v_lo"], clutter[0]["v_hi"]
+    ckey = (tgt, tuple((c["v_lo"], c["v_hi"], c["closing_mps"], c["spread_mps"], c["y"]) for c in clutter))
+    memo = sp.__dict__.setdefault("_gain_memo", {})
+    got = memo.get(ckey)
+    if got is not None:
+        return got.copy()
     nv = len(env.target_velocities(v_lo, v_hi))
     a = np.zeros((len(sp.det), nv))
-    for j, w in enumerate(sp.det):
-        mb, t_b = rm.coherent_blocks(w.n, w.pri_s, w.tau_s, w.integration, tgt.swerling, tgt, sp.f)
-        ppb = w.n // mb
-        beta = (mo.B_REF_MHZ / w.sig_bw_mhz) / mb
-        for c in clutter:
-            rho = np.ones(nv)
-            if w.integration == "COHERENT" and ppb >= 2 and c["closing_mps"] is not None and c["spread_mps"] is not None:
-                pv = rm.oscillator_phase_var(sp.f, t_b, rm.C_MPS * w.pri_s / 2e3, w.sig_bw_mhz)
-                rho = np.asarray(env.doppler_residual(c["closing_mps"], c["spread_mps"], v_lo, v_hi, sp.f, w.pri_s,
-                                                      ppb, w.doppler_window_db, pv), float)   # (a tuple: 11 Nov 2026)
-            a[j] += beta * c["y"] * rho
+    fac_memo = sp.__dict__.setdefault("_factor_memo", {})
+    for c in clutter:
+        fkey = (tgt, v_lo, v_hi, nv, c["closing_mps"], c["spread_mps"])
+        fac = fac_memo.get(fkey)
+        if fac is None:
+            betas, rhos = np.zeros(len(sp.det)), np.ones((len(sp.det), nv))
+            for j, w in enumerate(sp.det):
+                mb, t_b = rm.coherent_blocks(w.n, w.pri_s, w.tau_s, w.integration, tgt.swerling, tgt, sp.f)
+                ppb = w.n // mb
+                betas[j] = (mo.B_REF_MHZ / w.sig_bw_mhz) / mb
+                if (w.integration == "COHERENT" and ppb >= 2 and c["closing_mps"] is not None
+                        and c["spread_mps"] is not None):
+                    pv = rm.oscillator_phase_var(sp.f, t_b, rm.C_MPS * w.pri_s / 2e3, w.sig_bw_mhz)
+                    rhos[j] = np.asarray(env.doppler_residual(c["closing_mps"], c["spread_mps"], v_lo, v_hi, sp.f,
+                                                              w.pri_s, ppb, w.doppler_window_db, pv), float)
+            fac = fac_memo[fkey] = (betas, rhos)
+        betas, rhos = fac
+        for j in range(len(sp.det)):              # (beta x y x rho in this order, as before: bit-identical)
+            a[j] += betas[j] * c["y"] * rhos[j]
     if not a.any():
+        memo[ckey] = np.ones(len(sp.det))
         return np.ones(len(sp.det))
     curves = mo._curves(sp.law)
     pstar = mo._pd_at(curves, sp.law, sp.sdb)
@@ -888,6 +905,9 @@ def _clutter_gain(sp: _LookSpace, clutter: Optional[List[dict]], tgt: rm.Target)
     need = a.max(axis=1) > 0.0
     if need.any():
         g[need] = mo._clutter_gain(curves, sp.law[need], sp.sdb[need], pstar[need], a[need])
+    if len(memo) >= 4096:
+        memo.clear()
+    memo[ckey] = g.copy()
     return g
 
 
@@ -1212,8 +1232,20 @@ def _accuracy_kappa(upd: dict, st: "tm.TrackState", tgt: rm.Target, f_ku: float,
     """(kappa, TrackLook) of a chosen look at its pointing (montecarlo.accuracy_kappa, the same look parts as the
     draws)."""
     from core.plan import montecarlo as _mc
-    tl = _mc.track_look(upd, st, {"tgt": tgt, "f_ku": f_ku, "sll": sll}, pointing_hpbw)
-    return _mc.accuracy_kappa(tl, pointing_hpbw), tl
+    # LIGHT lever c (spec 8.14; every planner, bit-identical: both are deterministic, fixed seeds): kept on the look
+    # space per (candidate, mode, SNR gain, velocity span, track target, Ku frequency, RX option, pointing law)
+    look = upd["look"]
+    sp = look["space"]
+    key = (look["index"], upd["mode"], float(look.get("snr_gain_db", 0.0)), round(st.v_span_mps, 1),
+           tm.track_target(tgt, st), float(f_ku), float(sll), float(pointing_hpbw))
+    memo = sp.__dict__.setdefault("_kappa_memo", {})
+    got = memo.get(key)
+    if got is None:
+        tl = _mc.track_look(upd, st, {"tgt": tgt, "f_ku": f_ku, "sll": sll}, pointing_hpbw)
+        if len(memo) >= 4096:
+            memo.clear()
+        got = memo[key] = (_mc.accuracy_kappa(tl, pointing_hpbw), tl)
+    return got
 
 
 def _coast_pd(look: dict, sigma_hpbw: float, tgt_t: rm.Target, f_ku: float, sll: float, v_span: float,

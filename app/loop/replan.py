@@ -20,7 +20,9 @@ the simulator gives it) and plans it again with the rules (core/rules.plan, keep
 
 Radar skeleton gap A4 (user, 10 December 2026): the play also plans again when the ship has turned by
 REPLAN_ATTITUDE_DEG since the instant of the plan it plays, seen in the radar's own navigation at the instant (never
-the future attitude): the plan of that instant, which comes after its computing time in the played mode.
+the future attitude): the plan of that instant, which comes after its computing time in the played mode. One re-plan
+per turn (user, 11 December 2026; LIGHT planner spec 8.15): once turned by that much, the re-plan waits until the
+ship turns slower than REPLAN_SETTLE_DPS over the last second, or REPLAN_HOLD_MAX_S after the turn was first seen.
 
 What a swap does not carry (MVP, to refine): the scheduler's state (the tasks in progress, the revisit phases: the
 new plan starts its scans at t), the confirmations / tracks (out of the MVP, M9); the drift meter (M18) keeps the
@@ -40,6 +42,8 @@ from .plan import PLAN_VERSION
 
 REPLAN_PERIOD_S = float(P.get("tool.loop.replan_period_s"))     # 0: no re-planning (the plan of t_nav throughout)
 REPLAN_ATTITUDE_DEG = float(P.get("tool.loop.replan_attitude_deg"))   # gap A4 (0: the period alone)
+REPLAN_SETTLE_DPS = float(P.get("tool.loop.replan_settle_dps"))     # one re-plan per turn (spec 8.15)
+REPLAN_HOLD_MAX_S = float(P.get("tool.loop.replan_hold_max_s"))
 REPLAN_PLANNER = str(P.get("tool.loop.replan_planner")).upper()   # LIGHT planner decision 4 (spec 8): LIGHT or RULES
 if REPLAN_PLANNER not in ("LIGHT", "RULES"):
     raise ValueError(f"{P.path}: tool.loop.replan_planner must be LIGHT or RULES")
@@ -70,6 +74,7 @@ class Replanner:
         self.workers = workers
         self.nav = nav                            # gap A4: the radar's navigation (None: the period alone)
         self.attitude_deg = float(attitude_deg)
+        self._due_since: Optional[float] = None   # spec 8.15: when the turn was first seen past attitude_deg
         self.log: List[dict] = []                 # per plan: instant, wall time, volumes OK
 
     @property
@@ -77,8 +82,17 @@ class Replanner:
         return self.period > 0.0
 
     def attitude_due(self, t_ref: float, t: float) -> bool:
-        """Gap A4: the ship has turned by attitude_deg or more since t_ref, the instant of the plan played."""
-        return self.on and self.attitude_deg > 0.0 and turned_deg(self.nav, t_ref, t) >= self.attitude_deg
+        """Gap A4: the ship has turned by attitude_deg or more since t_ref, the instant of the plan played; one re-plan
+        per turn (spec 8.15): due once the ship turns slower than REPLAN_SETTLE_DPS over the last second (past
+        navigation only), or REPLAN_HOLD_MAX_S after the turn was first seen past attitude_deg."""
+        if not (self.on and self.attitude_deg > 0.0) or turned_deg(self.nav, t_ref, t) < self.attitude_deg:
+            self._due_since = None
+            return False
+        if self._due_since is None or self._due_since < t_ref - 1e-9 or self._due_since > t + 1e-9:
+            self._due_since = float(t)                  # (a new plan or a seek since: the turn seen anew)
+        dt = min(1.0, float(t) - float(t_ref))
+        rate = turned_deg(self.nav, float(t) - dt, t) / dt if dt > 1e-9 else 0.0
+        return rate < REPLAN_SETTLE_DPS or float(t) - self._due_since >= REPLAN_HOLD_MAX_S - 1e-9
 
     def next_after(self, t: float) -> Optional[float]:
         """The first re-planning instant strictly after t on the grid t_nav + k x period (k any integer but 0: the
@@ -97,12 +111,18 @@ class Replanner:
         from core.estimate import rules
         t0 = time.perf_counter()
         mission = self.mission_at(float(t))
-        res = rules.plan(mission, kind=REPLAN_PLANNER, keep_plans=True, diagnostics=False, workers=self.workers,
-                         stage_cb=stage_cb)
+        reused = False
+        if REPLAN_PLANNER == "LIGHT":                     # LIGHT lever a (spec 8.14): the sky between re-plans
+            with rules.replan_reuse(mission, float(t)) as reused:
+                res = rules.plan(mission, kind=REPLAN_PLANNER, keep_plans=True, diagnostics=False,
+                                 workers=self.workers, stage_cb=stage_cb)
+        else:
+            res = rules.plan(mission, kind=REPLAN_PLANNER, keep_plans=True, diagnostics=False, workers=self.workers,
+                             stage_cb=stage_cb)
         wall = time.perf_counter() - t0
         n_ok = sum(1 for r in res.get("sectors", []) if r.get("status") in ("OK", "RELIEVED"))
         self.log.append({"t_s": float(t), "wall_s": wall, "volumes_ok": n_ok,
-                         "volumes": len(res.get("sectors", []))})
+                         "volumes": len(res.get("sectors", [])), "sky_reused": bool(reused)})
         return {"version": PLAN_VERSION, "t_s": float(t), "mission_sig": f"{REPLAN_PLANNER.lower()}@{float(t):.3f}", "result": res,
                 "mission": mission}
 
@@ -128,9 +148,14 @@ def _plan_job(mission: dict, t: float) -> dict:
     from core.estimate import rules
     mo._mark_pool_worker()
     t0 = time.perf_counter()
-    res = rules.plan(mission, kind=REPLAN_PLANNER, keep_plans=True, diagnostics=False, workers=1)
+    reused = False
+    if REPLAN_PLANNER == "LIGHT":                         # LIGHT lever a (spec 8.14): the sky between re-plans
+        with rules.replan_reuse(mission, float(t)) as reused:
+            res = rules.plan(mission, kind=REPLAN_PLANNER, keep_plans=True, diagnostics=False, workers=1)
+    else:
+        res = rules.plan(mission, kind=REPLAN_PLANNER, keep_plans=True, diagnostics=False, workers=1)
     return {"version": PLAN_VERSION, "t_s": float(t), "mission_sig": f"{REPLAN_PLANNER.lower()}@{float(t):.3f}", "result": res,
-            "mission": mission, "wall_s": time.perf_counter() - t0}
+            "mission": mission, "wall_s": time.perf_counter() - t0, "sky_reused": bool(reused)}
 
 
 class BackgroundReplanner:
@@ -199,7 +224,8 @@ class BackgroundReplanner:
         t_done = player.swap_plan(plan, seed)
         self.t_ref = t_k
         rec = {"t_asked_s": t_k, "t_done_s": t_done, "plan_wall_s": float(plan.get("wall_s", 0.0)),
-               "delay_s": max(0.0, t_done - t_k), "why": self._why}
+               "delay_s": max(0.0, t_done - t_k), "why": self._why,
+               "sky_reused": bool(plan.get("sky_reused", False))}
         self.log.append(rec)
         return rec
 

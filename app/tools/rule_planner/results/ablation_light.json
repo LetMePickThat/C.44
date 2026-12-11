@@ -1,0 +1,2778 @@
+{
+ "variant": "light",
+ "set": null,
+ "rows": [
+  {
+   "case": "mission_environment",
+   "rules_s": 120.88041080000403,
+   "compare": {
+    "volumes": {
+     "E_EARTH": {
+      "exact": {
+       "status": "OK",
+       "freq_ghz": 2.67,
+       "spacing": 1.9,
+       "range_worst_km": 18131,
+       "range_asked_km": 21000.0,
+       "short_pct": 18.5,
+       "e_max": 0.1817608173132004,
+       "t_max": 0.02646059175315678,
+       "e_sum": 0.1817608173132004,
+       "t_sum": 0.02646059175315678,
+       "positions": 122.7,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 120.0
+      },
+      "rules": {
+       "status": "OK",
+       "freq_ghz": 2.66,
+       "spacing": 1.4,
+       "range_worst_km": 19710,
+       "range_asked_km": 21000.0,
+       "short_pct": 13.0,
+       "e_max": 0.2847741832985653,
+       "t_max": 0.04145584158126877,
+       "e_sum": 0.2847741832985653,
+       "t_sum": 0.04145584158126877,
+       "positions": 220.7,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 120.0
+      }
+     },
+     "E_KKV_SPJ": {
+      "exact": {
+       "status": "OK",
+       "freq_ghz": 2.815,
+       "spacing": 1.3,
+       "range_worst_km": 507,
+       "range_asked_km": 500.0,
+       "short_pct": 0.0,
+       "e_max": 0.32773450500900525,
+       "t_max": 0.04766399900605403,
+       "e_sum": 0.32773450500900525,
+       "t_sum": 0.04766399900605403,
+       "positions": 769.3,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 20.0
+      },
+      "rules": {
+       "status": "OK",
+       "freq_ghz": 2.765,
+       "spacing": 2.0,
+       "range_worst_km": 462,
+       "range_asked_km": 500.0,
+       "short_pct": 13.5,
+       "e_max": 0.6028282083975287,
+       "t_max": 0.08767058468533333,
+       "e_sum": 0.6028282083975287,
+       "t_sum": 0.08767058468533333,
+       "positions": 319.3,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 20.0
+      }
+     },
+     "E_JAMMED": {
+      "exact": {
+       "status": "OK",
+       "freq_ghz": 2.845,
+       "spacing": 1.4,
+       "range_worst_km": 3002,
+       "range_asked_km": 3000.0,
+       "short_pct": 0.0,
+       "e_max": 0.07315617301363597,
+       "t_max": 0.01064759378499077,
+       "e_sum": 0.12986291174158046,
+       "t_sum": 0.018900975303987842,
+       "positions": 2183.0,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 60.0
+      },
+      "rules": {
+       "status": "OK",
+       "freq_ghz": 2.72,
+       "spacing": 1.4,
+       "range_worst_km": 3288,
+       "range_asked_km": 3000.0,
+       "short_pct": 0.0,
+       "e_max": 0.07736275666601584,
+       "t_max": 0.011260429232668956,
+       "e_sum": 0.13776695695964394,
+       "t_sum": 0.02005243163674595,
+       "positions": 1998.7,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 60.0
+      }
+     }
+    },
+    "mission": {
+     "exact": {
+      "verdict_state": "NOK",
+      "counts": {
+       "ALERT": 0,
+       "DEGRADED": 0,
+       "NOK": 3,
+       "OK": 92
+      },
+      "nok": [
+       "E_EARTH.range",
+       "E_EARTH.confirmation mode",
+       "E_KKV_SPJ.confirmation mode"
+      ],
+      "not_ok": {
+       "E_EARTH.range": "NOK",
+       "E_EARTH.confirmation mode": "NOK",
+       "E_KKV_SPJ.confirmation mode": "NOK"
+      },
+      "limiting": {
+       "load": 0.3458278500431557,
+       "object": "F2",
+       "resource": "energy",
+       "state": "OK"
+      },
+      "allocation": "OK",
+      "partial": [],
+      "peak": "ABSORBED",
+      "faces": {
+       "0": {
+        "e": 0.1869,
+        "t": 0.0272
+       },
+       "1": {
+        "e": 0.3277,
+        "t": 0.0477
+       },
+       "2": {
+        "e": 0.0516,
+        "t": 0.0075
+       },
+       "3": {
+        "e": 0.0732,
+        "t": 0.0106
+       }
+      },
+      "rr_real_s": {
+       "E_EARTH": 27.800885493278322,
+       "E_JAMMED": 13.900442746639161,
+       "E_KKV_SPJ": 8.120365704999575
+      },
+      "relief": [],
+      "global_passes": 3,
+      "replans": 0
+     },
+     "rules": {
+      "verdict_state": "NOK",
+      "counts": {
+       "OK": 91,
+       "ALERT": 0,
+       "DEGRADED": 0,
+       "NOK": 4
+      },
+      "nok": [
+       "E_EARTH.range",
+       "E_KKV_SPJ.range",
+       "E_EARTH.confirmation mode",
+       "E_KKV_SPJ.confirmation mode"
+      ],
+      "not_ok": {
+       "E_EARTH.range": "NOK",
+       "E_KKV_SPJ.range": "NOK",
+       "E_EARTH.confirmation mode": "NOK",
+       "E_KKV_SPJ.confirmation mode": "NOK"
+      },
+      "limiting": {
+       "object": "F2",
+       "resource": "energy",
+       "load": 0.6067221615203257,
+       "state": "OK"
+      },
+      "allocation": "OK",
+      "partial": [],
+      "peak": "ABSORBED",
+      "faces": {
+       "0": {
+        "e": 0.2905,
+        "t": 0.0423
+       },
+       "1": {
+        "e": 0.6028,
+        "t": 0.0877
+       },
+       "2": {
+        "e": 0.0547,
+        "t": 0.008
+       },
+       "3": {
+        "e": 0.0774,
+        "t": 0.0113
+       }
+      },
+      "rr_real_s": {
+       "E_EARTH": 43.21038857237902,
+       "E_KKV_SPJ": 14.944493972469086,
+       "E_JAMMED": 21.60519428618951
+      },
+      "relief": [],
+      "global_passes": 1,
+      "replans": 0
+     }
+    },
+    "ok_to_not_ok": [
+     "E_KKV_SPJ.range"
+    ],
+    "not_ok_to_ok": []
+   }
+  },
+  {
+   "case": "mission_example",
+   "rules_s": 11.710662099998444,
+   "compare": {
+    "volumes": {
+     "S01": {
+      "exact": {
+       "status": "OK",
+       "freq_ghz": 2.695,
+       "spacing": 2.0,
+       "range_worst_km": 6105,
+       "range_asked_km": 5000,
+       "short_pct": 0.0,
+       "e_max": 0.0019618152929604467,
+       "t_max": 0.000281016842952118,
+       "e_sum": 0.0019618152929604467,
+       "t_sum": 0.000281016842952118,
+       "positions": 462.7,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 20.0
+      },
+      "rules": {
+       "status": "OK",
+       "freq_ghz": 2.695,
+       "spacing": 1.4,
+       "range_worst_km": 8219,
+       "range_asked_km": 5000,
+       "short_pct": 0.0,
+       "e_max": 0.0025380693472709594,
+       "t_max": 0.0003602003740826744,
+       "e_sum": 0.0025380693472709594,
+       "t_sum": 0.0003602003740826744,
+       "positions": 934.7,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 20.0
+      }
+     },
+     "S02": {
+      "exact": {
+       "status": "OK",
+       "freq_ghz": 2.845,
+       "spacing": 1.5,
+       "range_worst_km": 573,
+       "range_asked_km": 500,
+       "short_pct": 0.0,
+       "e_max": 0.005964064927345649,
+       "t_max": 0.0008619509240037206,
+       "e_sum": 0.005964064927345649,
+       "t_sum": 0.0008619509240037206,
+       "positions": 160.7,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 5.0
+      },
+      "rules": {
+       "status": "OK",
+       "freq_ghz": 2.695,
+       "spacing": 2.0,
+       "range_worst_km": 638,
+       "range_asked_km": 500,
+       "short_pct": 0.0,
+       "e_max": 0.008064335050170708,
+       "t_max": 0.0011708736828994946,
+       "e_sum": 0.008064335050170708,
+       "t_sum": 0.0011708736828994946,
+       "positions": 82.7,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 5.0
+      }
+     },
+     "S03": {
+      "exact": {
+       "status": "OK",
+       "freq_ghz": 2.845,
+       "spacing": 1.7,
+       "range_worst_km": 8211,
+       "range_asked_km": 8000,
+       "short_pct": 0.0,
+       "e_max": 0.005528347967801008,
+       "t_max": 0.0008030020455416154,
+       "e_sum": 0.02181620867427927,
+       "t_sum": 0.003168932267941605,
+       "positions": 4526.0,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 120.0
+      },
+      "rules": {
+       "status": "OK",
+       "freq_ghz": 2.695,
+       "spacing": 1.4,
+       "range_worst_km": 9706,
+       "range_asked_km": 8000,
+       "short_pct": 0.0,
+       "e_max": 0.0061984397360654595,
+       "t_max": 0.000899951278806074,
+       "e_sum": 0.02448622313060767,
+       "t_sum": 0.003555275731990295,
+       "positions": 5975.0,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 120.0
+      }
+     }
+    },
+    "mission": {
+     "exact": {
+      "verdict_state": "OK",
+      "counts": {
+       "ALERT": 0,
+       "DEGRADED": 0,
+       "NOK": 0,
+       "OK": 97
+      },
+      "nok": [],
+      "not_ok": {},
+      "limiting": {
+       "load": 0.20011960422718364,
+       "object": "F2",
+       "resource": "processing power",
+       "state": "OK"
+      },
+      "allocation": "OK",
+      "partial": [],
+      "peak": "ABSORBED",
+      "faces": {
+       "0": {
+        "e": 0.0075,
+        "t": 0.0011
+       },
+       "1": {
+        "e": 0.0112,
+        "t": 0.0016
+       },
+       "2": {
+        "e": 0.0055,
+        "t": 0.0008
+       },
+       "3": {
+        "e": 0.0055,
+        "t": 0.0008
+       }
+      },
+      "rr_real_s": {
+       "S01": 1.0,
+       "S02": 1.0,
+       "S03": 3.626654071524212
+      },
+      "relief": [
+       "S03"
+      ],
+      "global_passes": 3,
+      "replans": 0
+     },
+     "rules": {
+      "verdict_state": "OK",
+      "counts": {
+       "OK": 97,
+       "ALERT": 0,
+       "DEGRADED": 0,
+       "NOK": 0
+      },
+      "nok": [],
+      "not_ok": {},
+      "limiting": {
+       "object": "F2",
+       "resource": "processing power",
+       "load": 0.20012716771893366,
+       "state": "OK"
+      },
+      "allocation": "OK",
+      "partial": [],
+      "peak": "ABSORBED",
+      "faces": {
+       "0": {
+        "e": 0.0087,
+        "t": 0.0013
+       },
+       "1": {
+        "e": 0.014,
+        "t": 0.002
+       },
+       "2": {
+        "e": 0.0062,
+        "t": 0.0009
+       },
+       "3": {
+        "e": 0.0062,
+        "t": 0.0009
+       }
+      },
+      "rr_real_s": {
+       "S01": 1.3753227836908986,
+       "S02": 1.0,
+       "S03": 8.251936702145391
+      },
+      "relief": [
+       "S03"
+      ],
+      "global_passes": 1,
+      "replans": 0
+     }
+    },
+    "ok_to_not_ok": [],
+    "not_ok_to_ok": []
+   }
+  },
+  {
+   "case": "mission_frames",
+   "rules_s": 46.541677200002596,
+   "compare": {
+    "volumes": {
+     "PROT": {
+      "exact": {
+       "status": "OK",
+       "freq_ghz": 2.695,
+       "spacing": 1.5,
+       "range_worst_km": 338,
+       "range_asked_km": 300.0,
+       "short_pct": 0.0,
+       "e_max": 0.00046593874865080134,
+       "t_max": 6.485810918654767e-05,
+       "e_sum": 0.0018637549946032054,
+       "t_sum": 0.0002594324367461907,
+       "positions": 1193.3,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 20.0
+      },
+      "rules": {
+       "status": "OK",
+       "freq_ghz": 2.695,
+       "spacing": 2.0,
+       "range_worst_km": 327,
+       "range_asked_km": 300.0,
+       "short_pct": 0.0,
+       "e_max": 0.000603178725088386,
+       "t_max": 8.609714048779432e-05,
+       "e_sum": 0.002412714900353544,
+       "t_sum": 0.00034438856195117727,
+       "positions": 690.7,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 20.0
+      }
+     },
+     "DEEP": {
+      "exact": {
+       "status": "OK",
+       "freq_ghz": 2.77,
+       "spacing": 1.5,
+       "range_worst_km": 3167,
+       "range_asked_km": 3000.0,
+       "short_pct": 0.0,
+       "e_max": 0.22264106766608413,
+       "t_max": 0.03241304628113586,
+       "e_sum": 0.22264106766608413,
+       "t_sum": 0.03241304628113586,
+       "positions": 77.3,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 20.0
+      },
+      "rules": {
+       "status": "OK",
+       "freq_ghz": 2.695,
+       "spacing": 1.4,
+       "range_worst_km": 3192,
+       "range_asked_km": 3000.0,
+       "short_pct": 0.0,
+       "e_max": 0.22789999799904875,
+       "t_max": 0.033178345123624206,
+       "e_sum": 0.22789999799904875,
+       "t_sum": 0.033178345123624206,
+       "positions": 86.3,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 20.0
+      }
+     },
+     "ORBIT": {
+      "exact": {
+       "status": "OK",
+       "freq_ghz": 2.695,
+       "spacing": 1.4,
+       "range_worst_km": 2032,
+       "range_asked_km": 2000.0,
+       "short_pct": 0.0,
+       "e_max": 0.012371598497801437,
+       "t_max": 0.001800898273141382,
+       "e_sum": 0.04080675606422223,
+       "t_sum": 0.005940086972892629,
+       "positions": 88.3,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 20.0
+      },
+      "rules": {
+       "status": "OK",
+       "freq_ghz": 2.695,
+       "spacing": 1.4,
+       "range_worst_km": 2048,
+       "range_asked_km": 2000.0,
+       "short_pct": 0.0,
+       "e_max": 0.012201563238805469,
+       "t_max": 0.0017761408618229828,
+       "e_sum": 0.0404322591754024,
+       "t_sum": 0.00588554961445697,
+       "positions": 89.3,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 20.0
+      }
+     },
+     "HORIZON": {
+      "exact": {
+       "status": "OK",
+       "freq_ghz": 2.77,
+       "spacing": 1.3,
+       "range_worst_km": 2164,
+       "range_asked_km": 2000.0,
+       "short_pct": 0.0,
+       "e_max": 0.005197335767289501,
+       "t_max": 0.0007565338635829725,
+       "e_sum": 0.01407373248327317,
+       "t_sum": 0.002048637485611699,
+       "positions": 53.0,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 20.0
+      },
+      "rules": {
+       "status": "OK",
+       "freq_ghz": 2.695,
+       "spacing": 1.4,
+       "range_worst_km": 2372,
+       "range_asked_km": 2000.0,
+       "short_pct": 0.0,
+       "e_max": 0.006634845040276382,
+       "t_max": 0.000965743913784143,
+       "e_sum": 0.016310804701287696,
+       "t_sum": 0.002374145823962271,
+       "positions": 45.7,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 20.0
+      }
+     },
+     "AXIS": {
+      "exact": {
+       "status": "OK",
+       "freq_ghz": 2.845,
+       "spacing": 1.7,
+       "range_worst_km": 2060,
+       "range_asked_km": 2000.0,
+       "short_pct": 0.0,
+       "e_max": 0.008621847540346343,
+       "t_max": 0.001254963440676232,
+       "e_sum": 0.010403902923943813,
+       "t_sum": 0.0015143441566859341,
+       "positions": 49.3,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 20.0
+      },
+      "rules": {
+       "status": "OK",
+       "freq_ghz": 2.695,
+       "spacing": 1.4,
+       "range_worst_km": 2416,
+       "range_asked_km": 2000.0,
+       "short_pct": 0.0,
+       "e_max": 0.005760548744463348,
+       "t_max": 0.000838401968838072,
+       "e_sum": 0.011055106970544303,
+       "t_sum": 0.0016089849573988214,
+       "positions": 65.7,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 20.0
+      }
+     }
+    },
+    "mission": {
+     "exact": {
+      "verdict_state": "OK",
+      "counts": {
+       "ALERT": 0,
+       "DEGRADED": 0,
+       "NOK": 0,
+       "OK": 121
+      },
+      "nok": [],
+      "not_ok": {},
+      "limiting": {
+       "load": 0.31905691828346067,
+       "object": "F4",
+       "resource": "energy",
+       "state": "OK"
+      },
+      "allocation": "OK",
+      "partial": [],
+      "peak": "ABSORBED",
+      "faces": {
+       "0": {
+        "e": 0.0168,
+        "t": 0.0024
+       },
+       "1": {
+        "e": 0.0219,
+        "t": 0.0032
+       },
+       "2": {
+        "e": 0.0146,
+        "t": 0.0021
+       },
+       "3": {
+        "e": 0.2365,
+        "t": 0.0344
+       }
+      },
+      "rr_real_s": {
+       "AXIS": 1.0,
+       "DEEP": 6.715705100797578,
+       "HORIZON": 6.715705100797578,
+       "ORBIT": 6.715705100797578,
+       "PROT": 6.715705100797578
+      },
+      "relief": [
+       "HORIZON",
+       "ORBIT"
+      ],
+      "global_passes": 3,
+      "replans": 0
+     },
+     "rules": {
+      "verdict_state": "OK",
+      "counts": {
+       "OK": 121,
+       "ALERT": 0,
+       "DEGRADED": 0,
+       "NOK": 0
+      },
+      "nok": [],
+      "not_ok": {},
+      "limiting": {
+       "object": "F4",
+       "resource": "energy",
+       "load": 0.33283666586104105,
+       "state": "OK"
+      },
+      "allocation": "OK",
+      "partial": [],
+      "peak": "ABSORBED",
+      "faces": {
+       "0": {
+        "e": 0.0164,
+        "t": 0.0024
+       },
+       "1": {
+        "e": 0.021,
+        "t": 0.0031
+       },
+       "2": {
+        "e": 0.0181,
+        "t": 0.0026
+       },
+       "3": {
+        "e": 0.2426,
+        "t": 0.0353
+       }
+      },
+      "rr_real_s": {
+       "PROT": 6.594779140618156,
+       "DEEP": 6.594779140618156,
+       "ORBIT": 6.594779140618156,
+       "HORIZON": 6.594779140618156,
+       "AXIS": 1.0
+      },
+      "relief": [
+       "HORIZON"
+      ],
+      "global_passes": 1,
+      "replans": 0
+     }
+    },
+    "ok_to_not_ok": [],
+    "not_ok_to_ok": []
+   }
+  },
+  {
+   "case": "mission_redundancy_demo",
+   "rules_s": 15.606581199994253,
+   "compare": {
+    "volumes": {
+     "A1_TRIM": {
+      "exact": {
+       "status": "OK",
+       "freq_ghz": 2.77,
+       "spacing": 2.0,
+       "range_worst_km": 2070,
+       "range_asked_km": 2000.0,
+       "short_pct": 0.0,
+       "e_max": 1.2037862803404159e-05,
+       "t_max": 1.6560280488636174e-06,
+       "e_sum": 1.2037862803404159e-05,
+       "t_sum": 1.6560280488636174e-06,
+       "positions": 66.3,
+       "modes": [
+        "partitionx4"
+       ],
+       "rr_est_s": 10.0
+      },
+      "rules": {
+       "status": "OK",
+       "freq_ghz": 2.695,
+       "spacing": 1.4,
+       "range_worst_km": 4725,
+       "range_asked_km": 2000.0,
+       "short_pct": 0.0,
+       "e_max": 1.6003060986652034e-05,
+       "t_max": 2.153671265824115e-06,
+       "e_sum": 1.6003060986652034e-05,
+       "t_sum": 2.153671265824115e-06,
+       "positions": 121.0,
+       "modes": [
+        "partitionx4"
+       ],
+       "rr_est_s": 10.0
+      }
+     },
+     "B1_TRIM": {
+      "exact": {
+       "status": "OK",
+       "freq_ghz": 2.77,
+       "spacing": 2.0,
+       "range_worst_km": 2066,
+       "range_asked_km": 2000.0,
+       "short_pct": 0.0,
+       "e_max": 1.1544088785949623e-05,
+       "t_max": 1.5753866114822824e-06,
+       "e_sum": 1.1544088785949623e-05,
+       "t_sum": 1.5753866114822824e-06,
+       "positions": 72.3,
+       "modes": [
+        "partitionx4"
+       ],
+       "rr_est_s": 10.0
+      },
+      "rules": {
+       "status": "OK",
+       "freq_ghz": 2.695,
+       "spacing": 1.4,
+       "range_worst_km": 4933,
+       "range_asked_km": 2000.0,
+       "short_pct": 0.0,
+       "e_max": 1.5642012315620332e-05,
+       "t_max": 2.080206057967645e-06,
+       "e_sum": 1.5642012315620332e-05,
+       "t_sum": 2.080206057967645e-06,
+       "positions": 135.3,
+       "modes": [
+        "partitionx4"
+       ],
+       "rr_est_s": 10.0
+      }
+     },
+     "A2_VEILLE": {
+      "exact": {
+       "status": "OK",
+       "freq_ghz": 2.77,
+       "spacing": 1.4,
+       "range_worst_km": 3178,
+       "range_asked_km": 3000.0,
+       "short_pct": 0.0,
+       "e_max": 2.8375894049036663e-05,
+       "t_max": 4.038909834863356e-06,
+       "e_sum": 3.389848847388467e-05,
+       "t_sum": 4.829675266268587e-06,
+       "positions": 159.0,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 300.0
+      },
+      "rules": {
+       "status": "OK",
+       "freq_ghz": 2.695,
+       "spacing": 1.4,
+       "range_worst_km": 4616,
+       "range_asked_km": 3000.0,
+       "short_pct": 0.0,
+       "e_max": 2.9039643306182698e-05,
+       "t_max": 4.138663921487187e-06,
+       "e_sum": 3.4742846508741874e-05,
+       "t_sum": 4.956170730243081e-06,
+       "positions": 153.7,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 300.0
+      }
+     },
+     "B2_AUTOPROT": {
+      "exact": {
+       "status": "OK",
+       "freq_ghz": 2.695,
+       "spacing": 2.0,
+       "range_worst_km": 298,
+       "range_asked_km": 20.0,
+       "short_pct": 0.0,
+       "e_max": 5.352154820112533e-06,
+       "t_max": 2.5138144516785028e-08,
+       "e_sum": 6.736420786027122e-06,
+       "t_sum": 3.163980208656668e-08,
+       "positions": 20.0,
+       "modes": [
+        "partitionx4"
+       ],
+       "rr_est_s": 0.2
+      },
+      "rules": {
+       "status": "OK",
+       "freq_ghz": 2.695,
+       "spacing": 2.0,
+       "range_worst_km": 354,
+       "range_asked_km": 20.0,
+       "short_pct": 0.0,
+       "e_max": 5.352154830816842e-06,
+       "t_max": 2.5138144567061317e-08,
+       "e_sum": 6.736420799499964e-06,
+       "t_sum": 3.163980214984628e-08,
+       "positions": 20.0,
+       "modes": [
+        "partitionx4"
+       ],
+       "rr_est_s": 0.2
+      }
+     },
+     "A3_HIBAND": {
+      "exact": {
+       "status": "OK",
+       "freq_ghz": 2.86,
+       "spacing": 2.0,
+       "range_worst_km": 3405,
+       "range_asked_km": 3000.0,
+       "short_pct": 0.0,
+       "e_max": 8.074274716905961e-05,
+       "t_max": 1.1160347556263781e-05,
+       "e_sum": 8.074274716905961e-05,
+       "t_sum": 1.1160347556263781e-05,
+       "positions": 43.7,
+       "modes": [
+        "partitionx2",
+        "singlex1"
+       ],
+       "rr_est_s": 10.0
+      },
+      "rules": {
+       "status": "OK",
+       "freq_ghz": 2.86,
+       "spacing": 1.4,
+       "range_worst_km": 6662,
+       "range_asked_km": 3000.0,
+       "short_pct": 0.0,
+       "e_max": 0.00011005779668653034,
+       "t_max": 1.534344091573109e-05,
+       "e_sum": 0.00011005779668653034,
+       "t_sum": 1.534344091573109e-05,
+       "positions": 85.7,
+       "modes": [
+        "partitionx4",
+        "singlex1"
+       ],
+       "rr_est_s": 10.0
+      }
+     },
+     "B3_EDGE": {
+      "exact": {
+       "status": "OK",
+       "freq_ghz": 2.695,
+       "spacing": 2.0,
+       "range_worst_km": 2182,
+       "range_asked_km": 2000.0,
+       "short_pct": 0.0,
+       "e_max": 7.881529357361865e-07,
+       "t_max": 1.1115653235993755e-07,
+       "e_sum": 7.881529357361865e-07,
+       "t_sum": 1.1115653235993755e-07,
+       "positions": 0.7,
+       "modes": [
+        "partitionx2"
+       ],
+       "rr_est_s": 10.0
+      },
+      "rules": {
+       "status": "OK",
+       "freq_ghz": 2.695,
+       "spacing": 1.4,
+       "range_worst_km": 2917,
+       "range_asked_km": 2000.0,
+       "short_pct": 0.0,
+       "e_max": 1.8343940196662666e-06,
+       "t_max": 2.6417505276632206e-07,
+       "e_sum": 1.8343940196662666e-06,
+       "t_sum": 2.6417505276632206e-07,
+       "positions": 2.0,
+       "modes": [
+        "partitionx4"
+       ],
+       "rr_est_s": 10.0
+      }
+     },
+     "A4_SEARCH": {
+      "exact": {
+       "status": "OK",
+       "freq_ghz": 2.77,
+       "spacing": 2.0,
+       "range_worst_km": 2143,
+       "range_asked_km": 2000.0,
+       "short_pct": 0.0,
+       "e_max": 1.0588931586021269e-05,
+       "t_max": 1.4402017789671847e-06,
+       "e_sum": 1.0588931586021269e-05,
+       "t_sum": 1.4402017789671847e-06,
+       "positions": 69.7,
+       "modes": [
+        "partitionx4"
+       ],
+       "rr_est_s": 10.0
+      },
+      "rules": {
+       "status": "OK",
+       "freq_ghz": 2.695,
+       "spacing": 1.4,
+       "range_worst_km": 4933,
+       "range_asked_km": 2000.0,
+       "short_pct": 0.0,
+       "e_max": 1.4837016121023948e-05,
+       "t_max": 1.965913009181008e-06,
+       "e_sum": 1.4837016121023948e-05,
+       "t_sum": 1.965913009181008e-06,
+       "positions": 133.3,
+       "modes": [
+        "partitionx4"
+       ],
+       "rr_est_s": 10.0
+      }
+     },
+     "B4_FINE": {
+      "exact": {
+       "status": "OK",
+       "freq_ghz": 2.77,
+       "spacing": 1.9,
+       "range_worst_km": 2261,
+       "range_asked_km": 1500.0,
+       "short_pct": 0.0,
+       "e_max": 7.445798931052735e-07,
+       "t_max": 8.84880199984332e-08,
+       "e_sum": 7.445798931052735e-07,
+       "t_sum": 8.84880199984332e-08,
+       "positions": 13.7,
+       "modes": [
+        "partitionx4"
+       ],
+       "rr_est_s": 10.0
+      },
+      "rules": {
+       "status": "OK",
+       "freq_ghz": 2.7,
+       "spacing": 1.4,
+       "range_worst_km": 5121,
+       "range_asked_km": 1500.0,
+       "short_pct": 0.0,
+       "e_max": 1.0769155030036605e-06,
+       "t_max": 1.2132616644919973e-07,
+       "e_sum": 1.0769155030036605e-06,
+       "t_sum": 1.2132616644919973e-07,
+       "positions": 24.3,
+       "modes": [
+        "partitionx4"
+       ],
+       "rr_est_s": 10.0
+      }
+     },
+     "A5_SHORT": {
+      "exact": {
+       "status": "OK",
+       "freq_ghz": 2.77,
+       "spacing": 2.0,
+       "range_worst_km": 536,
+       "range_asked_km": 500.0,
+       "short_pct": 0.0,
+       "e_max": 0.007305723129795193,
+       "t_max": 0.001061645215409412,
+       "e_sum": 0.009204126338670593,
+       "t_sum": 0.0013376158220554809,
+       "positions": 63.0,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 5.0
+      },
+      "rules": {
+       "status": "OK",
+       "freq_ghz": 2.695,
+       "spacing": 2.0,
+       "range_worst_km": 519,
+       "range_asked_km": 500.0,
+       "short_pct": 0.0,
+       "e_max": 0.007346809382699307,
+       "t_max": 0.0010677341075785145,
+       "e_sum": 0.00927592958440789,
+       "t_sum": 0.0013481904918646204,
+       "positions": 60.0,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 5.0
+      }
+     },
+     "B5_LONG": {
+      "exact": {
+       "status": "RELIEVED",
+       "freq_ghz": 2.845,
+       "spacing": 2.0,
+       "range_worst_km": 3239,
+       "range_asked_km": 3000.0,
+       "short_pct": 0.0,
+       "e_max": 0.0,
+       "t_max": 0.0,
+       "e_sum": 0,
+       "t_sum": 0,
+       "positions": 0.0,
+       "modes": [
+        "partitionx4"
+       ],
+       "rr_est_s": 5.0
+      },
+      "rules": {
+       "status": "RELIEVED",
+       "freq_ghz": 2.695,
+       "spacing": 1.4,
+       "range_worst_km": 5162,
+       "range_asked_km": 3000.0,
+       "short_pct": 0.0,
+       "e_max": 0.0,
+       "t_max": 0.0,
+       "e_sum": 0,
+       "t_sum": 0,
+       "positions": 0.0,
+       "modes": [
+        "partitionx4"
+       ],
+       "rr_est_s": 5.0
+      }
+     }
+    },
+    "mission": {
+     "exact": {
+      "verdict_state": "OK",
+      "counts": {
+       "ALERT": 0,
+       "DEGRADED": 0,
+       "NOK": 0,
+       "OK": 142
+      },
+      "nok": [],
+      "not_ok": {},
+      "limiting": {
+       "load": 0.33460292946797965,
+       "object": "F3",
+       "resource": "S beams",
+       "state": "OK"
+      },
+      "allocation": "OK",
+      "partial": [],
+      "peak": "ABSORBED",
+      "faces": {
+       "0": {
+        "e": 0.0074,
+        "t": 0.0011
+       },
+       "1": {
+        "e": 0.0,
+        "t": 0.0
+       },
+       "2": {
+        "e": 0.0,
+        "t": 0.0
+       },
+       "3": {
+        "e": 0.0019,
+        "t": 0.0003
+       }
+      },
+      "rr_real_s": {
+       "A1_TRIM": 1.4050493962678376,
+       "A2_VEILLE": 1.4689568111395892,
+       "A3_HIBAND": 1.4050493962678376,
+       "A4_SEARCH": 1.4050493962678376,
+       "A5_SHORT": 1.3445378151260505,
+       "B1_TRIM": 1.4050493962678376,
+       "B2_AUTOPROT": 0.2,
+       "B3_EDGE": 1.4050493962678376,
+       "B4_FINE": 1.4050493962678376
+      },
+      "relief": [
+       "B1_TRIM",
+       "B5_LONG"
+      ],
+      "global_passes": 3,
+      "replans": 0
+     },
+     "rules": {
+      "verdict_state": "OK",
+      "counts": {
+       "OK": 142,
+       "ALERT": 0,
+       "DEGRADED": 0,
+       "NOK": 0
+      },
+      "nok": [],
+      "not_ok": {},
+      "limiting": {
+       "object": "F3",
+       "resource": "S beams",
+       "load": 0.33460292946797965,
+       "state": "OK"
+      },
+      "allocation": "OK",
+      "partial": [],
+      "peak": "ABSORBED",
+      "faces": {
+       "0": {
+        "e": 0.0075,
+        "t": 0.0011
+       },
+       "1": {
+        "e": 0.0,
+        "t": 0.0
+       },
+       "2": {
+        "e": 0.0,
+        "t": 0.0
+       },
+       "3": {
+        "e": 0.002,
+        "t": 0.0003
+       }
+      },
+      "rr_real_s": {
+       "A1_TRIM": 10.0,
+       "B1_TRIM": 10.0,
+       "A2_VEILLE": 300.0,
+       "B2_AUTOPROT": 0.2,
+       "A3_HIBAND": 10.0,
+       "B3_EDGE": 10.0,
+       "A4_SEARCH": 10.0,
+       "B4_FINE": 10.0,
+       "A5_SHORT": 5.0
+      },
+      "relief": [
+       "B1_TRIM",
+       "B5_LONG"
+      ],
+      "global_passes": 1,
+      "replans": 0
+     }
+    },
+    "ok_to_not_ok": [],
+    "not_ok_to_ok": []
+   }
+  },
+  {
+   "case": "mission_sky_demo",
+   "rules_s": 26.834650800003146,
+   "compare": {
+    "volumes": {
+     "SUN": {
+      "exact": {
+       "status": "OK",
+       "freq_ghz": 2.845,
+       "spacing": 1.5,
+       "range_worst_km": 1598,
+       "range_asked_km": 1500.0,
+       "short_pct": 0.0,
+       "e_max": 0.008958288928040556,
+       "t_max": 0.0013037981603672133,
+       "e_sum": 0.017908426053441888,
+       "t_sum": 0.0026063994049610895,
+       "positions": 109.7,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 20.0
+      },
+      "rules": {
+       "status": "OK",
+       "freq_ghz": 2.695,
+       "spacing": 1.4,
+       "range_worst_km": 1623,
+       "range_asked_km": 1500.0,
+       "short_pct": 0.0,
+       "e_max": 0.010624709068457923,
+       "t_max": 0.0015464149868312585,
+       "e_sum": 0.021131061785036445,
+       "t_sum": 0.003075593762260683,
+       "positions": 112.3,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 20.0
+      }
+     },
+     "EARTH": {
+      "exact": {
+       "status": "OK",
+       "freq_ghz": 2.695,
+       "spacing": 1.4,
+       "range_worst_km": 2010,
+       "range_asked_km": 1500.0,
+       "short_pct": 0.5,
+       "e_max": 0.13056221326004686,
+       "t_max": 0.01899775474679331,
+       "e_sum": 0.1775910296808918,
+       "t_sum": 0.02584139386607609,
+       "positions": 145.0,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 20.0
+      },
+      "rules": {
+       "status": "OK",
+       "freq_ghz": 2.695,
+       "spacing": 1.4,
+       "range_worst_km": 1705,
+       "range_asked_km": 1500.0,
+       "short_pct": 0.5,
+       "e_max": 0.1239819556473168,
+       "t_max": 0.01803973849510208,
+       "e_sum": 0.16834460402181922,
+       "t_sum": 0.02449525919390997,
+       "positions": 145.0,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 20.0
+      }
+     },
+     "MOON": {
+      "exact": {
+       "status": "OK",
+       "freq_ghz": 2.695,
+       "spacing": 1.7,
+       "range_worst_km": 3052,
+       "range_asked_km": 3000.0,
+       "short_pct": 0.0,
+       "e_max": 0.0011606948817480987,
+       "t_max": 0.00016862573646124162,
+       "e_sum": 0.0011606948817480987,
+       "t_sum": 0.00016862573646124162,
+       "positions": 18.7,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 10.0
+      },
+      "rules": {
+       "status": "OK",
+       "freq_ghz": 2.695,
+       "spacing": 1.4,
+       "range_worst_km": 3245,
+       "range_asked_km": 3000.0,
+       "short_pct": 0.0,
+       "e_max": 0.0013392791838308176,
+       "t_max": 0.00019444790241069304,
+       "e_sum": 0.0013392791838308176,
+       "t_sum": 0.00019444790241069304,
+       "positions": 27.7,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 10.0
+      }
+     }
+    },
+    "mission": {
+     "exact": {
+      "verdict_state": "NOK",
+      "counts": {
+       "ALERT": 1,
+       "DEGRADED": 0,
+       "NOK": 1,
+       "OK": 97
+      },
+      "nok": [
+       "EARTH.confirmation mode"
+      ],
+      "not_ok": {
+       "EARTH.range": "ALERT",
+       "EARTH.confirmation mode": "NOK"
+      },
+      "limiting": {
+       "load": 0.20006405871435015,
+       "object": "F3",
+       "resource": "processing power",
+       "state": "OK"
+      },
+      "allocation": "OK",
+      "partial": [],
+      "peak": "ABSORBED",
+      "faces": {
+       "0": {
+        "e": 0.009,
+        "t": 0.0013
+       },
+       "1": {
+        "e": 0.0101,
+        "t": 0.0015
+       },
+       "2": {
+        "e": 0.1306,
+        "t": 0.019
+       },
+       "3": {
+        "e": 0.047,
+        "t": 0.0068
+       }
+      },
+      "rr_real_s": {
+       "EARTH": 3.234967150238009,
+       "MOON": 1.0,
+       "SUN": 1.0
+      },
+      "relief": [],
+      "global_passes": 3,
+      "replans": 0
+     },
+     "rules": {
+      "verdict_state": "NOK",
+      "counts": {
+       "OK": 97,
+       "ALERT": 1,
+       "DEGRADED": 0,
+       "NOK": 1
+      },
+      "nok": [
+       "EARTH.confirmation mode"
+      ],
+      "not_ok": {
+       "EARTH.range": "ALERT",
+       "EARTH.confirmation mode": "NOK"
+      },
+      "limiting": {
+       "object": "F3",
+       "resource": "processing power",
+       "load": 0.20006450910448012,
+       "state": "OK"
+      },
+      "allocation": "OK",
+      "partial": [],
+      "peak": "ABSORBED",
+      "faces": {
+       "0": {
+        "e": 0.0105,
+        "t": 0.0015
+       },
+       "1": {
+        "e": 0.012,
+        "t": 0.0017
+       },
+       "2": {
+        "e": 0.124,
+        "t": 0.018
+       },
+       "3": {
+        "e": 0.0444,
+        "t": 0.0065
+       }
+      },
+      "rr_real_s": {
+       "SUN": 1.0,
+       "EARTH": 3.071930730727824,
+       "MOON": 1.0
+      },
+      "relief": [],
+      "global_passes": 1,
+      "replans": 0
+     }
+    },
+    "ok_to_not_ok": [],
+    "not_ok_to_ok": []
+   }
+  },
+  {
+   "case": "mission_synthetic_mix",
+   "rules_s": 40.531475700001465,
+   "compare": {
+    "volumes": {
+     "FWD": {
+      "exact": {
+       "status": "OK",
+       "freq_ghz": 2.695,
+       "spacing": 1.6,
+       "range_worst_km": 6494,
+       "range_asked_km": 6000.0,
+       "short_pct": 0.0,
+       "e_max": 0.0004582479040041494,
+       "t_max": 6.659053187173631e-05,
+       "e_sum": 0.0010413587333804753,
+       "t_sum": 0.00015136853175772109,
+       "positions": 153.0,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 120.0
+      },
+      "rules": {
+       "status": "OK",
+       "freq_ghz": 2.695,
+       "spacing": 1.4,
+       "range_worst_km": 10281,
+       "range_asked_km": 6000.0,
+       "short_pct": 0.0,
+       "e_max": 0.00047886667912399916,
+       "t_max": 6.955043697027052e-05,
+       "e_sum": 0.0010997553040162289,
+       "t_sum": 0.00015979450111695993,
+       "positions": 199.0,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 120.0
+      }
+     },
+     "KV": {
+      "exact": {
+       "status": "OK",
+       "freq_ghz": 2.77,
+       "spacing": 1.3,
+       "range_worst_km": 521,
+       "range_asked_km": 500.0,
+       "short_pct": 0.0,
+       "e_max": 0.18789936426393197,
+       "t_max": 0.027289147544634084,
+       "e_sum": 0.376932985964111,
+       "t_sum": 0.05474304482383462,
+       "positions": 3303.3,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 20.0
+      },
+      "rules": {
+       "status": "OK",
+       "freq_ghz": 2.695,
+       "spacing": 2.0,
+       "range_worst_km": 412,
+       "range_asked_km": 500.0,
+       "short_pct": 1.4,
+       "e_max": 0.44108240770930596,
+       "t_max": 0.06412757203035147,
+       "e_sum": 0.8870838018404865,
+       "t_sum": 0.12897026318139276,
+       "positions": 1340.0,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 20.0
+      }
+     },
+     "SHIPW": {
+      "exact": {
+       "status": "OK",
+       "freq_ghz": 2.77,
+       "spacing": 1.9,
+       "range_worst_km": 3059,
+       "range_asked_km": 3000.0,
+       "short_pct": 0.0,
+       "e_max": 4.517775156385489e-05,
+       "t_max": 6.514132703853737e-06,
+       "e_sum": 5.5884272139194936e-05,
+       "t_sum": 8.061599709904623e-06,
+       "positions": 309.7,
+       "modes": [
+        "partitionx4"
+       ],
+       "rr_est_s": 60.0
+      },
+      "rules": {
+       "status": "OK",
+       "freq_ghz": 2.695,
+       "spacing": 1.4,
+       "range_worst_km": 8127,
+       "range_asked_km": 3000.0,
+       "short_pct": 0.0,
+       "e_max": 4.891302072462816e-05,
+       "t_max": 6.991446377893151e-06,
+       "e_sum": 6.036687719670683e-05,
+       "t_sum": 8.619812272877413e-06,
+       "positions": 537.3,
+       "modes": [
+        "partitionx4",
+        "singlex1"
+       ],
+       "rr_est_s": 60.0
+      }
+     }
+    },
+    "mission": {
+     "exact": {
+      "verdict_state": "OK",
+      "counts": {
+       "ALERT": 0,
+       "DEGRADED": 0,
+       "NOK": 0,
+       "OK": 100
+      },
+      "nok": [],
+      "not_ok": {},
+      "limiting": {
+       "load": 0.3019791438448516,
+       "object": "F3",
+       "resource": "S beams",
+       "state": "OK"
+      },
+      "allocation": "OK",
+      "partial": [],
+      "peak": "ABSORBED",
+      "faces": {
+       "0": {
+        "e": 0.1884,
+        "t": 0.0274
+       },
+       "1": {
+        "e": 0.1507,
+        "t": 0.0219
+       },
+       "2": {
+        "e": 0.0001,
+        "t": 0.0
+       },
+       "3": {
+        "e": 0.0389,
+        "t": 0.0056
+       }
+      },
+      "rr_real_s": {
+       "FWD": 28.010862631454238,
+       "KV": 4.668477105242372,
+       "SHIPW": 1.0
+      },
+      "relief": [],
+      "global_passes": 3,
+      "replans": 0
+     },
+     "rules": {
+      "verdict_state": "NOK",
+      "counts": {
+       "OK": 101,
+       "ALERT": 0,
+       "DEGRADED": 0,
+       "NOK": 1
+      },
+      "nok": [
+       "KV.range"
+      ],
+      "not_ok": {
+       "KV.range": "NOK"
+      },
+      "limiting": {
+       "object": "F1",
+       "resource": "energy",
+       "load": 0.4537686427568069,
+       "state": "OK"
+      },
+      "allocation": "OK",
+      "partial": [],
+      "peak": "ABSORBED",
+      "faces": {
+       "0": {
+        "e": 0.4416,
+        "t": 0.0642
+       },
+       "1": {
+        "e": 0.3586,
+        "t": 0.0521
+       },
+       "2": {
+        "e": 0.0002,
+        "t": 0.0
+       },
+       "3": {
+        "e": 0.0879,
+        "t": 0.0128
+       }
+      },
+      "rr_real_s": {
+       "FWD": 65.6556379680657,
+       "KV": 10.942606328010951,
+       "SHIPW": 1.0
+      },
+      "relief": [],
+      "global_passes": 1,
+      "replans": 0
+     }
+    },
+    "ok_to_not_ok": [
+     "KV.range"
+    ],
+    "not_ok_to_ok": []
+   }
+  },
+  {
+   "case": "mission_target_library",
+   "rules_s": 107.40060980000271,
+   "compare": {
+    "volumes": {
+     "T_KKV": {
+      "exact": {
+       "status": "OK",
+       "freq_ghz": 2.695,
+       "spacing": 2.0,
+       "range_worst_km": 166,
+       "range_asked_km": 400.0,
+       "short_pct": 100.0,
+       "e_max": 0.8031754461306462,
+       "t_max": 0.11682682943403887,
+       "e_sum": 1.0569598770381994,
+       "t_sum": 0.15374134240313753,
+       "positions": 741.3,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 30.860491128614655
+      },
+      "rules": {
+       "status": "OK",
+       "freq_ghz": 2.695,
+       "spacing": 2.0,
+       "range_worst_km": 341,
+       "range_asked_km": 500.0,
+       "short_pct": 65.6,
+       "e_max": 1.1773633648341169,
+       "t_max": 0.1712457614790825,
+       "e_sum": 1.568827345283692,
+       "t_sum": 0.2281865961574067,
+       "positions": 741.3,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 23.784107416537626
+      }
+     },
+     "T_KKV_RETRO": {
+      "exact": {
+       "status": "OK",
+       "freq_ghz": 2.695,
+       "spacing": 2.0,
+       "range_worst_km": 370,
+       "range_asked_km": 640.0,
+       "short_pct": 100.0,
+       "e_max": 0.560285049091505,
+       "t_max": 0.08153764907428653,
+       "e_sum": 0.560285049091505,
+       "t_sum": 0.08153764907428653,
+       "positions": 218.0,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 34.222227789002716
+      },
+      "rules": {
+       "status": "OK",
+       "freq_ghz": 2.695,
+       "spacing": 2.0,
+       "range_worst_km": 602,
+       "range_asked_km": 800.0,
+       "short_pct": 100.0,
+       "e_max": 0.6391400858927352,
+       "t_max": 0.09301333333333334,
+       "e_sum": 0.6391400858927352,
+       "t_sum": 0.09301333333333334,
+       "positions": 218.0,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 36.71748653526117
+      }
+     },
+     "T_SHIP": {
+      "exact": {
+       "status": "OK",
+       "freq_ghz": 2.695,
+       "spacing": 1.4,
+       "range_worst_km": 6731,
+       "range_asked_km": 6400.0,
+       "short_pct": 0.0,
+       "e_max": 0.024537709611065876,
+       "t_max": 0.0035720248252432306,
+       "e_sum": 0.033412344963596956,
+       "t_sum": 0.004863986581393822,
+       "positions": 199.0,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 265.0580348392497
+      },
+      "rules": {
+       "status": "OK",
+       "freq_ghz": 2.695,
+       "spacing": 1.4,
+       "range_worst_km": 8800,
+       "range_asked_km": 8000.0,
+       "short_pct": 0.0,
+       "e_max": 0.022871768120508,
+       "t_max": 0.0033296867800082022,
+       "e_sum": 0.05168854801826965,
+       "t_sum": 0.007524854758703991,
+       "positions": 199.0,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 146.8699461410447
+      }
+     },
+     "T_DEBRIS": {
+      "exact": {
+       "status": "OK",
+       "freq_ghz": 2.695,
+       "spacing": 2.0,
+       "range_worst_km": 77,
+       "range_asked_km": 240.0,
+       "short_pct": 100.0,
+       "e_max": 0.1909026377785199,
+       "t_max": 0.027740255227872712,
+       "e_sum": 0.2267236945302197,
+       "t_sum": 0.032945449186361185,
+       "positions": 352.3,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 34.222227789002716
+      },
+      "rules": {
+       "status": "OK",
+       "freq_ghz": 2.695,
+       "spacing": 2.0,
+       "range_worst_km": 164,
+       "range_asked_km": 300.0,
+       "short_pct": 100.0,
+       "e_max": 0.43510623214461475,
+       "t_max": 0.0632888888888889,
+       "e_sum": 0.5167497610975931,
+       "t_sum": 0.07516444444444445,
+       "positions": 352.3,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 36.71748653526117
+      }
+     },
+     "T_DECOY": {
+      "exact": {
+       "status": "OK",
+       "freq_ghz": 2.695,
+       "spacing": 2.0,
+       "range_worst_km": 383,
+       "range_asked_km": 800.0,
+       "short_pct": 100.0,
+       "e_max": 0.3461088070840489,
+       "t_max": 0.05036882297555314,
+       "e_sum": 0.589413018004519,
+       "t_sum": 0.08577660942371426,
+       "positions": 229.3,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 34.222227789002716
+      },
+      "rules": {
+       "status": "OK",
+       "freq_ghz": 2.695,
+       "spacing": 1.4,
+       "range_worst_km": 953,
+       "range_asked_km": 1000.0,
+       "short_pct": 1.3,
+       "e_max": 0.6651082756967822,
+       "t_max": 0.09679537527695829,
+       "e_sum": 1.1565172495102038,
+       "t_sum": 0.1683112263867801,
+       "positions": 460.3,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 36.71748653526117
+      }
+     }
+    },
+    "mission": {
+     "exact": {
+      "verdict_state": "NOK",
+      "counts": {
+       "ALERT": 7,
+       "DEGRADED": 0,
+       "NOK": 9,
+       "OK": 108
+      },
+      "nok": [
+       "T_KKV.range",
+       "T_KKV_RETRO.range",
+       "T_DEBRIS.range",
+       "T_DECOY.range",
+       "search T_KKV.ship power served",
+       "search T_KKV_RETRO.ship power served",
+       "search T_SHIP.ship power served",
+       "search T_DEBRIS.ship power served",
+       "search T_DECOY.ship power served"
+      ],
+      "not_ok": {
+       "T_KKV.range": "NOK",
+       "T_KKV_RETRO.range": "NOK",
+       "T_DEBRIS.range": "NOK",
+       "T_DECOY.range": "NOK",
+       "F1.energy": "ALERT",
+       "F3.energy": "ALERT",
+       "search T_KKV.ship power served": "NOK",
+       "search T_KKV_RETRO.ship power served": "NOK",
+       "search T_SHIP.ship power served": "NOK",
+       "search T_DEBRIS.ship power served": "NOK",
+       "search T_DECOY.ship power served": "NOK",
+       "search T_KKV.shed at the peak": "ALERT",
+       "search T_KKV_RETRO.shed at the peak": "ALERT",
+       "search T_SHIP.shed at the peak": "ALERT",
+       "search T_DEBRIS.shed at the peak": "ALERT",
+       "search T_DECOY.shed at the peak": "ALERT"
+      },
+      "limiting": {
+       "load": 0.8334774446006766,
+       "object": "F3",
+       "resource": "energy",
+       "state": "ALERT"
+      },
+      "allocation": "SHORT",
+      "partial": [
+       "search T_KKV",
+       "search T_KKV_RETRO",
+       "search T_SHIP",
+       "search T_DEBRIS",
+       "search T_DECOY"
+      ],
+      "peak": "ABSORBED",
+      "faces": {
+       "0": {
+        "e": 0.8059,
+        "t": 0.1172
+       },
+       "1": {
+        "e": 0.3433,
+        "t": 0.0499
+       },
+       "2": {
+        "e": 0.8395,
+        "t": 0.1222
+       },
+       "3": {
+        "e": 0.478,
+        "t": 0.0696
+       }
+      },
+      "rr_real_s": {
+       "T_DEBRIS": 30.0,
+       "T_DECOY": 30.0,
+       "T_KKV": 20.0,
+       "T_KKV_RETRO": 30.0,
+       "T_SHIP": 120.0
+      },
+      "relief": [],
+      "global_passes": null,
+      "replans": 4
+     },
+     "rules": {
+      "verdict_state": "NOK",
+      "counts": {
+       "OK": 101,
+       "ALERT": 7,
+       "DEGRADED": 5,
+       "NOK": 11
+      },
+      "nok": [
+       "T_KKV.range",
+       "T_KKV.revisit",
+       "T_KKV_RETRO.range",
+       "T_KKV_RETRO.revisit",
+       "T_SHIP.revisit",
+       "T_DEBRIS.range",
+       "T_DEBRIS.revisit",
+       "T_DECOY.range",
+       "T_DECOY.revisit",
+       "F1.energy",
+       "F3.energy"
+      ],
+      "not_ok": {
+       "T_KKV.range": "NOK",
+       "T_KKV.revisit": "NOK",
+       "T_KKV_RETRO.range": "NOK",
+       "T_KKV_RETRO.revisit": "NOK",
+       "T_SHIP.revisit": "NOK",
+       "T_DEBRIS.range": "NOK",
+       "T_DEBRIS.revisit": "NOK",
+       "T_DECOY.range": "NOK",
+       "T_DECOY.revisit": "NOK",
+       "F1.energy": "NOK",
+       "F3.energy": "NOK",
+       "F4.energy": "ALERT",
+       "ship.energy": "ALERT",
+       "search T_KKV.ship power served": "DEGRADED",
+       "search T_KKV_RETRO.ship power served": "DEGRADED",
+       "search T_SHIP.ship power served": "DEGRADED",
+       "search T_DEBRIS.ship power served": "DEGRADED",
+       "search T_DECOY.ship power served": "DEGRADED",
+       "search T_KKV.shed at the peak": "ALERT",
+       "search T_KKV_RETRO.shed at the peak": "ALERT",
+       "search T_SHIP.shed at the peak": "ALERT",
+       "search T_DEBRIS.shed at the peak": "ALERT",
+       "search T_DECOY.shed at the peak": "ALERT"
+      },
+      "limiting": {
+       "object": "F3",
+       "resource": "energy",
+       "load": 1.1977598336219397,
+       "state": "NOK"
+      },
+      "allocation": "SHORT",
+      "partial": [
+       "search T_KKV",
+       "search T_KKV_RETRO",
+       "search T_SHIP",
+       "search T_DEBRIS",
+       "search T_DECOY"
+      ],
+      "peak": "ABSORBED",
+      "faces": {
+       "0": {
+        "e": 1.1892,
+        "t": 0.173
+       },
+       "1": {
+        "e": 0.6552,
+        "t": 0.0953
+       },
+       "2": {
+        "e": 1.2239,
+        "t": 0.1781
+       },
+       "3": {
+        "e": 0.8646,
+        "t": 0.1258
+       }
+      },
+      "rr_real_s": {
+       "T_KKV": 20.0,
+       "T_KKV_RETRO": 30.0,
+       "T_SHIP": 120.0,
+       "T_DEBRIS": 30.0,
+       "T_DECOY": 30.0
+      },
+      "relief": [],
+      "global_passes": 1,
+      "replans": 0
+     }
+    },
+    "ok_to_not_ok": [
+     "F4.energy",
+     "T_DEBRIS.revisit",
+     "T_DECOY.revisit",
+     "T_KKV.revisit",
+     "T_KKV_RETRO.revisit",
+     "T_SHIP.revisit",
+     "ship.energy"
+    ],
+    "not_ok_to_ok": []
+   }
+  },
+  {
+   "case": "mission_veille500",
+   "rules_s": 6.8005525999979,
+   "compare": {
+    "volumes": {
+     "CONE_D1": {
+      "exact": {
+       "status": "OK",
+       "freq_ghz": 2.695,
+       "spacing": 1.4,
+       "range_worst_km": 8464,
+       "range_asked_km": 8000,
+       "short_pct": 0.0,
+       "e_max": 0.0003920906794327024,
+       "t_max": 5.704848751789396e-05,
+       "e_sum": 0.0003920906794327024,
+       "t_sum": 5.704848751789396e-05,
+       "positions": 24.3,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 120.0
+      },
+      "rules": {
+       "status": "OK",
+       "freq_ghz": 2.695,
+       "spacing": 1.4,
+       "range_worst_km": 11159,
+       "range_asked_km": 8000,
+       "short_pct": 0.0,
+       "e_max": 0.0004481723482835385,
+       "t_max": 6.521407006448403e-05,
+       "e_sum": 0.0004481723482835385,
+       "t_sum": 6.521407006448403e-05,
+       "positions": 24.3,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 120.0
+      }
+     },
+     "CONE_D2": {
+      "exact": {
+       "status": "OK",
+       "freq_ghz": 2.695,
+       "spacing": 1.4,
+       "range_worst_km": 8464,
+       "range_asked_km": 8000,
+       "short_pct": 0.0,
+       "e_max": 0.00039209068035436296,
+       "t_max": 5.704848765208924e-05,
+       "e_sum": 0.00039209068035436296,
+       "t_sum": 5.704848765208924e-05,
+       "positions": 24.3,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 120.0
+      },
+      "rules": {
+       "status": "OK",
+       "freq_ghz": 2.695,
+       "spacing": 1.4,
+       "range_worst_km": 11159,
+       "range_asked_km": 8000,
+       "short_pct": 0.0,
+       "e_max": 0.0004481723493371201,
+       "t_max": 6.521407021788721e-05,
+       "e_sum": 0.0004481723493371201,
+       "t_sum": 6.521407021788721e-05,
+       "positions": 24.3,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 120.0
+      }
+     },
+     "CONE_D3": {
+      "exact": {
+       "status": "OK",
+       "freq_ghz": 2.695,
+       "spacing": 1.4,
+       "range_worst_km": 8464,
+       "range_asked_km": 8000,
+       "short_pct": 0.0,
+       "e_max": 0.0003920906928079562,
+       "t_max": 5.704848946535275e-05,
+       "e_sum": 0.0003920906928079562,
+       "t_sum": 5.704848946535275e-05,
+       "positions": 24.3,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 120.0
+      },
+      "rules": {
+       "status": "OK",
+       "freq_ghz": 2.695,
+       "spacing": 1.4,
+       "range_worst_km": 11159,
+       "range_asked_km": 8000,
+       "short_pct": 0.0,
+       "e_max": 0.00044817236357324675,
+       "t_max": 6.521407229069051e-05,
+       "e_sum": 0.00044817236357324675,
+       "t_sum": 6.521407229069051e-05,
+       "positions": 24.3,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 120.0
+      }
+     },
+     "CONE_D4": {
+      "exact": {
+       "status": "OK",
+       "freq_ghz": 2.695,
+       "spacing": 1.4,
+       "range_worst_km": 8464,
+       "range_asked_km": 8000,
+       "short_pct": 0.0,
+       "e_max": 0.00039209066377344587,
+       "t_max": 5.7048485237880645e-05,
+       "e_sum": 0.00039209066377344587,
+       "t_sum": 5.7048485237880645e-05,
+       "positions": 24.3,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 120.0
+      },
+      "rules": {
+       "status": "OK",
+       "freq_ghz": 2.695,
+       "spacing": 1.4,
+       "range_worst_km": 11159,
+       "range_asked_km": 8000,
+       "short_pct": 0.0,
+       "e_max": 0.0004481723303829088,
+       "t_max": 6.521406745812312e-05,
+       "e_sum": 0.0004481723303829088,
+       "t_sum": 6.521406745812312e-05,
+       "positions": 24.3,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 120.0
+      }
+     },
+     "VEILLE_KV": {
+      "exact": {
+       "status": "OK",
+       "freq_ghz": 2.77,
+       "spacing": 1.3,
+       "range_worst_km": 446,
+       "range_asked_km": 500,
+       "short_pct": 1.3,
+       "e_max": 0.4158713019904697,
+       "t_max": 0.06044548721003332,
+       "e_sum": 1.6634852079618787,
+       "t_sum": 0.2417819488401333,
+       "positions": 7530.7,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 20.0
+      },
+      "rules": {
+       "status": "OK",
+       "freq_ghz": 2.695,
+       "spacing": 2.0,
+       "range_worst_km": 340,
+       "range_asked_km": 500,
+       "short_pct": 7.1,
+       "e_max": 0.5910813245828872,
+       "t_max": 0.08594355255666905,
+       "e_sum": 2.364325298331549,
+       "t_sum": 0.3437742102266762,
+       "positions": 3038.7,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 20.0
+      }
+     }
+    },
+    "mission": {
+     "exact": {
+      "verdict_state": "NOK",
+      "counts": {
+       "ALERT": 0,
+       "DEGRADED": 0,
+       "NOK": 1,
+       "OK": 110
+      },
+      "nok": [
+       "VEILLE_KV.range"
+      ],
+      "not_ok": {
+       "VEILLE_KV.range": "NOK"
+      },
+      "limiting": {
+       "load": 0.43012636211794075,
+       "object": "F1",
+       "resource": "energy",
+       "state": "OK"
+      },
+      "allocation": "OK",
+      "partial": [],
+      "peak": "ABSORBED",
+      "faces": {
+       "0": {
+        "e": 0.4163,
+        "t": 0.0605
+       },
+       "1": {
+        "e": 0.4163,
+        "t": 0.0605
+       },
+       "2": {
+        "e": 0.4163,
+        "t": 0.0605
+       },
+       "3": {
+        "e": 0.4163,
+        "t": 0.0605
+       }
+      },
+      "rr_real_s": {
+       "CONE_D1": 61.93826541959722,
+       "CONE_D2": 61.9381977429036,
+       "CONE_D3": 61.938236163416086,
+       "CONE_D4": 61.93823245401187,
+       "VEILLE_KV": 10.323044236599538
+      },
+      "relief": [],
+      "global_passes": 3,
+      "replans": 0
+     },
+     "rules": {
+      "verdict_state": "NOK",
+      "counts": {
+       "OK": 110,
+       "ALERT": 0,
+       "DEGRADED": 0,
+       "NOK": 1
+      },
+      "nok": [
+       "VEILLE_KV.range"
+      ],
+      "not_ok": {
+       "VEILLE_KV.range": "NOK"
+      },
+      "limiting": {
+       "object": "F1",
+       "resource": "energy",
+       "load": 0.5961951670633685,
+       "state": "OK"
+      },
+      "allocation": "OK",
+      "partial": [],
+      "peak": "ABSORBED",
+      "faces": {
+       "0": {
+        "e": 0.5915,
+        "t": 0.086
+       },
+       "1": {
+        "e": 0.5915,
+        "t": 0.086
+       },
+       "2": {
+        "e": 0.5915,
+        "t": 0.086
+       },
+       "3": {
+        "e": 0.5915,
+        "t": 0.086
+       }
+      },
+      "rr_real_s": {
+       "CONE_D1": 87.99544168936688,
+       "CONE_D2": 87.99544168936688,
+       "CONE_D3": 87.99544168936688,
+       "CONE_D4": 87.99544168936688,
+       "VEILLE_KV": 14.665906948227816
+      },
+      "relief": [],
+      "global_passes": 1,
+      "replans": 0
+     }
+    },
+    "ok_to_not_ok": [],
+    "not_ok_to_ok": []
+   }
+  },
+  {
+   "case": "KKV test",
+   "rules_s": 106.91524200000276,
+   "compare": {
+    "volumes": {
+     "S01": {
+      "exact": {
+       "status": "OK",
+       "freq_ghz": 2.695,
+       "spacing": 2.0,
+       "range_worst_km": 530,
+       "range_asked_km": 500.0,
+       "short_pct": 0.0,
+       "e_max": 0.03548771055797538,
+       "t_max": 0.0050881019296938265,
+       "e_sum": 0.14195084223190152,
+       "t_sum": 0.020352407718775306,
+       "positions": 3081.3,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 2.0
+      },
+      "rules": {
+       "status": "OK",
+       "freq_ghz": 2.695,
+       "spacing": 2.0,
+       "range_worst_km": 530,
+       "range_asked_km": 500.0,
+       "short_pct": 0.0,
+       "e_max": 0.03540851274262677,
+       "t_max": 0.005076570598476512,
+       "e_sum": 0.14163405097050707,
+       "t_sum": 0.02030628239390605,
+       "positions": 3081.3,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 2.0
+      }
+     },
+     "S02": {
+      "exact": {
+       "status": "RELIEVED",
+       "freq_ghz": 2.695,
+       "spacing": 2.0,
+       "range_worst_km": 3493,
+       "range_asked_km": 3000.0,
+       "short_pct": 0.0,
+       "e_max": 0.0,
+       "t_max": 0.0,
+       "e_sum": 0,
+       "t_sum": 0,
+       "positions": 0.0,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 2.0
+      },
+      "rules": {
+       "status": "RELIEVED",
+       "freq_ghz": 2.695,
+       "spacing": 1.4,
+       "range_worst_km": 5813,
+       "range_asked_km": 3000.0,
+       "short_pct": 0.0,
+       "e_max": 0.0,
+       "t_max": 0.0,
+       "e_sum": 0,
+       "t_sum": 0,
+       "positions": 0.0,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 2.0
+      }
+     }
+    },
+    "mission": {
+     "exact": {
+      "verdict_state": "OK",
+      "counts": {
+       "OK": 96,
+       "ALERT": 0,
+       "DEGRADED": 0,
+       "NOK": 0
+      },
+      "nok": [],
+      "not_ok": {},
+      "limiting": {
+       "object": "F1",
+       "resource": "processing power",
+       "load": 0.2001557551485621,
+       "state": "OK"
+      },
+      "allocation": "OK",
+      "partial": [],
+      "peak": "ABSORBED",
+      "faces": {
+       "0": {
+        "e": 0.0355,
+        "t": 0.0051
+       },
+       "1": {
+        "e": 0.0355,
+        "t": 0.0051
+       },
+       "2": {
+        "e": 0.0355,
+        "t": 0.0051
+       },
+       "3": {
+        "e": 0.0355,
+        "t": 0.0051
+       }
+      },
+      "rr_real_s": {
+       "S01": 1.0
+      },
+      "relief": [
+       "S02"
+      ],
+      "global_passes": 3,
+      "replans": 0
+     },
+     "rules": {
+      "verdict_state": "OK",
+      "counts": {
+       "OK": 96,
+       "ALERT": 0,
+       "DEGRADED": 0,
+       "NOK": 0
+      },
+      "nok": [],
+      "not_ok": {},
+      "limiting": {
+       "object": "F1",
+       "resource": "processing power",
+       "load": 0.2001557551485621,
+       "state": "OK"
+      },
+      "allocation": "OK",
+      "partial": [],
+      "peak": "ABSORBED",
+      "faces": {
+       "0": {
+        "e": 0.0354,
+        "t": 0.0051
+       },
+       "1": {
+        "e": 0.0354,
+        "t": 0.0051
+       },
+       "2": {
+        "e": 0.0354,
+        "t": 0.0051
+       },
+       "3": {
+        "e": 0.0354,
+        "t": 0.0051
+       }
+      },
+      "rr_real_s": {
+       "S01": 1.0
+      },
+      "relief": [
+       "S02"
+      ],
+      "global_passes": 1,
+      "replans": 0
+     }
+    },
+    "ok_to_not_ok": [],
+    "not_ok_to_ok": []
+   }
+  },
+  {
+   "case": "MOONTEST_VELOCITY",
+   "rules_s": 71.95236490000389,
+   "compare": {
+    "volumes": {
+     "SP": {
+      "exact": {
+       "status": "OK",
+       "freq_ghz": 2.845,
+       "spacing": 1.3,
+       "range_worst_km": 828,
+       "range_asked_km": 800.0,
+       "short_pct": 0.0,
+       "e_max": 0.045919590211673404,
+       "t_max": 0.006663413972245845,
+       "e_sum": 0.18367836084669362,
+       "t_sum": 0.02665365588898338,
+       "positions": 8050.7,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 30.0
+      },
+      "rules": {
+       "status": "OK",
+       "freq_ghz": 2.695,
+       "spacing": 2.0,
+       "range_worst_km": 702,
+       "range_asked_km": 800.0,
+       "short_pct": 1.6,
+       "e_max": 0.0644807665761679,
+       "t_max": 0.009357873777099877,
+       "e_sum": 0.2579230663046716,
+       "t_sum": 0.03743149510839951,
+       "positions": 2986.7,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 30.0
+      }
+     },
+     "S01": {
+      "exact": {
+       "status": "OK",
+       "freq_ghz": 2.845,
+       "spacing": 1.8,
+       "range_worst_km": 15105,
+       "range_asked_km": 15000.0,
+       "short_pct": 0.0,
+       "e_max": 0.04989286786093292,
+       "t_max": 0.00726354301829528,
+       "e_sum": 0.1995714714437317,
+       "t_sum": 0.02905417207318112,
+       "positions": 312.0,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 30.0
+      },
+      "rules": {
+       "status": "OK",
+       "freq_ghz": 2.695,
+       "spacing": 1.4,
+       "range_worst_km": 15577,
+       "range_asked_km": 15000.0,
+       "short_pct": 0.0,
+       "e_max": 0.057894577883551186,
+       "t_max": 0.00842836283938264,
+       "e_sum": 0.23157831153420474,
+       "t_sum": 0.03371345135753056,
+       "positions": 458.7,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 30.0
+      }
+     },
+     "S02": {
+      "exact": {
+       "status": "OK",
+       "freq_ghz": 2.695,
+       "spacing": 2.0,
+       "range_worst_km": 9038,
+       "range_asked_km": 8000.0,
+       "short_pct": 0.0,
+       "e_max": 0.0032872836843314797,
+       "t_max": 0.00047806720476576705,
+       "e_sum": 0.013149134737325919,
+       "t_sum": 0.0019122688190630682,
+       "positions": 340.0,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 30.0
+      },
+      "rules": {
+       "status": "OK",
+       "freq_ghz": 2.695,
+       "spacing": 1.4,
+       "range_worst_km": 11312,
+       "range_asked_km": 8000.0,
+       "short_pct": 0.0,
+       "e_max": 0.004681538083253694,
+       "t_max": 0.0006805462549158872,
+       "e_sum": 0.018726152333014775,
+       "t_sum": 0.002722185019663549,
+       "positions": 656.0,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 30.0
+      }
+     },
+     "S03": {
+      "exact": {
+       "status": "OK",
+       "freq_ghz": 2.845,
+       "spacing": 1.4,
+       "range_worst_km": 4887,
+       "range_asked_km": 4000.0,
+       "short_pct": 0.0,
+       "e_max": 3.507660226653767e-06,
+       "t_max": 5.063480925939922e-07,
+       "e_sum": 7.015320453307534e-06,
+       "t_sum": 1.0126961851879847e-06,
+       "positions": 1.3,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 30.0
+      },
+      "rules": {
+       "status": "OK",
+       "freq_ghz": 2.695,
+       "spacing": 1.4,
+       "range_worst_km": 5132,
+       "range_asked_km": 4000.0,
+       "short_pct": 0.0,
+       "e_max": 0.000809507785004408,
+       "t_max": 0.0001151167662531162,
+       "e_sum": 0.003238031140017632,
+       "t_sum": 0.0004604670650124648,
+       "positions": 1649.3,
+       "modes": [
+        "singlex1"
+       ],
+       "rr_est_s": 30.0
+      }
+     }
+    },
+    "mission": {
+     "exact": {
+      "verdict_state": "OK",
+      "counts": {
+       "OK": 116,
+       "ALERT": 0,
+       "DEGRADED": 0,
+       "NOK": 0
+      },
+      "nok": [],
+      "not_ok": {},
+      "limiting": {
+       "object": "F1",
+       "resource": "processing power",
+       "load": 0.20010295437972744,
+       "state": "OK"
+      },
+      "allocation": "OK",
+      "partial": [],
+      "peak": "ABSORBED",
+      "faces": {
+       "0": {
+        "e": 0.0991,
+        "t": 0.0144
+       },
+       "1": {
+        "e": 0.0991,
+        "t": 0.0144
+       },
+       "2": {
+        "e": 0.0991,
+        "t": 0.0144
+       },
+       "3": {
+        "e": 0.0991,
+        "t": 0.0144
+       }
+      },
+      "rr_real_s": {
+       "SP": 3.696592756124359,
+       "S01": 3.696592756124359,
+       "S02": 3.696592756124359,
+       "S03": 3.696592756124359
+      },
+      "relief": [
+       "S02",
+       "S03"
+      ],
+      "global_passes": 3,
+      "replans": 0
+     },
+     "rules": {
+      "verdict_state": "NOK",
+      "counts": {
+       "OK": 115,
+       "ALERT": 0,
+       "DEGRADED": 0,
+       "NOK": 1
+      },
+      "nok": [
+       "SP.range"
+      ],
+      "not_ok": {
+       "SP.range": "NOK"
+      },
+      "limiting": {
+       "object": "F1",
+       "resource": "processing power",
+       "load": 0.20012188057577368,
+       "state": "OK"
+      },
+      "allocation": "OK",
+      "partial": [],
+      "peak": "ABSORBED",
+      "faces": {
+       "0": {
+        "e": 0.1279,
+        "t": 0.0186
+       },
+       "1": {
+        "e": 0.1279,
+        "t": 0.0186
+       },
+       "2": {
+        "e": 0.1279,
+        "t": 0.0186
+       },
+       "3": {
+        "e": 0.1279,
+        "t": 0.0186
+       }
+      },
+      "rr_real_s": {
+       "SP": 4.870376179534193,
+       "S01": 4.870376179534193,
+       "S02": 4.870376179534193,
+       "S03": 4.870376179534193
+      },
+      "relief": [
+       "S02",
+       "S03",
+       "SP"
+      ],
+      "global_passes": 1,
+      "replans": 0
+     }
+    },
+    "ok_to_not_ok": [
+     "SP.range"
+    ],
+    "not_ok_to_ok": []
+   }
+  }
+ ]
+}

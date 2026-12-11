@@ -222,7 +222,7 @@ class Gantt(QWidget):
 class TimelineWindow(QDialog):
     def __init__(self, mission: dict, result: dict, focus_face: Optional[int] = None, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Timeline (exact result, synthetic scheduler timeline)")
+        self.setWindowTitle("Timeline (plan shown, synthetic scheduler timeline)")
         self.resize(1500, 760)
         self.focus_face = focus_face
         v = QVBoxLayout(self)

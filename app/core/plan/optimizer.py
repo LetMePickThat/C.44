@@ -1111,9 +1111,9 @@ def candidate_waveforms(sec: dict, sky: Optional[dict] = None) -> List:
         wins = ()
         n_cand = rules.LIGHT_N
         fit = [t for t in TAU_CAND if rm.blind_range_km(rm.BAND_S, t) <= r_min + 1e-9]
-        if fit:
-            short = [t for t in fit if t <= rules.LIGHT_SHORT_RATIO * fit[-1] * (1.0 + 1e-9)]
-            tau_cand = tuple(sorted({fit[-1]} | ({short[-1]} if short else set())))
+        if fit:                              # per ratio, the longest pulse at or under ratio x the longest allowed
+            tau_cand = tuple(sorted({max((t for t in fit if t <= r * fit[-1] * (1.0 + 1e-9)), default=fit[0])
+                                     for r in rules.LIGHT_PULSE_RATIOS}))
     out = []
     for integ in ("COHERENT", "NONCOHERENT"):
         for mode, b, cut in variants:

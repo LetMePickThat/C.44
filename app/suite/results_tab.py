@@ -37,7 +37,7 @@ VERDICT_COLS = ["constraint", "state", "source", "priority", "load %", "load % (
 ROLE_SECTOR, ROLE_ADVICE = Qt.UserRole, Qt.UserRole + 1
 
 
-_KIND_NAMES = {"rules": "Rule-based plan", "light": "LIGHT plan", "exact": "Exact calculation"}
+_KIND_NAMES = {"rules": "RULES STANDARD plan", "light": "RULES LIGHT plan", "exact": "REFERENCE plan"}
 
 class MonteCarloWorker(QThread):
     """core.plan.montecarlo.run() of the mission on a background thread (step 5.4 M4, H3); cancel() stops it at its next
@@ -200,11 +200,11 @@ class ResultsTab(QWidget):
                                        "estimate)")   # U3 (user, 11 November 2026)
         v.addWidget(self.badge)
         self.cb_kept = QComboBox()                 # 5.7 F1: every exact calculation kept with the mission
-        self.cb_kept.setToolTip("The exact calculations kept with the mission (instant, time of the calculation, "
+        self.cb_kept.setToolTip("The calculations kept with the mission (instant, time of the calculation, "
                                 "current or stale: the mission edited since)")
         self.cb_kept.activated.connect(lambda i: self.kept_picked.emit(int(i)) if i != self._kept_current else None)
         self._kept_current = -1
-        self._kept_row = uc.labelled("Exact calculation", self.cb_kept)
+        self._kept_row = uc.labelled("Kept calculation", self.cb_kept)
         self._kept_row.setVisible(False)
         v.addWidget(self._kept_row)
         v.addWidget(self.view.view_panel())         # the view's options, at the top of the side column (pass V2)

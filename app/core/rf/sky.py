@@ -370,6 +370,47 @@ if _nb is not None:
         return out
 
 
+# LIGHT lever a (Rule_planner_specification.md 8.14, user 11 December 2026): during an in-play LIGHT re-plan, a body's
+# rise at the same beam directions is taken again from an earlier re-plan of this process when the body moved less
+# than "deg" in the ship frame, its angular radius (its distance) changed less than "dist" (relative) and that re-plan
+# is at most "max_s" older (an approximation: the play stays exact). Off (t None) everywhere else.
+_BODY_REUSE: dict = {"t": None, "deg": 0.0, "dist": 0.0, "max_s": 0.0}
+_BODY_RISES: Dict[tuple, Tuple[float, "Body", np.ndarray]] = {}
+
+
+def body_reuse(t_s: Optional[float], deg: float = 0.0, dist: float = 0.0, max_s: float = 0.0) -> None:
+    """Lever a: the re-plan instant and thresholds of the body reuse (t_s None: off)."""
+    _BODY_REUSE.update(t=None if t_s is None else float(t_s), deg=float(deg), dist=float(dist), max_s=float(max_s))
+
+
+def _body_close(a: "Body", b: "Body") -> bool:
+    if (a.id, a.type, a.tb_k) != (b.id, b.type, b.tb_k):
+        return False
+    cos_ab = max(-1.0, min(1.0, sum(x * y for x, y in zip(a.c, b.c))))
+    if math.degrees(math.acos(cos_ab)) >= _BODY_REUSE["deg"]:
+        return False
+    return a.radius_rad <= 0.0 or abs(b.radius_rad / a.radius_rad - 1.0) < _BODY_REUSE["dist"]
+
+
+def _body_rise_reused(b: "Body", band_name: str, f_ghz: float, rx_sll_db: float, frame, dirs: np.ndarray) -> np.ndarray:
+    t = _BODY_REUSE["t"]
+    if t is None:
+        return body_rise_k(b, band_name, f_ghz, rx_sll_db, frame, dirs)
+    import hashlib
+    d = np.ascontiguousarray(dirs, dtype=float)
+    key = (b.id, band_name, float(f_ghz), float(rx_sll_db),
+           tuple(float(x) for x in np.asarray(frame, dtype=float).ravel()), d.shape,
+           hashlib.blake2b(d.tobytes(), digest_size=16).hexdigest())
+    got = _BODY_RISES.get(key)
+    if got is not None and 0.0 <= t - got[0] <= _BODY_REUSE["max_s"] and _body_close(got[1], b):
+        return got[2].copy()
+    out = body_rise_k(b, band_name, f_ghz, rx_sll_db, frame, dirs)
+    if len(_BODY_RISES) >= 2048:
+        _BODY_RISES.clear()
+    _BODY_RISES[key] = (t, b, out.copy())
+    return out
+
+
 def rise_k(sky: Sky, band_name: str, f_ghz: float, rx_sll_db: float, frames: Sequence, dirs: np.ndarray,
            owners: np.ndarray) -> Tuple[np.ndarray, Dict[str, np.ndarray]]:
     """Antenna-temperature rise at each beam direction (dirs, ship frame) of its owner face (index into frames):
@@ -379,7 +420,7 @@ def rise_k(sky: Sky, band_name: str, f_ghz: float, rx_sll_db: float, frames: Seq
         r = np.zeros(len(dirs))
         for k in np.unique(owners):
             sel = owners == k
-            r[sel] = body_rise_k(b, band_name, f_ghz, rx_sll_db, frames[int(k)], dirs[sel])
+            r[sel] = _body_rise_reused(b, band_name, f_ghz, rx_sll_db, frames[int(k)], dirs[sel])
         parts[b.id] = r
     return sum(parts.values()), parts
 

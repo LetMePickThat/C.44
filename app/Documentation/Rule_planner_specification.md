@@ -376,3 +376,117 @@ plans themselves 0.3 s**. Target < 1 s (decision 1) not met: x6.
   a cold and a warm plan with the diagnostics compared as JSON: identical.
 - Caveat: the same mission three times is the best case of the caches; in the play the mission of each instant
   changes (navigation, sky): the real figure is the one of the re-planning on KKV test (L4).
+
+### 8.10 L4 ablation of LIGHT against the exact (11 December 2026)
+
+`python tools/rule_planner/ablation.py light --light` (option added), the 8 reference missions of V6.55.1 with a mission
+file, KKV test and MOONTEST_VELOCITY against their kept exact; `tools/rule_planner/results/ablation_light.md / .json`,
+558 s for the 10 cases (cold plans, pool on: 7-121 s each, not the play's warm figure).
+
+- Energy (sum over faces) per volume, LIGHT / exact, 41 volumes: **median x1.18, 90 % x1.84**; 11 within +/-10 %,
+  none better, 30 above +10 % (RULES "final", section 7.5: median x1.00, 46 of 51 within +/-3 %). Worst: MOONTEST S03
+  x462 (relieved in the exact of V6.55.1: the same artefact as RULES' x8.34), KV x2.35, B3_EDGE x2.33, T_DEBRIS x2.28,
+  T_DECOY x1.96, E_KKV_SPJ x1.84.
+- **Verdicts OK -> not OK in 4 missions**: mission_environment (E_KKV_SPJ range 462 km for 500), synthetic_mix (KV
+  412 km for 500), MOONTEST_VELOCITY (SP 702 km for 800), target_library (F4 and ship energy, five revisits). Unchanged
+  elsewhere (KKV test OK -> OK).
+- Two patterns: (a) the short, fast, energy-limited volumes (KKV class) get the class spacing 2.0 where the exact takes
+  1.3: range short; (b) many volumes reach far beyond their request (S01 8219 km for 5000, A1_TRIM 4725 for 2000) at
+  x1.1-x1.4 the energy: the two pulses of the catalogue are too coarse (the shortest is 1/10 of the longest), the plan
+  pays a pulse longer than the need.
+- **Decision 2 (+/-10 %) not met.** To decide with the user (section 8.11).
+
+### 8.11 LIGHT v2 (user "go", 11 December 2026)
+
+- Pulses: `[tool.light] pulse_ratios` = 1, 1/3, 1/10, 1/30 of the longest the volume allows (each the longest of the
+  search space under the ratio); replaces `pulse_short_ratio`.
+- Spacings: `[tool.light] spacings_hpbw` = 1.4 (at the frequency choice), then 2.0 and 1.3 at the frequency kept;
+  replaces the spacing per range class.
+- Catalogue: 256 candidates per volume on mission_example (v1 128); pulses S01 / S03 50, 100, 600, 1999.8 us, S02 5, 20,
+  50, 200 us.
+
+LIGHT v2 ablation (`ablation.py light_v2 --light`, same 10 cases; plan times not valid: a KKV test LIGHT plan ran at the
+same time): energy per volume LIGHT / exact, 41 volumes: **median x1.00, 90 % x1.29, 30 within +/-10 %** (v1 11), 2
+better, 9 above. **No verdict OK -> not OK any more** but in mission_target_library (NOK in the exact already: T_DEBRIS,
+T_DECOY, T_KKV_RETRO, T_SHIP revisits and the ship energy worse; F1 energy, T_KKV / T_KKV_RETRO ranges, T_KKV no longer
+shed better). The largest ratios are volumes the exact leaves short of their range where LIGHT reaches it (T_DEBRIS
+164 km against 77, asked 300; T_KKV_RETRO 857 against 370, asked 800: x1.73), T_SHIP x1.55, and MOONTEST S03 x8.25
+(relieved in the exact of V6.55.1, the artefact of section 7.5). KV x2.35 -> x1.29 (517 km for 500), E_KKV_SPJ and
+MOONTEST SP back to OK.
+
+### 8.12 Version lock of the play removed (user, 11 December 2026)
+
+`loop/plan.rebuild` no longer refuses a rebuilt plan that differs from the kept calculation (the user: "supprime ce
+verrou débile de version"): the play runs the rebuilt plan (the current model's) and the plan carries the differences
+under "differs"; `sim.radar_run` says it and writes `plan_differs` (their count) in the run's meta;
+`tests/test_loop.py` adapted. KKV test: a LIGHT plan at t_nav added to the kept calculations (the two exact ones
+kept), 174.6 s cold while the ablation ran, verdict OK.
+
+### 8.13 KKV test played headless with the LIGHT re-planning (11 December 2026)
+
+`python -m sim.radar_run "scenarios/KKV test.json"` (the LIGHT plan kept at t_nav = 330 s, period 60 s, attitude 2 deg):
+550 s of scenario played in 1 399 s, 846 210 looks, 6 634 detections, 16 re-plannings, every one 2 / 2 volumes planned,
+**64-135 s each** (median ~85 s; RULES in RP-P6t: ~200 s). Six attitude re-plannings at t = 251-256 s, one per
+second: the ship turns faster than 2 deg/s and each plan is computed at its own instant (headless: synchronous).
+
+Profile of a LIGHT plan of KKV test's mission at t_nav (sequential): cold 132 s; the same mission again 37 s (under the
+profiler), of which **the Ku track-update budget 34 s** (`tracking._track_update` x404, `cheapest` 17 s, the clutter
+gain of the Ku looks `_clutter_gain` 15 s, `_accuracy_kappa` 10 s, 420 000 `coherent_blocks`, scipy `sf` 6.5 s); the
+search plans 0.9 s. On KKV test the search planning is no longer the cost: the tracking budget (AT of the track
+brackets, Ku looks against the surfaces' clutter) is, outside the levers 1-7.
+
+### 8.14 Track budget: lever c done, a to frame (user "a, c, et b si nécessaire", 11 December 2026)
+
+- Lever c (every planner, bit-identical): `tracking._clutter_gain` kept per (look space, target, surfaces), each
+  surface's beta / rho factors per (look space, target, velocities, closing speed, spread); `_accuracy_kappa` (track
+  look + kappa, deterministic) kept on the look space per (candidate, mode, SNR gain, velocity span, track target, Ku
+  frequency, RX option, pointing law). KKV test LIGHT plan at t_nav computed with and without them: identical JSON,
+  diagnostics included.
+- KKV test, the same mission twice in one process: 114 s cold, **10.2 s** warm (20.2 s before c, 37 s profiled
+  before). Plans at successive instants in one process (t = 330, 390, 450, 251, 252, 510 s): **108 s then ~65 s each**,
+  even one second apart: the caches do not carry over the instants (the navigation and the sky change their inputs).
+- Profile of the plan at 252 s after the one at 251 s (56 s under the profiler): **the sky noise rise 41 s**
+  (`optimizer.sector_sky` -> `sky.rise_k` / `body_rise_k`, `_disk_sum` 18.7 s and `_near_sum` 13.6 s already
+  compiled, `_subsampled_rise` 34 s: the Earth / Moon near the ship, refined cells); the Ku track budget 12 s
+  (`miss_chain_pds` 4.4 s, the clutter gain at new clutter ratios 3.6 s). The search plans themselves stay small.
+- Lever a (user "go", thresholds 0.5 deg, 2 %, 300 s, `tool.light.sky_reuse_*`, status D), in-play LIGHT re-plans
+  only (loop/replan.py, both re-planners, through `rules.replan_reuse`):
+  - the whole sky of the previous re-plan taken again when every body and the galactic frame moved less than 0.5 deg
+    in the ship frame, every angular radius changed less than 2 %, the rest of the sky equal, the previous re-plan at
+    most 300 s older (`rules.reuse_sky`): never fires on KKV test, whose ship keeps the Moon fixed (0.000 deg) while
+    the Sun and the galaxy turn 1.7 deg a minute (2.7 deg a second in the turn at 251-256 s);
+  - so the same thresholds also per body (`sky.body_rise_k` through `sky._body_rise_reused`, keyed by body, band,
+    frequency, RX option, face frame and the beam directions): the Moon's rise, the cost, is taken again, the Sun's
+    and the galaxy's computed. An approximation (the body's rise of a nearby instant), off outside re-planning.
+- KKV test, successive re-plans in one process (330, 390, 450, 510, 251, 252, 253, 256 s): 108 s (first), then
+  **22, 40, 21 s**, 55 s (251: back in time, nothing reused), **19-20 s** in the fast turn. Plan at 390 s after 330 s
+  against a fresh one: identical JSON (loads, statuses, frequencies, verdict).
+- Profile of the 390 s re-plan (25.6 s under the profiler): the Ku track / confirmation budget 19 s again first
+  (`_track_update` 12.9 s: `ku_look` 6.2 s, `miss_chain_pds` 4.4 s, the clutter gain 4.0 s at the new clutter
+  ratios), sky 9.8 s (the Sun and galaxy, the refined cells, the environment). Lever b (a constructed Ku catalogue)
+  would act on `ku_look` and the clutter gain: its values to ask the user.
+
+### 8.15 One attitude re-plan per turn (user "Appliquer le déclencheur d'attitude", 11 December 2026)
+
+- Before: a re-plan every second while the ship turned faster than 2 deg/s (KKV test 251-256 s: six re-plans, each
+  out of date before the next). Now (`loop/replan.Replanner.attitude_due`, both re-planners): once the ship has
+  turned by `tool.loop.replan_attitude_deg` (2 deg) since the plan played, the re-plan waits until it turns slower
+  than `tool.loop.replan_settle_dps` (0.5 deg/s, D) over the last second of its own navigation (past only), or until
+  `tool.loop.replan_hold_max_s` (30 s, D) after the turn was first seen; the periodic re-plans unchanged.
+- KKV test, triggers replayed on its navigation (no plan computed): 16 re-plans -> **11** (0 s attitude, 30, 90,
+  150, 210 s period, **257 s attitude** at the end of the turn instead of 251-256 s, 270 s period, 337 s attitude,
+  390, 450, 510 s period).
+- tests/test_pointing.py::test_attitude_triggers_a_replan adapted (slow turn: at the angle; fast turn: after the hold);
+  not run yet.
+
+### 8.16 Names shown to the user (user, 11 December 2026)
+
+- The planners are shown as **REFERENCE** (identifier EXACT), **RULES STANDARD** (RULES) and **RULES LIGHT** (LIGHT):
+  Calculate menu and button, badges (REFERENCE PLAN, RULES STANDARD PLAN, RULES LIGHT PLAN, "· OUTDATED"), the
+  Results window titles, the kept-calculation selector ("Kept calculation"), the tooltips of the load bar and of the
+  Profile, the Radar Mission Player's question, the play's stage lines. `rules.display_name(kind)` gives the name.
+- Option 1 of the user: the identifiers in the code, the work files (kept calculations, `planner.kind`) and the
+  parameters (`tool.loop.replan_planner = "LIGHT"`) are unchanged; the documentation already written keeps its words.
+- ESTIMATE (the fast estimate) is kept as it is for now (user, same day); replacing it with RULES LIGHT was considered
+  (measure first: its time per instant on a MOONTEST_VELOCITY profile, the estimate's functions LIGHT lacks) and
+  deferred.
