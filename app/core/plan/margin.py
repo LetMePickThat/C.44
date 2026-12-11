@@ -272,7 +272,10 @@ def _solve(out: dict, ids: List[str], g_max: Dict[str, float], x: float,
     last = {n: (g_probe, u_of(n, c, u1)) for n, c in cons.items()}     # the previous point of each constraint
     g, why = _fill(cons, ids, g_max, x, nominal)
     real = out
-    for n in range(CORRECTIONS + 1):
+    from core.estimate import rules
+    light = rules.light_active()                   # LIGHT planner lever 3 (spec 8.6): fewer assemblies, no bisection
+    corrections = rules.LIGHT_REUSE_CORRECTIONS if light else CORRECTIONS
+    for n in range(corrections + 1):
         if all(v == 1.0 for v in g.values()):
             real = out
             break
@@ -294,8 +297,13 @@ def _solve(out: dict, ids: List[str], g_max: Dict[str, float], x: float,
             last[name] = (dict(g), v)
         if not off:
             break
-        if n == CORRECTIONS:
-            if over:
+        if n == corrections:
+            if over and light:
+                report["flags"].append(f"margin reuse (LIGHT): {', '.join(over)} above {100 * x:.0f} % after "
+                                       f"{corrections} correction(s): the nominal revisits kept")
+                g, real = {s: 1.0 for s in ids}, out
+                why = {s: f"{over[0]} (LIGHT: nominal kept)" for s in ids}
+            elif over:
                 g, real = _back_off(g, over, cons, x, build, u_of, report)
                 real = out if real is None else real
                 report["flags"].append(f"margin reuse: {', '.join(over)} above {100 * x:.0f} % after "
@@ -362,6 +370,9 @@ def reuse(mission: dict, out: dict, assemble: Callable[[dict, List[dict]], dict]
     g_max = {s: max(1.0, float(secs[s]["rr_target_s"]) / float(secs[s].get("rr_min_s") or RR_MIN_SEARCH_S))
              for s in ids}
     rs = {r["id"]: r for r in results}
+    from core.estimate import rules
+    if rules.light_active():                       # LIGHT lever 3: the ranges at the real revisits not re-solved
+        ranges = None
     g, why, real = _solve(out, ids, g_max, x, lambda s, k: _weights(rs[s], k),
                           lambda gg: assemble(*scaled(mission, results, gg)), report)
     real_rs = {r["id"]: r for r in real["sectors"]}

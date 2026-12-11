@@ -26,6 +26,7 @@ v RR))], with Pd(R') = Pd(R) scaled by (R / R')^4 in SNR.
 from __future__ import annotations
 
 import functools
+import os
 import math
 from dataclasses import dataclass
 from typing import Sequence, Tuple, Union
@@ -134,10 +135,44 @@ def _gamma_quantiles(shape: int, count: int) -> np.ndarray:
     return np.array(out)
 
 
+# Persistent store of the steady-target curves (LIGHT planner lever 1, user 11 December 2026): they depend on (n, Pfa)
+# and the SNR grid only, never on a mission, and cost ~12 ms each; every new process recomputed them. One .npy file
+# per curve (written atomically: pool workers may write side by side), under a folder named after the grid and the law
+# version, so that a change of either starts a new store. Bit-identical to the computation (the array itself is kept).
+_STEADY_LAW_VERSION = 1             # raise when _pd_steady / threshold / _log_poisson_cdf change
+_STEADY_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".pd_cache",
+                           f"v{_STEADY_LAW_VERSION}_{SNR_GRID_DB[0]:g}_{SNR_GRID_DB[-1]:g}_{len(SNR_GRID_DB)}")
+_STEADY_STORE = os.environ.get("RADAR_PD_STORE", "1") != "0"
+
+
+def _steady_path(n: int, pfa: float) -> str:
+    return os.path.join(_STEADY_DIR, f"n{int(n)}_pfa{float(pfa).hex()}.npy")
+
+
 @functools.lru_cache(maxsize=256)
 def _steady_curve(n: int, pfa: float) -> np.ndarray:
-    """Steady-target Pd on SNR_GRID_DB (the base of every fluctuating law of the same n and Pfa)."""
-    out = _pd_steady(n, threshold(n, pfa), 10.0 ** (SNR_GRID_DB / 10.0))
+    """Steady-target Pd on SNR_GRID_DB (the base of every fluctuating law of the same n and Pfa); read from the
+    persistent store when there, else computed and stored."""
+    path = _steady_path(n, pfa) if _STEADY_STORE else None
+    out = None
+    if path is not None and os.path.exists(path):
+        try:
+            out = np.load(path)
+            if out.shape != SNR_GRID_DB.shape:
+                out = None
+        except (OSError, ValueError):
+            out = None
+    if out is None:
+        out = _pd_steady(n, threshold(n, pfa), 10.0 ** (SNR_GRID_DB / 10.0))
+        if path is not None:
+            try:
+                os.makedirs(_STEADY_DIR, exist_ok=True)
+                tmp = f"{path}.{os.getpid()}.tmp"
+                with open(tmp, "wb") as fh:
+                    np.save(fh, out)
+                os.replace(tmp, path)
+            except OSError:
+                pass                                        # a read-only install: computed every time, as before
     out.setflags(write=False)
     return out
 

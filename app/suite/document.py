@@ -167,7 +167,8 @@ class WorkDocument(QObject):
             t = f" at t = {sd.t_nav(self.doc):g} s" if self.doc.scenario is not None else ""
             return StepState(dot + "— no plan", INFO, f"no calculation kept{t}: compute the plan")
         exact = entry.get("exact") or {}
-        kind = "rules" if (exact.get("planner") or {}).get("kind") == "RULES" else "exact"
+        from core.estimate import rules
+        kind = rules.gui_kind(exact)
         if exact.get("cancelled"):
             return StepState(dot + f"{kind} plan · cancelled", WARN, "the calculation kept was cancelled")
         if entry.get("mission_sig") != sd.mission_signature(self.working_mission()):

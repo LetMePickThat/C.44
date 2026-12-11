@@ -1103,12 +1103,23 @@ def candidate_waveforms(sec: dict, sky: Optional[dict] = None) -> List:
         variants = [v for v in variants if v[0] in rules.TX_MODES]
     r_min = range_min_km(sec)
     wins = doppler_windows(sec, sky)
+    n_cand, tau_cand = N_CAND, TAU_CAND
+    if rules.sector_light(sec):              # LIGHT planner lever 2 (spec 8.6): the constructed catalogue
+        bws = bws[:rules.LIGHT_BANDWIDTHS]
+        variants = [v for v in variants if v[0] == "single"
+                    or (v[0] == "partition" and v[1] == rules.LIGHT_PARTITION_BEAMS)]
+        wins = ()
+        n_cand = rules.LIGHT_N
+        fit = [t for t in TAU_CAND if rm.blind_range_km(rm.BAND_S, t) <= r_min + 1e-9]
+        if fit:
+            short = [t for t in fit if t <= rules.LIGHT_SHORT_RATIO * fit[-1] * (1.0 + 1e-9)]
+            tau_cand = tuple(sorted({fit[-1]} | ({short[-1]} if short else set())))
     out = []
     for integ in ("COHERENT", "NONCOHERENT"):
         for mode, b, cut in variants:
             for bw in bws:
-                for n in N_CAND:
-                    for tau in TAU_CAND:
+                for n in n_cand:
+                    for tau in tau_cand:
                         blk = tau * (b if mode == "tdm" else 1)        # TRM pulse (time multiplex: B tau)
                         if rm.blind_range_km(rm.BAND_S, blk) > r_min + 1e-9:
                             continue
@@ -1886,7 +1897,7 @@ def _best_plan(sec: dict, sph: Sphere, m: np.ndarray, p_avg_max_w: float, sky: O
                 # or a target that decorrelates with frequency (an agile train possible: near a band edge the
                 # excursion does not fit, P5 synthetic_mix KV x1.50 at the lowest centre)
                 agile = agility_for(sec, max(N_CAND), bw_min) > 0.0
-                if b is not None and (float(b[3].short_frac) > SHORT_STRUCT_MIN or sky_b.get("blinded_by") or agile
+                if not rules.sector_light(sec) and b is not None and (float(b[3].short_frac) > SHORT_STRUCT_MIN or sky_b.get("blinded_by") or agile
                                       or float(sky_b.get("rise_db") or 0.0) > rules.HOT_SKY_RISE_DB):
                     evaluate_all(qc, sp_d, "rule frequency (short by structure)")
         else:
@@ -2790,7 +2801,7 @@ def _confirm(mission: dict, sectors: List[dict], results: List[dict], out: dict,
     state: Dict[str, Tuple[float, float]] = {}
     seen: Dict[str, Tuple[float, float]] = {}        # per volume, the last (rho planned, level read) at the revisit asked
     history, converged, cancelled = [], True, False
-    n_rep = rules.CONFIRM_REPLANS if rules.active() else CONFIRM_REPLANS     # rule-based planner P3: one shot
+    n_rep = rules.confirm_replans() if rules.active() else CONFIRM_REPLANS     # rule-based planner P3: one shot
     for it in range(n_rep + 1):
         demands, b, _its = allocation.exact_demands(mission, out)
         for d in demands:
@@ -2893,11 +2904,14 @@ def run(mission: dict, progress_cb=None, cancel_cb=None, workers: Optional[int] 
         ckp.start(checkpoint_dir, validity, _stop_after)
     try:
         use_rules = rules.is_rules(mission)
-        with rules.running(use_rules):                 # rule-based planner: the allocation reads it (P3)
+        if rules.is_light(mission):
+            from core.track import tracking as _trk     # LIGHT lever 4: the Ku budgets of a previous plan forgotten
+            _trk.light_reset()
+        with rules.running(use_rules, rules.is_light(mission)):   # rule-based planner: the allocation reads it (P3)
             out = _run_top(mission, progress_cb, cancel_cb, workers, keep_plans, stage_cb, _reuse, _relieved,
                            progress_file, diagnostics, resumed)
         if use_rules:                                  # (the result says which planner made it; an exact's says
-            out["planner"] = {"kind": rules.RULES}     # nothing: its format unchanged)
+            out["planner"] = {"kind": rules.kind_of(mission)}     # nothing: its format unchanged)
         if own_ck and not out.get("cancelled"):
             ckp.stop()
             ckp.clear(checkpoint_dir)               # (P7: the calculation ended, its parts no longer needed)
@@ -2993,7 +3007,7 @@ def _run(mission: dict, progress_cb=None, cancel_cb=None, workers: Optional[int]
     mission = with_spectrum(mission)                 # step 3.1: the S exclusions seen by every sector
     use_rules = rules.is_rules(mission)              # rule-based planner: every sector marked (P2)
     if use_rules:
-        mission = rules.mark(mission)
+        mission = rules.mark(mission, rules.is_light(mission))
     g = mission.get("global", {})
     eps_min, eps_max = g.get("eps_min_deg", -90.0), g.get("eps_max_deg", 90.0)
     # step 4.1 (A): the faces share the ship total; the optimiser weighs energy against time with the REFERENCE
@@ -3062,7 +3076,7 @@ def _run(mission: dict, progress_cb=None, cancel_cb=None, workers: Optional[int]
     # step 5.2: global optimiser, a fixed point over the search plans and the budgets (at most GOPT_MAX_ITER passes):
     # the couplings (eclipse, false-alarm confirmation) and the mission-level choice re-plan only the sectors they move
     history, applied = [], {sec["id"]: {} for sec in sectors}
-    n_passes = rules.GLOBAL_PASSES if use_rules else GOPT_MAX_ITER
+    n_passes = rules.global_passes() if use_rules else GOPT_MAX_ITER
     for it in range(1, n_passes):
         if cancelled:
             break

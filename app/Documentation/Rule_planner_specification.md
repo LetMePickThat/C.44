@@ -243,3 +243,122 @@ share of the (volume, face)'s false alarms follows their range extent, drawn out
 The user's remark that follows (to frame after P6): a volume could offer a farther watch wherever its waveforms meet
 another class's need (`redundancy.need_met` over its whole extent), at the cost of the false alarms of the cells added,
 the eclipse of a longer reception and the processing.
+
+## 8. Light planner LIGHT (user, 11 December 2026)
+
+Asked by the user: a radar scheduler cheaper than EXACT and RULES, so that scenarios are played **exact at the RF
+level** (every look of the play still judged by the full physics of layer A, engine and oracle unchanged) on a plan
+whose **planning part is lightened**. It answers the gap SK-C ("planning fast enough") of
+`Radar_skeleton_gap_analysis.md`.
+
+### 8.1 Purpose, inputs, outputs
+
+- Inputs: the same as RULES (section 3): the operator's mission (volumes, ranges, revisits, targets, priorities,
+  reallocation mode) and the geometry of the instant from the simulator.
+- Output: a plan in the exact's result format (`planner: {kind: LIGHT}`), so that the GUI, the verdicts, the engines and
+  the player take it unchanged.
+- EXACT and RULES untouched; LIGHT's gap to them reported as a performance result.
+
+### 8.2 What LIGHT removes from RULES (no search at all)
+
+1. Waveform constructed, not evaluated: one frequency (the default centre, moved only for an exclusion or a jammer),
+   one spacing per range class (the `fixed_modes` variant), bandwidth / PRI / pulse by rule, N per scan bin by one
+   inversion of the criterion per bin (no sweep of the catalogue).
+2. Ku tracking budget: one centre, computed once per volume (not at every assembly).
+3. Allocation: greedy filling in one pass, no re-planning of degraded volumes; margin reuse greedy (kept).
+4. The plan's announced performance (range at the worst scan, Pd) by layer A on the chosen waveform only.
+
+### 8.3 Decisions (user, 11 December 2026, all as proposed)
+
+| # | Variable | Decision |
+|---|---|---|
+| 1 | cost per plan | < 1 s on mission_example, < 5 s on the heaviest case |
+| 2 | loss accepted vs the exact | +/-10 % on energy and time per face; any verdict OK -> NOK flagged |
+| 3 | waveform | closed form at plan time first (no offline preparation); a precomputed table (band x range class x target class) only if the cost target is missed |
+| 4 | use | a third kind "LIGHT" in Calculate; the default of the re-planning in the play (`loop/replan.py`); RULES stays the default of the mission preparation |
+
+### 8.4 Steps
+
+| Step | Content | State |
+|---|---|---|
+| L0 | Measurement: RULES with every search at its minimum (fixed_modes, 1 global pass, 0 re-planning) on mission_example under the profiler: what is left | **done** 11 December 2026 (8.5) |
+| L1 | Waveform constructed (8.2 point 1) | **coded** 11 December 2026 (8.7) |
+| L2 | Ku budget once per volume, one-pass allocation (8.2 points 2-3) | **coded** 11 December 2026 (8.7) |
+| L3 | Switch LIGHT, Calculate kind, default of the re-planning in the play | **coded** 11 December 2026 (8.7) |
+| L4 | Ablation against EXACT and RULES (10 cases, KKV test, MOONTEST_VELOCITY) + cost per plan | todo |
+| L5 | Tests, N3 (user's OK), refreeze, documentation | todo |
+
+### 8.5 L0 result (11 December 2026)
+
+`RADAR_RULES_SET='{"fixed_modes": true, "global_passes": 1, "confirm_replans": 0}' python tools/rule_planner/profile_exact.py
+tests/missions/mission_example.json 70 --rules` (warm caches; the first run, 65.8 s, rebuilt the caches moved with the
+core/ sub-packages), `tools/rule_planner/results/profile_mission_example_rules_min.txt`: wall 55.7 s under cProfile,
+`optimizer.run` 32.6 s (full RULES 10 December: 29.3 s). **Removing the remaining searches gains nothing: the cost is
+no longer in the searches but in the evaluation of each waveform.** Cumulative (nested) times:
+
+| Where | s | What |
+|---|---|---|
+| sector plans `_best_plan` | 23.7 | 18 `_freq_ranges`, 22 509 `solve_look` (one per scan position and candidate) |
+| of which Pd curves `detection._pd_steady` | 8.6 | 730 curves computed numerically (mission-independent mathematics) |
+| of which required SNR | 7.8 | 45 018 calls, 2 919 computed |
+| of which polarisation GLRT loss | 5.2 | 428 computed |
+| margin reuse `margin.reuse` | 12.0 | the plans re-solved at the reused levels |
+| Ku tracking budget `tracking.budget` | 5.7 | 7 assemblies |
+| scheduler `scheduler.schedule` | 4.4 | `scanorder.sector_scan`, `face_uv` / `lattice` 2.8 |
+| waits for worker processes | ~21 | work done in pools, not seen by the profiler |
+
+Consequence for decision 3: the closed form alone (no search) cannot reach < 1 s (x30 needed). The time goes to
+the layer A mathematics evaluated per position (Pd, required SNR, losses), the margin reuse and the scan lattice.
+
+### 8.6 Levers accepted (user, 11 December 2026: "go pour 1-5") and a correction
+
+1. Detection tables of layer A (Pd curves, required SNR, GLRT loss) prepared once, mission-independent.
+2. Fewer evaluations per volume. **Correction (reading the code after the go)**: the per-position cost is already
+   avoided (a cold sky: one solve at boresight scaled by the scan factor, `_range_parts`); the 22 509 `solve_look`
+   come from the **catalogue of candidate waveforms**, which RULES still enumerates whole: on mission_example
+   1 512 (S02, 500 km) to 3 276 (S01, S03) candidates per volume, centre and spacing (2 integrations x 6 TX variants
+   filtered to 2 x 8 bandwidths x 10 N x 13 pulses x Doppler windows). The lever becomes a constructed catalogue
+   (values to be asked).
+3. Margin reuse without re-solving the plans (time scaled to the reallocated level, the reallocation kept).
+4. Ku budget once per volume.
+5. Scan lattice cached per face and spacing.
+
+### 8.7 What is coded (11 December 2026; nothing run yet but imports)
+
+- Switch: mission global `planner` = `LIGHT` (`rules.kind_of`, `is_light`, `rules.plan(mission, kind=LIGHT)`); every
+  sector marked `_rules` and `_light`; `rules.running(on, light)`; the result says `planner: {kind: LIGHT}`.
+  Parameters `[tool.light]` in `radar_system.toml` (status D).
+- Lever 1 (every planner, bit-identical): `detection._steady_curve` reads / writes one `.npy` per (n, Pfa) under
+  `core/rf/.pd_cache/v1_<grid>/` (git-ignored; written atomically; `RADAR_PD_STORE=0` turns it off).
+- Lever 2: `optimizer.candidate_waveforms` for a LIGHT sector: the first `bandwidths` (2) bandwidths meeting the
+  resolution, single beam + partition x4, N in `n_pulses` (1, 2, 4, 8, 16, 32), the longest pulse the volume allows
+  and the longest at or under 1/10 of it, no extra Doppler weighting: **128 candidates** on mission_example (RULES
+  1 512-3 276; the agile noncoherent variants make 128 rather than 96). One frequency (the rule's centre, no fall-back
+  to the other quiet centres; an encumbered spectrum still evaluates its coarse centres), one spacing per range class
+  (`fixed_modes_*`), `global_passes` 1, `confirm_replans` 0.
+- Lever 3: `margin._solve` in a LIGHT run: `reuse_corrections` (1) correction, then, still over the ceiling, the
+  nominal revisits kept and flagged (no bisection); the ranges at the real revisits not re-solved.
+- Lever 4: `tracking.budget` in a LIGHT run keeps each volume's Ku budget by a key without its revisit (the margin
+  reuse keeps targets and false alarms per second), reset at the start of each LIGHT plan.
+- Lever 5 (every planner, bit-identical): `scanorder.face_uv` and the scan order's lattices kept per process.
+- L3: Calculate > "LIGHT plan (no search)", badge LIGHT PLAN, kept selector "light"; `tool.loop.replan_planner` =
+  LIGHT (the in-play re-planning, decision 4).
+
+### 8.8 First LIGHT measurements (mission_example, 11 December 2026)
+
+Three plans in a row in one process (`RADAR_MAX_WORKERS=1`, no profiler; the play's re-planner keeps its process,
+so the warm figure is the one of the play), verdict OK and S01-S03 OK in every plan:
+
+| Planner | 1st plan (cold process) | 2nd | 3rd |
+|---|---|---|---|
+| RULES | 75.2 s | 28.3 s | 31.7 s |
+| **LIGHT** | **21.5 s** | **5.7 s** | **6.0 s** |
+
+Fix found on the way (lever 4): the Ku budget's key held the waveform's Pfa, which the margin reuse divides by the
+revisit factor (false alarms per second kept): left out of the key; 6 Ku budgets per plan instead of 18 (S02 and S03
+change for real after the reuse: the relief's listening range, the false-alarm scale). With the pool (default
+workers) the cold LIGHT plan is slower (35.4 s under the profiler against 30.9 s sequential): cold workers.
+
+Warm LIGHT plan profiled (6.0 s): the Ku budget 3.6 s (S2 confirmation margins `tracking.s2_vec` 3.0 s, of which
+`_tx_gain` 1.5 s), `optimizer.face_overlap` 1.0 s, the scheduler 0.55 s, the margin reuse 0.57 s; **the search
+plans themselves 0.3 s**. Target < 1 s (decision 1) not met: x6.

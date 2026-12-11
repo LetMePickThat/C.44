@@ -40,6 +40,9 @@ from .plan import PLAN_VERSION
 
 REPLAN_PERIOD_S = float(P.get("tool.loop.replan_period_s"))     # 0: no re-planning (the plan of t_nav throughout)
 REPLAN_ATTITUDE_DEG = float(P.get("tool.loop.replan_attitude_deg"))   # gap A4 (0: the period alone)
+REPLAN_PLANNER = str(P.get("tool.loop.replan_planner")).upper()   # LIGHT planner decision 4 (spec 8): LIGHT or RULES
+if REPLAN_PLANNER not in ("LIGHT", "RULES"):
+    raise ValueError(f"{P.path}: tool.loop.replan_planner must be LIGHT or RULES")
 
 
 def turned_deg(nav: Optional[Callable[[float], dict]], t_ref: float, t: float) -> float:
@@ -94,12 +97,13 @@ class Replanner:
         from core.estimate import rules
         t0 = time.perf_counter()
         mission = self.mission_at(float(t))
-        res = rules.plan(mission, keep_plans=True, diagnostics=False, workers=self.workers, stage_cb=stage_cb)
+        res = rules.plan(mission, kind=REPLAN_PLANNER, keep_plans=True, diagnostics=False, workers=self.workers,
+                         stage_cb=stage_cb)
         wall = time.perf_counter() - t0
         n_ok = sum(1 for r in res.get("sectors", []) if r.get("status") in ("OK", "RELIEVED"))
         self.log.append({"t_s": float(t), "wall_s": wall, "volumes_ok": n_ok,
                          "volumes": len(res.get("sectors", []))})
-        return {"version": PLAN_VERSION, "t_s": float(t), "mission_sig": f"rules@{float(t):.3f}", "result": res,
+        return {"version": PLAN_VERSION, "t_s": float(t), "mission_sig": f"{REPLAN_PLANNER.lower()}@{float(t):.3f}", "result": res,
                 "mission": mission}
 
 
@@ -109,7 +113,7 @@ def swap_engine(old, plan: dict, t: float, seed: int, engine_cls=None):
     if engine_cls is None:
         from .fastengine import FastEngine as engine_cls
     inputs = replace(old.inputs, plan={k: v for k, v in plan.items() if k != "mission"},
-                     meta=dict(old.inputs.meta, plan_t_s=float(plan["t_s"]), planner="RULES"))
+                     meta=dict(old.inputs.meta, plan_t_s=float(plan["t_s"]), planner=REPLAN_PLANNER))
     eng = engine_cls(inputs, copy.deepcopy(plan["mission"]), seed=seed, tables_path=None)
     # (the tasks started before t dropped: no look judged; the look ids follow old's; gap E: the confirmations in
     # progress in old end with it, its confirmed plots are not handed over: until the tracking, gap F)
@@ -124,8 +128,8 @@ def _plan_job(mission: dict, t: float) -> dict:
     from core.estimate import rules
     mo._mark_pool_worker()
     t0 = time.perf_counter()
-    res = rules.plan(mission, keep_plans=True, diagnostics=False, workers=1)
-    return {"version": PLAN_VERSION, "t_s": float(t), "mission_sig": f"rules@{float(t):.3f}", "result": res,
+    res = rules.plan(mission, kind=REPLAN_PLANNER, keep_plans=True, diagnostics=False, workers=1)
+    return {"version": PLAN_VERSION, "t_s": float(t), "mission_sig": f"{REPLAN_PLANNER.lower()}@{float(t):.3f}", "result": res,
             "mission": mission, "wall_s": time.perf_counter() - t0}
 
 

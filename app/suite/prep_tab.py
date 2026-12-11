@@ -1138,6 +1138,8 @@ class PrepTab(QWidget):
         self._calc_menu = QMenu(self.b_run)
         self._act_rules = self._calc_menu.addAction("Rule-based plan, at the mission's instant",    # planner P4
                                                     lambda: self._set_calc_kind("rules", run=True))
+        self._act_light = self._calc_menu.addAction("LIGHT plan (no search), at the mission's instant",   # spec 8
+                                                    lambda: self._set_calc_kind("light", run=True))
         self._act_exact = self._calc_menu.addAction("Exact (benchmark), at the mission's instant",
                                                     lambda: self._set_calc_kind("exact", run=True))
         self._act_profile = self._calc_menu.addAction("Along the flight plan (profile)",
@@ -2345,13 +2347,16 @@ class PrepTab(QWidget):
 
     def _set_calc_kind(self, kind: str, run: bool = False) -> None:
         self._calc_kind = kind
-        if kind in ("exact", "rules"):
+        if kind in ("exact", "rules", "light"):
             t = (self.mission.get(slink.LINK_KEY) or {}).get("t_s") if isinstance(self.mission.get(slink.LINK_KEY),
                                                                                     dict) else None
-            name = "exact" if kind == "exact" else "rule-based plan"
+            name = {"exact": "exact", "rules": "rule-based plan", "light": "LIGHT plan"}[kind]
             self.b_run.setText(f"Calculate: {name}" + (f" (t = {float(t):g} s)" if t is not None else ""))
             self.b_run.setToolTip(("The exact calculation (the benchmark: every search of the optimiser, hours on a "
                                    "large mission)" if kind == "exact" else
+                                   "The LIGHT plan (the rule-based chain with no search at all: one frequency, one "
+                                   "spacing per range class, a constructed catalogue; about a second, the play "
+                                   "staying exact at the RF level)" if kind == "light" else
                                    "The plan by the rules (core/estimate/rules.py: the exact's physics and management rules, "
                                    "its searches replaced by rules; seconds to minutes)")
                                   + " at the mission's instant (set it with 'Use this instant' under the view); opens "
@@ -2375,5 +2380,6 @@ class PrepTab(QWidget):
     def _on_run(self) -> None:
         if self._check_mission():
             m = slink.for_calculation(self.mission)
-            m.setdefault("global", {})["planner"] = "RULES" if self._calc_kind == "rules" else "EXACT"   # P4
+            m.setdefault("global", {})["planner"] = {"rules": "RULES", "light": "LIGHT"}.get(self._calc_kind,
+                                                                                            "EXACT")   # P4, spec 8
             self.run_requested.emit(m)

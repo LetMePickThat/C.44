@@ -271,7 +271,8 @@ class MainWindow(QMainWindow):
             return
         from core.estimate import rules
         from suite.calc_progress import CalcProgress, options_text
-        title = "Rule-based plan" if rules.is_rules(mission) else "Exact calculation (benchmark)"   # planner P4
+        title = {rules.RULES: "Rule-based plan", rules.LIGHT: "LIGHT plan"}.get(
+            rules.kind_of(mission), "Exact calculation (benchmark)")   # planner P4, LIGHT (spec 8)
         self._progress_dlg = CalcProgress(self, title, options_text(mission))   # P5, P6, P8
         from core.estimate import background  # (user, 13 November 2026: the fast estimate paused while
         background.pause_estimate(True)               # the exact calculation runs, resumed at its end)

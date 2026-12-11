@@ -445,6 +445,8 @@ SOURCE_STYLES = {                       # (user, 11 November 2026: estimates and
     "outdated": ("EXACT · OUTDATED", "#a8432f"),           # an exact result, the mission edited since
     "rules": ("RULE-BASED PLAN", "#2f7a8a"),                 # rule-based planner P4 (core/estimate/rules.py)
     "rules_outdated": ("RULE-BASED PLAN · OUTDATED", "#a8432f"),
+    "light": ("LIGHT PLAN", "#6a7a2f"),                       # LIGHT planner (Rule_planner_specification.md section 8)
+    "light_outdated": ("LIGHT PLAN · OUTDATED", "#a8432f"),
     "obsolete": ("OBSOLETE ESTIMATE - RERUN", "#a8432f"),  # volumes edited, the estimate held (click: rerun)
     "paused": ("ESTIMATE PAUSED - EXACT RUNNING", "#6b7280"),
     "noscenario": ("NO SCENARIO - NO ESTIMATE", "#6b7280"),   # nothing estimated before a scenario (user, 13 Nov 2026)  # an exact calculation running (user, 13 Nov 2026)

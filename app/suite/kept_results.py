@@ -69,7 +69,8 @@ def label(entry: dict, mission_sig: str) -> str:
     t = entry.get("t_s")
     inst = f"t = {float(t):g} s" if t is not None else "mission instant"
     when = entry.get("computed") or ""
-    kind = "rules" if ((entry.get("exact") or {}).get("planner") or {}).get("kind") == "RULES" else "exact"   # P4
+    from core.estimate import rules
+    kind = rules.gui_kind(entry.get("exact"))   # P4; LIGHT (spec 8)
     return (inst + f" · {kind}" + (f" · {when}" if when else "")
             + (" · current" if fits(entry, mission_sig) else " · stale"))
 

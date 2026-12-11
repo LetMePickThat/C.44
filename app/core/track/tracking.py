@@ -1987,6 +1987,27 @@ def fa_scale(r: dict, Pm: np.ndarray, relieved: bool) -> Optional[List[float]]:
     return [float(min(1.0, own[k] / whole[k])) if whole[k] > 0 else 0.0 for k in range(4)]
 
 
+_LIGHT_KU: Dict[tuple, dict] = {}        # LIGHT lever 4: the Ku budget of a volume, once per plan (light_reset)
+_RR_KEYS = ("rr_target_s", "new_targets_per_rr", "objects_per_rr", "fa_per_rr", "fa_rate_per_s")
+
+
+def light_reset() -> None:
+    """Start of a LIGHT plan: the Ku budgets of the previous plan forgotten."""
+    _LIGHT_KU.clear()
+
+
+def _light_key(sec: dict, r: dict, Pm: np.ndarray, f: float) -> tuple:
+    """Key of a volume's Ku budget in a LIGHT plan: everything but its revisit (the margin reuse scales the revisit
+    with the targets and false alarms kept per second, scaled(): the confirmation and track loads per second do not
+    move), so that the assemblies of one plan compute it once (spec 8.6, lever 4)."""
+    import json
+    s = {k: v for k, v in sec.items() if k not in _RR_KEYS}
+    # (the waveform's Pfa too: the margin reuse divides it by the revisit factor, the false alarms per second kept)
+    w = {k: v for k, v in (r.get("wf") or {}).items() if k != "pfa"}
+    return (sec["id"], float(f), json.dumps(s, sort_keys=True, default=str),
+            json.dumps(w, sort_keys=True, default=str), Pm.tobytes())
+
+
 def budget(mission: dict, res: dict) -> dict:
     """Mission confirmation + AT budget on top of an optimizer.run() result: per sector the Ku frequency and the
     confirmation mode (with the reason) and the AT cost per bracket, per face the search / confirmation / AT shares and
@@ -2027,6 +2048,16 @@ def budget(mission: dict, res: dict) -> dict:
         n_cands[r["id"]] = len(fs)
         sbs[r["id"]] = {}
         jobs.extend((sec, r, Pm, f) for f in fs)
+    # LIGHT lever 4: a volume's Ku budget already computed in this plan is taken again (key without the revisit)
+    from core.estimate import rules
+    light = rules.light_active()
+    done: Dict[int, dict] = {}
+    if light:
+        for i, j in enumerate(jobs):
+            hit = _LIGHT_KU.get(_light_key(j[0], j[1], j[2], j[3]))
+            if hit is not None:
+                done[i] = copy.deepcopy(hit)            # (the budget's dicts may be written further on)
+    all_jobs, jobs = jobs, [j for i, j in enumerate(jobs) if i not in done]
     # every (sector, Ku frequency) budget in parallel processes when allowed (step 3.2, Q6 E4: identical results)
     n = len(jobs)
     eps = (g["eps_min_deg"], g["eps_max_deg"])
@@ -2046,6 +2077,12 @@ def budget(mission: dict, res: dict) -> dict:
         for i, j in enumerate(jobs):
             out.append(_ku_freq_task(*j[:3], p_avg_max, eps[0], eps[1], sky, j[3]))
             pgr.phase_now(ph, i + 1, n)
+    if light:
+        for j, sb in zip(jobs, out):
+            _LIGHT_KU[_light_key(j[0], j[1], j[2], j[3])] = copy.deepcopy(sb)
+        it = iter(out)
+        out = [done[i] if i in done else next(it) for i in range(len(all_jobs))]
+        jobs = all_jobs
     for (sec, _, _, f), sb in zip(jobs, out):
         sbs[sec["id"]][f] = sb
 

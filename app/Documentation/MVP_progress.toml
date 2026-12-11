@@ -306,6 +306,12 @@ tasks = [
   { id = "RP-7", after = ["RP-FA", "RP-P6t"], title = "Clean-up, N3, refreeze, documentation", state = "todo", owner = "both" },
   { id = "RP-FA", chain = false, after = ["RP-4"], title = "V6.55.2: false alarms of a relieved volume (plan budget and both engines; the user saw none in S02 relieved by S01)", state = "done", owner = "claude", date = "2026-12-10", note = "be40164, 46bdf5d; ablation of the 5 relief cases, exacts, N3 and refreeze to run (night)" },
   { id = "RP-P6t", chain = false, after = ["RP-6"], title = "P6 headless trial on KKV test", state = "done", owner = "claude", date = "2026-12-10", note = "8 re-plans in 550 s of scenario, ~200 s of computing each (loaded machine): not real time" },
+  { id = "LP-0", chain = false, after = ["RP-P6t"], title = "LIGHT planner framed: no search, plan in ~1 s, RF exact in the play (answers SK-C)", state = "done", owner = "both", date = "2026-12-11", note = "spec section 8; decisions 1-4 as proposed (user)" },
+  { id = "LP-1", after = ["LP-0"], title = "L0 measurement: RULES with every search at its minimum, profiled on mission_example", state = "done", owner = "claude", date = "2026-12-11", note = "run 32.6 s (full RULES 29.3 s): searches are not the cost; Pd / required SNR / losses per position, margin reuse 12 s, Ku budget 5.7 s, scheduler 4.4 s (spec 8.5)" },
+  { id = "LP-2", title = "L1-L2: levers 1-5 (detection tables, constructed catalogue, margin reuse without re-solve, Ku budget once, lattice cache)", state = "doing", note = "levers 1-5 coded 11 Dec (spec 8.7); mission_example LIGHT 21.5 s cold / 5.7-6.0 s warm (RULES 75 / 28-32 s), verdict OK; < 1 s not met: Ku S2 margins 3 s, face_overlap 1 s (spec 8.8)", owner = "claude" },
+  { id = "LP-3", title = "L3: switch LIGHT, Calculate kind, default of the re-planning in the play", state = "doing", note = "coded 11 Dec (spec 8.7), GUI not checked on screen", owner = "claude" },
+  { id = "LP-4", title = "L4: ablation against EXACT and RULES, cost per plan", state = "todo", owner = "both" },
+  { id = "LP-5", title = "L5: tests, N3, refreeze, documentation", state = "todo", owner = "both" },
 ]
 
 [[phase]]

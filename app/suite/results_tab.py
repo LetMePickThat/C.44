@@ -37,6 +37,8 @@ VERDICT_COLS = ["constraint", "state", "source", "priority", "load %", "load % (
 ROLE_SECTOR, ROLE_ADVICE = Qt.UserRole, Qt.UserRole + 1
 
 
+_KIND_NAMES = {"rules": "Rule-based plan", "light": "LIGHT plan", "exact": "Exact calculation"}
+
 class MonteCarloWorker(QThread):
     """core.plan.montecarlo.run() of the mission on a background thread (step 5.4 M4, H3); cancel() stops it at its next
     progress report."""
@@ -189,9 +191,11 @@ class ResultsTab(QWidget):
         self._badge_detail = (inst + (f", computed {when}" if when else "")
                               + (f", model V{ver}" if ver else ", model version not recorded")
                               + (f" (the tool is at V{rm.MODEL_VERSION})" if ver and ver != rm.MODEL_VERSION else ""))
-        self._rules = (self.result.get("planner") or {}).get("kind") == "RULES"     # rule-based planner P4
-        self.badge = uc.source_badge("rules" if self._rules else "exact", self._badge_detail,
-                                     tip=("Rule-based plan" if self._rules else "Exact calculation")
+        from core.estimate import rules
+        self._kind = rules.gui_kind(self.result)                     # rule-based planner P4, LIGHT (spec 8)
+        self._rules = self._kind != "exact"
+        self.badge = uc.source_badge(self._kind, self._badge_detail,
+                                     tip=_KIND_NAMES[self._kind]
                                      + " of the mission at this instant (the live load under the view stays an "
                                        "estimate)")   # U3 (user, 11 November 2026)
         v.addWidget(self.badge)
@@ -663,10 +667,10 @@ class ResultsTab(QWidget):
     def set_outdated(self, outdated: bool) -> None:
         """One file: a result reopened with its mission, the mission edited since (the result kept, said outdated)."""
         self.outdated = bool(outdated)
-        kind = "rules" if getattr(self, "_rules", False) else "exact"
-        uc.set_source(self.badge, kind if not outdated else kind + "_outdated" if kind == "rules" else "outdated",
+        kind = getattr(self, "_kind", "exact")
+        uc.set_source(self.badge, kind if not outdated else kind + "_outdated" if kind != "exact" else "outdated",
                       self._badge_detail,
-                      ("Rule-based plan" if kind == "rules" else "Exact calculation") + " of the mission at this instant" + (
+                      _KIND_NAMES[kind] + " of the mission at this instant" + (
                           "; the mission was edited since: calculate again" if outdated else ""))
 
     def set_kept(self, labels: List[str], current: int) -> None:

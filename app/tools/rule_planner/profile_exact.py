@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """RULE PLANNER P1 -- where the exact calculation's time goes (cProfile of core.plan.optimizer.run, sequential, one mission).
-    python tools/rule_planner/profile_exact.py tests/missions/mission_example.json [n_lines] [--rules]
+    python tools/rule_planner/profile_exact.py tests/missions/mission_example.json [n_lines] [--rules | --light]
 Writes tools/rule_planner/results/profile_<mission>[_rules].txt (cumulative time per function); --rules: the
-rule-based planner (core/estimate/rules.py) instead of the exact."""
+rule-based planner (core/estimate/rules.py) instead of the exact; --light: the LIGHT planner (spec section 8)."""
 import cProfile
 import io
 import os
@@ -21,12 +21,13 @@ from core.plan import optimizer as mo  # noqa: E402
 
 def main() -> None:
     use_rules = "--rules" in sys.argv
-    args = [a for a in sys.argv[1:] if a != "--rules"]
+    use_light = "--light" in sys.argv
+    args = [a for a in sys.argv[1:] if a not in ("--rules", "--light")]
     path = args[0]
     n = int(args[1]) if len(args) > 1 else 60
     mis = mo.load_mission(path)
-    if use_rules:
-        mis.setdefault("global", {})["planner"] = "RULES"
+    if use_rules or use_light:
+        mis.setdefault("global", {})["planner"] = "LIGHT" if use_light else "RULES"
     pr = cProfile.Profile()
     t0 = time.perf_counter()
     pr.enable()
@@ -36,7 +37,7 @@ def main() -> None:
     s = io.StringIO()
     pstats.Stats(pr, stream=s).sort_stats("cumulative").print_stats(n)
     name = os.path.splitext(os.path.basename(path))[0]
-    out = os.path.join(HERE, "results", f"profile_{name}{'_rules' if use_rules else ''}.txt")
+    out = os.path.join(HERE, "results", f"profile_{name}{'_light' if use_light else '_rules' if use_rules else ''}.txt")
     os.makedirs(os.path.dirname(out), exist_ok=True)
     with open(out, "w", encoding="utf-8") as f:
         f.write(f"wall {wall:.1f} s\n" + s.getvalue())

@@ -39,8 +39,42 @@ FRACTIONS = tuple(P.get(_T + "uniformity_fractions"))
 MORTON_BITS = 16
 
 
+# LIGHT lever 5 (spec 8.6, user 11 December 2026): the face coordinates and the lattices of the scan order kept per
+# process; both are pure functions of their inputs (bit-identical), so every planner takes them
+_UV: Dict[tuple, Tuple[np.ndarray, np.ndarray]] = {}
+_LATTICES: Dict[tuple, np.ndarray] = {}
+_LATTICES_MAX = 512
+
+
 def face_uv(sph: "mo.Sphere", k: int) -> Tuple[np.ndarray, np.ndarray]:
-    """(u, v) of every raster cell in the frame of face k (direction = u e_u + v e_v + w n)."""
+    """(u, v) of every raster cell in the frame of face k (direction = u e_u + v e_v + w n); kept per raster."""
+    key = (sph.n_phi, sph.n_eps, float(sph.phi[0, 0]), float(sph.eps[0, 0]), int(k))
+    got = _UV.get(key)
+    if got is None:
+        u, v = _face_uv(sph, k)
+        u.setflags(write=False)
+        v.setflags(write=False)
+        got = _UV[key] = (u, v)
+    return got
+
+
+def _lattice_kept(sel: np.ndarray, uu: np.ndarray, vv: np.ndarray, d: float, shift: int, r_max: float,
+                  face_key: tuple) -> np.ndarray:
+    """lattice() of the scan order, kept per (selection, face raster, spacing, shift, scan limit)."""
+    import hashlib
+    key = (hashlib.blake2b(np.packbits(sel).tobytes(), digest_size=16).digest(), sel.shape, face_key,
+           float(d), int(shift), float(r_max))
+    got = _LATTICES.get(key)
+    if got is None:
+        if len(_LATTICES) >= _LATTICES_MAX:
+            _LATTICES.clear()
+        got = lattice(sel, uu, vv, d, shift, r_max)
+        got.setflags(write=False)
+        _LATTICES[key] = got
+    return got
+
+
+def _face_uv(sph: "mo.Sphere", k: int) -> Tuple[np.ndarray, np.ndarray]:
     n, eu, ev = mo.face_frame(mo.FACE_PHI[k])
     p, e = np.radians(sph.phi), np.radians(sph.eps)
     dx, dy, dz = np.cos(e) * np.cos(p), np.cos(e) * np.sin(p), np.sin(e)
@@ -195,7 +229,8 @@ def sector_scan(sec: dict, r: dict, sph: "mo.Sphere", sky: Optional[dict], shift
         if str(k) not in r.get("faces", {}):
             continue
         uu, vv = face_uv(sph, k)
-        pts = lattice(sel0 & (sph.owner == k), uu, vv, d, shift, math.sin(math.radians(lim)))
+        pts = _lattice_kept(sel0 & (sph.owner == k), uu, vv, d, shift, math.sin(math.radians(lim)),
+                            (sph.n_phi, sph.n_eps, k))
         if len(pts) == 0:
             continue
         order = order_bitrev_morton(pts, d)
