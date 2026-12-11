@@ -42,7 +42,7 @@ from core.infra import mission as cm
 from . import scenario as scn
 
 FORMAT_VERSION = 1
-EXTRA_SECTIONS = ("results", "profile")          # computed by the mission preparation (optional)
+EXTRA_SECTIONS = ("results", "profile", "mission_plans")   # computed by the mission preparation (optional)
 
 
 class DocumentError(ValueError):
@@ -236,8 +236,9 @@ def read_section(path: str, name: str):
 # signature and its flight plan's run exactly as the mission preparation does, without the interface)
 LINK_KEY = "scenario_link"                       # {"t_s": the mission's instant}
 FLIGHT_PLAN_KEY = "flight_plan"                  # {"scenario": the scenario, "source": its file}
-RESULTS_KEY, PROFILE_KEY = EXTRA_SECTIONS        # the kept exact calculations, the profile
-DERIVED_KEYS = (RESULTS_KEY, PROFILE_KEY)        # what a calculation never reads
+RESULTS_KEY, PROFILE_KEY, MISSION_PLANS_KEY = EXTRA_SECTIONS   # kept calculations, profile, mission plans
+# (mission plans: every plan computed beforehand, sim/mission_plans.py, user 11 December 2026)
+DERIVED_KEYS = (RESULTS_KEY, PROFILE_KEY, MISSION_PLANS_KEY)   # what a calculation never reads
 APP_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CACHE_DIR = os.path.join(APP_DIR, ".flight_plan_cache")   # the runs of the copied flight plans (recomputed if gone)
 
@@ -264,6 +265,11 @@ def mission_signature(mission: dict) -> str:
     core = {k: v for k, v in mission.items() if k not in DERIVED_KEYS}
     if isinstance(core.get("global"), dict) and "planner" in core["global"]:
         core = dict(core, **{"global": {k: v for k, v in core["global"].items() if k != "planner"}})
+    # (user, 11 December 2026: a plan computed in the mission preparation refused by the Player, "the mission changed":
+    # the link held the path of the scenario file in memory, not in the work file read back; a path is where a file
+    # is, not what a calculation reads: left out, only the instant kept)
+    if isinstance(core.get(LINK_KEY), dict) and "path" in core[LINK_KEY]:
+        core = dict(core, **{LINK_KEY: {k: v for k, v in core[LINK_KEY].items() if k != "path"}})
     return hashlib.sha1(json.dumps(core, sort_keys=True, default=str).encode("utf-8")).hexdigest()
 
 
@@ -301,9 +307,10 @@ class NotPlayable(ValueError):
 
 def playable(path: str):
     """(scenario, mission, verdict state) of a work file the radar can play (moved from the Player, user 10 December
-    2026: shared with Radar Suite): a scenario, a mission linked to it at an instant t_nav, an exact calculation kept
-    at t_nav for that mission, not cancelled; NotPlayable with the reason else. The verdict ("OK" or not) is the
-    caller's question."""
+    2026: shared with Radar Suite): a scenario and its mission; NotPlayable with the reason else. The state: the
+    worst verdict of its current mission plans ("OK" or not: the caller's question), NO_PLANS when it has none (it is
+    then played with RULES LIGHT re-planning online and the Player says so: user, 11 December 2026,
+    Mission_plans_specification.md decision 6)."""
     try:
         doc = load(path)
     except DocumentError as exc:
@@ -314,19 +321,15 @@ def playable(path: str):
 def playable_doc(doc: Document, path: str):
     """playable for a document already read (Radar Suite: the document held in memory, judged at each edit); path:
     the file it is (or will be) saved to, whose name is part of the mission's signature (the flight plan's source)."""
-    from loop import plan as lp
     if doc.scenario is None:
         raise NotPlayable("no scenario in this file: prepare its scenario first")
     try:
         mission = working_mission(doc, path)
-        t = float(mission[LINK_KEY]["t_s"])
-        entry = lp.select(kept_entries(mission.get(RESULTS_KEY)), t, mission_signature(mission))
-    except lp.PlanError as exc:
-        raise NotPlayable(str(exc)) from None
     except (KeyError, TypeError, ValueError) as exc:
-        raise NotPlayable(f"no mission linked to the scenario at an instant ({exc}): link it to the scenario at an "
-                          f"instant, then run its exact calculation") from None
-    exact = entry["exact"]
-    if exact.get("cancelled"):
-        raise NotPlayable("the exact calculation kept was cancelled: run it again")
-    return doc.scenario, mission, (exact.get("verdict") or {}).get("state")
+        raise NotPlayable(f"the mission of this file cannot be read with its scenario ({exc})") from None
+    from . import mission_plans as mps
+    s = mps.current(mission, path)
+    return doc.scenario, mission, (NO_PLANS if s is None else mps.worst_verdict(s))
+
+
+NO_PLANS = "NO PLANS"                            # playable: no current mission plans (played with RULES LIGHT online)

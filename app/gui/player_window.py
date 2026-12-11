@@ -94,9 +94,9 @@ class PlayerWindow(QMainWindow):
         except document.NotPlayable as exc:
             QMessageBox.warning(self, TITLE, f"{os.path.basename(path)} cannot be played:\n\n{exc}")
             return
-        if state != "OK":
+        if state not in ("OK", document.NO_PLANS):
             ans = QMessageBox.question(
-                self, TITLE, f"The plan kept for {os.path.basename(path)} has the verdict "
+                self, TITLE, f"The mission plans of {os.path.basename(path)} have the verdict "
                 f"{state or 'unknown'}, not OK.\n\nPlay it anyway?", QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
             if ans != QMessageBox.Yes:
                 return

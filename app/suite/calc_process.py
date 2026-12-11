@@ -40,8 +40,15 @@ def _serve(conn) -> None:
             return
         if msg is None:
             return
-        mission, progress_file, checkpoint_dir = msg
         try:
+            if msg[0] == "mission_plans":                 # every plan of the mission (sim/mission_plans.compute)
+                from sim import mission_plans as mps
+                _op, path, kind = msg
+                res = mps.compute(path, kind, progress_cb=lambda d, n, s: conn.send(("progress", d, n, s)),
+                                  stage_cb=lambda text: conn.send(("stage", text)))
+                conn.send(("done", res))
+                continue
+            mission, progress_file, checkpoint_dir = msg
             res = mo.run(mission, progress_cb=lambda d, n, s: conn.send(("progress", d, n, s)),
                          stage_cb=lambda text: conn.send(("stage", text)), progress_file=progress_file,
                          checkpoint_dir=checkpoint_dir)
@@ -94,14 +101,23 @@ class CalcServer:
 
     def run(self, mission: dict, progress_file: Optional[str], checkpoint_dir: Optional[str],
             on_event: Callable[..., None], stop: Callable[[], bool]) -> dict:
+        return self._call((mission, progress_file, checkpoint_dir), on_event, stop,
+                          {"cancelled": True, "sectors": [], "warnings": ["stopped at once (Cancel)"]})
+
+    def mission_plans(self, path: str, kind: str, on_event: Callable[..., None], stop: Callable[[], bool]) -> dict:
+        """Every plan of the work file at path (sim/mission_plans.compute, Mission_plans_specification.md), of type
+        kind; a stop keeps the instants already done on disk (the next calculation resumes after them)."""
+        return self._call(("mission_plans", path, kind), on_event, stop, {"cancelled": True, "complete": False})
+
+    def _call(self, msg, on_event: Callable[..., None], stop: Callable[[], bool], cancelled: dict) -> dict:
         with self._lock:
             if self._proc is None or not self._proc.is_alive():
                 self._start()
-            self._conn.send((mission, progress_file, checkpoint_dir))
+            self._conn.send(msg)
             while True:
                 if stop():
                     self.kill()
-                    return {"cancelled": True, "sectors": [], "warnings": ["stopped at once (Cancel)"]}
+                    return dict(cancelled)
                 try:
                     ready = self._conn.poll(POLL_S)
                 except (EOFError, OSError):

@@ -22,6 +22,7 @@ CSC = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "Microsoft.NET",
 LAUNCHERS: Tuple[Tuple[str, Optional[str]], ...] = (
     ("Scenario Editor", os.path.join(APP, "assets", "icons", "scenario_editor.ico")),
     ("Radar Mission Preparation", os.path.join(APP, "assets", "icons", "radar_mission_preparation.ico")),
+    ("Radar Mission Player", os.path.join(APP, "assets", "icons", "radar_mission_player.ico")),
 )
 
 

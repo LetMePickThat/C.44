@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-GEN_APP_ICON -- the icons of the two tools, same frame and colours, drawn by Pillow, 4x supersampled:
+GEN_APP_ICON -- the icons of the tools, same frame and colours, drawn by Pillow, 4x supersampled:
   - Scenario Editor (user, 30 October 2026), in the colours of its three 3D views: a planet (Global, blue), its orbit
     (Orbital, orange) and on it a manoeuvre node (Ship, green), from which the edited trajectory leaves, dashed;
   - Radar Mission Preparation (user, 10 November 2026): an ultra-simplified ship seen from its side, with watch
-    volumes leaving its radar panels (see draw_prep).
+    volumes leaving its radar panels (see draw_prep);
+  - Radar Mission Player (user, 11 December 2026): range rings, a beam, plots and the play symbol (see draw_player).
 The small sizes drop the details and thicken the lines, to stay readable.
 Writes assets/icons/<name>.ico (16 to 256 px) and .png (256 px).
 Run again whenever the icon changes:
@@ -170,7 +171,65 @@ def draw_prep(size: int) -> Image.Image:
     return base.resize((size, size), Image.LANCZOS)
 
 
-ICONS = (("scenario_editor", draw), ("radar_mission_preparation", draw_prep))
+# Radar Mission Player (user, 11 December 2026): the play of the radar seen as in its ship view: range rings around
+# the ship (green, the ship view's colour), a search beam (blue, as the beams of the play), plots (yellow, the pending
+# colour; one full and bigger, a confirmed plot) and the play symbol (white) in the lower right corner.
+PLOT = "#ffd84a"
+RINGS_C = (70.0, 186.0)                 # centre of the rings (the ship), on a 256 px canvas
+RINGS_R = (52.0, 100.0, 148.0)
+BEAM_DEG = (-62.0, -38.0)               # the beam's edges (screen angles, 0 = right, negative = up)
+PLOTS = ((150.0, 92.0, 7.0), (176.0, 128.0, 6.0), (118.0, 70.0, 6.0), (190.0, 74.0, 11.0))   # x, y, radius
+
+
+def draw_player(size: int) -> Image.Image:
+    px = size * SS
+    k = px / 256.0
+    small = size < 48
+    base = Image.new("RGBA", (px, px), (0, 0, 0, 0))
+    frame = (4 * k, 4 * k, 252 * k, 252 * k)
+    ImageDraw.Draw(base).rounded_rectangle(frame, radius=46 * k, fill=BG, outline=EDGE, width=round(5 * k))
+    clip = Image.new("L", (px, px), 0)
+    ImageDraw.Draw(clip).rounded_rectangle(frame, radius=46 * k, fill=255)
+    art = Image.new("RGBA", (px, px), (0, 0, 0, 0))
+    cx, cy = RINGS_C
+    # the beam: a wedge from the ship to the outer ring, translucent
+    layer = Image.new("RGBA", (px, px), (0, 0, 0, 0))
+    ld = ImageDraw.Draw(layer)
+    a0, a1 = (math.radians(a) for a in BEAM_DEG)
+    rb = RINGS_R[-1] + 30.0
+    wedge = [(cx, cy)] + [(cx + rb * math.cos(a0 + (a1 - a0) * i / 16.0), cy + rb * math.sin(a0 + (a1 - a0) * i / 16.0))
+                          for i in range(17)]
+    rgb = tuple(int(BLUE[i:i + 2], 16) for i in (1, 3, 5))
+    ld.polygon([(x * k, y * k) for x, y in wedge], fill=rgb + (120 if small else 90,))
+    art.alpha_composite(layer)
+    d = ImageDraw.Draw(art)
+    rings = RINGS_R[1:2] if small else RINGS_R
+    for r in rings:                                                               # the range rings
+        d.ellipse(((cx - r) * k, (cy - r) * k, (cx + r) * k, (cy + r) * k), outline=GREEN,
+                  width=round((12.0 if small else 5.0) * k))
+    rs = 14.0 if small else 10.0                                                  # the ship
+    d.ellipse(((cx - rs) * k, (cy - rs) * k, (cx + rs) * k, (cy + rs) * k), fill=WHITE)
+    for i, (x, y, r) in enumerate(PLOTS):                                         # the plots
+        if small and i in (0, 2):
+            continue
+        r = r * (2.0 if small else 1.0)
+        if i == len(PLOTS) - 1:                                                   # a confirmed plot: full, bigger
+            d.ellipse(((x - r) * k, (y - r) * k, (x + r) * k, (y + r) * k), fill=PLOT, outline=BG,
+                      width=round(3 * k))
+        else:
+            d.ellipse(((x - r) * k, (y - r) * k, (x + r) * k, (y + r) * k), fill=PLOT)
+    # the play symbol, lower right, on a dark disc so it reads over the rings
+    px0, py0, pr = 188.0, 190.0, 50.0 if small else 44.0
+    d.ellipse(((px0 - pr) * k, (py0 - pr) * k, (px0 + pr) * k, (py0 + pr) * k), fill=BG, outline=WHITE,
+              width=round((10.0 if small else 6.0) * k))
+    t = 0.55 * pr
+    d.polygon([((px0 - 0.5 * t) * k, (py0 - 0.87 * t) * k), ((px0 + t) * k, py0 * k),
+               ((px0 - 0.5 * t) * k, (py0 + 0.87 * t) * k)], fill=WHITE)
+    base.paste(art, (0, 0), Image.composite(art.getchannel("A"), Image.new("L", (px, px), 0), clip))
+    return base.resize((size, size), Image.LANCZOS)
+
+
+ICONS = (("scenario_editor", draw), ("radar_mission_preparation", draw_prep), ("radar_mission_player", draw_player))
 
 
 def main() -> None:

@@ -27,6 +27,7 @@ import threading
 import time
 from typing import Optional
 
+import numpy as np
 from PyQt5.QtCore import QObject, QThread, pyqtSignal
 
 from core.infra.params import P
@@ -58,10 +59,8 @@ class _SetupWorker(QThread):
             tp = tables_cache_path(setup.plan_cache)
             self.progress.emit("look tables and engine", -1.0)
             player = RadarPlayer(lambda: FastEngine(setup.inputs, setup.mission, seed=setup.seed, tables_path=tp))
-            from loop import replan as lr          # rule planner P6: the plan again every replan_period_s
-            replanner = (lr.BackgroundReplanner(rr.mission_at_fn(setup), float(setup.inputs.meta["t_nav_s"]),
-                                                setup.duration_s, nav=setup.inputs.nav)
-                         if lr.REPLAN_PERIOD_S > 0 else None)
+            # (the mission plans at their instants; without them RULES LIGHT online: Mission_plans_specification.md)
+            replanner = setup.replanner(background=True)
             self.progress.emit("drift meter (the sky of the plan)", -1.0)
             from sim import radar_drift as rd
             meter = rd.DriftMeter(setup.oracle.sc, setup.oracle.truth, float(setup.inputs.meta["t_nav_s"]),
@@ -171,6 +170,7 @@ class RadarLayer(QObject):
     status = pyqtSignal(str, float)                 # (text, fraction; < 0: no fraction)
     ready = pyqtSignal()
     failed = pyqtSignal(str)
+    notice = pyqtSignal(str)                        # said once loaded (no mission plans: RULES LIGHT online)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -216,6 +216,28 @@ class RadarLayer(QObject):
         the radar does not run."""
         return self.player.beams_between(t_a, t_b) if self.player is not None and self.active else None
 
+    def conf_looks_between(self, t_a: float, t_b: float):
+        """Gap E: the confirmation looks of a frame covering (t_a, t_b] (loop.player.RadarPlayer.conf_looks_between:
+        directions, ranges, bands), empty when the radar does not run (the method was missing here: the Player
+        stopped on it with the beams shown, user 11 December 2026)."""
+        if self.player is None or not self.active:
+            return np.zeros((0, 3)), np.zeros(0), []
+        return self.player.conf_looks_between(t_a, t_b)
+
+    def conf_beams_between(self, t_a: float, t_b: float):
+        """The confirmation beams of a frame, up to their plots (loop.player.RadarPlayer.conf_beams_between); None
+        when the radar does not run."""
+        return self.player.conf_beams_between(t_a, t_b) if self.player is not None and self.active else None
+
+    def confirmed(self, p) -> bool:
+        """Gap E: the plot p confirmed (loop.player.RadarPlayer.confirmed); False when the radar does not run."""
+        return bool(self.player.confirmed(p)) if self.player is not None and self.active else False
+
+    def latency(self):
+        """Gap E: per face (confirmation latency 95 %, required) s (loop.player.RadarPlayer.latency); {} when the
+        radar does not run."""
+        return self.player.latency() if self.player is not None and self.active else {}
+
     def rates(self):
         """M7, M17: per face looks / detections / false alarms per second (None when the radar does not run)."""
         return self.player.rates() if self.player is not None and self.active else None
@@ -242,7 +264,7 @@ class RadarLayer(QObject):
         self._worker.progress.connect(lambda s, f: self.status.emit(s, f))
         self._worker.done.connect(self._on_ready)
         self._worker.failed.connect(self._on_failed)
-        self.status.emit("radar: preparing the plan of the kept exact calculation", -1.0)
+        self.status.emit("radar: preparing the mission plans", -1.0)
         self._worker.start()
 
     def _on_ready(self, setup, made) -> None:
@@ -260,6 +282,8 @@ class RadarLayer(QObject):
         self._drift.start()
         self.status.emit("radar: ready", 1.0)
         self.ready.emit()
+        if setup.notice:                            # decision 6: said once the mission is loaded
+            self.notice.emit(setup.notice)
 
     def _on_failed(self, msg: str) -> None:
         self.status.emit(f"radar: {msg}", -1.0)

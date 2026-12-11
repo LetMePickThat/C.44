@@ -37715,5 +37715,152 @@
     }
    }
   ]
+ },
+ "mission_plans": {
+  "sets": [
+   {
+    "version": 1,
+    "kind": "LIGHT",
+    "mission_sig": "af02b68aa3e2c4b90d54e9e04ef37996f19e2712",
+    "computed": "11 Dec 23:51",
+    "model_version": "6.55.2",
+    "complete": true,
+    "n_instants": 10,
+    "instants": [
+     {
+      "verdict": "OK",
+      "energy_max": 0.0354,
+      "time_max": 0.0051,
+      "volumes": {
+       "S01": "OK",
+       "S02": "RELIEVED"
+      },
+      "t_s": 0.0,
+      "why": "start",
+      "wall_s": 125.72407039999962,
+      "reused": true
+     },
+     {
+      "verdict": "OK",
+      "energy_max": 0.0354,
+      "time_max": 0.0051,
+      "volumes": {
+       "S01": "OK",
+       "S02": "RELIEVED"
+      },
+      "t_s": 60.0,
+      "why": "period",
+      "wall_s": 66.63635110000178,
+      "reused": true
+     },
+     {
+      "verdict": "OK",
+      "energy_max": 0.0354,
+      "time_max": 0.0051,
+      "volumes": {
+       "S01": "OK",
+       "S02": "RELIEVED"
+      },
+      "t_s": 120.0,
+      "why": "period",
+      "wall_s": 34.31498339999962,
+      "reused": true
+     },
+     {
+      "verdict": "OK",
+      "energy_max": 0.0354,
+      "time_max": 0.0051,
+      "volumes": {
+       "S01": "OK",
+       "S02": "RELIEVED"
+      },
+      "t_s": 180.0,
+      "why": "period",
+      "wall_s": 15.889394599995285,
+      "reused": true
+     },
+     {
+      "verdict": "OK",
+      "energy_max": 0.0354,
+      "time_max": 0.0051,
+      "volumes": {
+       "S01": "OK",
+       "S02": "RELIEVED"
+      },
+      "t_s": 240.0,
+      "why": "period",
+      "wall_s": 25.089489400001185,
+      "reused": true
+     },
+     {
+      "verdict": "OK",
+      "energy_max": 0.0354,
+      "time_max": 0.0051,
+      "volumes": {
+       "S01": "OK",
+       "S02": "RELIEVED"
+      },
+      "t_s": 257.0,
+      "why": "attitude",
+      "wall_s": 16.17663850000099,
+      "reused": true
+     },
+     {
+      "verdict": "OK",
+      "energy_max": 0.0354,
+      "time_max": 0.0051,
+      "volumes": {
+       "S01": "OK",
+       "S02": "RELIEVED"
+      },
+      "t_s": 317.0,
+      "why": "period",
+      "wall_s": 31.865975400003663,
+      "reused": true
+     },
+     {
+      "verdict": "OK",
+      "energy_max": 0.0354,
+      "time_max": 0.0051,
+      "volumes": {
+       "S01": "OK",
+       "S02": "RELIEVED"
+      },
+      "t_s": 377.0,
+      "why": "period",
+      "wall_s": 24.730201400001533,
+      "reused": true
+     },
+     {
+      "verdict": "OK",
+      "energy_max": 0.0354,
+      "time_max": 0.0051,
+      "volumes": {
+       "S01": "OK",
+       "S02": "RELIEVED"
+      },
+      "t_s": 437.0,
+      "why": "period",
+      "wall_s": 24.774369499995373,
+      "reused": true
+     },
+     {
+      "verdict": "OK",
+      "energy_max": 0.0354,
+      "time_max": 0.0051,
+      "volumes": {
+       "S01": "OK",
+       "S02": "RELIEVED"
+      },
+      "t_s": 497.0,
+      "why": "period",
+      "wall_s": 15.957003600000462,
+      "reused": true
+     }
+    ],
+    "store": "KKV test.mission_plans\\light_af02b68aa3e2c4b9",
+    "wall_s": 204.27085919999809
+   }
+  ]
  }
 }

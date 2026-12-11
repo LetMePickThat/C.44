@@ -181,13 +181,6 @@ class WorkDocument(QObject):
     def _play_state(self) -> StepState:
         if self.doc.scenario is None:
             return StepState("⛔ blocked", BLOCK, "no scenario in this work file: build its scenario first", 0)
-        entry = self.kept_plan()                    # (the suite's own words for the plan; the rest: playable_doc)
-        if entry is None:
-            return StepState("\u26D4 blocked", BLOCK, f"no plan kept at t_nav = {sd.t_nav(self.doc):g} s: compute it "
-                             f"in Mission", 1)
-        if entry.get("mission_sig") != sd.mission_signature(self.working_mission()):
-            return StepState("\u26D4 blocked", BLOCK, "the mission or its scenario changed since its plan was "
-                             "computed: compute it again in Mission", 1)
         try:
             _sc, _m, verdict = sd.playable_doc(self.doc, self.path or UNTITLED)
         except sd.NotPlayable as exc:
@@ -195,6 +188,9 @@ class WorkDocument(QObject):
         if self.path is None or self.modified():
             return StepState("⛔ blocked", BLOCK, "unsaved changes: the radar plays the file on disk, save it "
                              "first", None)
+        if verdict == sd.NO_PLANS:                  # (user, 11 December 2026: played, not refused)
+            return StepState("\u25B6 ready (no mission plans)", WARN, "no current mission plans: the play re-plans "
+                             "online with RULES LIGHT (Calculate > Mission plans computes them)")
         if verdict != "OK":
             return StepState("▶ ready (verdict not OK)", WARN, f"the plan's verdict is {verdict or '?'}, not OK: "
                              f"the play will ask before starting")

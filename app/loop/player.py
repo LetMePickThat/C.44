@@ -157,9 +157,13 @@ class RadarPlayer:
         if len(self._status) > 200000:
             self._status = dict(list(self._status.items())[-100000:])
         vol = getattr(getattr(self._eng, "outcome", None), "volume", {})
+        info = getattr(getattr(self._eng, "cm", None), "look_info", {})
         for lk in getattr(st, "conf_looks", ()):
             sid = str(lk.waveform).rpartition(":")[0]
-            self._conf_looks.append((float(lk.t_s), lk.dir_ship, float(vol.get(sid, (1000.0,))[0]), lk.band))
+            r_km, dur = info.pop(int(lk.look_id), (float(vol.get(sid, (1000.0,))[0]), 0.0))
+            # (t, direction, range of the plot confirmed, band, face, -3 dB width, duration)
+            self._conf_looks.append((float(lk.t_s), lk.dir_ship, float(r_km), lk.band, int(lk.face),
+                                     float(lk.hpbw_deg), float(dur)))
         if st.n_looks:
             faces = np.asarray(st.ev["face"])[st.lk_e]
             c[0] = np.bincount(faces, minlength=4)[:4]
@@ -214,6 +218,19 @@ class RadarPlayer:
     def confirmed(self, p: Plot) -> bool:
         """Gap E: the plot's confirmation succeeded (or it is a confirmed plot seen again)."""
         return p.job == -2 or self._status.get(p.job) == "confirmed"
+
+    def conf_beams_between(self, t_a: float, t_b: float):
+        """The confirmation looks transmitting in (t_a, t_b] (their real duration; t_a == t_b: at t_b) as beams up to
+        the plot they confirm (loop.beams.confirmation_cones: the format of beams_between)."""
+        from . import beams as bm
+        with self._lock:
+            ta, tb = float(t_a), float(t_b)
+            sel = [x for x in self._conf_looks
+                   if x[0] <= tb and ((x[0] + x[6] > ta) if tb > ta else (x[0] + x[6] >= ta))]
+        if not sel:
+            return bm.confirmation_cones(np.zeros(0, np.int64), np.zeros((0, 3)), np.zeros(0), np.zeros(0))
+        return bm.confirmation_cones(np.array([x[4] for x in sel]), np.array([x[1] for x in sel], float),
+                                     np.array([x[5] for x in sel]), np.array([x[2] for x in sel]))
 
     def conf_looks_between(self, t_a: float, t_b: float) -> Tuple[np.ndarray, np.ndarray, List[str]]:
         """Gap E: the confirmation looks transmitted in (t_a, t_b] (paused: within BEAM_KEEP_S before t_b): their

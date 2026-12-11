@@ -172,6 +172,9 @@ class ConfirmManager:
         self.eclipsed: Optional[Callable[[str, float], bool]] = None
         self.n_eclipsed = np.zeros(4, np.int64)               # echoes of confirmation looks lost in a slot, per face
         self.looks: List[Look] = []                           # the confirmation looks transmitted (drained)
+        # per confirmation look id: (range km of the plot it confirms, at the look; its duration s), for the display
+        # of its beam up to that plot (user, 11 December 2026); read and dropped by loop/player
+        self.look_info: Dict[int, Tuple[float, float]] = {}
         self.echoes: list = []
         self._jid = 0
         self._run = 0
@@ -356,6 +359,7 @@ class ConfirmManager:
         lk = Look(look_id=look_id(), t_s=float(t_s), face=j.face, band="S", dir_ship=tuple(float(x) for x in d),
                   freq_ghz=sc.f_s, pol="V", waveform=plan_ref(j.sid, j.bin), hpbw_deg=hp)
         self.looks.append(lk)
+        self._info(lk, j, j.search_dur_s * 10.0 ** (sc.m_touch_db / 10.0))
         st = self.tables.sectors.get(j.sid)
         if st is None or not st.valid[j.bin]:
             return False
@@ -427,6 +431,7 @@ class ConfirmManager:
             lk = Look(look_id=look_id(), t_s=float(t), face=j.face, band="Ku", dir_ship=tuple(float(x) for x in db),
                       freq_ghz=sc.f_ku, pol="V", waveform=f"{j.sid}:ku", hpbw_deg=float(hp))
             self.looks.append(lk)
+            self._info(lk, j, sc.ku_look_s)
             for e in oracle(lk):
                 if not self._in_gate(j, e, t) or not e.range_km > 0.0:
                     continue
@@ -443,6 +448,12 @@ class ConfirmManager:
         return hit
 
     # ------------------------------------------------------------------------------------------- output
+    def _info(self, lk: Look, j: "Job", dur_s: float) -> None:
+        if len(self.look_info) > 200000:
+            self.look_info.clear()
+        r = float(j.r_km) + 1e-3 * float(j.vr_mps) * (float(lk.t_s) - float(j.t_r))   # (the plot's range at the look)
+        self.look_info[int(lk.look_id)] = (max(r, 0.0), float(dur_s))
+
     def drain(self) -> Tuple[List[Look], list, List[dict], np.ndarray]:
         out = (self.looks, self.echoes, self.results, self.n_eclipsed)
         self.looks, self.echoes, self.results, self.n_eclipsed = [], [], [], np.zeros(4, np.int64)

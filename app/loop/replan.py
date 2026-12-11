@@ -141,7 +141,8 @@ def swap_engine(old, plan: dict, t: float, seed: int, engine_cls=None):
     inputs = replace(old.inputs, plan={k: v for k, v in plan.items() if k != "mission"},
                      meta=dict(old.inputs.meta, plan_t_s=float(plan["t_s"]),
                                        planner=_rules_kind(plan)))
-    eng = engine_cls(inputs, copy.deepcopy(plan["mission"]), seed=seed, tables_path=None)
+    eng = engine_cls(inputs, copy.deepcopy(plan["mission"]), seed=seed,
+                     tables_path=plan.get("tables_path"))    # (mission plans: their tables kept beside them)
     # (the tasks started before t dropped: no look judged; the look ids follow old's; gap E: the confirmations in
     # progress in old end with it, its confirmed plots are not handed over: until the tracking, gap F)
     eng.start_at(float(t), after=old)
@@ -241,3 +242,63 @@ class BackgroundReplanner:
         if self._ex is not None:
             self._ex.shutdown(wait=False, cancel_futures=True)
             self._ex = None
+
+
+class PrecomputedPlans:
+    """Mission plans (Documentation/Mission_plans_specification.md, user 11 December 2026): every plan of the mission
+    computed beforehand, at the instants the world side found; the play swaps the engine to the plan of an instant
+    when it reaches it (decision 5: no delay, the 2050 assumption), and after a seek to the plan holding there.
+    load(t_k) -> the detailed plan of the instant t_k (format of swap_engine); the engine starts on the plan of
+    instants[0]. The same calls as BackgroundReplanner (poll, reset, close, on, log, grid.period)."""
+
+    def __init__(self, instants: List[float], load: Callable[[float], dict], kind: str = "",
+                 whys: Optional[List[str]] = None):
+        from types import SimpleNamespace
+        self.instants = sorted(float(t) for t in instants)
+        if not self.instants:
+            raise ValueError("mission plans: no instant")
+        self.load = load
+        self.kind = kind
+        self.whys = dict(zip(self.instants, whys or []))
+        self.grid = SimpleNamespace(period=-1.0)       # (the display: the mission plans, not a period)
+        self.current = self.instants[0]                # the instant of the plan the engine plays
+        self.log: List[dict] = []
+
+    @property
+    def on(self) -> bool:
+        return True
+
+    def at(self, t: float) -> float:
+        """The instant whose plan holds at t (the last one at or before t; the first one before it)."""
+        before = [x for x in self.instants if x <= float(t) + 1e-9]
+        return before[-1] if before else self.instants[0]
+
+    def next_after(self, t: float) -> Optional[float]:
+        after = [x for x in self.instants if x > float(t) + 1e-9]
+        return after[0] if after else None
+
+    def reset(self) -> None:
+        """A seek or a restart: the engine is back on the plan of the first instant."""
+        self.current = self.instants[0]
+
+    def poll(self, player, seed: int) -> Optional[dict]:
+        t_k = self.at(player.t)
+        if abs(t_k - self.current) <= 1e-9:
+            return None
+        t0 = time.perf_counter()
+        try:
+            plan = self.load(t_k)
+        except Exception as exc:  # noqa: BLE001 -- a plan file that does not read: the current plan kept, said
+            rec = {"t_asked_s": t_k, "t_done_s": player.t, "error": f"{type(exc).__name__}: {exc}"}
+            self.current = t_k
+            self.log.append(rec)
+            return rec
+        t_done = player.swap_plan(plan, seed)
+        self.current = t_k
+        rec = {"t_asked_s": t_k, "t_done_s": t_done, "plan_wall_s": 0.0, "load_s": time.perf_counter() - t0,
+               "delay_s": max(0.0, t_done - t_k), "why": self.whys.get(t_k, "mission plan"), "precomputed": True}
+        self.log.append(rec)
+        return rec
+
+    def close(self) -> None:
+        pass

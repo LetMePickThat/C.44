@@ -1365,6 +1365,7 @@ class SimView(QWidget):
         self.radar.status.connect(self._radar_status)
         self.radar.ready.connect(self._radar_ready)
         self.radar.failed.connect(self._radar_failed)
+        self.radar.notice.connect(self._radar_notice)
         # the axes the ship carries (user, 29 October 2026): its X, Y, Z axes and the faces' (arrays') normals of
         # the model, the 1:1 ship axes, the attitude triad of the global view
         self.cb_los = uc.Toggle("array lines", tip="Ship view: a line from the ship to each object, in the "
@@ -1995,7 +1996,7 @@ class SimView(QWidget):
     def _enable_playback(self, on: bool) -> None:
         for w in (self.bt_back, self.bt_fwd, self.slider, self.cb_speed):
             w.setEnabled(on)
-        self.bt_play.setEnabled(on and self._valid)
+        self.bt_play.setEnabled(on and self._valid and not getattr(self, "_radar_pending", False))
 
     def set_valid(self, ok: bool) -> None:
         """The editor's validation (user, 30 October 2026): a scenario with problems cannot be played, Play greyed
@@ -2004,7 +2005,7 @@ class SimView(QWidget):
         self._update_prop()
         if self._playing and not ok:
             self.toggle_play()
-        self.bt_play.setEnabled(ok and self.truth is not None)
+        self.bt_play.setEnabled(ok and self.truth is not None and not getattr(self, "_radar_pending", False))
 
     def set_time(self, t: float) -> None:
         self.t = float(np.clip(t, 0.0, self.duration()))
@@ -2030,6 +2031,8 @@ class SimView(QWidget):
         self.radar.seek(self.t)
 
     def toggle_play(self) -> None:
+        if getattr(self, "_radar_pending", False):    # (user, 11 December 2026: no play / pause until the radar
+            return                                    # is ready)
         if self.read_only and not self._playing:      # (bug of 6 December 2026: the hidden clock of the mission
             return                                    # preparation's global view went on after its pause)
         if self._playing:
@@ -2057,6 +2060,8 @@ class SimView(QWidget):
         its cache is missing or stale), then played with the clock."""
         if self._playing:
             self.toggle_play()
+        self._radar_pending = True                    # (play / pause greyed until ready or failed)
+        self.bt_play.setEnabled(False)
         self.radar.activate(path, t0_s=self.t, speed=1.0)
 
     def stop_radar(self) -> None:
@@ -2064,6 +2069,8 @@ class SimView(QWidget):
         if self._playing:
             self.toggle_play()
         self.radar.deactivate()
+        self._radar_pending = False
+        self.bt_play.setEnabled(self._valid and self.truth is not None)
         self._radar_on = False
         self._set_speeds(SPEEDS)
         self.lb_pace.setVisible(False)
@@ -2074,7 +2081,15 @@ class SimView(QWidget):
         if frac >= 0.0:
             self.progress.setValue(int(round(1000 * frac)))
 
+    def _radar_notice(self, text: str) -> None:
+        """Mission plans decision 6 (user, 11 December 2026): the mission is played without mission plans, said on
+        screen once it is loaded (not a refusal)."""
+        self._plans_notice = text
+        QMessageBox.information(self, "Radar", text)
+
     def _radar_ready(self) -> None:
+        self._radar_pending = False
+        self.bt_play.setEnabled(self._valid and self.truth is not None)
         self._radar_on = True
         self._set_speeds(RADAR_SPEEDS)
         self.radar.seek(self.t)
@@ -2099,7 +2114,17 @@ class SimView(QWidget):
         return not (self.radar.active and self.radar_view == "radar")
 
     def _radar_shows_plots(self) -> bool:
-        return self.radar.active and self.radar_view != "truth" and not self._global()
+        # (user, 11 December 2026: the plots in every view, the global one included)
+        return self.radar.active and self.radar_view != "truth"
+
+    def _ship_points(self, pts: np.ndarray, t: float) -> np.ndarray:
+        """Points in the ship frame (km from the centre of gravity) -> the view's coordinates at t: the ship and
+        orbital views turn them (_ship_to_view); the global view places them in ICRF around OWNSHIP."""
+        if self._global():
+            r, _v = sgeo.states_at(self.truth, float(t))
+            m = self.truth.attitude("ship", float(min(t, self.duration())))
+            return r[0] + np.asarray(pts, float) @ m.T
+        return np.asarray(pts, float) @ self._ship_to_view(t).T
 
     def _draw_detections(self) -> None:
         """M6, M11, M12: one 6-px dot per detection at its measured direction and range, the pending colour (no
@@ -2115,8 +2140,24 @@ class SimView(QWidget):
         # pending ones as before
         conf = np.array([self.radar.confirmed(p) for p, _a in plots], bool)
         pos = np.array([p.pos_ship_km for p, _a in plots], float)
-        pts = (sgeo.ARRAY_KM + pos) @ self._ship_to_view(self.t).T
+        pts = self._ship_points(sgeo.ARRAY_KM + pos, self.t)
         alpha = np.array([a for _p, a in plots])
+        # the range projection as for the objects (user, 11 December 2026): partial, the plots and their copies in the
+        # plane of the rings linked by the arcs; full, the copies only
+        proj_on = self.cb_proj.isChecked() and not self._global()
+        if proj_on:
+            flat = self._to_plane(pts)
+            if self.tg_proj_full.isChecked():
+                pts = flat
+            else:
+                rgb = np.array([_rgb(IDENTITY_COLORS.get("unknown" if c else "pending", "#FFFF00")) for c in conf],
+                               np.uint8)                        # (0-255, as the objects' colours)
+                self._proj_arcs(f"{DYN}radar_plots_arcs", pts, rgb)
+                rgba = np.empty((len(pts), 4), np.uint8)
+                rgba[:, :3] = rgb
+                rgba[:, 3] = np.clip(np.where(conf, 1.0, alpha) * 0.8 * 255.0, 0, 255).astype(np.uint8)
+                self._poly(f"{DYN}radar_plots_proj", flat, rgb=rgba, style="points", point_size=PLOT_SIZE_PX,
+                           render_points_as_spheres=False, lighting=False)
         for nm, sel, size, col, a in ((name, ~conf, PLOT_SIZE_PX, "pending", alpha),
                                       (f"{DYN}radar_plots_confirmed", conf, CONFIRMED_SIZE_PX, "unknown",
                                        np.ones(len(plots)))):
@@ -2143,44 +2184,42 @@ class SimView(QWidget):
         if self._radar_shows_plots() and self.bt_beams.isChecked():
             if t_a is None or t_a > t or t - t_a > BEAM_KEEP_S:   # (a jump, a restart: the instant alone)
                 t_a = t
-            got = self.radar.beams_between(t_a, t)
+            if t > t_a:
+                self._beam_span = t - t_a
+            elif getattr(self, "_beam_span", 0.0) > 0.0:     # paused (user, 11 December 2026: no beam was seen, a
+                t_a = t - self._beam_span                     # dwell of ms rarely holds the instant): the looks of
+            got = self.radar.beams_between(t_a, t)            # the last frame played
+        self._draw_cones(name, edge, got, t, BEAM_COLOR)
+        self._draw_conf_looks(t_a, t)
+
+    def _draw_cones(self, name: str, edge: str, got, t: float, color: str) -> None:
+        """Beams as truncated cones (loop/beams format: base, directions, range, face), in color."""
         if got is None or len(got[2]) == 0:
             self._surface(name, np.zeros((0, 3)), np.zeros(0, np.int64))
             self._poly(edge, np.zeros((0, 3)))
-            self._draw_conf_looks(t_a, t)
             return
         base, d, rng, _face = got
         n, k = base.shape[0], base.shape[1]
         near = sgeo.ARRAY_KM + 1e-3 * base                                  # (n, k, 3) km from the centre of gravity
         far = near + rng[:, None, None] * d
-        m = self._ship_to_view(t).T
-        pts = np.concatenate([near, far], axis=1).reshape(-1, 3) @ m        # per beam: k near, then k far
+        pts = self._ship_points(np.concatenate([near, far], axis=1).reshape(-1, 3), t)   # per beam: k near, k far
         i = np.arange(k)
         j = (i + 1) % k
         quad = np.c_[np.full(k, 4), i, j, k + j, k + i]                     # (k, 5) for one beam
         off = (2 * k * np.arange(n))[:, None, None]
         faces = np.concatenate([np.full((n, k, 1), 4, np.int64), quad[None, :, 1:] + off], axis=2)
-        self._surface(name, pts, faces.ravel(), color=BEAM_COLOR, opacity=BEAM_OPACITY, lighting=False)
+        self._surface(name, pts, faces.ravel(), color=color, opacity=BEAM_OPACITY, lighting=False)
         ring = np.c_[np.full(n, k + 1), (k + np.r_[i, 0])[None, :] + 2 * k * np.arange(n)[:, None]]
-        self._poly(edge, pts, lines=ring.ravel().astype(np.int64), color=BEAM_COLOR, opacity=BEAM_OUTLINE_OPACITY,
+        self._poly(edge, pts, lines=ring.ravel().astype(np.int64), color=color, opacity=BEAM_OUTLINE_OPACITY,
                    lighting=False)
-        self._draw_conf_looks(t_a, t)
 
     def _draw_conf_looks(self, t_a, t) -> None:
-        """Gap E: the confirmation looks (S touch, Ku looks and clusters) of the frame, one line each from the arrays
-        to its volume's range, in the confirmation colour."""
-        name = f"{DYN}radar_conf_looks"
-        d, rng, _b = (self.radar.conf_looks_between(t_a if t_a is not None else t, t)
-                      if (self._radar_shows_plots() and self.bt_beams.isChecked()) else (np.zeros((0, 3)), [], []))
-        if not len(d):
-            self._poly(name, np.zeros((0, 3)))
-            return
-        near = np.repeat(sgeo.ARRAY_KM[None, :], len(d), axis=0)
-        far = near + np.asarray(rng, float)[:, None] * d
-        pts = np.concatenate([near, far], axis=0) @ self._ship_to_view(t).T
-        n = len(d)
-        lines = np.c_[np.full(n, 2), np.arange(n), n + np.arange(n)].ravel().astype(np.int64)
-        self._poly(name, pts, lines=lines, color=CONF_LOOK_COLOR, opacity=1.0, lighting=False)
+        """Gap E: the confirmation looks (S touch, Ku looks and clusters) of the frame as beams like the search ones
+        (the face's aperture, the look's real -3 dB width, its real duration) up to the plot each confirms (user, 11
+        December 2026), in the confirmation colour."""
+        got = (self.radar.conf_beams_between(t_a if t_a is not None else t, t)
+               if (self._radar_shows_plots() and self.bt_beams.isChecked()) else None)
+        self._draw_cones(f"{DYN}radar_conf_looks", f"{DYN}radar_conf_ends", got, t, CONF_LOOK_COLOR)
 
     def _surface(self, name: str, pts: np.ndarray, faces: np.ndarray, **style) -> None:
         """A dynamic surface (the M20 beams): one actor, its mesh replaced in place at each frame (the count of
@@ -2243,9 +2282,18 @@ class SimView(QWidget):
             bad = any(v is not None and abs(v) > rd.SKY_ALERT_DB for v in sky.values())
             lines.append(("sky vs plan dB " + "  ".join(parts), ALERT_COLOR if bad else TEXT_COLOR))
         period, rec = self.radar.replan()             # rule planner P6: the re-planning of the play
-        if period > 0:
+        if period < 0:                                # the mission plans, each at its instant
             if rec is None:
-                lines.append((f"re-planning every {period:g} s: plan of t_nav", TEXT_COLOR))
+                lines.append(("mission plans: plan of t = 0 s", TEXT_COLOR))
+            elif rec.get("error"):
+                lines.append((f"mission plan of {rec['t_asked_s']:.0f} s not read ({rec['error'][:50]})", ALERT_COLOR))
+            else:
+                lines.append((f"mission plan of t = {rec['t_asked_s']:.0f} s ({rec.get('why', '')})", TEXT_COLOR))
+        elif period > 0:
+            if getattr(self, "_plans_notice", ""):
+                lines.append(("NO MISSION PLANS: RULES LIGHT online", ALERT_COLOR))
+            if rec is None:
+                lines.append((f"re-planning every {period:g} s: plan of t = 0 s", TEXT_COLOR))
             elif rec.get("error"):
                 lines.append((f"re-planning failed at {rec['t_asked_s']:.0f} s ({rec['error'][:50]})", ALERT_COLOR))
             else:
@@ -2257,6 +2305,8 @@ class SimView(QWidget):
         box.set_lines(lines)
 
     def _radar_failed(self, msg: str) -> None:
+        self._radar_pending = False
+        self.bt_play.setEnabled(self._valid and self.truth is not None)
         self.lb_pace.setVisible(False)
         self._radar_hidden()
 
@@ -3422,6 +3472,14 @@ class SimView(QWidget):
         p = proj / np.maximum(rad, 1e-300)[:, None]
         self._proj_src = (proj, rgb)
         self._draw_proj_pts()
+        self._proj_arcs(f"{DYN}proj_arcs", pos, rgb)
+
+    def _proj_arcs(self, name: str, pos: np.ndarray, rgb: np.ndarray) -> None:
+        """The arcs of the range projection: from each point to its copy in the plane of the rings, on the sphere of
+        its range around the ship (dotted on screen)."""
+        rad = np.linalg.norm(pos, axis=1)
+        u = pos / np.maximum(rad, 1e-300)[:, None]
+        p = self._to_plane(pos) / np.maximum(rad, 1e-300)[:, None]
         th = np.arccos(np.clip(np.sum(u * p, axis=1), -1.0, 1.0))
         # dotted on screen (user, 29 then 30 October 2026: not to be taken for a trail or a planned trajectory,
         # dashed): each arc as a polyline, a point every PROJ_ARC_DEG, cut by _screen_lines
@@ -3435,7 +3493,7 @@ class SimView(QWidget):
         a = np.where(small, 1.0 - s, np.sin((1.0 - s) * t) / sin_t)         # slerp from u (s = 0) to p (s = 1)
         b = np.where(small, s, np.sin(s * t) / sin_t)
         arc = (a * u[arc_of] + b * p[arc_of]) * rad[arc_of][:, None]
-        self._screen_lines(f"{DYN}proj_arcs", arc, k, np.repeat(rgb, k, axis=0), PROJ_DOT_PX, front=True,
+        self._screen_lines(name, arc, k, np.repeat(rgb, k, axis=0), PROJ_DOT_PX, front=True,
                            line_width=1.5, opacity=0.8)
 
     def _draw_proj_pts(self) -> None:

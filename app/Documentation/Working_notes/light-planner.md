@@ -30,6 +30,11 @@ Names shown (user 11 Dec, option 1: display only, identifiers EXACT/RULES/LIGHT 
 RULES STANDARD, RULES LIGHT; use these words with the user. ESTIMATE kept as is for now (replacing it by RULES LIGHT
 considered, deferred; ESTIMATE is NOT ~1 s: 0.2 s per instant bare, 80-140 s with relief on MOONTEST).
 
+11 Dec late (pushed e13667a, 7a3c62e): Calculate menu no longer launches; Cancel = confirm then kill the
+calculation process (suite/calc_process.py); Delete button for kept calcs (no Delete stale); signature without
+planner, types kept side by side. Open: lever b values, settle 0.5 deg/s / hold 30 s to confirm, N3, user's
+on-screen check (Calculate, Cancel, Delete, Player with RULES LIGHT).
+
 **Why:** RULES costs 24-451 s per plan; real-time re-planning needs seconds.
 **How to apply:** next = frame lever b with the user (Ku track budget ~13-19 s still first), commit the pending v2 / lock work on "c, p"; tests only with OK
 ([[ask-before-tests]]).

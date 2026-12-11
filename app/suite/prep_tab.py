@@ -171,6 +171,7 @@ class SectorDialog(QDialog):
 class PrepTab(QWidget):
     run_requested = pyqtSignal(dict)   # frozen (deep) copy of a valid mission to optimise
     profile_requested = pyqtSignal()   # U2: the calculation along the flight plan (the Profile mode runs it)
+    mission_plans_requested = pyqtSignal(str)   # every plan of the mission (EXACT, RULES or LIGHT; user 11 Dec 2026)
     results_reopened = pyqtSignal()    # one file: a mission opened (its stored exact result may be shown)
     title_changed = pyqtSignal(str)    # the file name, " *" when modified (pass V3)
 
@@ -300,7 +301,15 @@ class PrepTab(QWidget):
         """Read-only mission while a results tab is open: every editing control is disabled (selecting a sector,
         showing / hiding volumes, the 3D view, validation and mission export stay available)."""
         self.locked = locked
-        self.lbl_locked.setVisible(locked)
+        try:
+            from PyQt5 import sip
+        except ImportError:  # (older PyQt5)
+            import sip
+        if not sip.isdeleted(self.lbl_locked):
+            self.lbl_locked.setVisible(locked)
+        # (user, 11 December 2026: "wrapped C/C++ object of type QWidget has been deleted" when a calculation ended:
+        # a control rebuilt since left its former widget in the list; the deleted ones are dropped)
+        self._edit_widgets = [w for w in self._edit_widgets if not sip.isdeleted(w)]
         for w in self._edit_widgets:
             w.setEnabled(not locked)
 
@@ -1153,6 +1162,11 @@ class PrepTab(QWidget):
                                                     lambda: self._set_calc_kind("exact"))
         self._act_profile = self._calc_menu.addAction("Along the flight plan (profile)",
                                                       lambda: self._set_calc_kind("profile"))
+        # mission plans (user, 11 December 2026, Mission_plans_specification.md): every plan the play uses
+        self._calc_menu.addSeparator()
+        self._act_mp = {k: self._calc_menu.addAction(f"Mission plans: {label}", lambda k=k: self._set_calc_kind(k))
+                        for k, label in (("mp_light", "RULES LIGHT (fastest)"), ("mp_rules", "RULES STANDARD (long)"),
+                                         ("mp_exact", "REFERENCE (very long)"))}
         self.b_run.setMenu(self._calc_menu)
         self.b_run.setPopupMode(QToolButton.MenuButtonPopup)
         self._calc_kind = "rules"                      # rule-based planner P4: the plan by the rules by default,
@@ -2225,7 +2239,8 @@ class PrepTab(QWidget):
         link = m.get(slink.LINK_KEY)
         if isinstance(link, dict):
             mission["t_nav_s"] = float(link.get("t_s", 0.0))
-        out = {"mission": mission, "results": m.get(slink.RESULTS_KEY), "profile": m.get(slink.PROFILE_KEY)}
+        out = {"mission": mission, "results": m.get(slink.RESULTS_KEY), "profile": m.get(slink.PROFILE_KEY),
+               "mission_plans": m.get(slink.MISSION_PLANS_KEY)}
         if getattr(self, "_scenario_dirty", False):
             fp = m.get(slink.FLIGHT_PLAN_KEY)
             out["scenario"] = fp.get("scenario") if isinstance(fp, dict) else None
@@ -2370,6 +2385,14 @@ class PrepTab(QWidget):
                                    "its searches replaced by rules; seconds to minutes)")
                                   + " at the mission's instant (set it with 'Use this instant' under the view); opens "
                                     "the Results. The arrow: the other kinds")
+        elif kind.startswith("mp_"):
+            name = {"mp_light": "RULES LIGHT", "mp_rules": "RULES STANDARD", "mp_exact": "REFERENCE"}[kind]
+            self.b_run.setText(f"Calculate: mission plans {name}")
+            self.b_run.setToolTip(f"Every plan the play uses, of type {name}: the instants of the scenario where the "
+                                  "plan must change (the start, each turn of the ship, the sky moved, a body or a "
+                                  "jammer entering or leaving a volume, at the latest every 60 s), a plan at each; "
+                                  "kept with the mission (the work file is saved first). REFERENCE: hours; RULES "
+                                  "STANDARD: tens of minutes; RULES LIGHT: minutes on KKV test")
         else:
             self.b_run.setText("Calculate: flight plan")
             self.b_run.setToolTip("Along the linked scenario's flight plan: each instant by the fast estimate, the "
@@ -2378,6 +2401,14 @@ class PrepTab(QWidget):
             self._on_calculate()
 
     def _on_calculate(self) -> None:
+        if self._calc_kind.startswith("mp_"):
+            if self._link is None:
+                QMessageBox.information(self, "Calculate", "A flight plan is needed: link a computed scenario first.")
+                return
+            if self._check_mission():
+                self.mission_plans_requested.emit({"mp_light": "LIGHT", "mp_rules": "RULES",
+                                                   "mp_exact": "EXACT"}[self._calc_kind])
+            return
         if self._calc_kind == "profile":
             if self._link is None:
                 QMessageBox.information(self, "Calculate", "A flight plan is needed: link a computed scenario first.")

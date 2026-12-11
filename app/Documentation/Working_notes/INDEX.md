@@ -27,3 +27,4 @@
 - [Real-time vision](realtime-vision.md) — target (user 7 Dec 2026): play the test scenario in RMP in real time up to x100, truth on/off vs CMS view, prep 1-2 h OK, +/-10 % vs exact; RMPv2 framed (RMPv2_specification.md), R0 done, next R1
 - [User runs computations](user-runs-computations.md) — never launch run_all / stage runs; prepare, then the user starts them from the GUI
 - [LIGHT planner](light-planner.md) — 11 Dec 2026: LIGHT v2 median x1.00 vs exact; levers c + a: KKV re-plans 19-22 s; lock removed; next lever b (Ku catalogue, ask values)
+- [Mission plans](mission-plans.md) — 11 Dec 2026: no base plan; all plans precomputed at scenario change instants, played at their instants; none -> RULES LIGHT online, said

@@ -13,6 +13,7 @@ cooperative cancel.
 from __future__ import annotations
 
 import os
+import time
 from typing import List, Optional
 
 from PyQt5.QtCore import QThread, QTimer, pyqtSignal
@@ -72,6 +73,37 @@ class OptimizeWorker(QThread):
         self.progress.emit(done, total, sector_id)
 
 
+class MissionPlansWorker(QThread):
+    """Every plan of the mission (sim/mission_plans.compute) in the calculation process: progress per instant,
+    cancel() stops it at once (the instants done kept on disk, the next calculation resumes after them)."""
+    progress = pyqtSignal(int, int, str)
+    finished_ok = pyqtSignal(dict)
+    failed = pyqtSignal(str)
+
+    def __init__(self, path: str, kind: str, parent=None):
+        super().__init__(parent)
+        self.path, self.kind = path, kind
+        self._cancelled = False
+
+    def cancel(self) -> None:
+        self._cancelled = True
+
+    def run(self) -> None:
+        from suite import calc_process
+
+        def event(kind, *args):
+            if kind == "progress":
+                self.progress.emit(*args)
+            elif kind == "stage":
+                self.progress.emit(-1, -1, args[0])
+        try:
+            res = calc_process.server().mission_plans(self.path, self.kind, event, lambda: self._cancelled)
+        except Exception as exc:  # noqa: BLE001 -- surfaced to the window
+            self.failed.emit(f"mission plans failed: {exc}")
+            return
+        self.finished_ok.emit(res)
+
+
 TITLE = "Radar Mission Preparation"
 TITLE_V = f"{TITLE} - V{rm.MODEL_VERSION}"     # (user, 13 November 2026: the model version in the title, to
                                               # follow the results; each result keeps its own)
@@ -101,6 +133,7 @@ class MainWindow(QMainWindow):
         # (user, 29 October 2026) the scenario is a separate tool (scenario_tool.py, gui/scenario_window.py)
         self.prep = PrepTab(mission if mission is not None else md.empty_mission(), self.grid)
         self.prep.run_requested.connect(self._run)
+        self.prep.mission_plans_requested.connect(self._run_mission_plans)
         self.prep.profile_requested.connect(self._run_profile)
         self.prep.results_reopened.connect(lambda: self._reopen_results())
         self.prep.results_reopened.connect(lambda: self.profile.forget())     # (another mission: its own profile)
@@ -306,6 +339,78 @@ class MainWindow(QMainWindow):
         self._progress_dlg.cancel_requested.connect(self._worker.cancel)
         self._worker.start()
         self._progress_dlg.show()
+
+    def _run_mission_plans(self, kind: str) -> None:
+        """Every plan of the mission of type kind (Mission_plans_specification.md): the work file saved first (the
+        plans are computed from it), then computed in the calculation process; the summary kept in the mission."""
+        if self.calculation_running():
+            QMessageBox.information(self, "Calculation", "A calculation is already running: wait for its end "
+                                    "or cancel it first.")
+            return
+        from core.estimate import rules
+        name = rules.display_name(kind)
+        if self.prep.path is None or self.prep.modified:
+            if QMessageBox.question(self, "Mission plans", "The mission plans are computed from the work file: save "
+                                    "it first?", QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes) != QMessageBox.Yes:
+                return
+            if not self.prep.save():
+                return
+        from suite.calc_progress import CalcProgress
+        self._progress_dlg = CalcProgress(self, f"Mission plans: {name}", "the instants of the scenario where the "
+                                          "plan changes, then a plan at each (instants already done reused)")
+        from core.estimate import background
+        background.pause_estimate(True)
+        self.prep.view._update_badge()
+        self._tracker = None
+        self._mp_t0 = time.perf_counter()
+        self._worker = MissionPlansWorker(self.prep.path, kind, self)
+        self._worker.finished.connect(self._resume_estimate)
+        self._worker.progress.connect(self._on_mission_plans_progress)
+        self._worker.finished_ok.connect(lambda res: self._on_mission_plans_done(kind, res))
+        self._worker.failed.connect(self._on_worker_failed)
+        self._progress_dlg.cancel_requested.connect(self._worker.cancel)
+        self._worker.start()
+        self._progress_dlg.show()
+
+    def _on_mission_plans_progress(self, done: int, total: int, text: str) -> None:
+        if not self._progress_dlg:
+            return
+        from core.infra import progress as pgr
+        el = pgr.fmt_s(time.perf_counter() - self._mp_t0)
+        if done < 0:
+            self._mp_stage = text
+            self._progress_dlg.set_progress(getattr(self, "_mp_frac", 0.0), f"{el} elapsed\n{text}")
+        else:
+            self._mp_frac = done / max(total, 1)
+            self._progress_dlg.set_progress(self._mp_frac, f"{done} / {total} plans  ·  {el} elapsed\n"
+                                            f"{getattr(self, '_mp_stage', '')}")
+
+    def _on_mission_plans_done(self, kind: str, res: dict) -> None:
+        if self._progress_dlg:
+            self._progress_dlg.finish()
+            self._progress_dlg = None
+        self._mp_frac, self._mp_stage = 0.0, ""
+        from core.estimate import rules
+        name = rules.display_name(kind)
+        if res.get("cancelled") or not res.get("complete"):
+            QMessageBox.information(self, "Mission plans", f"Mission plans {name} stopped. The plans already "
+                                    "computed are kept on disk: the next calculation resumes after them.")
+            return
+        from sim import mission_plans as mps
+        from suite import scenario_link as slink
+        self.prep.mission[slink.MISSION_PLANS_KEY] = mps.with_summary(self.prep.mission, res)
+        self.prep.save()
+        n = len(res["instants"])
+        bad = [r for r in res["instants"] if r.get("verdict") != "OK"]
+        new = sum(1 for r in res["instants"] if not r.get("reused"))
+        from core.infra import progress as pgr
+        QMessageBox.information(
+            self, "Mission plans", f"Mission plans {name}: {n} instants ({new} computed, {n - new} reused) in "
+            f"{pgr.fmt_s(res.get('wall_s', 0.0))}.\n"
+            + (f"Verdict not OK at {len(bad)} instant(s): " + ", ".join(f"{r['t_s']:g} s ({r.get('verdict')})"
+                                                                       for r in bad[:8])
+               if bad else "Verdict OK at every instant.")
+            + "\n\nThe play uses them at their instants.")
 
     def _resume_estimate(self) -> None:
         """The exact calculation ended: the fast estimate resumed and the live view asked again."""

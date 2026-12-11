@@ -209,6 +209,18 @@ class _Lane:
         return self.after_pause is not None or bool(self.ready)
 
 
+def scans_of(mission: dict, res: dict) -> dict:
+    """Per volume planned OK, its scan (the dwells' order and pointings) for each lattice shift; mission: the mission
+    for the replay (core/plan/scheduler.mission_for_replay). The costly part of a scheduler (the sky of each volume:
+    about 20 s on KKV test), so a plan computed beforehand keeps them (its "scans": sim/mission_plans.py)."""
+    secs = {s["id"]: s for s in mission["sectors"]}
+    g = res.get("global", {})
+    sph = mo._sphere(g.get("eps_min_deg", -90.0), g.get("eps_max_deg", 90.0))
+    sky = mission.get("global", {}).get("sky")
+    return {r["id"]: [so.sector_scan(secs[r["id"]], r, sph, sky, shift) for shift in range(so.N_SHIFTS)]
+            for r in res.get("sectors", []) if r.get("status") == "OK" and r["id"] in secs}
+
+
 class OnlineScheduler:
     """The looks of every face and band from the plan, advanced in time: advance(t_until) -> the events started
     before t_until, in time order; slots(band): the common slots so far (start, end)."""
@@ -224,10 +236,7 @@ class OnlineScheduler:
         secs = {s["id"]: s for s in mission["sectors"]}
         g = res.get("global", {})
         if scans is None:
-            sph = mo._sphere(g.get("eps_min_deg", -90.0), g.get("eps_max_deg", 90.0))
-            sky = mission.get("global", {}).get("sky")
-            scans = {r["id"]: [so.sector_scan(secs[r["id"]], r, sph, sky, shift) for shift in range(so.N_SHIFTS)]
-                     for r in res.get("sectors", []) if r.get("status") == "OK" and r["id"] in secs}
+            scans = scans_of(mission, res)
         self.scans = scans                      # per sector, one scan per lattice shift (the false alarms, R1 e)
         self.plans = {r["id"]: r.get("_plan") for r in res.get("sectors", []) if r.get("_plan")}
         harm = set((res.get("scheduler") or {}).get("harmonic_faces", []))

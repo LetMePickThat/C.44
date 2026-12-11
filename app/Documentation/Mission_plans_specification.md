@@ -1,0 +1,58 @@
+# Mission plans: every plan of the mission computed beforehand
+
+User, 11 December 2026: "remove the notion of base plan; on Calculate the tool finds every instant of the scenario
+where a change of plan is needed and computes a plan of the chosen fineness at each; the plans are kept with the
+mission; the Player's scheduler uses the precomputed plans at their instants. This simulates that in 2050 the ship
+would have the computing power to run REFERENCE in real time; RULES STANDARD and RULES LIGHT are lighter
+alternatives only."
+
+## Decisions (user, 11 December 2026: points 1-7 accepted as proposed, point 6 changed)
+
+1. **Instants of a new plan**, found on the scenario when the calculation starts (world side: the ship's navigation
+   and the sky the scenario gives; never the threats' truth): the start of the scenario (t = 0); the ship has turned by
+   `tool.loop.replan_attitude_deg` (2 deg) since the last instant, one per turn (at the end of the turn, below
+   `replan_settle_dps`, or `replan_hold_max_s` after it was seen); a body moved by `tool.light.sky_reuse_deg` (0.5 deg)
+   in the ship frame or changed its apparent size by `sky_reuse_dist_pct` (2 %); a body or a jammer enters or leaves a
+   volume; at the latest every `tool.loop.replan_period_s` (60 s). Scanned every `tool.mission_plans.scan_step_s`.
+2. **Cost** (one instant after the other; resumable instant by instant): KKV test ~11 instants (REFERENCE 1.5-3 h,
+   RULES STANDARD 15-35 min, RULES LIGHT ~4 min); MOONTEST_VELOCITY ~300 instants (days / 5-15 h / 1.5-3 h).
+3. **Storage**: the mission keeps the summary of each instant (key `mission_plans`, a derived section never part of
+   the mission's signature: instant, why, verdict, face loads, computing time); the detailed plans go to files next to
+   the work file (`<work file>.mission_plans/<type>_<signature>/t_<t>.pkl`, as the play's plan caches).
+4. **Any edit of the mission or the scenario makes the set stale** (its signature); the instants whose inputs did not
+   change are reused at the next calculation (their files kept), the others computed again.
+5. **Delay of application**: a plan applies at its own instant (0 s: the 2050 assumption).
+6. **Player without a current set of mission plans: it plays the mission with RULES LIGHT re-planning online**
+   (the plan of the start computed at load, then the online re-planning of P6) **and says so on screen once the
+   mission is loaded** (user: not a refusal).
+7. **Interface**: Calculate offers "Mission plans: REFERENCE / RULES STANDARD / RULES LIGHT"; the single-instant
+   calculations stay as an analysis tool (no longer the base of the play); the Profile timeline shows the instants
+   computed and their verdict.
+
+Boundary (accepted with the proposal): the precomputed plans cover what is known before the play (navigation, sky,
+structure, the mission's volumes and parameters). What depends on the play (tracks, domain of interest, threats seen)
+is handled online by the scheduler later, never by plans computed from the scenario's truth.
+
+## Steps
+
+| Step | Content | State |
+|---|---|---|
+| MP-1 | instants of a new plan (`sim/mission_plans.instants`) | coded; KKV test: 10 instants (scan 124 s) |
+| MP-2 | batch calculation, storage, resume (`sim/mission_plans.compute`, command line) | coded; KKV test RULES LIGHT 10 plans in 381 s, resume 0.03 s |
+| MP-3 | play: precomputed plans at their instants; no set: RULES LIGHT online, said | coded (`loop/replan.PrecomputedPlans`, `sim/radar_run.prepare`); headless prepare checked; play not run |
+| MP-4 | interface: Calculate entries, calculation process, Player message | coded, not seen on screen; Profile marks to do |
+| MP-5 | tests, documentation, progress | to do (tests asked first) |
+
+## Measured and changed while coding (11 December 2026)
+
+- **Sky trigger 0.5 deg was too fine**: on KKV test it fired every 17 s (the Sun and the galaxy turn ~1.7 deg/min in the
+  ship frame) and every second during the turn (the ship's own rotation moves every body): 33 instants. Changed
+  (confirmed by the user, 11 December 2026): its own threshold `tool.mission_plans.sky_trigger_deg` = 2 deg (as the attitude rule), and no sky
+  trigger while the ship turns faster than `replan_settle_dps` (the attitude rule's case). KKV test: 10 instants
+  (t = 0, 60, 120, 180, 240 period; 257 attitude; 317, 377, 437, 497 period). The LIGHT sky reuse (0.5 deg, a
+  computing shortcut, not a trigger) is unchanged.
+- **The start of the play**: t = 0 (the first instant), the mission's instant (scenario link) no longer used by the
+  play. No plan of base: the kept single-instant calculations are analysis only.
+- **Storage**: the summary in the work file's section `mission_plans` (`{"sets": [one per type]}`), written by the
+  mission preparation (and by the command line when the set is complete); plans in
+  `<work file>.mission_plans/<type>_<signature>/t_<t>.pkl` (not in the repository).

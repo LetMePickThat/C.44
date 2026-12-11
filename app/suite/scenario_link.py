@@ -40,6 +40,7 @@ SCENARIO_DIR = os.path.join(APP_DIR, "scenarios")
 LINK_KEY = document.LINK_KEY                     # {"t_s": the mission's instant} (+ "path" in the former format)
 FLIGHT_PLAN_KEY = document.FLIGHT_PLAN_KEY       # {"scenario": the scenario copied, "source": its file, "imported_utc"}
 RESULTS_KEY = document.RESULTS_KEY               # {"kept": [{"exact", "computed", "t_s", "mission_sig", "mission"}]} (5.7 F1)
+MISSION_PLANS_KEY = document.MISSION_PLANS_KEY   # {"sets": [summary per type]} (sim/mission_plans.py)
 PROFILE_KEY = document.PROFILE_KEY               # {"key": its fingerprint, "profile": the profile along the plan}
 DERIVED_KEYS = document.DERIVED_KEYS             # what a calculation never reads
 CACHE_DIR = document.CACHE_DIR                   # the runs of the copied flight plans (recomputed if gone)

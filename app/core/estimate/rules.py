@@ -207,11 +207,14 @@ def _sky_angle_deg(a: tuple, b: tuple) -> float:
     return math.degrees(math.acos(max(-1.0, min(1.0, sum(x * y for x, y in zip(ua, ub))))))
 
 
-def sky_close(prev: Optional[dict], sky: Optional[dict]) -> bool:
+def sky_close(prev: Optional[dict], sky: Optional[dict], deg: Optional[float] = None,
+              dist: Optional[float] = None) -> bool:
     """Lever a (spec 8.14): sky is within the reuse thresholds of prev: the same bodies (ids, types) and the same rest
     of the sky (jammers, anything else), every body centre and the galactic pole / centre moved less than
     LIGHT_SKY_REUSE_DEG in the ship frame, every body angular radius (its distance) changed less than
-    LIGHT_SKY_REUSE_DIST."""
+    LIGHT_SKY_REUSE_DIST (deg, dist: other thresholds, e.g. the mission plans' trigger)."""
+    deg = LIGHT_SKY_REUSE_DEG if deg is None else float(deg)
+    dist = LIGHT_SKY_REUSE_DIST if dist is None else float(dist)
     if prev is None or sky is None:
         return prev is sky
     if {k: v for k, v in prev.items() if k not in ("bodies", "galactic")} != \
@@ -221,10 +224,10 @@ def sky_close(prev: Optional[dict], sky: Optional[dict]) -> bool:
     if [(b.get("id"), b.get("type")) for b in pb] != [(b.get("id"), b.get("type")) for b in sb]:
         return False
     for x, y in zip(pb, sb):
-        if _sky_angle_deg((x["phi_deg"], x["eps_deg"]), (y["phi_deg"], y["eps_deg"])) >= LIGHT_SKY_REUSE_DEG:
+        if _sky_angle_deg((x["phi_deg"], x["eps_deg"]), (y["phi_deg"], y["eps_deg"])) >= deg:
             return False
         rx, ry = float(x.get("angular_radius_deg", 0.0)), float(y.get("angular_radius_deg", 0.0))
-        if rx > 0.0 and abs(ry / rx - 1.0) >= LIGHT_SKY_REUSE_DIST:
+        if rx > 0.0 and abs(ry / rx - 1.0) >= dist:
             return False
     pg, sg = prev.get("galactic"), sky.get("galactic")
     if (pg is None) != (sg is None):
@@ -234,7 +237,7 @@ def sky_close(prev: Optional[dict], sky: Optional[dict]) -> bool:
             return False
         for k in ("pole", "centre"):
             if f"{k}_phi_deg" in pg and _sky_angle_deg((pg[f"{k}_phi_deg"], pg[f"{k}_eps_deg"]),
-                                                       (sg[f"{k}_phi_deg"], sg[f"{k}_eps_deg"])) >= LIGHT_SKY_REUSE_DEG:
+                                                       (sg[f"{k}_phi_deg"], sg[f"{k}_eps_deg"])) >= deg:
                 return False
     return True
 

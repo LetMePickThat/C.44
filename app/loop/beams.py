@@ -104,6 +104,37 @@ for _a, _kd in enumerate(_KINDS):
         _RINGS[_a, _r] = aperture_outline(_kd, _r)[1]
 
 
+def confirmation_cones(face: np.ndarray, dirs: np.ndarray, hpbw_deg: np.ndarray, rng_km: np.ndarray):
+    """The beams of confirmation looks (user, 11 December 2026: drawn as the search beams, up to the plot they
+    confirm): the whole face's aperture, the look's -3 dB width (hpbw_deg: on its axis, the scan broadening
+    included, so taken back to the face's direction cosines), centred on its direction, to rng_km. Same format as
+    BeamShapes.shapes: (base (n, SIDES, 3) metres, unit directions (n, SIDES, 3), range km (n,), face (n,))."""
+    face = np.asarray(face, np.int64)
+    n = len(face)
+    if n == 0:
+        z = np.zeros((0, SIDES, 3))
+        return z, z.copy(), np.zeros(0), face
+    n_f = len(env.face_phis())
+    frames = np.array([np.array(env.face_frame(k)) for k in range(n_f)])[face]
+    centre = np.array([env.array_centre_m(k) for k in range(n_f)])[face]
+    nn, eu, ev = frames[:, 0], frames[:, 1], frames[:, 2]
+    d0 = np.asarray(dirs, float).reshape(-1, 3)
+    d0 = d0 / np.linalg.norm(d0, axis=1, keepdims=True)
+    cos_t = np.clip(np.sum(d0 * nn, axis=1), 1e-3, 1.0)
+    du = np.radians(np.asarray(hpbw_deg, float)) * cos_t               # (direction cosines, as BeamShapes)
+    u = np.sum(d0 * eu, axis=1)[:, None] + 0.5 * du[:, None] * np.cos(PSI)[None, :]
+    v = np.sum(d0 * ev, axis=1)[:, None] + 0.5 * du[:, None] * np.sin(PSI)[None, :]
+    r2 = u * u + v * v
+    k = np.where(r2 > 0.9999, np.sqrt(0.9999 / np.maximum(r2, 1e-300)), 1.0)
+    u, v = u * k, v * k
+    w = np.sqrt(np.maximum(0.0, 1.0 - u * u - v * v))
+    d = u[..., None] * eu[:, None, :] + v[..., None] * ev[:, None, :] + w[..., None] * nn[:, None, :]
+    d /= np.linalg.norm(d, axis=-1, keepdims=True)
+    ring = _RINGS[_KINDS.index(None), 0]                                 # the whole face
+    base = centre[:, None, :] + ring[None, :, 0:1] * eu[:, None, :] + ring[None, :, 1:2] * ev[:, None, :]
+    return base, d, np.asarray(rng_km, float), face
+
+
 class BeamShapes:
     """The beams of one engine's pointings (its scheduler's p_uv, p_freq, p_ref, its plans and its face per
     pointing)."""

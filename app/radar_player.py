@@ -17,7 +17,7 @@ from PyQt5.QtWidgets import QApplication
 
 from main import install_error_dialog, prefer_high_performance_gpu
 
-ICON = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "icons", "radar_mission_preparation.ico")
+ICON = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "icons", "radar_mission_player.ico")   # (its own, user 11 Dec 2026)
 APP_ID = "TLW.RadarMissionPlayer"
 
 

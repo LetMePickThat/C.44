@@ -145,8 +145,8 @@ def test_oracle_echoes():
 
 def test_journals_and_driver(tmp_path, monkeypatch):
     """6.4-1 e (I1, I7): the radar journal and the scoring file read back what was written (versions checked); the
-    driver reads the work file as the preparation does, refuses without a kept calculation at t_nav_s, else hands the
-    radar its inputs as functions (navigation message at t, oracle) and writes both files next to the mission."""
+    driver reads the work file as the preparation does, plays its mission plans or, without them, RULES LIGHT online
+    (said), and hands the radar its inputs as functions (navigation message at t, oracle) and writes both files next to the mission."""
     import json
     from core.infra import mission as cm
     from loop import journal as lj
@@ -176,26 +176,41 @@ def test_journals_and_driver(tmp_path, monkeypatch):
     wp = str(tmp_path / "work.json")
     with open(wp, "w", encoding="utf-8") as fh:
         json.dump({"format_version": 1, "mission": mission, "scenario": sc}, fh)
-    with pytest.raises(lp.PlanError, match="no exact calculation kept at t = 1 s"):
-        rr.prepare(wp)
+    # no plan of base (user, 11 December 2026, Mission_plans_specification.md): without mission plans the play starts
+    # at t = 0 on a RULES LIGHT plan computed at once (cached), re-planned online, and says so (decision 6)
+    from core.estimate import rules
+    from sim import mission_plans as mps
+    calls = []
+    monkeypatch.setattr(rules, "plan", lambda m, kind=None, **kw: calls.append(kind) or
+                        {"sectors": [], "verdict": {"state": "OK"}, "planner": {"kind": kind}})
     doc = document.load(wp)
     sig = document.mission_signature(document.working_mission(doc, wp))
-    kept = {"sectors": [], "verdict": {"state": "OK"}}
-    with open(wp, "w", encoding="utf-8") as fh:
-        json.dump({"format_version": 1, "mission": mission, "scenario": sc,
-                   "results": {"kept": [{"exact": kept, "t_s": 1.0, "mission_sig": sig, "mission": {}}]}}, fh)
-    monkeypatch.setattr(lp, "rebuild", lambda entry, path=None, run=None, progress_cb=None, **kw:
-                        {"version": lp.PLAN_VERSION, "t_s": entry["t_s"], "mission_sig": entry["mission_sig"],
-                         "result": entry["exact"]})
+    assert document.playable(wp)[2] == document.NO_PLANS
     setup = rr.prepare(wp)
+    assert calls == ["LIGHT"] and setup.plan_set is None and "RULES LIGHT" in setup.notice
+    assert setup.inputs.meta["t_nav_s"] == 0.0 and setup.inputs.meta["mission_sig"] == sig
+    rr.prepare(wp)
+    assert calls == ["LIGHT"]                                    # (the start plan taken from its cache)
     nav = setup.inputs.nav(1.0)
-    assert "q_ship_to_icrf" in nav and setup.inputs.meta["t_nav_s"] == 1.0 and setup.inputs.meta["mission_sig"] == sig
+    assert "q_ship_to_icrf" in nav
     assert isinstance(setup.inputs.oracle(Look(look_id=0, t_s=1.0, face=0, band="S", dir_ship=(0.0, 0.0, 1.0), freq_ghz=2.8,
                                                pol="V", waveform="W", hpbw_deg=1.0)), list)
+    # a set of mission plans: played at their instants, no notice
+    summ = mps.compute(wp, "LIGHT", the_instants=[(0.0, "start"), (2.0, "period")])
+    assert summ["complete"] and [r["t_s"] for r in summ["instants"]] == [0.0, 2.0]
+    mps.save_summary(wp, summ)
+    assert document.playable(wp)[2] == "OK"
+    setup = rr.prepare(wp)
+    assert setup.plan_set is not None and setup.notice == "" and setup.inputs.meta["plans"] == "mission plans LIGHT"
+    pre = setup.replanner(background=False)
+    assert pre.instants == [0.0, 2.0] and pre.at(1.5) == 0.0 and pre.at(2.5) == 2.0 and pre.load(2.0)["t_s"] == 2.0
+    again = mps.compute(wp, "LIGHT", the_instants=[(0.0, "start"), (2.0, "period")])
+    assert all(r["reused"] for r in again["instants"])           # (resume: the files kept)
     rp, spp = rr.run(wp)
     assert rp == str(tmp_path / "work.radar.npz") and spp == str(tmp_path / "work.scoring.npz")
     assert lj.read(rp)["meta"]["mission"] == "work.json" and rr.read_scoring(spp) == []
     assert lj.read(rp)["meta"]["engine"] == "fast"
+    assert [r["t_s"] for r in lj.read(rp)["meta"]["replans"]] == [2.0]   # (the plan of t = 2 s swapped in)
     rr.run(wp, python=True)
     assert lj.read(rp)["meta"]["engine"] == "python" and rr.read_scoring(spp) == []
 

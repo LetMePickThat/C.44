@@ -316,6 +316,20 @@ tasks = [
 
 [[phase]]
 group = "mvp"
+id = "MP"
+domain = "plan"
+title = "Mission plans: every plan of the mission computed beforehand, played at its instant (user, 11 December 2026: no plan of base)"
+spec = "Mission_plans_specification.md"
+tasks = [
+  { id = "MP-1", after = ["LP-4"], title = "Instants of a new plan found on the scenario (start, turn, sky 2 deg, body / jammer in or out of a volume, 60 s)", state = "done", owner = "claude", date = "2026-12-11", note = "sim/mission_plans.instants; sky trigger 2 deg (user, not 0.5: 33 instants on KKV test); KKV test: 10 instants" },
+  { id = "MP-2", after = ["MP-1"], title = "Batch calculation of the plans (REFERENCE / RULES STANDARD / RULES LIGHT), storage next to the work file, resume", state = "done", owner = "claude", date = "2026-12-11", note = "KKV test RULES LIGHT 10 plans 381 s; each plan keeps its scans and look tables (a swap 20-35 s -> 0.14 s)" },
+  { id = "MP-3", after = ["MP-2"], title = "Play on the precomputed plans at their instants; without them RULES LIGHT online, said on screen", state = "done", owner = "claude", date = "2026-12-11", note = "loop/replan.PrecomputedPlans; headless KKV 550 s in 243 s, 6 830 detections (5 306 false alarms), 235 confirmed" },
+  { id = "MP-4", after = ["MP-3"], title = "Interface: Calculate > Mission plans in the calculation process, Player message; Profile marks of the instants", state = "doing", owner = "claude", note = "Calculate entries and Player coded, not seen on screen by the user; Profile marks to do" },
+  { id = "MP-5", after = ["MP-4"], title = "Tests, N3, documentation", state = "doing", owner = "both", note = "test_loop / test_sim / test_rules 125 passed; N3 not run" },
+]
+
+[[phase]]
+group = "mvp"
 id = "SK"
 domain = "radar"
 title = "Radar skeleton of the final game: gaps A-K (user, 10 December 2026: 'focus on the radar management')"

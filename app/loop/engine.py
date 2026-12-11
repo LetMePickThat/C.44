@@ -62,7 +62,7 @@ class Engine:
         self.inputs = inputs
         res = inputs.plan["result"]
         self.mission = sch.mission_for_replay(mission, res)
-        self.sched = OnlineScheduler(self.mission, res, seed=seed)
+        self.sched = OnlineScheduler(self.mission, res, seed=seed, scans=inputs.plan.get("scans"))
         self.tables = lt.load_or_build(inputs.plan, self.mission, tables_path)
         secs = {s["id"]: s for s in self.mission.get("sectors", [])}
         volume = {sid: (float(s.get("range_km", 0.0)), float(s.get("v_close_max_mps", 0.0))) for sid, s in secs.items()}
