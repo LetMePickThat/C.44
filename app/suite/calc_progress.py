@@ -8,14 +8,14 @@ decisions P5, P6 and P8 of the user, 7 December 2026).
     copy); the main window refuses a second calculation and its own closing meanwhile;
   - the options of the calculation shown from its start (P8: saturation table ON / OFF), so that a wrong option is
     seen in the first second;
-  - Cancel works (P5): the button asks the calculation to stop (it checks in every assembly and every long iteration)
-    and the window says "Cancelling..." until it has stopped; it never comes back as if nothing had happened (the
-    former QProgressDialog re-showed itself at the next refresh of the bar); closing the window is a Cancel.
+  - Cancel (user, 11 December 2026): a confirmation first; yes stops the calculation at once (its process and
+    workers killed, suite/calc_process.py), the window says "Cancelling..." for the instant it takes; it never comes
+    back as if nothing had happened; closing the window is a Cancel (confirmed the same way).
 """
 from __future__ import annotations
 
 from PyQt5.QtCore import Qt, pyqtSignal
-from PyQt5.QtWidgets import QDialog, QHBoxLayout, QLabel, QProgressBar, QPushButton, QVBoxLayout, QWidget
+from PyQt5.QtWidgets import QDialog, QHBoxLayout, QLabel, QMessageBox, QProgressBar, QPushButton, QVBoxLayout, QWidget
 
 
 def options_text(mission: dict) -> str:
@@ -53,16 +53,26 @@ class CalcProgress(QDialog):
 
     def set_progress(self, fraction: float, text: str) -> None:
         self.bar.setValue(int(round(1000 * max(0.0, min(fraction, 1.0)))))
-        self.lbl_text.setText(("Cancelling: the calculation stops at its next check...\n" if self.cancelling else "")
+        self.lbl_text.setText(("Cancelling: the calculation is being stopped...\n" if self.cancelling else "")
                               + text)
 
     def request_cancel(self) -> None:
-        if self.cancelling:
+        if self.cancelling or getattr(self, "_asking", False):
+            return
+        self._asking = True                       # (user, 11 December 2026: a confirmation, then a stop at once)
+        try:
+            ans = QMessageBox.question(self, "Stop the calculation",
+                                       "Stop the calculation now?\n\nIt stops at once; the parts already done are kept "
+                                       "and a new calculation of the same mission resumes after them.",
+                                       QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+        finally:
+            self._asking = False
+        if ans != QMessageBox.Yes or not self.isVisible():
             return
         self.cancelling = True
         self.btn_cancel.setEnabled(False)
         self.btn_cancel.setText("Cancelling...")
-        self.lbl_text.setText("Cancelling: the calculation stops at its next check...\n" + self.lbl_text.text())
+        self.lbl_text.setText("Cancelling: the calculation is being stopped...\n" + self.lbl_text.text())
         self.cancel_requested.emit()
 
     def closeEvent(self, event) -> None:         # closing the window = Cancel; it closes when the calculation ended

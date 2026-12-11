@@ -20,7 +20,7 @@ from typing import List, Optional, Tuple
 from PyQt5.QtCore import QThread, Qt, pyqtSignal
 from PyQt5.QtGui import QColor
 from PyQt5.QtWidgets import (
-    QAbstractItemView, QCheckBox, QComboBox, QDialog, QFileDialog, QGroupBox, QHBoxLayout, QHeaderView, QLabel, QMessageBox,
+    QAbstractItemView, QCheckBox, QComboBox, QDialog, QFileDialog, QGroupBox, QHBoxLayout, QHeaderView, QLabel, QMessageBox, QPushButton,
     QScrollArea, QSplitter, QTableWidget, QTableWidgetItem, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget,
 )
 
@@ -120,6 +120,7 @@ def _lerp_color(c0: str, c1: str, t: float) -> str:
 
 class ResultsTab(QWidget):
     kept_picked = pyqtSignal(int)              # 5.7 F1: another kept exact calculation chosen in the selector
+    kept_delete = pyqtSignal(int)              # the calculation shown deleted (user, 11 December 2026)
 
     def __init__(self, mission: dict, result: dict, grid: geo.SphereGrid, parent=None):
         super().__init__(parent)
@@ -204,7 +205,18 @@ class ResultsTab(QWidget):
                                 "current or stale: the mission edited since)")
         self.cb_kept.activated.connect(lambda i: self.kept_picked.emit(int(i)) if i != self._kept_current else None)
         self._kept_current = -1
-        self._kept_row = uc.labelled("Kept calculation", self.cb_kept)
+        kept_box = QWidget()
+        kh = QHBoxLayout(kept_box)
+        kh.setContentsMargins(0, 0, 0, 0)
+        kh.setSpacing(4)
+        kh.addWidget(self.cb_kept, 1)
+        self.btn_kept_delete = QPushButton("Delete")
+        self.btn_kept_delete.setToolTip("Delete the calculation shown from the mission (asks first; written to the "
+                                        "file at the next save)")
+        self.btn_kept_delete.clicked.connect(lambda: self.kept_delete.emit(int(self._kept_current))
+                                             if self._kept_current >= 0 else None)
+        kh.addWidget(self.btn_kept_delete)
+        self._kept_row = uc.labelled("Kept calculation", kept_box)
         self._kept_row.setVisible(False)
         v.addWidget(self._kept_row)
         v.addWidget(self.view.view_panel())         # the view's options, at the top of the side column (pass V2)
@@ -675,7 +687,7 @@ class ResultsTab(QWidget):
 
     def set_kept(self, labels: List[str], current: int) -> None:
         """5.7 F1: the selector of the kept calculations (one line each, oldest first), this one selected; hidden
-        when only one is kept."""
+        when none is kept (shown with one: its Delete button)."""
         self.cb_kept.blockSignals(True)
         self.cb_kept.clear()
         self.cb_kept.addItems(labels)
@@ -683,7 +695,7 @@ class ResultsTab(QWidget):
         if 0 <= current < len(labels):
             self.cb_kept.setCurrentIndex(int(current))
         self.cb_kept.blockSignals(False)
-        self._kept_row.setVisible(len(labels) > 1)
+        self._kept_row.setVisible(len(labels) >= 1)
 
     def file_commands(self) -> list:
         """(text, slot, icon) of the results in the window's menu (B14)."""

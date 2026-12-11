@@ -115,6 +115,11 @@ def exit_now(rc: int) -> None:
     """Leave once the window is closed (user, 29 November 2026: a closed tool must not go on computing): the worker
     processes asked to stop, the streams flushed, the process ended without joining its threads."""
     import multiprocessing
+    try:                                          # the calculation process and its workers (suite/calc_process.py)
+        from suite import calc_process
+        calc_process.shutdown()
+    except Exception:  # noqa: BLE001 -- none running
+        pass
     for child in multiprocessing.active_children():
         try:
             child.terminate()

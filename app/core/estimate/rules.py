@@ -16,7 +16,7 @@ asks for it (global "planner" = "RULES"; plan() sets it):
       programmes; one re-planning of a degraded volume at most.
 Every rule's parameter is in [tool.rules] (status D: Claude's MVP proposal, to confirm by the user after P5).
 
-LIGHT (section 8 of the specification, user 11 December 2026): the same chain with NO search at all (global "planner"
+LIGHT (section 8 of the specification, user 11 December 2026): the same chain on a reduced catalogue, no frequency search (global "planner"
 = "LIGHT"; every sector also marked "_light"): one frequency (the rule's centre, its fall-backs to the other quiet
 centres dropped), a few beam spacings at that frequency, a constructed catalogue ([tool.light]: a few N, a few
 pulses, two bandwidths, single beam and one partition, no extra Doppler weighting), one global pass, no re-planning.

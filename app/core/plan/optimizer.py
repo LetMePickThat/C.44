@@ -679,6 +679,7 @@ def _sky_and_env(sec: dict, sph: Sphere, m: np.ndarray, f_ghz: float, band_name:
     jammers to the rise, and the blockage and surface clutter as noise factors (an effective T_sys: the range scales as
     its fourth root as for the sky); positions masked by the structure are removed with the blinded ones. Cached per
     process (sky, sector geometry and environment values, raster, frequency, band, RX option)."""
+    pgr.check_cancel()                              # (a Cancel seen inside a volume's calculation, user 11 December 2026)
     sll, tol = rx_sll_db(sec), sec.get("short_tol", SHORT_TOL)
     key = _sky_cache_key(sec, sph, f_ghz, band_name, sky)
     with _CACHE_LOCK:                      # (the result and its surface data read together: a clearing by another
@@ -1666,6 +1667,7 @@ def _freq_ranges(sec: dict, sph: Sphere, m: np.ndarray, f: float, sky: Optional[
                  excl) -> Optional[tuple]:
     """(P, unscanned, ranges, sky summary, Pfas, T_sys factor) of a sector at one centre, None if nothing to scan.
     Step 3.1, X1: only the candidates whose occupied band fits at f are solved (the others are unplayable there)."""
+    pgr.check_cancel()                              # (a Cancel seen inside a volume's calculation, user 11 December 2026)
     if rm.band_for_frequency(f) is not rm.BAND_S:
         return None                                    # outside the (possibly redefined) S band
     pos, unscanned, sky_s, factor = search_positions(sec, sph, m, f, sky)
@@ -1757,6 +1759,30 @@ def _freq_parallel_ok(n_freqs: int) -> bool:
             and os.environ.get("RADAR_FREQ_PARALLEL", "1") != "0")
 
 
+def _completed_or_cancel(futs):
+    """The futures as they complete, Cancel polled every 0.2 s while waiting (user, 11 December 2026: the window stayed
+    on "Cancelling" while the pool's tasks ran to their end): on a Cancel the queued ones are dropped and Cancelled
+    raised at once (the tasks already running end in their worker, their results unused)."""
+    pending = set(futs)
+    while pending:
+        try:
+            pgr.check_cancel()
+        except pgr.Cancelled:
+            for f_ in pending:
+                f_.cancel()
+            raise
+        done, pending = wait(pending, timeout=0.2, return_when=FIRST_COMPLETED)
+        yield from done
+
+
+def _map_or_cancel(ex, fn, *iterables) -> list:
+    """ex.map(fn, *iterables) as a list in order, Cancel polled while waiting (_completed_or_cancel)."""
+    futs = [ex.submit(fn, *a) for a in zip(*iterables)]
+    for _ in _completed_or_cancel(futs):
+        pass
+    return [f_.result() for f_ in futs]
+
+
 PLANS_SIDE_BY_SIDE = True       # (5 December 2026) plans of several volumes run in threads sharing the worker pool
 
 
@@ -1808,11 +1834,11 @@ def _best_plan(sec: dict, sph: Sphere, m: np.ndarray, p_avg_max_w: float, sky: O
         pgr.phase_now(phase_name, 0, len(by_f))       # (progress of the exact calculation, P2: one event per batch)
         if _freq_parallel_ok(len(by_f)):
             ex = _executor()
-            out = []
-            for x_ in ex.map(_freq_task, [sec] * len(by_f), [sph.window[0]] * len(by_f), [sph.window[1]] * len(by_f),
-                             list(by_f), [sky] * len(by_f), [tuple(v) for v in by_f.values()]):
-                out.append(x_)
-                pgr.phase_now(phase_name, len(out), len(by_f))
+            futs = [ex.submit(_freq_task, sec, sph.window[0], sph.window[1], f_, sky, tuple(v))
+                    for f_, v in by_f.items()]
+            for k_done, _ in enumerate(_completed_or_cancel(futs), 1):   # (Cancel polled while waiting)
+                pgr.phase_now(phase_name, k_done, len(by_f))
+            out = [f_.result() for f_ in futs]
             got = {(f, sp): x for (f, sps), xs in zip(by_f.items(), out) for sp, x in zip(sps, xs)}
             res = [got[j] for j in jobs]
         else:
@@ -3169,6 +3195,8 @@ def _run(mission: dict, progress_cb=None, cancel_cb=None, workers: Optional[int]
                             float(vols.get(s["id"], {}).get("rr_tenable_s", s["rr_target_s"]))) for s in sectors}
         try:
             rl = ckp.part("relief", lambda: redundancy.relief(sectors, sph, eps_min, eps_max, sky, g, served, plans))
+        except pgr.Cancelled:                        # (a Cancel during the relief stops the run: user 11 December 2026)
+            raise
         except Exception:  # noqa: BLE001 -- a relief the model refuses: the run as it is
             rl = {}
         if rl:

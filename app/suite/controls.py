@@ -534,6 +534,11 @@ def exit_now(rc: int) -> None:
     stop themselves when this process ends (their parent watch, core/optimizer._mark_pool_worker) and are asked to
     stop first; the caches are written atomically, so a write cut short leaves only a temporary file."""
     import multiprocessing
+    try:                                          # the calculation process and its workers (suite/calc_process.py)
+        from suite import calc_process
+        calc_process.shutdown()
+    except Exception:  # noqa: BLE001 -- none running
+        pass
     import os
     import sys
     for child in multiprocessing.active_children():

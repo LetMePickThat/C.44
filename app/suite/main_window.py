@@ -34,8 +34,9 @@ GRID_RES_DEG = P.get("tool.display.grid_res_deg")   # direction-sphere raster of
 
 
 class OptimizeWorker(QThread):
-    """core.plan.optimizer.run() on a background thread, with per-sector progress and a cooperative cancel (checked
-    between sectors: the sector being solved when Cancel is pressed still finishes, there is no hard kill)."""
+    """core.plan.optimizer.run() in the calculation process (suite/calc_process.py), followed from a background
+    thread, with per-sector progress; cancel() stops it at once (user, 11 December 2026: the process and its workers
+    killed, the parts already done kept on disk for a resume)."""
     progress = pyqtSignal(int, int, str)     # done, total, sector_id just finished
     finished_ok = pyqtSignal(dict)           # full run() result
     failed = pyqtSignal(str)                 # error message
@@ -52,10 +53,16 @@ class OptimizeWorker(QThread):
         self._cancelled = True
 
     def run(self) -> None:
+        from suite import calc_process
+
+        def event(kind, *args):
+            if kind == "progress":
+                self._on_progress(*args)
+            elif kind == "stage":
+                self.progress.emit(-1, -1, args[0])
         try:
-            result = mo.run(self.mission, progress_cb=self._on_progress, cancel_cb=lambda: self._cancelled,
-                            stage_cb=lambda text: self.progress.emit(-1, -1, text), progress_file=self.progress_file,
-                            checkpoint_dir=self.checkpoint_dir)
+            result = calc_process.server().run(self.mission, self.progress_file, self.checkpoint_dir, event,
+                                               lambda: self._cancelled)
         except Exception as exc:  # noqa: BLE001 -- surface any model error to the UI instead of crashing
             self.failed.emit(f"calculation failed: {exc}")
             return
@@ -381,6 +388,26 @@ class MainWindow(QMainWindow):
         """5.7 F1: another kept exact calculation (selector of the Results tab, mark of the Profile) shown."""
         self._reopen_results(int(index), show=True)
 
+    def _delete_kept(self, index: int) -> None:
+        """The kept calculation shown deleted from the mission, after a confirmation (user, 11 December 2026); the
+        last one left shown, the Results closed when none is left."""
+        from suite import kept_results
+        from suite import scenario_link as slink
+        kept = self.prep.stored_results()
+        if not 0 <= int(index) < len(kept):
+            return
+        label = kept_results.label(kept[int(index)], slink.mission_signature(self.prep.mission))
+        if QMessageBox.question(self, "Delete a calculation", f"Delete this kept calculation from the mission?\n\n"
+                                f"{label}\n\nThe file changes at the next save.", QMessageBox.Yes | QMessageBox.No,
+                                QMessageBox.No) != QMessageBox.Yes:
+            return
+        self.prep.delete_result(int(index))
+        if self.prep.stored_results():
+            self._reopen_results(None, show=True)
+        else:
+            self._close_results(force=True)
+            self._refresh_kept()
+
     def _refresh_kept(self) -> None:
         """5.7 F1: the kept calculations in the Results selector and as marks on the Profile timeline."""
         from suite import kept_results
@@ -415,6 +442,7 @@ class MainWindow(QMainWindow):
         self.results.reopened = reopened
         self.results.kept_index = kept_index                         # 5.7 F1: its place among the kept calculations
         self.results.kept_picked.connect(self._show_kept)
+        self.results.kept_delete.connect(self._delete_kept)
         from suite import scenario_link as slink
         self.results.mission_sig = slink.mission_signature(mission)    # (what _check_outdated compares)
         self.results.exported = not result.get("cancelled")   # (kept in the mission: closing it loses nothing)

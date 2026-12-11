@@ -257,9 +257,13 @@ def working_mission(doc: Document, path: str) -> dict:
 
 
 def mission_signature(mission: dict) -> str:
-    """The mission as a calculation reads it (the stored results and profile left out)."""
+    """The mission as a calculation reads it (the stored results and profile left out), the type of plan asked
+    (global "planner": REFERENCE / RULES STANDARD / RULES LIGHT) left out too (user, 11 December 2026: a calculation just
+    made stayed "stale" against the mission edited, which has no planner; the type is in the result, planner.kind)."""
     import hashlib
     core = {k: v for k, v in mission.items() if k not in DERIVED_KEYS}
+    if isinstance(core.get("global"), dict) and "planner" in core["global"]:
+        core = dict(core, **{"global": {k: v for k, v in core["global"].items() if k != "planner"}})
     return hashlib.sha1(json.dumps(core, sort_keys=True, default=str).encode("utf-8")).hexdigest()
 
 

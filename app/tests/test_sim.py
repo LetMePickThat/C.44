@@ -2086,6 +2086,17 @@ def test_kept_exact_calculations():
     assert kr.markers(s3, "B") == [(20.0, False, 0), (10.0 + 1e-9, False, 1), (10.0, True, 2)]   # M3: stale marked
     with pytest.raises(ValueError):
         kr.add(s3, {"t_s": 1.0})
+    # (user, 11 December 2026) the type of plan: kept side by side at one instant, replaced only by the same type; the
+    # mission's signature leaves the type asked out (a calculation just made is current against the mission edited)
+    k = None
+    for kind, tag in (("EXACT", "ref"), ("LIGHT", "light1"), ("RULES", "std"), ("LIGHT", "light2")):
+        k = kr.add(k, {"exact": {"planner": {"kind": kind}}, "computed": tag, "t_s": 5.0, "mission_sig": "A",
+                       "mission": {}})
+    assert [x["computed"] for x in kr.entries(k)] == ["ref", "std", "light2"]
+    from sim import document as sd
+    m = {"global": {"face_elec_mw": 2.0}, "sectors": []}
+    assert all(sd.mission_signature(dict(m, **{"global": dict(m["global"], planner=kind)})) == sd.mission_signature(m)
+               for kind in ("EXACT", "RULES", "LIGHT"))
 
 
 def test_kept_exact_calculations_marks_on_the_profile():

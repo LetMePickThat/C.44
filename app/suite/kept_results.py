@@ -7,8 +7,9 @@ an entry being what the mission preparation stored for one calculation (step 5.5
      "mission_sig": signature of the mission computed, "mission": the mission computed (its flight plan left out)}
 
 Rules (M1-M4):
-  M1 a new calculation at the same instant of an unchanged mission (same signature) replaces the former one; at the
-     same instant of an edited mission both are kept; at another instant it is added;
+  M1 a new calculation at the same instant of an unchanged mission (same signature) with the same type of plan
+     (REFERENCE / RULES STANDARD / RULES LIGHT, user 11 December 2026) replaces the former one; at the same instant of
+     an edited mission, or with another type of plan, both are kept; at another instant it is added;
   M2 no cap on the number kept (user: no limit);
   M3 a calculation whose mission was edited since is kept and said stale (shown on the volumes it was computed for);
   M4 a mission opened shows the last calculation made (the last of the list: a replaced one moves to the end).
@@ -47,10 +48,23 @@ def add(section, entry: dict) -> dict:
     last. Returns a new section (the input is not modified)."""
     if not _valid(entry):
         raise ValueError("a kept calculation needs its exact result")
+    from core.estimate import rules
+    kind = rules.planner_of(entry.get("exact"))
     kept = [e for e in entries(section)
-            if not (same_instant(e.get("t_s"), entry.get("t_s")) and e.get("mission_sig") == entry.get("mission_sig"))]
+            if not (same_instant(e.get("t_s"), entry.get("t_s")) and e.get("mission_sig") == entry.get("mission_sig")
+                    and rules.planner_of(e.get("exact")) == kind)]
     kept.append(entry)
     return {"kept": kept}
+
+
+def remove(section, index: int) -> Optional[dict]:
+    """The section without the calculation at index (user, 11 December 2026: a Delete button in the Results); None
+    when none is left. Returns a new section (the input is not modified); IndexError for an index out of range."""
+    kept = entries(section)
+    if not 0 <= int(index) < len(kept):
+        raise IndexError(f"no kept calculation {index}")
+    kept = kept[:int(index)] + kept[int(index) + 1:]
+    return {"kept": kept} if kept else None
 
 
 def last_index(section) -> Optional[int]:

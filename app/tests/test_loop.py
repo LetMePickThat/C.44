@@ -73,6 +73,8 @@ def test_plan_select_compare_rebuild(tmp_path):
     assert not math.isclose(2.9, 2.8)
     path = lp.cache_path(str(tmp_path / "m.json"), "abcdef0123456789xyz", 10.0)
     assert path.endswith("m.plan_abcdef0123456789_10.000.pkl")
+    assert lp.cache_path(str(tmp_path / "m.json"), "abcdef0123456789xyz", 10.0, "LIGHT").endswith(
+        "m.plan_abcdef0123456789_10.000_light.pkl")                    # (a type of plan per file, 11 December 2026)
     calls = []
 
     def run(mission, keep_plans=False, progress_cb=None, diagnostics=True):

@@ -599,6 +599,15 @@ class PrepTab(QWidget):
         i = len(kept) - 1 if index is None else index
         return kept[i] if 0 <= i < len(kept) else None
 
+    def delete_result(self, index: int) -> None:
+        """A kept calculation removed from the mission (user, 11 December 2026), written at the next save."""
+        section = kept_results.remove(self.mission.get(slink.RESULTS_KEY), index)
+        if section is None:
+            self.mission.pop(slink.RESULTS_KEY, None)
+        else:
+            self.mission[slink.RESULTS_KEY] = section
+        self._update_title()
+
     def stored_result_fits(self, index: Optional[int] = None) -> bool:
         return kept_results.fits(self.stored_result(index), slink.mission_signature(self.mission))
 
@@ -1133,17 +1142,17 @@ class PrepTab(QWidget):
         """B14 (user, 29 October 2026): "Calculate", the mode's main action, in the window's header (it validates
         first: no separate "Validate"); import and export in the window's menu (file_commands)."""
         # U2 (user, 11 November 2026): ONE main action, two explicit kinds of calculation; the button runs the last
-        # one chosen, its arrow chooses
+        # one chosen, its arrow chooses (user, 11 December 2026: choosing a kind no longer launches it, the button does)
         self.b_run = uc.tool_button("Calculate", self._on_calculate, "SP_MediaPlay")
         self._calc_menu = QMenu(self.b_run)
         self._act_rules = self._calc_menu.addAction("RULES STANDARD plan, at the mission's instant",    # planner P4
-                                                    lambda: self._set_calc_kind("rules", run=True))
-        self._act_light = self._calc_menu.addAction("RULES LIGHT plan (no search), at the mission's instant",   # spec 8
-                                                    lambda: self._set_calc_kind("light", run=True))
+                                                    lambda: self._set_calc_kind("rules"))
+        self._act_light = self._calc_menu.addAction("RULES LIGHT plan (reduced catalogue), at the mission's instant",   # spec 8
+                                                    lambda: self._set_calc_kind("light"))
         self._act_exact = self._calc_menu.addAction("REFERENCE plan (benchmark), at the mission's instant",
-                                                    lambda: self._set_calc_kind("exact", run=True))
+                                                    lambda: self._set_calc_kind("exact"))
         self._act_profile = self._calc_menu.addAction("Along the flight plan (profile)",
-                                                      lambda: self._set_calc_kind("profile", run=True))
+                                                      lambda: self._set_calc_kind("profile"))
         self.b_run.setMenu(self._calc_menu)
         self.b_run.setPopupMode(QToolButton.MenuButtonPopup)
         self._calc_kind = "rules"                      # rule-based planner P4: the plan by the rules by default,
@@ -2354,9 +2363,9 @@ class PrepTab(QWidget):
             self.b_run.setText(f"Calculate: {name}" + (f" (t = {float(t):g} s)" if t is not None else ""))
             self.b_run.setToolTip(("The REFERENCE plan (the benchmark: every search of the optimiser, hours on a "
                                    "large mission)" if kind == "exact" else
-                                   "The RULES LIGHT plan (the rule-based chain with no search at all: one frequency, one "
-                                   "spacing per range class, a constructed catalogue; about a second, the play "
-                                   "staying exact at the RF level)" if kind == "light" else
+                                   "The RULES LIGHT plan (the RULES STANDARD chain on a reduced catalogue: one frequency, "
+                                   "3 beam spacings, 256 waveforms per volume, one global pass, no re-planning of a "
+                                   "degraded volume; seconds on a small mission, up to about 2 min on KKV test)" if kind == "light" else
                                    "The RULES STANDARD plan (core/estimate/rules.py: the reference's physics and management rules, "
                                    "its searches replaced by rules; seconds to minutes)")
                                   + " at the mission's instant (set it with 'Use this instant' under the view); opens "

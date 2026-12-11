@@ -490,3 +490,38 @@ brackets, Ku looks against the surfaces' clutter) is, outside the levers 1-7.
 - ESTIMATE (the fast estimate) is kept as it is for now (user, same day); replacing it with RULES LIGHT was considered
   (measure first: its time per instant on a MOONTEST_VELOCITY profile, the estimate's functions LIGHT lacks) and
   deferred.
+
+### 8.17 Calculate menu and Cancel (user, 11 December 2026)
+
+- Choosing a kind in the Calculate menu no longer launches it: the button does. The RULES LIGHT entry says "reduced
+  catalogue" (it still picks the cheapest of 256 waveforms per volume: not "no search"), its tooltip gives the
+  measured times.
+- Cancel stayed on "Cancelling..." because the stop was checked only between volumes and at each assembly. Now it is
+  also checked at each centre's ranges and each sky summary of a volume (`_freq_ranges`, `_sky_and_env`), in each Ku
+  budget and track update (`_ku_freq_task`, `_track_update`), and every 0.2 s while waiting for the worker pool
+  (`optimizer._completed_or_cancel`: frequencies of a volume, Ku budgets, track costs). The relief stage no longer
+  swallows a Cancel (its `except Exception`). The tasks already running in a worker end there, their results unused.
+  Not run yet.
+
+### 8.18 Kept calculations of several types at one instant (user, 11 December 2026)
+
+- Every calculation stays kept with the mission (M2, no cap). Since 10 December the mission sent to a calculation
+  holds the type asked (`global.planner`), so its signature never matched the mission edited: a calculation just
+  made was "stale" / OUTDATED at once. Now `sim/document.mission_signature` leaves `global.planner` out;
+  `suite/kept_results.add` (M1) replaces only at the same instant, same mission **and same type**: REFERENCE, RULES
+  STANDARD and RULES LIGHT at one instant are kept side by side.
+- The play's plan cache: one file per type (`loop/plan.cache_path(..., kind)`, `_rules` / `_light` suffix; the
+  REFERENCE files keep their name), and a cache is taken only for the same type (`rebuild`). KKV test's LIGHT plan
+  cache renamed accordingly. Tests added in test_sim (kept calculations) and test_loop (cache path); not run yet.
+
+### 8.19 Cancel at once, Delete a kept calculation (user, 11 December 2026)
+
+- Cancel asks first ("Stop the calculation now?"); yes stops it at once: the calculation runs in a calculation
+  process of its own (`suite/calc_process.py`, kept between calculations so its caches stay warm), killed with its
+  worker processes (psutil, the whole tree) within 0.1 s; the next calculation starts a fresh process (cold start).
+  The parts already done stay on disk and a new calculation of the same mission resumes after them. The cooperative
+  checks of 8.17 stay for the headless runs. Closing the tool kills the calculation process too.
+- Results: a Delete button beside "Kept calculation" (shown as soon as one calculation is kept): the calculation
+  shown removed after a confirmation (`kept_results.remove`, `prep.delete_result`), the last one left shown, the
+  Results closed when none is left; written at the next save. No "Delete stale" (user).
+- Not run yet; to check on screen.

@@ -75,7 +75,8 @@ def prepare(path: str, progress_cb: Optional[Callable[[str, float], None]] = Non
     entry = lp.select(document.kept_entries(mission.get(document.RESULTS_KEY)), t_nav, sig)
     say("rebuilding the plan of the kept calculation", 0.0)
     stem = os.path.splitext(path)[0]
-    plan_cache = lp.cache_path(path, sig, t_nav)
+    from core.estimate import rules as _rules_k
+    plan_cache = lp.cache_path(path, sig, t_nav, _rules_k.planner_of(entry.get("exact")))
     plan = lp.rebuild(entry, plan_cache,
                       progress_cb=lambda done, total, _sid: say("rebuilding the plan: sectors", done / max(total, 1)),
                       progress_file=stem + ".progress.txt", checkpoint_dir=stem + ".rebuild.checkpoints",

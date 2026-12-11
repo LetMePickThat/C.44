@@ -58,11 +58,14 @@ def _same_instant(a, b) -> bool:
     return abs(float(a) - float(b)) <= T_TOL_S
 
 
-def cache_path(mission_path: str, mission_sig: str, t_s: Optional[float]) -> str:
-    """<mission>.plan_<signature>_<t_s>.pkl next to the mission file (decision I7)."""
+def cache_path(mission_path: str, mission_sig: str, t_s: Optional[float], kind: Optional[str] = None) -> str:
+    """<mission>.plan_<signature>_<t_s>[_<kind>].pkl next to the mission file (decision I7); kind: the type of plan of
+    the kept calculation, its name in the file for RULES and LIGHT (user, 11 December 2026: the mission's signature
+    no longer holds the type, so plans of several types at one instant need their own files)."""
     stem = os.path.splitext(mission_path)[0]
     t = "none" if t_s is None else f"{float(t_s):.3f}"
-    return f"{stem}.plan_{mission_sig[:16]}_{t}.pkl"
+    k = "" if kind in (None, "EXACT") else f"_{str(kind).lower()}"
+    return f"{stem}.plan_{mission_sig[:16]}_{t}{k}.pkl"
 
 
 DIAGNOSTIC_KEYS = ("saturation", "redundancy")      # I6 b: the operator's diagnostics (and the verdict's summary)
@@ -145,10 +148,12 @@ def rebuild(entry: dict, path: Optional[str] = None, run: Optional[Callable] = N
         try:
             with open(path, "rb") as fh:
                 plan = pickle.load(fh)
+            from core.estimate import rules
             if (isinstance(plan, dict) and plan.get("version") == PLAN_VERSION
                     and plan.get("mission_sig") == entry.get("mission_sig")
-                    and _same_instant(plan.get("t_s"), entry.get("t_s"))):
-                return plan
+                    and _same_instant(plan.get("t_s"), entry.get("t_s"))
+                    and rules.planner_of(plan.get("result")) == rules.planner_of(entry.get("exact"))):
+                return plan                     # (the same type of plan: user, 11 December 2026)
         except Exception:  # noqa: BLE001 -- a cache that does not read is rebuilt
             pass
     if run is None:

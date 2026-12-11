@@ -127,13 +127,20 @@ class Replanner:
                 "mission": mission}
 
 
+def _rules_kind(plan: dict) -> str:
+    """The type of plan swapped in (its result's planner.kind: EXACT, RULES or LIGHT)."""
+    from core.estimate import rules
+    return rules.planner_of(plan.get("result"))
+
+
 def swap_engine(old, plan: dict, t: float, seed: int, engine_cls=None):
     """A new engine on plan, at the instant t (M8 restart), its look ids following old's; old's inputs (navigation,
     oracle) kept."""
     if engine_cls is None:
         from .fastengine import FastEngine as engine_cls
     inputs = replace(old.inputs, plan={k: v for k, v in plan.items() if k != "mission"},
-                     meta=dict(old.inputs.meta, plan_t_s=float(plan["t_s"]), planner=REPLAN_PLANNER))
+                     meta=dict(old.inputs.meta, plan_t_s=float(plan["t_s"]),
+                                       planner=_rules_kind(plan)))
     eng = engine_cls(inputs, copy.deepcopy(plan["mission"]), seed=seed, tables_path=None)
     # (the tasks started before t dropped: no look judged; the look ids follow old's; gap E: the confirmations in
     # progress in old end with it, its confirmed plots are not handed over: until the tracking, gap F)

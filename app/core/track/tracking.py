@@ -61,6 +61,7 @@ from core.rf import radar_model as rm
 from core.track import repoint
 from core.rf import sky as skym
 from core.track import trackmodel as tm
+from core.infra import progress as _pgr   # (Cancel checks, user 11 December 2026)
 from core.estimate import rules as rplan
 from core.infra.params import P
 
@@ -1165,6 +1166,7 @@ def _track_update(gr: dict, tgt: rm.Target, st: "tm.TrackState", r_km: float, ct
     sequential cluster (cell law of the cluster, 7 looks), with the velocity and acceleration banks of the predicted
     errors (B3, E1) and Pd tracking.pd_update; with its loss probability per update (B6-B7, single looks; a cluster
     keeps Pd at every coasted update). None when neither reaches r_km."""
+    _pgr.check_cancel()                             # (a Cancel seen inside the Ku budget, user 11 December 2026)
     p_avg_max_w, sll, t_ku, r_min_sec, f_ku, spj, excl, clutter = ctx
     tgt_t = tm.track_target(tgt, st)
     v_span = round(st.v_span_mps, 1)
@@ -1968,6 +1970,7 @@ def _own_load(sb: dict, mode: Optional[str]) -> float:
 def _ku_freq_task(sec: dict, r: dict, Pm: np.ndarray, p_avg_max: float, eps_min: float, eps_max: float,
                   sky: Optional[dict], f: float) -> dict:
     """sector_budget of one sector at one Ku frequency, with its Ku sky and surfaces (worker entry point of budget)."""
+    _pgr.check_cancel()                             # (a Cancel seen inside the Ku budget, user 11 December 2026)
     sph = mo._sphere(eps_min, eps_max)
     m = sph.mask(sec)
     ku_sky, keep = mo.sector_sky(sec, sph, m, f, "Ku", sky)
@@ -2119,11 +2122,10 @@ def budget(mission: dict, res: dict) -> dict:
     ph = f"assembly {pgr.assembly()} - Ku budget" if pgr.assembly() else "Ku budget"
     pgr.phase_now(ph, 0, n)
     if mo._freq_parallel_ok(n):
-        from concurrent.futures import as_completed
         ex = mo._executor()
         futs = {ex.submit(_ku_freq_task, *j[:3], p_avg_max, eps[0], eps[1], sky, j[3]): i for i, j in enumerate(jobs)}
         out = [None] * n
-        for k_done, fut in enumerate(as_completed(futs), 1):
+        for k_done, fut in enumerate(mo._completed_or_cancel(futs), 1):   # (Cancel polled while waiting)
             out[futs[fut]] = fut.result()
             pgr.phase_now(ph, k_done, n)
     else:
@@ -2406,7 +2408,7 @@ def track_file_loads(doc: dict, mission: dict, secs: Dict[str, dict], f_ku: Dict
     costs = [a[0].get("_cost") for a in args]
     if todo and mo._freq_parallel_ok(len(todo)):
         ex = mo._executor()
-        for i, c in zip(todo, ex.map(_track_cost_task, [args[i] for i in todo])):
+        for i, c in zip(todo, mo._map_or_cancel(ex, _track_cost_task, [args[i] for i in todo])):
             costs[i] = c
     else:
         for i in todo:
