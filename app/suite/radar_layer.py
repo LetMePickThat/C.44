@@ -229,6 +229,10 @@ class RadarLayer(QObject):
         when the radar does not run."""
         return self.player.conf_beams_between(t_a, t_b) if self.player is not None and self.active else None
 
+    def plot_status(self, p) -> str:
+        """Gap E: the plot's state as the radar knows it (loop.player.RadarPlayer.plot_status)."""
+        return self.player.plot_status(p) if self.player is not None and self.active else "pending"
+
     def confirmed(self, p) -> bool:
         """Gap E: the plot p confirmed (loop.player.RadarPlayer.confirmed); False when the radar does not run."""
         return bool(self.player.confirmed(p)) if self.player is not None and self.active else False

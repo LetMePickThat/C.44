@@ -323,10 +323,14 @@ class MarkedSlider(QSlider):
     def __init__(self, parent: Optional[QWidget] = None):
         super().__init__(Qt.Horizontal, parent)
         self._marks: List[Tuple[int, str]] = []
+        self._groups: dict = {}                       # group -> (colour, marks): the events, the plan changes
         self.setMouseTracking(True)
 
-    def set_marks(self, marks: Sequence[Tuple[int, str]]) -> None:
-        self._marks = sorted((int(v), t) for v, t in marks)
+    def set_marks(self, marks: Sequence[Tuple[int, str]], group: str = "events",
+                  color: Optional[QColor] = None) -> None:
+        """The marks of a group (the events by default; another group, e.g. the plan changes, in its colour)."""
+        self._groups[group] = (color or self.MARK_COLOR, sorted((int(v), t) for v, t in marks))
+        self._marks = sorted(m for _c, ms in self._groups.values() for m in ms)
         self.update()
 
     def _groove(self) -> Tuple[int, int]:
@@ -365,10 +369,12 @@ class MarkedSlider(QSlider):
         if not self._marks:
             return
         p = QPainter(self)
-        p.setPen(QPen(self.MARK_COLOR, 2))
         h = self.height()
-        for x, _v, _t in self._clusters():
-            p.drawLine(int(round(x)), 1, int(round(x)), h - 2)
+        for col, ms in self._groups.values():         # (each group in its colour; the balloons merge them)
+            p.setPen(QPen(col, 2))
+            for v, _t in ms:
+                x = self._x(v)
+                p.drawLine(int(round(x)), 1, int(round(x)), h - 2)
 
     def mouseMoveEvent(self, event) -> None:
         # no balloon while a button is held (the handle dragged over the marks, user 29 October 2026)

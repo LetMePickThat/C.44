@@ -86,9 +86,10 @@ class _KeepScale(QObject):
                     k = h1 / h0
                     if cam.GetParallelProjection():
                         cam.SetParallelScale(cam.GetParallelScale() * k)
-                    else:
-                        t = math.tan(math.radians(cam.GetViewAngle()) / 2.0) * k
-                        cam.SetViewAngle(min(MAX_VIEW_ANGLE_DEG, max(MIN_VIEW_ANGLE_DEG, 2.0 * math.degrees(math.atan(t)))))
+                    else:                     # (user, 12 December 2026: the field of view had grown with the
+                        fp = np.asarray(cam.GetFocalPoint(), float)    # resizes, the scene distorted at the edges:
+                        pos = np.asarray(cam.GetPosition(), float)    # the angle kept, the camera moved back)
+                        cam.SetPosition(*(fp + (pos - fp) * k))
                     p.renderer.ResetCameraClippingRange()
                 except Exception:  # noqa: BLE001 -- a plotter being closed
                     pass
@@ -97,12 +98,26 @@ class _KeepScale(QObject):
 
 MIN_RESIZE_PX = 50                 # (the first layout passes of a window: not a resize by the operator)
 MIN_VIEW_ANGLE_DEG, MAX_VIEW_ANGLE_DEG = 0.5, 170.0
+VIEW_ANGLE_DEG = 30.0              # the vertical field of view of the 3D views (VTK's default, kept: user 12 Dec 2026)
+
+
+def reset_view_angle(cam) -> None:
+    """The field of view back to VIEW_ANGLE_DEG, the scale at the focal point kept (the camera moved along its axis)."""
+    if cam.GetParallelProjection():
+        return
+    a = math.radians(cam.GetViewAngle()) / 2.0
+    b = math.radians(VIEW_ANGLE_DEG) / 2.0
+    fp = np.asarray(cam.GetFocalPoint(), float)
+    pos = np.asarray(cam.GetPosition(), float)
+    cam.SetViewAngle(VIEW_ANGLE_DEG)
+    cam.SetPosition(*(fp + (pos - fp) * (math.tan(a) / math.tan(b))))
 
 
 def keep_scale_on_resize(plotter) -> None:
     """The view keeps its zoom when its widget is resized (user, 13 November 2026: the Diagnosis panel or the left
     column moved with the mouse): VTK keeps the vertical view angle, so a shorter view showed the scene smaller; the
-    angle (the parallel scale in a parallel projection) follows the height, the pixels per unit stay."""
+    camera moves back or forward with the height (the parallel scale in a parallel projection), the pixels per unit
+    at the focal point stay and the field of view does not change (user, 12 December 2026: it grew with the angle)."""
     f = _KeepScale(plotter)
     plotter.interactor.installEventFilter(f)
     plotter._keep_scale = f

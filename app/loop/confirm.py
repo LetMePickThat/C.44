@@ -91,6 +91,7 @@ class SectorConfirm:
     rr_s: float
     latency_s: float
     stages: Tuple[str, ...]
+    ku_train: Tuple[float, float, float] = (0.0, 0.0, 0.0)   # (pulse s, PRI s, train length s) of a Ku look
 
 
 @dataclass
@@ -152,13 +153,18 @@ class ConfirmManager:
             wf = t.get("ku_confirm_wf") or {}
             # its time on air (the scheduler's durations, the plan's Ku TX time): pulses x pulse length x margin
             look_s = float(wf.get("n_pulses", 1)) * float(wf.get("tau_us", 1.0)) * 1e-6 * 10.0 ** (mk / 10.0)
+            # a Ku look as a train of its waveform's pulses (user, 12 December 2026: deaf to its own echo only during
+            # its pulses, not during its whole time on air)
+            k_tau, k_pri = float(wf.get("tau_us", 0.0)) * 1e-6, float(wf.get("pri_ms", 0.0)) * 1e-3
+            k_n = max(1, math.ceil(float(wf.get("n_pulses", 1)) * 10.0 ** (mk / 10.0)))
+            ku_train = (k_tau, k_pri, k_n * k_pri) if k_pri > k_tau > 0.0 else (0.0, 0.0, 0.0)
             att = max(1, int(c.get("attempts", 1)))
             per = ("ku7",) if mode == "KU7" else ("ku1", "ku7")
             stages = (("touch",) if mode == "S2" else ()) + per * att
             self.secs[sid] = SectorConfirm(sid, mode, mt, mk, att, cl, float(plans[sid]["freq_ghz"]), f_ku, look_s,
                                            float(trk._snr_ref(fl_ku)), 10.0 * math.log10(max(tgt.rcs_at(f_ku), 1e-30)),
                                            float(s["range_km"]), float(s["rr_target_s"]),
-                                           float(sch.latency_requirement_s(s)), stages)
+                                           float(sch.latency_requirement_s(s)), stages, ku_train)
             self.proc_s[sid] = float(compute.processing_s(res, sid))
         self.jobs: Dict[int, Job] = {}
         # scheduler job -> (job, stage, duration, range km, range rate, its instant, gate km) as the stage was queued
@@ -370,7 +376,7 @@ class ConfirmManager:
             if not self._in_gate(j, e, t_s):
                 continue
             self.echoes.append(e)
-            if self._lost(lk, e):
+            if self._lost(lk, e, self._train(j, sc)):
                 continue
             snr = self.outcome.mean_snr_db(lk, e) + sc.m_touch_db - self._losses_db(bm)
             if not math.isfinite(snr):
@@ -394,12 +400,35 @@ class ConfirmManager:
             j.r_km, j.vr_mps, j.t_r = float(e.range_km), float(e.range_rate_mps), float(t_s)
         return True
 
-    def _lost(self, lk: Look, e) -> bool:
-        """The echo returns while the face is deaf (a common slot of its band, the search's rule B3): lost, counted."""
-        if self.eclipsed is None or not self.eclipsed(lk.band, lk.t_s + 2.0 * float(e.range_km) / C_KMPS):
-            return False
-        self.n_eclipsed[int(lk.face)] += 1
-        return True
+    def _train(self, j: "Job", sc) -> Tuple[float, float, float]:
+        """The S touch as a train of the search's pulses (user, 12 December 2026: its margin was one continuous
+        transmission of 0.3 ms on KKV test, deaf to its own echoes out to about 45 km, the close objects never
+        confirmed): (pulse s, PRI s, train length s) of the detection's search waveform, as many pulses as the margin
+        asks (the face's occupation unchanged: the slot of the task)."""
+        wf = self.plans[j.sid]["wf"][j.bin]
+        tau = float(getattr(wf, "tau_s", 0.0) or 0.0)
+        pri = float(getattr(wf, "pri_s", 0.0) or 0.0)
+        if tau <= 0.0 or pri <= tau:
+            return 0.0, 0.0, 0.0
+        n = max(1, math.ceil(10.0 ** (sc.m_touch_db / 10.0) * max(1, int(getattr(wf, "n", 1)))))
+        return tau, pri, n * pri
+
+    def _lost(self, lk: Look, e, train: Tuple[float, float, float] = (0.0, 0.0, 0.0)) -> bool:
+        """The echo returns while the face is deaf (a common slot of its band, the search's rule B3): lost, counted.
+        train (pulse, PRI, length), a look made of a pulse train: deaf to its own echo only during its pulses (the
+        echo's delay modulo the PRI shorter than a pulse), the slots of the other tasks as before (after the train)."""
+        delay = 2.0 * float(e.range_km) / C_KMPS
+        tau, pri, length = train
+        if pri > 0.0:
+            if delay < length:
+                lost = (delay % pri) < tau
+            else:
+                lost = self.eclipsed is not None and bool(self.eclipsed(lk.band, lk.t_s + length + delay % pri))
+        else:
+            lost = self.eclipsed is not None and bool(self.eclipsed(lk.band, lk.t_s + delay))
+        if lost:
+            self.n_eclipsed[int(lk.face)] += 1
+        return lost
 
     def _losses_db(self, bm) -> float:
         r = self.rng
@@ -436,7 +465,7 @@ class ConfirmManager:
                 if not self._in_gate(j, e, t) or not e.range_km > 0.0:
                     continue
                 self.echoes.append(e)
-                if self._lost(lk, e):
+                if self._lost(lk, e, sc.ku_train):
                     continue
                 snr = (gain0 * (sc.r_det_km / float(e.range_km)) ** 4
                        * 10.0 ** ((float(e.rcs_dbsm) - sc.rcs_cls_ku_db - float(e.path_loss_db)) / 10.0)

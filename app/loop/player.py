@@ -36,6 +36,7 @@ from .engine import PLAY_STEP_S
 from .interface import BANDS
 
 PERSIST_S = float(P.get("tool.loop.detection_persist_s"))      # M6: a detection shown this long (scenario time)
+REJECTED_PERSIST_S = float(P.get("tool.loop.rejected_persist_s"))   # a rejected plot (user, 12 December 2026)
 PACE_ALERT_FRAC = float(P.get("tool.loop.pace_alert_frac"))    # M4: x achieved below this share of x asked: alert
 SPEEDS: Tuple[float, ...] = tuple(float(x) for x in P.get("tool.loop.play_speeds"))   # M13
 RATE_WINDOW_S = 1.0          # M7: the per-face rates over the last this of scenario time
@@ -73,6 +74,7 @@ class Plot:
     pos_ship_km: Tuple[float, float, float]
     false_alarm: bool
     job: int = -1                     # gap E: its confirmation (loop/confirm.py; -2: a confirmed plot seen again)
+    snr_db: float = float("nan")      # the detection's SNR (true echo) or excess of the statistic (false alarm)
 
 
 class RadarPlayer:
@@ -186,7 +188,8 @@ class RadarPlayer:
                 u = detection_dir(lk.dir_ship, d.face, d.off_u_deg, d.off_v_deg)
                 self._plots.append(Plot(float(d.t_s), int(d.face), d.band, float(d.range_km),
                                         float(d.range_rate_mps), tuple(float(x) for x in u),
-                                        tuple(float(x) for x in u * d.range_km), bool(fa), int(getattr(d, "job", -1))))
+                                        tuple(float(x) for x in u * d.range_km), bool(fa), int(getattr(d, "job", -1)),
+                                        float(d.snr_db)))
         self._counts.append((float(st.t1_s), c))
 
     def _prune(self, t_now: float) -> None:
@@ -211,9 +214,19 @@ class RadarPlayer:
             out = []
             for p in self._plots:
                 age = float(t_now) - p.t_s
-                if 0.0 <= age < self.persist_s and self._status.get(p.job) != "rejected":   # (gap E: rejected: gone)
-                    out.append((p, 1.0 - age / self.persist_s))
+                # (user, 12 December 2026: the rejected ones kept as long as the others, the false alarms were too
+                # brief to be seen; their state in the data block)
+                keep = (min(self.persist_s, REJECTED_PERSIST_S) if p.job != -2 and self._status.get(p.job) == "rejected"
+                        else self.persist_s)    # (a rejected plot: 1 s, user 12 December 2026)
+                if 0.0 <= age < keep:
+                    out.append((p, 1.0 - age / keep))
             return out
+
+    def plot_status(self, p: Plot) -> str:
+        """Gap E: "confirmed", "rejected" or "pending" (what the radar knows of the plot)."""
+        if p.job == -2:
+            return "confirmed"
+        return str(self._status.get(p.job, "pending"))
 
     def confirmed(self, p: Plot) -> bool:
         """Gap E: the plot's confirmation succeeded (or it is a confirmed plot seen again)."""

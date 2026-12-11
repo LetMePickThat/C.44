@@ -268,6 +268,13 @@ class FastEngine:
         if after is not None:
             self._lid = max(self._lid, int(getattr(after, "_lid", 0)))
             self._conf_lid = max(self._conf_lid, int(getattr(after, "_conf_lid", CONF_LOOK_ID0)))
+            # (user, 12 December 2026: the confirmation numbers started again at 0 at each change of plan, a plot
+            # then showed the state of an older confirmation of the same number: they follow the old engine's; the
+            # confirmed plots remembered (E15) are the radar's own memory, kept across the change)
+            old_cm = getattr(after, "cm", None)
+            if old_cm is not None and getattr(self, "cm", None) is not None:
+                self.cm._jid = max(self.cm._jid, int(old_cm._jid))
+                self.cm.known = list(old_cm.known) + list(self.cm.known)
 
     def _emit(self, ev: Dict[str, np.ndarray]):
         """The looks of the scheduler's events as pending items (turned at their transmit instant, gap A), the

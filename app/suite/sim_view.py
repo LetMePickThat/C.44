@@ -204,6 +204,7 @@ MASK_COLOR = "#e07b00"
 ALERT_COLOR = "#ff8c00"                             # the radar layer's alerts (pace badge M4, drift M18)
 PLOT_SIZE_PX = 6.0                                  # M12: a detection's dot (user, 10 December 2026)
 CONFIRMED_SIZE_PX = 9.0                             # gap E (E5): a confirmed plot, full and bigger [D]
+PLAN_MARK_COLOR = "#4fa8ff"                         # the changes of plan on the timeline (user, 12 Dec 2026) [D]
 CONF_LOOK_COLOR = "#FFD700"                         # gap E (E5): the confirmation looks [D]
 BEAM_COLOR = str(P.get("tool.loop.beam_color"))     # M20: the search beams really transmitted (user, 10 December 2026)
 BEAM_OPACITY = float(P.get("tool.loop.beam_opacity"))
@@ -1535,6 +1536,16 @@ class SimView(QWidget):
         self.bt_beams.setVisible(False)
         self._radar_on = False                          # (the radar's controls shown only while it plays)
         self.bt_beams.toggled.connect(lambda _c: self._draw_frame() if self.truth is not None else None)
+        # the data block of each plot (user, 12 December 2026): what the radar knows of it; on at start
+        self.bt_plot_data = QToolButton()
+        self.bt_plot_data.setText("Data")
+        self.bt_plot_data.setCheckable(True)
+        self.bt_plot_data.setChecked(True)
+        self.bt_plot_data.setToolTip("The data block of each plot: what the radar knows of it (instant, face and band, "
+                                     "range and range rate, azimuth and elevation in the ship frame, SNR, state of "
+                                     "its confirmation)")
+        self.bt_plot_data.setVisible(False)
+        self.bt_plot_data.toggled.connect(lambda _c: self._draw_frame() if self.truth is not None else None)
         self._beam_t_prev: Optional[float] = None        # M20: the instant of the frame before (the looks between)
         self._radar_box = None                          # M17, M18: the counters and the drift over the 3D view
         self._radar_box_wall = 0.0
@@ -1543,7 +1554,7 @@ class SimView(QWidget):
         self.slider.valueChanged.connect(self._on_slider)
         self.time_label = QLabel()
         for w in (self.bt_back, self.bt_play, self.bt_fwd, self.cb_speed, self.lb_pace,
-                  *self.radar_view_buttons.values(), self.bt_beams):
+                  *self.radar_view_buttons.values(), self.bt_beams, self.bt_plot_data):
             play.addWidget(w)
         play.addWidget(self.slider, 1)
         play.addWidget(self.time_label)
@@ -1980,7 +1991,7 @@ class SimView(QWidget):
         before a file is created or opened; the 3D view alone."""
         self._controls = on
         self.view_panel.setVisible(on)
-        radar_only = (self.lb_pace, self.bt_beams, *self.radar_view_buttons.values())
+        radar_only = (self.lb_pace, self.bt_beams, self.bt_plot_data, *self.radar_view_buttons.values())
         for i in range(self.play_bar.count()):
             w = self.play_bar.itemAt(i).widget()
             if w is not None:                           # (user, 11 December 2026: Truth / Radar / Both / Beams and
@@ -2069,6 +2080,7 @@ class SimView(QWidget):
         if self._playing:
             self.toggle_play()
         self.radar.deactivate()
+        self.slider.set_marks([], group="plans")      # (the changes of plan of the radar stopped)
         self._radar_pending = False
         self.bt_play.setEnabled(self._valid and self.truth is not None)
         self._radar_on = False
@@ -2081,6 +2093,26 @@ class SimView(QWidget):
         if frac >= 0.0:
             self.progress.setValue(int(round(1000 * frac)))
 
+    def _plan_marks(self, extra=None) -> None:
+        """The changes of plan on the timeline (user, 12 December 2026), in their own colour: the instants of the
+        mission plans; without them the re-plannings online as they happen (extra: (t, text) to add)."""
+        from PyQt5.QtGui import QColor
+        setup = getattr(self.radar, "setup", None)
+        if setup is None or self.sc is None:
+            return
+        span = max(self.span(), 1e-9)
+        if setup.plan_set is not None:
+            from core.estimate import rules
+            kind = rules.display_name(setup.plan_set.get("kind", ""))
+            self._plan_mark_list = [(float(r["t_s"]), f"plan {kind} of t = {float(r['t_s']):g} s ({r.get('why', '')}, "
+                                                      f"verdict {r.get('verdict')})") for r in setup.plan_set["instants"]]
+        elif extra is not None:
+            self._plan_mark_list = getattr(self, "_plan_mark_list", []) + [extra]
+        else:
+            self._plan_mark_list = [(0.0, "plan RULES LIGHT of t = 0 s (online)")]
+        self.slider.set_marks([(int(round(10000 * t / span)), f"{t:.1f} s  {txt}") for t, txt in self._plan_mark_list],
+                              group="plans", color=QColor(PLAN_MARK_COLOR))
+
     def _radar_notice(self, text: str) -> None:
         """Mission plans decision 6 (user, 11 December 2026): the mission is played without mission plans, said on
         screen once it is loaded (not a refusal)."""
@@ -2089,6 +2121,8 @@ class SimView(QWidget):
 
     def _radar_ready(self) -> None:
         self._radar_pending = False
+        self._plan_mark_list = []
+        self._plan_marks()
         self.bt_play.setEnabled(self._valid and self.truth is not None)
         self._radar_on = True
         self._set_speeds(RADAR_SPEEDS)
@@ -2097,6 +2131,7 @@ class SimView(QWidget):
         for b in self.radar_view_buttons.values():
             b.setVisible(True)
         self.bt_beams.setVisible(True)
+        self.bt_plot_data.setVisible(True)
         if self._radar_box is None:
             self._radar_box = v3.InfoBox(self.plotter, mono=True)
         self._radar_box.set_visible(True)
@@ -2169,6 +2204,20 @@ class SimView(QWidget):
             rgba[:, 3] = np.clip(a[sel] * 255.0, 0, 255).astype(np.uint8)
             self._poly(nm, pts[sel], rgb=rgba, style="points", point_size=size, render_points_as_spheres=False,
                        lighting=False)
+        if self.bt_plot_data.isChecked():
+            self._labels(f"{DYN}radar_plot_data", pts, [self._plot_data(p) for p, _a in plots],
+                         IDENTITY_COLORS.get("pending", "#FFFF00"), size=11, box=True)
+
+    def _plot_data(self, p) -> str:
+        """The data block of a plot: what the radar knows (no truth: never whether it is a false alarm)."""
+        d = np.asarray(p.dir_ship, float)
+        az = math.degrees(math.atan2(d[1], d[0])) % 360.0
+        el = math.degrees(math.asin(max(-1.0, min(1.0, float(d[2])))))
+        snr = "" if not math.isfinite(p.snr_db) else f"  SNR {p.snr_db:.1f} dB"
+        return (f"t {p.t_s:.2f} s  F{p.face} {p.band}\n"
+                f"R {p.range_km:.1f} km  Rr {p.range_rate_mps:+.0f} m/s\n"
+                f"az {az:.2f}  el {el:+.2f} deg{snr}\n"
+                f"{self.radar.plot_status(p)}")
 
     def _draw_beams(self) -> None:
         """M20: the search beams the arrays transmit, each a truncated cone from its real aperture (the face, or the
@@ -2289,7 +2338,11 @@ class SimView(QWidget):
                 lines.append((f"mission plan of {rec['t_asked_s']:.0f} s not read ({rec['error'][:50]})", ALERT_COLOR))
             else:
                 lines.append((f"mission plan of t = {rec['t_asked_s']:.0f} s ({rec.get('why', '')})", TEXT_COLOR))
-        elif period > 0:
+        elif period > 0 and rec is not None and not rec.get("error") and rec is not getattr(self, "_plan_mark_rec", None):
+            self._plan_mark_rec = rec                 # (online: each re-planning marked when it is done)
+            self._plan_marks((float(rec["t_done_s"]), f"plan RULES LIGHT of t = {rec['t_asked_s']:.0f} s "
+                                                      f"({rec.get('why', '')}, online)"))
+        if period > 0:
             if getattr(self, "_plans_notice", ""):
                 lines.append(("NO MISSION PLANS: RULES LIGHT online", ALERT_COLOR))
             if rec is None:
@@ -2315,6 +2368,7 @@ class SimView(QWidget):
         for b in self.radar_view_buttons.values():
             b.setVisible(False)
         self.bt_beams.setVisible(False)
+        self.bt_plot_data.setVisible(False)
         if self._radar_box is not None:
             self._radar_box.set_visible(False)
 
@@ -2562,6 +2616,7 @@ class SimView(QWidget):
             cam.SetFocalPoint(*saved[1])
             cam.SetViewUp(*saved[2])
             cam.SetViewAngle(saved[3])
+            v3.reset_view_angle(cam)                  # (a view saved with a widened field: back to its value)
             if saved[4] is not None:
                 p._pivot = saved[4]
             p.renderer.ResetCameraClippingRange()
@@ -3418,6 +3473,7 @@ class SimView(QWidget):
         if self.truth is None:
             return
         cam = self.plotter.camera
+        v3.reset_view_angle(cam)                      # (a field of view widened before: back to its value)
         if self._orbital():
             self.centre = CENTRAL
             dist = cam.GetDistance()
