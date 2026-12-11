@@ -1428,6 +1428,12 @@ class SceneView(QWidget):
             self._update_global()
 
     def _on_global(self, on: bool) -> None:
+        from suite import camera_sync                  # (user, 11 December 2026: the same angles in both modes)
+        angles = camera_sync.get_angles(self)
+        self._on_global_switch(on)
+        camera_sync.set_angles(self, angles)
+
+    def _on_global_switch(self, on: bool) -> None:
         self.display_bar.tg_frame.setEnabled(not on and self._r_is is not None)   # (the sphere's frame only)
         for tg in (self.display_bar.tg_planned, self.display_bar.tg_all_orbits, self.display_bar.tg_orbit_vec):
             tg.setEnabled(on)                                                    # (the orbits: global view only)

@@ -18,7 +18,7 @@ from __future__ import annotations
 import os
 from typing import Dict, List, Optional
 
-from PyQt5.QtCore import Qt
+from PyQt5.QtCore import Qt, QTimer
 from PyQt5.QtGui import QKeySequence
 from PyQt5.QtWidgets import (QFileDialog, QFrame, QHBoxLayout, QLabel, QMainWindow, QMenu, QMessageBox, QShortcut,
                              QSizePolicy, QStackedWidget, QStyle, QToolButton, QVBoxLayout, QWidget)
@@ -291,6 +291,7 @@ class SuiteWindow(QMainWindow):
         self.banners = QStackedWidget()
         self.pages = QStackedWidget()
         self.layer_pages: list = []
+        self._cols = None                    # (left, right) px: the columns of every layer (user, 11 December 2026)
         for L in LAYERS:
             self.banners.addWidget(LayerBanner(L))
             page = ScenarioPage(L) if L["key"] == "scenario" else MissionPage(L) if L["key"] == "mission" \
@@ -319,6 +320,10 @@ class SuiteWindow(QMainWindow):
 
     # ------------------------------------------------------------------------------------------------ layers
     def show_layer(self, i: int) -> None:
+        from . import camera_sync
+        pages = getattr(self, "pages", None)
+        angles = camera_sync.get_angles(self._layer_view(pages.currentIndex())) if pages is not None else None
+        built = [getattr(p, "layer", None) is not None for p in self.layer_pages]
         if i == 0 and self.layer_pages[0].layer is None:         # (the editor built at the first entry)
             from .scenario_layer import primary_slot
             lay = self.layer_pages[0].ensure_layer(self.wd)
@@ -346,6 +351,46 @@ class SuiteWindow(QMainWindow):
             self.statusBar().clearMessage()                       # (a message would hide the editor's widgets)
         else:
             self.statusBar().showMessage(f"{LAYERS[i]['name'].title()}: {LAYERS[i]['question']}")
+        lay = self.layer_pages[i].layer if i < 2 else None
+        if lay is not None and not built[i]:                      # (a layer just built: its columns the suite's)
+            lay.on_columns = self._on_columns
+            self._on_columns(None)
+        QTimer.singleShot(0, lambda: self._layer_shown(i, angles))
+
+    # ------------------------------------------------------------------------------------------------ one look
+    def _layer_view(self, i: int):
+        """The 3D view of layer i (None: not built, or none)."""
+        lay = self.layer_pages[i].layer if 0 <= i < 2 else None
+        if lay is None:
+            return None
+        return lay.preview if i == 0 else lay.prep.view
+
+    def _layer_shown(self, i: int, angles) -> None:
+        """User, 11 December 2026: the same columns and the same angles of view in every layer; only what is drawn
+        changes (suite/camera_sync.py)."""
+        from . import camera_sync
+        lay = self.layer_pages[i].layer if i < 2 else None
+        if lay is None:
+            return
+        if self._cols is not None:
+            lay.set_columns(*self._cols)
+        camera_sync.set_angles(self._layer_view(i), angles)
+
+    def _on_columns(self, cols) -> None:
+        """A layer's columns: dragged by the user (cols: (left, right)), kept for every layer; None: a layer's need
+        grew, the columns widened for every layer to the widest need."""
+        if cols is not None:
+            self._cols = tuple(int(c) for c in cols)
+            return
+        need = [lay.column_need() for lay in (p.layer for p in self.layer_pages[:2]) if lay is not None]
+        if not need:
+            return
+        cur = self._cols or (0, 0)
+        self._cols = (max([cur[0]] + [n[0] for n in need]), max([cur[1]] + [n[1] for n in need]))
+        cur_i = self.pages.currentIndex()
+        lay = self.layer_pages[cur_i].layer if cur_i < 2 else None
+        if lay is not None:
+            lay.set_columns(*self._cols)
 
     def _enter_mission(self) -> None:
         """The Mission layer: built at its first entry (its banner's sub-tabs and "Compute" driving the preparation's

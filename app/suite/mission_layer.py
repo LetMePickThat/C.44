@@ -11,6 +11,9 @@ window, moved from gui/) bound to the suite's document held in memory (suite/doc
   out     every edit of the preparation (its title line, emitted after each one: a calculation kept, a profile
           stored included) written into the document's sections mission / results / profile (the steps' states
           follow); the files (New, Open, Save, Save as) are the suite's
+  layout  the suite's rule for every layer (user, 11 December 2026): its work on the left (watch volumes, alerts), the
+          3D view, on the right its information (live load, diagnosis) over the "3D view" options (moved from the top
+          of the left column); the columns' widths the suite's, the same in every layer (columns(), set_columns())
   kept    its sub-tabs (the layer's banner drives them), its primary action "Calculate" with its menu (rules, exact,
           profile) moved into the banner, its own menu commands (mission settings, radar configuration, exports of
           the results, parameters), its status bar, its calculation running in the background
@@ -20,10 +23,10 @@ from __future__ import annotations
 import copy
 import json
 import os
-from typing import Callable, List, Optional
+from typing import Callable, List, Optional, Tuple
 
 from PyQt5.QtCore import Qt
-from PyQt5.QtWidgets import QMainWindow, QShortcut
+from PyQt5.QtWidgets import QFrame, QMainWindow, QScrollArea, QShortcut, QSplitter
 
 from core.infra import mission as cm
 
@@ -63,8 +66,55 @@ class MissionLayer(MainWindow):
         self.profile.stored.connect(self._push)
         self.modes.currentChanged.connect(lambda _i: self._modes_changed())
         self._on_modes = on_modes
+        self.on_columns: Optional[Callable] = None            # (the suite: a need or a drag)
+        self._arrange()
         self._binding = False
         self.reload()
+
+    # ------------------------------------------------------------------------------------------------ the columns
+    def _arrange(self) -> None:
+        """The "3D view" options under the live load, on the right of the view, as in every layer."""
+        p, view = self.prep, self.prep.view
+        self._outer = p._panel.parentWidget()
+        self._inner = next(sp for sp in view.findChildren(QSplitter)
+                           if sp.count() == 2 and view.diagnosis is not None
+                           and view.diagnosis.parentWidget() is sp.widget(1))
+        right = self._inner.widget(1)
+        right.layout().addWidget(view.view_panel())
+        view.diagnosis.setMinimumHeight(120)                       # (the faces' bars whole: the diagnosis gives way)
+        scroll = QScrollArea()                                     # (taller than the screen: it scrolls, the bars
+        scroll.setWidgetResizable(True)                            # whole, the window's height not forced)
+        scroll.setFrameShape(QFrame.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self._inner.replaceWidget(1, scroll)
+        scroll.setWidget(right)
+        scroll.setMinimumWidth(right.minimumSizeHint().width() + scroll.verticalScrollBar().sizeHint().width())
+        self._inner.setChildrenCollapsible(False)
+        right.show()                                               # (replaceWidget leaves both hidden)
+        scroll.show()
+        self._inner.setStretchFactor(0, 1)
+        self._inner.setStretchFactor(1, 0)
+        self._right = right
+        inner = p._panel.widget()
+        p._panel.setMinimumWidth(inner.minimumSizeHint().width() + p._panel.verticalScrollBar().sizeHint().width()
+                                 + 2 * p._panel.frameWidth())
+        for sp in (self._outer, self._inner):
+            sp.splitterMoved.connect(lambda *_a: self.on_columns and self.on_columns(self.columns()))
+
+    def column_need(self) -> Tuple[int, int]:
+        """px (left, right): the panel's narrowest, the right column's (the options box whole)."""
+        right = self._right
+        bar = self._inner.widget(1).verticalScrollBar().sizeHint().width()
+        return self.prep._panel.minimumWidth(), max(right.minimumSizeHint().width(), right.sizeHint().width()) + bar
+
+    def columns(self) -> Tuple[int, int]:
+        return self._outer.sizes()[0], self._inner.sizes()[1]
+
+    def set_columns(self, left: int, right: int) -> None:
+        total = sum(self._outer.sizes()) or self._outer.width()
+        self._outer.setSizes([left, max(total - left, 1)])
+        inner = sum(self._inner.sizes()) or self._inner.width()
+        self._inner.setSizes([max(inner - right, 1), right])
 
     # ------------------------------------------------------------------------------------------------ in
     def _matches(self) -> bool:

@@ -12,13 +12,16 @@ scenario editor was finished, take its code into the suite"), bound to the suite
           widgets, its primary action (the real computation of the flight plan: SimView.run_journal)
   none    a work file without scenario: the editor's 3D view alone (P1); File > New creates one, its properties
           asked first
+  layout  the suite's rule for every layer (user, 11 December 2026): its work on the left (Elements), the 3D view,
+          on the right its information over the "3D view" options (the editor's Info column, moved right of the
+          view); the columns' widths the suite's, the same in every layer (columns(), set_columns())
 """
 from __future__ import annotations
 
 import copy
 import json
 import os
-from typing import Optional
+from typing import Callable, Optional, Tuple
 
 from .scenario_tab import ScenarioTab, new_scenario
 
@@ -38,8 +41,45 @@ class ScenarioLayer(ScenarioTab):
         super().__init__(grid)
         self.file_label.setParent(self)              # (the suite shows the file's name: never a window of its own)
         self.file_label.hide()
+        self.on_columns: Optional[Callable[[Tuple[int, int]], None]] = None   # (the suite: a need or a drag)
+        if self.side_col is not None:                # the information column right of the 3D view
+            self._split.insertWidget(2, self.side_col)
+            for i in range(self._split.count()):
+                self._split.setStretchFactor(i, 1 if self._split.widget(i) is self.preview else 0)
+        self._split.setChildrenCollapsible(False)
+        self._split.splitterMoved.connect(lambda *_a: self.on_columns and self.on_columns(self.columns()))
         self._binding = False
         self.reload()
+
+    # ------------------------------------------------------------------------------------------------ the columns
+    def column_need(self) -> Tuple[int, int]:
+        """px (left, right): the forms at their natural width, the Info rows whole."""
+        right = self.preview.side_width() if self.side_col is not None else 0
+        return self._column_need(), right
+
+    def columns(self) -> Tuple[int, int]:
+        s = self._split.sizes()
+        return s[0], (s[2] if len(s) > 2 else 0)
+
+    def set_columns(self, left: int, right: int) -> None:
+        total = sum(self._split.sizes()) or self._split.width()
+        if self.side_col is None:
+            self._split.setSizes([left, max(total - left, 1)])
+        else:
+            self._split.setSizes([left, max(total - left - right, 1), right])
+
+    def _fit_columns(self) -> None:
+        """(the editor's, at start and when a file opens) the suite told the columns' need; alone, applied."""
+        if self.on_columns is not None:
+            self.on_columns(None)
+        else:
+            self.set_columns(*self.column_need())
+        self._fit_form()
+
+    def _widen_column(self) -> None:
+        """(the editor's, when a form needs more) the suite told: it widens the left column of every layer."""
+        if self.loaded and self.on_columns is not None and self._column_need() > self.columns()[0]:
+            self.on_columns(None)
 
     def _set_loaded(self, on: bool) -> None:
         """The editor's P1 shows its file-name label with the file: in the suite it stays hidden (user, 10 December
