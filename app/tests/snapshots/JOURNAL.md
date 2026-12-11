@@ -972,3 +972,19 @@ one derived bracket from the shortest range of interest to the range): synthetic
 200-600 -> 100-1000 km, shed at the peak 1.048 -> 1.081, ALERT -> ALERT, mission NOK -> NOK), sky_demo 183 (MOON
 5-1000 -> 300-3000 km, NOK -> NOK). No constraint state changed in any mission (checked row by row). REFROZEN from
 the computed cases (update_snapshots.py) with the user's OK.
+
+## 11 December 2026 -- model V6.55.2 + rule planner (P1-P6) + gaps A / E, REFROZEN
+
+N3 of 11 December 2026 (main PC, 53.3 min, code 6ad342d): self-test and 15 tests of test_physics.py FAILED, TEST /
+PATH DEFECT of the core/ sub-packages (d64af0a), fixed in 184bce4 (self-test and the 15 tests pass again); the rest
+of the suite 453 passed, 1 skipped. cost_table.json rebuilt (the broken staleness check; content identical within
+2.7e-15), committed with this entry. Snapshots: 1688 values differ in 3 cases, from the model commits made after the
+last refreeze (e25338c): V6.55.2 false alarms of a relieved volume, the rule planner P1-P6 (P4: rules by default),
+gaps A and E (real queue).
+- mission_redundancy_demo 1388: F1 energy +11.5 %, F1 S time +41.9 %, F4 energy +3.9 %, F4 S time +39.5 %, ranges at
+  worst scan -0.05 %; face 0's real binding 'S beams' -> 'energy'; Ku confirmation max delay None <-> 0.0.
+- mission_example 298: F2 energy +13.9 %, F2 Ku time +180 % (Ku beams_mean 0.023 -> 0.365, CFAR ops x18); Ku
+  confirmation max delay of S03 None -> 0.0 on faces 1-3.
+- mission_veille500 2: CONE_D2 limited_by 'F2 energy' -> 'ship energy' (margin reuse and verdict).
+No verdict state and no constraint state changed (checked key by key). REFROZEN from the computed cases
+(update_snapshots.py, the 3 cases) with the user's OK. The archived reference (V6.55.1) not refrozen.

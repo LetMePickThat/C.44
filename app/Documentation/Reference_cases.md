@@ -2,9 +2,9 @@
 
 This document is **generated** by `tools/gen_reference_cases.py`; do not edit it by hand. It holds the reference cases of step 5.6: the verification matrix of the model (part A) and the reference missions of the frozen model (part B). The values of part B come from the test missions: **they are test values, not the performance of the radar**.
 
-- Model version: **V6.55.0**; stamp of the values `704f64a452f0422c`; archived on 2026-12-10 at commit `7cbaff9`
-- Generated on 2026-12-10
-- Tests: 413; cited by the design reference: 272; not cited: 141
+- Model version: **V6.55.1**; stamp of the values `abc9158b644fb7fb`; archived on 2026-12-10 at commit `8a990b0`
+- Generated on 2026-12-11
+- Tests: 433; cited by the design reference: 272; not cited: 161
 
 ## A. Verification matrix
 
@@ -408,6 +408,11 @@ The scenario simulator (`test_sim.py`): it builds the flight and the truth, outs
 
 | Test | File | What it checks |
 |---|---|---|
+| `test_schedulers_inject_alike_and_come_back` | test_confirm.py | A task injected at a cycle gives the same events in the Python and fast schedulers; the fast scheduler advanced ahead, brought back (restore) and advanced again gives what it gave without the detour. |
+| `test_true_target_confirmed_and_engines_equal` | test_confirm.py | A strong target is confirmed every time it is detected (its plot forgotten at once: every revisit confirms again), within the volume's required latency; without false alarms the fast and Python engines give the same looks, detections, ... |
+| `test_false_alarms_rejected_and_play_equals_headless` | test_confirm.py | The S false alarms (many: x200) are rejected (no target there: only a Ku false alarm in the gate could confirm one, Pfa x cells); the fast engine played by 0.05 s steps gives exactly its headless run (1 s steps): the return to a cycle does ... |
+| `test_known_plot_not_confirmed_again_and_merge` | test_confirm.py | E15: a target confirmed is not confirmed again at its next revisits (its detections flagged -2); E14: the detections of one face and cycle close in range and angle make one confirmation. |
+| `test_confirmation_echoes_eclipsed_by_the_slots` | test_confirm.py | The confirmation looks' echoes follow the search's eclipse rule (B3): an echo returning in a common slot of its band is lost and counted; a face always deaf confirms nothing. |
 | `test_loop_never_imports_the_world` | test_loop.py | 6.4-1 b (decisions I4, I5): the radar's package imports nothing of sim/ (the world gives it functions). |
 | `test_interface_types` | test_loop.py | 6.4-1 b: a look checks its fields; an echo carries measurable quantities only (no id, no class). |
 | `test_plan_select_compare_rebuild` | test_loop.py | 6.4-1 c (I1, I6, I7): the kept calculation at t_nav_s is selected (none, or the mission changed: refused with a message); the rebuilt result must equal the kept one (floats within the tolerance, "_" keys left out); the plan is cached next ... |
@@ -427,18 +432,28 @@ The scenario simulator (`test_sim.py`): it builds the flight and the truth, outs
 | `test_fast_engine_draws_statistically_equal` | test_loop.py | RMPv2 R1 g (N2): with false alarms the fast engine draws other values than the Python engine (its own generators), with the same laws: over 6 seeds, the false alarms and the echo detections of the two engines agree within 3 sigma ... |
 | `test_oracle_look_many_equals_one_at_a_time` | test_loop.py | RMPv2 R1 g: the oracle's batch (vectorised pre-filter, then the exact look) gives exactly the echoes, the RCS draws and the scoring rows of the looks answered one at a time, on looks at the bodies, near them and far off. |
 | `test_player_clock_to_engine_adapter` | test_loop.py | RMPv2 R5-min R5m-b1 (M10): the clock -> engine adapter. |
+| `test_player_search_beams` | test_loop.py | RMPv2 R5-min M20: the search beams of a frame. |
 | `test_lattice_points_brought_back_to_the_scan_limit` | test_physics.py | B1-f (V6.53.5): on cells inside a 75-deg scan limit, the lattice keeps the points of occupancy squares straddling the limit; with r_max = sin(limit) none lies beyond it, the count is unchanged, the inner points do not move and the outer ... |
 | `test_no_scan_bin_beyond_the_scan_limit` | test_physics.py | V6.53.6 (KKV test S01, 8 December 2026): a sector reaching past the scan limit puts its lattice pointings, those brought back onto the limit included, in 1-deg bins inside the cone only; the 5-deg groups of the confirmation ... |
 | `test_plan_positions_are_the_scan_lattice_pointings` | test_physics.py | B1 (V6.53.4): positions_table counts, per face and 1-deg scan bin, the pointings of the scan order's lattice (mean over the frame shifts) on a small sector across two faces; a second call is served by the cache with the same table; the ... |
 | `test_fast_estimate_positions_are_the_plan_lattice_count` | test_physics.py | B1-e (V6.53.7): the fast estimate's search positions per face (estimate_sector_faces, and the cells' scaled weights path A uses, cost_estimate.lattice_scale) equal the plan's lattice count (positions_table on the sphere_res_deg raster) on ... |
 | `test_margin_fill_tie_names_the_first_declared_constraint` | test_physics.py | V6.53.8 (user, 9 December 2026): in the margin reuse, two constraints reached together within margin.TIE_REL name the limit by the first declared (ship energy before the faces' resources), whatever the rounding (CONE_D2 of ... |
 | `test_saturation_table_only_when_asked` | test_physics.py | User, 6 December 2026: the saturation table (5.2 P7) is never computed by default (more than an hour on a two-volume mission, the plan never depends on it); the mission's compute_saturation = true asks for it; the plan and the verdict's ... |
+| `test_pointer_turns_an_inertial_volume_and_loses_beyond_the_face` | test_pointing.py | A1: an inertial volume's pointing seen from a ship turning about Z is the planned one turned back by the angle turned (R^T d), within 1e-6 between two slices (first-order rate correction); a ship-frame volume is not turned; A3: a pointing ... |
+| `test_engines_turn_the_looks` | test_pointing.py | A1, A6: the same volume declared inertial (identity attitude at the plan: the same plan) gives, with a ship that does not turn, exactly the looks of the ship-frame volume (non-regression); with the ship turning about Z, the fast and Python ... |
+| `test_attitude_triggers_a_replan` | test_pointing.py | A4: the play plans again when the ship has turned by replan_attitude_deg since the plan's instant, seen in its navigation; not without navigation or below the angle. |
+| `test_pointer_exact_with_the_navigation_of_many_instants` | test_pointing.py | A1 with RadarInputs.nav_many: every look turned exactly at its own instant (no slice): an inertial volume's pointing is R(t)^T d to 1e-12; a velocity-frame volume follows the orbit's axes. |
 | `test_progress_tracker` | test_progress.py | Weights from the last measured durations (P1), the bar moved by the sub-steps done and never past the end of the one running nor backwards, the label of the parts running, the durations kept for the next calculation; events written by set ... |
 | `test_progress_events_of_the_exact_calculation` | test_progress.py | Task c: the exact calculation with a progress file gives the same result as without; the file holds the sector (expected, begun, its frequency batches, its plan, ended) and the mission-level passes, and the measured durations are kept (the ... |
 | `test_progress_dialog_of_rmp` | test_progress.py | Task d: the dialog of the exact calculation shows the Tracker's fraction (0-1000), the elapsed time, the time left and the part running with its sub-step (offscreen). |
 | `test_cancel_inside_the_mission_level_passes` | test_progress.py | P5 (user, 7 December 2026): a stop asked during a mission-level pass ends the calculation within one assembly (cancelled, no result), instead of the end of the pass; the next calculation is not affected. |
 | `test_resume_with_a_volume_relieved_in_full` | test_progress.py | V6.53.8 (user, 9 December 2026, option b): a volume relieved in full (RELIEVED) has the in-mission revisit of the volumes that relieve it (the slowest of them), set by the mission totals; a calculation interrupted at any part, even inside ... |
 | `test_progress_counters_inside_the_passes` | test_progress.py | P9 (user, 7 December 2026): inside a mission-level pass, the counters shown ("assembly 2 - Ku budget 3/8"); phases never measured: the bar on the pass's expected duration; measured: on their shares; a mission never computed expects the ... |
+| `test_greedy_allocation_matches_the_programmes_without_moves` | test_rules.py | P3: without a share two faces can serve, the progressive filling in closed form gives the levels of the linear programmes (the tiers in order, max-min within a tier, the spare to the revisits). |
+| `test_rules_switch_and_overrides` | test_rules.py | The switch: a mission with global planner RULES; the sectors marked; the context flag only inside a run. |
+| `test_replan_grid` | test_rules.py | P6: the re-planning instants t_nav + k x period, never t_nav itself (the kept plan), strictly after t. |
+| `test_rules_plan_and_engine_swap` | test_rules.py | P2-P6 on a small mission: the rule-based plan has the exact's result format (every key of the exact's result and of its volumes), its sectors never carry the rules' mark, and a re-planning swaps the engine at the instant reached with look ... |
+| `test_relief_false_alarms` | test_rules.py | User, 10 December 2026: a relieved volume's false alarms come from the relieving looks, out to its range. |
 | `test_valid_scenario_and_defaults` | test_sim.py | S1: a complete scenario is valid; the defaults come from [sim] (step, PN constant) and the format. |
 | `test_invalid_scenarios_are_explained` | test_sim.py | S1: each problem gives a clear message naming the element. |
 | `test_load_save_roundtrip` | test_sim.py | S1: save then load gives the normalised scenario; the mission path becomes absolute; a bad file is refused with every problem listed. |
@@ -469,6 +484,7 @@ The scenario simulator (`test_sim.py`): it builds the flight and the truth, outs
 | `test_navigation_without_errors_is_the_truth` | test_sim.py | N1: without errors the message at t is the truth (attitude, state), every 1 / nav_rate_hz; the angular rate is the slew's (10 deg/s cruise about the ship's Y axis). |
 | `test_navigation_errors_statistics_and_latency` | test_sim.py | N2-N3: with meta.nav_errors the attitude and rate errors are white with the sigmas of [repointing], the position and velocity offsets constant over the run, the message stamped t describes t - nav_latency_s; the same seed gives the same ... |
 | `test_sky_and_mission_at_t` | test_sim.py | N4-N9: the sky at t is a valid mission sky (Sun, Earth, Moon, galactic frame, the stand-off jammer at its range), the Earth's angular radius and surface Doppler of a circular orbit; the mission at t passes the mission-preparation checks ... |
+| `test_radar_drift_meter` | test_sim.py | RMPv2 R5-min M18: at t_nav the world has not moved from the plan (attitude 0 deg, every face's sky gap 0 dB); later, the attitude turned is the angle between the two attitudes and a face without a look has no gap. |
 | `test_journal_roundtrip_and_summary` | test_sim.py | N10-N13: a run writes the journal and the summary next to the scenario; the journal reads back the scenario, the truth (exactly), the geometry (float32) and the 100 Hz navigation; the summary agrees with the geometry. |
 | `test_manoeuvre_node` | test_sim.py | The manoeuvre node (user, 29 October 2026): the impulse chosen in the box shows its node on its body's path; a handle held pulled changes the delta-v along its axis, the box shows it; a time typed in the box moves the node; the node ... |
 | `test_multitracks` | test_sim.py | Multitracks (user, 29 October 2026): objects of one identity and class within MULTITRACK_PX of one another on screen are drawn as one symbol with a doubled outline, their number under it, one data box; another identity stays apart; a zoom ... |
@@ -526,6 +542,10 @@ The scenario simulator (`test_sim.py`): it builds the flight and the truth, outs
 | `test_eclipse_rounded_up` | test_sinc_corrections.py | D1: the eclipse of the common S slots rounded UP on tool.cost_profile.eclipse_rho_step; 0 stays 0. |
 | `test_eclipse_in_the_instant_key` | test_sinc_corrections.py | D1: an instant profile planned with an eclipse is another profile than the one without. |
 | `test_state_range_rounded_down` | test_sinc_corrections.py | D6: the fast track cost shares the filter's steady state on a range rounded DOWN (prudent: larger angular errors), the look on a range rounded UP. |
+| `test_suite_never_imports_the_former_tools` | test_suite.py | G0': no import of gui/ nor of the former tools' entry points in suite/ and radar_suite.py. |
+| `test_suite_loads_nothing_of_the_former_tools` | test_suite.py | G0': the window built (offscreen) on a work file, not one module of gui/ nor of the former entry points is loaded, even indirectly through core/, sim/ or loop/. |
+| `test_document_in_memory_states` | test_suite.py | G1: the steps' states computed from memory -- KKV test ready; a mission edit makes the plan stale and blocks the play (go to Mission), undone it is ready again; a scenario edit is seen by the scenario and the plan; a new document blocks ... |
+| `test_document_saves_whole_and_atomic` | test_suite.py | G1 value 2: Save writes every section in one write (read back equal), no temporary file left; the file name is part of the plan's signature, so a copy saved under another name has its plan stale (as the radar run reads it). |
 | `test_capability_follows_the_users_order_and_the_worst_plausible_class` | test_threat.py | Weights in the user's order (debris = decoy < generic = ST < ship << KKV); C = (1 - lam) expected + lam worst plausible (p >= p_min); probabilities normalised; an unknown class refused. |
 | `test_intent_identity_order_and_behaviour_cues` | test_threat.py | Identity weights in the user's order (friendly = neutral < pending < unknown < suspect < hostile); the cues raise the intent by a noisy OR (an unknown that manoeuvres clearly: 1 - 0.5 x 0.4 = 0.8). |
 | `test_opportunity_closest_approach_and_prudent_distance` | test_threat.py | t_cpa, d_cpa of the straight relative motion; d* = d_cpa - k sigma; closing O = P x U; opening rho_open x proximity of the present distance; a still object is not closing. |
@@ -552,7 +572,7 @@ The scenario simulator (`test_sim.py`): it builds the flight and the truth, outs
 
 ## B. Reference missions
 
-The outputs of every case of the test bench, archived once in `tests/reference/V6.55.0/` and never refrozen (unlike the snapshots of `tests/snapshots/`). `tests/test_reference.py` compares the current outputs with them at a relative tolerance of 1e-09 and reports a gap without failing (`tests/.reference_diff_last.md`): a later version of the model may differ, the gap stays traced. **Test values, not radar performance.**
+The outputs of every case of the test bench, archived once in `tests/reference/V6.55.1/` and never refrozen (unlike the snapshots of `tests/snapshots/`). `tests/test_reference.py` compares the current outputs with them at a relative tolerance of 1e-09 and reports a gap without failing (`tests/.reference_diff_last.md`): a later version of the model may differ, the gap stays traced. **Test values, not radar performance.**
 
 ### model
 
@@ -674,14 +694,14 @@ Sectors S01 and S02 of the illustrative mission read from a CSV file (box and ca
 Forward 30 deg cone split per face (ST class, 1000 m2, 8000 km, revisit 120 s) and a KV search up to 75 deg of elevation (0.135 m2, 25 km/s, 500 km, revisit 20 s): a mission bound by the energy of the faces, verdict NOK on one P4 constraint.
 
 - Verdict: **NOK** (OK 110, ALERT 0, DEGRADED 0, NOK 1 constraints); NOK priorities: P4_1
-- Limiting resource: energy of F1, load 0.400 (ceiling 0.8)
-- With the margin reuse: energy of F2, load 0.800
+- Limiting resource: energy of F1, load 0.430 (ceiling 0.8)
+- With the margin reuse: energy of F1, load 0.800
 
 | Key figure | Value |
 |---|---|
 | CONE_D1 status | OK |
 | CONE_D1 RR est. (s) | 120 |
-| CONE_D1 range at worst scan (km) | 8493 |
+| CONE_D1 range at worst scan (km) | 8464 |
 | CONE_D1 positions short of range (%) | 0 |
 | CONE_D1 unscanned (%) | 0 |
 | CONE_D1 sky budget T_sys S (K) | 152.8 |
@@ -689,7 +709,7 @@ Forward 30 deg cone split per face (ST class, 1000 m2, 8000 km, revisit 120 s) a
 | CONE_D1 flags | 0 |
 | CONE_D2 status | OK |
 | CONE_D2 RR est. (s) | 120 |
-| CONE_D2 range at worst scan (km) | 8493 |
+| CONE_D2 range at worst scan (km) | 8464 |
 | CONE_D2 positions short of range (%) | 0 |
 | CONE_D2 unscanned (%) | 0 |
 | CONE_D2 sky budget T_sys S (K) | 152.8 |
@@ -697,7 +717,7 @@ Forward 30 deg cone split per face (ST class, 1000 m2, 8000 km, revisit 120 s) a
 | CONE_D2 flags | 0 |
 | CONE_D3 status | OK |
 | CONE_D3 RR est. (s) | 120 |
-| CONE_D3 range at worst scan (km) | 8493 |
+| CONE_D3 range at worst scan (km) | 8464 |
 | CONE_D3 positions short of range (%) | 0 |
 | CONE_D3 unscanned (%) | 0 |
 | CONE_D3 sky budget T_sys S (K) | 152.8 |
@@ -705,7 +725,7 @@ Forward 30 deg cone split per face (ST class, 1000 m2, 8000 km, revisit 120 s) a
 | CONE_D3 flags | 0 |
 | CONE_D4 status | OK |
 | CONE_D4 RR est. (s) | 120 |
-| CONE_D4 range at worst scan (km) | 8493 |
+| CONE_D4 range at worst scan (km) | 8464 |
 | CONE_D4 positions short of range (%) | 0 |
 | CONE_D4 unscanned (%) | 0 |
 | CONE_D4 sky budget T_sys S (K) | 152.8 |
@@ -713,28 +733,28 @@ Forward 30 deg cone split per face (ST class, 1000 m2, 8000 km, revisit 120 s) a
 | CONE_D4 flags | 0 |
 | VEILLE_KV status | OK |
 | VEILLE_KV RR est. (s) | 20 |
-| VEILLE_KV range at worst scan (km) | 439 |
-| VEILLE_KV positions short of range (%) | 1.8 |
+| VEILLE_KV range at worst scan (km) | 446 |
+| VEILLE_KV positions short of range (%) | 1.3 |
 | VEILLE_KV unscanned (%) | 14.4 |
 | VEILLE_KV sky budget T_sys S (K) | 152.3 |
 | VEILLE_KV blinded S (%) | 0 |
 | VEILLE_KV flags | 2 |
-| F1 energy | 0.4004 |
-| F1 S time | 0.05593 |
+| F1 energy | 0.4301 |
+| F1 S time | 0.06053 |
 | F1 Ku time | 0.0002187 |
-| F1 load (energy) | 0.4004 |
-| F2 energy | 0.4004 |
-| F2 S time | 0.05593 |
+| F1 load (energy) | 0.4301 |
+| F2 energy | 0.4301 |
+| F2 S time | 0.06053 |
 | F2 Ku time | 0.0002187 |
-| F2 load (energy) | 0.4004 |
-| F3 energy | 0.4004 |
-| F3 S time | 0.05593 |
+| F2 load (energy) | 0.4301 |
+| F3 energy | 0.4301 |
+| F3 S time | 0.06053 |
 | F3 Ku time | 0.0002187 |
-| F3 load (energy) | 0.4004 |
-| F4 energy | 0.4004 |
-| F4 S time | 0.05593 |
+| F3 load (energy) | 0.4301 |
+| F4 energy | 0.4301 |
+| F4 S time | 0.06053 |
 | F4 Ku time | 0.0002187 |
-| F4 load (energy) | 0.4004 |
+| F4 load (energy) | 0.4301 |
 | CONE_D1 confirmation mode | KU1+7 |
 | CONE_D2 confirmation mode | KU1+7 |
 | CONE_D3 confirmation mode | KU1+7 |
@@ -947,14 +967,14 @@ A sky in the ship frame: the Sun inside sector SUN, the Earth limb in sector EAR
 | F2 S time | 0.001533 |
 | F2 Ku time | 0.0008788 |
 | F2 load (energy) | 0.05116 |
-| F3 energy | 0.159 |
+| F3 energy | 0.1591 |
 | F3 S time | 0.01903 |
 | F3 Ku time | 0.0001667 |
-| F3 load (energy) | 0.159 |
-| F4 energy | 0.07991 |
+| F3 load (energy) | 0.1591 |
+| F4 energy | 0.07993 |
 | F4 S time | 0.006833 |
 | F4 Ku time | 0.0001667 |
-| F4 load (energy) | 0.07991 |
+| F4 load (energy) | 0.07993 |
 | SUN confirmation mode | KU1+7 |
 | EARTH confirmation mode | - |
 | MOON confirmation mode | KU1+7 |
@@ -1043,11 +1063,11 @@ An Earth cap at 21000 km (ship class, surface shadow and clutter, ionosphere: 50
 |---|---|
 | E_EARTH status | OK |
 | E_EARTH RR est. (s) | 120 |
-| E_EARTH range at worst scan (km) | 18768 |
-| E_EARTH positions short of range (%) | 15.7 |
+| E_EARTH range at worst scan (km) | 18131 |
+| E_EARTH positions short of range (%) | 18.5 |
 | E_EARTH unscanned (%) | 5.7 |
 | E_EARTH sky budget T_sys S (K) | 440.6 |
-| E_EARTH blinded S (%) | 10.5 |
+| E_EARTH blinded S (%) | 10.64 |
 | E_EARTH flags | 6 |
 | E_KKV_SPJ status | OK |
 | E_KKV_SPJ RR est. (s) | 20 |
@@ -1065,10 +1085,10 @@ An Earth cap at 21000 km (ship class, surface shadow and clutter, ionosphere: 50
 | E_JAMMED sky budget T_sys S (K) | 154.7 |
 | E_JAMMED blinded S (%) | 0.371 |
 | E_JAMMED flags | 2 |
-| F1 energy | 0.2522 |
-| F1 S time | 0.03333 |
+| F1 energy | 0.2125 |
+| F1 S time | 0.02723 |
 | F1 Ku time | 0.0001684 |
-| F1 load (energy) | 0.2522 |
+| F1 load (energy) | 0.2125 |
 | F2 energy | 0.3458 |
 | F2 S time | 0.04773 |
 | F2 Ku time | 0.0001667 |
