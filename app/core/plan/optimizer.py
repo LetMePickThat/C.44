@@ -2181,6 +2181,30 @@ def optimise_sector(sec: dict, sph: Sphere, m: np.ndarray, p_avg_max_w: float, s
     return out
 
 
+_OVERLAP_GEOM: Dict[tuple, tuple] = {}
+
+
+def _overlap_geometry(sph: Sphere, sel: np.ndarray, lim: float) -> tuple:
+    """(owner, solid angle, own scan angle, own w, per face j (w_j, scan angle from j)) of the raster cells sel: the
+    geometry of face_overlap, kept per (raster, selection) in the process (LIGHT lever 7, spec 8.9: bit-identical,
+    every planner)."""
+    import hashlib
+    key = (sph.n_phi, sph.n_eps, sel.shape, hashlib.blake2b(np.packbits(sel).tobytes(), digest_size=16).digest())
+    got = _OVERLAP_GEOM.get(key)
+    if got is None:
+        p, e = np.radians(sph.phi[sel]), np.radians(sph.eps[sel])
+        dx, dy, dz = np.cos(e) * np.cos(p), np.cos(e) * np.sin(p), np.sin(e)
+        seen = []
+        for j in range(4):
+            n = face_frame(FACE_PHI[j])[0]
+            wj = dx * n[0] + dy * n[1] + dz * n[2]
+            seen.append((wj, np.degrees(np.arccos(np.clip(wj, 0.0, 1.0)))))
+        if len(_OVERLAP_GEOM) >= 64:
+            _OVERLAP_GEOM.clear()
+        got = _OVERLAP_GEOM[key] = (sph.owner[sel], sph.d_omega[sel], sph.theta[sel], sph.w[sel], seen)
+    return got
+
+
 def face_overlap(sec: dict, sph: Sphere, m: np.ndarray, f: float, plan: "_Plan", cands: List, pfas: List,
                  tgt: "rm.Target", p_avg_max_w: float) -> Dict[str, dict]:
     """Step 5.3 (P3): the search load of the sector that a neighbouring face could take over, plan unchanged
@@ -2228,11 +2252,9 @@ def face_overlap(sec: dict, sph: Sphere, m: np.ndarray, f: float, plan: "_Plan",
             continue
         e, t, _s, _eta = costs(np.array([s]), np.array([c]))
         e_at[b], t_at[b], ok_at[b] = float(e[0]), float(t[0]), True
-    p, e = np.radians(sph.phi[sel]), np.radians(sph.eps[sel])
-    dx, dy, dz = np.cos(e) * np.cos(p), np.cos(e) * np.sin(p), np.sin(e)
-    own, dom = sph.owner[sel], sph.d_omega[sel]
-    b_own = np.minimum((sph.theta[sel] / THETA_BIN_DEG).astype(int), nb - 1)
-    pos_own = sph.w[sel] * dom / cell
+    own, dom, theta_sel, w_sel, seen = _overlap_geometry(sph, sel, lim)
+    b_own = np.minimum((theta_sel / THETA_BIN_DEG).astype(int), nb - 1)
+    pos_own = w_sel * dom / cell
     e_own, t_own = pos_own * plan.e_bin[b_own], pos_own * plan.t_bin[b_own]
     out = {}
     for k in range(4):
@@ -2242,9 +2264,7 @@ def face_overlap(sec: dict, sph: Sphere, m: np.ndarray, f: float, plan: "_Plan",
         for j in range(4):
             if j == k:
                 continue
-            n = face_frame(FACE_PHI[j])[0]
-            wj = dx * n[0] + dy * n[1] + dz * n[2]
-            th = np.degrees(np.arccos(np.clip(wj, 0.0, 1.0)))
+            wj, th = seen[j]
             zone = mine & (wj > 0) & (th <= lim)
             if not zone.any():
                 continue

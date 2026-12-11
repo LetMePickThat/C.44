@@ -570,6 +570,10 @@ def _ku_after_s(sigma_ku, bias_ku: float, snr_ku, fluct, cl: ClusterTx,
     return avg(1.0 - fail17), avg(l17), avg(1.0 - fail7), avg(fail7)
 
 
+_CONFIRM_MEMOS: Dict[tuple, dict] = {}
+_CONFIRM_MEMOS_MAX = 256
+
+
 class ConfirmStats:
     """Confirmation statistics of the three modes as functions of the power margins, for one sector: the S echo law
     (shape at the S frequency), the Ku look law (at the Ku frequency), the S / Ku beamwidth ratio, the search lattice
@@ -595,7 +599,16 @@ class ConfirmStats:
         self.bias_ku = BIAS_MRAD * 1e-3 / math.radians(rm.hpbw_deg(f_ku_ghz))  # in Ku beamwidths
         self.snr_ku = _snr_ref(fl_ku)                                          # Ku centre-look SNR at 0 dB margin
         self.touch_snr0 = self.snr_s * rm.db_to_lin(rm.grid_loss_db(spacing_hpbw) + rm.grid_rx_loss_db())
-        self._memo: Dict[tuple, Tuple[float, float]] = {}
+        # LIGHT lever 7 (spec 8.9, every planner, bit-identical): every statistic below is a function of the
+        # constructor's arguments only, so objects built with the same ones share their memo in the process (the
+        # assemblies and the plans of a re-planning process rebuilt it from nothing)
+        fp = (fl_s, fl_ku, float(f_s_ghz), float(f_ku_ghz), None if spacing_hpbw is None else float(spacing_hpbw),
+              cl, self.p_min, self.x_det.tobytes(), self.x_det.shape, self.attempts, tuple(float(c) for c in common))
+        self._memo: Dict[tuple, Tuple[float, float]] = _CONFIRM_MEMOS.get(fp)
+        if self._memo is None:
+            if len(_CONFIRM_MEMOS) >= _CONFIRM_MEMOS_MAX:
+                _CONFIRM_MEMOS.clear()
+            self._memo = _CONFIRM_MEMOS[fp] = {}
         self._beams = np.array(self.cl.beams, dtype=float).reshape(-1, 4)       # compiled ku(): cx, cy, ku, kv
         self._shifts = np.array([attempt_shift(a, rm.BEAM_SPACING_HPBW) for a in range(self.attempts)], dtype=float)
 
@@ -683,6 +696,15 @@ class ConfirmStats:
     def s2_min_margins(self, mt_db: np.ndarray) -> np.ndarray:
         """Smallest Ku margin (dB, within MARGIN_TOL_DB) reaching CONFIRM_P_MIN after a touch at each mt_db, by a
         bisection run for every touch margin at once; NaN where even MARGIN_MAX_DB does not."""
+        mkey = ("s2min", tuple(np.round(np.asarray(mt_db, dtype=float), 12)))
+        got = self._memo.get(mkey)
+        if got is not None:
+            return got.copy()
+        got = self._s2_min_margins(mt_db)
+        self._memo[mkey] = got.copy()
+        return got
+
+    def _s2_min_margins(self, mt_db: np.ndarray) -> np.ndarray:
         n = len(mt_db)
         top = self.s2_vec(mt_db, np.full(n, MARGIN_MAX_DB))[0] >= self.p_min
         zero = self.s2_vec(mt_db, np.zeros(n))[0] >= self.p_min

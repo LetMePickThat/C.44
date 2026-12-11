@@ -26,4 +26,4 @@
 - [Radar no identity](radar-no-identity.md) — radar never classifies identity, only radar characterisation; CMS adds behaviour; truth ids never reach loop/
 - [Real-time vision](realtime-vision.md) — target (user 7 Dec 2026): play the test scenario in RMP in real time up to x100, truth on/off vs CMS view, prep 1-2 h OK, +/-10 % vs exact; RMPv2 framed (RMPv2_specification.md), R0 done, next R1
 - [User runs computations](user-runs-computations.md) — never launch run_all / stage runs; prepare, then the user starts them from the GUI
-- [LIGHT planner](light-planner.md) — 11 Dec 2026: no-search plan ~1 s, RF exact in play; levers 1-5 coded (uncommitted), next first LIGHT timing (ask OK)
+- [LIGHT planner](light-planner.md) — 11 Dec 2026: no-search plan, RF exact in play; levers 1-7 coded (6-7 uncommitted), warm 1.67 s; next L4 (ask OK)

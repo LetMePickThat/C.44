@@ -1,6 +1,6 @@
 ---
 name: light-planner
-description: "LIGHT planner 11 Dec 2026 (user): no-search plan in ~1 s, RF exact in the play; L0 measured, levers 1-5 + L3 CODED, uncommitted, not run; next: first LIGHT timing (ask OK)"
+description: "LIGHT planner 11 Dec 2026 (user): no-search plan, RF exact in the play; levers 1-5 pushed (ca8ef56), 6-7 coded uncommitted; mission_example warm 1.67 s (RULES 28 s); next commit (ask) then L4"
 metadata:
   type: project
 ---
@@ -21,5 +21,9 @@ once per plan, lattice cache; Calculate kind LIGHT, tool.loop.replan_planner = L
 RULES too (bit-identical by construction, to confirm by the N3).
 
 **Why:** RULES still costs 24-451 s per plan (~200 s per re-plan on KKV test): no real-time re-planning.
-**How to apply:** next = `python tools/rule_planner/profile_exact.py tests/missions/mission_example.json 70 --light`
-with the user's OK ([[ask-before-tests]]), then commit, then L4 ablation, L5 N3.
+Measured 11 Dec: LIGHT cold 21.6 s, warm 1.67 s (RULES 75 / 28-32 s), verdict OK, cold = warm identical; levers 6-7 =
+shared ConfirmStats memo + face_overlap geometry cache (bit-identical, all planners). Levers 1-5 pushed ca8ef56; the
+commit of 6-7 was refused by the permission check: ask the user.
+
+**How to apply:** next L4 (ablation vs EXACT / RULES, KKV play re-planning timing) then L5 N3, each with the user's
+OK ([[ask-before-tests]]).

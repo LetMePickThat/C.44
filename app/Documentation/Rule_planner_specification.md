@@ -362,3 +362,17 @@ workers) the cold LIGHT plan is slower (35.4 s under the profiler against 30.9 s
 Warm LIGHT plan profiled (6.0 s): the Ku budget 3.6 s (S2 confirmation margins `tracking.s2_vec` 3.0 s, of which
 `_tx_gain` 1.5 s), `optimizer.face_overlap` 1.0 s, the scheduler 0.55 s, the margin reuse 0.57 s; **the search
 plans themselves 0.3 s**. Target < 1 s (decision 1) not met: x6.
+
+### 8.9 Levers 6-7 (user "go", 11 December 2026)
+
+- Lever 6 was proposed as the S2 margins of the Ku budget, lever 7 as the face overlap; coded as:
+  - `tracking.ConfirmStats`: objects built with the same arguments share their memo in the process
+    (`_CONFIRM_MEMOS`), and `s2_min_margins` is kept in it (the touch parts and the margins were rebuilt by every
+    sector budget of every assembly);
+  - `optimizer.face_overlap`: its geometry (owner, solid angle, scan angles from each face) kept per (raster,
+    selection) (`_overlap_geometry`).
+  Both bit-identical, for every planner (the code comments call both "lever 7").
+- mission_example, three LIGHT plans in one process: **21.6 s / 1.67 s / 1.66 s** (6.0 s warm before), verdict OK;
+  a cold and a warm plan with the diagnostics compared as JSON: identical.
+- Caveat: the same mission three times is the best case of the caches; in the play the mission of each instant
+  changes (navigation, sky): the real figure is the one of the re-planning on KKV test (L4).
