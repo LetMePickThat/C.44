@@ -1,9 +1,11 @@
 """Progress page of the path to the MVP (user, 9 December 2026): reads Documentation/MVP_progress.toml (the single
 source, edited at every step) and writes Documentation/Progress.html, one standalone file (no network, no library),
-light and dark; a model version per task (the version the step brought, or the one in force: "tool" = no
+light and dark; a timeline by domain (lanes, links between the tasks: user, 10
+December 2026) above the detail by phase; a model version per task (the version the step brought, or the one in force: "tool" = no
 model change). Run from app/:  python tools/gen_progress.py"""
 import datetime
 import html
+import json
 import os
 import subprocess
 import sys
@@ -72,6 +74,215 @@ document.querySelectorAll('tr[data-s]').forEach(r=>{r.hidden=!(f==='all'||r.data
 (f==='open'&&r.dataset.s!=='done'))});}));
 """
 
+DOMAINS = [   # lanes of the timeline, top to bottom (user, 10 December 2026)
+    ("found", "Foundations / tooling"),
+    ("rf", "RF / physics"),
+    ("radar", "Radar functions"),
+    ("plan", "Planning (Pmiss)"),
+    ("sim", "Scenario / simulation"),
+    ("rt", "Real-time engine (RMPv2)"),
+    ("valid", "Validation / fidelity"),
+    ("gui", "GUI"),
+]
+PILL_W, PILL_H, ROW_H, COL_W, STACK, LANE_PAD, AXIS_H, BREAK_W, GAP_DAYS = 96, 22, 28, 106, 4, 6, 44, 46, 30
+MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
+
+TL_CSS = """
+.bleed{margin-left:calc(50% - 50vw + 16px);margin-right:calc(50% - 50vw + 16px)}
+body{overflow-x:hidden}
+.tlwrap{display:flex;border:1px solid var(--ring);border-radius:8px;overflow:hidden;margin-top:8px}
+.tllanes{flex:none;width:170px;background:var(--surface-2);border-right:1px solid var(--grid)}
+.tllanes div{display:flex;align-items:center;padding:0 10px;font-weight:600;font-size:12px;border-top:1px solid var(--grid)}
+.tlscroll{overflow-x:auto;flex:1}
+.tlscroll svg{display:block}
+svg text{fill:var(--text);font:11px system-ui,-apple-system,"Segoe UI",sans-serif}
+svg .ax{fill:var(--text-2)}svg .axl{stroke:var(--grid)}
+svg .lane{fill:var(--surface)}svg .lane.alt{fill:var(--surface-2)}
+svg .brk{fill:none;stroke:var(--axis);stroke-dasharray:3 3}
+svg .today{stroke:var(--crit);stroke-width:1.5;stroke-dasharray:5 3}svg .todayt{fill:var(--crit);font-weight:600}
+svg .lk{fill:none;stroke:var(--axis);stroke-width:1}svg .lk.x{stroke:var(--text-2);stroke-width:1.6}
+svg .tk{cursor:pointer}svg .tk rect{stroke:var(--axis);stroke-width:1}
+svg .tk.s-done rect{fill:color-mix(in srgb,var(--good) 18%,var(--surface));stroke:var(--good)}
+svg .tk.s-doing rect{fill:color-mix(in srgb,var(--fill) 22%,var(--surface));stroke:var(--fill)}
+svg .tk.s-user rect{fill:color-mix(in srgb,var(--warn) 35%,var(--surface));stroke:#b07a00}
+svg .tk.s-todo rect{fill:var(--surface);stroke-dasharray:3 2}
+svg .tk.s-blocked rect{fill:color-mix(in srgb,var(--crit) 22%,var(--surface));stroke:var(--crit)}
+svg .tk.cur rect{stroke:var(--text);stroke-width:2.5}
+svg .tk.sel rect{stroke:var(--text);stroke-width:2.5}
+svg .dim,svg .fo{opacity:.15}svg .lk.on{stroke:var(--fill);stroke-width:2;opacity:1}
+.info{min-height:64px;background:var(--surface-2);border:1px solid var(--ring);border-radius:8px;padding:10px 14px;margin-top:8px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;color:var(--text-2);font-size:12px;margin:6px 0}
+.legend svg{vertical-align:middle}
+"""
+
+TL_JS = """
+const TL=JSON.parse(document.getElementById('tldata').textContent);
+const tks=[...document.querySelectorAll('svg .tk')],lks=[...document.querySelectorAll('svg .lk')];
+const info=document.getElementById('tlinfo'),info0=info.innerHTML;let sel=-1;
+function walk(i,adj,seen){for(const j of adj[i])if(!seen.has(j)){seen.add(j);walk(j,adj,seen)}}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function show(i){sel=i;tks.forEach(g=>g.classList.remove('sel','dim'));lks.forEach(l=>l.classList.remove('dim','on'));
+if(i<0){info.innerHTML=info0;return}
+const on=new Set([i]);walk(i,TL.preds,on);walk(i,TL.succs,on);
+tks.forEach(g=>{const k=+g.dataset.i;if(!on.has(k))g.classList.add('dim');if(k===i)g.classList.add('sel')});
+lks.forEach(l=>{const a=+l.dataset.a,b=+l.dataset.b;if(on.has(a)&&on.has(b))l.classList.add('on');else l.classList.add('dim')});
+const t=TL.info[i],f=(k,v)=>v?`<span class='note'>${k}</span> ${esc(v)} &nbsp; `:'';
+const nm=a=>a.map(j=>esc(TL.info[j].id)).join(', ')||'none';
+info.innerHTML=`<b>${esc(t.id)}</b> &middot; ${esc(t.phase)}<div>${esc(t.title)}</div><div>`+f('State',t.state)+
+f('Who',t.owner)+f('Version',t.version)+f('Date',t.date)+f('Ref',t.ref)+`</div>`+(t.note?`<div class='note'>${esc(t.note)}</div>`:'')+
+`<div class='note'>After: ${nm(TL.preds[i])} &middot; Before: ${nm(TL.succs[i])}</div>`}
+tks.forEach(g=>g.addEventListener('click',e=>{e.stopPropagation();const i=+g.dataset.i;show(i===sel?-1:i)}));
+document.getElementById('tlsvg').addEventListener('click',()=>show(-1));
+document.querySelectorAll('.filters button').forEach(b=>b.addEventListener('click',()=>{const f=b.dataset.f;tks.forEach(g=>{const s=g.getAttribute('class').match(/s-(\\w+)/)[1];g.classList.toggle('fo',!(f==='all'||s===f||(f==='open'&&s!=='done')))})}));
+const sc=document.querySelector('.tlscroll');sc.scrollLeft=Math.max(0,TL.today-sc.clientWidth*0.55);
+"""
+
+
+def _short(s: str, n: int = 13) -> str:
+    return s if len(s) <= n else s[:n - 1] + "…"
+
+
+def timeline(data: dict, cur_task) -> tuple[str, str]:
+    """The timeline: one lane per domain, dated tasks by day of activity (compressed axis, breaks over GAP_DAYS),
+    undated tasks after today by rank of their links; returns (html, json of the links and details)."""
+    lanes = dict(DOMAINS)
+    recs, byid = [], {}
+    for p in data["phase"]:
+        prev = None
+        for t in p["tasks"]:
+            dom = t.get("domain", p.get("domain"))
+            if dom not in lanes:
+                raise SystemExit(f"{t['id']}: domain {dom!r} not one of {', '.join(lanes)}")
+            if t["id"] in byid:
+                raise SystemExit(f"task id {t['id']!r} twice")
+            r = {"t": t, "p": p, "dom": dom, "i": len(recs),
+                 "impl": [prev["id"]] if prev is not None and t.get("chain", True) else [],
+                 "expl": list(t.get("after", []))}
+            byid[t["id"]] = r
+            recs.append(r)
+            prev = t
+    for r in recs:
+        for x in r["expl"]:
+            if x not in byid:
+                raise SystemExit(f"{r['t']['id']}: after {x!r} is not a task id")
+    preds = [[byid[x]["i"] for x in r["impl"] + r["expl"]] for r in recs]
+    succs = [[] for _ in recs]
+    for i, ps in enumerate(preds):
+        for j in ps:
+            succs[j].append(i)
+
+    rank: dict = {}
+
+    def rk(i, stack=()):
+        if i in rank:
+            return rank[i]
+        if recs[i]["t"].get("date"):
+            return -1
+        if i in stack:
+            raise SystemExit(f"cycle of links through {recs[i]['t']['id']}")
+        rank[i] = max((rk(j, stack + (i,)) + 1 for j in preds[i]), default=0)
+        return rank[i]
+
+    cols: dict = {}   # column key -> lane -> [rec]
+    for r in recs:
+        d = r["t"].get("date")
+        key = (0, d) if d else (1, rk(r["i"]))
+        r["col"] = key
+        cols.setdefault(key, {}).setdefault(r["dom"], []).append(r)
+    keys = sorted(cols)
+    lane_rows = {k: 1 for k in lanes}
+    for key in keys:
+        for dom, lst in cols[key].items():
+            lane_rows[dom] = max(lane_rows[dom], min(len(lst), STACK))
+    lane_y, y = {}, AXIS_H
+    for dom, _ in DOMAINS:
+        lane_y[dom] = y
+        y += lane_rows[dom] * ROW_H + 2 * LANE_PAD
+    height = y
+    svg_a, svg_b, x, prev_date, today_x, last_year = [], [], 10, None, None, None
+    for key in keys:
+        if key[0] == 0:
+            d = datetime.date.fromisoformat(key[1])
+            if prev_date and (d - prev_date).days > GAP_DAYS:
+                svg_a.append(f"<path class='brk' d='M{x + BREAK_W / 2 - 4} {AXIS_H - 6} l8 0 M{x + BREAK_W / 2 - 4} "
+                             f"{AXIS_H - 2} l8 0 M{x + BREAK_W / 2} {AXIS_H} V{height}'/>")
+                x += BREAK_W
+            prev_date = d
+            lab = f"{d.day} {MONTHS[d.month - 1]}"
+            top = str(d.year) if d.year != last_year else ""
+            last_year = d.year
+        else:
+            if today_x is None:
+                today_x = x + 6
+                x += 14
+            lab, top = f"+{key[1] + 1}", ""
+        nsub = max(-(-len(lst) // STACK) for lst in cols[key].values())
+        w = nsub * COL_W
+        svg_a.append(f"<line class='axl' x1='{x}' x2='{x}' y1='{AXIS_H - 14}' y2='{height}'/>")
+        if top:
+            svg_a.append(f"<text class='ax' x='{x + 4}' y='14' style='font-weight:600'>{_e(top)}</text>")
+        svg_a.append(f"<text class='ax' x='{x + 4}' y='{AXIS_H - 18}'>{_e(lab)}</text>")
+        for dom, lst in cols[key].items():
+            for j, r in enumerate(lst):
+                r["x"] = x + (j // STACK) * COL_W + (COL_W - PILL_W) / 2
+                r["y"] = lane_y[dom] + LANE_PAD + (j % STACK) * ROW_H + (ROW_H - PILL_H) / 2
+        x += w
+    if today_x is None:
+        today_x = x + 6
+        x += 14
+    width = x + 20
+    lanes_svg = [f"<rect class='lane{' alt' if k % 2 else ''}' x='0' y='{lane_y[dom]}' width='{width}' "
+                 f"height='{lane_rows[dom] * ROW_H + 2 * LANE_PAD}'/>" for k, (dom, _) in enumerate(DOMAINS)]
+    today = datetime.date.today()
+    svg_a.append(f"<line class='today' x1='{today_x}' x2='{today_x}' y1='4' y2='{height}'/>"
+                 f"<text class='todayt' x='{today_x + 4}' y='14'>today {today.day} "
+                 f"{MONTHS[today.month - 1]}, then to come by the links</text>")
+    for i, ps in enumerate(preds):
+        b = recs[i]
+        for j in ps:
+            a = recs[j]
+            explicit = a["t"]["id"] in b["expl"]
+            if a["x"] == b["x"] and not explicit:
+                x1, y1, x2, y2 = a["x"] + PILL_W / 2, a["y"] + PILL_H, b["x"] + PILL_W / 2, b["y"]
+                if y2 < y1:
+                    y1, y2 = a["y"], b["y"] + PILL_H
+                d = f"M{x1} {y1} L{x2} {y2}"
+            else:
+                x1, y1, x2, y2 = a["x"] + PILL_W, a["y"] + PILL_H / 2, b["x"], b["y"] + PILL_H / 2
+                dx = max(30.0, (x2 - x1) / 2)
+                d = f"M{x1} {y1} C{x1 + dx} {y1} {x2 - dx} {y2} {x2} {y2}"
+            mk = " marker-end='url(#arr)'" if explicit else ""
+            svg_b.append(f"<path class='lk{' x' if explicit else ''}' data-a='{j}' data-b='{i}' d='{d}'{mk}/>")
+    for r in recs:
+        t = r["t"]
+        lab, ico, cls = STATES[t["state"]]
+        cur = " cur" if cur_task is not None and t is cur_task else ""
+        svg_b.append(f"<g class='tk {cls}{cur}' data-i='{r['i']}'><title>{_e(t['id'])}: {_e(t['title'])} ({_e(lab)})"
+                     f"</title><rect x='{r['x']}' y='{r['y']}' width='{PILL_W}' height='{PILL_H}' rx='5'/>"
+                     f"<text x='{r['x'] + 6}' y='{r['y'] + 15}'>{ico} {_e(_short(t['id']))}</text></g>")
+    svg = (f"<svg id='tlsvg' width='{width}' height='{height}' role='img' aria-label='Timeline of the tasks by "
+           f"domain'><defs><marker id='arr' viewBox='0 0 8 8' refX='7' refY='4' markerWidth='7' markerHeight='7' "
+           f"orient='auto'><path d='M0 0 L8 4 L0 8 z' fill='context-stroke'/></marker></defs>"
+           + "".join(lanes_svg) + "".join(svg_a) + "".join(svg_b) + "</svg>")
+    left = (f"<div class='tllanes'><div style='height:{AXIS_H}px;border-top:0'></div>" +
+            "".join(f"<div style='height:{lane_rows[dom] * ROW_H + 2 * LANE_PAD}px'>{_e(name)}</div>"
+                    for dom, name in DOMAINS) + "</div>")
+    legend = ("<div class='legend'>" + "".join(f"<span>{v[1]} {_e(v[0])}</span>" for v in STATES.values()) +
+              "<span><svg width='34' height='10'><path d='M2 5 H32' stroke='currentColor' stroke-width='1' opacity='.5'/>"
+              "</svg> next in its phase</span><span><svg width='34' height='10'><path d='M2 5 H28' stroke='currentColor' "
+              "stroke-width='1.6'/><path d='M26 1 L32 5 L26 9 z' fill='currentColor'/></svg> prerequisite from another "
+              "phase</span><span>axis: days of activity (not to scale), breaks over a month; after today: order of "
+              "the links</span></div>")
+    page = ("<div class='bleed'>" + legend + f"<div class='tlwrap'>{left}<div class='tlscroll'>{svg}</div></div>"
+            "<div class='info' id='tlinfo'><span class='note'>Click a task: its prerequisites and followers light up, "
+            "its detail shows here. Click again or on the background to clear.</span></div></div>")
+    info = [{"id": r["t"]["id"], "title": r["t"]["title"], "phase": r["p"]["title"],
+             "state": STATES[r["t"]["state"]][0], "owner": OWNERS.get(r["t"].get("owner"), ""),
+             "version": r["t"].get("version", ""), "date": r["t"].get("date", ""), "ref": r["t"].get("ref", ""),
+             "note": r["t"].get("note", "")} for r in recs]
+    js = json.dumps({"preds": preds, "succs": succs, "info": info, "today": today_x}).replace("</", "<\\/")
+    return page, js
+
 
 def _e(x) -> str:
     return html.escape(str(x))
@@ -103,7 +314,7 @@ def build(data: dict) -> str:
     m = data.get("meta", {})
     out = ["<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'>",
            "<meta name='viewport' content='width=device-width,initial-scale=1'>",
-           f"<title>{_e(m.get('title', 'Progress'))}</title><style>{CSS}</style></head><body><main>",
+           f"<title>{_e(m.get('title', 'Progress'))}</title><style>{CSS}{TL_CSS}</style></head><body><main>",
            f"<h1>{_e(m.get('title', 'Progress'))}</h1>",
            f"<p class='sub'>MVP: {_e(m.get('mvp', ''))}</p>", "<div class='tiles'>",
            f"<div class='tile'><div class='k'>Path to the MVP</div><div class='v'>{pct_mvp:.0f} %</div>"
@@ -124,7 +335,9 @@ def build(data: dict) -> str:
     out.append("<div class='tile'><div class='k'>Next</div><ul>" +
                "".join(f"<li><b>{_e(t['id'])}</b> {_e(t['title'])} <span class='note'>"
                        f"({_e(OWNERS.get(t.get('owner'), ''))})</span></li>" for _, t in nxt) + "</ul></div></div>")
-    out.append("<h2>Phases</h2><div class='filters' role='group' aria-label='Filter the tasks'>"
+    tl_html, tl_js = timeline(data, cur[1] if cur else None)
+    out.append("<h2>Timeline by domain</h2>" + tl_html)
+    out.append("<h2>Detail by phase</h2><div class='filters' role='group' aria-label='Filter the tasks'>"
                "<button data-f='all' aria-pressed='true'>All</button><button data-f='open' aria-pressed='false'>Open"
                "</button>" + "".join(f"<button data-f='{k}' aria-pressed='false'>{v[1]} {_e(v[0])}</button>"
                                      for k, v in STATES.items()) + "</div>")
@@ -139,7 +352,7 @@ def build(data: dict) -> str:
         ts = p["tasks"]
         d = sum(t["state"] == "done" for t in ts)
         pp = 100.0 * d / len(ts) if ts else 100.0
-        opened = "" if (ts and d == len(ts)) else " open"
+        opened = ""
         out.append(f"<details class='phase'{opened}><summary><span class='t'>{_e(p['title'])}</span>"
                    f"<span class='n'>{d} / {len(ts)}</span><div class='meter' role='img' aria-label='{d} of "
                    f"{len(ts)} done'><span style='width:{pp:.1f}%'></span></div></summary>")
@@ -158,7 +371,8 @@ def build(data: dict) -> str:
     stamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
     out.append(f"<footer>Generated {stamp} from Documentation/MVP_progress.toml (source updated "
                f"{_e(m.get('updated', ''))}, commit {_e(_commit())}) by tools/gen_progress.py.</footer>")
-    out.append(f"</main><script>{JS}</script></body></html>")
+    out.append(f"</main><script type='application/json' id='tldata'>{tl_js}</script><script>{JS}{TL_JS}</script>"
+               "</body></html>")
     return "\n".join(out)
 
 
