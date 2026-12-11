@@ -86,7 +86,7 @@ def test_range_scales_as_peak_power_quarter_power(tmp_path):
     The TRM buffer is scaled with it, so the buffer droop (pulse energy / buffer) stays the same."""
     text = _replace_value(_default_toml(), "band.S", "p_pk_trm_w ", "2000.0", "32000.0")
     text = _replace_value(text, "band.S", "e_buf_trm_j ", "25.0", "400.0")
-    out = _run_with_params(text, "from core import radar_model as rm\n"
+    out = _run_with_params(text, "from core.rf import radar_model as rm\n"
                                  "print(rm.solve(rm.WF_LRS, 2.8, 0.0, rm.TARGETS['ST']).range_km)", tmp_path)
     assert float(out) / rm.solve(rm.WF_LRS, 2.8, 0.0, rm.TARGETS["ST"]).range_km == pytest.approx(2.0, rel=1e-12)
 
@@ -150,7 +150,7 @@ def test_true_time_delay_entry_and_phase_steering_limit(tmp_path):
     """Digital TTD: no bandwidth limit with scan; 'none' limits B to c / (D_env sin theta)."""
     assert rm.BAND_S.true_time_delay == rm.BAND_KU.true_time_delay == "digital_per_trm"
     text = _replace_value(_default_toml(), "band.S", "true_time_delay ", '"digital_per_trm"', '"none"')
-    code = ("from core import radar_model as rm\n"
+    code = ("from core.rf import radar_model as rm\n"
             "w = rm.Waveform('w', 'SEARCH', 'S', 100e-6, 1, 1e-3, 75.0)\n"
             "rm.solve(w, 2.8, 60.0, rm.TARGETS['ST'])\n"
             "try:\n    rm.solve(w, 2.8, 75.0, rm.TARGETS['ST']); print('accepted')\n"
@@ -163,7 +163,7 @@ def test_band_can_be_redefined_in_the_file(tmp_path):
     inconsistent band is refused at load time with a clear message."""
     text = _replace_value(_default_toml(), "band.S", "usable_lo_ghz ", "2.6", "2.5")
     text = _replace_value(text, "band.S", "usable_hi_ghz ", "2.93", "3.0")
-    code = ("from core import radar_model as rm, optimizer as mo, mission as md\n"
+    code = ("from core.rf import radar_model as rm; from core.plan import optimizer as mo; from core.infra import mission as md\n"
             "print(rm.BAND_S.fits(2.6, 75.0), rm.BAND_S.edge_loss_db(2.5))\n"
             "m = md.empty_mission(); m['sectors'].append(md.new_sector([]))\n"
             "r = mo.run(m, workers=1); print(r['sectors'][0]['status'])")
@@ -247,7 +247,7 @@ def test_pattern_follows_the_build_up_without_touching_the_cache(tmp_path):
     before = open(antenna.CACHE_PATH, encoding="utf-8").read()
     text = _replace_value(_default_toml(), "aperture", "trsa_rows ", "[6, 8, 10, 12, 14, 16, 16, 16, 16, 16, 16, 14, 12, 10, 8, 6]",
                           "[4, 6, 8, 10, 12, 12, 12, 12, 10, 8, 6, 4]")
-    out = _run_with_params(text, "from core import radar_model as rm; print(rm.PATTERNS['S'].tx.hpbw, rm.N_TRSA, "
+    out = _run_with_params(text, "from core.rf import radar_model as rm; print(rm.PATTERNS['S'].tx.hpbw, rm.N_TRSA, "
                                  "rm.hpbw_deg(2.8))", tmp_path)
     hpbw, n, deg = out.split()
     assert int(n) == 104 and float(deg) > rm.hpbw_deg(2.8) * 1.2
@@ -444,7 +444,7 @@ def test_t_sys_from_the_receive_chain(tmp_path):
     assert "pre_LNA" not in rm.BAND_S.losses_db and "lumped_impl" not in rm.BAND_KU.losses_db
     assert set(rm.BAND_S.losses_db) - {"Ku_blockage"} == set(rm.BAND_KU.losses_db) - {"S_blockage"}   # same posts
     text = _replace_value(_default_toml(), "band.S.rx", "lna_nf_db ", "0.75", "1.75")
-    out = _run_with_params(text, "from core import radar_model as rm\nprint(rm.BAND_S.t_sys_k)", tmp_path)
+    out = _run_with_params(text, "from core.rf import radar_model as rm\nprint(rm.BAND_S.t_sys_k)", tmp_path)
     l_pre = 10 ** (0.85 / 10)
     assert float(out) - rm.BAND_S.t_sys_k == pytest.approx(l_pre * 290 * (10 ** 0.175 - 10 ** 0.075) * 10 ** 0.005, rel=1e-6)
 
@@ -559,7 +559,7 @@ def test_false_alarm_policy(tmp_path):
     assert rm.search_pfa(10.0, 1.0, 1.0) == pytest.approx(rm.PFA_MAX, rel=0.13)
     assert rm.search_pfa(1e-30, 1e9, 1e9) == pytest.approx(rm.PFA_MIN, rel=0.13)
     text = _replace_value(_default_toml(), "detection", "fa_mode ", '"fa_rate"', '"pfa_cell"')
-    out = _run_with_params(text, "from core import radar_model as rm\nprint(rm.search_pfa(10.0, 1000.0, 1e7))", tmp_path)
+    out = _run_with_params(text, "from core.rf import radar_model as rm\nprint(rm.search_pfa(10.0, 1000.0, 1e7))", tmp_path)
     assert float(out) == rm.DETECT_PFA
     bad = _replace_value(_default_toml(), "search_grid", "grid_dithering ", "true", "false")
     path = tmp_path / "bad.toml"
@@ -582,7 +582,7 @@ def test_oscillator_phase_noise_through_the_round_trip(tmp_path):
     assert set(floor) == {"100 Hz", "1000 Hz", "10000 Hz"} and all(x < -100.0 for x in floor.values())
     text = _default_toml().replace("value = [-100.0, -120.0, -140.0, -150.0, -160.0, -170.0, -175.0]",
                                    "value = [-60.0, -80.0, -100.0, -110.0, -120.0, -130.0, -135.0]")
-    out = _run_with_params(text, "from core import radar_model as rm\n"
+    out = _run_with_params(text, "from core.rf import radar_model as rm\n"
                                  "print(rm.oscillator_phase_var(14.0, 0.1, 8000.0, 75.0) - rm.oscillator_phase_var(14.0, 0.1, 0.0, 75.0))",
                            tmp_path)
     assert float(out) == pytest.approx(v * 1e4, rel=1e-6)
@@ -613,7 +613,7 @@ def test_straddle_and_cfar_follow_the_processing_entries(tmp_path):
     assert rm.straddle_range_db(-35.0) < rm.straddle_range_db(-25.0)
     text = _replace_value(_default_toml(), "processing", "range_grid_oversampling", "4.0", "2.0")
     text = _replace_value(text, "processing", "doppler_zero_padding", "4.0", "1.0")
-    out = _run_with_params(text, "from core import radar_model as rm\n"
+    out = _run_with_params(text, "from core.rf import radar_model as rm\n"
                                  "print(rm.straddle_range_db(-25.0), rm.straddle_doppler_db())", tmp_path).split()
     assert float(out[0]) == pytest.approx(0.215, abs=0.01) and float(out[1]) == pytest.approx(1.12, abs=0.02)
 
@@ -646,7 +646,7 @@ def test_adc_noise_figure_from_the_converter(tmp_path):
     assert s.adc_fs_hz == pytest.approx(250e6) and s.clip_ant_dbm == pytest.approx(10.0 - 3.0 - s.gain_to_adc_db)
     assert s.gain_to_adc_db == pytest.approx(-0.85 + 27.5 + 20.0)
     text = _replace_value(_default_toml(), "band.S.rx", "adc_enob ", "13.0", "14.0")
-    out = _run_with_params(text, "from core import radar_model as rm\nprint(rm.BAND_S.adc_nf_db)", tmp_path)
+    out = _run_with_params(text, "from core.rf import radar_model as rm\nprint(rm.BAND_S.adc_nf_db)", tmp_path)
     assert float(out) == pytest.approx(s.adc_nf_db - 6.02, abs=1e-9)
     bad = _replace_value(_default_toml(), "band.Ku.rx", "post_lna_op1db_dbm ", "15.0", "12.0")
     path = tmp_path / "bad.toml"
@@ -849,7 +849,7 @@ def test_eps_window_is_not_written_into_the_model():
 def test_face_sector_radius_follows_band_scan_limits(tmp_path):
     """The face sector radius is derived from the band scan limits (review 0.3), not a separate figure."""
     text = _replace_value(_default_toml(), "band.S", "scan_max_deg ", "75.0", "78.0")
-    out = _run_with_params(text, "from core import radar_model as rm\nprint(rm.SECTOR_RADIUS_DEG)", tmp_path)
+    out = _run_with_params(text, "from core.rf import radar_model as rm\nprint(rm.SECTOR_RADIUS_DEG)", tmp_path)
     assert float(out) == 78.0 and rm.SECTOR_RADIUS_DEG == max(rm.BAND_S.scan_max_deg, rm.BAND_KU.scan_max_deg)
 
 
@@ -865,7 +865,7 @@ def test_tilt_change_propagates_to_the_model(tmp_path):
     """The model follows geometry.tilt_deg; the whole tool also needs the 3D model's panels at that tilt, else it
     refuses the file (test_ship_model_matches_the_locked_dimensions_and_its_placement_is_checked)."""
     text = _replace_value(_default_toml(), "geometry", "tilt_deg ", "25.0", "20.0")
-    out = _run_with_params(text, "import json\nfrom core import radar_model as rm\n"
+    out = _run_with_params(text, "import json\nfrom core.rf import radar_model as rm\n"
                                  "print(json.dumps([rm.SECTOR_TILT_DEG, rm.n_search_positions(2.8)]))", tmp_path)
     tilt, pos = json.loads(out)
     assert tilt == 20.0
@@ -904,7 +904,7 @@ def test_longest_pulse_follows_the_trm_buffer(tmp_path):
     assert max(mo.TAU_CAND) == pytest.approx(0.2 * 25.0 * 0.8 / 2000.0 - 0.2e-6) == rm.tau_max_s(rm.BAND_S)
     rm.solve(mo.make_wf("t", max(mo.TAU_CAND), 1, 3e-3, 75.0, 1, "NONCOHERENT"), 2.8, 0.0, rm.TARGETS["ST"])
     text = _replace_value(_default_toml(), "band.S", "e_buf_trm_j ", "25.0", "10.0")
-    out = _run_with_params(text, "from core import optimizer as mo\nprint(max(mo.TAU_CAND))", tmp_path)
+    out = _run_with_params(text, "from core.plan import optimizer as mo\nprint(max(mo.TAU_CAND))", tmp_path)
     assert float(out) == pytest.approx(0.2 * 10.0 * 0.8 / 2000.0 - 0.2e-6)
 
 
@@ -1111,7 +1111,7 @@ def test_sizing_rcs_and_kkv_sized_on_its_body():
 
 def test_target_class_added_in_the_file_only(tmp_path):
     """A new class needs no code change; an incomplete class is refused at load time with a clear message."""
-    code = ("from core import radar_model as rm\nt = rm.target_for_sector({'target_type': 'TESTCLASS', 'v_close_max_mps': 3000.0})\n"
+    code = ("from core.rf import radar_model as rm\nt = rm.target_for_sector({'target_type': 'TESTCLASS', 'v_close_max_mps': 3000.0})\n"
             "print(t.rcs_at(2.8), t.v_close_mps, round(t.t0_s(2.8), 4))")
     out = _run_with_params(_target_toml("TESTCLASS"), code, tmp_path).split()
     assert out == ["2.0", "3000.0", str(round(rm.lambda_m(2.8) / (2 * 2.0 * math.radians(2.0)), 4))]
@@ -2409,7 +2409,7 @@ def test_param_trace_records_the_readers(tmp_path):
     reads, once, in <directory>/<pid>.jsonl; a module constant is read by "<module>", a call inside a function by that
     function; without the variable nothing is written."""
     import subprocess
-    code = ("import sys; sys.path.insert(0, '.'); from core import detection; from core.infra.params import P\n"
+    code = ("import sys; sys.path.insert(0, '.'); from core.rf import detection; from core.infra.params import P\n"
             "def reader():\n    return P.get('detection.pfa')\nreader(); reader()\n")
     script = tmp_path / "reader_probe.py"
     script.write_text(code, encoding="utf-8")

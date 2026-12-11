@@ -318,7 +318,7 @@ def _trace_env(item: str, reset: bool = False, **extra) -> dict:
 
 
 def _cost_table_current(py: str) -> bool:
-    return subprocess.run([py, "-c", "import sys; from core import cost_estimate as ce; t = ce.load_table(); "
+    return subprocess.run([py, "-c", "import sys; from core.estimate import cost_estimate as ce; t = ce.load_table(); "
                                      "sys.exit(0 if t is not None and t.is_current else 1)"], cwd=ROOT).returncode == 0
 
 

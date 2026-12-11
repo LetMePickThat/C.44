@@ -891,14 +891,12 @@ from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 
-try:
-    from core.rf import antenna
-    from core.rf import detection
-    from core.infra.params import P
-except ImportError:            # run as a script: python core/rf/radar_model.py
-    import antenna
-    import detection
-    from params import P
+if not __package__:            # run as a script (python core/rf/radar_model.py): app/ on the path, as for an import
+    import os as _os            # (the flat fallback imports predated the core/ sub-packages: N3 of 11 December 2026)
+    sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))))
+from core.rf import antenna
+from core.rf import detection
+from core.infra.params import P
 
 MODEL_VERSION = "6.55.2"
 
