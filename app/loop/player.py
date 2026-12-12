@@ -376,8 +376,15 @@ class RadarPlayer:
             p, q, t0, uv = np.concatenate(ps), np.concatenate(qs), np.concatenate(ts), np.concatenate(uvs)
             if n_max and len(p) > n_max:
                 keep = np.argsort(t0, kind="stable")[-int(n_max):]
-                p, q, uv = p[keep], q[keep], uv[keep]
-            return self._shapes.shapes(p, q, uv)
+                p, q, uv, t0 = p[keep], q[keep], uv[keep], t0[keep]
+            base, d, rng, face = self._shapes.shapes(p, q, uv)
+            gr = getattr(self._eng, "ground", None)
+            if gr is not None and gr.active and len(rng):    # (drawn to the surface the look stops at, loop/ground.py)
+                axis = d.mean(axis=1)
+                axis /= np.maximum(np.linalg.norm(axis, axis=1), 1e-12)[:, None]
+                guard = self._eng.p_guard[p] if hasattr(self._eng, "p_guard") else 0.0
+                rng = np.minimum(rng, gr.ranges(t0, axis, guard))
+            return base, d, rng, face
 
     def recent_looks(self, n_max: int = RECENT_LOOKS_MAX) -> Dict[int, List[Tuple[tuple, str, float]]]:
         """M18: per face, up to n_max distinct pointings looked at over the last RATE_WINDOW_S of scenario time

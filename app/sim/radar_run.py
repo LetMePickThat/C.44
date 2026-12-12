@@ -125,8 +125,15 @@ def prepare(path: str, progress_cb: Optional[Callable[[str, float], None]] = Non
                 "plans": f"mission plans {plan_set['kind']}" if plan_set is not None else "online LIGHT"}
     inputs = RadarInputs(plan=plan, nav=lambda t: navigation.message(float(t)), oracle=lambda lk: oracle.look(lk),
                          meta=run_meta, oracle_many=lambda lks: oracle.look_many(lks),
-                         oracle_candidates=oracle.candidates, nav_many=navigation.many)
+                         oracle_candidates=oracle.candidates, nav_many=navigation.many,
+                         surfaces_at=_surfaces_at_fn(sc, truth))
     return Setup(path, inputs, oracle, duration, mission_t, plan_cache, seed, plan_set, notice)
+
+
+def _surfaces_at_fn(sc: dict, truth):
+    """t -> the bodies' surfaces in the ship frame of the scenario's sky at t (loop/ground.py)."""
+    from core.rf import environment as env
+    return lambda t: env.surfaces(engine.sky_at(sc, truth, float(t)))
 
 
 def _online_start_plan(mission: dict, sc: dict, truth, t: float, cache: str, say, stage_cb) -> dict:

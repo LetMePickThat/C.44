@@ -76,6 +76,12 @@ class Engine:
             fs = fe_.sched
             self.outcome.listen = {dir_key(fs.p_dir_t[p]): (float(fe_.p_fa_w[p]), float(fe_.p_listen[p]))
                                    for p in range(len(fs.p_sector)) if fe_.p_valid[p]}
+        # (user, 12 December 2026) no range cell beyond a body's surface (loop/ground.py)
+        from .ground import GroundGate, sector_guards
+        self.ground = GroundGate(getattr(inputs, "surfaces_at", None))
+        if self.ground.active:
+            guards = sector_guards(self.mission)
+            self.outcome.gate = lambda t, d, sid: self.ground.one(t, d, guards.get(sid, 0.0))
         r_max = max([v[0] for v in volume.values()] + [0.0])
         self.lookahead_s = 2.0 * r_max / C_KMPS + 1e-3
         # (gap A, loop/pointing.py) the pointings of the volumes not tied to the ship follow them

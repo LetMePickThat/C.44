@@ -220,6 +220,21 @@ class FastEngine:
                                             self.p_valid, self.p_face)
         self.p_fa *= w_l
         self.p_fa_w = w_l
+        # (user, 12 December 2026) no range cell beyond a body's surface (loop/ground.py): per pointing, the range
+        # its false alarms are drawn to (its volume's, or the farthest it listens to) and its volume's surface guard
+        from .ground import GroundGate, sector_guards
+        self.ground = GroundGate(getattr(inputs, "surfaces_at", None))
+        guards = sector_guards(self.mission)
+        self.p_rmax = np.zeros(n_p)
+        self.p_guard = np.zeros(n_p)
+        for p in range(n_p):
+            if s.p_sector[p] < 0:
+                continue
+            sid = s.sector_ids[int(s.p_sector[p])]
+            st = self.tables.sectors.get(sid)
+            r0 = volume[sid][0] if sid in volume else (float(st.r_bin_km[int(s.p_bin[p])]) if st is not None else 0.0)
+            self.p_rmax[p] = max(r0, float(self.p_listen[p])) if math.isfinite(float(self.p_listen[p])) else r0
+            self.p_guard[p] = guards.get(sid, 0.0)
         # (gap A) the pointings of the volumes not tied to the ship follow them with the navigation
         self.pointer = Pointer(mission, inputs.nav, s.sector_ids, nav_many=inputs.nav_many)
         self.p_cos0 = np.ones(n_p)
@@ -343,6 +358,11 @@ class FastEngine:
         srch = order[is_s]                                   # the search looks in the judging order
         s = self.sched
         lam = self.p_fa[P["p"][srch]]
+        gate_r = None
+        if self.ground.active and len(srch):            # (the range cells stop at a body's surface)
+            pp = P["p"][srch]
+            gate_r = np.minimum(self.ground.ranges(P["t"][srch], pdir[srch], self.p_guard[pp]), self.p_rmax[pp])
+            lam = lam * np.where(self.p_rmax[pp] > 0.0, gate_r / np.maximum(self.p_rmax[pp], 1e-12), 1.0)
         st0 = self.rng_fa_n.bit_generator.state
         fa_n = self.rng_fa_n.poisson(lam) if len(srch) else np.zeros(0, np.int64)
         cand_fn = self.inputs.oracle_candidates
@@ -379,7 +399,8 @@ class FastEngine:
                         out["echoes"].extend(ech)
                         dets.extend(det)
                 if fa_n[r] > 0:
-                    dets.extend(self._false_alarms(lk, p, int(fa_n[r])))
+                    dets.extend(self._false_alarms(lk, p, int(fa_n[r]),
+                                                   float(gate_r[r]) if gate_r is not None else math.inf))
                 kc = None
                 if dets and s.p_sector[p] >= 0:
                     sid = s.sector_ids[int(s.p_sector[p])]
@@ -483,8 +504,9 @@ class FastEngine:
                                      e.off_u_deg, e.off_v_deg, snr, idx))
         return out, det
 
-    def _false_alarms(self, lk: Look, p: int, count: int) -> List[Detection]:
-        """count false alarms of the look, drawn as loop.outcome.Outcome.look draws them (its own generator)."""
+    def _false_alarms(self, lk: Look, p: int, count: int, gate_km: float = math.inf) -> List[Detection]:
+        """count false alarms of the look, drawn as loop.outcome.Outcome.look draws them (its own generator), out to
+        gate_km at most (a body's surface)."""
         sid = self.sched.sector_ids[int(self.sched.p_sector[p])]
         i = int(self.sched.p_bin[p])
         st = self.tables.sectors[sid]
@@ -493,6 +515,7 @@ class FastEngine:
         r_max, v_max = self.outcome.volume.get(sid, (float(st.r_bin_km[i]), 0.0))
         if math.isfinite(float(self.p_listen[p])):       # (the relief: out to the farthest range it listens to)
             r_max = max(r_max, float(self.p_listen[p]))
+        r_max = min(r_max, gate_km)
         cell = bm.tx_cell * rm.lambda_m(lk.freq_ghz) / rm.ARRAY_ENVELOPE_M if bm.tx_cell > 0.0 else 0.0
         r = self.rng_fa_d
         out = []

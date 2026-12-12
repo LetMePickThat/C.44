@@ -29,7 +29,7 @@ from __future__ import annotations
 import bisect
 import math
 from dataclasses import dataclass, replace
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -74,6 +74,9 @@ class Outcome:
         # (the relief, user 10 December 2026) direction -> (weight of its false alarms, range it listens to), set by
         # the engine when the plan has a relief (listen_weights); None: every pointing alike, out to its volume's range
         self.listen: Optional[Dict[tuple, Tuple[float, float]]] = None
+        # (user, 12 December 2026) (t, beam axis, sector id) -> the range the look processes, stopped at a body's
+        # surface (loop/ground.py; inf: none); None: nothing stopped
+        self.gate: Optional[Callable[[float, tuple, str], float]] = None
         self._faces = [tuple(np.array(v, float) for v in mo.face_frame(p)) for p in mo.FACE_PHI]
 
     # -------------------------------------------------------------------------------------------- geometry
@@ -157,6 +160,10 @@ class Outcome:
             r_max, v_max = self.volume.get(sid, (float(st.r_bin_km[i]), 0.0))
             if lw is not None and math.isfinite(lw[1]):
                 r_max = max(r_max, lw[1])
+            if self.gate is not None:                   # (no range cell beyond a body's surface)
+                from .ground import gated_fa
+                mean_fa, r_max = gated_fa(mean_fa, r_max, self.gate(lk.t_s, lk.dir_ship, sid))
+        if mean_fa > 0.0 and r_max > 0.0:
             cell = bm.tx_cell * rm.lambda_m(lk.freq_ghz) / rm.ARRAY_ENVELOPE_M if bm.tx_cell > 0.0 else 0.0
             for _ in range(int(self.rng.poisson(mean_fa))):
                 rho = 0.5 * math.degrees(cell) * math.sqrt(float(self.rng.random()))

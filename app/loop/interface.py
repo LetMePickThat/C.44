@@ -81,3 +81,7 @@ class RadarInputs:
     # radar skeleton gap A (10 December 2026, INTERFACE_VERSION 5): ts (n,) -> (m ship -> ICRF (n, 3, 3), r km (n, 3),
     # v km/s (n, 3)) of the navigation at those instants, all at once, or None (then nav(t) once per slice)
     nav_many: Optional[Callable[[Any], Any]] = None
+    # (user, 12 December 2026) t -> the bodies' surfaces in the ship frame at t (core.rf.environment.surfaces of the
+    # scenario's sky; the radar never computes where a body is): a look's range cells stop at the first surface
+    # (loop/ground.py); None: no surface known, nothing stopped
+    surfaces_at: Optional[Callable[[float], Any]] = None
