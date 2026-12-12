@@ -306,6 +306,25 @@ def with_summary(mission: dict, summary: dict) -> dict:
     return {"sets": sets}
 
 
+def delete_set(path: str, kind: str) -> dict:
+    """Delete the set of mission plans of this type (user, 12 December 2026): its folder of plan files and its
+    summary in the work file on disk (its other sections kept). -> the mission's KEY section left."""
+    import shutil
+    sec = document.read_section(path, KEY) or {}
+    root = os.path.abspath(f"{os.path.splitext(os.path.abspath(path))[0]}.mission_plans")
+    keep = []
+    for s in sec.get("sets", []):
+        if s.get("kind") != kind:
+            keep.append(s)
+            continue
+        folder = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(path)), s.get("store", "")))
+        if s.get("store") and os.path.dirname(folder) == root and os.path.isdir(folder):   # (only a set's own folder)
+            shutil.rmtree(folder)
+    new = {"sets": keep}
+    document.save_sections(path, {KEY: new}, check=False)
+    return new
+
+
 # ----------------------------------------------------------------------------- MP-3 the play's set
 def current(mission: dict, path: str) -> Optional[dict]:
     """The set of mission plans the play uses: the newest complete set computed for this very mission (its

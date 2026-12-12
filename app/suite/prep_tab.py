@@ -1204,7 +1204,10 @@ class PrepTab(QWidget):
         self.tbl_plans.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.tbl_plans.setToolTip("The mission plans computed for this file, read from the file saved (as the Player "
                                   "reads it): the Player plays the newest complete set computed for the mission as it "
-                                  "is saved; none: RULES LIGHT online")
+                                  "is saved; none: RULES LIGHT online. Right click: delete a set")
+        self.tbl_plans.setContextMenuPolicy(Qt.CustomContextMenu)     # (delete a set, user 12 December 2026)
+        self.tbl_plans.customContextMenuRequested.connect(self._plans_menu)
+        self._plan_kinds = []
         v.addWidget(self.tbl_plans)
         self.lbl_plans = QLabel("")
         self.lbl_plans.setWordWrap(True)
@@ -1217,7 +1220,7 @@ class PrepTab(QWidget):
         tbl = getattr(self, "tbl_plans", None)
         if tbl is None:
             return
-        rows, note = [], ""
+        rows, note, kinds = [], "", []
         if not self.path or not os.path.exists(self.path):
             note = "No file saved: no mission plans."
         else:
@@ -1235,6 +1238,7 @@ class PrepTab(QWidget):
                         and os.path.isdir(folder)
                     state = ("incomplete" if not s.get("complete") else "stale"
                              if s.get("mission_sig") != sig else "files missing" if not files else "current")
+                    kinds.append(s.get("kind"))
                     rows.append((rules.display_name(s.get("kind", "?")), str(s.get("computed", "?")),
                                  f"{len(ins)} / {s.get('n_instants', len(ins))}", mps.worst_verdict(s), state,
                                  "yes" if played is s else ""))
@@ -1244,6 +1248,7 @@ class PrepTab(QWidget):
                     note = "None current for the mission saved: the Player plays RULES LIGHT online."
             except Exception as exc:  # noqa: BLE001 -- a file mid-write or unreadable: said, not raised
                 note = f"Mission plans not read: {exc}"
+        self._plan_kinds = kinds[:len(rows)]
         tbl.setRowCount(len(rows))
         for i, row in enumerate(rows):
             for j, text in enumerate(row):
@@ -1263,6 +1268,33 @@ class PrepTab(QWidget):
                            + 2 * tbl.frameWidth() + 2)
         tbl.setMinimumWidth(tbl.horizontalHeader().length() + 2 * tbl.frameWidth() + 14)  # (every column shown: the
                                                                                           # column's width follows)
+
+    def _plans_menu(self, pos) -> None:
+        """Right click on a row of the mission plans list: delete that set (its plan files and its summary)."""
+        row = self.tbl_plans.rowAt(pos.y())
+        if row < 0 or row >= len(self._plan_kinds) or not self.path:
+            return
+        from core.estimate import rules
+        kind = self._plan_kinds[row]
+        name = rules.display_name(kind)
+        menu = QMenu(self.tbl_plans)
+        act = menu.addAction(f"Delete the {name} mission plans...")
+        running = getattr(self.window(), "calculation_running", lambda: False)()
+        act.setEnabled(not running and not self.locked)
+        if running:
+            act.setToolTip("A calculation is running")
+        if menu.exec_(self.tbl_plans.viewport().mapToGlobal(pos)) is not act:
+            return
+        if QMessageBox.question(self, "Mission plans", f"Delete the {name} mission plans of this file (their plan "
+                                "files and their summary)? They can only be computed again.",
+                                QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
+            return
+        from sim import mission_plans as mps
+        try:
+            self.mission[slink.MISSION_PLANS_KEY] = mps.delete_set(self.path, kind)
+        except OSError as exc:
+            QMessageBox.warning(self, "Mission plans", f"Not deleted: {exc}")
+        self.refresh_plans()
 
     def _build_alerts_group(self) -> QGroupBox:
         box = QGroupBox("Alerts")
