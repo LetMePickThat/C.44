@@ -160,7 +160,7 @@ class MainWindow(QMainWindow):
         hl.addWidget(self.modes)
         hl.addStretch(1)
         hl.addLayout(self.actions_box)
-        self._add_mode("Mission preparation", self.prep, [self.prep.file_label], self.prep.b_run)
+        self._add_mode("Mission preparation", self.prep, [self.prep.file_label], None)   # (Calculate in its column)
         # the mission along its linked scenario's flight plan (option A, passes T1-T3, user 10 November 2026)
         self.profile = ProfileTab(lambda: (self.prep.mission, getattr(self.prep, "_link", None), self.prep.path))
         from suite.selection import Selection           # (5.5 E1: one selection for the whole window, Q3)

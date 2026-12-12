@@ -25,7 +25,7 @@ from PyQt5.QtWidgets import (
     QApplication, QDialog, QDialogButtonBox,
     QAbstractItemView, QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QFormLayout, QGroupBox, QHBoxLayout, QHeaderView,
     QLabel, QListWidget, QListWidgetItem, QMenu, QMessageBox, QProgressBar, QPushButton, QScrollArea,
-    QShortcut, QSlider, QSpinBox, QToolButton,
+    QShortcut, QSizePolicy, QSlider, QSpinBox, QToolButton,
     QSplitter, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
@@ -280,6 +280,12 @@ class PrepTab(QWidget):
         v.addWidget(self._build_alerts_group())
         self._build_actions()
         v.addStretch(1)
+        # Calculate at the foot of the left column (user, 12 December 2026: was in the window's header / the
+        # suite's banner)
+        self.b_run.setStyleSheet("QToolButton {background: #2b579a; color: white; border-radius: 3px; "
+                                 "padding: 6px 12px; font-weight: bold} QToolButton:disabled {background: #a0a8b8}")
+        self.b_run.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        v.addWidget(self.b_run)
 
         # no horizontal scrolling: the panel is always at least as wide as its content. No maximum: the splitter
         # handle is free to make it as wide as the user wants (bounded only by the 3D view's own minimum width).

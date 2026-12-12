@@ -218,7 +218,7 @@ class LayerPage(QWidget):
         if target is not None:
             self._target = target
             self.go.setText(f"Go to {LAYERS[target]['name'].title()} › "
-                            + ("Compute" if target == 1 else "build the scenario"))
+                            + ("Calculate" if target == 1 else "build the scenario"))
 
 
 class ScenarioPage(QWidget):
@@ -406,13 +406,8 @@ class SuiteWindow(QMainWindow):
                 b.setCheckable(True)
                 b.setToolTip("")
                 b.clicked.connect(lambda _c=False, k=k: self._mission_tab(k))
-            prim = banner.primary
-            run = lay.calc_button()
-            prim.setEnabled(True)
-            prim.setToolTip(run.toolTip())
-            prim.setMenu(run.menu())
-            prim.setPopupMode(QToolButton.MenuButtonPopup)
-            prim.clicked.connect(run.click)
+            banner.primary.setVisible(False)            # (Calculate at the foot of the preparation's column, user
+                                                        # 12 December 2026)
             self._mission_tabs()
         else:
             page.layer.sync_scenario()
@@ -433,7 +428,7 @@ class SuiteWindow(QMainWindow):
         for b, idx in zip(self.banners.widget(1).tab_buttons, lay.sub_tabs()):
             b.setEnabled(idx is not None)
             b.setChecked(idx is not None and idx == cur)
-        self.banners.widget(1).primary.setVisible(cur == lay.sub_tabs()[0])
+        self.banners.widget(1).primary.setVisible(False)   # (Calculate in the preparation's column)
 
     def current_layer(self) -> int:
         return self.pages.currentIndex()
