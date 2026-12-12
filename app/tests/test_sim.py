@@ -1532,6 +1532,11 @@ def test_sim_view_offscreen(tmp_path):
     sun_dot = v._lab.get(DYN + "planet_lbl")             # its sphere, or its dot and name when under 3 px (user)
     assert v.plotter.actors[DYN + "sbody_sun"].GetVisibility() or (
         sun_dot is not None and sun_dot.actor.GetVisibility() and "Sun" in sun_dot._last)
+    # a camera move keeps the spheres placed at this instant (user, 12 December 2026: the Moon vanished)
+    shown = {b: v.plotter.actors[DYN + "sbody_" + b].GetVisibility() for b in v._sbody_placed}
+    v.plotter.camera.Azimuth(30.0)
+    v._planet_marks()
+    assert shown and all(v.plotter.actors[DYN + "sbody_" + b].GetVisibility() == on for b, on in shown.items())
     v.cb_bodies.setChecked(False)
     assert not v.plotter.actors[DYN + "sbody_sun"].GetVisibility()
     # mouse rotation as a turntable: azimuth about the ship's Z, elevation about the screen's horizontal, one rate and

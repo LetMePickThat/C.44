@@ -3037,8 +3037,10 @@ class SimView(QWidget):
                 key = name if part == name else f"{name}_{part}"
                 actor_name = f"{prefix}{key}" if prefix else f"body_{key}"
                 a = self._actor(actor_name)
-                if a is not None and prefix and actor_name not in self._used:
-                    a.SetVisibility(False)                  # (not placed this frame: a dot at its drawing)
+                if a is not None and prefix and name not in getattr(self, "_sbody_placed", ()):
+                    if not small and getattr(self, "_sbody_args", None) is not None:
+                        return self._ship_bodies(*self._sbody_args)   # (a dot at its drawing, a sphere now: placed)
+                    a.SetVisibility(False)                  # (not placed at this instant: a dot at its drawing)
                     continue
                 if a is not None:
                     if not small and not prefix and name in MOON_DATA and not a.GetVisibility():
@@ -4954,6 +4956,8 @@ class SimView(QWidget):
         true directions from the ship, textured and turned as in the global view (body-fixed -> ship frame), at
         their true distance and size."""
         bodies = self._bodies_at()
+        self._sbody_args = (r_ship, m_ship)                # (a camera move that makes a dot a sphere: placed again)
+        self._sbody_placed = set()                         # the spheres placed at this instant (_planet_marks)
         self._ship_discs = {}                              # key: (centre, radius) as drawn, for the clicks
         mats = {"earth": _earth_matrix(scn.epoch(self.sc), self.t),
                 "moon": _moon_matrix(bodies["moon"] - bodies["earth"]), "sun": _sun_matrix(scn.epoch(self.sc), self.t)}
@@ -4985,6 +4989,7 @@ class SimView(QWidget):
                 names.append(b.capitalize())
                 continue
             self._used.add(name)
+            self._sbody_placed.add(b)
             e = self._dyn.get(name)
             if e is None and b in MOON_DATA:
                 e = self._dyn[name] = [None, None, self._add_moon_mesh(self.plotter, b, name)]
@@ -5045,7 +5050,7 @@ class SimView(QWidget):
             pts.append(centre)
             names.append(b.capitalize())
         self._sbody_names = list(zip(pts, names))      # (named by _planet_marks, at each camera change too)
-        self._planet_marks()
+        return self._planet_marks()
 
     def _silhouette(self, poly, name: str):
         """A whole volume's silhouette seen from the camera (user, 12 December 2026: without any line the volumes
