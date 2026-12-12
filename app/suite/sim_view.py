@@ -1601,7 +1601,12 @@ class SimView(QWidget):
                                       tip="The data block of each plot: what the radar knows of it (instant, face and "
                                           "band, range and range rate, azimuth and elevation in the ship frame, SNR, "
                                           "state of its confirmation)")
-        for b in (self.bt_beams, self.bt_plot_data):
+        # (user, 12 December 2026) only the confirmed plots: the detections not confirmed (pending or rejected)
+        # hidden; on at start
+        self.bt_hide_fa = uc.Toggle("Hide false alarms", checked=True,
+                                    tip="Only the confirmed plots shown: the detections the radar has not confirmed "
+                                        "(waiting for their confirmation, or rejected by it) hidden")
+        for b in (self.bt_beams, self.bt_plot_data, self.bt_hide_fa):
             b.toggled.connect(lambda _c: self._draw_frame() if self.truth is not None else None)
         # by category (user, 12 December 2026), the ship and orbital views' own switches last in each one
         r_noses, r_zones, r_bodies, r_los = (_row(self.cb_vectors), _row(self.cb_zones), _row(self.cb_bodies),
@@ -1614,7 +1619,7 @@ class SimView(QWidget):
                          _row(self.cb_orbit, self.sp_orbit), _row(self.cb_events), r_noses)),
             ("Ship", (_row(self.cb_axes), _row(self.cb_volumes), _row(self.cb_volume_labels), r_zones, r_los,
                       proj_pair)),
-            ("Radar", (_row(self.bt_beams), _row(self.bt_plot_data))),
+            ("Radar", (_row(self.bt_beams), _row(self.bt_plot_data), _row(self.bt_hide_fa))),
             ("Environment", (_row(self.tg_sky), _row(self.cb_celestial_labels),
                              _row(self.cb_all_orbits), r_bodies)))
         # UI size (user, 29 October 2026): the icons and texts of the 3D view, - / + (shared: suite/view3d.py)
@@ -2354,6 +2359,8 @@ class SimView(QWidget):
         false alarms alike."""
         name = f"{DYN}radar_plots"
         plots = self.radar.plots_at(self.t) if self._radar_shows_plots() else []
+        if plots and self.bt_hide_fa.isChecked():           # (the confirmed plots only: user, 12 December 2026)
+            plots = [(p, a) for p, a in plots if self.radar.confirmed(p)]
         if not plots:
             self._poly(name, np.zeros((0, 3)))
             self._poly(f"{DYN}radar_plots_confirmed", np.zeros((0, 3)))
