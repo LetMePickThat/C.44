@@ -259,6 +259,8 @@ PLANET_DATA = {k: dict(P.get(f"sim.planets.{k}")) for k in PLANET_NAMES.values()
 PLANET_MARK_PX = float(P.get("tool.display.sim_planet_mark_px"))
 VOL_SIL_PX = float(P.get("tool.display.sim_volume_silhouette_px"))   # a whole volume's silhouette (user, 12 Dec 2026)
 VOL_SIL_COLOR = str(P.get("tool.display.sim_volume_silhouette_color"))
+VOL_AMBIENT = float(P.get("tool.display.sim_volume_ambient"))   # a whole volume lit softly (user, 12 Dec 2026)
+VOL_DIFFUSE = float(P.get("tool.display.sim_volume_diffuse"))
 VOL_SIL_CELLS = 8000                                 # the silhouette computed on at most so many triangles
 PLANET_DOT_PX = 5.0                               # ... the dot's size, px (D)
 PLANET_COLORS = {"mercury": "#a8a29a", "venus": "#e8d6a8", "mars": "#d2694a", "jupiter": "#d8b98c",
@@ -5263,11 +5265,11 @@ class SimView(QWidget):
                     color = ({"green": cgeo.GAUGE_GREEN, "red": cgeo.GAUGE_RED}.get(k)
                              or (cgeo.FACE_COLORS[k] if isinstance(k, int) and k >= 0 else VOL_GREY))
                     gauge = k in ("green", "red")                 # (gauge: unlit, its colours kept at any range)
-                    # a whole volume (zones off) unlit too (user, 12 December 2026): lit, its cap and its cone took
-                    # different shades, the rim between them showed as a disc, darker or lighter with the side seen
-                    flat = gauge or k == -1
+                    # a whole volume (zones off) lit softly (user, 12 December 2026): mostly ambient, its cap and its
+                    # cone close in shade (fully lit, the rim between them showed as a disc), a little relief kept
+                    soft = {"ambient": VOL_AMBIENT, "diffuse": VOL_DIFFUSE, "specular": 0.0} if k == -1 else {}
                     acts.append(self.plotter.add_mesh(poly_k, color=color, opacity=0.5 if gauge else 0.2, culling=None,
-                                                      lighting=not flat, name=f"{VOL}{i}_s{k}", render=False))
+                                                      lighting=not gauge, name=f"{VOL}{i}_s{k}", render=False, **soft))
                     if k == -1:                                   # its silhouette from the camera (user, 12 Dec 2026)
                         acts.append(self._silhouette(poly_k, f"{VOL}{i}_sil"))
             # (user, 12 December 2026: the volume's outline drawn nowhere, the cone and the cap joined without a line;
