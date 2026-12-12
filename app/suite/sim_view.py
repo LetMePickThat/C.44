@@ -5169,7 +5169,8 @@ class SimView(QWidget):
                     self._mesh_cache[mkey] = (parts, outline)
             except (KeyError, TypeError, ValueError):
                 continue
-            col = cgeo.sector_color(i)
+            # (the outline in the sector's colour; responsibility zones off, grey as the volume: user 12 Dec 2026)
+            col = cgeo.sector_color(i) if self.cb_zones.isChecked() else VOL_GREY
             if ratio_of is not None:                         # (user, 12 November 2026: the outline in the gauge's
                 a_ = (((alloc or {}).get("achieved") or {}).get(raw.get("id") or f"_idx{i}")   # colours: held /
                       or (getattr(self, "_achieved", None) or {}).get(raw.get("id") or f"_idx{i}"))   # not held)
