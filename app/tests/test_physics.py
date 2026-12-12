@@ -622,14 +622,18 @@ def test_straddle_and_cfar_follow_the_processing_entries(tmp_path):
 
 def test_false_alarms_count_independent_cells(runs):
     """Confirmation budget: false alarms = positions x independent cells x Pfa, cells = range from range_min x
-    Doppler cells of a block x velocity hypotheses x angle cells."""
+    Doppler cells of a block x velocity hypotheses x angle cells. Checked on a volume the relief leaves alone (V6.55.2:
+    a relieving volume listens further, a relieved one counts only its own positions; was S02, which relieves S03)."""
     assert rm.independent_cells(100.0, 1100.0, 75.0, 4, 3, 0.5) == pytest.approx(1e6 / 2.0 * 4 * 3 * 0.5, rel=1e-3)
     res = runs["mission_example.json"]
-    s = next(x for x in res["sectors"] if x["id"] == "S02")
+    rl = res.get("relief") or {}
+    involved = set(rl) | {b_ for v in rl.values() for b_ in v.get("by", [])}
+    sid = next(x["id"] for x in res["sectors"] if x["status"] == "OK" and x["id"] not in involved)
+    s = next(x for x in res["sectors"] if x["id"] == sid)
     w = s["wf"]
     assert {"coherent_blocks", "pulses_per_block", "velocity_hypotheses", "block_ms"} <= set(w)
-    trk_s = next(x for x in res["tracking"]["sectors"] if x["id"] == "S02")
-    sec = next(x for x in md.load_mission(os.path.join(tb.MISSIONS_DIR, "mission_example.json"))["sectors"] if x["id"] == "S02")
+    trk_s = next(x for x in res["tracking"]["sectors"] if x["id"] == sid)
+    sec = next(x for x in md.load_mission(os.path.join(tb.MISSIONS_DIR, "mission_example.json"))["sectors"] if x["id"] == sid)
     angle = (rm.rx_beams_per_position(w["freq_ghz"], mo.rx_sll_db(sec), s["beam_spacing_hpbw"])   # the sector's
              * rm.RX_BEAM_SPACING_HPBW ** 2)                                                         # spacing (P5)
     cells = rm.independent_cells(mo.range_min_km(sec), sec["range_km"], w["sig_bw_mhz"], w["pulses_per_block"],
@@ -1785,7 +1789,9 @@ def _sun_sector(dphi: float = 0.0):
 def test_sky_refinement_is_invariant_under_rotation():
     """S1-S4: cells near a hot source are evaluated one by one, split into refine_subsamples^2 points (option 3);
     turning the sky and the sector together about the ship axis by angles off the raster changes the budget T_sys and
-    the blinded fraction by less than 1 % (D7; 0.81 % and 0.40 % at most, 1.05 % and 1.41 % with per-cell values)."""
+    the blinded fraction by less than 1 % (D7; 0.81 % and 0.40 % at most, 1.05 % and 1.41 % with per-cell values); the
+    budget T_sys within 1.5 % since V6.56.0 (the blinding threshold follows the cold T_sys: 1.12 %, raster sensitivity;
+    user, 12 December 2026)."""
     sph = mo._sphere(-90.0, 90.0)
     ref = None
     for dphi in (0.0, 0.37, 1.13):
@@ -1795,7 +1801,7 @@ def test_sky_refinement_is_invariant_under_rotation():
             ref = s
             assert s["blinded_pct"] > 0.0
             continue
-        assert s["t_sys_budget_k"] == pytest.approx(ref["t_sys_budget_k"], rel=0.01)
+        assert s["t_sys_budget_k"] == pytest.approx(ref["t_sys_budget_k"], rel=0.015)   # (1.12 % since V6.56.0)
         assert s["blinded_pct"] == pytest.approx(ref["blinded_pct"], rel=0.01)
     sec, sky = _sun_sector()
     m = sph.mask(sec)
@@ -2395,6 +2401,9 @@ def test_every_parameter_is_read_by_the_code():
     th.di_radius_km(None)                                            # DI-4b: [tool.mission_defaults] di_radius_km
     th.cut_reason((1.0, 0.0, 0.0), 0.05, 0, 0.0, 99.0, low_since_s=0.0)   # DI-4c: kappa, s_drop, t_drop_s, protected_from_level
     md.peak_level_of({})                                             # DI-4d2: threat.peak_level
+    from importlib import import_module as _import  # the radar in the loop and the mission plans: read at import
+    for mod in ("loop.schedule", "loop.beams", "loop.fastengine", "loop.ground", "loop.replan", "sim.mission_plans"):
+        _import(mod)
     unread = sorted(p.path for p in params.P if p.path not in params.P.read_keys and p.path != "meta.file_version")
     assert not unread, f"parameters read by no module: {unread}"
 
@@ -2713,7 +2722,7 @@ def test_array_error_figures_and_checks(monkeypatch):
 def test_always_on_consumption_and_bus_draw():
     """B1-B6: two ADCs and two receive chains per TRM in both bands, beamforming and control; the bus draw adds the
     pumps and goes through the PSU and the distribution."""
-    n = 2 * (rm.N_TRM["S"] * (0.1 + 0.5) + rm.N_TRM["Ku"] * (0.1 + 0.1))
+    n = 2 * (rm.N_TRM["S"] * (rm.ADC_W + 0.5) + rm.N_TRM["Ku"] * (rm.ADC_W + 0.1))
     assert rm.non_tx_power_w() == pytest.approx(n + 52e3)
     assert rm.face_bus_draw_w(1e6, 2e5) == pytest.approx((1e6 + rm.non_tx_power_w() + rm.PUMP_FRAC * 2e5) / rm.CHAIN_EFF)
 
@@ -2754,7 +2763,7 @@ def test_junction_temperature_model():
     """B1-B6: the junction warms with the duty and the train, stays under Tj max over the search spaces (measured:
     the check is off, duty_max kept); with a weak cooling the check removes the waveform."""
     a = rm.Waveform("a", "SEARCH", "S", 1e-4, 1, 1e-3, 10.0, 1, "COHERENT")
-    b = rm.Waveform("b", "SEARCH", "S", 2e-3, 32, 2e-3 / 0.65, 10.0, 1, "COHERENT")
+    b = rm.Waveform("b", "SEARCH", "S", 2e-3, 32, 2e-3 / rm.BAND_S.duty_max, 10.0, 1, "COHERENT")
     assert rm.TH_INLET_C + rm.TH_RISE < rm.junction_temp_c(a) < rm.junction_temp_c(b) < rm.TJ_MAX_C
     hot = dataclasses.replace(rm.BAND_S, rth=((2.0, 1e-5), (3.0, 1e-3)))
     with pytest.raises(ValueError):

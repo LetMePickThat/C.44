@@ -60,6 +60,7 @@ from typing import Dict, List, Optional
 from core.rf import frames
 from core.plan import optimizer as mo
 from core.rf import sky
+from core.rf import radar_model as rm
 from core.infra.params import P
 
 # Defaults of a new mission / sector / AT bracket: radar_system.toml [tool.mission_defaults] and [power].
@@ -67,7 +68,7 @@ _MD = "tool.mission_defaults"
 GLOBAL_DEFAULTS: Dict[str, float] = {"eps_min_deg": P.get(_MD + ".eps_min_deg"), "eps_max_deg": P.get(_MD + ".eps_max_deg"),
                                      "face_elec_mw": 0.0}   # step 4.1: optional cap per face, 0 = none (shared)
 SHIP_ELEC_TOTAL_MW: float = P.get("power.ship_elec_total_mw")   # shared by the faces (step 4.1)
-FACE_FEEDER_MAX_MW: float = P.get("power.face_feeder_max_mw")   # largest mean power of one face
+FACE_FEEDER_MAX_MW: float = rm.FACE_FEEDER_MAX_MW   # largest mean power of one face (derived, V6.56.1)
 
 _SECTOR_DEFAULTS_NEED: Dict[str, object] = {**P.section(_MD + ".sector"), "tracking": []}
 SECTOR_DEFAULTS_BOX: Dict[str, object] = {"shape": "box", **P.section(_MD + ".box"), **_SECTOR_DEFAULTS_NEED}

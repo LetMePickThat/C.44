@@ -304,6 +304,7 @@ def _bare_scheduler(lanes_by_band):
     o._slots = {b: [] for b in ls.BANDS}
     o.plans, o.look_id = {}, 0
     o.align = True
+    o.thermal, o._g = ls.FaceThermal({}), {}           # V6.56.1 (no plan: the heat never sheds here)
     return o
 
 
@@ -617,6 +618,46 @@ def test_fast_scheduler_equals_the_online_scheduler(small_plan):
         assert {e.kind for e in ea} >= {"cal", "search"}
         if harm:
             assert sum(len(v) for v in a.pauses().values()) > 0
+
+
+def test_heat_sheds_search_then_resumes_identically(small_plan):
+    """V6.56.1 (phase 2 of the cooling, user 12 December 2026): a face whose loop buffer fills sheds P5 then P4 (its
+    tier-4 search waits), resumes under shed_resume_frac; the compiled scheduler follows the same heat and levels
+    (same events), advanced in other steps; the state comes back with a snapshot. The buffer made small, the removal
+    nil, then large, to drive the levels."""
+    import copy
+    from core.plan import scheduler as sch
+    from loop import fastsched as fs
+    from loop import schedule as ls
+    mission, res = small_plan
+    m = sch.mission_for_replay(mission, res)
+    a = ls.OnlineScheduler(m, res, seed=2)
+    assert any(int(s_.c.prio[0]) == 4 for ln in a.lanes["S"] for s_ in ln.sources if s_.c.kind == "search")
+    b = fs.FastScheduler(m, res, seed=2, base=copy.deepcopy(a))
+    for th in (a.thermal, b.thermal):
+        th.buffer_j, th.q_out_w = 2e5, 0.0
+    ea, eb = [], []
+    for t_end in (0.7, 1.3, 2.9, 4.0):
+        ea += a.advance(t_end)
+    for t_end in (0.25, 2.0, 4.0):
+        eb += b.events_as_objects(b.advance(t_end))
+    assert ea == eb
+    lv = a.thermal.level.copy()
+    assert int(lv.max()) == 2 and np.array_equal(lv, b.thermal.level)
+    hot = [f for f in range(4) if lv[f] == 2]
+    t_held = min(t for t, f, _o, new, _x in a.thermal.transitions if new == 2 and f in hot)
+    late = [e for e in ea if e.kind == "search" and e.face in hot and e.release_s > t_held + ls.THERMAL_STEP_S]
+    assert not late                                   # P4 search of a hot face no longer released
+    assert a.thermal.status()[hot[0]][2]              # alert: above the buffer
+    snap = b.snapshot()
+    for th in (a.thermal, b.thermal):
+        th.q_out_w = 1e9                              # the removal drains the buffers: the search resumes
+    ea2 = a.advance(6.0)
+    eb2 = b.events_as_objects(b.advance(6.0))
+    assert ea2 == eb2 and int(a.thermal.level.max()) == 0
+    assert any(e.kind == "search" and e.face in hot and e.release_s > 4.0 for e in ea2)
+    b.restore(snap)
+    assert np.array_equal(b.thermal.level, lv) and b.src_held.any()
 
 
 def test_fast_engine_equals_the_python_engine(small_plan, tmp_path):

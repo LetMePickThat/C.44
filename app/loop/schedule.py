@@ -22,6 +22,15 @@ core.plan.scheduler._timeline, core.plan.montecarlo._greedy), played online over
   - E2 (R1 only): the plan is the one of the kept calculation at t_nav, fixed; the pointings are fixed in the ship
     frame as the radar knows it.
 With a single face the rule is exactly the offline one (test test_online_scheduler_equals_the_offline_rule).
+
+The heat of the faces (V6.56.1, phase 2 of the cooling, user 12 December 2026): FaceThermal follows each face's loop
+buffer on a fixed grid (tool.loop.thermal_step_s, the same for both engines whatever their scheduling rounds): the heat
+of the transmissions started in the step (time on air x the band's peak power x (1 / PAE - 1) x (1 + pumps); the PAE of
+the volume's waveform for an S search, the band's saturated PAE otherwise) + the always-on heat of the face loop - the
+removal (the least of the face's cooling capacity and a quarter of the ship's rejection for the radar). Above
+thermal.shed_p5_frac of the buffer the face sheds P5 (the margin reuse: its search volumes back to the RR asked, period
+x g), above shed_p4_frac P4 too (its tier-4 search volumes wait: no release, resumed at the grid instant the shedding
+stops, the scan where it stopped); under shed_resume_frac the shedding stops; P0-P3 never shed, an alert above 1.
 """
 from __future__ import annotations
 
@@ -42,6 +51,12 @@ from core.infra.params import P
 from .interface import Look
 
 BANDS = ("S", "Ku")
+THERMAL_STEP_S = float(P.get("tool.loop.thermal_step_s"))
+SHED_P5 = float(P.get("thermal.shed_p5_frac"))
+SHED_P4 = float(P.get("thermal.shed_p4_frac"))
+SHED_RESUME = float(P.get("thermal.shed_resume_frac"))
+if not 0.0 < SHED_RESUME < SHED_P5 <= SHED_P4:
+    raise ValueError(f"{P.path}: thermal.shed_resume_frac < shed_p5_frac <= shed_p4_frac expected")
 CAL_PHASE_FACE_FRAC = float(P.get("tool.loop.cal_phase_face_frac"))   # (spec section 8, Q2)
 CAL_PHASE_KU_FRAC = float(P.get("tool.loop.cal_phase_ku_frac"))
 
@@ -80,6 +95,7 @@ class Event:
     release_s: float
     looks: List[Look] = field(default_factory=list)
     job: int = -1                               # gap E: the confirmation stage it executed
+    sector: Optional[str] = None                # V6.56.1: the volume of a search (its waveform's PAE: the heat)
 
 
 def plan_ref(sector: str, scan_bin: int) -> str:
@@ -104,6 +120,8 @@ class _Source:
                        for dw, uv in frames] if frames else frames
         self.j = 0                              # dwell counter (search) / release counter
         self.next_t = math.inf
+        self.mult = 1.0                         # V6.56.1: P5 shed, the search period x g (margin reuse undone)
+        self.held = False                       # V6.56.1: P4 shed, no release
         k = c.kind
         if c.s <= 0 or c.rho <= 0:
             return
@@ -120,7 +138,7 @@ class _Source:
 
     def _step(self) -> float:
         dw = self.frames[self.frame % len(self.frames)][0]
-        return self.c.period / max(1, len(dw))
+        return self.c.period * self.mult / max(1, len(dw))
 
     def pop(self) -> Task:
         """The next release, and the one after it prepared."""
@@ -130,7 +148,7 @@ class _Source:
             self.next_t = t + c.period
         elif c.kind == "search" and self.frames:
             dw, uv = self.frames[self.frame % len(self.frames)]
-            task = Task(t, c.prio, t + c.period, float(dw[self.idx]), c.label, c.kind, c.sector,
+            task = Task(t, c.prio, t + c.period * self.mult, float(dw[self.idx]), c.label, c.kind, c.sector,
                         uv[self.idx] if uv else ())
             step = self._step()
             self.idx += 1
@@ -138,9 +156,10 @@ class _Source:
                 self.idx, self.frame = 0, self.frame + 1
             self.next_t = t + step
         elif c.kind in ("search", "update"):
-            dl = t + (c.period if c.kind == "search" else sch.UPDATE_JITTER_FRAC * c.period)
+            per = c.period * self.mult
+            dl = t + (per if c.kind == "search" else sch.UPDATE_JITTER_FRAC * c.period)
             task = Task(t, c.prio, dl, c.s, c.label, c.kind, c.sector)
-            self.next_t = t + c.period / c.count
+            self.next_t = t + per / c.count
         else:
             task = Task(t, c.prio, t + 1e9, c.s, c.label, c.kind, c.sector)
             self.next_t = t + float(self.rng.exponential(1.0 / c.rate))
@@ -221,6 +240,85 @@ def scans_of(mission: dict, res: dict) -> dict:
             for r in res.get("sectors", []) if r.get("status") == "OK" and r["id"] in secs}
 
 
+class FaceThermal:
+    """The heat of each face's loop during the play and its shedding level (0 none, 1 P5, 2 P4 too), on the fixed grid
+    k x THERMAL_STEP_S (module docstring). Both schedulers feed it the same events and read the same levels."""
+
+    def __init__(self, res: dict):
+        cool = rm.face_cooling()
+        self.buffer_j = float(cool["buffer_j"])
+        self.q_out_w = float(min(cool["capacity_w"], rm.SHIP_HEAT_REJECTION_W / 4.0))
+        self.base_w = float(rm.non_tx_power_w() - rm.DBF_CONTROL_W) * (1.0 + rm.PUMP_FRAC)
+        self.step = THERMAL_STEP_S
+        self.k = 0                                   # grid instants done: the state is at k x step
+        self.e = np.zeros(4)                         # heat stored above the cold state (J)
+        self.level = np.zeros(4, np.int64)
+        self.transitions: List[Tuple[float, int, int, int, float]] = []   # (t, face, old, new, fill)
+        self._pae = {str(r["id"]): float(r["wf"]["pae"]) for r in res.get("sectors", [])
+                     if r.get("status") == "OK" and isinstance(r.get("wf"), dict) and r["wf"].get("pae")}
+        self._pend = (np.zeros(0), np.zeros(0, np.int64), np.zeros(0, np.int64), np.zeros(0))   # t, band, face, J
+
+    def rate_w(self, band: str, kind: str, sector: Optional[str]) -> float:
+        """Heat of the face while the task transmits (W): peak power x (1 / PAE - 1), the pumps added."""
+        b = rm.BANDS[band]
+        pae = self._pae.get(str(sector), b.pae_sat) if (band == "S" and kind == "search") else b.pae_sat
+        return float(b.p_pk_total_w * (1.0 / pae - 1.0) * (1.0 + rm.PUMP_FRAC))
+
+    def next_grid(self) -> float:
+        return (self.k + 1) * self.step
+
+    def add(self, t: np.ndarray, band: np.ndarray, face: np.ndarray, heat_j: np.ndarray) -> None:
+        if len(t):
+            p = self._pend
+            self._pend = (np.concatenate([p[0], t]), np.concatenate([p[1], band]), np.concatenate([p[2], face]),
+                          np.concatenate([p[3], heat_j]))
+
+    def update(self) -> bool:
+        """The state at the next grid instant (the tasks started before it); True when a level changed."""
+        g = self.next_grid()
+        t, band, face, q = self._pend
+        sel = t < g
+        if sel.any():
+            o = np.lexsort((q[sel], face[sel], band[sel], t[sel]))     # a canonical order: the same sums
+            heat = np.bincount(face[sel][o], weights=q[sel][o], minlength=4)[:4]
+            self._pend = (t[~sel], band[~sel], face[~sel], q[~sel])
+        else:
+            heat = np.zeros(4)
+        self.e = np.maximum(0.0, self.e + heat + (self.base_w - self.q_out_w) * self.step)
+        self.k += 1
+        changed = False
+        for f in range(4):
+            fill = self.e[f] / self.buffer_j
+            lv = int(self.level[f])
+            new = 2 if fill >= SHED_P4 else (max(lv, 1) if fill >= SHED_P5 else lv)
+            if fill < SHED_RESUME:
+                new = 0
+            if new != lv:
+                self.transitions.append((g, f, lv, new, float(fill)))
+                self.level[f] = new
+                changed = True
+        return changed
+
+    def status(self) -> Dict[int, Tuple[float, int, bool]]:
+        """Per face: (buffer filled 0..1+, shedding level, alert above the buffer)."""
+        return {f: (float(self.e[f] / self.buffer_j), int(self.level[f]), bool(self.e[f] > self.buffer_j))
+                for f in range(4)}
+
+    def snapshot(self) -> tuple:
+        return (self.k, self.e.copy(), self.level.copy(), len(self.transitions), tuple(a.copy() for a in self._pend))
+
+    def restore(self, snap: tuple) -> None:
+        self.k, e, lv, n, pend = snap
+        self.e, self.level = e.copy(), lv.copy()
+        del self.transitions[n:]
+        self._pend = tuple(a.copy() for a in pend)
+
+
+def reuse_g(res: dict) -> Dict[str, float]:
+    """The margin reuse factor g played per search volume (loop.plan.played marks it), 1 without reuse."""
+    return {str(r["id"]): float(r.get("_reuse_g", 1.0) or 1.0) for r in res.get("sectors", [])}
+
+
 class OnlineScheduler:
     """The looks of every face and band from the plan, advanced in time: advance(t_until) -> the events started
     before t_until, in time order; slots(band): the common slots so far (start, end)."""
@@ -267,6 +365,8 @@ class OnlineScheduler:
         self.align = True                       # B3: idle faces bring their next dwell into the common slot
         self._geo: Dict[tuple, list] = {}
         self._frames = [tuple(np.array(v, float) for v in mo.face_frame(p)) for p in mo.FACE_PHI]
+        self.thermal = FaceThermal(res)               # V6.56.1
+        self._g = reuse_g(res)
 
     # ----------------------------------------------------------------------------------------------- the looks
     def _looks(self, task: Task, t: float, face: int, band: str) -> List[Look]:
@@ -370,7 +470,7 @@ class OnlineScheduler:
                     ln.take()
                     ts = t + used
                     out.append(Event(ts, task.duration, face, band, task.kind, task.label, task.prio,
-                                     task.release, looks_of(task, ts, face, band), task.job))
+                                     task.release, looks_of(task, ts, face, band), task.job, task.sector))
                     used += task.duration
                     ln.busy_run += task.duration
                     if t + used >= ln.nr:
@@ -383,12 +483,46 @@ class OnlineScheduler:
             t += length
 
     def advance(self, t_until: float) -> List[Event]:
-        """Every task started before t_until (S first: the harmonic faces' Ku looks avoid its slots)."""
+        """Every task started before t_until (S first: the harmonic faces' Ku looks avoid its slots); the faces' heat
+        followed at each grid instant passed, the shedding applied from it (V6.56.1)."""
         out: List[Event] = []
-        for b in BANDS:
-            self._advance_band(b, float(t_until), out)
+        th = self.thermal
+        t_until = float(t_until)
+        while True:
+            g = th.next_grid()
+            last = g > t_until
+            part: List[Event] = []
+            for b in BANDS:
+                self._advance_band(b, t_until if last else g, part)
+            if part:
+                th.add(np.array([e.t_s for e in part]), np.array([BANDS.index(e.band) for e in part], np.int64),
+                       np.array([e.face for e in part], np.int64),
+                       np.array([e.duration_s * th.rate_w(e.band, e.kind, e.sector) for e in part]))
+            out.extend(part)
+            if last:
+                break
+            if th.update():
+                self._shed(g)
         out.sort(key=lambda e: (e.t_s, e.band, e.face))
         return out
+
+    def _shed(self, t: float) -> None:
+        """The faces' shedding levels applied to their search sources at the grid instant t (V6.56.1)."""
+        lv = self.thermal.level
+        for b in BANDS:
+            for ln in self.lanes[b]:
+                for src in ln.sources:
+                    c = src.c
+                    if c.kind != "search":
+                        continue
+                    level = int(lv[ln.face])
+                    src.mult = self._g.get(str(c.sector), 1.0) if level >= 1 else 1.0
+                    held = level >= 2 and int(c.prio[0]) == 4
+                    if held and not src.held and math.isfinite(src.next_t):   # (an idle source stays idle)
+                        src.held, src.next_t = True, math.inf
+                    elif src.held and not held:
+                        src.held, src.next_t = False, float(t)
+                ln.nr = min((s_.next_t for s_ in ln.sources), default=math.inf)
 
     def slots(self, band: str) -> List[Tuple[float, float]]:
         return self._slots[band]

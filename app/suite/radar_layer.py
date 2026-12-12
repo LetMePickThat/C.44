@@ -55,7 +55,7 @@ class _Mirror:
         self.status: dict = {}
         self.conf = deque()
         self.beams = deque()                         # (last end, base, d, rng, face, t0, t1) per turn
-        self.rates, self.latency, self.played = None, {}, {}
+        self.rates, self.latency, self.played, self.thermal = None, {}, {}, {}
 
     def take(self, data: dict) -> None:
         from loop.player import BEAM_KEEP_S, PERSIST_S
@@ -70,7 +70,7 @@ class _Mirror:
         if b is not None:
             self.beams.append((float(np.max(b[5])),) + tuple(b))
         if "box" in data:
-            self.rates, self.latency, self.played = data["box"]
+            self.rates, self.latency, self.played, self.thermal = data["box"]
         t = float(data["t"])
         while self.plots and self.plots[0].t_s < t - PERSIST_S:
             self.plots.popleft()
@@ -254,6 +254,10 @@ class RadarLayer(QObject):
     def rates(self):
         """M7, M17: per face looks / detections / false alarms per second (None when the radar does not run)."""
         return self.player.rates if self._on() else None
+
+    def thermal(self):
+        """V6.56.1: per face (buffer filled, shedding level, alert); {} when the radar does not run."""
+        return dict(getattr(self.player, "thermal", None) or {}) if self._on() else {}
 
     def played_rr(self):
         """Per volume id (median, worst, number) of the revisit played; {} when the radar does not run."""

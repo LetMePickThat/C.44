@@ -197,7 +197,7 @@ def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid
                 now = time.perf_counter()
                 if now - box_wall >= BOX_PERIOD_S:
                     box_wall = now
-                    data["box"] = (player.rates(), player.latency(), player.played_rr())
+                    data["box"] = (player.rates(), player.latency(), player.played_rr(), player.thermal())
                     res = player.plan_result()
                     if res is not plan_sent:
                         plan_sent = res

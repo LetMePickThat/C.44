@@ -508,6 +508,18 @@ class FastScheduler:
         self.src_step = step
         self.dur_max = float(max(self.d_dur.max(initial=0.0), self.src_f[:, 3].max(initial=0.0)))
         self.need = np.zeros(2, np.int64)
+        # ---- the faces' heat and shedding (V6.56.1, as OnlineScheduler: the same grid, the same levels)
+        self.thermal = ls.FaceThermal(res)
+        th, g_of = self.thermal, ls.reuse_g(res)
+        self.src_base_period = self.src_f[:, 2].copy()
+        self.src_search = np.array([k_ == "search" for k_ in self.src_kind], np.bool_)
+        self.src_p4 = np.array([int(p_[0]) == 4 for p_ in self.src_prio], np.bool_)
+        self.src_g = np.array([g_of.get(str(sc), 1.0) for sc in self.src_sector], float)
+        self.src_face = self.lane_face[self.src_i[:, 0]] if n_s else np.zeros(0, np.int64)
+        self.src_held = np.zeros(n_s, np.bool_)
+        self.src_rate = np.array([th.rate_w(BANDS[int(self.lane_band[self.src_i[si, 0]])], self.src_kind[si],
+                                            self.src_sector[si]) for si in range(n_s)], float)
+        self.inj_rate = np.array([th.rate_w(b, "confirm", None) for b in BANDS], float)
         self.pbuf = np.zeros((max(1, len(self._pgen)), POIS_BLOCK))
         self._jobs: Dict[int, Tuple[str, Tuple[int, int]]] = {}    # gap E: injected task -> (label, priority)
         for row, (g, scale) in enumerate(self._pgen):
@@ -644,7 +656,7 @@ class FastScheduler:
             self.dur_max = float(duration)
 
     _STATE = ("busy", "free", "nr", "seq", "has_after", "ak", "ai", "ad", "hn", "src_next", "src_frame", "src_idx",
-              "src_ppos", "pbuf", "band_t", "n_sl")
+              "src_ppos", "pbuf", "band_t", "n_sl", "src_f", "src_held")
 
     def snapshot(self) -> dict:
         """The state the scheduling changes (gap E: the fast engine schedules ahead and comes back to a cycle)."""
@@ -652,7 +664,7 @@ class FastScheduler:
         snap = {k: getattr(self, k).copy() for k in self._STATE}
         snap.update(hk=self.hk[:, :m].copy(), hi=self.hi[:, :m].copy(), hd=self.hd[:, :m].copy(), look_id=self.look_id,
                     n_pauses=len(self._pauses), dur_max=self.dur_max,
-                    gens=[g.bit_generator.state for g, _s in self._pgen])
+                    gens=[g.bit_generator.state for g, _s in self._pgen], thermal=self.thermal.snapshot())
         return snap
 
     def restore(self, snap: dict) -> None:
@@ -668,6 +680,7 @@ class FastScheduler:
         del self._pauses[snap["n_pauses"]:]
         for (g, _s), st in zip(self._pgen, snap["gens"]):
             g.bit_generator.state = st
+        self.thermal.restore(snap["thermal"])
 
     def _advance_band(self, bi: int, t_until: float) -> None:
         if self.band_l[bi, 1] <= self.band_l[bi, 0]:
@@ -689,9 +702,29 @@ class FastScheduler:
     def advance(self, t_until: float) -> Dict[str, np.ndarray]:
         """Every task started before t_until (S first, as the Python scheduler), sorted by (t, band, face)."""
         self._chunks: List[Tuple[np.ndarray, np.ndarray]] = []
-        for bi in range(2):
-            self._advance_band(bi, float(t_until))
-        self._flush()
+        th = self.thermal
+        t_until = float(t_until)
+        while True:                                  # V6.56.1: the heat followed at each grid instant passed
+            g = th.next_grid()
+            last = g > t_until
+            n0 = len(self._chunks)
+            for bi in range(2):
+                self._advance_band(bi, t_until if last else g)
+            self._flush()
+            part = self._chunks[n0:]
+            if part:
+                pf = np.concatenate([c[0] for c in part])
+                pi = np.concatenate([c[1] for c in part])
+                if len(pf):
+                    lane, src = pi[:, 0], pi[:, 1]
+                    bnd = self.lane_band[lane]
+                    rate = np.where(src >= 0, self.src_rate[np.maximum(src, 0)] if len(self.src_rate)
+                                    else 0.0, self.inj_rate[bnd])
+                    th.add(pf[:, 0], bnd, self.lane_face[lane], pf[:, 1] * rate)
+            if last:
+                break
+            if th.update():
+                self._shed(g)
         ef = np.concatenate([c[0] for c in self._chunks]) if self._chunks else np.zeros((0, 3))
         ei = np.concatenate([c[1] for c in self._chunks]) if self._chunks else np.zeros((0, 3), np.int64)
         src, dwell = ei[:, 1], ei[:, 2]
@@ -714,6 +747,23 @@ class FastScheduler:
         job = np.where(dwell <= -2, -2 - dwell, -1)
         return {"t_s": ef[o, 0], "duration_s": ef[o, 1], "release_s": ef[o, 2], "face": face[o], "band": band[o],
                 "src": src[o], "p0": p0[o], "n_looks": nlk[o], "look_id0": lid0[o], "job": job[o]}
+
+    def _shed(self, t: float) -> None:
+        """OnlineScheduler._shed on the arrays."""
+        if not len(self.src_f):
+            return
+        lv = self.thermal.level[self.src_face]
+        sr = self.src_search
+        self.src_f[:, 2] = np.where(sr & (lv >= 1), self.src_base_period * self.src_g, self.src_base_period)
+        held = sr & self.src_p4 & (lv >= 2)
+        hold = held & ~self.src_held & np.isfinite(self.src_next)      # (an idle source stays idle)
+        rel = ~held & self.src_held
+        self.src_next[hold] = np.inf
+        self.src_next[rel] = float(t)
+        self.src_held = (self.src_held & held) | hold
+        for l in range(self.n_lanes):
+            a, b = int(self.lane_s0[l]), int(self.lane_s1[l])
+            self.nr[l] = float(self.src_next[a:b].min()) if b > a else np.inf
 
     # ------------------------------------------------------------------------------------------- views
     def revisit_keys(self) -> Tuple[np.ndarray, np.ndarray]:
@@ -788,5 +838,6 @@ class FastScheduler:
                                     float(ev["release_s"][e]), looks, j))
                 continue
             out.append(ls.Event(t, float(ev["duration_s"][e]), face, band, self.src_kind[s], self.src_label[s],
-                                self.src_prio[s], float(ev["release_s"][e]), looks))
+                                self.src_prio[s], float(ev["release_s"][e]), looks, -1,
+                                None if self.src_kind[s] == "cal" else self.src_sector[s]))
         return out

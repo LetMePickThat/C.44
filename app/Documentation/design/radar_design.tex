@@ -83,7 +83,7 @@ gives way when a resource runs short. The description of a mission has four part
         the normal use of the tool these come from a linked flight scenario, so that the mission can be evaluated at
         any instant of the flight plan.
   \item The \textbf{global settings} cover the optional power cap of each face (the four faces share the
-        \SI{8}{MW} the spacecraft gives the radar), the parts of the spectrum the radar must not use, the elevation
+        \SI{33.9}{MW} the radar may draw from the spacecraft), the parts of the spectrum the radar must not use, the elevation
         window, the load ceiling and the way the free margin is used.
 \end{itemize}
 For each volume the tool chooses the S-band search frequency, the lattice of search positions and the waveform played
@@ -213,7 +213,7 @@ Core band (no edge loss) & \SIrange{2.66}{2.88}{GHz} & \SIrange{13.7}{14.3}{GHz}
 Role & search, the detection of new targets & confirmation of detections, active tracking\\
 Scan limit & \SI{75}{\degree} up to \SI{2.85}{GHz}, \SI{70}{\degree} above & \SI{75}{\degree} up to \SI{14.25}{GHz}, \SI{70}{\degree} above\\
 TRMs per face & \num{4900} & \num{122500}\\
-Peak power per TRM (PA output) & \SI{2000}{W} & \SI{75}{W}\\
+Peak power per TRM (PA output) & \SI{1000}{W} & \SI{50}{W}\\
 Peak power per face & \SI{9.80}{MW} & \SI{9.19}{MW}\\
 Instantaneous bandwidth & \SI{200}{MHz} & \SI{200}{MHz}\\
 Cold-sky system temperature & \SI{145.8}{K} & \SI{233.0}{K}\\
@@ -415,12 +415,12 @@ $d_{\mathrm{ref}}$.
 \toprule
  & S & Ku\\
 \midrule
-$\eta_{\mathrm{sat}}$ & 0.80 & 0.65\\
-$t_{\mathrm{edge}}$ & \SI{0.2}{\micro s} & \SI{0.1}{\micro s}\\
-Duty slope $a$ & 0.05 ($-2.75\,\%$ at $d=0.65$) & 0.08 ($-4.4\,\%$ at $d=0.65$)\\
-Duty ceiling on trains & 0.65 & 0.65\\
-Energy buffer per TRM & \SI{25}{J} & \SI{1.2}{J}\\
-Longest pulse $\tau_{\max}$ & \SI{2.0}{ms} & \SI{2.08}{ms}\\
+$\eta_{\mathrm{sat}}$ & 0.75 & 0.58\\
+$t_{\mathrm{edge}}$ & \SI{0.3}{\micro s} & \SI{0.2}{\micro s}\\
+Duty slope $a$ & 0.07 ($-2.45\,\%$ at $d=0.45$) & 0.10 ($-3.5\,\%$ at $d=0.45$)\\
+Duty ceiling on trains & 0.45 & 0.45\\
+Energy buffer per TRM & \SI{13.5}{J} & \SI{0.9}{J}\\
+Longest pulse $\tau_{\max}$ & \SI{2.03}{ms} & \SI{2.09}{ms}\\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -435,39 +435,44 @@ filter.
 
 \subsection{Electrical budget}\label{sec:power}
 The budget of a face is electrical. Every look costs its RF energy divided by the PAE of its pulse, and the heat of the
-face is the electrical energy minus the RF energy radiated away; a S TRM in a long train at $d = 0.65$ releases about
-\SI{370}{W}. Since roadmap step 4.1 the electrical power is modelled at four levels, from the ship down to the module.
+face is the electrical energy minus the RF energy radiated away; a S TRM in a long train at $d = 0.45$ releases about
+\SI{165}{W}. The transmit values are an optimistic but credible set for 2050 (12 December 2026: large progress over
+today's GaN, no breakthrough): \SI{1}{kW} peak per S TRM and \SI{50}{W} per Ku TRM (about \SI{100}{}--\SI{300}{W} and
+\SI{5}{}--\SI{20}{W} today), saturated PAE 0.75 and 0.58, a duty ceiling of 0.45 (at most 0.30--0.40 today); they
+replace a more optimistic set (\SI{2}{kW}, \SI{75}{W}, 0.80, 0.65, duty 0.65). Since roadmap step 4.1 the electrical power is modelled at four levels, from the ship down to the module.
 
-At the level of the ship, the spacecraft provides \SI{8}{MW} to the radar, and the faces have no fixed shares of it:
+At the level of the ship, the spacecraft can supply up to \SI{150}{MWe}; the radar may draw \SI{33.9}{MW}, four faces at
+their maximum, and the faces have no fixed shares of it:
 they draw from this pool in common, so that a heavily loaded face may take more than a quarter while the others need
 less. The energy constraint is therefore written for the ship,
 \[
-  \sum_{k=1}^{4} P_{\mathrm{bus},k} \le \SI{8}{MW},\qquad
+  \sum_{k=1}^{4} P_{\mathrm{bus},k} \le \SI{33.9}{MW},\qquad
   P_{\mathrm{bus},k} = \frac{P_{\mathrm{TX},k} + P_{\mathrm{on},k} + p_{\mathrm{pump}}\,Q_k}{\eta_{\mathrm{psu}}\,\eta_{\mathrm{dist}}},
 \]
 where $P_{\mathrm{TX},k}$ is the mean electrical power of the transmissions of face $k$ (search, confirmation and
 tracking, at the supply of the TRMs), $P_{\mathrm{on},k}$ its always-on consumption, $Q_k$ its mean heat and
-$p_{\mathrm{pump}} = 2\,\%$ the share of that heat spent by the cooling pumps; $\eta_{\mathrm{psu}} = 0.95$ and
-$\eta_{\mathrm{dist}} = 0.995$ are the efficiencies of the power supply and of the distribution, whose product is
-0.945. Each face is also bounded by what its own feeder (cables and converter) can carry, \SI{8}{MW}, and by an
+$p_{\mathrm{pump}} = 1\,\%$ the share of that heat spent by the cooling pumps; $\eta_{\mathrm{psu}} = 0.95$ and
+$\eta_{\mathrm{dist}} = 0.993$ are the efficiencies of the power supply and of the distribution, whose product is
+0.943. Each face is also bounded by what its own chain can carry, its maximum draw: every TRM of both bands at its
+continuous supply, the always-on consumption and the pumps, \SI{8.48}{MW}, derived from the file; and by an
 optional cap that the operator may set in the mission, either one value for all faces or one per face. When the search
 optimiser weighs energy against time to choose its waveforms, it refers the energy to a reference allocation of
-$\SI{8}{MW}/4 = \SI{2}{MW}$ per face; the actual sharing of the pool is decided afterwards by the allocation rule of
+$\SI{33.9}{MW}/4 = \SI{8.48}{MW}$ per face; the actual sharing of the pool is decided afterwards by the allocation rule of
 Section~\ref{sec:rule}.
 
 A digital array receives all the time, whether it transmits or not, and this always-on consumption is counted per
-face. It comprises two converters per TRM, one per polarisation, at \SI{0.1}{W} each for \SI{250}{MS/s} and 13 bits (an
-optimistic value for 2050 against 0.3 to \SI{1}{W} today); two receive chains per TRM (low-noise amplifier, amplifiers
+face. It comprises two converters per TRM, one per polarisation, at \SI{0.2}{W} each for \SI{250}{MS/s} and 13 bits (against
+0.3 to \SI{1}{W} today); two receive chains per TRM (low-noise amplifier, amplifiers
 and local-oscillator distribution, \SI{0.5}{W} in S and \SI{0.1}{W} in Ku) in both bands; the digital beamforming and
 processing; and \SI{2}{kW} of control. The processing has a ceiling of \SI{50}{kW} per face (Section~\ref{sec:compute});
-with that ceiling the always-on consumption reaches \SI{106.9}{kW} per face for \num{9800} S and \num{245000} Ku
-converters, and a face drawing its reference \SI{2}{MW} keeps $2\times0.945 - 0.107 = \SI{1.784}{MW}$ for its
+with that ceiling the always-on consumption reaches \SI{132.4}{kW} per face for \num{9800} S and \num{245000} Ku
+converters, and a face drawing its reference \SI{8.48}{MW} keeps $8.48\times0.943 - 0.132 = \SI{7.87}{MW}$ for its
 transmissions. The processing actually consumes much less than its ceiling (about \SI{10}{kW} per face on the test
 missions), and since step 5.2 the sharing of the ship's power counts the consumption computed from the load; the
 budgets that size the search plan keep the ceiling, which is the prudent side.
 
-At the level of the TRM, each module refills its buffer from a continuous supply of \SI{1700}{W} in S and \SI{80}{W}
-in Ku. Over a train of $n$ pulses of energy $E_p = P_{\mathrm{pk}}\tau/\eta$ every PRI, two conditions must hold: the
+At the level of the TRM, each module refills its buffer from a continuous supply of \SI{600}{W} in S and \SI{40}{W}
+in Ku (what the duty ceiling needs at the saturated PAE). Over a train of $n$ pulses of energy $E_p = P_{\mathrm{pk}}\tau/\eta$ every PRI, two conditions must hold: the
 mean power $E_p/\mathrm{PRI}$ stays within the supply, and the buffer, recharged at the supply rate between pulses,
 loses at most its allowed fraction,
 \[
@@ -476,8 +481,8 @@ loses at most its allowed fraction,
 A waveform that breaks either condition is removed from the search spaces; today no S waveform is removed, and 68 of
 the \num{2356} Ku looks are, all of them long trains at high duty.
 
-At the level of the face, all the TRMs draw together while the face transmits: about \SI{12.3}{MW} for a full-power S
-look ($\num{4900}\times\SI{2}{kW}/0.8$) and \SI{14.1}{MW} in Ku, far above the mean the bus delivers. The difference
+At the level of the face, all the TRMs draw together while the face transmits: about \SI{6.5}{MW} for a full-power S
+look ($\num{4900}\times\SI{1}{kW}/0.75$) and \SI{10.6}{MW} in Ku, far above the mean the bus delivers. The difference
 comes from an energy storage per face, supercapacitors of \SI{5}{MJ} of which \SI{80}{\percent} are usable, with a
 discharge of \SI{15}{MW}, recharged at the rate the feeder leaves after the always-on consumption. Three checks follow
 from it. The energy of the costliest observation of the plan, an S search dwell or a Ku look, minus the recharge
@@ -495,52 +500,61 @@ is checked at three scales, each with its own time constant.
 
 Each face is cooled by micro-channels in its cold plate with a dielectric coolant derived from a commercial immersion
 fluid (in 2020: heat capacity \SI{2.26}{kJ/(kg.K)}, heat-transfer coefficient about \SI{2050}{W/(m^2.K)} when pumped,
-density 0.796). The values assumed for 2050--2060 are \SI{2.5}{kJ/(kg.K)}, \SI{3000}{W/(m^2.K)} and 0.8. The
+density 0.796). The values assumed for 2050--2060 are \SI{2.4}{kJ/(kg.K)}, \SI{2800}{W/(m^2.K)} and 0.8. The
 loops run from \SI{35}{\celsius} to \SI{55}{\celsius} (a rise of \SI{20}{K}): warm enough for the ship to reject the
-heat above them, cool enough for the receive electronics of the face. The micro-channels wet ten times the footprint
+heat above them, cool enough for the receive electronics of the face. The micro-channels wet nine times the footprint
 and the plate may run \SI{30}{K} above the coolant (at most \SI{85}{\celsius}), which gives an admissible heat flux of
-$h \times 10 \times \SI{30}{K} = \SI{90}{W/cm^2}$, or \SI{11.9}{MW} over a face. The capacity of a face is the lesser
-of that and what its loop carries: \SI{200}{L/s} $\times$ the heat capacity $\times$ the rise $= \SI{8.0}{MW}$, so the
-flow sets it (the worst face, both bands at their supply limit, dissipates about \SI{7.5}{MW}). The face loop holds
-about \SI{2500}{L}: \SI{26}{L} in the plate, \SI{150}{L} of manifolds, \SI{2000}{L} in two \SI{15}{m} risers of
-\SI{29}{cm} (\SI{3}{m/s}) and \SI{300}{L} in the exchanger with the ship. All these figures are derived from the file,
-so a new specification of the coolant is absorbed without code (model V6.56.0, 12 December 2026; was a \SI{20}{\celsius}
-coolant, \SI{10}{K} of rise, a \SI{40}{K} plate and a capacity of \SI{15.9}{MW} derived from the flux alone).
+$h \times 9 \times \SI{30}{K} = \SI{76}{W/cm^2}$, or \SI{10.0}{MW} over a face. The capacity of a face is the lesser
+of that and what its loop carries: \SI{95}{L/s} $\times$ the heat capacity $\times$ the rise $= \SI{3.65}{MW}$, so the
+flow sets it (the worst face, both bands at their supply limit, dissipates about \SI{2.9}{MW}; the flow has
+\SI{25}{\percent} of margin). The face loop holds about \SI{1250}{L}: \SI{26}{L} in the plate, \SI{100}{L} of
+manifolds, \SI{935}{L} in two \SI{15}{m} risers of \SI{20}{cm} (\SI{3}{m/s}) and \SI{200}{L} in the exchanger with the
+ship. All these figures are derived from the file, so a new specification of the coolant is absorbed without code
+(models V6.56.0 and V6.57.0, 12 December 2026; was a \SI{20}{\celsius} coolant, \SI{10}{K} of rise, a \SI{40}{K}
+plate and a capacity of \SI{15.9}{MW} derived from the flux alone).
 
 The loop of a face carries the heat of the transmissions, of the receive chains and converters, and of the pumps
-(\SI{1}{\%} of the heat: \SI{200}{L/s} at 2 to \SI{3}{bar}). A backend loop per face (\SI{31}{L/s},
-\SI{1.24}{MW}) carries the losses of the power conversion and distribution and the digital beamforming, processing and
-control; the heat load of a face is the worse of its two loops. A burst of transmissions is absorbed by the thermal
-inertia of the face: the \SI{2500}{L} of coolant and about \SI{100}{kg} of structure store \SI{5.1}{MJ/K}, and with
-\SI{10}{K} of admissible rise they form a buffer of \SI{51}{MJ}. The tool checks the worst burst and states the longest
-contiguous transmission at peak heat as a rule of the scheduler; none is needed with the present values. No heat store
+(\SI{1}{\%} of the heat). A backend loop per face (\SI{17}{L/s}, \SI{0.65}{MW}; at most \SI{0.53}{MW} of heat)
+carries the losses of the power conversion and distribution and the digital beamforming, processing and control; the
+heat load of a face is the worse of its two loops. A burst of transmissions is absorbed by the thermal inertia of the
+face: the \SI{1250}{L} of coolant and about \SI{100}{kg} of structure store \SI{2.5}{MJ/K}, and with \SI{10}{K} of
+admissible rise they form a buffer of \SI{25}{MJ}. The tool checks the worst burst and states the longest contiguous
+transmission at peak heat as a rule of the scheduler; none is needed with the present values. No heat store
 (phase-change material) is assumed beyond this inertia.
 
 The junction temperature of a TRM amplifier follows a two-pole Foster network (die and diamond spreader: in S
 \SI{0.02}{K/W} at \SI{10}{\micro s} and \SI{0.03}{K/W} at \SI{1}{ms}, in Ku \SI{0.2}{K/W} and \SI{0.3}{K/W}) driven by
-the heat of each pulse, plus the convection to the coolant at the mean heat, from the \SI{55}{\celsius} outlet. Over every
-search waveform and Ku look it stays below about \SI{88}{\celsius}, far from the \SI{225}{\celsius} limit, even in continuous transmission. Heating does not
-limit the duty cycle, whose ceiling of 0.65 stands for the efficiency and supply limits. The temperature is reported
-per waveform; the removal of waveforms above the limit exists as a setting and is switched off.
+the heat of each pulse, plus the convection to the coolant at the mean heat, from the \SI{55}{\celsius} outlet. A train
+of \SI{2}{ms} pulses at the duty ceiling of 0.45 reaches about \SI{74}{\celsius} in S and \SI{81}{\celsius} in Ku, far
+from the \SI{215}{\celsius} limit. Heating does not limit the duty cycle, whose ceiling of 0.45 stands for the
+efficiency and supply limits. The temperature is reported per waveform; the removal of waveforms above the limit exists
+as a setting and is switched off.
 
 At the scale of the ship, the heat of the four face loops and the four backend loops must fit in the heat rejection
-the spacecraft reserves for the radar, shared by the faces like the electrical budget. The ship can supply up to
-\SI{150}{MWe}, so the radar is expected to be limited by its cooling rather than its power: the reserve is
-\SI{35}{MW} (12 December 2026, to be confirmed by the ship's life support and engineering design; it was \SI{8}{MW}),
-about \SI{30000}{m^2} of radiator radiating on both sides at \SI{55}{\celsius}. With the electrical budget of the radar
-kept at \SI{8}{MW}, the heat cannot bind today. The setting also offers open-cycle cooling (cryogenic propellant through
-an exchanger during the burns); it is not modelled.
+the spacecraft reserves for the radar, shared by the faces like the electrical budget: \SI{15}{MW} (12 December 2026,
+to be confirmed by the ship's life support and engineering design), against at most \SI{13.6}{MW} for the radar at
+its full draw of \SI{33.9}{MW}. The ship supplies up to \SI{150}{MWe}; with the transmit values of 2050 the radar is
+limited by its modules (peak power and sustainable duty), not by the ship's power nor by its cooling. The setting also
+offers open-cycle cooling (cryogenic propellant through an exchanger during the burns); it is not modelled.
+
+During the play (model V6.56.1) the heat of each face loop is followed in time on a grid of \SI{0.5}{s}, the same
+for both engines: the heat of the transmissions started in the step (time on air $\times$ peak power $\times$
+$(1/\eta - 1)$, the pumps added; the PAE of the volume's waveform for an S search, the saturated PAE otherwise), plus
+the always-on heat, minus the removal (the lesser of the face's capacity and a quarter of the ship's rejection). Above
+\SI{80}{\percent} of its buffer a face sheds P5, the margin reuse (its search volumes back to the revisit asked); above
+\SI{90}{\percent} it sheds P4 too (its tier-4 search volumes wait, then resume where they stopped); under
+\SI{70}{\percent} the shedding stops. Calibration, self-protection, confirmations and tracks are never shed; above the
+buffer an overheat alert is raised. The Player shows each face's buffer and shedding in its data box.
 
 \subsection{Validity, limitations and verification}
-The PAE law is linear in the duty cycle between the reference duty of 0.10 and the ceiling of 0.65, which is the
+The PAE law is linear in the duty cycle between the reference duty of 0.10 and the ceiling of 0.45, which is the
 range the search and Ku spaces use; the droop of the buffer is the first-order law of a capacitor bank delivering a
 constant RF power, valid up to the refused fraction of 0.2. The electrical budget is a mean over the revisit; the
 storage checks bound the costliest observation and the most packed revisit, and the thermal budget is steady with a
 lumped inertia for the bursts.
 
-The receive front end sits \SI{5}{K} above the mean coolant of its face (\SI{50}{\celsius}), fixed per configuration;
-the heat followed in time during the play, with search shed when the buffer is spent, is the next step. The other
-thermal couplings (pumps derived from the flow, calibration drift with the temperature, control of the gap
+The receive front end sits \SI{5}{K} above the mean coolant of its face (\SI{50}{\celsius}), fixed per configuration.
+The other thermal couplings (pumps derived from the flow, calibration drift with the temperature, control of the gap
 between TRSAs) and the degraded modes (a face, TRMs, power or the Ku aperture lost) are deferred to the second version.
 The pumps are a fixed share of the heat, and the instantaneous behaviour of the bus belongs to the global simulation.
 
@@ -1512,11 +1526,11 @@ Each face has its own resources, except the energy and the heat rejection, which
 \toprule
 Resource & Scope & Capacity & Load\\
 \midrule
-Electrical energy & ship; face & \SI{8}{MW}; feeder \SI{8}{MW}, operator cap & mean bus draw / capacity\\
+Electrical energy & ship; face & \SI{33.9}{MW}; face maximum \SI{8.48}{MW}, operator cap & mean bus draw / capacity\\
 Face storage & face & \SI{5}{MJ} (\SI{80}{\percent} usable), \SI{15}{MW} & deficit per look and per worst burst\\
 S transmit time & face & 1 & sum of the time shares of the S tasks\\
 Ku transmit time & face & 1 & the same in Ku (separate array)\\
-Heat & face loop; backend loop; ship & \SI{8.0}{MW}; \SI{1.24}{MW}; \SI{35}{MW} & mean heat / capacity\\
+Heat & face loop; backend loop; ship & \SI{3.65}{MW}; \SI{0.65}{MW}; \SI{15}{MW} & mean heat / capacity\\
 Computing & face & $4\times10^{18}$ op/s & operations per second / capacity\\
 Receive beams & face, band & 512 S, 32 Ku & peak beams of a dwell / capacity\\
 Memory and its bandwidth & face & \SI{4}{TB}, \SI{200}{TB/s} & coherent buffers at the peak; traffic\\
@@ -1524,7 +1538,7 @@ Memory and its bandwidth & face & \SI{4}{TB}, \SI{200}{TB/s} & coherent buffers 
 \end{tabularx}}
 \end{center}
 The dimensioning resource of a face is the one with the highest load. For the energy this is the larger of the need of
-the ship over \SI{8}{MW} and the need of the face over its own limit.
+the ship over \SI{33.9}{MW} and the need of the face over its own limit.
 
 \subsection{Sequence of a mission calculation}
 An exact calculation of a mission at one instant runs through the following stages.
@@ -1586,7 +1600,7 @@ mission, so that the radar stays as close as possible to what is asked without l
 in their zones, time and energy were not traded against each other, and the surplus went to the needs in proportion,
 which left resources unused as soon as one face ran short while the pool still had margin.
 
-The resources of the rule are the energy (the pool of \SI{8}{MW}, the feeder of each face and the cap the operator may
+The resources of the rule are the energy (the pool of \SI{33.9}{MW}, the maximum of each face and the cap the operator may
 set) and the S and Ku transmit time of each face. Heat, computing, memory and beams remain checks of the verdict. The
 load ceiling, \SI{80}{\percent} by default, is a hard constraint on all these resources; above it lies a reserve for the
 imperfect interleaving of the timeline, which is never planned.
@@ -2145,9 +2159,9 @@ Receive beams per position & 6.1 / 5.3 / 4.8 at \SIlist{-25;-30;-35}{dB} (spacin
 Mean transmit grid loss over a cell & \SI{3.4}{dB} (real pattern); receive grid \SI{0.40}{dB}\\
 Transmit power available per face (reference \SI{2}{MW}) & \SI{1.784}{MW} electrical (chain 0.945, always-on
 \SI{106.9}{kW})\\
-Peak electrical power of a full-power look & \SI{12.3}{MW} S, \SI{14.1}{MW} Ku (face storage \SI{5}{MJ})\\
+Peak electrical power of a full-power look & \SI{6.5}{MW} S, \SI{10.6}{MW} Ku (face storage \SI{5}{MJ})\\
 Longest pulse & \SI{2.0}{ms} in S (\SI{300}{km} blind), \SI{2.08}{ms} in Ku\\
-PAE at $d=0.65$, long pulse & 0.778 in S, 0.621 in Ku\\
+PAE at $d=0.45$, long pulse & 0.732 in S, 0.560 in Ku\\
 ADC noise figure & \SI{20.0}{dB} (13 bits, \SI{+10}{dBm}, \SI{250}{MS/s})\\
 Noise at the ADC & \SI{-56.4}{dBFS} in S\\
 Minimum unsaturated range (S, boresight) & reference target \SI{12.2}{km}, KKV \SI{2.3}{km}, ship \SI{9.1}{km}\\
@@ -2206,7 +2220,7 @@ fewer positions but a target further from the nearest beam centre (grid loss).\\
 Quantity & Meaning and physics\\
 \midrule
 \endhead
-$P_{\mathrm{pk}}$ & Peak RF power of one TRM at the PA output (\SI{2}{kW} S, \SI{75}{W} Ku). The PAs run saturated
+$P_{\mathrm{pk}}$ & Peak RF power of one TRM at the PA output (\SI{1}{kW} S, \SI{50}{W} Ku). The PAs run saturated
 (constant envelope), the most efficient regime.\\
 PAE $\eta$ & Power-added efficiency: RF power out over DC power in. Lowered by the pulse edges (DC drawn while the RF
 settles) and by channel heating at high duty.\\
@@ -2223,7 +2237,7 @@ Always-on power & Receivers, converters, beamforming, control: consumed whether 
 Face storage & Energy reserve that delivers the peak power of a look (all TRMs at once) above what the bus supplies on
 average.\\
 Junction temperature & Temperature of the transistor channel of a PA; it rises with each pulse (fast pole) and over the
-train (slow pole); above about \SI{225}{\celsius} the lifetime of GaN drops.\\
+train (slow pole); above about \SI{215}{\celsius} (the limit kept) the lifetime of GaN drops.\\
 Cold plate, heat flux & Plate with micro-channels where the coolant takes the heat; the flux it can take per unit area
 is $h \times$ wetted-area factor $\times$ allowed temperature difference.\\
 Thermal inertia & Heat the coolant and the structure store per kelvin: it absorbs bursts of transmission.\\
@@ -2465,11 +2479,11 @@ Lever arm of the turning ship & Motion of the apertures \SI{59.3}{m} ahead of th
 navigation & \SI{0.02}{dB} at \SI{2.93}{GHz}, \SI{0.46}{dB} at \SI{14.5}{GHz}\\
 Target presentation & RCS against azimuth and elevation of the presentation, worst (KKV frontal) & no detection range
 change today; discrimination RCS index $\div 3$ (KKV / decoy, 5 looks)\\
-Cooling of a face & Micro-channel cold plate, dielectric coolant & capacity \SI{8.0}{MW} per face (loop flow), backend
-\SI{1.24}{MW}: not limiting at \SI{8}{MW} of power\\
-Junction temperature & Heating of the PA transistors by the pulses & $\le$\SI{88}{\celsius} against \SI{225}{\celsius}:
+Cooling of a face & Micro-channel cold plate, dielectric coolant & capacity \SI{3.65}{MW} per face (loop flow), backend
+\SI{0.65}{MW}: not limiting (at most \SI{2.9}{MW} and \SI{0.53}{MW})\\
+Junction temperature & Heating of the PA transistors by the pulses & about \SI{74}{}--\SI{81}{\celsius} against \SI{215}{\celsius}:
 not limiting\\
-Ship heat rejection & Heat of the face and backend loops against the rejection reserved & under \SI{3}{MW} of \SI{35}{MW} on the test
+Ship heat rejection & Heat of the face and backend loops against the rejection reserved & at most \SI{13.6}{MW} of \SI{15}{MW} at full draw; on the test
 missions: not limiting\\
 Margin reuse & Revisits (\code{PRIO\_SEARCH}, the default) or track cadence (\code{PRIO\_TRACK}) up to the ceiling of the dimensioning resource, plan kept & cumulative
 range $+19$ to $+89\,\%$ on a test mission ($X = \SI{80}{\percent}$)\\

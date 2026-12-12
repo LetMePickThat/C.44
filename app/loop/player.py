@@ -416,6 +416,13 @@ class RadarPlayer:
         with self._lock:
             return conf_looks_of(self._conf_looks, t_a, t_b)
 
+    def thermal(self) -> Dict[int, Tuple[float, int, bool]]:
+        """V6.56.1: per face (loop buffer filled 0..1+, shedding level 0 / 1 P5 / 2 P4, alert) at the scheduler's
+        last grid instant; {} without a scheduler."""
+        with self._lock:
+            th = getattr(getattr(self._eng, "sched", None), "thermal", None)
+            return th.status() if th is not None else {}
+
     def latency(self) -> Dict[int, Tuple[float, float]]:
         """Gap E: per face, the 95 % confirmation latency over the last RATE_WINDOW_S and the required one (the
         shortest of its volumes')."""

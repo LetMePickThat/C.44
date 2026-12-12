@@ -2557,6 +2557,13 @@ class SimView(QWidget):
                           f"{r.get('rejected_per_s', 0.0):6.1f} {r.get('conf_eclipsed_per_s', 0.0):7.1f}  "
                           + (f"{q95:5.2f}/{req:.2f}" if math.isfinite(q95) else "  -"),
                           ALERT_COLOR if (lost > 0 or late) else TEXT_COLOR))
+        th = self.radar.thermal() if hasattr(self.radar, "thermal") else {}
+        if th:                                       # V6.56.1: each face's loop buffer and its shedding
+            shed = {0: "", 1: " P5 shed", 2: " P4 shed"}
+            parts = [f"F{f} {100 * th[f][0]:4.0f} %{shed.get(th[f][1], '')}" for f in sorted(th)]
+            hot = any(v[1] > 0 or v[2] for v in th.values())
+            lines.append(("heat buffer  " + "  ".join(parts)
+                          + ("  OVERHEAT" if any(v[2] for v in th.values()) else ""), ALERT_COLOR if hot else TEXT_COLOR))
         val, err = self.radar.drift()
         if err:
             lines.append((f"drift: stopped ({err[:60]})", ALERT_COLOR))

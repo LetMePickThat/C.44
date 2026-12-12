@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # ============================================================
-# Radar Performance Model - V6.56.0
+# Radar Performance Model - V6.57.0
 #
 # Port of V5.4.0 to the current space AESA (4 faces, S-band surveillance +
 # Ku-band confirmation/tracking, fully digital TRM architecture).
@@ -10,6 +10,22 @@
 #                         [?] known conflict between sources, to settle
 # Every value, with its tag and source, lives in radar_system.toml (repository root).
 #
+# Changes V6.56.1 -> V6.57.0 (user 12 December 2026: "an optimistic but credible set for 2050: big progress, no
+#   monstrous breakthrough"; THE MODEL CHANGES, values only): S TRM 2000 -> 1000 W peak, PAE 0.80 -> 0.75, edge 0.2 ->
+#   0.3 us, duty slope 0.05 -> 0.07, duty_max 0.65 -> 0.45, supply 1700 -> 600 W, buffer 25 -> 13.5 J; Ku TRM 75 -> 50 W,
+#   PAE 0.65 -> 0.58, edge 0.1 -> 0.2 us, slope 0.08 -> 0.10, duty_max 0.65 -> 0.45, supply 80 -> 40 W, buffer 1.2 -> 0.9
+#   J; ADC 0.1 -> 0.2 W, distribution 0.995 -> 0.993; coolant cp 2.5 -> 2.4, h 3000 -> 2800, micro-channel factor 10 -> 9,
+#   Tj max 225 -> 215 C; face maximum draw 19.35 -> 8.48 MW, radar pool 77.4 -> 33.9 MW, reference 8.48 MW per face;
+#   cooling resized on the worst heat + 25 %: face loop 95 L/s (3.65 MW), 1250 L (buffer 25 MJ), backend 17 L/s (0.65
+#   MW), ship rejection 35 -> 15 MW (radar at most 13.6 MW; to confirm). The radar is limited by its modules.
+#   Play (V6.56.1, loop/schedule.FaceThermal): each face's heat followed on a 0.5 s grid, P5 then P4 search shed above
+#   80 / 90 % of its buffer, resumed under 70 %.
+# Changes V6.56.0 -> V6.56.1 (power, user 12 December 2026: "the ship has 150 MWe, the radar may take more than 8 MW if
+#   its supply and distribution chain carries it: that is why the cooling becomes the limit"; THE MODEL CHANGES): a
+#   face's feeder is its maximum draw, derived (face_max_draw_w: both bands' TRMs at their supply, always-on, pumps,
+#   through the PSU and the distribution: 19.35 MW, was 8 MW entered); the radar's pool power.ship_elec_total_mw
+#   8 -> 77.4 MW (4 faces at their maximum); the reference allocation power.face_elec_mw 2 -> 19.35 MW (= pool / 4: the
+#   search optimiser weighs energy against time with it).
 # Changes V6.55.2 -> V6.56.0 (cooling, user 12 December 2026, the radar likely cooling-limited with 150 MWe on the ship;
 #   THE MODEL CHANGES): the coolant (SmartCoolant derivative) kept; loops at 35 -> 55 C (inlet 35, rise 20 K), plate-fluid
 #   dT max 30 K; a face's cooling capacity is the least of the plate's admissible flux and its loop's flow (200 L/s x cp
@@ -414,7 +430,7 @@
 # Changes V6.15.0 -> V6.16.0 (roadmap step 4.1: electrical power, validated by the user on 25 October 2026)
 #   - The faces SHARE the ship total (8 MW): the sum of their mean bus draws (transmission + always-on consumption +
 #     pumps, through PSU and distribution) is checked against it; a face may exceed 2 MW when the others draw less,
-#     up to its feeder (power.face_feeder_max_mw 8 MW) and the operator's optional cap (mission face_elec_mw: a number,
+#     up to its feeder (face_max_draw_w, 8.48 MW since V6.57.0; was 8 MW entered) and the operator's optional cap (mission face_elec_mw: a number,
 #     a list of 4, or 0 = none). The search optimiser keeps the reference 2 MW per face to weigh energy against time.
 #   - overhead_frac (3 %) replaced by the always-on consumption: 2 ADCs (0.1 W) and 2 receive chains (S 0.5 W, Ku
 #     0.1 W) per TRM, beamforming 50 kW, control 2 kW (106.9 kW per face), pumps 2 % of the heat; CHAIN_EFF 0.945.
@@ -907,7 +923,7 @@ from core.rf import antenna
 from core.rf import detection
 from core.infra.params import P
 
-MODEL_VERSION = "6.56.0"
+MODEL_VERSION = "6.57.0"
 
 # =============================================================================
 # PARAMETERS -- all values come from radar_system.toml (core/infra/params.py): edit them there, not here.
@@ -934,7 +950,6 @@ if FA_MODE not in ("fa_rate", "pfa_cell"):
 PAE_DUTY_REF: float = P.get("power.pae_duty_ref")
 TRM_TECHNOLOGY: str = P.get("power.trm_technology")
 CHAIN_EFF: float = P.get("power.psu_eff") * P.get("power.distribution_eff")   # step 4.1: overhead_frac -> NON_TX
-FACE_FEEDER_MAX_MW: float = P.get("power.face_feeder_max_mw")      # step 4.1 (A)
 FACE_STORE_J: float = P.get("power.face_store_mj") * 1e6            # step 4.1 (D)
 FACE_STORE_MAX_W: float = P.get("power.face_store_max_mw") * 1e6
 STORE_DOD: float = P.get("power.store_dod")
@@ -1482,6 +1497,18 @@ def face_bus_draw_w(tx_elec_w: float, heat_w: float) -> float:
     """Mean power one face draws from the ship bus (W, step 4.1): transmission (TRM supply), always-on consumption and
     pumps, through the PSU and the distribution."""
     return (tx_elec_w + non_tx_power_w() + PUMP_FRAC * heat_w) / CHAIN_EFF
+
+
+def face_max_draw_w() -> float:
+    """Largest mean power one face can draw from the ship bus (W, V6.56.1): every TRM of both bands at its continuous
+    supply (trm_supply_w), the always-on consumption and the pumps of the heat at saturated PAE, through the PSU and the
+    distribution. The face's feeder is sized to it (was power.face_feeder_max_mw 8 MW entered)."""
+    tx = sum(BANDS[b].trm_supply_w * BANDS[b].n_trm for b in BANDS)
+    heat = sum(BANDS[b].trm_supply_w * BANDS[b].n_trm * (1.0 - BANDS[b].pae_sat) for b in BANDS)
+    return face_bus_draw_w(tx, heat)
+
+
+FACE_FEEDER_MAX_MW: float = face_max_draw_w() / 1e6       # step 4.1 (A); derived since V6.56.1 (8.48 MW, V6.57.0)
 
 
 def face_elec_avail_w(elec_mw: float) -> float:

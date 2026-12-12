@@ -3303,3 +3303,41 @@ environment). A search volume says where tracks FORM, not where they live. Decis
     spent; to be framed with the user before coding.
   - With the radar's 8 MW, the heat cannot bind today. The frozen references change (the noise temperature): N3
     refreeze needed.
+
+### Phase 6, 12 December 2026 (late night): power from the ship, the 2050 transmit set (V6.57.0), heat in the play
+
+- **Power** (the user: "the ship has 150 MWe; the radar may take more than 8 MW if its supply and distribution chain
+  carries it"; then "how much can a face draw at most? Use it as the face's limit"): a face's limit is its maximum draw,
+  derived (`radar_model.face_max_draw_w`: every TRM of both bands at its continuous supply, the always-on consumption
+  and the pumps, through the PSU and the distribution); `power.face_feeder_max_mw` removed. The radar's pool
+  `power.ship_elec_total_mw` = 4 x that maximum, the reference allocation `power.face_elec_mw` = the maximum (the search
+  optimiser weighs energy against time with it).
+- **Credibility of the values** (the user asked whether these powers were credible for 2050, then for the list of the
+  power and heat specifications with their optimistic / neutral / pessimistic standing): the transmit side was
+  optimistic almost everywhere (2 kW peak per S TRM, PAE 0.80 / 0.65, duty 0.65, supply sized for it), giving 19.35 MW
+  a face and 77 MW for the radar; the cooling side mostly neutral. A neutral set and an optimistic but credible set were
+  proposed; **the user chose the optimistic but credible set** ("big progress, no monstrous breakthrough"), applied
+  as model V6.57.0:
+  - S TRM 1 000 W peak (was 2 000; today ~100-300 W), PAE 0.75 (0.80), edge 0.3 us (0.2), duty slope 0.07 (0.05),
+    duty ceiling 0.45 (0.65), supply 600 W (1 700), buffer 13.5 J (25: pulses of 2 ms kept);
+  - Ku TRM 50 W (75), PAE 0.58 (0.65), edge 0.2 us (0.1), slope 0.10 (0.08), duty 0.45 (0.65), supply 40 W (80),
+    buffer 0.9 J (1.2);
+  - ADC 0.2 W (0.1), distribution 0.993 (0.995); coolant 2.4 kJ/(kg K) (2.5), h 2 800 W/(m2 K) (3 000), micro-channel
+    factor 9 (10), Tj max 215 C (225);
+  - derived: a face draws at most 8.48 MW, the radar 33.9 MW (of the ship's 150 MWe); peak draw of a full-power look
+    6.5 MW in S, 10.6 MW in Ku; worst heat 2.9 MW per face loop, 0.53 MW per backend loop, 13.6 MW for the radar;
+  - cooling resized on that worst heat + 25 %: face loop 95 L/s (3.65 MW, 20 cm pipes), 1 250 L (buffer 25 MJ),
+    backend 17 L/s (0.65 MW), ship rejection 15 MW (to confirm with the ship's life support / engineering design);
+  - **the radar is limited by its modules** (peak power, sustainable duty), neither by the ship's power nor by its
+    cooling. First-order range factors (energy^(1/4)): an S look x 0.84, a Ku look x 0.90, the S search at full mean
+    power x 0.77; some volumes may become short: the frozen references, the cost table and the mission plans of KKV
+    test are to be computed again (N3).
+- **Heat followed in the play** (phase 2, validated values): `loop/schedule.FaceThermal`, on a fixed grid
+  `tool.loop.thermal_step_s` = 0.5 s [D] (the same for both engines whatever their scheduling rounds; the fast engine's
+  look-ahead snapshot carries it): heat of the transmissions started in the step + always-on - removal (the least of the
+  face's capacity and a quarter of the ship's rejection). Above `thermal.shed_p5_frac` 0.8 of the buffer a face sheds P5
+  (its search volumes' period x g, the margin reuse undone; `loop.plan.played` marks g), above `shed_p4_frac` 0.9 P4
+  too (its tier-4 search sources release nothing, then resume at the grid instant where they stopped, the scan where
+  it stopped), under `shed_resume_frac` 0.7 the shedding stops; P0-P3 never shed, an overheat alert above the buffer.
+  Player: a "heat buffer" line in the radar data box (per face %, "P5 shed" / "P4 shed", OVERHEAT). Test
+  `test_heat_sheds_search_then_resumes_identically` (both schedulers, other steps, snapshot).

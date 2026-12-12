@@ -202,6 +202,7 @@ def played(plan: dict) -> dict:
             continue
         r = dict(r)
         r["rr_target_s"] = float(r["rr_target_s"]) / k
+        r["_reuse_g"] = k                          # V6.56.1: a face shedding P5 plays the RR asked (period x g)
         r["faces"] = {f: dict(v, time_fraction=float(v.get("time_fraction", 0.0)) * k)
                       for f, v in (r.get("faces") or {}).items()}
         if r.get("_plan") is not None:
