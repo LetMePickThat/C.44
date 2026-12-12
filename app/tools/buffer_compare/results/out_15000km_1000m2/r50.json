@@ -1,0 +1,5677 @@
+{
+  "global": {
+    "eps_min_deg": -90,
+    "eps_max_deg": 90,
+    "face_elec_mw": 19.35,
+    "face_elec_cap_mw": null,
+    "face_elec_avail_kW": 18183.7075,
+    "objective": "max(energy,time)",
+    "bin_deg": 5,
+    "max_wf_per_sector": 4,
+    "sky_bodies": [],
+    "sky_galactic": "worst case (no galactic frame given)"
+  },
+  "cancelled": false,
+  "sectors": [
+    {
+      "id": "FAR_SHIP",
+      "status": "OK",
+      "wf": {
+        "name": "WF-FAR_SHIP-2",
+        "band": "S",
+        "freq_ghz": 2.845,
+        "integration": "COHERENT",
+        "tau_us": 1500.0,
+        "n_pulses": 1,
+        "pri_ms": 1.5,
+        "sig_bw_mhz": 100.0,
+        "tx_mode": "single",
+        "b_tx": 1,
+        "tx_cut": null,
+        "positions_per_dwell": 1.0,
+        "rx_beams_per_position": 9.022400446895512,
+        "dwell_ms": 1.5,
+        "duty_pct": 100.0,
+        "pae": 0.7998933475536596,
+        "rx_deaf_us": 1500.05,
+        "unamb_range_km": 225,
+        "doppler_max_kHz": 94.9,
+        "modulation": "nlfm",
+        "range_resolution_m": 1.7743151612725794,
+        "blind_range_km": 224.85183831145,
+        "staggered": false,
+        "agility_mhz": 0.0,
+        "frequency_draws": 1,
+        "doppler_window_db": null,
+        "junction_c": 82.83530018834824,
+        "cells_in_pulse": 5.00346142797228,
+        "velocity_hypotheses_1db": 2,
+        "coherent_blocks": 1,
+        "pulses_per_block": 1,
+        "block_ms": 1.5,
+        "velocity_hypotheses": 2,
+        "acceleration_hypotheses": 1,
+        "pfa": 1e-09
+      },
+      "wf_set": [
+        {
+          "name": "WF-FAR_SHIP-1",
+          "band": "S",
+          "freq_ghz": 2.845,
+          "integration": "COHERENT",
+          "tau_us": 1200.0,
+          "n_pulses": 1,
+          "pri_ms": 1.2,
+          "sig_bw_mhz": 100.0,
+          "tx_mode": "single",
+          "b_tx": 1,
+          "tx_cut": null,
+          "positions_per_dwell": 1.0,
+          "rx_beams_per_position": 9.022400446895512,
+          "dwell_ms": 1.2,
+          "duty_pct": 100.0,
+          "pae": 0.7998666888851859,
+          "rx_deaf_us": 1200.05,
+          "unamb_range_km": 180,
+          "doppler_max_kHz": 94.9,
+          "modulation": "nlfm",
+          "range_resolution_m": 1.7743151612725794,
+          "blind_range_km": 179.88296961145,
+          "staggered": false,
+          "agility_mhz": 0.0,
+          "frequency_draws": 1,
+          "doppler_window_db": null,
+          "junction_c": 81.66799973719205,
+          "cells_in_pulse": 4.002769142377824,
+          "velocity_hypotheses_1db": 2,
+          "coherent_blocks": 1,
+          "pulses_per_block": 1,
+          "block_ms": 1.2,
+          "velocity_hypotheses": 2,
+          "acceleration_hypotheses": 1,
+          "pfa": 1e-09,
+          "theta_lo_deg": 17.0,
+          "theta_hi_deg": 20.0,
+          "positions": 8.0
+        },
+        {
+          "name": "WF-FAR_SHIP-2",
+          "band": "S",
+          "freq_ghz": 2.845,
+          "integration": "COHERENT",
+          "tau_us": 1500.0,
+          "n_pulses": 1,
+          "pri_ms": 1.5,
+          "sig_bw_mhz": 100.0,
+          "tx_mode": "single",
+          "b_tx": 1,
+          "tx_cut": null,
+          "positions_per_dwell": 1.0,
+          "rx_beams_per_position": 9.022400446895512,
+          "dwell_ms": 1.5,
+          "duty_pct": 100.0,
+          "pae": 0.7998933475536596,
+          "rx_deaf_us": 1500.05,
+          "unamb_range_km": 225,
+          "doppler_max_kHz": 94.9,
+          "modulation": "nlfm",
+          "range_resolution_m": 1.7743151612725794,
+          "blind_range_km": 224.85183831145,
+          "staggered": false,
+          "agility_mhz": 0.0,
+          "frequency_draws": 1,
+          "doppler_window_db": null,
+          "junction_c": 82.83530018834824,
+          "cells_in_pulse": 5.00346142797228,
+          "velocity_hypotheses_1db": 2,
+          "coherent_blocks": 1,
+          "pulses_per_block": 1,
+          "block_ms": 1.5,
+          "velocity_hypotheses": 2,
+          "acceleration_hypotheses": 1,
+          "pfa": 1e-09,
+          "theta_lo_deg": 20.0,
+          "theta_hi_deg": 35.0,
+          "positions": 127.0
+        },
+        {
+          "name": "WF-FAR_SHIP-3",
+          "band": "S",
+          "freq_ghz": 2.845,
+          "integration": "COHERENT",
+          "tau_us": 3999.8,
+          "n_pulses": 1,
+          "pri_ms": 4.0,
+          "sig_bw_mhz": 100.0,
+          "tx_mode": "single",
+          "b_tx": 1,
+          "tx_cut": null,
+          "positions_per_dwell": 1.0,
+          "rx_beams_per_position": 9.022400446895512,
+          "dwell_ms": 4.0,
+          "duty_pct": 100.0,
+          "pae": 0.7999600000000001,
+          "rx_deaf_us": 3999.85,
+          "unamb_range_km": 600,
+          "doppler_max_kHz": 94.9,
+          "modulation": "nlfm",
+          "range_resolution_m": 1.7743151612725794,
+          "blind_range_km": 599.5624315656501,
+          "staggered": false,
+          "agility_mhz": 0.0,
+          "frequency_draws": 1,
+          "doppler_window_db": null,
+          "junction_c": 85.89664116681078,
+          "cells_in_pulse": 13.341896679735687,
+          "velocity_hypotheses_1db": 6,
+          "coherent_blocks": 1,
+          "pulses_per_block": 1,
+          "block_ms": 4.0,
+          "velocity_hypotheses": 6,
+          "acceleration_hypotheses": 1,
+          "pfa": 3.54813e-10,
+          "theta_lo_deg": 35.0,
+          "theta_hi_deg": 51.0,
+          "positions": 86.0
+        }
+      ],
+      "wf_by_bin": [
+        {
+          "theta_lo_deg": 15.0,
+          "theta_hi_deg": 20.0,
+          "positions": 8.0,
+          "wf": {
+            "name": "WF-FAR_SHIP-1",
+            "band": "S",
+            "freq_ghz": 2.845,
+            "integration": "COHERENT",
+            "tau_us": 1200.0,
+            "n_pulses": 1,
+            "pri_ms": 1.2,
+            "sig_bw_mhz": 100.0,
+            "tx_mode": "single",
+            "b_tx": 1,
+            "tx_cut": null,
+            "positions_per_dwell": 1.0,
+            "rx_beams_per_position": 9.022400446895512,
+            "dwell_ms": 1.2,
+            "duty_pct": 100.0,
+            "pae": 0.7998666888851859,
+            "rx_deaf_us": 1200.05,
+            "unamb_range_km": 180,
+            "doppler_max_kHz": 94.9,
+            "modulation": "nlfm",
+            "range_resolution_m": 1.7743151612725794,
+            "blind_range_km": 179.88296961145,
+            "staggered": false,
+            "agility_mhz": 0.0,
+            "frequency_draws": 1,
+            "doppler_window_db": null,
+            "junction_c": 81.66799973719205,
+            "cells_in_pulse": 4.002769142377824,
+            "velocity_hypotheses_1db": 2,
+            "coherent_blocks": 1,
+            "pulses_per_block": 1,
+            "block_ms": 1.2,
+            "velocity_hypotheses": 2,
+            "acceleration_hypotheses": 1,
+            "pfa": 1e-09
+          },
+          "range_km_at_bin_max": 15167,
+          "pulse_scale": 0.9565907973103495,
+          "elec_J_per_position": 14064.334720462135,
+          "pae_at_scale": 0.7998606404043309
+        },
+        {
+          "theta_lo_deg": 20.0,
+          "theta_hi_deg": 25.0,
+          "positions": 29.0,
+          "wf": {
+            "name": "WF-FAR_SHIP-2",
+            "band": "S",
+            "freq_ghz": 2.845,
+            "integration": "COHERENT",
+            "tau_us": 1500.0,
+            "n_pulses": 1,
+            "pri_ms": 1.5,
+            "sig_bw_mhz": 100.0,
+            "tx_mode": "single",
+            "b_tx": 1,
+            "tx_cut": null,
+            "positions_per_dwell": 1.0,
+            "rx_beams_per_position": 9.022400446895512,
+            "dwell_ms": 1.5,
+            "duty_pct": 100.0,
+            "pae": 0.7998933475536596,
+            "rx_deaf_us": 1500.05,
+            "unamb_range_km": 225,
+            "doppler_max_kHz": 94.9,
+            "modulation": "nlfm",
+            "range_resolution_m": 1.7743151612725794,
+            "blind_range_km": 224.85183831145,
+            "staggered": false,
+            "agility_mhz": 0.0,
+            "frequency_draws": 1,
+            "doppler_window_db": null,
+            "junction_c": 82.83530018834824,
+            "cells_in_pulse": 5.00346142797228,
+            "velocity_hypotheses_1db": 2,
+            "coherent_blocks": 1,
+            "pulses_per_block": 1,
+            "block_ms": 1.5,
+            "velocity_hypotheses": 2,
+            "acceleration_hypotheses": 1,
+            "pfa": 1e-09
+          },
+          "range_km_at_bin_max": 15764,
+          "pulse_scale": 0.8198308003059265,
+          "elec_J_per_position": 15066.840955621397,
+          "pae_at_scale": 0.7998699130092518
+        },
+        {
+          "theta_lo_deg": 25.0,
+          "theta_hi_deg": 30.0,
+          "positions": 45.7,
+          "wf": {
+            "name": "WF-FAR_SHIP-2",
+            "band": "S",
+            "freq_ghz": 2.845,
+            "integration": "COHERENT",
+            "tau_us": 1500.0,
+            "n_pulses": 1,
+            "pri_ms": 1.5,
+            "sig_bw_mhz": 100.0,
+            "tx_mode": "single",
+            "b_tx": 1,
+            "tx_cut": null,
+            "positions_per_dwell": 1.0,
+            "rx_beams_per_position": 9.022400446895512,
+            "dwell_ms": 1.5,
+            "duty_pct": 100.0,
+            "pae": 0.7998933475536596,
+            "rx_deaf_us": 1500.05,
+            "unamb_range_km": 225,
+            "doppler_max_kHz": 94.9,
+            "modulation": "nlfm",
+            "range_resolution_m": 1.7743151612725794,
+            "blind_range_km": 224.85183831145,
+            "staggered": false,
+            "agility_mhz": 0.0,
+            "frequency_draws": 1,
+            "doppler_window_db": null,
+            "junction_c": 82.83530018834824,
+            "cells_in_pulse": 5.00346142797228,
+            "velocity_hypotheses_1db": 2,
+            "coherent_blocks": 1,
+            "pulses_per_block": 1,
+            "block_ms": 1.5,
+            "velocity_hypotheses": 2,
+            "acceleration_hypotheses": 1,
+            "pfa": 1e-09
+          },
+          "range_km_at_bin_max": 15456,
+          "pulse_scale": 0.8870574006448737,
+          "elec_J_per_position": 16302.129736849554,
+          "pae_at_scale": 0.7998797703102822
+        },
+        {
+          "theta_lo_deg": 30.0,
+          "theta_hi_deg": 35.0,
+          "positions": 52.3,
+          "wf": {
+            "name": "WF-FAR_SHIP-2",
+            "band": "S",
+            "freq_ghz": 2.845,
+            "integration": "COHERENT",
+            "tau_us": 1500.0,
+            "n_pulses": 1,
+            "pri_ms": 1.5,
+            "sig_bw_mhz": 100.0,
+            "tx_mode": "single",
+            "b_tx": 1,
+            "tx_cut": null,
+            "positions_per_dwell": 1.0,
+            "rx_beams_per_position": 9.022400446895512,
+            "dwell_ms": 1.5,
+            "duty_pct": 100.0,
+            "pae": 0.7998933475536596,
+            "rx_deaf_us": 1500.05,
+            "unamb_range_km": 225,
+            "doppler_max_kHz": 94.9,
+            "modulation": "nlfm",
+            "range_resolution_m": 1.7743151612725794,
+            "blind_range_km": 224.85183831145,
+            "staggered": false,
+            "agility_mhz": 0.0,
+            "frequency_draws": 1,
+            "doppler_window_db": null,
+            "junction_c": 82.83530018834824,
+            "cells_in_pulse": 5.00346142797228,
+            "velocity_hypotheses_1db": 2,
+            "coherent_blocks": 1,
+            "pulses_per_block": 1,
+            "block_ms": 1.5,
+            "velocity_hypotheses": 2,
+            "acceleration_hypotheses": 1,
+            "pfa": 1e-09
+          },
+          "range_km_at_bin_max": 15077,
+          "pulse_scale": 0.9796995363828371,
+          "elec_J_per_position": 18004.42898103463,
+          "pae_at_scale": 0.7998911378971217
+        },
+        {
+          "theta_lo_deg": 35.0,
+          "theta_hi_deg": 40.0,
+          "positions": 48.3,
+          "wf": {
+            "name": "WF-FAR_SHIP-3",
+            "band": "S",
+            "freq_ghz": 2.845,
+            "integration": "COHERENT",
+            "tau_us": 3999.8,
+            "n_pulses": 1,
+            "pri_ms": 4.0,
+            "sig_bw_mhz": 100.0,
+            "tx_mode": "single",
+            "b_tx": 1,
+            "tx_cut": null,
+            "positions_per_dwell": 1.0,
+            "rx_beams_per_position": 9.022400446895512,
+            "dwell_ms": 4.0,
+            "duty_pct": 100.0,
+            "pae": 0.7999600000000001,
+            "rx_deaf_us": 3999.85,
+            "unamb_range_km": 600,
+            "doppler_max_kHz": 94.9,
+            "modulation": "nlfm",
+            "range_resolution_m": 1.7743151612725794,
+            "blind_range_km": 599.5624315656501,
+            "staggered": false,
+            "agility_mhz": 0.0,
+            "frequency_draws": 1,
+            "doppler_window_db": null,
+            "junction_c": 85.89664116681078,
+            "cells_in_pulse": 13.341896679735687,
+            "velocity_hypotheses_1db": 6,
+            "coherent_blocks": 1,
+            "pulses_per_block": 1,
+            "block_ms": 4.0,
+            "velocity_hypotheses": 6,
+            "acceleration_hypotheses": 1,
+            "pfa": 3.54813e-10
+          },
+          "range_km_at_bin_max": 18134,
+          "pulse_scale": 0.4681697224456235,
+          "elec_J_per_position": 22941.61938401556,
+          "pae_at_scale": 0.799914565751999
+        },
+        {
+          "theta_lo_deg": 40.0,
+          "theta_hi_deg": 45.0,
+          "positions": 29.0,
+          "wf": {
+            "name": "WF-FAR_SHIP-3",
+            "band": "S",
+            "freq_ghz": 2.845,
+            "integration": "COHERENT",
+            "tau_us": 3999.8,
+            "n_pulses": 1,
+            "pri_ms": 4.0,
+            "sig_bw_mhz": 100.0,
+            "tx_mode": "single",
+            "b_tx": 1,
+            "tx_cut": null,
+            "positions_per_dwell": 1.0,
+            "rx_beams_per_position": 9.022400446895512,
+            "dwell_ms": 4.0,
+            "duty_pct": 100.0,
+            "pae": 0.7999600000000001,
+            "rx_deaf_us": 3999.85,
+            "unamb_range_km": 600,
+            "doppler_max_kHz": 94.9,
+            "modulation": "nlfm",
+            "range_resolution_m": 1.7743151612725794,
+            "blind_range_km": 599.5624315656501,
+            "staggered": false,
+            "agility_mhz": 0.0,
+            "frequency_draws": 1,
+            "doppler_window_db": null,
+            "junction_c": 85.89664116681078,
+            "cells_in_pulse": 13.341896679735687,
+            "velocity_hypotheses_1db": 6,
+            "coherent_blocks": 1,
+            "pulses_per_block": 1,
+            "block_ms": 4.0,
+            "velocity_hypotheses": 6,
+            "acceleration_hypotheses": 1,
+            "pfa": 3.54813e-10
+          },
+          "range_km_at_bin_max": 17451,
+          "pulse_scale": 0.5458741611466391,
+          "elec_J_per_position": 26748.94650449051,
+          "pae_at_scale": 0.7999267260862154
+        },
+        {
+          "theta_lo_deg": 45.0,
+          "theta_hi_deg": 50.0,
+          "positions": 8.3,
+          "wf": {
+            "name": "WF-FAR_SHIP-3",
+            "band": "S",
+            "freq_ghz": 2.845,
+            "integration": "COHERENT",
+            "tau_us": 3999.8,
+            "n_pulses": 1,
+            "pri_ms": 4.0,
+            "sig_bw_mhz": 100.0,
+            "tx_mode": "single",
+            "b_tx": 1,
+            "tx_cut": null,
+            "positions_per_dwell": 1.0,
+            "rx_beams_per_position": 9.022400446895512,
+            "dwell_ms": 4.0,
+            "duty_pct": 100.0,
+            "pae": 0.7999600000000001,
+            "rx_deaf_us": 3999.85,
+            "unamb_range_km": 600,
+            "doppler_max_kHz": 94.9,
+            "modulation": "nlfm",
+            "range_resolution_m": 1.7743151612725794,
+            "blind_range_km": 599.5624315656501,
+            "staggered": false,
+            "agility_mhz": 0.0,
+            "frequency_draws": 1,
+            "doppler_window_db": null,
+            "junction_c": 85.89664116681078,
+            "cells_in_pulse": 13.341896679735687,
+            "velocity_hypotheses_1db": 6,
+            "coherent_blocks": 1,
+            "pulses_per_block": 1,
+            "block_ms": 4.0,
+            "velocity_hypotheses": 6,
+            "acceleration_hypotheses": 1,
+            "pfa": 3.54813e-10
+          },
+          "range_km_at_bin_max": 16637,
+          "pulse_scale": 0.6607575748677,
+          "elec_J_per_position": 32377.952312458874,
+          "pae_at_scale": 0.7999394649797157
+        },
+        {
+          "theta_lo_deg": 50.0,
+          "theta_hi_deg": 55.0,
+          "positions": 0.3,
+          "wf": {
+            "name": "WF-FAR_SHIP-3",
+            "band": "S",
+            "freq_ghz": 2.845,
+            "integration": "COHERENT",
+            "tau_us": 3999.8,
+            "n_pulses": 1,
+            "pri_ms": 4.0,
+            "sig_bw_mhz": 100.0,
+            "tx_mode": "single",
+            "b_tx": 1,
+            "tx_cut": null,
+            "positions_per_dwell": 1.0,
+            "rx_beams_per_position": 9.022400446895512,
+            "dwell_ms": 4.0,
+            "duty_pct": 100.0,
+            "pae": 0.7999600000000001,
+            "rx_deaf_us": 3999.85,
+            "unamb_range_km": 600,
+            "doppler_max_kHz": 94.9,
+            "modulation": "nlfm",
+            "range_resolution_m": 1.7743151612725794,
+            "blind_range_km": 599.5624315656501,
+            "staggered": false,
+            "agility_mhz": 0.0,
+            "frequency_draws": 1,
+            "doppler_window_db": null,
+            "junction_c": 85.89664116681078,
+            "cells_in_pulse": 13.341896679735687,
+            "velocity_hypotheses_1db": 6,
+            "coherent_blocks": 1,
+            "pulses_per_block": 1,
+            "block_ms": 4.0,
+            "velocity_hypotheses": 6,
+            "acceleration_hypotheses": 1,
+            "pfa": 3.54813e-10
+          },
+          "range_km_at_bin_max": 16457,
+          "pulse_scale": 0.6901947327176886,
+          "elec_J_per_position": 33820.30092607159,
+          "pae_at_scale": 0.7999420466422139
+        }
+      ],
+      "frequency": {
+        "freq_ghz": 2.845,
+        "occupied_ghz": [
+          2.795,
+          2.895
+        ],
+        "centres_evaluated": 3,
+        "centres_valid": 47,
+        "centres_excluded": 0
+      },
+      "range_km": {
+        "requested": 15000,
+        "at_best_scan": 15243,
+        "at_worst_scan": 16457,
+        "positions_short_of_range_pct": 0.0
+      },
+      "unscanned_pct": 0.0,
+      "positions_total": 221.0,
+      "rx_sll_db": -25.0,
+      "range_min_km": 1500.0,
+      "range_resolution_m": {
+        "requested": 2.0,
+        "achieved": 1.7743151612725794
+      },
+      "beam_spacing_hpbw": 1.7,
+      "rx_beams_per_position": 9.022400446895512,
+      "rx_sll_held_up_to_deg": 51.0,
+      "mismatch_db_per_pass_max": 0.09682588846872849,
+      "sky": {
+        "band": "S",
+        "t_sys_cold_k": 145.8152124700921,
+        "galactic": "worst case (no galactic frame given)",
+        "blind_rise_db": 10.0,
+        "t_sys_budget_k": 153.10567138345652,
+        "rise_db": 0.21188443249779831,
+        "blinded_pct": 0.0,
+        "blinded_by": [],
+        "above_budget_pct": 0.7956750360520567,
+        "worst_rise_db": 0.21188466077085522,
+        "masked_by_structure_pct": 0.0,
+        "structure_rise_k_max": 7.768358278641614e-05,
+        "clutter_limited_pct": 0.0,
+        "main_lobe_surface": false,
+        "limbs": [],
+        "adc_margin_db_min": null,
+        "surfaces": {}
+      },
+      "s_min_unsaturated_range_km": 12.343468141333839,
+      "target": {
+        "type": "GENERIC",
+        "rcs_m2": 1000.0,
+        "optics_rcs_m2": 0.0,
+        "rcs_mean_m2": 1000.0,
+        "rcs_sizing_sigmas": 0.0,
+        "swerling": 1,
+        "fluctuation": "SW1",
+        "t0_s": 1.0062590845490915,
+        "depol_db": -10.0,
+        "accel_max_mps2": 9.80665
+      },
+      "environment": {
+        "jammer_type": null,
+        "burn_through_km": null,
+        "burn_through_best_km": null,
+        "faraday_deg": null,
+        "objects_per_rr": 0.0
+      },
+      "faces": {
+        "0": {
+          "positions": 111.7,
+          "energy_J_per_refresh": 2095061.9808561748,
+          "dissipation_kW": 3.4935938569825113,
+          "dissipation_kW_m2": 0.26274734943161393,
+          "energy_fraction": 0.0009601369709927484,
+          "time_fraction": 0.001425026120763838,
+          "avg_power_kW": 17.458849840468122,
+          "theta_max_deg": 49.0
+        },
+        "1": {
+          "positions": 109.3,
+          "energy_J_per_refresh": 2089906.617854001,
+          "dissipation_kW": 3.4849634742011113,
+          "dissipation_kW_m2": 0.26209827278068587,
+          "energy_fraction": 0.0009577743417901258,
+          "time_fraction": 0.001421522959991384,
+          "avg_power_kW": 17.415888482116674,
+          "theta_max_deg": 51.0
+        }
+      },
+      "rr_target_s": 120,
+      "pd_cumulative": 0.9,
+      "fa_per_rr": 10.0,
+      "rr_alone_s": 0.17100313449166055,
+      "time_to_impact_at_detection_s": 2880.0,
+      "flight_table": {
+        "entries": [
+          {
+            "freq_ghz": 2.695,
+            "spacing": 1.4,
+            "chosen": false,
+            "occupied_ghz": [
+              2.645,
+              2.745
+            ],
+            "degraded": false,
+            "unscanned_pct": 0.0,
+            "short_pct": 0.0,
+            "range_worst_km": 15138,
+            "energy_max": 0.0010299716395559717,
+            "time_max": 0.0015286331609327074,
+            "groups": 7
+          },
+          {
+            "freq_ghz": 2.77,
+            "spacing": 1.4,
+            "chosen": false,
+            "occupied_ghz": [
+              2.72,
+              2.82
+            ],
+            "degraded": false,
+            "unscanned_pct": 0.0,
+            "short_pct": 0.0,
+            "range_worst_km": 15131,
+            "energy_max": 0.0010202426769490085,
+            "time_max": 0.0015141794195004071,
+            "groups": 7
+          },
+          {
+            "freq_ghz": 2.845,
+            "spacing": 1.7,
+            "chosen": true,
+            "occupied_ghz": [
+              2.795,
+              2.895
+            ],
+            "degraded": false,
+            "unscanned_pct": 0.0,
+            "short_pct": 0.0,
+            "range_worst_km": 15077,
+            "energy_max": 0.0009601369709927484,
+            "time_max": 0.001425026120763838,
+            "groups": 8
+          }
+        ],
+        "entry_groups": 22,
+        "bytes": 1408.0,
+        "degraded": 0,
+        "centres_evaluated": 3,
+        "worst_fallback_short_pct": 0.0,
+        "worst_fallback_unscanned_pct": 0.0
+      },
+      "scan_tx_by_bin": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        [
+          0.0011252242517200634,
+          1.0
+        ],
+        [
+          0.0011361621838913729,
+          1.0
+        ],
+        [
+          0.0011479089567724193,
+          1.0
+        ],
+        [
+          0.0011695454746845197,
+          1.0
+        ],
+        [
+          0.00118313252456865,
+          1.0
+        ],
+        [
+          0.0011976607554656836,
+          1.0
+        ],
+        [
+          0.0012131803445682044,
+          1.0
+        ],
+        [
+          0.0012297462004588898,
+          1.0
+        ],
+        [
+          0.0012474184264028025,
+          1.0
+        ],
+        [
+          0.001266262842403195,
+          1.0
+        ],
+        [
+          0.0012863515743002539,
+          1.0
+        ],
+        [
+          0.001307763719554349,
+          1.0
+        ],
+        [
+          0.0013305861009673106,
+          1.0
+        ],
+        [
+          0.0013549141215086675,
+          1.0
+        ],
+        [
+          0.001380852735691514,
+          1.0
+        ],
+        [
+          0.001408517555662865,
+          1.0
+        ],
+        [
+          0.0014380361134317182,
+          1.0
+        ],
+        [
+          0.0014695493045742557,
+          1.0
+        ],
+        [
+          0.0016925257430940909,
+          1.0
+        ],
+        [
+          0.0017330450370032474,
+          1.0
+        ],
+        [
+          0.0017763964419436834,
+          1.0
+        ],
+        [
+          0.0018228204555559985,
+          1.0
+        ],
+        [
+          0.001872585255838005,
+          1.0
+        ],
+        [
+          0.001925990544487622,
+          1.0
+        ],
+        [
+          0.0019833720284953378,
+          1.0
+        ],
+        [
+          0.0020451066630877094,
+          1.0
+        ],
+        [
+          0.002111618806335184,
+          1.0
+        ],
+        [
+          0.002183387469754327,
+          1.0
+        ],
+        [
+          0.0022609548919650625,
+          1.0
+        ],
+        [
+          0.002344936716410172,
+          1.0
+        ],
+        [
+          0.002436034122610874,
+          1.0
+        ],
+        [
+          0.002535048347804913,
+          1.0
+        ],
+        [
+          0.0026428981479558267,
+          1.0
+        ],
+        [
+          0.002760640891924211,
+          1.0
+        ],
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "face_overlap": {
+        "0>1": {
+          "sr": 0.21816626726135,
+          "sr_reach": 0.13771193659678455,
+          "fe_own": 0.0009142990183582989,
+          "ft_own": 0.0013569950865111207,
+          "fe_own_reach": 0.0006044646898786257,
+          "ft_own_reach": 0.0008971503589587395,
+          "fe_other": 0.000808814325987861,
+          "ft_other": 0.0012005068074646952
+        },
+        "1>0": {
+          "sr": 0.21816626726135,
+          "sr_reach": 0.13771193659678457,
+          "fe_own": 0.0009142990183582989,
+          "ft_own": 0.0013569950865111207,
+          "fe_own_reach": 0.0006044646898786257,
+          "ft_own_reach": 0.0008971503589587395,
+          "fe_other": 0.0008088143259878608,
+          "ft_other": 0.0012005068074646952
+        }
+      },
+      "flags": [],
+      "rr_est_mission_s": 120.0
+    }
+  ],
+  "faces_total": {
+    "0": {
+      "energy_fraction": 0.001,
+      "time_fraction": 0.0014,
+      "avg_power_kW": 17.4588,
+      "positions": 111.7,
+      "dissipation_kW": 3.4936,
+      "power_margin": 0.999,
+      "p_available_kW": 18166.2487,
+      "ku_duty_pct": 128.5231,
+      "time_margin_s": 0.9986
+    },
+    "1": {
+      "energy_fraction": 0.001,
+      "time_fraction": 0.0014,
+      "avg_power_kW": 17.4159,
+      "positions": 109.3,
+      "dissipation_kW": 3.485,
+      "power_margin": 0.999,
+      "p_available_kW": 18166.2916,
+      "ku_duty_pct": 128.5234,
+      "time_margin_s": 0.9986
+    },
+    "2": {
+      "energy_fraction": 0.0,
+      "time_fraction": 0.0,
+      "avg_power_kW": 0.0,
+      "positions": 0.0,
+      "dissipation_kW": 0.0,
+      "power_margin": 1.0,
+      "p_available_kW": 18183.7075,
+      "ku_duty_pct": 128.6466,
+      "time_margin_s": 1.0
+    },
+    "3": {
+      "energy_fraction": 0.0,
+      "time_fraction": 0.0,
+      "avg_power_kW": 0.0,
+      "positions": 0.0,
+      "dissipation_kW": 0.0,
+      "power_margin": 1.0,
+      "p_available_kW": 18183.7075,
+      "ku_duty_pct": 128.6466,
+      "time_margin_s": 1.0
+    }
+  },
+  "warnings": [
+    "at the real revisits: S: common transmit slots take 17.1 % of the time: echoes eclipsed, 0.81 dB (step 4.3; not in the plan yet, step 5.2)",
+    "at the real revisits: sector FAR_SHIP: S waveform WF-FAR_SHIP-1: its harmonics (13.975-14.475 GHz) cover 100 % of the Ku channel 14 GHz / 25 MHz on the same face",
+    "at the real revisits: sector FAR_SHIP: S waveform WF-FAR_SHIP-2: its harmonics (13.975-14.475 GHz) cover 100 % of the Ku channel 14 GHz / 25 MHz on the same face",
+    "at the real revisits: sector FAR_SHIP: S waveform WF-FAR_SHIP-3: its harmonics (13.975-14.475 GHz) cover 100 % of the Ku channel 14 GHz / 25 MHz on the same face",
+    "at the real revisits: sector FAR_SHIP: no admissible confirmation mode at any Ku frequency (confirmation probability < 0.9995 even with 15 dB margin; confirmation probability < 0.9995 even with 15 dB margin; confirmation probability < 0.9995 even with 15 dB margin)"
+  ],
+  "tracking": {
+    "pfa": 1e-08,
+    "confirm_p_min": 0.9995,
+    "targets_view": "nominal",
+    "sectors": [
+      {
+        "id": "FAR_SHIP",
+        "ku_freq_ghz": 13.8,
+        "ku_freq_candidates": 3,
+        "confirm_mode": "KU1+7",
+        "reason": "lowest mission face load (binding resource: S time on air)",
+        "forced": false,
+        "false_alarms_per_rr": 9.2,
+        "confirmation": {
+          "margin_db": 4.629,
+          "success": 0.999503074817445,
+          "ku_looks_true": 17.628497966994995,
+          "ku_looks_fa": 76.0,
+          "cluster_tx": "sequential x37",
+          "attempts": 2,
+          "success_first_attempt": 0.9906691957844633,
+          "round_trips": 2,
+          "admissible": true,
+          "why_not": "",
+          "faces": {
+            "0": {
+              "energy_fraction": 0.00013145995039765598,
+              "s_time_fraction": 0.0,
+              "ku_time_fraction": 0.00016676440034679165
+            },
+            "1": {
+              "energy_fraction": 0.00013100733334986707,
+              "s_time_fraction": 0.0,
+              "ku_time_fraction": 0.00016622750313676946
+            }
+          },
+          "targets_view": "nominal",
+          "faces_peak": {
+            "0": {
+              "energy_fraction": 0.00014782489427387466,
+              "s_time_fraction": 0.0,
+              "ku_time_fraction": 0.00018769813622444286
+            },
+            "1": {
+              "energy_fraction": 0.0001472883783277059,
+              "s_time_fraction": 0.0,
+              "ku_time_fraction": 0.0001870555246211663
+            }
+          }
+        },
+        "alternatives": {
+          "KU1+7": {
+            "admissible": true,
+            "why_not": "",
+            "mission_max_load": 0.0014,
+            "faces": {
+              "0": {
+                "energy_fraction": 0.00013145995039765598,
+                "s_time_fraction": 0.0,
+                "ku_time_fraction": 0.00016676440034679165
+              },
+              "1": {
+                "energy_fraction": 0.00013100733334986707,
+                "s_time_fraction": 0.0,
+                "ku_time_fraction": 0.00016622750313676946
+              }
+            }
+          },
+          "KU7": {
+            "admissible": true,
+            "why_not": "",
+            "mission_max_load": 0.0014,
+            "faces": {
+              "0": {
+                "energy_fraction": 0.0001501825303288194,
+                "s_time_fraction": 0.0,
+                "ku_time_fraction": 0.0001909123280529656
+              },
+              "1": {
+                "energy_fraction": 0.0001496704092418982,
+                "s_time_fraction": 0.0,
+                "ku_time_fraction": 0.0001902976867021897
+              }
+            }
+          },
+          "S2": {
+            "admissible": false,
+            "why_not": "confirmation probability < 0.9995 even with 15 dB margin"
+          }
+        },
+        "at": [],
+        "ku_sky": {
+          "band": "Ku",
+          "t_sys_cold_k": 232.9601633741464,
+          "galactic": "worst case (no galactic frame given)",
+          "blind_rise_db": 10.0,
+          "t_sys_budget_k": 233.10087179101123,
+          "rise_db": 0.0026223557108464813,
+          "blinded_pct": 0.0,
+          "blinded_by": [],
+          "above_budget_pct": 0.966391576411036,
+          "worst_rise_db": 0.0026224385727612086,
+          "masked_by_structure_pct": 0.0,
+          "structure_rise_k_max": 2.407697857931559e-05,
+          "clutter_limited_pct": 0.0,
+          "main_lobe_surface": false,
+          "limbs": [],
+          "adc_margin_db_min": null,
+          "surfaces": {}
+        },
+        "ku_min_unsaturated_range_km": 10.152977534654156,
+        "ku_burn_through": null,
+        "scheduler_rules": [],
+        "discrimination": null,
+        "false_tracks_per_s": 7.670120324862723e-08,
+        "ku_min_unsaturated_range_attenuated_km": 1.8054830900463228,
+        "false_alarms_per_rr_face": [
+          4.646854502882245,
+          4.557289886953022,
+          0.0,
+          0.0
+        ],
+        "p_share": [
+          0.5052790346907994,
+          0.49472096530920057,
+          0.0,
+          0.0
+        ],
+        "ku_confirm_wf": {
+          "n_pulses": 8,
+          "pri_ms": 5.0,
+          "tau_us": 20.0,
+          "sig_bw_mhz": 25.0,
+          "coherent_blocks": 8,
+          "pulses_per_block": 1,
+          "block_ms": 0.02,
+          "velocity_hypotheses": 13,
+          "acceleration_hypotheses": 1
+        },
+        "confirm_p_min": 0.9995,
+        "flags": []
+      }
+    ],
+    "faces": {
+      "0": {
+        "search_energy": 0.001,
+        "confirm_energy": 0.00013145995039765598,
+        "at_energy": 0.0,
+        "total_energy": 0.004744851768388668,
+        "search_s_time": 0.0014,
+        "confirm_s_time": 0.0,
+        "total_s_time": 0.0014333333333333333,
+        "confirm_ku_time": 0.00016676440034679165,
+        "at_ku_time": 0.0,
+        "total_ku_time": 0.00033343106701345834,
+        "burn_through_energy": 0.0,
+        "burn_through_ku_time": 0.0,
+        "calibration_s_time": 3.3333333333333335e-05,
+        "calibration_ku_time": 0.0001666666666666667,
+        "track_file_energy": 0.0,
+        "track_file_ku_time": 0.0,
+        "load": 0.04789098006507637,
+        "binding": "heat",
+        "status": "OK",
+        "p_left_kW": 19255.29427139486,
+        "bus_draw_MW": 0.13488247088026825,
+        "cap_MW": 19.34709336154457,
+        "non_tx_kW": 106.88,
+        "pumps_kW": 0.043518813578093375,
+        "max_contiguous_tx_s": Infinity,
+        "store_obs_deficit_MJ": 0.0,
+        "store_burst_deficit_MJ": 0.0,
+        "store_usable_MJ": 4.0,
+        "store_obs_ok": true,
+        "store_burst_ok": true,
+        "peak_MW": {
+          "S": 12.25,
+          "Ku": 14.134615384615383
+        },
+        "peak_ok": true,
+        "transient_MW_per_us": {
+          "S": 61.25000000000001,
+          "Ku": 141.34615384615387
+        },
+        "face_heat_kW": 59.27540017138743,
+        "cooling_capacity_kW": 8000.0,
+        "heat_load": 0.04789098006507637,
+        "face_loop_heat_load": 0.007409425021423429,
+        "cooling_limit": "flow",
+        "backend_heat_kW": 59.384815280694696,
+        "backend_capacity_kW": 1240.0,
+        "backend_heat_load": 0.04789098006507637,
+        "heat_flux_W_cm2": 0.4473750163883244,
+        "coolant_flow_L_s": 1.4818850042846856,
+        "heat_burst_deficit_MJ": 0.0,
+        "heat_burst_ok": true,
+        "max_contiguous_tx_thermal_s": Infinity,
+        "dissipation_kW": 4.3518813578093365,
+        "dissipation_kW_m2": 0.32729771651043416,
+        "alloc_MW": 0.09179908996610724
+      },
+      "1": {
+        "search_energy": 0.001,
+        "confirm_energy": 0.00013100733334986707,
+        "at_energy": 0.0,
+        "total_energy": 0.00474204572997346,
+        "search_s_time": 0.0014,
+        "confirm_s_time": 0.0,
+        "total_s_time": 0.0014333333333333333,
+        "confirm_ku_time": 0.00016622750313676946,
+        "at_ku_time": 0.0,
+        "total_ku_time": 0.00033289416980343615,
+        "burn_through_energy": 0.0,
+        "burn_through_ku_time": 0.0,
+        "calibration_s_time": 3.3333333333333335e-05,
+        "calibration_ku_time": 0.0001666666666666667,
+        "track_file_energy": 0.0,
+        "track_file_ku_time": 0.0,
+        "load": 0.047890590067205294,
+        "binding": "heat",
+        "status": "OK",
+        "p_left_kW": 19255.34856008206,
+        "bus_draw_MW": 0.13487363805177274,
+        "cap_MW": 19.34709336154457,
+        "non_tx_kW": 106.88,
+        "pumps_kW": 0.04339983844919909,
+        "max_contiguous_tx_s": Infinity,
+        "store_obs_deficit_MJ": 0.0,
+        "store_burst_deficit_MJ": 0.0,
+        "store_usable_MJ": 4.0,
+        "store_obs_ok": true,
+        "store_burst_ok": true,
+        "peak_MW": {
+          "S": 12.25,
+          "Ku": 14.134615384615383
+        },
+        "peak_ok": true,
+        "transient_MW_per_us": {
+          "S": 61.25000000000001,
+          "Ku": 141.34615384615387
+        },
+        "face_heat_kW": 59.263383683369106,
+        "cooling_capacity_kW": 8000.0,
+        "heat_load": 0.047890590067205294,
+        "face_loop_heat_load": 0.007407922960421138,
+        "cooling_limit": "flow",
+        "backend_heat_kW": 59.384331683334565,
+        "backend_capacity_kW": 1240.0,
+        "backend_heat_load": 0.047890590067205294,
+        "heat_flux_W_cm2": 0.4472843231748061,
+        "coolant_flow_L_s": 1.4815845920842277,
+        "heat_burst_deficit_MJ": 0.0,
+        "heat_burst_ok": true,
+        "max_contiguous_tx_thermal_s": Infinity,
+        "dissipation_kW": 4.339983844919908,
+        "dissipation_kW_m2": 0.3264029244697744,
+        "alloc_MW": 0.09174480127902067
+      },
+      "2": {
+        "search_energy": 0.0,
+        "confirm_energy": 0.0,
+        "at_energy": 0.0,
+        "total_energy": 0.003657074865046938,
+        "search_s_time": 0.0,
+        "confirm_s_time": 0.0,
+        "total_s_time": 3.3333333333333335e-05,
+        "confirm_ku_time": 0.0,
+        "at_ku_time": 0.0,
+        "total_ku_time": 0.0001666666666666667,
+        "burn_through_energy": 0.0,
+        "burn_through_ku_time": 0.0,
+        "calibration_s_time": 3.3333333333333335e-05,
+        "calibration_ku_time": 0.0001666666666666667,
+        "track_file_energy": 0.0,
+        "track_file_ku_time": 0.0,
+        "load": 0.04692791632184693,
+        "binding": "heat",
+        "status": "OK",
+        "p_left_kW": 19276.339592700348,
+        "bus_draw_MW": 0.1130706162390902,
+        "cap_MW": 19.34709336154457,
+        "non_tx_kW": 106.88,
+        "pumps_kW": 0.0,
+        "max_contiguous_tx_s": Infinity,
+        "store_obs_deficit_MJ": 0.0,
+        "store_burst_deficit_MJ": 0.0,
+        "store_usable_MJ": 4.0,
+        "store_obs_ok": true,
+        "store_burst_ok": true,
+        "peak_MW": {
+          "S": 12.25,
+          "Ku": 14.134615384615383
+        },
+        "peak_ok": true,
+        "transient_MW_per_us": {
+          "S": 61.25000000000001,
+          "Ku": 141.34615384615387
+        },
+        "face_heat_kW": 54.88,
+        "cooling_capacity_kW": 8000.0,
+        "heat_load": 0.04692791632184693,
+        "face_loop_heat_load": 0.00686,
+        "cooling_limit": "flow",
+        "backend_heat_kW": 58.1906162390902,
+        "backend_capacity_kW": 1240.0,
+        "backend_heat_load": 0.04692791632184693,
+        "heat_flux_W_cm2": 0.4142011834319526,
+        "coolant_flow_L_s": 1.3719999999999999,
+        "heat_burst_deficit_MJ": 0.0,
+        "heat_burst_ok": true,
+        "max_contiguous_tx_thermal_s": Infinity,
+        "dissipation_kW": 0.0,
+        "dissipation_kW_m2": 0.0,
+        "alloc_MW": 0.07075376870271356
+      },
+      "3": {
+        "search_energy": 0.0,
+        "confirm_energy": 0.0,
+        "at_energy": 0.0,
+        "total_energy": 0.003657074865046938,
+        "search_s_time": 0.0,
+        "confirm_s_time": 0.0,
+        "total_s_time": 3.3333333333333335e-05,
+        "confirm_ku_time": 0.0,
+        "at_ku_time": 0.0,
+        "total_ku_time": 0.0001666666666666667,
+        "burn_through_energy": 0.0,
+        "burn_through_ku_time": 0.0,
+        "calibration_s_time": 3.3333333333333335e-05,
+        "calibration_ku_time": 0.0001666666666666667,
+        "track_file_energy": 0.0,
+        "track_file_ku_time": 0.0,
+        "load": 0.04692791632184693,
+        "binding": "heat",
+        "status": "OK",
+        "p_left_kW": 19276.339592700348,
+        "bus_draw_MW": 0.1130706162390902,
+        "cap_MW": 19.34709336154457,
+        "non_tx_kW": 106.88,
+        "pumps_kW": 0.0,
+        "max_contiguous_tx_s": Infinity,
+        "store_obs_deficit_MJ": 0.0,
+        "store_burst_deficit_MJ": 0.0,
+        "store_usable_MJ": 4.0,
+        "store_obs_ok": true,
+        "store_burst_ok": true,
+        "peak_MW": {
+          "S": 12.25,
+          "Ku": 14.134615384615383
+        },
+        "peak_ok": true,
+        "transient_MW_per_us": {
+          "S": 61.25000000000001,
+          "Ku": 141.34615384615387
+        },
+        "face_heat_kW": 54.88,
+        "cooling_capacity_kW": 8000.0,
+        "heat_load": 0.04692791632184693,
+        "face_loop_heat_load": 0.00686,
+        "cooling_limit": "flow",
+        "backend_heat_kW": 58.1906162390902,
+        "backend_capacity_kW": 1240.0,
+        "backend_heat_load": 0.04692791632184693,
+        "heat_flux_W_cm2": 0.4142011834319526,
+        "coolant_flow_L_s": 1.3719999999999999,
+        "heat_burst_deficit_MJ": 0.0,
+        "heat_burst_ok": true,
+        "max_contiguous_tx_thermal_s": Infinity,
+        "dissipation_kW": 0.0,
+        "dissipation_kW_m2": 0.0,
+        "alloc_MW": 0.07075376870271356
+      }
+    },
+    "advice": [],
+    "scheduler_rules": [
+      "search lattice shifted every frame (grid_dithering, step 2.3): the cumulative detection criterion draws the target position in its cell anew at each revisit",
+      "S band: common TX / RX cadence of all faces (interface_mode sync): no face receives S while another transmits S (adjacent and opposite faces fail the isolation)",
+      "Ku band: common TX / RX cadence of all faces (interface_mode sync): no face receives Ku while another transmits Ku (adjacent and opposite faces fail the isolation)",
+      "S transmission and Ku reception on the same face(s) only if the S harmonic (order 5) misses the Ku channel"
+    ],
+    "separability": {
+      "GENERIC": {
+        "KKV": 0.9974,
+        "SHIP": 0.998,
+        "DEBRIS": 0.9959,
+        "DECOY": 0.9988
+      },
+      "KKV": {
+        "SHIP": 1.0,
+        "DEBRIS": 1.0,
+        "DECOY": 0.9999
+      },
+      "SHIP": {
+        "DEBRIS": 1.0,
+        "DECOY": 1.0
+      },
+      "DEBRIS": {
+        "DECOY": 1.0
+      }
+    },
+    "array_errors": {
+      "S": {
+        "loss_db": 0.00571224281655752,
+        "sidelobe_floor_db": -58.592451021244784,
+        "boresight_mrad": 0.014702684968049159,
+        "cal_time_frac": 3.3333333333333335e-05
+      },
+      "Ku": {
+        "loss_db": 0.00571224281655752,
+        "sidelobe_floor_db": -58.91465629083789,
+        "boresight_mrad": 0.0029087362879927853,
+        "cal_time_frac": 0.0001666666666666667
+      }
+    },
+    "ship_power": {
+      "draw_MW": 0.4958973414102214,
+      "budget_MW": 77.4,
+      "load": 0.006406942395480897,
+      "status": "OK",
+      "suggested_allocation_MW": [
+        21.053,
+        21.051,
+        17.648,
+        17.648
+      ],
+      "heat_MW": 0.4634491632969662,
+      "face_loops_heat_MW": 0.22829878385475652,
+      "backend_heat_MW": 0.23515037944220968,
+      "heat_rejection_MW": 35.0,
+      "heat_load": 0.013241404665627607,
+      "heat_status": "OK"
+    },
+    "track_file": null
+  },
+  "compute": {
+    "faces": {
+      "0": {
+        "jammers_nulled": 0,
+        "memory": {
+          "buffers_peak_TB": 0.0009128646524752312,
+          "flight_tables_TB": 1.408e-09,
+          "capacity_TB": 4.0,
+          "traffic_TB_per_s": 0.45996134574858555,
+          "bandwidth_TB_per_s": 200.0
+        },
+        "bands": {
+          "S": {
+            "ops_per_s": {
+              "beamforming": 8232355103458.096,
+              "compression": 49512624390.12277,
+              "banks": 19114950374.09038,
+              "cfar": 11946843983.806486,
+              "nulling": 0.0,
+              "tracks": 0.0,
+              "repointing": 93.04121417797889
+            },
+            "ops_total_per_s": 8312929522299.156,
+            "bits_per_s": 3649740510593.604,
+            "open_windows_mean": 0.09310562527024499,
+            "beams_mean": 0.8400362350467445,
+            "beams_peak": 9.022400446895512,
+            "beams_max": 512,
+            "buffer_peak_GB": 0.9028646524752312,
+            "link_trsa_peak_tbps": 0.2,
+            "face_input_peak_tbps": 39.2,
+            "transport": "raw"
+          },
+          "Ku": {
+            "ops_per_s": {
+              "beamforming": 2557665608118.744,
+              "compression": 449573285.17071986,
+              "banks": 867174881.8033167,
+              "cfar": 67748037.64088412,
+              "nulling": 0.0,
+              "tracks": 0.0,
+              "repointing": 104.2277502167448
+            },
+            "ops_total_per_s": 2559050104427.587,
+            "bits_per_s": 16342911233.985584,
+            "open_windows_mean": 0.04169110008669792,
+            "beams_mean": 0.04169110008669792,
+            "beams_peak": 1,
+            "beams_max": 32,
+            "buffer_peak_GB": 0.01,
+            "link_trsa_peak_tbps": 0.002,
+            "face_input_peak_tbps": 0.392,
+            "transport": "subarray_beams"
+          }
+        },
+        "ops_total_per_s": 10871979626726.742,
+        "capacity_ops_per_s": 3.999981669582891e+18,
+        "load": 2.718007362233849e-06,
+        "bits_per_s": 3666083421827.5894,
+        "power_kW": {
+          "ceiling": 50.0,
+          "static": 10.0,
+          "ops": 0.00010871979626726743,
+          "transport": 0.00018330417109137947,
+          "total": 10.000292023967358
+        },
+        "non_tx_kW_actual": 66.88029202396734,
+        "bus_draw_MW_actual": 0.09256593242374073,
+        "backend_heat_kW_actual": 19.38510730466205
+      },
+      "1": {
+        "jammers_nulled": 0,
+        "memory": {
+          "buffers_peak_TB": 0.0009128646524752312,
+          "flight_tables_TB": 1.408e-09,
+          "capacity_TB": 4.0,
+          "traffic_TB_per_s": 0.45011625646113246,
+          "bandwidth_TB_per_s": 200.0
+        },
+        "bands": {
+          "S": {
+            "ops_per_s": {
+              "beamforming": 8055473704637.153,
+              "compression": 48448790025.42899,
+              "banks": 18704244188.792107,
+              "cfar": 11690152617.995066,
+              "nulling": 0.0,
+              "tracks": 0.0,
+              "repointing": 91.04211915535443
+            },
+            "ops_total_per_s": 8134316891560.411,
+            "bits_per_s": 3571321735075.0303,
+            "open_windows_mean": 0.09110514630293445,
+            "beams_mean": 0.8219871127180768,
+            "beams_peak": 9.022400446895512,
+            "beams_max": 512,
+            "buffer_peak_GB": 0.9028646524752312,
+            "link_trsa_peak_tbps": 0.2,
+            "face_input_peak_tbps": 39.2,
+            "transport": "raw"
+          },
+          "Ku": {
+            "ops_per_s": {
+              "beamforming": 2549431215608.634,
+              "compression": 448125886.07351017,
+              "banks": 864383016.3112013,
+              "cfar": 67529923.1493126,
+              "nulling": 0.0,
+              "tracks": 0.0,
+              "repointing": 103.89218946048094
+            },
+            "ops_total_per_s": 2550811254538.06,
+            "bits_per_s": 16290295307.40341,
+            "open_windows_mean": 0.04155687578419237,
+            "beams_mean": 0.04155687578419237,
+            "beams_peak": 1,
+            "beams_max": 32,
+            "buffer_peak_GB": 0.01,
+            "link_trsa_peak_tbps": 0.002,
+            "face_input_peak_tbps": 0.392,
+            "transport": "subarray_beams"
+          }
+        },
+        "ops_total_per_s": 10685128146098.47,
+        "capacity_ops_per_s": 3.999982061939848e+18,
+        "load": 2.671294015982803e-06,
+        "bits_per_s": 3587612030382.4336,
+        "power_kW": {
+          "ceiling": 50.0,
+          "static": 10.0,
+          "ops": 0.0001068512814609847,
+          "transport": 0.00017938060151912168,
+          "total": 10.000286231882981
+        },
+        "non_tx_kW_actual": 66.88028623188298,
+        "bus_draw_MW_actual": 0.09255709346767646,
+        "backend_heat_kW_actual": 19.384617915217547
+      },
+      "2": {
+        "jammers_nulled": 0,
+        "memory": {
+          "buffers_peak_TB": 0.0,
+          "flight_tables_TB": 0.0,
+          "capacity_TB": 4.0,
+          "traffic_TB_per_s": 0.0,
+          "bandwidth_TB_per_s": 200.0
+        },
+        "bands": {
+          "S": {
+            "ops_per_s": {
+              "beamforming": 0.0,
+              "compression": 0.0,
+              "banks": 0.0,
+              "cfar": 0.0,
+              "nulling": 0.0,
+              "tracks": 0.0,
+              "repointing": 0.0
+            },
+            "ops_total_per_s": 0.0,
+            "bits_per_s": 0.0,
+            "open_windows_mean": 0,
+            "beams_mean": 0,
+            "beams_peak": 0.0,
+            "beams_max": 512,
+            "buffer_peak_GB": 0.0,
+            "link_trsa_peak_tbps": 0.0,
+            "face_input_peak_tbps": 0.0,
+            "transport": "raw"
+          },
+          "Ku": {
+            "ops_per_s": {
+              "beamforming": 0.0,
+              "compression": 0.0,
+              "banks": 0.0,
+              "cfar": 0.0,
+              "nulling": 0.0,
+              "tracks": 0.0,
+              "repointing": 0.0
+            },
+            "ops_total_per_s": 0.0,
+            "bits_per_s": 0.0,
+            "open_windows_mean": 0,
+            "beams_mean": 0,
+            "beams_peak": 0.0,
+            "beams_max": 32,
+            "buffer_peak_GB": 0.0,
+            "link_trsa_peak_tbps": 0.0,
+            "face_input_peak_tbps": 0.0,
+            "transport": "subarray_beams"
+          }
+        },
+        "ops_total_per_s": 0.0,
+        "capacity_ops_per_s": 4e+18,
+        "load": 0.0,
+        "bits_per_s": 0.0,
+        "power_kW": {
+          "ceiling": 50.0,
+          "static": 10.0,
+          "ops": 0.0,
+          "transport": 0.0,
+          "total": 10.0
+        },
+        "non_tx_kW_actual": 66.88,
+        "bus_draw_MW_actual": 0.07075376884422112,
+        "backend_heat_kW_actual": 18.190616239090197
+      },
+      "3": {
+        "jammers_nulled": 0,
+        "memory": {
+          "buffers_peak_TB": 0.0,
+          "flight_tables_TB": 0.0,
+          "capacity_TB": 4.0,
+          "traffic_TB_per_s": 0.0,
+          "bandwidth_TB_per_s": 200.0
+        },
+        "bands": {
+          "S": {
+            "ops_per_s": {
+              "beamforming": 0.0,
+              "compression": 0.0,
+              "banks": 0.0,
+              "cfar": 0.0,
+              "nulling": 0.0,
+              "tracks": 0.0,
+              "repointing": 0.0
+            },
+            "ops_total_per_s": 0.0,
+            "bits_per_s": 0.0,
+            "open_windows_mean": 0,
+            "beams_mean": 0,
+            "beams_peak": 0.0,
+            "beams_max": 512,
+            "buffer_peak_GB": 0.0,
+            "link_trsa_peak_tbps": 0.0,
+            "face_input_peak_tbps": 0.0,
+            "transport": "raw"
+          },
+          "Ku": {
+            "ops_per_s": {
+              "beamforming": 0.0,
+              "compression": 0.0,
+              "banks": 0.0,
+              "cfar": 0.0,
+              "nulling": 0.0,
+              "tracks": 0.0,
+              "repointing": 0.0
+            },
+            "ops_total_per_s": 0.0,
+            "bits_per_s": 0.0,
+            "open_windows_mean": 0,
+            "beams_mean": 0,
+            "beams_peak": 0.0,
+            "beams_max": 32,
+            "buffer_peak_GB": 0.0,
+            "link_trsa_peak_tbps": 0.0,
+            "face_input_peak_tbps": 0.0,
+            "transport": "subarray_beams"
+          }
+        },
+        "ops_total_per_s": 0.0,
+        "capacity_ops_per_s": 4e+18,
+        "load": 0.0,
+        "bits_per_s": 0.0,
+        "power_kW": {
+          "ceiling": 50.0,
+          "static": 10.0,
+          "ops": 0.0,
+          "transport": 0.0,
+          "total": 10.0
+        },
+        "non_tx_kW_actual": 66.88,
+        "bus_draw_MW_actual": 0.07075376884422112,
+        "backend_heat_kW_actual": 18.190616239090197
+      }
+    },
+    "sectors": {
+      "FAR_SHIP": {
+        "processing_s": 2.239423385720771e-06,
+        "reselect_ops": 220000.0
+      }
+    },
+    "reselect_ops": {
+      "FAR_SHIP": 220000.0
+    },
+    "flags": []
+  },
+  "power_allocation": {
+    "ship_MW": 77.4,
+    "need_MW": 0.32505142930065795,
+    "drawn_MW": 0.32505142865055503,
+    "status": "OK",
+    "faces": {
+      "0": {
+        "need_MW": 0.09179909014970541,
+        "cap_MW": 19.34709336154457,
+        "capped": false,
+        "alloc_MW": 0.09179908996610724,
+        "always_on_MW": 0.0708001172573874,
+        "load": 0.004744851768388668
+      },
+      "1": {
+        "need_MW": 0.09174480146251028,
+        "cap_MW": 19.34709336154457,
+        "capped": false,
+        "alloc_MW": 0.09174480127902067,
+        "always_on_MW": 0.07079998526350932,
+        "load": 0.00474204572997346
+      },
+      "2": {
+        "need_MW": 0.0707537688442211,
+        "cap_MW": 19.34709336154457,
+        "capped": false,
+        "alloc_MW": 0.07075376870271356,
+        "always_on_MW": 0.0707537688442211,
+        "load": 0.003657074865046938
+      },
+      "3": {
+        "need_MW": 0.0707537688442211,
+        "cap_MW": 19.34709336154457,
+        "capped": false,
+        "alloc_MW": 0.07075376870271356,
+        "always_on_MW": 0.0707537688442211,
+        "load": 0.003657074865046938
+      }
+    },
+    "tiers": [
+      {
+        "tier": "always-on",
+        "need_MW": 0.28310764020933893,
+        "served_MW": 0.28310764020933893,
+        "fraction": 1.0
+      },
+      {
+        "tier": "P2 confirmation / initiation",
+        "need_MW": 0.005049064602998639,
+        "served_MW": 0.005049064602998639,
+        "fraction": 1.0
+      },
+      {
+        "tier": "P4_1 search",
+        "need_MW": 0.03689472448832034,
+        "served_MW": 0.03689472448832034,
+        "fraction": 1.0
+      }
+    ],
+    "partial": [],
+    "flags": [],
+    "rule": {
+      "status": "OK",
+      "demands": [
+        {
+          "label": "always-on",
+          "sector": null,
+          "tier": "always-on",
+          "kind": "other",
+          "level": 1.0,
+          "unserved_share": 0.0,
+          "moved_share": 0.0,
+          "faces": {
+            "0": {
+              "share": 0.25008197307934005,
+              "energy": 70800.11711578716,
+              "S time": 3.333333326666667e-05,
+              "Ku time": 0.00016666666633333337
+            },
+            "1": {
+              "share": 0.2500815068472102,
+              "energy": 70799.98512190935,
+              "S time": 3.333333326666667e-05,
+              "Ku time": 0.00016666666633333337
+            },
+            "2": {
+              "share": 0.24991826003672485,
+              "energy": 70753.76870271357,
+              "S time": 3.333333326666667e-05,
+              "Ku time": 0.00016666666633333337
+            },
+            "3": {
+              "share": 0.24991826003672485,
+              "energy": 70753.76870271357,
+              "S time": 3.333333326666667e-05,
+              "Ku time": 0.00016666666633333337
+            }
+          }
+        },
+        {
+          "label": "search FAR_SHIP",
+          "sector": "FAR_SHIP",
+          "tier": "P4_1 search",
+          "kind": "search",
+          "level": 1.0,
+          "unserved_share": 0.0,
+          "moved_share": 0.0,
+          "faces": {
+            "0": {
+              "share": 0.5006153346865048,
+              "energy": 18470.087072785427,
+              "S time": 0.0014250261179137858,
+              "Ku time": 0.0
+            },
+            "1": {
+              "share": 0.49938466531349524,
+              "energy": 18424.637341745463,
+              "S time": 0.0014215229571483382,
+              "Ku time": 0.0
+            }
+          },
+          "rho": 1.0,
+          "rr_tenable_s": 120.0
+        },
+        {
+          "label": "confirmation FAR_SHIP",
+          "sector": "FAR_SHIP",
+          "tier": "P2 confirmation / initiation",
+          "kind": "other",
+          "level": 1.0,
+          "unserved_share": 0.0,
+          "moved_share": 0.0,
+          "faces": {
+            "0": {
+              "share": 0.5008061715681454,
+              "energy": 2528.8857775346487,
+              "S time": 0.0,
+              "Ku time": 0.00016676440001326285
+            },
+            "1": {
+              "share": 0.4991938284318545,
+              "energy": 2520.1788153658613,
+              "S time": 0.0,
+              "Ku time": 0.00016622750280431448
+            }
+          }
+        }
+      ],
+      "faces": {
+        "0": {
+          "energy": 91799.08996610723,
+          "energy load": 0.004744851758898965,
+          "S time": 0.0014583594511804524,
+          "S time load": 0.0014583594511804524,
+          "Ku time": 0.0003334310663465962,
+          "Ku time load": 0.0003334310663465962,
+          "energy cap": 19347093.361544568,
+          "moved": {
+            "energy": 0.0,
+            "S time": 0.0,
+            "Ku time": 0.0
+          }
+        },
+        "1": {
+          "energy": 91744.80127902067,
+          "energy load": 0.004742045720489367,
+          "S time": 0.0014548562904150048,
+          "S time load": 0.0014548562904150048,
+          "Ku time": 0.0003328941691376478,
+          "Ku time load": 0.0003328941691376478,
+          "energy cap": 19347093.361544568,
+          "moved": {
+            "energy": 0.0,
+            "S time": 0.0,
+            "Ku time": 0.0
+          }
+        },
+        "2": {
+          "energy": 70753.76870271357,
+          "energy load": 0.003657074857732788,
+          "S time": 3.333333326666667e-05,
+          "S time load": 3.333333326666667e-05,
+          "Ku time": 0.00016666666633333337,
+          "Ku time load": 0.00016666666633333337,
+          "energy cap": 19347093.361544568,
+          "moved": {
+            "energy": 0.0,
+            "S time": 0.0,
+            "Ku time": 0.0
+          }
+        },
+        "3": {
+          "energy": 70753.76870271357,
+          "energy load": 0.003657074857732788,
+          "S time": 3.333333326666667e-05,
+          "S time load": 3.333333326666667e-05,
+          "Ku time": 0.00016666666633333337,
+          "Ku time load": 0.00016666666633333337,
+          "energy cap": 19347093.361544568,
+          "moved": {
+            "energy": 0.0,
+            "S time": 0.0,
+            "Ku time": 0.0
+          }
+        }
+      },
+      "ship": {
+        "energy": 325051.428650555,
+        "energy load": 0.004199630861118282,
+        "cap": 77400000.0
+      },
+      "ceiling": 0.8,
+      "binding": [],
+      "flags": []
+    }
+  },
+  "repointing": {
+    "rate_max_dps": 30.0,
+    "accel_max_dps2": 15.0,
+    "nav_age_s": 0.015,
+    "bands": {
+      "S": {
+        "hpbw_deg": 1.4571169428922297,
+        "error_rms_deg": 0.0017326227915083884,
+        "error_hpbw": 0.0011890760037895844,
+        "loss_db": 3.4050146840066366e-05,
+        "loss_db_sized": 3.4050146840066366e-05,
+        "accel_tenable_dps2": 647.5981157474987,
+        "lever_loss_db": 0.018789853633719253,
+        "lever_loss_db_sized": 0.018789853633719253
+      },
+      "Ku": {
+        "hpbw_deg": 0.2944119691228724,
+        "error_rms_deg": 0.0017326227915083884,
+        "error_hpbw": 0.005885028372556691,
+        "loss_db": 0.0008340592079425268,
+        "loss_db_sized": 0.0008340592079425268,
+        "accel_tenable_dps2": 130.80316179041495,
+        "lever_loss_db": 0.46017620781715246,
+        "lever_loss_db_sized": 0.46017620781715246
+      }
+    },
+    "lever_m": 59.298,
+    "lever_speed_mps": 31.048360195427925,
+    "lever_accel_mps2": 22.4785770239955,
+    "lever_error_m": 0.0005355657078559341,
+    "track_axis_sigma_deg": 0.001225149325113947,
+    "sectors": {},
+    "flags": []
+  },
+  "scheduler": {
+    "faces": {
+      "0": {
+        "S": {
+          "load": 0.0014583594540971713,
+          "capacity": 1.0,
+          "feasible": true,
+          "load_by_priority": {
+            "P0": 3.3333333333333335e-05,
+            "P4_1": 0.001425026120763838
+          },
+          "stretch": {},
+          "mean_wait_s": {
+            "calibration S": 1.2575050623879699e-06,
+            "search FAR_SHIP": 1.2593416351675547e-06
+          },
+          "timeline": {
+            "max_delay_s": {
+              "calibration S": 0.0,
+              "search FAR_SHIP": 0.0
+            },
+            "revisit_spread_s": {
+              "search FAR_SHIP": 0.0
+            },
+            "late_update_frac": 0.0,
+            "calibration_delay_s": 0.0,
+            "recharge_pauses": 0,
+            "pause_time_s": 0.0,
+            "end_s": 59.09073045803128
+          }
+        },
+        "Ku": {
+          "load": 0.00033343106701345834,
+          "capacity": 1.0,
+          "feasible": true,
+          "load_by_priority": {
+            "P0": 0.0001666666666666667,
+            "P2": 0.00016676440034679165
+          },
+          "stretch": {},
+          "mean_wait_s": {
+            "calibration Ku": 4.526507411103279e-06,
+            "confirmation FAR_SHIP": 4.528017192707299e-06
+          },
+          "timeline": {
+            "max_delay_s": {
+              "calibration Ku": 0.0,
+              "confirmation FAR_SHIP": 0.0
+            },
+            "revisit_spread_s": {},
+            "late_update_frac": 0.0,
+            "calibration_delay_s": 0.0,
+            "recharge_pauses": 0,
+            "pause_time_s": 0.0,
+            "end_s": 48.5573119275765
+          }
+        }
+      },
+      "1": {
+        "S": {
+          "load": 0.0014548562933247174,
+          "capacity": 1.0,
+          "feasible": true,
+          "load_by_priority": {
+            "P0": 3.3333333333333335e-05,
+            "P4_1": 0.001421522959991384
+          },
+          "stretch": {},
+          "mean_wait_s": {
+            "calibration S": 1.2759832300627767e-06,
+            "search FAR_SHIP": 1.2778423069849704e-06
+          },
+          "timeline": {
+            "max_delay_s": {
+              "calibration S": 0.0,
+              "search FAR_SHIP": 0.0
+            },
+            "revisit_spread_s": {
+              "search FAR_SHIP": 0.0
+            },
+            "late_update_frac": 0.0,
+            "calibration_delay_s": 0.0,
+            "recharge_pauses": 0,
+            "pause_time_s": 0.0,
+            "end_s": 59.188817577383986
+          }
+        },
+        "Ku": {
+          "load": 0.00033289416980343615,
+          "capacity": 1.0,
+          "feasible": true,
+          "load_by_priority": {
+            "P0": 0.0001666666666666667,
+            "P2": 0.00016622750313676946
+          },
+          "stretch": {},
+          "mean_wait_s": {
+            "calibration Ku": 4.531211535051131e-06,
+            "confirmation FAR_SHIP": 4.532720451262705e-06
+          },
+          "timeline": {
+            "max_delay_s": {
+              "calibration Ku": 0.0,
+              "confirmation FAR_SHIP": 0.0
+            },
+            "revisit_spread_s": {},
+            "late_update_frac": 0.0,
+            "calibration_delay_s": 0.0,
+            "recharge_pauses": 0,
+            "pause_time_s": 0.0,
+            "end_s": 33.73418318720897
+          }
+        }
+      },
+      "2": {
+        "S": {
+          "load": 3.3333333333333335e-05,
+          "capacity": 1.0,
+          "feasible": true,
+          "load_by_priority": {
+            "P0": 3.3333333333333335e-05
+          },
+          "stretch": {},
+          "mean_wait_s": {
+            "calibration S": 1.666722224074136e-07
+          },
+          "timeline": {
+            "max_delay_s": {
+              "calibration S": 0.0
+            },
+            "revisit_spread_s": {},
+            "late_update_frac": 0.0,
+            "calibration_delay_s": 0.0,
+            "recharge_pauses": 0,
+            "pause_time_s": 0.0,
+            "end_s": 0.01
+          }
+        },
+        "Ku": {
+          "load": 0.0001666666666666667,
+          "capacity": 1.0,
+          "feasible": true,
+          "load_by_priority": {
+            "P0": 0.0001666666666666667
+          },
+          "stretch": {},
+          "mean_wait_s": {
+            "calibration Ku": 4.167361226871146e-06
+          },
+          "timeline": {
+            "max_delay_s": {
+              "calibration Ku": 0.0
+            },
+            "revisit_spread_s": {},
+            "late_update_frac": 0.0,
+            "calibration_delay_s": 0.0,
+            "recharge_pauses": 0,
+            "pause_time_s": 0.0,
+            "end_s": 0.05
+          }
+        }
+      },
+      "3": {
+        "S": {
+          "load": 3.3333333333333335e-05,
+          "capacity": 1.0,
+          "feasible": true,
+          "load_by_priority": {
+            "P0": 3.3333333333333335e-05
+          },
+          "stretch": {},
+          "mean_wait_s": {
+            "calibration S": 1.666722224074136e-07
+          },
+          "timeline": {
+            "max_delay_s": {
+              "calibration S": 0.0
+            },
+            "revisit_spread_s": {},
+            "late_update_frac": 0.0,
+            "calibration_delay_s": 0.0,
+            "recharge_pauses": 0,
+            "pause_time_s": 0.0,
+            "end_s": 0.01
+          }
+        },
+        "Ku": {
+          "load": 0.0001666666666666667,
+          "capacity": 1.0,
+          "feasible": true,
+          "load_by_priority": {
+            "P0": 0.0001666666666666667
+          },
+          "stretch": {},
+          "mean_wait_s": {
+            "calibration Ku": 4.167361226871146e-06
+          },
+          "timeline": {
+            "max_delay_s": {
+              "calibration Ku": 0.0
+            },
+            "revisit_spread_s": {},
+            "late_update_frac": 0.0,
+            "calibration_delay_s": 0.0,
+            "recharge_pauses": 0,
+            "pause_time_s": 0.0,
+            "end_s": 0.05
+          }
+        }
+      }
+    },
+    "slots": {
+      "S": 0.0014583594540971713,
+      "Ku": 0.00033343106701345834
+    },
+    "eclipse_db": {
+      "S": 0.006338197444707579,
+      "Ku": 0.0014483141948846323
+    },
+    "sectors": [
+      {
+        "id": "FAR_SHIP",
+        "priority": "P4_1",
+        "confirm_mode": "KU1+7",
+        "latency_q95_s": 0.2045177058770395,
+        "latency_required_s": 300.0,
+        "latency_ok": true,
+        "go_cfar_advised": false,
+        "scan": {
+          "0": {
+            "pointings": 114,
+            "plan_positions": 111.7,
+            "frame_tx_s": 0.17561411662222842,
+            "uniformity": {
+              "10%": 0.6363636363636364,
+              "25%": 0.6,
+              "50%": 0.76
+            },
+            "mean_step_deg": 7.805839305007176,
+            "pointing_rate_hz": 0.95
+          },
+          "1": {
+            "pointings": 110,
+            "plan_positions": 109.3,
+            "frame_tx_s": 0.1715732028907287,
+            "uniformity": {
+              "10%": 0.5454545454545454,
+              "25%": 0.75,
+              "50%": 1.0
+            },
+            "mean_step_deg": 8.367589827693052,
+            "pointing_rate_hz": 0.9166666666666666
+          }
+        }
+      }
+    ],
+    "flags": [],
+    "harmonic_faces": [],
+    "frame_interleaved_checked": true
+  },
+  "global_opt": {
+    "passes": 3,
+    "max_passes": 3,
+    "history": [
+      {
+        "pass": 2,
+        "re-planned": [
+          "FAR_SHIP"
+        ],
+        "mission_choice": [],
+        "couplings": {
+          "FAR_SHIP": {
+            "_eclipse_rho": 0.001457
+          }
+        }
+      },
+      {
+        "pass": 3,
+        "re-planned": [
+          "FAR_SHIP"
+        ],
+        "mission_choice": [],
+        "couplings": {
+          "FAR_SHIP": {
+            "_eclipse_rho": 0.001458
+          }
+        }
+      }
+    ],
+    "converged": false
+  },
+  "confirmation": {
+    "replans": 0,
+    "max_replans": 4,
+    "converged": true,
+    "history": [],
+    "volumes": {}
+  },
+  "margin_reuse": {
+    "realloc_mode": "PRIO_SEARCH",
+    "load_ceiling": 0.8,
+    "assemblies": 2,
+    "fa_frozen_per_s": true,
+    "flags": [
+      "at the real revisits: S: common transmit slots take 17.1 % of the time: echoes eclipsed, 0.81 dB (step 4.3; not in the plan yet, step 5.2)",
+      "at the real revisits: sector FAR_SHIP: S waveform WF-FAR_SHIP-1: its harmonics (13.975-14.475 GHz) cover 100 % of the Ku channel 14 GHz / 25 MHz on the same face",
+      "at the real revisits: sector FAR_SHIP: S waveform WF-FAR_SHIP-2: its harmonics (13.975-14.475 GHz) cover 100 % of the Ku channel 14 GHz / 25 MHz on the same face",
+      "at the real revisits: sector FAR_SHIP: S waveform WF-FAR_SHIP-3: its harmonics (13.975-14.475 GHz) cover 100 % of the Ku channel 14 GHz / 25 MHz on the same face",
+      "at the real revisits: sector FAR_SHIP: no admissible confirmation mode at any Ku frequency (confirmation probability < 0.9995 even with 15 dB margin; confirmation probability < 0.9995 even with 15 dB margin; confirmation probability < 0.9995 even with 15 dB margin)"
+    ],
+    "ship_energy": {
+      "nominal": 0.004199630869517544,
+      "real": 0.06097297217461367
+    },
+    "faces": {
+      "0": {
+        "nominal": 0.04789098006507637,
+        "binding_nominal": "heat",
+        "real": 0.27473858177657634,
+        "binding_real": "memory bandwidth",
+        "resources_nominal": {
+          "energy": 0.004744851768388668,
+          "S time": 0.0014583594540971713,
+          "Ku time": 0.00033343106701345834,
+          "heat": 0.04789098006507637,
+          "compute": 2.718007362233849e-06,
+          "memory": 0.0002282165151188078,
+          "memory bandwidth": 0.0022998067287429277,
+          "S beams": 0.017621875872842797,
+          "Ku beams": 0.03125
+        },
+        "resources_real": {
+          "energy": 0.11844844267090397,
+          "S time": 0.17103646782499388,
+          "Ku time": 0.0002010542806742926,
+          "heat": 0.14497145240698417,
+          "compute": 0.0002495244906152422,
+          "memory": 0.0027085943094256933,
+          "memory bandwidth": 0.27473858177657634,
+          "S beams": 0.21146251047411357,
+          "Ku beams": 0.0
+        }
+      },
+      "1": {
+        "nominal": 0.047890590067205294,
+        "binding_nominal": "heat",
+        "real": 0.26883551466588895,
+        "binding_real": "memory bandwidth",
+        "resources_nominal": {
+          "energy": 0.004742045729973459,
+          "S time": 0.0014548562933247174,
+          "Ku time": 0.00033289416980343615,
+          "heat": 0.047890590067205294,
+          "compute": 2.671294015982803e-06,
+          "memory": 0.0002282165151188078,
+          "memory bandwidth": 0.002250581282305662,
+          "S beams": 0.017621875872842797,
+          "Ku beams": 0.03125
+        },
+        "resources_real": {
+          "energy": 0.1181659377468679,
+          "S time": 0.17061608853229943,
+          "Ku time": 0.0002010542806742926,
+          "heat": 0.14471615687888736,
+          "compute": 0.00024416030299635234,
+          "memory": 0.0024828781463068854,
+          "memory bandwidth": 0.26883551466588895,
+          "S beams": 0.19384063460127077,
+          "Ku beams": 0.0
+        }
+      },
+      "2": {
+        "nominal": 0.04692791632184693,
+        "binding_nominal": "heat",
+        "real": 0.06097297217461367,
+        "binding_real": "ship energy",
+        "resources_nominal": {
+          "energy": 0.0036570748650469375,
+          "S time": 3.3333333333333335e-05,
+          "Ku time": 0.0001666666666666667,
+          "heat": 0.04692791632184693,
+          "compute": 0.0,
+          "memory": 0.0,
+          "memory bandwidth": 0.0,
+          "S beams": 0.0,
+          "Ku beams": 0.0
+        },
+        "resources_real": {
+          "energy": 0.0036570748650469375,
+          "S time": 3.3333333333333335e-05,
+          "Ku time": 0.0001666666666666667,
+          "heat": 0.04692791632184693,
+          "compute": 0.0,
+          "memory": 0.0,
+          "memory bandwidth": 0.0,
+          "S beams": 0.0,
+          "Ku beams": 0.0
+        }
+      },
+      "3": {
+        "nominal": 0.04692791632184693,
+        "binding_nominal": "heat",
+        "real": 0.06097297217461367,
+        "binding_real": "ship energy",
+        "resources_nominal": {
+          "energy": 0.0036570748650469375,
+          "S time": 3.3333333333333335e-05,
+          "Ku time": 0.0001666666666666667,
+          "heat": 0.04692791632184693,
+          "compute": 0.0,
+          "memory": 0.0,
+          "memory bandwidth": 0.0,
+          "S beams": 0.0,
+          "Ku beams": 0.0
+        },
+        "resources_real": {
+          "energy": 0.0036570748650469375,
+          "S time": 3.3333333333333335e-05,
+          "Ku time": 0.0001666666666666667,
+          "heat": 0.04692791632184693,
+          "compute": 0.0,
+          "memory": 0.0,
+          "memory bandwidth": 0.0,
+          "S beams": 0.0,
+          "Ku beams": 0.0
+        }
+      }
+    },
+    "sectors": {
+      "FAR_SHIP": {
+        "g": 120.0,
+        "rr_target_s": 120.0,
+        "rr_real_s": 1.0,
+        "rr_min_s": 1.0,
+        "limited_by": "rr_min_s",
+        "range_km_nominal": [
+          15167,
+          15764,
+          15456,
+          15077,
+          18134,
+          17451,
+          16637,
+          16457
+        ],
+        "range_km_at_rr_real": [
+          24039,
+          24984,
+          24497,
+          23896,
+          28737,
+          27654,
+          26365,
+          26079
+        ]
+      }
+    },
+    "power_allocation": {
+      "ship_MW": 77.4,
+      "need_MW": 4.719308046315098,
+      "drawn_MW": 4.719308036876483,
+      "status": "OK",
+      "faces": {
+        "0": {
+          "need_MW": 2.291633078883539,
+          "cap_MW": 19.34709336154457,
+          "capped": false,
+          "alloc_MW": 2.291633074300273,
+          "always_on_MW": 0.07522262571646687,
+          "load": 0.11844844267090399
+        },
+        "1": {
+          "need_MW": 2.286167429743117,
+          "cap_MW": 19.34709336154457,
+          "capped": false,
+          "alloc_MW": 2.2861674251707824,
+          "always_on_MW": 0.07521094431174855,
+          "load": 0.1181659377468679
+        },
+        "2": {
+          "need_MW": 0.0707537688442211,
+          "cap_MW": 19.34709336154457,
+          "capped": false,
+          "alloc_MW": 0.07075376870271356,
+          "always_on_MW": 0.0707537688442211,
+          "load": 0.003657074865046938
+        },
+        "3": {
+          "need_MW": 0.0707537688442211,
+          "cap_MW": 19.34709336154457,
+          "capped": false,
+          "alloc_MW": 0.07075376870271356,
+          "always_on_MW": 0.0707537688442211,
+          "load": 0.003657074865046938
+        }
+      },
+      "tiers": [
+        {
+          "tier": "always-on",
+          "need_MW": 0.29194110771665766,
+          "served_MW": 0.29194110771665766,
+          "fraction": 1.0
+        },
+        {
+          "tier": "P4_1 search",
+          "need_MW": 0.03689472448832034,
+          "served_MW": 0.03689472448832034,
+          "fraction": 1.0
+        },
+        {
+          "tier": "P5 margin reuse",
+          "need_MW": 4.39047221411012,
+          "served_MW": 4.39047221411012,
+          "fraction": 1.0
+        }
+      ],
+      "partial": [],
+      "flags": [],
+      "rule": {
+        "status": "OK",
+        "demands": [
+          {
+            "label": "always-on",
+            "sector": null,
+            "tier": "always-on",
+            "kind": "other",
+            "level": 1.0,
+            "unserved_share": 0.0,
+            "moved_share": 0.0,
+            "faces": {
+              "0": {
+                "share": 0.25766369904122555,
+                "energy": 75222.62556602163,
+                "S time": 3.333333326666667e-05,
+                "Ku time": 0.00016666666633333337
+              },
+              "1": {
+                "share": 0.2576236861605124,
+                "energy": 75210.94416132667,
+                "S time": 3.333333326666667e-05,
+                "Ku time": 0.00016666666633333337
+              },
+              "2": {
+                "share": 0.24235630739913105,
+                "energy": 70753.76870271357,
+                "S time": 3.333333326666667e-05,
+                "Ku time": 0.00016666666633333337
+              },
+              "3": {
+                "share": 0.24235630739913105,
+                "energy": 70753.76870271357,
+                "S time": 3.333333326666667e-05,
+                "Ku time": 0.00016666666633333337
+              }
+            }
+          },
+          {
+            "label": "search FAR_SHIP",
+            "sector": "FAR_SHIP",
+            "tier": "P4_1 search",
+            "kind": "search",
+            "level": 1.0,
+            "unserved_share": 0.0,
+            "moved_share": 0.0,
+            "faces": {
+              "0": {
+                "share": 0.5006153346865048,
+                "energy": 18470.087072785427,
+                "S time": 0.001425026117913786,
+                "Ku time": 0.0
+              },
+              "1": {
+                "share": 0.49938466531349524,
+                "energy": 18424.637341745463,
+                "S time": 0.0014215229571483384,
+                "Ku time": 0.0
+              }
+            },
+            "rho": 1.0,
+            "rr_tenable_s": 120.0
+          },
+          {
+            "label": "margin reuse FAR_SHIP",
+            "sector": "FAR_SHIP",
+            "tier": "P5 margin reuse",
+            "kind": "other",
+            "level": 1.0,
+            "unserved_share": 0.0,
+            "moved_share": 0.0,
+            "faces": {
+              "0": {
+                "share": 0.5006153346865048,
+                "energy": 2197940.361661466,
+                "S time": 0.16957810803174053,
+                "Ku time": 0.0
+              },
+              "1": {
+                "share": 0.4993846653134953,
+                "energy": 2192531.84366771,
+                "S time": 0.1691612319006523,
+                "Ku time": 0.0
+              }
+            }
+          }
+        ],
+        "faces": {
+          "0": {
+            "energy": 2291633.074300273,
+            "energy load": 0.11844844243400711,
+            "S time": 0.17103646748292098,
+            "S time load": 0.17103646748292098,
+            "Ku time": 0.00016666666633333337,
+            "Ku time load": 0.00016666666633333337,
+            "energy cap": 19347093.361544568,
+            "moved": {
+              "energy": 0.0,
+              "S time": 0.0,
+              "Ku time": 0.0
+            }
+          },
+          "1": {
+            "energy": 2286167.4251707825,
+            "energy load": 0.11816593751053606,
+            "S time": 0.1706160881910673,
+            "S time load": 0.1706160881910673,
+            "Ku time": 0.00016666666633333337,
+            "Ku time load": 0.00016666666633333337,
+            "energy cap": 19347093.361544568,
+            "moved": {
+              "energy": 0.0,
+              "S time": 0.0,
+              "Ku time": 0.0
+            }
+          },
+          "2": {
+            "energy": 70753.76870271357,
+            "energy load": 0.003657074857732788,
+            "S time": 3.333333326666667e-05,
+            "S time load": 3.333333326666667e-05,
+            "Ku time": 0.00016666666633333337,
+            "Ku time load": 0.00016666666633333337,
+            "energy cap": 19347093.361544568,
+            "moved": {
+              "energy": 0.0,
+              "S time": 0.0,
+              "Ku time": 0.0
+            }
+          },
+          "3": {
+            "energy": 70753.76870271357,
+            "energy load": 0.003657074857732788,
+            "S time": 3.333333326666667e-05,
+            "S time load": 3.333333326666667e-05,
+            "Ku time": 0.00016666666633333337,
+            "Ku time load": 0.00016666666633333337,
+            "energy cap": 19347093.361544568,
+            "moved": {
+              "energy": 0.0,
+              "S time": 0.0,
+              "Ku time": 0.0
+            }
+          }
+        },
+        "ship": {
+          "energy": 4719308.036876483,
+          "energy load": 0.06097297205266774,
+          "cap": 77400000.0
+        },
+        "ceiling": 0.8,
+        "binding": [],
+        "flags": []
+      }
+    }
+  },
+  "peak": {
+    "status": "ABSORBED",
+    "allocation_status": "OK",
+    "targets": {
+      "FAR_SHIP": {
+        "new_per_rr": 1.0,
+        "n_targets": 0.0
+      }
+    },
+    "shed": {},
+    "short": [],
+    "latency": {
+      "FAR_SHIP": {
+        "latency_q95_s": 0.20458381109841972,
+        "latency_required_s": 300.0
+      }
+    },
+    "flags": [],
+    "warnings_at_peak": [],
+    "budgets": {
+      "tracking": {
+        "pfa": 1e-08,
+        "confirm_p_min": 0.9995,
+        "targets_view": "peak",
+        "sectors": [
+          {
+            "id": "FAR_SHIP",
+            "ku_freq_ghz": 13.8,
+            "ku_freq_candidates": 3,
+            "confirm_mode": "KU1+7",
+            "reason": "lowest mission face load (binding resource: S time on air)",
+            "forced": false,
+            "false_alarms_per_rr": 9.2,
+            "confirmation": {
+              "margin_db": 4.629,
+              "success": 0.999503074817445,
+              "ku_looks_true": 17.628497966994995,
+              "ku_looks_fa": 76.0,
+              "cluster_tx": "sequential x37",
+              "attempts": 2,
+              "success_first_attempt": 0.9906691957844633,
+              "round_trips": 2,
+              "admissible": true,
+              "why_not": "",
+              "faces": {
+                "0": {
+                  "energy_fraction": 0.00014782489427387466,
+                  "s_time_fraction": 0.0,
+                  "ku_time_fraction": 0.00018769813622444286
+                },
+                "1": {
+                  "energy_fraction": 0.0001472883783277059,
+                  "s_time_fraction": 0.0,
+                  "ku_time_fraction": 0.0001870555246211663
+                }
+              },
+              "targets_view": "peak"
+            },
+            "alternatives": {
+              "KU1+7": {
+                "admissible": true,
+                "why_not": "",
+                "mission_max_load": 0.0014,
+                "faces": {
+                  "0": {
+                    "energy_fraction": 0.00014782489427387466,
+                    "s_time_fraction": 0.0,
+                    "ku_time_fraction": 0.00018769813622444286
+                  },
+                  "1": {
+                    "energy_fraction": 0.0001472883783277059,
+                    "s_time_fraction": 0.0,
+                    "ku_time_fraction": 0.0001870555246211663
+                  }
+                }
+              },
+              "KU7": {
+                "admissible": true,
+                "why_not": "",
+                "mission_max_load": 0.0014,
+                "faces": {
+                  "0": {
+                    "energy_fraction": 0.00019146467479127166,
+                    "s_time_fraction": 0.0,
+                    "ku_time_fraction": 0.00024371968964103955
+                  },
+                  "1": {
+                    "energy_fraction": 0.00019074091066607579,
+                    "s_time_fraction": 0.0,
+                    "ku_time_fraction": 0.0002428383735685477
+                  }
+                }
+              },
+              "S2": {
+                "admissible": false,
+                "why_not": "confirmation probability < 0.9995 even with 15 dB margin"
+              }
+            },
+            "at": [],
+            "ku_sky": {
+              "band": "Ku",
+              "t_sys_cold_k": 232.9601633741464,
+              "galactic": "worst case (no galactic frame given)",
+              "blind_rise_db": 10.0,
+              "t_sys_budget_k": 233.10087179101123,
+              "rise_db": 0.0026223557108464813,
+              "blinded_pct": 0.0,
+              "blinded_by": [],
+              "above_budget_pct": 0.966391576411036,
+              "worst_rise_db": 0.0026224385727612086,
+              "masked_by_structure_pct": 0.0,
+              "structure_rise_k_max": 2.407697857931559e-05,
+              "clutter_limited_pct": 0.0,
+              "main_lobe_surface": false,
+              "limbs": [],
+              "adc_margin_db_min": null,
+              "surfaces": {}
+            },
+            "ku_min_unsaturated_range_km": 10.152977534654156,
+            "ku_burn_through": null,
+            "scheduler_rules": [],
+            "discrimination": null,
+            "false_tracks_per_s": 7.670120324862723e-08,
+            "ku_min_unsaturated_range_attenuated_km": 1.8054830900463228,
+            "false_alarms_per_rr_face": [
+              4.646854502882245,
+              4.557289886953022,
+              0.0,
+              0.0
+            ],
+            "p_share": [
+              0.5052790346907994,
+              0.49472096530920057,
+              0.0,
+              0.0
+            ],
+            "ku_confirm_wf": {
+              "n_pulses": 8,
+              "pri_ms": 5.0,
+              "tau_us": 20.0,
+              "sig_bw_mhz": 25.0,
+              "coherent_blocks": 8,
+              "pulses_per_block": 1,
+              "block_ms": 0.02,
+              "velocity_hypotheses": 13,
+              "acceleration_hypotheses": 1
+            },
+            "confirm_p_min": 0.9995,
+            "flags": []
+          }
+        ],
+        "faces": {
+          "0": {
+            "search_energy": 0.001,
+            "confirm_energy": 0.00014782489427387466,
+            "at_energy": 0.0,
+            "total_energy": 0.0047611812602347614,
+            "search_s_time": 0.0014,
+            "confirm_s_time": 0.0,
+            "total_s_time": 0.0014333333333333333,
+            "confirm_ku_time": 0.00018769813622444286,
+            "at_ku_time": 0.0,
+            "total_ku_time": 0.0003543648028911095,
+            "burn_through_energy": 0.0,
+            "burn_through_ku_time": 0.0,
+            "calibration_s_time": 3.3333333333333335e-05,
+            "calibration_ku_time": 0.0001666666666666667,
+            "track_file_energy": 0.0,
+            "track_file_ku_time": 0.0,
+            "load": 0.04790492915953296,
+            "binding": "heat",
+            "status": "OK",
+            "p_left_kW": 19254.97834319157,
+            "bus_draw_MW": 0.13519839557663677,
+            "cap_MW": 19.34709336154457,
+            "non_tx_kW": 106.88,
+            "pumps_kW": 0.04457128012132493,
+            "max_contiguous_tx_s": Infinity,
+            "store_obs_deficit_MJ": 0.0,
+            "store_burst_deficit_MJ": 0.0,
+            "store_usable_MJ": 4.0,
+            "store_obs_ok": true,
+            "store_burst_ok": true,
+            "peak_MW": {
+              "S": 12.25,
+              "Ku": 14.134615384615383
+            },
+            "peak_ok": true,
+            "transient_MW_per_us": {
+              "S": 61.25000000000001,
+              "Ku": 141.34615384615387
+            },
+            "face_heat_kW": 59.38169929225382,
+            "cooling_capacity_kW": 8000.0,
+            "heat_load": 0.04790492915953296,
+            "face_loop_heat_load": 0.007422712411531728,
+            "cooling_limit": "flow",
+            "backend_heat_kW": 59.40211215782087,
+            "backend_capacity_kW": 1240.0,
+            "backend_heat_load": 0.04790492915953296,
+            "heat_flux_W_cm2": 0.4481772981241231,
+            "coolant_flow_L_s": 1.4845424823063453,
+            "heat_burst_deficit_MJ": 0.0,
+            "heat_burst_ok": true,
+            "max_contiguous_tx_thermal_s": Infinity,
+            "dissipation_kW": 4.457128012132492,
+            "dissipation_kW_m2": 0.3352131413113694,
+            "alloc_MW": 0.09211501816876833
+          },
+          "1": {
+            "search_energy": 0.001,
+            "confirm_energy": 0.0001472883783277059,
+            "at_energy": 0.0,
+            "total_energy": 0.0047582914966126195,
+            "search_s_time": 0.0014,
+            "confirm_s_time": 0.0,
+            "total_s_time": 0.0014333333333333333,
+            "confirm_ku_time": 0.0001870555246211663,
+            "at_ku_time": 0.0,
+            "total_ku_time": 0.000353722191287833,
+            "burn_through_energy": 0.0,
+            "burn_through_ku_time": 0.0,
+            "calibration_s_time": 3.3333333333333335e-05,
+            "calibration_ku_time": 0.0001666666666666667,
+            "track_file_energy": 0.0,
+            "track_file_ku_time": 0.0,
+            "load": 0.04790446764130925,
+            "binding": "heat",
+            "status": "OK",
+            "p_left_kW": 19255.03425171816,
+            "bus_draw_MW": 0.13518794292645583,
+            "cap_MW": 19.34709336154457,
+            "non_tx_kW": 106.88,
+            "pumps_kW": 0.04444676157203378,
+            "max_contiguous_tx_s": Infinity,
+            "store_obs_deficit_MJ": 0.0,
+            "store_burst_deficit_MJ": 0.0,
+            "store_usable_MJ": 4.0,
+            "store_obs_ok": true,
+            "store_burst_ok": true,
+            "peak_MW": {
+              "S": 12.25,
+              "Ku": 14.134615384615383
+            },
+            "peak_ok": true,
+            "transient_MW_per_us": {
+              "S": 61.25000000000001,
+              "Ku": 141.34615384615387
+            },
+            "face_heat_kW": 59.36912291877542,
+            "cooling_capacity_kW": 8000.0,
+            "heat_load": 0.04790446764130925,
+            "face_loop_heat_load": 0.007421140364846927,
+            "cooling_limit": "flow",
+            "backend_heat_kW": 59.40153987522347,
+            "backend_capacity_kW": 1240.0,
+            "backend_heat_load": 0.04790446764130925,
+            "heat_flux_W_cm2": 0.448082379232395,
+            "coolant_flow_L_s": 1.4842280729693853,
+            "heat_burst_deficit_MJ": 0.0,
+            "heat_burst_ok": true,
+            "max_contiguous_tx_thermal_s": Infinity,
+            "dissipation_kW": 4.444676157203379,
+            "dissipation_kW_m2": 0.33427665813328256,
+            "alloc_MW": 0.09205910964228976
+          },
+          "2": {
+            "search_energy": 0.0,
+            "confirm_energy": 0.0,
+            "at_energy": 0.0,
+            "total_energy": 0.003657074865046938,
+            "search_s_time": 0.0,
+            "confirm_s_time": 0.0,
+            "total_s_time": 3.3333333333333335e-05,
+            "confirm_ku_time": 0.0,
+            "at_ku_time": 0.0,
+            "total_ku_time": 0.0001666666666666667,
+            "burn_through_energy": 0.0,
+            "burn_through_ku_time": 0.0,
+            "calibration_s_time": 3.3333333333333335e-05,
+            "calibration_ku_time": 0.0001666666666666667,
+            "track_file_energy": 0.0,
+            "track_file_ku_time": 0.0,
+            "load": 0.04692791632184693,
+            "binding": "heat",
+            "status": "OK",
+            "p_left_kW": 19276.339592700348,
+            "bus_draw_MW": 0.1130706162390902,
+            "cap_MW": 19.34709336154457,
+            "non_tx_kW": 106.88,
+            "pumps_kW": 0.0,
+            "max_contiguous_tx_s": Infinity,
+            "store_obs_deficit_MJ": 0.0,
+            "store_burst_deficit_MJ": 0.0,
+            "store_usable_MJ": 4.0,
+            "store_obs_ok": true,
+            "store_burst_ok": true,
+            "peak_MW": {
+              "S": 12.25,
+              "Ku": 14.134615384615383
+            },
+            "peak_ok": true,
+            "transient_MW_per_us": {
+              "S": 61.25000000000001,
+              "Ku": 141.34615384615387
+            },
+            "face_heat_kW": 54.88,
+            "cooling_capacity_kW": 8000.0,
+            "heat_load": 0.04692791632184693,
+            "face_loop_heat_load": 0.00686,
+            "cooling_limit": "flow",
+            "backend_heat_kW": 58.1906162390902,
+            "backend_capacity_kW": 1240.0,
+            "backend_heat_load": 0.04692791632184693,
+            "heat_flux_W_cm2": 0.4142011834319526,
+            "coolant_flow_L_s": 1.3719999999999999,
+            "heat_burst_deficit_MJ": 0.0,
+            "heat_burst_ok": true,
+            "max_contiguous_tx_thermal_s": Infinity,
+            "dissipation_kW": 0.0,
+            "dissipation_kW_m2": 0.0,
+            "alloc_MW": 0.07075376870271356
+          },
+          "3": {
+            "search_energy": 0.0,
+            "confirm_energy": 0.0,
+            "at_energy": 0.0,
+            "total_energy": 0.003657074865046938,
+            "search_s_time": 0.0,
+            "confirm_s_time": 0.0,
+            "total_s_time": 3.3333333333333335e-05,
+            "confirm_ku_time": 0.0,
+            "at_ku_time": 0.0,
+            "total_ku_time": 0.0001666666666666667,
+            "burn_through_energy": 0.0,
+            "burn_through_ku_time": 0.0,
+            "calibration_s_time": 3.3333333333333335e-05,
+            "calibration_ku_time": 0.0001666666666666667,
+            "track_file_energy": 0.0,
+            "track_file_ku_time": 0.0,
+            "load": 0.04692791632184693,
+            "binding": "heat",
+            "status": "OK",
+            "p_left_kW": 19276.339592700348,
+            "bus_draw_MW": 0.1130706162390902,
+            "cap_MW": 19.34709336154457,
+            "non_tx_kW": 106.88,
+            "pumps_kW": 0.0,
+            "max_contiguous_tx_s": Infinity,
+            "store_obs_deficit_MJ": 0.0,
+            "store_burst_deficit_MJ": 0.0,
+            "store_usable_MJ": 4.0,
+            "store_obs_ok": true,
+            "store_burst_ok": true,
+            "peak_MW": {
+              "S": 12.25,
+              "Ku": 14.134615384615383
+            },
+            "peak_ok": true,
+            "transient_MW_per_us": {
+              "S": 61.25000000000001,
+              "Ku": 141.34615384615387
+            },
+            "face_heat_kW": 54.88,
+            "cooling_capacity_kW": 8000.0,
+            "heat_load": 0.04692791632184693,
+            "face_loop_heat_load": 0.00686,
+            "cooling_limit": "flow",
+            "backend_heat_kW": 58.1906162390902,
+            "backend_capacity_kW": 1240.0,
+            "backend_heat_load": 0.04692791632184693,
+            "heat_flux_W_cm2": 0.4142011834319526,
+            "coolant_flow_L_s": 1.3719999999999999,
+            "heat_burst_deficit_MJ": 0.0,
+            "heat_burst_ok": true,
+            "max_contiguous_tx_thermal_s": Infinity,
+            "dissipation_kW": 0.0,
+            "dissipation_kW_m2": 0.0,
+            "alloc_MW": 0.07075376870271356
+          }
+        },
+        "advice": [],
+        "scheduler_rules": [
+          "search lattice shifted every frame (grid_dithering, step 2.3): the cumulative detection criterion draws the target position in its cell anew at each revisit",
+          "S band: common TX / RX cadence of all faces (interface_mode sync): no face receives S while another transmits S (adjacent and opposite faces fail the isolation)",
+          "Ku band: common TX / RX cadence of all faces (interface_mode sync): no face receives Ku while another transmits Ku (adjacent and opposite faces fail the isolation)",
+          "S transmission and Ku reception on the same face(s) only if the S harmonic (order 5) misses the Ku channel"
+        ],
+        "separability": {
+          "GENERIC": {
+            "KKV": 0.9974,
+            "SHIP": 0.998,
+            "DEBRIS": 0.9959,
+            "DECOY": 0.9988
+          },
+          "KKV": {
+            "SHIP": 1.0,
+            "DEBRIS": 1.0,
+            "DECOY": 0.9999
+          },
+          "SHIP": {
+            "DEBRIS": 1.0,
+            "DECOY": 1.0
+          },
+          "DEBRIS": {
+            "DECOY": 1.0
+          }
+        },
+        "array_errors": {
+          "S": {
+            "loss_db": 0.00571224281655752,
+            "sidelobe_floor_db": -58.592451021244784,
+            "boresight_mrad": 0.014702684968049159,
+            "cal_time_frac": 3.3333333333333335e-05
+          },
+          "Ku": {
+            "loss_db": 0.00571224281655752,
+            "sidelobe_floor_db": -58.91465629083789,
+            "boresight_mrad": 0.0029087362879927853,
+            "cal_time_frac": 0.0001666666666666667
+          }
+        },
+        "ship_power": {
+          "draw_MW": 0.49652757098127304,
+          "budget_MW": 77.4,
+          "load": 0.006415084896398876,
+          "status": "OK",
+          "suggested_allocation_MW": [
+            21.075,
+            21.073,
+            17.626,
+            17.626
+          ],
+          "heat_MW": 0.46369570672225396,
+          "face_loops_heat_MW": 0.22851082221102925,
+          "backend_heat_MW": 0.23518488451122474,
+          "heat_rejection_MW": 35.0,
+          "heat_load": 0.013248448763492971,
+          "heat_status": "OK"
+        },
+        "track_file": null
+      },
+      "compute": {
+        "faces": {
+          "0": {
+            "jammers_nulled": 0,
+            "memory": {
+              "buffers_peak_TB": 0.0009128646524752312,
+              "flight_tables_TB": 1.408e-09,
+              "capacity_TB": 4.0,
+              "traffic_TB_per_s": 0.4602204007300715,
+              "bandwidth_TB_per_s": 200.0
+            },
+            "bands": {
+              "S": {
+                "ops_per_s": {
+                  "beamforming": 8232355103458.096,
+                  "compression": 49512624390.12277,
+                  "banks": 19114950374.09038,
+                  "cfar": 11946843983.806486,
+                  "nulling": 0.0,
+                  "tracks": 0.0,
+                  "repointing": 93.04121417797889
+                },
+                "ops_total_per_s": 8312929522299.156,
+                "bits_per_s": 3649740510593.604,
+                "open_windows_mean": 0.09310562527024499,
+                "beams_mean": 0.8400362350467445,
+                "beams_peak": 9.022400446895512,
+                "beams_max": 512,
+                "buffer_peak_GB": 0.9028646524752312,
+                "link_trsa_peak_tbps": 0.2,
+                "face_input_peak_tbps": 39.2,
+                "transport": "raw"
+              },
+              "Ku": {
+                "ops_per_s": {
+                  "beamforming": 2878726315274.281,
+                  "compression": 506007682.3792418,
+                  "banks": 976030308.367103,
+                  "cfar": 76252367.84117992,
+                  "nulling": 0.0,
+                  "tracks": 0.0,
+                  "repointing": 117.31133514027681
+                },
+                "ops_total_per_s": 2880284605750.1797,
+                "bits_per_s": 18394417349.995403,
+                "open_windows_mean": 0.046924534056110724,
+                "beams_mean": 0.046924534056110724,
+                "beams_peak": 1,
+                "beams_max": 32,
+                "buffer_peak_GB": 0.01,
+                "link_trsa_peak_tbps": 0.002,
+                "face_input_peak_tbps": 0.392,
+                "transport": "subarray_beams"
+              }
+            },
+            "ops_total_per_s": 11193214128049.336,
+            "capacity_ops_per_s": 3.99998165932536e+18,
+            "load": 2.798316362764821e-06,
+            "bits_per_s": 3668134927943.5996,
+            "power_kW": {
+              "ceiling": 50.0,
+              "static": 10.0,
+              "ops": 0.00011193214128049337,
+              "transport": 0.00018340674639717998,
+              "total": 10.000295338887678
+            },
+            "non_tx_kW_actual": 66.88029533888766,
+            "bus_draw_MW_actual": 0.09288186062703366,
+            "backend_heat_kW_actual": 19.40240749670855
+          },
+          "1": {
+            "jammers_nulled": 0,
+            "memory": {
+              "buffers_peak_TB": 0.0009128646524752312,
+              "flight_tables_TB": 1.408e-09,
+              "capacity_TB": 4.0,
+              "traffic_TB_per_s": 0.4503740032270019,
+              "bandwidth_TB_per_s": 200.0
+            },
+            "bands": {
+              "S": {
+                "ops_per_s": {
+                  "beamforming": 8055473704637.153,
+                  "compression": 48448790025.42899,
+                  "banks": 18704244188.792107,
+                  "cfar": 11690152617.995066,
+                  "nulling": 0.0,
+                  "tracks": 0.0,
+                  "repointing": 91.04211915535443
+                },
+                "ops_total_per_s": 8134316891560.411,
+                "bits_per_s": 3571321735075.0303,
+                "open_windows_mean": 0.09110514630293445,
+                "beams_mean": 0.8219871127180768,
+                "beams_peak": 9.022400446895512,
+                "beams_max": 512,
+                "buffer_peak_GB": 0.9028646524752312,
+                "link_trsa_peak_tbps": 0.2,
+                "face_input_peak_tbps": 39.2,
+                "transport": "raw"
+              },
+              "Ku": {
+                "ops_per_s": {
+                  "beamforming": 2868870581114.8276,
+                  "compression": 504275292.19900495,
+                  "banks": 972688728.0300648,
+                  "cfar": 75991306.87734881,
+                  "nulling": 0.0,
+                  "tracks": 0.0,
+                  "repointing": 116.90970288822895
+                },
+                "ops_total_per_s": 2870423536558.8438,
+                "bits_per_s": 18331441412.8743,
+                "open_windows_mean": 0.04676388115529158,
+                "beams_mean": 0.04676388115529158,
+                "beams_peak": 1,
+                "beams_max": 32,
+                "buffer_peak_GB": 0.01,
+                "link_trsa_peak_tbps": 0.002,
+                "face_input_peak_tbps": 0.392,
+                "transport": "subarray_beams"
+              }
+            },
+            "ops_total_per_s": 11004740428119.254,
+            "capacity_ops_per_s": 3.999982051734118e+18,
+            "load": 2.7511974518356533e-06,
+            "bits_per_s": 3589653176487.905,
+            "power_kW": {
+              "ceiling": 50.0,
+              "static": 10.0,
+              "ops": 0.00011004740428119255,
+              "transport": 0.00017948265882439523,
+              "total": 10.000289530063107
+            },
+            "non_tx_kW_actual": 66.8802895300631,
+            "bus_draw_MW_actual": 0.09287140183157416,
+            "backend_heat_kW_actual": 19.401829405286577
+          },
+          "2": {
+            "jammers_nulled": 0,
+            "memory": {
+              "buffers_peak_TB": 0.0,
+              "flight_tables_TB": 0.0,
+              "capacity_TB": 4.0,
+              "traffic_TB_per_s": 0.0,
+              "bandwidth_TB_per_s": 200.0
+            },
+            "bands": {
+              "S": {
+                "ops_per_s": {
+                  "beamforming": 0.0,
+                  "compression": 0.0,
+                  "banks": 0.0,
+                  "cfar": 0.0,
+                  "nulling": 0.0,
+                  "tracks": 0.0,
+                  "repointing": 0.0
+                },
+                "ops_total_per_s": 0.0,
+                "bits_per_s": 0.0,
+                "open_windows_mean": 0,
+                "beams_mean": 0,
+                "beams_peak": 0.0,
+                "beams_max": 512,
+                "buffer_peak_GB": 0.0,
+                "link_trsa_peak_tbps": 0.0,
+                "face_input_peak_tbps": 0.0,
+                "transport": "raw"
+              },
+              "Ku": {
+                "ops_per_s": {
+                  "beamforming": 0.0,
+                  "compression": 0.0,
+                  "banks": 0.0,
+                  "cfar": 0.0,
+                  "nulling": 0.0,
+                  "tracks": 0.0,
+                  "repointing": 0.0
+                },
+                "ops_total_per_s": 0.0,
+                "bits_per_s": 0.0,
+                "open_windows_mean": 0,
+                "beams_mean": 0,
+                "beams_peak": 0.0,
+                "beams_max": 32,
+                "buffer_peak_GB": 0.0,
+                "link_trsa_peak_tbps": 0.0,
+                "face_input_peak_tbps": 0.0,
+                "transport": "subarray_beams"
+              }
+            },
+            "ops_total_per_s": 0.0,
+            "capacity_ops_per_s": 4e+18,
+            "load": 0.0,
+            "bits_per_s": 0.0,
+            "power_kW": {
+              "ceiling": 50.0,
+              "static": 10.0,
+              "ops": 0.0,
+              "transport": 0.0,
+              "total": 10.0
+            },
+            "non_tx_kW_actual": 66.88,
+            "bus_draw_MW_actual": 0.07075376884422112,
+            "backend_heat_kW_actual": 18.190616239090197
+          },
+          "3": {
+            "jammers_nulled": 0,
+            "memory": {
+              "buffers_peak_TB": 0.0,
+              "flight_tables_TB": 0.0,
+              "capacity_TB": 4.0,
+              "traffic_TB_per_s": 0.0,
+              "bandwidth_TB_per_s": 200.0
+            },
+            "bands": {
+              "S": {
+                "ops_per_s": {
+                  "beamforming": 0.0,
+                  "compression": 0.0,
+                  "banks": 0.0,
+                  "cfar": 0.0,
+                  "nulling": 0.0,
+                  "tracks": 0.0,
+                  "repointing": 0.0
+                },
+                "ops_total_per_s": 0.0,
+                "bits_per_s": 0.0,
+                "open_windows_mean": 0,
+                "beams_mean": 0,
+                "beams_peak": 0.0,
+                "beams_max": 512,
+                "buffer_peak_GB": 0.0,
+                "link_trsa_peak_tbps": 0.0,
+                "face_input_peak_tbps": 0.0,
+                "transport": "raw"
+              },
+              "Ku": {
+                "ops_per_s": {
+                  "beamforming": 0.0,
+                  "compression": 0.0,
+                  "banks": 0.0,
+                  "cfar": 0.0,
+                  "nulling": 0.0,
+                  "tracks": 0.0,
+                  "repointing": 0.0
+                },
+                "ops_total_per_s": 0.0,
+                "bits_per_s": 0.0,
+                "open_windows_mean": 0,
+                "beams_mean": 0,
+                "beams_peak": 0.0,
+                "beams_max": 32,
+                "buffer_peak_GB": 0.0,
+                "link_trsa_peak_tbps": 0.0,
+                "face_input_peak_tbps": 0.0,
+                "transport": "subarray_beams"
+              }
+            },
+            "ops_total_per_s": 0.0,
+            "capacity_ops_per_s": 4e+18,
+            "load": 0.0,
+            "bits_per_s": 0.0,
+            "power_kW": {
+              "ceiling": 50.0,
+              "static": 10.0,
+              "ops": 0.0,
+              "transport": 0.0,
+              "total": 10.0
+            },
+            "non_tx_kW_actual": 66.88,
+            "bus_draw_MW_actual": 0.07075376884422112,
+            "backend_heat_kW_actual": 18.190616239090197
+          }
+        },
+        "sectors": {
+          "FAR_SHIP": {
+            "processing_s": 2.239423571309894e-06,
+            "reselect_ops": 220000.0
+          }
+        },
+        "reselect_ops": {
+          "FAR_SHIP": 220000.0
+        },
+        "flags": []
+      },
+      "power_allocation": {
+        "ship_MW": 77.4,
+        "need_MW": 0.3256816658678486,
+        "drawn_MW": 0.3256816652164852,
+        "status": "OK",
+        "faces": {
+          "0": {
+            "need_MW": 0.09211501835299835,
+            "cap_MW": 19.34709336154457,
+            "capped": false,
+            "alloc_MW": 0.09211501816876833,
+            "always_on_MW": 0.0708012341909643,
+            "load": 0.0047611812602347614
+          },
+          "1": {
+            "need_MW": 0.09205910982640798,
+            "cap_MW": 19.34709336154457,
+            "capped": false,
+            "alloc_MW": 0.09205910964228976,
+            "always_on_MW": 0.07080109631487451,
+            "load": 0.0047582914966126195
+          },
+          "2": {
+            "need_MW": 0.0707537688442211,
+            "cap_MW": 19.34709336154457,
+            "capped": false,
+            "alloc_MW": 0.07075376870271356,
+            "always_on_MW": 0.0707537688442211,
+            "load": 0.003657074865046938
+          },
+          "3": {
+            "need_MW": 0.0707537688442211,
+            "cap_MW": 19.34709336154457,
+            "capped": false,
+            "alloc_MW": 0.07075376870271356,
+            "always_on_MW": 0.0707537688442211,
+            "load": 0.003657074865046938
+          }
+        },
+        "tiers": [
+          {
+            "tier": "always-on",
+            "need_MW": 0.283109868194281,
+            "served_MW": 0.283109868194281,
+            "fraction": 1.0
+          },
+          {
+            "tier": "P2 confirmation / initiation",
+            "need_MW": 0.005677073185247189,
+            "served_MW": 0.005677073185247189,
+            "fraction": 1.0
+          },
+          {
+            "tier": "P4_1 search",
+            "need_MW": 0.03689472448832034,
+            "served_MW": 0.03689472448832034,
+            "fraction": 1.0
+          }
+        ],
+        "partial": [],
+        "flags": [],
+        "rule": {
+          "status": "OK",
+          "demands": [
+            {
+              "label": "always-on",
+              "sector": null,
+              "tier": "always-on",
+              "kind": "other",
+              "level": 1.0,
+              "unserved_share": 0.0,
+              "moved_share": 0.0,
+              "faces": {
+                "0": {
+                  "share": 0.25008395024357727,
+                  "energy": 70801.23404936184,
+                  "S time": 3.333333326666667e-05,
+                  "Ku time": 0.00016666666633333337
+                },
+                "1": {
+                  "share": 0.25008346323798236,
+                  "energy": 70801.09617327232,
+                  "S time": 3.333333326666667e-05,
+                  "Ku time": 0.00016666666633333337
+                },
+                "2": {
+                  "share": 0.24991629325922013,
+                  "energy": 70753.76870271357,
+                  "S time": 3.333333326666667e-05,
+                  "Ku time": 0.00016666666633333337
+                },
+                "3": {
+                  "share": 0.24991629325922013,
+                  "energy": 70753.76870271357,
+                  "S time": 3.333333326666667e-05,
+                  "Ku time": 0.00016666666633333337
+                }
+              }
+            },
+            {
+              "label": "search FAR_SHIP",
+              "sector": "FAR_SHIP",
+              "tier": "P4_1 search",
+              "kind": "search",
+              "level": 1.0,
+              "unserved_share": 0.0,
+              "moved_share": 0.0,
+              "faces": {
+                "0": {
+                  "share": 0.5006153346865048,
+                  "energy": 18470.087072785427,
+                  "S time": 0.0014250261179137858,
+                  "Ku time": 0.0
+                },
+                "1": {
+                  "share": 0.49938466531349524,
+                  "energy": 18424.637341745463,
+                  "S time": 0.0014215229571483382,
+                  "Ku time": 0.0
+                }
+              },
+              "rho": 1.0,
+              "rr_tenable_s": 120.0
+            },
+            {
+              "label": "confirmation FAR_SHIP",
+              "sector": "FAR_SHIP",
+              "tier": "P2 confirmation / initiation",
+              "kind": "other",
+              "level": 1.0,
+              "unserved_share": 0.0,
+              "moved_share": 0.0,
+              "faces": {
+                "0": {
+                  "share": 0.5008573786868773,
+                  "energy": 2843.6970466210555,
+                  "S time": 0.0,
+                  "Ku time": 0.0001876981358490466
+                },
+                "1": {
+                  "share": 0.4991426213131227,
+                  "energy": 2833.3761272719867,
+                  "S time": 0.0,
+                  "Ku time": 0.00018705552424705526
+                }
+              }
+            }
+          ],
+          "faces": {
+            "0": {
+              "energy": 92115.01816876832,
+              "energy load": 0.004761181250712399,
+              "S time": 0.0014583594511804524,
+              "S time load": 0.0014583594511804524,
+              "Ku time": 0.00035436480218237995,
+              "Ku time load": 0.00035436480218237995,
+              "energy cap": 19347093.361544568,
+              "moved": {
+                "energy": 0.0,
+                "S time": 0.0,
+                "Ku time": 0.0
+              }
+            },
+            "1": {
+              "energy": 92059.10964228977,
+              "energy load": 0.004758291487096037,
+              "S time": 0.0014548562904150048,
+              "S time load": 0.0014548562904150048,
+              "Ku time": 0.0003537221905803886,
+              "Ku time load": 0.0003537221905803886,
+              "energy cap": 19347093.361544568,
+              "moved": {
+                "energy": 0.0,
+                "S time": 0.0,
+                "Ku time": 0.0
+              }
+            },
+            "2": {
+              "energy": 70753.76870271357,
+              "energy load": 0.003657074857732788,
+              "S time": 3.333333326666667e-05,
+              "S time load": 3.333333326666667e-05,
+              "Ku time": 0.00016666666633333337,
+              "Ku time load": 0.00016666666633333337,
+              "energy cap": 19347093.361544568,
+              "moved": {
+                "energy": 0.0,
+                "S time": 0.0,
+                "Ku time": 0.0
+              }
+            },
+            "3": {
+              "energy": 70753.76870271357,
+              "energy load": 0.003657074857732788,
+              "S time": 3.333333326666667e-05,
+              "S time load": 3.333333326666667e-05,
+              "Ku time": 0.00016666666633333337,
+              "Ku time load": 0.00016666666633333337,
+              "energy cap": 19347093.361544568,
+              "moved": {
+                "energy": 0.0,
+                "S time": 0.0,
+                "Ku time": 0.0
+              }
+            }
+          },
+          "ship": {
+            "energy": 325681.6652164852,
+            "energy load": 0.00420777345240937,
+            "cap": 77400000.0
+          },
+          "ceiling": 0.8,
+          "binding": [],
+          "flags": []
+        }
+      },
+      "scheduler": {
+        "faces": {
+          "0": {
+            "S": {
+              "load": 0.0014583594540971713,
+              "capacity": 1.0,
+              "feasible": true,
+              "load_by_priority": {
+                "P0": 3.3333333333333335e-05,
+                "P4_1": 0.001425026120763838
+              },
+              "stretch": {},
+              "mean_wait_s": {
+                "calibration S": 1.2575050623879699e-06,
+                "search FAR_SHIP": 1.2593416351675547e-06
+              },
+              "timeline": {
+                "max_delay_s": {
+                  "calibration S": 0.0,
+                  "search FAR_SHIP": 0.0
+                },
+                "revisit_spread_s": {
+                  "search FAR_SHIP": 0.0
+                },
+                "late_update_frac": 0.0,
+                "calibration_delay_s": 0.0,
+                "recharge_pauses": 0,
+                "pause_time_s": 0.0,
+                "end_s": 59.09073045803128
+              }
+            },
+            "Ku": {
+              "load": 0.0003543648028911095,
+              "capacity": 1.0,
+              "feasible": true,
+              "load_by_priority": {
+                "P0": 0.0001666666666666667,
+                "P2": 0.00018769813622444286
+              },
+              "stretch": {},
+              "mean_wait_s": {
+                "calibration Ku": 4.5777131266696395e-06,
+                "confirmation FAR_SHIP": 4.579335882126881e-06
+              },
+              "timeline": {
+                "max_delay_s": {
+                  "calibration Ku": 0.0,
+                  "confirmation FAR_SHIP": 0.0
+                },
+                "revisit_spread_s": {},
+                "late_update_frac": 0.0,
+                "calibration_delay_s": 0.0,
+                "recharge_pauses": 0,
+                "pause_time_s": 0.0,
+                "end_s": 43.79569628412857
+              }
+            }
+          },
+          "1": {
+            "S": {
+              "load": 0.0014548562933247174,
+              "capacity": 1.0,
+              "feasible": true,
+              "load_by_priority": {
+                "P0": 3.3333333333333335e-05,
+                "P4_1": 0.001421522959991384
+              },
+              "stretch": {},
+              "mean_wait_s": {
+                "calibration S": 1.2759832300627767e-06,
+                "search FAR_SHIP": 1.2778423069849704e-06
+              },
+              "timeline": {
+                "max_delay_s": {
+                  "calibration S": 0.0,
+                  "search FAR_SHIP": 0.0
+                },
+                "revisit_spread_s": {
+                  "search FAR_SHIP": 0.0
+                },
+                "late_update_frac": 0.0,
+                "calibration_delay_s": 0.0,
+                "recharge_pauses": 0,
+                "pause_time_s": 0.0,
+                "end_s": 59.188817577383986
+              }
+            },
+            "Ku": {
+              "load": 0.000353722191287833,
+              "capacity": 1.0,
+              "feasible": true,
+              "load_by_priority": {
+                "P0": 0.0001666666666666667,
+                "P2": 0.0001870555246211663
+              },
+              "stretch": {},
+              "mean_wait_s": {
+                "calibration Ku": 4.5829850596181936e-06,
+                "confirmation FAR_SHIP": 4.5846067367593125e-06
+              },
+              "timeline": {
+                "max_delay_s": {
+                  "calibration Ku": 0.0,
+                  "confirmation FAR_SHIP": 0.0
+                },
+                "revisit_spread_s": {},
+                "late_update_frac": 0.0,
+                "calibration_delay_s": 0.0,
+                "recharge_pauses": 0,
+                "pause_time_s": 0.0,
+                "end_s": 55.47593287703904
+              }
+            }
+          },
+          "2": {
+            "S": {
+              "load": 3.3333333333333335e-05,
+              "capacity": 1.0,
+              "feasible": true,
+              "load_by_priority": {
+                "P0": 3.3333333333333335e-05
+              },
+              "stretch": {},
+              "mean_wait_s": {
+                "calibration S": 1.666722224074136e-07
+              },
+              "timeline": {
+                "max_delay_s": {
+                  "calibration S": 0.0
+                },
+                "revisit_spread_s": {},
+                "late_update_frac": 0.0,
+                "calibration_delay_s": 0.0,
+                "recharge_pauses": 0,
+                "pause_time_s": 0.0,
+                "end_s": 0.01
+              }
+            },
+            "Ku": {
+              "load": 0.0001666666666666667,
+              "capacity": 1.0,
+              "feasible": true,
+              "load_by_priority": {
+                "P0": 0.0001666666666666667
+              },
+              "stretch": {},
+              "mean_wait_s": {
+                "calibration Ku": 4.167361226871146e-06
+              },
+              "timeline": {
+                "max_delay_s": {
+                  "calibration Ku": 0.0
+                },
+                "revisit_spread_s": {},
+                "late_update_frac": 0.0,
+                "calibration_delay_s": 0.0,
+                "recharge_pauses": 0,
+                "pause_time_s": 0.0,
+                "end_s": 0.05
+              }
+            }
+          },
+          "3": {
+            "S": {
+              "load": 3.3333333333333335e-05,
+              "capacity": 1.0,
+              "feasible": true,
+              "load_by_priority": {
+                "P0": 3.3333333333333335e-05
+              },
+              "stretch": {},
+              "mean_wait_s": {
+                "calibration S": 1.666722224074136e-07
+              },
+              "timeline": {
+                "max_delay_s": {
+                  "calibration S": 0.0
+                },
+                "revisit_spread_s": {},
+                "late_update_frac": 0.0,
+                "calibration_delay_s": 0.0,
+                "recharge_pauses": 0,
+                "pause_time_s": 0.0,
+                "end_s": 0.01
+              }
+            },
+            "Ku": {
+              "load": 0.0001666666666666667,
+              "capacity": 1.0,
+              "feasible": true,
+              "load_by_priority": {
+                "P0": 0.0001666666666666667
+              },
+              "stretch": {},
+              "mean_wait_s": {
+                "calibration Ku": 4.167361226871146e-06
+              },
+              "timeline": {
+                "max_delay_s": {
+                  "calibration Ku": 0.0
+                },
+                "revisit_spread_s": {},
+                "late_update_frac": 0.0,
+                "calibration_delay_s": 0.0,
+                "recharge_pauses": 0,
+                "pause_time_s": 0.0,
+                "end_s": 0.05
+              }
+            }
+          }
+        },
+        "slots": {
+          "S": 0.0014583594540971713,
+          "Ku": 0.0003543648028911095
+        },
+        "eclipse_db": {
+          "S": 0.006338197444707579,
+          "Ku": 0.0015392595305738718
+        },
+        "sectors": [
+          {
+            "id": "FAR_SHIP",
+            "priority": "P4_1",
+            "confirm_mode": "KU1+7",
+            "latency_q95_s": 0.20458381109841972,
+            "latency_required_s": 300.0,
+            "latency_ok": true,
+            "go_cfar_advised": false,
+            "scan": {
+              "0": {
+                "pointings": 114,
+                "plan_positions": 111.7,
+                "frame_tx_s": 0.17561411662222842,
+                "uniformity": {
+                  "10%": 0.6363636363636364,
+                  "25%": 0.6,
+                  "50%": 0.76
+                },
+                "mean_step_deg": 7.805839305007176,
+                "pointing_rate_hz": 0.95
+              },
+              "1": {
+                "pointings": 110,
+                "plan_positions": 109.3,
+                "frame_tx_s": 0.1715732028907287,
+                "uniformity": {
+                  "10%": 0.5454545454545454,
+                  "25%": 0.75,
+                  "50%": 1.0
+                },
+                "mean_step_deg": 8.367589827693052,
+                "pointing_rate_hz": 0.9166666666666666
+              }
+            }
+          }
+        ],
+        "flags": [],
+        "harmonic_faces": [],
+        "frame_interleaved_checked": true
+      }
+    }
+  },
+  "redundancy": [],
+  "verdict": {
+    "state": "OK",
+    "load_ceiling": 0.8,
+    "counts": {
+      "OK": 83,
+      "ALERT": 0,
+      "DEGRADED": 0,
+      "NOK": 0
+    },
+    "limiting": {
+      "object": "F1",
+      "resource": "processing power",
+      "load": 0.20000584047934716,
+      "state": "OK"
+    },
+    "faces": {
+      "0": {
+        "resource": "processing power",
+        "load": 0.20000584047934716,
+        "state": "OK"
+      },
+      "1": {
+        "resource": "processing power",
+        "load": 0.20000572463765962,
+        "state": "OK"
+      },
+      "2": {
+        "resource": "processing power",
+        "load": 0.2,
+        "state": "OK"
+      },
+      "3": {
+        "resource": "processing power",
+        "load": 0.2,
+        "state": "OK"
+      }
+    },
+    "ship": {
+      "object": "ship",
+      "resource": "energy",
+      "load": 0.004199630869517544
+    },
+    "nok_priorities": [],
+    "saturation": {
+      "state_at_spec": "nominal",
+      "p2_unreachable": [],
+      "mode": "PRIO_SEARCH",
+      "load_ceiling": null,
+      "brackets": {},
+      "first_shed": null
+    },
+    "constraints": [
+      {
+        "id": "FAR_SHIP.plan",
+        "family": "sector",
+        "object": "FAR_SHIP",
+        "quantity": "plan",
+        "kind": "spec",
+        "value": "OK",
+        "limit": "OK",
+        "unit": "",
+        "load": 0.0,
+        "state": "OK",
+        "priority": "P4_1",
+        "step": "3.1",
+        "note": "",
+        "with_reuse": {
+          "value": "OK",
+          "unit": "",
+          "load": 0.0,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "FAR_SHIP.range",
+        "family": "sector",
+        "object": "FAR_SHIP",
+        "quantity": "range",
+        "kind": "spec",
+        "value": 16457,
+        "limit": 15000.0,
+        "unit": "km",
+        "load": 0.0,
+        "state": "OK",
+        "priority": "P4_1",
+        "step": "3.1",
+        "note": "",
+        "with_reuse": {
+          "value": 16457,
+          "unit": "km",
+          "load": 0.0,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "FAR_SHIP.revisit",
+        "family": "sector",
+        "object": "FAR_SHIP",
+        "quantity": "revisit",
+        "kind": "spec",
+        "value": 120.0,
+        "limit": 120.0,
+        "unit": "s",
+        "load": 1.0,
+        "state": "OK",
+        "priority": "P4_1",
+        "step": "2.3",
+        "note": "",
+        "with_reuse": {
+          "value": 1.0,
+          "unit": "s",
+          "load": 1.0,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "FAR_SHIP.confirmation mode",
+        "family": "confirmation",
+        "object": "FAR_SHIP",
+        "quantity": "confirmation mode",
+        "kind": "spec",
+        "value": "KU1+7",
+        "limit": "admissible",
+        "unit": "",
+        "load": 0.0,
+        "state": "OK",
+        "priority": "P2",
+        "step": "3.2",
+        "note": "",
+        "with_reuse": {
+          "value": null,
+          "unit": "",
+          "load": null,
+          "state": "NOK"
+        }
+      },
+      {
+        "id": "FAR_SHIP.P confirm",
+        "family": "confirmation",
+        "object": "FAR_SHIP",
+        "quantity": "P confirm",
+        "kind": "spec",
+        "value": 0.999503074817445,
+        "limit": 0.9995,
+        "unit": "",
+        "load": 0.9938503651100146,
+        "state": "OK",
+        "priority": "P2",
+        "step": "3.2",
+        "note": ""
+      },
+      {
+        "id": "FAR_SHIP.confirmation latency",
+        "family": "confirmation",
+        "object": "FAR_SHIP",
+        "quantity": "confirmation latency",
+        "kind": "spec",
+        "value": 0.2045177058770395,
+        "limit": 300.0,
+        "unit": "s",
+        "load": 0.0006817256862567983,
+        "state": "OK",
+        "priority": "P2",
+        "step": "4.3",
+        "note": "95 % quantile",
+        "with_reuse": {
+          "value": 0.0,
+          "unit": "s",
+          "load": 0.0,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F1.energy",
+        "family": "face",
+        "object": "F1",
+        "quantity": "energy",
+        "kind": "resource",
+        "value": 0.004744851768388668,
+        "limit": 1.0,
+        "unit": "",
+        "load": 0.004744851768388668,
+        "state": "OK",
+        "priority": null,
+        "step": "5.2",
+        "note": "",
+        "with_reuse": {
+          "value": 0.11844844267090399,
+          "unit": "",
+          "load": 0.11844844267090399,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F1.S time",
+        "family": "face",
+        "object": "F1",
+        "quantity": "S time",
+        "kind": "resource",
+        "value": 0.0014583594540971713,
+        "limit": 1.0,
+        "unit": "",
+        "load": 0.0014583594540971713,
+        "state": "OK",
+        "priority": null,
+        "step": "4.3",
+        "note": "",
+        "with_reuse": {
+          "value": 0.17103646782499388,
+          "unit": "",
+          "load": 0.17103646782499388,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F1.Ku time",
+        "family": "face",
+        "object": "F1",
+        "quantity": "Ku time",
+        "kind": "resource",
+        "value": 0.00033343106701345834,
+        "limit": 1.0,
+        "unit": "",
+        "load": 0.00033343106701345834,
+        "state": "OK",
+        "priority": null,
+        "step": "4.3",
+        "note": "",
+        "with_reuse": {
+          "value": 0.0002010542806742926,
+          "unit": "",
+          "load": 0.0002010542806742926,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F1.heat",
+        "family": "face",
+        "object": "F1",
+        "quantity": "heat",
+        "kind": "resource",
+        "value": 0.04789098006507637,
+        "limit": 1.0,
+        "unit": "",
+        "load": 0.04789098006507637,
+        "state": "OK",
+        "priority": null,
+        "step": "4.2",
+        "note": "",
+        "with_reuse": {
+          "value": 0.14497145240698417,
+          "unit": "",
+          "load": 0.14497145240698417,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F1.compute",
+        "family": "face",
+        "object": "F1",
+        "quantity": "compute",
+        "kind": "resource",
+        "value": 2.718007362233849e-06,
+        "limit": 1.0,
+        "unit": "",
+        "load": 2.718007362233849e-06,
+        "state": "OK",
+        "priority": null,
+        "step": "4.4",
+        "note": "",
+        "with_reuse": {
+          "value": 0.0002495244906152422,
+          "unit": "",
+          "load": 0.0002495244906152422,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F1.memory",
+        "family": "face",
+        "object": "F1",
+        "quantity": "memory",
+        "kind": "resource",
+        "value": 0.0002282165151188078,
+        "limit": 1.0,
+        "unit": "",
+        "load": 0.0002282165151188078,
+        "state": "OK",
+        "priority": null,
+        "step": "4.4",
+        "note": "",
+        "with_reuse": {
+          "value": 0.0027085943094256933,
+          "unit": "",
+          "load": 0.0027085943094256933,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F1.memory bandwidth",
+        "family": "face",
+        "object": "F1",
+        "quantity": "memory bandwidth",
+        "kind": "resource",
+        "value": 0.0022998067287429277,
+        "limit": 1.0,
+        "unit": "",
+        "load": 0.0022998067287429277,
+        "state": "OK",
+        "priority": null,
+        "step": "4.4",
+        "note": "",
+        "with_reuse": {
+          "value": 0.27473858177657634,
+          "unit": "",
+          "load": 0.27473858177657634,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F1.S beams",
+        "family": "face",
+        "object": "F1",
+        "quantity": "S beams",
+        "kind": "resource",
+        "value": 0.017621875872842797,
+        "limit": 1.0,
+        "unit": "",
+        "load": 0.017621875872842797,
+        "state": "OK",
+        "priority": null,
+        "step": "4.4",
+        "note": "",
+        "with_reuse": {
+          "value": 0.21146251047411357,
+          "unit": "",
+          "load": 0.21146251047411357,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F1.Ku beams",
+        "family": "face",
+        "object": "F1",
+        "quantity": "Ku beams",
+        "kind": "resource",
+        "value": 0.03125,
+        "limit": 1.0,
+        "unit": "",
+        "load": 0.03125,
+        "state": "OK",
+        "priority": null,
+        "step": "4.4",
+        "note": "",
+        "with_reuse": {
+          "value": 0.0,
+          "unit": "",
+          "load": 0.0,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F1.S TRSA link",
+        "family": "face",
+        "object": "F1",
+        "quantity": "S TRSA link",
+        "kind": "resource",
+        "value": 0.2,
+        "limit": 4.0,
+        "unit": "Tbit/s",
+        "load": 0.05,
+        "state": "OK",
+        "priority": null,
+        "step": "4.4",
+        "note": "",
+        "with_reuse": {
+          "value": 0.2,
+          "unit": "Tbit/s",
+          "load": 0.05,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F1.S processor input",
+        "family": "face",
+        "object": "F1",
+        "quantity": "S processor input",
+        "kind": "resource",
+        "value": 39.2,
+        "limit": 400.0,
+        "unit": "Tbit/s",
+        "load": 0.098,
+        "state": "OK",
+        "priority": null,
+        "step": "4.4",
+        "note": "",
+        "with_reuse": {
+          "value": 39.2,
+          "unit": "Tbit/s",
+          "load": 0.098,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F1.Ku TRSA link",
+        "family": "face",
+        "object": "F1",
+        "quantity": "Ku TRSA link",
+        "kind": "resource",
+        "value": 0.002,
+        "limit": 4.0,
+        "unit": "Tbit/s",
+        "load": 0.0005,
+        "state": "OK",
+        "priority": null,
+        "step": "4.4",
+        "note": "",
+        "with_reuse": {
+          "value": 0.0,
+          "unit": "Tbit/s",
+          "load": 0.0,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F1.Ku processor input",
+        "family": "face",
+        "object": "F1",
+        "quantity": "Ku processor input",
+        "kind": "resource",
+        "value": 0.392,
+        "limit": 400.0,
+        "unit": "Tbit/s",
+        "load": 0.00098,
+        "state": "OK",
+        "priority": null,
+        "step": "4.4",
+        "note": "",
+        "with_reuse": {
+          "value": 0.0,
+          "unit": "Tbit/s",
+          "load": 0.0,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F1.processing power",
+        "family": "face",
+        "object": "F1",
+        "quantity": "processing power",
+        "kind": "resource",
+        "value": 10.000292023967358,
+        "limit": 50.0,
+        "unit": "kW",
+        "load": 0.20000584047934716,
+        "state": "OK",
+        "priority": null,
+        "step": "4.4",
+        "note": "",
+        "with_reuse": {
+          "value": 10.03187395849032,
+          "unit": "kW",
+          "load": 0.20063747916980637,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F1.storage (observation)",
+        "family": "face",
+        "object": "F1",
+        "quantity": "storage (observation)",
+        "kind": "resource",
+        "value": 0.0,
+        "limit": 4.0,
+        "unit": "MJ",
+        "load": 0.0,
+        "state": "OK",
+        "priority": null,
+        "step": "4.1",
+        "note": "",
+        "with_reuse": {
+          "value": 0.0,
+          "unit": "MJ",
+          "load": 0.0,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F1.storage (burst)",
+        "family": "face",
+        "object": "F1",
+        "quantity": "storage (burst)",
+        "kind": "spec",
+        "value": 0.0,
+        "limit": 4.0,
+        "unit": "MJ",
+        "load": null,
+        "state": "OK",
+        "priority": null,
+        "step": "4.1",
+        "note": "",
+        "with_reuse": {
+          "value": 0.0,
+          "unit": "MJ",
+          "load": null,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F1.heat (burst)",
+        "family": "face",
+        "object": "F1",
+        "quantity": "heat (burst)",
+        "kind": "spec",
+        "value": 0.0,
+        "limit": 0.0,
+        "unit": "MJ",
+        "load": null,
+        "state": "OK",
+        "priority": null,
+        "step": "4.2",
+        "note": "",
+        "with_reuse": {
+          "value": 0.0,
+          "unit": "MJ",
+          "load": null,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F1.peak power",
+        "family": "face",
+        "object": "F1",
+        "quantity": "peak power",
+        "kind": "spec",
+        "value": {
+          "S": 12.25,
+          "Ku": 14.134615384615383
+        },
+        "limit": null,
+        "unit": "",
+        "load": 0.0,
+        "state": "OK",
+        "priority": null,
+        "step": "4.1",
+        "note": "",
+        "with_reuse": {
+          "value": {
+            "S": 12.25,
+            "Ku": 14.134615384615383
+          },
+          "unit": "",
+          "load": 0.0,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F2.energy",
+        "family": "face",
+        "object": "F2",
+        "quantity": "energy",
+        "kind": "resource",
+        "value": 0.00474204572997346,
+        "limit": 1.0,
+        "unit": "",
+        "load": 0.00474204572997346,
+        "state": "OK",
+        "priority": null,
+        "step": "5.2",
+        "note": "",
+        "with_reuse": {
+          "value": 0.1181659377468679,
+          "unit": "",
+          "load": 0.1181659377468679,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F2.S time",
+        "family": "face",
+        "object": "F2",
+        "quantity": "S time",
+        "kind": "resource",
+        "value": 0.0014548562933247174,
+        "limit": 1.0,
+        "unit": "",
+        "load": 0.0014548562933247174,
+        "state": "OK",
+        "priority": null,
+        "step": "4.3",
+        "note": "",
+        "with_reuse": {
+          "value": 0.17061608853229943,
+          "unit": "",
+          "load": 0.17061608853229943,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F2.Ku time",
+        "family": "face",
+        "object": "F2",
+        "quantity": "Ku time",
+        "kind": "resource",
+        "value": 0.00033289416980343615,
+        "limit": 1.0,
+        "unit": "",
+        "load": 0.00033289416980343615,
+        "state": "OK",
+        "priority": null,
+        "step": "4.3",
+        "note": "",
+        "with_reuse": {
+          "value": 0.0002010542806742926,
+          "unit": "",
+          "load": 0.0002010542806742926,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F2.heat",
+        "family": "face",
+        "object": "F2",
+        "quantity": "heat",
+        "kind": "resource",
+        "value": 0.047890590067205294,
+        "limit": 1.0,
+        "unit": "",
+        "load": 0.047890590067205294,
+        "state": "OK",
+        "priority": null,
+        "step": "4.2",
+        "note": "",
+        "with_reuse": {
+          "value": 0.14471615687888736,
+          "unit": "",
+          "load": 0.14471615687888736,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F2.compute",
+        "family": "face",
+        "object": "F2",
+        "quantity": "compute",
+        "kind": "resource",
+        "value": 2.671294015982803e-06,
+        "limit": 1.0,
+        "unit": "",
+        "load": 2.671294015982803e-06,
+        "state": "OK",
+        "priority": null,
+        "step": "4.4",
+        "note": "",
+        "with_reuse": {
+          "value": 0.00024416030299635234,
+          "unit": "",
+          "load": 0.00024416030299635234,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F2.memory",
+        "family": "face",
+        "object": "F2",
+        "quantity": "memory",
+        "kind": "resource",
+        "value": 0.0002282165151188078,
+        "limit": 1.0,
+        "unit": "",
+        "load": 0.0002282165151188078,
+        "state": "OK",
+        "priority": null,
+        "step": "4.4",
+        "note": "",
+        "with_reuse": {
+          "value": 0.0024828781463068854,
+          "unit": "",
+          "load": 0.0024828781463068854,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F2.memory bandwidth",
+        "family": "face",
+        "object": "F2",
+        "quantity": "memory bandwidth",
+        "kind": "resource",
+        "value": 0.002250581282305662,
+        "limit": 1.0,
+        "unit": "",
+        "load": 0.002250581282305662,
+        "state": "OK",
+        "priority": null,
+        "step": "4.4",
+        "note": "",
+        "with_reuse": {
+          "value": 0.26883551466588895,
+          "unit": "",
+          "load": 0.26883551466588895,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F2.S beams",
+        "family": "face",
+        "object": "F2",
+        "quantity": "S beams",
+        "kind": "resource",
+        "value": 0.017621875872842797,
+        "limit": 1.0,
+        "unit": "",
+        "load": 0.017621875872842797,
+        "state": "OK",
+        "priority": null,
+        "step": "4.4",
+        "note": "",
+        "with_reuse": {
+          "value": 0.19384063460127077,
+          "unit": "",
+          "load": 0.19384063460127077,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F2.Ku beams",
+        "family": "face",
+        "object": "F2",
+        "quantity": "Ku beams",
+        "kind": "resource",
+        "value": 0.03125,
+        "limit": 1.0,
+        "unit": "",
+        "load": 0.03125,
+        "state": "OK",
+        "priority": null,
+        "step": "4.4",
+        "note": "",
+        "with_reuse": {
+          "value": 0.0,
+          "unit": "",
+          "load": 0.0,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F2.S TRSA link",
+        "family": "face",
+        "object": "F2",
+        "quantity": "S TRSA link",
+        "kind": "resource",
+        "value": 0.2,
+        "limit": 4.0,
+        "unit": "Tbit/s",
+        "load": 0.05,
+        "state": "OK",
+        "priority": null,
+        "step": "4.4",
+        "note": "",
+        "with_reuse": {
+          "value": 0.2,
+          "unit": "Tbit/s",
+          "load": 0.05,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F2.S processor input",
+        "family": "face",
+        "object": "F2",
+        "quantity": "S processor input",
+        "kind": "resource",
+        "value": 39.2,
+        "limit": 400.0,
+        "unit": "Tbit/s",
+        "load": 0.098,
+        "state": "OK",
+        "priority": null,
+        "step": "4.4",
+        "note": "",
+        "with_reuse": {
+          "value": 39.2,
+          "unit": "Tbit/s",
+          "load": 0.098,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F2.Ku TRSA link",
+        "family": "face",
+        "object": "F2",
+        "quantity": "Ku TRSA link",
+        "kind": "resource",
+        "value": 0.002,
+        "limit": 4.0,
+        "unit": "Tbit/s",
+        "load": 0.0005,
+        "state": "OK",
+        "priority": null,
+        "step": "4.4",
+        "note": "",
+        "with_reuse": {
+          "value": 0.0,
+          "unit": "Tbit/s",
+          "load": 0.0,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F2.Ku processor input",
+        "family": "face",
+        "object": "F2",
+        "quantity": "Ku processor input",
+        "kind": "resource",
+        "value": 0.392,
+        "limit": 400.0,
+        "unit": "Tbit/s",
+        "load": 0.00098,
+        "state": "OK",
+        "priority": null,
+        "step": "4.4",
+        "note": "",
+        "with_reuse": {
+          "value": 0.0,
+          "unit": "Tbit/s",
+          "load": 0.0,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F2.processing power",
+        "family": "face",
+        "object": "F2",
+        "quantity": "processing power",
+        "kind": "resource",
+        "value": 10.000286231882981,
+        "limit": 50.0,
+        "unit": "kW",
+        "load": 0.20000572463765962,
+        "state": "OK",
+        "priority": null,
+        "step": "4.4",
+        "note": "",
+        "with_reuse": {
+          "value": 10.031189110680321,
+          "unit": "kW",
+          "load": 0.20062378221360644,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F2.storage (observation)",
+        "family": "face",
+        "object": "F2",
+        "quantity": "storage (observation)",
+        "kind": "resource",
+        "value": 0.0,
+        "limit": 4.0,
+        "unit": "MJ",
+        "load": 0.0,
+        "state": "OK",
+        "priority": null,
+        "step": "4.1",
+        "note": "",
+        "with_reuse": {
+          "value": 0.0,
+          "unit": "MJ",
+          "load": 0.0,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F2.storage (burst)",
+        "family": "face",
+        "object": "F2",
+        "quantity": "storage (burst)",
+        "kind": "spec",
+        "value": 0.0,
+        "limit": 4.0,
+        "unit": "MJ",
+        "load": null,
+        "state": "OK",
+        "priority": null,
+        "step": "4.1",
+        "note": "",
+        "with_reuse": {
+          "value": 0.0,
+          "unit": "MJ",
+          "load": null,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F2.heat (burst)",
+        "family": "face",
+        "object": "F2",
+        "quantity": "heat (burst)",
+        "kind": "spec",
+        "value": 0.0,
+        "limit": 0.0,
+        "unit": "MJ",
+        "load": null,
+        "state": "OK",
+        "priority": null,
+        "step": "4.2",
+        "note": "",
+        "with_reuse": {
+          "value": 0.0,
+          "unit": "MJ",
+          "load": null,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F2.peak power",
+        "family": "face",
+        "object": "F2",
+        "quantity": "peak power",
+        "kind": "spec",
+        "value": {
+          "S": 12.25,
+          "Ku": 14.134615384615383
+        },
+        "limit": null,
+        "unit": "",
+        "load": 0.0,
+        "state": "OK",
+        "priority": null,
+        "step": "4.1",
+        "note": "",
+        "with_reuse": {
+          "value": {
+            "S": 12.25,
+            "Ku": 14.134615384615383
+          },
+          "unit": "",
+          "load": 0.0,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F3.energy",
+        "family": "face",
+        "object": "F3",
+        "quantity": "energy",
+        "kind": "resource",
+        "value": 0.003657074865046938,
+        "limit": 1.0,
+        "unit": "",
+        "load": 0.003657074865046938,
+        "state": "OK",
+        "priority": null,
+        "step": "5.2",
+        "note": "",
+        "with_reuse": {
+          "value": 0.003657074865046938,
+          "unit": "",
+          "load": 0.003657074865046938,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F3.S time",
+        "family": "face",
+        "object": "F3",
+        "quantity": "S time",
+        "kind": "resource",
+        "value": 3.3333333333333335e-05,
+        "limit": 1.0,
+        "unit": "",
+        "load": 3.3333333333333335e-05,
+        "state": "OK",
+        "priority": null,
+        "step": "4.3",
+        "note": "",
+        "with_reuse": {
+          "value": 3.3333333333333335e-05,
+          "unit": "",
+          "load": 3.3333333333333335e-05,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F3.Ku time",
+        "family": "face",
+        "object": "F3",
+        "quantity": "Ku time",
+        "kind": "resource",
+        "value": 0.0001666666666666667,
+        "limit": 1.0,
+        "unit": "",
+        "load": 0.0001666666666666667,
+        "state": "OK",
+        "priority": null,
+        "step": "4.3",
+        "note": "",
+        "with_reuse": {
+          "value": 0.0001666666666666667,
+          "unit": "",
+          "load": 0.0001666666666666667,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F3.heat",
+        "family": "face",
+        "object": "F3",
+        "quantity": "heat",
+        "kind": "resource",
+        "value": 0.04692791632184693,
+        "limit": 1.0,
+        "unit": "",
+        "load": 0.04692791632184693,
+        "state": "OK",
+        "priority": null,
+        "step": "4.2",
+        "note": "",
+        "with_reuse": {
+          "value": 0.04692791632184693,
+          "unit": "",
+          "load": 0.04692791632184693,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F3.compute",
+        "family": "face",
+        "object": "F3",
+        "quantity": "compute",
+        "kind": "resource",
+        "value": 0.0,
+        "limit": 1.0,
+        "unit": "",
+        "load": 0.0,
+        "state": "OK",
+        "priority": null,
+        "step": "4.4",
+        "note": "",
+        "with_reuse": {
+          "value": 0.0,
+          "unit": "",
+          "load": 0.0,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F3.memory",
+        "family": "face",
+        "object": "F3",
+        "quantity": "memory",
+        "kind": "resource",
+        "value": 0.0,
+        "limit": 1.0,
+        "unit": "",
+        "load": 0.0,
+        "state": "OK",
+        "priority": null,
+        "step": "4.4",
+        "note": "",
+        "with_reuse": {
+          "value": 0.0,
+          "unit": "",
+          "load": 0.0,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F3.memory bandwidth",
+        "family": "face",
+        "object": "F3",
+        "quantity": "memory bandwidth",
+        "kind": "resource",
+        "value": 0.0,
+        "limit": 1.0,
+        "unit": "",
+        "load": 0.0,
+        "state": "OK",
+        "priority": null,
+        "step": "4.4",
+        "note": "",
+        "with_reuse": {
+          "value": 0.0,
+          "unit": "",
+          "load": 0.0,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F3.S beams",
+        "family": "face",
+        "object": "F3",
+        "quantity": "S beams",
+        "kind": "resource",
+        "value": 0.0,
+        "limit": 1.0,
+        "unit": "",
+        "load": 0.0,
+        "state": "OK",
+        "priority": null,
+        "step": "4.4",
+        "note": "",
+        "with_reuse": {
+          "value": 0.0,
+          "unit": "",
+          "load": 0.0,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F3.Ku beams",
+        "family": "face",
+        "object": "F3",
+        "quantity": "Ku beams",
+        "kind": "resource",
+        "value": 0.0,
+        "limit": 1.0,
+        "unit": "",
+        "load": 0.0,
+        "state": "OK",
+        "priority": null,
+        "step": "4.4",
+        "note": "",
+        "with_reuse": {
+          "value": 0.0,
+          "unit": "",
+          "load": 0.0,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F3.S TRSA link",
+        "family": "face",
+        "object": "F3",
+        "quantity": "S TRSA link",
+        "kind": "resource",
+        "value": 0.0,
+        "limit": 4.0,
+        "unit": "Tbit/s",
+        "load": 0.0,
+        "state": "OK",
+        "priority": null,
+        "step": "4.4",
+        "note": "",
+        "with_reuse": {
+          "value": 0.0,
+          "unit": "Tbit/s",
+          "load": 0.0,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F3.S processor input",
+        "family": "face",
+        "object": "F3",
+        "quantity": "S processor input",
+        "kind": "resource",
+        "value": 0.0,
+        "limit": 400.0,
+        "unit": "Tbit/s",
+        "load": 0.0,
+        "state": "OK",
+        "priority": null,
+        "step": "4.4",
+        "note": "",
+        "with_reuse": {
+          "value": 0.0,
+          "unit": "Tbit/s",
+          "load": 0.0,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F3.Ku TRSA link",
+        "family": "face",
+        "object": "F3",
+        "quantity": "Ku TRSA link",
+        "kind": "resource",
+        "value": 0.0,
+        "limit": 4.0,
+        "unit": "Tbit/s",
+        "load": 0.0,
+        "state": "OK",
+        "priority": null,
+        "step": "4.4",
+        "note": "",
+        "with_reuse": {
+          "value": 0.0,
+          "unit": "Tbit/s",
+          "load": 0.0,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F3.Ku processor input",
+        "family": "face",
+        "object": "F3",
+        "quantity": "Ku processor input",
+        "kind": "resource",
+        "value": 0.0,
+        "limit": 400.0,
+        "unit": "Tbit/s",
+        "load": 0.0,
+        "state": "OK",
+        "priority": null,
+        "step": "4.4",
+        "note": "",
+        "with_reuse": {
+          "value": 0.0,
+          "unit": "Tbit/s",
+          "load": 0.0,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F3.processing power",
+        "family": "face",
+        "object": "F3",
+        "quantity": "processing power",
+        "kind": "resource",
+        "value": 10.0,
+        "limit": 50.0,
+        "unit": "kW",
+        "load": 0.2,
+        "state": "OK",
+        "priority": null,
+        "step": "4.4",
+        "note": "",
+        "with_reuse": {
+          "value": 10.0,
+          "unit": "kW",
+          "load": 0.2,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F3.storage (observation)",
+        "family": "face",
+        "object": "F3",
+        "quantity": "storage (observation)",
+        "kind": "resource",
+        "value": 0.0,
+        "limit": 4.0,
+        "unit": "MJ",
+        "load": 0.0,
+        "state": "OK",
+        "priority": null,
+        "step": "4.1",
+        "note": "",
+        "with_reuse": {
+          "value": 0.0,
+          "unit": "MJ",
+          "load": 0.0,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F3.storage (burst)",
+        "family": "face",
+        "object": "F3",
+        "quantity": "storage (burst)",
+        "kind": "spec",
+        "value": 0.0,
+        "limit": 4.0,
+        "unit": "MJ",
+        "load": null,
+        "state": "OK",
+        "priority": null,
+        "step": "4.1",
+        "note": "",
+        "with_reuse": {
+          "value": 0.0,
+          "unit": "MJ",
+          "load": null,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F3.heat (burst)",
+        "family": "face",
+        "object": "F3",
+        "quantity": "heat (burst)",
+        "kind": "spec",
+        "value": 0.0,
+        "limit": 0.0,
+        "unit": "MJ",
+        "load": null,
+        "state": "OK",
+        "priority": null,
+        "step": "4.2",
+        "note": "",
+        "with_reuse": {
+          "value": 0.0,
+          "unit": "MJ",
+          "load": null,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F3.peak power",
+        "family": "face",
+        "object": "F3",
+        "quantity": "peak power",
+        "kind": "spec",
+        "value": {
+          "S": 12.25,
+          "Ku": 14.134615384615383
+        },
+        "limit": null,
+        "unit": "",
+        "load": 0.0,
+        "state": "OK",
+        "priority": null,
+        "step": "4.1",
+        "note": "",
+        "with_reuse": {
+          "value": {
+            "S": 12.25,
+            "Ku": 14.134615384615383
+          },
+          "unit": "",
+          "load": 0.0,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F4.energy",
+        "family": "face",
+        "object": "F4",
+        "quantity": "energy",
+        "kind": "resource",
+        "value": 0.003657074865046938,
+        "limit": 1.0,
+        "unit": "",
+        "load": 0.003657074865046938,
+        "state": "OK",
+        "priority": null,
+        "step": "5.2",
+        "note": "",
+        "with_reuse": {
+          "value": 0.003657074865046938,
+          "unit": "",
+          "load": 0.003657074865046938,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F4.S time",
+        "family": "face",
+        "object": "F4",
+        "quantity": "S time",
+        "kind": "resource",
+        "value": 3.3333333333333335e-05,
+        "limit": 1.0,
+        "unit": "",
+        "load": 3.3333333333333335e-05,
+        "state": "OK",
+        "priority": null,
+        "step": "4.3",
+        "note": "",
+        "with_reuse": {
+          "value": 3.3333333333333335e-05,
+          "unit": "",
+          "load": 3.3333333333333335e-05,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F4.Ku time",
+        "family": "face",
+        "object": "F4",
+        "quantity": "Ku time",
+        "kind": "resource",
+        "value": 0.0001666666666666667,
+        "limit": 1.0,
+        "unit": "",
+        "load": 0.0001666666666666667,
+        "state": "OK",
+        "priority": null,
+        "step": "4.3",
+        "note": "",
+        "with_reuse": {
+          "value": 0.0001666666666666667,
+          "unit": "",
+          "load": 0.0001666666666666667,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F4.heat",
+        "family": "face",
+        "object": "F4",
+        "quantity": "heat",
+        "kind": "resource",
+        "value": 0.04692791632184693,
+        "limit": 1.0,
+        "unit": "",
+        "load": 0.04692791632184693,
+        "state": "OK",
+        "priority": null,
+        "step": "4.2",
+        "note": "",
+        "with_reuse": {
+          "value": 0.04692791632184693,
+          "unit": "",
+          "load": 0.04692791632184693,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F4.compute",
+        "family": "face",
+        "object": "F4",
+        "quantity": "compute",
+        "kind": "resource",
+        "value": 0.0,
+        "limit": 1.0,
+        "unit": "",
+        "load": 0.0,
+        "state": "OK",
+        "priority": null,
+        "step": "4.4",
+        "note": "",
+        "with_reuse": {
+          "value": 0.0,
+          "unit": "",
+          "load": 0.0,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F4.memory",
+        "family": "face",
+        "object": "F4",
+        "quantity": "memory",
+        "kind": "resource",
+        "value": 0.0,
+        "limit": 1.0,
+        "unit": "",
+        "load": 0.0,
+        "state": "OK",
+        "priority": null,
+        "step": "4.4",
+        "note": "",
+        "with_reuse": {
+          "value": 0.0,
+          "unit": "",
+          "load": 0.0,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F4.memory bandwidth",
+        "family": "face",
+        "object": "F4",
+        "quantity": "memory bandwidth",
+        "kind": "resource",
+        "value": 0.0,
+        "limit": 1.0,
+        "unit": "",
+        "load": 0.0,
+        "state": "OK",
+        "priority": null,
+        "step": "4.4",
+        "note": "",
+        "with_reuse": {
+          "value": 0.0,
+          "unit": "",
+          "load": 0.0,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F4.S beams",
+        "family": "face",
+        "object": "F4",
+        "quantity": "S beams",
+        "kind": "resource",
+        "value": 0.0,
+        "limit": 1.0,
+        "unit": "",
+        "load": 0.0,
+        "state": "OK",
+        "priority": null,
+        "step": "4.4",
+        "note": "",
+        "with_reuse": {
+          "value": 0.0,
+          "unit": "",
+          "load": 0.0,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F4.Ku beams",
+        "family": "face",
+        "object": "F4",
+        "quantity": "Ku beams",
+        "kind": "resource",
+        "value": 0.0,
+        "limit": 1.0,
+        "unit": "",
+        "load": 0.0,
+        "state": "OK",
+        "priority": null,
+        "step": "4.4",
+        "note": "",
+        "with_reuse": {
+          "value": 0.0,
+          "unit": "",
+          "load": 0.0,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F4.S TRSA link",
+        "family": "face",
+        "object": "F4",
+        "quantity": "S TRSA link",
+        "kind": "resource",
+        "value": 0.0,
+        "limit": 4.0,
+        "unit": "Tbit/s",
+        "load": 0.0,
+        "state": "OK",
+        "priority": null,
+        "step": "4.4",
+        "note": "",
+        "with_reuse": {
+          "value": 0.0,
+          "unit": "Tbit/s",
+          "load": 0.0,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F4.S processor input",
+        "family": "face",
+        "object": "F4",
+        "quantity": "S processor input",
+        "kind": "resource",
+        "value": 0.0,
+        "limit": 400.0,
+        "unit": "Tbit/s",
+        "load": 0.0,
+        "state": "OK",
+        "priority": null,
+        "step": "4.4",
+        "note": "",
+        "with_reuse": {
+          "value": 0.0,
+          "unit": "Tbit/s",
+          "load": 0.0,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F4.Ku TRSA link",
+        "family": "face",
+        "object": "F4",
+        "quantity": "Ku TRSA link",
+        "kind": "resource",
+        "value": 0.0,
+        "limit": 4.0,
+        "unit": "Tbit/s",
+        "load": 0.0,
+        "state": "OK",
+        "priority": null,
+        "step": "4.4",
+        "note": "",
+        "with_reuse": {
+          "value": 0.0,
+          "unit": "Tbit/s",
+          "load": 0.0,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F4.Ku processor input",
+        "family": "face",
+        "object": "F4",
+        "quantity": "Ku processor input",
+        "kind": "resource",
+        "value": 0.0,
+        "limit": 400.0,
+        "unit": "Tbit/s",
+        "load": 0.0,
+        "state": "OK",
+        "priority": null,
+        "step": "4.4",
+        "note": "",
+        "with_reuse": {
+          "value": 0.0,
+          "unit": "Tbit/s",
+          "load": 0.0,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F4.processing power",
+        "family": "face",
+        "object": "F4",
+        "quantity": "processing power",
+        "kind": "resource",
+        "value": 10.0,
+        "limit": 50.0,
+        "unit": "kW",
+        "load": 0.2,
+        "state": "OK",
+        "priority": null,
+        "step": "4.4",
+        "note": "",
+        "with_reuse": {
+          "value": 10.0,
+          "unit": "kW",
+          "load": 0.2,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F4.storage (observation)",
+        "family": "face",
+        "object": "F4",
+        "quantity": "storage (observation)",
+        "kind": "resource",
+        "value": 0.0,
+        "limit": 4.0,
+        "unit": "MJ",
+        "load": 0.0,
+        "state": "OK",
+        "priority": null,
+        "step": "4.1",
+        "note": "",
+        "with_reuse": {
+          "value": 0.0,
+          "unit": "MJ",
+          "load": 0.0,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F4.storage (burst)",
+        "family": "face",
+        "object": "F4",
+        "quantity": "storage (burst)",
+        "kind": "spec",
+        "value": 0.0,
+        "limit": 4.0,
+        "unit": "MJ",
+        "load": null,
+        "state": "OK",
+        "priority": null,
+        "step": "4.1",
+        "note": "",
+        "with_reuse": {
+          "value": 0.0,
+          "unit": "MJ",
+          "load": null,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F4.heat (burst)",
+        "family": "face",
+        "object": "F4",
+        "quantity": "heat (burst)",
+        "kind": "spec",
+        "value": 0.0,
+        "limit": 0.0,
+        "unit": "MJ",
+        "load": null,
+        "state": "OK",
+        "priority": null,
+        "step": "4.2",
+        "note": "",
+        "with_reuse": {
+          "value": 0.0,
+          "unit": "MJ",
+          "load": null,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "F4.peak power",
+        "family": "face",
+        "object": "F4",
+        "quantity": "peak power",
+        "kind": "spec",
+        "value": {
+          "S": 12.25,
+          "Ku": 14.134615384615383
+        },
+        "limit": null,
+        "unit": "",
+        "load": 0.0,
+        "state": "OK",
+        "priority": null,
+        "step": "4.1",
+        "note": "",
+        "with_reuse": {
+          "value": {
+            "S": 12.25,
+            "Ku": 14.134615384615383
+          },
+          "unit": "",
+          "load": 0.0,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "ship.energy",
+        "family": "ship",
+        "object": "ship",
+        "quantity": "energy",
+        "kind": "resource",
+        "value": 0.32505142930065795,
+        "limit": 77.4,
+        "unit": "MW",
+        "load": 0.004199630869517544,
+        "state": "OK",
+        "priority": null,
+        "step": "5.2",
+        "note": "",
+        "with_reuse": {
+          "value": 4.719308046315098,
+          "unit": "MW",
+          "load": 0.06097297217461367,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "ship.heat rejection",
+        "family": "ship",
+        "object": "ship",
+        "quantity": "heat rejection",
+        "kind": "resource",
+        "value": 0.4634491632969662,
+        "limit": 35.0,
+        "unit": "MW",
+        "load": 0.013241404665627607,
+        "state": "OK",
+        "priority": null,
+        "step": "4.2",
+        "note": "",
+        "with_reuse": {
+          "value": 1.5409150369926612,
+          "unit": "MW",
+          "load": 0.044026143914076034,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "S.navigation pointing",
+        "family": "flight",
+        "object": "S",
+        "quantity": "navigation pointing",
+        "kind": "transient",
+        "value": 0.0011890760037895844,
+        "limit": 0.05,
+        "unit": "HPBW",
+        "load": 0.023781520075791686,
+        "state": "OK",
+        "priority": null,
+        "step": "4.5",
+        "note": "",
+        "with_reuse": {
+          "value": 0.0011890760037895844,
+          "unit": "HPBW",
+          "load": 0.023781520075791686,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "Ku.navigation pointing",
+        "family": "flight",
+        "object": "Ku",
+        "quantity": "navigation pointing",
+        "kind": "transient",
+        "value": 0.005885028372556691,
+        "limit": 0.05,
+        "unit": "HPBW",
+        "load": 0.11770056745113382,
+        "state": "OK",
+        "priority": null,
+        "step": "4.5",
+        "note": "",
+        "with_reuse": {
+          "value": 0.005885028372556691,
+          "unit": "HPBW",
+          "load": 0.11770056745113382,
+          "state": "OK"
+        }
+      },
+      {
+        "id": "FAR_SHIP.confirmation latency at the peak",
+        "family": "peak",
+        "object": "FAR_SHIP",
+        "quantity": "confirmation latency at the peak",
+        "kind": "spec",
+        "value": 0.20458381109841972,
+        "limit": 300.0,
+        "unit": "s",
+        "load": 0.0006819460369947324,
+        "state": "OK",
+        "priority": "P2",
+        "step": "4.3",
+        "note": "95 % quantile, every true detection of the peak confirmed"
+      }
+    ],
+    "redundancy": [],
+    "overlap": [
+      {
+        "face": "F1",
+        "neighbour": "F2",
+        "sr": 0.21816626726135,
+        "sr_reach": 0.13771193659678455,
+        "s_time_own": 0.0013569950865111207,
+        "s_time_own_reach": 0.0008971503589587395,
+        "s_time_other": 0.0012005068074646952,
+        "energy_own_MW": 0.016625345917364438,
+        "energy_own_reach_MW": 0.01099140911483114,
+        "energy_other_MW": 0.014707243125572913,
+        "margin_s_time": 0.7985451437066753,
+        "margin_energy_MW": 61.59494857069935,
+        "energy_on": "ship",
+        "takeable": 1.0,
+        "relief_s_time": 0.0008971503589587395,
+        "relief_energy": -4.800819135325288e-05
+      },
+      {
+        "face": "F2",
+        "neighbour": "F1",
+        "sr": 0.21816626726135,
+        "sr_reach": 0.13771193659678457,
+        "s_time_own": 0.0013569950865111207,
+        "s_time_own_reach": 0.0008971503589587395,
+        "s_time_other": 0.0012005068074646952,
+        "energy_own_MW": 0.016625345917364438,
+        "energy_own_reach_MW": 0.01099140911483114,
+        "energy_other_MW": 0.01470724312557291,
+        "margin_s_time": 0.7985416405459028,
+        "margin_energy_MW": 61.59494857069935,
+        "energy_on": "ship",
+        "takeable": 1.0,
+        "relief_s_time": 0.0008971503589587395,
+        "relief_energy": -4.8008191353252835e-05
+      }
+    ],
+    "tight": [],
+    "advice": [],
+    "with_reuse": {
+      "ceiling": 0.8,
+      "sectors": {
+        "FAR_SHIP": {
+          "g": 120.0,
+          "rr_target_s": 120.0,
+          "rr_real_s": 1.0,
+          "limited_by": "rr_min_s"
+        }
+      },
+      "limiting": {
+        "object": "F1",
+        "resource": "memory bandwidth",
+        "load": 0.27473858177657634,
+        "state": "OK"
+      }
+    }
+  }
+}

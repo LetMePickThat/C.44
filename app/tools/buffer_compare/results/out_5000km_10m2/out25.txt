@@ -1,0 +1,73 @@
+====================================================================================================
+ MISSION PRE-OPTIMISATION | eps window [-90, 90] deg | per face: 19.35 MW elec -> 18184 kW for transmission (electrical)
+====================================================================================================
+[FAR_SHIP] 4 waveform(s)
+     WF-FAR_SHIP-1  theta 17-35 deg (186 pos)  2.77 GHz NONCOHERENT  tau 1500.0 us x N 3 @ PRI 34.856 ms  B 100 MHz  TX 1  dwell 71.2 ms  (Dopp. max 92.4 kHz)
+     WF-FAR_SHIP-2  theta 35-40 deg (68 pos)  2.77 GHz NONCOHERENT  tau 1200.0 us x N 4 @ PRI 34.556 ms  B 100 MHz  TX 1  dwell 104.9 ms  (Dopp. max 92.4 kHz)
+     WF-FAR_SHIP-3  theta 40-45 deg (39 pos)  2.77 GHz NONCOHERENT  tau 1500.0 us x N 4 @ PRI 34.856 ms  B 100 MHz  TX 1  dwell 106.1 ms  (Dopp. max 92.4 kHz)
+     WF-FAR_SHIP-4  theta 45-50 deg (12 pos)  2.77 GHz NONCOHERENT  tau 1999.8 us x N 4 @ PRI 35.356 ms  B 100 MHz  TX 1  dwell 108.1 ms  (Dopp. max 92.4 kHz)
+     Range: wanted 5000 km | worst scan 5193 km | best scan 5468 km | positions: 305 (lattice 1.4 HPBW) | RX sidelobes -25 dB, 6.1 RX beams / position
+     Target: GENERIC | RCS 10 m2 (optics 0) | SW1 | T0 1.03 s | depol -10 dB | accel max 9.80665 m/s2
+     Sky (S): budget T_sys 153.6 K (cold sky 145.8 K, +0.23 dB) | blinded 0.00 % | galactic worst case (no galactic frame given) | ADC unsaturated beyond 3.9 km
+     face 0: 153 pos, theta<=50 deg | energy 0.4 % | avg 64 kW elec | heat 13 kW | time on air 0.52 %
+     face 1: 152 pos, theta<=50 deg | energy 0.4 % | avg 64 kW elec | heat 13 kW | time on air 0.52 %
+     RR: target 120 s | alone 1 s | in mission 120 s | time to impact after detection (vmax) 880 s
+     Flight table: 3 plans of 3 centres (0 degraded, worst fallback 0 % short), 1.3 kB
+     RR real 1 s (x120, limited by rr_min_s) | range at the real RR 7785 km at worst (asked 5000 km)
+----------------------------------------------------------------------------------------------------
+ face 0: 153 pos | energy 0.4 % | avg 64 kW | time on air 0.5 % -> OK | tracking margin 18120 kW (Ku duty 128.2 %)
+ face 1: 152 pos | energy 0.4 % | avg 64 kW | time on air 0.5 % -> OK | tracking margin 18120 kW (Ku duty 128.2 %)
+----------------------------------------------------------------------------------------------------
+ CONFIRMATION + ACTIVE TRACKING (Ku per sector, Pfa 1e-08, P confirm >= 0.9995)
+[FAR_SHIP] Ku 14.2 GHz | confirm KU1+7 (sequential x37) (lowest mission face load (binding resource: S time on air)) | 9 false alarms / RR | P confirm 1.000 | margin 3.105 dB | Ku looks 15.34 per target, 76 per false alarm
+ face 0: energy 0.7 % (search 0.4 + confirm 0.0 + AT 0.0) | S time 0.5 % | Ku time 0.0 % -> OK (load 0.05, heat)
+        bus 0.183 MW of 19.3471 (always-on 107 kW) | storage obs 0.000 / burst 0.000 of 4 MJ
+ face 1: energy 0.7 % (search 0.4 + confirm 0.0 + AT 0.0) | S time 0.5 % | Ku time 0.0 % -> OK (load 0.05, heat)
+        bus 0.183 MW of 19.3471 (always-on 107 kW) | storage obs 0.000 / burst 0.000 of 4 MJ
+ SCHEDULER: common slots S 0.52 % / Ku 0.030 %, eclipse S 0.02 dB
+   FAR_SHIP (P4_1): confirmation latency 0.0703 s (95 %) for 100 s required -> OK
+ SHIP POWER: 0.59 of 77.4 MW (OK), suggested split [23.9, 23.9, 14.8, 14.8] MW
+ SCHEDULER RULE (step 4.3): search lattice shifted every frame (grid_dithering, step 2.3): the cumulative detection criterion draws the target position in its cell anew at each revisit
+ SCHEDULER RULE (step 4.3): S band: common TX / RX cadence of all faces (interface_mode sync): no face receives S while another transmits S (adjacent and opposite faces fail the isolation)
+ SCHEDULER RULE (step 4.3): Ku band: common TX / RX cadence of all faces (interface_mode sync): no face receives Ku while another transmits Ku (adjacent and opposite faces fail the isolation)
+ SCHEDULER RULE (step 4.3): S transmission and Ku reception on the same face(s) only if the S harmonic (order 5) misses the Ku channel
+ SCHEDULER RULE (step 4.3): sector FAR_SHIP: WF-FAR_SHIP-1 puts its harmonics on 13.362-14.338 GHz, over 100 % of the Ku channel 14.2 GHz / 25 MHz: on the same face, no Ku reception during this S transmission
+ SCHEDULER RULE (step 4.3): sector FAR_SHIP: WF-FAR_SHIP-2 puts its harmonics on 13.238-14.463 GHz, over 100 % of the Ku channel 14.2 GHz / 25 MHz: on the same face, no Ku reception during this S transmission
+ SCHEDULER RULE (step 4.3): sector FAR_SHIP: WF-FAR_SHIP-3 puts its harmonics on 13.238-14.463 GHz, over 100 % of the Ku channel 14.2 GHz / 25 MHz: on the same face, no Ku reception during this S transmission
+ SCHEDULER RULE (step 4.3): sector FAR_SHIP: WF-FAR_SHIP-4 puts its harmonics on 13.238-14.463 GHz, over 100 % of the Ku channel 14.2 GHz / 25 MHz: on the same face, no Ku reception during this S transmission
+----------------------------------------------------------------------------------------------------
+ COMPUTE AND DATA (per face)
+ face 0: 1.08e+13 op/s of 4e+18 (0.000269 %) | power 10.00 of 50 kW | beams S 6/512 Ku 1/32 | TRSA link S 0.2 Ku 0.002 Tbit/s | buffers 0.000875 of 4 TB, memory 0.741 of 200 TB/s | jammers nulled 0
+ face 1: 1.07e+13 op/s of 4e+18 (0.000267 %) | power 10.00 of 50 kW | beams S 6/512 Ku 1/32 | TRSA link S 0.2 Ku 0.002 Tbit/s | buffers 0.000875 of 4 TB, memory 0.733 of 200 TB/s | jammers nulled 0
+ face 2: 0 op/s of 4e+18 (0 %) | power 10.00 of 50 kW | beams S 0/512 Ku 0/32 | TRSA link S 0 Ku 0 Tbit/s | buffers 0 of 4 TB, memory 0 of 200 TB/s | jammers nulled 0
+ face 3: 0 op/s of 4e+18 (0 %) | power 10.00 of 50 kW | beams S 0/512 Ku 0/32 | TRSA link S 0 Ku 0 Tbit/s | buffers 0 of 4 TB, memory 0 of 200 TB/s | jammers nulled 0
+   FAR_SHIP: processing latency 0.00238 ms | in-flight reselection 2.1e+05 op
+----------------------------------------------------------------------------------------------------
+ SHIP POWER ALLOCATION: need 0.422 of 77.4 MW -> OK
+   face 0: need 0.140 MW (always-on 0.071) | allocated 0.140 MW | energy load 0.007
+   face 1: need 0.140 MW (always-on 0.071) | allocated 0.140 MW | energy load 0.007
+   face 2: need 0.071 MW (always-on 0.071) | allocated 0.071 MW | energy load 0.004
+   face 3: need 0.071 MW (always-on 0.071) | allocated 0.071 MW | energy load 0.004
+----------------------------------------------------------------------------------------------------
+ RE-POINTING IN FLIGHT: up to 30 deg/s, 15 deg/s2, navigation at most 15.0 ms old | track error 4.41 arcsec per axis
+   apertures 59.3 m from the centre of gravity: up to 31.0 m/s, 22.5 m/s2, 0.54 mm rms left after compensation
+   S: pointing error 0.0012 HPBW, loss 0.0000 dB, acceleration tenable 648 deg/s2, lever arm loss 0.019 dB
+   Ku: pointing error 0.0059 HPBW, loss 0.0008 dB, acceleration tenable 131 deg/s2, lever arm loss 0.460 dB
+====================================================================================================
+ VERDICT: OK (0 NOK, 0 degraded, 0 alert, 83 OK; load ceiling 80 %)
+ limiting resource: F1 processing power at 20.0 % (OK)
+ saturation at the specification: nominal (mode PRIO_SEARCH)
+ overlaps between faces (S search a neighbour could take over; information, plan unchanged):
+   F2 sees 0.218 sr of F1's search (0.0886 sr within its reach): F1 S time 0.50 % there, 0.26 % on F2 for the reachable part; energy 0.0264 -> 0.0319 MW; F2 margin to the ceiling S time 79.5 %, energy 61.5 MW (ship); takeable 100 %: F1 S time -0.22 %, energy load (ship) +0.01 %
+   F1 sees 0.218 sr of F2's search (0.0886 sr within its reach): F2 S time 0.50 % there, 0.26 % on F1 for the reachable part; energy 0.0264 -> 0.0319 MW; F1 margin to the ceiling S time 79.5 %, energy 61.5 MW (ship); takeable 100 %: F2 S time -0.22 %, energy load (ship) +0.01 %
+ WARNING: sector FAR_SHIP: S waveform WF-FAR_SHIP-1: its harmonics (13.362-14.338 GHz) cover 100 % of the Ku channel 14.2 GHz / 25 MHz on the same face
+ WARNING: sector FAR_SHIP: S waveform WF-FAR_SHIP-2: its harmonics (13.238-14.463 GHz) cover 100 % of the Ku channel 14.2 GHz / 25 MHz on the same face
+ WARNING: sector FAR_SHIP: S waveform WF-FAR_SHIP-3: its harmonics (13.238-14.463 GHz) cover 100 % of the Ku channel 14.2 GHz / 25 MHz on the same face
+ WARNING: sector FAR_SHIP: S waveform WF-FAR_SHIP-4: its harmonics (13.238-14.463 GHz) cover 100 % of the Ku channel 14.2 GHz / 25 MHz on the same face
+ WARNING: at the real revisits: S: common transmit slots take 62.5 % of the time: echoes eclipsed, 4.26 dB (step 4.3; not in the plan yet, step 5.2)
+ WARNING: at the real revisits: sector FAR_SHIP: S waveform WF-FAR_SHIP-1: its harmonics (13.362-14.338 GHz) cover 100 % of the Ku channel 14 GHz / 25 MHz on the same face
+ WARNING: at the real revisits: sector FAR_SHIP: S waveform WF-FAR_SHIP-2: its harmonics (13.238-14.463 GHz) cover 100 % of the Ku channel 14 GHz / 25 MHz on the same face
+ WARNING: at the real revisits: sector FAR_SHIP: S waveform WF-FAR_SHIP-3: its harmonics (13.238-14.463 GHz) cover 100 % of the Ku channel 14 GHz / 25 MHz on the same face
+ WARNING: at the real revisits: sector FAR_SHIP: S waveform WF-FAR_SHIP-4: its harmonics (13.238-14.463 GHz) cover 100 % of the Ku channel 14 GHz / 25 MHz on the same face
+ WARNING: at the real revisits: sector FAR_SHIP: no admissible confirmation mode at any Ku frequency (confirmation probability < 0.9995 even with 15 dB margin; confirmation probability < 0.9995 even with 15 dB margin; confirmation probability < 0.9995 even with 15 dB margin)
+report -> C:\Users\ianbe\Documents\RADAR\app\tools\buffer_compare\out\r25.json

@@ -1,0 +1,8 @@
+{
+"_comment": "Buffer comparison (25 J vs 50 J in S): one far volume, ship 10 m2 at 5000 km, RR 120 s. Scratch mission, not a reference.",
+"global": {"eps_min_deg": -90, "eps_max_deg": 90},
+"sectors": [
+{"id": "FAR_SHIP", "shape": "box", "phi_min_deg": 20, "phi_max_deg": 70, "eps_min_deg": 0, "eps_max_deg": 30,
+ "rcs_m2": 10, "swerling": 1, "range_km": 5000, "rr_target_s": 120, "v_close_min_mps": 1000, "v_close_max_mps": 5000}
+]
+}
