@@ -5187,8 +5187,11 @@ class SimView(QWidget):
                     color = ({"green": cgeo.GAUGE_GREEN, "red": cgeo.GAUGE_RED}.get(k)
                              or (cgeo.FACE_COLORS[k] if isinstance(k, int) and k >= 0 else VOL_GREY))
                     gauge = k in ("green", "red")                 # (gauge: unlit, its colours kept at any range)
+                    # a whole volume (zones off) unlit too (user, 12 December 2026): lit, its cap and its cone took
+                    # different shades, the rim between them showed as a disc, darker or lighter with the side seen
+                    flat = gauge or k == -1
                     acts.append(self.plotter.add_mesh(poly_k, color=color, opacity=0.5 if gauge else 0.2, culling=None,
-                                                      lighting=not gauge, name=f"{VOL}{i}_s{k}", render=False))
+                                                      lighting=not flat, name=f"{VOL}{i}_s{k}", render=False))
             # (user, 12 December 2026: the volume's outline drawn nowhere, the cone and the cap joined without a line;
             # col, the held / not held colour, kept for the gauge's other uses)
             polys = [p_ for _k, p_, _o in parts if p_.n_points]
