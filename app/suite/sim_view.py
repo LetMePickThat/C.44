@@ -3032,6 +3032,9 @@ class SimView(QWidget):
                 key = name if part == name else f"{name}_{part}"
                 actor_name = f"{prefix}{key}" if prefix else f"body_{key}"
                 a = self._actor(actor_name)
+                if a is not None and prefix and actor_name not in self._used:
+                    a.SetVisibility(False)                  # (not placed this frame: a dot at its drawing)
+                    continue
                 if a is not None:
                     if not small and not prefix and name in MOON_DATA and not a.GetVisibility():
                         self._place_moon(a, name)
@@ -3855,7 +3858,12 @@ class SimView(QWidget):
             return rad[..., None] * (np.cos(a)[..., None] * e1 + np.sin(a)[..., None] * e2)
 
         grid = at(radii[:, None], th[None, :])
-        discs = [d for d in getattr(self, "_planets_drawn", {}).values() if _occluded(grid, eye, [d])[0].any()]
+        # (a body whose near side is farther from the eye than every ring point hides none: the planets and their
+        # moons, millions of km away, left out at once; each was tested on the whole grid, 4-5 ms a frame)
+        reach = float(np.max(np.linalg.norm(grid - eye, axis=-1))) if grid.size else 0.0
+        near = [d for d in getattr(self, "_planets_drawn", {}).values()
+                if float(np.linalg.norm(np.asarray(d[0], float) - eye)) - float(d[1]) < reach]
+        discs = [d for d in near if _occluded(grid, eye, [d])[0].any()]
         if not discs:
             return none
         hid = _occluded(grid, eye, discs)[0]
@@ -4943,6 +4951,14 @@ class SimView(QWidget):
             centre = (rel / rng) @ m_ship * dist
             self._ship_discs[b] = (centre, size)
             name = f"{DYN}sbody_{b}"
+            # (user, 12 December 2026: celestial objects cost 30 fps) a body under PLANET_MARK_PX on screen is a dot
+            # (_planet_marks): its place kept, its sphere neither turned nor placed (hidden as unused); the Sun
+            # always placed (its limb)
+            if b != "sun" and size < PLANET_MARK_PX * px * float(np.linalg.norm(centre - pos)):
+                self._planets_drawn[b] = (centre, size)
+                pts.append(centre)
+                names.append(b.capitalize())
+                continue
             self._used.add(name)
             e = self._dyn.get(name)
             if e is None and b in MOON_DATA:
