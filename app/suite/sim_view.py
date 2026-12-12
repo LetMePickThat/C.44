@@ -4941,7 +4941,9 @@ class SimView(QWidget):
         px = 2.0 * math.tan(math.radians(0.5 * cam.GetViewAngle())) / max(self.plotter.ren_win.GetSize()[1], 1)
         pts, names = [], []
         self._planets_drawn = {}
-        for b in ("earth", "moon", "sun") + tuple(PLANET_NAMES.values()) + tuple(MOON_DATA):
+        # (user, 12 December 2026: the other planets' moons left out of the ship and orbital views, always a dot on
+        # their planet seen from the ship; the global view keeps them)
+        for b in ("earth", "moon", "sun") + tuple(PLANET_NAMES.values()):
             rel = bodies[b] - r_ship                                       # km, ICRF axes
             rng = float(np.linalg.norm(rel))
             rad_true = self._body_radius(b)
