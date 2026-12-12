@@ -118,6 +118,44 @@ def _lerp_color(c0: str, c1: str, t: float) -> str:
     return f"#{m[0]:02x}{m[1]:02x}{m[2]:02x}"
 
 
+def achieved_of(result: dict) -> dict:
+    """Per volume, the worst range and the revisit the exact calculation achieves, and whether the volume holds
+    (no row of it NOK or DEGRADED in the verdict); a plan's result (the Results tab's, the Player's current plan,
+    user 12 December 2026)."""
+    bad, no_conf = set(), set()
+    for row in (result.get("verdict") or {}).get("constraints", []):
+        if row.get("state") in ("NOK", "DEGRADED"):
+            obj = str(row.get("object", ""))
+            obj = obj.split(" ", 1)[1] if obj.startswith("search ") else obj
+            (no_conf if "confirmation" in str(row.get("quantity", "")) else bad).add(obj)
+    out = {}
+    relief = result.get("relief") or {}
+    for r in result.get("sectors", []):
+        rl = relief.get(r.get("id"))
+        if r.get("status") == "RELIEVED":           # (need met in full by other volumes: user, 12 Nov 2026)
+            by = list(r.get("relieved_by") or (rl or {}).get("by") or [])
+            out[r["id"]] = {"worst_km": None, "ground_km": None,
+                            "rr_s": float(r.get("rr_target_s", 0) or 0), "ok": r["id"] not in bad,
+                            "confirm": r["id"] not in no_conf, "relief": {"share": 1.0, "by": by}}
+            continue
+        if r.get("status") != "OK":
+            continue
+        rg = r.get("range_km") or {}
+        worst = rg.get("at_worst_scan") if isinstance(rg, dict) else None
+        if worst is None:
+            continue
+        rr_s = float(r.get("rr_est_mission_s", r.get("rr_target_s", 0)))
+        mr = ((result.get("margin_reuse") or {}).get("sectors") or {}).get(r["id"])
+        if mr and float(mr.get("g", 1.0)) > 1.0 + 1e-9:   # (user, 13 November 2026: the revisit served with the
+            rr_s = float(mr["rr_real_s"])           # spare, as the live estimate shows it; the verdict stays on the
+            #                                         revisit asked, rule R5)
+        out[r["id"]] = {"worst_km": float(worst), "rr_s": rr_s,
+                        "ok": r["id"] not in bad, "confirm": r["id"] not in no_conf}
+        if rl:
+            out[r["id"]]["relief"] = {"share": float(rl.get("share", 0.0)), "by": list(rl.get("by", []))}
+    return out
+
+
 class ResultsTab(QWidget):
     kept_picked = pyqtSignal(int)              # 5.7 F1: another kept exact calculation chosen in the selector
     kept_delete = pyqtSignal(int)              # the calculation shown deleted (user, 11 December 2026)
@@ -713,39 +751,7 @@ class ResultsTab(QWidget):
         return max((fc["time_fraction"] for fc in r.get("faces", {}).values()), default=0.0)
 
     def _achieved_exact(self) -> dict:
-        """Per volume, the worst range and the revisit the exact calculation achieves, and whether the volume holds
-        (no row of it NOK or DEGRADED in the verdict)."""
-        bad, no_conf = set(), set()
-        for row in (self.result.get("verdict") or {}).get("constraints", []):
-            if row.get("state") in ("NOK", "DEGRADED"):
-                obj = str(row.get("object", ""))
-                obj = obj.split(" ", 1)[1] if obj.startswith("search ") else obj
-                (no_conf if "confirmation" in str(row.get("quantity", "")) else bad).add(obj)
-        out = {}
-        relief = self.result.get("relief") or {}
-        for r in self.result.get("sectors", []):
-            rl = relief.get(r.get("id"))
-            if r.get("status") == "RELIEVED":           # (need met in full by other volumes: user, 12 Nov 2026)
-                by = list(r.get("relieved_by") or (rl or {}).get("by") or [])
-                out[r["id"]] = {"worst_km": None, "ground_km": None,
-                                "rr_s": float(r.get("rr_target_s", 0) or 0), "ok": r["id"] not in bad,
-                                "confirm": r["id"] not in no_conf, "relief": {"share": 1.0, "by": by}}
-                continue
-            if r.get("status") != "OK":
-                continue
-            rg = r.get("range_km") or {}
-            worst = rg.get("at_worst_scan") if isinstance(rg, dict) else None
-            if worst is None:
-                continue
-            rr_s = float(r.get("rr_est_mission_s", r.get("rr_target_s", 0)))
-            mr = self.reuse_by_id.get(r["id"])          # (user, 13 November 2026: the revisit served with the spare,
-            if mr and float(mr.get("g", 1.0)) > 1.0 + 1e-9:   # as the live estimate shows it; the verdict stays on
-                rr_s = float(mr["rr_real_s"])           # the revisit asked, rule R5)
-            out[r["id"]] = {"worst_km": float(worst), "rr_s": rr_s,
-                            "ok": r["id"] not in bad, "confirm": r["id"] not in no_conf}
-            if rl:
-                out[r["id"]]["relief"] = {"share": float(rl.get("share", 0.0)), "by": list(rl.get("by", []))}
-        return out
+        return achieved_of(self.result)
 
     def _e_pct(self, k, frac: float) -> float:
         """An energy given as a fraction of the face's reference TX power (the optimiser's unit) as a percentage of

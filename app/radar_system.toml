@@ -1092,7 +1092,6 @@ pending = "#FFFF00"
 [tool.display.view_global]
 color = "#2f7fd1"
 skybox = true                  # stars (true) or plain background
-constellations = false
 celestial_labels = true
 object_labels = true
 object_labels_full = true       # the whole data box, else the id, the range and the closing speed
@@ -1108,7 +1107,7 @@ orbital_vector_s = 180.0        # free fall under the local gravity over this ti
 ship_axes = true
 noses = false
 mission_volumes = true
-responsibility_zones = false
+responsibility_zones = true      # also the volumes coloured by face, else grey (user, 12 Dec 2026)
 celestial_objects = false
 array_lines = false
 range_projection = true
@@ -1117,7 +1116,6 @@ range_projection_full = false
 [tool.display.view_ship]
 color = "#2e9e5b"
 skybox = true
-constellations = false
 celestial_labels = true
 object_labels = true
 object_labels_full = true
@@ -1133,7 +1131,7 @@ orbital_vector_s = 180.0
 ship_axes = false
 noses = false
 mission_volumes = true
-responsibility_zones = false
+responsibility_zones = true      # also the volumes coloured by face, else grey (user, 12 Dec 2026)
 celestial_objects = true
 array_lines = false
 range_projection = true
@@ -1142,7 +1140,6 @@ range_projection_full = false
 [tool.display.view_orbital]
 color = "#d9822b"
 skybox = false
-constellations = false
 celestial_labels = true
 object_labels = true
 object_labels_full = true
@@ -1158,7 +1155,7 @@ orbital_vector_s = 600.0
 ship_axes = true
 noses = false
 mission_volumes = false
-responsibility_zones = false
+responsibility_zones = true      # also the volumes coloured by face, else grey (user, 12 Dec 2026)
 celestial_objects = false
 array_lines = false
 range_projection = true
@@ -1248,6 +1245,8 @@ play_step_s = { value = 0.05, unit = "s", status = "V", source = "RMPv2 R1 (D3):
 snr_table_tol_db = { value = 0.5, unit = "dB", status = "V", source = "RMPv2 R1 (C1): the SNR read in the look tables (loop/tables.py) within this of the full model (user, 7 December 2026)", date = "2026-12-07" }
 cal_phase_face_frac = { value = 0.25, unit = "-", status = "V", source = "RMPv2 engine (spec section 8, Q2): face k releases its first calibration at k x this x cal_interval_s, no two faces deaf together (user, 9 December 2026)", date = "2026-12-09" }
 cal_phase_ku_frac = { value = 0.125, unit = "-", status = "V", source = "RMPv2 engine (spec section 8, Q2): the Ku calibration of a face offset from its S one by this x cal_interval_s (user, 9 December 2026)", date = "2026-12-09" }
+played_rr_percentile = { value = 99.0, unit = "%", status = "V", source = "the revisit played shown and judged at this percentile of its intervals over the window, not their maximum: a few looks skipped made the volume red for good (user, 12 December 2026)", date = "2026-12-12" }
+played_rr_window_s = { value = 10.0, unit = "s", status = "D", source = "the revisit played per volume measured over this last scenario time: per scan position, the time between two search looks on it; median and worst shown on the volume (user, 12 December 2026); reset at a seek", date = "2026-12-12" }
 rejected_persist_s = { value = 1.0, unit = "s", status = "V", source = "a plot whose confirmation was rejected (in practice the false alarms: the radar does not know which are) shown this long in scenario time, fading (user, 12 December 2026: 1 s, not the 5 s of the others)", date = "2026-12-12" }
 detection_persist_s = { value = 5.0, unit = "s", status = "V", source = "RMPv2 R5-min (M6): a detection of the radar layer shown this long in scenario time, fading (user, 9 December 2026)", date = "2026-12-09" }
 pace_alert_frac = { value = 0.9, unit = "-", status = "V", source = "RMPv2 R5-min (M4): the radar layer's pace badge turns orange when x achieved is below this share of x asked (user, 9 December 2026)", date = "2026-12-09" }

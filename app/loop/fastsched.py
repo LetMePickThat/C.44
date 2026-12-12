@@ -716,6 +716,33 @@ class FastScheduler:
                 "src": src[o], "p0": p0[o], "n_looks": nlk[o], "look_id0": lid0[o], "job": job[o]}
 
     # ------------------------------------------------------------------------------------------- views
+    def revisit_keys(self) -> Tuple[np.ndarray, np.ndarray]:
+        """(key of each pointing, sector index of each key): the pointings at the same rank of their source's
+        successive frames (the lattice shifts of one scan, scanorder.N_SHIFTS) share a key, so two looks of one key
+        are the scan coming back to the same place (the revisit played, user 12 December 2026); -1: not a scan's."""
+        n = len(self.p_sector)
+        key = np.full(n, -1, np.int64)
+        raw = []
+        for s in range(len(self.src_i)):
+            if self.src_i[s, 1] != K_FRAMES:
+                continue
+            f0, nf = self.src_i[s, 2], self.src_i[s, 3]
+            n_min = int(self.f_nd[f0:f0 + nf].min())      # (a rank only the longer frames have: not measured,
+            for f in range(f0, f0 + nf):                    # it comes back once in N_SHIFTS scans)
+                for r, d in enumerate(range(self.f_d0[f], self.f_d0[f] + min(int(self.f_nd[f]), n_min))):
+                    for q in range(int(self.d_np[d])):
+                        raw.append((int(self.d_p0[d]) + q, (s, r, q)))
+        if not raw:
+            return key, np.zeros(0, np.int64)
+        ids: Dict[tuple, int] = {}
+        sec = []
+        for p, k in raw:
+            if k not in ids:
+                ids[k] = len(ids)
+                sec.append(int(self.p_sector[p]))
+            key[p] = ids[k]
+        return key, np.array(sec, np.int64)
+
     def slots(self, band: str) -> np.ndarray:
         bi = BANDS.index(band)
         return self.sl[bi, :int(self.n_sl[bi])]

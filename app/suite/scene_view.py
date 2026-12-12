@@ -272,8 +272,6 @@ class DisplayBar(QWidget):
         self.tg_sky = uc.Toggle("stars", checked=True, tip="The stars, in the ship frame of the mission navigation "
                                 "(only with a navigation)")
         self.tg_sky.toggled.connect(lambda _on: self.sky_changed.emit())
-        self.cb_const = uc.Toggle("constellations", tip="The constellations' lines over the stars")
-        self.cb_const.toggled.connect(lambda _on: self.sky_changed.emit())
         self.tg_scn_objects = uc.Toggle("objects", checked=True, tip="The linked scenario's objects at t: their "
                                         "symbols at their direction (1:1 scale: at their range); a click on one: "
                                         "its data box")
@@ -323,7 +321,7 @@ class DisplayBar(QWidget):
 
     def display_sections(self) -> list:
         """(title, switches) of the options of both modes, in the order of the two columns."""
-        return [("Display", [self.tg_gauge, self.tg_zones, self.tg_sky, self.cb_const, self.tg_frame])]
+        return [("Display", [self.tg_gauge, self.tg_zones, self.tg_sky, self.tg_frame])]
 
     def scenario_sections(self) -> list:
         """(title, switches) of the linked scenario's options (shown only with a scenario: user, 12 November 2026);
@@ -1481,7 +1479,7 @@ class SceneView(QWidget):
             sim.ui_size.scale = self.ui_size.scale
             sim.ui_size.show()
             sim.ui_size.changed.emit(sim.ui_size.scale)
-        for mine, theirs in ((bar.tg_zones, sim.cb_zones), (bar.tg_sky, sim.tg_sky), (bar.cb_const, sim.cb_const),
+        for mine, theirs in ((bar.tg_zones, sim.cb_zones), (bar.tg_sky, sim.tg_sky),
                              (bar.tg_scn_trails, sim.cb_trails), (bar.tg_scn_labels, sim.cb_object_labels),
                              (bar.tg_planned, sim.cb_planned), (bar.tg_all_orbits, sim.cb_all_orbits),
                              (bar.tg_orbit_vec, sim.cb_orbit)):
@@ -1839,9 +1837,8 @@ class SceneView(QWidget):
         """The stars in the ship frame of the mission navigation (they turn with its attitude); none without one."""
         bar, nav = self.display_bar, self._r_is is not None
         bar.tg_sky.setEnabled(nav)
-        bar.cb_const.setEnabled(nav)
         self.sky.set_rotation(self._r_is)
-        self.sky.set_visible(nav and bar.tg_sky.isChecked(), bar.cb_const.isChecked())
+        self.sky.set_visible(nav and bar.tg_sky.isChecked(), False)   # (no constellation lines, user 12 Dec 2026)
         self.plotter.render()
 
     # ------------------------------------------------------------------ view frame (step 3.0)

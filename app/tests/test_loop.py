@@ -730,7 +730,7 @@ def test_oracle_look_many_equals_one_at_a_time():
     assert sum(len(e) for e in one) > 100 and sum(1 for e in one if not e) > 100
 
 
-def test_player_clock_to_engine_adapter(small_plan, tmp_path):
+def test_player_clock_to_engine_adapter(small_plan, tmp_path, monkeypatch):
     """RMPv2 R5-min R5m-b1 (M10): the clock -> engine adapter. Advance: the played detections are the fast engine's,
     each placed at its range along the look's direction moved by its offsets; the rates per face. Restart (M8): a new
     engine at t with an empty state, its looks those of a full run from t on (the scheduler brought there, no look
@@ -739,6 +739,9 @@ def test_player_clock_to_engine_adapter(small_plan, tmp_path):
     from loop import fastengine as fe
     from loop import player as lp
     mission, res = small_plan
+    # (the plan as asked, its margin reuse left out: played, this volume revisits at 1 s, not 30 s, and a restart at
+    # 1.5 s falls inside a dwell of several looks, not the adapter's rule tested here; user 12 December 2026)
+    res = {k: v for k, v in res.items() if k != "margin_reuse"}
     inputs = _fast_inputs(res)
     tp = str(tmp_path / "t.tables.pkl")
     make = lambda: fe.FastEngine(inputs, mission, seed=8, tables_path=tp)        # noqa: E731
@@ -749,8 +752,11 @@ def test_player_clock_to_engine_adapter(small_plan, tmp_path):
     full = fe.FastStep.merge(steps, ref.sched)
     pl = lp.RadarPlayer(make)
     assert pl.advance_to(2.0) == pytest.approx(2.0)
+    monkeypatch.setattr(lp, "REJECTED_PERSIST_S", lp.PERSIST_S)    # (every plot kept as long: all of them shown)
     shown = pl.plots_at(2.0)
     plots = [p for p, _a in shown]
+    # (the detections up to the instant shown: the fast engine's last step may also give looks just after it)
+    full.detections = [d for d in full.detections if d.t_s <= 2.0]
     assert full.detections and len(plots) == len(full.detections)
     assert all(0.0 < a <= 1.0 for _p, a in shown)
     looks = {lk.look_id: lk for lk in full.looks}
@@ -769,7 +775,8 @@ def test_player_clock_to_engine_adapter(small_plan, tmp_path):
         assert len(items) <= lp.RECENT_LOOKS_MAX and len(set(d for d, _b, _f in items)) == len(items)
         for d, band, fq in items:
             assert np.linalg.norm(d) == pytest.approx(1.0) and band in ("S", "Ku") and fq > 0.0
-    assert pl.plots_at(2.0 + lp.PERSIST_S) == []
+    t_last = max(p.t_s for p in pl._plots)                     # (the last step may go just past 2 s)
+    assert pl.plots_at(t_last + lp.PERSIST_S) == []
     pl.restart(1.5)
     assert pl.t == pytest.approx(1.5) and pl.plots_at(1.5) == []
     pl.advance_to(2.0)

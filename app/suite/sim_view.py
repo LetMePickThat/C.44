@@ -204,6 +204,7 @@ MASK_COLOR = "#e07b00"
 ALERT_COLOR = "#ff8c00"                             # the radar layer's alerts (pace badge M4, drift M18)
 PLOT_SIZE_PX = 6.0                                  # M12: a detection's dot (user, 10 December 2026)
 CONFIRMED_SIZE_PX = 9.0                             # gap E (E5): a confirmed plot, full and bigger [D]
+VOL_GREY = "#9aa0aa"                                # a volume with the responsibility zones off (user, 12 Dec 2026)
 PLAN_MARK_COLOR = "#4fa8ff"                         # the changes of plan on the timeline (user, 12 Dec 2026) [D]
 CONF_LOOK_COLOR = "#FFD700"                         # gap E (E5): the confirmation looks [D]
 BEAM_COLOR = str(P.get("tool.loop.beam_color"))     # M20: the search beams really transmitted (user, 10 December 2026)
@@ -1307,8 +1308,9 @@ class SimView(QWidget):
         # ---- L3 / V3 / V5 toggles (their states at start: the shown view's profile, _apply_profile)
         # the names of the celestial bodies apart from the objects' data boxes (user, 30 October 2026); the boxes whole
         # (full), or only the id, the range and the closing speed (partial)
-        self.cb_celestial_labels = uc.Toggle("celestial labels", tip="The names of the celestial bodies")
-        self.cb_object_labels = uc.Toggle("object labels", tip="The objects' data boxes and the sectors' names")
+        self.cb_celestial_labels = uc.Toggle("Display celestial object labels", tip="The names of the celestial bodies")
+        self.cb_object_labels = uc.Toggle("Display object datablocks", tip="The objects' data boxes (the volumes' labels go with "
+                                  "Display radar volumes)")
         self.tg_object_full = uc.Toggle("full", two_way=True,
                                         tip="Object labels: the whole data box (full), or the id, the range and the "
                                             "closing speed only (partial)")
@@ -1316,11 +1318,13 @@ class SimView(QWidget):
         self.cb_object_labels.toggled.connect(self.tg_object_full.setEnabled)
         self.cb_object_labels.toggled.connect(self.lb_object_partial.setEnabled)
         self.tg_object_full.toggled.connect(lambda _on: self._draw_frame())
-        self.cb_vectors = uc.Toggle("noses", tip="Ship view: each object's nose (its Z axis)")
-        self.cb_trails = uc.Toggle("trails")
+        self.cb_vectors = uc.Toggle("Display Z axis on all objects", tip="Ship and orbital views: each object's Z axis (its "
+                                   "nose, where it points)")
+        self.cb_trails = uc.Toggle("Display object trails")
+        self.lb_trail_s = QLabel("Trails persistence")
         # user, 29 October 2026: the trails' duration, the planned trajectories, the orbital velocity vectors
         self.sp_trail = _value_box(0.0, 0.0, 1e7, 0, " s", "Flight time drawn by each trail, s")
-        self.cb_planned = uc.Toggle("planned trajectory", tip="Each body's trajectory from t to the run's end")
+        self.cb_planned = uc.Toggle("Display planned trajectory", tip="Each body's trajectory from t to the run's end")
         self.cb_orbit = uc.Toggle("orbital velocity vector", tip="Each body's path from its state at t under the "
                                   "local gravity alone (no burn, no guidance) over the duration beside (ship view: "
                                   "relative to the ship's own free fall)")
@@ -1329,21 +1333,22 @@ class SimView(QWidget):
         for cb, sp in ((self.cb_trails, self.sp_trail), (self.cb_orbit, self.sp_orbit)):
             cb.toggled.connect(sp.setEnabled)
             sp.valueChanged.connect(lambda _x: self._draw_frame())
+        self.cb_trails.toggled.connect(self.lb_trail_s.setEnabled)
         # the body the view is centred on and follows: chosen by a double-click on it in the view (an object,
         # OWNSHIP, or in the global view the Earth, the Moon, the Sun), back to the default by a double-click on
         # nothing (user, 29 October 2026: no "centre on" list)
         self.centre = CENTRAL
-        self.cb_volumes = uc.Toggle("mission volumes")
-        self.cb_bodies = uc.Toggle("celestial objects")
+        self.cb_volumes = uc.Toggle("Display radar volumes", tip="The mission's volumes and their labels (range, "
+                                    "revisit asked, achieved by the plan, played)")
+        self.cb_bodies = uc.Toggle("Display celestial objects")
         self.cb_bodies.setToolTip("Ship view: the Earth, the Moon and the Sun at their true directions, "
                                   "distances and sizes")
         self.cb_bodies.toggled.connect(lambda _on: self._draw_frame())
         for cb in (self.cb_celestial_labels, self.cb_object_labels, self.cb_vectors, self.cb_trails, self.cb_planned,
                    self.cb_orbit):
             cb.toggled.connect(lambda _on: self._draw_frame())
-        self.cb_object_labels.toggled.connect(lambda _on: (self._place_volumes(), self._render()))   # the sectors' labels
         self.cb_volumes.toggled.connect(lambda _on: self._draw_volumes(force=True))
-        self.cb_proj = uc.Toggle("range projection")
+        self.cb_proj = uc.Toggle("Enable 2D plane range projection")
         self.cb_proj.setToolTip("Ship view: a copy of each object in the plane of the range rings, at its range from "
                                 "the ship (read on the rings), linked to the object by the arc of the sphere of that "
                                 "range around the ship")
@@ -1358,8 +1363,10 @@ class SimView(QWidget):
         self.cb_proj.toggled.connect(self.lb_proj_partial.setEnabled)
         self.tg_proj_full.toggled.connect(lambda _on: self._draw_frame())
         # D: the faces' responsibility zones (ship view), one switch for the four (user, 29 October 2026)
-        self.cb_zones = uc.Toggle("responsibility zones")
-        self.cb_zones.toggled.connect(lambda _on: (self._show_faces(), self._render()))
+        # (user, 12 December 2026) also the volumes' colours: on, each face's part in its colour; off, grey
+        self.cb_zones = uc.Toggle("Display responsibility zones", tip="On: the faces' zones, the radar volumes coloured by "
+                                  "the face responsible for each part; off: the volumes in transparent grey")
+        self.cb_zones.toggled.connect(lambda _on: (self._show_faces(), self._draw_volumes(force=True)))
         # RMPv2 R5-min (M1): the radar layer, the work file's radar played beside Truth; started by the Radar
         # Mission Player only (gui/player_window.py; user 10 December 2026: the editor prepares, it does not play)
         self.radar = rl.RadarLayer(self)
@@ -1369,39 +1376,37 @@ class SimView(QWidget):
         self.radar.notice.connect(self._radar_notice)
         # the axes the ship carries (user, 29 October 2026): its X, Y, Z axes and the faces' (arrays') normals of
         # the model, the 1:1 ship axes, the attitude triad of the global view
-        self.cb_los = uc.Toggle("array lines", tip="Ship view: a line from the ship to each object, in the "
+        self.cb_los = uc.Toggle("Display radar arrays axes", tip="Ship view: a line from the ship to each object, in the "
                                 "colour of the array tracking it (masked, occulted or out of every array: grey)")
         self.cb_los.toggled.connect(lambda _on: self._draw_frame())   # (user, 30 October 2026)
-        self.cb_events = uc.Toggle("events", tip="Global view: the events' marks and their texts on the paths")
+        self.cb_events = uc.Toggle("Display event marks in 3D view", tip="Global view: the events' marks and their texts on "
+                                   "the paths")
         self.cb_events.toggled.connect(lambda _on: self._draw_frame())
-        self.cb_axes = uc.Toggle("ship axes")
+        self.cb_axes = uc.Toggle("Display ship axes")
         self.cb_axes.toggled.connect(lambda _on: self._draw_frame())
         # the objects drawn by their symbol (classification frame, characterisation glyph), else by a dot (user)
-        self.cb_symbols = uc.Toggle("symbols")
+        self.cb_symbols = uc.Toggle("Display tactical symbology")
         self.cb_symbols.toggled.connect(lambda _on: self._draw_frame())
         # the multitracks on or off (user, 6 December 2026): off, every object its own symbol, however close
-        self.cb_grouping = uc.Toggle("grouping", tip="With the symbols: the objects of one classification and "
+        self.cb_grouping = uc.Toggle("Allow close object grouping", tip="With the symbols: the objects of one classification and "
                                      "characterisation close on screen drawn as one symbol with their number")
         self.cb_grouping.toggled.connect(lambda _on: self._draw_frame())
         self.cb_symbols.toggled.connect(self.cb_grouping.setEnabled)
         # every celestial body's orbit, whatever the selection (user, 30 October 2026; the global view)
-        self.cb_all_orbits = uc.Toggle("all orbits", tip="Global view: the orbits of every planet and moon, "
+        self.cb_all_orbits = uc.Toggle("Display orbits of all celestial objects", tip="Global view: the orbits of every planet and moon, "
                                        "whatever body is selected")
         self.cb_all_orbits.toggled.connect(lambda _on: self._draw_frame())
         # the star background (user, 29 October 2026): the real sky (skybox) or the plain background; the
         # constellation lines on demand
-        self.tg_sky = uc.Toggle("skybox",
+        self.tg_sky = uc.Toggle("Display skybox",
                                 tip="The stars at their true directions (Yale Bright Star Catalogue), or the plain "
                                     "background")
-        self.cb_const = uc.Toggle("constellations", tip="The lines of the 88 constellations over the stars")
-        self.tg_sky.toggled.connect(self.cb_const.setEnabled)
-        for cb in (self.tg_sky, self.cb_const):
-            cb.toggled.connect(lambda _on: self._show_sky())
+        self.tg_sky.toggled.connect(lambda _on: self._show_sky())   # (no constellation lines: user, 12 Dec 2026)
         # each view its own settings (user, 30 October 2026, replaces one setting for every view): the profiles at
         # start (VIEW_PROFILES), each one kept while another view is shown; the UI size stays common
         self._profiles = {mode: dict(prof) for mode, prof in VIEW_PROFILES.items()}
         self._profile_widgets = {
-            "skybox": self.tg_sky, "constellations": self.cb_const,
+            "skybox": self.tg_sky,
             "celestial_labels": self.cb_celestial_labels, "object_labels": self.cb_object_labels,
             "object_labels_full": self.tg_object_full, "symbols": self.cb_symbols, "grouping": self.cb_grouping, "events": self.cb_events, "all_orbits": self.cb_all_orbits, "planned_trajectory": self.cb_planned,
             "trails": self.cb_trails, "trail_s": self.sp_trail, "orbital_vector": self.cb_orbit,
@@ -1414,14 +1419,31 @@ class SimView(QWidget):
         wide = max(self.cb_trails.sizeHint().width(), self.cb_orbit.sizeHint().width())
         self.cb_trails.setMinimumWidth(wide)
         self.cb_orbit.setMinimumWidth(wide)
-        self._common = (_row(self.tg_sky), _row(self.cb_const), _row(self.cb_celestial_labels), _row(self.cb_symbols), _row(self.cb_grouping),
-                        _pair(self.cb_object_labels, self.lb_object_partial, self.tg_object_full),
-                        _row(self.cb_planned), _row(self.cb_all_orbits),
-                        _row(self.cb_trails, self.sp_trail), _row(self.cb_axes),
-                        _row(self.cb_orbit, self.sp_orbit), _row(self.cb_events), _row(self.cb_volumes))
         proj_pair = _pair(self.cb_proj, self.lb_proj_partial, self.tg_proj_full)
-        self._ship_only = (_row(self.cb_vectors), _row(self.cb_zones), _row(self.cb_bodies),
-                           _row(self.cb_los)) + proj_pair
+        # the radar's display switches (user, 12 December 2026: in the options, category Radar; shown only while the
+        # radar runs): M20 the search beams really transmitted, the data block of each plot; on at start
+        self.bt_beams = uc.Toggle("Display radar beams", checked=True,
+                                  tip="The search beams the arrays transmit (real aperture and -3 dB beamwidth), each "
+                                      "shown for its real dwell, at least one frame")
+        self.bt_plot_data = uc.Toggle("Display radar plot datablocks", checked=True,
+                                      tip="The data block of each plot: what the radar knows of it (instant, face and "
+                                          "band, range and range rate, azimuth and elevation in the ship frame, SNR, "
+                                          "state of its confirmation)")
+        for b in (self.bt_beams, self.bt_plot_data):
+            b.toggled.connect(lambda _c: self._draw_frame() if self.truth is not None else None)
+        # by category (user, 12 December 2026), the ship and orbital views' own switches last in each one
+        r_noses, r_zones, r_bodies, r_los = (_row(self.cb_vectors), _row(self.cb_zones), _row(self.cb_bodies),
+                                             _row(self.cb_los))
+        self._ship_only = (r_noses, r_zones, r_bodies, r_los) + proj_pair
+        self._categories = (
+            ("Objects", (_row(self.cb_symbols), _row(self.cb_grouping),
+                         _pair(self.cb_object_labels, self.lb_object_partial, self.tg_object_full),
+                         _row(self.cb_trails), _row(self.lb_trail_s, self.sp_trail), _row(self.cb_planned),
+                         _row(self.cb_orbit, self.sp_orbit), _row(self.cb_events), r_noses)),
+            ("Ship", (_row(self.cb_axes), _row(self.cb_volumes), r_zones, r_los, proj_pair)),
+            ("Radar", (_row(self.bt_beams), _row(self.bt_plot_data))),
+            ("Environment", (_row(self.tg_sky), _row(self.cb_celestial_labels),
+                             _row(self.cb_all_orbits), r_bodies)))
         # UI size (user, 29 October 2026): the icons and texts of the 3D view, - / + (shared: suite/view3d.py)
         self.ui_scale = UI_SCALE_START
         self.ui_size = v3.UiSize(self)
@@ -1473,7 +1495,6 @@ class SimView(QWidget):
         # user, 29 October 2026: the view's options under the Info box, in the side column (no longer in the
         # playback bar), one per line; the layers as on / off switches (the ship view's own ones and their title
         # shown in the ship view only)
-        self._ship_titles = (_title("Ship view display options"),)   # (named by _show_view_options)
         self.view_panel = QGroupBox("3D view")
         vcol = QVBoxLayout(self.view_panel)
         vcol.setContentsMargins(8, 4, 8, 6)
@@ -1484,9 +1505,13 @@ class SimView(QWidget):
         head.addStretch(1)
         head.addWidget(self.bt_recentre)
         vcol.addLayout(head)
+        titles = {name: _title(name) for name, _ws in self._categories}
+        self._radar_opts = (titles["Radar"],) + tuple(w for w in self._categories[2][1])
+        vcol.addLayout(v3.options_grid(tuple((titles[name], ws) for name, ws in self._categories)))
+        for w in self._radar_opts:
+            w.setVisible(False)                       # (the radar's switches only while it runs)
+        vcol.addWidget(_title("UI"))
         vcol.addWidget(self.ui_size.widget())
-        vcol.addLayout(v3.options_grid(((_title("General display options"), self._common),
-                                        (self._ship_titles[0], self._ship_only[:-3] + (proj_pair,)))))
 
         # ---- L1 playback
         play = QHBoxLayout()
@@ -1526,26 +1551,7 @@ class SimView(QWidget):
             b.clicked.connect(lambda _c=False, m=mode: self.set_radar_view(m))
             self._radar_view_group.addButton(b)
             self.radar_view_buttons[mode] = b
-        # M20 (user, 10 December 2026): the search beams really transmitted, shown with the detections; on at start
-        self.bt_beams = QToolButton()
-        self.bt_beams.setText("Beams")
-        self.bt_beams.setCheckable(True)
-        self.bt_beams.setChecked(True)
-        self.bt_beams.setToolTip("The search beams the arrays transmit (real aperture and -3 dB beamwidth), each shown "
-                                 "for its real dwell, at least one frame")
-        self.bt_beams.setVisible(False)
         self._radar_on = False                          # (the radar's controls shown only while it plays)
-        self.bt_beams.toggled.connect(lambda _c: self._draw_frame() if self.truth is not None else None)
-        # the data block of each plot (user, 12 December 2026): what the radar knows of it; on at start
-        self.bt_plot_data = QToolButton()
-        self.bt_plot_data.setText("Data")
-        self.bt_plot_data.setCheckable(True)
-        self.bt_plot_data.setChecked(True)
-        self.bt_plot_data.setToolTip("The data block of each plot: what the radar knows of it (instant, face and band, "
-                                     "range and range rate, azimuth and elevation in the ship frame, SNR, state of "
-                                     "its confirmation)")
-        self.bt_plot_data.setVisible(False)
-        self.bt_plot_data.toggled.connect(lambda _c: self._draw_frame() if self.truth is not None else None)
         self._beam_t_prev: Optional[float] = None        # M20: the instant of the frame before (the looks between)
         self._radar_box = None                          # M17, M18: the counters and the drift over the 3D view
         self._radar_box_wall = 0.0
@@ -1554,7 +1560,7 @@ class SimView(QWidget):
         self.slider.valueChanged.connect(self._on_slider)
         self.time_label = QLabel()
         for w in (self.bt_back, self.bt_play, self.bt_fwd, self.cb_speed, self.lb_pace,
-                  *self.radar_view_buttons.values(), self.bt_beams, self.bt_plot_data):
+                  *self.radar_view_buttons.values()):
             play.addWidget(w)
         play.addWidget(self.slider, 1)
         play.addWidget(self.time_label)
@@ -1991,7 +1997,7 @@ class SimView(QWidget):
         before a file is created or opened; the 3D view alone."""
         self._controls = on
         self.view_panel.setVisible(on)
-        radar_only = (self.lb_pace, self.bt_beams, self.bt_plot_data, *self.radar_view_buttons.values())
+        radar_only = (self.lb_pace, *self.radar_view_buttons.values())
         for i in range(self.play_bar.count()):
             w = self.play_bar.itemAt(i).widget()
             if w is not None:                           # (user, 11 December 2026: Truth / Radar / Both / Beams and
@@ -2081,6 +2087,10 @@ class SimView(QWidget):
             self.toggle_play()
         self.radar.deactivate()
         self.slider.set_marks([], group="plans")      # (the changes of plan of the radar stopped)
+        self._played = {}                             # (the revisit played with it)
+        if getattr(self, "_ach_res", None) is not None:     # (the plan's figures with it)
+            self._ach_res = None
+            self.set_achieved(None)
         self._radar_pending = False
         self.bt_play.setEnabled(self._valid and self.truth is not None)
         self._radar_on = False
@@ -2130,8 +2140,8 @@ class SimView(QWidget):
         self.lb_pace.setVisible(True)
         for b in self.radar_view_buttons.values():
             b.setVisible(True)
-        self.bt_beams.setVisible(True)
-        self.bt_plot_data.setVisible(True)
+        for w in self._radar_opts:
+            w.setVisible(True)
         if self._radar_box is None:
             self._radar_box = v3.InfoBox(self.plotter, mono=True)
         self._radar_box.set_visible(True)
@@ -2330,6 +2340,19 @@ class SimView(QWidget):
             parts = [f"F{f} " + ("  n/a" if sky.get(f) is None else f"{sky[f]:+5.2f}") for f in range(4)]
             bad = any(v is not None and abs(v) > rd.SKY_ALERT_DB for v in sky.values())
             lines.append(("sky vs plan dB " + "  ".join(parts), ALERT_COLOR if bad else TEXT_COLOR))
+        res = self.radar.plan_result()                # (user, 12 December 2026: the volumes' second line, the figures
+        if res is not getattr(self, "_ach_res", None):     # the plan played now achieves; refreshed at each change)
+            self._ach_res = res
+            from suite.results_tab import achieved_of
+            self.set_achieved(achieved_of(res) if res else None)
+        now = time.monotonic()                        # (the revisit played, twice a second of wall time)
+        if now - getattr(self, "_played_wall", 0.0) >= 0.5:
+            self._played_wall = now
+            played = self.radar.played_rr()
+            if played != getattr(self, "_played", {}):
+                self._played = played
+                if self._vol:
+                    self._place_volumes()
         period, rec = self.radar.replan()             # rule planner P6: the re-planning of the play
         if period < 0:                                # the mission plans, each at its instant
             if rec is None:
@@ -2367,8 +2390,8 @@ class SimView(QWidget):
         self._radar_on = False
         for b in self.radar_view_buttons.values():
             b.setVisible(False)
-        self.bt_beams.setVisible(False)
-        self.bt_plot_data.setVisible(False)
+        for w in self._radar_opts:
+            w.setVisible(False)
         if self._radar_box is not None:
             self._radar_box.set_visible(False)
 
@@ -2533,9 +2556,9 @@ class SimView(QWidget):
         self.tg_object_full.setEnabled(self.cb_object_labels.isChecked())
         self.lb_object_partial.setEnabled(self.cb_object_labels.isChecked())
         self.lb_proj_partial.setEnabled(self.cb_proj.isChecked())
-        self.cb_const.setEnabled(self.tg_sky.isChecked())
+        self.lb_trail_s.setEnabled(self.cb_trails.isChecked())
         self.cb_grouping.setEnabled(self.cb_symbols.isChecked())
-        self.sky.set_visible(self.tg_sky.isChecked(), self.cb_const.isChecked())
+        self.sky.set_visible(self.tg_sky.isChecked(), False)
 
     def _turn_axis(self) -> np.ndarray:
         """The vertical of the mouse rotation: the central body's pole (global view, the reference of "Recenter
@@ -2569,8 +2592,7 @@ class SimView(QWidget):
         """B4 / B14: the ship view's own switches (and their titles) shown in the ship view only; hidden, they keep
         their room, so the "3D view" box keeps the height of the taller of its two states (user, 29 October 2026); the
         title names the view shown (user, 30 October 2026)."""
-        self._ship_titles[0].setText(f"{'Orbital' if self._orbital() else 'Ship'} view display options:")
-        for w in self._ship_only + self._ship_titles:
+        for w in self._ship_only:
             sp = w.sizePolicy()
             sp.setRetainSizeWhenHidden(True)
             w.setSizePolicy(sp)
@@ -3425,7 +3447,7 @@ class SimView(QWidget):
         ll = vol.get("line_labels")
         if ll is not None:
             from suite.scene_view import LABEL_ASKED, LABEL_NOK, LABEL_OK
-            shown = bool(pts) and (self.cb_object_labels.isChecked() or getattr(self, "sector_labels_always", False))
+            shown = bool(pts)                         # (with the volumes, not the objects' datablocks: user 12 Dec 2026)
             ach = getattr(self, "_achieved", {}) or {}
             ids = vol.get("ids") or [str(i) for i in range(len(vol["texts"]))]
             for i, (pt, text, sid) in enumerate(zip(pts, vol["texts"], ids)):
@@ -3434,6 +3456,14 @@ class SimView(QWidget):
                 if a:
                     lines.append((v3.achieved_text(a),
                                   LABEL_OK if a["ok"] else LABEL_NOK))
+                pl = (getattr(self, "_played", None) or {}).get(sid)
+                rl = (a or {}).get("relief") or {}
+                asked = (vol.get("rr_asked") or [0.0] * len(ids))[i]
+                if pl is not None:                    # (user, 12 December 2026: the revisit played, p99 <= asked)
+                    lines.append((f"played RR {pl[0]:.3g} s (p99 {pl[1]:.3g} s)",
+                                  LABEL_OK if asked <= 0 or pl[1] <= asked + 1e-9 else LABEL_NOK))
+                elif rl.get("by") and float(rl.get("share", 0.0)) >= v3.RELIEF_TOTAL_SHARE and getattr(self, "_played", None):
+                    lines.append((f"played by {', '.join(rl['by'])}", LABEL_OK))
                 for t, ok_ in v3.label_extra_lines(a):
                     lines.append((t, LABEL_OK if ok_ else LABEL_NOK))
                 ll.put(sid, pt, lines)
@@ -4741,7 +4771,7 @@ class SimView(QWidget):
             self._render()
 
     def _show_sky(self) -> None:
-        self.sky.set_visible(self.tg_sky.isChecked(), self.cb_const.isChecked())
+        self.sky.set_visible(self.tg_sky.isChecked(), False)
         self._render()
 
     def _frame_global(self) -> None:
@@ -4810,6 +4840,10 @@ class SimView(QWidget):
             ex[:] = False
         if not ex.any():
             self._screen_pts = {}
+            # (user, 12 December 2026: the view's framing done now even with no object drawn, Radar mode: left
+            # pending, it ran at the first frame with the objects and reset the camera moved meanwhile)
+            self._apply_centre(reframe=getattr(self, "_centre_pending", False))
+            self._centre_pending = False
             self._update_rings()
             return
         los = ro[ex] - sgeo.array_state(tr, self.t, r[0], v[0])[0]
@@ -5000,7 +5034,7 @@ class SimView(QWidget):
                      ((alloc.get("relief") or {}).get(sid) or {}).get("code"),
                      (alloc.get("blind") or {}).get(sid)]            # (5.5: the played view's inner range)
             return json.dumps([sec, e0, e1, sky_ship, float(self.mesh_grid.res_deg), g,
-                               bool(getattr(self, "played_only", False))], sort_keys=True,
+                               bool(getattr(self, "played_only", False)), self.cb_zones.isChecked()], sort_keys=True,
                               default=lambda o: o.tolist() if hasattr(o, "tolist") else str(o))
         except (TypeError, ValueError):
             return None
@@ -5126,7 +5160,8 @@ class SimView(QWidget):
                         if hole_e.n_points:
                             outline = hole_e if not outline.n_points else outline.append_polydata(hole_e)
                 else:
-                    parts, outline = cgeo.build_sector_volumes_km_smooth(mg, sec, e0, e1, sky_ship)
+                    parts, outline = cgeo.build_sector_volumes_km_smooth(   # (zones off: one whole volume)
+                        mg, sec, e0, e1, sky_ship, whole=not self.cb_zones.isChecked())
                     parts = [(k, p_, None) for k, p_ in parts]
                 if hit is None and mkey is not None:
                     if len(self._mesh_cache) >= MESH_CACHE_MAX:
@@ -5142,7 +5177,8 @@ class SimView(QWidget):
             acts = []
             for k, poly_k, _out_k in parts:
                 if poly_k.n_points:
-                    color = {"green": cgeo.GAUGE_GREEN, "red": cgeo.GAUGE_RED}.get(k) or cgeo.FACE_COLORS[k]
+                    color = ({"green": cgeo.GAUGE_GREEN, "red": cgeo.GAUGE_RED}.get(k)
+                             or (cgeo.FACE_COLORS[k] if isinstance(k, int) and k >= 0 else VOL_GREY))
                     gauge = k in ("green", "red")                 # (gauge: unlit, its colours kept at any range)
                     acts.append(self.plotter.add_mesh(poly_k, color=color, opacity=0.5 if gauge else 0.2, culling=None,
                                                       lighting=not gauge, name=f"{VOL}{i}_s{k}", render=False))
@@ -5158,6 +5194,7 @@ class SimView(QWidget):
             vol["texts"].append(f"{raw.get('id', '?')}  R={raw.get('range_km', 0):.0f} km  "
                                 f"RR={raw.get('rr_target_s', 0):g} s")
             vol.setdefault("ids", []).append(str(raw.get("id") or f"_idx{i}"))
+            vol.setdefault("rr_asked", []).append(float(raw.get("rr_target_s", 0) or 0))
         vol["rot"] = [np.eye(3)] * len(vol["per_sector"])
         vol["labels"] = _Labels(self.plotter, TEXT_COLOR, 16) if vol["per_sector"] else None
         if vol["per_sector"]:                          # two lines, two colours (user, 11 November 2026)

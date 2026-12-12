@@ -3179,3 +3179,42 @@ environment). A search volume says where tracks FORM, not where they live. Decis
    D3 a non-OK live estimate marked 'indicative' (load status and tooltip), S2 judges a saturated mission by its
    verdict, and every face gap against tool.sinc.face_abs_floor 0.01 of the face resource too [D]. The N3 and the
    refreeze wait for the user's OK.
+
+### Phase 6, 12 December 2026: confirmations as pulse trains, revisit played, margin reuse played
+
+- **Confirmation looks as pulse trains** (the user): the S touch is a train of the search's pulses (as many as its
+  margin asks), the Ku1 / Ku7 looks trains of the plan's Ku waveform; a look is deaf to its own echo only during its
+  pulses (`loop/confirm.py` `_train`, `_lost`). A 0.3 ms continuous touch was blind out to about 45 km: on KKV test
+  the close objects (4-33 km) were never confirmed (189 true plots rejected, now 7 at 1.7-2.6 km and two range-limit
+  misses).
+- **Confirmation numbers continue across a change of plan**, and the confirmed plots' memory (E15) is kept across it.
+- **Player**: speed x0.1, a data block per plot, rejected plots shown `tool.loop.rejected_persist_s` = 1 s (V), the
+  changes of plan on the timeline in their own colour, a fixed 30 deg field of view.
+- **The volumes in the Player** carry three lines: the RR asked, the figures the plan played now achieves (as in the
+  mission preparation, `suite/results_tab.achieved_of`), and the **revisit played**: per place of the scan (the
+  lattice shifts of one scan share it, `FastScheduler.revisit_keys`) the time between two search looks on it, median
+  and percentile `tool.loop.played_rr_percentile` = 99 (V; the maximum made a volume red for a few skipped looks) over
+  `tool.loop.played_rr_window_s` = 10 s (D); green when the p99 holds the RR asked; a volume relieved in full shows
+  "played by ...".
+- **The margin reuse is played** (the user, option a): the play scanned at the RR asked (2 s on KKV test) while the plan
+  announced its reuse (1 s). `loop/plan.played` applies rule R1 to a copy of each plan (RR / g, time fraction x g,
+  Pfa per cell / g, false alarms per revisit / g; its look tables cached apart, `*.tables.reuse.pkl`). KKV test: RR
+  played 1.0 s, looks x2, true detections 1 574 -> 3 036, false alarms 5 291 -> 5 250 (frozen per second), true plots
+  confirmed 344 -> 453.
+- **Saturation** (the user): in the MVP a saturation is non-nominal and the play may differ from the verdict (seen on
+  the revisit played); a re-planning triggered by the saturation is V2 (Roadmap, open points). Tracking stays in the
+  MVP.
+- **3D view options** (the user): grouped by category (Objects, Ship, Radar, Environment, UI; the ship and orbital
+  views' own switches last in each one); renamed ("Display tactical symbology", "Display object datablocks", "Display
+  object trails" with "Trails persistence", "Allow close object grouping", "Display event marks in 3D view", "Display
+  Z axis on all objects", "Display ship axes", "Display responsibility zones", "Display radar arrays axes", "Display
+  radar volumes", "Enable 2D plane range projection", "Display radar beams", "Display radar plot datablocks",
+  "Display skybox", "Display celestial object labels", "Display celestial objects", "Display orbits of all celestial
+  objects", "Display planned trajectory"); the constellations removed (the mission preparation's too); the volumes'
+  labels go with "Display radar volumes", no longer with the objects' datablocks; responsibility zones off: each
+  volume drawn whole, in transparent grey, not split by face (on at start in the three profiles); the radar's Beams
+  and Data in the options, category Radar (Truth / Radar / Both stays in the playback bar). The orbital view kept its
+  camera on a change Truth / Radar / Both (its first framing, left pending with no object drawn, reset it).
+- **Tests**: the engines' tests compare the looks before the end of the run (the fast engine also gives the last looks
+  of a dwell started before it, seen since this test plan's search is played at 1 s, g = 30); the battery test_loop /
+  test_sim / test_rules / test_pointing takes about 17 min (was 2), accepted by the user.

@@ -1075,9 +1075,11 @@ def build_sector_volume_km_smooth(grid: SphereGrid, sec: dict, eps_min: float = 
 
 
 def build_sector_volumes_km_smooth(grid: SphereGrid, sec: dict, eps_min: float = -90.0, eps_max: float = 90.0,
-                                   sky: Optional[dict] = None) -> Tuple[List[Tuple[int, pv.PolyData]], pv.PolyData]:
+                                   sky: Optional[dict] = None, whole: bool = False
+                                   ) -> Tuple[List[Tuple[int, pv.PolyData]], pv.PolyData]:
     """The executed volumes of a watched volume at its required range, one per face, each closed by walls down to the
-    radar, and the outline of the whole watched volume (km); one cut for all."""
+    radar, and the outline of the whole watched volume (km); one cut for all. whole (user, 12 December 2026: the
+    responsibility zones off): one volume for all the faces, key -1, not split along the faces' zones."""
     executed, outline, _hole = build_sector_split_smooth(grid, sec, eps_min, eps_max, radius=1.0)
     r = float(sec["range_km"])
     useful_of = useful_ratio_function(sec, sky)
@@ -1088,10 +1090,10 @@ def build_sector_volumes_km_smooth(grid: SphereGrid, sec: dict, eps_min: float =
     on_relief = relief_edge_function(sec)                  # (played: no walls along the relief's boundary)
     inner_of = inner_range_function(sec)                   # (5.5: the volume asked, from its shortest range)
     parts = []
-    for k in range(4):
+    for k in ((-1,) if whole else range(4)):
         if not executed.n_points:
             break
-        ids = np.flatnonzero(executed.cell_data["face"] == k)
+        ids = (np.arange(executed.n_cells) if k < 0 else np.flatnonzero(executed.cell_data["face"] == k))
         if not len(ids):
             continue
         cap0 = executed.extract_cells(ids).extract_surface(algorithm="dataset_surface")

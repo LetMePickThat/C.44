@@ -105,12 +105,18 @@ def test_engines_turn_the_looks(small_plan, tmp_path):
     f.cm.secs.clear()
     p.cm.secs.clear()
     rf, rp = f.run_to(12.0, 1.0), p.run_to(12.0, 1.0)
-    assert rf.looks and len(rf.looks) == len(rp.looks)
-    for x, y in zip(rf.looks, rp.looks):
+    # (the looks transmitted before the end compared: the fast engine also gives the last looks of a dwell started
+    # before it; seen since the margin reuse is played, 12 December 2026: this plan revisits at 1 s, not 30 s)
+    lf, lp_ = [x for x in rf.looks if x.t_s < 12.0], [x for x in rp.looks if x.t_s < 12.0]
+    assert lf and len(lf) == len(lp_)
+    for x, y in zip(lf, lp_):
         assert x.look_id == y.look_id and np.allclose(x.dir_ship, y.dir_ship, atol=1e-12)
         assert x.hpbw_deg == pytest.approx(y.hpbw_deg, rel=1e-12)
-    assert [d.look_id for d in rf.detections] == [d.look_id for d in rp.detections]
-    assert list(rf.lost) == list(rp.lost) and sum(rf.lost) > 0            # (72 deg turned: some leave face 0/1)
+    assert [d.look_id for d in rf.detections if d.t_s < 12.0] == [d.look_id for d in rp.detections if d.t_s < 12.0]
+    # (72 deg turned: some leave face 0/1; the fast engine also counts those of the dwells started before the end)
+    n_after = sum(1 for x in rf.looks if x.t_s >= 12.0)
+    assert all(a >= b for a, b in zip(rf.lost, rp.lost)) and sum(rf.lost) - sum(rp.lost) <= n_after
+    assert sum(rp.lost) > 0
     # a turned look is its planned direction turned back by the angle turned at its instant
     ref = fe.FastEngine(_frame_inputs(res, lambda t: {}), mission, seed=4, tables_path=tp)
     ref.cm.secs.clear()

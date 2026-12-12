@@ -1356,14 +1356,11 @@ def test_sim_view_offscreen(tmp_path):
     assert not v._dyn[DYN + "markers"][2].GetVisibility() and not v._lab[DYN + "markers_lbl"].actor.GetVisibility()
     v.cb_events.setChecked(True)
     assert v._dyn[DYN + "markers"][2].GetVisibility() and v._lab[DYN + "markers_lbl"].actor.GetVisibility()
-    # the star background under the scene (its own renderer, layer 0), the constellations on demand
+    # the star background under the scene (its own renderer, layer 0), no constellation lines (user, 12 December 2026)
     assert v.sky.ren.GetLayer() == 0 and v.plotter.renderer.GetLayer() == 1 and v.sky.star_actors
     assert v.sky.star_actors[0].GetVisibility() and not v.sky.line_actor.GetVisibility()   # the global profile (user)
-    v.cb_const.setChecked(True)
-    assert v.sky.line_actor.GetVisibility()
     v.tg_sky.setChecked(False)                                         # plain background
     assert not v.sky.star_actors[0].GetVisibility() and not v.sky.line_actor.GetVisibility()
-    v.cb_const.setChecked(False)
     assert any(n.startswith(DYN + "sym_") for n in names)              # the objects drawn by their symbols
     # the planned trajectories from t to the run's end, the trails of their chosen duration, the orbital vectors
     v.set_time(10.0)

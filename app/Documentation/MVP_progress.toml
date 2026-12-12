@@ -325,7 +325,8 @@ tasks = [
   { id = "MP-2", after = ["MP-1"], title = "Batch calculation of the plans (REFERENCE / RULES STANDARD / RULES LIGHT), storage next to the work file, resume", state = "done", owner = "claude", date = "2026-12-11", note = "KKV test RULES LIGHT 10 plans 381 s; each plan keeps its scans and look tables (a swap 20-35 s -> 0.14 s)" },
   { id = "MP-3", after = ["MP-2"], title = "Play on the precomputed plans at their instants; without them RULES LIGHT online, said on screen", state = "done", owner = "claude", date = "2026-12-11", note = "loop/replan.PrecomputedPlans; headless KKV 550 s in 243 s, 6 830 detections (5 306 false alarms), 235 confirmed" },
   { id = "MP-4", after = ["MP-3"], title = "Interface: Calculate > Mission plans in the calculation process, Player message; Profile marks of the instants", state = "doing", owner = "claude", note = "Calculate entries and Player coded, not seen on screen by the user; Profile marks to do" },
-  { id = "MP-5", after = ["MP-4"], title = "Tests, N3, documentation", state = "doing", owner = "both", note = "test_loop / test_sim / test_rules 125 passed; N3 not run" },
+  { id = "MP-5", after = ["MP-4"], title = "Tests, N3, documentation", state = "doing", owner = "both", note = "test_loop / test_sim / test_rules / test_pointing passed (12 December 2026, about 17 min since the margin reuse is played); N3 not run (refreeze expected: looks x2)" },
+  { id = "MP-6", after = ["MP-3"], title = "Play: confirmations as pulse trains, revisit played on the volumes, margin reuse played (R1)", state = "done", owner = "claude", date = "2026-12-12", note = "KKV test: true plots rejected 189 -> 19, RR played 1.0 s (plan 1 s, was 2 s), false alarms frozen per second; saturation non-nominal in the MVP, re-planning on saturation V2" },
 ]
 
 [[phase]]

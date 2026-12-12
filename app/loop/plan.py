@@ -176,3 +176,47 @@ def rebuild(entry: dict, path: Optional[str] = None, run: Optional[Callable] = N
             pickle.dump(plan, fh, protocol=pickle.HIGHEST_PROTOCOL)
         os.replace(tmp, path)
     return plan
+
+
+def played(plan: dict) -> dict:
+    """The plan as the loop plays it with the margin reuse (user, 12 December 2026: the Player showed the plan's RR
+    1 s on KKV test, the play scanned at the RR asked, 2 s: the reuse was computed, never played). Rule R1 of
+    core/plan/margin.py, per search volume of factor g > 1 (realloc_mode PRIO_SEARCH): the same plan (waveforms,
+    lattice, pulse scale), the revisit RR / g (its time fraction x g on each face), the false alarms frozen per second
+    (the Pfa per cell of each bin / g, its threshold raised; the false alarms per revisit / g). The plan itself unchanged
+    (a copy); its mission_sig marked (the look tables of the played plan cached apart). No reuse: plan itself."""
+    res = plan.get("result") or {}
+    mr = res.get("margin_reuse") or {}
+    if mr.get("realloc_mode", "PRIO_SEARCH") != "PRIO_SEARCH":
+        return plan
+    g = {str(s): float(v.get("g", 1.0)) for s, v in (mr.get("sectors") or {}).items()
+         if float(v.get("g", 1.0) or 1.0) > 1.0 + 1e-9}
+    if not g:
+        return plan
+    res = dict(res)
+    secs = []
+    for r in res.get("sectors", []):
+        k = g.get(str(r.get("id")))
+        if k is None or r.get("status") != "OK":
+            secs.append(r)
+            continue
+        r = dict(r)
+        r["rr_target_s"] = float(r["rr_target_s"]) / k
+        r["faces"] = {f: dict(v, time_fraction=float(v.get("time_fraction", 0.0)) * k)
+                      for f, v in (r.get("faces") or {}).items()}
+        if r.get("_plan") is not None:
+            pl = dict(r["_plan"])
+            pl["pfa"] = [None if x is None else float(x) / k for x in pl.get("pfa", [])]
+            r["_plan"] = pl
+        secs.append(r)
+    res["sectors"] = secs
+    trk = res.get("tracking")
+    if trk:
+        trk = dict(trk)
+        trk["sectors"] = [dict(t, false_alarms_per_rr_face=[float(x) / g[str(t["id"])]
+                                                             for x in t.get("false_alarms_per_rr_face", [])])
+                          if str(t.get("id")) in g else t for t in trk.get("sectors", [])]
+        res["tracking"] = trk
+    out = dict(plan, result=res)
+    out["mission_sig"] = f"{plan.get('mission_sig')}+reuse"
+    return out

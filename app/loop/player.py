@@ -39,6 +39,8 @@ PERSIST_S = float(P.get("tool.loop.detection_persist_s"))      # M6: a detection
 REJECTED_PERSIST_S = float(P.get("tool.loop.rejected_persist_s"))   # a rejected plot (user, 12 December 2026)
 PACE_ALERT_FRAC = float(P.get("tool.loop.pace_alert_frac"))    # M4: x achieved below this share of x asked: alert
 SPEEDS: Tuple[float, ...] = tuple(float(x) for x in P.get("tool.loop.play_speeds"))   # M13
+PLAYED_RR_WINDOW_S = float(P.get("tool.loop.played_rr_window_s"))   # the revisit played (user, 12 Dec 2026)
+PLAYED_RR_PCT = float(P.get("tool.loop.played_rr_percentile"))     # its "worst": a percentile, not the maximum
 RATE_WINDOW_S = 1.0          # M7: the per-face rates over the last this of scenario time
 BEAM_MAX = int(P.get("tool.loop.beam_max_per_frame"))        # M20: beams of one frame at most (0: no cap)
 BEAM_KEEP_S = 10.0           # M20: the looks kept this long after their end (scenario time) for the frames to come
@@ -117,7 +119,17 @@ class RadarPlayer:
             self._status: Dict[int, str] = {}
             self._conf_looks: Deque[tuple] = deque()
             self._lat: Deque[tuple] = deque()
+            # the revisit played (user, 12 December 2026): per scan position its last search look, the intervals
+            # (t, sector index array, interval array) of each step, the plan's sector ids
+            self._rev: Deque[tuple] = deque()
+            self._rev_new_plan()
             self.t_start = t0
+
+    def plan_result(self) -> Optional[dict]:
+        """The result of the plan played now (the start plan or the last swapped in): its achieved figures shown
+        on the volumes (user, 12 December 2026)."""
+        with self._lock:
+            return (getattr(self._eng.inputs, "plan", None) or {}).get("result")
 
     def swap_plan(self, plan: dict, seed: int) -> float:
         """Rule-based planner P6: the engine swapped for one on plan at the instant reached (loop/replan.swap_engine);
@@ -131,7 +143,20 @@ class RadarPlayer:
             self._recent.clear()
             self._shapes = None
             self.plan_t_s = float(plan["t_s"])
+            self._rev_new_plan()                    # (the positions are the new plan's: measured again from here)
             return t
+
+    def _rev_new_plan(self) -> None:
+        """The revisit's memory of positions for the plan played now (its sector ids kept with the intervals)."""
+        sch_ = getattr(self._eng, "sched", None)
+        if sch_ is not None and hasattr(sch_, "revisit_keys"):
+            # (a key per place of the scan: the lattice shifts of one scan share it; per pointing the scan came
+            # back to every N_SHIFTS scans, three times the revisit)
+            self._rev_key, self._rev_sec = sch_.revisit_keys()
+        else:
+            self._rev_key, self._rev_sec = np.zeros(0, np.int64), np.zeros(0, np.int64)
+        self._rev_last = np.full(len(self._rev_sec), np.nan)
+        self._rev_sids = list(getattr(sch_, "sector_ids", []) or [])
 
     # ------------------------------------------------------------------------------------------------- advance
     def advance_to(self, t_target: float, budget_s: Optional[float] = None) -> float:
@@ -179,6 +204,7 @@ class RadarPlayer:
             uv = uv_on_face(dirs, faces) if st.lk_dir is not None else None
             self._looks.append((float(te.max()), ts, te, lk_p, lk_p - np.asarray(st.ev["p0"], np.int64)[st.lk_e],
                                 uv))
+            self._take_revisits(float(st.t1_s), lk_p, ts)
         if st.detections:
             where = {int(lid): j for j, lid in enumerate(st.lk_id.tolist())}
             for d in st.detections:
@@ -192,7 +218,50 @@ class RadarPlayer:
                                         float(d.snr_db)))
         self._counts.append((float(st.t1_s), c))
 
+    def _take_revisits(self, t1: float, lk_p: np.ndarray, ts: np.ndarray) -> None:
+        """The intervals between two search looks on the same scan position within this step's looks."""
+        last, key = self._rev_last, self._rev_key
+        ok = (lk_p >= 0) & (lk_p < len(key))
+        if not ok.any():
+            return
+        p, t = key[lk_p[ok]], ts[ok]
+        k_ok = p >= 0
+        p, t = p[k_ok], t[k_ok]
+        if not len(p):
+            return
+        o = np.lexsort((t, p))
+        p, t = p[o], t[o]
+        same = np.zeros(len(p), bool)
+        same[1:] = p[1:] == p[:-1]
+        prev = last[p].copy()
+        prev[same] = t[np.flatnonzero(same) - 1]
+        end = np.ones(len(p), bool)
+        end[:-1] = ~same[1:]
+        last[p[end]] = t[end]
+        dt = t - prev
+        m = np.isfinite(dt) & (dt > 0.0)
+        if m.any():
+            sec = self._rev_sec[p[m]]
+            self._rev.append((t1, [self._rev_sids[i] if 0 <= i < len(self._rev_sids) else "?" for i in sec.tolist()],
+                              dt[m]))
+
+    def played_rr(self) -> Dict[str, Tuple[float, float, int]]:
+        """Per volume id (median, percentile PLAYED_RR_PCT, number) of the intervals between two search looks on the same scan
+        position over the last PLAYED_RR_WINDOW_S of scenario time (user, 12 December 2026)."""
+        with self._lock:
+            by: Dict[str, List[np.ndarray]] = {}
+            for _t, sids, dt in self._rev:
+                for s in set(sids):
+                    by.setdefault(s, []).append(dt[np.asarray(sids) == s])
+        out = {}
+        for s, parts in by.items():
+            a = np.concatenate(parts)
+            out[s] = (float(np.median(a)), float(np.percentile(a, PLAYED_RR_PCT)), int(len(a)))
+        return out
+
     def _prune(self, t_now: float) -> None:
+        while self._rev and self._rev[0][0] <= t_now - PLAYED_RR_WINDOW_S:
+            self._rev.popleft()
         while self._plots and self._plots[0].t_s < t_now - self.persist_s:
             self._plots.popleft()
         while self._counts and self._counts[0][0] <= t_now - RATE_WINDOW_S:

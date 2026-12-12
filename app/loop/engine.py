@@ -18,6 +18,7 @@ oracle) and never reads the world. Each advance(dt):
 from __future__ import annotations
 
 import math
+import os
 from dataclasses import dataclass, field, replace
 from typing import List, Optional
 
@@ -26,6 +27,7 @@ from core.infra.params import P
 
 from . import tables as lt
 from .interface import Echo, Look, RadarInputs
+from .plan import played as played_plan
 from .confirm import CONF_LOOK_ID0, ConfirmManager, cycle_of
 from .outcome import Detection, Outcome, dir_key, false_alarms_per_pointing, parse_plan_ref
 from .pointing import BANDS, Pointer
@@ -60,10 +62,11 @@ class Engine:
         """mission: the kept calculation's mission (its frames are resolved at the navigation instant as the
         calculation had them, core.plan.scheduler.mission_for_replay); tables_path: the look tables' cache."""
         self.inputs = inputs
-        res = inputs.plan["result"]
+        plan = played_plan(inputs.plan)          # (the margin reuse played, R1: user 12 December 2026)
+        res = plan["result"]
         self.mission = sch.mission_for_replay(mission, res)
         self.sched = OnlineScheduler(self.mission, res, seed=seed, scans=inputs.plan.get("scans"))
-        self.tables = lt.load_or_build(inputs.plan, self.mission, tables_path)
+        self.tables = lt.load_or_build(plan, self.mission, reuse_tables_path(tables_path, plan, inputs.plan))
         secs = {s["id"]: s for s in self.mission.get("sectors", [])}
         volume = {sid: (float(s.get("range_km", 0.0)), float(s.get("v_close_max_mps", 0.0))) for sid, s in secs.items()}
         self.outcome = Outcome(self.tables, seed, false_alarms_per_pointing(res, self.sched.scans), volume)
@@ -221,6 +224,15 @@ class Engine:
             if progress_cb is not None:
                 progress_cb(self.t, st)
         return total
+
+
+def reuse_tables_path(path: Optional[str], plan: dict, base: dict) -> Optional[str]:
+    """The look tables' cache of the plan played: the plan's own path, or next to it when the margin reuse changed it
+    (its thresholds: the Pfa / g)."""
+    if not path or plan is base:
+        return path
+    root, ext = os.path.splitext(path)
+    return f"{root}.reuse{ext}"
 
 
 def tables_cache_path(plan_cache: Optional[str]) -> Optional[str]:

@@ -29,6 +29,8 @@ from core.plan import scheduler as sch
 
 from . import tables as lt
 from .engine import C_KMPS, DEFAULT_SEED, PLAY_STEP_S  # noqa: F401  (PLAY_STEP_S re-exported for the callers)
+from .engine import reuse_tables_path
+from .plan import played as played_plan
 from .fastsched import BANDS, FastScheduler
 from .interface import Echo, Look, RadarInputs
 from .outcome import Detection, Outcome, false_alarms_per_pointing, listen_weights
@@ -172,11 +174,12 @@ class FastEngine:
     def __init__(self, inputs: RadarInputs, mission: dict, seed: int = DEFAULT_SEED,
                  tables_path: Optional[str] = None, t0_s: float = 0.0):
         self.inputs = inputs
-        res = inputs.plan["result"]
+        plan = played_plan(inputs.plan)          # (the margin reuse played, R1: user 12 December 2026)
+        res = plan["result"]
         self.mission = sch.mission_for_replay(mission, res)
         self.sched = FastScheduler(self.mission, res, seed=seed, scans=inputs.plan.get("scans"))   # (mission plans:
         # their scans computed beforehand, sim/mission_plans.py; else computed here)
-        self.tables = lt.load_or_build(inputs.plan, self.mission, tables_path)
+        self.tables = lt.load_or_build(plan, self.mission, reuse_tables_path(tables_path, plan, inputs.plan))
         secs = {s["id"]: s for s in self.mission.get("sectors", [])}
         volume = {sid: (float(s.get("range_km", 0.0)), float(s.get("v_close_max_mps", 0.0))) for sid, s in secs.items()}
         fa = false_alarms_per_pointing(res, self.sched.scans)

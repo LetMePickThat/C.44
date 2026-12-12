@@ -246,6 +246,14 @@ class RadarLayer(QObject):
         """M7, M17: per face looks / detections / false alarms per second (None when the radar does not run)."""
         return self.player.rates() if self.player is not None and self.active else None
 
+    def played_rr(self):
+        """Per volume id (median, worst, number) of the revisit played; {} when the radar does not run."""
+        return self.player.played_rr() if self.player is not None and self.active else {}
+
+    def plan_result(self):
+        """The result of the plan played now, None when the radar does not run."""
+        return self.player.plan_result() if self.player is not None and self.active else None
+
     def replan(self):
         """Rule planner P6: (period s or 0 when off, the last swap's log entry or None)."""
         if self._engine is None or self._engine.replanner is None:
