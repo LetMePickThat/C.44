@@ -129,6 +129,9 @@ PATH_BUDGET_PTS = 400_000                         # Nov 2026: a longer scenario 
                                                   # this many points for all the paths together (frame time)
 COAST_STEP_S = 10.0                               # L3: RK4 step of the orbital velocity vector's free fall, s (D)
 COAST_STEPS = (20, 200)                           # ... its step count kept between these (smooth, 1000+ objects)
+COAST_REUSE_S = 0.2           # the free falls propagated again at most this often, wall time (display speed, user
+#                               12 December 2026: 1.4 ms a frame); between, read on the last propagation (D)
+COAST_DV_TOL_KMS = 1e-3       # ... propagated again at once when a body's velocity leaves it by more (a burn) (D)
 # the objects and their geometry (points, trajectories, trails, range projection) in the colour of their
 # classification (user, 29 October 2026), the identity frames' colours of the symbology (tools/gen_symbols.py), both
 # read from tool.display.identity_colors
@@ -1111,6 +1114,36 @@ def _cam_axes(cam, size) -> Tuple[np.ndarray, np.ndarray, float]:
     return pos, np.array([np.cross(fwd, up), up, fwd]), k
 
 
+def _coast_reuse(path: np.ndarray, t0: float, h: float, t: float, n: int, r: np.ndarray, v: np.ndarray
+                 ) -> Optional[np.ndarray]:
+    """The free falls of r, v at t over n steps of h read on a propagation from t0 (path (m, rows, 3) on steps of h):
+    three-point (quadratic) interpolation, each row moved to start exactly at r; None when a row's velocity at t
+    differs from the propagation's by more than COAST_DV_TOL_KMS (a burn since t0) or its position by more than
+    1 km, or a row has a state the propagation has not (propagated again)."""
+    m = len(path)
+
+    def at(tau: np.ndarray):
+        sv = (np.asarray(tau, float) - t0) / h
+        k = np.clip(np.rint(sv).astype(np.int64), 1, m - 2)
+        x = (sv - k)[:, None, None]
+        p0, p1, p2 = path[k - 1], path[k], path[k + 1]
+        pos = p0 * (x * (x - 1.0) / 2.0) + p1 * (1.0 - x * x) + p2 * (x * (x + 1.0) / 2.0)
+        vel = (p0 * (2.0 * x - 1.0) / 2.0 - 2.0 * x * p1 + p2 * (2.0 * x + 1.0) / 2.0) / h
+        return pos, vel
+    p_t, v_t = at(np.array([t]))
+    p_t, v_t = p_t[0], v_t[0]
+    ok = np.isfinite(r[:, 0]) & np.isfinite(v[:, 0])
+    if not np.isfinite(p_t[ok]).all() or np.isfinite(p_t[~ok]).any():
+        return None
+    if ok.any() and (np.max(np.linalg.norm(v_t[ok] - v[ok], axis=1)) > COAST_DV_TOL_KMS
+                     or np.max(np.linalg.norm(p_t[ok] - r[ok], axis=1)) > 1.0):
+        return None
+    out = at(t + h * np.arange(n + 1))[0]
+    out[:, ok] += (r[ok] - p_t[ok])[None]
+    out[0, ok] = r[ok]
+    return out
+
+
 def _dashes(pts: np.ndarray, counts: np.ndarray, rgb: np.ndarray, cam, size, on_px: float, off_px: float):
     """Polylines (pts in order, counts points each, rgb per point) cut into dashes of on_px every on_px + off_px on
     screen (user, 30 October 2026), each polyline's dashes counted from its start; the parts out of the view (beyond
@@ -1641,6 +1674,7 @@ class SimView(QWidget):
         self.target_key: Optional[str] = None          # the target's selection key (_rows_of)
         self._glyphs: Dict[str, tuple] = {}
         self._poly_color: Dict[str, Optional[str]] = {}  # the colour each dynamic actor has (_poly)
+        self._cone_topo: Dict[tuple, tuple] = {}     # the beams' faces and outlines per (count, sides) (_draw_cones)
         self._body_knots: tuple = (None, {})            # the ephemerides at the knots around t (_bodies_at)
         self._moon_mats: Dict[str, np.ndarray] = {}     # each moon's last turn (_ship_bodies)
         self._mt_codes: tuple = (None, np.zeros(0, int), [])   # (run, each row's code of identity and class, identities)
@@ -2446,15 +2480,19 @@ class SimView(QWidget):
         near = sgeo.ARRAY_KM + 1e-3 * base                                  # (n, k, 3) km from the centre of gravity
         far = near + rng[:, None, None] * d
         pts = self._ship_points(np.concatenate([near, far], axis=1).reshape(-1, 3), t)   # per beam: k near, k far
-        i = np.arange(k)
-        j = (i + 1) % k
-        quad = np.c_[np.full(k, 4), i, j, k + j, k + i]                     # (k, 5) for one beam
-        off = (2 * k * np.arange(n))[:, None, None]
-        faces = np.concatenate([np.full((n, k, 1), 4, np.int64), quad[None, :, 1:] + off], axis=2)
-        self._surface(name, pts, faces.ravel(), color=color, opacity=BEAM_OPACITY, lighting=False)
-        ring = np.c_[np.full(n, k + 1), (k + np.r_[i, 0])[None, :] + 2 * k * np.arange(n)[:, None]]
-        self._poly(edge, pts, lines=ring.ravel().astype(np.int64), color=color, opacity=BEAM_OUTLINE_OPACITY,
-                   lighting=False)
+        topo = self._cone_topo.get((n, k))           # (the faces and outlines of n beams of k sides, kept)
+        if topo is None:
+            i = np.arange(k)
+            j = (i + 1) % k
+            quad = np.c_[np.full(k, 4), i, j, k + j, k + i]                 # (k, 5) for one beam
+            off = (2 * k * np.arange(n))[:, None, None]
+            faces = np.concatenate([np.full((n, k, 1), 4, np.int64), quad[None, :, 1:] + off], axis=2).ravel()
+            ring = np.c_[np.full(n, k + 1), (k + np.r_[i, 0])[None, :] + 2 * k * np.arange(n)[:, None]]
+            if len(self._cone_topo) > 64:
+                self._cone_topo.clear()
+            topo = self._cone_topo[(n, k)] = (faces, ring.ravel().astype(np.int64))
+        self._surface(name, pts, topo[0], color=color, opacity=BEAM_OPACITY, lighting=False)
+        self._poly(edge, pts, lines=topo[1], color=color, opacity=BEAM_OUTLINE_OPACITY, lighting=False)
 
     def _draw_conf_looks(self, t_a, t) -> None:
         """Gap E: the confirmation looks (S touch, Ku looks and clusters) of the frame as beams like the search ones
@@ -2473,15 +2511,21 @@ class SimView(QWidget):
             if e is not None:
                 e[2].SetVisibility(False)
             return
+        if e is not None and e[0] == ("surface", len(pts), id(faces)):   # (the same beams' count: points alone)
+            _set_points(e[1], np.asarray(pts, float))
+            e[1].Modified()
+            e[2].SetVisibility(True)
+            return
         new = pv.PolyData(np.asarray(pts, float), faces=np.asarray(faces, np.int64))
         if e is None:
             mesh = new
             actor = self.plotter.add_mesh(mesh, name=name, render=False, **style)
             _near_camera_precision(actor, mesh)
-            self._dyn[name] = [("surface",), mesh, actor]
+            self._dyn[name] = [("surface", len(pts), id(faces)), mesh, actor]
             self._poly_color[name] = style.get("color")
             return
         e[1].ShallowCopy(new)
+        e[0] = ("surface", len(pts), id(faces))
         e[1].Modified()
         e[2].SetVisibility(True)
 
@@ -3892,7 +3936,20 @@ class SimView(QWidget):
             span = max(need, 2.0 * self.duration())
             self._coast_third = third = (span, prop.view_third_bodies(self.truth.body.name, scn.epoch(self.sc), span))
         n = int(np.clip(math.ceil(dur / COAST_STEP_S), *COAST_STEPS))
-        return prop.coast(self.truth.body, third[1] if third else None, r, v, self.t, dur, n)
+        h = dur / n
+        now = time.perf_counter()
+        c = getattr(self, "_coast_cache", None)
+        if (c is not None and c["rows"] == len(r) and c["h"] == h and now - c["wall"] < COAST_REUSE_S
+                and c["t0"] <= self.t and self.t + dur <= c["t0"] + h * (len(c["path"]) - 3)):
+            out = _coast_reuse(c["path"], c["t0"], h, self.t, n, r, v)
+            if out is not None:
+                return out
+        # propagated over a little more than the duration (the frames to come within COAST_REUSE_S, at the speed
+        # played), on the same steps: its first n + 1 points are the free fall of t itself
+        ext = int(math.ceil(min(self._speeds[self.cb_speed.currentIndex()] * COAST_REUSE_S * 1.5, dur) / h)) + 3
+        path = prop.coast(self.truth.body, third[1] if third else None, r, v, self.t, h * (n + ext), n + ext)
+        self._coast_cache = {"rows": len(r), "h": h, "wall": now, "t0": self.t, "path": path}
+        return path[:n + 1]
 
     def _ship_coast(self, r: np.ndarray, v: np.ndarray, rs: np.ndarray, vs: np.ndarray) -> np.ndarray:
         """Ship view: the rows' free falls from t as the ship view draws a body (as "planned trajectory" does, user
@@ -4011,6 +4068,25 @@ class SimView(QWidget):
             keep["true"] = s1
             values = [k * s1 for k in range(1, min(RING_MAX, int(math.ceil(cover / s1))) + 1)]
             self._ring_keep = keep
+            # drawn again only when what they depend on changed (display speed, user 12 December 2026: 3 ms a frame):
+            # the camera, the window, the UI size, the spokes' labels and the bodies that may hide a ring, these to
+            # the pixel at the ship's distance; else the same actors kept for this frame
+            cam = self.plotter.camera
+            size = tuple(self.plotter.ren_win.GetSize())
+            eye = np.asarray(cam.GetPosition(), float)
+            spoke_txt = tuple(f"{self._azimuth_label(a):g}°" for a in np.arange(0.0, 360.0, SPOKE_STEP_DEG))
+            tol = max(2.0 * half / max(size[1], 1), 1e-9)
+            reach = float(np.linalg.norm(eye)) + (max(values) if values else 0.0)
+            near = tuple(sorted((tuple(np.rint(np.asarray(c, float) / tol).astype(np.int64).tolist()), round(rad / tol))
+                                for c, rad in getattr(self, "_planets_drawn", {}).values()
+                                if float(np.linalg.norm(np.asarray(c, float) - eye)) - float(rad) < reach))
+            key = (tuple(eye.tolist()), tuple(cam.GetFocalPoint()), tuple(cam.GetViewUp()), cam.GetViewAngle(), size,
+                   self.ui_scale, s1, tuple(values), spoke_txt, near)
+            names = (f"{DYN}rings", f"{DYN}rings_lbl", f"{DYN}rings_hidden", f"{DYN}spokes", f"{DYN}spokes_lbl")
+            old = getattr(self, "_rings_key", None)
+            if old is not None and old[0] == key and self._rings_kept(names, old[1]):
+                return
+            self._rings_key = None
             for nice in values:
                 # (the zoom bounds hold _max_view_km() at the half-height: beyond, the corners keep their rings)
                 if nice in seen:
@@ -4031,16 +4107,35 @@ class SimView(QWidget):
                                    RING_HIDDEN_DOT_PX, line_width=1)
             # azimuth spokes in the rings' plane: from the ship's centre out to the corners of the view every 45 deg,
             # phi from +X toward +Y (the ship frame's convention), labelled inside the view
-            names = (f"{DYN}spokes", f"{DYN}spokes_lbl")
             az = np.radians(np.arange(0.0, 360.0, SPOKE_STEP_DEG))
             d = np.cos(az)[:, None] * e1 + np.sin(az)[:, None] * e2
-            self._poly(names[0], np.r_[np.zeros((len(az), 3)), cover * d], lines=_pairs(len(az)),
+            self._poly(names[3], np.r_[np.zeros((len(az), 3)), cover * d], lines=_pairs(len(az)),
                        color="#3a4256", line_width=1)
-            self._labels(names[1], SPOKE_LABEL_FRAC * half * d,
-                         [f"{self._azimuth_label(a):g}°" for a in np.arange(0.0, 360.0, SPOKE_STEP_DEG)],
-                         MUTED_COLOR, 14)
+            self._labels(names[4], SPOKE_LABEL_FRAC * half * d, list(spoke_txt), MUTED_COLOR, 14)
+            self._rings_key = (key, self._screen_src.get(names[2]))
         finally:
             self._in_rings = False
+
+    def _rings_kept(self, names: tuple, hidden_src) -> bool:
+        """The rings' actors of the last drawing kept for this frame (marked used); False when one of them is no
+        longer shown as drawn (hidden meanwhile: drawn again)."""
+        rings, lbl, hidden, spokes, spokes_lbl = names
+        for n in (rings, spokes):
+            e = self._dyn.get(n)
+            if e is None or not e[2].GetVisibility():
+                return False
+        for n in (lbl, spokes_lbl):
+            lab = self._lab.get(n)
+            if lab is None or not lab.actor.GetVisibility():
+                return False
+        if hidden_src is not None:
+            e = self._dyn.get(hidden)
+            if len(hidden_src[0]) and (e is None or not e[2].GetVisibility()):
+                return False
+            self._screen_src[hidden] = hidden_src
+            self._used.add(hidden)
+        self._used.update((rings, lbl, spokes, spokes_lbl))
+        return True
 
     def _hidden_arcs(self, radii: np.ndarray, e1: np.ndarray, e2: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
         """The parts of the range rings (radii) hidden by a celestial body (user, 30 October 2026, drawn dotted): each

@@ -107,6 +107,7 @@ class RadarPlayer:
             if t0 > 0.0:
                 eng.start_at(t0)                        # (the tasks started before t0 dropped: no look judged)
             self._eng = eng
+            self._gen = getattr(self, "_gen", 0) + 1         # (a tick under way stops at its next step)
             self._plots: Deque[Plot] = deque()
             self._counts: Deque[Tuple[float, np.ndarray]] = deque()   # (t1 of a step, [looks, dets, fa] x 4 faces)
             self._recent: Deque[tuple] = deque()   # (t1, face, band, pointing, direction as transmitted) of the
@@ -162,16 +163,26 @@ class RadarPlayer:
     def advance_to(self, t_target: float, budget_s: Optional[float] = None) -> float:
         """Played steps up to t_target, stopped early when budget_s of wall time is spent (the clock then slows
         down); the instant reached."""
-        with self._lock:
-            eng = self._eng
-            start = self._wall()
-            while eng.t < float(t_target) - 1e-12:
+        # the lock taken step by step, not for the whole budget (display speed, user 12 December 2026): the display's
+        # reads (plots, beams, counters) waited up to a whole tick, 350 ms at x100; a step is whole under the lock,
+        # a plan swapped between two steps is followed (self._eng read again), a restart ends the tick
+        start = self._wall()
+        gen = self._gen
+        while True:
+            with self._lock:
+                if self._gen != gen:
+                    return float(self._eng.t)
+                eng = self._eng
+                if eng.t >= float(t_target) - 1e-12:
+                    break
                 st = eng.advance(min(self.step_s, float(t_target) - eng.t))
                 self._take(st)
                 if budget_s is not None and self._wall() - start >= budget_s:
                     break
-            self._prune(eng.t)
-            return float(eng.t)
+            time.sleep(0)                               # (a display waiting for the lock takes it here)
+        with self._lock:
+            self._prune(self._eng.t)
+            return float(self._eng.t)
 
     def _take(self, st) -> None:
         c = np.zeros((7, 4))           # looks, detections, false alarms, lost, confirmed, rejected, conf. eclipsed

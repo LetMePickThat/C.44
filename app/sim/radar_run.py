@@ -16,6 +16,7 @@ Command line: python -m sim.radar_run <work file> [--seed N] [--t-end s]
 from __future__ import annotations
 
 import json
+import math
 import time
 import os
 import sys
@@ -130,10 +131,45 @@ def prepare(path: str, progress_cb: Optional[Callable[[str, float], None]] = Non
     return Setup(path, inputs, oracle, duration, mission_t, plan_cache, seed, plan_set, notice)
 
 
-def _surfaces_at_fn(sc: dict, truth):
-    """t -> the bodies' surfaces in the ship frame of the scenario's sky at t (loop/ground.py)."""
+def _surfaces_at_fn(sc: dict, truth, duration_s: Optional[float] = None):
+    """t -> the bodies' surfaces in the ship frame of the scenario's sky at t (loop/ground.py): a table over the whole
+    run every ground.SKY_STEP_S, the geometry of every sample computed at once (display speed, user 12 December
+    2026: the sky computed one instant at a time cost about 0.3 s of the engine thread per wall second at x100); the
+    nearest sample is read (the gate samples the sky every SKY_STEP_S already)."""
     from core.rf import environment as env
-    return lambda t: env.surfaces(engine.sky_at(sc, truth, float(t)))
+    from loop.ground import SKY_STEP_S
+    from sim import geometry as geo
+    end = float(truth.t_s[-1]) if duration_s is None else float(duration_s)
+    ts = np.arange(0.0, end + SKY_STEP_S, SKY_STEP_S)
+    meta = sc["meta"]
+    types = {"sun": meta.get("sun_type", "sun"), "earth": meta.get("earth_type", "earth"), "moon": "moon"}
+    table = []
+    for i0 in range(0, len(ts), 2000):               # (in chunks: the geometry carries every object too)
+        g = geo.geometry(sc, truth, ts[i0:i0 + 2000])
+        for i in range(len(g.body_dir_ship)):
+            row = []
+            dirs = g.body_dir_ship[i] / np.linalg.norm(g.body_dir_ship[i], axis=1)[:, None]
+            for k, b in enumerate(g.body_names):
+                typ = types.get(b)
+                if typ not in env.SURFACES:
+                    continue
+                rng, rad = float(g.body_range_km[i, k]), float(g.body_radius_deg[i, k])
+                if any(float(g.body_range_km[i, j]) < rng                 # (hidden behind a nearer body: as sky_at)
+                       and math.degrees(math.acos(float(np.clip(dirs[k] @ dirs[j], -1.0, 1.0)))) + rad
+                       <= float(g.body_radius_deg[i, j]) for j in range(len(g.body_names)) if j != k):
+                    continue
+                rad_km, gam = env.SURFACES[typ]
+                d = np.asarray(g.body_dir_ship[i, k], float)
+                d = d / np.linalg.norm(d)
+                a = math.radians(float(g.body_radius_deg[i, k]))
+                row.append(env.Surface(b.upper(), tuple(float(x) for x in d), rad_km, rad_km / math.sin(a),
+                                       tuple(10.0 ** (x / 10.0) for x in gam), None, None))
+            table.append(tuple(row))
+    step = SKY_STEP_S
+
+    def at(t: float) -> tuple:
+        return table[int(min(max(round(float(t) / step), 0), len(table) - 1))]
+    return at
 
 
 def _online_start_plan(mission: dict, sc: dict, truth, t: float, cache: str, say, stage_cb) -> dict:
