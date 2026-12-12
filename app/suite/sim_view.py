@@ -5424,16 +5424,19 @@ class SimView(QWidget):
                     # a whole volume (zones off) lit softly (user, 12 December 2026): mostly ambient, its cap and its
                     # cone close in shade (fully lit, the rim between them showed as a disc), a little relief kept
                     soft = {"ambient": VOL_AMBIENT, "diffuse": VOL_DIFFUSE, "specular": 0.0} if k == -1 else {}
-                    acts.append(self.plotter.add_mesh(poly_k, color=color, opacity=0.5 if gauge else 0.2, culling=None,
+                    acts.append(self.plotter.add_mesh(poly_k, color=color, opacity=0.2, culling=None,
                                                       lighting=not gauge, name=f"{VOL}{i}_s{k}", render=False, **soft))
             # its limits (the rim of the cap, the edges of the sector and of the dead cone) drawn as its silhouette
             # (user, 12 December 2026); the range gauge without them
             # (the volume's sharp edges, taken from its surface: the outline the meshes give missed some, the blind
             # range's and the dead cone's; user 12 December 2026)
             # (the zones on: the limits of the whole volume, the walls between the faces' parts are not its limits)
+            # (the range gauge too, user 12 December 2026: the volumes in the Player's style, their limits and
+            # silhouette over the gauge's green and red, taken on the whole volume, its allocation aside)
             whole_parts = parts
-            if ratio_of is None and self.cb_zones.isChecked():
-                wkey = None if mkey is None else (mkey, "whole")
+            if ratio_of is not None or self.cb_zones.isChecked():
+                wk = mkey if ratio_of is None else self._mesh_key(sec, e0, e1, sky_ship, None, sid_i)
+                wkey = None if wk is None else (wk, "whole")
                 whole_parts = self._mesh_cache.get(wkey) if wkey is not None else None
                 if whole_parts is None:
                     try:
@@ -5443,9 +5446,9 @@ class SimView(QWidget):
                     whole_parts = [(k_, p_, None) for k_, p_ in w]
                     if wkey is not None:
                         self._mesh_cache[wkey] = whole_parts
-            if ratio_of is None:                             # its limits, and its silhouette with the zones off
-                acts += self._vol_lines([p_ for k_, p_, _o in whole_parts if p_.n_points], i,
-                                        not self.cb_zones.isChecked())
+            # its limits, and its silhouette with the zones off or the gauge
+            acts += self._vol_lines([p_ for k_, p_, _o in whole_parts if p_.n_points], i,
+                                    ratio_of is not None or not self.cb_zones.isChecked())
             polys = [p_ for _k, p_, _o in parts if p_.n_points]
             poly = polys[0] if polys else pv.PolyData()
             m_ref, off_ref = frames.sector_matrix(raw, nav)
