@@ -1369,7 +1369,7 @@ class SimView(QWidget):
         self.tg_proj_full.toggled.connect(lambda _on: self._draw_frame())
         # D: the faces' responsibility zones (ship view), one switch for the four (user, 29 October 2026)
         # (user, 12 December 2026) also the volumes' colours: on, each face's part in its colour; off, grey
-        self.cb_zones = uc.Toggle("Display responsibility zones", tip="On: the faces' zones, the radar volumes coloured by "
+        self.cb_zones = uc.Toggle("Display array responsibility zones", tip="On: the faces' zones, the radar volumes coloured by "
                                   "the face responsible for each part; off: the volumes in transparent grey")
         self.cb_zones.toggled.connect(lambda _on: (self._show_faces(), self._draw_volumes(force=True)))
         # RMPv2 R5-min (M1): the radar layer, the work file's radar played beside Truth; started by the Radar
