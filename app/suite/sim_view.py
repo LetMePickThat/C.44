@@ -926,6 +926,21 @@ def _polylines(pts: np.ndarray, ok: np.ndarray):
     return pts, lines, c, keep
 
 
+def _build_volume_meshes(specs: list) -> list:
+    """A background rebuild's meshes (a worker thread): per (mesh key, (grid, volume, scan window, sky), whole) the
+    entry of the mesh cache, (parts, outline) as _draw_volumes builds them, or the whole volume's parts alone for
+    its limits with the zones on."""
+    out = []
+    for key, args, whole in specs:
+        try:
+            parts, outline = cgeo.build_sector_volumes_km_smooth(*args, whole=whole)
+        except (KeyError, TypeError, ValueError):      # (left out, as _draw_volumes leaves it)
+            continue
+        parts = [(k, p_, None) for k, p_ in parts]
+        out.append((key, parts if isinstance(key, tuple) else (parts, outline)))
+    return out
+
+
 def _volume_lines_source(polys: list):
     """What a volume's lines are taken from (a worker thread: VTK lets the others run), its parts joined and their
     points merged within a tolerance (exactly, the seams stayed open; vtkCleanPolyData took 2 s, the static one
@@ -1274,6 +1289,7 @@ class SimView(QWidget):
     # "objects", "groups"), id ("ship" for the ship) and index in the owner's manoeuvres (after picked)
     manoeuvre_picked = pyqtSignal(str, str, int)
     _lines_ready = pyqtSignal(object)             # a volume's lines' sources made in the background (_vol_lines)
+    _vol_ready = pyqtSignal(object)               # a rebuild's meshes made in the background (_vol_background)
 
     def __init__(self, grid: Optional[cgeo.SphereGrid] = None, get_path: Callable[[], Optional[str]] = lambda: None,
                  parent=None, read_only: bool = False):
@@ -1282,6 +1298,7 @@ class SimView(QWidget):
         super().__init__(parent)
         self.read_only = read_only
         self._lines_ready.connect(self._lines_done)
+        self._vol_ready.connect(self._vol_done)
         self.range_gauge = False                  # the mission preparation's range gauge (user, 10 November 2026)
         prefetch_maps()                                # E3: the maps decoded while the window opens
         self.grid = grid or cgeo.SphereGrid(float(P.get("tool.display.grid_res_deg")))
@@ -5173,6 +5190,45 @@ class SimView(QWidget):
         else:
             self._profile_poll_on = False
 
+    def _vol_background(self) -> bool:
+        """A rebuild of the volumes for a turn (user, 12 December 2026): the meshes missing at this instant built in
+        a worker thread, the volumes drawn at this instant when they are ready (then turned to t). False: built now
+        (the range gauge and the played view, their allocation; none missing)."""
+        if self.range_gauge or getattr(self, "played_only", False):
+            return False
+        if getattr(self, "_vol_job", None) is not None:
+            return True                                # (one at a time: the volumes turned until it is done)
+        specs: list = []
+        t0 = self.t
+        self._draw_volumes(force=True, t_build=t0, collect=specs)
+        if not specs:
+            return False
+        pool = self.__dict__.get("_vol_pool")
+        if pool is None:
+            from concurrent.futures import ThreadPoolExecutor
+            pool = self._vol_pool = ThreadPoolExecutor(max_workers=1)
+        self._vol_job = (t0, getattr(self, "_vol_gen", 0))
+        pool.submit(_build_volume_meshes, specs).add_done_callback(lambda f: self._vol_ready.emit(f))
+        return True
+
+    def _vol_done(self, fut) -> None:
+        """The meshes of a background rebuild ready (the main thread): kept, the volumes drawn at their instant if
+        nothing redrew them since, then turned to t."""
+        job, self._vol_job = getattr(self, "_vol_job", None), None
+        try:
+            built = fut.result()
+        except Exception:                              # (built now at the next turn)
+            return
+        for key, val in built:
+            if len(self._mesh_cache) >= MESH_CACHE_MAX:
+                self._mesh_cache.clear()
+            self._mesh_cache[key] = val
+        if job is None or job[1] != getattr(self, "_vol_gen", 0) or self._vol is None:
+            return
+        self._draw_volumes(force=True, t_build=job[0])
+        self._draw_volumes()                           # (turned to t)
+        self._render()
+
     def _mesh_key(self, sec: dict, e0: float, e1: float, sky_ship, alloc: Optional[dict], sid: str) -> Optional[str]:
         """What a volume's meshes are drawn from (None: not kept): the volume at t (its played relief included), the
         scan window, the sky in the ship frame, the mesh raster and, for the range gauge, its record in the allocation
@@ -5190,11 +5246,15 @@ class SimView(QWidget):
         except (TypeError, ValueError):
             return None
 
-    def _draw_volumes(self, force: bool = False) -> None:
+    def _draw_volumes(self, force: bool = False, t_build: Optional[float] = None,
+                      collect: Optional[list] = None) -> None:
         """V5: the mission's volumes at t. Built once from the navigation at t (the sectors resolved in the ship
         frame); then each one only TURNED with the change of its frame (ship -> sector matrix at t against the one
         it was built with), rebuilt when a frame has turned by more than VOL_REBUILD_DEG (the clipping by the faces
-        and the scan window is the ship's) or when asked (force)."""
+        and the scan window is the ship's) or when asked (force).
+        A rebuild for a turn has its meshes built in the background (user, 12 December 2026: 0.45 s hitches every
+        17 s in a play at x1): collect, the meshes missing at t_build listed (mesh key, volume, whole) and nothing
+        drawn; t_build, the instant the volumes are built at (default t), then turned to t as usual."""
         if self.mission is None or not self.cb_volumes.isChecked():
             if self._vol:
                 self._clear_volumes()
@@ -5203,7 +5263,8 @@ class SimView(QWidget):
         try:
             mis = self.mission
             # the scenario's navigation at t once propagated; before, the mission's own (D, phase 6 merge)
-            msg = [self._navigation.message(self.t)] if self.truth is not None else mis.get("global", {}).get("nav")
+            tb = self.t if t_build is None else t_build
+            msg = [self._navigation.message(tb)] if self.truth is not None else mis.get("global", {}).get("nav")
             nav = frames.parse_nav(msg)
             if self._vol is not None and not force:
                 turns, rebuild = [], _ground_moved(self._vol.get("ground"), _ground_view(nav))
@@ -5213,6 +5274,8 @@ class SimView(QWidget):
                     rebuild |= (math.degrees(float(np.linalg.norm(att.rotvec(rot)))) > VOL_REBUILD_DEG
                                 or abs(off_t - off_ref) > VOL_REBUILD_DEG)
                     turns.append(rot)
+                if rebuild and self._vol_background(): # (the meshes built in the background: turned meanwhile)
+                    rebuild = False
                 if not rebuild or getattr(self, "defer_rebuild", False):   # (light playback: turned, rebuilt later)
                     self._vol["rot"] = turns
                     self._place_volumes()
@@ -5243,11 +5306,13 @@ class SimView(QWidget):
         res = {"global": m2["global"], "sectors": resolved}
         if skipped:
             self.status.setText("mission volumes not drawn: " + "; ".join(skipped))
-        self._clear_volumes()
+        if collect is None:
+            self._clear_volumes()
+            self._vol_gen = getattr(self, "_vol_gen", 0) + 1   # (a background build started before: not drawn)
         gl = res.get("global", {})
         e0, e1 = float(gl.get("eps_min_deg", -90.0)), float(gl.get("eps_max_deg", 90.0))
         try:                                         # the sky at t in the ship frame: the ground rule (P4 Q9)
-            sky_ship = engine.sky_at(self.sc, self.truth, self.t) if self.truth is not None else None
+            sky_ship = engine.sky_at(self.sc, self.truth, tb) if self.truth is not None else None
         except Exception:  # noqa: BLE001 -- no sky: the volumes at their full range
             sky_ship = None
         vol = {"actors": [], "frames": [], "per_sector": [], "centres": [], "texts": [], "ground": _ground_view(nav)}
@@ -5296,6 +5361,14 @@ class SimView(QWidget):
                 # reach and relief); an edit or a new estimate rebuilds the volumes it changed, not all of them
                 mkey = self._mesh_key(sec, e0, e1, sky_ship, alloc if ratio_of is not None else None, sid_i)
                 hit = self._mesh_cache.get(mkey) if mkey is not None else None
+                if collect is not None:                      # (the meshes missing listed, nothing drawn)
+                    if ratio_of is None and mkey is not None:
+                        zones = self.cb_zones.isChecked()
+                        if hit is None:
+                            collect.append((mkey, (mg, sec, e0, e1, sky_ship), not zones))
+                        if zones and self._mesh_cache.get((mkey, "whole")) is None:
+                            collect.append(((mkey, "whole"), (mg, sec, e0, e1, sky_ship), True))
+                    continue
                 if hit is not None:
                     parts, outline = hit
                 elif ratio_of is not None:                   # the range gauge (km): held range, shortfall
@@ -5368,6 +5441,8 @@ class SimView(QWidget):
                                 f"RR={raw.get('rr_target_s', 0):g} s")
             vol.setdefault("ids", []).append(str(raw.get("id") or f"_idx{i}"))
             vol.setdefault("rr_asked", []).append(float(raw.get("rr_target_s", 0) or 0))
+        if collect is not None:
+            return
         vol["rot"] = [np.eye(3)] * len(vol["per_sector"])
         vol["labels"] = _Labels(self.plotter, TEXT_COLOR, 16) if vol["per_sector"] else None
         if vol["per_sector"]:                          # two lines, two colours (user, 11 November 2026)
