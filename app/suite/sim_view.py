@@ -257,6 +257,9 @@ PLANET_NAMES = {"Mercury": "mercury", "Venus": "venus", "Mars": "mars", "Jupiter
                 "Uranus": "uranus", "Neptune": "neptune", "Pluto": "pluto"}
 PLANET_DATA = {k: dict(P.get(f"sim.planets.{k}")) for k in PLANET_NAMES.values()}
 PLANET_MARK_PX = float(P.get("tool.display.sim_planet_mark_px"))
+VOL_SIL_PX = float(P.get("tool.display.sim_volume_silhouette_px"))   # a whole volume's silhouette (user, 12 Dec 2026)
+VOL_SIL_COLOR = str(P.get("tool.display.sim_volume_silhouette_color"))
+VOL_SIL_CELLS = 8000                                 # the silhouette computed on at most so many triangles
 PLANET_DOT_PX = 5.0                               # ... the dot's size, px (D)
 PLANET_COLORS = {"mercury": "#a8a29a", "venus": "#e8d6a8", "mars": "#d2694a", "jupiter": "#d8b98c",
                  "saturn": "#e3cf96", "uranus": "#9fd9e0", "neptune": "#5b7fe0", "pluto": "#c8b49a",
@@ -1341,8 +1344,8 @@ class SimView(QWidget):
         self.cb_volumes = uc.Toggle("Display radar volumes", tip="The mission's volumes and their labels (range, "
                                     "revisit asked, achieved by the plan, played)")
         self.cb_bodies = uc.Toggle("Display celestial objects")
-        self.cb_bodies.setToolTip("Ship view: the Earth, the Moon and the Sun at their true directions, "
-                                  "distances and sizes")
+        self.cb_bodies.setToolTip("Ship and orbital views: the central body, the body it turns about, the bodies "
+                                  "turning about it and the Sun, at their true directions, distances and sizes")
         self.cb_bodies.toggled.connect(lambda _on: self._draw_frame())
         for cb in (self.cb_celestial_labels, self.cb_object_labels, self.cb_vectors, self.cb_trails, self.cb_planned,
                    self.cb_orbit):
@@ -4927,6 +4930,23 @@ class SimView(QWidget):
         self._place_volumes()
         self._update_rings()
 
+    def _bodies_shown(self) -> tuple:
+        """The celestial objects of the ship and orbital views (user, 12 December 2026): the reference (central)
+        body, the body it turns about, the bodies turning about it, and the Sun; nothing else (KKV test, about the
+        Moon: the Moon, the Earth, the Sun)."""
+        ref = self.truth.body.name
+        if ref == "sun":
+            parent, children = None, ("earth",) + tuple(PLANET_NAMES.values())
+        elif ref == "moon":
+            parent, children = "earth", ()
+        elif ref in MOON_DATA:
+            parent, children = MOON_DATA[ref]["planet"], ()
+        else:                                          # the Earth or a planet: about the Sun, its moons about it
+            parent = "sun"
+            children = ("moon",) if ref == "earth" else tuple(m for m, d in MOON_DATA.items() if d["planet"] == ref)
+        out = [ref] + ([parent] if parent else []) + list(children) + ["sun"]
+        return tuple(dict.fromkeys(out))
+
     def _ship_bodies(self, r_ship: np.ndarray, m_ship: np.ndarray) -> None:
         """The Earth, the Moon and the Sun in the ship view (box "celestial objects", user 29 October 2026), at their
         true directions from the ship, textured and turned as in the global view (body-fixed -> ship frame), at
@@ -4935,7 +4955,8 @@ class SimView(QWidget):
         self._ship_discs = {}                              # key: (centre, radius) as drawn, for the clicks
         mats = {"earth": _earth_matrix(scn.epoch(self.sc), self.t),
                 "moon": _moon_matrix(bodies["moon"] - bodies["earth"]), "sun": _sun_matrix(scn.epoch(self.sc), self.t)}
-        mats.update({p: _iau_matrix(PLANET_DATA[p], scn.epoch(self.sc), self.t) for p in PLANET_NAMES.values()})
+        mats.update({p: _iau_matrix(PLANET_DATA[p], scn.epoch(self.sc), self.t) for p in self._bodies_shown()
+                     if p in PLANET_DATA})
         cam = self.plotter.camera
         pos = np.asarray(cam.GetPosition())
         px = 2.0 * math.tan(math.radians(0.5 * cam.GetViewAngle())) / max(self.plotter.ren_win.GetSize()[1], 1)
@@ -4943,7 +4964,7 @@ class SimView(QWidget):
         self._planets_drawn = {}
         # (user, 12 December 2026: the other planets' moons left out of the ship and orbital views, always a dot on
         # their planet seen from the ship; the global view keeps them)
-        for b in ("earth", "moon", "sun") + tuple(PLANET_NAMES.values()):
+        for b in self._bodies_shown():
             rel = bodies[b] - r_ship                                       # km, ICRF axes
             rng = float(np.linalg.norm(rel))
             rad_true = self._body_radius(b)
@@ -5023,6 +5044,43 @@ class SimView(QWidget):
             names.append(b.capitalize())
         self._sbody_names = list(zip(pts, names))      # (named by _planet_marks, at each camera change too)
         self._planet_marks()
+
+    def _silhouette(self, poly, name: str):
+        """A whole volume's silhouette seen from the camera (user, 12 December 2026: without any line the volumes
+        were hard to read in 3D): the edges between a face turned to the camera and one turned away, recomputed by
+        VTK at each camera move, no line inside the volume (the cone and the cap joined without one). Its source,
+        points merged and faces ordered alike, kept with the volume's mesh."""
+        from vtkmodules.vtkFiltersHybrid import vtkPolyDataSilhouette
+        from vtkmodules.vtkRenderingCore import vtkPolyDataMapper
+        cache = self.__dict__.setdefault("_sil_src", {})
+        hit = cache.get(id(poly))
+        if hit is None or hit[0] is not poly:
+            if len(cache) >= MESH_CACHE_MAX:
+                cache.clear()
+            src = poly.clean(tolerance=1e-6).triangulate()
+            src = pv.PolyData(src.points, src.faces)       # (its faces only: no stray line or vertex)
+            if src.n_cells > VOL_SIL_CELLS:                # (a lighter mesh: the silhouette taken at each camera
+                src = src.decimate(1.0 - VOL_SIL_CELLS / src.n_cells)   # move; 200 000 triangles took 18 ms)
+            src = src.compute_normals(cell_normals=True, point_normals=False, consistent_normals=True,
+                                      split_vertices=False)
+            hit = cache[id(poly)] = (poly, src)
+        sil = vtkPolyDataSilhouette()
+        sil.SetInputData(hit[1])
+        sil.SetCamera(self.plotter.camera)
+        sil.SetDirectionToCameraOrigin()
+        sil.SetEnableFeatureAngle(0)
+        sil.SetBorderEdges(0)
+        mapper = vtkPolyDataMapper()
+        mapper.SetInputConnection(sil.GetOutputPort())
+        mapper.ScalarVisibilityOff()
+        act = pv.Actor(mapper=mapper)                  # (placed by its user matrix as the volume: the silhouette
+        sil.SetProp3D(act)                             # taken with it)
+        prop = act.GetProperty()
+        prop.SetColor(*(c / 255.0 for c in v3.rgb(VOL_SIL_COLOR)))
+        prop.SetLineWidth(VOL_SIL_PX)
+        prop.LightingOff()
+        self.plotter.add_actor(act, name=name, reset_camera=False, render=False)
+        return act
 
     # ------------------------------------------------------------------ V5 mission volumes
     def _clear_volumes(self) -> None:
@@ -5210,6 +5268,8 @@ class SimView(QWidget):
                     flat = gauge or k == -1
                     acts.append(self.plotter.add_mesh(poly_k, color=color, opacity=0.5 if gauge else 0.2, culling=None,
                                                       lighting=not flat, name=f"{VOL}{i}_s{k}", render=False))
+                    if k == -1:                                   # its silhouette from the camera (user, 12 Dec 2026)
+                        acts.append(self._silhouette(poly_k, f"{VOL}{i}_sil"))
             # (user, 12 December 2026: the volume's outline drawn nowhere, the cone and the cap joined without a line;
             # col, the held / not held colour, kept for the gauge's other uses)
             polys = [p_ for _k, p_, _o in parts if p_.n_points]
