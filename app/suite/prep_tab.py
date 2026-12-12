@@ -25,7 +25,7 @@ from PyQt5.QtWidgets import (
     QApplication, QDialog, QDialogButtonBox,
     QAbstractItemView, QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QFormLayout, QGroupBox, QHBoxLayout, QHeaderView,
     QLabel, QListWidget, QListWidgetItem, QMenu, QMessageBox, QProgressBar, QPushButton, QScrollArea,
-    QShortcut, QSizePolicy, QSlider, QSpinBox, QToolButton,
+    QFrame, QShortcut, QSizePolicy, QSlider, QSpinBox, QToolButton,
     QSplitter, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
@@ -237,6 +237,7 @@ class PrepTab(QWidget):
 
         panel = QScrollArea()
         panel.setWidgetResizable(True)
+        panel.setFrameShape(QFrame.NoFrame)           # (no frame round the column, user 12 December 2026)
         inner = QWidget()
         panel.setWidget(inner)
         v = QVBoxLayout(inner)
@@ -287,22 +288,40 @@ class PrepTab(QWidget):
         self.b_run.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
         self.view.add_play_leading(self.b_run)
 
-        # no horizontal scrolling: the panel is always at least as wide as its content. No maximum: the splitter
-        # handle is free to make it as wide as the user wants (bounded only by the 3D view's own minimum width).
+        self._panel_inner = inner
+        self._fit_panel()
+        inner.installEventFilter(self)           # (fitted again when its content's layout changes)
+
+        splitter.insertWidget(0, panel)          # (user, 29 October 2026) the panel on the left of the 3D view
+        splitter.setChildrenCollapsible(False)
+        splitter.setStretchFactor(0, 0)           # the panel at its width, the 3D view takes the rest
+        splitter.setStretchFactor(1, 1)
+
+    def _fit_panel(self) -> None:
+        """No horizontal scrolling: the panel always at least as wide as its content, fitted again whenever the
+        content's layout changes (user, 12 December 2026: fitted once at the start, the content widened since -- the
+        view's options, the lists -- and was cut on the right). No maximum: the splitter handle is free to make it as
+        wide as the user wants (bounded only by the 3D view's own minimum width)."""
+        panel, inner = self._panel, getattr(self, "_panel_inner", None)
+        if inner is None:
+            return
         min_w = (inner.minimumSizeHint().width() + panel.verticalScrollBar().sizeHint().width()
                  + 2 * panel.frameWidth())
         scr = QApplication.primaryScreen()
         avail = scr.availableGeometry().width() if scr is not None else 1 << 20
         if min_w + PANEL_VIEW_MIN_W <= avail:
             panel.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-            panel.setMinimumWidth(min_w)
+            w = min_w
         else:                                    # a screen too narrow (e.g. 1920 px): the panel scrolls sideways
-            panel.setMinimumWidth(min(min_w, max(avail - PANEL_VIEW_MIN_W, 320)))
+            panel.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+            w = min(min_w, max(avail - PANEL_VIEW_MIN_W, 320))
+        if panel.minimumWidth() != w:
+            panel.setMinimumWidth(w)
 
-        splitter.insertWidget(0, panel)          # (user, 29 October 2026) the panel on the left of the 3D view
-        splitter.setChildrenCollapsible(False)
-        splitter.setStretchFactor(0, 0)           # the panel at its width, the 3D view takes the rest
-        splitter.setStretchFactor(1, 1)
+    def eventFilter(self, obj, event) -> bool:
+        if obj is getattr(self, "_panel_inner", None) and event.type() == QEvent.LayoutRequest:
+            QTimer.singleShot(0, self._fit_panel)
+        return super().eventFilter(obj, event)
 
     def set_locked(self, locked: bool) -> None:
         """Read-only mission while a results tab is open: every editing control is disabled (selecting a sector,
@@ -1170,7 +1189,7 @@ class PrepTab(QWidget):
         self.tbl_plans.setSelectionMode(QAbstractItemView.NoSelection)
         self.tbl_plans.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
         self.tbl_plans.horizontalHeader().setStretchLastSection(True)
-        self.tbl_plans.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)   # (a narrow column: scrolled)
+        self.tbl_plans.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)   # (its full width counted in the column's)
         self.tbl_plans.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.tbl_plans.setToolTip("The mission plans computed for this file, read from the file saved (as the Player "
                                   "reads it): the Player plays the newest complete set computed for the mission as it "
@@ -1229,10 +1248,10 @@ class PrepTab(QWidget):
         self.lbl_plans.setVisible(bool(note))
         tbl.resizeColumnsToContents()                 # (every row shown, no scrolling: at most three types)
         tbl.resizeRowsToContents()
-        wide = tbl.horizontalHeader().length() > tbl.viewport().width()     # (its scroll bar's room too)
         tbl.setFixedHeight(tbl.horizontalHeader().height() + sum(tbl.rowHeight(i) for i in range(tbl.rowCount()))
-                           + 2 * tbl.frameWidth() + 2
-                           + (tbl.horizontalScrollBar().sizeHint().height() if wide else 0))
+                           + 2 * tbl.frameWidth() + 2)
+        tbl.setMinimumWidth(tbl.horizontalHeader().length() + 2 * tbl.frameWidth() + 14)  # (every column shown: the
+                                                                                          # column's width follows)
 
     def _build_alerts_group(self) -> QGroupBox:
         box = QGroupBox("Alerts")
