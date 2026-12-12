@@ -261,6 +261,7 @@ VOL_SIL_PX = float(P.get("tool.display.sim_volume_silhouette_px"))   # a whole v
 VOL_SIL_COLOR = str(P.get("tool.display.sim_volume_silhouette_color"))
 VOL_AMBIENT = float(P.get("tool.display.sim_volume_ambient"))   # a whole volume lit softly (user, 12 Dec 2026)
 VOL_DIFFUSE = float(P.get("tool.display.sim_volume_diffuse"))
+VOL_EDGE_DEG = float(P.get("tool.display.sim_volume_edge_deg"))   # a fold this sharp is a volume's limit
 VOL_SIL_CELLS = 8000                                 # the silhouette computed on at most so many triangles
 PLANET_DOT_PX = 5.0                               # ... the dot's size, px (D)
 PLANET_COLORS = {"mercury": "#a8a29a", "venus": "#e8d6a8", "mars": "#d2694a", "jupiter": "#d8b98c",
@@ -5052,6 +5053,26 @@ class SimView(QWidget):
         self._sbody_names = list(zip(pts, names))      # (named by _planet_marks, at each camera change too)
         return self._planet_marks()
 
+    def _limits(self, polys: list):
+        """A volume's limits (user, 12 December 2026): the edges where its surface folds by more than
+        VOL_EDGE_DEG (the cap's rim, the blind range, the sector's and the dead cone's edges), its parts (one per face
+        with the zones) joined first so that their seams are not limits. Kept with the meshes."""
+        if not polys:
+            return None
+        cache = self.__dict__.setdefault("_limit_src", {})
+        key = tuple(id(p_) for p_ in polys)
+        hit = cache.get(key)
+        if hit is None or any(a is not b for a, b in zip(hit[0], polys)):
+            if len(cache) >= MESH_CACHE_MAX:
+                cache.clear()
+            merged = polys[0] if len(polys) == 1 else polys[0].append_polydata(*polys[1:])
+            src = merged.clean(tolerance=1e-6).triangulate()
+            src = pv.PolyData(src.points, src.faces)
+            edges = src.extract_feature_edges(feature_angle=VOL_EDGE_DEG, boundary_edges=False,
+                                              non_manifold_edges=False, feature_edges=True, manifold_edges=False)
+            hit = cache[key] = (list(polys), edges)
+        return hit[1]
+
     def _silhouette(self, poly, name: str):
         """A whole volume's silhouette seen from the camera (user, 12 December 2026: without any line the volumes
         were hard to read in 3D): the edges between a face turned to the camera and one turned away, recomputed by
@@ -5279,10 +5300,25 @@ class SimView(QWidget):
                         acts.append(self._silhouette(poly_k, f"{VOL}{i}_sil"))
             # its limits (the rim of the cap, the edges of the sector and of the dead cone) drawn as its silhouette
             # (user, 12 December 2026); the range gauge without them
-            if outline.n_points and ratio_of is None:
-                a_out = self.plotter.add_mesh(outline, color=VOL_SIL_COLOR, line_width=VOL_SIL_PX, lighting=False,
-                                              name=f"{VOL}{i}_o", render=False)
-                acts.append(a_out)
+            # (the volume's sharp edges, taken from its surface: the outline the meshes give missed some, the blind
+            # range's and the dead cone's; user 12 December 2026)
+            # (the zones on: the limits of the whole volume, the walls between the faces' parts are not its limits)
+            whole_parts = parts
+            if ratio_of is None and self.cb_zones.isChecked():
+                wkey = None if mkey is None else (mkey, "whole")
+                whole_parts = self._mesh_cache.get(wkey) if wkey is not None else None
+                if whole_parts is None:
+                    try:
+                        w, _o = cgeo.build_sector_volumes_km_smooth(mg, sec, e0, e1, sky_ship, whole=True)
+                    except (KeyError, TypeError, ValueError):
+                        w = []
+                    whole_parts = [(k_, p_, None) for k_, p_ in w]
+                    if wkey is not None:
+                        self._mesh_cache[wkey] = whole_parts
+            limits = (self._limits([p_ for k_, p_, _o in whole_parts if p_.n_points]) if ratio_of is None else None)
+            if limits is not None and limits.n_points:
+                acts.append(self.plotter.add_mesh(limits, color=VOL_SIL_COLOR, line_width=VOL_SIL_PX,
+                                                  lighting=False, name=f"{VOL}{i}_o", render=False))
             polys = [p_ for _k, p_, _o in parts if p_.n_points]
             poly = polys[0] if polys else pv.PolyData()
             m_ref, off_ref = frames.sector_matrix(raw, nav)
