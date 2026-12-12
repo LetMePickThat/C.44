@@ -877,7 +877,7 @@ class PrepTab(QWidget):
         self.list_sectors = QListWidget()
         self.list_sectors.setSelectionMode(QAbstractItemView.SingleSelection)
         self.list_sectors.currentRowChanged.connect(self._on_select_sector)
-        self.list_sectors.itemClicked.connect(lambda _item: self._open_sector_dialog())
+        self.list_sectors.itemClicked.connect(self._on_sector_clicked)
         self.list_sectors.itemChanged.connect(self._on_sector_check_changed)
         self.list_sectors.setToolTip("Tick / untick a sector to show / hide its volume in the 3D view; right-click: "
                                      "duplicate or delete it (Del key)")
@@ -1419,7 +1419,18 @@ class PrepTab(QWidget):
         self._schedule_refresh()
 
     # ------------------------------------------------------------------ 3D visibility
+    def _on_sector_clicked(self, _item: QListWidgetItem) -> None:
+        """A click on a volume of the list opens its window, but not a click on its check box (it shows or hides
+        the volume; user, 12 December 2026: it opened the window too). The box toggles in the same click, just
+        before (_on_sector_check_changed marks it)."""
+        if getattr(self, "_check_toggled", False):
+            self._check_toggled = False
+            return
+        self._open_sector_dialog()
+
     def _on_sector_check_changed(self, item: QListWidgetItem) -> None:
+        self._check_toggled = True                    # (this click toggled the box: no window; reset after it)
+        QTimer.singleShot(0, lambda: setattr(self, "_check_toggled", False))
         row = self.list_sectors.row(item)
         if not 0 <= row < len(self.mission["sectors"]):
             return
