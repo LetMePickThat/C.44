@@ -926,6 +926,27 @@ def _polylines(pts: np.ndarray, ok: np.ndarray):
     return pts, lines, c, keep
 
 
+def _volume_lines_source(polys: list):
+    """What a volume's lines are taken from (a worker thread: VTK lets the others run), its parts joined and their
+    points merged within a tolerance (exactly, the seams stayed open; vtkCleanPolyData took 2 s, the static one
+    0.4 s): (its limits, the edges folding by more than VOL_EDGE_DEG; the light mesh of its silhouette, decimated to
+    VOL_SIL_CELLS triangles at most, faces ordered alike: the silhouette compares neighbours)."""
+    from vtkmodules.vtkFiltersCore import vtkStaticCleanPolyData
+    merged = polys[0] if len(polys) == 1 else polys[0].append_polydata(*polys[1:])
+    f = vtkStaticCleanPolyData()
+    f.SetInputData(merged)
+    f.SetTolerance(1e-6)
+    f.Update()
+    src = pv.wrap(f.GetOutput()).triangulate()
+    src = pv.PolyData(src.points, src.faces)           # (its faces only: no stray line or vertex)
+    limits = src.extract_feature_edges(feature_angle=VOL_EDGE_DEG, boundary_edges=False, non_manifold_edges=False,
+                                       feature_edges=True, manifold_edges=False)
+    if src.n_cells > VOL_SIL_CELLS:
+        src = src.decimate(1.0 - VOL_SIL_CELLS / src.n_cells)
+    src = src.compute_normals(cell_normals=True, point_normals=False, consistent_normals=True, split_vertices=False)
+    return limits, src
+
+
 def _occluded(pts: np.ndarray, eye: np.ndarray, discs: list) -> Tuple[np.ndarray, np.ndarray]:
     """Which points are hidden from eye by a sphere of discs (centre, radius): (mask, distance from eye to the first
     surface on the way to each point, its own distance when none)."""
@@ -1252,6 +1273,7 @@ class SimView(QWidget):
     # an event's mark clicked that belongs to a manoeuvre (user, 8 November 2026): its owner's kind ("ship",
     # "objects", "groups"), id ("ship" for the ship) and index in the owner's manoeuvres (after picked)
     manoeuvre_picked = pyqtSignal(str, str, int)
+    _lines_ready = pyqtSignal(object)             # a volume's lines' sources made in the background (_vol_lines)
 
     def __init__(self, grid: Optional[cgeo.SphereGrid] = None, get_path: Callable[[], Optional[str]] = lambda: None,
                  parent=None, read_only: bool = False):
@@ -1259,6 +1281,7 @@ class SimView(QWidget):
         no manoeuvre node."""
         super().__init__(parent)
         self.read_only = read_only
+        self._lines_ready.connect(self._lines_done)
         self.range_gauge = False                  # the mission preparation's range gauge (user, 10 November 2026)
         prefetch_maps()                                # E3: the maps decoded while the window opens
         self.grid = grid or cgeo.SphereGrid(float(P.get("tool.display.grid_res_deg")))
@@ -5053,62 +5076,80 @@ class SimView(QWidget):
         self._sbody_names = list(zip(pts, names))      # (named by _planet_marks, at each camera change too)
         return self._planet_marks()
 
-    def _limits(self, polys: list):
-        """A volume's limits (user, 12 December 2026): the edges where its surface folds by more than
-        VOL_EDGE_DEG (the cap's rim, the blind range, the sector's and the dead cone's edges), its parts (one per face
-        with the zones) joined first so that their seams are not limits. Kept with the meshes."""
+    def _vol_lines(self, polys: list, i: int, sil: bool) -> list:
+        """A volume's lines (user, 12 December 2026), in the silhouette's line: its limits, the edges where its
+        whole surface folds by more than VOL_EDGE_DEG (the cap's rim, the blind range, the sector's and the dead
+        cone's edges; the faces' parts with the zones are not used, their walls are not limits), and, sil, its
+        silhouette seen from the camera (VTK recomputes it at each camera move, on a lighter mesh). What they are
+        taken from is made in the background (about 1 s: made at each rebuild of the volumes, it froze the play 5-6 s,
+        user 12 December 2026): the lines show when it is ready. The actors, empty until then."""
+        from vtkmodules.vtkFiltersHybrid import vtkPolyDataSilhouette
+        from vtkmodules.vtkRenderingCore import vtkPolyDataMapper
         if not polys:
-            return None
-        cache = self.__dict__.setdefault("_limit_src", {})
+            return []
+        cache = self.__dict__.setdefault("_lines_src", {})
+        waiting = self.__dict__.setdefault("_lines_wait", {})
         key = tuple(id(p_) for p_ in polys)
         hit = cache.get(key)
         if hit is None or any(a is not b for a, b in zip(hit[0], polys)):
             if len(cache) >= MESH_CACHE_MAX:
                 cache.clear()
-            merged = polys[0] if len(polys) == 1 else polys[0].append_polydata(*polys[1:])
-            src = merged.clean(tolerance=1e-6).triangulate()
-            src = pv.PolyData(src.points, src.faces)
-            edges = src.extract_feature_edges(feature_angle=VOL_EDGE_DEG, boundary_edges=False,
-                                              non_manifold_edges=False, feature_edges=True, manifold_edges=False)
-            hit = cache[key] = (list(polys), edges)
-        return hit[1]
+                waiting.clear()
+            hit = cache[key] = (list(polys), None)
+            pool = self.__dict__.get("_lines_pool")
+            if pool is None:
+                from concurrent.futures import ThreadPoolExecutor
+                pool = self._lines_pool = ThreadPoolExecutor(max_workers=1)
+            pool.submit(_volume_lines_source, list(polys)).add_done_callback(
+                lambda f, k=key: self._lines_ready.emit((k, f)))
+        ready = hit[1]
 
-    def _silhouette(self, poly, name: str):
-        """A whole volume's silhouette seen from the camera (user, 12 December 2026: without any line the volumes
-        were hard to read in 3D): the edges between a face turned to the camera and one turned away, recomputed by
-        VTK at each camera move, no line inside the volume (the cone and the cap joined without one). Its source,
-        points merged and faces ordered alike, kept with the volume's mesh."""
-        from vtkmodules.vtkFiltersHybrid import vtkPolyDataSilhouette
-        from vtkmodules.vtkRenderingCore import vtkPolyDataMapper
-        cache = self.__dict__.setdefault("_sil_src", {})
-        hit = cache.get(id(poly))
-        if hit is None or hit[0] is not poly:
-            if len(cache) >= MESH_CACHE_MAX:
-                cache.clear()
-            src = poly.clean(tolerance=1e-6).triangulate()
-            src = pv.PolyData(src.points, src.faces)       # (its faces only: no stray line or vertex)
-            if src.n_cells > VOL_SIL_CELLS:                # (a lighter mesh: the silhouette taken at each camera
-                src = src.decimate(1.0 - VOL_SIL_CELLS / src.n_cells)   # move; 200 000 triangles took 18 ms)
-            src = src.compute_normals(cell_normals=True, point_normals=False, consistent_normals=True,
-                                      split_vertices=False)
-            hit = cache[id(poly)] = (poly, src)
-        sil = vtkPolyDataSilhouette()
-        sil.SetInputData(hit[1])
-        sil.SetCamera(self.plotter.camera)
-        sil.SetDirectionToCameraOrigin()
-        sil.SetEnableFeatureAngle(0)
-        sil.SetBorderEdges(0)
-        mapper = vtkPolyDataMapper()
-        mapper.SetInputConnection(sil.GetOutputPort())
-        mapper.ScalarVisibilityOff()
-        act = pv.Actor(mapper=mapper)                  # (placed by its user matrix as the volume: the silhouette
-        sil.SetProp3D(act)                             # taken with it)
-        prop = act.GetProperty()
-        prop.SetColor(*(c / 255.0 for c in v3.rgb(VOL_SIL_COLOR)))
-        prop.SetLineWidth(VOL_SIL_PX)
-        prop.LightingOff()
-        self.plotter.add_actor(act, name=name, reset_camera=False, render=False)
-        return act
+        def line_actor(name, mapper):
+            mapper.ScalarVisibilityOff()
+            act = pv.Actor(mapper=mapper)
+            prop = act.GetProperty()
+            prop.SetColor(*(c / 255.0 for c in v3.rgb(VOL_SIL_COLOR)))
+            prop.SetLineWidth(VOL_SIL_PX)
+            prop.LightingOff()
+            self.plotter.add_actor(act, name=name, reset_camera=False, render=False)
+            return act
+
+        lim_map = vtkPolyDataMapper()
+        lim_map.SetInputData(ready[0] if ready is not None else pv.PolyData())
+        acts = [line_actor(f"{VOL}{i}_o", lim_map)]
+        targets = [("limits", lim_map)]
+        if sil:
+            f = vtkPolyDataSilhouette()
+            f.SetInputData(ready[1] if ready is not None else pv.PolyData())
+            f.SetCamera(self.plotter.camera)
+            f.SetDirectionToCameraOrigin()
+            f.SetEnableFeatureAngle(0)
+            f.SetBorderEdges(0)
+            sil_map = vtkPolyDataMapper()
+            sil_map.SetInputConnection(f.GetOutputPort())
+            act = line_actor(f"{VOL}{i}_sil", sil_map)    # (placed by its user matrix as the volume: the
+            f.SetProp3D(act)                               # silhouette taken with it)
+            acts.append(act)
+            targets.append(("sil", f))
+        if ready is None:
+            waiting.setdefault(key, []).extend(targets)
+        return acts
+
+    def _lines_done(self, item) -> None:
+        """A volume's lines' sources ready (the main thread): given to the lines drawn from that volume."""
+        key, fut = item
+        try:
+            limits, src = fut.result()
+        except Exception:                              # (no line for that volume)
+            return
+        cache = self.__dict__.setdefault("_lines_src", {})
+        hit = cache.get(key)
+        if hit is None or hit[1] is not None:
+            return
+        cache[key] = (hit[0], (limits, src))
+        for kind, target in self.__dict__.setdefault("_lines_wait", {}).pop(key, []):
+            target.SetInputData(limits if kind == "limits" else src)
+        self._render()
 
     # ------------------------------------------------------------------ V5 mission volumes
     def _clear_volumes(self) -> None:
@@ -5296,8 +5337,6 @@ class SimView(QWidget):
                     soft = {"ambient": VOL_AMBIENT, "diffuse": VOL_DIFFUSE, "specular": 0.0} if k == -1 else {}
                     acts.append(self.plotter.add_mesh(poly_k, color=color, opacity=0.5 if gauge else 0.2, culling=None,
                                                       lighting=not gauge, name=f"{VOL}{i}_s{k}", render=False, **soft))
-                    if k == -1:                                   # its silhouette from the camera (user, 12 Dec 2026)
-                        acts.append(self._silhouette(poly_k, f"{VOL}{i}_sil"))
             # its limits (the rim of the cap, the edges of the sector and of the dead cone) drawn as its silhouette
             # (user, 12 December 2026); the range gauge without them
             # (the volume's sharp edges, taken from its surface: the outline the meshes give missed some, the blind
@@ -5315,10 +5354,9 @@ class SimView(QWidget):
                     whole_parts = [(k_, p_, None) for k_, p_ in w]
                     if wkey is not None:
                         self._mesh_cache[wkey] = whole_parts
-            limits = (self._limits([p_ for k_, p_, _o in whole_parts if p_.n_points]) if ratio_of is None else None)
-            if limits is not None and limits.n_points:
-                acts.append(self.plotter.add_mesh(limits, color=VOL_SIL_COLOR, line_width=VOL_SIL_PX,
-                                                  lighting=False, name=f"{VOL}{i}_o", render=False))
+            if ratio_of is None:                             # its limits, and its silhouette with the zones off
+                acts += self._vol_lines([p_ for k_, p_, _o in whole_parts if p_.n_points], i,
+                                        not self.cb_zones.isChecked())
             polys = [p_ for _k, p_, _o in parts if p_.n_points]
             poly = polys[0] if polys else pv.PolyData()
             m_ref, off_ref = frames.sector_matrix(raw, nav)
