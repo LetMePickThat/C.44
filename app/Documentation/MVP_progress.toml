@@ -327,6 +327,7 @@ tasks = [
   { id = "MP-4", after = ["MP-3"], title = "Interface: Calculate > Mission plans in the calculation process, Player message; Profile marks of the instants", state = "doing", owner = "claude", note = "Calculate entries and Player coded, not seen on screen by the user; Profile marks to do" },
   { id = "MP-5", after = ["MP-4"], title = "Tests, N3, documentation", state = "doing", owner = "both", note = "test_loop / test_sim / test_rules / test_pointing passed (12 December 2026, about 17 min since the margin reuse is played); N3 not run (refreeze expected: looks x2)" },
   { id = "MP-6", after = ["MP-3"], title = "Play: confirmations as pulse trains, revisit played on the volumes, margin reuse played (R1)", state = "done", owner = "claude", date = "2026-12-12", note = "KKV test: true plots rejected 189 -> 19, RR played 1.0 s (plan 1 s, was 2 s), false alarms frozen per second; saturation non-nominal in the MVP, re-planning on saturation V2" },
+  { id = "MP-7", after = ["MP-6"], title = "3D view of the radar volumes (whole, limits, silhouette, datablocks switch), celestial objects of the reference body, Player fluidity (background rebuilds), resume keeps the plots", state = "done", owner = "claude", date = "2026-12-12", note = "KKV test at x1: freezes of 5-6 s every 17 s removed, worst frame 66 ms; ship view with celestial objects 14.0 -> 9.3 ms; checked by the user on screen" },
 ]
 
 [[phase]]

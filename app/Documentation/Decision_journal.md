@@ -3218,3 +3218,32 @@ environment). A search volume says where tracks FORM, not where they live. Decis
 - **Tests**: the engines' tests compare the looks before the end of the run (the fast engine also gives the last looks
   of a dwell started before it, seen since this test plan's search is played at 1 s, g = 30); the battery test_loop /
   test_sim / test_rules / test_pointing takes about 17 min (was 2), accepted by the user.
+
+### Phase 6, 12 December 2026 (evening): the radar volumes in 3D, celestial objects, Player fluidity
+
+- **Radar volumes, array responsibility zones off** ("Display array responsibility zones", off at start in the three
+  profiles): each volume drawn whole, the part some face scans cut once on the union coverage
+  (`core/rf/geometry._covered_whole`, seam tolerance 0.05 deg), its dead cone left out, in transparent grey, shaded
+  uniformly (`tool.display.sim_volume_ambient` = 1, `sim_volume_diffuse` = 0, [D]: any light from a direction shaded
+  the cap and the cone apart, the rim showed as a disc). Its lines, in one line style (`sim_volume_silhouette_px` =
+  1.5, `sim_volume_silhouette_color` = #c8ccd4, [D]): its **limits**, the edges where the whole surface folds by more
+  than `sim_volume_edge_deg` = 30 deg [D] (the cap's rim, the blind range, the sector's and the dead cone's edges; the
+  outline the meshes gave missed some), with the zones on too (taken on the whole volume: the walls between the faces'
+  parts are not limits); and, zones off, its **silhouette** seen from the camera (`vtkPolyDataSilhouette`, on the
+  volume decimated to 8 000 triangles: 200 000 took 18 ms a camera move). The range gauge keeps no line.
+- **"Display radar volume datablocks"**: the volumes' datablocks on their own switch (category Ship).
+- **Celestial objects** (ship and orbital views): the central body, the body it turns about, the bodies turning about
+  it and the Sun, nothing else (KKV test: the Moon, the Earth, the Sun); the global view keeps every body. Cost: the
+  range rings' occlusion tests only the bodies nearer than the rings, a body under the mark size is a dot (its sphere
+  neither turned nor placed): KKV test, ship view, frame 14.0 -> 9.3 ms with them (6.5 without). A camera move kept
+  them placed (they were hidden by it).
+- **Player fluidity**: freezes of 5-6 s every 17 s at x1 came from the volumes' lines made on the main thread at each
+  rebuild (a rebuild follows a turn of the volume's frame past 0.5 deg); now the meshes of a rebuild and their lines'
+  sources are made in a worker thread (VTK lets the main thread run; points merged by `vtkStaticCleanPolyData`, 0.4 s
+  instead of 2 s), the volumes turned meanwhile, then drawn at the instant built and turned to t. KKV test, 40 s at
+  x1: worst frame 351 -> 66 ms, no frame without its lines. The range gauge and the played view are still built at
+  once (their allocation).
+- **Playback**: x1 at start (was x10); a resume after a pause no longer restarts the radar engine (its plots
+  emptied): restarted only when the instant shown moved during the pause. The frame rate stays capped at
+  `tool.display.sim_fps` = 60 (120 tried by the user, back to 60).
+
