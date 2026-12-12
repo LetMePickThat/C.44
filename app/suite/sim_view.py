@@ -3010,15 +3010,27 @@ class SimView(QWidget):
         with its near side toward the Earth (synchronous rotation, IAU pole), at their true places at t."""
         pos_b = self._bodies_at()
         moon_geo = pos_b["moon"] - pos_b["earth"]
+        # the ship view's rule (user, 12 December 2026): the reference body, the body it turns about, the bodies
+        # turning about it and the Sun only; the others hidden, neither sphere nor dot (KKV test: Sun, Earth, Moon)
+        keep = set(self._bodies_shown())
+        for name in ("earth", "moon") + tuple(PLANET_NAMES.values()) + tuple(MOON_DATA):
+            if name not in keep:
+                for actor in (f"body_{name}",) + {"saturn": ("body_saturn_rings",),
+                                                  "earth": ("body_earth_atm",)}.get(name, ()):
+                    a = self._actor(actor)
+                    if a is not None:
+                        a.SetVisibility(False)
         for b, pos, m in (("earth", pos_b["earth"], _earth_matrix(scn.epoch(self.sc), self.t)),
                           ("moon", pos_b["moon"], _moon_matrix(moon_geo)),
                           ("sun", pos_b["sun"], eph_sun_radius_km() * _sun_matrix(scn.epoch(self.sc), self.t))):
+            if b not in keep:
+                continue
             a = self._actor(f"body_{b}")
             if a is not None:
                 u = np.eye(4)
                 u[:3, :3], u[:3, 3] = m, pos
                 _set_user_matrix(a, u)
-            if b == "earth" and self._actor("body_earth_atm") is not None:
+            if b == "earth" and self._actor("body_earth_atm") is not None:   # (kept: the loop's body is shown)
                 u = np.eye(4)
                 u[:3, :3], u[:3, 3] = float(scn.bodies()["earth"]["radius_km"]) * np.eye(3), pos
                 _set_user_matrix(self._actor("body_earth_atm"), u)
@@ -3032,6 +3044,8 @@ class SimView(QWidget):
         ep = scn.epoch(self.sc)
         drawn = {}
         for name in PLANET_NAMES.values():
+            if name not in keep:
+                continue
             rad = float(PLANET_DATA[name]["radius_km"])
             m = _iau_matrix(PLANET_DATA[name], ep, self.t)
             for actor, k in ((f"body_{name}", rad), ("body_saturn_rings", 1.0) if name == "saturn" else (None, 0.0)):
@@ -3042,8 +3056,11 @@ class SimView(QWidget):
                     _set_user_matrix(a, u)
             drawn[name] = (pos_b[name], rad)
         for name in ("sun", "earth", "moon"):          # a dot too when too small (user, 29 October 2026)
-            drawn[name] = (pos_b[name], self._body_radius(name))
+            if name in keep:
+                drawn[name] = (pos_b[name], self._body_radius(name))
         for name in MOON_DATA:                          # the major moons
+            if name not in keep:
+                continue
             a = self._actor(f"body_{name}")
             if a is not None and a.GetVisibility():    # (a hidden one when it shows: _planet_marks)
                 self._place_moon(a, name)
