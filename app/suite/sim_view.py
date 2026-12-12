@@ -1348,6 +1348,11 @@ class SimView(QWidget):
                    self.cb_orbit):
             cb.toggled.connect(lambda _on: self._draw_frame())
         self.cb_volumes.toggled.connect(lambda _on: self._draw_volumes(force=True))
+        # the volumes' datablocks on their own (user, 12 December 2026)
+        self.cb_volume_labels = uc.Toggle("Display radar volume datablocks", checked=True,
+                                          tip="Each radar volume's datablock: range and revisit asked, the figures of "
+                                              "the plan, the revisit played")
+        self.cb_volume_labels.toggled.connect(lambda _on: (self._place_volumes(), self._render()))
         self.cb_proj = uc.Toggle("Enable 2D plane range projection")
         self.cb_proj.setToolTip("Ship view: a copy of each object in the plane of the range rings, at its range from "
                                 "the ship (read on the rings), linked to the object by the arc of the sphere of that "
@@ -1411,7 +1416,7 @@ class SimView(QWidget):
             "object_labels_full": self.tg_object_full, "symbols": self.cb_symbols, "grouping": self.cb_grouping, "events": self.cb_events, "all_orbits": self.cb_all_orbits, "planned_trajectory": self.cb_planned,
             "trails": self.cb_trails, "trail_s": self.sp_trail, "orbital_vector": self.cb_orbit,
             "orbital_vector_s": self.sp_orbit, "ship_axes": self.cb_axes, "noses": self.cb_vectors,
-            "mission_volumes": self.cb_volumes, "responsibility_zones": self.cb_zones,
+            "mission_volumes": self.cb_volumes, "volume_labels": self.cb_volume_labels, "responsibility_zones": self.cb_zones,
             "celestial_objects": self.cb_bodies, "array_lines": self.cb_los, "range_projection": self.cb_proj,
             "range_projection_full": self.tg_proj_full}
         # the same columns in both sections (user, 30 October 2026): each switch at the same place in its cell, a pair
@@ -1440,7 +1445,8 @@ class SimView(QWidget):
                          _pair(self.cb_object_labels, self.lb_object_partial, self.tg_object_full),
                          _row(self.cb_trails), _row(self.lb_trail_s, self.sp_trail), _row(self.cb_planned),
                          _row(self.cb_orbit, self.sp_orbit), _row(self.cb_events), r_noses)),
-            ("Ship", (_row(self.cb_axes), _row(self.cb_volumes), r_zones, r_los, proj_pair)),
+            ("Ship", (_row(self.cb_axes), _row(self.cb_volumes), _row(self.cb_volume_labels), r_zones, r_los,
+                      proj_pair)),
             ("Radar", (_row(self.bt_beams), _row(self.bt_plot_data))),
             ("Environment", (_row(self.tg_sky), _row(self.cb_celestial_labels),
                              _row(self.cb_all_orbits), r_bodies)))
@@ -3447,7 +3453,7 @@ class SimView(QWidget):
         ll = vol.get("line_labels")
         if ll is not None:
             from suite.scene_view import LABEL_ASKED, LABEL_NOK, LABEL_OK
-            shown = bool(pts)                         # (with the volumes, not the objects' datablocks: user 12 Dec 2026)
+            shown = bool(pts) and self.cb_volume_labels.isChecked()     # (their own switch: user 12 Dec 2026)
             ach = getattr(self, "_achieved", {}) or {}
             ids = vol.get("ids") or [str(i) for i in range(len(vol["texts"]))]
             for i, (pt, text, sid) in enumerate(zip(pts, vol["texts"], ids)):
