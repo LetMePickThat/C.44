@@ -395,14 +395,22 @@ def build_face_sectors_smooth(grid: SphereGrid, eps_min: float = -90.0, eps_max:
     return FaceSectorScene(surfaces=surfaces, outlines=outlines)
 
 
-def _whole_watched(grid: SphereGrid, sec: dict) -> pv.PolyData:
-    """The cap of the whole watched volume on the unit sphere, one piece (no face split, no coverage hole)."""
+COVER_SEAM_TOL_DEG = 0.05            # the faces' seams closed in a whole volume (display only, user 12 Dec 2026)
+
+
+def _covered_whole(grid: SphereGrid, sec: dict, eps_min: float, eps_max: float) -> pv.PolyData:
+    """The cap of the watched volume some face scans, cut once on the union of the faces' coverage (no seam between
+    the faces' parts; the parts no face scans, the dead cone at the rear, left out)."""
     region = _region(grid, sec, 1.0)
     if not region.n_points:
         return pv.PolyData()
     d = region.points / np.linalg.norm(region.points, axis=1)[:, None]
     phi, eps = _dirs_angles(d)
-    return _cut(region, sector_margin(sec, phi, eps))
+    m_win = np.minimum(eps - eps_min, eps_max - eps)
+    cover = np.max([np.minimum(face_margin(k, d), m_win) for k in range(4)], axis=0)
+    # (two faces' zones meet with a margin of 0 on their common planes: a small tolerance, else the cut runs along
+    # every seam)
+    return _cut(region, np.minimum(sector_margin(sec, phi, eps), cover + COVER_SEAM_TOL_DEG))
 
 
 def build_sector_split_smooth(grid: SphereGrid, sec: dict, eps_min: float = -90.0, eps_max: float = 90.0,
@@ -1089,11 +1097,11 @@ def build_sector_volumes_km_smooth(grid: SphereGrid, sec: dict, eps_min: float =
                                    ) -> Tuple[List[Tuple[int, pv.PolyData]], pv.PolyData]:
     """The executed volumes of a watched volume at its required range, one per face, each closed by walls down to the
     radar, and the outline of the whole watched volume (km); one cut for all. whole (user, 12 December 2026: the
-    responsibility zones off): the whole watched volume, key -1, not split along the faces' zones nor holed where no
-    face scans."""
+    responsibility zones off): one volume, key -1, the faces' parts joined (no wall along their seams), the parts no
+    face ever scans left out (the dead cone at the rear: user, 12 December 2026)."""
     executed, outline, _hole = build_sector_split_smooth(grid, sec, eps_min, eps_max, radius=1.0)
     if whole:
-        executed = _whole_watched(grid, sec)
+        executed = _covered_whole(grid, sec, eps_min, eps_max)
     r = float(sec["range_km"])
     useful_of = useful_ratio_function(sec, sky)
     limb = limb_function(sky, sec)                         # G2, G3: the horizon of the ground bodies
