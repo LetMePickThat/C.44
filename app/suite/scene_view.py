@@ -838,6 +838,12 @@ class SceneView(QWidget):
         self._check_global()
 
     # ------------------------------------------------------------------ playback and live load (user, 10 November 2026)
+    def add_play_leading(self, w: QWidget) -> None:
+        """A widget at the left end of the playback row (the mission preparation's Calculate, user 12 December
+        2026), its own width: the panels' widths do not change it."""
+        self._play_row.insertWidget(0, w)
+        self._play_row.insertSpacing(1, 12)
+
     def _build_play_bar(self) -> QWidget:
         """The linked scenario's playback, as the Scenario Editor's bar: it moves the DISPLAY only (views, volumes,
         gauge, live load); "Use this instant" puts the instant shown into the mission (its navigation)."""
@@ -864,6 +870,7 @@ class SceneView(QWidget):
         self.bt_use.setToolTip("Put the instant shown into the mission: its navigation and sky are the ship's there "
                                "(the playback alone moves only the display)")
         self.bt_use.clicked.connect(lambda _c=False: self.use_instant and self.use_instant(self._play_t))
+        self._play_row = h                             # (the owner's main action first in it: add_play_leading)
         for w in (self.bt_back, self.bt_play, self.bt_fwd, self.cb_speed):
             h.addWidget(w)
         h.addWidget(self.sl_play, 1)

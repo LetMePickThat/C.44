@@ -19,7 +19,7 @@ from typing import Dict, List, Optional
 
 import numpy as np
 from PyQt5.QtCore import QEvent, QPoint, QSettings, QThread, Qt, QTimer, pyqtSignal
-from PyQt5.QtGui import QColor, QKeySequence
+from PyQt5.QtGui import QColor, QFont, QFontMetrics, QKeySequence
 from PyQt5.QtWidgets import (
     QLineEdit,
     QApplication, QDialog, QDialogButtonBox,
@@ -280,12 +280,12 @@ class PrepTab(QWidget):
         v.addWidget(self._build_alerts_group())
         self._build_actions()
         v.addStretch(1)
-        # Calculate at the foot of the left column (user, 12 December 2026: was in the window's header / the
-        # suite's banner)
+        # Calculate at the left end of the playback row under the view (user, 12 December 2026: was in the window's
+        # header / the suite's banner; out of the column, whose width does not change it)
         self.b_run.setStyleSheet("QToolButton {background: #2b579a; color: white; border-radius: 3px; "
-                                 "padding: 6px 12px; font-weight: bold} QToolButton:disabled {background: #a0a8b8}")
-        self.b_run.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-        v.addWidget(self.b_run)
+                                 "padding: 3px 12px; font-weight: bold} QToolButton:disabled {background: #a0a8b8}")
+        self.b_run.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+        self.view.add_play_leading(self.b_run)
 
         # no horizontal scrolling: the panel is always at least as wide as its content. No maximum: the splitter
         # handle is free to make it as wide as the user wants (bounded only by the 3D view's own minimum width).
@@ -1144,6 +1144,13 @@ class PrepTab(QWidget):
         self.lbl_peak.setStyleSheet("color: gray; font-size: 11px;")
         v.addWidget(self.lbl_peak)
         return self.grp_at
+
+    def _run_text(self, text: str) -> None:
+        """Calculate's label, its width fitted to it in bold (the style's font: the button's own hint elided it)."""
+        self.b_run.setText(text)
+        f = QFont(self.b_run.font())
+        f.setBold(True)
+        self.b_run.setFixedWidth(QFontMetrics(f).horizontalAdvance(text) + 70)   # (icon, arrow, padding)
 
     def _build_plans_group(self) -> QGroupBox:
         """The mission plans computed for this work file (user, 12 December 2026): one row per type (REFERENCE,
@@ -2461,7 +2468,7 @@ class PrepTab(QWidget):
             t = (self.mission.get(slink.LINK_KEY) or {}).get("t_s") if isinstance(self.mission.get(slink.LINK_KEY),
                                                                                     dict) else None
             name = {"exact": "REFERENCE plan", "rules": "RULES STANDARD plan", "light": "RULES LIGHT plan"}[kind]
-            self.b_run.setText(f"Calculate: {name}" + (f" (t = {float(t):g} s)" if t is not None else ""))
+            self._run_text(f"Calculate: {name}" + (f" (t = {float(t):g} s)" if t is not None else ""))
             self.b_run.setToolTip(("The REFERENCE plan (the benchmark: every search of the optimiser, hours on a "
                                    "large mission)" if kind == "exact" else
                                    "The RULES LIGHT plan (the RULES STANDARD chain on a reduced catalogue: one frequency, "
@@ -2473,14 +2480,14 @@ class PrepTab(QWidget):
                                     "the Results. The arrow: the other kinds")
         elif kind.startswith("mp_"):
             name = {"mp_light": "RULES LIGHT", "mp_rules": "RULES STANDARD", "mp_exact": "REFERENCE"}[kind]
-            self.b_run.setText(f"Calculate: mission plans {name}")
+            self._run_text(f"Calculate: mission plans {name}")
             self.b_run.setToolTip(f"Every plan the play uses, of type {name}: the instants of the scenario where the "
                                   "plan must change (the start, each turn of the ship, the sky moved, a body or a "
                                   "jammer entering or leaving a volume, at the latest every 60 s), a plan at each; "
                                   "kept with the mission (the work file is saved first). REFERENCE: hours; RULES "
                                   "STANDARD: tens of minutes; RULES LIGHT: minutes on KKV test")
         else:
-            self.b_run.setText("Calculate: flight plan")
+            self._run_text("Calculate: flight plan")
             self.b_run.setToolTip("Along the linked scenario's flight plan: each instant by the fast estimate, the "
                                   "losses recomputed exactly; shown in Profile. The arrow: the other kind")
         if run:
