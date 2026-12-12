@@ -1151,6 +1151,10 @@ class PrepTab(QWidget):
         f = QFont(self.b_run.font())
         f.setBold(True)
         self.b_run.setFixedWidth(QFontMetrics(f).horizontalAdvance(text) + 70)   # (icon, arrow, padding)
+        row = getattr(getattr(self, "view", None), "_play_row", None)
+        if row is not None:                           # (the row laid out again at once: its next buttons were left
+            row.invalidate()                          # under the wider button)
+            row.activate()
 
     def _build_plans_group(self) -> QGroupBox:
         """The mission plans computed for this work file (user, 12 December 2026): one row per type (REFERENCE,
@@ -1166,7 +1170,7 @@ class PrepTab(QWidget):
         self.tbl_plans.setSelectionMode(QAbstractItemView.NoSelection)
         self.tbl_plans.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
         self.tbl_plans.horizontalHeader().setStretchLastSection(True)
-        self.tbl_plans.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.tbl_plans.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)   # (a narrow column: scrolled)
         self.tbl_plans.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.tbl_plans.setToolTip("The mission plans computed for this file, read from the file saved (as the Player "
                                   "reads it): the Player plays the newest complete set computed for the mission as it "
@@ -1225,8 +1229,10 @@ class PrepTab(QWidget):
         self.lbl_plans.setVisible(bool(note))
         tbl.resizeColumnsToContents()                 # (every row shown, no scrolling: at most three types)
         tbl.resizeRowsToContents()
+        wide = tbl.horizontalHeader().length() > tbl.viewport().width()     # (its scroll bar's room too)
         tbl.setFixedHeight(tbl.horizontalHeader().height() + sum(tbl.rowHeight(i) for i in range(tbl.rowCount()))
-                           + 2 * tbl.frameWidth() + 2)
+                           + 2 * tbl.frameWidth() + 2
+                           + (tbl.horizontalScrollBar().sizeHint().height() if wide else 0))
 
     def _build_alerts_group(self) -> QGroupBox:
         box = QGroupBox("Alerts")
