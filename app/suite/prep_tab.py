@@ -119,12 +119,23 @@ class SectorDialog(QDialog):
         self._form = form
         buttons = QDialogButtonBox(QDialogButtonBox.Close)
         buttons.rejected.connect(self.close)
+        close = buttons.button(QDialogButtonBox.Close)
+        close.setAutoDefault(False)                  # (Enter validates a field, never closes: keyPressEvent)
+        close.setDefault(False)
         v = QVBoxLayout(self)
         v.addWidget(form)
         v.addWidget(buttons)
         form.installEventFilter(self)
         self.resize(self.sizeHint())
         self._placed = False
+
+    def keyPressEvent(self, event) -> None:
+        """Enter validates the field being typed (the field has applied it already) and nothing else: no button
+        clicked, the window kept open (user, 12 December 2026: Enter closed it); Escape still closes it."""
+        if event.key() in (Qt.Key_Return, Qt.Key_Enter):
+            event.accept()
+            return
+        super().keyPressEvent(event)
 
     def fit_height(self) -> None:
         """The height of the content (the width the operator chose kept)."""
