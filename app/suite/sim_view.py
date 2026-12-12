@@ -2115,6 +2115,7 @@ class SimView(QWidget):
             self._playing = False
             self.timer.stop()
             self.radar.pause()
+            self._t_paused = self.t                   # (resumed there: the radar engine goes on, its state kept)
             self.bt_play.setIcon(uc.std_icon(self.bt_play, "SP_MediaPlay"))
             self.bt_play.repaint()                    # (the pause shown at once, user 11 November 2026)
             QTimer.singleShot(0, self._after_pause)
@@ -2124,7 +2125,10 @@ class SimView(QWidget):
             self._playing = True
             self._wall = time.perf_counter()
             if self.radar.active:
-                if self.t != self.radar.t:
+                # restarted (empty) only when the instant shown moved during the pause; the engine runs a little
+                # after the pause asked (its own thread): its instant never equals the view's, and every resume
+                # emptied its plots (user, 12 December 2026)
+                if self.t != getattr(self, "_t_paused", None) and self.t != self.radar.t:
                     self.radar.seek(self.t)
                 self.radar.play()
             self.timer.start(0)
