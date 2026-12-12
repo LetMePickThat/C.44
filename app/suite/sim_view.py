@@ -5189,9 +5189,8 @@ class SimView(QWidget):
                     gauge = k in ("green", "red")                 # (gauge: unlit, its colours kept at any range)
                     acts.append(self.plotter.add_mesh(poly_k, color=color, opacity=0.5 if gauge else 0.2, culling=None,
                                                       lighting=not gauge, name=f"{VOL}{i}_s{k}", render=False))
-            # (responsibility zones off: no outline, the cone and the cap joined as the faces' parts are; user 12 Dec 2026)
-            if outline.n_points and (self.cb_zones.isChecked() or ratio_of is not None):
-                acts.append(self.plotter.add_mesh(outline, color=col, line_width=2, name=f"{VOL}{i}_o", render=False))
+            # (user, 12 December 2026: the volume's outline drawn nowhere, the cone and the cap joined without a line;
+            # col, the held / not held colour, kept for the gauge's other uses)
             polys = [p_ for _k, p_, _o in parts if p_.n_points]
             poly = polys[0] if polys else pv.PolyData()
             m_ref, off_ref = frames.sector_matrix(raw, nav)
