@@ -395,6 +395,16 @@ def build_face_sectors_smooth(grid: SphereGrid, eps_min: float = -90.0, eps_max:
     return FaceSectorScene(surfaces=surfaces, outlines=outlines)
 
 
+def _whole_watched(grid: SphereGrid, sec: dict) -> pv.PolyData:
+    """The cap of the whole watched volume on the unit sphere, one piece (no face split, no coverage hole)."""
+    region = _region(grid, sec, 1.0)
+    if not region.n_points:
+        return pv.PolyData()
+    d = region.points / np.linalg.norm(region.points, axis=1)[:, None]
+    phi, eps = _dirs_angles(d)
+    return _cut(region, sector_margin(sec, phi, eps))
+
+
 def build_sector_split_smooth(grid: SphereGrid, sec: dict, eps_min: float = -90.0, eps_max: float = 90.0,
                               radius: float = 1.015) -> Tuple[pv.PolyData, pv.PolyData, pv.PolyData]:
     """build_sector_split with smooth edges: (executed volumes, cell data "face"; the outline of the whole watched
@@ -1079,8 +1089,11 @@ def build_sector_volumes_km_smooth(grid: SphereGrid, sec: dict, eps_min: float =
                                    ) -> Tuple[List[Tuple[int, pv.PolyData]], pv.PolyData]:
     """The executed volumes of a watched volume at its required range, one per face, each closed by walls down to the
     radar, and the outline of the whole watched volume (km); one cut for all. whole (user, 12 December 2026: the
-    responsibility zones off): one volume for all the faces, key -1, not split along the faces' zones."""
+    responsibility zones off): the whole watched volume, key -1, not split along the faces' zones nor holed where no
+    face scans."""
     executed, outline, _hole = build_sector_split_smooth(grid, sec, eps_min, eps_max, radius=1.0)
+    if whole:
+        executed = _whole_watched(grid, sec)
     r = float(sec["range_km"])
     useful_of = useful_ratio_function(sec, sky)
     limb = limb_function(sky, sec)                         # G2, G3: the horizon of the ground bodies
