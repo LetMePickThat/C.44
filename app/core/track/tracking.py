@@ -2014,9 +2014,10 @@ def _thermal_checks(tx_heat_w: float, t_frac: float, k: int, res: dict) -> dict:
     """Face loop heat and burst (step 4.2, A and C): transmissions' heat + always-on electronics + pumps; worst burst =
     the heat of the longest revisit of the face released during its time on air, the cooling removing its capacity
     minus the steady load (deficit against the cold-plate buffer); longest contiguous transmission at the peak heat
-    of the face (all TRMs of the costlier band at saturated PAE)."""
+    of the face (all TRMs of the costlier band at saturated PAE). V6.56.0: the digital beamforming and control are on
+    the backend loop (rm.backend_heat_w), not on the face loop."""
     cool = rm.face_cooling()
-    on = rm.non_tx_power_w() + rm.PUMP_FRAC * tx_heat_w
+    on = rm.non_tx_power_w() - rm.DBF_CONTROL_W + rm.PUMP_FRAC * tx_heat_w
     face_heat = tx_heat_w + on
     rr_max = max((float(r["rr_target_s"]) for r in res["sectors"]
                   if r.get("status") == "OK" and str(k) in r.get("faces", {})), default=0.0)
@@ -2275,6 +2276,7 @@ def budget(mission: dict, res: dict) -> dict:
     faces, advice = {}, []
     draws: List[float] = []
     heats: List[float] = []
+    backs: List[float] = []
     cool = rm.face_cooling()                           # step 4.2
     cap_in = g.get("face_elec_cap_mw")                 # step 4.1: optional operator cap per face
     caps = ([float(cap_in)] * 4 if isinstance(cap_in, (int, float)) else
@@ -2305,7 +2307,10 @@ def budget(mission: dict, res: dict) -> dict:
         # step 4.2: heat of the face loop (transmissions, always-on electronics, pumps) against its cooling
         th = _thermal_checks(heat, load["ts"] + load["tk"], k, res)
         heats.append(th["face_heat_W"])
-        load["heat"] = th["face_heat_W"] / cool["capacity_w"]
+        back = rm.backend_heat_w(draw)                  # V6.56.0: PSU / distribution losses + DBF, its own loop
+        backs.append(back)
+        face_hl, back_hl = th["face_heat_W"] / cool["capacity_w"], back / cool["backend_capacity_w"]
+        load["heat"] = max(face_hl, back_hl)
         worst = max(load, key=load.get)
         faces[str(k)] = {"search_energy": float(base["e"][k]), "confirm_energy": float(conf_e), "at_energy": float(at_e),
                          "total_energy": load["e"], "search_s_time": float(base["ts"][k] - cal_s),
@@ -2322,14 +2327,19 @@ def budget(mission: dict, res: dict) -> dict:
                          "bus_draw_MW": draw / 1e6, "cap_MW": cap_w / 1e6, "non_tx_kW": rm.non_tx_power_w() / 1e3,
                          "pumps_kW": rm.PUMP_FRAC * heat / 1e3, **store,
                          "face_heat_kW": th["face_heat_W"] / 1e3, "cooling_capacity_kW": cool["capacity_w"] / 1e3,
-                         "heat_load": load["heat"], "heat_flux_W_cm2": th["face_heat_W"] / rm.PHYS_AREA_M2 / 1e4,
+                         "heat_load": load["heat"], "face_loop_heat_load": face_hl,
+                         "cooling_limit": cool["limit"], "backend_heat_kW": back / 1e3,
+                         "backend_capacity_kW": cool["backend_capacity_w"] / 1e3, "backend_heat_load": back_hl,
+                         "heat_flux_W_cm2": th["face_heat_W"] / rm.PHYS_AREA_M2 / 1e4,
                          "coolant_flow_L_s": th["face_heat_W"] / (rm.TH_CP * rm.TH_RISE) / rm.TH_RHO,
                          "heat_burst_deficit_MJ": th["burst_deficit_J"] / 1e6, "heat_burst_ok": th["burst_ok"],
                          "max_contiguous_tx_thermal_s": th["t_cont_s"],
                          "dissipation_kW": heat / 1e3, "dissipation_kW_m2": heat / 1e3 / rm.TOTAL_AREA_M2}
         if load[worst] > 1.0:
-            advice.append(f"face F{k + 1}: heat {th['face_heat_W'] / 1e6:.2f} MW above the cooling capacity "
-                          f"{cool['capacity_w'] / 1e6:.2f} MW (step 4.2)" if worst == "heat"
+            advice.append((f"face F{k + 1}: heat {th['face_heat_W'] / 1e6:.2f} MW above the cooling capacity "
+                           f"{cool['capacity_w'] / 1e6:.2f} MW (step 4.2)" if face_hl >= back_hl else
+                           f"face F{k + 1}: backend heat {back / 1e6:.2f} MW above its loop's capacity "
+                           f"{cool['backend_capacity_w'] / 1e6:.2f} MW (V6.56.0)") if worst == "heat"
                           else _relax_advice(k, worst, load[worst], res, chosen, mode_of, secs))
     # step 4.1 (A): the ship total shared by the faces
     ship_w = SHIP_ELEC_W
@@ -2340,9 +2350,11 @@ def budget(mission: dict, res: dict) -> dict:
                                         for d in draws]}
     if tot_draw > ship_w:
         advice.append(f"ship power: the faces draw {tot_draw / 1e6:.2f} MW, above the {ship_w / 1e6:g} MW ship budget")
-    # step 4.2 (D): heat of the four face loops + conversion losses against the ship's rejection for the radar
-    ship_heat = float(sum(heats)) + tot_draw * (1.0 - rm.CHAIN_EFF)
-    ship.update({"heat_MW": ship_heat / 1e6, "heat_rejection_MW": rm.SHIP_HEAT_REJECTION_W / 1e6,
+    # step 4.2 (D): heat of the four face loops + the four backend loops (conversion losses, DBF, control; V6.56.0)
+    # against the ship's rejection for the radar
+    ship_heat = float(sum(heats)) + float(sum(backs))
+    ship.update({"heat_MW": ship_heat / 1e6, "face_loops_heat_MW": float(sum(heats)) / 1e6,
+                 "backend_heat_MW": float(sum(backs)) / 1e6, "heat_rejection_MW": rm.SHIP_HEAT_REJECTION_W / 1e6,
                  "heat_load": ship_heat / rm.SHIP_HEAT_REJECTION_W,
                  "heat_status": "OK" if ship_heat <= rm.SHIP_HEAT_REJECTION_W else "OVER-SUBSCRIBED"})
     if ship_heat > rm.SHIP_HEAT_REJECTION_W:

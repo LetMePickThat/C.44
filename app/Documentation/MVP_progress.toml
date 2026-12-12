@@ -11,7 +11,7 @@
 [meta]
 title = "Radar project: progress, path to the MVP"
 mvp = "R5-min: minimal playable RMPv2 on KKV test (clock, Truth / radar view, raw detections), after 6.4-DI and R1 h"
-updated = "2026-12-09"
+updated = "2026-12-12"
 
 # group "pre": the work before this repository (folders of Documents/TLW outside RADARv6; RADARv5 is OBSOLETE as a
 # source of values: inventory only, user 9 December 2026). The V6.x numbers of the RADARv5 branch (January 2026) are a
@@ -328,6 +328,9 @@ tasks = [
   { id = "MP-5", after = ["MP-4"], title = "Tests, N3, documentation", state = "doing", owner = "both", note = "test_loop / test_sim / test_rules / test_pointing passed (12 December 2026, about 17 min since the margin reuse is played); N3 not run (refreeze expected: looks x2)" },
   { id = "MP-6", after = ["MP-3"], title = "Play: confirmations as pulse trains, revisit played on the volumes, margin reuse played (R1)", state = "done", owner = "claude", date = "2026-12-12", note = "KKV test: true plots rejected 189 -> 19, RR played 1.0 s (plan 1 s, was 2 s), false alarms frozen per second; saturation non-nominal in the MVP, re-planning on saturation V2" },
   { id = "MP-7", after = ["MP-6"], title = "3D view of the radar volumes (whole, limits, silhouette, datablocks switch), celestial objects of the reference body, Player fluidity (background rebuilds), resume keeps the plots", state = "done", owner = "claude", date = "2026-12-12", note = "KKV test at x1: freezes of 5-6 s every 17 s removed, worst frame 66 ms; ship view with celestial objects 14.0 -> 9.3 ms; checked by the user on screen" },
+  { id = "MP-8", after = ["MP-7"], domain = "gui", title = "Player display speed: surface gate's sky precomputed, lock per step, rings cached, free falls reused, beams capped, the radar engine in a process of its own", state = "done", owner = "claude", date = "2026-12-12", note = "KKV test, ship view: x10 22 -> 45 fps, x100 11-18 -> 40 fps, speed achieved at x100 7-10 -> 17 (engine-bound); test_loop / test_rules / test_sim passed" },
+  { id = "TH-1", after = ["MP-8"], domain = "radar", title = "Cooling 2050 (V6.56.0): loops 35 -> 55 C, face loop 200 L/s / 2500 L (8.0 MW), backend loop 31 L/s, pumps 1 %, ship rejection 35 MW (to confirm), front end at the loop temperature", state = "doing", owner = "claude", date = "2026-12-12", note = "coded and documented; test_physics: frozen references moved by T_sys +0.04 dB, N3 refreeze needed" },
+  { id = "TH-2", after = ["TH-1"], domain = "radar", title = "Heat followed in time during the play, search shed (P5 then P4) when the loop buffer is spent", state = "todo", owner = "both", note = "validated by the user 12 December 2026; framing before coding" },
 ]
 
 [[phase]]

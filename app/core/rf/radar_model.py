@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # ============================================================
-# Radar Performance Model - V6.55.2
+# Radar Performance Model - V6.56.0
 #
 # Port of V5.4.0 to the current space AESA (4 faces, S-band surveillance +
 # Ku-band confirmation/tracking, fully digital TRM architecture).
@@ -10,6 +10,15 @@
 #                         [?] known conflict between sources, to settle
 # Every value, with its tag and source, lives in radar_system.toml (repository root).
 #
+# Changes V6.55.2 -> V6.56.0 (cooling, user 12 December 2026, the radar likely cooling-limited with 150 MWe on the ship;
+#   THE MODEL CHANGES): the coolant (SmartCoolant derivative) kept; loops at 35 -> 55 C (inlet 35, rise 20 K), plate-fluid
+#   dT max 30 K; a face's cooling capacity is the least of the plate's admissible flux and its loop's flow (200 L/s x cp
+#   x rise = 8.0 MW, thermal.face_loop_flow_l_s); the face loop holds 2500 L (inertia 5.1 MJ/K, was 50 L); a backend
+#   loop per face (31 L/s, 1.24 MW) carries the PSU and distribution losses and the digital beamforming / control,
+#   checked on its own (load 'heat' = the worse of the two loops); pumps 1 % of the heat (was 2 %); ship rejection for
+#   the radar 35 MW (was 8, to confirm with the ship's life-support / engineering designer). The receive front end
+#   sits at the face loop's mean fluid temperature + thermal.lna_fluid_dt_k (50 C, was 320 K entered) and the LNA noise
+#   temperature scales with it from lna_nf_ref_k (fixed per configuration): T_sys S 144.5 -> 145.8 K, Ku 230.8 -> 233.0 K (+0.04 dB).
 # Changes V6.55.1 -> V6.55.2 (user 10 December 2026: no false alarm was ever seen in a relieved volume; THE MODEL
 #   CHANGES): the false alarms of a relief. tracking.sector_budget counts, for a volume relieving others, the range
 #   cells its positions in their directions listen to out to their range (the mission's _listen_ext, the share of its
@@ -898,7 +907,7 @@ from core.rf import antenna
 from core.rf import detection
 from core.infra.params import P
 
-MODEL_VERSION = "6.55.2"
+MODEL_VERSION = "6.56.0"
 
 # =============================================================================
 # PARAMETERS -- all values come from radar_system.toml (core/infra/params.py): edit them there, not here.
@@ -1206,17 +1215,27 @@ def adc_noise_figure_db(rx: Dict[str, float], bi_max_mhz: float) -> float:
     return rx["adc_fullscale_dbm"] - snr_fs - 10.0 * math.log10(K_BOLTZ * T0_REF_K * fs * 1e3)
 
 
-def t_sys_cascade(rx: Dict[str, float], bi_max_mhz: float) -> float:
+def frontend_temp_k() -> float:
+    """Physical temperature of the receive front end (K, V6.56.0): the face loop's mean fluid temperature (inlet + half
+    the rise) + thermal.lna_fluid_dt_k; fixed per configuration (not followed with the load)."""
+    return (P.get("thermal.coolant_inlet_c") + 0.5 * P.get("thermal.coolant_rise_k") + P.get("thermal.lna_fluid_dt_k")
+            + 273.15)
+
+
+def t_sys_cascade(rx: Dict[str, float], bi_max_mhz: float, t_phys_k: Optional[float] = None) -> float:
     """System noise temperature at the antenna port (Friis), cold sky, from the receive-chain contributors of
     [band.<b>.rx]: the losses before the LNA attenuate the signal and add (L - 1) T_phys, the later stages count divided
     by the gain ahead of them (the ADC with its derived noise figure), and the digital processing raises the total by
-    digital_noise_db."""
+    digital_noise_db. T_phys = the front end's temperature (frontend_temp_k); the LNA's noise temperature, given at
+    lna_nf_ref_k, scales with it (first order, V6.56.0)."""
+    t_phys = frontend_temp_k() if t_phys_k is None else float(t_phys_k)
     l_pre = db_to_lin(pre_lna_loss_db(rx))
     t_nf = lambda nf_db: T0_REF_K * (db_to_lin(nf_db) - 1.0)          # noqa: E731
     g_lna, g_post = db_to_lin(rx["lna_gain_db"]), db_to_lin(rx["post_lna_gain_db"])
     t_adc = t_nf(adc_noise_figure_db(rx, bi_max_mhz))
-    t_rx = t_nf(rx["lna_nf_db"]) + t_nf(rx["post_lna_nf_db"]) / g_lna + t_adc / (g_lna * g_post)
-    t = rx["t_ant_k"] + (l_pre - 1.0) * rx["t_phys_frontend_k"] + l_pre * t_rx
+    t_rx = (t_nf(rx["lna_nf_db"]) * t_phys / rx["lna_nf_ref_k"] + t_nf(rx["post_lna_nf_db"]) / g_lna
+            + t_adc / (g_lna * g_post))
+    t = rx["t_ant_k"] + (l_pre - 1.0) * t_phys + l_pre * t_rx
     return t * db_to_lin(rx["digital_noise_db"])
 
 
@@ -1366,11 +1385,14 @@ TJ_MAX_C = P.get(_TH + "tj_max_c")
 TH_FLUID_L = P.get(_TH + "fluid_volume_l")                 # read at import: the face inertia (C3)
 TH_STRUCT_J_K = P.get(_TH + "structure_heat_capacity_kj_k") * 1e3
 TH_PLATE_RISE = P.get(_TH + "plate_rise_max_k")
+TH_FACE_FLOW_L_S = P.get(_TH + "face_loop_flow_l_s")       # V6.56.0: the face loop's flow (caps its capacity)
+TH_BACKEND_FLOW_L_S = P.get(_TH + "backend_loop_flow_l_s")  # V6.56.0: the backend loop of a face (PSU, DBF, control)
 SHIP_HEAT_REJECTION_W = P.get(_TH + "ship_heat_rejection_mw") * 1e6
 JUNCTION_CHECK = P.get("tool.thermal.junction_check")
 for _k, _v in (("coolant_cp_kj_kgk", TH_CP), ("coolant_h_w_m2k", TH_H), ("coolant_density_kg_l", TH_RHO),
                ("microchannel_area_factor", TH_AREA_FACTOR), ("plate_fluid_dt_max_k", TH_DT_MAX),
-               ("coolant_rise_k", TH_RISE)):
+               ("coolant_rise_k", TH_RISE), ("face_loop_flow_l_s", TH_FACE_FLOW_L_S),
+               ("backend_loop_flow_l_s", TH_BACKEND_FLOW_L_S)):
     if _v <= 0:
         raise ValueError(f"{P.path}: thermal.{_k} must be > 0")
 if TJ_MAX_C <= TH_INLET_C + TH_RISE:
@@ -1378,14 +1400,24 @@ if TJ_MAX_C <= TH_INLET_C + TH_RISE:
 
 
 def face_cooling() -> Dict[str, float]:
-    """Derived cooling figures of one face (step 4.2, C1-C3): admissible flux h x area factor x dT (W/m2) over the
-    emissive area = capacity; flow for the coolant rise; thermal inertia of fluid + structure and the buffer of the
-    admissible plate rise."""
+    """Derived cooling figures of one face (step 4.2, C1-C3; V6.56.0): capacity = the least of the plate's admissible
+    flux (h x area factor x dT, W/m2, over the emissive area) and the loop's flow x cp x rise; thermal inertia of fluid
+    + structure and the buffer of the admissible plate rise; the backend loop's capacity (flow x cp x rise)."""
     flux = TH_H * TH_AREA_FACTOR * TH_DT_MAX
-    cap = flux * PHYS_AREA_M2
+    cap_flux = flux * PHYS_AREA_M2
+    cap_flow = TH_FACE_FLOW_L_S * TH_RHO * TH_CP * TH_RISE
     inertia = TH_FLUID_L * TH_RHO * TH_CP + TH_STRUCT_J_K
-    return {"flux_max_w_cm2": flux / 1e4, "capacity_w": cap, "flow_l_s": cap / (TH_CP * TH_RISE) / TH_RHO,
-            "inertia_j_k": inertia, "buffer_j": inertia * TH_PLATE_RISE}
+    return {"flux_max_w_cm2": flux / 1e4, "capacity_w": min(cap_flux, cap_flow), "capacity_flux_w": cap_flux,
+            "capacity_flow_w": cap_flow, "limit": "flow" if cap_flow < cap_flux else "flux",
+            "flow_l_s": TH_FACE_FLOW_L_S, "inertia_j_k": inertia, "buffer_j": inertia * TH_PLATE_RISE,
+            "backend_capacity_w": TH_BACKEND_FLOW_L_S * TH_RHO * TH_CP * TH_RISE,
+            "backend_flow_l_s": TH_BACKEND_FLOW_L_S}
+
+
+def backend_heat_w(bus_draw_w: float) -> float:
+    """Heat of a face's backend loop (W, V6.56.0): the PSU and distribution losses of its bus draw + the digital
+    beamforming, processing and control (DBF_CONTROL_W, at its ceiling)."""
+    return bus_draw_w * (1.0 - CHAIN_EFF) + DBF_CONTROL_W
 
 
 def r_conv_trm(band_name: str) -> float:
@@ -3546,10 +3578,11 @@ def selftest() -> int:
     nf_adc = 10.0 - (6.02 * 13 + 1.76) - 10 * math.log10(1.380649e-23 * 290 * 250e6 * 1e3)   # 13 bits, +10 dBm, 250 Msps
     check("ADC noise figure derived from the converter: 20.0 dB (13 ENOB, +10 dBm, 250 Msps)",
           abs(BAND_S.adc_nf_db - nf_adc) < 1e-9 and abs(nf_adc - 20.0) < 0.05, f"({BAND_S.adc_nf_db:.2f} dB)")
-    t_hand = (3.2 + (l_pre - 1) * 320.0 + l_pre * (290 * (10 ** 0.075 - 1) + 290 * (10 ** 0.8 - 1) / 10 ** 2.75
-                                                   + 290 * (10 ** (nf_adc / 10) - 1) / 10 ** 4.75)) * 10 ** 0.005
-    check("S-band T_sys from the receive-chain cascade, hand calculation (0.1 %), cold sky 144.5 K",
-          abs(BAND_S.t_sys_k / t_hand - 1) < 1e-3 and abs(BAND_S.t_sys_k - 144.5) < 0.1,
+    t_fe = 35.0 + 10.0 + 5.0 + 273.15                    # front end at the face loop's mean fluid + 5 K (V6.56.0)
+    t_hand = (3.2 + (l_pre - 1) * t_fe + l_pre * (290 * (10 ** 0.075 - 1) * t_fe / 320.0 + 290 * (10 ** 0.8 - 1) / 10 ** 2.75
+                                                  + 290 * (10 ** (nf_adc / 10) - 1) / 10 ** 4.75)) * 10 ** 0.005
+    check("S-band T_sys from the receive-chain cascade, hand calculation (0.1 %), cold sky 145.8 K",
+          abs(BAND_S.t_sys_k / t_hand - 1) < 1e-3 and abs(BAND_S.t_sys_k - 145.8) < 0.1,
           f"({BAND_S.t_sys_k:.1f} vs {t_hand:.1f} K)")
     check("Range Taylor weighting nbar 5: -25 / -30 / -35 dB -> loss 0.41 / 0.68 / 0.93 dB, broadening 1.18 / 1.27 / 1.34",
           all(abs(range_weighting(s)["loss_db"] - lo) < 0.01 and abs(range_weighting(s)["broadening"] - br) < 0.005

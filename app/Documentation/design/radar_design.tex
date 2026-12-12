@@ -216,7 +216,7 @@ TRMs per face & \num{4900} & \num{122500}\\
 Peak power per TRM (PA output) & \SI{2000}{W} & \SI{75}{W}\\
 Peak power per face & \SI{9.80}{MW} & \SI{9.19}{MW}\\
 Instantaneous bandwidth & \SI{200}{MHz} & \SI{200}{MHz}\\
-Cold-sky system temperature & \SI{144.5}{K} & \SI{230.8}{K}\\
+Cold-sky system temperature & \SI{145.8}{K} & \SI{233.0}{K}\\
 \bottomrule
 \end{tabularx}
 \end{center}
@@ -496,29 +496,40 @@ is checked at three scales, each with its own time constant.
 Each face is cooled by micro-channels in its cold plate with a dielectric coolant derived from a commercial immersion
 fluid (in 2020: heat capacity \SI{2.26}{kJ/(kg.K)}, heat-transfer coefficient about \SI{2050}{W/(m^2.K)} when pumped,
 density 0.796). The values assumed for 2050--2060 are \SI{2.5}{kJ/(kg.K)}, \SI{3000}{W/(m^2.K)} and 0.8. The
-micro-channels wet ten times the footprint and the plate may run \SI{40}{K} above a \SI{20}{\celsius} coolant, which
-gives an admissible heat flux of $h \times 10 \times \SI{40}{K} = \SI{120}{W/cm^2}$ and a cooling capacity of about
-\SI{15.9}{MW} per face. This is far above what a face dissipates: a TRM in a long S train releases about
-\SI{14}{W/cm^2} over its footprint, and a face drawing the whole \SI{8}{MW} dissipates about \SI{2}{MW}. All these
-figures are derived from the file, so a new specification of the coolant is absorbed without code.
+loops run from \SI{35}{\celsius} to \SI{55}{\celsius} (a rise of \SI{20}{K}): warm enough for the ship to reject the
+heat above them, cool enough for the receive electronics of the face. The micro-channels wet ten times the footprint
+and the plate may run \SI{30}{K} above the coolant (at most \SI{85}{\celsius}), which gives an admissible heat flux of
+$h \times 10 \times \SI{30}{K} = \SI{90}{W/cm^2}$, or \SI{11.9}{MW} over a face. The capacity of a face is the lesser
+of that and what its loop carries: \SI{200}{L/s} $\times$ the heat capacity $\times$ the rise $= \SI{8.0}{MW}$, so the
+flow sets it (the worst face, both bands at their supply limit, dissipates about \SI{7.5}{MW}). The face loop holds
+about \SI{2500}{L}: \SI{26}{L} in the plate, \SI{150}{L} of manifolds, \SI{2000}{L} in two \SI{15}{m} risers of
+\SI{29}{cm} (\SI{3}{m/s}) and \SI{300}{L} in the exchanger with the ship. All these figures are derived from the file,
+so a new specification of the coolant is absorbed without code (model V6.56.0, 12 December 2026; was a \SI{20}{\celsius}
+coolant, \SI{10}{K} of rise, a \SI{40}{K} plate and a capacity of \SI{15.9}{MW} derived from the flux alone).
 
-The loop of a face carries the heat of the transmissions, the always-on electronics and the pumps, while the losses of
-the power conversion go to the ship. A burst of transmissions is absorbed by the thermal inertia of the face: \SI{50}{L}
-of coolant and about \SI{100}{kg} of structure store \SI{190}{kJ/K}, and with \SI{10}{K} of admissible rise they form a
-buffer of \SI{1.9}{MJ}. The tool checks the worst burst and states the longest contiguous transmission at peak heat as
-a rule of the scheduler; none is needed with the present values.
+The loop of a face carries the heat of the transmissions, of the receive chains and converters, and of the pumps
+(\SI{1}{\%} of the heat: \SI{200}{L/s} at 2 to \SI{3}{bar}). A backend loop per face (\SI{31}{L/s},
+\SI{1.24}{MW}) carries the losses of the power conversion and distribution and the digital beamforming, processing and
+control; the heat load of a face is the worse of its two loops. A burst of transmissions is absorbed by the thermal
+inertia of the face: the \SI{2500}{L} of coolant and about \SI{100}{kg} of structure store \SI{5.1}{MJ/K}, and with
+\SI{10}{K} of admissible rise they form a buffer of \SI{51}{MJ}. The tool checks the worst burst and states the longest
+contiguous transmission at peak heat as a rule of the scheduler; none is needed with the present values. No heat store
+(phase-change material) is assumed beyond this inertia.
 
 The junction temperature of a TRM amplifier follows a two-pole Foster network (die and diamond spreader: in S
 \SI{0.02}{K/W} at \SI{10}{\micro s} and \SI{0.03}{K/W} at \SI{1}{ms}, in Ku \SI{0.2}{K/W} and \SI{0.3}{K/W}) driven by
-the heat of each pulse, plus the convection to the coolant at the mean heat. Over every search waveform and Ku look it
-stays below \SI{63}{\celsius}, far from the \SI{225}{\celsius} limit, even in continuous transmission. Heating does not
+the heat of each pulse, plus the convection to the coolant at the mean heat, from the \SI{55}{\celsius} outlet. Over every
+search waveform and Ku look it stays below about \SI{88}{\celsius}, far from the \SI{225}{\celsius} limit, even in continuous transmission. Heating does not
 limit the duty cycle, whose ceiling of 0.65 stands for the efficiency and supply limits. The temperature is reported
 per waveform; the removal of waveforms above the limit exists as a setting and is switched off.
 
-At the scale of the ship, the heat of the four faces plus the losses of the conversion must fit in the heat rejection
-the spacecraft reserves for the radar, shared by the faces like the electrical budget. That reserve is \SI{8}{MW},
-equal to the electrical budget of the radar: since part of the power leaves the ship as radiated RF, the heat can no
-longer be the binding resource (the test missions reject 0.7 to \SI{2.6}{MW}).
+At the scale of the ship, the heat of the four face loops and the four backend loops must fit in the heat rejection
+the spacecraft reserves for the radar, shared by the faces like the electrical budget. The ship can supply up to
+\SI{150}{MWe}, so the radar is expected to be limited by its cooling rather than its power: the reserve is
+\SI{35}{MW} (12 December 2026, to be confirmed by the ship's life support and engineering design; it was \SI{8}{MW}),
+about \SI{30000}{m^2} of radiator radiating on both sides at \SI{55}{\celsius}. With the electrical budget of the radar
+kept at \SI{8}{MW}, the heat cannot bind today. The setting also offers open-cycle cooling (cryogenic propellant through
+an exchanger during the burns); it is not modelled.
 
 \subsection{Validity, limitations and verification}
 The PAE law is linear in the duty cycle between the reference duty of 0.10 and the ceiling of 0.65, which is the
@@ -527,7 +538,9 @@ constant RF power, valid up to the refused fraction of 0.2. The electrical budge
 storage checks bound the costliest observation and the most packed revisit, and the thermal budget is steady with a
 lumped inertia for the bursts.
 
-The thermal couplings (pumps derived from the flow, calibration drift with the temperature, control of the gap
+The receive front end sits \SI{5}{K} above the mean coolant of its face (\SI{50}{\celsius}), fixed per configuration;
+the heat followed in time during the play, with search shed when the buffer is spent, is the next step. The other
+thermal couplings (pumps derived from the flow, calibration drift with the temperature, control of the gap
 between TRSAs) and the degraded modes (a face, TRMs, power or the Ku aperture lost) are deferred to the second version.
 The pumps are a fixed share of the heat, and the instantaneous behaviour of the bus belongs to the global simulation.
 
@@ -568,9 +581,10 @@ The raised-cosine derating is a shape assumed for the TRMs at the band edges, no
 $\Tsys$ is the Friis cascade referred to the antenna port. It adds the cold-sky antenna temperature, the losses before
 the low-noise amplifier (circulator, limiter and line, which attenuate and add $(L-1)T_{\mathrm{phys}}$), the LNA, the
 chain after the LNA and the converter, each divided by the gain ahead of it, and a factor for the digital noise. With
-a cold sky of \SI{3.2}{K} in S and \SI{2.8}{K} in Ku, a front end at \SI{320}{K}, pre-LNA losses of \SI{0.85}{dB} and
-\SI{1.2}{dB}, and LNA noise figures of \SI{0.75}{dB} and \SI{1.15}{dB}, the cascade gives \textbf{\SI{144.5}{K} in S
-and \SI{230.8}{K} in Ku} against the cold sky. The sky actually in front of the face is added direction by direction
+a cold sky of \SI{3.2}{K} in S and \SI{2.8}{K} in Ku, a front end at the cooling loop's temperature
+(\SI{323}{K}, its LNA's noise temperature scaled from \SI{320}{K}), pre-LNA losses of \SI{0.85}{dB} and
+\SI{1.2}{dB}, and LNA noise figures of \SI{0.75}{dB} and \SI{1.15}{dB}, the cascade gives \textbf{\SI{145.8}{K} in S
+and \SI{233.0}{K} in Ku} against the cold sky. The sky actually in front of the face is added direction by direction
 (Section~\ref{sec:sky}).
 
 \subsection{Converter and dynamic range}
@@ -1502,7 +1516,7 @@ Electrical energy & ship; face & \SI{8}{MW}; feeder \SI{8}{MW}, operator cap & m
 Face storage & face & \SI{5}{MJ} (\SI{80}{\percent} usable), \SI{15}{MW} & deficit per look and per worst burst\\
 S transmit time & face & 1 & sum of the time shares of the S tasks\\
 Ku transmit time & face & 1 & the same in Ku (separate array)\\
-Heat & face; ship & \SI{15.9}{MW}; \SI{8}{MW} & mean heat / capacity\\
+Heat & face loop; backend loop; ship & \SI{8.0}{MW}; \SI{1.24}{MW}; \SI{35}{MW} & mean heat / capacity\\
 Computing & face & $4\times10^{18}$ op/s & operations per second / capacity\\
 Receive beams & face, band & 512 S, 32 Ku & peak beams of a dwell / capacity\\
 Memory and its bandwidth & face & \SI{4}{TB}, \SI{200}{TB/s} & coherent buffers at the peak; traffic\\
@@ -2393,8 +2407,8 @@ Polarisation (GLRT) & Unknown echo polarisation estimated over the look & 0.03 t
 Cross-polar energy & Second channel collects the cross-polar echo & gain $-0.04$ (KKV) to $-1.76\dB$ (debris)\\
 \midrule
 \multicolumn{3}{@{}l}{\textbf{Receiver and environment}}\\
-System noise (cold sky) & Friis cascade: sky, pre-LNA losses, LNA, post-LNA, converter & $\Tsys$ \SI{144.5}{K} S,
-\SI{230.8}{K} Ku\\
+System noise (cold sky) & Friis cascade: sky, pre-LNA losses, LNA, post-LNA, converter & $\Tsys$ \SI{145.8}{K} S,
+\SI{233.0}{K} Ku\\
 Galactic background & Galaxy brightness through the pattern (worst case without a frame) & up to $+$\SI{8}{K}
 ($\approx +$\SI{0.2}{dB} in S)\\
 Bodies (Sun, Earth, Moon) & Brightness temperature through the receive pattern & Earth $+$2.5 to \SI{4}{dB} S; Moon
@@ -2451,11 +2465,11 @@ Lever arm of the turning ship & Motion of the apertures \SI{59.3}{m} ahead of th
 navigation & \SI{0.02}{dB} at \SI{2.93}{GHz}, \SI{0.46}{dB} at \SI{14.5}{GHz}\\
 Target presentation & RCS against azimuth and elevation of the presentation, worst (KKV frontal) & no detection range
 change today; discrimination RCS index $\div 3$ (KKV / decoy, 5 looks)\\
-Cooling of a face & Micro-channel cold plate, dielectric coolant & capacity \SI{15.9}{MW} per face: not limiting
-(dissipation $\le$ \SI{2}{MW})\\
-Junction temperature & Heating of the PA transistors by the pulses & $\le$\SI{63}{\celsius} against \SI{225}{\celsius}:
+Cooling of a face & Micro-channel cold plate, dielectric coolant & capacity \SI{8.0}{MW} per face (loop flow), backend
+\SI{1.24}{MW}: not limiting at \SI{8}{MW} of power\\
+Junction temperature & Heating of the PA transistors by the pulses & $\le$\SI{88}{\celsius} against \SI{225}{\celsius}:
 not limiting\\
-Ship heat rejection & Heat of the radar against the rejection reserved & 0.7 to \SI{2.6}{MW} of \SI{8}{MW} on the test
+Ship heat rejection & Heat of the face and backend loops against the rejection reserved & under \SI{3}{MW} of \SI{35}{MW} on the test
 missions: not limiting\\
 Margin reuse & Revisits (\code{PRIO\_SEARCH}, the default) or track cadence (\code{PRIO\_TRACK}) up to the ceiling of the dimensioning resource, plan kept & cumulative
 range $+19$ to $+89\,\%$ on a test mission ($X = \SI{80}{\percent}$)\\

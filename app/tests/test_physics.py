@@ -440,13 +440,15 @@ def test_s_trm_block_must_divide_the_ku_block(tmp_path):
 def test_t_sys_from_the_receive_chain(tmp_path):
     """T_sys is derived from [band.<b>.rx] (Friis, cold sky since step 1.5) in both bands: a 1 dB worse S LNA must
     raise it accordingly."""
-    assert rm.BAND_S.t_sys_k == pytest.approx(144.5, abs=0.1) and rm.BAND_KU.t_sys_k == pytest.approx(230.8, abs=0.1)
+    assert rm.BAND_S.t_sys_k == pytest.approx(145.8, abs=0.1) and rm.BAND_KU.t_sys_k == pytest.approx(233.0, abs=0.1)
     assert "pre_LNA" not in rm.BAND_S.losses_db and "lumped_impl" not in rm.BAND_KU.losses_db
     assert set(rm.BAND_S.losses_db) - {"Ku_blockage"} == set(rm.BAND_KU.losses_db) - {"S_blockage"}   # same posts
     text = _replace_value(_default_toml(), "band.S.rx", "lna_nf_db ", "0.75", "1.75")
     out = _run_with_params(text, "from core.rf import radar_model as rm\nprint(rm.BAND_S.t_sys_k)", tmp_path)
     l_pre = 10 ** (0.85 / 10)
-    assert float(out) - rm.BAND_S.t_sys_k == pytest.approx(l_pre * 290 * (10 ** 0.175 - 10 ** 0.075) * 10 ** 0.005, rel=1e-6)
+    t_fe = rm.frontend_temp_k() / params.P.get("band.S.rx.lna_nf_ref_k")     # V6.56.0: LNA noise at the loop temperature
+    assert float(out) - rm.BAND_S.t_sys_k == pytest.approx(l_pre * 290 * (10 ** 0.175 - 10 ** 0.075) * t_fe * 10 ** 0.005,
+                                                           rel=1e-6)
 
 
 # ----------------------------------------------------------------------------- parametric waveforms (step 2.1)
@@ -2739,8 +2741,11 @@ def test_cooling_figures_derive_from_the_coolant():
     """C1-C3: flux = h x area factor x dT, capacity = flux x emissive area, flow for the rise, inertia and buffer."""
     c = rm.face_cooling()
     flux = rm.TH_H * rm.TH_AREA_FACTOR * rm.TH_DT_MAX
-    assert c["flux_max_w_cm2"] == pytest.approx(flux / 1e4) and c["capacity_w"] == pytest.approx(flux * rm.PHYS_AREA_M2)
-    assert c["flow_l_s"] == pytest.approx(c["capacity_w"] / (rm.TH_CP * rm.TH_RISE) / rm.TH_RHO)
+    flow = rm.TH_FACE_FLOW_L_S * rm.TH_RHO * rm.TH_CP * rm.TH_RISE                # V6.56.0: the loop's flow caps it
+    assert c["flux_max_w_cm2"] == pytest.approx(flux / 1e4)
+    assert c["capacity_w"] == pytest.approx(min(flux * rm.PHYS_AREA_M2, flow)) and c["flow_l_s"] == rm.TH_FACE_FLOW_L_S
+    assert c["backend_capacity_w"] == pytest.approx(rm.TH_BACKEND_FLOW_L_S * rm.TH_RHO * rm.TH_CP * rm.TH_RISE)
+    assert rm.backend_heat_w(1e7) == pytest.approx(1e7 * (1 - rm.CHAIN_EFF) + rm.DBF_CONTROL_W)
     assert c["buffer_j"] == pytest.approx(c["inertia_j_k"] * params.P.get("thermal.plate_rise_max_k"))
     assert rm.r_conv_trm("S") == pytest.approx(1 / (rm.TH_H * rm.TH_AREA_FACTOR * rm.PHYS_AREA_M2 / rm.N_TRM["S"]))
 

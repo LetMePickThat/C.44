@@ -317,7 +317,7 @@ def budget(mission: dict, res: dict) -> dict:
                    # the budgets that size the plan keep the ceiling; the consumption corrects them here
                    "non_tx_kW_actual": tf["non_tx_kW"] - delta / 1e3 if "non_tx_kW" in tf else None,
                    "bus_draw_MW_actual": tf["bus_draw_MW"] - delta / rm.CHAIN_EFF / 1e6 if "bus_draw_MW" in tf else None,
-                   "face_heat_kW_actual": tf["face_heat_kW"] - delta / 1e3 if "face_heat_kW" in tf else None})
+                   "backend_heat_kW_actual": tf["backend_heat_kW"] - delta / 1e3 if "backend_heat_kW" in tf else None})
         faces[str(k)] = fk
     # one re-evaluation per (plan, scan-bin group) entry of the sector's flight table (step 5.2, P5)
     reselect = {r["id"]: RESELECT_OPS * float((r.get("flight_table") or {}).get("entry_groups", len(r.get("wf_by_bin", []))))

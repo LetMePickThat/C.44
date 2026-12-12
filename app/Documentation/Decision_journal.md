@@ -3247,3 +3247,59 @@ environment). A search volume says where tracks FORM, not where they live. Decis
   emptied): restarted only when the instant shown moved during the pause. The frame rate stays capped at
   `tool.display.sim_fps` = 60 (120 tried by the user, back to 60).
 
+
+### Phase 6, 12 December 2026 (night): mission preparation details, surface gate, Player display speed, cooling (V6.56.0)
+
+- **Mission preparation** (the user): Calculate at the left end of the playback row under the 3D view; no frame round
+  the left column, its width fitted to its content; Enter validates a field of the volume window without closing it;
+  a right click on a row of the mission plans list deletes that set (after confirmation; refused during a calculation
+  or on a locked mission); a click on a volume's check box shows or hides it without opening its window; the 3D
+  volumes' limits clean along a body's horizon and the dead cone (cut lines refined to 0.25 deg, folds over 30 deg).
+- **Surface gate** (the user): a look's range cells stop at the first body's surface along its axis minus the
+  volume's surface guard (`loop/ground.py`, both engines): its false alarms drawn out to there, their mean count in
+  proportion, its beam drawn to there. The bodies' surfaces come from the scenario's sky, precomputed once over the
+  run every `tool.loop.ground_sky_step_s` = 1 s [D]. S02 widened past the Moon: false alarms beyond the surface 96 -> 0.
+- **Player**: option "Hide false alarms" (category Radar, on at start): only the confirmed plots drawn. Global view:
+  the ship view's rule for the celestial bodies (reference body, its parent, its children, the Sun); the orbits
+  option unchanged (restricting it too is an open question to the user).
+- **Player display speed** (the user: "where does the display's time go"; points 2 to 6 then 1 of the list made):
+  the player's lock taken step by step (the display's reads waited up to 350 ms at x100); the range rings drawn again
+  only when the camera, the window, the UI size or a body that may hide them changes; the free falls propagated again
+  at most every 0.2 s of wall time [V] or at a burn (velocity off by 1 m/s [V]), read in between within 0.1 m; beams
+  capped at `tool.loop.beam_max_per_frame` = 300 a frame [V] (median 1 690 at x100), their cones' topology kept.
+  Point 1: **the radar engine in a process of its own** (`suite/radar_process.py`: the setup, the engine and its
+  clock, the re-planning, the drift meter), no longer a thread sharing the display's interpreter; after each turn it
+  sends what changed and the display keeps a copy (`suite.radar_layer._Mirror`) read with the player's own rules
+  (`loop.player.plots_shown`, `conf_selected`, `conf_cones`, `conf_looks_of`, `beams_started`); the process stops
+  with the window, at the exit, or when the display's process is gone. KKV test, ship view: x1 60 fps; x10 22 -> 45
+  fps; x100 11-18 -> 40 fps and speed achieved 7-10 -> 17 (the engine is now the limit). test_loop, test_rules and
+  test_sim passed; tag `avant-moteur-processus-2026-12-12` before point 1.
+- **Power available** (the user): the ship's electrical system can give up to 150 MWe. A sweep of the test missions at
+  several power levels was stopped by the user: the missions built are not representative of the radar's task panel;
+  the limit to state is physical (what the arrays and their supply take, what heat can be removed). Per face the TRM
+  supply caps the intake at about 18 MW (bus 19-19.5 MW, heat 5.6-7.5 MW): about 78 MWe and 34 MW of heat for the four
+  faces. The radar's electrical budget stays 8 MW (no change of the power values, user).
+- **Cooling, model V6.56.0** (the user: "with 150 MWe on the ship the radar will probably be limited by its cooling";
+  setting: The Lunar War, "Lunar What? #02 - What's in a Warship": closed-cycle radiators and heat pumps, open-cycle
+  cooling by the propellant during the burns, nothing on heat storage). The coolant is kept (2.5 kJ/(kg K), 0.8 kg/L,
+  3 000 W/(m2 K)); every other value set for a credible 2050 system, all accepted by the user:
+  - loops 35 -> 55 C (inlet 35, rise 20 K; were 20 C and 10 K); plate-fluid dT max 30 K (plate <= 85 C, admissible
+    flux 90 W/cm2, 11.9 MW a face; was 40 K);
+  - a face's capacity is the least of the plate's flux and its loop's flow: `face_loop_flow_l_s` = 200 L/s -> 8.0 MW
+    (29 cm pipes at 3 m/s; the worst face dissipates about 7.5 MW); loop volume 2 500 L (plate 26, manifolds 150,
+    two 15 m risers 2 000, exchanger 300; was 50 L, inconsistent with the flow): inertia 5.1 MJ/K, burst buffer 51 MJ
+    (was 1.9);
+  - a backend loop per face (`backend_loop_flow_l_s` = 31 L/s, 1.24 MW) carries the PSU and distribution losses and the
+    beamforming, processing and control (no longer on the face loop); a face's heat load is the worse of its two loops;
+    the ship total is the face loops plus the backend loops;
+  - pumps 1 % of the heat (was 2 %: 200 L/s at 2-3 bar, efficiency 0.6, 67-100 kW for 8 MW);
+  - ship heat rejection for the radar 35 MW (was 8), **to be confirmed with the game's life support / engineering
+    developer**: about 30 000 m2 of two-sided radiator at 55 C (17 000 m2 at 150 C with about 20 MW of heat pump work);
+  - receive front end at the face loop's mean fluid + `thermal.lna_fluid_dt_k` = 5 K (50 C, was 320 K entered), the
+    LNA's noise temperature scaled from `lna_nf_ref_k` = 320 K; fixed per configuration, not followed with the load
+    (the user): T_sys cold sky S 144.5 -> 145.8 K, Ku 230.8 -> 233.0 K (+0.04 dB); junction at most about 88 C (was 63).
+  - Not done (the user): no phase-change heat store ("we will come back to it if needed"), no open cycle for now.
+  - Validated, next (phase 2): the heat followed in time during the play, search shed (P5 then P4) when the buffer is
+    spent; to be framed with the user before coding.
+  - With the radar's 8 MW, the heat cannot bind today. The frozen references change (the noise temperature): N3
+    refreeze needed.
