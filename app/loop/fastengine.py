@@ -88,6 +88,8 @@ class FastStep:
         self.conf_echoes: List[Echo] = []
         self.confirm: List[dict] = []                     # gap E: the confirmations finished in the step
         self.conf_eclipsed = np.zeros(4, np.int64)        # gap E: confirmation echoes lost in a slot, per face
+        self.tracks: List[dict] = []                      # gap F: the live tracks at the step's end (ship frame)
+        self.track_events: List[dict] = []                # gap F: opened / lost / dropped / level / mode
         self._looks: Optional[List[Look]] = None
 
     @property
@@ -156,6 +158,8 @@ class FastStep:
             out.conf_echoes.extend(st.conf_echoes)
             out.confirm.extend(st.confirm)
             out.conf_eclipsed = out.conf_eclipsed + st.conf_eclipsed
+            out.track_events.extend(st.track_events)
+        out.tracks = steps[-1].tracks
         return out
 
 
@@ -293,6 +297,7 @@ class FastEngine:
             if old_cm is not None and getattr(self, "cm", None) is not None:
                 self.cm._jid = max(self.cm._jid, int(old_cm._jid))
                 self.cm.known = list(old_cm.known) + list(self.cm.known)
+                self.cm.tm.adopt(old_cm.tm, k)              # (gap F) the tracks are the radar's, kept
 
     def _emit(self, ev: Dict[str, np.ndarray]):
         """The looks of the scheduler's events as pending items (turned at their transmit instant, gap A), the
@@ -330,8 +335,13 @@ class FastEngine:
             dirs = dirs[keep]
         return (lk, np.asarray(dirs, float)), conf, lost_n
 
-    def _round(self) -> None:
+    def _round(self, k_end: Optional[int] = None) -> None:
         k0, kh = self.k_c, self.k_c + self.chunk_k
+        if k_end is not None:          # never judged past the step's last cycle (loop.engine.Engine's bound)
+            kh = min(kh, k_end)
+        kd = self.cm.next_due(k0)      # (gap F) a track's event known ahead: the round stops at its cycle
+        if kd is not None:
+            kh = min(kh, kd)
         cm = self.cm
         snap = self.sched.snapshot() if cm.active else None
         ev = self.sched.advance(kh * self.q)
@@ -409,7 +419,7 @@ class FastEngine:
                         if k_ is not None:
                             kc = k_ if kc is None else min(kc, k_)
                 out["dets"].extend(dets)
-            if kc is not None:
+            if kc is not None and kc <= kh:              # (a later event stays due: next_due stops a later round there)
                 kstar = kc if kstar is None else min(kstar, kc)
         k_fin = kstar if kstar is not None else kh
         judged = ci_all[order] <= k_fin
@@ -439,8 +449,8 @@ class FastEngine:
         out["ev"].append(ev)
         out["lost"].append(lost_new)
         self.k_c = k_fin
-        if kstar is not None:
-            for task in cm.flush(kstar):
+        if kstar is not None or cm.due(k_fin):
+            for task in cm.flush(k_fin):
                 self.sched.inject(*task)
 
     def advance(self, dt: float) -> FastStep:
@@ -448,7 +458,7 @@ class FastEngine:
         t1 = t0 + float(dt)
         k_end = cycle_of(t1 + self.lookahead_s, self.q)
         while self.k_c < k_end:
-            self._round()
+            self._round(k_end)
         self.t = t1
         return self._step(t0, t1)
 
@@ -475,6 +485,7 @@ class FastEngine:
         step.echoes = o["echoes"]
         step.detections = o["dets"]
         step.conf_looks, step.conf_echoes, step.confirm, step.conf_eclipsed = self.cm.drain()
+        step.tracks, step.track_events = self.cm.tm.snapshot(t1), self.cm.tm.drain()
         return step
 
     def _eclipsed(self, band: str, t_rx: float) -> bool:

@@ -155,8 +155,8 @@ def items(mission: dict, res: dict) -> List[dict]:
         n_lv = _th.n_levels()
         realloc = _mg.realloc_mode(mission) == "PRIO_TRACK"
         for t in tfile["tracks"]:
-            if not t.get("kept") or t.get("face") is None or t["face"] < 0:
-                continue
+            if not t.get("kept") or t.get("face") is None or t["face"] < 0 or t.get("mode") == "tws":
+                continue                                # (SK-F, C: a TWS track asks no Ku time)
             k = int(t["face"])
             prot = _th.protected(int(t["level"]), bool(t.get("designated")))
             tier = (3, -1 - int(t["level"])) if (realloc or prot) else (4, TRACK_AFTER_SEARCH + n_lv - 1 - int(t["level"]))

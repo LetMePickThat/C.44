@@ -56,6 +56,8 @@ class _Mirror:
         self.conf = deque()
         self.beams = deque()                         # (last end, base, d, rng, face, t0, t1) per turn
         self.rates, self.latency, self.played, self.thermal = None, {}, {}, {}
+        self.tracks: list = []                       # gap F: the live tracks (loop.track snapshot rows)
+        self.trk_ev: list = []
 
     def take(self, data: dict) -> None:
         from loop.player import BEAM_KEEP_S, PERSIST_S
@@ -64,6 +66,8 @@ class _Mirror:
             self.plots.extend(exp["plots"])
             self.conf.extend(exp["conf"])
             self.status.update(exp["status"])
+            if exp.get("tracks") is not None:
+                self.tracks = exp["tracks"]
             if len(self.status) > 200000:
                 self.status = dict(list(self.status.items())[-100000:])
         b = data.get("beams")
@@ -71,6 +75,8 @@ class _Mirror:
             self.beams.append((float(np.max(b[5])),) + tuple(b))
         if "box" in data:
             self.rates, self.latency, self.played, self.thermal = data["box"]
+        if "trk_ev" in data:
+            self.trk_ev = data["trk_ev"]
         t = float(data["t"])
         while self.plots and self.plots[0].t_s < t - PERSIST_S:
             self.plots.popleft()
@@ -258,6 +264,19 @@ class RadarLayer(QObject):
     def thermal(self):
         """V6.56.1: per face (buffer filled, shedding level, alert); {} when the radar does not run."""
         return dict(getattr(self.player, "thermal", None) or {}) if self._on() else {}
+
+    def tracks(self) -> list:
+        """Gap F: the live tracks (loop.track snapshot rows, ship frame); [] when the radar does not run."""
+        return list(getattr(self.player, "tracks", None) or []) if self._on() else []
+
+    def track_stats(self) -> dict:
+        """Gap F: tracks held (TWS / Ku), openings / losses / drops per minute; {} when the radar does not run."""
+        if not self._on():
+            return {}
+        from loop.player import TRACK_WINDOW_S, track_stats_of
+        ev = list(getattr(self.player, "trk_ev", None) or [])
+        span = (ev[-1][0] - ev[0][0]) if len(ev) > 1 else TRACK_WINDOW_S
+        return track_stats_of(self.tracks(), ev, max(span, TRACK_WINDOW_S))
 
     def played_rr(self):
         """Per volume id (median, worst, number) of the revisit played; {} when the radar does not run."""

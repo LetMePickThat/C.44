@@ -755,6 +755,23 @@ range_acc_m = { value = 5.0, unit = "m", status = "D", source = "6.4-DI threat m
 vr_acc_mps = { value = 2.0, unit = "m/s", status = "D", source = "6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: radial-velocity accuracy, 1 sigma of a track of level L9", date = "2026-12-09" }
 pd_update = { value = 0.95, unit = "-", status = "D", source = "6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: Pd of one update look of a track of level L9", date = "2026-12-09" }
 
+[threat.level_L10]  # above the score's levels: given by the CMS only (close hostile KKVs); keys not set here: L9's
+period_s = { value = 0.1, unit = "s", status = "D", source = "SK-F framing accepted by the user (12 Dec 2026), Tracking_domain_specification.md section 6: L10 = L9 with an update period of 0.1 s, close hostile KKVs; removed if too costly", date = "2026-12-12" }
+
+[cms]               # provisional CMS of the play (loop/cms.py): the threat levels the radar consumes (user 12 Dec 2026)
+period_s = { value = 1.0, unit = "s", status = "D", source = "SK-F framing accepted by the user (12 Dec 2026), Tracking_domain_specification.md section 6: the CMS evaluates the tracks every this", date = "2026-12-12" }
+latency_s = { value = 0.1, unit = "s", status = "D", source = "SK-F framing accepted by the user (12 Dec 2026), Tracking_domain_specification.md section 6: its levels reach the radar this long after the evaluation", date = "2026-12-12" }
+start_level = { value = 4, unit = "-", status = "D", source = "SK-F framing accepted by the user (12 Dec 2026), Tracking_domain_specification.md section 6: level of a new track until the CMS's first answer (active Ku, prudent)", date = "2026-12-12" }
+l10_range_km = { value = 100.0, unit = "km", status = "D", source = "SK-F framing accepted by the user (12 Dec 2026), Tracking_domain_specification.md section 6: provisional CMS rule: a track at L9, KKV plausible, closer than this ...", date = "2026-12-12" }
+l10_tcpa_s = { value = 10.0, unit = "s", status = "D", source = "SK-F framing accepted by the user (12 Dec 2026), Tracking_domain_specification.md section 6: ... or reaching its closest approach within this, is given L10", date = "2026-12-12" }
+l10_class = { value = "KKV", unit = "-", status = "D", source = "SK-F framing accepted by the user (12 Dec 2026), Tracking_domain_specification.md section 6: the class whose plausibility (threat.p_min) the L10 rule asks", date = "2026-12-12" }
+class_floor = { value = 0.01, unit = "-", status = "D", source = "G2 (user, 12 Dec 2026): the CMS's least probability of a class of the library (never excluded for good)", date = "2026-12-12" }
+class_meas_sd_db = { value = 1.0, unit = "dB", status = "D", source = "G2: the spread of the radar's RCS measures of a steady target (estimate noise), added to a class's fluctuation spread", date = "2026-12-12" }
+class_eps = { value = 0.01, unit = "-", status = "D", source = "G2: likelihood of a class a cue rules out (a manoeuvre for an unpowered class, a speed above its v_close): the chi-square test's false alarm rate", date = "2026-12-12" }
+sep_km = { value = 5.0, unit = "km", status = "D", source = "G3 (user, 12 Dec 2026): a track born within this distance of a tracked one is a separation (mother and daughter: the separation cue on both)", date = "2026-12-12" }
+sep_window_s = { value = 10.0, unit = "s", status = "D", source = "G3 (user, 12 Dec 2026): a track is a separation's daughter only when the CMS first sees it within this time of its birth", date = "2026-12-12" }
+default_identity = { value = "unknown", unit = "-", status = "D", source = "G3 (user, 12 Dec 2026): the identity the CMS gives a track until an operator's classification (a threat.identity_weight key)", date = "2026-12-12" }
+
 [threat.class_weight]   # capability weight of each supposed class (radar characterisation), the user's order
 DEBRIS = { value = 0.1, unit = "-", status = "D", source = "6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: capability weight of the class DEBRIS", date = "2026-12-09" }
 DECOY = { value = 0.1, unit = "-", status = "D", source = "6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: capability weight of the class DECOY", date = "2026-12-09" }
@@ -814,7 +831,7 @@ spacing_after_frequency = true  # A5 (25 Oct 2026): frequency searched at search
                                 # of beam_spacing_options_hpbw at the frequency kept; false = every spacing at every centre
 excluded_flag_frac   = 0.5      # flag a sector when the exclusions remove more than this fraction of the valid centres (A10)
 tie_rel_tol          = 1e-9     # costs equal within this relative tolerance are ties, broken by the secondary criterion (E6)
-tau_s                = [5e-6, 10e-6, 20e-6, 50e-6, 100e-6, 200e-6, 400e-6, 600e-6, 800e-6, 1.0e-3, 1.2e-3, 1.5e-3]
+tau_s                = [5e-6, 10e-6, 20e-6, 50e-6, 100e-6, 200e-6, 400e-6, 600e-6, 800e-6, 1.0e-3, 1.2e-3, 1.5e-3, 2.0e-3, 3.0e-3]
                                 # + the TRM buffer limit (2.0 ms), added by the code; 5 / 10 us (2 km self-defence minimum
                                 # range) and 1.0-1.5 ms added at step 3.1 (B1-B2)
 n_pulses             = [1, 2, 3, 4, 6, 8, 12, 16, 24, 32]
@@ -1255,6 +1272,15 @@ nav_vel_sigma_mps = { value = 1.0e-3, unit = "m/s", status = "V", source = "N3: 
 galactic = { value = { pole_ra_deg = 192.85948, pole_dec_deg = 27.12825, centre_ra_deg = 266.40510, centre_dec_deg = -28.93617 }, unit = "deg", status = "V", source = "N6: north galactic pole and galactic centre in ICRF (IAU / Hipparcos), turned into the ship frame for the mission sky (user, 29 Oct 2026); locked at 5.7 block E (user, 2026-11-20)", date = "2026-11-20" }
 
 [tool.loop]             # radar in the loop (step 6.4, Documentation/Radar_in_the_loop_specification.md)
+track_tws_max_level = { value = 3, unit = "-", status = "D", source = "SK-F framing accepted by the user (12 Dec 2026), Tracking_domain_specification.md section 6: tracks up to this level held in TWS by the S search (B1: if the volume's revisit is at most the level's period), above in active Ku", date = "2026-12-12" }
+track_misses_lost = { value = 3, unit = "-", status = "D", source = "SK-F framing accepted by the user (12 Dec 2026), Tracking_domain_specification.md section 6: F6: a track is lost after this many consecutive missed Ku updates (TWS: revisits of its volume without an associated detection)", date = "2026-12-12" }
+track_lost_hpbw = { value = 2.0, unit = "-", status = "D", source = "SK-F framing accepted by the user (12 Dec 2026), Tracking_domain_specification.md section 6: F6: a track is lost when its predicted angular uncertainty (1 sigma) exceeds this many beamwidths", date = "2026-12-12" }
+track_gate_sigma = { value = 3.0, unit = "-", status = "D", source = "SK-F framing accepted by the user (12 Dec 2026), Tracking_domain_specification.md section 6: F7: association gate = the larger of this many sigmas of the innovation and one beamwidth", date = "2026-12-12" }
+track_init_dt_s = { value = 0.2, unit = "s", status = "D", source = "SK-F (user, 12 Dec 2026, b): a new Ku track's first update this long after its opening (or its level's period if shorter): two Ku fixes close together give its transverse velocity", date = "2026-12-12" }
+track_cluster_hpbw = { value = 0.25, unit = "-", status = "D", source = "SK-F (user, 12 Dec 2026, c): a Ku update whose predicted angular uncertainty (1 sigma) exceeds this many Ku beamwidths is sent as the confirmation's cluster (its beams, its EIRP, its duration) instead of one beam", date = "2026-12-12" }
+char_rcs_window = { value = 10, unit = "-", status = "D", source = "G1 (user, 12 Dec 2026): the radar characterisation keeps the last this many RCS measures of a track per band (mean, spread)", date = "2026-12-12" }
+char_nis_window = { value = 5, unit = "-", status = "D", source = "G1 (user, 12 Dec 2026): manoeuvre statistic = the normalised innovations of a track's last this many updates", date = "2026-12-12" }
+char_nis_p = { value = 0.99, unit = "-", status = "D", source = "G1 (user, 12 Dec 2026): a manoeuvre is detected when the summed normalised innovations pass the chi-square quantile of this probability", date = "2026-12-12" }
 plan_identity_rtol = { value = 1e-9, unit = "-", status = "V", source = "6.4-1 (I7): the plan rebuilt at the run's start must equal the kept exact calculation, every float within this relative tolerance, else the run is refused (user, 6 Dec 2026)", date = "2026-12-06" }
 seed = { value = 1, unit = "-", status = "V", source = "RMPv2 R1 (C7): default seed of a session (scheduler draws, Truth RCS draws, outcome draws), changeable per session (user, 7 December 2026)", date = "2026-12-07" }
 play_step_s = { value = 0.05, unit = "s", status = "V", source = "RMPv2 R1 (D3): step of the play clock in real time (display refresh; the looks keep their exact instants) (user, 7 December 2026)", date = "2026-12-07" }

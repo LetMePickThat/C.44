@@ -2402,7 +2402,8 @@ def test_every_parameter_is_read_by_the_code():
     th.cut_reason((1.0, 0.0, 0.0), 0.05, 0, 0.0, 99.0, low_since_s=0.0)   # DI-4c: kappa, s_drop, t_drop_s, protected_from_level
     md.peak_level_of({})                                             # DI-4d2: threat.peak_level
     from importlib import import_module as _import  # the radar in the loop and the mission plans: read at import
-    for mod in ("loop.schedule", "loop.beams", "loop.fastengine", "loop.ground", "loop.replan", "sim.mission_plans"):
+    for mod in ("loop.schedule", "loop.beams", "loop.fastengine", "loop.ground", "loop.replan", "loop.track",
+                "loop.cms", "sim.mission_plans"):
         _import(mod)
     unread = sorted(p.path for p in params.P if p.path not in params.P.read_keys and p.path != "meta.file_version")
     assert not unread, f"parameters read by no module: {unread}"

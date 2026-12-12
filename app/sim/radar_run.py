@@ -266,6 +266,7 @@ def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
     t_ref = float(setup.inputs.meta["t_nav_s"])          # the instant of the plan played (gap A4)
     lost = np.zeros(4, np.int64)
     conf_ecl = np.zeros(4, np.int64)
+    trk_ev: list = []                               # gap F: the track events (opened / lost / dropped / level / mode)
     while eng.t < t_end - 1e-9:
         if pre is not None:                                # mission plans: each at its instant
             t_k = pre.next_after(eng.t)
@@ -276,6 +277,7 @@ def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
             looks.extend(getattr(seg, "conf_looks", ()))
             echoes.extend(getattr(seg, "conf_echoes", ()))
             conf.extend(getattr(seg, "confirm", ()))
+            trk_ev.extend(getattr(seg, "track_events", ()))
             conf_ecl += np.asarray(getattr(seg, "conf_eclipsed", np.zeros(4)), np.int64)[:4]
             lost += np.asarray(getattr(seg, "lost", np.zeros(4)), np.int64)[:4]
             if t_k is not None and t_k < t_end - 1e-9:
@@ -296,6 +298,7 @@ def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
         looks.extend(getattr(seg, "conf_looks", ()))            # gap E: the confirmations
         echoes.extend(getattr(seg, "conf_echoes", ()))
         conf.extend(getattr(seg, "confirm", ()))
+        trk_ev.extend(getattr(seg, "track_events", ()))
         conf_ecl += np.asarray(getattr(seg, "conf_eclipsed", np.zeros(4)), np.int64)[:4]
         lost += np.asarray(getattr(seg, "lost", np.zeros(4)), np.int64)[:4]
         why = None
@@ -319,10 +322,11 @@ def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
                 lost_by_rotation=[int(x) for x in lost],
                 confirmations={s: sum(1 for c in conf if c["status"] == s) for s in ("confirmed", "rejected")},
                 confirmation_echoes_eclipsed=[int(x) for x in conf_ecl],
+                tracks={s: sum(1 for e in trk_ev if e["event"] == s) for s in ("opened", "lost", "dropped")},
                 replan_period_s=period if rpl is not None else 0.0,
                 replans=pre.log if pre is not None else (rpl.log if rpl is not None else []))
     rp, sp = lj.radar_path(setup.path), scoring_path(setup.path)
-    lj.write(rp, meta, looks, echoes, dets, conf)
+    lj.write(rp, meta, looks, echoes, dets, conf, trk_ev)
     write_scoring(sp, meta, setup.oracle.scoring)
     return rp, sp
 

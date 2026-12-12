@@ -44,6 +44,7 @@ from .interface import Look
 from .schedule import plan_ref
 
 C_KMPS = 299792.458
+K_ML_KU = float(rm.angle_k_tx("Ku"))     # (gap F, a: the Ku confirmation's angle measure)
 RM_CYCLE_S = float(P.get("tool.loop.rm_cycle_s"))
 GATE_CELLS = int(P.get("tool.loop.confirm_gate_cells"))
 MERGE_RANGE_CELLS = float(P.get("tool.loop.merge_range_cells"))
@@ -116,6 +117,7 @@ class Job:
     status: str = "pending"
     t_end: float = math.nan
     merged: List[object] = field(default_factory=list)
+    rcs_db: float = math.nan            # (G1) the RCS the radar measures from this S detection (dBsm)
 
 
 class ConfirmManager:
@@ -125,6 +127,7 @@ class ConfirmManager:
     def __init__(self, res: dict, mission: dict, tables, outcome, plans: Dict[str, dict], inputs, seed: int):
         self.tables, self.outcome, self.plans, self.inputs = tables, outcome, plans, inputs
         self.rng = np.random.default_rng([int(seed), 6406])
+        self.rng_char = np.random.default_rng([int(seed), 6407])    # (G1) the characterisation's measures
         self.q = RM_CYCLE_S
         self.thr1 = float(detection.threshold(1, rm.DETECT_PFA))
         self.bias_deg = math.degrees(trk.BIAS_MRAD * 1e-3)
@@ -166,13 +169,14 @@ class ConfirmManager:
                                            float(s["range_km"]), float(s["rr_target_s"]),
                                            float(sch.latency_requirement_s(s)), stages, ku_train)
             self.proc_s[sid] = float(compute.processing_s(res, sid))
+        self.res_tracking = res.get("tracking") or {}
         self.jobs: Dict[int, Job] = {}
         # scheduler job -> (job, stage, duration, range km, range rate, its instant, gate km) as the stage was queued
         # (kept after it ran: the fast engine may see its event again when it comes back to a cycle)
         self.runs: Dict[int, Tuple[int, int, float, float, float, float, float]] = {}
         self.batch: Dict[int, List[Job]] = {}                 # cycle -> new detections to merge and start
         self.next_stage: Dict[int, List[int]] = {}            # cycle -> jobs whose next stage starts
-        self.known: List[Tuple[float, np.ndarray, float, float, float, float, float]] = []   # confirmed plots
+        self.known: List[Tuple[float, np.ndarray, float, float, float, float, float, float]] = []   # confirmed plots
         self.results: List[dict] = []
         # (the engine's eclipse test: band, instant of the echo's return -> the face is deaf, a common slot of the band)
         self.eclipsed: Optional[Callable[[str, float], bool]] = None
@@ -185,6 +189,8 @@ class ConfirmManager:
         self._jid = 0
         self._run = 0
         self._rot_cache: Dict[float, np.ndarray] = {}
+        from .track import TrackManager                   # (gap F, user 12 December 2026: the tracks of the play)
+        self.tm = TrackManager(self, mission)
 
     @property
     def active(self) -> bool:
@@ -238,7 +244,8 @@ class ConfirmManager:
         cell = 0.15 / max(float(getattr(wf, "sig_bw_mhz", 1.0)), 1e-6)
         job = Job(-1, sid, int(look.face), int(i_bin), float(t_dec), d_in, float(det.range_km),
                   float(det.range_rate_mps), float(look.t_s), snr, sig, cell, hp, float(search_dur_s), det)
-        if self._is_known(job):
+        job.rcs_db = self._rcs_s(look, det, i_bin)          # (a false alarm too: the radar cannot tell)
+        if self.tm.associate(job) or self._is_known(job):     # (gap F: a tracked object updates its track)
             _set_job(det, -2)
             return None
         job.jid = self._jid
@@ -248,22 +255,44 @@ class ConfirmManager:
         self.batch.setdefault(k, []).append(job)
         return k
 
+    def _rcs_s(self, look: Look, det, i_bin: int) -> float:
+        """(G1) The RCS the radar measures from an S detection: its SNR less the radar's own constant at that range,
+        scan and offset (the SNR of a 0 dBsm echo), the mean of the drawn losses added back, the estimate's noise of
+        n samples at that SNR (a separate generator: the confirmations' draws unchanged)."""
+        from .outcome import Echo
+        e0 = Echo(look_id=look.look_id, range_km=float(det.range_km), range_rate_mps=0.0,
+                  off_u_deg=float(det.off_u_deg), off_v_deg=float(det.off_v_deg), rcs_dbsm=0.0)
+        k0 = self.outcome.mean_snr_db(look, e0)
+        st = self.tables.sectors.get(str(look.waveform).rpartition(":")[0])
+        if not math.isfinite(k0) or st is None:
+            return math.nan
+        bm = st.models[i_bin]
+        # (the partition beam's TX loss, drawn per look, is NOT added back: a detection keeps the small draws, its
+        # mean would bias the measure up by about 5 dB; without it, a bias of about -2 dB at high SNR, known limit)
+        mean_loss = float(np.mean(bm.range_samples) + np.mean(bm.doppler_samples) + np.mean(bm.velocity_samples))
+        lam = 10.0 ** (float(det.snr_db) / 10.0)
+        n = max(int(st.n_samples[i_bin]), 1)
+        sig_db = min(10.0 / math.log(10.0) * math.sqrt((1.0 + 2.0 * lam) / n) / max(lam, 1e-12), 6.0)
+        return float(det.snr_db) - k0 + mean_loss + sig_db * float(self.rng_char.standard_normal())
+
     def _is_known(self, job: Job) -> bool:
         t = job.t_r
         self.known = [x for x in self.known if x[0] >= t]
-        for until, d, r, vr, tr, sig, cell in self.known:
-            if self._same(job, d, r + vr * (t - tr) * 1e-3, sig, cell):
+        for until, d, r, vr, tr, sig, cell, hp in self.known:
+            if self._same(job, d, r + vr * (t - tr) * 1e-3, sig, cell, hp):
                 return True
         for j in self.jobs.values():
             if j.status == "pending" and self._same(job, j.d_in, j.r_km + j.vr_mps * (t - j.t_r) * 1e-3, j.sig_deg,
-                                                    j.cell_km):
+                                                    j.cell_km, j.hp_s_deg):
                 return True
         return False
 
     @staticmethod
-    def _same(job: Job, d: np.ndarray, r_pred: float, sig: float, cell: float) -> bool:
+    def _same(job: Job, d: np.ndarray, r_pred: float, sig: float, cell: float, hp: float) -> bool:
         ang = math.degrees(math.acos(max(-1.0, min(1.0, float(job.d_in @ d)))))
-        return (ang <= KNOWN_SIGMA * math.hypot(job.sig_deg, sig)
+        # (user, 12 December 2026) a floor of one S beamwidth, the merge rule E14: a radial 3-sigma gate on two axes
+        # leaked about 1 % per comparison, and within a beam the radar cannot tell two objects apart
+        return (ang <= max(KNOWN_SIGMA * math.hypot(job.sig_deg, sig), MERGE_HPBW * max(job.hp_s_deg, hp))
                 and abs(job.r_km - r_pred) <= KNOWN_RANGE_CELLS * max(job.cell_km, cell))
 
     # ------------------------------------------------------------------------------------------- the cycle
@@ -289,7 +318,7 @@ class ConfirmManager:
                 self.jobs[j.jid] = j
             jobs.extend(kept)
         jobs.extend(self.jobs[i] for i in self.next_stage.pop(k, []))
-        out = []
+        out = self.tm.flush(k)                           # (gap F: the CMS's levels, the tracks' Ku updates)
         for j in sorted(jobs, key=lambda x: x.jid):
             sc = self.secs[j.sid]
             st = sc.stages[j.k]
@@ -308,7 +337,14 @@ class ConfirmManager:
         return out
 
     def pending_cycles(self) -> List[int]:
-        return sorted(set(self.batch) | set(self.next_stage))
+        return sorted(set(self.batch) | set(self.next_stage) | set(self.tm.due_ev))
+
+    def due(self, k: int) -> bool:
+        """Something of the tracks is due at cycle k (the engine flushes then even with no new detection)."""
+        return self.tm.due(k)
+
+    def next_due(self, k0: int) -> Optional[int]:
+        return self.tm.next_due(k0)
 
     # ------------------------------------------------------------------------------------------- a stage
     def _gate_km(self, j: Job) -> float:
@@ -316,12 +352,16 @@ class ConfirmManager:
 
     def stage_decision_s(self, run: int, t_s: float) -> float:
         """The decision instant of a stage executed at t_s (the end of its looks' listening, pure)."""
+        if run in self.tm.runs:
+            return self.tm.decision_s(run, t_s)
         _jid, _k, dur, r0, vr, tr, gate = self.runs[run]
         return t_s + dur + 2.0 * (r0 + vr * (t_s - tr) * 1e-3 + gate) / C_KMPS
 
     def judge_stage(self, run: int, t_s: float, look_id: Callable[[], int], oracle) -> Optional[int]:
         """The stage executed at t_s: its looks answered and decided; the cycle at which the next stage enters the
         queue, None when the confirmation ends (results)."""
+        if run in self.tm.runs:                          # (gap F) a track's Ku update
+            return self.tm.judge(run, t_s, look_id, oracle)
         jid, k = self.runs[run][:2]
         j = self.jobs[jid]
         sc = self.secs[j.sid]
@@ -340,15 +380,17 @@ class ConfirmManager:
             final = "rejected"
         if final is not None:
             j.status, j.t_end = final, t_dec
+            opened = None
             if final == "confirmed":
                 self.known.append((t_dec + KNOWN_MEMORY_RR * sc.rr_s, j.d_in, j.r_km, j.vr_mps, j.t_r, j.sig_deg,
-                                   j.cell_km))
+                                   j.cell_km, j.hp_s_deg))
+                opened = self.tm.open(j, t_dec)          # (gap F) the confirmed plot opens a track
             self.results.append({"job": jid, "sector": j.sid, "face": j.face, "t_det_s": j.t_det, "t_end_s": t_dec,
                                  "status": final, "latency_s": t_dec - j.t_det, "required_s": sc.latency_s,
                                  "look_id": j.det.look_id, "false_alarm": j.det.echo_index < 0,
                                  "range_km": j.r_km, "stages": k + 1})
             del self.jobs[jid]
-            return None
+            return opened
         j.k = k + 1
         c = cycle_of(t_dec, self.q)
         self.next_stage.setdefault(c, []).append(jid)
@@ -452,6 +494,7 @@ class ConfirmManager:
             eirp, seq = float(cl.eirp), cl.name == "sequential"
         gain0 = sc.snr_ku_ref * 10.0 ** (sc.m_ku_db / 10.0)
         hit = False
+        best = None
         for q, (cx, cy, ku, kv) in enumerate(beams):
             t = t_s + (q * sc.ku_look_s if seq else 0.0)
             d = self.rot(t).T @ j.d_in
@@ -472,8 +515,19 @@ class ConfirmManager:
                        * eirp * float(trk._tx_gain(e.off_u_deg / hp, e.off_v_deg / hp, ku, kv)))
                 if 0.5 * float(self.rng.noncentral_chisquare(2, max(2.0 * snr, 1e-300))) > self.thr1:
                     hit = True
+                    if best is None or snr > best[0]:
+                        best = (snr, t, db, hp, e)
             if int(self.rng.poisson(rm.DETECT_PFA * self.n_cells)) > 0:
                 hit = True
+        if best is not None:                             # (gap F, a) the Ku measure: the track opens at Ku accuracy
+            snr, t, db, hp, e = best
+            sig = K_ML_KU * hp / math.sqrt(max(snr, 1e-12))
+            ex = self.bias_deg + sig * float(self.rng.standard_normal())
+            ey = self.bias_deg + sig * float(self.rng.standard_normal())
+            d_true = offset_dir(db, n_f, e_u, e.off_u_deg, e.off_v_deg)
+            j.d_in = self.rot(t) @ offset_dir(d_true, n_f, e_u, ex, ey)
+            j.sig_deg = sig
+            j.r_km, j.vr_mps, j.t_r = float(e.range_km), float(e.range_rate_mps), float(t)
         return hit
 
     # ------------------------------------------------------------------------------------------- output

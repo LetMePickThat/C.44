@@ -207,6 +207,31 @@ MASK_COLOR = "#e07b00"
 ALERT_COLOR = "#ff8c00"                             # the radar layer's alerts (pace badge M4, drift M18)
 PLOT_SIZE_PX = 6.0                                  # M12: a detection's dot (user, 10 December 2026)
 CONFIRMED_SIZE_PX = 9.0                             # gap E (E5): a confirmed plot, full and bigger [D]
+TRACK_SIZE_PX = 9.0                                 # gap F: a track's dot
+TRACK_LEAD_S = 30.0                                 # gap F: its velocity drawn over this many seconds
+TRACK_TWS_COLOR = "#33CCFF"                         # gap F: a TWS track (L0-L3)
+TRACK_L10_COLOR = "#FF00FF"                         # gap F: L10, close hostile KKVs
+
+
+def _class_tag(t: dict) -> str:
+    """(G4) ' KKV 0.82': the CMS's most probable class of a track and its probability ('' before its first answer)."""
+    pr = t.get("class_probs")
+    if not pr:
+        return ""
+    c = max(pr, key=pr.get)
+    return f" {c} {pr[c]:.2f}"
+
+
+def track_color(mode: str, level: int) -> str:
+    """Gap F: TWS cyan; Ku green (L4) to red (L9); L10 magenta."""
+    if mode == "tws":
+        return TRACK_TWS_COLOR
+    if level >= 10:
+        return TRACK_L10_COLOR
+    x = min(max((level - 4) / 5.0, 0.0), 1.0)
+    return "#{:02X}{:02X}00".format(int(255 * x), int(255 * (1.0 - x)))
+
+
 VOL_GREY = "#9aa0aa"                                # a volume with the responsibility zones off (user, 12 Dec 2026)
 PLAN_MARK_COLOR = "#4fa8ff"                         # the changes of plan on the timeline (user, 12 Dec 2026) [D]
 CONF_LOOK_COLOR = "#FFD700"                         # gap E (E5): the confirmation looks [D]
@@ -2436,6 +2461,32 @@ class SimView(QWidget):
             self._labels(f"{DYN}radar_plot_data", pts, [self._plot_data(p) for p, _a in plots],
                          IDENTITY_COLORS.get("pending", "#FFFF00"), size=11, box=True)
 
+    def _draw_tracks(self) -> None:
+        """Gap F (user, 12 December 2026): each live track at its estimated position, a dot coloured by mode and level
+        (TWS cyan; Ku green at L4 to red at L9; L10 magenta), its velocity drawn over TRACK_LEAD_S, its label (id,
+        level, mode). The radar's estimate only (never Truth)."""
+        name = f"{DYN}radar_tracks"
+        trs = self.radar.tracks() if (self._radar_shows_plots() and hasattr(self.radar, "tracks")) else []
+        if not trs:
+            self._poly(name, np.zeros((0, 3)))
+            self._poly(f"{DYN}radar_track_vel", np.zeros((0, 3)))
+            self._labels(f"{DYN}radar_track_labels", np.zeros((0, 3)), [], TRACK_TWS_COLOR, size=11)
+            return
+        pos = np.array([t["r_km"] for t in trs], float)
+        vel = np.array([t["v_kmps"] for t in trs], float)
+        p0 = self._ship_points(sgeo.ARRAY_KM + pos, self.t)
+        p1 = self._ship_points(sgeo.ARRAY_KM + pos + TRACK_LEAD_S * vel, self.t)
+        rgb = np.array([_rgb(track_color(t["mode"], int(t["level"]))) for t in trs], np.uint8)
+        self._poly(name, p0, rgb=rgb, style="points", point_size=TRACK_SIZE_PX, render_points_as_spheres=False,
+                   lighting=False)
+        n = len(trs)
+        seg = np.vstack([p0, p1])
+        lines = np.column_stack([np.full(n, 2), np.arange(n), np.arange(n) + n]).ravel()
+        self._poly(f"{DYN}radar_track_vel", seg, lines=lines, rgb=np.vstack([rgb, rgb]), lighting=False)
+        self._labels(f"{DYN}radar_track_labels", p0,
+                     [f"T{t['track']} L{t['level']} {t['mode'].upper()}" + _class_tag(t) for t in trs],
+                     TRACK_TWS_COLOR, size=11)
+
     def _plot_data(self, p) -> str:
         """The data block of a plot: what the radar knows (no truth: never whether it is a false alarm)."""
         d = np.asarray(p.dir_ship, float)
@@ -2557,6 +2608,23 @@ class SimView(QWidget):
                           f"{r.get('rejected_per_s', 0.0):6.1f} {r.get('conf_eclipsed_per_s', 0.0):7.1f}  "
                           + (f"{q95:5.2f}/{req:.2f}" if math.isfinite(q95) else "  -"),
                           ALERT_COLOR if (lost > 0 or late) else TEXT_COLOR))
+        ts_ = self.radar.track_stats() if hasattr(self.radar, "track_stats") else {}
+        if ts_:                                      # gap F: the tracks held, openings and losses per minute
+            lines.append((f"tracks {ts_['tracks']:.0f} (TWS {ts_['tws']:.0f}, Ku {ts_['ku']:.0f})  opened/min "
+                          f"{ts_['opened_per_min']:.1f}  lost/min {ts_['lost_per_min']:.1f}  dropped/min "
+                          f"{ts_['dropped_per_min']:.1f}", ALERT_COLOR if ts_["lost_per_min"] > 0 else TEXT_COLOR))
+        if ts_ and hasattr(self.radar, "tracks"):   # (G4) the CMS's probable classes: counts, the top threat's
+            trs = [t for t in self.radar.tracks() if t.get("class_probs")]
+            if trs:
+                cnt: dict = {}
+                for t in trs:
+                    c = max(t["class_probs"], key=t["class_probs"].get)
+                    cnt[c] = cnt.get(c, 0) + 1
+                top = max(trs, key=lambda t: (t["level"], -t["track"]))
+                pr = sorted(top["class_probs"].items(), key=lambda kv: -kv[1])[:3]
+                lines.append(("classes " + " ".join(f"{k} {v}" for k, v in sorted(cnt.items()))
+                              + f"   T{top['track']} L{top['level']}: " + " ".join(f"{k} {p:.2f}" for k, p in pr),
+                              TEXT_COLOR))
         th = self.radar.thermal() if hasattr(self.radar, "thermal") else {}
         if th:                                       # V6.56.1: each face's loop buffer and its shedding
             shed = {0: "", 1: " P5 shed", 2: " P4 shed"}
@@ -5050,6 +5118,7 @@ class SimView(QWidget):
                 self._frame_ship()
         with Timed(log, "view.plots"):
             self._draw_detections()
+            self._draw_tracks()
         with Timed(log, "view.beams"):
             self._draw_beams()
         with Timed(log, "view.selection"):

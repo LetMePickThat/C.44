@@ -238,3 +238,88 @@ infeasible-level rule (option 1, item 23), the speed of the track cost (option a
 - The real-time engine has no domain of interest yet; engine tracking never compared with the plan.
 - Confirmation and initiation stay in the volume that formed the detection; the hand-over of a track between faces
   is the face of its present direction (no hysteresis between faces).
+
+## 6. SK-F framing: tracking in the play, threat levels from the CMS, TWS, L10 (user, 12 December 2026)
+
+Accepted by the user on 12 December 2026 (every value [D], refined after the MVP by measurement).
+
+### 6.1 Who decides the threat level
+- **The radar never decides a threat level.** The CMS judges the threat from the radar's information
+  (characterisation, probable class, kinematics, proximity) and gives each object a level; the radar only
+  **consumes** the level of each track to choose its tracking mode. The identity, the class and the proximity
+  judgement are the CMS's.
+- `core/track/threat.py` (the DI-2 model of 9 December) is therefore **CMS logic**: in the play it sits behind a CMS
+  interface (`loop/cms.py`), the only channel through which a level enters the radar.
+- **Provisional CMS** (until the real one, gap G): the threat model of 9 December plus an L10 rule (see 6.3), its
+  values CMS parameters. It evaluates **every 1 s**; its answer reaches the radar **0.1 s** later. The radar sends
+  its own estimates only (position, velocity, accuracies, characterisation), never Truth.
+- **A new track starts at L4** (active Ku tracking, the prudent choice) until the CMS's first answer.
+- The plan side (DI track file, exact slice) already reads a level per track: it is the CMS's level.
+
+### 6.2 Tracking modes by level
+| Levels | Mode | Updates |
+|---|---|---|
+| L0-L3 | **TWS** (track while scan, S band) | the S detections of the search passes associated with the track |
+| L4-L9 | **active Ku tracking** | dedicated Ku update looks at the level's period |
+| L10 | active Ku tracking, **close hostile KKVs** | as L9, update period **0.1 s** (to be removed if too costly) |
+
+- A TWS track holds only if the revisit of its volume is at most its level's period (**B1**); otherwise it is
+  served in Ku. A TWS track that **leaves its search volume switches to Ku tracking**.
+- The plan applies the same rule (**C**): the TWS tracks (L0-L3) cost no Ku time in the DI track loads and the exact
+  slice (`core/track/tracking.py`, the allocation).
+- L1-L8 stay interpolated between L0 and L9; L10 is its own section `[threat.level_L10]` (L9's values, period
+  0.1 s), protected like L8-L9.
+
+### 6.3 L10 in the provisional CMS
+The CMS gives L10 to a track at L9 whose KKV class is plausible (`p_min`) and that it judges close: range under
+100 km or closest approach within 10 s [D] (CMS values; the real CMS may replace the rule). Back to L9 when one
+condition no longer holds (the levels' hysteresis).
+
+### 6.4 The tracker in the play (F1-F12)
+1. One track manager shared by both engines (`loop/track.py`), wired like the confirmations (each update a task
+   injected in the face's queue; the Python engine the reference; same tracks in both engines).
+2. Opening: a successful confirmation opens a track; initial state from its measures (Ku direction and range,
+   radial velocity), transverse uncertainty from the volume's sizing class (never an identity).
+3. Filter: a constant-velocity Kalman filter (6 states, inertial axes centred on the ship), the manoeuvre noise of
+   the sizing class (`trackmodel.manoeuvre`), vectorised: microseconds per update.
+4. Level: the CMS's (6.1), L0-L10.
+5. Updates: L0-L3 TWS (S detections of the search, rule B1); L4-L10 a P3 Ku look at the level's period from the
+   face that sees the predicted position then (natural hand-over), the plan's Ku waveform of the origin volume, the
+   Ku confirmation's outcome law; a TWS track out of its volume goes to Ku.
+6. Miss: a Ku update without detection retried once at the next cycle; lost after **3 consecutive misses** or when
+   the predicted angular uncertainty exceeds **2 beamwidths**; in TWS, lost after 3 revisits of its volume without
+   an associated detection.
+7. Association: an S detection in a track's gate updates it (TWS) and is not confirmed again; gate = the larger of
+   3 sigma of the innovation and one beamwidth (the known-plot rule), nearest neighbour; two objects closer than a
+   beam are one plot.
+8. Drop: out of the domain of interest (3000 km by default) or the low-threat cut-off (`s_drop`, `t_drop_s`); no
+   admission control (gap B); levels >= 8 served before the search, the others after.
+9. The plan's reserved initiation and update loads no longer drawn (they are real); burn-through stays reserved
+   (until gap I).
+10. Player: tracks with their velocity vector, coloured by level, TWS / Ku told apart; counters (tracks,
+    updates/s, losses); position error against Truth in the Truth view; radar journal version 5.
+11. Tests `tests/test_track.py`: one target held 120 s within 3 sigma, hand-over between faces, loss of a vanishing
+    target, no re-confirmation of a tracked target, both engines equal, TWS / Ku switching.
+12. Out of this version: multiple hypotheses, track merge / split, characterisation (G), real CMS, deception
+    verification, adaptive revisit.
+
+### 6.5 As coded and tested (12 December 2026, late evening)
+
+- The position update is linearised at the predicted position (range along the predicted direction, the two
+  transverse offsets across it): a Cartesian point measure carried the S angle error (about a kilometre across at
+  300 km) into the range (metres along) and the Ku range gate (a few metres) then rejected the echo.
+- The fast engine keeps a track event beyond its round pending (it jumped to it without judging the looks between).
+- A level raised by the CMS brings the next Ku update forward to the new period.
+- Initiation, user's choices (12 December 2026, values [D]):
+  a. the Ku confirmation look that sees the echo gives the opening measure (Ku direction accuracy, range, radial
+     velocity);
+  b. a new Ku track's first update `tool.loop.track_init_dt_s` = 0.2 s after its opening (or its level's period if
+     shorter): two Ku fixes close together give its transverse velocity;
+  c. a Ku update whose predicted angular uncertainty exceeds `tool.loop.track_cluster_hpbw` = 0.25 Ku beamwidth is
+     sent as the confirmation's cluster (its beams, EIRP and duration).
+- Tests `tests/test_track.py` 6 / 6 (the hand-over target on a straight line across the face boundary; a target
+  circling the ship at constant range needs 22 m/s2, beyond the sizing class's constant-velocity noise).
+
+Also decided the same day (applied after the N3): the known-plot gate of the confirmation takes a floor of one S
+beamwidth (`max(3 sigma, 1 HPBW)`, the E14 merge rule; a radial 3-sigma gate on two axes leaked about 1 % per
+comparison).

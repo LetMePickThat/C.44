@@ -38,7 +38,7 @@ For every model of the design reference (`Documentation/design/radar_design.tex`
 | Test | File | What it checks |
 |---|---|---|
 | `test_pae_law_per_band` | test_physics.py | pae_sat x tau / (tau + t_edge) x min(1, 1 - a (d - d_ref)); single pulse at d_ref; capped below d_ref. |
-| `test_duty_ceiling_on_trains_only` | test_physics.py | The duty ceiling (0.45 in both bands since V6.57.0, was 0.65) refuses a pulse train above it, not a single pulse; every candidate train of the optimiser respects it. |
+| `test_duty_ceiling_on_trains_only` | test_physics.py | The duty ceiling (0.65 in both bands) refuses a pulse train above it, not a single pulse; every candidate train of the optimiser respects it. |
 | `test_buffer_droop_and_tau_max_from_the_buffer` | test_physics.py | x = P_pk tau / PAE / E_buf; -10 log(1 - x / 2); the longest pulse sits on buffer_max_fraction = 0.2. |
 | `test_longest_pulse_follows_the_trm_buffer` | test_physics.py | The longest S candidate pulse is derived from the buffer (frac x E x pae_sat / P_pk - t_edge), and solve() accepts it. |
 | `test_tx_chain_from_its_components` | test_physics.py | PA-output convention: TX_chain = harmonic filter + circulator (shared with RX) + coupler + line. |

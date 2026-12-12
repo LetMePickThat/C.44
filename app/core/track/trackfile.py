@@ -137,6 +137,44 @@ def direction(r_km) -> dict:
             "theta_deg": math.degrees(math.acos(min(1.0, float(w)))) if face >= 0 else None}
 
 
+TWS_MAX_LEVEL = int(th.P.get("tool.loop.track_tws_max_level"))
+
+
+def in_volume(r_km, sec: dict) -> bool:
+    """The position (ship frame, km) inside the volume (its angular shape in its frame, its range)."""
+    import types
+    r = np.asarray(r_km, float)
+    n = float(np.linalg.norm(r))
+    if not n > 0.0 or n > float(sec.get("range_km", math.inf)):
+        return False
+    d = r / n
+    ns = types.SimpleNamespace(phi=np.array([math.degrees(math.atan2(d[1], d[0])) % 360.0]),
+                               eps=np.array([math.degrees(math.asin(max(-1.0, min(1.0, float(d[2])))))]))
+    try:
+        return bool(mo.Sphere._mask(ns, sec)[0])
+    except Exception:
+        return False
+
+
+def tws(t: dict, origin: dict, level: int) -> bool:
+    """SK-F (user, 12 December 2026): the track is held in TWS by its volume's search, no Ku update: its level at most
+    tool.loop.track_tws_max_level, its volume's revisit at most the level's period (B1), and inside its volume."""
+    return (int(level) <= TWS_MAX_LEVEL
+            and float(origin.get("rr_target_s", math.inf)) <= th.level_params(level).period_s + 1e-9
+            and in_volume(t["r_km"], origin))
+
+
+def tws_cost(t: dict, origin: dict, level: int) -> dict:
+    """The cost row of a TWS track (track_cost's keys): nothing on the Ku timeline nor the energy (the search's looks
+    hold it), mode "tws"."""
+    d = direction(t["r_km"])
+    return {"id": t["id"], "origin_volume": origin.get("id"), "level": int(level), "level_served": int(level),
+            "score": th.score(track_view(t)).score, "face": d["face"], "theta_deg": d["theta_deg"],
+            "range_km": d["range_km"], "sizing_class": sizing_class(t["class_probs"], trk.KU_REF_GHZ),
+            "f_ku_ghz": None, "period_s": th.level_params(level).period_s, "e": 0.0, "tk": 0.0, "q_w": 0.0,
+            "cost": 0.0, "reachable": True, "mode": "tws", "p_loss": None, "why": None}
+
+
 def virtual_volume(t: dict, origin: dict, lp: th.LevelParams, f_ku: float) -> dict:
     """DI-4d framing 3: the origin volume's settings, its geometry replaced by a cap of the level's angular zone
     (radius at least the raster step) in the track's direction, its target by the track's sizing class, one bracket

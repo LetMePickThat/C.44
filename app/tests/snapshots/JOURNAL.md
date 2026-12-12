@@ -1008,3 +1008,16 @@ the face's maximum).
   VEILLE_KV 1.3 -> 9.7 %, synthetic_mix KV 0.0 -> 0.5 %, sky_demo EARTH 0.5 -> 3.2 %, environment E_EARTH 18.5 ->
   32.4 % and E_KKV_SPJ 0.0 -> 8.8 %; every other volume unchanged in state.
 REFROZEN from the computed cases (update_snapshots.py, the 10 cases) with the user's OK.
+
+## 12 December 2026 (late evening) -- back to the optimistic transmit values (model V6.57.1), REFROZEN
+
+- User: every value of the 2050 set (V6.57.0) back to its V6.56.1 value (S 2 kW / Ku 75 W peak, PAE 0.80 / 0.65,
+  duty 0.65, supply 1 700 / 80 W, buffer 25 / 1.2 J, cooling 200 L/s, rejection 35 MW); kept: the face maximum derived
+  (19.35 MW, pool 77.4 MW), the heat followed in the play, the face cap flag fix.
+- N3 91.3 min (phases one after the other; test_saturation_table_only_when_asked stopped by the user's decision,
+  not verified in this pass): 24 491 output values differ, the mirror of the 78e0264 refreeze: WF-LRS ranges
+  +18.9 %, S time about -51 %, energy about -25 %, shorter S pulses (mission_example S01 20/50 -> 10/20 us, S03 the
+  1.5 ms x2 train gone); B5_LONG back to RELIEVED (as before V6.57.0).
+- Other failures of the pass, expected: the three test_confirm defects (fixed in the SK-F work), the KKV test
+  documents (mission plans to compute again), test_environment_per_waveform_outputs (detail lost to a pytest-xdist
+  internal error when the worker was stopped; to run again alone).

@@ -2416,8 +2416,13 @@ def track_file_loads(doc: dict, mission: dict, secs: Dict[str, dict], f_ku: Dict
              lev, g) for t, _, lev in jobs]
     # a cost already computed for the same Ku frequency and level (the exact slice's admission, "_cost") is taken
     # as it is; a track cut by the admission ("_cut") keeps its cost, it is not counted
-    todo = [i for i, a in enumerate(args) if not _cost_reusable(a[0].get("_cost"), a[2], a[7])]
     costs = [a[0].get("_cost") for a in args]
+    # SK-F (user, 12 December 2026, C): a track held in TWS by its volume's search costs no Ku update
+    for i, a in enumerate(args):
+        if tf_.tws(a[0], a[1], a[7]):
+            costs[i] = tf_.tws_cost(a[0], a[1], a[7])
+    todo = [i for i, a in enumerate(args) if costs[i] is None or (costs[i].get("mode") != "tws"
+                                                                   and not _cost_reusable(a[0].get("_cost"), a[2], a[7]))]
     if todo and mo._freq_parallel_ok(len(todo)):
         ex = mo._executor()
         for i, c in zip(todo, mo._map_or_cancel(ex, _track_cost_task, [args[i] for i in todo])):

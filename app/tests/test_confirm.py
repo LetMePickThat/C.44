@@ -86,6 +86,9 @@ def test_true_target_confirmed_and_engines_equal(plan_s2, tmp_path, monkeypatch)
     from loop import engine as le
     from loop import fastengine as fe
     monkeypatch.setattr(lc, "KNOWN_MEMORY_RR", 0.0)
+    from loop import track as lt                          # (gap F: no track, every revisit confirmed again)
+    monkeypatch.setattr(lt.TrackManager, "associate", lambda self, job: False)
+    monkeypatch.setattr(lt.TrackManager, "open", lambda self, j, t_dec: None)
     mission, res = plan_s2
     tp = str(tmp_path / "t.tables.pkl")
     f = fe.FastEngine(_inputs(res, [TARGET]), mission, seed=4, tables_path=tp)
@@ -157,9 +160,12 @@ def test_confirmation_echoes_eclipsed_by_the_slots(plan_s2, tmp_path):
     sc = f.cm.secs["S01"]
     wf = next(t for t in res["tracking"]["sectors"] if t["id"] == "S01")["ku_confirm_wf"]
     assert sc.ku_look_s == pytest.approx(wf["n_pulses"] * wf["tau_us"] * 1e-6 * 10.0 ** (sc.m_ku_db / 10.0))
-    search = f._eclipsed
+    # pulse trains (12 December 2026): an echo inside its own look's train is deaf only in its pulses, the slots'
+    # rule (the hook) applies after the train; trains off here so that every confirmation echo goes through the hook
+    f.cm._train = lambda j, sc_: (0.0, 0.0, 0.0)
+    for s_ in f.cm.secs.values():
+        s_.ku_train = (0.0, 0.0, 0.0)
     f.cm.eclipsed = lambda band, t_rx: True                       # the confirmations' echoes only
-    f._eclipsed = search
     r = f.run_to(40.0, 1.0)
     assert r.confirm and all(c["status"] == "rejected" for c in r.confirm if not c["false_alarm"])
     assert int(np.sum(r.conf_eclipsed)) > 0

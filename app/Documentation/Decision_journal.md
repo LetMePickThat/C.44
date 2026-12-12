@@ -3355,3 +3355,43 @@ environment). A search volume says where tracks FORM, not where they live. Decis
   the P5 / P4 shedding, the face cap flag fix, the N3 phases one after the other. Worst continuous heat: 5.7 MW per
   face loop (capacity 8.0), 1.1 MW per backend loop (1.24), 27.1 MW for the radar (35). The 2050 set stays in git
   (025ffb2, 78e0264).
+
+### Phase 6, 12 December 2026 (night): tracking in the play (SK-F), threat levels from the CMS, TWS, L10
+
+- **Threat levels come from the CMS** (user): the radar never decides a threat level; the CMS judges the threat from
+  the radar's information (characterisation, probable class, proximity) and the radar only consumes a level per
+  track to choose the tracking mode. `core/track/threat.py` is CMS logic behind `loop/cms.py`. Provisional CMS
+  every 1 s, answer 0.1 s later; a new track starts at L4.
+- **TWS for L0-L3** (user): held by the search's S detections; active Ku tracking from L4; a TWS track leaving its
+  volume switches to Ku; TWS only if the volume's revisit is at most the level's period, else Ku (B1); the plan
+  applies the same rule (C: TWS tracks cost no Ku time).
+- **L10** (user): close hostile KKVs, as L9 with an update period of 0.1 s, protected; given by the CMS (provisional
+  rule: L9, KKV plausible, range < 100 km or closest approach < 10 s [D]); removed if too costly.
+- **Tracker F1-F12** accepted (Tracking_domain_specification.md section 6): shared manager, CV Kalman, 3 misses /
+  2 beamwidths, association gate max(3 sigma, 1 HPBW), DI drop and low-threat cut-off, Player and tests.
+- **Known-plot gate** of the confirmation: floor of one S beamwidth (user), with the fast engine's step bound and the
+  eclipse test update (the three test_confirm defects), applied after the N3.
+- Buffer study (user): S buffer 25 J (2 ms) vs 50 J (4 ms) on a far ship volume, `tools/buffer_compare`, run on the
+  other machine.
+- **S buffer study** (tools/buffer_compare/results, eight cases run on the other machine): 50 J pays only where 25 J
+  stops at 2 ms (5-20 % less average power, a few % of range, the real revisit 1.77 -> 1.44 s in the one case
+  bound by S time), no verdict changes; far volumes are mostly single pulses (cheap: 0.04-1.2 % time on air at RR
+  120 s); the eclipse by the common S slots dominates both. **User: keep 25 J** (about 270 kg a face saved); **add 2
+  and 3 ms to the pulse length grid** (`tool.optimizer.tau_s`; no effect at 25 J, whose longest pulse is already a
+  candidate: for a larger buffer later). Noted: the "worst scan" range label is the range at the largest scan angle
+  (may exceed the best-scan one), to rename.
+- **SK-F coded and tested** (late evening): three defects of the first version fixed (position update linearised at
+  the predicted position; the fast engine jumping to a track's event beyond its round; a level raised without
+  bringing the update forward); **user: a, b, c with the proposed values**: the Ku confirmation measure opens the
+  track, first update 0.2 s after the opening (`tool.loop.track_init_dt_s`), cluster update above 0.25 Ku beamwidth
+  of predicted uncertainty (`tool.loop.track_cluster_hpbw`). N3 after the revert (91 min), snapshots refrozen.
+- **G framed and accepted** (user, values [D]): G1 radar characterisation from measurements only (S and Ku RCS from
+  the measured SNR, last 10 values per band, mean and spread; manoeuvre statistic: normalised innovations over 5
+  updates, chi-square 99 %; speed); G2 class probabilities by the CMS (Bayes over the [targets.*] library: RCS,
+  fluctuation, manoeuvre, speed; equal priors; floor 0.01; every CMS tick); G3 behaviour by the CMS (manoeuvre cue,
+  separation: a track born within 5 km of a tracked one within 10 s, identity unknown by default); G4 display (class
+  and probability on the label, probabilities in the data box); G5 tests. Out: length, depolarisation, optics,
+  deception verification. Work in small tasks, committed and pushed often (user).
+- **Partition beam TX loss drawn blind** (found with G1): the play draws it per look whatever the target's real offset
+  (0.5-17.6 dB, median 6.5 dB); the S RCS measure does not correct it (bias about -2 dB at high SNR). **User: a
+  weakness to take up in V2** (Roadmap V2 table).

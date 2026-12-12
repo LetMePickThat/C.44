@@ -165,6 +165,15 @@ def n_levels() -> int:
     return int(P.get("threat.n_levels"))
 
 
+def max_level() -> int:
+    """The highest level a track may hold: the score's top level L(n-1), or above when the file defines levels beyond
+    it (SK-F, user 12 December 2026: L10, close hostile KKVs, given by the CMS only, never by the score)."""
+    k = n_levels() - 1
+    while _level_section(k + 1):
+        k += 1
+    return k
+
+
 def level_of(s: float, previous: Optional[int] = None) -> int:
     """Threat level of score s: L_k for s in [k/n, (k+1)/n) (s = 1 in the top level); from a previous level, the
     track moves only when s passes a threshold by the hysteresis (up to floor((s - h) n), down to floor((s + h) n))."""
@@ -214,14 +223,16 @@ def level_params(k: int) -> LevelParams:
     its own section [threat.level_Lk] when it exists."""
     n = n_levels()
     k = int(k)
-    if not 0 <= k < n:
-        raise ValueError(f"threat level {k} outside L0-L{n - 1}")
+    if not 0 <= k <= max_level():
+        raise ValueError(f"threat level {k} outside L0-L{max_level()}")
     lo, hi = _level_section(0), _level_section(n - 1)
     missing = [f"L{i}.{key}" for i, sec in ((0, lo), (n - 1, hi)) for key in LEVEL_KEYS if key not in sec]
     if missing:
         raise KeyError(f"threat level parameters missing from radar_system.toml: {', '.join(missing)}")
-    x = k / (n - 1) if n > 1 else 1.0
     own = _level_section(k)
+    if k >= n:                      # a level above the score's (L10, given by the CMS only): L9's values, its own keys
+        return LevelParams(level=k, rank=k, **{key: float(own.get(key, hi[key])) for key in LEVEL_KEYS})
+    x = k / (n - 1) if n > 1 else 1.0
     vals = {}
     for key in LEVEL_KEYS:
         if key in own:

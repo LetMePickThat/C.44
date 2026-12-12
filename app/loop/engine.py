@@ -52,6 +52,8 @@ class Step:
     conf_echoes: List[Echo] = field(default_factory=list)
     confirm: List[dict] = field(default_factory=list)               # gap E: the confirmations finished
     conf_eclipsed: List[int] = field(default_factory=lambda: [0, 0, 0, 0])   # gap E: their echoes lost in a slot
+    tracks: List[dict] = field(default_factory=list)                # gap F: the live tracks at the step's end
+    track_events: List[dict] = field(default_factory=list)          # gap F: opened / lost / dropped / level / mode
 
 
 class Engine:
@@ -124,6 +126,7 @@ class Engine:
             if old_cm is not None and getattr(self, "cm", None) is not None:
                 self.cm._jid = max(self.cm._jid, int(old_cm._jid))
                 self.cm.known = list(old_cm.known) + list(self.cm.known)
+                self.cm.tm.adopt(old_cm.tm, k)              # (gap F) the tracks are the radar's, kept
 
     def _cycle(self) -> None:
         """One manager cycle: the scheduler to its end, the looks decided in it judged in the order of their decision
@@ -174,7 +177,7 @@ class Engine:
             for dt_ in det:
                 inject |= self.cm.detect(dt_, lk, sid, i, key[0], dur) is not None
         self.k_c = k
-        if inject:
+        if inject or self.cm.due(k):
             for task in self.cm.flush(k):
                 self.sched.inject(*task)
 
@@ -187,6 +190,7 @@ class Engine:
         st.t0_s, st.t1_s = self.t, t1
         st.conf_looks, st.conf_echoes, st.confirm, ecl = self.cm.drain()
         st.conf_eclipsed = [int(x) for x in ecl]
+        st.tracks, st.track_events = self.cm.tm.snapshot(t1), self.cm.tm.drain()
         self.t = t1
         return st
 
@@ -226,6 +230,8 @@ class Engine:
             total.confirm.extend(st.confirm)
             total.conf_eclipsed = [a + b for a, b in zip(total.conf_eclipsed, st.conf_eclipsed)]
             total.lost = [a + b for a, b in zip(total.lost, st.lost)]
+            total.track_events.extend(st.track_events)
+            total.tracks = st.tracks
             total.t1_s = st.t1_s
             if progress_cb is not None:
                 progress_cb(self.t, st)

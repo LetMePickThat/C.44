@@ -54,6 +54,9 @@ def admit(rows: list, plan: dict, mission: dict) -> list:
         if not r["kept"]:
             out.append({"id": r["id"], "admitted": False, "reason": r["cut_reason"]})
             continue
+        if r.get("mode") == "tws":                      # (SK-F, C: the search holds it, nothing to admit)
+            out.append({"id": r["id"], "admitted": True, "reason": "TWS: held by its volume's search"})
+            continue
         k = int(r["face"])
         de, dt = float(r["e"]) * p_avg / rm.CHAIN_EFF / cap[k], float(r["tk"])
         fits = load[k][0] + de <= ceil + 1e-12 and load[k][1] + dt <= ceil + 1e-12

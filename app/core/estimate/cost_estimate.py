@@ -676,14 +676,15 @@ def track_file_demands(doc: dict, sectors: List[dict], g: dict, p_avail_w: float
             continue
         thr = th.score(tf.track_view(t))
         lev = th.level_of(thr.score, previous=t.get("level"))
-        c = fast_track_cost(t, origin, lev, p_avail_w, sky=sky, eps_min=eps_min, eps_max=eps_max)
+        c = tf.tws_cost(t, origin, lev) if tf.tws(t, origin, lev) else \
+            fast_track_cost(t, origin, lev, p_avail_w, sky=sky, eps_min=eps_min, eps_max=eps_max)   # (SK-F, C)
         low = th.low_since(t.get("low_since_s"), t_now, thr.score)
         why = th.cut_reason(t["r_km"], thr.score, lev, c["cost"], t_now, low, bool(t.get("designated")), mission)
         if why != th.OUT_OF_DOMAIN and not c["reachable"]:
             why = "unreachable"
         rows.append({**c, "score": thr.score, "kept": why is None, "cut_reason": why,
                      "origin_volume": t.get("origin_volume")})
-        if why is not None:
+        if why is not None or c.get("mode") == "tws":          # (a TWS track asks nothing of the allocation)
             continue
         prot = th.protected(lev, bool(t.get("designated")))
         tier = (3, -1 - lev) if (realloc or prot) else (4, al.TRACK_AFTER_SEARCH + n_lv - 1 - lev)

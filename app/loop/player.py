@@ -42,6 +42,7 @@ SPEEDS: Tuple[float, ...] = tuple(float(x) for x in P.get("tool.loop.play_speeds
 PLAYED_RR_WINDOW_S = float(P.get("tool.loop.played_rr_window_s"))   # the revisit played (user, 12 Dec 2026)
 PLAYED_RR_PCT = float(P.get("tool.loop.played_rr_percentile"))     # its "worst": a percentile, not the maximum
 RATE_WINDOW_S = 1.0          # M7: the per-face rates over the last this of scenario time
+TRACK_WINDOW_S = 60.0        # gap F: the track openings / losses per minute over the last this of scenario time
 BEAM_MAX = int(P.get("tool.loop.beam_max_per_frame"))        # M20: beams of one frame at most (0: no cap)
 BEAM_KEEP_S = 10.0           # M20: the looks kept this long after their end (scenario time) for the frames to come
 RECENT_LOOKS_MAX = 64        # M18: the looks of a face whose sky noise is compared (user, 10 December 2026)
@@ -76,6 +77,20 @@ def plots_shown(plots, status: Dict[int, str], t_now: float, persist_s: float) -
         if 0.0 <= age < keep:
             out.append((p, 1.0 - age / keep))
     return out
+
+
+def track_stats_of(tracks, events, span_s: float) -> Dict[str, float]:
+    """Gap F: tracks held (TWS / Ku) and openings / losses / drops per minute over the window (the player and the
+    display's copy alike)."""
+    span = min(TRACK_WINDOW_S, max(span_s, 0.0))
+    k = 60.0 / span if span > 1e-9 else 0.0
+    n = {"opened": 0, "lost": 0, "dropped": 0}
+    for _t, e in events:
+        if e in n:
+            n[e] += 1
+    return {"tracks": float(len(tracks)), "tws": float(sum(1 for t in tracks if t.get("mode") == "tws")),
+            "ku": float(sum(1 for t in tracks if t.get("mode") == "ku")),
+            "opened_per_min": n["opened"] * k, "lost_per_min": n["lost"] * k, "dropped_per_min": n["dropped"] * k}
 
 
 def conf_selected(conf_looks, t_a: float, t_b: float) -> list:
@@ -161,6 +176,9 @@ class RadarPlayer:
             self._status: Dict[int, str] = {}
             self._conf_looks: Deque[tuple] = deque()
             self._lat: Deque[tuple] = deque()
+            # gap F: the live tracks at the last step (ship frame), the track events (t, event) of the window
+            self._tracks: List[dict] = []
+            self._trk_ev: Deque[Tuple[float, str]] = deque()
             # the revisit played (user, 12 December 2026): per scan position its last search look, the intervals
             # (t, sector index array, interval array) of each step, the plan's sector ids
             self._rev: Deque[tuple] = deque()
@@ -232,12 +250,13 @@ class RadarPlayer:
         """From now on, what the steps add (plots, confirmation looks, confirmation states) also kept for
         drain_export: the engine process sends it to the display (suite/radar_process.py)."""
         with self._lock:
-            self._out = {"plots": [], "conf": [], "status": {}}
+            self._out = {"plots": [], "conf": [], "status": {}, "tracks": None}
 
     def drain_export(self) -> dict:
-        """What the steps added since the last drain (start_export first)."""
+        """What the steps added since the last drain (start_export first); "tracks": the live tracks when they
+        changed (gap F), else None."""
         with self._lock:
-            out, self._out = self._out, {"plots": [], "conf": [], "status": {}}
+            out, self._out = self._out, {"plots": [], "conf": [], "status": {}, "tracks": None}
             return out
 
     def beams_started(self, t_a: float, t_b: float, n_max: int = BEAM_MAX):
@@ -290,6 +309,13 @@ class RadarPlayer:
             self._lat.append((float(r["t_end_s"]), int(r["face"]), float(r["latency_s"]), float(r["required_s"])))
         if len(self._status) > 200000:
             self._status = dict(list(self._status.items())[-100000:])
+        trs = getattr(st, "tracks", None)                 # gap F: the live tracks, the track events
+        if trs is not None:
+            self._tracks = list(trs)
+            if out is not None:
+                out["tracks"] = self._tracks
+        for e in getattr(st, "track_events", ()):
+            self._trk_ev.append((float(e["t_s"]), str(e["event"])))
         vol = getattr(getattr(self._eng, "outcome", None), "volume", {})
         info = getattr(getattr(self._eng, "cm", None), "look_info", {})
         for lk in getattr(st, "conf_looks", ()):
@@ -383,6 +409,8 @@ class RadarPlayer:
             self._looks.popleft()
         while self._conf_looks and self._conf_looks[0][0] < t_now - BEAM_KEEP_S:
             self._conf_looks.popleft()
+        while self._trk_ev and self._trk_ev[0][0] < t_now - TRACK_WINDOW_S:
+            self._trk_ev.popleft()
         while self._lat and self._lat[0][0] <= t_now - RATE_WINDOW_S:
             self._lat.popleft()
 
@@ -448,6 +476,16 @@ class RadarPlayer:
                         "conf_eclipsed_per_s": float(tot[6, f] * k)}
                     for f in range(4)}
 
+
+    def tracks(self) -> List[dict]:
+        """Gap F: the live tracks at the last step (loop.track.TrackManager.snapshot rows, ship frame)."""
+        with self._lock:
+            return list(self._tracks)
+
+    def track_stats(self) -> Dict[str, float]:
+        """Gap F: the tracks held (TWS / Ku), the openings and losses per minute over the last RATE_WINDOW_S."""
+        with self._lock:
+            return track_stats_of(self._tracks, self._trk_ev, float(self._eng.t) - self.t_start)
 
     def beams_between(self, t_a: float, t_b: float, n_max: int = BEAM_MAX):
         """M20: the search beams to draw in a frame covering (t_a, t_b] of scenario time: every look whose real

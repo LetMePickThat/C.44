@@ -25,8 +25,9 @@ import numpy as np
 
 from .interface import INTERFACE_VERSION, Echo, Look
 
-JOURNAL_VERSION = 4              # 2 (RMPv2 R1 e): echo.path_loss_db; 3 (R1 f): det.*; 4 (gap E): det.job, conf.*,
-#                                  the confirmation looks and their echoes with the others
+JOURNAL_VERSION = 5              # 2 (RMPv2 R1 e): echo.path_loss_db; 3 (R1 f): det.*; 4 (gap E): det.job, conf.*,
+#                                  the confirmation looks and their echoes with the others; 5 (gap F): trk.* (the
+#                                  track events), the track update looks with the confirmation looks
 _LOOK_FIELDS = ("look_id", "t_s", "face", "band", "dir_ship", "freq_ghz", "pol", "waveform", "hpbw_deg")
 _ECHO_FIELDS = ("look_id", "range_km", "range_rate_mps", "off_u_deg", "off_v_deg", "rcs_dbsm", "snr_db", "path_loss_db")
 
@@ -43,8 +44,12 @@ _CONF_FIELDS = ("job", "sector", "face", "t_det_s", "t_end_s", "status", "latenc
                 "false_alarm", "range_km", "stages")
 
 
+# gap F: the track events (loop/track.py TrackManager.events)
+_TRK_FIELDS = ("t_s", "track", "event", "level", "mode", "why")
+
+
 def write(path: str, meta: dict, looks: Sequence[Look], echoes: Sequence[Echo], detections: Sequence = (),
-          confirm: Sequence[dict] = ()) -> None:
+          confirm: Sequence[dict] = (), tracks: Sequence[dict] = ()) -> None:
     z = {"journal_version": np.array(JOURNAL_VERSION), "interface_version": np.array(INTERFACE_VERSION),
          "meta": np.array(json.dumps(meta, default=str, ensure_ascii=False))}
     z["look.look_id"] = np.array([lk.look_id for lk in looks], np.int64)
@@ -69,6 +74,9 @@ def write(path: str, meta: dict, looks: Sequence[Look], echoes: Sequence[Echo], 
         dt = {"job": np.int64, "sector": "U32", "face": np.int8, "status": "U12", "look_id": np.int64,
               "false_alarm": np.bool_, "stages": np.int64}.get(name, np.float64)
         z[f"conf.{name}"] = np.array([c[name] for c in confirm], dt)
+    for name in _TRK_FIELDS:
+        dt = {"track": np.int64, "event": "U32", "level": np.int64, "mode": "U4", "why": "U48"}.get(name, np.float64)
+        z[f"trk.{name}"] = np.array([e.get(name, "") if dt in ("U32", "U4", "U48") else e[name] for e in tracks], dt)
     tmp = f"{path}.{os.getpid()}.tmp"
     with open(tmp, "wb") as fh:
         np.savez(fh, **z)
@@ -108,4 +116,6 @@ def read(path: str) -> dict:
                           int(z["det.echo_index"][k]), int(z["det.job"][k])) for k in range(nd)]
         nc = len(z["conf.job"])
         conf = [{name: z[f"conf.{name}"][k].item() for name in _CONF_FIELDS} for k in range(nc)]
-    return {"meta": meta, "looks": looks, "echoes": echoes, "detections": dets, "confirm": conf}
+        nt = len(z["trk.t_s"])
+        trk = [{name: z[f"trk.{name}"][k].item() for name in _TRK_FIELDS} for k in range(nt)]
+    return {"meta": meta, "looks": looks, "echoes": echoes, "detections": dets, "confirm": conf, "tracks": trk}

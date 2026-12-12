@@ -153,6 +153,9 @@ Each gap: what, why it matters, size (S / M / L), dependency.
 - Speed: a track update must cost microseconds in the engine (not the exact's 15 s per track): the filter in the
   engine, the exact track cost kept for the slices.
 - **L**. Needs E, A1, B (admission).
+- **Status (12 December 2026): FRAMED and accepted** (Tracking_domain_specification.md section 6): threat levels
+  given by the CMS (provisional CMS every 1 s, the radar only consumes them, new tracks at L4); TWS for L0-L3, Ku from
+  L4; L10 for close hostile KKVs (L9 at 0.1 s); F1-F12. Coding.
 
 ### G. Characterisation and CMS
 - Radar characterisation from measurements only (RCS, kinematics); the CMS adds behaviour; identity never from the

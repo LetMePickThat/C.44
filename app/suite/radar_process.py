@@ -186,7 +186,7 @@ def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid
                     "alert": bool(clock.alert), "playing": bool(clock.playing)}
             with Timed(ev, "engine.send"):
                 exp = player.drain_export()
-                if exp["plots"] or exp["conf"] or exp["status"]:
+                if exp["plots"] or exp["conf"] or exp["status"] or exp.get("tracks") is not None:
                     data["export"] = exp
                 if t > t_sent:
                     base, d, rng, face, b0, b1 = player.beams_started(t_sent, t)
@@ -198,6 +198,7 @@ def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid
                 if now - box_wall >= BOX_PERIOD_S:
                     box_wall = now
                     data["box"] = (player.rates(), player.latency(), player.played_rr(), player.thermal())
+                    data["trk_ev"] = list(player._trk_ev)       # (gap F: the track events of the window)
                     res = player.plan_result()
                     if res is not plan_sent:
                         plan_sent = res
