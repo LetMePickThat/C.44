@@ -833,10 +833,10 @@ def test_player_search_beams(small_plan, tmp_path):
     te = ts + np.asarray(full.ev["duration_s"])[full.lk_e]
     pl = lp.RadarPlayer(make)
     pl.advance_to(2.0)
-    base, d, rng, face = pl.beams_between(1.0, 1.5)
+    base, d, rng, face = pl.beams_between(1.0, 1.5, n_max=0)       # (all: the cap tested below)
     want = int(((ts <= 1.5) & (te > 1.0)).sum())
     assert want > 0 and len(rng) == want == len(base) == len(d) == len(face)
-    paused = pl.beams_between(1.2, 1.2)
+    paused = pl.beams_between(1.2, 1.2, n_max=0)
     assert len(paused[2]) == int(((ts <= 1.2) & (te >= 1.2)).sum())
     ranges = {s["id"]: float(s["range_km"]) for s in mission["sectors"]}
     assert all(any(r == pytest.approx(v) for v in ranges.values()) for r in rng)
@@ -870,3 +870,39 @@ def test_player_search_beams(small_plan, tmp_path):
     assert len(few[2]) == 3
     pl.restart(1.5)
     assert len(pl.beams_between(1.0, 1.4)[2]) == 0
+
+
+def test_player_export_to_display(small_plan, tmp_path):
+    """Display speed point 1 (user, 12 December 2026): the engine process sends, turn by turn, the looks started in
+    each span (each once) and what the steps added; the display's copy (suite.radar_layer._Mirror) gives the same
+    beams, plots and confirmation states as the player itself."""
+    from loop import fastengine as fe
+    from loop import player as lp
+    from suite.radar_layer import _Mirror
+    mission, res = small_plan
+    inputs = _fast_inputs(res)
+    tp = str(tmp_path / "t.tables.pkl")
+    pl = lp.RadarPlayer(lambda: fe.FastEngine(inputs, mission, seed=8, tables_path=tp))
+    pl.start_export()
+    mir = _Mirror()
+    t_sent, starts = 0.0, []
+    for t in np.arange(0.1, 2.0 + 1e-9, 0.1):
+        pl.advance_to(float(t))
+        data = {"t": float(pl.t), "export": pl.drain_export()}
+        base, d, rng, face, b0, b1 = pl.beams_started(t_sent, pl.t, n_max=0)
+        starts.append(b0)
+        t_sent = pl.t
+        if len(rng):
+            data["beams"] = (base, d, rng, face, b0, b1)
+        mir.take(data)
+    b0 = np.concatenate(starts)                     # (each look once: as many as the looks started in (0, 2])
+    assert len(b0) == len(pl.beams_started(0.0, 2.0, n_max=0)[4]) > 0
+    for ta, tb in ((1.0, 1.5), (1.2, 1.2), (1.9, 2.0)):
+        want = pl.beams_between(ta, tb, n_max=lp.BEAM_MAX)
+        got = mir.beams_between(ta, tb)
+        assert len(got[2]) == len(want[2])
+        o_w, o_g = np.lexsort(want[1][:, 0, :].T), np.lexsort(got[1][:, 0, :].T)
+        assert np.allclose(got[0][o_g], want[0][o_w]) and np.allclose(got[1][o_g], want[1][o_w])
+        assert np.allclose(got[2][o_g], want[2][o_w])
+    assert [(p.t_s, op) for p, op in mir.plots_at(2.0)] == [(p.t_s, op) for p, op in pl.plots_at(2.0)]
+    assert all(mir.plot_status(p) == pl.plot_status(p) for p, _op in pl.plots_at(2.0))

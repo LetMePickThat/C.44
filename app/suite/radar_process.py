@@ -1,0 +1,249 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+RADAR PROCESS -- the radar engine of the Radar Mission Player in a process of its own (display speed, point 1, user
+12 December 2026). In a thread of the display's process the engine and the display shared the Python interpreter
+(GIL, note M10): at x100 the display waited for it 60-70 % of its frame and the engine for the display. No Qt here.
+
+  run(path, t0, speed, fps, cmd_q, out_q)   the process's body: the setup of the work file (sim.radar_run.prepare,
+      its progress sent), the engine (loop.player.RadarPlayer on loop.fastengine.FastEngine), its clock
+      (loop.player.PlayClock), the re-planning (sim.radar_run's replanner) and the drift meter (M18, a thread here);
+      then turns as the engine thread did (suite/radar_layer.py before): the latest commands applied, one tick within
+      a frame's wall time, the re-planning polled; after each turn what changed sent to the display.
+
+Commands (cmd_q): ("play",), ("pause",), ("speed", x), ("seek", t, seq), ("stop",).
+Messages (out_q): ("progress", text, fraction), ("failed", text), ("ready", info), ("turn", data), ("error", text).
+A turn's data: the seek it follows (seq), the instant reached, x asked / x achieved / alert, the new plots, the new
+confirmation looks and confirmation states (RadarPlayer.drain_export), the search looks started since the last turn
+as beams (RadarPlayer.beams_started, the latest tool.loop.beam_max_per_frame), and a few times a second of wall time
+the rates, latencies and revisit played; the plan result and the last re-plan when they change; the drift when
+measured; the engine's own timings (suite/player_perf.py sections engine.*).
+The process ends at ("stop",), or when the display's process is gone (its queue closed, or its process id dead).
+"""
+from __future__ import annotations
+
+import os
+import queue
+import threading
+import time
+from typing import Optional
+
+import numpy as np
+
+BOX_PERIOD_S = 0.25            # the rates, latencies and revisit played sent at most this often (wall time)
+DRIFT_PERIOD_S = 1.0           # M18: the drift measured about this often (wall time)
+
+
+class _Events:
+    """The engine's timings (Timed's log), sent with the next turn."""
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self.rows: list = []
+
+    def add(self, name: str, wall_s: float, cpu_s: float) -> None:
+        with self._lock:
+            self.rows.append((name, wall_s, cpu_s))
+
+    def take(self) -> list:
+        with self._lock:
+            out, self.rows = self.rows, []
+            return out
+
+
+class _Drift(threading.Thread):
+    """M18: the drift of the world from the plan at the engine's instant, about once per DRIFT_PERIOD_S."""
+
+    def __init__(self, meter, player, clock):
+        super().__init__(daemon=True, name="radar-drift")
+        self.meter, self.player, self.clock = meter, player, clock
+        self._stop = threading.Event()
+        self.value = None
+        self.error: Optional[str] = None
+
+    def stop(self) -> None:
+        self._stop.set()
+
+    def run(self) -> None:
+        last_t = None
+        while not self._stop.is_set():
+            t = float(self.clock.t)
+            if t != last_t:
+                try:
+                    att = self.meter.attitude_deg(t)
+                    sky = self.meter.sky_db(t, self.player.recent_looks())
+                    self.value = (t, att, sky)
+                    last_t = t
+                except Exception as exc:             # (shown in the box; the thread stops)
+                    self.error = f"{type(exc).__name__}: {exc}"
+                    return
+            self._stop.wait(DRIFT_PERIOD_S)
+
+
+def _parent_alive(pid: int) -> bool:
+    import multiprocessing as mp
+    par = mp.parent_process()
+    return True if par is None else par.is_alive()
+
+
+def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid: int) -> None:
+    """The engine process (see the module's text)."""
+    def send(*msg) -> None:
+        out_q.put(msg)
+
+    try:
+        from loop.engine import tables_cache_path
+        from loop.fastengine import FastEngine
+        from loop.player import PlayClock, RadarPlayer
+        from sim import radar_drift as rd
+        from sim import radar_run as rr
+        from suite.player_perf import Timed
+        setup = rr.prepare(path, progress_cb=lambda s, f: send("progress", str(s), float(f)),
+                           stage_cb=lambda s: send("progress", str(s), -1.0))
+        tp = tables_cache_path(setup.plan_cache)
+        send("progress", "look tables and engine", -1.0)
+        player = RadarPlayer(lambda: FastEngine(setup.inputs, setup.mission, seed=setup.seed, tables_path=tp))
+        # (the mission plans at their instants; without them RULES LIGHT online: Mission_plans_specification.md)
+        replanner = setup.replanner(background=True)
+        send("progress", "drift meter (the sky of the plan)", -1.0)
+        meter = rd.DriftMeter(setup.oracle.sc, setup.oracle.truth, float(setup.inputs.meta["t_nav_s"]),
+                              rd.plan_rx_sll_db(setup.inputs.plan["result"]))
+    except Exception as exc:                        # (RadarRunError, PlanError and any other: shown, never raised)
+        send("failed", f"{type(exc).__name__}: {exc}")
+        return
+
+    duration = float(setup.duration_s)
+    if t0_s > 0.0:
+        player.restart(min(float(t0_s), duration))
+    player.start_export()
+    frame = 1.0 / max(int(fps), 1)
+    # (a process of its own: the whole frame's wall time for the engine, no share left to a display)
+    clock = PlayClock(player, speed=float(speed), t_end_s=duration, budget_s=frame)
+    drift = _Drift(meter, player, clock)
+    drift.start()
+    period = float(getattr(getattr(replanner, "grid", None), "period", 0.0) or 0.0) if replanner is not None else 0.0
+    send("ready", {"duration_s": duration, "seed": setup.seed, "notice": setup.notice, "t": float(clock.t),
+                   "speed": float(clock.speed), "replan_period_s": period,
+                   "plan_set": setup.plan_set})
+    ev = _Events()
+    seq = 0
+    t_sent = float(clock.t)                          # the search looks sent up to here
+    box_wall = 0.0
+    plan_sent = None
+    replan_sent = None
+    drift_sent = (None, None)
+    last_rec = None
+    check_wall = time.perf_counter()
+    try:
+        while True:
+            cmd: dict = {}
+            try:
+                while True:
+                    m = cmd_q.get_nowait()
+                    if m[0] == "stop":
+                        return
+                    if m[0] == "seek":
+                        cmd["seek"], seq = float(m[1]), int(m[2])
+                    elif m[0] == "speed":
+                        cmd["speed"] = float(m[1])
+                    elif m[0] in ("play", "pause"):
+                        cmd["play"] = m[0] == "play"
+            except queue.Empty:
+                pass
+            except (EOFError, OSError):
+                return
+            t_turn = time.perf_counter()
+            if t_turn - check_wall > 1.0:            # (the display's process gone: this one ends)
+                check_wall = t_turn
+                if not _parent_alive(parent_pid):
+                    return
+            try:
+                if "speed" in cmd:
+                    clock.set_speed(cmd["speed"])
+                if "seek" in cmd:
+                    clock.seek(cmd["seek"])
+                    if replanner is not None:        # (P6: the plan in progress dropped, t_nav's until the next)
+                        replanner.reset()
+                    t_sent = float(clock.t)
+                    player.drain_export()
+                if cmd.get("play") is True and not clock.playing:
+                    clock.play()
+                elif cmd.get("play") is False:
+                    clock.pause()
+                if clock.playing:
+                    with Timed(ev, "engine.tick"):
+                        clock.tick()
+                    if replanner is not None:        # P6: the next plan launched / swapped in
+                        with Timed(ev, "engine.replan"):
+                            rec = replanner.poll(player, setup.seed)
+                        if rec is not None:
+                            last_rec = rec
+            except Exception as exc:                 # (shown by the layer; the process stops)
+                send("error", f"{type(exc).__name__}: {exc}")
+                return
+            t = float(clock.t)
+            data = {"seq": seq, "t": t, "speed": float(clock.speed), "achieved": clock.achieved,
+                    "alert": bool(clock.alert), "playing": bool(clock.playing)}
+            with Timed(ev, "engine.send"):
+                exp = player.drain_export()
+                if exp["plots"] or exp["conf"] or exp["status"]:
+                    data["export"] = exp
+                if t > t_sent:
+                    base, d, rng, face, b0, b1 = player.beams_started(t_sent, t)
+                    t_sent = t
+                    if len(rng):
+                        data["beams"] = (base.astype(np.float32), d.astype(np.float32), np.asarray(rng, float),
+                                         np.asarray(face), np.asarray(b0, float), np.asarray(b1, float))
+                now = time.perf_counter()
+                if now - box_wall >= BOX_PERIOD_S:
+                    box_wall = now
+                    data["box"] = (player.rates(), player.latency(), player.played_rr())
+                    res = player.plan_result()
+                    if res is not plan_sent:
+                        plan_sent = res
+                        data["plan_result"] = res
+                    if last_rec is not replan_sent:
+                        replan_sent = last_rec
+                        data["replan"] = last_rec
+                    dv = (drift.value, drift.error)
+                    if dv[0] is not drift_sent[0] or dv[1] != drift_sent[1]:
+                        drift_sent = dv
+                        data["drift"] = dv
+            rows = ev.take()
+            if rows:
+                data["perf"] = rows
+            if len(data) > 6 or clock.playing or "seek" in cmd or "speed" in cmd or "play" in cmd:
+                send("turn", data)
+            if clock.playing:
+                w = time.perf_counter()
+                time.sleep(max(0.001, frame - (w - t_turn)))
+                ev.add("engine.sleep", time.perf_counter() - w, 0.0)
+            else:
+                time.sleep(0.02)
+    finally:
+        drift.stop()
+        if replanner is not None:
+            try:
+                replanner.close()
+            except Exception:  # noqa: BLE001 -- closing on the way out
+                pass
+
+
+def main_entry(path, t0_s, speed, fps, cmd_q, out_q, parent_pid) -> None:
+    """The process's target: the app folder on the path is the parent's (multiprocessing spawn)."""
+    try:
+        run(path, t0_s, speed, fps, cmd_q, out_q, parent_pid)
+    finally:
+        try:
+            import multiprocessing as mp
+            for c in mp.active_children():           # (the re-planning's pool: a plan in progress not waited for)
+                c.terminate()
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            out_q.put(("exit",))
+            out_q.close()
+            out_q.join_thread()                     # (what is queued sent before the end)
+        except Exception:  # noqa: BLE001
+            pass
+        os._exit(0)                                 # (the re-planning's pool not waited for)

@@ -62,6 +62,47 @@ def detection_dir(dir_ship, face: int, off_u_deg: float, off_v_deg: float) -> np
     return d / np.linalg.norm(d)
 
 
+def plots_shown(plots, status: Dict[int, str], t_now: float, persist_s: float) -> List[Tuple["Plot", float]]:
+    """The detections to draw at t_now with their opacity: 1 at its instant, falling linearly to 0 after persist_s
+    (M6, M12; a rejected plot REJECTED_PERSIST_S); none after t_now. (RadarPlayer.plots_at, and the display's copy of
+    the engine process's state, suite/radar_layer.py.)"""
+    out = []
+    for p in plots:
+        age = float(t_now) - p.t_s
+        # (user, 12 December 2026: the rejected ones kept as long as the others, the false alarms were too
+        # brief to be seen; their state in the data block)
+        keep = (min(persist_s, REJECTED_PERSIST_S) if p.job != -2 and status.get(p.job) == "rejected"
+                else persist_s)    # (a rejected plot: 1 s, user 12 December 2026)
+        if 0.0 <= age < keep:
+            out.append((p, 1.0 - age / keep))
+    return out
+
+
+def conf_selected(conf_looks, t_a: float, t_b: float) -> list:
+    """The confirmation looks (RadarPlayer._conf_looks rows) transmitting in (t_a, t_b] (t_a == t_b: at t_b)."""
+    ta, tb = float(t_a), float(t_b)
+    return [x for x in conf_looks if x[0] <= tb and ((x[0] + x[6] > ta) if tb > ta else (x[0] + x[6] >= ta))]
+
+
+def conf_cones(sel: list):
+    """The beams of confirmation looks (rows of conf_selected) up to their plots (loop.beams.confirmation_cones)."""
+    from . import beams as bm
+    if not sel:
+        return bm.confirmation_cones(np.zeros(0, np.int64), np.zeros((0, 3)), np.zeros(0), np.zeros(0))
+    return bm.confirmation_cones(np.array([x[4] for x in sel]), np.array([x[1] for x in sel], float),
+                                 np.array([x[5] for x in sel]), np.array([x[2] for x in sel]))
+
+
+def conf_looks_of(conf_looks, t_a: float, t_b: float) -> Tuple[np.ndarray, np.ndarray, List[str]]:
+    """The confirmation looks transmitted in (t_a, t_b] (paused: within 0.05 s before t_b): directions, ranges km,
+    bands."""
+    lo = float(t_a) if t_b > t_a else float(t_b) - 0.05
+    sel = [x for x in conf_looks if lo < x[0] <= float(t_b)]
+    if not sel:
+        return np.zeros((0, 3)), np.zeros(0), []
+    return (np.array([x[1] for x in sel], float), np.array([x[2] for x in sel], float), [x[3] for x in sel])
+
+
 @dataclass(frozen=True)
 class Plot:
     """A detection as the radar layer draws it: instant, face, band, measured range and range rate, direction and
@@ -125,6 +166,8 @@ class RadarPlayer:
             self._rev: Deque[tuple] = deque()
             self._rev_new_plan()
             self.t_start = t0
+            if getattr(self, "_out", None) is not None:
+                self.start_export()                     # (the export of the new run from its start)
 
     def plan_result(self) -> Optional[dict]:
         """The result of the plan played now (the start plan or the last swapped in): its achieved figures shown
@@ -184,12 +227,65 @@ class RadarPlayer:
             self._prune(self._eng.t)
             return float(self._eng.t)
 
+    # ------------------------------------------------------------------------------------------------- export
+    def start_export(self) -> None:
+        """From now on, what the steps add (plots, confirmation looks, confirmation states) also kept for
+        drain_export: the engine process sends it to the display (suite/radar_process.py)."""
+        with self._lock:
+            self._out = {"plots": [], "conf": [], "status": {}}
+
+    def drain_export(self) -> dict:
+        """What the steps added since the last drain (start_export first)."""
+        with self._lock:
+            out, self._out = self._out, {"plots": [], "conf": [], "status": {}}
+            return out
+
+    def beams_started(self, t_a: float, t_b: float, n_max: int = BEAM_MAX):
+        """The search looks starting in (t_a, t_b] as beams (the latest n_max; 0: all), with their start and end:
+        (base, directions, range km, face, t0, t1) in the format of beams_between; each look once over a play
+        cut into consecutive spans (the engine process sends them, the display selects its frame's)."""
+        from . import beams as bm
+        with self._lock:
+            if self._shapes is None:
+                self._shapes = bm.BeamShapes(self._eng)
+            ta, tb = float(t_a), float(t_b)
+            ps, qs, t0s, t1s, uvs = [], [], [], [], []
+            for t_last, t0, t1, p, q, uv in self._looks:
+                if t_last <= ta:
+                    continue
+                sel = (t0 > ta) & (t0 <= tb)
+                if sel.any():
+                    ps.append(p[sel])
+                    qs.append(q[sel])
+                    t0s.append(t0[sel])
+                    t1s.append(t1[sel])
+                    uvs.append(uv[sel] if uv is not None else self._eng.sched.p_uv[p[sel]])
+            if not ps:
+                z = np.zeros(0)
+                return (*self._shapes.shapes(np.zeros(0, np.int64), np.zeros(0, np.int64)), z, z)
+            p, q, t0, t1, uv = (np.concatenate(ps), np.concatenate(qs), np.concatenate(t0s), np.concatenate(t1s),
+                                np.concatenate(uvs))
+            if n_max and len(p) > n_max:
+                keep = np.argsort(t0, kind="stable")[-int(n_max):]
+                p, q, uv, t0, t1 = p[keep], q[keep], uv[keep], t0[keep], t1[keep]
+            base, d, rng, face = self._shapes.shapes(p, q, uv)
+            gr = getattr(self._eng, "ground", None)
+            if gr is not None and gr.active and len(rng):    # (drawn to the surface the look stops at, loop/ground.py)
+                axis = d.mean(axis=1)
+                axis /= np.maximum(np.linalg.norm(axis, axis=1), 1e-12)[:, None]
+                guard = self._eng.p_guard[p] if hasattr(self._eng, "p_guard") else 0.0
+                rng = np.minimum(rng, gr.ranges(t0, axis, guard))
+            return base, d, rng, face, t0, t1
+
     def _take(self, st) -> None:
         c = np.zeros((7, 4))           # looks, detections, false alarms, lost, confirmed, rejected, conf. eclipsed
         c[6] = np.asarray(getattr(st, "conf_eclipsed", np.zeros(4)), float)[:4]
         c[3] = np.asarray(getattr(st, "lost", np.zeros(4)), float)[:4]       # gap A: lost by rotation
+        out = getattr(self, "_out", None)
         for r in getattr(st, "confirm", ()):          # gap E
             self._status[int(r["job"])] = r["status"]
+            if out is not None:
+                out["status"][int(r["job"])] = r["status"]
             c[4 if r["status"] == "confirmed" else 5, int(r["face"])] += 1
             self._lat.append((float(r["t_end_s"]), int(r["face"]), float(r["latency_s"]), float(r["required_s"])))
         if len(self._status) > 200000:
@@ -202,6 +298,8 @@ class RadarPlayer:
             # (t, direction, range of the plot confirmed, band, face, -3 dB width, duration)
             self._conf_looks.append((float(lk.t_s), lk.dir_ship, float(r_km), lk.band, int(lk.face),
                                      float(lk.hpbw_deg), float(dur)))
+            if out is not None:
+                out["conf"].append(self._conf_looks[-1])
         if st.n_looks:
             faces = np.asarray(st.ev["face"])[st.lk_e]
             c[0] = np.bincount(faces, minlength=4)[:4]
@@ -227,6 +325,8 @@ class RadarPlayer:
                                         float(d.range_rate_mps), tuple(float(x) for x in u),
                                         tuple(float(x) for x in u * d.range_km), bool(fa), int(getattr(d, "job", -1)),
                                         float(d.snr_db)))
+                if out is not None:
+                    out["plots"].append(self._plots[-1])
         self._counts.append((float(st.t1_s), c))
 
     def _take_revisits(self, t1: float, lk_p: np.ndarray, ts: np.ndarray) -> None:
@@ -291,16 +391,7 @@ class RadarPlayer:
         """The detections to draw at t_now, each with its opacity: 1 at its instant, falling linearly to 0 after
         persist_s (M6, M12); none after t_now (the clock may lag the engine by a step)."""
         with self._lock:
-            out = []
-            for p in self._plots:
-                age = float(t_now) - p.t_s
-                # (user, 12 December 2026: the rejected ones kept as long as the others, the false alarms were too
-                # brief to be seen; their state in the data block)
-                keep = (min(self.persist_s, REJECTED_PERSIST_S) if p.job != -2 and self._status.get(p.job) == "rejected"
-                        else self.persist_s)    # (a rejected plot: 1 s, user 12 December 2026)
-                if 0.0 <= age < keep:
-                    out.append((p, 1.0 - age / keep))
-            return out
+            return plots_shown(self._plots, self._status, t_now, self.persist_s)
 
     def plot_status(self, p: Plot) -> str:
         """Gap E: "confirmed", "rejected" or "pending" (what the radar knows of the plot)."""
@@ -315,25 +406,15 @@ class RadarPlayer:
     def conf_beams_between(self, t_a: float, t_b: float):
         """The confirmation looks transmitting in (t_a, t_b] (their real duration; t_a == t_b: at t_b) as beams up to
         the plot they confirm (loop.beams.confirmation_cones: the format of beams_between)."""
-        from . import beams as bm
         with self._lock:
-            ta, tb = float(t_a), float(t_b)
-            sel = [x for x in self._conf_looks
-                   if x[0] <= tb and ((x[0] + x[6] > ta) if tb > ta else (x[0] + x[6] >= ta))]
-        if not sel:
-            return bm.confirmation_cones(np.zeros(0, np.int64), np.zeros((0, 3)), np.zeros(0), np.zeros(0))
-        return bm.confirmation_cones(np.array([x[4] for x in sel]), np.array([x[1] for x in sel], float),
-                                     np.array([x[5] for x in sel]), np.array([x[2] for x in sel]))
+            sel = conf_selected(self._conf_looks, t_a, t_b)
+        return conf_cones(sel)
 
     def conf_looks_between(self, t_a: float, t_b: float) -> Tuple[np.ndarray, np.ndarray, List[str]]:
         """Gap E: the confirmation looks transmitted in (t_a, t_b] (paused: within BEAM_KEEP_S before t_b): their
         directions (n, 3) in the ship frame, their volume's range km (n,), band."""
         with self._lock:
-            lo = float(t_a) if t_b > t_a else float(t_b) - 0.05
-            sel = [x for x in self._conf_looks if lo < x[0] <= float(t_b)]
-            if not sel:
-                return np.zeros((0, 3)), np.zeros(0), []
-            return (np.array([x[1] for x in sel], float), np.array([x[2] for x in sel], float), [x[3] for x in sel])
+            return conf_looks_of(self._conf_looks, t_a, t_b)
 
     def latency(self) -> Dict[int, Tuple[float, float]]:
         """Gap E: per face, the 95 % confirmation latency over the last RATE_WINDOW_S and the required one (the
