@@ -5277,8 +5277,12 @@ class SimView(QWidget):
                                                       lighting=not gauge, name=f"{VOL}{i}_s{k}", render=False, **soft))
                     if k == -1:                                   # its silhouette from the camera (user, 12 Dec 2026)
                         acts.append(self._silhouette(poly_k, f"{VOL}{i}_sil"))
-            # (user, 12 December 2026: the volume's outline drawn nowhere, the cone and the cap joined without a line;
-            # col, the held / not held colour, kept for the gauge's other uses)
+            # its limits (the rim of the cap, the edges of the sector and of the dead cone) drawn as its silhouette
+            # (user, 12 December 2026); the range gauge without them
+            if outline.n_points and ratio_of is None:
+                a_out = self.plotter.add_mesh(outline, color=VOL_SIL_COLOR, line_width=VOL_SIL_PX, lighting=False,
+                                              name=f"{VOL}{i}_o", render=False)
+                acts.append(a_out)
             polys = [p_ for _k, p_, _o in parts if p_.n_points]
             poly = polys[0] if polys else pv.PolyData()
             m_ref, off_ref = frames.sector_matrix(raw, nav)
