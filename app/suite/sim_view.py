@@ -1539,7 +1539,7 @@ class SimView(QWidget):
             b.setFixedSize(PLAY_BUTTON_PX, self.bt_back.sizeHint().height())
         self.cb_speed = QComboBox()
         self.cb_speed.addItems([f"x{s}" for s in SPEEDS])
-        self.cb_speed.setCurrentIndex(1)
+        self.cb_speed.setCurrentIndex(0)                 # x1 at start (user, 12 December 2026)
         self.cb_speed.currentIndexChanged.connect(self._on_speed)
         self._speeds = SPEEDS                           # (RADAR_SPEEDS while the radar layer runs)
         self.lb_pace = QLabel()                         # R5-min M4: x asked / x achieved, orange when not held
