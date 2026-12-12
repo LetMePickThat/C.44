@@ -4052,6 +4052,8 @@ class SimView(QWidget):
             return
         t, pts, labels, rows = mk
         keep = t >= self.t - 1e-9
+        if not self._radar_shows_truth():             # (Radar: OWNSHIP's events only, user 12 December 2026)
+            keep &= rows == 0
         self._poly(f"{DYN}markers", pts[keep], rgb=self._row_rgb[rows[keep]], point_size=8,
                    render_points_as_spheres=True)
         q, texts = self._marker_groups(pts[keep], [x for x, k in zip(labels, keep) if k])
@@ -4853,6 +4855,8 @@ class SimView(QWidget):
         r, v = sgeo.states_at(tr, self.t)
         self._frame_r = r                             # the bodies as drawn (the selection's square)
         ex = np.isfinite(r[:, 0])
+        if not self._radar_shows_truth():             # M16 Radar here too (user, 12 December 2026): the objects,
+            ex[1:] = False                            # their paths and their events hidden, OWNSHIP kept
         self._apply_centre(reframe=getattr(self, "_centre_pending", False), notify=False)
         self._centre_pending = False
         self._place_bodies()

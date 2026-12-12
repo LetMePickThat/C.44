@@ -272,6 +272,7 @@ class PrepTab(QWidget):
         v.addWidget(scn_box)                          # Remove is in the File menu, its alerts in the Alerts list)
         self._build_nav_group()      # (user, 29 November 2026: shown in a box of the 3D view, not in the panel)
         v.addWidget(self._build_sector_list_group())
+        v.addWidget(self._build_plans_group())       # the mission plans computed (user, 12 December 2026)
         # (user, 29 November 2026) the parameters of the selected volume in their own window, not in the panel
         self.sector_dialog = SectorDialog(self._build_sector_form_group(), self)
         self._panel = panel
@@ -1138,6 +1139,82 @@ class PrepTab(QWidget):
         v.addWidget(self.lbl_peak)
         return self.grp_at
 
+    def _build_plans_group(self) -> QGroupBox:
+        """The mission plans computed for this work file (user, 12 December 2026): one row per type (REFERENCE,
+        RULES STANDARD, RULES LIGHT), when computed, instants computed / asked, verdict, state against the mission
+        saved (current / stale / files missing / incomplete) and the one the Player plays (sim/mission_plans.current,
+        read from the file on disk as the Player reads it)."""
+        box = QGroupBox("Mission plans")
+        v = QVBoxLayout(box)
+        self.tbl_plans = QTableWidget(0, 6)
+        self.tbl_plans.setHorizontalHeaderLabels(["Type", "Computed", "Instants", "Verdict", "State", "Played"])
+        self.tbl_plans.verticalHeader().setVisible(False)
+        self.tbl_plans.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.tbl_plans.setSelectionMode(QAbstractItemView.NoSelection)
+        self.tbl_plans.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+        self.tbl_plans.horizontalHeader().setStretchLastSection(True)
+        self.tbl_plans.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.tbl_plans.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.tbl_plans.setToolTip("The mission plans computed for this file, read from the file saved (as the Player "
+                                  "reads it): the Player plays the newest complete set computed for the mission as it "
+                                  "is saved; none: RULES LIGHT online")
+        v.addWidget(self.tbl_plans)
+        self.lbl_plans = QLabel("")
+        self.lbl_plans.setWordWrap(True)
+        self.lbl_plans.setStyleSheet("color: gray; font-size: 11px;")
+        v.addWidget(self.lbl_plans)
+        return box
+
+    def refresh_plans(self) -> None:
+        """The mission plans list from the work file on disk (after a save, a calculation, an edit's refresh)."""
+        tbl = getattr(self, "tbl_plans", None)
+        if tbl is None:
+            return
+        rows, note = [], ""
+        if not self.path or not os.path.exists(self.path):
+            note = "No file saved: no mission plans."
+        else:
+            try:
+                from core.estimate import rules
+                from sim import document, mission_plans as mps
+                doc = document.load(self.path)
+                mission = document.working_mission(doc, self.path)
+                sig = document.mission_signature(mission)
+                played = mps.current(mission, self.path)
+                for s in reversed((mission.get(mps.KEY) or {}).get("sets", [])):
+                    ins = s.get("instants") or []
+                    folder = os.path.join(os.path.dirname(os.path.abspath(self.path)), s.get("store", ""))
+                    files = bool(ins) and all(os.path.exists(mps.plan_file(self.path, s, r["t_s"])) for r in ins) \
+                        and os.path.isdir(folder)
+                    state = ("incomplete" if not s.get("complete") else "stale"
+                             if s.get("mission_sig") != sig else "files missing" if not files else "current")
+                    rows.append((rules.display_name(s.get("kind", "?")), str(s.get("computed", "?")),
+                                 f"{len(ins)} / {s.get('n_instants', len(ins))}", mps.worst_verdict(s), state,
+                                 "yes" if played is s else ""))
+                if not rows:
+                    note = "None computed: the Player plays RULES LIGHT online."
+                elif played is None:
+                    note = "None current for the mission saved: the Player plays RULES LIGHT online."
+            except Exception as exc:  # noqa: BLE001 -- a file mid-write or unreadable: said, not raised
+                note = f"Mission plans not read: {exc}"
+        tbl.setRowCount(len(rows))
+        for i, row in enumerate(rows):
+            for j, text in enumerate(row):
+                it = QTableWidgetItem(text)
+                if j == 4 and text != "current":
+                    it.setForeground(QColor("#d08a3a"))
+                    if text == "stale":
+                        it.setToolTip("The mission saved changed since this set was computed: not played")
+                if j == 5 and text:
+                    it.setForeground(QColor("#4caf50"))
+                tbl.setItem(i, j, it)
+        self.lbl_plans.setText(note)
+        self.lbl_plans.setVisible(bool(note))
+        tbl.resizeColumnsToContents()                 # (every row shown, no scrolling: at most three types)
+        tbl.resizeRowsToContents()
+        tbl.setFixedHeight(tbl.horizontalHeader().height() + sum(tbl.rowHeight(i) for i in range(tbl.rowCount()))
+                           + 2 * tbl.frameWidth() + 2)
+
     def _build_alerts_group(self) -> QGroupBox:
         box = QGroupBox("Alerts")
         v = QVBoxLayout(box)
@@ -1666,6 +1743,7 @@ class PrepTab(QWidget):
     def _refresh_begin(self) -> None:
         """An estimated recalculation (user, 11 November 2026: the window froze before the badge was drawn): the badge
         says 'updating' and the wait cursor shows, painted; the work starts at the next turn of the event loop."""
+        self.refresh_plans()                          # (the note on unsaved edits follows the edits)
         if hasattr(self.view, "_badge_busy"):
             self.view._badge_busy()
         QApplication.setOverrideCursor(Qt.WaitCursor)
@@ -2305,6 +2383,7 @@ class PrepTab(QWidget):
         self._disk_mtime = os.path.getmtime(path)
         self.path, self._saved_sig = path, self._signature()
         self._update_title()
+        self.refresh_plans()
         return True
 
     def _load(self, mission: dict, path: Optional[str], saved: bool = True) -> None:
@@ -2315,6 +2394,7 @@ class PrepTab(QWidget):
         self._relink()
         self._saved_sig = self._signature() if saved and not getattr(self, "_converted", False) else None
         self._update_title()
+        self.refresh_plans()
         self.results_reopened.emit()                  # (the main window reopens a stored exact result if it fits)
 
     def _on_import(self) -> None:

@@ -606,6 +606,9 @@ class SuiteWindow(QMainWindow):
             QMessageBox.critical(self, TITLE, f"{path}: {exc}")
             return False
         self.statusBar().showMessage(f"Saved: {path}")
+        mis = self.layer_pages[1].layer               # (the mission plans list read again from the file saved)
+        if mis is not None and hasattr(mis.prep, "refresh_plans"):
+            mis.prep.refresh_plans()
         return True
 
     def closeEvent(self, event) -> None:
