@@ -937,7 +937,14 @@ def _build_volume_meshes(specs: list) -> list:
         except (KeyError, TypeError, ValueError):      # (left out, as _draw_volumes leaves it)
             continue
         parts = [(k, p_, None) for k, p_ in parts]
-        out.append((key, parts if isinstance(key, tuple) else (parts, outline)))
+        lines = None                                   # (a whole volume: its lines' sources too, drawn with it;
+        if whole:                                      # made after, they were missing 1 s at each rebuild, user)
+            polys = [p_ for _k, p_, _o in parts if p_.n_points]
+            try:
+                lines = (polys, _volume_lines_source(polys)) if polys else None
+            except Exception:                          # (made later by _vol_lines)
+                lines = None
+        out.append((key, parts if isinstance(key, tuple) else (parts, outline), lines))
     return out
 
 
@@ -5219,10 +5226,15 @@ class SimView(QWidget):
             built = fut.result()
         except Exception:                              # (built now at the next turn)
             return
-        for key, val in built:
+        lines_src = self.__dict__.setdefault("_lines_src", {})
+        for key, val, lines in built:
             if len(self._mesh_cache) >= MESH_CACHE_MAX:
                 self._mesh_cache.clear()
             self._mesh_cache[key] = val
+            if lines is not None:                      # (the volume's lines ready with it: _vol_lines finds them)
+                if len(lines_src) >= MESH_CACHE_MAX:
+                    lines_src.clear()
+                lines_src[tuple(id(p_) for p_ in lines[0])] = (lines[0], lines[1])
         if job is None or job[1] != getattr(self, "_vol_gen", 0) or self._vol is None:
             return
         self._draw_volumes(force=True, t_build=job[0])
