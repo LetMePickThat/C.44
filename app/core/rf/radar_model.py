@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # ============================================================
-# Radar Performance Model - V6.57.0
+# Radar Performance Model - V6.57.1
 #
 # Port of V5.4.0 to the current space AESA (4 faces, S-band surveillance +
 # Ku-band confirmation/tracking, fully digital TRM architecture).
@@ -10,6 +10,12 @@
 #                         [?] known conflict between sources, to settle
 # Every value, with its tag and source, lives in radar_system.toml (repository root).
 #
+# Changes V6.57.0 -> V6.57.1 (user 12 December 2026, after the N3 of V6.57.0: "switch back to the optimistic values
+#   from before the change"; THE MODEL CHANGES, values only): every value of the 2050 set below back to its V6.56.1
+#   value (S 2 kW / Ku 75 W peak, PAE 0.80 / 0.65, duty 0.65, supply 1700 / 80 W, buffer 25 / 1.2 J, ADC 0.1 W,
+#   distribution 0.995, coolant 2.5 / 3000 / x10, Tj 225 C, face loop 200 L/s and 2500 L, backend 31 L/s, rejection
+#   35 MW): face maximum 19.35 MW, radar 77.4 MW, a face's cooling 8.0 MW: the cooling is the limit again (the heat
+#   followed in the play sheds search). The 2050 set stays in git 025ffb2.
 # Changes V6.56.1 -> V6.57.0 (user 12 December 2026: "an optimistic but credible set for 2050: big progress, no
 #   monstrous breakthrough"; THE MODEL CHANGES, values only): S TRM 2000 -> 1000 W peak, PAE 0.80 -> 0.75, edge 0.2 ->
 #   0.3 us, duty slope 0.05 -> 0.07, duty_max 0.65 -> 0.45, supply 1700 -> 600 W, buffer 25 -> 13.5 J; Ku TRM 75 -> 50 W,
@@ -430,7 +436,7 @@
 # Changes V6.15.0 -> V6.16.0 (roadmap step 4.1: electrical power, validated by the user on 25 October 2026)
 #   - The faces SHARE the ship total (8 MW): the sum of their mean bus draws (transmission + always-on consumption +
 #     pumps, through PSU and distribution) is checked against it; a face may exceed 2 MW when the others draw less,
-#     up to its feeder (face_max_draw_w, 8.48 MW since V6.57.0; was 8 MW entered) and the operator's optional cap (mission face_elec_mw: a number,
+#     up to its feeder (face_max_draw_w, 19.35 MW since V6.56.1, 8.48 MW in V6.57.0; was 8 MW entered) and the operator's optional cap (mission face_elec_mw: a number,
 #     a list of 4, or 0 = none). The search optimiser keeps the reference 2 MW per face to weigh energy against time.
 #   - overhead_frac (3 %) replaced by the always-on consumption: 2 ADCs (0.1 W) and 2 receive chains (S 0.5 W, Ku
 #     0.1 W) per TRM, beamforming 50 kW, control 2 kW (106.9 kW per face), pumps 2 % of the heat; CHAIN_EFF 0.945.
@@ -923,7 +929,7 @@ from core.rf import antenna
 from core.rf import detection
 from core.infra.params import P
 
-MODEL_VERSION = "6.57.0"
+MODEL_VERSION = "6.57.1"
 
 # =============================================================================
 # PARAMETERS -- all values come from radar_system.toml (core/infra/params.py): edit them there, not here.
@@ -1508,7 +1514,7 @@ def face_max_draw_w() -> float:
     return face_bus_draw_w(tx, heat)
 
 
-FACE_FEEDER_MAX_MW: float = face_max_draw_w() / 1e6       # step 4.1 (A); derived since V6.56.1 (8.48 MW, V6.57.0)
+FACE_FEEDER_MAX_MW: float = face_max_draw_w() / 1e6       # step 4.1 (A); derived since V6.56.1 (19.35 MW; 8.48 MW in V6.57.0)
 
 
 def face_elec_avail_w(elec_mw: float) -> float:
@@ -3542,16 +3548,16 @@ def selftest() -> int:
           and abs(active_mismatch(2.9, 75.0)["loss_db_per_pass"] - 1.82) < 0.05)
     check("Angle CRLB x margin = 1.13 x 0.436 TX beamwidths / sqrt(SNR)", abs(angle_k_tx("S") - 0.4927) < 0.003,
           f"({angle_k_tx('S'):.4f})")
-    check("Chain efficiency 0.943 and 1.754 MW electrical for TX at 2 MW (always-on 132.4 kW, step 4.1; V6.57.0)",
-          abs(CHAIN_EFF - 0.95 * 0.993) < 1e-6 and abs(non_tx_power_w() - 132360.0) < 1.0
-          and abs(face_elec_avail_w(2.0) - 1.75434e6) < 1e2)
-    check("PAE: S 0.75 at d_ref, edges -1.5 % on 20 us, duty derating -2.45 % at d = 0.45; Ku 0.58 (V6.57.0)",
-          abs(pae(BAND_S, 1e-3) - 0.75 * 1e-3 / (1e-3 + 0.3e-6)) < 1e-12
-          and abs(pae(BAND_S, 20e-6) / 0.75 - 20 / 20.3) < 1e-12
-          and abs(pae(BAND_S, 1e-3, 0.45) / pae(BAND_S, 1e-3) - (1 - 0.07 * 0.35)) < 1e-12
-          and abs(pae(BAND_KU, 1e-3) - 0.58 * 1e-3 / (1e-3 + 0.2e-6)) < 1e-12)
-    check("tau_max from the buffer: S 2.03 ms, Ku 2.09 ms (V6.57.0)", abs(tau_max_s(BAND_S) - (2.025e-3 - 0.3e-6)) < 1e-12
-          and abs(tau_max_s(BAND_KU) - (2.088e-3 - 0.2e-6)) < 1e-12)
+    check("Chain efficiency 0.945 and 1.784 MW electrical for TX at 2 MW (always-on 106.9 kW, step 4.1)",
+          abs(CHAIN_EFF - 0.94525) < 1e-6 and abs(non_tx_power_w() - 106880.0) < 1.0
+          and abs(face_elec_avail_w(2.0) - 1.78362e6) < 1e2)
+    check("PAE: S 0.80 at d_ref, edges -1 % on 20 us, duty derating -2.75 % at d = 0.65; Ku 0.65",
+          abs(pae(BAND_S, 1e-3) - 0.8 * 1e-3 / (1e-3 + 0.2e-6)) < 1e-12
+          and abs(pae(BAND_S, 20e-6) / 0.8 - 20 / 20.2) < 1e-12
+          and abs(pae(BAND_S, 1e-3, 0.65) / pae(BAND_S, 1e-3) - (1 - 0.05 * 0.55)) < 1e-12
+          and abs(pae(BAND_KU, 1e-3) - 0.65 * 1e-3 / (1e-3 + 0.1e-6)) < 1e-12)
+    check("tau_max from the buffer: S 2.0 ms, Ku 2.08 ms", abs(tau_max_s(BAND_S) - (2.0e-3 - 0.2e-6)) < 1e-12
+          and abs(tau_max_s(BAND_KU) - (2.08e-3 - 0.1e-6)) < 1e-12)
 
     check("S 2.8 GHz: WF-LRS playable", [w.name for w in playable(2.8, 0.0)] == ["WF-LRS"])
     check("Ku 14.0 GHz: nothing playable (no Ku waveform in catalogue, no search in Ku)", playable(14.0, 0.0) == [])
@@ -3599,7 +3605,7 @@ def selftest() -> int:
           < 0.005 and abs(straddle_doppler_db() - 0.07) < 0.005,
           f"({cfar_loss_db():.3f}, {straddle_range_db(-25.0):.3f}, {straddle_doppler_db():.3f})")
     snr = db_to_lin(snr_mean_db)
-    r_hand = ((4900 * 1000.0 / 4) * gt * gr * lam ** 2 * 1000.0 * 200e-6 * 24
+    r_hand = ((9.8e6 / 4) * gt * gr * lam ** 2 * 1000.0 * 200e-6 * 24
               / ((4 * math.pi) ** 3 * K_BOLTZ * BAND_S.t_sys_k * db_to_lin(l_db) * snr)) ** 0.25 / 1000.0
     l_pre = 10 ** ((0.3 + 0.35 + 0.2) / 10)
     nf_adc = 10.0 - (6.02 * 13 + 1.76) - 10 * math.log10(1.380649e-23 * 290 * 250e6 * 1e3)   # 13 bits, +10 dBm, 250 Msps

@@ -3341,3 +3341,17 @@ environment). A search volume says where tracks FORM, not where they live. Decis
   it stopped), under `shed_resume_frac` 0.7 the shedding stops; P0-P3 never shed, an overheat alert above the buffer.
   Player: a "heat buffer" line in the radar data box (per face %, "P5 shed" / "P4 shed", OVERHEAT). Test
   `test_heat_sheds_search_then_resumes_identically` (both schedulers, other steps, snapshot).
+
+### Phase 6, 12 December 2026 (late evening): back to the optimistic transmit values (V6.57.1)
+
+- After the N3 of V6.57.0 (refrozen, 78e0264), the user asked whether the optimiser should not fill the volumes short
+  of range while resources remain: it does; the positions short of range are at full power per look (the faces used
+  at most 20 % of their time), so the limit is the energy one look can hold (longest pulse, duty, coherence, scan
+  loss), not the resources. **The user then switched back to the optimistic values from before the change**
+  (model V6.57.1): every value of the 2050 set back to its V6.56.1 value (S 2 kW / Ku 75 W peak, PAE 0.80 / 0.65,
+  duty 0.65, supply 1 700 / 80 W, buffer 25 / 1.2 J, ADC 0.1 W, distribution 0.995, coolant 2.5 kJ/(kg K) /
+  3 000 W/(m2 K) / x10, Tj 225 C, face loop 200 L/s and 2 500 L, backend 31 L/s, rejection 35 MW). Kept from the same
+  day: the face maximum derived (19.35 MW, radar 77.4 MW of the ship's 150 MWe), the heat followed in the play with
+  the P5 / P4 shedding, the face cap flag fix, the N3 phases one after the other. Worst continuous heat: 5.7 MW per
+  face loop (capacity 8.0), 1.1 MW per backend loop (1.24), 27.1 MW for the radar (35). The 2050 set stays in git
+  (025ffb2, 78e0264).
