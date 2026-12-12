@@ -342,15 +342,140 @@ def _shape_margin(sec: dict, phi: np.ndarray, eps: np.ndarray) -> np.ndarray:
     return np.minimum(m_eps, (0.5 * span - dphi) * np.cos(np.radians(e)))
 
 
-def face_margin(k: int, d: np.ndarray) -> np.ndarray:
+def face_margin(k: int, d: np.ndarray, seam_tol_deg: float = 0.0) -> np.ndarray:
     """Signed margin (deg, > 0 inside) of ship-frame unit directions d (n, 3) to the zone face k owns (the rule of
-    optimizer.face_of: its side of the +/-45 deg meridian planes, inside its scan-limit cone)."""
+    optimizer.face_of: its side of the +/-45 deg meridian planes, inside its scan-limit cone). seam_tol_deg: the
+    side of the meridian planes widened by this (the seams between faces closed in a display)."""
     t = math.radians(rm.SECTOR_TILT_DEG)
     sin_lim = math.sin(math.radians(rm.SECTOR_RADIUS_DEG))
     n, eu, ev = mo.face_frame(FACE_PHI_DEG[k])
     w, u, v = d @ np.asarray(n), d @ np.asarray(eu), d @ np.asarray(ev)
-    m = np.minimum.reduce([w, w * math.cos(t) - v * math.sin(t) - np.abs(u), sin_lim - np.sqrt(u * u + v * v)])
+    m = np.minimum.reduce([w, w * math.cos(t) - v * math.sin(t) - np.abs(u) + math.radians(seam_tol_deg),
+                           sin_lim - np.sqrt(u * u + v * v)])
     return np.degrees(m)
+
+
+# User, 12 December 2026: the cut lines (the volume's edge, the faces' coverage -- the dead cone --, the horizon) were
+# the linear interpolation of their margin over the raster's 1 deg triangles: zigzags of segments from 0.002 to 1 deg,
+# rippled walls whose silhouette drew radial strokes. Now the mesh is refined to CUT_STEP_DEG along the cut, then each
+# point of the cut is put back on the true line (margin = 0, a few Newton steps on the sphere).
+CUT_STEP_DEG = 0.25                    # [D] the cut lines resampled to this (user, 12 December 2026)
+_CUT_NEWTON = 4                        # Newton steps putting a cut's point back on its line
+
+
+def _tangent_grad(f_of, d: np.ndarray, h_deg: float = 0.01) -> np.ndarray:
+    """The gradient of f_of (deg of margin per deg of angle) at unit directions d, as tangent vectors."""
+    a = np.where(np.abs(d[:, 2:3]) < 0.9, np.array([[0.0, 0.0, 1.0]]), np.array([[1.0, 0.0, 0.0]]))
+    t1 = np.cross(d, a)
+    t1 /= np.linalg.norm(t1, axis=1)[:, None]
+    t2 = np.cross(d, t1)
+    h = math.radians(h_deg)
+
+    def at(v):
+        return np.asarray(f_of(v / np.linalg.norm(v, axis=1)[:, None]), float)
+    g1 = (at(d + h * t1) - at(d - h * t1)) / (2.0 * h_deg)
+    g2 = (at(d + h * t2) - at(d - h * t2)) / (2.0 * h_deg)
+    return g1[:, None] * t1 + g2[:, None] * t2
+
+
+def _refine_for_cut(poly: pv.PolyData, f_of) -> pv.PolyData:
+    """poly (triangles on a sphere) refined to CUT_STEP_DEG in the cells f_of crosses 0 in (conforming, as
+    _refine_near_limb), back on its sphere."""
+    if not poly.n_points:
+        return poly
+    tri = poly.triangulate()
+    rad = float(np.median(np.linalg.norm(tri.points, axis=1)))
+    pts = tri.points / np.linalg.norm(tri.points, axis=1)[:, None]
+    cells = tri.faces.reshape(-1, 4)[:, 1:].copy()
+    lim = math.radians(CUT_STEP_DEG)
+    a0, b0 = pts[cells[:, 0]], pts[cells[:, 1]]
+    # (as many passes as halve the raster's edges down to the step: a neighbour split on one edge keeps a long edge
+    # and, marked again at each pass, was cut into slivers down to 0.004 deg)
+    passes = max(0, min(6, int(math.ceil(math.log2(max(float(np.max(np.linalg.norm(b0 - a0, axis=1))), lim)
+                                                       / lim)))))
+    # (only a band of cells round the cut refined, two rings past the cells it crosses: the passes sorted every edge
+    # of the whole mesh, 2 s a volume; the band's own rim is never split, the rest joins it unchanged)
+    f = np.asarray(f_of(pts), float)
+    fc = f[cells]
+    band = (fc.max(axis=1) >= 0.0) & (fc.min(axis=1) < 0.0)
+    for _ in range(2):
+        on = np.zeros(len(pts), bool)
+        on[cells[band].ravel()] = True
+        band = on[cells].any(axis=1)
+    rest, cells = cells[~band], cells[band]
+    for _ in range(passes):
+        f = np.asarray(f_of(pts), float)
+        fc = f[cells]
+        a, b, c = pts[cells[:, 0]], pts[cells[:, 1]], pts[cells[:, 2]]
+        longest = np.max([np.linalg.norm(b - a, axis=1), np.linalg.norm(c - b, axis=1),
+                          np.linalg.norm(a - c, axis=1)], axis=0)
+        near = (fc.max(axis=1) >= 0.0) & (fc.min(axis=1) < 0.0)       # (the cells the cut crosses)
+        mark = near & (longest > lim)
+        if not mark.any():
+            break
+        pts, cells = _refine_pass(pts, cells, mark)
+    cells = np.vstack([rest, cells])
+    faces = np.column_stack([np.full(len(cells), 3), cells]).astype(np.int64).ravel()
+    return pv.PolyData(pts * rad, faces)
+
+
+def _cut_on_line(mesh: pv.PolyData, f_of, sign: float = 1.0) -> pv.PolyData:
+    """The part of mesh where sign x f_of >= 0, the points of the cut put back on f_of = 0 (mesh: _refine_for_cut's;
+    both sides of one mesh get the same points along the cut)."""
+    if not mesh.n_points:
+        return pv.PolyData()
+    u = mesh.points / np.linalg.norm(mesh.points, axis=1)[:, None]
+    out = _cut(mesh, sign * np.asarray(f_of(u), float))
+    if not out.n_points:
+        return out
+    # (a row of the raster exactly on the line -- f = 0 there, e.g. a cap's rim at elevation 0 -- had the clip make a
+    # second point on each of its points, a second rim on the first: a double wall, user 12 December 2026; merged,
+    # and the cells of no area left dropped)
+    out.cell_data.clear()
+    out = out.clean(tolerance=1e-7 * float(np.max(np.linalg.norm(out.points, axis=1))), absolute=True).triangulate()
+    c = out.faces.reshape(-1, 4)[:, 1:]
+    p = out.points
+    area2 = np.linalg.norm(np.cross(p[c[:, 1]] - p[c[:, 0]], p[c[:, 2]] - p[c[:, 0]]), axis=1)
+    keep = area2 > 1e-12 * float(np.max(area2)) if len(area2) else area2.astype(bool)
+    if not keep.all():
+        out = out.extract_cells(np.flatnonzero(keep)).extract_surface(algorithm="dataset_surface")
+        out = out.clean(tolerance=0.0)
+    if not out.n_points:
+        return out
+    fi = np.asarray(out.point_data["f"], float) if "f" in out.point_data else None
+    out.point_data.clear()
+    if fi is None:
+        return out
+    new = np.flatnonzero(np.abs(fi) < 1e-9)              # (the points the clip made on the cut)
+    if not len(new):
+        return out
+    r = np.linalg.norm(out.points[new], axis=1)
+    d = out.points[new] / r[:, None]
+    best, fb = d.copy(), np.abs(np.asarray(f_of(d), float))
+    cap = math.radians(2.0 * CUT_STEP_DEG)
+    for _ in range(_CUT_NEWTON):
+        f = np.asarray(f_of(d), float)
+        g = _tangent_grad(f_of, d)
+        g2 = np.einsum("ij,ij->i", g, g)
+        ok = g2 > 1e-12
+        step = np.zeros_like(d)
+        step[ok] = -np.radians(f[ok])[:, None] * g[ok] / g2[ok][:, None]
+        n = np.linalg.norm(step, axis=1)
+        step *= np.minimum(1.0, cap / np.maximum(n, 1e-15))[:, None]
+        d = d + step
+        d /= np.linalg.norm(d, axis=1)[:, None]
+        fa = np.abs(np.asarray(f_of(d), float))
+        better = fa < fb
+        best[better], fb[better] = d[better], fa[better]
+    pts = np.array(out.points)
+    pts[new] = best * r[:, None]
+    out.points = pts
+    return out
+
+
+def _cut_exact(poly: pv.PolyData, f_of) -> pv.PolyData:
+    """The part of poly where f_of >= 0, along the true line (B, user 12 December 2026)."""
+    return _cut_on_line(_refine_for_cut(poly, f_of), f_of)
 
 
 def _region(grid: SphereGrid, sec: dict, radius: float) -> pv.PolyData:
@@ -404,19 +529,24 @@ def _covered_whole(grid: SphereGrid, sec: dict, eps_min: float, eps_max: float) 
     region = _region(grid, sec, 1.0)
     if not region.n_points:
         return pv.PolyData()
-    d = region.points / np.linalg.norm(region.points, axis=1)[:, None]
-    phi, eps = _dirs_angles(d)
-    m_win = np.minimum(eps - eps_min, eps_max - eps)
-    cover = np.max([np.minimum(face_margin(k, d), m_win) for k in range(4)], axis=0)
-    # (two faces' zones meet with a margin of 0 on their common planes: a small tolerance, else the cut runs along
-    # every seam)
-    return _cut(region, np.minimum(sector_margin(sec, phi, eps), cover + COVER_SEAM_TOL_DEG))
+
+    def f_of(d):
+        phi, eps = _dirs_angles(d)
+        m_win = np.minimum(eps - eps_min, eps_max - eps)
+        # (two faces' zones meet with a margin of 0 on their common planes: a small tolerance there, else the cut
+        # runs along every seam; on the seams only -- added to the whole margin, it made a false covered strip
+        # 0.05 deg wide along the dead cone, drawn as a double wall, user 12 December 2026)
+        cover = np.max([np.minimum(face_margin(k, d, seam_tol_deg=COVER_SEAM_TOL_DEG), m_win) for k in range(4)],
+                       axis=0)
+        return np.minimum(sector_margin(sec, phi, eps), cover)
+    return _cut_exact(region, f_of)
 
 
 def build_sector_split_smooth(grid: SphereGrid, sec: dict, eps_min: float = -90.0, eps_max: float = 90.0,
-                              radius: float = 1.015) -> Tuple[pv.PolyData, pv.PolyData, pv.PolyData]:
+                              radius: float = 1.015, faces: bool = True
+                              ) -> Tuple[pv.PolyData, pv.PolyData, pv.PolyData]:
     """build_sector_split with smooth edges: (executed volumes, cell data "face"; the outline of the whole watched
-    volume; the coverage hole)."""
+    volume; the coverage hole). faces False: the executed volumes not made (empty), the outline and the hole only."""
     region = _region(grid, sec, radius)
     if not region.n_points:
         return pv.PolyData(), pv.PolyData(), pv.PolyData()
@@ -429,7 +559,12 @@ def build_sector_split_smooth(grid: SphereGrid, sec: dict, eps_min: float = -90.
     for k in range(4):
         mk = np.minimum(face_margin(k, d), m_win)
         cover.append(mk)
-        part = _cut(region, np.minimum(s, mk))
+
+        def f_of(d_, k=k):
+            ph_, ep_ = _dirs_angles(d_)
+            return np.minimum(sector_margin(sec, ph_, ep_),
+                              np.minimum(face_margin(k, d_), np.minimum(ep_ - eps_min, eps_max - ep_)))
+        part = _cut_exact(region, f_of) if faces else pv.PolyData()
         if part.n_points:
             part.cell_data["face"] = np.full(part.n_cells, k, np.int8)
             executed = part if not executed.n_points else executed.append_polydata(part)
@@ -558,18 +693,21 @@ def _refine_pass(pts: np.ndarray, cells: np.ndarray, mark: np.ndarray) -> Tuple[
     return pts, np.vstack(out)
 
 
-def split_at_limb(poly: pv.PolyData, limb) -> List[Tuple[str, pv.PolyData]]:
+def split_at_limb(poly: pv.PolyData, limb, exact: bool = False) -> List[Tuple[str, pv.PolyData]]:
     """A unit-sphere mesh cut along the horizon: [("sky", ...), ("ground", ... refined near the horizon)]; the whole
     mesh as ("sky", ...) without a surface."""
     if limb is None or not poly.n_points:
         return [("sky", poly)]
     margin_of = limb[0]
-    m = margin_of(_unit(poly))
     out = []
-    up = _cut(poly, m)
+    if exact:                                  # (B: both sides of one refined mesh, the same points on the horizon)
+        mesh = _refine_for_cut(poly, margin_of)
+        up, down = _cut_on_line(mesh, margin_of, 1.0), _cut_on_line(mesh, margin_of, -1.0)
+    else:
+        m = margin_of(_unit(poly))
+        up, down = _cut(poly, m), _cut(poly, -m)
     if up.n_points:
         out.append(("sky", up))
-    down = _cut(poly, -m)
     if down.n_points:
         out.append(("ground", _refine_near_limb(down, margin_of)))
     return out
@@ -1092,6 +1230,9 @@ def build_sector_volume_km_smooth(grid: SphereGrid, sec: dict, eps_min: float = 
     return cap if not walls.n_points else cap.append_polydata(walls)
 
 
+PIECE_SKY, PIECE_GROUND, PIECE_WALL, PIECE_INNER, PIECE_CONE = 0, 1, 2, 3, 4   # a volume's pieces (cell data "piece")
+
+
 def build_sector_volumes_km_smooth(grid: SphereGrid, sec: dict, eps_min: float = -90.0, eps_max: float = 90.0,
                                    sky: Optional[dict] = None, whole: bool = False
                                    ) -> Tuple[List[Tuple[int, pv.PolyData]], pv.PolyData]:
@@ -1099,7 +1240,8 @@ def build_sector_volumes_km_smooth(grid: SphereGrid, sec: dict, eps_min: float =
     radar, and the outline of the whole watched volume (km); one cut for all. whole (user, 12 December 2026: the
     responsibility zones off): one volume, key -1, the faces' parts joined (no wall along their seams), the parts no
     face ever scans left out (the dead cone at the rear: user, 12 December 2026)."""
-    executed, outline, _hole = build_sector_split_smooth(grid, sec, eps_min, eps_max, radius=1.0)
+    executed, outline, _hole = build_sector_split_smooth(grid, sec, eps_min, eps_max, radius=1.0,
+                                                         faces=not whole)   # (whole: the faces' parts not used)
     if whole:
         executed = _covered_whole(grid, sec, eps_min, eps_max)
     r = float(sec["range_km"])
@@ -1120,19 +1262,38 @@ def build_sector_volumes_km_smooth(grid: SphereGrid, sec: dict, eps_min: float =
         cap0 = executed.extract_cells(ids).extract_surface(algorithm="dataset_surface")
         cap0.cell_data.clear()
         vol = pv.PolyData()
-        for side, sub in split_at_limb(cap0, limb):         # each side at the range its directions need
+        for side, sub in split_at_limb(cap0, limb, exact=True):   # each side at the range its directions need
             cap = sub.copy()
-            cap.points = _unit(sub) * r_of(_unit(sub))[:, None]
+            u = _unit(sub)
+            rr = np.asarray(r_of(u), float)
+            if limb is not None:
+                # A (user, 12 December 2026): a point ON the horizon took either side's range at random (the ray
+                # grazes the body): a band of radial slivers. The sky side's at the range just above the horizon,
+                # the ground side's at the horizon distance; the tangent cone joins them
+                on = np.abs(limb[0](u)) <= _LIMB_TOL_DEG
+                if on.any():
+                    if side == "sky":
+                        g = _tangent_grad(limb[0], u[on])
+                        g /= np.maximum(np.linalg.norm(g, axis=1), 1e-12)[:, None]
+                        up = u[on] + math.radians(2.0 * _LIMB_TOL_DEG) * g
+                        rr[on] = np.asarray(r_of(up / np.linalg.norm(up, axis=1)[:, None]), float)
+                    else:
+                        rr[on] = np.minimum(np.asarray(limb[1](u[on]), float), r)
+            cap.points = u * rr[:, None]
             walls = _walls_except_limb(sub, cap, None if limb is None else limb[0], on_relief, inner_of)
-            piece = cap if not walls.n_points else cap.append_polydata(walls)
             inner = _inner_cap(cap, inner_of)
-            if inner.n_points:
-                piece = piece.append_polydata(inner)
-            if side == "sky":
-                cone = _limb_wall(cap, limb)
-                piece = piece if not cone.n_points else piece.append_polydata(cone)
+            cone = _limb_wall(cap, limb) if side == "sky" else pv.PolyData()
+            # C (user, 12 December 2026): each piece tagged, its limits drawn where two pieces meet (suite.sim_view)
+            piece = pv.PolyData()
+            for p_, tag in ((cap, PIECE_SKY if side == "sky" else PIECE_GROUND), (walls, PIECE_WALL),
+                            (inner, PIECE_INNER), (cone, PIECE_CONE)):
+                if p_.n_points and p_.n_cells:
+                    p_ = pv.PolyData(p_.points, p_.faces)
+                    p_.cell_data["piece"] = np.full(p_.n_cells, tag, np.int8)
+                    piece = p_ if not piece.n_points else piece.append_polydata(p_)
             vol = piece if not vol.n_points else vol.append_polydata(piece)
         if vol.n_points:
+            vol.set_active_scalars(None)                    # (drawn in its colour, never by its tags)
             parts.append((k, vol))
     if outline.n_points:
         outline = place_outline(outline, r_of, limb)
