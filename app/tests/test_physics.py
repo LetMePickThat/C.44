@@ -84,8 +84,8 @@ def test_range_scales_as_rcs_quarter_power(wf, f, th):
 def test_range_scales_as_peak_power_quarter_power(tmp_path):
     """16x the S TRM peak power -> 2x the range (R ~ P^(1/4)), and the change reaches solve() from the parameter file.
     The TRM buffer is scaled with it, so the buffer droop (pulse energy / buffer) stays the same."""
-    text = _replace_value(_default_toml(), "band.S", "p_pk_trm_w ", "2000.0", "32000.0")
-    text = _replace_value(text, "band.S", "e_buf_trm_j ", "25.0", "400.0")
+    text = _replace_value(_default_toml(), "band.S", "p_pk_trm_w ", "1000.0", "16000.0")
+    text = _replace_value(text, "band.S", "e_buf_trm_j ", "13.5", "216.0")
     out = _run_with_params(text, "from core.rf import radar_model as rm\n"
                                  "print(rm.solve(rm.WF_LRS, 2.8, 0.0, rm.TARGETS['ST']).range_km)", tmp_path)
     assert float(out) / rm.solve(rm.WF_LRS, 2.8, 0.0, rm.TARGETS["ST"]).range_km == pytest.approx(2.0, rel=1e-12)
@@ -907,20 +907,20 @@ def test_time_on_air_at_least_energy_over_peak_power(runs):
 def test_longest_pulse_follows_the_trm_buffer(tmp_path):
     """The longest S candidate pulse is derived from the buffer (frac x E x pae_sat / P_pk - t_edge), and solve()
     accepts it."""
-    assert max(mo.TAU_CAND) == pytest.approx(0.2 * 25.0 * 0.8 / 2000.0 - 0.2e-6) == rm.tau_max_s(rm.BAND_S)
+    assert max(mo.TAU_CAND) == pytest.approx(0.2 * 13.5 * 0.75 / 1000.0 - 0.3e-6) == rm.tau_max_s(rm.BAND_S)   # V6.57.0
     rm.solve(mo.make_wf("t", max(mo.TAU_CAND), 1, 3e-3, 75.0, 1, "NONCOHERENT"), 2.8, 0.0, rm.TARGETS["ST"])
-    text = _replace_value(_default_toml(), "band.S", "e_buf_trm_j ", "25.0", "10.0")
+    text = _replace_value(_default_toml(), "band.S", "e_buf_trm_j ", "13.5", "10.0")
     out = _run_with_params(text, "from core.plan import optimizer as mo\nprint(max(mo.TAU_CAND))", tmp_path)
-    assert float(out) == pytest.approx(0.2 * 10.0 * 0.8 / 2000.0 - 0.2e-6)
+    assert float(out) == pytest.approx(0.2 * 10.0 * 0.75 / 1000.0 - 0.3e-6)
 
 
 # ----------------------------------------------------------------------------- TRM and transmit chain (step 1.3)
 def test_pae_law_per_band():
     """pae_sat x tau / (tau + t_edge) x min(1, 1 - a (d - d_ref)); single pulse at d_ref; capped below d_ref."""
-    for b, sat, edge, a in ((rm.BAND_S, 0.80, 0.2e-6, 0.05), (rm.BAND_KU, 0.65, 0.1e-6, 0.08)):
+    for b, sat, edge, a in ((rm.BAND_S, 0.75, 0.3e-6, 0.07), (rm.BAND_KU, 0.58, 0.2e-6, 0.10)):   # V6.57.0
         assert (b.pae_sat, b.pae_t_edge_s, b.pae_duty_slope) == (sat, edge, a)
         for tau in (10e-6, 1e-3):
-            for d in (0.3, 0.65):
+            for d in (0.3, 0.45):
                 assert rm.pae(b, tau, d) == pytest.approx(sat * tau / (tau + edge) * (1 - a * (d - 0.10)))
             assert rm.pae(b, tau, 0.01) == rm.pae(b, tau) == pytest.approx(sat * tau / (tau + edge))
     w = rm.Waveform("t", "SEARCH", "S", 100e-6, 8, 400e-6, 10.0)
@@ -929,26 +929,26 @@ def test_pae_law_per_band():
 
 
 def test_duty_ceiling_on_trains_only():
-    """The duty ceiling (0.65 in both bands) refuses a pulse train above it, not a single pulse; every candidate
-    train of the optimiser respects it."""
-    assert rm.BAND_S.duty_max == rm.BAND_KU.duty_max == 0.65
-    rm.Waveform("ok", "SEARCH", "S", 650e-6, 4, 1e-3, 10.0)
+    """The duty ceiling (0.45 in both bands since V6.57.0, was 0.65) refuses a pulse train above it, not a single
+    pulse; every candidate train of the optimiser respects it."""
+    assert rm.BAND_S.duty_max == rm.BAND_KU.duty_max == 0.45
+    rm.Waveform("ok", "SEARCH", "S", 450e-6, 4, 1e-3, 10.0)
     with pytest.raises(ValueError, match="duty"):
-        rm.Waveform("hot", "SEARCH", "S", 700e-6, 4, 1e-3, 10.0)
+        rm.Waveform("hot", "SEARCH", "S", 500e-6, 4, 1e-3, 10.0)
     rm.Waveform("single", "SEARCH", "S", 900e-6, 1, 1e-3, 10.0)     # one pulse: no train, no duty limit
-    assert all(w.n == 1 or w.duty <= 0.65 + 1e-12 for w in mo.candidate_waveforms({"range_km": 150.0}))
+    assert all(w.n == 1 or w.duty <= 0.45 + 1e-12 for w in mo.candidate_waveforms({"range_km": 150.0}))
 
 
 def test_buffer_droop_and_tau_max_from_the_buffer():
     """x = P_pk tau / PAE / E_buf; -10 log(1 - x / 2); the longest pulse sits on buffer_max_fraction = 0.2."""
     w = rm.WF_LRS
-    x = 2000.0 * w.tau_s / rm.pae_wf(w) / 25.0
+    x = rm.BAND_S.p_pk_trm_w * w.tau_s / rm.pae_wf(w) / rm.BAND_S.e_buf_trm_j
     assert rm.solve(w, 2.8, 0.0, rm.TARGETS["ST"]).losses["buffer_droop"] == pytest.approx(-10 * math.log10(1 - x / 2))
     for b in (rm.BAND_S, rm.BAND_KU):
         tmax = rm.tau_max_s(b)
         e = b.p_pk_trm_w * tmax / rm.pae(b, tmax)
         assert e / b.e_buf_trm_j == pytest.approx(0.2)
-    assert rm.tau_max_s(rm.BAND_S) == pytest.approx(2.0e-3, abs=1e-6) and rm.tau_max_s(rm.BAND_KU) == pytest.approx(2.08e-3, abs=1e-6)
+    assert rm.tau_max_s(rm.BAND_S) == pytest.approx(2.0247e-3, abs=1e-6) and rm.tau_max_s(rm.BAND_KU) == pytest.approx(2.0878e-3, abs=1e-6)
 
 
 def test_electrical_budget_and_dissipation(runs):
@@ -956,7 +956,7 @@ def test_electrical_budget_and_dissipation(runs):
     assert rm.face_elec_avail_w(2.0) == pytest.approx(2e6 * rm.CHAIN_EFF - rm.non_tx_power_w())   # step 4.1
     r = rm.solve(rm.WF_LRS, 2.8, 0.0, rm.TARGETS["ST"])
     assert r.p_avg_used_w == pytest.approx(rm.BAND_S.p_pk_total_w * rm.WF_LRS.duty / r.pae)
-    assert r.p_diss_trm_w == pytest.approx(2000.0 * rm.WF_LRS.duty * (1 / r.pae - 1))
+    assert r.p_diss_trm_w == pytest.approx(rm.BAND_S.p_pk_trm_w * rm.WF_LRS.duty * (1 / r.pae - 1))
     res = runs["mission_example.json"]
     for k, fc in res["tracking"]["faces"].items():
         if res["faces_total"][k]["positions"] > 0:
@@ -2729,7 +2729,7 @@ def test_always_on_consumption_and_bus_draw():
 
 def test_trm_supply_removes_waveforms():
     """C1-C2: a train beyond the TRM supply (mean power or buffer recharge) is refused, a single pulse never."""
-    w = rm.Waveform("k", "CONFIRM", "Ku", 1e-3, 8, 2e-3, 50.0, 1, "COHERENT")
+    w = rm.Waveform("k", "CONFIRM", "Ku", 1e-3, 8, 2.5e-3, 50.0, 1, "COHERENT")   # duty 0.4 (ceiling 0.45, V6.57.0)
     rm.trm_supply_check(w, rm.BAND_KU)
     weak = dataclasses.replace(rm.BAND_KU, trm_supply_w=10.0)
     with pytest.raises(ValueError):

@@ -3,8 +3,8 @@
 This document is **generated** by `tools/gen_reference_cases.py`; do not edit it by hand. It holds the reference cases of step 5.6: the verification matrix of the model (part A) and the reference missions of the frozen model (part B). The values of part B come from the test missions: **they are test values, not the performance of the radar**.
 
 - Model version: **V6.55.1**; stamp of the values `abc9158b644fb7fb`; archived on 2026-12-10 at commit `8a990b0`
-- Generated on 2026-12-11
-- Tests: 433; cited by the design reference: 272; not cited: 161
+- Generated on 2026-12-12
+- Tests: 435; cited by the design reference: 272; not cited: 163
 
 ## A. Verification matrix
 
@@ -38,7 +38,7 @@ For every model of the design reference (`Documentation/design/radar_design.tex`
 | Test | File | What it checks |
 |---|---|---|
 | `test_pae_law_per_band` | test_physics.py | pae_sat x tau / (tau + t_edge) x min(1, 1 - a (d - d_ref)); single pulse at d_ref; capped below d_ref. |
-| `test_duty_ceiling_on_trains_only` | test_physics.py | The duty ceiling (0.65 in both bands) refuses a pulse train above it, not a single pulse; every candidate train of the optimiser respects it. |
+| `test_duty_ceiling_on_trains_only` | test_physics.py | The duty ceiling (0.45 in both bands since V6.57.0, was 0.65) refuses a pulse train above it, not a single pulse; every candidate train of the optimiser respects it. |
 | `test_buffer_droop_and_tau_max_from_the_buffer` | test_physics.py | x = P_pk tau / PAE / E_buf; -10 log(1 - x / 2); the longest pulse sits on buffer_max_fraction = 0.2. |
 | `test_longest_pulse_follows_the_trm_buffer` | test_physics.py | The longest S candidate pulse is derived from the buffer (frac x E x pae_sat / P_pk - t_edge), and solve() accepts it. |
 | `test_tx_chain_from_its_components` | test_physics.py | PA-output convention: TX_chain = harmonic filter + circulator (shared with RX) + coupler + line. |
@@ -417,7 +417,7 @@ The scenario simulator (`test_sim.py`): it builds the flight and the truth, outs
 | `test_interface_types` | test_loop.py | 6.4-1 b: a look checks its fields; an echo carries measurable quantities only (no id, no class). |
 | `test_plan_select_compare_rebuild` | test_loop.py | 6.4-1 c (I1, I6, I7): the kept calculation at t_nav_s is selected (none, or the mission changed: refused with a message); the rebuilt result must equal the kept one (floats within the tolerance, "_" keys left out); the plan is cached next ... |
 | `test_oracle_echoes` | test_loop.py | 6.4-1 d (I3, I5, O1, O3): a look commanded at a body gives its echo (range, range rate, zero offsets, RCS at the look's frequency and polarisation = the run's geometry at a record, for a table body (KKV, FR) and a class body (SHIP)); 2 ... |
-| `test_journals_and_driver` | test_loop.py | 6.4-1 e (I1, I7): the radar journal and the scoring file read back what was written (versions checked); the driver reads the work file as the preparation does, refuses without a kept calculation at t_nav_s, else hands the radar its inputs ... |
+| `test_journals_and_driver` | test_loop.py | 6.4-1 e (I1, I7): the radar journal and the scoring file read back what was written (versions checked); the driver reads the work file as the preparation does, plays its mission plans or, without them, RULES LIGHT online (said), and hands ... |
 | `test_plan_identity_without_diagnostics` | test_loop.py | I6 b (user, 6 December 2026): the rebuilt plan skips the operator's diagnostics; the identity check leaves out the saturation table, the redundancies, their verdict summary, the redundancy advice (the others renumbered) and the saturation ... |
 | `test_look_tables_snr_within_tolerance` | test_loop.py | RMPv2 R1 b (decision C1, the user, 7 December 2026): the SNR read in the look tables (loop/tables.py) at any scan angle of a bin and any range stays within tool.loop.snr_table_tol_db of the full model (montecarlo.bin_model solved at that ... |
 | `test_online_scheduler_equals_the_offline_rule` | test_loop.py | RMPv2 R1 c (B1): with a single face the online scheduler starts every task when the offline rule of step 4.3 does (montecarlo._greedy: priority then deadline, no preemption, recharge pauses), advanced in several steps. |
@@ -428,11 +428,13 @@ The scenario simulator (`test_sim.py`): it builds the flight and the truth, outs
 | `test_outcome_of_a_look` | test_loop.py | RMPv2 R1 e (C1, C4, C5, B3, E5, O3): the SNR of an echo on the beam axis is the look table's, minus the structure's path loss; half a TX beam width off the axis the TX gain costs about 3 dB; a strong echo is always detected, a very weak ... |
 | `test_engine_played_equals_headless` | test_loop.py | RMPv2 R1 f (A1, T8): one engine for both modes: advanced by the play clock's steps (0.05 s) it gives exactly the looks, echoes and detections of the headless run (1 s steps) with the same seed; every look is answered by the oracle and ... |
 | `test_fast_scheduler_equals_the_online_scheduler` | test_loop.py | RMPv2 R1 g (spec section 9): the compiled scheduler gives exactly the events (instants, durations, kinds, priorities, releases, looks with their ids and geometry), the common slots and the recharge pauses of the Python online scheduler, ... |
+| `test_heat_sheds_search_then_resumes_identically` | test_loop.py | V6.56.1 (phase 2 of the cooling, user 12 December 2026): a face whose loop buffer fills sheds P5 then P4 (its tier-4 search waits), resumes under shed_resume_frac; the compiled scheduler follows the same heat and levels (same events), ... |
 | `test_fast_engine_equals_the_python_engine` | test_loop.py | RMPv2 R1 g (N2, N3): without false alarms the fast engine gives exactly the Python engine's looks, echoes and detections; with them, it is the same in the played mode (0.05 s steps) and headless (1 s steps); the oracle's pre-filter on ... |
 | `test_fast_engine_draws_statistically_equal` | test_loop.py | RMPv2 R1 g (N2): with false alarms the fast engine draws other values than the Python engine (its own generators), with the same laws: over 6 seeds, the false alarms and the echo detections of the two engines agree within 3 sigma ... |
 | `test_oracle_look_many_equals_one_at_a_time` | test_loop.py | RMPv2 R1 g: the oracle's batch (vectorised pre-filter, then the exact look) gives exactly the echoes, the RCS draws and the scoring rows of the looks answered one at a time, on looks at the bodies, near them and far off. |
 | `test_player_clock_to_engine_adapter` | test_loop.py | RMPv2 R5-min R5m-b1 (M10): the clock -> engine adapter. |
 | `test_player_search_beams` | test_loop.py | RMPv2 R5-min M20: the search beams of a frame. |
+| `test_player_export_to_display` | test_loop.py | Display speed point 1 (user, 12 December 2026): the engine process sends, turn by turn, the looks started in each span (each once) and what the steps added; the display's copy (suite.radar_layer._Mirror) gives the same beams, plots and ... |
 | `test_lattice_points_brought_back_to_the_scan_limit` | test_physics.py | B1-f (V6.53.5): on cells inside a 75-deg scan limit, the lattice keeps the points of occupancy squares straddling the limit; with r_max = sin(limit) none lies beyond it, the count is unchanged, the inner points do not move and the outer ... |
 | `test_no_scan_bin_beyond_the_scan_limit` | test_physics.py | V6.53.6 (KKV test S01, 8 December 2026): a sector reaching past the scan limit puts its lattice pointings, those brought back onto the limit included, in 1-deg bins inside the cone only; the 5-deg groups of the confirmation ... |
 | `test_plan_positions_are_the_scan_lattice_pointings` | test_physics.py | B1 (V6.53.4): positions_table counts, per face and 1-deg scan bin, the pointings of the scan order's lattice (mean over the frame shifts) on a small sector across two faces; a second call is served by the cache with the same table; the ... |
@@ -441,7 +443,7 @@ The scenario simulator (`test_sim.py`): it builds the flight and the truth, outs
 | `test_saturation_table_only_when_asked` | test_physics.py | User, 6 December 2026: the saturation table (5.2 P7) is never computed by default (more than an hour on a two-volume mission, the plan never depends on it); the mission's compute_saturation = true asks for it; the plan and the verdict's ... |
 | `test_pointer_turns_an_inertial_volume_and_loses_beyond_the_face` | test_pointing.py | A1: an inertial volume's pointing seen from a ship turning about Z is the planned one turned back by the angle turned (R^T d), within 1e-6 between two slices (first-order rate correction); a ship-frame volume is not turned; A3: a pointing ... |
 | `test_engines_turn_the_looks` | test_pointing.py | A1, A6: the same volume declared inertial (identity attitude at the plan: the same plan) gives, with a ship that does not turn, exactly the looks of the ship-frame volume (non-regression); with the ship turning about Z, the fast and Python ... |
-| `test_attitude_triggers_a_replan` | test_pointing.py | A4: the play plans again when the ship has turned by replan_attitude_deg since the plan's instant, seen in its navigation; not without navigation or below the angle. |
+| `test_attitude_triggers_a_replan` | test_pointing.py | A4: the play plans again when the ship has turned by replan_attitude_deg since the plan's instant, seen in its navigation; not without navigation or below the angle; one re-plan per turn (spec 8.15). |
 | `test_pointer_exact_with_the_navigation_of_many_instants` | test_pointing.py | A1 with RadarInputs.nav_many: every look turned exactly at its own instant (no slice): an inertial volume's pointing is R(t)^T d to 1e-12; a velocity-frame volume follows the orbit's axes. |
 | `test_progress_tracker` | test_progress.py | Weights from the last measured durations (P1), the bar moved by the sub-steps done and never past the end of the one running nor backwards, the label of the parts running, the durations kept for the next calculation; events written by set ... |
 | `test_progress_events_of_the_exact_calculation` | test_progress.py | Task c: the exact calculation with a progress file gives the same result as without; the file holds the sector (expected, begun, its frequency batches, its plan, ended) and the mission-level passes, and the measured durations are kept (the ... |

@@ -269,9 +269,13 @@ def _run_with_bar(prog: N3Progress, item: str, cmd, **kw) -> int:
 # with N3_CASE_WORKERS optimiser workers (RADAR_MAX_WORKERS); C7 the tests that do not read the cases run meanwhile on
 # N3_SUITE_WORKERS pytest workers, the snapshot tests after the cases; C8 the cost table is rebuilt only when stale.
 # Total processes ~ cases x (1 + workers) + suite workers, kept under the logical CPUs (Windows froze at 100 % CPU).
-N3_CASES_AT_ONCE = int(os.environ.get("N3_CASES_AT_ONCE", "2"))
+# (user, 12 December 2026: one thing at a time) the N3 phases run one after the other, each with every core: the
+# cases first (N3_CASES_AT_ONCE x N3_CASE_WORKERS = the cores), then the suite alone; they ran side by side before
+# (2 x 4 + 4 workers), the three fighting for the processor (the N3 of 12 December: 137 min)
+_CORES = os.cpu_count() or 8
 N3_CASE_WORKERS = int(os.environ.get("N3_CASE_WORKERS", "4"))
-N3_SUITE_WORKERS = int(os.environ.get("N3_SUITE_WORKERS", "4"))
+N3_CASES_AT_ONCE = int(os.environ.get("N3_CASES_AT_ONCE", str(max(1, _CORES // N3_CASE_WORKERS))))
+N3_SUITE_WORKERS = int(os.environ.get("N3_SUITE_WORKERS", str(_CORES)))
 
 
 def _start(prog: "N3Progress", item: str, cmd, env=None):
@@ -324,7 +328,8 @@ def _cost_table_current(py: str) -> bool:
 
 def full_pass() -> int:
     """N3: self-test, cost table (only when stale), every test case computed once (kept by tests/testbench.py with the
-    code fingerprint, T1), several at a time, while the tests that do not read the cases run; then the impact report
+    code fingerprint, T1), several at a time, then the tests that do not read the cases (alone, every core, 12 December
+    2026: the phases no longer side by side); then the impact report
     against the frozen snapshots (tests/.impact_last.md) and the snapshot tests (they read the cases already
     computed). Each item runs in its own process. The refreeze stays a decision: python tests/update_snapshots.py
     after reading the report (instant, from the computed cases)."""
@@ -349,7 +354,8 @@ def full_pass() -> int:
     suite = [("test suite (no snapshots)", [py, "-m", "pytest", "--testmon-noselect", "-rf", "-n", str(N3_SUITE_WORKERS),
                                             "--ignore", SNAPSHOT_TESTS, "--ignore", REFERENCE_TESTS],
               _trace_env("suite", reset=True, RADAR_N3_REGEN="1"))]
-    res.update(_run_concurrently(prog, jobs, N3_CASES_AT_ONCE, suite))
+    res.update(_run_concurrently(prog, jobs, N3_CASES_AT_ONCE))       # phase 1: the cases, every core
+    res.update(_run_concurrently(prog, suite, 1))                       # phase 2: the suite alone, every core
     res["impact report"] = _run_with_bar(prog, "impact report", [py, os.path.join("tests", "impact_report.py"),
                                                                  "-o", IMPACT_OUT])
     res["snapshot tests"] = _run_with_bar(prog, "snapshot tests", [py, "-m", "pytest", "--testmon-noselect", "-rf",

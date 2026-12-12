@@ -379,3 +379,4 @@ END OF DAY 2026-10-27 (desktop): model V6.32.0, commit of the day = intermediate
 
 STATUS 2026-12-06: 5.6 CLOSED, operator manual moved to new step 7.1 (phase 7, end of development; user). Roadmap progress table refreshed (6.x additions of 6 Dec: KKV flight, RCS truth, dispersion D-1..D-4, pointing jitter). User checked the chain FR RCS -> scenario editor -> scenario -> Pmiss import (GUI deltas later). NEXT: phase 6 from 6.4 (radar in the loop), frame it with the user first.
 STATUS 2026-12-10: SINC a-c2 done, SINC-d D1-D7 analysed (Sincerisation_specification.md section 7, recommendations, nothing coded). NEXT: the user's decision on each fix, then R5-min.
+STATUS 2026-12-12: power from the ship (face maximum derived), optimistic-credible 2050 transmit set V6.57.0, cooling resized (15 MW to confirm), heat shedding P5/P4 in the play (025ffb2). N3 running. NEXT: N3 result and refreeze, recompute the KKV test mission plans, check volumes at the performance limit.

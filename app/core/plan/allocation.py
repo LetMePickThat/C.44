@@ -705,7 +705,8 @@ def allocate_rule(mission: dict, res: dict) -> dict:
             p_["tracks_tenable"] = rec["tracks_tenable"]
         partial.append(p_)
     faces = {str(k): {"need_MW": need[k] / 1e6, "cap_MW": caps[k] / 1e6,
-                      "capped": caps[k] < b.ship_w * (1.0 - 1e-9),          # an operator cap below the ship's pool
+                      "capped": caps[k] < min(rm.FACE_FEEDER_MAX_MW * 1e6, b.ship_w) * (1.0 - 1e-9),   # an operator cap
+                      # below what the face can draw (its maximum, V6.56.1: the pool is 4 x that, no longer the limit)
                       "alloc_MW": rep["faces"][str(k)]["energy"] / 1e6,    # what the rule serves (W drawn)
                       "always_on_MW": its[0]["w"][k] / 1e6, "load": need[k] / caps[k] if caps[k] > 0 else math.inf}
              for k in range(4)}

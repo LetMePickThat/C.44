@@ -98,7 +98,7 @@ def test_progress_events_of_the_exact_calculation(tmp_path, monkeypatch):
     assert tr.state()["fraction"] == pytest.approx(1.0)
 
 
-def test_progress_dialog_of_rmp(tmp_path):
+def test_progress_dialog_of_rmp(tmp_path, monkeypatch):
     """Task d: the dialog of the exact calculation shows the Tracker's fraction (0-1000), the elapsed time, the time
     left and the part running with its sub-step (offscreen)."""
     import os
@@ -126,6 +126,8 @@ def test_progress_dialog_of_rmp(tmp_path):
     assert 500 <= dlg.bar.value() < 1000
     text = dlg.lbl_text.text()
     assert "elapsed" in text and "left" in text and "Sector S02 (2/2) - frequencies 0/10" in text
+    from PyQt5.QtWidgets import QMessageBox     # (11 December 2026: Cancel asks for a confirmation first; answered
+    monkeypatch.setattr(QMessageBox, "question", staticmethod(lambda *a, **k: QMessageBox.Yes))   # Yes, no window)
     asked = []                                  # P5: Cancel asks once, the window stays and says so
     dlg.cancel_requested.connect(lambda: asked.append(1))
     dlg.show()
@@ -251,8 +253,9 @@ def test_resume_with_a_volume_relieved_in_full(tmp_path, monkeypatch):
     a = dict(md.new_sector([]), id="A5_SHORT", phi_min_deg=310.0, phi_max_deg=340.0, eps_min_deg=0.0, eps_max_deg=20.0,
              rcs_m2=0.01, range_km=500.0, rr_target_s=5.0, v_close_max_mps=2000.0, **common)
     b = dict(md.new_sector(["A5_SHORT"]), id="B5_LONG", phi_min_deg=320.0, phi_max_deg=330.0, eps_min_deg=5.0,
-             eps_max_deg=15.0, rcs_m2=1000.0, range_km=3000.0, rr_target_s=10.0, v_close_max_mps=3000.0, **common)
-    mission = {"global": md.empty_mission()["global"], "sectors": [a, b]}
+             eps_max_deg=15.0, rcs_m2=1000.0, range_km=3000.0, rr_target_s=10.0, v_close_max_mps=3000.0,
+             allow_ambiguous=True, **common)       # (V6.57.0: A5_SHORT's trains are ambiguous at 3000 km over 12 % of
+    mission = {"global": md.empty_mission()["global"], "sectors": [a, b]}   # the scan; B allows it: relieved in full)
     raw = mo.run(mission, workers=1)
     by_id = {r["id"]: r for r in raw["sectors"]}
     assert by_id["B5_LONG"]["status"] == "RELIEVED" and by_id["B5_LONG"]["relieved_by"] == ["A5_SHORT"], by_id

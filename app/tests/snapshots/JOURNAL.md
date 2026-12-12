@@ -988,3 +988,23 @@ gaps A and E (real queue).
 - mission_veille500 2: CONE_D2 limited_by 'F2 energy' -> 'ship energy' (margin reuse and verdict).
 No verdict state and no constraint state changed (checked key by key). REFROZEN from the computed cases
 (update_snapshots.py, the 3 cases) with the user's OK. The archived reference (V6.55.1) not refrozen.
+
+## 12 December 2026 -- power from the ship, 2050 transmit set (model V6.57.0), heat in the play, REFROZEN
+
+N3 of 12 December 2026 (main PC, 136.9 min: the cases and the suite side by side, the last N3 of that kind; code
+025ffb2 + the fixes of this commit): self-test OK; the 10 cases computed; test suite 460 passed, 10 failed, 1 skipped:
+test_verdict_on_the_frozen_missions and test_instant_profile_prices_the_tracks_by_the_step_3_3_model (EXPECTED, the
+frozen outputs), the KKV test documents (mission plans of KKV test computed with the former model, to compute again),
+test_confirm x3 (PRE-EXISTING: they fail on 0163e1b too), two subprocess timeouts (300 s, processor shared by the
+phases), test_resume_with_a_volume_relieved_in_full (the pair no longer relieved: test adapted). Snapshots: 25760
+values differ in the 10 cases, from V6.57.0 (S TRM 1 kW / Ku 50 W peak, PAE 0.75 / 0.58, duty ceiling 0.45, face
+maximum 8.48 MW, radar 33.9 MW, cooling resized) and the face cap flag (allocation: capped = an operator cap below
+the face's maximum).
+- model: WF-LRS range -16.1 % (peak power / 2: x 0.5^(1/4)).
+- The volumes keep their range by longer waveforms (mission_example S02 50 -> 100 us, S03 100 -> 200 us and a
+  1500 us x 2 set): S time per face about x 2.0-2.1, energy +27 to +35 %; the heat load now reported per face.
+- Volume states: mission_redundancy_demo B5_LONG RELIEVED -> OK (A5_SHORT's waveforms no longer cover it cheaply;
+  A5_SHORT confirmation S2 -> KU1+7). Positions short of range (volumes at the performance limit): veille500
+  VEILLE_KV 1.3 -> 9.7 %, synthetic_mix KV 0.0 -> 0.5 %, sky_demo EARTH 0.5 -> 3.2 %, environment E_EARTH 18.5 ->
+  32.4 % and E_KKV_SPJ 0.0 -> 8.8 %; every other volume unchanged in state.
+REFROZEN from the computed cases (update_snapshots.py, the 10 cases) with the user's OK.

@@ -3542,16 +3542,16 @@ def selftest() -> int:
           and abs(active_mismatch(2.9, 75.0)["loss_db_per_pass"] - 1.82) < 0.05)
     check("Angle CRLB x margin = 1.13 x 0.436 TX beamwidths / sqrt(SNR)", abs(angle_k_tx("S") - 0.4927) < 0.003,
           f"({angle_k_tx('S'):.4f})")
-    check("Chain efficiency 0.945 and 1.784 MW electrical for TX at 2 MW (always-on 106.9 kW, step 4.1)",
-          abs(CHAIN_EFF - 0.94525) < 1e-6 and abs(non_tx_power_w() - 106880.0) < 1.0
-          and abs(face_elec_avail_w(2.0) - 1.78362e6) < 1e2)
-    check("PAE: S 0.80 at d_ref, edges -1 % on 20 us, duty derating -2.75 % at d = 0.65; Ku 0.65",
-          abs(pae(BAND_S, 1e-3) - 0.8 * 1e-3 / (1e-3 + 0.2e-6)) < 1e-12
-          and abs(pae(BAND_S, 20e-6) / 0.8 - 20 / 20.2) < 1e-12
-          and abs(pae(BAND_S, 1e-3, 0.65) / pae(BAND_S, 1e-3) - (1 - 0.05 * 0.55)) < 1e-12
-          and abs(pae(BAND_KU, 1e-3) - 0.65 * 1e-3 / (1e-3 + 0.1e-6)) < 1e-12)
-    check("tau_max from the buffer: S 2.0 ms, Ku 2.08 ms", abs(tau_max_s(BAND_S) - (2.0e-3 - 0.2e-6)) < 1e-12
-          and abs(tau_max_s(BAND_KU) - (2.08e-3 - 0.1e-6)) < 1e-12)
+    check("Chain efficiency 0.943 and 1.754 MW electrical for TX at 2 MW (always-on 132.4 kW, step 4.1; V6.57.0)",
+          abs(CHAIN_EFF - 0.95 * 0.993) < 1e-6 and abs(non_tx_power_w() - 132360.0) < 1.0
+          and abs(face_elec_avail_w(2.0) - 1.75434e6) < 1e2)
+    check("PAE: S 0.75 at d_ref, edges -1.5 % on 20 us, duty derating -2.45 % at d = 0.45; Ku 0.58 (V6.57.0)",
+          abs(pae(BAND_S, 1e-3) - 0.75 * 1e-3 / (1e-3 + 0.3e-6)) < 1e-12
+          and abs(pae(BAND_S, 20e-6) / 0.75 - 20 / 20.3) < 1e-12
+          and abs(pae(BAND_S, 1e-3, 0.45) / pae(BAND_S, 1e-3) - (1 - 0.07 * 0.35)) < 1e-12
+          and abs(pae(BAND_KU, 1e-3) - 0.58 * 1e-3 / (1e-3 + 0.2e-6)) < 1e-12)
+    check("tau_max from the buffer: S 2.03 ms, Ku 2.09 ms (V6.57.0)", abs(tau_max_s(BAND_S) - (2.025e-3 - 0.3e-6)) < 1e-12
+          and abs(tau_max_s(BAND_KU) - (2.088e-3 - 0.2e-6)) < 1e-12)
 
     check("S 2.8 GHz: WF-LRS playable", [w.name for w in playable(2.8, 0.0)] == ["WF-LRS"])
     check("Ku 14.0 GHz: nothing playable (no Ku waveform in catalogue, no search in Ku)", playable(14.0, 0.0) == [])
@@ -3599,7 +3599,7 @@ def selftest() -> int:
           < 0.005 and abs(straddle_doppler_db() - 0.07) < 0.005,
           f"({cfar_loss_db():.3f}, {straddle_range_db(-25.0):.3f}, {straddle_doppler_db():.3f})")
     snr = db_to_lin(snr_mean_db)
-    r_hand = ((9.8e6 / 4) * gt * gr * lam ** 2 * 1000.0 * 200e-6 * 24
+    r_hand = ((4900 * 1000.0 / 4) * gt * gr * lam ** 2 * 1000.0 * 200e-6 * 24
               / ((4 * math.pi) ** 3 * K_BOLTZ * BAND_S.t_sys_k * db_to_lin(l_db) * snr)) ** 0.25 / 1000.0
     l_pre = 10 ** ((0.3 + 0.35 + 0.2) / 10)
     nf_adc = 10.0 - (6.02 * 13 + 1.76) - 10 * math.log10(1.380649e-23 * 290 * 250e6 * 1e3)   # 13 bits, +10 dBm, 250 Msps
