@@ -1525,9 +1525,10 @@ def test_sim_view_offscreen(tmp_path):
     assert np.linalg.norm(v._screen_pts["K"]) == pytest.approx(np.linalg.norm(r[tr.row("K")] - r[0]), rel=1e-9)
     assert any(n.startswith(VOL) for n in v.plotter.actors) and DYN + "ship_axes" in v.plotter.actors
     v.cb_bodies.setChecked(True)                         # celestial objects at 1:1: the Moon at its true range
-    u = v.plotter.actors[DYN + "sbody_moon"].user_matrix
+    # (its place as drawn: a body under the mark size is a dot, its sphere not placed; user 12 December 2026)
+    c_moon = v._planets_drawn["moon"][0]
     T = eph.centuries_tt(scn.epoch(sc), 10.0)
-    assert np.linalg.norm(u[:3, 3]) == pytest.approx(np.linalg.norm(eph.moon_icrf_km(T) - r[0]), rel=1e-6)
+    assert np.linalg.norm(c_moon) == pytest.approx(np.linalg.norm(eph.moon_icrf_km(T) - r[0]), rel=1e-6)
     sun_dot = v._lab.get(DYN + "planet_lbl")             # its sphere, or its dot and name when under 3 px (user)
     assert v.plotter.actors[DYN + "sbody_sun"].GetVisibility() or (
         sun_dot is not None and sun_dot.actor.GetVisibility() and "Sun" in sun_dot._last)
