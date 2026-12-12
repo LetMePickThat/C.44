@@ -155,11 +155,18 @@ Each gap: what, why it matters, size (S / M / L), dependency.
 - **L**. Needs E, A1, B (admission).
 - **Status (12 December 2026): FRAMED and accepted** (Tracking_domain_specification.md section 6): threat levels
   given by the CMS (provisional CMS every 1 s, the radar only consumes them, new tracks at L4); TWS for L0-L3, Ku from
-  L4; L10 for close hostile KKVs (L9 at 0.1 s); F1-F12. Coding.
+  L4; L10 for close hostile KKVs (L9 at 0.1 s); F1-F12. **Coded and tested 13 December 2026** (`7e7f5c1`,
+  Tracking_domain_specification.md section 6.5): opening from the Ku confirmation, first update 0.2 s, cluster update
+  above 0.25 Ku beamwidth; the on-screen check by the user pending. Not yet: admission and re-plan on the tracks'
+  load (gap B).
 
 ### G. Characterisation and CMS
 - Radar characterisation from measurements only (RCS, kinematics); the CMS adds behaviour; identity never from the
   radar. **M**. Needs F.
+- **Status (13 December 2026): G1-G4 coded and tested** (`7e7f5c1`, Tracking_domain_specification.md section 7):
+  radar characterisation (S / Ku RCS, manoeuvre statistic, speed), class probabilities by the provisional CMS (Bayes
+  over the target library), behaviour cues (manoeuvre, separation), class on the track label. Not yet: length,
+  depolarisation, optics, deception verification, operator classification, a CMS of its own.
 
 ### H. Calibration as a function
 - Today a time share. To decide with the user: does a calibration have a state (age, drift of the phase / amplitude

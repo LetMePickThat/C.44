@@ -323,3 +323,45 @@ condition no longer holds (the levels' hysteresis).
 Also decided the same day (applied after the N3): the known-plot gate of the confirmation takes a floor of one S
 beamwidth (`max(3 sigma, 1 HPBW)`, the E14 merge rule; a radial 3-sigma gate on two axes leaked about 1 % per
 comparison).
+
+## 7. G: radar characterisation and the CMS's classes (user, 12 December 2026; coded 13 December 2026)
+
+The radar measures, the CMS judges (6.1): the track report carries the radar's measures and no class; the CMS
+returns the level and, for the display, its probable classes. Values [D].
+
+### 7.1 G1, radar characterisation (`loop/track.py`, `loop/confirm.py`)
+- S RCS of each associated S detection: its SNR less the radar's own constant at that range, scan and offset (the SNR
+  of a 0 dBsm echo), the mean range / Doppler / velocity losses added back, the estimate's noise of n samples
+  (a generator of its own: the confirmations' draws unchanged). The partition beam's TX loss is not added back (a
+  detection keeps the small draws): about -2 dB of bias at high SNR, a V2 weakness (Roadmap V2 table).
+- Ku RCS of each Ku update: the echo's apparent RCS scaled by the measured over the mean SNR (the detection
+  statistic).
+- The last `tool.loop.char_rcs_window` = 10 values per band: mean, spread, count.
+- Manoeuvre statistic: the normalised innovations of the last `char_nis_window` = 5 updates summed against the
+  chi-square quantile `char_nis_p` = 0.99 (ratio > 1: detected), and its Gaussian-equivalent z for the threat model.
+- Speed and its 1 sigma.
+
+### 7.2 G2, class probabilities by the CMS (`loop/cms.py` `classify`)
+- Bayes over the `[targets.*]` library, equal priors, every CMS tick, floor `cms.class_floor` = 0.01.
+- RCS per band against the class's (its mean over the aspect table, spread = the class spread and the aspect spread),
+  the RCS spread against the class's fluctuation (SW0 steady, SW1/2 5.6 dB, SW3/4 3.5 dB, plus
+  `cms.class_meas_sd_db` = 1 dB of measure), a manoeuvre once seen penalises the unpowered classes and a speed above a
+  class's v_close penalises it (`cms.class_eps` = 0.01: a penalty, not a veto).
+- The probabilities feed the capability of the threat score and the L10 rule.
+
+### 7.3 G3, behaviour by the CMS
+- The manoeuvre z feeds the intent's manoeuvre cue.
+- Separation: a track first seen within `cms.sep_window_s` = 10 s of its birth and within `cms.sep_km` = 5 km of a
+  track already known: the separation cue on both.
+- Identity `cms.default_identity` = unknown until an operator's classification (later, with the interface).
+
+### 7.4 G4, display
+- The track label: `T7 L9 KU KKV 0.81` (the most probable class and its probability, after the CMS's first answer).
+- The data box: the tracks counted by probable class, the top-level track's three most probable classes.
+
+### 7.5 Tests and limits
+- `tests/test_track.py`: characterisation of a held target (RCS within 3 dB, no manoeuvre on a constant velocity),
+  classification cases (decoy, KKV, debris, the floor, the speed penalty), the classes reaching the tracks, the
+  separation and manoeuvre cues.
+- Out of this version: length from the Ku resolution, depolarisation, the KKV's optics, deception verification,
+  operator classification, the CMS as a process of its own.
