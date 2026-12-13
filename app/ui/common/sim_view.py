@@ -2453,10 +2453,15 @@ class SimView(QWidget):
         by_job = {int(t.get("job", -1)): str(t.get("identity") or "pending") for t in trs if t.get("job", -1) >= 0}
         idents = [by_tid.get(int(getattr(p, "track", -1)), "pending") if getattr(p, "track", -1) >= 0
                   else by_job.get(int(p.job), "pending") for p, _a in plots]
+        # the plot's shape tells its band (user, 13 December 2026): S a square, Ku a round dot (one actor each)
+        shapes = (("", False), ("_ku", True))
         if not plots:
-            self._poly(name, np.zeros((0, 3)))
-            self._poly(f"{DYN}radar_plots_confirmed", np.zeros((0, 3)))
+            for sfx, _r in shapes:
+                self._poly(name + sfx, np.zeros((0, 3)))
+                self._poly(f"{DYN}radar_plots_confirmed{sfx}", np.zeros((0, 3)))
+                self._poly(f"{DYN}radar_plots_proj{sfx}", np.zeros((0, 3)))
             return
+        ku = np.array([p.band == "Ku" for p, _a in plots], bool)
         # gap E (user, 10 December 2026): the confirmed plots full and bigger, the rejected ones gone (plots_at), the
         # pending ones as before
         conf = np.array([self.radar.confirmed(p) for p, _a in plots], bool)
@@ -2477,19 +2482,24 @@ class SimView(QWidget):
                 rgba = np.empty((len(pts), 4), np.uint8)
                 rgba[:, :3] = rgb
                 rgba[:, 3] = np.clip(np.where(conf, 1.0, alpha) * 0.8 * 255.0, 0, 255).astype(np.uint8)
-                self._poly(f"{DYN}radar_plots_proj", flat, rgb=rgba, style="points", point_size=PLOT_SIZE_PX,
-                           render_points_as_spheres=False, lighting=False)
+                for sfx, round_ in shapes:
+                    sel = ku if round_ else ~ku
+                    self._poly(f"{DYN}radar_plots_proj{sfx}", flat[sel] if sel.any() else np.zeros((0, 3)),
+                               rgb=rgba[sel], style="points", point_size=PLOT_SIZE_PX,
+                               render_points_as_spheres=round_, lighting=False)
         rgb_all = np.array([_rgb(IDENTITY_COLORS.get(i_, "#FFFF00")) for i_ in idents], np.uint8)
-        for nm, sel, size, a in ((name, ~conf, PLOT_SIZE_PX, alpha),
-                                 (f"{DYN}radar_plots_confirmed", conf, CONFIRMED_SIZE_PX, np.ones(len(plots)))):
-            if not sel.any():
-                self._poly(nm, np.zeros((0, 3)))
-                continue
-            rgba = np.empty((int(sel.sum()), 4), np.uint8)
-            rgba[:, :3] = rgb_all[sel]
-            rgba[:, 3] = np.clip(a[sel] * 255.0, 0, 255).astype(np.uint8)
-            self._poly(nm, pts[sel], rgb=rgba, style="points", point_size=size, render_points_as_spheres=False,
-                       lighting=False)
+        for nm0, sel0, size, a in ((name, ~conf, PLOT_SIZE_PX, alpha),
+                                   (f"{DYN}radar_plots_confirmed", conf, CONFIRMED_SIZE_PX, np.ones(len(plots)))):
+            for sfx, round_ in shapes:
+                nm, sel = nm0 + sfx, sel0 & (ku if round_ else ~ku)
+                if not sel.any():
+                    self._poly(nm, np.zeros((0, 3)))
+                    continue
+                rgba = np.empty((int(sel.sum()), 4), np.uint8)
+                rgba[:, :3] = rgb_all[sel]
+                rgba[:, 3] = np.clip(a[sel] * 255.0, 0, 255).astype(np.uint8)
+                self._poly(nm, pts[sel], rgb=rgba, style="points", point_size=size, render_points_as_spheres=round_,
+                           lighting=False)
         # the data blocks, S and Ku each on its switch, in the colour of the classification (one label set each)
         for ident in sorted(set(idents)):
             for band, on in (("S", self.bt_plot_data.isChecked()), ("Ku", self.bt_ku_data.isChecked())):
