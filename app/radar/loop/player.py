@@ -370,7 +370,9 @@ class RadarPlayer:
                 if out is not None:
                     out["plots"].append(self._plots[-1])
         self._counts.append((float(st.t1_s), c))
-        ev = getattr(st, "ev", None)
+        ev = getattr(st, "sched_ev", None)              # (the tasks the scheduler executed: searches, confirmations,
+        if ev is None:                                    # Ku updates; st.ev holds the judged search looks only)
+            ev = getattr(st, "ev", None)
         if ev is not None:
             try:
                 self._load.take(self._eng, float(st.t1_s), ev)
@@ -423,7 +425,7 @@ class RadarPlayer:
             self._rev.popleft()
         while self._plots and self._plots[0].t_s < t_now - self.persist_s:
             self._plots.popleft()
-        while self._counts and self._counts[0][0] <= t_now - RATE_WINDOW_S:
+        while self._counts and self._counts[0][0] <= t_now - RATE_WINDOW_S + 1e-9:   # (float drift of the steps' t1)
             self._counts.popleft()
         while self._recent and self._recent[0][0] <= t_now - RATE_WINDOW_S:
             self._recent.popleft()

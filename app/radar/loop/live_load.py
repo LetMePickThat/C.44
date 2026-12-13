@@ -78,9 +78,12 @@ class LiveLoad:
             return CAL_COST
         if kind == "search":
             return by.get((k, b, "search", sec)) or by.get((k, b, "search", None)) or (0.0, 0.0, 0.0)
-        if kind in ("confirm", "init"):
-            return by.get((k, b, "confirm", sec)) or by.get((k, b, "confirm", None)) or (0.0, 0.0, 0.0)
-        ops, bits, mem = by.get((k, b, "track", sec)) or by.get((k, b, "track", None)) or (0.0, 0.0, 0.0)
+        if kind in ("confirm", "init"):          # (no confirmation stream, RULES LIGHT's S: a search dwell's cost)
+            return (by.get((k, b, "confirm", sec)) or by.get((k, b, "confirm", None))
+                    or by.get((k, b, "search", sec)) or by.get((k, b, "search", None)) or (0.0, 0.0, 0.0))
+        # (no tracking stream, RULES LIGHT: the band's confirmation dwell, the same Ku look)
+        ops, bits, mem = (by.get((k, b, "track", sec)) or by.get((k, b, "track", None))
+                          or by.get((k, b, "confirm", None)) or by.get((k, b, "search", None)) or (0.0, 0.0, 0.0))
         return ops + cp.TRACK_OPS, bits, mem                       # update, burn-through: a tracking dwell
 
     def take(self, eng, t1: float, ev: dict) -> None:
@@ -101,13 +104,15 @@ class LiveLoad:
             cost = np.zeros((n, 3))
             own = (src >= 0) & (src < len(self._src_cost))
             cost[own] = self._src_cost[src[own]]
-            for e in np.flatnonzero(~own):
-                cost[e] = self._inj.get((int(face[e]), int(band[e]), "job" if job[e] >= 0 else "inj"),
-                                        (0.0, 0.0, 0.0))
+            jobs = getattr(eng.sched, "_jobs", {}) or {}
+            for e in np.flatnonzero(~own):          # (a Ku track update is a job too: told by its label "track N")
+                lab = str(jobs.get(int(job[e]), ("",))[0]) if job[e] >= 0 else ""
+                kind = "job" if job[e] >= 0 and not lab.startswith("track") else "inj"
+                cost[e] = self._inj.get((int(face[e]), int(band[e]), kind), (0.0, 0.0, 0.0))
             for q in range(3):
                 acc[2 + q] = np.bincount(face, weights=cost[:, q], minlength=4)[:4]
         self._steps.append((float(t1), acc))
-        while self._steps and self._steps[0][0] <= t1 - self.window_s:
+        while self._steps and self._steps[0][0] <= t1 - self.window_s + 1e-9:   # (float drift of the steps' t1)
             self._steps.popleft()
 
     def reset(self) -> None:
