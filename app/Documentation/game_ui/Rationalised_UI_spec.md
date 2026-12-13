@@ -497,3 +497,8 @@ replay was computed). Script: `rationalised/make_screenshots.py after_v2`.
   e.g. "Display Ku plots" -> KU PLTS, "Display radar volumes" -> RDR VLMS; the others [D]), 9 characters wide; the
   former text in the tooltip, before its explanation. Off: dark in a grey frame; on: dark green in a light green
   frame (as TRUTH / RADAR / BOTH). A two-way choice is two such keys; the "partial" legend beside a pair is PART.
+- **Lucida Console in 10 and 14 points** (user, 13 December 2026: the font of NASA's study of the Orion displays'
+  legibility under vibration, 13 November 2008): 10 pt for every text, 14 pt for the page title; a Windows system
+  font, not shipped (DejaVu Sans Mono stands in where it is missing); the 3D views read a local copy without the Mac
+  Roman character map (app/cache/ui/, not committed), else VTK draws "²" as "≤". Screenshots no longer made again
+  (user): the prototype is checked by the user.

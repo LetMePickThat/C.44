@@ -57,15 +57,17 @@ WARNING = "#ff5a52"       # red
 WARNING_FILL = "#3d1412"
 
 # --------------------------------------------------------------------------------------------- typography
-# (user, 13 December 2026: DejaVu Sans Mono for every text of the prototype, the 3D views included -- the closest free
-# match of the Orion displays' font; shipped in assets/fonts/, Bitstream Vera / DejaVu licence, LICENSE_DEJAVU)
-FONT_UI = ("DejaVu Sans Mono",)
-FONT_KEY = ("DejaVu Sans Mono",)
-FONT_MONO = ("DejaVu Sans Mono",)
-FONT_PT = 9.0             # body text
-KEY_PT = 9.0              # soft keys' legends (capitals)
-LEGEND_PT = 8.5           # panels' and sections' legends (capitals)
-MONO_PT = 9.0             # values
+# (user, 13 December 2026: Lucida Console in 10 and 14 points, as the NASA study of the Orion displays' legibility
+# under vibration of 13 November 2008, which used it to reproduce the Orion display design; a Windows system font,
+# not shipped: DejaVu Sans Mono, shipped in assets/fonts/, stands in where it is missing)
+FONT_UI = ("Lucida Console", "DejaVu Sans Mono")
+FONT_KEY = FONT_UI
+FONT_MONO = FONT_UI
+FONT_PT = 10.0            # body text
+KEY_PT = 10.0             # soft keys' legends (capitals)
+LEGEND_PT = 10.0          # panels' and sections' legends (capitals)
+MONO_PT = 10.0            # values
+TITLE_PT = 14.0           # the page's title (top band)
 
 # --------------------------------------------------------------------------------------------- sizes (px)
 CONTROL_H = 24            # keys, boxes, combos

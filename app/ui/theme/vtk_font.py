@@ -15,8 +15,34 @@ import os
 
 APP_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 FONT_DIR = os.path.join(APP_DIR, "assets", "fonts")
-REGULAR = os.path.join(FONT_DIR, "DejaVuSansMono.ttf")
-BOLD = os.path.join(FONT_DIR, "DejaVuSansMono-Bold.ttf")
+# Lucida Console (user, 13 December 2026: the font of NASA's 2008 Orion display study), a Windows system font with no
+# bold face; DejaVu Sans Mono (shipped) where it is missing
+_LUCIDA = os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts", "lucon.ttf")
+
+
+def _unicode_copy(src: str) -> str:
+    """A local copy of the font without its Mac Roman character map: VTK's FreeType picks that table first and draws
+    "²" as "≤". Kept in app/cache/ui/ (never committed: the font is not ours to ship); the system file if the copy
+    cannot be made."""
+    out = os.path.join(APP_DIR, "cache", "ui", "lucon_unicode.ttf")
+    if os.path.isfile(out) and os.path.getmtime(out) >= os.path.getmtime(src):
+        return out
+    try:
+        from fontTools.ttLib import TTFont
+        f = TTFont(src)
+        f["cmap"].tables = [t for t in f["cmap"].tables if t.platformID != 1]
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        f.save(out)
+        return out
+    except Exception:
+        return src
+
+
+if os.path.isfile(_LUCIDA):
+    REGULAR = BOLD = _unicode_copy(_LUCIDA)
+else:
+    REGULAR = os.path.join(FONT_DIR, "DejaVuSansMono.ttf")
+    BOLD = os.path.join(FONT_DIR, "DejaVuSansMono-Bold.ttf")
 VTK_FONT_FILE = 4
 
 
