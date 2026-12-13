@@ -6,7 +6,8 @@ on the elements", after three equipment mimics: a submarine's diesel plant, a sp
 panels). A mimic diagram drawn with QPainter in one widget, in the mission look (black, thin outlined blocks, legends
 in grey capitals, values in green, amber / red for the states that need attention):
 
-  bus      COOLING + POWER: a blue bus feeding each face (blue arrows)
+  bus      COOLING: the coolant bus (water's colour, commodity table) feeding each face; power into the
+           transmitters in the table's "other" colour
   columns  four identical columns F0-F3, top to bottom along the radar's flow:
              FACE    the face, its shedding tag (P5 / P4, OVH), the sky noise gap (dB) and the thermal buffer's fill
                      as an arc gauge (ticks at the shedding thresholds P5 / P4)
@@ -52,7 +53,9 @@ C_WARN = QColor(T.CAUTION)
 C_ALERT = QColor(T.WARNING)
 C_KU = QColor(T.FOCUS)
 C_TRACK = QColor("#15181b")                 # a bar's empty track
-C_COOL = QColor("#5b8fe0")                  # the cooling + power bus and feeds (blue, CHART_MARKS)
+C_COOL = QColor(T.COOLANT_COLOR)            # the cooling bus and feeds: the coolant as water (commodity table,
+                                            # user 13 December 2026)
+C_POWER = QColor(T.COMMODITY_COLORS["other"])   # the power into the transmitters (no commodity: the table's other)
 C_RF_S = QColor("#2f9a62")                  # the S band's RF line (the values' green, darker)
 C_RF_KU = QColor("#2f95aa")                 # the Ku band's RF line (cyan, darker)
 C_FLOW = QColor(T.LINE_2)                   # the data's flow (echoes, detections, confirmations)
@@ -425,7 +428,7 @@ class RadarSchematic(QWidget):
         x_a, x_b = cols[0][0], cols[3][0] + cols[3][1]
         p.setPen(QPen(C_COOL, 2))
         p.drawLine(int(x_a + 6), bus_y, int(x_b - 6), bus_y)
-        lab = " COOL+PWR "                     # (between the F0 and F1 feeds; elided when narrow)
+        lab = " COOLING "                     # (between the F0 and F1 feeds; elided when narrow)
         a0, a1 = cols[0][0] + cols[0][1] - 14, cols[1][0] + cols[1][1] - 14
         lab = fm.elidedText(lab, Qt.ElideRight, int(a1 - a0 - 6))
         lw = fm.horizontalAdvance(lab)
@@ -454,8 +457,8 @@ class RadarSchematic(QWidget):
             (sx, sw), (kx, kw) = half(x, w)
             # power into the transmitters (blue), the bands' RF out to the processing (green S, cyan Ku)
             hb = tops["head"] + ROW_H["head"]
-            self._arrow(p, sx + sw / 2, hb, sx + sw / 2, tops["tx"], C_COOL)
-            self._arrow(p, kx + kw / 2, hb, kx + kw / 2, tops["tx"], C_COOL)
+            self._arrow(p, sx + sw / 2, hb, sx + sw / 2, tops["tx"], C_POWER)
+            self._arrow(p, kx + kw / 2, hb, kx + kw / 2, tops["tx"], C_POWER)
             tb = tops["tx"] + ROW_H["tx"]
             self._arrow(p, sx + sw / 2, tb, sx + sw / 2, tops["proc"], C_RF_S)
             self._arrow(p, kx + kw / 2, tb, kx + kw / 2, tops["proc"], C_RF_KU)

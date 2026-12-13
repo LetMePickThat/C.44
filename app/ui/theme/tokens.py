@@ -111,3 +111,22 @@ def contrast(a: str, b: str) -> float:
         return 0.2126 * out[0] + 0.7152 * out[1] + 0.0722 * out[2]
     la, lb = sorted((lum(a), lum(b)), reverse=True)
     return (la + 0.05) / (lb + 0.05)
+
+# ---- technical schematics of the ship (user, 13 December 2026): every fluid line drawn in its commodity's colour
+# ("Common Commodity Colors", the user's table); the coolant is drawn as water; "other" is the table's unnamed row
+COMMODITY_COLORS = {
+    "air": "#B0C4DE",                  # Light Steel Blue
+    "ammonia": "#FFB6C1",              # Light Pink
+    "freon": "#7FFFD4",                # Aquamarine
+    "helium": "#D2B48C",               # Tan
+    "hydraulic": "#FA8072",            # Salmon
+    "hydrazine": "#FFEC75",
+    "mmh": "#FFD42A",                  # monomethylhydrazine
+    "hydrogen": "#F0E68C",             # Khaki
+    "nitrogen": "#AFEEEE",             # Pale Turquoise
+    "n2o4": "#338000",                 # nitrogen tetroxide
+    "oxygen": "#98FB98",               # Pale Green
+    "water": "#0000CD",                # Medium Blue
+    "other": "#604A7B",
+}
+COOLANT_COLOR = COMMODITY_COLORS["water"]   # (the coolant drawn as water, user 13 December 2026)
