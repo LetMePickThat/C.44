@@ -3470,3 +3470,11 @@ environment). A search volume says where tracks FORM, not where they live. Decis
   of pytest.ini); the folder is git-ignored but for its two tracked files. Left at their place: the mission plans and
   checkpoints (results beside their scenario), the cost table (a derived file), .testmondata (the test selection's
   database, read by tests/run_tests.py), Python's __pycache__.
+- **Identity vs characterisation** (user, 13 December 2026): identity = classification = the track's alignment with
+  OWNSHIP (pending, suspect, friend, hostile...); characterisation = its type (KKV, decoy, ship...), from RCS measures
+  and kinetic behaviour, an input of the classification. Each measure goes to one side only (no double counting):
+  RCS per band, band ratio, fluctuation, speed caps, speed relative to the launcher (a decoy is slow relative to its
+  launcher), observed manoeuvre capability -> characterisation; passing distance to OWNSHIP, time to it, closing speed
+  -> opportunity of the threat score (a small passing distance raises the level, which pushes a KKV toward hostile);
+  a manoeuvre closing on OWNSHIP -> intent (the "rallying" cue replaces the manoeuvre cue). Enough for the MVP (step
+  L-2); V7: a ship track that separates weapons (small tracks born next to it) sees its threat raised (Roadmap).
