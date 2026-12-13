@@ -56,6 +56,7 @@ class _Mirror:
         self.conf = deque()
         self.beams = deque()                         # (last end, base, d, rng, face, t0, t1) per turn
         self.rates, self.latency, self.played, self.thermal = None, {}, {}, {}
+        self.load: dict = {}                         # RADAR STATUS: the load measured on what is played
         self.tracks: list = []                       # gap F: the live tracks (radar.loop.track snapshot rows)
         self.trk_ev: list = []
 
@@ -74,7 +75,8 @@ class _Mirror:
         if b is not None:
             self.beams.append((float(np.max(b[5])),) + tuple(b))
         if "box" in data:
-            self.rates, self.latency, self.played, self.thermal = data["box"]
+            self.rates, self.latency, self.played, self.thermal = data["box"][:4]
+            self.load = data["box"][4] if len(data["box"]) > 4 else {}
         if "trk_ev" in data:
             self.trk_ev = data["trk_ev"]
         t = float(data["t"])
@@ -92,7 +94,8 @@ class _Mirror:
     def plot_status(self, p) -> str:
         from radar.loop.player import KU_PLOT
         if p.job == KU_PLOT:
-            return f"update of T{p.track}"
+            from ui.common.sim_view import track_name
+            return f"update of {track_name(p.track)}"
         return "confirmed" if p.job == -2 else str(self.status.get(p.job, "pending"))
 
     def confirmed(self, p) -> bool:
@@ -268,6 +271,11 @@ class RadarLayer(QObject):
     def thermal(self):
         """V6.56.1: per face (buffer filled, shedding level, alert); {} when the radar does not run."""
         return dict(getattr(self.player, "thermal", None) or {}) if self._on() else {}
+
+    def live_load(self) -> dict:
+        """RADAR STATUS: per face the measured transmit time per band, processing, memory and transport loads;
+        {} when the radar does not run."""
+        return dict(getattr(self.player, "load", None) or {}) if self._on() else {}
 
     def tracks(self) -> list:
         """Gap F: the live tracks (radar.loop.track snapshot rows, ship frame); [] when the radar does not run."""

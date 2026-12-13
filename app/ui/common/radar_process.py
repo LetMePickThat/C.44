@@ -197,7 +197,8 @@ def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid
                 now = time.perf_counter()
                 if now - box_wall >= BOX_PERIOD_S:
                     box_wall = now
-                    data["box"] = (player.rates(), player.latency(), player.played_rr(), player.thermal())
+                    data["box"] = (player.rates(), player.latency(), player.played_rr(), player.thermal(),
+                                   player.live_load())
                     data["trk_ev"] = list(player._trk_ev)       # (gap F: the track events of the window)
                     res = player.plan_result()
                     if res is not plan_sent:

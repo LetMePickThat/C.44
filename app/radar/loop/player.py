@@ -187,6 +187,8 @@ class RadarPlayer:
             # (t, sector index array, interval array) of each step, the plan's sector ids
             self._rev: Deque[tuple] = deque()
             self._rev_new_plan()
+            from .live_load import LiveLoad          # RADAR STATUS: the load measured on what is played (user 13 Dec)
+            self._load = LiveLoad(RATE_WINDOW_S)
             self.t_start = t0
             if getattr(self, "_out", None) is not None:
                 self.start_export()                     # (the export of the new run from its start)
@@ -368,6 +370,12 @@ class RadarPlayer:
                 if out is not None:
                     out["plots"].append(self._plots[-1])
         self._counts.append((float(st.t1_s), c))
+        ev = getattr(st, "ev", None)
+        if ev is not None:
+            try:
+                self._load.take(self._eng, float(st.t1_s), ev)
+            except Exception as exc:                  # (a measure never stops the play)
+                self._load_err = str(exc)
 
     def _take_revisits(self, t1: float, lk_p: np.ndarray, ts: np.ndarray) -> None:
         """The intervals between two search looks on the same scan position within this step's looks."""
@@ -492,6 +500,12 @@ class RadarPlayer:
                         "conf_eclipsed_per_s": float(tot[6, f] * k)}
                     for f in range(4)}
 
+
+    def live_load(self) -> Dict[int, Dict[str, float]]:
+        """RADAR STATUS (user, 13 December 2026): per face the transmit time per band, the processing, memory and
+        transport loads measured on the tasks executed over the last RATE_WINDOW_S (radar/loop/live_load.py)."""
+        with self._lock:
+            return self._load.status(float(self._eng.t), self.t_start)
 
     def tracks(self) -> List[dict]:
         """Gap F: the live tracks at the last step (radar.loop.track.TrackManager.snapshot rows, ship frame)."""
