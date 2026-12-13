@@ -5488,6 +5488,15 @@ class SimView(QWidget):
             ex[:] = False
         if not ex.any():
             self._screen_pts = {}
+            # the ship's own position stays known in Radar mode (user, 13 December 2026): its symbol and axes drawn
+            self._draw_bodies(np.r_[0], np.zeros((1, 3)), r, v, 9, [])
+            self._axes_dirs = s_v.T
+            if self.cb_axes.isChecked():
+                self._scaled(f"{DYN}ship_axes", np.zeros((3, 3)), s_v.T, cell_rgb=self._triad_rgb, line_width=3)
+                self._labels(f"{DYN}ship_axes_lbl", 1.05 * self._screen_len(np.zeros((1, 3)))[:, None] * s_v.T,
+                             ["X", "Y", "Z (nose)"], TEXT_COLOR, 15)
+            self._vol_view = s_v
+            self._place_volumes()
             # (user, 12 December 2026: the view's framing done now even with no object drawn, Radar mode: left
             # pending, it ran at the first frame with the objects and reset the camera moved meanwhile)
             self._apply_centre(reframe=getattr(self, "_centre_pending", False))
