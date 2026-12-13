@@ -531,6 +531,8 @@ interpolation.
 
 ### 10.5 Open points ([D] proposals)
 
+User, 13 December 2026: #30, #31, #36 and #38 validated as proposed; #37 open (explained to the user, answer pending).
+
 | # | Point | Proposal [D] |
 |---|---|---|
 | 30 | Background sky | done as proposed (10.1); the Player shows `sky_age_s` (RT-6). Proposal: a sky older than 30 s of scenario flagged in the Player (an amber age), and the pace slowed (RT-6 rule of "the pace slows rather than the fidelity drops") when the age exceeds 60 s |
