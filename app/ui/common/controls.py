@@ -144,7 +144,8 @@ def menu_button(text: str, menu: QMenu, icon: Optional[str] = None, tip: str = "
     b.setMenu(menu)
     b.setPopupMode(QToolButton.InstantPopup)
     if not arrow:
-        size = "font-size: 15pt; " if len(text) == 1 else ""
+        from ui import theme as _th                 # (the rationalised look: the theme's size, user 13 December 2026)
+        size = "font-size: 15pt; " if len(text) == 1 and _th.CLASSIC else ""
         b.setStyleSheet(f"QToolButton {{{size}padding: 0 6px}} QToolButton::menu-indicator {{image: none}}")
     return b
 

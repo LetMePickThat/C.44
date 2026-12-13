@@ -172,7 +172,7 @@ def install_menu_bar(window: QMainWindow, file_menu: QMenu, about: Callable[[], 
     return bar
 
 
-def keys_on_column(split, bar: QMenuBar) -> None:
+def keys_on_column(split, bar: QMenuBar):
     """The function keys on top of the split's first column, in a holder that stays shown when the column itself is
     hidden before a file is opened (user, 13 December 2026: File must be reachable at start)."""
     from PyQt5.QtWidgets import QVBoxLayout, QWidget
@@ -201,6 +201,39 @@ def keys_on_column(split, bar: QMenuBar) -> None:
     holder._keys_fit = _Watch(old, fit)             # (kept alive with the holder)
     fit()
     return holder
+
+
+def column_foot(holder, hint: str, lines) -> QLabel:
+    """The foot of the left column, as the Player's (user, 13 December 2026: no status bar; the state and its progress
+    bar on one line, a 1 px grey rule above, the start hint on its own line until a file is opened, no file name: it
+    is in the window's title). holder: the column (keys_on_column); lines: rows of (widget, stretch). Returns the
+    hint's label (the window hides it once a file is opened)."""
+    from PyQt5.QtWidgets import QFrame, QHBoxLayout, QVBoxLayout, QWidget
+    from ui.theme import tokens as tk
+    rule = QFrame()
+    rule.setFrameShape(QFrame.HLine)
+    rule.setFixedHeight(1)
+    rule.setStyleSheet(f"QFrame {{ border: none; background: {tk.LINE_2}; }}")
+    foot = QWidget()
+    fl = QVBoxLayout(foot)
+    fl.setContentsMargins(4, 4, 4, 4)
+    fl.setSpacing(2)
+    label = QLabel(hint)
+    label.setWordWrap(True)
+    fl.addWidget(label)
+    for row in lines:
+        line = QHBoxLayout()
+        line.setSpacing(6)
+        for w, stretch in row:
+            if isinstance(w, QLabel):
+                w.setWordWrap(False)
+            line.addWidget(w, stretch)
+        if not any(stretch for _w, stretch in row):
+            line.addStretch(1)                       # (an indicator alone: at its text's width)
+        fl.addLayout(line)
+    holder.layout().addWidget(rule)
+    holder.layout().addWidget(foot)
+    return label
 
 
 class _Watch(QObject):

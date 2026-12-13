@@ -167,7 +167,9 @@ class MainWindow(QMainWindow):
         hl.addWidget(self.modes)
         hl.addStretch(1)
         hl.addLayout(self.actions_box)
-        self._add_mode("Mission preparation", self.prep, [self.prep.file_label], None)   # (Calculate in its column)
+        # (the mission look, as the Player since 13 December 2026: no status bar, the file name in the title only)
+        self._add_mode("Mission preparation", self.prep,
+                       [] if theme.rationalised() else [self.prep.file_label], None)   # (Calculate in its column)
         # the mission along its linked scenario's flight plan (option A, passes T1-T3, user 10 November 2026)
         self.profile = ProfileTab(lambda: (self.prep.mission, getattr(self.prep, "_link", None), self.prep.path))
         from ui.common.selection import Selection           # (5.5 E1: one selection for the whole window, Q3)
@@ -191,6 +193,29 @@ class MainWindow(QMainWindow):
         cl.addWidget(header)
         cl.addWidget(self.work, 1)
         self.setCentralWidget(central)
+        self._hint = None
+        if theme.rationalised():
+            # as the Player (user, 13 December 2026): no status bar; the start hint at the foot of the preparation's
+            # left column, under a grey rule, until a file is opened or saved
+            from ui.theme import chrome
+            split = self.prep.splitter
+            holder = QWidget()
+            lay = QVBoxLayout(holder)
+            lay.setContentsMargins(0, 0, 0, 0)
+            lay.setSpacing(0)
+            panel = split.replaceWidget(0, holder)
+            lay.addWidget(panel, 1)
+            panel.setVisible(True)
+            holder.setVisible(True)                   # (replaceWidget leaves the holder hidden)
+            split.setStretchFactor(0, 0)
+            self._hint = chrome.column_foot(holder, "Open a mission (File > Open...)", [])
+            self.prep.title_changed.connect(lambda _n: self._hint.setVisible(self.prep.path is None))
+
+            def fit() -> None:                         # the column at the width it needs, the view the rest
+                need = max(panel.minimumWidth(), holder.minimumSizeHint().width())
+                split.setSizes([need, max(0, split.width() - need)])
+            QTimer.singleShot(0, fit)
+            self.statusBar().hide()
         # the usual shortcuts act on the document of the mode shown
         for key, cmd in ((QKeySequence.New, "new"), (QKeySequence.Open, "open"), (QKeySequence.Save, "save"),
                          (QKeySequence("Ctrl+Shift+S"), "save_as")):
@@ -200,6 +225,8 @@ class MainWindow(QMainWindow):
         if path:
             self.prep.open_path(path)                     # (a bad file: said, the mission shown kept)
         self.setWindowTitle(f"{TITLE_V} - {self.prep.file_label.text()}")
+        if self._hint is not None:
+            self._hint.setVisible(self.prep.path is None)
 
     # ------------------------------------------------------------------ B14 header, modes, menu, status bar
     def _add_mode(self, title: str, widget: QWidget, status: List[QWidget], primary: Optional[QWidget]) -> int:
