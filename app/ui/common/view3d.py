@@ -240,7 +240,7 @@ GRID_PACKED = False               # the mission look (ui/theme): the columns of 
 
 def sub_field(text: str, field: QWidget, edge: str = "#6c7279") -> QWidget:
     """A field under its key (user, 13 December 2026: DURATION under OBJ TRLS), in a box of the key's size: its legend
-    in the left half, its value in the right half (no arrows: typed or the wheel)."""
+    in the left half, its value in the right half (no arrows: typed or the wheel), in grey."""
     from ui.common import controls as uc
     from PyQt5.QtWidgets import QAbstractSpinBox
     size, half = uc.std_key_size(), uc.sub_key_w()
@@ -252,8 +252,9 @@ def sub_field(text: str, field: QWidget, edge: str = "#6c7279") -> QWidget:
         field.setButtonSymbols(QAbstractSpinBox.NoButtons)
         field.setAlignment(Qt.AlignCenter)
     field.setFixedSize(size.width() - half, size.height())
+    from ui.theme import tokens as tk
     field.setStyleSheet(f"{type(field).__name__} {{ border: 1px solid {edge}; border-left: none; min-height: 0; "
-                        f"padding: 0; }}")
+                        f"padding: 0; color: {tk.TEXT_2}; }}")    # (its value grey, not green: user 13 Dec 2026)
     strip = QWidget()
     strip.setFixedSize(size)
     lay = QHBoxLayout(strip)

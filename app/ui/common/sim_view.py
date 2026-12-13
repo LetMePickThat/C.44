@@ -1392,8 +1392,9 @@ def shown_ship_name(sc: Optional[dict]) -> str:
 
 
 def track_name(n) -> str:
-    """A track's shown number: the ship's code, then its unique number on four digits (after 9999: from 0001 again)."""
-    return f"{SHIP_CODE}{(int(n) - 1) % 9999 + 1:04d}"
+    """A track's shown number: the ship's code, then its unique number on four digits (after 9999: from 0001 again).
+    The tracker numbers its tracks from 0: the first one shown as 0001 (user, 13 December 2026: it showed NE9999)."""
+    return f"{SHIP_CODE}{int(n) % 9999 + 1:04d}"
 
 
 TRACK_SEL = "<track>"                             # a radar track's selection key: TRACK_SEL + its number (user 13 Dec)
@@ -1585,12 +1586,14 @@ class SimView(QWidget):
         self.cb_vectors = uc.Toggle("Display Z axis on all objects", tip="Ship and orbital views: each object's Z axis (its "
                                    "nose, where it points)")
         self.cb_trails = uc.Toggle("Display object trails")
-        # one duration for the trails, the orbital velocity vectors and the tracks' velocity vectors (user, 13
-        # December 2026: their three fields replaced by this one), each view its own (profile duration_s)
-        self.sp_dur = _value_box(1.0, 1.0, 1e7, 0, " s", "The trails' flight time, the orbital velocity vectors' and "
-                                 "the radar tracks' velocity vectors' free fall: over this time, s")
-        self.sp_trail = self.sp_orbit = self.sp_track_vel = self.sp_dur    # (the three uses read this one)
-        self.sp_dur.valueChanged.connect(lambda _x: self._draw_frame() if self.truth is not None else None)
+        # a duration under each of the trails, the orbital velocity vectors and the tracks' velocity vectors (user,
+        # 13 December 2026), each view its own (profile duration_s, orbit_duration_s, track_vel_duration_s)
+        self.sp_dur = _value_box(1.0, 1.0, 1e7, 0, " s", "The trails' flight time, s")
+        self.sp_orbit = _value_box(1.0, 1.0, 1e7, 0, " s", "The orbital velocity vectors' free fall: over this time, s")
+        self.sp_track_vel = _value_box(1.0, 1.0, 1e7, 0, " s", "The radar tracks' velocity vectors: over this time, s")
+        self.sp_trail = self.sp_dur
+        for sp_ in (self.sp_dur, self.sp_orbit, self.sp_track_vel):
+            sp_.valueChanged.connect(lambda _x: self._draw_frame() if self.truth is not None else None)
         self.cb_planned = uc.Toggle("Display planned trajectory", tip="Each body's trajectory from t to the run's end")
         self.cb_orbit = uc.Toggle("orbital velocity vector", tip="Each body's path from its state at t under the "
                                   "local gravity alone (no burn, no guidance) over the duration beside (ship view: "
@@ -1683,6 +1686,7 @@ class SimView(QWidget):
             "object_labels": self.cb_object_labels,
             "object_labels_full": self.tg_object_full, "symbols": self.cb_symbols, "grouping": self.cb_grouping, "events": self.cb_events, "planned_trajectory": self.cb_planned,
             "trails": self.cb_trails, "duration_s": self.sp_dur, "orbital_vector": self.cb_orbit,
+            "orbit_duration_s": self.sp_orbit, "track_vel_duration_s": self.sp_track_vel,
             "ship_axes": self.cb_axes, "range_rings": self.cb_rings, "noses": self.cb_vectors,
             "mission_volumes": self.cb_volumes, "volume_labels": self.cb_volume_labels, "responsibility_zones": self.cb_zones,
             "celestial_objects": self.cb_bodies, "celestial_objects_full": self.tg_bodies_full, "range_projection": self.cb_proj,
@@ -1735,12 +1739,15 @@ class SimView(QWidget):
                          _pair(self.cb_object_labels, self.lb_object_partial, self.tg_object_full),
                          _pair(self.cb_trails, QLabel(), v3.sub_field("DUR", self.sp_dur)) if uc.Toggle.BUTTON
                          else _row(self.cb_trails), _row(self.cb_planned),
-                         _row(self.cb_orbit), _row(self.cb_events), r_noses)
+                         _pair(self.cb_orbit, QLabel(), v3.sub_field("DUR", self.sp_orbit)) if uc.Toggle.BUTTON
+                         else _row(self.cb_orbit), _row(self.cb_events), r_noses)
              + (() if uc.Toggle.BUTTON else (_row(self.lb_dur, self.sp_dur),))),
             ("Ship", (_row(self.cb_axes), _row(self.cb_volumes), _row(self.cb_volume_labels), r_zones, r_rings,
                       proj_pair)),
             ("Radar", (_row(self.bt_beams), _row(self.bt_show_fa), _row(self.bt_s_plots), _row(self.bt_plot_data),
-                       _row(self.bt_ku_plots), _row(self.bt_ku_data), _row(self.bt_track_vel))),
+                       _row(self.bt_ku_plots), _row(self.bt_ku_data),
+                       _pair(self.bt_track_vel, QLabel(), v3.sub_field("DUR", self.sp_track_vel)) if uc.Toggle.BUTTON
+                       else _row(self.bt_track_vel))),
             ("Environment", (_row(self.tg_sky), r_bodies)))
         # UI size (user, 29 October 2026): the icons and texts of the 3D view, - / + (shared: ui/common/view3d.py)
         self.ui_scale = UI_SCALE_START
@@ -1821,7 +1828,8 @@ class SimView(QWidget):
             line2.addWidget(self.bt_recentre)
             vcol.addLayout(line2)
         titles = {name: _title(name) for name, _ws in self._categories}
-        self._radar_opts = (titles["Radar"],) + tuple(w for w in self._categories[2][1])
+        self._radar_opts = (titles["Radar"],) + tuple(x for w in self._categories[2][1]   # (a pair: its widgets)
+                                                      for x in (w if isinstance(w, tuple) else (w,)))
         vcol.addLayout(v3.options_grid(tuple((titles[name], ws) for name, ws in self._categories)))
         for w in self._radar_opts:
             w.setVisible(False)                       # (the radar's switches only while it runs)
@@ -3002,9 +3010,13 @@ class SimView(QWidget):
             cams[self.view_mode] = (self._camera_state(), self.centre)
         self.view_mode = mode
         state, self.centre = cams.get(mode, (None, CENTRAL)) if self.truth is not None else (None, CENTRAL)
-        self._apply_profile(mode)
-        self._show_view_options()
-        self._rebuild(camera=state)
+        self._switching_view = True                   # (from here: a switch, its profile's toggles included)
+        try:
+            self._apply_profile(mode)
+            self._show_view_options()
+            self._rebuild(camera=state)
+        finally:
+            self._switching_view = False
 
     def _camera_state(self) -> tuple:
         p = self.plotter
@@ -3134,7 +3146,9 @@ class SimView(QWidget):
             self._in_camera = False
         self._on_camera()
         self._draw_frame()
-        self._draw_volumes(force=True)
+        vol_kept = (getattr(self, "_switching_view", False) and bool(self._vol)
+                    and all(p.renderer.HasViewProp(a) for a in self._vol["actors"]))
+        self._draw_volumes(force=not vol_kept)        # (kept on a view switch: turned and placed, not rebuilt)
 
     def _kept_actors(self) -> list:
         """The actors a rebuild keeps (user, 13 December 2026: a view switch took up to 1 s, mostly rebuilding the
@@ -3142,8 +3156,15 @@ class SimView(QWidget):
         the model, built once and hidden while unused; none when one of them left the renderer."""
         ren = self.plotter.renderer
         out = []
-        for acts in (list(self.__dict__.get("_global_bodies", {}).values()),
-                     (self.__dict__.get("_model_kept") or {}).get("actors", [])):
+        groups = [list(self.__dict__.get("_global_bodies", {}).values()),
+                  (self.__dict__.get("_model_kept") or {}).get("actors", [])]
+        if getattr(self, "_switching_view", False) and self._vol:
+            # a view switch: the mission volumes kept as built, only placed for the new view (user, 13 December
+            # 2026: rebuilding their meshes took 0.8 to 2.4 s per switch in a play, the sky having moved since)
+            ll = self._vol.get("line_labels")
+            labels = [a for it in (ll._items.values() if ll is not None else []) for a in it["actors"]]
+            groups.append(list(self._vol["actors"]) + labels)
+        for acts in groups:
             if acts and all(ren.HasViewProp(a) for a in acts):
                 out += acts
         return out
@@ -3990,8 +4011,9 @@ class SimView(QWidget):
     def _place_volumes(self) -> None:
         """Mission volumes: their turn (frame at t against the one they were built with); their labels with them."""
         vol = self._vol
-        if not vol:
-            return
+        if not vol or (vol.get("hidden") and not self.cb_volumes.isChecked()):
+            return                                     # (hidden in a view without them: see _draw_volumes)
+        vol.pop("hidden", None)
         pts = []
         s_v = getattr(self, "_vol_view", np.eye(3)) if self._orbital() else np.eye(3)   # (the orbital view's turn)
         origin = self._array_view
@@ -4560,7 +4582,11 @@ class SimView(QWidget):
         self._proj_src: Optional[tuple] = None        # the range projection's copies and colours
         self._limbs: list = []                        # (the Sun's limb disc, its centre, its radius) as placed
         self._lab: Dict[str, "_Labels"] = {}
-        self._vol: Optional[dict] = None
+        vol = self.__dict__.get("_vol")              # (a view switch: the volumes kept, their actors still there)
+        if not (getattr(self, "_switching_view", False) and vol
+                and all(self.plotter.renderer.HasViewProp(a) for a in vol["actors"])):
+            vol = None
+        self._vol: Optional[dict] = vol
         self._model: Optional[dict] = None
         self._used: set = set()
         self._sym_pts: Dict[str, np.ndarray] = {}     # the shown symbols' centres (_place_symbols)
@@ -5957,7 +5983,15 @@ class SimView(QWidget):
         17 s in a play at x1): collect, the meshes missing at t_build listed (mesh key, volume, whole) and nothing
         drawn; t_build, the instant the volumes are built at (default t), then turned to t as usual."""
         if self.mission is None or not self.cb_volumes.isChecked():
-            if self._vol:
+            if self._vol and self.mission is not None and getattr(self, "_switching_view", False):
+                # a view that does not show them: hidden, kept for the next view that does (user, 13 December 2026:
+                # their rebuild made the switch to the global view last 1.5 s)
+                for a in self._vol["actors"]:
+                    a.SetVisibility(False)
+                if self._vol.get("line_labels") is not None:
+                    self._vol["line_labels"].set_all_visible(False)
+                self._vol["hidden"] = True
+            elif self._vol and not self._vol.get("hidden"):
                 self._clear_volumes()
                 self._render()
             return
@@ -5977,7 +6011,8 @@ class SimView(QWidget):
                     turns.append(rot)
                 if rebuild and self._vol_background(): # (the meshes built in the background: turned meanwhile)
                     rebuild = False
-                if not rebuild or getattr(self, "defer_rebuild", False):   # (light playback: turned, rebuilt later)
+                # (light playback or a view switch: turned, rebuilt at the next frame, the view shown first)
+                if not rebuild or getattr(self, "defer_rebuild", False) or getattr(self, "_switching_view", False):
                     self._vol["rot"] = turns
                     self._place_volumes()
                     return
