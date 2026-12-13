@@ -228,16 +228,21 @@ class _Lane:
         return self.after_pause is not None or bool(self.ready)
 
 
-def scans_of(mission: dict, res: dict) -> dict:
+def scans_of(mission: dict, res: dict, keeps: Optional[Dict[str, tuple]] = None,
+             only: Optional[Sequence[str]] = None) -> dict:
     """Per volume planned OK, its scan (the dwells' order and pointings) for each lattice shift; mission: the mission
     for the replay (radar/plan/scheduler.mission_for_replay). The costly part of a scheduler (the sky of each volume:
-    about 20 s on TEST_MOON_KKV_ATTACK), so a plan computed beforehand keeps them (its "scans": sim/mission_plans.py)."""
+    about 20 s on TEST_MOON_KKV_ATTACK), so a plan computed beforehand keeps them (its "scans": sim/mission_plans.py).
+    RT-5: keeps {volume: (keep share, mask)} already known (the live sky's); only: these volumes only."""
     secs = {s["id"]: s for s in mission["sectors"]}
     g = res.get("global", {})
     sph = mo._sphere(g.get("eps_min_deg", -90.0), g.get("eps_max_deg", 90.0))
     sky = mission.get("global", {}).get("sky")
-    return {r["id"]: [so.sector_scan(secs[r["id"]], r, sph, sky, shift) for shift in range(so.N_SHIFTS)]
-            for r in res.get("sectors", []) if r.get("status") == "OK" and r["id"] in secs}
+    keeps = keeps or {}
+    return {r["id"]: [so.sector_scan(secs[r["id"]], r, sph, sky, shift, *(keeps.get(r["id"]) or (None, None)))
+                      for shift in range(so.N_SHIFTS)]
+            for r in res.get("sectors", []) if r.get("status") == "OK" and r["id"] in secs
+            and (only is None or r["id"] in only)}
 
 
 class FaceThermal:

@@ -5,8 +5,8 @@ This document is **generated** by `tools/gen_param_trace.py` at the end of every
 - Model version: **V6.57.1**
 - Stamp of the values: `d528d0e400635b66`
 - Stamp of the statuses: `5267e58d24331d7c`
-- Generated on 2026-12-13, at commit `93cb001`
-- Entries: 610 of the model and the simulator (V: 544, D: 66, ?: 0), 456 settings of the tool
+- Generated on 2026-12-13, at commit `a7ae679`
+- Entries: 610 of the model and the simulator (V: 544, D: 66, ?: 0), 460 settings of the tool
 - Readers recorded in: case_mission_environment, case_mission_example, case_mission_example_csv, case_mission_frames, case_mission_redundancy_demo, case_mission_sky_demo, case_mission_synthetic_mix, case_mission_target_library, case_mission_veille500, case_model, cost_table, self_test, suite
 - Parameters read only when a module is loaded (a module constant): 201. For those, the reader given is the module, not the function in which the value acts.
 - Parameters with no reader recorded: 2 (ownship.name, ownship.code)
@@ -1708,6 +1708,10 @@ Changes of value and of status:
 | `tool.display.rt.relief_reuse_range_pct` | 1 | % |
 | `tool.display.rt.sky_coarse_body_deg` | 5 | deg |
 | `tool.display.rt.sky_coarse_step_lam_d` | 0.25 | lambda/D |
+| `tool.display.rt.relattice_deg` | 5 | deg |
+| `tool.display.rt.handover` | vrai | - |
+| `tool.display.rt.reuse_window_s` | 10 | s |
+| `tool.display.rt.reuse_grid_per_octave` | 4 | - |
 | `tool.mission_defaults.di_radius_km` | 3000 |  |
 | `tool.mission_defaults.eps_min_deg` | -90 |  |
 | `tool.mission_defaults.eps_max_deg` | 90 |  |

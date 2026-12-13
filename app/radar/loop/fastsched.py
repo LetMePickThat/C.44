@@ -495,17 +495,7 @@ class FastScheduler:
         self.f_d0, self.f_nd = np.array(f_d0 or [0], np.int64), np.array(f_nd or [1], np.int64)
         self.d_dur = np.array(d_dur or [0.0], float)
         self.d_p0, self.d_np = np.array(d_p0 or [0], np.int64), np.array(d_np or [0], np.int64)
-        step = np.zeros(n_s)                         # the shortest interval between two releases of a source
-        for si in range(n_s):
-            k_, per = int(self.src_i[si, 1]), float(self.src_f[si, 2])
-            if k_ == K_CAL:
-                step[si] = per
-            elif k_ == K_FRAMES:
-                f0, nf = int(self.src_i[si, 2]), int(self.src_i[si, 3])
-                step[si] = per / max(1, int(self.f_nd[f0:f0 + nf].max()))
-            elif k_ == K_PERIODIC and self.src_f[si, 4] > 0:
-                step[si] = per / float(self.src_f[si, 4])
-        self.src_step = step
+        self.src_step = self._steps()
         self.dur_max = float(max(self.d_dur.max(initial=0.0), self.src_f[:, 3].max(initial=0.0)))
         self.need = np.zeros(2, np.int64)
         # ---- the faces' heat and shedding (V6.56.1, as OnlineScheduler: the same grid, the same levels)
@@ -535,6 +525,21 @@ class FastScheduler:
         self._pointings(pts)
         self.look_id = 0
 
+    def _steps(self) -> np.ndarray:
+        """The shortest interval between two releases of each source (the buffers' bound)."""
+        n_s = len(self.src_f)
+        step = np.zeros(n_s)
+        for si in range(n_s):
+            k_, per = int(self.src_i[si, 1]), float(self.src_f[si, 2])
+            if k_ == K_CAL:
+                step[si] = per
+            elif k_ == K_FRAMES:
+                f0, nf = int(self.src_i[si, 2]), int(self.src_i[si, 3])
+                step[si] = per / max(1, int(self.f_nd[f0:f0 + nf].max()))
+            elif k_ == K_PERIODIC and self.src_f[si, 4] > 0:
+                step[si] = per / float(self.src_f[si, 4])
+        return step
+
     # ------------------------------------------------------------------------------------------- pointings
     def _pointings(self, pts: list) -> None:
         n = len(pts)
@@ -546,6 +551,8 @@ class FastScheduler:
         self.p_sector = np.full(n, -1, np.int64)
         self.p_bin = np.zeros(n, np.int64)
         self.p_ref: List[str] = [""] * n
+        self.p_face = np.full(n, -1, np.int64)             # (RT-5) the face of the source each pointing belongs to
+        self.p_src = np.full(n, -1, np.int64)              # (RT-5) that source
         self.sector_ids: List[str] = []
         sid_ix: Dict[str, int] = {}
         frames = [tuple(np.array(v, float) for v in mo.face_frame(p)) for p in mo.FACE_PHI]
@@ -563,6 +570,7 @@ class FastScheduler:
             s = int(owner[i])
             if s < 0:
                 continue
+            self.p_face[i], self.p_src[i] = int(self.lane_face[self.src_i[s, 0]]), s
             sec = self.src_sector[s]
             if sec not in self.plans:
                 continue
@@ -764,6 +772,298 @@ class FastScheduler:
         for l in range(self.n_lanes):
             a, b = int(self.lane_s0[l]), int(self.lane_s1[l])
             self.nr[l] = float(self.src_next[a:b].min()) if b > a else np.inf
+
+    # ------------------------------------------------------------------------------------------- RT-5
+    def _frames_equal(self, o: int, new: "FastScheduler", n: int, sec_map: np.ndarray) -> bool:
+        """The frames of source o (self) and of source n (new) are the same scan: the same dwells, pointings and
+        pointing geometry (direction cosines, frequency, scan bin, reference, beam width, volume)."""
+        if self.src_i[o, 1] != K_FRAMES or new.src_i[n, 1] != K_FRAMES or self.src_i[o, 3] != new.src_i[n, 3]:
+            return False
+        fo, fn = int(self.src_i[o, 2]), int(new.src_i[n, 2])
+        for q in range(int(self.src_i[o, 3])):
+            a, b = fo + q, fn + q
+            nd = int(self.f_nd[a])
+            if nd != int(new.f_nd[b]):
+                return False
+            da, db = int(self.f_d0[a]), int(new.f_d0[b])
+            if not (np.array_equal(self.d_dur[da:da + nd], new.d_dur[db:db + nd])
+                    and np.array_equal(self.d_np[da:da + nd], new.d_np[db:db + nd])):
+                return False
+            if nd == 0:
+                continue
+            pa0, pa1 = int(self.d_p0[da]), int(self.d_p0[da + nd - 1] + self.d_np[da + nd - 1])
+            pb0, pb1 = int(new.d_p0[db]), int(new.d_p0[db + nd - 1] + new.d_np[db + nd - 1])
+            if pa1 - pa0 != pb1 - pb0:
+                return False
+            sa, sb = slice(pa0, pa1), slice(pb0, pb1)
+            ps = new.p_sector[sb]
+            if not (np.array_equal(self.p_uv[sa], new.p_uv[sb]) and np.array_equal(self.p_freq[sa], new.p_freq[sb])
+                    and np.array_equal(self.p_bin[sa], new.p_bin[sb])
+                    and np.array_equal(self.p_hpbw[sa], new.p_hpbw[sb])
+                    and np.array_equal(self.p_sector[sa], np.where(ps >= 0, sec_map[np.maximum(ps, 0)], -1))
+                    and self.p_ref[sa] == new.p_ref[sb]):
+                return False
+        return True
+
+    def adopt(self, new: "FastScheduler", t: float) -> dict:
+        """RT-5 (Realtime_pointing_model.md section 11): the running scheduler takes the plan of `new` (a FastScheduler
+        flattened from the new plan, never advanced) IN PLACE at the instant t (the instant the scheduler is final
+        up to), with no restart. The lanes are the same (4 faces x 2 bands); per lane the sources are matched by
+        (kind, label): a matched source keeps its state (next release, frame counter, its Poisson generator: its
+        remaining draws scaled to the new rate) and takes the new period, priority, service and frames; a new
+        source is added (its first release one draw of its own dwell step after t); an old source no longer
+        planned is idled (no release, kept in place). [D] #41: a search source whose frames changed keeps its next
+        release and its lattice shift counter, its dwell index goes to the same fraction of the new frame. Frames
+        identical to those in play are reused (same indices): an update that changes nothing leaves the scheduler
+        as it was. [D] #43: the pointings of new frames are appended (the released tasks, the pending looks and the
+        Player's beams keep valid indices). The released tasks, slots, pauses, heat and injected stages are kept.
+        Returns the counts (kept, changed, added, idled, frames and pointings appended)."""
+        if (self.n_lanes != new.n_lanes or not np.array_equal(self.lane_face, new.lane_face)
+                or not np.array_equal(self.lane_band, new.lane_band)):
+            raise ValueError("FastScheduler.adopt: the lanes differ")
+        t = float(t)
+        rep = {"kept": 0, "changed": 0, "added": 0, "idled": 0, "frames_added": 0, "pointings_added": 0}
+        sec_map = np.full(len(new.sector_ids), -1, np.int64)
+        for j, sid in enumerate(new.sector_ids):
+            if sid not in self.sector_ids:
+                self.sector_ids.append(sid)
+            sec_map[j] = self.sector_ids.index(sid)
+        f_d0, f_nd = self.f_d0.tolist(), self.f_nd.tolist()
+        d_dur, d_p0, d_np = self.d_dur.tolist(), self.d_p0.tolist(), self.d_np.tolist()
+        n_p0 = len(self.p_sector)
+        take: List[int] = []                         # the pointings of new appended, in order
+        own_new: List[int] = []                      # per appended pointing: its source in new
+
+        dwells = self._dwell_index()
+
+        def append_frames(n: int) -> int:
+            f0 = len(f_nd)
+            for f in range(int(new.src_i[n, 2]), int(new.src_i[n, 2] + new.src_i[n, 3])):
+                f_d0.append(len(d_dur))
+                f_nd.append(int(new.f_nd[f]))
+                for d in range(int(new.f_d0[f]), int(new.f_d0[f] + new.f_nd[f])):
+                    d_dur.append(float(new.d_dur[d]))
+                    q0, nq = int(new.d_p0[d]), int(new.d_np[d])
+                    key = new._dwell_key(q0, nq, sec_map)
+                    got = dwells.get(key)
+                    if got is None:                  # (a dwell's pointings already in the table: reused, [D] #43)
+                        got = dwells[key] = n_p0 + len(take)
+                        take.extend(range(q0, q0 + nq))
+                        own_new.extend([n] * nq)
+                    d_p0.append(got)
+                    d_np.append(nq)
+                rep["frames_added"] += 1
+            return f0
+
+        # the merged sources, lane after lane: ("m", old, new) matched, ("i", old, None) idled, ("a", None, new) added
+        order: List[Tuple[str, Optional[int], Optional[int]]] = []
+        for l in range(self.n_lanes):
+            news = list(range(int(new.lane_s0[l]), int(new.lane_s1[l])))
+            key = {}
+            for n in news:
+                key.setdefault((new.src_kind[n], new.src_label[n]), n)
+            used = set()
+            for o in range(int(self.lane_s0[l]), int(self.lane_s1[l])):
+                n = key.get((self.src_kind[o], self.src_label[o]))
+                if n is not None and n not in used:
+                    used.add(n)
+                    order.append(("m", o, n))
+                else:
+                    order.append(("i", o, None))
+            order.extend(("a", None, n) for n in news if n not in used)
+        m = len(order)
+        src_f, src_i = np.zeros((m, 6)), np.zeros((m, 6), np.int64)
+        nxt, frame, idx, ppos = np.full(m, np.inf), np.zeros(m, np.int64), np.zeros(m, np.int64), np.zeros(m, np.int64)
+        held, g = np.zeros(m, np.bool_), np.ones(m)
+        kind_s, label_s, prio_s, sector_s = [], [], [], []
+        omap = np.full(len(self.src_f), -1, np.int64)
+        nmap = np.full(len(new.src_f), -1, np.int64)
+        lane_s0, lane_s1 = np.zeros(self.n_lanes, np.int64), np.zeros(self.n_lanes, np.int64)
+        pgen = list(self._pgen)
+        prow_new: List[Tuple[int, int]] = []         # (row in self.pbuf to add, row of new.pbuf)
+        lv = self.thermal.level
+        last_l = -1
+        for j, (how, o, n) in enumerate(order):
+            if o is not None:
+                omap[o] = j
+            if n is not None:
+                nmap[n] = j
+            l = int(self.src_i[o, 0]) if o is not None else int(new.src_i[n, 0])
+            if l != last_l:
+                lane_s0[l] = j
+                last_l = l
+            lane_s1[l] = j + 1
+            if how == "i":                           # (no longer planned: idle, kept in place)
+                src_f[j], src_i[j] = self.src_f[o], self.src_i[o]
+                frame[j], idx[j], ppos[j] = self.src_frame[o], self.src_idx[o], self.src_ppos[o]
+                g[j] = self.src_g[o]
+                if math.isfinite(self.src_next[o]) or self.src_held[o]:
+                    rep["idled"] += 1
+                kind_s.append(self.src_kind[o])
+                label_s.append(self.src_label[o])
+                prio_s.append(self.src_prio[o])
+                sector_s.append(self.src_sector[o])
+                continue
+            src_f[j] = new.src_f[n]
+            src_i[j] = new.src_i[n]
+            src_i[j, 0] = l
+            g[j] = new.src_g[n]
+            kind_s.append(new.src_kind[n])
+            label_s.append(new.src_label[n])
+            prio_s.append(new.src_prio[n])
+            sector_s.append(new.src_sector[n])
+            k_new = int(new.src_i[n, 1])
+            active_new = math.isfinite(float(new.src_next[n]))
+            if k_new == K_FRAMES:
+                if how == "m" and self._frames_equal(o, new, n, sec_map):
+                    src_i[j, 2], src_i[j, 3] = self.src_i[o, 2], self.src_i[o, 3]
+                else:
+                    src_i[j, 2] = append_frames(n)
+            # the source's state
+            was_on = how == "m" and (math.isfinite(float(self.src_next[o])) or bool(self.src_held[o]))
+            if how == "m" and was_on and active_new:
+                nxt[j] = self.src_next[o]
+                held[j] = self.src_held[o]
+                frame[j], idx[j], ppos[j] = self.src_frame[o], self.src_idx[o], self.src_ppos[o]
+                if k_new == K_FRAMES:
+                    if self.src_i[o, 1] == K_FRAMES:
+                        fo = int(self.src_i[o, 2] + self.src_frame[o] % self.src_i[o, 3])
+                        fn = int(src_i[j, 2] + frame[j] % src_i[j, 3])
+                        nd_o, nd_n = int(self.f_nd[fo]), int(f_nd[fn])
+                        idx[j] = min(nd_n - 1, (int(self.src_idx[o]) * nd_n) // max(1, nd_o)) if nd_n > 0 else 0
+                    else:
+                        frame[j], idx[j] = 0, 0
+                same = (np.array_equal(src_f[j], self.src_f[o]) and src_i[j, 1] == self.src_i[o, 1]
+                        and src_i[j, 2] == self.src_i[o, 2] and src_i[j, 3] == self.src_i[o, 3])
+                if k_new == K_POISSON:
+                    row = int(self.src_i[o, 4])
+                    if row >= 0:
+                        rg, sc_o = pgen[row]
+                        sc_n = float(new._pgen[int(new.src_i[n, 4])][1]) if new.src_i[n, 4] >= 0 else sc_o
+                        if sc_n != sc_o:             # (the remaining draws at the new rate: exponential(scale))
+                            self.pbuf[row, int(self.src_ppos[o]):] *= sc_n / sc_o
+                            pgen[row] = (rg, sc_n)
+                            same = False
+                        src_i[j, 4] = row
+                    else:
+                        src_i[j, 4] = -1
+                rep["kept" if same else "changed"] += 1
+                continue
+            if not active_new:                       # (planned with no load: idle)
+                src_i[j, 4] = -1
+                rep["idled" if was_on else "kept"] += 1
+                continue
+            rep["added"] += 1                        # added, or (re)activated: its first release one own draw after t
+            nxt[j] = t + float(new.src_next[n])
+            if k_new == K_POISSON and new.src_i[n, 4] >= 0:
+                src_i[j, 4] = len(pgen)
+                pgen.append(new._pgen[int(new.src_i[n, 4])])
+                prow_new.append((len(pgen) - 1, int(new.src_i[n, 4])))
+            elif k_new == K_POISSON:
+                src_i[j, 4] = -1
+            face = int(self.lane_face[l])
+            if new.src_kind[n] == "search" and int(new.src_prio[n][0]) == 4 and int(lv[face]) >= 2:
+                held[j], nxt[j] = True, np.inf      # (P4 shed on that face: waits, V6.56.1)
+        # (the sources of lanes with none: empty ranges)
+        for l in range(self.n_lanes):
+            if lane_s1[l] == 0 and lane_s0[l] == 0:
+                lane_s0[l] = lane_s1[l] = (lane_s1[l - 1] if l > 0 else 0)
+        # the released tasks and the task after a pause keep their source (new indices)
+        for l in range(self.n_lanes):
+            k = int(self.hn[l])
+            if k:
+                s_ = self.hi[l, :k, 0]
+                self.hi[l, :k, 0] = np.where(s_ >= 0, omap[np.maximum(s_, 0)], s_)
+            if self.has_after[l] and self.ai[l, 0] >= 0:
+                self.ai[l, 0] = omap[int(self.ai[l, 0])]
+        # the Poisson draws
+        if prow_new:
+            add = np.zeros((len(prow_new), self.pbuf.shape[1]))
+            for q, (_r, rn) in enumerate(prow_new):
+                add[q] = new.pbuf[rn]
+            self.pbuf = np.vstack([self.pbuf[:len(self._pgen)], add]) if len(self._pgen) else add
+        self._pgen = pgen
+        if not len(self.pbuf):
+            self.pbuf = np.zeros((1, POIS_BLOCK))
+        # the frames, dwells and pointings appended
+        self.f_d0, self.f_nd = np.array(f_d0, np.int64), np.array(f_nd, np.int64)
+        self.d_dur, self.d_p0, self.d_np = np.array(d_dur, float), np.array(d_p0, np.int64), np.array(d_np, np.int64)
+        if take:
+            tk = np.array(take, np.int64)
+            ps = new.p_sector[tk]
+            self.p_uv = np.concatenate([self.p_uv, new.p_uv[tk]])
+            self.p_dir = np.concatenate([self.p_dir, new.p_dir[tk]])
+            self.p_dir_t = list(self.p_dir_t) + [new.p_dir_t[q] for q in take]
+            self.p_freq = np.concatenate([self.p_freq, new.p_freq[tk]])
+            self.p_hpbw = np.concatenate([self.p_hpbw, new.p_hpbw[tk]])
+            self.p_sector = np.concatenate([self.p_sector, np.where(ps >= 0, sec_map[np.maximum(ps, 0)], -1)])
+            self.p_bin = np.concatenate([self.p_bin, new.p_bin[tk]])
+            self.p_ref = list(self.p_ref) + [new.p_ref[q] for q in take]
+            self.p_face = np.concatenate([self.p_face, new.p_face[tk]])
+            self.p_src = np.concatenate([self.p_src, nmap[np.array(own_new, np.int64)]])
+            rep["pointings_added"] = len(take)
+        if n_p0:
+            ps = self.p_src[:n_p0]
+            self.p_src[:n_p0] = np.where(ps >= 0, omap[np.maximum(ps, 0)], -1)
+        # the sources
+        self.lane_s0, self.lane_s1 = lane_s0, lane_s1
+        self.src_f, self.src_i, self.src_next = src_f, src_i, nxt
+        self.src_frame, self.src_idx, self.src_ppos, self.src_held = frame, idx, ppos, held
+        self.src_kind, self.src_label, self.src_prio, self.src_sector = kind_s, label_s, prio_s, sector_s
+        self.src_base_period = self.src_f[:, 2].copy()
+        self.src_search = np.array([k_ == "search" for k_ in kind_s], np.bool_)
+        self.src_p4 = np.array([int(p_[0]) == 4 for p_ in prio_s], np.bool_)
+        self.src_g = g
+        self.src_face = self.lane_face[self.src_i[:, 0]] if m else np.zeros(0, np.int64)
+        lvs = lv[self.src_face] if m else np.zeros(0, np.int64)
+        self.src_f[:, 2] = np.where(self.src_search & (lvs >= 1), self.src_base_period * self.src_g,
+                                    self.src_base_period)            # (P5 shed on its face, as _shed)
+        self.thermal._pae = dict(new.thermal._pae)
+        self.src_rate = np.array([self.thermal.rate_w(BANDS[int(self.lane_band[self.src_i[si, 0]])], kind_s[si],
+                                                      sector_s[si]) for si in range(m)], float)
+        self.src_step = self._steps()
+        self.dur_max = float(max(self.dur_max, new.dur_max))
+        for l in range(self.n_lanes):
+            a, b = int(self.lane_s0[l]), int(self.lane_s1[l])
+            self.nr[l] = float(self.src_next[a:b].min()) if b > a else np.inf
+        self.lane_lim, self.lane_ratio, self.lane_harm = new.lane_lim.copy(), new.lane_ratio.copy(), new.lane_harm.copy()
+        self.plans = {**self.plans, **new.plans}
+        self.scans = {**self.scans, **new.scans}
+        return rep
+
+    def _dwell_key(self, q0: int, nq: int, sec_map: Optional[np.ndarray] = None) -> bytes:
+        """(RT-5) The content of the pointings q0 .. q0 + nq (direction cosines, face, frequency, beam width, scan
+        bin, volume -- through sec_map for a scheduler not yet merged --, waveform reference): two dwells of the same
+        key point the same beams."""
+        sl = slice(q0, q0 + nq)
+        ps = self.p_sector[sl]
+        if sec_map is not None:
+            ps = np.where(ps >= 0, sec_map[np.maximum(ps, 0)], -1)
+        return b"".join((self.p_uv[sl].tobytes(), self.p_face[sl].tobytes(), self.p_freq[sl].tobytes(),
+                         self.p_hpbw[sl].tobytes(), self.p_bin[sl].tobytes(), np.asarray(ps, np.int64).tobytes(),
+                         "|".join(str(r) for r in self.p_ref[sl]).encode()))
+
+    def _dwell_index(self) -> Dict[bytes, int]:
+        """(RT-5) Content key -> first pointing of the dwells in the table (built once, kept up to date by adopt)."""
+        idx = getattr(self, "_dwells", None)
+        if idx is None:
+            idx = {}
+            for d in range(len(self.d_p0)):
+                idx.setdefault(self._dwell_key(int(self.d_p0[d]), int(self.d_np[d])), int(self.d_p0[d]))
+            self._dwells = idx
+        return idx
+
+    def live_pointings(self) -> np.ndarray:
+        """(RT-5) The pointings of the frames the sources play now (the others: retired by a hot update, kept for
+        the work in flight)."""
+        live = np.zeros(len(self.p_sector), bool)
+        for s in range(len(self.src_i)):
+            if self.src_i[s, 1] != K_FRAMES or not (math.isfinite(self.src_next[s]) or self.src_held[s]):
+                continue
+            for f in range(int(self.src_i[s, 2]), int(self.src_i[s, 2] + self.src_i[s, 3])):
+                for d in range(int(self.f_d0[f]), int(self.f_d0[f] + self.f_nd[f])):
+                    live[int(self.d_p0[d]):int(self.d_p0[d] + self.d_np[d])] = True
+        return live
 
     # ------------------------------------------------------------------------------------------- views
     def revisit_keys(self) -> Tuple[np.ndarray, np.ndarray]:

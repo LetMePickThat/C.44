@@ -23,7 +23,10 @@ A2: the waveform stays the planned one (the transmit time was reserved for it); 
 the face (radar.loop.outcome: the scan factor h(theta) at the look's direction). The beam width follows: hpbw0 cos(theta0) /
 cos(theta).
 A3: a pointing turned beyond the scan limit of its face (band, frequency) is not transmitted: it is LOST BY ROTATION,
-counted per face. Its handover to the neighbouring face, with that face's load checked, is gap B.
+counted per face. RT-5 ([D] #40 of Realtime_pointing_model.md section 11, 13 December 2026): hand_over() gives it to
+the face of the smallest scan angle when that face's scan limit holds it (the receiving face's load not checked:
+gap B). A pointing laid at another attitude (a hot update of the plan) carries its direction in its volume's frame
+(turn(..., d_vol=)), so it is turned from the attitude it was laid at.
 A5: a limb volume follows the rotation of its frame; its elevation offset (the limb's depression with the altitude)
 stays the plan's until the next plan.
 """
@@ -114,10 +117,12 @@ class Pointer:
 
     # ------------------------------------------------------------------------------------------------- the looks
     def turn(self, ts: np.ndarray, sec_ix: np.ndarray, d_plan: np.ndarray, face: np.ndarray, band: np.ndarray,
-             f_ghz: np.ndarray) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+             f_ghz: np.ndarray, d_vol: Optional[np.ndarray] = None) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
         """For looks at instants ts of the sectors sec_ix (scheduler index), planned directions d_plan (n, 3, ship
         frame of the plan), on faces face, bands band (0 S, 1 Ku), frequencies f_ghz: (directions (n, 3) ship frame
-        at ts, cos of the scan angle on the face (n,), lost by rotation (n,) bool). Ship-tied volumes unchanged."""
+        at ts, cos of the scan angle on the face (n,), lost by rotation (n,) bool). Ship-tied volumes unchanged.
+        d_vol (RT-5): (n, 3) the looks' directions in their volume's frame where known (laid at another attitude),
+        NaN rows: M0 d_plan as before."""
         ts = np.asarray(ts, float)
         d = np.array(d_plan, float).reshape(-1, 3)
         face = np.asarray(face, np.int64)
@@ -141,8 +146,8 @@ class Pointer:
                         a[sel] = (_axes_many(h, rr) if kind == "rtn" else _axes_many(h, vv) if kind == "velocity"
                                   else _axes_many(rr, vv))
                 m_t = np.einsum("nij,njk->nik", a, rot)               # ship -> volume frame at t
-                d_vol = np.einsum("nij,nj->ni", self._m0_stack[r], d[act])
-                db = np.einsum("nji,nj->ni", m_t, d_vol)
+                dv = self._dvol(r, d[act], d_vol, act)
+                db = np.einsum("nji,nj->ni", m_t, dv)
                 d[act] = db / np.linalg.norm(db, axis=1, keepdims=True)
             elif act.any():
                 k = np.floor(ts[act] / self.step_s).astype(np.int64)
@@ -151,14 +156,16 @@ class Pointer:
                 mats = np.array([m for m, _w in got])                  # (slices, active volumes, 3, 3)
                 ws = np.array([w for _m, w in got])                    # (slices, 3)
                 r = row[act]
-                d_vol = np.einsum("nij,nj->ni", self._m0_stack[r], d[act])
+                dv = self._dvol(r, d[act], d_vol, act)
                 m_t = mats[inv, r]                                     # (n, 3, 3) ship -> volume at t_k
-                db = np.einsum("nji,nj->ni", m_t, d_vol)               # M^T d_vol
+                db = np.einsum("nji,nj->ni", m_t, dv)                  # M^T d_vol
                 dt = ts[act] - ks[inv] * self.step_s
                 db = db - np.cross(ws[inv], db) * dt[:, None]
                 db = db / np.linalg.norm(db, axis=1, keepdims=True)
                 # (a volume whose frame has not moved since the plan keeps its planned direction bit for bit)
                 still = np.all(m_t == self._m0_stack[r], axis=(1, 2)) & np.all(ws[inv] == 0.0, axis=1)
+                if d_vol is not None:                                  # (laid at another attitude: always turned)
+                    still &= np.isnan(np.asarray(d_vol, float)[act][:, 0])
                 d[np.flatnonzero(act)[~still]] = db[~still]
         cos_t = np.einsum("ni,ni->n", d, self._normals[face]) if n else np.zeros(0)
         if self.active and n:
@@ -168,6 +175,54 @@ class Pointer:
                 np.zeros(0)
             lost = act & (cos_t < lim - 1e-12)
         return d, cos_t, lost
+
+    def _dvol(self, r: np.ndarray, d_act: np.ndarray, d_vol: Optional[np.ndarray], act: np.ndarray) -> np.ndarray:
+        """The looks' directions in their volume's frame: M0 d_plan, or the one each carries (RT-5, d_vol rows not NaN)."""
+        dv = np.einsum("nij,nj->ni", self._m0_stack[r], d_act)
+        if d_vol is not None:
+            given = np.asarray(d_vol, float).reshape(-1, 3)[act]
+            ok = ~np.isnan(given[:, 0])
+            if ok.any():
+                dv[ok] = given[ok]
+        return dv
+
+    def vol_dirs(self, sec_ix: np.ndarray, d_plan: np.ndarray) -> np.ndarray:
+        """(RT-5) (n, 3) directions d_plan (ship frame of this Pointer's plan) in their volume's frame (M0 d_plan);
+        NaN rows for the volumes tied to the ship (never turned)."""
+        d = np.asarray(d_plan, float).reshape(-1, 3)
+        out = np.full(d.shape, np.nan)
+        if not self.active or not len(d):
+            return out
+        sec_ix = np.asarray(sec_ix, np.int64)
+        row = np.where((sec_ix >= 0) & (sec_ix < len(self._ix)), self._ix[np.clip(sec_ix, 0, len(self._ix) - 1)], -1)
+        act = row >= 0
+        if act.any():
+            out[act] = np.einsum("nij,nj->ni", self._m0_stack[row[act]], d[act])
+        return out
+
+    def hand_over(self, d: np.ndarray, face: np.ndarray, band: np.ndarray, f_ghz: np.ndarray,
+                  lost: np.ndarray) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """RT-5 ([D] #40, gap A3): the looks lost by rotation given to the face of the smallest scan angle (largest
+        cos) at their transmit instant when that face's scan limit (band, frequency) holds them: (face (n,), cos of
+        the scan angle on it (n,), handed over (n,) bool); the others unchanged (still lost)."""
+        face = np.array(face, np.int64)
+        d = np.asarray(d, float).reshape(-1, 3)
+        cos_t = np.einsum("ni,ni->n", d, self._normals[face]) if len(face) else np.zeros(0)
+        handed = np.zeros(len(face), bool)
+        j = np.flatnonzero(lost)
+        if not len(j):
+            return face, cos_t, handed
+        c_all = d[j] @ self._normals.T                                 # (m, 4)
+        lim = np.array([self.cos_limit(b, f) for b, f in zip(np.asarray(band)[j].tolist(),
+                                                               np.asarray(f_ghz)[j].tolist())])
+        c_ok = np.where(c_all >= lim[:, None] - 1e-12, c_all, -np.inf)
+        best = np.argmax(c_ok, axis=1)
+        ok = np.isfinite(c_ok[np.arange(len(j)), best]) & (best != face[j])
+        jj = j[ok]
+        face[jj] = best[ok]
+        cos_t[jj] = c_all[ok, best[ok]]
+        handed[jj] = True
+        return face, cos_t, handed
 
     def planned_cos(self, d_plan: np.ndarray, face: np.ndarray) -> np.ndarray:
         """cos of the planned scan angle of directions d_plan (n, 3) on faces face (n,)."""

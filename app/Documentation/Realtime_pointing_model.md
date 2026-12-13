@@ -544,3 +544,185 @@ User, 13 December 2026: #30, #31, #36 and #38 validated as proposed; #37 option 
 
 The face overlap cache is keyed by the plan's content (`_digest`), not by the plan object (a surface volume's plan is a new
 object at every call); the 27-instant equality runs above predate that keying change (same values, the cache only).
+
+## 11. RT-5 framing (13 December 2026): engine hot update
+
+Row RT-5 of section 5, with the user's decisions #36, #37 (option c) and #38 of 10.5. Framed before coding; every new
+value below is a [D] proposal with its reasoning. Not in RT-5 (RT-6): the Player's triggers and rate cap, the sky /
+relief age display, the live model as the Player's default. No ui/ file is touched.
+
+### 11.1 Purpose, inputs, outputs
+
+| | |
+|---|---|
+| Purpose | When the live allocator (radar/rt/mission.LiveMission) gives a new plan, the RUNNING fast engine takes it in place, with no restart: the scheduler's dwell sources replaced in place (revisit phases kept), the look tables from the volumes' kept rows (the library's), the per-look face handover (gap A3: a look turned beyond its face's scan limit goes to the face that sees it instead of being lost). Played = headless kept: the update is a function of the engine's state at the instant it is applied, the same in both modes |
+| Inputs | LiveMission.update(mission at t) (its sectors with `_rt`, relief, power allocation, the resolved mission), the engine (radar/loop/fastengine.FastEngine and its FastScheduler, Pointer, ConfirmManager), the live load of the steps played (#36) |
+| Outputs | `FastEngine.hot_update(plan)` (the engine changed in place, a report: sources kept / changed / added / idled, pointings added, rows built, wall time per stage); `FastScheduler.adopt(new, t)`; `radar/rt/play.py`: the live plan in the engine's format (`engine_plan`), the margin reuse from the live load (`ReuseMeter`, #36) and a minimal driver (`HotPlans.update(engine, t)`, the triggers being RT-6's); `RadarPlayer.hot_update(plan)`; the handovers counted per face in the steps (`FastStep.handed`) |
+
+### 11.2 Design
+
+1. **Live plan in the engine's format** (`play.engine_plan`): per volume OK the planner's result keys the engine reads,
+   built from the live plan (`_rt`): `_plan`, `faces`, `rr_target_s`, `frequency`, `beam_spacing_hpbw`,
+   `scan_tx_by_bin` (TX time and positions per dwell per 1-deg bin, optimise_sector's formula), `wf` / `wf_set` /
+   `wf_by_bin` (optimizer._wf_dict, the 5-deg groups as optimise_sector builds them: the live load's cost model and the
+   faces' heat read them); the relief and the power allocation of the update; `margin_reuse` from #36. The sections a
+   live update does not compute (the tracking budget: confirmation specifications, Ku track levels, face contiguous
+   limits and calibration loads; the scheduler's harmonic faces) are CARRIED from the plan the engine plays ([D] #44).
+2. **Scheduler adopted in place** (`FastScheduler.adopt`): a new FastScheduler is flattened from the new plan (its
+   sources, frames, pointings), then merged into the running one. Lanes (4 faces x 2 bands) are the same; per lane the
+   sources are matched by (kind, label): a matched source keeps its state (next release, frame counter, its Poisson
+   generator), takes the new period, priority, service and frames; an unmatched new source is added (its first release
+   within one dwell step after t, its own draw); an old source no longer planned is idled (no release). The released
+   tasks in the queues, the slots, the pauses, the faces' heat and shedding, the injected confirmation stages are kept
+   as they are. Search frames identical to those in play are reused (same indices): an update that changes nothing
+   leaves the scheduler bit-identical.
+3. **Revisit phase** ([D] #41): a search source whose frames changed keeps its next release instant and its lattice
+   shift counter; its dwell index goes to the same fraction of the new frame (idx_new = floor(idx_old x n_new /
+   n_old)). Reason: the bit-reversed Morton order is prefix-uniform, so the fraction of a frame done is the fraction
+   of the volume's directions visited this revisit, whatever the lattice; the next dwell then comes on time.
+4. **Pointing table append-only** ([D] #43): the pointings of new frames are appended (the dwells already released and
+   the looks transmitted keep valid indices, the Player's beams too); a restart (seek) builds a new engine, which
+   compacts. Growth is bounded by the re-lattice rule (#39) and the reuse of identical frames.
+5. **In-flight work** ([D] #42, #16 of section 6): the dwells released before the update and the looks transmitted but
+   not yet judged complete on their own pointings and are judged with the new look tables (the update report counts
+   them); the confirmations and tracks in progress go on (they are the radar's).
+6. **Scans** (the lattice per volume and face, `scanorder.sector_scan`): rebuilt only for a volume whose scan inputs
+   changed (spacing, frequency, TX time per bin, faces, relief code, blinded cells) or, for a volume not tied to the
+   ship, when it has turned by `relattice_deg` on the faces since its scan was laid ([D] #39, = #14 confirmed);
+   between re-lattices its pointings are turned look by look (gap A1, exact) from the attitude they were laid at (the
+   Pointer keeps each pointing's direction in its volume's frame). The blinded cells come from the live sky's keep
+   (the volume's `volume_sky` result, bit-identical to `optimizer.sector_keep`, 9.2), not computed again.
+7. **Look tables from the library** (`tables.sector_table(..., rows=)`): the rows (`montecarlo.bin_model`) are kept
+   per volume in its library, keyed by (bin, waveform, Pfa, spacing, reach, short flag, eclipse share): a new table
+   costs only its new rows. The eclipse share of a live plan is 0 (no global optimiser history; 3.1 risk 3).
+8. **Face handover per look** ([D] #40, gap A3): a look turned beyond the scan limit of its face (band, frequency) is
+   transmitted by the face of the smallest scan angle at its transmit instant if that face's scan limit holds it,
+   else lost as before. Its time stays booked in its dwell's slot on the source face's timeline (the scheduler is not
+   asked again inside a round); its waveform stays the planned one (A2), its SNR at its scan angle on the receiving
+   face, its beam width hpbw0 / cos(theta) there. The receiving face's own load is not checked (that is gap B, the
+   online resource manager): the handovers are counted per receiving face (`FastStep.handed`) so the error is seen.
+   The hysteresis of #13 is not needed per look: a look stays on its face up to that face's scan limit, which is the
+   hysteresis (about 30 deg past the faces' 45-deg boundary).
+9. **Margin reuse PRIO_SEARCH from the live load** ([D] #45, user #36): `play.ReuseMeter` keeps the executed events
+   of the last `reuse_window_s` (scenario time, by event instant: independent of the step sizes, played = headless)
+   and measures per face the S time, Ku time, processing load and memory bandwidth (radar/loop/live_load.py's cost
+   model) and the S / Ku RX beams (open listening windows x beams per look), with the search part per volume. At an
+   update, the rule's spare step (allocation.solve_greedy's spare fill, margin R3): one common factor for the search
+   volumes, raised together until a face's measured resource reaches the mission's load ceiling (the volumes on that
+   face stop) or a volume its revisit floor (h_max = RR asked / rr_min); each resource's search part scales as g /
+   g_played (R1: the plan kept, RR / g). g is quantised down to `reuse_grid_per_octave` steps per octave and changed
+   only when the quantised value differs (the look tables and false alarms of a new g are rows to build). The first
+   update (no measure) plays g = 1.
+10. **Relief (#37 option c)** ([D] #46): every relief raster is kept in its relieved volume's own frame and brought to
+    the ship frame of the update by that volume's rotation (identity when the volume has not turned: bit for bit).
+    Pairs of volumes of the same frame: computed when their inputs change (requirements, plans as `_same_plan`),
+    never because of a turn. A mission where volumes of different frames overlap (all three test scenarios: a whole
+    sphere in one frame and caps in another): the whole relief is computed in a background thread like the sky
+    (`BackgroundRelief`): the last finished relief is used, its age (`relief_age_s`) reported; the first is waited for.
+11. **Mission copy and frames (#38)** ([D] #47): `LiveMission.update(..., copy=False)` takes the simulator's mission
+    without a deep copy (shallow copies of the global section and of each sector; nothing nested is changed);
+    `truth/engine.mission_at(..., deep=False)` gives the mission at t the same way; the resolved mission of the update
+    (frames, spectrum, relief codes) is handed to the engine, which no longer resolves it again
+    (`scheduler.mission_for_replay`).
+
+### 11.3 Values ([D] proposals; all `tool.display.rt`, outside the values stamp)
+
+| # | Variable | Proposal [D] | Reason |
+|---|---|---|---|
+| 39 | `relattice_deg` | 5 deg | #14 of section 6; 5 deg is about 1/12 of the scan limit, the turned lattice keeps its spacing (the look-by-look rotation is exact) |
+| 40 | `handover` | on | gap A3: a look beyond its face's limit is seen by the next face; off gives the former "lost by rotation" (comparison) |
+| 41 | Revisit phase | next release and lattice shift kept, dwell index at the same fraction of the new frame | 11.2 point 3 |
+| 42 | In-flight work | completed on its pointings, judged with the new tables, counted | the dwells are ms long, the listening windows < 0.1 s |
+| 43 | Pointing table | append-only, compacted at a restart; a dwell whose pointings are already in the table (same directions, face, frequency, beam width, bin, volume, waveform) reuses them (added while coding, see 11.4) | the indices held by the queues, the pending looks and the Player stay valid; without the reuse the table grew by a whole scan at each re-laid lattice (TEST_MOON_VELOCITY_FRAME: 26 k -> 158 k pointings in 20 s) |
+| 44 | Tracking section of a live plan | carried from the plan in play; the false alarms per pointing from the live plan (per bin: independent cells x Pfa, the tracking budget's formula) | the tracking budget is 68-85 s (10.1); the confirmation specifications depend on the volume's requirement, not on the attitude |
+| 45 | `reuse_window_s`, `reuse_grid_per_octave` | 10 s, 4 | 10 s: several revisits of the slowest test volumes (2-10 s) so the measure is the mean load; 4 per octave: g within 19 % below the spare, few table rebuilds |
+| 46 | Relief (#37 c) | same-frame pairs in their frame, kept through turns; cross-frame overlap: background thread, last finished, age reported | user's option c |
+| 47 | Mission copy (#38) | shallow copies, resolved once per update | user's #38 |
+
+### 11.4 As built (13 December 2026)
+
+- `radar/loop/fastsched.FastScheduler.adopt(new, t)`: the sources merged lane by lane by (kind, label); frames compared
+  (`_frames_equal`) and reused when identical; a changed frame's dwells appended, each dwell's pointings reused when
+  their content is already in the table (`_dwell_key`, `_dwell_index`); Poisson draws rescaled; released tasks, slots,
+  pauses, heat and injected stages kept (their source indices remapped); `live_pointings()` = the pointings of the
+  frames played now. Per pointing its owner face / source (`p_face`, `p_src`).
+- `radar/loop/fastengine.FastEngine.hot_update(plan, mission_resolved, rows_of, handover)`: applied at the instant
+  the scheduler is final up to (`k_c q`); the per-pointing arrays rebuilt by `_derive` (the former `__init__` loops,
+  vectorised, bit for bit: E0), the relief weights normalised over the live pointings; the Pointer rebuilt with the
+  new volumes (the old ones kept for the work in flight), each pointing laid at an earlier attitude keeping its
+  direction in its volume's frame (`p_dvol`, `Pointer.turn(..., d_vol)`); the confirmation specifications and the
+  track settings of the new plan (`ConfirmManager.set_plan`; a volume no longer planned keeps its specification for
+  the confirmations in progress); the look tables built with the volume library's kept rows
+  (`tables.sector_table(..., rows=)`). Handover (`Pointer.hand_over`, [D] #40) in `_emit` when `handover` is on (off
+  for an engine not hot-updated: the former behaviour), counted per receiving face in `FastStep.handed`.
+- `radar/loop/outcome.false_alarms_per_pointing`: a live plan's own per-(volume, face) values (`_fa_per_pointing`).
+- `radar/rt/play.py`: `engine_plan` (the planner's result keys of a live plan: `wf`, `wf_set`, `wf_by_bin`,
+  `scan_tx_by_bin`, as optimise_sector builds them; the tracking / scheduler / compute sections carried, [D] #44; the
+  false alarms per pointing, `fa_per_pointing`); `ScanKeeper` ([D] #39: per volume the last scan kept while its
+  inputs hold, re-laid beyond `relattice_deg` of turn; the live sky's keep share handed to `scanorder.sector_scan(...,
+  keep=, m=)`, no `sector_keep` again); `ReuseMeter` ([D] #45, #36: the events kept with the g each was played with,
+  so the search part per volume is per unit of g -- without that the measure mixed two g's and g oscillated between
+  1.2 and 2.8 on TEST_MOON_VELOCITY_FRAME; with it g rose 1.41 -> 1.68 -> 2.0 and held); `HotPlans` (the driver:
+  LiveMission with the frame relief, ScanKeeper, ReuseMeter, `update(engine)`); `rows_of`.
+- `radar/rt/mission.LiveMission(..., frame_relief=True)` ([D] #46): the relief in the relieved volumes' frames
+  (`turn_code`), recomputed when its inputs change (volumes, requirements, frames' names, plans as `_same_plan`; the
+  sky through the plans), never for a turn; at once when every pair of the last relief is of one frame, else in
+  `BackgroundRelief` (last finished kept, `relief_age_s`). Off by default (RT-4's rule unchanged).
+  `update(..., copy=False)` and `truth/engine.mission_at(..., deep=False)` ([D] #47); the resolved mission returned
+  (`_mission`) and handed to the engine; the volume library, mask and keep share kept in the live plan (`_lib`,
+  `_mask`, `_keep`).
+- `radar/loop/player.RadarPlayer.hot_update(plan, ...)`: the looks shown kept, the revisit memory measured again.
+- Correction of the framing (point 10): on the three test scenarios the relief pairs are of ONE frame (TEST_MOON_
+  VELOCITY_FRAME: S02 by S01, S03 by S01 and S02, all `velocity`; the KKV scenarios plan one volume in the first
+  20 s): the background path is not exercised by them (named test only).
+
+### 11.5 Measurements (scratch scripts, one run at a time; 13 December 2026)
+
+Equality (bit for bit: looks, look ids, directions, detections, confirmations, lost, handed):
+
+| Check | TEST_MOON_KKV_MANOEUVRE | TEST_MOON_KKV_ATTACK | TEST_MOON_VELOCITY_FRAME |
+|---|---|---|---|
+| E0: the engine without update, HEAD vs RT-5 (steps 0.7 / 1.3 / 2 s; per-pointing arrays) | identical | (same plan as MANOEUVRE) | identical |
+| E1: hot update with the plan in play at 1.5 s, 4 s after | identical (12 290 looks, 62 det.) | identical (12 290, 47) | identical (1 792, 10) |
+| E2: live plan adopted at 2 s by two engines (steps 0.37 / 0.91 / 0.72 vs 2), 5 s after | identical (6 152 looks) | identical (6 152) | identical (1 166) |
+| E3: hot engine vs restart on the same live plan: per live pointing p_valid, p_fa, p_rmax, p_rtt, p_w, p_cos0, p_guard; look tables; sources' periods | equal (9 244 pointings, 3 sources) | equal (9 244, 3) | equal (25 984, 6) |
+
+(The oracle draws are stateful: each engine of a pair has its own; with a shared oracle the detections differ.)
+
+Timings (wall, main PC). First update with a changed plan: restart (swap_engine) 0.42 / 0.34 / 0.80-0.90 s, hot
+update 0.39 / 0.31 / 0.58-0.88 s (the look tables 0.22-0.37 s of it). Steady updates every 2 s over 20-30 s:
+
+| | MANOEUVRE / KKV (1 volume) | VELOCITY_FRAME (4 volumes, surfaces) |
+|---|---|---|
+| hot update total | 0.07-0.13 s (0.25 once) | 0.26-1.40 s |
+| of which look tables (rows kept) | 0-0.04 s | 0-1.0 s (new rows when g or a plan changes) |
+| flatten (new FastScheduler) | 0.06-0.10 s | 0.16-0.32 s |
+| adopt | 2-9 ms | 3-120 ms |
+| derive | 11-23 ms | 23-89 ms |
+| LiveMission.update (RT-4's, for comparison) | 5-50 ms (0.3-0.5 s at 20 s) | 0.14-6.4 s |
+| pointings in the table | 18 488 (one live plan added once) | 25 984 throughout (dwells reused) |
+| scans | laid once, kept turned 9 times | laid 31, kept 29 (inputs changed) |
+
+Handover (MANOEUVRE / KKV, per 2 s): lost by rotation [0 5 10 5] per face, handed [0 1 1 0]: the other looks
+have no face whose scan limit holds them at their instant (genuinely lost). VELOCITY_FRAME: none lost.
+
+False alarms per pointing at t = 0, the live formula (per bin) on the RULES LIGHT plan vs its tracking budget:
+MANOEUVRE 3.13e-3 vs 8.87e-3, KKV 3.13e-3 vs 6.00e-3, VELOCITY_FRAME S01 4.22e-2 vs 4.14e-2, S02 2.67e-2 vs 2.48e-2,
+S03 4.39e-2 vs 2.95e-2 / 3.71e-2. The budget takes for each 5-deg group the Pfa of the first bin of its waveform
+(`wf_set`'s "pfa"); the plan's Pfa per bin varies inside a group (MANOEUVRE: 1.78e-10 and 3.16e-9) and the look tables'
+thresholds use the per-bin value: the live formula follows the tables.
+
+### 11.6 Open points
+
+1. The false alarms of a live plan (per bin) and those of the tracking budget differ by up to x2.8 (11.5): which
+   one the engine should draw is the user's (the per-bin value follows the thresholds played).
+2. The tracking section is carried from the plan in play ([D] #44): a volume the live plan adds has no confirmation
+   until a plan with its tracking budget is played (RT-6 or later: a live tracking budget).
+3. The flatten of the new plan (a FastScheduler built at each update, 0.06-0.3 s) could be skipped when the live plan
+   is unchanged; not done (no measurement needed it yet).
+4. `FastScheduler.revisit_keys` after an update: the idled sources' frames and the reused dwells are counted with the
+   live ones; the Player's revisit memory is measured again from the update (RadarPlayer.hot_update).
+5. The background relief (cross-frame pairs) is exercised by its named test only (no test scenario has such pairs).
+6. The live allocator's own time on TEST_MOON_VELOCITY_FRAME (0.14-6.4 s per update, the sky and surfaces of RT-3 /
+   RT-4) dominates the hot update; the rate of the updates is RT-6's.
+
