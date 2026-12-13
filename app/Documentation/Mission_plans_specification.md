@@ -14,8 +14,8 @@ alternatives only."
    `replan_settle_dps`, or `replan_hold_max_s` after it was seen); a body moved by `tool.light.sky_reuse_deg` (0.5 deg)
    in the ship frame or changed its apparent size by `sky_reuse_dist_pct` (2 %); a body or a jammer enters or leaves a
    volume; at the latest every `tool.loop.replan_period_s` (60 s). Scanned every `tool.mission_plans.scan_step_s`.
-2. **Cost** (one instant after the other; resumable instant by instant): KKV test ~11 instants (REFERENCE 1.5-3 h,
-   RULES STANDARD 15-35 min, RULES LIGHT ~4 min); MOONTEST_VELOCITY ~300 instants (days / 5-15 h / 1.5-3 h).
+2. **Cost** (one instant after the other; resumable instant by instant): TEST_MOON_KKV_ATTACK ~11 instants (REFERENCE 1.5-3 h,
+   RULES STANDARD 15-35 min, RULES LIGHT ~4 min); TEST_MOON_VELOCITY_FRAME ~300 instants (days / 5-15 h / 1.5-3 h).
 3. **Storage**: the mission keeps the summary of each instant (key `mission_plans`, a derived section never part of
    the mission's signature: instant, why, verdict, face loads, computing time); the detailed plans go to files next to
    the work file (`<work file>.mission_plans/<type>_<signature>/t_<t>.pkl`, as the play's plan caches).
@@ -37,18 +37,18 @@ is handled online by the scheduler later, never by plans computed from the scena
 
 | Step | Content | State |
 |---|---|---|
-| MP-1 | instants of a new plan (`sim/mission_plans.instants`) | coded; KKV test: 10 instants (scan 124 s) |
-| MP-2 | batch calculation, storage, resume (`sim/mission_plans.compute`, command line) | coded; KKV test RULES LIGHT 10 plans in 381 s, resume 0.03 s |
+| MP-1 | instants of a new plan (`sim/mission_plans.instants`) | coded; TEST_MOON_KKV_ATTACK: 10 instants (scan 124 s) |
+| MP-2 | batch calculation, storage, resume (`sim/mission_plans.compute`, command line) | coded; TEST_MOON_KKV_ATTACK RULES LIGHT 10 plans in 381 s, resume 0.03 s |
 | MP-3 | play: precomputed plans at their instants; no set: RULES LIGHT online, said | coded (`radar/loop/replan.PrecomputedPlans`, `sim/radar_run.prepare`); headless prepare checked; play not run |
 | MP-4 | interface: Calculate entries, calculation process, Player message | coded, not seen on screen; Profile marks to do |
 | MP-5 | tests, documentation, progress | to do (tests asked first) |
 
 ## Measured and changed while coding (11 December 2026)
 
-- **Sky trigger 0.5 deg was too fine**: on KKV test it fired every 17 s (the Sun and the galaxy turn ~1.7 deg/min in the
+- **Sky trigger 0.5 deg was too fine**: on TEST_MOON_KKV_ATTACK it fired every 17 s (the Sun and the galaxy turn ~1.7 deg/min in the
   ship frame) and every second during the turn (the ship's own rotation moves every body): 33 instants. Changed
   (confirmed by the user, 11 December 2026): its own threshold `tool.mission_plans.sky_trigger_deg` = 2 deg (as the attitude rule), and no sky
-  trigger while the ship turns faster than `replan_settle_dps` (the attitude rule's case). KKV test: 10 instants
+  trigger while the ship turns faster than `replan_settle_dps` (the attitude rule's case). TEST_MOON_KKV_ATTACK: 10 instants
   (t = 0, 60, 120, 180, 240 period; 257 attitude; 317, 377, 437, 497 period). The LIGHT sky reuse (0.5 deg, a
   computing shortcut, not a trigger) is unchanged.
 - **The start of the play**: t = 0 (the first instant), the mission's instant (scenario link) no longer used by the
@@ -64,7 +64,7 @@ is handled online by the scheduler later, never by plans computed from the scena
   `<kind>_<mission signature 16>_<stamp 8>`. A set whose stamp is not that of the parameter file now is neither played
   nor taken again by a new calculation; the mission preparation shows it "parameters changed"
   (`sim/mission_plans.state`: incomplete / stale / parameters changed / files missing / current).
-- Found when the KKV test REFERENCE plans were asked after the alignment bias change: the store was keyed by the
+- Found when the TEST_MOON_KKV_ATTACK REFERENCE plans were asked after the alignment bias change: the store was keyed by the
   mission signature only, and the calculation took again in 0.04 s the files of 12 December. Those were set aside
   (`exact_af90c232b85fb46f_old_20261212`), the set computed again (75 min, 10 / 10), then stamped (the parameter file
   unchanged since before its start).

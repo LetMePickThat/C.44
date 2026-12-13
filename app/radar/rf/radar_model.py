@@ -86,11 +86,11 @@
 #   analytic weights w dOmega / cell scaled by N_lattice / N_analytic (cost_estimate.lattice_scale, N_lattice from
 #   optimizer.positions_table on the sphere_res_deg raster); the track split between faces and the cost profiles'
 #   Pfa bucket stay analytic; the recalibration ratios (path C) are measured again. Live cost +2.8 to +3.5 s per
-#   instant on MOONTEST_VELOCITY, in the estimate's worker (accepted by the user, 9 December 2026).
+#   instant on TEST_MOON_VELOCITY_FRAME, in the estimate's worker (accepted by the user, 9 December 2026).
 # Changes V6.53.5 -> V6.53.6 (RMPv2 B1-f fix, user 8 December 2026; tool only, the RF model is unchanged): a search
 #   pointing on the scan limit falls in the last 1-deg bin INSIDE the cone, [lim - 1, lim] (scanorder.pointing_bins),
 #   no longer in a bin beyond it: that bin made a 75-80 deg report group judged at 76 deg, beyond the Ku scan limit,
-#   so 0.7 % of KKV test S01 was "out of Ku reach", no confirmation mode was admissible (P2 NOK) and 9 track
+#   so 0.7 % of TEST_MOON_KKV_ATTACK S01 was "out of Ku reach", no confirmation mode was admissible (P2 NOK) and 9 track
 #   brackets lost 1.04 tracks (P3 NOK); with B1 (V6.53.4) the points 0-0.3 deg beyond the limit did the same.
 # Changes V6.53.4 -> V6.53.5 (RMPv2 B1-f, user 8 December 2026; tool only, the RF model is unchanged): a search pointing
 #   of the scan lattice beyond the scan limit (up to ~0.3 deg: occupancy square of a cell still scanned) is moved
@@ -106,7 +106,7 @@
 # Changes V6.53.2 -> V6.53.3 (RMPv2 R1, user 7 December 2026; tool only, the RF model is unchanged): the scan order
 #   (radar/plan/scanorder.py, step 4.3 bis) gives each pointing the transmit time of its 1-deg scan bin with the bin's own
 #   shortened pulse (sector key scan_tx_by_bin, the plan's time fraction) instead of the 5-deg report bin sized at its
-#   widest angle (+12 % of search transmit time on KKV test): the scheduler's timelines, the Timeline window, the
+#   widest angle (+12 % of search transmit time on TEST_MOON_KKV_ATTACK): the scheduler's timelines, the Timeline window, the
 #   Monte-Carlo timelines (M2) and the radar in the loop follow.
 # Changes V6.53.1 -> V6.53.2 (step 5.7, block E7, user 20 November 2026): jamming.null_min_offset_hpbw 1.0 -> 1.3, the
 #   first null of the receive patterns lies at 1.28-1.56 HPBW, so no null is placed inside the main lobe.
@@ -157,7 +157,7 @@
 #     on demand: no test case output changes).
 #
 # Changes V6.46.0 -> V6.47.0 (user, 13 November 2026): memory bandwidth 200 TB/s, redundancies on the cut volume
-#   - compute.memory_bw_tbps 50 -> 200 TB/s (working value, to refine): MOONTEST_VELOCITY was NOK 119-149 %; the PRIO_SEARCH
+#   - compute.memory_bw_tbps 50 -> 200 TB/s (working value, to refine): TEST_MOON_VELOCITY_FRAME was NOK 119-149 %; the PRIO_SEARCH
 #     margin reuse it bound (mission_environment, mission_example, mission_example_csv) goes to the next resource;
 #   - with the relief on, the redundancies of a finished run (redundancy.in_plan, verdict.redundancy) and of the fast
 #     estimate's check are limited to the cut volume: the volumes relieved, share and coverers of the relief, delete /
@@ -221,7 +221,7 @@
 # Changes V6.38.0 -> V6.39.0 (user, 12 November 2026)
 #   - Ku confirmation: sequential clusters of 4 and 5 rings (61, 91 beams) offered beside 7, 19 and 37
 #     ([tool.confirmation] ku_cluster_rings): the weak first detections of long-range volumes leave an S angle error
-#     the 37 beams did not cover (MOONTEST S01, 15000 km, RR 30 s, 5000 m/s: confirmation now possible).
+#     the 37 beams did not cover (TEST_MOON_BASIC S01, 15000 km, RR 30 s, 5000 m/s: confirmation now possible).
 #
 # Changes V6.37.0 -> V6.38.0 (user, 11 November 2026)
 #   - compute budget: a search look listens until the echo of its volume's range is back (a single pulse's 1 ms

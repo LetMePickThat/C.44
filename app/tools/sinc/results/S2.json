@@ -1,5 +1,5 @@
 {
- "../../scenarios/MOONTEST_VELOCITY.json": {
+ "../../scenarios/TEST_MOON_VELOCITY_FRAME.json": {
   "exact": [
    {
     "Ku_time": 0.0025675696042921853,

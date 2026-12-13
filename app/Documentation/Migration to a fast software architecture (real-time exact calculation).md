@@ -9,7 +9,7 @@ in ≤ 1 s on an event and 60 plans per second of manoeuvre, against 56 to 540 s
 about ×10⁴, without changing a single result.
 
 The real system will have to plan its resources with the exact model, not with the fast estimate: on
-`MOONTEST_VELOCITY` the estimate says OK where the exact calculation says NOK (memory bandwidth at 119–149 %). The same
+`TEST_MOON_VELOCITY_FRAME` the estimate says OK where the exact calculation says NOK (memory bandwidth at 119–149 %). The same
 code must serve the mission preparation on the ground and on board.
 
 **In scope:** the exact calculation of one instant (`radar/plan/optimizer.py`, `radar/plan/allocation.py`, `radar/plan/redundancy.py`,
@@ -46,8 +46,8 @@ function that calls it, and the Numba kernels to their Python name.
 
 | Run | Wall time | CPU time | Where the time goes |
 | --- | --- | --- | --- |
-| A. Time profile of `MOONTEST_VELOCITY`, first 3 of its 335 instants (fast estimate + relief) | 345, 310, 283 s per instant | 29 CPU-min (≈ 1.9 cores busy) | surface clutter of the Moon 50 % (`environment.clutter_over_signal`: bilinear lookup `look` 31 %, sub-aperture and profile gains 8 %), sky noise sums 29 % (`sky._near_sum`, `_disk_sum`, **already Numba**), the relief's own plans 23 % inclusive |
-| B. Exact calculation of `MOONTEST_VELOCITY` at its `t_nav` (8 workers, resume cache off) | **11.7 min** (39–52 min measured on V6.44, 13 November) | 49 CPU-min (≈ 4.2 of 8 workers busy) | Ku confirmation and tracking budget 82 % inclusive (`tracking._ku_freq_task`): `detected_snr_quantiles` 20 %, `_interp_grid` 16 %, `pd_single` 8 %, `_tx_gain` 4 %; sky sums 17 % (Numba) |
+| A. Time profile of `TEST_MOON_VELOCITY_FRAME`, first 3 of its 335 instants (fast estimate + relief) | 345, 310, 283 s per instant | 29 CPU-min (≈ 1.9 cores busy) | surface clutter of the Moon 50 % (`environment.clutter_over_signal`: bilinear lookup `look` 31 %, sub-aperture and profile gains 8 %), sky noise sums 29 % (`sky._near_sum`, `_disk_sum`, **already Numba**), the relief's own plans 23 % inclusive |
+| B. Exact calculation of `TEST_MOON_VELOCITY_FRAME` at its `t_nav` (8 workers, resume cache off) | **11.7 min** (39–52 min measured on V6.44, 13 November) | 49 CPU-min (≈ 4.2 of 8 workers busy) | Ku confirmation and tracking budget 82 % inclusive (`tracking._ku_freq_task`): `detected_snr_quantiles` 20 %, `_interp_grid` 16 %, `pd_single` 8 %, `_tx_gain` 4 %; sky sums 17 % (Numba) |
 | C. N3 case `mission_redundancy_demo` (case cache off) | 15 min | 83 CPU-min | Ku budget 92 % inclusive: `_interp_grid` 27 %, `detected_snr_quantiles` 27 %, `pd_single` 15 %, `_tx_gain` 6 % (inside `ConfirmStats.s2_vec`, 49 %, called by the bisection of `s2_min_margins`) |
 
 Findings:
@@ -88,7 +88,7 @@ decision of 30 November), parallelism of the estimate.
 6 December 2026 (user): the plans of one instant side by side. The relief plans of its volumes, and the cost and
 instant profiles of the estimate (found by a dry pass, `cost_profile.collect_requests`), run in threads sharing the
 8-process pool (`optimizer.side_by_side`; the process caches under a lock); results identical to the bit
-(`test_plans_side_by_side_equal_the_loop`). Instant t = 0 of MOONTEST: 180 → 127-140 s warm, 315 → 246-252 s cold. The
+(`test_plans_side_by_side_equal_the_loop`). Instant t = 0 of TEST_MOON_BASIC: 180 → 127-140 s warm, 315 → 246-252 s cold. The
 machine is then nearly saturated (the sky sums already use the 16 Numba threads of every process; 2 threads instead:
 187 s). A process cache of the ranges per (centre, spacing), to share them between the instant profile and the relief
 plan of a volume, was tried and dropped: they share one evaluation in twelve (the instant profile at the table's
@@ -164,7 +164,7 @@ designates as costly is compiled.
 
 | Phase | Content | Deliverable | Exit criterion |
 | --- | --- | --- | --- |
-| 0. Profiling | profile the N3 cases and `MOONTEST_VELOCITY` with `tools/exact_compare.py` (step counter) and a sampler (py-spy or cProfile) | split of the time per function; number of calls to `solve()` per volume; sequential share | table of the gains revised with measured figures |
+| 0. Profiling | profile the N3 cases and `TEST_MOON_VELOCITY_FRAME` with `tools/exact_compare.py` (step counter) and a sampler (py-spy or cProfile) | split of the time per function; number of calls to `solve()` per volume; sequential share | table of the gains revised with measured figures |
 | 1. Data model | replace the dictionaries of the mission and of the volumes by typed structures and contiguous arrays, without changing the calculations | `core` readable by a compiled kernel | frozen values identical at rel 1e-9 |
 | 2. Compiled kernel | `solve_base` / `solve_look`, `detection.required_snr_db`, position losses, rasters of the volumes and of the sky | native kernel + Python path kept as the reference | identical at rel 1e-9; gain ≥ ×20 measured |
 | 3. Optimiser and allocation | loop of the candidates, pruning of the dominated ones, allocation rule, secant of the re-plannings, in threads | `radar/plan/optimizer.py` and `radar/plan/allocation.py` on the kernel | identical; an N3 plan in < 5 s on 16 cores |
@@ -219,7 +219,7 @@ Questions to settle:
 The first step is the profiling: without it, every gain of this document remains an estimate.
 
 - [ ] Settle the open questions above.
-- [ ] Run `tools/exact_compare.py` on `MOONTEST_VELOCITY` on the main PC (already pending) with a profiler, then a
+- [ ] Run `tools/exact_compare.py` on `TEST_MOON_VELOCITY_FRAME` on the main PC (already pending) with a profiler, then a
       short N3 case and a long one.
 - [ ] Fill the table of the levers with the measured figures and confirm or revise the ×10⁴ aim.
 - [ ] Decide how to cut phase 1 (data model) according to the hot spots found.

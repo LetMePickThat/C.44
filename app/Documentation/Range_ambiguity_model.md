@@ -69,7 +69,7 @@ to judge (2 x the longest window + 0.25 s); the never-offered ones are counted e
 |---|---|---|
 | `tool.loop.range_ambiguity` | true | the model on; false restores the true-range outcome |
 | `tool.loop.ambiguity_min_pulses` | 1 | the user's rule (`n - m >= 1`) |
-| `tool.loop.stray_max_looks` | 8 | cost bound; about 2-3 S looks of a face listen at once on KKV test |
+| `tool.loop.stray_max_looks` | 8 | cost bound; about 2-3 S looks of a face listen at once on TEST_MOON_KKV_ATTACK |
 | `tool.loop.stray_rx_cluster` | 0.5 | the RX beams of a look cover its TX lattice cell (radius about half a step) |
 
 Other choices: a train's spilled pulses ignored when part of it folds; B receives over its first window only (the
@@ -91,8 +91,8 @@ return at once the delay exceeds the train. Other bodies folding into a confirma
 ## 5. Measured (13 December 2026, fast engine headless as the Player's engine process builds it, plan of t = 0, no
 re-planning; detections compared field by field)
 
-Identity (echoes inside the window): identical detection lists, before / after, on KKV test 0-30 s (290 detections; it
-has no echo beyond its windows in 0-30 s), KKV test 0-5 s on the exact engine (52), TEST_MOON_MASS_RAID 0-30 s with
+Identity (echoes inside the window): identical detection lists, before / after, on TEST_MOON_KKV_ATTACK 0-30 s (290 detections; it
+has no echo beyond its windows in 0-30 s), TEST_MOON_KKV_ATTACK 0-5 s on the exact engine (52), TEST_MOON_MASS_RAID 0-30 s with
 the oracle cut at 500 km (274), and TEST_MOON_MASS_RAID 540-600 s (27 696 detections, 188 tracks; no echo beyond the
 windows there, the part of section 4 active: 6 170 Ku echoes, all within their train).
 

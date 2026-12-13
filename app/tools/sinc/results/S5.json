@@ -3,13 +3,13 @@
  "_outs": [
   [
    "S5 / exact",
-   "KKV test, tracking budget",
+   "TEST_MOON_KKV_ATTACK, tracking budget",
    "false alarms -50 % vs budget",
    "relieved volume S02 counted again in the exact plan's budget"
   ]
  ],
  "_report_lines": [
-  "KKV test over 600 s, seed 1. False alarms per face: the engine's count against the mean of its own draws (the plan's false alarms per pointing x looks) and against the tracking budget's false_alarms_per_rr_face / revisit.",
+  "TEST_MOON_KKV_ATTACK over 600 s, seed 1. False alarms per face: the engine's count against the mean of its own draws (the plan's false alarms per pointing x looks) and against the tracking budget's false_alarms_per_rr_face / revisit.",
   "",
   "| Face | count | mean of the draws | sigma | budget mean | draws vs budget | state |",
   "|---|---|---|---|---|---|---|",
@@ -22,7 +22,7 @@
   "",
   "Not compared yet: cumulative Pd and confirmation probability (the engine's confirmation and tracking chain comes with R3).",
   "",
-  "Draws vs budget -50 %: on KKV test S02 is RELIEVED (its positions scanned by S01) and the tracking budget of the exact plan still counts its false alarms (S01 2.41 + S02 2.46 per revisit of 2 s per face), the engine draws those of S01 only (2.41 / 2 s x 600 s = 723 = the mean of its draws): the exact plan counts the false alarms of a relieved volume twice (confirmation load of the false alarms overestimated in the arbiter)."
+  "Draws vs budget -50 %: on TEST_MOON_KKV_ATTACK S02 is RELIEVED (its positions scanned by S01) and the tracking budget of the exact plan still counts its false alarms (S01 2.41 + S02 2.46 per revisit of 2 s per face), the engine draws those of S01 only (2.41 / 2 s x 600 s = 723 = the mean of its draws): the exact plan counts the false alarms of a relieved volume twice (confirmation load of the false alarms overestimated in the arbiter)."
  ],
  "false_alarms": [
   {

@@ -92,7 +92,7 @@ def pending() -> int:
 
 
 # ----------------------------------------------------------------------------- one process for the estimate
-# (user, 13 November 2026, E2: the estimate rose to 14 GB in the tool; measured on MOONTEST_VELOCITY, its stages in one
+# (user, 13 November 2026, E2: the estimate rose to 14 GB in the tool; measured on TEST_MOON_VELOCITY_FRAME, its stages in one
 # process peak at 5 GB) the estimate's jobs ran in five worker processes (the live estimate, and inside it the cost
 # profiles, the instant profiles and the reliefs, plus the redundancy check), each building its own caches of the sky,
 # the masks and the plans: inside a worker process, the nested jobs now run in threads of that process (one thread per

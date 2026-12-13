@@ -87,29 +87,29 @@
    "face_elec_mw": 0.0,
    "nav": [
     {
-     "label": "new scenario t = 330 s",
-     "epoch": "2050-01-01T00:05:30Z",
+     "label": "new scenario t = 0 s",
+     "epoch": "2050-01-01T00:00:00Z",
      "q_ship_to_icrf": [
-      0.05251046385334417,
-      0.06811615461453757,
-      -0.4226373386896256,
-      -0.9022086901664081
+      3.7211314783640736e-05,
+      2.4415012245474138e-05,
+      0.548579277449295,
+      0.8360985434579077
      ],
      "central_body": "moon",
      "r_km": [
-      2568.559063031657,
-      397.215490519307,
-      204.7869806135998
+      2607.1499896716455,
+      -0.23206709282082905,
+      0.0
      ],
      "v_kms": [
-      -0.22948818428634613,
-      1.0359722297208669,
-      0.8686965397133124
+      0.00011197304457821545,
+      1.2579574228604076,
+      0.5459523883386816
      ],
      "w_ship_dps": [
-      7.574989957019075e-08,
-      0.030139206726285787,
-      1.0491816678312426e-12
+      -1.1927637121650298e-07,
+      0.027125493081442065,
+      -1.882620110950636e-15
      ]
     }
    ],
@@ -118,25 +118,25 @@
      {
       "id": "SUN",
       "type": "sun",
-      "phi_deg": 90.228790714,
-      "eps_deg": -73.700083669,
-      "angular_radius_deg": 0.270871162
+      "phi_deg": 179.89296734,
+      "eps_deg": -80.088732851,
+      "angular_radius_deg": 0.270872544
      },
      {
       "id": "MOON",
       "type": "moon",
       "phi_deg": 0.0,
-      "eps_deg": -0.003483796,
-      "angular_radius_deg": 41.789745386,
-      "closing_mps": 0.019946,
-      "closing_spread_mps": 913.850805
+      "eps_deg": -0.001303157,
+      "angular_radius_deg": 41.789679099,
+      "closing_mps": -0.003116,
+      "closing_spread_mps": 913.845717
      }
     ],
     "galactic": {
-     "pole_phi_deg": 27.654034579,
-     "pole_eps_deg": 16.521351038,
-     "centre_phi_deg": 38.972937872,
-     "centre_eps_deg": -73.169377006
+     "pole_phi_deg": 29.813476258,
+     "pole_eps_deg": -0.013510778,
+     "centre_phi_deg": 299.69140392,
+     "centre_eps_deg": -83.648594791
     }
    }
   },
@@ -157,93 +157,12 @@
     "rx_sll_db": -25.0,
     "frame": "inertial",
     "surface_guard_km": 10.0,
-    "tracking": [
-     {
-      "r_min_km": 0.0,
-      "r_max_km": 250,
-      "n_targets": 150.0,
-      "rr_s": 2.0,
-      "angle_zone_deg": 0.2,
-      "range_acc_m": 10.0,
-      "vr_acc_mps": 5.0
-     },
-     {
-      "r_min_km": 250,
-      "r_max_km": 375,
-      "n_targets": 150.0,
-      "rr_s": 2.0,
-      "angle_zone_deg": 0.2,
-      "range_acc_m": 10.0,
-      "vr_acc_mps": 5.0
-     },
-     {
-      "r_min_km": 375,
-      "r_max_km": 438,
-      "n_targets": 150.0,
-      "rr_s": 2.0,
-      "angle_zone_deg": 0.2,
-      "range_acc_m": 10.0,
-      "vr_acc_mps": 5.0
-     },
-     {
-      "r_min_km": 438,
-      "r_max_km": 469,
-      "n_targets": 150.0,
-      "rr_s": 2.0,
-      "angle_zone_deg": 0.2,
-      "range_acc_m": 10.0,
-      "vr_acc_mps": 5.0
-     },
-     {
-      "r_min_km": 469,
-      "r_max_km": 484,
-      "n_targets": 150.0,
-      "rr_s": 2.0,
-      "angle_zone_deg": 0.2,
-      "range_acc_m": 10.0,
-      "vr_acc_mps": 5.0
-     },
-     {
-      "r_min_km": 484,
-      "r_max_km": 492,
-      "n_targets": 150.0,
-      "rr_s": 2.0,
-      "angle_zone_deg": 0.2,
-      "range_acc_m": 10.0,
-      "vr_acc_mps": 5.0
-     },
-     {
-      "r_min_km": 492,
-      "r_max_km": 496,
-      "n_targets": 150.0,
-      "rr_s": 2.0,
-      "angle_zone_deg": 0.2,
-      "range_acc_m": 10.0,
-      "vr_acc_mps": 5.0
-     },
-     {
-      "r_min_km": 496,
-      "r_max_km": 498,
-      "n_targets": 150.0,
-      "rr_s": 2.0,
-      "angle_zone_deg": 0.2,
-      "range_acc_m": 10.0,
-      "vr_acc_mps": 5.0
-     },
-     {
-      "r_min_km": 498,
-      "r_max_km": 500.0,
-      "n_targets": 150.0,
-      "rr_s": 2.0,
-      "angle_zone_deg": 0.2,
-      "range_acc_m": 10.0,
-      "vr_acc_mps": 5.0
-     }
-    ],
+    "tracking": [],
     "id": "S01",
     "self_protection": true,
     "search_priority": 1,
-    "range_min_km": 25.0
+    "range_min_km": 25.0,
+    "n_targets_peak": 1350.0
    },
    {
     "shape": "cap",
@@ -261,95 +180,14 @@
     "rx_sll_db": -25.0,
     "frame": "ship",
     "surface_guard_km": 10.0,
-    "tracking": [
-     {
-      "r_min_km": 0.0,
-      "r_max_km": 1000,
-      "n_targets": 5.0,
-      "rr_s": 2.0,
-      "angle_zone_deg": 0.2,
-      "range_acc_m": 10.0,
-      "vr_acc_mps": 5.0
-     },
-     {
-      "r_min_km": 1000,
-      "r_max_km": 1500,
-      "n_targets": 5.0,
-      "rr_s": 2.0,
-      "angle_zone_deg": 0.2,
-      "range_acc_m": 10.0,
-      "vr_acc_mps": 5.0
-     },
-     {
-      "r_min_km": 1500,
-      "r_max_km": 1750,
-      "n_targets": 5.0,
-      "rr_s": 2.0,
-      "angle_zone_deg": 0.2,
-      "range_acc_m": 10.0,
-      "vr_acc_mps": 5.0
-     },
-     {
-      "r_min_km": 1750,
-      "r_max_km": 1875,
-      "n_targets": 5.0,
-      "rr_s": 2.0,
-      "angle_zone_deg": 0.2,
-      "range_acc_m": 10.0,
-      "vr_acc_mps": 5.0
-     },
-     {
-      "r_min_km": 1875,
-      "r_max_km": 2000.0,
-      "n_targets": 5.0,
-      "rr_s": 2.0,
-      "angle_zone_deg": 0.2,
-      "range_acc_m": 10.0,
-      "vr_acc_mps": 5.0
-     },
-     {
-      "r_min_km": 2000.0,
-      "r_max_km": 2500,
-      "n_targets": 5.0,
-      "rr_s": 2.0,
-      "angle_zone_deg": 0.2,
-      "range_acc_m": 10.0,
-      "vr_acc_mps": 5.0
-     },
-     {
-      "r_min_km": 2500,
-      "r_max_km": 2750,
-      "n_targets": 5.0,
-      "rr_s": 2.0,
-      "angle_zone_deg": 0.2,
-      "range_acc_m": 10.0,
-      "vr_acc_mps": 5.0
-     },
-     {
-      "r_min_km": 2750,
-      "r_max_km": 2875,
-      "n_targets": 5.0,
-      "rr_s": 2.0,
-      "angle_zone_deg": 0.2,
-      "range_acc_m": 10.0,
-      "vr_acc_mps": 5.0
-     },
-     {
-      "r_min_km": 2875,
-      "r_max_km": 3000.0,
-      "n_targets": 5.0,
-      "rr_s": 2.0,
-      "angle_zone_deg": 0.2,
-      "range_acc_m": 10.0,
-      "vr_acc_mps": 5.0
-     }
-    ],
+    "tracking": [],
     "id": "S02",
     "self_protection": false,
-    "search_priority": 1
+    "search_priority": 1,
+    "n_targets_peak": 45.0
    }
   ],
-  "t_nav_s": 330.0
+  "t_nav_s": 0.0
  },
  "results": {
   "kept": [
@@ -37720,16 +37558,16 @@
   "sets": [
    {
     "version": 1,
-    "kind": "LIGHT",
-    "mission_sig": "af02b68aa3e2c4b90d54e9e04ef37996f19e2712",
-    "computed": "11 Dec 23:51",
+    "kind": "RULES",
+    "mission_sig": "af90c232b85fb46f3c071b33b9c0ad7b1343a851",
+    "computed": "12 Dec 12:14",
     "model_version": "6.55.2",
     "complete": true,
     "n_instants": 10,
     "instants": [
      {
       "verdict": "OK",
-      "energy_max": 0.0354,
+      "energy_max": 0.0355,
       "time_max": 0.0051,
       "volumes": {
        "S01": "OK",
@@ -37737,12 +37575,12 @@
       },
       "t_s": 0.0,
       "why": "start",
-      "wall_s": 125.72407039999962,
+      "wall_s": 140.22346959999413,
       "reused": true
      },
      {
       "verdict": "OK",
-      "energy_max": 0.0354,
+      "energy_max": 0.0355,
       "time_max": 0.0051,
       "volumes": {
        "S01": "OK",
@@ -37750,12 +37588,12 @@
       },
       "t_s": 60.0,
       "why": "period",
-      "wall_s": 66.63635110000178,
+      "wall_s": 98.34720210000523,
       "reused": true
      },
      {
       "verdict": "OK",
-      "energy_max": 0.0354,
+      "energy_max": 0.0355,
       "time_max": 0.0051,
       "volumes": {
        "S01": "OK",
@@ -37763,12 +37601,12 @@
       },
       "t_s": 120.0,
       "why": "period",
-      "wall_s": 34.31498339999962,
+      "wall_s": 100.1038133999973,
       "reused": true
      },
      {
       "verdict": "OK",
-      "energy_max": 0.0354,
+      "energy_max": 0.0355,
       "time_max": 0.0051,
       "volumes": {
        "S01": "OK",
@@ -37776,12 +37614,12 @@
       },
       "t_s": 180.0,
       "why": "period",
-      "wall_s": 15.889394599995285,
+      "wall_s": 98.65739010000834,
       "reused": true
      },
      {
       "verdict": "OK",
-      "energy_max": 0.0354,
+      "energy_max": 0.0355,
       "time_max": 0.0051,
       "volumes": {
        "S01": "OK",
@@ -37789,12 +37627,12 @@
       },
       "t_s": 240.0,
       "why": "period",
-      "wall_s": 25.089489400001185,
+      "wall_s": 98.4945863999892,
       "reused": true
      },
      {
       "verdict": "OK",
-      "energy_max": 0.0354,
+      "energy_max": 0.0355,
       "time_max": 0.0051,
       "volumes": {
        "S01": "OK",
@@ -37802,12 +37640,12 @@
       },
       "t_s": 257.0,
       "why": "attitude",
-      "wall_s": 16.17663850000099,
+      "wall_s": 98.14363510000112,
       "reused": true
      },
      {
       "verdict": "OK",
-      "energy_max": 0.0354,
+      "energy_max": 0.0355,
       "time_max": 0.0051,
       "volumes": {
        "S01": "OK",
@@ -37815,12 +37653,12 @@
       },
       "t_s": 317.0,
       "why": "period",
-      "wall_s": 31.865975400003663,
+      "wall_s": 98.49412659999507,
       "reused": true
      },
      {
       "verdict": "OK",
-      "energy_max": 0.0354,
+      "energy_max": 0.0355,
       "time_max": 0.0051,
       "volumes": {
        "S01": "OK",
@@ -37828,12 +37666,12 @@
       },
       "t_s": 377.0,
       "why": "period",
-      "wall_s": 24.730201400001533,
+      "wall_s": 115.38777139999729,
       "reused": true
      },
      {
       "verdict": "OK",
-      "energy_max": 0.0354,
+      "energy_max": 0.0355,
       "time_max": 0.0051,
       "volumes": {
        "S01": "OK",
@@ -37841,12 +37679,12 @@
       },
       "t_s": 437.0,
       "why": "period",
-      "wall_s": 24.774369499995373,
+      "wall_s": 98.08387210000365,
       "reused": true
      },
      {
       "verdict": "OK",
-      "energy_max": 0.0354,
+      "energy_max": 0.0355,
       "time_max": 0.0051,
       "volumes": {
        "S01": "OK",
@@ -37854,12 +37692,156 @@
       },
       "t_s": 497.0,
       "why": "period",
-      "wall_s": 15.957003600000462,
+      "wall_s": 98.10006399999838,
       "reused": true
      }
     ],
-    "store": "KKV test.mission_plans\\light_af02b68aa3e2c4b9",
-    "wall_s": 204.27085919999809
+    "store": "TEST_MOON_KKV_ATTACK.mission_plans\\rules_af90c232b85fb46f",
+    "wall_s": 0.09623540000757203
+   },
+   {
+    "version": 1,
+    "kind": "EXACT",
+    "mission_sig": "af90c232b85fb46f3c071b33b9c0ad7b1343a851",
+    "computed": "13 Dec 07:40",
+    "model_version": "6.57.1",
+    "complete": true,
+    "n_instants": 10,
+    "instants": [
+     {
+      "verdict": "OK",
+      "energy_max": 0.0035,
+      "time_max": 0.0051,
+      "volumes": {
+       "S01": "OK",
+       "S02": "RELIEVED"
+      },
+      "t_s": 0.0,
+      "why": "start",
+      "wall_s": 611.4599097999744,
+      "reused": false
+     },
+     {
+      "verdict": "OK",
+      "energy_max": 0.0035,
+      "time_max": 0.0051,
+      "volumes": {
+       "S01": "OK",
+       "S02": "RELIEVED"
+      },
+      "t_s": 60.0,
+      "why": "period",
+      "wall_s": 422.236828699999,
+      "reused": false
+     },
+     {
+      "verdict": "OK",
+      "energy_max": 0.0035,
+      "time_max": 0.0051,
+      "volumes": {
+       "S01": "OK",
+       "S02": "RELIEVED"
+      },
+      "t_s": 120.0,
+      "why": "period",
+      "wall_s": 423.13678620001883,
+      "reused": false
+     },
+     {
+      "verdict": "OK",
+      "energy_max": 0.0035,
+      "time_max": 0.0051,
+      "volumes": {
+       "S01": "OK",
+       "S02": "RELIEVED"
+      },
+      "t_s": 180.0,
+      "why": "period",
+      "wall_s": 456.7900870000012,
+      "reused": false
+     },
+     {
+      "verdict": "OK",
+      "energy_max": 0.0035,
+      "time_max": 0.0051,
+      "volumes": {
+       "S01": "OK",
+       "S02": "RELIEVED"
+      },
+      "t_s": 240.0,
+      "why": "period",
+      "wall_s": 419.56191409999155,
+      "reused": false
+     },
+     {
+      "verdict": "OK",
+      "energy_max": 0.0035,
+      "time_max": 0.0051,
+      "volumes": {
+       "S01": "OK",
+       "S02": "RELIEVED"
+      },
+      "t_s": 257.0,
+      "why": "attitude",
+      "wall_s": 447.47214769999846,
+      "reused": false
+     },
+     {
+      "verdict": "OK",
+      "energy_max": 0.0035,
+      "time_max": 0.0051,
+      "volumes": {
+       "S01": "OK",
+       "S02": "RELIEVED"
+      },
+      "t_s": 317.0,
+      "why": "period",
+      "wall_s": 417.7763976000133,
+      "reused": false
+     },
+     {
+      "verdict": "OK",
+      "energy_max": 0.0035,
+      "time_max": 0.0051,
+      "volumes": {
+       "S01": "OK",
+       "S02": "RELIEVED"
+      },
+      "t_s": 377.0,
+      "why": "period",
+      "wall_s": 436.85021799997776,
+      "reused": false
+     },
+     {
+      "verdict": "OK",
+      "energy_max": 0.0035,
+      "time_max": 0.0051,
+      "volumes": {
+       "S01": "OK",
+       "S02": "RELIEVED"
+      },
+      "t_s": 437.0,
+      "why": "period",
+      "wall_s": 419.84218849998433,
+      "reused": false
+     },
+     {
+      "verdict": "OK",
+      "energy_max": 0.0035,
+      "time_max": 0.0051,
+      "volumes": {
+       "S01": "OK",
+       "S02": "RELIEVED"
+      },
+      "t_s": 497.0,
+      "why": "period",
+      "wall_s": 438.5095325000002,
+      "reused": false
+     }
+    ],
+    "store": "TEST_MOON_KKV_ATTACK.mission_plans\\exact_af90c232b85fb46f_29244bde",
+    "wall_s": 4496.529193199996,
+    "params_stamp": "29244bdea1ef88d2"
    }
   ]
  }

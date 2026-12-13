@@ -894,7 +894,7 @@ def inner_range_function(sec: dict, ratio_of=None, played: bool = False):
     """5.5 (user, 13 November 2026): the range (km) the drawn volume starts from in each direction: the volume's
     shortest range of interest (range_min_km, else range_min_frac x range) for the volumes asked; the blind range of
     the waveforms played in the "effectively played" view (when the estimate gives it). (user, 13 November 2026: the
-    played view's blind range checked against the plans, c (pulse + limiter recovery) / 2, e.g. MOONTEST S03 3-30 km,
+    played view's blind range checked against the plans, c (pulse + limiter recovery) / 2, e.g. TEST_MOON_BASIC S03 3-30 km,
     S01 300 km: the true one is drawn, small at the scale of the volumes)"""
     from radar.plan import optimizer as mo
     blind = getattr(ratio_of, "blind_of", None) if played else None

@@ -370,7 +370,7 @@ returns the level and, for the display, its probable classes. Values [D].
   operator classification, the CMS as a process of its own.
 
 ### 7.6 Open: track continuity through a manoeuvre (user, 13 December 2026, next session)
-- At OBJ-1's first manoeuvre (KKV test) several tracks are opened on the one object (duplicates).
+- At OBJ-1's first manoeuvre (TEST_MOON_KKV_ATTACK) several tracks are opened on the one object (duplicates).
 - When the original track (T0) is lost for a newer one (T6/7/8), its number jumps and the classification, the
   CMS's classes and the operator's work on the object are lost with it.
 - To frame: the manoeuvre gate and re-association before opening, the merging of duplicates, the hand-over of

@@ -16,7 +16,7 @@ t_k the start of the slice of tool.loop.repoint_step_s holding t (the navigation
 angular rate of that message (ship frame): the rotation inside the slice to first order. When the simulator gives its
 navigation for many instants at once (RadarInputs.nav_many: the attitude, position and velocity), every look is
 turned EXACTLY at its own instant instead (d(t) = R(t)^T A(t)^T d_vol, R ship -> ICRF, A ICRF -> the volume's frame
-from the orbit for rtn / velocity / limb), all at once: more accurate and ~50 x cheaper (KKV test: 14 ms per scenario
+from the orbit for rtn / velocity / limb), all at once: more accurate and ~50 x cheaper (TEST_MOON_KKV_ATTACK: 14 ms per scenario
 second by slices). The radar never computes where a body is: the navigation is the simulator's (RadarInputs.nav).
 
 A2: the waveform stays the planned one (the transmit time was reserved for it); the SNR takes the true scan angle on

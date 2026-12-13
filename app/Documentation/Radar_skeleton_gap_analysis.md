@@ -70,13 +70,13 @@ State: **E** = executed in the play; **B** = budget in the plan only (average lo
 | Re-pointing in flight (`radar/track/repoint.py`, design B3: each pointing turned into the face's (u, v) at its transmit instant, with the navigation) | designed; used for the average losses, the face-migration check and the compute cost | **not implemented**: a turning ship watches the wrong sky until the next plan |
 | Face handover of a volume part crossing a face boundary | **B**: a check (load of the face left + load of the face entered <= 1, else alert) | - |
 | Handover of a track between faces | - | - (no tracks) |
-| Re-planning along the scenario | time profile (prep, minutes per instant); P6 (10 Dec): rule-based re-plan every `replan_period_s`, engine swapped | **E by steps**: measured on KKV test, 8 re-plans in 550 s of scenario, ~200 s of computing each (loaded machine): at x1 a plan comes out every ~3-4 min, not every 60 s |
+| Re-planning along the scenario | time profile (prep, minutes per instant); P6 (10 Dec): rule-based re-plan every `replan_period_s`, engine swapped | **E by steps**: measured on TEST_MOON_KKV_ATTACK, 8 re-plans in 550 s of scenario, ~200 s of computing each (loaded machine): at x1 a plan comes out every ~3-4 min, not every 60 s |
 
 ### 2.5 Speed
 
 | Item | Measured |
 |---|---|
-| Fast engine, S search only | x113 on KKV test (g-4, 9 Dec) |
+| Fast engine, S search only | x113 on TEST_MOON_KKV_ATTACK (g-4, 9 Dec) |
 | Exact plan of one instant (loaded machine, 10 Dec) | 109-577 s (mission_example to mission_frames) |
 | Rule-based plan of one instant | 24-451 s; only 2-4 x faster than the exact (the exact was accelerated since the 8-52 min of the framing) |
 | Fast estimate | milliseconds, but mimics the exact for the S time (calibration ratio) |

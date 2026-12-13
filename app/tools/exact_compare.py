@@ -6,7 +6,7 @@ EXACT COMPARE -- headless exact calculation of a scenario's mission, for the com
 
     python tools/exact_compare.py [scenario.json] [result.pkl] [--workers N] [--cap-gb X] [--no-cache]   (from app/)
 
-Defaults: scenarios/MOONTEST_VELOCITY.json, tools/.exact_compare.pkl. The mission is built as the GUI builds it
+Defaults: scenarios/TEST_MOON_VELOCITY_FRAME.json, tools/.exact_compare.pkl. The mission is built as the GUI builds it
 (sim.document.mission_for_calc: the scenario's navigation at t_nav_s). A step counter is printed live (step, elapsed,
 stage of optimizer.run, RAM) and written to <result>.progress.txt (user rule, 12 November 2026). At the end: the
 verdict, the peak test (V6.44.0, just need) and, nominal then at the peak, per face the utilisation of every resource
@@ -261,7 +261,7 @@ def main(argv: list) -> int:
         else:
             pos.append(a)
         i += 1
-    scen = pos[0] if pos else os.path.join(APP, "scenarios", "MOONTEST_VELOCITY.json")
+    scen = pos[0] if pos else os.path.join(APP, "scenarios", "TEST_MOON_VELOCITY_FRAME.json")
     dest = pos[1] if len(pos) > 1 else os.path.join(APP, "tools", ".exact_compare.pkl")
     steps = Steps(dest + ".progress.txt")
     if "--cap-gb" in opt:

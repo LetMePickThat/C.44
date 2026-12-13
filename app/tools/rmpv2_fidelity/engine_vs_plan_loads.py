@@ -1,4 +1,4 @@
-"""Transmit time share per face, band and class: online scheduler (engine) against the plan's rho, on KKV test with its
+"""Transmit time share per face, band and class: online scheduler (engine) against the plan's rho, on TEST_MOON_KKV_ATTACK with its
 plan cache. Spec section 8 (Q1, 9 December 2026): measured over a whole number of calibration intervals (default
 600 s; the 200 s of the first version gave the calibration x1.5 against its 300 s interval) and the calibration
 compared by count as well. Run from app/: python tools/rmpv2_fidelity/engine_vs_plan_loads.py [T_s]"""
@@ -8,7 +8,7 @@ def main():
     from sim import radar_run as rr
     from radar.loop.engine import Engine, tables_cache_path
     from radar.plan import scheduler as sch
-    setup = rr.prepare("scenarios/KKV test.json")
+    setup = rr.prepare("scenarios/TEST_MOON_KKV_ATTACK.json")
     eng = Engine(setup.inputs, setup.mission, seed=1, tables_path=tables_cache_path(setup.plan_cache))
     res = setup.inputs.plan["result"]
     T = float(sys.argv[1]) if len(sys.argv) > 1 else 600.0

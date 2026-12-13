@@ -231,7 +231,7 @@ class _Lane:
 def scans_of(mission: dict, res: dict) -> dict:
     """Per volume planned OK, its scan (the dwells' order and pointings) for each lattice shift; mission: the mission
     for the replay (radar/plan/scheduler.mission_for_replay). The costly part of a scheduler (the sky of each volume:
-    about 20 s on KKV test), so a plan computed beforehand keeps them (its "scans": sim/mission_plans.py)."""
+    about 20 s on TEST_MOON_KKV_ATTACK), so a plan computed beforehand keeps them (its "scans": sim/mission_plans.py)."""
     secs = {s["id"]: s for s in mission["sectors"]}
     g = res.get("global", {})
     sph = mo._sphere(g.get("eps_min_deg", -90.0), g.get("eps_max_deg", 90.0))

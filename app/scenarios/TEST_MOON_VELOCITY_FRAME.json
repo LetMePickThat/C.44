@@ -2,7 +2,7 @@
  "format_version": 1,
  "scenario": {
   "meta": {
-   "name": "MOONTEST_VELOCITY",
+   "name": "TEST_MOON_VELOCITY_FRAME",
    "epoch_utc": "2050-01-01T00:00:00Z",
    "duration_s": 20000.0,
    "seed": 1
@@ -39,7 +39,7 @@
    "face_elec_mw": 0.0,
    "nav": [
     {
-     "label": "MOONTEST_VELOCITY t = 3774 s",
+     "label": "TEST_MOON_VELOCITY_FRAME t = 3774 s",
      "epoch": "2050-01-01T01:02:54Z",
      "q_ship_to_icrf": [
       0.3233474507510351,
@@ -203,7 +203,7 @@
       ],
       "sky_galactic": "frame",
       "nav": {
-       "label": "MOONTEST_VELOCITY t = 3774 s",
+       "label": "TEST_MOON_VELOCITY_FRAME t = 3774 s",
        "epoch": "2050-01-01T01:02:54Z",
        "q_ship_to_icrf": [
         0.323347451,
@@ -12081,7 +12081,7 @@
       "face_elec_mw": 0.0,
       "nav": [
        {
-        "label": "MOONTEST_VELOCITY t = 3774 s",
+        "label": "TEST_MOON_VELOCITY_FRAME t = 3774 s",
         "epoch": "2050-01-01T01:02:54Z",
         "q_ship_to_icrf": [
          0.3233474507510351,
@@ -12246,7 +12246,7 @@
       ],
       "sky_galactic": "frame",
       "nav": {
-       "label": "MOONTEST_VELOCITY t = 3774 s",
+       "label": "TEST_MOON_VELOCITY_FRAME t = 3774 s",
        "epoch": "2050-01-01T01:02:54Z",
        "q_ship_to_icrf": [
         0.323347451,
@@ -24839,7 +24839,7 @@
       "face_elec_mw": 0.0,
       "nav": [
        {
-        "label": "MOONTEST_VELOCITY t = 3774 s",
+        "label": "TEST_MOON_VELOCITY_FRAME t = 3774 s",
         "epoch": "2050-01-01T01:02:54Z",
         "q_ship_to_icrf": [
          0.3233474507510351,

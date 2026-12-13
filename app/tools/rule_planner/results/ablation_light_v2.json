@@ -2318,7 +2318,7 @@
    }
   },
   {
-   "case": "KKV test",
+   "case": "TEST_MOON_KKV_ATTACK",
    "rules_s": 163.71651109999948,
    "compare": {
     "volumes": {
@@ -2494,7 +2494,7 @@
    }
   },
   {
-   "case": "MOONTEST_VELOCITY",
+   "case": "TEST_MOON_VELOCITY_FRAME",
    "rules_s": 67.3542152999944,
    "compare": {
     "volumes": {

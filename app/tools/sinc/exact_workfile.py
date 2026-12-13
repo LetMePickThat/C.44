@@ -1,7 +1,7 @@
 """SINC (and any headless need): the exact calculation of a work file at its t_nav, as the mission preparation does it
 (gui/prep_tab._on_run -> main_window._run -> OptimizeWorker -> store_result), the result kept in the file's
 "results" section (a copy <file>.bak_before_exact is made first). Progress printed with the elapsed time and written
-to <file>.progress.txt by the optimiser. Run from app/: python tools/sinc/exact_workfile.py "scenarios/KKV test.json"
+to <file>.progress.txt by the optimiser. Run from app/: python tools/sinc/exact_workfile.py "scenarios/TEST_MOON_KKV_ATTACK.json"
 """
 import copy
 import shutil

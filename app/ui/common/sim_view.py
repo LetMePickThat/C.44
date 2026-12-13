@@ -101,7 +101,7 @@ DRAG_FLEET_HZ = 10.0                             # node drag: the whole preview 
 MESH_CACHE_MAX = 24                              # volumes' meshes kept (a gauge at 1 deg: up to ~130 000 cells)
 MESH_RES_DEG = 1.0                              # the mission volumes' and range gauge's meshes (km), display only (D,
                                                  # 12 Nov 2026: at 0.5 deg 5 s and 800 000 triangles per instant on
-                                                 # MOONTEST, at 1 deg 1.1 s and 4x fewer; the estimate keeps its grid)
+                                                 # TEST_MOON_BASIC, at 1 deg 1.1 s and 4x fewer; the estimate keeps its grid)
 APP_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # (the real computation runs there)
 AUTO_MAX_CELLS = float(P.get("tool.display.sim_auto_max_cells"))   # (former propagation; unused by the live view)
 PROP_TIP_IDLE = "Only for large scenarios, after a change: smaller ones propagate by themselves"
@@ -1515,7 +1515,7 @@ class SimView(QWidget):
         prefetch_maps()                                # E3: the maps decoded while the window opens
         self.grid = grid or cgeo.SphereGrid(float(P.get("tool.display.grid_res_deg")))
         # the volumes' meshes (km) on their own, coarser raster: display only, the estimate keeps self.grid (user, 12
-        # November 2026: 5 s and 800 000 triangles per instant at 0.5 deg on MOONTEST, 1.1 s at 1 deg)
+        # November 2026: 5 s and 800 000 triangles per instant at 0.5 deg on TEST_MOON_BASIC, 1.1 s at 1 deg)
         self.mesh_grid = (self.grid if abs(MESH_RES_DEG - float(getattr(self.grid, "res_deg", MESH_RES_DEG))) < 1e-9
                           else cgeo.SphereGrid(MESH_RES_DEG))
         self._mesh_cache: Dict[str, tuple] = {}        # the volumes' meshes by what they are drawn from (_mesh_key)
@@ -3456,7 +3456,7 @@ class SimView(QWidget):
         pos_b = self._bodies_at()
         moon_geo = pos_b["moon"] - pos_b["earth"]
         # the ship view's rule (user, 12 December 2026): the reference body, the body it turns about, the bodies
-        # turning about it and the Sun only; the others hidden, neither sphere nor dot (KKV test: Sun, Earth, Moon)
+        # turning about it and the Sun only; the others hidden, neither sphere nor dot (TEST_MOON_KKV_ATTACK: Sun, Earth, Moon)
         # CEL OBJS off (user, 13 December 2026, the switch now in the global view too): no body at all, the central
         # one included (it showed with its map whatever PART / FULL)
         keep = set(self._bodies_shown()) if self.cb_bodies.isChecked() else set()
@@ -5772,7 +5772,7 @@ class SimView(QWidget):
 
     def _bodies_shown(self) -> tuple:
         """The celestial objects of the ship and orbital views (user, 12 December 2026): the reference (central)
-        body, the body it turns about, the bodies turning about it, and the Sun; nothing else (KKV test, about the
+        body, the body it turns about, the bodies turning about it, and the Sun; nothing else (TEST_MOON_KKV_ATTACK, about the
         Moon: the Moon, the Earth, the Sun)."""
         ref = self.truth.body.name
         if ref == "sun":

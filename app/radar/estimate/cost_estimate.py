@@ -301,7 +301,7 @@ def _sky_surfaces(sky: Optional[dict]):
 # exact calculation's raster (sphere_res_deg, the plan's code and lattice cache), so that the scaled weights of the
 # volume add up to the plan's positions face by face. The track split between faces and the cost profiles' Pfa bucket
 # stay analytic (decision 3); the instant profile (path B) is already rescaled on the plan's positions. Live cost
-# measured 9 December 2026: +2.8 to +3.5 s per instant on MOONTEST_VELOCITY, in the estimate's worker.
+# measured 9 December 2026: +2.8 to +3.5 s per instant on TEST_MOON_VELOCITY_FRAME, in the estimate's worker.
 _SCALE_CACHE: "Dict[str, np.ndarray]" = {}
 _SCALE_LOCK = threading.Lock()
 

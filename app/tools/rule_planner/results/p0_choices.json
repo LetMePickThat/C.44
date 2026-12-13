@@ -3692,7 +3692,7 @@
   "flight_table_spread": null
  },
  {
-  "case": "work/KKV test",
+  "case": "work/TEST_MOON_KKV_ATTACK",
   "id": "S01",
   "status": "OK",
   "frame": "inertial",
@@ -3827,7 +3827,7 @@
   }
  },
  {
-  "case": "work/KKV test",
+  "case": "work/TEST_MOON_KKV_ATTACK",
   "id": "S02",
   "status": "RELIEVED",
   "frame": "ship",
@@ -3939,7 +3939,7 @@
   }
  },
  {
-  "case": "work/MOONTEST_VELOCITY",
+  "case": "work/TEST_MOON_VELOCITY_FRAME",
   "id": "SP",
   "status": "OK",
   "frame": "ship",
@@ -4074,7 +4074,7 @@
   }
  },
  {
-  "case": "work/MOONTEST_VELOCITY",
+  "case": "work/TEST_MOON_VELOCITY_FRAME",
   "id": "S01",
   "status": "OK",
   "frame": "velocity",
@@ -4209,7 +4209,7 @@
   }
  },
  {
-  "case": "work/MOONTEST_VELOCITY",
+  "case": "work/TEST_MOON_VELOCITY_FRAME",
   "id": "S02",
   "status": "OK",
   "frame": "velocity",
@@ -4298,7 +4298,7 @@
   }
  },
  {
-  "case": "work/MOONTEST_VELOCITY",
+  "case": "work/TEST_MOON_VELOCITY_FRAME",
   "id": "S03",
   "status": "OK",
   "frame": "velocity",

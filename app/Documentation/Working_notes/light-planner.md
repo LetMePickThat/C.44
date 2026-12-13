@@ -15,9 +15,9 @@ vs exact, OK -> NOK flagged; 3) closed form first; 4) Calculate kind LIGHT, defa
 
 State: levers 1-7 pushed (ca8ef56, 0f379b3); LIGHT v2 (4 pulse ratios, spacings 1.4/2.0/1.3) coded after the v1
 ablation failed decision 2; v2 ablation median x1.00, 30/41 within 10 %, no OK->NOK but target_library. mission_example
-warm 1.67 s. KKV test play: re-plans 64-135 s, of which the Ku track-update budget (~34 s warm) dominates; search
+warm 1.67 s. TEST_MOON_KKV_ATTACK play: re-plans 64-135 s, of which the Ku track-update budget (~34 s warm) dominates; search
 plans < 1 s. User 11 Dec: version lock of the play removed (radar/loop/plan.rebuild plays a differing rebuilt plan,
-"differs" key). A LIGHT plan was added to KKV test's kept calculations by Claude (user "fais tout"); backup in scratchpad.
+"differs" key). A LIGHT plan was added to TEST_MOON_KKV_ATTACK's kept calculations by Claude (user "fais tout"); backup in scratchpad.
 
 Not the shelved catalogue redesign ([[radar-control-redesign]]).
 
@@ -28,7 +28,7 @@ Attitude trigger (user 11 Dec "appliquer"): one re-plan per turn, settle 0.5 deg
 
 Names shown (user 11 Dec, option 1: display only, identifiers EXACT/RULES/LIGHT kept in code and files): REFERENCE,
 RULES STANDARD, RULES LIGHT; use these words with the user. ESTIMATE kept as is for now (replacing it by RULES LIGHT
-considered, deferred; ESTIMATE is NOT ~1 s: 0.2 s per instant bare, 80-140 s with relief on MOONTEST).
+considered, deferred; ESTIMATE is NOT ~1 s: 0.2 s per instant bare, 80-140 s with relief on TEST_MOON_BASIC).
 
 11 Dec late (pushed e13667a, 7a3c62e): Calculate menu no longer launches; Cancel = confirm then kill the
 calculation process (ui/common/calc_process.py); Delete button for kept calcs (no Delete stale); signature without

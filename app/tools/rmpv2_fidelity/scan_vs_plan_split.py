@@ -3,10 +3,10 @@ import numpy as np
 def main():
     sys.path.insert(0, ".")
     from radar.plan import scheduler as sch, optimizer as mo, scanorder as so
-    p = [x for x in glob.glob("scenarios/KKV test.plan_*.pkl") if not x.endswith(".tables.pkl")][0]
+    p = [x for x in glob.glob("scenarios/TEST_MOON_KKV_ATTACK.plan_*.pkl") if not x.endswith(".tables.pkl")][0]
     plan = pickle.load(open(p, "rb")); res = plan["result"]
     from sim import radar_run as rr
-    setup = rr.prepare("scenarios/KKV test.json")
+    setup = rr.prepare("scenarios/TEST_MOON_KKV_ATTACK.json")
     m = sch.mission_for_replay(setup.mission, res)
     secs = {s["id"]: s for s in m["sectors"]}
     r = next(x for x in res["sectors"] if x["id"] == "S01")

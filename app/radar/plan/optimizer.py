@@ -790,7 +790,7 @@ REFINE_SUB = P.get("tool.sky.refine_subsamples")             # step 3.1, P5 (opt
 # ----------------------------------------------------------------------------- keep mask without the sky rise
 # Quick win 1 of Realtime_pointing_model.md (user, 13 December 2026): the scan order (radar/plan/scanorder.sector_scan)
 # needs only the "keep" share of each raster cell (0 blinded / masked / no volume, 1 scanned), not the sky summary. On
-# KKV test 95 % of the ~20 s of a scan-order rebuild was the full sky rise (the Moon, 42 deg in radius, refines a large
+# TEST_MOON_KKV_ATTACK 95 % of the ~20 s of a scan-order rebuild was the full sky rise (the Moon, 42 deg in radius, refines a large
 # area into 8 x 8 sub-points) for a mask that blinds nothing. sector_keep() gives the SAME keep array as
 # sector_sky()[1] while computing the rise only where a cell could be blinded:
 #   - a cell is blinded when its T_sys exceeds t0 x BLIND_RISE_DB (10 dB: a rise of ~1300 K at S). Each body's rise is
@@ -2588,7 +2588,7 @@ def optimise_sector(sec: dict, sph: Sphere, m: np.ndarray, p_avg_max_w: float, s
     out["_choice"] = [int(c) for c in plan.choice]                   # step 5.2 (P4): ranges at the real revisit
     # RMPv2 R1 (user, 7 December 2026): the transmit time of a position and the positions per dwell in every 1-deg
     # scan bin, with the bin's own shortened pulse, as the plan's time fraction counts them (the scan order of step
-    # 4.3 bis read the 5-deg report bins, whose pulse is sized at the bin's widest angle: +12 % on KKV test)
+    # 4.3 bis read the 5-deg report bins, whose pulse is sized at the bin's widest angle: +12 % on TEST_MOON_KKV_ATTACK)
     out["scan_tx_by_bin"] = [[float(cands[c].n * cands[c].tau_s * float(plan.s_bin[i]) / rm.cells_per_dwell(cands[c])),
                               float(rm.cells_per_dwell(cands[c]))] if c >= 0 else None
                              for i, c in enumerate(plan.choice)]

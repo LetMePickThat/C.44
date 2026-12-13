@@ -2872,7 +2872,7 @@ def test_lattice_points_brought_back_to_the_scan_limit():
 
 
 def test_no_scan_bin_beyond_the_scan_limit():
-    """V6.53.6 (KKV test S01, 8 December 2026): a sector reaching past the scan limit puts its lattice pointings, those
+    """V6.53.6 (TEST_MOON_KKV_ATTACK S01, 8 December 2026): a sector reaching past the scan limit puts its lattice pointings, those
     brought back onto the limit included, in 1-deg bins inside the cone only; the 5-deg groups of the confirmation
     (tracking._groups) are then judged at the limit at most, within Ku reach (no group 75-80 judged at 76 deg)."""
     from radar.track import tracking as trk

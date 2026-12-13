@@ -71,7 +71,7 @@ _CACHE: Dict[int, dict] = {}       # replays kept per result for the session (id
 
 
 class ReplayWorker(QThread):
-    """The replay in a worker process (user, 13 November 2026: ~1.5 min on MOONTEST_VELOCITY, the sky and the clutter
+    """The replay in a worker process (user, 13 November 2026: ~1.5 min on TEST_MOON_VELOCITY_FRAME, the sky and the clutter
     of every volume computed again; the window stays fluid), kept per result for the session."""
     done = pyqtSignal(object)
     failed = pyqtSignal(str)

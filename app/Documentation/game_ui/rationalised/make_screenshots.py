@@ -14,7 +14,7 @@ MAKE_SCREENSHOTS -- before / after captures of the three tools' windows for the 
 Each capture opens a real window for a few seconds (the 3D view needs a real OpenGL window: an offscreen platform
 grabs a blank page), at a fixed size, then grabs it. Nothing heavy is started: the fast estimate is paused, the
 Player's radar is not started (its controls are shown on the work file's mission alone), no calculation runs.
-The work file used is scenarios/KKV test.json; it is read, never written.
+The work file used is scenarios/TEST_MOON_KKV_ATTACK.json; it is read, never written.
 """
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 APP = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
-KKV = os.path.join(APP, "scenarios", "KKV test.json")
+KKV = os.path.join(APP, "scenarios", "TEST_MOON_KKV_ATTACK.json")
 SIZE = (1600, 950)
 SHOTS = [                       # (app, state, file stem)
     ("scenario", "empty", "scenario_start"),

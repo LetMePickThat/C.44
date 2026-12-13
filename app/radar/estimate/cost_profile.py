@@ -274,7 +274,7 @@ def shutdown() -> None:
 # User, 12 November 2026 (estimate-vs-exact, b2 b3 b4 (ii)): the profile above prices one position of a volume without
 # the sky (noise rise, blinded directions, surface clutter and the waveforms the optimiser then takes) and at the
 # default lattice spacing, while the exact optimiser picks its spacing among beam_spacing_options_hpbw: on
-# MOONTEST_VELOCITY the volumes were off by x0.36-x4.5. The INSTANT profile is the exact optimiser's own plan of the
+# TEST_MOON_VELOCITY_FRAME the volumes were off by x0.36-x4.5. The INSTANT profile is the exact optimiser's own plan of the
 # volume (optimizer._best_plan, same code path) at ONE centre frequency (V1: the frequency the last exact run kept for
 # the volume, else tool.cost_table.freq_ghz), every lattice spacing tried, with the sky of the instant in the ship
 # frame. Per 1-deg scan bin: electrical energy and TX time of one position of the plan, positions per face; the

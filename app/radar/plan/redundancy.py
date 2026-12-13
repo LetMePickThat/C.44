@@ -154,7 +154,7 @@ def judged(sec_a: dict, served: Optional[Tuple[float, float]] = None) -> Tuple[f
     """(rho, revisit) A's cover of another volume is judged with (V6.43.0, user, 12 November 2026): the range share
     the allocation serves A, never above 1, and A's revisit ASKED, or the one it holds if slower. A revisit faster than
     asked comes from the free margin (PRIO_SEARCH): a cover that only holds with it would vanish as the mission loads
-    (MOONTEST_VELOCITY t = 3332 s: SP served RR 2.95 s for 30 s asked, reach 9 277 km on S02's target against 8 000 km
+    (TEST_MOON_VELOCITY_FRAME t = 3332 s: SP served RR 2.95 s for 30 s asked, reach 9 277 km on S02's target against 8 000 km
     needed; at 30 s 7 220 km)."""
     asked = float(sec_a.get("rr_target_s", 1.0) or 1.0)
     if not served:

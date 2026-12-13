@@ -1813,11 +1813,11 @@ def test_geometry_seen_from_the_apertures():
 
 
 def test_lunar_interception_scenario_loads():
-    """The lunar scenario (scenarios/moon_interception.json, user 29 October 2026): OWNSHIP in a low circular orbit;
+    """The lunar scenario (scenarios/TEST_MOON_INTERCEPTION.json, user 29 October 2026): OWNSHIP in a low circular orbit;
     SHIP_1 on an orbit at 20 deg of OWNSHIP's plane, passing it near 900 s; 20 KKV fired by SHIP_1 at 300 s with a
     5000 m/s impulse and terminal guidance on OWNSHIP; OWNSHIP's answer 15 s later, 15 friendly KKV launched around
     it at 6500 m/s with terminal guidance on SHIP_1 (pn target). Every KKV reaches its target (miss < 1 m)."""
-    sc = scn.load(os.path.join(os.path.dirname(__file__), "..", "scenarios", "moon_interception.json"))
+    sc = scn.load(os.path.join(os.path.dirname(__file__), "..", "scenarios", "TEST_MOON_INTERCEPTION.json"))
     assert sc["central_body"] == "moon" and sc["ship"]["orbit"]["e"] == pytest.approx(0.0, abs=1e-12)   # (P73 axes)
     tr = prop.propagate(sc)
     i1 = tr.row("SHIP_1")

@@ -2598,7 +2598,7 @@ class PrepTab(QWidget):
                                    "large mission)" if kind == "exact" else
                                    "The RULES LIGHT plan (the RULES STANDARD chain on a reduced catalogue: one frequency, "
                                    "3 beam spacings, 256 waveforms per volume, one global pass, no re-planning of a "
-                                   "degraded volume; seconds on a small mission, up to about 2 min on KKV test)" if kind == "light" else
+                                   "degraded volume; seconds on a small mission, up to about 2 min on TEST_MOON_KKV_ATTACK)" if kind == "light" else
                                    "The RULES STANDARD plan (radar/estimate/rules.py: the reference's physics and management rules, "
                                    "its searches replaced by rules; seconds to minutes)")
                                   + " at the mission's instant (set it with 'Use this instant' under the view); opens "
@@ -2610,7 +2610,7 @@ class PrepTab(QWidget):
                                   "plan must change (the start, each turn of the ship, the sky moved, a body or a "
                                   "jammer entering or leaving a volume, at the latest every 60 s), a plan at each; "
                                   "kept with the mission (the work file is saved first). REFERENCE: hours; RULES "
-                                  "STANDARD: tens of minutes; RULES LIGHT: minutes on KKV test")
+                                  "STANDARD: tens of minutes; RULES LIGHT: minutes on TEST_MOON_KKV_ATTACK")
         else:
             self._run_text("Calculate: flight plan")
             self.b_run.setToolTip("Along the linked scenario's flight plan: each instant by the fast estimate, the "

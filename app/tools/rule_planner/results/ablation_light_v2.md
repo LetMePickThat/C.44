@@ -41,12 +41,12 @@ Per volume: exact -> rules. e / t: the largest face energy / S time share; ratio
 | mission_veille500 | CONE_D3 | OK -> OK | 2.695 -> 2.695 | 1.4 -> 1.4 | 8464 -> 8603 (8000) | 0.000 -> 0.000 | 0.000 -> 0.000 | 0.97 | 0.97 |
 | mission_veille500 | CONE_D4 | OK -> OK | 2.695 -> 2.695 | 1.4 -> 1.4 | 8464 -> 8603 (8000) | 0.000 -> 0.000 | 0.000 -> 0.000 | 0.97 | 0.97 |
 | mission_veille500 | VEILLE_KV | OK -> OK | 2.770 -> 2.695 | 1.3 -> 1.4 | 446 -> 457 (500) | 0.416 -> 0.395 | 0.060 -> 0.057 | 0.95 | 0.95 |
-| KKV test | S01 | OK -> OK | 2.695 -> 2.695 | 2.0 -> 2.0 | 530 -> 530 (500.00) | 0.035 -> 0.035 | 0.005 -> 0.005 | 1.00 | 1.00 |
-| KKV test | S02 | RELIEVED -> RELIEVED | 2.695 -> 2.695 | 2.0 -> 2.0 | 3493 -> 4389 (3000.00) | 0.000 -> 0.000 | 0.000 -> 0.000 | - | - |
-| MOONTEST_VELOCITY | SP | OK -> OK | 2.845 -> 2.695 | 1.3 -> 1.3 | 828 -> 811 (800.00) | 0.046 -> 0.046 | 0.007 -> 0.007 | 1.01 | 1.01 |
-| MOONTEST_VELOCITY | S01 | OK -> OK | 2.845 -> 2.695 | 1.8 -> 2.0 | 15105 -> 16048 (15000.00) | 0.050 -> 0.051 | 0.007 -> 0.007 | 1.02 | 1.02 |
-| MOONTEST_VELOCITY | S02 | OK -> OK | 2.695 -> 2.695 | 2.0 -> 2.0 | 9038 -> 10100 (8000.00) | 0.003 -> 0.004 | 0.000 -> 0.001 | 1.16 | 1.16 |
-| MOONTEST_VELOCITY | S03 | OK -> OK | 2.845 -> 2.695 | 1.4 -> 1.4 | 4887 -> 4681 (4000.00) | 0.000 -> 0.000 | 0.000 -> 0.000 | 8.25 | 8.25 |
+| TEST_MOON_KKV_ATTACK | S01 | OK -> OK | 2.695 -> 2.695 | 2.0 -> 2.0 | 530 -> 530 (500.00) | 0.035 -> 0.035 | 0.005 -> 0.005 | 1.00 | 1.00 |
+| TEST_MOON_KKV_ATTACK | S02 | RELIEVED -> RELIEVED | 2.695 -> 2.695 | 2.0 -> 2.0 | 3493 -> 4389 (3000.00) | 0.000 -> 0.000 | 0.000 -> 0.000 | - | - |
+| TEST_MOON_VELOCITY_FRAME | SP | OK -> OK | 2.845 -> 2.695 | 1.3 -> 1.3 | 828 -> 811 (800.00) | 0.046 -> 0.046 | 0.007 -> 0.007 | 1.01 | 1.01 |
+| TEST_MOON_VELOCITY_FRAME | S01 | OK -> OK | 2.845 -> 2.695 | 1.8 -> 2.0 | 15105 -> 16048 (15000.00) | 0.050 -> 0.051 | 0.007 -> 0.007 | 1.02 | 1.02 |
+| TEST_MOON_VELOCITY_FRAME | S02 | OK -> OK | 2.695 -> 2.695 | 2.0 -> 2.0 | 9038 -> 10100 (8000.00) | 0.003 -> 0.004 | 0.000 -> 0.001 | 1.16 | 1.16 |
+| TEST_MOON_VELOCITY_FRAME | S03 | OK -> OK | 2.845 -> 2.695 | 1.4 -> 1.4 | 4887 -> 4681 (4000.00) | 0.000 -> 0.000 | 0.000 -> 0.000 | 8.25 | 8.25 |
 
 | case | rules s | verdict exact -> rules | NOK / ALERT exact -> rules | allocation | peak | OK -> not OK (!!) | not OK -> OK |
 |---|---|---|---|---|---|---|---|
@@ -58,5 +58,5 @@ Per volume: exact -> rules. e / t: the largest face energy / S time share; ratio
 | mission_synthetic_mix | 43 | OK -> OK | 0/0 -> 0/0 | OK -> OK | ABSORBED -> ABSORBED |  |  |
 | mission_target_library | 111 | NOK -> NOK | 9/7 -> 6/6 | SHORT -> SHORT | ABSORBED -> ABSORBED | !! T_DEBRIS.revisit, T_DECOY.revisit, T_KKV_RETRO.revisit, T_SHIP.revisit, ship.energy | F1.energy, T_KKV.range, T_KKV_RETRO.range, search T_KKV.shed at the peak, search T_KKV.ship power served |
 | mission_veille500 | 8 | NOK -> NOK | 1/0 -> 1/0 | OK -> OK | ABSORBED -> ABSORBED |  |  |
-| KKV test | 164 | OK -> OK | 0/0 -> 0/0 | OK -> OK | ABSORBED -> ABSORBED |  |  |
-| MOONTEST_VELOCITY | 67 | OK -> OK | 0/0 -> 0/0 | OK -> OK | ABSORBED -> ABSORBED |  |  |
+| TEST_MOON_KKV_ATTACK | 164 | OK -> OK | 0/0 -> 0/0 | OK -> OK | ABSORBED -> ABSORBED |  |  |
+| TEST_MOON_VELOCITY_FRAME | 67 | OK -> OK | 0/0 -> 0/0 | OK -> OK | ABSORBED -> ABSORBED |  |  |

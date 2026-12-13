@@ -2,7 +2,7 @@
  "format_version": 1,
  "scenario": {
   "meta": {
-   "name": "MANOEUVRE test",
+   "name": "TEST_MOON_KKV_MANOEUVRE",
    "epoch_utc": "2050-01-01T00:00:00Z",
    "duration_s": 550.0,
    "seed": 1
@@ -128,7 +128,7 @@
    "face_elec_mw": 0.0,
    "nav": [
     {
-     "label": "MANOEUVRE test t = 0 s",
+     "label": "TEST_MOON_KKV_MANOEUVRE t = 0 s",
      "epoch": "2050-01-01T00:00:00Z",
      "q_ship_to_icrf": [
       3.7211314783640736e-05,

@@ -180,7 +180,7 @@ def rebuild(entry: dict, path: Optional[str] = None, run: Optional[Callable] = N
 
 def played(plan: dict) -> dict:
     """The plan as the loop plays it with the margin reuse (user, 12 December 2026: the Player showed the plan's RR
-    1 s on KKV test, the play scanned at the RR asked, 2 s: the reuse was computed, never played). Rule R1 of
+    1 s on TEST_MOON_KKV_ATTACK, the play scanned at the RR asked, 2 s: the reuse was computed, never played). Rule R1 of
     radar/plan/margin.py, per search volume of factor g > 1 (realloc_mode PRIO_SEARCH): the same plan (waveforms,
     lattice, pulse scale), the revisit RR / g (its time fraction x g on each face), the false alarms frozen per second
     (the Pfa per cell of each bin / g, its threshold raised; the false alarms per revisit / g). The plan itself unchanged

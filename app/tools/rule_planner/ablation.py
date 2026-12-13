@@ -4,7 +4,7 @@
 RULE PLANNER P5 -- ablation of the rule-based planner against the exact (Documentation/Rule_planner_specification.md).
 
 For every case (the frozen reference missions of the latest version, tests/reference/<version>/mission_*.json, their
-inputs in tests/missions/; the work files KKV test and MOONTEST_VELOCITY, their mission at t_nav as the GUI builds it,
+inputs in tests/missions/; the work files TEST_MOON_KKV_ATTACK and TEST_MOON_VELOCITY_FRAME, their mission at t_nav as the GUI builds it,
 against their latest kept exact calculation): the rule-based plan (radar/estimate/rules.plan), timed, and per volume and per
 mission the gap to the exact: status, frequency, beam spacing, range at the worst scan, the largest face energy and S
 time shares, their sums, the verdict (counts, state), the allocation, the peak; a verdict OK in the exact that is not
@@ -28,7 +28,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 APP = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, APP)
 
-WORK_FILES = ("KKV test.json", "MOONTEST_VELOCITY.json")
+WORK_FILES = ("TEST_MOON_KKV_ATTACK.json", "TEST_MOON_VELOCITY_FRAME.json")
 RES = os.path.join(HERE, "results")
 EXACT_DIR = os.path.join(RES, "exact")         # (time_exact.py: the exact recomputed with the current model)
 

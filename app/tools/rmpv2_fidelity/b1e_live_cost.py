@@ -1,5 +1,5 @@
 """B1-e measurement (RMPv2 spec 7.2, decision 4): live cost of counting the fast estimate's search positions on the
-scan lattice (0.2-deg raster), against the live estimate as it is, on MOONTEST_VELOCITY at several instants.
+scan lattice (0.2-deg raster), against the live estimate as it is, on TEST_MOON_VELOCITY_FRAME at several instants.
 Run from app/:  python <this file>"""
 import os
 import sys
@@ -25,8 +25,8 @@ def step(msg):
     print(f"[step {N[0]:3d} | {time.perf_counter() - T0:7.1f} s] {msg}", flush=True)
 
 
-step("load + propagate MOONTEST_VELOCITY")
-doc = document.load(os.path.join(APP, "scenarios", "MOONTEST_VELOCITY.json"))
+step("load + propagate TEST_MOON_VELOCITY_FRAME")
+doc = document.load(os.path.join(APP, "scenarios", "TEST_MOON_VELOCITY_FRAME.json"))
 truth = propagate.propagate(doc.scenario)
 mission0 = {k: v for k, v in doc.mission.items() if k != "t_nav_s"}
 table = ce.cached_table()

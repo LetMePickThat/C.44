@@ -9,7 +9,7 @@ orders of magnitude for choosing a path, not plans.
 
 ## 1. Summary
 
-- **The display is not today's bottleneck.** Measured on KKV test (section 2): a truth-only frame costs about
+- **The display is not today's bottleneck.** Measured on TEST_MOON_KKV_ATTACK (section 2): a truth-only frame costs about
   **4 ms of Python** (`_draw_frame`) **+ 3.5 ms of VTK render**, i.e. about 8 ms, room for 120 fps. With the radar
   running, the Player already shows **40 fps at x100**, and the speed achieved at x100 is **17x, limited by the
   Python radar engine**, not by the display (MP-8, 12 December 2026). A new render engine would not raise x17 to x100.
@@ -30,7 +30,7 @@ orders of magnitude for choosing a path, not plans.
 ## 2. Where the frame time goes today (measured)
 
 Scratch script (not kept in the repo): Player window (`ui/gui/player_window.PlayerWindow`) on
-`scenarios/KKV test.json`, 1900 x 1050, radar engine not started (truth only: bodies, objects, symbols, labels,
+`scenarios/TEST_MOON_KKV_ATTACK.json`, 1900 x 1050, radar engine not started (truth only: bodies, objects, symbols, labels,
 trails, planned paths, range rings and projections, coast lines; no plots, beams nor tracks), main PC, 60 frames at
 t = 200-230 s per view, then cProfile on 20 frames.
 
@@ -47,7 +47,7 @@ __getattribute__`) 0.45-0.8 ms. Global view: `_style_bodies` 0.95 ms, of which 0
 
 `add_point_labels` (pyvista): **2.4 ms per call** (it rebuilds a whole pipeline), consistent with the ~3 ms known.
 
-Figures from the journal with the radar running (MP-7 / MP-8, 12 December 2026, KKV test ship view): x1 60 fps,
+Figures from the journal with the radar running (MP-7 / MP-8, 12 December 2026, TEST_MOON_KKV_ATTACK ship view): x1 60 fps,
 x10 45 fps, x100 40 fps, speed achieved at x100 17x (engine-bound); beams per frame measured median 52 at x1, 613 at
 x10, 1 690 at x100, up to 4 765, capped at `tool.loop.beam_max_per_frame` = 300 for the display.
 
@@ -254,8 +254,8 @@ binary scene feed**, and decide on it with a short spike, after the radar engine
 | Stage | Content | Effort | Gate to the next |
 |---|---|---|---|
 | **G0** (any time, optional) | VTK quick fixes of 5.5: label pool, pyvista bypass on per-frame paths, instanced beams (cap lifted) | 2-4 pw | none; only if the Player feels slow or the beam cap bothers |
-| **G1** | **Scene feed v1**: a versioned binary message schema (object states, plots, tracks, beams, status, events; commands back), written by `radar_process.py` / the truth player; a recorder to a file; the VTK Player consumes it through its existing mirror (no visible change) | 2-3 pw | schema reviewed by the user; feed rate measured on KKV test at x100 |
-| **G2** | **Godot spike** (separate folder, not in `app/`): Moon textured + ship model + celestial bodies; objects as `MultiMesh` symbols with `Label3D` fixed-size labels; beams instanced; one nested pair of translucent volumes; ship / global camera; played from a **recorded feed** of KKV test, then live over TCP | 3-4 pw | criteria below |
+| **G1** | **Scene feed v1**: a versioned binary message schema (object states, plots, tracks, beams, status, events; commands back), written by `radar_process.py` / the truth player; a recorder to a file; the VTK Player consumes it through its existing mirror (no visible change) | 2-3 pw | schema reviewed by the user; feed rate measured on TEST_MOON_KKV_ATTACK at x100 |
+| **G2** | **Godot spike** (separate folder, not in `app/`): Moon textured + ship model + celestial bodies; objects as `MultiMesh` symbols with `Label3D` fixed-size labels; beams instanced; one nested pair of translucent volumes; ship / global camera; played from a **recorded feed** of TEST_MOON_KKV_ATTACK, then live over TCP | 3-4 pw | criteria below |
 | **G3** | Decision: go Godot / try Unity instead / stay VTK + pygfx later | -- | user |
 | **G4** | Game client: views of the Player, truth vs radar toggle, picking, attitude orders back to the sim, game UI of `Game_UI_proposal.md` in Godot `Control`s | 20-35 pw | per the game roadmap |
 
@@ -272,7 +272,7 @@ binary scene feed**, and decide on it with a short spike, after the radar engine
 | Dev workflow | every scene / script change is a text diff in git |
 
 **A small first step** (inside G1, about 2-3 days): write the scene feed schema as one Python module with numpy
-structured dtypes plus a recorder hooked on the Player's mirror, and record 60 s of KKV test at x10 and x100; measure
+structured dtypes plus a recorder hooked on the Player's mirror, and record 60 s of TEST_MOON_KKV_ATTACK at x10 and x100; measure
 message sizes and encode time. This is useful for the VTK Player too (replay without the engine) and is the only
 input a Godot spike needs.
 

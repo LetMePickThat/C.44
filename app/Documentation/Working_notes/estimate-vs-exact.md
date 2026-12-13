@@ -1,6 +1,6 @@
 ---
 name: estimate-vs-exact
-description: "Fast estimate vs exact run on MOONTEST_VELOCITY t=0 s: DONE 12 Nov 2026 (exact runs on the main PC, V6.45.0 estimate -12/+6 % per face); memory bandwidth then raised 50 -> 200 TB/s (13 Nov); history of the comparison"
+description: "Fast estimate vs exact run on TEST_MOON_VELOCITY_FRAME t=0 s: DONE 12 Nov 2026 (exact runs on the main PC, V6.45.0 estimate -12/+6 % per face); memory bandwidth then raised 50 -> 200 TB/s (13 Nov); history of the comparison"
 metadata:
   node_type: memory
   type: project
@@ -8,7 +8,7 @@ metadata:
 ---
 
 **Asked by the user (12 Nov 2026, afternoon)**: compare the fast estimate and the exact calculation (two screenshots,
-MOONTEST_VELOCITY.json, t = 0 s, Calculate: exact). The headless exact run was CANCELLED by the user before it ended:
+TEST_MOON_VELOCITY_FRAME.json, t = 0 s, Calculate: exact). The headless exact run was CANCELLED by the user before it ended:
 no exact figures extracted yet. Resume from "To do" below.
 
 **Screens (code before V6.44.0 just need, see [[just-need-allocation]])**
@@ -47,7 +47,7 @@ The Results-tab live bars show the badge "ESTIMATE" (not "recalibrated"): they a
   estimate cannot judge the memory.
 
 **Headless exact run: `python tools/exact_compare.py [scenario.json] [result.pkl]`** (run from app/; defaults
-scenarios/MOONTEST_VELOCITY.json and tools/.exact_compare.pkl). Mission built as the GUI does
+scenarios/TEST_MOON_VELOCITY_FRAME.json and tools/.exact_compare.pkl). Mission built as the GUI does
 (sim.document.mission_for_calc); step counter printed live and written to <result>.progress.txt; at the end the
 verdict, the peak test and, nominal then at the peak, per face every resource's utilisation and the memory traffic
 against the bandwidth with each item's share (search / confirmation / tracks per volume); result pickled.
