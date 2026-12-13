@@ -1,7 +1,8 @@
 # VLS panel: specification
 
 User, 13 December 2026. Work order: `VLS_panel_handoff.md`. Values the handoff fixes are not marked; values proposed
-here and not yet validated are marked **[D]**.
+here are marked **[D]**: accepted by the user on 13 December 2026, the demo scenario dropped, the drawing's proportions
+and colours taken from the user's prototype image.
 
 The panel is a display of the ship's launch cells in the Radar Mission Player: the player follows the inventory of
 the cells during a scenario. No launcher or weapon model exists. The inventory is static, read from the scenario;
@@ -15,11 +16,11 @@ the Info box. Nothing is written, and the radar and the simulation do not read t
 | Step | Content | State |
 |---|---|---|
 | V0 | This specification | done |
-| V1 | Inventory model (ids, positions, counts) and its tests | to do |
-| V2 | Scenario check of `ship.vls` and its tests | to do |
+| V1 | Inventory model (ids, positions, counts, `truth/vls.py`) and its tests | done |
+| V2 | Scenario check of `ship.vls` and its tests | done |
 | V3 | Colour tokens, drawn panel | to do |
 | V4 | Player: box above RADAR STATUS, data path, click to Info | to do |
-| V5 | Demo scenario | to do |
+| V5 | Demo scenario | dropped (user, 13 December 2026) |
 | V6 | Colour page, final spec, progress page | to do |
 
 Tests are written, not run (the user runs the battery after this work).
@@ -33,8 +34,9 @@ Tests are written, not run (the user runs the battery after this work).
   `A1-D2`, `I3-L4` **[D]**.
 - Column letters above each magazine, row numbers 1-8 on its left. Gaps between packs, a wider one between the
   magazines. Square cells on black.
-- Sizes at HMI SIZE 100 % **[D]**: cell side from the width, 14 to 32 px; 2 px between cells, 6 px between packs,
-  14 px between magazines. The type code is sized to the cell (not below 7 px; no code in a smaller cell).
+- Proportions of the prototype image, in cell sides (s): 0.13 s between cells, 0.78 s between packs across,
+  0.45 s between packs down. s from the width, 14 to 32 px at HMI SIZE 100 % **[D]**. The type code is sized to the
+  cell (not below 7 px; no code in a smaller cell).
 - The height depends on the width only.
 
 ## 2. Scenario block
@@ -57,7 +59,7 @@ Optional, under `ship` (the handoff's "ownship section") **[D]**:
 
 - Keys of a pack or of a cell: `type`, `booster`, `count`; a cell may also give `state`. A cell's keys replace its
   pack's.
-- A cell named nowhere has no type and is empty.
+- A cell that gives another type than its pack takes nothing from the pack. A cell named nowhere has no type and is empty.
 - `type`: a code of 2 or 3 capital letters **[D]** (e.g. `INT`, `KKV`).
 - `booster`: true or false (default false); on `KKV` only.
 - `count`: integer 1 to 3; 1 when a booster is fitted and for every type but `KKV` **[D]**. Default: 3 for a `KKV`
@@ -74,7 +76,7 @@ All colours are tokens of `ui/theme/tokens.py`.
 
 | State | Look | Tokens | Counted as left |
 |---|---|---|---|
-| `loaded` | dark green fill, green border | `VLS_FILL` #12462a, `VLS_EDGE` #3fa866 **[D]** | yes |
+| `loaded` | dark green fill, green border | `VLS_FILL` #17542d, `VLS_EDGE` #36b86e (the image's) | yes |
 | `empty` | grey border, no fill; code greyed if it has a type | `LINE_2`, `TEXT_3` | no |
 | `in_use` | amber border and dark amber fill **[D]** | `CAUTION`, `CAUTION_FILL` | no **[D]** |
 | `fault` | red border and dark red fill **[D]** | `WARNING`, `WARNING_FILL` | no **[D]** |
@@ -93,12 +95,9 @@ All colours are tokens of `ui/theme/tokens.py`.
 A click on a cell shows: cell, magazine, pack, type, state, rounds (left / places), booster. A click on a body in
 the 3D view replaces it.
 
-## 6. Demo scenario **[D]**
+## 6. Demo scenario
 
-`scenarios/TEST_MOON_VLS_DEMO.json`, a copy of `TEST_MOON_KKV_ATTACK.json` plus:
-
-- 14 packs of `INT`, pack `I1-L2` of `KKV` with booster, pack `I3-L4` of stacked `KKV`;
-- per cell: `empty`, `in_use`, `fault` and `assigned` on both types; stacked cells with 2 and 1 rounds.
+None (user, 13 December 2026). Existing scenarios have no `vls` block and show "NO VLS DATA".
 
 ## 7. Hooks for a later model
 
