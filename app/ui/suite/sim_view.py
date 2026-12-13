@@ -1676,8 +1676,9 @@ class SimView(QWidget):
                                         "rejected by it) shown too; off: only the confirmed plots")
         # the radar tracks' velocity vector, extrapolated over the time beside (user, 13 December 2026)
         self.bt_track_vel = uc.Toggle("Track velocity vector", checked=True,
-                                      tip="Each radar track's velocity drawn as a vector: where its estimate "
-                                          "extrapolates it over the duration beside (the radar's estimate, never Truth)")
+                                      tip="Each radar track's velocity drawn as a curve segment: its free fall "
+                                          "under the local gravity over the duration beside (the radar's estimate, "
+                                          "never Truth)")
         self.sp_track_vel = _value_box(TRACK_LEAD_S, 1.0, 1e5, 0, " s",
                                        "Length of the radar tracks' velocity vector: their velocity over this time, s")
         self.bt_track_vel.toggled.connect(self.sp_track_vel.setEnabled)
@@ -2525,8 +2526,8 @@ class SimView(QWidget):
         p0 = self._ship_points(q, self.t)
         # the velocity vector: where the track goes, its free fall from its estimate under the local gravity over the
         # "Track velocity vector" duration (user, 13 December 2026: an unpowered craft follows a curve, not a line),
-        # drawn as the objects' orbital velocity vector (global view: ICRF paths; ship and orbital views: relative to
-        # the ship's own free fall, in the view's frame at each instant)
+        # drawn as a bare curve segment, no arrowhead (user, 13 December 2026; global view: ICRF paths; ship and
+        # orbital views: relative to the ship's own free fall, in the view's frame at each instant)
         curves = None
         if self.bt_track_vel.isChecked():
             r_s, v_s = sgeo.states_at(self.truth, t_now)
@@ -2562,11 +2563,8 @@ class SimView(QWidget):
             pts, lines, c, keep = pl
             col = np.repeat(np.asarray(rgb[keep], float), c, axis=0).astype(np.uint8)
             self._poly(f"{DYN}radar_track_vel", pts, lines=lines, rgb=col, lighting=False)
-            end = np.cumsum(c) - 1                       # each curve's last point: its arrowhead
-            self._screen_lines(f"{DYN}radar_track_vel_arrow", pts, c, col, None,
-                               tips=(pts[end], pts[end - 1], np.asarray(rgb[keep], float)), line_width=2)
         else:
-            self._poly(f"{DYN}radar_track_vel", np.zeros((0, 3)))      # (its arrowheads: not drawn, hidden)
+            self._poly(f"{DYN}radar_track_vel", np.zeros((0, 3)))
         for ident in sorted({str(t.get("identity") or "pending") for t in trs}):
             ks = [k for k, t in enumerate(trs) if str(t.get("identity") or "pending") == ident]
             self._labels(f"{DYN}radar_track_labels_{ident}", p0[ks],
@@ -3659,6 +3657,8 @@ class SimView(QWidget):
         name = self.centre
         if self.truth is None or name in ("", CENTRAL):
             return None
+        if name.startswith(TRACK_SEL):                # a radar track: its estimate as drawn this frame (_draw_tracks
+            return getattr(self, "_track_pts", {}).get(name)     # runs before the centring); gone: none
         if not self._global():
             return np.zeros(3) if name == OWNSHIP else getattr(self, "_screen_pts", {}).get(name)
         if name in BODY_NAMES:
@@ -5904,8 +5904,10 @@ class SimView(QWidget):
         if self.node.target is not None and not any(self.node.owns("ship" if b == OWNSHIP else b) for b in members):
             self.node.release()                       # another body or nothing: the manoeuvre let go (user)
             self._draw_frame()
-        if best is not None and best.startswith(TRACK_SEL):   # a radar track: its Info and square only
-            self._select(best)
+        if best is not None and best.startswith(TRACK_SEL):   # a radar track: its Info and square; a double-click
+            self._select(best)                                # centres the view on it, as on an object (user, 13
+            if double:                                        # December 2026)
+                self.set_centre(best)
             return
         if best is not None:
             self._select(best)

@@ -3478,3 +3478,14 @@ environment). A search volume says where tracks FORM, not where they live. Decis
   -> opportunity of the threat score (a small passing distance raises the level, which pushes a KKV toward hostile);
   a manoeuvre closing on OWNSHIP -> intent (the "rallying" cue replaces the manoeuvre cue). Enough for the MVP (step
   L-2); V7: a ship track that separates weapons (small tracks born next to it) sees its threat raised (Roadmap).
+- **Two test tiers** (user, 13 December 2026: "il faut impérativement réduire le volume de tests, qui est d'un facteur
+  10 ou 20 le principal frein au développement"): a plain `pytest` runs the fast tier only; the slow tier
+  (tests/slow_tests.json: last known duration >= 10 s, 50 tests, rebuilt at the end of every N3; plus
+  tests/test_snapshots.py and tests/test_reference.py, whose cases are computed again whenever the code's fingerprint
+  changes) runs in the N3 (RADAR_ALL_TESTS=1) and N4 only; a test named on the command line (file::test) always runs.
+  Fast tier: 440 of 511 tests, 6.9 min of CPU with the cases warm (about 1.5 min on 6 workers). The giants (the fast
+  engine's statistical test 62 min, its equality test 12 min) to shrink next, values with the user. Measured once
+  after R-1: 58 min, because the code's fingerprint changed and every case was computed again (hence the case files
+  moved to the slow tier).
+- **Track velocity vector: a bare curve** (user, 13 December 2026), no arrowhead; **a double-click on a radar track
+  centres the view on it and follows it**, as on an object of the truth (user, 13 December 2026); checked offscreen.

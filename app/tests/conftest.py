@@ -31,6 +31,27 @@ else:
 import pytest  # noqa: E402
 
 DURATIONS = os.path.join(_HERE, ".test_durations.json")
+SLOW_LIST = os.path.join(_HERE, "slow_tests.json")   # (user, 13 December 2026) the slow tier, rebuilt by every N3
+SLOW_S = 10.0                                           # a test is slow when its last known duration passes this, s
+CASE_FILES = ("test_snapshots.py", "test_reference.py")  # slow whatever their last duration: their cases are computed
+                                                        # again whenever the code's fingerprint changes (N3 only)
+
+
+def slow_ids() -> set:
+    try:
+        with open(SLOW_LIST, encoding="utf-8") as fh:
+            return set(json.load(fh)["slow"])
+    except (OSError, ValueError, KeyError):
+        return set()
+
+
+def write_slow_list(durations: dict) -> list:
+    """The slow tier from the measured durations (tests/run_tests.py N3, at its end)."""
+    slow = sorted(k for k, v in durations.items() if float(v) >= SLOW_S)
+    with open(SLOW_LIST, "w", encoding="utf-8") as fh:
+        json.dump({"threshold_s": SLOW_S, "slow": slow}, fh, indent=1)
+        fh.write("\n")
+    return slow
 PROGRESS = os.path.join(_HERE, ".progress.txt")
 
 
@@ -72,6 +93,17 @@ def pytest_collection_modifyitems(config, items):
         if n4:
             config.hook.pytest_deselected(items=n4)
             items[:] = [it for it in items if it.get_closest_marker("n4") is None]
+    # two tiers (user, 13 December 2026: the tests are the main brake on development): a plain run leaves the slow
+    # tier out (tests/slow_tests.json); a test named on the command line (file::test) always runs; RADAR_ALL_TESTS=1
+    # (the N3) runs everything
+    named = any("::" in str(a) for a in config.args)
+    if not os.environ.get("RADAR_ALL_TESTS") and not named:
+        slow = slow_ids()
+        out = [it for it in items if it.nodeid in slow or it.get_closest_marker("slow") is not None
+               or os.path.basename(str(it.fspath)) in CASE_FILES]
+        if out:
+            config.hook.pytest_deselected(items=out)
+            items[:] = [it for it in items if it not in out]
     for item in items:
         if "runs" in getattr(item, "fixturenames", ()):
             item.add_marker(pytest.mark.xdist_group("runs"))
@@ -137,6 +169,7 @@ def pytest_xdist_node_collection_finished(node, ids):
 
 def pytest_configure(config):
     config.addinivalue_line("markers", "n4: flexibility battery N4, run on demand only (tests/run_tests.py N4)")
+    config.addinivalue_line("markers", "slow: the slow tier, left out of a plain run (tests/slow_tests.json too)")
     config.pluginmanager.register(_ProgressPlugin(config), "radar_progress")
 
 

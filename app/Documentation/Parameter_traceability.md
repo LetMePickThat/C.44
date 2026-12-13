@@ -3,10 +3,10 @@
 This document is **generated** by `tools/gen_param_trace.py` at the end of every full test pass N3; do not edit it by hand. For every parameter of the model and of the scenario simulator it gives the value, unit, status, date and source written in `radar_system.toml`, the modules and functions of the code that read it (recorded while the N3 computes the test missions and runs the test suite), the section of the reference `Documentation/design/radar_design.tex` that describes it, and the history of its changes of value and of status taken from git. The settings of the tool (`[tool.*]`) are listed in an annex with their value and unit only.
 
 - Model version: **V6.57.1**
-- Stamp of the values: `acf8c08830e9e46a`
-- Stamp of the statuses: `efe866143f26699a`
-- Generated on 2026-12-13, at commit `23efb17`
-- Entries: 608 of the model and the simulator (V: 541, D: 67, ?: 0), 419 settings of the tool
+- Stamp of the values: `29244bdea1ef88d2`
+- Stamp of the statuses: `5be858b7076429aa`
+- Generated on 2026-12-13, at commit `3cdd424`
+- Entries: 608 of the model and the simulator (V: 542, D: 66, ?: 0), 419 settings of the tool
 - Readers recorded in: case_mission_environment, case_mission_example, case_mission_example_csv, case_mission_frames, case_mission_redundancy_demo, case_mission_sky_demo, case_mission_synthetic_mix, case_mission_target_library, case_mission_veille500, case_model, cost_table, self_test, suite
 - Parameters read only when a module is loaded (a module constant): 201. For those, the reader given is the module, not the function in which the value acts.
 - Parameters with no reader recorded: 0
@@ -180,7 +180,7 @@ No change of value or of status since the entries were added.
 | `face_store_mj` | 5 | MJ | V | 2026-10-25 | `radar/rf/radar_model.py`: (module load) | Transmit chain and power budget | energy storage per face, shared by S and Ku (step 4.1, D1: supercapacitors ~30 Wh/kg in 2050, ~46 kg) |
 | `face_store_max_mw` | 15 | MW | V | 2026-10-25 | `radar/rf/radar_model.py`: (module load) | Transmit chain and power budget | largest discharge power of the face storage (step 4.1, D2: covers the S peak ~12 MW or the Ku peak ~14 MW) |
 | `store_dod` | 0.8 | - | V | 2026-10-25 | `radar/rf/radar_model.py`: (module load) | Transmit chain and power budget | usable depth of discharge of the face storage (step 4.1, D3) |
-| `face_elec_mw` | 19.35 | MW | V | 2026-12-12 | `radar/rf/radar_model.py`: (module load)<br>`ui/suite/scene_view.py`: _show_exact_load<br>`tools/gen_cost_table.py`: (module load) | Transmit chain and power budget | REFERENCE allocation per face = ship total / 4: the search optimiser weighs energy against time with it (step 4.1, A5); since step 4.1 the faces draw from the ship total in common, the mission key face_elec_mw being an optional cap per face; 2 -> 19.35 MW = the face maximum draw (user 2026-12-12: the ship gives up to 150 MWe, a face draws what its chain can carry); reverted to 19.35 on 2026-12-12 (user: the optimistic set before V6.57.0; the 2050 set 8.48 in git 025ffb2) |
+| `face_elec_mw` | 19.35 | MW | V | 2026-12-12 | `radar/rf/radar_model.py`: (module load)<br>`tools/gen_cost_table.py`: (module load)<br>`ui/suite/scene_view.py`: _show_exact_load | Transmit chain and power budget | REFERENCE allocation per face = ship total / 4: the search optimiser weighs energy against time with it (step 4.1, A5); since step 4.1 the faces draw from the ship total in common, the mission key face_elec_mw being an optional cap per face; 2 -> 19.35 MW = the face maximum draw (user 2026-12-12: the ship gives up to 150 MWe, a face draws what its chain can carry); reverted to 19.35 on 2026-12-12 (user: the optimistic set before V6.57.0; the 2050 set 8.48 in git 025ffb2) |
 | `ship_elec_total_mw` | 77.4 | MW | V | 2026-12-12 | `infra/mission.py`: (module load)<br>`radar/plan/allocation.py`: (module load)<br>`radar/track/tracking.py`: (module load) | Transmit chain and power budget | ship total for the radar, distributable on demand among the faces; 8 -> 77.4 MW = 4 x the face maximum draw 19.35 MW (the ship gives up to 150 MWe; user 2026-12-12: the ship gives up to 150 MWe, a face draws what its chain can carry): the cooling (thermal.ship_heat_rejection_mw) is the limit; reverted to 77.4 on 2026-12-12 (user: the optimistic set before V6.57.0; the 2050 set 33.9 in git 025ffb2) |
 
 Changes of value and of status:
@@ -1005,7 +1005,7 @@ Changes of value and of status:
 | Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
 | `lam` | 0.5 | - | D | 2026-12-09 | `cms/threat.py`: _p | — | 6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: capability C = (1 - lam) x expected class weight + lam x weight of the worst plausible class |
-| `p_min` | 0.2 | - | D | 2026-12-09 | `cms/threat.py`: _p<br>`radar/track/trackfile.py`: sizing_class<br>`cms/cms.py`: (module load) | — | 6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: a class is plausible (enters the worst-class term) from this probability |
+| `p_min` | 0.2 | - | D | 2026-12-09 | `cms/cms.py`: (module load)<br>`cms/threat.py`: _p<br>`radar/track/trackfile.py`: sizing_class | — | 6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: a class is plausible (enters the worst-class term) from this probability |
 | `manoeuvre_z0` | 3 | sigma | D | 2026-12-09 | `cms/threat.py`: _p | — | 6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: manoeuvre cue f = 0 below this \|a\| / sigma_a |
 | `manoeuvre_z1` | 6 | sigma | D | 2026-12-09 | `cms/threat.py`: _p | — | 6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: manoeuvre cue f = 1 above this \|a\| / sigma_a, linear between |
 | `b_manoeuvre` | 0.6 | - | D | 2026-12-09 | `cms/threat.py`: _p | — | 6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: strength of the manoeuvre cue in the intent (noisy OR) |
@@ -1109,10 +1109,12 @@ No change of value or of status since the entries were added.
 | `class_eps` | 0.01 | - | D | 2026-12-12 | `cms/cms.py`: (module load) | — | G2: likelihood of a class a cue rules out (a manoeuvre for an unpowered class, a speed above its v_close): the chi-square test's false alarm rate |
 | `sep_km` | 5 | km | D | 2026-12-12 | `cms/cms.py`: (module load) | — | G3 (user, 12 Dec 2026): a track born within this distance of a tracked one is a separation (mother and daughter: the separation cue on both) |
 | `sep_window_s` | 10 | s | D | 2026-12-12 | `cms/cms.py`: (module load) | — | G3 (user, 12 Dec 2026): a track is a separation's daughter only when the CMS first sees it within this time of its birth |
-| `default_identity` | "unknown" | - | D | 2026-12-12 | `cms/cms.py`: (module load) | — | G3 (user, 12 Dec 2026): the identity the CMS gives a track until an operator's classification (a threat.identity_weight key) |
+| `default_identity` | "pending" | - | V | 2026-12-13 | `cms/cms.py`: (module load) | — | user, 13 Dec 2026: no CMS identification rule nor operator interface yet. A track is by definition pending as long as neither the CMS nor the operator has adopted another identity; unknown is a result of the identification process, never carried by an object that has not been through it (track and plots drawn yellow); a threat.identity_weight key (was unknown, G3 12 Dec 2026) |
 | `class_excluded` | ["ST"] | - | V | 2026-12-13 | `cms/cms.py`: (module load) | — | user, 13 Dec 2026: classes of the target library the CMS never proposes; ST (standard target) is a simulation and test object, not a class the radar can meet |
 
-No change of value or of status since the entries were added.
+Changes of value and of status:
+
+- 2026-12-13 (`6b48d9f`) `default_identity`: value "unknown" → "pending"
 
 ## `[ship]`
 

@@ -353,13 +353,20 @@ def full_pass() -> int:
              _trace_env(f"case_{c}", RADAR_MAX_WORKERS=str(N3_CASE_WORKERS))) for c in cases]
     suite = [("test suite (no snapshots)", [py, "-m", "pytest", "--testmon-noselect", "-rf", "-n", str(N3_SUITE_WORKERS),
                                             "--ignore", SNAPSHOT_TESTS, "--ignore", REFERENCE_TESTS],
-              _trace_env("suite", reset=True, RADAR_N3_REGEN="1"))]
+              _trace_env("suite", reset=True, RADAR_N3_REGEN="1", RADAR_ALL_TESTS="1"))]
     res.update(_run_concurrently(prog, jobs, N3_CASES_AT_ONCE))       # phase 1: the cases, every core
     res.update(_run_concurrently(prog, suite, 1))                       # phase 2: the suite alone, every core
     res["impact report"] = _run_with_bar(prog, "impact report", [py, os.path.join("tests", "impact_report.py"),
                                                                  "-o", IMPACT_OUT])
     res["snapshot tests"] = _run_with_bar(prog, "snapshot tests", [py, "-m", "pytest", "--testmon-noselect", "-rf",
-                                                                   "-n", "0", SNAPSHOT_TESTS, REFERENCE_TESTS])
+                                                                   "-n", "0", SNAPSHOT_TESTS, REFERENCE_TESTS],
+                                          env={**os.environ, "RADAR_ALL_TESTS": "1"})
+    try:                                    # the slow tier from this pass's durations (user, 13 December 2026)
+        sys.path.insert(0, os.path.join(ROOT, "tests"))
+        import conftest as _cf
+        print(f"[N3] slow tier rebuilt: {len(_cf.write_slow_list(_cf._load_durations()))} tests", flush=True)
+    except Exception as e:                  # noqa: BLE001
+        print(f"[N3] slow tier not rebuilt: {e}", flush=True)
     if prog.tty:
         print()
     el = time.time() - prog.t0
@@ -401,7 +408,7 @@ def main(argv) -> int:
         return 2
     if level == "N4":
         t0 = time.time()
-        env = {**os.environ, "RADAR_N4": "1"}
+        env = {**os.environ, "RADAR_N4": "1", "RADAR_ALL_TESTS": "1"}
         print("[N4] flexibility battery (tests/test_flexibility.py), several minutes per variant")
         rc = subprocess.run([sys.executable, "-m", "pytest", "--testmon-noselect", "-rf", "-n", "0",
                              os.path.join("tests", "test_flexibility.py")], cwd=ROOT, env=env).returncode
