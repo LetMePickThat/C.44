@@ -2475,10 +2475,24 @@ class SimView(QWidget):
             return
         pos = np.array([t["r_km"] for t in trs], float)
         vel = np.array([t["v_kmps"] for t in trs], float)
+        # user, 13 December 2026: each track carried to the instant shown (the engine's step may end before or after
+        # it): its position moved along its velocity, both turned from the ship's axes of its instant to the shown's
+        t_now = float(min(self.t, self.duration()))
+        m_now = self.truth.attitude("ship", t_now)
+        for k, t in enumerate(trs):
+            ts_ = float(t.get("t_s", t_now))
+            if abs(ts_ - t_now) > 1e-6:
+                rot = self.truth.attitude("ship", float(min(max(ts_, 0.0), self.duration()))).T @ m_now
+                pos[k] = (pos[k] + (t_now - ts_) * vel[k]) @ rot
+                vel[k] = vel[k] @ rot
+        self._track_lag_s = max((abs(float(t.get("t_s", t_now)) - t_now) for t in trs), default=0.0)
         q = sgeo.ARRAY_KM + pos                          # from the centre of gravity, ship axes at t
         p0 = self._ship_points(q, self.t)
-        if self._global():                               # (ICRF: the inertial velocity as it is)
-            p1 = self._ship_points(q + TRACK_LEAD_S * vel, self.t)
+        if self._global():
+            # user, 13 December 2026: the global view draws the bodies' ICRF paths; the track's velocity is relative
+            # to the ship: the ship's own (the navigation's) added back, the vector then along the target's path
+            v_own = sgeo.states_at(self.truth, t_now)[1][0]
+            p1 = self._ship_points(q + TRACK_LEAD_S * vel, self.t) + TRACK_LEAD_S * v_own
         else:
             # user, 13 December 2026: the vector along the path the view draws (ship / orbital frames turn): the
             # apparent velocity in the view's frame at t, from the frame's turn over TRACK_DT_S (the navigation's)
@@ -2637,7 +2651,9 @@ class SimView(QWidget):
         if ts_:                                      # gap F: the tracks held, openings and losses per minute
             lines.append((f"tracks {ts_['tracks']:.0f} (TWS {ts_['tws']:.0f}, Ku {ts_['ku']:.0f})  opened/min "
                           f"{ts_['opened_per_min']:.1f}  lost/min {ts_['lost_per_min']:.1f}  dropped/min "
-                          f"{ts_['dropped_per_min']:.1f}", ALERT_COLOR if ts_["lost_per_min"] > 0 else TEXT_COLOR))
+                          f"{ts_['dropped_per_min']:.1f}"
+                          + (f"  carried {getattr(self, '_track_lag_s', 0.0):.1f} s"    # (engine step vs shown)
+                             if getattr(self, "_track_lag_s", 0.0) > 0.5 else ""), ALERT_COLOR if ts_["lost_per_min"] > 0 else TEXT_COLOR))
         if ts_ and hasattr(self.radar, "tracks"):   # (G4) the CMS's probable classes: counts, the top threat's
             trs = [t for t in self.radar.tracks() if t.get("class_probs")]
             if trs:
