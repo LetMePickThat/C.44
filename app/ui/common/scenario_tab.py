@@ -817,7 +817,8 @@ class ScenarioTab(QWidget):
         self._split = split
         QTimer.singleShot(0, self._fit_columns)
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(4, 4, 4, 4)
+        m = 4 if theme.CLASSIC else 0                 # (the columns to the window's edges, as the Player: user 13 Dec 2026)
+        lay.setContentsMargins(m, m, m, m)
         lay.addWidget(split, 1)
         self.loaded = False                       # P1: the 3D view alone until a file is created or opened
         self._rebuild_tree()
@@ -831,7 +832,8 @@ class ScenarioTab(QWidget):
         self.left_col.setVisible(True)                # (user, 13 December 2026: every element shown at start,
         self.left_col.setEnabled(on)                  # greyed until a file is created or opened)
         for w in (self.file_label, self.status):
-            w.setVisible(True)
+            if w.parentWidget() is not None:          # (the file name in no bar: the window's title, as the Player)
+                w.setVisible(True)
         if hasattr(self.preview, "set_controls_visible"):
             self.preview.set_controls_visible(on)
 
@@ -889,7 +891,8 @@ class ScenarioTab(QWidget):
         rows and the action table's columns whole (user, 1 November 2026)."""
         t = self.tree
         tree = t.sizeHintForColumn(0) + 2 * t.frameWidth() + 12
-        tables = [sum(x.sizeHintForColumn(c) for c in range(x.columnCount())) + 2 * x.frameWidth() + 24
+        tables = [sum(max(x.sizeHintForColumn(c), x.horizontalHeader().sectionSizeHint(c))   # (the heads whole too)
+                      for c in range(x.columnCount())) + 2 * x.frameWidth() + 24
                   for x in self.form_holder.findChildren(QTableWidget)]
         bar = self.style().pixelMetric(QStyle.PM_ScrollBarExtent)
         return max(tree, self.form_holder.sizeHint().width(), FORM_MIN_W, *tables) + bar + 18
@@ -1065,6 +1068,8 @@ class ScenarioTab(QWidget):
         self._validate()
         self._update_title()
         QTimer.singleShot(0, self._fit_columns)
+        if hasattr(self.preview, "set_view"):            # a scenario created or opened: the global view first, as the
+            self.preview.set_view("global")              # Player (user, 13 December 2026)
         if hasattr(self.preview, "propagate_loaded"):
             self.preview.propagate_loaded()
 

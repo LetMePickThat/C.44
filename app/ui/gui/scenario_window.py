@@ -5,7 +5,9 @@ SCENARIO_WINDOW -- the scenario tool, separate from the mission preparation (use
 complètement la partie scénario de l'outil Pmiss, et en faire un outil complètement séparé pour l'instant"): one
 header line (the menu of the scenario's files, "Propagate" on the right when the scenario is too large for the
 automatic propagation), the scenario editor and its 3D views with the playback (ui/common/scenario_tab.py,
-ui/common/sim_view.py), the file name, the validation and the propagation's state in the status bar. P1 (user, 29 October
+ui/common/sim_view.py), the file name, the validation and the propagation's state in the status bar (in the
+rationalised look, as the Player since 13 December 2026: the function keys on top of the left column, the
+validation and the propagation's state at its foot, the file name in the window's title, no status bar). P1 (user, 29 October
 2026): the tool starts on the 3D view alone, its editor and controls shown once a file is created (its properties
 asked in a dialog) or opened. The mission file the
 scenario names is drawn in the ship view; "Export mission at t" writes the mission with the scenario's navigation
@@ -16,7 +18,7 @@ from __future__ import annotations
 from typing import Optional
 
 from PyQt5.QtGui import QKeySequence
-from PyQt5.QtWidgets import QFrame, QHBoxLayout, QMainWindow, QMenu, QShortcut, QVBoxLayout, QWidget
+from PyQt5.QtWidgets import QFrame, QHBoxLayout, QLabel, QMainWindow, QMenu, QShortcut, QVBoxLayout, QWidget
 
 from radar.rf import geometry as geo
 from ui import theme
@@ -56,7 +58,8 @@ class ScenarioWindow(QMainWindow):
             from ui.theme import chrome
             header.setVisible(False)
             chrome.install_menu_bar(self, self.menu, lambda: uc.show_about(self, TITLE),   # (on top of the left
-                                    place=lambda bar: chrome.keys_on_column(self.scenario._split, bar))   # column)
+                                    place=lambda bar: setattr(self, "_column",                # column)
+                                                              chrome.keys_on_column(self.scenario._split, bar)))
         prop = self.scenario.primary_action()
         if prop is not None:
             prop.setStyleSheet(PRIMARY_STYLE)         # (in the status bar, status_widgets)
@@ -67,14 +70,30 @@ class ScenarioWindow(QMainWindow):
         cl.addWidget(header)
         cl.addWidget(self.scenario, 1)
         self.setCentralWidget(central)
-        for w in self.scenario.status_widgets():
-            self.statusBar().addWidget(w)
+        hint = "Create a scenario (File > New...) or open one (File > Open...)"
+        holder = getattr(self, "_column", None)
+        if holder is not None:
+            # as the Player (user, 13 December 2026): no status bar; the validation, then the propagation's state and
+            # its bar on one line, at the foot of the left column under a grey rule; the start hint above them until a
+            # file is created or opened; no file name (in the window's title)
+            from ui.theme import chrome
+            state, bar = self.scenario.preview.status_widgets() if hasattr(self.scenario.preview, "status_widgets") \
+                else (QLabel(), QLabel())
+            self._hint = chrome.column_foot(holder, hint, [[(self.scenario.status, 0)], [(state, 1), (bar, 0)]])
+            self.scenario.file_label.setVisible(False)
+            self.statusBar().hide()
+        else:
+            self._hint = None
+            for w in self.scenario.status_widgets():
+                self.statusBar().addWidget(w)
         for key, cmd in ((QKeySequence.New, "new"), (QKeySequence.Open, "open"), (QKeySequence.Save, "save"),
                          (QKeySequence("Ctrl+Shift+S"), "save_as")):
             QShortcut(key, self, activated=lambda c=cmd: getattr(self.scenario, c)())
         self.scenario.title_changed.connect(lambda name: (self.setWindowTitle(f"{TITLE} - {name}"),
-                                                          self.statusBar().clearMessage()))
-        self.statusBar().showMessage("Create a scenario (New...) or open one (Open...) from the File menu")
+                                                          self.statusBar().clearMessage(),
+                                                          self._hint is not None and self._hint.setVisible(False)))
+        if self._hint is None:
+            self.statusBar().showMessage("Create a scenario (New...) or open one (Open...) from the File menu")
         if path:
             self.scenario.open_path(path)
 
