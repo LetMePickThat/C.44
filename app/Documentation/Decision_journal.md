@@ -3444,3 +3444,11 @@ environment). A search volume says where tracks FORM, not where they live. Decis
 - **3D view options** (user, 13 December 2026): the category Objects renamed "Objects (truth layer)"; in Radar,
   "Track velocity vector" (on) with the duration over which the radar tracks' velocity is extrapolated (30 s at
   start, [D], the former TRACK_LEAD_S), common to every view.
+- **Track velocity vector under gravity** (user, 13 December 2026): an unpowered craft follows a curve, not a line;
+  the vector is the track's free fall from its estimate (ship state + the track's relative state) under the local
+  gravity over the "Track velocity vector" duration, drawn as the objects' orbital velocity vector (global view: ICRF
+  path; ship and orbital views: relative to the ship's own free fall, in the view's frame at each instant), with its
+  arrowhead. Checked offscreen: an unpowered debris, 600 s, the curve ends on its true position (0.0 km; the straight
+  line was 213 km off in the ship view, 4610 km in the global view).
+- **Trails** (user, 13 December 2026): the "Trails persistence" row removed, its duration box beside "Display object
+  trails" (as for the orbital velocity vector).

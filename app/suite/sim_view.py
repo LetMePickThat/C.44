@@ -210,7 +210,6 @@ CONFIRMED_SIZE_PX = 9.0                             # gap E (E5): a confirmed pl
 TRACK_SIZE_PX = 9.0                                 # gap F: a track's dot
 TRACK_LEAD_S = 30.0                                 # gap F: its velocity drawn over this many seconds (the start
 #                                                     value of "Track velocity vector", user 13 December 2026)
-TRACK_DT_S = 1.0                                    # the view frame's turn taken over this, s (apparent velocity)
 TRACK_TWS_COLOR = "#33CCFF"                         # gap F: a TWS track (L0-L3)
 TRACK_L10_COLOR = "#FF00FF"                         # gap F: L10, close hostile KKVs
 
@@ -1549,9 +1548,8 @@ class SimView(QWidget):
         self.cb_vectors = uc.Toggle("Display Z axis on all objects", tip="Ship and orbital views: each object's Z axis (its "
                                    "nose, where it points)")
         self.cb_trails = uc.Toggle("Display object trails")
-        self.lb_trail_s = QLabel("Trails persistence")
         # user, 29 October 2026: the trails' duration, the planned trajectories, the orbital velocity vectors
-        self.sp_trail = _value_box(0.0, 0.0, 1e7, 0, " s", "Flight time drawn by each trail, s")
+        self.sp_trail = _value_box(0.0, 0.0, 1e7, 0, " s", "Trails persistence: the flight time drawn by each trail, s")
         self.cb_planned = uc.Toggle("Display planned trajectory", tip="Each body's trajectory from t to the run's end")
         self.cb_orbit = uc.Toggle("orbital velocity vector", tip="Each body's path from its state at t under the "
                                   "local gravity alone (no burn, no guidance) over the duration beside (ship view: "
@@ -1561,7 +1559,6 @@ class SimView(QWidget):
         for cb, sp in ((self.cb_trails, self.sp_trail), (self.cb_orbit, self.sp_orbit)):
             cb.toggled.connect(sp.setEnabled)
             sp.valueChanged.connect(lambda _x: self._draw_frame())
-        self.cb_trails.toggled.connect(self.lb_trail_s.setEnabled)
         # the body the view is centred on and follows: chosen by a double-click on it in the view (an object,
         # OWNSHIP, or in the global view the Earth, the Moon, the Sun), back to the default by a double-click on
         # nothing (user, 29 October 2026: no "centre on" list)
@@ -1692,7 +1689,7 @@ class SimView(QWidget):
         self._categories = (
             ("Objects (truth layer)", (_row(self.cb_symbols), _row(self.cb_grouping),
                          _pair(self.cb_object_labels, self.lb_object_partial, self.tg_object_full),
-                         _row(self.cb_trails), _row(self.lb_trail_s, self.sp_trail), _row(self.cb_planned),
+                         _row(self.cb_trails, self.sp_trail), _row(self.cb_planned),
                          _row(self.cb_orbit, self.sp_orbit), _row(self.cb_events), r_noses)),
             ("Ship", (_row(self.cb_axes), _row(self.cb_volumes), _row(self.cb_volume_labels), r_zones, r_los,
                       proj_pair)),
@@ -2496,8 +2493,8 @@ class SimView(QWidget):
 
     def _draw_tracks(self) -> None:
         """Gap F (user, 12 December 2026): each live track at its estimated position, a dot coloured by mode and level
-        (TWS cyan; Ku green at L4 to red at L9; L10 magenta), its velocity drawn over the "Track velocity vector"
-        duration (when on), its label (id,
+        (TWS cyan; Ku green at L4 to red at L9; L10 magenta), its velocity vector as its free fall under the local
+        gravity over the "Track velocity vector" duration (when on), its label (id,
         level, mode). The radar's estimate only (never Truth)."""
         name = f"{DYN}radar_tracks"
         trs = self.radar.tracks() if (self._radar_shows_plots() and hasattr(self.radar, "tracks")) else []
@@ -2523,28 +2520,26 @@ class SimView(QWidget):
         q = sgeo.ARRAY_KM + pos                          # from the centre of gravity, ship axes at t
         lead = float(self.sp_track_vel.value())          # (user, 13 December 2026: the operator's duration)
         p0 = self._ship_points(q, self.t)
-        if self._global():
-            # user, 13 December 2026: the global view draws the bodies' ICRF paths; the track's velocity is relative
-            # to the ship: the ship's own (the navigation's) added back, the vector then along the target's path
-            v_own = sgeo.states_at(self.truth, t_now)[1][0]
-            p1 = self._ship_points(q + lead * vel, self.t) + lead * v_own
-        else:
-            # user, 13 December 2026: the vector along the path the view draws (ship / orbital frames turn): the
-            # apparent velocity in the view's frame at t, from the frame's turn over TRACK_DT_S (the navigation's)
-            t1 = min(self.t + TRACK_DT_S, self.duration())
-            dt = t1 - self.t
-            if dt > 0:
-                m0 = self.truth.attitude("ship", float(min(self.t, self.duration())))
-                m1 = self.truth.attitude("ship", float(t1))
-                pa = self._ship_points((q + dt * vel) @ m0.T @ m1, t1)
-                p1 = p0 + lead / dt * (pa - p0)
+        # the velocity vector: where the track goes, its free fall from its estimate under the local gravity over the
+        # "Track velocity vector" duration (user, 13 December 2026: an unpowered craft follows a curve, not a line),
+        # drawn as the objects' orbital velocity vector (global view: ICRF paths; ship and orbital views: relative to
+        # the ship's own free fall, in the view's frame at each instant)
+        curves = None
+        if self.bt_track_vel.isChecked():
+            r_s, v_s = sgeo.states_at(self.truth, t_now)
+            r_abs = r_s[0] + q @ m_now.T                 # ICRF from the central body (ship axes -> ICRF)
+            v_abs = v_s[0] + vel @ m_now.T               # (the track's velocity is relative to the ship's, inertial)
+            if self._global():
+                curves = self._coast(r_abs, v_abs, lead, "_coast_tracks")
             else:
-                p1 = self._ship_points(q + lead * vel, self.t)
+                curves = self._ship_coast(r_s, v_s, r_abs, v_abs, lead, "_coast_tracks")
         # the range projection as for the plots and the objects (user, 13 December 2026): full, the track, its
         # vector and its label in the plane of the rings; partial, its copy there linked by its arc
         if self.cb_proj.isChecked() and not self._global():
             if self.tg_proj_full.isChecked():
-                p0, p1 = self._to_plane(p0), self._to_plane(p1)
+                p0 = self._to_plane(p0)
+                if curves is not None:
+                    curves = self._to_plane(curves)
             else:
                 rgb_ = np.array([_rgb(IDENTITY_COLORS.get(str(t.get("identity") or "pending"), "#FFFF00"))
                                  for t in trs], np.uint8)
@@ -2559,13 +2554,16 @@ class SimView(QWidget):
         self._track_rows = {f"{TRACK_SEL}{t['track']}": dict(t, _r=pos[k], _v=vel[k]) for k, t in enumerate(trs)}
         self._poly(name, p0, rgb=rgb, style="points", point_size=TRACK_SIZE_PX, render_points_as_spheres=False,
                    lighting=False)
-        n = len(trs)
-        if self.bt_track_vel.isChecked():
-            seg = np.vstack([p0, p1])
-            lines = np.column_stack([np.full(n, 2), np.arange(n), np.arange(n) + n]).ravel()
-            self._poly(f"{DYN}radar_track_vel", seg, lines=lines, rgb=np.vstack([rgb, rgb]), lighting=False)
+        pl = _polylines(curves, np.isfinite(curves[..., 0])) if curves is not None else None
+        if pl is not None:
+            pts, lines, c, keep = pl
+            col = np.repeat(np.asarray(rgb[keep], float), c, axis=0).astype(np.uint8)
+            self._poly(f"{DYN}radar_track_vel", pts, lines=lines, rgb=col, lighting=False)
+            end = np.cumsum(c) - 1                       # each curve's last point: its arrowhead
+            self._screen_lines(f"{DYN}radar_track_vel_arrow", pts, c, col, None,
+                               tips=(pts[end], pts[end - 1], np.asarray(rgb[keep], float)), line_width=2)
         else:
-            self._poly(f"{DYN}radar_track_vel", np.zeros((0, 3)))
+            self._poly(f"{DYN}radar_track_vel", np.zeros((0, 3)))      # (its arrowheads: not drawn, hidden)
         for ident in sorted({str(t.get("identity") or "pending") for t in trs}):
             ks = [k for k, t in enumerate(trs) if str(t.get("identity") or "pending") == ident]
             self._labels(f"{DYN}radar_track_labels_{ident}", p0[ks],
@@ -2946,7 +2944,6 @@ class SimView(QWidget):
         self.tg_object_full.setEnabled(self.cb_object_labels.isChecked())
         self.lb_object_partial.setEnabled(self.cb_object_labels.isChecked())
         self.lb_proj_partial.setEnabled(self.cb_proj.isChecked())
-        self.lb_trail_s.setEnabled(self.cb_trails.isChecked())
         self.cb_grouping.setEnabled(self.cb_symbols.isChecked())
         self.sky.set_visible(self.tg_sky.isChecked(), False)
 
@@ -4090,10 +4087,12 @@ class SimView(QWidget):
             style.pop("opacity", None)
         self._poly(name, q, lines=lines, rgb=col, **style)
 
-    def _coast(self, r: np.ndarray, v: np.ndarray) -> np.ndarray:
-        """The free fall of the states r, v (n, 3) at t over the orbital vector's duration (prop.coast: the run's
-        gravity, no burn, no guidance), positions (n_pts, n, 3) from the central body."""
-        dur = self.sp_orbit.value()
+    def _coast(self, r: np.ndarray, v: np.ndarray, dur: Optional[float] = None,
+               cache: str = "_coast_cache") -> np.ndarray:
+        """The free fall of the states r, v (n, 3) at t over the orbital vector's duration, or dur (prop.coast: the
+        run's gravity, no burn, no guidance), positions (n_pts, n, 3) from the central body; cache: the attribute
+        that keeps the propagation (one per user: the objects' vectors, the radar tracks')."""
+        dur = self.sp_orbit.value() if dur is None else float(dur)
         need = self.t + dur
         third = getattr(self, "_coast_third", None)
         if prop.THIRD_BODY and (third is None or third[0] < need):            # the bodies' grid over the fall
@@ -4102,7 +4101,7 @@ class SimView(QWidget):
         n = int(np.clip(math.ceil(dur / COAST_STEP_S), *COAST_STEPS))
         h = dur / n
         now = time.perf_counter()
-        c = getattr(self, "_coast_cache", None)
+        c = getattr(self, cache, None)
         if (c is not None and c["rows"] == len(r) and c["h"] == h and now - c["wall"] < COAST_REUSE_S
                 and c["t0"] <= self.t and self.t + dur <= c["t0"] + h * (len(c["path"]) - 3)):
             out = _coast_reuse(c["path"], c["t0"], h, self.t, n, r, v)
@@ -4112,16 +4111,17 @@ class SimView(QWidget):
         # played), on the same steps: its first n + 1 points are the free fall of t itself
         ext = int(math.ceil(min(self._speeds[self.cb_speed.currentIndex()] * COAST_REUSE_S * 1.5, dur) / h)) + 3
         path = prop.coast(self.truth.body, third[1] if third else None, r, v, self.t, h * (n + ext), n + ext)
-        self._coast_cache = {"rows": len(r), "h": h, "wall": now, "t0": self.t, "path": path}
+        setattr(self, cache, {"rows": len(r), "h": h, "wall": now, "t0": self.t, "path": path})
         return path[:n + 1]
 
-    def _ship_coast(self, r: np.ndarray, v: np.ndarray, rs: np.ndarray, vs: np.ndarray) -> np.ndarray:
+    def _ship_coast(self, r: np.ndarray, v: np.ndarray, rs: np.ndarray, vs: np.ndarray, dur: Optional[float] = None,
+                    cache: str = "_coast_cache") -> np.ndarray:
         """Ship view: the rows' free falls from t as the ship view draws a body (as "planned trajectory" does, user
         29 October 2026): relative to OWNSHIP's own free fall at the same instant, in the ship's frame at that instant
         (its attitude of the run, held at the run's end beyond it), at 1:1. Without a
         manoeuvre it lies on the planned trajectory."""
-        path = self._coast(np.r_[r[:1], rs], np.r_[v[:1], vs])                    # (n_pts, 1 + n, 3)
-        ts = self.t + np.linspace(0.0, self.sp_orbit.value(), len(path))
+        path = self._coast(np.r_[r[:1], rs], np.r_[v[:1], vs], dur, cache)        # (n_pts, 1 + n, 3)
+        ts = self.t + np.linspace(0.0, self.sp_orbit.value() if dur is None else float(dur), len(path))
         if self._orbital():                            # the local orbital frame along OWNSHIP's own fall
             vs_ = np.gradient(path[:, 0], ts, axis=0) if len(ts) > 1 else np.r_[v[:1]]
             ms = prop.pnr_matrix(path[:, 0], vs_)
