@@ -41,7 +41,6 @@
   "tests/test_progress.py::test_resume_with_a_volume_relieved_in_full",
   "tests/test_rules.py::test_relief_false_alarms",
   "tests/test_sim.py::test_sim_view_offscreen",
-  "tests/test_suite.py::test_suite_loads_nothing_of_the_former_tools",
   "tests/test_track.py::test_hand_over_between_faces",
   "tests/test_track.py::test_plots_show_the_measured_direction",
   "tests/test_track.py::test_target_tracked_within_its_sigmas_and_engines_equal",
