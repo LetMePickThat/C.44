@@ -119,7 +119,8 @@ def volume_plan(lib: VolumeLibrary, positions: Dict[float, np.ndarray], factor: 
             "e_bin": plan.e_bin.copy(), "t_bin": plan.t_bin.copy(),
             "short_frac": float(plan.short_frac), "objective": float(plan.objective),
             "solved": solved, "alloc_s": time.perf_counter() - t0,
-            "evaluated": tuple(float(x[9]) for x in done), "pfa_level": tuple(pfas)}
+            "evaluated": tuple(float(x[9]) for x in done), "pfa_level": tuple(pfas),
+            "_plan_obj": plan, "_P": P}                   # (RT-4: the faces and the face overlap, radar/rt/mission.py)
 
 
 def live_plan(live, sec: dict, sky: Optional[dict], eps_min: float = -90.0, eps_max: float = 90.0,

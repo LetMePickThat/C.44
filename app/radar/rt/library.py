@@ -80,14 +80,25 @@ def light_frequency(sec: dict, sky: Optional[dict], cands: List) -> Tuple[float,
     return min(fs, key=lambda f: (abs(f - core), f)), "encumbered spectrum: centre nearest the core middle (approx.)"
 
 
+_STAMP: Dict[int, str] = {}
+
+
+def _stamp() -> str:
+    """The parameter stamp, hashed once per loaded parameter set (RT-4: 1.7 ms per volume per update otherwise)."""
+    from infra.params import values_stamp
+    got = _STAMP.get(id(P))
+    if got is None:
+        got = _STAMP[id(P)] = values_stamp()
+    return got
+
+
 def library_key(sec: dict, sky: Optional[dict]) -> str:
     """Identity of a volume's library: its planner sector (requirement, without its place), the spectrum's quiet
     state, the parameter stamp, the format."""
-    from infra.params import values_stamp
     ps = planner_sector(sec)
     quiet = mo.quiet_spectrum(ps, sky)
     jams = sorted(str(j) for j in (env.jammers(sky) or [])) if not quiet else []
-    txt = json.dumps({"sec": ps, "quiet": quiet, "jammers": jams, "stamp": values_stamp(), "format": LIB_FORMAT},
+    txt = json.dumps({"sec": ps, "quiet": quiet, "jammers": jams, "stamp": _stamp(), "format": LIB_FORMAT},
                      sort_keys=True, default=str)
     return hashlib.sha256(txt.encode("utf-8")).hexdigest()[:24]
 

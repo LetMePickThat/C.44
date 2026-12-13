@@ -1,0 +1,69 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""Real-time pointing model (Documentation/Realtime_pointing_model.md): RT-4 live allocator (relief, face rebalancing,
+allocation rule), the live sky in a background thread ([D] #30) and the coarse rise map of a large body ([D] #31).
+The equality with RULES LIGHT on the 27 volume-instants of section 10 is measured by scratch scripts (one heavy run
+at a time); these tests keep the properties that make it hold, on small missions with a cold sky."""
+from __future__ import annotations
+
+import copy
+
+import numpy as np
+import pytest
+
+
+def _cap(sid, radius, range_km, rr, phi=0.0, eps=0.0):
+    return {"id": sid, "shape": "cap", "phi0_deg": phi, "eps0_deg": eps, "radius_deg": radius, "target_type": "KKV",
+            "range_km": range_km, "rr_target_s": rr, "v_close_min_mps": 1000.0, "v_close_max_mps": 8000.0,
+            "confirm_mode": "auto", "new_targets_per_rr": 1.0, "tracking": []}
+
+
+def _rt_mission():
+    """Two ship-frame caps of the same tier: A (2000 km, 2 s) holds B's need (2000 km, 10 s) over all of B."""
+    return {"global": {"eps_min_deg": -90.0, "eps_max_deg": 90.0},
+            "sectors": [_cap("A", 40.0, 2000.0, 2.0), _cap("B", 20.0, 2000.0, 10.0)]}
+
+
+def test_rt4_live_mission_relief_rule_and_moves():
+    """RT-4 (section 10): the relief is computed live (redundancy.relief on the live plans, no code from a plan): B,
+    wholly inside A and met there, is relieved by A; the same inputs again keep the relief computed; the moves
+    between faces and the faces do not depend on the confirmation / track loads given (the moves are per share at
+    the least cost), the rule's levels do."""
+    from radar.rt import livesky as ls, mission as rtm
+    lm = rtm.LiveMission(ls.LiveSky(0.0, 0.0))
+    out = lm.update(_rt_mission(), 0.0)
+    assert out["relief"]["B"]["by"] == ["A"]
+    st = {r["id"]: r for r in out["sectors"]}
+    assert st["A"]["status"] == "OK" and st["B"]["status"] == "RELIEVED"
+    assert st["B"]["faces"] == {} and st["B"]["_plan"]["wf"]          # (its own plan kept, as optimizer._run)
+    assert lm.stats["relief_computed"] == 1
+    trk = {"sectors": [{"id": "A", "confirmation": {"faces": {str(k): {"energy_fraction": 0.3, "s_time_fraction": 0.3,
+                                                                       "ku_time_fraction": 0.0} for k in range(4)}}}],
+           "faces": {}}
+    out2 = lm.update(copy.deepcopy(_rt_mission()), 1.0, tracking=trk)
+    assert lm.stats["relief_kept"] == 1
+    assert [m["sector"] for m in out2["moves"]] == [m["sector"] for m in out["moves"]]
+    for a, b in zip(out["sectors"], out2["sectors"]):
+        assert a["faces"] == b["faces"], a["id"]
+    labels = {d["label"] for d in out2["power_allocation"]["rule"]["demands"]}
+    assert "confirmation A" in labels and "search A" in labels and "search B" not in labels
+
+
+def test_rt4_faces_of_matches_the_planner_formula():
+    """RT-4: a live plan's faces carry optimise_sector's figures (positions rounded to 0.1, energy per refresh =
+    energy fraction x face power x revisit, mean power, largest scan angle of the populated bins)."""
+    from radar.plan import optimizer as mo
+    from radar.rt import mission as rtm
+
+    class _P:
+        fe = np.array([0.1, 0.0, 0.2, 0.0])
+        ft = np.array([0.05, 0.0, 0.01, 0.0])
+        e_bin = np.array([1.0, 2.0, 0.0])
+        pae_bin = np.array([0.5, 0.25, 1.0])
+    P = np.array([[1.04, 2.0, 0.0], [0, 0, 0], [0.0, 0.0, 0.0], [0, 0, 0]], dtype=float)
+    P[2, 0] = 3.0
+    f = rtm.faces_of({"_plan_obj": _P(), "_P": P}, 1.0e6, 2.0)
+    assert set(f) == {"0", "2"}
+    assert f["0"]["positions"] == 3.0 and f["0"]["energy_J_per_refresh"] == pytest.approx(0.1 * 1.0e6 * 2.0)
+    assert f["0"]["dissipation_kW"] == pytest.approx((1.04 * 1.0 * 0.5 + 2.0 * 2.0 * 0.75) / 2.0 / 1e3)
+    assert f["0"]["theta_max_deg"] == 2 * mo.THETA_BIN_DEG and f["2"]["theta_max_deg"] == 1 * mo.THETA_BIN_DEG
