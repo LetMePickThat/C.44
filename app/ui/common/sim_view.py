@@ -207,6 +207,8 @@ SUN_LIMB_COLOR = (205, 105, 35)
 SUN_GLARE_COLOR = (255, 238, 210)
 OCC_COLOR = "#a0a0a0"
 MASK_COLOR = "#e07b00"
+LOAD_WARN, LOAD_ALERT = 0.80, 0.95                 # RADAR STATUS: a load orange from, red from (user 13 Dec 2026; D)
+ALERT_RED = "#ff4040"
 ALERT_COLOR = "#ff8c00"                             # the radar layer's alerts (pace badge M4, drift M18)
 PLOT_SIZE_PX = 6.0                                  # M12: a detection's dot (user, 10 December 2026)
 CONFIRMED_SIZE_PX = 9.0                             # gap E (E5): a confirmed plot, full and bigger [D]
@@ -1378,6 +1380,33 @@ _Labels = v3.Labels                               # labels at 3D points (shared:
 SHIP_CODE = str(P.get("ownship.code"))             # the tracks numbered AAxxxx (user, 13 December 2026)
 
 
+class StatusBox:
+    """RADAR STATUS (user, 13 December 2026): the radar's technical follow-up in the right column, under Info: lines
+    of text, each a colour or a list of (text, colour) cells, in the window's fixed-width font."""
+
+    def __init__(self):
+        from PyQt5.QtWidgets import QGroupBox, QLabel, QVBoxLayout
+        self.box = QGroupBox("Radar status")
+        lay = QVBoxLayout(self.box)
+        lay.setContentsMargins(4, 4, 4, 4)
+        self.label = QLabel()
+        self.label.setTextFormat(Qt.RichText)
+        self.label.setAlignment(Qt.AlignLeft | Qt.AlignTop)
+        lay.addWidget(self.label)
+        self.box.setVisible(False)
+
+    def set_visible(self, on: bool) -> None:
+        self.box.setVisible(bool(on))
+
+    def set_lines(self, lines) -> None:
+        import html
+        rows = []
+        for text, col in lines:
+            cells = text if isinstance(text, list) else [(text, col)]
+            rows.append("".join(f'<span style="color:{c}">{html.escape(t)}</span>' for t, c in cells))
+        self.label.setText('<pre style="margin:0">' + "\n".join(rows) + "</pre>")
+
+
 def shown_ship_name(sc: Optional[dict]) -> str:
     """The ship's name on screen (user, 13 December 2026): the scenario's default name (OWNSHIP) shown as the specific
     ship's, ownship.name; a name the scenario gives, as given. Display only: the ids and files keep theirs."""
@@ -1900,7 +1929,12 @@ class SimView(QWidget):
         sl.addWidget(self.view_panel)
         sl.addStretch(1)
         self.side_panel.setMinimumWidth(self._keys_need())
-        self.info_panel = info_box
+        self.status_box = StatusBox()                             # RADAR STATUS under Info (user, 13 Dec 2026)
+        self.info_panel = QWidget()
+        rcol = QVBoxLayout(self.info_panel)
+        rcol.setContentsMargins(0, 0, 0, 0)
+        rcol.addWidget(info_box, 1)
+        rcol.addWidget(self.status_box.box, 0)
         self.info_panel.setMinimumWidth(220)
         self.events: List[Tuple[float, str]] = []                 # L4: (t, text), sorted
         self.play_bar = play
@@ -2460,8 +2494,8 @@ class SimView(QWidget):
             b.setVisible(True)
         for w in self._radar_opts:
             w.setVisible(True)
-        if self._radar_box is None:
-            self._radar_box = v3.InfoBox(self.plotter, mono=True)
+        if self._radar_box is None:                   # (in the right column, no longer over the 3D view)
+            self._radar_box = self.status_box
         self._radar_box.set_visible(True)
         self._show_pace()
         self._draw_frame()
@@ -2745,26 +2779,56 @@ class SimView(QWidget):
             return
         self._radar_box_wall = now
         from truth import radar_drift as rd
-        lines = [("face  looks/s  dets/s   FA/s  lost/s  conf/s  rej/s  cecl/s  lat95/req s", TEXT_COLOR)]
+        from radar.loop.schedule import SHED_P4, SHED_P5
+
+        def lvl(x: float, warn: float = LOAD_WARN, alert: float = LOAD_ALERT) -> str:
+            return ALERT_RED if x >= alert else ALERT_COLOR if x >= warn else TEXT_COLOR
+
+        def pc(x: float) -> str:
+            return f"{100 * x:5.0f}%" if math.isfinite(x) else "    -"
+        lines = [(shown_ship_name(self.sc).upper(), TEXT_COLOR)]
+        load = self.radar.live_load() if hasattr(self.radar, "live_load") else {}
+        th = self.radar.thermal() if hasattr(self.radar, "thermal") else {}
+        shed = {0: "", 1: " P5", 2: " P4"}
+        lines.append((f"{'LOAD':<5}" + "".join(f"{h:>7}" for h in ("TX S", "TX Ku", "PROC", "MEM", "HEAT")),
+                      MUTED_COLOR))
+        for f in range(4):                            # measured on the tasks played (radar/loop/live_load.py)
+            ld = load.get(f, {})
+            tx_s, tx_k = ld.get("tx_S", math.nan), ld.get("tx_Ku", math.nan)
+            proc, mem = ld.get("load", math.nan), ld.get("mem_frac", math.nan)
+            heat, lv, over = th.get(f, (math.nan, 0, False))
+            cells = [(f"F{f}   ", TEXT_COLOR)]
+            for x in (tx_s, tx_k, proc, mem):
+                cells.append((" " + pc(x), lvl(x) if math.isfinite(x) else MUTED_COLOR))
+            cells.append((" " + pc(heat) + shed.get(lv, ""),
+                          ALERT_RED if over else lvl(heat, SHED_P5, SHED_P4) if math.isfinite(heat) else MUTED_COLOR))
+            lines.append((cells, TEXT_COLOR))
+        if any(v[2] for v in th.values()):
+            lines.append(("OVERHEAT", ALERT_RED))
         rates = self.radar.rates() or {}
         lat = self.radar.latency() if hasattr(self.radar, "latency") else {}
+        lines.append((f"{'/s':<5}{'LOOK':>7}{'DET':>6}{'FA':>6}{'LOST':>6}", MUTED_COLOR))
         for f in range(4):
             r = rates.get(f, {})
-            lost = r.get("lost_per_s", 0.0)         # (gap A: looks turned beyond the face by the ship's rotation)
+            lost = r.get("lost_per_s", 0.0)           # (gap A: looks turned beyond the face by the ship's rotation)
+            lines.append((f"F{f}   {r.get('looks_per_s', 0.0):7.1f}{r.get('detections_per_s', 0.0):6.1f}"
+                          f"{r.get('false_alarms_per_s', 0.0):6.1f}{lost:6.1f}", ALERT_COLOR if lost > 0 else TEXT_COLOR))
+        lines.append((f"{'/s':<5}{'CONF':>7}{'REJ':>6}{'ECL':>5}  LAT95/REQ s", MUTED_COLOR))
+        for f in range(4):
+            r = rates.get(f, {})
             q95, req = lat.get(f, (math.nan, math.nan))    # (gap E: the confirmation latency, 95 %, and required)
             late = math.isfinite(q95) and q95 > req
-            lines.append((f"F{f}   {r.get('looks_per_s', 0.0):7.1f} {r.get('detections_per_s', 0.0):7.1f} "
-                          f"{r.get('false_alarms_per_s', 0.0):6.1f} {lost:7.1f} {r.get('confirmed_per_s', 0.0):7.1f} "
-                          f"{r.get('rejected_per_s', 0.0):6.1f} {r.get('conf_eclipsed_per_s', 0.0):7.1f}  "
+            lines.append((f"F{f}   {r.get('confirmed_per_s', 0.0):7.1f}{r.get('rejected_per_s', 0.0):6.1f}"
+                          f"{r.get('conf_eclipsed_per_s', 0.0):5.1f}  "
                           + (f"{q95:5.2f}/{req:.2f}" if math.isfinite(q95) else "  -"),
-                          ALERT_COLOR if (lost > 0 or late) else TEXT_COLOR))
+                          ALERT_COLOR if late else TEXT_COLOR))
         ts_ = self.radar.track_stats() if hasattr(self.radar, "track_stats") else {}
         if ts_:                                      # gap F: the tracks held, openings and losses per minute
-            lines.append((f"tracks {ts_['tracks']:.0f} (TWS {ts_['tws']:.0f}, Ku {ts_['ku']:.0f})  opened/min "
-                          f"{ts_['opened_per_min']:.1f}  lost/min {ts_['lost_per_min']:.1f}  dropped/min "
-                          f"{ts_['dropped_per_min']:.1f}"
+            lines.append((f"tracks {ts_['tracks']:.0f} (TWS {ts_['tws']:.0f}, Ku {ts_['ku']:.0f})"
                           + (f"  carried {getattr(self, '_track_lag_s', 0.0):.1f} s"    # (engine step vs shown)
-                             if getattr(self, "_track_lag_s", 0.0) > 0.5 else ""), ALERT_COLOR if ts_["lost_per_min"] > 0 else TEXT_COLOR))
+                             if getattr(self, "_track_lag_s", 0.0) > 0.5 else ""), TEXT_COLOR))
+            lines.append((f"/min opened {ts_['opened_per_min']:.1f} lost {ts_['lost_per_min']:.1f} dropped "
+                          f"{ts_['dropped_per_min']:.1f}", ALERT_COLOR if ts_["lost_per_min"] > 0 else TEXT_COLOR))
         if ts_ and hasattr(self.radar, "tracks"):   # (G4) the CMS's probable classes: counts, the top threat's
             trs = [t for t in self.radar.tracks() if t.get("class_probs")]
             if trs:
@@ -2774,16 +2838,9 @@ class SimView(QWidget):
                     cnt[c] = cnt.get(c, 0) + 1
                 top = max(trs, key=lambda t: (t["level"], -t["track"]))
                 pr = sorted(top["class_probs"].items(), key=lambda kv: -kv[1])[:3]
-                lines.append(("classes " + " ".join(f"{k} {v}" for k, v in sorted(cnt.items()))
-                              + f"   {track_name(top['track'])} L{top['level']}: " + " ".join(f"{k} {p:.2f}" for k, p in pr),
+                lines.append(("classes " + " ".join(f"{k} {v}" for k, v in sorted(cnt.items())), TEXT_COLOR))
+                lines.append((f"{track_name(top['track'])} L{top['level']}: " + " ".join(f"{k} {p:.2f}" for k, p in pr),
                               TEXT_COLOR))
-        th = self.radar.thermal() if hasattr(self.radar, "thermal") else {}
-        if th:                                       # V6.56.1: each face's loop buffer and its shedding
-            shed = {0: "", 1: " P5 shed", 2: " P4 shed"}
-            parts = [f"F{f} {100 * th[f][0]:4.0f} %{shed.get(th[f][1], '')}" for f in sorted(th)]
-            hot = any(v[1] > 0 or v[2] for v in th.values())
-            lines.append(("heat buffer  " + "  ".join(parts)
-                          + ("  OVERHEAT" if any(v[2] for v in th.values()) else ""), ALERT_COLOR if hot else TEXT_COLOR))
         val, err = self.radar.drift()
         if err:
             lines.append((f"drift: stopped ({err[:60]})", ALERT_COLOR))
@@ -2794,7 +2851,9 @@ class SimView(QWidget):
             lines.append((f"attitude since t_nav {att:6.2f} deg", ALERT_COLOR if att > rd.ATT_ALERT_DEG else TEXT_COLOR))
             parts = [f"F{f} " + ("  n/a" if sky.get(f) is None else f"{sky[f]:+5.2f}") for f in range(4)]
             bad = any(v is not None and abs(v) > rd.SKY_ALERT_DB for v in sky.values())
-            lines.append(("sky vs plan dB " + "  ".join(parts), ALERT_COLOR if bad else TEXT_COLOR))
+            lines.append(("sky vs plan dB", ALERT_COLOR if bad else TEXT_COLOR))
+            lines.append(("  " + "  ".join(parts[:2]), ALERT_COLOR if bad else TEXT_COLOR))
+            lines.append(("  " + "  ".join(parts[2:]), ALERT_COLOR if bad else TEXT_COLOR))
         res = self.radar.plan_result()                # (user, 12 December 2026: the volumes' second line, the figures
         if res is not getattr(self, "_ach_res", None):     # the plan played now achieves; refreshed at each change)
             self._ach_res = res
@@ -3172,25 +3231,22 @@ class SimView(QWidget):
         self._marker_refs = refs
 
     def _body_orbits(self) -> None:
-        """Global view: the celestial body selected (user, 29 October 2026): its orbit around its parent (the Moon
-        around the Earth, the Earth around the Sun; none for the Sun) and those of the bodies orbiting it, each over
-        one period centred on t, about its parent's place at t; the scenario's central body's orbit always (user,
-        29 October 2026: the Moon's in a lunar scenario). Each orbit its own actor (the GPU draws in single precision
+        """The celestial orbits, with CEL OBJS on, in the global view (user, 13 December 2026): the reference (central)
+        body's orbit around its own parent (the Moon around the Earth; a planet around the Sun; none for the Sun) and
+        the orbits of the bodies turning about the reference body (risk of collision or stray interaction: the Moon's
+        for the Earth, Phobos' and Deimos' for Mars); never the Sun's, no other orbit (no other planet's, no moon of
+        another body, none added by a selection). Each over one period centred on t, about its parent's place at t.
+        Each orbit its own actor (the GPU draws in single precision
         about an actor's centre: one actor for all, Phobos' orbit at 2e8 km from the scene's centre was drawn in
         16 km steps), the BODY_ORBIT_POINTS of the period outside a window about t, and BODY_ORBIT_NEAR points
         computed again at each frame inside it, an actor of their own (the chords of a period in 360 left the true
         path by up to 8700 km for Mars: the body's own place lies on its line, whatever the zoom)."""
-        sel = self.selected or ""
-        central = self.truth.body.name
-        shown = [central] if central in BODY_PARENT else []
         if not self.cb_bodies.isChecked():               # the orbits go with the celestial objects (user, 13 Dec 2026)
             return
-        shown += [b for b in BODY_PARENT if b not in shown]   # every shown body's
-        if sel.startswith(BODY_SEL):
-            key = BODY_NAMES.get(sel[len(BODY_SEL):])
-            for b in ([key] if key in BODY_PARENT else []) + [b for b, (par, _p) in BODY_PARENT.items() if par == key]:
-                if b not in shown:
-                    shown.append(b)
+        central = self.truth.body.name
+        # the reference body's own orbit, then those of the bodies turning about it (user, 13 December 2026)
+        shown = [central] if central in BODY_PARENT and central != "sun" else []
+        shown += [b for b, (par, _p) in BODY_PARENT.items() if par == central and b != "sun" and b not in shown]
         keep = set(self._bodies_shown())                 # (user, 13 December 2026: no orbit of a hidden body)
         shown = [b for b in shown if b in keep]
         if not shown:
