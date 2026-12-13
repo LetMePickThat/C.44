@@ -1538,7 +1538,6 @@ class SimView(QWidget):
         # ---- L3 / V3 / V5 toggles (their states at start: the shown view's profile, _apply_profile)
         # the names of the celestial bodies apart from the objects' data boxes (user, 30 October 2026); the boxes whole
         # (full), or only the id, the range and the closing speed (partial)
-        self.cb_celestial_labels = uc.Toggle("Display celestial object labels", tip="The names of the celestial bodies")
         self.cb_object_labels = uc.Toggle("Display object datablocks", tip="The objects' data boxes (the volumes' labels go with "
                                   "Display radar volumes)")
         self.tg_object_full = uc.Toggle("full", two_way=True,
@@ -1569,10 +1568,12 @@ class SimView(QWidget):
         self.cb_volumes = uc.Toggle("Display radar volumes", tip="The mission's volumes and their labels (range, "
                                     "revisit asked, achieved by the plan, played)")
         self.cb_bodies = uc.Toggle("Display celestial objects")
-        self.cb_bodies.setToolTip("Ship and orbital views: the central body, the body it turns about, the bodies "
-                                  "turning about it and the Sun, at their true directions, distances and sizes")
+        self.cb_bodies.setToolTip("Every view (user, 13 December 2026): the central body, the body it turns about, the "
+                                  "bodies turning about it and the Sun, at their true directions, distances and "
+                                  "sizes, with their names and (global view) their orbits; off, the central body "
+                                  "alone in the global view")
         self.cb_bodies.toggled.connect(lambda _on: self._draw_frame())
-        for cb in (self.cb_celestial_labels, self.cb_object_labels, self.cb_vectors, self.cb_trails, self.cb_planned,
+        for cb in (self.cb_object_labels, self.cb_vectors, self.cb_trails, self.cb_planned,
                    self.cb_orbit):
             cb.toggled.connect(lambda _on: self._draw_frame())
         self.cb_volumes.toggled.connect(lambda _on: self._draw_volumes(force=True))
@@ -1609,9 +1610,6 @@ class SimView(QWidget):
         self.radar.notice.connect(self._radar_notice)
         # the axes the ship carries (user, 29 October 2026): its X, Y, Z axes and the faces' (arrays') normals of
         # the model, the 1:1 ship axes, the attitude triad of the global view
-        self.cb_los = uc.Toggle("Display radar arrays axes", tip="Ship view: a line from the ship to each object, in the "
-                                "colour of the array tracking it (masked, occulted or out of every array: grey)")
-        self.cb_los.toggled.connect(lambda _on: self._draw_frame())   # (user, 30 October 2026)
         self.cb_events = uc.Toggle("Display event marks in 3D view", tip="Global view: the events' marks and their texts on "
                                    "the paths")
         self.cb_events.toggled.connect(lambda _on: self._draw_frame())
@@ -1625,10 +1623,6 @@ class SimView(QWidget):
                                      "characterisation close on screen drawn as one symbol with their number")
         self.cb_grouping.toggled.connect(lambda _on: self._draw_frame())
         self.cb_symbols.toggled.connect(self.cb_grouping.setEnabled)
-        # every celestial body's orbit, whatever the selection (user, 30 October 2026; the global view)
-        self.cb_all_orbits = uc.Toggle("Display orbits of all celestial objects", tip="Global view: the orbits of every planet and moon, "
-                                       "whatever body is selected")
-        self.cb_all_orbits.toggled.connect(lambda _on: self._draw_frame())
         # the star background (user, 29 October 2026): the real sky (skybox) or the plain background; the
         # constellation lines on demand
         self.tg_sky = uc.Toggle("Display skybox",
@@ -1640,12 +1634,12 @@ class SimView(QWidget):
         self._profiles = {mode: dict(prof) for mode, prof in VIEW_PROFILES.items()}
         self._profile_widgets = {
             "skybox": self.tg_sky,
-            "celestial_labels": self.cb_celestial_labels, "object_labels": self.cb_object_labels,
-            "object_labels_full": self.tg_object_full, "symbols": self.cb_symbols, "grouping": self.cb_grouping, "events": self.cb_events, "all_orbits": self.cb_all_orbits, "planned_trajectory": self.cb_planned,
+            "object_labels": self.cb_object_labels,
+            "object_labels_full": self.tg_object_full, "symbols": self.cb_symbols, "grouping": self.cb_grouping, "events": self.cb_events, "planned_trajectory": self.cb_planned,
             "trails": self.cb_trails, "trail_s": self.sp_trail, "orbital_vector": self.cb_orbit,
             "orbital_vector_s": self.sp_orbit, "ship_axes": self.cb_axes, "noses": self.cb_vectors,
             "mission_volumes": self.cb_volumes, "volume_labels": self.cb_volume_labels, "responsibility_zones": self.cb_zones,
-            "celestial_objects": self.cb_bodies, "array_lines": self.cb_los, "range_projection": self.cb_proj,
+            "celestial_objects": self.cb_bodies, "range_projection": self.cb_proj,
             "range_projection_full": self.tg_proj_full}
         # the same columns in both sections (user, 30 October 2026): each switch at the same place in its cell, a pair
         # on a whole line, the durations under one another, the pairs' two-way switches in the second column
@@ -1687,20 +1681,22 @@ class SimView(QWidget):
                   self.bt_show_fa, self.bt_track_vel):
             b.toggled.connect(lambda _c: self._draw_frame() if self.truth is not None else None)
         # by category (user, 12 December 2026), the ship and orbital views' own switches last in each one
-        r_noses, r_zones, r_bodies, r_los = (_row(self.cb_vectors), _row(self.cb_zones), _row(self.cb_bodies),
-                                             _row(self.cb_los))
-        self._ship_only = (r_noses, r_zones, r_bodies, r_los) + proj_pair
+        # the switches each view shows (user, 13 December 2026: the options harmonised between the views): the Z
+        # axes and the range projection in the ship and orbital views, the zones in the global and ship views (not
+        # the orbital one), the celestial objects in every view
+        r_noses, r_zones, r_bodies = _row(self.cb_vectors), _row(self.cb_zones), _row(self.cb_bodies)
+        self._view_rows = {w: ("ship", "orbital") for w in (r_noses,) + proj_pair}
+        self._view_rows[r_zones] = ("global", "ship")
         self._categories = (
             ("Objects (truth layer)", (_row(self.cb_symbols), _row(self.cb_grouping),
                          _pair(self.cb_object_labels, self.lb_object_partial, self.tg_object_full),
                          _row(self.cb_trails, self.sp_trail), _row(self.cb_planned),
                          _row(self.cb_orbit, self.sp_orbit), _row(self.cb_events), r_noses)),
-            ("Ship", (_row(self.cb_axes), _row(self.cb_volumes), _row(self.cb_volume_labels), r_zones, r_los,
+            ("Ship", (_row(self.cb_axes), _row(self.cb_volumes), _row(self.cb_volume_labels), r_zones,
                       proj_pair)),
             ("Radar", (_row(self.bt_beams), _row(self.bt_show_fa), _row(self.bt_s_plots), _row(self.bt_plot_data),
                        _row(self.bt_ku_plots), _row(self.bt_ku_data), _row(self.bt_track_vel, self.sp_track_vel))),
-            ("Environment", (_row(self.tg_sky), _row(self.cb_celestial_labels),
-                             _row(self.cb_all_orbits), r_bodies)))
+            ("Environment", (_row(self.tg_sky), r_bodies)))
         # UI size (user, 29 October 2026): the icons and texts of the 3D view, - / + (shared: ui/common/view3d.py)
         self.ui_scale = UI_SCALE_START
         self.ui_size = v3.UiSize(self)
@@ -2994,12 +2990,12 @@ class SimView(QWidget):
         """B4 / B14: the ship view's own switches (and their titles) shown in the ship view only; hidden, they keep
         their room, so the "3D view" box keeps the height of the taller of its two states (user, 29 October 2026); the
         title names the view shown (user, 30 October 2026)."""
-        for w in self._ship_only:
+        for w, modes in self._view_rows.items():
             sp = w.sizePolicy()
             sp.setRetainSizeWhenHidden(True)
             w.setSizePolicy(sp)
-            w.setEnabled(not self._global())
-            w.setVisible(not self._global())
+            w.setEnabled(self.view_mode in modes)
+            w.setVisible(self.view_mode in modes)
 
     def status_widgets(self) -> list:
         """"Propagate" and the propagation's state, for the window's status bar."""
@@ -3121,8 +3117,9 @@ class SimView(QWidget):
         sel = self.selected or ""
         central = self.truth.body.name
         shown = [central] if central in BODY_PARENT else []
-        if self.cb_all_orbits.isChecked():               # every body's (user, 30 October 2026)
-            shown += [b for b in BODY_PARENT if b not in shown]
+        if not self.cb_bodies.isChecked():               # the orbits go with the celestial objects (user, 13 Dec 2026)
+            return
+        shown += [b for b in BODY_PARENT if b not in shown]   # every shown body's
         if sel.startswith(BODY_SEL):
             key = BODY_NAMES.get(sel[len(BODY_SEL):])
             for b in ([key] if key in BODY_PARENT else []) + [b for b, (par, _p) in BODY_PARENT.items() if par == key]:
@@ -3232,14 +3229,15 @@ class SimView(QWidget):
         moon_geo = pos_b["moon"] - pos_b["earth"]
         # the ship view's rule (user, 12 December 2026): the reference body, the body it turns about, the bodies
         # turning about it and the Sun only; the others hidden, neither sphere nor dot (KKV test: Sun, Earth, Moon)
-        keep = set(self._bodies_shown())
-        for name in ("earth", "moon") + tuple(PLANET_NAMES.values()) + tuple(MOON_DATA):
-            if name not in keep:
-                for actor in (f"body_{name}",) + {"saturn": ("body_saturn_rings",),
-                                                  "earth": ("body_earth_atm",)}.get(name, ()):
-                    a = self._actor(actor)
-                    if a is not None:
-                        a.SetVisibility(False)
+        # CEL OBJS off (user, 13 December 2026, the switch now in the global view too): the central body alone
+        keep = set(self._bodies_shown()) if self.cb_bodies.isChecked() else {self.truth.body.name}
+        for name in ("sun", "earth", "moon") + tuple(PLANET_NAMES.values()) + tuple(MOON_DATA):
+            extra = {"saturn": ("body_saturn_rings",), "earth": ("body_earth_atm",),
+                     "sun": ("body_sun_halo", "body_sun_limb")}.get(name, ())
+            for actor in (f"body_{name}",) + extra:
+                a = self._actor(actor)
+                if a is not None and (name not in keep or name not in MOON_DATA):   # (moons: _planet_marks)
+                    a.SetVisibility(name in keep)
         for b, pos, m in (("earth", pos_b["earth"], _earth_matrix(scn.epoch(self.sc), self.t)),
                           ("moon", pos_b["moon"], _moon_matrix(moon_geo)),
                           ("sun", pos_b["sun"], eph_sun_radius_km() * _sun_matrix(scn.epoch(self.sc), self.t))):
@@ -3255,10 +3253,11 @@ class SimView(QWidget):
                 u[:3, :3], u[:3, 3] = float(scn.bodies()["earth"]["radius_km"]) * np.eye(3), pos
                 _set_user_matrix(self._actor("body_earth_atm"), u)
         halo = self._actor("body_sun_halo")
-        if halo is not None:
+        if halo is not None and "sun" in keep:
             _place_halo(self.plotter, halo, pos_b["sun"], eph_sun_radius_km())
         limb = self._actor("body_sun_limb")
-        if limb is not None:
+        self._limbs = []
+        if limb is not None and "sun" in keep:
             self._limbs = [(limb, pos_b["sun"], eph_sun_radius_km())]
             _place_limb(self.plotter, limb, pos_b["sun"], eph_sun_radius_km())
         ep = scn.epoch(self.sc)
@@ -3467,7 +3466,7 @@ class SimView(QWidget):
                     lab_p.append(pos + dist * u + 6.0 * k * dist * right)     # its name beside the dot
                     lab_t.append(next(n for n, key in BODY_NAMES.items() if key == name))
         self.sky.set_dots(np.array(dirs).reshape(-1, 3), np.array(rgb, np.uint8).reshape(-1, 3), PLANET_DOT_PX)
-        if lab_t and self.cb_celestial_labels.isChecked():
+        if lab_t and self.cb_bodies.isChecked():
             self._labels(f"{DYN}planet_lbl", np.array(lab_p), lab_t, MUTED_COLOR, DATA_FONT)
         else:
             lab = self._lab.get(f"{DYN}planet_lbl")
@@ -3477,7 +3476,7 @@ class SimView(QWidget):
         names = [(q, n) for q, n in getattr(self, "_sbody_names", [])
                  if n.lower() not in PLANET_DATA and n.lower() not in MOON_DATA and n.lower() not in marked
                  and not behind(q, n.lower())]
-        if names and self.cb_celestial_labels.isChecked() and not self._global():
+        if names and self.cb_bodies.isChecked() and not self._global():
             self._labels(f"{DYN}sbody_lbl", np.array([q for q, _n in names]), [n for _q, n in names], MUTED_COLOR,
                          DATA_FONT)
         else:
@@ -5367,10 +5366,7 @@ class SimView(QWidget):
         cq = np.array([c["q"] for c in clusters]).reshape(-1, 3)
         sight = np.r_[pos[lone], cq]
         n = len(sight)
-        if self.cb_los.isChecked():                   # the array-object lines (toggle, user 30 October 2026)
-            self._poly(f"{DYN}los", np.r_[np.tile(self._array_view, (n, 1)), sight], lines=_pairs(n),
-                       cell_rgb=np.r_[los_rgb[lone], los_rgb[[c["k"][0] for c in clusters]].reshape(-1, 3)],
-                       line_width=1.5, opacity=0.7)
+        # (the array-object lines: removed with their switch, user 13 December 2026)
         # OWNSHIP's symbol at its centre of gravity (user, 30 October 2026; never in a multitrack)
         self._draw_bodies(np.r_[0, js + 1], np.r_[np.zeros((1, 3)), pos], r, v, 9,
                           [dict(c, k=np.asarray(c["k"]) + 1) for c in clusters])

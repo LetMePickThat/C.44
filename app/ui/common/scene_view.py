@@ -284,8 +284,9 @@ class DisplayBar(QWidget):
         prof = P.section("tool.display.view_global")
         self.tg_planned = uc.Toggle("planned trajectory", checked=bool(prof.get("planned_trajectory", True)),
                                     tip="Global view: each body's trajectory from t to the run's end")
-        self.tg_all_orbits = uc.Toggle("all orbits", checked=False,      # (off at start: user, 12 November 2026)
-                                       tip="Global view: the orbits of every planet and moon")
+        self.tg_all_orbits = uc.Toggle("Display celestial objects", checked=False,   # (off at start: user, 12 Nov 2026)
+                                       tip="Global view: the celestial objects, their names and orbits (the "
+                                           "central body alone when off; user, 13 December 2026)")
         self.tg_orbit_vec = uc.Toggle("orbital velocity vector", checked=False,   # (off at start: user, 12 Nov)
                                       tip="Global view: each body's free fall from t under the local gravity alone")
         for tg in (self.tg_scn_objects, self.tg_scn_trails, self.tg_scn_labels, self.tg_planned, self.tg_all_orbits,
@@ -1488,7 +1489,7 @@ class SceneView(QWidget):
             sim.ui_size.changed.emit(sim.ui_size.scale)
         for mine, theirs in ((bar.tg_zones, sim.cb_zones), (bar.tg_sky, sim.tg_sky),
                              (bar.tg_scn_trails, sim.cb_trails), (bar.tg_scn_labels, sim.cb_object_labels),
-                             (bar.tg_planned, sim.cb_planned), (bar.tg_all_orbits, sim.cb_all_orbits),
+                             (bar.tg_planned, sim.cb_planned), (bar.tg_all_orbits, sim.cb_bodies),
                              (bar.tg_orbit_vec, sim.cb_orbit)):
             if theirs.isChecked() != mine.isChecked():
                 theirs.setChecked(mine.isChecked())
