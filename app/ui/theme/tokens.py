@@ -68,6 +68,9 @@ KEY_PT = 10.0             # soft keys' legends (capitals)
 LEGEND_PT = 10.0          # panels' and sections' legends (capitals)
 MONO_PT = 10.0            # values
 TITLE_PT = 14.0           # the page's title (top band)
+# every text of the 3D views (data blocks of objects, plots and tracks, names, rings, marks, volume labels): one
+# size, the values' 10 pt in VTK's pixels at 96 dpi (user, 13 December 2026: the blocks were 11 to 16 px)
+VIEW_TEXT_PX = round(MONO_PT * 96.0 / 72.0)
 
 # --------------------------------------------------------------------------------------------- sizes (px)
 CONTROL_H = 24            # keys, boxes, combos

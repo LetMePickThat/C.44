@@ -703,7 +703,7 @@ class LineLabels:
         while len(it["actors"]) < len(lines):
             a = vtkTextActor()
             tp = a.GetTextProperty()
-            tp.SetBold(True)
+            tp.SetBold(False)                    # (as every text of the view: user 13 Dec 2026)
             tp.SetShadow(False)
             tp.SetJustificationToLeft()
             tp.SetVerticalJustificationToTop()

@@ -62,7 +62,8 @@ LABEL_ASKED = "#a8aeb8"        # the 3D label's first line: what is asked (grey;
 PLAYED_FULL_SHARE = 0.995                     # "show effectively played": a volume served at least this much hidden
 LABEL_OK, LABEL_NOK = "#1e7d45", "#e0574f"   # its second line: the worst range and the revisit achieved
                                                # (green darkened 12 Nov 2026, user: unreadable on the gauge's green)
-SECTOR_LABEL_FONT_SIZE = 13   # shared by _build_sectors (draws) and _label_hit (estimates the on-screen box), x UI size
+from ui.theme.tokens import VIEW_TEXT_PX as _TEXT_PX   # (one size for every text of the view: user 13 Dec 2026)
+SECTOR_LABEL_FONT_SIZE = _TEXT_PX   # shared by _build_sectors (draws) and _label_hit (estimates the on-screen box), x UI size
 SELECTED_LINE_W = 5            # the selected volume's / face's outline width, px (5.5 E1, user 13 Nov 2026: Q5 (a))
 RIGHT_COLUMN_PAD_PX = 10      # margin on the right of the column's elements (user, 29 November 2026)
 BADGE_COLUMN_H_PX = 34       # height of the estimate badge in the right column (user, 29 November 2026)
@@ -78,7 +79,7 @@ LOAD_OK, LOAD_HIGH, LOAD_OVER = "#3cb371", "#e08a1e", "#c0392b"   # the live loa
 LOAD_BEYOND = "#6e0f0f"          # the energy bar's part beyond 100 % of the face reference, drawn over it again (user)
 LOAD_LENT = "#8a8f99"            # the hatching of the power a face lends to the others (user, 10 November 2026)
 SCN_TRAIL_S = float(P.get("tool.display.pmiss_scenario_trail_s"))   # its trajectories over t +/- this (user)
-SCN_LABEL_FONT, SCN_BOX_FONT = 11, 12   # its names, its data box: pt at UI size 100 %
+SCN_LABEL_FONT = SCN_BOX_FONT = _TEXT_PX   # its names, its data box: px at UI size 100 %
 SCN_PICK = 0.6                   # a click within this x the symbol's size of its centre picks the object
 SCN_ARC_DEG = 2.0                # unit sphere: a trajectory's step longer than this is drawn as an arc along it (D)
 
@@ -387,10 +388,10 @@ def add_static_labels(plotter) -> None:
     """The labels of the static scene (axes, face normals) at the view's UI size; again at each UI size change (the
     same names: replaced)."""
     for ax in geo.build_axes():
-        plotter.add_point_labels([ax["label_pos"]], [ax["text"]], text_color=ax["color"], font_size=_ui(plotter, 12),
+        plotter.add_point_labels([ax["label_pos"]], [ax["text"]], text_color=ax["color"], font_size=_ui(plotter, _TEXT_PX),
                                  shape=None, show_points=False, name=f"lbl_axis_{ax['text']}", render=False)
     for n in geo.build_face_normals():
-        plotter.add_point_labels([n["label_pos"]], [n["name"]], text_color=n["color"], font_size=_ui(plotter, 14),
+        plotter.add_point_labels([n["label_pos"]], [n["name"]], text_color=n["color"], font_size=_ui(plotter, _TEXT_PX),
                                  shape=None, show_points=False, name=f"lbl_normal_{n['k']}", render=False)
 
 
@@ -440,7 +441,7 @@ def set_icrf_axes(plotter, r_is: Optional[np.ndarray], length: float = 1.6) -> N
         tip = r_is[:, k] * length
         plotter.add_mesh(pv.Line((0, 0, 0), tuple(tip)), color=geo.COLORS["muted"], line_width=2, name=name,
                          render=False)
-        plotter.add_point_labels([tuple(tip * 1.08)], [text], text_color=geo.COLORS["muted"], font_size=_ui(plotter, 11),
+        plotter.add_point_labels([tuple(tip * 1.08)], [text], text_color=geo.COLORS["muted"], font_size=_ui(plotter, _TEXT_PX),
                                  shape=None, show_points=False, name=name + "_label", render=False)
 
 

@@ -200,6 +200,7 @@ def keys_on_column(split, bar: QMenuBar) -> None:
             split.setSizes(sizes)
     holder._keys_fit = _Watch(old, fit)             # (kept alive with the holder)
     fit()
+    return holder
 
 
 class _Watch(QObject):

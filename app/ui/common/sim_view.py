@@ -94,7 +94,8 @@ BOX_TEXT_S = float(P.get("tool.display.sim_box_text_s"))   # the data boxes' tex
 BODY_SHAPES = {"SHIP": ("cylinder", 130.0, 15.0),   # the objects at their size in the 3D views: shape, length and
                "KKV": ("cylinder", 1.5, 0.5),      # diameter, m; a cylinder along the nose (user, 8 November 2026)
                "DEBRIS": ("sphere", 1.0, 1.0), "DECOY": ("sphere", 1.0, 1.0)}
-MARK_FONT = 14                                   # events' labels: pt at UI size 100 %
+from ui.theme.tokens import VIEW_TEXT_PX as _TEXT_PX   # (one size for every text of the view: user 13 Dec 2026)
+MARK_FONT = _TEXT_PX                             # events' labels: px at UI size 100 %
 MARK_GROUP_PX = 8.0                               # ... of one kind, points this close on screen: one label (D, 8 Nov 2026)
 DRAG_FLEET_HZ = 10.0                             # node drag: the whole preview drawn at most this often (D, 8 Nov 2026)
 MESH_CACHE_MAX = 24                              # volumes' meshes kept (a gauge at 1 deg: up to ~130 000 cells)
@@ -250,8 +251,8 @@ SIDEREAL_YEAR_S = 365.256363 * 86400.0            # the Earth's orbit around the
 # scenario's objects): its parent, its period
 BODY_PARENT = {"moon": ("earth", SIDEREAL_MONTH_S), "earth": ("sun", SIDEREAL_YEAR_S)}
 BODY_ORBIT_POINTS = 361
-FPS_FONT = 14                                     # pt: the frame-rate counter
-DATA_FONT = 15                                    # pt: the objects' data boxes and the celestial bodies' names,
+FPS_FONT = _TEXT_PX                               # px: the frame-rate counter
+DATA_FONT = _TEXT_PX                              # px: the objects' data boxes and the celestial bodies' names,
 #                                                   one size (user, 30 October 2026), x the UI size
 BODY_AMBIENT = 0.12                               # global view: a body's night side, share of its lit colour
 BODY_ORBIT_NEAR = 61                               # ... its points about t, computed at each frame (D)
@@ -2584,7 +2585,7 @@ class SimView(QWidget):
                 if ks:
                     self._labels(f"{DYN}radar_plot_data_{band}_{ident}", pts[ks],
                                  [self._plot_data(plots[k][0]) for k in ks], IDENTITY_COLORS.get(ident, "#FFFF00"),
-                                 size=11, box=True)
+                                 size=DATA_FONT, box=True)
 
     def _draw_tracks(self) -> None:
         """Gap F (user, 12 December 2026): each live track at its estimated position, a dot coloured by mode and level
@@ -2597,7 +2598,7 @@ class SimView(QWidget):
         if not trs:
             self._poly(name, np.zeros((0, 3)))
             self._poly(f"{DYN}radar_track_vel", np.zeros((0, 3)))
-            self._labels(f"{DYN}radar_track_labels", np.zeros((0, 3)), [], TRACK_TWS_COLOR, size=11)
+            self._labels(f"{DYN}radar_track_labels", np.zeros((0, 3)), [], TRACK_TWS_COLOR, size=DATA_FONT)
             return
         pos = np.array([t["r_km"] for t in trs], float)
         vel = np.array([t["v_kmps"] for t in trs], float)
@@ -2660,7 +2661,7 @@ class SimView(QWidget):
             ks = [k for k, t in enumerate(trs) if str(t.get("identity") or "pending") == ident]
             self._labels(f"{DYN}radar_track_labels_{ident}", p0[ks],
                          [f"{track_name(trs[k]['track'])} L{trs[k]['level']} {trs[k]['mode'].upper()}" + _class_tag(trs[k])
-                          for k in ks], IDENTITY_COLORS.get(ident, "#FFFF00"), size=11)
+                          for k in ks], IDENTITY_COLORS.get(ident, "#FFFF00"), size=DATA_FONT)
 
     def _plot_data(self, p) -> str:
         """The data block of a plot: what the radar knows (no truth: never whether it is a false alarm)."""
@@ -4470,7 +4471,7 @@ class SimView(QWidget):
                 if part and len(lab_p):                  # (PART: the values behind a body hidden with their ring)
                     vis = ~self._behind_bodies(lab_p, eye)
                     lab_p, lab_t = lab_p[vis], [x for x, k in zip(lab_t, vis) if k]
-                self._labels(f"{DYN}rings_lbl", lab_p, lab_t, MUTED_COLOR, 14)
+                self._labels(f"{DYN}rings_lbl", lab_p, lab_t, MUTED_COLOR, DATA_FONT)
                 q, counts = self._hidden_arcs(np.array(sorted(seen)), e1, e2)
                 if part:
                     q, counts = q[:0], counts[:0]
@@ -4482,7 +4483,7 @@ class SimView(QWidget):
             d = np.cos(az)[:, None] * e1 + np.sin(az)[:, None] * e2
             self._poly(names[3], np.r_[np.zeros((len(az), 3)), cover * d], lines=_pairs(len(az)),
                        color="#3a4256", line_width=1)
-            self._labels(names[4], SPOKE_LABEL_FRAC * half * d, list(spoke_txt), MUTED_COLOR, 14)
+            self._labels(names[4], SPOKE_LABEL_FRAC * half * d, list(spoke_txt), MUTED_COLOR, DATA_FONT)
             self._rings_key = (key, self._screen_src.get(names[2]))
         finally:
             self._in_rings = False
@@ -4959,7 +4960,7 @@ class SimView(QWidget):
             q = np.array([c["q"] for c in cs])
             new = name not in self._lab
             self._labels(name, self._mt_below(q), [str(len(c["k"])) for c in cs],
-                         IDENTITY_COLORS.get(ident, TEXT_COLOR), 15)
+                         IDENTITY_COLORS.get(ident, TEXT_COLOR), DATA_FONT)
             if new:
                 tp = self._lab[name].mapper.GetLabelTextProperty()
                 tp.SetJustificationToCentered()
@@ -5628,7 +5629,7 @@ class SimView(QWidget):
             if self.cb_axes.isChecked():
                 self._scaled(f"{DYN}ship_axes", np.zeros((3, 3)), s_v.T, cell_rgb=self._triad_rgb, line_width=3)
                 self._labels(f"{DYN}ship_axes_lbl", 1.05 * self._screen_len(np.zeros((1, 3)))[:, None] * s_v.T,
-                             ["X", "Y", "Z (nose)"], TEXT_COLOR, 15)
+                             ["X", "Y", "Z (nose)"], TEXT_COLOR, DATA_FONT)
             self._vol_view = s_v
             self._place_volumes()
             # (user, 12 December 2026: the view's framing done now even with no object drawn, Radar mode: left
@@ -5696,7 +5697,7 @@ class SimView(QWidget):
         if self.cb_axes.isChecked():                  # the ship's axes, constant on screen
             self._scaled(f"{DYN}ship_axes", np.zeros((3, 3)), s_v.T, cell_rgb=self._triad_rgb, line_width=3)
             self._labels(f"{DYN}ship_axes_lbl", 1.05 * self._screen_len(np.zeros((1, 3)))[:, None] * s_v.T,
-                         ["X", "Y", "Z (nose)"], TEXT_COLOR, 15)
+                         ["X", "Y", "Z (nose)"], TEXT_COLOR, DATA_FONT)
         self._vol_view = s_v
         self._place_volumes()
         self._update_rings()
@@ -6187,12 +6188,12 @@ class SimView(QWidget):
         if collect is not None:
             return
         vol["rot"] = [np.eye(3)] * len(vol["per_sector"])
-        vol["labels"] = _Labels(self.plotter, TEXT_COLOR, 16) if vol["per_sector"] else None
+        vol["labels"] = _Labels(self.plotter, TEXT_COLOR, DATA_FONT) if vol["per_sector"] else None
         if vol["per_sector"]:                          # two lines, two colours (user, 11 November 2026)
             if vol["labels"] is not None:
                 self.plotter.remove_actor(vol["labels"].actor, render=False)
             vol["labels"] = None
-            vol["line_labels"] = v3.LineLabels(self.plotter, 16, box=False)
+            vol["line_labels"] = v3.LineLabels(self.plotter, DATA_FONT, box=False)
         self._vol = vol
         self._place_volumes()
         self._render()

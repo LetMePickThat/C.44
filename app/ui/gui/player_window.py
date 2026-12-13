@@ -79,7 +79,7 @@ class PlayerWindow(QMainWindow):
             split.setSizes([side, max(400, total - side - info), info])
         QTimer.singleShot(0, fit)
         if getattr(self, "_keys", None) is not None:   # (shown before a file is opened too, user 13 December 2026)
-            chrome.keys_on_column(split, self._keys)
+            self._column = chrome.keys_on_column(split, self._keys)
         central = QWidget()
         cl = QVBoxLayout(central)
         cl.setContentsMargins(0, 0, 0, 0)
@@ -87,14 +87,34 @@ class PlayerWindow(QMainWindow):
         cl.addWidget(header)
         cl.addWidget(split, 1)
         self.setCentralWidget(central)
-        if theme.rationalised():
-            self.statusBar().addWidget(self.file_label)
-        for w in self.view.status_widgets():
-            self.statusBar().addWidget(w)
+        hint = ("Open a prepared mission (File > Open mission...)" if theme.CLASSIC else
+                "Open a prepared mission (File > Open...)")
+        holder = getattr(self, "_column", None)
+        if holder is not None:
+            # the scenario's name, the radar's state and the progress at the foot of the left column, no status bar
+            # (user, 13 December 2026: they were alone in the whole bottom line; its height to the columns and view)
+            self._hint = QLabel(hint)
+            self._hint.setWordWrap(True)
+            foot = QWidget()
+            fl = QVBoxLayout(foot)
+            fl.setContentsMargins(4, 4, 4, 4)
+            fl.setSpacing(2)
+            self.file_label.setWordWrap(True)
+            for w in [self._hint, self.file_label] + list(self.view.status_widgets()):
+                if isinstance(w, QLabel):
+                    w.setWordWrap(True)
+                fl.addWidget(w)
+            holder.layout().addWidget(foot)
+            self.statusBar().hide()
+        else:
+            self._hint = None
+            if theme.rationalised():
+                self.statusBar().addWidget(self.file_label)
+            for w in self.view.status_widgets():
+                self.statusBar().addWidget(w)
+            self.statusBar().showMessage(hint)
         QShortcut(QKeySequence.Open, self, activated=self.open)
         self.view.set_controls_visible(False)            # (the 3D view alone until a mission is opened)
-        self.statusBar().showMessage("Open a prepared mission (File > Open mission...)" if theme.CLASSIC else
-                                     "Open a prepared mission (File > Open...)")
         if path:
             self.open_path(path)
 
@@ -125,6 +145,8 @@ class PlayerWindow(QMainWindow):
         self.file_label.setText(os.path.basename(path))
         self.setWindowTitle(f"{TITLE} - {os.path.basename(path)}")
         self.statusBar().clearMessage()
+        if self._hint is not None:
+            self._hint.setVisible(False)
         self.view.set_controls_visible(True)
         self.view.set_mission(mission)
         self.view.set_view("global")                 # (the Player starts in the global view: user, 13 December 2026)
