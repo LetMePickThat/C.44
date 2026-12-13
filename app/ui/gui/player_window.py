@@ -70,10 +70,23 @@ class PlayerWindow(QMainWindow):
             chrome.install_menu_bar(self, self.menu, lambda: uc.show_about(self, TITLE),   # (on top of the left
                                     place=lambda bar: setattr(self, "_keys", bar))            # column)
         split = QSplitter(Qt.Horizontal)
-        split.addWidget(self.view.side_panel)            # left: the system's and the UI's setting
         from ui.common.alarms_panel import AlarmsPanel
         self.alarms = AlarmsPanel()                      # second: the ALARMS column (user, 13 December 2026)
-        split.addWidget(self.alarms.box)
+        # left: the system's and the UI's setting, then ALARMS, in one block under File / Tools / Help (user, 13
+        # December 2026: the keys' bar over both columns, ALARMS starting level with 3D VIEW)
+        left = QWidget()
+        ll = QHBoxLayout(left)
+        ll.setContentsMargins(0, 0, 0, 0)
+        ll.setSpacing(0)
+        ll.addWidget(self.view.side_panel)
+        sep = QFrame()
+        sep.setFixedWidth(1)
+        from ui.theme import tokens as _tk
+        sep.setStyleSheet(f"QFrame {{ border: none; background: {_tk.LINE_2}; }}")
+        ll.addWidget(sep)
+        ll.addWidget(self.alarms.box)
+        self._left = left
+        split.addWidget(left)
         split.addWidget(self.view)
         split.addWidget(self.view.info_panel)            # right: the tactical information (user, 13 December 2026)
         for i in range(split.count()):
@@ -84,8 +97,8 @@ class PlayerWindow(QMainWindow):
             total = split.width()
             side, info = self.view.side_width(), self.view.info_width()
             info = max(info, self.vls.minimumSizeHint().width() + 8)   # (the VLS cells at their least side: user 13 Dec)
-            alarms = self.alarms.box.minimumWidth()
-            split.setSizes([side, alarms, max(400, total - side - alarms - info), info])
+            side += self.alarms.box.minimumWidth() + 1
+            split.setSizes([side, max(400, total - side - info), info])
         QTimer.singleShot(0, fit)
         if theme.rationalised():                         # (again at each HMI SIZE, once the new sizes are laid out)
             theme.on_hmi(split, lambda _s: QTimer.singleShot(0, fit))
