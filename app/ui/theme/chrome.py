@@ -334,27 +334,37 @@ def dark_title_bar(window) -> None:
 
 def plain_message_box(box) -> None:
     """A message box as a plain square (user, 13 December 2026): no icon, no title bar, a 1 px frame in the grey of the
-    HMI's rules (tokens.LINE_2), square corners on Windows 11; moved by dragging its body."""
+    HMI's rules (tokens.LINE_2), square corners on Windows 11; moved by dragging its body. A normal window with its
+    title taken off (CustomizeWindowHint without WindowTitleHint), not a frameless one: over the 3D view a frameless
+    box showed the view through it (user, 13 December 2026, twice)."""
     from PyQt5.QtGui import QPixmap
-    from . import tokens as T
     box.setProperty("plain_box", True)
     box.setIcon(QMessageBox.NoIcon)
     box.setIconPixmap(QPixmap())
-    box.setWindowFlags(box.windowFlags() | Qt.FramelessWindowHint | Qt.Dialog)
-    box.setAttribute(Qt.WA_StyledBackground, True)     # (frameless: the box paints its own background and frame, else
-    box.setAttribute(Qt.WA_TranslucentBackground, False)  #  the 3D view showed through it: user 13 December 2026)
+    flags = (box.windowFlags() | Qt.Dialog | Qt.CustomizeWindowHint) & ~Qt.WindowTitleHint & \
+        ~Qt.WindowSystemMenuHint & ~Qt.WindowCloseButtonHint & ~Qt.WindowContextHelpButtonHint
+    box.setWindowFlags(flags & ~Qt.FramelessWindowHint)
+    box.setAttribute(Qt.WA_StyledBackground, True)
     box.setAutoFillBackground(True)
-    box.setStyleSheet(box.styleSheet() + f" QMessageBox {{ background: {T.SURFACE}; border: 1px solid {T.LINE_2}; }}")
+
+
+def _plain_box_frame(box) -> None:
+    """Windows 11: the box's border in the rules' grey, square corners (once shown: its window exists)."""
     import sys
-    if sys.platform == "win32":
-        try:
-            import ctypes
-            from ctypes import wintypes
-            v = ctypes.c_int(1)                        # DWMWA_WINDOW_CORNER_PREFERENCE: DWMWCP_DONOTROUND
-            ctypes.windll.dwmapi.DwmSetWindowAttribute(wintypes.HWND(int(box.winId())), ctypes.c_uint(33),
-                                                       ctypes.byref(v), ctypes.sizeof(v))
-        except Exception:
-            pass
+    if sys.platform != "win32":
+        return
+    try:
+        import ctypes
+        from ctypes import wintypes
+        from PyQt5.QtGui import QColor
+        from . import tokens as T
+        hwnd = wintypes.HWND(int(box.winId()))
+        c = QColor(T.LINE_2)
+        for attr, val in ((33, 1), (34, c.red() | (c.green() << 8) | (c.blue() << 16))):   # corner, border colour
+            v = ctypes.c_int(val)
+            ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, ctypes.c_uint(attr), ctypes.byref(v), ctypes.sizeof(v))
+    except Exception:
+        pass
 
 
 def _paint_plain_box(box) -> None:
@@ -401,6 +411,7 @@ class Legends(QObject):
                 obj.update()
             if et == QEvent.Show:
                 obj.setProperty("dark_title", True)  # (no title bar to darken)
+                _plain_box_frame(obj)
         if et == QEvent.Show and isinstance(obj, QWidget) and obj.isWindow() and not obj.property("dark_title"):
             dark_title_bar(obj)                     # (every window and dialog: user 13 December 2026)
         if et in (QEvent.Polish, QEvent.Paint, QEvent.Show):
