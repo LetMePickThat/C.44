@@ -106,7 +106,7 @@ class PlayerWindow(QMainWindow):
             self.open_path(path)
 
     def open_path(self, path: str) -> None:
-        """The work file checked, its flight plan's run shown in the ship view, its radar prepared then played."""
+        """The work file checked, its flight plan's run shown in the global view, its radar prepared then played."""
         from sim import document
         path = os.path.abspath(path)
         try:
@@ -127,7 +127,7 @@ class PlayerWindow(QMainWindow):
         self.statusBar().clearMessage()
         self.view.set_controls_visible(True)
         self.view.set_mission(mission)
-        self.view.set_view("ship")
+        self.view.set_view("global")                 # (the Player starts in the global view: user, 13 December 2026)
         self._show_truth(sc)
         self.view.start_radar(path)
 
