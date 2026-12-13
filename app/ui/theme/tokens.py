@@ -54,12 +54,11 @@ WARNING = "#ff5a52"       # red
 WARNING_FILL = "#3d1412"
 
 # --------------------------------------------------------------------------------------------- typography
-# Bahnschrift: the DIN 1451 sans shipped with Windows 10 and 11 (road signs, cockpit legends); its SemiCondensed cut
-# for the legends and keys in capitals (they stay as wide as the former mixed-case words). Consolas: Windows'
-# monospace, for every value (boxes, tables, lists, status cells): the digits keep their column, as on the MFDs.
-FONT_UI = ("Bahnschrift", "Segoe UI", "DejaVu Sans")
-FONT_KEY = ("Bahnschrift SemiCondensed", "Bahnschrift", "Segoe UI", "DejaVu Sans")
-FONT_MONO = ("Consolas", "Cascadia Mono", "DejaVu Sans Mono")
+# (user, 13 December 2026: DejaVu Sans Mono for every text of the prototype, the 3D views included -- the closest free
+# match of the Orion displays' font; shipped in assets/fonts/, Bitstream Vera / DejaVu licence, LICENSE_DEJAVU)
+FONT_UI = ("DejaVu Sans Mono",)
+FONT_KEY = ("DejaVu Sans Mono",)
+FONT_MONO = ("DejaVu Sans Mono",)
 FONT_PT = 9.0             # body text
 KEY_PT = 9.0              # soft keys' legends (capitals)
 LEGEND_PT = 8.5           # panels' and sections' legends (capitals)

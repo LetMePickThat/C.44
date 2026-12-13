@@ -93,6 +93,16 @@ def tint_base() -> tuple:
     return (255, 255, 255) if CLASSIC else T.rgb(T.FIELD)
 
 
+def _load_fonts() -> None:
+    """The prototype's font files (assets/fonts/) registered with Qt."""
+    import glob
+    import os
+    from PyQt5.QtGui import QFontDatabase
+    from .vtk_font import FONT_DIR
+    for f in sorted(glob.glob(os.path.join(FONT_DIR, "*.ttf"))):
+        QFontDatabase.addApplicationFont(f)
+
+
 def _font_family(candidates) -> str:
     from PyQt5.QtGui import QFontDatabase
     have = set(QFontDatabase().families())
@@ -124,7 +134,9 @@ def apply(app) -> None:
     if CLASSIC:
         return
     from PyQt5.QtGui import QFont
-    from . import chrome, qss
+    from . import chrome, qss, vtk_font
+    _load_fonts()
+    vtk_font.install()                              # the 3D views' texts too (user, 13 December 2026)
     app.setStyle(_style())                          # Fusion: draws from the palette (the native style ignores most of it)
     app.setPalette(_palette())
     font = QFont(_font_family(T.FONT_UI))
