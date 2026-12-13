@@ -43,10 +43,16 @@ def _grid_w(s: int, label_w: int) -> int:
     return 2 * label_w + 16 * s + 12 * g + 2 * px + mg
 
 
-def layout(width: int, label_w: int, scale: float = 1.0):
+def cell_side() -> int:
+    """The cell's side: 1.5 x a standard key's height (user, 13 December 2026), so it follows HMI SIZE."""
+    from ui.common import controls as uc
+    return round(1.5 * uc.std_key_size().height())
+
+
+def layout(width: int, label_w: int, scale: float = 1.0, side: Optional[int] = None):
     """The grid for a panel this wide: (cell side, {cell id: (x, y)} from the grid's top, grid height, the left edge
     of each magazine's row numbers)."""
-    lo, hi = round(CELL_MIN * scale), round(CELL_MAX * scale)
+    lo, hi = (side, side) if side else (round(CELL_MIN * scale), round(CELL_MAX * scale))
     room = width - 2 * PAD
     s = min(hi, max(lo, int((room - 2 * label_w) / (16 + 12 * GAP_CELL + 2 * GAP_PACK_X + GAP_MAG))))
     while s > lo and _grid_w(s, label_w) > room:
@@ -132,7 +138,7 @@ class VlsPanel(QWidget):
         """The grid at the width now, the height that goes with it (a function of the width alone)."""
         from ui import theme
         lh = QFontMetrics(self.font()).height()
-        self._geo = layout(self.width(), self._label_w(), theme.hmi_scale())
+        self._geo = layout(self.width(), self._label_w(), theme.hmi_scale(), cell_side())
         self._top = PAD + lh + 2
         h = self._top + self._geo[2] + PAD + max(1, len(self._summary())) * lh + PAD
         if self.minimumHeight() != h or self.maximumHeight() != h:
@@ -145,12 +151,12 @@ class VlsPanel(QWidget):
 
     def minimumSizeHint(self) -> QSize:
         from ui import theme
-        w = _grid_w(round(CELL_MIN * theme.hmi_scale()), self._label_w()) + 2 * PAD
+        w = _grid_w(cell_side(), self._label_w()) + 2 * PAD
         return QSize(w, self.minimumHeight())
 
     def sizeHint(self) -> QSize:
         from ui import theme
-        return QSize(round(330 * theme.hmi_scale()), self.minimumHeight())
+        return QSize(self.minimumSizeHint().width(), self.minimumHeight())
 
     def resizeEvent(self, ev) -> None:
         super().resizeEvent(ev)

@@ -97,7 +97,7 @@ All colours are tokens of `ui/theme/tokens.py`.
   round's, the last place still loaded: only that quadrant takes the state's fill and frame, the cell stays a loaded
   cell **[D]** (user, 13 December 2026: the colour on the K's quadrant only).
 - The gap between the two magazines narrowed (2.4 -> 0.8 cell sides) to widen the cells.
-- Cell side 24 to 40 px at HMI SIZE 100 % (raised from 14-32 so that a quadrant holds a readable K); the Player's right column is at least the panel's least width (about 550 px at 100 %, the Info column's former width); the panel's least width
+- Cell side 1.5 x a standard key's height (32 px at HMI SIZE 100 %, following HMI SIZE; user 13 December 2026; before: 24 to 40 px (raised from 14-32 so that a quadrant holds a readable K); the Player's right column is at least the panel's least width (about 550 px at 100 %, the Info column's former width); the panel's least width
   grows accordingly.
 - Summary under the magazines, one line per load: rounds left / rounds at start, e.g. `K+ 61 / 64`,
   `K 158 / 164 (56 cells x3)`.
