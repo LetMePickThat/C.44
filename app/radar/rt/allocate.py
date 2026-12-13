@@ -12,10 +12,12 @@ alternative; then the spacing ranked by the planner's own key (optimizer.rank_pl
 the format of the planner's "_plan" plus its loads per face (energy and time fractions at its asked revisit).
 
 Not here: the mission-level allocation between volumes (RT-4: solve_greedy, just need, margin reuse), the relief
-between volumes, the sky and clutter (RT-3: the factor is an input, 1 = cold sky).
+between volumes. The sky and the surfaces are inputs (RT-3: radar/rt/livesky.py gives the factor, the keep mask and
+the S surface data, radar/rt/surface.py the columns of a volume that sees a surface); live_plan() chains them.
 """
 from __future__ import annotations
 
+import copy
 import time
 from typing import Dict, List, Optional
 
@@ -36,34 +38,49 @@ def _put(lib: VolumeLibrary, name: str, key: tuple, value, size: int = 64) -> No
 
 
 def volume_plan(lib: VolumeLibrary, positions: Dict[float, np.ndarray], factor: float = 1.0,
-                unscanned: float = 0.0, main_lobe_surface: bool = False) -> Optional[dict]:
+                unscanned: float = 0.0, main_lobe_surface: bool = False,
+                cols: Optional[Dict[float, tuple]] = None, spacings: Optional[tuple] = None) -> Optional[dict]:
     """The LIGHT choice of one volume from its library and its live positions ({spacing: [4, nb]}, radar/rt/
-    geometry.positions); factor: the sky's range factor (T_sys cold / budget)^(1/4) (RT-3; 1 = cold sky). None when
-    the volume has no position. Keys: freq_ghz, beam_spacing_hpbw, choice, wf, pfa, pulse_scale, range_km, short,
-    positions (per bin), faces {k: positions, energy_fraction, time_fraction}, short_frac, objective, solved (Pfa
-    levels solved now), alloc_s."""
+    geometry.positions); factor: the sky's range factor (T_sys cold / budget)^(1/4) (radar/rt/livesky; 1 = cold sky);
+    main_lobe_surface: a surface in the volume's main lobe (the staggered trains left out, as the planner);
+    cols: {spacing: radar/rt/surface.columns(...)} for a volume that sees surfaces (the planner's columns = bin x
+    requirement class, its plan then brought back to bins as optimizer._plan_to_bins); spacings: the spacings
+    evaluated (None: every spacing of the library; [D] #23 the one in play only between re-rankings).
+    None when the volume has no position. Keys: freq_ghz, beam_spacing_hpbw, choice, wf, pfa, pulse_scale, range_km,
+    short, positions (per bin), faces {k: positions, energy_fraction, time_fraction}, short_frac, objective, solved
+    (Pfa levels solved now), alloc_s, evaluated (the spacings evaluated)."""
     t0 = time.perf_counter()
     f = lib.freq_ghz
     costs = lib.costs()
     e_fa = float(lib.sec.get("_fa_energy_J", 0.0))
     done: List[tuple] = []
     solved = 0
-    for sp in lib.spacings:
-        P = np.asarray(positions[float(sp)], dtype=float)
-        if P.sum() <= 0:
-            continue
-        r, r_q, fit, pfas, n = lib.ranges(sp, float(P.sum()), factor, main_lobe_surface)
-        solved += n
-        r_cols = lib.r_want
-        col_bin = np.arange(P.shape[1])
-        quiet = bool(r_q is not None and fit.any()
-                     and mo._short_columns(P, r_q, r_cols) < mo._short_columns(P, r, r_cols))
-        if quiet:
-            r = r_q                                   # (optimizer._freq_ranges, P4 R5 b)
-        # the same inputs give the same plan: kept per (spacing, ranges, positions) -- a volume whose positions and
-        # sky do not move costs nothing at an update
-        rkey = (sp, tuple(pfas), float(factor), bool(main_lobe_surface), quiet)
-        pkey = rkey + (P.tobytes(),)
+    for sp in (lib.spacings if spacings is None else spacings):
+        sp = float(sp)
+        c_in = (cols or {}).get(sp)
+        if c_in is not None:                          # (surfaces: the planner's columns, radar/rt/surface.py)
+            P, r, col_bin, r_cols, quiet, pfas = c_in
+            P = np.asarray(P, dtype=float)
+            if P.sum() <= 0:
+                continue
+            pkey = ("cols", sp, P.tobytes(), r.tobytes(), col_bin.tobytes(), np.asarray(r_cols).tobytes())
+            rkey = ("cols", sp, tuple(pfas), r.tobytes())
+        else:
+            P = np.asarray(positions[sp], dtype=float)
+            if P.sum() <= 0:
+                continue
+            r, r_q, fit, pfas, n = lib.ranges(sp, float(P.sum()), factor, main_lobe_surface)
+            solved += n
+            r_cols = lib.r_want
+            col_bin = np.arange(P.shape[1])
+            quiet = bool(r_q is not None and fit.any()
+                         and mo._short_columns(P, r_q, r_cols) < mo._short_columns(P, r, r_cols))
+            if quiet:
+                r = r_q                                   # (optimizer._freq_ranges, P4 R5 b)
+            # the same inputs give the same plan: kept per (spacing, ranges, positions) -- a volume whose positions
+            # and sky do not move costs nothing at an update
+            rkey = (sp, tuple(pfas), float(factor), bool(main_lobe_surface), quiet)
+            pkey = rkey + (P.tobytes(),)
         plan = lib._plan_cache.get(pkey) if hasattr(lib, "_plan_cache") else None
         if plan is None:
             keep = lib._keep_cache.get(rkey) if hasattr(lib, "_keep_cache") else None
@@ -81,11 +98,14 @@ def volume_plan(lib: VolumeLibrary, positions: Dict[float, np.ndarray], factor: 
             _put(lib, "_plan_cache", pkey, plan if plan is not None else False)
         elif plan is False:
             plan = None
-        done.append((f, P, float(unscanned), plan, None, pfas, factor, col_bin, r_cols, float(sp)))
+        done.append((f, P, float(unscanned), plan, None, pfas, factor, col_bin, r_cols, sp))
     best = mo.rank_plans(done, lib.short_tol)
     if best is None:
         return None
-    f, P, _, plan, _, pfas, _, _, _, sp = best
+    f, P, _, plan, _, pfas, _, col_bin, r_cols, sp = best
+    if len(col_bin) != int(col_bin.max()) + 1:          # (columns back to 1-deg bins, optimizer._best_plan)
+        plan = copy.copy(plan)
+        P = mo._plan_to_bins(P, plan, col_bin, r_cols)
     p_tot = P.sum(axis=0)
     faces = {k: {"positions": float(P[k].sum()), "energy_fraction": float(plan.fe[k]),
                  "time_fraction": float(plan.ft[k])} for k in range(4) if P[k].sum() > 0}
@@ -98,4 +118,78 @@ def volume_plan(lib: VolumeLibrary, positions: Dict[float, np.ndarray], factor: 
             "positions": [float(x) for x in p_tot], "faces": faces,
             "e_bin": plan.e_bin.copy(), "t_bin": plan.t_bin.copy(),
             "short_frac": float(plan.short_frac), "objective": float(plan.objective),
-            "solved": solved, "alloc_s": time.perf_counter() - t0}
+            "solved": solved, "alloc_s": time.perf_counter() - t0,
+            "evaluated": tuple(float(x[9]) for x in done), "pfa_level": tuple(pfas)}
+
+
+def live_plan(live, sec: dict, sky: Optional[dict], eps_min: float = -90.0, eps_max: float = 90.0,
+              lib: Optional[VolumeLibrary] = None, spacings: Optional[tuple] = None,
+              times: Optional[dict] = None) -> Optional[dict]:
+    """RT-1 + RT-2 + RT-3 for one volume at the present attitude and orbit, nothing from a precomputed plan: the
+    library (built when missing), the planner's mask (radar/rt/geometry.mask), the live sky (radar/rt/livesky.volume_sky: factor, keep, surface
+    data), the positions without the blinded cells (radar/rt/geometry.positions), the surface columns when the volume
+    sees a surface (radar/rt/surface.columns), the choice (volume_plan). live: a livesky.LiveSky kept across updates;
+    sec: the volume resolved in the ship frame (its relief in "_relief" when RT-4 gives one); times: per stage (s)."""
+    from radar.rt import geometry as geo, library as rtl, livesky as ls, surface as sf
+    tm = times if times is not None else {}
+
+    def lap(name: str, t: float) -> float:
+        now = time.perf_counter()
+        tm[name] = tm.get(name, 0.0) + now - t
+        return now
+
+    t = time.perf_counter()
+    sph = mo._sphere(eps_min, eps_max)
+    if lib is None:
+        lib = rtl.library(sec, sky, lambda f_, sps: geo.positions(sec, f_, sps, eps_min, eps_max))
+    f = lib.freq_ghz
+    t = lap("library", t)
+    m = geo.mask(sec, sph)
+    t = lap("mask", t)
+    (summary, keep), se = ls.volume_sky(live, sec, sph, m, f, sky)
+    factor = ls.factor_of(summary)
+    mls = bool(summary.get("main_lobe_surface"))
+    t = lap("sky", t)
+    sps = tuple(lib.spacings if spacings is None else spacings)
+    pos = geo.positions(sec, f, sps, eps_min, eps_max, blind=geo.blind_cells(keep, m))
+    t = lap("positions", t)
+    cols = None
+    if sf.has_surfaces(se):
+        cols = {float(sp): sf.columns(lib, sec, sph, m, float(sp), float(pos[float(sp)].sum()), se, summary, factor)
+                for sp in sps if pos[float(sp)].sum() > 0}
+    t = lap("columns", t)
+    vp = volume_plan(lib, pos, factor, 0.0, mls, cols, sps)
+    lap("choice", t)
+    if vp is not None:
+        vp.update({"sky_factor": factor, "sky": summary, "surfaces": cols is not None})
+    return vp
+
+
+class LiveChoice:
+    """[D] #23 (Realtime_pointing_model.md, RT-3 c): per volume, only the spacing in play is evaluated at an update;
+    the library's spacings are ranked again when tool.display.rt.rerank_period_s of scenario time has passed since the
+    last ranking, or when the volume's Pfa level (its candidates' Pfas at the spacing in play, which follow its
+    position count) changed, or at the first update."""
+
+    def __init__(self, period_s: Optional[float] = None):
+        from infra.params import P
+        self.period_s = float(P.get("tool.display.rt.rerank_period_s") if period_s is None else period_s)
+        self._st: Dict[str, dict] = {}
+
+    def plan(self, live, sec: dict, sky: Optional[dict], t_s: float, eps_min: float = -90.0, eps_max: float = 90.0,
+             lib: Optional[VolumeLibrary] = None, times: Optional[dict] = None) -> Optional[dict]:
+        """live_plan of the volume at scenario time t_s, with the rule above ("reranked" says which path ran)."""
+        vid = str(sec.get("id"))
+        st = self._st.get(vid)
+        if st is not None and 0.0 <= t_s - st["t"] < self.period_s:
+            vp = live_plan(live, sec, sky, eps_min, eps_max, lib, (st["sp"],), times)
+            if vp is not None and vp["pfa_level"] == st["pfa"]:
+                vp["reranked"] = False
+                return vp
+        vp = live_plan(live, sec, sky, eps_min, eps_max, lib, None, times)
+        if vp is None:
+            self._st.pop(vid, None)
+            return None
+        self._st[vid] = {"t": float(t_s), "sp": float(vp["beam_spacing_hpbw"]), "pfa": vp["pfa_level"]}
+        vp["reranked"] = True
+        return vp

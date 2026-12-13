@@ -276,6 +276,20 @@ def blind_cells(keep: Optional[np.ndarray], m: np.ndarray) -> Optional[np.ndarra
     when there is none (the counts are then positions_table(keep=None)'s, as optimizer.search_positions)."""
     if keep is None:
         return None
+    got = _BLIND.get((id(keep), id(m)))
+    if got is not None and got[0] is keep and got[1] is m:      # (the same live sky and mask objects)
+        return got[2]
+    out = _blind_cells(keep, m)
+    _BLIND[(id(keep), id(m))] = (keep, m, out)
+    if len(_BLIND) > 64:
+        _BLIND.pop(next(iter(_BLIND)))
+    return out
+
+
+_BLIND: Dict[tuple, tuple] = {}
+
+
+def _blind_cells(keep: np.ndarray, m: np.ndarray) -> Optional[np.ndarray]:
     b = m & (np.asarray(keep) <= 0.5)
     if not (np.asarray(keep)[m] < 1.0).any() or not b.any():
         return None
