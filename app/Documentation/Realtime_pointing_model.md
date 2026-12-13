@@ -1,0 +1,304 @@
+# Real-time pointing model: framing (no mission plan computed in advance)
+
+Asked by the user on 13 December 2026: "travailler sur un modèle real time permettant de calculer les visées à jouer
+sans connaître à l'avance le déroulé de la mission (si le joueur réoriente le vaisseau ou change son orbite, on ne peut
+pas calculer à l'avance...)". This file frames that model. **Nothing here is decided and no code was changed**: the
+measurements below were made with scratch scripts on the existing code (main PC, 13 December 2026), section 6 lists
+every value that needs the user's choice ([D] = Claude's proposal).
+
+Decisions already taken that this framing respects:
+
+- planner faster than RULES LIGHT, for an approximate optimisation in real time (user, 13 December 2026);
+- the play within +/-10 % of the exact calculation (resources per face), a verdict OK -> NOK flagged (RMPv2 T6, LIGHT
+  decision 2); the exact calculation is a slice at T = x from the real-time model's state at T = x - 1, never a
+  supposed population (Decision_journal, 9 December 2026);
+- just-need allocation, shedding P5 then P4, never P1; tracks outlive the search volumes (domain of interest);
+- play up to x100, the pace slowing and saying so rather than lowering fidelity (RMPv2 T3, T4);
+- the radar never knows Truth: it receives its own navigation and the sky in the ship frame from the simulator
+  (`RadarInputs.nav`, `nav_many`, `sim/engine.mission_at`), never the threats' positions;
+- one fictional ship, performance target a current PC (no embedded target).
+
+## 1. The problem
+
+Today the play executes **plans**: a plan sizes, for one instant, each volume's waveform per 1-deg scan bin, its beam
+spacing, its frequency, its lattice of pointings per face and the loads per face. The play reads it through look
+tables and scan orders. When the ship turns or its orbit changes, the plan of that instant must be computed again:
+
+| How the play gets its plans now | Where | Cost per plan | Usable in the final game? |
+|---|---|---|---|
+| Mission plans: every plan computed before the play at the instants found on the scenario (start, 2 deg turn, body moved 2 deg, body in / out of a volume, at most every 60 s) | `sim/mission_plans.py`, `radar/loop/replan.PrecomputedPlans` | REFERENCE 418-611 s per instant on KKV test (75 min for 10 instants), RULES STANDARD 24-451 s, RULES LIGHT ~38 s each (381 s for 10) | **No**: the instants and the geometry are those of a scenario known in advance |
+| Online re-planning: RULES LIGHT in a background process every 60 s or after a 2 deg turn | `radar/loop/replan.BackgroundReplanner` | 25-30 s per warm re-plan on KKV test, 68 s cold (measured 13 December 2026, section 2.5; 19-22 s on 11 December) | **Only at x1 and slowly**: at x100 a 20 s plan arrives 2000 s of scenario late |
+
+The final game cannot know the instants or the attitudes in advance: the player turns the ship and burns when he
+wants. The pointings (which positions of which volume, on which face, with which waveform, at which revisit) must
+follow the live state within the play's own time budget.
+
+### 1.1 What depends on precomputation today
+
+| Artefact | Built by | Built from | Used by | Depends on attitude / orbit? |
+|---|---|---|---|---|
+| Plan (result + `_plan` per volume: frequency, spacing, waveform / pulse scale / Pfa / range per scan bin, positions per bin, loads per face, statuses, relief, margin reuse) | `radar/plan/optimizer.run` (EXACT), `radar/estimate/rules.plan` (RULES, LIGHT) | the mission at t: volumes resolved in the ship frame (`radar/rf/frames.resolve`), sky, environment | everything below; the verdicts; the Player's data | yes, through the volumes' place on the faces, the sky and the surfaces |
+| Scans: per volume and face, the lattice of pointings in (u, v), their scan order, dwell times, 3 lattice shifts | `radar/loop/schedule.scans_of` -> `radar/plan/scanorder.sector_scan` | plan + volume mask in the ship frame + sky "keep" mask (cells blinded by a body) | `radar/loop/fastsched.FastScheduler` (dwell sources) | yes (mask on the faces, blinded cells) |
+| Look tables: per volume and scan bin, SNR at the bin's range, samples, threshold, Pfa, straddles | `radar/loop/tables.build` (`montecarlo.bin_model`) | plan (`_plan` per bin) | `radar/loop/outcome.py` (every look's SNR and decision) | only through the plan (the sky is inside `x_avail_db`); **the scan bin itself is face-agnostic** |
+| Flight table (per volume: the alternatives the optimiser evaluated) | `optimizer._flight_table` | the search of the exact | analysis only | yes |
+| Cost table (energy per position on a grid range x RCS x speed x scan angle) | `tools/gen_cost_table.py` -> `radar/estimate/cost_table.json` | radar configuration only | fast estimate (live preview of the preparation) | **no** |
+| Cost profile per volume (energy per position per scan angle with the volume's own laws) | `radar/estimate/cost_profile.compute` | the volume's requirement only ("does not depend on where the volume lies") | fast estimate | **no** |
+| Detection tables (Pd curves, required SNR, GLRT loss) | `radar/rf/detection._steady_curve` (LIGHT lever 1, `cache/radar/rf/pd/`) | mathematics + radar configuration | every planner | **no** |
+| Lattice counts per face, swept cells and step | `optimizer._face_lattice_counts` (LRU) | mask on the face + lattice step | every planner | yes (cache keyed by the swept cells) |
+| Sky rise per body (lever a) | `radar/rf/sky._body_rise_reused` | body direction / radius in the ship frame | LIGHT re-plans | yes (reused within 0.5 deg / 2 %) |
+| Ku tracking budget per volume (track brackets, confirmation margins) | `radar/track/tracking.budget` | plan + volume + surfaces | the plan's Ku loads; since gap F the tracks are **real tasks in the play** (Tracking_domain_specification 6.4 point 9): the budget is now a sizing figure, not what the play executes | weakly (clutter of surfaces) |
+
+Already live in the play, with no precomputation: the rotation of each look of a volume tied to another frame into
+the ship frame at its transmit instant (`radar/loop/pointing.Pointer.turn`, gap A1, 1.2 ms per scenario second on
+KKV test with `nav_many`), the waveform taken at the true scan angle (A2), the looks turned beyond the scan limit
+counted as lost (A3 handover not done), the confirmations and tracks as real tasks (gaps E, F), the face heat and its
+P5 / P4 shedding (`schedule.FaceThermal`), the live load meter (`radar/loop/live_load.py`, measuring only).
+
+## 2. Costs measured (13 December 2026, main PC, scratch scripts, one at a time)
+
+Scripts kept in the session scratchpad (not in the repository): `rt_kkv_costs.py`, `rt_kkv_diff.py`,
+`rt_moon_costs.py`, `rt_light_kkv.py`.
+
+### 2.1 KKV test: ten REFERENCE plans that are one plan
+
+The ten REFERENCE mission plans of KKV test (set `exact_af90c232b85fb46f_29244bde`, 13 December 2026), compared field
+by field with the plan of t = 0:
+
+| Instant | Why | Computing time | Waveform per bin | Range per bin | Positions per bin | Max face time / energy |
+|---|---|---|---|---|---|---|
+| 0 | start | 611 s | - | - | - | 0.00510 / 0.00350 |
+| 60-497 (9 instants, one after the 2.7 deg/s turn at 251-256 s) | period, attitude | 418-457 s each | identical | within 1e-8 (S01), 4e-5 (S02) relative | identical | identical to 5 digits |
+
+KKV test's volumes are a whole sphere in the inertial frame (S01) and a cap tied to the ship (S02); the ship keeps
+the Moon fixed in its frame (0.000 deg); the Sun moves but is far from any beam that matters. The plan is therefore
+**invariant**: 75 minutes of REFERENCE calculation, and ~6 min of RULES LIGHT, gave ten copies of one plan. This is
+the case the real-time model must not pay for.
+
+### 2.2 The play-side artefacts of one plan (KKV test, t = 257 s)
+
+| Piece | Cold process | Warm |
+|---|---|---|
+| `mission_for_replay` (frames resolved) | 0.011 s | 0.009 s |
+| `scans_of` (scan order, 3 shifts, 1 volume x 4 faces, 770 pointings per face) | **19.6 s** | 17.7 s |
+| of which `sector_sky` (sky rise to get the "keep" mask of blinded cells) | 19.1 s (95 %), of which `_subsampled_rise` 16.4 s, `_near_sum` 8.3 s, `_disk_sum` 6.3 s | |
+| blinded share found by that mask | **0** | |
+| look tables `tables.build` | 0.78 s | 0.29 s |
+| `FastScheduler` init with the scans given | 0.06 s | 0.08 s |
+
+The ~20 s stop the user saw at each change of plan (spec MP, 11 December 2026) is almost entirely a sky computation
+whose only use in the scan order is a mask that blinds nothing here.
+
+### 2.3 MOONTEST_VELOCITY: what moves with the attitude and the orbit
+
+Volumes: SP (ship frame, whole sphere, 800 km), S01-S03 (caps of 30, 45, 70 deg about the velocity, 15000 / 8000 /
+4000 km). At the three instants measured each cap splits one quarter per face with the same positions (read: the ship holds
+its velocity about its +Z axis, so these caps are in fact fixed in the ship frame in this scenario); the Moon moves in the ship frame (eps 0 -> -17 -> -27 deg, radius 44 -> 37 -> 27 deg).
+
+| Piece (per instant) | Time |
+|---|---|
+| world side `mission_at(t)` (navigation + sky in the ship frame) | 7-8 ms |
+| `frames.resolve` | 6-8 ms |
+| volume mask + split into faces (per volume) | 12-19 ms |
+| lattice counts per face and scan bin (per volume) | 64-308 ms first time, **8-15 ms** once the face lattice is cached |
+| sky rise + keep mask `sector_sky`, SP (whole sphere, the Moon 27-44 deg in radius) | **22.5 s** (t = 0), 8.3 s (t = 3332) |
+| `sector_sky`, caps S01 / S02 / S03 | 0.06-0.07 / 0.22-0.45 / 0.31-5.7 s |
+| cost profile per volume (energy per position per scan angle, the volume's own laws; invariant) | 1.6-4.8 s, once |
+| loading the scenario's run and navigation (once per session) | 6.0 s |
+
+### 2.4 The planners, for reference
+
+| Planner | Cost per plan | Source |
+|---|---|---|
+| REFERENCE (EXACT) | 418-611 s (KKV test, 2 volumes); 109-577 s on the test missions; 39-52 min MOONTEST (V6.44) | mission plan files; Radar_skeleton_gap_analysis 2.5; performance-risks |
+| RULES STANDARD | 24-451 s | Rule_planner_specification 7.5 |
+| RULES LIGHT | mission_example 21.6 s cold, 1.67 s warm (same mission); KKV test 108 s cold, then 19-22 s per re-plan with the sky reuse (lever a) on 11 December; 68 s cold, 25-30 s warm on 13 December (2.5) | Rule_planner_specification 8.9, 8.14 |
+| Fast estimate | ~0.2 s per instant bare, 80-140 s with the relief on MOONTEST; energy within -12 / +6 % per face, time a lower bound | performance-risks, light-planner notes |
+
+Where RULES LIGHT spends (spec 8.13-8.14): the Ku track-update budget (12-34 s), the sky noise rise (10-41 s near a
+body), the search plans themselves under 1 s. Neither the track budget (tracks are real tasks in the play now) nor
+the sky at full resolution belongs in a real-time loop.
+
+### 2.5 RULES LIGHT now (V6.57.x, KKV test, one process, one worker)
+
+The missions of three KKV test instants (from the REFERENCE plan files) planned in a row in one process
+(`RADAR_MAX_WORKERS=1`, `rules.replan_reuse` as the play does):
+
+| Instant | RULES LIGHT | Whole sky reused | Verdict | Max face time / energy (REFERENCE) |
+|---|---|---|---|---|
+| 257 s (first, cold process) | 68.4 s | no | OK | 0.00510 / 0.00350 (0.00510 / 0.00350) |
+| 317 s | 30.2 s | no | OK | same |
+| 377 s | 24.7 s | no | OK | same |
+
+So 25-30 s per warm re-plan today for a plan that does not change, against 19-22 s on 11 December (the model grew
+since: alignment bias, the 2050 power set, tracking). The whole-sky reuse never fires on KKV test (the Sun turns
+1.7 deg / min in the ship frame); the per-body reuse takes the Moon again.
+
+### 2.6 What the play itself costs (the budget the planner shares)
+
+- Fast engine, S search only: x113 played, x162 headless on KKV test (9 December 2026, before confirmations and
+  tracks); the confirmations, tracks, CMS and the 3D view now share the same interpreter.
+- At x100, one wall second carries 100 s of scenario. A planner that runs once per scenario second must cost under
+  ~1 ms to take 10 % of the CPU; one that runs every 10 s of scenario, under ~10 ms. **A planner of seconds can only
+  run in the background and only matters at x1-x10.**
+
+## 3. Three architectures
+
+What can stay precomputed, by what it depends on:
+
+| Depends on | Pieces | Where computed in the proposals |
+|---|---|---|
+| the radar configuration only | patterns, scan factor h(theta), lattice step per (frequency, spacing), detection tables, cost table, Ku waveforms of the track levels | preparation (already cached) |
+| the volume's requirement only (range, RCS class, closing speed, revisit, criterion, Pfa budget, Ku confirmation mode) | **per scan bin**: the constructed waveform, its pulse scale, Pfa, energy and TX time per position, the look table row; the Ku confirmation mode and cost | preparation, once per volume (the cost profile already does it for the energy: 1.6-4.8 s) |
+| the volume's own frame | its mask; for a volume tied to the ship, also its lattice and scan order | preparation for the ship-tied volumes; at the geometry update for the others |
+| the attitude | the volumes' masks on the faces, positions per (face, scan bin), loads per face, the face that serves each pointing, overlaps (relief) between volumes of different frames, the bodies' place in the faces' (u, v) | live |
+| the orbit | bodies' directions and apparent radii (sky), altitude (surface clutter, limb), velocity / rtn / limb frames, the domain of interest's content | live (the simulator gives them) |
+| the play | tracks, confirmations, threats, heat | live (exists) |
+
+### 3.1 Architecture A: volume library prepared once, geometry live ("library + live geometry")
+
+Principle: the expensive part of a plan, the waveform per scan bin, does not depend on where the volume lies when the
+sky is cold (the look tables are already face-agnostic, the cost profile already invariant). Prepare it once per
+volume; at play time only count, rotate, scale and allocate.
+
+- **Preparation** (when the operator edits the mission, in the background, no scenario needed): per volume and band,
+  for each spacing of a short list (RULES LIGHT v2: 1.4, 2.0, 1.3) and each scan bin, the RULES LIGHT constructed
+  waveform for a cold sky, with its energy, TX time and processing per position, Pfa by position bucket (factors of 2,
+  as `cost_profile`), the look table row, the Ku confirmation mode. Estimated 2-15 s per volume (cost profile 1.6-4.8 s
+  for one spacing; LIGHT's search plans < 1 s): a few minutes for a mission, against hours for mission plans.
+- **Geometry update** (on triggers, section 3.4): mission at t from the world (7 ms), volumes resolved (6-8 ms),
+  masks on the faces and positions per (face, scan bin) on the cached face lattices (8-15 ms per volume), relief of
+  overlapping volumes of different frames.
+- **Environment correction**: a hot direction (sky rise, surface clutter as a noise factor) raises the effective
+  T_sys; at a fixed waveform the reach goes as T_sys^-1/4 (the model's own law, `_sky_and_env`), so the pulse scale
+  of the bin is multiplied by the T_sys ratio up to the TRM buffer limit, then the next N of the library; cells above
+  `sky.blind_rise_db` are blinded. Needs a fast sky / clutter model (section 3.5).
+- **Allocation**: loads per face = sum over bins of positions x cost x pulse scale / revisit; the closed-form rule of
+  RULES (`allocation.solve_greedy`: tiers, just need, P5 then P4 shed, never P1) and the margin reuse played
+  (`loop/plan.played`); the spacing per volume chosen live among the library's (energy-limited -> narrow, time-limited
+  -> wide). Output in the plan's format, so the engine, the verdict and the Player take it unchanged.
+- **Engine**: the look tables are read from the library (no rebuild); the FastScheduler's dwell sources replaced in
+  place at a geometry update, the revisit phases kept (today a swap restarts the scans); per look, the pointing turned
+  at its transmit instant (exists) and, beyond its face's scan limit, **handed to the face that sees it** (gap A3) with
+  that face's bin of the same library.
+
+Costs: preparation minutes per mission; geometry update ~30-80 ms for 4 volumes without the sky (measured parts),
+allocation expected in milliseconds (closed form, to measure). Fidelity risks: (1) the cold-sky waveform plus pulse
+scaling is exact for one pulse below the buffer limit, approximate when the hot sky forces another N or another
+spacing; (2) the frequency stays the preparation's (a jammer appearing needs a new choice); (3) the eclipse share in
+the look tables (`plan_eclipse_rho`) depends on the whole plan (small, to measure); (4) the relief between volumes of
+different frames is redone live (its code is heavy: to measure, or limit it to the overlapping pairs). On KKV test
+(2.1) it reproduces the REFERENCE plan's waveforms by construction where LIGHT already did (LIGHT v2 median x1.00
+against the exact, 30 of 41 volumes within 10 %).
+
+### 3.2 Architecture B: incremental RULES LIGHT, triggered, in the background ("incremental LIGHT")
+
+Principle: keep the present chain (`rules.plan` kind LIGHT in `BackgroundReplanner`), make it incremental: only the
+volumes whose inputs moved beyond thresholds (their mask on the faces, the bodies near them, a jammer) are planned
+again, the others keep their result; warm start (frequency and spacing of the previous plan, one evaluation); no Ku
+track budget in the re-plan (tracks are real); the sky by body reuse (lever a); scans and look tables of the
+unchanged volumes kept.
+
+Costs: per changed volume ~1-10 s (search plans < 1 s, sky 0.1-22 s near a body), the whole KKV test plan
+25-30 s today (2.5). Fidelity: RULES LIGHT's (median x1.00, 90 % x1.29 against the exact). Risks: the latency (a plan seconds
+to a minute after the turn; at x100 useless during manoeuvres), the many caches whose keys hold the geometry (the
+lattice, sky and Ku caches did not carry over instants in 8.14), the swap that restarts the scans. **It is not faster
+than RULES LIGHT; it is RULES LIGHT done less often.**
+
+### 3.3 Architecture C: two speeds ("A live, B as a background refiner")
+
+Principle: A is the real-time layer, always on, milliseconds; when the geometry stays stable long enough, B computes
+in a background process the RULES LIGHT plan of the present instant for the volumes A judges worst (a hot sky, a
+surface, a jammer, a volume short of its range) and **writes its waveforms into A's library** for that volume and
+environment (never a swap of the whole engine). The exact slice stays the arbiter on demand.
+
+Costs: A's, plus one background process (as `BackgroundReplanner` today). Fidelity: A's where the sky is cold, LIGHT's
+where it is not, after a delay. Risks: two models to keep consistent; the refiner's output must stay valid when the
+geometry moves again (keyed by environment, not by instant).
+
+### 3.4 Triggers and rates (common to A and C)
+
+Two layers, so that a fast turn never floods the planner:
+
+1. **Per look** (microseconds, exact): every pointing turned at its instant (exists), handed over beyond the scan
+   limit (to do), the waveform of its true scan bin (exists).
+2. **Per geometry update** (milliseconds, rate-capped): on an attitude change since the last update, a body moved or
+   resized, a body or jammer entering / leaving a volume, a change of the tracks' load on a face, at the latest a
+   period; at most a fixed number per wall second (at x100 a 3 deg/s turn is 300 deg per wall second).
+
+### 3.5 The live sky and clutter
+
+The sky rise is the one piece that is neither invariant nor cheap at the present resolution (0.06-22.5 s per volume
+near the Moon). Options for A and C, by order of effort:
+
+1. **Quantised reuse** (lever a generalised): the rise per body and face kept for a body position quantised to
+   0.5 deg and 2 % radius; computed in the background when a new key appears, the previous one used meanwhile.
+2. **Coarse rise map per face**: the rise of `body_rise_k` is a convolution, in the face's (u, v), of the body disk by
+   the azimuthal-mean pattern g(rho): one FFT per face, body and band on a (u, v) grid gives the whole face at once
+   (S: about 0.25 lambda / D_env over [-1, 1], ~1024^2, tens of ms; Ku finer: the near zone direct, the far part on
+   the grid). Accuracy against `body_rise_k` to measure (target: the 0.5 dB of C1).
+3. **Keep mask without the rise**: the scan order needs only the blinded cells; a geometric test (beam within the body
+   disk plus a margin of beamwidths) gives it in milliseconds and would already remove the 20 s of 2.2.
+
+Surface clutter (volumes facing a body): the same scaling law, from a table per body and volume prepared once
+(altitude, grazing angle, scan angle), to frame with the user.
+
+## 4. Recommendation: C, built as A first
+
+**A is the real-time pointing model; B is not one (it stays seconds per plan); C is A plus an optional refiner added
+only where A misses the +/-10 %.** Reasons: the measured invariance (2.1: ten REFERENCE plans equal to 1e-4 on KKV
+test), the pieces of A already measured in milliseconds (2.3), the look tables already face-agnostic, the per-look
+rotation already exact; the only heavy live piece, the sky, has a cheap first answer (3.5 options 1 and 3).
+
+The mission plans stay as an analysis and comparison tool (REFERENCE at chosen instants), no longer what the Player
+plays by default.
+
+## 5. Step plan (each step: purpose, inputs, outputs; framed with the user before coding, tests only with his OK)
+
+| Step | Purpose | Inputs | Outputs |
+|---|---|---|---|
+| RT-0 | This framing; a manoeuvre test scenario (KKV test is invariant: it cannot show an attitude effect) | the user's answers to section 6 | decisions; a scenario with inertial and velocity volumes, a large turn and a burn |
+| RT-1 | **Volume library**: the per-bin waveforms prepared once per volume (cold sky, the spacings of the list, Pfa by position bucket), with energy / TX time / processing per position, look table rows, Ku confirmation mode | the volume's requirement, the radar configuration (`optimizer.candidate_waveforms`, the LIGHT catalogue, `montecarlo.bin_model`) | `radar/rt/library.py` (name [D]); a file per volume keyed by its requirement and the parameter stamp; check: equal to the RULES LIGHT plan's per-bin waveforms of KKV test at t = 0 |
+| RT-2 | **Live geometry**: volumes on the faces at t | mission at t (world), library | positions per (volume, face, scan bin), face shares, holes, overlaps; time per update measured (target section 6) |
+| RT-3 | **Live environment, first cut**: keep mask by geometry (3.5 option 3) and the sky rise by quantised reuse (option 1) in a background thread; the T_sys ratio per (volume, face, bin) | sky in the ship frame, library | pulse scale / N per bin, blinded cells; error against `sector_sky` measured on MOONTEST_VELOCITY |
+| RT-4 | **Live allocator**: loads per face, `solve_greedy`, margin reuse, spacing chosen live | RT-2, RT-3, mission tiers / priorities, ship power | a result in the plan's format (statuses, loads, revisits held); time per allocation measured |
+| RT-5 | **Engine hot update**: the scheduler's dwell sources replaced in place (revisit phases kept), look tables from the library, face handover per look (A3) | RT-4 output, FastScheduler, Pointer | no restart at an update; lost-by-rotation replaced by handovers; played = headless kept |
+| RT-6 | **Triggers and rate cap** in the play; the Player's default becomes the real-time model (mission plans and RULES LIGHT online kept as choices) | section 3.4 values | `radar/loop/replan.py` gains a real-time "planner"; the Player says which model plays |
+| RT-7 | **Ablation against exact slices** at witness instants (KKV test, MOONTEST_VELOCITY, the manoeuvre scenario) and speed at x100 | exact slices from the live state (decision of 9 December) | gaps per face and dimension, verdicts; the user decides per dimension |
+| RT-8 | **Refiner (C)**, only if RT-7 shows misses: RULES LIGHT on the worst volumes in the background, written into the library per environment | RT-7 findings | library entries per (volume, environment key) |
+| RT-9 | Tests (user's OK), N3, documentation, version | | |
+
+## 6. Values to decide (each a proposal [D])
+
+| # | Variable | Proposal [D] |
+|---|---|---|
+| 1 | Attitude change that triggers a geometry update | 1 deg since the last update |
+| 2 | Body moved / resized that triggers an update | 1 deg / 2 % (the mission plans use 2 deg) |
+| 3 | Period of an update without any trigger | 10 s of scenario |
+| 4 | Change of the tracks' load on a face that triggers an update | 10 % of the face's load |
+| 5 | Most geometry updates per wall second (rate cap) | 20 |
+| 6 | Time per geometry update + allocation (mean / worst) | 5 ms / 20 ms without the sky |
+| 7 | Share of one core the planner may take at x100 | 10 % |
+| 8 | Spacings kept in the library | 1.3, 1.4, 2.0 HPBW (RULES LIGHT v2) |
+| 9 | Live choice of the spacing | the narrowest when the volume's faces are energy-limited, the widest when time-limited, else the preparation's |
+| 10 | Frequency | the preparation's per volume; a new choice only for a jammer or an exclusion, in the background |
+| 11 | Hot sky in the library | the scaling law (pulse scale x T_sys ratio) up to the buffer limit, then the next N of the catalogue; no extra library levels in the MVP |
+| 12 | Live sky model, first cut | quantised reuse 0.5 deg / 2 % (lever a's values) + keep mask by geometry with a margin of 3 TX beamwidths (`tool.sky.refine_radius_hpbw`) |
+| 13 | Face handover | to the face of the smallest scan angle at the transmit instant, hysteresis 2 deg |
+| 14 | Re-lattice of a volume tied to another frame | when it has turned by 5 deg relative to the faces since its lattice was laid (else its pointings are turned look by look) |
+| 15 | Relief between volumes of different frames | recomputed at a geometry update only for pairs overlapping by more than 1e-4 sr; same-frame pairs from the preparation |
+| 16 | Scheduler at an update | revisit phases kept, the dwells in progress completed |
+| 17 | Library preparation budget | under 5 min per mission, in the background while the operator edits |
+| 18 | Witness instants of RT-7 | 5 per scenario, of which one mid-turn and one after a burn |
+| 19 | Manoeuvre test scenario | a copy of KKV test with S01 in the inertial frame, a velocity-frame cap, a 90 deg turn at 10 deg/s and a burn changing the orbit |
+| 20 | Refiner (C) | off in the MVP; on only for the volumes RT-7 finds outside +/-10 %, after 30 s of stable geometry |
+| 21 | Mission plans | kept as an analysis tool, no longer the Player's default |
+| 22 | Version | V6.58.0 at RT-4 (the first played step), raised per step |
+
+## 7. Notes for the steps
+
+- The sky "keep" mask of `scanorder.sector_scan` costs 17-20 s on KKV test for nothing blinded (2.2); RT-3 option 3
+  would also shorten today's plan swaps, independently of the rest.
+- KKV test's REFERENCE set costs 75 min for one plan (2.1): a "same inputs" check (the volumes' masks on the faces and
+  the sky within the thresholds) before a mission plan is computed would save that time today, also independently.
+- Gap B (online resource manager) and gap C (planning fast enough) of `Radar_skeleton_gap_analysis.md` are the same
+  work as RT-2 to RT-6; gap D (live environment) is RT-3.
