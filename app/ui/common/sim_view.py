@@ -5321,8 +5321,8 @@ class SimView(QWidget):
 
     def _style_bodies(self) -> None:
         """CEL OBJS PART / FULL (user, 13 December 2026): PART, every celestial body as a wire sphere in its colour
-        (meridians and parallels every WIRE_STEP_DEG; only the side facing the camera, so one never sees through it,
-        in every view), the body drawn black, no texture, no lighting; FULL, as built (its texture and lighting given
+        (meridians and parallels every WIRE_STEP_DEG; the body drawn black, both sides, hides the far side in every
+        view), the body drawn black, no texture, no lighting; FULL, as built (its texture and lighting given
         back). CEL OBJS off: the central body alone, as built."""
         part = self.cb_bodies.isChecked() and not self.tg_bodies_full.isChecked()
         kept = self.__dict__.setdefault("_body_looks", {})
@@ -5338,13 +5338,15 @@ class SimView(QWidget):
                 continue
             prop = a.GetProperty()
             if name not in kept:
-                kept[name] = (a.GetTexture(), prop.GetLighting(), prop.GetColor())
-            tex, lit, col = kept[name]
+                kept[name] = (a.GetTexture(), prop.GetLighting(), prop.GetColor(), prop.GetBackfaceCulling())
+            tex, lit, col, cull = kept[name]
             if part:
                 key = name.split("body_", 1)[1]
                 a.SetTexture(None)
                 prop.SetLighting(False)
                 prop.SetColor(0.0, 0.0, 0.0)
+                prop.SetBackfaceCulling(False)                  # (the ship view's placement mirrors the mesh: its
+                                                                # near faces were culled, the far wires seen through)
                 if a.GetVisibility():
                     wname = f"{DYN}{name.replace(DYN, '')}_wire"
                     if self._draw_wire(wname, a, eye, WIRE_COLORS.get(key, WIRE_MOON if key in MOON_DATA
@@ -5354,6 +5356,7 @@ class SimView(QWidget):
                 a.SetTexture(tex)
                 prop.SetLighting(lit)
                 prop.SetColor(*col)
+                prop.SetBackfaceCulling(cull)
         for wname in getattr(self, "_wires_drawn", set()) - drawn:      # (a wire not drawn this frame: hidden now)
             e = self._dyn.get(wname)
             if e is not None:
@@ -5361,8 +5364,8 @@ class SimView(QWidget):
         self._wires_drawn = drawn
 
     def _draw_wire(self, wname: str, body, eye: np.ndarray, color: str) -> bool:
-        """A body's wire sphere, the arcs on the side facing the camera only (beyond the horizon seen from the eye:
-        not drawn), a little outside the body's mesh, in the view's coordinates."""
+        """A body's wire sphere a little outside the body's mesh, in the view's coordinates; its far side hidden by the
+        body drawn black."""
         mesh_r = self.__dict__.setdefault("_wire_r", {})
         key = id(body.GetMapper().GetInput())
         if key not in mesh_r:
@@ -5385,21 +5388,11 @@ class SimView(QWidget):
         to_eye = eye - c
         if float(np.linalg.norm(to_eye)) <= r_w:
             return False
-        pts, lines, n = [], [], 0
-        for seg in base:
-            q = seg @ lin.T + c
-            vis = (q - c) @ to_eye > r_w * r_w * 1.0
-            if not vis.any():
-                continue
-            edges = np.flatnonzero(np.diff(np.r_[0, vis.astype(np.int8), 0]))   # runs of visible points
-            for s0, s1 in zip(edges[0::2], edges[1::2]):
-                if s1 - s0 < 2:
-                    continue
-                pts.append(q[s0:s1])
-                lines.append(np.r_[s1 - s0, n + np.arange(s1 - s0)])
-                n += s1 - s0
-        if not pts:
-            return False
+        pts, lines, n = [], [], 0                     # the whole grid: its far side hidden by the body drawn black
+        for seg in base:                              # (depth), whatever the camera does between two frames
+            pts.append(seg @ lin.T + c)
+            lines.append(np.r_[len(seg), n + np.arange(len(seg))])
+            n += len(seg)
         self._poly(wname, np.vstack(pts), lines=np.hstack(lines), color=color, line_width=1, lighting=False)
         return True
 
