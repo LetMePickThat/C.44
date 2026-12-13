@@ -88,6 +88,47 @@ VR_OPEN_SIGMA_KMPS = 0.01          # radial velocity at the opening: the Ku conf
 K_ML_KU = float(rm.angle_k_tx("Ku"))
 
 
+_FACE_FR = [tuple(tuple(float(c) for c in v) for v in mo.face_frame(p_)) for p_ in mo.FACE_PHI]
+_COS_TILT = math.cos(math.radians(rm.SECTOR_TILT_DEG))
+_SIN_TILT = math.sin(math.radians(rm.SECTOR_TILT_DEG))
+_SIN_LIM = math.sin(math.radians(rm.SECTOR_RADIUS_DEG))
+
+
+def _face_of_scalar(dx: float, dy: float, dz: float) -> Tuple[int, float]:
+    """radar.plan.optimizer.face_of for one direction (the same rule, in floats: the owner face and its cos(theta))."""
+    own, w_own = -1, 0.0
+    for k, (n, eu, ev) in enumerate(_FACE_FR):
+        w = dx * n[0] + dy * n[1] + dz * n[2]
+        u = dx * eu[0] + dy * eu[1]
+        v = dx * ev[0] + dy * ev[1] + dz * ev[2]
+        if (w > 0 and abs(u) <= w * _COS_TILT - v * _SIN_TILT + 1e-12 and math.sqrt(u * u + v * v) <= _SIN_LIM
+                and w > w_own):
+            own, w_own = k, w
+    return own, w_own
+
+
+def observable_face(d_ship: np.ndarray, band: str, f_ghz: float, eps_win: Tuple[float, float]) -> Tuple[int, float]:
+    """(Observability, user 13 December 2026) The face that can point at a ship-frame direction by the planner's own rule,
+    and its cos(theta); (-1, 0.0) when none: the owner face (radar.plan.optimizer.face_of: the zone of minimal scan cut
+    by the scan-limit cone), the band's scan limit at f_ghz (the Ku limit below the faces' S limit), the mission's eps
+    window, and not masked by the structure (the blockage above ship.block_mask_db per pass, the planner's mask)."""
+    d = np.asarray(d_ship, float)
+    d = d / max(float(np.linalg.norm(d)), 1e-12)
+    k, w = _face_of_scalar(float(d[0]), float(d[1]), float(d[2]))
+    if k < 0:
+        return -1, 0.0
+    band_m = rm.BANDS[band]
+    if math.degrees(math.acos(max(-1.0, min(1.0, w)))) > float(band_m.scan_limit_deg(f_ghz)) + 1e-9:
+        return -1, 0.0
+    eps = math.degrees(math.asin(max(-1.0, min(1.0, float(d[2])))))
+    if eps < eps_win[0] - 1e-9 or eps > eps_win[1] + 1e-9:
+        return -1, 0.0
+    from radar.rf import environment as env
+    if float(env.block_loss_db(env.blockage(k, d[None, :], band)[0])[0]) > env.BLOCK_MASK_DB:
+        return -1, 0.0
+    return k, w
+
+
 def track_prio(level: int) -> Tuple[int, int]:
     """P3, the higher level first (the Ku timeline holds no search: the confirmations P2 before)."""
     return 3, 100 - int(level)
@@ -124,6 +165,7 @@ class Track:
     t_man: float = -math.inf            # (M2) the last manoeuvre detection (raised noise until + MANOEUVRE_HOLD_S)
     merged: List[Tuple[int, float]] = field(default_factory=list)    # (M4) the tracks merged into it (number, t)
     t_lost: float = math.nan            # (D10) the instant it was lost (its prediction kept for re-acquisition)
+    unobs: bool = False                 # (observability) its predicted direction no face can point at: coasting
     parent: Optional[int] = None        # (TM-3, D11, not set yet) the track it separated from
 
 
@@ -135,6 +177,7 @@ class TrackManager:
         g = mission.get("global", {}) or {}
         self.secs = {s["id"]: trk._with_mission_settings(s, g) for s in mission.get("sectors", [])}
         self.di_km = th.di_radius_km(mission)
+        self.eps_win = (float(g.get("eps_min_deg", -90.0)), float(g.get("eps_max_deg", 90.0)))
         self.tracks: Dict[int, Track] = {}
         self.due_ev: Dict[int, List[tuple]] = {}            # cycle -> [(kind, payload)]
         self.runs: Dict[int, Tuple[int, float, float, float, float, float]] = {}   # run -> (tid, dur, r0, vr, t0, gate)
@@ -157,6 +200,7 @@ class TrackManager:
         self._look_upd: Dict[int, Tuple[float, set]] = {}
         self.coast: Dict[int, Track] = {}
         self.n_merged = self.n_reoffered = self.n_reacquired = self.n_manoeuvre = 0
+        self.n_unobs = self.n_unobs_skips = 0             # (observability) entries in the state, looks not sent
 
     # ------------------------------------------------------------------------------------------- helpers
     def _sec(self, sid: str):
@@ -697,7 +741,10 @@ class TrackManager:
         x, p = self._predict(tr, t0)
         r = float(np.linalg.norm(x[0:3]))
         d_s = self.cm.rot(t0).T @ (x[0:3] / max(r, 1e-9))
-        face, cos_t = self._face_of(d_s)
+        face, cos_t = self._observable(tr, d_s, sc, t0)
+        if face < 0:                                   # (no face can point there: no look, no miss, coasting)
+            self._schedule_update(tr, max(_cycle(t0 + self._period(tr), self.cm.q), _cycle(t0, self.cm.q) + 1))
+            return []
         run = self.cm._run
         self.cm._run += 1
         gate = max(GATE_SIGMA * self._range_sigma_km(x, p), GATE_RANGE_CELLS * self._ku_cell_km(sc))
@@ -713,6 +760,22 @@ class TrackManager:
             for old in [z for z in self.runs if z < run - 100000]:
                 del self.runs[old]
         return [(face, "Ku", t0, track_prio(tr.level), t0 + self._period(tr), dur, f"track {tr.tid}", run)]
+
+    def _observable(self, tr: Track, d_s: np.ndarray, sc, t: float) -> Tuple[int, float]:
+        """(Observability) The Ku face that can point at the track's predicted direction (observable_face), the track's
+        "not observable" state entered or left (an event each way: the display, the journal); no miss is counted while
+        not observable (option A, user 13 December 2026): lost only by its uncertainty or out of the domain."""
+        face, cos_t = observable_face(d_s, "Ku", float(sc.f_ku), self.eps_win)
+        if face < 0:
+            self.n_unobs_skips += 1
+            if not tr.unobs:
+                tr.unobs = True
+                self.n_unobs += 1
+                self._event(tr, t, "not observable", why="no face can point at it")
+        elif tr.unobs:
+            tr.unobs = False
+            self._event(tr, t, "observable", why=f"face {face}")
+        return face, cos_t
 
     def _ku_cell_km(self, sc) -> float:
         wf = self._ku_wf(sc.sid)
@@ -751,7 +814,10 @@ class TrackManager:
         x, _p = self._predict(tr, t_s)
         r_pred = float(np.linalg.norm(x[0:3]))
         d_s = cm.rot(t_s).T @ (x[0:3] / max(r_pred, 1e-9))
-        face, cos_t = self._face_of(d_s)
+        face, cos_t = self._observable(tr, d_s, sc, t_s)
+        if face < 0:                                   # (not observable at execution: no look, no miss)
+            tr.retried = False
+            return self._schedule_update(tr, max(_cycle(t0 + self._period(tr), q), _cycle(t_dec, q)))
         hp = float(rm.hpbw_deg(sc.f_ku)) / max(cos_t, 1e-3)
         n_f, e_u, _ = cm._face(face)
         gain0 = sc.snr_ku_ref * 10.0 ** (sc.m_ku_db / 10.0)
@@ -843,6 +909,7 @@ class TrackManager:
         self._look_upd, self.coast = dict(old._look_upd), dict(old.coast)
         self.n_merged, self.n_reoffered = old.n_merged, old.n_reoffered
         self.n_reacquired, self.n_manoeuvre = old.n_reacquired, old.n_manoeuvre
+        self.n_unobs, self.n_unobs_skips = old.n_unobs, old.n_unobs_skips
         for tid, tr in old.tracks.items():
             if tr.sid in self.secs and tr.sid in self.cm.secs:
                 self.tracks[tid] = tr
@@ -872,6 +939,7 @@ class TrackManager:
                         "t_born_s": tr.t_born, "updates": tr.n_upd, "char": self.characterisation(tr, x, p),
                         "class_probs": tr.cms_probs, "identity": tr.cms_identity, "job": tr.job,
                         "manoeuvre": self.manoeuvring(tr, t),                       # (TM-1, D13) the display
+                        "observable": not tr.unobs,                                 # (observability) the display
                         "merged": [[int(a), float(b)] for a, b in tr.merged]})
         return out
 

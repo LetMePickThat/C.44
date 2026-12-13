@@ -2660,7 +2660,8 @@ class SimView(QWidget):
             ks = [k for k, t in enumerate(trs) if str(t.get("identity") or "pending") == ident]
             self._labels(f"{DYN}radar_track_labels_{ident}", p0[ks],
                          [f"{track_name(trs[k]['track'])} L{trs[k]['level']} {trs[k]['mode'].upper()}" + _class_tag(trs[k])
-                          + (" MAN" if trs[k].get("manoeuvre") else "") for k in ks], IDENTITY_COLORS.get(ident, "#FFFF00"), size=DATA_FONT)
+                          + (" MAN" if trs[k].get("manoeuvre") else "")
+                          + (" NOT OBS" if trs[k].get("observable") is False else "") for k in ks], IDENTITY_COLORS.get(ident, "#FFFF00"), size=DATA_FONT)
 
     def _plot_data(self, p) -> str:
         """The data block of a plot: what the radar knows (no truth: never whether it is a false alarm)."""
@@ -6529,6 +6530,8 @@ class SimView(QWidget):
                                  + f", {m_[2]} measures)"))
         if ch.get("manoeuvre_z") is not None:
             lines.append(_kv("manoeuvre z", f"{float(ch['manoeuvre_z']):.2f}"))
+        if t.get("observable") is False:               # (no face can point at it: coasting on its prediction)
+            lines.append(_kv("observable", "no (no face can point at it: coasting, no Ku update)"))
         if t.get("manoeuvre"):                         # (TM-1, D13) a manoeuvre detected by the radar, held
             lines.append(_kv("manoeuvre", "detected (gates widened)"))
         for m_ in t.get("merged") or []:               # (TM-1, D13) the duplicates merged into it

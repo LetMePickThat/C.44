@@ -181,6 +181,9 @@ class ConfirmManager:
         # (the engine's eclipse test: band, instant of the echo's return -> the face is deaf, a common slot of the band)
         self.eclipsed: Optional[Callable[[str, float], bool]] = None
         self.n_eclipsed = np.zeros(4, np.int64)               # echoes of confirmation looks lost in a slot, per face
+        # (observability, user 13 December 2026) S plots from a direction no face covers (dropped before the tracker),
+        # Ku confirmation looks not sent (the direction no face can point at in Ku)
+        self.n_s_unobs = self.n_ku_conf_unobs = 0
         self.looks: List[Look] = []                           # the confirmation looks transmitted (drained)
         # per confirmation look id: (range km of the plot it confirms, at the look; its duration s), for the display
         # of its beam up to that plot (user, 11 December 2026); read and dropped by radar/loop/player
@@ -240,6 +243,10 @@ class ConfirmManager:
         d_meas = offset_dir(d_true, n_f, e_u, ex, ey)
         object.__setattr__(det, "dir_meas", tuple(float(x) for x in d_meas))    # (the plot shows what was measured)
         if sc is None:
+            return None
+        from .track import observable_face
+        if observable_face(d_meas, "S", float(look.freq_ghz), self.tm.eps_win)[0] < 0:
+            self.n_s_unobs += 1                            # (no face covers that direction: not a plot of the tracker)
             return None
         d_in = self.rot(look.t_s) @ d_meas
         wf = self.plans[sid]["wf"][i_bin]
@@ -324,18 +331,22 @@ class ConfirmManager:
         for j in sorted(jobs, key=lambda x: x.jid):
             sc = self.secs[j.sid]
             st = sc.stages[j.k]
+            face = j.face
             if st == "touch":
                 band, dur = "S", j.search_dur_s * 10.0 ** (sc.m_touch_db / 10.0)
             else:
                 band = "Ku"
                 dur = sc.ku_look_s * (len(sc.cl.beams) if (st == "ku7" and sc.cl.name == "sequential") else 1)
+                from .track import observable_face        # (observability: the face of the planner's rule)
+                f_ok = observable_face(self.rot(t0).T @ j.d_in, "Ku", float(sc.f_ku), self.tm.eps_win)[0]
+                face = f_ok if f_ok >= 0 else j.face
             run = self._run
             self._run += 1
             self.runs[run] = (j.jid, j.k, dur, j.r_km, j.vr_mps, j.t_r, self._gate_km(j))
             if len(self.runs) > 200000:
                 for old in [x for x in self.runs if x < run - 100000]:
                     del self.runs[old]
-            out.append((j.face, band, t0, PRIO, j.t_det + sc.latency_s, dur, f"confirmation {j.sid}", run))
+            out.append((face, band, t0, PRIO, j.t_det + sc.latency_s, dur, f"confirmation {j.sid}", run))
         return out
 
     def pending_cycles(self) -> List[int]:
@@ -484,7 +495,12 @@ class ConfirmManager:
         return loss
 
     def _ku(self, j: Job, sc: SectorConfirm, st: str, t_s: float, look_id, oracle) -> bool:
-        n_f, e_u, _ = self._face(j.face)
+        from .track import observable_face
+        face, _w = observable_face(self.rot(t_s).T @ j.d_in, "Ku", float(sc.f_ku), self.tm.eps_win)
+        if face < 0:                                     # (observability: no face can point there in Ku, no look)
+            self.n_ku_conf_unobs += 1
+            return False
+        n_f, e_u, _ = self._face(face)
         cl = sc.cl
         if st == "ku1":
             beams = ((0.0, 0.0, 1.0, 1.0),)
@@ -502,7 +518,7 @@ class ConfirmManager:
             d = self.rot(t).T @ j.d_in
             hp = rm.hpbw_deg(sc.f_ku) / max(float(d @ n_f), 1e-3)
             db = offset_dir(d, n_f, e_u, (sx + cx) * hp, (sy + cy) * hp) if (cx or cy or sx or sy) else d
-            lk = Look(look_id=look_id(), t_s=float(t), face=j.face, band="Ku", dir_ship=tuple(float(x) for x in db),
+            lk = Look(look_id=look_id(), t_s=float(t), face=face, band="Ku", dir_ship=tuple(float(x) for x in db),
                       freq_ghz=sc.f_ku, pol="V", waveform=f"{j.sid}:ku", hpbw_deg=float(hp))
             self.looks.append(lk)
             self._info(lk, j, sc.ku_look_s)

@@ -480,3 +480,34 @@ def test_own_burn_keeps_fast_track():
 @pytest.mark.skip(reason="TM-3 (separations, parent / child, D11): not implemented yet")
 def test_launch_opens_children_not_duplicates():
     """T8 (TM-3): one parent, 5 children resolved in range in one look: 6 tracks, the parent's number kept."""
+
+
+def test_no_face_direction_not_updated_no_miss():
+    """Observability (user, 13 December 2026): a direction no face can point at (88.7 deg off F0, el -63.7 deg, the
+    Player's NE0005) has no face by the planner's rule (radar.plan.optimizer.face_of, the Ku scan limit, the eps
+    window, the structure mask); a Ku track there gets no look, no miss, enters 'not observable' (an event, the
+    snapshot's field) and leaves it with the same number when the direction is observable again."""
+    from types import SimpleNamespace
+    from radar.loop import track as lt
+    from radar.rf import radar_model as rm
+    el, az = math.radians(-63.7), math.radians(0.5)
+    d_bad = np.array([math.cos(el) * math.cos(az), math.cos(el) * math.sin(az), math.sin(el)])
+    f_ku = float(rm.BAND_KU.usable_lo_ghz)
+    assert lt.observable_face(d_bad, "Ku", f_ku, (-90.0, 90.0))[0] == -1
+    assert lt.observable_face(d_bad, "S", float(rm.BAND_S.usable_lo_ghz), (-90.0, 90.0))[0] == -1
+    d_ok = _dir(10.0, 5.0)
+    face, w = lt.observable_face(d_ok, "Ku", f_ku, (-90.0, 90.0))
+    assert face >= 0 and w > 0.5
+    assert lt.observable_face(d_ok, "Ku", f_ku, (10.0, 90.0))[0] == -1          # (below the mission's eps window)
+    tm = _bare_tm()
+    tm.eps_win = (-90.0, 90.0)
+    tr = _trk(5, np.r_[400.0 * d_bad, 0.0, 0.0, 0.0], np.diag([1e-6, 1e-4, 1e-4, 1e-8, 1e-6, 1e-6]), 0.0, level=6)
+    tr.mode = "ku"
+    tm.tracks = {5: tr}
+    sc = SimpleNamespace(f_ku=f_ku)
+    assert tm._observable(tr, d_bad, sc, 1.0)[0] == -1 and tr.unobs and tr.misses == 0
+    assert tm.events[-1]["event"] == "not observable" and tm.n_unobs == 1
+    tm._observable(tr, d_bad, sc, 2.0)
+    assert tm.n_unobs == 1                                             # (one entry, one event)
+    assert tm._observable(tr, d_ok, sc, 3.0)[0] >= 0 and not tr.unobs
+    assert tm.events[-1]["event"] == "observable" and set(tm.tracks) == {5}
