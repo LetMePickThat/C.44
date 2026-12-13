@@ -159,6 +159,11 @@ def pair(first: QWidget, off_label: QLabel, second: QWidget) -> Tuple[QFrame, QW
     lay = QHBoxLayout(left)
     lay.setContentsMargins(OPTION_MARGIN, PAIR_PAD, 0, PAIR_PAD)
     lay.addWidget(first)
+    if not PAIR_BOX:                  # the mission look (user, 13 December 2026): the option's keys joined to the key
+        lay.setSpacing(0)             # they refine, on one line
+        lay.addWidget(second)
+        lay.addStretch(1)
+        return frame, left, QWidget()
     lay.addStretch(1)
     lay.addWidget(off_label)
     right = row(second)
@@ -193,8 +198,11 @@ def options_grid(sections: Sequence[Tuple[QLabel, Sequence[Item]]]) -> QGridLayo
                 line += 1 if col else 0
                 col = 0
                 grid.addWidget(w[0], line, 0, 1, OPTION_COLUMNS)
-                grid.addWidget(w[1], line, 0)
-                grid.addWidget(w[2], line, 1)
+                if PAIR_BOX:
+                    grid.addWidget(w[1], line, 0)
+                    grid.addWidget(w[2], line, 1)
+                else:                                    # (joined keys: the whole line)
+                    grid.addWidget(w[1], line, 0, 1, OPTION_COLUMNS)
                 line += 1
             else:
                 grid.addWidget(w, line, col)

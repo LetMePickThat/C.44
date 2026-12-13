@@ -281,11 +281,14 @@ class Toggle(QCheckBox):
     KEY_OFF, KEY_OFF_EDGE = "#000000", "#6c7279"
     KEY_ON, KEY_ON_EDGE = "#17542d", "#3fd581"
     KEY_TEXT, KEY_TEXT_OFF = "#e6e8ea", "#5b6066"
+    # a key refining the key it is joined to (PART / FULL, user 13 December 2026): lit in steel blue, not green
+    SUB_ON, SUB_ON_EDGE = "#1a3d5c", "#5fa8e8"
 
     def _paint_key(self, p, rect: QRect, text: str, lit: bool) -> None:
         enabled = self.isEnabled()
-        fill = QColor(self.KEY_ON if lit else self.KEY_OFF)
-        edge = QColor(self.KEY_ON_EDGE if lit else self.KEY_OFF_EDGE)
+        sub = self.two_way and bool(self.off_text)            # (a pair of option keys: the sub-option colour)
+        fill = QColor((self.SUB_ON if sub else self.KEY_ON) if lit else self.KEY_OFF)
+        edge = QColor((self.SUB_ON_EDGE if sub else self.KEY_ON_EDGE) if lit else self.KEY_OFF_EDGE)
         if not enabled:
             fill.setAlphaF(0.4)
             edge = QColor(self.KEY_TEXT_OFF)

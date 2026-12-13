@@ -1579,6 +1579,15 @@ class SimView(QWidget):
                                   "sizes, with their names and (global view) their orbits; off, the central body "
                                   "alone in the global view")
         self.cb_bodies.toggled.connect(lambda _on: self._draw_frame())
+        # FULL: the bodies textured and lit as before; PART: their plain colour, no texture, no lighting (user, 13
+        # December 2026)
+        self.tg_bodies_full = uc.Toggle("full", two_way=True, off_text="partial" if uc.Toggle.BUTTON else "",
+                                        tip="Celestial objects: textured and lit (full), or in their plain colour "
+                                            "without texture nor lighting (partial)")
+        self.lb_bodies_partial = QLabel("" if uc.Toggle.BUTTON else "partial")
+        self.cb_bodies.toggled.connect(self.tg_bodies_full.setEnabled)
+        self.cb_bodies.toggled.connect(self.lb_bodies_partial.setEnabled)
+        self.tg_bodies_full.toggled.connect(lambda _on: self._draw_frame() if self.truth is not None else None)
         for cb in (self.cb_object_labels, self.cb_vectors, self.cb_trails, self.cb_planned,
                    self.cb_orbit):
             cb.toggled.connect(lambda _on: self._draw_frame())
@@ -1648,7 +1657,7 @@ class SimView(QWidget):
             "trails": self.cb_trails, "duration_s": self.sp_dur, "orbital_vector": self.cb_orbit,
             "ship_axes": self.cb_axes, "range_rings": self.cb_rings, "noses": self.cb_vectors,
             "mission_volumes": self.cb_volumes, "volume_labels": self.cb_volume_labels, "responsibility_zones": self.cb_zones,
-            "celestial_objects": self.cb_bodies, "range_projection": self.cb_proj,
+            "celestial_objects": self.cb_bodies, "celestial_objects_full": self.tg_bodies_full, "range_projection": self.cb_proj,
             "range_projection_full": self.tg_proj_full}
         # the same columns in both sections (user, 30 October 2026): each switch at the same place in its cell, a pair
         # on a whole line, the durations under one another, the pairs' two-way switches in the second column
@@ -1686,7 +1695,8 @@ class SimView(QWidget):
         # the switches each view shows (user, 13 December 2026: the options harmonised between the views): the Z
         # axes and the range projection in the ship and orbital views, the zones in the global and ship views (not
         # the orbital one), the celestial objects in every view
-        r_noses, r_zones, r_bodies = _row(self.cb_vectors), _row(self.cb_zones), _row(self.cb_bodies)
+        r_noses, r_zones = _row(self.cb_vectors), _row(self.cb_zones)
+        r_bodies = _pair(self.cb_bodies, self.lb_bodies_partial, self.tg_bodies_full)
         r_rings = _row(self.cb_rings)
         self._view_rows = {w: ("ship", "orbital") for w in (r_noses, r_rings) + proj_pair}
         self._view_rows[r_zones] = ("global", "ship")
@@ -2264,7 +2274,8 @@ class SimView(QWidget):
         """P1 (user, 29 October 2026): no control of the view (its panel, the events, the playback bar, the state)
         before a file is created or opened; the 3D view alone."""
         self._controls = on
-        self.view_panel.setVisible(on)
+        on = True                                       # (user, 13 December 2026: every element of the UI shown at
+        self.view_panel.setVisible(on)                  # start, a scenario loaded or not)
         radar_only = (self.lb_pace, *self.radar_view_buttons.values())
         for i in range(self.play_bar.count()):
             w = self.play_bar.itemAt(i).widget()
@@ -2972,6 +2983,7 @@ class SimView(QWidget):
             w.blockSignals(False)
         self.tg_proj_full.setEnabled(self.cb_proj.isChecked())
         self.tg_object_full.setEnabled(self.cb_object_labels.isChecked())
+        self.tg_bodies_full.setEnabled(self.cb_bodies.isChecked())
         self.lb_object_partial.setEnabled(self.cb_object_labels.isChecked())
         self.lb_proj_partial.setEnabled(self.cb_proj.isChecked())
         self.cb_grouping.setEnabled(self.cb_symbols.isChecked())
@@ -3032,6 +3044,7 @@ class SimView(QWidget):
         p = self.plotter
         saved = camera if camera is not None else (self._camera_state() if keep_camera else None)
         p.clear()
+        self._body_looks = {}                         # (the bodies' textures and lighting of the actors just removed)
         if getattr(self, "_front_ren", None) is not None:
             self._front_ren.RemoveAllViewProps()       # (the layer over the scene: the node's former actors)
         p.set_background(BG_COLOR)
@@ -5252,6 +5265,7 @@ class SimView(QWidget):
                 self._frame_global()
             else:
                 self._frame_ship()
+        self._style_bodies()
         with Timed(log, "view.plots"):
             self._draw_detections()
             self._draw_tracks()
@@ -5269,6 +5283,32 @@ class SimView(QWidget):
             self._show_info()
         with Timed(log, "view.update"):
             self._render()
+
+    def _style_bodies(self) -> None:
+        """CEL OBJS PART / FULL (user, 13 December 2026): PART, every celestial body in its plain colour, no texture,
+        no lighting; FULL, as built (its texture and lighting given back)."""
+        part = not self.tg_bodies_full.isChecked()
+        kept = self.__dict__.setdefault("_body_looks", {})
+        for name, a in list(self.plotter.actors.items()):
+            if not (name.startswith("body_") or name.startswith(f"{DYN}sbody_")) or not hasattr(a, "GetProperty"):
+                continue
+            if name.endswith(("_atm", "_halo", "_limb")):
+                if a.GetVisibility() and part:
+                    a.SetVisibility(False)
+                continue
+            prop = a.GetProperty()
+            if name not in kept:
+                kept[name] = (a.GetTexture(), prop.GetLighting(), prop.GetColor())
+            tex, lit, col = kept[name]
+            if part:
+                key = name.split("body_", 1)[1]
+                a.SetTexture(None)
+                prop.SetLighting(False)
+                prop.SetColor(*pv.Color(PLANET_COLORS.get(key, MOON_COLORS.get(key, MOON_COLOR))).float_rgb)
+            elif a.GetTexture() is None and tex is not None or prop.GetLighting() != lit:
+                a.SetTexture(tex)
+                prop.SetLighting(lit)
+                prop.SetColor(*col)
 
     def _update_time_label(self) -> None:
         if self.sc is None:
