@@ -849,6 +849,8 @@ before coding; every new value is a [D] proposal with its reasoning (12.3).
 
 ### 12.5 Measured (14 December 2026, headless, main PC) and open points
 
+User, 14 December 2026: the [D] values of RT-6 (12.3) validated; next, before RT-7: the live updates off the critical path (adopted at a fixed later instant) and a tolerance on the live sky's inputs after a turn.
+
 Headless plays (`sim/radar_run.run`, the same code path as the Player), one at a time:
 
 | Play | Model | Wall | Updates (reasons) | Update wall time (median / p95 / max) | Sky age (mean / max) | Lost by rotation (faces) | Confirmations | Tracks |
