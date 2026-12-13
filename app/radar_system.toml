@@ -1230,6 +1230,13 @@ geometry_deg = { value = 0.1, unit = "deg", status = "D", source = "quick win 2:
 radius_pct = { value = 0.5, unit = "%", status = "D", source = "quick win 2: largest change of a body's apparent radius (its distance) still taken as the same input, conservative (the sky trigger is 2 %)", date = "2026-12-13" }
 closing_mps = { value = 1.0, unit = "m/s", status = "D", source = "quick win 2: largest change of a surface's closing speed and closing spread (Ku Doppler rejection of its clutter) still taken as the same input", date = "2026-12-13" }
 
+# Real-time pointing model, RT-1 / RT-2 (Realtime_pointing_model.md; user, 13 December 2026: plans played without
+# precomputation, a credible waveform choice). Kept under tool.display so that adding them does not change the parameter
+# stamp (infra/params values_stamp); to move into a [tool.rt] section when the user accepts a new stamp.
+[tool.display.rt]
+library_positions_span = { value = [0.25, 2.0], unit = "-", status = "D", source = "RT-1 (radar/rt/library.py): the Pfa levels solved when a volume library is built, those of the position counts from this low to this high factor x the count at the build's geometry; a level met later is solved then (one solve per candidate, kept)", date = "2026-12-13" }
+split_res_deg = { value = 1.0, unit = "deg", status = "D", source = "RT-2 (radar/rt/geometry.face_split): raster of the live face shares and holes of a volume (the planner's split_by_face uses its 0.2 deg raster); the position counts themselves are exact on the planner's lattice", date = "2026-12-13" }
+
 [tool.mission_defaults]       # values of a new mission / sector / AT bracket (operator inputs, not the radar)
 di_radius_km = 3000.0          # 6.4-DI (user, 9 Dec 2026): radius of the domain of interest, a sphere on the ship, where tracks may live; the mission option global.di_radius_km overrides it (D)
 eps_min_deg = -90.0             # rear limit of the scan window (-90 = no limit)

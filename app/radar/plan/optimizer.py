@@ -1762,9 +1762,9 @@ class _Plan:
         self.objective = float(max(self.fe.max(), self.ft.max()))
 
 
-def _plan_waveforms(P, r, costs: PositionCosts, r_want, rr, p_avg_max_w, max_wf, short_tol,
-                    col_bin: Optional[np.ndarray] = None) -> Optional[_Plan]:
-    """Best waveform plan at one frequency. Scan bins are grouped by BIN_DEG; each group gets one waveform, and
+def _plan_waveforms_ref(P, r, costs: PositionCosts, r_want, rr, p_avg_max_w, max_wf, short_tol,
+                        col_bin: Optional[np.ndarray] = None) -> Optional[_Plan]:
+    """Best waveform plan at one frequency (the reference implementation of _plan_waveforms below). Scan bins are grouped by BIN_DEG; each group gets one waveform, and
     neighbouring groups may share one so that at most max_wf distinct waveforms are used (dynamic programming over
     contiguous segments). Within a segment, a candidate is admissible if it reaches r_want in every populated bin;
     with none admissible, the candidate with the fewest positions short of range is used at full power. The
@@ -1847,6 +1847,180 @@ def _plan_waveforms(P, r, costs: PositionCosts, r_want, rr, p_avg_max_w, max_wf,
         if best is None or key < best[0]:
             best = (key, plan)
     return best[1] if best else None
+
+
+def _plan_waveforms(P, r, costs: PositionCosts, r_want, rr, p_avg_max_w, max_wf, short_tol,
+                    col_bin: Optional[np.ndarray] = None) -> Optional[_Plan]:
+    """Best waveform plan at one frequency (_plan_waveforms_ref: the rule and its reference implementation). This is
+    the same choice computed faster (real-time pointing model RT-1, 13 December 2026: the live allocator of
+    radar/rt/allocate.py calls it at every geometry update): the per-segment aggregates from the per-group sums by
+    running sums (the same additions in the same order), the alpha sweep and the dynamic programme compiled with
+    numba (_pw_sweep), one _Plan per distinct choice. Bit-identical to the reference (checked on the captured inputs
+    of LIGHT plans, Realtime_pointing_model.md RT-1); the reference runs when numba is missing."""
+    if _pw_sweep is None:
+        return _plan_waveforms_ref(P, r, costs, r_want, rr, p_avg_max_w, max_wf, short_tol, col_bin)
+    p_tot = P.sum(axis=0)
+    nb = len(p_tot)
+    cb = np.arange(nb) if col_bin is None else np.asarray(col_bin)
+    n_bins = int(cb.max()) + 1
+    groups = [np.flatnonzero((cb >= lo) & (cb < lo + BIN_DEG) & (p_tot > 0)) for lo in range(0, n_bins, BIN_DEG)]
+    groups = [g for g in groups if len(g)]
+    if not groups:
+        return None
+    n_g = len(groups)
+    playable = ~np.isnan(r)
+    rw = np.broadcast_to(np.asarray(r_want, dtype=float), (nb,))[None, :]
+    with np.errstate(invalid="ignore", divide="ignore"):
+        s = np.where(playable, np.minimum(1.0, (rw / r) ** 4), 1.0)
+        reach = playable & (r >= rw)
+    e_s, t_s, _, _ = costs(s)
+    e_cost = e_s * p_tot[None, :] / (p_avg_max_w * rr)
+    t_cost = t_s * p_tot[None, :] / rr
+    short_p = np.where(reach, 0.0, p_tot[None, :])
+    with np.errstate(invalid="ignore", divide="ignore"):
+        ratio = np.where(playable, r / rw, -np.inf)
+    n_c = r.shape[0]
+    # per group (the reference's seg[a, a]), then running sums over the following groups (its seg[a, b])
+    ge = np.empty((n_c, n_g))
+    gt, gsh, gw = np.empty((n_c, n_g)), np.empty((n_c, n_g)), np.empty((n_c, n_g))
+    gadm, gplay = np.empty((n_c, n_g), dtype=bool), np.empty((n_c, n_g), dtype=bool)
+    for g, bins in enumerate(groups):
+        ge[:, g], gt[:, g] = e_cost[:, bins].sum(1), t_cost[:, bins].sum(1)
+        gadm[:, g], gplay[:, g], gsh[:, g] = reach[:, bins].all(1), playable[:, bins].all(1), short_p[:, bins].sum(1)
+        gw[:, g] = ratio[:, bins].min(1)
+    sums = np.stack([ge, gt, gsh])                            # (each a running sum along the groups, as seg[a, b])
+    flags = np.stack([gadm, gplay])
+    ETS = np.zeros((3, n_g, n_g, n_c))
+    W = np.full((n_g, n_g, n_c), -np.inf)
+    AP = np.zeros((2, n_g, n_g, n_c), dtype=bool)
+    for a in range(n_g):
+        ETS[:, a, a:] = np.cumsum(sums[:, :, a:], axis=2).transpose(0, 2, 1)
+        W[a, a:] = np.minimum.accumulate(gw[:, a:], axis=1).T
+        AP[:, a, a:] = np.logical_and.accumulate(flags[:, :, a:], axis=2).transpose(0, 2, 1)
+    E, T, SH = ETS
+    ADM, PLAY = AP
+    SW = snap(np.where(PLAY, W, -np.inf))                     # (the reference's second key, before its minus sign)
+    p_all = float(p_tot.sum())
+    q = 2.0 ** max(1, int(round(-math.log2(TIE_REL_TOL))))
+    gch, ok = _pw_sweep(E, T, ADM, PLAY, SH, SW, np.asarray(ALPHAS, dtype=float), int(max_wf), p_all,
+                        float(SHORT_PENALTY), q)
+    best, plans = None, {}
+    for ia in range(len(ALPHAS)):
+        if not ok[ia]:
+            continue
+        k_ = gch[ia].tobytes()
+        got = plans.get(k_)
+        if got is None:
+            choice = -np.ones(nb, dtype=int)
+            for g, bins in enumerate(groups):
+                choice[bins] = gch[ia, g]
+            plan = _Plan(choice, P, r, costs, r_want, rr, p_avg_max_w)
+            got = plans[k_] = (plan, (round(plan.short_frac / short_tol), snap(plan.objective)))
+        plan, key = got
+        if best is None or key < best[0]:
+            best = (key, plan)
+    return best[1] if best else None
+
+
+try:
+    from numba import njit as _njit
+except ImportError:                                          # (the reference implementation then)
+    _njit = None
+
+
+if _njit is not None:
+    @_njit(cache=True)
+    def _snap_nb(x, q):
+        m, e = math.frexp(x)
+        return math.ldexp(np.rint(m * q) / q, e)
+
+    @_njit(cache=True)
+    def _pw_sweep(E, T, ADM, PLAY, SH, SW, alphas, max_wf, p_all, penalty, q):
+        """The alpha sweep of _plan_waveforms_ref: per alpha, the pick of every segment (groups a..b) and the dynamic
+        programme over at most max_wf segments; returns the candidate of every group per alpha and whether the alpha
+        found a plan. snap() is monotone, so the admissible pick is the first candidate whose snapped cost equals the
+        snap of the least raw cost (the reference's argmin over the snapped costs)."""
+        n_a, n_g, n_c = len(alphas), E.shape[0], E.shape[2]
+        gch = -np.ones((n_a, n_g), dtype=np.int64)
+        ok = np.zeros(n_a, dtype=np.bool_)
+        pc = np.empty((n_g, n_g))
+        pi = np.empty((n_g, n_g), dtype=np.int64)
+        dp = np.empty((max_wf + 1, n_g + 1))
+        da = np.zeros((max_wf + 1, n_g + 1), dtype=np.int64)
+        dc = np.zeros((max_wf + 1, n_g + 1), dtype=np.int64)
+        for ia in range(n_a):
+            al = alphas[ia]
+            om = 1.0 - al
+            for a in range(n_g):
+                for b in range(n_g):
+                    pi[a, b] = -1
+                    pc[a, b] = np.inf
+                    if b < a:
+                        continue
+                    any_adm, any_play = False, False
+                    vmin = np.inf
+                    for c in range(n_c):
+                        if ADM[a, b, c]:
+                            v = al * E[a, b, c] + om * T[a, b, c]
+                            any_adm = True
+                            if v < vmin:
+                                vmin = v
+                        elif PLAY[a, b, c]:
+                            any_play = True
+                    if any_adm:
+                        target = _snap_nb(vmin, q)
+                        bound = vmin * (1.0 + 8.0 / q)
+                        for c in range(n_c):
+                            if ADM[a, b, c]:
+                                v = al * E[a, b, c] + om * T[a, b, c]
+                                if v <= bound and _snap_nb(v, q) == target:
+                                    pi[a, b] = c
+                                    pc[a, b] = target
+                                    break
+                    elif any_play:
+                        # fewest positions short, then the longest reach (snapped), then the snapped cost, then the
+                        # first candidate (the reference's np.lexsort)
+                        bc = -1
+                        bsh, bsw, bcost = 0.0, 0.0, 0.0
+                        for c in range(n_c):
+                            if not PLAY[a, b, c]:
+                                continue
+                            cs = _snap_nb(al * E[a, b, c] + om * T[a, b, c], q)
+                            sh, sw = SH[a, b, c], SW[a, b, c]
+                            if bc < 0 or sh < bsh or (sh == bsh and (sw > bsw or (sw == bsw and cs < bcost))):
+                                bc, bsh, bsw, bcost = c, sh, sw, cs
+                        pi[a, b] = bc
+                        pc[a, b] = bcost + penalty * bsh / p_all
+            for m in range(max_wf + 1):
+                for j in range(n_g + 1):
+                    dp[m, j] = np.inf
+            dp[0, 0] = 0.0
+            for m in range(1, max_wf + 1):
+                for j in range(1, n_g + 1):
+                    for a in range(j):
+                        if pi[a, j - 1] < 0 or dp[m - 1, a] == np.inf:
+                            continue
+                        cost = _snap_nb(dp[m - 1, a] + pc[a, j - 1], q)
+                        if cost < dp[m, j]:
+                            dp[m, j] = cost
+                            da[m, j] = a
+                            dc[m, j] = pi[a, j - 1]
+            m_best = 1
+            for m in range(2, max_wf + 1):
+                if dp[m, n_g] < dp[m_best, n_g]:
+                    m_best = m
+            if dp[m_best, n_g] == np.inf:
+                continue
+            ok[ia] = True
+            j, m = n_g, m_best
+            while j > 0:
+                a, c = da[m, j], dc[m, j]
+                for g in range(a, j):
+                    gch[ia, g] = c
+                j, m = a, m - 1
+        return gch, ok
+else:
+    _pw_sweep = None
 
 
 def _wf_dict(name: str, w, f: float, sec: dict) -> dict:
@@ -2034,6 +2208,48 @@ def side_by_side(fn, jobs: List[tuple]) -> list:
         return list(ex.map(lambda j: fn(*j), jobs))
 
 
+def rank_plans(done, short_tol: float) -> Optional[tuple]:
+    """The best of a volume's evaluated plans (the entries of optimizer._best_plan: (f, P, unscanned, plan, sky
+    summary, Pfas, factor, col_bin, r_cols, spacing), None for an evaluation without positions; short_tol: the volume's);
+    None when no plan.
+    Module level so that the real-time allocator (radar/rt/allocate.py) ranks with the planner's own key."""
+    done = [x for x in done if x is not None]
+    if not done:
+        return None
+    min_uns = min(x[2] for x in done)
+    ranked = [x for x in done if x[3] is not None]
+    # [D] a frequency that leaves more of the sector unscanned (e.g. > 2.85 GHz, 70 deg scan limit) never wins;
+    # then range, cost, and the secondary criterion of E6 (energy, time, distinct waveforms, the frequency
+    # nearest the centre of the core band)
+    return min(ranked, key=lambda x: _rank_key(x, min_uns, done, short_tol), default=None)
+
+
+def _short_rank(x: tuple, min_uns: float, evaluated, short_tol: float) -> int:
+    """The range criterion of a plan: its share of positions short of range on short_tol steps; SINC-d D8 (user,
+    10 December 2026): a volume short of range by structure (its least short plan above SHORT_STRUCT_MIN: the
+    ground, a body; P1, below it a share is lattice aliasing on a body's edge) ranks its acceptable plans equal,
+    the cost then choosing: a plan is acceptable when within SHORT_RANK_BAND of the least share of ITS frequency,
+    that frequency's least share within SHORT_RANK_BAND of the overall least (P2: the band local to a frequency,
+    so that the instant profile, which sees one frequency, keeps the exact's spacing at the exact's frequency).
+    evaluated: every evaluated entry of the volume (None allowed); short_tol: the volume's."""
+    sf = float(x[3].short_frac)
+    same = [(y[0], float(y[3].short_frac)) for y in evaluated
+            if y is not None and y[3] is not None and round(y[2] - min_uns, 3) == 0]
+    sf_min = min((v for _, v in same), default=sf)
+    sf_min_f = min((v for f_, v in same if f_ == x[0]), default=sf)
+    if (sf_min > SHORT_STRUCT_MIN and sf_min_f <= sf_min + SHORT_RANK_BAND + 1e-12
+            and sf <= sf_min_f + SHORT_RANK_BAND + 1e-12):
+        return round(sf_min / short_tol)
+    return round(sf / short_tol)
+
+
+def _rank_key(x: tuple, min_uns: float, evaluated, short_tol: float) -> tuple:
+    core = (rm.BAND_S.core_lo_ghz + rm.BAND_S.core_hi_ghz) / 2.0
+    return (round(x[2] - min_uns, 3), _short_rank(x, min_uns, evaluated, short_tol), snap(x[3].objective),
+            snap(float(x[3].fe.sum())), snap(float(x[3].ft.sum())), len(set(x[3].choice[x[3].choice >= 0])),
+            round(abs(x[9] - rm.BEAM_SPACING_HPBW), 9), round(abs(x[0] - core), 9), x[0], x[9])
+
+
 def _best_plan(sec: dict, sph: Sphere, m: np.ndarray, p_avg_max_w: float, sky: Optional[dict] = None):
     """Frequency and waveform plan chosen for a sector: (f, P, unscanned, plan, cands, sky summary), or a status dict
     (NO_POSITIONS / NO_WAVEFORM) when there is none. sky: the mission sky (radar/rf/sky.py; None = cold sky with the
@@ -2096,38 +2312,13 @@ def _best_plan(sec: dict, sph: Sphere, m: np.ndarray, p_avg_max_w: float, sky: O
         return (f, P, unscanned, plan, sky_s, pfas, factor, col_bin, r_cols, sp)
 
     def best_of() -> Optional[tuple]:
-        done = [x for x in evaluated.values() if x is not None]
-        if not done:
-            return None
-        min_uns = min(x[2] for x in done)
-        ranked = [x for x in done if x[3] is not None]
-        # [D] a frequency that leaves more of the sector unscanned (e.g. > 2.85 GHz, 70 deg scan limit) never wins;
-        # then range, cost, and the secondary criterion of E6 (energy, time, distinct waveforms, the frequency
-        # nearest the centre of the core band)
-        return min(ranked, key=lambda x: rank_key(x, min_uns), default=None)
+        return rank_plans(evaluated.values(), short_tol)
 
     def short_rank(x: tuple, min_uns: float) -> int:
-        """The range criterion of a plan: its share of positions short of range on short_tol steps; SINC-d D8 (user,
-        10 December 2026): a volume short of range by structure (its least short plan above SHORT_STRUCT_MIN: the
-        ground, a body; P1, below it a share is lattice aliasing on a body's edge) ranks its acceptable plans equal,
-        the cost then choosing: a plan is acceptable when within SHORT_RANK_BAND of the least share of ITS frequency,
-        that frequency's least share within SHORT_RANK_BAND of the overall least (P2: the band local to a frequency,
-        so that the instant profile, which sees one frequency, keeps the exact's spacing at the exact's frequency)."""
-        sf = float(x[3].short_frac)
-        same = [(y[0], float(y[3].short_frac)) for y in evaluated.values()
-                if y is not None and y[3] is not None and round(y[2] - min_uns, 3) == 0]
-        sf_min = min((v for _, v in same), default=sf)
-        sf_min_f = min((v for f_, v in same if f_ == x[0]), default=sf)
-        if (sf_min > SHORT_STRUCT_MIN and sf_min_f <= sf_min + SHORT_RANK_BAND + 1e-12
-                and sf <= sf_min_f + SHORT_RANK_BAND + 1e-12):
-            return round(sf_min / short_tol)
-        return round(sf / short_tol)
+        return _short_rank(x, min_uns, evaluated.values(), short_tol)
 
     def rank_key(x: tuple, min_uns: float) -> tuple:
-        core = (rm.BAND_S.core_lo_ghz + rm.BAND_S.core_hi_ghz) / 2.0
-        return (round(x[2] - min_uns, 3), short_rank(x, min_uns), snap(x[3].objective),
-                snap(float(x[3].fe.sum())), snap(float(x[3].ft.sum())), len(set(x[3].choice[x[3].choice >= 0])),
-                round(abs(x[9] - rm.BEAM_SPACING_HPBW), 9), round(abs(x[0] - core), 9), x[0], x[9])
+        return _rank_key(x, min_uns, evaluated.values(), short_tol)
 
     # 25 October 2026 (A5): the frequency is searched at the default lattice spacing, then every spacing is tried at
     # the frequency kept (SPACING_AFTER_FREQ; else every spacing at every centre). A6: a sector in a quiet spectrum

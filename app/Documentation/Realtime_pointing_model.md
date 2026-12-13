@@ -302,3 +302,72 @@ plays by default.
   the sky within the thresholds) before a mission plan is computed would save that time today, also independently.
 - Gap B (online resource manager) and gap C (planning fast enough) of `Radar_skeleton_gap_analysis.md` are the same
   work as RT-2 to RT-6; gap D (live environment) is RT-3.
+
+## 8. RT-1 and RT-2 as built (13 December 2026)
+
+User decision (13 December 2026): the real-time engine must load and play scenarios without precomputed plans, in
+real time, as the first brick of the game, with the methods that keep a credible waveform choice, not far from the
+reference model. A finding before coding: LIGHT chooses a volume's waveform per 1-deg bin JOINTLY over the bins
+(`optimizer._plan_waveforms`: a dynamic programme over the 5-deg groups, at most `max_wf_per_sector` waveforms,
+weighted by each bin's positions, an energy / time sweep against the face power), so a library of fixed per-bin
+waveforms cannot reproduce it. Hence RT-1 option (a): the library keeps only what is free of the attitude, and the
+SAME choice is redone live from it and the live positions. No wiring into the Player / engine yet (RT-3 to RT-6).
+
+### 8.1 What was built
+
+| Piece | Where | What |
+|---|---|---|
+| Faster joint choice | `optimizer._plan_waveforms` (former code kept as `_plan_waveforms_ref`, run without numba) | segment aggregates by running sums (the same additions in the same order), the alpha sweep and the DP compiled with numba (`_pw_sweep`), one `_Plan` per distinct choice: 0.85 ms per call against 21.5 ms |
+| Ranking of a volume's plans | `optimizer.rank_plans`, `_rank_key`, `_short_rank` (module level, the closures of `_best_plan` call them) | the planner's own key, shared with the live allocator |
+| Volume library (RT-1) | `radar/rt/library.py`, cache `cache/radar/rt/lib_<key>.pkl` | per volume: LIGHT frequency (the rule's quiet centre), LIGHT catalogue (256 candidates on the test volumes) and its costs, per spacing (1.4, 2.0, 1.3) the cells per position and the fitting candidates, per (candidate, quantised Pfa) the broadside noise / burn-through ranges (`parts_at`, the planner's cache key); the Pfa is quantised to 1/20 decade (`detection.quantise_pfa`), so the ranges are the planner's bit for bit; the levels of 0.25-2 x the build's position count solved at build, the others when met |
+| Live choice (RT-1) | `radar/rt/allocate.volume_plan` | per spacing: ranges from the library, `prune_dominated`, `_plan_waveforms` (the same function), the R5 (b) jammer alternative; the spacing by `rank_plans`; result in the `_plan` format plus loads per face; plans and pruning kept per identical inputs |
+| Live geometry (RT-2) | `radar/rt/geometry.py`, cache `cache/radar/rt/lattice_*.pkl` | `FaceLattice`: every pointing of the four faces' lattices (all shifts) a volume could count, laid with the planner's arithmetic, with the raster cells of its occupancy square; live, a square wholly in / out of a cap is decided by an angle test (margin 1e-6 deg), the edge squares evaluate their cells with the planner's mask function (`Sphere._mask`, relief included); counts kept per volume place (a ship-frame or whole-sphere volume costs nothing after the first update); `face_split` on a 1-deg raster |
+
+### 8.2 Bit identity of the planner after the refactor
+
+- 93 captured `_plan_waveforms` calls of LIGHT plans (MOONTEST_VELOCITY t = 0, 3332 s: 36; MANOEUVRE test t = 0, 64,
+  120, 230, 270 s: 57; 76-bin plans and surface-column plans of 152, 456 and 684 columns): every output field
+  (choice, energy / time / range / scale / PAE per bin, face fractions, short share, objective) equal to the old code's,
+  for the new path and for the kept reference.
+- The whole LIGHT plan of KKV test at t = 0 recomputed with the new code: equal field by field to the old code's
+  (0 differences, 73 s against 77 s; the planner's time is elsewhere).
+
+### 8.3 Fidelity against RULES LIGHT (27 volume-instants)
+
+Instants: KKV test 0 and 254 s (in the 2.7 deg/s turn); MOONTEST_VELOCITY 0 and 3332 s; MANOEUVRE test 0, 64 (in the
+90 deg turn at 10 deg/s), 120, 230 (in the roll turn) and 270 s (after the burn). The sky factor
+(T_sys cold / budget)^(1/4) is taken from the LIGHT plan (it is RT-3's); a volume relieved in part is given LIGHT's
+relief code (the relief is RT-4's).
+
+| Measure | Result |
+|---|---|
+| Positions per face and bin vs `positions_table(keep=None)`, 3 spacings | identical in 81 / 81 (bit for bit) |
+| Volumes with no body in the main lobe (21) | per-bin waveform identical in 902 / 902 populated bins (100 %), spacing identical, ranges and pulse scales identical, face energy / time fractions identical |
+| Volumes with the Moon in the main lobe (6: MANOEUVRE S02 at 64-270 s, MOONTEST SP and S03 at 0) | 57 / 289 bins (20 %): LIGHT's surface columns (requirement classes in front of the surface, clutter-blinded pointings) change the positions by 1.8-41 % and the ranges; RT-3 |
+| All bins | 959 / 1191 (80.5 %) |
+| Same, sky factor 1 (cold sky) | 418 / 1191 (35 %): the sky factor is RT-3's first need (KKV test S01: the Moon raises T_sys by 4.1 dB, factor 0.789) |
+
+### 8.4 Timings (main PC, one process)
+
+| Piece | Time |
+|---|---|
+| `FaceLattice` build, per (frequency, spacing) | 0.19-0.29 s (3 per frequency); 2 ms from disk |
+| Library build, per volume | 1.5-12 s (about 10 000 solves; the first volume of a process the slowest), 0.35-0.40 MB, loaded in 10-27 ms |
+| Geometry update, per volume, 3 spacings | whole sphere 0.14-0.27 ms; caps 0.6-1.4 ms; caps with a relief 14-27 ms; place unchanged 3-18 us |
+| Face split (1 deg) | 1-3.5 ms per rotated cap, 0.1 ms whole sphere (the planner's 14-170 ms) |
+| Choice, per volume, 3 spacings | same inputs 0.2-0.5 ms; positions changed at the same Pfa level 1.3-5.8 ms; a new Pfa level (pruning redone) 6-13 ms; a level not yet in the library about 0.1 s more (one solve per candidate) |
+
+For 4 volumes: a turn that moves two caps costs about 2 x (1 + 3) + 2 x 0.3 = 9 ms per update, every volume moving
+and changing Pfa level about 45 ms: above the 5 ms mean / 20 ms worst of section 6 #6. Proposals in 8.5.
+
+### 8.5 Open points ([D] proposals)
+
+| # | Point | Proposal [D] |
+|---|---|---|
+| 23 | Spacings evaluated at each update | the spacing in play only; the three re-ranked at most every 10 s of scenario or at a Pfa level change (cuts the choice to ~1/3) |
+| 24 | Surface clutter columns (Moon / Earth in the main lobe) | RT-3: the planner's `_surface_columns` from a per-volume table prepared once (classes, clutter ratio per candidate and surface), the live part only the classes per pointing |
+| 25 | Relief between volumes | RT-4 computes it (section 6 #15); the counts already take it (exact, 14-27 ms); a relief kept per volume place |
+| 26 | Encumbered spectrum (jammers, exclusions) | the library takes the coarse centre nearest the core middle (LIGHT chooses by geometry there): to frame with RT-3 / RT-8 |
+| 27 | Library Pfa span | 0.25-2 x the build's count (`tool.display.rt.library_positions_span`) |
+| 28 | Face split raster | 1 deg (`tool.display.rt.split_res_deg`), share error <= 5e-4 |
+| 29 | Re-lattice after 5 deg (#14) | not needed for the counts (exact at every update); kept for the scheduler's scan orders (RT-5) |
