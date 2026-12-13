@@ -13,7 +13,7 @@ from __future__ import annotations
 from typing import Dict, Optional, Tuple
 
 from PyQt5.QtCore import QPointF, QRectF, QSize, Qt, pyqtSignal
-from PyQt5.QtGui import QColor, QFont, QFontMetrics, QPainter, QPen, QPolygonF
+from PyQt5.QtGui import QColor, QFont, QFontMetrics, QPainter, QPen
 from PyQt5.QtWidgets import QGroupBox, QSizePolicy, QVBoxLayout, QWidget
 
 from truth import vls
@@ -24,7 +24,7 @@ GAP_CELL = 0.13          # between the cells of a pack
 GAP_PACK_X = 0.78        # between packs, across
 GAP_PACK_Y = 0.45        # between packs, down
 GAP_MAG = 2.4            # between magazine 1 and the row numbers of magazine 2
-CELL_MIN, CELL_MAX = 14, 32          # the cell's side at HMI SIZE 100 %, px
+CELL_MIN, CELL_MAX = 20, 40          # the cell's side at HMI SIZE 100 %, px (a K per quadrant: user 13 Dec)
 TEXT_MIN_PX = 7          # a type code smaller than this is not drawn
 PAD = 4
 
@@ -196,49 +196,47 @@ class VlsPanel(QWidget):
             y += lh
         p.end()
 
-    def _code_font(self, s: int) -> Optional[QFont]:
-        """The application's font fitted to three letters in a cell of this side; None: too small to read."""
+    def _code_font(self, s: int, text: str = "K+") -> Optional[QFont]:
+        """The application's font fitted to text in a square of side s; None: too small to read."""
         font = QFont(self.font())
-        room = s - 2 * max(1, round(s / 15)) - 1
-        for px in range(max(TEXT_MIN_PX, s // 2), TEXT_MIN_PX - 1, -1):
+        room = s - 3
+        for px in range(max(TEXT_MIN_PX, s - 4), TEXT_MIN_PX - 1, -1):
             font.setPixelSize(px)
-            if QFontMetrics(font).horizontalAdvance("KKV") <= room:
+            if QFontMetrics(font).horizontalAdvance(text) <= room and QFontMetrics(font).ascent() <= s - 2:
                 return font
         return None
 
     def _draw_cell(self, p: QPainter, c: vls.Cell, x: int, y: int, s: int, font: Optional[QFont]) -> None:
+        """A cell (user, 13 December 2026): a boosted KKV fills it, "K+"; three stacked KKVs: the cell in four
+        quadrants, three of them a place each (green with its "K" while it holds its round, empty once gone), the
+        fourth always empty; frames 1 px, the state's colours."""
         fill, edge = LOOK[c.state]
-        b = 1                                   # (1 px, as every frame of the HMI: user 13 December 2026)
-        if fill:
-            p.fillRect(QRectF(x, y, s, s), QColor(fill))
-        p.setPen(QPen(QColor(edge), b, Qt.SolidLine, Qt.SquareCap, Qt.MiterJoin))
-        p.setBrush(Qt.NoBrush)
-        p.drawRect(QRectF(x + b / 2, y + b / 2, s - b, s - b))
-        if c.type is None:
-            return
+        q_fill = fill if fill else None
+        pen = QPen(QColor(edge), 1, Qt.SolidLine, Qt.SquareCap, Qt.MiterJoin)
         ink = QColor(T.TEXT_3 if c.state == "empty" else T.TEXT)
-        mark = max(3, s // 6) if c.type == vls.KKV else 0       # the KKV's mark at the foot of the cell
-        if font is not None:
-            p.setFont(font)
-            p.setPen(ink)
-            p.drawText(QRectF(x, y + b, s, s - 2 * b - (mark + 1 if mark else 0)), Qt.AlignCenter, c.type)
-        if not mark:
+        if c.type is None or not c.stacked:
+            if fill and c.type is not None:
+                p.fillRect(QRectF(x, y, s, s), QColor(fill))
+            p.setPen(pen)
+            p.setBrush(Qt.NoBrush)
+            p.drawRect(QRectF(x + 0.5, y + 0.5, s - 1, s - 1))
+            if c.type is not None and font is not None:
+                p.setFont(font)
+                p.setPen(ink)
+                p.drawText(QRectF(x, y, s, s), Qt.AlignCenter, "K+")
             return
-        my = y + s - b - mark - 1
-        if c.booster:                                            # booster fitted: a filled triangle
-            p.setPen(Qt.NoPen)
-            p.setBrush(ink)
-            cx = x + s / 2
-            p.drawPolygon(QPolygonF([QPointF(cx, my), QPointF(cx + mark, my + mark), QPointF(cx - mark, my + mark)]))
-        else:                                                    # stacked: a pip per place, filled: a round left
-            gap = max(1, mark // 3)
-            px = x + (s - vls.STACK * mark - (vls.STACK - 1) * gap) // 2
-            for i in range(vls.STACK):
-                if i < c.present:
-                    p.fillRect(QRectF(px, my, mark, mark), ink)
-                else:
-                    p.setPen(QPen(ink, 1))
-                    p.setBrush(Qt.NoBrush)
-                    p.drawRect(QRectF(px + 0.5, my + 0.5, mark - 1, mark - 1))
-                px += mark + gap
+        h = s / 2.0                                              # the quadrants: TL, TR, BL the places, BR empty
+        corners = ((x, y), (x + h, y), (x, y + h))
+        qfont = self._code_font(int(h), "K")
+        for k, (qx, qy) in enumerate(corners):
+            if k < c.present and q_fill:
+                p.fillRect(QRectF(qx, qy, h, h), QColor(q_fill))
+                if qfont is not None:
+                    p.setFont(qfont)
+                    p.setPen(ink)
+                    p.drawText(QRectF(qx, qy, h, h), Qt.AlignCenter, "K")
+        p.setPen(pen)
         p.setBrush(Qt.NoBrush)
+        p.drawRect(QRectF(x + 0.5, y + 0.5, s - 1, s - 1))
+        p.drawLine(QPointF(x + h, y + 0.5), QPointF(x + h, y + s - 0.5))
+        p.drawLine(QPointF(x + 0.5, y + h), QPointF(x + s - 0.5, y + h))

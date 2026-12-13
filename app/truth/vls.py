@@ -8,10 +8,11 @@ during the play, and neither the radar nor the simulation reads it.
   cells    16 columns A-P x 8 rows = 128; a cell's id is its column letter then its row ("B5");
   packs    4 columns x 2 rows, 16 of them, named by their first and last cell ("A1-D2");
   magazines  1: columns A-H, 2: columns I-P.
+  loads    (user, 13 December 2026) a cell holds KKVs only: one boosted KKV ("K+") or three stacked KKVs without
+           booster ("K"); type "KKV" is the only type.
 """
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Tuple
 
@@ -22,7 +23,6 @@ STATES = ("loaded", "empty", "in_use", "fault", "assigned")
 LEFT_STATES = ("loaded", "assigned")       # the states whose rounds are counted as left
 KKV = "KKV"
 STACK = 3                                  # KKVs stacked in one cell without booster
-TYPE_RE = re.compile(r"[A-Z]{2,3}")
 PACK_KEYS = ("type", "booster", "count")
 CELL_KEYS = PACK_KEYS + ("state",)
 
@@ -83,8 +83,8 @@ def _check_entry(e, keys: Tuple[str, ...], tag: str, err: List[str]) -> bool:
     bad = sorted(set(e) - set(keys))
     if bad:
         err.append(f"{tag}: keys not known: {', '.join(bad)}")
-    if "type" in e and not (isinstance(e["type"], str) and TYPE_RE.fullmatch(e["type"])):
-        err.append(f"{tag}: type must be 2 or 3 capital letters")
+    if "type" in e and e["type"] != KKV:
+        err.append(f"{tag}: type must be {KKV} (the only load: user, 13 December 2026)")
     if "booster" in e and not isinstance(e["booster"], bool):
         err.append(f"{tag}: booster must be true or false")
     c = e.get("count", 1)
@@ -158,16 +158,16 @@ def build(block: dict) -> Dict[str, Cell]:
 
 
 def summary(cells: Dict[str, Cell]) -> List[str]:
-    """One line per type, in the order met: rounds left / rounds at the start; for KKV the loadings in cells."""
+    """One line per load (user, 13 December 2026): "K+" the boosted KKVs, "K" the stacked ones: rounds left / rounds
+    at the start, and for K its cells."""
     lines = []
-    for kind in dict.fromkeys(c.type for c in cells.values() if c.type):
-        mine = [c for c in cells.values() if c.type == kind]
+    for code, mine in (("K+", [c for c in cells.values() if c.type == KKV and c.booster]),
+                       ("K", [c for c in cells.values() if c.stacked])):
+        if not mine:
+            continue
         left = sum(c.count for c in mine if c.state in LEFT_STATES)
-        line = f"{kind} {left} / {sum(c.start for c in mine)}"
-        if kind == KKV:
-            stacked = sum(c.stacked for c in mine)
-            loads = ([f"{stacked} x{STACK}"] if stacked else []) + \
-                    ([f"{len(mine) - stacked} +B"] if len(mine) > stacked else [])
-            line += f" ({', '.join(loads)})"
+        line = f"{code} {left} / {sum(c.start for c in mine)}"
+        if code == "K":
+            line += f" ({len(mine)} cells x{STACK})"
         lines.append(line)
     return lines

@@ -43,28 +43,32 @@
    "vls": {
     "packs": {
      "A1-D2": {
-      "type": "INT"
+      "type": "KKV",
+      "booster": true
      },
      "A3-D4": {
-      "type": "INT"
+      "type": "KKV",
+      "booster": true
      },
      "A5-D6": {
-      "type": "INT"
+      "type": "KKV"
      },
      "A7-D8": {
-      "type": "INT"
+      "type": "KKV"
      },
      "E1-H2": {
-      "type": "INT"
+      "type": "KKV",
+      "booster": true
      },
      "E3-H4": {
-      "type": "INT"
+      "type": "KKV"
      },
      "E5-H6": {
-      "type": "INT"
+      "type": "KKV",
+      "booster": true
      },
      "E7-H8": {
-      "type": "INT"
+      "type": "KKV"
      },
      "I1-L2": {
       "type": "KKV",
@@ -122,6 +126,9 @@
      },
      "O6": {
       "state": "assigned"
+     },
+     "F3": {
+      "count": 2
      }
     }
    }

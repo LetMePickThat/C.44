@@ -49,7 +49,7 @@ Optional, under `ship` (the handoff's "ownship section") **[D]**:
 ```json
 "vls": {
   "packs": {
-    "A1-D2": {"type": "INT"},
+    "A1-D2": {"type": "KKV", "booster": true},
     "I1-L2": {"type": "KKV", "booster": true},
     "I3-L4": {"type": "KKV"}
   },
@@ -63,7 +63,7 @@ Optional, under `ship` (the handoff's "ownship section") **[D]**:
 - Keys of a pack or of a cell: `type`, `booster`, `count`; a cell may also give `state`. A cell's keys replace its
   pack's.
 - A cell that gives another type than its pack takes nothing from the pack. A cell named nowhere has no type and is empty.
-- `type`: a code of 2 or 3 capital letters **[D]** (e.g. `INT`, `KKV`).
+- `type`: `KKV`, the only load (user, 13 December 2026).
 - `booster`: true or false (default false); on `KKV` only.
 - `count`: integer 1 to 3; 1 when a booster is fitted and for every type but `KKV` **[D]**. Default: 3 for a `KKV`
   without booster (stacked) **[D]**, else 1.
@@ -85,13 +85,18 @@ All colours are tokens of `ui/theme/tokens.py`.
 | `fault` | red border and dark red fill **[D]** | `WARNING`, `WARNING_FILL` | no **[D]** |
 | `assigned` | loaded fill, cyan border | `VLS_FILL`, `FOCUS` | yes |
 
-## 4. KKV drawing and summary
+## 4. Loads, drawing and summary (simplified by the user, 13 December 2026)
 
-- With booster: `KKV` and a small filled triangle under it **[D]**.
-- Stacked: `KKV` and 3 small pips in a row under it **[D]**, filled for the rounds left, hollow for the others.
-- Summary under the magazines, one line per type: rounds left / rounds loaded at start. "At start" is the sum of the
-  scenario's counts of the typed cells, whatever their state. For KKV the loadings follow in cells **[D]**:
-  `INT 108 / 112`, `KKV 27 / 32 (8 x3, 8 +B)`.
+- A cell holds KKVs only (`type` must be `KKV`): either ONE boosted KKV ("K+", `booster: true`) or THREE stacked KKVs
+  without booster ("K").
+- K+ cell: the whole cell in its state's colours, "K+" in its middle.
+- K cell: the cell divided in four quadrants by 1 px lines; the top-left, top-right and bottom-left quadrants are the
+  three places, each green (its state's fill) with its "K" while it holds its round, empty once the round is gone; the
+  bottom-right quadrant is always empty.
+- Cell side 20 to 40 px at HMI SIZE 100 % (raised from 14-32 so that a quadrant holds its K); the panel's least width
+  grows accordingly.
+- Summary under the magazines, one line per load: rounds left / rounds at start, e.g. `K+ 61 / 64`,
+  `K 158 / 164 (56 cells x3)`.
 
 ## 5. Info box
 
@@ -100,7 +105,7 @@ the 3D view replaces it.
 
 ## 6. Demo scenario
 
-None (user, 13 December 2026). Existing scenarios have no `vls` block and show "NO VLS DATA".
+TEST_MOON_MASS_RAID carries a demo loadout (user, 13 December 2026): K+ and K packs, every state, partly spent K cells. Other scenarios have no `vls` block: the grid is drawn empty with "NO VLS DATA".
 
 ## 7. Hooks for a later model
 

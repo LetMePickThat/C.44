@@ -70,9 +70,9 @@ rest of the HMI the same day: a loaded cell has a lit key's colours, every cell 
 | Cell in use: border, fill | `CAUTION`, `CAUTION_FILL` | #F0B23A, #3A2B0C |
 | Cell at fault: border, fill | `WARNING`, `WARNING_FILL` | #FF5A52, #3D1412 |
 | Cell assigned to a target: border (fill as loaded) | `FOCUS` | #4FC6DC |
-| Type code, booster mark, pips | `TEXT` | #E6E8EA |
+| "K+" and the quadrants' "K" | `TEXT` | #E6E8EA |
 | Column letters and row numbers (legends) | `TEXT_2` | #9CA2A8 |
-| Code and marks of an empty cell | `TEXT_3` | #5B6066 |
+| "K+" of an empty cell | `TEXT_3` | #5B6066 |
 | "NO VLS DATA" | `TEXT_2` | #9CA2A8 |
 
 ## 5. Open points
