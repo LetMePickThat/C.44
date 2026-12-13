@@ -1,6 +1,7 @@
 """Radar skeleton gap A (Documentation/Radar_skeleton_gap_analysis.md; framing A1-A6 accepted by the user on
 10 December 2026): the pointings of a volume not tied to the ship follow it while the ship turns."""
 import copy
+from dataclasses import replace
 import math
 
 import numpy as np
@@ -95,7 +96,9 @@ def test_engines_turn_the_looks(small_plan, tmp_path):
     assert a.looks and len(a.looks) == len(b.looks)
     for x, y in zip(a.looks, b.looks):
         assert x.look_id == y.look_id and np.allclose(x.dir_ship, y.dir_ship, atol=1e-12)
-    assert a.detections == b.detections
+    # (the measured directions drawn from the looks' directions: equal to rounding, user 13 December 2026)
+    assert [replace(d, dir_meas=None) for d in a.detections] == [replace(d, dir_meas=None) for d in b.detections]
+    assert all(np.allclose(x.dir_meas, y.dir_meas, atol=1e-12) for x, y in zip(a.detections, b.detections))
     # the ship turning at 6 deg/s about Z: both engines, the same turned looks
     nav = _spin_nav(6.0)
     f = fe.FastEngine(_frame_inputs(res, nav), inert, seed=4, tables_path=tp)

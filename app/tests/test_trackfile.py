@@ -306,7 +306,7 @@ def test_track_file_in_the_fast_estimate():
     assert by["FAR"]["cut_reason"] == th.OUT_OF_DOMAIN and by["IN"]["kept"]
     tiers = {d.label: d.tier for d in dem}
     assert tiers["track IN"] == (3, -1 - by["IN"]["level"])                  # protected: may degrade the search
-    if by["MILD"]["kept"]:
+    if by["MILD"]["kept"] and by["MILD"].get("mode") != "tws":          # (a TWS track asks nothing of the allocation)
         assert tiers["track MILD"][0] == 4 and tiers["track MILD"][1] >= al.TRACK_AFTER_SEARCH
     dem2, _ = ce.track_file_demands(doc, [pk], {"realloc_mode": "PRIO_TRACK"}, pw)
     assert all(d.tier[0] == 3 for d in dem2)

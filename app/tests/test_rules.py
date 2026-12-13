@@ -88,7 +88,7 @@ def test_rules_plan_and_engine_swap(tmp_path):
     inputs = RadarInputs(plan=plan, nav=lambda t: {}, oracle=lambda lk: [])
     pl = lpl.RadarPlayer(lambda: fe.FastEngine(inputs, mission, seed=8, tables_path=None))
     pl.advance_to(1.0)
-    id_before = int(pl._eng.sched.look_id)
+    id_before = int(pl._eng._lid)                       # (the fast engine numbers its looks in the judging order)
     new = {"version": 1, "t_s": 1.0, "mission_sig": "rules@1", "result": ru, "mission": mission}
     t_swap = pl.swap_plan(new, 8)
     assert t_swap == pytest.approx(1.0) and pl.plan_t_s == 1.0

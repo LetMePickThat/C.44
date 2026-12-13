@@ -3,8 +3,8 @@
 This document is **generated** by `tools/gen_reference_cases.py`; do not edit it by hand. It holds the reference cases of step 5.6: the verification matrix of the model (part A) and the reference missions of the frozen model (part B). The values of part B come from the test missions: **they are test values, not the performance of the radar**.
 
 - Model version: **V6.55.1**; stamp of the values `abc9158b644fb7fb`; archived on 2026-12-10 at commit `8a990b0`
-- Generated on 2026-12-12
-- Tests: 435; cited by the design reference: 272; not cited: 163
+- Generated on 2026-12-13
+- Tests: 446; cited by the design reference: 272; not cited: 174
 
 ## A. Verification matrix
 
@@ -558,6 +558,17 @@ The scenario simulator (`test_sim.py`): it builds the flight and the truth, outs
 | `test_a_level_section_overrides_its_keys` | test_threat.py | (no docstring) |
 | `test_domain_of_interest_radius_is_a_mission_option` | test_threat.py | DI-3a: global.di_radius_km of the mission, else the default of [tool.mission_defaults]; checked > 0 by the mission validation. |
 | `test_domain_and_cut_offs` | test_threat.py | DI-4c: dropped when it leaves the domain of interest (even protected); protected (designated or level >= protected_from_level) never cut else; cut when cost > kappa x S; cut when S < s_drop for t_drop_s; the cut order is cost / S. |
+| `test_target_tracked_within_its_sigmas_and_engines_equal` | test_track.py | A confirmed target opens one track (a new track starts at the CMS's start level, Ku); held 120 s, its estimate stays within 3 sigma of the truth; it is never confirmed again; both engines give the same tracks. |
+| `test_vanishing_target_lost` | test_track.py | A target that vanishes at 30 s: its track lost (missed Ku updates or its uncertainty), never dropped silently. |
+| `test_tws_then_ku_by_the_cms_level` | test_track.py | L0 (TWS: its volume revisits faster than the level's period): no Ku update, held by the search's detections; the CMS raising it to L6 switches it to Ku updates. |
+| `test_hand_over_between_faces` | test_track.py | A Ku track crossing from one face to the next is updated by whichever face sees it (no loss). |
+| `test_l10_given_by_the_cms_only` | test_track.py | L10 = L9 with a 0.1 s period, above the score's levels; the provisional CMS gives it to a close KKV at L9. |
+| `test_plan_tws_track_costs_no_ku` | test_track.py | C: a track held in TWS (level <= 3, its volume revisiting fast enough, inside it) costs nothing on the Ku timeline in the plan; the same track at L5 is a Ku track. |
+| `test_characterisation_measures_only` | test_track.py | G1: the radar characterisation of a held target from its measures only: its S and Ku RCS near the truth's (15 dBsm, no fluctuation in this oracle), no manoeuvre detected on a constant-velocity target, its speed; the report carries no class ... |
+| `test_cms_classes_from_the_radar_measures` | test_track.py | G2: the CMS's probable classes from the radar's measures only (Bayes over the library, floor): a steady 0.135 m2 object that never manoeuvres reads DECOY; the same RCS fluctuating and manoeuvring reads KKV; a tiny fluctuating one DEBRIS; a ... |
+| `test_cms_classes_reach_the_tracks` | test_track.py | G2 in the play: the radar's report carries measures only, the CMS's classes come back with its level (display); both engines alike (test_target_tracked... compares the whole tracks). |
+| `test_cms_behaviour_separation_and_manoeuvre` | test_track.py | G3: a track first seen young within sep_km of a known one is a separation (the cue on both, raising the intent); one born far, or seen first when old, is not; a manoeuvre statistic raises the score. |
+| `test_plots_show_the_measured_direction` | test_track.py | User 13 December 2026: a detection carries the direction the radar measured (its noise and the alignment bias), what the plot shows; never the oracle's true direction. |
 | `test_track_file_round_trip_and_validation` | test_trackfile.py | (no docstring) |
 | `test_sizing_class_is_the_smallest_plausible_rcs` | test_trackfile.py | (no docstring) |
 | `test_virtual_volume_of_a_track` | test_trackfile.py | (no docstring) |

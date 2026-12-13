@@ -1389,8 +1389,8 @@ def test_sim_view_offscreen(tmp_path):
         return sorted(n[len(DYN) + 6:-5] for n, e in v._dyn.items()
                       if n.startswith(DYN + "orbit_") and n.endswith("_near") and e[2].GetVisibility())
     v.cb_all_orbits.setChecked(False)                   # (on in the global profile, user 30 October 2026)
-    for name, n_orbits in (("Sun", 9), ("Earth", 2), ("Moon", 2)):   # (+ the central body's, the Earth's, always;
-        #                                                                the Sun: the Earth and the eight planets)
+    for name, n_orbits in (("Sun", 1), ("Earth", 2), ("Moon", 2)):   # (+ the central body's, the Earth's, always;
+        #     the Sun: the Earth alone, the planets hidden about the Earth draw no orbit, user 13 December 2026)
         v.select(BODY_SEL + name)
         assert len(orbits()) == n_orbits and "earth" in orbits()
     v.select(BODY_SEL + "Sun")                          # the Earth's orbit around the Sun passes through the Earth
@@ -1400,7 +1400,7 @@ def test_sim_view_offscreen(tmp_path):
     assert orbits() == ["earth"]
     from suite.sim_view import BODY_PARENT
     v.cb_all_orbits.setChecked(True)                    # "all orbits": every body's, whatever the selection
-    assert len(orbits()) == len(BODY_PARENT)
+    assert len(orbits()) == len([b for b in BODY_PARENT if b in v._bodies_shown()])   # (the bodies shown)
     v.cb_all_orbits.setChecked(False)
     assert orbits() == ["earth"]
     v.set_centre("Jupiter")                             # a click on a moon beside its planet: the planet (user)
@@ -1410,7 +1410,7 @@ def test_sim_view_offscreen(tmp_path):
     cam.SetPosition(*(f + 5e8 * u / np.linalg.norm(u)))    # (far: Io a few px from Jupiter)
     v.plotter.renderer.ResetCameraClippingRange()
     io_xy = v.node._display(v._bodies_at()["io"])
-    assert v._body_under(*io_xy) == "Jupiter"
+    assert v._body_under(*io_xy) not in ("Jupiter", "Io")   # (hidden about the Earth: never picked)
     v.set_centre(CENTRAL)
     assert v._sun_light.positional and np.allclose(v._sun_light.position, v._bodies_at()["sun"])   # the Sun's light
     assert v._actor("body_jupiter").GetProperty().GetLighting() and not v._actor("body_sun").GetProperty().GetLighting()

@@ -135,8 +135,8 @@ def test_level_parameter_sets():
     assert ps[k].period_s == pytest.approx(lo["period_s"] * (hi["period_s"] / lo["period_s"]) ** x)
     assert ps[k].pd_update == pytest.approx(lo["pd_update"] + (hi["pd_update"] - lo["pd_update"]) * x)
     assert [p.rank for p in ps] == list(range(n))
-    with pytest.raises(ValueError):
-        th.level_params(n)
+    with pytest.raises(ValueError):          # levels above the score's (L10, CMS only) exist: refused past the last
+        th.level_params(th.max_level() + 1)
 
 
 def test_a_level_section_overrides_its_keys(monkeypatch):

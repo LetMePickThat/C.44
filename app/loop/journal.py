@@ -25,9 +25,12 @@ import numpy as np
 
 from .interface import INTERFACE_VERSION, Echo, Look
 
-JOURNAL_VERSION = 5              # 2 (RMPv2 R1 e): echo.path_loss_db; 3 (R1 f): det.*; 4 (gap E): det.job, conf.*,
+JOURNAL_VERSION = 6              # 2 (RMPv2 R1 e): echo.path_loss_db; 3 (R1 f): det.*; 4 (gap E): det.job, conf.*,
 #                                  the confirmation looks and their echoes with the others; 5 (gap F): trk.* (the
-#                                  track events), the track update looks with the confirmation looks
+#                                  track events), the track update looks with the confirmation looks; 6: det.dir_meas
+#                                  (the measured direction the plot shows, NaN when none; a version 5 journal is read
+#                                  with none)
+_READ_VERSIONS = (5, 6)
 _LOOK_FIELDS = ("look_id", "t_s", "face", "band", "dir_ship", "freq_ghz", "pol", "waveform", "hpbw_deg")
 _ECHO_FIELDS = ("look_id", "range_km", "range_rate_mps", "off_u_deg", "off_v_deg", "rcs_dbsm", "snr_db", "path_loss_db")
 
@@ -70,6 +73,8 @@ def write(path: str, meta: dict, looks: Sequence[Look], echoes: Sequence[Echo], 
         dt = {"look_id": np.int64, "face": np.int8, "band": "U2", "echo_index": np.int64, "job": np.int64}.get(
             name, np.float64)
         z[f"det.{name}"] = np.array(vals, dt)
+    z["det.dir_meas"] = np.array([(np.nan,) * 3 if d.dir_meas is None else d.dir_meas for d in detections],
+                                 np.float64).reshape(-1, 3)
     for name in _CONF_FIELDS:
         dt = {"job": np.int64, "sector": "U32", "face": np.int8, "status": "U12", "look_id": np.int64,
               "false_alarm": np.bool_, "stages": np.int64}.get(name, np.float64)
@@ -86,10 +91,10 @@ def write(path: str, meta: dict, looks: Sequence[Look], echoes: Sequence[Echo], 
 def read(path: str) -> dict:
     """{"meta", "looks": [Look], "echoes": [Echo]}; ValueError for another journal or interface version."""
     with np.load(path, allow_pickle=False) as z:
-        for key, want in (("journal_version", JOURNAL_VERSION), ("interface_version", INTERFACE_VERSION)):
+        for key, want in (("journal_version", _READ_VERSIONS), ("interface_version", (INTERFACE_VERSION,))):
             got = int(z[key])
-            if got != want:
-                raise ValueError(f"{path}: {key} {got}, this tool reads {want}")
+            if got not in want:
+                raise ValueError(f"{path}: {key} {got}, this tool reads {', '.join(str(w) for w in want)}")
         meta = json.loads(str(z["meta"]))
         n = len(z["look.look_id"])
         looks: List[Look] = [Look(look_id=int(z["look.look_id"][k]), t_s=float(z["look.t_s"][k]),
@@ -110,10 +115,12 @@ def read(path: str) -> dict:
                                path_loss_db=float(cols["path_loss_db"][k])))
         from .outcome import Detection
         nd = len(z["det.look_id"])
+        dm = z["det.dir_meas"] if "det.dir_meas" in z.files else np.full((nd, 3), np.nan)
         dets = [Detection(int(z["det.look_id"][k]), float(z["det.t_s"][k]), int(z["det.face"][k]),
                           str(z["det.band"][k]), float(z["det.range_km"][k]), float(z["det.range_rate_mps"][k]),
                           float(z["det.off_u_deg"][k]), float(z["det.off_v_deg"][k]), float(z["det.snr_db"][k]),
-                          int(z["det.echo_index"][k]), int(z["det.job"][k])) for k in range(nd)]
+                          int(z["det.echo_index"][k]), int(z["det.job"][k]),
+                          None if np.isnan(dm[k]).any() else tuple(float(c) for c in dm[k])) for k in range(nd)]
         nc = len(z["conf.job"])
         conf = [{name: z[f"conf.{name}"][k].item() for name in _CONF_FIELDS} for k in range(nc)]
         nt = len(z["trk.t_s"])

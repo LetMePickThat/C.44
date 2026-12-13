@@ -818,6 +818,9 @@ def test_player_clock_to_engine_adapter(small_plan, tmp_path, monkeypatch):
     for p, d in zip(plots, full.detections):
         assert p.t_s == d.t_s and p.range_km == d.range_km and p.false_alarm == (d.echo_index < 0)
         assert np.linalg.norm(p.pos_ship_km) == pytest.approx(d.range_km)
+        if d.dir_meas is not None:                      # (confirmed: drawn at the measured direction, user 13 Dec)
+            assert np.allclose(p.dir_ship, d.dir_meas)
+            continue
         u_c = np.asarray(looks[d.look_id].dir_ship, float)
         off = np.degrees(np.arccos(np.clip(np.dot(p.dir_ship, u_c / np.linalg.norm(u_c)), -1.0, 1.0)))
         assert off == pytest.approx(np.hypot(d.off_u_deg, d.off_v_deg), abs=0.01)
