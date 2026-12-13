@@ -6,6 +6,9 @@ MAKE_SCREENSHOTS -- before / after captures of the three tools' windows for the 
 
   python make_screenshots.py before        every capture with the former look   -> before_*.png
   python make_screenshots.py after         every capture with the rationalised look -> after_*.png
+  python make_screenshots.py after_v2      every capture with the mission-software look (v2) -> after_v2_*.png
+                                           (the same windows, plus "charts": the profile and the scheduler's
+                                           timeline drawn on SYNTHETIC data, no computation, to check their colours)
   python make_screenshots.py one APP STATE OUT.png    one capture (used by the two above, one process each)
 
 Each capture opens a real window for a few seconds (the 3D view needs a real OpenGL window: an offscreen platform
@@ -38,6 +41,7 @@ SHOTS = [                       # (app, state, file stem)
     ("player", "kkv", "player_kkv"),
     ("player", "kkv_menu", "player_menu"),
 ]
+V2_ONLY = [("charts", "synthetic", "charts")]
 
 
 def _one(app_name: str, state: str, out: str) -> None:
@@ -55,6 +59,9 @@ def _one(app_name: str, state: str, out: str) -> None:
     from radar.estimate import background
     background.pause_estimate(True)                   # (nothing computed behind the capture)
     extra = {}
+    if app_name == "charts":
+        _charts(app, out)
+        return
     if app_name == "scenario":
         from ui.gui.scenario_window import ScenarioWindow
         win = ScenarioWindow(KKV if state.startswith("kkv") else None)
@@ -128,10 +135,62 @@ def _one(app_name: str, state: str, out: str) -> None:
     app.exec_()
 
 
+def _charts(app, out: str) -> None:
+    """The profile's timeline and the scheduler's Gantt on synthetic data (illustration of the colours only: no
+    profile, no replay computed), one above the other, grabbed off screen (plain QWidgets, no 3D view)."""
+    import math
+    from PyQt5.QtWidgets import QVBoxLayout, QWidget
+    from ui.suite.profile_tab import Timeline
+    from ui.suite.timeline_window import Gantt, search_colors
+    n = 60
+    ts = [10.0 * i for i in range(n)]
+    states = lambda k: ["held" if (i + 7 * k) % 23 < 15 else "degraded" if (i + 7 * k) % 23 < 20 else "lost"
+                        for i in range(n)]
+    prof = {"t_s": ts, "duration_s": ts[-1], "load_ceiling": 0.9,
+            "volumes": {f"S0{k + 1}": {"state": states(k), "hole": [0.3 * (1 + math.sin(i / 5 + k)) / 2
+                                                                     for i in range(n)]} for k in range(3)},
+            "faces": {str(f): {r: [0.5 + 0.45 * math.sin(i / (6 + f) + j) for i in range(n)]
+                               for j, r in enumerate(("energy", "S time", "Ku time"))} for f in range(4)},
+            "events": [{"t_s": 150.0, "object": "S01", "what": "lost", "flagged": True}]}
+    tl = Timeline()
+    tl.set_profile(prof)
+    tl.set_cursor(300.0)
+    tl.set_exact_marks([(150.0, True, 0), (420.0, False, 1)])
+    g = Gantt()
+    kinds = ("cal", "search", "confirm", "init", "update", "burn_through", "search")
+    rows = []
+    for k in range(8):
+        ev = []
+        t = 0.0
+        for i in range(400):
+            kind = kinds[(i * 3 + k) % len(kinds)]
+            d = 0.004 + 0.003 * ((i + k) % 4)
+            ev.append((t, d, f"S0{1 + i % 3}", kind, (2 if kind == "search" else 3,), t, i % 37 == 0, None))
+            t += d + 0.002
+        rows.append({"name": f"F{k // 2 + 1} {'S' if k % 2 == 0 else 'Ku'}", "events": ev,
+                     "starts": [e[0] for e in ev], "pauses": [(0.3 + 0.1 * k, 0.05)], "focus": k < 2})
+    g.set_rows(rows, search_colors(["S01", "S02", "S03"]), 2.0)
+    g.t1 = 1.0
+    page = QWidget()
+    v = QVBoxLayout(page)
+    v.addWidget(tl, 3)
+    v.addWidget(g, 2)
+    page.resize(1600, 950)
+    page.show()
+    from PyQt5.QtCore import QTimer
+
+    def snap():
+        page.grab().save(out)
+        print("saved", out)
+        app.quit()
+    QTimer.singleShot(800, snap)
+    app.exec_()
+
+
 def _all(prefix: str, classic: bool) -> None:
     env = dict(os.environ)
     env["RADAR_THEME"] = "classic" if classic else "rationalised"
-    for app_name, state, stem in SHOTS:
+    for app_name, state, stem in SHOTS + (V2_ONLY if prefix == "after_v2" else []):
         out = os.path.join(HERE, f"{prefix}_{stem}.png")
         t0 = time.time()
         subprocess.run([sys.executable, os.path.abspath(__file__), "one", app_name, state, out], env=env,
@@ -144,5 +203,7 @@ if __name__ == "__main__":
         _one(*sys.argv[2:5])
     elif sys.argv[1] == "before":
         _all("before", True)
+    elif sys.argv[1] == "after_v2":
+        _all("after_v2", False)
     else:
         _all("after", False)
