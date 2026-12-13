@@ -19,9 +19,10 @@ their cells with the planner's own mask function (optimizer.Sphere._mask). The c
 bit (the sums of 1 / N_SHIFTS rebuilt in the planner's order), for every shape; the shortcut exists for caps (every
 volume of the test scenarios), a box or a rect evaluates every cell of its candidate squares (exact, slower).
 
-Not here (RT-3): the cells blinded by the sky (the planner's keep mask). The counts are those of
-positions_table(keep=None) on the volume's mask, its relief included when the volume carries one ("_relief", RT-4
-computes it; the squares wholly inside a relieved volume then test their cells against the relief only).
+The cells blinded by the sky (the planner's keep mask, RT-3: radar/rt/livesky.py) are given as `blind`: the squares
+holding one are decided cell by cell. The counts are those of positions_table(keep) on the volume's mask, its relief
+included when the volume carries one ("_relief", RT-4 computes it; the squares wholly inside a relieved volume then
+test their cells against the relief only).
 """
 from __future__ import annotations
 
@@ -194,25 +195,37 @@ def _whole(sec: dict) -> bool:
     return False
 
 
-def _any_cell(lat: FaceLattice, idx: np.ndarray, sph: "mo.Sphere", test, stats: Optional[dict]) -> np.ndarray:
-    """Per pointing idx: does a raster cell of its square pass test(phi, eps) (bool per cell)?"""
-    if not len(idx):
-        return np.zeros(0, dtype=bool)
+def _csr(lat: FaceLattice, idx: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+    """(positions in lat.cells of the cells of the squares of pointings idx, first position of each pointing)."""
     lo, hi = lat.start[idx], lat.start[idx + 1]
     ln = hi - lo
     first = np.cumsum(ln) - ln
-    sel = np.repeat(lo, ln) + (np.arange(int(ln.sum())) - np.repeat(first, ln))
+    return np.repeat(lo, ln) + (np.arange(int(ln.sum())) - np.repeat(first, ln)), first
+
+
+def _any_cell(lat: FaceLattice, idx: np.ndarray, sph: "mo.Sphere", test, stats: Optional[dict],
+              blind: Optional[np.ndarray] = None) -> np.ndarray:
+    """Per pointing idx: does a raster cell of its square pass test(phi, eps) (bool per cell) and is it not blind
+    (blind: bool per raster cell, flat; the sky's keep <= 0.5, as optimizer._swept)?"""
+    if not len(idx):
+        return np.zeros(0, dtype=bool)
+    sel, first = _csr(lat, idx)
     uc, inv = np.unique(lat.cells[sel], return_inverse=True)
-    mk = test(sph.phi.ravel()[uc], sph.eps.ravel()[uc])[inv]
+    ok = test(sph.phi.ravel()[uc], sph.eps.ravel()[uc])
+    if blind is not None:
+        ok = ok & ~blind[uc]
+    mk = ok[inv]
     if stats is not None:
         stats["cell_points"] = stats.get("cell_points", 0) + len(idx)
         stats["cells"] = stats.get("cells", 0) + len(uc)
     return np.add.reduceat(mk.astype(np.int64), first) > 0
 
 
-def counted(lat: FaceLattice, sec_ship: dict, sph: "mo.Sphere", stats: Optional[dict] = None) -> np.ndarray:
+def counted(lat: FaceLattice, sec_ship: dict, sph: "mo.Sphere", stats: Optional[dict] = None,
+            blind: Optional[np.ndarray] = None) -> np.ndarray:
     """Bool per pointing of lat: counted for the volume sec_ship (resolved in the ship frame; its relief, the key
-    "_relief", taken out as optimizer.Sphere.mask does)."""
+    "_relief", taken out as optimizer.Sphere.mask does); blind: the raster cells the sky blinds (bool, flat; RT-3,
+    optimizer.positions_table's keep <= 0.5), None = none."""
     n = len(lat.face)
     relief = sec_ship.get("_relief")
     sec = {k: v for k, v in sec_ship.items() if k != "_relief"}
@@ -231,33 +244,64 @@ def counted(lat: FaceLattice, sec_ship: dict, sph: "mo.Sphere", stats: Optional[
         outer = ang - lat.crad > rad + _MARGIN_DEG
     else:                                    # (a box, a rect: every cell of every square evaluated)
         inner, outer = np.zeros(n, dtype=bool), np.zeros(n, dtype=bool)
-    edge = np.flatnonzero(~(inner | outer))
     out = np.zeros(n, dtype=bool)
+    if blind is not None:
+        # RT-3: an inner square holding a blinded cell is decided cell by cell (its other cells may still count)
+        cand = np.flatnonzero(inner)
+        if len(cand):
+            sel, first = _csr(lat, cand)
+            hit = np.add.reduceat(blind[lat.cells[sel]].astype(np.int64), first) > 0
+            if hit.any():
+                inner = inner.copy()
+                inner[cand[hit]] = False
+                if relief is None:          # (inside the volume: only the blinded cells fail)
+                    h = cand[hit]
+                    out[h] = _any_cell(lat, h, sph, lambda ph, ep: np.ones(len(ph), dtype=bool), stats, blind)
+                    outer = outer.copy()
+                    outer[h] = True         # (settled)
+    edge = np.flatnonzero(~(inner | outer))
     if relief is None:
         out[inner] = True
-        out[edge] = _any_cell(lat, edge, sph, lambda ph, ep: mo.Sphere._mask(_Cells(ph, ep), sec), stats)
+        out[edge] = _any_cell(lat, edge, sph, lambda ph, ep: mo.Sphere._mask(_Cells(ph, ep), sec), stats, blind)
     else:
         ii = np.flatnonzero(inner)
-        out[ii] = _any_cell(lat, ii, sph, lambda ph, ep: ~mo.relief_cells(relief, ph, ep), stats)
+        out[ii] = _any_cell(lat, ii, sph, lambda ph, ep: ~mo.relief_cells(relief, ph, ep), stats, blind)
         out[edge] = _any_cell(lat, edge, sph, lambda ph, ep: mo.Sphere._mask(_Cells(ph, ep), sec)
-                              & ~mo.relief_cells(relief, ph, ep), stats)
+                              & ~mo.relief_cells(relief, ph, ep), stats, blind)
     return out
 
 
+def blind_cells(keep: Optional[np.ndarray], m: np.ndarray) -> Optional[np.ndarray]:
+    """The raster cells of mask m that the sky's keep share blinds (keep <= 0.5, optimizer._swept), flat bool; None
+    when there is none (the counts are then positions_table(keep=None)'s, as optimizer.search_positions)."""
+    if keep is None:
+        return None
+    b = m & (np.asarray(keep) <= 0.5)
+    if not (np.asarray(keep)[m] < 1.0).any() or not b.any():
+        return None
+    return b.ravel()
+
+
 def positions(sec_ship: dict, f_ghz: float, spacings: Tuple[float, ...], eps_min: float = -90.0,
-              eps_max: float = 90.0, stats: Optional[dict] = None) -> Dict[float, np.ndarray]:
+              eps_max: float = 90.0, stats: Optional[dict] = None,
+              blind: Optional[np.ndarray] = None) -> Dict[float, np.ndarray]:
     """{spacing: [4, nb] positions per face and 1-deg scan bin} of a volume resolved in the ship frame: the planner's
-    positions_table(keep=None) on the volume's mask, for each spacing."""
+    positions_table(keep) on the volume's mask, for each spacing (blind: blind_cells(keep, mask), None = no cell
+    blinded)."""
     sph = mo._sphere(eps_min, eps_max)
     out = {}
     gkey = mo.sector_geometry_key(sec_ship)
+    bkey = None
+    if blind is not None:
+        import hashlib
+        bkey = hashlib.blake2b(np.flatnonzero(blind).tobytes(), digest_size=16).hexdigest()
     for sp in spacings:
-        key = (gkey, float(eps_min), float(eps_max), float(f_ghz), float(sp))
+        key = (gkey, float(eps_min), float(eps_max), float(f_ghz), float(sp), bkey)
         with _LOCK:
             got = _COUNTS.get(key)
         if got is None:                  # (a volume whose place on the faces did not change: its counts kept)
             lat = face_lattice(eps_min, eps_max, f_ghz, sp)
-            got = lat.counts(counted(lat, sec_ship, sph, stats))
+            got = lat.counts(counted(lat, sec_ship, sph, stats, blind))
             got.setflags(write=False)
             with _LOCK:
                 _COUNTS[key] = got
@@ -296,3 +340,53 @@ def face_split(sec_ship: dict, f_ghz: float, eps_min: float = -90.0, eps_max: fl
     faces = {k: float(w[own == k].sum()) / tot for k in range(4)}
     faces = {k: v for k, v in faces.items() if v > 0.0}
     return {"faces": faces, "hole": max(0.0, 1.0 - sum(faces.values())), "sr": tot}
+
+
+# ----------------------------------------------------------------------------- the volume's raster mask (RT-3)
+_MASKS: Dict[tuple, np.ndarray] = {}
+_DIRS: Dict[tuple, np.ndarray] = {}
+
+
+def mask(sec_ship: dict, sph: "mo.Sphere") -> np.ndarray:
+    """optimizer.Sphere.mask(sec_ship) (relief included), the same array, in a few milliseconds for a cap: the raster
+    cells wholly in / out of it by a dot product with a margin of _MARGIN_DEG, the planner's own formula on the cells
+    of the edge only. Kept per volume place (read-only)."""
+    key = (sph.window, mo.sector_geometry_key(sec_ship))
+    with _LOCK:
+        got = _MASKS.get(key)
+    if got is not None:
+        return got
+    sec = {k: v for k, v in sec_ship.items() if k != "_relief"}
+    if sec.get("shape") == "cap" and not _whole(sec):
+        d = _DIRS.get(sph.window)
+        if d is None:
+            p, e = np.radians(sph.phi.ravel()), np.radians(sph.eps.ravel())
+            d = _DIRS[sph.window] = np.stack([np.cos(e) * np.cos(p), np.cos(e) * np.sin(p), np.sin(e)], axis=1)
+        c0 = np.array([math.cos(math.radians(sec["eps0_deg"])) * math.cos(math.radians(sec["phi0_deg"])),
+                       math.cos(math.radians(sec["eps0_deg"])) * math.sin(math.radians(sec["phi0_deg"])),
+                       math.sin(math.radians(sec["eps0_deg"]))])
+        fm = sec.get("frame_m")
+        if fm is not None:
+            c0 = np.asarray(fm, float).reshape(3, 3).T @ c0
+        rad = float(sec["radius_deg"])
+        dot = d @ c0
+        hi = math.cos(math.radians(max(rad - _MARGIN_DEG, 0.0)))
+        lo = math.cos(math.radians(min(rad + _MARGIN_DEG, 180.0)))
+        m = dot > hi
+        edge = np.flatnonzero((dot >= lo) & ~m)
+        if len(edge):
+            m[edge] = mo.Sphere._mask(_Cells(sph.phi.ravel()[edge], sph.eps.ravel()[edge]), sec)
+        m = m.reshape(sph.phi.shape)
+    else:
+        m = np.ones(sph.phi.shape, dtype=bool) if _whole(sec) else mo.Sphere._mask(sph, sec)
+    relief = sec_ship.get("_relief")
+    if relief:
+        idx = np.flatnonzero(m)
+        m = m.copy()
+        m.ravel()[idx] = ~mo.relief_cells(relief, sph.phi.ravel()[idx], sph.eps.ravel()[idx])
+    m.setflags(write=False)
+    with _LOCK:
+        _MASKS[key] = m
+        if len(_MASKS) > 64:
+            _MASKS.pop(next(iter(_MASKS)))
+    return m
