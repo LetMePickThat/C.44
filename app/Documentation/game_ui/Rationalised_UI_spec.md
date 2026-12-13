@@ -1,6 +1,8 @@
 # Rationalised UI: specification of the windows' chrome
 
-Status: prototype, 13 December 2026 (branch of the agent's worktree, not merged). Scope: the chrome of the three tools:
+Status: prototype, 13 December 2026 (branch of the agent's worktree, not merged). Sections 1-10: the rationalised
+look (v1). Section 11: the mission-software look (v2, branch `ui-mission-v2`), which replaces v1's palette and
+controls after the user's verdict on v1. Scope: the chrome of the three tools:
 menus, header lines, buttons, switches, value boxes, panels, tabs, status bars, dialogs, fonts and their colours.
 **Out of scope and unchanged**: the 3D views' own colours (bodies, tracks, identity colours, plots, beams, volumes,
 background, view frames), every computation, model, parameter value and behaviour of the radar and the simulation.
@@ -332,10 +334,10 @@ File tidied after the window fills it, Tools, Help, Exit / Ctrl+Q), `theme.pick`
 
 1. The switches keep the colour of their view (blue / green / orange).
 2. Everything dark: the profile and timeline charts redrawn on the dark field (their data colours kept, checked for
-   contrast) -- to do.
+   contrast) -- done in v2 (section 11.4).
 3. The Player's `No propagation yet` status stays.
 4. Yes: `UI size - / +` at the same place in the three tools, and so are the view options and the shared menus
-   (same panel, same order, same position) -- to do.
+   (same panel, same order, same position) -- done in v2 (section 11.4).
 5. (Calculate / |< overlap) and 6. (imports after ui/suite -> ui/common): handled at the merge.
 
 ## 10. How to compare
@@ -349,3 +351,127 @@ set RADAR_THEME=classic   (Windows cmd, then any .bat: former look; unset: ratio
 Screenshots: `Documentation/game_ui/rationalised/before_*.png` and `after_*.png`, made by
 `Documentation/game_ui/rationalised/make_screenshots.py before|after` (real windows for a few seconds each: the 3D
 view needs a real OpenGL window).
+
+---
+
+## 11. Mission-software look (v2)
+
+Branch `ui-mission-v2` (from the v1 branch), 13 December 2026. The user's verdict on v1: *"better than the original,
+but not yet satisfactory. It looks too much like a computer application, and not enough like mission software
+embedded in a ship."* And on the first invented designs: *"too LLM"* (no glow, no corner brackets, no chamfers, no
+decorative grids, no buzzword titles). v2 keeps every window's structure, every name and every decision of the user;
+it changes how the chrome reads.
+
+Reference images: `Documentation/game_ui/Reference images/` (main checkout; the Orion captures now in its `ORION/`
+sub-folder: `ORION/Capture d'écran 2026-12-13 1238xx.png`, written `ORION/...123811` below).
+
+### 11.1 What makes the references read as embedded (and v1 as a desktop application)
+
+Looked at in every image, the differences with v1 were:
+
+| # | Embedded display (seen) | v1 (desktop) |
+|---|---|---|
+| a | The work surface is **black**; the frame round it is a **neutral grey bezel**; no blue tint (Orion all captures, F-35 `1716842622281.jpg`, Virginia `US_Navy_..._(SSN_774)...jpg`, TMA `ModNavalWar-camp-scen-tma1_s1.webp`) | blue-grey panels `#1a1e23`, a "dark mode" of a desktop app |
+| b | The top of a page is a **band**: page name, time, the active page lit green (Orion `ORION/...123811`: `Flight.PFD | G 034/22:15:23 | Flight.Abort`; TMA: `TARGET MOTION ANALYSIS ... HDG SPD DEP`); commands are **keys in a fixed row** (F-35 portal keys `TWS CMDS ACS FLCS LIGHTS SFD`; SimCWP `1108122965.jpg`: two rows of equal flat keys) | an OS menu bar: `File Tools Help` as plain words |
+| c | **Soft keys**: one rectangle, a frame, the legend in capitals; state by fill (TMA `APPLY RESET DELETE SNAPSHOT`; F-35 boxed `FCR`, `HSD`; Orion `Norm` green-filled, `ORION/...123907`) | mixed-case desktop buttons with 2 px rounding |
+| d | Each panel has a **title strip** across its top (Orion `eProc-1`, `EPS.Sum`, `GNC.Switch` bands, `ORION/...123849`, `...123907`; IRIS `66a7ba42...EchoGuardCapture...jpeg` header band) | a small legend floating above a frame (a Windows group box) |
+| e | **Values in monospace**, in boxes, **green** when live (Orion `Vi 0.03`, `H 1250`, `-1556`, `ORION/...123827`; Virginia: every value green; F-35 MFD stroke font; TMA digits) | proportional font, light grey values |
+| f | **Data entry** marked: editable values boxed with steppers and an outline colour (TMA amber boxes with small steppers; F-35 cyan keypad, `1716842622281.jpg`) | Windows spin boxes with raised arrow buttons |
+| g | **Column heads** in small grey capitals on a band (SimCWP MTCD list; IRIS track table) | mixed-case header sections |
+| h | **Status strip** at the bottom in framed cells (Virginia: `DG Normal`, `Shutdown initiated by: ...`; IRIS: coordinate cells at the bottom) | a desktop status bar (plain text) |
+| i | **No desktop widget idioms**: no pill switches, no scroll bars with arrows, no file/folder icons in menus | iOS-style pill switches, Windows menu icons (page, folder, floppy) |
+| j | Lines 1 px, square corners, no gradient, no glow, no shadow (all) | radius 2 px |
+
+### 11.2 The rules (each with the image it comes from)
+
+| # | Rule | From |
+|---|---|---|
+| M1 | Black display surface (`DISPLAY` `#050606`, boxes `FIELD` `#000000`) inside a neutral grey bezel (`BEZEL` `#141618`); greys without blue | a: Orion `ORION/*`, Virginia, F-35 `1716842622281.jpg` |
+| M2 | **Top band**: the menu bar drawn as a row of boxed **function keys** in capitals of equal size (`FILE  TOOLS  HELP`), the menus still real menus (Alt+F, hover from one to the next) | b: F-35 portal keys, SimCWP top rows |
+| M3 | **Page title** at the right end of the top band: the tool's name in capitals, monospace, lit green (the page shown) | b: Orion `ORION/...123811` (`Flight.Abort` in the green band), TMA title |
+| M4 | **Menus as a framed command page**: black, 1 px frame, monospace items, the item under the pointer green-framed and filled, **no icons** | i; Orion pop-up `He X-feed Valve` (`ORION/...123849`) |
+| M5 | **Soft keys**: every push / tool button flat, square, 1 px frame, legend in capitals (Bahnschrift SemiCondensed); engaged: green fill + green frame; main action green; destructive: red frame. A key whose legend holds a value (a digit: `Calculate: ... (t = 330 s)`, `|<`, `x100`) keeps it as written | c: TMA keys, Orion `Norm`, F-35 boxed legends |
+| M6 | **Page keys**: the RMP's modes (tabs) are boxed keys of the same family, the page shown green-filled | b, c: Orion green active page band, F-35 boxed selected portal |
+| M7 | **Panel title strip**: each group box a black panel whose top edge is an 18 px grey strip carrying its legend in capitals | d: Orion `eProc-1`, `EPS.Sum`; IRIS header band |
+| M8 | **Values in monospace** (Consolas): boxes, tables, lists, trees, menus, the Info table, the alerts | e: Orion, F-35, TMA |
+| M9 | **Live values green** in their black box (`DATA` `#5fe39a`); read-only boxes light grey; the box being typed in **cyan**-framed | e, f: Orion boxed values, Virginia; F-35 cyan data-entry keys |
+| M10 | **Steppers** of spin boxes and combos: bare small triangles in a 12 px column, no raised button; brighter under the pointer | f: TMA steppers |
+| M11 | **Column heads** in small grey capitals on the band | g: SimCWP, IRIS |
+| M12 | **Status band**: the status bar's cells each framed on black, the validation lit as an annunciator (`SCENARIO VALID` green frame, invalid red frame and fill) | h: Virginia bottom strip, IRIS |
+| M13 | **Switches** keep their view's colour (blue global, green ship, orange orbital; RMP blue: its global view; user 9.2-1) and are drawn as a **square track and square knob**; check boxes stay square annunciators lit green; scroll bars 7 px bars without arrows or track | i, j |
+| M14 | **Colour = meaning only**: green selected / engaged / live value, cyan data entry, amber caution, red warning; the views keep their own colours | all; v1 section 3 |
+| M15 | **Same layout in the three tools**: top band (function keys, page title) / the work column left of the 3D view with the **3D VIEW panel at its top** (views + Recenter view, UI size, then the sections) / the view / the status band (user 9.2-4) | b; the user |
+| M16 | **Charts on the display's black**: dim grid, grey legends, data colours kept, any data mark under 3:1 on black lightened in its own hue (user 9.2-2) | a |
+
+Not taken, on purpose: Orion's chamfered key corners and slanted title-band separators, F-35's hatched warning
+frames, coloured glows, the bezel's screws (the user: no gimmicks); a magenta selection (Orion uses it for one step
+of a procedure; the tools have no equivalent).
+
+### 11.3 Palette v2 (`ui/theme/tokens.py`)
+
+| Token | Hex | Role |
+|---|---|---|
+| `BEZEL` | `#141618` | window background, splitter handles |
+| `BAND` | `#25282c` | top band, status band, panels' title strips, column heads, RMP page row |
+| `KEY` / `KEY_HOVER` | `#2b2f33` / `#3a3f44` | soft key at rest / under the pointer |
+| `DISPLAY` | `#050606` | panels, menus, disabled keys |
+| `FIELD` / `FIELD_ALT` | `#000000` / `#0a0b0c` | boxed values, lists, tables / alternate rows |
+| `LINE` / `LINE_2` | `#383c41` / `#6c7279` | panel frames, grid / frames of keys and boxes |
+| `TEXT` / `TEXT_2` / `TEXT_3` | `#e6e8ea` / `#9ca2a8` / `#5b6066` | values and commands / legends / disabled |
+| `DATA` | `#5fe39a` | a live value in its box |
+| `SELECT` / `SELECT_FILL` / `SELECT_HOVER` | `#3fd581` / `#17542d` / `#1f6c3a` | selected, engaged, main action, page title |
+| `FOCUS` | `#4fc6dc` | the box being typed in, keyboard focus |
+| `CAUTION`, `WARNING` (+ fills) | `#f0b23a`, `#ff5a52` | unchanged from v1 |
+
+Contrast (WCAG) on `FIELD`: `TEXT` 17.1, `TEXT_2` 8.2, `DATA` 12.9, `SELECT` 11.1, `FOCUS` 10.4, `WARNING` 6.8,
+`CAUTION` 11.1, `TEXT_3` 3.3 (disabled only). `TEXT` on `KEY` 11.0, on `SELECT_FILL` 7.3; `TEXT_2` on `BAND` 5.7.
+Fonts: Bahnschrift 9 pt (text), Bahnschrift SemiCondensed (keys and legends in capitals), Consolas 9 pt (values).
+
+### 11.4 What changed per tool
+
+Common (`ui/theme/`): tokens v2, stylesheet v2 (rules M1-M14), `chrome.install_menu_bar` adds the page title and
+strips the menus' icons, `chrome.Legends` puts keys, page keys, function keys and column heads in capitals through
+their font (the code's texts untouched), `controls.Toggle.SQUARE` (the switch's square shape, set by the theme; the
+classic look keeps the rounded one), the switches' on-colour no longer overridden (their view's colour, user 9.2-1),
+`theme.chart()` / `theme.mark()` for the charts, `theme.tint_text()` for the tinted vector boxes.
+
+- **Scenario Editor**: top band `FILE TOOLS HELP` + `SCENARIO EDITOR`; the 3D VIEW panel moved above the Info box,
+  `UI size` on its second line (was at the bottom under a `UI` title); value boxes green monospace; status band cells
+  (`KKV test.json`, `SCENARIO VALID` lit, preview state, progress).
+- **RMP**: top band + `RADAR MISSION PREPARATION`; the modes as page keys (`MISSION PREPARATION  PROFILE  RESULTS`)
+  on the band under it; the 3D VIEW panel unchanged in place and order (it was already the model); the Profile tab's
+  chart and the Results' scheduler timeline on black (`after_v2_charts.png`); switches blue again (v1 had made them
+  green: user 9.2-1).
+- **Player**: top band + `RADAR MISSION PLAYER`; the 3D VIEW panel above the Info box with `UI size` on its second
+  line, as in the two other tools; `No propagation yet` kept in the status band (user 9.2-3).
+- **Classic look** (`--classic-ui`, `RADAR_THEME=classic`): unchanged, except the layout decision of 9.2-4 (3D VIEW
+  panel on top, UI size on its second line in the Editor and the Player), applied in both looks as a decision of the
+  user on the tools, not on the look.
+
+Screenshots: `rationalised/after_v2_*.png`, the same windows as `after_*.png`, plus `after_v2_charts.png` (the
+profile chart and the scheduler's timeline drawn on **synthetic** data, to check their colours: no profile and no
+replay was computed). Script: `rationalised/make_screenshots.py after_v2`.
+
+### 11.5 Open points (defaults [D] applied)
+
+1. **No clock in the top band** [D]. Orion, TMA and IRIS show the time in the band; the host's clock would show
+   2026 in a 2050 mission. Alternative: the mission time of the instant shown (it is in the playback row today).
+2. **Dialogs stay OS windows** [D] (Parameters, Mission settings, sector editor, About, the timeline): themed as
+   pages (black, keys, title band in the header), but with the Windows frame. Turning some into in-page panels (e.g.
+   Mission settings as a page of the RMP's column) changes the structure: to decide one by one.
+3. **The window's own title bar** (Windows) stays [D]. A frameless "console" window (the band as title bar, its own
+   minimise / close keys) is possible; it would also change how windows are moved and snapped.
+4. **Status-band font**: the cells keep the body font (Bahnschrift) [D]; monospace there truncated labels whose
+   width the tools compute before they join the bar.
+5. **Value colour**: green for every editable value [D] (Orion); TMA uses amber for editable values and green for
+   the computed ones, but amber is the caution colour here.
+6. **Keys in capitals** except when the legend holds a digit [D]; the view buttons (`GLOBAL VIEW`...) are in capitals
+   and keep their view colours.
+7. **The RMP's badges** (`ESTIMATE PAUSED - PLAN RUNNING`, the source badges) keep their own colours (annunciators
+   with their own code); the narrower right column wraps the first one on two lines at 1600 px.
+8. The `Calculate` / `|<` overlap and the `ui/suite` -> `ui/common` imports: at the merge (9.2-5), unchanged.
+9. The Results tab: its side column squeezes the 3D VIEW panel's switches at 1600 px (already so in v1,
+   `after_prep_results.png`); its keys `Monte-Carlo`, `Cancel`, `Report`, `Verify...` keep their desktop icons
+   (from the code, not the menus): to remove with the user's OK.
+10. The 3D views' own overlays (fps counter, labels, the Results view's light background) are the views' colours:
+    unchanged by rule.
