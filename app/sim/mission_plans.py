@@ -49,6 +49,13 @@ SCAN_STEP_S = float(P.get("tool.mission_plans.scan_step_s"))
 SKY_TRIGGER_DEG = float(P.get("tool.mission_plans.sky_trigger_deg"))           # a body moved this much (ship frame)
 SKY_TRIGGER_DIST = float(P.get("tool.mission_plans.sky_trigger_dist_pct")) / 100.0   # or its apparent size changed
 KINDS = ("EXACT", "RULES", "LIGHT")
+# "same inputs" check (quick win 2 of Documentation/Realtime_pointing_model.md, user 13 December 2026): settings under
+# tool.display.plan_reuse so that they stay out of the parameter stamp (the stored sets remain valid)
+_R = "tool.display.plan_reuse."
+REUSE_SAME_INPUTS = bool(P.get(_R + "same_inputs"))
+REUSE_DEG = float(P.get(_R + "geometry_deg"))
+REUSE_DIST = float(P.get(_R + "radius_pct")) / 100.0
+REUSE_CLOSING_MPS = float(P.get(_R + "closing_mps"))
 
 
 class MissionPlansError(Exception):
@@ -230,6 +237,86 @@ def _plan_one(mission: dict, kind: str, t: float) -> dict:
     return rules.plan(mission, kind=kind, keep_plans=True, diagnostics=False)
 
 
+# ----------------------------------------------------------------------------- "same inputs" (quick win 2)
+# KKV test's ten REFERENCE plans were one plan computed ten times (75 min, Realtime_pointing_model.md 2.1). Before a plan
+# is computed, its inputs are compared with those of the last plan computed in the set; the same inputs -> that plan is
+# taken again for the instant (marked "reused_from_t_s"), its scans and look tables made for the instant's own mission.
+# The comparison is conservative: the planner receives the mission at t (radar/plan/optimizer.run, radar/estimate/
+# rules.plan), resolved in the ship frame by radar/rf/frames.resolve, so
+#   - every value of the mission is compared EXACTLY (the volumes' requirements, the global values, any other key, the
+#     sky's other keys such as the jammers, each body's id / type / temperatures), except the navigation message
+#     (its whole effect on the planner goes through the frames resolved and the sky in the ship frame, compared below)
+#     and the continuous geometry below;
+#   - every volume's mask on the planner raster (the cells it covers once turned into the ship frame) bit for bit;
+#   - the continuous geometry within tool.display.plan_reuse: each body's centre (and the galactic pole / centre)
+#     within geometry_deg, its apparent radius within radius_pct (rules.sky_close), its closing speed and spread within
+#     closing_mps, each volume's frame rotation within geometry_deg (a whole-sphere cap is invariant: not compared).
+# Compared with the last plan COMPUTED (not with a reused one), so that the small moves never add up.
+_BODY_GEOMETRY = ("phi_deg", "eps_deg", "angular_radius_deg", "closing_mps", "closing_spread_mps")
+
+
+def plan_inputs(mission_t: dict, kind: str) -> dict:
+    """The inputs of a plan of type kind at t that same_inputs() compares (mission_t: the mission at t, as given to
+    the planner)."""
+    import hashlib
+    from radar.plan import optimizer as mo
+    from radar.rf import frames
+    m, _ = frames.resolve(copy.deepcopy(mission_t))
+    g = m.get("global", {}) or {}
+    sph = mo._sphere(float(g.get("eps_min_deg", -90.0)), float(g.get("eps_max_deg", 90.0)))
+    sky = g.get("sky")
+    sky_fixed = None
+    if isinstance(sky, dict):
+        sky_fixed = {k: v for k, v in sky.items() if k not in ("bodies", "galactic")}
+        sky_fixed["bodies"] = [{k: v for k, v in b.items() if k not in _BODY_GEOMETRY} for b in sky.get("bodies") or []]
+        sky_fixed["galactic"] = sorted((sky.get("galactic") or {}).keys()) if "galactic" in sky else None
+    sectors, frames_ = [], []
+    for sec in m.get("sectors", []):
+        sectors.append({k: v for k, v in sec.items() if k not in frames.RESOLVED_FIELDS})
+        mask = np.ascontiguousarray(sph.mask(sec), dtype=bool)
+        sectors[-1]["_mask_sha"] = hashlib.sha256(np.packbits(mask).tobytes()).hexdigest()
+        whole = sec.get("shape") == "cap" and float(sec.get("radius_deg", 0.0)) >= 180.0
+        frames_.append(None if whole else (sec.get("frame_m"), float(sec.get("frame_eps_offset_deg") or 0.0)))
+    rest = {k: v for k, v in mission_t.items() if k not in ("global", "sectors", KEY)}
+    exact = {"kind": str(kind).upper(), "global": {k: v for k, v in g.items() if k not in ("nav", "sky")},
+             "sky": sky_fixed, "sectors": sectors, "rest": rest}
+    digest = hashlib.sha256(json.dumps(exact, sort_keys=True, default=str).encode("utf-8")).hexdigest()
+    return {"exact_sha": digest, "sky": copy.deepcopy(sky), "frames": frames_}
+
+
+def _rotation_deg(a, b) -> float:
+    """Angle (deg) of the rotation between two frame matrices stored flat (None = identity)."""
+    ma = np.eye(3) if a is None else np.asarray(a, float).reshape(3, 3)
+    mb = np.eye(3) if b is None else np.asarray(b, float).reshape(3, 3)
+    c = (float(np.trace(ma.T @ mb)) - 1.0) / 2.0
+    return math.degrees(math.acos(max(-1.0, min(1.0, c))))
+
+
+def same_inputs(a: dict, b: dict) -> Tuple[bool, str]:
+    """(True, "") when the plan inputs b are those of a (plan_inputs; module note above), else (False, the first
+    difference found)."""
+    from radar.estimate import rules
+    if a["exact_sha"] != b["exact_sha"]:
+        return False, "mission values or volume masks differ"
+    if len(a["frames"]) != len(b["frames"]):
+        return False, "volumes differ"
+    for fa, fb in zip(a["frames"], b["frames"]):
+        if (fa is None) != (fb is None):
+            return False, "volume frame differs"
+        if fa is not None and (_rotation_deg(fa[0], fb[0]) >= REUSE_DEG or abs(fa[1] - fb[1]) >= REUSE_DEG):
+            return False, "volume frame turned"
+    sa, sb = a["sky"], b["sky"]
+    if not rules.sky_close(sa, sb, REUSE_DEG, REUSE_DIST):
+        return False, "sky moved"
+    for x, y in zip((sa or {}).get("bodies") or [], (sb or {}).get("bodies") or []):
+        for k in ("closing_mps", "closing_spread_mps"):
+            if (x.get(k) is None) != (y.get(k) is None):
+                return False, f"body {x.get('id')} {k} differs"
+            if x.get(k) is not None and abs(float(x[k]) - float(y[k])) >= REUSE_CLOSING_MPS:
+                return False, f"body {x.get('id')} {k} changed"
+    return True, ""
+
+
 def compute(path: str, kind: str, progress_cb: Optional[Callable[[int, int, str], None]] = None,
             stage_cb: Optional[Callable[[str], None]] = None, cancel_cb: Optional[Callable[[], bool]] = None,
             the_instants: Optional[List[Tuple[float, str]]] = None) -> dict:
@@ -252,6 +339,7 @@ def compute(path: str, kind: str, progress_cb: Optional[Callable[[int, int, str]
     folder = store_dir(path, kind, w.sig, stamp)
     os.makedirs(folder, exist_ok=True)
     out = []
+    src = None              # the last plan computed: {"t", "inputs", "plan"} ("same inputs" check, quick win 2)
     t_all = time.perf_counter()
     prev = pgr.get_cancel()
     if cancel_cb is not None:
@@ -269,6 +357,13 @@ def compute(path: str, kind: str, progress_cb: Optional[Callable[[int, int, str]
                     if plan.get("version") == PLAN_VERSION and plan.get("world_sig") == w.sig \
                             and plan.get("params_stamp") == stamp:
                         rec = dict(plan["summary"], t_s=float(t), why=why, wall_s=plan.get("wall_s", 0.0), reused=True)
+                        if plan.get("reused_from_t_s") is not None:
+                            rec["same_as_t_s"] = float(plan["reused_from_t_s"])
+                        if REUSE_SAME_INPUTS:      # (resume: the reference of the "same inputs" check carried on)
+                            if plan.get("reused_from_t_s") is None:
+                                src = {"t": float(t), "inputs": plan_inputs(plan["mission"], kind), "plan": plan}
+                            elif src is None or abs(src["t"] - float(plan["reused_from_t_s"])) > 1e-6:
+                                src = None         # its source is not the one at hand: no reuse until the next one
                         if plan.get("scans") is None:              # (a plan of before the scans kept: added)
                             stage(f"scans of the plan {i + 1} / {len(ins)} at t = {t:g} s")
                             _scans_and_tables(plan, plan["mission"], f)
@@ -276,9 +371,29 @@ def compute(path: str, kind: str, progress_cb: Optional[Callable[[int, int, str]
                 except Exception:  # noqa: BLE001 -- a file that does not read is computed again
                     rec = None
             if rec is None:
-                stage(f"{rules.display_name(kind)} plan {i + 1} / {len(ins)} at t = {t:g} s ({why})")
                 m = w.mission_at(t)
                 t0 = time.perf_counter()
+                inputs = plan_inputs(m, kind) if REUSE_SAME_INPUTS else None
+                if src is not None and inputs is not None and same_inputs(src["inputs"], inputs)[0]:
+                    # the same inputs as the last plan computed: its result taken again for this instant, marked; the
+                    # scans and look tables made for this instant's own mission (its sky may differ within tolerance)
+                    stage(f"plan {i + 1} / {len(ins)} at t = {t:g} s ({why}): same inputs as t = {src['t']:g} s, "
+                          f"plan reused")
+                    summ = dict(src["plan"]["summary"])
+                    plan = {"version": PLAN_VERSION, "t_s": float(t), "mission_sig": f"{kind.lower()}@{float(t):.3f}",
+                            "result": src["plan"]["result"], "mission": m, "world_sig": w.sig, "params_stamp": stamp,
+                            "summary": summ, "wall_s": time.perf_counter() - t0,
+                            "why": f"{why}; same inputs as t = {src['t']:g} s: plan reused",
+                            "reused_from_t_s": src["t"]}
+                    _scans_and_tables(plan, m, f)
+                    plan["wall_s"] = time.perf_counter() - t0
+                    _write(f, plan)
+                    out.append(dict(summ, t_s=float(t), why=why, wall_s=plan["wall_s"], reused=False,
+                                    same_as_t_s=src["t"]))
+                    if progress_cb is not None:
+                        progress_cb(i + 1, len(ins), f"t = {t:g} s")
+                    continue
+                stage(f"{rules.display_name(kind)} plan {i + 1} / {len(ins)} at t = {t:g} s ({why})")
                 res = _plan_one(m, kind, t)
                 if res.get("cancelled"):
                     break
@@ -291,6 +406,8 @@ def compute(path: str, kind: str, progress_cb: Optional[Callable[[int, int, str]
                 _scans_and_tables(plan, m, f)
                 _write(f, plan)
                 rec = dict(summ, t_s=float(t), why=why, wall_s=wall, reused=False)
+                if inputs is not None:
+                    src = {"t": float(t), "inputs": inputs, "plan": plan}
             out.append(rec)
             if progress_cb is not None:
                 progress_cb(i + 1, len(ins), f"t = {t:g} s")

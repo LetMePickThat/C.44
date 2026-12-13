@@ -219,7 +219,10 @@ def sector_scan(sec: dict, r: dict, sph: "mo.Sphere", sky: Optional[dict], shift
     f = float(r["frequency"]["freq_ghz"])
     spacing = float(r.get("beam_spacing_hpbw", rm.BEAM_SPACING_HPBW))
     m = sph.mask(sec)
-    _, keep = mo.sector_sky(sec, sph, m, f, "S", sky)
+    # the cells blinded by the sky, masked by the structure or with no volume in front of a surface: the keep share of
+    # sector_sky, without its full sky rise (optimizer.sector_keep, quick win 1 of Realtime_pointing_model.md, user,
+    # 13 December 2026: identical mask; KKV test scans_of 17.7-19.6 s -> 0.5-1.8 s)
+    keep = mo.sector_keep(sec, sph, m, f, "S", sky)
     lim = rm.band_for_frequency(f).scan_limit_deg(f)
     sel0 = m & sph.scan_zone & (sph.theta <= lim) & (np.asarray(keep) > 0.5)
     d = spacing * rm._pattern(f).tx.hpbw * rm.lambda_m(f) / rm.ARRAY_ENVELOPE_M

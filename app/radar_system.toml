@@ -1217,6 +1217,19 @@ color_transient = { value = "#ff8c00", unit = "-", status = "D", source = "Volum
 color_planned = { value = "#d6453d", unit = "-", status = "D", source = "Volume_hold_display.md section 6, validated by the user (13 Dec 2026, provisional): not held in the plan played: red (the range gauge's red)", date = "2026-12-13" }
 color_structural = { value = "#9aa0aa", unit = "-", status = "D", source = "Volume_hold_display.md section 6, validated by the user (13 Dec 2026, provisional): structural holes (not held at t_nav already): grey (hatch in the skin, H5), never an alert", date = "2026-12-13" }
 
+# Mission plans, "same inputs" check (Realtime_pointing_model.md section 7, quick win 2; user, 13 December 2026): an
+# instant whose planner inputs are those of the last plan computed takes that plan again (marked "reused") instead of
+# computing it. Kept under tool.display so that adding them does not change the parameter stamp (infra/params
+# values_stamp) and the stored mission plans stay valid; to move into [tool.mission_plans] when the user accepts a new
+# stamp. The planner's inputs compared: every mission value exactly (volumes, global values, the sky's other keys,
+# bodies' ids / types / temperatures), every volume's mask on the planner raster bit for bit, and within these
+# tolerances only the continuous geometry (bodies, galactic frame, volumes' frame rotation, surfaces' closing speed).
+[tool.display.plan_reuse]
+same_inputs = { value = true, unit = "-", status = "D", source = "quick win 2 of Realtime_pointing_model.md (user, 13 December 2026): skip a mission plan whose inputs are those of the last plan computed (false: every instant computed)", date = "2026-12-13" }
+geometry_deg = { value = 0.1, unit = "deg", status = "D", source = "quick win 2: largest move of a body centre, of the galactic pole / centre and largest rotation of a volume's frame (ship frame) still taken as the same input; half the planner raster cell (0.2 deg), conservative (the sky trigger is 2 deg, the LIGHT reuse 0.5 deg)", date = "2026-12-13" }
+radius_pct = { value = 0.5, unit = "%", status = "D", source = "quick win 2: largest change of a body's apparent radius (its distance) still taken as the same input, conservative (the sky trigger is 2 %)", date = "2026-12-13" }
+closing_mps = { value = 1.0, unit = "m/s", status = "D", source = "quick win 2: largest change of a surface's closing speed and closing spread (Ku Doppler rejection of its clutter) still taken as the same input", date = "2026-12-13" }
+
 [tool.mission_defaults]       # values of a new mission / sector / AT bracket (operator inputs, not the radar)
 di_radius_km = 3000.0          # 6.4-DI (user, 9 Dec 2026): radius of the domain of interest, a sphere on the ship, where tracks may live; the mission option global.di_radius_km overrides it (D)
 eps_min_deg = -90.0             # rear limit of the scan window (-90 = no limit)
