@@ -213,6 +213,7 @@ class LiveSky:
         self._fixed: Dict[tuple, _Fixed] = {}
         self._out: Dict[tuple, tuple] = {}
         self._lock = threading.RLock()
+        self._adopt_lock = threading.RLock()          # ([D] #30: the adoption alone, while a volume is computed)
         self.stats = {"layers_built": 0, "kept": 0, "computed": 0}
 
     def effective(self, sky: Optional[dict]) -> Optional[dict]:
@@ -220,6 +221,10 @@ class LiveSky:
         adopted entry while within the thresholds (the same dict objects then: cache keys by identity)."""
         if sky is None:
             return None
+        with self._adopt_lock:
+            return self._effective(sky)
+
+    def _effective(self, sky: dict) -> dict:
         bodies = []
         ids = set()
         for b in sky.get("bodies", []):
@@ -271,18 +276,20 @@ class LiveSky:
 
 
 def volume_sky(live: LiveSky, sec: dict, sph: "mo.Sphere", m: np.ndarray, f_ghz: float, sky: Optional[dict],
-               band_name: str = "S", stats: Optional[dict] = None) -> Tuple[Tuple[dict, np.ndarray], Optional[dict]]:
+               band_name: str = "S", stats: Optional[dict] = None,
+               adopted: bool = False) -> Tuple[Tuple[dict, np.ndarray], Optional[dict]]:
     """((summary, keep), S surface data) of a volume, as optimizer._sky_and_env(sec, sph, m, f, band, sky) (module
-    docstring). sec: the volume resolved in the ship frame (its relief in "_relief", in m too); m: its mask."""
+    docstring). sec: the volume resolved in the ship frame (its relief in "_relief", in m too); m: its mask;
+    adopted: sky is already LiveSky.effective's (BackgroundSky: adopted when asked, computed later)."""
     with live._lock:
-        return _volume_sky(live, sec, sph, m, f_ghz, sky, band_name, stats)
+        return _volume_sky(live, sec, sph, m, f_ghz, sky, band_name, stats, adopted)
 
 
-def _volume_sky(live, sec, sph, m, f_ghz, sky_in, band_name, stats):
+def _volume_sky(live, sec, sph, m, f_ghz, sky_in, band_name, stats, adopted=False):
     t_start = time.perf_counter()
     sll, tol = mo.rx_sll_db(sec), sec.get("short_tol", mo.SHORT_TOL)
     band = rm.BANDS[band_name]
-    sky = live.effective(sky_in)                 # (the mission sky, each entry kept while within the thresholds)
+    sky = sky_in if adopted else live.effective(sky_in)   # (the mission sky, each entry kept while within the thresholds)
     sky_obj = skym.parse(sky)
     n_cells = sph.phi.size
     lays_all = live.layers(sky, sky_obj, band_name, f_ghz, sll, n_cells)
@@ -430,3 +437,87 @@ def factor_of(summary: dict) -> float:
     """The range factor of the sky noise, (T_sys cold / T_sys budget)^(1/4) (optimizer.search_positions)."""
     t_b = summary["t_sys_budget_k"]
     return (summary["t_sys_cold_k"] / t_b) ** 0.25 if t_b else 1.0
+
+
+class BackgroundSky:
+    """[D] #30 (Realtime_pointing_model.md section 10): the live sky computed in a background thread. get() returns at
+    once the last FINISHED volume_sky result of the volume and its age; when that result is not the one of the
+    present inputs (the volume's mask, its environment values, the adopted sky: a body or the galactic frame adopted
+    again, the volume moved on the faces), the computation of the present inputs is started in the one worker thread
+    (one job per volume at a time; the newest inputs when the job ends) and the previous result is used meanwhile.
+    The first result of a volume is waited for (wait_first) or None. Age: scenario seconds between the instant asked
+    and the instant whose inputs the result was computed from (0: fresh)."""
+
+    def __init__(self, live: Optional[LiveSky] = None, wait_first: bool = True):
+        from concurrent.futures import ThreadPoolExecutor
+        self.live = live if live is not None else LiveSky()
+        self.wait_first = bool(wait_first)
+        self._ex = ThreadPoolExecutor(max_workers=1, thread_name_prefix="rt-sky")
+        self._last: Dict[tuple, dict] = {}            # per volume: the last finished result
+        self._jobs: Dict[tuple, tuple] = {}           # per volume: (inputs key, future)
+        self._want: Dict[tuple, tuple] = {}           # per volume: the newest inputs asked (a job takes them at start)
+        self._lock = threading.Lock()
+        self.stats = {"fresh": 0, "stale": 0, "started": 0, "waited": 0, "wait_s": 0.0}
+
+    @property
+    def lock(self):
+        return self.live._lock
+
+    def close(self) -> None:
+        self._ex.shutdown(wait=False, cancel_futures=True)
+
+    @staticmethod
+    def _sig(eff: Optional[dict]) -> tuple:
+        if eff is None:
+            return ()
+        return (tuple(id(b) for b in eff.get("bodies", [])), id(eff.get("galactic")),
+                json.dumps({k: v for k, v in eff.items() if k not in ("bodies", "galactic")}, sort_keys=True,
+                           default=str))
+
+    def _run(self, vid):
+        with self._lock:                              # (the newest inputs of the volume, not those of the request
+            key, sec, sph, m, f_ghz, eff, band_name, t_s = self._want[vid]      # that started the job)
+            self._jobs[vid] = (key, self._jobs[vid][1])
+        res = volume_sky(self.live, sec, sph, m, f_ghz, eff, band_name, adopted=True)
+        with self._lock:
+            self._last[vid] = {"key": key, "res": res, "m": m, "t_s": float(t_s), "eff": eff,
+                               "done_wall": time.perf_counter()}
+        return res
+
+    def get(self, sec: dict, sph: "mo.Sphere", m: np.ndarray, f_ghz: float, sky: Optional[dict], t_s: float,
+            band_name: str = "S") -> Optional[tuple]:
+        """((summary, keep), S surface data, the mask it was computed on, age s) of the volume at scenario time t_s,
+        or None (no result yet and not wait_first)."""
+        eff = self.live.effective(sky)                # (the adoption only: fast, never blocked by the worker)
+        vid = (str(sec.get("id")), band_name, float(f_ghz))
+        key = (id(m), mo._env_key(sec), sph.window, mo.rx_sll_db(sec), self._sig(eff))
+        with self._lock:
+            last = self._last.get(vid)
+            job = self._jobs.get(vid)
+            if last is not None and last["key"] == key:
+                self.stats["fresh"] += 1
+                (summary, keep), se = last["res"]
+                return (summary, keep), se, last["m"], 0.0
+            self._want[vid] = (key, sec, sph, m, f_ghz, eff, band_name, t_s)
+            if job is None or (job[1].done() and (job[0] != key or job[1].exception() is not None)):
+                job = self._jobs[vid] = (key, None)
+                job = self._jobs[vid] = (key, self._ex.submit(self._run, vid))
+                self.stats["started"] += 1
+        if last is None:
+            if not self.wait_first:
+                return None
+            t0 = time.perf_counter()
+            job[1].result()
+            self.stats["waited"] += 1
+            self.stats["wait_s"] += time.perf_counter() - t0
+            with self._lock:
+                last = self._last[vid]
+            (summary, keep), se = last["res"]
+            return (summary, keep), se, last["m"], max(0.0, float(t_s) - last["t_s"])
+        self.stats["stale"] += 1
+        (summary, keep), se = last["res"]
+        return (summary, keep), se, last["m"], max(0.0, float(t_s) - last["t_s"])
+
+    def pending(self) -> int:
+        with self._lock:
+            return sum(1 for _k, f in self._jobs.values() if not f.done())

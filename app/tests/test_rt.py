@@ -67,3 +67,35 @@ def test_rt4_faces_of_matches_the_planner_formula():
     assert f["0"]["positions"] == 3.0 and f["0"]["energy_J_per_refresh"] == pytest.approx(0.1 * 1.0e6 * 2.0)
     assert f["0"]["dissipation_kW"] == pytest.approx((1.04 * 1.0 * 0.5 + 2.0 * 2.0 * 0.75) / 2.0 / 1e3)
     assert f["0"]["theta_max_deg"] == 2 * mo.THETA_BIN_DEG and f["2"]["theta_max_deg"] == 1 * mo.THETA_BIN_DEG
+
+
+def _small_sky(phi=60.0, eps=10.0, radius=3.0):
+    return {"bodies": [{"id": "MOON", "type": "moon", "phi_deg": phi, "eps_deg": eps, "angular_radius_deg": radius}]}
+
+
+def test_rt30_background_sky_gives_the_last_finished_result_and_its_age():
+    """[D] #30 (section 10): BackgroundSky.get waits for a volume's first result, then answers at once: fresh (age 0)
+    while the inputs are the same, else the previous result with its age in scenario seconds while the new inputs are
+    computed in the worker thread; once that job has ended, the new result, equal to volume_sky's."""
+    from radar.plan import optimizer as mo
+    from radar.rt import geometry as geo, livesky as ls
+    sph = mo._sphere(-90.0, 90.0)
+    sec = _cap("A", 30.0, 2000.0, 2.0, phi=45.0)
+    m = geo.mask(sec, sph)
+    bg = ls.BackgroundSky(ls.LiveSky(0.0, 0.0))
+    try:
+        sky0, sky1 = _small_sky(), _small_sky(phi=62.0)
+        (s0, k0), se0, m0, age0 = bg.get(sec, sph, m, 2.77, sky0, 10.0)
+        assert age0 == 0.0 and m0 is m and bg.stats["waited"] == 1
+        assert bg.get(sec, sph, m, 2.77, sky0, 11.0)[3] == 0.0 and bg.stats["fresh"] == 1
+        (s1, k1), _se, _m, age1 = bg.get(sec, sph, m, 2.77, sky1, 15.0)
+        assert s1 is s0 and age1 == pytest.approx(5.0)       # (the previous result while the new one is computed)
+        bg._jobs[("A", "S", 2.77)][1].result(timeout=120)
+        (s2, k2), _se, _m, age2 = bg.get(sec, sph, m, 2.77, sky1, 16.0)
+        assert age2 == 0.0
+        (sx, kx), _sx = ls.volume_sky(ls.LiveSky(0.0, 0.0), sec, sph, m, 2.77, sky1)
+        assert ls.factor_of(s2) == ls.factor_of(sx) and s2["t_sys_budget_k"] == sx["t_sys_budget_k"]
+        assert np.array_equal(k2, kx)
+    finally:
+        bg.close()
+
