@@ -11,7 +11,7 @@
 [meta]
 title = "Radar project: progress, path to the MVP"
 mvp = "R5-min: minimal playable RMPv2 on TEST_MOON_KKV_ATTACK (clock, Truth / radar view, raw detections), after 6.4-DI and R1 h"
-updated = "2026-12-13"
+updated = "2026-12-14"
 
 # group "pre": the work before this repository (folders of Documents/TLW outside RADARv6; RADARv5 is OBSOLETE as a
 # source of values: inventory only, user 9 December 2026). The V6.x numbers of the RADARv5 branch (January 2026) are a
@@ -410,7 +410,7 @@ tasks = [
   { id = "RT-3", chain = false, title = "Live sky factor and surface clutter", state = "done", owner = "claude", date = "2026-12-13" },
   { id = "RT-4", chain = false, title = "Live allocator (relief, face rebalancing, rule), sky in a background thread, coarse rise map of a large body", state = "done", owner = "claude", date = "2026-12-13" },
   { id = "RT-5", chain = false, title = "Engine hot update: the running engine takes a new plan without restart, face handover per look, margin from the live loads", state = "done", owner = "claude", date = "2026-12-13" },
-  { id = "RT-6", chain = false, title = "Live model in the Player by default: triggers and rate cap, sky age (amber above 30 s, pace slowed above 60 s), headless option", state = "doing", owner = "claude" },
+  { id = "RT-6", chain = false, title = "Live model in the Player by default: triggers and rate cap, sky age (amber above 30 s, pace slowed above 60 s), headless option", state = "done", owner = "claude", date = "2026-12-14", note = "live model by default in the Player (Tools > Radar model), headless --model realtime; update cost on 4 volumes (4.6 s) open" },
   { id = "RT-7", chain = false, title = "Live model against exact slices at witness instants, speed at x100", state = "todo", owner = "both" },
   { id = "RT-8", chain = false, title = "Background refiner (RULES LIGHT on the worst volumes), only if RT-7 shows misses", state = "todo", owner = "both" },
 ]
