@@ -209,6 +209,7 @@ PLOT_SIZE_PX = 6.0                                  # M12: a detection's dot (us
 CONFIRMED_SIZE_PX = 9.0                             # gap E (E5): a confirmed plot, full and bigger [D]
 TRACK_SIZE_PX = 9.0                                 # gap F: a track's dot
 TRACK_LEAD_S = 30.0                                 # gap F: its velocity drawn over this many seconds
+TRACK_DT_S = 1.0                                    # the view frame's turn taken over this, s (apparent velocity)
 TRACK_TWS_COLOR = "#33CCFF"                         # gap F: a TWS track (L0-L3)
 TRACK_L10_COLOR = "#FF00FF"                         # gap F: L10, close hostile KKVs
 
@@ -2474,8 +2475,32 @@ class SimView(QWidget):
             return
         pos = np.array([t["r_km"] for t in trs], float)
         vel = np.array([t["v_kmps"] for t in trs], float)
-        p0 = self._ship_points(sgeo.ARRAY_KM + pos, self.t)
-        p1 = self._ship_points(sgeo.ARRAY_KM + pos + TRACK_LEAD_S * vel, self.t)
+        q = sgeo.ARRAY_KM + pos                          # from the centre of gravity, ship axes at t
+        p0 = self._ship_points(q, self.t)
+        if self._global():                               # (ICRF: the inertial velocity as it is)
+            p1 = self._ship_points(q + TRACK_LEAD_S * vel, self.t)
+        else:
+            # user, 13 December 2026: the vector along the path the view draws (ship / orbital frames turn): the
+            # apparent velocity in the view's frame at t, from the frame's turn over TRACK_DT_S (the navigation's)
+            t1 = min(self.t + TRACK_DT_S, self.duration())
+            dt = t1 - self.t
+            if dt > 0:
+                m0 = self.truth.attitude("ship", float(min(self.t, self.duration())))
+                m1 = self.truth.attitude("ship", float(t1))
+                pa = self._ship_points((q + dt * vel) @ m0.T @ m1, t1)
+                p1 = p0 + TRACK_LEAD_S / dt * (pa - p0)
+            else:
+                p1 = self._ship_points(q + TRACK_LEAD_S * vel, self.t)
+        # the range projection as for the plots and the objects (user, 13 December 2026): full, the track, its
+        # vector and its label in the plane of the rings; partial, its copy there linked by its arc
+        if self.cb_proj.isChecked() and not self._global():
+            if self.tg_proj_full.isChecked():
+                p0, p1 = self._to_plane(p0), self._to_plane(p1)
+            else:
+                rgb_ = np.array([_rgb(track_color(t["mode"], int(t["level"]))) for t in trs], np.uint8)
+                self._proj_arcs(f"{DYN}radar_track_arcs", p0, rgb_)
+                self._poly(f"{DYN}radar_track_proj", self._to_plane(p0), rgb=rgb_, style="points",
+                           point_size=TRACK_SIZE_PX, render_points_as_spheres=False, lighting=False)
         rgb = np.array([_rgb(track_color(t["mode"], int(t["level"]))) for t in trs], np.uint8)
         self._poly(name, p0, rgb=rgb, style="points", point_size=TRACK_SIZE_PX, render_points_as_spheres=False,
                    lighting=False)
