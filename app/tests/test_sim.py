@@ -476,7 +476,8 @@ def test_attitude_conventions():
 
 
 def test_slew_is_the_trapezoid(monkeypatch):
-    """G1: a 60 deg slew at 10 deg/s with 15 deg/s2 lasts 60 / 10 + 10 / 15 = 6.67 s from t_s, the rate stays at most
+    """G1: a 60 deg slew at 10 deg/s with the ship's angular acceleration a (repointing.accel_max_dps2, 7.9 deg/s2 since
+    13 December 2026) lasts 60 / 10 + 10 / a from t_s, the rate stays at most
     rate_dps, then the attitude is held (the attitudes recorded every 0.1 s here: the record step, 1 s by default,
     would hide the slew's timing)."""
     monkeypatch.setattr(prop, "LOG_STEP_S", 0.1)
@@ -486,7 +487,8 @@ def test_slew_is_the_trapezoid(monkeypatch):
     ts = np.arange(0.0, 12.0, 0.1)
     err = np.array([att.angle_deg(goal, tr.attitude("ship", t)) for t in ts])
     t_done = ts[np.argmax(err < 0.05)]
-    assert t_done == pytest.approx(1.0 + 60.0 / 10.0 + 10.0 / 15.0, abs=0.3)
+    from infra.params import P
+    assert t_done == pytest.approx(1.0 + 60.0 / 10.0 + 10.0 / float(P.get("repointing.accel_max_dps2")), abs=0.3)
     rate = -np.diff(err) / 0.1
     assert rate.max() <= 10.0 + 1e-6 and abs(err[ts <= 1.0]).max() == pytest.approx(60.0, abs=1e-6)
     assert err[-1] < att.REACHED_TOL_DEG and not tr.att_events
@@ -1302,7 +1304,8 @@ def test_action_list():
     assert [cell(r, 0) for r in range(wl.table.rowCount())] == ["-", "0", "5", "7", "10", "-"]
     assert [cell(r, 1) for r in range(wl.table.rowCount())] == ["Random manoeuvres", "Attitude", "Attitude", "Impulse",
                                                                 "Attitude", "Homing guidance"]
-    assert cell(2, 2) == "prograde, 5 deg/s" and cell(5, 2) == "below 100 km, toward OWNSHIP"
+    from infra.params import P                           # (the ownship shown by its name, ownship.name: 13 Dec 2026)
+    assert cell(2, 2) == "prograde, 5 deg/s" and cell(5, 2) == f"below 100 km, toward {P.get('ownship.name')}"
     wl.select(3)
     wl.form.widgets["t_s"][1].setValue(20.0)             # the line follows its time, the form stays
     assert wl.table.currentRow() == 4 and wl.current["type"] == "impulse" and wl.form is not None
@@ -1988,14 +1991,15 @@ def test_scenario_tab_layout():
     from ui.common.scenario_tab import new_scenario as scn_tab_new
     from ui.common.sim_view import OWNSHIP
     tab = ScenarioTab()
-    assert not tab.loaded and tab.left_col.isHidden() and tab.preview.view_panel.isHidden()   # P1: the view alone
+    assert not tab.loaded and not tab.left_col.isHidden()   # every element shown at start (user, 13 December 2026)
     tab._set_scenario(scn_tab_new(), None)                                    # (New: after its properties dialog)
+    from infra.params import P
     assert tab.loaded and not tab.left_col.isHidden() and not tab.preview.view_panel.isHidden()
     assert [tab.tree.topLevelItem(i).text(0) for i in range(tab.tree.topLevelItemCount())] == [
-        "OWNSHIP", "Objects", "Groups"]                                        # the ship by its name (default)
-    assert tab._split.count() == 3 and tab._split.widget(0) is tab.left_col
-    assert tab._split.widget(1) is tab.preview.side_panel                         # the information: own column
-    assert tab.preview.side_panel.isAncestorOf(tab.preview.info)
+        P.get("ownship.name"), "Objects", "Groups"]                            # the ship by its name (ownship.name)
+    assert tab._split.count() == 4 and tab._split.widget(0) is tab.left_col   # (Info on the right: user 13 Dec 2026)
+    assert tab._split.widget(1) is tab.preview.side_panel and tab._split.widget(3) is tab.preview.info_panel
+    assert tab.preview.info_panel.isAncestorOf(tab.preview.info)
     assert tab.preview.view_panel.isAncestorOf(tab.preview.view_buttons["ship"])            # the view's options under the Info
     assert tab.preview.side_panel.isAncestorOf(tab.preview.view_panel)
     assert tab.primary_action() is None and not tab.preview.bt_prop.isEnabled()   # L5: no Propagate

@@ -23,7 +23,7 @@ from ui.theme import tokens as T
 GAP_CELL = 0.13          # between the cells of a pack
 GAP_PACK_X = 0.78        # between packs, across
 GAP_PACK_Y = 0.45        # between packs, down
-GAP_MAG = 2.4            # between magazine 1 and the row numbers of magazine 2
+GAP_MAG = 0.8            # between magazine 1 and the row numbers of magazine 2 (was 2.4: narrowed, user 13 Dec 2026)
 CELL_MIN, CELL_MAX = 24, 40          # the cell's side at HMI SIZE 100 %, px (a K per quadrant readable: user 13 Dec)
 TEXT_MIN_PX = 7          # a type code smaller than this is not drawn
 PAD = 4
@@ -48,7 +48,7 @@ def layout(width: int, label_w: int, scale: float = 1.0):
     of each magazine's row numbers)."""
     lo, hi = round(CELL_MIN * scale), round(CELL_MAX * scale)
     room = width - 2 * PAD
-    s = min(hi, max(lo, (room - 2 * label_w) * 100 // 2152))
+    s = min(hi, max(lo, int((room - 2 * label_w) / (16 + 12 * GAP_CELL + 2 * GAP_PACK_X + GAP_MAG))))
     while s > lo and _grid_w(s, label_w) > room:
         s -= 1
     g, px, py, mg = _gaps(s)
@@ -209,34 +209,46 @@ class VlsPanel(QWidget):
     def _draw_cell(self, p: QPainter, c: vls.Cell, x: int, y: int, s: int, font: Optional[QFont]) -> None:
         """A cell (user, 13 December 2026): a boosted KKV fills it, "K+"; three stacked KKVs: the cell in four
         quadrants, three of them a place each (green with its "K" while it holds its round, empty once gone), the
-        fourth always empty; frames 1 px, the state's colours."""
-        fill, edge = LOOK[c.state]
-        q_fill = fill if fill else None
-        pen = QPen(QColor(edge), 1, Qt.SolidLine, Qt.SquareCap, Qt.MiterJoin)
+        fourth always empty. "K+" and "K" in one size (the quadrant's). A stacked cell's state other than loaded is
+        its next round's (the last place still loaded): only that quadrant takes the state's colours, the cell stays
+        a loaded cell. Frames 1 px."""
+        def frame(rx, ry, side, colour):
+            p.setPen(QPen(QColor(colour), 1, Qt.SolidLine, Qt.SquareCap, Qt.MiterJoin))
+            p.setBrush(Qt.NoBrush)
+            p.drawRect(QRectF(rx + 0.5, ry + 0.5, side - 1, side - 1))
+        h = s / 2.0
+        kfont = self._code_font(int(h), "K")
         ink = QColor(T.TEXT_3 if c.state == "empty" else T.TEXT)
         if c.type is None or not c.stacked:
+            fill, edge = LOOK[c.state]
             if fill and c.type is not None:
                 p.fillRect(QRectF(x, y, s, s), QColor(fill))
-            p.setPen(pen)
-            p.setBrush(Qt.NoBrush)
-            p.drawRect(QRectF(x + 0.5, y + 0.5, s - 1, s - 1))
-            if c.type is not None and font is not None:
-                p.setFont(font)
+            frame(x, y, s, edge)
+            if c.type is not None and kfont is not None:
+                p.setFont(kfont)
                 p.setPen(ink)
                 p.drawText(QRectF(x, y, s, s), Qt.AlignCenter, "K+")
             return
-        h = s / 2.0                                              # the quadrants: TL, TR, BL the places, BR empty
-        corners = ((x, y), (x + h, y), (x, y + h))
-        qfont = self._code_font(int(h), "K")
+        n = c.present
+        special = c.state not in ("loaded", "empty") and n > 0
+        base = "empty" if c.state == "empty" else "loaded"
+        corners = ((x, y), (x + h, y), (x, y + h))         # TL, TR, BL the places, BR empty
         for k, (qx, qy) in enumerate(corners):
-            if k < c.present and q_fill:
-                p.fillRect(QRectF(qx, qy, h, h), QColor(q_fill))
-                if qfont is not None:
-                    p.setFont(qfont)
-                    p.setPen(ink)
-                    p.drawText(QRectF(qx, qy, h, h), Qt.AlignCenter, "K")
-        p.setPen(pen)
-        p.setBrush(Qt.NoBrush)
-        p.drawRect(QRectF(x + 0.5, y + 0.5, s - 1, s - 1))
+            if k >= n:
+                continue
+            st = c.state if special and k == n - 1 else "loaded"
+            fill, _edge = LOOK[st]
+            p.fillRect(QRectF(qx, qy, h, h), QColor(fill))
+            if kfont is not None:
+                p.setFont(kfont)
+                p.setPen(QColor(T.TEXT))
+                p.drawText(QRectF(qx, qy, h, h), Qt.AlignCenter, "K")
+        edge = LOOK[base][1]
+        frame(x, y, s, edge)
+        p.setPen(QPen(QColor(edge), 1))
         p.drawLine(QPointF(x + h, y + 0.5), QPointF(x + h, y + s - 0.5))
         p.drawLine(QPointF(x + 0.5, y + h), QPointF(x + s - 0.5, y + h))
+        if special:                                          # (the quadrant's own frame, over the cell's lines)
+            qx, qy = corners[n - 1]
+            p.setPen(QPen(QColor(LOOK[c.state][1]), 1, Qt.SolidLine, Qt.SquareCap, Qt.MiterJoin))
+            p.drawRect(QRectF(qx + 0.5, qy + 0.5, h - 1 + (0.5 if qx > x else 0), h - 1 + (0.5 if qy > y else 0)))

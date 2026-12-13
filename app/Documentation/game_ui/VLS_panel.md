@@ -93,6 +93,10 @@ All colours are tokens of `ui/theme/tokens.py`.
 - K cell: the cell divided in four quadrants by 1 px lines; the top-left, top-right and bottom-left quadrants are the
   three places, each green (its state's fill) with its "K" while it holds its round, empty once the round is gone; the
   bottom-right quadrant is always empty.
+- "K+" and "K" in one size (the quadrant's). A K cell's state other than loaded (in use, fault, assigned) is its next
+  round's, the last place still loaded: only that quadrant takes the state's fill and frame, the cell stays a loaded
+  cell **[D]** (user, 13 December 2026: the colour on the K's quadrant only).
+- The gap between the two magazines narrowed (2.4 -> 0.8 cell sides) to widen the cells.
 - Cell side 24 to 40 px at HMI SIZE 100 % (raised from 14-32 so that a quadrant holds a readable K); the Player's right column is at least the panel's least width (about 550 px at 100 %, the Info column's former width); the panel's least width
   grows accordingly.
 - Summary under the magazines, one line per load: rounds left / rounds at start, e.g. `K+ 61 / 64`,

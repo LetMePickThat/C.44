@@ -2405,6 +2405,12 @@ def test_every_parameter_is_read_by_the_code():
     for mod in ("radar.loop.schedule", "radar.loop.beams", "radar.loop.fastengine", "radar.loop.ground", "radar.loop.replan", "radar.loop.track",
                 "cms.cms", "sim.mission_plans"):
         _import(mod)
+    from radar.rt import allocate as rt_al, geometry as rt_geo, library as rt_lib, livesky as rt_sky, mission as rt_m
+    rt_m.LiveMission(live=rt_sky.LiveSky())                          # RT-3 / RT-4: [tool.display.rt], read when built
+    rt_al.LiveChoice()
+    lib = rt_lib.VolumeLibrary(md.load_mission(os.path.join(tb.MISSIONS_DIR, tb.MISSIONS[0]))["sectors"][0],
+                               ref_positions=1000.0)                 # (~4 s: the library's Pfa levels)
+    rt_geo.face_split(lib.sec, lib.freq_ghz)
     unread = sorted(p.path for p in params.P if p.path not in params.P.read_keys and p.path != "meta.file_version")
     assert not unread, f"parameters read by no module: {unread}"
 
