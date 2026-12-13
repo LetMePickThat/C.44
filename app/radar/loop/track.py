@@ -196,7 +196,7 @@ class TrackManager:
         (updated by two plots of one look); the tracks updated per look (look id -> (t, tids)); D10: lost tracks kept;
         the counts of manoeuvre detections, re-offers, merges and re-acquisitions."""
         self.merge_streak: Dict[Tuple[int, int], int] = {}
-        self.no_merge: set = set()
+        self.no_merge: Dict[Tuple[int, int], float] = {}     # pair -> the last look that updated both
         self._look_upd: Dict[int, Tuple[float, set]] = {}
         self.coast: Dict[int, Track] = {}
         self.n_merged = self.n_reoffered = self.n_reacquired = self.n_manoeuvre = 0
@@ -364,7 +364,7 @@ class TrackManager:
             return
         for o in got[1]:
             if o != tid:
-                self.no_merge.add((min(o, tid), max(o, tid)))
+                self.no_merge[(min(o, tid), max(o, tid))] = t
         got[1].add(int(tid))
 
     def _face_of(self, d_ship: np.ndarray) -> Tuple[int, float]:
@@ -607,7 +607,9 @@ class TrackManager:
     def _merge_duplicates(self, t0: float) -> None:
         """(M4) Two live tracks whose state difference passes the MERGE_P chi-square (6 dof) for MERGE_CYCLES consecutive
         CMS cycles are one object: the older (smaller number) kept, the younger merged into it (D7), never a pair
-        updated by two plots of one look (D8). Prefilter (exact): m >= |dx|^2 / (s_a + s_b)^2 with s an upper bound of
+        updated by two plots of one look (D8) within the last MERGE_CYCLES CMS periods (KKV test, 13 December 2026:
+        a permanent block held two tracks that had converged onto one KKV for 60 s; the block now lapses once the
+        radar no longer resolves them). Prefilter (exact): m >= |dx|^2 / (s_a + s_b)^2 with s an upper bound of
         the largest position sigma of each track (its trace), so pairs farther apart than K (s_a + s_b) (K^2 the
         threshold) are not tested; a sweep over the tracks sorted by range. Returns the predicted states at t0 (the
         CMS's reports reuse them)."""
@@ -631,8 +633,8 @@ class TrackManager:
                 if rb - ra > k_thr * (sa_ + s_top):
                     break
                 key = (min(a, b), max(a, b))
-                if key in self.no_merge:
-                    continue
+                if t0 - self.no_merge.get(key, -math.inf) <= MERGE_CYCLES * cms_.CMS_PERIOD_S:
+                    continue                           # (D8: resolved by one look lately: two objects)
                 dx = xa - xb
                 if float(np.linalg.norm(dx[0:3])) > k_thr * (sa_ + sb):
                     continue
@@ -730,7 +732,8 @@ class TrackManager:
             tr.t_lost = float(t)
             self.coast[tr.tid] = tr
         else:
-            self.no_merge = {k for k in self.no_merge if tr.tid not in k} if self.no_merge else self.no_merge
+            for k in [k for k in self.no_merge if tr.tid in k]:
+                del self.no_merge[k]
 
     def _task(self, tr: Track, t0: float) -> List[tuple]:
         """A Ku update look of the track as a task released at t0: (face, band, release, prio, deadline, duration,
@@ -905,7 +908,7 @@ class TrackManager:
         the radar's, kept; the Ku updates queued in the old engine are gone: each Ku track gets one at the next cycle."""
         self._tid = max(self._tid, old._tid)
         self.cms = old.cms
-        self.merge_streak, self.no_merge = dict(old.merge_streak), set(old.no_merge)     # (TM-1)
+        self.merge_streak, self.no_merge = dict(old.merge_streak), dict(old.no_merge)     # (TM-1)
         self._look_upd, self.coast = dict(old._look_upd), dict(old.coast)
         self.n_merged, self.n_reoffered = old.n_merged, old.n_reoffered
         self.n_reacquired, self.n_manoeuvre = old.n_reacquired, old.n_manoeuvre

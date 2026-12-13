@@ -381,8 +381,8 @@ def test_duplicate_tracks_merge_keep_older():
 
 def test_parallel_objects_not_merged():
     """T5 (M4, D8): two objects 400 m apart with the same velocity, each updated in Ku (range 1 m, across 15 m): two
-    tracks for 120 CMS cycles; two uncertain tracks updated by two plots of one look (resolved by the radar) are never
-    merged."""
+    tracks for 120 CMS cycles; two uncertain tracks updated by two plots of one look (resolved by the radar) are not
+    merged while that look is within the last track_merge_cycles CMS periods (then, no longer resolved, they are)."""
     tm = _bare_tm()
     p = np.diag([1e-6, 2.25e-4, 2.25e-4, 1e-8, 1e-8, 1e-8])
     xa = np.array([500.0, 0.0, 0.0, -2.0, 0.3, 0.0])
@@ -399,9 +399,12 @@ def test_parallel_objects_not_merged():
     tm2._by_look(_plot(0.5, xa[0:3], look_id=42), 0)
     tm2._by_look(_plot(0.5, xb[0:3], look_id=42), 1)
     assert (0, 1) in tm2.no_merge
-    for k in range(1, 6):
+    for k in range(1, 4):                                             # (blocked while the look is recent)
         tm2._merge_duplicates(float(k))
-    assert set(tm2.tracks) == {0, 1}
+    assert set(tm2.tracks) == {0, 1} and not tm2.merge_streak
+    for k in range(4, 12):                                            # (no longer resolved: the block lapses)
+        tm2._merge_duplicates(float(k))
+    assert set(tm2.tracks) == {0}
 
 
 def test_confirmed_plot_near_track_updates_it():
@@ -511,3 +514,56 @@ def test_no_face_direction_not_updated_no_miss():
     assert tm.n_unobs == 1                                             # (one entry, one event)
     assert tm._observable(tr, d_ok, sc, 3.0)[0] >= 0 and not tr.unobs
     assert tm.events[-1]["event"] == "observable" and set(tm.tracks) == {5}
+
+
+def test_ship_turn_keeps_track_and_velocity(plan_s2, tmp_path):
+    """D12 attitude part (user, 13 December 2026): the tracks are held in inertial axes centred on the ship (each
+    measure turned with the radar's navigation at its instant, each prediction turned back to the ship's axes at the
+    look's instant: radar.loop.confirm.ConfirmManager.rot). A ship turning at 10 deg/s for 3 s past a target fixed
+    in inertial axes: one track, no second opening, no loss, its velocity estimate kept."""
+    from radar.plan import optimizer as mo
+    from radar.loop.interface import Echo, RadarInputs
+    from radar.loop import fastengine as fe
+    mission, res = plan_s2
+    plan = {"version": 1, "t_s": None, "mission_sig": "test", "result": res}
+    faces = [tuple(np.array(v, float) for v in mo.face_frame(p)) for p in mo.FACE_PHI]
+    t1, t2, rate = 30.0, 33.0, -10.0                                   # (deg/s about the ship's z: the target stays
+                                                                       # in the volume, phi 21 -> 51 deg)
+
+    def yaw_deg(t):
+        return rate * (min(max(t, t1), t2) - t1)
+
+    def m_ship(t):                                                     # ship -> inertial
+        a = math.radians(yaw_deg(t))
+        c, s = math.cos(a), math.sin(a)
+        return np.array([[c, -s, 0.0], [s, c, 0.0], [0.0, 0.0, 1.0]])
+
+    def nav_many(ts):
+        ts = np.atleast_1d(np.asarray(ts, float))
+        return np.array([m_ship(t) for t in ts]), np.zeros((len(ts), 3)), np.zeros((len(ts), 3))
+
+    def oracle(lk):
+        u_in, r, vr = _fixed(lk.t_s)
+        u = m_ship(lk.t_s).T @ u_in                                     # the target seen in the ship's axes
+        d = np.asarray(lk.dir_ship, float)
+        if np.degrees(np.arccos(np.clip(d @ u, -1.0, 1.0))) > 3.0 * lk.hpbw_deg:
+            return []
+        _n, e_u, _e_v = faces[lk.face]
+        a_h = e_u - (e_u @ d) * d
+        a_h /= np.linalg.norm(a_h)
+        a_v = np.cross(d, a_h)
+        return [Echo(look_id=lk.look_id, range_km=r, range_rate_mps=vr,
+                     off_u_deg=float(np.degrees(np.arctan((u @ a_h) / (u @ d)))),
+                     off_v_deg=float(np.degrees(np.arctan((u @ a_v) / (u @ d)))), rcs_dbsm=15.0)]
+    inputs = RadarInputs(plan=plan, nav=lambda t: {}, oracle=oracle, nav_many=nav_many)
+    f = fe.FastEngine(inputs, mission, seed=4, tables_path=str(tmp_path / "t.tables.pkl"))
+    f.p_fa[:] = 0.0
+    rf = f.run_to(80.0, 1.0)
+    ev = rf.track_events
+    assert len([e for e in ev if e["event"] == "opened"]) == 1
+    assert not [e for e in ev if e["event"] in ("lost", "dropped")]
+    assert len(rf.tracks) == 1
+    tr = rf.tracks[0]
+    u_in, _r, _vr = _fixed(80.0)
+    v_true_ship = m_ship(80.0).T @ (-0.3 * u_in)                        # (the snapshot: ship axes at its instant)
+    assert np.linalg.norm(np.asarray(tr["v_kmps"]) - v_true_ship) <= 3.0 * tr["char"]["sigma_speed_kmps"] + 0.05
