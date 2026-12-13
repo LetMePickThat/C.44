@@ -8,25 +8,27 @@ planner's optimizer._sky_and_env gives (the S sky summary with its budget T_sys,
 the S surface data), with the planner's own functions and in the same order of operations, so the result is the same
 bit for bit; what changes is what is computed again when the attitude or the orbit moves:
 
+  - the sky used is the ADOPTED sky (LiveSky.effective): each body, and the galactic frame, kept as it was while it
+    moved less than tool.display.rt.sky_body_reuse_deg in the ship frame, its angular radius changed less than
+    tool.display.rt.sky_body_reuse_dist_pct and its surface closing speed / spread less than
+    tool.display.rt.sky_closing_reuse_mps (lever a's rule; 0 / 0: the mission sky itself, exact). KKV test's Moon,
+    fixed in the ship frame, is adopted once for the whole run;
   - per evaluation direction (a raster cell, or its block centre, seen by one face: key cell x 4 + face) and per
-    sub-point of a refined cell, each body's rise (radar/rf/sky.body_rise_k, the expensive part: 95 % of a plan swap on
-    KKV test) is kept in a layer per body (_Layer). A layer is reused while its body moved less than
-    tool.display.rt.sky_body_reuse_deg in the ship frame and its angular radius changed less than
-    tool.display.rt.sky_body_reuse_dist_pct (0 / 0: a new layer at every move, exact); KKV test's Moon, fixed in the
-    ship frame, is computed once for the whole run;
+    sub-point of a refined cell, each adopted body's rise (radar/rf/sky.body_rise_k, the expensive part: 95 % of a
+    plan swap on KKV test) and the galactic rise are kept in a layer per entry (_Layer), filled when a volume asks;
   - the structure noise, the blockage and the structure mask (ship frame, sky-free) and the stand-off jammers are kept
     per evaluation direction for the run (_Fixed);
-  - the galactic rise (it turns with the attitude, a formula) is computed at every call, the galactic frame reused
-    within the same angle (lever a);
   - the refinement (optimizer._refine_cells: cells near a body's limb, a small body, a jammer, or in a hot block) is
     redone from the layers, the surfaces (range classes, clutter ratios, no-volume cells: they depend on the volume and
     the orbit) by the planner's optimizer._environment_surfaces on the volume's evaluation directions.
 
-The result is kept per (volume place, sky state); the sky state is the layers in use plus the galactic frame and the
-surfaces (a ship that does not turn and a sky that does not move cost one dictionary look-up).
+The result is kept per (volume place, adopted sky): while no entry of the sky is adopted again, an update costs one
+dictionary look-up per volume; a new adoption recomputes the volumes (seconds for a whole-sphere volume when a large
+body's layer is new, about 1-3 s with every layer kept: the reduction over the volume's raster cells and sub-points).
 """
 from __future__ import annotations
 
+import copy
 import json
 import math
 import threading
@@ -49,46 +51,48 @@ def _frames():
 
 
 class _Layer:
-    """One body's rise (K) at evaluation keys (cell x 4 + face) and at the REFINE_SUB^2 sub-points of refined cells,
-    filled when asked (the planner's body_rise_k, per face as optimizer._sky_and_env / sky.rise_k call it)."""
+    """One source's rise (K) at evaluation keys (cell x 4 + face) and at the REFINE_SUB^2 sub-points of refined cells,
+    filled when asked: a body (the planner's body_rise_k, per face as optimizer._sky_and_env / sky.rise_k call it) or
+    the galaxy (sky.galactic_rise_k, face-free). raw: the sky entry it was made from (the adopted one, LiveSky)."""
 
-    def __init__(self, body: "skym.Body", band_name: str, f_ghz: float, sll: float, n_cells: int):
-        self.body, self.band_name, self.f, self.sll = body, band_name, float(f_ghz), float(sll)
+    def __init__(self, raw: Optional[dict], body: Optional["skym.Body"], band_name: str, f_ghz: float, sll: float,
+                 n_cells: int, galactic: Optional["skym.Sky"] = None):
+        self.raw, self.body, self.band_name, self.f, self.sll = raw, body, band_name, float(f_ghz), float(sll)
+        self.gal = galactic
         self.val = np.full(4 * n_cells, np.nan)
         self.sub_row = np.full(n_cells, -1, dtype=np.int64)
         self.sub = np.zeros((0, mo.REFINE_SUB * mo.REFINE_SUB))
         self.calls = 0
 
-    def at(self, keys: np.ndarray, dirs: np.ndarray) -> np.ndarray:
-        """Rise at the unique evaluation keys `keys` (directions dirs, one per key)."""
+    def _fn(self, dirs: np.ndarray, own: np.ndarray) -> np.ndarray:
+        if self.gal is not None:
+            return skym.galactic_rise_k(self.gal, dirs, self.f)
+        fr = _frames()
+        out = np.zeros(len(dirs))
+        for k in np.unique(own):
+            s = own == k
+            out[s] = skym.body_rise_k(self.body, self.band_name, self.f, self.sll, fr[int(k)], dirs[s])
+        return out
+
+    def at(self, keys: np.ndarray, dirs_of) -> np.ndarray:
+        """Rise at the unique evaluation keys `keys`; dirs_of(idx): the directions of keys[idx]."""
         v = self.val[keys]
         miss = np.flatnonzero(np.isnan(v))
         if len(miss):
-            own = keys[miss] % 4
-            fr = _frames()
-            out = np.zeros(len(miss))
-            for k in np.unique(own):
-                s = own == k
-                out[s] = skym.body_rise_k(self.body, self.band_name, self.f, self.sll, fr[int(k)], dirs[miss[s]])
+            out = self._fn(dirs_of(miss), keys[miss] % 4)
             self.val[keys[miss]] = out
             v[miss] = out
             self.calls += 1
         return v
 
-    def sub_at(self, cells: np.ndarray, own: np.ndarray, dirs: np.ndarray) -> np.ndarray:
-        """Rise at the sub-points of the refined cells `cells` (owner faces own; dirs [cells x n2, 3]), flat."""
+    def sub_at(self, cells: np.ndarray, own: np.ndarray, dirs_of) -> np.ndarray:
+        """Rise at the sub-points of the refined cells `cells` (owner faces own), flat; dirs_of(idx): the sub-point
+        directions of cells[idx] ([len(idx) x n2, 3], cell after cell)."""
         n2 = self.sub.shape[1]
         rows = self.sub_row[cells]
         miss = np.flatnonzero(rows < 0)
         if len(miss):
-            fr = _frames()
-            sel_pts = (miss[:, None] * n2 + np.arange(n2)[None, :]).ravel()
-            ow = np.repeat(own[miss], n2)
-            d = dirs[sel_pts]
-            out = np.zeros(len(sel_pts))
-            for k in np.unique(ow):
-                s = ow == k
-                out[s] = skym.body_rise_k(self.body, self.band_name, self.f, self.sll, fr[int(k)], d[s])
+            out = self._fn(dirs_of(miss), np.repeat(own[miss], n2))
             base = len(self.sub)
             self.sub = np.vstack([self.sub, out.reshape(-1, n2)])
             self.sub_row[cells[miss]] = base + np.arange(len(miss))
@@ -114,10 +118,10 @@ class _Fixed:
         self.sub_row = np.full(n_cells, -1, dtype=np.int64)
         self.sub = {k: np.zeros((0, n2)) for k in self.names}
 
-    def at(self, keys: np.ndarray, dirs: np.ndarray) -> Tuple[Dict[str, np.ndarray], np.ndarray, np.ndarray]:
+    def at(self, keys: np.ndarray, dirs_of) -> Tuple[Dict[str, np.ndarray], np.ndarray, np.ndarray]:
         miss = np.flatnonzero(~self.done[keys])
         if len(miss):
-            parts, masked, f_block = mo._environment_fixed(self.band_name, self.f, self.sll, dirs[miss],
+            parts, masked, f_block = mo._environment_fixed(self.band_name, self.f, self.sll, dirs_of(miss),
                                                            keys[miss] % 4, self.jam_sky)
             kk = keys[miss]
             for k in self.names:
@@ -126,14 +130,13 @@ class _Fixed:
             self.done[kk] = True
         return {k: self.parts[k][keys] for k in self.names}, self.masked[keys], self.f_block[keys]
 
-    def sub_at(self, cells: np.ndarray, own: np.ndarray, dirs: np.ndarray) -> Dict[str, np.ndarray]:
+    def sub_at(self, cells: np.ndarray, own: np.ndarray, dirs_of) -> Dict[str, np.ndarray]:
         n2 = mo.REFINE_SUB * mo.REFINE_SUB
         rows = self.sub_row[cells]
         miss = np.flatnonzero(rows < 0)
         if len(miss):
-            sel_pts = (miss[:, None] * n2 + np.arange(n2)[None, :]).ravel()
             ow = np.repeat(own[miss], n2)
-            d = dirs[sel_pts]
+            d = dirs_of(miss)
             jams = env.jammers(self.jam_sky)
             st = np.zeros(len(d))
             jp = {f"jammer {j.id}": np.zeros(len(d)) for j in jams}
@@ -151,60 +154,112 @@ class _Fixed:
         return {k: self.sub[k][rows].ravel() for k in self.names}
 
 
-def _body_close(a: "skym.Body", b: "skym.Body", deg: float, dist: float) -> bool:
-    """b (now) may use a's layer: same body, moved less than deg, radius changed less than dist (relative)."""
-    if (a.id, a.type, a.tb_k) != (b.id, b.type, b.tb_k):
-        return False
+_GEOM_KEYS = ("phi_deg", "eps_deg", "angular_radius_deg", "closing_mps", "closing_spread_mps")
+
+
+def _raw_close(a: dict, b: dict, deg: float, dist: float, closing_mps: float) -> bool:
+    """Sky body b (now) may keep the adopted entry a: the same body (every key but its geometry equal), moved less than
+    deg in the ship frame, its angular radius (its distance) changed less than dist (relative), its surface closing
+    speed and spread (orbit) changed less than closing_mps."""
     if a == b:
         return True
     if deg <= 0.0 and dist <= 0.0:
         return False
-    cos_ab = max(-1.0, min(1.0, sum(x * y for x, y in zip(a.c, b.c))))
-    if math.degrees(math.acos(cos_ab)) >= deg:
+    if {k: v for k, v in a.items() if k not in _GEOM_KEYS} != {k: v for k, v in b.items() if k not in _GEOM_KEYS}:
         return False
-    return a.radius_rad <= 0.0 or abs(b.radius_rad / a.radius_rad - 1.0) < dist
+    ua, ub = skym.unit(a["phi_deg"], a["eps_deg"]), skym.unit(b["phi_deg"], b["eps_deg"])
+    if math.degrees(math.acos(max(-1.0, min(1.0, float(ua @ ub))))) >= deg:
+        return False
+    ra, rb = float(a["angular_radius_deg"]), float(b["angular_radius_deg"])
+    if ra > 0.0 and abs(rb / ra - 1.0) >= dist:
+        return False
+    for k in ("closing_mps", "closing_spread_mps"):
+        if (a.get(k) is None) != (b.get(k) is None):
+            return False
+        if a.get(k) is not None and abs(float(a[k]) - float(b[k])) >= closing_mps:
+            return False
+    return True
+
+
+def _gal_close(a: Optional[dict], b: Optional[dict], deg: float) -> bool:
+    if a == b:
+        return True
+    if a is None or b is None or deg <= 0.0:
+        return False
+    for p in ("pole", "centre"):
+        ua = skym.unit(a[f"{p}_phi_deg"], a[f"{p}_eps_deg"])
+        ub = skym.unit(b[f"{p}_phi_deg"], b[f"{p}_eps_deg"])
+        if math.degrees(math.acos(max(-1.0, min(1.0, float(ua @ ub))))) >= deg:
+            return False
+    return True
 
 
 class LiveSky:
-    """The live sky of every volume at one frequency per volume (layers per band, frequency and RX option)."""
+    """The live sky of every volume, kept across updates: the adopted sky (each body, and the galactic frame, kept as
+    it was while it moved less than the reuse thresholds: lever a), the rise layers of the adopted entries (per band,
+    frequency and RX option), the sky-free environment, and the result per (volume place, adopted sky)."""
 
-    def __init__(self, reuse_deg: Optional[float] = None, reuse_dist_pct: Optional[float] = None):
+    def __init__(self, reuse_deg: Optional[float] = None, reuse_dist_pct: Optional[float] = None,
+                 closing_mps: Optional[float] = None):
         self.reuse_deg = float(P.get(_T + "sky_body_reuse_deg") if reuse_deg is None else reuse_deg)
         self.reuse_dist = float(P.get(_T + "sky_body_reuse_dist_pct") if reuse_dist_pct is None
                                 else reuse_dist_pct) / 100.0
+        self.closing_mps = float(P.get(_T + "sky_closing_reuse_mps") if closing_mps is None else closing_mps)
+        if self.reuse_deg <= 0.0 and self.reuse_dist <= 0.0:
+            self.closing_mps = 0.0                       # (0 / 0: exact)
+        self._adopted: Dict[str, dict] = {}
+        self._gal_raw: Optional[dict] = None
         self._layers: Dict[tuple, Dict[str, _Layer]] = {}
         self._fixed: Dict[tuple, _Fixed] = {}
         self._out: Dict[tuple, tuple] = {}
         self._lock = threading.RLock()
         self.stats = {"layers_built": 0, "kept": 0, "computed": 0}
 
-    def layers(self, sky_obj: "skym.Sky", band_name: str, f: float, sll: float, n_cells: int) -> List[_Layer]:
-        """The layer of each body of the sky now: the one in use if the body stayed within the reuse thresholds, else
-        a new one (the old dropped)."""
-        d = self._layers.setdefault((band_name, float(f), float(sll), n_cells), {})
-        out = []
-        for b in sky_obj.bodies:
-            lay = d.get(b.id)
-            if lay is None or not _body_close(lay.body, b, self.reuse_deg, self.reuse_dist):
-                lay = d[b.id] = _Layer(b, band_name, f, sll, n_cells)
-                self.stats["layers_built"] += 1
-            out.append(lay)
-        for k in [k for k in d if k not in {b.id for b in sky_obj.bodies}]:
-            del d[k]
+    def effective(self, sky: Optional[dict]) -> Optional[dict]:
+        """The sky the live model uses now: the mission sky with each body and the galactic frame replaced by the
+        adopted entry while within the thresholds (the same dict objects then: cache keys by identity)."""
+        if sky is None:
+            return None
+        bodies = []
+        ids = set()
+        for b in sky.get("bodies", []):
+            old = self._adopted.get(str(b["id"]))
+            if old is None or not _raw_close(old, b, self.reuse_deg, self.reuse_dist, self.closing_mps):
+                old = self._adopted[str(b["id"])] = copy.deepcopy(b)
+            bodies.append(old)
+            ids.add(str(b["id"]))
+        for k in [k for k in self._adopted if k not in ids]:
+            del self._adopted[k]
+        g = sky.get("galactic")
+        if not _gal_close(self._gal_raw, g, self.reuse_deg):
+            self._gal_raw = copy.deepcopy(g)
+        out = dict(sky, bodies=bodies)
+        if g is not None:
+            out["galactic"] = self._gal_raw
         return out
 
-    def galactic(self, sky_obj: "skym.Sky") -> Tuple[Optional[tuple], Optional[tuple]]:
-        """The galactic frame (pole, centre) used now: the one in use while both moved less than the reuse angle in the
-        ship frame (lever a: "every body and the galactic frame"), else the sky's."""
-        now = (sky_obj.pole, sky_obj.centre)
-        used = getattr(self, "_gal", None)
-        if used is not None and used != now and None not in now and None not in used and self.reuse_deg > 0.0:
-            ang = max(math.degrees(math.acos(max(-1.0, min(1.0, sum(x * y for x, y in zip(a, b))))))
-                      for a, b in zip(used, now))
-            if ang < self.reuse_deg:
-                return used
-        self._gal = now
-        return now
+    def layers(self, sky_eff: dict, sky_obj: "skym.Sky", band_name: str, f: float, sll: float,
+               n_cells: int) -> List[_Layer]:
+        """The layer of each adopted body, then the galaxy's (last), for this band, frequency and RX option."""
+        d = self._layers.setdefault((band_name, float(f), float(sll), n_cells), {})
+        out = []
+        raws = list((sky_eff or {}).get("bodies", []))
+        for raw, b in zip(raws, sky_obj.bodies):
+            lay = d.get(b.id)
+            if lay is None or lay.raw is not raw:
+                lay = d[b.id] = _Layer(raw, b, band_name, f, sll, n_cells)
+                self.stats["layers_built"] += 1
+            out.append(lay)
+        g_raw = (sky_eff or {}).get("galactic")
+        lay = d.get("\0galactic")
+        if lay is None or lay.raw is not g_raw:
+            lay = d["\0galactic"] = _Layer(g_raw, None, band_name, f, sll, n_cells,
+                                           galactic=skym.Sky((), sky_obj.pole, sky_obj.centre))
+        out.append(lay)
+        keepk = {b.id for b in sky_obj.bodies} | {"\0galactic"}
+        for k in [k for k in d if k not in keepk]:
+            del d[k]
+        return out
 
     def fixed(self, band_name: str, f: float, sll: float, sky: Optional[dict], n_cells: int) -> _Fixed:
         jk = json.dumps((sky or {}).get("jammers", []), sort_keys=True)
@@ -215,14 +270,6 @@ class LiveSky:
         return got
 
 
-def _state_key(sky_obj: "skym.Sky", lays: List[_Layer], sky: Optional[dict]) -> tuple:
-    """What the result depends on besides the volume: the bodies' layers (their bodies), the galactic frame, the
-    surfaces (orbit) and jammers of the sky."""
-    surf = list(env.surfaces(sky))
-    return (tuple((id(l), l.body) for l in lays), sky_obj.pole, sky_obj.centre, tuple(surf),
-            json.dumps((sky or {}).get("jammers", []), sort_keys=True))
-
-
 def volume_sky(live: LiveSky, sec: dict, sph: "mo.Sphere", m: np.ndarray, f_ghz: float, sky: Optional[dict],
                band_name: str = "S", stats: Optional[dict] = None) -> Tuple[Tuple[dict, np.ndarray], Optional[dict]]:
     """((summary, keep), S surface data) of a volume, as optimizer._sky_and_env(sec, sph, m, f, band, sky) (module
@@ -231,18 +278,21 @@ def volume_sky(live: LiveSky, sec: dict, sph: "mo.Sphere", m: np.ndarray, f_ghz:
         return _volume_sky(live, sec, sph, m, f_ghz, sky, band_name, stats)
 
 
-def _volume_sky(live, sec, sph, m, f_ghz, sky, band_name, stats):
+def _volume_sky(live, sec, sph, m, f_ghz, sky_in, band_name, stats):
     t_start = time.perf_counter()
     sll, tol = mo.rx_sll_db(sec), sec.get("short_tol", mo.SHORT_TOL)
     band = rm.BANDS[band_name]
-    sky_now = skym.parse(sky)
+    sky = live.effective(sky_in)                 # (the mission sky, each entry kept while within the thresholds)
+    sky_obj = skym.parse(sky)
     n_cells = sph.phi.size
-    lays = live.layers(sky_now, band_name, f_ghz, sll, n_cells)
-    pole, centre = live.galactic(sky_now)
-    sky_obj = skym.Sky(tuple(lay.body for lay in lays), pole, centre)      # (the sky now, or the one reused)
-    okey = (mo.sector_geometry_key(sec), mo._env_key(sec), sph.window, float(f_ghz), band_name, sll, tol,
-            _state_key(sky_obj, lays, sky))
-    hit = live._out.get(okey)
+    lays_all = live.layers(sky, sky_obj, band_name, f_ghz, sll, n_cells)
+    lays, gal = lays_all[:-1], lays_all[-1]
+    # (the result depends on the volume only through its mask and its environment values: keyed by the mask object,
+    # radar/rt/geometry.mask, kept alive with the result)
+    okey = (id(m), mo._env_key(sec), sph.window, float(f_ghz), band_name, sll, tol,
+            tuple(id(l) for l in lays_all), json.dumps(sky, sort_keys=True))
+    got = live._out.get(okey)
+    hit = got[1] if got is not None and got[0] is m else None
     if hit is not None:
         live.stats["kept"] += 1
         if stats is not None:
@@ -256,14 +306,19 @@ def _volume_sky(live, sec, sph, m, f_ghz, sky, band_name, stats):
     keep = np.ones(sph.phi.shape)
     n_eps = sph.n_eps
 
-    def rise_at(keys: np.ndarray) -> Tuple[np.ndarray, Dict[str, np.ndarray], np.ndarray]:
+    def dirs_fn(keys: np.ndarray):
+        def of(idx):
+            cell = keys[idx] // 4
+            return skym.unit(sph.phi.flat[cell], sph.eps.flat[cell])
+        return of
+
+    def rise_at(keys: np.ndarray) -> Tuple[np.ndarray, Dict[str, np.ndarray]]:
         """skym.rise_k at the unique evaluation keys (galactic + each body, in the planner's order)."""
-        cell = keys // 4
-        dirs = skym.unit(sph.phi.flat[cell], sph.eps.flat[cell])
-        parts = {"galactic": skym.galactic_rise_k(sky_obj, dirs, f_ghz)}
+        of = dirs_fn(keys)
+        parts = {"galactic": gal.at(keys, of)}
         for lay in lays:
-            parts[lay.body.id] = lay.at(keys, dirs)
-        return sum(parts.values()), parts, dirs
+            parts[lay.body.id] = lay.at(keys, of)
+        return sum(parts.values()), parts
 
     if ii.size == 0:
         res = ({"band": band_name, "t_sys_cold_k": band.t_sys_k, "t_sys_budget_k": band.t_sys_k, "rise_db": 0.0,
@@ -288,15 +343,16 @@ def _volume_sky(live, sec, sph, m, f_ghz, sky, band_name, stats):
                 fine |= np.arccos(np.clip(d @ np.array(j.c), -1.0, 1.0)) < rad
             if sky_obj.bodies:
                 uk, inv = np.unique((ri * n_eps + rj) * 4 + own, return_inverse=True)
-                rise_b, _, _ = rise_at(uk)
+                rise_b, _ = rise_at(uk)
                 hot = rm.t_sys_with_rise(band, rise_b) > band.t_sys_k * rm.db_to_lin(mo.REFINE_RISE_DB)
                 fine |= hot[np.ravel(inv)]
         ri, rj = np.where(fine, ii, ri), np.where(fine, jj, rj)
         uk, inv = np.unique((ri * n_eps + rj) * 4 + own, return_inverse=True)
         inv = np.ravel(inv)
         cell, r_own = uk // 4, uk % 4
-        rise, parts, dirs = rise_at(uk)
-        e_parts, masked, f_block = fix.at(uk, dirs)
+        rise, parts = rise_at(uk)
+        e_parts, masked, f_block = fix.at(uk, dirs_fn(uk))
+        dirs = skym.unit(sph.phi.flat[cell], sph.eps.flat[cell])
         info, x = mo._environment_surfaces(sec, band_name, f_ghz, sll, dirs, r_own, sph.theta.flat[cell], sky)
         factor = f_block * env.clutter_noise_factor(x)
         info = {**info, "x": x, "f_block": f_block}
@@ -321,11 +377,13 @@ def _volume_sky(live, sec, sph, m, f_ghz, sky, band_name, stats):
             off = (np.arange(nsub) + 0.5) / nsub - 0.5
             dphi, deps = 360.0 / sph.n_phi, 180.0 / sph.n_eps
             a, b_ = np.meshgrid(off, off, indexing="ij")
-            ph = (sph.phi[si, sj][:, None] + a.ravel()[None, :] * dphi).ravel()
-            ep = (sph.eps[si, sj][:, None] + b_.ravel()[None, :] * deps).ravel()
-            sdirs = skym.unit(ph, ep)
+
+            def sdirs(idx):                           # (the sub-points of cells idx, as _subsampled_rise)
+                ph = (sph.phi[si[idx], sj[idx]][:, None] + a.ravel()[None, :] * dphi).ravel()
+                ep = (sph.eps[si[idx], sj[idx]][:, None] + b_.ravel()[None, :] * deps).ravel()
+                return skym.unit(ph, ep)
             cells_s = si * n_eps + sj
-            sub_parts = {"galactic": skym.galactic_rise_k(sky_obj, sdirs, f_ghz)}
+            sub_parts = {"galactic": gal.sub_at(cells_s, so, sdirs)}
             for lay in lays:
                 sub_parts[lay.body.id] = lay.sub_at(cells_s, so, sdirs)
             sub_rise = sum(sub_parts.values())
@@ -360,7 +418,7 @@ def _volume_sky(live, sec, sph, m, f_ghz, sky, band_name, stats):
     keep.setflags(write=False)
     env_out = s_env if (band_name == "S" and ii.size and s_env is not None) else None
     out = (res, env_out)
-    live._out[okey] = out
+    live._out[okey] = (m, out)
     if len(live._out) > 256:
         live._out.pop(next(iter(live._out)))
     if stats is not None:

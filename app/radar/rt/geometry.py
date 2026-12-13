@@ -364,8 +364,12 @@ _DIRS: Dict[tuple, np.ndarray] = {}
 def mask(sec_ship: dict, sph: "mo.Sphere") -> np.ndarray:
     """optimizer.Sphere.mask(sec_ship) (relief included), the same array, in a few milliseconds for a cap: the raster
     cells wholly in / out of it by a dot product with a margin of _MARGIN_DEG, the planner's own formula on the cells
-    of the edge only. Kept per volume place (read-only)."""
-    key = (sph.window, mo.sector_geometry_key(sec_ship))
+    of the edge only. Kept per volume place (read-only); a whole-sphere volume has one mask whatever its frame (the
+    same object: the live sky keys its results by the mask)."""
+    if _whole({k: v for k, v in sec_ship.items() if k != "_relief"}):
+        key = (sph.window, "whole", sec_ship.get("_relief"))
+    else:
+        key = (sph.window, mo.sector_geometry_key(sec_ship))
     with _LOCK:
         got = _MASKS.get(key)
     if got is not None:
