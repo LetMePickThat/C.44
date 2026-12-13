@@ -203,6 +203,15 @@ def keys_on_column(split, bar: QMenuBar):
     return holder
 
 
+def keys_to(holder, bar: QMenuBar) -> None:
+    """The function keys moved on top of another column made by keys_on_column (a window whose pages each have their
+    own left column, the mission preparation's: the one bar follows the page shown)."""
+    lay = holder.layout()
+    if lay.indexOf(bar) != 0:
+        lay.insertWidget(0, bar)                     # (taken out of the column it was in)
+    bar.setVisible(True)
+
+
 def column_foot(holder, hint: Optional[str], lines) -> Optional[QLabel]:
     """The foot of the left column, as the Player's (user, 13 December 2026: no status bar; the state and its progress
     bar on one line, a 1 px grey rule above, no file name: it is in the window's title). holder: the column

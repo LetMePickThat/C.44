@@ -159,11 +159,14 @@ class MainWindow(QMainWindow):
         file_button = uc.menu_button("File", self.menu, tip="Files of the mode shown (Ctrl+N / O / S)", arrow=False)
         hl.addWidget(file_button)
         hl.addSpacing(8)
+        self._keys = None
         if theme.rationalised():                # File | Tools | Help in a menu bar, as the other tools (ui/theme/chrome)
             from ui.theme import chrome
             file_button.setVisible(False)
-            chrome.install_menu_bar(self, self.menu, lambda: uc.show_about(self, TITLE_V), self._open_params,
-                                    place=lambda bar: hl.insertWidget(hl.indexOf(file_button), bar))   # (in the header)
+            # (user, 13 December 2026, as the Player: on top of the left column, no longer in the header; each page
+            # has its own left column, the one bar moved to the page shown: _place_keys)
+            self._keys = chrome.install_menu_bar(self, self.menu, lambda: uc.show_about(self, TITLE_V),
+                                                 self._open_params, place=lambda bar: None)
         hl.addWidget(self.modes)
         hl.addStretch(1)
         hl.addLayout(self.actions_box)
@@ -197,15 +200,13 @@ class MainWindow(QMainWindow):
         if theme.rationalised():
             # as the Player (user, 13 December 2026): no status bar; no start hint at the foot of the preparation's
             # left column (user, 13 December 2026: removed; the foot had no other line, so no foot nor rule at all)
+            from ui.theme import chrome
             split = self.prep.splitter
-            holder = QWidget()
-            lay = QVBoxLayout(holder)
-            lay.setContentsMargins(0, 0, 0, 0)
-            lay.setSpacing(0)
-            panel = split.replaceWidget(0, holder)
-            lay.addWidget(panel, 1)
-            panel.setVisible(True)
-            holder.setVisible(True)                   # (replaceWidget leaves the holder hidden)
+            panel = split.widget(0)
+            holder = chrome.keys_on_column(split, self._keys)        # (File | Tools | Help on top of it)
+            self.prep._keys_holder = holder
+            self.profile._keys_holder = chrome.keys_on_column(self.profile.splitter, self._keys)
+            self._place_keys()
             split.setStretchFactor(0, 0)
 
             def fit() -> None:                         # the column at the width it needs, the view the rest
@@ -253,6 +254,7 @@ class MainWindow(QMainWindow):
             return
         mode = self._modes[index]
         self.work.setCurrentWidget(mode["widget"])
+        self._place_keys()
         if mode["widget"] is self.profile:
             self.profile.refresh_availability()
         shown = set(map(id, mode["status"]))
@@ -261,6 +263,16 @@ class MainWindow(QMainWindow):
                 w.setVisible(id(w) in shown)
             if m["holder"] is not None:
                 m["holder"].setVisible(m is mode)
+
+    def _place_keys(self) -> None:
+        """File | Tools | Help on top of the left column of the page shown (every page has one: the preparation's
+        panel, the Profile's commands, the Results' view options), so they stay reachable whatever the page."""
+        if self._keys is None:
+            return
+        holder = getattr(self.work.currentWidget(), "_keys_holder", None)
+        if holder is not None:
+            from ui.theme import chrome
+            chrome.keys_to(holder, self._keys)
 
     def _commands(self) -> list:
         """(text, slot, icon, enabled) of the menu (user, 11 November 2026: one file, the mission, whatever the mode
@@ -587,6 +599,10 @@ class MainWindow(QMainWindow):
         link = getattr(self.prep, "_link", None)      # the linked scenario at the mission's instant (pass S2)
         if link is not None:
             self.results.view.set_scenario(link, float(mission.get("scenario_link", {}).get("t_s", 0.0)))
+        if self._keys is not None:                    # (its left column, the view's options, with the keys' place)
+            from ui.theme import chrome
+            self.results._keys_holder = chrome.keys_on_column(self.results.splitter, self._keys)
+            self._place_keys()                        # (back to the page shown when the results open hidden)
         title = "Results" + (" (partial)" if self.results.partial else "")
         index = self._add_mode(title, self.results, [], None)
         self._check_outdated()
@@ -650,6 +666,7 @@ class MainWindow(QMainWindow):
             elif clicked is not b_close:
                 return
         self.modes.setCurrentIndex(PREP_TAB)
+        self._place_keys()                            # (the keys out of the tab before it is deleted)
         self.work.removeWidget(tab)
         del self._modes[index]
         self.modes.removeTab(index)
