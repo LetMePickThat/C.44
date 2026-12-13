@@ -2113,6 +2113,8 @@ class SimView(QWidget):
     def propagate_loaded(self) -> None:
         """A scenario just created or opened: its preview at once (user, 30 October 2026); not for a scenario with
         problems (pending would still be the former one)."""
+        self._view_cams = {}                          # (another scenario: every view at its default place again,
+        #                                               user 13 December 2026)
         self._reframe_next = True                     # (its run framed by the camera, the next edits keep it)
         self._stop_calc()
         if self._valid and self.pending is not None:
@@ -2223,6 +2225,8 @@ class SimView(QWidget):
         except (OSError, ValueError, KeyError) as exc:
             QMessageBox.critical(self, "Simulator", f"{path}: {exc}")
             return
+        self._view_cams = {}                          # (another scenario: every view at its default place again,
+        #                                               user 13 December 2026)
         self._reframe_next = True
         self._stop_calc()
         self._mode = "run"

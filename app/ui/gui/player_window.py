@@ -142,7 +142,8 @@ class PlayerWindow(QMainWindow):
             return
         sc_run, truth, g, _nav, _meta = engine.load_journal(npz)
         self.view.t = 0.0
-        self.view._reframe_next = True
+        self.view._view_cams = {}                    # (another scenario: every view at its default place again,
+        self.view._reframe_next = True               # user 13 December 2026)
         self.view.show_run(sc_run, truth, g, label="flight plan run")
         self.view.set_valid(True)
 
