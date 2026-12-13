@@ -43,7 +43,7 @@ the sky (6.3).
 
 | Point | Decision |
 |---|---|
-| I1 plan | the exact calculation **kept with the mission** at the instant `t_nav_s` (`ui/suite/kept_results.py`); the run is refused, with a message proposing the calculation, when there is none or when the mission changed since (its signature) |
+| I1 plan | the exact calculation **kept with the mission** at the instant `t_nav_s` (`ui/common/kept_results.py`); the run is refused, with a message proposing the calculation, when there is none or when the mission changed since (its signature) |
 | I2 navigation | the radar points with the scenario's navigation stream (`engine.Navigation`, 100 Hz), noisy when `meta.nav_errors` is set, exact otherwise |
 | I3 instants | the states at the instant of a look interpolated between the Truth records (`states_at`, Hermite; a few metres at worst during a KKV burn, beams of kilometres); the attitudes by SLERP with the pointing jitter |
 | I4 code | new package `radar/loop/` (radar in the loop), apart from `radar/` (the radar model) and `sim/` (the world); Truth and its oracle stay in `sim/` |

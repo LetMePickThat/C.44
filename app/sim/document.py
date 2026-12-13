@@ -308,20 +308,13 @@ class NotPlayable(ValueError):
 
 def playable(path: str):
     """(scenario, mission, verdict state) of a work file the radar can play (moved from the Player, user 10 December
-    2026: shared with Radar Suite): a scenario and its mission; NotPlayable with the reason else. The state: the
-    worst verdict of its current mission plans ("OK" or not: the caller's question), NO_PLANS when it has none (it is
-    then played with RULES LIGHT re-planning online and the Player says so: user, 11 December 2026,
-    Mission_plans_specification.md decision 6)."""
+    2026): a scenario and its mission; NotPlayable with the reason else. The state: the worst verdict of its current
+    mission plans ("OK" or not: the caller's question), NO_PLANS when it has none (it is then played with RULES LIGHT
+    re-planning online and the Player says so: user, 11 December 2026, Mission_plans_specification.md decision 6)."""
     try:
         doc = load(path)
     except DocumentError as exc:
         raise NotPlayable(str(exc)) from None
-    return playable_doc(doc, path)
-
-
-def playable_doc(doc: Document, path: str):
-    """playable for a document already read (Radar Suite: the document held in memory, judged at each edit); path:
-    the file it is (or will be) saved to, whose name is part of the mission's signature (the flight plan's source)."""
     if doc.scenario is None:
         raise NotPlayable("no scenario in this file: prepare its scenario first")
     try:

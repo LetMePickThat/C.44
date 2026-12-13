@@ -75,10 +75,10 @@ RADIUS = 0                # square corners: no pills, no bubbles
 PAD_X = 10                # a key's legend from its edges
 TITLE_H = 18              # a panel's title strip
 
-# the switches (ui/suite/controls.Toggle): the off track (the on track keeps its view's colour, user 9.2-1)
+# the switches (ui/common/controls.Toggle): the off track (the on track keeps its view's colour, user 9.2-1)
 TOGGLE_OFF = "#3d4248"
 
-# the panels drawn over a 3D view (ui/suite/controls.Overlay): (background, edge, text)
+# the panels drawn over a 3D view (ui/common/controls.Overlay): (background, edge, text)
 OVERLAY = ("#050606", LINE_2, TEXT)
 
 # --------------------------------------------------------------------------------------------- charts (user 9.2-2)

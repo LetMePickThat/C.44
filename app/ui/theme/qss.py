@@ -12,7 +12,7 @@ no SVG plugin needed). The rules and the reference image each comes from: Ration
   boxed value   black box, light frame, monospace green value; cyan frame while it is typed in
   steppers      the spin boxes' and combos' arrows as bare small triangles in a thin column, no raised button
   check box     a black square lit green when checked (an annunciator)
-  switch        ui/suite/controls.Toggle: square track in its view's colour (theme.apply sets the shape)
+  switch        ui/common/controls.Toggle: square track in its view's colour (theme.apply sets the shape)
   panel         black, 1 px frame, its title in a grey strip across its top (a page's title band), capitals
   page keys     the RMP's modes (tabs): boxed keys, the page shown green-filled
   tables        black, monospace, column heads in small grey capitals on the band

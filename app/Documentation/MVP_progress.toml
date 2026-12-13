@@ -1,6 +1,6 @@
 # Path to the MVP: the single source of the progress page (user, 9 December 2026).
 # Edit this file at every step (state, date, ref), then: python tools/gen_progress.py  ->  Documentation/Progress.html
-# state: done | doing | user (waiting for the user) | todo | blocked
+# state: done | doing | user (waiting for the user) | todo | blocked | dropped
 # owner: user | claude | both
 # domain: lane of the timeline (found | rf | radar | plan | sim | rt | valid | gui), per phase, a task may override it
 # links: a task follows the previous task of its phase (chain = false to cut that link); after = [ids] adds
@@ -283,7 +283,7 @@ tasks = [
   { id = "R5m-b", after = ["SINC-c2"], title = "Clock x1 to x100, slow-down shown when the pace is not held", state = "done", owner = "claude", date = "2026-12-10", version = "V6.55.1", note = "b1 radar/loop/player.py (headless test passed); b2 the clock: first a switch of the Scenario Editor, moved the same day (user) into a dedicated Radar Mission Player (radar_player.py, ui/gui/player_window.py, Radar Mission Player.bat; M1 changed, one application for the three tools in V7)" },
   { id = "R5m-c", domain = "gui", title = "Truth / radar view", state = "done", owner = "claude", date = "2026-12-10", note = "Truth / Radar / Both in the playback bar, Both at start (M16); not checked on screen yet" },
   { id = "R5m-d", domain = "gui", title = "Raw detections live on KKV test with the fixed plan", state = "done", owner = "claude", date = "2026-12-10", note = "6 px pending dots fading over 5 s; per-face counters box; drift lines: attitude since t_nav, real vs plan sky noise per face, orange > 1 deg / 0.5 dB (M17-M19, truth/radar_drift.py); not checked on screen yet" },
-  { id = "R5m-e", title = "Speed measured in the window (x100 held?); g-5 decided again if not", state = "done", owner = "both", date = "2026-12-10", note = "measured with ui/suite/player_perf.py on KKV test: x1 / x10 held (44-48 fps), x100 NOT held (x30-x50, 3-10 fps: engine and display share the GIL, ship view 11-48 ms per frame); light playback of the volumes applied (160 -> 20 ms per frame); remedies (engine process, g-5, ship view) deferred to V7 by the user (Roadmap, open points)" },
+  { id = "R5m-e", title = "Speed measured in the window (x100 held?); g-5 decided again if not", state = "done", owner = "both", date = "2026-12-10", note = "measured with ui/common/player_perf.py on KKV test: x1 / x10 held (44-48 fps), x100 NOT held (x30-x50, 3-10 fps: engine and display share the GIL, ship view 11-48 ms per frame); light playback of the volumes applied (160 -> 20 ms per frame); remedies (engine process, g-5, ship view) deferred to V7 by the user (Roadmap, open points)" },
   { id = "R5m-f", title = "Tests (user's OK)", state = "done", owner = "both", date = "2026-12-10", note = "adapter (with recent looks), drift meter, parameters read: passed (a first drift failure fixed: attitude angle by atan2)" },
   { id = "R5m-h", domain = "gui", title = "Search beams really transmitted, drawn in the player (M20)", state = "done", owner = "both", date = "2026-12-10", note = "asked by the user: truncated cones from the real aperture (face octagon or partition sub-aperture) at the real -3 dB TX beamwidth, to the farthest range of the volumes served (relief, option B), real dwell (one frame at least), blue, Beams button; search only (confirmation / tracking in R3); test_player_search_beams passed; checked on screen by the user (KKV test)" },
   { id = "R5m-g", title = "On-screen check by the user: MVP reached", state = "todo", owner = "user" },
@@ -368,7 +368,7 @@ tasks = [
 id = "GUI"
 domain = "gui"
 group = "after"
-title = "Radar Suite: scenario, mission and play of the radar in one application, three layers Scenario / Mission / Play, built from a blank page (user, 10 December 2026: independent of the former tools, which may not ship in the final product)"
+title = "DROPPED (user, 13 December 2026: the three apps stay; ui/suite renamed ui/common). Radar Suite: scenario, mission and play of the radar in one application, three layers Scenario / Mission / Play, built from a blank page (user, 10 December 2026: independent of the former tools, which may not ship in the final product)"
 spec = "proposal accepted 10 December 2026, values 1-8 [D]; reframed the same day (blank page): package ui/suite/, imports radar/ sim/ radar/loop/ PyQt5 pyvista, never ui/gui/; the non-graphical logic of ui/gui/ the suite needs moved into sim/; each layer's functions framed with the user at its step, MVP first"
 tasks = [
   { id = "G0", after = ["R5m-b"], title = "Shell on the former widgets' helpers: step bar, banners, colours, File menu, Ctrl+1/2/3", state = "done", owner = "claude", date = "2026-12-10", note = "4dcff7f; replaced by G0' (blank page)" },
@@ -376,11 +376,11 @@ tasks = [
   { id = "G1", title = "Document in memory: open, save, modified state, the steps' states computed in memory, Mission stale and Play blocked after an edit, 'go to' links", state = "done", owner = "claude", date = "2026-12-10", note = "ui/suite/document.py (WorkDocument, values 1-9 [D]); sim/document.playable_doc; states about 15 ms per change on KKV test; a Save as under another name makes the plan stale (the file name is in the signature, as for the radar run); tests/test_suite.py +2 (night battery)" },
   { id = "G2", title = "3D view of the suite, new, shared by the three layers: scene, camera, bodies, ship, time", state = "done", owner = "claude", date = "2026-12-10", note = "first written new (ui/suite/view3d.py, dedcda7), then replaced the same day (user: 'the scenario editor was finished, take its code into the suite'): the suite's 3D views are the editor's, moved from ui/gui/ (ui/suite/sim_view.py, scene_view.py, view3d.py, sky.py)" },
   { id = "G3", title = "Scenario layer (its functions framed with the user, MVP first)", state = "done", owner = "claude", date = "2026-12-10", note = "first written new (bbd6912), then replaced the same day (user: take the finished Scenario Editor's code, the suite standalone): ui/gui/ scenario_tab, sim_view, scene_view, view3d, controls, sky, widgets, maneuver_node, radar_layer, player_perf, diagnosis_panel, scenario_link moved into ui/suite/ (git mv, the former tools import them from ui/suite/, the suite never imports ui/gui/); ui/suite/scenario_layer.py binds the editor to the document in memory (every edit into the scenario section, files by the suite, its own commands in File > Scenario, Simulate the flight plan = its Record run)" },
-  { id = "G3-check", title = "First screen trial of the suite (G0'-G3) by the user", state = "todo", owner = "user" },
+  { id = "G3-check", title = "First screen trial of the suite (G0'-G3) by the user", state = "dropped", owner = "user", date = "2026-12-13", note = "dropped with Radar Suite (user, 13 December 2026)" },
   { id = "G4", title = "Mission layer: the finished mission preparation moved into ui/suite/ and bound to the document", state = "done", owner = "both", note = "11 Dec 2026: ui/suite/mission_layer.py; banner tabs and Compute drive it; File > Mission its commands" },
-  { id = "G4-check", title = "Screen trial of the Mission layer by the user", state = "todo", owner = "user" },
-  { id = "G5", title = "Play layer: the radar played, read-only (its functions framed with the user, MVP first)", state = "todo", owner = "both" },
-  { id = "G6", title = "Harmonisation: menus, shortcuts, status bars; graphics memory and play rate measured", state = "todo", owner = "both" },
+  { id = "G4-check", title = "Screen trial of the Mission layer by the user", state = "dropped", owner = "user", date = "2026-12-13", note = "dropped with Radar Suite (user, 13 December 2026)" },
+  { id = "G5", title = "Play layer: the radar played, read-only (its functions framed with the user, MVP first)", state = "dropped", owner = "both", date = "2026-12-13", note = "dropped with Radar Suite (user, 13 December 2026)" },
+  { id = "G6", title = "Harmonisation: menus, shortcuts, status bars; graphics memory and play rate measured", state = "dropped", owner = "both", date = "2026-12-13", note = "dropped with Radar Suite (user, 13 December 2026)" },
 ]
 
 [[phase]]
@@ -393,6 +393,7 @@ tasks = [
   { id = "R-1", after = ["SK-G4"], title = "Project files by segment: truth/, radar/ (rf, plan, estimate, track, loop), cms/, sim/, infra/, ui/; former module paths only for old pickles", state = "done", owner = "claude", date = "2026-12-13", note = "247a8c9; parameter stamp unchanged, mission plans kept" },
   { id = "CACHE", title = "Every cache of the app in app/cache/ by segment (infra/paths.py)", state = "done", owner = "claude", date = "2026-12-13", note = "247a8c9" },
   { id = "TIERS", domain = "valid", title = "Two test tiers: a plain run leaves the slow tier out (tests/slow_tests.json, > 10 s, rebuilt by every N3); the giants shrunk next", state = "doing", owner = "claude", date = "2026-12-13", note = "50 slow tests of 511; fast tier timed now; shrinking the giants to frame with the user" },
+  { id = "NO-SUITE", domain = "gui", chain = false, after = ["R-1"], title = "Radar Suite removed (user); ui/suite renamed ui/common, the parts the three apps share; ui.suite.* resolved for old pickles (infra/legacy.py)", state = "done", owner = "claude", date = "2026-12-13", note = "radar_suite.py, its launcher, ui/suite/app, window, document, scenario_layer, mission_layer and tests/test_suite.py deleted; Decision_journal.md" },
   { id = "R-2", title = "[targets.*] split into [radar.design_targets.*], [truth.classes.*], [cms.library.*] (same values); import rules of the segments tested; the CMS call out of radar/loop", state = "todo", owner = "both" },
   { id = "L-1", title = "Threat library (CMS): several RCS maps per class (models of KKV, ships...), separate from the maps Truth plays", state = "todo", owner = "both" },
   { id = "L-2", title = "Characterisation of a track against the library (RCS, band ratio, fluctuation, speed, speed relative to the launcher, manoeuvre capability); passing distance and closing in the threat only; rallying cue in place of the manoeuvre cue", state = "todo", owner = "both" },
@@ -412,5 +413,5 @@ tasks = [
   { id = "R5", title = "RMPv2 playable: clock x1 to x100, Truth / CMS views, live resources", state = "todo", owner = "both" },
   { id = "R6", domain = "valid", title = "Session log, validation against exact slices asked during the play (+/-10 %)", state = "todo", owner = "both" },
   { id = "6.5+", domain = "sim", chain = false, after = ["6.4-1 f"], title = "Following steps of phase 6", state = "todo", owner = "both" },
-  { id = "7.1", domain = "found", chain = false, after = ["R6", "G6"], title = "Operator manual (very end of development)", state = "todo", owner = "both" },
+  { id = "7.1", domain = "found", chain = false, after = ["R6"], title = "Operator manual (very end of development)", state = "todo", owner = "both" },
 ]

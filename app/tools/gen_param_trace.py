@@ -64,6 +64,15 @@ def is_current(params=None) -> bool:
 
 
 # ----------------------------------------------------------------------------- readers
+def _current_path(module: str) -> str:
+    """A reader recorded before R-1 (the files by segment, 13 December 2026) under its former path: its path now."""
+    from infra import legacy
+    if not module.endswith(".py"):
+        return module
+    new = legacy.new_name(module[:-3].replace("/", "."))
+    return new.replace(".", "/") + ".py" if new else module
+
+
 def readers() -> Tuple[Dict[str, Set[Tuple[str, str]]], List[str]]:
     """{key: {(module, function)}} from every trace file, the readers in tests/ left out (a test reading a value is not
     a use of it); and the sub-directories found (the items of the N3)."""
@@ -87,7 +96,7 @@ def readers() -> Tuple[Dict[str, Set[Tuple[str, str]]], List[str]]:
                         continue                      # a line cut by a process killed while writing
                     if r["module"].startswith("tests/"):
                         continue
-                    out.setdefault(r["key"], set()).add((r["module"], r["function"]))
+                    out.setdefault(r["key"], set()).add((_current_path(r["module"]), r["function"]))
     return out, items
 
 

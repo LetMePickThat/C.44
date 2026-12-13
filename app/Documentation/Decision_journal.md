@@ -3478,3 +3478,34 @@ environment). A search volume says where tracks FORM, not where they live. Decis
   -> opportunity of the threat score (a small passing distance raises the level, which pushes a KKV toward hostile);
   a manoeuvre closing on OWNSHIP -> intent (the "rallying" cue replaces the manoeuvre cue). Enough for the MVP (step
   L-2); V7: a ship track that separates weapons (small tracks born next to it) sees its threat raised (Roadmap).
+- **Two test tiers** (user, 13 December 2026: "il faut impérativement réduire le volume de tests, qui est d'un facteur
+  10 ou 20 le principal frein au développement"): a plain `pytest` runs the fast tier only; the slow tier
+  (tests/slow_tests.json: last known duration >= 10 s, 50 tests, rebuilt at the end of every N3; plus
+  tests/test_snapshots.py and tests/test_reference.py, whose cases are computed again whenever the code's fingerprint
+  changes) runs in the N3 (RADAR_ALL_TESTS=1) and N4 only; a test named on the command line (file::test) always runs.
+  Fast tier: 440 of 511 tests, 6.9 min of CPU with the cases warm (about 1.5 min on 6 workers). The giants (the fast
+  engine's statistical test 62 min, its equality test 12 min) to shrink next, values with the user. Measured once
+  after R-1: 58 min, because the code's fingerprint changed and every case was computed again (hence the case files
+  moved to the slow tier).
+- **Track velocity vector: a bare curve** (user, 13 December 2026), no arrowhead; **a double-click on a radar track
+  centres the view on it and follows it**, as on an object of the truth (user, 13 December 2026); checked offscreen.
+- **The two giant tests shortened** (user, 13 December 2026; measured first: the small plan 25 s once, then about
+  4 s for an engine's first simulated second and 10 s for each next one, the Python and the fast engine alike on this
+  case; the number of false alarms costs nothing): test_fast_engine_draws_statistically_equal 4 seeds of 1 s at Pfa
+  0.2 (was 6 of 20 s at 0.05; about 800 false alarms and 2400 detections, a 12 % gap seen at 3 sigma instead of 4 %),
+  62 min -> 48 s; test_fast_engine_equals_the_python_engine 2 s / 1 s / 1 s (was 20 / 4 / 3 s), exact equality kept,
+  12 min -> 39 s. Both still in the slow tier (> 10 s). Noted: the fast engine is not faster than the Python engine on
+  this one-sector case (to look at later).
+- **Radar Suite removed (user, 13 December 2026); ui/suite renamed ui/common.** The three apps stay as they are
+  (Scenario Editor, Radar Mission Preparation, Radar Mission Player). Deleted: radar_suite.py, Radar Suite.bat, the
+  Suite's own modules ui/suite/app.py, window.py, document.py, scenario_layer.py, mission_layer.py (reached only from
+  radar_suite.py: import graph from the three entry points, tools/ and tests/), tests/test_suite.py (its rule "the
+  shared package never imports ui/gui/ nor an app's entry point" kept in tests/test_segments.py; its document tests
+  dropped with the document) and sim/document.playable_doc (split off for the Suite, folded back into playable).
+  Kept: every other module of ui/suite/, moved by git mv to ui/common/ (the parts the three apps share), imports and
+  path mentions rewritten, no change of behaviour; no Suite launcher or icon existed apart from the .bat. Old pickles:
+  infra/legacy.py resolves ui.suite.<module> and the former suite.<module> to ui.common.<module>. Phase G (G0-G6) of
+  MVP_progress.toml marked dropped (new state "dropped"). The history above keeps its mentions of ui/suite and of the
+  Suite.
+- **The tests' numba cache in cache/** (user, 13 December 2026): tests/.numba_cache (292 files, committed by mistake
+  in November although meant to be local) moved to cache/tests/numba/<process> (tests/conftest.py), removed from git.

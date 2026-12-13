@@ -143,10 +143,10 @@ def apply(app) -> None:
     font.setPointSizeF(T.FONT_PT)
     app.setFont(font)
     app.setStyleSheet(qss.stylesheet())
-    from ui.suite import controls as uc             # the switches and the panels over the 3D views
+    from ui.common import controls as uc             # the switches and the panels over the 3D views
     uc.Toggle.OFF_COLOR = _qcolor(T.TOGGLE_OFF)     # (on: the view's colour, as before -- user 9.2-1)
     uc.Toggle.SQUARE = True                         # a square track and knob, as the soft keys
-    from ui.suite import view3d as _v3
+    from ui.common import view3d as _v3
     _v3.PAIR_BOX = False                            # no box round a pair of settings (user, 13 December 2026)
     uc.Toggle.BUTTON = True                         # coloured keys, as Truth / Radar / Both (user, 13 December 2026)
     uc.OVERLAY_STYLES["dark"] = T.OVERLAY

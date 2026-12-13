@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-MAIN -- entry point of the mission-preparation tool: opens the main window (ui/suite/main_window.py) on an empty mission,
+MAIN -- entry point of the mission-preparation tool: opens the main window (ui/common/main_window.py) on an empty mission,
 or on the mission file given on the command line; the window imports / exports missions itself; the results open
 once a calculation finishes. The scenario is a separate tool: scenario_tool.py.
 Usage: python main.py [mission.json | mission.csv]   (--new, kept for old shortcuts, is the same as no argument)
@@ -20,7 +20,7 @@ from PyQt5.QtGui import QIcon
 from PyQt5.QtWidgets import QApplication, QMessageBox
 
 from infra import mission as md
-from ui.suite.main_window import MainWindow
+from ui.common.main_window import MainWindow
 
 ICON = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "icons", "radar_mission_preparation.ico")
 APP_ID = "TLW.RadarMissionPreparation"
@@ -100,14 +100,14 @@ def main() -> int:
     from ui import theme
     theme.apply(app)                       # the rationalised look, or the former one: RADAR_THEME=classic
     app.setWindowIcon(QIcon(ICON))         # the window's title bar and the taskbar (user, 10 November 2026)
-    from ui.suite import controls as uc
+    from ui.common import controls as uc
     app._wheel = uc.wheel_scrolls_page(app)   # the wheel scrolls the page, never changes a value (user)
     arg = sys.argv[1] if len(sys.argv) > 1 else None
     path = arg if arg and arg != "--new" else None     # a single mission file, or a former mission / scenario file
     win = MainWindow(md.empty_mission(), path)
     win.showMaximized()                    # maximised on its screen, as the Scenario Editor and the Player (user, 13 Dec 2026)
     rc = app.exec_()
-    from ui.suite import controls as _uc
+    from ui.common import controls as _uc
     _uc.exit_now(rc)          # (no waiting for a calculation still running: user, 29 November 2026)
     return rc
 

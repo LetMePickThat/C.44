@@ -78,7 +78,7 @@ def install_menu_bar(window: QMainWindow, file_menu: QMenu, about: Callable[[], 
     tools = bar.addMenu("&Tools")
     if params is None:
         def params() -> None:
-            from ui.suite.params_window import ParamsWindow
+            from ui.common.params_window import ParamsWindow
             ParamsWindow(window).exec_()
     tools.addAction("Parameters...", params)
     helpm = bar.addMenu("&Help")

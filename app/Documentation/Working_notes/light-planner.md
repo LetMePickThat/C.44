@@ -31,7 +31,7 @@ RULES STANDARD, RULES LIGHT; use these words with the user. ESTIMATE kept as is 
 considered, deferred; ESTIMATE is NOT ~1 s: 0.2 s per instant bare, 80-140 s with relief on MOONTEST).
 
 11 Dec late (pushed e13667a, 7a3c62e): Calculate menu no longer launches; Cancel = confirm then kill the
-calculation process (ui/suite/calc_process.py); Delete button for kept calcs (no Delete stale); signature without
+calculation process (ui/common/calc_process.py); Delete button for kept calcs (no Delete stale); signature without
 planner, types kept side by side. Open: lever b values, settle 0.5 deg/s / hold 30 s to confirm, N3, user's
 on-screen check (Calculate, Cancel, Delete, Player with RULES LIGHT).
 

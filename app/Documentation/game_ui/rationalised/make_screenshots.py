@@ -67,7 +67,7 @@ def _one(app_name: str, state: str, out: str) -> None:
         win = ScenarioWindow(KKV if state.startswith("kkv") else None)
     elif app_name == "prep":
         from infra import mission as md
-        from ui.suite.main_window import MainWindow
+        from ui.common.main_window import MainWindow
         win = MainWindow(md.empty_mission(), KKV if state.startswith("kkv") else None)
     else:
         from ui.gui.player_window import PlayerWindow
@@ -110,7 +110,7 @@ def _one(app_name: str, state: str, out: str) -> None:
         QTimer.singleShot(5000, open_menu)
     if state == "params":
         def params():
-            from ui.suite.params_window import ParamsWindow
+            from ui.common.params_window import ParamsWindow
             dlg = ParamsWindow(win)
             dlg.resize(900, 700)
             dlg.show()
@@ -129,7 +129,7 @@ def _one(app_name: str, state: str, out: str) -> None:
                 p.end()
             pm.save(out)
         print("saved", out)
-        from ui.suite import controls as uc
+        from ui.common import controls as uc
         uc.exit_now(0)
     QTimer.singleShot(8000, snap)
     app.exec_()
@@ -140,8 +140,8 @@ def _charts(app, out: str) -> None:
     profile, no replay computed), one above the other, grabbed off screen (plain QWidgets, no 3D view)."""
     import math
     from PyQt5.QtWidgets import QVBoxLayout, QWidget
-    from ui.suite.profile_tab import Timeline
-    from ui.suite.timeline_window import Gantt, search_colors
+    from ui.common.profile_tab import Timeline
+    from ui.common.timeline_window import Gantt, search_colors
     n = 60
     ts = [10.0 * i for i in range(n)]
     states = lambda k: ["held" if (i + 7 * k) % 23 < 15 else "degraded" if (i + 7 * k) % 23 < 20 else "lost"

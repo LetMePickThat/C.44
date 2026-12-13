@@ -9,6 +9,7 @@ December 2026), by segment:
     cache/sim/              the runs of the copied flight plans, the measured durations of the exact calculation
     cache/ui/               the maps' dominant colours
     cache/tools/            exact_compare, scan_viewer_3d
+    cache/tests/numba/      the tests' compiled kernels, one folder per test process (tests/conftest.py)
     cache/pytest/           pytest's own
 
 Not caches, so not there: the mission plans and checkpoints beside their scenario (results the user keeps), the cost

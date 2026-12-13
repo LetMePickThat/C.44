@@ -40,7 +40,7 @@ def main() -> int:
     from ui import theme
     theme.apply(app)                       # the rationalised look, or the former one: RADAR_THEME=classic
     app.setWindowIcon(QIcon(ICON))
-    from ui.suite import controls as uc
+    from ui.common import controls as uc
     app._wheel = uc.wheel_scrolls_page(app)
     from ui.gui.player_window import PlayerWindow
     win = PlayerWindow(sys.argv[1] if len(sys.argv) > 1 else None)
