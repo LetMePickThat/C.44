@@ -23,7 +23,7 @@ from typing import Callable, Optional
 from PyQt5.QtCore import QEvent, QObject, Qt
 from PyQt5.QtGui import QFont, QIcon, QKeySequence
 from PyQt5.QtWidgets import (QAbstractButton, QApplication, QCheckBox, QGroupBox, QHeaderView, QLabel, QMainWindow, QMenu, QMenuBar,
-                             QRadioButton, QShortcut, QTabBar, QWidget)
+                             QMessageBox, QRadioButton, QShortcut, QTabBar, QWidget)
 
 # the same action, the same name, its shortcut shown (the window keeps its own QShortcut for the keys)
 LABELS = {"Open mission...": "Open...", "Mission Settings...": "Mission settings..."}
@@ -316,6 +316,41 @@ def dark_title_bar(window) -> None:
         pass
 
 
+def plain_message_box(box) -> None:
+    """A message box as a plain square (user, 13 December 2026): no icon, no title bar, a 1 px frame in the grey of the
+    HMI's rules (tokens.LINE_2), square corners on Windows 11; moved by dragging its body."""
+    from PyQt5.QtGui import QPixmap
+    from . import tokens as T
+    box.setProperty("plain_box", True)
+    box.setIcon(QMessageBox.NoIcon)
+    box.setIconPixmap(QPixmap())
+    box.setWindowFlags(box.windowFlags() | Qt.FramelessWindowHint | Qt.Dialog)
+    box.setStyleSheet(box.styleSheet() + f" QMessageBox {{ border: 1px solid {T.LINE_2}; }}")
+    import sys
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            from ctypes import wintypes
+            v = ctypes.c_int(1)                        # DWMWA_WINDOW_CORNER_PREFERENCE: DWMWCP_DONOTROUND
+            ctypes.windll.dwmapi.DwmSetWindowAttribute(wintypes.HWND(int(box.winId())), ctypes.c_uint(33),
+                                                       ctypes.byref(v), ctypes.sizeof(v))
+        except Exception:
+            pass
+
+
+def _drag_box(box, event) -> bool:
+    """A frameless box moved by its body (left button)."""
+    et = event.type()
+    if et == QEvent.MouseButtonPress and event.button() == Qt.LeftButton:
+        box._drag_at = event.globalPos() - box.frameGeometry().topLeft()
+    elif et == QEvent.MouseMove and getattr(box, "_drag_at", None) is not None and event.buttons() & Qt.LeftButton:
+        box.move(event.globalPos() - box._drag_at)
+        return True
+    elif et == QEvent.MouseButtonRelease:
+        box._drag_at = None
+    return False
+
+
 class Legends(QObject):
     """Group box titles and section titles (QLabel named "section_title") drawn in capitals, the trailing colon
     dropped: set when the widget is polished, and again before a paint if the code changed the title since. The keys'
@@ -323,6 +358,10 @@ class Legends(QObject):
 
     def eventFilter(self, obj, event) -> bool:
         et = event.type()
+        if et == QEvent.Polish and isinstance(obj, QMessageBox) and not obj.property("plain_box"):
+            plain_message_box(obj)                  # (no icon, no title bar, a square grey frame: user 13 Dec 2026)
+        if obj.property("plain_box") and et in (QEvent.MouseButtonPress, QEvent.MouseMove, QEvent.MouseButtonRelease):
+            return _drag_box(obj, event)
         if et == QEvent.Show and isinstance(obj, QWidget) and obj.isWindow() and not obj.property("dark_title"):
             dark_title_bar(obj)                     # (every window and dialog: user 13 December 2026)
         if et in (QEvent.Polish, QEvent.Paint, QEvent.Show):
