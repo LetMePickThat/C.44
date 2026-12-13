@@ -79,6 +79,7 @@ DOMAINS = [   # lanes of the timeline, top to bottom (user, 10 December 2026)
     ("found", "Foundations / tooling"),
     ("rf", "RF / physics"),
     ("radar", "Radar functions"),
+    ("cms", "CMS (combat management)"),        # (user, 13 December 2026)
     ("plan", "Planning (Pmiss)"),
     ("sim", "Scenario / simulation"),
     ("rt", "Real-time engine (RMPv2)"),

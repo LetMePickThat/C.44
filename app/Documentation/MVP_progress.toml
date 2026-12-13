@@ -400,6 +400,63 @@ tasks = [
 ]
 
 [[phase]]
+id = "RT"
+domain = "rt"
+group = "after"
+title = "Real-time pointing: no mission plan computed in advance (user, 13 December 2026)"
+spec = "Realtime_pointing_model.md"
+tasks = [
+  { id = "RT-1/2", chain = false, title = "Volume library prepared once, geometry and per-bin waveform choice live", state = "done", owner = "claude", date = "2026-12-13" },
+  { id = "RT-3", chain = false, title = "Live sky factor and surface clutter", state = "done", owner = "claude", date = "2026-12-13" },
+  { id = "RT-4", chain = false, title = "Live allocator (relief, face rebalancing, rule), sky in a background thread, coarse rise map of a large body", state = "done", owner = "claude", date = "2026-12-13" },
+  { id = "RT-5", chain = false, title = "Engine hot update: the running engine takes a new plan without restart, face handover per look, margin from the live loads", state = "done", owner = "claude", date = "2026-12-13" },
+  { id = "RT-6", chain = false, title = "Live model in the Player by default: triggers and rate cap, sky age (amber above 30 s, pace slowed above 60 s), headless option", state = "doing", owner = "claude" },
+  { id = "RT-7", chain = false, title = "Live model against exact slices at witness instants, speed at x100", state = "todo", owner = "both" },
+  { id = "RT-8", chain = false, title = "Background refiner (RULES LIGHT on the worst volumes), only if RT-7 shows misses", state = "todo", owner = "both" },
+]
+
+[[phase]]
+id = "TRK-13"
+domain = "radar"
+group = "after"
+title = "Tracking and range ambiguity (13 December 2026)"
+spec = "Track_manoeuvre_study.md, Range_ambiguity_model.md"
+tasks = [
+  { id = "TM-1", chain = false, title = "Manoeuvring tracks: 10 g gate, manoeuvre detection, duplicate merge, re-offer, re-acquisition", state = "done", owner = "claude", date = "2026-12-13" },
+  { id = "TM-2", chain = false, title = "Translation of the ship: gravity at the ship (option a, decided)", state = "todo", owner = "claude" },
+  { id = "RA-B", chain = false, title = "Range ambiguity: in-dwell folding, stray echoes received by the sidelobes of the next search look", state = "done", owner = "claude", date = "2026-12-13" },
+]
+
+[[phase]]
+id = "HMI-13"
+domain = "gui"
+group = "after"
+title = "Mission look of the three tools (13 December 2026)"
+spec = "game_ui/Rationalised_UI_spec.md section 13, VLS_panel.md, Alarms_panel.md, Schematic_colors.md"
+tasks = [
+  { id = "VLS", chain = false, title = "VLS panel: 128 launch cells, one boosted KKV (K+) or three stacked KKVs (K) per cell, state colours (inventory only, no launch model)", state = "done", owner = "claude", date = "2026-12-13" },
+  { id = "RDR-SCHEM", chain = false, title = "RADAR STATUS as a schematic in the commodity colours", state = "done", owner = "claude", date = "2026-12-13" },
+  { id = "ALARMS", chain = false, title = "ALARMS column: fire control, tactical and technical messages with YES / NO or ACK (display only, no source)", state = "done", owner = "claude", date = "2026-12-13" },
+  { id = "PAUSE", chain = false, title = "Pause menu (Esc) for File / Tools / Help, FPS counter option, centre notice of the 3D view, HMI SIZE", state = "done", owner = "claude", date = "2026-12-13" },
+  { id = "ALARMS-SRC", chain = false, title = "Message sources of the ALARMS column (CMS, data link, equipment)", state = "todo", owner = "both" },
+  { id = "VLS-MODEL", chain = false, title = "Launch cells driven by the engagements (depends on CMS-WA)", state = "todo", owner = "both" },
+]
+
+[[phase]]
+id = "CMS"
+domain = "cms"
+group = "after"
+title = "CMS: combat management (user, 13 December 2026)"
+spec = "to write (Documentation/CMS_specification.md); the radar never classifies nor identifies (radar-no-identity); English terms: classification = the type (FR caracterisation), identification = the alignment (FR classification)"
+tasks = [
+  { id = "CMS-ID", chain = false, after = ["L-2"], title = "Identification algorithm (FR classification: the alignment pending / friend / hostile...): inputs the threat level and others to define (classification, kinematics, IFF, data link); modes AUTO, SEMI-AUTO, FORBIDDEN", state = "todo", owner = "both" },
+  { id = "CMS-WA", chain = false, title = "Weapon allocation algorithm: assignment of the KKVs (K+ / K from the VLS) to the targets to engage, by rules to define", state = "todo", owner = "both" },
+  { id = "CMS-EP", chain = false, title = "Engagement proposal algorithm: evaluation of the tracks to engage; inputs classification (type), identification (alignment), threat level, weapon control orders (WCO) HOLD / TIGHT / FREE", state = "todo", owner = "both" },
+  { id = "CMS-EV", chain = false, title = "Engagement volumes: the notion and its use in the proposals and the allocation", state = "todo", owner = "both" },
+  { id = "CMS-MODE", chain = false, title = "Operating modes AUTO, SEMI-AUTO, CONTROLLED (the operator's answers in the ALARMS column: YES / NO)", state = "todo", owner = "both" },
+]
+
+[[phase]]
 id = "after"
 domain = "rt"
 group = "after"
