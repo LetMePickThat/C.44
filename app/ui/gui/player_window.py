@@ -93,8 +93,7 @@ class PlayerWindow(QMainWindow):
         if holder is not None:
             # the scenario's name, the radar's state and the progress at the foot of the left column, no status bar
             # (user, 13 December 2026: they were alone in the whole bottom line; its height to the columns and view)
-            self._hint = QLabel(hint)
-            self._hint.setWordWrap(True)
+            self._hint = None                     # (no start hint there: user, 13 December 2026; the rule lower)
             # (user, 13 December 2026: no file name there, the state and its bar on one line, a grey rule above)
             from ui.theme import tokens as tk
             rule = QFrame()
@@ -105,7 +104,6 @@ class PlayerWindow(QMainWindow):
             fl = QVBoxLayout(foot)
             fl.setContentsMargins(4, 4, 4, 4)
             fl.setSpacing(2)
-            fl.addWidget(self._hint)
             line = QHBoxLayout()
             line.setSpacing(6)
             state, bar = self.view.status_widgets()
