@@ -3489,3 +3489,14 @@ environment). A search volume says where tracks FORM, not where they live. Decis
   moved to the slow tier).
 - **Track velocity vector: a bare curve** (user, 13 December 2026), no arrowhead; **a double-click on a radar track
   centres the view on it and follows it**, as on an object of the truth (user, 13 December 2026); checked offscreen.
+- **Radar Suite removed (user, 13 December 2026); ui/suite renamed ui/common.** The three apps stay as they are
+  (Scenario Editor, Radar Mission Preparation, Radar Mission Player). Deleted: radar_suite.py, Radar Suite.bat, the
+  Suite's own modules ui/suite/app.py, window.py, document.py, scenario_layer.py, mission_layer.py (reached only from
+  radar_suite.py: import graph from the three entry points, tools/ and tests/), tests/test_suite.py (its rule "the
+  shared package never imports ui/gui/ nor an app's entry point" kept in tests/test_segments.py; its document tests
+  dropped with the document) and sim/document.playable_doc (split off for the Suite, folded back into playable).
+  Kept: every other module of ui/suite/, moved by git mv to ui/common/ (the parts the three apps share), imports and
+  path mentions rewritten, no change of behaviour; no Suite launcher or icon existed apart from the .bat. Old pickles:
+  infra/legacy.py resolves ui.suite.<module> and the former suite.<module> to ui.common.<module>. Phase G (G0-G6) of
+  MVP_progress.toml marked dropped (new state "dropped"). The history above keeps its mentions of ui/suite and of the
+  Suite.
