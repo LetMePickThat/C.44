@@ -95,6 +95,8 @@ class Track:
                                                            "Ku": deque(maxlen=RCS_WINDOW)})
     nis: deque = field(default_factory=lambda: deque(maxlen=NIS_WINDOW))     # (normalised innovation, dof)
     cms_probs: Optional[Dict[str, float]] = None     # (G2) the CMS's probable classes (display only)
+    cms_identity: str = "pending"       # the CMS's (or the operator's) classification (display, user 13 Dec 2026)
+    job: int = -1                       # the confirmation that opened it (its S plots coloured as it)
 
 
 class TrackManager:
@@ -111,6 +113,7 @@ class TrackManager:
         self.cms = cms_.ProvisionalCMS()
         self.cms_cycle: Optional[int] = None                 # the next evaluation's cycle
         self.events: List[dict] = []                         # opened / lost / dropped / level / mode (drained)
+        self.hits: List[dict] = []                           # the Ku updates' measures, the display's Ku plots (drained)
         self.looks_n = 0
         self._tid = 0
         self._sec_cache: Dict[str, tuple] = {}
@@ -266,6 +269,7 @@ class TrackManager:
         if math.isfinite(getattr(j, "rcs_db", math.nan)):
             tr.rcs["S"].append(float(j.rcs_db))
         self.tracks[tr.tid] = tr
+        tr.job = int(j.jid)
         tr.mode = self._mode_for(tr, t_dec)
         self._event(tr, t_dec, "opened", sector=j.sid)
         q = self.cm.q
@@ -332,6 +336,8 @@ class TrackManager:
                         continue
                     if v.class_probs is not None:
                         tr.cms_probs = dict(v.class_probs)
+                    if getattr(v, "identity", ""):
+                        tr.cms_identity = str(v.identity)
                     if v.level != tr.level:
                         prev, tr.level = tr.level, v.level
                         self._event(tr, t0, "level", previous=prev, score=v.score)
@@ -530,7 +536,16 @@ class TrackManager:
             wf = self._ku_wf(tr.sid)
             cell = 0.15 / max(float(wf.get("sig_bw_mhz", 1.0)), 1e-6)
             sig_r = cell / math.sqrt(2.0 * max(snr, 1e-12))
-            self._update_pos(tr, d_meas, float(e.range_km) + sig_r * float(cm.rng.standard_normal()), sig, sig_r)
+            r_meas = float(e.range_km) + sig_r * float(cm.rng.standard_normal())
+            self._update_pos(tr, d_meas, r_meas, sig, sig_r)
+            # the measure as a Ku plot of the display (user, 13 December 2026): ship frame, what the radar measured
+            u_s = cm.rot(t_b).T @ d_meas
+            self.hits.append({"t_s": float(t_b), "face": int(face), "track": tr.tid, "range_km": r_meas,
+                              "range_rate_mps": float(e.range_rate_mps),
+                              "dir_ship": tuple(float(a) for a in u_s / max(float(np.linalg.norm(u_s)), 1e-12)),
+                              "snr_db": 10.0 * math.log10(max(snr, 1e-12))})
+            if len(self.hits) > 100000:
+                del self.hits[:50000]
             t_coh = float(wf.get("n_pulses", 1)) * float(wf.get("pri_ms", 0.0)) * 1e-3
             if t_coh > 0.0:
                 lam_km = C_KMPS / (sc.f_ku * 1e9)
@@ -585,11 +600,15 @@ class TrackManager:
                         "r_km": [float(a) for a in rot.T @ x[0:3]], "v_kmps": [float(a) for a in rot.T @ x[3:6]],
                         "sigma_deg": self._ang_sigma_deg(x, p), "sigma_r_km": self._range_sigma_km(x, p),
                         "t_born_s": tr.t_born, "updates": tr.n_upd, "char": self.characterisation(tr, x, p),
-                        "class_probs": tr.cms_probs})
+                        "class_probs": tr.cms_probs, "identity": tr.cms_identity, "job": tr.job})
         return out
 
     def drain(self) -> List[dict]:
         out, self.events = self.events, []
+        return out
+
+    def drain_hits(self) -> List[dict]:
+        out, self.hits = self.hits, []
         return out
 
 

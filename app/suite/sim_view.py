@@ -1654,19 +1654,27 @@ class SimView(QWidget):
         proj_pair = _pair(self.cb_proj, self.lb_proj_partial, self.tg_proj_full)
         # the radar's display switches (user, 12 December 2026: in the options, category Radar; shown only while the
         # radar runs): M20 the search beams really transmitted, the data block of each plot; on at start
-        self.bt_beams = uc.Toggle("Display radar beams", checked=True,
+        self.bt_beams = uc.Toggle("Display radar beams", checked=False,     # (off at start: user, 13 Dec 2026)
                                   tip="The search beams the arrays transmit (real aperture and -3 dB beamwidth), each "
                                       "shown for its real dwell, at least one frame")
-        self.bt_plot_data = uc.Toggle("Display radar plot datablocks", checked=True,
+        # S and Ku plots, each with its data blocks (user, 13 December 2026)
+        self.bt_s_plots = uc.Toggle("Display S plots", checked=True, tip="The search detections (S band)")
+        self.bt_ku_plots = uc.Toggle("Display Ku plots", checked=True,
+                                     tip="The measures of the Ku track updates, at their measured direction and range")
+        self.bt_ku_data = uc.Toggle("Display Ku plot datablocks", checked=False,
+                                    tip="The data block of each Ku plot: instant, face, range and range rate, azimuth "
+                                        "and elevation in the ship frame, SNR, the track it updated")
+        self.bt_plot_data = uc.Toggle("Display S plot datablocks", checked=True,
                                       tip="The data block of each plot: what the radar knows of it (instant, face and "
                                           "band, range and range rate, azimuth and elevation in the ship frame, SNR, "
                                           "state of its confirmation)")
         # (user, 12 December 2026) only the confirmed plots: the detections not confirmed (pending or rejected)
         # hidden; on at start
-        self.bt_hide_fa = uc.Toggle("Hide false alarms", checked=True,
-                                    tip="Only the confirmed plots shown: the detections the radar has not confirmed "
-                                        "(waiting for their confirmation, or rejected by it) hidden")
-        for b in (self.bt_beams, self.bt_plot_data, self.bt_hide_fa):
+        self.bt_show_fa = uc.Toggle("Display false alarms", checked=False,    # (user, 13 December 2026)
+                                    tip="The detections the radar has not confirmed (waiting for their confirmation, or "
+                                        "rejected by it) shown too; off: only the confirmed plots")
+        for b in (self.bt_beams, self.bt_s_plots, self.bt_ku_plots, self.bt_plot_data, self.bt_ku_data,
+                  self.bt_show_fa):
             b.toggled.connect(lambda _c: self._draw_frame() if self.truth is not None else None)
         # by category (user, 12 December 2026), the ship and orbital views' own switches last in each one
         r_noses, r_zones, r_bodies, r_los = (_row(self.cb_vectors), _row(self.cb_zones), _row(self.cb_bodies),
@@ -1679,7 +1687,8 @@ class SimView(QWidget):
                          _row(self.cb_orbit, self.sp_orbit), _row(self.cb_events), r_noses)),
             ("Ship", (_row(self.cb_axes), _row(self.cb_volumes), _row(self.cb_volume_labels), r_zones, r_los,
                       proj_pair)),
-            ("Radar", (_row(self.bt_beams), _row(self.bt_plot_data), _row(self.bt_hide_fa))),
+            ("Radar", (_row(self.bt_beams), _row(self.bt_show_fa), _row(self.bt_s_plots), _row(self.bt_plot_data),
+                       _row(self.bt_ku_plots), _row(self.bt_ku_data))),
             ("Environment", (_row(self.tg_sky), _row(self.cb_celestial_labels),
                              _row(self.cb_all_orbits), r_bodies)))
         # UI size (user, 29 October 2026): the icons and texts of the 3D view, - / + (shared: suite/view3d.py)
@@ -2420,8 +2429,16 @@ class SimView(QWidget):
         false alarms alike."""
         name = f"{DYN}radar_plots"
         plots = self.radar.plots_at(self.t) if self._radar_shows_plots() else []
-        if plots and self.bt_hide_fa.isChecked():           # (the confirmed plots only: user, 12 December 2026)
+        if plots and not self.bt_show_fa.isChecked():      # (the confirmed plots only: user, 12-13 December 2026)
             plots = [(p, a) for p, a in plots if self.radar.confirmed(p)]
+        show_s, show_ku = self.bt_s_plots.isChecked(), self.bt_ku_plots.isChecked()   # (user, 13 December 2026)
+        plots = [(p, a) for p, a in plots if (show_ku if p.band == "Ku" else show_s)]
+        # the colour of the classification of the plot's track (CMS or operator; pending until then: user)
+        trs = self.radar.tracks() if hasattr(self.radar, "tracks") else []
+        by_tid = {int(t["track"]): str(t.get("identity") or "pending") for t in trs}
+        by_job = {int(t.get("job", -1)): str(t.get("identity") or "pending") for t in trs if t.get("job", -1) >= 0}
+        idents = [by_tid.get(int(getattr(p, "track", -1)), "pending") if getattr(p, "track", -1) >= 0
+                  else by_job.get(int(p.job), "pending") for p, _a in plots]
         if not plots:
             self._poly(name, np.zeros((0, 3)))
             self._poly(f"{DYN}radar_plots_confirmed", np.zeros((0, 3)))
@@ -2440,7 +2457,7 @@ class SimView(QWidget):
             if self.tg_proj_full.isChecked():
                 pts = flat
             else:
-                rgb = np.array([_rgb(IDENTITY_COLORS.get("unknown" if c else "pending", "#FFFF00")) for c in conf],
+                rgb = np.array([_rgb(IDENTITY_COLORS.get(i_, "#FFFF00")) for i_ in idents],
                                np.uint8)                        # (0-255, as the objects' colours)
                 self._proj_arcs(f"{DYN}radar_plots_arcs", pts, rgb)
                 rgba = np.empty((len(pts), 4), np.uint8)
@@ -2448,20 +2465,25 @@ class SimView(QWidget):
                 rgba[:, 3] = np.clip(np.where(conf, 1.0, alpha) * 0.8 * 255.0, 0, 255).astype(np.uint8)
                 self._poly(f"{DYN}radar_plots_proj", flat, rgb=rgba, style="points", point_size=PLOT_SIZE_PX,
                            render_points_as_spheres=False, lighting=False)
-        for nm, sel, size, col, a in ((name, ~conf, PLOT_SIZE_PX, "pending", alpha),
-                                      (f"{DYN}radar_plots_confirmed", conf, CONFIRMED_SIZE_PX, "unknown",
-                                       np.ones(len(plots)))):
+        rgb_all = np.array([_rgb(IDENTITY_COLORS.get(i_, "#FFFF00")) for i_ in idents], np.uint8)
+        for nm, sel, size, a in ((name, ~conf, PLOT_SIZE_PX, alpha),
+                                 (f"{DYN}radar_plots_confirmed", conf, CONFIRMED_SIZE_PX, np.ones(len(plots)))):
             if not sel.any():
                 self._poly(nm, np.zeros((0, 3)))
                 continue
             rgba = np.empty((int(sel.sum()), 4), np.uint8)
-            rgba[:, :3] = _rgb(IDENTITY_COLORS.get(col, "#FFFF00"))
+            rgba[:, :3] = rgb_all[sel]
             rgba[:, 3] = np.clip(a[sel] * 255.0, 0, 255).astype(np.uint8)
             self._poly(nm, pts[sel], rgb=rgba, style="points", point_size=size, render_points_as_spheres=False,
                        lighting=False)
-        if self.bt_plot_data.isChecked():
-            self._labels(f"{DYN}radar_plot_data", pts, [self._plot_data(p) for p, _a in plots],
-                         IDENTITY_COLORS.get("pending", "#FFFF00"), size=11, box=True)
+        # the data blocks, S and Ku each on its switch, in the colour of the classification (one label set each)
+        for ident in sorted(set(idents)):
+            for band, on in (("S", self.bt_plot_data.isChecked()), ("Ku", self.bt_ku_data.isChecked())):
+                ks = [k for k, (p, _a) in enumerate(plots) if on and idents[k] == ident and p.band == band]
+                if ks:
+                    self._labels(f"{DYN}radar_plot_data_{band}_{ident}", pts[ks],
+                                 [self._plot_data(plots[k][0]) for k in ks], IDENTITY_COLORS.get(ident, "#FFFF00"),
+                                 size=11, box=True)
 
     def _draw_tracks(self) -> None:
         """Gap F (user, 12 December 2026): each live track at its estimated position, a dot coloured by mode and level
@@ -2513,11 +2535,14 @@ class SimView(QWidget):
             if self.tg_proj_full.isChecked():
                 p0, p1 = self._to_plane(p0), self._to_plane(p1)
             else:
-                rgb_ = np.array([_rgb(track_color(t["mode"], int(t["level"]))) for t in trs], np.uint8)
+                rgb_ = np.array([_rgb(IDENTITY_COLORS.get(str(t.get("identity") or "pending"), "#FFFF00"))
+                                 for t in trs], np.uint8)
                 self._proj_arcs(f"{DYN}radar_track_arcs", p0, rgb_)
                 self._poly(f"{DYN}radar_track_proj", self._to_plane(p0), rgb=rgb_, style="points",
                            point_size=TRACK_SIZE_PX, render_points_as_spheres=False, lighting=False)
-        rgb = np.array([_rgb(track_color(t["mode"], int(t["level"]))) for t in trs], np.uint8)
+        # the colour of its classification, CMS or operator (pending until then: user, 13 December 2026)
+        rgb = np.array([_rgb(IDENTITY_COLORS.get(str(t.get("identity") or "pending"), "#FFFF00")) for t in trs],
+                       np.uint8)
         # selectable in every view (user, 13 December 2026): where drawn, with what the radar knows of it
         self._track_pts = {f"{TRACK_SEL}{t['track']}": p0[k] for k, t in enumerate(trs)}
         self._track_rows = {f"{TRACK_SEL}{t['track']}": dict(t, _r=pos[k], _v=vel[k]) for k, t in enumerate(trs)}
@@ -2527,9 +2552,11 @@ class SimView(QWidget):
         seg = np.vstack([p0, p1])
         lines = np.column_stack([np.full(n, 2), np.arange(n), np.arange(n) + n]).ravel()
         self._poly(f"{DYN}radar_track_vel", seg, lines=lines, rgb=np.vstack([rgb, rgb]), lighting=False)
-        self._labels(f"{DYN}radar_track_labels", p0,
-                     [f"T{t['track']} L{t['level']} {t['mode'].upper()}" + _class_tag(t) for t in trs],
-                     TRACK_TWS_COLOR, size=11)
+        for ident in sorted({str(t.get("identity") or "pending") for t in trs}):
+            ks = [k for k, t in enumerate(trs) if str(t.get("identity") or "pending") == ident]
+            self._labels(f"{DYN}radar_track_labels_{ident}", p0[ks],
+                         [f"T{trs[k]['track']} L{trs[k]['level']} {trs[k]['mode'].upper()}" + _class_tag(trs[k])
+                          for k in ks], IDENTITY_COLORS.get(ident, "#FFFF00"), size=11)
 
     def _plot_data(self, p) -> str:
         """The data block of a plot: what the radar knows (no truth: never whether it is a false alarm)."""

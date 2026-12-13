@@ -90,6 +90,7 @@ class FastStep:
         self.conf_eclipsed = np.zeros(4, np.int64)        # gap E: confirmation echoes lost in a slot, per face
         self.tracks: List[dict] = []                      # gap F: the live tracks at the step's end (ship frame)
         self.track_events: List[dict] = []                # gap F: opened / lost / dropped / level / mode
+        self.track_hits: List[dict] = []                  # the Ku updates' measures (the display's Ku plots)
         self._looks: Optional[List[Look]] = None
 
     @property
@@ -159,6 +160,7 @@ class FastStep:
             out.confirm.extend(st.confirm)
             out.conf_eclipsed = out.conf_eclipsed + st.conf_eclipsed
             out.track_events.extend(st.track_events)
+            out.track_hits.extend(st.track_hits)
         out.tracks = steps[-1].tracks
         return out
 
@@ -486,6 +488,7 @@ class FastEngine:
         step.detections = o["dets"]
         step.conf_looks, step.conf_echoes, step.confirm, step.conf_eclipsed = self.cm.drain()
         step.tracks, step.track_events = self.cm.tm.snapshot(t1), self.cm.tm.drain()
+        step.track_hits = self.cm.tm.drain_hits()
         return step
 
     def _eclipsed(self, band: str, t_rx: float) -> bool:

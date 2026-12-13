@@ -3409,3 +3409,32 @@ environment). A search volume says where tracks FORM, not where they live. Decis
   class_library). It stays in the target library for the missions and the tests.
 - **Track snapshots dated** (13 December 2026): each live track carries its instant (`t_s`); the view carries it to
   the instant shown (position along its velocity, ship axes of its instant turned to the shown's).
+- **Played mission plan chosen by the operator** (user, 13 December 2026): a right click in the mission plans table
+  defines a set as the played one (`sim/mission_plans.set_played`); `current()` takes it while it is valid, else the
+  newest valid set.
+- **Views** (user, 13 December 2026): the tracks follow the range projection like the objects; the velocity vector is
+  the apparent velocity in the ship and orbital views, the relative velocity plus the ship's own in the global view
+  (which draws ICRF paths); a track is selectable in every view (its Info: measures and sigmas, measured RCS, CMS
+  classes; never Truth); no orbit and no pick of a hidden celestial body in the global view; the Radar Mission
+  Preparation opens maximised.
+- **Tracks pending until adopted** (user, 13 December 2026): a track is by definition pending as long as neither the
+  CMS nor the operator has adopted another identity; unknown is a result of the identification process and is never
+  carried by an object that has not been through it. `cms.default_identity` unknown -> pending (no CMS
+  identification rule nor operator interface yet). The track, its label and all its plots are drawn in the colour of
+  its classification (yellow pending today), no longer by mode and level.
+- **Ku plots in the Player** (user, 13 December 2026): each Ku track update is drawn as a plot (measured direction
+  and range, ship frame), like the S search plots; its status reads "update of Tn". Radar options: Display radar beams
+  (off by default in every view), Display false alarms (was Hide false alarms; off), Display S plots (on), Display S
+  plot datablocks (on), Display Ku plots (on), Display Ku plot datablocks (off, [D]).
+- **Radar journal version 6**: the detections keep their measured direction (`det.dir_meas`); a version 5 journal is
+  read with none.
+- **N3 of 13 December 2026** (179 min): 12 failures in the suite, 10 snapshot cases changed (alignment bias, measured
+  directions). Two failures were transient (cost table built before cms.class_excluded, MemoryError of the saturation
+  table test under load); seven tests out of date (L10 above the score's levels, TWS tracks, hidden bodies, plots at
+  the measured direction, journal, the fast engine's look ids) brought up to date; the two document tests wait for the
+  KKV test plans (the parameter file changed: no valid plan).
+- **For the next session** (user, 13 December 2026): (1) a planner still faster than RULES LIGHT for an approximate
+  real-time optimisation, compatible with the final game (no precomputed mission plan: the player's manoeuvres are not
+  known in advance); (2) the CMS and the tracking on manoeuvres: the first manoeuvre of OBJ-1 opens several tracks
+  (duplicates), and when the original T0 is lost for a T6/7/8 the classification and the work of the CMS and the
+  operator on the object are lost: track continuity through a manoeuvre to frame.

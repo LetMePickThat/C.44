@@ -354,7 +354,9 @@ returns the level and, for the display, its probable classes. Values [D].
 - The manoeuvre z feeds the intent's manoeuvre cue.
 - Separation: a track first seen within `cms.sep_window_s` = 10 s of its birth and within `cms.sep_km` = 5 km of a
   track already known: the separation cue on both.
-- Identity `cms.default_identity` = unknown until an operator's classification (later, with the interface).
+- Identity `cms.default_identity` = pending (user, 13 December 2026: a track is pending as long as neither the CMS
+  nor the operator has adopted another identity; unknown is a result of the identification process). The track,
+  its label and its S and Ku plots are drawn in the colour of that classification.
 
 ### 7.4 G4, display
 - The track label: `T7 L9 KU KKV 0.81` (the most probable class and its probability, after the CMS's first answer).
@@ -366,3 +368,10 @@ returns the level and, for the display, its probable classes. Values [D].
   separation and manoeuvre cues.
 - Out of this version: length from the Ku resolution, depolarisation, the KKV's optics, deception verification,
   operator classification, the CMS as a process of its own.
+
+### 7.6 Open: track continuity through a manoeuvre (user, 13 December 2026, next session)
+- At OBJ-1's first manoeuvre (KKV test) several tracks are opened on the one object (duplicates).
+- When the original track (T0) is lost for a newer one (T6/7/8), its number jumps and the classification, the
+  CMS's classes and the operator's work on the object are lost with it.
+- To frame: the manoeuvre gate and re-association before opening, the merging of duplicates, the hand-over of
+  identity and classes from a lost track to the one that takes its object.

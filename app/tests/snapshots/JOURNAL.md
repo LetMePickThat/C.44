@@ -1021,3 +1021,17 @@ REFROZEN from the computed cases (update_snapshots.py, the 10 cases) with the us
 - Other failures of the pass, expected: the three test_confirm defects (fixed in the SK-F work), the KKV test
   documents (mission plans to compute again), test_environment_per_waveform_outputs (detail lost to a pytest-xdist
   internal error when the worker was stopped; to run again alone).
+
+## 13 December 2026 (night) -- alignment bias 0.5 mrad, plots at the measured direction, REFROZEN
+
+- User: the alignment bias of the confirmation and the tracking 1.1 -> 0.5 mrad per axis (tile quality and
+  calibrations on targets of opportunity); each detection carries the direction the radar measured (`dir_meas`);
+  ST out of the CMS's classes (`cms.class_excluded`, cost table rebuilt for its fingerprint).
+- N3 179.4 min: 12 703 output values differ in the 10 cases; key figures within -0.5 % / +1.7 % (Ku time of the
+  confirmations and track brackets, energy within 0.3 %); no volume changes state.
+- Suite failures of the pass: two transient (cost table built before cms.class_excluded; MemoryError of
+  test_saturation_table_only_when_asked under load, to run again alone), seven tests out of date and brought up to
+  date (L10, TWS tracks, hidden bodies, measured directions in the player and the journal, look ids), the two
+  KKV test document tests waiting for the mission plans (the parameter file changed).
+REFROZEN from the computed cases (update_snapshots.py, the 10 cases) on the user's instruction ("Lancer, et
+refiger").

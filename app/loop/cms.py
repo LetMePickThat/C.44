@@ -130,6 +130,7 @@ class Verdict:
     drop: str = ""                      # "" or the reason the CMS gives up the track (threat.LOW_THREAT)
     score: float = math.nan
     class_probs: Optional[Mapping[str, float]] = None     # (G2) the CMS's probable classes, for the display
+    identity: str = ""                  # the CMS's classification (pending until its rules or the operator's)
 
 
 class ProvisionalCMS:
@@ -155,8 +156,9 @@ class ProvisionalCMS:
                 probs = classify(rp.char, self.library, self.manoeuvred[rp.tid])
             ch = rp.char or {}
             ts = self.t_sep.get(rp.tid)
+            ident = DEFAULT_IDENTITY if rp.char else "pending"
             tv = th.TrackView(r_km=rp.r_km, v_kmps=rp.v_kmps, class_probs=probs,
-                              sigma_dcpa_km=rp.sigma_pos_km, identity=DEFAULT_IDENTITY if rp.char else "pending",
+                              sigma_dcpa_km=rp.sigma_pos_km, identity=ident,
                               accel_z=float(ch.get("manoeuvre_z") or 0.0),
                               t_since_separation_s=None if ts is None else t_s - ts)
             thr = th.score(tv)
@@ -168,7 +170,7 @@ class ProvisionalCMS:
             self.low_since[rp.tid] = ls
             drop = th.LOW_THREAT if (ls is not None and t_s - ls >= float(P.get("threat.t_drop_s"))
                                      and not th.protected(lev)) else ""
-            out[rp.tid] = Verdict(lev, drop, float(thr.score), dict(probs))
+            out[rp.tid] = Verdict(lev, drop, float(thr.score), dict(probs), ident)
         for tid in [k for k in self.low_since if k not in live]:
             del self.low_since[tid]
         for d in (self.manoeuvred, self.t_sep):

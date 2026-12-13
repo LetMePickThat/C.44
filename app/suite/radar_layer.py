@@ -90,10 +90,14 @@ class _Mirror:
         return plots_shown(self.plots, self.status, t_now, PERSIST_S)
 
     def plot_status(self, p) -> str:
+        from loop.player import KU_PLOT
+        if p.job == KU_PLOT:
+            return f"update of T{p.track}"
         return "confirmed" if p.job == -2 else str(self.status.get(p.job, "pending"))
 
     def confirmed(self, p) -> bool:
-        return p.job == -2 or self.status.get(p.job) == "confirmed"
+        from loop.player import KU_PLOT
+        return p.job in (-2, KU_PLOT) or self.status.get(p.job) == "confirmed"
 
     def beams_between(self, t_a: float, t_b: float):
         """loop.player.RadarPlayer.beams_between on the beams sent (each look once, the latest BEAM_MAX)."""

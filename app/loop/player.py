@@ -118,6 +118,9 @@ def conf_looks_of(conf_looks, t_a: float, t_b: float) -> Tuple[np.ndarray, np.nd
     return (np.array([x[1] for x in sel], float), np.array([x[2] for x in sel], float), [x[3] for x in sel])
 
 
+KU_PLOT = -3                          # a Plot's job for a Ku track update (user, 13 December 2026)
+
+
 @dataclass(frozen=True)
 class Plot:
     """A detection as the radar layer draws it: instant, face, band, measured range and range rate, direction and
@@ -133,6 +136,7 @@ class Plot:
     false_alarm: bool
     job: int = -1                     # gap E: its confirmation (loop/confirm.py; -2: a confirmed plot seen again)
     snr_db: float = float("nan")      # the detection's SNR (true echo) or excess of the statistic (false alarm)
+    track: int = -1                   # a Ku plot: the track it updated (job KU_PLOT)
 
 
 class RadarPlayer:
@@ -309,6 +313,14 @@ class RadarPlayer:
             self._lat.append((float(r["t_end_s"]), int(r["face"]), float(r["latency_s"]), float(r["required_s"])))
         if len(self._status) > 200000:
             self._status = dict(list(self._status.items())[-100000:])
+        for h in getattr(st, "track_hits", ()):        # the Ku updates as Ku plots (user, 13 December 2026)
+            u = np.asarray(h["dir_ship"], float)
+            self._plots.append(Plot(float(h["t_s"]), int(h["face"]), "Ku", float(h["range_km"]),
+                                    float(h["range_rate_mps"]), tuple(float(x) for x in u),
+                                    tuple(float(x) for x in u * float(h["range_km"])), False, KU_PLOT,
+                                    float(h["snr_db"]), int(h["track"])))
+            if out is not None:
+                out["plots"].append(self._plots[-1])
         trs = getattr(st, "tracks", None)                 # gap F: the live tracks, the track events
         if trs is not None:
             self._tracks = list(trs)
@@ -427,11 +439,13 @@ class RadarPlayer:
         """Gap E: "confirmed", "rejected" or "pending" (what the radar knows of the plot)."""
         if p.job == -2:
             return "confirmed"
+        if p.job == KU_PLOT:
+            return f"update of T{p.track}"
         return str(self._status.get(p.job, "pending"))
 
     def confirmed(self, p: Plot) -> bool:
         """Gap E: the plot's confirmation succeeded (or it is a confirmed plot seen again)."""
-        return p.job == -2 or self._status.get(p.job) == "confirmed"
+        return p.job in (-2, KU_PLOT) or self._status.get(p.job) == "confirmed"
 
     def conf_beams_between(self, t_a: float, t_b: float):
         """The confirmation looks transmitting in (t_a, t_b] (their real duration; t_a == t_b: at t_b) as beams up to
