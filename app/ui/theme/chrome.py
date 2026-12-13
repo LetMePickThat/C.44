@@ -84,6 +84,21 @@ def install_menu_bar(window: QMainWindow, file_menu: QMenu, about: Callable[[], 
             from ui.common.params_window import ParamsWindow
             ParamsWindow(window).exec_()
     tools.addAction("Parameters...", params)
+    # full screen (user, 13 December 2026): Tools > Full Screen and F11, both ways; back to the window as it was
+    full = tools.addAction("Full Screen\tF11")
+    full.setCheckable(True)
+
+    def set_full(on: bool) -> None:
+        if on and not window.isFullScreen():
+            window._windowed_max = window.isMaximized()
+            window.showFullScreen()
+        elif not on and window.isFullScreen():
+            window.showMaximized() if getattr(window, "_windowed_max", True) else window.showNormal()
+        full.setChecked(window.isFullScreen())
+    full.toggled.connect(set_full)
+    tools.aboutToShow.connect(lambda: full.setChecked(window.isFullScreen()))
+    QShortcut(QKeySequence(Qt.Key_F11), window, activated=lambda: set_full(not window.isFullScreen()),
+              context=Qt.WindowShortcut)
     helpm = bar.addMenu("&Help")
     helpm.addAction("About...", about)
     QShortcut(QKeySequence("Ctrl+Q"), window, activated=window.close)
