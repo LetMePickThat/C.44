@@ -1375,6 +1375,14 @@ def _place_halo(p, act, centre, radius_km: float) -> None:
 _Labels = v3.Labels                               # labels at 3D points (shared: ui/common/view3d.py)
 
 
+SHIP_CODE = str(P.get("ownship.code"))             # the tracks numbered AAxxxx (user, 13 December 2026)
+
+
+def track_name(n) -> str:
+    """A track's shown number: the ship's code, then its unique number on four digits (after 9999: from 0001 again)."""
+    return f"{SHIP_CODE}{(int(n) - 1) % 9999 + 1:04d}"
+
+
 TRACK_SEL = "<track>"                             # a radar track's selection key: TRACK_SEL + its number (user 13 Dec)
 BODY_SEL = "<body>"                               # a celestial body's selection key: BODY_SEL + its name
 CELESTIAL_INFO = TEXTURE_DIR.parent / "celestial_info.json"   # the Info box of a body (display only)
@@ -2612,7 +2620,7 @@ class SimView(QWidget):
         for ident in sorted({str(t.get("identity") or "pending") for t in trs}):
             ks = [k for k, t in enumerate(trs) if str(t.get("identity") or "pending") == ident]
             self._labels(f"{DYN}radar_track_labels_{ident}", p0[ks],
-                         [f"T{trs[k]['track']} L{trs[k]['level']} {trs[k]['mode'].upper()}" + _class_tag(trs[k])
+                         [f"{track_name(trs[k]['track'])} L{trs[k]['level']} {trs[k]['mode'].upper()}" + _class_tag(trs[k])
                           for k in ks], IDENTITY_COLORS.get(ident, "#FFFF00"), size=11)
 
     def _plot_data(self, p) -> str:
@@ -2753,7 +2761,7 @@ class SimView(QWidget):
                 top = max(trs, key=lambda t: (t["level"], -t["track"]))
                 pr = sorted(top["class_probs"].items(), key=lambda kv: -kv[1])[:3]
                 lines.append(("classes " + " ".join(f"{k} {v}" for k, v in sorted(cnt.items()))
-                              + f"   T{top['track']} L{top['level']}: " + " ".join(f"{k} {p:.2f}" for k, p in pr),
+                              + f"   {track_name(top['track'])} L{top['level']}: " + " ".join(f"{k} {p:.2f}" for k, p in pr),
                               TEXT_COLOR))
         th = self.radar.thermal() if hasattr(self.radar, "thermal") else {}
         if th:                                       # V6.56.1: each face's loop buffer and its shedding
@@ -6343,7 +6351,7 @@ class SimView(QWidget):
         u = r / max(rng, 1e-12)
         az = math.degrees(math.atan2(u[1], u[0])) % 360.0
         el = math.degrees(math.asin(max(-1.0, min(1.0, float(u[2])))))
-        lines = [_kv("track", f"T{t['track']}"), _kv("mode", str(t["mode"]).upper()), _kv("level", f"L{t['level']}"),
+        lines = [_kv("track", track_name(t["track"])), _kv("mode", str(t["mode"]).upper()), _kv("level", f"L{t['level']}"),
                  _kv("sector", str(t.get("sector", ""))), _kv("updates", f"{t.get('updates', 0)}"),
                  _kv("age", f"{self.t - float(t.get('t_born_s', self.t)):.1f} s"),
                  _kv("range", f"{rng:.1f} km (sigma {float(t.get('sigma_r_km', float('nan'))):.2f} km)"),

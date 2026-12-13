@@ -4,12 +4,12 @@ This document is **generated** by `tools/gen_param_trace.py` at the end of every
 
 - Model version: **V6.57.1**
 - Stamp of the values: `29244bdea1ef88d2`
-- Stamp of the statuses: `5be858b7076429aa`
-- Generated on 2026-12-13, at commit `89c7023`
-- Entries: 608 of the model and the simulator (V: 542, D: 66, ?: 0), 413 settings of the tool
+- Stamp of the statuses: `5267e58d24331d7c`
+- Generated on 2026-12-13, at commit `1f0ff31`
+- Entries: 610 of the model and the simulator (V: 544, D: 66, ?: 0), 413 settings of the tool
 - Readers recorded in: case_mission_environment, case_mission_example, case_mission_example_csv, case_mission_frames, case_mission_redundancy_demo, case_mission_sky_demo, case_mission_synthetic_mix, case_mission_target_library, case_mission_veille500, case_model, cost_table, self_test, suite
 - Parameters read only when a module is loaded (a module constant): 201. For those, the reader given is the module, not the function in which the value acts.
-- Parameters with no reader recorded: 0
+- Parameters with no reader recorded: 2 (ownship.name, ownship.code)
 
 The column "Read by" writes `module`: function, and "(module load)" marks a read when the module is loaded. The column "Reference" names the section of the reference that describes the parameter.
 
@@ -66,6 +66,7 @@ The column "Read by" writes `module`: function, and "(module load)" marks a read
 - [`[threat.class_weight]`](#threatclass_weight) (6)
 - [`[threat.identity_weight]`](#threatidentity_weight) (6)
 - [`[cms]`](#cms) (13)
+- [`[ownship]`](#ownship) (2)
 - [`[ship]`](#ship) (10)
 - [`[ship.material_regions]`](#shipmaterial_regions) (1)
 - [`[ship.materials.hull]`](#shipmaterialshull) (2)
@@ -1115,6 +1116,15 @@ No change of value or of status since the entries were added.
 Changes of value and of status:
 
 - 2026-12-13 (`6b48d9f`) `default_identity`: value "unknown" → "pending"
+
+## `[ownship]`
+
+| Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
+|---|---|---|---|---|---|---|---|
+| `name` | "NISO-03 SA-225 Nemesis" |  | V | 2026-12-13 | — | — | the specific ship's name (user, 2026-12-13) |
+| `code` | "NE" |  | V | 2026-12-13 | — | — | two-letter ship code, the prefix of the track numbers AAxxxx (user, 2026-12-13) |
+
+No change of value or of status since the entries were added.
 
 ## `[ship]`
 

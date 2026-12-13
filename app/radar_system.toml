@@ -789,6 +789,13 @@ unknown = { value = 0.5, unit = "-", status = "D", source = "6.4-DI threat model
 suspect = { value = 0.75, unit = "-", status = "D", source = "6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: intent weight of the identity suspect", date = "2026-12-09" }
 hostile = { value = 1.0, unit = "-", status = "D", source = "6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: intent weight of the identity hostile", date = "2026-12-09" }
 
+# The ship's identity (user, 13 December 2026): its name and its code; the radar's tracks are numbered AAxxxx, AA the
+# code, xxxx the track's unique number (shown only: the engine, journals and exports keep the number). Not a radar
+# value: out of the computation stamps (infra/params.py).
+[ownship]
+name = { value = "NISO-03 SA-225 Nemesis", unit = "", status = "V", source = "the specific ship's name (user, 2026-12-13)", date = "2026-12-13" }
+code = { value = "NE", unit = "", status = "V", source = "two-letter ship code, the prefix of the track numbers AAxxxx (user, 2026-12-13)", date = "2026-12-13" }
+
 [ship]
 model_path      = { value = "assets/models/LP_NISO.obj", unit = "", status = "V", source = "low-poly 3D model of the ship, reference geometry (user, 2026-10-22); path relative to the application folder", date = "2026-10-22" }
 model_nose_axis = { value = "-Z", unit = "", status = "V", source = "the nose of the model is toward its -Z (radiator wings toward +Z); the ship frame is the model turned 180 deg about X", date = "2026-10-22" }
