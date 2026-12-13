@@ -112,3 +112,8 @@ plans' S trains are single pulses except a 2-pulse train of PRI 3.4 ms (R_ua 515
 
 Cost: 0-30 s, alternated runs base / new: 16.5 / 17.3 s and 15.8 / 15.1 s (92 186 looks): within the machine's noise,
 about 0.17 ms of wall time per look either way.
+
+## User decision (13 December 2026)
+
+The four values (range_ambiguity true, ambiguity_min_pulses 1, stray_max_looks 8, stray_rx_cluster 0.5) and the choice
+of offering stray echoes to search looks only are validated: status V in radar_system.toml.

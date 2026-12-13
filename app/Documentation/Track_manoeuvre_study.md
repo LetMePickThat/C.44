@@ -581,3 +581,11 @@ misses (3) or the uncertainty; its time bound is "after 30 s".
   time in this scratch run, Truth scoring included).
 - The Player's duplicates on an attitude change (section 9.4): to reproduce in the Player.
 - TM-2 translation: gravity model decision (section 9.4).
+
+### 9.8 User decisions after TM-1 (13 December 2026)
+
+- D8 as adjusted after measuring (the block on merging two tracks updated by two plots of one look lapses after 3 CMS
+  periods with no new shared look): validated.
+- TM-2, the translation part of D12: option (a), compensate the ship's thrust only, with the central body's gravity at
+  the ship computed from GM and the navigation position (removing the navigation's total acceleration would also
+  remove the ship's gravity but not the target's: a 1.6 m/s2 error on every track near the Moon). To code in TM-2.
