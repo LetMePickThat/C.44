@@ -24,6 +24,10 @@ the future attitude): the plan of that instant, which comes after its computing 
 per turn (user, 11 December 2026; LIGHT planner spec 8.15): once turned by that much, the re-plan waits until the
 ship turns slower than REPLAN_SETTLE_DPS over the last second, or REPLAN_HOLD_MAX_S after the turn was first seen.
 
+RT-6 (Realtime_pointing_model.md section 12, user 13 December 2026): RealTimePlans, the real-time model as the play's
+"planner" (the Player's default): no swap, the live plan computed again on triggers at check instants of scenario
+time (rate-capped) and adopted in place by the running engine (radar/rt/play.HotPlans, FastEngine.hot_update).
+
 What a swap does not carry (MVP, to refine): the scheduler's state (the tasks in progress, the revisit phases: the
 new plan starts its scans at t), the confirmations / tracks (out of the MVP, M9); the drift meter (M18) keeps the
 t_nav plan as its reference. Uses radar/ and radar/loop/ only; the mission at t comes from the caller.
@@ -34,7 +38,9 @@ import copy
 import math
 import time
 from dataclasses import replace
-from typing import Callable, List, Optional
+from typing import Callable, Dict, List, Optional
+
+import numpy as np
 
 from infra.params import P
 
@@ -47,6 +53,11 @@ REPLAN_HOLD_MAX_S = float(P.get("tool.loop.replan_hold_max_s"))
 REPLAN_PLANNER = str(P.get("tool.loop.replan_planner")).upper()   # LIGHT planner decision 4 (spec 8): LIGHT or RULES
 if REPLAN_PLANNER not in ("LIGHT", "RULES"):
     raise ValueError(f"{P.path}: tool.loop.replan_planner must be LIGHT or RULES")
+# RT-6 (Realtime_pointing_model.md section 12): the model the Player plays by default, the sky age shown in amber
+PLAYER_MODEL = str(P.get("tool.display.rt.player_model"))
+if PLAYER_MODEL not in ("realtime", "mission_plans", "light_online"):
+    raise ValueError(f"{P.path}: tool.display.rt.player_model must be realtime, mission_plans or light_online")
+SKY_AGE_WARN_S = float(P.get("tool.display.rt.sky_age_warn_s"))
 
 
 def turned_deg(nav: Optional[Callable[[float], dict]], t_ref: float, t: float) -> float:
@@ -302,3 +313,234 @@ class PrecomputedPlans:
 
     def close(self) -> None:
         pass
+
+
+class RealTimePlans:
+    """RT-6 (Realtime_pointing_model.md section 12, 13 December 2026): the real-time model as the play's "planner".
+    The live plan (radar/rt/play.HotPlans: LiveMission -> engine_plan -> FastEngine.hot_update) is computed again when
+    a trigger fires at a check instant, and adopted by the running engine in place (no restart). The check instants
+    are of scenario time (a grid of max(check_step_s, speed / rate_cap_per_s), plus the own ship's change instants):
+    the caller advances the engine EXACTLY to next_check(t) and calls check() there (RadarPlayer.set_planner in the
+    Player, sim/radar_run headless), so the updates fall at the same instants in both (played = headless). Triggers
+    (first match logged): start / seek; ship (an own-ship change instant passed: attitude commands, impulses, burn
+    start / end); turn (the attitude, or a volume's frame seen from the ship, turned by trigger_turn_deg); body (a body
+    of the radar's surfaces moved by trigger_body_deg or changed its distance by trigger_body_dist_pct, appeared,
+    disappeared); load (the measured non-search time on air of a face moved by trigger_track_load_pct of the face's
+    load); sky (a background sky / relief result finished); period (update_period_s). The rate cap: two updates are
+    at least speed / rate_cap_per_s of scenario time apart (start and seek excepted). The same calls as
+    PrecomputedPlans / BackgroundReplanner for the play (poll, reset, close, on, log, grid.period)."""
+
+    model = "REAL-TIME"
+
+    def __init__(self, mission_at: Callable[[float], dict], nav: Optional[Callable[[float], dict]] = None,
+                 surfaces_at: Optional[Callable[[float], tuple]] = None, sectors: Optional[List[dict]] = None,
+                 change_instants: Optional[List[float]] = None, speed: float = 1.0, hot=None):
+        from types import SimpleNamespace
+        _T = "tool.display.rt."
+        self.mission_at, self.nav, self.surfaces_at = mission_at, nav, surfaces_at
+        self.sectors = list(sectors or [])
+        self.check_step_s = float(P.get(_T + "check_step_s"))
+        self.period_s = float(P.get(_T + "update_period_s"))
+        self.turn_deg = float(P.get(_T + "trigger_turn_deg"))
+        self.body_deg = float(P.get(_T + "trigger_body_deg"))
+        self.body_dist = float(P.get(_T + "trigger_body_dist_pct")) / 100.0
+        self.load_frac = float(P.get(_T + "trigger_track_load_pct")) / 100.0
+        self.rate_cap = float(P.get(_T + "rate_cap_per_s"))
+        self.events = sorted(float(t) for t in (change_instants or [])) if P.get(_T + "trigger_ship_events") else []
+        self.speed = float(speed)
+        if hot is None:
+            from radar.rt.play import HotPlans
+            hot = HotPlans(mission_at)
+        self.hot = hot
+        self.grid = SimpleNamespace(period=0.0)       # (the display: neither mission plans nor RULES LIGHT online)
+        self.log: List[dict] = []
+        self._due: Optional[str] = "start"
+        self._t_checked = -math.inf
+        self._t_upd = -math.inf
+        self._ref: Optional[dict] = None
+        self._sent = None
+        self.n_checks = 0
+        self.check_wall_s = 0.0
+
+    @property
+    def on(self) -> bool:
+        return True
+
+    # ------------------------------------------------------------------------------------------------ the grid
+    def gap_s(self) -> float:
+        """The rate cap in scenario time: speed / rate_cap_per_s (0 when either is 0)."""
+        return self.speed / self.rate_cap if self.rate_cap > 0.0 and self.speed > 0.0 else 0.0
+
+    def step_s(self) -> float:
+        return max(self.check_step_s, self.gap_s())
+
+    def next_check(self, t: float) -> float:
+        """The first check instant at or after t not done yet (t itself when a start or seek is pending)."""
+        t = float(t)
+        if self._due is not None and t > self._t_checked + 1e-9:
+            return t
+        st = self.step_s()
+        lo = max(t, self._t_checked + 1e-9)
+        k = math.ceil(lo / st - 1e-9) if st > 0 else 0
+        t_k = k * st
+        if t_k < lo - 1e-9:
+            t_k += st
+        for e in self.events:                       # (an own-ship change instant before the grid's)
+            if e > self._t_checked + 1e-9 and e >= t - 1e-9:
+                if e < t_k:
+                    t_k = e
+                break
+        return t_k
+
+    # ------------------------------------------------------------------------------------------------ the triggers
+    def _state(self, t: float) -> dict:
+        """What the triggers compare: the frames seen from the ship, the bodies, the measured loads, the background
+        results finished."""
+        from radar.rf import frames
+        st: Dict[str, object] = {"t": float(t)}
+        mats: Dict[tuple, tuple] = {}
+        msg = self.nav(float(t)) if self.nav is not None else None
+        if msg and msg.get("q_ship_to_icrf") is not None:
+            nv = frames.Nav(msg)
+            mats[("inertial", None)] = (nv.r_si.T.ravel(), 0.0)
+            for s in self.sectors:
+                fk = frames.frame_key(s)
+                if fk[0] == "ship" or fk in mats:
+                    continue
+                try:
+                    m, off = frames.sector_matrix(s, nv)
+                except Exception:  # noqa: BLE001 -- a frame the navigation cannot give: not watched
+                    continue
+                if m is not None:
+                    mats[fk] = (np.asarray(m, float).ravel(), float(off))
+        st["frames"] = mats
+        bodies = {}
+        if self.surfaces_at is not None:
+            for sf in self.surfaces_at(float(t)) or ():
+                bodies[str(sf.id)] = (np.asarray(sf.c, float), float(sf.dist_km))
+        st["bodies"] = bodies
+        st["load"] = self._loads(float(t))
+        st["finished"] = self.hot.finished()
+        return st
+
+    def _loads(self, t: float) -> Optional[np.ndarray]:
+        """Per face (the non-search time on air S + Ku, the whole time on air) measured over the meter's window."""
+        m = getattr(self.hot, "meter", None)
+        if m is None or self.load_frac <= 0.0:
+            return None
+        tot, _vol, span = m.loads(t)
+        if span <= 0.0:
+            return None
+        played = getattr(m, "_played", None) or {}
+        out = np.zeros((4, 2))
+        for k in range(4):
+            whole = tot[k]["S time"] + tot[k]["Ku time"]
+            srch = (played.get(k) or {}).get("S time", 0.0) + (played.get(k) or {}).get("Ku time", 0.0)
+            out[k] = (max(0.0, whole - srch), whole)
+        return out
+
+    def _why(self, st: dict) -> Optional[str]:
+        ref = self._ref
+        t = float(st["t"])
+        if ref is None:
+            return "start"
+        if any(ref["t"] < e <= t + 1e-9 for e in self.events):
+            return "ship"
+        from radar.rt.mission import _turn_deg
+        for fk, (m, off) in st["frames"].items():
+            r = ref["frames"].get(fk)
+            if r is None or _turn_deg(tuple(m), tuple(r[0])) + abs(off - r[1]) >= self.turn_deg - 1e-12:
+                return "turn"
+        if set(st["bodies"]) != set(ref["bodies"]):
+            return "body"
+        for b, (d, dist) in st["bodies"].items():
+            d0, dist0 = ref["bodies"][b]
+            ang = math.degrees(math.acos(max(-1.0, min(1.0, float(d @ d0) / (np.linalg.norm(d) * np.linalg.norm(d0))))))
+            if ang >= self.body_deg - 1e-12 or (dist0 > 0 and abs(dist / dist0 - 1.0) >= self.body_dist - 1e-12):
+                return "body"
+        la, lb = st["load"], ref["load"]
+        if la is not None and lb is not None:
+            if np.any(np.abs(la[:, 0] - lb[:, 0]) >= self.load_frac * np.maximum(lb[:, 1], 1e-3)):
+                return "load"
+        if st["finished"] != ref["finished"]:
+            return "sky"
+        if self.period_s > 0.0 and t - self._t_upd >= self.period_s - 1e-9:
+            return "period"
+        return None
+
+    def check(self, eng, t: Optional[float] = None, apply=None) -> Optional[dict]:
+        """At a check instant (the engine exactly there): the triggers evaluated; when one fires (and the rate cap
+        allows), the live plan computed and adopted (apply: the hot update to use, default the engine's). The log
+        entry of an update, else None."""
+        t = float(eng.t if t is None else t)
+        w0 = time.perf_counter()
+        self._t_checked = t
+        self.n_checks += 1
+        forced = self._due
+        if forced is None and t - self._t_upd < self.gap_s() - 1e-9:
+            self.check_wall_s += time.perf_counter() - w0
+            return None
+        st = self._state(t)
+        why = forced or self._why(st)
+        self.check_wall_s += time.perf_counter() - w0
+        if why is None:
+            return None
+        self._due = None
+        rec = self.hot.update(eng, t, apply)
+        st["finished"] = self.hot.finished()          # (the results the update itself waited for)
+        st["load"] = self._loads(t)
+        self._ref = st
+        self._t_upd = t
+        age = max(float(rec.get("sky_age_s", 0.0)), float(rec.get("relief_age_s", 0.0)))
+        out = {"t_asked_s": t, "t_done_s": t, "why": why, "plan_wall_s": float(rec["plan_s"] + rec["hot_s"]),
+               "live_s": float(rec["plan_s"]), "hot_s": float(rec["hot_s"]), "delay_s": 0.0,
+               "changed": bool(rec["changed"]), "sky_age_s": age, "slow_s": float(rec.get("slow_s", 0.0)),
+               "updates": len(self.log) + 1, "model": self.model,
+               "volumes_ok": sum(1 for v in rec.get("statuses", {}).values() if v == "OK"),
+               "volumes": len(rec.get("statuses", {}))}
+        self.log.append(out)
+        if len(self.log) > 4096:
+            del self.log[:-2048]
+        return out
+
+    def take(self, eng, step) -> None:
+        """After each played step: the margin reuse's meter (radar/rt/play.ReuseMeter)."""
+        self.hot.take(eng, step)
+
+    # ------------------------------------------------------------------------------------------------ the play's calls
+    def poll(self, player, seed: int) -> Optional[dict]:
+        """The play's call after a turn: the updates are done at the check instants (RadarPlayer.set_planner); the
+        newest log entry not yet returned."""
+        rec = self.log[-1] if self.log else None
+        if rec is None or rec is self._sent:
+            return None
+        self._sent = rec
+        return rec
+
+    def reset(self) -> None:
+        """A seek: the engine rebuilt from the start plan at its instant; the live plan adopted there at once."""
+        self._due = "seek"
+        self._t_checked = -math.inf
+        self._t_upd = -math.inf
+        self._ref = None
+        self.hot.reset()
+
+    def close(self) -> None:
+        self.hot.close()
+
+
+def ship_change_instants(sc: dict) -> List[float]:
+    """RT-6 ([D] #50): the own ship's commanded change instants of a scenario (its attitude commands after the start,
+    its impulses, its burns' start and end): what the ship knows of its own commands (the real-time model's trigger
+    "ship", seen at their instant only)."""
+    ship = (sc or {}).get("ship") or {}
+    out = []
+    for a in ship.get("attitude") or []:
+        if isinstance(a, dict) and float(a.get("t_s", 0.0)) > 0.0:
+            out.append(float(a["t_s"]))
+    for m in ship.get("manoeuvres") or []:
+        if m.get("type") in ("impulse", "burn"):
+            out.append(float(m["t_s"]))
+            if m.get("type") == "burn" and m.get("duration_s"):
+                out.append(float(m["t_s"]) + float(m["duration_s"]))
+    return sorted(set(out))

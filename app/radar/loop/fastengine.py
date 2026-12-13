@@ -236,9 +236,12 @@ class FastEngine:
         table valid in its bin, its false alarms per look (its (sector, face)'s, weighted by its range extent when it
         listens for a volume its volume relieves), the range its false alarms are drawn to and its surface guard,
         its planned scan angle's cosine, its decision delay and listening window. live (RT-5): the pointings the
-        scans play now (the relief weights normalised over them); None: every pointing."""
+        scans play now (the relief weights normalised over them); None: every pointing. A live plan's volume (RT-6,
+        user 13 December 2026: the false alarms per bin of the live plan) gives each of its pointings the false alarms
+        per pointing of its own scan bin (res["_fa_by_bin"], radar/rt/play.fa_by_bin) instead of its face's mean."""
         s = self.sched
         n_p = len(s.p_sector)
+        by_bin = {str(k): np.asarray(v, float) for k, v in (res.get("_fa_by_bin") or {}).items()}
         sec = np.asarray(s.p_sector, np.int64)
         self.p_face = np.asarray(s.p_face, np.int64).copy()
         self.p_valid = np.zeros(n_p, bool)
@@ -255,6 +258,10 @@ class FastEngine:
             ok[ok] = st.valid[b[ok]]
             idx = idx[ok]
             self.p_valid[idx] = True
+            per_bin = by_bin.get(sid)
+            if per_bin is not None and len(per_bin):     # (RT-6: a live volume's pointing, its own bin's value)
+                self.p_fa[idx] = per_bin[np.minimum(s.p_bin[idx], len(per_bin) - 1)]
+                continue
             for k in np.unique(self.p_face[idx]).tolist():
                 sel = idx[self.p_face[idx] == k]
                 self.p_fa[sel] = float(fa.get((sid, int(k)), 0.0))
@@ -390,6 +397,16 @@ class FastEngine:
             add = np.full((n1 - n0, 3), np.nan)
             self.p_dvol = add if self.p_dvol is None and n0 == 0 else np.concatenate(
                 [self.p_dvol if self.p_dvol is not None else np.full((n0, 3), np.nan), add])
+        relaid = [s.sector_ids.index(x) for x in plan.get("_relaid") or () if x in s.sector_ids]
+        if relaid and self.p_dvol is not None and self.pointer.active:
+            # (RT-6, 14 December 2026) a scan laid again at this update is laid at the present attitude: its pointings
+            # -- the reused ones too ([D] #43: a whole-sphere lattice laid again is the same in the ship frame, its
+            # dwells reuse the table's pointings) -- are turned from now on from this attitude, not from the one they
+            # were first laid at (without it the reused pointings of TEST_MOON_KKV_MANOEUVRE's inertial whole
+            # sphere were turned from t = 0 after the 90 deg turn: 530 looks lost per second on one face)
+            sel = np.flatnonzero(np.isin(np.asarray(s.p_sector, np.int64), relaid) & s.live_pointings())
+            if len(sel):
+                self.p_dvol[sel] = self.pointer.vol_dirs(s.p_sector[sel], s.p_dir[sel])
         lap("pointer")
         self.tables = lt.build(pp, self.mission, rows_of)
         lap("tables")

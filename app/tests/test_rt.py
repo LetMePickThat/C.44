@@ -3,7 +3,9 @@
 """Real-time pointing model (Documentation/Realtime_pointing_model.md): RT-4 live allocator (relief, face rebalancing,
 allocation rule), the live sky in a background thread ([D] #30) and the coarse rise map of a large body ([D] #31);
 RT-5 engine hot update (section 11: the scheduler adopts a plan in place, played = headless, face handover, the
-relief in the volumes' frames, the margin reuse from the live load).
+relief in the volumes' frames, the margin reuse from the live load); RT-6 triggers and rate cap in the play (section
+12: the check grid, the triggers, the player checked at the same instants as headless, the sky's age and the wait
+beyond sky_age_slow_s, the false alarms per bin, the unchanged plan left in place).
 The equality with RULES LIGHT on the 27 volume-instants of section 10 is measured by scratch scripts (one heavy run
 at a time); these tests keep the properties that make it hold, on small missions with a cold sky."""
 from __future__ import annotations
@@ -78,7 +80,8 @@ def _small_sky(phi=60.0, eps=10.0, radius=3.0):
 def test_rt30_background_sky_gives_the_last_finished_result_and_its_age():
     """[D] #30 (section 10): BackgroundSky.get waits for a volume's first result, then answers at once: fresh (age 0)
     while the inputs are the same, else the previous result with its age in scenario seconds while the new inputs are
-    computed in the worker thread; once that job has ended, the new result, equal to volume_sky's."""
+    computed in the worker thread; once that job has ended, the new result, equal to volume_sky's. (RT-6 [D] #52: the
+    age counts from the first get() whose inputs differed from the result's: 0 at that get.)"""
     from radar.plan import optimizer as mo
     from radar.rt import geometry as geo, livesky as ls
     sph = mo._sphere(-90.0, 90.0)
@@ -91,7 +94,7 @@ def test_rt30_background_sky_gives_the_last_finished_result_and_its_age():
         assert age0 == 0.0 and m0 is m and bg.stats["waited"] == 1
         assert bg.get(sec, sph, m, 2.77, sky0, 11.0)[3] == 0.0 and bg.stats["fresh"] == 1
         (s1, k1), _se, _m, age1 = bg.get(sec, sph, m, 2.77, sky1, 15.0)
-        assert s1 is s0 and age1 == pytest.approx(5.0)       # (the previous result while the new one is computed)
+        assert s1 is s0 and age1 == 0.0      # (the previous result while the new one is computed; stale from t = 15)
         bg._jobs[("A", "S", 2.77)][1].result(timeout=120)
         (s2, k2), _se, _m, age2 = bg.get(sec, sph, m, 2.77, sky1, 16.0)
         assert age2 == 0.0
@@ -320,3 +323,244 @@ def test_rt5_reuse_meter_spare_step():
     lam = min(x / 0.2, 8.0)
     assert g <= lam + 1e-9 and g > lam / 2.0 ** 0.25 - 1e-9
     assert abs(4.0 * np.log2(g) - round(4.0 * np.log2(g))) < 1e-9
+
+
+# ----------------------------------------------------------------------------------------------- RT-6 (section 12)
+class _Hot:
+    """A stand-in for radar/rt/play.HotPlans: records the instants of its updates."""
+
+    def __init__(self):
+        self.at, self.meter, self.n_fin, self.resets = [], None, 0, 0
+
+    def update(self, eng, t, apply=None):
+        self.at.append(float(t))
+        return {"plan_s": 0.001, "hot_s": 0.0, "changed": True, "sky_age_s": 0.0, "relief_age_s": 0.0,
+                "slow_s": 0.0, "statuses": {}}
+
+    def finished(self):
+        return self.n_fin
+
+    def take(self, eng, step):
+        pass
+
+    def reset(self):
+        self.resets += 1
+
+    def close(self):
+        pass
+
+
+def _q_about_z(deg):
+    a = np.radians(deg) / 2.0
+    return [float(np.cos(a)), 0.0, 0.0, float(np.sin(a))]
+
+
+def test_rt6_check_grid_rate_cap_and_ship_events():
+    """RT-6 (12.2 point 1, #49, #5, #50): the checks fall on a grid of scenario time of max(check_step_s, speed /
+    rate_cap_per_s) and at the own ship's change instants; a start is checked at once; no update closer than speed /
+    rate_cap_per_s to the previous one (start and seek excepted)."""
+    from types import SimpleNamespace
+    from radar.loop import replan as lr
+    hot = _Hot()
+    rt = lr.RealTimePlans(lambda t: {}, change_instants=[1.2, 7.0], speed=1.0, hot=hot)
+    assert rt.step_s() == pytest.approx(max(rt.check_step_s, 1.0 / rt.rate_cap))
+    eng = SimpleNamespace(t=0.0)
+    assert rt.next_check(0.0) == 0.0
+    assert rt.check(eng, 0.0)["why"] == "start" and hot.at == [0.0]
+    assert rt.next_check(0.0) == pytest.approx(rt.step_s())
+    assert rt.next_check(1.0) == pytest.approx(1.0)
+    assert rt.next_check(1.01) == pytest.approx(1.2)              # (the ship's command before the grid's instant)
+    rt.check(eng, 1.2)
+    assert hot.at[-1] == 1.2                                       # (trigger "ship")
+    assert rt.next_check(1.2) > 1.2 + 1e-6                         # (an instant checked is not checked again)
+    rt.speed = 100.0
+    assert rt.step_s() == pytest.approx(100.0 / rt.rate_cap)
+    assert rt.check(eng, 1.2 + 0.5 * rt.gap_s()) is None           # (the rate cap)
+    rt.reset()
+    assert hot.resets == 1 and rt.next_check(3.3) == 3.3 and rt.check(eng, 3.3)["why"] == "seek"
+
+
+def test_rt6_triggers_turn_body_period():
+    """RT-6 (12.2 point 2, 6 #1-#3): turn (the attitude turned by trigger_turn_deg), body (a surface moved by
+    trigger_body_deg or its distance by trigger_body_dist_pct), period (update_period_s), none below."""
+    from types import SimpleNamespace
+    from radar.loop import replan as lr
+    from radar.rf.environment import Surface
+    att = {"deg": 0.0}
+    moon = {"c": (1.0, 0.0, 0.0), "d": 3000.0}
+    nav = lambda t: {"q_ship_to_icrf": _q_about_z(att["deg"])}                                  # noqa: E731
+    surf = lambda t: (Surface("MOON", moon["c"], 1737.0, moon["d"], (1.0, 1.0), None, None),)   # noqa: E731
+    hot = _Hot()
+    rt = lr.RealTimePlans(lambda t: {}, nav=nav, surfaces_at=surf, sectors=[{"id": "A", "frame": "inertial"}],
+                          speed=0.0, hot=hot)
+    eng = SimpleNamespace(t=0.0)
+    rt.check(eng, 0.0)
+    att["deg"] = 0.5 * rt.turn_deg
+    assert rt.check(eng, 0.5) is None
+    att["deg"] = 1.01 * rt.turn_deg
+    assert rt.check(eng, 1.0)["why"] == "turn"
+    a = np.radians(1.01 * rt.body_deg)
+    moon["c"] = (float(np.cos(a)), float(np.sin(a)), 0.0)
+    assert rt.check(eng, 1.5)["why"] == "body"
+    moon["d"] *= 1.0 + 1.01 * rt.body_dist
+    assert rt.check(eng, 2.0)["why"] == "body"
+    hot.n_fin += 1
+    assert rt.check(eng, 2.5)["why"] == "sky"
+    assert rt.check(eng, 2.5 + 0.5 * rt.period_s) is None
+    assert rt.check(eng, 2.5 + rt.period_s)["why"] == "period"
+
+
+def test_rt6_player_checks_at_the_same_instants_as_headless(small_plan, tmp_path):
+    """RT-6 (12.2 points 1, 5: played = headless): a player advanced in display steps toward targets that do not fall
+    on the check grid, and a headless loop run to each check instant, update at the same instants of scenario time,
+    the engine exactly there; the looks and detections after are the same."""
+    from test_loop import _fast_inputs
+    from radar.loop import fastengine as fe, replan as lr
+    from radar.loop.player import RadarPlayer
+    mission, res = small_plan
+    tp = str(tmp_path / "t.tables.pkl")
+    hh = _Hot()
+    seen = []
+
+    class _Rec(_Hot):
+        def update(self, eng, t, apply=None):
+            seen.append(abs(float(eng.t) - float(t)))
+            return super().update(eng, t, apply)
+    hp = _Rec()
+    pl = RadarPlayer(lambda: fe.FastEngine(_fast_inputs(res), mission, seed=3, tables_path=tp))
+    rp = lr.RealTimePlans(lambda t: {}, speed=1.0, hot=hp)
+    rp.period_s = 0.5                                 # (an update at every check)
+    pl.set_planner(rp)
+    for tgt in (0.37, 1.11, 1.9, 3.03):
+        pl.advance_to(tgt)
+    e = fe.FastEngine(_fast_inputs(res), mission, seed=3, tables_path=tp)
+    rt = lr.RealTimePlans(lambda t: {}, speed=1.0, hot=hh)
+    rt.period_s = 0.5
+    while e.t < 3.03 - 1e-9:
+        t_c = rt.next_check(e.t)
+        if t_c <= e.t + 1e-9:
+            rt.check(e, t_c)
+            continue
+        e.run_to(min(3.03, t_c), 1.0)
+    assert hp.at == hh.at and len(hp.at) >= 6 and max(seen) < 1e-9
+    xa = _looks([pl._eng.advance(0.5) for _ in range(2)])
+    xb = _looks([e.advance(1.0)])
+    assert np.array_equal(xa[0], xb[0]) and np.array_equal(xa[1], xb[1]) and xa[2] == xb[2]
+
+
+def test_rt6_fa_by_bin_and_the_margin_reuse():
+    """RT-6 (12.2 point 8, user 13 December 2026): a live volume's false alarms per bin (play.fa_by_bin) averaged
+    over its scan's pointings of a face are its face's false alarms per pointing (play.fa_per_pointing: the same
+    formula); played() divides both by the margin reuse g (the Pfa per cell / g)."""
+    from radar.loop import plan as lp
+    from radar.rt import livesky as ls, mission as rtm, play
+    mission = _rt_mission()
+    out = rtm.LiveMission(ls.LiveSky(0.0, 0.0)).update(mission, 0.0)
+    ep = play.engine_plan(out, {}, 0.0, mission, play.ScanKeeper())
+    res = ep["result"]
+    by = res["_fa_by_bin"]["A"]
+    pl = next(r for r in res["sectors"] if r["id"] == "A")["_plan"]
+    face = {(sid, k): v for sid, k, v in res["_fa_per_pointing"]}
+    for k, v in ep["scans"]["A"][0].items():
+        pts = [p for grp in v.get("dwell_uv", []) for p in grp]
+        if pts:
+            mean = float(np.mean([by[play._bin_of(float(u), float(w), pl["wf"])] for u, w in pts]))
+            assert mean == pytest.approx(face[("A", int(k))], rel=1e-12)
+    res2 = dict(res, margin_reuse={"realloc_mode": "PRIO_SEARCH", "sectors": {"A": {"g": 2.0}}})
+    got = lp.played({"result": res2, "mission_sig": "x"})["result"]
+    assert got["_fa_by_bin"]["A"] == pytest.approx([x / 2.0 for x in by])
+    assert {(s, k): v for s, k, v in got["_fa_per_pointing"]}[("A", 0)] == pytest.approx(face.get(("A", 0), 0.0) / 2.0)
+
+
+def test_rt6_sky_age_is_the_staleness_and_too_old_is_waited_for(monkeypatch):
+    """RT-6 [D] #52 and user decision #30: the age of a stale sky counts from the first get() whose inputs differed
+    from the result's; beyond max_age_s, get() waits for the worker and returns the present result (age 0)."""
+    import threading
+    from radar.plan import optimizer as mo
+    from radar.rt import geometry as geo, livesky as ls
+    sph = mo._sphere(-90.0, 90.0)
+    sec = _cap("A", 30.0, 2000.0, 2.0, phi=45.0)
+    m = geo.mask(sec, sph)
+    gate = threading.Event()
+    real = ls.volume_sky
+    calls = []
+
+    def gated(*a, **k):
+        calls.append(1)
+        if len(calls) > 1:
+            gate.wait(30.0)
+        return real(*a, **k)
+    monkeypatch.setattr(ls, "volume_sky", gated)
+    bg = ls.BackgroundSky(ls.LiveSky(0.0, 0.0))
+    try:
+        bg.get(sec, sph, m, 2.77, _small_sky(), 0.0)
+        assert bg.get(sec, sph, m, 2.77, _small_sky(phi=62.0), 50.0)[3] == 0.0
+        assert bg.get(sec, sph, m, 2.77, _small_sky(phi=62.0), 80.0)[3] == pytest.approx(30.0)
+        threading.Timer(0.2, gate.set).start()
+        got = bg.get(sec, sph, m, 2.77, _small_sky(phi=62.0), 111.0, max_age_s=60.0)
+        assert got[3] == 0.0 and bg.stats["slowed"] == 1 and bg.finished >= 2
+    finally:
+        gate.set()
+        bg.close()
+
+
+def test_rt6_unchanged_live_plan_leaves_the_engine_as_it_is():
+    """RT-6 (11.6 point 3): two live plans of the same inputs have the same signature (the scans the ScanKeeper kept
+    are the same objects); a changed margin reuse changes it."""
+    from radar.rt import livesky as ls, mission as rtm, play
+    mission = _rt_mission()
+    lm = rtm.LiveMission(ls.LiveSky(0.0, 0.0))
+    keep = play.ScanKeeper()
+    a = play.engine_plan(lm.update(mission, 0.0), {}, 0.0, mission, keep)
+    b = play.engine_plan(lm.update(copy.deepcopy(mission), 1.0), {}, 1.0, mission, keep)
+    assert play.plan_signature(a) == play.plan_signature(b)
+    c = play.engine_plan(lm.update(copy.deepcopy(mission), 2.0), {}, 2.0, mission, keep, {"A": 2.0})
+    assert play.plan_signature(c) != play.plan_signature(a)
+
+
+def test_rt6_ship_change_instants():
+    """RT-6 [D] #50: the own ship's commands (attitude commands after the start, impulses, burns' start and end)."""
+    from radar.loop import replan as lr
+    sc = {"ship": {"attitude": [{"t_s": 0.0}, {"t_s": 60.0}], "manoeuvres": [
+        {"type": "burn", "t_s": 250.0, "duration_s": 6.0}, {"type": "impulse", "t_s": 300.0}]}}
+    assert lr.ship_change_instants(sc) == [60.0, 250.0, 256.0, 300.0]
+
+
+def test_rt6_prepare_models(monkeypatch):
+    """RT-6 [D] #48: sim/radar_run.prepare refuses an unknown model."""
+    from sim import radar_run as rr
+    with pytest.raises(rr.RadarRunError):
+        rr.prepare("nowhere.json", model="exact")
+
+def test_rt6_a_scan_laid_again_is_turned_from_the_present_attitude(small_plan, tmp_path):
+    """RT-6 (section 12.5, found on TEST_MOON_KKV_MANOEUVRE): a volume whose scan the live plan lays again
+    (plan["_relaid"]) has its pointings in play -- the reused ones too ([D] #43) -- turned from the attitude of the new
+    plan, not from the one they were first laid at: an inertial volume, the ship turning at 6 deg/s, the same plan
+    laid again at t = 5 s (30 deg turned) with the attitude of t = 5 s: the live pointings' volume-frame directions are
+    the new Pointer's, and the next second loses fewer looks than the update without "_relaid"."""
+    from test_pointing import _frame_inputs, _spin_nav
+    from radar.loop import fastengine as fe
+    base, res = small_plan
+    inert = copy.deepcopy(base)
+    inert["sectors"][0]["frame"] = "inertial"
+    tp = str(tmp_path / "t.tables.pkl")
+    nav = _spin_nav(6.0)
+    lost = {}
+    for relaid in (False, True):
+        e = fe.FastEngine(_frame_inputs(res, nav), inert, seed=8, tables_path=tp)
+        e.cm.secs.clear()
+        e.p_fa[:] = 0.0
+        e.advance(5.0)
+        m5 = copy.deepcopy(inert)
+        m5["global"]["nav"] = [{"q_ship_to_icrf": nav(5.0)["q_ship_to_icrf"]}]
+        plan = dict(e.inputs.plan, mission=m5, t_s=5.0)
+        if relaid:
+            plan["_relaid"] = [inert["sectors"][0]["id"]]
+        e.hot_update(plan, handover=False)
+        if relaid:
+            s = e.sched
+            sel = np.flatnonzero(s.live_pointings() & (np.asarray(s.p_sector) == 0))
+            assert len(sel) and np.allclose(e.p_dvol[sel], e.pointer.vol_dirs(s.p_sector[sel], s.p_dir[sel]))
+        e.p_fa[:] = 0.0
+        lost[relaid] = int(e.advance(1.0).lost.sum())
+    assert lost[False] > 0 and lost[True] < lost[False]

@@ -304,6 +304,10 @@ class RadarLayer(QObject):
             return 0.0, None
         return float(self.setup.replan_period_s or 0.0), self._replan
 
+    def model(self) -> str:
+        """RT-6: the model the radar plays ("realtime", "mission_plans", "light_online"; "" before ready)."""
+        return str(getattr(self.setup, "model", "") or "") if self.setup is not None else ""
+
     def drift(self):
         """M18: (t, attitude deg since t_nav, {face: sky gap dB or None}), or None not measured yet; its error, if any."""
         if not self._ready:
@@ -311,8 +315,9 @@ class RadarLayer(QObject):
         return self._drift
 
     # ------------------------------------------------------------------------------------------------- life
-    def activate(self, path: str, t0_s: float = 0.0, speed: float = 1.0) -> None:
-        """The engine process on the work file at path; ready() then the engine runs (paused) at t0_s."""
+    def activate(self, path: str, t0_s: float = 0.0, speed: float = 1.0, model: Optional[str] = None) -> None:
+        """The engine process on the work file at path; ready() then the engine runs (paused) at t0_s. model (RT-6):
+        the model played (sim.radar_run.MODELS; None: tool.display.rt.player_model)."""
         import multiprocessing as mp
         from ui.common import radar_process
         self.deactivate()
@@ -324,7 +329,7 @@ class RadarLayer(QObject):
         self._error = None
         self._proc = ctx.Process(target=radar_process.main_entry, name="radar-engine",
                                  args=(os.path.abspath(path), float(t0_s), float(speed), FPS, self._cmd_q,
-                                       self._out_q, os.getpid()), daemon=False)
+                                       self._out_q, os.getpid(), model), daemon=False)
         self.status.emit("radar: preparing the mission plans", -1.0)
         self._proc.start()
         _LIVE.add(self)

@@ -537,8 +537,12 @@ class BackgroundSky:
     present inputs (the volume's mask, its environment values, the adopted sky: a body or the galactic frame adopted
     again, the volume moved on the faces), the computation of the present inputs is started in the one worker thread
     (one job per volume at a time; the newest inputs when the job ends) and the previous result is used meanwhile.
-    The first result of a volume is waited for (wait_first) or None. Age: scenario seconds between the instant asked
-    and the instant whose inputs the result was computed from (0: fresh)."""
+    The first result of a volume is waited for (wait_first) or None. Age (RT-6, [D] #52 of Realtime_pointing_model.md
+    section 12, 13 December 2026): scenario seconds since the result in use STOPPED being the present one (the first
+    get() whose inputs differed from that result's); 0 while it is the present one's. (RT-4 counted the time since the
+    result's inputs instant, which also counted the time the result was still the present one.) max_age_s (RT-6, user
+    decision #30): a stale result older than this is not used: get() waits for the volume's job (and for a job of the
+    newest inputs when that one was for older inputs) -- the pace slows rather than the fidelity drops."""
 
     def __init__(self, live: Optional[LiveSky] = None, wait_first: bool = True):
         from concurrent.futures import ThreadPoolExecutor
@@ -548,8 +552,12 @@ class BackgroundSky:
         self._last: Dict[tuple, dict] = {}            # per volume: the last finished result
         self._jobs: Dict[tuple, tuple] = {}           # per volume: (inputs key, future)
         self._want: Dict[tuple, tuple] = {}           # per volume: the newest inputs asked (a job takes them at start)
+        self._lost: Dict[tuple, tuple] = {}           # per volume: (result, the instant it stopped being the present)
+        self._asked: Dict[tuple, list] = {}          # per volume: [(inputs key, first instant asked)], the latest last
         self._lock = threading.Lock()
-        self.stats = {"fresh": 0, "stale": 0, "started": 0, "waited": 0, "wait_s": 0.0}
+        self.finished = 0                             # (RT-6) results finished so far: the "sky" trigger reads it
+        self.max_age_s: Optional[float] = None        # (RT-6, #30) get()'s max_age_s when none is given
+        self.stats = {"fresh": 0, "stale": 0, "started": 0, "waited": 0, "wait_s": 0.0, "slowed": 0, "slow_s": 0.0}
 
     @property
     def lock(self):
@@ -574,27 +582,62 @@ class BackgroundSky:
         with self._lock:
             self._last[vid] = {"key": key, "res": res, "m": m, "t_s": float(t_s), "eff": eff,
                                "done_wall": time.perf_counter()}
+            self.finished += 1
         return res
 
+    def _start(self, vid, key) -> tuple:
+        """(under the lock) The volume's job started when none runs or the last one ended on other inputs."""
+        job = self._jobs.get(vid)
+        if job is None or (job[1].done() and (job[0] != key or job[1].exception() is not None)):
+            job = self._jobs[vid] = (key, None)
+            job = self._jobs[vid] = (key, self._ex.submit(self._run, vid))
+            self.stats["started"] += 1
+        return job
+
     def get(self, sec: dict, sph: "mo.Sphere", m: np.ndarray, f_ghz: float, sky: Optional[dict], t_s: float,
-            band_name: str = "S") -> Optional[tuple]:
+            band_name: str = "S", max_age_s: Optional[float] = None) -> Optional[tuple]:
         """((summary, keep), S surface data, the mask it was computed on, age s) of the volume at scenario time t_s,
-        or None (no result yet and not wait_first)."""
+        or None (no result yet and not wait_first). max_age_s: see the class docstring."""
+        if max_age_s is None:
+            max_age_s = self.max_age_s
         eff = self.live.effective(sky)                # (the adoption only: fast, never blocked by the worker)
         vid = (str(sec.get("id")), band_name, float(f_ghz))
         key = (id(m), mo._env_key(sec), sph.window, mo.rx_sll_db(sec), self._sig(eff))
         with self._lock:
             last = self._last.get(vid)
-            job = self._jobs.get(vid)
             if last is not None and last["key"] == key:
                 self.stats["fresh"] += 1
+                self._lost.pop(vid, None)
                 (summary, keep), se = last["res"]
                 return (summary, keep), se, last["m"], 0.0
             self._want[vid] = (key, sec, sph, m, f_ghz, eff, band_name, t_s)
-            if job is None or (job[1].done() and (job[0] != key or job[1].exception() is not None)):
-                job = self._jobs[vid] = (key, None)
-                job = self._jobs[vid] = (key, self._ex.submit(self._run, vid))
-                self.stats["started"] += 1
+            hist = self._asked.setdefault(vid, [])
+            if not hist or hist[-1][0] != key:
+                hist.append((key, float(t_s)))
+                del hist[:-64]
+            job = self._start(vid, key)
+        if last is not None and max_age_s is not None:          # (RT-6, #30: too old, waited for)
+            with self._lock:
+                t_l = self._lost_at(vid, last, t_s)
+            if float(t_s) - t_l > float(max_age_s):
+                t0 = time.perf_counter()
+                for _ in range(2):                    # (the running job, then one of the newest inputs if needed)
+                    try:
+                        job[1].result()
+                    except Exception:  # noqa: BLE001 -- a failed job: the last result kept
+                        break
+                    with self._lock:
+                        last = self._last.get(vid)
+                        if last is not None and last["key"] == key:
+                            break
+                        job = self._start(vid, key)
+                self.stats["slowed"] += 1
+                self.stats["slow_s"] += time.perf_counter() - t0
+                with self._lock:
+                    if last is not None and last["key"] == key:
+                        self._lost.pop(vid, None)
+                        (summary, keep), se = last["res"]
+                        return (summary, keep), se, last["m"], 0.0
         if last is None:
             if not self.wait_first:
                 return None
@@ -607,8 +650,20 @@ class BackgroundSky:
             (summary, keep), se = last["res"]
             return (summary, keep), se, last["m"], max(0.0, float(t_s) - last["t_s"])
         self.stats["stale"] += 1
+        with self._lock:
+            t_l = self._lost_at(vid, last, t_s)
         (summary, keep), se = last["res"]
-        return (summary, keep), se, last["m"], max(0.0, float(t_s) - last["t_s"])
+        return (summary, keep), se, last["m"], max(0.0, float(t_s) - t_l)
+
+    def _lost_at(self, vid, last: dict, t_s: float) -> float:
+        """(under the lock; [D] #52) the instant the result last stopped being the present one: the first instant after
+        its inputs' at which other inputs were asked."""
+        lost = self._lost.get(vid)
+        if lost is None or lost[0] is not last:
+            t_l = next((t_ for k_, t_ in self._asked.get(vid, []) if t_ >= last["t_s"] and k_ != last["key"]),
+                       float(t_s))
+            lost = self._lost[vid] = (last, min(float(t_s), t_l))
+        return lost[1]
 
     def pending(self) -> int:
         with self._lock:

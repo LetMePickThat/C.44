@@ -2412,6 +2412,8 @@ def test_every_parameter_is_read_by_the_code():
     rt_play.ScanKeeper()
     rt_play.ReuseMeter()
     rt_play.HotPlans(lambda t: {}, live_mission=object(), reuse=False)
+    from radar.loop import replan as rt_lr                             # RT-6: [tool.display.rt], read when built
+    rt_lr.RealTimePlans(lambda t: {}, hot=object())
     lib = rt_lib.VolumeLibrary(md.load_mission(os.path.join(tb.MISSIONS_DIR, tb.MISSIONS[0]))["sectors"][0],
                                ref_positions=1000.0)                 # (~4 s: the library's Pfa levels)
     rt_geo.face_split(lib.sec, lib.freq_ghz)

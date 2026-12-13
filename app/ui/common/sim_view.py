@@ -240,6 +240,8 @@ def track_color(mode: str, level: int) -> str:
 
 VOL_GREY = "#9aa0aa"                                # a volume with the responsibility zones off (user, 12 Dec 2026)
 PLAN_MARK_COLOR = "#4fa8ff"                         # the changes of plan on the timeline (user, 12 Dec 2026) [D]
+from radar.loop.replan import SKY_AGE_WARN_S                        # RT-6, user #30: the sky's age amber beyond this
+MODEL_NAMES = {"realtime": "REAL-TIME MODEL", "mission_plans": "MISSION PLANS", "light_online": "RULES LIGHT ONLINE"}
 CONF_LOOK_COLOR = "#FFD700"                         # gap E (E5): the confirmation looks [D]
 BEAM_COLOR = str(P.get("tool.loop.beam_color"))     # M20: the search beams really transmitted (user, 10 December 2026)
 BEAM_OPACITY = float(P.get("tool.loop.beam_opacity"))
@@ -2443,14 +2445,16 @@ class SimView(QWidget):
             self.bt_play.setIcon(uc.std_icon(self.bt_play, "SP_MediaPause"))
 
     # ------------------------------------------------------------------ RMPv2 R5-min: the radar layer
-    def start_radar(self, path: str) -> None:
+    def start_radar(self, path: str, model: Optional[str] = None) -> None:
         """M1, M14 (the Radar Mission Player): the work file's radar prepared in the background (its plan rebuilt when
-        its cache is missing or stale), then played with the clock."""
+        its cache is missing or stale), then played with the clock. model (RT-6): the model played (sim.radar_run.
+        MODELS; None: tool.display.rt.player_model, the real-time model)."""
         if self._playing:
             self.toggle_play()
         self._radar_pending = True                    # (play / pause greyed until ready or failed)
         self.bt_play.setEnabled(False)
-        self.radar.activate(path, t0_s=self.t, speed=1.0)
+        self._plans_notice = ""
+        self.radar.activate(path, t0_s=self.t, speed=1.0, model=model)
         self.notice_busy(True)                        # (the loading in the centre notice: user 13 Dec 2026)
 
     def stop_radar(self) -> None:
@@ -2490,6 +2494,8 @@ class SimView(QWidget):
                                                       f"verdict {r.get('verdict')})") for r in setup.plan_set["instants"]]
         elif extra is not None:
             self._plan_mark_list = getattr(self, "_plan_mark_list", []) + [extra]
+        elif getattr(setup, "model", "") == "realtime":    # (RT-6: the updates not marked, one every 10 s at least)
+            self._plan_mark_list = [(0.0, "real-time model: the live plan, updated on triggers")]
         else:
             self._plan_mark_list = [(0.0, "plan RULES LIGHT of t = 0 s (online)")]
         self.slider.set_marks([(int(round(10000 * t / span)), f"{t:.1f} s  {txt}") for t, txt in self._plan_mark_list],
@@ -2880,7 +2886,29 @@ class SimView(QWidget):
                     self._place_volumes()
         plan_lines = []                               # the plan's lines (text, colour), drawn by the panel
         period, rec = self.radar.replan()             # rule planner P6: the re-planning of the play
-        if period < 0:                                # the mission plans, each at its instant
+        model = self.radar.model() if hasattr(self.radar, "model") else ""
+        if model:                                     # (RT-6: the model played, first)
+            kind = ""
+            setup = getattr(self.radar, "setup", None)
+            if model == "mission_plans" and getattr(setup, "plan_set", None):
+                from radar.estimate import rules
+                kind = " " + rules.display_name(setup.plan_set.get("kind", ""))
+            plan_lines.append((MODEL_NAMES.get(model, model.upper()) + kind, TEXT_COLOR))
+        if model == "realtime":                       # RT-6: its last update, the sky's age (user #30)
+            from ui.theme import tokens as _tk
+            if rec is None:
+                plan_lines.append(("live plan: preparing", TEXT_COLOR))
+            else:
+                plan_lines.append((f"update {rec.get('updates', 0)} at t = {rec['t_asked_s']:.0f} s ({rec['why']}, "
+                                   f"{1e3 * rec['plan_wall_s']:.0f} ms, "
+                                   f"{'adopted' if rec.get('changed') else 'unchanged'})", TEXT_COLOR))
+                age = float(rec.get("sky_age_s", 0.0))
+                if age > 0.0:                         # (it grows with the play until the next update)
+                    age += max(0.0, float(self.t) - float(rec["t_asked_s"]))
+                plan_lines.append((f"sky age {age:.0f} s", _tk.CAUTION if age > SKY_AGE_WARN_S else TEXT_COLOR))
+                if rec.get("slow_s", 0.0) > 0.0:
+                    plan_lines.append((f"pace slowed: {rec['slow_s']:.1f} s waiting for the sky", ALERT_COLOR))
+        elif period < 0:                              # the mission plans, each at its instant
             if rec is None:
                 plan_lines.append(("mission plans: plan of t = 0 s", TEXT_COLOR))
             elif rec.get("error"):

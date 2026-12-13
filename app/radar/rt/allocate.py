@@ -132,7 +132,7 @@ def live_plan(live, sec: dict, sky: Optional[dict], eps_min: float = -90.0, eps_
     sees a surface (radar/rt/surface.columns), the choice (volume_plan). live: a livesky.LiveSky kept across updates;
     sec: the volume resolved in the ship frame (its relief in "_relief" when RT-4 gives one); times: per stage (s).
     live may be a livesky.BackgroundSky ([D] #30): the sky is then its last finished result for the volume (its age
-    in "sky_age_s", scenario seconds since the instant it was computed for; t_s: the present scenario time), the
+    in "sky_age_s", scenario seconds since it stopped being the present one, RT-6 [D] #52; t_s: the present time), the
     positions are the live ones without the cells that result blinds, and a volume that sees a surface plans its
     columns on the mask the result was computed on (the surface data belong to it). {"sky_pending": True} when no
     result exists yet (BackgroundSky without wait_first)."""
