@@ -195,9 +195,8 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(central)
         self._hint = None
         if theme.rationalised():
-            # as the Player (user, 13 December 2026): no status bar; the start hint at the foot of the preparation's
-            # left column, under a grey rule, until a file is opened or saved
-            from ui.theme import chrome
+            # as the Player (user, 13 December 2026): no status bar; no start hint at the foot of the preparation's
+            # left column (user, 13 December 2026: removed; the foot had no other line, so no foot nor rule at all)
             split = self.prep.splitter
             holder = QWidget()
             lay = QVBoxLayout(holder)
@@ -208,8 +207,6 @@ class MainWindow(QMainWindow):
             panel.setVisible(True)
             holder.setVisible(True)                   # (replaceWidget leaves the holder hidden)
             split.setStretchFactor(0, 0)
-            self._hint = chrome.column_foot(holder, "Open a mission (File > Open...)", [])
-            self.prep.title_changed.connect(lambda _n: self._hint.setVisible(self.prep.path is None))
 
             def fit() -> None:                         # the column at the width it needs, the view the rest
                 need = max(panel.minimumWidth(), holder.minimumSizeHint().width())

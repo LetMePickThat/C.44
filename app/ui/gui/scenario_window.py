@@ -70,16 +70,15 @@ class ScenarioWindow(QMainWindow):
         cl.addWidget(header)
         cl.addWidget(self.scenario, 1)
         self.setCentralWidget(central)
-        hint = "Create a scenario (File > New...) or open one (File > Open...)"
         holder = getattr(self, "_column", None)
         if holder is not None:
             # as the Player (user, 13 December 2026): no status bar; the validation, then the propagation's state and
-            # its bar on one line, at the foot of the left column under a grey rule; the start hint above them until a
-            # file is created or opened; no file name (in the window's title)
+            # its bar on one line, at the foot of the left column under a grey rule; no start hint (user, 13 December
+            # 2026: removed, the rule just above the validation); no file name (in the window's title)
             from ui.theme import chrome
             state, bar = self.scenario.preview.status_widgets() if hasattr(self.scenario.preview, "status_widgets") \
                 else (QLabel(), QLabel())
-            self._hint = chrome.column_foot(holder, hint, [[(self.scenario.status, 0)], [(state, 1), (bar, 0)]])
+            self._hint = chrome.column_foot(holder, None, [[(self.scenario.status, 0)], [(state, 1), (bar, 0)]])
             self.scenario.file_label.setVisible(False)
             self.statusBar().hide()
         else:
