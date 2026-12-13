@@ -4765,8 +4765,8 @@ class SimView(QWidget):
         keep = t >= self.t - 1e-9
         if not self._radar_shows_truth():             # (Radar: OWNSHIP's events only, user 12 December 2026)
             keep &= rows == 0
-        self._poly(f"{DYN}markers", pts[keep], rgb=self._row_rgb[rows[keep]], point_size=8,
-                   render_points_as_spheres=True)
+        self._poly(f"{DYN}markers", pts[keep], rgb=self._row_rgb[rows[keep]], point_size=7,
+                   render_points_as_spheres=False)   # (flat 2D points, not shaded spheres: user 13 Dec 2026, cost)
         q, texts = self._marker_groups(pts[keep], [x for x, k in zip(labels, keep) if k])
         self._labels(f"{DYN}markers_lbl", q, texts, MUTED_COLOR, MARK_FONT)
 
