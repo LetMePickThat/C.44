@@ -239,7 +239,7 @@ GRID_PACKED = False               # the mission look (ui/theme): the columns of 
 
 
 def sub_field(text: str, field: QWidget, edge: str = "#6c7279") -> QWidget:
-    """A field under its key (user, 13 December 2026: DURATION under OBJ TRLS), in a box of the key's size: its legend
+    """A field under its key (user, 13 December 2026: DURATION under TRK TRLS), in a box of the key's size: its legend
     in the left half, its value in the right half (no arrows: typed or the wheel), in grey."""
     from ui.common import controls as uc
     from PyQt5.QtWidgets import QAbstractSpinBox

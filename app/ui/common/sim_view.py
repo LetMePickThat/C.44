@@ -1586,10 +1586,11 @@ class SimView(QWidget):
         self.tg_object_full.toggled.connect(lambda _on: self._draw_frame())
         self.cb_vectors = uc.Toggle("Display Z axis on all objects", tip="Ship and orbital views: each object's Z axis (its "
                                    "nose, where it points)")
-        self.cb_trails = uc.Toggle("Display object trails")
+        self.cb_trails = uc.Toggle("Display track trails", tip="Each radar track's past estimated positions over the "
+                                   "duration beside (the radar's estimate, never Truth; user, 13 December 2026)")
         # a duration under each of the trails, the orbital velocity vectors and the tracks' velocity vectors (user,
         # 13 December 2026), each view its own (profile duration_s, orbit_duration_s, track_vel_duration_s)
-        self.sp_dur = _value_box(1.0, 1.0, 1e7, 0, " s", "The trails' flight time, s")
+        self.sp_dur = _value_box(1.0, 1.0, 1e7, 0, " s", "The track trails' length in time, s")
         self.sp_orbit = _value_box(1.0, 1.0, 1e7, 0, " s", "The orbital velocity vectors' free fall: over this time, s")
         self.sp_track_vel = _value_box(1.0, 1.0, 1e7, 0, " s", "The radar tracks' velocity vectors: over this time, s")
         self.sp_trail = self.sp_dur
@@ -1738,8 +1739,7 @@ class SimView(QWidget):
         self._categories = (
             ("Objects (truth layer)", (_row(self.cb_symbols), _row(self.cb_grouping),
                          _pair(self.cb_object_labels, self.lb_object_partial, self.tg_object_full),
-                         _pair(self.cb_trails, QLabel(), v3.sub_field("DUR", self.sp_dur)) if uc.Toggle.BUTTON
-                         else _row(self.cb_trails), _row(self.cb_planned),
+                         _row(self.cb_planned),
                          _pair(self.cb_orbit, QLabel(), v3.sub_field("DUR", self.sp_orbit)) if uc.Toggle.BUTTON
                          else _row(self.cb_orbit), _row(self.cb_events), r_noses)
              + (() if uc.Toggle.BUTTON else (_row(self.lb_dur, self.sp_dur),))),
@@ -1748,7 +1748,9 @@ class SimView(QWidget):
             ("Radar", (_row(self.bt_beams), _row(self.bt_show_fa), _row(self.bt_s_plots), _row(self.bt_plot_data),
                        _row(self.bt_ku_plots), _row(self.bt_ku_data),
                        _pair(self.bt_track_vel, QLabel(), v3.sub_field("DUR", self.sp_track_vel)) if uc.Toggle.BUTTON
-                       else _row(self.bt_track_vel))),
+                       else _row(self.bt_track_vel),
+                       _pair(self.cb_trails, QLabel(), v3.sub_field("DUR", self.sp_dur)) if uc.Toggle.BUTTON
+                       else _row(self.cb_trails))),
             ("Environment", (_row(self.tg_sky), r_bodies)))
         # UI size (user, 29 October 2026): the icons and texts of the 3D view, - / + (shared: ui/common/view3d.py)
         self.ui_scale = UI_SCALE_START
@@ -2597,6 +2599,9 @@ class SimView(QWidget):
         if not trs:
             self._poly(name, np.zeros((0, 3)))
             self._poly(f"{DYN}radar_track_vel", np.zeros((0, 3)))
+            self._poly(f"{DYN}radar_track_trails", np.zeros((0, 3)))
+            if not self._radar_shows_plots():
+                self._trk_hist = {}
             self._labels(f"{DYN}radar_track_labels", np.zeros((0, 3)), [], TRACK_TWS_COLOR, size=DATA_FONT)
             return
         pos = np.array([t["r_km"] for t in trs], float)
@@ -2612,6 +2617,7 @@ class SimView(QWidget):
                 pos[k] = (pos[k] + (t_now - ts_) * vel[k]) @ rot
                 vel[k] = vel[k] @ rot
         self._track_lag_s = max((abs(float(t.get("t_s", t_now)) - t_now) for t in trs), default=0.0)
+        self._draw_track_trails(trs, t_now, m_now)
         q = sgeo.ARRAY_KM + pos                          # from the centre of gravity, ship axes at t
         lead = float(self.sp_track_vel.value())          # (user, 13 December 2026: the operator's duration)
         p0 = self._ship_points(q, self.t)
@@ -2661,6 +2667,62 @@ class SimView(QWidget):
             self._labels(f"{DYN}radar_track_labels_{ident}", p0[ks],
                          [f"{track_name(trs[k]['track'])} L{trs[k]['level']} {trs[k]['mode'].upper()}" + _class_tag(trs[k])
                           for k in ks], IDENTITY_COLORS.get(ident, "#FFFF00"), size=DATA_FONT)
+
+    def _draw_track_trails(self, trs: list, t_now: float, m_now: np.ndarray) -> None:
+        """TRK TRLS (user, 13 December 2026): each track's past estimates (ship frame at their instants, kept here as
+        the tracks arrive: the tracker keeps no history) over the DUR beside, fading as the truth trails did; global
+        view: ICRF around OWNSHIP at each instant; ship and orbital views: turned to the shown instant's axes."""
+        name = f"{DYN}radar_track_trails"
+        hist = getattr(self, "_trk_hist", None)
+        if hist is None or any(h and h[-1][0] > t_now + 1e-6 for h in hist.values()):
+            hist = self._trk_hist = {}                   # (a new run, or time went back: start again)
+        live = set()
+        for t in trs:
+            k = int(t["track"])
+            live.add(k)
+            ts_ = float(t.get("t_s", t_now))
+            h = hist.setdefault(k, [])
+            if not h or ts_ > h[-1][0] + 1e-6:
+                h.append((ts_, np.asarray(t["r_km"], float).copy()))
+        dur = float(self.sp_dur.value())
+        for k in list(hist):
+            h = [x for x in hist[k] if x[0] >= t_now - dur]
+            if k not in live or not h:
+                del hist[k]
+            else:
+                hist[k] = h
+        if not self.cb_trails.isChecked() or not hist:
+            self._poly(name, np.zeros((0, 3)))
+            return
+        colour = {int(t["track"]): _rgb(IDENTITY_COLORS.get(str(t.get("identity") or "pending"), "#FFFF00"))
+                  for t in trs}
+        pts, lines, cols = [], [], []
+        n0 = 0
+        for k, h in hist.items():
+            if len(h) < 2:
+                continue
+            q = []
+            for ts_, r in h:
+                tc = float(min(max(ts_, 0.0), self.duration()))
+                if self._global():
+                    q.append(self._ship_points((sgeo.ARRAY_KM + r)[None, :], tc)[0])
+                else:
+                    rot = self.truth.attitude("ship", tc).T @ m_now
+                    q.append(self._ship_points(((sgeo.ARRAY_KM + r) @ rot)[None, :], t_now)[0])
+            q = np.asarray(q, float)
+            if self.cb_proj.isChecked() and self.tg_proj_full.isChecked() and not self._global():
+                q = self._to_plane(q)
+            a = TRAIL_ALPHA * np.clip((np.array([x[0] for x in h]) - (t_now - dur)) / max(dur, 1e-12), 0.0, 1.0)
+            pts.append(q)
+            lines.append(np.r_[len(q), np.arange(n0, n0 + len(q))])
+            cols.append(np.c_[np.repeat(np.asarray(colour.get(k, (255, 255, 0)), float)[None, :], len(q), 0),
+                              255.0 * a])
+            n0 += len(q)
+        if not pts:
+            self._poly(name, np.zeros((0, 3)))
+            return
+        self._poly(name, np.concatenate(pts), lines=np.concatenate(lines),
+                   rgb=np.concatenate(cols).astype(np.uint8), lighting=False, line_width=2)
 
     def _plot_data(self, p) -> str:
         """The data block of a plot: what the radar knows (no truth: never whether it is a false alarm)."""
@@ -5572,7 +5634,7 @@ class SimView(QWidget):
         self._draw_shapes(obj, r[obj], self._row_noses(obj, r, v))
         # the paths: one per lone body and one per multitrack (its members' mean, user 29 October 2026)
         groups, rgb = self._path_groups(idx, clusters)
-        if self.cb_trails.isChecked():
+        if False:                                     # (user, 13 December 2026: trails are the tracks' now)
             self._truth_lines(f"{DYN}trails", groups, rgb, max(0.0, self.t - self.sp_trail.value()), self.t,
                               "trail", line_width=3)
         if self.cb_planned.isChecked():               # from t to the run's end, OWNSHIP's thicker
@@ -5678,7 +5740,7 @@ class SimView(QWidget):
             okn = np.isfinite(nose[:, 0]) & lone
             if okn.any():                             # constant on screen, whatever the zoom
                 self._scaled(f"{DYN}nose", pos[okn], nose[okn], color=TEXT_COLOR, line_width=2)
-        if self.cb_trails.isChecked():                # every object's trail in one pass (one polyline each)
+        if False:                                     # (user, 13 December 2026: trails are the tracks' now)
             sel = (g.t_s >= self.t - self.sp_trail.value()) & (g.t_s <= self.t)
             self._ship_lines(f"{DYN}trails", cols, rgb, sel, "trail", line_width=2)
         if self.cb_planned.isChecked():               # the records from t to the run's end

@@ -181,7 +181,7 @@ def layers_menu(parent: QWidget, sections: Sequence[Tuple[Optional[str], Sequenc
 # condensed; the full text in its tooltip). [D] proposals except "KU PLTS" and "RDR VLMS" (user's examples).
 KEY_LEGENDS = {
     "Display tactical symbology": "TAC SYMB", "Allow close object grouping": "OBJ GRPG",
-    "Display object datablocks": "OBJ DATA", "full": "FULL", "partial": "PART", "Duration": "DURATION", "Display object trails": "OBJ TRLS",
+    "Display object datablocks": "OBJ DATA", "full": "FULL", "partial": "PART", "Duration": "DURATION", "Display track trails": "TRK TRLS",
     "Display planned trajectory": "PLN TRAJ", "orbital velocity vector": "ORB VEL",
     "Display event marks in 3D view": "EVT MRKS", "Display Z axis on all objects": "OBJ Z AX",
     "Display ship axes": "SHIP AXES", "Display range rings": "RNG RINGS", "Display radar volumes": "RDR VLMS",
@@ -191,7 +191,7 @@ KEY_LEGENDS = {
     "Display orbits of all celestial objects": "CEL ORBS", "Display celestial objects": "CEL OBJS",
     "Display radar beams": "RDR BMS", "Display S plots": "S PLTS", "Display Ku plots": "KU PLTS",
     "Display S plot datablocks": "S DATA", "Display Ku plot datablocks": "KU DATA",
-    "Display false alarms": "FLS ALRMS", "Track velocity vector": "TRK VEL",
+    "Display false alarms": "FLS ALRMS", "Track velocity vector": "TRK VEL VECT",
     "show effectively played": "PLAYED", "zones F1-F4": "ZNS F1-F4", "equatorial frame": "EQ FRAME",
     "stars": "STARS", "objects": "OBJS", "trajectories": "TRAJS", "labels": "LABELS",
     "planned trajectory": "PLN TRAJ", "all orbits": "ALL ORBS", "global": "GLOBAL", "sphere": "SPHERE",
