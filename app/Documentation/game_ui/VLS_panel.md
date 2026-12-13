@@ -21,9 +21,11 @@ the Info box. Nothing is written, and the radar and the simulation do not read t
 | V3 | Colour tokens, drawn panel (`ui/common/vls_panel.py`) | done |
 | V4 | Player: box above RADAR STATUS, data path, click to Info | done |
 | V5 | Demo scenario | dropped (user, 13 December 2026) |
-| V6 | Colour page, final spec, progress page | to do |
+| V6 | Colour page, final specification | done |
 
-Tests are written, not run (the user runs the battery after this work).
+Work branch: `vls-panel`, to be merged into `main`. Tests (`tests/test_vls.py`) are written, not run: the user runs
+the battery after this work. Checked by eye only, offscreen: the panel at three widths, its place in the Player and
+the Info rows of a clicked cell. The panel has not been seen with a scenario opened and the radar running.
 
 ## 1. Layout
 
@@ -37,7 +39,8 @@ Tests are written, not run (the user runs the battery after this work).
 - Proportions of the prototype image, in cell sides (s): 0.13 s between cells, 0.78 s between packs across,
   0.45 s between packs down. s from the width, 14 to 32 px at HMI SIZE 100 % **[D]**. The type code is sized to the
   cell (not below 7 px; no code in a smaller cell).
-- The height depends on the width only.
+- The height depends on the width only (and on the number of summary lines). The panel does not narrow below the
+  grid at 14 px (about 325 px at HMI SIZE 100 %).
 
 ## 2. Scenario block
 
@@ -92,7 +95,7 @@ All colours are tokens of `ui/theme/tokens.py`.
 
 ## 5. Info box
 
-A click on a cell shows: cell, magazine, pack, type, state, rounds (left / places), booster. A click on a body in
+A cell has no selection outline. A click on a cell shows: cell, magazine, pack, type, state, rounds (left / places), booster. A click on a body in
 the 3D view replaces it.
 
 ## 6. Demo scenario
@@ -101,11 +104,14 @@ None (user, 13 December 2026). Existing scenarios have no `vls` block and show "
 
 ## 7. Hooks for a later model
 
-`set_state(cell, state)` and `set_count(cell, n)` on the panel, then a repaint. Loading another scenario resets the
+`set_state(cell, state)` and `set_count(cell, n)` on the panel (`PlayerWindow.vls`), then a repaint. An `empty` cell
+shows and reports no round, whatever its count. Loading another scenario resets the
 inventory.
 
 ## 8. Open points
 
 - The block has no effect on the physics but is part of the scenario's fingerprint: adding it to a mission makes its
   mission plans stale (the Player then plays with RULES LIGHT online and says so).
-- The right column's height: with the VLS box, the Info box is shorter. To judge in the Player.
+- The right column's height: with the VLS box (about 220 px at 420 px wide), the Info box is shorter, more so with
+  RADAR STATUS running. To judge in the Player.
+- No scenario has a `ship.vls` block (no demo): the panel shows "NO VLS DATA" until one is added (section 2).
