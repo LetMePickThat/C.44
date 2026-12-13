@@ -1544,7 +1544,7 @@ class SimView(QWidget):
         self.tg_object_full = uc.Toggle("full", two_way=True,
                                         tip="Object labels: the whole data box (full), or the id, the range and the "
                                             "closing speed only (partial)")
-        self.lb_object_partial = QLabel("partial")
+        self.lb_object_partial = QLabel(uc.key_legend("partial") if uc.Toggle.BUTTON else "partial")
         self.cb_object_labels.toggled.connect(self.tg_object_full.setEnabled)
         self.cb_object_labels.toggled.connect(self.lb_object_partial.setEnabled)
         self.tg_object_full.toggled.connect(lambda _on: self._draw_frame())
@@ -1591,7 +1591,7 @@ class SimView(QWidget):
         self.tg_proj_full = uc.Toggle("full", two_way=True,
                                       tip="Range projection: the objects and their copies (partial), or the copies "
                                           "only, every body and path in the plane of the rings (full)")
-        self.lb_proj_partial = QLabel("partial")
+        self.lb_proj_partial = QLabel(uc.key_legend("partial") if uc.Toggle.BUTTON else "partial")
         self.cb_proj.toggled.connect(self.tg_proj_full.setEnabled)
         self.cb_proj.toggled.connect(self.lb_proj_partial.setEnabled)
         self.tg_proj_full.toggled.connect(lambda _on: self._draw_frame())

@@ -493,3 +493,7 @@ replay was computed). Script: `rationalised/make_screenshots.py after_v2`.
   `assets/fonts/`).
 - Known: at 1600 px wide the Scenario Editor's three columns squeeze the view options (a few keys clipped); wider
   windows show them whole.
+- **Option keys all the same size** (user, 13 December 2026): legend in capitals, condensed (`controls.KEY_LEGENDS`,
+  e.g. "Display Ku plots" -> KU PLTS, "Display radar volumes" -> RDR VLMS; the others [D]), 9 characters wide; the
+  former text in the tooltip, before its explanation. Off: dark in a grey frame; on: dark green in a light green
+  frame (as TRUTH / RADAR / BOTH). A two-way choice is two such keys; the "partial" legend beside a pair is PART.

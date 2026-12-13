@@ -177,6 +177,34 @@ def layers_menu(parent: QWidget, sections: Sequence[Tuple[Optional[str], Sequenc
     return menu, acts
 
 
+# the keys' short legends in the mission look (user, 13 December 2026: every key the same size, its legend in capitals,
+# condensed; the full text in its tooltip). [D] proposals except "KU PLTS" and "RDR VLMS" (user's examples).
+KEY_LEGENDS = {
+    "Display tactical symbology": "TAC SYMB", "Allow close object grouping": "OBJ GRPG",
+    "Display object datablocks": "OBJ DATA", "full": "FULL", "partial": "PART", "Display object trails": "OBJ TRLS",
+    "Display planned trajectory": "PLN TRAJ", "orbital velocity vector": "ORB VEL",
+    "Display event marks in 3D view": "EVT MRKS", "Display Z axis on all objects": "OBJ Z AX",
+    "Display ship axes": "SHIP AXES", "Display radar volumes": "RDR VLMS",
+    "Display radar volume datablocks": "VLM DATA", "Display array responsibility zones": "ARR ZONES",
+    "Display radar arrays axes": "ARR AXES", "Enable 2D plane range projection": "RNG PROJ",
+    "Display skybox": "SKYBOX", "Display celestial object labels": "CEL LBLS",
+    "Display orbits of all celestial objects": "CEL ORBS", "Display celestial objects": "CEL OBJS",
+    "Display radar beams": "RDR BMS", "Display S plots": "S PLTS", "Display Ku plots": "KU PLTS",
+    "Display S plot datablocks": "S DATA", "Display Ku plot datablocks": "KU DATA",
+    "Display false alarms": "FLS ALRMS", "Track velocity vector": "TRK VEL",
+    "show effectively played": "PLAYED", "zones F1-F4": "ZNS F1-F4", "equatorial frame": "EQ FRAME",
+    "stars": "STARS", "objects": "OBJS", "trajectories": "TRAJS", "labels": "LABELS",
+    "planned trajectory": "PLN TRAJ", "all orbits": "ALL ORBS", "global": "GLOBAL", "sphere": "SPHERE",
+    "range gauge": "RNG GAUGE",
+}
+KEY_CHARS = 9                          # every key as wide as this many characters
+
+
+def key_legend(text: str) -> str:
+    """A key's short legend: KEY_LEGENDS, else the text in capitals, cut to KEY_CHARS."""
+    return KEY_LEGENDS.get(text, text.upper()[:KEY_CHARS])
+
+
 class Toggle(QCheckBox):
     """An on / off switch (user, 29 October 2026): a check box drawn as a sliding switch, its text on the right
     (in `color` if given), and `off_text` on its left for a two-way choice (e.g. "Global" / "Ship"); two_way: such a
@@ -198,8 +226,14 @@ class Toggle(QCheckBox):
         self._on_color = self.ON_COLOR
         self.setChecked(checked)
         self.setCursor(Qt.PointingHandCursor)
-        if tip:
-            self.setToolTip(tip)
+        self.setToolTip(tip)
+
+    def setToolTip(self, tip: str) -> None:
+        """The mission look: the full text first (the key shows a short legend), then the explanation."""
+        if self.BUTTON:
+            full = f"{self.off_text} / {self.text()}" if self.off_text else self.text()
+            tip = full + (f"\n{tip}" if tip else "")
+        super().setToolTip(tip)
 
     def set_on_color(self, color: str) -> None:
         """The track's colour when on (a two-way choice: on both sides)."""
@@ -212,10 +246,8 @@ class Toggle(QCheckBox):
     def sizeHint(self) -> QSize:
         fm = self.fontMetrics()
         if self.BUTTON:
-            w = fm.horizontalAdvance(self.text()) + 2 * self.PAD
-            if self.off_text:
-                w += fm.horizontalAdvance(self.off_text) + 2 * self.PAD + 2
-            return QSize(w, fm.height() + 8)
+            w = self._key_w()
+            return QSize(2 * w + 2 if self.off_text else w, fm.height() + 8)
         return QSize(self._off_w() + self.TRACK_W + self.GAP + fm.horizontalAdvance(self.text()) + 2,
                      max(self.TRACK_H, fm.height()) + 4)
 
@@ -225,33 +257,38 @@ class Toggle(QCheckBox):
     def hitButton(self, pos) -> bool:
         return self.rect().contains(pos)
 
+    def _key_w(self) -> int:
+        return self.fontMetrics().horizontalAdvance("M" * KEY_CHARS) + 2 * self.PAD
+
+    # the key's states, as the view keys Truth / Radar / Both (user, 13 December 2026): off dark in a grey frame, on
+    # dark green in a light green frame (ui/theme sets them; these are its values)
+    KEY_OFF, KEY_OFF_EDGE = "#000000", "#6c7279"
+    KEY_ON, KEY_ON_EDGE = "#17542d", "#3fd581"
+    KEY_TEXT, KEY_TEXT_OFF = "#e6e8ea", "#5b6066"
+
     def _paint_key(self, p, rect: QRect, text: str, lit: bool) -> None:
-        col = QColor(self._on_color)
         enabled = self.isEnabled()
-        fill = QColor(col)
-        fill.setAlphaF((1.0 if lit else self.IDLE) * (1.0 if enabled else 0.4))
-        frame = QColor(col)
-        frame.setAlphaF(1.0 if enabled else 0.4)
-        p.setPen(frame)
+        fill = QColor(self.KEY_ON if lit else self.KEY_OFF)
+        edge = QColor(self.KEY_ON_EDGE if lit else self.KEY_OFF_EDGE)
+        if not enabled:
+            fill.setAlphaF(0.4)
+            edge = QColor(self.KEY_TEXT_OFF)
+        p.setPen(edge)
         p.setBrush(fill)
         p.drawRect(rect.adjusted(0, 0, -1, -1))
-        tc = QColor("#ffffff" if lit else (self._color.name() if self._color else "#e6e8ea"))
-        if not enabled:
-            tc.setAlpha(110)
-        p.setPen(tc)
-        p.drawText(rect, Qt.AlignCenter, text)
+        p.setPen(QColor(self.KEY_TEXT if enabled else self.KEY_TEXT_OFF))
+        p.drawText(rect, Qt.AlignCenter, key_legend(text))
 
     def paintEvent(self, _event) -> None:
         p = QPainter(self)
         on, h = self.isChecked(), self.height()
         if self.BUTTON:                       # (the mission look: a coloured key, as Truth / Radar / Both)
             if self.off_text:                 # a two-way choice: [off_text][text], the chosen one full
-                fm = self.fontMetrics()
-                w0 = fm.horizontalAdvance(self.off_text) + 2 * self.PAD
+                w0 = self._key_w()
                 self._paint_key(p, QRect(0, 0, w0, h), self.off_text, not on)
                 self._paint_key(p, QRect(w0 + 2, 0, self.width() - w0 - 2, h), self.text(), on)
             else:
-                self._paint_key(p, self.rect(), self.text(), on)
+                self._paint_key(p, QRect(0, 0, self._key_w(), h), self.text(), on)
             return
         p.setRenderHint(QPainter.Antialiasing)
         text = self._color or self.palette().color(QPalette.WindowText)
