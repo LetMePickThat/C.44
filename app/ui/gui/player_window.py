@@ -71,18 +71,21 @@ class PlayerWindow(QMainWindow):
                                     place=lambda bar: setattr(self, "_keys", bar))            # column)
         split = QSplitter(Qt.Horizontal)
         split.addWidget(self.view.side_panel)            # left: the system's and the UI's setting
+        from ui.common.alarms_panel import AlarmsPanel
+        self.alarms = AlarmsPanel()                      # second: the ALARMS column (user, 13 December 2026)
+        split.addWidget(self.alarms.box)
         split.addWidget(self.view)
         split.addWidget(self.view.info_panel)            # right: the tactical information (user, 13 December 2026)
-        split.setStretchFactor(0, 0)
-        split.setStretchFactor(1, 1)
-        split.setStretchFactor(2, 0)
+        for i in range(split.count()):
+            split.setStretchFactor(i, 1 if split.widget(i) is self.view else 0)
         self._split = split
 
         def fit() -> None:                               # options and Info at the width they need, the view the rest
             total = split.width()
             side, info = self.view.side_width(), self.view.info_width()
             info = max(info, self.vls.minimumSizeHint().width() + 8)   # (the VLS cells at their least side: user 13 Dec)
-            split.setSizes([side, max(400, total - side - info), info])
+            alarms = self.alarms.box.minimumWidth()
+            split.setSizes([side, alarms, max(400, total - side - alarms - info), info])
         QTimer.singleShot(0, fit)
         if theme.rationalised():                         # (again at each HMI SIZE, once the new sizes are laid out)
             theme.on_hmi(split, lambda _s: QTimer.singleShot(0, fit))
