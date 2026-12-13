@@ -3,10 +3,10 @@
 This document is **generated** by `tools/gen_param_trace.py` at the end of every full test pass N3; do not edit it by hand. For every parameter of the model and of the scenario simulator it gives the value, unit, status, date and source written in `radar_system.toml`, the modules and functions of the code that read it (recorded while the N3 computes the test missions and runs the test suite), the section of the reference `Documentation/design/radar_design.tex` that describes it, and the history of its changes of value and of status taken from git. The settings of the tool (`[tool.*]`) are listed in an annex with their value and unit only.
 
 - Model version: **V6.57.1**
-- Stamp of the values: `de6aaccce073835d`
+- Stamp of the values: `8e9aa44b96e03598`
 - Stamp of the statuses: `5267e58d24331d7c`
-- Generated on 2026-12-13, at commit `8a6950d`
-- Entries: 610 of the model and the simulator (V: 544, D: 66, ?: 0), 436 settings of the tool
+- Generated on 2026-12-13, at commit `a9fb007`
+- Entries: 610 of the model and the simulator (V: 544, D: 66, ?: 0), 440 settings of the tool
 - Readers recorded in: case_mission_environment, case_mission_example, case_mission_example_csv, case_mission_frames, case_mission_redundancy_demo, case_mission_sky_demo, case_mission_synthetic_mix, case_mission_target_library, case_mission_veille500, case_model, cost_table, self_test, suite
 - Parameters read only when a module is loaded (a module constant): 201. For those, the reader given is the module, not the function in which the value acts.
 - Parameters with no reader recorded: 2 (ownship.name, ownship.code)
@@ -341,6 +341,8 @@ No change of value or of status since the entries were added.
 Changes of value and of status:
 
 - 2026-12-13 (`c99e242`) `accel_max_dps2`: value 15 → 7.9
+- 2026-12-13 (`e1ab9fa`) `accel_max_dps2`: value 7.9 → 15
+- 2026-12-13 (`e2d9991`) `accel_max_dps2`: value 15 → 7.9
 
 ## `[compute]`
 
@@ -1780,6 +1782,10 @@ Changes of value and of status:
 | `tool.loop.confirmed_gate_sigma` | 3 | - |
 | `tool.loop.confirmed_gate_range_cells` | 2 | - |
 | `tool.loop.confirmed_memory_rr` | 2 | - |
+| `tool.loop.range_ambiguity` | vrai |  |
+| `tool.loop.ambiguity_min_pulses` | 1 | - |
+| `tool.loop.stray_max_looks` | 8 | - |
+| `tool.loop.stray_rx_cluster` | 0.5 | - |
 | `tool.sinc.face_tol_pct` | 10 | % |
 | `tool.sinc.volume_tol_pct` | 15 | % |
 | `tool.sinc.track_tol_pct` | 20 | % |
