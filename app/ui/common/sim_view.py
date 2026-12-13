@@ -207,8 +207,6 @@ SUN_LIMB_COLOR = (205, 105, 35)
 SUN_GLARE_COLOR = (255, 238, 210)
 OCC_COLOR = "#a0a0a0"
 MASK_COLOR = "#e07b00"
-LOAD_WARN, LOAD_ALERT = 0.80, 0.95                 # RADAR STATUS: a load orange from, red from (user 13 Dec 2026; D)
-ALERT_RED = "#ff4040"
 ALERT_COLOR = "#ff8c00"                             # the radar layer's alerts (pace badge M4, drift M18)
 PLOT_SIZE_PX = 6.0                                  # M12: a detection's dot (user, 10 December 2026)
 CONFIRMED_SIZE_PX = 9.0                             # gap E (E5): a confirmed plot, full and bigger [D]
@@ -1380,33 +1378,6 @@ _Labels = v3.Labels                               # labels at 3D points (shared:
 SHIP_CODE = str(P.get("ownship.code"))             # the tracks numbered AAxxxx (user, 13 December 2026)
 
 
-class StatusBox:
-    """RADAR STATUS (user, 13 December 2026): the radar's technical follow-up in the right column, under Info: lines
-    of text, each a colour or a list of (text, colour) cells, in the window's fixed-width font."""
-
-    def __init__(self):
-        from PyQt5.QtWidgets import QGroupBox, QLabel, QVBoxLayout
-        self.box = QGroupBox("Radar status")
-        lay = QVBoxLayout(self.box)
-        lay.setContentsMargins(4, 4, 4, 4)
-        self.label = QLabel()
-        self.label.setTextFormat(Qt.RichText)
-        self.label.setAlignment(Qt.AlignLeft | Qt.AlignTop)
-        lay.addWidget(self.label)
-        self.box.setVisible(False)
-
-    def set_visible(self, on: bool) -> None:
-        self.box.setVisible(bool(on))
-
-    def set_lines(self, lines) -> None:
-        import html
-        rows = []
-        for text, col in lines:
-            cells = text if isinstance(text, list) else [(text, col)]
-            rows.append("".join(f'<span style="color:{c}">{html.escape(t)}</span>' for t, c in cells))
-        self.label.setText('<pre style="margin:0">' + "\n".join(rows) + "</pre>")
-
-
 def shown_ship_name(sc: Optional[dict]) -> str:
     """The ship's name on screen (user, 13 December 2026): the scenario's default name (OWNSHIP) shown as the specific
     ship's, ownship.name; a name the scenario gives, as given. Display only: the ids and files keep theirs."""
@@ -1929,7 +1900,8 @@ class SimView(QWidget):
         sl.addWidget(self.view_panel)
         sl.addStretch(1)
         self.side_panel.setMinimumWidth(self._keys_need())
-        self.status_box = StatusBox()                             # RADAR STATUS under Info (user, 13 Dec 2026)
+        from ui.common.radar_status import RadarStatusPanel
+        self.status_box = RadarStatusPanel()                      # RADAR STATUS under Info, drawn (user, 13 Dec 2026)
         self.info_panel = QWidget()
         rcol = QVBoxLayout(self.info_panel)
         rcol.setContentsMargins(0, 0, 0, 0)
@@ -2778,82 +2750,6 @@ class SimView(QWidget):
         if not force and now - self._radar_box_wall < RADAR_BOX_PERIOD_S:
             return
         self._radar_box_wall = now
-        from truth import radar_drift as rd
-        from radar.loop.schedule import SHED_P4, SHED_P5
-
-        def lvl(x: float, warn: float = LOAD_WARN, alert: float = LOAD_ALERT) -> str:
-            return ALERT_RED if x >= alert else ALERT_COLOR if x >= warn else TEXT_COLOR
-
-        def pc(x: float) -> str:
-            return f"{100 * x:5.0f}%" if math.isfinite(x) else "    -"
-        lines = [(shown_ship_name(self.sc).upper(), TEXT_COLOR)]
-        load = self.radar.live_load() if hasattr(self.radar, "live_load") else {}
-        th = self.radar.thermal() if hasattr(self.radar, "thermal") else {}
-        shed = {0: "", 1: " P5", 2: " P4"}
-        lines.append((f"{'LOAD':<5}" + "".join(f"{h:>7}" for h in ("TX S", "TX Ku", "PROC", "MEM", "HEAT")),
-                      MUTED_COLOR))
-        for f in range(4):                            # measured on the tasks played (radar/loop/live_load.py)
-            ld = load.get(f, {})
-            tx_s, tx_k = ld.get("tx_S", math.nan), ld.get("tx_Ku", math.nan)
-            proc, mem = ld.get("load", math.nan), ld.get("mem_frac", math.nan)
-            heat, lv, over = th.get(f, (math.nan, 0, False))
-            cells = [(f"F{f}   ", TEXT_COLOR)]
-            for x in (tx_s, tx_k, proc, mem):
-                cells.append((" " + pc(x), lvl(x) if math.isfinite(x) else MUTED_COLOR))
-            cells.append((" " + pc(heat) + shed.get(lv, ""),
-                          ALERT_RED if over else lvl(heat, SHED_P5, SHED_P4) if math.isfinite(heat) else MUTED_COLOR))
-            lines.append((cells, TEXT_COLOR))
-        if any(v[2] for v in th.values()):
-            lines.append(("OVERHEAT", ALERT_RED))
-        rates = self.radar.rates() or {}
-        lat = self.radar.latency() if hasattr(self.radar, "latency") else {}
-        lines.append((f"{'/s':<5}{'LOOK':>7}{'DET':>6}{'FA':>6}{'LOST':>6}", MUTED_COLOR))
-        for f in range(4):
-            r = rates.get(f, {})
-            lost = r.get("lost_per_s", 0.0)           # (gap A: looks turned beyond the face by the ship's rotation)
-            lines.append((f"F{f}   {r.get('looks_per_s', 0.0):7.1f}{r.get('detections_per_s', 0.0):6.1f}"
-                          f"{r.get('false_alarms_per_s', 0.0):6.1f}{lost:6.1f}", ALERT_COLOR if lost > 0 else TEXT_COLOR))
-        lines.append((f"{'/s':<5}{'CONF':>7}{'REJ':>6}{'ECL':>5}  LAT95/REQ s", MUTED_COLOR))
-        for f in range(4):
-            r = rates.get(f, {})
-            q95, req = lat.get(f, (math.nan, math.nan))    # (gap E: the confirmation latency, 95 %, and required)
-            late = math.isfinite(q95) and q95 > req
-            lines.append((f"F{f}   {r.get('confirmed_per_s', 0.0):7.1f}{r.get('rejected_per_s', 0.0):6.1f}"
-                          f"{r.get('conf_eclipsed_per_s', 0.0):5.1f}  "
-                          + (f"{q95:5.2f}/{req:.2f}" if math.isfinite(q95) else "  -"),
-                          ALERT_COLOR if late else TEXT_COLOR))
-        ts_ = self.radar.track_stats() if hasattr(self.radar, "track_stats") else {}
-        if ts_:                                      # gap F: the tracks held, openings and losses per minute
-            lines.append((f"tracks {ts_['tracks']:.0f} (TWS {ts_['tws']:.0f}, Ku {ts_['ku']:.0f})"
-                          + (f"  carried {getattr(self, '_track_lag_s', 0.0):.1f} s"    # (engine step vs shown)
-                             if getattr(self, "_track_lag_s", 0.0) > 0.5 else ""), TEXT_COLOR))
-            lines.append((f"/min opened {ts_['opened_per_min']:.1f} lost {ts_['lost_per_min']:.1f} dropped "
-                          f"{ts_['dropped_per_min']:.1f}", ALERT_COLOR if ts_["lost_per_min"] > 0 else TEXT_COLOR))
-        if ts_ and hasattr(self.radar, "tracks"):   # (G4) the CMS's probable classes: counts, the top threat's
-            trs = [t for t in self.radar.tracks() if t.get("class_probs")]
-            if trs:
-                cnt: dict = {}
-                for t in trs:
-                    c = max(t["class_probs"], key=t["class_probs"].get)
-                    cnt[c] = cnt.get(c, 0) + 1
-                top = max(trs, key=lambda t: (t["level"], -t["track"]))
-                pr = sorted(top["class_probs"].items(), key=lambda kv: -kv[1])[:3]
-                lines.append(("classes " + " ".join(f"{k} {v}" for k, v in sorted(cnt.items())), TEXT_COLOR))
-                lines.append((f"{track_name(top['track'])} L{top['level']}: " + " ".join(f"{k} {p:.2f}" for k, p in pr),
-                              TEXT_COLOR))
-        val, err = self.radar.drift()
-        if err:
-            lines.append((f"drift: stopped ({err[:60]})", ALERT_COLOR))
-        elif val is None:
-            lines.append(("drift: measuring...", TEXT_COLOR))
-        else:
-            _t, att, sky = val
-            lines.append((f"attitude since t_nav {att:6.2f} deg", ALERT_COLOR if att > rd.ATT_ALERT_DEG else TEXT_COLOR))
-            parts = [f"F{f} " + ("  n/a" if sky.get(f) is None else f"{sky[f]:+5.2f}") for f in range(4)]
-            bad = any(v is not None and abs(v) > rd.SKY_ALERT_DB for v in sky.values())
-            lines.append(("sky vs plan dB", ALERT_COLOR if bad else TEXT_COLOR))
-            lines.append(("  " + "  ".join(parts[:2]), ALERT_COLOR if bad else TEXT_COLOR))
-            lines.append(("  " + "  ".join(parts[2:]), ALERT_COLOR if bad else TEXT_COLOR))
         res = self.radar.plan_result()                # (user, 12 December 2026: the volumes' second line, the figures
         if res is not getattr(self, "_ach_res", None):     # the plan played now achieves; refreshed at each change)
             self._ach_res = res
@@ -2867,32 +2763,45 @@ class SimView(QWidget):
                 self._played = played
                 if self._vol:
                     self._place_volumes()
+        plan_lines = []                               # the plan's lines (text, colour), drawn by the panel
         period, rec = self.radar.replan()             # rule planner P6: the re-planning of the play
         if period < 0:                                # the mission plans, each at its instant
             if rec is None:
-                lines.append(("mission plans: plan of t = 0 s", TEXT_COLOR))
+                plan_lines.append(("mission plans: plan of t = 0 s", TEXT_COLOR))
             elif rec.get("error"):
-                lines.append((f"mission plan of {rec['t_asked_s']:.0f} s not read ({rec['error'][:50]})", ALERT_COLOR))
+                plan_lines.append((f"mission plan of {rec['t_asked_s']:.0f} s not read ({rec['error'][:50]})",
+                                   ALERT_COLOR))
             else:
-                lines.append((f"mission plan of t = {rec['t_asked_s']:.0f} s ({rec.get('why', '')})", TEXT_COLOR))
+                plan_lines.append((f"mission plan of t = {rec['t_asked_s']:.0f} s ({rec.get('why', '')})", TEXT_COLOR))
         elif period > 0 and rec is not None and not rec.get("error") and rec is not getattr(self, "_plan_mark_rec", None):
             self._plan_mark_rec = rec                 # (online: each re-planning marked when it is done)
             self._plan_marks((float(rec["t_done_s"]), f"plan RULES LIGHT of t = {rec['t_asked_s']:.0f} s "
                                                       f"({rec.get('why', '')}, online)"))
         if period > 0:
             if getattr(self, "_plans_notice", ""):
-                lines.append(("NO MISSION PLANS: RULES LIGHT online", ALERT_COLOR))
+                plan_lines.append(("NO MISSION PLANS: RULES LIGHT online", ALERT_COLOR))
             if rec is None:
-                lines.append((f"re-planning every {period:g} s: plan of t = 0 s", TEXT_COLOR))
+                plan_lines.append((f"re-planning every {period:g} s: plan of t = 0 s", TEXT_COLOR))
             elif rec.get("error"):
-                lines.append((f"re-planning failed at {rec['t_asked_s']:.0f} s ({rec['error'][:50]})", ALERT_COLOR))
+                plan_lines.append((f"re-planning failed at {rec['t_asked_s']:.0f} s ({rec['error'][:50]})",
+                                   ALERT_COLOR))
             else:
                 late = rec["delay_s"] > 1e-6
-                lines.append((f"plan of t = {rec['t_asked_s']:.0f} s ({rec['plan_wall_s']:.0f} s to plan"
-                              + (f", {rec['delay_s']:.0f} s late" if late else "") + ")",
-                              ALERT_COLOR if late else TEXT_COLOR))
+                plan_lines.append((f"plan of t = {rec['t_asked_s']:.0f} s ({rec['plan_wall_s']:.0f} s to plan"
+                                   + (f", {rec['delay_s']:.0f} s late" if late else "") + ")",
+                                   ALERT_COLOR if late else TEXT_COLOR))
+        r = self.radar                                # RADAR STATUS drawn (user, 13 December 2026: gauges, not text)
         box.set_visible(True)
-        box.set_lines(lines)
+        box.update_status(shown_ship_name(self.sc),
+                          r.live_load() if hasattr(r, "live_load") else {},
+                          r.thermal() if hasattr(r, "thermal") else {},
+                          r.rates() or {},
+                          r.latency() if hasattr(r, "latency") else {},
+                          r.track_stats() if hasattr(r, "track_stats") else {},
+                          r.tracks() if hasattr(r, "tracks") else [],
+                          r.drift(),
+                          plan_lines,
+                          carried_s=getattr(self, "_track_lag_s", 0.0))
 
     def _radar_failed(self, msg: str) -> None:
         self._radar_pending = False
@@ -4393,8 +4302,10 @@ class SimView(QWidget):
             near = tuple(sorted((tuple(np.rint(np.asarray(c, float) / tol).astype(np.int64).tolist()), round(rad / tol))
                                 for c, rad in getattr(self, "_planets_drawn", {}).values()
                                 if float(np.linalg.norm(np.asarray(c, float) - eye)) - float(rad) < reach))
+            # CEL OBJS PART (user, 13 December 2026): the bodies opaque as in the global view, no dotted ring behind
+            part = self.cb_bodies.isChecked() and not self.tg_bodies_full.isChecked()
             key = (tuple(eye.tolist()), tuple(cam.GetFocalPoint()), tuple(cam.GetViewUp()), cam.GetViewAngle(), size,
-                   self.ui_scale, s1, tuple(values), spoke_txt, near)
+                   self.ui_scale, s1, tuple(values), spoke_txt, near, part)
             names = (f"{DYN}rings", f"{DYN}rings_lbl", f"{DYN}rings_hidden", f"{DYN}spokes", f"{DYN}spokes_lbl")
             old = getattr(self, "_rings_key", None)
             if old is not None and old[0] == key and self._rings_kept(names, old[1]):
@@ -4414,8 +4325,14 @@ class SimView(QWidget):
                 lab_t += [f"{nice:g} km" if nice >= 1.0 else f"{1e3 * nice:.3g} m"] * 2
             if pts:
                 self._poly(f"{DYN}rings", np.vstack(pts), lines=np.hstack(lines), color=RING_COLOR, line_width=1)
-                self._labels(f"{DYN}rings_lbl", np.array(lab_p), lab_t, MUTED_COLOR, 14)
+                lab_p = np.array(lab_p)
+                if part and len(lab_p):                  # (PART: the values behind a body hidden with their ring)
+                    vis = ~self._behind_bodies(lab_p, eye)
+                    lab_p, lab_t = lab_p[vis], [x for x, k in zip(lab_t, vis) if k]
+                self._labels(f"{DYN}rings_lbl", lab_p, lab_t, MUTED_COLOR, 14)
                 q, counts = self._hidden_arcs(np.array(sorted(seen)), e1, e2)
+                if part:
+                    q, counts = q[:0], counts[:0]
                 self._screen_lines(f"{DYN}rings_hidden", q, counts, np.tile(_rgb(RING_COLOR), (len(q), 1)).astype(np.uint8),
                                    RING_HIDDEN_DOT_PX, line_width=1)
             # azimuth spokes in the rings' plane: from the ship's centre out to the corners of the view every 45 deg,
@@ -4428,6 +4345,19 @@ class SimView(QWidget):
             self._rings_key = (key, self._screen_src.get(names[2]))
         finally:
             self._in_rings = False
+
+    def _behind_bodies(self, pts: np.ndarray, eye: np.ndarray) -> np.ndarray:
+        """(n,) bool: each point hidden from the eye by a celestial body drawn (its centre and radius)."""
+        out = np.zeros(len(pts), bool)
+        for c, rad in getattr(self, "_planets_drawn", {}).values():
+            c = np.asarray(c, float)
+            d = pts - eye
+            L = np.linalg.norm(d, axis=1)
+            u = d / np.maximum(L, 1e-12)[:, None]
+            tc = u @ (c - eye)
+            miss2 = np.sum((eye + tc[:, None] * u - c) ** 2, axis=1)
+            out |= (tc > 0) & (tc < L) & (miss2 < float(rad) ** 2)
+        return out
 
     def _rings_kept(self, names: tuple, hidden_src) -> bool:
         """The rings' actors of the last drawing kept for this frame (marked used); False when one of them is no
