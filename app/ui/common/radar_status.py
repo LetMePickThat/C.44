@@ -18,15 +18,18 @@ the radar's technical follow-up in the right column, under Info, drawn with QPai
 
 Data is digested in update_status (the caller throttles it: a few times a second); paintEvent only draws the
 prepared rows. Same interface as sim_view.StatusBox: .box (the widget to place), set_visible(on).
+
+Two views in the box (user, 13 December 2026): the schematic of the radar's flow (ui/common/radar_schematic.py, the
+default) and this table; SCHEM / TABLE sub-keys on the box's title line switch them.
 """
 from __future__ import annotations
 
 import math
 from typing import Dict, List, Optional, Sequence, Tuple
 
-from PyQt5.QtCore import QRectF, QSize, Qt
+from PyQt5.QtCore import QEvent, QRectF, QSize, Qt
 from PyQt5.QtGui import QColor, QFontMetrics, QPainter, QPen
-from PyQt5.QtWidgets import QGroupBox, QSizePolicy, QVBoxLayout, QWidget
+from PyQt5.QtWidgets import QButtonGroup, QGroupBox, QPushButton, QSizePolicy, QVBoxLayout, QWidget
 
 from ui.theme import tokens as T
 
@@ -65,7 +68,9 @@ def _level(x: float, warn: float = LOAD_WARN, alert: float = LOAD_ALERT) -> QCol
 
 
 def _pc(x: float) -> str:
-    return f"{100 * x:.0f}%" if _fin(x) else "-"
+    """A fraction as a percentage readable when small (12%, 6.5%, 0.36%, .012%: the loads are small)."""
+    from ui.common.radar_schematic import fmt_pc
+    return fmt_pc(x)
 
 
 class _Gauge:
@@ -87,13 +92,22 @@ class RadarStatusPanel(QWidget):
         self.box = QGroupBox("Radar status")
         lay = QVBoxLayout(self.box)
         lay.setContentsMargins(2, 2, 2, 2)
+        lay.setSpacing(0)
+        # two views (user, 13 December 2026): the schematic (default) and this table, two sub-keys on the title line
+        from ui.common.radar_schematic import RadarSchematic
+        self.schematic = RadarSchematic()
+        lay.addWidget(self.schematic)
         lay.addWidget(self)
+        self._last: Optional[tuple] = None     # the last update_status arguments (the view switched: redrawn from them)
+        self._view = "schematic"
+        self._keys = self._make_keys()
         self._rows: List[tuple] = []           # the prepared rows: (kind, payload), drawn by paintEvent
         self._h = 40
         self._name = ""
         self._overheat = False
         self._fm = QFontMetrics(self.font())
         self.set_idle()                        # (shown always, a mission loaded or not: user 13 December 2026)
+        self.set_view("schematic")
 
     # ------------------------------------------------------------------------------------------------- interface
     def set_visible(self, on: bool) -> None:
@@ -102,8 +116,52 @@ class RadarStatusPanel(QWidget):
         if not on:
             self.set_idle()
 
+    def _make_keys(self) -> Dict[str, QPushButton]:
+        """SCHEM / TABLE: two sub-keys (half the standard key) on the box's title line, at its right."""
+        from ui.common import controls as uc
+        grp = QButtonGroup(self.box)
+        grp.setExclusive(True)
+        keys = {}
+        for view, legend, tip in (("schematic", "SCHEM", "Radar status as a schematic of the radar's flow"),
+                                  ("table", "TABLE", "Radar status as a table of gauges")):
+            b = QPushButton(legend, self.box)
+            b.setCheckable(True)
+            b.setProperty("sub_key", True)      # (chrome._standard_size: half the standard key)
+            b.setFocusPolicy(Qt.NoFocus)
+            b.setToolTip(tip)
+            b.setFixedSize(uc.sub_key_w(), uc.std_key_size().height())
+            b.clicked.connect(lambda _c=False, v=view: self.set_view(v))
+            grp.addButton(b)
+            keys[view] = b
+        self._key_group = grp
+        self.box.installEventFilter(self)
+        return keys
+
+    def eventFilter(self, obj, ev) -> bool:
+        if obj is self.box and ev.type() in (QEvent.Resize, QEvent.Show):
+            x = self.box.width() - 2
+            for view in ("table", "schematic"):
+                b = self._keys[view]
+                x -= b.width()
+                b.move(x, 2)
+                b.raise_()
+                x += 1                          # (the frames shared, as the paired keys)
+        return False
+
+    def set_view(self, view: str) -> None:
+        """"schematic" or "table"."""
+        self._view = view
+        self._keys[view].setChecked(True)
+        schem = view == "schematic"
+        self.schematic.setVisible(schem)
+        self.setVisible(not schem)
+        if self._last is not None:
+            self.update_status(*self._last[0], **self._last[1])
+
     def set_idle(self) -> None:
         """No radar running: one line saying so."""
+        self._last = None
+        self.schematic.set_idle()
         self._rows = [("text", ("NO RADAR RUNNING", C_LEGEND))]
         h = self._layout_height()
         if h != self._h:
@@ -119,6 +177,20 @@ class RadarStatusPanel(QWidget):
         return QSize(260, self._h)
 
     def update_status(self, name: str, load: Optional[dict], thermal: Optional[dict], rates: Optional[dict],
+                      latency: Optional[dict], track_stats: Optional[dict], tracks: Optional[list],
+                      drift, plan_line, carried_s: float = 0.0) -> None:
+        """The raw figures (see _update_table); the schematic digests them always (its trends sampled), the table only
+        when shown."""
+        args = (name, load, thermal, rates, latency, track_stats, tracks, drift, plan_line)
+        self._last = (args, {"carried_s": carried_s})
+        schem = self._view == "schematic"
+        self.schematic.update_status(*args, carried_s=carried_s, repaint=schem)
+        if not schem:
+            self._update_table(*args, carried_s=carried_s)
+        else:                                  # (sim_view reads _rows[0] to tell a running radar from the idle line)
+            self._rows = [("live", None)]
+
+    def _update_table(self, name: str, load: Optional[dict], thermal: Optional[dict], rates: Optional[dict],
                       latency: Optional[dict], track_stats: Optional[dict], tracks: Optional[list],
                       drift, plan_line, carried_s: float = 0.0) -> None:
         """The raw figures of the radar layer (ui/common/radar_layer.py):
