@@ -208,7 +208,7 @@ eclipse_flag_db    = { value = 0.5, unit = "dB", status = "V", source = "eclipse
 # compensates that motion in the phase and what it misses costs the band loss 'nav_lever' (user, 30 October 2026).
 [repointing]
 rate_max_dps          = { value = 30.0, unit = "deg/s", status = "V", source = "A1: largest angular rate of the ship (user, step 4.5)", date = "2026-10-25" }
-accel_max_dps2        = { value = 15.0, unit = "deg/s2", status = "V", source = "A2: largest angular acceleration of the ship (user, step 4.5); unmeasured between two navigation messages", date = "2026-10-25" }
+accel_max_dps2        = { value = 7.9, unit = "deg/s2", status = "V", source = "A2: largest angular acceleration of the ship, every axis (roll too); ship spec Pitch/Yaw Flip time 9.8 s: 180 deg at rate_max 30 deg/s gives 6 + 30/a = 9.8 s (user, 13 Dec 2026; was 15); unmeasured between two navigation messages", date = "2026-12-13" }
 nav_rate_hz           = { value = 100.0, unit = "Hz", status = "V", source = "A3: navigation messages per second", date = "2026-10-25" }
 nav_latency_s         = { value = 0.005, unit = "s", status = "V", source = "A4: delay of a navigation message", date = "2026-10-25" }
 attitude_sigma_arcsec = { value = 1.0, unit = "arcsec", status = "V", source = "A5: attitude knowledge, 1 sigma per axis (star trackers 2050, optimistic end)", date = "2026-10-25" }

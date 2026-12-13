@@ -3,9 +3,9 @@
 This document is **generated** by `tools/gen_param_trace.py` at the end of every full test pass N3; do not edit it by hand. For every parameter of the model and of the scenario simulator it gives the value, unit, status, date and source written in `radar_system.toml`, the modules and functions of the code that read it (recorded while the N3 computes the test missions and runs the test suite), the section of the reference `Documentation/design/radar_design.tex` that describes it, and the history of its changes of value and of status taken from git. The settings of the tool (`[tool.*]`) are listed in an annex with their value and unit only.
 
 - Model version: **V6.57.1**
-- Stamp of the values: `29244bdea1ef88d2`
+- Stamp of the values: `de6aaccce073835d`
 - Stamp of the statuses: `5267e58d24331d7c`
-- Generated on 2026-12-13, at commit `6233c6f`
+- Generated on 2026-12-13, at commit `8fca46d`
 - Entries: 610 of the model and the simulator (V: 544, D: 66, ?: 0), 434 settings of the tool
 - Readers recorded in: case_mission_environment, case_mission_example, case_mission_example_csv, case_mission_frames, case_mission_redundancy_demo, case_mission_sky_demo, case_mission_synthetic_mix, case_mission_target_library, case_mission_veille500, case_model, cost_table, self_test, suite
 - Parameters read only when a module is loaded (a module constant): 201. For those, the reader given is the module, not the function in which the value acts.
@@ -330,7 +330,7 @@ No change of value or of status since the entries were added.
 | Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
 | `rate_max_dps` | 30 | deg/s | V | 2026-10-25 | `radar/track/repoint.py`: (module load)<br>`truth/attitude.py`: (module load) | Re-pointing in flight | A1: largest angular rate of the ship (user, step 4.5) |
-| `accel_max_dps2` | 15 | deg/s2 | V | 2026-10-25 | `radar/track/repoint.py`: (module load)<br>`truth/attitude.py`: (module load) | Re-pointing in flight | A2: largest angular acceleration of the ship (user, step 4.5); unmeasured between two navigation messages |
+| `accel_max_dps2` | 7.9 | deg/s2 | V | 2026-12-13 | `radar/track/repoint.py`: (module load)<br>`truth/attitude.py`: (module load) | Re-pointing in flight | A2: largest angular acceleration of the ship, every axis (roll too); ship spec Pitch/Yaw Flip time 9.8 s: 180 deg at rate_max 30 deg/s gives 6 + 30/a = 9.8 s (user, 13 Dec 2026; was 15); unmeasured between two navigation messages |
 | `nav_rate_hz` | 100 | Hz | V | 2026-10-25 | `radar/track/repoint.py`: (module load)<br>`truth/engine.py`: (module load) | Re-pointing in flight | A3: navigation messages per second |
 | `nav_latency_s` | 0.005 | s | V | 2026-10-25 | `radar/track/repoint.py`: (module load)<br>`truth/engine.py`: (module load) | Re-pointing in flight | A4: delay of a navigation message |
 | `attitude_sigma_arcsec` | 1 | arcsec | V | 2026-10-25 | `radar/track/repoint.py`: (module load)<br>`truth/engine.py`: (module load) | Re-pointing in flight | A5: attitude knowledge, 1 sigma per axis (star trackers 2050, optimistic end) |
