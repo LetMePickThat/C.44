@@ -71,7 +71,25 @@ def _images() -> dict:
     return out
 
 
-def stylesheet() -> str:
+def stylesheet(scale: float = 1.0) -> str:
+    """The application's sheet; scale: the HMI's size (HMI SIZE, user 13 December 2026), every point size and every
+    length over 1 px multiplied by it (the 1 px frames and rules kept)."""
+    sheet = _sheet()
+    if abs(scale - 1.0) < 1e-9:
+        return sheet
+    import re
+
+    def pt(m) -> str:
+        return f"{float(m.group(1)) * scale:.2f}pt"
+
+    def px(m) -> str:
+        v = int(m.group(2))
+        return f"{m.group(1)}{v if v <= 1 else max(1, round(v * scale))}px"
+    sheet = re.sub(r"(\d+(?:\.\d+)?)pt\b", pt, sheet)
+    return re.sub(r"(-?)(\d+)px\b", px, sheet)
+
+
+def _sheet() -> str:
     img = _images()
     key = ", ".join(f'"{f}"' for f in T.FONT_KEY)
     mono = ", ".join(f'"{f}"' for f in T.FONT_MONO)

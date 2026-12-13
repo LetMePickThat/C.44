@@ -450,11 +450,21 @@ class InfoTable(QTableWidget):
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeToContents)
         self.horizontalHeader().setStretchLastSection(True)
+        self._fit_rows()
+        self.verticalHeader().setSectionResizeMode(QHeaderView.Fixed)
+        self.setStyleSheet("QTableWidget::item {padding: 0 4px}")
+
+    def _fit_rows(self) -> None:
         row = self.fontMetrics().height() + 4                     # rows as tight as a text line
         self.verticalHeader().setMinimumSectionSize(row)
         self.verticalHeader().setDefaultSectionSize(row)
-        self.verticalHeader().setSectionResizeMode(QHeaderView.Fixed)
-        self.setStyleSheet("QTableWidget::item {padding: 0 4px}")
+
+    def changeEvent(self, event) -> None:
+        super().changeEvent(event)
+        if event.type() == QEvent.FontChange:                     # (HMI SIZE: the rows at the new font)
+            self._fit_rows()
+            for i in range(self.rowCount()):
+                self.setRowHeight(i, self.verticalHeader().defaultSectionSize())
 
     def setPlaceholderText(self, text: str) -> None:
         self._placeholder = text

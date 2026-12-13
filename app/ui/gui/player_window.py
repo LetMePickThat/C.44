@@ -78,6 +78,8 @@ class PlayerWindow(QMainWindow):
             side, info = self.view.side_width(), self.view.info_width()
             split.setSizes([side, max(400, total - side - info), info])
         QTimer.singleShot(0, fit)
+        if theme.rationalised():                         # (again at each HMI SIZE, once the new sizes are laid out)
+            theme.on_hmi(split, lambda _s: QTimer.singleShot(0, fit))
         if getattr(self, "_keys", None) is not None:   # (shown before a file is opened too, user 13 December 2026)
             self._column = chrome.keys_on_column(split, self._keys)
         central = QWidget()

@@ -76,6 +76,7 @@ from ui.common import radar_layer as rl
 from ui.common.player_perf import Timed
 from ui.common import sky as gsky
 from ui.common import view3d as v3
+from ui import theme
 from truth import attitude as att
 from truth import encounter as enc
 from truth import engine
@@ -1824,11 +1825,25 @@ class SimView(QWidget):
         line2 = QHBoxLayout()
         line2.addWidget(self.ui_size.widget())
         line2.addStretch(1)
+        self.hmi_size = None
         if uc.Toggle.BUTTON:                          # (the standard keys: Recenter view on a third line, the
             line3 = QHBoxLayout()                     # column three keys wide, user 13 December 2026)
             line3.addWidget(self.bt_recentre)
             line3.addStretch(1)
             vcol.addLayout(line2)
+            if v3.UiSize.COMPACT and theme.rationalised():
+                # HMI SIZE on its own line under TAC DISP SIZE (user, 13 December 2026): the whole HMI but the 3D
+                # view (ui/theme.set_hmi_scale); the mission look only
+                self.hmi_size = v3.UiSize(self, legend="HMI SIZE", scales=theme.HMI_SCALES,
+                                          start=theme.hmi_scale(), what="keys, texts, panels and columns (not the 3D view)")
+                self.hmi_size.changed.connect(theme.set_hmi_scale)
+                line_h = QHBoxLayout()
+                strip = self.hmi_size.widget()
+                theme.on_hmi(strip, lambda _s: (setattr(self.hmi_size, "scale", theme.hmi_scale()),
+                                                self.hmi_size.show()))   # (another window's HMI SIZE)
+                line_h.addWidget(strip)
+                line_h.addStretch(1)
+                vcol.addLayout(line_h)
             vcol.addLayout(line3)
         else:
             line2.addWidget(self.bt_recentre)
@@ -1890,13 +1905,13 @@ class SimView(QWidget):
         # (user, 13 December 2026: the keys were cut at the bottom in full screen, the window 1 px past the screen:
         # the bar raised a few pixels, the keys centred on the progress bar, the progress bar of the keys' height)
         play.setContentsMargins(0, 0, 0, PLAY_BAR_LIFT_PX)
-        self.slider.setFixedHeight(uc.std_key_size().height())       # (the keys: the standard height)
+        theme.on_hmi(self.slider, lambda w: w.setFixedHeight(uc.std_key_size().height()))   # (the keys' height)
         for w in (*self.radar_view_buttons.values(), self.bt_back, self.bt_play, self.bt_fwd, self.cb_speed,
                   self.lb_pace):
             play.addWidget(w, 0, Qt.AlignVCenter)
         play.addWidget(self.slider, 1, Qt.AlignVCenter)
         play.addWidget(self.time_label, 0, Qt.AlignVCenter)
-        self._fit_bar_labels()
+        theme.on_hmi(self.time_label, lambda _w: self._fit_bar_labels())
         if not self.read_only:                        # (read only, the mission preparation: its instant is the owner's,
             QShortcut(QKeySequence(Qt.Key_Space), self, self.toggle_play, context=Qt.WindowShortcut)   # no own clock)
         self.timer = QTimer(self)
@@ -1924,7 +1939,7 @@ class SimView(QWidget):
         sl.setContentsMargins(0, 0, 0, 0)
         sl.addWidget(self.view_panel)
         sl.addStretch(1)
-        self.side_panel.setMinimumWidth(self._keys_need())
+        theme.on_hmi(self.side_panel, lambda w: w.setMinimumWidth(self._keys_need()))   # (again at each HMI SIZE)
         from ui.common.radar_status import RadarStatusPanel
         self.status_box = RadarStatusPanel()                      # RADAR STATUS under Info, drawn (user, 13 Dec 2026)
         self.info_panel = QWidget()
