@@ -5497,10 +5497,13 @@ class SimView(QWidget):
         """A body's wire sphere a little outside the body's mesh, in the view's coordinates; its far side hidden by the
         body drawn black."""
         mesh_r = self.__dict__.setdefault("_wire_r", {})
-        key = id(body.GetMapper().GetInput())
+        inp = body.GetMapper().GetInput()
+        # (keyed by the C++ mesh and its points' time, not id(): the input's Python wrapper may be a temporary whose
+        # id() is reused by another body's in the same frame, the Moon's wire drawn at the Earth's radius: the
+        # flicker with a brutal zoom, user 13 December 2026)
+        key = (inp.GetAddressAsString(inp.GetClassName()), inp.GetPoints().GetMTime())
         if key not in mesh_r:
-            mesh_r[key] = float(np.linalg.norm(np.asarray(body.GetMapper().GetInput().GetPoints().GetData()),
-                                               axis=1).max())
+            mesh_r[key] = float(np.linalg.norm(np.asarray(inp.GetPoints().GetData()), axis=1).max())
         m = body.GetUserMatrix()
         u = np.eye(4) if m is None else np.array([[m.GetElement(r, c) for c in range(4)] for r in range(4)])
         base = getattr(self, "_wire_base", None)
