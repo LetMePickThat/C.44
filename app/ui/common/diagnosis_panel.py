@@ -43,7 +43,8 @@ class DiagnosisPanel(QWidget):
         # when there is a live estimate
         h = QHBoxLayout()
         self.lbl = QLabel("")
-        self.lbl.setStyleSheet(f"color: {MUTED}; font-size: 11px;")
+        from ui import theme                       # (the theme's size in the mission look, user 13 December 2026)
+        self.lbl.setStyleSheet(f"color: {MUTED};" + (" font-size: 11px;" if theme.CLASSIC else ""))
         self.lbl.setWordWrap(True)
         self.lbl.setVisible(False)
         h.addWidget(self.lbl, 1)

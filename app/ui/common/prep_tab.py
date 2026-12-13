@@ -300,6 +300,7 @@ class PrepTab(QWidget):
                                             "padding: 3px 12px; font-weight: bold} QToolButton:disabled "
                                             "{background: #a0a8b8}", "primary"))
         self.b_run.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+        self.b_run.setProperty("std_skip", True)      # (sized by _run_text: its icon and its menu arrow counted)
         self.view.add_play_leading(self.b_run)
 
         self._panel_inner = inner
@@ -307,6 +308,7 @@ class PrepTab(QWidget):
         inner.installEventFilter(self)           # (fitted again when its content's layout changes)
 
         splitter.insertWidget(0, panel)          # (user, 29 October 2026) the panel on the left of the 3D view
+        self.splitter = splitter                 # (the window puts its column's foot under the panel)
         splitter.setChildrenCollapsible(False)
         splitter.setStretchFactor(0, 0)           # the panel at its width, the 3D view takes the rest
         splitter.setStretchFactor(1, 1)
@@ -331,6 +333,10 @@ class PrepTab(QWidget):
             w = min(min_w, max(avail - PANEL_VIEW_MIN_W, 320))
         if panel.minimumWidth() != w:
             panel.setMinimumWidth(w)
+        holder = panel.parentWidget()            # (the window's column round it, with its foot: the same minimum)
+        split = getattr(self, "splitter", None)
+        if split is not None and holder is not None and holder is not split and holder.minimumWidth() != w:
+            holder.setMinimumWidth(w)
 
     def eventFilter(self, obj, event) -> bool:
         if obj is getattr(self, "_panel_inner", None) and event.type() == QEvent.LayoutRequest:
@@ -523,7 +529,8 @@ class PrepTab(QWidget):
         self.lbl_scn_utc = QLabel("")
         self.lbl_scn_alerts = QLabel("")
         self.lbl_scn_alerts.setWordWrap(True)
-        self.lbl_scn_alerts.setStyleSheet(f"color: {ALERT_COLOR}; font-size: 11px;")
+        self.lbl_scn_alerts.setStyleSheet(f"color: {ALERT_COLOR};"            # (the theme's size in the mission look)
+                                          + (" font-size: 11px;" if theme.CLASSIC else ""))
         self._scn_timer = QTimer(self)                # the navigation follows the instant (debounced)
         self._scn_timer.setSingleShot(True)
         self._scn_timer.setInterval(150)
@@ -1021,7 +1028,7 @@ class PrepTab(QWidget):
         self.cb_class.currentIndexChanged.connect(self._on_class_changed)
         self.lbl_class = QLabel("")
         self.lbl_class.setWordWrap(True)
-        self.lbl_class.setStyleSheet("color: gray; font-size: 11px;")
+        self.lbl_class.setStyleSheet(theme.pick("color: gray; font-size: 11px;", "note"))
         common.addRow("Target class", self.cb_class)
         common.addRow("", self.lbl_class)
         self.sb_rcs = self._spin(0.01, 1_000_000, 1, md.SECTOR_DEFAULTS_BOX["rcs_m2"])
@@ -1068,7 +1075,7 @@ class PrepTab(QWidget):
         self.sb_popup_delay.setToolTip("Reaction delay: the target is detected within this time after it appears")
         self.lbl_popup = QLabel("")
         self.lbl_popup.setWordWrap(True)
-        self.lbl_popup.setStyleSheet("color: gray; font-size: 11px;")
+        self.lbl_popup.setStyleSheet(theme.pick("color: gray; font-size: 11px;", "note"))
         common.addRow("", self.chk_popup)
         common.addRow("Detection delay (s)", self.sb_popup_delay)
         common.addRow("", self.lbl_popup)
@@ -1175,7 +1182,7 @@ class PrepTab(QWidget):
         v.addLayout(form2)
         self.lbl_peak = QLabel("")
         self.lbl_peak.setWordWrap(True)
-        self.lbl_peak.setStyleSheet("color: gray; font-size: 11px;")
+        self.lbl_peak.setStyleSheet(theme.pick("color: gray; font-size: 11px;", "note"))
         v.addWidget(self.lbl_peak)
         return self.grp_at
 
@@ -1183,8 +1190,13 @@ class PrepTab(QWidget):
         """Calculate's label, its width fitted to it in bold (the style's font: the button's own hint elided it)."""
         self.b_run.setText(text)
         f = QFont(self.b_run.font())
-        f.setBold(True)
-        self.b_run.setFixedWidth(QFontMetrics(f).horizontalAdvance(text) + 70)   # (icon, arrow, padding)
+        f.setBold(theme.CLASSIC)                      # (the mission look's primary key: not bold)
+        need = QFontMetrics(f).horizontalAdvance(text) + 70   # (icon, arrow, padding)
+        if theme.CLASSIC:
+            self.b_run.setFixedWidth(need)
+        else:                                         # the standard key's height, a whole number of half keys
+            half = uc.sub_key_w()                     # (user, 13 December 2026: the standard key everywhere)
+            self.b_run.setFixedSize(half * -(-need // half), uc.std_key_size().height())
         row = getattr(getattr(self, "view", None), "_play_row", None)
         if row is not None:                           # (the row laid out again at once: its next buttons were left
             row.invalidate()                          # under the wider button)
@@ -1216,7 +1228,7 @@ class PrepTab(QWidget):
         v.addWidget(self.tbl_plans)
         self.lbl_plans = QLabel("")
         self.lbl_plans.setWordWrap(True)
-        self.lbl_plans.setStyleSheet("color: gray; font-size: 11px;")
+        self.lbl_plans.setStyleSheet(theme.pick("color: gray; font-size: 11px;", "note"))
         v.addWidget(self.lbl_plans)
         return box
 
@@ -2512,6 +2524,7 @@ class PrepTab(QWidget):
         return True
 
     def _load(self, mission: dict, path: Optional[str], saved: bool = True) -> None:
+        self.view.mission_opened()                    # (its cameras reset, the global view first: as the Player)
         self.set_mission(mission)
         self.path = path
         self._scenario_dirty = not saved and slink.FLIGHT_PLAN_KEY in mission   # (a converted file: written in full)

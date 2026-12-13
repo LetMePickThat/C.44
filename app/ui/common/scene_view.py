@@ -826,6 +826,17 @@ class SceneView(QWidget):
         self._check_global()
         self._update_badge()                           # (no scenario: no estimate, said on the badge)
 
+    def mission_opened(self) -> None:
+        """Another mission opened (user, 13 December 2026, as the Player): every camera at its default place again
+        (the sphere's, the global view's), and the global view first when the mission has a flight plan (U5 again:
+        set_global_available checks it when it becomes available)."""
+        set_default_camera(self.plotter, self._r_view if self._icrf_view() else None)
+        if self._sim is not None:
+            self._sim._view_cams = {}
+            self._sim._reframe_next = True
+            self._sim_run = None                       # (the next run shown framed again, _update_global)
+        self.display_bar._global_was_available = False
+
     # ------------------------------------------------------------------ the global view
     def _global_shown(self) -> bool:
         return self._sim is not None and self._stack.currentIndex() == 1
