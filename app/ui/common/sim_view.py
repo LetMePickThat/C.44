@@ -1832,8 +1832,8 @@ class SimView(QWidget):
         self._radar_opts = (titles["Radar"],) + tuple(x for w in self._categories[2][1]   # (a pair: its widgets)
                                                       for x in (w if isinstance(w, tuple) else (w,)))
         vcol.addLayout(v3.options_grid(tuple((titles[name], ws) for name, ws in self._categories)))
-        for w in self._radar_opts:
-            w.setVisible(False)                       # (the radar's switches only while it runs)
+        for w in self._radar_opts:                    # the radar's switches shown always, greyed while no radar runs
+            w.setEnabled(False)                       # (user, 13 December 2026: the radar UI with no mission loaded)
 
         # ---- L1 playback
         play = QHBoxLayout()
@@ -1869,7 +1869,7 @@ class SimView(QWidget):
             b.setCheckable(True)
             b.setChecked(mode == self.radar_view)
             b.setToolTip(tip)
-            b.setVisible(False)
+            b.setEnabled(False)                         # (shown always, greyed until the radar runs: user 13 Dec 2026)
             b.clicked.connect(lambda _c=False, m=mode: self.set_radar_view(m))
             self._radar_view_group.addButton(b)
             self.radar_view_buttons[mode] = b
@@ -1903,7 +1903,6 @@ class SimView(QWidget):
         self.info = uc.InfoTable()                                # label and value columns, the window's font
         # one piece of information per line, no wrapping and no horizontal scroll (user, 29 October 2026): the
         # column's width at start fits the longest line (side_width)
-        self.info.setPlaceholderText("Click a body in the 3D view")
         info_box = QGroupBox("Info")
         il = QVBoxLayout(info_box)
         il.setContentsMargins(4, 4, 4, 4)
@@ -2336,7 +2335,7 @@ class SimView(QWidget):
         self.view_panel.setEnabled(on)                  # (no scenario: every key shown, greyed; user 13 December 2026)
         on = True                                       # (user, 13 December 2026: every element of the UI shown at
         self.view_panel.setVisible(on)                  # start, a scenario loaded or not)
-        radar_only = (self.lb_pace, *self.radar_view_buttons.values())
+        radar_only = (self.lb_pace,)                    # (Truth / Radar / Both shown always, greyed without the radar)
         for i in range(self.play_bar.count()):
             w = self.play_bar.itemAt(i).widget()
             if w is not None:                           # (user, 11 December 2026: Truth / Radar / Both / Beams and
@@ -2483,9 +2482,9 @@ class SimView(QWidget):
         self.radar.seek(self.t)
         self.lb_pace.setVisible(True)
         for b in self.radar_view_buttons.values():
-            b.setVisible(True)
+            b.setEnabled(True)
         for w in self._radar_opts:
-            w.setVisible(True)
+            w.setEnabled(True)
         if self._radar_box is None:                   # (in the right column, no longer over the 3D view)
             self._radar_box = self.status_box
         self._radar_box.set_visible(True)
@@ -2763,8 +2762,9 @@ class SimView(QWidget):
         box = self._radar_box
         if box is None:
             return
-        if not self.radar.active:
-            box.set_visible(False)
+        if not self.radar.active:                     # (the panel stays shown, idle: user 13 December 2026)
+            if box._rows and box._rows[0][0] != "text":
+                box.set_idle()
             if getattr(self, "_hold_lines", None):     # (H3: no hold line without the radar)
                 self._hold_lines = {}
                 self._place_volumes()
@@ -2870,12 +2870,10 @@ class SimView(QWidget):
 
     def _radar_hidden(self) -> None:
         self._radar_on = False
-        for b in self.radar_view_buttons.values():
-            b.setVisible(False)
+        for b in self.radar_view_buttons.values():   # (shown always, greyed: user 13 December 2026)
+            b.setEnabled(False)
         for w in self._radar_opts:
-            w.setVisible(False)
-        if self._radar_box is not None:
-            self._radar_box.set_visible(False)
+            w.setEnabled(False)
 
     def _set_speeds(self, speeds) -> None:
         """The speed list (the editor's, or the radar layer's capped at x100: M4, M13), the nearest speed kept."""

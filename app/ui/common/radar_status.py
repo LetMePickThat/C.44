@@ -88,16 +88,29 @@ class RadarStatusPanel(QWidget):
         lay = QVBoxLayout(self.box)
         lay.setContentsMargins(2, 2, 2, 2)
         lay.addWidget(self)
-        self.box.setVisible(False)
         self._rows: List[tuple] = []           # the prepared rows: (kind, payload), drawn by paintEvent
         self._h = 40
         self._name = ""
         self._overheat = False
         self._fm = QFontMetrics(self.font())
+        self.set_idle()                        # (shown always, a mission loaded or not: user 13 December 2026)
 
     # ------------------------------------------------------------------------------------------------- interface
     def set_visible(self, on: bool) -> None:
-        self.box.setVisible(bool(on))
+        """Shown always (user, 13 December 2026: the radar UI with no mission loaded); off: back to its idle line."""
+        self.box.setVisible(True)
+        if not on:
+            self.set_idle()
+
+    def set_idle(self) -> None:
+        """No radar running: one line saying so."""
+        self._rows = [("text", ("NO RADAR RUNNING", C_LEGEND))]
+        h = self._layout_height()
+        if h != self._h:
+            self._h = h
+            self.setFixedHeight(h)
+            self.updateGeometry()
+        self.update()
 
     def sizeHint(self) -> QSize:
         return QSize(330, self._h)
