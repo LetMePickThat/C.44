@@ -5946,9 +5946,12 @@ class SimView(QWidget):
             pts = {(OWNSHIP if i == 0 else oid): r[i] for i, oid in enumerate(self.truth.ids) if np.isfinite(r[i, 0])}
         else:
             pts = dict(getattr(self, "_screen_pts", {}), **{OWNSHIP: np.zeros(3)})
+        truth_shown = self._radar_shows_truth()
+        if not truth_shown:                           # Radar view: the truth's objects are not drawn, not picked
+            pts = {k: q for k, q in pts.items() if k == OWNSHIP}     # (user, 13 December 2026, as the bodies)
         pts.update(getattr(self, "_track_pts", {}))              # the radar's tracks (user, 13 December 2026)
-        for key, q in getattr(self, "_mt_click", {}).items():     # a multitrack: one target, its members not
-            for oid in key[len(MT_SEL):].split("|"):
+        for key, q in (getattr(self, "_mt_click", {}) if truth_shown else {}).items():   # a multitrack: one
+            for oid in key[len(MT_SEL):].split("|"):                                     # target, its members not
                 pts.pop(oid, None)
             pts[key] = q
         ren = self.plotter.renderer

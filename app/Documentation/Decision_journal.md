@@ -3452,3 +3452,6 @@ environment). A search volume says where tracks FORM, not where they live. Decis
   line was 213 km off in the ship view, 4610 km in the global view).
 - **Trails** (user, 13 December 2026): the "Trails persistence" row removed, its duration box beside "Display object
   trails" (as for the orbital velocity vector).
+- **Radar view: the truth's objects not picked** (user, 13 December 2026, as the hidden bodies): in the Radar view
+  (neither Truth nor Both) a click picks OWNSHIP or a radar track, never an object of the truth (nor a multitrack),
+  which is not drawn there.
