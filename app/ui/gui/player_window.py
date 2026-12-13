@@ -14,6 +14,9 @@ application for everything is a V2 matter).
   played    the radar layer (ui/common/radar_layer.py): its plan rebuilt in the background when its cache is missing or
             stale (progress in the status bar), then the clock drives the engine, x1 to x100, x asked / x achieved.
   output    the display only: the work file is never written.
+  model     RT-6 (Realtime_pointing_model.md section 12, 13 December 2026): Tools > Radar model chooses what the radar
+            plays: the real-time model (the default, tool.display.rt.player_model), the mission plans (greyed without
+            a current set), RULES LIGHT online; a choice restarts the radar on the open file at the instant shown.
 """
 from __future__ import annotations
 
@@ -22,8 +25,8 @@ from typing import Optional
 
 from PyQt5.QtCore import Qt, QTimer
 from PyQt5.QtGui import QKeySequence
-from PyQt5.QtWidgets import (QFileDialog, QFrame, QHBoxLayout, QLabel, QMainWindow, QMenu, QMessageBox, QShortcut,
-                             QSplitter, QVBoxLayout, QWidget)
+from PyQt5.QtWidgets import (QActionGroup, QFileDialog, QFrame, QHBoxLayout, QLabel, QMainWindow, QMenu, QMessageBox,
+                             QShortcut, QSplitter, QVBoxLayout, QWidget)
 
 from radar.rf import geometry as geo
 from ui import theme
@@ -31,6 +34,7 @@ from ui.common import controls as uc
 from ui.common.main_window import GRID_RES_DEG, HEADER_STYLE
 
 TITLE = "Radar Mission Player"
+MODELS = (("realtime", "Real-time model"), ("mission_plans", "Mission plans"), ("light_online", "RULES LIGHT online"))
 SCENARIO_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "scenarios")
 
 
@@ -54,6 +58,19 @@ class PlayerWindow(QMainWindow):
         if ic is not None:
             act.setIcon(ic)
         self.menu.addSeparator()
+        from radar.loop.replan import PLAYER_MODEL
+        self.model = PLAYER_MODEL                       # RT-6, [D] #48: the model the radar plays
+        self.model_menu = QMenu("Radar model", self)
+        grp = QActionGroup(self)
+        grp.setExclusive(True)
+        self._model_acts = {}
+        for key, text in MODELS:
+            a = self.model_menu.addAction(text)
+            a.setCheckable(True)
+            a.setChecked(key == self.model)
+            grp.addAction(a)
+            a.triggered.connect(lambda _c=False, k=key: self.set_model(k))
+            self._model_acts[key] = a
         self.menu.addAction("About...", lambda: uc.show_about(self, TITLE))
         header = QFrame()
         header.setObjectName("header")
@@ -69,6 +86,14 @@ class PlayerWindow(QMainWindow):
             header.setVisible(False)
             chrome.install_menu_bar(self, self.menu, lambda: uc.show_about(self, TITLE),   # (on top of the left
                                     place=lambda bar: setattr(self, "_keys", bar))            # column)
+        tools = next((a.menu() for a in (getattr(self, "_keys", None).actions() if getattr(self, "_keys", None)
+                                         is not None else []) if a.menu() is not None
+                      and a.text().replace("&", "") == "Tools"), None)
+        if tools is not None:                   # (RT-6: Tools > Radar model; File in the classic look)
+            tools.addSeparator()
+            tools.addMenu(self.model_menu)
+        else:
+            self.menu.insertMenu(self.menu.actions()[-1], self.model_menu)
         split = QSplitter(Qt.Horizontal)
         from ui.common.alarms_panel import AlarmsPanel
         self.alarms = AlarmsPanel()                      # second: the ALARMS column (user, 13 December 2026)
@@ -191,6 +216,7 @@ class PlayerWindow(QMainWindow):
         except document.NotPlayable as exc:
             QMessageBox.warning(self, TITLE, f"{os.path.basename(path)} cannot be played:\n\n{exc}")
             return
+        self._model_acts["mission_plans"].setEnabled(state != document.NO_PLANS)
         if state not in ("OK", document.NO_PLANS):
             ans = QMessageBox.question(
                 self, TITLE, f"The mission plans of {os.path.basename(path)} have the verdict "
@@ -210,7 +236,16 @@ class PlayerWindow(QMainWindow):
         self.view.set_mission(mission)
         self.view.set_view("global")                 # (the Player starts in the global view: user, 13 December 2026)
         self._show_truth(sc)
-        self.view.start_radar(path)
+        self.view.start_radar(path, model=self.model)
+
+    def set_model(self, model: str) -> None:
+        """RT-6: the model the radar plays; the radar restarted on the open file at the instant shown."""
+        self.model = model
+        for k, a in self._model_acts.items():
+            a.setChecked(k == model)
+        if self.path:
+            self.view.stop_radar()
+            self.view.start_radar(self.path, model=model)
 
     def _show_truth(self, sc: dict) -> None:
         """The flight plan's run (the Truth the radar plays against) when it is already on disk; else it is computed

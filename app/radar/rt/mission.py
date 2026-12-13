@@ -439,7 +439,7 @@ class BackgroundRelief:
         self._lock = threading.Lock()
         self._done: Optional[dict] = None
         self._job = None
-        self.stats = {"started": 0, "waited": 0}
+        self.stats = {"started": 0, "waited": 0, "finished": 0}      # (finished: RT-6, the "sky" trigger)
 
     def close(self) -> None:
         self._ex.shutdown(wait=False, cancel_futures=True)
@@ -449,6 +449,7 @@ class BackgroundRelief:
         res = {"rkey": rkey, "rl": rl, "frames": frames, "t_s": t_s}
         with self._lock:
             self._done = res
+            self.stats["finished"] += 1
         return res
 
     def get(self, rkey, fn: Callable[[], dict], frames: dict, t_s: float) -> dict:

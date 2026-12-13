@@ -183,7 +183,8 @@ def played(plan: dict) -> dict:
     1 s on TEST_MOON_KKV_ATTACK, the play scanned at the RR asked, 2 s: the reuse was computed, never played). Rule R1 of
     radar/plan/margin.py, per search volume of factor g > 1 (realloc_mode PRIO_SEARCH): the same plan (waveforms,
     lattice, pulse scale), the revisit RR / g (its time fraction x g on each face), the false alarms frozen per second
-    (the Pfa per cell of each bin / g, its threshold raised; the false alarms per revisit / g). The plan itself unchanged
+    (the Pfa per cell of each bin / g, its threshold raised; the false alarms per revisit / g, a live plan's per
+    pointing too, RT-6). The plan itself unchanged
     (a copy); its mission_sig marked (the look tables of the played plan cached apart). No reuse: plan itself."""
     res = plan.get("result") or {}
     mr = res.get("margin_reuse") or {}
@@ -218,6 +219,12 @@ def played(plan: dict) -> dict:
                                                              for x in t.get("false_alarms_per_rr_face", [])])
                           if str(t.get("id")) in g else t for t in trk.get("sectors", [])]
         res["tracking"] = trk
+    # (RT-6, 13 December 2026) a live plan's own false alarms per pointing (radar/rt/play.engine_plan: per face and
+    # per scan bin, from the plan's Pfa) follow the same rule: the Pfa per cell / g
+    if res.get("_fa_per_pointing"):
+        res["_fa_per_pointing"] = [(sid, k, float(v) / g.get(str(sid), 1.0)) for sid, k, v in res["_fa_per_pointing"]]
+    if res.get("_fa_by_bin"):
+        res["_fa_by_bin"] = {sid: [float(x) / g.get(str(sid), 1.0) for x in v] for sid, v in res["_fa_by_bin"].items()}
     out = dict(plan, result=res)
     out["mission_sig"] = f"{plan.get('mission_sig')}+reuse"
     return out

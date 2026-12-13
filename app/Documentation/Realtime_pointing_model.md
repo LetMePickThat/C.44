@@ -728,3 +728,145 @@ User, 13 December 2026: [D] #39-#47 validated (the four keys status V); the engi
 6. The live allocator's own time on TEST_MOON_VELOCITY_FRAME (0.14-6.4 s per update, the sky and surfaces of RT-3 /
    RT-4) dominates the hot update; the rate of the updates is RT-6's.
 
+## 12. RT-6 framing (13 December 2026): triggers and rate cap in the play, the real-time model as the Player's default
+
+Row RT-6 of section 5, with the user's decisions #30 (validated: the sky's age shown, amber beyond 30 s of scenario,
+the pace slowed beyond 60 s), #39-#47 (11.6) and the false alarms per bin of the live plan (11.6 point 1). Framed
+before coding; every new value is a [D] proposal with its reasoning (12.3).
+
+### 12.1 Purpose, inputs, outputs
+
+| | |
+|---|---|
+| Purpose | The real-time model (RT-1 to RT-5: LiveMission -> engine_plan -> FastEngine.hot_update) PLAYS in the Player: the live plan is computed again when a trigger of section 3.4 fires, at most at a capped rate, and adopted by the running engine in place. It becomes the Player's default model; the mission plans (when current) and RULES LIGHT online stay available as choices. The Player says which model plays and the age of the sky it plays with (amber beyond 30 s); the play's pace slows when that age passes 60 s. The engine draws the false alarms per bin of the live plan. A headless run plays the same model by the same code |
+| Inputs | the radar's own navigation (`RadarInputs.nav`: the ship's attitude, its orbit, hence the volumes' frames), the bodies' surfaces in the ship frame (`RadarInputs.surfaces_at`), the own ship's commanded change instants (attitude commands, impulses, burn start / end: the ship knows its own commands, at their instant only), the mission at t (`truth/engine.mission_at`, deep=False), the play's executed events (ReuseMeter), the speed asked (rate cap) |
+| Outputs | `radar/loop/replan.RealTimePlans` (the real-time "planner": triggers, rate cap, the update, its log; the same calls as `PrecomputedPlans` / `BackgroundReplanner`: `poll`, `reset`, `close`, `on`, `log`, plus `next_check`, `check`, `take`); `RadarPlayer.set_planner` (the engine advanced up to each check instant exactly, the check done there); `sim/radar_run.prepare(..., model=)` and `--model realtime --speed X` headless; the Player's Tools > Radar model choice and its state line; `play.engine_plan` with the false alarms per bin (`_fa_by_bin`); the scheduler left as it is when the live plan did not change; the tracking entry of a volume the live plan adds |
+
+### 12.2 Design
+
+1. **The check grid (played = headless).** The triggers are evaluated only at check instants of scenario time:
+   `t_k = k x step` with `step = max(check_step_s, speed / rate_cap_per_s)` (12.3 #49, #5), plus the own ship's change
+   instants. The engine is advanced EXACTLY to the next check instant (RadarPlayer.advance_to splits its step there;
+   the headless loop runs `run_to(next_check)`), then `check(t_k)` decides and, when due, computes the live plan and
+   hot-updates the engine there. The update is thus applied at an instant of scenario time that does not depend on the
+   wall clock nor on the play steps (the engine's draws are step-independent, RT-5 E2), the same in the Player and
+   headless at the same speed. The rate cap is counted in scenario time from the speed asked (`speed / rate_cap_per_s`
+   between two updates), so x100 and 20 updates per wall second give one update per 5 s of scenario at most.
+2. **Triggers** (section 3.4, layer 2; first match gives the reason logged): `start` / `seek` (the engine built again
+   from the start plan: updated at once at its instant); `ship` (an own-ship change instant passed since the last
+   check: the attitude commands, impulses, burn start and end, [D] #50: the scenario change instants the radar may know);
+   `turn` (the ship's attitude in inertial space, or any volume's frame seen from the ship, turned by
+   `trigger_turn_deg` since the last update, 6 #1; a limb frame's depression counted the same; this also catches a
+   burn turning the velocity / RTN / limb frames); `body` (a body of `surfaces_at` moved by `trigger_body_deg` or
+   changed its apparent radius by `trigger_body_dist_pct`, or appeared / disappeared, 6 #2; the Sun's motion in the ship
+   frame is the attitude's, already in `turn`); `load` (the measured non-search load of a face, ReuseMeter's window,
+   moved by `trigger_track_load_pct` of the face's load since the last update, 6 #4: the margin reuse g reads it);
+   `sky` (a background sky or relief result finished since the last update: its age falls at the next check rather
+   than at the period, [D] #51); `period` (`update_period_s` since the last update, 6 #3). A body or jammer entering
+   or leaving a volume is a relative move: it is caught by `turn` / `body` within 1 deg, the jammers by the period.
+3. **The update** (`RealTimePlans.check` -> `HotPlans.update`): LiveMission.update(mission at t) -> engine_plan ->
+   FastEngine.hot_update. **Unchanged plan, no rebuild** (11.6 point 3): the live plan's signature (per volume its
+   status, its live plan's digest, the scan object kept by the ScanKeeper, its faces' figures; the relief codes, the
+   moves, the margin reuse g, the false alarms per bin) is compared with the plan in play; equal: the engine is left
+   as it is (no flatten, no adopt, no tables), the update logged "unchanged".
+4. **Sky age and the pace** (#30). The age shown is the age of the sky in use: [D] #52, the scenario time since the
+   sky result in use STOPPED being the present one (the first update at which the volume's inputs differed from that
+   result's), the oldest over the volumes and the background relief; 0 while every result is the present one's. (RT-4
+   counted the time since the result's inputs instant, which also counts the time the sky was still valid: on
+   TEST_MOON_VELOCITY_FRAME the Moon held a result for 60 s, a re-adoption then showed 60 s at once, and the 60 s rule
+   would have stopped the play at x1 at every re-adoption.) The Player shows it in the radar's state line, amber
+   (`tokens.CAUTION`) beyond `sky_age_warn_s` = 30 s; between updates it grows with the play (age at the update + time
+   since). At an update whose sky age passes `sky_age_slow_s` = 60 s, the update WAITS for the volume's background job
+   (and, when that job was for older inputs, for the newest inputs too): the play stops there for that wall time, the
+   clock's achieved pace falls and the pace badge says so (T4: the pace slows rather than the fidelity drops). The
+   same rule headless.
+5. **Played = headless.** One code path: `RealTimePlans` (sim/radar_run's setup builds it for the Player and for the
+   headless run), `check` at the same instants, `take` after every played step (the margin reuse's meter). The
+   updates' instants and the engine's response to a given plan are identical; the background sky / relief results
+   arrive by wall time (their worker thread), so a played run and a headless one are bit-identical when no update
+   used a stale result. `sky_background` false ([D] #53) computes every sky in the update (always fresh, age 0): the
+   deterministic reference, played = headless bit for bit. The headless option `--speed X` sets the rate cap's speed
+   and paces the run at x X at most (wall sleeps), so that its background sky sees the Player's wall time.
+6. **Start and seek.** The engine is built on the start plan as today: the RULES LIGHT plan of t = 0 kept in its
+   cache next to the work file (computed once when missing, as RULES LIGHT online does). Its search plan is replaced
+   at once by the live plan of the start (trigger `start`); only its tracking / scheduler / compute sections are
+   carried by the live plans ([D] #44 validated: the tracking budget is 68-105 s cold: 105 s measured on the live plan
+   of TEST_MOON_KKV_MANOEUVRE at t = 0, 13 December 2026). A seek rebuilds the engine from the start plan (M8) and the
+   live plan of the new instant is adopted at once; the margin reuse's meter starts again (its window is of the run
+   before the seek).
+7. **A volume the live plan adds** (11.6 point 2). A volume planned OK with no entry in the carried tracking section
+   gets its entry from `radar/track/tracking.budget` on a mission and a result of that volume alone, computed in a
+   background process ([D] #54, the budget's own code; 100 s order) and merged into the carried section at the first
+   update after it ends (its confirmations start then; until then its detections are not confirmed, as before).
+8. **False alarms per bin** (user, 13 December 2026, 11.6 point 1). `engine_plan` keeps per live volume its false
+   alarms per pointing per scan bin (`_fa_by_bin`: independent cells x the bin's Pfa, RT-5's formula); the engine
+   gives each pointing of that volume its own bin's value (`FastEngine._derive`), no longer the face's mean over its
+   pointings (the total per revisit is the same; the false alarms now fall where the thresholds are lower). The
+   tracking budget's values stay for the volumes of plans that are not live.
+9. **The model choice.** `tool.display.rt.player_model` ([D] #48): `realtime` (default), `mission_plans` (the current
+   set; none: RULES LIGHT online, said as before), `light_online`. The Player's Tools > Radar model lists the three
+   (mission plans greyed without a current set); a choice restarts the radar on the open file with that model at the
+   instant shown. `sim/radar_run.prepare(model=None)` keeps the former automatic rule (the headless default, the
+   tests); `--model realtime | plans | light` chooses headless.
+10. **What the Player says.** The radar's state line (RADAR STATUS, the plan's lines): the model first
+    (`REAL-TIME MODEL`, `MISSION PLANS <kind>`, `RULES LIGHT ONLINE`), then for the real-time model the last update
+    (instant, reason, wall time, unchanged or adopted), the number of updates, the sky age (amber beyond 30 s), and
+    "pace slowed: sky" while an update waited. The real-time updates are not marked on the timeline (one every 10 s
+    at least: the marks would hide the events); the start is. The popup "No current mission plans" is said only when
+    the mission plans were chosen and there are none.
+
+### 12.3 Values ([D] proposals; all `tool.display.rt`, outside the values stamp)
+
+| # | Variable | Proposal [D] | Reason |
+|---|---|---|---|
+| 1 | `trigger_turn_deg` | 1 deg | 6 #1; applied to the attitude and to every volume frame seen from the ship (a burn turns the velocity frame without an attitude change) |
+| 2 | `trigger_body_deg`, `trigger_body_dist_pct` | 1 deg, 2 % | 6 #2; the mission plans use 2 deg, the sky's reuse 0.5 deg / 2 % (a body moved by 1 deg is adopted again by the live sky: the plan may change) |
+| 3 | `update_period_s` | 10 s | 6 #3; also the rerank period of #23 and the meter's window (#45): the margin reuse and the spacing re-ranked at that pace |
+| 4 | `trigger_track_load_pct` | 10 % | 6 #4, of the face's measured load (time on air S + Ku), on the non-search part |
+| 5 | `rate_cap_per_s` | 20 per wall second, counted in scenario time (speed / 20 between two updates) | 6 #5; deterministic (played = headless at the same speed) |
+| 30 | `sky_age_warn_s`, `sky_age_slow_s` | 30 s, 60 s | user decision #30 (validated) |
+| 48 | `player_model` | `realtime` | RT-6: the Player's default becomes the real-time model; the mission plans stay an analysis tool (6 #21) |
+| 49 | `check_step_s` | 0.5 s | the triggers' grid at x1: a 10 deg/s turn is seen within 5 deg (relattice_deg); at x100 the rate cap gives 5 s. A check costs a navigation message, the frames and a table read (tens of microseconds) |
+| 50 | `trigger_ship_events` | on | the own ship's commands are the radar's knowledge (never the future: a command is seen at its instant); a burn's start and end, an attitude command's start |
+| 51 | sky ready trigger | on (no key) | the background result is taken at the next check instead of up to 10 s later |
+| 52 | sky age | time since the result in use stopped being the present one | 12.2 point 4 |
+| 53 | `sky_background` | true | #30: the sky in the background; false: computed in the update (fresh, deterministic) |
+| 54 | `added_volume_budget` | true | 12.2 point 7; false: no confirmation for such a volume (RT-5's behaviour) |
+
+### 12.4 As built (13-14 December 2026)
+
+| Piece | Where | What |
+|---|---|---|
+| The real-time "planner" | `radar/loop/replan.RealTimePlans` | the check grid (`next_check`: the first instant at or after t not checked yet, on max(check_step_s, speed / rate_cap_per_s), the own ship's change instants inserted), `check(engine, t, apply)` (the triggers of 12.2 point 2 against the state of the last update: the frames of the attitude and of every volume's frame seen from the ship from the radar's navigation, `frames.sector_matrix`; the bodies of `surfaces_at`; the meter's non-search time on air per face; the background results finished; the period), the update by `HotPlans.update`, a compact log entry per update (instant, reason, wall time of the live plan and of the hot update, adopted or unchanged, sky age, wait for the sky, volumes OK), `take`, `poll`, `reset` (seek), `close`; `ship_change_instants(sc)` ([D] #50); `PLAYER_MODEL`, `SKY_AGE_WARN_S` read at import |
+| Played = headless | `radar/loop/player.RadarPlayer.set_planner`, `advance_to`, `restart`, `_take`; `sim/radar_run.run(model="realtime", speed=)` | the player splits its steps at the check instants and checks there (inside the tick, under its lock: an update's wall time is the play's, the clock's pace says so); a restart (seek) resets the planner and adopts the live plan of the new instant at once; the headless loop runs `run_to(next_check)` then `check`, the meter fed by the steps' callback; `--model realtime --speed X` (X: the rate cap's speed and the run paced at xX at most; 0: as fast as it goes, no cap) |
+| The update | `radar/rt/play.HotPlans` | `plan_signature` (per volume status, live plan digest, faces, the ScanKeeper's scan object, the relief, the moves, the margin reuse, the tracking entries): equal to the plan in play, the engine is left as it is ("unchanged"); `background` (`sky_background`): `BackgroundSky` + `BackgroundRelief`, else `LiveSky` + `_InlineRelief` (fresh); `max_age_s` (`sky_age_slow_s`) given to the background sky; `reset` (seek: a new meter); `_ask_budgets` / `_carry` ([D] #54: `_budget_job` in a process of its own, merged at the next update); `finished()` (the "sky" trigger); `apply`: the hot update to use (`RadarPlayer.hot_update` in the Player, which keeps its display memory) |
+| Sky age, the wait | `radar/rt/livesky.BackgroundSky.get(..., max_age_s)` | the age is the staleness of [D] #52 (`_asked`: per volume the inputs asked and their first instant; `_lost_at`); beyond `max_age_s` the get waits for the running job, then for a job of the newest inputs when that one was older (`stats["slowed"]`, `stats["slow_s"]`); `finished` counts the results; `BackgroundRelief.stats["finished"]` likewise |
+| False alarms per bin | `play.fa_by_bin`, `engine_plan` (`_fa_by_bin`), `FastEngine._derive`, `loop/plan.played` | each pointing of a live volume takes its own bin's false alarms per pointing; `played()` now divides a live plan's false alarms (per face and per bin) by the margin reuse g as it does the tracking budget's (RT-5 left them undivided: with g > 1 the live false alarms per look were g times too many) |
+| The model choice | `sim/radar_run.prepare(model=)`, `Setup.model`, `Setup.replanner`; `ui/common/radar_process.run(..., model)`, `radar_layer.activate(..., model)`, `RadarLayer.model()`; `ui/gui/player_window` (Tools > Radar model; File in the classic look) | `realtime` starts on the RULES LIGHT plan of t = 0 (cached) and adopts the live plan at once; `light_online` ignores the mission plans and says nothing; `mission_plans` (and None, the headless default) the former rule |
+| What the Player says | `ui/common/sim_view` (RADAR STATUS, the plan's lines), `_plan_marks` | the model first; for the real-time model the last update (number, instant, reason, ms, adopted / unchanged), "sky age N s" (amber, `tokens.CAUTION`, beyond 30 s; growing with the play between updates), "pace slowed: N s waiting for the sky" (orange) after an update that waited; one timeline mark at the start; the "No current mission plans" popup only when the mission plans were chosen |
+| A scan laid again | `play.ScanKeeper.relaid`, `engine_plan` (`_relaid`), `FastEngine.hot_update` | the volumes whose scan the live plan laid again at this update (not kept, not kept turned): their pointings in play -- the reused ones too ([D] #43) -- get their volume-frame directions from the new plan's attitude, so they are turned from now on from it (found on TEST_MOON_KKV_MANOEUVRE: after the 90 deg turn, the inertial whole sphere's reused pointings were turned from the attitude of t = 0, 530 looks lost per second on face 2; with it 5 per second, as before the turn) |
+| Tests (named, not run) | `tests/test_rt.py` `test_rt6_*` (9); `test_rt30_...` adapted to [D] #52; `tests/test_physics.py::test_every_parameter_is_read_by_the_code` builds a `RealTimePlans` | see the tests' docstrings |
+
+### 12.5 Measured (14 December 2026, headless, main PC) and open points
+
+Headless plays (`sim/radar_run.run`, the same code path as the Player), one at a time:
+
+| Play | Model | Wall | Updates (reasons) | Update wall time (median / p95 / max) | Sky age (mean / max) | Lost by rotation (faces) | Confirmations | Tracks |
+|---|---|---|---|---|---|---|---|---|
+| TEST_MOON_KKV_MANOEUVRE 0-120 s, x10 | real-time | 78 s | 37 (start 1, turn 20, period 6, sky 5, load 4, ship 1), 26 adopted | 0.90 / 2.86 / 7.09 s (the start: live 6.55 s + hot 0.54 s) | 6.9 / 38.5 s | 0 / 307 / 714 / 283 | 1 confirmed / 583 rejected | 1 opened |
+| TEST_MOON_KKV_MANOEUVRE 0-120 s, as fast as it goes | RULES LIGHT online | 372 s | 2 (period at 60 s: 92 s of re-plan; attitude at 71 s: 228 s) | - | - | 1934 / 387 / 3827 / 399 | 1 / 1506 | 1 opened |
+| TEST_MOON_VELOCITY_FRAME 0-300 s, x10 | real-time | 341 s (110 s of it the uncached RULES LIGHT plan of t = 0) | 44 (period 20, sky 18, load 5, start 1), 41 adopted | 4.57 / 6.72 / 16.0 s | 6.8 / 20 s | 0 | 0 / 587 | 0 |
+
+- The real-time model follows the 90 deg turn of TEST_MOON_KKV_MANOEUVRE update after update (20 "turn" updates at the 0.5 s grid's pace, about 1 s each), where RULES LIGHT online re-plans once in 228 s of wall time: 2.4 times fewer looks lost by rotation and 2.6 times fewer rejected confirmations, the same track.
+- The pace rule (`sky_age_slow_s` 60 s) never acted in these plays (slow_s 0); the amber sky age (30 s) was reached after the turn (the inertial and velocity volumes move a little at each update, every update asks a new mask, 12.2 point 4).
+- A scan laid again at an update is now turned from the new attitude (12.4, "A scan laid again"); before that fix the same play lost 29341 looks on face 2 after the turn (2650 per 5 s instead of 25).
+- The Player built offscreen: Tools > Radar model with the three choices, the real-time model checked by default; a choice restarts the radar on that model.
+
+Open points:
+
+1. TEST_MOON_VELOCITY_FRAME (4 volumes): an update takes 4.6 s of wall time (median), inside the play's tick: at x10 the play held about x1.3 (225 s of play for 300 s of scenario). The rate cap bounds the number of updates, not their cost; an update off the critical path (the engine playing the plan in force meanwhile, played = headless kept by adopting at a fixed later instant) or a cheaper live allocation is the next lever.
+2. The sky age grows after a turn because a volume that moved a hair asks a new mask (the key holds the mask): a tolerance (a result held present while the volume turned less than, say, 0.5 deg) would keep it near 0. To frame.
+3. One segmentation fault in four real-time plays of TEST_MOON_KKV_MANOEUVRE (at t = 71.5 s, after the turn; not reproduced in the next three, with faulthandler on in the last ones). Probably in a native part (numba / the background sky's thread); to watch in the Player.
+4. The tracking section of a volume relieved by the live plan comes from the RULES LIGHT plan of t = 0 (12.2 points 6, 7); a volume added later gets its budget at the next update after `tracking.budget` (about 100 s of a process on TEST_MOON_KKV_MANOEUVRE).
+5. Played = headless is exact while every update uses fresh sky results; a stale background result depends on the wall time (the sky's thread), so two plays agree bit for bit only when no update used a stale one (`sky_background = false`: always fresh, slower).
+6. `played()` now divides a live plan's false alarms by g (12.4): an RT-5 bug fixed, plays with g > 1 have fewer false alarms than before.

@@ -15,6 +15,11 @@ radar layer (R5m-b2) runs it in a worker thread and reads what it shows from it.
                slows down when the engine does not hold the pace and says so: x asked, x achieved, alert below
                tool.loop.pace_alert_frac of the asked speed, M4); the speeds of tool.loop.play_speeds (M13, x100 at most).
 
+RT-6 (Realtime_pointing_model.md section 12, 13 December 2026): RadarPlayer.set_planner(radar/loop/replan.RealTimePlans)
+-- the engine advanced exactly to each check instant of the real-time model and checked there (its live updates in
+place at the same instants of scenario time as headless), each played step given to its meter; a restart (seek)
+adopts the live plan of the new instant at once.
+
 The wall clock is injectable (tests). Every public method of RadarPlayer takes its lock: the display thread may read
 while the worker advances. Uses radar/loop/ and radar/ only (never sim/): the engine comes from a factory.
 """
@@ -192,6 +197,10 @@ class RadarPlayer:
             self.t_start = t0
             if getattr(self, "_out", None) is not None:
                 self.start_export()                     # (the export of the new run from its start)
+            pl = getattr(self, "planner", None)
+            if pl is not None:                          # (RT-6: the live plan of the new instant adopted at once)
+                pl.reset()
+                pl.check(self._eng, float(self._eng.t), apply=self._hot_apply)
 
     def plan_result(self) -> Optional[dict]:
         """The result of the plan played now (the start plan or the last swapped in): its achieved figures shown
@@ -227,6 +236,19 @@ class RadarPlayer:
             self._rev_new_plan()
             return rep
 
+    def set_planner(self, planner) -> None:
+        """RT-6 (Realtime_pointing_model.md section 12, 13 December 2026): the real-time model's planner
+        (radar/loop/replan.RealTimePlans): from now on the engine is advanced exactly to each of its check instants and
+        checked there (its updates at the same instants of scenario time as headless), each played step given to its
+        meter; the live plan of the present instant adopted at once."""
+        with self._lock:
+            self.planner = planner
+            if planner is not None:
+                planner.check(self._eng, float(self._eng.t), apply=self._hot_apply)
+
+    def _hot_apply(self, plan: dict, mission_resolved=None, rows_of=None, handover=None) -> dict:
+        return self.hot_update(plan, mission_resolved, rows_of, handover)
+
     def _rev_new_plan(self) -> None:
         """The revisit's memory of positions for the plan played now (its sector ids kept with the intervals)."""
         sch_ = getattr(self._eng, "sched", None)
@@ -253,9 +275,20 @@ class RadarPlayer:
                 if self._gen != gen:
                     return float(self._eng.t)
                 eng = self._eng
+                pl = getattr(self, "planner", None)
+                dt = min(self.step_s, float(t_target) - eng.t)
+                if pl is not None:                      # (RT-6: checked exactly at its instants)
+                    t_c = pl.next_check(eng.t)
+                    if t_c <= eng.t + 1e-9:
+                        pl.check(eng, float(t_c), apply=self._hot_apply)
+                        if self._gen != gen:
+                            return float(self._eng.t)
+                        eng = self._eng
+                        t_c = pl.next_check(eng.t)
+                    dt = min(dt, t_c - eng.t)
                 if eng.t >= float(t_target) - 1e-12:
                     break
-                st = eng.advance(min(self.step_s, float(t_target) - eng.t))
+                st = eng.advance(dt)
                 self._take(st)
                 if budget_s is not None and self._wall() - start >= budget_s:
                     break
@@ -391,6 +424,9 @@ class RadarPlayer:
                 self._load.take(self._eng, float(st.t1_s), ev)
             except Exception as exc:                  # (a measure never stops the play)
                 self._load_err = str(exc)
+        pl = getattr(self, "planner", None)
+        if pl is not None:                              # (RT-6: the margin reuse's meter)
+            pl.take(self._eng, st)
 
     def _take_revisits(self, t1: float, lk_p: np.ndarray, ts: np.ndarray) -> None:
         """The intervals between two search looks on the same scan position within this step's looks."""

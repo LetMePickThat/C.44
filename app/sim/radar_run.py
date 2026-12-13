@@ -11,7 +11,13 @@ the navigation stream and the oracle's answer to a look): the radar never sees t
 Outputs next to the mission file (I7): the radar journal <mission>.radar.npz (radar/loop/journal.py) and the scoring file
 <mission>.scoring.npz (the association echo -> body, Truth side, for 6.6). Step 6.4-1: no look executed yet (6.4-2).
 
-Command line: python -m sim.radar_run <work file> [--seed N] [--t-end s]
+Real-time model (RT-6, Documentation/Realtime_pointing_model.md section 12, 13 December 2026): prepare(model=) chooses
+the model played: "realtime" (the live plan computed again on triggers and adopted in place by the running engine,
+radar/loop/replan.RealTimePlans; the Player's default, tool.display.rt.player_model), "mission_plans" (the current set;
+none: RULES LIGHT online, said), "light_online"; None: the former automatic rule (the mission plans when current, else
+RULES LIGHT online, said). Headless, the same RealTimePlans at the same check instants (played = headless).
+
+Command line: python -m sim.radar_run <work file> [--seed N] [--t-end s] [--model realtime|plans|light] [--speed x]
 """
 from __future__ import annotations
 
@@ -52,12 +58,18 @@ class Setup:
     seed: int = 1
     plan_set: Optional[dict] = None            # the mission plans played (sim/mission_plans.current); None: online
     notice: str = ""                           # what the Player says once loaded (decision 6: no mission plans)
+    model: str = "light_online"                # RT-6: the model played: realtime, mission_plans, light_online
 
     def replanner(self, background: bool = True):
-        """The plans of the play: the mission plans at their instants (Mission_plans_specification.md); without a
-        current set, the rule-based re-planning online (RULES LIGHT, decision 6): BackgroundReplanner in the Player,
-        Replanner headless; None when the re-planning is off."""
+        """The plans of the play: the real-time model (RT-6: RealTimePlans, the same in the Player and headless); the
+        mission plans at their instants (Mission_plans_specification.md); without a current set, the rule-based
+        re-planning online (RULES LIGHT, decision 6): BackgroundReplanner in the Player, Replanner headless; None when
+        the re-planning is off."""
         from radar.loop import replan as lr
+        if self.model == "realtime":
+            return lr.RealTimePlans(mission_at_fn(self, deep=False), self.inputs.nav, self.inputs.surfaces_at,
+                                    (self.mission or {}).get("sectors", []),
+                                    lr.ship_change_instants(self.oracle.sc))
         if self.plan_set is not None:
             from . import mission_plans as mps
             path, entry = self.path, self.plan_set
@@ -77,12 +89,21 @@ def scoring_path(mission_path: str) -> str:
     return f"{os.path.splitext(mission_path)[0]}.scoring.npz"
 
 
+MODELS = ("realtime", "mission_plans", "light_online")      # RT-6, [D] #48: the models the play can play
+
+
 def prepare(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
-            stage_cb: Optional[Callable[[str], None]] = None, seed: Optional[int] = None) -> Setup:
+            stage_cb: Optional[Callable[[str], None]] = None, seed: Optional[int] = None,
+            model: Optional[str] = None) -> Setup:
     """The run's setup from the work file at path (RadarRunError with the reason). No plan of base (user, 11 December
     2026, Mission_plans_specification.md): the play starts at t = 0 on the first of the mission plans when the mission
     has a current set (sim/mission_plans.current), else on a RULES LIGHT plan of t = 0 computed here (kept in a cache
-    next to the work file), re-planned online during the play, and setup.notice says so (decision 6)."""
+    next to the work file), re-planned online during the play, and setup.notice says so (decision 6). model (RT-6,
+    MODELS; None: that automatic rule): "realtime" starts on the same RULES LIGHT plan of t = 0, whose search plan
+    the live plan of the start replaces at once (its tracking / scheduler / compute sections carried, [D] #44);
+    "light_online" ignores the mission plans; "mission_plans" is the automatic rule."""
+    if model is not None and model not in MODELS:
+        raise RadarRunError(f"model {model!r}: one of {', '.join(MODELS)}")
     say = progress_cb or (lambda _s, _f: None)
     path = os.path.abspath(path)
     try:
@@ -94,7 +115,7 @@ def prepare(path: str, progress_cb: Optional[Callable[[str, float], None]] = Non
     mission = document.working_mission(doc, path)
     sig = document.mission_signature(mission)
     from . import mission_plans as mps
-    plan_set = mps.current(mission, path)
+    plan_set = mps.current(mission, path) if model in (None, "mission_plans") else None
     fp = document.flight_plan_path(doc.scenario)
     npz = engine.journal_paths(fp)[0]
     if not os.path.exists(npz):
@@ -118,18 +139,20 @@ def prepare(path: str, progress_cb: Optional[Callable[[str, float], None]] = Non
         plan_cache = lp.cache_path(path, sig, t_nav, "LIGHT")
         plan = _online_start_plan(mission, sc, truth, t_nav, plan_cache, say, stage_cb)
         notice = ("No current mission plans: the mission is played with RULES LIGHT re-planning online "
-                  "(Calculate > Mission plans computes them)")
+                  "(Calculate > Mission plans computes them)") if model in (None, "mission_plans") else ""
     mission_t = plan.pop("mission")
     run_meta = {"mission": os.path.basename(path), "mission_sig": sig, "t_nav_s": t_nav,
                 "scenario": sc["meta"].get("name"), "duration_s": duration, "interface_version": INTERFACE_VERSION,
                 "plan_version": lp.PLAN_VERSION, "model_version": meta.get("model_version"), "seed": seed,
                 "params_hash": meta.get("params_hash"), "plan_differs": 0,
-                "plans": f"mission plans {plan_set['kind']}" if plan_set is not None else "online LIGHT"}
+                "plans": (f"mission plans {plan_set['kind']}" if plan_set is not None else
+                          "real-time" if model == "realtime" else "online LIGHT")}
     inputs = RadarInputs(plan=plan, nav=lambda t: navigation.message(float(t)), oracle=lambda lk: oracle.look(lk),
                          meta=run_meta, oracle_many=lambda lks: oracle.look_many(lks),
                          oracle_candidates=oracle.candidates, nav_many=navigation.many,
                          surfaces_at=_surfaces_at_fn(sc, truth))
-    return Setup(path, inputs, oracle, duration, mission_t, plan_cache, seed, plan_set, notice)
+    played = "realtime" if model == "realtime" else ("mission_plans" if plan_set is not None else "light_online")
+    return Setup(path, inputs, oracle, duration, mission_t, plan_cache, seed, plan_set, notice, played)
 
 
 def _surfaces_at_fn(sc: dict, truth, duration_s: Optional[float] = None):
@@ -216,28 +239,34 @@ def read_scoring(path: str) -> List[Tuple[int, int, str]]:
         return [(int(a), int(b), str(c)) for a, b, c in zip(z["look_id"], z["echo_index"], z["body_id"])]
 
 
-def mission_at_fn(setup: Setup) -> Callable[[float], dict]:
+def mission_at_fn(setup: Setup, deep: bool = True) -> Callable[[float], dict]:
     """The world's answer to the radar's re-planning (rule-based planner P6): the kept mission with the navigation
-    and the sky of the scenario at t (sim/engine.mission_at; the radar never computes where a body is)."""
+    and the sky of the scenario at t (sim/engine.mission_at; the radar never computes where a body is). deep False:
+    no deep copy (the real-time model, [D] #47)."""
     sc, truth = setup.oracle.sc, setup.oracle.truth
     base = setup.mission or {"global": {}, "sectors": []}
-    return lambda t: engine.mission_at(sc, truth, float(t), mission=base)[0]
+    return lambda t: engine.mission_at(sc, truth, float(t), mission=base, deep=deep)[0]
 
 
 def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
         stage_cb: Optional[Callable[[str], None]] = None, seed: Optional[int] = None,
         t_end_s: Optional[float] = None, python: bool = False,
-        replan_period_s: Optional[float] = None) -> Tuple[str, str]:
+        replan_period_s: Optional[float] = None, model: Optional[str] = None,
+        speed: float = 0.0) -> Tuple[str, str]:
     """A run of the radar in the loop on the work file at path, headless at full speed (RMPv2 R1 f, mode A1): the
     engine (radar/loop/engine.py) advanced to the end of the scenario (or t_end_s), (radar journal, scoring file) written
     next to it. The progress (step n, elapsed, scenario time, looks, detections) goes to stage_cb and to
     <work file>.radar_progress.txt. The fast engine (radar/loop/fastengine.py, RMPv2 R1 g); python: the Python engine
     (radar/loop/engine.py, the reference: its false alarms drawn otherwise, the same laws). replan_period_s (rule-based
     planner P6): the plan computed again by the rules every this much scenario time (radar/loop/replan.py; None: the
-    parameter tool.loop.replan_period_s; 0: the plan of t_nav throughout); the re-plannings logged in the meta."""
+    parameter tool.loop.replan_period_s; 0: the plan of t_nav throughout); the re-plannings logged in the meta. model
+    (RT-6, prepare's): "realtime" plays the real-time model (RealTimePlans: the engine run to each check instant, the
+    live plan adopted in place there, the same code as the Player); speed: the speed its rate cap counts with, and
+    the run paced at x speed at most in wall time (so that its background sky sees the Player's wall time); 0: as
+    fast as it goes, no rate cap."""
     from radar.loop.engine import Engine, tables_cache_path
     from radar.loop.fastengine import FastEngine
-    setup = prepare(path, progress_cb, stage_cb, seed)
+    setup = prepare(path, progress_cb, stage_cb, seed, model=model)
     if stage_cb:
         stage_cb("look tables and online scheduler")
     eng = (Engine if python else FastEngine)(setup.inputs, setup.mission or {"global": {}, "sectors": []}, seed=setup.seed,
@@ -261,13 +290,44 @@ def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
     from radar.estimate import rules as _rules
     period = lr.REPLAN_PERIOD_S if replan_period_s is None else float(replan_period_s)
     pre = setup.replanner(background=False) if setup.plan_set is not None and not python else None
+    rt = setup.replanner() if setup.model == "realtime" and not python else None
     rpl = (lr.Replanner(mission_at_fn(setup), float(setup.inputs.meta["t_nav_s"]), period, nav=setup.inputs.nav)
-           if not python and pre is None and period > 0 else None)
+           if not python and pre is None and rt is None and period > 0 else None)
     looks, echoes, dets, conf = [], [], [], []
     t_ref = float(setup.inputs.meta["t_nav_s"])          # the instant of the plan played (gap A4)
     lost = np.zeros(4, np.int64)
     conf_ecl = np.zeros(4, np.int64)
     trk_ev: list = []                               # gap F: the track events (opened / lost / dropped / level / mode)
+    if rt is not None:                                     # RT-6: the real-time model, the Player's code
+        rt.speed = float(speed)
+
+        def tick_rt(t: float, st) -> None:
+            rt.take(eng_box[0], st)
+            tick(t, st)
+        eng_box = [eng]
+        w_start, t_start = time.perf_counter(), float(eng.t)
+    while rt is not None and eng.t < t_end - 1e-9:
+        t_c = rt.next_check(eng.t)
+        if t_c <= eng.t + 1e-9:
+            rec = rt.check(eng, t_c)
+            if rec is not None and stage_cb and (rec["changed"] or rec["why"] not in ("period", "sky")):
+                stage_cb(f"real-time update at t = {t_c:g} s ({rec['why']}): {rec['plan_wall_s']:.2f} s, "
+                         f"{'adopted' if rec['changed'] else 'unchanged'}, sky age {rec['sky_age_s']:.0f} s")
+            continue
+        seg = eng.run_to(min(t_end, t_c), 1.0, tick_rt)
+        looks.extend(seg.looks)
+        echoes.extend(seg.echoes)
+        dets.extend(seg.detections)
+        looks.extend(getattr(seg, "conf_looks", ()))
+        echoes.extend(getattr(seg, "conf_echoes", ()))
+        conf.extend(getattr(seg, "confirm", ()))
+        trk_ev.extend(getattr(seg, "track_events", ()))
+        conf_ecl += np.asarray(getattr(seg, "conf_eclipsed", np.zeros(4)), np.int64)[:4]
+        lost += np.asarray(getattr(seg, "lost", np.zeros(4)), np.int64)[:4]
+        if speed > 0.0:                                    # (paced at x speed at most: the Player's wall time)
+            ahead = (float(eng.t) - t_start) / float(speed) - (time.perf_counter() - w_start)
+            if ahead > 0.0:
+                time.sleep(ahead)
     while eng.t < t_end - 1e-9:
         if pre is not None:                                # mission plans: each at its instant
             t_k = pre.next_after(eng.t)
@@ -324,8 +384,11 @@ def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
                 confirmations={s: sum(1 for c in conf if c["status"] == s) for s in ("confirmed", "rejected")},
                 confirmation_echoes_eclipsed=[int(x) for x in conf_ecl],
                 tracks={s: sum(1 for e in trk_ev if e["event"] == s) for s in ("opened", "lost", "dropped")},
-                replan_period_s=period if rpl is not None else 0.0,
-                replans=pre.log if pre is not None else (rpl.log if rpl is not None else []))
+                replan_period_s=period if rpl is not None else 0.0, model=setup.model,
+                replans=pre.log if pre is not None else (rt.log if rt is not None else
+                                                         (rpl.log if rpl is not None else [])))
+    if rt is not None:
+        rt.close()
     rp, sp = lj.radar_path(setup.path), scoring_path(setup.path)
     lj.write(rp, meta, looks, echoes, dets, conf, trk_ev)
     write_scoring(sp, meta, setup.oracle.scoring)
@@ -342,12 +405,19 @@ def main(argv: List[str]) -> int:
     ap.add_argument("--replan", type=float, default=None,
                     help="re-plan by the rules every this many seconds of scenario time (0: never; default "
                          "[tool.loop] replan_period_s)")
+    ap.add_argument("--model", choices=("realtime", "plans", "light"), default=None,
+                    help="the model played (RT-6): realtime (the live plan), plans (the current mission plans, else "
+                         "RULES LIGHT online), light (RULES LIGHT online); default: the mission plans when current, "
+                         "else RULES LIGHT online")
+    ap.add_argument("--speed", type=float, default=0.0,
+                    help="realtime: the speed of the rate cap and the pace of the run (x; 0: as fast as it goes)")
     a = ap.parse_args(argv)
     try:
         t0 = time.time()
         rp, sp = run(a.work_file, lambda s, f: print(f"[radar run] {s} {100 * f:.0f} %", flush=True),
                      lambda text: print(f"[radar run] {time.time() - t0:7.0f} s  {text}", flush=True),
-                     seed=a.seed, t_end_s=a.t_end, python=a.python, replan_period_s=a.replan)
+                     seed=a.seed, t_end_s=a.t_end, python=a.python, replan_period_s=a.replan,
+                     model={"plans": "mission_plans", "light": "light_online"}.get(a.model, a.model), speed=a.speed)
     except (RadarRunError, lp.PlanError) as exc:
         print(f"[radar run] refused: {exc}")
         return 1

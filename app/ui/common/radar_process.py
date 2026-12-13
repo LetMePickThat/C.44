@@ -11,6 +11,11 @@ RADAR PROCESS -- the radar engine of the Radar Mission Player in a process of it
       then turns as the engine thread did (ui/common/radar_layer.py before): the latest commands applied, one tick within
       a frame's wall time, the re-planning polled; after each turn what changed sent to the display.
 
+RT-6 (Realtime_pointing_model.md section 12, 13 December 2026): model (sim.radar_run.MODELS; None: the parameter
+tool.display.rt.player_model, the real-time model by default) chooses what the play plays; the real-time model's
+planner is given to the player (RadarPlayer.set_planner: its updates at its check instants, inside the ticks) and the
+speed asked (its rate cap); its last update is sent as the re-plan record (the model, the sky age).
+
 Commands (cmd_q): ("play",), ("pause",), ("speed", x), ("seek", t, seq), ("stop",).
 Messages (out_q): ("progress", text, fraction), ("failed", text), ("ready", info), ("turn", data), ("error", text).
 A turn's data: the seek it follows (seq), the instant reached, x asked / x achieved / alert, the new plots, the new
@@ -86,7 +91,8 @@ def _parent_alive(pid: int) -> bool:
     return True if par is None else par.is_alive()
 
 
-def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid: int) -> None:
+def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid: int,
+        model: Optional[str] = None) -> None:
     """The engine process (see the module's text)."""
     def send(*msg) -> None:
         out_q.put(msg)
@@ -98,13 +104,19 @@ def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid
         from truth import radar_drift as rd
         from sim import radar_run as rr
         from ui.common.player_perf import Timed
+        from radar.loop.replan import PLAYER_MODEL
+        model = PLAYER_MODEL if model is None else str(model)
         setup = rr.prepare(path, progress_cb=lambda s, f: send("progress", str(s), float(f)),
-                           stage_cb=lambda s: send("progress", str(s), -1.0))
+                           stage_cb=lambda s: send("progress", str(s), -1.0), model=model)
         tp = tables_cache_path(setup.plan_cache)
         send("progress", "look tables and engine", -1.0)
         player = RadarPlayer(lambda: FastEngine(setup.inputs, setup.mission, seed=setup.seed, tables_path=tp))
         # (the mission plans at their instants; without them RULES LIGHT online: Mission_plans_specification.md)
         replanner = setup.replanner(background=True)
+        if setup.model == "realtime":                  # (RT-6: the live plan of the start adopted here)
+            send("progress", "real-time model: the live plan of the start", -1.0)
+            replanner.speed = float(speed)
+            player.set_planner(replanner)
         send("progress", "drift meter (the sky of the plan)", -1.0)
         meter = rd.DriftMeter(setup.oracle.sc, setup.oracle.truth, float(setup.inputs.meta["t_nav_s"]),
                               rd.plan_rx_sll_db(setup.inputs.plan["result"]))
@@ -122,9 +134,11 @@ def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid
     drift = _Drift(meter, player, clock)
     drift.start()
     period = float(getattr(getattr(replanner, "grid", None), "period", 0.0) or 0.0) if replanner is not None else 0.0
+    if setup.model == "realtime":
+        replanner.speed = float(clock.speed)
     send("ready", {"duration_s": duration, "seed": setup.seed, "notice": setup.notice, "t": float(clock.t),
                    "speed": float(clock.speed), "replan_period_s": period,
-                   "plan_set": setup.plan_set})
+                   "plan_set": setup.plan_set, "model": setup.model})
     ev = _Events()
     seq = 0
     t_sent = float(clock.t)                          # the search looks sent up to here
@@ -160,10 +174,12 @@ def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid
             try:
                 if "speed" in cmd:
                     clock.set_speed(cmd["speed"])
+                    if setup.model == "realtime":    # (RT-6: the rate cap counts with the speed asked)
+                        replanner.speed = float(clock.speed)
                 if "seek" in cmd:
-                    clock.seek(cmd["seek"])
-                    if replanner is not None:        # (P6: the plan in progress dropped, t_nav's until the next)
-                        replanner.reset()
+                    clock.seek(cmd["seek"])          # (RT-6: the player's planner reset and checked there)
+                    if replanner is not None and setup.model != "realtime":
+                        replanner.reset()            # (P6: the plan in progress dropped, t_nav's until the next)
                     t_sent = float(clock.t)
                     player.drain_export()
                 if cmd.get("play") is True and not clock.playing:
@@ -231,10 +247,10 @@ def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid
                 pass
 
 
-def main_entry(path, t0_s, speed, fps, cmd_q, out_q, parent_pid) -> None:
+def main_entry(path, t0_s, speed, fps, cmd_q, out_q, parent_pid, model=None) -> None:
     """The process's target: the app folder on the path is the parent's (multiprocessing spawn)."""
     try:
-        run(path, t0_s, speed, fps, cmd_q, out_q, parent_pid)
+        run(path, t0_s, speed, fps, cmd_q, out_q, parent_pid, model)
     finally:
         try:
             import multiprocessing as mp

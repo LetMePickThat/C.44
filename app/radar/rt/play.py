@@ -17,8 +17,14 @@ section 11, 13 December 2026).
                                  RX beams per face, the search part per volume) by the rule's spare step (one common
                                  factor raised until a face's resource reaches the load ceiling or a volume its revisit
                                  floor), quantised to reuse_grid_per_octave;
-  HotPlans                       the minimal driver of RT-5: update(engine, t) = LiveMission.update(mission at t) ->
-                                 engine_plan -> engine.hot_update (the triggers and rate cap are RT-6's).
+  HotPlans                       the driver: update(engine, t) = LiveMission.update(mission at t) -> engine_plan ->
+                                 engine.hot_update; RT-6 (section 12): WHEN is radar/loop/replan.RealTimePlans's
+                                 (triggers, rate cap); the engine left as it is when the live plan did not change
+                                 (plan_signature); the sky and the cross-frame relief in the background or in the
+                                 update (sky_background), an update whose sky is older than sky_age_slow_s waiting
+                                 for it (user #30); the tracking entry of a volume the live plan adds ([D] #54);
+  fa_by_bin                      RT-6 (user, 13 December 2026): the false alarms per pointing per scan bin of a live
+                                 plan, what the engine draws (FastEngine._derive).
 
 Uses radar/ only; the mission at t comes from the caller (the simulator: the radar never computes where a body is).
 """
@@ -101,6 +107,29 @@ def _bin_of(u: float, v: float, wf: list) -> int:
     return ib
 
 
+def fa_by_bin(sec: dict, r: dict) -> List[float]:
+    """RT-6 (user, 13 December 2026: the engine draws the false alarms per bin of the live plan): per 1-deg scan bin
+    of a live volume plan, the false alarms per pointing (fa_per_pointing's formula: the bin's independent cells x
+    its Pfa); a bin without a waveform takes the last planned bin below it (the bin radar/loop/fastsched gives a
+    pointing beyond the planned ones)."""
+    pl = r["_plan"]
+    f = float(pl["freq_ghz"])
+    sp = pl.get("beam_spacing_hpbw")
+    angle = rm.rx_beams_per_position(f, mo.rx_sll_db(sec), sp) * rm.RX_BEAM_SPACING_HPBW ** 2
+    r_min, r_det = mo.range_min_km(sec), float(sec["range_km"])
+    sec_s = dict(sec, _grid_spacing=sp)
+    out: List[float] = []
+    last = 0.0
+    for i, w in enumerate(pl["wf"]):
+        if w is not None:
+            d = mo._wf_dict("fa", w, f, sec_s)
+            last = rm.independent_cells(r_min, r_det, d["sig_bw_mhz"], d["pulses_per_block"],
+                                        d["velocity_hypotheses"] * d.get("acceleration_hypotheses", 1),
+                                        angle) * float(pl["pfa"][i])
+        out.append(float(last))
+    return out
+
+
 def fa_per_pointing(sec: dict, r: dict, scan: dict) -> Dict[int, float]:
     """[D] #44: per face, the mean false alarms per pointing of a live volume plan over its scan's pointings (the
     first lattice shift): per pointing its bin's independent cells x the bin's Pfa (radar/track/tracking.sector_budget's
@@ -162,6 +191,7 @@ class ScanKeeper:
         self.relattice_deg = float(P.get(_T + "relattice_deg") if relattice_deg is None else relattice_deg)
         self._last: Dict[str, tuple] = {}
         self.stats = {"laid": 0, "kept": 0, "kept_turned": 0}
+        self.relaid: List[str] = []                  # (RT-6) the volumes laid at the last call
 
     @staticmethod
     def _key(sec: dict, r: dict, blind) -> tuple:
@@ -179,6 +209,7 @@ class ScanKeeper:
         g = res.get("global", {})
         sph = mo._sphere(g.get("eps_min_deg", -90.0), g.get("eps_max_deg", 90.0))
         out, todo, keeps = {}, [], {}
+        self.relaid = []
         for r in res.get("sectors", []):
             sid = r["id"]
             if r.get("status") != "OK" or sid not in secs:
@@ -209,6 +240,7 @@ class ScanKeeper:
                                    secs[sid].get("frame_m"), sc)
                 out[sid] = sc
                 self.stats["laid"] += 1
+                self.relaid.append(sid)
         return out
 
 
@@ -235,18 +267,21 @@ def engine_plan(out: dict, carry: dict, t_s: float, mission_t: dict, scans: Opti
     for k in CARRIED:
         if carry.get(k) is not None:
             res[k] = carry[k]
-    sc = (scans or ScanKeeper()).scans(m_res, res)
-    fa = []
+    keeper = scans or ScanKeeper()
+    sc = keeper.scans(m_res, res)
+    fa, by_bin = [], {}
     for r in sectors:
         if r.get("status") == "OK" and r["id"] in sc and r["id"] in secs:
             for k, v in fa_per_pointing(secs[r["id"]], r, sc[r["id"]][0]).items():
                 fa.append((r["id"], int(k), float(v)))
+            by_bin[r["id"]] = fa_by_bin(secs[r["id"]], r)        # (RT-6: what the engine draws)
     res["_fa_per_pointing"] = fa
+    res["_fa_by_bin"] = by_bin
     if reuse_g:
         res["margin_reuse"] = {"realloc_mode": "PRIO_SEARCH", "sectors": {s: {"g": float(g)} for s, g in reuse_g.items()},
                                "live": True}
     return {"version": PLAN_VERSION, "t_s": float(t_s), "mission_sig": f"live@{float(t_s):.3f}", "result": res,
-            "mission": mission_t, "scans": sc, "_mission_resolved": m_res}
+            "mission": mission_t, "scans": sc, "_mission_resolved": m_res, "_relaid": list(keeper.relaid)}
 
 
 # ----------------------------------------------------------------------------------------------- #36 margin reuse
@@ -448,27 +483,164 @@ class ReuseMeter:
 
 
 # ----------------------------------------------------------------------------------------------- the driver
+class _InlineRelief:
+    """RT-6 ([D] #53, sky_background false): the cross-frame relief computed in the update itself (the interface of
+    radar/rt/mission.BackgroundRelief; always the present one's, age 0)."""
+
+    def __init__(self):
+        self.stats = {"started": 0, "waited": 0}
+        self._done: Optional[dict] = None
+
+    def get(self, rkey, fn: Callable[[], dict], frames: dict, t_s: float) -> dict:
+        self.stats["started"] += 1
+        self._done = {"rkey": rkey, "rl": fn(), "frames": frames, "t_s": t_s}
+        return self._done
+
+    def newer(self, rkey, t_s: float) -> bool:
+        return False
+
+    def latest(self, rkey) -> Optional[dict]:
+        return self._done
+
+    def close(self) -> None:
+        pass
+
+
+def plan_signature(plan: dict) -> str:
+    """RT-6 (11.6 point 3): what makes two live plans play the same in the engine: per volume its status, its live
+    plan's digest (frequency, spacing, Pfa level, choice, pulse scales, ranges), its faces' figures, the scan object the
+    ScanKeeper kept (the same object while its inputs hold), the relief codes, the moves, the margin reuse, the
+    tracking entries carried."""
+    from radar.rt.mission import _digest
+    res = plan.get("result") or {}
+    sc = plan.get("scans") or {}
+    h = hashlib.blake2b(digest_size=16)
+    for r in res.get("sectors", []):
+        h.update(repr((r.get("id"), r.get("status"), _digest(r.get("_rt")), repr(r.get("faces")),
+                       id(sc.get(r.get("id"))) if r.get("id") in sc else None, r.get("relieved_by"))).encode())
+    h.update(repr(sorted((k, v.get("code"), tuple(v.get("by", ()))) for k, v in (res.get("relief") or {}).items()))
+             .encode())
+    h.update(repr(res.get("moves")).encode())
+    h.update(repr(res.get("margin_reuse")).encode())
+    h.update(repr(sorted(t.get("id") for t in (res.get("tracking") or {}).get("sectors", []))).encode())
+    return h.hexdigest()
+
+
+def _budget_job(mission: dict, res: dict) -> dict:
+    """Worker entry point (RT-6, [D] #54): the tracking budget of one volume (radar/track/tracking.budget on a
+    mission and a result of that volume alone); its sector entries."""
+    from radar.estimate import rules
+    from radar.plan import optimizer as mo_
+    from radar.track import tracking
+    mo_._mark_pool_worker()
+    t0 = time.perf_counter()
+    with rules.running(True, True):
+        tb = tracking.budget(mission, res)
+    return {"sectors": list(tb.get("sectors", [])), "wall_s": time.perf_counter() - t0}
+
+
 class HotPlans:
-    """RT-5's driver (the triggers and the rate cap are RT-6's): update(engine, t) computes the live plan of the
-    mission at t (LiveMission) and has the running engine take it in place (FastEngine.hot_update); take(engine,
+    """RT-5's driver, RT-6's update (radar/loop/replan.RealTimePlans decides WHEN): update(engine, t) computes the live
+    plan of the mission at t (LiveMission) and has the running engine take it in place (FastEngine.hot_update), or
+    leaves the engine as it is when the live plan did not change (RT-6, 11.6 point 3: plan_signature); take(engine,
     step) after each played step feeds the margin reuse's meter (#36). mission_at(t): the simulator's mission at t
-    (deep=False, [D] #47)."""
+    (deep=False, [D] #47). RT-6: background ([D] #53, tool.display.rt.sky_background): the live sky and the cross-
+    frame relief in background threads (their age reported), else computed in the update; max_age_s (user decision
+    #30, sky_age_slow_s): an update whose sky is older waits for it; added_budget ([D] #54): the tracking entry of a
+    volume the live plan adds, computed in a background process, carried from the next update. apply(plan, mission
+    resolved, rows_of, handover) -> the engine's report: the hot update to use (the Player's RadarPlayer.hot_update,
+    which keeps its display memory; default the engine's own)."""
 
     def __init__(self, mission_at: Callable[[float], dict], live_mission=None, reuse: bool = True,
-                 handover: Optional[bool] = None):
+                 handover: Optional[bool] = None, background: Optional[bool] = None,
+                 max_age_s: Optional[float] = None, added_budget: Optional[bool] = None):
         from infra.params import P
         from radar.rt import allocate as al, livesky as ls, mission as rtm
         self.mission_at = mission_at
-        self.lm = live_mission if live_mission is not None else rtm.LiveMission(
-            ls.BackgroundSky(ls.LiveSky(coarse=True)), al.LiveChoice(), frame_relief=True)
+        self.background = bool(P.get(_T + "sky_background")) if background is None else bool(background)
+        if live_mission is not None:
+            self.lm = live_mission
+        else:
+            sky = (ls.BackgroundSky(ls.LiveSky(coarse=True)) if self.background else ls.LiveSky(coarse=True))
+            self.lm = rtm.LiveMission(sky, al.LiveChoice(), frame_relief=True)
+            if not self.background:
+                if self.lm.bg_relief is not None:
+                    self.lm.bg_relief.close()
+                self.lm.bg_relief = _InlineRelief()
+        self.max_age_s = float(P.get(_T + "sky_age_slow_s")) if max_age_s is None else float(max_age_s)
+        if isinstance(getattr(self.lm, "live", None), ls.BackgroundSky):
+            self.lm.live.max_age_s = self.max_age_s
         self.scans = ScanKeeper()
+        self.reuse = bool(reuse)
         self.meter = ReuseMeter() if reuse else None
         self.handover = bool(P.get(_T + "handover")) if handover is None else bool(handover)
+        self.added_budget = (bool(P.get(_T + "added_volume_budget")) if added_budget is None else bool(added_budget))
+        self._ex = None
+        self._jobs: Dict[str, object] = {}            # [D] #54: volume -> future of its tracking budget
+        self.extra: Dict[str, dict] = {}              # [D] #54: volume -> its tracking entry, carried
+        self.sig: Optional[str] = None                # the signature of the live plan in play (None: not a live one)
         self.log: List[dict] = []
+
+    def reset(self) -> None:
+        """A seek (RT-6): the engine rebuilt from the start plan; the margin reuse's meter starts again (its window is
+        of the run before), the plan in play is no longer a live one."""
+        self.meter = ReuseMeter() if self.reuse else None
+        self.sig = None
 
     def take(self, eng, step) -> None:
         if self.meter is not None:
             self.meter.take(eng, step)
+
+    def _carry(self, carry: dict) -> dict:
+        """[D] #44 + #54: the sections carried, with the tracking entries the background budgets found."""
+        for sid, fut in list(self._jobs.items()):
+            if fut.done():
+                del self._jobs[sid]
+                try:
+                    got = fut.result()
+                except Exception:  # noqa: BLE001 -- a budget that fails: the volume stays without confirmation
+                    self.extra[sid] = {}
+                    continue
+                ent = next((x for x in got["sectors"] if x.get("id") == sid), None)
+                self.extra[sid] = ent or {}
+        add = [e for e in self.extra.values() if e]
+        trk = carry.get("tracking")
+        if not add or trk is None:
+            return carry
+        have = {t.get("id") for t in trk.get("sectors", [])}
+        add = [e for e in add if e.get("id") not in have]
+        if not add:
+            return carry
+        return dict(carry, tracking=dict(trk, sectors=list(trk.get("sectors", [])) + add))
+
+    def _ask_budgets(self, plan: dict) -> None:
+        """[D] #54: a volume planned OK with no entry in the carried tracking section: its budget started."""
+        res = plan["result"]
+        trk = res.get("tracking")
+        if not self.added_budget or trk is None:
+            return
+        have = {t.get("id") for t in trk.get("sectors", [])}
+        m_res = plan.get("_mission_resolved") or {}
+        for r in res.get("sectors", []):
+            sid = r.get("id")
+            if r.get("status") != "OK" or sid in have or sid in self.extra or sid in self._jobs:
+                continue
+            sec = next((s for s in m_res.get("sectors", []) if s.get("id") == sid), None)
+            if sec is None or not r.get("wf"):
+                continue
+            if self._ex is None:
+                from concurrent.futures import ProcessPoolExecutor
+                self._ex = ProcessPoolExecutor(max_workers=1)
+            mis = dict(m_res, sectors=[sec])
+            r1 = {k: v for k, v in r.items() if k != "_rt"}
+            g = dict(res.get("global") or {})
+            ft = {str(k): {"energy_fraction": float(fc.get("energy_fraction", 0.0)),
+                           "time_fraction": float(fc.get("time_fraction", 0.0))} for k, fc in r.get("faces", {}).items()}
+            ft = {str(k): ft.get(str(k), {"energy_fraction": 0.0, "time_fraction": 0.0}) for k in range(4)}
+            try:
+                self._jobs[sid] = self._ex.submit(_budget_job, mis, {"global": g, "sectors": [r1], "faces_total": ft})
+            except Exception:  # noqa: BLE001 -- no process: the volume stays without confirmation
+                self.extra[sid] = {}
 
     def plan_at(self, eng, t: float) -> dict:
         """The live plan of t in the engine's format (the sections of the engine's plan carried)."""
@@ -476,7 +648,7 @@ class HotPlans:
         mt = self.mission_at(float(t))
         out = self.lm.update(mt, float(t), copy=False)
         w1 = time.perf_counter()
-        carry = (eng.inputs.plan or {}).get("result") or {}
+        carry = self._carry((eng.inputs.plan or {}).get("result") or {})
         g = None
         if self.meter is not None:
             g = self.meter.g(float(t), {"sectors": out["sectors"]}, out["_mission"])
@@ -485,25 +657,52 @@ class HotPlans:
         plan["_out"] = out
         return plan
 
-    def update(self, eng, t: Optional[float] = None) -> dict:
-        """The engine updated in place with the live plan of its instant (t: the engine's, by default)."""
+    def update(self, eng, t: Optional[float] = None, apply=None) -> dict:
+        """The engine updated in place with the live plan of its instant (t: the engine's, by default); left as it is
+        when the live plan is the one in play (rec["changed"] False)."""
         t = float(eng.t if t is None else t)
         w0 = time.perf_counter()
+        sky = getattr(self.lm, "live", None)
+        slow0 = float(getattr(sky, "stats", {}).get("slow_s", 0.0))
         plan = self.plan_at(eng, t)
         w1 = time.perf_counter()
-        rep = eng.hot_update(plan, plan.get("_mission_resolved"), rows_of, self.handover)
-        if self.meter is not None:
-            self.meter.last = dict(((plan["result"].get("margin_reuse") or {}).get("sectors") and
-                                    {s: v["g"] for s, v in plan["result"]["margin_reuse"]["sectors"].items()}) or {})
-        rec = {"t_s": t, "plan_s": w1 - w0, "hot_s": time.perf_counter() - w1, "hot": rep,
-               "times": plan["_times"], "relief_age_s": plan["_out"].get("relief_age_s", 0.0),
-               "sky_age_s": plan["_out"].get("sky_age_s", 0.0),
+        sig = plan_signature(plan)
+        changed = sig != self.sig
+        rep = None
+        if changed:
+            if apply is None:
+                rep = eng.hot_update(plan, plan.get("_mission_resolved"), rows_of, self.handover)
+            else:
+                rep = apply(plan, plan.get("_mission_resolved"), rows_of, self.handover)
+            self.sig = sig
+            if self.meter is not None:
+                self.meter.last = dict(((plan["result"].get("margin_reuse") or {}).get("sectors") and
+                                        {s: v["g"] for s, v in plan["result"]["margin_reuse"]["sectors"].items()})
+                                       or {})
+        self._ask_budgets(plan)
+        out = plan["_out"]
+        rec = {"t_s": t, "plan_s": w1 - w0, "hot_s": time.perf_counter() - w1, "hot": rep, "changed": changed,
+               "times": plan["_times"], "relief_age_s": out.get("relief_age_s", 0.0),
+               "sky_age_s": out.get("sky_age_s", 0.0),
+               "slow_s": float(getattr(sky, "stats", {}).get("slow_s", 0.0)) - slow0,
+               "statuses": {r["id"]: r.get("status") for r in out.get("sectors", [])},
                "g": dict((plan["result"].get("margin_reuse") or {}).get("sectors") and
                          {s: v["g"] for s, v in plan["result"]["margin_reuse"]["sectors"].items()} or {})}
         self.log.append(rec)
+        if len(self.log) > 4096:
+            del self.log[:-2048]
         return rec
+
+    def finished(self) -> int:
+        """RT-6, [D] #51: the background results (sky, relief) finished so far."""
+        n = int(getattr(getattr(self.lm, "live", None), "finished", 0))
+        rl = getattr(self.lm, "bg_relief", None)
+        return n + int(getattr(rl, "stats", {}).get("finished", 0))
 
     def close(self) -> None:
         for o in (getattr(self.lm, "live", None), getattr(self.lm, "bg_relief", None)):
             if o is not None and hasattr(o, "close"):
                 o.close()
+        if self._ex is not None:
+            self._ex.shutdown(wait=False, cancel_futures=True)
+            self._ex = None
