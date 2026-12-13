@@ -242,6 +242,66 @@ class FaceLoadColumn(QWidget):
         p.end()
 
 
+class _WrapLoadBar(QWidget):
+    """The live load under the view (the Results): its head (the legend, the badge, the state) and the faces on one
+    line when the view is wide enough, else the faces on a second line under the head (user, 13 December 2026: the
+    one line set the view's least width, ~1230 px, and left the results column ~100 px at 1920 px)."""
+
+    def __init__(self, parent: Optional[QWidget] = None):
+        super().__init__(parent)
+        self._head, self._faces = QWidget(), QWidget()
+        self.head_row = QHBoxLayout(self._head)
+        self.faces_row = QHBoxLayout(self._faces)
+        for row in (self.head_row, self.faces_row):
+            row.setContentsMargins(0, 0, 0, 0)
+        self._grid = QGridLayout(self)
+        self._grid.setContentsMargins(4, 0, 4, 2)
+        self._grid.setHorizontalSpacing(6)
+        self._grid.setVerticalSpacing(2)
+        self._grid.setSizeConstraint(QGridLayout.SetNoConstraint)   # (the least width: minimumSizeHint's)
+        self._one: Optional[bool] = None
+        self._place(True)
+
+    def _one_line_w(self) -> int:
+        m = self._grid.contentsMargins()
+        return (self._head.minimumSizeHint().width() + self._faces.minimumSizeHint().width()
+                + self._grid.horizontalSpacing() + m.left() + m.right())
+
+    def _place(self, one: bool) -> None:
+        if one == self._one:
+            return
+        self._one = one
+        self._grid.removeWidget(self._head)
+        self._grid.removeWidget(self._faces)
+        self._grid.setColumnStretch(1, 0)
+        self._grid.setColumnStretch(0, 0)
+        if one:
+            self._grid.addWidget(self._head, 0, 0)
+            self._grid.addWidget(self._faces, 0, 1)
+            self._grid.setColumnStretch(1, 1)
+        else:
+            self._grid.addWidget(self._head, 0, 0)
+            self._grid.addWidget(self._faces, 1, 0)
+            self._grid.setColumnStretch(0, 1)
+        self.updateGeometry()
+
+    def minimumSizeHint(self):  # noqa: N802 -- Qt override: the two-line width, the height of the lines shown
+        from PyQt5.QtCore import QSize
+        m = self._grid.contentsMargins()
+        hh, fh = self._head.minimumSizeHint().height(), self._faces.minimumSizeHint().height()
+        h = (max(hh, fh) if self._one else hh + fh + self._grid.verticalSpacing()) + m.top() + m.bottom()
+        w = max(self._head.minimumSizeHint().width(), self._faces.minimumSizeHint().width()) + m.left() + m.right()
+        return QSize(w, h)
+
+    def sizeHint(self):  # noqa: N802
+        from PyQt5.QtCore import QSize
+        return QSize(self._one_line_w(), self.minimumSizeHint().height())
+
+    def resizeEvent(self, ev) -> None:  # noqa: N802
+        super().resizeEvent(ev)
+        self._place(self.width() >= self._one_line_w())
+
+
 class DisplayBar(QWidget):
     """The view's switches (pass V2, user 10 November 2026: as the Scenario Editor's, in the "3D view" panel of the
     tab's side column, built by SceneView.view_panel; replaces the "Layers" menu over the view, B14)."""
@@ -910,15 +970,15 @@ class SceneView(QWidget):
         time, the load ceiling marked); hatched: on the face serving them, the shares moved from a neighbouring face
         (overlap of the cones), on the energy bar of a face lending power, the part it lends (between its use and
         100 %)."""
-        bar = QWidget()
         if vertical:                                   # (the right column: the badge and the state, then the faces)
+            bar = QWidget()
             outer = QVBoxLayout(bar)
             outer.setContentsMargins(0, 0, 0, 0)
             h = QHBoxLayout()
             outer.addLayout(h)
-        else:
-            h = QHBoxLayout(bar)
-            h.setContentsMargins(4, 0, 4, 2)
+        else:                                          # (under the view: one line, two when the view is narrow)
+            bar = _WrapLoadBar()
+            h, faces_h = bar.head_row, bar.faces_row
         lb = QLabel("Live load:")
         lb.setToolTip("The final allocation rule at the instant shown (fast estimate, recalibrated by the last REFERENCE "
                       "run of each volume when there is one). Energy: 100 % = the face reference (ship pool / 4); "
@@ -951,12 +1011,13 @@ class SceneView(QWidget):
             if vertical:
                 outer.addWidget(col)
             else:
-                h.addWidget(col, 1)
+                faces_h.addWidget(col, 1)
             self._load_cols[k] = col
         if not vertical:
             self._load_status = QLabel("")
             self._load_status.setMinimumWidth(110)
             h.addWidget(self._load_status)
+            h.addStretch(1)                            # (two lines: the head at its width, on the left)
         self._mission_global: dict = {}
         self._calib: dict = {}
         self._achieved: dict = {}                      # sid -> {"worst_km", "rr_s", "ok"} (the labels' 2nd line)
