@@ -94,6 +94,49 @@ def install_menu_bar(window: QMainWindow, file_menu: QMenu, about: Callable[[], 
     return bar
 
 
+def keys_on_column(split, bar: QMenuBar) -> None:
+    """The function keys on top of the split's first column, in a holder that stays shown when the column itself is
+    hidden before a file is opened (user, 13 December 2026: File must be reachable at start)."""
+    from PyQt5.QtWidgets import QVBoxLayout, QWidget
+    holder = QWidget()
+    lay = QVBoxLayout(holder)
+    lay.setContentsMargins(0, 0, 0, 0)
+    lay.setSpacing(0)
+    lay.addWidget(bar)
+    hidden = split.widget(0).isHidden()
+    old = split.replaceWidget(0, holder)
+    lay.addWidget(old, 1)
+    lay.addStretch(0)                                # (the keys stay on top while the column is hidden)
+    old.setHidden(hidden)                            # (the column as it was; the holder always shown)
+    holder.setVisible(True)
+
+    def fit(*_a) -> None:                           # the column hidden: just the keys' width, the rest to the view
+        shown = old.isVisibleTo(holder)
+        holder.setMaximumWidth(16777215 if shown else bar.sizeHint().width())
+        sizes = split.sizes()
+        need = holder.sizeHint().width()
+        if shown and split.isVisible() and len(sizes) > 1 and sizes[0] < need < sizes[0] + sizes[-1]:
+            sizes[-1] -= need - sizes[0]                     # shown again: at least the width it needs, taken
+            sizes[0] = need                                  # from the view
+            split.setSizes(sizes)
+    holder._keys_fit = _Watch(old, fit)             # (kept alive with the holder)
+    fit()
+
+
+class _Watch(QObject):
+    """Calls back when the watched widget is shown or hidden."""
+
+    def __init__(self, widget, callback) -> None:
+        super().__init__(widget)
+        self._cb = callback
+        widget.installEventFilter(self)
+
+    def eventFilter(self, obj, event) -> bool:
+        if event.type() in (QEvent.Show, QEvent.Hide, QEvent.ShowToParent, QEvent.HideToParent):
+            self._cb()
+        return False
+
+
 def _caps(widget, on: bool) -> None:
     """The widget's font in capitals (drawn only) or not; nothing when it already is."""
     f = widget.font()

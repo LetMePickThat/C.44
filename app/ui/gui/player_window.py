@@ -63,12 +63,14 @@ class PlayerWindow(QMainWindow):
             from ui.theme import chrome         # the file's name in the status bar, as the other tools
             header.setVisible(False)
             chrome.install_menu_bar(self, self.menu, lambda: uc.show_about(self, TITLE),   # (on top of the left
-                                    place=lambda bar: self.view.side_panel.layout().insertWidget(0, bar))   # column)
+                                    place=lambda bar: setattr(self, "_keys", bar))            # column)
         split = QSplitter(Qt.Horizontal)
         split.addWidget(self.view.side_panel)
         split.addWidget(self.view)
         split.setStretchFactor(0, 0)
         split.setStretchFactor(1, 1)
+        if getattr(self, "_keys", None) is not None:   # (shown before a file is opened too, user 13 December 2026)
+            chrome.keys_on_column(split, self._keys)
         central = QWidget()
         cl = QVBoxLayout(central)
         cl.setContentsMargins(0, 0, 0, 0)
