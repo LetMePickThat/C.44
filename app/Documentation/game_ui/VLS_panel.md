@@ -79,7 +79,7 @@ All colours are tokens of `ui/theme/tokens.py`.
 
 | State | Look | Tokens | Counted as left |
 |---|---|---|---|
-| `loaded` | dark green fill, green border | `VLS_FILL` #17542d, `VLS_EDGE` #36b86e (the image's) | yes |
+| `loaded` | dark green fill, green border | `VLS_FILL` = `SELECT_FILL` #17542d, `VLS_EDGE` = `SELECT` #3fd581 (a lit key, harmonised 13 Dec 2026; frames 1 px, labels TEXT_2) | yes |
 | `empty` | grey border, no fill; code greyed if it has a type | `LINE_2`, `TEXT_3` | no |
 | `in_use` | amber border and dark amber fill **[D]** | `CAUTION`, `CAUTION_FILL` | no **[D]** |
 | `fault` | red border and dark red fill **[D]** | `WARNING`, `WARNING_FILL` | no **[D]** |

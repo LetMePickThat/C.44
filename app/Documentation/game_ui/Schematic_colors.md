@@ -59,18 +59,19 @@ The thresholds for amber and red are the RADAR STATUS table's. They are listed i
 
 ## 4. VLS panel
 
-The launch cells (`ui/common/vls_panel.py`, specification `VLS_panel.md`). User, 13 December 2026; the green of a
-loaded cell is the one of the prototype image.
+The launch cells (`ui/common/vls_panel.py`, specification `VLS_panel.md`). User, 13 December 2026, harmonised with the
+rest of the HMI the same day: a loaded cell has a lit key's colours, every cell frame is 1 px, the labels are legends.
 
 | Use | Token | Hex |
 |---|---|---|
-| Loaded cell: fill | `VLS_FILL` | #17542D |
-| Loaded cell: border | `VLS_EDGE` | #36B86E |
+| Loaded cell: fill (a lit key's fill, `SELECT_FILL`) | `VLS_FILL` | #17542D |
+| Loaded cell: border (a lit key's border, `SELECT`) | `VLS_EDGE` | #3FD581 |
 | Empty cell: border | `LINE_2` | #6C7279 |
 | Cell in use: border, fill | `CAUTION`, `CAUTION_FILL` | #F0B23A, #3A2B0C |
 | Cell at fault: border, fill | `WARNING`, `WARNING_FILL` | #FF5A52, #3D1412 |
 | Cell assigned to a target: border (fill as loaded) | `FOCUS` | #4FC6DC |
-| Type code, booster mark, pips, column and row labels | `TEXT` | #E6E8EA |
+| Type code, booster mark, pips | `TEXT` | #E6E8EA |
+| Column letters and row numbers (legends) | `TEXT_2` | #9CA2A8 |
 | Code and marks of an empty cell | `TEXT_3` | #5B6066 |
 | "NO VLS DATA" | `TEXT_2` | #9CA2A8 |
 

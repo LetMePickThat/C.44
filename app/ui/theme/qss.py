@@ -103,7 +103,7 @@ QToolTip {{ background: {T.FIELD}; color: {T.TEXT}; border: 1px solid {T.LINE_2}
 QLabel {{ color: {T.TEXT}; }}
 QLabel:disabled, QCheckBox:disabled, QRadioButton:disabled {{ color: {T.TEXT_3}; }}
 QLabel#section_title {{ color: {T.TEXT_2}; font-family: {key}; font-size: {T.LEGEND_PT}pt; letter-spacing: 1px;
-    padding-top: 4px; }}
+    font-weight: normal; padding-top: 6px; }}
 
 /* ---------------------------------------------------------------- top band: the function keys (menu bar) */
 QMenuBar {{ background: {T.BAND}; border-bottom: 1px solid {T.LINE_2}; padding: 3px 4px; spacing: 4px;
@@ -200,13 +200,14 @@ QCheckBox::indicator:disabled {{ background: {T.DISPLAY}; border-color: {T.LINE}
 QCheckBox::indicator:checked:disabled {{ background: {T.TEXT_3}; border-color: {T.TEXT_3}; }}
 
 /* ---------------------------------------------------------------- panels: no box (user, 13 December 2026, on the Orion
-   pages: the work areas divided by lines only); a zone is a dividing line on top, its legend underlined under it */
+   pages: the work areas divided by lines only); a zone is a dividing line on top, its legend set on the line
+   (option A, user 13 December 2026: no underline) */
 QGroupBox {{ background: transparent; border: none; border-top: 1px solid {T.LINE_2}; border-radius: 0;
-    margin-top: 0; padding: 26px 3px 3px 3px; }}
-QGroupBox::title {{ subcontrol-origin: border; subcontrol-position: top left; left: 8px; top: 6px;
-    padding: 0 1px 1px 1px; background: transparent; color: {T.TEXT}; border-bottom: 1px solid {T.TEXT_2};
+    margin-top: 8px; padding: 16px 3px 3px 3px; }}
+QGroupBox::title {{ subcontrol-origin: margin; subcontrol-position: top left; left: 8px; top: 0px;
+    padding: 0 4px; background: {T.SURFACE}; color: {T.TEXT}; border: none;
     font-family: {key}; font-size: {T.LEGEND_PT}pt; letter-spacing: 1px; }}
-QGroupBox QGroupBox {{ border-top: none; padding-top: 22px; }}
+QGroupBox QGroupBox {{ border-top: none; padding-top: 12px; }}
 QScrollArea, QScrollArea > QWidget > QWidget {{ background: transparent; }}
 QSplitter::handle {{ background: {T.SURFACE}; }}
 QSplitter::handle:horizontal {{ border-left: 1px solid {T.LINE_2}; }}

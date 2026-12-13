@@ -184,7 +184,9 @@ def title(text: str) -> QLabel:
     """A section title among the view's switches."""
     lb = QLabel(f"{text}:")
     lb.setObjectName("section_title")              # (the rationalised look: a legend in capitals, ui/theme)
-    lb.setStyleSheet("font-weight: bold;")
+    from ui.theme import CLASSIC
+    if CLASSIC:                                    # (mission look: grey, not bold -- option A, user 13 Dec 2026)
+        lb.setStyleSheet("font-weight: bold;")
     return lb
 
 

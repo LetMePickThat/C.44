@@ -179,7 +179,7 @@ class VlsPanel(QWidget):
         lh = fm.height()
         s, pos, grid_h, labels = self._geo
         top = self._top
-        p.setPen(QColor(T.TEXT))
+        p.setPen(QColor(T.TEXT_2))                              # (legends: the HMI's legend grey)
         for col in vls.COLUMNS:                                  # column letters
             p.drawText(QRectF(pos[f"{col}1"][0], PAD, s, lh), Qt.AlignCenter, col)
         for r in range(1, vls.ROWS + 1):                         # row numbers, left of each magazine
@@ -208,7 +208,7 @@ class VlsPanel(QWidget):
 
     def _draw_cell(self, p: QPainter, c: vls.Cell, x: int, y: int, s: int, font: Optional[QFont]) -> None:
         fill, edge = LOOK[c.state]
-        b = max(1, round(s / 15))
+        b = 1                                   # (1 px, as every frame of the HMI: user 13 December 2026)
         if fill:
             p.fillRect(QRectF(x, y, s, s), QColor(fill))
         p.setPen(QPen(QColor(edge), b, Qt.SolidLine, Qt.SquareCap, Qt.MiterJoin))
