@@ -508,7 +508,7 @@ brackets, Ku looks against the surfaces' clutter) is, outside the levers 1-7.
 - Every calculation stays kept with the mission (M2, no cap). Since 10 December the mission sent to a calculation
   holds the type asked (`global.planner`), so its signature never matched the mission edited: a calculation just
   made was "stale" / OUTDATED at once. Now `sim/document.mission_signature` leaves `global.planner` out;
-  `ui/suite/kept_results.add` (M1) replaces only at the same instant, same mission **and same type**: REFERENCE, RULES
+  `ui/common/kept_results.add` (M1) replaces only at the same instant, same mission **and same type**: REFERENCE, RULES
   STANDARD and RULES LIGHT at one instant are kept side by side.
 - The play's plan cache: one file per type (`radar/loop/plan.cache_path(..., kind)`, `_rules` / `_light` suffix; the
   REFERENCE files keep their name), and a cache is taken only for the same type (`rebuild`). KKV test's LIGHT plan
@@ -517,7 +517,7 @@ brackets, Ku looks against the surfaces' clutter) is, outside the levers 1-7.
 ### 8.19 Cancel at once, Delete a kept calculation (user, 11 December 2026)
 
 - Cancel asks first ("Stop the calculation now?"); yes stops it at once: the calculation runs in a calculation
-  process of its own (`ui/suite/calc_process.py`, kept between calculations so its caches stay warm), killed with its
+  process of its own (`ui/common/calc_process.py`, kept between calculations so its caches stay warm), killed with its
   worker processes (psutil, the whole tree) within 0.1 s; the next calculation starts a fresh process (cold start).
   The parts already done stay on disk and a new calculation of the same mission resumes after them. The cooperative
   checks of 8.17 stay for the headless runs. Closing the tool kills the calculation process too.

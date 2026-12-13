@@ -21,6 +21,7 @@ STATES = {   # state: (label, icon, css class); the status colour never alone: i
     "user": ("Waiting for the user", "⏸", "s-user"),
     "todo": ("To do", "○", "s-todo"),
     "blocked": ("Blocked", "✖", "s-blocked"),
+    "dropped": ("Dropped", "⊘", "s-dropped"),     # (user, 13 December 2026: Radar Suite dropped)
 }
 OWNERS = {"user": "User", "claude": "Claude", "both": "Both"}
 
@@ -56,7 +57,7 @@ td.id{white-space:nowrap;font-weight:600}td.dt,td.ow{white-space:nowrap;color:va
 .st{white-space:nowrap}
 .st i{font-style:normal;display:inline-block;width:1.4em;text-align:center;font-weight:700}
 .s-done i{color:var(--good)}.s-doing i{color:var(--fill)}.s-user i{color:#b07a00}.s-todo i{color:var(--axis)}
-.s-blocked i{color:var(--crit)}
+.s-blocked i{color:var(--crit)}.s-dropped i{color:var(--text-2)}
 @media (prefers-color-scheme:dark){.s-user i{color:var(--warn)}}
 tr.cur td{background:color-mix(in srgb,var(--fill) 10%,transparent)}
 .note{color:var(--text-2);font-size:12px}
@@ -107,6 +108,7 @@ svg .tk.s-doing rect{fill:color-mix(in srgb,var(--fill) 22%,var(--surface));stro
 svg .tk.s-user rect{fill:color-mix(in srgb,var(--warn) 35%,var(--surface));stroke:#b07a00}
 svg .tk.s-todo rect{fill:var(--surface);stroke-dasharray:3 2}
 svg .tk.s-blocked rect{fill:color-mix(in srgb,var(--crit) 22%,var(--surface));stroke:var(--crit)}
+svg .tk.s-dropped rect{fill:var(--surface-2);stroke:var(--axis);stroke-dasharray:1 2}
 svg .tk.cur rect{stroke:var(--text);stroke-width:2.5}
 svg .tk.sel rect{stroke:var(--text);stroke-width:2.5}
 svg .dim,svg .fo{opacity:.15}svg .lk.on{stroke:var(--fill);stroke-width:2;opacity:1}
