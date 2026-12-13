@@ -309,6 +309,10 @@ class PrepTab(QWidget):
 
         splitter.insertWidget(0, panel)          # (user, 29 October 2026) the panel on the left of the 3D view
         self.splitter = splitter                 # (the window puts its column's foot under the panel)
+        from ui import theme as _th
+        if _th.rationalised():                         # (the rules meet the dividing lines: user 13 Dec 2026)
+            from ui.theme import chrome as _ch
+            _ch.rule_handles(splitter, self.view)
         splitter.setChildrenCollapsible(False)
         splitter.setStretchFactor(0, 0)           # the panel at its width, the 3D view takes the rest
         splitter.setStretchFactor(1, 1)

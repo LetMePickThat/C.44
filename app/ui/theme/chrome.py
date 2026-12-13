@@ -190,6 +190,25 @@ def _fps_on() -> bool:
         return False
 
 
+def rule_handles(split, view) -> None:
+    """The dividing lines drawn by the columns, not by the splitter's handles (user, 13 December 2026: the INFO rule
+    stopped short of the handle's line, the left columns' rules met theirs): a column left of the view has its line
+    on its right edge, one right of the view on its left edge, so every panel's top rule touches its dividing line;
+    the handles stay (to drag) with no line."""
+    from . import tokens as T
+    split.setStyleSheet("QSplitter::handle { background: %s; border: none; }" % T.SURFACE)
+    iv = split.indexOf(view)
+    for i in range(split.count()):
+        if i == iv:
+            continue
+        w = split.widget(i)
+        name = w.objectName() or f"rule_col_{id(w)}"
+        w.setObjectName(name)
+        w.setAttribute(Qt.WA_StyledBackground, True)
+        side = "right" if i < iv else "left"
+        w.setStyleSheet(w.styleSheet() + f" #{name} {{ border: none; border-{side}: 1px solid {T.LINE_2}; }}")
+
+
 class PauseMenu(QObject):
     """The pause menu (user, 13 December 2026): File / Tools / Help no longer on screen; they are in a box at the
     window's centre, in the look of the 3D view's centre notice (black, a 1 px grey frame), shown and hidden by Esc,

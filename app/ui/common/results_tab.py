@@ -296,6 +296,10 @@ class ResultsTab(QWidget):
         splitter.setStretchFactor(1, 1)               # (a wider window grows the view, not the columns)
         splitter.setStretchFactor(2, 0)
         self.splitter, self._panel, self._panel_inner = splitter, panel, inner
+        from ui import theme as _th
+        if _th.rationalised():                         # (the rules meet the dividing lines: user 13 Dec 2026)
+            from ui.theme import chrome as _ch
+            _ch.rule_handles(splitter, left)
         QTimer.singleShot(0, self.fit_columns)
         theme.on_hmi(splitter, lambda _s: QTimer.singleShot(0, self.fit_columns))   # (again at each HMI SIZE)
 

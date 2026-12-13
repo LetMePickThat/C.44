@@ -113,6 +113,9 @@ class PlayerWindow(QMainWindow):
         for i in range(split.count()):
             split.setStretchFactor(i, 1 if split.widget(i) is self.view else 0)
         self._split = split
+        if theme.rationalised():
+            from ui.theme import chrome as _ch
+            _ch.rule_handles(split, self.view)           # (the rules meet the dividing lines: user 13 Dec 2026)
 
         def fit() -> None:                               # options and Info at the width they need, the view the rest
             total = split.width()

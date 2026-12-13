@@ -815,6 +815,10 @@ class ScenarioTab(QWidget):
         for i in range(split.count()):
             split.setStretchFactor(i, 1 if split.widget(i) is self.preview else 0)
         self._split = split
+        from ui import theme as _th
+        if _th.rationalised():                         # (the rules meet the dividing lines: user 13 Dec 2026)
+            from ui.theme import chrome as _ch
+            _ch.rule_handles(split, self.preview)
         QTimer.singleShot(0, self._fit_columns)
         if theme.rationalised():                      # (again at each HMI SIZE, once the new sizes are laid out)
             theme.on_hmi(split, lambda _s: QTimer.singleShot(0, self._fit_columns))
