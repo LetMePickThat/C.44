@@ -208,7 +208,8 @@ ALERT_COLOR = "#ff8c00"                             # the radar layer's alerts (
 PLOT_SIZE_PX = 6.0                                  # M12: a detection's dot (user, 10 December 2026)
 CONFIRMED_SIZE_PX = 9.0                             # gap E (E5): a confirmed plot, full and bigger [D]
 TRACK_SIZE_PX = 9.0                                 # gap F: a track's dot
-TRACK_LEAD_S = 30.0                                 # gap F: its velocity drawn over this many seconds
+TRACK_LEAD_S = 30.0                                 # gap F: its velocity drawn over this many seconds (the start
+#                                                     value of "Track velocity vector", user 13 December 2026)
 TRACK_DT_S = 1.0                                    # the view frame's turn taken over this, s (apparent velocity)
 TRACK_TWS_COLOR = "#33CCFF"                         # gap F: a TWS track (L0-L3)
 TRACK_L10_COLOR = "#FF00FF"                         # gap F: L10, close hostile KKVs
@@ -1673,22 +1674,30 @@ class SimView(QWidget):
         self.bt_show_fa = uc.Toggle("Display false alarms", checked=False,    # (user, 13 December 2026)
                                     tip="The detections the radar has not confirmed (waiting for their confirmation, or "
                                         "rejected by it) shown too; off: only the confirmed plots")
+        # the radar tracks' velocity vector, extrapolated over the time beside (user, 13 December 2026)
+        self.bt_track_vel = uc.Toggle("Track velocity vector", checked=True,
+                                      tip="Each radar track's velocity drawn as a vector: where its estimate "
+                                          "extrapolates it over the duration beside (the radar's estimate, never Truth)")
+        self.sp_track_vel = _value_box(TRACK_LEAD_S, 1.0, 1e5, 0, " s",
+                                       "Length of the radar tracks' velocity vector: their velocity over this time, s")
+        self.bt_track_vel.toggled.connect(self.sp_track_vel.setEnabled)
+        self.sp_track_vel.valueChanged.connect(lambda _x: self._draw_frame() if self.truth is not None else None)
         for b in (self.bt_beams, self.bt_s_plots, self.bt_ku_plots, self.bt_plot_data, self.bt_ku_data,
-                  self.bt_show_fa):
+                  self.bt_show_fa, self.bt_track_vel):
             b.toggled.connect(lambda _c: self._draw_frame() if self.truth is not None else None)
         # by category (user, 12 December 2026), the ship and orbital views' own switches last in each one
         r_noses, r_zones, r_bodies, r_los = (_row(self.cb_vectors), _row(self.cb_zones), _row(self.cb_bodies),
                                              _row(self.cb_los))
         self._ship_only = (r_noses, r_zones, r_bodies, r_los) + proj_pair
         self._categories = (
-            ("Objects", (_row(self.cb_symbols), _row(self.cb_grouping),
+            ("Objects (truth layer)", (_row(self.cb_symbols), _row(self.cb_grouping),
                          _pair(self.cb_object_labels, self.lb_object_partial, self.tg_object_full),
                          _row(self.cb_trails), _row(self.lb_trail_s, self.sp_trail), _row(self.cb_planned),
                          _row(self.cb_orbit, self.sp_orbit), _row(self.cb_events), r_noses)),
             ("Ship", (_row(self.cb_axes), _row(self.cb_volumes), _row(self.cb_volume_labels), r_zones, r_los,
                       proj_pair)),
             ("Radar", (_row(self.bt_beams), _row(self.bt_show_fa), _row(self.bt_s_plots), _row(self.bt_plot_data),
-                       _row(self.bt_ku_plots), _row(self.bt_ku_data))),
+                       _row(self.bt_ku_plots), _row(self.bt_ku_data), _row(self.bt_track_vel, self.sp_track_vel))),
             ("Environment", (_row(self.tg_sky), _row(self.cb_celestial_labels),
                              _row(self.cb_all_orbits), r_bodies)))
         # UI size (user, 29 October 2026): the icons and texts of the 3D view, - / + (shared: suite/view3d.py)
@@ -2487,7 +2496,8 @@ class SimView(QWidget):
 
     def _draw_tracks(self) -> None:
         """Gap F (user, 12 December 2026): each live track at its estimated position, a dot coloured by mode and level
-        (TWS cyan; Ku green at L4 to red at L9; L10 magenta), its velocity drawn over TRACK_LEAD_S, its label (id,
+        (TWS cyan; Ku green at L4 to red at L9; L10 magenta), its velocity drawn over the "Track velocity vector"
+        duration (when on), its label (id,
         level, mode). The radar's estimate only (never Truth)."""
         name = f"{DYN}radar_tracks"
         trs = self.radar.tracks() if (self._radar_shows_plots() and hasattr(self.radar, "tracks")) else []
@@ -2511,12 +2521,13 @@ class SimView(QWidget):
                 vel[k] = vel[k] @ rot
         self._track_lag_s = max((abs(float(t.get("t_s", t_now)) - t_now) for t in trs), default=0.0)
         q = sgeo.ARRAY_KM + pos                          # from the centre of gravity, ship axes at t
+        lead = float(self.sp_track_vel.value())          # (user, 13 December 2026: the operator's duration)
         p0 = self._ship_points(q, self.t)
         if self._global():
             # user, 13 December 2026: the global view draws the bodies' ICRF paths; the track's velocity is relative
             # to the ship: the ship's own (the navigation's) added back, the vector then along the target's path
             v_own = sgeo.states_at(self.truth, t_now)[1][0]
-            p1 = self._ship_points(q + TRACK_LEAD_S * vel, self.t) + TRACK_LEAD_S * v_own
+            p1 = self._ship_points(q + lead * vel, self.t) + lead * v_own
         else:
             # user, 13 December 2026: the vector along the path the view draws (ship / orbital frames turn): the
             # apparent velocity in the view's frame at t, from the frame's turn over TRACK_DT_S (the navigation's)
@@ -2526,9 +2537,9 @@ class SimView(QWidget):
                 m0 = self.truth.attitude("ship", float(min(self.t, self.duration())))
                 m1 = self.truth.attitude("ship", float(t1))
                 pa = self._ship_points((q + dt * vel) @ m0.T @ m1, t1)
-                p1 = p0 + TRACK_LEAD_S / dt * (pa - p0)
+                p1 = p0 + lead / dt * (pa - p0)
             else:
-                p1 = self._ship_points(q + TRACK_LEAD_S * vel, self.t)
+                p1 = self._ship_points(q + lead * vel, self.t)
         # the range projection as for the plots and the objects (user, 13 December 2026): full, the track, its
         # vector and its label in the plane of the rings; partial, its copy there linked by its arc
         if self.cb_proj.isChecked() and not self._global():
@@ -2549,9 +2560,12 @@ class SimView(QWidget):
         self._poly(name, p0, rgb=rgb, style="points", point_size=TRACK_SIZE_PX, render_points_as_spheres=False,
                    lighting=False)
         n = len(trs)
-        seg = np.vstack([p0, p1])
-        lines = np.column_stack([np.full(n, 2), np.arange(n), np.arange(n) + n]).ravel()
-        self._poly(f"{DYN}radar_track_vel", seg, lines=lines, rgb=np.vstack([rgb, rgb]), lighting=False)
+        if self.bt_track_vel.isChecked():
+            seg = np.vstack([p0, p1])
+            lines = np.column_stack([np.full(n, 2), np.arange(n), np.arange(n) + n]).ravel()
+            self._poly(f"{DYN}radar_track_vel", seg, lines=lines, rgb=np.vstack([rgb, rgb]), lighting=False)
+        else:
+            self._poly(f"{DYN}radar_track_vel", np.zeros((0, 3)))
         for ident in sorted({str(t.get("identity") or "pending") for t in trs}):
             ks = [k for k, t in enumerate(trs) if str(t.get("identity") or "pending") == ident]
             self._labels(f"{DYN}radar_track_labels_{ident}", p0[ks],

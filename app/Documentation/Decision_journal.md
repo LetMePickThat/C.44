@@ -3441,3 +3441,6 @@ environment). A search volume says where tracks FORM, not where they live. Decis
 - **Mission plans stamped with the parameter values** (user, 13 December 2026): a set computed before a change of
   radar_system.toml is neither played nor taken again ("parameters changed"); the Suite's Mission step reads the
   mission plans the play reads, no longer the single calculation kept at t_nav (Mission_plans_specification.md).
+- **3D view options** (user, 13 December 2026): the category Objects renamed "Objects (truth layer)"; in Radar,
+  "Track velocity vector" (on) with the duration over which the radar tracks' velocity is extrapolated (30 s at
+  start, [D], the former TRACK_LEAD_S), common to every view.
