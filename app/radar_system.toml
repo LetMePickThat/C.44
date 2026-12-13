@@ -1196,6 +1196,21 @@ range_rings = true
 range_projection = true
 range_projection_full = true
 
+# Volume hold display (Documentation/Volume_hold_display.md, steps H1 + H3; radar/rf/hold.py): a watched volume the
+# radar no longer holds after an attitude change. Display only (tool.display: out of the computation stamp).
+[tool.display.hold]
+grid_res_deg = { value = 2.0, unit = "deg", status = "D", source = "Volume_hold_display.md section 6, recommendation validated by the user (13 Dec 2026, provisional, to review later): raster of the hold map (0.3-0.8 ms per volume)", date = "2026-12-13" }
+refresh_s = { value = 0.5, unit = "s", status = "D", source = "Volume_hold_display.md section 6, validated by the user (13 Dec 2026, provisional): wall time between two refreshes of the hold map and of the volume labels' hold line (as the played RR)", date = "2026-12-13" }
+short_frac = { value = 0.95, unit = "-", status = "D", source = "Volume_hold_display.md section 6, validated by the user (13 Dec 2026, provisional): a direction is SHORT below this share of the asked range", date = "2026-12-13" }
+late_factor = { value = 1.5, unit = "-", status = "D", source = "Volume_hold_display.md section 6, validated by the user (13 Dec 2026, provisional): a scan position is LATE when its last look is older than this x the asked revisit (step H2, not used yet)", date = "2026-12-13" }
+minor_share = { value = 0.02, unit = "-", status = "D", source = "Volume_hold_display.md section 6, validated by the user (13 Dec 2026, provisional): a volume is flagged not held above this share of its solid angle not held (below: edge slivers ignored)", date = "2026-12-13" }
+lost_share = { value = 0.50, unit = "-", status = "D", source = "Volume_hold_display.md section 6, validated by the user (13 Dec 2026, provisional): a volume is flagged lost above this share of its solid angle not held", date = "2026-12-13" }
+on_s = { value = 1.0, unit = "s", status = "D", source = "Volume_hold_display.md section 6, validated by the user (13 Dec 2026, provisional): anti-flicker, a volume's not-held state declared after this long (scenario time)", date = "2026-12-13" }
+off_s = { value = 2.0, unit = "s", status = "D", source = "Volume_hold_display.md section 6, validated by the user (13 Dec 2026, provisional): anti-flicker, a volume's not-held state cleared after this long held (scenario time)", date = "2026-12-13" }
+color_transient = { value = "#ff8c00", unit = "-", status = "D", source = "Volume_hold_display.md section 6, validated by the user (13 Dec 2026, provisional): not held before the re-plan (re-plan pending): orange (the radar layer's alert colour)", date = "2026-12-13" }
+color_planned = { value = "#d6453d", unit = "-", status = "D", source = "Volume_hold_display.md section 6, validated by the user (13 Dec 2026, provisional): not held in the plan played: red (the range gauge's red)", date = "2026-12-13" }
+color_structural = { value = "#9aa0aa", unit = "-", status = "D", source = "Volume_hold_display.md section 6, validated by the user (13 Dec 2026, provisional): structural holes (not held at t_nav already): grey (hatch in the skin, H5), never an alert", date = "2026-12-13" }
+
 [tool.mission_defaults]       # values of a new mission / sector / AT bracket (operator inputs, not the radar)
 di_radius_km = 3000.0          # 6.4-DI (user, 9 Dec 2026): radius of the domain of interest, a sphere on the ship, where tracks may live; the mission option global.di_radius_km overrides it (D)
 eps_min_deg = -90.0             # rear limit of the scan window (-90 = no limit)

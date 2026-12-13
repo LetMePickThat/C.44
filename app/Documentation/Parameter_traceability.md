@@ -5,8 +5,8 @@ This document is **generated** by `tools/gen_param_trace.py` at the end of every
 - Model version: **V6.57.1**
 - Stamp of the values: `29244bdea1ef88d2`
 - Stamp of the statuses: `5267e58d24331d7c`
-- Generated on 2026-12-13, at commit `1f0ff31`
-- Entries: 610 of the model and the simulator (V: 544, D: 66, ?: 0), 413 settings of the tool
+- Generated on 2026-12-13, at commit `5243f76`
+- Entries: 610 of the model and the simulator (V: 544, D: 66, ?: 0), 424 settings of the tool
 - Readers recorded in: case_mission_environment, case_mission_example, case_mission_example_csv, case_mission_frames, case_mission_redundancy_demo, case_mission_sky_demo, case_mission_synthetic_mix, case_mission_target_library, case_mission_veille500, case_model, cost_table, self_test, suite
 - Parameters read only when a module is loaded (a module constant): 201. For those, the reader given is the module, not the function in which the value acts.
 - Parameters with no reader recorded: 2 (ownship.name, ownship.code)
@@ -1673,6 +1673,17 @@ Changes of value and of status:
 | `tool.display.view_orbital.range_rings` | vrai |  |
 | `tool.display.view_orbital.range_projection` | vrai |  |
 | `tool.display.view_orbital.range_projection_full` | vrai |  |
+| `tool.display.hold.grid_res_deg` | 2 | deg |
+| `tool.display.hold.refresh_s` | 0.5 | s |
+| `tool.display.hold.short_frac` | 0.95 | - |
+| `tool.display.hold.late_factor` | 1.5 | - |
+| `tool.display.hold.minor_share` | 0.02 | - |
+| `tool.display.hold.lost_share` | 0.5 | - |
+| `tool.display.hold.on_s` | 1 | s |
+| `tool.display.hold.off_s` | 2 | s |
+| `tool.display.hold.color_transient` | "#ff8c00" | - |
+| `tool.display.hold.color_planned` | "#d6453d" | - |
+| `tool.display.hold.color_structural` | "#9aa0aa" | - |
 | `tool.mission_defaults.di_radius_km` | 3000 |  |
 | `tool.mission_defaults.eps_min_deg` | -90 |  |
 | `tool.mission_defaults.eps_max_deg` | 90 |  |

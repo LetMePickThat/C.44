@@ -67,6 +67,7 @@ from pyvistaqt import QtInteractor
 
 from radar.rf import frames
 from radar.rf import geometry as cgeo
+from radar.rf import hold as rhold
 from radar.plan import optimizer as opt
 from infra.params import P
 from ui.common import scene_view as sv
@@ -2750,7 +2751,11 @@ class SimView(QWidget):
             return
         if not self.radar.active:
             box.set_visible(False)
+            if getattr(self, "_hold_lines", None):     # (H3: no hold line without the radar)
+                self._hold_lines = {}
+                self._place_volumes()
             return
+        self._hold_refresh()
         now = time.perf_counter()
         if not force and now - self._radar_box_wall < RADAR_BOX_PERIOD_S:
             return
@@ -2807,6 +2812,41 @@ class SimView(QWidget):
                           r.drift(),
                           plan_lines,
                           carried_s=getattr(self, "_track_lag_s", 0.0))
+
+    def _hold_refresh(self) -> None:
+        """H1 + H3 (Documentation/Volume_hold_display.md, user 13 December 2026): the volumes the radar no longer holds
+        (radar/rf/hold.py: the attitude at t against the plan played and t_nav), their label's hold line with the
+        anti-flicker; every tool.display.hold.refresh_s of wall time at most."""
+        now = time.monotonic()
+        if now - getattr(self, "_hold_wall", 0.0) < rhold.REFRESH_S:
+            return
+        self._hold_wall = now
+        old = getattr(self, "_hold_lines", None) or {}
+        lines = {}
+        mis = self.mission
+        if mis is not None and self.truth is not None:
+            try:
+                hm = getattr(self, "_hold_map", None)
+                if hm is None or hm.mission is not mis:
+                    hm = self._hold_map = rhold.HoldMap(mis)
+                    self._hold_flags = rhold.HoldFlags()
+                _period, rec = self.radar.replan()
+                t_nav = float(mis.get("t_nav_s", 0.0) or 0.0)
+                t_plan = float(rec["t_asked_s"]) if rec and not rec.get("error") else t_nav
+                nav = self._navigation.message
+                recs = hm.update(nav(self.t), self.radar.plan_result(), nav(t_plan), nav(t_nav))
+                shown = self._hold_flags.step(self.t, {s: rhold.flagged(r) for s, r in recs.items()})
+                for s, r in recs.items():             # (shown while the clearing waits: the last line kept)
+                    if shown.get(s):
+                        ln = rhold.label_line(r) or old.get(s)
+                        if ln:
+                            lines[s] = ln
+            except Exception:  # noqa: BLE001 -- a mission the hold map refuses: no hold line
+                lines = {}
+        if lines != old:
+            self._hold_lines = lines
+            if self._vol:
+                self._place_volumes()
 
     def _radar_failed(self, msg: str) -> None:
         self._radar_pending = False
@@ -3994,6 +4034,9 @@ class SimView(QWidget):
                     lines.append((f"played by {', '.join(rl['by'])}", LABEL_OK))
                 for t, ok_ in v3.label_extra_lines(a):
                     lines.append((t, LABEL_OK if ok_ else LABEL_NOK))
+                hl = (getattr(self, "_hold_lines", None) or {}).get(sid)
+                if hl:                                # (H3: not held, user 13 December 2026)
+                    lines.append(hl)
                 ll.put(sid, pt, lines)
             ll.keep(ids[:len(pts)])
             ll.set_all_visible(shown)
