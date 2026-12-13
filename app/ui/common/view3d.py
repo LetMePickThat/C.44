@@ -202,8 +202,33 @@ def options_grid(sections: Sequence[Tuple[QLabel, Sequence[Item]]]) -> QGridLayo
                 line += 0 if col else 1
         line += 1 if col else 0
     for col in range(OPTION_COLUMNS):
-        grid.setColumnStretch(col, 1)
+        grid.setColumnStretch(col, 0 if GRID_PACKED else 1)
+    if GRID_PACKED:                   # the columns side by side, the room left after them (user, 13 December 2026)
+        grid.setHorizontalSpacing(8)
+        grid.setColumnStretch(OPTION_COLUMNS, 1)
     return grid
+
+
+GRID_PACKED = False               # the mission look (ui/theme): the columns of keys close together
+
+
+def boxed_field(text: str, field: QWidget, edge: str = "#6c7279") -> QWidget:
+    """A legend in its box with its value field in another box joined to it, of the keys' height (user, 13 December
+    2026: DURATION)."""
+    legend = QLabel(text)
+    h = legend.fontMetrics().height() + 8           # (the option keys' height, controls.Toggle)
+    legend.setFixedHeight(h)
+    legend.setStyleSheet(f"QLabel {{ border: 1px solid {edge}; padding: 0 8px; }}")
+    field.setFixedHeight(h)
+    field.setStyleSheet(f"{type(field).__name__} {{ border: 1px solid {edge}; border-left: none; min-height: 0; }}")
+    strip = QWidget()
+    lay = QHBoxLayout(strip)
+    lay.setContentsMargins(OPTION_MARGIN, 0, 0, 0)
+    lay.setSpacing(0)
+    lay.addWidget(legend)
+    lay.addWidget(field)
+    lay.addStretch(1)
+    return strip
 
 
 def recenter_button(slot: Callable[[], None], tip: str) -> QPushButton:

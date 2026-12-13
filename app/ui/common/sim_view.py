@@ -1684,7 +1684,8 @@ class SimView(QWidget):
                          _pair(self.cb_object_labels, self.lb_object_partial, self.tg_object_full),
                          _row(self.cb_trails), _row(self.cb_planned),
                          _row(self.cb_orbit), _row(self.cb_events), r_noses,
-                         _row(self.lb_dur, self.sp_dur))),
+                         v3.boxed_field("DURATION", self.sp_dur) if uc.Toggle.BUTTON
+                         else _row(self.lb_dur, self.sp_dur))),
             ("Ship", (_row(self.cb_axes), _row(self.cb_volumes), _row(self.cb_volume_labels), r_zones,
                       proj_pair)),
             ("Radar", (_row(self.bt_beams), _row(self.bt_show_fa), _row(self.bt_s_plots), _row(self.bt_plot_data),
