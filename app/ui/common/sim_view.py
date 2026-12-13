@@ -2660,7 +2660,7 @@ class SimView(QWidget):
             ks = [k for k, t in enumerate(trs) if str(t.get("identity") or "pending") == ident]
             self._labels(f"{DYN}radar_track_labels_{ident}", p0[ks],
                          [f"{track_name(trs[k]['track'])} L{trs[k]['level']} {trs[k]['mode'].upper()}" + _class_tag(trs[k])
-                          for k in ks], IDENTITY_COLORS.get(ident, "#FFFF00"), size=DATA_FONT)
+                          + (" MAN" if trs[k].get("manoeuvre") else "") for k in ks], IDENTITY_COLORS.get(ident, "#FFFF00"), size=DATA_FONT)
 
     def _plot_data(self, p) -> str:
         """The data block of a plot: what the radar knows (no truth: never whether it is a false alarm)."""
@@ -6502,7 +6502,12 @@ class SimView(QWidget):
         """A radar track's Info (user, 13 December 2026): what the radar and the CMS know of it, never Truth."""
         t = getattr(self, "_track_rows", {}).get(key)
         if t is None:
-            self._set_info("\n".join([_kv("track", key[len(TRACK_SEL):]), _kv("state", "no longer held")]))
+            # (TM-1, D13) a track merged into another (one object): which one
+            tid = key[len(TRACK_SEL):]
+            into = next((o for o in getattr(self, "_track_rows", {}).values()
+                         if any(str(m[0]) == tid for m in (o.get("merged") or []))), None)
+            state = f"merged into {track_name(into['track'])}" if into is not None else "no longer held"
+            self._set_info("\n".join([_kv("track", track_name(tid) if tid.isdigit() else tid), _kv("state", state)]))
             return
         r, v = np.asarray(t["_r"], float), np.asarray(t["_v"], float)
         rng = float(np.linalg.norm(r))
@@ -6524,6 +6529,10 @@ class SimView(QWidget):
                                  + f", {m_[2]} measures)"))
         if ch.get("manoeuvre_z") is not None:
             lines.append(_kv("manoeuvre z", f"{float(ch['manoeuvre_z']):.2f}"))
+        if t.get("manoeuvre"):                         # (TM-1, D13) a manoeuvre detected by the radar, held
+            lines.append(_kv("manoeuvre", "detected (gates widened)"))
+        for m_ in t.get("merged") or []:               # (TM-1, D13) the duplicates merged into it
+            lines.append(_kv("merged", f"{track_name(m_[0])} at {float(m_[1]):.1f} s"))
         probs = t.get("class_probs") or {}
         if probs:
             top = sorted(probs.items(), key=lambda kv: -kv[1])[:4]
