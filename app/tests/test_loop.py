@@ -687,7 +687,8 @@ def test_heat_sheds_search_then_resumes_identically(small_plan):
 def test_fast_engine_equals_the_python_engine(small_plan, tmp_path):
     """RMPv2 R1 g (N2, N3): without false alarms the fast engine gives exactly the Python engine's looks, echoes and
     detections; with them, it is the same in the played mode (0.05 s steps) and headless (1 s steps); the oracle's
-    pre-filter on arrays leaves the looks it drops without echo."""
+    pre-filter on arrays leaves the looks it drops without echo. (Shortened by the user, 13 December 2026: 2 s, 1 s,
+    1 s instead of 20 s, 4 s, 3 s; about 600 detections per simulated second, about 10 s of computation each.)"""
     from radar.loop import engine as le
     from radar.loop import fastengine as fe
     mission, res = small_plan
@@ -697,34 +698,36 @@ def test_fast_engine_equals_the_python_engine(small_plan, tmp_path):
     b = fe.FastEngine(inputs, mission, seed=8, tables_path=tp)
     a.outcome.fa = {}
     b.p_fa[:] = 0.0
-    ra, rb = a.run_to(20.0, 1.0), b.run_to(20.0, 1.0)
+    ra, rb = a.run_to(2.0, 1.0), b.run_to(2.0, 1.0)
     assert ra.looks and ra.looks == rb.looks and ra.echoes == rb.echoes
     assert ra.detections and ra.detections == rb.detections
     assert rb.n_looks == len(rb.looks) and [e.t_s for e in ra.events] == [e.t_s for e in rb.events]
     c = fe.FastEngine(inputs, mission, seed=8, tables_path=tp)
     c.p_fa[c.p_valid] = 0.05
     steps = []
-    while c.t < 4.0 - 1e-12:
+    while c.t < 1.0 - 1e-12:
         steps.append(c.advance(le.PLAY_STEP_S))
     played = fe.FastStep.merge(steps, c.sched)
     d = fe.FastEngine(inputs, mission, seed=8, tables_path=tp)
     d.p_fa[d.p_valid] = 0.05
-    head = d.run_to(4.0, 1.0)
+    head = d.run_to(1.0, 1.0)
     assert played.looks == head.looks and played.echoes == head.echoes and played.detections == head.detections
     assert any(x.echo_index == -1 for x in head.detections)
     import dataclasses
     e = fe.FastEngine(dataclasses.replace(inputs, oracle_candidates=lambda ts, dd, hh: np.arange(len(ts)) % 2 == 0),
                       mission, seed=8, tables_path=tp)
     e.p_fa[:] = 0.0
-    re_ = e.run_to(3.0, 1.0)
+    re_ = e.run_to(1.0, 1.0)
     asked = {x.look_id for x in re_.echoes}
     assert asked and len(asked) < re_.n_looks and len(re_.echoes) == 2 * len(asked)
 
 
 def test_fast_engine_draws_statistically_equal(small_plan, tmp_path):
     """RMPv2 R1 g (N2): with false alarms the fast engine draws other values than the Python engine (its own
-    generators), with the same laws: over 6 seeds, the false alarms and the echo detections of the two engines agree
-    within 3 sigma (Poisson), and the false alarms' mean range within 3 standard errors."""
+    generators), with the same laws: over 4 seeds, the false alarms and the echo detections of the two engines agree
+    within 3 sigma (Poisson), and the false alarms' mean range within 3 standard errors. (Shortened by the user, 13
+    December 2026: 4 seeds of 1 s at Pfa 0.2 instead of 6 of 20 s at 0.05 -- the false alarms cost nothing, the
+    simulated time does: about 800 false alarms, 2400 detections, a 12 % gap seen instead of 4 %, 62 min -> 35 s.)"""
     import math
     from radar.loop import engine as le
     from radar.loop import fastengine as fe
@@ -732,13 +735,13 @@ def test_fast_engine_draws_statistically_equal(small_plan, tmp_path):
     inputs = _fast_inputs(res)
     tp = str(tmp_path / "t.tables.pkl")
     n_fa, n_det, r_fa = [0, 0], [0, 0], [[], []]
-    for seed in range(6):
+    for seed in range(4):
         a = le.Engine(inputs, mission, seed=seed, tables_path=tp)
         b = fe.FastEngine(inputs, mission, seed=seed, tables_path=tp)
-        b.p_fa[b.p_valid] = 0.05
-        a.outcome.fa = {k: 0.05 for k in set(a.outcome.fa) | {(sid, f) for sid in b.sched.sector_ids
-                                                               for f in range(4)}}
-        for i, r in enumerate((a.run_to(20.0, 1.0), b.run_to(20.0, 1.0))):
+        b.p_fa[b.p_valid] = 0.2
+        a.outcome.fa = {k: 0.2 for k in set(a.outcome.fa) | {(sid, f) for sid in b.sched.sector_ids
+                                                              for f in range(4)}}
+        for i, r in enumerate((a.run_to(1.0, 1.0), b.run_to(1.0, 1.0))):
             n_fa[i] += sum(x.echo_index == -1 for x in r.detections)
             n_det[i] += sum(x.echo_index >= 0 for x in r.detections)
             r_fa[i] += [x.range_km for x in r.detections if x.echo_index == -1]

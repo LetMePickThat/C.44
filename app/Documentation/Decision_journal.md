@@ -3489,3 +3489,10 @@ environment). A search volume says where tracks FORM, not where they live. Decis
   moved to the slow tier).
 - **Track velocity vector: a bare curve** (user, 13 December 2026), no arrowhead; **a double-click on a radar track
   centres the view on it and follows it**, as on an object of the truth (user, 13 December 2026); checked offscreen.
+- **The two giant tests shortened** (user, 13 December 2026; measured first: the small plan 25 s once, then about
+  4 s for an engine's first simulated second and 10 s for each next one, the Python and the fast engine alike on this
+  case; the number of false alarms costs nothing): test_fast_engine_draws_statistically_equal 4 seeds of 1 s at Pfa
+  0.2 (was 6 of 20 s at 0.05; about 800 false alarms and 2400 detections, a 12 % gap seen at 3 sigma instead of 4 %),
+  62 min -> 48 s; test_fast_engine_equals_the_python_engine 2 s / 1 s / 1 s (was 20 / 4 / 3 s), exact equality kept,
+  12 min -> 39 s. Both still in the slow tier (> 10 s). Noted: the fast engine is not faster than the Python engine on
+  this one-sector case (to look at later).
