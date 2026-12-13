@@ -99,3 +99,44 @@ def test_rt30_background_sky_gives_the_last_finished_result_and_its_age():
     finally:
         bg.close()
 
+
+def test_rt31_coarse_rise_map_against_body_rise_k():
+    """[D] #31 (section 10): the coarse rise map of a large body (its disk convolved with the azimuthal-mean RX
+    pattern by FFT, tool.display.rt.sky_coarse_step_lam_d) gives body_rise_k's rise within 0.25 dB of T_sys at every
+    direction tried (deep inside the disk, across the limb, outside; 0.14 dB at worst measured on the 72 face cases
+    of section 10), within 3 % deep inside the disk."""
+    from radar.plan import optimizer as mo
+    from radar.rf import radar_model as rm, sky as skym
+    from radar.rt import livesky as ls
+    body = skym.parse(_small_sky(phi=mo.FACE_PHI[0] + 10.0, eps=5.0, radius=30.0)).bodies[0]
+    fr = mo.face_frame(mo.FACE_PHI[0])
+    rng = np.random.default_rng(31)
+    ph = mo.FACE_PHI[0] + rng.uniform(-60.0, 60.0, 600)
+    ep = rng.uniform(-60.0, 60.0, 600)
+    dirs = skym.unit(ph, ep)
+    n, eu, ev = (np.asarray(x, dtype=float) for x in fr)
+    keep = dirs @ n > 0.3
+    dirs = dirs[keep]
+    ex = skym.body_rise_k(body, "S", 2.77, -30.0, fr, dirs)
+    u0, h, mp = ls.coarse_rise_map(body, "S", 2.77, -30.0, fr, 0.25)
+    co = ls._bilinear(u0, h, mp, dirs @ eu, dirs @ ev)
+    t0 = rm.BANDS["S"].t_sys_k
+    err_db = 10.0 * np.log10((t0 + co) / (t0 + ex))
+    assert float(np.abs(err_db).max()) < 0.25
+    deep = np.arccos(np.clip(dirs @ np.array(body.c), -1.0, 1.0)) < body.radius_rad - np.radians(5.0)
+    assert deep.any() and np.allclose(co[deep], ex[deep], rtol=0.03)
+
+
+def test_rt31_coarse_sky_layer_only_for_large_bodies():
+    """[D] #31: with the coarse live sky on, a body of at least tool.display.rt.sky_coarse_body_deg gets a coarse layer,
+    a smaller one (the Sun) keeps the exact rise; off (the default), every layer is exact."""
+    from radar.rf import sky as skym
+    from radar.rt import livesky as ls
+    sky = {"bodies": [{"id": "MOON", "type": "moon", "phi_deg": 0.0, "eps_deg": 0.0, "angular_radius_deg": 30.0},
+                      {"id": "SUN", "type": "sun", "phi_deg": 90.0, "eps_deg": 0.0, "angular_radius_deg": 0.27}]}
+    for coarse, want in ((True, {"MOON": True, "SUN": False}), (False, {"MOON": False, "SUN": False})):
+        live = ls.LiveSky(0.0, 0.0, coarse=coarse)
+        eff = live.effective(sky)
+        lays = live.layers(eff, skym.parse(eff), "S", 2.77, -30.0, 100)
+        got = {lay.body.id: lay.coarse_step > 0.0 for lay in lays[:-1]}
+        assert got == want
