@@ -741,7 +741,7 @@ def _texture(body: str) -> Optional[pv.Texture]:
     return tex
 
 
-@lru_cache(maxsize=8)
+@lru_cache(maxsize=None)        # (user, 13 December 2026: the moons' map edges make more than 8 keys, rebuilt each switch)
 def _body_mesh(radius_km: float, n_lon: int = 180, n_lat: int = 90, lon_left: float = -180.0,
                sense: int = 1) -> pv.PolyData:
     """Sphere in the body-fixed frame (Z the pole, X the prime meridian) with equirectangular texture coordinates:
@@ -823,6 +823,7 @@ def _rings_mesh() -> pv.PolyData:
     return ring
 
 
+@lru_cache(maxsize=1)                             # (read once: user, 13 December 2026, faster view switches)
 def _rings_texture() -> Optional[pv.Texture]:
     path = TEXTURE_DIR / "saturn_rings.png"
     if not path.exists():
@@ -1285,9 +1286,13 @@ def _add_atmosphere(p, name: str):
     """The Earth's atmosphere: translucent shells (ATM_SHELLS x a unit radius, placed by the Earth's matrix) drawn
     by their far (inner) faces only, so the Earth hides their middle and they show as a halo at the limb, brighter
     at the surface where they overlap."""
-    shells = pv.merge([_body_mesh(k) for k in ATM_SHELLS])
-    return p.add_mesh(shells, color=ATM_COLOR, opacity=ATM_OPACITY, lighting=False, culling="front", name=name,
+    return p.add_mesh(_atm_mesh(), color=ATM_COLOR, opacity=ATM_OPACITY, lighting=False, culling="front", name=name,
                       render=False)
+
+
+@lru_cache(maxsize=1)                             # (merged once: user, 13 December 2026, faster view switches)
+def _atm_mesh() -> pv.PolyData:
+    return pv.merge([_body_mesh(k) for k in ATM_SHELLS])
 
 
 def _add_sun_halo(p, name: str):
@@ -3137,8 +3142,11 @@ class SimView(QWidget):
         framing."""
         p = self.plotter
         saved = camera if camera is not None else (self._camera_state() if keep_camera else None)
-        p.clear()
-        self._body_looks = {}                         # (the bodies' textures and lighting of the actors just removed)
+        keep = self._kept_actors()
+        self._clear_keeping(keep)
+        # (the bodies' textures and lighting of the actors just removed; those of the kept bodies stay)
+        self._body_looks = {k: v for k, v in self.__dict__.get("_body_looks", {}).items()
+                            if k.startswith("body_")} if keep else {}
         if getattr(self, "_front_ren", None) is not None:
             self._front_ren.RemoveAllViewProps()       # (the layer over the scene: the node's former actors)
         p.set_background(BG_COLOR)
@@ -3151,28 +3159,99 @@ class SimView(QWidget):
                 self._draw_volumes(force=True)
             p.render()
             return
-        if self._global():
-            self._build_global()
-        else:
-            self._build_ship()
-        if saved is not None:
-            cam = p.camera
-            cam.SetPosition(*saved[0])
-            cam.SetFocalPoint(*saved[1])
-            cam.SetViewUp(*saved[2])
-            cam.SetViewAngle(saved[3])
-            v3.reset_view_angle(cam)                  # (a view saved with a widened field: back to its value)
-            if saved[4] is not None:
-                p._pivot = saved[4]
-            p.renderer.ResetCameraClippingRange()
-            self._centre_pending = False              # (a centred body followed, not framed again)
+        self._in_camera = True                        # (user, 13 December 2026: the camera's ten or so changes below
+        try:                                          # each redrew the symbols, rings and marks: once, after)
+            if self._global():
+                self._build_global()
+            else:
+                self._build_ship()
+            if saved is not None:
+                cam = p.camera
+                cam.SetPosition(*saved[0])
+                cam.SetFocalPoint(*saved[1])
+                cam.SetViewUp(*saved[2])
+                cam.SetViewAngle(saved[3])
+                v3.reset_view_angle(cam)                  # (a view saved with a widened field: back to its value)
+                if saved[4] is not None:
+                    p._pivot = saved[4]
+                p.renderer.ResetCameraClippingRange()
+                self._centre_pending = False              # (a centred body followed, not framed again)
+        finally:
+            self._in_camera = False
+        self._on_camera()
         self._draw_frame()
         self._draw_volumes(force=True)
 
+    def _kept_actors(self) -> list:
+        """The actors a rebuild keeps (user, 13 December 2026: a view switch took up to 1 s, mostly rebuilding the
+        fifty celestial bodies and the ship model and loading their textures again): the global view's bodies and
+        the model, built once and hidden while unused; none when one of them left the renderer."""
+        ren = self.plotter.renderer
+        out = []
+        for acts in (list(self.__dict__.get("_global_bodies", {}).values()),
+                     (self.__dict__.get("_model_kept") or {}).get("actors", [])):
+            if acts and all(ren.HasViewProp(a) for a in acts):
+                out += acts
+        return out
+
+    def _clear_keeping(self, keep: list) -> None:
+        """plotter.clear() but for the actors kept, hidden (their meshes and textures left loaded: user, 13 December
+        2026, faster view switches)."""
+        p = self.plotter
+        if not keep:
+            p.clear()
+            return
+        ren = p.renderer
+        kept = {a.GetAddressAsString("") for a in keep}
+        props = ren.GetViewProps()
+        for a in [props.GetItemAsObject(i) for i in range(props.GetNumberOfItems())]:
+            addr = a.GetAddressAsString("")
+            if addr not in kept:
+                ren._labels.pop(addr, None)
+                if hasattr(a, "GetTexture") and a.GetTexture() is not None:
+                    a.SetTexture(None)                 # (the maps are shared, _texture: a removal unloaded the kept
+                ren.RemoveViewProp(a)                  # bodies' maps, loaded again at the next render, 0.1 s)
+        for a in keep:
+            a.SetVisibility(False)
+        ren.remove_all_lights()
+        p.scalar_bars.clear()
+        p.mesh = p.mapper = None
+        ren.Modified()
+
     def _build_global(self) -> None:
         p, tr = self.plotter, self.truth
-        self._actor_cache = {}
         body = tr.body
+        glob = self.__dict__.get("_global_bodies", {})
+        if glob and all(p.renderer.HasViewProp(a) for a in glob.values()):
+            for a in glob.values():                    # the bodies built before, shown again as built (user, 13 Dec
+                a.SetVisibility(True)                  # 2026: faster view switches)
+            self._actor_cache = dict(glob)
+        else:
+            self._actor_cache = {}
+            self._body_looks = {}
+            self._build_bodies()
+            self._global_bodies = {n: a for n, a in p.actors.items() if n.startswith("body_")}
+        # the Sun the only light (user, 30 October 2026): a point light at its centre, no fall-off, so that every
+        # body is lit from its own direction to the Sun (a light of parallel rays from its direction seen from the
+        # central body lit Jupiter or Phobos from a wrong side); no headlight: the night sides dark but for the
+        # bodies' small ambient part (BODY_AMBIENT)
+        self._sun_light = pv.Light(light_type="scene light", intensity=1.0)
+        self._sun_light.positional = True
+        self._sun_light.cone_angle = 180.0                  # (a point light, not a spot)
+        self._sun_light.attenuation_values = (1.0, 0.0, 0.0)
+        p.add_light(self._sun_light)
+        self._add_model()                              # OWNSHIP's model, placed at each frame (user, 30 October 2026)
+        self._compute_markers()
+        extent = max(float(np.nanmax(np.abs(tr.r_km))) if np.isfinite(tr.r_km).any() else 0.0, 2.0 * body.radius_km)
+        self._home = (-extent, extent, -extent, extent, -extent, extent)
+        p.camera.up = tuple(self._turn_axis())         # level with the mouse rotation's vertical
+        p.renderer.reset_camera(render=False, bounds=self._home)   # (no render of the half-built scene: user, 13 Dec 2026)
+        p._pivot = (0.0, 0.0, 0.0)
+        self._centre_pending = True
+
+    def _build_bodies(self) -> None:
+        """The global view's celestial bodies (once: _build_global)."""
+        p = self.plotter
         for b in ("earth", "moon"):                    # both bodies in every scenario, placed at each frame
             rad = float(scn.bodies()[b]["radius_km"])
             tex = _texture(b)
@@ -3193,23 +3272,6 @@ class SimView(QWidget):
                    lighting=False, opacity=1.0 if tex is not None else 0.5, name="body_saturn_rings", render=False)
         for name in MOON_DATA:                          # the moons: unit spheres, Phobos its shape (km), lit
             self._add_moon_mesh(p, name, f"body_{name}", lit=True)
-        # the Sun the only light (user, 30 October 2026): a point light at its centre, no fall-off, so that every
-        # body is lit from its own direction to the Sun (a light of parallel rays from its direction seen from the
-        # central body lit Jupiter or Phobos from a wrong side); no headlight: the night sides dark but for the
-        # bodies' small ambient part (BODY_AMBIENT)
-        self._sun_light = pv.Light(light_type="scene light", intensity=1.0)
-        self._sun_light.positional = True
-        self._sun_light.cone_angle = 180.0                  # (a point light, not a spot)
-        self._sun_light.attenuation_values = (1.0, 0.0, 0.0)
-        p.add_light(self._sun_light)
-        self._add_model()                              # OWNSHIP's model, placed at each frame (user, 30 October 2026)
-        self._compute_markers()
-        extent = max(float(np.nanmax(np.abs(tr.r_km))) if np.isfinite(tr.r_km).any() else 0.0, 2.0 * body.radius_km)
-        self._home = (-extent, extent, -extent, extent, -extent, extent)
-        p.camera.up = tuple(self._turn_axis())         # level with the mouse rotation's vertical
-        p.reset_camera(render=False, bounds=self._home)
-        p._pivot = (0.0, 0.0, 0.0)
-        self._centre_pending = True
 
     def _compute_markers(self) -> None:
         """The events' places, drawn at each frame (_draw_markers); L5: those within the run computed so far."""
@@ -3896,6 +3958,14 @@ class SimView(QWidget):
     def _add_model(self) -> None:
         """The ship model (hull and arrays) at its true size in km, in the ship's frame."""
         p = self.plotter
+        kept = self.__dict__.get("_model_kept")
+        if kept and all(p.renderer.HasViewProp(a) for a in kept["actors"]):
+            for a in kept["actors"]:                     # built before: shown again as built (user, 13 December 2026:
+                a.SetUserMatrix(None)                    # faster view switches)
+                a.SetScale(KM_PER_MODEL_UNIT, KM_PER_MODEL_UNIT, KM_PER_MODEL_UNIT)
+                a.SetVisibility(True)
+            self._model = kept
+            return
         acts = []
         ship = cgeo.build_ship()
         for i, part in enumerate(ship["hull"]):
@@ -3905,7 +3975,7 @@ class SimView(QWidget):
             acts.append(p.add_mesh(d["mesh"], color=d["color"], name=f"model_array_{d['k']}", render=False))
         for a in acts:                                   # the model's scene units to km
             a.SetScale(KM_PER_MODEL_UNIT, KM_PER_MODEL_UNIT, KM_PER_MODEL_UNIT)
-        self._model = {"actors": acts}
+        self._model = self._model_kept = {"actors": acts}
         self._model_r_km = KM_PER_MODEL_UNIT * max(float(np.max(np.linalg.norm(part["mesh"].points, axis=1)))
                                                    for part in ship["hull"] + ship["arrays"])
 
