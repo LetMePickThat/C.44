@@ -247,7 +247,7 @@ class Toggle(QCheckBox):
         fm = self.fontMetrics()
         if self.BUTTON:
             w = self._key_w()
-            return QSize(2 * w - 1 if self.off_text else w, fm.height() + 8)
+            return QSize(w, fm.height() + 8)              # (a pair: two half keys in one key's box)
         return QSize(self._off_w() + self.TRACK_W + self.GAP + fm.horizontalAdvance(self.text()) + 2,
                      max(self.TRACK_H, fm.height()) + 4)
 
@@ -256,8 +256,7 @@ class Toggle(QCheckBox):
 
     def hitButton(self, pos) -> bool:
         if self.BUTTON:
-            n = 2 if self.off_text else 1
-            return 0 <= pos.x() < n * self._key_w() and 0 <= pos.y() < self.height()
+            return 0 <= pos.x() < self._key_w() and 0 <= pos.y() < self.height()
         return self.rect().contains(pos)
 
     def mousePressEvent(self, event) -> None:
@@ -268,7 +267,7 @@ class Toggle(QCheckBox):
         """A pair of keys (the mission look): the key clicked is lit (one of the two at a time), not a flip."""
         x = getattr(self, "_press_x", None)
         if self.BUTTON and self.off_text and x is not None:
-            self.setChecked(x >= self._key_w())
+            self.setChecked(x >= (self._key_w() + 1) // 2)
             self._press_x = None
         else:
             super().nextCheckState()
@@ -303,13 +302,13 @@ class Toggle(QCheckBox):
         on, h = self.isChecked(), self.height()
         if self.BUTTON:                       # (the mission look: a coloured key, as Truth / Radar / Both)
             if self.off_text:                 # a two-way choice: [off_text][text], the chosen one full
-                w0 = self._key_w()
+                w0 = (self._key_w() + 1) // 2      # (two halves of one key's box, user 13 December 2026)
                 # two keys side by side, their common edge shared (user, 13 December 2026), the lit one on top
                 for lit_first in (False, True):
                     if (not on) == lit_first:
                         self._paint_key(p, QRect(0, 0, w0, h), self.off_text, not on)
                     else:
-                        self._paint_key(p, QRect(w0 - 1, 0, w0, h), self.text(), on)
+                        self._paint_key(p, QRect(w0 - 1, 0, self._key_w() - w0 + 1, h), self.text(), on)
             else:
                 self._paint_key(p, QRect(0, 0, self._key_w(), h), self.text(), on)
             return

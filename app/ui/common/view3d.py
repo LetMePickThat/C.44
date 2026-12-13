@@ -159,11 +159,15 @@ def pair(first: QWidget, off_label: QLabel, second: QWidget) -> Tuple[QFrame, QW
     lay = QHBoxLayout(left)
     lay.setContentsMargins(OPTION_MARGIN, PAIR_PAD, 0, PAIR_PAD)
     lay.addWidget(first)
-    if not PAIR_BOX:                  # the mission look (user, 13 December 2026): the option's keys joined to the key
-        lay.setSpacing(0)             # they refine, on one line
-        lay.addWidget(second)
-        lay.addStretch(1)
-        return frame, left, QWidget()
+    if not PAIR_BOX:                  # the mission look (user, 13 December 2026): the option's keys under the key they
+        from PyQt5.QtWidgets import QVBoxLayout   # refine, in a box of its size
+        cell = QWidget()
+        col = QVBoxLayout(cell)
+        col.setContentsMargins(OPTION_MARGIN, PAIR_PAD, 0, PAIR_PAD)
+        col.setSpacing(0)
+        col.addWidget(first, 0, Qt.AlignLeft)
+        col.addWidget(second, 0, Qt.AlignLeft)
+        return frame, cell, QWidget()
     lay.addStretch(1)
     lay.addWidget(off_label)
     right = row(second)
@@ -194,15 +198,16 @@ def options_grid(sections: Sequence[Tuple[QLabel, Sequence[Item]]]) -> QGridLayo
         line += 1
         col = 0
         for w in ws:
-            if isinstance(w, tuple):
+            if isinstance(w, tuple) and not PAIR_BOX:     # (joined keys: one cell, the option under its key)
+                grid.addWidget(w[1], line, col)
+                col = (col + 1) % OPTION_COLUMNS
+                line += 0 if col else 1
+            elif isinstance(w, tuple):
                 line += 1 if col else 0
                 col = 0
                 grid.addWidget(w[0], line, 0, 1, OPTION_COLUMNS)
-                if PAIR_BOX:
-                    grid.addWidget(w[1], line, 0)
-                    grid.addWidget(w[2], line, 1)
-                else:                                    # (joined keys: the whole line)
-                    grid.addWidget(w[1], line, 0, 1, OPTION_COLUMNS)
+                grid.addWidget(w[1], line, 0)
+                grid.addWidget(w[2], line, 1)
                 line += 1
             else:
                 grid.addWidget(w, line, col)

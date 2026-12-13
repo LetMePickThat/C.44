@@ -1523,7 +1523,8 @@ class SimView(QWidget):
                 b.setStyleSheet(
                     f"QToolButton {{ background: {k.KEY_OFF}; border: 1px solid {k.KEY_OFF_EDGE}; border-radius: 0; "
                     f"padding: 3px 0; }} QToolButton:checked {{ background: {k.KEY_ON}; "
-                    f"border: 1px solid {k.KEY_ON_EDGE}; }}" + ("" if not self.view_buttons else
+                    f"border: 1px solid {k.KEY_ON_EDGE}; }} QToolButton:disabled {{ background: {k.KEY_OFF}; "
+                    f"color: {k.KEY_TEXT_OFF}; border: 1px solid {k.KEY_TEXT_OFF}; }}" + ("" if not self.view_buttons else
                                                                " QToolButton, QToolButton:checked { border-left: none; }"))
                 b.setMinimumWidth(b.fontMetrics().horizontalAdvance("M" * 14) + 8)
             else:
@@ -2274,6 +2275,7 @@ class SimView(QWidget):
         """P1 (user, 29 October 2026): no control of the view (its panel, the events, the playback bar, the state)
         before a file is created or opened; the 3D view alone."""
         self._controls = on
+        self.view_panel.setEnabled(on)                  # (no scenario: every key shown, greyed; user 13 December 2026)
         on = True                                       # (user, 13 December 2026: every element of the UI shown at
         self.view_panel.setVisible(on)                  # start, a scenario loaded or not)
         radar_only = (self.lb_pace, *self.radar_view_buttons.values())

@@ -818,7 +818,8 @@ class ScenarioTab(QWidget):
         """P1 (user, 29 October 2026): before a file is created or opened, the 3D view alone (no editor, no
         controls, no playback, no status); after, everything."""
         self.loaded = on
-        self.left_col.setVisible(True)                # (user, 13 December 2026: every element shown at start)
+        self.left_col.setVisible(True)                # (user, 13 December 2026: every element shown at start,
+        self.left_col.setEnabled(on)                  # greyed until a file is created or opened)
         for w in (self.file_label, self.status):
             w.setVisible(True)
         if hasattr(self.preview, "set_controls_visible"):
