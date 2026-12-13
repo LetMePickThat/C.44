@@ -103,7 +103,7 @@ def main() -> int:
     arg = sys.argv[1] if len(sys.argv) > 1 else None
     path = arg if arg and arg != "--new" else None     # a single mission file, or a former mission / scenario file
     win = MainWindow(md.empty_mission(), path)
-    win.show_default()                     # tool.display.window_size, or maximised on a smaller screen
+    win.showMaximized()                    # maximised on its screen, as the Scenario Editor and the Player (user, 13 Dec 2026)
     rc = app.exec_()
     from suite import controls as _uc
     _uc.exit_now(rc)          # (no waiting for a calculation still running: user, 29 November 2026)
