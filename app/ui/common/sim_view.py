@@ -315,6 +315,11 @@ LOG_DEPTH_GLSL = (f"gl_FragDepth = clamp(log(1.0 / (gl_FragCoord.w * {LOG_DEPTH_
 MOON_NAMES = {n.capitalize(): n for n in eph.MOON_NAMES}
 MOON_DATA = {n: dict(eph._MOONS[n]) for n in eph.MOON_NAMES}
 MOON_PART_PX = 12.0                               # px: a moon's dot (and name) only this far from its planet's (D)
+# CEL OBJS PART (user, 13 December 2026): the wire spheres in hues the interface never uses (not the volumes' grey,
+# the faces' blue / orange / green, the identities, the plots' yellow, the tracks' cyan / magenta, the keys): rose
+# for the Sun, lavender for the Earth and the planets, sand for the Moon and the moons (D)
+WIRE_COLORS = {"sun": "#d47fa6", "earth": "#9d8ee0", "moon": "#c2a173"}
+WIRE_PLANET, WIRE_MOON = "#9d8ee0", "#c2a173"
 WIRE_STEP_DEG = 15.0                              # CEL OBJS PART: the wire spheres' grid (user, 13 Dec 2026; D)
 MOON_COLOR = "#b4b0aa"                            # (D) and a few of their own:
 MOON_COLORS = {"io": "#e3cf6a", "europa": "#e6dfd0", "ganymede": "#a99d8f", "callisto": "#6f665c",
@@ -5317,7 +5322,8 @@ class SimView(QWidget):
                 prop.SetLighting(False)
                 prop.SetColor(0.0, 0.0, 0.0)                    # (the far side's lines hidden)
                 if wire is None:
-                    wire = self._wire_sphere(name, a, PLANET_COLORS.get(key, MOON_COLORS.get(key, MOON_COLOR)))
+                    wire = self._wire_sphere(name, a, WIRE_COLORS.get(key, WIRE_MOON if key in MOON_DATA
+                                                                      else WIRE_PLANET))
                 wire.SetUserMatrix(a.GetUserMatrix())
                 wire.SetVisibility(a.GetVisibility())
             else:
