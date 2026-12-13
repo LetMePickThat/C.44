@@ -1820,17 +1820,22 @@ class SimView(QWidget):
         if not uc.Toggle.BUTTON:
             head.addStretch(1)
         # (Recenter view on the second line, user 13 December 2026: it set the column's width on the first)
-        vcol.addLayout(head)
+        if uc.Toggle.BUTTON:                          # (Recenter view beside Global view, in the second column:
+            top = QGridLayout()                       #  user 13 December 2026; the grid's columns as the options')
+            top.setContentsMargins(0, 0, 0, 0)
+            top.addLayout(head, 0, 0, Qt.AlignLeft | Qt.AlignTop)
+            top.addWidget(self.bt_recentre, 0, 1, Qt.AlignLeft | Qt.AlignTop)
+            top.setColumnStretch(2, 1)
+            vcol.addLayout(top)
+        else:
+            vcol.addLayout(head)
         # UI size on the second line, as in the RMP's panel (user, 13 December 2026: the view's options at the same
         # place and in the same order in the three tools: the views and Recenter view, UI size, then the sections)
         line2 = QHBoxLayout()
         line2.addWidget(self.ui_size.widget())
         line2.addStretch(1)
         self.hmi_size = None
-        if uc.Toggle.BUTTON:                          # (the standard keys: Recenter view on a third line, the
-            line3 = QHBoxLayout()                     # column three keys wide, user 13 December 2026)
-            line3.addWidget(self.bt_recentre)
-            line3.addStretch(1)
+        if uc.Toggle.BUTTON:                          # (the standard keys: HMI SIZE under TAC DISP SIZE)
             vcol.addLayout(line2)
             if v3.UiSize.COMPACT and theme.rationalised():
                 # HMI SIZE on its own line under TAC DISP SIZE (user, 13 December 2026): the whole HMI but the 3D
@@ -1845,7 +1850,6 @@ class SimView(QWidget):
                 line_h.addWidget(strip)
                 line_h.addStretch(1)
                 vcol.addLayout(line_h)
-            vcol.addLayout(line3)
         else:
             line2.addWidget(self.bt_recentre)
             vcol.addLayout(line2)
