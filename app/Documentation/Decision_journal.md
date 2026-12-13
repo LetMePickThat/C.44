@@ -3395,3 +3395,12 @@ environment). A search volume says where tracks FORM, not where they live. Decis
 - **Partition beam TX loss drawn blind** (found with G1): the play draws it per look whatever the target's real offset
   (0.5-17.6 dB, median 6.5 dB); the S RCS measure does not correct it (bias about -2 dB at high SNR). **User: a
   weakness to take up in V2** (Roadmap V2 table).
+- **Plots at the measured direction** (user, 13 December 2026): the Player drew each plot at the echo's TRUE direction
+  (the oracle's offsets), so the S plots sat on the target while the track, fed by the measured angles (noise and
+  alignment bias), stood aside. Now each detection carries the direction the radar measured (loop/confirm.py,
+  `dir_meas`) and the plot is drawn there; the true direction is never shown in the radar's view.
+- **Alignment bias 1.1 -> 0.5 mrad per axis** (user, 13 December 2026): the tile quality and the calibrations on
+  targets of opportunity bring it down. Comment: 0.029 deg per axis, 1/60 of the S beamwidth and 1/10 of the Ku one;
+  1.4 km of constant track offset at 2000 km (was 3.1 km); credible for a stiff, thermally controlled tile, the floor
+  being the S/Ku boresight registration and the drift between calibrations. Touches the confirmation, the tracking
+  and the exact calculation (core/track/tracking.py): N3 and refreeze to run.

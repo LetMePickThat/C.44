@@ -346,7 +346,9 @@ class RadarPlayer:
                 fa = d.echo_index < 0
                 c[2 if fa else 1, int(d.face)] += 1
                 lk = st.look_object(where[int(d.look_id)])
-                u = detection_dir(lk.dir_ship, d.face, d.off_u_deg, d.off_v_deg)
+                dm = getattr(d, "dir_meas", None)          # (user 13 Dec 2026: the measured direction, never Truth's)
+                u = np.asarray(dm, float) if dm is not None else detection_dir(lk.dir_ship, d.face, d.off_u_deg,
+                                                                                 d.off_v_deg)
                 self._plots.append(Plot(float(d.t_s), int(d.face), d.band, float(d.range_km),
                                         float(d.range_rate_mps), tuple(float(x) for x in u),
                                         tuple(float(x) for x in u * d.range_km), bool(fa), int(getattr(d, "job", -1)),

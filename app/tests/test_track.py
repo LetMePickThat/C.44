@@ -248,3 +248,20 @@ def test_cms_behaviour_separation_and_manoeuvre():
     v3 = cms.ProvisionalCMS().evaluate(0.0, [cms.TrackReport(5, (500.0, 0.0, 0.0), (-7.0, 0.0, 0.0), 0.1, {}, 4, man)])
     v4 = cms.ProvisionalCMS().evaluate(0.0, [cms.TrackReport(5, (500.0, 0.0, 0.0), (-7.0, 0.0, 0.0), 0.1, {}, 4, ch)])
     assert v3[5].score > v4[5].score
+
+
+def test_plots_show_the_measured_direction(plan_s2, tmp_path):
+    """User 13 December 2026: a detection carries the direction the radar measured (its noise and the alignment bias),
+    what the plot shows; never the oracle's true direction."""
+    from core.track import tracking as trk
+    mission, res = plan_s2
+    f, _p = _engines(res, mission, tmp_path, _fixed)
+    rf = f.run_to(10.0, 1.0)
+    dets = [d for d in rf.detections if d.echo_index >= 0]
+    assert dets and all(d.dir_meas is not None for d in dets)
+    errs = []
+    for d in dets:
+        u, _r, _vr = _fixed(d.t_s)
+        errs.append(math.degrees(math.acos(min(1.0, float(np.asarray(d.dir_meas) @ u)))))
+    bias = math.degrees(math.sqrt(2.0) * 1e-3 * trk.BIAS_MRAD)
+    assert min(errs) > 0.0 and np.median(errs) >= 0.5 * bias

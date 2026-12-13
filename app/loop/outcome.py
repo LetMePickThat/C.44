@@ -58,6 +58,8 @@ class Detection:
     snr_db: float                     # the signal SNR (true echo) or the statistic's excess (false alarm)
     echo_index: int
     job: int = -1                     # gap E: its confirmation (loop/confirm.py; -2: a known plot, not confirmed again)
+    dir_meas: Optional[Tuple[float, float, float]] = None   # the direction the radar measured (ship frame, unit;
+                                      # loop/confirm.py, with its noise and bias): what the plot shows (user 13 Dec)
 
 
 class Outcome:

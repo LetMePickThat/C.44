@@ -228,17 +228,19 @@ class ConfirmManager:
         has none, or it falls in the gate of a confirmed plot / a confirmation in progress: _set_job(det, -2)), else the
         cycle at which it enters the queue (det.job = its confirmation)."""
         sc = self.secs.get(sid)
-        if sc is None:
-            return None
         n_f, e_u, _e_v = self._face(look.face)
         d0 = np.asarray(look.dir_ship, float)
         d_true = offset_dir(d0, n_f, e_u, det.off_u_deg, det.off_v_deg)
         snr = 10.0 ** (det.snr_db / 10.0)
         hp = float(look.hpbw_deg)
         sig = trk.K_ML_S * hp / math.sqrt(max(snr, 1e-12))
-        ex = self.bias_deg + sig * float(self.rng.standard_normal())
-        ey = self.bias_deg + sig * float(self.rng.standard_normal())
+        rng = self.rng if sc is not None else self.rng_char       # (no confirmation: its draws left as they were)
+        ex = self.bias_deg + sig * float(rng.standard_normal())
+        ey = self.bias_deg + sig * float(rng.standard_normal())
         d_meas = offset_dir(d_true, n_f, e_u, ex, ey)
+        object.__setattr__(det, "dir_meas", tuple(float(x) for x in d_meas))    # (the plot shows what was measured)
+        if sc is None:
+            return None
         d_in = self.rot(look.t_s) @ d_meas
         wf = self.plans[sid]["wf"][i_bin]
         cell = 0.15 / max(float(getattr(wf, "sig_bw_mhz", 1.0)), 1e-6)
