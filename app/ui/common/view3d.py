@@ -238,6 +238,32 @@ def options_grid(sections: Sequence[Tuple[QLabel, Sequence[Item]]]) -> QGridLayo
 GRID_PACKED = False               # the mission look (ui/theme): the columns of keys close together
 
 
+def sub_field(text: str, field: QWidget, edge: str = "#6c7279") -> QWidget:
+    """A field under its key (user, 13 December 2026: DURATION under OBJ TRLS), in a box of the key's size: its legend
+    in the left half, its value in the right half (no arrows: typed or the wheel)."""
+    from ui.common import controls as uc
+    from PyQt5.QtWidgets import QAbstractSpinBox
+    size, half = uc.std_key_size(), uc.sub_key_w()
+    legend = QLabel(text)
+    legend.setFixedSize(half, size.height())
+    legend.setAlignment(Qt.AlignCenter)
+    legend.setStyleSheet(f"QLabel {{ border: 1px solid {edge}; padding: 0; }}")
+    if isinstance(field, QAbstractSpinBox):
+        field.setButtonSymbols(QAbstractSpinBox.NoButtons)
+        field.setAlignment(Qt.AlignCenter)
+    field.setFixedSize(size.width() - half, size.height())
+    field.setStyleSheet(f"{type(field).__name__} {{ border: 1px solid {edge}; border-left: none; min-height: 0; "
+                        f"padding: 0; }}")
+    strip = QWidget()
+    strip.setFixedSize(size)
+    lay = QHBoxLayout(strip)
+    lay.setContentsMargins(0, 0, 0, 0)
+    lay.setSpacing(0)
+    lay.addWidget(legend)
+    lay.addWidget(field)
+    return strip
+
+
 def boxed_field(text: str, field: QWidget, edge: str = "#6c7279") -> QWidget:
     """A legend in its box with its value field in another box joined to it, of the keys' height (user, 13 December
     2026: DURATION)."""

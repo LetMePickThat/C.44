@@ -1720,10 +1720,10 @@ class SimView(QWidget):
         self._categories = (
             ("Objects (truth layer)", (_row(self.cb_symbols), _row(self.cb_grouping),
                          _pair(self.cb_object_labels, self.lb_object_partial, self.tg_object_full),
-                         _row(self.cb_trails), _row(self.cb_planned),
-                         _row(self.cb_orbit), _row(self.cb_events), r_noses,
-                         v3.boxed_field("DURATION", self.sp_dur) if uc.Toggle.BUTTON
-                         else _row(self.lb_dur, self.sp_dur))),
+                         _pair(self.cb_trails, QLabel(), v3.sub_field("DUR", self.sp_dur)) if uc.Toggle.BUTTON
+                         else _row(self.cb_trails), _row(self.cb_planned),
+                         _row(self.cb_orbit), _row(self.cb_events), r_noses)
+             + (() if uc.Toggle.BUTTON else (_row(self.lb_dur, self.sp_dur),))),
             ("Ship", (_row(self.cb_axes), _row(self.cb_volumes), _row(self.cb_volume_labels), r_zones, r_rings,
                       proj_pair)),
             ("Radar", (_row(self.bt_beams), _row(self.bt_show_fa), _row(self.bt_s_plots), _row(self.bt_plot_data),
