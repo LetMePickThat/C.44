@@ -11,9 +11,10 @@ the navigation stream and the oracle's answer to a look): the radar never sees t
 Outputs next to the mission file (I7): the radar journal <mission>.radar.npz (radar/loop/journal.py) and the scoring file
 <mission>.scoring.npz (the association echo -> body, Truth side, for 6.6). Step 6.4-1: no look executed yet (6.4-2).
 
-Real-time model (RT-6, Documentation/Realtime_pointing_model.md section 12, 13 December 2026): prepare(model=) chooses
+Real-time model (RT-6 and RT-6b, Documentation/Realtime_pointing_model.md section 12, 13 December 2026): prepare(model=) chooses
 the model played: "realtime" (the live plan computed again on triggers and adopted in place by the running engine,
-radar/loop/replan.RealTimePlans; the Player's default, tool.display.rt.player_model), "mission_plans" (the current set;
+radar/loop/replan.RealTimePlans, computed off the play's path and adopted a lag later; the Player's default,
+tool.display.rt.player_model), "mission_plans" (the current set;
 none: RULES LIGHT online, said), "light_online"; None: the former automatic rule (the mission plans when current, else
 RULES LIGHT online, said). Headless, the same RealTimePlans at the same check instants (played = headless).
 
@@ -310,8 +311,11 @@ def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
         t_c = rt.next_check(eng.t)
         if t_c <= eng.t + 1e-9:
             rec = rt.check(eng, t_c)
-            if rec is not None and stage_cb and (rec["changed"] or rec["why"] not in ("period", "sky")):
-                stage_cb(f"real-time update at t = {t_c:g} s ({rec['why']}): {rec['plan_wall_s']:.2f} s, "
+            if rec is not None and stage_cb and rec.get("error"):
+                stage_cb(f"real-time update of t = {rec['t_asked_s']:g} s failed ({rec['error']}): plan kept")
+            elif rec is not None and stage_cb and (rec["changed"] or rec["why"] not in ("period", "sky")):
+                stage_cb(f"real-time update of t = {rec['t_asked_s']:g} s ({rec['why']}) at t = {t_c:g} s: "
+                         f"{rec['plan_wall_s']:.2f} s (waited {rec['wait_s']:.2f} s), "
                          f"{'adopted' if rec['changed'] else 'unchanged'}, sky age {rec['sky_age_s']:.0f} s")
             continue
         seg = eng.run_to(min(t_end, t_c), 1.0, tick_rt)

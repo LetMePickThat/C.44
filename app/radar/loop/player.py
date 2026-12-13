@@ -16,6 +16,8 @@ radar layer (R5m-b2) runs it in a worker thread and reads what it shows from it.
                tool.loop.pace_alert_frac of the asked speed, M4); the speeds of tool.loop.play_speeds (M13, x100 at most).
 
 RT-6 (Realtime_pointing_model.md section 12, 13 December 2026): RadarPlayer.set_planner(radar/loop/replan.RealTimePlans)
+(RT-6b, section 13: an update is computed off the play's path and adopted at a later instant; a play that reaches
+that instant first is held there)
 -- the engine advanced exactly to each check instant of the real-time model and checked there (its live updates in
 place at the same instants of scenario time as headless), each played step given to its meter; a restart (seek)
 adopts the live plan of the new instant at once.
@@ -224,13 +226,13 @@ class RadarPlayer:
             return t
 
     def hot_update(self, plan: dict, mission_resolved: Optional[dict] = None, rows_of=None,
-                   handover: Optional[bool] = None) -> dict:
+                   handover: Optional[bool] = None, prepared: Optional[dict] = None) -> dict:
         """RT-5 (Realtime_pointing_model.md section 11, 13 December 2026): the engine takes plan IN PLACE
         (FastEngine.hot_update), no restart: the looks shown (beams, recent pointings) kept -- the pointings are
         appended, their indices stay valid --, the revisit's memory of positions measured again from here. The
         engine's report."""
         with self._lock:
-            rep = self._eng.hot_update(plan, mission_resolved, rows_of, handover)
+            rep = self._eng.hot_update(plan, mission_resolved, rows_of, handover, prepared)
             self._shapes = None
             self.plan_t_s = float(plan.get("t_s", self._eng.t))
             self._rev_new_plan()
@@ -246,8 +248,8 @@ class RadarPlayer:
             if planner is not None:
                 planner.check(self._eng, float(self._eng.t), apply=self._hot_apply)
 
-    def _hot_apply(self, plan: dict, mission_resolved=None, rows_of=None, handover=None) -> dict:
-        return self.hot_update(plan, mission_resolved, rows_of, handover)
+    def _hot_apply(self, plan: dict, mission_resolved=None, rows_of=None, handover=None, prepared=None) -> dict:
+        return self.hot_update(plan, mission_resolved, rows_of, handover, prepared)
 
     def _rev_new_plan(self) -> None:
         """The revisit's memory of positions for the plan played now (its sector ids kept with the intervals)."""
@@ -271,6 +273,11 @@ class RadarPlayer:
         start = self._wall()
         gen = self._gen
         while True:
+            pl = getattr(self, "planner", None)
+            if pl is not None and hasattr(pl, "ready"):      # (RT-6b: an update due and not computed: waited for
+                left = None if budget_s is None else max(0.0, budget_s - (self._wall() - start))   # outside the
+                if not pl.ready(float(self._eng.t), left):   # lock; the play holds at its adoption instant)
+                    break
             with self._lock:
                 if self._gen != gen:
                     return float(self._eng.t)
@@ -280,11 +287,15 @@ class RadarPlayer:
                 if pl is not None:                      # (RT-6: checked exactly at its instants)
                     t_c = pl.next_check(eng.t)
                     if t_c <= eng.t + 1e-9:
+                        if hasattr(pl, "ready") and not pl.ready(float(eng.t), 0.0):
+                            continue                     # (an update just asked and already due: waited for above)
                         pl.check(eng, float(t_c), apply=self._hot_apply)
                         if self._gen != gen:
                             return float(self._eng.t)
                         eng = self._eng
                         t_c = pl.next_check(eng.t)
+                        if t_c <= eng.t + 1e-9:
+                            continue                     # (RT-6b: an update to adopt at this same instant)
                     dt = min(dt, t_c - eng.t)
                 if eng.t >= float(t_target) - 1e-12:
                     break

@@ -542,7 +542,11 @@ class BackgroundSky:
     get() whose inputs differed from that result's); 0 while it is the present one's. (RT-4 counted the time since the
     result's inputs instant, which also counted the time the result was still the present one.) max_age_s (RT-6, user
     decision #30): a stale result older than this is not used: get() waits for the volume's job (and for a job of the
-    newest inputs when that one was for older inputs) -- the pace slows rather than the fidelity drops."""
+    newest inputs when that one was for older inputs) -- the pace slows rather than the fidelity drops.
+    turn_reuse_deg (RT-6b, [D] #60, section 13 point 8): a result is still the present one's (age 0, nothing started)
+    while only the volume's place changed, by a turn on the faces of less than this since the result's inputs (the
+    same requirement, RX option, adopted sky, and relief -- the same code, or its own turned with the volume); 0: the
+    present inputs exactly (RT-3's rule)."""
 
     def __init__(self, live: Optional[LiveSky] = None, wait_first: bool = True):
         from concurrent.futures import ThreadPoolExecutor
@@ -557,7 +561,9 @@ class BackgroundSky:
         self._lock = threading.Lock()
         self.finished = 0                             # (RT-6) results finished so far: the "sky" trigger reads it
         self.max_age_s: Optional[float] = None        # (RT-6, #30) get()'s max_age_s when none is given
-        self.stats = {"fresh": 0, "stale": 0, "started": 0, "waited": 0, "wait_s": 0.0, "slowed": 0, "slow_s": 0.0}
+        self.turn_reuse_deg = 0.0                     # (RT-6b, [D] #60)
+        self.stats = {"fresh": 0, "near": 0, "stale": 0, "started": 0, "waited": 0, "wait_s": 0.0, "slowed": 0,
+                      "slow_s": 0.0}
 
     @property
     def lock(self):
@@ -580,10 +586,32 @@ class BackgroundSky:
             self._jobs[vid] = (key, self._jobs[vid][1])
         res = volume_sky(self.live, sec, sph, m, f_ghz, eff, band_name, adopted=True)
         with self._lock:
-            self._last[vid] = {"key": key, "res": res, "m": m, "t_s": float(t_s), "eff": eff,
+            self._last[vid] = {"key": key, "res": res, "m": m, "t_s": float(t_s), "eff": eff, "sec": dict(sec),
                                "done_wall": time.perf_counter()}
             self.finished += 1
         return res
+
+    def _near(self, last: dict, key: tuple, sec: dict) -> bool:
+        """[D] #60: the result `last` may stand for the inputs (key, sec): everything but the volume's place the same
+        (its requirement, RX option, window, adopted sky: key without the mask object), and its place the same turned
+        by less than turn_reuse_deg on the faces."""
+        tol = float(self.turn_reuse_deg)
+        a = last.get("sec")
+        if tol <= 0.0 or a is None or last["key"][1:] != key[1:]:
+            return False
+        turned = ("frame_m", "frame_eps_offset_deg", "_relief")
+        if any(repr(a.get(k)) != repr(sec.get(k)) for k in mo.SECTOR_GEOMETRY_FIELDS if k not in turned):
+            return False
+        m0, m1 = a.get("frame_m"), sec.get("frame_m")
+        if m0 is None or m1 is None:
+            return False
+        from radar.rt.mission import _turn_deg, turn_code
+        if _turn_deg(m1, m0) >= tol:
+            return False
+        if abs(float(sec.get("frame_eps_offset_deg", 0.0)) - float(a.get("frame_eps_offset_deg", 0.0))) >= tol:
+            return False
+        r0, r1 = a.get("_relief"), sec.get("_relief")
+        return r0 == r1 or (bool(r0) and bool(r1) and turn_code(r0, m0, m1) == r1)
 
     def _start(self, vid, key) -> tuple:
         """(under the lock) The volume's job started when none runs or the last one ended on other inputs."""
@@ -601,12 +629,19 @@ class BackgroundSky:
         if max_age_s is None:
             max_age_s = self.max_age_s
         eff = self.live.effective(sky)                # (the adoption only: fast, never blocked by the worker)
-        vid = (str(sec.get("id")), band_name, float(f_ghz))
+        # (RT-6b: a volume relieved and the same volume in full are two slots: one slot let the second request of an
+        # update replace the first, whose sky was then never computed again and aged with the lag)
+        vid = (str(sec.get("id")), band_name, float(f_ghz), bool(sec.get("_relief")))
         key = (id(m), mo._env_key(sec), sph.window, mo.rx_sll_db(sec), self._sig(eff))
         with self._lock:
             last = self._last.get(vid)
             if last is not None and last["key"] == key:
                 self.stats["fresh"] += 1
+                self._lost.pop(vid, None)
+                (summary, keep), se = last["res"]
+                return (summary, keep), se, last["m"], 0.0
+            if last is not None and self._near(last, key, sec):      # ([D] #60: the volume turned a little only)
+                self.stats["near"] += 1
                 self._lost.pop(vid, None)
                 (summary, keep), se = last["res"]
                 return (summary, keep), se, last["m"], 0.0

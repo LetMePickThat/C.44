@@ -3509,3 +3509,25 @@ environment). A search volume says where tracks FORM, not where they live. Decis
   Suite.
 - **The tests' numba cache in cache/** (user, 13 December 2026): tests/.numba_cache (292 files, committed by mistake
   in November although meant to be local) moved to cache/tests/numba/<process> (tests/conftest.py), removed from git.
+
+### Phase 6, 14 December 2026: live updates off the critical path, sky tolerance after turns (RT-6b)
+
+Step approved by the user ("go", 14 December 2026); framing and measurements in `Realtime_pointing_model.md`
+section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, outside the values stamp).
+
+- **An update is computed in a process of its own** (`update_worker` = process): the engine's kernels and the live
+  allocator both hold the interpreter lock, a thread would only interleave them. The play keeps the adoption alone
+  (0.02 s on one volume, 0.14 s on four, instead of 0.75 s and 4 s).
+- **Adopted a fixed lag later**: lag = speed x 3 s, between 1 and 30 s of scenario; the play waits there when the
+  result is not ready. Played = headless at the same speed.
+- **Urgent updates** (own ship's command, or a turn of 0.2 deg/s or more) take the 1 s floor and cut a slower update
+  short: without this rule a 90 deg turn lost 8252 looks on one face instead of 1000.
+- **One update in flight**, later triggers coalesced; a failed or hung worker (300 s) is reported, the plan in play
+  kept.
+- **The "sky" trigger** is now "the update adopted used a stale sky": the former count of finished background results
+  made the update's instant depend on the wall clock.
+- **Sky tolerance** 0.5 deg of turn of a volume; and one sky slot per (volume, relieved or not): the relieved
+  volume's request overwrote the full one's.
+- Measured at x10: KKV manoeuvre x2.0 -> x3.4, velocity frame (4 volumes) x1.8 -> x5.1 (x9.7 with a lag of 6 / 60 s,
+  plans up to 60 s old: not proposed).
+

@@ -872,3 +872,137 @@ Open points:
 4. The tracking section of a volume relieved by the live plan comes from the RULES LIGHT plan of t = 0 (12.2 points 6, 7); a volume added later gets its budget at the next update after `tracking.budget` (about 100 s of a process on TEST_MOON_KKV_MANOEUVRE).
 5. Played = headless is exact while every update uses fresh sky results; a stale background result depends on the wall time (the sky's thread), so two plays agree bit for bit only when no update used a stale one (`sky_background = false`: always fresh, slower).
 6. `played()` now divides a live plan's false alarms by g (12.4): an RT-5 bug fixed, plays with g > 1 have fewer false alarms than before.
+
+## 13. RT-6b framing (14 December 2026): live updates off the critical path, sky tolerance after turns
+
+The two levers of 12.5 open points 1 and 2 (user, 14 December 2026: "go", before RT-7). Framed before coding; every
+new value is a [D] proposal with its reasoning (13.3).
+
+### 13.1 Purpose, inputs, outputs, what it does not do
+
+| | |
+|---|---|
+| Purpose | (a) A live update triggered at scenario time t is computed in a worker of its own while the engine goes on playing the plan in force, and adopted at a fixed later scenario instant t + lag, the same in the Player and headless (played = headless). If the result is not ready when the play reaches t + lag, the play waits for it there (the pace slows, never the instant). (b) The background sky of a volume is taken as the present one's while the volume turned less than a tolerance since that result was computed |
+| Inputs | the state at the request instant t: the mission at t (truth/engine.mission_at, deep=False, computed by the play), the tracking sections of the plan in play, the margin reuse's measured events up to t, the seed; the speed asked (the lag) |
+| Outputs | the engine hot-updated at t + lag (FastEngine.hot_update with the heavy part already prepared); per update in the log: instant asked, instant adopted, wall time in the worker, wall time on the critical path (commit), wall time the play waited, error when there is one |
+| Does not | change the live allocator, the triggers' thresholds or the check grid; queue several updates (one in flight, later triggers coalesced into the next); abort an update under way (a trigger during it waits for its adoption); make an update cheaper (only where and when it is computed); change anything for the mission plans or RULES LIGHT online models |
+
+### 13.2 Design
+
+1. **Split of an update.** `request(t)` (play side, cheap): the mission at t, the carried tracking sections, a copy of
+   the margin reuse's meter; sent to the worker. The worker (`radar/rt/play.LiveComputer`): LiveMission.update,
+   the meter's g, engine_plan (the scans), the plan's signature, then, when the plan changed, the part of hot_update
+   that does not touch the running engine (`fastengine.prepare_update`: the mission resolved, the new FastScheduler
+   flattened, the look tables). `commit` (play side, at the adoption instant): FastScheduler.adopt, the Pointer, the
+   per-pointing arrays only.
+2. **The worker.** [D] #55: a process of its own (one, kept for the run: it holds the live libraries, sky layers,
+   scans and the background sky's thread). A process rather than a thread: the engine's kernels and the allocator
+   both hold the Python interpreter lock, a thread would only interleave them. The same code runs in a thread or in
+   the caller (`update_worker` = thread / sync), with the same results.
+3. **The lag** ([D] #56-#58, #61). `lag = clip(speed x update_lag_wall_s, update_lag_min_s, update_lag_max_s)` of
+   scenario time, the adoption at the first check-grid instant at or after t + lag. It depends on the speed asked, as
+   the rate cap does (6 #5): at a given speed the instants are fixed, so played = headless (`--speed`); it is read at
+   the request (a speed change does not move an adoption already fixed). The floor covers x1 and headless "as fast as
+   it goes" (speed 0); the cap bounds how old a plan's inputs can be at its adoption: beyond it the play waits (pace
+   slows rather than fidelity drops, decision #30's principle). The start and a seek adopt at once (lag 0, waited
+   for): there is no live plan in force then.
+   **Urgent updates** (added after the first measurement, 13.5): the own ship's command, or a turn at a manoeuvre's
+   rate (angle since the last request over the time since it at least `update_urgent_turn_dps`; the orbit's drift of
+   the frames is not), take the floor lag: during a turn the play waits for the fresh plan, as before.
+4. **One in flight.** At the adoption instant the update is committed, then the triggers are evaluated against the
+   state at its REQUEST (what moved during the flight is seen) and the next request may leave at that same instant.
+   While a non-urgent update is in flight only the urgent triggers are watched (on the check grid): one of them firing
+   brings the flight's adoption to that instant (waited for) and asks its own.
+5. **Seek, restart, model change, stop.** A seek discards the result in flight (never adopted), resets the worker's
+   scan keeper and meter and requests the live plan of the new instant (the worker takes one job at a time: the new
+   one starts when the old one ends). A model change or a stop closes the planner: the worker process is terminated,
+   never waited for.
+6. **Errors.** An exception in the worker, a dead worker process (a crash of a native part) or an update older than
+   `update_timeout_s` of wall time ([D] #59: the worker then killed) is surfaced: the update's log entry carries the
+   error, the Player's radar state says "live update failed", headless prints it; the plan in force stays, the next
+   trigger starts a new worker. Never a hang.
+7. **The "sky" trigger** (12.2 point 2). The count of finished background results was read across threads at any
+   moment: the instant of a "sky" update depended on the wall clock. Now: an adopted update that used a stale sky or
+   relief (age > 0) asks a new one at its adoption instant.
+8. **Sky tolerance** ([D] #60, 12.5 open point 2). `BackgroundSky.get`: a result is the present one's while the
+   volume's requirement, RX option, adopted sky and relief code are those of the result and the volume turned less
+   than `sky_turn_reuse_deg` on the faces since the result's inputs (compared with the result's frame: the error never
+   accumulates beyond the tolerance); age 0. The synchronous live sky (`sky_background` false, the deterministic
+   reference and the equality runs) stays exact.
+9. **Two sky slots per relieved volume** (found while measuring, 13.5). The background sky kept one slot per volume:
+   the two requests of an update for a relieved volume (in full, then relieved) overwrote each other, the first one's
+   sky was never computed again and its age grew with the time between updates. The slot is now per (volume, relieved
+   or not).
+
+### 13.3 Values ([D] proposals; all `tool.display.rt`, outside the values stamp)
+
+| # | Variable | Proposal [D] | Reason |
+|---|---|---|---|
+| 55 | `update_worker` | `process` | 13.2 point 2; `thread` or `sync` for comparison |
+| 56 | `update_lag_wall_s` | 3 s | the wall time an update is given at the speed asked (x10: 30 s of scenario); measured update 0.8 s (1 volume) and 6 s (4 volumes) |
+| 57 | `update_lag_min_s` | 1 s | floor in scenario time, and the lag of an urgent update: two check steps, a 10 deg/s turn within the 5 deg of `relattice_deg` twice over |
+| 58 | `update_lag_max_s` | 30 s | cap in scenario time: the oldest inputs a plan may have at its adoption; the age beyond which the Player already flags the sky (#30). 60 s (with 6 s of wall time) reaches x10 on 4 volumes (13.5) |
+| 59 | `update_timeout_s` | 300 s of wall time | the longest legitimate update seen is the start's (7-16 s) and a whole tracking-free library build; 300 s only catches a hung worker |
+| 61 | `update_urgent_turn_dps` | 0.2 deg/s | above the frames' orbit drift (0.03-0.07 deg/s in low orbit), well below a commanded turn (several deg/s) |
+| 60 | `sky_turn_reuse_deg` | 0.5 deg | "about 0.5 deg" (user told, 14 December 2026); the value of the body reuse (#12) and of the relief's (RT-4): the sky's keep raster off by less than this at its edges |
+
+### 13.4 As built (14 December 2026)
+
+| Piece | Where | What |
+|---|---|---|
+| Prepare / commit | `radar/loop/fastengine.prepare_update`, `FastEngine.hot_update(..., prepared=)` | the resolved mission, the new FastScheduler and the look tables built without the running engine; `hot_update` without `prepared` calls it itself (same code) |
+| The computer | `radar/rt/play.LiveComputer.compute(job)` | LiveMission, the meter's g (on `ReuseMeter.state()`), engine_plan, plan_signature, prepare_update, the added volumes' budgets; the live plans (`_rt`: library, mask) are stripped from what is returned |
+| The worker | `radar/rt/play.HotPlans.request / ready / commit` | `process` (spawn, one worker, marked so that it stops with its parent; faulthandler on), `thread`, `sync`; an error or a dead process or `update_timeout_s` passed: the record's `error`, the worker dropped, the next one asked with fresh scans |
+| The lag, the urgency | `radar/loop/replan.RealTimePlans` | `lag_s`, `adopt_at`, `urgent`, `ready`; a driver without `request` stays synchronous; the "sky" trigger is now "the update adopted used a stale sky or relief" (the count of finished background results, read across threads, made the instant depend on the wall clock) |
+| The play | `radar/loop/player.RadarPlayer.advance_to` | at an adoption instant not ready, waits outside the lock within the tick's budget and returns: the play holds there, the pace shown falls |
+| What the Player says | `ui/common/sim_view` | "update N of t = a s (...) adopted at b s"; "live update failed (...): plan kept" |
+| Headless | `sim/radar_run` | the same RealTimePlans; an update's line gives its instants and the wall time waited |
+| Sky | `radar/rt/livesky.BackgroundSky` | `turn_reuse_deg` (`_near`: the relief must be the same code, or its own turned with the volume); the slot per (volume, relieved) |
+| Tests (named, not run) | `tests/test_rt.py` `test_rt6b_*` (6); `_Hot` and `test_rt6_triggers_turn_body_period` adapted to the new "sky" trigger | |
+
+### 13.5 Measured (14 December 2026, headless `--model realtime --speed 10`, main PC, one run at a time)
+
+Before = RT-6 (82ca0fc); after = RT-6b with the values of 13.3. "Critical path" = what the play itself spends on an
+update; "held" = what the play waited for the worker (start excluded). Achieved speed = scenario over the run's wall
+time, the start's update included (8-19 s, unchanged in nature).
+
+| | KKV_MANOEUVRE 0-120 s before | after | VELOCITY_FRAME 0-300 s before | after | after, lag 6 / 60 s |
+|---|---|---|---|---|---|
+| Run wall time | 77 s | 43 s | 182 s | 76 s | 48 s |
+| Achieved speed (start excluded) | x2.0 | x3.4 | x1.8 | x5.1 | x9.7 |
+| Updates | 36 | 15 | 40 | 10 | 5 |
+| Critical path, median / total | 0.75 / 32 s | 0.018 / 0.3 s | 3.98 / 142 s | 0.14 / 1.1 s | 0.13 / 0.5 s |
+| Play held for the worker | - | 12 s | - | 34 s | 8 s |
+| Worker time per update (median) | - | 0.83 s | - | 6.2 s | 6.3 s |
+| Sky age, mean / max | 8 / 48 s | 4 / 10 s | 8 / 20 s | 6 / 30 s | 0 / 0 s |
+| Lost by rotation per face | 0/307/754/290 | 0/269/1000/260 | 0 | 0 | 0 |
+| Confirmed / rejected, tracks opened | 1 / 574, 1 | 1 / 592, 1 | 0 / 582, 0 | 0 / 580, 0 | 0 / 592, 0 |
+
+- First measurement, before the urgent rule (lag 10 s for every update): KKV_MANOEUVRE lost 8252 looks on face 2 (one
+  "turn" update for the whole manoeuvre). With it: 10 updates during the turn, 1000.
+- Without the rate condition, the orbit's drift (1 deg every 20-35 s on VELOCITY_FRAME) cut every 60 s flight short.
+- On VELOCITY_FRAME the sky tolerance does not act (no volume turns on the faces): its sky is recomputed because the
+  bodies are adopted again (0.5 deg of `sky_body_reuse_deg`), and the worker's time is mostly the surface columns
+  (about 3 s of 5) slowed by the background sky's thread.
+- The Player's path: see 13.6 point 1.
+- KKV_MANOEUVRE with numba bounds checking (its own cache): no index error.
+
+### 13.6 Open points
+
+1. Checked once by script on TEST_MOON_KKV_MANOEUVRE 0-75 s with the sky computed in the update (deterministic):
+   the Player's path (ticks of 33 ms of budget) and the headless loop make the same updates at the same instants, the
+   same looks and pointings, the same losses (401 / 399 detections: the two engines of the script shared the stateful
+   oracle); longest tick 0.13 s; a seek with an update in flight drops it; a killed worker is reported
+   (`BrokenProcessPool`) and replaced; no process left after close. Not seen on screen: the user's check in the Player.
+2. At x10 on 4 volumes the play still waits (x5 with the proposed values): a plan is adopted every 30 s of scenario
+   instead of every `update_period_s` (10 s), which the lag now exceeds; 6 s / 60 s reaches x10 with plans up to 60 s
+   old. A cheaper update (surface columns) is the other lever.
+3. The segmentation fault of 12.5 point 3 is not reproduced nor explained. What changed around it: the live model's
+   computing and its background sky now run in another process than the engine; a worker that dies is reported and
+   replaced instead of taking the play with it; faulthandler prints its stack.
+4. Played = headless still needs fresh sky results (12.5 point 5): with `sky_background` true a stale result, hence
+   the "sky" trigger and the plan, can depend on the wall time. The added volumes' tracking budgets (merged when they
+   end) too.
+5. The worker process holds the live libraries and sky layers: the memory of the engine process moves there, plus one
+   Python interpreter; not measured.
+
