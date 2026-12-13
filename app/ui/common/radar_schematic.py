@@ -465,7 +465,6 @@ class RadarSchematic(QWidget):
                 self._arrow(p, cx, tops[a] + ROW_H[a], cx, tops[b], C_FLOW)
             self._arrow(p, cx, tops["conf"] + ROW_H["conf"], cx, tops["tracker"], C_FLOW)
             # the fixed legends
-            ty = tops["tx"] + 2
             for (hx, hw), (long_, short) in zip(((sx, sw), (kx, kw)), (("TX S", "S"), ("TX KU", "KU"))):
                 self._legend(p, hx + 3, tops["tx"] + 2, hw - 6,
                              long_ if fm.horizontalAdvance(long_) <= hw - 6 else short)
