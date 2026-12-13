@@ -816,6 +816,8 @@ class ScenarioTab(QWidget):
             split.setStretchFactor(i, 1 if split.widget(i) is self.preview else 0)
         self._split = split
         QTimer.singleShot(0, self._fit_columns)
+        if theme.rationalised():                      # (again at each HMI SIZE, once the new sizes are laid out)
+            theme.on_hmi(split, lambda _s: QTimer.singleShot(0, self._fit_columns))
         lay = QVBoxLayout(self)
         m = 4 if theme.CLASSIC else 0                 # (the columns to the window's edges, as the Player: user 13 Dec 2026)
         lay.setContentsMargins(m, m, m, m)

@@ -12,7 +12,7 @@ from typing import Callable, Dict, List, Optional, Sequence, Tuple
 from PyQt5.QtCore import QEvent, QObject, QRect, QSize, Qt
 from PyQt5.QtGui import QColor, QFont, QFontMetrics, QIcon, QPainter, QPalette, QPen
 from PyQt5.QtWidgets import (QAbstractScrollArea, QAbstractSpinBox, QApplication, QComboBox, QCheckBox, QFrame, QHBoxLayout, QHeaderView, QLabel, QMenu, QMessageBox, QSlider,
-                             QStyle, QStyleOptionSlider, QTableWidget, QTableWidgetItem, QToolButton, QToolTip,
+                             QSizePolicy, QStyle, QStyleOptionSlider, QTableWidget, QTableWidgetItem, QToolButton, QToolTip,
                              QWidget, QWidgetAction)
 
 OVERLAY_GAP = 8                                   # px between an overlay and the view's edges
@@ -379,6 +379,57 @@ class Toggle(QCheckBox):
                    self.text())
 
 
+class ElideLabel(QLabel):
+    """A one-line label that can be told to never widen its column (set_elide): its text cut ("...") to the width
+    the layout gives it, whole in the tooltip (user, 13 December 2026: the state at the foot of the left column, word
+    wrap off, widened the column for a moment while a scenario was loaded). Until set_elide it is a plain QLabel (the
+    classic look's status bar)."""
+
+    def __init__(self, text: str = "", parent: Optional[QWidget] = None):
+        super().__init__(parent)
+        self._full = ""
+        self._elide = False
+        self.setText(text)
+
+    def set_elide(self, on: bool = True) -> None:
+        self._elide = on
+        sp = self.sizePolicy()
+        sp.setHorizontalPolicy(QSizePolicy.Ignored if on else QSizePolicy.Preferred)
+        self.setSizePolicy(sp)
+        self.setWordWrap(False)
+        self.updateGeometry()
+        self._show()
+
+    def setText(self, text: str) -> None:
+        self._full = text or ""
+        self._show()
+
+    def text(self) -> str:
+        return self._full
+
+    def _show(self) -> None:
+        if not self._elide:
+            QLabel.setText(self, self._full)
+            return
+        shown = self.fontMetrics().elidedText(self._full, Qt.ElideRight, max(0, self.contentsRect().width()))
+        QLabel.setText(self, shown)
+        self.setToolTip(self._full if shown != self._full else "")
+
+    def minimumSizeHint(self) -> QSize:
+        h = super().minimumSizeHint()
+        return QSize(0, h.height()) if self._elide else h
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        if self._elide:
+            self._show()
+
+    def changeEvent(self, event) -> None:
+        super().changeEvent(event)
+        if self._elide and event.type() in (QEvent.FontChange, QEvent.StyleChange):
+            self._show()
+
+
 class InfoTable(QTableWidget):
     """The Info box (user, 29 October 2026): one piece of information per row, its label and its value in two
     columns, in the window's font; no wrapping, no horizontal scroll. Filled as text: one line per row, label and
@@ -399,11 +450,21 @@ class InfoTable(QTableWidget):
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeToContents)
         self.horizontalHeader().setStretchLastSection(True)
+        self._fit_rows()
+        self.verticalHeader().setSectionResizeMode(QHeaderView.Fixed)
+        self.setStyleSheet("QTableWidget::item {padding: 0 4px}")
+
+    def _fit_rows(self) -> None:
         row = self.fontMetrics().height() + 4                     # rows as tight as a text line
         self.verticalHeader().setMinimumSectionSize(row)
         self.verticalHeader().setDefaultSectionSize(row)
-        self.verticalHeader().setSectionResizeMode(QHeaderView.Fixed)
-        self.setStyleSheet("QTableWidget::item {padding: 0 4px}")
+
+    def changeEvent(self, event) -> None:
+        super().changeEvent(event)
+        if event.type() == QEvent.FontChange:                     # (HMI SIZE: the rows at the new font)
+            self._fit_rows()
+            for i in range(self.rowCount()):
+                self.setRowHeight(i, self.verticalHeader().defaultSectionSize())
 
     def setPlaceholderText(self, text: str) -> None:
         self._placeholder = text

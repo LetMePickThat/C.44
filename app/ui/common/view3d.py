@@ -243,20 +243,23 @@ def sub_field(text: str, field: QWidget, edge: str = "#6c7279") -> QWidget:
     in the left half, its value in the right half (no arrows: typed or the wheel), in grey."""
     from ui.common import controls as uc
     from PyQt5.QtWidgets import QAbstractSpinBox
-    size, half = uc.std_key_size(), uc.sub_key_w()
     legend = QLabel(text)
-    legend.setFixedSize(half, size.height())
     legend.setAlignment(Qt.AlignCenter)
     legend.setStyleSheet(f"QLabel {{ border: 1px solid {edge}; padding: 0; }}")
     if isinstance(field, QAbstractSpinBox):
         field.setButtonSymbols(QAbstractSpinBox.NoButtons)
         field.setAlignment(Qt.AlignCenter)
-    field.setFixedSize(size.width() - half, size.height())
     from ui.theme import tokens as tk
     field.setStyleSheet(f"{type(field).__name__} {{ border: 1px solid {edge}; border-left: none; min-height: 0; "
                         f"padding: 0; color: {tk.TEXT_2}; }}")    # (its value grey, not green: user 13 Dec 2026)
     strip = QWidget()
-    strip.setFixedSize(size)
+
+    def fit(strip_) -> None:                        # (at the standard key, again at each HMI SIZE)
+        size, half = uc.std_key_size(), uc.sub_key_w()
+        legend.setFixedSize(half, size.height())
+        field.setFixedSize(size.width() - half, size.height())
+        strip_.setFixedSize(size)
+    _on_hmi(strip, fit)
     lay = QHBoxLayout(strip)
     lay.setContentsMargins(0, 0, 0, 0)
     lay.setSpacing(0)
@@ -270,13 +273,16 @@ def boxed_field(text: str, field: QWidget, edge: str = "#6c7279") -> QWidget:
     2026: DURATION)."""
     from ui.common import controls as uc
     legend = QLabel(text)
-    h = uc.std_key_size().height()                  # (the standard key, user 13 December 2026)
-    legend.setFixedSize(uc.std_width_for(legend.fontMetrics(), text), h)
     legend.setAlignment(Qt.AlignCenter)
     legend.setStyleSheet(f"QLabel {{ border: 1px solid {edge}; padding: 0 8px; }}")
-    field.setFixedHeight(h)
     field.setStyleSheet(f"{type(field).__name__} {{ border: 1px solid {edge}; border-left: none; min-height: 0; }}")
     strip = QWidget()
+
+    def fit(_strip) -> None:                        # (the standard key, user 13 December 2026; again at each HMI SIZE)
+        h = uc.std_key_size().height()
+        legend.setFixedSize(uc.std_width_for(legend.fontMetrics(), text), h)
+        field.setFixedHeight(h)
+    _on_hmi(strip, fit)
     strip.setProperty("full_line", True)            # (options_grid: on a line of its own, not widening a column)
     lay = QHBoxLayout(strip)
     lay.setContentsMargins(OPTION_MARGIN, 0, 0, 0)
@@ -295,20 +301,31 @@ def recenter_button(slot: Callable[[], None], tip: str) -> QPushButton:
     return b
 
 
+def _on_hmi(widget, fit) -> None:
+    """fit(widget) now and at each HMI SIZE (ui/theme.on_hmi)."""
+    from ui import theme
+    theme.on_hmi(widget, fit)
+
+
 class UiSize(QObject):
     """The view's "UI size" (user, 29 October 2026): - / + among UI_SCALES and the percentage between them; changed
-    sends the new scale (the owner applies it: apply_ui_scale, then its own symbols)."""
+    sends the new scale (the owner applies it: apply_ui_scale, then its own symbols). In the mission look its legend is
+    TAC DISP SIZE (user, 13 December 2026: the 3D view's icons and texts only); the same strip serves HMI SIZE (legend,
+    scales, start and tips given: the whole HMI but the 3D view, ui/theme.set_hmi_scale)."""
     changed = pyqtSignal(float)
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, legend: str = "TAC DISP SIZE", scales=None, start: float = UI_SCALE_START,
+                 what: str = "icons and texts in the 3D view"):
         super().__init__(parent)
-        self.scale = UI_SCALE_START
+        self.scales = tuple(scales) if scales is not None else UI_SCALES
+        self.legend = legend
+        self.scale = start
         self.minus = QPushButton("-")                 # plain buttons, seen as clickable (user, 30 October 2026)
         self.minus.clicked.connect(lambda _c=False: self.step(-1))
-        self.minus.setToolTip("Smaller icons and texts in the 3D view")
+        self.minus.setToolTip(f"Smaller {what}")
         self.plus = QPushButton("+")
         self.plus.clicked.connect(lambda _c=False: self.step(1))
-        self.plus.setToolTip("Larger icons and texts in the 3D view")
+        self.plus.setToolTip(f"Larger {what}")
         for b in (self.minus, self.plus):
             b.setFixedWidth(UI_BUTTON_PX)
         self.label = QLabel()
@@ -324,10 +341,8 @@ class UiSize(QObject):
             self.label.setVisible(False)     # in square boxes (user, 13 December 2026)
             from PyQt5.QtWidgets import QHBoxLayout
             from ui.common import controls as uc
-            legend = QLabel("UI SIZE")                     # (one standard key, + and - half keys: the strip as wide
-            h = uc.std_key_size().height()                 # as the options' two key columns, user 13 December 2026)
-            legend.setFixedSize(uc.std_key_size().width(), h)
-            legend.setAlignment(Qt.AlignCenter)
+            legend = QLabel(self.legend)                   # (one standard key, + and - half keys: the strip as wide
+            legend.setAlignment(Qt.AlignCenter)            # as the options' two key columns, user 13 December 2026)
             legend.setStyleSheet(f"QLabel {{ border: 1px solid {self.EDGE}; padding: 0; }}")
             strip = QWidget()
             lay = QHBoxLayout(strip)
@@ -336,24 +351,30 @@ class UiSize(QObject):
             lay.addWidget(legend)
             for b in (self.plus, self.minus):         # (sub-option keys: half the standard key)
                 b.setProperty("sub_key", True)
-                b.setFixedSize(uc.sub_key_w(b.fontMetrics()), h)
                 b.setStyleSheet("QPushButton { padding: 0; min-height: 0; border-left: none; }")   # (edges shared)
                 lay.addWidget(b)
+
+            def fit(_strip) -> None:                  # (again at each HMI SIZE)
+                h = uc.std_key_size().height()
+                legend.setFixedSize(uc.std_key_size().width(), h)
+                for b in (self.plus, self.minus):
+                    b.setFixedSize(uc.sub_key_w(b.fontMetrics()), h)
+            _on_hmi(strip, fit)
             return strip
         return row(QLabel("UI size"), self.minus, self.label, self.plus)
         return row(QLabel("UI size"), self.minus, self.label, self.plus)
 
     def step(self, k: int) -> None:
         """One step down (-1) or up (+1)."""
-        i = int(np.argmin([abs(x - self.scale) for x in UI_SCALES]))
-        self.scale = UI_SCALES[int(np.clip(i + k, 0, len(UI_SCALES) - 1))]
+        i = int(np.argmin([abs(x - self.scale) for x in self.scales]))
+        self.scale = self.scales[int(np.clip(i + k, 0, len(self.scales) - 1))]
         self.show()
         self.changed.emit(self.scale)
 
     def show(self) -> None:
         self.label.setText(f"{100 * self.scale:.0f} %")
-        self.minus.setEnabled(self.scale > UI_SCALES[0])
-        self.plus.setEnabled(self.scale < UI_SCALES[-1])
+        self.minus.setEnabled(self.scale > self.scales[0])
+        self.plus.setEnabled(self.scale < self.scales[-1])
 
 
 def apply_ui_scale(plotter, scale: float) -> None:

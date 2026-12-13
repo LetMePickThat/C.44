@@ -37,7 +37,7 @@ from collections import deque
 from typing import Dict, List, Optional, Tuple
 
 from PyQt5.QtCore import QPointF, QRectF, QSize, Qt
-from PyQt5.QtGui import QColor, QFontMetrics, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
+from PyQt5.QtGui import QColor, QFont, QFontMetrics, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
 from PyQt5.QtWidgets import QSizePolicy, QWidget
 
 from ui.theme import tokens as T
@@ -141,7 +141,7 @@ class RadarSchematic(QWidget):
         super().__init__(parent)
         self.setAttribute(Qt.WA_OpaquePaintEvent, True)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-        self._fm = QFontMetrics(self.font())
+        self._fm = QFontMetrics(self._base_font())
         self._d: Optional[dict] = None          # the digested figures; None: idle
         self._static: Optional[QPixmap] = None
         self._static_key = None
@@ -159,10 +159,29 @@ class RadarSchematic(QWidget):
         self.update()
 
     def sizeHint(self) -> QSize:
-        return QSize(330, self._h)
+        return QSize(round(330 * self._k()), self._h)
 
     def minimumSizeHint(self) -> QSize:
-        return QSize(260, self._h)
+        return QSize(round(260 * self._k()), self._h)
+
+    # HMI SIZE (user, 13 December 2026): the schematic laid out and drawn at the base size (its pixel constants, the
+    # font at its base point size), then scaled by the HMI's scale as a whole (the painter scaled, the widget's height
+    # the layout's times the scale): its blocks and their texts keep their proportions at every size
+    @staticmethod
+    def _k() -> float:
+        from ui import theme
+        return theme.hmi_scale()
+
+    def _base_font(self) -> QFont:
+        f = QFont(self.font())
+        k = self._k()
+        if k != 1.0 and f.pointSizeF() > 0:
+            f.setPointSizeF(f.pointSizeF() / k)
+        return f
+
+    def _lw(self) -> float:
+        """The width in the layout's (base) units."""
+        return self.width() / self._k()
 
     def update_status(self, name: str, load: Optional[dict], thermal: Optional[dict], rates: Optional[dict],
                       latency: Optional[dict], track_stats: Optional[dict], tracks: Optional[list],
@@ -252,7 +271,7 @@ class RadarSchematic(QWidget):
 
     # ------------------------------------------------------------------------------------------------- layout
     def _set_height(self) -> None:
-        h = self._layout_height()
+        h = int(round(self._layout_height() * self._k()))
         if h != self._h:
             self._h = h
             self.setFixedHeight(h)
@@ -276,10 +295,10 @@ class RadarSchematic(QWidget):
 
     def _wide(self) -> bool:
         """The ALL FACES column shown: five columns of ALL_MIN_CH characters fit (else four, its ATT on a line)."""
-        return (self.width() - 2 * PAD - 4 * GAP) / 5.0 >= self._fm.horizontalAdvance("M" * ALL_MIN_CH) + 6
+        return (self._lw() - 2 * PAD - 4 * GAP) / 5.0 >= self._fm.horizontalAdvance("M" * ALL_MIN_CH) + 6
 
     def _columns(self) -> List[Tuple[float, float]]:
-        w = self.width() - 2 * PAD
+        w = self._lw() - 2 * PAD
         n = 5 if self._wide() else 4
         cw = (w - (n - 1) * GAP) / n
         return [(PAD + i * (cw + GAP), cw) for i in range(n)]
@@ -299,7 +318,7 @@ class RadarSchematic(QWidget):
     # ------------------------------------------------------------------------------------------------- drawing
     def changeEvent(self, ev) -> None:
         if ev.type() == ev.FontChange:
-            self._fm = QFontMetrics(self.font())
+            self._fm = QFontMetrics(self._base_font())
             self._static = None
             self._set_height()
         super().changeEvent(ev)
@@ -307,17 +326,22 @@ class RadarSchematic(QWidget):
     def paintEvent(self, _ev) -> None:
         p = QPainter(self)
         fm = self._fm
+        k = self._k()
         if self._d is None:
             p.fillRect(self.rect(), C_BG)
+            p.scale(k, k)
+            p.setFont(self._base_font())
             p.setPen(C_LEGEND)
             p.drawText(PAD, PAD + fm.ascent(), "NO RADAR RUNNING")
             p.end()
             return
-        key = (self.width(), self.height(), fm.height())
+        key = (self.width(), self.height(), fm.height(), k)
         if self._static is None or self._static_key != key:
             self._static = self._draw_static()
             self._static_key = key
         p.drawPixmap(0, 0, self._static)
+        p.scale(k, k)
+        p.setFont(self._base_font())
         p.setRenderHint(QPainter.Antialiasing, False)
         self._draw_values(p)
         p.end()
@@ -419,7 +443,8 @@ class RadarSchematic(QWidget):
         pm = QPixmap(self.width(), self.height())
         pm.fill(C_BG)
         p = QPainter(pm)
-        p.setFont(self.font())
+        p.scale(self._k(), self._k())
+        p.setFont(self._base_font())
         fm = self._fm
         lh = fm.height()
         cols = self._columns()
@@ -500,7 +525,7 @@ class RadarSchematic(QWidget):
         lh = fm.height()
         cols = self._columns()
         tops = self._row_tops()
-        w_all = self.width() - 2 * PAD
+        w_all = self._lw() - 2 * PAD
         # header: the ship's name, LAG and OVERHEAT on the right
         right = []
         if d["lag"]:

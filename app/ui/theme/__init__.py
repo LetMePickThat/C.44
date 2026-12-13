@@ -133,16 +133,14 @@ def apply(app) -> None:
     """The rationalised look on the application (nothing in the classic look). Before the first window is built."""
     if CLASSIC:
         return
-    from PyQt5.QtGui import QFont
-    from . import chrome, qss, vtk_font
+    from . import chrome, vtk_font
     _load_fonts()
     vtk_font.install()                              # the 3D views' texts too (user, 13 December 2026)
     app.setStyle(_style())                          # Fusion: draws from the palette (the native style ignores most of it)
     app.setPalette(_palette())
-    font = QFont(_font_family(T.FONT_UI))
-    font.setPointSizeF(T.FONT_PT)
-    app.setFont(font)
-    app.setStyleSheet(qss.stylesheet())
+    global _hmi
+    _hmi = _stored_hmi()                            # (HMI SIZE, kept between sessions: user 13 December 2026)
+    _set_fonts(app)
     from ui.common import controls as uc             # the switches and the panels over the 3D views
     uc.Toggle.OFF_COLOR = _qcolor(T.TOGGLE_OFF)     # (on: the view's colour, as before -- user 9.2-1)
     uc.Toggle.SQUARE = True                         # a square track and knob, as the soft keys
@@ -155,6 +153,81 @@ def apply(app) -> None:
     uc.OVERLAY_STYLES["dark"] = T.OVERLAY
     app._legends = chrome.Legends(app)
     app.installEventFilter(app._legends)
+
+
+# ---- HMI SIZE (user, 13 December 2026): the whole HMI but the 3D view at one scale -- the application's font and
+# sheet, every standard key and fixed-size widget, the RADAR STATUS panels, the columns' widths; applied live. The 3D
+# view's own texts (VTK, tokens.VIEW_TEXT_PX) and its TAC DISP SIZE (view3d.UiSize) do not change with it.
+HMI_SCALES = (0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0)
+_hmi = 1.0
+_hmi_fits: list = []                                 # [(weak reference to a widget, fit(widget))]
+_SETTINGS = ("C44", "Radar HMI")                     # (QSettings, as the mission preparation's own)
+
+
+def hmi_scale() -> float:
+    """The HMI's scale (1.0 in the classic look: HMI SIZE is the rationalised look's only)."""
+    return 1.0 if CLASSIC else _hmi
+
+
+def _stored_hmi() -> float:
+    try:
+        from PyQt5.QtCore import QSettings
+        v = float(QSettings(*_SETTINGS).value("hmi_scale", 1.0))
+    except (TypeError, ValueError):
+        v = 1.0
+    return min(HMI_SCALES, key=lambda x: abs(x - v))
+
+
+def _set_fonts(app) -> None:
+    from PyQt5.QtGui import QFont
+    from . import qss
+    font = QFont(_font_family(T.FONT_UI))
+    font.setPointSizeF(T.FONT_PT * _hmi)
+    app.setFont(font)
+    app.setStyleSheet(qss.stylesheet(_hmi))
+
+
+def on_hmi(widget, fit) -> None:
+    """fit(widget) called again each time the HMI's size changes (a size the code fixed at build from the standard
+    key or the font); called once now too."""
+    import weakref
+    fit(widget)
+    _hmi_fits.append((weakref.ref(widget), fit))
+
+
+def set_hmi_scale(scale: float) -> None:
+    """The HMI at this scale, live: the font and the sheet, then every key of every window at the standard size,
+    then the sizes registered with on_hmi (the columns' fits last). Kept for the next session."""
+    global _hmi
+    if CLASSIC:
+        return
+    from PyQt5.QtCore import QSettings
+    from PyQt5.QtWidgets import QAbstractButton, QApplication, QCheckBox, QRadioButton
+    from ui.common import controls as uc
+    from . import chrome
+    app = QApplication.instance()
+    _hmi = min(HMI_SCALES, key=lambda x: abs(x - scale))
+    QSettings(*_SETTINGS).setValue("hmi_scale", _hmi)
+    _set_fonts(app)
+    for top in app.topLevelWidgets():
+        for w in [top] + top.findChildren(QAbstractButton):
+            if isinstance(w, uc.Toggle):
+                if w.BUTTON:
+                    k = uc.std_key_size()
+                    w.setFixedSize(k.width() * (2 if w.main_pair else 1), k.height())
+            elif isinstance(w, QAbstractButton) and not isinstance(w, (QCheckBox, QRadioButton)):
+                chrome._standard_size(w)
+    alive = []
+    for ref, fit in _hmi_fits:
+        w = ref()
+        if w is None:
+            continue
+        try:
+            fit(w)
+        except RuntimeError:                         # (its Qt object deleted)
+            continue
+        alive.append((ref, fit))
+    _hmi_fits[:] = alive
 
 
 def _style():

@@ -129,23 +129,33 @@ class RadarStatusPanel(QWidget):
             b.setProperty("sub_key", True)      # (chrome._standard_size: half the standard key)
             b.setFocusPolicy(Qt.NoFocus)
             b.setToolTip(tip)
-            b.setFixedSize(uc.sub_key_w(), uc.std_key_size().height())
             b.clicked.connect(lambda _c=False, v=view: self.set_view(v))
             grp.addButton(b)
             keys[view] = b
         self._key_group = grp
         self.box.installEventFilter(self)
+
+        def fit(_box) -> None:                  # (half the standard key; again at each HMI SIZE)
+            for b in keys.values():
+                b.setFixedSize(uc.sub_key_w(), uc.std_key_size().height())
+            self._place_keys()
+        self._keys = keys
+        from ui import theme
+        theme.on_hmi(self.box, fit)
         return keys
+
+    def _place_keys(self) -> None:
+        x = self.box.width() - 2
+        for view in ("table", "schematic"):
+            b = self._keys[view]
+            x -= b.width()
+            b.move(x, 2)
+            b.raise_()
+            x += 1                              # (the frames shared, as the paired keys)
 
     def eventFilter(self, obj, ev) -> bool:
         if obj is self.box and ev.type() in (QEvent.Resize, QEvent.Show):
-            x = self.box.width() - 2
-            for view in ("table", "schematic"):
-                b = self._keys[view]
-                x -= b.width()
-                b.move(x, 2)
-                b.raise_()
-                x += 1                          # (the frames shared, as the paired keys)
+            self._place_keys()
         return False
 
     def set_view(self, view: str) -> None:
@@ -171,10 +181,12 @@ class RadarStatusPanel(QWidget):
         self.update()
 
     def sizeHint(self) -> QSize:
-        return QSize(330, self._h)
+        from ui import theme
+        return QSize(round(330 * theme.hmi_scale()), self._h)
 
     def minimumSizeHint(self) -> QSize:
-        return QSize(260, self._h)
+        from ui import theme
+        return QSize(round(260 * theme.hmi_scale()), self._h)
 
     def update_status(self, name: str, load: Optional[dict], thermal: Optional[dict], rates: Optional[dict],
                       latency: Optional[dict], track_stats: Optional[dict], tracks: Optional[list],
@@ -345,6 +357,12 @@ class RadarStatusPanel(QWidget):
     def changeEvent(self, ev) -> None:
         if ev.type() == ev.FontChange:
             self._fm = QFontMetrics(self.font())
+            h = self._layout_height()           # (HMI SIZE: the rows' heights from the new font)
+            if h != self._h:
+                self._h = h
+                self.setFixedHeight(h)
+                self.updateGeometry()
+            self.update()
         super().changeEvent(ev)
 
     def paintEvent(self, _ev) -> None:

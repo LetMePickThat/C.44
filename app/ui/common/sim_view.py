@@ -62,7 +62,7 @@ from vtkmodules.util.numpy_support import numpy_to_vtk, vtk_to_numpy
 from PyQt5.QtCore import QProcess, QThread, QTimer, Qt, pyqtSignal
 from PyQt5.QtWidgets import (QButtonGroup, QMenu, QToolButton, QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QFrame, QGridLayout, QGroupBox, QHBoxLayout, QLabel,
                              QMessageBox, QProgressBar, QPushButton, QShortcut, QVBoxLayout, QWidget)
-from PyQt5.QtGui import QCursor, QKeySequence
+from PyQt5.QtGui import QCursor, QFont, QFontMetrics, QKeySequence
 from pyvistaqt import QtInteractor
 
 from radar.rf import frames
@@ -76,6 +76,7 @@ from ui.common import radar_layer as rl
 from ui.common.player_perf import Timed
 from ui.common import sky as gsky
 from ui.common import view3d as v3
+from ui import theme
 from truth import attitude as att
 from truth import encounter as enc
 from truth import engine
@@ -1571,7 +1572,7 @@ class SimView(QWidget):
         self.progress.setRange(0, 1000)
         self.progress.setMaximumWidth(160)
         self.progress.setFormat("%p %")
-        self.status = QLabel("No propagation yet")
+        self.status = uc.ElideLabel("No propagation yet")
 
         # ---- L3 / V3 / V5 toggles (their states at start: the shown view's profile, _apply_profile)
         # the names of the celestial bodies apart from the objects' data boxes (user, 30 October 2026); the boxes whole
@@ -1824,11 +1825,25 @@ class SimView(QWidget):
         line2 = QHBoxLayout()
         line2.addWidget(self.ui_size.widget())
         line2.addStretch(1)
+        self.hmi_size = None
         if uc.Toggle.BUTTON:                          # (the standard keys: Recenter view on a third line, the
             line3 = QHBoxLayout()                     # column three keys wide, user 13 December 2026)
             line3.addWidget(self.bt_recentre)
             line3.addStretch(1)
             vcol.addLayout(line2)
+            if v3.UiSize.COMPACT and theme.rationalised():
+                # HMI SIZE on its own line under TAC DISP SIZE (user, 13 December 2026): the whole HMI but the 3D
+                # view (ui/theme.set_hmi_scale); the mission look only
+                self.hmi_size = v3.UiSize(self, legend="HMI SIZE", scales=theme.HMI_SCALES,
+                                          start=theme.hmi_scale(), what="keys, texts, panels and columns (not the 3D view)")
+                self.hmi_size.changed.connect(theme.set_hmi_scale)
+                line_h = QHBoxLayout()
+                strip = self.hmi_size.widget()
+                theme.on_hmi(strip, lambda _s: (setattr(self.hmi_size, "scale", theme.hmi_scale()),
+                                                self.hmi_size.show()))   # (another window's HMI SIZE)
+                line_h.addWidget(strip)
+                line_h.addStretch(1)
+                vcol.addLayout(line_h)
             vcol.addLayout(line3)
         else:
             line2.addWidget(self.bt_recentre)
@@ -1890,12 +1905,13 @@ class SimView(QWidget):
         # (user, 13 December 2026: the keys were cut at the bottom in full screen, the window 1 px past the screen:
         # the bar raised a few pixels, the keys centred on the progress bar, the progress bar of the keys' height)
         play.setContentsMargins(0, 0, 0, PLAY_BAR_LIFT_PX)
-        self.slider.setFixedHeight(uc.std_key_size().height())       # (the keys: the standard height)
+        theme.on_hmi(self.slider, lambda w: w.setFixedHeight(uc.std_key_size().height()))   # (the keys' height)
         for w in (*self.radar_view_buttons.values(), self.bt_back, self.bt_play, self.bt_fwd, self.cb_speed,
                   self.lb_pace):
             play.addWidget(w, 0, Qt.AlignVCenter)
         play.addWidget(self.slider, 1, Qt.AlignVCenter)
         play.addWidget(self.time_label, 0, Qt.AlignVCenter)
+        theme.on_hmi(self.time_label, lambda _w: self._fit_bar_labels())
         if not self.read_only:                        # (read only, the mission preparation: its instant is the owner's,
             QShortcut(QKeySequence(Qt.Key_Space), self, self.toggle_play, context=Qt.WindowShortcut)   # no own clock)
         self.timer = QTimer(self)
@@ -1923,7 +1939,7 @@ class SimView(QWidget):
         sl.setContentsMargins(0, 0, 0, 0)
         sl.addWidget(self.view_panel)
         sl.addStretch(1)
-        self.side_panel.setMinimumWidth(self._keys_need())
+        theme.on_hmi(self.side_panel, lambda w: w.setMinimumWidth(self._keys_need()))   # (again at each HMI SIZE)
         from ui.common.radar_status import RadarStatusPanel
         self.status_box = RadarStatusPanel()                      # RADAR STATUS under Info, drawn (user, 13 Dec 2026)
         self.info_panel = QWidget()
@@ -5598,6 +5614,20 @@ class SimView(QWidget):
             n += len(seg)
         self._poly(wname, np.vstack(pts), lines=np.hstack(lines), color=color, line_width=1, lighting=False)
         return True
+
+    TIME_WIDEST = "time 999999.99 s   2050-01-01 00:00:00 UTC"     # (its width: the time label never resizes)
+    PACE_WIDEST = ("x100 / x100", "radar stopped")
+
+    def _fit_bar_labels(self) -> None:
+        """The playback bar's time and pace labels at the width of their widest text, from the start (user, 13
+        December 2026: the time written when a scenario was loaded widened the view's least width by ~330 px, the
+        Info column squeezed); again when the HMI's size changes."""
+        fm = self.time_label.fontMetrics()
+        self.time_label.setFixedWidth(fm.horizontalAdvance(self.TIME_WIDEST) + 4)
+        f = QFont(self.lb_pace.font())
+        f.setBold(True)
+        fb = QFontMetrics(f)
+        self.lb_pace.setFixedWidth(max(fb.horizontalAdvance(t) for t in self.PACE_WIDEST) + 4)
 
     def _update_time_label(self) -> None:
         if self.sc is None:
