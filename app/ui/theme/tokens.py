@@ -22,13 +22,16 @@ Roles:
 from __future__ import annotations
 
 # --------------------------------------------------------------------------------------------- surfaces
-BEZEL = "#141618"         # window background, splitter handles: the console's frame round the displays
-BAND = "#25282c"          # top band, status band, panels' title strips, table headers (Orion's page title band)
-KEY = "#2b2f33"           # a soft key at rest
-KEY_HOVER = "#3a3f44"     # ... under the pointer
-DISPLAY = "#050606"       # panels: the display's black
-FIELD = "#000000"         # boxed values (spin boxes, line edits), lists, tables
-FIELD_ALT = "#0a0b0c"     # alternate rows of tables and lists
+# (user, 13 December 2026: one plain background, no nested boxes in shades of grey; the work areas divided by lines
+# and frames) -- every surface is the display's black; only the pointer's hover lights a key
+SURFACE = "#000000"
+BEZEL = SURFACE           # window background, splitter handles
+BAND = SURFACE            # top band, status band, table headers (divided by a line, no fill)
+KEY = SURFACE             # a soft key at rest: its frame only
+KEY_HOVER = "#1c1f22"     # ... under the pointer
+DISPLAY = SURFACE         # panels
+FIELD = SURFACE           # boxed values (spin boxes, line edits), lists, tables: their frame only
+FIELD_ALT = SURFACE       # alternate rows (none: one plain background)
 
 # the v1 names, still used by the inline styles and kept for the merge (same roles)
 BG_0, BG_1, BG_2, BG_3, BG_4 = BAND, BEZEL, DISPLAY, KEY, KEY_HOVER

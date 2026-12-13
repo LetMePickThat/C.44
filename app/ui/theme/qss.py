@@ -183,16 +183,17 @@ QRadioButton::indicator:checked {{ background: {T.SELECT}; border: 3px solid {T.
 QCheckBox::indicator:disabled {{ background: {T.DISPLAY}; border-color: {T.LINE}; }}
 QCheckBox::indicator:checked:disabled {{ background: {T.TEXT_3}; border-color: {T.TEXT_3}; }}
 
-/* ---------------------------------------------------------------- panels: black, a title strip */
-QGroupBox {{ background: {T.DISPLAY}; border: 1px solid {T.LINE}; border-top: {T.TITLE_H}px solid {T.BAND};
-    border-radius: 0; margin-top: 0; padding: 4px 3px 3px 3px; }}
-QGroupBox::title {{ subcontrol-origin: border; subcontrol-position: top left; left: 0; top: 0;
-    padding: 1px 8px; background: {T.BAND}; color: {T.TEXT_2}; font-family: {key}; font-size: {T.LEGEND_PT}pt;
+/* ---------------------------------------------------------------- panels: a frame on the plain background, the title
+   set in its top line (user, 13 December 2026: lines and frames, no grey boxes) */
+QGroupBox {{ background: {T.SURFACE}; border: 1px solid {T.LINE_2}; border-radius: 0; margin-top: 9px;
+    padding: 10px 3px 3px 3px; }}
+QGroupBox::title {{ subcontrol-origin: margin; subcontrol-position: top left; left: 8px; top: 0;
+    padding: 0 4px; background: {T.SURFACE}; color: {T.TEXT_2}; font-family: {key}; font-size: {T.LEGEND_PT}pt;
     letter-spacing: 1px; }}
 QGroupBox QGroupBox {{ border-top: 1px solid {T.LINE}; margin-top: 14px; }}
 QGroupBox QGroupBox::title {{ subcontrol-origin: margin; background: transparent; padding: 0 2px; left: 4px; }}
 QScrollArea, QScrollArea > QWidget > QWidget {{ background: transparent; }}
-QSplitter::handle {{ background: {T.BEZEL}; }}
+QSplitter::handle {{ background: {T.SURFACE}; border-left: 1px solid {T.LINE}; }}
 QSplitter::handle:horizontal {{ width: 5px; }}
 QSplitter::handle:vertical {{ height: 5px; }}
 QSplitter::handle:hover {{ background: {T.LINE_2}; }}

@@ -475,3 +475,16 @@ replay was computed). Script: `rationalised/make_screenshots.py after_v2`.
    (from the code, not the menus): to remove with the user's OK.
 10. The 3D views' own overlays (fps counter, labels, the Results view's light background) are the views' colours:
     unchanged by rule.
+
+## 12. User's changes (13 December 2026)
+
+- **One plain background** instead of nested boxes in shades of grey: every surface is the display's black
+  (`tokens.SURFACE`); the work areas are divided by lines and frames (a panel is a 1 px frame with its legend set in
+  its top line; bands and table heads divided by a line, no fill); only the pointer's hover lights a key.
+- **Switches become coloured keys**, as the view buttons TRUTH / RADAR / BOTH: pale in their colour when off (25 %),
+  full when on, white legend; a two-way choice is two keys side by side, the chosen one full
+  (`controls.Toggle.BUTTON`, set by the theme; the classic look keeps the sliding switches).
+- **DejaVu Sans Mono for every text**, the 3D views included (`ui/theme/vtk_font.py`; font files and licence in
+  `assets/fonts/`).
+- Known: at 1600 px wide the Scenario Editor's three columns squeeze the view options (a few keys clipped); wider
+  windows show them whole.

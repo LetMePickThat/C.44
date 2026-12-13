@@ -185,6 +185,9 @@ class Toggle(QCheckBox):
     TRACK_W, TRACK_H, GAP = 30, 16, 6
     ON_COLOR, OFF_COLOR = QColor("#2f7de1"), QColor("#8a8f99")
     SQUARE = False                     # a square track and knob (the mission look, ui/theme), else rounded
+    BUTTON = False                     # drawn as a coloured key, as the view buttons Truth / Radar / Both (user, 13
+    IDLE = 0.25                        # December 2026): pale in its colour when off, full when on; a two-way
+    PAD = 8                            # choice: two keys side by side, the chosen one full
 
     def __init__(self, text: str, checked: bool = False, color: Optional[str] = None, off_text: str = "",
                  tip: str = "", two_way: bool = False):
@@ -208,6 +211,11 @@ class Toggle(QCheckBox):
 
     def sizeHint(self) -> QSize:
         fm = self.fontMetrics()
+        if self.BUTTON:
+            w = fm.horizontalAdvance(self.text()) + 2 * self.PAD
+            if self.off_text:
+                w += fm.horizontalAdvance(self.off_text) + 2 * self.PAD + 2
+            return QSize(w, fm.height() + 8)
         return QSize(self._off_w() + self.TRACK_W + self.GAP + fm.horizontalAdvance(self.text()) + 2,
                      max(self.TRACK_H, fm.height()) + 4)
 
@@ -217,10 +225,35 @@ class Toggle(QCheckBox):
     def hitButton(self, pos) -> bool:
         return self.rect().contains(pos)
 
+    def _paint_key(self, p, rect: QRect, text: str, lit: bool) -> None:
+        col = QColor(self._on_color)
+        enabled = self.isEnabled()
+        fill = QColor(col)
+        fill.setAlphaF((1.0 if lit else self.IDLE) * (1.0 if enabled else 0.4))
+        frame = QColor(col)
+        frame.setAlphaF(1.0 if enabled else 0.4)
+        p.setPen(frame)
+        p.setBrush(fill)
+        p.drawRect(rect.adjusted(0, 0, -1, -1))
+        tc = QColor("#ffffff" if lit else (self._color.name() if self._color else "#e6e8ea"))
+        if not enabled:
+            tc.setAlpha(110)
+        p.setPen(tc)
+        p.drawText(rect, Qt.AlignCenter, text)
+
     def paintEvent(self, _event) -> None:
         p = QPainter(self)
-        p.setRenderHint(QPainter.Antialiasing)
         on, h = self.isChecked(), self.height()
+        if self.BUTTON:                       # (the mission look: a coloured key, as Truth / Radar / Both)
+            if self.off_text:                 # a two-way choice: [off_text][text], the chosen one full
+                fm = self.fontMetrics()
+                w0 = fm.horizontalAdvance(self.off_text) + 2 * self.PAD
+                self._paint_key(p, QRect(0, 0, w0, h), self.off_text, not on)
+                self._paint_key(p, QRect(w0 + 2, 0, self.width() - w0 - 2, h), self.text(), on)
+            else:
+                self._paint_key(p, self.rect(), self.text(), on)
+            return
+        p.setRenderHint(QPainter.Antialiasing)
         text = self._color or self.palette().color(QPalette.WindowText)
         if not self.isEnabled():
             text = QColor(text)
