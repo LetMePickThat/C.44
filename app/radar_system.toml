@@ -1138,12 +1138,13 @@ mission_volumes = true
 volume_labels = true            # the volumes' datablocks (user, 12 Dec 2026)
 responsibility_zones = false     # on: the faces' zones, the volumes coloured by face; off: whole grey (user, 12 Dec 2026)
 celestial_objects = true        # the bodies, their names and orbits (user, 13 Dec 2026: true in the global view)
+range_rings = true              # the ship and orbital views' range rings and spokes (user, 13 Dec 2026; D)
 range_projection = true
 range_projection_full = false
 
 [tool.display.view_ship]
 color = "#2e9e5b"
-skybox = true
+skybox = false                 # (off at start: user, 13 Dec 2026)
 object_labels = true
 object_labels_full = true
 symbols = true
@@ -1159,6 +1160,7 @@ mission_volumes = true
 volume_labels = true            # the volumes' datablocks (user, 12 Dec 2026)
 responsibility_zones = false     # on: the faces' zones, the volumes coloured by face; off: whole grey (user, 12 Dec 2026)
 celestial_objects = true
+range_rings = true
 range_projection = true
 range_projection_full = false
 
@@ -1180,6 +1182,7 @@ mission_volumes = false
 volume_labels = true            # the volumes' datablocks (user, 12 Dec 2026)
 responsibility_zones = false     # on: the faces' zones, the volumes coloured by face; off: whole grey (user, 12 Dec 2026)
 celestial_objects = false
+range_rings = true
 range_projection = true
 range_projection_full = true
 

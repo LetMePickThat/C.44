@@ -1518,7 +1518,16 @@ class SimView(QWidget):
             b.setCheckable(True)
             b.setChecked(mode == self.view_mode)
             b.setToolTip(tip)
-            b.setStyleSheet(_view_button_style(VIEW_COLORS[mode]))
+            if uc.Toggle.BUTTON:      # the mission look (user, 13 December 2026): green keys, rectangular, joined,
+                k = uc.Toggle         # one lit at a time as PART / FULL
+                b.setStyleSheet(
+                    f"QToolButton {{ background: {k.KEY_OFF}; border: 1px solid {k.KEY_OFF_EDGE}; border-radius: 0; "
+                    f"padding: 3px 0; }} QToolButton:checked {{ background: {k.KEY_ON}; "
+                    f"border: 1px solid {k.KEY_ON_EDGE}; }}" + ("" if not self.view_buttons else
+                                                               " QToolButton, QToolButton:checked { border-left: none; }"))
+                b.setMinimumWidth(b.fontMetrics().horizontalAdvance("M" * 14) + 8)
+            else:
+                b.setStyleSheet(_view_button_style(VIEW_COLORS[mode]))
             b.clicked.connect(lambda _c=False, m=mode: self.set_view(m))
             self._view_group.addButton(b)
             self.view_buttons[mode] = b
@@ -1610,6 +1619,9 @@ class SimView(QWidget):
         self.cb_events = uc.Toggle("Display event marks in 3D view", tip="Global view: the events' marks and their texts on "
                                    "the paths")
         self.cb_events.toggled.connect(lambda _on: self._draw_frame())
+        self.cb_rings = uc.Toggle("Display range rings", tip="Ship and orbital views: the range rings around the ship and "
+                                  "their azimuth spokes (user, 13 December 2026)")
+        self.cb_rings.toggled.connect(lambda _on: self._draw_frame())
         self.cb_axes = uc.Toggle("Display ship axes")
         self.cb_axes.toggled.connect(lambda _on: self._draw_frame())
         # the objects drawn by their symbol (classification frame, characterisation glyph), else by a dot (user)
@@ -1634,7 +1646,7 @@ class SimView(QWidget):
             "object_labels": self.cb_object_labels,
             "object_labels_full": self.tg_object_full, "symbols": self.cb_symbols, "grouping": self.cb_grouping, "events": self.cb_events, "planned_trajectory": self.cb_planned,
             "trails": self.cb_trails, "duration_s": self.sp_dur, "orbital_vector": self.cb_orbit,
-            "ship_axes": self.cb_axes, "noses": self.cb_vectors,
+            "ship_axes": self.cb_axes, "range_rings": self.cb_rings, "noses": self.cb_vectors,
             "mission_volumes": self.cb_volumes, "volume_labels": self.cb_volume_labels, "responsibility_zones": self.cb_zones,
             "celestial_objects": self.cb_bodies, "range_projection": self.cb_proj,
             "range_projection_full": self.tg_proj_full}
@@ -1675,7 +1687,8 @@ class SimView(QWidget):
         # axes and the range projection in the ship and orbital views, the zones in the global and ship views (not
         # the orbital one), the celestial objects in every view
         r_noses, r_zones, r_bodies = _row(self.cb_vectors), _row(self.cb_zones), _row(self.cb_bodies)
-        self._view_rows = {w: ("ship", "orbital") for w in (r_noses,) + proj_pair}
+        r_rings = _row(self.cb_rings)
+        self._view_rows = {w: ("ship", "orbital") for w in (r_noses, r_rings) + proj_pair}
         self._view_rows[r_zones] = ("global", "ship")
         self.lb_dur = QLabel(uc.key_legend("Duration") if uc.Toggle.BUTTON else "Duration")
         self.lb_dur.setToolTip(self.sp_dur.toolTip())
@@ -1686,7 +1699,7 @@ class SimView(QWidget):
                          _row(self.cb_orbit), _row(self.cb_events), r_noses,
                          v3.boxed_field("DURATION", self.sp_dur) if uc.Toggle.BUTTON
                          else _row(self.lb_dur, self.sp_dur))),
-            ("Ship", (_row(self.cb_axes), _row(self.cb_volumes), _row(self.cb_volume_labels), r_zones,
+            ("Ship", (_row(self.cb_axes), _row(self.cb_volumes), _row(self.cb_volume_labels), r_zones, r_rings,
                       proj_pair)),
             ("Radar", (_row(self.bt_beams), _row(self.bt_show_fa), _row(self.bt_s_plots), _row(self.bt_plot_data),
                        _row(self.bt_ku_plots), _row(self.bt_ku_data), _row(self.bt_track_vel))),
@@ -1748,6 +1761,8 @@ class SimView(QWidget):
         vcol.setContentsMargins(8, 4, 8, 6)
         vcol.setSpacing(4)
         head = QHBoxLayout()
+        if uc.Toggle.BUTTON:
+            head.setSpacing(0)                            # (the view keys joined, user 13 December 2026)
         for b in self.view_buttons.values():
             head.addWidget(b)
         head.addStretch(1)
@@ -4233,6 +4248,17 @@ class SimView(QWidget):
         out to the corners of the whole 3D view (partly drawn there, user 29 October 2026), so they stay at about the
         same place on screen whatever the zoom; each carries the round range (1-2-5) of its radius at this zoom."""
         if self.truth is None or self._global() or getattr(self, "_in_rings", False):
+            return
+        if not self.cb_rings.isChecked():               # RNG RINGS off (user, 13 December 2026): rings and spokes
+            for n in (f"{DYN}rings", f"{DYN}rings_hidden", f"{DYN}spokes"):
+                e = self._dyn.get(n)
+                if e is not None:
+                    e[2].SetVisibility(False)
+            for n in (f"{DYN}rings_lbl", f"{DYN}spokes_lbl"):
+                lab = self._lab.get(n)
+                if lab is not None:
+                    lab.actor.SetVisibility(False)
+            self._rings_key = None
             return
         self._in_rings = True
         try:

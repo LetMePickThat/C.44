@@ -184,7 +184,7 @@ KEY_LEGENDS = {
     "Display object datablocks": "OBJ DATA", "full": "FULL", "partial": "PART", "Duration": "DURATION", "Display object trails": "OBJ TRLS",
     "Display planned trajectory": "PLN TRAJ", "orbital velocity vector": "ORB VEL",
     "Display event marks in 3D view": "EVT MRKS", "Display Z axis on all objects": "OBJ Z AX",
-    "Display ship axes": "SHIP AXES", "Display radar volumes": "RDR VLMS",
+    "Display ship axes": "SHIP AXES", "Display range rings": "RNG RINGS", "Display radar volumes": "RDR VLMS",
     "Display radar volume datablocks": "VLM DATA", "Display array responsibility zones": "ARR ZONES",
     "Display radar arrays axes": "ARR AXES", "Enable 2D plane range projection": "RNG PROJ",
     "Display skybox": "SKYBOX", "Display celestial object labels": "CEL LBLS",
