@@ -206,6 +206,20 @@ def test_journals_and_driver(tmp_path, monkeypatch):
     assert pre.instants == [0.0, 2.0] and pre.at(1.5) == 0.0 and pre.at(2.5) == 2.0 and pre.load(2.0)["t_s"] == 2.0
     again = mps.compute(wp, "LIGHT", the_instants=[(0.0, "start"), (2.0, "period")])
     assert all(r["reused"] for r in again["instants"])           # (resume: the files kept)
+    # the set defined as played (user, 13 December 2026): chosen when valid, else the newest valid
+    rs = mps.compute(wp, "RULES", the_instants=[(0.0, "start"), (2.0, "period")])
+    mps.save_summary(wp, rs)
+    mission_now = lambda: document.working_mission(document.load(wp), wp)   # noqa: E731
+    assert mps.current(mission_now(), wp)["kind"] == "RULES"                 # (the newest)
+    assert mps.set_played(wp, "LIGHT")["played"] == "LIGHT"
+    assert mps.current(mission_now(), wp)["kind"] == "LIGHT"
+    mps.save_summary(wp, mps.compute(wp, "RULES", the_instants=[(0.0, "start"), (2.0, "period")]))
+    assert mps.current(mission_now(), wp)["kind"] == "LIGHT"                 # (the choice kept by a new calculation)
+    assert "played" not in mps.set_played(wp, None)
+    assert mps.current(mission_now(), wp)["kind"] == "RULES"
+    mps.set_played(wp, "RULES")
+    assert mps.delete_set(wp, "RULES") == {"sets": [s for s in mission_now()[mps.KEY]["sets"]]}
+    assert mps.current(mission_now(), wp)["kind"] == "LIGHT"                 # (the chosen set gone: the newest valid)
     rp, spp = rr.run(wp)
     assert rp == str(tmp_path / "work.radar.npz") and spp == str(tmp_path / "work.scoring.npz")
     assert lj.read(rp)["meta"]["mission"] == "work.json" and rr.read_scoring(spp) == []

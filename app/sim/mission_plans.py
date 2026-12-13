@@ -14,8 +14,10 @@ World side: the instants and the mission at each instant come from the scenario 
                               RULES STANDARD, LIGHT = RULES LIGHT) (MP-2): each plan to a file next to the work file
                               (<work file>.mission_plans/<kind>_<signature>/t_<t>.pkl), an instant whose file is there
                               for the same mission skipped (resume); returns the summary kept in the mission
-  current(mission, path)      the set of mission plans the play uses (MP-3): the summary of the most recently computed
-                              complete set whose signature is the mission's, with its files; None else
+  current(mission, path)      the set of mission plans the play uses (MP-3): the set the user defined as played when
+                              it is valid, else the most recently computed complete set whose signature is the
+                              mission's, with its files; None else
+  set_played(path, kind)      the set the user defines as played (None: automatic, the newest valid)
   load_plan(path, entry, t)   the detailed plan of one instant ({"version", "t_s", "mission_sig", "result",
                               "mission"}: the format of loop/replan.swap_engine)
 
@@ -303,7 +305,21 @@ def with_summary(mission: dict, summary: dict) -> dict:
     sec = dict(mission.get(KEY) or {})
     sets = [s for s in sec.get("sets", []) if s.get("kind") != summary.get("kind")]
     sets.append(summary)
-    return {"sets": sets}
+    out = {"sets": sets}
+    if sec.get("played"):
+        out["played"] = sec["played"]
+    return out
+
+
+def set_played(path: str, kind: Optional[str]) -> dict:
+    """The set the user defines as played (user, 13 December 2026), written into the work file on disk (its other
+    sections kept); None: automatic (the newest valid set). -> the mission's KEY section."""
+    sec = dict(document.read_section(path, KEY) or {})
+    sec.pop("played", None)
+    if kind:
+        sec["played"] = kind
+    document.save_sections(path, {KEY: sec}, check=False)
+    return sec
 
 
 def delete_set(path: str, kind: str) -> dict:
@@ -321,20 +337,33 @@ def delete_set(path: str, kind: str) -> dict:
         if s.get("store") and os.path.dirname(folder) == root and os.path.isdir(folder):   # (only a set's own folder)
             shutil.rmtree(folder)
     new = {"sets": keep}
+    if sec.get("played") and sec["played"] != kind:
+        new["played"] = sec["played"]
     document.save_sections(path, {KEY: new}, check=False)
     return new
 
 
 # ----------------------------------------------------------------------------- MP-3 the play's set
+def valid(mission: dict, path: str, s: dict) -> bool:
+    """A set can be played: complete, computed for this very mission (its signature), its files there."""
+    if not s.get("complete") or s.get("mission_sig") != document.mission_signature(mission) or not s.get("instants"):
+        return False
+    folder = os.path.join(os.path.dirname(os.path.abspath(path)), s["store"])
+    return all(os.path.exists(_plan_file(folder, r["t_s"])) for r in s["instants"])
+
+
 def current(mission: dict, path: str) -> Optional[dict]:
-    """The set of mission plans the play uses: the newest complete set computed for this very mission (its
-    signature), its files there; None when there is none."""
-    sig = document.mission_signature(mission)
-    for s in reversed((mission.get(KEY) or {}).get("sets", [])):
-        if not s.get("complete") or s.get("mission_sig") != sig or not s.get("instants"):
-            continue
-        folder = os.path.join(os.path.dirname(os.path.abspath(path)), s["store"])
-        if all(os.path.exists(_plan_file(folder, r["t_s"])) for r in s["instants"]):
+    """The set of mission plans the play uses: the one the user defined as played (set_played) when it is valid, else
+    the newest valid set; None when there is none."""
+    sec = mission.get(KEY) or {}
+    sets = sec.get("sets", [])
+    chosen = sec.get("played")
+    if chosen:
+        for s in sets:
+            if s.get("kind") == chosen and valid(mission, path, s):
+                return s
+    for s in reversed(sets):
+        if valid(mission, path, s):
             return s
     return None
 

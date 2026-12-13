@@ -1203,8 +1203,9 @@ class PrepTab(QWidget):
         self.tbl_plans.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)   # (its full width counted in the column's)
         self.tbl_plans.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.tbl_plans.setToolTip("The mission plans computed for this file, read from the file saved (as the Player "
-                                  "reads it): the Player plays the newest complete set computed for the mission as it "
-                                  "is saved; none: RULES LIGHT online. Right click: delete a set")
+                                  "reads it): the Player plays the set defined as played when it is valid, else the "
+                                  "newest complete set computed for the mission as it is saved; none: RULES LIGHT "
+                                  "online. Right click: define a set as played, delete a set")
         self.tbl_plans.setContextMenuPolicy(Qt.CustomContextMenu)     # (delete a set, user 12 December 2026)
         self.tbl_plans.customContextMenuRequested.connect(self._plans_menu)
         self._plan_kinds = []
@@ -1231,6 +1232,7 @@ class PrepTab(QWidget):
                 mission = document.working_mission(doc, self.path)
                 sig = document.mission_signature(mission)
                 played = mps.current(mission, self.path)
+                chosen = (mission.get(mps.KEY) or {}).get("played")
                 for s in reversed((mission.get(mps.KEY) or {}).get("sets", [])):
                     ins = s.get("instants") or []
                     folder = os.path.join(os.path.dirname(os.path.abspath(self.path)), s.get("store", ""))
@@ -1241,7 +1243,11 @@ class PrepTab(QWidget):
                     kinds.append(s.get("kind"))
                     rows.append((rules.display_name(s.get("kind", "?")), str(s.get("computed", "?")),
                                  f"{len(ins)} / {s.get('n_instants', len(ins))}", mps.worst_verdict(s), state,
-                                 "yes" if played is s else ""))
+                                 ("yes (defined)" if s.get("kind") == chosen else "yes") if played is s else
+                                 ("defined, not valid" if s.get("kind") == chosen else "")))
+                if chosen and (played is None or played.get("kind") != chosen):
+                    note = (f"{rules.display_name(chosen)} is defined as played but is not valid: the Player plays "
+                            + ("the newest valid set." if played is not None else "RULES LIGHT online."))
                 if not rows:
                     note = "None computed: the Player plays RULES LIGHT online."
                 elif played is None:
@@ -1258,7 +1264,7 @@ class PrepTab(QWidget):
                     if text == "stale":
                         it.setToolTip("The mission saved changed since this set was computed: not played")
                 if j == 5 and text:
-                    it.setForeground(QColor("#4caf50"))
+                    it.setForeground(QColor("#d08a3a" if text.startswith("defined") else "#4caf50"))
                 tbl.setItem(i, j, it)
         self.lbl_plans.setText(note)
         self.lbl_plans.setVisible(bool(note))
@@ -1277,13 +1283,38 @@ class PrepTab(QWidget):
         from core.estimate import rules
         kind = self._plan_kinds[row]
         name = rules.display_name(kind)
+        from sim import document, mission_plans as mps
         menu = QMenu(self.tbl_plans)
+        chosen = (self.mission.get(slink.MISSION_PLANS_KEY) or {}).get("played")
+        try:                                          # (as the Player reads it: the file on disk)
+            mission = document.working_mission(document.load(self.path), self.path)
+            entry = next((s for s in (mission.get(mps.KEY) or {}).get("sets", []) if s.get("kind") == kind), None)
+            ok = entry is not None and mps.valid(mission, self.path, entry)
+        except Exception:  # noqa: BLE001 -- unreadable: not offered
+            ok = False
+        a_play = menu.addAction(f"Define {name} as played mission plan")
+        a_play.setEnabled(ok and chosen != kind and not self.locked)
+        a_auto = menu.addAction("Played mission plan: automatic (the newest valid)") if chosen else None
+        menu.addSeparator()
         act = menu.addAction(f"Delete the {name} mission plans...")
         running = getattr(self.window(), "calculation_running", lambda: False)()
         act.setEnabled(not running and not self.locked)
         if running:
             act.setToolTip("A calculation is running")
-        if menu.exec_(self.tbl_plans.viewport().mapToGlobal(pos)) is not act:
+        got = menu.exec_(self.tbl_plans.viewport().mapToGlobal(pos))
+        if got is not None and got in (a_play, a_auto):
+            try:
+                sec = mps.set_played(self.path, kind if got is a_play else None)
+                self.mission[slink.MISSION_PLANS_KEY] = dict(self.mission.get(slink.MISSION_PLANS_KEY) or {},
+                                                             **{"sets": sec.get("sets", [])})
+                self.mission[slink.MISSION_PLANS_KEY].pop("played", None)
+                if sec.get("played"):
+                    self.mission[slink.MISSION_PLANS_KEY]["played"] = sec["played"]
+            except OSError as exc:
+                QMessageBox.warning(self, "Mission plans", f"Not changed: {exc}")
+            self.refresh_plans()
+            return
+        if got is not act:
             return
         if QMessageBox.question(self, "Mission plans", f"Delete the {name} mission plans of this file (their plan "
                                 "files and their summary)? They can only be computed again.",
