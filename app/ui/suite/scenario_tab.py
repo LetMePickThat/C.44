@@ -231,7 +231,7 @@ class VecEdit(QWidget):
             q = QColor(c)
             mix = [round(b0 + VEC_TINT * (x - b0)) for b0, x in zip(theme.tint_base(), (q.red(), q.green(), q.blue()))]
             b.setStyleSheet(f"QAbstractSpinBox {{ background: rgb({mix[0]}, {mix[1]}, {mix[2]}); "
-                            f"border: 2px solid {q.name()}; border-radius: 2px; }}")
+                            f"border: 2px solid {q.name()}; border-radius: 2px; {theme.tint_text()} }}")
 
 
 class FormWidget(QWidget):
