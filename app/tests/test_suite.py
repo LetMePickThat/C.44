@@ -60,6 +60,9 @@ def test_document_in_memory_states(tmp_path):
     src = os.path.join(APP, "scenarios", "KKV test.json")
     work = str(tmp_path / "KKV test.json")
     shutil.copyfile(src, work)
+    plans = os.path.splitext(src)[0] + ".mission_plans"      # (its mission plans beside it: the play reads them)
+    if os.path.isdir(plans):
+        shutil.copytree(plans, str(tmp_path / os.path.basename(plans)), ignore=shutil.ignore_patterns("*_old_*"))
     wd = WorkDocument()
     st = wd.states()
     assert st[2].level == BLOCK and st[2].go_to == 0
@@ -91,6 +94,9 @@ def test_document_saves_whole_and_atomic(tmp_path):
     src = os.path.join(APP, "scenarios", "KKV test.json")
     work = str(tmp_path / "KKV test.json")
     shutil.copyfile(src, work)
+    plans = os.path.splitext(src)[0] + ".mission_plans"      # (its mission plans beside it: the play reads them)
+    if os.path.isdir(plans):
+        shutil.copytree(plans, str(tmp_path / os.path.basename(plans)), ignore=shutil.ignore_patterns("*_old_*"))
     wd = WorkDocument()
     wd.open(work)
     wd.save()
