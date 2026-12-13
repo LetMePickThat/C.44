@@ -187,6 +187,7 @@ EQ_NODE_DOWN = ((0.0, -1.0), (-0.7, 0.0), (0.0, 0.4), (0.7, 0.0), (0.0, -1.0))
 CPA_CROSS = ((-1.0, -1.0), (1.0, 1.0), _UP, (-1.0, 1.0), (1.0, -1.0))
 UI_SCALES, UI_SCALE_START, UI_BUTTON_PX = v3.UI_SCALES, v3.UI_SCALE_START, v3.UI_BUTTON_PX   # "UI size" (view3d)
 PLAY_BUTTON_PX = 40                               # the width of the |<, play / pause and >| buttons, px
+PLAY_BAR_LIFT_PX = 4                                   # the playback bar raised over the window's foot
 BOX_GAP = 0.15                                    # data box: its gap to the symbol, share of the symbol's size (D)
 CPA_LIVE_CHUNK = 64                               # live closest approaches: objects per vectorised pass (memory)
 CPA_REFINE_ITER = 40                             # golden-section steps refining the closest approach between records
@@ -1884,11 +1885,15 @@ class SimView(QWidget):
         self.slider.valueChanged.connect(self._on_slider)
         self.time_label = QLabel()
         # Truth / Radar / Both first, then the playback keys next to the progress bar (user, 13 December 2026)
+        # (user, 13 December 2026: the keys were cut at the bottom in full screen, the window 1 px past the screen:
+        # the bar raised a few pixels, the keys centred on the progress bar, the progress bar of the keys' height)
+        play.setContentsMargins(0, 0, 0, PLAY_BAR_LIFT_PX)
+        self.slider.setFixedHeight(uc.std_key_size().height())       # (the keys: the standard height)
         for w in (*self.radar_view_buttons.values(), self.bt_back, self.bt_play, self.bt_fwd, self.cb_speed,
                   self.lb_pace):
-            play.addWidget(w)
-        play.addWidget(self.slider, 1)
-        play.addWidget(self.time_label)
+            play.addWidget(w, 0, Qt.AlignVCenter)
+        play.addWidget(self.slider, 1, Qt.AlignVCenter)
+        play.addWidget(self.time_label, 0, Qt.AlignVCenter)
         if not self.read_only:                        # (read only, the mission preparation: its instant is the owner's,
             QShortcut(QKeySequence(Qt.Key_Space), self, self.toggle_play, context=Qt.WindowShortcut)   # no own clock)
         self.timer = QTimer(self)
