@@ -330,7 +330,7 @@ def _near_sum(ub, vb, part, du, dv, gw, cu: float, cv: float, cw: float, cos_r: 
 
 
 if _nb is not None:
-    @_nb.njit(parallel=True, cache=True)
+    @_nb.njit(parallel=True, cache=True, nogil=True)   # (nogil: RT-4 [D] #30, the live sky in a background thread)
     def _nb_disk_sum(ub, vb, us, vs, wt, k_lam, r_max, r_step, near, far, far_step, with_near):
         """Numba form of _disk_sum (same formulas, float64, parallel over the beam axes; only the order of the
         additions differs: ~1e-14 relative)."""
@@ -353,7 +353,7 @@ if _nb is not None:
             out[i] = acc
         return out
 
-    @_nb.njit(parallel=True, cache=True)
+    @_nb.njit(parallel=True, cache=True, nogil=True)   # (nogil: RT-4 [D] #30, the live sky in a background thread)
     def _nb_near_sum(ub, vb, part, du, dv, gw, cu, cv, cw, cos_r):
         """Numba form of _near_sum (same test per grid point, parallel over the beam axes)."""
         out = np.zeros(len(part))

@@ -119,17 +119,23 @@ def volume_plan(lib: VolumeLibrary, positions: Dict[float, np.ndarray], factor: 
             "e_bin": plan.e_bin.copy(), "t_bin": plan.t_bin.copy(),
             "short_frac": float(plan.short_frac), "objective": float(plan.objective),
             "solved": solved, "alloc_s": time.perf_counter() - t0,
-            "evaluated": tuple(float(x[9]) for x in done), "pfa_level": tuple(pfas)}
+            "evaluated": tuple(float(x[9]) for x in done), "pfa_level": tuple(pfas),
+            "_plan_obj": plan, "_P": P}                   # (RT-4: the faces and the face overlap, radar/rt/mission.py)
 
 
 def live_plan(live, sec: dict, sky: Optional[dict], eps_min: float = -90.0, eps_max: float = 90.0,
               lib: Optional[VolumeLibrary] = None, spacings: Optional[tuple] = None,
-              times: Optional[dict] = None) -> Optional[dict]:
+              times: Optional[dict] = None, t_s: float = 0.0) -> Optional[dict]:
     """RT-1 + RT-2 + RT-3 for one volume at the present attitude and orbit, nothing from a precomputed plan: the
     library (built when missing), the planner's mask (radar/rt/geometry.mask), the live sky (radar/rt/livesky.volume_sky: factor, keep, surface
     data), the positions without the blinded cells (radar/rt/geometry.positions), the surface columns when the volume
     sees a surface (radar/rt/surface.columns), the choice (volume_plan). live: a livesky.LiveSky kept across updates;
-    sec: the volume resolved in the ship frame (its relief in "_relief" when RT-4 gives one); times: per stage (s)."""
+    sec: the volume resolved in the ship frame (its relief in "_relief" when RT-4 gives one); times: per stage (s).
+    live may be a livesky.BackgroundSky ([D] #30): the sky is then its last finished result for the volume (its age
+    in "sky_age_s", scenario seconds since the instant it was computed for; t_s: the present scenario time), the
+    positions are the live ones without the cells that result blinds, and a volume that sees a surface plans its
+    columns on the mask the result was computed on (the surface data belong to it). {"sky_pending": True} when no
+    result exists yet (BackgroundSky without wait_first)."""
     from radar.rt import geometry as geo, library as rtl, livesky as ls, surface as sf
     tm = times if times is not None else {}
 
@@ -146,7 +152,14 @@ def live_plan(live, sec: dict, sky: Optional[dict], eps_min: float = -90.0, eps_
     t = lap("library", t)
     m = geo.mask(sec, sph)
     t = lap("mask", t)
-    (summary, keep), se = ls.volume_sky(live, sec, sph, m, f, sky)
+    if isinstance(live, ls.BackgroundSky):
+        got = live.get(sec, sph, m, f, sky, t_s)
+        if got is None:
+            return {"id": lib.id, "sky_pending": True}
+        (summary, keep), se, m_sky, age = got
+    else:
+        (summary, keep), se = ls.volume_sky(live, sec, sph, m, f, sky)
+        m_sky, age = m, 0.0
     factor = ls.factor_of(summary)
     mls = bool(summary.get("main_lobe_surface"))
     t = lap("sky", t)
@@ -155,13 +168,15 @@ def live_plan(live, sec: dict, sky: Optional[dict], eps_min: float = -90.0, eps_
     t = lap("positions", t)
     cols = None
     if sf.has_surfaces(se):
-        cols = {float(sp): sf.columns(lib, sec, sph, m, float(sp), float(pos[float(sp)].sum()), se, summary, factor)
+        # (a stale result: the columns on the mask its surface data belong to, the live position count for the Pfa)
+        cols = {float(sp): sf.columns(lib, sec, sph, m_sky, float(sp), float(pos[float(sp)].sum()), se, summary,
+                                      factor)
                 for sp in sps if pos[float(sp)].sum() > 0}
     t = lap("columns", t)
     vp = volume_plan(lib, pos, factor, 0.0, mls, cols, sps)
     lap("choice", t)
     if vp is not None:
-        vp.update({"sky_factor": factor, "sky": summary, "surfaces": cols is not None})
+        vp.update({"sky_factor": factor, "sky": summary, "surfaces": cols is not None, "sky_age_s": float(age)})
     return vp
 
 
@@ -182,14 +197,14 @@ class LiveChoice:
         vid = str(sec.get("id"))
         st = self._st.get(vid)
         if st is not None and 0.0 <= t_s - st["t"] < self.period_s:
-            vp = live_plan(live, sec, sky, eps_min, eps_max, lib, (st["sp"],), times)
-            if vp is not None and vp["pfa_level"] == st["pfa"]:
+            vp = live_plan(live, sec, sky, eps_min, eps_max, lib, (st["sp"],), times, t_s)
+            if vp is not None and not vp.get("sky_pending") and vp["pfa_level"] == st["pfa"]:
                 vp["reranked"] = False
                 return vp
-        vp = live_plan(live, sec, sky, eps_min, eps_max, lib, None, times)
-        if vp is None:
+        vp = live_plan(live, sec, sky, eps_min, eps_max, lib, None, times, t_s)
+        if vp is None or vp.get("sky_pending"):
             self._st.pop(vid, None)
-            return None
+            return vp
         self._st[vid] = {"t": float(t_s), "sp": float(vp["beam_spacing_hpbw"]), "pfa": vp["pfa_level"]}
         vp["reranked"] = True
         return vp

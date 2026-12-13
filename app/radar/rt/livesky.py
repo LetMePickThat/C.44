@@ -50,15 +50,90 @@ def _frames():
     return [mo.face_frame(p) for p in mo.FACE_PHI]
 
 
+# ----------------------------------------------------------------------------- [D] #31: coarse rise map of a large body
+def coarse_rise_map(body: "skym.Body", band_name: str, f_ghz: float, sll: float, frame,
+                    step_lam_d: float, supersample: int = 4) -> Tuple[float, float, np.ndarray]:
+    """[D] #31 (Realtime_pointing_model.md 3.5 option 2, section 10): the rise (K) of one body over a face's whole
+    (u, v) disk at once. radar/rf/sky.body_rise_k is the integral, over the body seen in the face's (u, v) (front half),
+    of the azimuthal-mean RX pattern g(rho) x (D_env / lambda)^2 du dv (w dOmega = du dv): a CONVOLUTION of the body's
+    indicator in (u, v) by g. Here: the indicator on a grid of step_lam_d x lambda / D_env over [-1, 1]^2 (each pixel's
+    covered share from supersample^2 points), g sampled at the pixel offsets with its near part (rho <= R_MAX) and its
+    far part each scaled to their exact integrals (a body filling the whole near zone gets near_full, as body_rise_k),
+    one FFT product (scipy.fft, size 2N: no wrap inside [-1, 1]). Returns (u0, step, map): rise at u0 + i step,
+    u0 + j step (map[i, j], i along e_u, j along e_v)."""
+    import scipy.fft as sfft
+    from radar.rf import antenna
+    prof = skym._profile(band_name, float(sll))
+    k_lam = rm.ARRAY_ENVELOPE_M / rm.lambda_m(f_ghz)
+    tb = body.tb_k[skym.BAND_ORDER.index(band_name)]
+    h = float(step_lam_d) / k_lam
+    n = int(math.ceil(2.0 / h)) + 1
+    u0 = -1.0
+    n_, eu, ev = (np.asarray(x, dtype=float) for x in frame)
+    c = np.array(body.c)
+    cu, cv, cw = float(eu @ c), float(ev @ c), float(n_ @ c)
+    cos_r = math.cos(body.radius_rad)
+    # the body's indicator: covered share of each pixel (supersample^2 points), front half only
+    ss = max(1, int(supersample))
+    off = ((np.arange(ss) + 0.5) / ss - 0.5) * h
+    g1 = u0 + np.arange(n) * h
+    img = np.zeros((n, n))
+    for a in off:
+        uu = (g1 + a)[:, None]
+        for b in off:
+            vv = (g1 + b)[None, :]
+            q = 1.0 - uu * uu - vv * vv
+            img += (q > 0.0) & (uu * cu + vv * cv + np.sqrt(np.maximum(q, 0.0)) * cw >= cos_r)
+    img /= ss * ss
+    if not img.any():
+        return u0, h, np.zeros((n, n))
+    # the pattern at the pixel offsets (rho in lambda / D_env), near and far parts scaled to their integrals
+    L = sfft.next_fast_len(2 * n)
+    idx = np.arange(L)
+    d = np.where(idx < L // 2, idx, idx - L) * float(step_lam_d)
+    rho = np.hypot(d[:, None], d[None, :])
+    r_near = np.arange(len(prof.near)) * antenna.R_STEP
+    near = rho <= antenna.R_MAX
+    ker = np.where(near, np.interp(rho, r_near, prof.near), prof.g_far(rho))
+    a2 = float(step_lam_d) ** 2
+    s_near = float(ker[near].sum()) * a2
+    if s_near > 0.0:
+        ker[near] *= prof.near_full / s_near
+    edges = np.arange(len(prof.far) + 1) * antenna.FAR_PROFILE_STEP
+    r_out = max(antenna.R_MAX, min(2.0 * k_lam, float(edges[-1])))       # (two points of the disk: <= 2 k_lam apart)
+    lo, hi = np.maximum(edges[:-1], antenna.R_MAX), np.minimum(edges[1:], r_out)
+    far_exact = float((prof.far * np.pi * np.maximum(hi * hi - lo * lo, 0.0)).sum())
+    far_m = ~near & (rho <= r_out)
+    s_far = float(ker[far_m].sum()) * a2
+    if s_far > 0.0:
+        ker[far_m] *= far_exact / s_far
+    ker[rho > r_out] = 0.0
+    pad = np.zeros((L, L))
+    pad[:n, :n] = img
+    out = sfft.irfft2(sfft.rfft2(pad) * sfft.rfft2(ker), s=(L, L), workers=-1)[:n, :n]
+    return u0, h, tb * prof.norm * a2 * np.maximum(out, 0.0)
+
+
+def _bilinear(u0: float, h: float, mp: np.ndarray, u: np.ndarray, v: np.ndarray) -> np.ndarray:
+    n = mp.shape[0]
+    x, y = (u - u0) / h, (v - u0) / h
+    i, j = np.clip(np.floor(x).astype(int), 0, n - 2), np.clip(np.floor(y).astype(int), 0, n - 2)
+    fx, fy = np.clip(x - i, 0.0, 1.0), np.clip(y - j, 0.0, 1.0)
+    return ((1 - fx) * (1 - fy) * mp[i, j] + fx * (1 - fy) * mp[i + 1, j] + (1 - fx) * fy * mp[i, j + 1]
+            + fx * fy * mp[i + 1, j + 1])
+
+
 class _Layer:
     """One source's rise (K) at evaluation keys (cell x 4 + face) and at the REFINE_SUB^2 sub-points of refined cells,
     filled when asked: a body (the planner's body_rise_k, per face as optimizer._sky_and_env / sky.rise_k call it) or
     the galaxy (sky.galactic_rise_k, face-free). raw: the sky entry it was made from (the adopted one, LiveSky)."""
 
     def __init__(self, raw: Optional[dict], body: Optional["skym.Body"], band_name: str, f_ghz: float, sll: float,
-                 n_cells: int, galactic: Optional["skym.Sky"] = None):
+                 n_cells: int, galactic: Optional["skym.Sky"] = None, coarse_step: float = 0.0):
         self.raw, self.body, self.band_name, self.f, self.sll = raw, body, band_name, float(f_ghz), float(sll)
         self.gal = galactic
+        self.coarse_step = float(coarse_step)         # ([D] #31: > 0, the body's rise from a coarse map per face)
+        self.maps: Dict[int, tuple] = {}
         self.val = np.full(4 * n_cells, np.nan)
         self.sub_row = np.full(n_cells, -1, dtype=np.int64)
         self.sub = np.zeros((0, mo.REFINE_SUB * mo.REFINE_SUB))
@@ -71,7 +146,15 @@ class _Layer:
         out = np.zeros(len(dirs))
         for k in np.unique(own):
             s = own == k
-            out[s] = skym.body_rise_k(self.body, self.band_name, self.f, self.sll, fr[int(k)], dirs[s])
+            if self.coarse_step > 0.0:
+                mp = self.maps.get(int(k))
+                if mp is None:
+                    mp = self.maps[int(k)] = coarse_rise_map(self.body, self.band_name, self.f, self.sll, fr[int(k)],
+                                                             self.coarse_step)
+                n, eu, ev = (np.asarray(x, dtype=float) for x in fr[int(k)])
+                out[s] = _bilinear(mp[0], mp[1], mp[2], dirs[s] @ eu, dirs[s] @ ev)
+            else:
+                out[s] = skym.body_rise_k(self.body, self.band_name, self.f, self.sll, fr[int(k)], dirs[s])
         return out
 
     def at(self, keys: np.ndarray, dirs_of) -> np.ndarray:
@@ -200,19 +283,28 @@ class LiveSky:
     frequency and RX option), the sky-free environment, and the result per (volume place, adopted sky)."""
 
     def __init__(self, reuse_deg: Optional[float] = None, reuse_dist_pct: Optional[float] = None,
-                 closing_mps: Optional[float] = None):
+                 closing_mps: Optional[float] = None, coarse: bool = False, coarse_body_deg: Optional[float] = None,
+                 coarse_step_lam_d: Optional[float] = None):
+        """coarse ([D] #31): the rise of a body whose angular radius is at least coarse_body_deg
+        (tool.display.rt.sky_coarse_body_deg) from a coarse map per face (coarse_rise_map, step
+        tool.display.rt.sky_coarse_step_lam_d); the other bodies and the galaxy exact."""
         self.reuse_deg = float(P.get(_T + "sky_body_reuse_deg") if reuse_deg is None else reuse_deg)
         self.reuse_dist = float(P.get(_T + "sky_body_reuse_dist_pct") if reuse_dist_pct is None
                                 else reuse_dist_pct) / 100.0
         self.closing_mps = float(P.get(_T + "sky_closing_reuse_mps") if closing_mps is None else closing_mps)
         if self.reuse_deg <= 0.0 and self.reuse_dist <= 0.0:
             self.closing_mps = 0.0                       # (0 / 0: exact)
+        self.coarse = bool(coarse)
+        self.coarse_deg = float(P.get(_T + "sky_coarse_body_deg") if coarse_body_deg is None else coarse_body_deg)
+        self.coarse_step = float(P.get(_T + "sky_coarse_step_lam_d") if coarse_step_lam_d is None
+                                 else coarse_step_lam_d)
         self._adopted: Dict[str, dict] = {}
         self._gal_raw: Optional[dict] = None
         self._layers: Dict[tuple, Dict[str, _Layer]] = {}
         self._fixed: Dict[tuple, _Fixed] = {}
         self._out: Dict[tuple, tuple] = {}
         self._lock = threading.RLock()
+        self._adopt_lock = threading.RLock()          # ([D] #30: the adoption alone, while a volume is computed)
         self.stats = {"layers_built": 0, "kept": 0, "computed": 0}
 
     def effective(self, sky: Optional[dict]) -> Optional[dict]:
@@ -220,6 +312,10 @@ class LiveSky:
         adopted entry while within the thresholds (the same dict objects then: cache keys by identity)."""
         if sky is None:
             return None
+        with self._adopt_lock:
+            return self._effective(sky)
+
+    def _effective(self, sky: dict) -> dict:
         bodies = []
         ids = set()
         for b in sky.get("bodies", []):
@@ -247,7 +343,8 @@ class LiveSky:
         for raw, b in zip(raws, sky_obj.bodies):
             lay = d.get(b.id)
             if lay is None or lay.raw is not raw:
-                lay = d[b.id] = _Layer(raw, b, band_name, f, sll, n_cells)
+                cs = self.coarse_step if (self.coarse and math.degrees(b.radius_rad) >= self.coarse_deg) else 0.0
+                lay = d[b.id] = _Layer(raw, b, band_name, f, sll, n_cells, coarse_step=cs)
                 self.stats["layers_built"] += 1
             out.append(lay)
         g_raw = (sky_eff or {}).get("galactic")
@@ -271,18 +368,20 @@ class LiveSky:
 
 
 def volume_sky(live: LiveSky, sec: dict, sph: "mo.Sphere", m: np.ndarray, f_ghz: float, sky: Optional[dict],
-               band_name: str = "S", stats: Optional[dict] = None) -> Tuple[Tuple[dict, np.ndarray], Optional[dict]]:
+               band_name: str = "S", stats: Optional[dict] = None,
+               adopted: bool = False) -> Tuple[Tuple[dict, np.ndarray], Optional[dict]]:
     """((summary, keep), S surface data) of a volume, as optimizer._sky_and_env(sec, sph, m, f, band, sky) (module
-    docstring). sec: the volume resolved in the ship frame (its relief in "_relief", in m too); m: its mask."""
+    docstring). sec: the volume resolved in the ship frame (its relief in "_relief", in m too); m: its mask;
+    adopted: sky is already LiveSky.effective's (BackgroundSky: adopted when asked, computed later)."""
     with live._lock:
-        return _volume_sky(live, sec, sph, m, f_ghz, sky, band_name, stats)
+        return _volume_sky(live, sec, sph, m, f_ghz, sky, band_name, stats, adopted)
 
 
-def _volume_sky(live, sec, sph, m, f_ghz, sky_in, band_name, stats):
+def _volume_sky(live, sec, sph, m, f_ghz, sky_in, band_name, stats, adopted=False):
     t_start = time.perf_counter()
     sll, tol = mo.rx_sll_db(sec), sec.get("short_tol", mo.SHORT_TOL)
     band = rm.BANDS[band_name]
-    sky = live.effective(sky_in)                 # (the mission sky, each entry kept while within the thresholds)
+    sky = sky_in if adopted else live.effective(sky_in)   # (the mission sky, each entry kept while within the thresholds)
     sky_obj = skym.parse(sky)
     n_cells = sph.phi.size
     lays_all = live.layers(sky, sky_obj, band_name, f_ghz, sll, n_cells)
@@ -430,3 +529,87 @@ def factor_of(summary: dict) -> float:
     """The range factor of the sky noise, (T_sys cold / T_sys budget)^(1/4) (optimizer.search_positions)."""
     t_b = summary["t_sys_budget_k"]
     return (summary["t_sys_cold_k"] / t_b) ** 0.25 if t_b else 1.0
+
+
+class BackgroundSky:
+    """[D] #30 (Realtime_pointing_model.md section 10): the live sky computed in a background thread. get() returns at
+    once the last FINISHED volume_sky result of the volume and its age; when that result is not the one of the
+    present inputs (the volume's mask, its environment values, the adopted sky: a body or the galactic frame adopted
+    again, the volume moved on the faces), the computation of the present inputs is started in the one worker thread
+    (one job per volume at a time; the newest inputs when the job ends) and the previous result is used meanwhile.
+    The first result of a volume is waited for (wait_first) or None. Age: scenario seconds between the instant asked
+    and the instant whose inputs the result was computed from (0: fresh)."""
+
+    def __init__(self, live: Optional[LiveSky] = None, wait_first: bool = True):
+        from concurrent.futures import ThreadPoolExecutor
+        self.live = live if live is not None else LiveSky()
+        self.wait_first = bool(wait_first)
+        self._ex = ThreadPoolExecutor(max_workers=1, thread_name_prefix="rt-sky")
+        self._last: Dict[tuple, dict] = {}            # per volume: the last finished result
+        self._jobs: Dict[tuple, tuple] = {}           # per volume: (inputs key, future)
+        self._want: Dict[tuple, tuple] = {}           # per volume: the newest inputs asked (a job takes them at start)
+        self._lock = threading.Lock()
+        self.stats = {"fresh": 0, "stale": 0, "started": 0, "waited": 0, "wait_s": 0.0}
+
+    @property
+    def lock(self):
+        return self.live._lock
+
+    def close(self) -> None:
+        self._ex.shutdown(wait=False, cancel_futures=True)
+
+    @staticmethod
+    def _sig(eff: Optional[dict]) -> tuple:
+        if eff is None:
+            return ()
+        return (tuple(id(b) for b in eff.get("bodies", [])), id(eff.get("galactic")),
+                json.dumps({k: v for k, v in eff.items() if k not in ("bodies", "galactic")}, sort_keys=True,
+                           default=str))
+
+    def _run(self, vid):
+        with self._lock:                              # (the newest inputs of the volume, not those of the request
+            key, sec, sph, m, f_ghz, eff, band_name, t_s = self._want[vid]      # that started the job)
+            self._jobs[vid] = (key, self._jobs[vid][1])
+        res = volume_sky(self.live, sec, sph, m, f_ghz, eff, band_name, adopted=True)
+        with self._lock:
+            self._last[vid] = {"key": key, "res": res, "m": m, "t_s": float(t_s), "eff": eff,
+                               "done_wall": time.perf_counter()}
+        return res
+
+    def get(self, sec: dict, sph: "mo.Sphere", m: np.ndarray, f_ghz: float, sky: Optional[dict], t_s: float,
+            band_name: str = "S") -> Optional[tuple]:
+        """((summary, keep), S surface data, the mask it was computed on, age s) of the volume at scenario time t_s,
+        or None (no result yet and not wait_first)."""
+        eff = self.live.effective(sky)                # (the adoption only: fast, never blocked by the worker)
+        vid = (str(sec.get("id")), band_name, float(f_ghz))
+        key = (id(m), mo._env_key(sec), sph.window, mo.rx_sll_db(sec), self._sig(eff))
+        with self._lock:
+            last = self._last.get(vid)
+            job = self._jobs.get(vid)
+            if last is not None and last["key"] == key:
+                self.stats["fresh"] += 1
+                (summary, keep), se = last["res"]
+                return (summary, keep), se, last["m"], 0.0
+            self._want[vid] = (key, sec, sph, m, f_ghz, eff, band_name, t_s)
+            if job is None or (job[1].done() and (job[0] != key or job[1].exception() is not None)):
+                job = self._jobs[vid] = (key, None)
+                job = self._jobs[vid] = (key, self._ex.submit(self._run, vid))
+                self.stats["started"] += 1
+        if last is None:
+            if not self.wait_first:
+                return None
+            t0 = time.perf_counter()
+            job[1].result()
+            self.stats["waited"] += 1
+            self.stats["wait_s"] += time.perf_counter() - t0
+            with self._lock:
+                last = self._last[vid]
+            (summary, keep), se = last["res"]
+            return (summary, keep), se, last["m"], max(0.0, float(t_s) - last["t_s"])
+        self.stats["stale"] += 1
+        (summary, keep), se = last["res"]
+        return (summary, keep), se, last["m"], max(0.0, float(t_s) - last["t_s"])
+
+    def pending(self) -> int:
+        with self._lock:
+            return sum(1 for _k, f in self._jobs.values() if not f.done())

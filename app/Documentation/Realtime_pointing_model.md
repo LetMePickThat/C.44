@@ -441,3 +441,104 @@ open points below.
 | 33 | Surface columns warm (0.15 s per spacing) | split `_surface_columns` into a part prepared per volume and surface state (Doppler residual, clutter limits per class) and a live part (blinded pointings, quantiles, gains), with the same bit-identity proof as here; columns redone only on a change of the adopted sky |
 | 34 | Reuse thresholds | 0.5 deg / 2 % / 1 m/s (lever a's), to measure against the exact sky along TEST_MOON_KKV_MANOEUVRE once #30-31 exist |
 | 35 | Memory | one layer is 52 MB (4 x 1.6 M evaluation keys, float64) plus its sub-points; at most ~3 layers per frequency today: keep, or store only the keys asked for (sparse) if a mission uses several frequencies |
+
+## 10. RT-4 as built (13 December 2026): live allocator, background sky, coarse rise map
+
+User decision (13 December 2026): RT-4 with [D] #30 and #31. Goal unchanged: play a scenario with no precomputed plan
+in real time, the waveform choice credible and close to the reference planner. The RULES LIGHT references of RT-3
+(section 9) were kept: the values stamp moved since (TM-1, range ambiguity: d528d0e400635b66), but the keys it added
+are all `tool.loop` keys of the play (`radar/loop/outcome.py`, `radar/loop/track.py`), none read by the planner, and
+the planner's code changed only in comments since RT-3 (`git diff d3c0950 HEAD`): the LIGHT plans are unchanged.
+
+### 10.1 What was built
+
+| Piece | Where | What |
+|---|---|---|
+| Live allocator (RT-4) | `radar/rt/mission.LiveMission.update(mission at t)` | the LIGHT chain at mission level with the planner's own functions: (1) every volume's live plan (`allocate.live_plan`, its relief left out); (2) the **relief** between volumes computed live (`redundancy.relief` on the live plans, each volume judged at its request: a LIGHT plan re-plans no degraded volume, so its confirmation cuts none); a relieved volume planned again with its relief code, relieved in full: RELIEVED (no face, its own plan kept, as `optimizer._run`); (3) per volume its faces (`optimise_sector`'s figures, `mission.faces_of`) and its face overlap (`optimizer.face_overlap`); (4) the allocation rule (`allocation.allocate_rule`, `solve_greedy` as in LIGHT), the **mission-level face rebalancing** (`allocation.moved_results`) and the rule again on the moved totals (`optimizer._assemble_moved`) |
+| Inputs from the play | `update(..., tracking=, compute=)` | the confirmation / track loads and the always-on processing in the planner's result sections; none: the search and the radar model's always-on only. The relief and the moves do not depend on them (each share at its least cost; each volume judged at its request); the levels, statuses and revisits held do. `tracking.budget` is never called (68-85 s cold on these missions: the Ku sizing; tracks are real tasks in the play) |
+| Reuse between updates | `LiveMission` | the relief and each face overlap kept per identical inputs, and kept while every volume turned less than `tool.display.rt.relief_reuse_deg` (0.5 deg) on the faces since they were computed and plans the same waveforms (spacing, choice per bin, Pfa level) with ranges within `relief_reuse_range_pct` (1 %); 0 / 0: computed at every change (exact) |
+| Background sky ([D] #30) | `radar/rt/livesky.BackgroundSky` | `get()` answers at once with the last finished `volume_sky` result of the volume and its age (scenario seconds since the instant it was computed for); when the present inputs differ (mask, environment values, adopted sky), one worker thread computes the newest inputs of that volume (one job per volume at a time); the first result is waited for. `live_plan` / `LiveChoice` / `LiveMission` take it: live positions without the cells that result blinds, a surface volume's columns on the mask its surface data belong to; `sky_age_s` per volume and for the mission (`update()["sky_age_s"]`, for the Player later; no UI file touched). The adoption has its own lock, so the main thread is never blocked by a running volume; the numba sums of `radar/rf/sky.py` are `nogil` (same results) |
+| Coarse rise map ([D] #31, RT-3b) | `livesky.coarse_rise_map`, `LiveSky(coarse=True)` | `body_rise_k` is the convolution, in the face's (u, v), of the body's disk by the azimuthal-mean RX pattern g (w dOmega = du dv): the disk's covered share per pixel (4 x 4 points) on a grid of `tool.display.rt.sky_coarse_step_lam_d` (0.25 lambda / D_env: 309 x 309 over [-1, 1] at S), g sampled at the pixel offsets with its near part (rho <= R_MAX) and its far part each scaled to their exact integrals, one FFT product (size 618, no wrap); the rise at any direction by bilinear interpolation. Used for the bodies of at least `tool.display.rt.sky_coarse_body_deg` (5 deg: the Moon or a planet from orbit, never the Sun); the rest of the live sky unchanged (layers, refinement, reduction) |
+| Library key | `library._stamp` | the parameter stamp hashed once per loaded parameter set (it cost 1.7 ms per volume per update) |
+
+New settings (status D, 2026-12-13, all `tool.display.rt`, outside the values stamp): `relief_reuse_deg` 0.5,
+`relief_reuse_range_pct` 1, `sky_coarse_body_deg` 5, `sky_coarse_step_lam_d` 0.25. values_stamp unchanged
+(d528d0e400635b66).
+
+### 10.2 Equality with RULES LIGHT (the 27 volume-instants of 8.3, nothing from LIGHT)
+
+`LiveMission.update` on the mission at each instant (exact sky layers, relief reuse 0 / 0), against the LIGHT result:
+
+| Check | Exact live sky | Coarse rise map (#31) |
+|---|---|---|
+| Relief (16 relieved entries over the 9 instants: code, share, coverers) | **identical 9 / 9 instants** | identical 9 / 9 |
+| Statuses (OK / RELIEVED; 8 RELIEVED) | 27 / 27 | 27 / 27 |
+| Spacing, waveform per bin | 27 / 27, **1191 / 1191 bins** | 27 / 27, **1191 / 1191 bins** |
+| Positions, ranges, pulse scales, Pfa, short flags per bin | exactly equal | within 7.8e-5 relative |
+| Sky T_sys budget | exactly equal | within 2.1e-4 dB |
+| Face overlap (every pair k>j, every figure) | exactly equal | within 7.8e-5 relative |
+| Faces after the moves (every figure), planned faces of a moved volume | exactly equal | within 4.9e-5 relative |
+| Mission-level face rebalancing | TEST_MOON_VELOCITY_FRAME t = 0: S03 moved, the same energy per face (0.00026 -> 0.00059 on F1, 0.00044 -> 0.00007 on F4 ...); no move elsewhere, as LIGHT | the same move |
+| Allocation rule (LIGHT's tracking / compute sections given as the play's loads) | same demands, levels and split per face exactly equal | levels equal, split within 4.9e-5 |
+| Moves with no tracking input | the same moves | the same moves |
+
+### 10.3 Timings (main PC, one process, one heavy run at a time)
+
+One update per instant, cold process per scenario (first update of an instant, exact sky):
+
+| Scenario (instants) | RT-4 cold | of which relief | relieved volumes again | allocation | LIGHT (same instant) | Same inputs again |
+|---|---|---|---|---|---|---|
+| TEST_MOON_KKV_ATTACK (0, 254 s) | 18.0-20.8 s | 0.23-0.24 s | 0.23-0.64 s | 1 ms | 45-121 s | 12 ms |
+| TEST_MOON_VELOCITY_FRAME (0, 3332 s) | 10.1-31.3 s | 0.6-0.8 s | 2.1-2.4 s | 2-4 ms | 44-144 s | 11-215 ms |
+| TEST_MOON_KKV_MANOEUVRE (0-270 s) | 21.9-49.1 s | 0.36-0.64 s | 0.3-2.2 s | 1 ms | 143-286 s | 3.6-30 ms |
+| Same, coarse map | 4.1-15.6 s (KKV 4.1-7.4, VELOCITY 4.2-15.6, MANOEUVRE 7.4-15.3) | | | | | |
+
+The same inputs again cost 3.6-215 ms (215 ms: a surface volume's columns), of which ~6-10 ms for the mission's copy and frame resolution and ~2 ms for the
+rule; a small mission of two ship-frame caps costs 1.8 ms. The relief costs 0.2-0.8 s whenever it is computed.
+
+Along the scenarios (`LiveChoice` [D] #23, default sky reuse 0.5 deg / 2 %; the pace of an update = its scenario step /
+the speed, the rest slept; time on the critical path = the main thread's update):
+
+| Run | Critical path after the first update (median / p95 / worst) | Sky age (scenario s) | Notes |
+|---|---|---|---|
+| TEST_MOON_VELOCITY_FRAME 0-600 s every 60 s, exact sky in the foreground | 25.0 s / 31.4 s / 33.9 s | 0 | the Moon (0.5-0.6 deg per minute) adopted again at every update, a new layer and the whole-sphere reduction each time; relief computed every update (0.6 s: the ranges move > 1 %) |
+| same, coarse map in the foreground (0-1800 s) | 5.5 s / 9.2 s / 9.5 s | 0 | sky 4.4-4.8 s per update (now the reduction of the whole-sphere SP, [D] #32), surface columns 2.4 s (#33) |
+| same, exact sky in the background, x100 (0.6 s per update) | 0.16 s / 1.5 s / 2.6 s | up to 600 (mean 300) | the worker cannot follow x100: 14-28 s of sky per minute of scenario |
+| same, coarse map in the background, x100 (0-1800 s) | 0.12 s / 4.6 s / 5.3 s | 60-660 (mean 323) | the worker still behind at x100 (4-9 s per minute of scenario, #32-33); the p95 are relief re-computations and the worker's numpy work sharing the interpreter |
+| TEST_MOON_KKV_MANOEUVRE 50-80 s every 1 s, coarse map in the background, x100 (0.01 s per update) | 39 ms / 1.4 s / 4.2 s | up to 19 (mean 8) | outside the turn 25-55 ms; in the 90 deg turn at 10 deg/s 0.8-1.8 s per update: the relief is computed again at every update (the volumes turn 10 deg between updates, beyond the 0.5 deg reuse: 0.47-0.67 s) plus the face overlap of the turning volumes (0.3 s); one update 4.2 s (a RELIEVED volume's own plan, its surface columns on a fresh sky result) |
+
+Against section 6 #6 (5 ms mean / 20 ms worst per update without the sky): met for a stable geometry (1.8-12 ms with the
+copy of the mission) but not during a turn (the relief and the face overlap, 0.5-1 s) nor at x100 with a moving large
+body (the sky, even coarse, stays seconds per adoption: #32-33). The background sky keeps the sky out of the critical
+path; the age it reports is the price: at x1-x10 the coarse sky (4-9 s per minute of scenario on
+TEST_MOON_VELOCITY_FRAME) keeps up, at x100 it does not.
+
+### 10.4 Coarse rise map against `body_rise_k` (per direction)
+
+The Moon of the 9 instants (radius 26.6-44 deg), 4 faces each, at the raster cells of the face's scan zone (every 37th
+cell and every cell within 3 HPBW of the limb, 8 000-69 000 directions per face), error on T_sys (cold T_sys + rise):
+
+| Grid step (lambda / D_env) | Max | p99 (worst face) | Mean | Map per face |
+|---|---|---|---|---|
+| 0.5 | 0.36 dB | 0.26 dB | 0.019 dB | 6 ms |
+| **0.25** | **0.14 dB** | **0.075 dB** | **0.005 dB** | **15 ms** |
+| 0.125 | 0.10 dB | 0.029 dB | 0.002 dB | 78 ms |
+
+The errors sit at the limb (away from it: 0.03 dB at most); the volumes' T_sys budget (a position quantile) moves by
+2e-4 dB at most (10.2). The exact rise at a raster cell is cheap (numba: 0.04-0.3 s per face); the live sky's cost was
+the 64 sub-points of every refined cell near a large body's limb (millions of near-zone sums), which the map serves by
+interpolation.
+
+### 10.5 Open points ([D] proposals)
+
+| # | Point | Proposal [D] |
+|---|---|---|
+| 30 | Background sky | done as proposed (10.1); the Player shows `sky_age_s` (RT-6). Proposal: a sky older than 30 s of scenario flagged in the Player (an amber age), and the pace slowed (RT-6 rule of "the pace slows rather than the fidelity drops") when the age exceeds 60 s |
+| 31 | Coarse rise map | thresholds: on by default for bodies >= 5 deg at 0.25 lambda / D_env (T_sys within 0.14 dB per direction, 0.5 dB target of C1; 100 % of the bins identical on the 27 volume-instants); acceptance rule kept for later scenarios: waveform bins identical >= 99 % and T_sys budget within 0.1 dB against the exact layers on the witness instants of RT-7, else the exact layers for that body. The exact layers stay the reference and the refiner |
+| 36 | Margin reuse PRIO_SEARCH (part of RT-4 as framed) | **not done**: LIGHT's reuse is bound by the revisit floor `rr_min_s` on TEST_MOON_KKV_ATTACK / MANOEUVRE (g = 2 and 10) and by the compute budget on TEST_MOON_VELOCITY_FRAME (memory bandwidth: g = 1.55 at t = 0; S beams: g = 17.95 at 3332 s), found through full re-assemblies (tracking, compute, scheduler budgets: 70-85 s cold for the tracking budget alone). Proposal: in the play, the margin is taken from the live load meter (`radar/loop/live_load.py`, measured beams / memory bandwidth / time) by the rule's spare step (`solve_greedy`, h_max), framed with RT-5 |
+| 37 | The relief during a turn (0.5-0.7 s per update, plus the face overlap 0.3 s) | in the background like the sky (the last finished relief kept while the volumes turn, its age reported), or computed in the volumes' own frames for pairs of the same frame (their relief does not change in a turn: TEST_MOON_KKV_MANOEUVRE S01 / S03 are inertial / velocity, S02 ship) |
+| 38 | Copy and resolution of the mission (6-10 ms per update) | the simulator gives the mission at t without the deep copy; the frames resolved once per volume per update (RT-6) |
+| 32-33 | Whole-sphere reduction (4.4 s per adoption with the coarse map on TEST_MOON_VELOCITY_FRAME's SP), surface columns (2.4 s) | now the live sky's cost once #31 is on: as proposed in 9.4 |
+
+The face overlap cache is keyed by the plan's content (`_digest`), not by the plan object (a surface volume's plan is a new
+object at every call); the 27-instant equality runs above predate that keying change (same values, the cache only).
