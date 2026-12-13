@@ -426,9 +426,15 @@ class Outcome:
 
 def false_alarms_per_pointing(res: dict, scans: dict) -> Dict[Tuple[str, int], float]:
     """(sector, face) -> the plan's mean false alarms per pointing: the tracking budget's false alarms per revisit of
-    the face / the face's pointings of the volume (one frame, step 4.3 bis)."""
+    the face / the face's pointings of the volume (one frame, step 4.3 bis). A live plan (RT-5, [D] #44,
+    Realtime_pointing_model.md section 11) carries its own per (volume, face), computed from its waveforms
+    (radar/rt/play.fa_per_pointing): taken for its volumes, the tracking budget's for the others."""
     out = {}
+    live = {(sid, int(k)): float(v) for sid, k, v in res.get("_fa_per_pointing") or ()}
+    own = {sid for sid, _k in live}
     for t in (res.get("tracking") or {}).get("sectors", []):
+        if t["id"] in own:
+            continue
         sc = scans.get(t["id"])
         if not sc:
             continue
@@ -438,6 +444,7 @@ def false_alarms_per_pointing(res: dict, scans: dict) -> Dict[Tuple[str, int], f
             fa = float(t.get("false_alarms_per_rr_face", [0.0] * 4)[int(k)])
             if n_p > 0 and fa > 0.0:
                 out[(t["id"], int(k))] = fa / n_p
+    out.update({key: v for key, v in live.items() if v > 0.0})
     return out
 
 

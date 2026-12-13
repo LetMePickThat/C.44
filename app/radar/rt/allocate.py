@@ -176,7 +176,10 @@ def live_plan(live, sec: dict, sky: Optional[dict], eps_min: float = -90.0, eps_
     vp = volume_plan(lib, pos, factor, 0.0, mls, cols, sps)
     lap("choice", t)
     if vp is not None:
-        vp.update({"sky_factor": factor, "sky": summary, "surfaces": cols is not None, "sky_age_s": float(age)})
+        vp.update({"sky_factor": factor, "sky": summary, "surfaces": cols is not None, "sky_age_s": float(age),
+                   # (RT-5) the volume's library (its look-table rows kept there), mask and the live sky's keep share
+                   # (the scan's, radar/rt/play.ScanKeeper)
+                   "_lib": lib, "_mask": m, "_keep": keep})
     return vp
 
 

@@ -187,14 +187,23 @@ def sky_at(sc: dict, truth: Truth, t: float, g: Optional[geo.Geometry] = None) -
 
 
 # ----------------------------------------------------------------------------- N9 mission at t
-def mission_at(sc: dict, truth: Truth, t: float, mission: Optional[dict] = None) -> Tuple[dict, List[str]]:
-    """(mission with global.nav and global.sky at t, alerts). mission: the scenario's mission file when None."""
+def mission_at(sc: dict, truth: Truth, t: float, mission: Optional[dict] = None,
+               deep: bool = True) -> Tuple[dict, List[str]]:
+    """(mission with global.nav and global.sky at t, alerts). mission: the scenario's mission file when None. deep
+    False (RT-5, Realtime_pointing_model.md section 11, user #38, 13 December 2026): no deep copy -- the mission and
+    its global section copied shallow, the sectors list copied (the sectors themselves shared: nothing here changes
+    them), for the live allocator's updates."""
     if mission is None:
         if not sc.get("mission"):
             raise scn.ScenarioError("the scenario names no mission file")
         from infra import mission as cm
         mission = cm.load_mission(sc["mission"])
-    m = copy.deepcopy(mission)
+    if deep:
+        m = copy.deepcopy(mission)
+    else:
+        m = dict(mission)
+        m["global"] = dict(mission.get("global") or {})
+        m["sectors"] = list(mission.get("sectors") or [])
     gl = m.setdefault("global", {})
     alerts = [f"global.{k} of the mission replaced by the scenario's at t = {t:g} s" for k in ("nav", "sky") if k in gl]
     nav = Navigation(sc, truth).message(float(t), label=f"{sc['meta']['name']} t = {t:g} s")

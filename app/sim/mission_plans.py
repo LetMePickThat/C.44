@@ -72,8 +72,9 @@ class World:
     navigation: object
     duration_s: float
 
-    def mission_at(self, t: float) -> dict:
-        return engine.mission_at(self.sc, self.truth, float(t), mission=self.mission)[0]
+    def mission_at(self, t: float, deep: bool = True) -> dict:
+        """The mission at t (deep False: shared sectors, RT-5's live updates, user #38)."""
+        return engine.mission_at(self.sc, self.truth, float(t), mission=self.mission, deep=deep)[0]
 
     def nav(self, t: float) -> dict:
         return self.navigation.message(float(t))

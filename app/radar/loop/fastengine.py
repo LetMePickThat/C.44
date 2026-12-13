@@ -15,6 +15,9 @@ the reference, N3), the same modes (played, headless):
      the detections are the Python engine's exactly; with them, the same laws (N2, statistical test).
 Gap E (user, 10 December 2026): the confirmations are real tasks (radar/loop/confirm.py); the looks are judged by
 manager cycles in the order of their decision instants (FastEngine). A Step keeps the looks as arrays; .looks / .events build the objects only when asked (the headless journal, N5).
+RT-5 (Realtime_pointing_model.md section 11, 13 December 2026): FastEngine.hot_update(plan) takes a new plan in place,
+no restart (the scheduler's sources adopted with their revisit phases, the tables from the volumes' kept rows, the
+work in flight kept), and the per-look face handover (gap A3) when asked.
 """
 from __future__ import annotations
 
@@ -77,6 +80,7 @@ class FastStep:
         self.lk_dir = lk_dir
         self.lk_hpbw = lk_hpbw
         self.lost = lost if lost is not None else np.zeros(4, np.int64)
+        self.handed = np.zeros(4, np.int64)              # (RT-5, gap A3) per receiving face, the looks handed over
         self.ev = ev if ev is not None else {}
         self.sched_ev = sched_ev if sched_ev is not None else self.ev
         self.lk_p = lk_p if lk_p is not None else np.zeros(0, np.int64)        # pointing index of each look
@@ -152,6 +156,7 @@ class FastStep:
                        np.concatenate([st.hpbws for st in steps]) if turned else None,
                        sum((st.lost for st in steps), np.zeros(4, np.int64)),
                        _ev_cat([st.sched_ev for st in steps]))
+        out.handed = sum((st.handed for st in steps), np.zeros(4, np.int64))
         for st in steps:
             out.echoes.extend(st.echoes)
             out.detections.extend(st.detections)
@@ -180,6 +185,8 @@ class FastEngine:
     def __init__(self, inputs: RadarInputs, mission: dict, seed: int = DEFAULT_SEED,
                  tables_path: Optional[str] = None, t0_s: float = 0.0):
         self.inputs = inputs
+        self.seed = int(seed)
+        self._handed_n = np.zeros(4, np.int64)
         plan = played_plan(inputs.plan)          # (the margin reuse played, R1: user 12 December 2026)
         res = plan["result"]
         self.mission = sch.mission_for_replay(mission, res)
@@ -197,74 +204,20 @@ class FastEngine:
         r_max = max([v[0] for v in volume.values()] + [0.0])
         self.lookahead_s = 2.0 * r_max / C_KMPS + 1e-3
         self.t = float(t0_s)
-        # per pointing: its sector's table valid in its bin, and the false alarms per look (sector, face)
-        s = self.sched
-        n_p = len(s.p_sector)
-        self.p_valid = np.zeros(n_p, bool)
-        self.p_fa = np.zeros(n_p)
-        self.p_face = np.full(n_p, -1, np.int64)
-        for si in range(len(s.src_i)):
-            if s.src_i[si, 1] != 1:
-                continue
-            f0, nf = s.src_i[si, 2], s.src_i[si, 3]
-            face = int(s.lane_face[s.src_i[si, 0]])
-            for f in range(f0, f0 + nf):
-                for d in range(s.f_d0[f], s.f_d0[f] + s.f_nd[f]):
-                    self.p_face[s.d_p0[d]:s.d_p0[d] + s.d_np[d]] = face
-        for p in range(n_p):
-            if s.p_sector[p] < 0:
-                continue
-            sid = s.sector_ids[int(s.p_sector[p])]
-            st = self.tables.sectors.get(sid)
-            if st is None or not st.valid[int(s.p_bin[p])]:
-                continue
-            self.p_valid[p] = True
-            self.p_fa[p] = float(fa.get((sid, int(self.p_face[p])), 0.0))
-        # (user, 10 December 2026) a pointing that also listens for the volumes its volume relieves tests the range
-        # cells out to their range: its share of the (sector, face)'s false alarms grows with its range extent
-        # (cells linear in R - R_min, the same Pfa per cell), their total kept (the plan's, which counts them)
-        w_l, self.p_listen = listen_weights(res, s, {sid: v[0] for sid, v in volume.items()},
-                                            {sid: float(opt_range_min(sec)) for sid, sec in secs.items()},
-                                            self.p_valid, self.p_face)
-        self.p_fa *= w_l
-        self.p_fa_w = w_l
-        # (user, 12 December 2026) no range cell beyond a body's surface (radar/loop/ground.py): per pointing, the range
-        # its false alarms are drawn to (its volume's, or the farthest it listens to) and its volume's surface guard
-        from .ground import GroundGate, sector_guards
-        self.ground = GroundGate(getattr(inputs, "surfaces_at", None))
-        guards = sector_guards(self.mission)
-        self.p_rmax = np.zeros(n_p)
-        self.p_guard = np.zeros(n_p)
-        for p in range(n_p):
-            if s.p_sector[p] < 0:
-                continue
-            sid = s.sector_ids[int(s.p_sector[p])]
-            st = self.tables.sectors.get(sid)
-            r0 = volume[sid][0] if sid in volume else (float(st.r_bin_km[int(s.p_bin[p])]) if st is not None else 0.0)
-            self.p_rmax[p] = max(r0, float(self.p_listen[p])) if math.isfinite(float(self.p_listen[p])) else r0
-            self.p_guard[p] = guards.get(sid, 0.0)
         # (gap A) the pointings of the volumes not tied to the ship follow them with the navigation
+        s = self.sched
         self.pointer = Pointer(mission, inputs.nav, s.sector_ids, nav_many=inputs.nav_many)
-        self.p_cos0 = np.ones(n_p)
-        if self.pointer.active:
-            ok = self.p_face >= 0
-            self.p_cos0[ok] = self.pointer.planned_cos(s.p_dir[ok], self.p_face[ok])
+        self.p_dvol = None                                    # (RT-5) per pointing its direction in its volume's frame
         # (gap E) the confirmations; the decision instant of each pointing's look: t + its listening window + the
         # plan's processing
         self.cm = ConfirmManager(res, self.mission, self.tables, self.outcome, s.plans, inputs, seed)
         self.cm.eclipsed = lambda band, t_rx: self._eclipsed(band, t_rx)    # (the search's rule, B3)
         self.q = self.cm.q
-        self.p_rtt = np.full(n_p, 0.0)
-        self.p_rl = np.full(n_p, 0.0)              # (range ambiguity) the range each pointing's look processes
-        for p in range(n_p):
-            if s.p_sector[p] < 0:
-                continue
-            sid = s.sector_ids[int(s.p_sector[p])]
-            r_l = float(self.p_listen[p]) if math.isfinite(float(self.p_listen[p])) else volume.get(sid, (0.0,))[0]
-            self.p_rtt[p] = self.cm.decision_s(sid, 0.0, r_l)
-            self.p_rl[p] = r_l
-        self.p_w = 2.0 * self.p_rl / C_KMPS        # its listening window (s)
-        self.outcome.stray_keep_s = 2.0 * float(self.p_w.max(initial=0.0)) + 0.25
+        from .ground import GroundGate
+        self.ground = GroundGate(getattr(inputs, "surfaces_at", None))
+        self._secs_all = secs
+        self._derive(res, secs, volume, fa)
+        self.handover = False                                 # (RT-5, [D] #40) gap A3 off unless a hot plan asks
         self.chunk_k = max(1, int(round(SCHED_CHUNK_S / self.q)))
         self.k_c = cycle_of(float(t0_s), self.q)              # the scheduler is final up to this cycle
         if self.k_c > 0:
@@ -277,11 +230,82 @@ class FastEngine:
         self._out: Dict[str, list] = self._new_out()
         self._slot_arr = {b: None for b in BANDS}
 
+    def _derive(self, res: dict, secs: Dict[str, dict], volume: Dict[str, tuple], fa: Dict[tuple, float],
+                live: Optional[np.ndarray] = None) -> None:
+        """The per-pointing arrays the looks read (at the start, and again at a hot update, RT-5): each pointing's
+        table valid in its bin, its false alarms per look (its (sector, face)'s, weighted by its range extent when it
+        listens for a volume its volume relieves), the range its false alarms are drawn to and its surface guard,
+        its planned scan angle's cosine, its decision delay and listening window. live (RT-5): the pointings the
+        scans play now (the relief weights normalised over them); None: every pointing."""
+        s = self.sched
+        n_p = len(s.p_sector)
+        sec = np.asarray(s.p_sector, np.int64)
+        self.p_face = np.asarray(s.p_face, np.int64).copy()
+        self.p_valid = np.zeros(n_p, bool)
+        self.p_fa = np.zeros(n_p)
+        for si, sid in enumerate(s.sector_ids):
+            st = self.tables.sectors.get(sid)
+            if st is None:
+                continue
+            idx = np.flatnonzero(sec == si)
+            if not len(idx):
+                continue
+            b = s.p_bin[idx]
+            ok = b < len(st.valid)
+            ok[ok] = st.valid[b[ok]]
+            idx = idx[ok]
+            self.p_valid[idx] = True
+            for k in np.unique(self.p_face[idx]).tolist():
+                sel = idx[self.p_face[idx] == k]
+                self.p_fa[sel] = float(fa.get((sid, int(k)), 0.0))
+        # (user, 10 December 2026) a pointing that also listens for the volumes its volume relieves tests the range
+        # cells out to their range: its share of the (sector, face)'s false alarms grows with its range extent
+        # (cells linear in R - R_min, the same Pfa per cell), their total kept (the plan's, which counts them)
+        ok_w = self.p_valid if live is None else self.p_valid & live
+        w_l, self.p_listen = listen_weights(res, s, {sid: v[0] for sid, v in volume.items()},
+                                            {sid: float(opt_range_min(sec_)) for sid, sec_ in secs.items()},
+                                            ok_w, self.p_face)
+        self.p_fa *= w_l
+        self.p_fa_w = w_l
+        # (user, 12 December 2026) no range cell beyond a body's surface (radar/loop/ground.py): per pointing, the range
+        # its false alarms are drawn to (its volume's, or the farthest it listens to) and its volume's surface guard
+        from .ground import sector_guards
+        guards = sector_guards(self.mission)
+        self.p_rmax = np.zeros(n_p)
+        self.p_guard = np.zeros(n_p)
+        self.p_rtt = np.full(n_p, 0.0)
+        self.p_rl = np.full(n_p, 0.0)              # (range ambiguity) the range each pointing's look processes
+        fin = np.isfinite(self.p_listen)
+        for si, sid in enumerate(s.sector_ids):
+            idx = np.flatnonzero(sec == si)
+            if not len(idx):
+                continue
+            st = self.tables.sectors.get(sid)
+            if sid in volume:
+                r0 = np.full(len(idx), float(volume[sid][0]))
+            elif st is not None:
+                b = np.minimum(s.p_bin[idx], len(st.r_bin_km) - 1)
+                r0 = np.asarray(st.r_bin_km, float)[b]
+            else:
+                r0 = np.zeros(len(idx))
+            f_ = fin[idx]
+            self.p_rmax[idx] = np.where(f_, np.maximum(r0, np.where(f_, self.p_listen[idx], 0.0)), r0)
+            self.p_guard[idx] = guards.get(sid, 0.0)
+            r_l = np.where(f_, self.p_listen[idx], volume.get(sid, (0.0,))[0])
+            self.p_rtt[idx] = 0.0 + (2.0 * r_l / C_KMPS + self.cm.proc_s.get(sid, 0.0))   # (ConfirmManager.decision_s)
+            self.p_rl[idx] = r_l
+        self.p_w = 2.0 * self.p_rl / C_KMPS        # its listening window (s)
+        self.p_cos0 = np.ones(n_p)
+        if self.pointer.active:
+            ok = self.p_face >= 0
+            self.p_cos0[ok] = self.pointer.planned_cos(s.p_dir[ok], self.p_face[ok])
+        self.outcome.stray_keep_s = 2.0 * float(self.p_w.max(initial=0.0)) + 0.25
+
     # ------------------------------------------------------------------------------------------------- the rounds
     @staticmethod
     def _new_out() -> Dict[str, list]:
         return {k: [] for k in ("t", "p", "face", "band", "q", "dur", "rel", "lid", "dir", "hp", "ev", "lost",
-                                "echoes", "dets")}
+                                "handed", "echoes", "dets")}
 
     def _next_conf_id(self) -> int:
         self._conf_lid += 1
@@ -307,11 +331,92 @@ class FastEngine:
                 self.cm.known = list(old_cm.known) + list(self.cm.known)
                 self.cm.tm.adopt(old_cm.tm, k)              # (gap F) the tracks are the radar's, kept
 
+    def hot_update(self, plan: dict, mission_resolved: Optional[dict] = None, rows_of=None,
+                   handover: Optional[bool] = None) -> dict:
+        """RT-5 (Realtime_pointing_model.md section 11, 13 December 2026): the plan swapped IN PLACE, no restart. plan:
+        the detailed plan (format of radar/loop/replan.swap_engine: "result", "t_s", "mission" the unresolved mission
+        of its instant, "scans" when the caller computed them); mission_resolved ([D] #47, user #38): its mission
+        resolved by the caller (frames, spectrum, relief codes), else scheduler.mission_for_replay; rows_of: sector
+        result -> its volume's kept look-table rows (tables.build); handover: the per-look face handover ([D] #40;
+        None: unchanged). The scheduler adopts the new sources in place (FastScheduler.adopt: revisit phases kept,
+        identical frames reused, new pointings appended); the look tables, the false alarms, the per-pointing arrays,
+        the Pointer (each pointing keeps the attitude it was laid at) and the confirmations' specifications follow the
+        new plan; the tasks, looks, confirmations and tracks in progress go on. Applied at the instant the scheduler is
+        final up to (cycle k_c), the same whatever the steps that led there (played = headless). Returns the
+        scheduler's counts, the work in flight and the wall time per stage."""
+        import time as _time
+        from dataclasses import replace as _replace
+        tm: Dict[str, float] = {}
+        w0 = w = _time.perf_counter()
+
+        def lap(name: str) -> None:
+            nonlocal w
+            now = _time.perf_counter()
+            tm[name] = now - w
+            w = now
+        t_s = self.k_c * self.q
+        base = {k: v for k, v in plan.items() if k != "mission"}
+        from radar.estimate import rules as _rules
+        self.inputs = _replace(self.inputs, plan=base, meta=dict(self.inputs.meta, plan_t_s=float(plan.get("t_s", t_s)),
+                                                                planner=_rules.planner_of(plan.get("result"))))
+        pp = played_plan(base)
+        res = pp["result"]
+        mis = plan.get("mission") or {"global": {}, "sectors": []}
+        self.mission = mission_resolved if mission_resolved is not None else sch.mission_for_replay(mis, res)
+        lap("resolve")
+        new = FastScheduler(self.mission, res, seed=self.seed, scans=base.get("scans"), heap_cap=1, ev_cap=16,
+                            sl_cap=16)
+        lap("flatten")
+        s = self.sched
+        n0 = len(s.p_sector)
+        if self.pointer.active:                      # (the pointings in play keep the attitude they were laid at)
+            dv = self.pointer.vol_dirs(s.p_sector, s.p_dir)
+            if self.p_dvol is None:
+                self.p_dvol = dv
+            else:
+                fill = np.isnan(self.p_dvol[:, 0]) & ~np.isnan(dv[:, 0])
+                self.p_dvol[fill] = dv[fill]
+        in_flight = {"queued": int(s.hn.sum()) + int(s.has_after.sum()), "pending_looks": int(len(self._pend["t"]))}
+        rep = s.adopt(new, t_s)
+        lap("adopt")
+        old_secs = dict(self.pointer._secs)
+        old_ids = list(self.pointer._secs)
+        ids_now = {x.get("id") for x in mis.get("sectors", [])}
+        keep_old = [old_secs[i] for i in old_ids if old_secs[i].get("id") not in ids_now]
+        self.pointer = Pointer(dict(mis, sectors=list(mis.get("sectors", [])) + keep_old), self.inputs.nav,
+                               s.sector_ids, nav_many=self.inputs.nav_many)
+        n1 = len(s.p_sector)
+        if self.pointer.active or self.p_dvol is not None:
+            add = np.full((n1 - n0, 3), np.nan)
+            self.p_dvol = add if self.p_dvol is None and n0 == 0 else np.concatenate(
+                [self.p_dvol if self.p_dvol is not None else np.full((n0, 3), np.nan), add])
+        lap("pointer")
+        self.tables = lt.build(pp, self.mission, rows_of)
+        lap("tables")
+        secs = {x["id"]: x for x in self.mission.get("sectors", [])}
+        volume = {sid: (float(x.get("range_km", 0.0)), float(x.get("v_close_max_mps", 0.0))) for sid, x in secs.items()}
+        volume = {**self.outcome.volume, **volume}
+        fa = false_alarms_per_pointing(res, s.scans)
+        oc = self.outcome
+        oc.tables, oc.fa, oc.volume, oc.plans = self.tables, fa, volume, s.plans
+        oc._waves.clear()
+        self.cm.set_plan(res, self.mission, self.tables, s.plans)
+        r_max = max([v[0] for v in volume.values()] + [0.0])
+        self.lookahead_s = 2.0 * r_max / C_KMPS + 1e-3
+        self._secs_all = {**self._secs_all, **secs}     # (the volumes no longer planned: their pointings in flight)
+        self._derive(res, self._secs_all, volume, fa, live=s.live_pointings())
+        if handover is not None:
+            self.handover = bool(handover)
+        lap("derive")
+        tm["total"] = _time.perf_counter() - w0
+        return {"t_s": t_s, **rep, "in_flight": in_flight, "pointings": n1, "times": tm}
+
     def _emit(self, ev: Dict[str, np.ndarray]):
         """The looks of the scheduler's events as pending items (turned at their transmit instant, gap A), the
         confirmation stages, the looks lost by rotation per face."""
         s = self.sched
         lost_n = np.zeros(4, np.int64)
+        self._handed_n = np.zeros(4, np.int64)
         conf = []
         if not ev or not len(ev["t_s"]):
             return None, conf, lost_n
@@ -330,7 +435,13 @@ class FastEngine:
         dirs, hp = s.p_dir[lk_p], s.p_hpbw[lk_p]
         keep = None
         if self.pointer.active:                       # gap A: turned at their transmit instant, lost beyond the face
-            dirs, cos_t, lost = self.pointer.turn(t, s.p_sector[lk_p], s.p_dir[lk_p], face, band, s.p_freq[lk_p])
+            dirs, cos_t, lost = self.pointer.turn(t, s.p_sector[lk_p], s.p_dir[lk_p], face, band, s.p_freq[lk_p],
+                                                  None if self.p_dvol is None else self.p_dvol[lk_p])
+            if self.handover and lost.any():          # (RT-5, [D] #40, gap A3) to the face that sees it
+                face, cos_t, handed = self.pointer.hand_over(dirs, face, band, s.p_freq[lk_p], lost)
+                if handed.any():
+                    self._handed_n = np.bincount(face[handed], minlength=4)[:4].astype(np.int64)
+                    lost = lost & ~handed
             hp = s.p_hpbw[lk_p] * self.p_cos0[lk_p] / np.maximum(cos_t, 1e-3)
             if lost.any():
                 lost_n = np.bincount(face[lost], minlength=4)[:4].astype(np.int64)
@@ -354,6 +465,7 @@ class FastEngine:
         snap = self.sched.snapshot() if cm.active else None
         ev = self.sched.advance(kh * self.q)
         new, conf_new, lost_new = self._emit(ev)
+        handed_new = self._handed_n
         # the items: pending + new, in the judging order (decision instant, transmit instant, band, face, beam)
         P = self._pend
         if new is not None:
@@ -468,6 +580,7 @@ class FastEngine:
             self.sched.restore(snap)
             ev = self.sched.advance(kstar * self.q)
             new, conf_new, lost_new = self._emit(ev)
+            handed_new = self._handed_n
             P = {k: v[:len(self._pend["t"])] for k, v in P.items()}
             pdir = pdir[:len(self._pend["t"])]
             if new is not None:
@@ -480,6 +593,7 @@ class FastEngine:
         self._pconf = [c for c in conf if c[7] > k_fin]
         out["ev"].append(ev)
         out["lost"].append(lost_new)
+        out["handed"].append(handed_new)
         self.k_c = k_fin
         if kstar is not None or cm.due(k_fin):
             for task in cm.flush(k_fin):
@@ -514,6 +628,7 @@ class FastEngine:
         lost = sum(o["lost"], np.zeros(4, np.int64))
         step = FastStep(t0, t1, self.sched, ev, p, lid, np.arange(n, dtype=np.int64), dirs, hps, lost,
                         _ev_cat(o["ev"]))
+        step.handed = sum(o["handed"], np.zeros(4, np.int64))
         step.echoes = o["echoes"]
         step.detections = o["dets"]
         step.conf_looks, step.conf_echoes, step.confirm, step.conf_eclipsed = self.cm.drain()

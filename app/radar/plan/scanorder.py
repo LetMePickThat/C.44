@@ -213,16 +213,20 @@ def _bin_time(r: dict) -> List[Tuple[float, float, float, int]]:
     return out
 
 
-def sector_scan(sec: dict, r: dict, sph: "mo.Sphere", sky: Optional[dict], shift: int = 0) -> Dict[int, dict]:
+def sector_scan(sec: dict, r: dict, sph: "mo.Sphere", sky: Optional[dict], shift: int = 0,
+                keep: Optional[np.ndarray] = None, m: Optional[np.ndarray] = None) -> Dict[int, dict]:
     """Pointings of an optimised sector per face (the frame of shift `shift`), in scan order, with their transmit times
-    and the multibeam grouping, and the metrics of the order."""
+    and the multibeam grouping, and the metrics of the order. keep, m (RT-5): the volume's keep share and mask when
+    already known (the live sky's volume_sky result, identical to sector_keep's), else computed here."""
     f = float(r["frequency"]["freq_ghz"])
     spacing = float(r.get("beam_spacing_hpbw", rm.BEAM_SPACING_HPBW))
-    m = sph.mask(sec)
+    if m is None:
+        m = sph.mask(sec)
     # the cells blinded by the sky, masked by the structure or with no volume in front of a surface: the keep share of
     # sector_sky, without its full sky rise (optimizer.sector_keep, quick win 1 of Realtime_pointing_model.md, user,
     # 13 December 2026: identical mask; TEST_MOON_KKV_ATTACK scans_of 17.7-19.6 s -> 0.5-1.8 s)
-    keep = mo.sector_keep(sec, sph, m, f, "S", sky)
+    if keep is None:
+        keep = mo.sector_keep(sec, sph, m, f, "S", sky)
     lim = rm.band_for_frequency(f).scan_limit_deg(f)
     sel0 = m & sph.scan_zone & (sph.theta <= lim) & (np.asarray(keep) > 0.5)
     d = spacing * rm._pattern(f).tx.hpbw * rm.lambda_m(f) / rm.ARRAY_ENVELOPE_M

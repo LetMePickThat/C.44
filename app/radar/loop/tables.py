@@ -34,6 +34,7 @@ from radar.plan import optimizer as mo
 from infra.params import P
 
 TABLES_VERSION = 1              # raised whenever the content of a table changes
+ROWS_MAX = 4096                 # (RT-5) rows kept per volume (the oldest dropped)
 SNR_TOL_DB = float(P.get("tool.loop.snr_table_tol_db"))
 
 
@@ -92,8 +93,11 @@ def _scan_h(f: float, nb: int) -> np.ndarray:
     return np.array([rm.solve(w, f, float(t), tgt).range_km / r0 for t in th])
 
 
-def sector_table(sec: dict, plan: dict, eclipse_rho: float = 0.0) -> SectorTable:
-    """The tables of one sector from its kept plan (the arguments of montecarlo.sector_mc)."""
+def sector_table(sec: dict, plan: dict, eclipse_rho: float = 0.0, rows: Optional[dict] = None) -> SectorTable:
+    """The tables of one sector from its kept plan (the arguments of montecarlo.sector_mc). rows (RT-5,
+    Realtime_pointing_model.md section 11): a dict kept per volume (its library's) of the rows already solved, keyed
+    by (bin, waveform, Pfa, spacing, reach, short flag, eclipse share): the same inputs give the same row, so a new
+    table of a hot update solves only its new rows."""
     from radar.rf import radar_model as rm
     f = float(plan["freq_ghz"])
     nb = len(plan["wf"])
@@ -112,8 +116,21 @@ def sector_table(sec: dict, plan: dict, eclipse_rho: float = 0.0) -> SectorTable
         if w is None or not float(plan["positions"][i]) > 0.0:
             continue
         reach = float(plan["range_km"][i]) * float(plan["pulse_scale"][i]) ** 0.25
-        bm = mc.bin_model(w, f, float(theta[i]), tgt, sec_p, float(plan["pfa"][i]), plan.get("beam_spacing_hpbw"),
-                          reach, bool(plan["short"][i]))
+        key = None
+        bm = None
+        if rows is not None:
+            key = (i, id(w), float(f), float(plan["pfa"][i]), plan.get("beam_spacing_hpbw"), reach,
+                   bool(plan["short"][i]), float(eclipse_rho))
+            got = rows.get(key)
+            if got is not None and got[0] is w:
+                bm = got[1]
+        if bm is None:
+            bm = mc.bin_model(w, f, float(theta[i]), tgt, sec_p, float(plan["pfa"][i]), plan.get("beam_spacing_hpbw"),
+                              reach, bool(plan["short"][i]))
+            if key is not None:
+                rows[key] = (w, bm)                  # (the waveform kept with its row: its id stays its own)
+                if len(rows) > ROWS_MAX:
+                    rows.pop(next(iter(rows)))
         st.valid[i] = True
         st.x_avail_db[i], st.r_bin_km[i] = bm.x_avail_db, bm.r_bin_km
         st.n_samples[i], st.threshold[i], st.pfa[i], st.shape[i] = bm.n, bm.threshold, bm.pfa, bm.shape
@@ -123,9 +140,9 @@ def sector_table(sec: dict, plan: dict, eclipse_rho: float = 0.0) -> SectorTable
     return st
 
 
-def build(plan: dict, mission: dict) -> LookTables:
+def build(plan: dict, mission: dict, rows_of=None) -> LookTables:
     """The look tables of a detailed plan (radar.loop.plan.rebuild) of mission (the kept calculation's mission): every
-    search sector with a kept plan."""
+    search sector with a kept plan. rows_of (RT-5): sector result -> its volume's dict of solved rows, or None."""
     res = plan["result"]
     secs = {s["id"]: s for s in mission.get("sectors", [])}
     ecl = mc.plan_eclipse_rho(res)
@@ -134,7 +151,8 @@ def build(plan: dict, mission: dict) -> LookTables:
         p = r.get("_plan")
         if not p or r["id"] not in secs:
             continue
-        out[r["id"]] = sector_table(secs[r["id"]], p, ecl.get(r["id"], 0.0))
+        out[r["id"]] = sector_table(secs[r["id"]], p, ecl.get(r["id"], 0.0),
+                                    rows_of(r) if rows_of is not None else None)
     return LookTables(TABLES_VERSION, plan.get("mission_sig"), plan.get("t_s"), out)
 
 

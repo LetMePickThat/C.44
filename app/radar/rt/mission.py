@@ -36,10 +36,11 @@ which need the full assembly), the peak of targets, the verdict.
 """
 from __future__ import annotations
 
-import copy
+import copy as _copy
 import hashlib
+import threading
 import time
-from typing import Dict, Optional
+from typing import Callable, Dict, Optional, Tuple
 
 import numpy as np
 
@@ -108,7 +109,7 @@ class LiveMission:
     planner's choice, for the comparisons), else an allocate.LiveChoice ([D] #23)."""
 
     def __init__(self, live=None, choice=None, relief_reuse_deg: Optional[float] = None,
-                 relief_reuse_range_pct: Optional[float] = None):
+                 relief_reuse_range_pct: Optional[float] = None, frame_relief: bool = False):
         from infra.params import P
         from radar.rt import livesky as ls
         self.live = live if live is not None else ls.LiveSky()
@@ -121,7 +122,12 @@ class LiveMission:
         self._ov_last: Dict[tuple, tuple] = {}
         self._overlap: Dict[tuple, dict] = {}
         self.stats = {"relief_computed": 0, "relief_kept": 0, "relief_reused": 0, "overlap_computed": 0,
-                      "overlap_reused": 0}
+                      "overlap_reused": 0, "relief_turned": 0, "relief_background": 0}
+        # (RT-5, [D] #46, user #37 option c) the relief in the volumes' own frames: off by default (RT-4's rule), on
+        # for the hot updates (radar/rt/play.HotPlans)
+        self.frame_relief = bool(frame_relief)
+        self.bg_relief = BackgroundRelief() if self.frame_relief else None
+        self._fr_last: Optional[dict] = None
 
     def _relief_close(self, secs, first) -> Optional[Dict[str, dict]]:
         """[D] (section 10): the last relief computed, kept while the same volumes with the same requirements are
@@ -167,12 +173,68 @@ class LiveMission:
             return self.choice.plan(self.live, sec, sky, t_s, em, eM, times=tm)
         return al.live_plan(self.live, sec, sky, em, eM, times=tm, t_s=t_s)
 
+    def _frame_relief(self, secs, first, marked, sph, em, eM, sky, g, t_s: float) -> Tuple[Dict[str, dict], float]:
+        """RT-5 ([D] #46, user #37 option c, 13 December 2026): (the relief, its age s). Each relief raster is kept in
+        its relieved volume's own frame (the frames at its computation) and brought to the present ship frame by that
+        volume's rotation since (identity: the code itself, bit for bit). The relief is computed again when its inputs
+        change (the volumes, their requirements and frames' names, their plans as _same_plan), never
+        because of a turn: at once when every pair of the last relief is of one frame (a pair of the same frame turns
+        rigidly), else in the background thread (BackgroundRelief: the last finished relief used, its age reported;
+        the first waited for)."""
+        from radar.plan import redundancy
+        rkey = repr([(s["id"], _req(s), s.get("frame", "ship")) for s in secs] + [em, eM])   # (the sky through the
+        # plans it changes)
+        last = self._fr_last
+        same = (last is not None and last["rkey"] == rkey
+                and all(self._same_plan(first[s["id"]], last["plans"][s["id"]]) for s in secs))
+        frame_of = {s["id"]: s.get("frame", "ship") for s in secs}
+        served = {s["id"]: (1.0, float(s["rr_target_s"])) for s in secs}
+        plans = {sid: (_plan_dict(vp) if vp is not None else None) for sid, vp in first.items()}
+        frames_now = {s["id"]: s.get("frame_m") for s in secs}
+
+        def compute():
+            try:
+                return redundancy.relief(list(marked["sectors"]), sph, em, eM, sky, g, served, plans)
+            except Exception:  # noqa: BLE001 -- a relief the model refuses: none (as optimizer._run)
+                return {}
+        age = 0.0
+        if not same:
+            cross = last is not None and any(frame_of.get(b, "ship") != frame_of.get(sid, "ship")
+                                             for sid, v in last["rl"].items() for b in v["by"])
+            if last is None or not cross:
+                rl = compute()
+                self.stats["relief_computed"] += 1
+                done = {"rl": rl, "frames": frames_now, "t_s": float(t_s), "rkey": rkey}
+            else:
+                done = self.bg_relief.get(rkey, compute, frames_now, float(t_s))
+                self.stats["relief_background"] += 1
+            # (stale: a background result of other inputs, its age reported until the result of these inputs)
+            self._fr_last = last = {"rkey": rkey, "plans": {sid: self._sig(vp) for sid, vp in first.items()},
+                                    "rl": done["rl"], "frames": done["frames"], "t_s": done["t_s"],
+                                    "stale": done["t_s"] != float(t_s)}
+        elif last.get("stale") and self.bg_relief is not None and self.bg_relief.newer(rkey, last["t_s"]):
+            done = self.bg_relief.latest(rkey)       # (a background relief of these inputs finished since)
+            last.update(rl=done["rl"], frames=done["frames"], t_s=done["t_s"], stale=False)
+        age = max(0.0, float(t_s) - float(last["t_s"])) if last.get("stale") else 0.0
+        out = {}
+        for sid, v in last["rl"].items():
+            m0, m1 = last["frames"].get(sid), frames_now.get(sid)
+            if _turn_deg(m0, m1) == 0.0 or m0 is None or m1 is None:
+                out[sid] = v
+            else:
+                out[sid] = dict(v, code=turn_code(v["code"], m0, m1))
+                self.stats["relief_turned"] += 1
+        return out, age
+
     def update(self, mission: dict, t_s: float = 0.0, tracking: Optional[dict] = None,
-               compute: Optional[dict] = None) -> dict:
+               compute: Optional[dict] = None, copy: bool = True) -> dict:
         """The live plan of the mission at t_s (mission: the mission at that instant from the simulator, its volumes
         in their own frames, its navigation and sky). Returns {"sectors": per volume the planner's result keys
         (status, faces, face_overlap, _plan, frequency, beam_spacing_hpbw, rr_target_s, relieved_by, _moved /
-        _faces_planned) and "_rt" (the live plan), "relief", "faces_total", "power_allocation", "moves", "times"}."""
+        _faces_planned) and "_rt" (the live plan), "relief", "faces_total", "power_allocation", "moves", "times",
+        "_mission" (the mission resolved: frames, spectrum; RT-5 hands it to the engine), "relief_age_s"}. copy False
+        (RT-5, [D] #47, user #38): the mission taken without a deep copy (shallow copies of its global section and of
+        each sector; nothing nested is changed)."""
         from infra import mission as _md
         from radar.estimate import rules
         from radar.plan import allocation, redundancy
@@ -180,7 +242,12 @@ class LiveMission:
         from radar.rt import geometry as geo
         t0 = time.perf_counter()
         times: Dict[str, float] = {}
-        mis = copy.deepcopy(mission)
+        if copy:
+            mis = _copy.deepcopy(mission)
+        else:
+            mis = dict(mission)
+            mis["global"] = dict(mission.get("global") or {})
+            mis["sectors"] = [dict(s) for s in mission.get("sectors") or []]
         mis.setdefault("global", {})["planner"] = rules.LIGHT
         _md.normalise_tracking(mis, migrate=False)
         m_res, _alerts = frames.resolve(mis)
@@ -205,7 +272,10 @@ class LiveMission:
         # 2. the relief, per identical inputs
         t = time.perf_counter()
         rl: Dict[str, dict] = {}
-        if redundancy.RELIEF_ON:
+        relief_age = 0.0
+        if redundancy.RELIEF_ON and self.frame_relief:
+            rl, relief_age = self._frame_relief(secs, first, marked, sph, em, eM, sky, g, t_s)
+        elif redundancy.RELIEF_ON:
             served = {s["id"]: (1.0, float(s["rr_target_s"])) for s in secs}     # (LIGHT: no volume re-planned)
             key = repr([(s["id"], mo.sector_geometry_key(s), mo._env_key(s), _digest(first[s["id"]])) for s in secs]
                        + [em, eM, repr(sky)])
@@ -320,7 +390,82 @@ class LiveMission:
         times["allocation"] = time.perf_counter() - t
         # ([D] #30) the age of the sky used: the oldest of the volumes' (0 when every result is the present one's)
         out["sky_age_s"] = max([float(r.get("sky_age_s", 0.0)) for r in out["sectors"]] or [0.0])
+        out["relief_age_s"] = float(relief_age)               # (RT-5, [D] #46)
+        out["_mission"] = m_res
         times["total"] = time.perf_counter() - t0
         out["times"] = times
         out["t_s"] = float(t_s)
         return out
+
+
+# ----------------------------------------------------------------------------------------------- RT-5 relief (#37 c)
+def turn_code(code: str, m0, m1) -> str:
+    """A relief raster (optimizer.relief_code, ship frame when its volume's frame was m0: ship -> volume) brought to
+    the ship frame of its volume's frame m1: each cell takes the old raster's cell of the same direction in the
+    volume's frame (nearest cell, optimizer.relief_cells). Cached per (code, m0, m1)."""
+    key = (code, tuple(m0), tuple(m1))
+    got = _TURNED.get(key)
+    if got is not None:
+        return got
+    c = mo.relief_grid(code)
+    n_phi, n_eps = c.shape
+    ph = np.radians((np.arange(n_phi) + 0.5) * 360.0 / n_phi)
+    ep = np.radians(-90.0 + (np.arange(n_eps) + 0.5) * 180.0 / n_eps)
+    P_, E_ = np.meshgrid(ph, ep, indexing="ij")
+    d = np.stack([np.cos(E_) * np.cos(P_), np.cos(E_) * np.sin(P_), np.sin(E_)], -1).reshape(-1, 3)
+    a0, a1 = np.asarray(m0, float).reshape(3, 3), np.asarray(m1, float).reshape(3, 3)
+    d0 = d @ (a0.T @ a1).T                         # d_ship(t0) = M0^T M1 d_ship(t1)
+    phi0 = np.degrees(np.arctan2(d0[:, 1], d0[:, 0])) % 360.0
+    eps0 = np.degrees(np.arcsin(np.clip(d0[:, 2], -1.0, 1.0)))
+    out = mo.relief_code(mo.relief_cells(code, phi0, eps0).reshape(n_phi, n_eps))
+    _TURNED[key] = out
+    if len(_TURNED) > 256:
+        _TURNED.pop(next(iter(_TURNED)))
+    return out
+
+
+_TURNED: Dict[tuple, str] = {}
+
+
+class BackgroundRelief:
+    """RT-5 ([D] #46, user #37 option c): the relief of a mission whose volumes of different frames overlap, computed
+    in one background thread like the sky (livesky.BackgroundSky): get() starts the computation of the present inputs
+    when none runs and returns the last finished relief (any inputs: a relief of other plans is still the nearest),
+    the first one waited for. Each result keeps the frames and the instant of its inputs (its age)."""
+
+    def __init__(self):
+        from concurrent.futures import ThreadPoolExecutor
+        self._ex = ThreadPoolExecutor(max_workers=1, thread_name_prefix="rt-relief")
+        self._lock = threading.Lock()
+        self._done: Optional[dict] = None
+        self._job = None
+        self.stats = {"started": 0, "waited": 0}
+
+    def close(self) -> None:
+        self._ex.shutdown(wait=False, cancel_futures=True)
+
+    def _run(self, rkey, fn: Callable[[], dict], frames: dict, t_s: float) -> dict:
+        rl = fn()
+        res = {"rkey": rkey, "rl": rl, "frames": frames, "t_s": t_s}
+        with self._lock:
+            self._done = res
+        return res
+
+    def get(self, rkey, fn: Callable[[], dict], frames: dict, t_s: float) -> dict:
+        with self._lock:
+            done, job = self._done, self._job
+            if job is None or job.done():
+                self._job = job = self._ex.submit(self._run, rkey, fn, frames, t_s)
+                self.stats["started"] += 1
+        if done is None:
+            self.stats["waited"] += 1
+            return job.result()
+        return done
+
+    def newer(self, rkey, t_s: float) -> bool:
+        with self._lock:
+            return self._done is not None and self._done["rkey"] == rkey and self._done["t_s"] > t_s
+
+    def latest(self, rkey) -> dict:
+        with self._lock:
+            return self._done

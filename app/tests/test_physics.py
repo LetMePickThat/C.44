@@ -2408,6 +2408,10 @@ def test_every_parameter_is_read_by_the_code():
     from radar.rt import allocate as rt_al, geometry as rt_geo, library as rt_lib, livesky as rt_sky, mission as rt_m
     rt_m.LiveMission(live=rt_sky.LiveSky())                          # RT-3 / RT-4: [tool.display.rt], read when built
     rt_al.LiveChoice()
+    from radar.rt import play as rt_play                               # RT-5: [tool.display.rt], read when built
+    rt_play.ScanKeeper()
+    rt_play.ReuseMeter()
+    rt_play.HotPlans(lambda t: {}, live_mission=object(), reuse=False)
     lib = rt_lib.VolumeLibrary(md.load_mission(os.path.join(tb.MISSIONS_DIR, tb.MISSIONS[0]))["sectors"][0],
                                ref_positions=1000.0)                 # (~4 s: the library's Pfa levels)
     rt_geo.face_split(lib.sec, lib.freq_ghz)

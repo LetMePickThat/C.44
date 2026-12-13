@@ -133,6 +133,37 @@ class ConfirmManager:
         self.thr1 = float(detection.threshold(1, rm.DETECT_PFA))
         self.bias_deg = math.degrees(trk.BIAS_MRAD * 1e-3)
         self.n_cells = (2 * GATE_CELLS + 1) ** 2
+        self.secs: Dict[str, SectorConfirm] = {}
+        self.proc_s: Dict[str, float] = {}
+        self._specs(res, mission, plans)
+        self.jobs: Dict[int, Job] = {}
+        # scheduler job -> (job, stage, duration, range km, range rate, its instant, gate km) as the stage was queued
+        # (kept after it ran: the fast engine may see its event again when it comes back to a cycle)
+        self.runs: Dict[int, Tuple[int, int, float, float, float, float, float]] = {}
+        self.batch: Dict[int, List[Job]] = {}                 # cycle -> new detections to merge and start
+        self.next_stage: Dict[int, List[int]] = {}            # cycle -> jobs whose next stage starts
+        self.known: List[Tuple[float, np.ndarray, float, float, float, float, float, float]] = []   # confirmed plots
+        self.results: List[dict] = []
+        # (the engine's eclipse test: band, instant of the echo's return -> the face is deaf, a common slot of the band)
+        self.eclipsed: Optional[Callable[[str, float], bool]] = None
+        self.n_eclipsed = np.zeros(4, np.int64)               # echoes of confirmation looks lost in a slot, per face
+        # (observability, user 13 December 2026) S plots from a direction no face covers (dropped before the tracker),
+        # Ku confirmation looks not sent (the direction no face can point at in Ku)
+        self.n_s_unobs = self.n_ku_conf_unobs = 0
+        self.looks: List[Look] = []                           # the confirmation looks transmitted (drained)
+        # per confirmation look id: (range km of the plot it confirms, at the look; its duration s), for the display
+        # of its beam up to that plot (user, 11 December 2026); read and dropped by radar/loop/player
+        self.look_info: Dict[int, Tuple[float, float]] = {}
+        self.echoes: list = []
+        self._jid = 0
+        self._run = 0
+        self._rot_cache: Dict[float, np.ndarray] = {}
+        from .track import TrackManager                   # (gap F, user 12 December 2026: the tracks of the play)
+        self.tm = TrackManager(self, mission)
+
+    def _specs(self, res: dict, mission: dict, plans: Dict[str, dict]) -> None:
+        """Per volume with a confirmation in the plan's tracking budget: its confirmation specification (mode, margins,
+        attempts, cluster, Ku frequency and look, latency asked) and its processing latency."""
         g = mission.get("global", {})
         secs = {s["id"]: s for s in mission.get("sectors", [])}
         self.secs: Dict[str, SectorConfirm] = {}
@@ -171,30 +202,23 @@ class ConfirmManager:
                                            float(sch.latency_requirement_s(s)), stages, ku_train)
             self.proc_s[sid] = float(compute.processing_s(res, sid))
         self.res_tracking = res.get("tracking") or {}
-        self.jobs: Dict[int, Job] = {}
-        # scheduler job -> (job, stage, duration, range km, range rate, its instant, gate km) as the stage was queued
-        # (kept after it ran: the fast engine may see its event again when it comes back to a cycle)
-        self.runs: Dict[int, Tuple[int, int, float, float, float, float, float]] = {}
-        self.batch: Dict[int, List[Job]] = {}                 # cycle -> new detections to merge and start
-        self.next_stage: Dict[int, List[int]] = {}            # cycle -> jobs whose next stage starts
-        self.known: List[Tuple[float, np.ndarray, float, float, float, float, float, float]] = []   # confirmed plots
-        self.results: List[dict] = []
-        # (the engine's eclipse test: band, instant of the echo's return -> the face is deaf, a common slot of the band)
-        self.eclipsed: Optional[Callable[[str, float], bool]] = None
-        self.n_eclipsed = np.zeros(4, np.int64)               # echoes of confirmation looks lost in a slot, per face
-        # (observability, user 13 December 2026) S plots from a direction no face covers (dropped before the tracker),
-        # Ku confirmation looks not sent (the direction no face can point at in Ku)
-        self.n_s_unobs = self.n_ku_conf_unobs = 0
-        self.looks: List[Look] = []                           # the confirmation looks transmitted (drained)
-        # per confirmation look id: (range km of the plot it confirms, at the look; its duration s), for the display
-        # of its beam up to that plot (user, 11 December 2026); read and dropped by radar/loop/player
-        self.look_info: Dict[int, Tuple[float, float]] = {}
-        self.echoes: list = []
-        self._jid = 0
-        self._run = 0
-        self._rot_cache: Dict[float, np.ndarray] = {}
-        from .track import TrackManager                   # (gap F, user 12 December 2026: the tracks of the play)
-        self.tm = TrackManager(self, mission)
+
+    def set_plan(self, res: dict, mission: dict, tables, plans: Dict[str, dict]) -> None:
+        """RT-5 (Realtime_pointing_model.md section 11): a hot update of the plan -- the specifications, tables and
+        plans of the new plan; the confirmations, tracks and known plots in progress kept (the radar's own)."""
+        self.tables, self.plans = tables, plans
+        old, old_p = dict(self.secs), dict(self.proc_s)
+        self._specs(res, mission, plans)
+        for sid, v in old.items():                   # (a volume no longer planned: its confirmations in progress end)
+            self.secs.setdefault(sid, v)
+            self.proc_s.setdefault(sid, old_p.get(sid, 0.0))
+        tm = self.tm
+        g = mission.get("global", {}) or {}
+        for s_ in mission.get("sectors", []):
+            new = trk._with_mission_settings(s_, g)
+            if tm.secs.get(s_["id"]) != new:
+                tm.secs[s_["id"]] = new
+                tm._sec_cache.pop(s_["id"], None)
 
     @property
     def active(self) -> bool:

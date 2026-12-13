@@ -214,6 +214,19 @@ class RadarPlayer:
             self._rev_new_plan()                    # (the positions are the new plan's: measured again from here)
             return t
 
+    def hot_update(self, plan: dict, mission_resolved: Optional[dict] = None, rows_of=None,
+                   handover: Optional[bool] = None) -> dict:
+        """RT-5 (Realtime_pointing_model.md section 11, 13 December 2026): the engine takes plan IN PLACE
+        (FastEngine.hot_update), no restart: the looks shown (beams, recent pointings) kept -- the pointings are
+        appended, their indices stay valid --, the revisit's memory of positions measured again from here. The
+        engine's report."""
+        with self._lock:
+            rep = self._eng.hot_update(plan, mission_resolved, rows_of, handover)
+            self._shapes = None
+            self.plan_t_s = float(plan.get("t_s", self._eng.t))
+            self._rev_new_plan()
+            return rep
+
     def _rev_new_plan(self) -> None:
         """The revisit's memory of positions for the plan played now (its sector ids kept with the intervals)."""
         sch_ = getattr(self._eng, "sched", None)
