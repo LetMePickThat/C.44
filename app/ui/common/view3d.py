@@ -241,9 +241,11 @@ GRID_PACKED = False               # the mission look (ui/theme): the columns of 
 def boxed_field(text: str, field: QWidget, edge: str = "#6c7279") -> QWidget:
     """A legend in its box with its value field in another box joined to it, of the keys' height (user, 13 December
     2026: DURATION)."""
+    from ui.common import controls as uc
     legend = QLabel(text)
-    h = legend.fontMetrics().height() + 8           # (the option keys' height, controls.Toggle)
-    legend.setFixedHeight(h)
+    h = uc.std_key_size().height()                  # (the standard key, user 13 December 2026)
+    legend.setFixedSize(uc.std_width_for(legend.fontMetrics(), text), h)
+    legend.setAlignment(Qt.AlignCenter)
     legend.setStyleSheet(f"QLabel {{ border: 1px solid {edge}; padding: 0 8px; }}")
     field.setFixedHeight(h)
     field.setStyleSheet(f"{type(field).__name__} {{ border: 1px solid {edge}; border-left: none; min-height: 0; }}")
@@ -294,17 +296,20 @@ class UiSize(QObject):
         if self.COMPACT:                  # one strip of the keys' height: the legend in its box, + and - joined
             self.label.setVisible(False)     # in square boxes (user, 13 December 2026)
             from PyQt5.QtWidgets import QHBoxLayout
-            legend = QLabel("TAC VIEW UI SZE")
-            h = legend.fontMetrics().height() + 8          # (the option keys' height, controls.Toggle)
-            legend.setFixedHeight(h)
-            legend.setStyleSheet(f"QLabel {{ border: 1px solid {self.EDGE}; padding: 0 8px; }}")
+            from ui.common import controls as uc
+            legend = QLabel("TAC VIEW UI SZE")             # (the standard key, or half keys more for its legend:
+            h = uc.std_key_size().height()                 # user 13 December 2026)
+            legend.setFixedSize(uc.std_width_for(legend.fontMetrics(), legend.text()), h)
+            legend.setAlignment(Qt.AlignCenter)
+            legend.setStyleSheet(f"QLabel {{ border: 1px solid {self.EDGE}; padding: 0; }}")
             strip = QWidget()
             lay = QHBoxLayout(strip)
             lay.setContentsMargins(0, 0, 0, 0)
             lay.setSpacing(0)
             lay.addWidget(legend)
-            for b in (self.plus, self.minus):
-                b.setFixedSize(h, h)
+            for b in (self.plus, self.minus):         # (sub-option keys: half the standard key)
+                b.setProperty("sub_key", True)
+                b.setFixedSize(uc.sub_key_w(b.fontMetrics()), h)
                 b.setStyleSheet("QPushButton { padding: 0; min-height: 0; border-left: none; }")   # (edges shared)
                 lay.addWidget(b)
             return strip

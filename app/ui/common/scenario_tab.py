@@ -751,6 +751,7 @@ class ScenarioTab(QWidget):
         self.file_label = QLabel()
         self.status = QPushButton("")                          # R4: the validation in one line
         self.status.setFlat(True)
+        self.status.setProperty("std_skip", True)              # (an indicator, not a key: its text's width)
         self.status.clicked.connect(self._show_problems)
         self.messages = QListWidget()                          # the validation's messages (status: tooltip, click)
 

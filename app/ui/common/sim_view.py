@@ -1798,8 +1798,15 @@ class SimView(QWidget):
         line2 = QHBoxLayout()
         line2.addWidget(self.ui_size.widget())
         line2.addStretch(1)
-        line2.addWidget(self.bt_recentre)
-        vcol.addLayout(line2)
+        if uc.Toggle.BUTTON:                          # (the standard keys: Recenter view on a third line, the
+            line3 = QHBoxLayout()                     # column three keys wide, user 13 December 2026)
+            line3.addWidget(self.bt_recentre)
+            line3.addStretch(1)
+            vcol.addLayout(line2)
+            vcol.addLayout(line3)
+        else:
+            line2.addWidget(self.bt_recentre)
+            vcol.addLayout(line2)
         titles = {name: _title(name) for name, _ws in self._categories}
         self._radar_opts = (titles["Radar"],) + tuple(w for w in self._categories[2][1])
         vcol.addLayout(v3.options_grid(tuple((titles[name], ws) for name, ws in self._categories)))
@@ -1885,7 +1892,7 @@ class SimView(QWidget):
         sl.setContentsMargins(0, 0, 0, 0)
         sl.addWidget(self.view_panel)
         sl.addStretch(1)
-        self.side_panel.setMinimumWidth(220)
+        self.side_panel.setMinimumWidth(self._keys_need())
         self.info_panel = info_box
         self.info_panel.setMinimumWidth(220)
         self.events: List[Tuple[float, str]] = []                 # L4: (t, text), sorted
@@ -6514,7 +6521,15 @@ class SimView(QWidget):
 
     def side_width(self) -> int:
         """px: the options column just wide enough for the view's options."""
-        return self.view_panel.sizeHint().width()
+        return max(self.view_panel.sizeHint().width(), self._keys_need())
+
+    def _keys_need(self) -> int:
+        """px: the mission look, the three view keys side by side at the standard size (the widest row of the
+        options: user 13 December 2026), the panel's margins added; 220 otherwise."""
+        if not uc.Toggle.BUTTON:
+            return 220
+        m = self.view_panel.layout().contentsMargins() if self.view_panel.layout() else None
+        return 3 * uc.std_key_size().width() + (m.left() + m.right() if m else 0) + 8
 
     def info_width(self) -> int:
         """px: the Info column just wide enough for the widest Info rows (the bodies' facts, INFO_WIDEST)."""

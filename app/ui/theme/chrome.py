@@ -147,6 +147,30 @@ def _caps(widget, on: bool) -> None:
         widget.setFont(f)
 
 
+def _standard_size(b) -> None:
+    """The standard key (user, 13 December 2026): every push / tool button at the view keys' size (controls.
+    std_key_size); a sub-option key (property "sub_key") half its width; a longer legend by half keys. Left alone:
+    the buttons inside spin boxes, tab, menu and status bars (indicators), dock titles and file dialogs, the arrows, and those flagged
+    "std_skip"."""
+    from PyQt5.QtWidgets import (QAbstractSpinBox, QDockWidget, QFileDialog, QPushButton, QStatusBar,
+                                 QToolButton)
+    from ui.common import controls as uc
+    if not isinstance(b, (QPushButton, QToolButton)) or b.property("std_skip"):
+        return
+    if isinstance(b, QToolButton) and b.arrowType() != Qt.NoArrow:
+        return
+    p = b.parentWidget()
+    while p is not None:
+        if isinstance(p, (QAbstractSpinBox, QTabBar, QMenuBar, QDockWidget, QFileDialog, QStatusBar)):
+            return
+        p = p.parentWidget()
+    fm = b.fontMetrics()
+    size = uc.std_key_size(fm)
+    w = uc.sub_key_w(fm) if b.property("sub_key") else uc.std_width_for(fm, b.text().upper())
+    if b.minimumSize() != b.maximumSize() or b.width() != w or b.height() != size.height():
+        b.setFixedSize(w, size.height())
+
+
 class Legends(QObject):
     """Group box titles and section titles (QLabel named "section_title") drawn in capitals, the trailing colon
     dropped: set when the widget is polished, and again before a paint if the code changed the title since. The keys'
@@ -157,6 +181,8 @@ class Legends(QObject):
         if et in (QEvent.Polish, QEvent.Paint, QEvent.Show):
             if isinstance(obj, QAbstractButton) and not isinstance(obj, (QCheckBox, QRadioButton)):
                 _caps(obj, not any(c.isdigit() for c in obj.text()))
+                if et in (QEvent.Polish, QEvent.Show):     # (again when shown: a size the code set since)
+                    _standard_size(obj)
             elif isinstance(obj, (QTabBar, QMenuBar, QHeaderView)):
                 if et == QEvent.Polish:
                     _caps(obj, True)

@@ -72,7 +72,7 @@ TITLE_PT = 14.0           # the page's title (top band)
 # --------------------------------------------------------------------------------------------- sizes (px)
 CONTROL_H = 24            # keys, boxes, combos
 RADIUS = 0                # square corners: no pills, no bubbles
-PAD_X = 10                # a key's legend from its edges
+PAD_X = 3                 # a key's legend from its edges (3: 14 capitals in the standard key, user 13 Dec 2026)
 TITLE_H = 18              # a panel's title strip
 
 # the switches (ui/common/controls.Toggle): the off track (the on track keeps its view's colour, user 9.2-1)

@@ -298,6 +298,7 @@ class DisplayBar(QWidget):
                                        "views: the central body, the ship on its flight plan (the linked scenario's "
                                        "navigation, else the mission's) and the volumes from it; no object (the "
                                        "plan rests on the flight plan, not on a truth that cannot be known)")
+        self.tg_global.set_main_pair()                 # (the views: two standard keys, user 13 December 2026)
         self.tg_global.toggled.connect(self.global_changed)
         self.tg_gauge = uc.Toggle("range gauge", checked=True, tip="Each watched volume filled in green up to the range held in each "
                                   "direction, in red where it falls short (coverage hole included); capacity: the "
@@ -1775,8 +1776,15 @@ class SceneView(QWidget):
         line2 = QHBoxLayout()                          # (user, 12 November 2026: one subject per line)
         line2.addWidget(self.ui_size.widget())
         line2.addStretch(1)
-        line2.addWidget(self.bt_recentre)
-        col.addLayout(line2)
+        if uc.Toggle.BUTTON:                          # (the standard keys: Recenter view on a third line, the
+            line3 = QHBoxLayout()                     # column three keys wide, user 13 December 2026)
+            line3.addWidget(self.bt_recentre)
+            line3.addStretch(1)
+            col.addLayout(line2)
+            col.addLayout(line3)
+        else:
+            line2.addWidget(self.bt_recentre)
+            col.addLayout(line2)
         line3 = QHBoxLayout()
         line3.addWidget(QLabel("Volumes:"))
         line3.addWidget(bar.bt_show_all)

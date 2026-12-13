@@ -197,7 +197,31 @@ KEY_LEGENDS = {
     "planned trajectory": "PLN TRAJ", "all orbits": "ALL ORBS", "global": "GLOBAL", "sphere": "SPHERE",
     "range gauge": "RNG GAUGE",
 }
-KEY_CHARS = 9                          # every key as wide as this many characters
+KEY_CHARS = 14                         # every key's legend cut to this many characters
+# The standard key (user, 13 December 2026): the size of the view keys, every button of the mission look at it; a
+# sub-option key (PART / FULL, + / -) half its width; a longer legend widens a button by half keys (the grid kept)
+STD_KEY_CHARS = 14
+
+
+def std_key_size(_fm=None) -> QSize:
+    """px: the standard key (width, height), from the application's font (the same everywhere, whatever the font of
+    the widget asking)."""
+    from PyQt5.QtGui import QFontMetrics
+    from PyQt5.QtWidgets import QApplication
+    fm = QFontMetrics(QApplication.font())
+    return QSize(fm.horizontalAdvance("M" * STD_KEY_CHARS) + 8, fm.height() + 8)
+
+
+def sub_key_w(_fm=None) -> int:
+    """px: a sub-option key, half the standard key."""
+    return (std_key_size().width() + 1) // 2
+
+
+def std_width_for(fm, text: str) -> int:
+    """px: the standard key, or a whole number of half keys when the legend (in fm) needs more."""
+    w, half = std_key_size().width(), sub_key_w()
+    need = fm.horizontalAdvance(text) + 8
+    return w if need <= w else half * -(-need // half)
 
 
 def key_legend(text: str) -> str:
@@ -227,6 +251,8 @@ class Toggle(QCheckBox):
         self.setChecked(checked)
         self.setCursor(Qt.PointingHandCursor)
         self.setToolTip(tip)
+        if self.BUTTON:                                   # the standard key (user, 13 December 2026)
+            self.setFixedSize(std_key_size())
 
     def setToolTip(self, tip: str) -> None:
         """The mission look: the full text first (the key shows a short legend), then the explanation."""
@@ -247,7 +273,7 @@ class Toggle(QCheckBox):
         fm = self.fontMetrics()
         if self.BUTTON:
             w = self._key_w()
-            return QSize(w, fm.height() + 8)              # (a pair: two half keys in one key's box)
+            return QSize(w, std_key_size(fm).height())    # (a pair: two half keys in one key's box)
         return QSize(self._off_w() + self.TRACK_W + self.GAP + fm.horizontalAdvance(self.text()) + 2,
                      max(self.TRACK_H, fm.height()) + 4)
 
@@ -272,8 +298,17 @@ class Toggle(QCheckBox):
         else:
             super().nextCheckState()
 
+    main_pair = False                  # a choice between two level-1 keys (the RMP's SPHERE / GLOBAL views): each half
+                                       # a standard key, lit green; else a pair of sub-option keys (half keys, blue)
+
+    def set_main_pair(self) -> None:
+        """Two standard keys joined, one lit at a time (as the view keys, user 13 December 2026)."""
+        self.main_pair = True
+        if self.BUTTON:
+            self.setFixedSize(2 * std_key_size().width(), std_key_size().height())
+
     def _key_w(self) -> int:
-        return self.fontMetrics().horizontalAdvance("M" * KEY_CHARS) + 2 * self.PAD
+        return std_key_size().width() * (2 if self.main_pair else 1)
 
     # the key's states, as the view keys Truth / Radar / Both (user, 13 December 2026): off dark in a grey frame, on
     # dark green in a light green frame (ui/theme sets them; these are its values)
@@ -285,7 +320,7 @@ class Toggle(QCheckBox):
 
     def _paint_key(self, p, rect: QRect, text: str, lit: bool) -> None:
         enabled = self.isEnabled()
-        sub = self.two_way and bool(self.off_text)            # (a pair of option keys: the sub-option colour)
+        sub = self.two_way and bool(self.off_text) and not self.main_pair   # (a pair of option keys: the sub colour)
         fill = QColor((self.SUB_ON if sub else self.KEY_ON) if lit else self.KEY_OFF)
         edge = QColor((self.SUB_ON_EDGE if sub else self.KEY_ON_EDGE) if lit else self.KEY_OFF_EDGE)
         if not enabled:
