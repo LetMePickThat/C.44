@@ -193,13 +193,25 @@ def title(text: str) -> QLabel:
 Item = Union[QWidget, Tuple[QFrame, QWidget, QWidget]]
 
 
-def options_grid(sections: Sequence[Tuple[QLabel, Sequence[Item]]]) -> QGridLayout:
+def options_grid(sections: Sequence[Tuple[QLabel, Sequence[Item]]], lead: Sequence[tuple] = ()) -> QGridLayout:
     """The view's switches (user, 30 October 2026): one grid for all its sections, OPTION_COLUMNS columns, each
-    section under its title; a pair (see pair) on a whole line, its two widgets in the two columns."""
+    section under its title; a pair (see pair) on a whole line, its two widgets in the two columns. lead: lines put
+    first, (first, second): a widget or layout in the first column and a widget in the second (the view keys and
+    Recenter view, user 13 December 2026: in the very columns of the options), second None: the first on the whole
+    line."""
     grid = QGridLayout()
     grid.setContentsMargins(0, 0, 0, 0)
     grid.setVerticalSpacing(4)
     line = 0
+    for first, second in lead:
+        span = 1 if second is not None else OPTION_COLUMNS
+        if isinstance(first, QWidget):
+            grid.addWidget(first, line, 0, 1, span, Qt.AlignLeft | Qt.AlignTop)
+        else:
+            grid.addLayout(first, line, 0, 1, span, Qt.AlignLeft | Qt.AlignTop)
+        if second is not None:
+            grid.addWidget(second, line, 1, Qt.AlignLeft | Qt.AlignTop)
+        line += 1
     for head, ws in sections:
         grid.addWidget(head, line, 0, 1, OPTION_COLUMNS)
         line += 1

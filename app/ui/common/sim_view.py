@@ -1820,13 +1820,9 @@ class SimView(QWidget):
         if not uc.Toggle.BUTTON:
             head.addStretch(1)
         # (Recenter view on the second line, user 13 December 2026: it set the column's width on the first)
-        if uc.Toggle.BUTTON:                          # (Recenter view beside Global view, in the second column:
-            top = QGridLayout()                       #  user 13 December 2026; the grid's columns as the options')
-            top.setContentsMargins(0, 0, 0, 0)
-            top.addLayout(head, 0, 0, Qt.AlignLeft | Qt.AlignTop)
-            top.addWidget(self.bt_recentre, 0, 1, Qt.AlignLeft | Qt.AlignTop)
-            top.setColumnStretch(2, 1)
-            vcol.addLayout(top)
+        lead = []                                     # (the mission look: lines of the options' grid, Recenter view
+        if uc.Toggle.BUTTON:                          #  beside Global view in its second column, user 13 Dec 2026)
+            lead.append((head, self.bt_recentre))
         else:
             vcol.addLayout(head)
         # UI size on the second line, as in the RMP's panel (user, 13 December 2026: the view's options at the same
@@ -1836,27 +1832,24 @@ class SimView(QWidget):
         line2.addStretch(1)
         self.hmi_size = None
         if uc.Toggle.BUTTON:                          # (the standard keys: HMI SIZE under TAC DISP SIZE)
-            vcol.addLayout(line2)
+            lead.append((self.ui_size.widget(), None))
             if v3.UiSize.COMPACT and theme.rationalised():
                 # HMI SIZE on its own line under TAC DISP SIZE (user, 13 December 2026): the whole HMI but the 3D
                 # view (ui/theme.set_hmi_scale); the mission look only
                 self.hmi_size = v3.UiSize(self, legend="HMI SIZE", scales=theme.HMI_SCALES,
                                           start=theme.hmi_scale(), what="keys, texts, panels and columns (not the 3D view)")
                 self.hmi_size.changed.connect(theme.set_hmi_scale)
-                line_h = QHBoxLayout()
                 strip = self.hmi_size.widget()
                 theme.on_hmi(strip, lambda _s: (setattr(self.hmi_size, "scale", theme.hmi_scale()),
                                                 self.hmi_size.show()))   # (another window's HMI SIZE)
-                line_h.addWidget(strip)
-                line_h.addStretch(1)
-                vcol.addLayout(line_h)
+                lead.append((strip, None))
         else:
             line2.addWidget(self.bt_recentre)
             vcol.addLayout(line2)
         titles = {name: _title(name) for name, _ws in self._categories}
         self._radar_opts = (titles["Radar"],) + tuple(x for w in self._categories[2][1]   # (a pair: its widgets)
                                                       for x in (w if isinstance(w, tuple) else (w,)))
-        vcol.addLayout(v3.options_grid(tuple((titles[name], ws) for name, ws in self._categories)))
+        vcol.addLayout(v3.options_grid(tuple((titles[name], ws) for name, ws in self._categories), lead))
         for w in self._radar_opts:                    # the radar's switches shown always, greyed while no radar runs
             w.setEnabled(False)                       # (user, 13 December 2026: the radar UI with no mission loaded)
 
