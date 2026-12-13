@@ -771,6 +771,238 @@ REFINE_RADIUS_HPBW = P.get("tool.sky.refine_radius_hpbw")    # step 3.1, P5 (D6)
 REFINE_SUB = P.get("tool.sky.refine_subsamples")             # step 3.1, P5 (option 3): points per side of a refined cell
 
 
+# ----------------------------------------------------------------------------- keep mask without the sky rise
+# Quick win 1 of Realtime_pointing_model.md (user, 13 December 2026): the scan order (radar/plan/scanorder.sector_scan)
+# needs only the "keep" share of each raster cell (0 blinded / masked / no volume, 1 scanned), not the sky summary. On
+# KKV test 95 % of the ~20 s of a scan-order rebuild was the full sky rise (the Moon, 42 deg in radius, refines a large
+# area into 8 x 8 sub-points) for a mask that blinds nothing. sector_keep() gives the SAME keep array as
+# sector_sky()[1] while computing the rise only where a cell could be blinded:
+#   - a cell is blinded when its T_sys exceeds t0 x BLIND_RISE_DB (10 dB: a rise of ~1300 K at S). Each body's rise is
+#     bounded from above by geometry alone: rise = tb x norm x sum_j g(rho_ij) wt_j over the body's disk samples j
+#     (radar/rf/sky.body_rise_k), so rise <= tb x norm x (sum_j wt_j) x max{g(rho) : rho >= rho_min}, rho_min the
+#     (u, v) distance of the beam to the body's disk (triangle inequality on the projected samples), widened by the
+#     distance to the cell's evaluation block centre and to its 8 x 8 sub-points; a large body also adds its whole
+#     near-zone integral. The Moon's bound is ~240 K anywhere, the Sun's falls below the threshold a few beamwidths
+#     away: only cells near the Sun (or heavily blocked) are computed, the rest is "not blinded" exactly;
+#   - the structure noise and the galaxy are bounded by their maxima (table maxima, the galactic centre);
+#   - masked by the structure / no volume in front of a surface are table look-ups, computed exactly at the cell's
+#     evaluation direction (its block centre, or the cell itself when refined; the refinement test is redone exactly
+#     only for the cells where the two differ);
+#   - every cell that the bounds cannot settle goes through the same formulas as _sky_and_env (same functions, same
+#     order of the additions), so the result is identical, not approximate.
+# Fallbacks to sector_sky (exact by definition): stand-off jammers in the sky (their rise is not bounded here) and the
+# LIGHT body reuse (lever a) switched on (a reused rise belongs to a body up to 0.5 deg away from the one bounded).
+_KEEP_CACHE: Dict[tuple, np.ndarray] = {}
+_BOUND_SLACK = 1.0 + 1e-6          # relative slack on every bound (rounding of the sums it stands for)
+
+
+def _g_envelope(prof) -> Tuple[np.ndarray, np.ndarray]:
+    """Suffix maxima of the near profile (per near point) and of the far table (per far bin): max g over rho >= r."""
+    near_s = np.maximum.accumulate(np.asarray(prof.near, dtype=float)[::-1])[::-1]
+    far_s = np.maximum.accumulate(np.asarray(prof.far, dtype=float)[::-1])[::-1]
+    return near_s, far_s
+
+
+def _g_max_beyond(prof, env_: Tuple[np.ndarray, np.ndarray], r: np.ndarray, with_near: bool) -> np.ndarray:
+    """Upper bound of g(rho) over rho >= r as _disk_sum evaluates it: the near profile (linear between its points, so
+    bounded by the points from floor(r / R_STEP) on) up to R_MAX when with_near, the far table beyond R_MAX."""
+    from radar.rf import antenna
+    near_s, far_s = env_
+    r = np.maximum(np.asarray(r, dtype=float), 0.0)
+    i_far = np.minimum((np.maximum(r, antenna.R_MAX) / antenna.FAR_PROFILE_STEP).astype(int), len(far_s) - 1)
+    out = far_s[i_far]
+    if with_near:
+        i_near = np.minimum((r / antenna.R_STEP).astype(int), len(near_s) - 1)
+        out = np.where(r <= antenna.R_MAX, np.maximum(out, near_s[i_near]), out)
+    return out
+
+
+def _body_rise_bound(body, band_name: str, f_ghz: float, sll: float, k: int, dirs: np.ndarray,
+                     widen_rad: float) -> np.ndarray:
+    """Upper bound (K) of skym.body_rise_k(body, ...) for the RX beams of face k at every direction within widen_rad
+    of dirs (module note above sector_keep)."""
+    prof = skym._profile(band_name, float(sll))
+    k_lam = rm.ARRAY_ENVELOPE_M / rm.lambda_m(f_ghz)
+    tb = body.tb_k[skym.BAND_ORDER.index(band_name)]
+    if tb <= 0.0:
+        return np.zeros(len(dirs))
+    n, eu, ev = (np.asarray(x, dtype=float) for x in face_frame(FACE_PHI[k]))
+    small = body.radius_rad * k_lam <= skym.SMALL_BODY_LAM_D
+    s, dom = skym._disk_samples(body, k_lam, 2.0 * skym.NEAR_R_STEP if small else skym.RING_LAM_D)
+    ws = s @ n
+    front = ws > 0.0
+    base = 0.0 if small else prof.near_full        # a large body: its near zone, at most the whole of it
+    if not front.any():
+        return np.full(len(dirs), tb * prof.norm * base * _BOUND_SLACK)
+    us, vs = s[front] @ eu, s[front] @ ev
+    w_sum = float((ws[front] * dom[front]).sum()) * k_lam ** 2
+    uc, vc = float(us.mean()), float(vs.mean())
+    r_disk = float(np.hypot(us - uc, vs - vc).max())
+    d_uv = np.hypot(dirs @ eu - uc, dirs @ ev - vc)
+    rho_lo = (d_uv - r_disk - widen_rad) * k_lam
+    g_hi = _g_max_beyond(prof, _g_envelope(prof), rho_lo, small)
+    return tb * prof.norm * (base + w_sum * g_hi) * _BOUND_SLACK
+
+
+def sector_keep(sec: dict, sph: Sphere, m: np.ndarray, f_ghz: float, band_name: str, sky: Optional[dict]) -> np.ndarray:
+    """The keep share of each raster cell of sector_sky (0 blinded / masked / no volume, 1 scanned, a refined cell the
+    share of its sub-points left), identical to sector_sky(...)[1], without the full sky rise (module note above).
+    Cached per process with sector_sky's key; a sector_sky result already cached is taken as is."""
+    pgr.check_cancel()
+    key = _sky_cache_key(sec, sph, f_ghz, band_name, sky)
+    with _CACHE_LOCK:
+        hit = _SKY_CACHE.get(key)
+        if hit is not None:
+            return hit[1]
+        got = _KEEP_CACHE.get(key)
+        if got is not None:
+            return got
+    if env.jammers(sky) or skym._BODY_REUSE["t"] is not None:
+        return sector_sky(sec, sph, m, f_ghz, band_name, sky)[1]
+    keep = np.ones(sph.phi.shape)
+    band = rm.BANDS[band_name]
+    sel = m & sph.scan_zone & (sph.theta <= band.scan_limit_deg(f_ghz))
+    ii, jj = np.nonzero(sel)
+    if ii.size:
+        keep[ii, jj] = 1.0 - _keep_frac(sec, sph, f_ghz, band_name, sky, ii, jj)
+    keep.setflags(write=False)
+    with _CACHE_LOCK:
+        if len(_KEEP_CACHE) >= MASK_CACHE_SIZE:
+            _KEEP_CACHE.clear()
+        _KEEP_CACHE[key] = keep
+    return keep
+
+
+def _keep_frac(sec: dict, sph: Sphere, f_ghz: float, band_name: str, sky: Optional[dict], ii: np.ndarray,
+               jj: np.ndarray) -> np.ndarray:
+    """Blinded / masked share of each scanned cell (ii, jj), as _sky_and_env's frac (sector_keep)."""
+    band = rm.BANDS[band_name]
+    sky_obj = skym.parse(sky)
+    sll = rx_sll_db(sec)
+    t0 = band.t_sys_k
+    thr = t0 * rm.db_to_lin(skym.BLIND_RISE_DB)
+    n_eps = sph.n_eps
+    stride = max(1, int(round(skym.EVAL_STEP_HPBW * rm.hpbw_deg(f_ghz) / (360.0 / sph.n_phi))))
+    ri = np.minimum(ii // stride * stride + stride // 2, sph.n_phi - 1)
+    rj = np.minimum(jj // stride * stride + stride // 2, sph.n_eps - 1)
+    own = sph.owner[ii, jj].astype(np.int64)
+    d_cell = skym.unit(sph.phi[ii, jj], sph.eps[ii, jj])
+    d_blk = skym.unit(sph.phi.flat[ri * n_eps + rj], sph.eps.flat[ri * n_eps + rj])
+    n = len(ii)
+
+    # masked by the structure, blockage factor and no volume at a set of directions (per owner face, as _environment
+    # and _surface_env_s: table look-ups and distances, exact)
+    surf = env.surfaces(sky) if band_name == "S" else ()
+    guard = surface_guard_km(sec) if surf else 0.0
+    r_req = float(sec["range_km"])
+
+    def env_at(d: np.ndarray) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+        block = np.zeros(len(d))
+        for k in np.unique(own):
+            s_ = own == k
+            block[s_] = env.blockage(int(k), d[s_], band_name)[0]
+        loss = env.block_loss_db(block)
+        nv = np.zeros(len(d), dtype=bool)
+        if surf:
+            r_eff = np.full(len(d), r_req)
+            for s_ in surf:
+                r_eff = np.minimum(r_eff, env.surface_distance_km(s_, d) - guard)
+            nv = r_eff <= 0.0
+        return loss > env.BLOCK_MASK_DB, rm.db_to_lin(2.0 * loss), nv
+
+    mk_c, fb_c, nv_c = env_at(d_cell)
+    mk_b, fb_b, nv_b = env_at(d_blk)
+
+    # upper bound of the noise rise at every direction the cell can be evaluated at (its block centre, itself, its
+    # sub-points): the bodies by geometry, the structure and the galaxy by their maxima
+    dphi, deps = math.radians(360.0 / sph.n_phi), math.radians(180.0 / sph.n_eps)
+    widen = math.hypot((stride + 0.5) * dphi, (stride + 0.5) * deps)
+    prof = skym._profile(band_name, float(sll))
+    gal_hi = (skym.GAL_T_CENTRE_K - skym.GAL_T_HIGH_K) * (f_ghz / skym.GAL_REF_GHZ) ** -skym.GAL_INDEX
+    rise_hi = np.full(n, gal_hi * _BOUND_SLACK)
+    tabs = env.tables()
+    for k in np.unique(own):
+        s_ = own == k
+        st_hi = (float((tabs[f"f_{k}"] * tabs[f"epst_{band_name}_{k}"]).max()) * prof.norm * prof.near_full
+                 + float(env._far_structure_table(int(k), band_name, float(f_ghz), float(sll)).max()))
+        rise_hi[s_] += st_hi * _BOUND_SLACK
+        for b in sky_obj.bodies:
+            rise_hi[s_] += _body_rise_bound(b, band_name, f_ghz, sll, int(k), d_cell[s_], widen)
+
+    frac = np.full(n, -1.0)                         # -1 = not settled yet
+    bad_c, bad_b = mk_c | nv_c, mk_b | nv_b
+    t_hi_c = rm.t_sys_with_rise(band, rise_hi) * fb_c
+    t_hi_b = rm.t_sys_with_rise(band, rise_hi) * fb_b
+    frac[bad_c & bad_b] = 1.0                       # masked / no volume wherever it is evaluated
+    frac[~bad_c & ~bad_b & (t_hi_c <= thr) & (t_hi_b <= thr)] = 0.0    # scanned wherever it is evaluated
+    todo = np.flatnonzero(frac < 0.0)
+    if todo.size == 0:
+        return frac
+
+    # the cells left: refined or not, exactly as _refine_cells (geometric part on the cell, hot part = the sky rise of
+    # its block centre above REFINE_RISE_DB)
+    rad = math.radians(REFINE_RADIUS_HPBW * rm.hpbw_deg(f_ghz))
+    fine = np.zeros(todo.size, dtype=bool)
+    if sky_obj.bodies:
+        d = d_cell[todo]
+        for b in sky_obj.bodies:
+            delta = np.arccos(np.clip(d @ np.array(b.c), -1.0, 1.0))
+            fine |= (delta < b.radius_rad + rad) if b.radius_rad <= rad else (np.abs(delta - b.radius_rad) < rad)
+        frames_ = [face_frame(p) for p in FACE_PHI]
+        rest = np.flatnonzero(~fine)
+        if rest.size:
+            t_ = todo[rest]
+            uk, inv = np.unique((ri[t_] * n_eps + rj[t_]) * 4 + own[t_], return_inverse=True)
+            cell = uk // 4
+            rise_b, _ = skym.rise_k(sky_obj, band_name, f_ghz, sll, frames_,
+                                    skym.unit(sph.phi.flat[cell], sph.eps.flat[cell]), uk % 4)
+            hot = rm.t_sys_with_rise(band, rise_b) > t0 * rm.db_to_lin(REFINE_RISE_DB)
+            fine[rest] = hot[np.ravel(inv)]
+    mk = np.where(fine, mk_c[todo], mk_b[todo])
+    nv = np.where(fine, nv_c[todo], nv_b[todo])
+    fac = np.where(fine, fb_c[todo], fb_b[todo])
+    f_todo = np.full(todo.size, -1.0)
+    f_todo[mk | nv] = 1.0
+    t_hi = rm.t_sys_with_rise(band, rise_hi[todo]) * fac
+    f_todo[~(mk | nv) & (t_hi <= thr)] = 0.0
+    split = fine & ~mk if REFINE_SUB > 1 else np.zeros(todo.size, dtype=bool)
+    # exact T_sys at the evaluation direction (cells not refined, or refined without sub-points): the sky rise, then
+    # the structure (no jammers here), the same additions as _sky_and_env
+    one = np.flatnonzero((f_todo < 0.0) & ~split)
+    if one.size:
+        t_ = todo[one]
+        e_ri = np.where(fine[one], ii[t_], ri[t_])
+        e_rj = np.where(fine[one], jj[t_], rj[t_])
+        uk, inv = np.unique((e_ri * n_eps + e_rj) * 4 + own[t_], return_inverse=True)
+        cell, r_own = uk // 4, uk % 4
+        dirs = skym.unit(sph.phi.flat[cell], sph.eps.flat[cell])
+        rise, _ = skym.rise_k(sky_obj, band_name, f_ghz, sll, [face_frame(p) for p in FACE_PHI], dirs, r_own)
+        st = np.zeros(len(dirs))
+        for k in np.unique(r_own):
+            s_ = r_own == k
+            st[s_] = env.structure_rise_k(int(k), dirs[s_], band_name, f_ghz, sll)
+        rise = rise + sum({"structure": st}.values())
+        t_sys = _t_sys_cells(band, rise, np.ravel(inv), fac[one])
+        f_todo[one] = (t_sys > thr).astype(float)
+    # refined cells with sub-points: each point blinded or not on its own rise, the blockage factor of the cell
+    two = np.flatnonzero((f_todo < 0.0) & split)
+    if two.size:
+        t_ = todo[two]
+        n2 = REFINE_SUB * REFINE_SUB
+        sub_rise, _ = _subsampled_rise(sky_obj, sky, band_name, f_ghz, sll, sph, ii[t_], jj[t_], own[t_])
+        x = rm.t_sys_with_rise(band, sub_rise) * np.repeat(fac[two], n2)
+        f_todo[two] = (x > thr).reshape(-1, n2).mean(axis=1)
+    frac[todo] = f_todo
+    return frac
+
+
+def _t_sys_cells(band, rise: np.ndarray, inv: np.ndarray, fac_cells: np.ndarray) -> np.ndarray:
+    """T_sys of each cell: the rise of its evaluation direction (inv) times the cell's own factor. In _sky_and_env the
+    factor belongs to the evaluation direction (t_sys = (t_base x factor)[inv]); here every cell left carries the
+    factor of that same direction (fac_cells), so t_base[inv] x fac_cells is the same product."""
+    return rm.t_sys_with_rise(band, rise)[inv] * fac_cells
+
+
 
 def _subsampled_rise(sky_obj, sky: Optional[dict], band_name: str, f_ghz: float, sll: float, sph: Sphere,
                      ii: np.ndarray, jj: np.ndarray, own: np.ndarray) -> Tuple[np.ndarray, Dict[str, np.ndarray]]:
