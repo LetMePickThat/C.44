@@ -471,7 +471,7 @@ class RadarSchematic(QWidget):
             frame = C_FRAME if i < 4 else C_FRAME_2
             for r in ROWS:
                 y = tops[r]
-                if r in ("tx", "proc"):
+                if r in ("tx", "proc") and i < 4:   # (ALL FACES: one box per row, its trend across it: user 13 Dec)
                     for (hx, hw) in half(x, w):
                         p.setPen(QPen(frame, 1))
                         p.drawRect(QRectF(hx, y, hw, ROW_H[r]).adjusted(0.5, 0.5, -0.5, -0.5))
