@@ -66,7 +66,7 @@ def detection_dir(dir_ship, face: int, off_u_deg: float, off_v_deg: float) -> np
 def plots_shown(plots, status: Dict[int, str], t_now: float, persist_s: float) -> List[Tuple["Plot", float]]:
     """The detections to draw at t_now with their opacity: 1 at its instant, falling linearly to 0 after persist_s
     (M6, M12; a rejected plot REJECTED_PERSIST_S); none after t_now. (RadarPlayer.plots_at, and the display's copy of
-    the engine process's state, ui/suite/radar_layer.py.)"""
+    the engine process's state, ui/common/radar_layer.py.)"""
     out = []
     for p in plots:
         age = float(t_now) - p.t_s
@@ -252,7 +252,7 @@ class RadarPlayer:
     # ------------------------------------------------------------------------------------------------- export
     def start_export(self) -> None:
         """From now on, what the steps add (plots, confirmation looks, confirmation states) also kept for
-        drain_export: the engine process sends it to the display (ui/suite/radar_process.py)."""
+        drain_export: the engine process sends it to the display (ui/common/radar_process.py)."""
         with self._lock:
             self._out = {"plots": [], "conf": [], "status": {}, "tracks": None}
 

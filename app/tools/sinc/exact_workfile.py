@@ -12,7 +12,7 @@ from datetime import datetime
 sys.path.insert(0, ".")
 from radar.plan import optimizer as mo  # noqa: E402
 from radar.rf import radar_model as rm  # noqa: E402
-from ui.suite import kept_results              # noqa: E402
+from ui.common import kept_results              # noqa: E402
 from sim import document as d             # noqa: E402
 
 

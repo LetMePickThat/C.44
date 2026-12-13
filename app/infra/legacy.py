@@ -6,7 +6,8 @@ places, so that the files pickled before the move (mission plans, checkpoints, c
 
     core.infra -> infra            core.track.threat -> cms.threat        core.rf / plan / estimate / track -> radar.*
     loop.cms   -> cms.cms          loop.*            -> radar.loop.*      sim.<world module>          -> truth.*
-    suite.*    -> ui.suite.*       gui.*             -> ui.gui.*
+    suite.*    -> ui.common.*      gui.*             -> ui.gui.*
+    ui.suite.* -> ui.common.*      (Radar Suite dropped and ui/suite renamed ui/common: user, 13 December 2026)
 
 The finder is the first of sys.meta_path (else a former package standing for a new one would load its files a second
 time, as other modules); it answers only former paths. The code itself never uses one (tests/test_segments.py).
@@ -22,7 +23,7 @@ from typing import Optional
 
 TRUTH = ("propagate", "ephemeris", "attitude", "encounter", "kkv_launch", "kkv_pointing", "scenario", "geometry",
          "oracle", "rcs_truth", "fast", "engine", "radar_drift")
-PACKAGES = ("core", "loop", "suite", "gui")         # former packages that no longer exist (empty stand-ins)
+PACKAGES = ("core", "loop", "suite", "gui", "ui.suite")   # former packages that no longer exist (empty stand-ins)
 
 
 def new_name(old: str) -> Optional[str]:
@@ -39,7 +40,11 @@ def new_name(old: str) -> Optional[str]:
         return ".".join((["cms", "cms"] + p[2:]) if p[1] == "cms" else (["radar", "loop"] + p[1:]))
     if p[0] == "sim" and len(p) > 1 and p[1] in TRUTH:
         return ".".join(["truth"] + p[1:])
-    if p[0] in ("suite", "gui") and len(p) > 1:
+    if p[0] == "suite" and len(p) > 1:
+        return ".".join(["ui", "common"] + p[1:])
+    if p[:2] == ["ui", "suite"] and len(p) > 2:
+        return ".".join(["ui", "common"] + p[2:])
+    if p[0] == "gui" and len(p) > 1:
         return ".".join(["ui"] + p)
     return None
 

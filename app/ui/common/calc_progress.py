@@ -9,7 +9,7 @@ decisions P5, P6 and P8 of the user, 7 December 2026).
   - the options of the calculation shown from its start (P8: saturation table ON / OFF), so that a wrong option is
     seen in the first second;
   - Cancel (user, 11 December 2026): a confirmation first; yes stops the calculation at once (its process and
-    workers killed, ui/suite/calc_process.py), the window says "Cancelling..." for the instant it takes; it never comes
+    workers killed, ui/common/calc_process.py), the window says "Cancelling..." for the instant it takes; it never comes
     back as if nothing had happened; closing the window is a Cancel (confirmed the same way).
 """
 from __future__ import annotations

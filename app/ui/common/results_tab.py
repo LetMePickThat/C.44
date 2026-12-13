@@ -29,8 +29,8 @@ from radar.rf import geometry as geo
 from radar.plan import optimizer as mo
 from radar.rf import radar_model as rm
 from radar.plan import validation
-from ui.suite import controls as uc
-from ui.suite.scene_view import SceneView, SectorDraw
+from ui.common import controls as uc
+from ui.common.scene_view import SceneView, SectorDraw
 
 VERDICT_COLS = ["constraint", "state", "source", "priority", "load %", "load % (reuse)", "value", "value (reuse)",
                 "limit", "analytic", "MC interval", "note"]   # (reuse: the state played with the margin reuse)
@@ -448,7 +448,7 @@ class ResultsTab(QWidget):
             self._open_timeline(int(name[1]) - 1)
 
     def _open_timeline(self, face) -> None:
-        from ui.suite.timeline_window import TimelineWindow
+        from ui.common.timeline_window import TimelineWindow
         if not self.result.get("scheduler"):
             self.lbl_verify.setText("No scheduler output in this result: no timeline.")
             return

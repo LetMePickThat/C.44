@@ -4,7 +4,7 @@
 VIEW3D -- the parts of a 3D view shared by the two tools (user, 10 November 2026: the Radar Mission Preparation's view
 aligned with the Scenario Editor's, one component each, one behaviour to maintain):
 
-  - the background: the black of space (BG_COLOR), light texts (TEXT_COLOR), the stars under the scene (ui/suite/sky.py)
+  - the background: the black of space (BG_COLOR), light texts (TEXT_COLOR), the stars under the scene (ui/common/sky.py)
     -- space_background;
   - the view's options panel: switches in sections over OPTION_COLUMNS columns, pairs in a small frame (row, pair,
     title, options_grid), the "Recenter view" button (recenter_button) and the "UI size" control (UiSize);
@@ -15,7 +15,7 @@ aligned with the Scenario Editor's, one component each, one behaviour to maintai
     screen x the UI size, and the identity colours (symbol_path, symbol_texture, billboard, SymbolLayer;
     IDENTITY_COLORS, tool.display.identity_colors).
 
-First user: ui/suite/sim_view.py (the Scenario Editor, unchanged on screen); then ui/suite/scene_view.py (pass V2).
+First user: ui/common/sim_view.py (the Scenario Editor, unchanged on screen); then ui/common/scene_view.py (pass V2).
 """
 from __future__ import annotations
 
@@ -33,8 +33,8 @@ from PyQt5.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButto
 from vtkmodules.util.numpy_support import numpy_to_vtk
 
 from infra.params import P
-from ui.suite import scene_view as sv
-from ui.suite import sky as gsky
+from ui.common import scene_view as sv
+from ui.common import sky as gsky
 
 BG_COLOR = "#000000"                              # background of the 3D views: the black of space (user, 29 October 2026)
 TEXT_COLOR = "#e6e6e6"

@@ -2365,16 +2365,16 @@ def test_parameter_file_entries_are_complete():
 
 def test_every_parameter_is_read_by_the_code():
     """An entry nothing reads is a dead value (renamed or forgotten in the code)."""
-    import ui.suite.main_window  # noqa: F401  (GUI defaults)
+    import ui.common.main_window  # noqa: F401  (GUI defaults)
     import radar.plan.montecarlo  # noqa: F401  (step 5.4, command line only until M4)
     spec = importlib.util.spec_from_file_location("gen_cost_table", os.path.join(tb.ROOT, "tools", "gen_cost_table.py"))
     spec.loader.exec_module(importlib.util.module_from_spec(spec))
     spec = importlib.util.spec_from_file_location("robustness", os.path.join(tb.ROOT, "tools", "robustness.py"))
     spec.loader.exec_module(importlib.util.module_from_spec(spec))   # robustness test (on demand)
     import truth.propagate  # noqa: F401                               # phase 6: the truth (pass S2)
-    import ui.suite.sim_view  # noqa: F401                                # phase 6: the 3D views (Scenario Editor)
-    import ui.suite.maneuver_node  # noqa: F401                           # ... and their manoeuvre node
-    import ui.suite.timeline_window  # noqa: F401                         # step 5.5 B: imported lazily by the Results tab
+    import ui.common.sim_view  # noqa: F401                                # phase 6: the 3D views (Scenario Editor)
+    import ui.common.maneuver_node  # noqa: F401                           # ... and their manoeuvre node
+    import ui.common.timeline_window  # noqa: F401                         # step 5.5 B: imported lazily by the Results tab
     import radar.loop.plan  # noqa: F401                                   # 6.4-1: the plan identity of the radar run
     import truth.oracle  # noqa: F401                                  # 6.4-1: the echo oracle
     import radar.loop.engine  # noqa: F401                                 # RMPv2 R1 f: [tool.loop] seed, play_step_s
@@ -2386,7 +2386,7 @@ def test_every_parameter_is_read_by_the_code():
     from truth import rcs_truth
     rcs_truth.class_files()                                          # [sim.rcs_files]: read when a scenario object resolves its model
     from truth import scenario as scn                                  # phase 6: [sim] is read when a scenario is
-    from ui.suite.scenario_tab import new_scenario                        # validated and normalised
+    from ui.common.scenario_tab import new_scenario                        # validated and normalised
     sc = new_scenario()
     sc["objects"][0]["manoeuvres"] = [{"type": "pn", "start_range_km": 1.0}]
     assert not scn.validate(sc)
@@ -2536,11 +2536,11 @@ def test_face_power_above_the_feeder_is_refused():
 def test_gui_modules_import():
     """The modules of the graphical interface import (offscreen Qt)."""
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-    import ui.suite.main_window  # noqa: F401
-    import ui.suite.prep_tab  # noqa: F401
-    import ui.suite.results_tab  # noqa: F401
-    import ui.suite.timeline_window  # noqa: F401
-    import ui.suite.diagnosis_panel  # noqa: F401
+    import ui.common.main_window  # noqa: F401
+    import ui.common.prep_tab  # noqa: F401
+    import ui.common.results_tab  # noqa: F401
+    import ui.common.timeline_window  # noqa: F401
+    import ui.common.diagnosis_panel  # noqa: F401
 
 
 # ----------------------------------------------------------------------------- track model (step 3.3)

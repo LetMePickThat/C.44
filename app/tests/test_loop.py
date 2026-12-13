@@ -942,11 +942,11 @@ def test_player_search_beams(small_plan, tmp_path):
 
 def test_player_export_to_display(small_plan, tmp_path):
     """Display speed point 1 (user, 12 December 2026): the engine process sends, turn by turn, the looks started in
-    each span (each once) and what the steps added; the display's copy (ui.suite.radar_layer._Mirror) gives the same
+    each span (each once) and what the steps added; the display's copy (ui.common.radar_layer._Mirror) gives the same
     beams, plots and confirmation states as the player itself."""
     from radar.loop import fastengine as fe
     from radar.loop import player as lp
-    from ui.suite.radar_layer import _Mirror
+    from ui.common.radar_layer import _Mirror
     mission, res = small_plan
     inputs = _fast_inputs(res)
     tp = str(tmp_path / "t.tables.pkl")

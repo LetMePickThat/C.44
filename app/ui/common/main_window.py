@@ -26,16 +26,16 @@ from infra import mission as md
 from radar.plan import optimizer as mo
 from radar.rf import radar_model as rm
 from infra.params import P
-from ui.suite import controls as uc
-from ui.suite.results_tab import ResultsTab
-from ui.suite.prep_tab import PrepTab
-from ui.suite.profile_tab import ProfileTab
+from ui.common import controls as uc
+from ui.common.results_tab import ResultsTab
+from ui.common.prep_tab import PrepTab
+from ui.common.profile_tab import ProfileTab
 
 GRID_RES_DEG = P.get("tool.display.grid_res_deg")   # direction-sphere raster of the 3D views and the fast estimate (shared by both tabs)
 
 
 class OptimizeWorker(QThread):
-    """radar.plan.optimizer.run() in the calculation process (ui/suite/calc_process.py), followed from a background
+    """radar.plan.optimizer.run() in the calculation process (ui/common/calc_process.py), followed from a background
     thread, with per-sector progress; cancel() stops it at once (user, 11 December 2026: the process and its workers
     killed, the parts already done kept on disk for a resume)."""
     progress = pyqtSignal(int, int, str)     # done, total, sector_id just finished
@@ -54,7 +54,7 @@ class OptimizeWorker(QThread):
         self._cancelled = True
 
     def run(self) -> None:
-        from ui.suite import calc_process
+        from ui.common import calc_process
 
         def event(kind, *args):
             if kind == "progress":
@@ -89,7 +89,7 @@ class MissionPlansWorker(QThread):
         self._cancelled = True
 
     def run(self) -> None:
-        from ui.suite import calc_process
+        from ui.common import calc_process
 
         def event(kind, *args):
             if kind == "progress":
@@ -163,7 +163,7 @@ class MainWindow(QMainWindow):
         self._add_mode("Mission preparation", self.prep, [self.prep.file_label], None)   # (Calculate in its column)
         # the mission along its linked scenario's flight plan (option A, passes T1-T3, user 10 November 2026)
         self.profile = ProfileTab(lambda: (self.prep.mission, getattr(self.prep, "_link", None), self.prep.path))
-        from ui.suite.selection import Selection           # (5.5 E1: one selection for the whole window, Q3)
+        from ui.common.selection import Selection           # (5.5 E1: one selection for the whole window, Q3)
         self.selection = Selection(self)
         self.prep.attach_selection(self.selection)
         self.profile.attach_selection(self.selection)
@@ -265,8 +265,8 @@ class MainWindow(QMainWindow):
         self.menu.addAction("About...", lambda: uc.show_about(self, TITLE_V))
 
     def _open_params(self) -> None:
-        """The parameter file (ui/suite/params_window.py), modal: the values apply when the tool starts again."""
-        from ui.suite.params_window import ParamsWindow
+        """The parameter file (ui/common/params_window.py), modal: the values apply when the tool starts again."""
+        from ui.common.params_window import ParamsWindow
         ParamsWindow(self).exec_()
 
     def _shortcut(self, cmd: str) -> None:
@@ -310,7 +310,7 @@ class MainWindow(QMainWindow):
                                     "or cancel it first.")
             return
         from radar.estimate import rules
-        from ui.suite.calc_progress import CalcProgress, options_text
+        from ui.common.calc_progress import CalcProgress, options_text
         title = {rules.RULES: "RULES STANDARD plan", rules.LIGHT: "RULES LIGHT plan"}.get(
             rules.kind_of(mission), "REFERENCE plan (benchmark)")   # planner P4, LIGHT (spec 8)
         self._progress_dlg = CalcProgress(self, title, options_text(mission))   # P5, P6, P8
@@ -355,7 +355,7 @@ class MainWindow(QMainWindow):
                 return
             if not self.prep.save():
                 return
-        from ui.suite.calc_progress import CalcProgress
+        from ui.common.calc_progress import CalcProgress
         self._progress_dlg = CalcProgress(self, f"Mission plans: {name}", "the instants of the scenario where the "
                                           "plan changes, then a plan at each (instants already done reused)")
         from radar.estimate import background
@@ -397,7 +397,7 @@ class MainWindow(QMainWindow):
                                     "computed are kept on disk: the next calculation resumes after them.")
             return
         from sim import mission_plans as mps
-        from ui.suite import scenario_link as slink
+        from ui.common import scenario_link as slink
         self.prep.mission[slink.MISSION_PLANS_KEY] = mps.with_summary(self.prep.mission, res)
         self.prep.save()
         n = len(res["instants"])
@@ -478,7 +478,7 @@ class MainWindow(QMainWindow):
             return
         if index is None:
             index = len(self.prep.stored_results()) - 1
-        from ui.suite import scenario_link as slink
+        from ui.common import scenario_link as slink
         if self.prep.stored_result_fits() or not isinstance(stored.get("mission"), dict):
             used = slink.for_calculation(self.prep.mission)
         else:                                   # (the volumes computed, with the mission's own flight plan)
@@ -496,8 +496,8 @@ class MainWindow(QMainWindow):
     def _delete_kept(self, index: int) -> None:
         """The kept calculation shown deleted from the mission, after a confirmation (user, 11 December 2026); the
         last one left shown, the Results closed when none is left."""
-        from ui.suite import kept_results
-        from ui.suite import scenario_link as slink
+        from ui.common import kept_results
+        from ui.common import scenario_link as slink
         kept = self.prep.stored_results()
         if not 0 <= int(index) < len(kept):
             return
@@ -515,8 +515,8 @@ class MainWindow(QMainWindow):
 
     def _refresh_kept(self) -> None:
         """5.7 F1: the kept calculations in the Results selector and as marks on the Profile timeline."""
-        from ui.suite import kept_results
-        from ui.suite import scenario_link as slink
+        from ui.common import kept_results
+        from ui.common import scenario_link as slink
         section = self.prep.mission.get(slink.RESULTS_KEY)
         sig = slink.mission_signature(self.prep.mission)
         if getattr(self, "profile", None) is not None:            # (signals may come before the Profile exists)
@@ -529,7 +529,7 @@ class MainWindow(QMainWindow):
         """The Results tab said outdated while the mission differs from the one it was computed for (user, 13 November
         2026: no lock, the result kept and marked stale; back to the computed mission: current again)."""
         if self.results is not None:
-            from ui.suite import scenario_link as slink
+            from ui.common import scenario_link as slink
             sig = getattr(self.results, "mission_sig", None)
             self.results.set_outdated(sig is not None and sig != slink.mission_signature(self.prep.mission))
 
@@ -548,7 +548,7 @@ class MainWindow(QMainWindow):
         self.results.kept_index = kept_index                         # 5.7 F1: its place among the kept calculations
         self.results.kept_picked.connect(self._show_kept)
         self.results.kept_delete.connect(self._delete_kept)
-        from ui.suite import scenario_link as slink
+        from ui.common import scenario_link as slink
         self.results.mission_sig = slink.mission_signature(mission)    # (what _check_outdated compares)
         self.results.exported = not result.get("cancelled")   # (kept in the mission: closing it loses nothing)
         self.results.view.set_mission_volumes(mission)   # (the global view: the computed mission's volumes)

@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-CAMERA_SYNC -- the same angles of view in every layer of Radar Suite (user, 11 December 2026: "la vue 3D doit
+CAMERA_SYNC -- the same angles of view in both modes of the scene view (user, 11 December 2026: "la vue 3D doit
 conserver les mêmes angles en scenario, mission et play"): the direction of view and the screen's up of the view
 left, taken in ICRF, given to the view entered, each view keeping its own centre and distance (its scale: a unit
 sphere, kilometres, the solar system).
 
 Each view's world frame, mapped to ICRF by a rotation M (ICRF vector = M @ world vector):
-  SimView (ui/suite/sim_view.py)    global view: ICRF itself; ship view: the ship's axes at t; orbital view: the local
+  SimView (ui/common/sim_view.py)    global view: ICRF itself; ship view: the ship's axes at t; orbital view: the local
                                  orbital frame at t (SimView._view_axes)
-  SceneView (ui/suite/scene_view.py) the sphere: the ship frame at the mission's instant (M = _r_is.T, none without a
+  SceneView (ui/common/scene_view.py) the sphere: the ship frame at the mission's instant (M = _r_is.T, none without a
                                  navigation); the global mode: its SimView
 A view whose frame is not known (no run, no navigation) neither gives nor takes an angle.
 """
