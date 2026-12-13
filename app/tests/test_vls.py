@@ -68,3 +68,18 @@ def test_kkv_counting_and_summary_in_rounds():
     assert not cells["I1"].stacked and cells["I1"].places == 1
     # booster: 8 cells x 1; stacked: 7 cells x 3 + 2 (J3) = 23; K3 (in use) and L3 (empty) not left
     assert vls.summary(cells) == ["INT 8 / 9", "KKV 25 / 31 (8 x3, 8 +B)"]
+
+
+def test_positions_in_the_drawn_layout():
+    """Every cell inside the panel, no overlap; packs apart more than cells, the magazines apart more than packs."""
+    pytest.importorskip("PyQt5")
+    from ui.common.vls_panel import layout
+    width = 420
+    s, pos, grid_h, labels = layout(width, 12)
+    assert len(set(pos.values())) == 128 and grid_h == pos["A8"][1] + s
+    assert all(4 <= x and x + s <= width - 4 for x, _y in pos.values())
+    gap = pos["B1"][0] - pos["A1"][0] - s
+    pack = pos["E1"][0] - pos["D1"][0] - s
+    assert 0 < gap < pack < pos["I1"][0] - pos["H1"][0] - s
+    assert pos["A3"][1] - pos["A2"][1] - s > pos["A2"][1] - pos["A1"][1] - s > 0
+    assert labels[0] < pos["A1"][0] and pos["H1"][0] < labels[1] < pos["I1"][0]

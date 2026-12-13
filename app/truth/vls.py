@@ -58,6 +58,11 @@ class Cell:
         return self.type == KKV and not self.booster
 
     @property
+    def present(self) -> int:
+        """The rounds in the cell: none when it is empty."""
+        return 0 if self.state == "empty" else self.count
+
+    @property
     def places(self) -> int:
         return STACK if self.stacked else 1 if self.type else 0
 

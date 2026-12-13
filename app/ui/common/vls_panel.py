@@ -1,0 +1,245 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+VLS panel (user, 13 December 2026; Documentation/game_ui/VLS_panel.md): the inventory of the ship's 128 launch cells,
+two magazines side by side, drawn with QPainter in the mission-software look, in the Player's right column.
+
+Data: the scenario's "ship.vls" block (truth/vls.py), read by set_scenario; without it "NO VLS DATA". Nothing changes
+the cells during the play yet: set_state and set_count are the hooks of a later model. A click on a cell emits
+cellClicked(id); info_text(id) gives its Info rows.
+"""
+from __future__ import annotations
+
+from typing import Dict, Optional, Tuple
+
+from PyQt5.QtCore import QPointF, QRectF, QSize, Qt, pyqtSignal
+from PyQt5.QtGui import QColor, QFont, QFontMetrics, QPainter, QPen, QPolygonF
+from PyQt5.QtWidgets import QGroupBox, QSizePolicy, QVBoxLayout, QWidget
+
+from truth import vls
+from ui.theme import tokens as T
+
+# the proportions of the user's prototype image, in cell sides
+GAP_CELL = 0.13          # between the cells of a pack
+GAP_PACK_X = 0.78        # between packs, across
+GAP_PACK_Y = 0.45        # between packs, down
+GAP_MAG = 2.4            # between magazine 1 and the row numbers of magazine 2
+CELL_MIN, CELL_MAX = 14, 32          # the cell's side at HMI SIZE 100 %, px
+TEXT_MIN_PX = 7          # a type code smaller than this is not drawn
+PAD = 4
+
+# state: (fill, border)
+LOOK = {"loaded": (T.VLS_FILL, T.VLS_EDGE), "empty": (None, T.LINE_2), "in_use": (T.CAUTION_FILL, T.CAUTION),
+        "fault": (T.WARNING_FILL, T.WARNING), "assigned": (T.VLS_FILL, T.FOCUS)}
+
+
+def _gaps(s: int) -> Tuple[int, int, int, int]:
+    return (max(1, round(GAP_CELL * s)), max(2, round(GAP_PACK_X * s)), max(2, round(GAP_PACK_Y * s)),
+            max(4, round(GAP_MAG * s)))
+
+
+def _grid_w(s: int, label_w: int) -> int:
+    g, px, _py, mg = _gaps(s)
+    return 2 * label_w + 16 * s + 12 * g + 2 * px + mg
+
+
+def layout(width: int, label_w: int, scale: float = 1.0):
+    """The grid for a panel this wide: (cell side, {cell id: (x, y)} from the grid's top, grid height, the left edge
+    of each magazine's row numbers)."""
+    lo, hi = round(CELL_MIN * scale), round(CELL_MAX * scale)
+    room = width - 2 * PAD
+    s = min(hi, max(lo, (room - 2 * label_w) * 100 // 2152))
+    while s > lo and _grid_w(s, label_w) > room:
+        s -= 1
+    g, px, py, mg = _gaps(s)
+    x0 = PAD + max(0, (room - _grid_w(s, label_w)) // 2)
+    mag_w = 8 * s + 6 * g + px                    # a magazine's cells
+    labels = (x0, x0 + label_w + mag_w + mg)
+    xs = []
+    for left in labels:
+        x = left + label_w
+        for i in range(8):
+            xs.append(x)
+            x += s + (px if i == 3 else g)
+    ys, y = [], 0
+    for r in range(vls.ROWS):
+        ys.append(y)
+        y += s + (py if r % vls.PACK_ROWS else g)
+    pos = {cid: (xs[vls.COLUMNS.index(cid[0])], ys[int(cid[1:]) - 1]) for cid in vls.CELL_IDS}
+    return s, pos, ys[-1] + s, labels
+
+
+class VlsPanel(QWidget):
+    """The launch cells drawn. Place .box (a group box titled "VLS")."""
+
+    cellClicked = pyqtSignal(str)
+
+    def __init__(self, parent: Optional[QWidget] = None):
+        super().__init__(parent)
+        self.setAttribute(Qt.WA_OpaquePaintEvent, True)
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self.box = QGroupBox("VLS")
+        lay = QVBoxLayout(self.box)
+        lay.setContentsMargins(2, 2, 2, 2)
+        lay.addWidget(self)
+        self.cells: Optional[Dict[str, vls.Cell]] = None
+        self._geo = None                     # layout() at the width now
+        self._top = 0                        # the grid's top
+        self._fit()
+
+    # ------------------------------------------------------------------------------------------------- interface
+    def set_scenario(self, sc: Optional[dict]) -> None:
+        """The inventory of a checked scenario (None, or no ship.vls: no data)."""
+        block = ((sc or {}).get("ship") or {}).get("vls")
+        self.cells = None if block is None else vls.build(block)
+        self._fit()
+
+    def set_state(self, cell: str, state: str) -> None:
+        """Hook of a later model: a cell's state (truth/vls.STATES)."""
+        if state not in vls.STATES:
+            raise ValueError(f"VLS state {state!r}")
+        if self.cells is not None:
+            self.cells[cell].state = state
+            self.update()
+
+    def set_count(self, cell: str, n: int) -> None:
+        """Hook of a later model: a cell's rounds, 0 to its places."""
+        if self.cells is not None:
+            c = self.cells[cell]
+            c.count = min(max(int(n), 0), c.places)
+            self.update()
+
+    def info_text(self, cell: str) -> str:
+        """The Info rows of a cell (label, tab, value per line)."""
+        if self.cells is None:
+            return ""
+        c = self.cells[cell]
+        rows = [("cell", cell), ("magazine", str(vls.magazine_of(cell))), ("pack", vls.pack_of(cell)),
+                ("type", c.type or "-"), ("state", c.state.replace("_", " ")),
+                ("rounds", f"{c.present} / {c.places}" if c.type else "-"),
+                ("booster", ("yes" if c.booster else "no") if c.type == vls.KKV else "-")]
+        return "\n".join(f"{k}\t{v}" for k, v in rows)
+
+    # ------------------------------------------------------------------------------------------------- layout
+    def _label_w(self) -> int:
+        return QFontMetrics(self.font()).horizontalAdvance("8") + 4
+
+    def _fit(self) -> None:
+        """The grid at the width now, the height that goes with it (a function of the width alone)."""
+        from ui import theme
+        lh = QFontMetrics(self.font()).height()
+        if self.cells is None:
+            self._geo, h = None, PAD + lh + PAD
+        else:
+            self._geo = layout(self.width(), self._label_w(), theme.hmi_scale())
+            self._top = PAD + lh + 2
+            h = self._top + self._geo[2] + PAD + len(vls.summary(self.cells)) * lh + PAD
+        if self.minimumHeight() != h or self.maximumHeight() != h:
+            self.setFixedHeight(h)
+            self.updateGeometry()
+        self.update()
+
+    def minimumSizeHint(self) -> QSize:
+        from ui import theme
+        w = _grid_w(round(CELL_MIN * theme.hmi_scale()), self._label_w()) + 2 * PAD
+        return QSize(w, self.minimumHeight())
+
+    def sizeHint(self) -> QSize:
+        from ui import theme
+        return QSize(round(330 * theme.hmi_scale()), self.minimumHeight())
+
+    def resizeEvent(self, ev) -> None:
+        super().resizeEvent(ev)
+        if ev.size().width() != ev.oldSize().width():
+            self._fit()
+
+    def changeEvent(self, ev) -> None:
+        if ev.type() == ev.FontChange and hasattr(self, "cells"):     # (HMI SIZE)
+            self._fit()
+        super().changeEvent(ev)
+
+    def mousePressEvent(self, ev) -> None:
+        if ev.button() == Qt.LeftButton and self._geo is not None:
+            s, pos = self._geo[0], self._geo[1]
+            for cid, (x, y) in pos.items():
+                if x <= ev.x() < x + s and self._top + y <= ev.y() < self._top + y + s:
+                    self.cellClicked.emit(cid)
+                    return
+        super().mousePressEvent(ev)
+
+    # ------------------------------------------------------------------------------------------------- drawing
+    def paintEvent(self, _ev) -> None:
+        p = QPainter(self)
+        p.fillRect(self.rect(), QColor(T.SURFACE))
+        fm = QFontMetrics(self.font())
+        lh = fm.height()
+        if self._geo is None:
+            p.setPen(QColor(T.TEXT_2))
+            p.drawText(PAD, PAD + fm.ascent(), "NO VLS DATA")
+            p.end()
+            return
+        s, pos, grid_h, labels = self._geo
+        top = self._top
+        p.setPen(QColor(T.TEXT))
+        for col in vls.COLUMNS:                                  # column letters
+            p.drawText(QRectF(pos[f"{col}1"][0], PAD, s, lh), Qt.AlignCenter, col)
+        for r in range(1, vls.ROWS + 1):                         # row numbers, left of each magazine
+            for left in labels:
+                p.drawText(QRectF(left, top + pos[f"A{r}"][1], self._label_w(), s), Qt.AlignVCenter, str(r))
+        font = self._code_font(s)
+        for cid, (x, y) in pos.items():
+            self._draw_cell(p, self.cells[cid], x, top + y, s, font)
+        p.setFont(self.font())
+        p.setPen(QColor(T.TEXT))
+        y = top + grid_h + PAD
+        for line in vls.summary(self.cells):
+            p.drawText(PAD, y + fm.ascent(), fm.elidedText(line, Qt.ElideRight, self.width() - 2 * PAD))
+            y += lh
+        p.end()
+
+    def _code_font(self, s: int) -> Optional[QFont]:
+        """The application's font fitted to three letters in a cell of this side; None: too small to read."""
+        font = QFont(self.font())
+        room = s - 2 * max(1, round(s / 15)) - 1
+        for px in range(max(TEXT_MIN_PX, s // 2), TEXT_MIN_PX - 1, -1):
+            font.setPixelSize(px)
+            if QFontMetrics(font).horizontalAdvance("KKV") <= room:
+                return font
+        return None
+
+    def _draw_cell(self, p: QPainter, c: vls.Cell, x: int, y: int, s: int, font: Optional[QFont]) -> None:
+        fill, edge = LOOK[c.state]
+        b = max(1, round(s / 15))
+        if fill:
+            p.fillRect(QRectF(x, y, s, s), QColor(fill))
+        p.setPen(QPen(QColor(edge), b, Qt.SolidLine, Qt.SquareCap, Qt.MiterJoin))
+        p.setBrush(Qt.NoBrush)
+        p.drawRect(QRectF(x + b / 2, y + b / 2, s - b, s - b))
+        if c.type is None:
+            return
+        ink = QColor(T.TEXT_3 if c.state == "empty" else T.TEXT)
+        mark = max(3, s // 6) if c.type == vls.KKV else 0       # the KKV's mark at the foot of the cell
+        if font is not None:
+            p.setFont(font)
+            p.setPen(ink)
+            p.drawText(QRectF(x, y + b, s, s - 2 * b - (mark + 1 if mark else 0)), Qt.AlignCenter, c.type)
+        if not mark:
+            return
+        my = y + s - b - mark - 1
+        if c.booster:                                            # booster fitted: a filled triangle
+            p.setPen(Qt.NoPen)
+            p.setBrush(ink)
+            cx = x + s / 2
+            p.drawPolygon(QPolygonF([QPointF(cx, my), QPointF(cx + mark, my + mark), QPointF(cx - mark, my + mark)]))
+        else:                                                    # stacked: a pip per place, filled: a round left
+            gap = max(1, mark // 3)
+            px = x + (s - vls.STACK * mark - (vls.STACK - 1) * gap) // 2
+            for i in range(vls.STACK):
+                if i < c.present:
+                    p.fillRect(QRectF(px, my, mark, mark), ink)
+                else:
+                    p.setPen(QPen(ink, 1))
+                    p.setBrush(Qt.NoBrush)
+                    p.drawRect(QRectF(px + 0.5, my + 0.5, mark - 1, mark - 1))
+                px += mark + gap
+        p.setBrush(Qt.NoBrush)

@@ -18,7 +18,7 @@ the Info box. Nothing is written, and the radar and the simulation do not read t
 | V0 | This specification | done |
 | V1 | Inventory model (ids, positions, counts, `truth/vls.py`) and its tests | done |
 | V2 | Scenario check of `ship.vls` and its tests | done |
-| V3 | Colour tokens, drawn panel | to do |
+| V3 | Colour tokens, drawn panel (`ui/common/vls_panel.py`) | done |
 | V4 | Player: box above RADAR STATUS, data path, click to Info | to do |
 | V5 | Demo scenario | dropped (user, 13 December 2026) |
 | V6 | Colour page, final spec, progress page | to do |
