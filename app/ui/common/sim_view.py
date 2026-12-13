@@ -1538,10 +1538,10 @@ class SimView(QWidget):
         # (full), or only the id, the range and the closing speed (partial)
         self.cb_object_labels = uc.Toggle("Display object datablocks", tip="The objects' data boxes (the volumes' labels go with "
                                   "Display radar volumes)")
-        self.tg_object_full = uc.Toggle("full", two_way=True,
+        self.tg_object_full = uc.Toggle("full", two_way=True, off_text="partial" if uc.Toggle.BUTTON else "",
                                         tip="Object labels: the whole data box (full), or the id, the range and the "
                                             "closing speed only (partial)")
-        self.lb_object_partial = QLabel(uc.key_legend("partial") if uc.Toggle.BUTTON else "partial")
+        self.lb_object_partial = QLabel("" if uc.Toggle.BUTTON else "partial")   # (the mission look: PART is a key)
         self.cb_object_labels.toggled.connect(self.tg_object_full.setEnabled)
         self.cb_object_labels.toggled.connect(self.lb_object_partial.setEnabled)
         self.tg_object_full.toggled.connect(lambda _on: self._draw_frame())
@@ -1586,10 +1586,10 @@ class SimView(QWidget):
         self.cb_proj.toggled.connect(lambda _on: self._draw_frame())
         # partial: the objects and their copies in the plane, linked by the dashed arcs; full (user, 29 October
         # 2026): the copies only, a 2D view in the plane of the rings (the objects, their arcs not drawn)
-        self.tg_proj_full = uc.Toggle("full", two_way=True,
+        self.tg_proj_full = uc.Toggle("full", two_way=True, off_text="partial" if uc.Toggle.BUTTON else "",
                                       tip="Range projection: the objects and their copies (partial), or the copies "
                                           "only, every body and path in the plane of the rings (full)")
-        self.lb_proj_partial = QLabel(uc.key_legend("partial") if uc.Toggle.BUTTON else "partial")
+        self.lb_proj_partial = QLabel("" if uc.Toggle.BUTTON else "partial")   # (the mission look: PART is a key)
         self.cb_proj.toggled.connect(self.tg_proj_full.setEnabled)
         self.cb_proj.toggled.connect(self.lb_proj_partial.setEnabled)
         self.tg_proj_full.toggled.connect(lambda _on: self._draw_frame())
