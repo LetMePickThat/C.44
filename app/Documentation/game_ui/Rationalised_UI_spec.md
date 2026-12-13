@@ -481,6 +481,11 @@ replay was computed). Script: `rationalised/make_screenshots.py after_v2`.
 - **One plain background** instead of nested boxes in shades of grey: every surface is the display's black
   (`tokens.SURFACE`); the work areas are divided by lines and frames (a panel is a 1 px frame with its legend set in
   its top line; bands and table heads divided by a line, no fill); only the pointer's hover lights a key.
+- **No boxes at all** (user, 13 December 2026, on the Orion pages): the panels lose their frame; a zone is divided
+  from the next by a line (its top line, the splitters' lines), its legend underlined in white as Orion's
+  "Control Failures"; values are underlined, not boxed (the line turns cyan while typed); lists, tables and the Info
+  page have no frame; table heads are underlined words; the status band's cells are divided by vertical lines; a
+  pair of settings has no box round it. Only the keys keep a frame (Orion's "Auto Abort", "MECO Target").
 - **Switches become coloured keys**, as the view buttons TRUTH / RADAR / BOTH: pale in their colour when off (25 %),
   full when on, white legend; a two-way choice is two keys side by side, the chosen one full
   (`controls.Toggle.BUTTON`, set by the theme; the classic look keeps the sliding switches).

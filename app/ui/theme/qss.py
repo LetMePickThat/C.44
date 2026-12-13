@@ -85,10 +85,10 @@ QToolTip {{ background: {T.FIELD}; color: {T.TEXT}; border: 1px solid {T.LINE_2}
 QLabel {{ color: {T.TEXT}; }}
 QLabel:disabled, QCheckBox:disabled, QRadioButton:disabled {{ color: {T.TEXT_3}; }}
 QLabel#section_title {{ color: {T.TEXT_2}; font-family: {key}; font-size: {T.LEGEND_PT}pt; letter-spacing: 1px;
-    padding-top: 4px; border-bottom: 1px solid {T.LINE}; }}
+    padding-top: 4px; }}
 
 /* ---------------------------------------------------------------- top band: the function keys (menu bar) */
-QMenuBar {{ background: {T.BAND}; border-bottom: 1px solid {T.LINE}; padding: 3px 4px; spacing: 4px;
+QMenuBar {{ background: {T.BAND}; border-bottom: 1px solid {T.LINE_2}; padding: 3px 4px; spacing: 4px;
     font-family: {key}; font-size: {T.KEY_PT}pt; }}
 QMenuBar::item {{ background: {T.KEY}; color: {T.TEXT}; border: 1px solid {T.LINE_2}; padding: 3px 22px;
     min-width: 40px; }}
@@ -139,15 +139,15 @@ QToolButton::menu-button {{ border: none; border-left: 1px solid {T.LINE_2}; wid
 QToolButton::menu-arrow {{ image: url({img['down']}); width: 9px; height: 9px; }}
 
 /* ---------------------------------------------------------------- boxed values */
-QLineEdit, QAbstractSpinBox, QComboBox, QPlainTextEdit, QTextEdit {{ background: {T.FIELD}; color: {T.TEXT};
-    border: 1px solid {T.LINE_2}; border-radius: {r}px; font-family: {mono}; font-size: {T.MONO_PT}pt; }}
+QLineEdit, QAbstractSpinBox, QComboBox, QPlainTextEdit, QTextEdit {{ background: transparent; color: {T.TEXT};
+    border: none; border-bottom: 1px solid {T.LINE_2}; border-radius: 0; font-family: {mono};
+    font-size: {T.MONO_PT}pt; }}
 QLineEdit, QAbstractSpinBox {{ color: {T.DATA}; padding: 1px 4px; min-height: {h - 6}px; }}
-QPlainTextEdit, QTextEdit {{ border-color: {T.LINE}; }}
-QLineEdit:focus, QAbstractSpinBox:focus, QComboBox:focus, QPlainTextEdit:focus, QTextEdit:focus {{
-    border-color: {T.FOCUS}; }}
-QLineEdit:disabled, QAbstractSpinBox:disabled, QComboBox:disabled {{ color: {T.TEXT_3}; border-color: {T.LINE};
-    background: {T.DISPLAY}; }}
-QLineEdit:read-only {{ color: {T.TEXT}; border-color: {T.LINE}; }}
+QPlainTextEdit, QTextEdit {{ border: none; }}
+QLineEdit:focus, QAbstractSpinBox:focus, QComboBox:focus {{ border-bottom: 1px solid {T.FOCUS}; }}
+QLineEdit:disabled, QAbstractSpinBox:disabled, QComboBox:disabled {{ color: {T.TEXT_3};
+    border-bottom: 1px solid {T.LINE}; }}
+QLineEdit:read-only {{ color: {T.TEXT}; border-bottom: 1px solid transparent; }}
 QAbstractSpinBox {{ padding-right: 13px; }}
 QAbstractSpinBox::up-button, QAbstractSpinBox::down-button {{ subcontrol-origin: border; width: 12px;
     background: transparent; border: none; }}
@@ -160,7 +160,7 @@ QAbstractSpinBox::down-arrow:hover {{ image: url({img['down_hi']}); }}
 QAbstractSpinBox::up-arrow:disabled, QAbstractSpinBox::up-arrow:off {{ image: url({img['up_off']}); }}
 QAbstractSpinBox::down-arrow:disabled, QAbstractSpinBox::down-arrow:off {{ image: url({img['down_off']}); }}
 QComboBox {{ padding: 1px 18px 1px 6px; min-height: {h - 6}px; }}
-QComboBox:hover {{ border-color: {T.TEXT_2}; }}
+QComboBox:hover {{ border-bottom: 1px solid {T.TEXT_2}; }}
 QComboBox::drop-down {{ subcontrol-origin: padding; subcontrol-position: center right; width: 16px;
     border: none; }}
 QComboBox::down-arrow {{ image: url({img['down']}); width: 9px; height: 9px; }}
@@ -183,35 +183,36 @@ QRadioButton::indicator:checked {{ background: {T.SELECT}; border: 3px solid {T.
 QCheckBox::indicator:disabled {{ background: {T.DISPLAY}; border-color: {T.LINE}; }}
 QCheckBox::indicator:checked:disabled {{ background: {T.TEXT_3}; border-color: {T.TEXT_3}; }}
 
-/* ---------------------------------------------------------------- panels: a frame on the plain background, the title
-   set in its top line (user, 13 December 2026: lines and frames, no grey boxes) */
-QGroupBox {{ background: {T.SURFACE}; border: 1px solid {T.LINE_2}; border-radius: 0; margin-top: 9px;
-    padding: 10px 3px 3px 3px; }}
-QGroupBox::title {{ subcontrol-origin: margin; subcontrol-position: top left; left: 8px; top: 0;
-    padding: 0 4px; background: {T.SURFACE}; color: {T.TEXT_2}; font-family: {key}; font-size: {T.LEGEND_PT}pt;
-    letter-spacing: 1px; }}
-QGroupBox QGroupBox {{ border-top: 1px solid {T.LINE}; margin-top: 14px; }}
-QGroupBox QGroupBox::title {{ subcontrol-origin: margin; background: transparent; padding: 0 2px; left: 4px; }}
+/* ---------------------------------------------------------------- panels: no box (user, 13 December 2026, on the Orion
+   pages: the work areas divided by lines only); a zone is a dividing line on top, its legend underlined under it */
+QGroupBox {{ background: transparent; border: none; border-top: 1px solid {T.LINE_2}; border-radius: 0;
+    margin-top: 0; padding: 26px 3px 3px 3px; }}
+QGroupBox::title {{ subcontrol-origin: border; subcontrol-position: top left; left: 8px; top: 6px;
+    padding: 0 1px 1px 1px; background: transparent; color: {T.TEXT}; border-bottom: 1px solid {T.TEXT_2};
+    font-family: {key}; font-size: {T.LEGEND_PT}pt; letter-spacing: 1px; }}
+QGroupBox QGroupBox {{ border-top: none; padding-top: 22px; }}
 QScrollArea, QScrollArea > QWidget > QWidget {{ background: transparent; }}
-QSplitter::handle {{ background: {T.SURFACE}; border-left: 1px solid {T.LINE}; }}
+QSplitter::handle {{ background: {T.SURFACE}; }}
+QSplitter::handle:horizontal {{ border-left: 1px solid {T.LINE_2}; }}
+QSplitter::handle:vertical {{ border-top: 1px solid {T.LINE_2}; }}
 QSplitter::handle:horizontal {{ width: 5px; }}
 QSplitter::handle:vertical {{ height: 5px; }}
 QSplitter::handle:hover {{ background: {T.LINE_2}; }}
 QFrame[frameShape="4"], QFrame[frameShape="5"] {{ color: {T.LINE}; }}
 
 /* ---------------------------------------------------------------- lists, tables, trees: data in monospace */
-QAbstractItemView {{ background: {T.FIELD}; alternate-background-color: {T.FIELD_ALT}; border: 1px solid {T.LINE};
+QAbstractItemView {{ background: transparent; alternate-background-color: {T.FIELD_ALT}; border: none;
     gridline-color: {T.LINE}; selection-background-color: {T.SELECT_FILL}; selection-color: {T.TEXT}; outline: 0;
     font-family: {mono}; font-size: {T.MONO_PT}pt; }}
 QAbstractItemView::item:hover {{ background: {T.KEY}; }}
 QAbstractItemView::item:selected {{ background: {T.SELECT_FILL}; color: {T.TEXT}; }}
 QHeaderView {{ background: {T.BAND}; border: none; }}
-QHeaderView::section {{ background: {T.BAND}; color: {T.TEXT_2}; border: none; border-right: 1px solid {T.LINE};
-    border-bottom: 1px solid {T.LINE}; padding: 2px 6px; font-family: {key}; font-size: {T.LEGEND_PT}pt; }}
+QHeaderView::section {{ background: transparent; color: {T.TEXT}; border: none; border-bottom: 1px solid {T.TEXT_2};
+    margin-right: 8px; padding: 2px 2px; font-family: {key}; font-size: {T.LEGEND_PT}pt; }}
 QTableCornerButton::section {{ background: {T.BAND}; border: none; }}
 
 /* ---------------------------------------------------------------- page keys (tabs) */
-QTabWidget::pane {{ border: 1px solid {T.LINE}; top: -1px; background: {T.BEZEL}; }}
+QTabWidget::pane {{ border: none; border-top: 1px solid {T.LINE_2}; top: -1px; background: {T.BEZEL}; }}
 QTabBar {{ qproperty-drawBase: 0; font-family: {key}; font-size: {T.KEY_PT}pt; }}
 QTabBar::tab {{ background: {T.KEY}; color: {T.TEXT}; border: 1px solid {T.LINE_2}; padding: 3px 18px;
     margin: 2px 4px 2px 0; min-width: 90px; }}
@@ -221,10 +222,10 @@ QTabBar::tab:disabled {{ color: {T.TEXT_3}; border-color: {T.LINE}; }}
 QTabBar::close-button {{ subcontrol-position: right; }}
 
 /* ---------------------------------------------------------------- status band: annunciator cells */
-QStatusBar {{ background: {T.BAND}; color: {T.TEXT_2}; border-top: 1px solid {T.LINE}; min-height: 24px; }}
+QStatusBar {{ background: {T.BAND}; color: {T.TEXT_2}; border-top: 1px solid {T.LINE_2}; min-height: 24px; }}
 QStatusBar::item {{ border: none; margin: 0 2px; }}
-QStatusBar QLabel {{ background: {T.FIELD}; color: {T.TEXT}; border: 1px solid {T.LINE_2}; padding: 1px 8px;
-    margin: 2px 0; }}
+QStatusBar QLabel {{ background: transparent; color: {T.TEXT}; border: none; border-right: 1px solid {T.LINE_2};
+    padding: 1px 10px; margin: 2px 0; }}
 QStatusBar QPushButton, QStatusBar QToolButton {{ margin: 2px 0; padding: 0 8px; min-height: 16px; }}
 QProgressBar {{ background: {T.FIELD}; border: 1px solid {T.LINE_2}; border-radius: {r}px; color: {T.TEXT};
     text-align: center; min-height: 12px; font-family: {mono}; }}

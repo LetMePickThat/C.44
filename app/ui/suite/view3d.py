@@ -143,13 +143,17 @@ def row(*widgets: QWidget) -> QWidget:
     return w
 
 
+PAIR_BOX = True                   # a pair of settings framed (the classic look); ui/theme sets it off
+
+
 def pair(first: QWidget, off_label: QLabel, second: QWidget) -> Tuple[QFrame, QWidget, QWidget]:
     """Settings working as a pair, in a small frame over the whole line (user, 30 October 2026): (the frame, the
     widget of the first column, the one of the second), the two-way switch in line with that column's switches, the
     name of its off side before it."""
     frame = QFrame()
     frame.setObjectName(PAIR_NAME)
-    frame.setStyleSheet(f"#{PAIR_NAME} {{ border: 1px solid {MUTED_COLOR}; border-radius: 3px; }}")
+    if PAIR_BOX:                                            # (the mission look: no box, user 13 December 2026)
+        frame.setStyleSheet(f"#{PAIR_NAME} {{ border: 1px solid {MUTED_COLOR}; border-radius: 3px; }}")
     frame.setAttribute(Qt.WA_TransparentForMouseEvents)     # (it lies over the switches)
     left = QWidget()
     lay = QHBoxLayout(left)
