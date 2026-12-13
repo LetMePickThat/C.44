@@ -1872,8 +1872,9 @@ class SimView(QWidget):
         self.slider.setRange(0, 10000)
         self.slider.valueChanged.connect(self._on_slider)
         self.time_label = QLabel()
-        for w in (self.bt_back, self.bt_play, self.bt_fwd, self.cb_speed, self.lb_pace,
-                  *self.radar_view_buttons.values()):
+        # Truth / Radar / Both first, then the playback keys next to the progress bar (user, 13 December 2026)
+        for w in (*self.radar_view_buttons.values(), self.bt_back, self.bt_play, self.bt_fwd, self.cb_speed,
+                  self.lb_pace):
             play.addWidget(w)
         play.addWidget(self.slider, 1)
         play.addWidget(self.time_label)
