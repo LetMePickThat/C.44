@@ -181,6 +181,7 @@ def keys_on_column(split, bar: QMenuBar):
     lay.setContentsMargins(0, 0, 0, 0)
     lay.setSpacing(0)
     lay.addWidget(bar)
+    lay.addSpacing(6)                                # (a gap under the keys: user 13 December 2026, declutter)
     hidden = split.widget(0).isHidden()
     old = split.replaceWidget(0, holder)
     lay.addWidget(old, 1)
