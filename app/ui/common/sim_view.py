@@ -5299,16 +5299,16 @@ class SimView(QWidget):
 
     def _style_bodies(self) -> None:
         """CEL OBJS PART / FULL (user, 13 December 2026): PART, every celestial body as a wire sphere in its colour
-        (meridians and parallels every WIRE_STEP_DEG, the far side hidden by the body drawn black, no texture, no
-        lighting); FULL, as built (its texture and lighting given back)."""
-        part = self.cb_bodies.isChecked() and not self.tg_bodies_full.isChecked()   # (CEL OBJS off: the central
-        kept = self.__dict__.setdefault("_body_looks", {})                             # body alone, as built)
-        for name, a in list(self.plotter.actors.items()):   # every wire hidden, then shown on its body only
-            if name.endswith("_wire") and hasattr(a, "SetVisibility"):
-                a.SetVisibility(False)
+        (meridians and parallels every WIRE_STEP_DEG; only the side facing the camera, so one never sees through it,
+        in every view), the body drawn black, no texture, no lighting; FULL, as built (its texture and lighting given
+        back). CEL OBJS off: the central body alone, as built."""
+        part = self.cb_bodies.isChecked() and not self.tg_bodies_full.isChecked()
+        kept = self.__dict__.setdefault("_body_looks", {})
+        drawn = set()
+        eye = np.asarray(self.plotter.camera.GetPosition(), float)
         for name, a in list(self.plotter.actors.items()):
             if not (name.startswith("body_") or name.startswith(f"{DYN}sbody_")) or not hasattr(a, "GetProperty") \
-                    or name.endswith("_wire"):
+                    or "_wire" in name:
                 continue
             if name.endswith(("_atm", "_halo", "_limb", "_rings")):
                 if a.GetVisibility() and part:
@@ -5318,48 +5318,68 @@ class SimView(QWidget):
             if name not in kept:
                 kept[name] = (a.GetTexture(), prop.GetLighting(), prop.GetColor())
             tex, lit, col = kept[name]
-            wire = self.plotter.actors.get(name + "_wire")
             if part:
                 key = name.split("body_", 1)[1]
                 a.SetTexture(None)
                 prop.SetLighting(False)
-                prop.SetColor(0.0, 0.0, 0.0)                    # (the far side's lines hidden)
-                if wire is None:
-                    wire = self._wire_sphere(name, a, WIRE_COLORS.get(key, WIRE_MOON if key in MOON_DATA
-                                                                      else WIRE_PLANET))
-                m = a.GetUserMatrix()                           # (a copy: the body's matrix object may change)
-                if m is not None:
-                    from vtkmodules.vtkCommonMath import vtkMatrix4x4
-                    mm = wire.GetUserMatrix() or vtkMatrix4x4()
-                    mm.DeepCopy(m)
-                    wire.SetUserMatrix(mm)
-                wire.SetVisibility(bool(a.GetVisibility()) and self.cb_bodies.isChecked())
-            else:
-                if a.GetTexture() is None and tex is not None or prop.GetLighting() != lit:
-                    a.SetTexture(tex)
-                    prop.SetLighting(lit)
-                    prop.SetColor(*col)
-                if wire is not None:
-                    wire.SetVisibility(False)
+                prop.SetColor(0.0, 0.0, 0.0)
+                if a.GetVisibility():
+                    wname = f"{DYN}{name.replace(DYN, '')}_wire"
+                    if self._draw_wire(wname, a, eye, WIRE_COLORS.get(key, WIRE_MOON if key in MOON_DATA
+                                                                       else WIRE_PLANET)):
+                        drawn.add(wname)
+            elif a.GetTexture() is None and tex is not None or prop.GetLighting() != lit:
+                a.SetTexture(tex)
+                prop.SetLighting(lit)
+                prop.SetColor(*col)
+        for wname in getattr(self, "_wires_drawn", set()) - drawn:      # (a wire not drawn this frame: hidden now)
+            e = self._dyn.get(wname)
+            if e is not None:
+                e[2].SetVisibility(False)
+        self._wires_drawn = drawn
 
-    def _wire_sphere(self, name: str, body, color: str):
-        """A body's wire sphere (CEL OBJS PART): meridians and parallels every WIRE_STEP_DEG on a sphere a little
-        larger than the body's mesh, placed by its user matrix."""
-        pts0 = np.asarray(body.GetMapper().GetInput().GetPoints().GetData())
-        r = float(np.linalg.norm(pts0, axis=1).max()) * 1.004
-        step = WIRE_STEP_DEG
-        t = np.radians(np.linspace(0.0, 360.0, 145))
-        segs = []
-        for lon in np.radians(np.arange(0.0, 180.0, step)):          # meridians (great circles)
-            segs.append(np.c_[np.cos(t) * np.cos(lon), np.cos(t) * np.sin(lon), np.sin(t)])
-        for lat in np.radians(np.arange(-90.0 + step, 90.0, step)):  # parallels
-            segs.append(np.c_[np.cos(lat) * np.cos(t), np.cos(lat) * np.sin(t), np.full_like(t, np.sin(lat))])
-        pts = r * np.vstack(segs)
-        off = np.cumsum([0] + [len(x) for x in segs])
-        lines = np.hstack([np.r_[len(x), off[k] + np.arange(len(x))] for k, x in enumerate(segs)])
-        act = self.plotter.add_mesh(pv.PolyData(pts, lines=lines), color=color, lighting=False, line_width=1,
-                                    name=name + "_wire", render=False)
-        return act
+    def _draw_wire(self, wname: str, body, eye: np.ndarray, color: str) -> bool:
+        """A body's wire sphere, the arcs on the side facing the camera only (beyond the horizon seen from the eye:
+        not drawn), a little outside the body's mesh, in the view's coordinates."""
+        mesh_r = self.__dict__.setdefault("_wire_r", {})
+        key = id(body.GetMapper().GetInput())
+        if key not in mesh_r:
+            mesh_r[key] = float(np.linalg.norm(np.asarray(body.GetMapper().GetInput().GetPoints().GetData()),
+                                               axis=1).max())
+        m = body.GetUserMatrix()
+        u = np.eye(4) if m is None else np.array([[m.GetElement(r, c) for c in range(4)] for r in range(4)])
+        base = getattr(self, "_wire_base", None)
+        if base is None:
+            step = WIRE_STEP_DEG
+            t = np.radians(np.linspace(0.0, 360.0, 145))
+            segs = [np.c_[np.cos(t) * np.cos(lo), np.cos(t) * np.sin(lo), np.sin(t)]
+                    for lo in np.radians(np.arange(0.0, 180.0, step))]
+            segs += [np.c_[np.cos(la) * np.cos(t), np.cos(la) * np.sin(t), np.full_like(t, np.sin(la))]
+                     for la in np.radians(np.arange(-90.0 + step, 90.0, step))]
+            base = self._wire_base = segs
+        c = u[:3, 3]
+        lin = u[:3, :3] * (mesh_r[key] * 1.004)
+        r_w = float(np.linalg.norm(lin[:, 0]))
+        to_eye = eye - c
+        if float(np.linalg.norm(to_eye)) <= r_w:
+            return False
+        pts, lines, n = [], [], 0
+        for seg in base:
+            q = seg @ lin.T + c
+            vis = (q - c) @ to_eye > r_w * r_w * 1.0
+            if not vis.any():
+                continue
+            edges = np.flatnonzero(np.diff(np.r_[0, vis.astype(np.int8), 0]))   # runs of visible points
+            for s0, s1 in zip(edges[0::2], edges[1::2]):
+                if s1 - s0 < 2:
+                    continue
+                pts.append(q[s0:s1])
+                lines.append(np.r_[s1 - s0, n + np.arange(s1 - s0)])
+                n += s1 - s0
+        if not pts:
+            return False
+        self._poly(wname, np.vstack(pts), lines=np.hstack(lines), color=color, line_width=1, lighting=False)
+        return True
 
     def _update_time_label(self) -> None:
         if self.sc is None:

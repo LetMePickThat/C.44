@@ -204,9 +204,14 @@ def options_grid(sections: Sequence[Tuple[QLabel, Sequence[Item]]]) -> QGridLayo
         col = 0
         for w in ws:
             if isinstance(w, tuple) and not PAIR_BOX:     # (joined keys: one cell, the option under its key)
-                grid.addWidget(w[1], line, col)
+                grid.addWidget(w[1], line, col, Qt.AlignLeft | Qt.AlignTop)
                 col = (col + 1) % OPTION_COLUMNS
                 line += 0 if col else 1
+            elif GRID_PACKED and isinstance(w, QWidget) and w.property("full_line"):   # (a field: its own line)
+                line += 1 if col else 0
+                col = 0
+                grid.addWidget(w, line, 0, 1, OPTION_COLUMNS, Qt.AlignLeft | Qt.AlignTop)
+                line += 1
             elif isinstance(w, tuple):
                 line += 1 if col else 0
                 col = 0
@@ -215,7 +220,10 @@ def options_grid(sections: Sequence[Tuple[QLabel, Sequence[Item]]]) -> QGridLayo
                 grid.addWidget(w[2], line, 1)
                 line += 1
             else:
-                grid.addWidget(w, line, col)
+                if GRID_PACKED:                          # (each key at the top left of its cell: rows and columns
+                    grid.addWidget(w, line, col, Qt.AlignLeft | Qt.AlignTop)   # aligned, user 13 December 2026)
+                else:
+                    grid.addWidget(w, line, col)
                 col = (col + 1) % OPTION_COLUMNS
                 line += 0 if col else 1
         line += 1 if col else 0
@@ -240,6 +248,7 @@ def boxed_field(text: str, field: QWidget, edge: str = "#6c7279") -> QWidget:
     field.setFixedHeight(h)
     field.setStyleSheet(f"{type(field).__name__} {{ border: 1px solid {edge}; border-left: none; min-height: 0; }}")
     strip = QWidget()
+    strip.setProperty("full_line", True)            # (options_grid: on a line of its own, not widening a column)
     lay = QHBoxLayout(strip)
     lay.setContentsMargins(OPTION_MARGIN, 0, 0, 0)
     lay.setSpacing(0)
