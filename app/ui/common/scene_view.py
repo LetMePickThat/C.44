@@ -1456,8 +1456,9 @@ class SceneView(QWidget):
                     if w is not None:
                         w.setVisible(False)
                 # the view alone (user, 10 November 2026: no Info, no options column of the editor in the RMP)
-                self._sim.side_panel.setParent(None)
-                self._sim.side_panel.hide()
+                for w_ in (self._sim.side_panel, self._sim.info_panel):
+                    w_.setParent(None)
+                    w_.hide()
                 self._sim_info = v3.InfoBox(self._sim.plotter)
                 self._sim_info.set_lines(self._info_lines)
                 self._stack.addWidget(self._sim)

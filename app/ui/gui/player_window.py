@@ -20,7 +20,7 @@ from __future__ import annotations
 import os
 from typing import Optional
 
-from PyQt5.QtCore import Qt
+from PyQt5.QtCore import Qt, QTimer
 from PyQt5.QtGui import QKeySequence
 from PyQt5.QtWidgets import (QFileDialog, QFrame, QHBoxLayout, QLabel, QMainWindow, QMenu, QMessageBox, QShortcut,
                              QSplitter, QVBoxLayout, QWidget)
@@ -65,10 +65,19 @@ class PlayerWindow(QMainWindow):
             chrome.install_menu_bar(self, self.menu, lambda: uc.show_about(self, TITLE),   # (on top of the left
                                     place=lambda bar: setattr(self, "_keys", bar))            # column)
         split = QSplitter(Qt.Horizontal)
-        split.addWidget(self.view.side_panel)
+        split.addWidget(self.view.side_panel)            # left: the system's and the UI's setting
         split.addWidget(self.view)
+        split.addWidget(self.view.info_panel)            # right: the tactical information (user, 13 December 2026)
         split.setStretchFactor(0, 0)
         split.setStretchFactor(1, 1)
+        split.setStretchFactor(2, 0)
+        self._split = split
+
+        def fit() -> None:                               # options and Info at the width they need, the view the rest
+            total = split.width()
+            side, info = self.view.side_width(), self.view.info_width()
+            split.setSizes([side, max(400, total - side - info), info])
+        QTimer.singleShot(0, fit)
         if getattr(self, "_keys", None) is not None:   # (shown before a file is opened too, user 13 December 2026)
             chrome.keys_on_column(split, self._keys)
         central = QWidget()

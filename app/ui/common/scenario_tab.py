@@ -802,6 +802,9 @@ class ScenarioTab(QWidget):
         if self.side_col is not None:
             split.addWidget(self.side_col)
         split.addWidget(self.preview)
+        self.info_col = getattr(self.preview, "info_panel", None)   # right: the tactical information (user, 13 Dec 2026)
+        if self.info_col is not None:
+            split.addWidget(self.info_col)
         for i in range(split.count()):
             split.setStretchFactor(i, 1 if split.widget(i) is self.preview else 0)
         self._split = split
@@ -868,9 +871,10 @@ class ScenarioTab(QWidget):
             total = max(self._split.width(), w0 + VIEW_MIN_W)
             self._split.setSizes([w0, total - w0])
         else:
-            side = self.preview.side_width()              # fits the longest Info line (no wrapping)
-            total = max(self._split.width(), w0 + side + VIEW_MIN_W)
-            self._split.setSizes([w0, side, total - w0 - side])
+            side = self.preview.side_width()              # the view's options
+            total = self._split.width()                   # Info (right) fits its longest line if the window
+            info = max(220, min(self.preview.info_width(), total - w0 - side - VIEW_MIN_W))   # leaves room for it
+            self._split.setSizes([w0, side, max(VIEW_MIN_W, total - w0 - side - info), info])
         self._fit_form()
 
     def _column_need(self) -> int:
@@ -891,10 +895,11 @@ class ScenarioTab(QWidget):
             return
         self._col_need = need
         sizes = self._split.sizes()
-        grow = min(need - sizes[0], sizes[-1] - VIEW_MIN_W)
+        iv = self._split.indexOf(self.preview)        # (the 3D view: Info is right of it, user 13 December 2026)
+        grow = min(need - sizes[0], sizes[iv] - VIEW_MIN_W)
         if grow > 0:
             sizes[0] += grow
-            sizes[-1] -= grow
+            sizes[iv] -= grow
             self._split.setSizes(sizes)
 
     # ------------------------------------------------------------------ files

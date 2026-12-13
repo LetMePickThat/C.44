@@ -115,8 +115,9 @@ def keys_on_column(split, bar: QMenuBar) -> None:
         holder.setMaximumWidth(16777215 if shown else bar.sizeHint().width())
         sizes = split.sizes()
         need = holder.sizeHint().width()
-        if shown and split.isVisible() and len(sizes) > 1 and sizes[0] < need < sizes[0] + sizes[-1]:
-            sizes[-1] -= need - sizes[0]                     # shown again: at least the width it needs, taken
+        iv = max(range(len(sizes)), key=lambda i: sizes[i]) if sizes else 0   # (the view: the widest)
+        if shown and split.isVisible() and iv > 0 and sizes[0] < need < sizes[0] + sizes[iv]:
+            sizes[iv] -= need - sizes[0]                     # shown again: at least the width it needs, taken
             sizes[0] = need                                  # from the view
             split.setSizes(sizes)
     holder._keys_fit = _Watch(old, fit)             # (kept alive with the holder)

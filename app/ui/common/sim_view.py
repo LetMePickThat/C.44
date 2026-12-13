@@ -1865,12 +1865,16 @@ class SimView(QWidget):
         il = QVBoxLayout(info_box)
         il.setContentsMargins(4, 4, 4, 4)
         il.addWidget(self.info)
-        self.side_panel = QWidget()                               # the column: the Info box, the view's options
+        # the left column: the setting of the system and its UI (the view's options); the right column: the tactical
+        # information (Info) on the objects, tracks... (user, 13 December 2026); each window places both
+        self.side_panel = QWidget()
         sl = QVBoxLayout(self.side_panel)
         sl.setContentsMargins(0, 0, 0, 0)
-        sl.addWidget(self.view_panel)                             # (at the top, as in the RMP: user 13 December 2026)
-        sl.addWidget(info_box, 1)
+        sl.addWidget(self.view_panel)
+        sl.addStretch(1)
         self.side_panel.setMinimumWidth(220)
+        self.info_panel = info_box
+        self.info_panel.setMinimumWidth(220)
         self.events: List[Tuple[float, str]] = []                 # L4: (t, text), sorted
         self.play_bar = play
         lay = QVBoxLayout(self)
@@ -2291,6 +2295,7 @@ class SimView(QWidget):
             self.status.setVisible(True)
             self.progress.setVisible(True)
         self.side_panel.setVisible(on)
+        self.info_panel.setVisible(on)
 
     def _enable_playback(self, on: bool) -> None:
         for w in (self.bt_back, self.bt_fwd, self.slider, self.cb_speed):
@@ -6466,10 +6471,13 @@ class SimView(QWidget):
         self._set_info("\n".join(body_info_lines(name)))
 
     def side_width(self) -> int:
-        """px: the side column just wide enough for the widest Info rows (the bodies' facts, INFO_WIDEST) and for
-        the view's options under it."""
+        """px: the options column just wide enough for the view's options."""
+        return self.view_panel.sizeHint().width()
+
+    def info_width(self) -> int:
+        """px: the Info column just wide enough for the widest Info rows (the bodies' facts, INFO_WIDEST)."""
         lines = [x for b in BODY_NAMES for x in body_info_lines(b)] + list(INFO_WIDEST)
-        return max(self.info.needed_width(lines) + 24, self.view_panel.sizeHint().width())
+        return self.info.needed_width(lines) + 24
 
     def _show_ship_info(self) -> None:
         tr, g = self.truth, self.g
