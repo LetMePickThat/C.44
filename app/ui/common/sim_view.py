@@ -315,6 +315,7 @@ LOG_DEPTH_GLSL = (f"gl_FragDepth = clamp(log(1.0 / (gl_FragCoord.w * {LOG_DEPTH_
 MOON_NAMES = {n.capitalize(): n for n in eph.MOON_NAMES}
 MOON_DATA = {n: dict(eph._MOONS[n]) for n in eph.MOON_NAMES}
 MOON_PART_PX = 12.0                               # px: a moon's dot (and name) only this far from its planet's (D)
+WIRE_STEP_DEG = 15.0                              # CEL OBJS PART: the wire spheres' grid (user, 13 Dec 2026; D)
 MOON_COLOR = "#b4b0aa"                            # (D) and a few of their own:
 MOON_COLORS = {"io": "#e3cf6a", "europa": "#e6dfd0", "ganymede": "#a99d8f", "callisto": "#6f665c",
                "titan": "#d9a45a", "enceladus": "#f2f2f2", "iapetus": "#8f7f6c", "triton": "#d3c4bb",
@@ -5287,14 +5288,16 @@ class SimView(QWidget):
             self._render()
 
     def _style_bodies(self) -> None:
-        """CEL OBJS PART / FULL (user, 13 December 2026): PART, every celestial body in its plain colour, no texture,
-        no lighting; FULL, as built (its texture and lighting given back)."""
+        """CEL OBJS PART / FULL (user, 13 December 2026): PART, every celestial body as a wire sphere in its colour
+        (meridians and parallels every WIRE_STEP_DEG, the far side hidden by the body drawn black, no texture, no
+        lighting); FULL, as built (its texture and lighting given back)."""
         part = not self.tg_bodies_full.isChecked()
         kept = self.__dict__.setdefault("_body_looks", {})
         for name, a in list(self.plotter.actors.items()):
-            if not (name.startswith("body_") or name.startswith(f"{DYN}sbody_")) or not hasattr(a, "GetProperty"):
+            if not (name.startswith("body_") or name.startswith(f"{DYN}sbody_")) or not hasattr(a, "GetProperty") \
+                    or name.endswith("_wire"):
                 continue
-            if name.endswith(("_atm", "_halo", "_limb")):
+            if name.endswith(("_atm", "_halo", "_limb", "_rings")):
                 if a.GetVisibility() and part:
                     a.SetVisibility(False)
                 continue
@@ -5302,15 +5305,42 @@ class SimView(QWidget):
             if name not in kept:
                 kept[name] = (a.GetTexture(), prop.GetLighting(), prop.GetColor())
             tex, lit, col = kept[name]
+            wire = self.plotter.actors.get(name + "_wire")
             if part:
                 key = name.split("body_", 1)[1]
                 a.SetTexture(None)
                 prop.SetLighting(False)
-                prop.SetColor(*pv.Color(PLANET_COLORS.get(key, MOON_COLORS.get(key, MOON_COLOR))).float_rgb)
-            elif a.GetTexture() is None and tex is not None or prop.GetLighting() != lit:
-                a.SetTexture(tex)
-                prop.SetLighting(lit)
-                prop.SetColor(*col)
+                prop.SetColor(0.0, 0.0, 0.0)                    # (the far side's lines hidden)
+                if wire is None:
+                    wire = self._wire_sphere(name, a, PLANET_COLORS.get(key, MOON_COLORS.get(key, MOON_COLOR)))
+                wire.SetUserMatrix(a.GetUserMatrix())
+                wire.SetVisibility(a.GetVisibility())
+            else:
+                if a.GetTexture() is None and tex is not None or prop.GetLighting() != lit:
+                    a.SetTexture(tex)
+                    prop.SetLighting(lit)
+                    prop.SetColor(*col)
+                if wire is not None:
+                    wire.SetVisibility(False)
+
+    def _wire_sphere(self, name: str, body, color: str):
+        """A body's wire sphere (CEL OBJS PART): meridians and parallels every WIRE_STEP_DEG on a sphere a little
+        larger than the body's mesh, placed by its user matrix."""
+        pts0 = np.asarray(body.GetMapper().GetInput().GetPoints().GetData())
+        r = float(np.linalg.norm(pts0, axis=1).max()) * 1.004
+        step = WIRE_STEP_DEG
+        t = np.radians(np.linspace(0.0, 360.0, 145))
+        segs = []
+        for lon in np.radians(np.arange(0.0, 180.0, step)):          # meridians (great circles)
+            segs.append(np.c_[np.cos(t) * np.cos(lon), np.cos(t) * np.sin(lon), np.sin(t)])
+        for lat in np.radians(np.arange(-90.0 + step, 90.0, step)):  # parallels
+            segs.append(np.c_[np.cos(lat) * np.cos(t), np.cos(lat) * np.sin(t), np.full_like(t, np.sin(lat))])
+        pts = r * np.vstack(segs)
+        off = np.cumsum([0] + [len(x) for x in segs])
+        lines = np.hstack([np.r_[len(x), off[k] + np.arange(len(x))] for k, x in enumerate(segs)])
+        act = self.plotter.add_mesh(pv.PolyData(pts, lines=lines), color=color, lighting=False, line_width=1,
+                                    name=name + "_wire", render=False)
+        return act
 
     def _update_time_label(self) -> None:
         if self.sc is None:
