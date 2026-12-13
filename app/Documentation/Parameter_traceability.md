@@ -5,8 +5,8 @@ This document is **generated** by `tools/gen_param_trace.py` at the end of every
 - Model version: **V6.57.1**
 - Stamp of the values: `29244bdea1ef88d2`
 - Stamp of the statuses: `5267e58d24331d7c`
-- Generated on 2026-12-13, at commit `6233c6f`
-- Entries: 610 of the model and the simulator (V: 544, D: 66, ?: 0), 434 settings of the tool
+- Generated on 2026-12-13, at commit `e1ab9fa`
+- Entries: 610 of the model and the simulator (V: 544, D: 66, ?: 0), 436 settings of the tool
 - Readers recorded in: case_mission_environment, case_mission_example, case_mission_example_csv, case_mission_frames, case_mission_redundancy_demo, case_mission_sky_demo, case_mission_synthetic_mix, case_mission_target_library, case_mission_veille500, case_model, cost_table, self_test, suite
 - Parameters read only when a module is loaded (a module constant): 201. For those, the reader given is the module, not the function in which the value acts.
 - Parameters with no reader recorded: 2 (ownship.name, ownship.code)
@@ -1694,6 +1694,8 @@ Changes of value and of status:
 | `tool.display.plan_reuse.geometry_deg` | 0.1 | deg |
 | `tool.display.plan_reuse.radius_pct` | 0.5 | % |
 | `tool.display.plan_reuse.closing_mps` | 1 | m/s |
+| `tool.display.rt.library_positions_span` | [0.25, 2.0] | - |
+| `tool.display.rt.split_res_deg` | 1 | deg |
 | `tool.mission_defaults.di_radius_km` | 3000 |  |
 | `tool.mission_defaults.eps_min_deg` | -90 |  |
 | `tool.mission_defaults.eps_max_deg` | 90 |  |
