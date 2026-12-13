@@ -714,6 +714,8 @@ thresholds use the per-bin value: the live formula follows the tables.
 
 ### 11.6 Open points
 
+User, 13 December 2026: [D] #39-#47 validated (the four keys status V); the engine draws the false alarms per bin of the live plan (point 1: the per-bin Pfa, more faithful than the budget's first-bin value); the other recommendations accepted.
+
 1. The false alarms of a live plan (per bin) and those of the tracking budget differ by up to x2.8 (11.5): which
    one the engine should draw is the user's (the per-bin value follows the thresholds played).
 2. The tracking section is carried from the plan in play ([D] #44): a volume the live plan adds has no confirmation
