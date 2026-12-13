@@ -356,6 +356,18 @@ def plain_message_box(box) -> None:
             pass
 
 
+def _paint_plain_box(box) -> None:
+    """A plain box's background (tokens.SURFACE) and its 1 px frame (tokens.LINE_2), painted by hand."""
+    from PyQt5.QtGui import QColor, QPainter
+    from . import tokens as T
+    p = QPainter(box)
+    r = box.rect()
+    p.fillRect(r, QColor(T.SURFACE))
+    p.setPen(QColor(T.LINE_2))
+    p.drawRect(r.adjusted(0, 0, -1, -1))
+    p.end()
+
+
 def _drag_box(box, event) -> bool:
     """A frameless box moved by its body (left button)."""
     et = event.type()
@@ -378,8 +390,16 @@ class Legends(QObject):
         et = event.type()
         if et == QEvent.Polish and isinstance(obj, QMessageBox) and not obj.property("plain_box"):
             plain_message_box(obj)                  # (no icon, no title bar, a square grey frame: user 13 Dec 2026)
-        if obj.property("plain_box") and et in (QEvent.MouseButtonPress, QEvent.MouseMove, QEvent.MouseButtonRelease):
-            return _drag_box(obj, event)
+        if obj.property("plain_box"):
+            if et in (QEvent.MouseButtonPress, QEvent.MouseMove, QEvent.MouseButtonRelease):
+                return _drag_box(obj, event)
+            if et == QEvent.Paint:                  # its own background and frame, whatever the style (user, 13 Dec
+                _paint_plain_box(obj)               # 2026: the 3D view showed through the box)
+                return True
+            if et in (QEvent.Show, QEvent.Resize):  # (the whole box again once laid out at its final size)
+                obj.update()
+            if et == QEvent.Show:
+                obj.setProperty("dark_title", True)  # (no title bar to darken)
         if et == QEvent.Show and isinstance(obj, QWidget) and obj.isWindow() and not obj.property("dark_title"):
             dark_title_bar(obj)                     # (every window and dialog: user 13 December 2026)
         if et in (QEvent.Polish, QEvent.Paint, QEvent.Show):

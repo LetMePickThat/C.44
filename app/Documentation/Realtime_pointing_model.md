@@ -531,7 +531,7 @@ interpolation.
 
 ### 10.5 Open points ([D] proposals)
 
-User, 13 December 2026: #30, #31, #36 and #38 validated as proposed; #37 open (explained to the user, answer pending).
+User, 13 December 2026: #30, #31, #36 and #38 validated as proposed; #37 option c: the relief of pairs of volumes in one frame computed in that frame (unchanged in a turn), the other pairs in the background like the sky (last finished relief kept, its age reported).
 
 | # | Point | Proposal [D] |
 |---|---|---|
