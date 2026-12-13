@@ -167,7 +167,12 @@ def pair(first: QWidget, off_label: QLabel, second: QWidget) -> Tuple[QFrame, QW
         col.setSpacing(0)
         col.addWidget(first, 0, Qt.AlignLeft)
         col.addWidget(second, 0, Qt.AlignLeft)
-        return frame, cell, QWidget()
+        right = QWidget(cell)         # (the frame and the second column unused: children of the cell, of no size, so
+        for x in (frame, right):      # showing them never opens an empty window of their own)
+            x.setParent(cell)
+            x.setFixedSize(0, 0)
+            x.setAttribute(Qt.WA_TransparentForMouseEvents)
+        return frame, cell, right
     lay.addStretch(1)
     lay.addWidget(off_label)
     right = row(second)
