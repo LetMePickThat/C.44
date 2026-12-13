@@ -56,6 +56,7 @@ C_TRACK = QColor("#15181b")                 # a bar's empty track
 C_COOL = QColor(T.COOLANT_COLOR)            # the cooling bus and feeds: the coolant as water (commodity table,
                                             # user 13 December 2026)
 C_POWER = QColor(T.COMMODITY_COLORS["other"])   # the power into the transmitters (no commodity: the table's other)
+# (every colour of this schematic: Documentation/game_ui/Schematic_colors.md)
 C_RF_S = QColor("#2f9a62")                  # the S band's RF line (the values' green, darker)
 C_RF_KU = QColor("#2f95aa")                 # the Ku band's RF line (cyan, darker)
 C_FLOW = QColor(T.LINE_2)                   # the data's flow (echoes, detections, confirmations)
