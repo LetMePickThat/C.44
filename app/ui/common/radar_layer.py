@@ -4,7 +4,7 @@
 RADAR LAYER -- the radar played in the Scenario Editor's views (RMPv2 R5-min, step R5m-b2, decisions M1-M4, M8, M13,
 M14 of Documentation/RMPv2_specification.md section 10, the user, 9-10 December 2026).
 
-  activate(path)  the engine process (ui/suite/radar_process.py, point 1 of the display speed, user 12 December 2026:
+  activate(path)  the engine process (ui/common/radar_process.py, point 1 of the display speed, user 12 December 2026:
                   in a thread the engine and the display shared the Python interpreter, the GIL): the work file's setup
                   there (sim.radar_run.prepare: the kept exact calculation at t_nav, its plan rebuilt when its cache
                   is missing or stale, M14, with its progress; then the look tables and the first engine); refused
@@ -306,7 +306,7 @@ class RadarLayer(QObject):
     def activate(self, path: str, t0_s: float = 0.0, speed: float = 1.0) -> None:
         """The engine process on the work file at path; ready() then the engine runs (paused) at t0_s."""
         import multiprocessing as mp
-        from ui.suite import radar_process
+        from ui.common import radar_process
         self.deactivate()
         self.perf = PerfLog(os.path.splitext(path)[0] + ".player_perf.txt")    # R5m-e
         ctx = mp.get_context("spawn")

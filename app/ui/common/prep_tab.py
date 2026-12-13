@@ -41,12 +41,12 @@ from radar.track import repoint
 from cms import threat as th
 from radar.track import tracking as trk
 from radar.track import trackmodel as tm
-from ui.suite import controls as uc
-from ui.suite import kept_results
-from ui.suite import scenario_link as slink
+from ui.common import controls as uc
+from ui.common import kept_results
+from ui.common import scenario_link as slink
 from truth import attitude as att
-from ui.suite.scene_view import SceneView, SectorDraw
-from ui.suite.widgets import DecimalSpinBox
+from ui.common.scene_view import SceneView, SectorDraw
+from ui.common.widgets import DecimalSpinBox
 
 DEBOUNCE_MS = 200
 REDUNDANCY_DEBOUNCE_MS = 600    # the redundancy check plans sectors with the optimiser: wait for typing to settle
@@ -483,7 +483,7 @@ class PrepTab(QWidget):
 
     # ------------------------------------------------------------------ a scenario as a use case (pass S1)
     def _build_scenario_group(self) -> QGroupBox:
-        """A scenario computed by the Scenario Editor (its run, ui/suite/scenario_link.py) gives the navigation and the
+        """A scenario computed by the Scenario Editor (its run, ui/common/scenario_link.py) gives the navigation and the
         sky of its ship at an instant t (user, 10 November 2026); the navigation is then read only (Unlink: kept,
         editable again)."""
         box = QGroupBox("Flight plan (linked scenario)")       # U1: the mission's flight plan, not another file

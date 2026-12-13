@@ -13,3 +13,5 @@ Focus on the standalone applications (Radar Mission Preparation = ui/suite/main_
 **Why:** the suite's integration will be redone from scratch; work there is wasted.
 
 **How to apply:** check and screenshot changes in the standalone windows; do not adapt ui/suite/window.py or test_suite for new features unless asked. Related: [[feedback-reuse-finished-tools]].
+
+**Update 13 December 2026 (user):** Radar Suite removed; ui/suite/ renamed ui/common/ (Radar Mission Preparation = ui/common/main_window.MainWindow). Decision_journal.md, last entry.

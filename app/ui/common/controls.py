@@ -98,7 +98,7 @@ def show_about(parent: QWidget, tool: str) -> None:
     box.setWindowTitle("About")
     box.setTextFormat(Qt.RichText)
     box.setText(f"<b>{tool}</b>")
-    from ui.suite.sky import ATTRIBUTIONS as SKY
+    from ui.common.sky import ATTRIBUTIONS as SKY
     box.setInformativeText("<p style='white-space:pre'>Textures of the Earth, the Moon and the Sun:<br>"
                            + "<br>".join(TEXTURE_ATTRIBUTIONS) + "<br><br>Sky:<br>" + "<br>".join(SKY)
                            + "<br><br>3D models:<br>" + "<br>".join(MODEL_ATTRIBUTIONS)
@@ -540,8 +540,8 @@ def exit_now(rc: int) -> None:
     stop themselves when this process ends (their parent watch, radar/plan/optimizer._mark_pool_worker) and are asked to
     stop first; the caches are written atomically, so a write cut short leaves only a temporary file."""
     import multiprocessing
-    try:                                          # the calculation process and its workers (ui/suite/calc_process.py)
-        from ui.suite import calc_process
+    try:                                          # the calculation process and its workers (ui/common/calc_process.py)
+        from ui.common import calc_process
         calc_process.shutdown()
     except Exception:  # noqa: BLE001 -- none running
         pass

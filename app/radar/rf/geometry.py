@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 GEOMETRY -- shared ship-frame geometry and PyVista mesh builders for the radar coverage 3D views
-(mission-preparation and results tabs; the plotter itself is driven by ui/suite/scene_view.py).
+(mission-preparation and results tabs; the plotter itself is driven by ui/common/scene_view.py).
 
 Single source of truth for the ship frame: the direction raster IS the optimiser's (SphereGrid subclasses
 radar.plan.optimizer.Sphere: same face frame, ownership and sector masks), so the 3D picture never drifts from the
@@ -1283,7 +1283,7 @@ def build_sector_volumes_km_smooth(grid: SphereGrid, sec: dict, eps_min: float =
             walls = _walls_except_limb(sub, cap, None if limb is None else limb[0], on_relief, inner_of)
             inner = _inner_cap(cap, inner_of)
             cone = _limb_wall(cap, limb) if side == "sky" else pv.PolyData()
-            # C (user, 12 December 2026): each piece tagged, its limits drawn where two pieces meet (ui.suite.sim_view)
+            # C (user, 12 December 2026): each piece tagged, its limits drawn where two pieces meet (ui.common.sim_view)
             piece = pv.PolyData()
             for p_, tag in ((cap, PIECE_SKY if side == "sky" else PIECE_GROUND), (walls, PIECE_WALL),
                             (inner, PIECE_INNER), (cone, PIECE_CONE)):

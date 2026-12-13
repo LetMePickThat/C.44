@@ -39,7 +39,7 @@ from PyQt5.QtWidgets import (QAbstractItemView, QHBoxLayout, QHeaderView, QLabel
                              QTableWidgetItem, QVBoxLayout, QWidget)
 
 from radar.rf import geometry as geo
-from ui.suite import controls as uc
+from ui.common import controls as uc
 
 STATE_COLORS = {"held": "#2fa35a", "degraded": "#c8551e", "lost": "#d6453d"}   # the verdict's colours (R3d)
 NO_DATA = "#bdbdbd"
@@ -306,7 +306,7 @@ class ProfileTab(QWidget):
 
     def _load_stored(self, mission: dict, link) -> None:
         """One file (user, 11 November 2026): the profile kept in the mission, shown when it still fits."""
-        from ui.suite import scenario_link as slink
+        from ui.common import scenario_link as slink
         saved = mission.get(slink.PROFILE_KEY)
         if not isinstance(saved, dict):
             return
@@ -327,7 +327,7 @@ class ProfileTab(QWidget):
         mission, link, _path = self._source()
         if link is None or self._worker is not None:
             return
-        from ui.suite import scenario_link as slink
+        from ui.common import scenario_link as slink
         self._worker = ProfileWorker(json.loads(json.dumps(slink.for_calculation(mission), default=str)), link, self)
         self._worker.progress.connect(self._on_progress)
         self._worker.finished_ok.connect(self._on_done)
@@ -368,7 +368,7 @@ class ProfileTab(QWidget):
         if not cancelled and link is not None:          # one file: kept in the mission (saved with it)
             try:
                 from radar.estimate import time_profile
-                from ui.suite import scenario_link as slink
+                from ui.common import scenario_link as slink
                 mission[slink.PROFILE_KEY] = {"key": time_profile.key(slink.for_calculation(mission), link),
                                               "profile": prof}
                 self.stored.emit()

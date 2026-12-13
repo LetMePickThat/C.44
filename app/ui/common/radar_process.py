@@ -8,7 +8,7 @@ RADAR PROCESS -- the radar engine of the Radar Mission Player in a process of it
   run(path, t0, speed, fps, cmd_q, out_q)   the process's body: the setup of the work file (sim.radar_run.prepare,
       its progress sent), the engine (radar.loop.player.RadarPlayer on radar.loop.fastengine.FastEngine), its clock
       (radar.loop.player.PlayClock), the re-planning (sim.radar_run's replanner) and the drift meter (M18, a thread here);
-      then turns as the engine thread did (ui/suite/radar_layer.py before): the latest commands applied, one tick within
+      then turns as the engine thread did (ui/common/radar_layer.py before): the latest commands applied, one tick within
       a frame's wall time, the re-planning polled; after each turn what changed sent to the display.
 
 Commands (cmd_q): ("play",), ("pause",), ("speed", x), ("seek", t, seq), ("stop",).
@@ -17,7 +17,7 @@ A turn's data: the seek it follows (seq), the instant reached, x asked / x achie
 confirmation looks and confirmation states (RadarPlayer.drain_export), the search looks started since the last turn
 as beams (RadarPlayer.beams_started, the latest tool.loop.beam_max_per_frame), and a few times a second of wall time
 the rates, latencies and revisit played; the plan result and the last re-plan when they change; the drift when
-measured; the engine's own timings (ui/suite/player_perf.py sections engine.*).
+measured; the engine's own timings (ui/common/player_perf.py sections engine.*).
 The process ends at ("stop",), or when the display's process is gone (its queue closed, or its process id dead).
 """
 from __future__ import annotations
@@ -97,7 +97,7 @@ def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid
         from radar.loop.player import PlayClock, RadarPlayer
         from truth import radar_drift as rd
         from sim import radar_run as rr
-        from ui.suite.player_perf import Timed
+        from ui.common.player_perf import Timed
         setup = rr.prepare(path, progress_cb=lambda s, f: send("progress", str(s), float(f)),
                            stage_cb=lambda s: send("progress", str(s), -1.0))
         tp = tables_cache_path(setup.plan_cache)

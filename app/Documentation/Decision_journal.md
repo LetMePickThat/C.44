@@ -3496,3 +3496,14 @@ environment). A search volume says where tracks FORM, not where they live. Decis
   62 min -> 48 s; test_fast_engine_equals_the_python_engine 2 s / 1 s / 1 s (was 20 / 4 / 3 s), exact equality kept,
   12 min -> 39 s. Both still in the slow tier (> 10 s). Noted: the fast engine is not faster than the Python engine on
   this one-sector case (to look at later).
+- **Radar Suite removed (user, 13 December 2026); ui/suite renamed ui/common.** The three apps stay as they are
+  (Scenario Editor, Radar Mission Preparation, Radar Mission Player). Deleted: radar_suite.py, Radar Suite.bat, the
+  Suite's own modules ui/suite/app.py, window.py, document.py, scenario_layer.py, mission_layer.py (reached only from
+  radar_suite.py: import graph from the three entry points, tools/ and tests/), tests/test_suite.py (its rule "the
+  shared package never imports ui/gui/ nor an app's entry point" kept in tests/test_segments.py; its document tests
+  dropped with the document) and sim/document.playable_doc (split off for the Suite, folded back into playable).
+  Kept: every other module of ui/suite/, moved by git mv to ui/common/ (the parts the three apps share), imports and
+  path mentions rewritten, no change of behaviour; no Suite launcher or icon existed apart from the .bat. Old pickles:
+  infra/legacy.py resolves ui.suite.<module> and the former suite.<module> to ui.common.<module>. Phase G (G0-G6) of
+  MVP_progress.toml marked dropped (new state "dropped"). The history above keeps its mentions of ui/suite and of the
+  Suite.
