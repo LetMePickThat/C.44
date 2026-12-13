@@ -44,6 +44,7 @@ removed in R-2: the radar's track manager (`radar/loop/track.py`) still calls th
 |---|---|---|
 | RMPv2 R0 to R1 g | R0, R1 a-f, B1, C-1..C-4, R1 g, g-5 | done |
 | 6.4-DI | DI-0 close V6.53.8, DI-1 inventory, DI-2a-f threat score, DI-3a-h framing (domain, cut-offs, dynamic allocation, exact slice, each method, brackets and mission files, model version), DI-4a-i coding, N3, docs | DI-0 to DI-3 and DI-4a-g done 9 Dec 2026 (design note: `Tracking_domain_specification.md` section 5); DI-4h (tests, N3, V6.54.0) in progress; DI-4i docs done, the user's on-screen check pending; next SINC after R1 h, then R5-min |
+| RT | **13-14 December 2026**: real-time pointing with no mission plan computed in advance (`Realtime_pointing_model.md`): RT-1 to RT-6b done (live volume plans, sky and clutter, relief, engine hot update, the live model the Player's default, updates off the critical path); next RT-7 (against exact slices at witness instants) | - |
 | R1 h | tests of R1, values in `radar_system.toml`, notes | to do |
 | R5-min (MVP) | framing, clock, Truth / radar view, raw detections, speed in the window (g-5 again if needed), tests, user's on-screen check | to do |
 
