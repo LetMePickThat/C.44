@@ -8,6 +8,7 @@ rationalised look (Documentation/game_ui/Rationalised_UI_spec.md) or the former 
   --classic-ui                 (on the command line)   the same; taken out of sys.argv before the tool reads it
   otherwise                    the rationalised look
 
+  chart(key), mark(colour)  the charts' frame colours and their data colours as drawn (user 9.2-2)
   apply(app)        the palette, the fonts, the stylesheet, the switches' and overlays' colours, the legends in
                     capitals; nothing in the classic look. Called by each tool right after its QApplication.
   rationalised()    True in the rationalised look (the windows add their menu bar, etc.)
@@ -29,27 +30,29 @@ CLASSIC = os.environ.get("RADAR_THEME", "").strip().lower() == "classic" or _ARG
 if _ARG in sys.argv:                               # (the tools read sys.argv[1] as a file)
     sys.argv[:] = [a for a in sys.argv if a != _ARG]
 
-# the tools' inline styles, rationalised (the classic ones stay where they are written)
+# the tools' inline styles, mission look (the classic ones stay where they are written)
+_KEY = ", ".join(f'"{f}"' for f in T.FONT_KEY)
 INLINE = {
-    "header": f"#header {{background: {T.BG_0}; border-bottom: 1px solid {T.LINE}}}",
-    "mode_tabs": "",                                       # (the application's sheet styles the tabs)
+    "header": f"#header {{background: {T.BAND}; border-bottom: 1px solid {T.LINE}}}",
+    "mode_tabs": "",                                       # (the application's sheet styles the tabs as page keys)
     "primary": (f"QToolButton {{background: {T.SELECT_FILL}; color: {T.TEXT}; border: 1px solid {T.SELECT};"
-                f" border-radius: {T.RADIUS}px; padding: 3px 12px; font-weight: 600}}"
+                f" border-radius: 0; padding: 3px 12px; font-family: {_KEY}}}"
                 f" QToolButton:hover {{background: {T.SELECT_HOVER}}}"
-                f" QToolButton:disabled {{background: {T.BG_2}; color: {T.TEXT_3}; border-color: {T.LINE}}}"
+                f" QToolButton:disabled {{background: {T.DISPLAY}; color: {T.TEXT_3}; border-color: {T.LINE}}}"
                 f" QToolButton::menu-button {{border-left: 1px solid {T.SELECT}; width: 18px}}"),
-    "danger": (f"QPushButton {{background: {T.BG_2}; color: {T.WARNING}; border: 1px solid {T.WARNING};"
-               f" border-radius: {T.RADIUS}px; padding: 2px 10px}}"
+    "danger": (f"QPushButton {{background: {T.DISPLAY}; color: {T.WARNING}; border: 1px solid {T.WARNING};"
+               f" border-radius: 0; padding: 2px 10px}}"
                f" QPushButton:hover {{background: {T.WARNING_FILL}}}"
                f" QPushButton:disabled {{color: {T.TEXT_3}; border-color: {T.LINE}}}"),
     "caution_banner": (f"background: {T.CAUTION_FILL}; color: {T.CAUTION}; border: 1px solid {T.CAUTION};"
-                       f" font-weight: 600; padding: 6px;"),
+                       f" font-family: {_KEY}; padding: 6px;"),
     "warning_banner": (f"background: {T.WARNING_FILL}; color: {T.WARNING}; border: 1px solid {T.WARNING};"
-                       f" font-weight: 600; padding: 6px;"),
+                       f" font-family: {_KEY}; padding: 6px;"),
     "invalid_field": f"background: {T.WARNING_FILL}; border: 1px solid {T.WARNING};",
     "note": f"color: {T.TEXT_2}",
-    "valid": f"color: {T.SELECT}; font-weight: 600;",
-    "invalid": f"color: {T.WARNING}; font-weight: 600;",
+    # (an annunciator lit in the status band: its colour, its frame)
+    "valid": f"color: {T.SELECT}; border: 1px solid {T.SELECT}; background: {T.FIELD};",
+    "invalid": f"color: {T.WARNING}; border: 1px solid {T.WARNING}; background: {T.WARNING_FILL};",
 }
 
 
@@ -60,6 +63,29 @@ def rationalised() -> bool:
 def pick(classic: str, key: str) -> str:
     """The inline style `classic` in the classic look, INLINE[key] in the rationalised one."""
     return classic if CLASSIC else INLINE[key]
+
+
+def chart(key: str):
+    """A colour of the charts' frame (paper, ink, grid...): their former light paper in the classic look, the
+    display's black else (user 9.2-2). CLASSIC_CHART holds the former values."""
+    return CLASSIC_CHART[key] if CLASSIC else T.CHART[key]
+
+
+def mark(colour: str) -> str:
+    """A data colour of a chart as drawn: itself, or in the mission look its lighter twin when it falls under 3:1 on
+    the black (tokens.CHART_MARKS)."""
+    return colour if CLASSIC else T.CHART_MARKS.get(colour, colour)
+
+
+CLASSIC_CHART = {"paper": "#ffffff", "ink": "#222222", "label": "#000000", "muted": "#777777", "axis": "#555555",
+                 "grid": "#e4e4e4", "row_line": "#dddddd", "ceiling": "#999999", "cursor": "#000000",
+                 "band_empty": "#eeeeee", "covered": (255, 90), "hatch": "#555555"}
+
+
+def tint_text() -> str:
+    """The text of a tinted value box: unchanged in the classic look, the values' light grey else (green on a tint
+    of red or orange would not read)."""
+    return "" if CLASSIC else f"color: {T.TEXT};"
 
 
 def tint_base() -> tuple:
@@ -106,7 +132,8 @@ def apply(app) -> None:
     app.setFont(font)
     app.setStyleSheet(qss.stylesheet())
     from ui.suite import controls as uc             # the switches and the panels over the 3D views
-    uc.Toggle.ON_COLOR, uc.Toggle.OFF_COLOR = _qcolor(T.TOGGLE_ON), _qcolor(T.TOGGLE_OFF)
+    uc.Toggle.OFF_COLOR = _qcolor(T.TOGGLE_OFF)     # (on: the view's colour, as before -- user 9.2-1)
+    uc.Toggle.SQUARE = True                         # a square track and knob, as the soft keys
     uc.OVERLAY_STYLES["dark"] = T.OVERLAY
     app._legends = chrome.Legends(app)
     app.installEventFilter(app._legends)

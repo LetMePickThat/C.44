@@ -184,6 +184,7 @@ class Toggle(QCheckBox):
 
     TRACK_W, TRACK_H, GAP = 30, 16, 6
     ON_COLOR, OFF_COLOR = QColor("#2f7de1"), QColor("#8a8f99")
+    SQUARE = False                     # a square track and knob (the mission look, ui/theme), else rounded
 
     def __init__(self, text: str, checked: bool = False, color: Optional[str] = None, off_text: str = "",
                  tip: str = "", two_way: bool = False):
@@ -235,10 +236,16 @@ class Toggle(QCheckBox):
         y0 = (h - self.TRACK_H) // 2
         p.setPen(Qt.NoPen)
         p.setBrush(track)
-        p.drawRoundedRect(QRect(x0, y0, self.TRACK_W, self.TRACK_H), self.TRACK_H / 2, self.TRACK_H / 2)
         d = self.TRACK_H - 4
-        p.setBrush(QColor("#ffffff"))
-        p.drawEllipse(QRect(x0 + (self.TRACK_W - d - 2 if on else 2), y0 + 2, d, d))
+        knob = QRect(x0 + (self.TRACK_W - d - 2 if on else 2), y0 + 2, d, d)
+        if self.SQUARE:
+            p.drawRect(QRect(x0, y0, self.TRACK_W, self.TRACK_H))
+            p.setBrush(QColor("#e6e8ea" if self.isEnabled() else "#5b6066"))
+            p.drawRect(knob)
+        else:
+            p.drawRoundedRect(QRect(x0, y0, self.TRACK_W, self.TRACK_H), self.TRACK_H / 2, self.TRACK_H / 2)
+            p.setBrush(QColor("#ffffff"))
+            p.drawEllipse(knob)
         p.setPen(text)
         p.drawText(QRect(x0 + self.TRACK_W + self.GAP, 0, self.width(), h), Qt.AlignVCenter | Qt.AlignLeft,
                    self.text())
