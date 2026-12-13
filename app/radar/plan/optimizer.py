@@ -545,9 +545,17 @@ def _environment(sec: dict, band_name: str, f_ghz: float, sll: float, dirs: np.n
     """Environment terms at the evaluation directions (step 2.5, radar/rf/environment.py): rises in K (structure noise,
     stand-off jammers), the noise factor of the blockage (two-way) and of the surface clutter, the structure mask, and
     a summary (masked, shadowed and clutter-limited directions, main-lobe surfaces, limbs, ADC margin)."""
-    tgt = sector_target(sec)
+    parts, masked, f_block = _environment_fixed(band_name, f_ghz, sll, dirs, owners, sky)
+    info, x = _environment_surfaces(sec, band_name, f_ghz, sll, dirs, owners, thetas, sky)
+    f_clutter = env.clutter_noise_factor(x)
+    return parts, f_block * f_clutter, masked, {**info, "x": x, "f_block": f_block}
+
+
+def _environment_fixed(band_name: str, f_ghz: float, sll: float, dirs: np.ndarray, owners: np.ndarray,
+                       sky: Optional[dict]) -> Tuple[Dict[str, np.ndarray], np.ndarray, np.ndarray]:
+    """The volume-free part of _environment (RT-3, radar/rt/livesky.py): rises in K of the structure and the stand-off
+    jammers, the structure mask and the blockage noise factor (two-way) at the evaluation directions."""
     jams = env.jammers(sky)
-    surf = env.surfaces(sky)
     parts: Dict[str, np.ndarray] = {"structure": np.zeros(len(dirs))}
     parts.update({f"jammer {j.id}": np.zeros(len(dirs)) for j in jams})
     block = np.zeros(len(dirs))
@@ -560,6 +568,15 @@ def _environment(sec: dict, band_name: str, f_ghz: float, sll: float, dirs: np.n
     loss_pass = env.block_loss_db(block)
     masked = loss_pass > env.BLOCK_MASK_DB
     f_block = rm.db_to_lin(2.0 * loss_pass)
+    return parts, masked, f_block
+
+
+def _environment_surfaces(sec: dict, band_name: str, f_ghz: float, sll: float, dirs: np.ndarray, owners: np.ndarray,
+                          thetas: np.ndarray, sky: Optional[dict]) -> Tuple[dict, np.ndarray]:
+    """The surface part of _environment (it depends on the volume: range, target, resolution, speeds, guard): (summary
+    with the S surface data "s_env", clutter-as-noise ratio x per direction)."""
+    tgt = sector_target(sec)
+    surf = env.surfaces(sky)
     r_km = float(sec["range_km"])
     if band_name == "S":
         bw = admissible_bw_min(sec)
@@ -602,8 +619,7 @@ def _environment(sec: dict, band_name: str, f_ghz: float, sll: float, dirs: np.n
         info["surfaces"][s_.id] = {"in_disk": in_disk, "shadowed": in_disk & (d < r_km), "distance_km": d,
                                    "doppler_rejected": (rej and relevant) if rej is not None else None,
                                    "relevant": relevant, "x": x_out}
-    f_clutter = env.clutter_noise_factor(x)
-    return parts, f_block * f_clutter, masked, {**info, "x": x, "f_block": f_block, "s_env": s_env}
+    return {**info, "s_env": s_env}, x
 
 
 def admissible_bw_min(sec: dict) -> float:

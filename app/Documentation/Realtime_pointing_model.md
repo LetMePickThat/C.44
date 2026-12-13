@@ -371,3 +371,73 @@ and changing Pfa level about 45 ms: above the 5 ms mean / 20 ms worst of section
 | 27 | Library Pfa span | 0.25-2 x the build's count (`tool.display.rt.library_positions_span`) |
 | 28 | Face split raster | 1 deg (`tool.display.rt.split_res_deg`), share error <= 5e-4 |
 | 29 | Re-lattice after 5 deg (#14) | not needed for the counts (exact at every update); kept for the scheduler's scan orders (RT-5) |
+
+## 9. RT-3 as built (13 December 2026): live sky and surface clutter
+
+User decision (13 December 2026): go on with RT-3 and the [D] proposals #23-29. Goal: RT-1 + RT-2 + RT-3 need nothing
+from a precomputed plan except what RT-4 brings (the relief between volumes, the mission-level allocation). Before the
+comparisons, every RULES LIGHT reference was computed again on this branch (`repointing.accel_max_dps2` = 7.9 now
+enters the band losses, so the plans made at 15 deg/s2 were not reused).
+
+### 9.1 What was built
+
+| Piece | Where | What |
+|---|---|---|
+| Planner split (code motion only) | `optimizer._environment` -> `_environment_fixed` (structure, stand-off jammers, blockage, structure mask: volume-free) + `_environment_surfaces` (the surface part, which depends on the volume) | same operations in the same order; the KKV test t = 0 LIGHT plan recomputed with the split is equal field by field to the one made before it (0 differences) |
+| Live sky (a) | `radar/rt/livesky.py`: `LiveSky`, `volume_sky`, `factor_of` | for one volume in the ship frame at the present attitude: the planner's `_sky_and_env` result (sky summary and T_sys budget, keep share per raster cell, S surface data), same order of operations. Kept across updates: the **adopted sky** (each body and the galactic frame stay as adopted while they move less than 0.5 deg, the radius changes less than 2 % and the surface closing speed / spread less than 1 m/s; lever a's rule; 0 / 0 = exact), one **rise layer** per adopted body and one for the galaxy (rise per evaluation direction and per sub-point of the refined cells, filled when a volume asks for it), the sky-free environment per evaluation direction, and the result per (volume mask, adopted sky) |
+| Positions without blinded cells | `geometry.positions(..., blind=)`, `geometry.blind_cells` | the planner's `positions_table(keep)`: lattice squares that hold a blinded cell are decided cell by cell |
+| Fast exact mask | `geometry.mask` | `Sphere.mask` (relief included), the same array: a dot product with a 1e-6 deg margin, then the planner's formula on the edge cells only; whole-sphere volumes share one mask whatever their frame |
+| Surface clutter columns (b), [D] #24 | `radar/rt/surface.py`: `columns`, `has_surfaces` | geometry-free part kept per volume in its library: the candidates' range parts at each requirement-class range (`optimizer._range_parts` with the criterion at the class range). Live part: the S surface data from the live sky (classes per evaluation direction, clutter ratios, no-volume cells), then the planner's `_surface_columns` itself; the R5 (b) jammer alternative as in `_freq_ranges`; the result kept per (live sky object, spacing, positions) |
+| Chain | `allocate.live_plan` | library -> mask -> live sky -> positions without blinded cells -> columns when the volume sees a surface -> choice (`volume_plan`, which now plans over columns and brings the plan back to bins with `optimizer._plan_to_bins`) |
+| [D] #23 (c) | `allocate.LiveChoice` | at each update only the spacing in play is evaluated; all three are ranked again after `tool.display.rt.rerank_period_s` (10 s of scenario time), when the Pfa level of the spacing in play changes, or at the first update |
+
+New settings (status D, 2026-12-13): `tool.display.rt.sky_body_reuse_deg` 0.5, `sky_body_reuse_dist_pct` 2,
+`sky_closing_reuse_mps` 1, `rerank_period_s` 10. values_stamp unchanged (de6aaccce073835d).
+
+### 9.2 Equality proofs (the 27 volume-instants of 8.3: nothing from LIGHT except the relief codes)
+
+| Check | Result |
+|---|---|
+| `volume_sky` vs `optimizer._sky_and_env` at the same instant (exact layers, 0 / 0) | **27 / 27 bit-identical**: summary (every key), keep array, S surface data; the sky factor equals the LIGHT plan's in every volume (0.7886-0.99998) |
+| `geometry.mask` vs `Sphere.mask` | 27 / 27 identical |
+| Full chain (`live_plan`) vs RULES LIGHT | **27 / 27 volumes identical**: spacing 27 / 27, waveform per bin **1191 / 1191 (100 %)** (RT-2: 80.5 %, 35 % with a cold sky), positions per bin, ranges and pulse scales exactly equal (ratio 0), face energy / time fractions exactly equal, the 6 Moon-in-the-main-lobe volumes included (surface columns) |
+| Note | MOONTEST t = 0 S03: the faces reported in LIGHT's result were moved afterwards by the planner's mission-level face rebalancing (`_moved`, `_faces_planned`); the planned faces are identical to RT's. That rebalancing belongs to RT-4 |
+
+### 9.3 Timings (main PC, one process, one heavy run at a time)
+
+Cold, per volume, at the 27 instants (first call; exact layers):
+
+| Stage | Time |
+|---|---|
+| Live sky, a volume that needs a new Moon layer (whole sphere or a large cap with the Moon in view) | 8-72 s (the planner's own sky for the same volume: 9-50 s) |
+| Live sky, a volume that reuses layers built for another volume | 0.45-5.7 s (planner 6-65 s) |
+| Live sky, a volume far from the bodies | 5-70 ms |
+| Surface columns (Moon in the main lobe) | 1-2.2 s cold; 0.15 s per spacing warm (`_surface_columns`: clutter gain 30 %, its own loops 30 %, quantiles 12 %, positions by class 7 %) |
+| Positions (lattice, without blinded cells) | 0.6-17 ms |
+| Choice | 9-13 ms (0.23-0.54 s when a new Pfa level needs the library's solves) |
+| Same inputs again (result kept) | 0.5-2.7 ms per volume (surface volumes included, the columns kept) |
+
+Along the scenarios (`LiveChoice`, default reuse values, no relief):
+
+| Scenario | Per update (all volumes) | Why |
+|---|---|---|
+| KKV test 0-550 s every 5 s (2 volumes) | **median 1.2 ms**, mean 812 ms, p95 2.5 s, worst 20 s (first update: the Moon's layer) | Moon fixed in the ship frame: its layer adopted once; the Sun and the galactic frame are re-adopted every ~20 s, and each time the whole-sphere S01 is reduced again (2.4 s: going over 1.3 M raster cells and 3.5 M sub-points, the weighted quantile, the ADC margin loop) |
+| MOONTEST_VELOCITY 0-1800 s every 60 s (4 volumes) | **14-28 s at every update** | the Moon moves 0.5-0.6 deg per minute in the ship frame: a new Moon layer at every update (the planner pays the same) |
+| MANOEUVRE test (90 deg turn at 10 deg/s) | not run along the turn: one new Moon layer per 0.05 s of scenario at 0.5 deg | cold costs of 9.2 apply at every adoption |
+
+Against the budget of section 6 #6 (5 ms mean / 20 ms worst): **met while no sky entry is adopted again** (KKV test
+between adoptions: 0.5-1.2 ms for both volumes; the choice with [D] #23 evaluates one spacing). **Not met when a body or
+the galactic frame is adopted again**: seconds for a whole-sphere volume, tens of seconds when a large body moves.
+Exact equality with LIGHT is kept, so the cost of the exact sky is LIGHT's own sky cost. A real-time sky needs the
+open points below.
+
+### 9.4 Open points ([D] proposals)
+
+| # | Point | Proposal [D] |
+|---|---|---|
+| 30 | Where the live sky runs | in a background thread (RT-6): the allocator reads the last finished `volume_sky` result per volume; a new adoption starts the recomputation and the previous result is used until it ends. The age of the sky used is shown in the Player |
+| 31 | A large body that moves (MOONTEST, MANOEUVRE turns) | RT-3b: the coarse rise map per face (3.5 option 2: the body disk convolved with the azimuthal-mean pattern, FFT per face and band), measured against the exact layers (target: the 0.5 dB of C1); the exact layers stay the reference and the refiner |
+| 32 | Reduction of a whole-sphere volume (1-3 s with every layer kept) | aggregate the raster cells per evaluation direction (their T_sys is shared) before the weighted quantile, cache the ADC margin per surface state; equality with LIGHT to be measured rather than proven (sort order of the weighted sums) |
+| 33 | Surface columns warm (0.15 s per spacing) | split `_surface_columns` into a part prepared per volume and surface state (Doppler residual, clutter limits per class) and a live part (blinded pointings, quantiles, gains), with the same bit-identity proof as here; columns redone only on a change of the adopted sky |
+| 34 | Reuse thresholds | 0.5 deg / 2 % / 1 m/s (lever a's), to measure against the exact sky along MANOEUVRE test once #30-31 exist |
+| 35 | Memory | one layer is 52 MB (4 x 1.6 M evaluation keys, float64) plus its sub-points; at most ~3 layers per frequency today: keep, or store only the keys asked for (sparse) if a mission uses several frequencies |
