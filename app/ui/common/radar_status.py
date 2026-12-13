@@ -96,8 +96,16 @@ class RadarStatusPanel(QWidget):
         # two views (user, 13 December 2026): the schematic (default) and this table, two sub-keys on the title line
         from ui.common.radar_schematic import RadarSchematic
         self.schematic = RadarSchematic()
-        lay.addWidget(self.schematic)
-        lay.addWidget(self)
+        # both views in one holder of the taller one's height (user, 13 December 2026: no resize when switching
+        # SCHEM / TABLE), the view shown at its top
+        self._holder = QWidget()
+        hl = QVBoxLayout(self._holder)
+        hl.setContentsMargins(0, 0, 0, 0)
+        hl.setSpacing(0)
+        hl.addWidget(self.schematic)
+        hl.addWidget(self)
+        hl.addStretch(1)
+        lay.addWidget(self._holder)
         self._last: Optional[tuple] = None     # the last update_status arguments (the view switched: redrawn from them)
         self._view = "schematic"
         self._keys = self._make_keys()
@@ -168,6 +176,14 @@ class RadarStatusPanel(QWidget):
         if self._last is not None:
             self.update_status(*self._last[0], **self._last[1])
 
+    def _sync_height(self) -> None:
+        """The holder at the taller of the two views (user, 13 December 2026: the box's size fixed whatever the view
+        shown; each view's own height kept, the shown one at the top)."""
+        h = max(int(self._h), int(getattr(self.schematic, "_h", 0)))
+        if self._holder.height() != h or self._holder.minimumHeight() != h:
+            self._holder.setFixedHeight(h)
+            self._holder.updateGeometry()
+
     def set_idle(self) -> None:
         """No radar running: one line saying so."""
         self._last = None
@@ -179,6 +195,7 @@ class RadarStatusPanel(QWidget):
             self.setFixedHeight(h)
             self.updateGeometry()
         self.update()
+        self._sync_height()
 
     def sizeHint(self) -> QSize:
         from ui import theme
@@ -197,10 +214,8 @@ class RadarStatusPanel(QWidget):
         self._last = (args, {"carried_s": carried_s})
         schem = self._view == "schematic"
         self.schematic.update_status(*args, carried_s=carried_s, repaint=schem)
-        if not schem:
-            self._update_table(*args, carried_s=carried_s)
-        else:                                  # (sim_view reads _rows[0] to tell a running radar from the idle line)
-            self._rows = [("live", None)]
+        self._update_table(*args, carried_s=carried_s)   # (always: its height holds the box in both views)
+        self._sync_height()
 
     def _update_table(self, name: str, load: Optional[dict], thermal: Optional[dict], rates: Optional[dict],
                       latency: Optional[dict], track_stats: Optional[dict], tracks: Optional[list],
@@ -363,6 +378,8 @@ class RadarStatusPanel(QWidget):
                 self.setFixedHeight(h)
                 self.updateGeometry()
             self.update()
+            from PyQt5.QtCore import QTimer
+            QTimer.singleShot(0, self._sync_height)  # (HMI SIZE: once the schematic has its new height too)
         super().changeEvent(ev)
 
     def paintEvent(self, _ev) -> None:

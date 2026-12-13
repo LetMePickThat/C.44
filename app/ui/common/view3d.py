@@ -349,7 +349,7 @@ class UiSize(QObject):
             lay.setContentsMargins(0, 0, 0, 0)
             lay.setSpacing(0)
             lay.addWidget(legend)
-            for b in (self.plus, self.minus):         # (sub-option keys: half the standard key)
+            for b in (self.minus, self.plus):         # (sub-option keys: half the standard key; - then +, user 13 Dec)
                 b.setProperty("sub_key", True)
                 b.setStyleSheet("QPushButton { padding: 0; min-height: 0; border-left: none; }")   # (edges shared)
                 lay.addWidget(b)
@@ -361,7 +361,6 @@ class UiSize(QObject):
                     b.setFixedSize(uc.sub_key_w(b.fontMetrics()), h)
             _on_hmi(strip, fit)
             return strip
-        return row(QLabel("UI size"), self.minus, self.label, self.plus)
         return row(QLabel("UI size"), self.minus, self.label, self.plus)
 
     def step(self, k: int) -> None:
