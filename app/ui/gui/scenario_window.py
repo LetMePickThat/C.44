@@ -19,6 +19,7 @@ from PyQt5.QtGui import QKeySequence
 from PyQt5.QtWidgets import QFrame, QHBoxLayout, QMainWindow, QMenu, QShortcut, QVBoxLayout, QWidget
 
 from radar.rf import geometry as geo
+from ui import theme
 from ui.suite import controls as uc
 from ui.suite.main_window import GRID_RES_DEG, HEADER_STYLE, PRIMARY_STYLE
 from ui.suite.scenario_tab import ScenarioTab
@@ -51,6 +52,10 @@ class ScenarioWindow(QMainWindow):
         hl.setContentsMargins(6, 4, 8, 4)
         hl.addWidget(uc.menu_button("File", self.menu, tip="The scenario's files (Ctrl+N / O / S)", arrow=False))
         hl.addStretch(1)
+        if theme.rationalised():                # File | Tools | Help in a menu bar, as the other tools (ui/theme/chrome)
+            from ui.theme import chrome
+            header.setVisible(False)
+            chrome.install_menu_bar(self, self.menu, lambda: uc.show_about(self, TITLE))
         prop = self.scenario.primary_action()
         if prop is not None:
             prop.setStyleSheet(PRIMARY_STYLE)         # (in the status bar, status_widgets)

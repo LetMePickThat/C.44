@@ -26,6 +26,7 @@ from infra import mission as md
 from radar.plan import optimizer as mo
 from radar.rf import radar_model as rm
 from infra.params import P
+from ui import theme
 from ui.suite import controls as uc
 from ui.suite.results_tab import ResultsTab
 from ui.suite.prep_tab import PrepTab
@@ -110,13 +111,13 @@ TITLE_V = f"{TITLE} - V{rm.MODEL_VERSION}"     # (user, 13 November 2026: the mo
 WINDOW_SIZE = tuple(int(x) for x in P.get("tool.display.window_size"))   # at start (user)
 FRAME_MARGIN = (16, 48)                          # px kept for the window frame and its title bar
 PREP_TAB, PROFILE_TAB, RESULTS_TAB = range(3)    # the working modes, in order (Profile: option A, 10 Nov 2026)
-MODE_STYLE = ("QTabBar {qproperty-drawBase: 0} QTabBar::tab {padding: 5px 14px; border: 1px solid #c8c8c8;"
-              " background: #f6f6f6; margin-right: -1px}"
-              " QTabBar::tab:selected {background: #2b579a; color: white; border-color: #2b579a}"
-              " QTabBar::tab:hover:!selected {background: #e6e6e6}")
-HEADER_STYLE = "#header {border-bottom: 1px solid #d0d0d0}"
-PRIMARY_STYLE = ("QToolButton {background: #2b579a; color: white; border-radius: 3px; padding: 4px 12px;"
-                 " font-weight: bold} QToolButton:disabled {background: #a0a8b8}")
+MODE_STYLE = theme.pick("QTabBar {qproperty-drawBase: 0} QTabBar::tab {padding: 5px 14px; border: 1px solid #c8c8c8;"
+                        " background: #f6f6f6; margin-right: -1px}"
+                        " QTabBar::tab:selected {background: #2b579a; color: white; border-color: #2b579a}"
+                        " QTabBar::tab:hover:!selected {background: #e6e6e6}", "mode_tabs")
+HEADER_STYLE = theme.pick("#header {border-bottom: 1px solid #d0d0d0}", "header")
+PRIMARY_STYLE = theme.pick("QToolButton {background: #2b579a; color: white; border-radius: 3px; padding: 4px 12px;"
+                           " font-weight: bold} QToolButton:disabled {background: #a0a8b8}", "primary")
 
 
 class MainWindow(QMainWindow):
@@ -155,8 +156,13 @@ class MainWindow(QMainWindow):
         header.setStyleSheet(HEADER_STYLE)
         hl = QHBoxLayout(header)
         hl.setContentsMargins(6, 4, 8, 4)
-        hl.addWidget(uc.menu_button("File", self.menu, tip="Files of the mode shown (Ctrl+N / O / S)", arrow=False))
+        file_button = uc.menu_button("File", self.menu, tip="Files of the mode shown (Ctrl+N / O / S)", arrow=False)
+        hl.addWidget(file_button)
         hl.addSpacing(8)
+        if theme.rationalised():                # File | Tools | Help in a menu bar, as the other tools (ui/theme/chrome)
+            from ui.theme import chrome
+            file_button.setVisible(False)
+            chrome.install_menu_bar(self, self.menu, lambda: uc.show_about(self, TITLE_V), self._open_params)
         hl.addWidget(self.modes)
         hl.addStretch(1)
         hl.addLayout(self.actions_box)

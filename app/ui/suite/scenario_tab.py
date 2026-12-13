@@ -24,6 +24,7 @@ from PyQt5.QtWidgets import (QAbstractItemView, QApplication, QComboBox, QInputD
 from radar.rf import geometry as cgeo
 from radar.rf import radar_model as rm
 from infra.params import P
+from ui import theme
 from ui.suite import controls as uc
 from ui.suite.widgets import DecimalSpinBox, FlowLayout
 from truth import attitude as att
@@ -228,7 +229,7 @@ class VecEdit(QWidget):
                 b.setStyleSheet("")
                 continue
             q = QColor(c)
-            mix = [round(255 - VEC_TINT * (255 - x)) for x in (q.red(), q.green(), q.blue())]
+            mix = [round(b0 + VEC_TINT * (x - b0)) for b0, x in zip(theme.tint_base(), (q.red(), q.green(), q.blue()))]
             b.setStyleSheet(f"QAbstractSpinBox {{ background: rgb({mix[0]}, {mix[1]}, {mix[2]}); "
                             f"border: 2px solid {q.name()}; border-radius: 2px; }}")
 
@@ -328,7 +329,7 @@ class FormWidget(QWidget):
             self._set(key, json.loads(txt))
             w.setStyleSheet("")
         except json.JSONDecodeError:
-            w.setStyleSheet("background: #ffd6d6")          # not JSON: kept on screen, not applied
+            w.setStyleSheet(theme.pick("background: #ffd6d6", "invalid_field"))   # not JSON: kept on screen, not applied
 
 
 def _typed_form(title: str, types: Sequence[str], fields: Dict[str, List[Field]], defaults: Dict[str, dict],
@@ -491,10 +492,10 @@ class ActionList(QWidget):
         rm_b = QPushButton("Remove")
         rm_b.clicked.connect(self._remove)
         # red: set apart from the add buttons (user, 8 November 2026)
-        rm_b.setStyleSheet("QPushButton { background: #c62828; color: white; border: 1px solid #8e1b1b; "
-                           "border-radius: 3px; padding: 3px 10px; } QPushButton:hover { background: #d84343; } "
-                           "QPushButton:pressed { background: #9f1f1f; } "
-                           "QPushButton:disabled { background: #e0a0a0; color: #f6eaea; }")
+        rm_b.setStyleSheet(theme.pick("QPushButton { background: #c62828; color: white; border: 1px solid #8e1b1b; "
+                                      "border-radius: 3px; padding: 3px 10px; } QPushButton:hover { background: #d84343; } "
+                                      "QPushButton:pressed { background: #9f1f1f; } "
+                                      "QPushButton:disabled { background: #e0a0a0; color: #f6eaea; }", "danger"))
         lay.addLayout(_button_row(buttons + [rm_b]))
         self.form_area = QVBoxLayout()
         lay.addLayout(self.form_area)
@@ -1553,7 +1554,8 @@ class ScenarioTab(QWidget):
         self.messages.clear()
         st = self.status                                       # R4: the validation in one line
         st.setText("Scenario valid" if not err else f"{len(err)} problem(s)")     # no symbols in the UI (user)
-        st.setStyleSheet(f"color: {'darkgreen' if not err else 'darkred'}; font-weight: bold;")
+        st.setStyleSheet(theme.pick(f"color: {'darkgreen' if not err else 'darkred'}; font-weight: bold;",
+                                    "valid" if not err else "invalid"))
         st.setToolTip("\n".join(err) if err else "")
         self.validated.emit(not err)
         if not err:

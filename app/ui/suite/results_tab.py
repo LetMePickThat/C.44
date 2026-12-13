@@ -24,6 +24,7 @@ from PyQt5.QtWidgets import (
     QScrollArea, QSplitter, QTableWidget, QTableWidgetItem, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget,
 )
 
+from ui import theme
 from radar.rf import frames
 from radar.rf import geometry as geo
 from radar.plan import optimizer as mo
@@ -201,7 +202,8 @@ class ResultsTab(QWidget):
                             "Sectors not computed are not shown, and the per-face totals only include the "
                             "computed sectors.")
             banner.setWordWrap(True)
-            banner.setStyleSheet("background: #d6453d; color: white; font-weight: bold; padding: 6px;")
+            banner.setStyleSheet(theme.pick("background: #d6453d; color: white; font-weight: bold; padding: 6px;",
+                                            "warning_banner"))
             lv.addWidget(banner)
         self.cb_metric = QComboBox()                   # in the view's "3D view" panel (pass V2)
         self.cb_metric.addItems(["Achieved RR / target RR", "Energy % of this sector (worst face)",
@@ -249,6 +251,7 @@ class ResultsTab(QWidget):
         kh.setSpacing(4)
         kh.addWidget(self.cb_kept, 1)
         self.btn_kept_delete = QPushButton("Delete")
+        self.btn_kept_delete.setProperty("role", "danger")       # (the rationalised look: destructive, red outline)
         self.btn_kept_delete.setToolTip("Delete the calculation shown from the mission (asks first; written to the "
                                         "file at the next save)")
         self.btn_kept_delete.clicked.connect(lambda: self.kept_delete.emit(int(self._kept_current))

@@ -16,6 +16,7 @@ from PyQt5.QtGui import QBrush, QColor, QFont
 from PyQt5.QtWidgets import (QDialog, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPushButton, QTreeWidget,
                              QTreeWidgetItem, QVBoxLayout)
 
+from ui import theme
 from infra import params as pm
 from infra import params_edit as pe
 
@@ -63,7 +64,7 @@ class ParamsWindow(QDialog):
                       "is marked D (to confirm) with today's date. Grey entries (sub-keys of a table) are edited in the "
                       "file. The tool applies the saved values when started again.")
         note.setWordWrap(True)
-        note.setStyleSheet("color: #606060")
+        note.setStyleSheet(theme.pick("color: #606060", "note"))
         v.addWidget(note)
         bottom = QHBoxLayout()
         self.lbl_count = QLabel("")
@@ -72,6 +73,7 @@ class ParamsWindow(QDialog):
         self.b_revert = QPushButton("Undo the edits")
         self.b_revert.clicked.connect(self._revert)
         self.b_save = QPushButton("Save")
+        self.b_save.setProperty("role", "primary")      # (the rationalised look: the dialog's main action, green)
         self.b_save.clicked.connect(self.save)
         b_close = QPushButton("Close")
         b_close.clicked.connect(self.close)

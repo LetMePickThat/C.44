@@ -19,7 +19,7 @@ from typing import Dict, List, Optional
 
 import numpy as np
 from PyQt5.QtCore import QEvent, QPoint, QSettings, QThread, Qt, QTimer, pyqtSignal
-from PyQt5.QtGui import QColor, QFont, QFontMetrics, QKeySequence
+from PyQt5.QtGui import QBrush, QColor, QFont, QFontMetrics, QKeySequence
 from PyQt5.QtWidgets import (
     QLineEdit,
     QApplication, QDialog, QDialogButtonBox,
@@ -41,6 +41,7 @@ from radar.track import repoint
 from cms import threat as th
 from radar.track import tracking as trk
 from radar.track import trackmodel as tm
+from ui import theme
 from ui.suite import controls as uc
 from ui.suite import kept_results
 from ui.suite import scenario_link as slink
@@ -255,7 +256,8 @@ class PrepTab(QWidget):
 
         self.lbl_locked = QLabel("Mission locked while the results tab is open: close it to edit the mission.")
         self.lbl_locked.setWordWrap(True)
-        self.lbl_locked.setStyleSheet("background: #e08a1e; color: white; font-weight: bold; padding: 6px;")
+        self.lbl_locked.setStyleSheet(theme.pick("background: #e08a1e; color: white; font-weight: bold; padding: 6px;",
+                                                 "caution_banner"))
         self.lbl_locked.setVisible(False)
         v.addWidget(self.lbl_locked)
         v.addWidget(self.view.view_panel())         # the view's options, as the Scenario Editor's (pass V2)
@@ -294,8 +296,9 @@ class PrepTab(QWidget):
         v.addStretch(1)
         # Calculate at the left end of the playback row under the view (user, 12 December 2026: was in the window's
         # header / the suite's banner; out of the column, whose width does not change it)
-        self.b_run.setStyleSheet("QToolButton {background: #2b579a; color: white; border-radius: 3px; "
-                                 "padding: 3px 12px; font-weight: bold} QToolButton:disabled {background: #a0a8b8}")
+        self.b_run.setStyleSheet(theme.pick("QToolButton {background: #2b579a; color: white; border-radius: 3px; "
+                                            "padding: 3px 12px; font-weight: bold} QToolButton:disabled "
+                                            "{background: #a0a8b8}", "primary"))
         self.b_run.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
         self.view.add_play_leading(self.b_run)
 
@@ -498,6 +501,7 @@ class PrepTab(QWidget):
                                      "the ship at the instant chosen (its run computed first if needed)")
         self.btn_scn_load.clicked.connect(lambda _c=False: self.load_scenario())
         self.btn_scn_unlink = QPushButton("Remove")
+        self.btn_scn_unlink.setProperty("role", "danger")        # (the rationalised look: destructive, red outline)
         self.btn_scn_unlink.setToolTip("Forget the scenario: the navigation and the sky of the instant shown are "
                                        "kept, editable again")
         self.btn_scn_unlink.clicked.connect(lambda _c=False: self.unlink_scenario())
@@ -1406,7 +1410,7 @@ class PrepTab(QWidget):
         f = self._shown_finding(sec)
         if f is None:
             item.setText(self._sector_label(sec))
-            item.setForeground(QColor())
+            item.setForeground(QBrush())             # (the list's own text colour: an invalid QColor is black)
             item.setToolTip("")
             return
         # always the share, never a bare "!" (user, 11 November 2026: read as a missing figure); the red says the alert
