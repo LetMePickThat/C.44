@@ -39,6 +39,7 @@ from PyQt5.QtWidgets import (QAbstractItemView, QHBoxLayout, QHeaderView, QLabel
                              QTableWidgetItem, QVBoxLayout, QWidget)
 
 from radar.rf import geometry as geo
+from ui import theme
 from ui.common import controls as uc
 
 STATE_COLORS = {"held": "#2fa35a", "degraded": "#c8551e", "lost": "#d6453d"}   # the verdict's colours (R3d)
@@ -136,7 +137,7 @@ class Timeline(QWidget):
             return
         step = self._step(dur)
         y0 = self.height() - AXIS_H
-        p.setPen(QPen(QColor("#555555"), 1))
+        p.setPen(QPen(QColor(theme.chart("axis")), 1))
         p.drawLine(int(LABEL_W), int(y0), int(self.width() - 6), int(y0))
         p.drawText(QRectF(2, y0, LABEL_W - 6, AXIS_H), Qt.AlignVCenter | Qt.AlignLeft,
                    "t (min)" if dur > 600.0 else "t (s)")
@@ -144,9 +145,9 @@ class Timeline(QWidget):
         while k * step <= dur + 1e-9:
             t = k * step
             x = self._x(t)
-            p.setPen(QPen(QColor("#e4e4e4"), 1))
+            p.setPen(QPen(QColor(theme.chart("grid")), 1))
             p.drawLine(int(x), 2, int(x), int(y0))
-            p.setPen(QPen(QColor("#555555"), 1))
+            p.setPen(QPen(QColor(theme.chart("axis")), 1))
             p.drawLine(int(x), int(y0), int(x), int(y0 + 4))
             lab = f"{t / 60.0:g}" if dur > 600.0 else f"{t:g}"
             p.drawText(QRectF(x - 30, y0 + 4, 60, AXIS_H - 4), Qt.AlignHCenter | Qt.AlignTop, lab)
@@ -154,10 +155,10 @@ class Timeline(QWidget):
 
     def paintEvent(self, _event) -> None:
         p = QPainter(self)
-        p.fillRect(self.rect(), QColor("white"))
+        p.fillRect(self.rect(), QColor(theme.chart("paper")))     # (white, or the display's black: user 9.2-2)
         prof = self.prof
         if not prof or not prof.get("t_s"):
-            p.setPen(QColor("#777777"))
+            p.setPen(QColor(theme.chart("muted")))
             p.drawText(self.rect(), Qt.AlignCenter, "No profile yet: compute it (a linked scenario is needed).")
             return
         ts = [float(t) for t in prof["t_s"]]
@@ -166,7 +167,7 @@ class Timeline(QWidget):
         y = 4 + EXACT_MARK_H                           # (the top band: the marks of the exact calculations)
         sel = getattr(self, "sel", ("", ""))           # (5.5 E1: the shared selection, its rows in bold)
         for vid, v in prof.get("volumes", {}).items():
-            p.setPen(QColor("#222222"))
+            p.setPen(QColor(theme.chart("ink")))
             f_ = p.font()
             f_.setBold(sel == ("sector", str(vid)))
             p.setFont(f_)
@@ -177,10 +178,11 @@ class Timeline(QWidget):
                 x0, x1 = self._x(edges[i]), self._x(edges[i + 1])
                 p.fillRect(QRectF(x0, y + 2, max(x1 - x0, 1.0), ROW_H - 9), QColor(STATE_COLORS.get(st, NO_DATA)))
                 cov = 1.0 - min(max(float(holes[i]), 0.0), 1.0) if i < len(holes) and holes[i] is not None else 1.0
-                p.fillRect(QRectF(x0, y + ROW_H - 6, max(x1 - x0, 1.0), 4), QColor("#eeeeee"))   # coverage band
-                p.fillRect(QRectF(x0, y + ROW_H - 6, max((x1 - x0), 1.0), 4),
-                           QColor(int(255 * (1 - cov) + 90 * cov), int(255 * (1 - cov) + 90 * cov),
-                                  int(255 * (1 - cov) + 90 * cov)))
+                p.fillRect(QRectF(x0, y + ROW_H - 6, max(x1 - x0, 1.0), 4),
+                           QColor(theme.chart("band_empty")))                                  # coverage band
+                g0, g1 = theme.chart("covered")          # (grey at a full hole, at full coverage)
+                g = int(g0 * (1 - cov) + g1 * cov)
+                p.fillRect(QRectF(x0, y + ROW_H - 6, max((x1 - x0), 1.0), 4), QColor(g, g, g))
             y += ROW_H
         y += ROW_H // 2
         ceil = float(prof.get("load_ceiling") or 0.0)
@@ -189,18 +191,18 @@ class Timeline(QWidget):
             for res in RESOURCES:
                 vals = f.get(res) or []
                 v_max = max([float(x) for x in vals if x is not None] or [0.0])
-                p.setPen(QColor("#222222"))
+                p.setPen(QColor(theme.chart("ink")))
                 f_ = p.font()
                 f_.setBold(sel == ("face", str(k)))
                 p.setFont(f_)
                 p.drawText(QRectF(2, y, LABEL_W - 6, ROW_H), Qt.AlignVCenter | Qt.AlignLeft,
                            f"{geo.FACE_NAMES[k]} {res} {100 * v_max:.3g}%")   # (its maximum: each row on its own scale)
-                p.setPen(QPen(QColor("#dddddd"), 1))
+                p.setPen(QPen(QColor(theme.chart("row_line")), 1))
                 p.drawLine(int(LABEL_W), int(y + ROW_H - 2), int(self.width() - 6), int(y + ROW_H - 2))
                 top = max(1.15 * v_max, 1e-6) if v_max < ceil else max(ceil, v_max) * 1.05
                 if 0 < ceil <= top:                       # the load ceiling, when it is within this row's scale
                     yc = y + ROW_H - 2 - (ROW_H - 4) * ceil / top
-                    p.setPen(QPen(QColor("#999999"), 1, Qt.DotLine))
+                    p.setPen(QPen(QColor(theme.chart("ceiling")), 1, Qt.DotLine))
                     p.drawLine(int(LABEL_W), int(yc), int(self.width() - 6), int(yc))
                 p.setPen(QPen(QColor(geo.FACE_COLORS[k]), 1.5))
                 pts = [(self._x(t), y + ROW_H - 2 - (ROW_H - 4) * float(x) / top) for t, x in zip(ts, vals)
@@ -210,12 +212,12 @@ class Timeline(QWidget):
                 y += ROW_H
         for e in prof.get("events", []):                        # flagged instants: a mark on the time axis
             if e.get("flagged"):
-                p.setPen(QPen(QColor("#2b579a"), 1, Qt.DashLine))
+                p.setPen(QPen(QColor(theme.mark("#2b579a")), 1, Qt.DashLine))
                 x = self._x(float(e["t_s"]))
                 p.drawLine(int(x), 2, int(x), self.height() - 2)
         for t, current, _i in self.exact_marks:         # 5.7 F1: a triangle per kept exact calculation (grey: stale)
             x = self._x(t)
-            col = QColor("#1f7a3a" if current else "#9a9a9a")
+            col = QColor(theme.mark("#1f7a3a") if current else "#9a9a9a")
             p.setPen(QPen(col, 1))
             p.setBrush(col)
             p.drawPolygon(QPolygonF([QPointF(x - EXACT_MARK_H / 2, 0), QPointF(x + EXACT_MARK_H / 2, 0),
@@ -223,7 +225,7 @@ class Timeline(QWidget):
             p.setBrush(Qt.NoBrush)
         self._draw_axis(p, dur)
         if self.cursor_t is not None:
-            p.setPen(QPen(QColor("#000000"), 1))
+            p.setPen(QPen(QColor(theme.chart("cursor")), 1))
             x = self._x(self.cursor_t)
             p.drawLine(int(x), 0, int(x), self.height())
 

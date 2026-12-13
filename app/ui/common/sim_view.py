@@ -1544,7 +1544,7 @@ class SimView(QWidget):
         self.tg_object_full = uc.Toggle("full", two_way=True,
                                         tip="Object labels: the whole data box (full), or the id, the range and the "
                                             "closing speed only (partial)")
-        self.lb_object_partial = QLabel("partial")
+        self.lb_object_partial = QLabel(uc.key_legend("partial") if uc.Toggle.BUTTON else "partial")
         self.cb_object_labels.toggled.connect(self.tg_object_full.setEnabled)
         self.cb_object_labels.toggled.connect(self.lb_object_partial.setEnabled)
         self.tg_object_full.toggled.connect(lambda _on: self._draw_frame())
@@ -1591,7 +1591,7 @@ class SimView(QWidget):
         self.tg_proj_full = uc.Toggle("full", two_way=True,
                                       tip="Range projection: the objects and their copies (partial), or the copies "
                                           "only, every body and path in the plane of the rings (full)")
-        self.lb_proj_partial = QLabel("partial")
+        self.lb_proj_partial = QLabel(uc.key_legend("partial") if uc.Toggle.BUTTON else "partial")
         self.cb_proj.toggled.connect(self.tg_proj_full.setEnabled)
         self.cb_proj.toggled.connect(self.lb_proj_partial.setEnabled)
         self.tg_proj_full.toggled.connect(lambda _on: self._draw_frame())
@@ -1763,13 +1763,17 @@ class SimView(QWidget):
         head.addStretch(1)
         head.addWidget(self.bt_recentre)
         vcol.addLayout(head)
+        # UI size on the second line, as in the RMP's panel (user, 13 December 2026: the view's options at the same
+        # place and in the same order in the three tools: the views and Recenter view, UI size, then the sections)
+        line2 = QHBoxLayout()
+        line2.addWidget(self.ui_size.widget())
+        line2.addStretch(1)
+        vcol.addLayout(line2)
         titles = {name: _title(name) for name, _ws in self._categories}
         self._radar_opts = (titles["Radar"],) + tuple(w for w in self._categories[2][1])
         vcol.addLayout(v3.options_grid(tuple((titles[name], ws) for name, ws in self._categories)))
         for w in self._radar_opts:
             w.setVisible(False)                       # (the radar's switches only while it runs)
-        vcol.addWidget(_title("UI"))
-        vcol.addWidget(self.ui_size.widget())
 
         # ---- L1 playback
         play = QHBoxLayout()
@@ -1846,8 +1850,8 @@ class SimView(QWidget):
         self.side_panel = QWidget()                               # the column: the Info box, the view's options
         sl = QVBoxLayout(self.side_panel)
         sl.setContentsMargins(0, 0, 0, 0)
+        sl.addWidget(self.view_panel)                             # (at the top, as in the RMP: user 13 December 2026)
         sl.addWidget(info_box, 1)
-        sl.addWidget(self.view_panel)
         self.side_panel.setMinimumWidth(220)
         self.events: List[Tuple[float, str]] = []                 # L4: (t, text), sorted
         self.play_bar = play

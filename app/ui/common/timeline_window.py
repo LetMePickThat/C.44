@@ -22,6 +22,7 @@ from PyQt5.QtWidgets import (QDialog, QHBoxLayout, QLabel, QPushButton, QToolTip
                              QVBoxLayout, QWidget, QSplitter)
 
 from infra.params import P
+from ui import theme
 
 VIEW_S = float(P.get("tool.display.timeline_view_s"))
 PRIO_COLORS = {"cal": "#8a8f99", "P1": "#d6453d", "confirm": "#e08a1e", "init": "#c9a227", "update": "#7b4fd6",
@@ -45,7 +46,7 @@ def search_colors(labels: List[str]) -> Dict[str, str]:
 def event_color(kind: str, prio, label: str, search: Dict[str, str]) -> str:
     if kind == "search":
         return PRIO_COLORS["P1"] if tuple(prio)[0] == 1 else search.get(label, "#3a8fd6")
-    return PRIO_COLORS.get(kind, "#666666")
+    return PRIO_COLORS.get(kind, theme.mark("#666666"))
 
 
 def pointing_text(e) -> str:
@@ -124,29 +125,33 @@ class Gantt(QWidget):
 
     def paintEvent(self, _ev) -> None:  # noqa: N802 -- Qt override
         p = QPainter(self)
-        p.fillRect(self.rect(), QColor("#ffffff"))
+        p.fillRect(self.rect(), QColor(theme.chart("paper")))     # (white, or the display's black: user 9.2-2)
         span = self.t1 - self.t0
         # time axis: a 1-2-5 step giving ~10 ticks
         import math
         raw = span / 10.0
         mag = 10.0 ** math.floor(math.log10(raw)) if raw > 0 else 1.0
         step = next(m * mag for m in (1, 2, 5, 10) if m * mag >= raw)
-        p.setPen(QPen(QColor("#888888")))
+        p.setPen(QPen(QColor(theme.chart("axis") if theme.rationalised() else "#888888")))
         t = math.ceil(self.t0 / step) * step
         unit, k = ("s", 1.0) if step >= 0.1 else ("ms", 1e3) if step >= 1e-4 else ("us", 1e6)
         while t <= self.t1:
             x = self._x(t)
+            if theme.rationalised():                   # (dim lines across the rows, the graduations readable)
+                p.setPen(QPen(QColor("#2c3034")))
             p.drawLine(QPointF(x, AXIS_H - 6), QPointF(x, self.height()))
+            if theme.rationalised():
+                p.setPen(QPen(QColor(theme.chart("axis"))))
             p.drawText(QRectF(x - 40, 0, 80, AXIS_H - 6), Qt.AlignCenter, f"{t * k:.4g} {unit}")
             t += step
         for i, row in enumerate(self.rows):
             y = AXIS_H + i * ROW_H
-            p.setPen(QPen(QColor("#000000")))
+            p.setPen(QPen(QColor(theme.chart("label"))))
             f = p.font()
             f.setBold(bool(row.get("focus")))
             p.setFont(f)
             p.drawText(QRectF(2, y, LABEL_W - 4, ROW_H), Qt.AlignVCenter | Qt.AlignLeft, row["name"])
-            p.setPen(QPen(QColor("#e0e0e0")))
+            p.setPen(QPen(QColor(theme.chart("row_line") if theme.rationalised() else "#e0e0e0")))
             p.drawLine(QPointF(LABEL_W, y + ROW_H - 1), QPointF(self.width(), y + ROW_H - 1))
             p.setPen(Qt.NoPen)
             ev, starts = row["events"], row["starts"]
@@ -164,7 +169,7 @@ class Gantt(QWidget):
                 p.drawRect(QRectF(max(x0, LABEL_W), y + 5, max(1.0, x1 - max(x0, LABEL_W)), ROW_H - 12))
                 if e[6]:
                     p.fillRect(QRectF(max(x0, LABEL_W), y + ROW_H - 6, max(2.0, x1 - x0), 3), QColor(LATE))
-            p.setBrush(QBrush(QColor("#555555"), Qt.BDiagPattern))
+            p.setBrush(QBrush(QColor(theme.chart("hatch")), Qt.BDiagPattern))
             for (ts, d) in row["pauses"]:
                 if ts + d < self.t0 or ts > self.t1:
                     continue
@@ -246,7 +251,7 @@ class TimelineWindow(QDialog):
         h = QHBoxLayout()
         note = QLabel(NOTE)
         note.setWordWrap(True)
-        note.setStyleSheet("color: #6b7280; font-size: 11px;")
+        note.setStyleSheet(theme.pick("color: #6b7280; font-size: 11px;", "note"))
         h.addWidget(note, 1)
         b_all = QPushButton("Whole horizon")
         b_all.clicked.connect(self._whole)

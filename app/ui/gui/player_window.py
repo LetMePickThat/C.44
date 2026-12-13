@@ -26,6 +26,7 @@ from PyQt5.QtWidgets import (QFileDialog, QFrame, QHBoxLayout, QLabel, QMainWind
                              QSplitter, QVBoxLayout, QWidget)
 
 from radar.rf import geometry as geo
+from ui import theme
 from ui.common import controls as uc
 from ui.common.main_window import GRID_RES_DEG, HEADER_STYLE
 
@@ -58,6 +59,10 @@ class PlayerWindow(QMainWindow):
         self.file_label = QLabel()
         hl.addWidget(self.file_label)
         hl.addStretch(1)
+        if theme.rationalised():                # File | Tools | Help in a menu bar, as the other tools (ui/theme/chrome);
+            from ui.theme import chrome         # the file's name in the status bar, as the other tools
+            header.setVisible(False)
+            chrome.install_menu_bar(self, self.menu, lambda: uc.show_about(self, TITLE))
         split = QSplitter(Qt.Horizontal)
         split.addWidget(self.view.side_panel)
         split.addWidget(self.view)
@@ -70,11 +75,14 @@ class PlayerWindow(QMainWindow):
         cl.addWidget(header)
         cl.addWidget(split, 1)
         self.setCentralWidget(central)
+        if theme.rationalised():
+            self.statusBar().addWidget(self.file_label)
         for w in self.view.status_widgets():
             self.statusBar().addWidget(w)
         QShortcut(QKeySequence.Open, self, activated=self.open)
         self.view.set_controls_visible(False)            # (the 3D view alone until a mission is opened)
-        self.statusBar().showMessage("Open a prepared mission (File > Open mission...)")
+        self.statusBar().showMessage("Open a prepared mission (File > Open mission...)" if theme.CLASSIC else
+                                     "Open a prepared mission (File > Open...)")
         if path:
             self.open_path(path)
 
