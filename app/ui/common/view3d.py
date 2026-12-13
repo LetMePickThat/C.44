@@ -233,8 +233,14 @@ class UiSize(QObject):
         self.label = QLabel()
         self.show()
 
+    COMPACT = False                   # the mission look (ui/theme): "TAC VIEW UI SZE", - and +, no percentage
+                                      # (user, 13 December 2026)
+
     def widget(self) -> QWidget:
         """Its line of the options panel."""
+        if self.COMPACT:
+            self.label.setVisible(False)
+            return row(QLabel("TAC VIEW UI SZE"), self.minus, self.plus)
         return row(QLabel("UI size"), self.minus, self.label, self.plus)
 
     def step(self, k: int) -> None:

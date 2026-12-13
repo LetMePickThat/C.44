@@ -1750,13 +1750,14 @@ class SimView(QWidget):
         for b in self.view_buttons.values():
             head.addWidget(b)
         head.addStretch(1)
-        head.addWidget(self.bt_recentre)
+        # (Recenter view on the second line, user 13 December 2026: it set the column's width on the first)
         vcol.addLayout(head)
         # UI size on the second line, as in the RMP's panel (user, 13 December 2026: the view's options at the same
         # place and in the same order in the three tools: the views and Recenter view, UI size, then the sections)
         line2 = QHBoxLayout()
         line2.addWidget(self.ui_size.widget())
         line2.addStretch(1)
+        line2.addWidget(self.bt_recentre)
         vcol.addLayout(line2)
         titles = {name: _title(name) for name, _ws in self._categories}
         self._radar_opts = (titles["Radar"],) + tuple(w for w in self._categories[2][1])

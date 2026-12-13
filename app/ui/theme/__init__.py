@@ -147,6 +147,7 @@ def apply(app) -> None:
     uc.Toggle.OFF_COLOR = _qcolor(T.TOGGLE_OFF)     # (on: the view's colour, as before -- user 9.2-1)
     uc.Toggle.SQUARE = True                         # a square track and knob, as the soft keys
     from ui.common import view3d as _v3
+    _v3.UiSize.COMPACT = True                       # "TAC VIEW UI SZE", no percentage (user, 13 December 2026)
     _v3.PAIR_BOX = False                            # no box round a pair of settings (user, 13 December 2026)
     uc.Toggle.BUTTON = True                         # coloured keys, as Truth / Radar / Both (user, 13 December 2026)
     uc.OVERLAY_STYLES["dark"] = T.OVERLAY
