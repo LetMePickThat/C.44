@@ -328,6 +328,16 @@ File tidied after the window fills it, Tools, Help, Exit / Ctrl+Q), `theme.pick`
 5. The `Calculate` / `|<` overlap below ~1700 px wide.
 6. When `ui/suite/` becomes `ui/common/`: two imports in `ui/theme/` follow (`controls`, `params_window`).
 
+### 9.2 The user's answers (13 December 2026)
+
+1. The switches keep the colour of their view (blue / green / orange).
+2. Everything dark: the profile and timeline charts redrawn on the dark field (their data colours kept, checked for
+   contrast) -- to do.
+3. The Player's `No propagation yet` status stays.
+4. Yes: `UI size - / +` at the same place in the three tools, and so are the view options and the shared menus
+   (same panel, same order, same position) -- to do.
+5. (Calculate / |< overlap) and 6. (imports after ui/suite -> ui/common): handled at the merge.
+
 ## 10. How to compare
 
 ```
