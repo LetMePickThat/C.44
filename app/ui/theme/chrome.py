@@ -23,7 +23,7 @@ from typing import Callable, Optional
 from PyQt5.QtCore import QEvent, QObject, Qt
 from PyQt5.QtGui import QFont, QIcon, QKeySequence
 from PyQt5.QtWidgets import (QAbstractButton, QApplication, QCheckBox, QGroupBox, QHeaderView, QLabel, QMainWindow, QMenu, QMenuBar,
-                             QRadioButton, QShortcut, QTabBar)
+                             QRadioButton, QShortcut, QTabBar, QWidget)
 
 # the same action, the same name, its shortcut shown (the window keeps its own QShortcut for the keys)
 LABELS = {"Open mission...": "Open...", "Mission Settings...": "Mission settings..."}
@@ -285,6 +285,37 @@ def _standard_size(b) -> None:
         b.setFixedSize(w, size.height())
 
 
+def dark_title_bar(window) -> None:
+    """Windows 10 / 11 (user, 13 December 2026: the windows' title bars black, as the rest of the HMI): the system's
+    dark title bar (DWMWA_USE_IMMERSIVE_DARK_MODE), and on Windows 11 a black caption, white caption text and a grey
+    border (DWMWA_CAPTION_COLOR / TEXT_COLOR / BORDER_COLOR); nothing elsewhere or when the system refuses."""
+    import sys
+    if sys.platform != "win32":
+        return
+    try:
+        import ctypes
+        from ctypes import wintypes
+        hwnd = wintypes.HWND(int(window.winId()))
+        dwm = ctypes.windll.dwmapi
+
+        def put(attr: int, value: int) -> None:
+            v = ctypes.c_int(value)
+            dwm.DwmSetWindowAttribute(hwnd, ctypes.c_uint(attr), ctypes.byref(v), ctypes.sizeof(v))
+
+        def colorref(hex_: str) -> int:                # #rrggbb -> 0x00bbggrr
+            r, g, b = int(hex_[1:3], 16), int(hex_[3:5], 16), int(hex_[5:7], 16)
+            return r | (g << 8) | (b << 16)
+        from . import tokens as T
+        put(20, 1)                                     # immersive dark mode (19 on early Windows 10 builds)
+        put(19, 1)
+        put(35, colorref(T.SURFACE))                   # caption colour (Windows 11)
+        put(36, colorref(T.TEXT))                      # caption text
+        put(34, colorref(T.LINE_2))                    # border
+        window.setProperty("dark_title", True)
+    except Exception:
+        pass
+
+
 class Legends(QObject):
     """Group box titles and section titles (QLabel named "section_title") drawn in capitals, the trailing colon
     dropped: set when the widget is polished, and again before a paint if the code changed the title since. The keys'
@@ -292,6 +323,8 @@ class Legends(QObject):
 
     def eventFilter(self, obj, event) -> bool:
         et = event.type()
+        if et == QEvent.Show and isinstance(obj, QWidget) and obj.isWindow() and not obj.property("dark_title"):
+            dark_title_bar(obj)                     # (every window and dialog: user 13 December 2026)
         if et in (QEvent.Polish, QEvent.Paint, QEvent.Show):
             if isinstance(obj, QAbstractButton) and not isinstance(obj, (QCheckBox, QRadioButton)):
                 _caps(obj, not any(c.isdigit() for c in obj.text()))
