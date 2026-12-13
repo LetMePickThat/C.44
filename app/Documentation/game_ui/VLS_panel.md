@@ -83,7 +83,7 @@ All colours are tokens of `ui/theme/tokens.py`.
 | `empty` | grey border, no fill; code greyed if it has a type | `LINE_2`, `TEXT_3` | no |
 | `in_use` | amber border and dark amber fill **[D]** | `CAUTION`, `CAUTION_FILL` | no **[D]** |
 | `fault` | red border and dark red fill **[D]** | `WARNING`, `WARNING_FILL` | no **[D]** |
-| `assigned` | loaded fill, cyan border | `VLS_FILL`, `FOCUS` | yes |
+| `assigned` | dark cyan fill, cyan border (13 Dec 2026: the border alone too faint) | `FOCUS_FILL` #114a5c, `FOCUS` | yes |
 
 ## 4. Loads, drawing and summary (simplified by the user, 13 December 2026)
 

@@ -57,6 +57,7 @@ CAUTION = "#f0b23a"       # amber
 CAUTION_FILL = "#3a2b0c"
 WARNING = "#ff5a52"       # red
 WARNING_FILL = "#3d1412"
+FOCUS_FILL = "#114a5c"     # a dark cyan fill (a VLS cell assigned: user 13 December 2026, the cyan border alone too faint)
 
 # --------------------------------------------------------------------------------------------- typography
 # (user, 13 December 2026: Lucida Console in 10 and 14 points, as the NASA study of the Orion displays' legibility

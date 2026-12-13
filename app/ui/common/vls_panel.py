@@ -30,7 +30,7 @@ PAD = 4
 
 # state: (fill, border)
 LOOK = {"loaded": (T.VLS_FILL, T.VLS_EDGE), "empty": (None, T.LINE_2), "in_use": (T.CAUTION_FILL, T.CAUTION),
-        "fault": (T.WARNING_FILL, T.WARNING), "assigned": (T.VLS_FILL, T.FOCUS)}
+        "fault": (T.WARNING_FILL, T.WARNING), "assigned": (T.FOCUS_FILL, T.FOCUS)}
 
 
 def _gaps(s: int) -> Tuple[int, int, int, int]:
@@ -222,7 +222,7 @@ class VlsPanel(QWidget):
             p.setPen(QPen(QColor(colour), 1, Qt.SolidLine, Qt.SquareCap, Qt.MiterJoin))
             p.setBrush(Qt.NoBrush)
             p.drawRect(QRectF(rx + 0.5, ry + 0.5, side - 1, side - 1))
-        h = s / 2.0
+        h = s // 2                                           # (whole pixels: the quadrants inside the cell)
         kfont = self._code_font(int(h), "K")
         ink = QColor(T.TEXT_3 if c.state == "empty" else T.TEXT)
         if c.type is None or not c.stacked:
@@ -257,4 +257,4 @@ class VlsPanel(QWidget):
         if special:                                          # (the quadrant's own frame, over the cell's lines)
             qx, qy = corners[n - 1]
             p.setPen(QPen(QColor(LOOK[c.state][1]), 1, Qt.SolidLine, Qt.SquareCap, Qt.MiterJoin))
-            p.drawRect(QRectF(qx + 0.5, qy + 0.5, h - 1 + (0.5 if qx > x else 0), h - 1 + (0.5 if qy > y else 0)))
+            p.drawRect(QRectF(qx + 0.5, qy + 0.5, h - 1, h - 1))  # (inside the cell: 1-2 px out before)
