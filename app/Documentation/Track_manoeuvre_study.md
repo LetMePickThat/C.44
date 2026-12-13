@@ -5,7 +5,7 @@ manoeuvre of a target, using only data that come from the radar, in accordance w
 It follows the open point of `Tracking_domain_specification.md` section 7.6 and the next-session reminder of
 13 December ("track multiplication, coexisting duplicates, T0 number jump losing identity and classes").
 
-No code of the application was changed for this study. The measurements were made with scratch scripts that
+No code of the application was changed for this study (sections 1-8); step TM-1 was then coded (section 9). The measurements were made with scratch scripts that
 instrument the tracker from outside (monkeypatch) and compare the tracks with Truth **for the measurement only**;
 Truth never enters the radar. Every value proposed below is marked **[D]** for the user's decision.
 
@@ -465,3 +465,119 @@ number changes per true object); the frozen snapshots are not concerned (the tra
 | D11 | child numbering | new numbers with a parent link shown in the data block (`T7 <- T0`), [D] against `T0.1` |
 | D12 | ownship compensation | lever arm and own acceleration from the navigation, `track_own_motion` = true (TM-2) |
 | D13 | Player | show "merged into Tn" and "manoeuvre" in the track's data block and the events |
+
+---
+
+## 9. TM-1 results (coded, 13 December 2026)
+
+The user accepted D1-D13 with the proposed values on 13 December 2026. TM-1 is coded in `radar/loop/track.py` (with
+`cms/cms.py` for the CMS memory, `radar/loop/confirm.py` for the observability of the Ku confirmations and the S plots,
+`ui/common/sim_view.py` for D13). Radar data only: the gates, the tests, the merge and the observability use the
+tracks' own measures and filters, the radar's navigation and the planner's own face rule; Truth only in the scratch
+scoring.
+
+### 9.1 What is coded
+
+| Measure | Code | Values (`[tool.loop]`, status D, source this study) |
+|---|---|---|
+| M1 manoeuvre gate | `TrackManager.env_km` (0.5 a_g dt^2, dt since the last update, capped), added to the S association gate (range and angle), to the Ku update's range gate (`run_gate`, at the echo's instant) and to the re-offer / re-acquisition gate; the Ku update sent as the cluster when the envelope across passes a share of the Ku beam | `track_gate_accel_mps2` = 98.0665 (D2), `track_gate_dt_max_s` = 10 (D3), `track_cluster_env_hpbw` = 0.25 (D4) |
+| M2 manoeuvre detection | `_update_pos`: one position update's NIS above the chi-square quantile (3 dof) inflates the covariance by the envelope before the update, raises the process noise to a_g / sqrt(3) for the hold time; event `manoeuvre`; the NIS kept for the CMS is the one before the inflation | `track_manoeuvre_p` = 0.99, `track_manoeuvre_hold_s` = 5 (D5) |
+| M4 duplicate merge | `_merge_duplicates` each CMS cycle: exact prefilter (\|dx\| > K (s_a + s_b), s = sqrt(trace P_pos), range-sorted sweep), then the 6-dof chi-square on the predicted states; `_merge`: older kept (number, level, identity unless pending, classes, its merges list), the younger's position as one measure if more recent, the younger `dropped` "merged into Tn", the older's `merged` event; the CMS forgets the younger and withdraws the pair's separation cue (`ProvisionalCMS.merged`) | `track_merge_p` = 0.999, `track_merge_cycles` = 3 (D6, D7) |
+| D8 | two tracks updated by two plots of one look (`_by_look`) are not merged while that look is within the last `track_merge_cycles` CMS periods; parent / child hook `Track.parent` (TM-3) | (none new) |
+| M3 re-offer | `open`: a confirmed plot first offered to the live tracks (nearest whose M1 gate holds it), not to one updated by another plot within the split window or by a plot of its own look; event `plot re-offered` | `track_split_window_s` = 0.5 (D9) |
+| D10 re-acquisition | a lost track kept in `coast` (not drawn, no Ku time, the CMS keeps its memory: `ProvisionalCMS.held`) for `track_gate_dt_max_s`; a confirmed plot in its gate takes its number back (event `re-acquired`) | (D3's value) |
+| D13 display | data block `MAN` while manoeuvring, `NOT OBS` when not observable; Info: "manoeuvre detected", "merged NExxxx at t", "observable: no"; a merged track's Info "merged into NExxxx"; journal track events `manoeuvre`, `merged`, `dropped` (why "merged into Tn"), `plot re-offered`, `re-acquired`, `not observable`, `observable` | |
+| Observability (user, 13 December 2026) | `observable_face`: the planner's rule (`optimizer.face_of` zone and scan cone, the band's scan limit at its frequency, the mission's eps window, the structure mask above `ship.block_mask_db`); every Ku look (track update at scheduling and at execution, Ku confirmation) takes its face from it; no face: no look, no miss (option A), the track coasts "not observable" and resumes with its number; S plots from a direction no face covers are dropped before the tracker | (none new) |
+
+Values stamp: `de6aaccce073835d` -> `eebd279c58d985ae` (8 new `tool.loop` entries).
+
+### 9.2 Scenario checks (scratch, same seed and plan as section 3: RULES LIGHT of t = 0, no re-planning)
+
+Scripts: `C:/Users/MAIN_PC/AppData/Local/Temp/claude/s/668164462454/scratchpad/tm1/` (`run_trk2.py` instrumented run,
+`summary.py` table, `analyse.py` detail). "Lost mid-run" excludes the end of the run; the KKVs reach the ship at
+about 547 s, their tracks end between 532 and 547 s (not observable as they pass under the ship, then no S detection).
+
+| Run | Openings | Lost before the KKVs' arrival | OBJ-1 number | Ku misses | Duplicate time | Merges (two objects merged) |
+|---|---|---|---|---|---|---|
+| KKV test, as coded (section 5) | 10 | 4 | jumps T0 -> T3 | 13 | 21 s | - |
+| KKV test, prototype ABCDE | 6 | 0 | T0 kept | 0 | 6.5 s | 0 |
+| **KKV test, TM-1** | 7 (1 OBJ-1 + 6 for 5 KKVs) | **0** | **T0 kept** | **0** | 11.5 s (KKV group) | 1 (0) |
+| KKV test, TM-1 with the permanent D8 block (first version) | 7 | 0 | T0 kept | 0 | 118 s (two tracks converged onto one KKV, held 60 s) | 0 |
+| MANOEUVRE test, as coded | 10 | 3 | T0 lost, T1 + T2 held 231 s | 10 | 247 s | - |
+| MANOEUVRE test, prototype ABCDE | 6 | 0 | T0 kept | 3 | 14 s | 0 |
+| **MANOEUVRE test, TM-1** | 7 (1 OBJ-1 + 6 for 5 KKVs, one merged at 439 s) | **0** | **T0 kept** (burn, 4 turns, own burn) | **0** | 7.5 s (KKV group) | 1 (0) |
+| TEST_MOON_MASS_RAID, TM-1, 0-390 s only (wall limit) | 8 (4 ships + 1 duplicate merged at 11 s, 3 KKVs from 374 s) | 0 | - | 4 | 3.5 s | 1 (0) |
+
+- The manoeuvre itself (OBJ-1's 8.4 g burn) no longer costs anything: one track, number and classes kept, no Ku miss.
+- What remains is the KKV group (closely spaced objects, 0.4 to 3 km): an extra opening when a plot of a KKV falls
+  within 0.5 s of a neighbour's update (the same-look rule opens rather than absorbs), and nearest-object swaps
+  inside the group. TM-3 (separations) and a CSO method are the next levers; no pair of objects was merged.
+- The raid could only be played to 390 s in the 600 s window (the arrivals are at 554-649 s): the 150-KKV phase
+  is not measured. HOST-1 was never tracked: it sits at el -63 deg, 88.5 deg off F0, a direction no face covers (the
+  Player's NE0005 case); its S plots are now dropped (7 in the run) instead of opening a track updated in Ku with a
+  widened beam.
+- Manoeuvre detections: 20 to 24 per run (OBJ-1's burn, the ownship's burn and turns, KKV track starts); re-offers
+  (M3): 0 (M1 associates those plots at detection time, as in the prototype); re-acquisitions (D10): 1 in the TM-1
+  run before observability (a KKV track at its arrival, 532 -> 534 s, its number kept).
+
+### 9.3 Observability and range (asked by the user, 13 December 2026)
+
+| Run | Tracks entering "not observable" | Ku looks not sent | S plots from no face (dropped) | Ku confirmations without a face | Tracks opened beyond their volume's range_km |
+|---|---|---|---|---|---|
+| KKV test | 3 (532-534 s, KKVs passing under the ship) | 3 | 49 (6 between 171 and 410 s, 43 after 500 s; el -38 to -63 deg, 75 to 92 deg off the look's face) | 0 | 7 of 7 |
+| MANOEUVRE test | 3 (532-533 s, KKVs passing under the ship) | 6 | 54 (from 18 s on, el -38 to -52 deg, 75 to 77 deg off the look's face: just past the S scan limit) | 0 | 7 of 7 |
+| Mass raid (0-390 s) | 0 | 0 | 7 (HOST-1 at 3-12 s, 88.5 deg off F0; 4 at 75 deg) | 0 | 8 of 8 |
+
+- S plots from a direction no face covers did reach the tracker before this change (they are the measured
+  directions of detections whose look was at the edge of its face: the target's offset plus the angle noise).
+- Every track of these runs is opened beyond its volume's `range_km` (S01: 500 km; OBJ-1 opened at 2260 km, the
+  KKVs at 500-580 km, the raid's ships at 1600-2600 km): the S search detects past the range the volume was sized
+  for, and nothing stops a confirmed plot there from opening a track. Unchanged, as asked.
+
+### 9.4 Ownship (D12): the attitude part
+
+Checked (user's report of 13 December 2026: one change of the ownship's attitude doubles every track in the Player):
+the tracker already holds its states in inertial axes centred on the ship. Every measure is turned to those axes
+with the radar's navigation at its instant (`ConfirmManager.rot(t)`: `RadarInputs.nav_many` or the navigation
+message's `q_ship_to_icrf`, the ship's own data): the S plots in `confirm.detect` (`d_in = rot(t_look) @ d_meas`),
+the Ku measures in `track.judge` (`rot(t_b) @ ...`); every prediction is turned back to the ship's axes at the
+look's instant (`_task`, `judge`, `_in_volume`, `snapshot`). MANOEUVRE test (ownship turns at 60, 150, 225 and
+300 s at 10 deg/s, own burn at 250 s): no opening within 40 s of any turn or of the burn, T0 kept the whole run, no Ku miss; one manoeuvre detection at each (the NIS rise of section 3.5, absorbed by M2). So the duplicates the user saw in the Player do not come from
+the filter's frame; open point: reproduce them in the Player (the background re-planning swaps the engine at each
+attitude step: `replan.swap_engine` + `TrackManager.adopt`; the display carries each track from its ship axes at
+t_s to the shown instant with Truth's attitude, `sim_view._draw_tracks`). Test added: `test_ship_turn_keeps_track_and_velocity`.
+
+The translation part (lever arm, own acceleration) is not coded: subtracting the navigation's total acceleration
+would remove the ship's gravity but not the target's (the CV model has none), an error of the central body's gravity
+(1.6 m/s2 at the Moon) on every track; the thrust-only acceleration needs the central body's gravity at the ship
+(GM and the navigation's position) or the propulsion's commanded thrust: decision for TM-2.
+
+### 9.5 Cost
+
+- One predict + position update: 54 microseconds, as before (53): the M2 test reuses the update's own inverse.
+- M4 per CMS cycle (1 s): 0.15 ms for 10 tracks, 0.28 ms for 100, 3.5 ms for 1000 spread tracks (the exact
+  prefilter leaves few pairs; a dense raid leaves more): within the x100 budget up to a few hundred tracks, to watch
+  beyond (numba if needed).
+- Observability: 17 microseconds per Ku look and per S plot (the face rule in floats, one blockage look-up).
+- Scenario runs: 214 to 294 s of wall time for 550 s of KKV test / MANOEUVRE test, the same as the coded tracker
+  (230 to 313 s) and the prototype (183 to 316 s).
+
+### 9.6 Tests added (fast tier, `tests/test_track.py`, not run: the user runs them)
+
+T1 `test_track_held_through_8g_burn`, T2 `test_manoeuvre_gate_bounded`, T3 `test_nis_detects_burn`, T4
+`test_duplicate_tracks_merge_keep_older`, T5 `test_parallel_objects_not_merged`, T6
+`test_confirmed_plot_near_track_updates_it`, D10 `test_lost_track_reacquired_keeps_number`, observability
+`test_no_face_direction_not_updated_no_miss`, D12 attitude `test_ship_turn_keeps_track_and_velocity`; T7
+`test_own_burn_keeps_fast_track` and T8 `test_launch_opens_children_not_duplicates` skipped (TM-2, TM-3). The
+existing `test_vanishing_target_lost` still expects a loss: M1 widens the Ku gate, the loss still comes from the
+misses (3) or the uncertainty; its time bound is "after 30 s".
+
+### 9.7 Open points
+
+- KKV groups (CSO): an extra opening and nearest-object swaps remain (TM-3, then JPDA / MHT if needed).
+- The Ku confirmation of a direction no face can point at in Ku keeps its task on the S look's face timeline (no
+  look sent, its duration still reserved): never happened in these runs.
+- The raid's 150-KKV phase needs a run longer than 600 s of wall time (one scenario second costs about 1.4 s of wall
+  time in this scratch run, Truth scoring included).
+- The Player's duplicates on an attitude change (section 9.4): to reproduce in the Player.
+- TM-2 translation: gravity model decision (section 9.4).
