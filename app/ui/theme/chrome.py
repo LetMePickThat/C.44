@@ -68,6 +68,41 @@ def _tidy_file_menu(menu: QMenu) -> None:
     menu.addAction("Exit\tCtrl+Q", window.close)
 
 
+def _native_full(window, on: bool, geo) -> bool:
+    """Windows: the window's frame taken off (on) or given back in place, its native window kept (no flash); geo, the
+    screen's rectangle (Qt's logical pixels). False elsewhere (the caller uses Qt's frameless flag)."""
+    import sys
+    if sys.platform != "win32":
+        return False
+    import ctypes
+    from ctypes import wintypes
+    u32 = ctypes.windll.user32
+    u32.GetWindowLongPtrW.restype = ctypes.c_ssize_t
+    u32.SetWindowLongPtrW.argtypes = (wintypes.HWND, ctypes.c_int, ctypes.c_ssize_t)
+    hwnd = wintypes.HWND(int(window.winId()))
+    GWL_STYLE, WS_CAPTION, WS_THICKFRAME = -16, 0x00C00000, 0x00040000
+    SWP = 0x0020 | 0x0004 | 0x0200 | 0x0010            # FRAMECHANGED, NOZORDER, NOOWNERZORDER, NOACTIVATE
+    if on:
+        rect = wintypes.RECT()
+        u32.GetWindowRect(hwnd, ctypes.byref(rect))
+        style = u32.GetWindowLongPtrW(hwnd, GWL_STYLE)
+        window._native_saved = (style, (rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top))
+        u32.SetWindowLongPtrW(hwnd, GWL_STYLE, style & ~(WS_CAPTION | WS_THICKFRAME))
+        k = window.devicePixelRatioF()
+        x, y = round(geo.x() * k), round(geo.y() * k)
+        w, h = round(geo.width() * k), round(geo.height() * k) + 1      # (one pixel more: no exclusive mode)
+        u32.SetWindowPos(hwnd, None, x, y, w, h, SWP)
+        return True
+    saved = getattr(window, "_native_saved", None)
+    if saved is None:
+        return True
+    style, (x, y, w, h) = saved
+    u32.SetWindowLongPtrW(hwnd, GWL_STYLE, style)
+    u32.SetWindowPos(hwnd, None, x, y, w, h, SWP)        # (the window as it was: maximized stays maximized)
+    window._native_saved = None
+    return True
+
+
 def install_menu_bar(window: QMainWindow, file_menu: QMenu, about: Callable[[], None],
                      params: Optional[Callable[[], None]] = None,
                      place: Optional[Callable[[QMenuBar], None]] = None) -> QMenuBar:
@@ -89,31 +124,35 @@ def install_menu_bar(window: QMainWindow, file_menu: QMenu, about: Callable[[], 
     full.setCheckable(True)
 
     # (not showFullScreen: an OpenGL window covering the whole screen is switched by Windows to an exclusive mode
-    # where the 3D view went black and the screen with it, user 13 December 2026; a frameless window one pixel
-    # taller than the screen instead, as Qt advises for OpenGL windows)
+    # where the 3D view went black and the screen with it, user 13 December 2026; a borderless window one pixel
+    # taller than the screen instead, as Qt advises for OpenGL windows. On Windows its frame is taken off in place
+    # (the window's style), not with Qt's frameless flag: that flag re-creates the window, the desktop or a white
+    # frame flashed at each switch, user 13 December 2026)
     def is_full() -> bool:
         return bool(getattr(window, "_full_on", False))
 
     def set_full(on: bool) -> None:
         if on and not is_full():
-            window._windowed = (window.isMaximized(), window.geometry())
             scr = window.screen() if hasattr(window, "screen") else None
             geo = (scr or QApplication.primaryScreen()).geometry()
-            window.setWindowFlag(Qt.FramelessWindowHint, True)
-            window.showNormal()
-            window.setGeometry(geo.adjusted(0, 0, 0, 1))
-            window.show()
+            if not _native_full(window, True, geo):
+                window._windowed = (window.isMaximized(), window.geometry())
+                window.setWindowFlag(Qt.FramelessWindowHint, True)
+                window.showNormal()
+                window.setGeometry(geo.adjusted(0, 0, 0, 1))
+                window.show()
             window._full_on = True
         elif not on and is_full():
-            was_max, geo = getattr(window, "_windowed", (True, None))
-            window.setWindowFlag(Qt.FramelessWindowHint, False)
             window._full_on = False
-            if was_max:
-                window.showMaximized()
-            else:
-                window.showNormal()
-                if geo is not None:
-                    window.setGeometry(geo)
+            if not _native_full(window, False, None):
+                was_max, geo = getattr(window, "_windowed", (True, None))
+                window.setWindowFlag(Qt.FramelessWindowHint, False)
+                if was_max:
+                    window.showMaximized()
+                else:
+                    window.showNormal()
+                    if geo is not None:
+                        window.setGeometry(geo)
         full.setChecked(is_full())
     full.toggled.connect(set_full)
     tools.aboutToShow.connect(lambda: full.setChecked(is_full()))
