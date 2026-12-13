@@ -158,18 +158,108 @@ def install_menu_bar(window: QMainWindow, file_menu: QMenu, about: Callable[[], 
     tools.aboutToShow.connect(lambda: full.setChecked(is_full()))
     QShortcut(QKeySequence(Qt.Key_F11), window, activated=lambda: set_full(not is_full()),
               context=Qt.ApplicationShortcut)
-    esc = QShortcut(QKeySequence(Qt.Key_Escape), window, activated=lambda: set_full(False),
-                    context=Qt.WindowShortcut)      # (Esc: out of full screen too, only while in it)
-    esc.setEnabled(False)
-    full.toggled.connect(esc.setEnabled)
+    fps = tools.addAction("FPS counter")            # (the 3D views' frame rate, off at start: user 13 December 2026)
+    fps.setCheckable(True)
+
+    def show_fps(on: bool) -> None:
+        try:
+            from ui.common import sim_view
+            sim_view.FPS_SHOWN[0] = bool(on)
+        except Exception:
+            pass
+        for w in QApplication.topLevelWidgets():
+            for v in [w] + w.findChildren(QWidget):
+                if hasattr(v, "set_fps_visible"):
+                    v.set_fps_visible(on)
+    fps.toggled.connect(show_fps)
+    tools.aboutToShow.connect(lambda: fps.setChecked(_fps_on()))
     helpm = bar.addMenu("&Help")
     helpm.addAction("About...", about)
     QShortcut(QKeySequence("Ctrl+Q"), window, activated=window.close)
+    PauseMenu(window, bar)                           # (the keys in the pause menu, Esc: user 13 December 2026)
     if place is not None:
         place(bar)
-    else:
-        window.setMenuBar(bar)
     return bar
+
+
+def _fps_on() -> bool:
+    try:
+        from ui.common import sim_view
+        return bool(sim_view.FPS_SHOWN[0])
+    except Exception:
+        return False
+
+
+class PauseMenu(QObject):
+    """The pause menu (user, 13 December 2026): File / Tools / Help no longer on screen; they are in a box at the
+    window's centre, in the look of the 3D view's centre notice (black, a 1 px grey frame), shown and hidden by Esc,
+    shown while no file is open (the window's title has no " - <file>"). It does not pause the play. A native child
+    window of the main window, raised over the 3D view (a separate top-level window showed the view through it)."""
+
+    WIDTH_CHARS = 44
+
+    def __init__(self, window, bar: QMenuBar):
+        super().__init__(window)
+        from PyQt5.QtWidgets import QFrame, QLabel, QVBoxLayout
+        from . import tokens as T
+        self.window = window
+        box = QFrame(window)
+        box.setObjectName("pause_menu")
+        box.setAttribute(Qt.WA_NativeWindow)
+        box.setAttribute(Qt.WA_StyledBackground, True)
+        box.setStyleSheet(f"#pause_menu {{ background: {T.SURFACE}; border: 1px solid {T.LINE_2}; }}")
+        lay = QVBoxLayout(box)
+        lay.setContentsMargins(12, 10, 12, 12)
+        lay.setSpacing(8)
+        self.title = QLabel()
+        self.title.setAlignment(Qt.AlignCenter)
+        self.title.setStyleSheet(f"color: {T.TEXT_2}; background: transparent;")
+        lay.addWidget(self.title)
+        bar.setProperty("pause_menu", True)
+        bar.setStyleSheet("QMenuBar { border: none; background: transparent; }")
+        lay.addWidget(bar, 0, Qt.AlignHCenter)
+        self.box, self.bar = box, bar
+        self._user_shown: Optional[bool] = None       # (Esc's choice once a file is open)
+        QShortcut(QKeySequence(Qt.Key_Escape), window, activated=self.toggle, context=Qt.WindowShortcut)
+        window.windowTitleChanged.connect(lambda _t: self.refresh())
+        window.installEventFilter(self)
+        window._pause_menu = self
+        self.refresh()
+
+    def loaded(self) -> bool:
+        return " - " in self.window.windowTitle()
+
+    def toggle(self) -> None:
+        self._user_shown = not self.box.isVisible()
+        self.refresh()
+
+    def refresh(self) -> None:
+        loaded = self.loaded()
+        if not loaded:
+            self._user_shown = None
+        name = self.window.windowTitle().split(" - ", 1)[1] if loaded else ""
+        self.title.setText(f"PAUSED - {name}".upper() if loaded else "WAITING FOR MISSION FILE")
+        show = (not loaded) if self._user_shown is None else self._user_shown
+        if loaded and self._user_shown is None:
+            show = False
+        self.box.setVisible(show)
+        if show:
+            self.place()
+            self.box.raise_()
+
+    def place(self) -> None:
+        fm = self.title.fontMetrics()
+        w = max(self.box.sizeHint().width(), fm.horizontalAdvance("M" * self.WIDTH_CHARS) + 24)
+        h = self.box.sizeHint().height()
+        self.box.setFixedSize(w, h)
+        c = self.window.rect().center()
+        self.box.move(c.x() - w // 2, c.y() - h // 2)
+
+    def eventFilter(self, obj, event) -> bool:
+        if obj is self.window and event.type() in (QEvent.Resize, QEvent.Show) and self.box.isVisible():
+            self.place()
+            self.box.raise_()
+        return False
 
 
 def keys_on_column(split, bar: QMenuBar):
@@ -180,9 +270,11 @@ def keys_on_column(split, bar: QMenuBar):
     lay = QVBoxLayout(holder)
     lay.setContentsMargins(0, 0, 0, 0)
     lay.setSpacing(0)
-    bar.setStyleSheet("QMenuBar { border-bottom: none; }")   # (no rule under the keys: user 13 Dec 2026, option A)
-    lay.addWidget(bar)
-    lay.addSpacing(6)                                # (a gap under the keys: user 13 December 2026, declutter)
+    in_pause = bar is None or bool(bar.property("pause_menu"))   # (the keys in the pause menu: user 13 Dec 2026)
+    if not in_pause:
+        bar.setStyleSheet("QMenuBar { border-bottom: none; }")   # (no rule under the keys: user 13 Dec 2026)
+        lay.addWidget(bar)
+        lay.addSpacing(6)                            # (a gap under the keys: user 13 December 2026, declutter)
     hidden = split.widget(0).isHidden()
     old = split.replaceWidget(0, holder)
     lay.addWidget(old, 1)
@@ -192,7 +284,7 @@ def keys_on_column(split, bar: QMenuBar):
 
     def fit(*_a) -> None:                           # the column hidden: just the keys' width, the rest to the view
         shown = old.isVisibleTo(holder)
-        holder.setMaximumWidth(16777215 if shown else bar.sizeHint().width())
+        holder.setMaximumWidth(16777215 if shown or in_pause else bar.sizeHint().width())
         sizes = split.sizes()
         need = holder.sizeHint().width()
         iv = max(range(len(sizes)), key=lambda i: sizes[i]) if sizes else 0   # (the view: the widest)
@@ -208,6 +300,8 @@ def keys_on_column(split, bar: QMenuBar):
 def keys_to(holder, bar: QMenuBar) -> None:
     """The function keys moved on top of another column made by keys_on_column (a window whose pages each have their
     own left column, the mission preparation's: the one bar follows the page shown)."""
+    if bar is None or bar.property("pause_menu"):    # (the keys in the pause menu: user 13 December 2026)
+        return
     lay = holder.layout()
     if lay.indexOf(bar) != 0:
         lay.insertWidget(0, bar)                     # (taken out of the column it was in)

@@ -79,14 +79,13 @@ class PlayerWindow(QMainWindow):
         ll.setContentsMargins(0, 0, 0, 0)
         ll.setSpacing(0)
         bar = getattr(self, "_keys", None)
-        if bar is not None:                              # (option A, user 13 December 2026: the keys over the options
-            col = QWidget()                              #  column only, no rule under them; the rule between the
-            cv = QVBoxLayout(col)                        #  columns from the top; ALARMS level with 3D VIEW)
+        if bar is not None and bar.property("pause_menu"):   # (the keys in the pause menu: user 13 December 2026)
+            bar = None
+        if theme.rationalised():                         # (the options column alone, the rule between the columns
+            col = QWidget()                              #  from the top, ALARMS level with 3D VIEW: user 13 Dec
+            cv = QVBoxLayout(col)                        #  2026; the keys in the pause menu)
             cv.setContentsMargins(0, 0, 0, 0)
             cv.setSpacing(0)
-            bar.setStyleSheet("QMenuBar { border-bottom: none; }")
-            cv.addWidget(bar)
-            cv.addSpacing(6)
             cv.addWidget(self.view.side_panel, 1)
             self._column = col
             ll.addWidget(col)

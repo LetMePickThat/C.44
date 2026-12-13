@@ -282,6 +282,7 @@ VIEW_BUTTON_IDLE = float(P.get("tool.display.sim_view_button_idle"))
 ARROW_DEG = 25.0                                  # the arrowhead's wings from its shaft (D)
 SCREEN_MARGIN = 1.2                               # dashes cut beyond this x the view's half-width and half-height
 FOLLOW_MIN_KM = 50.0                              # "follow the ship": framed span at least this
+FPS_SHOWN = [False]                               # the frame-rate counter shown (Tools > FPS counter, off at start)
 TRIAD_FRAC = 0.03                                 # ship triad length, share of the camera distance
 TEXTURE_DIR = cgeo.MOON_TEXTURE_PATH.parent       # assets/textures (equirectangular, 2:1)
 TEXTURE_FILES = {"earth": "earth2.jpg", "moon": "moon.jpg", "sun": "sun.jpg"}   # the Earth: earth2 (user, 29 October 2026)
@@ -3790,8 +3791,15 @@ class SimView(QWidget):
         a.GetPositionCoordinate().SetCoordinateSystemToNormalizedViewport()
         a.GetPositionCoordinate().SetValue(0.99, 0.985)
         a.PickableOff()
+        a.SetVisibility(FPS_SHOWN[0])                  # (off by default, Tools > FPS counter: user 13 Dec 2026)
         self.plotter.renderer.AddViewProp(a)
         self._fps_actor = a
+
+    def set_fps_visible(self, on: bool) -> None:
+        """Tools > FPS counter (ui/theme/chrome)."""
+        if getattr(self, "_fps_actor", None) is not None:
+            self._fps_actor.SetVisibility(bool(on))
+            self._render()
 
     def _perf(self):
         """R5m-e: the player's perf log while the radar runs, else None (nothing timed)."""

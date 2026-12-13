@@ -83,7 +83,7 @@ class ViewNotice:
         for a in self._actors:
             renderer.AddViewProp(a)
         renderer.AddObserver("StartEvent", lambda *_a: self._place())
-        self.set("wait")
+        self.set("off")                                # (no file: the pause menu says WAITING FOR MISSION FILE)
 
     # ------------------------------------------------------------------------------------------------------------
     def set(self, mode: str, text: Optional[str] = None, frac: Optional[float] = None) -> None:
