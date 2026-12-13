@@ -97,6 +97,8 @@ def main() -> int:
         except Exception:  # noqa: BLE001 -- only the taskbar's icon is lost
             pass
     app = QApplication(sys.argv)
+    from ui import theme
+    theme.apply(app)                       # the rationalised look, or the former one: RADAR_THEME=classic
     app.setWindowIcon(QIcon(ICON))         # the window's title bar and the taskbar (user, 10 November 2026)
     from ui.suite import controls as uc
     app._wheel = uc.wheel_scrolls_page(app)   # the wheel scrolls the page, never changes a value (user)

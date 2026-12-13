@@ -37,6 +37,8 @@ def main() -> int:
     prefer_high_performance_gpu()
     set_app_id()
     app = QApplication(sys.argv)
+    from ui import theme
+    theme.apply(app)                       # the rationalised look, or the former one: RADAR_THEME=classic
     app.setWindowIcon(QIcon(ICON))
     from ui.suite import controls as uc
     app._wheel = uc.wheel_scrolls_page(app)
