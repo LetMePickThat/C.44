@@ -1368,6 +1368,7 @@ def _place_halo(p, act, centre, radius_km: float) -> None:
 _Labels = v3.Labels                               # labels at 3D points (shared: suite/view3d.py)
 
 
+TRACK_SEL = "<track>"                             # a radar track's selection key: TRACK_SEL + its number (user 13 Dec)
 BODY_SEL = "<body>"                               # a celestial body's selection key: BODY_SEL + its name
 CELESTIAL_INFO = TEXTURE_DIR.parent / "celestial_info.json"   # the Info box of a body (display only)
 
@@ -2468,6 +2469,7 @@ class SimView(QWidget):
         level, mode). The radar's estimate only (never Truth)."""
         name = f"{DYN}radar_tracks"
         trs = self.radar.tracks() if (self._radar_shows_plots() and hasattr(self.radar, "tracks")) else []
+        self._track_pts, self._track_rows = {}, {}
         if not trs:
             self._poly(name, np.zeros((0, 3)))
             self._poly(f"{DYN}radar_track_vel", np.zeros((0, 3)))
@@ -2516,6 +2518,9 @@ class SimView(QWidget):
                 self._poly(f"{DYN}radar_track_proj", self._to_plane(p0), rgb=rgb_, style="points",
                            point_size=TRACK_SIZE_PX, render_points_as_spheres=False, lighting=False)
         rgb = np.array([_rgb(track_color(t["mode"], int(t["level"]))) for t in trs], np.uint8)
+        # selectable in every view (user, 13 December 2026): where drawn, with what the radar knows of it
+        self._track_pts = {f"{TRACK_SEL}{t['track']}": p0[k] for k, t in enumerate(trs)}
+        self._track_rows = {f"{TRACK_SEL}{t['track']}": dict(t, _r=pos[k], _v=vel[k]) for k, t in enumerate(trs)}
         self._poly(name, p0, rgb=rgb, style="points", point_size=TRACK_SIZE_PX, render_points_as_spheres=False,
                    lighting=False)
         n = len(trs)
@@ -4844,7 +4849,9 @@ class SimView(QWidget):
             sel = None                                    # no square around it; user, 11 November 2026)
         if sel and sel.startswith(MT_SEL):                # a multitrack: its first member's
             sel = sel[len(MT_SEL):].split("|")[0]
-        if sel and sel in getattr(self, "_mt_of", {}):    # absorbed in a multitrack: around it (user)
+        if sel and sel.startswith(TRACK_SEL):             # a radar track: where it is drawn (none once gone)
+            q = getattr(self, "_track_pts", {}).get(sel)
+        elif sel and sel in getattr(self, "_mt_of", {}):    # absorbed in a multitrack: around it (user)
             q = np.asarray(self._mt_of[sel], float)
         elif sel and not sel.startswith(BODY_SEL):
             if self._global():
@@ -5853,6 +5860,9 @@ class SimView(QWidget):
         if self.node.target is not None and not any(self.node.owns("ship" if b == OWNSHIP else b) for b in members):
             self.node.release()                       # another body or nothing: the manoeuvre let go (user)
             self._draw_frame()
+        if best is not None and best.startswith(TRACK_SEL):   # a radar track: its Info and square only
+            self._select(best)
+            return
         if best is not None:
             self._select(best)
             self.picked.emit(best)                    # the editor's tree follows (user, 29 October 2026)
@@ -5895,6 +5905,7 @@ class SimView(QWidget):
             pts = {(OWNSHIP if i == 0 else oid): r[i] for i, oid in enumerate(self.truth.ids) if np.isfinite(r[i, 0])}
         else:
             pts = dict(getattr(self, "_screen_pts", {}), **{OWNSHIP: np.zeros(3)})
+        pts.update(getattr(self, "_track_pts", {}))              # the radar's tracks (user, 13 December 2026)
         for key, q in getattr(self, "_mt_click", {}).items():     # a multitrack: one target, its members not
             for oid in key[len(MT_SEL):].split("|"):
                 pts.pop(oid, None)
@@ -5945,7 +5956,7 @@ class SimView(QWidget):
     def _rows_of(self, key: Optional[str]) -> Optional[np.ndarray]:
         """The truth rows of a selection key (OWNSHIP, an object, a multitrack: its members); None: a celestial body,
         nothing, or bodies absent from this run."""
-        if not key or key.startswith(BODY_SEL):
+        if not key or key.startswith(BODY_SEL) or key.startswith(TRACK_SEL):
             return None
         tr = self.truth
         ids = key[len(MT_SEL):].split("|") if key.startswith(MT_SEL) else [key]
@@ -6122,6 +6133,38 @@ class SimView(QWidget):
             lines.append(_kv(oid, _dist_text(float(np.linalg.norm(d))) if np.isfinite(d[0]) else "not there"))
         self._set_info("\n".join(lines), symbol_path(ident, cls, multi=True))
 
+    def _show_track_info(self, key: str) -> None:
+        """A radar track's Info (user, 13 December 2026): what the radar and the CMS know of it, never Truth."""
+        t = getattr(self, "_track_rows", {}).get(key)
+        if t is None:
+            self._set_info("\n".join([_kv("track", key[len(TRACK_SEL):]), _kv("state", "no longer held")]))
+            return
+        r, v = np.asarray(t["_r"], float), np.asarray(t["_v"], float)
+        rng = float(np.linalg.norm(r))
+        u = r / max(rng, 1e-12)
+        az = math.degrees(math.atan2(u[1], u[0])) % 360.0
+        el = math.degrees(math.asin(max(-1.0, min(1.0, float(u[2])))))
+        lines = [_kv("track", f"T{t['track']}"), _kv("mode", str(t["mode"]).upper()), _kv("level", f"L{t['level']}"),
+                 _kv("sector", str(t.get("sector", ""))), _kv("updates", f"{t.get('updates', 0)}"),
+                 _kv("age", f"{self.t - float(t.get('t_born_s', self.t)):.1f} s"),
+                 _kv("range", f"{rng:.1f} km (sigma {float(t.get('sigma_r_km', float('nan'))):.2f} km)"),
+                 _kv("azimuth / elevation", f"{az:.2f} / {el:+.2f} deg (sigma {float(t['sigma_deg']):.3f} deg)"),
+                 _kv("range rate", f"{1e3 * float(u @ v):+.0f} m/s"),
+                 _kv("relative speed", f"{float(np.linalg.norm(v)):.3f} km/s")]
+        ch = t.get("char") or {}
+        for k_, lab in (("rcs_s", "RCS S"), ("rcs_ku", "RCS Ku")):    # (mean, spread, measures)
+            m_ = ch.get(k_)
+            if m_ and m_[0] is not None:
+                lines.append(_kv(lab, f"{m_[0]:.1f} dBsm" + (f" (spread {m_[1]:.1f} dB" if m_[1] is not None else " (")
+                                 + f", {m_[2]} measures)"))
+        if ch.get("manoeuvre_z") is not None:
+            lines.append(_kv("manoeuvre z", f"{float(ch['manoeuvre_z']):.2f}"))
+        probs = t.get("class_probs") or {}
+        if probs:
+            top = sorted(probs.items(), key=lambda kv: -kv[1])[:4]
+            lines.append(_kv("classes (CMS)", "  ".join(f"{c} {p_:.2f}" for c, p_ in top)))
+        self._set_info("\n".join(lines))
+
     def _set_info(self, text: str, icon: Optional[str] = None) -> None:
         """The information on the selected body, in the Info box of the side column (empty: no body chosen); icon:
         the object's symbol, beside its name."""
@@ -6140,6 +6183,9 @@ class SimView(QWidget):
             return
         if self.selected.startswith(MT_SEL):
             self._show_multitrack_info(self.selected[len(MT_SEL):].split("|"))
+            return
+        if self.selected.startswith(TRACK_SEL):
+            self._show_track_info(self.selected)
             return
         if self.selected not in self.g.ids:
             self._set_info("")
