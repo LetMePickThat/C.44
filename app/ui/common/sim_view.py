@@ -5278,7 +5278,6 @@ class SimView(QWidget):
                 self._frame_global()
             else:
                 self._frame_ship()
-        self._style_bodies()
         with Timed(log, "view.plots"):
             self._draw_detections()
             self._draw_tracks()
@@ -5290,6 +5289,7 @@ class SimView(QWidget):
             self._draw_encounter()
         with Timed(log, "view.hide"):
             self._hide_unused()
+            self._style_bodies()                      # (after: a body hidden this frame takes its wire along)
         with Timed(log, "view.boxes"):
             self._place_boxes()
         with Timed(log, "view.info"):
@@ -5301,8 +5301,11 @@ class SimView(QWidget):
         """CEL OBJS PART / FULL (user, 13 December 2026): PART, every celestial body as a wire sphere in its colour
         (meridians and parallels every WIRE_STEP_DEG, the far side hidden by the body drawn black, no texture, no
         lighting); FULL, as built (its texture and lighting given back)."""
-        part = not self.tg_bodies_full.isChecked()
-        kept = self.__dict__.setdefault("_body_looks", {})
+        part = self.cb_bodies.isChecked() and not self.tg_bodies_full.isChecked()   # (CEL OBJS off: the central
+        kept = self.__dict__.setdefault("_body_looks", {})                             # body alone, as built)
+        for name, a in list(self.plotter.actors.items()):   # every wire hidden, then shown on its body only
+            if name.endswith("_wire") and hasattr(a, "SetVisibility"):
+                a.SetVisibility(False)
         for name, a in list(self.plotter.actors.items()):
             if not (name.startswith("body_") or name.startswith(f"{DYN}sbody_")) or not hasattr(a, "GetProperty") \
                     or name.endswith("_wire"):
@@ -5324,8 +5327,13 @@ class SimView(QWidget):
                 if wire is None:
                     wire = self._wire_sphere(name, a, WIRE_COLORS.get(key, WIRE_MOON if key in MOON_DATA
                                                                       else WIRE_PLANET))
-                wire.SetUserMatrix(a.GetUserMatrix())
-                wire.SetVisibility(a.GetVisibility())
+                m = a.GetUserMatrix()                           # (a copy: the body's matrix object may change)
+                if m is not None:
+                    from vtkmodules.vtkCommonMath import vtkMatrix4x4
+                    mm = wire.GetUserMatrix() or vtkMatrix4x4()
+                    mm.DeepCopy(m)
+                    wire.SetUserMatrix(mm)
+                wire.SetVisibility(bool(a.GetVisibility()) and self.cb_bodies.isChecked())
             else:
                 if a.GetTexture() is None and tex is not None or prop.GetLighting() != lit:
                     a.SetTexture(tex)
