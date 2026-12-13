@@ -233,14 +233,30 @@ class UiSize(QObject):
         self.label = QLabel()
         self.show()
 
+    EDGE = "#6c7279"                  # the frames' grey (ui/theme/tokens LINE_2)
     COMPACT = False                   # the mission look (ui/theme): "TAC VIEW UI SZE", - and +, no percentage
                                       # (user, 13 December 2026)
 
     def widget(self) -> QWidget:
         """Its line of the options panel."""
-        if self.COMPACT:
-            self.label.setVisible(False)
-            return row(QLabel("TAC VIEW UI SZE"), self.minus, self.plus)
+        if self.COMPACT:                  # one strip of the keys' height: the legend in its box, + and - joined
+            self.label.setVisible(False)     # in square boxes (user, 13 December 2026)
+            from PyQt5.QtWidgets import QHBoxLayout
+            legend = QLabel("TAC VIEW UI SZE")
+            h = legend.fontMetrics().height() + 8          # (the option keys' height, controls.Toggle)
+            legend.setFixedHeight(h)
+            legend.setStyleSheet(f"QLabel {{ border: 1px solid {self.EDGE}; padding: 0 8px; }}")
+            strip = QWidget()
+            lay = QHBoxLayout(strip)
+            lay.setContentsMargins(0, 0, 0, 0)
+            lay.setSpacing(0)
+            lay.addWidget(legend)
+            for b in (self.plus, self.minus):
+                b.setFixedSize(h, h)
+                b.setStyleSheet("QPushButton { padding: 0; min-height: 0; border-left: none; }")   # (edges shared)
+                lay.addWidget(b)
+            return strip
+        return row(QLabel("UI size"), self.minus, self.label, self.plus)
         return row(QLabel("UI size"), self.minus, self.label, self.plus)
 
     def step(self, k: int) -> None:
