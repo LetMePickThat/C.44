@@ -73,6 +73,7 @@ class Engine:
         secs = {s["id"]: s for s in self.mission.get("sectors", [])}
         volume = {sid: (float(s.get("range_km", 0.0)), float(s.get("v_close_max_mps", 0.0))) for sid, s in secs.items()}
         self.outcome = Outcome(self.tables, seed, false_alarms_per_pointing(res, self.sched.scans), volume)
+        self.outcome.plans = self.sched.plans       # (the range ambiguity model: the looks' waveforms)
         if res.get("relief"):                       # (user, 10 December 2026: the relief's false alarms, the laws
             from .fastengine import FastEngine      # of the fast engine: its pointings, weights and ranges)
             fe_ = FastEngine(inputs, mission, seed=seed, tables_path=tables_path)
@@ -87,6 +88,9 @@ class Engine:
             self.outcome.gate = lambda t, d, sid: self.ground.one(t, d, guards.get(sid, 0.0))
         r_max = max([v[0] for v in volume.values()] + [0.0])
         self.lookahead_s = 2.0 * r_max / C_KMPS + 1e-3
+        if self.outcome.listen:
+            r_max = max([r_max] + [v[1] for v in self.outcome.listen.values() if math.isfinite(v[1])])
+        self.outcome.stray_keep_s = 2.0 * (2.0 * r_max / C_KMPS) + 0.25    # (strays kept for the looks still to judge)
         # (gap A, radar/loop/pointing.py) the pointings of the volumes not tied to the ship follow them
         self._sid_ix = {sid: i for i, sid in enumerate(secs)}
         self.pointer = Pointer(mission, inputs.nav, list(secs), nav_many=inputs.nav_many)
@@ -160,7 +164,7 @@ class Engine:
                 r_l = lw[1]
             d = self.cm.decision_s(sid, lk.t_s, r_l)
             self._items.append(((d, lk.t_s, BANDS.index(lk.band), lk.face, q), cycle_of(d, self.q), "look",
-                                (lk, pd, dur, sid, i)))
+                                (lk, pd, dur, sid, i, r_l)))
         now = sorted((x for x in self._items if x[1] <= k), key=lambda x: x[0])
         self._items = [x for x in self._items if x[1] > k]
         inject = False
@@ -168,10 +172,10 @@ class Engine:
             if kind == "conf":
                 inject |= self.cm.judge_stage(pl[0], pl[1], self._next_conf_id, self.inputs.oracle) is not None
                 continue
-            lk, pd, dur, sid, i = pl
+            lk, pd, dur, sid, i, r_l = pl
             lk = replace(lk, look_id=self._lid)
             self._lid += 1
-            ech, det = self.outcome.look(lk, self.inputs.oracle(lk), self.sched.slots(lk.band), pd)
+            ech, det = self.outcome.look(lk, self.inputs.oracle(lk), self.sched.slots(lk.band), pd, r_l)
             st.looks.append(lk)
             st.echoes.extend(ech)
             st.detections.extend(det)

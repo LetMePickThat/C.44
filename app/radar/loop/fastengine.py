@@ -18,8 +18,8 @@ manager cycles in the order of their decision instants (FastEngine). A Step keep
 """
 from __future__ import annotations
 
+import heapq
 import math
-from dataclasses import replace
 from typing import Dict, List, Optional
 
 import numpy as np
@@ -33,7 +33,7 @@ from .engine import reuse_tables_path
 from .plan import played as played_plan
 from .fastsched import BANDS, FastScheduler
 from .interface import Echo, Look, RadarInputs
-from .outcome import Detection, Outcome, false_alarms_per_pointing, listen_weights
+from .outcome import AMB_ON, Detection, Outcome, false_alarms_per_pointing, listen_weights
 from .confirm import CONF_LOOK_ID0, ConfirmManager, cycle_of
 from .pointing import Pointer
 
@@ -190,6 +190,8 @@ class FastEngine:
         volume = {sid: (float(s.get("range_km", 0.0)), float(s.get("v_close_max_mps", 0.0))) for sid, s in secs.items()}
         fa = false_alarms_per_pointing(res, self.sched.scans)
         self.outcome = Outcome(self.tables, seed, fa, volume)                # (its generator: the echoes' draws)
+        self.outcome.plans = self.sched.plans       # (the range ambiguity model: the looks' waveforms)
+        self.outcome.collect_new = True
         self.rng_fa_n = np.random.default_rng([int(seed), 6404])
         self.rng_fa_d = np.random.default_rng([int(seed), 6405])
         r_max = max([v[0] for v in volume.values()] + [0.0])
@@ -253,12 +255,16 @@ class FastEngine:
         self.cm.eclipsed = lambda band, t_rx: self._eclipsed(band, t_rx)    # (the search's rule, B3)
         self.q = self.cm.q
         self.p_rtt = np.full(n_p, 0.0)
+        self.p_rl = np.full(n_p, 0.0)              # (range ambiguity) the range each pointing's look processes
         for p in range(n_p):
             if s.p_sector[p] < 0:
                 continue
             sid = s.sector_ids[int(s.p_sector[p])]
             r_l = float(self.p_listen[p]) if math.isfinite(float(self.p_listen[p])) else volume.get(sid, (0.0,))[0]
             self.p_rtt[p] = self.cm.decision_s(sid, 0.0, r_l)
+            self.p_rl[p] = r_l
+        self.p_w = 2.0 * self.p_rl / C_KMPS        # its listening window (s)
+        self.outcome.stray_keep_s = 2.0 * float(self.p_w.max(initial=0.0)) + 0.25
         self.chunk_k = max(1, int(round(SCHED_CHUNK_S / self.q)))
         self.k_c = cycle_of(float(t0_s), self.q)              # the scheduler is final up to this cycle
         if self.k_c > 0:
@@ -390,7 +396,19 @@ class FastEngine:
         kstar = None
         oracle = self.inputs.oracle
         out = self._out
-        for pos in np.flatnonzero(inter).tolist():
+        oc = self.outcome
+        amb = oc.plans is not None and AMB_ON
+        if amb and len(srch):                    # (range ambiguity) the looks a stray echo returns in are visited
+            s_pos = np.flatnonzero(is_s)
+            s_t, s_f, s_b = P["t"][srch], P["face"][srch], P["band"][srch]
+            s_w = self.p_w[P["p"][srch]]
+            if any(oc.strays.values()):
+                inter[s_pos] |= oc.has_strays_in(s_f, s_b, s_t, s_w)
+        todo = np.flatnonzero(inter).tolist()           # (sorted: a heap)
+        seen = inter
+        oc.new_strays.clear()
+        while todo:
+            pos = heapq.heappop(todo)
             it = int(order[pos])
             if kstar is not None and ci_all[it] > kstar:
                 break
@@ -413,6 +431,18 @@ class FastEngine:
                 if fa_n[r] > 0:
                     dets.extend(self._false_alarms(lk, p, int(fa_n[r]),
                                                    float(gate_r[r]) if gate_r is not None else math.inf))
+                if amb and self.p_valid[p]:
+                    if oc.strays.get((int(lk.face), lk.band)):
+                        dets.extend(self._offer(lk, p))
+                    if oc.new_strays:                    # (the looks of this round they return in, judged later)
+                        for t_rx, f_, b_ in oc.new_strays:
+                            hit = np.flatnonzero((s_f == f_) & (s_b == BANDS.index(b_)) & (s_t <= t_rx)
+                                                 & (s_t + s_w >= t_rx))
+                            for q_ in s_pos[hit].tolist():
+                                if q_ > pos and not seen[q_]:
+                                    seen[q_] = True
+                                    heapq.heappush(todo, q_)
+                        oc.new_strays.clear()
                 kc = None
                 if dets and s.p_sector[p] >= 0:
                     sid = s.sector_ids[int(s.p_sector[p])]
@@ -498,7 +528,7 @@ class FastEngine:
 
     # ------------------------------------------------------------------------------------------------- outcome
     def _judge(self, lk: Look, echoes: List[Echo], p: int):
-        """radar.loop.outcome.Outcome.look for the echoes (the false alarms apart)."""
+        """radar.loop.outcome.Outcome.look for the echoes (the false alarms apart): Outcome.judge."""
         if not self.p_valid[p]:
             return list(echoes), []
         oc = self.outcome
@@ -507,16 +537,20 @@ class FastEngine:
         st = self.tables.sectors[sid]
         bm = st.models[i]
         n, thr = int(st.n_samples[i]), float(st.threshold[i])
-        out, det = [], []
-        for idx, e in enumerate(echoes):
-            snr = oc.mean_snr_db(lk, e) - oc._drawn_losses_db(bm)
-            out.append(replace(e, snr_db=snr))
-            lam = 10.0 ** (snr / 10.0)
-            z = 0.5 * float(oc.rng.noncentral_chisquare(2 * n, max(2.0 * lam, 1e-300)))
-            if z > thr and not self._eclipsed(lk.band, lk.t_s + 2.0 * e.range_km / C_KMPS):
-                det.append(Detection(lk.look_id, lk.t_s, lk.face, lk.band, e.range_km, e.range_rate_mps,
-                                     e.off_u_deg, e.off_v_deg, snr, idx))
-        return out, det
+        return oc.judge(lk, echoes, bm, n, thr, lambda t: self._eclipsed(lk.band, t),
+                        oc.wave(sid, i, float(self.p_rl[p])))
+
+    def _offer(self, lk: Look, p: int) -> List[Detection]:
+        """(range ambiguity) the stray echoes returning while the look listens: Outcome.offer."""
+        oc = self.outcome
+        sid = self.sched.sector_ids[int(self.sched.p_sector[p])]
+        i = int(self.sched.p_bin[p])
+        wave = oc.wave(sid, i, float(self.p_rl[p]))
+        if wave is None:
+            return []
+        st = self.tables.sectors[sid]
+        return oc.offer(lk, wave, st.models[i], int(st.n_samples[i]), float(st.threshold[i]),
+                        lambda t: self._eclipsed(lk.band, t))
 
     def _false_alarms(self, lk: Look, p: int, count: int, gate_km: float = math.inf) -> List[Detection]:
         """count false alarms of the look, drawn as radar.loop.outcome.Outcome.look draws them (its own generator), out to
