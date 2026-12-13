@@ -76,7 +76,7 @@ def test_positions_in_the_drawn_layout():
     """Every cell inside the panel, no overlap; packs apart more than cells, the magazines apart more than packs."""
     pytest.importorskip("PyQt5")
     from ui.common.vls_panel import layout
-    width = 420
+    width = 560                                   # (cells 20 px at least since 13 December 2026: the grid ~460 px)
     s, pos, grid_h, labels = layout(width, 12)
     assert len(set(pos.values())) == 128 and grid_h == pos["A8"][1] + s
     assert all(4 <= x and x + s <= width - 4 for x, _y in pos.values())

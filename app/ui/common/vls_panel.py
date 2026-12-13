@@ -24,7 +24,7 @@ GAP_CELL = 0.13          # between the cells of a pack
 GAP_PACK_X = 0.78        # between packs, across
 GAP_PACK_Y = 0.45        # between packs, down
 GAP_MAG = 2.4            # between magazine 1 and the row numbers of magazine 2
-CELL_MIN, CELL_MAX = 20, 40          # the cell's side at HMI SIZE 100 %, px (a K per quadrant: user 13 Dec)
+CELL_MIN, CELL_MAX = 24, 40          # the cell's side at HMI SIZE 100 %, px (a K per quadrant readable: user 13 Dec)
 TEXT_MIN_PX = 7          # a type code smaller than this is not drawn
 PAD = 4
 

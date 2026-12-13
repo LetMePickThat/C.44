@@ -93,7 +93,7 @@ All colours are tokens of `ui/theme/tokens.py`.
 - K cell: the cell divided in four quadrants by 1 px lines; the top-left, top-right and bottom-left quadrants are the
   three places, each green (its state's fill) with its "K" while it holds its round, empty once the round is gone; the
   bottom-right quadrant is always empty.
-- Cell side 20 to 40 px at HMI SIZE 100 % (raised from 14-32 so that a quadrant holds its K); the panel's least width
+- Cell side 24 to 40 px at HMI SIZE 100 % (raised from 14-32 so that a quadrant holds a readable K); the Player's right column is at least the panel's least width (about 550 px at 100 %, the Info column's former width); the panel's least width
   grows accordingly.
 - Summary under the magazines, one line per load: rounds left / rounds at start, e.g. `K+ 61 / 64`,
   `K 158 / 164 (56 cells x3)`.
@@ -105,7 +105,7 @@ the 3D view replaces it.
 
 ## 6. Demo scenario
 
-TEST_MOON_MASS_RAID carries a demo loadout (user, 13 December 2026): K+ and K packs, every state, partly spent K cells. Other scenarios have no `vls` block: the grid is drawn empty with "NO VLS DATA".
+TEST_MOON_MASS_RAID carries a demo loadout (user, 13 December 2026): rows 1-4 K+ (A1-P4), rows 5-8 K (A5-P8), every state, partly spent K cells. Other scenarios have no `vls` block: the grid is drawn empty with "NO VLS DATA".
 
 ## 7. Hooks for a later model
 

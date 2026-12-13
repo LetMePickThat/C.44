@@ -61,11 +61,11 @@
       "booster": true
      },
      "E3-H4": {
-      "type": "KKV"
-     },
-     "E5-H6": {
       "type": "KKV",
       "booster": true
+     },
+     "E5-H6": {
+      "type": "KKV"
      },
      "E7-H8": {
       "type": "KKV"
@@ -94,6 +94,9 @@
      },
      "M5-P6": {
       "type": "KKV"
+     },
+     "M7-P8": {
+      "type": "KKV"
      }
     },
     "cells": {
@@ -103,17 +106,14 @@
      "C3": {
       "state": "in_use"
      },
-     "D5": {
-      "state": "assigned"
-     },
-     "H8": {
-      "state": "empty"
-     },
      "J1": {
       "state": "assigned"
      },
      "N3": {
       "state": "fault"
+     },
+     "D5": {
+      "state": "assigned"
      },
      "J5": {
       "state": "in_use"
@@ -124,11 +124,14 @@
      "L7": {
       "count": 1
      },
+     "F6": {
+      "count": 2
+     },
      "O6": {
       "state": "assigned"
      },
-     "F3": {
-      "count": 2
+     "H8": {
+      "state": "empty"
      }
     }
    }

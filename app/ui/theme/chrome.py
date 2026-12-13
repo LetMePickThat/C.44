@@ -340,7 +340,10 @@ def plain_message_box(box) -> None:
     box.setIcon(QMessageBox.NoIcon)
     box.setIconPixmap(QPixmap())
     box.setWindowFlags(box.windowFlags() | Qt.FramelessWindowHint | Qt.Dialog)
-    box.setStyleSheet(box.styleSheet() + f" QMessageBox {{ border: 1px solid {T.LINE_2}; }}")
+    box.setAttribute(Qt.WA_StyledBackground, True)     # (frameless: the box paints its own background and frame, else
+    box.setAttribute(Qt.WA_TranslucentBackground, False)  #  the 3D view showed through it: user 13 December 2026)
+    box.setAutoFillBackground(True)
+    box.setStyleSheet(box.styleSheet() + f" QMessageBox {{ background: {T.SURFACE}; border: 1px solid {T.LINE_2}; }}")
     import sys
     if sys.platform == "win32":
         try:

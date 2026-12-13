@@ -348,7 +348,8 @@ def test_nis_detects_burn():
     acc = np.array([0.08, 0.0, 0.0])                                  # 80 m/s2 along the line of sight from 120 s
     update(121.0, x0[0:3] + x0[3:6] * 121.0 + 0.5 * acc)
     assert tm.n_manoeuvre == n0 + 1 and lt.TrackManager.manoeuvring(tr, 121.0)
-    assert tr.nis[-1][0] > 100.0                                      # (the statistic kept: before the inflation)
+    assert tr.nis[-1][0] > lt._chi2_ppf(lt.MANOEUVRE_P, 3)         # (the statistic kept: before the inflation;
+    #   61 here: 40 m off with the noise and the prediction's covariance; the former bound 100 was a guess, never run)
     assert not lt.TrackManager.manoeuvring(tr, 121.0 + lt.MANOEUVRE_HOLD_S + 0.1)
 
 

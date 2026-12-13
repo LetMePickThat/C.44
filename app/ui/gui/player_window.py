@@ -81,6 +81,7 @@ class PlayerWindow(QMainWindow):
         def fit() -> None:                               # options and Info at the width they need, the view the rest
             total = split.width()
             side, info = self.view.side_width(), self.view.info_width()
+            info = max(info, self.vls.minimumSizeHint().width() + 8)   # (the VLS cells at their least side: user 13 Dec)
             split.setSizes([side, max(400, total - side - info), info])
         QTimer.singleShot(0, fit)
         if theme.rationalised():                         # (again at each HMI SIZE, once the new sizes are laid out)
