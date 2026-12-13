@@ -22,7 +22,7 @@ from typing import Callable, Optional
 
 from PyQt5.QtCore import QEvent, QObject, Qt
 from PyQt5.QtGui import QFont, QIcon, QKeySequence
-from PyQt5.QtWidgets import (QAbstractButton, QCheckBox, QGroupBox, QHeaderView, QLabel, QMainWindow, QMenu, QMenuBar,
+from PyQt5.QtWidgets import (QAbstractButton, QApplication, QCheckBox, QGroupBox, QHeaderView, QLabel, QMainWindow, QMenu, QMenuBar,
                              QRadioButton, QShortcut, QTabBar)
 
 # the same action, the same name, its shortcut shown (the window keeps its own QShortcut for the keys)
@@ -88,17 +88,41 @@ def install_menu_bar(window: QMainWindow, file_menu: QMenu, about: Callable[[], 
     full = tools.addAction("Full Screen\tF11")
     full.setCheckable(True)
 
+    # (not showFullScreen: an OpenGL window covering the whole screen is switched by Windows to an exclusive mode
+    # where the 3D view went black and the screen with it, user 13 December 2026; a frameless window one pixel
+    # taller than the screen instead, as Qt advises for OpenGL windows)
+    def is_full() -> bool:
+        return bool(getattr(window, "_full_on", False))
+
     def set_full(on: bool) -> None:
-        if on and not window.isFullScreen():
-            window._windowed_max = window.isMaximized()
-            window.showFullScreen()
-        elif not on and window.isFullScreen():
-            window.showMaximized() if getattr(window, "_windowed_max", True) else window.showNormal()
-        full.setChecked(window.isFullScreen())
+        if on and not is_full():
+            window._windowed = (window.isMaximized(), window.geometry())
+            scr = window.screen() if hasattr(window, "screen") else None
+            geo = (scr or QApplication.primaryScreen()).geometry()
+            window.setWindowFlag(Qt.FramelessWindowHint, True)
+            window.showNormal()
+            window.setGeometry(geo.adjusted(0, 0, 0, 1))
+            window.show()
+            window._full_on = True
+        elif not on and is_full():
+            was_max, geo = getattr(window, "_windowed", (True, None))
+            window.setWindowFlag(Qt.FramelessWindowHint, False)
+            window._full_on = False
+            if was_max:
+                window.showMaximized()
+            else:
+                window.showNormal()
+                if geo is not None:
+                    window.setGeometry(geo)
+        full.setChecked(is_full())
     full.toggled.connect(set_full)
-    tools.aboutToShow.connect(lambda: full.setChecked(window.isFullScreen()))
-    QShortcut(QKeySequence(Qt.Key_F11), window, activated=lambda: set_full(not window.isFullScreen()),
-              context=Qt.WindowShortcut)
+    tools.aboutToShow.connect(lambda: full.setChecked(is_full()))
+    QShortcut(QKeySequence(Qt.Key_F11), window, activated=lambda: set_full(not is_full()),
+              context=Qt.ApplicationShortcut)
+    esc = QShortcut(QKeySequence(Qt.Key_Escape), window, activated=lambda: set_full(False),
+                    context=Qt.WindowShortcut)      # (Esc: out of full screen too, only while in it)
+    esc.setEnabled(False)
+    full.toggled.connect(esc.setEnabled)
     helpm = bar.addMenu("&Help")
     helpm.addAction("About...", about)
     QShortcut(QKeySequence("Ctrl+Q"), window, activated=window.close)
