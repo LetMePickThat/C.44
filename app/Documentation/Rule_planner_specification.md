@@ -51,7 +51,7 @@ left to Claude; re-planning time: the lowest possible, measured at every step.
 | 5 | RF physics | declared closed at V6.55.1, no code change |
 | 6 | version of the planner | V6.60.0 at the end of P4, then raised per step |
 | 7 | follow-up | this file; phase `RP` of the progress page |
-| 8 | P6 (re-planning in the play) | right after P5, before the rest of V2; the x100 pace of the player stays in V2 |
+| 8 | P6 (re-planning in the play) | right after P5, before the rest of V7; the x100 pace of the player stays in V7 |
 
 ## 5. Steps
 

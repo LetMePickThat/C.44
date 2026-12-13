@@ -333,7 +333,7 @@ returns the level and, for the display, its probable classes. Values [D].
 - S RCS of each associated S detection: its SNR less the radar's own constant at that range, scan and offset (the SNR
   of a 0 dBsm echo), the mean range / Doppler / velocity losses added back, the estimate's noise of n samples
   (a generator of its own: the confirmations' draws unchanged). The partition beam's TX loss is not added back (a
-  detection keeps the small draws): about -2 dB of bias at high SNR, a V2 weakness (Roadmap V2 table).
+  detection keeps the small draws): about -2 dB of bias at high SNR, a V7 weakness (Roadmap V7 table).
 - Ku RCS of each Ku update: the echo's apparent RCS scaled by the measured over the mean SNR (the detection
   statistic).
 - The last `tool.loop.char_rcs_window` = 10 values per band: mean, spread, count.

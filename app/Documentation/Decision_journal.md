@@ -133,7 +133,7 @@ Procedure of a step:
 |---|---|---|
 | Duration of the test suite | Solved. The gap seen on the laptop (up to 3.5 times slower on battery, precise cause not identified) came from the machine, not from the code. Since 22 October 2026 the suite runs in parallel (pytest-xdist); reference durations in §1.6. | To compare two machines, time `mission_example` sequentially (§1.6), on mains power and in performance mode. |
 | Commit hashes | 2.4 `008d583`; 2.5 `baeadcf`; 3D geometry V6.10.1 `9ea4985`; 3.0 `22114fd`; parallel tests `146cae9`; 3.1 P1 `90555d8`; wider S band `b4be91e`; 3.1 P2 `cd97216`; computing time X1-X5 `f6a526c`; 3.1 P3 `b0dbc09`; 3.1 P4 `f8fa433`; 3.1 P5 intermediate `d19829e`; then 5.2 P6 `78ba4e1`, 5.2 P7 `db1af20` (refreeze `bb2e170`), 5.3 P1 `37bcd0c`, 5.3 P2 `8565545`, 5.3 P3 `ed15e4a`, 5.3 closed `57ffac7`, 5.4 M1 `94514cb`, M2 `fd028f8`, M3 `e07619c`, chain requirement `fbac987`, returns V6.33.0 and decisions V6.34.0 with refreeze and phase 6 S1, S2, S5 `bc30175`, phase 6 S3a `6f4efce` (the rest in the progress table of `Roadmap.md`). | — |
-| Next step | **State on 29 November 2026: step 5.7 closed, RF model frozen at V6.53.2**, snapshots refrozen (`7fcd263`). Step 5.6 closed on 6 December 2026 (frozen reference cases done, `63198e1`; the operator manual moved to step 7.1, at the very end of development, the user's decision): the reference rewritten in English and completed as the model note (`0eb9ec7`), parameter traceability coded (`531bc27`, first collection of the readers at the next real N3). Local work of 14 November 2026 (step 5.7 A3a pumps derived from the flow, A3c expansion of the TRSA gap), superseded on `main` by the deferral to V2 of 19 November, kept for the second version on the branch `v2-thermal-couplings` (`74320b3`, based on `e5ebc74`, pushed), not merged. | **Resume**: finish the English rewrite of the documentation (this journal, then the roadmap, the notes and the other documents), then phase 6 from 6.4 (radar in the loop), framed with the user first; the operator manual at the very end (7.1). |
+| Next step | **State on 29 November 2026: step 5.7 closed, RF model frozen at V6.53.2**, snapshots refrozen (`7fcd263`). Step 5.6 closed on 6 December 2026 (frozen reference cases done, `63198e1`; the operator manual moved to step 7.1, at the very end of development, the user's decision): the reference rewritten in English and completed as the model note (`0eb9ec7`), parameter traceability coded (`531bc27`, first collection of the readers at the next real N3). Local work of 14 November 2026 (step 5.7 A3a pumps derived from the flow, A3c expansion of the TRSA gap), superseded on `main` by the deferral to V7 of 19 November, kept for the second version on the branch `v2-thermal-couplings` (`74320b3`, based on `e5ebc74`, pushed), not merged. | **Resume**: finish the English rewrite of the documentation (this journal, then the roadmap, the notes and the other documents), then phase 6 from 6.4 (radar in the loop), framed with the user first; the operator manual at the very end (7.1). |
 | Local backups of the history rewrite | On the laptop only: branch `backup-before-rewrite` and `refs/original/`, kept at the user's request; a `git stash` of local cache files (27 October 2026). | Delete them when the user says so; nothing to do on another machine. |
 | Files rewritten by the laptop | `core/rf/structure_cache.npz` (and sometimes `core/estimate/cost_table.json`) are rewritten by the calculations of the laptop; a refreeze there also rewrites `tests/snapshots/model.json` with noise in the last digit. | On the laptop: do not commit them, restore `model.json` if the "model" case has not changed. On the main PC, point 4 of the procedure applies (commit the caches when they change). |
 | Documentation of step 2.4 | Part of the updates of this document (header, modules, count of entries, CFAR and coherence lines) had not been applied in commit `008d583`; caught up with step 2.5. | Check at every step that each replacement in the documentation was actually applied. |
@@ -346,19 +346,19 @@ the former section 10.3 of this journal are kept here with their disposition, fo
   the exact calculation, 5.5, V6.45.0; placed at the closure of 5.7.]
 - **(f)** Gap lobes of the TRSAs (step 1.2), largely handled by bringing the gap down to 0.5 mm; in Ku at the top of the
   band the −30 dB option is held up to 68.5° (14.25 GHz) and 64° (14.5 GHz), the −35 dB option up to 62° (14 GHz),
-  58.5° and 55°, flagged per sector. [V2, with the mechanics, 5.7 B14.]
+  58.5° and 55°, flagged per sector. [V7, with the mechanics, 5.7 B14.]
 - **(g)** `rx_taper_edge` = "inscribed" (status D) to confirm. [Confirmed, status V, 5.7 block E.]
 - **(h)** Mass of the energy reserves (step 1.3): 122 kJ per face in S and 147 kJ in Ku, about 270 kg per face at
   1 J/g (2050 assumption), about 1.1 t for the four faces; no mass budget is planned. [Dropped, 5.7 B22.]
-- **(i)** The 0.5 mm gap assumes materials matched in thermal expansion (step 4.2). [V2, 5.7 B16.]
+- **(i)** The 0.5 mm gap assumes materials matched in thermal expansion (step 4.2). [V7, 5.7 B16.]
 - **(j)** `mission_detection_envelope.csv`, an obsolete artefact older than the roadmap (model V6.0.12), read by no code
   and with no generating tool: **deleted** on the user's decision (20 October 2026); it remains in the git history.
 - **(k)** The mutual coupling at the edges of the tiles and the real pattern of the radiating element are not modelled
   (isotropic elements in the array factor; the sky integral takes an element in cos θ, nothing toward the back, since
-  step 1.5). [V2, 5.7 B18.]
+  step 1.5). [V7, 5.7 B18.]
 - **(l)** The couplings of the isolation (step 1.5: 90 and 120 dB between faces, −30 dB inside a TRSA) are orders of
   magnitude taken at the optimistic end; the faces are in each other's near field (Fraunhofer limit about 325 m in S):
-  an electromagnetic simulation would be needed. [V2, 5.7 B19.]
+  an electromagnetic simulation would be needed. [V7, 5.7 B19.]
 - **(m)** The random amplitude and phase errors of the TRMs are not modelled (about 0.2 % of the power out of the lobe
   for 0.2 dB and 2° rms, negligible against the 2 to 5 % of the weighting for the sky noise). [Dropped, 5.7 B20.]
 - **(n)** Correction made at step 1.5: during the questions, the noise figure of the converter had been announced at
@@ -366,7 +366,7 @@ the former section 10.3 of this journal are kept here with their disposition, fo
   thirteenth bit brings. The system temperatures announced (144.5 and 230.8 K) were right. [Information.]
 - **(o)** Drift of the rotation test of the sun at large angles (step 3.1, P5): the T_sys budget varies by 0.8 % at
   1.13°, 1.3 % at 1.57° and 1.4 % at 2.9° (blinded share below 0.5 %), growing steadily with the angle, which suggests a
-  physical effect of the fixed faces. [V2, with the element pattern and the sky integral; placed at the closure of
+  physical effect of the fixed faces. [V7, with the element pattern and the sky integral; placed at the closure of
   5.7.]
 
 ---
@@ -2444,13 +2444,13 @@ The gap comes mainly from the re-initiation of the lost tracks (T_DECOY: 23 W of
 
 ### Step 5.7, points A1 to A4: triage of block A (19 November 2026, model V6.50.1)
 
-**A1 degraded modes, A2 TRM failures over the course of the mission, A3 thermal couplings**: **deferred to V2** (the user's decision of 19 November 2026: they are not part of the MVP). The framing proposed for A1 (not validated) is kept as a record in `Roadmap.md`, step 5.7.
+**A1 degraded modes, A2 TRM failures over the course of the mission, A3 thermal couplings**: **deferred to V7** (the user's decision of 19 November 2026: they are not part of the MVP). The framing proposed for A1 (not validated) is kept as a record in `Roadmap.md`, step 5.7.
 
 **A4 cost of an in-flight waveform reselection** (deferral from step 4.4, point E1): `compute.reselect_ops_per_entry` goes from 10³ op (D) to **10⁴ op (V)** (the user's choice 1a): re-evaluating an entry (plan, group of scan-off bins) amounts to weighting the measured spectrum (about 1 000 bins) by the filter response of each candidate frequency, at 8 op per complex multiplication, i.e. about 8·10³ op. The value remains **reported only**, outside the computing load and the verdict (choice 2a): at worst 45 groups of entries on the test missions, hence 4.5·10⁵ op per reselection; even at 100 reselections per second, at least seven orders of magnitude below the load of a face (10¹¹ to 10¹⁴ op/s) and ten below its capacity (4·10¹⁸ op/s). Effect: only the `reselect_ops` key of the outputs is multiplied by 10; the frozen values that carry it (the 9 test missions) will differ at the next N3, no load and no verdict changes. As the cache stamp follows the values of the parameters, recalibrations, profiles and flight plans are recomputed once.
 
 ### Step 5.7, block B: triage of the open points, B9 and B11 (19 November 2026, model V6.51.0)
 
-**Triage validated by the user** (detail per point in the table of open points of `Roadmap.md`): done or settled B1 to B7 (confirmation and eclipse, initiation, zones of responsibility in the mission preparation, displayed geometry, number of faces in V7, RCS variability, revision of the slab); **before the freeze of the RF model**: B8 hop decorrelation of targets with a dominant scatterer, B9 false alarms, B10 ties of the optimiser, B11 `pulse_scale`; deferred: B12 and B13 to phase 6, B14, B16 to B19 and B21 to V2, B15 to V7, B20 and B22 abandoned; `rx_taper_edge` to block E.
+**Triage validated by the user** (detail per point in the table of open points of `Roadmap.md`): done or settled B1 to B7 (confirmation and eclipse, initiation, zones of responsibility in the mission preparation, displayed geometry, number of faces in V7, RCS variability, revision of the slab); **before the freeze of the RF model**: B8 hop decorrelation of targets with a dominant scatterer, B9 false alarms, B10 ties of the optimiser, B11 `pulse_scale`; deferred: B12 and B13 to phase 6, B14, B16 to B19 and B21 to V7, B15 to V7, B20 and B22 abandoned; `rx_taper_edge` to block E.
 
 **B9**: the per-cell Pfa of the search (`radar_model.search_pfa`) is rounded **down** to 1/20 of a decade (`detection.quantise_pfa`, `floor`, a Pfa already on the grid being kept), and no longer to the nearest: the analytical false alarms of a sector stay at `fa_per_rr` at most (10.1 to 10.6 per revisit for 10 tolerated before). Cost: at most one step of 12 % of Pfa, less than 0.02 dB of requested SNR. Expected effect: search energies and times very slightly up on the sectors whose Pfa was rounded up, hence small but numerous differences in the frozen values at the next N3; test `test_physics` (false alarms of S02 of `mission_example`) tightened: between `fa_per_rr` / 1.13 and `fa_per_rr` + 0.05.
 
@@ -2478,13 +2478,13 @@ The gap comes mainly from the re-initiation of the lost tracks (T_DECOY: 23 W of
 
 **Initiation**: analytical (`tracking._fast_initiation_cost`): when the series of misses fits within T₀, the `init_chain` chain computed at each node of A then averaged (`_chain_common`); at each node, the miss of each pointing equals its unconditioned miss × the share of the node (`_miss_nodes`: E[1 − p | A], integration over B' by quantiles, position losses of the law of the pointing), the return to the missed frequency (H2) takes E[(1 − p)² | A] / E[1 − p | A]; Monte-Carlo: A per track, renewed after T₀ (its own timer), B' per frequency as before. Limit: at a node, A is assumed common to the whole attempt, even when the intervals between detections exceed T₀ (the Monte-Carlo, which renews A, will tell). Established tracking is not concerned (same frequency; A and B are renewed together after T₀).
 
-**Tests**: `test_common_part_of_the_power_across_frequencies`, `test_confirmation_with_a_common_part_matches_the_draws`, `test_initiation_chain_over_the_common_part` (not run at the time of writing). **Leftover**: recalibration of β, of the frontal depth and of the frontal RCS of the body by physical optics on the 3D models; at the next N3, KKV missions modified (confirmation and initiation more expensive), frozen values to refreeze. **Recalibration by physical optics deferred to V2** (the user's decision of 20 November 2026): β = 0.5 and frontal depth 0.3 m remain in status D for V1.
+**Tests**: `test_common_part_of_the_power_across_frequencies`, `test_confirmation_with_a_common_part_matches_the_draws`, `test_initiation_chain_over_the_common_part` (not run at the time of writing). **Leftover**: recalibration of β, of the frontal depth and of the frontal RCS of the body by physical optics on the 3D models; at the next N3, KKV missions modified (confirmation and initiation more expensive), frozen values to refreeze. **Recalibration by physical optics deferred to V7** (the user's decision of 20 November 2026): β = 0.5 and frontal depth 0.3 m remain in status D for V1.
 
 ### Step 5.7, block E: triage of the D statuses, first batch (20 November 2026, model unchanged)
 
-The physical optics recalibration of B8 is deferred to V2 and blocks C and D, never defined, are removed (the user's decisions of 20 November 2026). The 92 parameters in status D of `radar_system.toml` are triaged (triage validated by the user):
+The physical optics recalibration of B8 is deferred to V7 and blocks C and D, never defined, are removed (the user's decisions of 20 November 2026). The 92 parameters in status D of `radar_system.toml` are triaged (triage validated by the user):
 - **outside the RF model, moved to V (18)**: `meta.file_version`, the 15 `sim.*` parameters (published constants and the user's choices, scenario tool frozen for V1), `compute.flight_table_entries_max` and `flight_table_bytes_per_entry`;
-- **kept in D for V2 (3)**: `targets.KKV.frontal_depth_m` and `fluct_fixed_var_frac` (physical optics recalibration), `sky.noise_element_pattern` (real pattern of the element, B17 and B18);
+- **kept in D for V7 (3)**: `targets.KKV.frontal_depth_m` and `fluct_fixed_var_frac` (physical optics recalibration), `sky.noise_element_pattern` (real pattern of the element, B17 and B18);
 - **value already chosen by the user, moved to V (14)**: S band `usable_lo_ghz`, `usable_hi_ghz`, `duty_max`, `e_buf_trm_j`; Ku band `pae_sat`; `confirmation.confirm_attempts`, `confirm_attempts_max`; `tracking.p_loss_max`, `init_pointing_max_hpbw`, `init_research_sigmas`, `init_research_max_beams`, `pd_research`, `init_research_attempts`, `chain_split`;
 - **medians of ranges, moved to V (9)**: the Ku receive chain `band.Ku.rx.*`;
 - **to be settled one by one (48)**: aperture and transmission (7), S band (7), Ku band (11), tracking (3), targets (19, last).
@@ -2501,7 +2501,7 @@ Parameters settled one by one (20 November 2026, the user's decisions on recomme
 - **E7** `jamming.null_min_offset_hpbw` 1.0 → **1.3**, V (**model V6.53.2**): at 1.0 HPBW the jammer is still in the main lobe (gain −13 dB), against the rule "no null in the main lobe" of `null_depth_db`. First null measured on the receive patterns: 1.46 to 1.56 HPBW on the 0° cut, 1.28 to 1.42 on the 45° cut (depending on the SLL, identical in S and in Ku). At the next N3: only `mission_environment` can change (jammers between 1.0 and 1.3 HPBW no longer nulled).
 - **E8 to E17** (S band, Ku band, tracking, targets) → V without change of value: core and edge loss S (2.66-2.88 GHz, 1.0 dB) and Ku (13.7-14.3 GHz, 0.5 dB; 60 % of the usable band against 2/3 in S, negligible difference); PAE S (0.80, 0.2 µs, 0.05) and Ku (0.1 µs, 0.08); Ku reserves (1.2 J, 0.2, τ_max 2.08 ms); `buffer_max_fraction` S 0.2 (τ_max 2.0 ms); `duty_max` Ku 0.65; S roles (SEARCH, TWS, CONFIRM) and Ku roles (CONFIRM, TRACK); Ku losses `finite_precision` and `S_blockage` 0.3 dB; `pd_init` 0.99 (sweep of 3.3), `deception_verify_rate` 1.0, `faraday_uncert_frac` 0.2 (median of 10-30 %); the six `aspect_rcs_db` tables (without effect on the sizing under the `worst` policy); the `rcs_spread_db` spreads (KKV, SHIP, DECOY 3 dB, DEBRIS and GENERIC 5 dB, ST 0: with `rcs_sizing_sigmas` = 2, sizing at −6 and −10 dB; the margin is set by this single number) and `depol_spread_db` (2 dB, ST 0; discrimination only); `targets.KKV.init_vt_sigma_mps` 1 000 m/s (KKV aiming at the ship: 4 % of v_close, consistent with 10 g for 10 s).
 
-**Block E closed** (20 November 2026): 498 V, 3 D, reserved for V2 (`sky.noise_element_pattern`, `targets.KKV.frontal_depth_m`, `targets.KKV.fluct_fixed_var_frac`). Two changes of value: E6 (V6.53.1) and E7 (V6.53.2). The parameter table above is updated; two lines in it describe parameters that are no longer in `radar_system.toml` (`confirmation.ku_freq_ghz`, `tracking.track_frame_k`).
+**Block E closed** (20 November 2026): 498 V, 3 D, reserved for V7 (`sky.noise_element_pattern`, `targets.KKV.frontal_depth_m`, `targets.KKV.fluct_fixed_var_frac`). Two changes of value: E6 (V6.53.1) and E7 (V6.53.2). The parameter table above is updated; two lines in it describe parameters that are no longer in `radar_system.toml` (`confirmation.ku_freq_ghz`, `tracking.track_frame_k`).
 
 ### Step 5.7, block F, F1: all the exact calculations kept with the mission (29 November 2026, tool only)
 
@@ -2519,7 +2519,7 @@ Format: the `results` section of the working file becomes `{"kept": [...]}`, fro
 
 **F2, on-screen check** (29 November 2026, the user, on a copy of `mission_example`): correct (selector hidden for a single calculation then current / stale, out-of-date calculation greyed out, replacement at the same instant of an unchanged mission, markers of the profile timeline and click, reopening on the last calculation made). Block F finished.
 
-**Closure of step 5.7** (29 November 2026, the user's decision): R0, blocks A, B, E and F done or deferred (A1 to A3 and the B8 recalibration to V2), blocks C and D removed, all the open points placed. **The RF model is frozen at V6.53.2**; any model change now goes through a versioned evolution (V2, V7) or through a justified correction in the `JOURNAL.md`. Step 5.6 (verification, validation and documentation) bears on this frozen model.
+**Closure of step 5.7** (29 November 2026, the user's decision): R0, blocks A, B, E and F done or deferred (A1 to A3 and the B8 recalibration to V7), blocks C and D removed, all the open points placed. **The RF model is frozen at V6.53.2**; any model change now goes through a versioned evolution (V7, V7) or through a justified correction in the `JOURNAL.md`. Step 5.6 (verification, validation and documentation) bears on this frozen model.
 
 ### Step 5.6, parameter traceability (29 November 2026, tool only, model unchanged)
 
@@ -2631,7 +2631,7 @@ acceptable when they simplify.
   hence the fixed main engine, toward the wanted thrust; the scenario editor and what follows from it give the KKVs a
   full attitude, as the ships;
 - **V1, option B**: the attitude follows the commanded thrust direction (attitude type `thrust`), the trajectory
-  unchanged; **V2, option A** (roadmap, open points): the attitude drives the thrust, propagation and attitude coupled;
+  unchanged; **V7, option A** (roadmap, open points): the attitude drives the thrust, propagation and attitude coupled;
 - agility of a KKV: **360 deg/s and 360 deg/s2** on every axis; off thrust, the seeker is aligned on the target; thrust
   along the nose (+Z);
 - the radar's KKV class is not changed: the propulsion values below go to new Truth-only keys.
@@ -2785,7 +2785,7 @@ sqrt(PV PH) everywhere. Geometry of the KKV demo scenario (32 rows, 150 s): 0.15
 **KKV launch dispersion and pointing** (detail and trackers in `KKV_flight_specification.md` §7 and §9):
 - D-4: the main motor's acceleration drawn per launched KKV, **1 % at 1 sigma**; the **delta-v is fixed**, the burn
   time follows (dv / own acceleration);
-- D-5 (thrust misalignment) **cancelled for now** (the user: its effect seems small), **added to the V2 features**
+- D-5 (thrust misalignment) **cancelled for now** (the user: its effect seems small), **added to the V7 features**
   (`Roadmap.md`);
 - **pointing jitter of every KKV**, whole flight: the user noted that with a seeker always on OWNSHIP the KKVs kept a
   constant RCS (a perfect aim); the seeker (AD) and the attitude control are not ideal: **0.5 deg each, every axis
@@ -3202,7 +3202,7 @@ environment). A search volume says where tracks FORM, not where they live. Decis
   played 1.0 s, looks x2, true detections 1 574 -> 3 036, false alarms 5 291 -> 5 250 (frozen per second), true plots
   confirmed 344 -> 453.
 - **Saturation** (the user): in the MVP a saturation is non-nominal and the play may differ from the verdict (seen on
-  the revisit played); a re-planning triggered by the saturation is V2 (Roadmap, open points). Tracking stays in the
+  the revisit played); a re-planning triggered by the saturation is V7 (Roadmap, open points). Tracking stays in the
   MVP.
 - **3D view options** (the user): grouped by category (Objects, Ship, Radar, Environment, UI; the ship and orbital
   views' own switches last in each one); renamed ("Display tactical symbology", "Display object datablocks", "Display
@@ -3394,7 +3394,7 @@ environment). A search volume says where tracks FORM, not where they live. Decis
   deception verification. Work in small tasks, committed and pushed often (user).
 - **Partition beam TX loss drawn blind** (found with G1): the play draws it per look whatever the target's real offset
   (0.5-17.6 dB, median 6.5 dB); the S RCS measure does not correct it (bias about -2 dB at high SNR). **User: a
-  weakness to take up in V2** (Roadmap V2 table).
+  weakness to take up in V7** (Roadmap V7 table).
 - **Plots at the measured direction** (user, 13 December 2026): the Player drew each plot at the echo's TRUE direction
   (the oracle's offsets), so the S plots sat on the target while the track, fed by the measured angles (noise and
   alignment bias), stood aside. Now each detection carries the direction the radar measured (loop/confirm.py,
