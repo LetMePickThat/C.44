@@ -502,3 +502,30 @@ replay was computed). Script: `rationalised/make_screenshots.py after_v2`.
   font, not shipped (DejaVu Sans Mono stands in where it is missing); the 3D views read a local copy without the Mac
   Roman character map (app/cache/ui/, not committed), else VTK draws "²" as "≤". Screenshots no longer made again
   (user): the prototype is checked by the user.
+
+## 13. User's changes (13 December 2026, evening)
+
+- **Section titles (option A):** a panel's title is set on its top rule, no underline; sub-section titles (OBJECTS,
+  SHIP, RADAR, ENVIRONMENT) grey (`TEXT_2`), not bold (`ui/theme/qss.py`, `ui/common/view3d.title`). OBJECTS without
+  "(truth layer)".
+- **Pause menu** (`ui/theme/chrome.PauseMenu`): File / Tools / Help are no longer on screen; they are in a box at the
+  window's centre (black, 1 px `LINE_2` frame, the look of the 3D view's centre notice), shown and hidden by Esc,
+  shown while no file is open (title WAITING FOR MISSION FILE, else PAUSED - <file>), in the three tools. It does not
+  pause the play. A native child window raised over the 3D view. Esc no longer leaves full screen (F11 / Tools).
+- **Tools > FPS counter:** the 3D views' frame rate, off at start, not kept between sessions.
+- **3D view's options:** the view keys stacked (GLOBAL / SHIP / ORBITAL VIEW, joined), RECENTER VIEW beside GLOBAL
+  VIEW in the options grid's second column, then TAC DISP SIZE (the 3D view's texts and icons) and HMI SIZE (the
+  whole HMI but the 3D view, 80-200 %, kept between sessions) as the grid's first lines (`view3d.options_grid(lead=)`);
+  a pair's key level with its line's other key.
+- **3D view with no scenario:** black (no skybox), the pause menu at the centre; while a mission loads, the centre
+  notice (`ui/common/view_notice.py`, VTK 2D, one frame size) shows the loading's state and its progress bar until
+  the radar is ready. Skybox off at start in every view (`tool.display.view_*.skybox`).
+- **Axes marker:** a square of 96 px in the view's bottom left corner, thin lines, X / Y / Z in the HMI's red /
+  green / cyan, grey letters (`view_notice.add_axes_marker`).
+- **Event marks** on the trajectories as flat 2D points (not shaded spheres: their cost).
+- **Columns of the Player:** options | ALARMS (`Alarms_panel.md`) | 3D view | INFO, VLS (`VLS_panel.md`), RADAR
+  STATUS (schematic in the commodity colours, `Schematic_colors.md`). The dividing lines are drawn by the columns
+  (`chrome.rule_handles`): a column left of the view on its right edge, one right of it on its left edge, so every
+  panel's top rule meets its line; the splitter handles stay, with no line.
+- **Message boxes:** no icon, no title bar (a normal window with its title taken off), grey 1 px border and square
+  corners from the window manager; moved by dragging their body; every window's title bar dark.
