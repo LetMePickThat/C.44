@@ -173,6 +173,30 @@ class FastStep:
 _LK_KEYS = ("t", "p", "face", "band", "q", "dur", "rel", "d", "ci", "hp")
 
 
+def prepare_update(plan: dict, mission_resolved: Optional[dict] = None, rows_of=None,
+                   seed: int = DEFAULT_SEED) -> dict:
+    """RT-6b (Realtime_pointing_model.md section 13): the part of FastEngine.hot_update that reads nothing of the
+    running engine, so it can be computed off the play's critical path (another thread or process): the plan as
+    played, its mission resolved, the new scheduler flattened from it (never advanced) and the look tables. seed:
+    the engine's."""
+    import time as _time
+    tm: Dict[str, float] = {}
+    w = _time.perf_counter()
+    base = {k: v for k, v in plan.items() if k != "mission"}
+    pp = played_plan(base)
+    res = pp["result"]
+    mis = plan.get("mission") or {"global": {}, "sectors": []}
+    mission = mission_resolved if mission_resolved is not None else sch.mission_for_replay(mis, res)
+    tm["resolve"] = _time.perf_counter() - w
+    w = _time.perf_counter()
+    new = FastScheduler(mission, res, seed=int(seed), scans=base.get("scans"), heap_cap=1, ev_cap=16, sl_cap=16)
+    tm["flatten"] = _time.perf_counter() - w
+    w = _time.perf_counter()
+    tables = lt.build(pp, mission, rows_of)
+    tm["tables"] = _time.perf_counter() - w
+    return {"seed": int(seed), "pp": pp, "res": res, "mission": mission, "new": new, "tables": tables, "times": tm}
+
+
 class FastEngine:
     """The radar of one session on arrays: advance(dt) -> FastStep (radar.loop.engine.Engine's interface).
 
@@ -339,7 +363,7 @@ class FastEngine:
                 self.cm.tm.adopt(old_cm.tm, k)              # (gap F) the tracks are the radar's, kept
 
     def hot_update(self, plan: dict, mission_resolved: Optional[dict] = None, rows_of=None,
-                   handover: Optional[bool] = None) -> dict:
+                   handover: Optional[bool] = None, prepared: Optional[dict] = None) -> dict:
         """RT-5 (Realtime_pointing_model.md section 11, 13 December 2026): the plan swapped IN PLACE, no restart. plan:
         the detailed plan (format of radar/loop/replan.swap_engine: "result", "t_s", "mission" the unresolved mission
         of its instant, "scans" when the caller computed them); mission_resolved ([D] #47, user #38): its mission
@@ -350,7 +374,9 @@ class FastEngine:
         the Pointer (each pointing keeps the attitude it was laid at) and the confirmations' specifications follow the
         new plan; the tasks, looks, confirmations and tracks in progress go on. Applied at the instant the scheduler is
         final up to (cycle k_c), the same whatever the steps that led there (played = headless). Returns the
-        scheduler's counts, the work in flight and the wall time per stage."""
+        scheduler's counts, the work in flight and the wall time per stage. prepared (RT-6b, section 13):
+        prepare_update's result for this plan, computed off the play's critical path (None: computed here, the same
+        result bit for bit); it is consumed (its scheduler's frames become the running one's)."""
         import time as _time
         from dataclasses import replace as _replace
         tm: Dict[str, float] = {}
@@ -362,18 +388,19 @@ class FastEngine:
             tm[name] = now - w
             w = now
         t_s = self.k_c * self.q
+        if prepared is None:
+            prepared = prepare_update(plan, mission_resolved, rows_of, self.seed)
+            tm.update(prepared["times"])
+        elif prepared["seed"] != self.seed:
+            raise ValueError("FastEngine.hot_update: prepared for another seed")
+        w = _time.perf_counter()
         base = {k: v for k, v in plan.items() if k != "mission"}
         from radar.estimate import rules as _rules
         self.inputs = _replace(self.inputs, plan=base, meta=dict(self.inputs.meta, plan_t_s=float(plan.get("t_s", t_s)),
                                                                 planner=_rules.planner_of(plan.get("result"))))
-        pp = played_plan(base)
-        res = pp["result"]
+        pp, res, new = prepared["pp"], prepared["res"], prepared["new"]
         mis = plan.get("mission") or {"global": {}, "sectors": []}
-        self.mission = mission_resolved if mission_resolved is not None else sch.mission_for_replay(mis, res)
-        lap("resolve")
-        new = FastScheduler(self.mission, res, seed=self.seed, scans=base.get("scans"), heap_cap=1, ev_cap=16,
-                            sl_cap=16)
-        lap("flatten")
+        self.mission = prepared["mission"]
         s = self.sched
         n0 = len(s.p_sector)
         if self.pointer.active:                      # (the pointings in play keep the attitude they were laid at)
@@ -408,8 +435,7 @@ class FastEngine:
             if len(sel):
                 self.p_dvol[sel] = self.pointer.vol_dirs(s.p_sector[sel], s.p_dir[sel])
         lap("pointer")
-        self.tables = lt.build(pp, self.mission, rows_of)
-        lap("tables")
+        self.tables = prepared["tables"]
         secs = {x["id"]: x for x in self.mission.get("sectors", [])}
         volume = {sid: (float(x.get("range_km", 0.0)), float(x.get("v_close_max_mps", 0.0))) for sid, x in secs.items()}
         volume = {**self.outcome.volume, **volume}

@@ -17,9 +17,11 @@ section 11, 13 December 2026).
                                  RX beams per face, the search part per volume) by the rule's spare step (one common
                                  factor raised until a face's resource reaches the load ceiling or a volume its revisit
                                  floor), quantised to reuse_grid_per_octave;
-  HotPlans                       the driver: update(engine, t) = LiveMission.update(mission at t) -> engine_plan ->
+  LiveComputer, HotPlans         the driver: update(engine, t) = LiveMission.update(mission at t) -> engine_plan ->
                                  engine.hot_update; RT-6 (section 12): WHEN is radar/loop/replan.RealTimePlans's
-                                 (triggers, rate cap); the engine left as it is when the live plan did not change
+                                 (triggers, rate cap); RT-6b (section 13): computed by LiveComputer in a worker of its
+                                 own (request), taken by the engine later (commit); the engine left as it is when the
+                                 live plan did not change
                                  (plan_signature); the sky and the cross-frame relief in the background or in the
                                  update (sky_background), an update whose sky is older than sky_age_slow_s waiting
                                  for it (user #30); the tracking entry of a volume the live plan adds ([D] #54);
@@ -338,6 +340,18 @@ class ReuseMeter:
         self._inj = ll._inj
         self._key = (id(sch), getattr(eng, "plan_gen", 0))
 
+    STATE = ("window_s", "grid", "last", "t_start")
+
+    def state(self) -> dict:
+        """What g() reads, copied (RT-6b: the computer of an update works on it while the play goes on)."""
+        return dict({k: getattr(self, k) for k in self.STATE}, last=dict(self.last), ev=list(self._ev))
+
+    @classmethod
+    def from_state(cls, state: dict) -> "ReuseMeter":
+        m = cls(state["window_s"], state["grid"])
+        m.last, m.t_start, m._ev = dict(state["last"]), state["t_start"], deque(state["ev"])
+        return m
+
     def take(self, eng, step) -> None:
         ev = getattr(step, "sched_ev", None) or getattr(step, "ev", None) or {}
         if self._key != (id(eng.sched), getattr(eng, "plan_gen", 0)):
@@ -483,6 +497,14 @@ class ReuseMeter:
 
 
 # ----------------------------------------------------------------------------------------------- the driver
+def _strip_live(res: Optional[dict]) -> Optional[dict]:
+    """A plan's result without its sectors' live plans ("_rt": the library, the mask, the keep share; used by the
+    update itself only, never by the engine)."""
+    if not res or "sectors" not in res:
+        return res
+    return dict(res, sectors=[{k: v for k, v in r.items() if k != "_rt"} for r in res["sectors"]])
+
+
 class _InlineRelief:
     """RT-6 ([D] #53, sky_background false): the cross-frame relief computed in the update itself (the interface of
     radar/rt/mission.BackgroundRelief; always the present one's, age 0)."""
@@ -539,57 +561,35 @@ def _budget_job(mission: dict, res: dict) -> dict:
     return {"sectors": list(tb.get("sectors", [])), "wall_s": time.perf_counter() - t0}
 
 
-class HotPlans:
-    """RT-5's driver, RT-6's update (radar/loop/replan.RealTimePlans decides WHEN): update(engine, t) computes the live
-    plan of the mission at t (LiveMission) and has the running engine take it in place (FastEngine.hot_update), or
-    leaves the engine as it is when the live plan did not change (RT-6, 11.6 point 3: plan_signature); take(engine,
-    step) after each played step feeds the margin reuse's meter (#36). mission_at(t): the simulator's mission at t
-    (deep=False, [D] #47). RT-6: background ([D] #53, tool.display.rt.sky_background): the live sky and the cross-
-    frame relief in background threads (their age reported), else computed in the update; max_age_s (user decision
-    #30, sky_age_slow_s): an update whose sky is older waits for it; added_budget ([D] #54): the tracking entry of a
-    volume the live plan adds, computed in a background process, carried from the next update. apply(plan, mission
-    resolved, rows_of, handover) -> the engine's report: the hot update to use (the Player's RadarPlayer.hot_update,
-    which keeps its display memory; default the engine's own)."""
+class LiveComputer:
+    """RT-6b (section 13): the computing half of a live update, everything that does not touch the running engine:
+    LiveMission.update, the margin reuse's g on a copy of the meter, engine_plan (the scans), the plan's signature
+    and, when the plan changed, FastEngine's prepare_update (the new scheduler, the look tables). It runs in a
+    process of its own, a thread or the caller (HotPlans, [D] #55) and keeps the live state across the updates (the
+    libraries, the sky layers, the scans, the tracking budgets of added volumes); one job at a time."""
 
-    def __init__(self, mission_at: Callable[[float], dict], live_mission=None, reuse: bool = True,
-                 handover: Optional[bool] = None, background: Optional[bool] = None,
-                 max_age_s: Optional[float] = None, added_budget: Optional[bool] = None):
-        from infra.params import P
+    def __init__(self, live_mission=None, background: bool = True, max_age_s: Optional[float] = None,
+                 added_budget: bool = True, turn_reuse_deg: float = 0.0):
         from radar.rt import allocate as al, livesky as ls, mission as rtm
-        self.mission_at = mission_at
-        self.background = bool(P.get(_T + "sky_background")) if background is None else bool(background)
         if live_mission is not None:
             self.lm = live_mission
         else:
-            sky = (ls.BackgroundSky(ls.LiveSky(coarse=True)) if self.background else ls.LiveSky(coarse=True))
+            sky = (ls.BackgroundSky(ls.LiveSky(coarse=True)) if background else ls.LiveSky(coarse=True))
             self.lm = rtm.LiveMission(sky, al.LiveChoice(), frame_relief=True)
-            if not self.background:
+            if not background:
                 if self.lm.bg_relief is not None:
                     self.lm.bg_relief.close()
                 self.lm.bg_relief = _InlineRelief()
-        self.max_age_s = float(P.get(_T + "sky_age_slow_s")) if max_age_s is None else float(max_age_s)
-        if isinstance(getattr(self.lm, "live", None), ls.BackgroundSky):
-            self.lm.live.max_age_s = self.max_age_s
+        sky = getattr(self.lm, "live", None)
+        if isinstance(sky, ls.BackgroundSky):
+            if max_age_s is not None:
+                sky.max_age_s = float(max_age_s)
+            sky.turn_reuse_deg = float(turn_reuse_deg)
         self.scans = ScanKeeper()
-        self.reuse = bool(reuse)
-        self.meter = ReuseMeter() if reuse else None
-        self.handover = bool(P.get(_T + "handover")) if handover is None else bool(handover)
-        self.added_budget = (bool(P.get(_T + "added_volume_budget")) if added_budget is None else bool(added_budget))
+        self.added_budget = bool(added_budget)
         self._ex = None
         self._jobs: Dict[str, object] = {}            # [D] #54: volume -> future of its tracking budget
         self.extra: Dict[str, dict] = {}              # [D] #54: volume -> its tracking entry, carried
-        self.sig: Optional[str] = None                # the signature of the live plan in play (None: not a live one)
-        self.log: List[dict] = []
-
-    def reset(self) -> None:
-        """A seek (RT-6): the engine rebuilt from the start plan; the margin reuse's meter starts again (its window is
-        of the run before), the plan in play is no longer a live one."""
-        self.meter = ReuseMeter() if self.reuse else None
-        self.sig = None
-
-    def take(self, eng, step) -> None:
-        if self.meter is not None:
-            self.meter.take(eng, step)
 
     def _carry(self, carry: dict) -> dict:
         """[D] #44 + #54: the sections carried, with the tracking entries the background budgets found."""
@@ -642,62 +642,45 @@ class HotPlans:
             except Exception:  # noqa: BLE001 -- no process: the volume stays without confirmation
                 self.extra[sid] = {}
 
-    def plan_at(self, eng, t: float) -> dict:
-        """The live plan of t in the engine's format (the sections of the engine's plan carried)."""
+    def compute(self, job: dict) -> dict:
+        """One update: job = {"t", "mission" (the simulator's mission at t), "carry" (the carried sections of the plan
+        in play), "meter" (ReuseMeter.state() or None), "sig" (of the live plan in play), "seed", "reset" (the scans
+        forgotten first: a seek or a failed update)}."""
+        from radar.loop.fastengine import prepare_update
         w0 = time.perf_counter()
-        mt = self.mission_at(float(t))
-        out = self.lm.update(mt, float(t), copy=False)
-        w1 = time.perf_counter()
-        carry = self._carry((eng.inputs.plan or {}).get("result") or {})
-        g = None
-        if self.meter is not None:
-            g = self.meter.g(float(t), {"sectors": out["sectors"]}, out["_mission"])
-        plan = engine_plan(out, carry, float(t), mt, self.scans, g)
-        plan["_times"] = {"live": w1 - w0, "plan": time.perf_counter() - w1, "update": out.get("times", {})}
-        plan["_out"] = out
-        return plan
-
-    def update(self, eng, t: Optional[float] = None, apply=None) -> dict:
-        """The engine updated in place with the live plan of its instant (t: the engine's, by default); left as it is
-        when the live plan is the one in play (rec["changed"] False)."""
-        t = float(eng.t if t is None else t)
-        w0 = time.perf_counter()
+        if job.get("reset"):
+            self.scans = ScanKeeper()
+        t = float(job["t"])
         sky = getattr(self.lm, "live", None)
         slow0 = float(getattr(sky, "stats", {}).get("slow_s", 0.0))
-        plan = self.plan_at(eng, t)
+        out = self.lm.update(job["mission"], t, copy=False)
         w1 = time.perf_counter()
+        carry = self._carry(job["carry"])
+        g = None
+        if job["meter"] is not None:
+            g = ReuseMeter.from_state(job["meter"]).g(t, {"sectors": out["sectors"]}, out["_mission"])
+        plan = engine_plan(out, carry, t, job["mission"], self.scans, g)
+        w2 = time.perf_counter()
         sig = plan_signature(plan)
-        changed = sig != self.sig
-        rep = None
-        if changed:
-            if apply is None:
-                rep = eng.hot_update(plan, plan.get("_mission_resolved"), rows_of, self.handover)
-            else:
-                rep = apply(plan, plan.get("_mission_resolved"), rows_of, self.handover)
-            self.sig = sig
-            if self.meter is not None:
-                self.meter.last = dict(((plan["result"].get("margin_reuse") or {}).get("sectors") and
-                                        {s: v["g"] for s, v in plan["result"]["margin_reuse"]["sectors"].items()})
-                                       or {})
+        changed = sig != job["sig"]
         self._ask_budgets(plan)
-        out = plan["_out"]
-        rec = {"t_s": t, "plan_s": w1 - w0, "hot_s": time.perf_counter() - w1, "hot": rep, "changed": changed,
-               "times": plan["_times"], "relief_age_s": out.get("relief_age_s", 0.0),
-               "sky_age_s": out.get("sky_age_s", 0.0),
-               "slow_s": float(getattr(sky, "stats", {}).get("slow_s", 0.0)) - slow0,
-               "statuses": {r["id"]: r.get("status") for r in out.get("sectors", [])},
-               "g": dict((plan["result"].get("margin_reuse") or {}).get("sectors") and
-                         {s: v["g"] for s, v in plan["result"]["margin_reuse"]["sectors"].items()} or {})}
-        self.log.append(rec)
-        if len(self.log) > 4096:
-            del self.log[:-2048]
-        return rec
-
-    def finished(self) -> int:
-        """RT-6, [D] #51: the background results (sky, relief) finished so far."""
-        n = int(getattr(getattr(self.lm, "live", None), "finished", 0))
-        rl = getattr(self.lm, "bg_relief", None)
-        return n + int(getattr(rl, "stats", {}).get("finished", 0))
+        sent = prepared = None
+        if changed:
+            prepared = prepare_update(plan, plan["_mission_resolved"], rows_of, job["seed"])
+            prepared["res"] = _strip_live(prepared["res"])
+            prepared["pp"] = dict(prepared["pp"], result=prepared["res"])
+            sent = {k: v for k, v in plan.items() if k != "_mission_resolved"}
+            sent["result"] = _strip_live(plan["result"])
+        reuse = (plan["result"].get("margin_reuse") or {}).get("sectors") or {}
+        return {"changed": changed, "sig": sig, "plan": sent, "prepared": prepared,
+                "g": {s: v["g"] for s, v in reuse.items()},
+                "statuses": {r["id"]: r.get("status") for r in out.get("sectors", [])},
+                "relief_age_s": out.get("relief_age_s", 0.0), "sky_age_s": out.get("sky_age_s", 0.0),
+                "slow_s": float(getattr(sky, "stats", {}).get("slow_s", 0.0)) - slow0,
+                "sky_stats": dict(getattr(sky, "stats", {})),
+                "times": {"live": w1 - w0, "plan": w2 - w1, "update": out.get("times", {}),
+                          "prepare": dict(prepared["times"]) if prepared is not None else {}},
+                "worker_s": time.perf_counter() - w0}
 
     def close(self) -> None:
         for o in (getattr(self.lm, "live", None), getattr(self.lm, "bg_relief", None)):
@@ -706,3 +689,203 @@ class HotPlans:
         if self._ex is not None:
             self._ex.shutdown(wait=False, cancel_futures=True)
             self._ex = None
+
+
+_COMPUTER: Optional[LiveComputer] = None      # the worker process's own (update_worker "process")
+
+
+def _init_worker(cfg: dict) -> None:
+    """Initializer of the live update's worker process: marked as one (no nested parallelism; it stops by itself when
+    the process that started it is gone); its LiveComputer is built at its first job."""
+    global _COMPUTER
+    import faulthandler
+    faulthandler.enable()                      # (a crash of a native part: its stack on stderr)
+    mo._mark_pool_worker()
+    _COMPUTER = None
+    _WORKER_CFG.update(cfg)
+
+
+_WORKER_CFG: dict = {}
+
+
+def _worker_compute(job: dict) -> dict:
+    global _COMPUTER
+    if _COMPUTER is None:
+        _COMPUTER = LiveComputer(**_WORKER_CFG)
+    return _COMPUTER.compute(job)
+
+
+class LiveJob:
+    """An update asked: its scenario instant, its future, the wall time it may take."""
+
+    def __init__(self, t_s: float, future, deadline: float):
+        self.t_s, self.future, self.deadline = float(t_s), future, float(deadline)
+
+
+WORKERS = ("process", "thread", "sync")
+
+
+class HotPlans:
+    """RT-5's driver, RT-6's update (radar/loop/replan.RealTimePlans decides WHEN), RT-6b's split (section 13):
+    request(engine, t) takes what the update needs from the play at t and hands it to the worker (LiveComputer:
+    LiveMission, engine_plan, prepare_update); commit(engine, job) waits for it if it is not done and has the running
+    engine take it in place (FastEngine.hot_update), or leaves the engine as it is when the live plan did not change
+    (plan_signature); update(engine, t) = both at once. take(engine, step) after each played step feeds the margin
+    reuse's meter (#36). mission_at(t): the simulator's mission at t (deep=False, [D] #47). worker ([D] #55,
+    tool.display.rt.update_worker): "process" (a process of its own), "thread" or "sync" (in the caller); a custom
+    live_mission is not sent to a process. background ([D] #53), max_age_s (#30), added_budget ([D] #54),
+    turn_reuse_deg ([D] #60): the computer's. timeout_s ([D] #59): an update older than this (wall time) is given up,
+    its worker process killed. apply(plan, mission resolved, rows_of, handover, prepared) -> the engine's report: the
+    hot update to use (the Player's RadarPlayer.hot_update; default the engine's own). An update that fails is
+    reported in its record ("error"), the plan in play kept, the next one asked from a fresh state."""
+
+    def __init__(self, mission_at: Callable[[float], dict], live_mission=None, reuse: bool = True,
+                 handover: Optional[bool] = None, background: Optional[bool] = None,
+                 max_age_s: Optional[float] = None, added_budget: Optional[bool] = None,
+                 worker: Optional[str] = None, timeout_s: Optional[float] = None,
+                 turn_reuse_deg: Optional[float] = None):
+        from infra.params import P
+        self.mission_at = mission_at
+        self.worker = str(P.get(_T + "update_worker")) if worker is None else str(worker)
+        if self.worker not in WORKERS:
+            raise ValueError(f"tool.display.rt.update_worker: one of {', '.join(WORKERS)}")
+        self.timeout_s = float(P.get(_T + "update_timeout_s")) if timeout_s is None else float(timeout_s)
+        self.cfg = {
+            "background": bool(P.get(_T + "sky_background")) if background is None else bool(background),
+            "max_age_s": float(P.get(_T + "sky_age_slow_s")) if max_age_s is None else float(max_age_s),
+            "added_budget": bool(P.get(_T + "added_volume_budget")) if added_budget is None else bool(added_budget),
+            "turn_reuse_deg": float(P.get(_T + "sky_turn_reuse_deg")) if turn_reuse_deg is None
+                              else float(turn_reuse_deg)}
+        if live_mission is not None and self.worker == "process":
+            self.worker = "sync"
+        self._live_mission = live_mission
+        self.computer: Optional[LiveComputer] = None      # (thread / sync; a process has its own)
+        self._exec = None
+        self.reuse = bool(reuse)
+        self.meter = ReuseMeter() if reuse else None
+        self.handover = bool(P.get(_T + "handover")) if handover is None else bool(handover)
+        self.sig: Optional[str] = None                # the signature of the live plan in play (None: not a live one)
+        self._fresh = False                           # the next job forgets the computer's scans
+        self.log: List[dict] = []
+
+    # ------------------------------------------------------------------------------------------------ the worker
+    def _submit(self, job: dict):
+        from concurrent.futures import Future
+        if self.worker == "process":
+            if self._exec is None:
+                import multiprocessing as mp
+                from concurrent.futures import ProcessPoolExecutor
+                self._exec = ProcessPoolExecutor(max_workers=1, mp_context=mp.get_context("spawn"),
+                                                 initializer=_init_worker, initargs=(self.cfg,))
+            return self._exec.submit(_worker_compute, job)
+        if self.computer is None:
+            self.computer = LiveComputer(self._live_mission, **self.cfg)
+        if self.worker == "thread":
+            if self._exec is None:
+                from concurrent.futures import ThreadPoolExecutor
+                self._exec = ThreadPoolExecutor(max_workers=1, thread_name_prefix="rt-update")
+            return self._exec.submit(self.computer.compute, job)
+        fut: Future = Future()
+        try:
+            fut.set_result(self.computer.compute(job))
+        except Exception as exc:  # noqa: BLE001 -- reported at the commit, as a worker's
+            fut.set_exception(exc)
+        return fut
+
+    def _drop_worker(self) -> None:
+        """The worker given up (a process killed, never waited for); a new one at the next request."""
+        ex, self._exec = self._exec, None
+        if ex is None:
+            return
+        for p in list((getattr(ex, "_processes", None) or {}).values()):
+            try:
+                p.terminate()
+            except Exception:  # noqa: BLE001 -- already gone
+                pass
+        ex.shutdown(wait=False, cancel_futures=True)
+        if self.worker == "thread":                   # (a thread cannot be killed: its computer left to it)
+            self.computer = None
+
+    # ------------------------------------------------------------------------------------------------ the update
+    def reset(self) -> None:
+        """A seek (RT-6): the engine rebuilt from the start plan; the margin reuse's meter and the scans start again
+        (they are of the run before), the plan in play is no longer a live one."""
+        self.meter = ReuseMeter() if self.reuse else None
+        self.sig = None
+        self._fresh = True
+
+    def take(self, eng, step) -> None:
+        if self.meter is not None:
+            self.meter.take(eng, step)
+
+    def request(self, eng, t: Optional[float] = None) -> LiveJob:
+        """The update of the plan asked at the engine's instant (t): what it needs of the play, taken now."""
+        t = float(eng.t if t is None else t)
+        res = (eng.inputs.plan or {}).get("result") or {}
+        job = {"t": t, "mission": self.mission_at(t), "carry": {k: res.get(k) for k in CARRIED},
+               "meter": self.meter.state() if self.meter is not None else None, "sig": self.sig,
+               "seed": int(eng.seed), "reset": self._fresh}
+        self._fresh = False
+        deadline = time.perf_counter() + self.timeout_s
+        try:
+            fut = self._submit(job)
+        except Exception as exc:  # noqa: BLE001 -- a broken pool: reported at the commit
+            from concurrent.futures import Future
+            fut = Future()
+            fut.set_exception(exc)
+        return LiveJob(t, fut, deadline)
+
+    def ready(self, job: LiveJob, timeout: Optional[float] = None) -> bool:
+        """True when commit(job) will not wait: the job done (waited for at most timeout s; None: as long as it may
+        take) or past its time."""
+        from concurrent.futures import wait
+        left = max(0.0, job.deadline - time.perf_counter())
+        wait([job.future], timeout=left if timeout is None else min(float(timeout), left))
+        return job.future.done() or time.perf_counter() >= job.deadline
+
+    def commit(self, eng, job: LiveJob, apply=None) -> dict:
+        """The engine takes the update of job at its present instant (waited for when not done)."""
+        w0 = time.perf_counter()
+        try:
+            got = job.future.result(timeout=max(0.0, job.deadline - w0))
+        except Exception as exc:  # noqa: BLE001 -- surfaced, never raised nor hung: the plan in play kept
+            timeout = not job.future.done()
+            msg = (f"no result after {self.timeout_s:g} s" if timeout else f"{type(exc).__name__}: {exc}")
+            if timeout or type(exc).__name__ == "BrokenProcessPool":
+                self._drop_worker()
+            self._fresh = True
+            self.sig = None
+            rec = {"t_s": job.t_s, "plan_s": 0.0, "hot_s": 0.0, "wait_s": time.perf_counter() - w0, "commit_s": 0.0,
+                   "hot": None, "changed": False, "error": msg, "statuses": {}, "g": {}, "times": {},
+                   "sky_age_s": 0.0, "relief_age_s": 0.0, "slow_s": 0.0}
+            self.log.append(rec)
+            return rec
+        w1 = time.perf_counter()
+        rep = None
+        if got["changed"]:
+            plan, prepared = got["plan"], got["prepared"]
+            if apply is None:
+                rep = eng.hot_update(plan, prepared["mission"], None, self.handover, prepared)
+            else:
+                rep = apply(plan, prepared["mission"], None, self.handover, prepared)
+            self.sig = got["sig"]
+            if self.meter is not None:
+                self.meter.last = dict(got["g"])
+        w2 = time.perf_counter()
+        rec = {"t_s": job.t_s, "plan_s": got["worker_s"], "hot_s": w2 - w1, "wait_s": w1 - w0, "commit_s": w2 - w1,
+               "hot": rep, "changed": got["changed"], "times": got["times"], "relief_age_s": got["relief_age_s"],
+               "sky_age_s": got["sky_age_s"], "slow_s": got["slow_s"], "statuses": got["statuses"], "g": got["g"],
+               "sky_stats": got["sky_stats"]}
+        self.log.append(rec)
+        if len(self.log) > 4096:
+            del self.log[:-2048]
+        return rec
+
+    def update(self, eng, t: Optional[float] = None, apply=None) -> dict:
+        """The engine updated at once with the live plan of its instant (request, then commit)."""
+        return self.commit(eng, self.request(eng, t), apply)
+
+    def close(self) -> None:
+        if self.worker != "process" and self.computer is not None:
+            self.computer.close()
+        self._drop_worker()

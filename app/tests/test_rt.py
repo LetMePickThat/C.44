@@ -330,15 +330,12 @@ class _Hot:
     """A stand-in for radar/rt/play.HotPlans: records the instants of its updates."""
 
     def __init__(self):
-        self.at, self.meter, self.n_fin, self.resets = [], None, 0, 0
+        self.at, self.meter, self.age, self.resets = [], None, 0.0, 0
 
     def update(self, eng, t, apply=None):
         self.at.append(float(t))
-        return {"plan_s": 0.001, "hot_s": 0.0, "changed": True, "sky_age_s": 0.0, "relief_age_s": 0.0,
+        return {"plan_s": 0.001, "hot_s": 0.0, "changed": True, "sky_age_s": self.age, "relief_age_s": 0.0,
                 "slow_s": 0.0, "statuses": {}}
-
-    def finished(self):
-        return self.n_fin
 
     def take(self, eng, step):
         pass
@@ -403,8 +400,9 @@ def test_rt6_triggers_turn_body_period():
     moon["c"] = (float(np.cos(a)), float(np.sin(a)), 0.0)
     assert rt.check(eng, 1.5)["why"] == "body"
     moon["d"] *= 1.0 + 1.01 * rt.body_dist
+    hot.age = 5.0                                       # (RT-6b: an update adopted with a stale sky asks another)
     assert rt.check(eng, 2.0)["why"] == "body"
-    hot.n_fin += 1
+    hot.age = 0.0
     assert rt.check(eng, 2.5)["why"] == "sky"
     assert rt.check(eng, 2.5 + 0.5 * rt.period_s) is None
     assert rt.check(eng, 2.5 + rt.period_s)["why"] == "period"
@@ -564,3 +562,185 @@ def test_rt6_a_scan_laid_again_is_turned_from_the_present_attitude(small_plan, t
         e.p_fa[:] = 0.0
         lost[relaid] = int(e.advance(1.0).lost.sum())
     assert lost[False] > 0 and lost[True] < lost[False]
+
+
+class _OffHot(_Hot):
+    """A stand-in for a driver that computes off the play's path (RT-6b): done when `done` is True."""
+
+    def __init__(self):
+        super().__init__()
+        self.done, self.asked, self.adopted = True, [], []
+
+    def request(self, eng, t=None):
+        from types import SimpleNamespace
+        self.asked.append(float(t))
+        return SimpleNamespace(t_s=float(t), future=SimpleNamespace(cancel=lambda: None))
+
+    def ready(self, job, timeout=None):
+        return self.done
+
+    def commit(self, eng, job, apply=None):
+        self.adopted.append((job.t_s, float(eng.t)))
+        return {"plan_s": 0.001, "hot_s": 0.0, "changed": True, "sky_age_s": 0.0, "relief_age_s": 0.0,
+                "slow_s": 0.0, "statuses": {}}
+
+
+def test_rt6b_an_update_is_adopted_a_lag_after_its_request():
+    """RT-6b (13.2 points 3-5): lag = clip(speed x update_lag_wall_s, min, max) on the check grid, the floor for
+    ship / turn; the start at once; one in flight; an urgent trigger brings the flight's adoption to its instant; the
+    play held while it is not computed; a seek drops it."""
+    from types import SimpleNamespace
+    from radar.loop import replan as lr
+    hot = _OffHot()
+    rt = lr.RealTimePlans(lambda t: {}, change_instants=[13.0], speed=10.0, hot=hot)
+    rt.lag_wall_s, rt.lag_min_s, rt.lag_max_s, rt.period_s = 0.4, 1.0, 30.0, 10.0
+    assert rt.lag_s() == pytest.approx(4.0) and rt.lag_s(True) == 1.0
+    rt.speed = 1000.0
+    assert rt.lag_s() == 30.0
+    rt.speed = 0.0
+    assert rt.lag_s() == 1.0
+    rt.speed = 10.0
+    eng = SimpleNamespace(t=0.0)
+
+    def play_to(t_end):
+        out = []
+        while eng.t < t_end - 1e-9:
+            t_c = rt.next_check(eng.t)
+            if t_c <= eng.t + 1e-9:
+                rec = rt.check(eng, t_c)
+                out += [rec] if rec else []
+                continue
+            eng.t = min(t_end, t_c)
+        return out
+    assert rt.check(eng, 0.0)["why"] == "start" and hot.asked == []          # (at once)
+    play_to(10.0 + 1e-6)
+    assert hot.asked == [pytest.approx(10.0)]                                # (period)
+    t_a = rt.adopt_at(10.0)
+    assert t_a == pytest.approx(14.0)
+    hot.done = False
+    assert rt.ready(12.0) is True and rt.ready(t_a) is False
+    hot.done = True
+    play_to(14.0 + 1e-6)                                                     # (the ship's command at 13: urgent)
+    assert hot.adopted[0] == (pytest.approx(10.0), pytest.approx(13.0))
+    assert hot.asked[1] == pytest.approx(13.0) and hot.adopted[1] == (pytest.approx(13.0), pytest.approx(14.0))
+    play_to(23.5)
+    assert len(hot.asked) == 3
+    rt.reset()
+    n = len(hot.adopted)
+    assert rt.next_check(3.0) == 3.0 and rt.check(eng, 3.0)["why"] == "seek" and len(hot.adopted) == n
+
+
+def test_rt6b_player_and_headless_adopt_at_the_same_instants(small_plan, tmp_path):
+    """RT-6b (13.1, played = headless): a player advanced in display steps and a headless loop request and adopt
+    their updates at the same instants of scenario time."""
+    from test_loop import _fast_inputs
+    from radar.loop import fastengine as fe, replan as lr
+    from radar.loop.player import RadarPlayer
+    mission, res = small_plan
+    tp = str(tmp_path / "t.tables.pkl")
+
+    def planner(hot):
+        rp = lr.RealTimePlans(lambda t: {}, speed=1.0, hot=hot)
+        rp.period_s, rp.lag_wall_s, rp.lag_min_s = 0.5, 0.7, 0.5
+        return rp
+    hp, hh = _OffHot(), _OffHot()
+    pl = RadarPlayer(lambda: fe.FastEngine(_fast_inputs(res), mission, seed=3, tables_path=tp))
+    pl.set_planner(planner(hp))
+    for tgt in (0.37, 1.11, 1.9, 3.03):
+        pl.advance_to(tgt)
+    e = fe.FastEngine(_fast_inputs(res), mission, seed=3, tables_path=tp)
+    rt = planner(hh)
+    while e.t < 3.03 - 1e-9:
+        t_c = rt.next_check(e.t)
+        if t_c <= e.t + 1e-9:
+            rt.check(e, t_c)
+            continue
+        e.run_to(min(3.03, t_c), 1.0)
+    assert hp.asked == hh.asked and len(hp.adopted) >= 2
+    assert [a for a, _b in hp.adopted] == [a for a, _b in hh.adopted]
+    assert [b for _a, b in hp.adopted] == pytest.approx([b for _a, b in hh.adopted])
+
+
+def test_rt6b_a_prepared_hot_update_equals_one_computed_in_place(small_plan, tmp_path):
+    """RT-6b (13.2 point 1): FastEngine.hot_update with prepare_update's result computed beforehand plays the same
+    looks and detections as the update computing it itself."""
+    from test_loop import _fast_inputs
+    from radar.loop import fastengine as fe
+    mission, res = small_plan
+    tp = str(tmp_path / "t.tables.pkl")
+    a = fe.FastEngine(_fast_inputs(res), mission, seed=3, tables_path=tp)
+    b = fe.FastEngine(_fast_inputs(res), mission, seed=3, tables_path=tp)
+    plan = dict(a.inputs.plan, mission=mission, t_s=1.0)
+    prepared = fe.prepare_update(plan, seed=3)                 # (before the engine reaches the update's instant)
+    a.advance(1.0)
+    b.advance(1.0)
+    a.hot_update(plan, handover=False)
+    b.hot_update(plan, handover=False, prepared=prepared)
+    xa = _looks([a.advance(1.0)])
+    xb = _looks([b.advance(1.0)])
+    assert np.array_equal(xa[0], xb[0]) and np.array_equal(xa[1], xb[1]) and xa[2] == xb[2]
+    with pytest.raises(ValueError):
+        a.hot_update(plan, prepared=fe.prepare_update(plan, seed=4))
+
+
+def test_rt6b_a_failed_update_is_reported_and_the_plan_kept():
+    """RT-6b (13.2 point 6): a worker's exception is in the update's record, never raised; the next one starts from a
+    fresh state."""
+    from types import SimpleNamespace
+    from radar.rt import play
+    for worker in ("sync", "thread"):
+        hot = play.HotPlans(lambda t: {}, live_mission=object(), reuse=False, worker=worker)
+        eng = SimpleNamespace(t=0.0, seed=1, inputs=SimpleNamespace(plan={"result": {}}))
+        hot.sig = "x"
+        try:
+            rec = hot.update(eng, 0.0)
+        finally:
+            hot.close()
+        assert "AttributeError" in rec["error"] and rec["changed"] is False and hot.sig is None
+
+
+def test_rt6b_background_sky_kept_while_the_volume_turned_a_little():
+    """RT-6b [D] #60: a volume turned by less than turn_reuse_deg since its result's inputs keeps that result (age 0,
+    no job); beyond, the present inputs are asked."""
+    from radar.plan import optimizer as mo
+    from radar.rt import geometry as geo, livesky as ls
+    sph = mo._sphere(-90.0, 90.0)
+
+    def turned(deg):
+        c, s_ = np.cos(np.radians(deg)), np.sin(np.radians(deg))
+        return dict(_cap("A", 30.0, 2000.0, 2.0, phi=45.0), frame="inertial",
+                    frame_m=(c, -s_, 0.0, s_, c, 0.0, 0.0, 0.0, 1.0), frame_eps_offset_deg=0.0)
+    bg = ls.BackgroundSky(ls.LiveSky(0.0, 0.0))
+    bg.turn_reuse_deg = 0.5
+    try:
+        a = turned(0.0)
+        first = bg.get(a, sph, geo.mask(a, sph), 2.77, _small_sky(), 0.0)
+        b = turned(0.3)
+        got = bg.get(b, sph, geo.mask(b, sph), 2.77, _small_sky(), 10.0)
+        assert got[3] == 0.0 and got[2] is first[2] and bg.stats["near"] == 1 and bg.stats["started"] == 1
+        c = turned(0.8)
+        bg.get(c, sph, geo.mask(c, sph), 2.77, _small_sky(), 20.0)
+        assert bg.stats["near"] == 1 and bg.stats["started"] == 2
+    finally:
+        bg.close()
+
+
+def test_rt6b_a_slow_drift_is_not_urgent():
+    """RT-6b [D] #61: a turn since the last request at update_urgent_turn_dps or more is a manoeuvre; the orbit's
+    drift over a long flight is not."""
+    from types import SimpleNamespace
+    from radar.loop import replan as lr
+    att = {"deg": 0.0}
+    nav = lambda t: {"q_ship_to_icrf": _q_about_z(att["deg"])}                                  # noqa: E731
+    hot = _OffHot()
+    rt = lr.RealTimePlans(lambda t: {}, nav=nav, speed=10.0, hot=hot)
+    rt.lag_wall_s, rt.lag_min_s, rt.lag_max_s, rt.period_s, rt.urgent_dps = 3.0, 1.0, 30.0, 10.0, 0.2
+    eng = SimpleNamespace(t=0.0)
+    rt.check(eng, 0.0)
+    rt.check(eng, 10.0)                                  # (period: asked, lag 30 s)
+    att["deg"] = 0.033 * 35.0                            # (the drift: over trigger_turn_deg 30 s later)
+    assert rt.check(eng, 35.0) is None and rt.next_check(35.0) > 35.0 and not hot.adopted
+    att["deg"] += 10.0                                   # (a manoeuvre: the flight adopted at once)
+    assert rt.check(eng, 35.5) is None and rt.next_check(35.5) == 35.5
+    assert rt.check(eng, 35.5)["t_done_s"] == 35.5 and len(hot.asked) == 2 and rt.next_check(35.5) == 36.5
+

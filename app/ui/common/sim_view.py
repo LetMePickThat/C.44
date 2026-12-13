@@ -2899,9 +2899,12 @@ class SimView(QWidget):
             if rec is None:
                 plan_lines.append(("live plan: preparing", TEXT_COLOR))
             else:
-                plan_lines.append((f"update {rec.get('updates', 0)} at t = {rec['t_asked_s']:.0f} s ({rec['why']}, "
+                plan_lines.append((f"update {rec.get('updates', 0)} of t = {rec['t_asked_s']:.0f} s ({rec['why']}, "
                                    f"{1e3 * rec['plan_wall_s']:.0f} ms, "
-                                   f"{'adopted' if rec.get('changed') else 'unchanged'})", TEXT_COLOR))
+                                   f"{'adopted' if rec.get('changed') else 'unchanged'} at "
+                                   f"{rec['t_done_s']:.0f} s)", TEXT_COLOR))
+                if rec.get("error"):
+                    plan_lines.append((f"live update failed ({rec['error'][:60]}): plan kept", ALERT_COLOR))
                 age = float(rec.get("sky_age_s", 0.0))
                 if age > 0.0:                         # (it grows with the play until the next update)
                     age += max(0.0, float(self.t) - float(rec["t_asked_s"]))

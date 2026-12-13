@@ -28,6 +28,10 @@ RT-6 (Realtime_pointing_model.md section 12, user 13 December 2026): RealTimePla
 "planner" (the Player's default): no swap, the live plan computed again on triggers at check instants of scenario
 time (rate-capped) and adopted in place by the running engine (radar/rt/play.HotPlans, FastEngine.hot_update).
 
+RT-6b (section 13, 14 December 2026): an update is computed off the play's path (a worker) from the state at its
+instant and adopted at a fixed later instant of scenario time (the lag), the same in the Player and headless; a play
+that gets there first waits.
+
 What a swap does not carry (MVP, to refine): the scheduler's state (the tasks in progress, the revisit phases: the
 new plan starts its scans at t), the confirmations / tracks (out of the MVP, M9); the drift meter (M18) keeps the
 t_nav plan as its reference. Uses radar/ and radar/loop/ only; the mission at t comes from the caller.
@@ -328,7 +332,16 @@ class RealTimePlans:
     disappeared); load (the measured non-search time on air of a face moved by trigger_track_load_pct of the face's
     load); sky (a background sky / relief result finished); period (update_period_s). The rate cap: two updates are
     at least speed / rate_cap_per_s of scenario time apart (start and seek excepted). The same calls as
-    PrecomputedPlans / BackgroundReplanner for the play (poll, reset, close, on, log, grid.period)."""
+    PrecomputedPlans / BackgroundReplanner for the play (poll, reset, close, on, log, grid.period).
+
+    RT-6b (section 13): with a driver that has request() (HotPlans), an update triggered at t is asked there and
+    committed at adopt_at(t) = the first check-grid instant at or after t + lag_s(), lag = clip(speed x
+    update_lag_wall_s, update_lag_min_s, update_lag_max_s); the start and a seek are adopted at once. One update in
+    flight: at the adoption the update is committed, then the triggers are evaluated against the state of its
+    request. An URGENT update (the trigger ship, or turn at a manoeuvre's rate: the angle since the last request
+    over the time since it at least update_urgent_turn_dps, the orbit's slow drift is not) has the lag
+    update_lag_min_s; while a non-urgent update is in flight only these are watched: one of them firing brings the
+    flight's adoption to that instant (waited for) and asks its own. A driver without request() is synchronous."""
 
     model = "REAL-TIME"
 
@@ -346,6 +359,10 @@ class RealTimePlans:
         self.body_dist = float(P.get(_T + "trigger_body_dist_pct")) / 100.0
         self.load_frac = float(P.get(_T + "trigger_track_load_pct")) / 100.0
         self.rate_cap = float(P.get(_T + "rate_cap_per_s"))
+        self.lag_wall_s = float(P.get(_T + "update_lag_wall_s"))
+        self.lag_min_s = float(P.get(_T + "update_lag_min_s"))
+        self.lag_max_s = float(P.get(_T + "update_lag_max_s"))
+        self.urgent_dps = float(P.get(_T + "update_urgent_turn_dps"))
         self.events = sorted(float(t) for t in (change_instants or [])) if P.get(_T + "trigger_ship_events") else []
         self.speed = float(speed)
         if hot is None:
@@ -360,7 +377,12 @@ class RealTimePlans:
         self._ref: Optional[dict] = None
         self._sent = None
         self.n_checks = 0
+        self.waited_s = 0.0                           # (RT-6b) wall time the play held for an update
         self.check_wall_s = 0.0
+        self.off_path = hasattr(hot, "request")       # (RT-6b)
+        self._job = None                              # the update in flight
+        self._asked: Optional[tuple] = None           # its (trigger, adoption instant, urgent)
+        self._stale = False                           # the update adopted used a stale sky or relief
 
     @property
     def on(self) -> bool:
@@ -375,10 +397,18 @@ class RealTimePlans:
         return max(self.check_step_s, self.gap_s())
 
     def next_check(self, t: float) -> float:
-        """The first check instant at or after t not done yet (t itself when a start or seek is pending)."""
+        """The first check instant at or after t not done yet (t itself when a start or seek is pending); with an
+        update in flight, its adoption instant -- or a check instant before it (an urgent trigger watched)."""
         t = float(t)
+        if self._job is not None:
+            t_a = max(t, self._asked[1])
+            return t_a if self._asked[2] else min(t_a, self._grid_next(t))
         if self._due is not None and t > self._t_checked + 1e-9:
             return t
+        return self._grid_next(t)
+
+    def _grid_next(self, t: float) -> float:
+        """The first instant at or after t, not checked yet, of the grid or of the own ship's commands."""
         st = self.step_s()
         lo = max(t, self._t_checked + 1e-9)
         k = math.ceil(lo / st - 1e-9) if st > 0 else 0
@@ -391,6 +421,41 @@ class RealTimePlans:
                     t_k = e
                 break
         return t_k
+
+    # ------------------------------------------------------------------------------------------------ the lag
+    def urgent(self, why: Optional[str], st: dict) -> bool:
+        """[D] #61: the trigger why at the state st is urgent: the own ship's command, or a turn at a manoeuvre's
+        rate (since the state of the last request)."""
+        if why == "ship":
+            return True
+        ref = self._ref
+        if why != "turn" or ref is None:
+            return False
+        from radar.rt.mission import _turn_deg
+        turned = max((_turn_deg(tuple(m), tuple(ref["frames"][k][0])) for k, (m, _off) in st["frames"].items()
+                      if k in ref["frames"]), default=0.0)
+        return turned >= self.urgent_dps * max(float(st["t"]) - float(ref["t"]), 1e-9)
+
+    def lag_s(self, urgent: bool = False) -> float:
+        """The scenario time between an update's request and its adoption ([D] #56-#58); urgent: the floor."""
+        if urgent:
+            return self.lag_min_s
+        return min(max(self.speed * self.lag_wall_s, self.lag_min_s), max(self.lag_max_s, self.lag_min_s))
+
+    def adopt_at(self, t: float, urgent: bool = False) -> float:
+        st = self.step_s()
+        t_a = float(t) + self.lag_s(urgent)
+        return math.ceil(t_a / st - 1e-9) * st if st > 0 else t_a
+
+    def ready(self, t: float, timeout: Optional[float] = None) -> bool:
+        """False when the play is at (or past) the adoption instant of an update not computed yet (waited for at most
+        timeout s; None: as long as it takes): the play holds there."""
+        if self._job is None or float(t) < self._asked[1] - 1e-9:
+            return True
+        w0 = time.perf_counter()
+        done = self.hot.ready(self._job, timeout)
+        self.waited_s += time.perf_counter() - w0
+        return done
 
     # ------------------------------------------------------------------------------------------------ the triggers
     def _state(self, t: float) -> dict:
@@ -420,7 +485,6 @@ class RealTimePlans:
                 bodies[str(sf.id)] = (np.asarray(sf.c, float), float(sf.dist_km))
         st["bodies"] = bodies
         st["load"] = self._loads(float(t))
-        st["finished"] = self.hot.finished()
         return st
 
     def _loads(self, t: float) -> Optional[np.ndarray]:
@@ -462,42 +526,70 @@ class RealTimePlans:
         if la is not None and lb is not None:
             if np.any(np.abs(la[:, 0] - lb[:, 0]) >= self.load_frac * np.maximum(lb[:, 1], 1e-3)):
                 return "load"
-        if st["finished"] != ref["finished"]:
+        if self._stale:
             return "sky"
         if self.period_s > 0.0 and t - self._t_upd >= self.period_s - 1e-9:
             return "period"
         return None
 
     def check(self, eng, t: Optional[float] = None, apply=None) -> Optional[dict]:
-        """At a check instant (the engine exactly there): the triggers evaluated; when one fires (and the rate cap
-        allows), the live plan computed and adopted (apply: the hot update to use, default the engine's). The log
-        entry of an update, else None."""
+        """At a check instant (the engine exactly there): the update in flight committed when its adoption instant is
+        reached (waited for when not computed), the triggers evaluated; when one fires (and the rate cap allows), the
+        live plan asked (start and seek: computed and adopted at once; apply: the hot update to use, default the
+        engine's). The log entry of an update adopted here, else None."""
         t = float(eng.t if t is None else t)
+        out = None
+        if self._job is not None:
+            why, t_a, urgent = self._asked
+            if t < t_a - 1e-9:
+                self._t_checked = t
+                if not urgent and t - self._t_upd >= self.gap_s() - 1e-9:
+                    st = self._state(t)
+                    if self.urgent(self._why(st), st):
+                        self._asked = (why, t, urgent)     # (adopted at this instant: the next call commits it)
+                        self._t_checked = t - 2e-9
+                return None
+            job, self._job, self._asked = self._job, None, None
+            out = self._record(self.hot.commit(eng, job, apply), why, job.t_s, t)
         w0 = time.perf_counter()
         self._t_checked = t
         self.n_checks += 1
         forced = self._due
         if forced is None and t - self._t_upd < self.gap_s() - 1e-9:
             self.check_wall_s += time.perf_counter() - w0
-            return None
+            return out
         st = self._state(t)
         why = forced or self._why(st)
         self.check_wall_s += time.perf_counter() - w0
         if why is None:
-            return None
+            return out
         self._due = None
-        rec = self.hot.update(eng, t, apply)
-        st["finished"] = self.hot.finished()          # (the results the update itself waited for)
-        st["load"] = self._loads(t)
+        self._stale = False
+        urgent = self.urgent(why, st)                  # (judged against the last request's state)
         self._ref = st
         self._t_upd = t
+        if self.off_path and forced is None:
+            self._job = self.hot.request(eng, t)
+            self._asked = (why, self.adopt_at(t, urgent), urgent)
+            return out
+        rec = self.hot.update(eng, t, apply)
+        st["load"] = self._loads(t)
+        return self._record(rec, why, t, t)
+
+    def _record(self, rec: dict, why: str, t_asked: float, t_done: float) -> dict:
+        """The log entry of an update committed."""
         age = max(float(rec.get("sky_age_s", 0.0)), float(rec.get("relief_age_s", 0.0)))
-        out = {"t_asked_s": t, "t_done_s": t, "why": why, "plan_wall_s": float(rec["plan_s"] + rec["hot_s"]),
-               "live_s": float(rec["plan_s"]), "hot_s": float(rec["hot_s"]), "delay_s": 0.0,
+        self._stale = age > 0.0
+        out = {"t_asked_s": t_asked, "t_done_s": t_done, "why": why,
+               "plan_wall_s": float(rec["plan_s"] + rec["hot_s"]), "live_s": float(rec["plan_s"]),
+               "hot_s": float(rec["hot_s"]), "wait_s": float(rec.get("wait_s", 0.0)),
+               "commit_s": float(rec.get("commit_s", rec["hot_s"])), "delay_s": max(0.0, t_done - t_asked),
                "changed": bool(rec["changed"]), "sky_age_s": age, "slow_s": float(rec.get("slow_s", 0.0)),
                "updates": len(self.log) + 1, "model": self.model,
                "volumes_ok": sum(1 for v in rec.get("statuses", {}).values() if v == "OK"),
                "volumes": len(rec.get("statuses", {}))}
+        if rec.get("error"):
+            out["error"] = str(rec["error"])
         self.log.append(out)
         if len(self.log) > 4096:
             del self.log[:-2048]
@@ -518,7 +610,11 @@ class RealTimePlans:
         return rec
 
     def reset(self) -> None:
-        """A seek: the engine rebuilt from the start plan at its instant; the live plan adopted there at once."""
+        """A seek: the engine rebuilt from the start plan at its instant; the live plan adopted there at once. The
+        update in flight is dropped (never adopted)."""
+        if self._job is not None:
+            self._job.future.cancel()
+        self._job, self._asked, self._stale = None, None, False
         self._due = "seek"
         self._t_checked = -math.inf
         self._t_upd = -math.inf
