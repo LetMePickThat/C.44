@@ -148,7 +148,7 @@ def apply(app) -> None:
     uc.Toggle.SQUARE = True                         # a square track and knob, as the soft keys
     from ui.common import view3d as _v3
     _v3.GRID_PACKED = True                          # the columns of keys close together (user, 13 December 2026)
-    _v3.UiSize.COMPACT = True                       # "TAC VIEW UI SZE", no percentage (user, 13 December 2026)
+    _v3.UiSize.COMPACT = True                       # "UI SIZE", no percentage (user, 13 December 2026)
     _v3.PAIR_BOX = False                            # no box round a pair of settings (user, 13 December 2026)
     _v3.OPTION_MARGIN = 0                           # the keys flush with the view keys and the titles (user, 13 Dec 2026)
     uc.Toggle.BUTTON = True                         # coloured keys, as Truth / Radar / Both (user, 13 December 2026)

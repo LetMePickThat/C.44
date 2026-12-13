@@ -315,7 +315,7 @@ class UiSize(QObject):
         self.show()
 
     EDGE = "#6c7279"                  # the frames' grey (ui/theme/tokens LINE_2)
-    COMPACT = False                   # the mission look (ui/theme): "TAC VIEW UI SZE", - and +, no percentage
+    COMPACT = False                   # the mission look (ui/theme): "UI SIZE" one key, + and - half keys, no percentage
                                       # (user, 13 December 2026)
 
     def widget(self) -> QWidget:
@@ -324,9 +324,9 @@ class UiSize(QObject):
             self.label.setVisible(False)     # in square boxes (user, 13 December 2026)
             from PyQt5.QtWidgets import QHBoxLayout
             from ui.common import controls as uc
-            legend = QLabel("TAC VIEW UI SZE")             # (the standard key, or half keys more for its legend:
-            h = uc.std_key_size().height()                 # user 13 December 2026)
-            legend.setFixedSize(uc.std_width_for(legend.fontMetrics(), legend.text()), h)
+            legend = QLabel("UI SIZE")                     # (one standard key, + and - half keys: the strip as wide
+            h = uc.std_key_size().height()                 # as the options' two key columns, user 13 December 2026)
+            legend.setFixedSize(uc.std_key_size().width(), h)
             legend.setAlignment(Qt.AlignCenter)
             legend.setStyleSheet(f"QLabel {{ border: 1px solid {self.EDGE}; padding: 0; }}")
             strip = QWidget()

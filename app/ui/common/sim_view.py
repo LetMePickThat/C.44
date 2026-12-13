@@ -1809,12 +1809,14 @@ class SimView(QWidget):
         vcol = QVBoxLayout(self.view_panel)
         vcol.setContentsMargins(8, 4, 8, 6)
         vcol.setSpacing(4)
-        head = QHBoxLayout()
+        # the view keys stacked (user, 13 December 2026: the column narrower), joined in the mission look
+        head = QVBoxLayout() if uc.Toggle.BUTTON else QHBoxLayout()
         if uc.Toggle.BUTTON:
             head.setSpacing(0)                            # (the view keys joined, user 13 December 2026)
         for b in self.view_buttons.values():
-            head.addWidget(b)
-        head.addStretch(1)
+            head.addWidget(b, 0, Qt.AlignLeft) if uc.Toggle.BUTTON else head.addWidget(b)
+        if not uc.Toggle.BUTTON:
+            head.addStretch(1)
         # (Recenter view on the second line, user 13 December 2026: it set the column's width on the first)
         vcol.addLayout(head)
         # UI size on the second line, as in the RMP's panel (user, 13 December 2026: the view's options at the same
@@ -6754,12 +6756,13 @@ class SimView(QWidget):
         return max(self.view_panel.sizeHint().width(), self._keys_need())
 
     def _keys_need(self) -> int:
-        """px: the mission look, the three view keys side by side at the standard size (the widest row of the
-        options: user 13 December 2026), the panel's margins added; 220 otherwise."""
+        """px: the mission look, the options' two key columns (the view keys stacked, UI SIZE two keys wide: user
+        13 December 2026), the grid's spacing and the panel's margins added; 220 otherwise."""
         if not uc.Toggle.BUTTON:
             return 220
-        m = self.view_panel.layout().contentsMargins() if self.view_panel.layout() else None
-        return 3 * uc.std_key_size().width() + (m.left() + m.right() if m else 0) + 8
+        lay = self.view_panel.layout()
+        m = lay.contentsMargins() if lay else None
+        return 2 * uc.std_key_size().width() + 8 + (m.left() + m.right() if m else 0) + 6   # (spacing 8, frame 2 x 3)
 
     def info_width(self) -> int:
         """px: the Info column just wide enough for the widest Info rows (the bodies' facts, INFO_WIDEST)."""
