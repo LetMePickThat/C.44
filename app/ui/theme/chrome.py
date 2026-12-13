@@ -180,6 +180,7 @@ def keys_on_column(split, bar: QMenuBar):
     lay = QVBoxLayout(holder)
     lay.setContentsMargins(0, 0, 0, 0)
     lay.setSpacing(0)
+    bar.setStyleSheet("QMenuBar { border-bottom: none; }")   # (no rule under the keys: user 13 Dec 2026, option A)
     lay.addWidget(bar)
     lay.addSpacing(6)                                # (a gap under the keys: user 13 December 2026, declutter)
     hidden = split.widget(0).isHidden()
