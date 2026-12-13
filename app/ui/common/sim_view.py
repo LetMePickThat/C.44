@@ -1557,7 +1557,7 @@ class SimView(QWidget):
                     f"padding: 3px 0; }} QToolButton:checked {{ background: {k.KEY_ON}; "
                     f"border: 1px solid {k.KEY_ON_EDGE}; }} QToolButton:disabled {{ background: {k.KEY_OFF}; "
                     f"color: {k.KEY_TEXT_OFF}; border: 1px solid {k.KEY_TEXT_OFF}; }}" + ("" if not self.view_buttons else
-                                                               " QToolButton, QToolButton:checked { border-left: none; }"))
+                                                               " QToolButton, QToolButton:checked { border-top: none; }"))   # (stacked: user 13 Dec 2026)
                 b.setMinimumWidth(b.fontMetrics().horizontalAdvance("M" * 14) + 8)
             else:
                 b.setStyleSheet(_view_button_style(VIEW_COLORS[mode]))
@@ -1803,7 +1803,8 @@ class SimView(QWidget):
         self._vol_heavy = 0.0                            # R5m-e: the last full rebuild of the volumes while playing
         self.plotter.ren_win.AddObserver("StartEvent", lambda *_a: self._perf_render(True))
         self.plotter.ren_win.AddObserver("EndEvent", lambda *_a: self._perf_render(False))
-        self.plotter.add_axes(color=TEXT_COLOR)
+        from ui.common.view_notice import add_axes_marker
+        add_axes_marker(self.plotter)                    # (bottom left, the UI's look: user 13 December 2026)
         self.plotter.renderer.GetActiveCamera().AddObserver("ModifiedEvent", lambda *_a: self._on_camera())
         # user, 29 October 2026: the view's options under the Info box, in the side column (no longer in the
         # playback bar), one per line; the layers as on / off switches (the ship view's own ones and their title
@@ -2449,6 +2450,7 @@ class SimView(QWidget):
         self._radar_pending = True                    # (play / pause greyed until ready or failed)
         self.bt_play.setEnabled(False)
         self.radar.activate(path, t0_s=self.t, speed=1.0)
+        self.notice_busy(True)                        # (the loading in the centre notice: user 13 Dec 2026)
 
     def stop_radar(self) -> None:
         """The radar stopped, the view's own speeds back."""
@@ -2500,6 +2502,7 @@ class SimView(QWidget):
 
     def _radar_ready(self) -> None:
         self._radar_pending = False
+        self.notice_busy(False)
         self._plan_mark_list = []
         self._plan_marks()
         self.bt_play.setEnabled(self._valid and self.truth is not None)
@@ -2951,6 +2954,7 @@ class SimView(QWidget):
 
     def _radar_failed(self, msg: str) -> None:
         self._radar_pending = False
+        self.notice_busy(False)
         self.bt_play.setEnabled(self._valid and self.truth is not None)
         self.lb_pace.setVisible(False)
         self._radar_hidden()
@@ -5659,34 +5663,44 @@ class SimView(QWidget):
         """The skybox shown: switched on and a scenario loaded (user, 13 December 2026: none before, the view black
         with WAITING FOR MISSION FILE)."""
         loaded = self.pending is not None or self.sc is not None
-        a = getattr(self, "_waiting_actor", None)
-        if a is not None:
-            a.SetVisibility(not loaded)
+        n = getattr(self, "notice", None)
+        if n is not None and n.mode == "wait" and loaded:
+            n.set("off")
         return self.tg_sky.isChecked() and loaded
 
     def _add_waiting(self) -> None:
-        """WAITING FOR MISSION FILE in a grey frame at the view's centre while no scenario is loaded (user, 13
-        December 2026)."""
-        from vtkmodules.vtkRenderingCore import vtkTextActor
-        from ui.theme import tokens as T
-        a = vtkTextActor()
-        a.SetInput("  WAITING FOR MISSION FILE  ")
-        tp = a.GetTextProperty()
-        tp.SetFontSize(_TEXT_PX + 4)
-        tp.SetColor(*pv.Color(T.TEXT_2).float_rgb)
-        tp.SetJustificationToCentered()
-        tp.SetVerticalJustificationToCentered()
-        tp.SetFrame(True)
-        tp.SetFrameColor(*pv.Color(T.LINE_2).float_rgb)
-        tp.SetFrameWidth(1)
-        tp.SetBackgroundColor(0.0, 0.0, 0.0)
-        tp.SetBackgroundOpacity(1.0)
-        a.GetPositionCoordinate().SetCoordinateSystemToNormalizedViewport()
-        a.GetPositionCoordinate().SetValue(0.5, 0.5)
-        a.PickableOff()
-        self.plotter.renderer.AddViewProp(a)
-        self._waiting_actor = a
+        """The centre notice (ui/common/view_notice.py): WAITING FOR MISSION FILE while no scenario is loaded, then the
+        loading's state and progress until the radar is ready (user, 13 December 2026)."""
+        from ui.common.view_notice import ViewNotice
+        self.notice = ViewNotice(self.plotter.renderer, _TEXT_PX + 4)
+        self._notice_wait_radar = False                # (the Player: busy until the radar is ready)
         self._sky_on()
+
+    def _notice_poll(self) -> None:
+        """The busy notice follows the state line and its bar (polled: they are set in many places)."""
+        n = getattr(self, "notice", None)
+        if n is None or n.mode != "busy":
+            self._notice_timer.stop()
+            return
+        f = self.progress.value() / 1000.0 if self.progress.maximum() > 0 else -1.0
+        if self.status.text() != n.text or abs(f - n.frac) > 1e-3:
+            n.set("busy", self.status.text(), f)
+            self._render()
+
+    def notice_busy(self, on: bool) -> None:
+        """The loading shown in the centre notice (on) until the radar is ready, or the notice off."""
+        n = getattr(self, "notice", None)
+        if n is None:
+            return
+        if on:
+            n.set("busy", self.status.text(), 0.0)
+            if not hasattr(self, "_notice_timer"):
+                self._notice_timer = QTimer(self)
+                self._notice_timer.timeout.connect(self._notice_poll)
+            self._notice_timer.start(100)
+        else:
+            n.set("off")
+        self._render()
 
     def _frame_global(self) -> None:
         tr = self.truth

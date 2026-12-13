@@ -163,7 +163,8 @@ def pair(first: QWidget, off_label: QLabel, second: QWidget) -> Tuple[QFrame, QW
         from PyQt5.QtWidgets import QVBoxLayout   # refine, in a box of its size
         cell = QWidget()
         col = QVBoxLayout(cell)
-        col.setContentsMargins(OPTION_MARGIN, PAIR_PAD, 0, PAIR_PAD)
+        col.setContentsMargins(OPTION_MARGIN, 0, 0, PAIR_PAD)   # (no top pad: its key level with the line's
+        #   other key, SKYBOX / CEL OBJS 1-2 px apart before: user 13 December 2026)
         col.setSpacing(0)
         col.addWidget(first, 0, Qt.AlignLeft)
         col.addWidget(second, 0, Qt.AlignLeft)

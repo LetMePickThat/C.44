@@ -1129,7 +1129,7 @@ pending = "#FFFF00"
 # view until the tool closes.
 [tool.display.view_global]
 color = "#2f7fd1"
-skybox = true                  # stars (true) or plain background
+skybox = false                 # stars (true) or plain background (off at start in every view: user, 13 Dec 2026)
 object_labels = true
 object_labels_full = true       # the whole data box, else the id, the range and the closing speed
 symbols = true                  # the objects drawn by their symbol, else by a dot
