@@ -2915,11 +2915,22 @@ class SimView(QWidget):
         if mode == self.view_mode:
             return
         self._profiles[self.view_mode] = self._read_profile()
+        # each view keeps its camera (user, 13 December 2026: its angle, zoom and centre as left), the view's default
+        # place the first time it is shown (user, 30 October 2026)
+        cams = self.__dict__.setdefault("_view_cams", {})
+        if self.truth is not None:
+            cams[self.view_mode] = (self._camera_state(), self.centre)
         self.view_mode = mode
-        self.centre = CENTRAL                         # each switch: the view's default place (user, 30 October 2026)
+        state, self.centre = cams.get(mode, (None, CENTRAL)) if self.truth is not None else (None, CENTRAL)
         self._apply_profile(mode)
         self._show_view_options()
-        self._rebuild()
+        self._rebuild(camera=state)
+
+    def _camera_state(self) -> tuple:
+        p = self.plotter
+        cam = p.camera
+        return (cam.GetPosition(), cam.GetFocalPoint(), cam.GetViewUp(), cam.GetViewAngle(),
+                getattr(p, "_pivot", None))
 
     def _read_profile(self) -> dict:
         """The settings on screen (a duration still being typed included)."""
@@ -2998,13 +3009,12 @@ class SimView(QWidget):
         return [("Record run...", self.run_journal, "SP_MediaPlay"),
                 ("Open run...", self.open_journal, "SP_DialogOpenButton")]
 
-    def _rebuild(self, keep_camera: bool = False) -> None:
+    def _rebuild(self, keep_camera: bool = False, camera: Optional[tuple] = None) -> None:
         """The static layer of the current view, then the frame; keep_camera: the camera as it was (a run of the same
-        scenario shown again), else the view's default framing."""
+        scenario shown again); camera: this camera (_camera_state: a view shown again); else the view's default
+        framing."""
         p = self.plotter
-        cam = p.camera
-        saved = (cam.GetPosition(), cam.GetFocalPoint(), cam.GetViewUp(), cam.GetViewAngle(),
-                 getattr(p, "_pivot", None)) if keep_camera else None
+        saved = camera if camera is not None else (self._camera_state() if keep_camera else None)
         p.clear()
         if getattr(self, "_front_ren", None) is not None:
             self._front_ren.RemoveAllViewProps()       # (the layer over the scene: the node's former actors)
