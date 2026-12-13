@@ -3438,3 +3438,6 @@ environment). A search volume says where tracks FORM, not where they live. Decis
   known in advance); (2) the CMS and the tracking on manoeuvres: the first manoeuvre of OBJ-1 opens several tracks
   (duplicates), and when the original T0 is lost for a T6/7/8 the classification and the work of the CMS and the
   operator on the object are lost: track continuity through a manoeuvre to frame.
+- **Mission plans stamped with the parameter values** (user, 13 December 2026): a set computed before a change of
+  radar_system.toml is neither played nor taken again ("parameters changed"); the Suite's Mission step reads the
+  mission plans the play reads, no longer the single calculation kept at t_nav (Mission_plans_specification.md).

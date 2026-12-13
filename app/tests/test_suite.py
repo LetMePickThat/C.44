@@ -72,8 +72,8 @@ def test_document_in_memory_states(tmp_path):
     m["global"]["_probe"] = 1
     wd.set_section("mission", m)
     st = wd.states()
-    assert wd.modified("mission") and st[1].level == WARN and "stale" in st[1].text
-    assert st[2].level == BLOCK and st[2].go_to == 1
+    assert wd.modified("mission") and st[1].level == WARN and "stale" in st[1].text   # (the mission plans)
+    assert st[2].level == BLOCK and "save" in st[2].detail    # (mission plans stale: the play would re-plan online)
     del m["global"]["_probe"]
     wd.set_section("mission", m)
     assert not wd.modified() and [s.level for s in wd.states()] == [OK, OK, OK]
@@ -86,7 +86,8 @@ def test_document_in_memory_states(tmp_path):
 
 def test_document_saves_whole_and_atomic(tmp_path):
     """G1 value 2: Save writes every section in one write (read back equal), no temporary file left; the file name is
-    part of the plan's signature, so a copy saved under another name has its plan stale (as the radar run reads it)."""
+    part of the plan's signature, so a copy saved under another name has its mission plans stale (as the radar run
+    reads them)."""
     import json
     import shutil
     from sim import document as sd
@@ -107,5 +108,5 @@ def test_document_saves_whole_and_atomic(tmp_path):
     assert [s.level for s in wd.states()] == [OK, OK, OK]
     other = str(tmp_path / "other name.json")
     wd.save(other)
-    assert wd.path == other and wd.states()[1].level == WARN
+    assert wd.path == other and wd.states()[1].level == WARN and "stale" in wd.states()[1].text
 

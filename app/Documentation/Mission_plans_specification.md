@@ -56,3 +56,18 @@ is handled online by the scheduler later, never by plans computed from the scena
 - **Storage**: the summary in the work file's section `mission_plans` (`{"sets": [one per type]}`), written by the
   mission preparation (and by the command line when the set is complete); plans in
   `<work file>.mission_plans/<type>_<signature>/t_<t>.pkl` (not in the repository).
+
+## Parameter stamp and the Suite's Mission step (user, 13 December 2026)
+
+- A set of mission plans is computed with the parameter values of radar_system.toml: its summary and each plan file
+  keep their stamp (`params_stamp`, core/infra/params.values_stamp: every value the computations use). Its folder is
+  `<kind>_<mission signature 16>_<stamp 8>`. A set whose stamp is not that of the parameter file now is neither played
+  nor taken again by a new calculation; the mission preparation shows it "parameters changed"
+  (`sim/mission_plans.state`: incomplete / stale / parameters changed / files missing / current).
+- Found when the KKV test REFERENCE plans were asked after the alignment bias change: the store was keyed by the
+  mission signature only, and the calculation took again in 0.04 s the files of 12 December. Those were set aside
+  (`exact_af90c232b85fb46f_old_20261212`), the set computed again (75 min, 10 / 10), then stamped (the parameter file
+  unchanged since before its start).
+- The Suite's Mission step reads the mission plans the play reads (`current`), no longer the single calculation kept
+  at t_nav: the plans hold every instant where the plan changes, whatever t_nav (user). Current: their type and worst
+  verdict; a set not current: its state (WARN); none: the play re-plans online with RULES LIGHT (INFO).

@@ -161,22 +161,30 @@ class WorkDocument(QObject):
         return StepState("✓", OK, "the scenario is saved")
 
     def _mission_state(self) -> StepState:
-        dot = "● " if self.modified(MISSION_SECTIONS) else ""
-        entry = self.kept_plan()
-        if entry is None:
-            t = f" at t = {sd.t_nav(self.doc):g} s" if self.doc.scenario is not None else ""
-            return StepState(dot + "— no plan", INFO, f"no calculation kept{t}: compute the plan")
-        exact = entry.get("exact") or {}
+        """The mission plans the play reads (sim/mission_plans.current; user, 13 December 2026: they hold every instant
+        where the plan changes, whatever t_nav): current -> their type and worst verdict; a set not current -> its
+        state (stale, parameters changed, files missing, incomplete); none -> the play re-plans online."""
         from core.estimate import rules
-        kind = rules.gui_kind(exact)
-        if exact.get("cancelled"):
-            return StepState(dot + f"{kind} plan · cancelled", WARN, "the calculation kept was cancelled")
-        if entry.get("mission_sig") != sd.mission_signature(self.working_mission()):
-            return StepState(dot + f"⚠ {kind} plan stale", WARN,
-                             "the mission or its scenario changed since this calculation: compute it again")
-        verdict = (exact.get("verdict") or {}).get("state") or "?"
-        return StepState(dot + f"✓ {kind} plan · {verdict}", OK if verdict == "OK" else WARN,
-                         f"{kind} plan kept, verdict {verdict}")
+        from sim import mission_plans as mps
+        dot = "● " if self.modified(MISSION_SECTIONS) else ""
+        path = self.path or UNTITLED
+        mission = self.working_mission()
+        sets = (mission.get(mps.KEY) or {}).get("sets", [])
+        cur = mps.current(mission, path) if self.path else None
+        if cur is not None:
+            name = rules.display_name(cur.get("kind", "?"))
+            verdict = mps.worst_verdict(cur) or "?"
+            n = len(cur.get("instants") or [])
+            return StepState(dot + f"✓ {name} plans · {verdict}", OK if verdict == "OK" else WARN,
+                             f"{name} mission plans current ({n} instants), worst verdict {verdict}")
+        if sets:
+            newest = sets[-1]
+            why = mps.state(mission, path, newest) if self.path else "not saved"
+            name = rules.display_name(newest.get("kind", "?"))
+            return StepState(dot + f"⚠ {name} plans {why}", WARN,
+                             f"no current mission plans ({name} plans {why}): compute them again")
+        return StepState(dot + "— no mission plans", INFO, "no mission plans: the play re-plans online with RULES "
+                         "LIGHT (Calculate > Mission plans computes them)")
 
     def _play_state(self) -> StepState:
         if self.doc.scenario is None:

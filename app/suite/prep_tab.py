@@ -1230,16 +1230,11 @@ class PrepTab(QWidget):
                 from sim import document, mission_plans as mps
                 doc = document.load(self.path)
                 mission = document.working_mission(doc, self.path)
-                sig = document.mission_signature(mission)
                 played = mps.current(mission, self.path)
                 chosen = (mission.get(mps.KEY) or {}).get("played")
                 for s in reversed((mission.get(mps.KEY) or {}).get("sets", [])):
                     ins = s.get("instants") or []
-                    folder = os.path.join(os.path.dirname(os.path.abspath(self.path)), s.get("store", ""))
-                    files = bool(ins) and all(os.path.exists(mps.plan_file(self.path, s, r["t_s"])) for r in ins) \
-                        and os.path.isdir(folder)
-                    state = ("incomplete" if not s.get("complete") else "stale"
-                             if s.get("mission_sig") != sig else "files missing" if not files else "current")
+                    state = mps.state(mission, self.path, s)
                     kinds.append(s.get("kind"))
                     rows.append((rules.display_name(s.get("kind", "?")), str(s.get("computed", "?")),
                                  f"{len(ins)} / {s.get('n_instants', len(ins))}", mps.worst_verdict(s), state,
@@ -1263,6 +1258,9 @@ class PrepTab(QWidget):
                     it.setForeground(QColor("#d08a3a"))
                     if text == "stale":
                         it.setToolTip("The mission saved changed since this set was computed: not played")
+                    elif text == "parameters changed":
+                        it.setToolTip("radar_system.toml changed since this set was computed: not played, compute "
+                                      "it again")
                 if j == 5 and text:
                     it.setForeground(QColor("#d08a3a" if text.startswith("defined") else "#4caf50"))
                 tbl.setItem(i, j, it)

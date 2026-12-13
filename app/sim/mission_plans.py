@@ -171,8 +171,17 @@ def instants(w: World, progress_cb: Optional[Callable[[float], None]] = None) ->
 
 
 # ----------------------------------------------------------------------------- MP-2 calculation and storage
-def store_dir(path: str, kind: str, sig: str) -> str:
-    return os.path.join(f"{os.path.splitext(os.path.abspath(path))[0]}.mission_plans", f"{kind.lower()}_{sig[:16]}")
+def params_stamp() -> str:
+    """The stamp of the parameter values the plans are computed with (core.infra.params.values_stamp: every value of
+    radar_system.toml the computations use; user, 13 December 2026: a set computed before a change of the parameter
+    file is neither taken again nor played)."""
+    from core.infra.params import values_stamp
+    return values_stamp()
+
+
+def store_dir(path: str, kind: str, sig: str, stamp: str = "") -> str:
+    name = f"{kind.lower()}_{sig[:16]}" + (f"_{stamp[:8]}" if stamp else "")
+    return os.path.join(f"{os.path.splitext(os.path.abspath(path))[0]}.mission_plans", name)
 
 
 def _plan_file(folder: str, t: float) -> str:
@@ -238,7 +247,8 @@ def compute(path: str, kind: str, progress_cb: Optional[Callable[[int, int, str]
     w = world(path)
     stage("the instants of a new plan")
     ins = the_instants if the_instants is not None else instants(w)
-    folder = store_dir(path, kind, w.sig)
+    stamp = params_stamp()
+    folder = store_dir(path, kind, w.sig, stamp)
     os.makedirs(folder, exist_ok=True)
     out = []
     t_all = time.perf_counter()
@@ -255,7 +265,8 @@ def compute(path: str, kind: str, progress_cb: Optional[Callable[[int, int, str]
                 try:
                     with open(f, "rb") as fh:
                         plan = pickle.load(fh)
-                    if plan.get("version") == PLAN_VERSION and plan.get("world_sig") == w.sig:
+                    if plan.get("version") == PLAN_VERSION and plan.get("world_sig") == w.sig \
+                            and plan.get("params_stamp") == stamp:
                         rec = dict(plan["summary"], t_s=float(t), why=why, wall_s=plan.get("wall_s", 0.0), reused=True)
                         if plan.get("scans") is None:              # (a plan of before the scans kept: added)
                             stage(f"scans of the plan {i + 1} / {len(ins)} at t = {t:g} s")
@@ -273,8 +284,8 @@ def compute(path: str, kind: str, progress_cb: Optional[Callable[[int, int, str]
                 wall = time.perf_counter() - t0
                 summ = _summary_of(res)
                 plan = {"version": PLAN_VERSION, "t_s": float(t), "mission_sig": f"{kind.lower()}@{float(t):.3f}",
-                        "result": res, "mission": m, "world_sig": w.sig, "summary": summ, "wall_s": wall,
-                        "why": why}
+                        "result": res, "mission": m, "world_sig": w.sig, "params_stamp": stamp, "summary": summ,
+                        "wall_s": wall, "why": why}
                 stage(f"scans and look tables of the plan {i + 1} / {len(ins)}")
                 _scans_and_tables(plan, m, f)
                 _write(f, plan)
@@ -289,7 +300,7 @@ def compute(path: str, kind: str, progress_cb: Optional[Callable[[int, int, str]
     complete = len(out) == len(ins)
     from datetime import datetime
     return {"version": VERSION, "kind": kind, "mission_sig": w.sig, "computed": datetime.now().strftime("%d %b %H:%M"),
-            "model_version": rm.MODEL_VERSION, "complete": complete, "n_instants": len(ins), "instants": out,
+            "model_version": rm.MODEL_VERSION, "params_stamp": stamp, "complete": complete, "n_instants": len(ins), "instants": out,
             "store": os.path.relpath(folder, os.path.dirname(os.path.abspath(path))),
             "wall_s": time.perf_counter() - t_all}
 
@@ -344,12 +355,29 @@ def delete_set(path: str, kind: str) -> dict:
 
 
 # ----------------------------------------------------------------------------- MP-3 the play's set
+STATE_CURRENT = "current"
+STATE_PARAMS = "parameters changed"
+
+
+def state(mission: dict, path: str, s: dict) -> str:
+    """The state of a set: incomplete, stale (the mission or its scenario changed), parameters changed (the parameter
+    file changed since, or a set of before the stamp: user, 13 December 2026), files missing, or current."""
+    if not s.get("complete") or not s.get("instants"):
+        return "incomplete"
+    if s.get("mission_sig") != document.mission_signature(mission):
+        return "stale"
+    if s.get("params_stamp") != params_stamp():
+        return STATE_PARAMS
+    folder = os.path.join(os.path.dirname(os.path.abspath(path)), s.get("store", ""))
+    if not os.path.isdir(folder) or not all(os.path.exists(_plan_file(folder, r["t_s"])) for r in s["instants"]):
+        return "files missing"
+    return STATE_CURRENT
+
+
 def valid(mission: dict, path: str, s: dict) -> bool:
-    """A set can be played: complete, computed for this very mission (its signature), its files there."""
-    if not s.get("complete") or s.get("mission_sig") != document.mission_signature(mission) or not s.get("instants"):
-        return False
-    folder = os.path.join(os.path.dirname(os.path.abspath(path)), s["store"])
-    return all(os.path.exists(_plan_file(folder, r["t_s"])) for r in s["instants"])
+    """A set can be played: complete, computed for this very mission (its signature) with the parameter values of now
+    (its stamp), its files there."""
+    return state(mission, path, s) == STATE_CURRENT
 
 
 def current(mission: dict, path: str) -> Optional[dict]:

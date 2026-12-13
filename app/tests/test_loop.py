@@ -206,6 +206,16 @@ def test_journals_and_driver(tmp_path, monkeypatch):
     assert pre.instants == [0.0, 2.0] and pre.at(1.5) == 0.0 and pre.at(2.5) == 2.0 and pre.load(2.0)["t_s"] == 2.0
     again = mps.compute(wp, "LIGHT", the_instants=[(0.0, "start"), (2.0, "period")])
     assert all(r["reused"] for r in again["instants"])           # (resume: the files kept)
+    # the parameter file changed (user, 13 December 2026): the set neither played nor taken again
+    real_stamp = mps.params_stamp
+    monkeypatch.setattr(mps, "params_stamp", lambda: "changed000000000")
+    m_now = document.working_mission(document.load(wp), wp)
+    assert mps.state(m_now, wp, summ) == mps.STATE_PARAMS and mps.current(m_now, wp) is None
+    assert document.playable(wp)[2] == document.NO_PLANS
+    fresh = mps.compute(wp, "LIGHT", the_instants=[(0.0, "start"), (2.0, "period")])
+    assert not any(r["reused"] for r in fresh["instants"]) and fresh["store"] != summ["store"]
+    monkeypatch.setattr(mps, "params_stamp", real_stamp)
+    assert mps.current(document.working_mission(document.load(wp), wp), wp)["kind"] == "LIGHT"
     # the set defined as played (user, 13 December 2026): chosen when valid, else the newest valid
     rs = mps.compute(wp, "RULES", the_instants=[(0.0, "start"), (2.0, "period")])
     mps.save_summary(wp, rs)
