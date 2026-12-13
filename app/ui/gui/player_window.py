@@ -43,6 +43,11 @@ class PlayerWindow(QMainWindow):
         self.view = SimView(geo.SphereGrid(res_deg=GRID_RES_DEG), get_path=lambda: self.path)
         self.view.node.enabled = False                  # (nothing edited here)
         self.view.radar.failed.connect(self._radar_failed)
+        from ui.common.vls_panel import VlsPanel
+        self.vls = VlsPanel()                           # the launch cells, above RADAR STATUS (user, 13 December 2026)
+        right = self.view.info_panel.layout()
+        right.insertWidget(right.indexOf(self.view.status_box.box), self.vls.box)
+        self.vls.cellClicked.connect(lambda c: self.view.show_info_of(lambda: self.vls.info_text(c)))
         self.menu = QMenu(self)
         act = self.menu.addAction("Open mission...", self.open)
         ic = uc.std_icon(self, "SP_DialogOpenButton")
@@ -160,6 +165,8 @@ class PlayerWindow(QMainWindow):
         if self._hint is not None:
             self._hint.setVisible(False)
         self.view.set_controls_visible(True)
+        self.view.show_info_of(None)                 # (a cell of the former scenario: gone)
+        self.vls.set_scenario(sc)
         self.view.set_mission(mission)
         self.view.set_view("global")                 # (the Player starts in the global view: user, 13 December 2026)
         self._show_truth(sc)

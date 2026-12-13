@@ -33,6 +33,7 @@ It describes the WORLD only (the radar is the mission file it cites); values of 
              "launches": [LAUNCH, ...] (optional, class SHIP only)}
   (the ship also takes "manoeuvres": [MANOEUVRE, ...] (optional, user 29 October 2026): its pn needs a target
    other than itself; pn and singer bounded by sim.ship_manoeuvre_class, Singer time sim.ship_maneuver_tau_s)
+  (and "vls": {"packs": ..., "cells": ...} (optional): the launch cells' inventory, truth/vls.py, display only)
   RELATIVE  {"type": "relative", "range_km": > 0, "phi_deg", "eps_deg" (direction from the ship, in "frame": "ship"
              (default) or "inertial": the central body's equatorial axes), "v_close_mps": closing speed, "v_transverse_mps": [a, b] (optional, along
              the two axes normal to the line of sight; default 0)}            resolved at t_appear_s by the propagation
@@ -74,6 +75,7 @@ from infra.params import P
 
 from . import attitude as att
 from . import rcs_truth as rt
+from . import vls
 
 FORMAT_VERSION = 1
 # the identities an object can be given (user, 29 October 2026; default "pending"). For later (radar in the loop,
@@ -331,6 +333,8 @@ def validate(sc: dict) -> List[str]:
         _check_orbit(ship.get("orbit"), "ship.orbit", err, relative_ok=False)
         _check_manoeuvres(ship.get("manoeuvres", []), "ship", err, duration)
         _check_launches(ship, "ship", err, duration, is_ship=True)
+        if "vls" in ship:                       # the launch cells' inventory (display only)
+            vls.check(ship["vls"], "ship.vls", err)
         name = ship.get("name", DEFAULT_SHIP_NAME)
         if not isinstance(name, str) or not name.strip():
             err.append("ship: its name must be a non-empty text")

@@ -57,7 +57,24 @@ These come from the mission-look theme (`tokens`).
 The thresholds for amber and red are the RADAR STATUS table's. They are listed in the module docstring of
 `ui/common/radar_schematic.py`.
 
-## 4. Open points
+## 4. VLS panel
+
+The launch cells (`ui/common/vls_panel.py`, specification `VLS_panel.md`). User, 13 December 2026; the green of a
+loaded cell is the one of the prototype image.
+
+| Use | Token | Hex |
+|---|---|---|
+| Loaded cell: fill | `VLS_FILL` | #17542D |
+| Loaded cell: border | `VLS_EDGE` | #36B86E |
+| Empty cell: border | `LINE_2` | #6C7279 |
+| Cell in use: border, fill | `CAUTION`, `CAUTION_FILL` | #F0B23A, #3A2B0C |
+| Cell at fault: border, fill | `WARNING`, `WARNING_FILL` | #FF5A52, #3D1412 |
+| Cell assigned to a target: border (fill as loaded) | `FOCUS` | #4FC6DC |
+| Type code, booster mark, pips, column and row labels | `TEXT` | #E6E8EA |
+| Code and marks of an empty cell | `TEXT_3` | #5B6066 |
+| "NO VLS DATA" | `TEXT_2` | #9CA2A8 |
+
+## 5. Open points
 
 - The coolant's Medium Blue is dark on black. The user will judge in the Player whether the COOLING label must
   change; the line keeps the table's colour in any case.

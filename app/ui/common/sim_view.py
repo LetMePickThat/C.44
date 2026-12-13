@@ -1533,6 +1533,7 @@ class SimView(QWidget):
         self._reset_dynamic()
         self._r_far = 10.0                        # km: the run's farthest object (the ship view's home)
         self.selected: Optional[str] = None
+        self.custom_info: Optional[Callable[[], str]] = None   # Info of a thing outside the view (a VLS cell)
 
         # ---- B14 (user, 29 October 2026, replaces the ribbon B13): the view's controls (kind, centre, recentre,
         # "Layers") in the playback bar, the events as marks on its slider; the propagation automatic, its
@@ -5220,6 +5221,7 @@ class SimView(QWidget):
         """Select a body (an object's id, OWNSHIP, None: none) as a click on it in the view would: the square
         around it and its Info (the scenario tool's tree, user 29 October 2026)."""
         self.selected = oid or None
+        self.custom_info = None
         self._draw_frame()
 
     def _labels(self, name: str, pts: np.ndarray, texts: List[str], color: str, size: int = 15,
@@ -6647,7 +6649,17 @@ class SimView(QWidget):
         self.info.setPlainText(text)
         self.info.set_icon(icon)
 
+    def show_info_of(self, provider: Optional[Callable[[], str]]) -> None:
+        """Info on a thing that is not a body of the view (a VLS cell): provider() its rows, asked at each frame;
+        no body stays selected; None: nothing. A body selected afterwards replaces it."""
+        self.select(None)
+        self.custom_info = provider
+        self._show_info()
+
     def _show_info(self) -> None:
+        if self.custom_info is not None:
+            self._set_info(self.custom_info())
+            return
         if self.truth is None or not self.selected:
             self._set_info("")
             return
