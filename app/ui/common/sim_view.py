@@ -1789,6 +1789,7 @@ class SimView(QWidget):
         self.node.install(self.plotter.iren.interactor)
         self.plotter._ui_scale = self.ui_scale
         self.sky = v3.space_background(self.plotter)       # the black of space, the stars under the scene
+        self._add_waiting()                                # (no scenario yet: a black view and a notice)
         self._apply_profile(self.view_mode)
         self.plotter.renderer.SetNearClippingPlaneTolerance(NEAR_TOL)
         self.plotter.renderer.AddObserver("StartEvent", lambda *_a: self._clip())
@@ -1993,6 +1994,7 @@ class SimView(QWidget):
         attributes with no effect on the physics (classification, scenario name), only updates the run shown,
         without propagating again (user, 29 October 2026)."""
         self.pending = sc
+        self._show_sky()                               # (the skybox once a scenario is there)
         if self.truth is not None and self.sc is not None:
             names = _renaming(self.sc, sc)             # no effect on the paths (classification, names): the view
             if names is not None:                      # at once (user, 29 October 2026), nothing computed again
@@ -2307,6 +2309,7 @@ class SimView(QWidget):
                 and self.truth.body.name == truth.body.name)
         self._reframe_next = False
         self.sc, self.truth, self.g = sc, truth, g
+        self.sky.set_visible(self._sky_on(), False)    # (the skybox once a scenario is there)
         self._mt_input = None                          # (rows of the former run: fewer objects now, until the next frame)
         self._cpa_cache = {}                          # the closest approaches of the run shown
         # global view: the paths through every n-th truth record, n fixed for the run (no shimmer while playing)
@@ -3135,7 +3138,7 @@ class SimView(QWidget):
         self.lb_object_partial.setEnabled(self.cb_object_labels.isChecked())
         self.lb_proj_partial.setEnabled(self.cb_proj.isChecked())
         self.cb_grouping.setEnabled(self.cb_symbols.isChecked())
-        self.sky.set_visible(self.tg_sky.isChecked(), False)
+        self.sky.set_visible(self._sky_on(), False)
 
     def _turn_axis(self) -> np.ndarray:
         """The vertical of the mouse rotation: the central body's pole (global view, the reference of "Recenter
@@ -5649,8 +5652,41 @@ class SimView(QWidget):
             self._render()
 
     def _show_sky(self) -> None:
-        self.sky.set_visible(self.tg_sky.isChecked(), False)
+        self.sky.set_visible(self._sky_on(), False)
         self._render()
+
+    def _sky_on(self) -> bool:
+        """The skybox shown: switched on and a scenario loaded (user, 13 December 2026: none before, the view black
+        with WAITING FOR MISSION FILE)."""
+        loaded = self.pending is not None or self.sc is not None
+        a = getattr(self, "_waiting_actor", None)
+        if a is not None:
+            a.SetVisibility(not loaded)
+        return self.tg_sky.isChecked() and loaded
+
+    def _add_waiting(self) -> None:
+        """WAITING FOR MISSION FILE in a grey frame at the view's centre while no scenario is loaded (user, 13
+        December 2026)."""
+        from vtkmodules.vtkRenderingCore import vtkTextActor
+        from ui.theme import tokens as T
+        a = vtkTextActor()
+        a.SetInput("  WAITING FOR MISSION FILE  ")
+        tp = a.GetTextProperty()
+        tp.SetFontSize(_TEXT_PX + 4)
+        tp.SetColor(*pv.Color(T.TEXT_2).float_rgb)
+        tp.SetJustificationToCentered()
+        tp.SetVerticalJustificationToCentered()
+        tp.SetFrame(True)
+        tp.SetFrameColor(*pv.Color(T.LINE_2).float_rgb)
+        tp.SetFrameWidth(1)
+        tp.SetBackgroundColor(0.0, 0.0, 0.0)
+        tp.SetBackgroundOpacity(1.0)
+        a.GetPositionCoordinate().SetCoordinateSystemToNormalizedViewport()
+        a.GetPositionCoordinate().SetValue(0.5, 0.5)
+        a.PickableOff()
+        self.plotter.renderer.AddViewProp(a)
+        self._waiting_actor = a
+        self._sky_on()
 
     def _frame_global(self) -> None:
         tr = self.truth
