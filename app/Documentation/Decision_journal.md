@@ -3404,3 +3404,8 @@ environment). A search volume says where tracks FORM, not where they live. Decis
   1.4 km of constant track offset at 2000 km (was 3.1 km); credible for a stiff, thermally controlled tile, the floor
   being the S/Ku boresight registration and the drift between calibrations. Touches the confirmation, the tracking
   and the exact calculation (core/track/tracking.py): N3 and refreeze to run.
+- **ST out of the CMS's classes** (user, 13 December 2026): ST (standard target) is a simulation and test object,
+  not a class the radar can meet; the CMS never proposes it (`cms.class_excluded` = ["ST"], loop/cms.py
+  class_library). It stays in the target library for the missions and the tests.
+- **Track snapshots dated** (13 December 2026): each live track carries its instant (`t_s`); the view carries it to
+  the instant shown (position along its velocity, ship axes of its instant turned to the shown's).

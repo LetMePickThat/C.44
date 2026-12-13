@@ -37,6 +37,7 @@ CLASS_FLOOR = float(P.get("cms.class_floor"))
 MEAS_SD_DB = float(P.get("cms.class_meas_sd_db"))
 CLASS_EPS = float(P.get("cms.class_eps"))
 SEP_KM = float(P.get("cms.sep_km"))
+CLASS_EXCLUDED = frozenset(str(c) for c in P.get("cms.class_excluded"))   # (ST: a test object, user 13 Dec)
 SEP_WINDOW_S = float(P.get("cms.sep_window_s"))
 DEFAULT_IDENTITY = str(P.get("cms.default_identity"))
 FLUCT_SD_DB = {"SW0": 0.0, "SW1/2": 5.57, "SW3/4": 3.49}     # spread in dB of the steady / chi2(2) / chi2(4) laws
@@ -58,6 +59,8 @@ def class_library() -> List[ClassModel]:
     from core.rf import radar_model as rm
     out = []
     for name, t in rm.TARGETS.items():
+        if name in CLASS_EXCLUDED:                  # (never a class the radar meets: user, 13 December 2026)
+            continue
         asp = np.asarray(t.aspect_rcs_db, float)
         a_mean, a_sd = (float(asp.mean()), float(asp.std())) if asp.size else (0.0, 0.0)
         rk = t.rcs_ku_m2 if t.rcs_ku_m2 is not None else t.rcs_m2

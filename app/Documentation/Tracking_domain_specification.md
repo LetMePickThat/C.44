@@ -342,7 +342,8 @@ returns the level and, for the display, its probable classes. Values [D].
 - Speed and its 1 sigma.
 
 ### 7.2 G2, class probabilities by the CMS (`loop/cms.py` `classify`)
-- Bayes over the `[targets.*]` library, equal priors, every CMS tick, floor `cms.class_floor` = 0.01.
+- Bayes over the `[targets.*]` library less `cms.class_excluded` (ST: a simulation and test object, never a class
+  the radar meets; user, 13 December 2026), equal priors, every CMS tick, floor `cms.class_floor` = 0.01.
 - RCS per band against the class's (its mean over the aspect table, spread = the class spread and the aspect spread),
   the RCS spread against the class's fluctuation (SW0 steady, SW1/2 5.6 dB, SW3/4 3.5 dB, plus
   `cms.class_meas_sd_db` = 1 dB of measure), a manoeuvre once seen penalises the unpowered classes and a speed above a

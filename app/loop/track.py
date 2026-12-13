@@ -581,7 +581,7 @@ class TrackManager:
         for tid in sorted(self.tracks):
             tr = self.tracks[tid]
             x, p = self._predict(tr, t)
-            out.append({"track": tid, "sector": tr.sid, "level": tr.level, "mode": tr.mode,
+            out.append({"track": tid, "t_s": float(t), "sector": tr.sid, "level": tr.level, "mode": tr.mode,
                         "r_km": [float(a) for a in rot.T @ x[0:3]], "v_kmps": [float(a) for a in rot.T @ x[3:6]],
                         "sigma_deg": self._ang_sigma_deg(x, p), "sigma_r_km": self._range_sigma_km(x, p),
                         "t_born_s": tr.t_born, "updates": tr.n_upd, "char": self.characterisation(tr, x, p),

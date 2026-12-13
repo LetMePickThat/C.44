@@ -771,6 +771,7 @@ class_eps = { value = 0.01, unit = "-", status = "D", source = "G2: likelihood o
 sep_km = { value = 5.0, unit = "km", status = "D", source = "G3 (user, 12 Dec 2026): a track born within this distance of a tracked one is a separation (mother and daughter: the separation cue on both)", date = "2026-12-12" }
 sep_window_s = { value = 10.0, unit = "s", status = "D", source = "G3 (user, 12 Dec 2026): a track is a separation's daughter only when the CMS first sees it within this time of its birth", date = "2026-12-12" }
 default_identity = { value = "unknown", unit = "-", status = "D", source = "G3 (user, 12 Dec 2026): the identity the CMS gives a track until an operator's classification (a threat.identity_weight key)", date = "2026-12-12" }
+class_excluded = { value = ["ST"], unit = "-", status = "V", source = "user, 13 Dec 2026: classes of the target library the CMS never proposes; ST (standard target) is a simulation and test object, not a class the radar can meet", date = "2026-12-13" }
 
 [threat.class_weight]   # capability weight of each supposed class (radar characterisation), the user's order
 DEBRIS = { value = 0.1, unit = "-", status = "D", source = "6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: capability weight of the class DEBRIS", date = "2026-12-09" }
