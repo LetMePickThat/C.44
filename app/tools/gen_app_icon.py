@@ -8,6 +8,9 @@ GEN_APP_ICON -- the icons of the tools, same frame and colours, drawn by Pillow,
     volumes leaving its radar panels (see draw_prep);
   - Radar Mission Player (user, 11 December 2026): range rings, a beam, plots and the play symbol (see draw_player).
 The small sizes drop the details and thicken the lines, to stay readable.
+Mission-software look (user, 13 December 2026, as the tools' UI): a black display in a square grey frame, the motifs
+drawn as lines (no shaded fills), the views' colours kept, a lit element as the UI's keys (dark green in a light green
+frame).
 Writes assets/icons/<name>.ico (16 to 256 px) and .png (256 px).
 Run again whenever the icon changes:
     python tools/gen_app_icon.py
@@ -24,9 +27,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "assets", "icons")
 SIZES = (16, 24, 32, 48, 64, 128, 256)
 SS = 4                                  # supersampling
-BG, EDGE = "#0f1a2e", "#34466a"
+BG, EDGE = "#000000", "#6c7279"         # the UI's display black and its frames' grey (ui/theme/tokens)
+KEY_FILL, KEY_EDGE = "#17542d", "#3fd581"   # a lit key
 BLUE, BLUE_DARK = "#3f90e6", "#1d5a9e"
-ORANGE, GREEN, WHITE = "#f0932f", "#46d07f", "#f2f5fa"
+ORANGE, GREEN, WHITE = "#f0932f", "#3fd581", "#e6e8ea"
 PLANET = (114.0, 156.0, 54.0)           # centre x, y, radius, on a 256 px canvas
 ORBIT = (96.0, 38.0, math.radians(-24.0))   # semi-axes, tilt
 NODE_DEG = 345.0                        # the node's place on the orbit
@@ -36,6 +40,16 @@ def _orbit_pt(deg: float) -> Tuple[float, float]:
     a, b, tilt = ORBIT
     x, y = a * math.cos(math.radians(deg)), b * math.sin(math.radians(deg))
     return PLANET[0] + x * math.cos(tilt) - y * math.sin(tilt), PLANET[1] + x * math.sin(tilt) + y * math.cos(tilt)
+
+
+def _frame(px: int, k: float):
+    """The square display: black in a grey frame; (image, clip mask of its inside)."""
+    base = Image.new("RGBA", (px, px), (0, 0, 0, 0))
+    box = (4 * k, 4 * k, 252 * k, 252 * k)
+    ImageDraw.Draw(base).rectangle(box, fill=BG, outline=EDGE, width=max(1, round(6 * k)))
+    clip = Image.new("L", (px, px), 0)
+    ImageDraw.Draw(clip).rectangle((10 * k, 10 * k, 246 * k, 246 * k), fill=255)
+    return base, clip
 
 
 def _line(d: ImageDraw.ImageDraw, pts: List[Tuple[float, float]], k: float, color: str, width: float) -> None:
@@ -50,20 +64,18 @@ def draw(size: int) -> Image.Image:
     px = size * SS
     k = px / 256.0
     small = size < 48
-    im = Image.new("RGBA", (px, px), (0, 0, 0, 0))
+    im, _clip = _frame(px, k)
     d = ImageDraw.Draw(im)
-    d.rounded_rectangle((4 * k, 4 * k, 252 * k, 252 * k), radius=46 * k, fill=BG, outline=EDGE, width=round(5 * k))
-    width = 20.0 if small else 12.0
+    width = 18.0 if small else 8.0
     _line(d, [_orbit_pt(a) for a in range(180, 361, 4)], k, ORANGE, width)        # behind the planet
     cx, cy, r = PLANET
     disc = ((cx - r) * k, (cy - r) * k, (cx + r) * k, (cy + r) * k)
-    planet = Image.new("RGBA", (px, px), BLUE_DARK if not small else BLUE)
-    if not small:                                                                  # lit from the upper right
-        lx, ly, lr = cx + 0.22 * r, cy - 0.24 * r, 1.0 * r
-        ImageDraw.Draw(planet).ellipse(((lx - lr) * k, (ly - lr) * k, (lx + lr) * k, (ly + lr) * k), fill=BLUE)
-    mask = Image.new("L", (px, px), 0)
-    ImageDraw.Draw(mask).ellipse(disc, fill=255)
-    im.paste(planet, (0, 0), mask)
+    d.ellipse(disc, fill=BG, outline=BLUE, width=round((16.0 if small else 8.0) * k))   # the planet: a line
+    if not small:                                                                  # its equator and a meridian
+        d.arc(((cx - r) * k, (cy - 0.32 * r) * k, (cx + r) * k, (cy + 0.32 * r) * k), 0, 180, fill=BLUE,
+              width=round(4 * k))
+        d.arc(((cx - 0.42 * r) * k, (cy - r) * k, (cx + 0.42 * r) * k, (cy + r) * k), 270, 450, fill=BLUE,
+              width=round(4 * k))
     _line(d, [_orbit_pt(a) for a in range(0, 181, 4)], k, ORANGE, width)          # in front of it
     nx, ny = _orbit_pt(NODE_DEG)
     # the edited trajectory: from the node toward the upper right corner
@@ -77,7 +89,7 @@ def draw(size: int) -> Image.Image:
             _line(d, path[i:i + 4], k, WHITE, 9.0)
     s = 34.0 if small else 27.0                                                   # the node: a diamond
     d.polygon([((nx + x) * k, (ny + y) * k) for x, y in ((0, -s), (s, 0), (0, s), (-s, 0))],
-              fill=GREEN, outline=BG, width=round(5 * k))
+              fill=KEY_FILL, outline=KEY_EDGE, width=round((8 if small else 6) * k))   # lit, as a key
     return im.resize((size, size), Image.LANCZOS)
 
 
@@ -114,11 +126,7 @@ def draw_prep(size: int) -> Image.Image:
     px = size * SS
     k = px / 256.0
     small = size < 48
-    base = Image.new("RGBA", (px, px), (0, 0, 0, 0))
-    frame = (4 * k, 4 * k, 252 * k, 252 * k)
-    ImageDraw.Draw(base).rounded_rectangle(frame, radius=46 * k, fill=BG, outline=EDGE, width=round(5 * k))
-    clip = Image.new("L", (px, px), 0)                                            # the volumes stay in the frame
-    ImageDraw.Draw(clip).rounded_rectangle(frame, radius=46 * k, fill=255)
+    base, clip = _frame(px, k)                                                    # the volumes stay in the frame
     im = Image.new("RGBA", (px, px), (0, 0, 0, 0))                                # the ship and its volumes, level
     gain = 1.6 if small else 1.0                                                  # thicker hull at small sizes
     ax, ay = _ship_pt(0.0, 0.0)
@@ -131,7 +139,7 @@ def draw_prep(size: int) -> Image.Image:
         layer = Image.new("RGBA", (px, px), (0, 0, 0, 0))
         rgb = tuple(int(colour[i:i + 2], 16) for i in (1, 3, 5))
         ld = ImageDraw.Draw(layer)
-        ld.polygon([(x * k, y * k) for x, y in wedge], fill=rgb + (150 if small else 105,))
+        ld.polygon([(x * k, y * k) for x, y in wedge], fill=rgb + (90 if small else 40,))   # (a faint trace)
         _line(ld, wedge + [(ox, oy)], k, colour, 12.0 if small else 6.0)
         if not small:                                                             # a range ring in the volume
             _line(ld, [(ox + 0.62 * VOLUME_LEN * math.cos(t), oy + 0.62 * VOLUME_LEN * math.sin(t)) for t in arc],
@@ -144,11 +152,13 @@ def draw_prep(size: int) -> Image.Image:
         out = r_hull + (x1 - RADIATOR_X0) * SHIP_PX
         for sgn in (1.0, -1.0):
             ya, yb = AXIS_Y - sgn * 0.5 * r_hull, AXIS_Y - sgn * out
-            d.rectangle((xa * k, min(ya, yb) * k, xb * k, max(ya, yb) * k), fill=RADIATOR,
-                        outline=None if small else BG, width=round(2 * k))
+            d.rectangle((xa * k, min(ya, yb) * k, xb * k, max(ya, yb) * k), fill=RADIATOR if small else BG,
+                        outline=RADIATOR, width=round(3 * k))                     # (lines)
     top = [(_ship_pt(z, 0)[0], AXIS_Y - (AXIS_Y - _ship_pt(z, r)[1]) * gain) for z, r in PROFILE]
     hull = top + [(x, 2 * AXIS_Y - y) for x, y in reversed(top)]
-    d.polygon([(x * k, y * k) for x, y in hull], fill=HULL)
+    d.polygon([(x * k, y * k) for x, y in hull], fill=HULL if small else BG)
+    if not small:
+        _line(d, hull + [hull[0]], k, HULL, 5.0)                                  # the hull: a line
     spike = [(_ship_pt(-128.0 + (z + 128.0) * SPIKE_GAIN, 0)[0], AXIS_Y - (AXIS_Y - _ship_pt(z, r)[1]) * gain)
              for z, r in SPIKE]   # the engine:
     d.polygon([(x * k, y * k) for x, y in spike + [(x, 2 * AXIS_Y - y) for x, y in reversed(spike)]],  # an aerospike
@@ -185,11 +195,7 @@ def draw_player(size: int) -> Image.Image:
     px = size * SS
     k = px / 256.0
     small = size < 48
-    base = Image.new("RGBA", (px, px), (0, 0, 0, 0))
-    frame = (4 * k, 4 * k, 252 * k, 252 * k)
-    ImageDraw.Draw(base).rounded_rectangle(frame, radius=46 * k, fill=BG, outline=EDGE, width=round(5 * k))
-    clip = Image.new("L", (px, px), 0)
-    ImageDraw.Draw(clip).rounded_rectangle(frame, radius=46 * k, fill=255)
+    base, clip = _frame(px, k)
     art = Image.new("RGBA", (px, px), (0, 0, 0, 0))
     cx, cy = RINGS_C
     # the beam: a wedge from the ship to the outer ring, translucent
@@ -200,13 +206,15 @@ def draw_player(size: int) -> Image.Image:
     wedge = [(cx, cy)] + [(cx + rb * math.cos(a0 + (a1 - a0) * i / 16.0), cy + rb * math.sin(a0 + (a1 - a0) * i / 16.0))
                           for i in range(17)]
     rgb = tuple(int(BLUE[i:i + 2], 16) for i in (1, 3, 5))
-    ld.polygon([(x * k, y * k) for x, y in wedge], fill=rgb + (120 if small else 90,))
+    ld.polygon([(x * k, y * k) for x, y in wedge], fill=rgb + (110 if small else 50,))
+    if not small:
+        _line(ld, wedge + [wedge[0]], k, BLUE, 4.0)                               # its edges: lines
     art.alpha_composite(layer)
     d = ImageDraw.Draw(art)
     rings = RINGS_R[1:2] if small else RINGS_R
     for r in rings:                                                               # the range rings
         d.ellipse(((cx - r) * k, (cy - r) * k, (cx + r) * k, (cy + r) * k), outline=GREEN,
-                  width=round((12.0 if small else 5.0) * k))
+                  width=round((12.0 if small else 4.0) * k))
     rs = 14.0 if small else 10.0                                                  # the ship
     d.ellipse(((cx - rs) * k, (cy - rs) * k, (cx + rs) * k, (cy + rs) * k), fill=WHITE)
     for i, (x, y, r) in enumerate(PLOTS):                                         # the plots
@@ -218,10 +226,10 @@ def draw_player(size: int) -> Image.Image:
                       width=round(3 * k))
         else:
             d.ellipse(((x - r) * k, (y - r) * k, (x + r) * k, (y + r) * k), fill=PLOT)
-    # the play symbol, lower right, on a dark disc so it reads over the rings
-    px0, py0, pr = 188.0, 190.0, 50.0 if small else 44.0
-    d.ellipse(((px0 - pr) * k, (py0 - pr) * k, (px0 + pr) * k, (py0 + pr) * k), fill=BG, outline=WHITE,
-              width=round((10.0 if small else 6.0) * k))
+    # the play symbol, lower right, on a lit square key (the UI's keys) so it reads over the rings
+    px0, py0, pr = 188.0, 190.0, 50.0 if small else 42.0
+    d.rectangle(((px0 - pr) * k, (py0 - pr) * k, (px0 + pr) * k, (py0 + pr) * k), fill=KEY_FILL, outline=KEY_EDGE,
+                width=round((10.0 if small else 6.0) * k))
     t = 0.55 * pr
     d.polygon([((px0 - 0.5 * t) * k, (py0 - 0.87 * t) * k), ((px0 + t) * k, py0 * k),
                ((px0 - 0.5 * t) * k, (py0 + 0.87 * t) * k)], fill=WHITE)
