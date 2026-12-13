@@ -162,7 +162,8 @@ class MainWindow(QMainWindow):
         if theme.rationalised():                # File | Tools | Help in a menu bar, as the other tools (ui/theme/chrome)
             from ui.theme import chrome
             file_button.setVisible(False)
-            chrome.install_menu_bar(self, self.menu, lambda: uc.show_about(self, TITLE_V), self._open_params)
+            chrome.install_menu_bar(self, self.menu, lambda: uc.show_about(self, TITLE_V), self._open_params,
+                                    place=lambda bar: hl.insertWidget(hl.indexOf(file_button), bar))   # (in the header)
         hl.addWidget(self.modes)
         hl.addStretch(1)
         hl.addLayout(self.actions_box)

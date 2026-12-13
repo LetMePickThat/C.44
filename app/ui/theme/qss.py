@@ -94,8 +94,6 @@ QMenuBar::item {{ background: {T.KEY}; color: {T.TEXT}; border: 1px solid {T.LIN
     min-width: 40px; }}
 QMenuBar::item:selected {{ background: {T.KEY_HOVER}; border-color: {T.TEXT_2}; }}
 QMenuBar::item:pressed {{ background: {T.SELECT_FILL}; border-color: {T.SELECT}; }}
-QLabel#page_title {{ background: {T.SELECT_FILL}; color: {T.TEXT}; border: 1px solid {T.SELECT};
-    font-family: {mono}; font-size: {T.TITLE_PT}pt; padding: 2px 14px; margin: 3px 4px; letter-spacing: 1px; }}
 
 /* ---------------------------------------------------------------- menus: a framed page */
 QMenu {{ background: {T.DISPLAY}; border: 1px solid {T.LINE_2}; padding: 2px 0; font-family: {mono};

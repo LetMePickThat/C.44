@@ -5,8 +5,8 @@ This document is **generated** by `tools/gen_param_trace.py` at the end of every
 - Model version: **V6.57.1**
 - Stamp of the values: `29244bdea1ef88d2`
 - Stamp of the statuses: `5be858b7076429aa`
-- Generated on 2026-12-13, at commit `3cdd424`
-- Entries: 608 of the model and the simulator (V: 542, D: 66, ?: 0), 419 settings of the tool
+- Generated on 2026-12-13, at commit `23f7516`
+- Entries: 608 of the model and the simulator (V: 542, D: 66, ?: 0), 407 settings of the tool
 - Readers recorded in: case_mission_environment, case_mission_example, case_mission_example_csv, case_mission_frames, case_mission_redundancy_demo, case_mission_sky_demo, case_mission_synthetic_mix, case_mission_target_library, case_mission_veille500, case_model, cost_table, self_test, suite
 - Parameters read only when a module is loaded (a module constant): 201. For those, the reader given is the module, not the function in which the value acts.
 - Parameters with no reader recorded: 0
@@ -1602,71 +1602,59 @@ Changes of value and of status:
 | `tool.display.identity_colors.pending` | "#FFFF00" |  |
 | `tool.display.view_global.color` | "#2f7fd1" |  |
 | `tool.display.view_global.skybox` | vrai |  |
-| `tool.display.view_global.celestial_labels` | vrai |  |
 | `tool.display.view_global.object_labels` | vrai |  |
 | `tool.display.view_global.object_labels_full` | vrai |  |
 | `tool.display.view_global.symbols` | vrai |  |
 | `tool.display.view_global.grouping` | vrai |  |
-| `tool.display.view_global.all_orbits` | vrai |  |
 | `tool.display.view_global.events` | vrai |  |
 | `tool.display.view_global.planned_trajectory` | vrai |  |
 | `tool.display.view_global.trails` | faux |  |
-| `tool.display.view_global.trail_s` | 60 |  |
 | `tool.display.view_global.orbital_vector` | vrai |  |
-| `tool.display.view_global.orbital_vector_s` | 180 |  |
+| `tool.display.view_global.duration_s` | 180 |  |
 | `tool.display.view_global.ship_axes` | vrai |  |
 | `tool.display.view_global.noses` | faux |  |
 | `tool.display.view_global.mission_volumes` | vrai |  |
 | `tool.display.view_global.volume_labels` | vrai |  |
 | `tool.display.view_global.responsibility_zones` | faux |  |
-| `tool.display.view_global.celestial_objects` | faux |  |
-| `tool.display.view_global.array_lines` | faux |  |
+| `tool.display.view_global.celestial_objects` | vrai |  |
 | `tool.display.view_global.range_projection` | vrai |  |
 | `tool.display.view_global.range_projection_full` | faux |  |
 | `tool.display.view_ship.color` | "#2e9e5b" |  |
 | `tool.display.view_ship.skybox` | vrai |  |
-| `tool.display.view_ship.celestial_labels` | vrai |  |
 | `tool.display.view_ship.object_labels` | vrai |  |
 | `tool.display.view_ship.object_labels_full` | vrai |  |
 | `tool.display.view_ship.symbols` | vrai |  |
 | `tool.display.view_ship.grouping` | vrai |  |
-| `tool.display.view_ship.all_orbits` | faux |  |
 | `tool.display.view_ship.events` | vrai |  |
 | `tool.display.view_ship.planned_trajectory` | vrai |  |
 | `tool.display.view_ship.trails` | faux |  |
-| `tool.display.view_ship.trail_s` | 60 |  |
 | `tool.display.view_ship.orbital_vector` | vrai |  |
-| `tool.display.view_ship.orbital_vector_s` | 180 |  |
+| `tool.display.view_ship.duration_s` | 180 |  |
 | `tool.display.view_ship.ship_axes` | faux |  |
 | `tool.display.view_ship.noses` | faux |  |
 | `tool.display.view_ship.mission_volumes` | vrai |  |
 | `tool.display.view_ship.volume_labels` | vrai |  |
 | `tool.display.view_ship.responsibility_zones` | faux |  |
 | `tool.display.view_ship.celestial_objects` | vrai |  |
-| `tool.display.view_ship.array_lines` | faux |  |
 | `tool.display.view_ship.range_projection` | vrai |  |
 | `tool.display.view_ship.range_projection_full` | faux |  |
 | `tool.display.view_orbital.color` | "#d9822b" |  |
 | `tool.display.view_orbital.skybox` | faux |  |
-| `tool.display.view_orbital.celestial_labels` | vrai |  |
 | `tool.display.view_orbital.object_labels` | vrai |  |
 | `tool.display.view_orbital.object_labels_full` | vrai |  |
 | `tool.display.view_orbital.symbols` | vrai |  |
 | `tool.display.view_orbital.grouping` | vrai |  |
-| `tool.display.view_orbital.all_orbits` | faux |  |
 | `tool.display.view_orbital.events` | vrai |  |
 | `tool.display.view_orbital.planned_trajectory` | faux |  |
 | `tool.display.view_orbital.trails` | faux |  |
-| `tool.display.view_orbital.trail_s` | 60 |  |
 | `tool.display.view_orbital.orbital_vector` | vrai |  |
-| `tool.display.view_orbital.orbital_vector_s` | 600 |  |
+| `tool.display.view_orbital.duration_s` | 600 |  |
 | `tool.display.view_orbital.ship_axes` | vrai |  |
 | `tool.display.view_orbital.noses` | faux |  |
 | `tool.display.view_orbital.mission_volumes` | faux |  |
 | `tool.display.view_orbital.volume_labels` | vrai |  |
 | `tool.display.view_orbital.responsibility_zones` | faux |  |
 | `tool.display.view_orbital.celestial_objects` | faux |  |
-| `tool.display.view_orbital.array_lines` | faux |  |
 | `tool.display.view_orbital.range_projection` | vrai |  |
 | `tool.display.view_orbital.range_projection_full` | vrai |  |
 | `tool.mission_defaults.di_radius_km` | 3000 |  |

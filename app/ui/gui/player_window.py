@@ -62,7 +62,8 @@ class PlayerWindow(QMainWindow):
         if theme.rationalised():                # File | Tools | Help in a menu bar, as the other tools (ui/theme/chrome);
             from ui.theme import chrome         # the file's name in the status bar, as the other tools
             header.setVisible(False)
-            chrome.install_menu_bar(self, self.menu, lambda: uc.show_about(self, TITLE))
+            chrome.install_menu_bar(self, self.menu, lambda: uc.show_about(self, TITLE),   # (on top of the left
+                                    place=lambda bar: self.view.side_panel.layout().insertWidget(0, bar))   # column)
         split = QSplitter(Qt.Horizontal)
         split.addWidget(self.view.side_panel)
         split.addWidget(self.view)

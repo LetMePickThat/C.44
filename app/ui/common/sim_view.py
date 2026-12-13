@@ -211,8 +211,6 @@ ALERT_COLOR = "#ff8c00"                             # the radar layer's alerts (
 PLOT_SIZE_PX = 6.0                                  # M12: a detection's dot (user, 10 December 2026)
 CONFIRMED_SIZE_PX = 9.0                             # gap E (E5): a confirmed plot, full and bigger [D]
 TRACK_SIZE_PX = 9.0                                 # gap F: a track's dot
-TRACK_LEAD_S = 30.0                                 # gap F: its velocity drawn over this many seconds (the start
-#                                                     value of "Track velocity vector", user 13 December 2026)
 TRACK_TWS_COLOR = "#33CCFF"                         # gap F: a TWS track (L0-L3)
 TRACK_L10_COLOR = "#FF00FF"                         # gap F: L10, close hostile KKVs
 
@@ -1550,17 +1548,16 @@ class SimView(QWidget):
         self.cb_vectors = uc.Toggle("Display Z axis on all objects", tip="Ship and orbital views: each object's Z axis (its "
                                    "nose, where it points)")
         self.cb_trails = uc.Toggle("Display object trails")
-        # user, 29 October 2026: the trails' duration, the planned trajectories, the orbital velocity vectors
-        self.sp_trail = _value_box(0.0, 0.0, 1e7, 0, " s", "Trails persistence: the flight time drawn by each trail, s")
+        # one duration for the trails, the orbital velocity vectors and the tracks' velocity vectors (user, 13
+        # December 2026: their three fields replaced by this one), each view its own (profile duration_s)
+        self.sp_dur = _value_box(1.0, 1.0, 1e7, 0, " s", "The trails' flight time, the orbital velocity vectors' and "
+                                 "the radar tracks' velocity vectors' free fall: over this time, s")
+        self.sp_trail = self.sp_orbit = self.sp_track_vel = self.sp_dur    # (the three uses read this one)
+        self.sp_dur.valueChanged.connect(lambda _x: self._draw_frame() if self.truth is not None else None)
         self.cb_planned = uc.Toggle("Display planned trajectory", tip="Each body's trajectory from t to the run's end")
         self.cb_orbit = uc.Toggle("orbital velocity vector", tip="Each body's path from its state at t under the "
                                   "local gravity alone (no burn, no guidance) over the duration beside (ship view: "
                                   "relative to the ship's own free fall)")
-        self.sp_orbit = _value_box(1.0, 1.0, 1e6, 0, " s",
-                                   "Length of the orbital velocity vector: the free fall over this time, s")
-        for cb, sp in ((self.cb_trails, self.sp_trail), (self.cb_orbit, self.sp_orbit)):
-            cb.toggled.connect(sp.setEnabled)
-            sp.valueChanged.connect(lambda _x: self._draw_frame())
         # the body the view is centred on and follows: chosen by a double-click on it in the view (an object,
         # OWNSHIP, or in the global view the Earth, the Moon, the Sun), back to the default by a double-click on
         # nothing (user, 29 October 2026: no "centre on" list)
@@ -1636,16 +1633,13 @@ class SimView(QWidget):
             "skybox": self.tg_sky,
             "object_labels": self.cb_object_labels,
             "object_labels_full": self.tg_object_full, "symbols": self.cb_symbols, "grouping": self.cb_grouping, "events": self.cb_events, "planned_trajectory": self.cb_planned,
-            "trails": self.cb_trails, "trail_s": self.sp_trail, "orbital_vector": self.cb_orbit,
-            "orbital_vector_s": self.sp_orbit, "ship_axes": self.cb_axes, "noses": self.cb_vectors,
+            "trails": self.cb_trails, "duration_s": self.sp_dur, "orbital_vector": self.cb_orbit,
+            "ship_axes": self.cb_axes, "noses": self.cb_vectors,
             "mission_volumes": self.cb_volumes, "volume_labels": self.cb_volume_labels, "responsibility_zones": self.cb_zones,
             "celestial_objects": self.cb_bodies, "range_projection": self.cb_proj,
             "range_projection_full": self.tg_proj_full}
         # the same columns in both sections (user, 30 October 2026): each switch at the same place in its cell, a pair
         # on a whole line, the durations under one another, the pairs' two-way switches in the second column
-        wide = max(self.cb_trails.sizeHint().width(), self.cb_orbit.sizeHint().width())
-        self.cb_trails.setMinimumWidth(wide)
-        self.cb_orbit.setMinimumWidth(wide)
         proj_pair = _pair(self.cb_proj, self.lb_proj_partial, self.tg_proj_full)
         # the radar's display switches (user, 12 December 2026: in the options, category Radar; shown only while the
         # radar runs): M20 the search beams really transmitted, the data block of each plot; on at start
@@ -1673,10 +1667,6 @@ class SimView(QWidget):
                                       tip="Each radar track's velocity drawn as a curve segment: its free fall "
                                           "under the local gravity over the duration beside (the radar's estimate, "
                                           "never Truth)")
-        self.sp_track_vel = _value_box(TRACK_LEAD_S, 1.0, 1e5, 0, " s",
-                                       "Length of the radar tracks' velocity vector: their velocity over this time, s")
-        self.bt_track_vel.toggled.connect(self.sp_track_vel.setEnabled)
-        self.sp_track_vel.valueChanged.connect(lambda _x: self._draw_frame() if self.truth is not None else None)
         for b in (self.bt_beams, self.bt_s_plots, self.bt_ku_plots, self.bt_plot_data, self.bt_ku_data,
                   self.bt_show_fa, self.bt_track_vel):
             b.toggled.connect(lambda _c: self._draw_frame() if self.truth is not None else None)
@@ -1687,15 +1677,18 @@ class SimView(QWidget):
         r_noses, r_zones, r_bodies = _row(self.cb_vectors), _row(self.cb_zones), _row(self.cb_bodies)
         self._view_rows = {w: ("ship", "orbital") for w in (r_noses,) + proj_pair}
         self._view_rows[r_zones] = ("global", "ship")
+        self.lb_dur = QLabel(uc.key_legend("Duration") if uc.Toggle.BUTTON else "Duration")
+        self.lb_dur.setToolTip(self.sp_dur.toolTip())
         self._categories = (
             ("Objects (truth layer)", (_row(self.cb_symbols), _row(self.cb_grouping),
                          _pair(self.cb_object_labels, self.lb_object_partial, self.tg_object_full),
-                         _row(self.cb_trails, self.sp_trail), _row(self.cb_planned),
-                         _row(self.cb_orbit, self.sp_orbit), _row(self.cb_events), r_noses)),
+                         _row(self.cb_trails), _row(self.cb_planned),
+                         _row(self.cb_orbit), _row(self.cb_events), r_noses,
+                         _row(self.lb_dur, self.sp_dur))),
             ("Ship", (_row(self.cb_axes), _row(self.cb_volumes), _row(self.cb_volume_labels), r_zones,
                       proj_pair)),
             ("Radar", (_row(self.bt_beams), _row(self.bt_show_fa), _row(self.bt_s_plots), _row(self.bt_plot_data),
-                       _row(self.bt_ku_plots), _row(self.bt_ku_data), _row(self.bt_track_vel, self.sp_track_vel))),
+                       _row(self.bt_ku_plots), _row(self.bt_ku_data), _row(self.bt_track_vel))),
             ("Environment", (_row(self.tg_sky), r_bodies)))
         # UI size (user, 29 October 2026): the icons and texts of the 3D view, - / + (shared: ui/common/view3d.py)
         self.ui_scale = UI_SCALE_START
@@ -2949,8 +2942,6 @@ class SimView(QWidget):
                 w.setChecked(bool(prof[key]))
                 w.set_on_color(VIEW_COLORS[mode])     # the switches in their view's colour (user, 30 October 2026)
             w.blockSignals(False)
-        self.sp_trail.setEnabled(self.cb_trails.isChecked())    # (their signals blocked above)
-        self.sp_orbit.setEnabled(self.cb_orbit.isChecked())
         self.tg_proj_full.setEnabled(self.cb_proj.isChecked())
         self.tg_object_full.setEnabled(self.cb_object_labels.isChecked())
         self.lb_object_partial.setEnabled(self.cb_object_labels.isChecked())

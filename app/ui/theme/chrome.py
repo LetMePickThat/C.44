@@ -69,9 +69,12 @@ def _tidy_file_menu(menu: QMenu) -> None:
 
 
 def install_menu_bar(window: QMainWindow, file_menu: QMenu, about: Callable[[], None],
-                     params: Optional[Callable[[], None]] = None) -> None:
-    """The window's menu bar: File (file_menu, filled by the window on aboutToShow), Tools, Help."""
-    bar = window.menuBar()
+                     params: Optional[Callable[[], None]] = None,
+                     place: Optional[Callable[[QMenuBar], None]] = None) -> QMenuBar:
+    """The window's function keys: File (file_menu, filled by the window on aboutToShow), Tools, Help. place: puts the
+    bar in the window's left column (user, 13 December 2026: the room above given to the 3D view), else the window's
+    menu bar. No page title (user, 13 December 2026: the tool's name, with no action, removed)."""
+    bar = QMenuBar()
     file_menu.setTitle("&File")
     file_menu.aboutToShow.connect(lambda: _tidy_file_menu(file_menu))      # (after the window's own filling)
     bar.addMenu(file_menu)
@@ -84,16 +87,11 @@ def install_menu_bar(window: QMainWindow, file_menu: QMenu, about: Callable[[], 
     helpm = bar.addMenu("&Help")
     helpm.addAction("About...", about)
     QShortcut(QKeySequence("Ctrl+Q"), window, activated=window.close)
-    page = QLabel()                                 # the page title: the tool's name, right of the function keys
-    page.setObjectName("page_title")
-    _set_page_title(page, window.windowTitle())
-    window.windowTitleChanged.connect(lambda t: _set_page_title(page, t))
-    bar.setCornerWidget(page, Qt.TopRightCorner)
-
-
-def _set_page_title(label: QLabel, window_title: str) -> None:
-    """The tool's name (the window's title before its first " - ": not the file, not the version) in capitals."""
-    label.setText(window_title.split(" - ")[0].strip().upper())
+    if place is not None:
+        place(bar)
+    else:
+        window.setMenuBar(bar)
+    return bar
 
 
 def _caps(widget, on: bool) -> None:

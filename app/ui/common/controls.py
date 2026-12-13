@@ -181,7 +181,7 @@ def layers_menu(parent: QWidget, sections: Sequence[Tuple[Optional[str], Sequenc
 # condensed; the full text in its tooltip). [D] proposals except "KU PLTS" and "RDR VLMS" (user's examples).
 KEY_LEGENDS = {
     "Display tactical symbology": "TAC SYMB", "Allow close object grouping": "OBJ GRPG",
-    "Display object datablocks": "OBJ DATA", "full": "FULL", "partial": "PART", "Display object trails": "OBJ TRLS",
+    "Display object datablocks": "OBJ DATA", "full": "FULL", "partial": "PART", "Duration": "DURATION", "Display object trails": "OBJ TRLS",
     "Display planned trajectory": "PLN TRAJ", "orbital velocity vector": "ORB VEL",
     "Display event marks in 3D view": "EVT MRKS", "Display Z axis on all objects": "OBJ Z AX",
     "Display ship axes": "SHIP AXES", "Display radar volumes": "RDR VLMS",

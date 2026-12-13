@@ -1022,12 +1022,7 @@ def test_multitracks():
     assert any(b.startswith("4 x KKV") for b in v._lab[sv.DYN + "labels"]._last)
     assert len(v._screen_src[sv.DYN + "planned"][1]) == 2   # one path for the multitrack, one for F (not one per
     # member; the path's counts: it is drawn dashed)
-    v.set_view("ship")                          # ship view: one line of sight per multitrack
-    v.cb_los.setChecked(True)                   # (off by default, user 30 October 2026)
-    v.set_time(5.0)
-    if v._mt_click:
-        assert v._dyn[sv.DYN + "los"][1].n_lines == 2
-    v.set_view("global")
+    v.set_view("global")                        # (the lines of sight removed with their switch, user 13 Dec 2026)
     v.set_time(5.0)
     key = next(iter(v._mt_click))
     v.select(key)
@@ -1388,21 +1383,18 @@ def test_sim_view_offscreen(tmp_path):
     def orbits():                                       # the orbits drawn: one actor each (its part near t)
         return sorted(n[len(DYN) + 6:-5] for n, e in v._dyn.items()
                       if n.startswith(DYN + "orbit_") and n.endswith("_near") and e[2].GetVisibility())
-    v.cb_all_orbits.setChecked(False)                   # (on in the global profile, user 30 October 2026)
-    for name, n_orbits in (("Sun", 1), ("Earth", 2), ("Moon", 2)):   # (+ the central body's, the Earth's, always;
-        #     the Sun: the Earth alone, the planets hidden about the Earth draw no orbit, user 13 December 2026)
-        v.select(BODY_SEL + name)
-        assert len(orbits()) == n_orbits and "earth" in orbits()
+    # the orbits go with CEL OBJS (user, 13 December 2026: "celestial labels" and "all orbits" removed): on, every
+    # shown body's orbit; off, none (the central body alone drawn)
+    from ui.common.sim_view import BODY_PARENT
+    assert v.cb_bodies.isChecked()                      # (on in the global profile, user 13 December 2026)
+    assert len(orbits()) == len([b for b in BODY_PARENT if b in v._bodies_shown()])
     v.select(BODY_SEL + "Sun")                          # the Earth's orbit around the Sun passes through the Earth
     near = v._dyn[DYN + "orbit_earth_near"][1].points
     assert np.linalg.norm(near - v._bodies_at()["earth"], axis=1).min() < 1.0     # (km: its part near t)
-    v.select(None)                                      # nothing selected: the central body's orbit alone
-    assert orbits() == ["earth"]
-    from ui.common.sim_view import BODY_PARENT
-    v.cb_all_orbits.setChecked(True)                    # "all orbits": every body's, whatever the selection
-    assert len(orbits()) == len([b for b in BODY_PARENT if b in v._bodies_shown()])   # (the bodies shown)
-    v.cb_all_orbits.setChecked(False)
-    assert orbits() == ["earth"]
+    v.select(None)
+    v.cb_bodies.setChecked(False)
+    assert orbits() == [] and not v._actor("body_sun").GetVisibility()
+    v.cb_bodies.setChecked(True)
     v.set_centre("Jupiter")                             # a click on a moon beside its planet: the planet (user)
     cam = v.plotter.camera
     f = np.asarray(cam.GetFocalPoint())
@@ -1414,10 +1406,10 @@ def test_sim_view_offscreen(tmp_path):
     v.set_centre(CENTRAL)
     assert v._sun_light.positional and np.allclose(v._sun_light.position, v._bodies_at()["sun"])   # the Sun's light
     assert v._actor("body_jupiter").GetProperty().GetLighting() and not v._actor("body_sun").GetProperty().GetLighting()
-    body_names = v._lab.get(DYN + "planet_lbl")         # the bodies' names follow "celestial labels", their dots stay
-    v.cb_celestial_labels.setChecked(False)
+    body_names = v._lab.get(DYN + "planet_lbl")         # the bodies' names follow CEL OBJS (user, 13 December 2026)
+    v.cb_bodies.setChecked(False)
     assert body_names is None or not body_names.actor.GetVisibility()
-    v.cb_celestial_labels.setChecked(True)
+    v.cb_bodies.setChecked(True)
     assert DYN + "sun" not in names                                    # no Sun arrow (the Sun is drawn)
     atm = v.plotter.actors["body_earth_atm"].user_matrix                 # the halo on the Earth, a bit larger
     assert np.allclose(atm[:3, 3], v.plotter.actors["body_earth"].user_matrix[:3, 3])
@@ -1441,19 +1433,16 @@ def test_sim_view_offscreen(tmp_path):
     texts = [x for _t, x in v.events]
     assert any("K appears" in x for x in texts) and any("terminal guidance" in x for x in texts)
     assert len(v.slider._marks) == len(v.events) and v.slider._clusters()        # L4: marks on the slider
-    assert not v.cb_los.isChecked()              # array lines off by default (user, 30 October 2026)
     v.set_view("ship")                           # ship view
     assert v.tg_sky.isChecked() and v.cb_bodies.isChecked()     # the ship profile (user, 30 October 2026)
-    v.cb_los.setChecked(True)
     v.cb_axes.setChecked(True)
     v.set_view("orbital")                                # each view its own settings (user, 30 October 2026)
-    assert not v.cb_los.isChecked() and v.sp_orbit.isEnabled()
-    assert v.cb_los._on_color.name() == VIEW_COLORS["orbital"]
-    v.sp_trail.setValue(30.0)
+    assert v.cb_axes._on_color.name() == VIEW_COLORS["orbital"]
+    v.sp_dur.setValue(30.0)                              # one duration (user, 13 December 2026)
     v.set_view("ship")
-    assert v.cb_los.isChecked() and v.cb_axes.isChecked() and v.sp_trail.value() == VIEW_PROFILES["ship"]["trail_s"]
+    assert v.cb_axes.isChecked() and v.sp_dur.value() == VIEW_PROFILES["ship"]["duration_s"]
     v.set_view("orbital")
-    assert v.sp_trail.value() == 30.0 and not v.cb_los.isChecked()
+    assert v.sp_dur.value() == 30.0
     v.set_time(10.0)                                     # Recenter, orbital view: the ship, from the zenith, 0 deg up
     v.set_centre("K")
     v.plotter.camera.Roll(30.0)

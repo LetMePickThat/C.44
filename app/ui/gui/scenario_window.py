@@ -38,6 +38,18 @@ class ScenarioWindow(QMainWindow):
             except Exception:  # noqa: BLE001 -- a convenience: never blocks the editor
                 pass
 
+    def _place_keys(self, bar) -> None:
+        """The function keys on top of the left column, above its Elements panel (user, 13 December 2026)."""
+        from PyQt5.QtWidgets import QVBoxLayout, QWidget
+        split = self.scenario._split
+        holder = QWidget()
+        lay = QVBoxLayout(holder)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(0)
+        lay.addWidget(bar)
+        old = split.replaceWidget(0, holder)
+        lay.addWidget(old, 1)
+
     def __init__(self, path: Optional[str] = None):
         super().__init__()
         self.setWindowTitle(TITLE)
@@ -55,7 +67,8 @@ class ScenarioWindow(QMainWindow):
         if theme.rationalised():                # File | Tools | Help in a menu bar, as the other tools (ui/theme/chrome)
             from ui.theme import chrome
             header.setVisible(False)
-            chrome.install_menu_bar(self, self.menu, lambda: uc.show_about(self, TITLE))
+            chrome.install_menu_bar(self, self.menu, lambda: uc.show_about(self, TITLE),   # (on top of the left
+                                    place=self._place_keys)                                   # column)
         prop = self.scenario.primary_action()
         if prop is not None:
             prop.setStyleSheet(PRIMARY_STYLE)         # (in the status bar, status_widgets)
