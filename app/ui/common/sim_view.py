@@ -1740,7 +1740,7 @@ class SimView(QWidget):
         self.lb_dur = QLabel(uc.key_legend("Duration") if uc.Toggle.BUTTON else "Duration")
         self.lb_dur.setToolTip(self.sp_dur.toolTip())
         self._categories = (
-            ("Objects (truth layer)", (_row(self.cb_symbols), _row(self.cb_grouping),
+            ("Objects", (_row(self.cb_symbols), _row(self.cb_grouping),
                          _pair(self.cb_object_labels, self.lb_object_partial, self.tg_object_full),
                          _row(self.cb_planned),
                          _pair(self.cb_orbit, QLabel(), v3.sub_field("DUR", self.sp_orbit)) if uc.Toggle.BUTTON
