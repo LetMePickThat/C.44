@@ -12,7 +12,7 @@ from typing import Callable, Dict, List, Optional, Sequence, Tuple
 from PyQt5.QtCore import QEvent, QObject, QRect, QSize, Qt
 from PyQt5.QtGui import QColor, QFont, QFontMetrics, QIcon, QPainter, QPalette, QPen
 from PyQt5.QtWidgets import (QAbstractScrollArea, QAbstractSpinBox, QApplication, QComboBox, QCheckBox, QFrame, QHBoxLayout, QHeaderView, QLabel, QMenu, QMessageBox, QSlider,
-                             QStyle, QStyleOptionSlider, QTableWidget, QTableWidgetItem, QToolButton, QToolTip,
+                             QSizePolicy, QStyle, QStyleOptionSlider, QTableWidget, QTableWidgetItem, QToolButton, QToolTip,
                              QWidget, QWidgetAction)
 
 OVERLAY_GAP = 8                                   # px between an overlay and the view's edges
@@ -377,6 +377,57 @@ class Toggle(QCheckBox):
         p.setPen(text)
         p.drawText(QRect(x0 + self.TRACK_W + self.GAP, 0, self.width(), h), Qt.AlignVCenter | Qt.AlignLeft,
                    self.text())
+
+
+class ElideLabel(QLabel):
+    """A one-line label that can be told to never widen its column (set_elide): its text cut ("...") to the width
+    the layout gives it, whole in the tooltip (user, 13 December 2026: the state at the foot of the left column, word
+    wrap off, widened the column for a moment while a scenario was loaded). Until set_elide it is a plain QLabel (the
+    classic look's status bar)."""
+
+    def __init__(self, text: str = "", parent: Optional[QWidget] = None):
+        super().__init__(parent)
+        self._full = ""
+        self._elide = False
+        self.setText(text)
+
+    def set_elide(self, on: bool = True) -> None:
+        self._elide = on
+        sp = self.sizePolicy()
+        sp.setHorizontalPolicy(QSizePolicy.Ignored if on else QSizePolicy.Preferred)
+        self.setSizePolicy(sp)
+        self.setWordWrap(False)
+        self.updateGeometry()
+        self._show()
+
+    def setText(self, text: str) -> None:
+        self._full = text or ""
+        self._show()
+
+    def text(self) -> str:
+        return self._full
+
+    def _show(self) -> None:
+        if not self._elide:
+            QLabel.setText(self, self._full)
+            return
+        shown = self.fontMetrics().elidedText(self._full, Qt.ElideRight, max(0, self.contentsRect().width()))
+        QLabel.setText(self, shown)
+        self.setToolTip(self._full if shown != self._full else "")
+
+    def minimumSizeHint(self) -> QSize:
+        h = super().minimumSizeHint()
+        return QSize(0, h.height()) if self._elide else h
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        if self._elide:
+            self._show()
+
+    def changeEvent(self, event) -> None:
+        super().changeEvent(event)
+        if self._elide and event.type() in (QEvent.FontChange, QEvent.StyleChange):
+            self._show()
 
 
 class InfoTable(QTableWidget):

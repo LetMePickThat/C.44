@@ -108,6 +108,8 @@ class PlayerWindow(QMainWindow):
             line.setSpacing(6)
             state, bar = self.view.status_widgets()
             state.setWordWrap(False)
+            if hasattr(state, "set_elide"):       # (cut to the column, never widening it: the column held its width
+                state.set_elide(True)             # across a load, user 13 December 2026)
             line.addWidget(state, 1)
             line.addWidget(bar, 0)
             fl.addLayout(line)

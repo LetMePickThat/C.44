@@ -227,6 +227,8 @@ def column_foot(holder, hint: str, lines) -> QLabel:
         for w, stretch in row:
             if isinstance(w, QLabel):
                 w.setWordWrap(False)
+                if stretch and hasattr(w, "set_elide"):   # (a long state cut to the column, never widening it:
+                    w.set_elide(True)                     # user, 13 December 2026)
             line.addWidget(w, stretch)
         if not any(stretch for _w, stretch in row):
             line.addStretch(1)                       # (an indicator alone: at its text's width)
