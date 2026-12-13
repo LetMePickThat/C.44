@@ -82,7 +82,10 @@ class VlsPanel(QWidget):
         lay = QVBoxLayout(self.box)
         lay.setContentsMargins(2, 2, 2, 2)
         lay.addWidget(self)
-        self.cells: Optional[Dict[str, vls.Cell]] = None
+        # the grid drawn always, every cell empty with no data (user, 13 December 2026: shown at the application's
+        # start, a mission loaded or not; "NO VLS DATA" under it)
+        self.cells: Dict[str, vls.Cell] = vls.build({})
+        self._no_data = True
         self._geo = None                     # layout() at the width now
         self._top = 0                        # the grid's top
         self._fit()
@@ -91,7 +94,8 @@ class VlsPanel(QWidget):
     def set_scenario(self, sc: Optional[dict]) -> None:
         """The inventory of a checked scenario (None, or no ship.vls: no data)."""
         block = ((sc or {}).get("ship") or {}).get("vls")
-        self.cells = None if block is None else vls.build(block)
+        self._no_data = block is None
+        self.cells = vls.build(block or {})
         self._fit()
 
     def set_state(self, cell: str, state: str) -> None:
@@ -128,16 +132,16 @@ class VlsPanel(QWidget):
         """The grid at the width now, the height that goes with it (a function of the width alone)."""
         from ui import theme
         lh = QFontMetrics(self.font()).height()
-        if self.cells is None:
-            self._geo, h = None, PAD + lh + PAD
-        else:
-            self._geo = layout(self.width(), self._label_w(), theme.hmi_scale())
-            self._top = PAD + lh + 2
-            h = self._top + self._geo[2] + PAD + len(vls.summary(self.cells)) * lh + PAD
+        self._geo = layout(self.width(), self._label_w(), theme.hmi_scale())
+        self._top = PAD + lh + 2
+        h = self._top + self._geo[2] + PAD + max(1, len(self._summary())) * lh + PAD
         if self.minimumHeight() != h or self.maximumHeight() != h:
             self.setFixedHeight(h)
             self.updateGeometry()
         self.update()
+
+    def _summary(self) -> list:
+        return ["NO VLS DATA"] if self._no_data else vls.summary(self.cells)
 
     def minimumSizeHint(self) -> QSize:
         from ui import theme
@@ -173,11 +177,6 @@ class VlsPanel(QWidget):
         p.fillRect(self.rect(), QColor(T.SURFACE))
         fm = QFontMetrics(self.font())
         lh = fm.height()
-        if self._geo is None:
-            p.setPen(QColor(T.TEXT_2))
-            p.drawText(PAD, PAD + fm.ascent(), "NO VLS DATA")
-            p.end()
-            return
         s, pos, grid_h, labels = self._geo
         top = self._top
         p.setPen(QColor(T.TEXT))
@@ -190,9 +189,9 @@ class VlsPanel(QWidget):
         for cid, (x, y) in pos.items():
             self._draw_cell(p, self.cells[cid], x, top + y, s, font)
         p.setFont(self.font())
-        p.setPen(QColor(T.TEXT))
+        p.setPen(QColor(T.TEXT_2 if self._no_data else T.TEXT))
         y = top + grid_h + PAD
-        for line in vls.summary(self.cells):
+        for line in self._summary():
             p.drawText(PAD, y + fm.ascent(), fm.elidedText(line, Qt.ElideRight, self.width() - 2 * PAD))
             y += lh
         p.end()

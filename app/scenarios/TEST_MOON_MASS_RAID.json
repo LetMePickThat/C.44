@@ -39,7 +39,92 @@
      ],
      "frame": "pnr"
     }
-   ]
+   ],
+   "vls": {
+    "packs": {
+     "A1-D2": {
+      "type": "INT"
+     },
+     "A3-D4": {
+      "type": "INT"
+     },
+     "A5-D6": {
+      "type": "INT"
+     },
+     "A7-D8": {
+      "type": "INT"
+     },
+     "E1-H2": {
+      "type": "INT"
+     },
+     "E3-H4": {
+      "type": "INT"
+     },
+     "E5-H6": {
+      "type": "INT"
+     },
+     "E7-H8": {
+      "type": "INT"
+     },
+     "I1-L2": {
+      "type": "KKV",
+      "booster": true
+     },
+     "I3-L4": {
+      "type": "KKV",
+      "booster": true
+     },
+     "I5-L6": {
+      "type": "KKV"
+     },
+     "I7-L8": {
+      "type": "KKV"
+     },
+     "M1-P2": {
+      "type": "KKV",
+      "booster": true
+     },
+     "M3-P4": {
+      "type": "KKV",
+      "booster": true
+     },
+     "M5-P6": {
+      "type": "KKV"
+     }
+    },
+    "cells": {
+     "B1": {
+      "state": "fault"
+     },
+     "C3": {
+      "state": "in_use"
+     },
+     "D5": {
+      "state": "assigned"
+     },
+     "H8": {
+      "state": "empty"
+     },
+     "J1": {
+      "state": "assigned"
+     },
+     "N3": {
+      "state": "fault"
+     },
+     "J5": {
+      "state": "in_use"
+     },
+     "K5": {
+      "count": 2
+     },
+     "L7": {
+      "count": 1
+     },
+     "O6": {
+      "state": "assigned"
+     }
+    }
+   }
   },
   "objects": [
    {

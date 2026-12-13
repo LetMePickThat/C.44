@@ -152,7 +152,12 @@ class RadarSchematic(QWidget):
 
     # ------------------------------------------------------------------------------------------------- interface
     def set_idle(self) -> None:
-        self._d = None
+        """No radar running: the schematic drawn all the same, with no values (user, 13 December 2026: shown at the
+        application's start, a mission loaded or not)."""
+        for tr in self._trends.values():
+            tr.clear()
+        self.update_status("", None, None, None, None, None, None, None, [("NO RADAR RUNNING", T.TEXT_2)])
+        self._d["att_state"] = ""
         for tr in self._trends.values():
             tr.clear()
         self._set_height()
@@ -642,10 +647,9 @@ class RadarSchematic(QWidget):
             p.setPen(C_LEGEND)
             p.drawText(QRectF(acx - r, acy + r - 4, 2 * r, lh), Qt.AlignCenter, "DEG")
         else:
-            st = d["att_state"]
-            self._arc(p, acx, acy, r, math.nan, C_OFF, (0.5,), "-", C_OFF)
-            if st:
-                self._text(p, x + 3, y + 3 + 2 * lh, w - 6, st, C_WARN if st == "STOPPED" else C_LEGEND)
+            st = d["att_state"]                    # (in the arc, not over the T_NAV legend: user 13 Dec 2026)
+            self._arc(p, acx, acy, r, math.nan, C_OFF, (0.5,), st[:4] if st else "-",
+                      C_WARN if st == "STOPPED" else (C_LEGEND if st else C_OFF))
         # TX mean S / Ku and their trends
         y = tops["tx"]
         s_t, k_t = fmt_pc(a["tx_s"]), fmt_pc(a["tx_ku"])
