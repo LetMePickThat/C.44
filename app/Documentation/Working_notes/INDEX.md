@@ -1,3 +1,4 @@
+- [Project context](project-context.md) — video game, successor to Children of a Dead Earth; technical terms read in that context
 - [Radar roadmap](radar-roadmap.md) — phases 0-5, per-step status / decisions / renvois; STATUS says the next step (detail in app/Documentation)
 - [Session workflow](session-workflow.md) — French replies, git identity / push / "c, p", per-step procedure, Windows shell pitfalls
 - [Ask for every variable](ask-for-every-variable.md) — each step: ask the user for every variable's value, never pick silently
