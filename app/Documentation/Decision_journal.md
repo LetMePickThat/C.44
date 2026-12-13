@@ -3507,3 +3507,5 @@ environment). A search volume says where tracks FORM, not where they live. Decis
   infra/legacy.py resolves ui.suite.<module> and the former suite.<module> to ui.common.<module>. Phase G (G0-G6) of
   MVP_progress.toml marked dropped (new state "dropped"). The history above keeps its mentions of ui/suite and of the
   Suite.
+- **The tests' numba cache in cache/** (user, 13 December 2026): tests/.numba_cache (292 files, committed by mistake
+  in November although meant to be local) moved to cache/tests/numba/<process> (tests/conftest.py), removed from git.

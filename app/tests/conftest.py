@@ -11,8 +11,8 @@ share of the total computation done (weighted by the last known durations; a new
 one, a prudent estimate), the elapsed time,
 the estimated time left and the tests running. The longest tests are started first.
 
-Numba cache (10 November 2026): the compiled kernels of the tests go to tests/.numba_cache/<process> (local, not in
-the repository), one folder per test process, never to the application's __pycache__: several processes writing the
+Numba cache (10 November 2026): the compiled kernels of the tests go to cache/tests/numba/<process> (local, not in
+the repository; tests/.numba_cache until 13 December 2026, with the app's other caches since), one folder per test process, never to the application's __pycache__: several processes writing the
 same numba cache at once (pytest-xdist) left it inconsistent, and `python -m sim.run` then crashed reading it (access
 violation in sim/propagate._rk4_compiled; the cache written by a sequential run was sound). Set before numba is
 imported; the subprocesses of a test inherit it.
@@ -22,11 +22,12 @@ import os
 import time
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
+_NUMBA = os.path.join(os.path.dirname(_HERE), "cache", "tests", "numba")
 _WORKER = os.environ.get("PYTEST_XDIST_WORKER")
 if _WORKER:                     # (a worker: its own folder, not the one it inherits from the controller)
-    os.environ["NUMBA_CACHE_DIR"] = os.path.join(_HERE, ".numba_cache", _WORKER)
+    os.environ["NUMBA_CACHE_DIR"] = os.path.join(_NUMBA, _WORKER)
 else:
-    os.environ.setdefault("NUMBA_CACHE_DIR", os.path.join(_HERE, ".numba_cache", "main"))
+    os.environ.setdefault("NUMBA_CACHE_DIR", os.path.join(_NUMBA, "main"))
 
 import pytest  # noqa: E402
 
