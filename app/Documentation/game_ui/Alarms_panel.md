@@ -17,7 +17,7 @@ signal `answered(id, True / False / None)`).
 | `tactical` | TACTICAL ALARM | `ALARM_BLUE` #4a8cff / `ALARM_BLUE_FILL` #10264a **[D]** | same |
 | `technical` | TECHNICAL ALARM | `CAUTION` #f0b23a / `CAUTION_FILL` #3a2b0c | same |
 
-Newest on top **[D]**; a key pressed removes the box **[D]**; "NO ALARMS" in grey when empty. Width 300 px at HMI SIZE
+Newest on top **[D]**; a key pressed removes the box **[D]**; empty when there is none (no "NO ALARMS": user, 13 December 2026). Width 300 px at HMI SIZE
 100 % **[D]**, following HMI SIZE.
 
 ## Terminology (user, 13 December 2026)

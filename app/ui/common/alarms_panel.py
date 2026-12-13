@@ -69,9 +69,6 @@ class AlarmsPanel(QWidget):
         self.list = QVBoxLayout(inner)
         self.list.setContentsMargins(0, 0, 0, 0)
         self.list.setSpacing(6)
-        self.empty = QLabel("NO ALARMS")
-        self.empty.setStyleSheet(f"color: {T.TEXT_2};")
-        self.list.addWidget(self.empty)
         self.list.addStretch(1)
         self.scroll.setWidget(inner)
         outer.addWidget(self.scroll)
@@ -86,7 +83,6 @@ class AlarmsPanel(QWidget):
         b = AlarmBox(mid, kind, text, decision, self._answer)
         self._boxes[mid] = b
         self.list.insertWidget(0, b)
-        self.empty.setVisible(False)
         return mid
 
     def clear(self) -> None:
@@ -94,12 +90,10 @@ class AlarmsPanel(QWidget):
             b.setParent(None)
             b.deleteLater()
         self._boxes.clear()
-        self.empty.setVisible(True)
 
     def _answer(self, mid: int, value: Optional[bool]) -> None:
         b = self._boxes.pop(mid, None)
         if b is not None:
             b.setParent(None)
             b.deleteLater()
-        self.empty.setVisible(not self._boxes)
         self.answered.emit(mid, value)
