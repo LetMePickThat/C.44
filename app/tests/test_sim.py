@@ -193,7 +193,8 @@ def test_scenario_editor_launches():
     offered = tab.launch_targets("OBJ-1")
     assert {"ship", "KKV-1", "ship/KKV#0"} <= set(offered) and "OBJ-1" not in offered
     assert "OBJ-1/KKV#0" not in offered and "ship/KKV#0" not in tab.launch_targets("ship")
-    assert tab._names()["ship/KKV#0"] == scn.ship_name(tab.sc) + "/KKV#0"
+    from ui.common.sim_view import shown_ship_name
+    assert tab._names()["ship/KKV#0"] == shown_ship_name(tab.sc) + "/KKV#0"
     assert tab.messages.item(0).text() == "Scenario valid"
     enemy["class"] = "DECOY"                                                       # E1-5: kept, refused, removable
     tab._rebuild_tree(select=("objects", 1))
@@ -233,7 +234,8 @@ def test_scenario_editor_launches_in_the_tree():
     tab.sc["objects"][1].update({"class": "SHIP", "launches": [{"t_s": 1.0, "n": 2, "target": "ship"}]})
     tab._changed(rebuild=("objects", 1))
     item = tab.n_obj.child(1)
-    assert item.childCount() == 1 and item.child(0).text(0) == f"Launch 1 s: 2 x KKV -> {scn.ship_name(tab.sc)}"
+    from ui.common.sim_view import shown_ship_name
+    assert item.childCount() == 1 and item.child(0).text(0) == f"Launch 1 s: 2 x KKV -> {shown_ship_name(tab.sc)}"
     tab._pick_from_view("ship/KKV#9")                           # E1-6: the 9th KKV comes from the second launch
     assert tab.tree.currentItem() is tab.n_ship.child(1)
     assert tab.form_holder.findChild(ActionList).current is las[1]

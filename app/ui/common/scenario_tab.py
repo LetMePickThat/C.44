@@ -123,6 +123,12 @@ def new_scenario() -> dict:
 # ----------------------------------------------------------------------------- generic form
 # (user, 29 October 2026) the fields always end at the column's edge, never cut by it: each one shrinks with the
 # column down to FIELD_MIN_W and grows when the column is widened; the labels wrap, the button rows flow
+def _shown_ship(sc):
+    """The ship's name on screen (ui/common/sim_view.shown_ship_name)."""
+    from ui.common.sim_view import shown_ship_name
+    return shown_ship_name(sc)
+
+
 class _Narrow:
     """Mixin of a field: its minimum width at FIELD_MIN_W at most (the column, not the content, sets its width)."""
 
@@ -1070,7 +1076,7 @@ class ScenarioTab(QWidget):
     def _rebuild_tree(self, select: Optional[Tuple[str, int]] = None) -> None:
         self.tree.blockSignals(True)
         self.tree.clear()
-        self.n_ship = QTreeWidgetItem([scn.ship_name(self.sc)])      # the ship by its name (user: OWNSHIP)
+        self.n_ship = QTreeWidgetItem([_shown_ship(self.sc)])      # the ship by its name (user: OWNSHIP)
         self.n_ship.setData(0, Qt.UserRole, ("ship", -1))
         self.n_obj = QTreeWidgetItem(["Objects"])
         self.n_obj.setData(0, Qt.UserRole, ("objects", -1))
@@ -1138,7 +1144,7 @@ class ScenarioTab(QWidget):
 
     def _item_label(self, kind: str, o: dict) -> str:
         if kind == "groups":
-            around = scn.ship_name(self.sc) if o.get("around") == "ship" else o.get("around", "?")   # (its name)
+            around = _shown_ship(self.sc) if o.get("around") == "ship" else o.get("around", "?")   # (its name)
             return f"{o.get('id', '?')} ({o.get('n', '?')} x {o.get('class', '?')} around {around})"
         return f"{o.get('id', '?')} ({o.get('class', '?')})"
 
@@ -1391,7 +1397,7 @@ class ScenarioTab(QWidget):
         name = FormWidget([_f("name", "name", "text", default=scn.DEFAULT_SHIP_NAME)], ship)   # renamable (user)
 
         def renamed():
-            self.n_ship.setText(0, scn.ship_name(self.sc))
+            self.n_ship.setText(0, _shown_ship(self.sc))
             self._changed(relabel=("ship", -1))
         name.changed.connect(renamed)
         lay.addWidget(name)
@@ -1416,7 +1422,7 @@ class ScenarioTab(QWidget):
 
     def _names(self) -> Dict[str, str]:
         """id -> name shown: the ownship by its name, its KKVs as <name>/KKV#<k> (the ids stay "ship/KKV#<k>")."""
-        name = scn.ship_name(self.sc)
+        name = _shown_ship(self.sc)
         out = {"ship": name}
         for kid, owner, _j, _la in scn.launched_kkvs(self.sc):
             if owner == "ship":
@@ -1472,7 +1478,7 @@ class ScenarioTab(QWidget):
         else:
             fields += [_f("n", "count", "int", min=1),
                        _f("around", "around", "choice", choices=["ship"] + [x["id"] for x in self.sc.get("objects", [])],
-                          names=lambda: {"ship": scn.ship_name(self.sc)}),
+                          names=lambda: {"ship": _shown_ship(self.sc)}),
                        _f("pos_sigma_m", "position spread (m, 1 sigma)", min=0.0),
                        _f("vel_sigma_mps", "velocity spread (m/s, 1 sigma)", min=0.0)]
         # the RCS of the truth (step F of Documentation/KKV_flight_specification.md): the class's default file, a

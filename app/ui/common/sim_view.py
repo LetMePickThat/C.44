@@ -1378,6 +1378,13 @@ _Labels = v3.Labels                               # labels at 3D points (shared:
 SHIP_CODE = str(P.get("ownship.code"))             # the tracks numbered AAxxxx (user, 13 December 2026)
 
 
+def shown_ship_name(sc: Optional[dict]) -> str:
+    """The ship's name on screen (user, 13 December 2026): the scenario's default name (OWNSHIP) shown as the specific
+    ship's, ownship.name; a name the scenario gives, as given. Display only: the ids and files keep theirs."""
+    name = scn.ship_name(sc) if sc else scn.DEFAULT_SHIP_NAME
+    return str(P.get("ownship.name")) if name == scn.DEFAULT_SHIP_NAME else name
+
+
 def track_name(n) -> str:
     """A track's shown number: the ship's code, then its unique number on four digits (after 9999: from 0001 again)."""
     return f"{SHIP_CODE}{(int(n) - 1) % 9999 + 1:04d}"
@@ -1982,7 +1989,7 @@ class SimView(QWidget):
 
     def own_name(self) -> str:
         """The ship's name in the views (the scenario's ship.name, OWNSHIP by default)."""
-        return scn.ship_name(self.sc) if self.sc else OWNSHIP
+        return shown_ship_name(self.sc)
 
     def _colour_rows(self) -> None:
         """Each row's colour: the colour of its classification (OWNSHIP: friendly)."""
