@@ -3054,6 +3054,8 @@ class SimView(QWidget):
             for b in ([key] if key in BODY_PARENT else []) + [b for b, (par, _p) in BODY_PARENT.items() if par == key]:
                 if b not in shown:
                     shown.append(b)
+        keep = set(self._bodies_shown())                 # (user, 13 December 2026: no orbit of a hidden body)
+        shown = [b for b in shown if b in keep]
         if not shown:
             return
         now = self._bodies_at()
@@ -5898,7 +5900,8 @@ class SimView(QWidget):
         both (user, 30 October 2026: a click near a planet and its moons is the planet's); None: none."""
         if self._global():
             at = self._bodies_at()
-            discs = {name: (at[key], self._body_radius(key)) for name, key in BODY_NAMES.items()}
+            keep = set(self._bodies_shown())             # (user, 13 December 2026: a hidden body not picked)
+            discs = {name: (at[key], self._body_radius(key)) for name, key in BODY_NAMES.items() if key in keep}
         else:
             discs = {name: getattr(self, "_ship_discs", {})[key] for name, key in BODY_NAMES.items()
                      if self.cb_bodies.isChecked() and key in getattr(self, "_ship_discs", {})}
