@@ -1,5 +1,5 @@
 """Radar skeleton gap F (user, 12 December 2026, Tracking_domain_specification.md section 6): the tracks of the play
-(loop/track.py), the threat levels from the CMS (loop/cms.py), TWS for L0-L3, Ku from L4, L10."""
+(radar/loop/track.py), the threat levels from the CMS (cms/cms.py), TWS for L0-L3, Ku from L4, L10."""
 from __future__ import annotations
 
 import json
@@ -11,8 +11,8 @@ import pytest
 
 @pytest.fixture(scope="module")
 def plan_s2():
-    from core.infra import mission as md
-    from core.plan import optimizer as mo
+    from infra import mission as md
+    from radar.plan import optimizer as mo
     sec = dict(md.new_sector([]), eps_min_deg=-60.0, eps_max_deg=60.0, phi_min_deg=0.0, phi_max_deg=90.0,
                range_km=500.0, rr_target_s=10.0, frame="ship")      # (10 s: TWS possible up to L1, rule B1)
     mission = {"global": md.empty_mission()["global"], "sectors": [sec]}
@@ -28,8 +28,8 @@ def _dir(phi_deg: float, eps_deg: float = 5.0) -> np.ndarray:
 def _inputs(res, motion, rcs_dbsm=15.0, until_s=math.inf):
     """One point target: motion(t) -> (unit direction, range km, range rate m/s) in the ship frame; no echo after
     until_s (the target vanishes)."""
-    from core.plan import optimizer as mo
-    from loop.interface import Echo, RadarInputs
+    from radar.plan import optimizer as mo
+    from radar.loop.interface import Echo, RadarInputs
     plan = {"version": 1, "t_s": None, "mission_sig": "test", "result": res}
     faces = [tuple(np.array(v, float) for v in mo.face_frame(p)) for p in mo.FACE_PHI]
 
@@ -56,8 +56,8 @@ def _fixed(t):
 
 
 def _engines(res, mission, tmp_path, motion, seed=4, **kw):
-    from loop import engine as le
-    from loop import fastengine as fe
+    from radar.loop import engine as le
+    from radar.loop import fastengine as fe
     tp = str(tmp_path / "t.tables.pkl")
     f = fe.FastEngine(_inputs(res, motion, **kw), mission, seed=seed, tables_path=tp)
     p = le.Engine(_inputs(res, motion, **kw), mission, seed=seed, tables_path=tp)
@@ -68,7 +68,7 @@ def _engines(res, mission, tmp_path, motion, seed=4, **kw):
 
 def _force_level(monkeypatch, level):
     """The CMS answers this level for every track (the radar consumes it)."""
-    from loop import cms
+    from cms import cms
     monkeypatch.setattr(cms.ProvisionalCMS, "evaluate",
                         lambda self, t, reports: {r.tid: cms.Verdict(level) for r in reports})
 
@@ -76,7 +76,7 @@ def _force_level(monkeypatch, level):
 def test_target_tracked_within_its_sigmas_and_engines_equal(plan_s2, tmp_path):
     """A confirmed target opens one track (a new track starts at the CMS's start level, Ku); held 120 s, its
     estimate stays within 3 sigma of the truth; it is never confirmed again; both engines give the same tracks."""
-    from loop import cms
+    from cms import cms
     mission, res = plan_s2
     f, p = _engines(res, mission, tmp_path, _fixed)
     rf, rp = f.run_to(120.0, 0.37), p.run_to(120.0, 1.0)
@@ -90,7 +90,7 @@ def test_target_tracked_within_its_sigmas_and_engines_equal(plan_s2, tmp_path):
     u, r, _vr = _fixed(120.0)
     est = np.asarray(tr["r_km"])
     ang = math.degrees(math.acos(np.clip(est @ u / np.linalg.norm(est), -1.0, 1.0)))
-    bias = math.degrees(math.sqrt(2.0) * 1e-3 * __import__("core.track.tracking", fromlist=["x"]).BIAS_MRAD)
+    bias = math.degrees(math.sqrt(2.0) * 1e-3 * __import__("radar.track.tracking", fromlist=["x"]).BIAS_MRAD)
     assert ang <= 3.0 * tr["sigma_deg"] + bias
     assert abs(np.linalg.norm(est) - r) <= 3.0 * tr["sigma_r_km"] + 0.01
     assert tr["updates"] >= 8
@@ -109,9 +109,9 @@ def test_vanishing_target_lost(plan_s2, tmp_path):
 def test_tws_then_ku_by_the_cms_level(plan_s2, tmp_path, monkeypatch):
     """L0 (TWS: its volume revisits faster than the level's period): no Ku update, held by the search's detections;
     the CMS raising it to L6 switches it to Ku updates."""
-    from loop import track as lt
+    from radar.loop import track as lt
     mission, res = plan_s2
-    assert float(mission["sectors"][0]["rr_target_s"]) <= __import__("core.track.threat", fromlist=["x"]) \
+    assert float(mission["sectors"][0]["rr_target_s"]) <= __import__("cms.threat", fromlist=["x"]) \
         .level_params(0).period_s
     _force_level(monkeypatch, 0)
     f, _p = _engines(res, mission, tmp_path, _fixed)
@@ -149,8 +149,8 @@ def test_hand_over_between_faces(plan_s2, tmp_path, monkeypatch):
 
 def test_l10_given_by_the_cms_only():
     """L10 = L9 with a 0.1 s period, above the score's levels; the provisional CMS gives it to a close KKV at L9."""
-    from core.track import threat as th
-    from loop import cms
+    from cms import threat as th
+    from cms import cms
     assert th.max_level() == 10 and th.level_of(1.0) == th.n_levels() - 1
     l9, l10 = th.level_params(9), th.level_params(10)
     assert l10.period_s == pytest.approx(0.1) and l10.angle_zone_deg == l9.angle_zone_deg
@@ -166,8 +166,8 @@ def test_l10_given_by_the_cms_only():
 def test_plan_tws_track_costs_no_ku():
     """C: a track held in TWS (level <= 3, its volume revisiting fast enough, inside it) costs nothing on the Ku
     timeline in the plan; the same track at L5 is a Ku track."""
-    from core.infra import mission as md
-    from core.track import trackfile as tf
+    from infra import mission as md
+    from radar.track import trackfile as tf
     sec = dict(md.new_sector([]), eps_min_deg=-60.0, eps_max_deg=60.0, phi_min_deg=0.0, phi_max_deg=90.0,
                range_km=500.0, rr_target_s=5.0, frame="ship")
     t = {"id": "T1", "r_km": list(300.0 * _dir(40.0)), "v_kmps": [0.0, 0.0, 0.0], "class_probs": {"GENERIC": 1.0}}
@@ -198,7 +198,7 @@ def test_cms_classes_from_the_radar_measures():
     """G2: the CMS's probable classes from the radar's measures only (Bayes over the library, floor): a steady
     0.135 m2 object that never manoeuvres reads DECOY; the same RCS fluctuating and manoeuvring reads KKV; a tiny
     fluctuating one DEBRIS; a manoeuvre rules out the unpowered classes; every class keeps the floor."""
-    from loop import cms
+    from cms import cms
     lib = cms.class_library()
 
     def ch(m, sd, n=10, sp=7.0):
@@ -229,7 +229,7 @@ def test_cms_classes_reach_the_tracks(plan_s2, tmp_path):
 def test_cms_behaviour_separation_and_manoeuvre():
     """G3: a track first seen young within sep_km of a known one is a separation (the cue on both, raising the
     intent); one born far, or seen first when old, is not; a manoeuvre statistic raises the score."""
-    from loop import cms
+    from cms import cms
     c = cms.ProvisionalCMS()
     ch = {"rcs_s": (-8.0, 3.5, 10), "rcs_ku": (-8.0, 3.5, 10), "speed_kmps": 7.0, "sigma_speed_kmps": 0.01,
           "manoeuvre_z": 0.0}
@@ -253,7 +253,7 @@ def test_cms_behaviour_separation_and_manoeuvre():
 def test_plots_show_the_measured_direction(plan_s2, tmp_path):
     """User 13 December 2026: a detection carries the direction the radar measured (its noise and the alignment bias),
     what the plot shows; never the oracle's true direction."""
-    from core.track import tracking as trk
+    from radar.track import tracking as trk
     mission, res = plan_s2
     f, _p = _engines(res, mission, tmp_path, _fixed)
     rf = f.run_to(10.0, 1.0)

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""RULE PLANNER P1 -- where the exact calculation's time goes (cProfile of core.plan.optimizer.run, sequential, one mission).
+"""RULE PLANNER P1 -- where the exact calculation's time goes (cProfile of radar.plan.optimizer.run, sequential, one mission).
     python tools/rule_planner/profile_exact.py tests/missions/mission_example.json [n_lines] [--rules | --light]
 Writes tools/rule_planner/results/profile_<mission>[_rules].txt (cumulative time per function); --rules: the
-rule-based planner (core/estimate/rules.py) instead of the exact; --light: the LIGHT planner (spec section 8)."""
+rule-based planner (radar/estimate/rules.py) instead of the exact; --light: the LIGHT planner (spec section 8)."""
 import cProfile
 import io
 import os
@@ -16,7 +16,7 @@ APP = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, APP)
 os.environ.setdefault("RADAR_WORKERS", "1")
 
-from core.plan import optimizer as mo  # noqa: E402
+from radar.plan import optimizer as mo  # noqa: E402
 
 
 def main() -> None:

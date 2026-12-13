@@ -24,9 +24,9 @@ RAM). Approximations are now allowed if they do not denature the model: propose 
 UPDATE 2026-11-12 (user: "On ne peut pas perdre des heures entières de temps de développement à cause des tests"):
 ALWAYS check the expected duration first (tests/.test_durations.json, the last N3's per-item times in
 tests/.n3_progress.txt, or the previous run of the same command) and STATE IT in every request to run anything. Also
-say what else it forces: tests/testbench.code_fingerprint hashes core/*.py, so ANY edit in core/ invalidates every
-cached case and the next impact report / update_snapshots recomputes all 11 cases (~70 min) -- do not touch core/
-between computing the cases and the refreeze; gui/ edits are free.
+say what else it forces: tests/testbench.code_fingerprint hashes core/*.py, so ANY edit in radar/ invalidates every
+cached case and the next impact report / update_snapshots recomputes all 11 cases (~70 min) -- do not touch radar/
+between computing the cases and the refreeze; ui/gui/ edits are free.
 Look up EACH selected test in tests/.test_durations.json before running a "-k" selection: e.g.
 test_inertial_frame_with_identity_attitude_is_the_ship_frame alone takes ~23 min (1380 s), next to 0 s frame tests.
 **How to apply:** keep moving on the model (roadmap steps); when a step changes values, note that snapshots are stale

@@ -39,7 +39,7 @@ def main() -> None:
             fh.write(line + "\n")
         env = dict(os.environ, RADAR_PARAMS=par)
         with open(os.path.join(OUT, f"out{v}.txt"), "w", encoding="utf-8") as fh:
-            rc = subprocess.call([sys.executable, "-m", "core.plan.optimizer", os.path.join(HERE, "far_ship.json"),
+            rc = subprocess.call([sys.executable, "-m", "radar.plan.optimizer", os.path.join(HERE, "far_ship.json"),
                                   os.path.join(OUT, f"r{v}.json")], cwd=APP, env=env, stdout=fh,
                                  stderr=subprocess.STDOUT)
         print(f"  done (exit {rc}), elapsed {(time.time() - t0) / 60:.1f} min", flush=True)

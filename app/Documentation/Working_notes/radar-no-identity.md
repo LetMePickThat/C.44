@@ -11,5 +11,5 @@ behavioural characterisation, outside the radar. Truth identities never reach th
 echoes only; echo -> object association goes to a separate scoring file for 6.6).
 
 **Why:** separation of responsibilities radar / CMS, and the radar must never read the truth.
-**How to apply:** in 6.4+ never pass object ids, classes or identities to radar code (loop/); characterisation features
+**How to apply:** in 6.4+ never pass object ids, classes or identities to radar code (radar/loop/); characterisation features
 come only from measured quantities. See [[global-scenario-simulator]], [[radar-roadmap]].

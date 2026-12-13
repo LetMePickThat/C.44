@@ -5,14 +5,14 @@ file and `MVP_progress.toml` (phase `RP`).
 
 ## 1. Why
 
-- The **exact optimiser** (`core/plan/optimizer.py` with `core/plan/margin.py`, the relief of `core/plan/redundancy.py`) seeks a
+- The **exact optimiser** (`radar/plan/optimizer.py` with `radar/plan/margin.py`, the relief of `radar/plan/redundancy.py`) seeks a
   perfect optimisation of the instant under the model's hypotheses: frequency grids, the whole waveform catalogue per
   scan bin, every beam spacing at every frequency, receive weightings, Pfa candidates, multibeam variants, the margin
   reuse solver, the relief's second pass. Minutes per instant (8 to 52 min on the test missions), 25 to 45 hours for a
   time profile. No radar plans this way and it is not tenable in real time.
-- The **fast estimate** (`core/estimate/cost_estimate.py`, `cost_table.json`, `cost_profile.py`) is RF for the energy and the
+- The **fast estimate** (`radar/estimate/cost_estimate.py`, `cost_table.json`, `cost_profile.py`) is RF for the energy and the
   reach (same equations, simplified choices) but **mimics** the exact for the S time (a lower bound raw, up to x27 per
-  cell; the recalibration ratio of `core/estimate/calibration.py` carries it), and that ratio, measured at the exact's instant,
+  cell; the recalibration ratio of `radar/estimate/calibration.py` carries it), and that ratio, measured at the exact's instant,
   is applied at any attitude without measurement.
 - The split "exact / estimate" of the mission preparation only exists because the exact is too heavy.
 
@@ -143,7 +143,7 @@ jamming cost seconds per plan; tabulating them is left for the sub-second live p
 
 ### 7.2 The rules coded (P2, P3 first cut)
 
-- Switch: mission global `planner` = `RULES` (`core/estimate/rules.py`, `rules.plan(mission)`); every sector marked `_rules`
+- Switch: mission global `planner` = `RULES` (`radar/estimate/rules.py`, `rules.plan(mission)`); every sector marked `_rules`
   (the plans may run in worker processes), a context flag for the allocation; the exact's path untouched otherwise.
 - P2 (as it stands after the ablation, section 7.5):
   - S frequency: one centre (rank `freq_centre_rank` among the quiet centres) at the first spacing; **every quiet
@@ -164,7 +164,7 @@ jamming cost seconds per plan; tabulating them is left for the sub-second live p
 - P3: `allocation.solve_greedy`: each share on its cheapest face, the tiers in order, a common level per tier
   rising until the first resource reaches the ceiling (max-min in closed form for fixed faces), the spare to the
   revisits the same way (test: the greedy levels equal the LP's when no share moves). The margin reuse (PRIO_SEARCH,
-  PRIO_TRACK) was already a greedy water-filling (`core/margin._fill`): kept.
+  PRIO_TRACK) was already a greedy water-filling (`radar/plan/margin._fill`): kept.
 - mission_example: 169 s -> **40 s**; energy and time per volume within 0-2 % of the exact, ranges >= asked, verdict
   OK -> OK.
 
@@ -175,7 +175,7 @@ jamming cost seconds per plan; tabulating them is left for the sub-second live p
   the progress window, the Results badge (RULE-BASED PLAN, teal / EXACT, green) and the kept selector ("rules" /
   "exact") say which planner made a result. A rule-based result carries `planner: {kind: RULES}` (an exact's result
   is unchanged: no key) and its computing time under `_planner_wall_s` (left out of the plan identity of the radar
-  in the loop, so a kept rule-based plan is rebuilt identically by `loop/plan.rebuild`).
+  in the loop, so a kept rule-based plan is rebuilt identically by `radar/loop/plan.rebuild`).
 - The kept calculation, the radar in the loop and the Radar Mission Player take a rule-based result as they take an
   exact one (same format): the play of a mission no longer waits for hours of exact calculation.
 - The fast estimate stays the instant preview under the view (milliseconds, every edit); its recalibration is now
@@ -184,7 +184,7 @@ jamming cost seconds per plan; tabulating them is left for the sub-second live p
 
 ### 7.4 Re-planning in the mission play (P6, correction M15 of the plan fixed at t_nav)
 
-- `loop/replan.py`: the instants t_nav + k x period (k any integer but 0, `tool.loop.replan_period_s`, 0 = off),
+- `radar/loop/replan.py`: the instants t_nav + k x period (k any integer but 0, `tool.loop.replan_period_s`, 0 = off),
   the mission at each instant **given by the world** (`sim/radar_run.mission_at_fn`: the scenario's navigation and
   sky at t, `sim/engine.mission_at`; the radar never computes where a body is), planned by the rules
   (`keep_plans`), the engine swapped (`swap_engine`): a new engine on the new plan brought to the instant like a
@@ -235,7 +235,7 @@ Variant **fixed modes per range class** (`--set '{"fixed_modes": true}'`: one sp
 
 Seen by the user in the play: false alarms in S01, none in S02 relieved by S01. The plan's budget counted the relieving
 volume's range cells out to its own range only, and the engines drew a false alarm's range up to the pointing's own
-volume range. Now (`tracking.sector_budget`, `loop.outcome.listen_weights`, both engines): a relieving volume's
+volume range. Now (`tracking.sector_budget`, `radar.loop.outcome.listen_weights`, both engines): a relieving volume's
 positions in the relief cells test the cells out to the relieved range (more false alarms, more Ku confirmation), their
 share of the (volume, face)'s false alarms follows their range extent, drawn out to that range. Test
 `tests/test_rules.py::test_relief_false_alarms`. The exact changes where there is a relief: V6.55.2, N3 and refreeze.
@@ -275,7 +275,7 @@ whose **planning part is lightened**. It answers the gap SK-C ("planning fast en
 | 1 | cost per plan | < 1 s on mission_example, < 5 s on the heaviest case |
 | 2 | loss accepted vs the exact | +/-10 % on energy and time per face; any verdict OK -> NOK flagged |
 | 3 | waveform | closed form at plan time first (no offline preparation); a precomputed table (band x range class x target class) only if the cost target is missed |
-| 4 | use | a third kind "LIGHT" in Calculate; the default of the re-planning in the play (`loop/replan.py`); RULES stays the default of the mission preparation |
+| 4 | use | a third kind "LIGHT" in Calculate; the default of the re-planning in the play (`radar/loop/replan.py`); RULES stays the default of the mission preparation |
 
 ### 8.4 Steps
 
@@ -292,7 +292,7 @@ whose **planning part is lightened**. It answers the gap SK-C ("planning fast en
 
 `RADAR_RULES_SET='{"fixed_modes": true, "global_passes": 1, "confirm_replans": 0}' python tools/rule_planner/profile_exact.py
 tests/missions/mission_example.json 70 --rules` (warm caches; the first run, 65.8 s, rebuilt the caches moved with the
-core/ sub-packages), `tools/rule_planner/results/profile_mission_example_rules_min.txt`: wall 55.7 s under cProfile,
+radar/ sub-packages), `tools/rule_planner/results/profile_mission_example_rules_min.txt`: wall 55.7 s under cProfile,
 `optimizer.run` 32.6 s (full RULES 10 December: 29.3 s). **Removing the remaining searches gains nothing: the cost is
 no longer in the searches but in the evaluation of each waveform.** Cumulative (nested) times:
 
@@ -329,7 +329,7 @@ the layer A mathematics evaluated per position (Pd, required SNR, losses), the m
   sector marked `_rules` and `_light`; `rules.running(on, light)`; the result says `planner: {kind: LIGHT}`.
   Parameters `[tool.light]` in `radar_system.toml` (status D).
 - Lever 1 (every planner, bit-identical): `detection._steady_curve` reads / writes one `.npy` per (n, Pfa) under
-  `core/rf/.pd_cache/v1_<grid>/` (git-ignored; written atomically; `RADAR_PD_STORE=0` turns it off).
+  `cache/radar/rf/pd/v1_<grid>/` (git-ignored; written atomically; `RADAR_PD_STORE=0` turns it off).
 - Lever 2: `optimizer.candidate_waveforms` for a LIGHT sector: the first `bandwidths` (2) bandwidths meeting the
   resolution, single beam + partition x4, N in `n_pulses` (1, 2, 4, 8, 16, 32), the longest pulse the volume allows
   and the longest at or under 1/10 of it, no extra Doppler weighting: **128 candidates** on mission_example (RULES
@@ -416,7 +416,7 @@ MOONTEST SP back to OK.
 
 ### 8.12 Version lock of the play removed (user, 11 December 2026)
 
-`loop/plan.rebuild` no longer refuses a rebuilt plan that differs from the kept calculation (the user: "supprime ce
+`radar/loop/plan.rebuild` no longer refuses a rebuilt plan that differs from the kept calculation (the user: "supprime ce
 verrou débile de version"): the play runs the rebuilt plan (the current model's) and the plan carries the differences
 under "differs"; `sim.radar_run` says it and writes `plan_differs` (their count) in the run's meta;
 `tests/test_loop.py` adapted. KKV test: a LIGHT plan at t_nav added to the kept calculations (the two exact ones
@@ -450,7 +450,7 @@ brackets, Ku looks against the surfaces' clutter) is, outside the levers 1-7.
   compiled, `_subsampled_rise` 34 s: the Earth / Moon near the ship, refined cells); the Ku track budget 12 s
   (`miss_chain_pds` 4.4 s, the clutter gain at new clutter ratios 3.6 s). The search plans themselves stay small.
 - Lever a (user "go", thresholds 0.5 deg, 2 %, 300 s, `tool.light.sky_reuse_*`, status D), in-play LIGHT re-plans
-  only (loop/replan.py, both re-planners, through `rules.replan_reuse`):
+  only (radar/loop/replan.py, both re-planners, through `rules.replan_reuse`):
   - the whole sky of the previous re-plan taken again when every body and the galactic frame moved less than 0.5 deg
     in the ship frame, every angular radius changed less than 2 %, the rest of the sky equal, the previous re-plan at
     most 300 s older (`rules.reuse_sky`): never fires on KKV test, whose ship keeps the Moon fixed (0.000 deg) while
@@ -469,7 +469,7 @@ brackets, Ku looks against the surfaces' clutter) is, outside the levers 1-7.
 ### 8.15 One attitude re-plan per turn (user "Appliquer le déclencheur d'attitude", 11 December 2026)
 
 - Before: a re-plan every second while the ship turned faster than 2 deg/s (KKV test 251-256 s: six re-plans, each
-  out of date before the next). Now (`loop/replan.Replanner.attitude_due`, both re-planners): once the ship has
+  out of date before the next). Now (`radar/loop/replan.Replanner.attitude_due`, both re-planners): once the ship has
   turned by `tool.loop.replan_attitude_deg` (2 deg) since the plan played, the re-plan waits until it turns slower
   than `tool.loop.replan_settle_dps` (0.5 deg/s, D) over the last second of its own navigation (past only), or until
   `tool.loop.replan_hold_max_s` (30 s, D) after the turn was first seen; the periodic re-plans unchanged.
@@ -508,16 +508,16 @@ brackets, Ku looks against the surfaces' clutter) is, outside the levers 1-7.
 - Every calculation stays kept with the mission (M2, no cap). Since 10 December the mission sent to a calculation
   holds the type asked (`global.planner`), so its signature never matched the mission edited: a calculation just
   made was "stale" / OUTDATED at once. Now `sim/document.mission_signature` leaves `global.planner` out;
-  `suite/kept_results.add` (M1) replaces only at the same instant, same mission **and same type**: REFERENCE, RULES
+  `ui/suite/kept_results.add` (M1) replaces only at the same instant, same mission **and same type**: REFERENCE, RULES
   STANDARD and RULES LIGHT at one instant are kept side by side.
-- The play's plan cache: one file per type (`loop/plan.cache_path(..., kind)`, `_rules` / `_light` suffix; the
+- The play's plan cache: one file per type (`radar/loop/plan.cache_path(..., kind)`, `_rules` / `_light` suffix; the
   REFERENCE files keep their name), and a cache is taken only for the same type (`rebuild`). KKV test's LIGHT plan
   cache renamed accordingly. Tests added in test_sim (kept calculations) and test_loop (cache path); not run yet.
 
 ### 8.19 Cancel at once, Delete a kept calculation (user, 11 December 2026)
 
 - Cancel asks first ("Stop the calculation now?"); yes stops it at once: the calculation runs in a calculation
-  process of its own (`suite/calc_process.py`, kept between calculations so its caches stay warm), killed with its
+  process of its own (`ui/suite/calc_process.py`, kept between calculations so its caches stay warm), killed with its
   worker processes (psutil, the whole tree) within 0.1 s; the next calculation starts a fresh process (cold start).
   The parts already done stay on disk and a new calculation of the same mission resumes after them. The cooperative
   checks of 8.17 stay for the headless runs. Closing the tool kills the calculation process too.

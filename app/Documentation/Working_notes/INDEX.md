@@ -23,7 +23,7 @@
 - [SER image scale per object](ser-image-scale-per-object.md) — one constant scale per object across bands and aspects (cuts, bubbles); user 5 Dec 2026
 - [FR first](fr-first.md) — SER calculator: work on the FR model first (3 Dec 2026)
 - [SER truth integration](ser-truth-integration.md) — Truth RCS from calculator files per object (KKV -> FR default); 6 Dec: emitted freq, 0.5 deg, FR only, F-117A ignored; class offset removed with a file; KKV full attitude (thrust coupling) open
-- [Radar no identity](radar-no-identity.md) — radar never classifies identity, only radar characterisation; CMS adds behaviour; truth ids never reach loop/
+- [Radar no identity](radar-no-identity.md) — radar never classifies identity, only radar characterisation; CMS adds behaviour; truth ids never reach radar/loop/
 - [Real-time vision](realtime-vision.md) — target (user 7 Dec 2026): play the test scenario in RMP in real time up to x100, truth on/off vs CMS view, prep 1-2 h OK, +/-10 % vs exact; RMPv2 framed (RMPv2_specification.md), R0 done, next R1
 - [User runs computations](user-runs-computations.md) — never launch run_all / stage runs; prepare, then the user starts them from the GUI
 - [LIGHT planner](light-planner.md) — 11 Dec 2026: LIGHT v2 median x1.00 vs exact; levers c + a: KKV re-plans 19-22 s; lock removed; next lever b (Ku catalogue, ask values)

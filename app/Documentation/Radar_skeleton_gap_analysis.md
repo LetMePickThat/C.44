@@ -2,7 +2,7 @@
 
 Written 10 December 2026 at the user's request ("I am not confident at all in the model: list precisely what exists
 on the RF side and in the scheduling rules, and what is missing to reach a skeleton of the radar as it must be in the
-final game, working on all its functions: search, tracking, calibration..."). Read from the code (`core/`, `loop/`,
+final game, working on all its functions: search, tracking, calibration..."). Read from the code (`radar/`, `radar/loop/`,
 `sim/`) and the specifications, not from memory. Nothing here is decided: section 4 is a proposal.
 
 **Skeleton** (definition used here): every radar function present end to end in the play, at a simple but honest
@@ -13,8 +13,8 @@ threats), with its resources accounted live. Fidelity is refined later, function
 
 | World | What it does | Where |
 |---|---|---|
-| **Plan** (mission preparation) | sizes, for ONE instant, the waveforms, pointings and loads of every function, and says whether the mission holds (verdict) | `core/` (exact optimiser, rule-based planner, fast estimate) |
-| **Play** (radar in the loop) | executes that plan look by look against the Truth of the scenario | `loop/` (engine, scheduler, outcome), `sim/` (Truth, oracle) |
+| **Plan** (mission preparation) | sizes, for ONE instant, the waveforms, pointings and loads of every function, and says whether the mission holds (verdict) | `radar/` (exact optimiser, rule-based planner, fast estimate) |
+| **Play** (radar in the loop) | executes that plan look by look against the Truth of the scenario | `radar/loop/` (engine, scheduler, outcome), `sim/` (Truth, oracle) |
 
 Most of the radar exists **in the plan as budgets** (averages per volume and face). In the play, **only the S-band
 search is really executed**; everything else is a time reservation without action.
@@ -28,14 +28,14 @@ State: **E** = executed in the play; **B** = budget in the plan only (average lo
 
 | Function | Plan | Play | Notes |
 |---|---|---|---|
-| Look budget, Pd / Pfa, detector, fluctuation, straddles, scan loss, patterns (S and Ku) | complete | **E** via tables built from the plan per volume and scan bin (`loop/tables.py`), Truth RCS fluctuation, detection draw | physics declared closed at V6.55.1 (now V6.55.2) |
-| Sky noise (Sun, Earth, Moon, galaxy) | complete | **frozen**: the tables hold the plan instant's sky; the drift meter only SHOWS the gap (`sim/radar_drift.py`) | a body entering a beam after t_nav is not felt by the detection |
+| Look budget, Pd / Pfa, detector, fluctuation, straddles, scan loss, patterns (S and Ku) | complete | **E** via tables built from the plan per volume and scan bin (`radar/loop/tables.py`), Truth RCS fluctuation, detection draw | physics declared closed at V6.55.1 (now V6.55.2) |
+| Sky noise (Sun, Earth, Moon, galaxy) | complete | **frozen**: the tables hold the plan instant's sky; the drift meter only SHOWS the gap (`truth/radar_drift.py`) | a body entering a beam after t_nav is not felt by the detection |
 | Surface clutter of bodies | complete | **frozen** in the tables | same |
 | Jamming (self-protection, stand-off, nulled faces) | complete (budgets, burn-through class) | **frozen** in the tables; burn-through **T** | no jammer appears or moves in the play |
 | Eclipse (deaf while transmitting) | complete | **E** (common slots) | |
 | False alarms | complete (relief included since V6.55.2) | **E** (drawn per look, out to the range listened to) | |
 | Masking by the ship structure | complete | **frozen** (plan) | |
-| Navigation pointing errors, lever arm (`core/track/repoint.py`) | **B** (average losses in the budget) | - | |
+| Navigation pointing errors, lever arm (`radar/track/repoint.py`) | **B** (average losses in the budget) | - | |
 
 ### 2.2 Radar functions
 
@@ -45,7 +45,7 @@ State: **E** = executed in the play; **B** = budget in the plan only (average lo
 | Relief between volumes | complete | **E** (relief cells, their false alarms) |
 | Ku confirmation of a detection | **B** (rate x cost per face, statistical) | **T** (no direction, no Ku look outcome: a detection is never confirmed or rejected) |
 | Track initiation | **B** | **T** |
-| Active tracking, updates, track physics (`core/track/trackmodel.py`) | **B** (n tracks per volume and face, update rate) | **T** (no track exists in the play) |
+| Active tracking, updates, track physics (`radar/track/trackmodel.py`) | **B** (n tracks per volume and face, update rate) | **T** (no track exists in the play) |
 | Domain of interest, threat score, track file, exact slice (6.4-DI) | coded **offline** (track file format, threat score, cost of a track: exact ~15 s, fast table) | - (the play has no tracks to feed them) |
 | Radar characterisation (measurements only) | - | - |
 | CMS interface (behaviour, identity outside the radar) | - | - |
@@ -56,9 +56,9 @@ State: **E** = executed in the play; **B** = budget in the plan only (average lo
 
 | Resource | Plan | Play |
 |---|---|---|
-| S / Ku transmit time per face, priorities, deadlines, common slots, recharge pauses | complete (`core/plan/scheduler.py`) | **E** (online scheduler, the same rule, compiled: `loop/fastsched.py`) |
-| Energy and power per face, ship power allocation over 4 faces (tiers, shedding P5 then P4, just need) | complete (`core/plan/allocation.py`, `margin.py`) | **not accounted** (only the recharge pause rule; no live energy, no shedding) |
-| Processing and memory per face (`core/plan/compute.py`) | complete | not accounted |
+| S / Ku transmit time per face, priorities, deadlines, common slots, recharge pauses | complete (`radar/plan/scheduler.py`) | **E** (online scheduler, the same rule, compiled: `radar/loop/fastsched.py`) |
+| Energy and power per face, ship power allocation over 4 faces (tiers, shedding P5 then P4, just need) | complete (`radar/plan/allocation.py`, `margin.py`) | **not accounted** (only the recharge pause rule; no live energy, no shedding) |
+| Processing and memory per face (`radar/plan/compute.py`) | complete | not accounted |
 | Heat (cooling) | inside the power budget | not accounted |
 | Live display of resources | - | minimal: looks / detections / false alarms per second per face (M7, M17); the gauges are R5 |
 
@@ -66,8 +66,8 @@ State: **E** = executed in the play; **B** = budget in the plan only (average lo
 
 | Item | Plan | Play |
 |---|---|---|
-| Volume frames (ship, inertial, orbital, limb, body) | resolved **at the plan instant** (`core/rf/frames.py`) | the pointings stay **fixed in the ship frame** of the plan instant (`p_dir_t`) |
-| Re-pointing in flight (`core/track/repoint.py`, design B3: each pointing turned into the face's (u, v) at its transmit instant, with the navigation) | designed; used for the average losses, the face-migration check and the compute cost | **not implemented**: a turning ship watches the wrong sky until the next plan |
+| Volume frames (ship, inertial, orbital, limb, body) | resolved **at the plan instant** (`radar/rf/frames.py`) | the pointings stay **fixed in the ship frame** of the plan instant (`p_dir_t`) |
+| Re-pointing in flight (`radar/track/repoint.py`, design B3: each pointing turned into the face's (u, v) at its transmit instant, with the navigation) | designed; used for the average losses, the face-migration check and the compute cost | **not implemented**: a turning ship watches the wrong sky until the next plan |
 | Face handover of a volume part crossing a face boundary | **B**: a check (load of the face left + load of the face entered <= 1, else alert) | - |
 | Handover of a track between faces | - | - (no tracks) |
 | Re-planning along the scenario | time profile (prep, minutes per instant); P6 (10 Dec): rule-based re-plan every `replan_period_s`, engine swapped | **E by steps**: measured on KKV test, 8 re-plans in 550 s of scenario, ~200 s of computing each (loaded machine): at x1 a plan comes out every ~3-4 min, not every 60 s |
@@ -101,7 +101,7 @@ Each gap: what, why it matters, size (S / M / L), dependency.
 - **A3 Face handover of the search**: positions crossing a boundary served by the neighbouring face, its load
   checked online (part of B). **M**, with A1 and B.
 - **A4 Re-plan triggered by the attitude** (rotation since the last plan above a threshold), not only a period. **S**.
-- **Status (10 December 2026): CODED** (4348020, loop/pointing.py): A1 exact per look with the simulator's navigation
+- **Status (10 December 2026): CODED** (4348020, radar/loop/pointing.py): A1 exact per look with the simulator's navigation
   of many instants (slices of tool.loop.repoint_step_s as fallback), A2 the planned waveform at the true scan angle
   (h(theta) in the outcome), looks turned beyond their face lost and counted (lost/s), A4 re-plan on
   replan_attitude_deg = 2 deg; A3 (handover to the neighbouring face) stays with B.
@@ -127,7 +127,7 @@ Each gap: what, why it matters, size (S / M / L), dependency.
 - A detection triggers a Ku look in its direction (the face that sees it), its outcome drawn (Ku tables), a false
   alarm rejected, a true target confirmed. **M**. Needs Ku tables per volume (the plan has the Ku budget).
 - **Status (10 December 2026): CODED with a real queue** (user's choice: the queue in E, not in B; values E1-E17 [D],
-  tool.loop.rm_cycle_s ... confirmed_memory_rr). loop/confirm.py: every S detection (true or false alarm) is
+  tool.loop.rm_cycle_s ... confirmed_memory_rr). radar/loop/confirm.py: every S detection (true or false alarm) is
   confirmed by the plan's mode (S2: pointed S touch, then per attempt a Ku look and the 7-beam cluster; KU1+7; KU7)
   with real looks answered by the oracle; each stage is a P2 task injected in the face's scheduler at the start of the
   manager cycle (10 ms) after its decision (end of the listening window), deadline = the volume's required latency;

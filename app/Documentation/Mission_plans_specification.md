@@ -39,7 +39,7 @@ is handled online by the scheduler later, never by plans computed from the scena
 |---|---|---|
 | MP-1 | instants of a new plan (`sim/mission_plans.instants`) | coded; KKV test: 10 instants (scan 124 s) |
 | MP-2 | batch calculation, storage, resume (`sim/mission_plans.compute`, command line) | coded; KKV test RULES LIGHT 10 plans in 381 s, resume 0.03 s |
-| MP-3 | play: precomputed plans at their instants; no set: RULES LIGHT online, said | coded (`loop/replan.PrecomputedPlans`, `sim/radar_run.prepare`); headless prepare checked; play not run |
+| MP-3 | play: precomputed plans at their instants; no set: RULES LIGHT online, said | coded (`radar/loop/replan.PrecomputedPlans`, `sim/radar_run.prepare`); headless prepare checked; play not run |
 | MP-4 | interface: Calculate entries, calculation process, Player message | coded, not seen on screen; Profile marks to do |
 | MP-5 | tests, documentation, progress | to do (tests asked first) |
 
@@ -60,7 +60,7 @@ is handled online by the scheduler later, never by plans computed from the scena
 ## Parameter stamp and the Suite's Mission step (user, 13 December 2026)
 
 - A set of mission plans is computed with the parameter values of radar_system.toml: its summary and each plan file
-  keep their stamp (`params_stamp`, core/infra/params.values_stamp: every value the computations use). Its folder is
+  keep their stamp (`params_stamp`, infra/params.values_stamp: every value the computations use). Its folder is
   `<kind>_<mission signature 16>_<stamp 8>`. A set whose stamp is not that of the parameter file now is neither played
   nor taken again by a new calculation; the mission preparation shows it "parameters changed"
   (`sim/mission_plans.state`: incomplete / stale / parameters changed / files missing / current).

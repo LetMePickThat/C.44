@@ -80,7 +80,7 @@ and recommendations in Sincerisation_specification.md section 7, each fix the us
 
 ## S1 real-time engine vs plan
 
-Engine (loop/fastengine scheduler) against the plan's rho on KKV test over 600 s; judged per class at +/-10 % when rho >= 0.0001.
+Engine (radar/loop/fastengine scheduler) against the plan's rho on KKV test over 600 s; judged per class at +/-10 % when rho >= 0.0001.
 
 | Face | Band | Class | plan rho | engine | gap | state |
 |---|---|---|---|---|---|---|

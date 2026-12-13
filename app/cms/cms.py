@@ -1,0 +1,202 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+CMS -- the combat management system as the radar sees it: the threat level of each track (radar skeleton gap F,
+framing accepted by the user on 12 December 2026, Documentation/Tracking_domain_specification.md section 6).
+
+The radar never decides a threat level: the CMS judges the threat from the radar's information (its estimates,
+characterisation, probable class, kinematics, proximity) and gives each object a level; the radar only CONSUMES the
+level of each track to choose its tracking mode (L0-L3 TWS, L4-L9 Ku, L10 close hostile KKVs). This module is the
+only channel through which a level enters the radar.
+
+ProvisionalCMS (until the real CMS, gap G): the threat model of 9 December 2026 (cms/threat.py, CMS logic) on
+the radar's estimates, plus the L10 rule: a track at L9 whose class [cms] l10_class is plausible (threat.p_min) and
+that is closer than l10_range_km or reaches its closest approach within l10_tcpa_s; the low-threat cut-off
+(threat.s_drop for threat.t_drop_s) is its judgement too. It evaluates every [cms] period_s; its answer reaches the
+radar latency_s later (radar/loop/track.py). Deterministic (no draw): the same levels in both engines.
+"""
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+from typing import Dict, List, Mapping, Optional
+
+import numpy as np
+
+from cms import threat as th
+from infra.params import P
+
+CMS_PERIOD_S = float(P.get("cms.period_s"))
+CMS_LATENCY_S = float(P.get("cms.latency_s"))
+START_LEVEL = int(P.get("cms.start_level"))
+L10_RANGE_KM = float(P.get("cms.l10_range_km"))
+L10_TCPA_S = float(P.get("cms.l10_tcpa_s"))
+L10_CLASS = str(P.get("cms.l10_class"))
+P_MIN = float(P.get("threat.p_min"))
+CLASS_FLOOR = float(P.get("cms.class_floor"))
+MEAS_SD_DB = float(P.get("cms.class_meas_sd_db"))
+CLASS_EPS = float(P.get("cms.class_eps"))
+SEP_KM = float(P.get("cms.sep_km"))
+CLASS_EXCLUDED = frozenset(str(c) for c in P.get("cms.class_excluded"))   # (ST: a test object, user 13 Dec)
+SEP_WINDOW_S = float(P.get("cms.sep_window_s"))
+DEFAULT_IDENTITY = str(P.get("cms.default_identity"))
+FLUCT_SD_DB = {"SW0": 0.0, "SW1/2": 5.57, "SW3/4": 3.49}     # spread in dB of the steady / chi2(2) / chi2(4) laws
+
+
+@dataclass(frozen=True)
+class ClassModel:
+    """What the CMS knows of a class of the library ([targets.*]): its expected RCS per band and spread (dB), its
+    fluctuation's spread, whether it can manoeuvre, its largest closing speed (km/s)."""
+    name: str
+    rcs_db: Dict[str, float]
+    sd_db: float
+    fluct_sd_db: Dict[str, float]
+    powered: bool
+    v_max_kmps: float
+
+
+def class_library() -> List[ClassModel]:
+    from radar.rf import radar_model as rm
+    out = []
+    for name, t in rm.TARGETS.items():
+        if name in CLASS_EXCLUDED:                  # (never a class the radar meets: user, 13 December 2026)
+            continue
+        asp = np.asarray(t.aspect_rcs_db, float)
+        a_mean, a_sd = (float(asp.mean()), float(asp.std())) if asp.size else (0.0, 0.0)
+        rk = t.rcs_ku_m2 if t.rcs_ku_m2 is not None else t.rcs_m2
+        out.append(ClassModel(name, {"S": 10.0 * math.log10(t.rcs_m2) + a_mean, "Ku": 10.0 * math.log10(rk) + a_mean},
+                              math.hypot(float(t.rcs_spread_db), a_sd),
+                              {"S": FLUCT_SD_DB.get(str(t.fluct_s), 5.57), "Ku": FLUCT_SD_DB.get(str(t.fluct_ku), 5.57)},
+                              float(t.accel_max_mps2) > 0.0, 1e-3 * float(t.v_close_mps)))
+    return out
+
+
+def classify(char: Mapping[str, object], library: List[ClassModel], manoeuvred: bool) -> Dict[str, float]:
+    """(G2) The CMS's class probabilities from the radar's measures (Bayes, equal priors, floor CLASS_FLOOR):
+    RCS mean per band against the class's (its spread and the mean's error), the RCS spread against the class's
+    fluctuation, a manoeuvre seen rules out the unpowered classes, a speed above a class's v_close rules it out."""
+    logl = {}
+    for c in library:
+        ll = 0.0
+        for b, key in (("S", "rcs_s"), ("Ku", "rcs_ku")):
+            m, sd, n = char.get(key) or (None, None, 0)
+            if m is None or n < 1:
+                continue
+            fl = math.hypot(c.fluct_sd_db[b], MEAS_SD_DB)
+            var = c.sd_db ** 2 + fl ** 2 / n
+            ll += -0.5 * (float(m) - c.rcs_db[b]) ** 2 / var - 0.5 * math.log(var)
+            if sd is not None and n >= 3:
+                s_sd = max(fl / math.sqrt(2.0 * (n - 1)), 0.3)
+                ll += -0.5 * ((float(sd) - fl) / s_sd) ** 2 - math.log(s_sd)
+        if manoeuvred and not c.powered:
+            ll += math.log(CLASS_EPS)
+        sp, ssp = char.get("speed_kmps"), char.get("sigma_speed_kmps")
+        if sp is not None and ssp is not None and float(sp) - 3.0 * float(ssp) > c.v_max_kmps:
+            ll += math.log(CLASS_EPS)
+        logl[c.name] = ll
+    mx = max(logl.values())
+    p = {k: math.exp(v - mx) for k, v in logl.items()}
+    tot = sum(p.values())
+    p = {k: v / tot for k, v in p.items()}
+    low = {k for k, v in p.items() if v < CLASS_FLOOR}             # the floor, the rest shared in proportion
+    for _ in range(len(p)):
+        rest = 1.0 - CLASS_FLOOR * len(low)
+        hi = sum(v for k, v in p.items() if k not in low)
+        q = {k: (CLASS_FLOOR if k in low else v * rest / max(hi, 1e-300)) for k, v in p.items()}
+        more = {k for k, v in q.items() if v < CLASS_FLOOR} - low
+        if not more:
+            break
+        low |= more
+    return {k: q[k] for k in sorted(q)}
+
+
+@dataclass(frozen=True)
+class TrackReport:
+    """What the radar sends the CMS of one track: its own estimate, never Truth (ship frame, km, km/s)."""
+    tid: int
+    r_km: tuple
+    v_kmps: tuple
+    sigma_pos_km: float                 # 1-sigma position uncertainty (transverse)
+    class_probs: Mapping[str, float]    # the radar's characterisation (until gap G: the volume's sizing class)
+    level: int                          # the level it holds now
+    char: Mapping[str, object] = None   # (G1) the radar characterisation: measures only (radar/loop/track.py)
+    age_s: float = math.inf             # (G3) time since the track's birth
+
+
+@dataclass(frozen=True)
+class Verdict:
+    """The CMS's answer for one track."""
+    level: int
+    drop: str = ""                      # "" or the reason the CMS gives up the track (threat.LOW_THREAT)
+    score: float = math.nan
+    class_probs: Optional[Mapping[str, float]] = None     # (G2) the CMS's probable classes, for the display
+    identity: str = ""                  # the CMS's classification (pending until its rules or the operator's)
+
+
+class ProvisionalCMS:
+    """The threat levels of the play until the real CMS: evaluate(t, reports) -> {tid: Verdict}."""
+
+    def __init__(self) -> None:
+        self.low_since: Dict[int, Optional[float]] = {}
+        self.manoeuvred: Dict[int, bool] = {}            # (G2) a manoeuvre once seen stays seen
+        self.t_sep: Dict[int, float] = {}                # (G3) the instant of a track's separation event
+        self.seen: set = set()
+        self.library = class_library()
+
+    def evaluate(self, t_s: float, reports: List[TrackReport]) -> Dict[int, Verdict]:
+        out: Dict[int, Verdict] = {}
+        live = set()
+        self._separations(t_s, reports)
+        for rp in reports:
+            live.add(rp.tid)
+            probs = rp.class_probs
+            if rp.char:                                  # (G2) the CMS's own classification of the radar's measures
+                mr = rp.char.get("manoeuvre_ratio")
+                self.manoeuvred[rp.tid] = self.manoeuvred.get(rp.tid, False) or (mr is not None and mr > 1.0)
+                probs = classify(rp.char, self.library, self.manoeuvred[rp.tid])
+            ch = rp.char or {}
+            ts = self.t_sep.get(rp.tid)
+            ident = DEFAULT_IDENTITY if rp.char else "pending"
+            tv = th.TrackView(r_km=rp.r_km, v_kmps=rp.v_kmps, class_probs=probs,
+                              sigma_dcpa_km=rp.sigma_pos_km, identity=ident,
+                              accel_z=float(ch.get("manoeuvre_z") or 0.0),
+                              t_since_separation_s=None if ts is None else t_s - ts)
+            thr = th.score(tv)
+            prev = min(int(rp.level), th.n_levels() - 1)
+            lev = th.level_of(thr.score, prev)
+            if lev == th.n_levels() - 1 and th.max_level() > lev and self._l10(rp, thr, probs):
+                lev = th.max_level()
+            ls = th.low_since(self.low_since.get(rp.tid), t_s, thr.score)
+            self.low_since[rp.tid] = ls
+            drop = th.LOW_THREAT if (ls is not None and t_s - ls >= float(P.get("threat.t_drop_s"))
+                                     and not th.protected(lev)) else ""
+            out[rp.tid] = Verdict(lev, drop, float(thr.score), dict(probs), ident)
+        for tid in [k for k in self.low_since if k not in live]:
+            del self.low_since[tid]
+        for d in (self.manoeuvred, self.t_sep):
+            for tid in [k for k in d if k not in live]:
+                del d[tid]
+        self.seen &= live
+        return out
+
+    def _separations(self, t_s: float, reports: List[TrackReport]) -> None:
+        """(G3) A track the CMS sees for the first time, born less than SEP_WINDOW_S ago within SEP_KM of a track it
+        already knew: a separation (the cue on the daughter and on the mother)."""
+        old = [rp for rp in reports if rp.tid in self.seen]
+        for rp in reports:
+            if rp.tid in self.seen:
+                continue
+            self.seen.add(rp.tid)
+            if rp.age_s > SEP_WINDOW_S:
+                continue
+            r = np.asarray(rp.r_km, float)
+            for m in old:
+                if float(np.linalg.norm(np.asarray(m.r_km, float) - r)) <= SEP_KM:
+                    self.t_sep[rp.tid] = self.t_sep[m.tid] = float(t_s)
+
+    @staticmethod
+    def _l10(rp: TrackReport, thr, probs: Optional[Mapping[str, float]] = None) -> bool:
+        if float((probs if probs is not None else rp.class_probs).get(L10_CLASS, 0.0)) < P_MIN:
+            return False
+        r = float(np.linalg.norm(np.asarray(rp.r_km, float)))
+        return r < L10_RANGE_KM or (thr.closing and 0.0 < thr.t_cpa_s < L10_TCPA_S)

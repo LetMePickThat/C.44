@@ -3,7 +3,7 @@
 """
 RADAR_PLAYER -- entry point of the Radar Mission Player (RMPv2 R5-min; user, 10 December 2026: a dedicated application
 that plays, from the radar's point of view, a work file prepared in the Scenario Editor then the mission preparation;
-gui/player_window.py). One application for the three tools: V2.
+ui/gui/player_window.py). One application for the three tools: V2.
 Usage: python radar_player.py [work_file.json]
 Without a terminal: double-click "Radar Mission Player.bat".
 """
@@ -38,9 +38,9 @@ def main() -> int:
     set_app_id()
     app = QApplication(sys.argv)
     app.setWindowIcon(QIcon(ICON))
-    from suite import controls as uc
+    from ui.suite import controls as uc
     app._wheel = uc.wheel_scrolls_page(app)
-    from gui.player_window import PlayerWindow
+    from ui.gui.player_window import PlayerWindow
     win = PlayerWindow(sys.argv[1] if len(sys.argv) > 1 else None)
     win.show_default()
     rc = app.exec_()

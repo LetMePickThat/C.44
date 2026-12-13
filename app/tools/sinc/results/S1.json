@@ -665,7 +665,7 @@
  "T_s": 600.0,
  "_outs": [],
  "_report_lines": [
-  "Engine (loop/fastengine scheduler) against the plan's rho on KKV test over 600 s; judged per class at +/-10 % when rho >= 0.0001.",
+  "Engine (radar/loop/fastengine scheduler) against the plan's rho on KKV test over 600 s; judged per class at +/-10 % when rho >= 0.0001.",
   "",
   "| Face | Band | Class | plan rho | engine | gap | state |",
   "|---|---|---|---|---|---|---|",

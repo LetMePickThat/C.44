@@ -5,7 +5,7 @@ RULE PLANNER P5 -- ablation of the rule-based planner against the exact (Documen
 
 For every case (the frozen reference missions of the latest version, tests/reference/<version>/mission_*.json, their
 inputs in tests/missions/; the work files KKV test and MOONTEST_VELOCITY, their mission at t_nav as the GUI builds it,
-against their latest kept exact calculation): the rule-based plan (core/rules.plan), timed, and per volume and per
+against their latest kept exact calculation): the rule-based plan (radar/estimate/rules.plan), timed, and per volume and per
 mission the gap to the exact: status, frequency, beam spacing, range at the worst scan, the largest face energy and S
 time shares, their sums, the verdict (counts, state), the allocation, the peak; a verdict OK in the exact that is not
 OK with the rules flagged "!!" (decision 4: no threshold, the gap reported).
@@ -70,7 +70,7 @@ def _kept_exact(p: str):
 
 
 def load_mission(kind: str, path: str) -> dict:
-    from core.plan import optimizer as mo
+    from radar.plan import optimizer as mo
     if kind == "mission":
         return mo.load_mission(path)
     from sim import document as doc_m
@@ -178,7 +178,7 @@ def main(argv: list) -> int:
     while i < len(argv):
         a = argv[i]
         if a == "--set":
-            os.environ["RADAR_RULES_SET"] = argv[i + 1]       # (before core.estimate.rules is imported: workers inherit it)
+            os.environ["RADAR_RULES_SET"] = argv[i + 1]       # (before radar.estimate.rules is imported: workers inherit it)
             i += 2
             continue
         if a == "--only":
@@ -192,7 +192,7 @@ def main(argv: list) -> int:
         else:
             variant = a
         i += 1
-    from core.estimate import rules
+    from radar.estimate import rules
     os.makedirs(RES, exist_ok=True)
     base = os.path.join(RES, f"ablation_{variant}")
     todo = list(cases(only, skip_work))

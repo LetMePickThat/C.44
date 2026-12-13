@@ -11,7 +11,7 @@ def main():
     sys.path.insert(0, app)
     os.chdir(app)
     from sim import radar_run as rr
-    from loop.engine import Engine, tables_cache_path
+    from radar.loop.engine import Engine, tables_cache_path
     t0 = time.time()
     setup = rr.prepare(wf)
     t1 = time.time()

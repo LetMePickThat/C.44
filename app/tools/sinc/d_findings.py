@@ -4,8 +4,8 @@ resume). Test values only: the gaps measure a model's fidelity against the exact
 
   python tools/sinc/d_findings.py d1 [mission ...]
       D1: per search volume, the energy per refresh of the exact plan (frozen snapshot, V6.54.0) against the volume's
-      instant profile (core/cost_profile.compute_instant, what the fast estimate prices) computed plain and with the
-      exact run's step 5.2 coupling keys (core/optimizer._couplings: the eclipse of the common S slots, the Ku energy
+      instant profile (radar/estimate/cost_profile.compute_instant, what the fast estimate prices) computed plain and with the
+      exact run's step 5.2 coupling keys (radar/plan/optimizer._couplings: the eclipse of the common S slots, the Ku energy
       of confirming a false alarm). Shows whether the coupling pass explains the raw estimate's gap.
 
   python tools/sinc/d_findings.py d45 [workers]
@@ -29,10 +29,10 @@ D1_DEFAULT = ["mission_veille500", "mission_synthetic_mix", "mission_frames", "m
 def d1(names: list) -> int:
     import numpy as np
     import testbench as tb
-    from core.estimate import cost_profile as cp
-    from core.rf import frames
-    from core.infra import mission as md
-    from core.plan import optimizer as mo
+    from radar.estimate import cost_profile as cp
+    from radar.rf import frames
+    from infra import mission as md
+    from radar.plan import optimizer as mo
     done = load("D1")
     steps = Steps("D1", total=len(names))
     for name in names:
@@ -76,13 +76,14 @@ def _track_cost_terms(t: dict, origin: dict, f_ku: float, pw: float, eps_min: fl
                       g: dict, drop: tuple) -> dict:
     """trackfile.track_cost with some of its environment terms dropped (drop: 'sky' cold T_sys, 'spj' no jammer
     density, 'excl' no spectrum exclusions, 'clutter' none, 'decept' no verification rate): which term makes the gap
-    of the fast cost. Same code path as the exact otherwise (kept in step with core/trackfile.track_cost)."""
+    of the fast cost. Same code path as the exact otherwise (kept in step with radar/track/trackfile.track_cost)."""
     import math
     import numpy as np
-    from core.rf import environment as env
-    from core.plan import optimizer as mo
-    from core.track import threat as th, tracking as trk, trackfile as tf
-    from core.track import trackmodel as tm
+    from radar.rf import environment as env
+    from radar.plan import optimizer as mo
+    from cms import threat as th
+    from radar.track import tracking as trk, trackfile as tf
+    from radar.track import trackmodel as tm
     dr = tf.direction(t["r_km"])
     if dr["face"] < 0 or dr["theta_deg"] > trk.BAND.scan_limit_deg(f_ku):
         return {"reachable": False, "cost": None}
@@ -151,9 +152,9 @@ def d45(workers: int) -> int:
 
 def _d45_case(c: dict) -> dict:
     import math
-    from core.rf import frames, radar_model as rm
-    from core.infra import mission as md
-    from core.track import tracking as trk
+    from radar.rf import frames, radar_model as rm
+    from infra import mission as md
+    from radar.track import tracking as trk
     m = md.load_mission(os.path.join(APP, "tests", "missions", c["mission"]))
     r, _ = frames.resolve(m)
     g = {**md.GLOBAL_DEFAULTS, **r["global"]}
@@ -182,10 +183,10 @@ def d6() -> int:
     rounded UP by TRACK_STATE_RANGE_STEP) and with the state at the track's own range (step ~1): does the state's
     rounding make the fast cost miss the short-range rise? Also the update mode (single look / cluster)."""
     import math
-    from core.estimate import cost_estimate as ce
-    from core.rf import frames, radar_model as rm
-    from core.infra import mission as md
-    from core.track import tracking as trk, trackfile as tf
+    from radar.estimate import cost_estimate as ce
+    from radar.rf import frames, radar_model as rm
+    from infra import mission as md
+    from radar.track import tracking as trk, trackfile as tf
     m = md.load_mission(os.path.join(APP, "tests", "missions", "mission_example.json"))
     r, _ = frames.resolve(m)
     g = {**md.GLOBAL_DEFAULTS, **r["global"]}

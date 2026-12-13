@@ -8,8 +8,8 @@ metadata:
   modified: 2026-12-12T11:35:05.515Z
 ---
 
-Focus on the standalone applications (Radar Mission Preparation = suite/main_window.MainWindow, Radar Mission Player); do not spend effort on the Radar Suite (suite/window.SuiteWindow), it will be rebuilt entirely later (user, 12 December 2026).
+Focus on the standalone applications (Radar Mission Preparation = ui/suite/main_window.MainWindow, Radar Mission Player); do not spend effort on the Radar Suite (ui/suite/window.SuiteWindow), it will be rebuilt entirely later (user, 12 December 2026).
 
 **Why:** the suite's integration will be redone from scratch; work there is wasted.
 
-**How to apply:** check and screenshot changes in the standalone windows; do not adapt suite/window.py or test_suite for new features unless asked. Related: [[feedback-reuse-finished-tools]].
+**How to apply:** check and screenshot changes in the standalone windows; do not adapt ui/suite/window.py or test_suite for new features unless asked. Related: [[feedback-reuse-finished-tools]].

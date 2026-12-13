@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-RADAR_SUITE -- entry point of Radar Suite (suite/): three layers Scenario / Mission / Play on one work file, built
+RADAR_SUITE -- entry point of Radar Suite (ui/suite/): three layers Scenario / Mission / Play on one work file, built
 from a blank page (user, 10 December 2026: independent of the former tools, which may not ship in the final product;
-nothing here imports gui/ nor main.py).
+nothing here imports ui/gui/ nor main.py).
 Usage: python radar_suite.py [work_file.json]
 Without a terminal: double-click "Radar Suite.bat".
 """
@@ -14,7 +14,7 @@ import sys
 from PyQt5.QtGui import QIcon
 from PyQt5.QtWidgets import QApplication
 
-from suite import app as sa
+from ui.suite import app as sa
 
 
 def main() -> int:
@@ -25,7 +25,7 @@ def main() -> int:
     app.setWindowIcon(QIcon(sa.ICON))
     wheel = sa.WheelScrollsPage(app)
     app.installEventFilter(wheel)
-    from suite.window import SuiteWindow
+    from ui.suite.window import SuiteWindow
     win = SuiteWindow(sys.argv[1] if len(sys.argv) > 1 else None)
     win.show_default()
     rc = app.exec_()

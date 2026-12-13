@@ -5,11 +5,11 @@ DOCUMENT -- the single mission file (roadmap phase 6, merge of the mission prepa
 framing validated by the user on 29 October 2026): one JSON with two sections,
 
   {"format_version": 1,
-   "mission":  {"global": {...}, "sectors": [...],           the mission preparation (core/infra/mission.py), as the
+   "mission":  {"global": {...}, "sectors": [...],           the mission preparation (infra/mission.py), as the
                 "t_nav_s": instant of the scenario giving       optimiser reads it
                 the navigation (default 0, step B)}
    "scenario": {"meta": ..., "central_body": ..., "ship": ..., "objects": [...], "groups": [...]}
-                                                              the world (sim/scenario.py), optional: a mission alone
+                                                              the world (truth/scenario.py), optional: a mission alone
                                                               stays possible (static analysis)}
 
 The scenario section has no "mission" key (the mission is the other section). The former files still open and are
@@ -37,9 +37,10 @@ import os
 from dataclasses import dataclass, field
 from typing import List, Optional
 
-from core.infra import mission as cm
+from infra import mission as cm
 
-from . import scenario as scn
+from truth import scenario as scn
+from infra.paths import CACHE_DIR
 
 FORMAT_VERSION = 1
 EXTRA_SECTIONS = ("results", "profile", "mission_plans")   # computed by the mission preparation (optional)
@@ -62,7 +63,7 @@ def kind(data: object) -> str:
     """"document", "mission" or "scenario" for the JSON read from a file, "" when none of them."""
     if not isinstance(data, dict):
         return ""
-    # a normalised scenario carries its own format_version (sim/scenario.py): a document is known by its mission
+    # a normalised scenario carries its own format_version (truth/scenario.py): a document is known by its mission
     # section, or a format_version without the scenario's "meta"
     if isinstance(data.get("mission"), dict) or ("format_version" in data and "meta" not in data):
         return "document"
@@ -146,7 +147,7 @@ def mission_for_calc(doc: Document) -> tuple:
     that instant); without one, the mission as it is (its navigation typed by hand)."""
     if doc.scenario is None:
         return {k: v for k, v in doc.mission.items() if k != "t_nav_s"}, []
-    from . import engine, propagate                       # late: the propagation only when a scenario is there
+    from truth import engine, propagate                       # late: the propagation only when a scenario is there
     t = t_nav(doc)
     dur = float(doc.scenario["meta"]["duration_s"])
     if not 0.0 <= t <= dur:
@@ -232,7 +233,7 @@ def read_section(path: str, name: str):
 
 
 # ----------------------------------------------------------------------------- the mission as the preparation holds it
-# (moved here from gui/ on 6 December 2026, step 6.4-1 e: the radar run (sim/radar_run.py) must see the mission, its
+# (moved here from ui/gui/ on 6 December 2026, step 6.4-1 e: the radar run (sim/radar_run.py) must see the mission, its
 # signature and its flight plan's run exactly as the mission preparation does, without the interface)
 LINK_KEY = "scenario_link"                       # {"t_s": the mission's instant}
 FLIGHT_PLAN_KEY = "flight_plan"                  # {"scenario": the scenario, "source": its file}
@@ -240,7 +241,7 @@ RESULTS_KEY, PROFILE_KEY, MISSION_PLANS_KEY = EXTRA_SECTIONS   # kept calculatio
 # (mission plans: every plan computed beforehand, sim/mission_plans.py, user 11 December 2026)
 DERIVED_KEYS = (RESULTS_KEY, PROFILE_KEY, MISSION_PLANS_KEY)   # what a calculation never reads
 APP_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CACHE_DIR = os.path.join(APP_DIR, ".flight_plan_cache")   # the runs of the copied flight plans (recomputed if gone)
+CACHE_DIR = os.path.join(CACHE_DIR, "sim", "flight_plans")   # the runs of the copied flight plans (recomputed if gone)
 
 
 def working_mission(doc: Document, path: str) -> dict:
@@ -290,7 +291,7 @@ def flight_plan_path(sc: dict) -> str:
     run is a cache, recomputed when missing: the copy is written once into CACHE_DIR under a fingerprint of the
     scenario and of the parameter file, and its run computed next to it (the Scenario Editor's sim.run, unchanged)."""
     import hashlib
-    from . import engine
+    from truth import engine
     key = hashlib.sha1((json.dumps(sc, sort_keys=True, default=str) + "|" + engine.params_hash())
                        .encode("utf-8")).hexdigest()[:16]
     os.makedirs(CACHE_DIR, exist_ok=True)

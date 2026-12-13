@@ -1,4 +1,4 @@
-"""SINC S4: consistency of the exact slice (core/exact_slice). (1) An empty track file gives the plan back: the second
+"""SINC S4: consistency of the exact slice (radar/track/exact_slice). (1) An empty track file gives the plan back: the second
 pass of the slice (the search planned again under no track) against the plan, every value within the test bench's
 1e-9 relative (tool.sinc.slice_identity_rtol), the slice's own keys (track_file*, "_" keys) left out. (2) DI-4j in
 the real exact calculation: one live track born in a volume with a peak lowers that volume's peak bracket by one.
@@ -15,10 +15,10 @@ from common import APP, TOL, Steps, load, save   # noqa: E402
 
 sys.path.insert(0, os.path.join(APP, "tests"))
 import testbench as tb                           # noqa: E402
-from core.track import exact_slice as xs  # noqa: E402
-from core.infra import mission as md  # noqa: E402
-from core.plan import optimizer as mo  # noqa: E402
-from core.track import trackfile as tf  # noqa: E402
+from radar.track import exact_slice as xs  # noqa: E402
+from infra import mission as md  # noqa: E402
+from radar.plan import optimizer as mo  # noqa: E402
+from radar.track import trackfile as tf  # noqa: E402
 
 MISSIONS = ("mission_example.json", "mission_synthetic_mix.json")
 

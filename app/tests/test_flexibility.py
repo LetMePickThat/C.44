@@ -3,7 +3,7 @@ its parameters without the physics breaking and without code to rewrite. E.g. th
 arrays: more TRSAs (the octagon one ring larger), or more TRMs on each TRSA; the ship geometry and the antennas'
 placement are fixed (the centre of each array stays where it is), only the array's surface and outline change.
 
-Each variant is a copy of radar_system.toml edited by core/params_edit (the operator's own edit path), run in its own
+Each variant is a copy of radar_system.toml edited by infra/params_edit (the operator's own edit path), run in its own
 process (RADAR_PARAMS) with its own fast-estimate table (RADAR_COST_TABLE: never the repository's), and compared with
 the default file run the same way:
   - consistency: TRSA and TRM counts, emissive area, peak power from the file;
@@ -41,9 +41,9 @@ VARIANTS = {
 PROBE = r'''
 import json, math, os, sys
 sys.path.insert(0, os.getcwd())
-from core.rf import radar_model as rm
-from core.plan import optimizer as mo
-from core.infra import mission as md
+from radar.rf import radar_model as rm
+from radar.plan import optimizer as mo
+from infra import mission as md
 out = {"n_trsa": rm.N_TRSA, "n_trm": dict(rm.N_TRM), "area_m2": rm.PHYS_AREA_M2, "trsa_side_m": rm.TRSA_SIDE_M,
        "ku_side": rm.KU_TRM_PER_TRSA_SIDE, "s_side": rm.S_TRM_PER_TRSA_SIDE}
 out["p_pk_w"] = {b: rm.BANDS[b].p_pk_total_w for b in ("S", "Ku")}
@@ -63,8 +63,8 @@ out["run"] = {"state": vd["state"], "n_constraints": len(vd["constraints"]), "sh
 pa = (run.get("power_allocation") or {}).get("faces") or {}
 out["run"]["always_on_mw"] = sum(float(f_.get("always_on_MW", 0.0)) for f_ in pa.values())
 out["run"]["tasks_mw"] = sum(float(f_.get("alloc_MW", 0.0)) - float(f_.get("always_on_MW", 0.0)) for f_ in pa.values())
-from core.estimate import cost_estimate as ce
-from core.rf import geometry as geo
+from radar.estimate import cost_estimate as ce
+from radar.rf import geometry as geo
 table = ce.load_table()
 grid = geo.SphereGrid(2.0)
 sec = dict(md.new_sector([]), id="A")
@@ -76,7 +76,7 @@ print("PROBE " + json.dumps(out))
 
 
 def _variant_file(name: str, tmp: str) -> str:
-    from core.infra import params_edit as pe
+    from infra import params_edit as pe
     text = open(os.path.join(ROOT, "radar_system.toml"), encoding="utf-8").read()
     if VARIANTS[name]:
         text = pe.apply(text, VARIANTS[name], "2026-11-14")

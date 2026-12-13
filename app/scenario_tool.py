@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 SCENARIO_TOOL -- entry point of the scenario tool, separate from the mission preparation (user, 29 October 2026):
-opens the scenario window (gui/scenario_window.py) on a new scenario, or on the scenario file given on the command
+opens the scenario window (ui/gui/scenario_window.py) on a new scenario, or on the scenario file given on the command
 line.
 Usage: python scenario_tool.py [scenario.json]
 Without a terminal: double-click "Scenario Editor.bat".
@@ -16,7 +16,7 @@ from PyQt5.QtGui import QIcon
 from PyQt5.QtWidgets import QApplication
 
 from main import install_error_dialog, prefer_high_performance_gpu
-from gui.scenario_window import ScenarioWindow
+from ui.gui.scenario_window import ScenarioWindow
 
 ICON = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "icons", "scenario_editor.ico")
 APP_ID = "TLW.ScenarioEditor"
@@ -39,12 +39,12 @@ def main() -> int:
     set_app_id()
     app = QApplication(sys.argv)
     app.setWindowIcon(QIcon(ICON))         # the window's title bar and the taskbar (user, 30 October 2026)
-    from suite import controls as uc
+    from ui.suite import controls as uc
     app._wheel = uc.wheel_scrolls_page(app)   # the wheel scrolls the page, never changes a value (user, 10 Nov 2026)
     win = ScenarioWindow(sys.argv[1] if len(sys.argv) > 1 else None)
     win.show_default()                     # maximised on its screen
     rc = app.exec_()
-    from suite import controls as _uc
+    from ui.suite import controls as _uc
     _uc.exit_now(rc)          # (no waiting for a calculation still running: user, 29 November 2026)
     return rc
 

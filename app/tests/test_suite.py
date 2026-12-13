@@ -1,4 +1,4 @@
-"""Radar Suite (suite/): standalone, never importing the former tools (user, 10 December 2026); the Scenario Editor's
+"""Radar Suite (ui/suite/): standalone, never importing the former tools (user, 10 December 2026); the Scenario Editor's
 code moved into it and bound to its document."""
 import ast
 import os
@@ -7,18 +7,18 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 APP = os.path.dirname(HERE)
-FORMER = ("gui", "main", "scenario_tool", "radar_player")      # the former tools and their entry points
+FORMER = ("ui.gui", "main", "scenario_tool", "radar_player")      # the former tools and their entry points
 
 
 def _suite_files():
     out = [os.path.join(APP, "radar_suite.py")]
-    for root, _dirs, files in os.walk(os.path.join(APP, "suite")):
+    for root, _dirs, files in os.walk(os.path.join(APP, "ui", "suite")):
         out += [os.path.join(root, f) for f in files if f.endswith(".py")]
     return sorted(out)
 
 
 def test_suite_never_imports_the_former_tools():
-    """G0': no import of gui/ nor of the former tools' entry points in suite/ and radar_suite.py."""
+    """G0': no import of ui/gui/ nor of the former tools' entry points in ui/suite/ and radar_suite.py."""
     bad = []
     for path in _suite_files():
         with open(path, encoding="utf-8") as fh:
@@ -35,12 +35,12 @@ def test_suite_never_imports_the_former_tools():
 
 
 def test_suite_loads_nothing_of_the_former_tools():
-    """G0': the window built (offscreen) on a work file, not one module of gui/ nor of the former entry points is
-    loaded, even indirectly through core/, sim/ or loop/."""
+    """G0': the window built (offscreen) on a work file, not one module of ui/gui/ nor of the former entry points is
+    loaded, even indirectly through radar/, sim/ or loop/."""
     code = ("import os, sys; os.environ['QT_QPA_PLATFORM'] = 'offscreen'\n"
             "from PyQt5.QtWidgets import QApplication\n"
             "app = QApplication(sys.argv)\n"
-            "from suite.window import SuiteWindow\n"
+            "from ui.suite.window import SuiteWindow\n"
             "w = SuiteWindow(os.path.join('scenarios', 'KKV test.json'))\n"
             "for i in range(3): w.show_layer(i)\n"
             f"former = {FORMER!r}\n"
@@ -56,7 +56,7 @@ def test_document_in_memory_states(tmp_path):
     document blocks the play (go to Scenario); KKV test itself is never written."""
     import copy
     import shutil
-    from suite.document import BLOCK, OK, WARN, WorkDocument
+    from ui.suite.document import BLOCK, OK, WARN, WorkDocument
     src = os.path.join(APP, "scenarios", "KKV test.json")
     work = str(tmp_path / "KKV test.json")
     shutil.copyfile(src, work)
@@ -91,7 +91,7 @@ def test_document_saves_whole_and_atomic(tmp_path):
     import json
     import shutil
     from sim import document as sd
-    from suite.document import OK, WARN, WorkDocument
+    from ui.suite.document import OK, WARN, WorkDocument
     src = os.path.join(APP, "scenarios", "KKV test.json")
     work = str(tmp_path / "KKV test.json")
     shutil.copyfile(src, work)

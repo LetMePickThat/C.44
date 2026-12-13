@@ -11,7 +11,7 @@ import pytest
 
 
 def _demand(label, tier, face_costs, kind="search", h_max=1.0, rr=10.0):
-    from core.plan import allocation as al
+    from radar.plan import allocation as al
     rows = []
     for k, c in face_costs.items():
         r = np.full((4, 3), np.nan)
@@ -23,8 +23,8 @@ def _demand(label, tier, face_costs, kind="search", h_max=1.0, rr=10.0):
 def test_greedy_allocation_matches_the_programmes_without_moves():
     """P3: without a share two faces can serve, the progressive filling in closed form gives the levels of the
     linear programmes (the tiers in order, max-min within a tier, the spare to the revisits)."""
-    from core.plan import allocation as al
-    from core.estimate import rules
+    from radar.plan import allocation as al
+    from radar.estimate import rules
     b = al.Budgets(ship_w=4.0e6, face_w=(2.0e6,) * 4, time_max=1.0, ceiling=0.9)
     ds = [_demand("always", (0, 0), {k: (2.0e5, 0.01, 0.01) for k in range(4)}, kind="other"),
           _demand("P1", (1, 0), {0: (6.0e5, 0.2, 0.0)}),
@@ -43,7 +43,7 @@ def test_greedy_allocation_matches_the_programmes_without_moves():
 
 def test_rules_switch_and_overrides(monkeypatch):
     """The switch: a mission with global planner RULES; the sectors marked; the context flag only inside a run."""
-    from core.estimate import rules
+    from radar.estimate import rules
     m = {"global": {"planner": "rules"}, "sectors": [{"id": "S01"}]}
     assert rules.is_rules(m) and not rules.is_rules({"global": {}})
     mm = rules.mark(m)
@@ -56,7 +56,7 @@ def test_rules_switch_and_overrides(monkeypatch):
 
 def test_replan_grid():
     """P6: the re-planning instants t_nav + k x period, never t_nav itself (the kept plan), strictly after t."""
-    from loop.replan import Replanner
+    from radar.loop.replan import Replanner
     r = Replanner(lambda t: {}, 330.0, 60.0)
     assert [r.next_after(t) for t in (0.0, 29.9, 30.0, 269.99, 270.0, 330.0, 389.0)] == \
         [30.0, 30.0, 90.0, 270.0, 390.0, 390.0, 390.0]
@@ -67,13 +67,13 @@ def test_rules_plan_and_engine_swap(tmp_path):
     """P2-P6 on a small mission: the rule-based plan has the exact's result format (every key of the exact's
     result and of its volumes), its sectors never carry the rules' mark, and a re-planning swaps the engine at the
     instant reached with look ids that keep rising (unique over the run) and looks on the new plan after it."""
-    from core.infra import mission as md
-    from core.plan import optimizer as mo
-    from core.estimate import rules
-    from loop import fastengine as fe
-    from loop import player as lpl
-    from loop import replan as lr
-    from loop.interface import RadarInputs
+    from infra import mission as md
+    from radar.plan import optimizer as mo
+    from radar.estimate import rules
+    from radar.loop import fastengine as fe
+    from radar.loop import player as lpl
+    from radar.loop import replan as lr
+    from radar.loop.interface import RadarInputs
     sec = dict(md.new_sector([]), eps_min_deg=-60.0, eps_max_deg=60.0, phi_min_deg=0.0, phi_max_deg=90.0,
                range_km=500.0)
     mission = {"global": md.empty_mission()["global"], "sectors": [sec]}
@@ -103,11 +103,11 @@ def test_relief_false_alarms(tmp_path):
     plan counts the range cells the relieving volume listens to for it (tracking budget, "_listen_ext"); the engines
     give the pointings in the relief cells the larger share of the (volume, face)'s false alarms (their total kept)
     and draw them out to the relieved volume's range."""
-    from core.infra import mission as md
-    from core.plan import optimizer as mo
-    from core.track import tracking as tr
-    from loop import fastengine as fe
-    from loop.interface import RadarInputs
+    from infra import mission as md
+    from radar.plan import optimizer as mo
+    from radar.track import tracking as tr
+    from radar.loop import fastengine as fe
+    from radar.loop.interface import RadarInputs
     base = dict(md.new_sector([]), eps_min_deg=-20.0, eps_max_deg=20.0, phi_min_deg=20.0, phi_max_deg=60.0)
     mission = {"global": md.empty_mission()["global"],
                "sectors": [dict(base, id="S01", range_km=500.0, rcs_m2=0.5),

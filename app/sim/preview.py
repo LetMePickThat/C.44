@@ -35,10 +35,10 @@ from typing import Optional
 
 import numpy as np
 
-from . import fast
+from truth import fast
 from . import fast_preview as fp
-from . import kkv_launch as kl
-from . import propagate as prop
+from truth import kkv_launch as kl
+from truth import propagate as prop
 
 PREVIEW_STEP_S = 15.0          # a free row's step, s (user, 8 November 2026: 30 s segments visible)
 BURN_STEP_S = 5.0              # a row burning, s (D)

@@ -12,7 +12,7 @@ import math
 
 import numpy as np
 
-from .fast import USE_NUMBA, _jit
+from truth.fast import USE_NUMBA, _jit
 
 FRAME_CODE = {"inertial": 0, "rtn": 1, "pnr": 2}
 

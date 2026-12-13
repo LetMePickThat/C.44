@@ -18,8 +18,8 @@ import sys
 import time
 
 import testbench as tb
-from core.infra import params as pm  # noqa: E402  (path set by testbench)
-from core.rf import radar_model as rm  # noqa: E402
+from infra import params as pm  # noqa: E402  (path set by testbench)
+from radar.rf import radar_model as rm  # noqa: E402
 
 
 def main() -> int:

@@ -11,8 +11,8 @@ import time
 def main(argv):
     sys.path.insert(0, ".")
     from sim import radar_run as rr
-    from loop.engine import Engine, PLAY_STEP_S, tables_cache_path
-    from loop.fastengine import FastEngine
+    from radar.loop.engine import Engine, PLAY_STEP_S, tables_cache_path
+    from radar.loop.fastengine import FastEngine
     path = argv[0] if argv else "scenarios/KKV test.json"
     T = float(argv[1]) if len(argv) > 1 else 300.0
     setup = rr.prepare(path)

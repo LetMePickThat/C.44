@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-LOOP = os.path.join(os.path.dirname(HERE), "loop")
+LOOP = os.path.join(os.path.dirname(HERE), "radar", "loop")
 
 
 def test_loop_never_imports_the_world():
@@ -23,14 +23,14 @@ def test_loop_never_imports_the_world():
                 mods = [a.name for a in node.names]
             elif isinstance(node, ast.ImportFrom):
                 mods = [node.module or ""]
-            bad += [f"{name}: {m}" for m in mods if m == "sim" or m.startswith("sim.")]
+            bad += [f"{name}: {m}" for m in mods if m.split(".")[0] in ("sim", "truth")]
     assert not bad, bad
 
 
 def test_interface_types():
     """6.4-1 b: a look checks its fields; an echo carries measurable quantities only (no id, no class)."""
     from dataclasses import fields
-    from loop import interface as itf
+    from radar.loop import interface as itf
     assert itf.INTERFACE_VERSION == 5
     lk = itf.Look(look_id=0, t_s=1.5, face=2, band="S", dir_ship=(0.0, 0.6, 0.8), freq_ghz=2.8, pol="V",
                   waveform="W1", hpbw_deg=1.2)
@@ -53,7 +53,7 @@ def test_plan_select_compare_rebuild(tmp_path):
     cached next to the mission and read back without a new calculation."""
     import copy
     import math
-    from loop import plan as lp
+    from radar.loop import plan as lp
     kept = {"sectors": [{"id": "S01", "frequency": {"freq_ghz": 2.8}, "load": 0.5, "ok": True}],
             "verdict": {"state": "OK"}, "_computed_local": "06 Dec 18:00"}
     entries = [{"exact": kept, "t_s": 10.0, "mission_sig": "abc", "mission": {"sectors": []}},
@@ -97,11 +97,11 @@ def test_oracle_echoes():
     row names the body, the echo does not."""
     import math
     import numpy as np
-    from core.plan import optimizer as opt
-    from loop.interface import Look
-    from sim import geometry as geo
-    from sim import oracle as so
-    from sim import propagate as prop
+    from radar.plan import optimizer as opt
+    from radar.loop.interface import Look
+    from truth import geometry as geo
+    from truth import oracle as so
+    from truth import propagate as prop
     from test_sim import _orbit_sc
     rel = {"type": "relative", "phi_deg": 0.0, "eps_deg": 0.0, "v_close_mps": 100.0}
     objs = [{"id": "A", "class": "KKV", "state": dict(rel, range_km=50.0),
@@ -148,10 +148,10 @@ def test_journals_and_driver(tmp_path, monkeypatch):
     driver reads the work file as the preparation does, plays its mission plans or, without them, RULES LIGHT online
     (said), and hands the radar its inputs as functions (navigation message at t, oracle) and writes both files next to the mission."""
     import json
-    from core.infra import mission as cm
-    from loop import journal as lj
-    from loop import plan as lp
-    from loop.interface import Echo, Look
+    from infra import mission as cm
+    from radar.loop import journal as lj
+    from radar.loop import plan as lp
+    from radar.loop.interface import Echo, Look
     from sim import document
     from sim import radar_run as rr
     from test_sim import _orbit_sc
@@ -178,7 +178,7 @@ def test_journals_and_driver(tmp_path, monkeypatch):
         json.dump({"format_version": 1, "mission": mission, "scenario": sc}, fh)
     # no plan of base (user, 11 December 2026, Mission_plans_specification.md): without mission plans the play starts
     # at t = 0 on a RULES LIGHT plan computed at once (cached), re-planned online, and says so (decision 6)
-    from core.estimate import rules
+    from radar.estimate import rules
     from sim import mission_plans as mps
     calls = []
     monkeypatch.setattr(rules, "plan", lambda m, kind=None, **kw: calls.append(kind) or
@@ -243,7 +243,7 @@ def test_plan_identity_without_diagnostics():
     """I6 b (user, 6 December 2026): the rebuilt plan skips the operator's diagnostics; the identity check leaves out
     the saturation table, the redundancies, their verdict summary, the redundancy advice (the others renumbered) and
     the saturation warnings, and still sees any other difference."""
-    from loop import plan as lp
+    from radar.loop import plan as lp
     kept = {"sectors": [{"id": "S01", "freq_ghz": 2.8}], "saturation": {"brackets": {"a": 3}},
             "redundancy": [{"sector": "S02"}], "warnings": ["saturation: bracket a has none", "other"],
             "verdict": {"state": "OK", "saturation": {"x": 1}, "redundancy": [1],
@@ -260,8 +260,8 @@ def test_plan_identity_without_diagnostics():
 def small_plan():
     """A one-sector mission computed with its plans kept (as the rebuilt plan of a run), shared by the R1 tests."""
     import json
-    from core.infra import mission as md
-    from core.plan import optimizer as mo
+    from infra import mission as md
+    from radar.plan import optimizer as mo
     sec = dict(md.new_sector([]), eps_min_deg=-60.0, eps_max_deg=60.0, phi_min_deg=0.0, phi_max_deg=90.0,
                range_km=500.0)
     mission = {"global": md.empty_mission()["global"], "sectors": [sec]}
@@ -270,14 +270,14 @@ def small_plan():
 
 
 def test_look_tables_snr_within_tolerance(tmp_path, small_plan):
-    """RMPv2 R1 b (decision C1, the user, 7 December 2026): the SNR read in the look tables (loop/tables.py) at any
+    """RMPv2 R1 b (decision C1, the user, 7 December 2026): the SNR read in the look tables (radar/loop/tables.py) at any
     scan angle of a bin and any range stays within tool.loop.snr_table_tol_db of the full model (montecarlo.bin_model
     solved at that very angle, the plan's waveform, Pfa and pulse scale); the tables are cached and read back."""
     import math
-    from core.plan import montecarlo as mc
-    from core.plan import optimizer as mo
-    from core.rf import radar_model as rm
-    from loop import tables as lt
+    from radar.plan import montecarlo as mc
+    from radar.plan import optimizer as mo
+    from radar.rf import radar_model as rm
+    from radar.loop import tables as lt
     mission, res = small_plan
     sec = mission["sectors"][0]
     plan = {"version": 1, "t_s": None, "mission_sig": "test", "result": res}
@@ -321,7 +321,7 @@ class _ListSource:
 
 
 def _bare_scheduler(lanes_by_band):
-    from loop import schedule as ls
+    from radar.loop import schedule as ls
     o = ls.OnlineScheduler.__new__(ls.OnlineScheduler)
     o.lanes = lanes_by_band
     o.t = {b: 0.0 for b in ls.BANDS}
@@ -335,8 +335,8 @@ def _bare_scheduler(lanes_by_band):
 def test_online_scheduler_equals_the_offline_rule():
     """RMPv2 R1 c (B1): with a single face the online scheduler starts every task when the offline rule of step 4.3
     does (montecarlo._greedy: priority then deadline, no preemption, recharge pauses), advanced in several steps."""
-    from core.plan import montecarlo as mc
-    from loop import schedule as ls
+    from radar.plan import montecarlo as mc
+    from radar.loop import schedule as ls
     rng = np.random.default_rng(5)
     tasks = []
     for n in range(400):
@@ -359,7 +359,7 @@ def test_online_scheduler_equals_the_offline_rule():
 def test_online_scheduler_common_slots_and_harmonic():
     """RMPv2 R1 c (B3): the faces transmit a band in common slots (never overlapping, every task inside one, a slot
     as long as its longest task); a Ku task of a harmonic face never overlaps an S slot."""
-    from loop import schedule as ls
+    from radar.loop import schedule as ls
     rng = np.random.default_rng(7)
 
     def lane(face, band, n, harmonic=False):
@@ -387,9 +387,9 @@ def test_online_scheduler_common_slots_and_harmonic():
 def test_online_scheduler_on_a_plan(small_plan):
     """RMPv2 R1 c: on a computed plan the online scheduler gives search looks (unit ship directions on their face,
     the plan's frequency and waveforms) and calibrations, increasing look ids, reproducible with the seed."""
-    from core.plan import optimizer as mo
-    from core.plan import scheduler as sch
-    from loop import schedule as ls
+    from radar.plan import optimizer as mo
+    from radar.plan import scheduler as sch
+    from radar.loop import schedule as ls
     mission, res = small_plan
     m = sch.mission_for_replay(mission, res)
     a = ls.OnlineScheduler(m, res, seed=3).advance(3.0)
@@ -415,8 +415,8 @@ def test_online_calibrations_staggered_per_face_and_band(small_plan):
     """RMPv2 engine calibration phase (spec section 8, Q2-Q3): face k and band b release their first calibration at
     (k x cal_phase_face_frac + [Ku] cal_phase_ku_frac) x the interval, all distinct, then one per interval: exactly N
     over N intervals; phase (0, 0) gives every calibration at t = 0 (the offline rule's window)."""
-    from core.plan import scheduler as sch
-    from loop import schedule as ls
+    from radar.plan import scheduler as sch
+    from radar.loop import schedule as ls
     mission, res = small_plan
     m = sch.mission_for_replay(mission, res)
 
@@ -443,12 +443,12 @@ def test_oracle_draws_the_rcs_per_look():
     with a calculator table (KKV -> FR) log-normal with the cell's spread, its mean power kept; a class body (SHIP,
     SW1/2) a Gamma power of shape 1, mean 1; the same seed gives the same draws; no seed: the mean (6.4-1)."""
     import math
-    from core.plan import optimizer as opt
-    from loop.interface import Look
-    from sim import geometry as geo
-    from sim import oracle as so
-    from sim import propagate as prop
-    from sim import rcs_truth as rt
+    from radar.plan import optimizer as opt
+    from radar.loop.interface import Look
+    from truth import geometry as geo
+    from truth import oracle as so
+    from truth import propagate as prop
+    from truth import rcs_truth as rt
     from test_sim import _orbit_sc
     rel = {"type": "relative", "phi_deg": 0.0, "eps_deg": 0.0, "v_close_mps": 100.0}
     objs = [{"id": "A", "class": "KKV", "state": dict(rel, range_km=50.0),
@@ -500,11 +500,11 @@ def test_outcome_of_a_look(small_plan):
     detected, a very weak one never, one returning in a common slot never; the false alarms per look average the
     plan's mean per pointing; the same seed gives the same outcome."""
     import math
-    from core.plan import scheduler as sch
-    from loop import outcome as lo
-    from loop import schedule as ls
-    from loop import tables as lt
-    from loop.interface import Echo
+    from radar.plan import scheduler as sch
+    from radar.loop import outcome as lo
+    from radar.loop import schedule as ls
+    from radar.loop import tables as lt
+    from radar.loop.interface import Echo
     mission, res = small_plan
     plan = {"version": 1, "t_s": None, "mission_sig": "test", "result": res}
     tabs = lt.build(plan, mission)
@@ -523,7 +523,7 @@ def test_outcome_of_a_look(small_plan):
     assert oc.mean_snr_db(lk, on) == pytest.approx(base, abs=1e-9)
     masked = Echo(**{**on.__dict__, "path_loss_db": 4.0})
     assert oc.mean_snr_db(lk, masked) == pytest.approx(base - 4.0, abs=1e-9)
-    from core.rf import radar_model as rm
+    from radar.rf import radar_model as rm
     single = [x for e in o.advance(6.0) for x in e.looks
               if st.models.get(ls.parse_plan_ref(x.waveform)[1]) is not None
               and st.models[ls.parse_plan_ref(x.waveform)[1]].tx_beam is not None]
@@ -559,9 +559,9 @@ def test_engine_played_equals_headless(small_plan, tmp_path):
     """RMPv2 R1 f (A1, T8): one engine for both modes: advanced by the play clock's steps (0.05 s) it gives exactly
     the looks, echoes and detections of the headless run (1 s steps) with the same seed; every look is answered by the
     oracle and judged; the journal reads the detections back."""
-    from loop import engine as le
-    from loop import journal as lj
-    from loop.interface import Echo, RadarInputs
+    from radar.loop import engine as le
+    from radar.loop import journal as lj
+    from radar.loop.interface import Echo, RadarInputs
     mission, res = small_plan
     plan = {"version": 1, "t_s": None, "mission_sig": "test", "result": res}
 
@@ -591,7 +591,7 @@ def test_engine_played_equals_headless(small_plan, tmp_path):
 
 
 def _fast_inputs(res):
-    from loop.interface import Echo, RadarInputs
+    from radar.loop.interface import Echo, RadarInputs
     plan = {"version": 1, "t_s": None, "mission_sig": "test", "result": res}
 
     def oracle(lk):                                  # one strong echo near the axis, one weak off it
@@ -609,9 +609,9 @@ def test_fast_scheduler_equals_the_online_scheduler(small_plan):
     limit (pauses), from small buffers (heap growth by the release bound, flushes, buffer and slot growth, a refill of
     the Poisson draws)."""
     import copy
-    from core.plan import scheduler as sch
-    from loop import fastsched as fs
-    from loop import schedule as ls
+    from radar.plan import scheduler as sch
+    from radar.loop import fastsched as fs
+    from radar.loop import schedule as ls
     mission, res = small_plan
     m = sch.mission_for_replay(mission, res)
     for seed, harm in ((1, False), (3, True)):
@@ -650,9 +650,9 @@ def test_heat_sheds_search_then_resumes_identically(small_plan):
     (same events), advanced in other steps; the state comes back with a snapshot. The buffer made small, the removal
     nil, then large, to drive the levels."""
     import copy
-    from core.plan import scheduler as sch
-    from loop import fastsched as fs
-    from loop import schedule as ls
+    from radar.plan import scheduler as sch
+    from radar.loop import fastsched as fs
+    from radar.loop import schedule as ls
     mission, res = small_plan
     m = sch.mission_for_replay(mission, res)
     a = ls.OnlineScheduler(m, res, seed=2)
@@ -688,8 +688,8 @@ def test_fast_engine_equals_the_python_engine(small_plan, tmp_path):
     """RMPv2 R1 g (N2, N3): without false alarms the fast engine gives exactly the Python engine's looks, echoes and
     detections; with them, it is the same in the played mode (0.05 s steps) and headless (1 s steps); the oracle's
     pre-filter on arrays leaves the looks it drops without echo."""
-    from loop import engine as le
-    from loop import fastengine as fe
+    from radar.loop import engine as le
+    from radar.loop import fastengine as fe
     mission, res = small_plan
     inputs = _fast_inputs(res)
     tp = str(tmp_path / "t.tables.pkl")
@@ -726,8 +726,8 @@ def test_fast_engine_draws_statistically_equal(small_plan, tmp_path):
     generators), with the same laws: over 6 seeds, the false alarms and the echo detections of the two engines agree
     within 3 sigma (Poisson), and the false alarms' mean range within 3 standard errors."""
     import math
-    from loop import engine as le
-    from loop import fastengine as fe
+    from radar.loop import engine as le
+    from radar.loop import fastengine as fe
     mission, res = small_plan
     inputs = _fast_inputs(res)
     tp = str(tmp_path / "t.tables.pkl")
@@ -752,11 +752,11 @@ def test_oracle_look_many_equals_one_at_a_time():
     """RMPv2 R1 g: the oracle's batch (vectorised pre-filter, then the exact look) gives exactly the echoes, the RCS
     draws and the scoring rows of the looks answered one at a time, on looks at the bodies, near them and far off."""
     import math
-    from core.plan import optimizer as opt
-    from loop.interface import Look
-    from sim import geometry as geo
-    from sim import oracle as so
-    from sim import propagate as prop
+    from radar.plan import optimizer as opt
+    from radar.loop.interface import Look
+    from truth import geometry as geo
+    from truth import oracle as so
+    from truth import propagate as prop
     from test_sim import _orbit_sc
     rel = {"type": "relative", "phi_deg": 0.0, "eps_deg": 0.0, "v_close_mps": 900.0}
     objs = [{"id": "A", "class": "KKV", "state": dict(rel, range_km=30.0),
@@ -801,8 +801,8 @@ def test_player_clock_to_engine_adapter(small_plan, tmp_path, monkeypatch):
     engine at t with an empty state, its looks those of a full run from t on (the scheduler brought there, no look
     before t judged). Clock (M4): x achieved = x asked when the engine holds the pace; under a wall-time budget the
     clock slows down and the alert is raised; the speeds capped at the last of play_speeds; persistence (M6)."""
-    from loop import fastengine as fe
-    from loop import player as lp
+    from radar.loop import fastengine as fe
+    from radar.loop import player as lp
     mission, res = small_plan
     # (the plan as asked, its margin reuse left out: played, this volume revisits at 1 s, not 30 s, and a restart at
     # 1.5 s falls inside a dwell of several looks, not the adapter's rule tested here; user 12 December 2026)
@@ -883,11 +883,11 @@ def test_player_search_beams(small_plan, tmp_path):
     edge directions around the pointing at the real -3 dB beamwidth (the scan broadening along the scan plane only),
     its length the volume's range; a restart keeps no look before it. (The small plan's looks are quarter-face
     partition beams: their widths are the sub-aperture's.)"""
-    from core.rf import environment as env
-    from core.rf import radar_model as rm
-    from loop import fastengine as fe
-    from loop import player as lp
-    from loop.schedule import parse_plan_ref
+    from radar.rf import environment as env
+    from radar.rf import radar_model as rm
+    from radar.loop import fastengine as fe
+    from radar.loop import player as lp
+    from radar.loop.schedule import parse_plan_ref
     mission, res = small_plan
     inputs = _fast_inputs(res)
     tp = str(tmp_path / "t.tables.pkl")
@@ -942,11 +942,11 @@ def test_player_search_beams(small_plan, tmp_path):
 
 def test_player_export_to_display(small_plan, tmp_path):
     """Display speed point 1 (user, 12 December 2026): the engine process sends, turn by turn, the looks started in
-    each span (each once) and what the steps added; the display's copy (suite.radar_layer._Mirror) gives the same
+    each span (each once) and what the steps added; the display's copy (ui.suite.radar_layer._Mirror) gives the same
     beams, plots and confirmation states as the player itself."""
-    from loop import fastengine as fe
-    from loop import player as lp
-    from suite.radar_layer import _Mirror
+    from radar.loop import fastengine as fe
+    from radar.loop import player as lp
+    from ui.suite.radar_layer import _Mirror
     mission, res = small_plan
     inputs = _fast_inputs(res)
     tp = str(tmp_path / "t.tables.pkl")

@@ -29,12 +29,12 @@ import time
 APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, APP)
 
-from core.estimate import calibration  # noqa: E402
-from core.rf import frames
-from core.plan import margin
-from core.estimate import cost_estimate as ce  # noqa: E402
-from core.rf import geometry as geo  # noqa: E402
-from core.infra.params import P                                    # noqa: E402
+from radar.estimate import calibration  # noqa: E402
+from radar.rf import frames
+from radar.plan import margin
+from radar.estimate import cost_estimate as ce  # noqa: E402
+from radar.rf import geometry as geo  # noqa: E402
+from infra.params import P                                    # noqa: E402
 
 
 class Steps:

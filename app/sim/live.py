@@ -25,8 +25,8 @@ from __future__ import annotations
 import json
 from typing import Dict, List, Optional, Tuple
 
-from . import propagate as prop
-from . import scenario as scn
+from truth import propagate as prop
+from truth import scenario as scn
 
 # keys with no effect on the propagation
 _FREE_META = {"name", "nav_errors", "log_nav", "sun_type", "earth_type"}

@@ -4,7 +4,7 @@
 MISSION_PLANS -- every plan of a mission computed beforehand, at the instants of the scenario where a change of plan
 is needed (Documentation/Mission_plans_specification.md, user 11 December 2026: "remove the notion of base plan").
 World side: the instants and the mission at each instant come from the scenario (navigation, sky); the radar side
-(loop/) only receives the plans.
+(radar/loop/) only receives the plans.
 
   instants(world)             [(t_s, why)] of a new plan (MP-1): the start; the ship turned by REPLAN_ATTITUDE_DEG
                               (one per turn); a body moved by sky_trigger_deg / changed its apparent size by
@@ -19,7 +19,7 @@ World side: the instants and the mission at each instant come from the scenario 
                               mission's, with its files; None else
   set_played(path, kind)      the set the user defines as played (None: automatic, the newest valid)
   load_plan(path, entry, t)   the detailed plan of one instant ({"version", "t_s", "mission_sig", "result",
-                              "mission"}: the format of loop/replan.swap_engine)
+                              "mission"}: the format of radar/loop/replan.swap_engine)
 
 Command line: python -m sim.mission_plans <work file> [--kind EXACT|RULES|LIGHT] [--instants]
 """
@@ -37,9 +37,10 @@ from typing import Callable, List, Optional, Tuple
 
 import numpy as np
 
-from core.infra.params import P
+from infra.params import P
 
-from . import document, engine
+from truth import engine
+from . import document
 from . import run as srun
 
 KEY = document.MISSION_PLANS_KEY                 # the mission's section (derived: never in its signature)
@@ -95,7 +96,7 @@ def world(path: str, progress_cb: Optional[Callable[[str, float], None]] = None)
 # ----------------------------------------------------------------------------- MP-1 instants
 def _points(phi_deg: float, eps_deg: float, radius_deg: float) -> np.ndarray:
     """(phi, eps) of a disk's centre and 8 points of its limb (radius capped at 89 deg)."""
-    from core.rf import frames
+    from radar.rf import frames
     c = frames.unit(phi_deg, eps_deg)
     pts = [(phi_deg, eps_deg)]
     r = math.radians(min(max(radius_deg, 0.0), 89.0))
@@ -114,8 +115,8 @@ def _points(phi_deg: float, eps_deg: float, radius_deg: float) -> np.ndarray:
 def _inside(mission_t: dict) -> frozenset:
     """{(object id, volume id)}: the bodies (any point of the disk) and the jammers (their direction) inside each
     volume of the mission at t (its volumes resolved in the ship frame at t)."""
-    from core.plan import optimizer as mo
-    from core.rf import frames
+    from radar.plan import optimizer as mo
+    from radar.rf import frames
     m, _ = frames.resolve(copy.deepcopy(mission_t))
     g = m.get("global", {})
     sph = mo._sphere(float(g.get("eps_min_deg", -90.0)), float(g.get("eps_max_deg", 90.0)))
@@ -136,8 +137,8 @@ def _inside(mission_t: dict) -> frozenset:
 
 def instants(w: World, progress_cb: Optional[Callable[[float], None]] = None) -> List[Tuple[float, str]]:
     """[(t_s, why)] of a new plan over the scenario (MP-1, decision 1)."""
-    from core.estimate import rules
-    from loop import replan as lr
+    from radar.estimate import rules
+    from radar.loop import replan as lr
     att = lr.Replanner(lambda t: {}, 0.0, lr.REPLAN_PERIOD_S, nav=w.nav)
     out = [(0.0, "start")]
     m0 = w.mission_at(0.0)
@@ -172,10 +173,10 @@ def instants(w: World, progress_cb: Optional[Callable[[float], None]] = None) ->
 
 # ----------------------------------------------------------------------------- MP-2 calculation and storage
 def params_stamp() -> str:
-    """The stamp of the parameter values the plans are computed with (core.infra.params.values_stamp: every value of
+    """The stamp of the parameter values the plans are computed with (infra.params.values_stamp: every value of
     radar_system.toml the computations use; user, 13 December 2026: a set computed before a change of the parameter
     file is neither taken again nor played)."""
-    from core.infra.params import values_stamp
+    from infra.params import values_stamp
     return values_stamp()
 
 
@@ -199,10 +200,10 @@ def _summary_of(res: dict) -> dict:
 def _scans_and_tables(plan: dict, mission: dict, f: str) -> None:
     """What the play would compute at the swap, computed with the plan (user, 11 December 2026: the Player stopped
     about 20 s at each change of plan): the scans of its volumes (plan["scans"]) and its look tables (next to its
-    file, loop/tables)."""
-    from core.plan import scheduler as sch
-    from loop import schedule as ls
-    from loop import tables as lt
+    file, radar/loop/tables)."""
+    from radar.plan import scheduler as sch
+    from radar.loop import schedule as ls
+    from radar.loop import tables as lt
     mm = sch.mission_for_replay(copy.deepcopy(mission), plan["result"])
     if plan.get("scans") is None:
         plan["scans"] = ls.scans_of(mm, plan["result"])
@@ -217,8 +218,8 @@ def _write(f: str, plan: dict) -> None:
 
 
 def _plan_one(mission: dict, kind: str, t: float) -> dict:
-    from core.estimate import rules
-    from core.plan import optimizer as mo
+    from radar.estimate import rules
+    from radar.plan import optimizer as mo
     if kind == "EXACT":
         m = copy.deepcopy(mission)
         m.setdefault("global", {})["planner"] = "EXACT"
@@ -234,11 +235,11 @@ def compute(path: str, kind: str, progress_cb: Optional[Callable[[int, int, str]
             the_instants: Optional[List[Tuple[float, str]]] = None) -> dict:
     """The plans of the work file at every instant (MP-2), of type kind; returns the summary to keep in the mission
     (KEY section: {kind: summary}). An instant already computed for this mission (its file there) is taken again."""
-    from core.estimate import rules
-    from core.infra import progress as pgr
-    from core.plan import optimizer as mo
-    from core.rf import radar_model as rm
-    from loop.plan import PLAN_VERSION
+    from radar.estimate import rules
+    from infra import progress as pgr
+    from radar.plan import optimizer as mo
+    from radar.rf import radar_model as rm
+    from radar.loop.plan import PLAN_VERSION
     kind = str(kind).upper()
     if kind not in KINDS:
         raise MissionPlansError(f"type of plan {kind}: one of {', '.join(KINDS)}")
@@ -415,7 +416,7 @@ def load_plan(path: str, entry: dict, t: float) -> dict:
     f = _plan_file(folder, t)
     with open(f, "rb") as fh:
         plan = pickle.load(fh)
-    from loop import tables as lt
+    from radar.loop import tables as lt
     out = {k: v for k, v in plan.items() if k not in ("world_sig", "summary", "wall_s", "why")}
     out["tables_path"] = lt.cache_path(f)
     return out

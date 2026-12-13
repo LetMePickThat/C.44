@@ -15,10 +15,10 @@ import sys
 import time
 from typing import Callable, Optional
 
-from . import engine
-from . import geometry as geo
-from . import propagate as prop
-from . import scenario as scn
+from truth import engine
+from truth import geometry as geo
+from truth import propagate as prop
+from truth import scenario as scn
 
 
 def load_scenario(path: str) -> dict:

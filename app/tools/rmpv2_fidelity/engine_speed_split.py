@@ -2,8 +2,8 @@ import sys, os, time
 def main():
     sys.path.insert(0, "."); 
     from sim import radar_run as rr
-    from loop.engine import Engine, tables_cache_path
-    from loop.schedule import OnlineScheduler
+    from radar.loop.engine import Engine, tables_cache_path
+    from radar.loop.schedule import OnlineScheduler
     setup = rr.prepare("scenarios/KKV test.json")
     eng = Engine(setup.inputs, setup.mission, seed=1, tables_path=tables_cache_path(setup.plan_cache))
     s2 = OnlineScheduler(eng.mission, setup.inputs.plan["result"], seed=1, scans=eng.sched.scans)

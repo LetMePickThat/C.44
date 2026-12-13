@@ -1,3 +1,4 @@
 __pycache__/
 *.pyc
-app/core/rf/.pd_cache/
+# every cache of the app (app/infra/paths.py); antenna_cache.json and structure_cache.npz stay tracked
+app/cache/

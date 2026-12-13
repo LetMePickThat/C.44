@@ -15,8 +15,8 @@ STAT = {"n": 0, "t": 0.0}
 def install(patched):
     sys.path.insert(0, APP); os.chdir(APP)
     import numpy as np
-    from core.plan import optimizer as mo, scanorder as so
-    from core.rf import radar_model as rm
+    from radar.plan import optimizer as mo, scanorder as so
+    from radar.rf import radar_model as rm
     orig = mo.positions_table
 
     def lattice_table(sph, m, f_ghz, spacing_hpbw=None, keep=None):
@@ -52,8 +52,8 @@ def install(patched):
 def one(args):
     name, patched = args
     install(patched)
-    from core.plan import optimizer as mo
-    from core.infra import mission as md
+    from radar.plan import optimizer as mo
+    from infra import mission as md
     t0 = time.perf_counter()
     res = mo.run(md.load_mission(os.path.join(APP, "tests", "missions", name)), workers=1)
     wall = time.perf_counter() - t0

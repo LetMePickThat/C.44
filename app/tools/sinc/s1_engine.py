@@ -2,14 +2,14 @@
 (tools/sinc/exact_workfile.py; plan rebuilt and cached by sim.radar_run.prepare). Over T s (default 600: a whole
 number of calibration intervals):
   A  transmit time share per face, band and class: the fast engine's scheduler against the plan's rho
-     (core.plan.scheduler._classes), judged per face at tool.sinc.face_tol_pct (classes below 1e-4 for information);
+     (radar.plan.scheduler._classes), judged per face at tool.sinc.face_tol_pct (classes below 1e-4 for information);
   S5 the engine's draws: (a) false alarms per face per second against the plan's mean (sum over the looks of the
      plan's false alarms per pointing; within tool.sinc.fa_tol_sigma of Poisson, else fa_tol_pct) and against the
      tracking budget's false_alarms_per_rr_face / revisit; (b) detection fraction of the true echoes against the
      mean Pd of their own SNR (noncentral chi-square of the look's samples and threshold; prob_tol_abs);
   C  tracks of a track file: a file written from the Truth geometry at t_nav (every object seen by a face, range,
      direction and range rate, its class; origin = the volume whose centre is nearest; a measurement input, never
-     read by the radar as Truth), the exact slice (core.track.exact_slice) with the plan, then the scheduler on the
+     read by the radar as Truth), the exact slice (radar.track.exact_slice) with the plan, then the scheduler on the
      slice's result: the transmit share of each track class against its rho.
 Results: results/S1.json and results/S5.json (with the report lines). Run from app/:
     python tools/sinc/s1_engine.py [T_s]"""
@@ -26,14 +26,14 @@ from scipy import stats
 
 from common import APP, TOL, Steps, gap_pct, load, save, state   # noqa: E402
 
-from core.track import exact_slice as xs  # noqa: E402
-from core.rf import frames  # noqa: E402
-from core.rf import radar_model as rm  # noqa: E402
-from core.plan import scheduler as sch  # noqa: E402
-from core.track import trackfile as tf  # noqa: E402
-from loop.fastengine import FastEngine            # noqa: E402
-from loop.fastsched import FastScheduler          # noqa: E402
-from loop.engine import tables_cache_path         # noqa: E402
+from radar.track import exact_slice as xs  # noqa: E402
+from radar.rf import frames  # noqa: E402
+from radar.rf import radar_model as rm  # noqa: E402
+from radar.plan import scheduler as sch  # noqa: E402
+from radar.track import trackfile as tf  # noqa: E402
+from radar.loop.fastengine import FastEngine            # noqa: E402
+from radar.loop.fastsched import FastScheduler          # noqa: E402
+from radar.loop.engine import tables_cache_path         # noqa: E402
 from sim import radar_run as rr                   # noqa: E402
 
 WORK = os.path.join(APP, "scenarios", "KKV test.json")
@@ -102,7 +102,7 @@ def part_a_s5(setup, T: float, steps: Steps):
         j = look_j.get(int(e.look_id))
         if j is None or e.snr_db is None:
             continue
-        from loop.schedule import parse_plan_ref
+        from radar.loop.schedule import parse_plan_ref
         sid, i = parse_plan_ref(sched.p_ref[int(st.lk_p[j])])
         tb_ = eng.tables.sectors.get(sid)
         if tb_ is None or not tb_.valid[i]:
@@ -171,7 +171,7 @@ def part_c(setup, T: float, steps: Steps, t_s=None):
 
 
 def lines_s1(d: dict) -> list:
-    out = ["Engine (loop/fastengine scheduler) against the plan's rho on KKV test over "
+    out = ["Engine (radar/loop/fastengine scheduler) against the plan's rho on KKV test over "
            f"{d['T_s']:g} s; judged per class at +/-{TOL['face_tol_pct']:g} % when rho >= {RHO_MIN:g}.", "",
            "| Face | Band | Class | plan rho | engine | gap | state |", "|---|---|---|---|---|---|---|"]
     for r in d["A"]:

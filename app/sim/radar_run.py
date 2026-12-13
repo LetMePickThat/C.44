@@ -5,10 +5,10 @@ RADAR_RUN -- the driver of a run of the radar in the loop (step 6.4-1 e, Documen
 World side: it reads the work file as the mission preparation does (sim/document.working_mission), takes its current
 mission plans (sim/mission_plans.py: every plan computed beforehand, played at their instants; user, 11 December 2026,
 Documentation/Mission_plans_specification.md) or, without them, a RULES LIGHT plan of t = 0 re-planned online
-(decision 6), loads the run of the flight plan (computed when missing, as the preparation does), then hands the radar its inputs as plain functions (loop.interface.RadarInputs:
+(decision 6), loads the run of the flight plan (computed when missing, as the preparation does), then hands the radar its inputs as plain functions (radar.loop.interface.RadarInputs:
 the navigation stream and the oracle's answer to a look): the radar never sees the world.
 
-Outputs next to the mission file (I7): the radar journal <mission>.radar.npz (loop/journal.py) and the scoring file
+Outputs next to the mission file (I7): the radar journal <mission>.radar.npz (radar/loop/journal.py) and the scoring file
 <mission>.scoring.npz (the association echo -> body, Truth side, for 6.6). Step 6.4-1: no look executed yet (6.4-2).
 
 Command line: python -m sim.radar_run <work file> [--seed N] [--t-end s]
@@ -25,13 +25,14 @@ from typing import Callable, List, Optional, Sequence, Tuple
 
 import numpy as np
 
-from loop import journal as lj
-from loop import plan as lp
-from loop.interface import INTERFACE_VERSION, RadarInputs
+from radar.loop import journal as lj
+from radar.loop import plan as lp
+from radar.loop.interface import INTERFACE_VERSION, RadarInputs
 
-from . import document, engine
+from truth import engine
+from . import document
 from . import run as srun
-from .oracle import Oracle
+from truth.oracle import Oracle
 
 SCORING_VERSION = 1
 
@@ -56,7 +57,7 @@ class Setup:
         """The plans of the play: the mission plans at their instants (Mission_plans_specification.md); without a
         current set, the rule-based re-planning online (RULES LIGHT, decision 6): BackgroundReplanner in the Player,
         Replanner headless; None when the re-planning is off."""
-        from loop import replan as lr
+        from radar.loop import replan as lr
         if self.plan_set is not None:
             from . import mission_plans as mps
             path, entry = self.path, self.plan_set
@@ -100,12 +101,12 @@ def prepare(path: str, progress_cb: Optional[Callable[[str, float], None]] = Non
         say("computing the run of the flight plan", 0.0)
         srun.run(fp, progress_cb)
     sc, truth, g, _nav, meta = engine.load_journal(npz)
-    from loop.engine import DEFAULT_SEED
+    from radar.loop.engine import DEFAULT_SEED
     seed = DEFAULT_SEED if seed is None else int(seed)
     oracle = Oracle(sc, truth, g, seed=seed)                   # RMPv2 R1 d: the Truth RCS drawn per look
     navigation = engine.Navigation(sc, truth)
     duration = float(truth.t_s[-1]) if len(truth.t_s) else 0.0
-    from core.estimate import rules as _rules_k
+    from radar.estimate import rules as _rules_k
     if plan_set is not None:
         t_nav = float(plan_set["instants"][0]["t_s"])
         say(f"{_rules_k.display_name(plan_set['kind'])} mission plans: {len(plan_set['instants'])} instants", 0.0)
@@ -132,13 +133,13 @@ def prepare(path: str, progress_cb: Optional[Callable[[str, float], None]] = Non
 
 
 def _surfaces_at_fn(sc: dict, truth, duration_s: Optional[float] = None):
-    """t -> the bodies' surfaces in the ship frame of the scenario's sky at t (loop/ground.py): a table over the whole
+    """t -> the bodies' surfaces in the ship frame of the scenario's sky at t (radar/loop/ground.py): a table over the whole
     run every ground.SKY_STEP_S, the geometry of every sample computed at once (display speed, user 12 December
     2026: the sky computed one instant at a time cost about 0.3 s of the engine thread per wall second at x100); the
     nearest sample is read (the gate samples the sky every SKY_STEP_S already)."""
-    from core.rf import environment as env
-    from loop.ground import SKY_STEP_S
-    from sim import geometry as geo
+    from radar.rf import environment as env
+    from radar.loop.ground import SKY_STEP_S
+    from truth import geometry as geo
     end = float(truth.t_s[-1]) if duration_s is None else float(duration_s)
     ts = np.arange(0.0, end + SKY_STEP_S, SKY_STEP_S)
     meta = sc["meta"]
@@ -183,7 +184,7 @@ def _online_start_plan(mission: dict, sc: dict, truth, t: float, cache: str, say
                 return plan
         except Exception:  # noqa: BLE001 -- a cache that does not read is computed again
             pass
-    from core.estimate import rules
+    from radar.estimate import rules
     say("no mission plans: the RULES LIGHT plan of the start", 0.0)
     m = engine.mission_at(sc, truth, float(t), mission=mission)[0]
     res = rules.plan(m, kind="LIGHT", keep_plans=True, diagnostics=False, stage_cb=stage_cb)
@@ -228,14 +229,14 @@ def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
         t_end_s: Optional[float] = None, python: bool = False,
         replan_period_s: Optional[float] = None) -> Tuple[str, str]:
     """A run of the radar in the loop on the work file at path, headless at full speed (RMPv2 R1 f, mode A1): the
-    engine (loop/engine.py) advanced to the end of the scenario (or t_end_s), (radar journal, scoring file) written
+    engine (radar/loop/engine.py) advanced to the end of the scenario (or t_end_s), (radar journal, scoring file) written
     next to it. The progress (step n, elapsed, scenario time, looks, detections) goes to stage_cb and to
-    <work file>.radar_progress.txt. The fast engine (loop/fastengine.py, RMPv2 R1 g); python: the Python engine
-    (loop/engine.py, the reference: its false alarms drawn otherwise, the same laws). replan_period_s (rule-based
-    planner P6): the plan computed again by the rules every this much scenario time (loop/replan.py; None: the
+    <work file>.radar_progress.txt. The fast engine (radar/loop/fastengine.py, RMPv2 R1 g); python: the Python engine
+    (radar/loop/engine.py, the reference: its false alarms drawn otherwise, the same laws). replan_period_s (rule-based
+    planner P6): the plan computed again by the rules every this much scenario time (radar/loop/replan.py; None: the
     parameter tool.loop.replan_period_s; 0: the plan of t_nav throughout); the re-plannings logged in the meta."""
-    from loop.engine import Engine, tables_cache_path
-    from loop.fastengine import FastEngine
+    from radar.loop.engine import Engine, tables_cache_path
+    from radar.loop.fastengine import FastEngine
     setup = prepare(path, progress_cb, stage_cb, seed)
     if stage_cb:
         stage_cb("look tables and online scheduler")
@@ -256,8 +257,8 @@ def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
             fh.write(line + "\n")
         if stage_cb and (counts["n"] % 10 == 0 or t >= t_end - 1e-9):
             stage_cb(line)
-    from loop import replan as lr
-    from core.estimate import rules as _rules
+    from radar.loop import replan as lr
+    from radar.estimate import rules as _rules
     period = lr.REPLAN_PERIOD_S if replan_period_s is None else float(replan_period_s)
     pre = setup.replanner(background=False) if setup.plan_set is not None and not python else None
     rpl = (lr.Replanner(mission_at_fn(setup), float(setup.inputs.meta["t_nav_s"]), period, nav=setup.inputs.nav)

@@ -1,0 +1,554 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+FAST ENGINE -- the radar in the loop on arrays (RMPv2 step R1 g, Documentation/RMPv2_specification.md section 9,
+decisions N1-N7 of the user, 9 December 2026). The same advance(dt) / run_to(t_end) as radar.loop.engine.Engine (kept as
+the reference, N3), the same modes (played, headless):
+  1. the fast scheduler (radar/loop/fastsched.py: the Python scheduler's rule compiled, identical events) is advanced
+     LOOKAHEAD_S beyond the new time;
+  2. the looks of the step stay arrays (pointing index, look id, instant); the oracle's pre-filter on arrays
+     (RadarInputs.oracle_candidates) keeps the looks that may have an echo; only those become Look objects and are
+     answered by the exact oracle, in the same order as the Python engine (identical echoes and RCS draws);
+  3. outcome: each echo judged as radar.loop.outcome.Outcome.look does, its draws from the outcome's generator (seed, 6403);
+     the false alarms drawn for every look at once, their count from their own generator (seed, 6404), their values
+     from another (seed, 6405): the draws do not depend on the step sizes (played = headless). Without false alarms
+     the detections are the Python engine's exactly; with them, the same laws (N2, statistical test).
+Gap E (user, 10 December 2026): the confirmations are real tasks (radar/loop/confirm.py); the looks are judged by
+manager cycles in the order of their decision instants (FastEngine). A Step keeps the looks as arrays; .looks / .events build the objects only when asked (the headless journal, N5).
+"""
+from __future__ import annotations
+
+import math
+from dataclasses import replace
+from typing import Dict, List, Optional
+
+import numpy as np
+
+from radar.rf import radar_model as rm
+from radar.plan import scheduler as sch
+
+from . import tables as lt
+from .engine import C_KMPS, DEFAULT_SEED, PLAY_STEP_S  # noqa: F401  (PLAY_STEP_S re-exported for the callers)
+from .engine import reuse_tables_path
+from .plan import played as played_plan
+from .fastsched import BANDS, FastScheduler
+from .interface import Echo, Look, RadarInputs
+from .outcome import Detection, Outcome, false_alarms_per_pointing, listen_weights
+from .confirm import CONF_LOOK_ID0, ConfirmManager, cycle_of
+from .pointing import Pointer
+
+
+def opt_range_min(sec: dict) -> float:
+    from radar.plan import optimizer as opt
+    return opt.range_min_km(sec)
+
+
+from infra.params import P as _P  # noqa: E402
+
+SCHED_CHUNK_S = float(_P.get("tool.loop.sched_chunk_s"))   # gap E (E16): the scheduler run this far ahead
+
+
+def _cat(parts: List[np.ndarray], dtype) -> np.ndarray:
+    return np.concatenate(parts) if parts else np.zeros(0, dtype)
+
+
+EV_KEYS = ("t_s", "duration_s", "release_s", "face", "band", "src", "p0", "n_looks", "look_id0", "job")
+_EV_F = ("t_s", "duration_s", "release_s")
+
+
+def _ev_cat(evs: List[Dict[str, np.ndarray]]) -> Dict[str, np.ndarray]:
+    evs = [e for e in evs if e and len(e.get("t_s", ()))]
+    return {k: _cat([e[k] for e in evs], np.float64 if k in _EV_F else np.int64) for k in EV_KEYS} if evs else {}
+
+
+class FastStep:
+    """What the radar did over [t0_s, t1_s): the looks judged in the step as arrays (ev: one row per look, its event's
+    fields; lk_e its row), the scheduler's events (sched_ev), the echoes and detections as objects; gap E: the
+    confirmation looks and the finished confirmations."""
+
+    def __init__(self, t0_s: float, t1_s: float, sched: FastScheduler, ev: Optional[Dict[str, np.ndarray]] = None,
+                 lk_p: Optional[np.ndarray] = None, lk_id: Optional[np.ndarray] = None,
+                 lk_e: Optional[np.ndarray] = None, lk_dir: Optional[np.ndarray] = None,
+                 lk_hpbw: Optional[np.ndarray] = None, lost: Optional[np.ndarray] = None,
+                 sched_ev: Optional[Dict[str, np.ndarray]] = None):
+        self.t0_s, self.t1_s, self._s = t0_s, t1_s, sched
+        # (gap A, radar/loop/pointing.py) the direction and beam width each look was really transmitted with (None: the
+        # planned ones, every volume tied to the ship); per face, the looks lost by rotation (not transmitted)
+        self.lk_dir = lk_dir
+        self.lk_hpbw = lk_hpbw
+        self.lost = lost if lost is not None else np.zeros(4, np.int64)
+        self.ev = ev if ev is not None else {}
+        self.sched_ev = sched_ev if sched_ev is not None else self.ev
+        self.lk_p = lk_p if lk_p is not None else np.zeros(0, np.int64)        # pointing index of each look
+        self.lk_id = lk_id if lk_id is not None else np.zeros(0, np.int64)
+        self.lk_e = lk_e if lk_e is not None else np.zeros(0, np.int64)        # its row in ev
+        self.echoes: List[Echo] = []
+        self.detections: List[Detection] = []
+        self.conf_looks: List[Look] = []                 # gap E: the confirmation looks transmitted
+        self.conf_echoes: List[Echo] = []
+        self.confirm: List[dict] = []                     # gap E: the confirmations finished in the step
+        self.conf_eclipsed = np.zeros(4, np.int64)        # gap E: confirmation echoes lost in a slot, per face
+        self.tracks: List[dict] = []                      # gap F: the live tracks at the step's end (ship frame)
+        self.track_events: List[dict] = []                # gap F: opened / lost / dropped / level / mode
+        self.track_hits: List[dict] = []                  # the Ku updates' measures (the display's Ku plots)
+        self._looks: Optional[List[Look]] = None
+
+    @property
+    def n_looks(self) -> int:
+        return int(len(self.lk_p))
+
+    @property
+    def lk_t(self) -> np.ndarray:
+        return self.ev["t_s"][self.lk_e] if len(self.lk_e) else np.zeros(0)
+
+    @property
+    def dirs(self) -> np.ndarray:
+        """(n, 3) the directions the looks were transmitted with, ship frame."""
+        if self.lk_dir is not None:
+            return self.lk_dir
+        return self._s.p_dir[self.lk_p] if len(self.lk_p) else np.zeros((0, 3))
+
+    @property
+    def hpbws(self) -> np.ndarray:
+        if self.lk_hpbw is not None:
+            return self.lk_hpbw
+        return self._s.p_hpbw[self.lk_p] if len(self.lk_p) else np.zeros(0)
+
+    def look_object(self, j: int) -> Look:
+        s, p, e = self._s, int(self.lk_p[j]), int(self.lk_e[j])
+        if self.lk_dir is not None:
+            dr, hp = tuple(float(x) for x in self.lk_dir[j]), float(self.lk_hpbw[j])
+        else:
+            dr, hp = s.p_dir_t[p], float(s.p_hpbw[p])
+        return Look(look_id=int(self.lk_id[j]), t_s=float(self.ev["t_s"][e]), face=int(self.ev["face"][e]),
+                    band=BANDS[int(self.ev["band"][e])], dir_ship=dr, freq_ghz=float(s.p_freq[p]),
+                    pol="V", waveform=s.p_ref[p], hpbw_deg=hp)
+
+    @property
+    def looks(self) -> List[Look]:
+        """The search looks (gap E: the confirmation looks apart, conf_looks)."""
+        if self._looks is None:
+            self._looks = [self.look_object(j) for j in range(self.n_looks)]
+        return self._looks
+
+    @property
+    def events(self):
+        return self._s.events_as_objects(self.sched_ev) if self.sched_ev else []
+
+    @staticmethod
+    def merge(steps: List["FastStep"], sched: FastScheduler) -> "FastStep":
+        """One Step of consecutive steps (headless run_to)."""
+        if not steps:
+            return FastStep(0.0, 0.0, sched)
+        off, lk_e = 0, []
+        for st in steps:
+            lk_e.append(st.lk_e + off)
+            off += len(st.ev["t_s"]) if st.ev else 0
+        turned = any(st.lk_dir is not None for st in steps)
+        out = FastStep(steps[0].t0_s, steps[-1].t1_s, sched, _ev_cat([st.ev for st in steps]),
+                       _cat([st.lk_p for st in steps], np.int64),
+                       _cat([st.lk_id for st in steps], np.int64), _cat(lk_e, np.int64),
+                       np.concatenate([st.dirs for st in steps]) if turned else None,
+                       np.concatenate([st.hpbws for st in steps]) if turned else None,
+                       sum((st.lost for st in steps), np.zeros(4, np.int64)),
+                       _ev_cat([st.sched_ev for st in steps]))
+        for st in steps:
+            out.echoes.extend(st.echoes)
+            out.detections.extend(st.detections)
+            out.conf_looks.extend(st.conf_looks)
+            out.conf_echoes.extend(st.conf_echoes)
+            out.confirm.extend(st.confirm)
+            out.conf_eclipsed = out.conf_eclipsed + st.conf_eclipsed
+            out.track_events.extend(st.track_events)
+            out.track_hits.extend(st.track_hits)
+        out.tracks = steps[-1].tracks
+        return out
+
+
+_LK_KEYS = ("t", "p", "face", "band", "q", "dur", "rel", "d", "ci", "hp")
+
+
+class FastEngine:
+    """The radar of one session on arrays: advance(dt) -> FastStep (radar.loop.engine.Engine's interface).
+
+    Gap E (user, 10 December 2026): the looks are judged in the order of their decision instants (the end of their
+    listening window), by manager cycles (tool.loop.rm_cycle_s); the scheduler is run SCHED_CHUNK_S ahead and, when a
+    detection (or a confirmation stage) must enter the queue at a cycle inside that block, brought back to its state at
+    the block's start (FastScheduler.snapshot / restore) and advanced to that cycle, where the task is injected. The
+    judged looks are the same whatever the display step (played = headless)."""
+
+    def __init__(self, inputs: RadarInputs, mission: dict, seed: int = DEFAULT_SEED,
+                 tables_path: Optional[str] = None, t0_s: float = 0.0):
+        self.inputs = inputs
+        plan = played_plan(inputs.plan)          # (the margin reuse played, R1: user 12 December 2026)
+        res = plan["result"]
+        self.mission = sch.mission_for_replay(mission, res)
+        self.sched = FastScheduler(self.mission, res, seed=seed, scans=inputs.plan.get("scans"))   # (mission plans:
+        # their scans computed beforehand, sim/mission_plans.py; else computed here)
+        self.tables = lt.load_or_build(plan, self.mission, reuse_tables_path(tables_path, plan, inputs.plan))
+        secs = {s["id"]: s for s in self.mission.get("sectors", [])}
+        volume = {sid: (float(s.get("range_km", 0.0)), float(s.get("v_close_max_mps", 0.0))) for sid, s in secs.items()}
+        fa = false_alarms_per_pointing(res, self.sched.scans)
+        self.outcome = Outcome(self.tables, seed, fa, volume)                # (its generator: the echoes' draws)
+        self.rng_fa_n = np.random.default_rng([int(seed), 6404])
+        self.rng_fa_d = np.random.default_rng([int(seed), 6405])
+        r_max = max([v[0] for v in volume.values()] + [0.0])
+        self.lookahead_s = 2.0 * r_max / C_KMPS + 1e-3
+        self.t = float(t0_s)
+        # per pointing: its sector's table valid in its bin, and the false alarms per look (sector, face)
+        s = self.sched
+        n_p = len(s.p_sector)
+        self.p_valid = np.zeros(n_p, bool)
+        self.p_fa = np.zeros(n_p)
+        self.p_face = np.full(n_p, -1, np.int64)
+        for si in range(len(s.src_i)):
+            if s.src_i[si, 1] != 1:
+                continue
+            f0, nf = s.src_i[si, 2], s.src_i[si, 3]
+            face = int(s.lane_face[s.src_i[si, 0]])
+            for f in range(f0, f0 + nf):
+                for d in range(s.f_d0[f], s.f_d0[f] + s.f_nd[f]):
+                    self.p_face[s.d_p0[d]:s.d_p0[d] + s.d_np[d]] = face
+        for p in range(n_p):
+            if s.p_sector[p] < 0:
+                continue
+            sid = s.sector_ids[int(s.p_sector[p])]
+            st = self.tables.sectors.get(sid)
+            if st is None or not st.valid[int(s.p_bin[p])]:
+                continue
+            self.p_valid[p] = True
+            self.p_fa[p] = float(fa.get((sid, int(self.p_face[p])), 0.0))
+        # (user, 10 December 2026) a pointing that also listens for the volumes its volume relieves tests the range
+        # cells out to their range: its share of the (sector, face)'s false alarms grows with its range extent
+        # (cells linear in R - R_min, the same Pfa per cell), their total kept (the plan's, which counts them)
+        w_l, self.p_listen = listen_weights(res, s, {sid: v[0] for sid, v in volume.items()},
+                                            {sid: float(opt_range_min(sec)) for sid, sec in secs.items()},
+                                            self.p_valid, self.p_face)
+        self.p_fa *= w_l
+        self.p_fa_w = w_l
+        # (user, 12 December 2026) no range cell beyond a body's surface (radar/loop/ground.py): per pointing, the range
+        # its false alarms are drawn to (its volume's, or the farthest it listens to) and its volume's surface guard
+        from .ground import GroundGate, sector_guards
+        self.ground = GroundGate(getattr(inputs, "surfaces_at", None))
+        guards = sector_guards(self.mission)
+        self.p_rmax = np.zeros(n_p)
+        self.p_guard = np.zeros(n_p)
+        for p in range(n_p):
+            if s.p_sector[p] < 0:
+                continue
+            sid = s.sector_ids[int(s.p_sector[p])]
+            st = self.tables.sectors.get(sid)
+            r0 = volume[sid][0] if sid in volume else (float(st.r_bin_km[int(s.p_bin[p])]) if st is not None else 0.0)
+            self.p_rmax[p] = max(r0, float(self.p_listen[p])) if math.isfinite(float(self.p_listen[p])) else r0
+            self.p_guard[p] = guards.get(sid, 0.0)
+        # (gap A) the pointings of the volumes not tied to the ship follow them with the navigation
+        self.pointer = Pointer(mission, inputs.nav, s.sector_ids, nav_many=inputs.nav_many)
+        self.p_cos0 = np.ones(n_p)
+        if self.pointer.active:
+            ok = self.p_face >= 0
+            self.p_cos0[ok] = self.pointer.planned_cos(s.p_dir[ok], self.p_face[ok])
+        # (gap E) the confirmations; the decision instant of each pointing's look: t + its listening window + the
+        # plan's processing
+        self.cm = ConfirmManager(res, self.mission, self.tables, self.outcome, s.plans, inputs, seed)
+        self.cm.eclipsed = lambda band, t_rx: self._eclipsed(band, t_rx)    # (the search's rule, B3)
+        self.q = self.cm.q
+        self.p_rtt = np.full(n_p, 0.0)
+        for p in range(n_p):
+            if s.p_sector[p] < 0:
+                continue
+            sid = s.sector_ids[int(s.p_sector[p])]
+            r_l = float(self.p_listen[p]) if math.isfinite(float(self.p_listen[p])) else volume.get(sid, (0.0,))[0]
+            self.p_rtt[p] = self.cm.decision_s(sid, 0.0, r_l)
+        self.chunk_k = max(1, int(round(SCHED_CHUNK_S / self.q)))
+        self.k_c = cycle_of(float(t0_s), self.q)              # the scheduler is final up to this cycle
+        if self.k_c > 0:
+            self.sched.advance(self.k_c * self.q)
+        self._pend = {k: np.zeros(0, np.int64 if k in ("p", "face", "band", "q", "ci") else float) for k in _LK_KEYS}
+        self._pend_dir = np.zeros((0, 3))
+        self._pconf: List[tuple] = []                         # (d, t, band, face, run, dur, rel, ci)
+        self._lid = 0                                         # look ids in the judging order
+        self._conf_lid = CONF_LOOK_ID0
+        self._out: Dict[str, list] = self._new_out()
+        self._slot_arr = {b: None for b in BANDS}
+
+    # ------------------------------------------------------------------------------------------------- the rounds
+    @staticmethod
+    def _new_out() -> Dict[str, list]:
+        return {k: [] for k in ("t", "p", "face", "band", "q", "dur", "rel", "lid", "dir", "hp", "ev", "lost",
+                                "echoes", "dets")}
+
+    def _next_conf_id(self) -> int:
+        self._conf_lid += 1
+        return self._conf_lid - 1
+
+    def start_at(self, t: float, after=None) -> None:
+        """Start at t (a seek, a plan swapped): the tasks started before t's manager cycle dropped, no look judged;
+        after: an engine whose look ids this one follows (unique over the run)."""
+        k = cycle_of(float(t), self.q)
+        if k > self.k_c:
+            self.sched.advance(k * self.q)
+            self.k_c = k
+        self.t = float(t)
+        if after is not None:
+            self._lid = max(self._lid, int(getattr(after, "_lid", 0)))
+            self._conf_lid = max(self._conf_lid, int(getattr(after, "_conf_lid", CONF_LOOK_ID0)))
+            # (user, 12 December 2026: the confirmation numbers started again at 0 at each change of plan, a plot
+            # then showed the state of an older confirmation of the same number: they follow the old engine's; the
+            # confirmed plots remembered (E15) are the radar's own memory, kept across the change)
+            old_cm = getattr(after, "cm", None)
+            if old_cm is not None and getattr(self, "cm", None) is not None:
+                self.cm._jid = max(self.cm._jid, int(old_cm._jid))
+                self.cm.known = list(old_cm.known) + list(self.cm.known)
+                self.cm.tm.adopt(old_cm.tm, k)              # (gap F) the tracks are the radar's, kept
+
+    def _emit(self, ev: Dict[str, np.ndarray]):
+        """The looks of the scheduler's events as pending items (turned at their transmit instant, gap A), the
+        confirmation stages, the looks lost by rotation per face."""
+        s = self.sched
+        lost_n = np.zeros(4, np.int64)
+        conf = []
+        if not ev or not len(ev["t_s"]):
+            return None, conf, lost_n
+        for e in np.flatnonzero(ev["job"] >= 0).tolist():
+            run, t = int(ev["job"][e]), float(ev["t_s"][e])
+            d = self.cm.stage_decision_s(run, t)
+            conf.append((d, t, int(ev["band"][e]), int(ev["face"][e]), run, float(ev["duration_s"][e]),
+                         float(ev["release_s"][e]), cycle_of(d, self.q)))
+        lk_p, _lid, lk_e = s.look_index(ev)
+        n = len(lk_p)
+        if not n:
+            return None, conf, lost_n
+        t = ev["t_s"][lk_e]
+        face = np.asarray(ev["face"], np.int64)[lk_e]
+        band = np.asarray(ev["band"], np.int64)[lk_e]
+        dirs, hp = s.p_dir[lk_p], s.p_hpbw[lk_p]
+        keep = None
+        if self.pointer.active:                       # gap A: turned at their transmit instant, lost beyond the face
+            dirs, cos_t, lost = self.pointer.turn(t, s.p_sector[lk_p], s.p_dir[lk_p], face, band, s.p_freq[lk_p])
+            hp = s.p_hpbw[lk_p] * self.p_cos0[lk_p] / np.maximum(cos_t, 1e-3)
+            if lost.any():
+                lost_n = np.bincount(face[lost], minlength=4)[:4].astype(np.int64)
+                keep = ~lost
+        d = t + self.p_rtt[lk_p]
+        lk = {"t": t, "p": lk_p, "face": face, "band": band, "q": lk_p - ev["p0"][lk_e], "dur": ev["duration_s"][lk_e],
+              "rel": ev["release_s"][lk_e], "d": d, "ci": np.ceil(d / self.q - 1e-9).astype(np.int64), "hp": hp}
+        if keep is not None:
+            lk = {k: v[keep] for k, v in lk.items()}
+            dirs = dirs[keep]
+        return (lk, np.asarray(dirs, float)), conf, lost_n
+
+    def _round(self, k_end: Optional[int] = None) -> None:
+        k0, kh = self.k_c, self.k_c + self.chunk_k
+        if k_end is not None:          # never judged past the step's last cycle (radar.loop.engine.Engine's bound)
+            kh = min(kh, k_end)
+        kd = self.cm.next_due(k0)      # (gap F) a track's event known ahead: the round stops at its cycle
+        if kd is not None:
+            kh = min(kh, kd)
+        cm = self.cm
+        snap = self.sched.snapshot() if cm.active else None
+        ev = self.sched.advance(kh * self.q)
+        new, conf_new, lost_new = self._emit(ev)
+        # the items: pending + new, in the judging order (decision instant, transmit instant, band, face, beam)
+        P = self._pend
+        if new is not None:
+            P = {k: np.concatenate([P[k], new[0][k]]) for k in _LK_KEYS}
+            pdir = np.concatenate([self._pend_dir, new[1]])
+        else:
+            pdir = self._pend_dir
+        conf = self._pconf + conf_new
+        n_s, n_c = len(P["t"]), len(conf)
+        cd = np.array([c[0] for c in conf]) if n_c else np.zeros(0)
+        d_all = np.concatenate([P["d"], cd])
+        t_all = np.concatenate([P["t"], np.array([c[1] for c in conf]) if n_c else np.zeros(0)])
+        b_all = np.concatenate([P["band"], np.array([c[2] for c in conf], np.int64) if n_c else np.zeros(0, np.int64)])
+        f_all = np.concatenate([P["face"], np.array([c[3] for c in conf], np.int64) if n_c else np.zeros(0, np.int64)])
+        q_all = np.concatenate([P["q"], np.zeros(n_c, np.int64)])
+        ci_all = np.concatenate([P["ci"], np.array([c[7] for c in conf], np.int64) if n_c else np.zeros(0, np.int64)])
+        order = np.lexsort((q_all, f_all, b_all, t_all, d_all))
+        order = order[ci_all[order] <= kh]
+        is_s = order < n_s
+        srch = order[is_s]                                   # the search looks in the judging order
+        s = self.sched
+        lam = self.p_fa[P["p"][srch]]
+        gate_r = None
+        if self.ground.active and len(srch):            # (the range cells stop at a body's surface)
+            pp = P["p"][srch]
+            gate_r = np.minimum(self.ground.ranges(P["t"][srch], pdir[srch], self.p_guard[pp]), self.p_rmax[pp])
+            lam = lam * np.where(self.p_rmax[pp] > 0.0, gate_r / np.maximum(self.p_rmax[pp], 1e-12), 1.0)
+        st0 = self.rng_fa_n.bit_generator.state
+        fa_n = self.rng_fa_n.poisson(lam) if len(srch) else np.zeros(0, np.int64)
+        cand_fn = self.inputs.oracle_candidates
+        if len(srch) and cand_fn is not None:
+            cand = np.asarray(cand_fn(P["t"][srch], pdir[srch], P["hp"][srch]), bool)
+        else:
+            cand = np.ones(len(srch), bool)
+        rank = np.full(n_s, -1, np.int64)
+        rank[srch] = np.arange(len(srch))
+        inter = np.zeros(len(order), bool)
+        inter[~is_s] = True
+        inter[np.flatnonzero(is_s)] = cand | (fa_n > 0)
+        kstar = None
+        oracle = self.inputs.oracle
+        out = self._out
+        for pos in np.flatnonzero(inter).tolist():
+            it = int(order[pos])
+            if kstar is not None and ci_all[it] > kstar:
+                break
+            if it >= n_s:                                    # a confirmation stage
+                c = conf[it - n_s]
+                kc = cm.judge_stage(c[4], c[1], self._next_conf_id, oracle)
+            else:
+                r = int(rank[it])
+                p = int(P["p"][it])
+                lk = Look(look_id=self._lid + r, t_s=float(P["t"][it]), face=int(P["face"][it]),
+                          band=BANDS[int(P["band"][it])], dir_ship=tuple(float(x) for x in pdir[it]),
+                          freq_ghz=float(s.p_freq[p]), pol="V", waveform=s.p_ref[p], hpbw_deg=float(P["hp"][it]))
+                dets: List[Detection] = []
+                if cand[r]:
+                    echoes = oracle(lk)
+                    if echoes:
+                        ech, det = self._judge(lk, echoes, p)
+                        out["echoes"].extend(ech)
+                        dets.extend(det)
+                if fa_n[r] > 0:
+                    dets.extend(self._false_alarms(lk, p, int(fa_n[r]),
+                                                   float(gate_r[r]) if gate_r is not None else math.inf))
+                kc = None
+                if dets and s.p_sector[p] >= 0:
+                    sid = s.sector_ids[int(s.p_sector[p])]
+                    for det in dets:
+                        k_ = cm.detect(det, lk, sid, int(s.p_bin[p]), float(P["d"][it]), float(P["dur"][it]))
+                        if k_ is not None:
+                            kc = k_ if kc is None else min(kc, k_)
+                out["dets"].extend(dets)
+            if kc is not None and kc <= kh:              # (a later event stays due: next_due stops a later round there)
+                kstar = kc if kstar is None else min(kstar, kc)
+        k_fin = kstar if kstar is not None else kh
+        judged = ci_all[order] <= k_fin
+        js = order[judged & is_s]                            # (a prefix of srch)
+        if len(srch):
+            self.rng_fa_n.bit_generator.state = st0       # the false-alarm counts of the judged looks only
+            self.rng_fa_n.poisson(lam[:len(js)])
+        for k in ("t", "p", "face", "band", "q", "dur", "rel", "hp"):
+            out[k].append(P[k][js])
+        out["lid"].append(self._lid + np.arange(len(js), dtype=np.int64))
+        out["dir"].append(pdir[js])
+        self._lid += len(js)
+        if kstar is not None and kstar < kh:              # back to the cycle where a task enters the queue
+            self.sched.restore(snap)
+            ev = self.sched.advance(kstar * self.q)
+            new, conf_new, lost_new = self._emit(ev)
+            P = {k: v[:len(self._pend["t"])] for k, v in P.items()}
+            pdir = pdir[:len(self._pend["t"])]
+            if new is not None:
+                P = {k: np.concatenate([P[k], new[0][k]]) for k in _LK_KEYS}
+                pdir = np.concatenate([pdir, new[1]])
+            conf = self._pconf + conf_new
+        keep = P["ci"] > k_fin
+        self._pend = {k: v[keep] for k, v in P.items()}
+        self._pend_dir = pdir[keep]
+        self._pconf = [c for c in conf if c[7] > k_fin]
+        out["ev"].append(ev)
+        out["lost"].append(lost_new)
+        self.k_c = k_fin
+        if kstar is not None or cm.due(k_fin):
+            for task in cm.flush(k_fin):
+                self.sched.inject(*task)
+
+    def advance(self, dt: float) -> FastStep:
+        t0 = self.t
+        t1 = t0 + float(dt)
+        k_end = cycle_of(t1 + self.lookahead_s, self.q)
+        while self.k_c < k_end:
+            self._round(k_end)
+        self.t = t1
+        return self._step(t0, t1)
+
+    def _step(self, t0: float, t1: float) -> FastStep:
+        o = self._out
+        self._out = self._new_out()
+        cat = (lambda k, dt_: _cat(o[k], dt_))
+        n = int(sum(len(x) for x in o["t"]))
+        ev = {}
+        if n:
+            p, q = cat("p", np.int64), cat("q", np.int64)
+            lid = cat("lid", np.int64)
+            ev = {"t_s": cat("t", np.float64), "duration_s": cat("dur", np.float64), "release_s": cat("rel", np.float64),
+                  "face": cat("face", np.int64), "band": cat("band", np.int64), "src": np.zeros(n, np.int64),
+                  "p0": p - q, "n_looks": np.ones(n, np.int64), "look_id0": lid, "job": np.full(n, -1, np.int64)}
+            dirs = np.concatenate(o["dir"])
+            hps = cat("hp", np.float64)
+        else:
+            p = lid = np.zeros(0, np.int64)
+            dirs, hps = np.zeros((0, 3)), np.zeros(0)
+        lost = sum(o["lost"], np.zeros(4, np.int64))
+        step = FastStep(t0, t1, self.sched, ev, p, lid, np.arange(n, dtype=np.int64), dirs, hps, lost,
+                        _ev_cat(o["ev"]))
+        step.echoes = o["echoes"]
+        step.detections = o["dets"]
+        step.conf_looks, step.conf_echoes, step.confirm, step.conf_eclipsed = self.cm.drain()
+        step.tracks, step.track_events = self.cm.tm.snapshot(t1), self.cm.tm.drain()
+        step.track_hits = self.cm.tm.drain_hits()
+        return step
+
+    def _eclipsed(self, band: str, t_rx: float) -> bool:
+        sl = self.sched.slots(band)
+        k = int(np.searchsorted(sl[:, 0], t_rx, side="right")) - 1
+        return k >= 0 and sl[k, 0] <= t_rx < sl[k, 1]
+
+    # ------------------------------------------------------------------------------------------------- outcome
+    def _judge(self, lk: Look, echoes: List[Echo], p: int):
+        """radar.loop.outcome.Outcome.look for the echoes (the false alarms apart)."""
+        if not self.p_valid[p]:
+            return list(echoes), []
+        oc = self.outcome
+        sid = self.sched.sector_ids[int(self.sched.p_sector[p])]
+        i = int(self.sched.p_bin[p])
+        st = self.tables.sectors[sid]
+        bm = st.models[i]
+        n, thr = int(st.n_samples[i]), float(st.threshold[i])
+        out, det = [], []
+        for idx, e in enumerate(echoes):
+            snr = oc.mean_snr_db(lk, e) - oc._drawn_losses_db(bm)
+            out.append(replace(e, snr_db=snr))
+            lam = 10.0 ** (snr / 10.0)
+            z = 0.5 * float(oc.rng.noncentral_chisquare(2 * n, max(2.0 * lam, 1e-300)))
+            if z > thr and not self._eclipsed(lk.band, lk.t_s + 2.0 * e.range_km / C_KMPS):
+                det.append(Detection(lk.look_id, lk.t_s, lk.face, lk.band, e.range_km, e.range_rate_mps,
+                                     e.off_u_deg, e.off_v_deg, snr, idx))
+        return out, det
+
+    def _false_alarms(self, lk: Look, p: int, count: int, gate_km: float = math.inf) -> List[Detection]:
+        """count false alarms of the look, drawn as radar.loop.outcome.Outcome.look draws them (its own generator), out to
+        gate_km at most (a body's surface)."""
+        sid = self.sched.sector_ids[int(self.sched.p_sector[p])]
+        i = int(self.sched.p_bin[p])
+        st = self.tables.sectors[sid]
+        bm = st.models[i]
+        n, thr = int(st.n_samples[i]), float(st.threshold[i])
+        r_max, v_max = self.outcome.volume.get(sid, (float(st.r_bin_km[i]), 0.0))
+        if math.isfinite(float(self.p_listen[p])):       # (the relief: out to the farthest range it listens to)
+            r_max = max(r_max, float(self.p_listen[p]))
+        r_max = min(r_max, gate_km)
+        cell = bm.tx_cell * rm.lambda_m(lk.freq_ghz) / rm.ARRAY_ENVELOPE_M if bm.tx_cell > 0.0 else 0.0
+        r = self.rng_fa_d
+        out = []
+        for _ in range(count):
+            rho = 0.5 * math.degrees(cell) * math.sqrt(float(r.random()))
+            ang = 2.0 * math.pi * float(r.random())
+            z = thr + float(r.exponential(1.0))
+            out.append(Detection(lk.look_id, lk.t_s, lk.face, lk.band, float(r.uniform(0.0, r_max)),
+                                 float(r.uniform(-v_max, v_max)), rho * math.cos(ang), rho * math.sin(ang),
+                                 10.0 * math.log10(max(z - n, 1e-3) / n), -1))
+        return out
+
+    # ------------------------------------------------------------------------------------------------- headless
+    def run_to(self, t_end: float, step_s: float = 1.0, progress_cb=None) -> FastStep:
+        """Headless: every step up to t_end gathered in one Step; progress_cb(t, step) after each."""
+        steps = []
+        while self.t < t_end - 1e-12:
+            st = self.advance(min(step_s, t_end - self.t))
+            steps.append(st)
+            if progress_cb is not None:
+                progress_cb(self.t, st)
+        return FastStep.merge(steps, self.sched)

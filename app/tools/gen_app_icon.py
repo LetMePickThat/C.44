@@ -86,7 +86,7 @@ def draw(size: int) -> Image.Image:
 # station 15.4 m behind the nose tip), the lengths drawn at SHIP_PX per metre and the hull radii exaggerated
 # (RADIUS_GAIN) to stay readable; the radiator wings in their steps (RADIATORS, the model's outline, |x| from 9.7 m);
 # the radar panels at the station, tilted 25 deg toward the nose: F1 (top, +X) and F3 (bottom, -X) in profile, each
-# with its watch volume; F2 (+Y) seen from the front on the hull. Colours of the faces: core/geometry.FACE_COLORS.
+# with its watch volume; F2 (+Y) seen from the front on the hull. Colours of the faces: radar/rf/geometry.FACE_COLORS.
 HULL = "#e2e0da"
 F1, F2, F3 = "#2f7fd0", "#e08a1e", "#2fa35a"
 RADIATOR = "#9aa3ad"

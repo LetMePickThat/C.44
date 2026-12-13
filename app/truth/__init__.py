@@ -1,0 +1,1 @@
+"""TRUTH -- the world: propagation, ephemerides, attitudes, the objects' launches and pointing, the geometry, the oracle that answers the radar's looks, the RCS Truth plays. The only segment that knows the truth."""

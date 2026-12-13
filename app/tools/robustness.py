@@ -1,6 +1,6 @@
 """Robustness test of the chain search > confirmation > track (user, 28 October 2026): the plan is sized on the class
 means, as the Pmiss does; the true targets depart from them (RCS spread and aspect, closing speed, rotation,
-fluctuation case, manoeuvre: core/montecarlo.draw_truth). One evaluation mission, never used to tune the model: one
+fluctuation case, manoeuvre: radar/plan/montecarlo.draw_truth). One evaluation mission, never used to tune the model: one
 search sector per class of the library, drawn once from the ranges of [tool.robustness] with its own seed and frozen
 in tools/robustness_mission.json. The plan is cached with the fingerprint of the code (local, tools/.robustness_cache/);
 the test lasts at most tool.robustness.budget_s, the sizes being cut from the stage times of the last run.
@@ -19,10 +19,10 @@ import numpy as np
 
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, _ROOT)
-from core.plan import montecarlo as mcm  # noqa: E402
-from core.plan import optimizer as mo  # noqa: E402
-from core.rf import radar_model as rm  # noqa: E402
-from core.infra.params import P  # noqa: E402
+from radar.plan import montecarlo as mcm  # noqa: E402
+from radar.plan import optimizer as mo  # noqa: E402
+from radar.rf import radar_model as rm  # noqa: E402
+from infra.params import P  # noqa: E402
 
 _T = "tool.robustness."
 MISSION_PATH = os.path.join(_ROOT, "tools", "robustness_mission.json")
@@ -79,8 +79,8 @@ def fingerprint() -> str:
     """Hash of everything the plan depends on: the code, the parameter values (not the simulator's [sim] nor this
     test's own settings, which do not change the plan), the cost table, the mission."""
     h = hashlib.sha256()
-    files = sorted(glob.glob(os.path.join(_ROOT, "core", "**", "*.py"), recursive=True)) + [
-        os.path.join(_ROOT, "core", "estimate", "cost_table.json"), MISSION_PATH]
+    files = sorted(f for d in ("radar", "infra", "cms") for f in glob.glob(os.path.join(_ROOT, d, "**", "*.py"), recursive=True)) + [
+        os.path.join(_ROOT, "radar", "estimate", "cost_table.json"), MISSION_PATH]
     for f in files:
         with open(f, "rb") as fh:
             h.update(fh.read().replace(bytes([13, 10]), bytes([10])))

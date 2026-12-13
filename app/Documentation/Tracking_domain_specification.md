@@ -28,20 +28,20 @@ positions** (`share = gr["pos"] / p_all * n_targets`), in the volume's environme
 
 | Where | What it assumes | Note |
 |---|---|---|
-| `core/infra/mission.py` (header, `_SECTOR_DEFAULTS_NEED`, checks ~l.114, ~l.373) | the brackets are a key of each sector | file format of every mission (test missions, scenarios) |
-| `core/track/tracking.py` `sector_budget` (~l.1462, AT ~l.1622-1745) | per bracket: tracks spread like the search positions, Ku update looks at the bracket's ranges, the volume's class and environment, initiation in the start bracket (`_start_bracket`), losses / re-initiation | the core of the change |
-| `core/track/tracking.py` `budget` (~l.1955) | per volume, per face sums; Ku frequency per volume; peak view (`PEAK`) | |
-| `core/track/tracking.py` confirmation (same function, before AT) | the confirmation of a detection in its volume | **stays per volume**: detections form there |
-| `core/plan/scheduler.py` `_classes` (~l.80-123) | initiation / track-update classes per volume and bracket, `tracks_face` | offline scheduler, timelines |
-| `core/plan/montecarlo.py` (~l.692, 765, 807, 1457) | arrivals and track states per volume / bracket | |
-| `core/plan/allocation.py` (~l.78, 119-134, 458) | track demand per volume (P3), `tracks_tenable` | priorities, shedding |
-| `core/plan/margin.py` (~l.101, 393-406) | reallocation search / tracking per volume and bracket, `tracks_face` | P7 `realloc_mode`, "degrading the search" exists here |
-| `core/plan/validation.py` (~l.153-215, 323) | verdict lines per volume and bracket (tracks held, unreachable) | the slice's complete verdict |
-| `core/estimate/cost_estimate.py` (~l.236-250, 567-598), `core/estimate/cost_profile.py` (~l.445-470) | fast estimate: track split per volume like its positions, peak per bracket | |
-| `core/plan/compute.py` (~l.209-243), `core/infra/report.py`, `core/estimate/diagnosis.py`, `core/track/repoint.py` | per-volume track figures (compute load, report, diagnosis) | |
-| `suite/prep_tab.py` (~l.57, 1405-1464) | bracket editor inside each volume | operator interface |
-| `suite/results_tab.py` (~l.131, 485, 773, 932) | track results per volume and bracket | |
-| `loop/schedule.py` (~l.229), `loop/outcome.py` (~l.164) | RMPv2: the plan's track classes (E1 reserved load until R3) | R3 real tracks: they follow Truth anywhere |
+| `infra/mission.py` (header, `_SECTOR_DEFAULTS_NEED`, checks ~l.114, ~l.373) | the brackets are a key of each sector | file format of every mission (test missions, scenarios) |
+| `radar/track/tracking.py` `sector_budget` (~l.1462, AT ~l.1622-1745) | per bracket: tracks spread like the search positions, Ku update looks at the bracket's ranges, the volume's class and environment, initiation in the start bracket (`_start_bracket`), losses / re-initiation | the core of the change |
+| `radar/track/tracking.py` `budget` (~l.1955) | per volume, per face sums; Ku frequency per volume; peak view (`PEAK`) | |
+| `radar/track/tracking.py` confirmation (same function, before AT) | the confirmation of a detection in its volume | **stays per volume**: detections form there |
+| `radar/plan/scheduler.py` `_classes` (~l.80-123) | initiation / track-update classes per volume and bracket, `tracks_face` | offline scheduler, timelines |
+| `radar/plan/montecarlo.py` (~l.692, 765, 807, 1457) | arrivals and track states per volume / bracket | |
+| `radar/plan/allocation.py` (~l.78, 119-134, 458) | track demand per volume (P3), `tracks_tenable` | priorities, shedding |
+| `radar/plan/margin.py` (~l.101, 393-406) | reallocation search / tracking per volume and bracket, `tracks_face` | P7 `realloc_mode`, "degrading the search" exists here |
+| `radar/plan/validation.py` (~l.153-215, 323) | verdict lines per volume and bracket (tracks held, unreachable) | the slice's complete verdict |
+| `radar/estimate/cost_estimate.py` (~l.236-250, 567-598), `radar/estimate/cost_profile.py` (~l.445-470) | fast estimate: track split per volume like its positions, peak per bracket | |
+| `radar/plan/compute.py` (~l.209-243), `infra/report.py`, `radar/estimate/diagnosis.py`, `radar/track/repoint.py` | per-volume track figures (compute load, report, diagnosis) | |
+| `ui/suite/prep_tab.py` (~l.57, 1405-1464) | bracket editor inside each volume | operator interface |
+| `ui/suite/results_tab.py` (~l.131, 485, 773, 932) | track results per volume and bracket | |
+| `radar/loop/schedule.py` (~l.229), `radar/loop/outcome.py` (~l.164) | RMPv2: the plan's track classes (E1 reserved load until R3) | R3 real tracks: they follow Truth anywhere |
 | tests: `tests/test_physics.py` (~58 places), `tests/testbench.py`, `tests/impact_report.py`, every test mission | brackets per volume | large snapshot impact expected |
 
 ## 3. Steps
@@ -164,8 +164,8 @@ D_coll, the level thresholds and h, the parameter set of each level, s_drop / t_
 ## 3 quater. DI-4 progress (9 December 2026)
 
 DI-4a threat score, DI-4b level parameter sets and DI radius, DI-4c domain and cut-offs, DI-4d1 track file and the
-cost of a track (`core/track/trackfile.py`), DI-4d2 peak of tracks and migration of the brackets, tracks of the file in
-`tracking.budget`, DI-4d3 scheduler, DI-4e exact slice (`core/track/exact_slice.py`), DI-4f fast estimate
+cost of a track (`radar/track/trackfile.py`), DI-4d2 peak of tracks and migration of the brackets, tracks of the file in
+`tracking.budget`, DI-4d3 scheduler, DI-4e exact slice (`radar/track/exact_slice.py`), DI-4f fast estimate
 (`cost_estimate.fast_track_cost`, `track_file_demands`): done, decision journal items 14-22 (the choices marked
 [D] there for the user's review). Next: DI-4g GUI (n_targets_peak / peak_level fields, DI radius), DI-4h N3,
 refreeze, reference cases, MODEL_VERSION 6.54.0, DI-4i docs and the user's check.
@@ -201,16 +201,16 @@ refreeze, reference cases, MODEL_VERSION 6.54.0, DI-4i docs and the user's check
 
 | Module | Role |
 |---|---|
-| `core/track/threat.py` | score S = C^1/3 I^1/3 O^1/3 with floors and overrides, level with hysteresis, `level_params`, `di_radius_km`, `in_domain`, `protected`, `low_since`, `cut_reason`, `cost_per_threat` |
-| `core/track/trackfile.py` | track file (load, save, validate), `sizing_class` (smallest RCS among the plausible classes), `virtual_volume`, `track_cost` (the exact load of one track on its face at its level, `_track_update` of the volume budget; a level the filter cannot hold for the class served at the first higher level, `level_served`) |
-| `core/infra/mission.py` | `peak_bracket`, `migrate_tracking` (brackets -> peak at loading), `normalise_tracking` (also at the start of `optimizer.run`), `strip_derived` (save) |
-| `core/track/tracking.py` | `track_file_loads` (every track priced, tracks over processes, cut-offs), loads added per face in `budget` (`track_file_energy`, `track_file_ku_time`, report `track_file`) |
-| `core/plan/allocation.py` | a demand per kept track: tier `P3 track Lk` (may degrade the search: protected, or realloc_mode PRIO_TRACK) or `P4' track Lk (after the search)` |
-| `core/plan/scheduler.py` | a P3 update class per kept track, ranked by level, before the burn-through P3' |
-| `core/plan/validation.py` | a verdict row per track: held OK, dropped by the policy OK, cut for resources DEGRADED (NOK if protected), beyond the Ku reach ALERT |
-| `core/track/exact_slice.py` | `exact_slice(mission, track_doc, plan=None)`: price, admit (protected, level, cost / S; unused resources, else the search degraded when allowed, else cut), plan the search again under the admitted tracks, complete verdict |
-| `core/estimate/cost_estimate.py` | `fast_track_cost` (the exact update under a cold sky on a table filled as the tracks come), `track_file_demands`, peak brackets in the live estimate (`_with_peak`), the tracks of a file kept in the nominal view |
-| `suite/prep_tab.py` | Tracks at the peak / Peak level in the Volume window, Domain of interest in the mission settings |
+| `cms/threat.py` | score S = C^1/3 I^1/3 O^1/3 with floors and overrides, level with hysteresis, `level_params`, `di_radius_km`, `in_domain`, `protected`, `low_since`, `cut_reason`, `cost_per_threat` |
+| `radar/track/trackfile.py` | track file (load, save, validate), `sizing_class` (smallest RCS among the plausible classes), `virtual_volume`, `track_cost` (the exact load of one track on its face at its level, `_track_update` of the volume budget; a level the filter cannot hold for the class served at the first higher level, `level_served`) |
+| `infra/mission.py` | `peak_bracket`, `migrate_tracking` (brackets -> peak at loading), `normalise_tracking` (also at the start of `optimizer.run`), `strip_derived` (save) |
+| `radar/track/tracking.py` | `track_file_loads` (every track priced, tracks over processes, cut-offs), loads added per face in `budget` (`track_file_energy`, `track_file_ku_time`, report `track_file`) |
+| `radar/plan/allocation.py` | a demand per kept track: tier `P3 track Lk` (may degrade the search: protected, or realloc_mode PRIO_TRACK) or `P4' track Lk (after the search)` |
+| `radar/plan/scheduler.py` | a P3 update class per kept track, ranked by level, before the burn-through P3' |
+| `radar/plan/validation.py` | a verdict row per track: held OK, dropped by the policy OK, cut for resources DEGRADED (NOK if protected), beyond the Ku reach ALERT |
+| `radar/track/exact_slice.py` | `exact_slice(mission, track_doc, plan=None)`: price, admit (protected, level, cost / S; unused resources, else the search degraded when allowed, else cut), plan the search again under the admitted tracks, complete verdict |
+| `radar/estimate/cost_estimate.py` | `fast_track_cost` (the exact update under a cold sky on a table filled as the tracks come), `track_file_demands`, peak brackets in the live estimate (`_with_peak`), the tracks of a file kept in the nominal view |
+| `ui/suite/prep_tab.py` | Tracks at the peak / Peak level in the Volume window, Domain of interest in the mission settings |
 
 ### 5.3 One track list in every method
 
@@ -248,8 +248,8 @@ Accepted by the user on 12 December 2026 (every value [D], refined after the MVP
   (characterisation, probable class, kinematics, proximity) and gives each object a level; the radar only
   **consumes** the level of each track to choose its tracking mode. The identity, the class and the proximity
   judgement are the CMS's.
-- `core/track/threat.py` (the DI-2 model of 9 December) is therefore **CMS logic**: in the play it sits behind a CMS
-  interface (`loop/cms.py`), the only channel through which a level enters the radar.
+- `cms/threat.py` (the DI-2 model of 9 December) is therefore **CMS logic**: in the play it sits behind a CMS
+  interface (`cms/cms.py`), the only channel through which a level enters the radar.
 - **Provisional CMS** (until the real one, gap G): the threat model of 9 December plus an L10 rule (see 6.3), its
   values CMS parameters. It evaluates **every 1 s**; its answer reaches the radar **0.1 s** later. The radar sends
   its own estimates only (position, velocity, accuracies, characterisation), never Truth.
@@ -266,7 +266,7 @@ Accepted by the user on 12 December 2026 (every value [D], refined after the MVP
 - A TWS track holds only if the revisit of its volume is at most its level's period (**B1**); otherwise it is
   served in Ku. A TWS track that **leaves its search volume switches to Ku tracking**.
 - The plan applies the same rule (**C**): the TWS tracks (L0-L3) cost no Ku time in the DI track loads and the exact
-  slice (`core/track/tracking.py`, the allocation).
+  slice (`radar/track/tracking.py`, the allocation).
 - L1-L8 stay interpolated between L0 and L9; L10 is its own section `[threat.level_L10]` (L9's values, period
   0.1 s), protected like L8-L9.
 
@@ -276,7 +276,7 @@ The CMS gives L10 to a track at L9 whose KKV class is plausible (`p_min`) and th
 condition no longer holds (the levels' hysteresis).
 
 ### 6.4 The tracker in the play (F1-F12)
-1. One track manager shared by both engines (`loop/track.py`), wired like the confirmations (each update a task
+1. One track manager shared by both engines (`radar/loop/track.py`), wired like the confirmations (each update a task
    injected in the face's queue; the Python engine the reference; same tracks in both engines).
 2. Opening: a successful confirmation opens a track; initial state from its measures (Ku direction and range,
    radial velocity), transverse uncertainty from the volume's sizing class (never an identity).
@@ -329,7 +329,7 @@ comparison).
 The radar measures, the CMS judges (6.1): the track report carries the radar's measures and no class; the CMS
 returns the level and, for the display, its probable classes. Values [D].
 
-### 7.1 G1, radar characterisation (`loop/track.py`, `loop/confirm.py`)
+### 7.1 G1, radar characterisation (`radar/loop/track.py`, `radar/loop/confirm.py`)
 - S RCS of each associated S detection: its SNR less the radar's own constant at that range, scan and offset (the SNR
   of a 0 dBsm echo), the mean range / Doppler / velocity losses added back, the estimate's noise of n samples
   (a generator of its own: the confirmations' draws unchanged). The partition beam's TX loss is not added back (a
@@ -341,7 +341,7 @@ returns the level and, for the display, its probable classes. Values [D].
   chi-square quantile `char_nis_p` = 0.99 (ratio > 1: detected), and its Gaussian-equivalent z for the threat model.
 - Speed and its 1 sigma.
 
-### 7.2 G2, class probabilities by the CMS (`loop/cms.py` `classify`)
+### 7.2 G2, class probabilities by the CMS (`cms/cms.py` `classify`)
 - Bayes over the `[targets.*]` library less `cms.class_excluded` (ST: a simulation and test object, never a class
   the radar meets; user, 13 December 2026), equal priors, every CMS tick, floor `cms.class_floor` = 0.01.
 - RCS per band against the class's (its mean over the aspect table, spread = the class spread and the aspect spread),

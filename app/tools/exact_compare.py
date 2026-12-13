@@ -20,8 +20,8 @@ Options (user, 12 November 2026: the first run on the main PC was stopped when t
                 worker (Windows SetProcessWorkingSetSizeEx, hard max): above it Windows pages to disk, the run goes
                 slower but goes on, the rest of the RAM stays free. Total = (1 + N) x X.
   --no-cache    do not use the resume cache.
-Resume cache: each volume solve (optimizer._optimise_task, deterministic) is saved to tools/.exact_compare_cache/ as
-soon as it is done, keyed by its inputs and by a fingerprint of core/, sim/ and the .toml files; a run cut short is
+Resume cache: each volume solve (optimizer._optimise_task, deterministic) is saved to cache/tools/exact_compare/ as
+soon as it is done, keyed by its inputs and by a fingerprint of radar/, sim/ and the .toml files; a run cut short is
 started again with the same command and re-reads the solves already done (identical result). A changed code or
 parameter file gives other keys: the stale entries are never reused (delete the folder to free the disk).
 RAM: every 30 s <result>.mem.txt gets the current and peak working set of the main process and of the workers and
@@ -65,9 +65,9 @@ if __name__ != "__main__" and os.environ.get(_CAP_ENV):   # a spawned worker (mo
     if "NOT" in _msg:
         print("worker: " + _msg, flush=True)
 
-from core.plan import compute, margin  # noqa: E402
-from core.plan import optimizer as mo  # noqa: E402
-from core.track import tracking as trk  # noqa: E402
+from radar.plan import compute, margin  # noqa: E402
+from radar.plan import optimizer as mo  # noqa: E402
+from radar.track import tracking as trk  # noqa: E402
 from sim import document as doc_m                      # noqa: E402
 
 
@@ -135,14 +135,14 @@ def watch_ram(path: str, period_s: float = 30.0) -> None:
 # ---- resume cache over the volume solves --------------------------------------------------------------------------
 
 def fingerprint() -> str:
-    """Hash of the code and parameters the exact run depends on: core/ (calibration cache of the estimate left out),
+    """Hash of the code and parameters the exact run depends on: radar/ (calibration cache of the estimate left out),
     sim/, the .toml files of app/."""
     h = hashlib.sha256()
     files = []
-    for sub in ("core", "sim"):
+    for sub in ("radar", "infra", "cms", "truth", "sim"):
         for root, dirs, names in os.walk(os.path.join(APP, sub)):
             dirs[:] = sorted(d for d in dirs if d != "__pycache__")
-            files += [os.path.join(root, n) for n in names if n != ".calibration_cache.json" and not n.endswith(".pyc")]
+            files += [os.path.join(root, n) for n in names if n != "calibration_cache.json" and not n.endswith(".pyc")]
     files += [os.path.join(APP, n) for n in os.listdir(APP) if n.endswith(".toml")]
     for p in sorted(files):
         h.update(os.path.relpath(p, APP).encode())
@@ -271,7 +271,8 @@ def main(argv: list) -> int:
         mo.MAX_WORKERS = int(opt["--workers"])
     steps(f"workers {mo.MAX_WORKERS} (this run), resume cache {'off' if '--no-cache' in opt else 'on'}")
     if "--no-cache" not in opt:
-        install_cache(os.path.join(APP, "tools", ".exact_compare_cache"), steps)
+        from infra.paths import CACHE_DIR
+        install_cache(os.path.join(CACHE_DIR, "tools", "exact_compare"), steps)
     watch_ram(dest + ".mem.txt")
     steps(f"load {os.path.basename(scen)}")
     mission, _alerts = doc_m.mission_for_calc(doc_m.load(scen))

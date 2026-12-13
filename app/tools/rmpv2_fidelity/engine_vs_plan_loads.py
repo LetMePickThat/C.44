@@ -6,8 +6,8 @@ import sys
 def main():
     sys.path.insert(0, ".")
     from sim import radar_run as rr
-    from loop.engine import Engine, tables_cache_path
-    from core.plan import scheduler as sch
+    from radar.loop.engine import Engine, tables_cache_path
+    from radar.plan import scheduler as sch
     setup = rr.prepare("scenarios/KKV test.json")
     eng = Engine(setup.inputs, setup.mission, seed=1, tables_path=tables_cache_path(setup.plan_cache))
     res = setup.inputs.plan["result"]

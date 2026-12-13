@@ -25,7 +25,7 @@ def test_pointer_turns_an_inertial_volume_and_loses_beyond_the_face():
     """A1: an inertial volume's pointing seen from a ship turning about Z is the planned one turned back by the angle
     turned (R^T d), within 1e-6 between two slices (first-order rate correction); a ship-frame volume is not
     turned; A3: a pointing turned beyond its face's scan limit is lost."""
-    from loop.pointing import Pointer, face_normals
+    from radar.loop.pointing import Pointer, face_normals
     mission = {"global": {"nav": [{"q_ship_to_icrf": [1.0, 0.0, 0.0, 0.0]}]},
                "sectors": [{"id": "A", "frame": "inertial"}, {"id": "B"}]}
     p = Pointer(mission, _spin_nav(10.0), ["A", "B"])
@@ -50,7 +50,7 @@ def test_pointer_turns_an_inertial_volume_and_loses_beyond_the_face():
 
 
 def _frame_inputs(res, nav):
-    from loop.interface import Echo, RadarInputs
+    from radar.loop.interface import Echo, RadarInputs
     plan = {"version": 1, "t_s": None, "mission_sig": "test", "result": res}
 
     def oracle(lk):
@@ -62,8 +62,8 @@ def _frame_inputs(res, nav):
 @pytest.fixture(scope="module")
 def small_plan():
     import json
-    from core.infra import mission as md
-    from core.plan import optimizer as mo
+    from infra import mission as md
+    from radar.plan import optimizer as mo
     sec = dict(md.new_sector([]), eps_min_deg=-60.0, eps_max_deg=60.0, phi_min_deg=0.0, phi_max_deg=90.0,
                range_km=500.0)
     mission = {"global": md.empty_mission()["global"], "sectors": [sec]}
@@ -76,8 +76,8 @@ def test_engines_turn_the_looks(small_plan, tmp_path):
     that does not turn, exactly the looks of the ship-frame volume (non-regression); with the ship turning about Z,
     the fast and Python engines transmit the same turned looks (the planned direction turned back by the angle
     turned), and the looks turned beyond their face are lost and counted, not transmitted."""
-    from loop import engine as le
-    from loop import fastengine as fe
+    from radar.loop import engine as le
+    from radar.loop import fastengine as fe
     base, res = small_plan
     mission = copy.deepcopy(base)
     mission["sectors"][0]["frame"] = "ship"
@@ -134,7 +134,7 @@ def test_engines_turn_the_looks(small_plan, tmp_path):
 def test_attitude_triggers_a_replan():
     """A4: the play plans again when the ship has turned by replan_attitude_deg since the plan's instant, seen in its
     navigation; not without navigation or below the angle; one re-plan per turn (spec 8.15)."""
-    from loop import replan as lr
+    from radar.loop import replan as lr
     assert lr.turned_deg(_spin_nav(1.0), 1.0, 4.0) == pytest.approx(3.0, abs=1e-9)
     # a slow turn (below replan_settle_dps): due as soon as the angle is reached
     slow = 0.5 * lr.REPLAN_SETTLE_DPS
@@ -152,7 +152,7 @@ def test_attitude_triggers_a_replan():
 def test_pointer_exact_with_the_navigation_of_many_instants():
     """A1 with RadarInputs.nav_many: every look turned exactly at its own instant (no slice): an inertial volume's
     pointing is R(t)^T d to 1e-12; a velocity-frame volume follows the orbit's axes."""
-    from loop.pointing import Pointer, face_normals
+    from radar.loop.pointing import Pointer, face_normals
 
     def many(ts):
         ts = np.asarray(ts, float)

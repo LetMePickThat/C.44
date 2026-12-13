@@ -7,8 +7,8 @@ import time
 
 import pytest
 
-from core.infra.params import P
-from sim import scenario as scn
+from infra.params import P
+from truth import scenario as scn
 
 
 def _base() -> dict:
@@ -103,7 +103,7 @@ def test_scenario_editor_forms(tmp_path):
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PyQt5.QtWidgets import QApplication, QComboBox
     app = QApplication.instance() or QApplication([])
-    from suite.scenario_tab import ActionList, FormWidget, ScenarioTab
+    from ui.suite.scenario_tab import ActionList, FormWidget, ScenarioTab
     tab = ScenarioTab(view=False)
     assert tab.messages.item(0).text() == "Scenario valid"
     tab.add_object()
@@ -133,12 +133,12 @@ def test_scenario_editor_forms(tmp_path):
 
 def test_scenario_editor_rcs_file():
     """Step F (F3): the form of an object and of a group offers its RCS file: the class's default (shown with its
-    model, FR for a KKV), every table of assets/rcs, or the class's approximate model ("none"); the default writes no
+    model, FR for a KKV), every table of assets/truth/rcs, or the class's approximate model ("none"); the default writes no
     key, the others the key rcs_file, and the scenario stays valid."""
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PyQt5.QtWidgets import QApplication, QComboBox
     app = QApplication.instance() or QApplication([])
-    from suite.scenario_tab import ScenarioTab
+    from ui.suite.scenario_tab import ScenarioTab
     tab = ScenarioTab(view=False)
     tab.add_object()
     tab.add_group()
@@ -168,7 +168,7 @@ def test_scenario_editor_launches():
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PyQt5.QtWidgets import QApplication, QPushButton
     app = QApplication.instance() or QApplication([])
-    from suite.scenario_tab import ActionList, ScenarioTab
+    from ui.suite.scenario_tab import ActionList, ScenarioTab
 
     def actions(tab):
         ml = tab.form_holder.findChild(ActionList)
@@ -214,7 +214,7 @@ def test_scenario_editor_launches_in_the_tree():
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PyQt5.QtWidgets import QApplication
     app = QApplication.instance() or QApplication([])
-    from suite.scenario_tab import ActionList, ScenarioTab
+    from ui.suite.scenario_tab import ActionList, ScenarioTab
     tab = ScenarioTab(view=False)
     tab.tree.setCurrentItem(tab.n_ship)
     ml = tab.form_holder.findChild(ActionList)
@@ -250,8 +250,8 @@ import math  # noqa: E402
 
 import numpy as np  # noqa: E402
 
-from core.rf import radar_model as rm  # noqa: E402
-from sim import propagate as prop  # noqa: E402
+from radar.rf import radar_model as rm  # noqa: E402
+from truth import propagate as prop  # noqa: E402
 
 MU = 398600.4418
 
@@ -435,7 +435,7 @@ def test_ship_manoeuvres():
 
 
 # ----------------------------------------------------------------------------- attitudes by waypoints (pass S3a)
-from sim import attitude as att  # noqa: E402
+from truth import attitude as att  # noqa: E402
 
 
 def _att_sc(duration: float, wps: list, objects=None, step: float = 0.1) -> dict:
@@ -519,7 +519,7 @@ def test_target_tracking_unfinished_slew_and_ship_frame_state():
 
 def test_object_flies_waypoints_toward_the_ship(monkeypatch):
     """G2 bis: a KKV flies waypoints too (its own agility since D1-Q5); aimed at "ship", its nose follows the ship."""
-    from sim import kkv_pointing as kpt       # the perfect aim (no pointing jitter, section 9)
+    from truth import kkv_pointing as kpt       # the perfect aim (no pointing jitter, section 9)
     monkeypatch.setattr(kpt, "KP", dataclasses.replace(kpt.KP, jitter=False))
     k = {"id": "K", "class": "KKV",
          "state": {"type": "relative", "range_km": 300.0, "phi_deg": 30.0, "eps_deg": 10.0, "v_close_mps": 5000.0,
@@ -534,11 +534,11 @@ def test_object_flies_waypoints_toward_the_ship(monkeypatch):
 
 
 # ----------------------------------------------------------------------------- geometry (pass S3b)
-from core.rf import environment as env  # noqa: E402
-from core.plan import optimizer as opt  # noqa: E402
-from core.rf import frames  # noqa: E402
-from sim import ephemeris as eph  # noqa: E402
-from sim import geometry as geo  # noqa: E402
+from radar.rf import environment as env  # noqa: E402
+from radar.plan import optimizer as opt  # noqa: E402
+from radar.rf import frames  # noqa: E402
+from truth import ephemeris as eph  # noqa: E402
+from truth import geometry as geo  # noqa: E402
 
 
 def test_face_of_rule():
@@ -584,7 +584,7 @@ def test_aspect_rcs_direction_and_structure(monkeypatch):
     deg plus its offset; its direction in the ship frame is the one it was placed at; the structure loss is the face's
     blockage table; a GENERIC points its nose along its inertial velocity; a DEBRIS tumbles at its rotation rate; drawn
     offsets are reproducible and within the truncation."""
-    from sim import kkv_pointing as kpt       # the perfect aim (no pointing jitter, section 9)
+    from truth import kkv_pointing as kpt       # the perfect aim (no pointing jitter, section 9)
     monkeypatch.setattr(kpt, "KP", dataclasses.replace(kpt.KP, jitter=False))
     objs = [{"id": "K", "class": "KKV", "rcs_offset_db": 1.5, "rcs_file": "none",
              "state": {"type": "relative", "range_km": 500.0, "phi_deg": 45.0, "eps_deg": 5.0, "v_close_mps": 3000.0}},
@@ -622,11 +622,11 @@ def test_aspect_rcs_direction_and_structure(monkeypatch):
 
 
 def test_rcs_truth_table():
-    """Step F (F-1 to F-4): the FR truth table (assets/rcs, SER_CALCULATOR/tools/export_truth.py) holds the radar's S
+    """Step F (F-1 to F-4): the FR truth table (assets/truth/rcs, SER_CALCULATOR/tools/export_truth.py) holds the radar's S
     and Ku bands on a 0.5 deg grid; sigma(psi) is PV at psi 0, PH at 90 deg and cos^2 PV + sin^2 PH + 2 sin cos C
     between; linear in power between two frequencies; aspect(): a direction to the radar along the body +Z is el 0 az
     0, +X az 90, +Y el 90, the field along the body Y at the nose psi 0 (V), along X psi 90 deg (H)."""
-    from sim import rcs_truth as rt
+    from truth import rcs_truth as rt
     assert "FR" in rt.models() and rt.class_files().get("KKV") == "FR"
     t = rt.table("FR")
     assert t.step == 0.5 and t.el[0] == -90.0 and t.el[-1] == 90.0 and t.az[0] == 0.0 and t.az[-1] == 359.5
@@ -659,8 +659,8 @@ def test_geometry_reads_the_rcs_files(monkeypatch):
     the RCS is the table at the nose for the angle of the transmitted field (the owner face's e_v) from its V (body
     Y); a roll of 90 deg swaps V and H; no class offset, the scenario's rcs_offset_db added; rcs_file "none" gives
     the class model back; an unknown rcs_file is refused (the perfect aim: no pointing jitter)."""
-    from sim import rcs_truth as rt
-    from sim import kkv_pointing as kpt
+    from truth import rcs_truth as rt
+    from truth import kkv_pointing as kpt
     monkeypatch.setattr(kpt, "KP", dataclasses.replace(kpt.KP, jitter=False))
     base = {"class": "KKV", "state": {"type": "relative", "range_km": 50.0, "phi_deg": 0.0, "eps_deg": 0.0,
                                       "v_close_mps": 0.0}}
@@ -729,8 +729,8 @@ def test_kkv_pointing_jitter_in_geometry(monkeypatch, tmp_path):
     its angle off the nose oscillates (0.71 deg per axis, 1 sigma) and its RCS read in the FR table varies; the same
     at every run; Truth.attitude and the geometry agree; the preview's geometry gives the same; the trajectory is
     unchanged; a journal keeps the terms; jitter = false gives the perfect aim back."""
-    from sim import engine
-    from sim import kkv_pointing as kpt
+    from truth import engine
+    from truth import kkv_pointing as kpt
     objs = [{"id": "A", "class": "KKV", "state": {"type": "relative", "range_km": 50.0, "phi_deg": 0.0,
                                                   "eps_deg": 0.0, "v_close_mps": 0.0},
              "attitude": [{"t_s": 0.0, "attitude": {"type": "target", "id": "ship", "roll_deg": 0.0}}]}]
@@ -810,8 +810,8 @@ def test_ephemerides_against_meeus():
 
 
 # ----------------------------------------------------------------------------- navigation, sky, journal (pass S4)
-from core.rf import sky as skym  # noqa: E402
-from sim import engine  # noqa: E402
+from radar.rf import sky as skym  # noqa: E402
+from truth import engine  # noqa: E402
 from sim import run as simrun  # noqa: E402
 
 MISSION = os.path.join(os.path.dirname(__file__), "missions", "mission_example.json")
@@ -886,7 +886,7 @@ def test_sky_and_mission_at_t():
 def test_radar_drift_meter():
     """RMPv2 R5-min M18: at t_nav the world has not moved from the plan (attitude 0 deg, every face's sky gap 0 dB);
     later, the attitude turned is the angle between the two attitudes and a face without a look has no gap."""
-    from sim import radar_drift as rd
+    from truth import radar_drift as rd
     sc = _orbit_sc(20.0, [])
     tr = prop.propagate(sc)
     meter = rd.DriftMeter(sc, tr, 2.0, -25.0)
@@ -941,8 +941,8 @@ def test_manoeuvre_node():
     a handle held pulled changes the delta-v along its axis, the box shows it; a time typed in the box moves the node;
     the node dragged along the path changes the time; the body's planned trajectory follows at once."""
     app = _qt()
-    from suite.scenario_tab import ActionList, ScenarioTab
-    from suite import maneuver_node as mn
+    from ui.suite.scenario_tab import ActionList, ScenarioTab
+    from ui.suite import maneuver_node as mn
     tab = ScenarioTab()
     k = {"id": "K", "class": "KKV", "manoeuvres": [{"type": "impulse", "t_s": 20.0, "dv_mps": [0.0, 0.0, 0.0],
                                                     "frame": "pnr"}],
@@ -1004,7 +1004,7 @@ def test_multitracks():
     screen are drawn as one symbol with a doubled outline, their number under it, one data box; another identity
     stays apart; a zoom in splits them; a click on one shows its members in the Info box."""
     app = _qt()
-    from suite import sim_view as sv
+    from ui.suite import sim_view as sv
     objs = [{"id": f"K{k}", "class": "KKV", "identity": "hostile",
              "state": {"type": "relative", "range_km": 500.0 + 0.2 * k, "phi_deg": 30.0, "eps_deg": 10.0,
                        "v_close_mps": 0.0}} for k in range(4)]
@@ -1072,7 +1072,7 @@ def test_grouping_toggle():
     a multitrack; off, every object keeps its own symbol and no multitrack is formed; greyed without the symbols;
     each view keeps its own setting."""
     app = _qt()
-    from suite import sim_view as sv
+    from ui.suite import sim_view as sv
     objs = [{"id": f"K{k}", "class": "KKV", "identity": "hostile",
              "state": {"type": "relative", "range_km": 500.0 + 0.2 * k, "phi_deg": 30.0, "eps_deg": 10.0,
                        "v_close_mps": 0.0}} for k in range(4)]
@@ -1107,8 +1107,8 @@ def test_tree_and_view_selection():
     group's member or on OWNSHIP chooses it (its group) in the tree, the view keeping the member clicked; a choice
     in the tree selects the body in the view."""
     app = _qt()
-    from suite.scenario_tab import ScenarioTab
-    from suite.sim_view import OWNSHIP
+    from ui.suite.scenario_tab import ScenarioTab
+    from ui.suite.sim_view import OWNSHIP
     tab = ScenarioTab()
     objs = [{"id": "A", "class": "KKV", "state": {"type": "relative", "range_km": 300.0, "phi_deg": 30.0,
                                                    "eps_deg": 10.0, "v_close_mps": 0.0}}]
@@ -1150,8 +1150,8 @@ def test_manoeuvre_mark_selects_everywhere():
     action list and shows its node; a group's manoeuvre is marked on its first member; an appearance's mark chooses
     the body only."""
     app = _qt()
-    from suite.scenario_tab import ActionList, ScenarioTab
-    from suite.sim_view import OWNSHIP
+    from ui.suite.scenario_tab import ActionList, ScenarioTab
+    from ui.suite.sim_view import OWNSHIP
     tab = ScenarioTab()
     objs = [{"id": "A", "class": "KKV", "state": {"type": "relative", "range_km": 300.0, "phi_deg": 30.0,
                                                    "eps_deg": 10.0, "v_close_mps": 0.0},
@@ -1208,7 +1208,7 @@ def test_labels_behind_the_camera_blank():
     """A label whose point lies behind the camera is not drawn (user, 8 November 2026: vtkLabeledDataMapper drew it
     mirrored onto the screen, data boxes of bodies out of sight piled up in the sky); it comes back in front."""
     import pyvista as pv
-    from suite.sim_view import _Labels
+    from ui.suite.sim_view import _Labels
     p = pv.Plotter(off_screen=True, window_size=(400, 300))
     p.camera.position, p.camera.focal_point, p.camera.up = (0.0, 0.0, 10.0), (0.0, 0.0, 0.0), (0.0, 1.0, 0.0)
     lab = _Labels(p, "#ffffff", 12, box=True)
@@ -1226,7 +1226,7 @@ def test_event_marks_follow_the_classification():
     classification, which needs no propagation (user, 29 October 2026)."""
     app = _qt()
     from vtkmodules.util.numpy_support import vtk_to_numpy
-    from suite import sim_view as sv
+    from ui.suite import sim_view as sv
     o = {"id": "K", "class": "KKV", "identity": "hostile", "t_appear_s": 5.0,
          "manoeuvres": [{"type": "impulse", "t_s": 10.0, "dv_mps": [1.0, 0.0, 0.0], "frame": "pnr"}],
          "state": {"type": "relative", "range_km": 300.0, "phi_deg": 30.0, "eps_deg": 10.0, "v_close_mps": 0.0}}
@@ -1283,7 +1283,7 @@ def test_action_list():
     waypoints sorted by time in the scenario (the first without a slew rate); an object of class KKV flies waypoints
     on demand (toward the ship by default) and goes back to its class attitude without them."""
     app = _qt()
-    from suite.scenario_tab import ActionList, FormWidget, ScenarioTab
+    from ui.suite.scenario_tab import ActionList, FormWidget, ScenarioTab
     tab = ScenarioTab(view=False)
     tab.tree.setCurrentItem(tab.n_ship)
     wl = tab.form_holder.findChild(ActionList)
@@ -1331,7 +1331,7 @@ def test_sim_view_offscreen(tmp_path):
     lists the events, plays and steps, informs on an object and the ship, computes in the background and replays a
     journal."""
     app = _qt()
-    from suite.sim_view import CENTRAL, DYN, OWNSHIP, VIEW_COLORS, VIEW_PROFILES, VOL, SimView
+    from ui.suite.sim_view import CENTRAL, DYN, OWNSHIP, VIEW_COLORS, VIEW_PROFILES, VOL, SimView
     objs = [{"id": "K", "class": "KKV", "t_appear_s": 2.0, "manoeuvres": [{"type": "pn", "start_range_km": 30.0}],
              "state": {"type": "relative", "range_km": 60.0, "phi_deg": 45.0, "eps_deg": 5.0, "v_close_mps": 4000.0}},
             {"id": "D", "class": "DEBRIS", "state": {"type": "relative", "range_km": 300.0, "phi_deg": 200.0,
@@ -1340,7 +1340,7 @@ def test_sim_view_offscreen(tmp_path):
     tr = prop.propagate(sc)
     g = geo.geometry(sc, tr)
     v = SimView()
-    from core.infra import mission as cm
+    from infra import mission as cm
     v.set_mission(cm.load_mission(MISSION))           # D: the mission being edited, drawn in the ship view
     v.show_run(sc, tr, g, "test")
     names = list(v.plotter.actors)
@@ -1384,7 +1384,7 @@ def test_sim_view_offscreen(tmp_path):
     v.set_time(0.0)
     assert {"body_earth", "body_earth_atm", "body_moon", "body_sun"} <= set(names)
     # a celestial body selected: its orbit and those of the bodies orbiting it (user, 29 October 2026)
-    from suite.sim_view import BODY_SEL
+    from ui.suite.sim_view import BODY_SEL
     def orbits():                                       # the orbits drawn: one actor each (its part near t)
         return sorted(n[len(DYN) + 6:-5] for n, e in v._dyn.items()
                       if n.startswith(DYN + "orbit_") and n.endswith("_near") and e[2].GetVisibility())
@@ -1398,7 +1398,7 @@ def test_sim_view_offscreen(tmp_path):
     assert np.linalg.norm(near - v._bodies_at()["earth"], axis=1).min() < 1.0     # (km: its part near t)
     v.select(None)                                      # nothing selected: the central body's orbit alone
     assert orbits() == ["earth"]
-    from suite.sim_view import BODY_PARENT
+    from ui.suite.sim_view import BODY_PARENT
     v.cb_all_orbits.setChecked(True)                    # "all orbits": every body's, whatever the selection
     assert len(orbits()) == len([b for b in BODY_PARENT if b in v._bodies_shown()])   # (the bodies shown)
     v.cb_all_orbits.setChecked(False)
@@ -1518,7 +1518,7 @@ def test_sim_view_offscreen(tmp_path):
     v.set_centre("K")                   # ship view centred on an object
     assert np.allclose(v.plotter.camera.GetFocalPoint(), v._screen_pts["K"], atol=1e-9)
     v.set_centre(CENTRAL)
-    from suite import sim_view as sv_
+    from ui.suite import sim_view as sv_
     # 1:1 scale (the only one, user 29 October 2026): an object at its true range (km) from the ship
     v.set_time(10.0)
     r, _ = geo.states_at(tr, 10.0)
@@ -1722,7 +1722,7 @@ def test_major_moons():
         el = eph._MOONS[n]
         r = np.linalg.norm(eph.satellite_planetocentric_km(n, T))
         assert el["a_km"] * (1 - el["e"]) * 0.999 < r < el["a_km"] * (1 + el["e"]) * 1.001
-    from suite import sim_view as sv
+    from ui.suite import sim_view as sv
     mesh = sv._phobos_mesh()
     if mesh is not None:
         ext = np.ptp(mesh.points, axis=0)
@@ -1760,7 +1760,7 @@ def test_any_central_body():
 def test_identity_colours_match_the_symbology():
     """The objects' colours by classification are the identity frames' colours of the symbology."""
     import importlib.util
-    from suite.sim_view import IDENTITY_COLORS
+    from ui.suite.sim_view import IDENTITY_COLORS
     spec = importlib.util.spec_from_file_location("gen_symbols", os.path.join(ROOT, "tools", "gen_symbols.py"))
     sym = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(sym)
@@ -1770,7 +1770,7 @@ def test_identity_colours_match_the_symbology():
 
 def test_ship_name():
     """The ship is named (default OWNSHIP), renamable without propagating; no object may take its name."""
-    from suite.sim_view import _renaming
+    from ui.suite.sim_view import _renaming
     sc = scn.normalise(_base())
     assert sc["ship"]["name"] == scn.ship_name(sc) == "OWNSHIP"
     new = copy.deepcopy(sc)
@@ -1785,7 +1785,7 @@ def test_ship_name():
 def test_no_propagation_for_non_physical_changes():
     """A renaming, a classification (identity) or the scenario's name: no propagation; a characterisation (class),
     a value of the dynamics: propagation."""
-    from suite.sim_view import _renaming
+    from ui.suite.sim_view import _renaming
     old = scn.normalise(_base())
     new = copy.deepcopy(old)
     new["objects"][0]["identity"] = "hostile"
@@ -1854,8 +1854,8 @@ def test_load_propagates_and_problems_block_play():
     November 2026), not with problems; while the validation fails Play is greyed and Space does nothing; a closing
     window stops the preview to come (user, 30 October 2026)."""
     app = _qt()
-    from suite.scenario_tab import ScenarioTab
-    from suite.scenario_tab import new_scenario as scn_tab_new
+    from ui.suite.scenario_tab import ScenarioTab
+    from ui.suite.scenario_tab import new_scenario as scn_tab_new
     tab = ScenarioTab()
     v = tab.preview
     tab._set_scenario(scn_tab_new(), None)
@@ -1879,7 +1879,7 @@ def test_read_only_view_has_no_own_clock():
     instant is the preparation's playback."""
     app = _qt()                                         # (kept: a QApplication dropped at once kills the process)
     from PyQt5.QtWidgets import QShortcut
-    from suite import sim_view as sv
+    from ui.suite import sim_view as sv
     v = sv.SimView(read_only=True)
     v.sc = {}                                           # (a run shown: the guard, not the missing scenario, refuses)
     v.toggle_play()
@@ -1893,8 +1893,8 @@ def test_window_closes_during_the_playback():
     """No frame after the window's close: the playback's timer would draw without a render window (user, 30 October
     2026)."""
     app = _qt()
-    from gui.scenario_window import ScenarioWindow
-    from suite.scenario_tab import new_scenario as scn_tab_new
+    from ui.gui.scenario_window import ScenarioWindow
+    from ui.suite.scenario_tab import new_scenario as scn_tab_new
     w = ScenarioWindow()
     v = w.scenario.preview
     w.scenario._set_scenario(scn_tab_new(), None)
@@ -1912,7 +1912,7 @@ def test_window_closes_during_the_playback():
 def test_labels_in_double_precision():
     """The labels' points in double precision: in single, 31 m steps at the Moon's range shook them when zoomed in."""
     app = _qt()
-    from suite import sim_view as sv
+    from ui.suite import sim_view as sv
     from vtkmodules.vtkCommonCore import VTK_DOUBLE
     v = sv.SimView()
     lab = sv._Labels(v.plotter, "#ffffff", 15)
@@ -1927,8 +1927,8 @@ def test_main_window_fits_the_screen(monkeypatch):
     never larger than the screen."""
     app = _qt()
     from PyQt5.QtCore import QRect, Qt
-    from core.infra import mission as md
-    from suite import main_window as mw
+    from infra import mission as md
+    from ui.suite import main_window as mw
 
     class _Screen:
         def __init__(self, r):
@@ -1956,9 +1956,9 @@ def test_shared_selection():
     is the one of the Results (verdict tree, per-sector table) and back; a face (its load column) is the verdict's
     face branch; the selected volume's outline is drawn thick; setting the same selection again emits nothing."""
     app = _qt()
-    from core.infra import mission as md
-    from suite import main_window as mw
-    from suite.scene_view import sector_actor_names
+    from infra import mission as md
+    from ui.suite import main_window as mw
+    from ui.suite.scene_view import sector_actor_names
     here = os.path.dirname(__file__)
     m = md.load_mission(os.path.join(here, "missions", "mission_synthetic_mix.json"))
     win = mw.MainWindow(m)
@@ -1993,9 +1993,9 @@ def test_scenario_tab_layout():
     the 3D view; the view's controls in the playback bar, the events as marks on its slider; its files, main action and status handed to the window (menu, header,
     status bar)."""
     app = _qt()
-    from suite.scenario_tab import ScenarioTab
-    from suite.scenario_tab import new_scenario as scn_tab_new
-    from suite.sim_view import OWNSHIP
+    from ui.suite.scenario_tab import ScenarioTab
+    from ui.suite.scenario_tab import new_scenario as scn_tab_new
+    from ui.suite.sim_view import OWNSHIP
     tab = ScenarioTab()
     assert not tab.loaded and tab.left_col.isHidden() and tab.preview.view_panel.isHidden()   # P1: the view alone
     tab._set_scenario(scn_tab_new(), None)                                    # (New: after its properties dialog)
@@ -2065,7 +2065,7 @@ def test_kept_exact_calculations():
     """5.7 F1 (user, 29 November 2026): every exact calculation kept with the mission. M1 the same instant of the
     same mission replaced, of an edited mission both kept, another instant added; M2 no cap; M3 stale ones kept and
     said so; M4 the last made shown first; the former single-calculation section read as a list of one."""
-    from suite import kept_results as kr
+    from ui.suite import kept_results as kr
 
     def e(t, sig, tag):
         return {"exact": {"tag": tag}, "computed": tag, "t_s": t, "mission_sig": sig, "mission": {}}
@@ -2110,7 +2110,7 @@ def test_kept_exact_calculations_marks_on_the_profile():
     from PyQt5.QtGui import QMouseEvent
     from PyQt5.QtWidgets import QApplication
     app = QApplication.instance() or QApplication([])
-    from suite import profile_tab as pt
+    from ui.suite import profile_tab as pt
     tl = pt.Timeline()
     tl.resize(800, 300)
     tl.set_profile({"t_s": [0.0, 50.0, 100.0], "duration_s": 100.0, "volumes": {}, "faces": {}, "events": []})
@@ -2136,7 +2136,7 @@ def test_document_navigation_from_the_scenario():
     """Step B: with a scenario, the mission computed carries the navigation of the scenario's ship at t_nav_s (its
     orbit state at that instant); without one, the mission as typed."""
     from sim import document as doc
-    from core.infra import mission as cm
+    from infra import mission as cm
     mission = cm.load_mission(MISSION)
     m0, _ = doc.mission_for_calc(doc.Document(dict(mission, t_nav_s=5.0)))
     assert "t_nav_s" not in m0 and m0.get("global", {}).get("nav") == mission.get("global", {}).get("nav")
@@ -2154,7 +2154,7 @@ def test_document_navigation_from_the_scenario():
 def test_encounter_nodes_and_closest_approach():
     """P70: two circular orbits 20 deg apart, at one speed: nodes half a period apart, the planes' angle, and the closest
     approach at the same instant (at the second node, where the two bodies meet)."""
-    from sim import encounter as enc
+    from truth import encounter as enc
     ts = np.linspace(0.0, 6000.0, 6001)
     w, inc = 2.0 * math.pi / 6000.0, math.radians(20.0)
     a = 2000.0 * np.c_[np.cos(w * ts), np.sin(w * ts), 0.0 * ts]
@@ -2213,8 +2213,8 @@ def test_kkv_launch_parameters():
     """Phase 6, A1: [sim.kkv_launch] is read and checked at load time; derived values of the flight (burn time
     12.2 s, 300 m/s of DACS during the burn, 79.06 g at most, NISO layout 128 cells per block, 0.80 m gap, 17.20 m
     used along a 17.40 m deck); an inconsistent file is refused with a clear message."""
-    from core.infra.params import ParamError
-    from sim import kkv_launch as kl
+    from infra.params import ParamError
+    from truth import kkv_launch as kl
     k = kl.KKV
     g = 9.80665
     assert k.motor_accel_mps2 == pytest.approx(25 * g) and k.dacs_accel_mps2 == pytest.approx(75 * g)
@@ -2321,11 +2321,11 @@ def test_kkv_launch_rows_and_cells(monkeypatch):
     over to the other), at the cell on the ship's attitude from its centre of gravity; an enemy ship's at its centre;
     identity of the launcher; a checkpoint taken up gives the same run (the nominal ejection: no dispersion)."""
     import numpy as np
-    from sim import kkv_launch as kl
+    from truth import kkv_launch as kl
     monkeypatch.setattr(kl, "KKV", dataclasses.replace(kl.KKV, dispersion=False))
-    from core.rf import environment as env
-    from sim import kkv_launch as kl
-    from sim import propagate as prop
+    from radar.rf import environment as env
+    from truth import kkv_launch as kl
+    from truth import propagate as prop
     rel = lambda phi: {"type": "relative", "range_km": 200.0, "phi_deg": phi, "eps_deg": 0.0, "v_close_mps": 0.0}
     sc = _base()
     sc["meta"]["duration_s"] = 40.0
@@ -2391,7 +2391,7 @@ def test_kkv_launch_dispersion_ejection_speed(monkeypatch):
     """Launch dispersion, step 1 (user, 6 December 2026): the KKVs of one enemy salvo (one launch point, one instant)
     leave at ejection speeds drawn around eject_speed_mps (eject_speed_sigma_mps, from the scenario seed and the KKV's
     id: the same at every run), so their paths differ; dispersion = false gives the one nominal speed back."""
-    from sim import kkv_launch as kl
+    from truth import kkv_launch as kl
     monkeypatch.setattr(kl, "KKV", dataclasses.replace(kl.KKV, ignition_sigma_s=0.0))   # (all still coasting at 1.1 s)
     sc = _base()
     sc["meta"]["duration_s"] = 2.0
@@ -2423,7 +2423,7 @@ def test_kkv_launch_dispersion_ejection_direction(monkeypatch):
     """Launch dispersion, step 2 (user, 6 December 2026): the KKVs of one enemy salvo leave in directions tilted from
     the launch normal (eject_dir_sigma_deg per axis), their noses along them (tip-off), from the one launch point;
     without dispersion, one direction for all."""
-    from sim import kkv_launch as kl
+    from truth import kkv_launch as kl
     sc = _base()
     sc["meta"]["duration_s"] = 2.0
     sc["groups"] = []
@@ -2460,7 +2460,7 @@ def test_kkv_launch_dispersion_ignition_delay(monkeypatch):
     ignition_delay_s (ignition_sigma_s, at least 10 % of the nominal), its burn its delta-v over its own motor
     acceleration (step 4); the record gives
     it; without dispersion, the nominal delay for all."""
-    from sim import kkv_launch as kl
+    from truth import kkv_launch as kl
     sc = _base()
     sc["meta"]["duration_s"] = 20.0
     sc["groups"] = []
@@ -2493,7 +2493,7 @@ def test_kkv_launch_dispersion_motor_accel(monkeypatch):
     drawn around motor_accel_mps2 (motor_accel_sigma_pct, not clipped), its delta-v fixed: the burn lasts
     motor_dv_mps / that acceleration, the record gives the full delta-v after burn-out; the same at every run;
     without dispersion, the nominal acceleration and burn time for all."""
-    from sim import kkv_launch as kl
+    from truth import kkv_launch as kl
     sc = _base()
     sc["meta"]["duration_s"] = 20.0
     sc["groups"] = []
@@ -2531,9 +2531,9 @@ def test_kkv_pointing_jitter_law():
     sums of sines (0.5 deg each, 1 sigma): RMS sqrt(0.5^2 + 0.5^2) deg per axis over a long time, frequencies in
     0.2-2 Hz, the same at every call, another KKV another draw; the quaternion turns the attitude in the body frame;
     jitter = false: no rotation; bad values refused at load time."""
-    from core.rf import frames
-    from core.infra.params import ParamError
-    from sim import kkv_pointing as kp
+    from radar.rf import frames
+    from infra.params import ParamError
+    from truth import kkv_pointing as kp
     k = kp.KP
     tm = kp.terms(7, "E/KKV#0")
     m = 2 * k.n_sines
@@ -2568,9 +2568,9 @@ def test_kkv_launch_pitchover_and_burn(monkeypatch):
     checkpoint taken up in the burn gives the same run (the nominal flight: no dispersion)."""
     import math
     import numpy as np
-    from sim import kkv_launch as kl
+    from truth import kkv_launch as kl
     monkeypatch.setattr(kl, "KKV", dataclasses.replace(kl.KKV, dispersion=False))
-    from sim import propagate as prop
+    from truth import propagate as prop
     k = kl.KKV
     sc = _base()
     sc["meta"]["duration_s"] = 30.0
@@ -2617,8 +2617,8 @@ def test_kkv_launch_guidance_and_dacs():
     a checkpoint taken up during the guidance gives the same run."""
     import math
     import numpy as np
-    from sim import kkv_launch as kl
-    from sim import propagate as prop
+    from truth import kkv_launch as kl
+    from truth import propagate as prop
     k = kl.KKV
 
     def scenario(acc_mps2):
@@ -2669,12 +2669,12 @@ def test_kkv_launch_truth_record(monkeypatch):
     and a checkpoint taken up (the nominal flight: no dispersion)."""
     import json
     import math
-    from sim import kkv_launch as kl
+    from truth import kkv_launch as kl
     monkeypatch.setattr(kl, "KKV", dataclasses.replace(kl.KKV, dispersion=False))
     import numpy as np
-    from sim import engine
-    from sim import kkv_launch as kl
-    from sim import propagate as prop
+    from truth import engine
+    from truth import kkv_launch as kl
+    from truth import propagate as prop
     k = kl.KKV
     sc = _base()
     sc["meta"]["duration_s"] = 90.0
@@ -2734,8 +2734,8 @@ def test_kkv_launch_numpy_equals_numba(monkeypatch):
     """Phase 6, C6: a scenario with launched KKVs gives the same paths with the compiled kernels (sim.use_numba) and
     with the numpy code (the records to the bit on the desktop, the miss distances to rounding)."""
     import numpy as np
-    from sim import fast
-    from sim import propagate as prop
+    from truth import fast
+    from truth import propagate as prop
     if not fast.USE_NUMBA:
         pytest.skip("numba not installed or sim.use_numba false")
     sc = _kkv_engagement(n=3)
@@ -2754,8 +2754,8 @@ def test_kkv_launch_numpy_equals_numba(monkeypatch):
 def test_kkv_launch_enemy_intercepts_the_ship():
     """Phase 6, C6: a KKV launched by an enemy ship at the ownship ("ship") ejects from its 10 m point, flies its
     pitch-over, burn and guidance, and hits NISO's centre of gravity (miss below 1 m), its DACS within budget."""
-    from sim import kkv_launch as kl
-    from sim import propagate as prop
+    from truth import kkv_launch as kl
+    from truth import propagate as prop
     sim = prop.LiveSim(_kkv_engagement(enemy=True)).run()
     r = sim.truth().kkv["K1/KKV#0"]
     assert r["launched"] and r["block"] is None and r["pitchover_end_time_s"] is not None
@@ -2770,7 +2770,7 @@ def test_kkv_launch_live_edit_resumes_as_a_full_run():
     import copy
     import numpy as np
     from sim import live
-    from sim import propagate as prop
+    from truth import propagate as prop
     sc = _kkv_engagement(n=2)
     for change in (lambda s: s["ship"]["launches"].append({"t_s": 32.0, "n": 1, "target": "K1", "block": "auto"}),
                    lambda s: s["ship"]["launches"][0].__setitem__("n", 3)):
@@ -2793,8 +2793,8 @@ def test_kkv_launch_attitude_in_truth():
     the geometry's nose (G5) is its body Z, no longer its velocity relative to the ship; a checkpoint taken up gives
     the same recorded attitudes."""
     import numpy as np
-    from sim import geometry as sgeo
-    from sim import propagate as prop
+    from truth import geometry as sgeo
+    from truth import propagate as prop
     sc = _kkv_engagement()
     sim = prop.LiveSim(sc).run()
     tr = sim.truth()
@@ -2830,10 +2830,10 @@ def test_kkv_launch_in_the_editor_preview(monkeypatch):
     computation (miss below 1 m), pitch-over end within a step, DACS spent within 15 %; the salvo previews quickly
     (the nominal flight: no dispersion)."""
     import time
-    from sim import kkv_launch as kl
+    from truth import kkv_launch as kl
     monkeypatch.setattr(kl, "KKV", dataclasses.replace(kl.KKV, dispersion=False))
     from sim import preview as pv
-    from sim import propagate as prop
+    from truth import propagate as prop
     for n, enemy in ((16, False), (1, True)):
         sc = _kkv_engagement(n=n, enemy=enemy)
         t0 = time.perf_counter()
@@ -2866,14 +2866,14 @@ def test_standalone_kkv_attitude_thrust(monkeypatch):
     never above slew_rate_dps); below kkv_launch.thrust_min_mps2 (0.1 m/s2) and without target its attitude is held;
     with a pn manoeuvre not started its seeker is on its target; the paths are those without the attitude (V1); numpy
     = numba and a checkpoint taken up give the same recorded attitudes."""
-    from sim import kkv_pointing as kpt       # the perfect aim (no pointing jitter, section 9)
+    from truth import kkv_pointing as kpt       # the perfect aim (no pointing jitter, section 9)
     monkeypatch.setattr(kpt, "KP", dataclasses.replace(kpt.KP, jitter=False))
     import math
     import numpy as np
-    from sim import fast
-    from sim import geometry as sgeo
-    from sim import kkv_launch as kl
-    from sim import propagate as prop
+    from truth import fast
+    from truth import geometry as sgeo
+    from truth import kkv_launch as kl
+    from truth import propagate as prop
 
     def nose(tr, t):
         return tr.attitude("K1", t)[:, 2]
@@ -2930,12 +2930,12 @@ def test_kkv_waypoints_use_the_kkv_agility(monkeypatch):
     slew_accel_dps2: 360 deg/s, 360 deg/s2), a SHIP by the ownship's repointing.*: a 180 deg turn asked at 300 deg/s is
     valid for a KKV only, flown faster than the ship's bound and never above 360 deg/s; rate_dps above 360 refused;
     numpy = numba."""
-    from sim import kkv_pointing as kpt       # the perfect aim (no pointing jitter, section 9)
+    from truth import kkv_pointing as kpt       # the perfect aim (no pointing jitter, section 9)
     monkeypatch.setattr(kpt, "KP", dataclasses.replace(kpt.KP, jitter=False))
     import math
-    from sim import fast
-    from sim import kkv_launch as kl
-    from core.infra.params import P
+    from truth import fast
+    from truth import kkv_launch as kl
+    from infra.params import P
 
     def sc(cls, rate):
         k = {"id": "K", "class": cls,
