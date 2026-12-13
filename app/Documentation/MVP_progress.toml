@@ -11,7 +11,7 @@
 [meta]
 title = "Radar project: progress, path to the MVP"
 mvp = "R5-min: minimal playable RMPv2 on KKV test (clock, Truth / radar view, raw detections), after 6.4-DI and R1 h"
-updated = "2026-12-12"
+updated = "2026-12-13"
 
 # group "pre": the work before this repository (folders of Documents/TLW outside RADARv6; RADARv5 is OBSOLETE as a
 # source of values: inventory only, user 9 December 2026). The V6.x numbers of the RADARv5 branch (January 2026) are a
@@ -332,6 +332,7 @@ tasks = [
   { id = "TH-1", after = ["MP-8"], domain = "radar", title = "Cooling 2050 (V6.56.0): loops 35 -> 55 C, face loop 200 L/s / 2500 L (8.0 MW), backend loop 31 L/s, pumps 1 %, ship rejection 35 MW (to confirm), front end at the loop temperature", state = "doing", owner = "claude", date = "2026-12-12", note = "coded and documented; test_physics: frozen references moved by T_sys +0.04 dB, N3 refreeze needed" },
   { id = "TH-2", after = ["TH-1"], domain = "radar", title = "Heat followed in time during the play, search shed (P5 then P4) when the loop buffer is spent", state = "done", owner = "claude", date = "2026-12-12", note = "N3 91 min after the revert to V6.57.1, snapshots refrozen (12 Dec late evening)" },
   { id = "TH-3", after = ["TH-2"], domain = "radar", title = "Optimistic but credible 2050 transmit set (V6.57.0): S 1 kW / Ku 50 W peak, duty 0.45, face maximum 8.48 MW, radar 33.9 MW, cooling resized (15 MW)", state = "done", owner = "user", date = "2026-12-12", note = "applied and refrozen (78e0264), then set aside by the user the same evening: back to the optimistic values (V6.57.1)" },
+  { id = "MP-stamp", after = ["MP-8"], title = "Mission plans stamped with the parameter values: a set computed before a change of radar_system.toml is neither played nor taken again (state parameters changed)", state = "done", owner = "claude", date = "2026-12-13", note = "405b55f" },
 ]
 
 [[phase]]
@@ -352,6 +353,9 @@ tasks = [
   { id = "SK-G2", after = ["SK-G1"], title = "G2 class probabilities by the CMS: Bayes over the [targets.*] library (RCS, fluctuation, manoeuvre, speed), equal priors, floor 0.01", state = "done", owner = "claude", date = "2026-12-12", note = "coded and tested: cms/cms.py classify (Bayes, floor 0.01, class_meas_sd_db 1 dB, class_eps 0.01 [D]); manoeuvre sticky in the CMS" },
   { id = "SK-G3", after = ["SK-G2"], title = "G3 CMS behaviour: manoeuvre cue, separation (5 km, 10 s), identity unknown by default", state = "done", owner = "claude", date = "2026-12-12", note = "coded and tested: manoeuvre z to the intent, separation 5 km / 10 s, identity unknown by default" },
   { id = "SK-G4", after = ["SK-G2"], title = "G4 display: probable class on the track label, probabilities in the data box", state = "doing", owner = "claude", date = "2026-12-12", note = "coded: class and probability on the track label, class counts and the top threat's classes in the data box; on-screen check by the user pending" },
+  { id = "SK-Ku", after = ["SK-G4"], domain = "gui", title = "Ku plots of the track hits, identity colours (pending yellow by default), radar options (beams off, false alarms, S / Ku plots, datablocks)", state = "done", owner = "claude", date = "2026-12-13", note = "6b48d9f; journal v6 with dir_meas (7ba58cd)" },
+  { id = "SK-view", after = ["SK-Ku"], domain = "gui", title = "Views: track velocity as a free-fall curve under the local gravity (no arrowhead), trails box beside Display object trails, truth objects not picked in the Radar view, double-click centres on a track", state = "doing", owner = "claude", date = "2026-12-13", note = "368d01c, d8ff589; curve without arrowhead and centring on a track coded, check offscreen then commit" },
+  { id = "SK-KKVcls", after = ["SK-G2"], title = "KKV tracks characterised DECOY: the truth RCS (calculator file) barely fluctuates, the CMS library expects SW3/4", state = "doing", owner = "both", date = "2026-12-13", note = "diagnosed; remedy: segments R-1 / R-2, then threat library L-1 / L-2" },
   { id = "SK-E-fix", after = ["SK-E"], title = "Three test_confirm defects: fast engine step bound, eclipse test with pulse trains, known-plot gate floor of one S beamwidth (user)", state = "done", owner = "claude", date = "2026-12-12", note = "fast engine round capped at the step end, eclipse test without trains, known-plot gate max(3 sigma, 1 S beamwidth); test_confirm passes" },
   { id = "BUF-1", domain = "radar", title = "S buffer 25 J (2 ms) vs 50 J (4 ms) on a far ship volume (tools/buffer_compare)", state = "done", owner = "both", date = "2026-12-12", note = "8 cases (5c5f93e): 50 J marginal; user: keep 25 J, add 2 and 3 ms to the pulse grid" },
   { id = "SK-B", title = "B. Online resource manager (live energy / time / compute, shedding, admission, re-plan triggers, face handover of the search)", state = "todo", owner = "both" },
@@ -377,6 +381,21 @@ tasks = [
   { id = "G4-check", title = "Screen trial of the Mission layer by the user", state = "todo", owner = "user" },
   { id = "G5", title = "Play layer: the radar played, read-only (its functions framed with the user, MVP first)", state = "todo", owner = "both" },
   { id = "G6", title = "Harmonisation: menus, shortcuts, status bars; graphics memory and play rate measured", state = "todo", owner = "both" },
+]
+
+[[phase]]
+group = "mvp"
+id = "SEG"
+domain = "found"
+title = "Segments and threat library (user, 13 December 2026: Truth, RF layer, CMS never tangled)"
+spec = "Roadmap.md (Project layout by segment), Decision_journal.md"
+tasks = [
+  { id = "R-1", after = ["SK-G4"], title = "Project files by segment: truth/, radar/ (rf, plan, estimate, track, loop), cms/, sim/, infra/, ui/; former module paths only for old pickles", state = "done", owner = "claude", date = "2026-12-13", note = "247a8c9; parameter stamp unchanged, mission plans kept" },
+  { id = "CACHE", title = "Every cache of the app in app/cache/ by segment (infra/paths.py)", state = "done", owner = "claude", date = "2026-12-13", note = "247a8c9" },
+  { id = "TIERS", domain = "valid", title = "Two test tiers: a plain run leaves the slow tier out (tests/slow_tests.json, > 10 s, rebuilt by every N3); the giants shrunk next", state = "doing", owner = "claude", date = "2026-12-13", note = "50 slow tests of 511; fast tier timed now; shrinking the giants to frame with the user" },
+  { id = "R-2", title = "[targets.*] split into [radar.design_targets.*], [truth.classes.*], [cms.library.*] (same values); import rules of the segments tested; the CMS call out of radar/loop", state = "todo", owner = "both" },
+  { id = "L-1", title = "Threat library (CMS): several RCS maps per class (models of KKV, ships...), separate from the maps Truth plays", state = "todo", owner = "both" },
+  { id = "L-2", title = "Characterisation of a track against the library (RCS, band ratio, fluctuation, speed, speed relative to the launcher, manoeuvre capability); passing distance and closing in the threat only; rallying cue in place of the manoeuvre cue", state = "todo", owner = "both" },
 ]
 
 [[phase]]
