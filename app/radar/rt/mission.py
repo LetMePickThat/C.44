@@ -237,9 +237,10 @@ class LiveMission:
         results = []
 
         def overlap(sid: str, sec_p: dict, vp: dict) -> dict:
-            okey = (sid, id(vp["_plan_obj"]), mo.sector_geometry_key(sec_p), sec_p.get("_relief"))
+            # (keyed by the plan's content: a surface volume's plan is a new object at every call, _plan_to_bins)
+            okey = (sid, _digest(vp), mo.sector_geometry_key(sec_p), sec_p.get("_relief"))
             fov = self._overlap.get(okey)
-            if fov is not None and fov[0] is vp["_plan_obj"]:
+            if fov is not None:
                 return fov[1]
             # (the same reuse rule as the relief: the face overlap feeds the moves only)
             near = self._ov_last.get((sid, sec_p.get("_relief")))
