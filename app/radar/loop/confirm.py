@@ -41,6 +41,7 @@ from radar.track import tracking as trk
 from infra.params import P
 
 from .interface import Look
+from .outcome import AMB_ON
 from .schedule import plan_ref
 
 C_KMPS = 299792.458
@@ -466,6 +467,12 @@ class ConfirmManager:
         if pri > 0.0:
             if delay < length:
                 lost = (delay % pri) < tau
+            elif AMB_ON:
+                # (range ambiguity, user 13 December 2026: Documentation/Range_ambiguity_model.md section 4) a look
+                # placed on a predicted range listens for its echo where it returns, at t + 2R / c for its first pulse
+                # (the radar unfolds the range with the prediction): eclipsed if the band transmits then (the rule
+                # before tested t + train + delay mod PRI, not an instant the echo returns at beyond the train)
+                lost = self.eclipsed is not None and bool(self.eclipsed(lk.band, lk.t_s + delay))
             else:
                 lost = self.eclipsed is not None and bool(self.eclipsed(lk.band, lk.t_s + length + delay % pri))
         else:
