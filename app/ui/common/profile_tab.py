@@ -32,7 +32,7 @@ import math
 import os
 from typing import Callable, Dict, List, Optional
 
-from PyQt5.QtCore import QPointF, QRectF, QThread, Qt, pyqtSignal
+from PyQt5.QtCore import QPointF, QRectF, QThread, QTimer, Qt, pyqtSignal
 from PyQt5.QtGui import QColor, QPainter, QPen, QPolygonF
 from PyQt5.QtWidgets import (QAbstractItemView, QHBoxLayout, QHeaderView, QLabel, QProgressBar, QPushButton, QSplitter,
                              QTableWidget,
@@ -254,12 +254,27 @@ class ProfileTab(QWidget):
         self.badge = uc.source_badge("estimate", "along the flight plan",
                                      tip="Each instant by the fast estimate (recalibrated where REFERENCE calculations "
                                          "exist); the instants recomputed exactly say so in the events table")
-        head = QHBoxLayout()
+        # a left column, as the other pages (user, 13 December 2026: the window's File | Tools | Help on top of each
+        # page's left column): the source, the commands, the progress and the state, stacked; the profile the rest
+        b = self.badge                                 # (the column's width, the text wrapped: the prep's way)
+        b.setMinimumWidth(0)
+        b.setMaximumWidth(16777215)
+        b.setWordWrap(True)
+        b.setProperty("elide_w", 1 << 20)
+        uc.set_source(b, "estimate", "along the flight plan", tip=b.toolTip())
+        self.status.setWordWrap(True)
+        column = QWidget()
+        head = QVBoxLayout(column)
+        head.setContentsMargins(4, 4, 4, 4)
         head.addWidget(self.badge)
-        head.addWidget(self.b_compute)
-        head.addWidget(self.b_cancel)
-        head.addWidget(self.bar, 1)
-        head.addWidget(self.status, 2)
+        keys = QHBoxLayout()
+        keys.addWidget(self.b_compute)
+        keys.addWidget(self.b_cancel)
+        keys.addStretch(1)
+        head.addLayout(keys)
+        head.addWidget(self.bar)
+        head.addWidget(self.status)
+        head.addStretch(1)
         self.timeline = Timeline()
         self.timeline.picked.connect(self._pick)
         self.timeline.exact_picked.connect(self.exact_picked)
@@ -283,10 +298,39 @@ class ProfileTab(QWidget):
         split.addWidget(lower)
         split.setStretchFactor(0, 3)
         split.setStretchFactor(1, 2)
+        self.splitter = QSplitter(Qt.Horizontal)       # (the window puts its keys on top of the column)
+        self.splitter.addWidget(column)
+        self.splitter.addWidget(split)
+        self.splitter.setChildrenCollapsible(False)
+        self.splitter.setStretchFactor(0, 0)
+        self.splitter.setStretchFactor(1, 1)
+        self._column = column
         lay = QVBoxLayout(self)
-        lay.addLayout(head)
-        lay.addWidget(split, 1)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.addWidget(self.splitter, 1)
+        theme.on_hmi(self.splitter, lambda _s: QTimer.singleShot(0, self.fit_columns))
         self.refresh_availability()
+
+    def column_width(self) -> int:
+        """px: the left column two standard keys wide (Recompute, Cancel), at least what its content needs."""
+        holder = self.splitter.widget(0)
+        m = self._column.layout().contentsMargins()
+        return max(holder.minimumSizeHint().width(),
+                   2 * uc.std_key_size(self.fontMetrics()).width() + 12 + m.left() + m.right())
+
+    def fit_columns(self) -> None:
+        """The column at the width it needs, the profile the rest."""
+        total = self.splitter.width()
+        if total <= 0:
+            return
+        side = self.column_width()
+        self.splitter.setSizes([side, max(0, total - side)])
+
+    def showEvent(self, ev) -> None:  # noqa: N802 -- fitted when first shown (the page hidden at start)
+        super().showEvent(ev)
+        if not getattr(self, "_fitted_shown", False):
+            self._fitted_shown = True
+            QTimer.singleShot(0, self.fit_columns)
 
     # ------------------------------------------------------------------ computation
     def refresh_availability(self) -> None:

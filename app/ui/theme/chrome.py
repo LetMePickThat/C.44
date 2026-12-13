@@ -203,13 +203,26 @@ def keys_on_column(split, bar: QMenuBar):
     return holder
 
 
-def column_foot(holder, hint: str, lines) -> QLabel:
+def keys_to(holder, bar: QMenuBar) -> None:
+    """The function keys moved on top of another column made by keys_on_column (a window whose pages each have their
+    own left column, the mission preparation's: the one bar follows the page shown)."""
+    lay = holder.layout()
+    if lay.indexOf(bar) != 0:
+        lay.insertWidget(0, bar)                     # (taken out of the column it was in)
+    bar.setVisible(True)
+
+
+def column_foot(holder, hint: Optional[str], lines) -> Optional[QLabel]:
     """The foot of the left column, as the Player's (user, 13 December 2026: no status bar; the state and its progress
-    bar on one line, a 1 px grey rule above, the start hint on its own line until a file is opened, no file name: it
-    is in the window's title). holder: the column (keys_on_column); lines: rows of (widget, stretch). Returns the
-    hint's label (the window hides it once a file is opened)."""
+    bar on one line, a 1 px grey rule above, no file name: it is in the window's title). holder: the column
+    (keys_on_column); lines: rows of (widget, stretch). hint: a start hint on its own line until a file is opened;
+    None for none (user, 13 December 2026: the start hints removed, the rule just above the remaining lines). Returns
+    the hint's label (the window hides it once a file is opened), None without one; a foot with no line at all is not
+    built (no rule either)."""
     from PyQt5.QtWidgets import QFrame, QHBoxLayout, QVBoxLayout, QWidget
     from ui.theme import tokens as tk
+    if not hint and not lines:
+        return None
     rule = QFrame()
     rule.setFrameShape(QFrame.HLine)
     rule.setFixedHeight(1)
@@ -218,9 +231,11 @@ def column_foot(holder, hint: str, lines) -> QLabel:
     fl = QVBoxLayout(foot)
     fl.setContentsMargins(4, 4, 4, 4)
     fl.setSpacing(2)
-    label = QLabel(hint)
-    label.setWordWrap(True)
-    fl.addWidget(label)
+    label = None
+    if hint:
+        label = QLabel(hint)
+        label.setWordWrap(True)
+        fl.addWidget(label)
     for row in lines:
         line = QHBoxLayout()
         line.setSpacing(6)

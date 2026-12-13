@@ -17,10 +17,10 @@ import json
 import os
 from typing import List, Optional, Tuple
 
-from PyQt5.QtCore import QThread, Qt, pyqtSignal
+from PyQt5.QtCore import QThread, QTimer, Qt, pyqtSignal
 from PyQt5.QtGui import QColor
 from PyQt5.QtWidgets import (
-    QAbstractItemView, QCheckBox, QComboBox, QDialog, QFileDialog, QGroupBox, QHBoxLayout, QHeaderView, QLabel, QMessageBox, QPushButton,
+    QAbstractItemView, QCheckBox, QComboBox, QDialog, QFileDialog, QFrame, QGroupBox, QHBoxLayout, QHeaderView, QLabel, QMessageBox, QPushButton,
     QScrollArea, QSplitter, QTableWidget, QTableWidgetItem, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget,
 )
 
@@ -208,6 +208,13 @@ class ResultsTab(QWidget):
         self.cb_metric = QComboBox()                   # in the view's "3D view" panel (pass V2)
         self.cb_metric.addItems(["Achieved RR / target RR", "Energy % of this sector (worst face)",
                                  "Energy % of the face total (most loaded face)"])
+        # (the options' column at the view options' width, not at the longest choice's: cut in the box, whole in its
+        # list and in the tooltip; user 13 December 2026, the three columns)
+        self.cb_metric.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.cb_metric.setMinimumContentsLength(14)
+        self.cb_metric.currentTextChanged.connect(self.cb_metric.setToolTip)
+        self.cb_metric.setToolTip(self.cb_metric.currentText())
+        theme.on_hmi(self.cb_metric, lambda cb: cb.view().setMinimumWidth(cb.view().sizeHintForColumn(0) + 24))
         self.cb_metric.currentIndexChanged.connect(lambda _i: self._update_scene())
         self.view = SceneView(self.grid, face_opacity=0.18, sector_opacity=0.55)
         n = frames.parse_nav(self.mission.get("global", {}).get("nav"))
@@ -216,6 +223,22 @@ class ResultsTab(QWidget):
         self.view.hide_all_sectors.connect(lambda: self._set_all_sectors_visible(False))
         self.view.add_panel_row(uc.labelled("Colour by", self.cb_metric))
         lv.addWidget(self.view)
+        # (no "Use this instant" here: it did nothing, the results are of a mission already computed; its width
+        # went to the results column, user 13 December 2026)
+        self.view.bt_use.setVisible(False)
+        # three columns (user, 13 December 2026, as the Player): the view's options on the left (the window puts its
+        # function keys on top of them), the 3D view in the centre, the results on the right
+        opts = QScrollArea()
+        opts.setWidgetResizable(True)
+        opts.setFrameShape(QFrame.NoFrame)
+        opts.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        opts_inner = QWidget()
+        opts.setWidget(opts_inner)
+        ov = QVBoxLayout(opts_inner)
+        ov.addWidget(self.view.view_panel())         # the view's options (pass V2), in their own column
+        ov.addStretch(1)
+        self._opts, self._opts_inner = opts, opts_inner
+        splitter.addWidget(opts)
         splitter.addWidget(left)
 
         panel = QScrollArea()
@@ -260,7 +283,6 @@ class ResultsTab(QWidget):
         self._kept_row = uc.labelled("Kept calculation", kept_box)
         self._kept_row.setVisible(False)
         v.addWidget(self._kept_row)
-        v.addWidget(self.view.view_panel())         # the view's options, at the top of the side column (pass V2)
         v.addWidget(self._build_verdict_group())
         v.addWidget(self._build_sector_table_group())
         v.addWidget(self._build_bin_table_group())
@@ -270,8 +292,41 @@ class ResultsTab(QWidget):
         v.addStretch(1)
         splitter.addWidget(panel)
         splitter.setChildrenCollapsible(False)
-        splitter.setStretchFactor(0, 3)
-        splitter.setStretchFactor(1, 2)
+        splitter.setStretchFactor(0, 0)
+        splitter.setStretchFactor(1, 1)               # (a wider window grows the view, not the columns)
+        splitter.setStretchFactor(2, 0)
+        self.splitter, self._panel, self._panel_inner = splitter, panel, inner
+        QTimer.singleShot(0, self.fit_columns)
+        theme.on_hmi(splitter, lambda _s: QTimer.singleShot(0, self.fit_columns))   # (again at each HMI SIZE)
+
+    def showEvent(self, ev) -> None:  # noqa: N802 -- the columns fitted when first shown (reopened, the tab hidden)
+        super().showEvent(ev)
+        if not getattr(self, "_fitted_shown", False):
+            self._fitted_shown = True
+            QTimer.singleShot(0, self.fit_columns)
+
+    def options_width(self) -> int:
+        """px: the options column just wide enough for the view's options (no sideways scrolling)."""
+        return self._opts_inner.minimumSizeHint().width() + self._opts.verticalScrollBar().sizeHint().width()
+
+    def panel_width(self) -> int:
+        """px: the results column at the width its content needs, its vertical scroll bar counted."""
+        return self._panel_inner.minimumSizeHint().width() + self._panel.verticalScrollBar().sizeHint().width() + 2
+
+    def fit_columns(self) -> None:
+        """As the Player's fit: the options and the results at the width they need, the 3D view the rest; on a
+        narrow screen the results column gives way first (it scrolls sideways), the view keeps its least width."""
+        split = getattr(self, "splitter", None)
+        if split is None or split.width() <= 0:
+            return
+        holder = split.widget(0)                      # (the window's column round the options, with its keys)
+        side = max(self.options_width(), holder.minimumSizeHint().width())
+        holder.setMinimumWidth(side)
+        info = self.panel_width()
+        view_min = self.view.minimumSizeHint().width()
+        total = split.width() - 2 * split.handleWidth()
+        info = max(200, min(info, total - side - view_min))
+        split.setSizes([side, max(view_min, total - side - info), info])
 
     def _build_verdict_group(self) -> QGroupBox:
         """Step 5.3 (P1): the mission verdict, the limiting resource and every constraint in alert or failed."""
