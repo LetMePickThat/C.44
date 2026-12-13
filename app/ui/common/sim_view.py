@@ -3388,8 +3388,9 @@ class SimView(QWidget):
         moon_geo = pos_b["moon"] - pos_b["earth"]
         # the ship view's rule (user, 12 December 2026): the reference body, the body it turns about, the bodies
         # turning about it and the Sun only; the others hidden, neither sphere nor dot (KKV test: Sun, Earth, Moon)
-        # CEL OBJS off (user, 13 December 2026, the switch now in the global view too): the central body alone
-        keep = set(self._bodies_shown()) if self.cb_bodies.isChecked() else {self.truth.body.name}
+        # CEL OBJS off (user, 13 December 2026, the switch now in the global view too): no body at all, the central
+        # one included (it showed with its map whatever PART / FULL)
+        keep = set(self._bodies_shown()) if self.cb_bodies.isChecked() else set()
         for name in ("sun", "earth", "moon") + tuple(PLANET_NAMES.values()) + tuple(MOON_DATA):
             extra = {"saturn": ("body_saturn_rings",), "earth": ("body_earth_atm",),
                      "sun": ("body_sun_halo", "body_sun_limb")}.get(name, ())
