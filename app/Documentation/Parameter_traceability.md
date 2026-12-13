@@ -5,7 +5,7 @@ This document is **generated** by `tools/gen_param_trace.py` at the end of every
 - Model version: **V6.57.1**
 - Stamp of the values: `d528d0e400635b66`
 - Stamp of the statuses: `5267e58d24331d7c`
-- Generated on 2026-12-13, at commit `f31953b`
+- Generated on 2026-12-13, at commit `d5ca449`
 - Entries: 610 of the model and the simulator (V: 544, D: 66, ?: 0), 452 settings of the tool
 - Readers recorded in: case_mission_environment, case_mission_example, case_mission_example_csv, case_mission_frames, case_mission_redundancy_demo, case_mission_sky_demo, case_mission_synthetic_mix, case_mission_target_library, case_mission_veille500, case_model, cost_table, self_test, suite
 - Parameters read only when a module is loaded (a module constant): 201. For those, the reader given is the module, not the function in which the value acts.
@@ -365,7 +365,7 @@ Changes of value and of status:
 | `link_trsa_tbps` | 4 | Tbit/s | V | 2026-10-25 | `radar/plan/compute.py`: (module load) | Compute and data | C5: capacity of one TRSA -> face link |
 | `face_input_tbps` | 400 | Tbit/s | V | 2026-10-25 | `radar/plan/compute.py`: (module load) | Compute and data | C5: input capacity of the face processor |
 | `memory_tb` | 4 | TB | V | 2026-10-25 | `radar/plan/compute.py`: (module load) | Compute and data | memory of the face processor for the coherent buffers (user, after step 4.4): optimistic end of 0.5-4 TB for 2050-2060 (a high-end module holds 0.2-0.3 TB today, density about x1.15 per year) |
-| `memory_bw_tbps` | 200 | TB/s | V | 2026-11-13 | `radar/plan/compute.py`: (module load) | Compute and data | memory bandwidth of the face processor (user, 13 Nov 2026: working value 200 TB/s, to refine later; was 50 TB/s after step 4.4, NOK 119-149 % on MOONTEST_VELOCITY): writes of the received and compressed samples + one read per dwell (the banks work on chip, user decision) |
+| `memory_bw_tbps` | 200 | TB/s | V | 2026-11-13 | `radar/plan/compute.py`: (module load) | Compute and data | memory bandwidth of the face processor (user, 13 Nov 2026: working value 200 TB/s, to refine later; was 50 TB/s after step 4.4, NOK 119-149 % on TEST_MOON_VELOCITY_FRAME): writes of the received and compressed samples + one read per dwell (the banks work on chip, user decision) |
 | `flight_table_entries_max` | 8 | - | V | 2026-11-20 | `radar/plan/optimizer.py`: (module load) | Compute and data | step 5.2 P5: precomputed search plans kept per sector for the flight (one per S centre frequency, spread over the band, degraded ones included and flagged); proposed value kept by the user; locked at 5.7 block E (user, 2026-11-20) |
 | `flight_table_bytes_per_entry` | 64 | B | V | 2026-11-20 | `radar/plan/compute.py`: (module load)<br>`radar/plan/optimizer.py`: (module load) | Compute and data | step 5.2 P5: memory of one (plan, scan-bin group) entry of a flight table: waveform parameters, frequency, lattice, range and face loads; proposed value kept by the user; locked at 5.7 block E (user, 2026-11-20) |
 | `reselect_ops_per_entry` | 10000 | op | V | 2026-11-19 | `radar/plan/compute.py`: (module load) | Compute and data | E1: operations to re-evaluate one precomputed (waveform, scan bin) entry when the measured spectrum changes in flight: the measured spectrum (~1000 bins) weighted by the filter response of the candidate frequency, 8 op per complex MAC, ~8e3 op; step 5.7 point A4 (user): reported only, kept out of the compute load and the verdict (45 groups x 1e4 = 4.5e5 op per reselection, >= 7 orders of magnitude below the face load) |
