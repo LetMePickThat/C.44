@@ -26,8 +26,21 @@ engine's judging order, with the confirmation manager's generator: the two engin
     S beamwidth, range: the same sigmas or confirmed_gate_range_cells cells) updates the nearest track and is not
     confirmed again.
   - Drop (F8): out of the domain of interest (the radar's own), or the CMS's low-threat cut-off.
-Not in this version (F12): multiple hypotheses, merge / split, characterisation, deception verification, adaptive
-revisit; the volumes in a frame other than the ship's tested in the plan's frame (no rotation since the plan).
+  - Manoeuvres (TM-1, Documentation/Track_manoeuvre_study.md, decisions D1-D10 accepted by the user on 13 December
+    2026): M1 every gate (S association, Ku update's range gate, re-offer) adds the manoeuvre envelope
+    0.5 a_g dt^2 (dt since the last update, capped at track_gate_dt_max_s), the Ku update sent as the cluster when
+    the envelope across passes track_cluster_env_hpbw; M2 a position update whose normalised innovation passes the
+    track_manoeuvre_p quantile inflates the covariance by the envelope first and raises the process noise to
+    a_g / sqrt(3) for track_manoeuvre_hold_s (the "manoeuvre" event); M4 two live tracks within the track_merge_p
+    chi-square (6 dof) for track_merge_cycles CMS cycles are one object: the older kept with its number, level,
+    identity and classes, the younger "merged into Tn" (never two tracks updated by two plots of one look); M3 a
+    confirmed plot inside a live track's gate updates it instead of opening a track (not a track updated by another
+    plot within track_split_window_s: two objects resolved); D10 a lost track's prediction kept
+    track_gate_dt_max_s (not drawn, no Ku time): a confirmed plot in its gate takes its number back.
+    Radar data only: the gates, the tests and the merge use the tracks' own measures and filters, never Truth.
+Not in this version (F12): multiple hypotheses, split handling (parent / child: TM-3), the ownship's own motion in
+the prediction (TM-2), deception verification, adaptive revisit; the volumes in a frame other than the ship's tested
+in the plan's frame (no rotation since the plan).
 """
 from __future__ import annotations
 
@@ -61,6 +74,16 @@ CLUSTER_HPBW = float(P.get("tool.loop.track_cluster_hpbw"))
 RCS_WINDOW = int(P.get("tool.loop.char_rcs_window"))
 NIS_WINDOW = int(P.get("tool.loop.char_nis_window"))
 NIS_P = float(P.get("tool.loop.char_nis_p"))
+# (TM-1, Track_manoeuvre_study.md D2-D9, user 13 December 2026)
+GATE_ACCEL_KMPS2 = 1e-3 * float(P.get("tool.loop.track_gate_accel_mps2"))
+GATE_DT_MAX_S = float(P.get("tool.loop.track_gate_dt_max_s"))
+CLUSTER_ENV_HPBW = float(P.get("tool.loop.track_cluster_env_hpbw"))
+MANOEUVRE_P = float(P.get("tool.loop.track_manoeuvre_p"))
+MANOEUVRE_HOLD_S = float(P.get("tool.loop.track_manoeuvre_hold_s"))
+MANOEUVRE_SA_KMPS2 = GATE_ACCEL_KMPS2 / math.sqrt(3.0)
+MERGE_P = float(P.get("tool.loop.track_merge_p"))
+MERGE_CYCLES = int(P.get("tool.loop.track_merge_cycles"))
+SPLIT_WINDOW_S = float(P.get("tool.loop.track_split_window_s"))
 VR_OPEN_SIGMA_KMPS = 0.01          # radial velocity at the opening: the Ku confirmation's (10 m/s, [D] with F2)
 K_ML_KU = float(rm.angle_k_tx("Ku"))
 
@@ -97,6 +120,11 @@ class Track:
     cms_probs: Optional[Dict[str, float]] = None     # (G2) the CMS's probable classes (display only)
     cms_identity: str = "pending"       # the CMS's (or the operator's) classification (display, user 13 Dec 2026)
     job: int = -1                       # the confirmation that opened it (its S plots coloured as it)
+    # (TM-1) manoeuvres, merges, re-acquisition
+    t_man: float = -math.inf            # (M2) the last manoeuvre detection (raised noise until + MANOEUVRE_HOLD_S)
+    merged: List[Tuple[int, float]] = field(default_factory=list)    # (M4) the tracks merged into it (number, t)
+    t_lost: float = math.nan            # (D10) the instant it was lost (its prediction kept for re-acquisition)
+    parent: Optional[int] = None        # (TM-3, D11, not set yet) the track it separated from
 
 
 class TrackManager:
@@ -117,7 +145,18 @@ class TrackManager:
         self.looks_n = 0
         self._tid = 0
         self._sec_cache: Dict[str, tuple] = {}
+        self._reset_tm1()
         self.n_face = np.array([np.array(mo.face_frame(p)[0], float) for p in mo.FACE_PHI])
+
+    def _reset_tm1(self) -> None:
+        """(TM-1) M4: consecutive CMS cycles under the merge threshold per pair (older, younger); D8: pairs never merged
+        (updated by two plots of one look); the tracks updated per look (look id -> (t, tids)); D10: lost tracks kept;
+        the counts of manoeuvre detections, re-offers, merges and re-acquisitions."""
+        self.merge_streak: Dict[Tuple[int, int], int] = {}
+        self.no_merge: set = set()
+        self._look_upd: Dict[int, Tuple[float, set]] = {}
+        self.coast: Dict[int, Track] = {}
+        self.n_merged = self.n_reoffered = self.n_reacquired = self.n_manoeuvre = 0
 
     # ------------------------------------------------------------------------------------------- helpers
     def _sec(self, sid: str):
@@ -137,7 +176,8 @@ class TrackManager:
             return tr.x.copy(), tr.p.copy()
         f = np.eye(6)
         f[0:3, 3:6] = dt * np.eye(3)
-        q2 = tr.sa_kmps2 ** 2
+        sa = tr.sa_kmps2 if tr.t > tr.t_man + MANOEUVRE_HOLD_S else max(tr.sa_kmps2, MANOEUVRE_SA_KMPS2)   # (M2)
+        q2 = sa ** 2
         adt = abs(dt)
         q = np.zeros((6, 6))
         q[0:3, 0:3] = q2 * adt ** 3 / 3.0 * np.eye(3)
@@ -176,7 +216,22 @@ class TrackManager:
         h = np.zeros((3, 6))
         h[0, 0:3], h[1, 0:3], h[2, 0:3] = d, a, b
         st = r * math.radians(sig_deg)
-        self._kalman(tr, innov, h, np.diag([sig_r_km ** 2, st ** 2, st ** 2]))
+        rr = np.diag([sig_r_km ** 2, st ** 2, st ** 2])
+        # (M2) manoeuvre detection on this update's normalised innovation: the covariance inflated by the envelope of
+        # the time since the last update, then the update (the measure pulls the state onto the new trajectory); the
+        # statistic kept for the CMS is the one before the inflation (what was measured)
+        s_inv = np.linalg.inv(h @ tr.p @ h.T + rr)
+        nis = float(innov @ s_inv @ innov)
+        if nis > _chi2_ppf(MANOEUVRE_P, 3):
+            dt = self._dt_env(tr, tr.t)
+            tr.p[0:3, 0:3] += (0.5 * GATE_ACCEL_KMPS2 * dt * dt) ** 2 * np.eye(3)
+            tr.p[3:6, 3:6] += (GATE_ACCEL_KMPS2 * dt) ** 2 * np.eye(3)
+            if not self.manoeuvring(tr, tr.t) and tr.tid in self.tracks:
+                self._event(tr, tr.t, "manoeuvre", why=f"NIS {nis:.0f}")
+            self.n_manoeuvre += 1
+            tr.t_man = tr.t
+            s_inv = None
+        self._kalman(tr, innov, h, rr, nis, s_inv=s_inv)
 
     def _update_vr(self, tr: Track, vr_kmps: float, sig_kmps: float) -> None:
         r = float(np.linalg.norm(tr.x[0:3]))
@@ -188,15 +243,85 @@ class TrackManager:
         self._kalman(tr, np.array([vr_kmps - float(d @ v)]), h, np.array([[sig_kmps ** 2]]))
 
     @staticmethod
-    def _kalman(tr: Track, innov: np.ndarray, h: np.ndarray, r: np.ndarray) -> None:
-        s = h @ tr.p @ h.T + r
-        s_inv = np.linalg.inv(s)
-        tr.nis.append((float(innov @ s_inv @ innov), len(innov)))            # (G1) the manoeuvre statistic
+    def _kalman(tr: Track, innov: np.ndarray, h: np.ndarray, r: np.ndarray, nis: Optional[float] = None,
+                record: bool = True, s_inv: Optional[np.ndarray] = None) -> None:
+        if s_inv is None:
+            s_inv = np.linalg.inv(h @ tr.p @ h.T + r)
+        if record:                                                     # (G1) the manoeuvre statistic
+            tr.nis.append((float(innov @ s_inv @ innov) if nis is None else float(nis), len(innov)))
         k = tr.p @ h.T @ s_inv
         tr.x = tr.x + k @ innov
         ikh = np.eye(6) - k @ h
         tr.p = ikh @ tr.p @ ikh.T + k @ r @ k.T                       # (Joseph)
         tr.p = 0.5 * (tr.p + tr.p.T)
+
+    # ------------------------------------------------------------------------------------------- manoeuvres (TM-1)
+    @staticmethod
+    def _dt_env(tr: Track, t: float) -> float:
+        """(M1) The time the manoeuvre envelope covers at t: since the track's last update, capped (D3)."""
+        t_ref = tr.t_assoc if math.isfinite(tr.t_assoc) else tr.t
+        return min(max(float(t) - t_ref, 0.0), GATE_DT_MAX_S)
+
+    @classmethod
+    def env_km(cls, tr: Track, t: float) -> float:
+        """(M1) The manoeuvre envelope at t: how far a target of acceleration a_g (D2) can have left the straight line
+        since the track's last update, km."""
+        dt = cls._dt_env(tr, t)
+        return 0.5 * GATE_ACCEL_KMPS2 * dt * dt
+
+    @staticmethod
+    def manoeuvring(tr: Track, t: float) -> bool:
+        """(M2) A manoeuvre detected less than MANOEUVRE_HOLD_S ago (a radar measure: the display, the CMS)."""
+        return float(t) - tr.t_man <= MANOEUVRE_HOLD_S
+
+    def _gate(self, tr: Track, t: float, d_in: np.ndarray, r_km: float, sig_deg: float, hp_deg: float,
+              cell_km: float, snr_lin: float) -> Optional[float]:
+        """(F7 + M1) A plot (inertial direction, range, its angle sigma, the S beamwidth, its range cell and SNR) at t in
+        the track's gate: the larger of GATE_SIGMA sigmas and one beamwidth (angle) or GATE_RANGE_CELLS cells (range),
+        plus the manoeuvre envelope; its normalised distance, None when outside."""
+        x, p = self._predict(tr, t)
+        r = float(np.linalg.norm(x[0:3]))
+        d = x[0:3] / max(r, 1e-9)
+        e = self.env_km(tr, t)
+        ang = math.degrees(math.acos(max(-1.0, min(1.0, float(d_in @ d)))))
+        s_ang = math.hypot(self._ang_sigma_deg(x, p), sig_deg)
+        if ang > max(GATE_SIGMA * s_ang, MERGE_HPBW * hp_deg) + math.degrees(e / max(r, 1e-9)):
+            return None
+        s_r = math.hypot(self._range_sigma_km(x, p), cell_km / math.sqrt(2.0 * max(snr_lin, 1e-12)))
+        if abs(r_km - r) > max(GATE_SIGMA * s_r, GATE_RANGE_CELLS * cell_km) + e:
+            return None
+        return (ang / max(s_ang, 1e-12)) ** 2 + ((r_km - r) / max(s_r + e, 1e-12)) ** 2
+
+    def _plot_update(self, tr: Track, job) -> None:
+        """An S plot (a radar.loop.confirm.Job) updates the track at its instant (its range drawn with its SNR's noise)."""
+        t = float(job.t_r)
+        self._advance(tr, t)
+        sig_r = job.cell_km / math.sqrt(2.0 * max(job.snr_lin, 1e-12))
+        r_m = float(job.r_km) + sig_r * float(self.cm.rng.standard_normal())
+        self._update_pos(tr, np.asarray(job.d_in, float), r_m, float(job.sig_deg), sig_r)
+        tr.t_assoc, tr.n_upd = max(t, tr.t_assoc) if math.isfinite(tr.t_assoc) else t, tr.n_upd + 1
+        if math.isfinite(getattr(job, "rcs_db", math.nan)):
+            tr.rcs["S"].append(float(job.rcs_db))
+        self._by_look(job, tr.tid)
+
+    def _by_look(self, job, tid: int) -> None:
+        """(D8) The tracks updated by the plots of one look: two tracks updated by two plots of one look are two objects
+        the radar resolved, never merged."""
+        lid = getattr(getattr(job, "det", None), "look_id", None)
+        if lid is None:
+            return
+        t = float(job.t_r)
+        got = self._look_upd.get(int(lid))
+        if got is None:
+            if len(self._look_upd) > 4096:
+                for k in [k for k, v in self._look_upd.items() if v[0] < t - 1.0]:
+                    del self._look_upd[k]
+            self._look_upd[int(lid)] = (t, {int(tid)})
+            return
+        for o in got[1]:
+            if o != tid:
+                self.no_merge.add((min(o, tid), max(o, tid)))
+        got[1].add(int(tid))
 
     def _face_of(self, d_ship: np.ndarray) -> Tuple[int, float]:
         c = self.n_face @ d_ship
@@ -249,9 +374,32 @@ class TrackManager:
         return min(ks) if ks else None
 
     def open(self, j, t_dec: float) -> Optional[int]:
-        """A confirmed plot (radar.loop.confirm.Job) opens a track at its measure's instant; the cycle of its first event."""
+        """A confirmed plot (radar.loop.confirm.Job) opens a track at its measure's instant; the cycle of its first event.
+        (TM-1) Before: M3 the plot re-offered to the live tracks (it updates the nearest whose gate holds it, not one
+        updated by another plot within SPLIT_WINDOW_S of it: two objects resolved), then D10 to the lost tracks still
+        kept (the nearest takes its number back)."""
         if j.sid not in self.secs:
             return None
+        t_r = float(j.t_r)
+        tr = self._nearest(self.tracks.values(), j, skip=lambda o: self._resolved(o, j))
+        if tr is not None:                                 # (M3) re-offer before opening
+            self._plot_update(tr, j)
+            tr.misses, tr.retried = 0, False
+            self.n_reoffered += 1
+            self._event(tr, t_dec, "plot re-offered", why=f"confirmation {int(j.jid)}")
+            return None
+        self._prune_coast(t_dec)
+        tr = self._nearest(self.coast.values(), j)
+        if tr is not None:                                 # (D10) a lost track re-acquired: its number back
+            del self.coast[tr.tid]
+            tr.status, tr.why, tr.t_lost = "live", "", math.nan
+            tr.misses, tr.retried = 0, False
+            self.tracks[tr.tid] = tr
+            self._plot_update(tr, j)
+            self.n_reacquired += 1
+            tr.mode = self._mode_for(tr, t_dec)
+            self._event(tr, t_dec, "re-acquired", why=f"confirmation {int(j.jid)}")
+            return self._first_events(tr, t_dec)
         tgt, sa, vt, _rr = self._sec(j.sid)
         d = np.asarray(j.d_in, float)
         x = np.zeros(6)
@@ -272,6 +420,25 @@ class TrackManager:
         tr.job = int(j.jid)
         tr.mode = self._mode_for(tr, t_dec)
         self._event(tr, t_dec, "opened", sector=j.sid)
+        self._by_look(j, tr.tid)
+        return self._first_events(tr, t_dec)
+
+    def _resolved(self, tr: Track, j) -> bool:
+        """(M3, D9) The track was updated by another plot within SPLIT_WINDOW_S of this plot (or by a plot of its look):
+        the radar sees two objects, the plot is not re-offered to it."""
+        lid = getattr(getattr(j, "det", None), "look_id", None)
+        got = self._look_upd.get(int(lid)) if lid is not None else None
+        if got is not None and tr.tid in got[1]:
+            return True
+        return math.isfinite(tr.t_assoc) and abs(tr.t_assoc - float(j.t_r)) <= SPLIT_WINDOW_S
+
+    def _prune_coast(self, t: float) -> None:
+        """(D10) A lost track's prediction kept GATE_DT_MAX_S after its loss, then forgotten."""
+        for tid in [k for k, v in self.coast.items() if float(t) - v.t_lost > GATE_DT_MAX_S]:
+            del self.coast[tid]
+
+    def _first_events(self, tr: Track, t_dec: float) -> Optional[int]:
+        """A track opened (or re-acquired): its first Ku update soon, the CMS's cycle started if none runs."""
         q = self.cm.q
         out = []
         if tr.mode == "ku":                            # (b) the first update soon: its transverse velocity
@@ -286,35 +453,27 @@ class TrackManager:
     def associate(self, job) -> bool:
         """An S detection (radar.loop.confirm.Job, before its confirmation): it updates the nearest track whose gate holds it
         (F7), True; False when no track's gate holds it."""
-        best = None
-        t = float(job.t_r)
-        for tr in self.tracks.values():
-            x, p = self._predict(tr, t)
-            r = float(np.linalg.norm(x[0:3]))
-            d = x[0:3] / max(r, 1e-9)
-            ang = math.degrees(math.acos(max(-1.0, min(1.0, float(job.d_in @ d)))))
-            s_ang = math.hypot(self._ang_sigma_deg(x, p), job.sig_deg)
-            if ang > max(GATE_SIGMA * s_ang, MERGE_HPBW * job.hp_s_deg):
-                continue
-            s_r = math.hypot(self._range_sigma_km(x, p), job.cell_km / math.sqrt(2.0 * max(job.snr_lin, 1e-12)))
-            if abs(job.r_km - r) > max(GATE_SIGMA * s_r, GATE_RANGE_CELLS * job.cell_km):
-                continue
-            dist = (ang / max(s_ang, 1e-12)) ** 2 + ((job.r_km - r) / max(s_r, 1e-12)) ** 2
-            if best is None or dist < best[0]:
-                best = (dist, tr)
-        if best is None:
+        tr = self._nearest(self.tracks.values(), job)
+        if tr is None:
             return False
-        tr = best[1]
-        self._advance(tr, t)
-        sig_r = job.cell_km / math.sqrt(2.0 * max(job.snr_lin, 1e-12))
-        r_m = float(job.r_km) + sig_r * float(self.cm.rng.standard_normal())
-        self._update_pos(tr, np.asarray(job.d_in, float), r_m, float(job.sig_deg), sig_r)
-        tr.t_assoc, tr.n_upd = t, tr.n_upd + 1
-        if math.isfinite(getattr(job, "rcs_db", math.nan)):
-            tr.rcs["S"].append(float(job.rcs_db))
+        self._plot_update(tr, job)
         if tr.mode == "tws":
             tr.misses = 0
         return True
+
+    def _nearest(self, tracks, job, skip=None) -> Optional[Track]:
+        """The track whose gate (M1) holds the plot nearest in normalised distance (ties: the smaller number)."""
+        best = None
+        t = float(job.t_r)
+        d_in = np.asarray(job.d_in, float)
+        for tr in tracks:
+            if skip is not None and skip(tr):
+                continue
+            dist = self._gate(tr, t, d_in, float(job.r_km), float(job.sig_deg), float(job.hp_s_deg),
+                              float(job.cell_km), float(job.snr_lin))
+            if dist is not None and (best is None or (dist, tr.tid) < (best[0], best[1].tid)):
+                best = (dist, tr)
+        return None if best is None else best[1]
 
     def flush(self, k: int) -> List[tuple]:
         """The events of cycle k (CMS answers, CMS evaluation, checks, Ku updates): the tasks to inject now."""
@@ -370,9 +529,11 @@ class TrackManager:
         q = self.cm.q
         reports = []
         rot = self.cm.rot(t0)
+        self._prune_coast(t0)
+        pred = self._merge_duplicates(t0)
         for tid in sorted(self.tracks):
             tr = self.tracks[tid]
-            x, p = self._predict(tr, t0)
+            x, p = pred[tid] if tid in pred else self._predict(tr, t0)
             r = float(np.linalg.norm(x[0:3]))
             if r > self.di_km:
                 self._end(tr, t0, "dropped", th.OUT_OF_DOMAIN)
@@ -390,6 +551,7 @@ class TrackManager:
                                             r * math.radians(self._ang_sigma_deg(x, p)), {}, tr.level,
                                             self.characterisation(tr, x, p), t0 - tr.t_born))
         if reports:
+            self.cms.held = set(self.coast)                # (D10) the CMS keeps a lost track's memory while it is kept
             verdicts = self.cms.evaluate(t0, reports)
             self._schedule(_cycle(t0 + cms_.CMS_LATENCY_S, q), "level", verdicts)
         if self.tracks:
@@ -397,6 +559,90 @@ class TrackManager:
             self._schedule(self.cms_cycle, "cms", None)
         else:
             self.cms_cycle = None
+
+    def _merge_duplicates(self, t0: float) -> None:
+        """(M4) Two live tracks whose state difference passes the MERGE_P chi-square (6 dof) for MERGE_CYCLES consecutive
+        CMS cycles are one object: the older (smaller number) kept, the younger merged into it (D7), never a pair
+        updated by two plots of one look (D8). Prefilter (exact): m >= |dx|^2 / (s_a + s_b)^2 with s an upper bound of
+        the largest position sigma of each track (its trace), so pairs farther apart than K (s_a + s_b) (K^2 the
+        threshold) are not tested; a sweep over the tracks sorted by range. Returns the predicted states at t0 (the
+        CMS's reports reuse them)."""
+        if len(self.tracks) < 2:
+            self.merge_streak.clear()
+            return {}
+        thr = _chi2_ppf(MERGE_P, 6)
+        k_thr = math.sqrt(thr)
+        st = {}
+        for tid in sorted(self.tracks):
+            x, p = self._predict(self.tracks[tid], t0)
+            s_max = math.sqrt(max(float(p[0, 0] + p[1, 1] + p[2, 2]), 0.0))     # (>= the largest sigma)
+            st[tid] = (float(np.linalg.norm(x[0:3])), s_max, x, p)
+        order = sorted(st, key=lambda z: (st[z][0], z))
+        s_top = max(v[1] for v in st.values())
+        under = set()
+        for i, a in enumerate(order):
+            ra, sa_, xa, pa = st[a]
+            for b in order[i + 1:]:
+                rb, sb, xb, pb = st[b]
+                if rb - ra > k_thr * (sa_ + s_top):
+                    break
+                key = (min(a, b), max(a, b))
+                if key in self.no_merge:
+                    continue
+                dx = xa - xb
+                if float(np.linalg.norm(dx[0:3])) > k_thr * (sa_ + sb):
+                    continue
+                try:
+                    m = float(dx @ np.linalg.solve(pa + pb, dx))
+                except np.linalg.LinAlgError:
+                    continue
+                if m < thr:
+                    under.add(key)
+        for key in [k for k in self.merge_streak if k not in under]:
+            del self.merge_streak[key]
+        for key in sorted(under):
+            self.merge_streak[key] = self.merge_streak.get(key, 0) + 1
+        for key in sorted(under):
+            a, b = key
+            if (self.merge_streak.get(key, 0) >= MERGE_CYCLES and a in self.tracks and b in self.tracks
+                    and not self._family(self.tracks[a], self.tracks[b], t0)):
+                self._merge(self.tracks[a], self.tracks[b], t0)
+                st.pop(a, None)                        # (the kept one updated: predicted again)
+        return {tid: (v[2], v[3]) for tid, v in st.items()}
+
+    @staticmethod
+    def _family(a: Track, b: Track, t0: float) -> bool:
+        """(D8, TM-3) A parent and its child within 20 x SPLIT_WINDOW_S of the split: never merged (no child yet)."""
+        for p_, c in ((a, b), (b, a)):
+            if c.parent == p_.tid and t0 - c.t_born < 20.0 * SPLIT_WINDOW_S:
+                return True
+        return False
+
+    def _merge(self, keep: Track, gone: Track, t0: float) -> None:
+        """(M4, D7) The younger track merged into the older: the older keeps its number, level, identity, classes and
+        the operator's work (the younger's identity only if the older's is pending); when the younger was updated more
+        recently, its position estimate updates the older (one measure); the younger dropped "merged into Tn"; the CMS
+        forgets the younger and the separation cue it raised with the older."""
+        if math.isfinite(gone.t_assoc) and (not math.isfinite(keep.t_assoc) or gone.t_assoc > keep.t_assoc):
+            xg, pg = self._predict(gone, t0)
+            self._advance(keep, t0)
+            h = np.zeros((3, 6))
+            h[:, 0:3] = np.eye(3)
+            self._kalman(keep, xg[0:3] - keep.x[0:3], h, pg[0:3, 0:3], record=False)
+            keep.t_assoc = gone.t_assoc
+            keep.misses, keep.retried = 0, False
+        if keep.cms_identity == "pending" and gone.cms_identity != "pending":
+            keep.cms_identity = gone.cms_identity
+        if keep.cms_probs is None and gone.cms_probs is not None:
+            keep.cms_probs = dict(gone.cms_probs)
+        keep.t_man = max(keep.t_man, gone.t_man)
+        keep.merged.append((gone.tid, float(t0)))
+        self.n_merged += 1
+        self._end(gone, t0, "dropped", f"merged into T{keep.tid}", merged_into=keep.tid)
+        self._event(keep, t0, "merged", why=f"T{gone.tid} merged into it", absorbed=gone.tid)
+        merged = getattr(self.cms, "merged", None)
+        if merged is not None:
+            merged(keep.tid, gone.tid)
 
     @staticmethod
     def characterisation(tr: Track, x: np.ndarray, p: np.ndarray) -> dict:
@@ -420,6 +666,7 @@ class TrackManager:
         u = v / max(sp, 1e-12)
         out["speed_kmps"] = sp
         out["sigma_speed_kmps"] = math.sqrt(max(float(u @ p[3:6, 3:6] @ u), 0.0))
+        out["manoeuvre"] = TrackManager.manoeuvring(tr, tr.t)          # (M2) a manoeuvre detected, held
         return out
 
     def _lost_by_uncertainty(self, tr: Track, x, p, t: float) -> bool:
@@ -429,10 +676,17 @@ class TrackManager:
             return True
         return False
 
-    def _end(self, tr: Track, t: float, status: str, why: str) -> None:
+    def _end(self, tr: Track, t: float, status: str, why: str, **kw) -> None:
         tr.status, tr.why = status, why
-        self._event(tr, t, status, why=why)
+        self._event(tr, t, status, why=why, **kw)
         del self.tracks[tr.tid]
+        for key in [k for k in self.merge_streak if tr.tid in k]:
+            del self.merge_streak[key]
+        if status == "lost":                           # (D10) its prediction kept for its re-acquisition
+            tr.t_lost = float(t)
+            self.coast[tr.tid] = tr
+        else:
+            self.no_merge = {k for k in self.no_merge if tr.tid not in k} if self.no_merge else self.no_merge
 
     def _task(self, tr: Track, t0: float) -> List[tuple]:
         """A Ku update look of the track as a task released at t0: (face, band, release, prio, deadline, duration,
@@ -449,9 +703,12 @@ class TrackManager:
         gate = max(GATE_SIGMA * self._range_sigma_km(x, p), GATE_RANGE_CELLS * self._ku_cell_km(sc))
         vr = float((x[0:3] / max(r, 1e-9)) @ x[3:6]) * 1e3
         hp = float(rm.hpbw_deg(sc.f_ku)) / max(cos_t, 1e-3)
-        cluster = self._ang_sigma_deg(x, p) > CLUSTER_HPBW * hp     # (c) uncertain: the confirmation's cluster
+        # (c) uncertain: the confirmation's cluster; (M1, D4) or a manoeuvre envelope across beyond a share of the beam
+        cluster = (self._ang_sigma_deg(x, p) > CLUSTER_HPBW * hp
+                   or math.degrees(self.env_km(tr, t0) / max(r, 1e-9)) > CLUSTER_ENV_HPBW * hp)
         dur = sc.ku_look_s * (len(sc.cl.beams) if (cluster and sc.cl.name == "sequential") else 1)
-        self.runs[run] = (tr.tid, dur, r, vr, t0, gate, cluster)
+        t_ref = tr.t_assoc if math.isfinite(tr.t_assoc) else tr.t
+        self.runs[run] = (tr.tid, dur, r, vr, t0, gate, cluster, t_ref)
         if len(self.runs) > 200000:
             for old in [z for z in self.runs if z < run - 100000]:
                 del self.runs[old]
@@ -467,14 +724,23 @@ class TrackManager:
                 return t.get("ku_confirm_wf") or {}
         return {}
 
+    @staticmethod
+    def run_gate(rn: tuple, t: float) -> float:
+        """(M1) A Ku update's range gate at t: its sigma / cells gate plus the manoeuvre envelope since the track's last
+        update known when the look was released."""
+        dt = min(max(float(t) - rn[7], 0.0), GATE_DT_MAX_S)
+        return rn[5] + 0.5 * GATE_ACCEL_KMPS2 * dt * dt
+
     def decision_s(self, run: int, t_s: float) -> float:
-        _tid, dur, r0, vr, t0, gate, _cl = self.runs[run]
-        return t_s + dur + 2.0 * (r0 + vr * (t_s - t0) * 1e-3 + gate) / C_KMPS
+        rn = self.runs[run]
+        _tid, dur, r0, vr, t0 = rn[:5]
+        return t_s + dur + 2.0 * (r0 + vr * (t_s - t0) * 1e-3 + self.run_gate(rn, t_s)) / C_KMPS
 
     def judge(self, run: int, t_s: float, look_id, oracle) -> Optional[int]:
         """The Ku update executed at t_s: its look answered, the track updated or its miss counted; the cycle of the
         next event it schedules (None: nothing before its next periodic update already known)."""
-        tid, dur, r0, vr0, t0, gate, cluster = self.runs[run]
+        rn = self.runs[run]
+        tid, dur, r0, vr0, t0, _gate0, cluster = rn[:7]
         tr = self.tracks.get(tid)
         if tr is None:
             return None
@@ -508,7 +774,7 @@ class TrackManager:
             cm.look_info[int(lk.look_id)] = (max(r_pred, 0.0), float(sc.ku_look_s))
             self.looks_n += 1
             for e in oracle(lk):
-                if not e.range_km > 0.0 or abs(float(e.range_km) - (r0 + vr0 * (t_b - t0) * 1e-3)) > gate:
+                if not e.range_km > 0.0 or abs(float(e.range_km) - (r0 + vr0 * (t_b - t0) * 1e-3)) > self.run_gate(rn, t_b):
                     continue
                 cm.echoes.append(e)
                 if cm._lost(lk, e, sc.ku_train):
@@ -573,6 +839,10 @@ class TrackManager:
         the radar's, kept; the Ku updates queued in the old engine are gone: each Ku track gets one at the next cycle."""
         self._tid = max(self._tid, old._tid)
         self.cms = old.cms
+        self.merge_streak, self.no_merge = dict(old.merge_streak), set(old.no_merge)     # (TM-1)
+        self._look_upd, self.coast = dict(old._look_upd), dict(old.coast)
+        self.n_merged, self.n_reoffered = old.n_merged, old.n_reoffered
+        self.n_reacquired, self.n_manoeuvre = old.n_reacquired, old.n_manoeuvre
         for tid, tr in old.tracks.items():
             if tr.sid in self.secs and tr.sid in self.cm.secs:
                 self.tracks[tid] = tr
@@ -600,7 +870,9 @@ class TrackManager:
                         "r_km": [float(a) for a in rot.T @ x[0:3]], "v_kmps": [float(a) for a in rot.T @ x[3:6]],
                         "sigma_deg": self._ang_sigma_deg(x, p), "sigma_r_km": self._range_sigma_km(x, p),
                         "t_born_s": tr.t_born, "updates": tr.n_upd, "char": self.characterisation(tr, x, p),
-                        "class_probs": tr.cms_probs, "identity": tr.cms_identity, "job": tr.job})
+                        "class_probs": tr.cms_probs, "identity": tr.cms_identity, "job": tr.job,
+                        "manoeuvre": self.manoeuvring(tr, t),                       # (TM-1, D13) the display
+                        "merged": [[int(a), float(b)] for a, b in tr.merged]})
         return out
 
     def drain(self) -> List[dict]:

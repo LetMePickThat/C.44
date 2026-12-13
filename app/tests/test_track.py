@@ -265,3 +265,218 @@ def test_plots_show_the_measured_direction(plan_s2, tmp_path):
         errs.append(math.degrees(math.acos(min(1.0, float(np.asarray(d.dir_meas) @ u)))))
     bias = math.degrees(math.sqrt(2.0) * 1e-3 * trk.BIAS_MRAD)
     assert min(errs) > 0.0 and np.median(errs) >= 0.5 * bias
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# TM-1 (Documentation/Track_manoeuvre_study.md section 7, decisions D1-D10 and D13 accepted by the user on 13 December
+# 2026): manoeuvre gate (M1), manoeuvre detection (M2), duplicate merge (M4), re-offer before opening (M3), lost-track
+# re-acquisition (D10). Small synthetic cases; the manager's pieces driven directly where the engine is not needed.
+
+def _bare_tm():
+    """A track manager without a session: only what the gates, the filter, the merge and the re-offer use."""
+    from types import SimpleNamespace
+    from radar.loop import track as lt
+    from cms import cms
+    tm = lt.TrackManager.__new__(lt.TrackManager)
+    tm.cm = SimpleNamespace(rng=np.random.default_rng(1), q=0.01)
+    tm.secs = {"S01": {}}
+    tm.tracks, tm.events, tm.due_ev, tm._tid = {}, [], {}, 0
+    tm.cms, tm.cms_cycle = cms.ProvisionalCMS(), 10 ** 9           # (a CMS cycle already scheduled)
+    tm._reset_tm1()
+    tm._mode_for = lambda tr, t: "tws"                              # (no volume: no Ku update scheduled)
+    return tm
+
+
+def _trk(tid, x, p, t, level=2):
+    from radar.loop import track as lt
+    tr = lt.Track(tid, "S01", float(t), np.asarray(x, float), np.asarray(p, float), 5.66e-3, "GENERIC", level,
+                  t_assoc=float(t), t_born=float(t))
+    return tr
+
+
+def _plot(t, x_km, look_id, jid=1, cell_km=0.0015, sig_deg=0.01, snr_db=20.0):
+    from types import SimpleNamespace
+    x = np.asarray(x_km, float)
+    r = float(np.linalg.norm(x))
+    return SimpleNamespace(t_r=float(t), d_in=x / r, r_km=r, sig_deg=sig_deg, hp_s_deg=1.52, cell_km=cell_km,
+                           snr_lin=10.0 ** (snr_db / 10.0), rcs_db=math.nan, det=SimpleNamespace(look_id=look_id),
+                           jid=jid, sid="S01", vr_mps=0.0)
+
+
+def test_manoeuvre_gate_bounded():
+    """T2 (M1, D2, D3): the envelope 0.5 a_g dt^2 with a_g = 10 g: 0.49 m at 0.1 s, 49 m at 1 s, 3.8 km at 8.8 s,
+    capped at track_gate_dt_max_s (10 s: 4.9 km) at 20 s; it adds to the Ku update's range gate."""
+    from radar.loop import track as lt
+    tr = _trk(0, [1000.0, 0, 0, 0, 0, 0], np.eye(6) * 1e-6, 0.0)
+    a = lt.GATE_ACCEL_KMPS2
+    assert a == pytest.approx(98.0665e-3)
+    for dt, e_km in ((0.1, 0.00049), (1.0, 0.049), (8.8, 3.797), (20.0, 4.903)):
+        assert lt.TrackManager.env_km(tr, dt) == pytest.approx(e_km, rel=1e-3)
+    assert lt.TrackManager.env_km(tr, 20.0) == pytest.approx(0.5 * a * lt.GATE_DT_MAX_S ** 2)
+    rn = (0, 0.01, 1000.0, 0.0, 8.8, 0.074, False, 0.0)              # (tid, dur, r0, vr, t0, gate, cluster, t_ref)
+    assert lt.TrackManager.run_gate(rn, 8.8) == pytest.approx(0.074 + 3.797, rel=1e-3)
+
+
+def test_nis_detects_burn():
+    """T3 (M2, D5): a constant-velocity target updated every second for 120 s (range 1 m, across 15 m): few false
+    manoeuvre detections (the 99 % test: 1 % expected, at most 4 of 120 here); then a burn of 80 m/s2 along the line
+    of sight:
+    detected at the first update after its start, the covariance inflated and the noise raised for the hold time."""
+    from radar.loop import track as lt
+    tm = _bare_tm()
+    rng = np.random.default_rng(7)
+    x0 = np.array([1000.0, 0.0, 0.0, -1.0, 0.5, 0.0])
+    tr = _trk(0, x0, np.diag([1e-6, 2.25e-4, 2.25e-4, 1e-8, 1e-6, 1e-6]), 0.0)
+    tm.tracks[0] = tr
+
+    def update(t, pos):
+        tm._advance(tr, t)
+        r = float(np.linalg.norm(pos))
+        st_deg = math.degrees(0.015 / r)
+        d = pos / r
+        e1 = np.cross(d, [0.0, 0.0, 1.0])
+        e1 /= np.linalg.norm(e1)
+        e2 = np.cross(d, e1)
+        dm = d + math.radians(st_deg) * (rng.standard_normal() * e1 + rng.standard_normal() * e2)
+        tm._update_pos(tr, dm / np.linalg.norm(dm), r + 0.001 * rng.standard_normal(), st_deg, 0.001)
+        tr.t_assoc = t
+    for k in range(1, 121):
+        update(float(k), x0[0:3] + x0[3:6] * k)
+    false = sum(1 for e in tm.events if e["event"] == "manoeuvre")
+    assert tm.n_manoeuvre <= 4 and false <= 4
+    n0 = tm.n_manoeuvre
+    acc = np.array([0.08, 0.0, 0.0])                                  # 80 m/s2 along the line of sight from 120 s
+    update(121.0, x0[0:3] + x0[3:6] * 121.0 + 0.5 * acc)
+    assert tm.n_manoeuvre == n0 + 1 and lt.TrackManager.manoeuvring(tr, 121.0)
+    assert tr.nis[-1][0] > 100.0                                      # (the statistic kept: before the inflation)
+    assert not lt.TrackManager.manoeuvring(tr, 121.0 + lt.MANOEUVRE_HOLD_S + 0.1)
+
+
+def test_duplicate_tracks_merge_keep_older():
+    """T4 (M4, D6, D7, D13): two tracks on one object: still two after 2 CMS cycles, one after 3: the older number,
+    its classes, the younger's identity taken only because the older's is pending; the younger dropped 'merged into
+    T0' (the journal's event), the older's 'merged' event; the CMS forgets the younger and withdraws the separation
+    cue the pair raised."""
+    tm = _bare_tm()
+    x = np.array([1000.0, 0.0, 0.0, -1.0, 0.5, 0.0])
+    p = np.diag([0.25, 0.25, 0.25, 1e-4, 1e-4, 1e-4])
+    a, b = _trk(0, x, p, 0.0), _trk(1, x + np.array([0.3, 0.2, 0.0, 0.001, 0.0, 0.0]), p, 0.0)
+    a.cms_probs, b.cms_probs, b.cms_identity = {"SHIP": 0.96}, {"SHIP": 0.5, "KKV": 0.5}, "hostile"
+    tm.tracks = {0: a, 1: b}
+    tm.cms.t_sep = {0: 0.5, 1: 0.5}
+    tm.cms.sep_mates = {0: {1}, 1: {0}}
+    tm.cms.seen = {0, 1}
+    for t0 in (1.0, 2.0):
+        tm._merge_duplicates(t0)
+        assert set(tm.tracks) == {0, 1}
+    tm._merge_duplicates(3.0)
+    assert set(tm.tracks) == {0}
+    kept = tm.tracks[0]
+    assert kept.cms_probs == {"SHIP": 0.96} and kept.cms_identity == "hostile" and kept.merged == [(1, 3.0)]
+    ev = [e for e in tm.events if e["event"] == "dropped"]
+    assert len(ev) == 1 and ev[0]["track"] == 1 and ev[0]["why"] == "merged into T0" and ev[0]["merged_into"] == 0
+    assert any(e["event"] == "merged" and e["track"] == 0 for e in tm.events)
+    assert not tm.cms.t_sep and 1 not in tm.cms.seen
+
+
+def test_parallel_objects_not_merged():
+    """T5 (M4, D8): two objects 400 m apart with the same velocity, each updated in Ku (range 1 m, across 15 m): two
+    tracks for 120 CMS cycles; two uncertain tracks updated by two plots of one look (resolved by the radar) are never
+    merged."""
+    tm = _bare_tm()
+    p = np.diag([1e-6, 2.25e-4, 2.25e-4, 1e-8, 1e-8, 1e-8])
+    xa = np.array([500.0, 0.0, 0.0, -2.0, 0.3, 0.0])
+    xb = xa + np.array([0.0, 0.4, 0.0, 0.0, 0.0, 0.0])
+    tm.tracks = {0: _trk(0, xa, p, 0.0), 1: _trk(1, xb, p, 0.0)}
+    for k in range(1, 121):
+        for tr, x in ((tm.tracks[0], xa), (tm.tracks[1], xb)):         # (each held by its own updates)
+            tr.t, tr.t_assoc, tr.x, tr.p = float(k), float(k), x + np.r_[x[3:6] * k, 0, 0, 0], p.copy()
+        tm._merge_duplicates(float(k))
+    assert set(tm.tracks) == {0, 1} and tm.n_merged == 0
+    tm2 = _bare_tm()
+    big = np.diag([1.0, 1.0, 1.0, 1e-4, 1e-4, 1e-4])
+    tm2.tracks = {0: _trk(0, xa, big, 0.0), 1: _trk(1, xb, big, 0.0)}
+    tm2._by_look(_plot(0.5, xa[0:3], look_id=42), 0)
+    tm2._by_look(_plot(0.5, xb[0:3], look_id=42), 1)
+    assert (0, 1) in tm2.no_merge
+    for k in range(1, 6):
+        tm2._merge_duplicates(float(k))
+    assert set(tm2.tracks) == {0, 1}
+
+
+def test_confirmed_plot_near_track_updates_it():
+    """T6 (M3, D9): a confirmed plot inside a live track's gate (2 s after its last update) updates it and opens
+    nothing; a plot within track_split_window_s of the track's last update by another plot is not re-offered (the
+    radar resolved two objects: a new track, its parent link later, TM-3)."""
+    from radar.loop import track as lt
+    tm = _bare_tm()
+    x = np.array([500.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+    tm.tracks = {0: _trk(0, x, np.diag([1e-6, 2.5e-3, 2.5e-3, 1e-6, 1e-4, 1e-4]), 10.0)}
+    tm._tid = 1
+    j = _plot(12.0, [500.01, 0.01, 0.0], look_id=7)
+    assert tm.open(j, 12.1) is None
+    assert set(tm.tracks) == {0} and tm._tid == 1 and tm.n_reoffered == 1
+    assert tm.tracks[0].n_upd == 1 and tm.tracks[0].t_assoc == pytest.approx(12.0)
+    assert [e["event"] for e in tm.events] == ["plot re-offered"]
+    j2 = _plot(12.3, [500.01, 0.01, 0.0], look_id=8, jid=2)
+    assert tm._resolved(tm.tracks[0], j2)                            # (updated 0.3 s before by another plot)
+    assert not tm._resolved(tm.tracks[0], _plot(12.0 + lt.SPLIT_WINDOW_S + 0.2, [500.0, 0.0, 0.0], 9, 3))
+
+
+def test_lost_track_reacquired_keeps_number():
+    """D10: a lost track's prediction is kept track_gate_dt_max_s (not shown: not in the live tracks); a confirmed plot
+    in its gate takes its number back ('re-acquired'), the CMS keeping its memory meanwhile; after the time, forgotten."""
+    from radar.loop import track as lt
+    tm = _bare_tm()
+    x = np.array([800.0, 0.0, 0.0, -1.0, 0.0, 0.0])
+    tr = _trk(3, x, np.diag([1e-6, 2.5e-3, 2.5e-3, 1e-6, 1e-4, 1e-4]), 17.0)
+    tr.cms_identity = "hostile"
+    tm.tracks = {3: tr}
+    tm._tid = 4
+    tm.cms.manoeuvred[3] = True
+    tm._end(tr, 20.0, "lost", "missed updates")
+    assert 3 in tm.coast and not tm.tracks
+    tm.cms.held = set(tm.coast)
+    tm.cms.evaluate(21.0, [])
+    assert tm.cms.manoeuvred.get(3)                                   # (memory kept while the radar keeps it)
+    j = _plot(24.0, [800.0 - 7.0, 0.05, 0.0], look_id=11)
+    tm.open(j, 24.1)
+    assert set(tm.tracks) == {3} and tm._tid == 4 and tm.tracks[3].cms_identity == "hostile"
+    assert tm.events[-1]["event"] == "re-acquired" and tm.n_reacquired == 1 and not tm.coast
+    tm._end(tm.tracks[3], 30.0, "lost", "missed updates")
+    tm._prune_coast(30.0 + lt.GATE_DT_MAX_S + 0.1)
+    assert not tm.coast
+
+
+def test_track_held_through_8g_burn(plan_s2, tmp_path, monkeypatch):
+    """T1 (M1 + M2): a target 300 km away burning 80 m/s2 across for 10 s while its track is held at L2 in Ku (8.8 s
+    between updates): one track, no loss, no other opening, its number kept."""
+    mission, res = plan_s2
+    _force_level(monkeypatch, 2)
+    p0 = 300.0 * _dir(40.0)
+    v0 = -0.3 * _dir(40.0)
+    acc = 0.08 * _dir(130.0, 0.0)                                     # across the line of sight
+    t1, t2 = 30.0, 40.0
+
+    def burning(t):
+        tb = min(max(t - t1, 0.0), t2 - t1)
+        x = p0 + v0 * t + 0.5 * acc * tb * tb + acc * tb * max(t - t2, 0.0)
+        v = v0 + acc * tb
+        r = float(np.linalg.norm(x))
+        return x / r, r, 1e3 * float(x @ v) / r
+    f, _p = _engines(res, mission, tmp_path, burning)
+    rf = f.run_to(90.0, 1.0)
+    ev = rf.track_events
+    assert len([e for e in ev if e["event"] == "opened"]) == 1
+    assert not [e for e in ev if e["event"] in ("lost", "dropped")]
+    assert len(rf.tracks) == 1 and rf.tracks[0]["track"] == 0
+
+
+@pytest.mark.skip(reason="TM-2 (ownship compensation, D12): not implemented yet")
+def test_own_burn_keeps_fast_track():
+    """T7 (TM-2): a track at L9 held through a 65 m/s2 own burn of 6 s: no loss."""
+
+
+@pytest.mark.skip(reason="TM-3 (separations, parent / child, D11): not implemented yet")
+def test_launch_opens_children_not_duplicates():
+    """T8 (TM-3): one parent, 5 children resolved in range in one look: 6 tracks, the parent's number kept."""

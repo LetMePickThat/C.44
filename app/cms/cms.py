@@ -142,6 +142,24 @@ class ProvisionalCMS:
         self.t_sep: Dict[int, float] = {}                # (G3) the instant of a track's separation event
         self.seen: set = set()
         self.library = class_library()
+        self.sep_mates: Dict[int, set] = {}              # (TM-1) the tracks a separation cue was raised with
+        self.held: set = set()                           # (TM-1, D10) lost tracks the radar keeps: memory kept
+
+    def merged(self, keep: int, gone: int) -> None:
+        """(TM-1, M4) The radar merged track gone into track keep (one object): keep's memory kept (a manoeuvre seen by
+        either stays seen), gone's forgotten; the separation cue the pair raised is withdrawn (no cue for a merged
+        pair)."""
+        self.manoeuvred[keep] = self.manoeuvred.get(keep, False) or self.manoeuvred.get(gone, False)
+        mates = self.sep_mates.get(keep, set())
+        mates.discard(gone)
+        if not mates:
+            self.t_sep.pop(keep, None)
+            self.sep_mates.pop(keep, None)
+        for d in (self.low_since, self.manoeuvred, self.t_sep, self.sep_mates):
+            d.pop(gone, None)
+        for m in self.sep_mates.values():
+            m.discard(gone)
+        self.seen.discard(gone)
 
     def evaluate(self, t_s: float, reports: List[TrackReport]) -> Dict[int, Verdict]:
         out: Dict[int, Verdict] = {}
@@ -171,9 +189,10 @@ class ProvisionalCMS:
             drop = th.LOW_THREAT if (ls is not None and t_s - ls >= float(P.get("threat.t_drop_s"))
                                      and not th.protected(lev)) else ""
             out[rp.tid] = Verdict(lev, drop, float(thr.score), dict(probs), ident)
+        live |= set(getattr(self, "held", ()))          # (TM-1, D10) a lost track kept by the radar: its memory kept
         for tid in [k for k in self.low_since if k not in live]:
             del self.low_since[tid]
-        for d in (self.manoeuvred, self.t_sep):
+        for d in (self.manoeuvred, self.t_sep, self.sep_mates):
             for tid in [k for k in d if k not in live]:
                 del d[tid]
         self.seen &= live
@@ -193,6 +212,8 @@ class ProvisionalCMS:
             for m in old:
                 if float(np.linalg.norm(np.asarray(m.r_km, float) - r)) <= SEP_KM:
                     self.t_sep[rp.tid] = self.t_sep[m.tid] = float(t_s)
+                    self.sep_mates.setdefault(rp.tid, set()).add(m.tid)
+                    self.sep_mates.setdefault(m.tid, set()).add(rp.tid)
 
     @staticmethod
     def _l10(rp: TrackReport, thr, probs: Optional[Mapping[str, float]] = None) -> bool:
