@@ -946,7 +946,7 @@ new value is a [D] proposal with its reasoning (13.3).
 | 61 | `update_urgent_turn_dps` | 0.2 deg/s | above the frames' orbit drift (0.03-0.07 deg/s in low orbit), well below a commanded turn (several deg/s) |
 | 60 | `sky_turn_reuse_deg` | 0.5 deg | "about 0.5 deg" (user told, 14 December 2026); the value of the body reuse (#12) and of the relief's (RT-4): the sky's keep raster off by less than this at its edges |
 
-User, 14 December 2026: #56 and #58 validated, lag 3 s of wall time capped at 30 s of scenario (status V; 6 / 60 s, x9.7 on VELOCITY_FRAME with inputs up to 60 s old, not taken). #55, #57, #59, #60 and #61 stay [D].
+User, 14 December 2026: #56 and #58 validated, lag 3 s of wall time capped at 30 s of scenario (status V; 6 / 60 s, x9.7 on VELOCITY_FRAME with inputs up to 60 s old, not taken). Then the same day #55, #57, #59, #60 and #61 validated as proposed (status V): every RT-6b value is V.
 
 ### 13.4 As built (14 December 2026)
 

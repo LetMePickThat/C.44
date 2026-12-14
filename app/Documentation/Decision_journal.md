@@ -3548,5 +3548,6 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
 
 - **Lag 3 s of wall time, capped at 30 s of scenario** (user, 14 December 2026): `tool.display.rt.update_lag_wall_s`
   and `update_lag_max_s` status V (#56, #58). The 6 / 60 s option (x9.7 instead of x5.1 on VELOCITY_FRAME at x10)
-  is not taken: its plans could be adopted with inputs up to 60 s old. The other RT-6b values (#55, #57, #59-#61)
-  stay [D].
+  is not taken: its plans could be adopted with inputs up to 60 s old. The other RT-6b values validated as proposed the
+  same day (user): `update_worker` process (#55), `update_lag_min_s` 1 s (#57), `update_timeout_s` 300 s (#59),
+  `sky_turn_reuse_deg` 0.5 deg (#60), `update_urgent_turn_dps` 0.2 deg/s (#61), all status V.
