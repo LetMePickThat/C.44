@@ -47,7 +47,8 @@
 the mission preparation) closed on 29 November 2026 with the RF model frozen at V6.53.2, and step 5.6 (verification,
 validation and documentation) on 6 December 2026. The model has changed since by versions the user decided: the scan
 lattice counted for real (V6.53.3 to V6.53.8), the tracks in a domain of interest (V6.54.0), the sincerisation pass
-(V6.55.0 to V6.55.2), the cooling and the power from the ship (V6.56.0 to V6.57.1); each is described where it acts.}
+(V6.55.0 to V6.55.2), the cooling and the power from the ship (V6.56.0 to V6.57.1); each is described where it acts.
+The rule-based planner and the real-time pointing model, which change no RF value, have sections of their own.}
 
 \begin{document}
 \maketitle
@@ -80,7 +81,8 @@ gives way when a resource runs short. The description of a mission has four part
         and closing speeds), the range resolution and the false alarms it tolerates, a receive sidelobe option, a
         priority, and optionally a peak of tracks the volume must be able to absorb (since model V6.54.0; before it,
         one or several active-tracking brackets that said how many tracks must be held, at what period and with what
-        accuracy; the tracks themselves live in a domain of interest, Section~\ref{sec:di}).
+        accuracy; the tracks themselves live in a domain of interest, each at the threat level the CMS gives it,
+        Sections~\ref{sec:di} and~\ref{sec:skf}).
   \item The \textbf{sky} lists the bodies that may appear in front of the faces (Sun, Earth, Moon and others), the
         orientation of the galaxy and the stand-off jammers.
   \item The \textbf{navigation} gives the attitude of the spacecraft and, when the frames require it, its orbit. In
@@ -1235,9 +1237,11 @@ sector, its self-protection jammer and the sidelobe clutter of its surfaces. A K
 jamming axis when the jammer puts the sector out of reach of the search and the mission authorises it.
 
 \subsection{Track model}
-Active tracking is described per range bracket, with the number of tracks, the update period the operator wants, the
-angular zone and the accuracies in range and radial velocity, and it follows a track model (\code{radar/track/trackmodel.py},
-roadmap step 3.3). Each axis, the range and the two cross-range axes, carries a steady-state Kalman filter with three
+The requirement of an active track is its update period, its angular zone, its accuracies in range and radial
+velocity and the $\Pd$ of an update. Until model V6.54.0 the operator gave them per range bracket of a volume, with a
+number of tracks; since then they are the parameters of the threat level of the track (Section~\ref{sec:di}), and the
+sizing of a volume keeps a single bracket derived from its peak of tracks. The requirement is priced by a track model
+(\code{radar/track/trackmodel.py}, roadmap step 3.3). Each axis, the range and the two cross-range axes, carries a steady-state Kalman filter with three
 states and the Singer manoeuvre model, $\sigma_m^2 = a_{\max}^2/3\,(1 + 4p_{\max} - p_0)$ plus a floor and a time
 constant per class, discretised exactly and solved by the discrete Riccati equation. The angular zone, taken as
 $\sigma$ = zone / 4, applies to the predicted angle at the next update, while the range and velocity accuracies apply
@@ -1271,18 +1275,20 @@ Ku beamwidth; the looks hop over Ku frequencies spaced by at least $c/2L_r$ and 
 pointing. After a miss a local re-search covers $3\sigma$ of the predicted error with at most 37 beams ($\Pd = 0.999$
 per beam), its lattice shifted from one attempt to the next, and the initiation is lost and started again after four
 re-searches without a detection. A class whose objects aim at the ship, the KKV, carries its own prior transverse
-velocity of \SI{1000}{m/s} per axis. The costs are averaged over eight ranges of the bracket, and when the operator's
-period cannot be held at some range, the longest tenable period is reported as an alert.
+velocity of \SI{1000}{m/s} per axis. The costs of a bracket are averaged over eight of its ranges, and when the period
+asked cannot be held at some range, the longest tenable period is reported as an alert.
 
-A KKV is told from a decoy on the track looks through four indices: depolarisation, fluctuation, RCS level with the
-seeker optics, and manoeuvres seen by the filter. The uncertainty on the Faraday rotation weakens the depolarisation
-index unless the transmit polarisation is switched. A post-LNA attenuator of \SI{30}{dB} lowers the range below which
+In the sizing of a volume, a KKV is told from a decoy on the track looks through four indices: depolarisation,
+fluctuation, RCS level with the seeker optics, and manoeuvres seen by the filter; the volume keeps the probability of
+discrimination it asks (\code{p\_discrimination}). The uncertainty on the Faraday rotation weakens the depolarisation
+index unless the transmit polarisation is switched. These indices size the track looks of the plan only: in the play
+the radar measures and characterises, and the classes are judged by the CMS (Section~\ref{sec:charac}). A post-LNA attenuator of \SI{30}{dB} lowers the range below which
 the echo clips the converters by a factor of 5.6. S and Ku share the electrical energy of a face, while their transmit
 times are counted separately.
 
 \subsection{Just need of the confirmation and the tracking}\label{sec:justneed}
 The radar does not reserve resources for targets that may never come. The number of new targets per revisit and the
-number of tracks of each bracket describe a \emph{peak} that the mission must be able to absorb, not a permanent load.
+peak of tracks of each volume describe a \emph{peak} that the mission must be able to absorb, not a permanent load.
 Since model V6.44.0 the plan, its allocation, the margin reuse and the verdict are computed in a nominal view with no
 target present, in which the false alarms are still confirmed because they arrive whatever happens; the confirmation
 mode and the Ku frequency are nevertheless chosen at the peak, since they must hold when the targets come. The peak is
@@ -1290,20 +1296,148 @@ then tested apart (Section~\ref{sec:peak}).
 
 \subsection{Tracks in a domain of interest}\label{sec:di}
 Since model V6.54.0 (row 6.4-DI of the roadmap, 9 December 2026) the tracks no longer live in the search volumes: a
-volume says where tracks form, not where they live. They live in a domain of interest, a sphere on the ship of radius
-\code{global.di\_radius\_km} (\SI{3000}{km} by default, \code{tool.mission\_defaults}). A threat score of the track
-estimate (\code{cms/threat.py}; radar characterisation and kinematics, never identity) sets its level, L0 to L9, and the
-level sets its period, angular zone, accuracies and $\Pd$ of update (\code{[threat.level\_L0]} and
-\code{[threat.level\_L9]}, the levels between interpolated; values proposed, status D; a level L10 is given by the CMS
-only). The range brackets of a volume described above are replaced by its peak of tracks,
-\code{n\_targets\_peak} at the level \code{peak\_level} (L6), one bracket derived from the shortest range of interest to
-the range; the former missions are converted at loading. A track file, the radar's estimate, is priced track by track at
-its real geometry (\code{radar/track/trackfile.py}), with cut-offs (out of the domain, too costly, low threat), an
-allocation demand, a scheduler class and a verdict row per track, and the exact calculation becomes a slice at one
-instant from that track file (\code{radar/track/exact\_slice.py}). Since model V6.55.0 a track is served at the cheapest
-level at or above its own that the filter holds and a look reaches. The design note of this model is
-\code{Documentation/Tracking\_domain\_specification.md} (section 5); the sections of this document that speak of
-brackets describe the bracket derived from the peak.
+volume says where tracks form, not where they live. They live in a domain of interest, a sphere centred on the ship of
+radius \code{global.di\_radius\_km}, a parameter of the mission set in its settings (\SI{3000}{km} by default,
+\code{tool.mission\_defaults}). The model was coded in steps DI-4a to DI-4g; its design note is
+\code{Documentation/Tracking\_domain\_specification.md} (section 5).
+
+Each track carries a threat level, L0 to L9, and the level sets its update period, angular zone, range and
+radial-velocity accuracies and $\Pd$ of an update. The level is the judgement of the CMS, never of the radar
+(Section~\ref{sec:skf}). The provisional CMS computes it with the threat model of \code{cms/threat.py}, a deterministic
+function of the track estimate: a capability $C$ drawn from the class probabilities, an intent $I$ drawn from the
+identity and raised by behaviour cues (manoeuvre, jamming emitted, separation, hostile origin), and an opportunity $O$
+drawn from the closest approach (passing distance and time to it), combined as the weighted geometric mean
+$S = C^{1/3} I^{1/3} O^{1/3}$ with floors and overrides (designated for an engagement, kill assessment, friendly or
+neutral). The ten levels (\code{n\_levels}) are thresholds on $S$ with a hysteresis (\code{hysteresis}). Only the two
+ends are set, \code{[threat.level\_L0]} (\SI{20}{s}, \SI{1.0}{\degree}, \SI{200}{m}, \SI{50}{m/s}, $\Pd = 0.80$) and
+\code{[threat.level\_L9]} (\SI{0.5}{s}, \SI{0.1}{\degree}, \SI{5}{m}, \SI{2}{m/s}, $\Pd = 0.95$); the levels between are
+interpolated, geometrically for the period, zone and accuracies and linearly for the $\Pd$, and any of them may be
+edited by a section of its own (\code{[threat.level\_Lk]}). A level L10, for close hostile KKVs, is given by the CMS
+only (Section~\ref{sec:skf}). Every value of the threat model is a proposal (status D), to be refined after the MVP
+by measurement.
+
+A track is dropped when it leaves the domain of interest, when its score stays under \code{s\_drop} for
+\code{t\_drop\_s} (low threat), or when its cost, the larger of the Ku time and energy fractions of its face at its
+level's quality, exceeds \code{kappa} times its score. The levels from \code{protected\_from\_level} (L8) up and the
+tracks designated for an engagement are protected: they leave only with the domain.
+
+The range brackets of a volume are replaced by its peak of tracks: \code{n\_targets\_peak} tracks at the level
+\code{peak\_level} (L6), given in the Volume window (Tracks at the peak, Peak level); the volume keeps the
+\code{p\_discrimination} and \code{track\_rr\_min\_s} of the former brackets. The sizing derives from them a single
+bracket (\code{tracking}, marked \code{\_peak}, never saved) from the shortest range of interest to the range of the
+volume, at the parameters of the peak level, read by every former consumer of the brackets: the sections of this
+document that speak of brackets describe that derived bracket. The former missions are converted at loading
+(\code{infra/mission.py}). When a track file is given, the peak keeps only the remaining reserve, the peak less the live
+tracks of the file born in the volume.
+
+A track file (\code{radar-tracks/1}) is the radar's estimate at the instant before the one judged, never the truth: per
+track its identifier, origin volume, position and velocity in the ship frame, class probabilities, identity, cues, level
+so far and the start of a low threat. Each track is priced at its real geometry (\code{radar/track/trackfile.py}): it
+becomes a small virtual volume, a cap of its angular zone in its direction and at its range, with the Ku frequency of its
+origin volume and its sizing class, the smallest RCS among its plausible classes, and its cost is the exact load of one
+track on its face at its level. Since model V6.55.0 a track is served at the cheapest level at or above its own that the
+filter holds and a look reaches. Each kept track becomes an allocation demand (\code{radar/plan/allocation.py}: the tier
+P3 track Lk, which may degrade the search, when it is protected or the reallocation mode is \code{PRIO\_TRACK}, else
+the tier P4' track Lk, served after the search), an update class of the scheduler in P3, ranked by level, before the
+burn-through P3', and a verdict row (held: OK; dropped by the policy: OK; cut for resources: DEGRADED, NOK when
+protected; beyond the Ku reach: ALERT). A new track takes the unused resources first, then degrades the search when
+the reallocation allows it (P5, then P4, never P1); otherwise the unprotected track of worst cost per unit of threat is
+cut. Since 12 December 2026 the tracks of levels L0 to L3 are held in track-while-scan and cost no Ku time in these
+loads (Section~\ref{sec:skf}).
+
+One track list serves every method. The exact calculation becomes a slice at one instant from the track file
+(\code{radar/track/exact\_slice.py}): the tracks priced and admitted, the search planned again under them, a complete
+verdict; it has been tested on track files written by the tests. The fast estimate prices the same list
+(\code{cost\_estimate.fast\_track\_cost}, the exact update under a cold sky, 1.00 to 1.21 times the exact on eight
+cases; since model V6.55.0 with the jammer and the system temperature of the track's direction, the clutter still left
+out). In the play the tracks are real tasks (Section~\ref{sec:skf}). The choices of this model left for the user's
+review (decision journal items 14 to 24) are the migration of the brackets as the sum of their tracks with the largest
+\code{p\_discrimination} and the shortest \code{track\_rr\_min\_s}, the reading of ``reallocation allowed'' as
+\code{PRIO\_TRACK}, the tiers of the track demands, the order of admission, the Ku frequency and the confirmation
+chosen without the tracks, the Monte-Carlo on the brackets only, no further cut of a track partly served, the grid of
+the fast track-cost table and the files on disk not rewritten.
+
+\subsection{Tracking in the play}\label{sec:skf}
+Since 12 December 2026 (framing SK-F, accepted by the user, every value status D) the tracks are real tasks of the
+play rather than loads reserved by the plan.
+
+\emph{The radar never decides a threat level.} The CMS judges the threat from the radar's information
+(characterisation, probable class, kinematics, proximity) and gives each object a level; the radar only consumes the
+level of each track to choose how to track it, and the identity, the class and the judgement of proximity are the
+CMS's. The threat model of \code{cms/threat.py} is therefore CMS logic: in the play it sits behind the interface
+\code{cms/cms.py}, the only channel through which a level enters the radar. Until the real CMS exists, a provisional
+one applies that threat model and an L10 rule; it evaluates every \SI{1}{s} and its answer reaches the radar
+\SI{0.1}{s} later. The radar sends it only its own estimates (position, velocity, accuracies, characterisation), never
+the truth. A new track starts at L4, in active Ku tracking, until the first answer of the CMS. The plan side (track
+file, exact slice) reads the same level per track.
+
+The level chooses the mode. Levels L0 to L3 are held in track-while-scan (TWS) in S band, updated by the S detections
+of the search passes associated with the track; a TWS track holds only if the revisit of its volume is at most the
+period of its level, otherwise it is served in Ku, and a TWS track that leaves its search volume switches to Ku. The
+plan applies the same rule: a TWS track costs no Ku time in the track loads and the exact slice. Levels L4 to L9 are
+tracked actively in Ku, by dedicated update looks at the period of the level. L10, for close hostile KKVs, is tracked
+as L9 with an update period of \SI{0.1}{s} (to be removed if too costly), in a section of its own
+(\code{[threat.level\_L10]}), protected like L8 and L9. The provisional CMS gives L10 to a track at L9 whose KKV class is
+plausible (\code{p\_min}) and that it judges close, under \SI{100}{km} or within \SI{10}{s} of its closest approach,
+and takes it back to L9 when one condition no longer holds (the hysteresis of the levels).
+
+One track manager (\code{radar/loop/track.py}) serves both look engines, wired like the confirmations: each update is
+a task injected in the queue of a face, the Python engine is the reference and both engines hold the same tracks. A
+successful confirmation opens a track: the Ku confirmation look that sees the echo gives the opening measure (Ku
+direction, range, radial velocity), and the transverse uncertainty comes from the sizing class of the volume, never
+from an identity. The first Ku update follows \code{tool.loop.track\_init\_dt\_s} = \SI{0.2}{s} later (or the period of
+the level if shorter), so that two close Ku fixes give the transverse velocity. The filter is a constant-velocity Kalman
+filter with six states in inertial axes centred on the ship, with the manoeuvre noise of the sizing class, vectorised
+(microseconds per update); its position update is linearised at the predicted position, the range along the predicted
+direction and the two transverse offsets across it, because a Cartesian point measure carried the S angle error (about
+a kilometre across at \SI{300}{km}) into the range and the Ku range gate then rejected the echo. A Ku update is sent from
+the face that sees the predicted position at that time, which makes the hand-over between faces natural, with the Ku
+waveform of the plan for the origin volume and the outcome law of the Ku confirmation; an update whose predicted
+angular uncertainty exceeds \code{tool.loop.track\_cluster\_hpbw} = 0.25 Ku beamwidth is sent as the cluster of the
+confirmation. A level raised by the CMS brings the next update forward to the new period. A Ku update without a
+detection is tried again once at the next cycle; the track is lost after three consecutive misses or when its predicted
+angular uncertainty exceeds two beamwidths, and a TWS track after three revisits of its volume without an associated
+detection. An S detection inside the gate of a track, the larger of three standard deviations of the innovation and
+one beamwidth, nearest neighbour first, updates it and is not confirmed again; two objects closer than a beam are one
+plot, and the gate of a known plot in the confirmation takes the same floor of one S beamwidth. A track is dropped out
+of the domain of interest or by the low-threat cut-off, with no admission control yet (gap B); the levels from L8 are
+served before the search, the others after it. The loads of initiation and update that the plan reserves are no longer
+drawn in the play, since they are real; the burn-through stays reserved (until gap I). The Player shows the tracks with
+their velocity vector, coloured by level, TWS and Ku told apart, with counters and, in the truth view, the position
+error against the truth.
+
+The continuity of a track through a manoeuvre (several tracks opened on one object at its first manoeuvre, a lost track
+taking its classification and the operator's work with it) was studied in \code{Track\_manoeuvre\_study.md} and coded as
+its step TM-1 (manoeuvre gate, manoeuvre detection, merge of duplicates, re-offer, re-acquisition of a lost track keeping
+its number); TM-2 (translation of the own ship) and TM-3 (separations, closely spaced KKVs) are open.
+
+\subsection{Radar characterisation and the classes of the CMS}\label{sec:charac}
+The radar measures and the CMS judges (framing G, user, 12 December 2026, coded on 13 December 2026, values status D):
+the track report carries the radar's measures and no class, and the CMS returns the level and, for the display, its
+probable classes. The radar never classifies an identity.
+
+The characterisation of a track (\code{radar/loop/track.py}, \code{radar/loop/confirm.py}) holds the S RCS of each
+associated S detection, its SNR less the radar's own constant at that range, scan angle and offset (the SNR of a
+\SI{0}{dBsm} echo), with the mean range, Doppler and velocity losses added back and the noise of an estimate over $n$
+samples drawn by a generator of its own, so that the draws of the confirmations are unchanged; the Ku RCS of each Ku
+update, the apparent RCS of the echo scaled by the measured over the mean SNR; the mean, spread and count of the last
+\code{tool.loop.char\_rcs\_window} = 10 values per band; a manoeuvre statistic, the normalised innovations of the last
+\code{char\_nis\_window} = 5 updates summed against the chi-square quantile \code{char\_nis\_p} = 0.99 (a ratio above 1
+is a manoeuvre), with its Gaussian-equivalent $z$ for the threat model; and the speed with its standard deviation.
+
+The CMS turns these measures into class probabilities (\code{cms/cms.py}, \code{classify}): Bayes over the target
+library \code{[targets.*]} less \code{cms.class\_excluded} (ST, a simulation and test object the radar never meets),
+equal priors, at every tick of the CMS, with a floor \code{cms.class\_floor} = 0.01. The RCS per band is compared with
+the class's (its mean over the aspect table, its spread the class spread and the aspect spread), the spread of the RCS
+with the fluctuation of the class (SW0 steady, SW1 and SW2 \SI{5.6}{dB}, SW3 and SW4 \SI{3.5}{dB}, plus
+\code{cms.class\_meas\_sd\_db} = \SI{1}{dB} of measurement); a manoeuvre once seen penalises the unpowered classes and a
+speed above the closing speed of a class penalises it (\code{cms.class\_eps} = 0.01, a penalty, not a veto). The
+probabilities feed the capability of the threat score and the L10 rule. The CMS also reads the behaviour: the manoeuvre
+$z$ feeds the manoeuvre cue of the intent; a track first seen within \code{cms.sep\_window\_s} = \SI{10}{s} of its birth
+and within \code{cms.sep\_km} = \SI{5}{km} of a known track gives the separation cue to both; the identity is
+\code{cms.default\_identity} = pending as long as neither the CMS nor the operator has adopted another, unknown being a
+result of the identification process. The label of a track gives its level, its band and its most probable class with
+its probability, and the track, its label and its plots are drawn in the colour of its classification.
 
 \subsection{Validity, limitations and verification}
 The confirmation probabilities are computed exactly over the SNR law of the first detection, the angle error and
@@ -1312,11 +1446,33 @@ with misses, with accuracies held at a fluctuating SNR and a loss chain over cor
 predicted pointing error.
 
 The steady-state filter does not follow a manoeuvre in transient; the stretched tracks of the saturation are priced
-without recomputing the wider prediction, which is optimistic. The KKV/decoy discrimination is optimistic without the
-spread of the classes.
+without recomputing the wider prediction, which is optimistic. The KKV/decoy discrimination of the sizing is optimistic
+without the spread of the classes.
+
+The domain of interest has known limits. The exact cost of one track takes about \SI{15}{s}, 90\,\% of it in the steady
+state of the filter. The fast track cost leaves out the surface clutter (the sky and the jammer of the direction are in
+since model V6.55.0), so it reads low for tracks in front of the limb or a surface, a gap not measured. Confirmation and
+initiation stay in the volume that formed the detection, and a track is handed to the face of its present direction
+without hysteresis between faces. The tracking of the engine has never been compared with the plan. The threat model, the
+provisional CMS and the parameters of the levels are proposals (status D) to be refined on complete scenarios.
+
+The tracker of the play has neither admission control (gap B) nor a burn-through of its own (still reserved, gap I);
+multiple hypotheses, the verification of deception and an adaptive revisit are left out of this version. A target that
+circles the ship at constant range needs \SI{22}{m/s^2}, beyond the constant-velocity noise of its sizing class. The S
+RCS of the characterisation does not add back the transmit loss of a partition beam, which leaves a bias of about
+\SI{-2}{dB} at high SNR, recorded as a weakness for V7; the length from the Ku resolution, the depolarisation, the optics
+of the KKV, the operator's classification and a CMS running as a process of its own are not part of it. Of the continuity
+of a track through a manoeuvre, TM-2 and TM-3 remain open.
 
 {\sloppy The test bench verifies this model with \code{test\_\allowbreak{}confirmation\_\allowbreak{}probability\_\allowbreak{}grows\_\allowbreak{}with\_\allowbreak{}margin}, \code{test\_\allowbreak{}ku\_\allowbreak{}centres\_\allowbreak{}follow\_\allowbreak{}the\_\allowbreak{}band\_\allowbreak{}and\_\allowbreak{}the\_\allowbreak{}exclusions}, \code{test\_\allowbreak{}ku\_\allowbreak{}cluster\_\allowbreak{}superposition\_\allowbreak{}loss\_\allowbreak{}is\_\allowbreak{}interpolated}, \code{test\_\allowbreak{}ku\_\allowbreak{}scan\_\allowbreak{}factor\_\allowbreak{}is\_\allowbreak{}common\_\allowbreak{}to\_\allowbreak{}the\_\allowbreak{}waveforms}, \code{test\_\allowbreak{}ku\_\allowbreak{}look\_\allowbreak{}is\_\allowbreak{}shortened\_\allowbreak{}to\_\allowbreak{}its\_\allowbreak{}need}, \code{test\_\allowbreak{}confirmation\_\allowbreak{}margin\_\allowbreak{}is\_\allowbreak{}solved\_\allowbreak{}continuously}, \code{test\_\allowbreak{}single\_\allowbreak{}look\_\allowbreak{}pd\_\allowbreak{}uses\_\allowbreak{}the\_\allowbreak{}exact\_\allowbreak{}law}, \code{test\_\allowbreak{}s2\_\allowbreak{}touch\_\allowbreak{}is\_\allowbreak{}an\_\allowbreak{}s\_\allowbreak{}confirm\_\allowbreak{}waveform\_\allowbreak{}and\_\allowbreak{}promote\_\allowbreak{}is\_\allowbreak{}gone}, \code{test\_\allowbreak{}harmonic\_\allowbreak{}cover\_\allowbreak{}of\_\allowbreak{}the\_\allowbreak{}ku\_\allowbreak{}channel}, \code{test\_\allowbreak{}s2\_\allowbreak{}gains\_\allowbreak{}kept\_\allowbreak{}per\_\allowbreak{}touch\_\allowbreak{}grid\_\allowbreak{}are\_\allowbreak{}exact}, \code{test\_\allowbreak{}confirmation\_\allowbreak{}with\_\allowbreak{}a\_\allowbreak{}common\_\allowbreak{}part\_\allowbreak{}matches\_\allowbreak{}the\_\allowbreak{}draws}, \code{test\_\allowbreak{}singer\_\allowbreak{}model\_\allowbreak{}is\_\allowbreak{}consistent}, \code{test\_\allowbreak{}allowed\_\allowbreak{}measurement\_\allowbreak{}meets\_\allowbreak{}the\_\allowbreak{}requirement\_\allowbreak{}and\_\allowbreak{}shrinks\_\allowbreak{}with\_\allowbreak{}the\_\allowbreak{}period}, \code{test\_\allowbreak{}track\_\allowbreak{}state\_\allowbreak{}floors\_\allowbreak{}and\_\allowbreak{}feasibility}, \code{test\_\allowbreak{}pointing\_\allowbreak{}law\_\allowbreak{}and\_\allowbreak{}cluster\_\allowbreak{}cell}, \code{test\_\allowbreak{}track\_\allowbreak{}look\_\allowbreak{}banks\_\allowbreak{}and\_\allowbreak{}coupling\_\allowbreak{}residual}, \code{test\_\allowbreak{}attenuator\_\allowbreak{}steps}, \code{test\_\allowbreak{}track\_\allowbreak{}loss\_\allowbreak{}chain}, \code{test\_\allowbreak{}initiation\_\allowbreak{}converges}, \code{test\_\allowbreak{}discrimination\_\allowbreak{}indices}, \code{test\_\allowbreak{}intermittent\_\allowbreak{}filter\_\allowbreak{}and\_\allowbreak{}kappa}, \code{test\_\allowbreak{}fast\_\allowbreak{}initiation\_\allowbreak{}chain}, \code{test\_\allowbreak{}fast\_\allowbreak{}initiation\_\allowbreak{}keeps\_\allowbreak{}the\_\allowbreak{}pointing\_\allowbreak{}and\_\allowbreak{}lengthens\_\allowbreak{}the\_\allowbreak{}steps}, \code{test\_\allowbreak{}initiation\_\allowbreak{}hop\_\allowbreak{}frequencies}, \code{test\_\allowbreak{}initiation\_\allowbreak{}research\_\allowbreak{}cluster}, \code{test\_\allowbreak{}initiation\_\allowbreak{}chain\_\allowbreak{}over\_\allowbreak{}the\_\allowbreak{}common\_\allowbreak{}part}, \code{test\_\allowbreak{}tracking\_\allowbreak{}loads\_\allowbreak{}add\_\allowbreak{}up}, \code{test\_\allowbreak{}mc\_\allowbreak{}confirmation\_\allowbreak{}matches\_\allowbreak{}the\_\allowbreak{}analytic\_\allowbreak{}success}, \code{test\_\allowbreak{}mc\_\allowbreak{}batch\_\allowbreak{}kalman\_\allowbreak{}reaches\_\allowbreak{}the\_\allowbreak{}steady\_\allowbreak{}covariance}, \code{test\_\allowbreak{}start\_\allowbreak{}bracket}, \code{test\_\allowbreak{}compiled\_\allowbreak{}s2\_\allowbreak{}statistics\_\allowbreak{}match\_\allowbreak{}the\_\allowbreak{}numpy\_\allowbreak{}path}, \code{test\_\allowbreak{}compiled\_\allowbreak{}ku\_\allowbreak{}statistics\_\allowbreak{}match\_\allowbreak{}the\_\allowbreak{}numpy\_\allowbreak{}path}. It is implemented in \code{radar/track/tracking.py} (confirmation, Ku looks, budgets in the nominal and peak views) and
 \code{radar/track/trackmodel.py} (filter, loss chain, initiation, discrimination).\par}
+
+{\sloppy The domain of interest is verified by \code{tests/test\_threat.py} and \code{tests/test\_trackfile.py}, and the
+tracking in the play and the characterisation by \code{tests/test\_track.py}, among them
+\code{test\_\allowbreak{}target\_\allowbreak{}tracked\_\allowbreak{}within\_\allowbreak{}its\_\allowbreak{}sigmas\_\allowbreak{}and\_\allowbreak{}engines\_\allowbreak{}equal}, \code{test\_\allowbreak{}vanishing\_\allowbreak{}target\_\allowbreak{}lost}, \code{test\_\allowbreak{}tws\_\allowbreak{}then\_\allowbreak{}ku\_\allowbreak{}by\_\allowbreak{}the\_\allowbreak{}cms\_\allowbreak{}level}, \code{test\_\allowbreak{}hand\_\allowbreak{}over\_\allowbreak{}between\_\allowbreak{}faces}, \code{test\_\allowbreak{}l10\_\allowbreak{}given\_\allowbreak{}by\_\allowbreak{}the\_\allowbreak{}cms\_\allowbreak{}only}, \code{test\_\allowbreak{}plan\_\allowbreak{}tws\_\allowbreak{}track\_\allowbreak{}costs\_\allowbreak{}no\_\allowbreak{}ku}, \code{test\_\allowbreak{}characterisation\_\allowbreak{}measures\_\allowbreak{}only}, \code{test\_\allowbreak{}cms\_\allowbreak{}classes\_\allowbreak{}from\_\allowbreak{}the\_\allowbreak{}radar\_\allowbreak{}measures}, \code{test\_\allowbreak{}cms\_\allowbreak{}classes\_\allowbreak{}reach\_\allowbreak{}the\_\allowbreak{}tracks} and \code{test\_\allowbreak{}cms\_\allowbreak{}behaviour\_\allowbreak{}separation\_\allowbreak{}and\_\allowbreak{}manoeuvre}. It is implemented in \code{cms/threat.py} and \code{cms/cms.py} (threat score, levels, classes),
+\code{radar/track/trackfile.py} and \code{radar/track/exact\_slice.py} (track file, cost of a track, exact slice),
+\code{infra/mission.py} (peak of tracks, migration of the brackets) and \code{radar/loop/track.py} with
+\code{radar/loop/confirm.py} (tracker of the play, characterisation).\par}
 
 %=====================================================================================================================
 \section{Scheduler}\label{sec:sched}
@@ -2009,6 +2165,266 @@ launched by the operator.
 {\sloppy The test bench verifies this model with \code{test\_\allowbreak{}profile\_\allowbreak{}availability\_\allowbreak{}and\_\allowbreak{}longest\_\allowbreak{}outage}, \code{test\_\allowbreak{}profile\_\allowbreak{}events\_\allowbreak{}and\_\allowbreak{}flags}, \code{test\_\allowbreak{}profile\_\allowbreak{}sampling\_\allowbreak{}keeps\_\allowbreak{}turns\_\allowbreak{}and\_\allowbreak{}the\_\allowbreak{}time\_\allowbreak{}step}. It is implemented in \code{radar/estimate/time\_profile.py}.\par}
 
 %=====================================================================================================================
+\section{Real-time pointing model}\label{sec:rt}
+%=====================================================================================================================
+The play of a scenario first executed \emph{plans}: a plan sizes, for one instant, the waveform of each volume per
+\SI{1}{\degree} scan bin, its beam spacing, its frequency, its lattice of pointings on every face and the loads of the
+faces, and it must be computed again when the ship turns or its orbit changes. The plans came either from mission plans
+computed before the play at the instants found on the scenario (Section~\ref{sec:ruleplanner}) or from a RULES LIGHT
+re-planning online in a background process, seconds to a minute per plan: at a pace of $\times 100$ a plan of
+\SI{20}{s} arrives \SI{2000}{s} of scenario late. The final game cannot know the instants or the attitudes in advance,
+since the player turns the ship and burns when he wants. The user therefore asked on 13 December 2026 for a model that
+computes the pointings to play without knowing the course of the mission in advance. Two measurements framed it: the
+ten REFERENCE mission plans of TEST\_MOON\_KKV\_ATTACK, 75 minutes of calculation, were ten copies of one plan, and the
+stop of about \SI{20}{s} at each change of plan was almost entirely a sky computation whose mask blinded nothing there.
+
+The model keeps the decisions already taken: the radar never knows the truth (it receives its own navigation and the
+sky in the ship frame from the simulator); the play stays within $\pm 10\,\%$ of the exact calculation in the resources
+of each face, a verdict OK turned NOK being flagged; the allocation is the just need, shedding P5 then P4, never P1;
+the tracks outlive the search volumes; and the play goes up to $\times 100$, its pace slowing rather than its fidelity
+dropping. Of the three architectures studied, the one built prepares what does not depend on the attitude once per
+volume and redoes the geometry, the waveform choice and the allocation live; a refiner in the background is added only
+where that misses the $\pm 10\,\%$. Its settings lie under \code{tool.display.rt}, outside the stamp of the values, and the
+RF model is unchanged, so that \code{MODEL\_VERSION} stays V6.57.1. Steps RT-1 to RT-6b were built on 13 and
+14 December 2026; the design note is \code{Documentation/Realtime\_pointing\_model.md}.
+
+\subsection{Volume library and live waveform choice}
+RULES LIGHT chooses the waveform of a volume per scan bin \emph{jointly} over the bins (a dynamic programme over the
+\SI{5}{\degree} groups, at most \code{max\_wf\_per\_sector} waveforms, weighted by the positions of each bin, with a sweep
+of energy against time under the power of the face), so a library of fixed waveforms per bin could not reproduce it.
+The library of a volume (RT-1, \code{radar/rt/library.py}, a cached file keyed by the requirement of the volume and the
+stamp of the parameters) therefore keeps only what is free of the attitude: the LIGHT frequency, the LIGHT catalogue
+(256 candidates on the test volumes) and its costs; for each spacing (1.4, 2.0 and 1.3 HPBW) the cells per position and
+the candidates that fit; and, per candidate and false-alarm probability quantised to 1/20 of a decade, the ranges against
+noise and in burn-through, bit for bit the planner's. A library takes 1.5 to \SI{12}{s} to build per volume and 10 to
+\SI{27}{ms} to load. The joint choice itself was made faster, \SI{0.85}{ms} per call against \SI{21.5}{ms}, with outputs
+identical to the former code on 93 captured calls and on a whole LIGHT plan.
+
+The live geometry (RT-2, \code{radar/rt/geometry.py}) lays every pointing of the lattices of the four faces once, with
+the planner's arithmetic, and counts at each update the positions of each volume per face and scan bin; the faces are
+split on a \SI{1}{\degree} raster. The choice is redone live from the library (\code{radar/rt/allocate.py}) with the
+planner's own function, and the spacings are ranked by the planner's own key; only the spacing in play is evaluated at
+an update, the three being ranked again every \code{rerank\_period\_s} = \SI{10}{s} of scenario, at a change of the
+level of the false-alarm probability or at the first update. An update of the geometry costs 0.14 to \SI{27}{ms} per
+volume, and the choice 0.2 to \SI{13}{ms}.
+
+\subsection{Live sky and surface clutter}
+The live sky (RT-3, \code{radar/rt/livesky.py}) gives, for one volume at the present attitude, the result of the
+planner's own sky and environment summary, in the same order of operations. It keeps an \emph{adopted} sky: each body
+and the galactic frame stay as adopted while they move by less than \SI{0.5}{\degree}, their radius changes by less than
+2\,\% and the closing speed of a surface by less than \SI{1}{m/s}, with one layer of noise rise per adopted body. The
+surface-clutter columns of a volume that sees a body in its main lobe (\code{radar/rt/surface.py}) combine a part free of
+the geometry kept in the library with the live surface data and the planner's own column function. With nothing taken
+from LIGHT but the relief codes, the whole chain gives on 27 volume-instants of three scenarios the same spacing in 27
+of 27 volumes and the same waveform in 1191 of 1191 scan bins, with positions, ranges and pulse scales exactly equal.
+An update costs about a millisecond while no sky entry is adopted again, but seconds, or tens of seconds when a large
+body moves, at a new adoption: the exact sky costs what the planner's sky costs.
+
+Two remedies were then built (RT-4). The sky runs in the background (\code{BackgroundSky}): an update reads at once the
+last finished result of a volume and its age, while a worker thread computes the newest inputs. For the bodies of at
+least \code{sky\_coarse\_body\_deg} = \SI{5}{\degree} (the Moon or a planet seen from orbit, never the Sun), the noise
+rise is taken from a coarse rise map per face: the disk of the body convolved, in the $(u,v)$ plane of the face, by the
+azimuthal mean of the receive pattern, one FFT product on a grid of \code{sky\_coarse\_step\_lam\_d} =
+$0.25\,\lambda/\Denv$, the rise of any direction interpolated bilinearly. Against the exact rise the system temperature
+is within \SI{0.14}{dB} per direction (the errors at the limb) and the temperature budget of the volumes within
+$2\times10^{-4}$\,dB; the waveforms of all 1191 bins stay identical.
+
+\subsection{Live allocator}
+The live allocator (RT-4, \code{radar/rt/mission.py}, \code{LiveMission}) runs the LIGHT chain at the level of the
+mission with the planner's own functions: the live plan of every volume, the relief between volumes computed live, the
+faces of each volume and their overlap, the allocation rule (\code{solve\_greedy}) and the rebalancing of the faces at
+the level of the mission. The relief and the face overlaps are kept while every volume has turned by less than
+\SI{0.5}{\degree} on the faces and its ranges moved by less than 1\,\%. The Ku tracking budget of the plan is never
+called (\SIrange{68}{85}{s} cold on the test missions): the tracks are real tasks of the play
+(Section~\ref{sec:skf}), and the confirmation and track loads are inputs from the play. On the 27 volume-instants the
+relief, the statuses, the waveforms of every bin, the faces after the moves and the levels of the allocation rule equal
+those of RULES LIGHT, exactly with the exact sky and within $7.8\times10^{-5}$ relative with the coarse map. The margin
+reuse PRIO\_SEARCH is taken from the measured live load in the engine (RT-5).
+
+\subsection{Engine hot update}
+When the live allocator gives a new plan, the running fast engine takes it in place, without a restart (RT-5,
+\code{FastEngine.hot\_update}, \code{FastScheduler.adopt}). The sources of the scheduler are matched by kind and label: a
+matched source keeps its state and its revisit phase (its next release, its lattice shift, its dwell index moved to the
+same fraction of the new frame), a new one is added and an old one idled; the released tasks, the slots, the heat and the
+shedding of the faces are kept. The table of pointings only grows (the indices in use stay valid) and reuses the dwells
+already in it; the work in flight is completed on its own pointings and judged with the new look tables, which are built
+from the rows kept in the library. A scan is laid again only when its inputs change or when a volume not tied to the
+ship has turned by \code{relattice\_deg} = \SI{5}{\degree} on the faces; in between its pointings are turned look by
+look. A look turned beyond the scan limit of its face is handed to the face of smallest scan angle when that face's
+limit holds it (gap A3), otherwise lost as before; the load of the receiving face is not checked (gap B) but the
+handovers are counted. The margin reuse PRIO\_SEARCH comes from the live load measured over a window of
+\code{reuse\_window\_s} = \SI{10}{s}, its factor quantised to four steps per octave; the relief of pairs of volumes in
+one frame is computed in that frame and kept through a turn, the other pairs in the background. The tracking section of
+a live plan is carried from the plan in play. A hot update with the plan in play, two engines adopting a live plan at
+different play steps and a hot engine against a restart on the same plan were checked identical, look by look, on three
+scenarios; a steady hot update takes 0.07 to \SI{1.4}{s}.
+
+\subsection{Triggers, rate cap and the Player's default}
+The real-time planner (RT-6, \code{radar/loop/replan.py}, \code{RealTimePlans}) evaluates its triggers only at check
+instants of scenario time, $t_k = k\,\Delta$ with $\Delta = \max(\text{\code{check\_step\_s}}, v/\text{\code{rate\_cap\_per\_s}})$,
+$v$ the speed asked, \code{check\_step\_s} = \SI{0.5}{s} and \code{rate\_cap\_per\_s} = 20 updates per wall second,
+plus the change instants of the own ship's commands (attitude commands, impulses, start and end of a burn, known at
+their instant only). The engine is advanced exactly to each check instant, so that an update is applied at an instant
+that depends neither on the wall clock nor on the play steps, the same in the Player and headless. The triggers are,
+first match logged: start or seek; a command of the own ship; a turn of the attitude, or of any volume's frame seen from
+the ship, by \code{trigger\_turn\_deg} = \SI{1}{\degree}; a body moved by \code{trigger\_body\_deg} = \SI{1}{\degree} or
+changed in apparent radius by \code{trigger\_body\_dist\_pct} = 2\,\%; the non-search load of a face moved by
+\code{trigger\_track\_load\_pct} = 10\,\%; a background sky result used stale; and at the latest
+\code{update\_period\_s} = \SI{10}{s}. An unchanged live plan leaves the engine as it is. The age of the sky in use (the
+scenario time since it stopped being the present one) is shown in the Player, amber beyond
+\code{sky\_age\_warn\_s} = \SI{30}{s}; beyond \code{sky\_age\_slow\_s} = \SI{60}{s} the update waits for the sky and the
+pace of the play falls. Each pointing of a live volume draws the false alarms of its own scan bin. The real-time model
+became the Player's default (\code{player\_model} = \code{realtime}), the mission plans and RULES LIGHT online remaining
+choices of Tools > Radar model; headless, \code{--model realtime --speed X}. The engine starts on the RULES LIGHT plan of
+$t = 0$, replaced at once by the live plan. On TEST\_MOON\_KKV\_MANOEUVRE the real-time model followed a \SI{90}{\degree}
+turn update after update, where RULES LIGHT online re-planned once in \SI{228}{s} of wall time, with 2.4 times fewer
+looks lost by rotation and 2.6 times fewer rejected confirmations. The values of RT-6 were validated by the user on
+14 December 2026.
+
+\subsection{Updates off the play's path}
+An update took several seconds of wall time inside the play's tick on a mission of four volumes. Since RT-6b an update
+triggered at scenario time $t$ is computed in a worker process of its own (\code{update\_worker} = \code{process}), while
+the engine goes on playing the plan in force, and is adopted a fixed lag later,
+\[
+  \mathrm{lag} = \mathrm{clip}\bigl(v\,\text{\code{update\_lag\_wall\_s}},\ \text{\code{update\_lag\_min\_s}},\
+  \text{\code{update\_lag\_max\_s}}\bigr),
+\]
+at the first check instant at or after $t + \mathrm{lag}$: \SI{3}{s} of wall time at the speed asked, at least
+\SI{1}{s} and at most \SI{30}{s} of scenario time. The adoption instant depends only on the speed asked, so the Player and
+a headless run adopt at the same instants; when the result is not ready there, the play waits (the pace slows, never the
+instant). The worker prepares everything that does not touch the running engine (the live plan, the new scheduler, the
+look tables); the play only commits it. An urgent update, a command of the own ship or a turn at a manoeuvre's rate of at
+least \code{update\_urgent\_turn\_dps} = \SI{0.2}{\degree/s}, takes the floor lag. One update is in flight at a time; a seek
+discards it; an error, a dead worker or an update older than \code{update\_timeout\_s} = \SI{300}{s} of wall time is
+reported and the plan in force kept. The background sky of a volume stays the present one while the volume has turned by
+less than \code{sky\_turn\_reuse\_deg} = \SI{0.5}{\degree} since it was computed. Every value of RT-6b was validated by
+the user on 14 December 2026. At $\times 10$ the play reached $\times 3.4$ on TEST\_MOON\_KKV\_MANOEUVRE ($\times 2.0$
+before) and $\times 5.1$ on TEST\_MOON\_VELOCITY\_FRAME ($\times 1.8$ before), the play's own time per update falling to a
+median of 0.018 and \SI{0.14}{s}.
+
+\subsection{Validity, limitations and verification}
+The live chain is proven identical to RULES LIGHT on 27 volume-instants of three scenarios (exactly with the exact sky,
+within $7.8\times10^{-5}$ with the coarse map), not yet against the exact calculation. Two steps remain open. RT-7 will
+compare the live model with exact slices at witness instants of TEST\_MOON\_KKV\_ATTACK, TEST\_MOON\_VELOCITY\_FRAME and
+the manoeuvre scenario, and measure its speed at $\times 100$; the gaps are reported per face and dimension and the user
+decides per dimension. RT-8, a background refiner writing RULES LIGHT waveforms of the worst volumes into the library per
+environment, will be built only if RT-7 shows misses.
+
+At $\times 10$ on four volumes the play still waits (about $\times 5$): a plan is adopted every \SI{30}{s} of scenario
+instead of every \SI{10}{s}; a cheaper update (the surface columns, the reduction of a whole-sphere volume) is the other
+lever. The sky of a large body that moves stays seconds per adoption, even coarse, so that at $\times 100$ the
+background sky falls behind. The eclipse share of a live plan is zero, the frequency stays that of the library (a
+jammer appearing would need a new choice), the load of a face receiving a handed look is not checked (gap B), and the
+tracking section is carried from the RULES LIGHT plan of $t = 0$, a volume the live plan adds receiving its own budget
+from a background process about \SI{100}{s} later. The Player and a headless run are identical bit for bit only when no
+update used a stale background sky. One segmentation fault in four real-time plays of TEST\_MOON\_KKV\_MANOEUVRE was
+neither reproduced nor explained; a dying worker is now reported and replaced. The memory of the worker process is not
+measured.
+
+{\sloppy The test bench names \code{tests/test\_rt.py}: \code{test\_\allowbreak{}rt4\_\allowbreak{}live\_\allowbreak{}mission\_\allowbreak{}relief\_\allowbreak{}rule\_\allowbreak{}and\_\allowbreak{}moves}, \code{test\_\allowbreak{}rt4\_\allowbreak{}faces\_\allowbreak{}of\_\allowbreak{}matches\_\allowbreak{}the\_\allowbreak{}planner\_\allowbreak{}formula}, \code{test\_\allowbreak{}rt30\_\allowbreak{}background\_\allowbreak{}sky\_\allowbreak{}gives\_\allowbreak{}the\_\allowbreak{}last\_\allowbreak{}finished\_\allowbreak{}result\_\allowbreak{}and\_\allowbreak{}its\_\allowbreak{}age}, \code{test\_\allowbreak{}rt31\_\allowbreak{}coarse\_\allowbreak{}rise\_\allowbreak{}map\_\allowbreak{}against\_\allowbreak{}body\_\allowbreak{}rise\_\allowbreak{}k}, \code{test\_\allowbreak{}rt31\_\allowbreak{}coarse\_\allowbreak{}sky\_\allowbreak{}layer\_\allowbreak{}only\_\allowbreak{}for\_\allowbreak{}large\_\allowbreak{}bodies}, \code{test\_\allowbreak{}rt5\_\allowbreak{}hot\_\allowbreak{}update\_\allowbreak{}with\_\allowbreak{}the\_\allowbreak{}plan\_\allowbreak{}in\_\allowbreak{}play\_\allowbreak{}changes\_\allowbreak{}nothing}, \code{test\_\allowbreak{}rt5\_\allowbreak{}hot\_\allowbreak{}update\_\allowbreak{}is\_\allowbreak{}played\_\allowbreak{}as\_\allowbreak{}headless\_\allowbreak{}and\_\allowbreak{}equals\_\allowbreak{}a\_\allowbreak{}restart\_\allowbreak{}in\_\allowbreak{}content}, \code{test\_\allowbreak{}rt5\_\allowbreak{}reused\_\allowbreak{}dwells\_\allowbreak{}append\_\allowbreak{}no\_\allowbreak{}pointing}, \code{test\_\allowbreak{}rt5\_\allowbreak{}handover\_\allowbreak{}gives\_\allowbreak{}lost\_\allowbreak{}looks\_\allowbreak{}to\_\allowbreak{}the\_\allowbreak{}face\_\allowbreak{}that\_\allowbreak{}sees\_\allowbreak{}them}, \code{test\_\allowbreak{}rt5\_\allowbreak{}turn\_\allowbreak{}code\_\allowbreak{}and\_\allowbreak{}background\_\allowbreak{}relief} and \code{test\_\allowbreak{}rt5\_\allowbreak{}reuse\_\allowbreak{}meter\_\allowbreak{}spare\_\allowbreak{}step}. The tests of RT-6 and RT-6b are named but not yet run: \code{test\_\allowbreak{}rt6\_\allowbreak{}check\_\allowbreak{}grid\_\allowbreak{}rate\_\allowbreak{}cap\_\allowbreak{}and\_\allowbreak{}ship\_\allowbreak{}events}, \code{test\_\allowbreak{}rt6\_\allowbreak{}triggers\_\allowbreak{}turn\_\allowbreak{}body\_\allowbreak{}period}, \code{test\_\allowbreak{}rt6\_\allowbreak{}player\_\allowbreak{}checks\_\allowbreak{}at\_\allowbreak{}the\_\allowbreak{}same\_\allowbreak{}instants\_\allowbreak{}as\_\allowbreak{}headless}, \code{test\_\allowbreak{}rt6\_\allowbreak{}fa\_\allowbreak{}by\_\allowbreak{}bin\_\allowbreak{}and\_\allowbreak{}the\_\allowbreak{}margin\_\allowbreak{}reuse}, \code{test\_\allowbreak{}rt6\_\allowbreak{}sky\_\allowbreak{}age\_\allowbreak{}is\_\allowbreak{}the\_\allowbreak{}staleness\_\allowbreak{}and\_\allowbreak{}too\_\allowbreak{}old\_\allowbreak{}is\_\allowbreak{}waited\_\allowbreak{}for}, \code{test\_\allowbreak{}rt6\_\allowbreak{}unchanged\_\allowbreak{}live\_\allowbreak{}plan\_\allowbreak{}leaves\_\allowbreak{}the\_\allowbreak{}engine\_\allowbreak{}as\_\allowbreak{}it\_\allowbreak{}is}, \code{test\_\allowbreak{}rt6\_\allowbreak{}ship\_\allowbreak{}change\_\allowbreak{}instants}, \code{test\_\allowbreak{}rt6\_\allowbreak{}prepare\_\allowbreak{}models}, \code{test\_\allowbreak{}rt6\_\allowbreak{}a\_\allowbreak{}scan\_\allowbreak{}laid\_\allowbreak{}again\_\allowbreak{}is\_\allowbreak{}turned\_\allowbreak{}from\_\allowbreak{}the\_\allowbreak{}present\_\allowbreak{}attitude}, \code{test\_\allowbreak{}rt6b\_\allowbreak{}an\_\allowbreak{}update\_\allowbreak{}is\_\allowbreak{}adopted\_\allowbreak{}a\_\allowbreak{}lag\_\allowbreak{}after\_\allowbreak{}its\_\allowbreak{}request}, \code{test\_\allowbreak{}rt6b\_\allowbreak{}player\_\allowbreak{}and\_\allowbreak{}headless\_\allowbreak{}adopt\_\allowbreak{}at\_\allowbreak{}the\_\allowbreak{}same\_\allowbreak{}instants}, \code{test\_\allowbreak{}rt6b\_\allowbreak{}a\_\allowbreak{}prepared\_\allowbreak{}hot\_\allowbreak{}update\_\allowbreak{}equals\_\allowbreak{}one\_\allowbreak{}computed\_\allowbreak{}in\_\allowbreak{}place}, \code{test\_\allowbreak{}rt6b\_\allowbreak{}a\_\allowbreak{}failed\_\allowbreak{}update\_\allowbreak{}is\_\allowbreak{}reported\_\allowbreak{}and\_\allowbreak{}the\_\allowbreak{}plan\_\allowbreak{}kept}, \code{test\_\allowbreak{}rt6b\_\allowbreak{}background\_\allowbreak{}sky\_\allowbreak{}kept\_\allowbreak{}while\_\allowbreak{}the\_\allowbreak{}volume\_\allowbreak{}turned\_\allowbreak{}a\_\allowbreak{}little} and \code{test\_\allowbreak{}rt6b\_\allowbreak{}a\_\allowbreak{}slow\_\allowbreak{}drift\_\allowbreak{}is\_\allowbreak{}not\_\allowbreak{}urgent}. The model is implemented in \code{radar/rt/} (\code{library.py}, \code{geometry.py}, \code{allocate.py}, \code{livesky.py}, \code{surface.py}, \code{mission.py}, \code{play.py}), \code{radar/loop/replan.py}, \code{radar/loop/fastengine.py}, \code{radar/loop/fastsched.py} and \code{radar/loop/player.py}.\par}
+
+%=====================================================================================================================
+\section{Rule-based planner}\label{sec:ruleplanner}
+%=====================================================================================================================
+The exact optimiser (Section~\ref{sec:opt}) seeks a perfect optimisation of the instant under the model's hypotheses:
+frequency grids, the whole waveform catalogue per scan bin, every beam spacing at every frequency, receive weightings,
+false-alarm candidates, multibeam variants, the margin reuse solver and the second pass of the relief. It takes minutes
+per instant (8 to 52 minutes on the test missions) and 25 to 45 hours for a time profile; no radar plans this way and it
+is not tenable in real time. The fast estimate is RF for the energy and the reach but mimics the exact S time through a
+recalibration ratio measured at one instant and applied at any attitude. The user therefore decided on 10 December
+2026 for a rule-based planner: one physical model for the mission preparation and for the re-planning in the play, its
+planning as fast as possible, measured at every step. The exact calculation is kept as an \emph{offline benchmark}, run on
+demand: its gap to the rules is a performance result, never a target to fit. The design note is
+\code{Documentation/Rule\_planner\_specification.md} (phase RP of the progress page).
+
+The planner keeps the physics (layer A: the look budget, $\Pd$ and $\Pfa$, the sky, the surface clutter, the eclipse, the
+scan loss and the patterns, declared closed at V6.55.1, so that every look stays exact at the RF level) and the
+management rules (layer B: priorities, shedding, just need, relief, revisits, common slots, recharge pauses,
+calibration). It replaces the combinatorial searches (layer C) by rules, except a search that gains much and costs
+almost nothing, and keeps a reallocation of the unused resources (\code{PRIO\_TRACK}, \code{PRIO\_SEARCH},
+\code{NO\_REALLOC}). It takes the mission as the operator defines it and the geometry of the instant from the
+simulator, and gives a plan in the format of the exact result, so that the interfaces, the verdicts, the engines and the
+Player take it unchanged and the comparison with the exact is field by field. The planners are shown as REFERENCE (the
+exact), RULES STANDARD and RULES LIGHT. No version of the RF model is attached to them: the planned V6.60.0 was dropped
+by the user on 14 December 2026, and \code{MODEL\_VERSION} stays V6.57.1 until the RF model changes.
+
+\subsection{RULES STANDARD}
+The steps and their state, as the specification gives them, are the following.
+\begin{center}
+{\small\begin{tabularx}{\linewidth}{@{}lL@{}}
+\toprule
+Step & Content and state\\
+\midrule
+P0 & inventory of every decision of the exact chain by layer, and of the exact's real choices on the reference missions:
+done (10 December 2026)\\
+P1 & environment corrections: done as measured; they are not where the time goes (the Ku budget's centres were), no
+table built\\
+P2 & constructive waveform: done (first version, values D)\\
+P3 & allocation by greedy filling (\code{allocation.solve\_greedy}), the reallocation kept: done\\
+P4 & the planner in the mission preparation, the exact on demand as a comparison: done; the live preview stays the
+fast estimate\\
+P5 & ablation against the exact, per dimension: under way (first full pass done, the cases with a relief run again on
+V6.55.2)\\
+P6 & re-planning in the play: coded; a headless trial on TEST\_MOON\_KKV\_ATTACK took about \SI{200}{s} per re-plan, not
+real time\\
+P7 & clean-up and closure (the cost table, the recalibration and the tolerances without object removed; full pass,
+refreeze, documentation): to do\\
+\bottomrule
+\end{tabularx}}
+\end{center}
+The S frequency is one centre among the quiet centres, every quiet centre being evaluated only when the volume is short by
+structure, a body blinds it, the sky rises by more than \SI{1}{dB} or the target decorrelates with frequency; in an
+encumbered Ku spectrum the quiet centres and the middle of each free fragment are evaluated. The spacing is swept over
+1.4, 2.0, 1.7 and 1.3 HPBW at the frequency chosen; the catalogue keeps every bandwidth meeting the resolution and the
+single-beam and partition modes, the choice of pulse, pulses and PRI per bin remaining the exact inversion of the
+criterion. The allocation puts each share on its cheapest face and raises a common level per tier until the first
+resource reaches its ceiling. In the first full ablation (ten cases) the energy and S time per volume of the rules over
+the exact have a median of $\times 1.00$, 46 of 51 volumes within $\pm 3\,\%$, and no verdict turns from OK to NOK; a
+rule-based plan takes 24 to \SI{451}{s}. The variant with fixed modes per range class has been run, its results still to
+read.
+
+\subsection{RULES LIGHT}
+RULES LIGHT (11 December 2026) lightens the planning further while every look of the play stays judged by the full
+physics: a constructed catalogue (256 candidates per volume: two bandwidths, single beam and partition by four, $N$ of
+1 to 32, pulses of 1, 1/3, 1/10 and 1/30 of the longest the volume allows), one frequency, the spacings 1.4 HPBW then 2.0
+and 1.3, the Ku budget computed once per volume, a one-pass allocation without re-planning of degraded volumes, and the
+detection tables of layer A prepared once. Its steps L0 to L3 are done or coded, the ablation L4 is under way and L5
+(tests, full pass, refreeze, documentation) to do. Against the exact its energy per volume has a median of $\times 1.00$
+and a 90th percentile of $\times 1.29$, 30 of 41 volumes within $\pm 10\,\%$, and no verdict turns from OK to NOK except in
+a mission already NOK in the exact. Its cost target (under \SI{1}{s} on the simple mission) is not met: \SI{21.6}{s} cold
+and \SI{1.67}{s} warm on that mission, and 19 to \SI{22}{s} per re-plan on TEST\_MOON\_KKV\_ATTACK with the reuse of the
+sky, the Ku track budget and the sky being then the cost. RULES LIGHT is the planner of the re-planning in the play and
+of the start of the real-time model (Section~\ref{sec:rt}).
+
+\subsection{Acceptance}
+No threshold is imposed on the rules: the gap to the exact is reported per dimension (energy, S and Ku time per face,
+range, verdict, computing time) and the user decides per dimension; a verdict turned from OK to NOK is flagged. For RULES
+LIGHT the user accepted a loss of $\pm 10\,\%$ on the energy and time per face against the exact, any verdict OK turned
+NOK flagged.
+
+\subsection{Mission plans}
+Since 11 December 2026 there is no base plan: on Calculate the tool finds every instant of the scenario where a new
+plan is needed (the start, a turn of the ship, a body moved in the ship frame or entering or leaving a volume, at the
+latest every \SI{60}{s}) and computes a plan of the chosen kind (REFERENCE, RULES STANDARD or RULES LIGHT) at each,
+kept with the mission (\code{Documentation/Mission\_plans\_specification.md}). The plans are played at their own
+instants; a set made stale by an edit is recomputed only where its inputs changed. Without a current set the Player
+plays the mission with RULES LIGHT re-planning online and says so. Since RT-6 the mission plans are one choice of the
+Player, kept as an analysis tool, the real-time model being the default (Section~\ref{sec:rt}).
+
+\subsection{Validity, limitations and verification}
+The rules change no RF value: the physics of layer A is the exact's, and only the searches are replaced. Their gap to the
+exact is measured on the reference missions and the two lunar scenarios, not proven; the ablations P5 and L4 are under
+way, the variant with fixed modes per range class still to read, and the closure P7 and L5 to do. A rule-based plan is
+still seconds to minutes, so the live preview of the preparation stays the fast estimate, and the re-planning online is
+real time only at slow paces, which the real-time model answers.
+
+{\sloppy The test bench verifies the planner with \code{tests/test\_rules.py} (among them
+\code{test\_\allowbreak{}relief\_\allowbreak{}false\_\allowbreak{}alarms}) and the attitude trigger of the re-planning with
+\code{test\_\allowbreak{}attitude\_\allowbreak{}triggers\_\allowbreak{}a\_\allowbreak{}replan} of \code{tests/test\_pointing.py}. It is
+implemented in \code{radar/estimate/rules.py}, \code{radar/plan/allocation.py} (\code{solve\_greedy}),
+\code{radar/loop/replan.py} and \code{sim/mission\_plans.py}.\par}
+
+%=====================================================================================================================
 \section{Other functions}
 %=====================================================================================================================
 
@@ -2105,13 +2521,13 @@ Module & Role\\
 \code{radar/estimate/cost\_estimate.py}, \code{cost\_profile.py}, \code{calibration.py} & fast estimate, instant profiles of the
 volumes, recalibration by the exact calculation\\
 \code{radar/estimate/time\_profile.py} & time profile along the flight plan\\
-\code{radar/estimate/rules.py} & rule-based planner beside the exact optimiser (\code{Rule\_planner\_specification.md})\\
+\code{radar/estimate/rules.py} & rule-based planner beside the exact optimiser (Section~\ref{sec:ruleplanner})\\
 \code{radar/track/trackfile.py}, \code{radar/track/exact\_slice.py} & track file priced track by track, exact slice at
 one instant (Section~\ref{sec:di})\\
 \code{cms/threat.py}, \code{cms/cms.py} & threat score and levels of the tracks; the combat management system as the
 radar sees it\\
-\code{radar/loop/}, \code{radar/rt/} & radar in the loop: the look engines of the Player; the real-time pointing model
-(\code{Realtime\_pointing\_model.md})\\
+\code{radar/loop/}, \code{radar/rt/} & radar in the loop: the look engines of the Player, the tracker of the play
+(Section~\ref{sec:skf}); the real-time pointing model (Section~\ref{sec:rt})\\
 \code{radar/estimate/diagnosis.py}, \code{infra/report.py} & diagnosis per constraint; HTML mission report\\
 \code{infra/mission.py}, \code{radar/rf/geometry.py} & mission model, validation, JSON and CSV; sphere raster and 3D
 meshes\\
@@ -2170,7 +2586,10 @@ the KKVs and their RCS from the calculator: done. 6.4 radar in the loop, reframe
 RMPv2: look engine (R0 to R1 h), tracks in a domain of interest (6.4-DI, model V6.54.0), sincerisation pass (models
 V6.55.0 to V6.55.2; its corrections SINC-d coded, awaiting the user) and the minimal playable version (R5-min) done,
 its check on screen by the user pending; real-time
-pointing RT-1 to RT-6b done (13--14 December 2026), RT-7 next. 6.5 dynamic allocation in flight and 6.7 analysis: to
+pointing RT-1 to RT-6b done (13--14 December 2026, Section~\ref{sec:rt}), RT-7 next; tracking in the play and the
+classes of the CMS coded (12--13 December 2026, Sections~\ref{sec:skf} and~\ref{sec:charac}). Rule-based planner
+(phase RP, Section~\ref{sec:ruleplanner}): P0 to P4 done, P5 under way, P6 coded, P7 to do; RULES LIGHT L0 to L3 done,
+L4 under way, L5 to do. 6.5 dynamic allocation in flight and 6.7 analysis: to
 do\\
 7, end & 7.1 operator manual, at the very end of development: to do\\
 \bottomrule
