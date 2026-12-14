@@ -2,6 +2,11 @@
 
 Nov 12, 2026 · @Jean Valjean
 
+Status (14 December 2026): phase 0 (profiling) was done on 5-6 December 2026 (sections below). The aim of an exact
+calculation in real time was then left by the user's decision of 10 December 2026: a rule-based planner, the exact
+kept as an offline benchmark (`Rule_planner_specification.md`), and since 13 December the real-time pointing model
+(`Realtime_pointing_model.md`). Phases 1-6 and the questions below are not being pursued as written.
+
 ## Context and aim
 
 Aim: run the exact calculation of the tool (optimiser, allocation rule, relief, verdict) in real time, that is one plan
@@ -23,14 +28,15 @@ and the scenario simulator, already largely compiled.
 ## Present state
 
 The exact calculation of one instant takes 56 to 540 s on 8 processes (non-regression cases of the N3), that is 1.5 to
-9 min according to `performance-risks.md`. No detailed profile exists: it is not known where that time goes.
+9 min according to `performance-risks.md` (`Working_notes/performance-risks.md`). No detailed profile exists: it is
+not known where that time goes (12 November 2026; phase 0 below has measured it since).
 
 | Element | Today | Consequence for the speed |
 | --- | --- | --- |
 | Language of the exact calculation | pure Python for the optimiser, the allocation, the tracking, the relief; NumPy for the rasters | interpreted loops and function calls, a cost per call of the order of a microsecond |
 | Compiled code | Numba only in `radar/rf/sky.py`, `truth/fast.py`, `truth/propagate.py` and one kernel of `radar/rf/radar_model.py` | most of the exact calculation does not benefit from it |
 | Parallelism | `ProcessPoolExecutor` in `radar/plan/optimizer.py`, half the cores by default | data copied between processes, one cache per process |
-| Caches | memoisation of `solve()` and `solve_base()` per process (≈ 50 MB), masks, sky, `antenna_cache.json`, `cost_table.json`, `.calibration_cache.json` | lost at every start of the tool, warmed up again at every calculation |
+| Caches | memoisation of `solve()` and `solve_base()` per process (≈ 50 MB), masks, sky, `antenna_cache.json`, `cost_table.json`, `.calibration_cache.json` (now `cache/radar/estimate/calibration_cache.json`) | lost at every start of the tool, warmed up again at every calculation |
 | Mission data | Python dictionaries (`sec: dict`) passed everywhere | slow access by key, no contiguous memory layout |
 | Sequence | the whole instant is recomputed, up to 4 re-plannings per degraded volume (secant) | no reuse of the previous plan, an incompressible sequential part |
 | Reference | frozen values at rel 1e-9 (`tests/snapshots/`, 3 606 values in the last freeze), `JOURNAL.md` | a non-regression base already in place |
@@ -88,7 +94,8 @@ decision of 30 November), parallelism of the estimate.
 6 December 2026 (user): the plans of one instant side by side. The relief plans of its volumes, and the cost and
 instant profiles of the estimate (found by a dry pass, `cost_profile.collect_requests`), run in threads sharing the
 8-process pool (`optimizer.side_by_side`; the process caches under a lock); results identical to the bit
-(`test_plans_side_by_side_equal_the_loop`). Instant t = 0 of TEST_MOON_BASIC: 180 → 127-140 s warm, 315 → 246-252 s cold. The
+(`test_plans_side_by_side_equal_the_loop`). Instant t = 0 of TEST_MOON_VELOCITY_FRAME: 180 → 127-140 s warm,
+315 → 246-252 s cold. The
 machine is then nearly saturated (the sky sums already use the 16 Numba threads of every process; 2 threads instead:
 187 s). A process cache of the ranges per (centre, spacing), to share them between the instant profile and the relief
 plan of a volume, was tried and dropped: they share one evaluation in twelve (the instant profile at the table's
@@ -165,7 +172,7 @@ designates as costly is compiled.
 | Phase | Content | Deliverable | Exit criterion |
 | --- | --- | --- | --- |
 | 0. Profiling | profile the N3 cases and `TEST_MOON_VELOCITY_FRAME` with `tools/exact_compare.py` (step counter) and a sampler (py-spy or cProfile) | split of the time per function; number of calls to `solve()` per volume; sequential share | table of the gains revised with measured figures |
-| 1. Data model | replace the dictionaries of the mission and of the volumes by typed structures and contiguous arrays, without changing the calculations | `core` readable by a compiled kernel | frozen values identical at rel 1e-9 |
+| 1. Data model | replace the dictionaries of the mission and of the volumes by typed structures and contiguous arrays, without changing the calculations | `core` (now `radar/`) readable by a compiled kernel | frozen values identical at rel 1e-9 |
 | 2. Compiled kernel | `solve_base` / `solve_look`, `detection.required_snr_db`, position losses, rasters of the volumes and of the sky | native kernel + Python path kept as the reference | identical at rel 1e-9; gain ≥ ×20 measured |
 | 3. Optimiser and allocation | loop of the candidates, pruning of the dominated ones, allocation rule, secant of the re-plannings, in threads | `radar/plan/optimizer.py` and `radar/plan/allocation.py` on the kernel | identical; an N3 plan in < 5 s on 16 cores |
 | 4. Planning service | permanent process, caches kept, input = state (attitude, targets, health), output = plan; incremental recalculation | service called by the mission-preparation tool and by the profile | plan on an event ≤ 1 s on the reference machine |
@@ -219,7 +226,7 @@ Questions to settle:
 The first step is the profiling: without it, every gain of this document remains an estimate.
 
 - [ ] Settle the open questions above.
-- [ ] Run `tools/exact_compare.py` on `TEST_MOON_VELOCITY_FRAME` on the main PC (already pending) with a profiler, then a
-      short N3 case and a long one.
+- [x] Run `tools/exact_compare.py` on `TEST_MOON_VELOCITY_FRAME` on the main PC (already pending) with a profiler,
+      then a short N3 case and a long one (done as phase 0, 5 December 2026: runs A-C).
 - [ ] Fill the table of the levers with the measured figures and confirm or revise the ×10⁴ aim.
 - [ ] Decide how to cut phase 1 (data model) according to the hot spots found.

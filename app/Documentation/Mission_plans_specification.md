@@ -14,6 +14,8 @@ alternatives only."
    `replan_settle_dps`, or `replan_hold_max_s` after it was seen); a body moved by `tool.light.sky_reuse_deg` (0.5 deg)
    in the ship frame or changed its apparent size by `sky_reuse_dist_pct` (2 %); a body or a jammer enters or leaves a
    volume; at the latest every `tool.loop.replan_period_s` (60 s). Scanned every `tool.mission_plans.scan_step_s`.
+   (Changed while coding, see below: the body trigger is `tool.mission_plans.sky_trigger_deg` 2 deg and
+   `sky_trigger_dist_pct` 2 %, not the LIGHT sky reuse.)
 2. **Cost** (one instant after the other; resumable instant by instant): TEST_MOON_KKV_ATTACK ~11 instants (REFERENCE 1.5-3 h,
    RULES STANDARD 15-35 min, RULES LIGHT ~4 min); TEST_MOON_VELOCITY_FRAME ~300 instants (days / 5-15 h / 1.5-3 h).
 3. **Storage**: the mission keeps the summary of each instant (key `mission_plans`, a derived section never part of
@@ -33,15 +35,19 @@ Boundary (accepted with the proposal): the precomputed plans cover what is known
 structure, the mission's volumes and parameters). What depends on the play (tracks, domain of interest, threats seen)
 is handled online by the scheduler later, never by plans computed from the scenario's truth.
 
+Since RT-6 (13 December 2026, `Realtime_pointing_model.md` section 12.2 point 9): the Player's default is the
+real-time model (`tool.display.rt.player_model` = `realtime`); the mission plans are one of the choices of Tools >
+Radar model, kept as an analysis tool.
+
 ## Steps
 
 | Step | Content | State |
 |---|---|---|
-| MP-1 | instants of a new plan (`sim/mission_plans.instants`) | coded; TEST_MOON_KKV_ATTACK: 10 instants (scan 124 s) |
-| MP-2 | batch calculation, storage, resume (`sim/mission_plans.compute`, command line) | coded; TEST_MOON_KKV_ATTACK RULES LIGHT 10 plans in 381 s, resume 0.03 s |
-| MP-3 | play: precomputed plans at their instants; no set: RULES LIGHT online, said | coded (`radar/loop/replan.PrecomputedPlans`, `sim/radar_run.prepare`); headless prepare checked; play not run |
+| MP-1 | instants of a new plan (`sim/mission_plans.instants`) | done 11 December 2026; TEST_MOON_KKV_ATTACK: 10 instants (scan 124 s) |
+| MP-2 | batch calculation, storage, resume (`sim/mission_plans.compute`, command line) | done 11 December 2026; TEST_MOON_KKV_ATTACK RULES LIGHT 10 plans in 381 s, resume 0.03 s |
+| MP-3 | play: precomputed plans at their instants; no set: RULES LIGHT online, said | done 11 December 2026 (`radar/loop/replan.PrecomputedPlans`, `sim/radar_run.prepare`); headless play of TEST_MOON_KKV_ATTACK: 550 s in 243 s |
 | MP-4 | interface: Calculate entries, calculation process, Player message | coded, not seen on screen; Profile marks to do |
-| MP-5 | tests, documentation, progress | to do (tests asked first) |
+| MP-5 | tests, documentation, progress | doing: test_loop / test_sim / test_rules / test_pointing passed (12 December 2026) |
 
 ## Measured and changed while coding (11 December 2026)
 

@@ -6,6 +6,9 @@ pas calculer à l'avance...)". This file frames that model. **Nothing here is de
 measurements below were made with scratch scripts on the existing code (main PC, 13 December 2026), section 6 lists
 every value that needs the user's choice ([D] = Claude's proposal).
 
+Status (14 December 2026): sections 1-7 are the framing of 13 December 2026 as it was written. RT-1 to RT-6b have
+since been built and their values decided (sections 8-13, the user's decisions recorded in each); next RT-7.
+
 Decisions already taken that this framing respects:
 
 - planner faster than RULES LIGHT, for an approximate optimisation in real time (user, 13 December 2026);
@@ -15,7 +18,7 @@ Decisions already taken that this framing respects:
 - just-need allocation, shedding P5 then P4, never P1; tracks outlive the search volumes (domain of interest);
 - play up to x100, the pace slowing and saying so rather than lowering fidelity (RMPv2 T3, T4);
 - the radar never knows Truth: it receives its own navigation and the sky in the ship frame from the simulator
-  (`RadarInputs.nav`, `nav_many`, `sim/engine.mission_at`), never the threats' positions;
+  (`RadarInputs.nav`, `nav_many`, `truth/engine.mission_at`), never the threats' positions;
 - one fictional ship, performance target a current PC (no embedded target).
 
 ## 1. The problem
@@ -174,8 +177,8 @@ volume; at play time only count, rotate, scale and allocate.
   `sky.blind_rise_db` are blinded. Needs a fast sky / clutter model (section 3.5).
 - **Allocation**: loads per face = sum over bins of positions x cost x pulse scale / revisit; the closed-form rule of
   RULES (`allocation.solve_greedy`: tiers, just need, P5 then P4 shed, never P1) and the margin reuse played
-  (`loop/plan.played`); the spacing per volume chosen live among the library's (energy-limited -> narrow, time-limited
-  -> wide). Output in the plan's format, so the engine, the verdict and the Player take it unchanged.
+  (`radar/loop/plan.played`); the spacing per volume chosen live among the library's (energy-limited -> narrow,
+  time-limited -> wide). Output in the plan's format, so the engine, the verdict and the Player take it unchanged.
 - **Engine**: the look tables are read from the library (no rebuild); the FastScheduler's dwell sources replaced in
   place at a geometry update, the revisit phases kept (today a swap restarts the scans); per look, the pointing turned
   at its transmit instant (exists) and, beyond its face's scan limit, **handed to the face that sees it** (gap A3) with
@@ -343,7 +346,7 @@ relief code (the relief is RT-4's).
 |---|---|
 | Positions per face and bin vs `positions_table(keep=None)`, 3 spacings | identical in 81 / 81 (bit for bit) |
 | Volumes with no body in the main lobe (21) | per-bin waveform identical in 902 / 902 populated bins (100 %), spacing identical, ranges and pulse scales identical, face energy / time fractions identical |
-| Volumes with the Moon in the main lobe (6: MANOEUVRE S02 at 64-270 s, TEST_MOON_BASIC SP and S03 at 0) | 57 / 289 bins (20 %): LIGHT's surface columns (requirement classes in front of the surface, clutter-blinded pointings) change the positions by 1.8-41 % and the ranges; RT-3 |
+| Volumes with the Moon in the main lobe (6: MANOEUVRE S02 at 64-270 s, TEST_MOON_VELOCITY_FRAME SP and S03 at 0) | 57 / 289 bins (20 %): LIGHT's surface columns (requirement classes in front of the surface, clutter-blinded pointings) change the positions by 1.8-41 % and the ranges; RT-3 |
 | All bins | 959 / 1191 (80.5 %) |
 | Same, sky factor 1 (cold sky) | 418 / 1191 (35 %): the sky factor is RT-3's first need (TEST_MOON_KKV_ATTACK S01: the Moon raises T_sys by 4.1 dB, factor 0.789) |
 
@@ -401,7 +404,7 @@ New settings (status D, 2026-12-13): `tool.display.rt.sky_body_reuse_deg` 0.5, `
 | `volume_sky` vs `optimizer._sky_and_env` at the same instant (exact layers, 0 / 0) | **27 / 27 bit-identical**: summary (every key), keep array, S surface data; the sky factor equals the LIGHT plan's in every volume (0.7886-0.99998) |
 | `geometry.mask` vs `Sphere.mask` | 27 / 27 identical |
 | Full chain (`live_plan`) vs RULES LIGHT | **27 / 27 volumes identical**: spacing 27 / 27, waveform per bin **1191 / 1191 (100 %)** (RT-2: 80.5 %, 35 % with a cold sky), positions per bin, ranges and pulse scales exactly equal (ratio 0), face energy / time fractions exactly equal, the 6 Moon-in-the-main-lobe volumes included (surface columns) |
-| Note | TEST_MOON_BASIC t = 0 S03: the faces reported in LIGHT's result were moved afterwards by the planner's mission-level face rebalancing (`_moved`, `_faces_planned`); the planned faces are identical to RT's. That rebalancing belongs to RT-4 |
+| Note | TEST_MOON_VELOCITY_FRAME t = 0 S03: the faces reported in LIGHT's result were moved afterwards by the planner's mission-level face rebalancing (`_moved`, `_faces_planned`); the planned faces are identical to RT's. That rebalancing belongs to RT-4 |
 
 ### 9.3 Timings (main PC, one process, one heavy run at a time)
 
@@ -436,7 +439,7 @@ open points below.
 | # | Point | Proposal [D] |
 |---|---|---|
 | 30 | Where the live sky runs | in a background thread (RT-6): the allocator reads the last finished `volume_sky` result per volume; a new adoption starts the recomputation and the previous result is used until it ends. The age of the sky used is shown in the Player |
-| 31 | A large body that moves (TEST_MOON_BASIC, MANOEUVRE turns) | RT-3b: the coarse rise map per face (3.5 option 2: the body disk convolved with the azimuthal-mean pattern, FFT per face and band), measured against the exact layers (target: the 0.5 dB of C1); the exact layers stay the reference and the refiner |
+| 31 | A large body that moves (TEST_MOON_VELOCITY_FRAME, MANOEUVRE turns) | RT-3b: the coarse rise map per face (3.5 option 2: the body disk convolved with the azimuthal-mean pattern, FFT per face and band), measured against the exact layers (target: the 0.5 dB of C1); the exact layers stay the reference and the refiner |
 | 32 | Reduction of a whole-sphere volume (1-3 s with every layer kept) | aggregate the raster cells per evaluation direction (their T_sys is shared) before the weighted quantile, cache the ADC margin per surface state; equality with LIGHT to be measured rather than proven (sort order of the weighted sums) |
 | 33 | Surface columns warm (0.15 s per spacing) | split `_surface_columns` into a part prepared per volume and surface state (Doppler residual, clutter limits per class) and a live part (blinded pointings, quantiles, gains), with the same bit-identity proof as here; columns redone only on a change of the adopted sky |
 | 34 | Reuse thresholds | 0.5 deg / 2 % / 1 m/s (lever a's), to measure against the exact sky along TEST_MOON_KKV_MANOEUVRE once #30-31 exist |
@@ -841,7 +844,7 @@ before coding; every new value is a [D] proposal with its reasoning (12.3).
 | Played = headless | `radar/loop/player.RadarPlayer.set_planner`, `advance_to`, `restart`, `_take`; `sim/radar_run.run(model="realtime", speed=)` | the player splits its steps at the check instants and checks there (inside the tick, under its lock: an update's wall time is the play's, the clock's pace says so); a restart (seek) resets the planner and adopts the live plan of the new instant at once; the headless loop runs `run_to(next_check)` then `check`, the meter fed by the steps' callback; `--model realtime --speed X` (X: the rate cap's speed and the run paced at xX at most; 0: as fast as it goes, no cap) |
 | The update | `radar/rt/play.HotPlans` | `plan_signature` (per volume status, live plan digest, faces, the ScanKeeper's scan object, the relief, the moves, the margin reuse, the tracking entries): equal to the plan in play, the engine is left as it is ("unchanged"); `background` (`sky_background`): `BackgroundSky` + `BackgroundRelief`, else `LiveSky` + `_InlineRelief` (fresh); `max_age_s` (`sky_age_slow_s`) given to the background sky; `reset` (seek: a new meter); `_ask_budgets` / `_carry` ([D] #54: `_budget_job` in a process of its own, merged at the next update); `finished()` (the "sky" trigger); `apply`: the hot update to use (`RadarPlayer.hot_update` in the Player, which keeps its display memory) |
 | Sky age, the wait | `radar/rt/livesky.BackgroundSky.get(..., max_age_s)` | the age is the staleness of [D] #52 (`_asked`: per volume the inputs asked and their first instant; `_lost_at`); beyond `max_age_s` the get waits for the running job, then for a job of the newest inputs when that one was older (`stats["slowed"]`, `stats["slow_s"]`); `finished` counts the results; `BackgroundRelief.stats["finished"]` likewise |
-| False alarms per bin | `play.fa_by_bin`, `engine_plan` (`_fa_by_bin`), `FastEngine._derive`, `loop/plan.played` | each pointing of a live volume takes its own bin's false alarms per pointing; `played()` now divides a live plan's false alarms (per face and per bin) by the margin reuse g as it does the tracking budget's (RT-5 left them undivided: with g > 1 the live false alarms per look were g times too many) |
+| False alarms per bin | `play.fa_by_bin`, `engine_plan` (`_fa_by_bin`), `FastEngine._derive`, `radar/loop/plan.played` | each pointing of a live volume takes its own bin's false alarms per pointing; `played()` now divides a live plan's false alarms (per face and per bin) by the margin reuse g as it does the tracking budget's (RT-5 left them undivided: with g > 1 the live false alarms per look were g times too many) |
 | The model choice | `sim/radar_run.prepare(model=)`, `Setup.model`, `Setup.replanner`; `ui/common/radar_process.run(..., model)`, `radar_layer.activate(..., model)`, `RadarLayer.model()`; `ui/gui/player_window` (Tools > Radar model; File in the classic look) | `realtime` starts on the RULES LIGHT plan of t = 0 (cached) and adopts the live plan at once; `light_online` ignores the mission plans and says nothing; `mission_plans` (and None, the headless default) the former rule |
 | What the Player says | `ui/common/sim_view` (RADAR STATUS, the plan's lines), `_plan_marks` | the model first; for the real-time model the last update (number, instant, reason, ms, adopted / unchanged), "sky age N s" (amber, `tokens.CAUTION`, beyond 30 s; growing with the play between updates), "pace slowed: N s waiting for the sky" (orange) after an update that waited; one timeline mark at the start; the "No current mission plans" popup only when the mission plans were chosen |
 | A scan laid again | `play.ScanKeeper.relaid`, `engine_plan` (`_relaid`), `FastEngine.hot_update` | the volumes whose scan the live plan laid again at this update (not kept, not kept turned): their pointings in play -- the reused ones too ([D] #43) -- get their volume-frame directions from the new plan's attitude, so they are turned from now on from it (found on TEST_MOON_KKV_MANOEUVRE: after the 90 deg turn, the inertial whole sphere's reused pointings were turned from the attitude of t = 0, 530 looks lost per second on face 2; with it 5 per second, as before the turn) |
@@ -996,12 +999,16 @@ time, the start's update included (8-19 s, unchanged in nature).
    same looks and pointings, the same losses (401 / 399 detections: the two engines of the script shared the stateful
    oracle); longest tick 0.13 s; a seek with an update in flight drops it; a killed worker is reported
    (`BrokenProcessPool`) and replaced; no process left after close. Not seen on screen: the user's check in the Player.
+   Since: in the Player started by the launchers (pythonw, no stderr) the worker's faulthandler broke the pool at the
+   first update; fixed (f5b36d0: the native-crash stack goes to `cache/radar/rt/update_worker_faults.log` when there
+   is no stderr) and checked in the Player by the user (14 December 2026: the updates pass).
 2. At x10 on 4 volumes the play still waits (x5 with the proposed values): a plan is adopted every 30 s of scenario
    instead of every `update_period_s` (10 s), which the lag now exceeds; 6 s / 60 s reaches x10 with plans up to 60 s
    old. A cheaper update (surface columns) is the other lever.
 3. The segmentation fault of 12.5 point 3 is not reproduced nor explained. What changed around it: the live model's
    computing and its background sky now run in another process than the engine; a worker that dies is reported and
-   replaced instead of taking the play with it; faulthandler prints its stack.
+   replaced instead of taking the play with it; faulthandler prints its stack (on stderr, or in
+   `cache/radar/rt/update_worker_faults.log` when the Player runs without one).
 4. Played = headless still needs fresh sky results (12.5 point 5): with `sky_background` true a stale result, hence
    the "sky" trigger and the plan, can depend on the wall time. The added volumes' tracking budgets (merged when they
    end) too.
