@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-CHECKPOINT -- resume of an interrupted exact calculation (Documentation/Exact_calculation_progress_specification.md,
+CHECKPOINT -- resume of an interrupted exact calculation (Documentation/radar/Exact_calculation_progress_specification.md,
 decision P7 of the user, 7 December 2026: "each step saved as soon as it ends, so that a new run after an abort
 resumes at the last phase completed").
 

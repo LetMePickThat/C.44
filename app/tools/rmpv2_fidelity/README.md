@@ -1,6 +1,6 @@
 # RMPv2 fidelity and speed measurements (7-8 December 2026)
 
-Measurement scripts of RMPv2 step R1 g (Documentation/RMPv2_specification.md, Decision_journal.md "Phase 6,
+Measurement scripts of RMPv2 step R1 g (Documentation/radar/RMPv2_specification.md, Decision_journal.md "Phase 6,
 7 December 2026 (late)"). Run from app/ (python tools/rmpv2_fidelity/<script> ...). Test values only.
 
 | Script | What it measures | Needs |

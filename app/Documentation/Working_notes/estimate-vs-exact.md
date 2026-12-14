@@ -9,7 +9,7 @@ metadata:
 
 **Asked by the user (12 Nov 2026, afternoon)**: compare the fast estimate and the exact calculation (two screenshots,
 TEST_MOON_VELOCITY_FRAME.json, t = 0 s, Calculate: exact). The headless exact run was CANCELLED by the user before it ended:
-no exact figures extracted yet. Resume from "To do" below.
+no exact figures extracted yet. Resume from "To do" below (all done since: exact runs and measures below).
 
 **Screens (code before V6.44.0 just need, see [[just-need-allocation]])**
 
@@ -28,7 +28,7 @@ The Results-tab live bars show the badge "ESTIMATE" (not "recalibrated"): they a
 1. The fast estimate prices only energy, S time and Ku time (the live bars). Memory bandwidth (and memory, compute,
    heat, beams) exist only in the exact run: radar/plan/compute.py (look_cost: mem_bits = writes of the received samples +
    one read per dwell; flag at line ~289), margin.utilisation "memory bandwidth" = traffic / memory_bw_tbps
-   (50 TB/s per face, radar_system.toml). So an estimate "OK" says nothing on the memory: structural blind spot.
+   (50 TB/s per face in radar_system.toml then; 200 TB/s since 13 Nov 2026). So an estimate "OK" says nothing on the memory: structural blind spot.
 2. The NOK is NOT caused by the PRIO_SEARCH reuse: margin.py R2 already counts memory bandwidth among the reuse
    constraints and the verdict is on the revisit asked (R5); the advice (RR 30 -> 102/164 s) shows ~150 % at the
    asked 30 s already.
@@ -57,7 +57,7 @@ under res["peak"]["budgets"] (optimizer.peak_out).
 
 **Working tree at the time**: V6.44.0 just need coded by another session, NOT committed then (committed since, with this note) (allocation, cost_estimate,
 margin, montecarlo, optimizer, radar_model, scheduler, tracking, validation, results_tab, scene_view, sim_view, docs).
-Repo rule: origin/main is the reference ([[feedback-repo-version-is-reference]]); commit or settle it first.
+Repo rule: origin/main is the reference ([[session-workflow]], Machines); commit or settle it first.
 
 **EXACT RUN DONE, main PC, 12 Nov 2026 ~20:25 (V6.44.0, 39.2 min, `--workers 2 --cap-gb 7`)**: result in
 tools/.exact_compare.pkl (not tracked, local exclude), log tools/.exact_compare.log. Verdict NOK 4 / OK 112, limiting F2 memory
@@ -145,7 +145,7 @@ bandwidth face split (F2-F4 121 % against 149 %).
 
 **Exact run V6.44.0 relaunched 12 Nov 2026 16:49 on the laptop**: crashed after ~30 min with BrokenProcessPool
 (a worker killed while the PC went on battery, power saving; in the second pass started by the relief, S frequency
-evaluation of a re-planned volume: code V6.44.0 does not touch it; cause not verified). No figure. TO DO: run
+evaluation of a re-planned volume: code V6.44.0 does not touch it; cause not verified). No figure. TO DO (done the same evening, main PC, above): run
 tools/exact_compare.py on the MAIN PC (more memory), on mains power, after asking the user (expect 30 min or more).
 
 **V6.53.7 (RMPv2 B1-e-3), 9 Dec 2026, second machine**: exact run 13.8 min (`--workers 6 --cap-gb 3`, PC free min 14.6 GB), OK 116/116 (memory bandwidth now 200 TB/s), per face 0.297 MW, S 1.46 %, Ku 0.26 %. Window estimate (4 volumes on their instant profile, path B): raw -8.4 / -0.3 % energy, -11.6 / +1.4 % S time per face; recalibrated -5.4 / +0.3 %, -7.5 / +1.4 %; per volume exact / estimate 0.99-1.07. Path A alone (no instant profile; tools/rmpv2_fidelity/b1e_path_a.py), analytic -> lattice: SP 2.99 -> 2.77, S01 0.91 -> 0.86, S02 0.85 -> 0.80, S03 3.36 -> 1.00: B1-e fixes the count; path A keeps a large energy-per-position gap on SP (x2.8), seen only until the instant profile is ready.

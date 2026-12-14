@@ -3,12 +3,12 @@
 """
 GEN_PARAM_TRACE -- traceability of the parameters (step 5.6, framed with the user on 29 November 2026).
 
-Builds Documentation/Parameter_traceability.md from three sources, never by hand:
+Builds Documentation/reference/Parameter_traceability.md from three sources, never by hand:
   - radar_system.toml: value, unit, status, source and date of every entry;
   - the readers recorded by the full test pass N3 (infra/params.py, RADAR_PARAM_TRACE, in tests/.param_reads/): which
     module and function read each entry while the test missions were computed and the test suite ran;
   - the git history of radar_system.toml: every change of value or status of each entry, with its date and commit.
-It also names, for each entry, the section of the reference Documentation/design/radar_design.tex that describes it.
+It also names, for each entry, the section of the reference Documentation/reference/design/radar_design.tex that describes it.
 
 Scope (user): the model and the scenario simulator (every entry outside [tool.*]) with readers, documentation and
 history; the [tool.*] settings in an annex with their value and unit only.
@@ -35,7 +35,7 @@ sys.path.insert(0, ROOT)
 
 from infra import params as pm  # noqa: E402
 
-DOC_OUT = os.path.join(ROOT, "Documentation", "Parameter_traceability.md")
+DOC_OUT = os.path.join(ROOT, "Documentation", "reference", "Parameter_traceability.md")
 READS_DIR = os.path.join(ROOT, "tests", ".param_reads")
 # Readers the N3 cannot record: the user interface only (no test mission or test opens a window). Kept by hand.
 UI_READERS = {
@@ -181,7 +181,7 @@ def _block(key: str) -> str:
     return ".".join(parts[:-1]) if len(parts) > 1 else parts[0]
 
 
-# Section of the single reference (Documentation/design/radar_design.tex) that describes each block of the file:
+# Section of the single reference (Documentation/reference/design/radar_design.tex) that describes each block of the file:
 # the longest matching prefix wins (user, 29 November 2026: the reference replaces section 5 of the former journal).
 REFERENCE_SECTIONS = {
     "meta": "—",
@@ -247,7 +247,7 @@ def build(params=None) -> Tuple[str, dict]:
          "edit it by hand. For every parameter of the model and of the scenario simulator it gives the value, unit, "
          "status, date and source written in `radar_system.toml`, the modules and functions of the code that read it "
          "(recorded while the N3 computes the test missions and runs the test suite), the section of the reference "
-         "`Documentation/design/radar_design.tex` that describes it, and the history of its changes of value and of "
+         "`Documentation/reference/design/radar_design.tex` that describes it, and the history of its changes of value and of "
          "status taken from git. The settings of the tool (`[tool.*]`) are listed in an annex with their value and "
          "unit only.", "",
          f"- Model version: **V{rm.MODEL_VERSION}**",

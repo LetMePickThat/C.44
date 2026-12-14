@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-REAL-TIME POINTING MODEL, RT-1 -- the live per-volume waveform choice (Documentation/Realtime_pointing_model.md).
+REAL-TIME POINTING MODEL, RT-1 -- the live per-volume waveform choice (Documentation/radar/Realtime_pointing_model.md).
 
 volume_plan(library, positions per spacing) redoes, for one volume, the choice a RULES LIGHT plan makes at its
 frequency (optimizer._best_plan, rules branch, without the frequency search): for each spacing of the library, the

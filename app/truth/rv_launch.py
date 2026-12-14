@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 RV_LAUNCH -- the values of the flight of the RVs launched by the ships (Truth only; roadmap phase 6, step A1 of
-Documentation/RV_flight_specification.md, values settled by the user on 6 December 2026).
+Documentation/truth/RV_flight_specification.md, values settled by the user on 6 December 2026).
 
 Reads the section [sim.rv_launch] of radar_system.toml once, checks its consistency at load time (ParamError with
 a clear message otherwise) and gives the derived values the flight needs:

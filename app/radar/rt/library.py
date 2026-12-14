@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-REAL-TIME POINTING MODEL, RT-1 -- the volume library (Documentation/Realtime_pointing_model.md, architecture C built
+REAL-TIME POINTING MODEL, RT-1 -- the volume library (Documentation/radar/Realtime_pointing_model.md, architecture C built
 as A; user 13 December 2026: "use the methods that keep a credible waveform choice ... we cannot stray too far from
 the reference model").
 

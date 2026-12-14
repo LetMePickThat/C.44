@@ -20,9 +20,16 @@ alternatives only."
    RULES STANDARD 15-35 min, RULES LIGHT ~4 min); TEST_MOON_VELOCITY_FRAME ~300 instants (days / 5-15 h / 1.5-3 h).
 3. **Storage**: the mission keeps the summary of each instant (key `mission_plans`, a derived section never part of
    the mission's signature: instant, why, verdict, face loads, computing time); the detailed plans go to files next to
-   the work file (`<work file>.mission_plans/<type>_<signature>/t_<t>.pkl`, as the play's plan caches).
+   the work file (`<work file>.mission_plans/<type>_<signature>/t_<t>.pkl`, as the play's plan caches; since
+   13 December 2026 the folder is `<kind>_<mission signature 16>_<stamp 8>`, the kind in lower case: `exact` for
+   REFERENCE, `rules`, `light`; see the last section).
 4. **Any edit of the mission or the scenario makes the set stale** (its signature); the instants whose inputs did not
    change are reused at the next calculation (their files kept), the others computed again.
+   (Status 14 December 2026, as coded in `sim/mission_plans.compute`: the files are kept in a folder of the mission
+   signature and parameter stamp, so a calculation takes again the instants already computed for the same signature
+   and stamp (a resume), never those of a set made stale by an edit; since 13 December 2026 an instant whose plan
+   inputs equal those of the last plan computed in the same calculation takes that plan again, `same_inputs`, settings
+   `tool.display.plan_reuse`.)
 5. **Delay of application**: a plan applies at its own instant (0 s: the 2050 assumption).
 6. **Player without a current set of mission plans: it plays the mission with RULES LIGHT re-planning online**
    (the plan of the start computed at load, then the online re-planning of P6) **and says so on screen once the
@@ -47,7 +54,7 @@ Radar model, kept as an analysis tool.
 | MP-2 | batch calculation, storage, resume (`sim/mission_plans.compute`, command line) | done 11 December 2026; TEST_MOON_RV_ATTACK RULES LIGHT 10 plans in 381 s, resume 0.03 s |
 | MP-3 | play: precomputed plans at their instants; no set: RULES LIGHT online, said | done 11 December 2026 (`radar/loop/replan.PrecomputedPlans`, `sim/radar_run.prepare`); headless play of TEST_MOON_RV_ATTACK: 550 s in 243 s |
 | MP-4 | interface: Calculate entries, calculation process, Player message | coded, not seen on screen; Profile marks to do |
-| MP-5 | tests, documentation, progress | doing: test_loop / test_sim / test_rules / test_pointing passed (12 December 2026) |
+| MP-5 | tests, documentation, progress | doing: test_loop / test_sim / test_rules / test_pointing passed (12 December 2026); N3 run since (12 and 13 December 2026), snapshots refrozen |
 
 ## Measured and changed while coding (11 December 2026)
 
@@ -61,9 +68,10 @@ Radar model, kept as an analysis tool.
   play. No plan of base: the kept single-instant calculations are analysis only.
 - **Storage**: the summary in the work file's section `mission_plans` (`{"sets": [one per type]}`), written by the
   mission preparation (and by the command line when the set is complete); plans in
-  `<work file>.mission_plans/<type>_<signature>/t_<t>.pkl` (not in the repository).
+  `<work file>.mission_plans/<type>_<signature>/t_<t>.pkl` (not in the repository; folder named
+  `<kind>_<signature 16>_<stamp 8>` since 13 December 2026, file `t_<t, 10.3f>.pkl`, `sim/mission_plans.store_dir`).
 
-## Parameter stamp and the Suite's Mission step (user, 13 December 2026)
+## Parameter stamp and the set played (user, 13 December 2026)
 
 - A set of mission plans is computed with the parameter values of radar_system.toml: its summary and each plan file
   keep their stamp (`params_stamp`, infra/params.values_stamp: every value the computations use). Its folder is
@@ -77,3 +85,9 @@ Radar model, kept as an analysis tool.
 - The Suite's Mission step reads the mission plans the play reads (`current`), no longer the single calculation kept
   at t_nav: the plans hold every instant where the plan changes, whatever t_nav (user). Current: their type and worst
   verdict; a set not current: its state (WARN); none: the play re-plans online with RULES LIGHT (INFO).
+- Status 14 December 2026: the Radar Suite was dropped by the user on 13 December 2026. The same reading is now done
+  by `sim/document.playable` for the Radar Mission Player (refused only without a scenario or with a mission that
+  does not read; a worst verdict other than OK asked, play anyway?; no current set: `NO PLANS`, played with RULES LIGHT
+  online and said) and by the Mission plans box of the mission preparation (`ui/common/prep_tab.py`: each set's
+  state and the one the Player plays). The user can choose the set played (`sim/mission_plans.set_played`, 13 December
+  2026); `current` returns that set when it is valid, else the newest valid set.

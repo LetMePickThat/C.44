@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Generates Documentation/Reference_cases.md, the reference cases of the frozen model (step 5.6, user 5 December 2026).
+"""Generates Documentation/reference/Reference_cases.md, the reference cases of the frozen model (step 5.6, user 5 December 2026).
 
     python tools/gen_reference_cases.py
 
-Part A, verification matrix: for every model section of the design reference (Documentation/design/radar_design.tex),
+Part A, verification matrix: for every model section of the design reference (Documentation/reference/design/radar_design.tex),
 the tests its "Validity, limitations and verification" subsection cites, with what each checks (first sentence of the
 test's docstring); then the tests the reference does not cite, by file. The citation lives in the reference only: this
 document is derived, never edited by hand.
@@ -25,8 +25,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tests"))
 import testbench as tb  # noqa: E402
 
-TEX = os.path.join(ROOT, "Documentation", "design", "radar_design.tex")
-OUT = os.path.join(ROOT, "Documentation", "Reference_cases.md")
+TEX = os.path.join(ROOT, "Documentation", "reference", "design", "radar_design.tex")
+OUT = os.path.join(ROOT, "Documentation", "reference", "Reference_cases.md")
 GROUPING_SECTIONS = ("Other functions", "Software")
 
 # What each case exercises (written from the mission files, 5 December 2026; reviewed by the user)
@@ -129,7 +129,7 @@ def main() -> int:
          f"- Generated on {time.strftime('%Y-%m-%d')}",
          f"- Tests: {len(tests)}; cited by the design reference: {len(cited)}; not cited: {len(tests) - len(cited)}",
          "", "## A. Verification matrix", "",
-         "For every model of the design reference (`Documentation/design/radar_design.tex`), the tests that its "
+         "For every model of the design reference (`Documentation/reference/design/radar_design.tex`), the tests that its "
          "subsection *Validity, limitations and verification* cites, and what each checks (first sentence of the "
          "docstring of the test). The kinds of evidence are described in the reference, section *How the model is "
          "verified*: closed forms and scaling laws, hand derivations, exactness of the shortcuts, consistency of the "

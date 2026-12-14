@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 PLAYER -- the clock -> engine adapter of the radar layer (RMPv2 R5-min, step R5m-b1, decisions M3, M4, M6, M7, M8 and
-M13 of Documentation/RMPv2_specification.md section 10, the user, 9-10 December 2026). No GUI: the Scenario Editor's
+M13 of Documentation/radar/RMPv2_specification.md section 10, the user, 9-10 December 2026). No GUI: the Scenario Editor's
 radar layer (R5m-b2) runs it in a worker thread and reads what it shows from it.
 
   RadarPlayer  the fast engine (radar/loop/fastengine.py) advanced in played steps (tool.loop.play_step_s) up to an asked

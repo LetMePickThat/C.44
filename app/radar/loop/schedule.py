@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 ONLINE SCHEDULER -- the looks of each face and band, decided as the time goes (RMPv2 step R1 c,
-Documentation/RMPv2_specification.md, decisions B1-B3, E1, E2 of the user, 7 December 2026).
+Documentation/radar/RMPv2_specification.md, decisions B1-B3, E1, E2 of the user, 7 December 2026).
 
 The same task classes as the scheduler of step 4.3 (radar.plan.scheduler._classes) and the same rule (greedy by priority
 then deadline, no preemption, a recharge pause of busy x ratio after the longest contiguous transmission of the face:

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-CALC_PROGRESS -- the window of a running exact calculation (Documentation/Exact_calculation_progress_specification.md,
+CALC_PROGRESS -- the window of a running exact calculation (Documentation/radar/Exact_calculation_progress_specification.md,
 decisions P5, P6 and P8 of the user, 7 December 2026).
 
   - not modal (P6): the mission preparation stays usable while the calculation runs (the mission computed is a frozen

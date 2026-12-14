@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-FAST ENGINE -- the radar in the loop on arrays (RMPv2 step R1 g, Documentation/RMPv2_specification.md section 9,
+FAST ENGINE -- the radar in the loop on arrays (RMPv2 step R1 g, Documentation/radar/RMPv2_specification.md section 9,
 decisions N1-N7 of the user, 9 December 2026). The same advance(dt) / run_to(t_end) as radar.loop.engine.Engine (kept as
 the reference, N3), the same modes (played, headless):
   1. the fast scheduler (radar/loop/fastsched.py: the Python scheduler's rule compiled, identical events) is advanced

@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 CMS -- the combat management system as the radar sees it: the threat level of each track (radar skeleton gap F,
-framing accepted by the user on 12 December 2026, Documentation/Tracking_domain_specification.md section 6).
+framing accepted by the user on 12 December 2026, Documentation/tracking/Tracking_domain_specification.md section 6).
 
 The radar never decides a threat level: the CMS judges the threat from the radar's information (its estimates,
 characterisation, probable class, kinematics, proximity) and gives each object a level; the radar only CONSUMES the

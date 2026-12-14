@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 REAL-TIME POINTING MODEL, RT-3 (b) -- the surface clutter columns of a volume that sees a surface (Moon / Earth in the
-main lobe or an iso-range ring in reach; Documentation/Realtime_pointing_model.md section 9).
+main lobe or an iso-range ring in reach; Documentation/radar/Realtime_pointing_model.md section 9).
 
 A RULES LIGHT plan of such a volume (optimizer._freq_ranges) plans over COLUMNS = 1-deg scan bin x requirement class
 (the requirement brought back in front of the surface, optimizer._surface_env_s), with, per candidate, the ranges

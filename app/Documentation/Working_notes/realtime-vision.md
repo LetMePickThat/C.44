@@ -23,3 +23,8 @@ Architecture proposed (framing to do): two stages -- offline preparation (wavefo
 **How to apply:** frame the fork from these values; still ask the remaining variables ([[ask-for-every-variable]]) before coding.
 
 Order changed (user 9 Dec 2026): a MINIMAL R5 (clock, Truth / radar view, raw detections on TEST_MOON_RV_ATTACK, fixed plan) comes right after R1 (R1 g numba, R1 h), before R2-R4, then grows with each step (spec tracker row R5-min).
+
+State 14 Dec 2026 (app/Documentation/project/MVP_progress.toml): R0, R1 a-f, R1 g, R1h-a..c and R5m-a..f, R5m-h done
+(R5m-g, the user's on-screen MVP check, todo); real-time pointing RT-1..RT-6b done (the live model is the Player's
+default, app/Documentation/radar/Realtime_pointing_model.md), RT-7 (live model against exact slices) next, RT-8 and
+R2-R6 todo.

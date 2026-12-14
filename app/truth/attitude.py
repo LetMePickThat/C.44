@@ -28,7 +28,7 @@ own rate fed forward: toward a fixed attitude it is the trapezoid, toward a movi
 itself. Logged events: a slew not finished when the next point starts, a held attitude lost by more than
 HOLD_TOL_DEG (rate or acceleration limit), a target that does not exist. Bounds per class (limits()): the ownship
 and SHIP the ownship's repointing.* (user, 28 October 2026), RV the RV agility sim.rv_launch.slew_rate_dps /
-slew_accel_dps2 (360 deg/s, 360 deg/s2; step D1-Q5 of Documentation/RV_flight_specification.md, 6 December 2026).
+slew_accel_dps2 (360 deg/s, 360 deg/s2; step D1-Q5 of Documentation/truth/RV_flight_specification.md, 6 December 2026).
 """
 from __future__ import annotations
 

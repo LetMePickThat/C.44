@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 INTERFACE -- what passes between the world (Truth, sim/) and the radar (radar/loop/) (step 6.4-1, decisions I1-I6 of
-Documentation/Radar_in_the_loop_specification.md, the user, 6 December 2026). Versioned: INTERFACE_VERSION goes up
+Documentation/radar/Radar_in_the_loop_specification.md, the user, 6 December 2026). Versioned: INTERFACE_VERSION goes up
 whenever a field changes; the journals carry it.
 
   Look         a look asked by the radar: instant, face, band, commanded direction in the ship frame AS THE RADAR

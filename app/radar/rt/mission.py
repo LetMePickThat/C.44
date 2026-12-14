@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-REAL-TIME POINTING MODEL, RT-4 -- the live allocator (Documentation/Realtime_pointing_model.md section 10).
+REAL-TIME POINTING MODEL, RT-4 -- the live allocator (Documentation/radar/Realtime_pointing_model.md section 10).
 
 LiveMission.update(mission at t) plans the whole mission at the present attitude and orbit with nothing from a
 precomputed plan, the way a RULES LIGHT plan does it (optimizer._run with planner LIGHT: one global pass, no

@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 ENGINE -- the radar in the loop advanced in time, one engine for both modes (RMPv2 step R1 f,
-Documentation/RMPv2_specification.md, decisions A1, T8 of the user, 7 December 2026): played (RMPv2, x1 to x100: the
+Documentation/radar/RMPv2_specification.md, decisions A1, T8 of the user, 7 December 2026): played (RMPv2, x1 to x100: the
 player's clock calls advance(dt) every tool.loop.play_step_s of real time) and headless at full speed (sim.radar_run:
 advance to the end, the radar journal written).
 

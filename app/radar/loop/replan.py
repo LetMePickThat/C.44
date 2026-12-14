@@ -2,8 +2,8 @@
 # -*- coding: utf-8 -*-
 """
 RE-PLANNING -- the plan of the radar in the loop computed again as the mission is played (rule-based planner P6,
-correction M15 of the plan fixed at t_nav, decision A2 of Documentation/RMPv2_specification.md;
-Documentation/Rule_planner_specification.md).
+correction M15 of the plan fixed at t_nav, decision A2 of Documentation/radar/RMPv2_specification.md;
+Documentation/radar/Rule_planner_specification.md).
 
 Until P6 the engine played the exact calculation kept at t_nav for the whole scenario (A2): as the ship turns and the
 bodies move, the plan's ship-frame volumes, sky and lattice drift from the world (M18 measures it). With the
@@ -260,7 +260,7 @@ class BackgroundReplanner:
 
 
 class PrecomputedPlans:
-    """Mission plans (Documentation/Mission_plans_specification.md, user 11 December 2026): every plan of the mission
+    """Mission plans (Documentation/radar/Mission_plans_specification.md, user 11 December 2026): every plan of the mission
     computed beforehand, at the instants the world side found; the play swaps the engine to the plan of an instant
     when it reaches it (decision 5: no delay, the 2050 assumption), and after a seek to the plan holding there.
     load(t_k) -> the detailed plan of the instant t_k (format of swap_engine); the engine starts on the plan of

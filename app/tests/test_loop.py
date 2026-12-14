@@ -1,4 +1,4 @@
-"""Radar in the loop (roadmap step 6.4, Documentation/Radar_in_the_loop_specification.md)."""
+"""Radar in the loop (roadmap step 6.4, Documentation/radar/Radar_in_the_loop_specification.md)."""
 import ast
 import os
 

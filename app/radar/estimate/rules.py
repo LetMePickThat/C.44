@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 RULE-BASED PLANNER -- the switch and the rules that replace the exact optimiser's combinatorial searches
-(Documentation/Rule_planner_specification.md, user 10 December 2026).
+(Documentation/radar/Rule_planner_specification.md, user 10 December 2026).
 
 The planner is the exact chain itself (radar/plan/optimizer.run: the physics, layer A, and the management rules, layer B,
 unchanged; the result in the exact's format) with its searches (layer C) replaced by the rules below when the mission

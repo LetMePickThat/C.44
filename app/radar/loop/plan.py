@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 PLAN -- the detailed plan the radar executes in the loop (step 6.4-1 c, decisions I1, I6, I7 of
-Documentation/Radar_in_the_loop_specification.md, the user, 6 December 2026).
+Documentation/radar/Radar_in_the_loop_specification.md, the user, 6 December 2026).
 
 The plan is the exact calculation KEPT WITH THE MISSION at the instant t_nav_s (ui/common/kept_results.py: {"exact", "t_s",
 "mission_sig", "mission"}). A kept calculation holds the results, not the plan of each scan bin ("_plan", Python

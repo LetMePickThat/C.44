@@ -1,4 +1,4 @@
-"""Radar skeleton gap A (Documentation/Radar_skeleton_gap_analysis.md; framing A1-A6 accepted by the user on
+"""Radar skeleton gap A (Documentation/radar/Radar_skeleton_gap_analysis.md; framing A1-A6 accepted by the user on
 10 December 2026): the pointings of a volume not tied to the ship follow it while the ship turns."""
 import copy
 from dataclasses import replace

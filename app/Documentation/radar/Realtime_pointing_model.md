@@ -7,7 +7,14 @@ measurements below were made with scratch scripts on the existing code (main PC,
 every value that needs the user's choice ([D] = Claude's proposal).
 
 Status (14 December 2026): sections 1-7 are the framing of 13 December 2026 as it was written. RT-1 to RT-6b have
-since been built and their values decided (sections 8-13, the user's decisions recorded in each); next RT-7.
+since been built (sections 8-13, the user's decisions recorded in each; code in `radar/rt/`, `radar/loop/replan.py`,
+`radar/loop/fastengine.py`, `radar/loop/fastsched.py`, `radar/loop/player.py`, `sim/radar_run.py`, the Player's
+`ui/common/sim_view.py`; settings under `[tool.display.rt]` of `radar_system.toml`, outside the values stamp,
+MODEL_VERSION unchanged). Every `tool.display.rt` value is status V except the five reuse thresholds of RT-3 / RT-4,
+still [D]: `sky_body_reuse_deg`, `sky_body_reuse_dist_pct`, `sky_closing_reuse_mps`, `relief_reuse_deg`,
+`relief_reuse_range_pct` (9.4 #34). The two quick wins of section 7 are done. The named tests of `tests/test_rt.py`
+were first run in the full test pass of 14 December 2026 (on bbf2bc3, RT-6b included): five failed (rt30 background
+sky, three rt5, rt6 scan laid again; `project/MVP_progress.toml` RT-4 / RT-5 / RT-6, to look at). Next RT-7.
 
 Decisions already taken that this framing respects:
 
@@ -54,7 +61,7 @@ follow the live state within the play's own time budget.
 Already live in the play, with no precomputation: the rotation of each look of a volume tied to another frame into
 the ship frame at its transmit instant (`radar/loop/pointing.Pointer.turn`, gap A1, 1.2 ms per scenario second on
 TEST_MOON_RV_ATTACK with `nav_many`), the waveform taken at the true scan angle (A2), the looks turned beyond the scan limit
-counted as lost (A3 handover not done), the confirmations and tracks as real tasks (gaps E, F), the face heat and its
+counted as lost (A3 handover not done; done since RT-5, section 11), the confirmations and tracks as real tasks (gaps E, F), the face heat and its
 P5 / P4 shedding (`schedule.FaceThermal`), the live load meter (`radar/loop/live_load.py`, measuring only).
 
 ## 2. Costs measured (13 December 2026, main PC, scratch scripts, one at a time)
@@ -223,7 +230,7 @@ geometry moves again (keyed by environment, not by instant).
 Two layers, so that a fast turn never floods the planner:
 
 1. **Per look** (microseconds, exact): every pointing turned at its instant (exists), handed over beyond the scan
-   limit (to do), the waveform of its true scan bin (exists).
+   limit (to do; done by RT-5, 11.2 point 8), the waveform of its true scan bin (exists).
 2. **Per geometry update** (milliseconds, rate-capped): on an attitude change since the last update, a body moved or
    resized, a body or jammer entering / leaving a volume, a change of the tracks' load on a face, at the latest a
    period; at most a fixed number per wall second (at x100 a 3 deg/s turn is 300 deg per wall second).
@@ -248,8 +255,8 @@ Surface clutter (volumes facing a body): the same scaling law, from a table per 
 ## 4. Recommendation: C, built as A first
 
 **A is the real-time pointing model; B is not one (it stays seconds per plan); C is A plus an optional refiner added
-only where A misses the +/-10 %.** Reasons: the measured invariance (2.1: ten REFERENCE plans equal to 1e-4 on RV
-test), the pieces of A already measured in milliseconds (2.3), the look tables already face-agnostic, the per-look
+only where A misses the +/-10 %.** Reasons: the measured invariance (2.1: ten REFERENCE plans equal to 1e-4 on
+TEST_MOON_RV_ATTACK), the pieces of A already measured in milliseconds (2.3), the look tables already face-agnostic, the per-look
 rotation already exact; the only heavy live piece, the sky, has a cheap first answer (3.5 options 1 and 3).
 
 The mission plans stay as an analysis and comparison tool (REFERENCE at chosen instants), no longer what the Player
@@ -305,6 +312,13 @@ plays by default.
   the sky within the thresholds) before a mission plan is computed would save that time today, also independently.
 - Gap B (online resource manager) and gap C (planning fast enough) of `Radar_skeleton_gap_analysis.md` are the same
   work as RT-2 to RT-6; gap D (live environment) is RT-3.
+
+Status (14 December 2026): both quick wins are coded. Quick win 1 (b2b0719): `scanorder.sector_scan` takes its keep
+mask from `optimizer.sector_keep` (the keep share of `sector_sky`, identical, without the full sky rise;
+TEST_MOON_RV_ATTACK `scans_of` 17.7-19.6 s -> 0.5-1.8 s). Quick win 2: the "same inputs" check of `sim/mission_plans.py`
+(an instant whose planner inputs are those of the last plan computed takes that plan again, marked "reused"),
+settings `[tool.display.plan_reuse]` of `radar_system.toml` (`same_inputs`, `geometry_deg`, `radius_pct`,
+`closing_mps`, status D).
 
 ## 8. RT-1 and RT-2 as built (13 December 2026)
 
@@ -395,7 +409,8 @@ enters the band losses, so the plans made at 15 deg/s2 were not reused).
 | [D] #23 (c) | `allocate.LiveChoice` | at each update only the spacing in play is evaluated; all three are ranked again after `tool.display.rt.rerank_period_s` (10 s of scenario time), when the Pfa level of the spacing in play changes, or at the first update |
 
 New settings (status D, 2026-12-13): `tool.display.rt.sky_body_reuse_deg` 0.5, `sky_body_reuse_dist_pct` 2,
-`sky_closing_reuse_mps` 1, `rerank_period_s` 10. values_stamp unchanged (de6aaccce073835d).
+`sky_closing_reuse_mps` 1, `rerank_period_s` 10. values_stamp unchanged (de6aaccce073835d). (14 December 2026:
+`rerank_period_s` set V, 13.3; the three reuse thresholds still D.)
 
 ### 9.2 Equality proofs (the 27 volume-instants of 8.3: nothing from LIGHT except the relief codes)
 
@@ -466,7 +481,15 @@ the planner's code changed only in comments since RT-3 (`git diff d3c0950 HEAD`)
 
 New settings (status D, 2026-12-13, all `tool.display.rt`, outside the values stamp): `relief_reuse_deg` 0.5,
 `relief_reuse_range_pct` 1, `sky_coarse_body_deg` 5, `sky_coarse_step_lam_d` 0.25. values_stamp unchanged
-(d528d0e400635b66).
+(d528d0e400635b66). (14 December 2026: `sky_coarse_body_deg` and `sky_coarse_step_lam_d` set V, 13.3; the relief
+reuse pair still D.)
+
+Later changes to the background sky (14 December 2026): the age is no longer the time since the result's inputs
+instant but the time since the result stopped being the present one (RT-6, [D] #52, 12.2 point 4); a stale result
+older than `sky_age_slow_s` is waited for (RT-6, #30); a result is kept as the present one while the volume turned
+less than `sky_turn_reuse_deg` (RT-6b, #60); the slot is per (volume id, band, frequency, relieved or not), no longer
+per (volume id, band, frequency) (RT-6b, 13.2 point 9). The played model builds its live sky with the coarse map on
+(`LiveSky(coarse=True)` in `radar/rt/play.LiveComputer`).
 
 ### 10.2 Equality with RULES LIGHT (the 27 volume-instants of 8.3, nothing from LIGHT)
 
@@ -666,7 +689,9 @@ relief age display, the live model as the Player's default. No ui/ file is touch
   keep=, m=)`, no `sector_keep` again); `ReuseMeter` ([D] #45, #36: the events kept with the g each was played with,
   so the search part per volume is per unit of g -- without that the measure mixed two g's and g oscillated between
   1.2 and 2.8 on TEST_MOON_VELOCITY_FRAME; with it g rose 1.41 -> 1.68 -> 2.0 and held); `HotPlans` (the driver:
-  LiveMission with the frame relief, ScanKeeper, ReuseMeter, `update(engine)`); `rows_of`.
+  LiveMission with the frame relief, ScanKeeper, ReuseMeter, `update(engine)`); `rows_of`. (Since RT-6b the
+  LiveMission, the ScanKeeper and the computation are held by `play.LiveComputer`, run by `HotPlans` in a worker;
+  `HotPlans` keeps the ReuseMeter and `request` / `ready` / `commit`, `update` = both at once: 13.4.)
 - `radar/rt/mission.LiveMission(..., frame_relief=True)` ([D] #46): the relief in the relieved volumes' frames
   (`turn_code`), recomputed when its inputs change (volumes, requirements, frames' names, plans as `_same_plan`; the
   sky through the plans), never for a turn; at once when every pair of the last relief is of one frame, else in
@@ -818,6 +843,12 @@ before coding; every new value is a [D] proposal with its reasoning (12.3).
     at least: the marks would hide the events); the start is. The popup "No current mission plans" is said only when
     the mission plans were chosen and there are none.
 
+Status (14 December 2026): RT-6b (section 13) changed two points of this design. Point 1: an update triggered at a
+check instant is only requested there; it is computed in a worker and adopted at a later check instant (t + lag,
+13.2 point 3); the start, a seek and a driver without `request` stay synchronous. Point 2: the `sky` trigger is now
+"the update adopted used a stale sky or relief" (13.2 point 7); the counts of finished background results
+(`BackgroundSky.finished`, `BackgroundRelief.stats["finished"]`) are still kept but no trigger reads them.
+
 ### 12.3 Values ([D] proposals; all `tool.display.rt`, outside the values stamp)
 
 | # | Variable | Proposal [D] | Reason |
@@ -831,7 +862,7 @@ before coding; every new value is a [D] proposal with its reasoning (12.3).
 | 48 | `player_model` | `realtime` | RT-6: the Player's default becomes the real-time model; the mission plans stay an analysis tool (6 #21) |
 | 49 | `check_step_s` | 0.5 s | the triggers' grid at x1: a 10 deg/s turn is seen within 5 deg (relattice_deg); at x100 the rate cap gives 5 s. A check costs a navigation message, the frames and a table read (tens of microseconds) |
 | 50 | `trigger_ship_events` | on | the own ship's commands are the radar's knowledge (never the future: a command is seen at its instant); a burn's start and end, an attitude command's start |
-| 51 | sky ready trigger | on (no key) | the background result is taken at the next check instead of up to 10 s later |
+| 51 | sky ready trigger | on (no key) | the background result is taken at the next check instead of up to 10 s later (replaced by RT-6b, 13.2 point 7: the instant depended on the wall clock) |
 | 52 | sky age | time since the result in use stopped being the present one | 12.2 point 4 |
 | 53 | `sky_background` | true | #30: the sky in the background; false: computed in the update (fresh, deterministic) |
 | 54 | `added_volume_budget` | true | 12.2 point 7; false: no confirmation for such a volume (RT-5's behaviour) |
@@ -848,7 +879,13 @@ before coding; every new value is a [D] proposal with its reasoning (12.3).
 | The model choice | `sim/radar_run.prepare(model=)`, `Setup.model`, `Setup.replanner`; `ui/common/radar_process.run(..., model)`, `radar_layer.activate(..., model)`, `RadarLayer.model()`; `ui/gui/player_window` (Tools > Radar model; File in the classic look) | `realtime` starts on the RULES LIGHT plan of t = 0 (cached) and adopts the live plan at once; `light_online` ignores the mission plans and says nothing; `mission_plans` (and None, the headless default) the former rule |
 | What the Player says | `ui/common/sim_view` (RADAR STATUS, the plan's lines), `_plan_marks` | the model first; for the real-time model the last update (number, instant, reason, ms, adopted / unchanged), "sky age N s" (amber, `tokens.CAUTION`, beyond 30 s; growing with the play between updates), "pace slowed: N s waiting for the sky" (orange) after an update that waited; one timeline mark at the start; the "No current mission plans" popup only when the mission plans were chosen |
 | A scan laid again | `play.ScanKeeper.relaid`, `engine_plan` (`_relaid`), `FastEngine.hot_update` | the volumes whose scan the live plan laid again at this update (not kept, not kept turned): their pointings in play -- the reused ones too ([D] #43) -- get their volume-frame directions from the new plan's attitude, so they are turned from now on from it (found on TEST_MOON_RV_MANOEUVRE: after the 90 deg turn, the inertial whole sphere's reused pointings were turned from the attitude of t = 0, 530 looks lost per second on face 2; with it 5 per second, as before the turn) |
-| Tests (named, not run) | `tests/test_rt.py` `test_rt6_*` (9); `test_rt30_...` adapted to [D] #52; `tests/test_physics.py::test_every_parameter_is_read_by_the_code` builds a `RealTimePlans` | see the tests' docstrings |
+| Tests (named, not run) | `tests/test_rt.py` `test_rt6_*` (9); `test_rt30_...` adapted to [D] #52; `tests/test_physics.py::test_every_parameter_is_read_by_the_code` builds a `RealTimePlans` | see the tests' docstrings; first run in the full test pass of 14 December 2026 (bbf2bc3): `test_rt6_a_scan_laid_again_is_turned_from_the_present_attitude` failed (4 looks lost with and without `_relaid`), the other eight passed |
+
+Status (14 December 2026, RT-6b): the rows above describe RT-6. Since RT-6b, `HotPlans` no longer computes the update
+itself: `background` (`BackgroundSky` + `BackgroundRelief`, else `LiveSky` + `_InlineRelief`), `max_age_s`,
+`_ask_budgets` / `_carry` (with `_budget_job`) belong to `play.LiveComputer`, which `HotPlans` runs in its worker
+(13.4); `HotPlans.finished()` is gone (the "sky" trigger of 13.2 point 7 replaced it); `RealTimePlans` no longer
+compares finished background results.
 
 ### 12.5 Measured (14 December 2026, headless, main PC) and open points
 
@@ -965,7 +1002,7 @@ User, 14 December 2026 (documentation review): the values still [D] after the go
 | What the Player says | `ui/common/sim_view` | "update N of t = a s (...) adopted at b s"; "live update failed (...): plan kept" |
 | Headless | `sim/radar_run` | the same RealTimePlans; an update's line gives its instants and the wall time waited |
 | Sky | `radar/rt/livesky.BackgroundSky` | `turn_reuse_deg` (`_near`: the relief must be the same code, or its own turned with the volume); the slot per (volume, relieved) |
-| Tests (named, not run) | `tests/test_rt.py` `test_rt6b_*` (6); `_Hot` and `test_rt6_triggers_turn_body_period` adapted to the new "sky" trigger | |
+| Tests (named, not run) | `tests/test_rt.py` `test_rt6b_*` (6); `_Hot` and `test_rt6_triggers_turn_body_period` adapted to the new "sky" trigger | first run in the full test pass of 14 December 2026 (bbf2bc3): the six passed |
 
 ### 13.5 Measured (14 December 2026, headless `--model realtime --speed 10`, main PC, one run at a time)
 

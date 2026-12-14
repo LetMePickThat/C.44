@@ -3,8 +3,8 @@
 Written 10 December 2026 at the user's request ("I am not confident at all in the model: list precisely what exists
 on the RF side and in the scheduling rules, and what is missing to reach a skeleton of the radar as it must be in the
 final game, working on all its functions: search, tracking, calibration..."). Read from the code (`radar/`, `radar/loop/`,
-`sim/`, now `truth/` for the Truth side) and the specifications, not from memory. Nothing here is decided: section 4 is
-a proposal. Section 2 is the state of 10 December 2026; the **Status** lines of section 3 record what was done since
+`sim/`, now `truth/` for the Truth side) and the specifications, not from memory. Nothing here was decided when written: section 4 was
+a proposal (its order accepted by the user the same day, A first: progress item SK-0). Section 2 is the state of 10 December 2026; the **Status** lines of section 3 record what was done since
 (the progress page's phase SK follows them).
 
 **Skeleton** (definition used here): every radar function present end to end in the play, at a simple but honest
@@ -162,6 +162,9 @@ Each gap: what, why it matters, size (S / M / L), dependency.
   their band, counted, cecl/s in the Player); E10 corrected: a Ku look takes its TIME ON AIR in the queue (pulses x
   pulse length x margin, the plan's Ku TX time; it was pulses x PRI by mistake). Not in E: the confirmations in
   progress at a plan swap (lost).
+  (Still true of a swap of the whole engine, `radar/loop/replan.swap_engine`; since RT-5, 13 December 2026, a hot
+  update of the plan by the real-time model keeps the confirmations, tracks and known plots in progress,
+  `radar/loop/confirm.py`.)
 - **Status (12 December 2026)**: tests/test_confirm.py run and passing after three defects fixed (progress item
   SK-E-fix).
 
@@ -174,39 +177,46 @@ Each gap: what, why it matters, size (S / M / L), dependency.
 - Speed: a track update must cost microseconds in the engine (not the exact's 15 s per track): the filter in the
   engine, the exact track cost kept for the slices.
 - **L**. Needs E, A1, B (admission).
-- **Status (12 December 2026): FRAMED and accepted** (Tracking_domain_specification.md section 6): threat levels
+- **Status (12 December 2026): FRAMED and accepted** (`tracking/Tracking_domain_specification.md` section 6): threat levels
   given by the CMS (provisional CMS every 1 s, the radar only consumes them, new tracks at L4); TWS for L0-L3, Ku from
   L4; L10 for close hostile RVs (L9 at 0.1 s); F1-F12. **Coded and tested 13 December 2026** (`7e7f5c1`,
-  Tracking_domain_specification.md section 6.5): opening from the Ku confirmation, first update 0.2 s, cluster update
+  `tracking/Tracking_domain_specification.md` section 6.5): opening from the Ku confirmation, first update 0.2 s, cluster update
   above 0.25 Ku beamwidth; the on-screen check by the user pending. Not yet: admission and re-plan on the tracks'
   load (gap B).
 
 ### G. Characterisation and CMS
 - Radar characterisation from measurements only (RCS, kinematics); the CMS adds behaviour; identity never from the
   radar. **M**. Needs F.
-- **Status (13 December 2026): G1-G4 coded and tested** (`7e7f5c1`, Tracking_domain_specification.md section 7):
+- **Status (13 December 2026): G1-G4 coded and tested** (`7e7f5c1`, `tracking/Tracking_domain_specification.md` section 7):
   radar characterisation (S / Ku RCS, manoeuvre statistic, speed), class probabilities by the provisional CMS (Bayes
   over the target library), behaviour cues (manoeuvre, separation), class on the track label. Not yet: length,
-  depolarisation, optics, deception verification, operator classification, a CMS of its own.
+  depolarisation, optics, deception verification, operator classification, a CMS of its own. The on-screen check of
+  G4 by the user is pending (progress item SK-G4); RV tracks are characterised DECOY (SK-RVcls, diagnosed, remedy in
+  the threat library steps L-1 / L-2).
 
 ### H. Calibration as a function
 - Today a time share. To decide with the user: does a calibration have a state (age, drift of the phase / amplitude
   errors, degraded sidelobes or pointing if late), can it be deferred under load, is it per face and band.
   **S to M** once framed.
+- **Status (14 December 2026)**: not framed yet (progress item SK-D, to do).
 
 ### I. Electronic protection in the play
 - Jammers appearing and moving, their detection (strobe), burn-through looks with a direction, frequency agility
   against a jammer. **M**. Needs D, B.
+- **Status (14 December 2026)**: not started (progress item SK-D, to do); the jammers appearing or moving in the play
+  left by gap D are followed here.
 
 ### J. Degraded modes
 - A face lost or degraded (TRM failures, power cut, nulled face): the plan knows nulled faces for jamming; no failure
   injection in the play. **M**. To frame.
+- **Status (14 December 2026)**: not framed yet (progress item SK-D, to do).
 
 ### K. Validation of the play
 - The play against exact slices at witness instants (+/-10 %, R6), Monte Carlo of the play against the plan's Pmiss.
   **M**. After E-F.
+- **Status (14 December 2026)**: to do (progress item SK-K); the real-time model against exact slices is RT-7.
 
-## 4. Proposed order (to discuss)
+## 4. Proposed order (accepted by the user, 10 December 2026)
 
 | Step | Content | Why first |
 |---|---|---|
@@ -221,6 +231,11 @@ Each gap: what, why it matters, size (S / M / L), dependency.
 Steps 1 to 4 give the skeleton of search + confirmation + tracking with live resources; 5 to 7 bring it to the game.
 
 ## 5. What this says about confidence
+
+(Written 10 December 2026. Since then the play confirms in Ku (E), tracks (F), characterises (G), re-points at
+transmit time (A), follows the heat and the live allocation (part of B) and plays the real-time model with a live
+sky (C, D): see the Status lines of section 3. Calibration, electronic protection, degraded modes, live energy
+accounting and the validation of the play are still missing.)
 
 - The **RF physics of one look** is the most mature part (phases 1-3, frozen references, N3 at each change).
 - The **plan** is a sizing tool: averages per volume and face at one instant. Its verdict is a statement about that

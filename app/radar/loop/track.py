@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 TRACK -- the tracks of the play (radar skeleton gap F, framing F1-F12 accepted by the user on 12 December 2026,
-Documentation/Tracking_domain_specification.md section 6; values [D]).
+Documentation/tracking/Tracking_domain_specification.md section 6; values [D]).
 
 One manager shared by both engines, owned by the confirmation manager (radar/loop/confirm.py) and wired like it: its Ku
 update looks are tasks injected in the faces' queues at manager cycles; everything it decides is decided in the
@@ -26,7 +26,7 @@ engine's judging order, with the confirmation manager's generator: the two engin
     S beamwidth, range: the same sigmas or confirmed_gate_range_cells cells) updates the nearest track and is not
     confirmed again.
   - Drop (F8): out of the domain of interest (the radar's own), or the CMS's low-threat cut-off.
-  - Manoeuvres (TM-1, Documentation/Track_manoeuvre_study.md, decisions D1-D10 accepted by the user on 13 December
+  - Manoeuvres (TM-1, Documentation/tracking/Track_manoeuvre_study.md, decisions D1-D10 accepted by the user on 13 December
     2026): M1 every gate (S association, Ku update's range gate, re-offer) adds the manoeuvre envelope
     0.5 a_g dt^2 (dt since the last update, capped at track_gate_dt_max_s), the Ku update sent as the cluster when
     the envelope across passes track_cluster_env_hpbw; M2 a position update whose normalised innovation passes the

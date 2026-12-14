@@ -1,5 +1,5 @@
 - [Project context](project-context.md) — video game, successor to Children of a Dead Earth; technical terms read in that context
-- [Radar roadmap](radar-roadmap.md) — phases 0-5, per-step status / decisions / renvois; STATUS says the next step (detail in app/Documentation)
+- [Radar roadmap](radar-roadmap.md) — phases 0-7, per-step status / decisions / renvois; the last STATUS line says the next step (task states in app/Documentation/project/MVP_progress.toml)
 - [Session workflow](session-workflow.md) — French replies, git identity / push / "c, p", per-step procedure, Windows shell pitfalls
 - [Ask for every variable](ask-for-every-variable.md) — each step: ask the user for every variable's value, never pick silently
 - [Global parameter file](global-parameter-file.md) — architecture must allow fast edits of system variables via one parameter file
@@ -10,7 +10,7 @@
 - [Global scenario simulator](global-scenario-simulator.md) — future scenario sim feeds the radar sim object positions in the ship frame; radar never computes where bodies are
 - [Mission params later](mission-params-later.md) — RR targets and standard mission values are set in the operator's mission prep (Pmiss), not while building the tool
 - [Ask before tests](ask-before-tests.md) — ask before ANY test; full battery at most once a day or every 2 days on the user's call; model work first
-- [Next-session reminders](next-session-reminders.md) — 14 Dec night: RT-6b merged (live updates in a worker, adopted a lag later, sky kept < 0.5 deg), [D] to validate; RT-6 live model Player default, user to try on screen; older entries in the file
+- [Next-session reminders](next-session-reminders.md) — 14 Dec: N3 on bbf2bc3 (529 passed, 8 failed, 3 skipped; 10 snapshot cases differ slightly, refreeze on the user's call); narrow screens to check on screen; RT-6b merged, every value V; RT-6 live model the Player's default, user to try on screen; older entries in the file
 - [Live architecture](live-architecture.md) — scenario editing as merged 8 Nov 2026 (aa86f67, rollback tag avant-RS-2026-11-08): approximate live preview + real computation on demand; the planned computation front (L4-L7) was dropped, L1-L3 exist (L2-L3 unused by the UI)
 - [VTK rendering checks](vtk-rendering-checks.md) — real window needed for pixel captures; OIT bypasses MSAA on translucent lines
 - [No embedded target](no-embedded-target.md) — fictional ship, never built: no on-board / certification target; perf only for the tool and the sim
@@ -18,16 +18,16 @@
 - [Just-need allocation](just-need-allocation.md) — new_targets_per_rr / n_targets = peak to absorb, never reserved; P5 then P4 shed, never P1; coded V6.44.0 12 Nov 2026, tested in the N3s since
 - [Estimate vs exact](estimate-vs-exact.md) — DONE 12 Nov 2026: exact vs estimate on TEST_MOON_VELOCITY_FRAME t=0 (V6.45.0: -12/+6 % per face); memory bandwidth 50 -> 200 TB/s 13 Nov
 - [Step counter in runs](step-counter-in-runs.md) — every test / headless run shows step n, elapsed, stage live and in a progress file; long runs on the main PC
-- [SER calculator](ser-calculator.md) — RCS tool: S0-S3 (GPU), fine side band, bands S / Ku per stamp, Half (mirror X), materials M1-M4 (library, face editor, reflecting / transparent materials, edges); FR recomputed S and Ku with the validated materials (3 Dec 2026); truth-table integration later as an el/az table
-- [SER probable values](ser-probable-values.md) — RCS calculator: propose probable mid-range values, not the optimistic end (user 30 Nov 2026)
-- [No overfit on one model](no-overfit-one-model.md) — SER speed / method work checked on several models and both bands, never tuned on the F-117A alone; run_all skips S1 (2 Dec 2026)
+- [SER calculator](ser-calculator.md) — (note in SER_CALCULATOR/Documentation/Working_notes) RCS tool: S0-S3 (GPU), fine side band, bands S / Ku per stamp, Half (mirror X), materials M1-M4 (library, face editor, reflecting / transparent materials, edges); FR recomputed S and Ku with the validated materials (3 Dec 2026); truth-table integration later as an el/az table
+- [SER probable values](ser-probable-values.md) — (note in SER_CALCULATOR/Documentation/Working_notes) RCS calculator: propose probable mid-range values, not the optimistic end (user 30 Nov 2026)
+- [No overfit on one model](no-overfit-one-model.md) — (note in SER_CALCULATOR/Documentation/Working_notes) SER speed / method work checked on several models and both bands, never tuned on the F-117A alone; run_all skips S1 (2 Dec 2026)
 - [SER image scale per object](ser-image-scale-per-object.md) — (no note file: this line is the whole note) one constant scale per object across bands and aspects (cuts, bubbles); user 5 Dec 2026
 - [FR first](fr-first.md) — (no note file: this line is the whole note) SER calculator: work on the FR model first (3 Dec 2026)
 - [SER truth integration](ser-truth-integration.md) — (no note file: this line is the whole note) Truth RCS from calculator files per object (RV -> FR default); 6 Dec: emitted freq, 0.5 deg, FR only, F-117A ignored; class offset removed with a file; RV full attitude (thrust coupling) open
 - [Radar no identity](radar-no-identity.md) — radar never classifies identity, only radar characterisation; CMS adds behaviour; truth ids never reach radar/loop/
-- [Real-time vision](realtime-vision.md) — target (user 7 Dec 2026): play the test scenario in RMP in real time up to x100, truth on/off vs CMS view, prep 1-2 h OK, +/-10 % vs exact; RMPv2 framed (RMPv2_specification.md), R0 done, next R1
+- [Real-time vision](realtime-vision.md) — target (user 7 Dec 2026): play the test scenario in RMP in real time up to x100, truth on/off vs CMS view, prep 1-2 h OK, +/-10 % vs exact; RMPv2 R0-R1 and R5-min done (R5m-g check pending), RT-1..RT-6b done, next RT-7
 - [User runs computations](user-runs-computations.md) — never launch run_all / stage runs; prepare, then the user starts them from the GUI
-- [LIGHT planner](light-planner.md) — 11 Dec 2026: LIGHT v2 median x1.00 vs exact; levers c + a: RV re-plans 19-22 s; lock removed; next lever b (Ku catalogue, ask values)
-- [Mission plans](mission-plans.md) — 11 Dec 2026: no base plan; all plans precomputed at scenario change instants, played at their instants; none -> RULES LIGHT online, said
-- [Standalone apps focus](standalone-apps-focus.md) — work on Radar Mission Preparation / Player, not the Radar Suite (rebuilt later)
+- [LIGHT planner](light-planner.md) — 11 Dec 2026: LIGHT v2 median x1.00 vs exact; levers c + a: RV re-plans 19-22 s; lock removed; committed e13667a / 7a3c62e; next lever b (Ku catalogue, ask values)
+- [Mission plans](mission-plans.md) — 11 Dec 2026: no base plan; all plans precomputed at scenario change instants, played at their instants; none -> RULES LIGHT online, said; since RT-6 the Player's default is the real-time model
+- [Standalone apps focus](standalone-apps-focus.md) — work on Radar Mission Preparation / Player; the Radar Suite was removed 13 Dec 2026 (ui/suite -> ui/common)
 - [Unstable network](unstable-network.md) — internet drops often; small tasks, commit + push after each; resume from git status

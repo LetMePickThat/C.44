@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-REAL-TIME POINTING MODEL, RT-5 -- the live plan played by the running engine (Documentation/Realtime_pointing_model.md
+REAL-TIME POINTING MODEL, RT-5 -- the live plan played by the running engine (Documentation/radar/Realtime_pointing_model.md
 section 11, 13 December 2026).
 
   engine_plan(out, carry, ...)   the live allocator's output (radar/rt/mission.LiveMission.update) in the detailed

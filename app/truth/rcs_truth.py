@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 RCS_TRUTH -- the truth RCS of an object from the SER calculator's tables (step F of
-Documentation/RV_flight_specification.md, decisions F-1 to F-8 of the user, 6 December 2026).
+Documentation/truth/RV_flight_specification.md, decisions F-1 to F-8 of the user, 6 December 2026).
 
 A table assets/truth/rcs/<model>_truth.npz (SER_CALCULATOR/tools/export_truth.py) holds, per radar band (S, Ku), on a
 0.5 deg grid of el (-90..90) and az (0..359.5) and at the calculator's frequencies that bracket the band, three

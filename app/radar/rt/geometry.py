@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-REAL-TIME POINTING MODEL, RT-2 -- live geometry (Documentation/Realtime_pointing_model.md, architecture C built as A).
+REAL-TIME POINTING MODEL, RT-2 -- live geometry (Documentation/radar/Realtime_pointing_model.md, architecture C built as A).
 
 Per volume resolved in the ship frame at t (radar/rf/frames.resolve), the search positions per face and 1-deg scan bin
 of each lattice spacing of its library, the count the planner makes with optimizer.positions_table (B1: the pointings

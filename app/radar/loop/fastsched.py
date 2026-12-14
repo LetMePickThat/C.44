@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 FAST SCHEDULER -- the online scheduler of radar/loop/schedule.py on flattened arrays, its rule compiled with numba (RMPv2
-step R1 g, Documentation/RMPv2_specification.md section 9, decisions N1-N7 of the user, 9 December 2026).
+step R1 g, Documentation/radar/RMPv2_specification.md section 9, decisions N1-N7 of the user, 9 December 2026).
 
 The SAME rule and the SAME draws as radar.loop.schedule.OnlineScheduler (built from it: its task classes, scans, sources
 and initial draws), so the events are identical (test test_fast_scheduler_equals_the_online_scheduler):

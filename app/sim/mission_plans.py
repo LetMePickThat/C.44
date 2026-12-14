@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 MISSION_PLANS -- every plan of a mission computed beforehand, at the instants of the scenario where a change of plan
-is needed (Documentation/Mission_plans_specification.md, user 11 December 2026: "remove the notion of base plan").
+is needed (Documentation/radar/Mission_plans_specification.md, user 11 December 2026: "remove the notion of base plan").
 World side: the instants and the mission at each instant come from the scenario (navigation, sky); the radar side
 (radar/loop/) only receives the plans.
 
@@ -49,7 +49,7 @@ SCAN_STEP_S = float(P.get("tool.mission_plans.scan_step_s"))
 SKY_TRIGGER_DEG = float(P.get("tool.mission_plans.sky_trigger_deg"))           # a body moved this much (ship frame)
 SKY_TRIGGER_DIST = float(P.get("tool.mission_plans.sky_trigger_dist_pct")) / 100.0   # or its apparent size changed
 KINDS = ("EXACT", "RULES", "LIGHT")
-# "same inputs" check (quick win 2 of Documentation/Realtime_pointing_model.md, user 13 December 2026): settings under
+# "same inputs" check (quick win 2 of Documentation/radar/Realtime_pointing_model.md, user 13 December 2026): settings under
 # tool.display.plan_reuse so that they stay out of the parameter stamp (the stored sets remain valid)
 _R = "tool.display.plan_reuse."
 REUSE_SAME_INPUTS = bool(P.get(_R + "same_inputs"))

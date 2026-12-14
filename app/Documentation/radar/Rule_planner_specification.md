@@ -60,7 +60,7 @@ left to Claude; re-planning time: the lowest possible, measured at every step.
 | P0 | Inventory: every decision of the exact chain (optimiser, margin, relief, saturation) classified A / B / C; the exact's real choices read on the reference missions (frequencies, spacings, weightings, multibeam modes, PRF regimes, pulses) to ground the rules | **done** 10 December 2026 (section 6) |
 | P1 | Environment corrections tabulated: sky rise as a function of (beam-to-body distance, apparent radius) per band, surface clutter, jamming; accuracy against the full model | **done as measured** 10 December 2026: the environment corrections are not where the time goes; the Ku budget's centres were (section 7.1); no table built |
 | P2 | Constructive waveform: PRI from the range and the closing speed, bandwidth from the resolution, the longest pulse allowed, N by inverting the cumulative criterion per scan bin, frequency by default moved only for an exclusion or a jammer; spacing, weighting, multibeam by rule | **done** (first version, values D; section 7.2) |
-| P3 | Allocation: rules B kept; reallocation PRIO_TRACK / PRIO_SEARCH / NO_REALLOC by greedy filling (each volume at its just need, the rest by priority up to its revisit floor or the first saturated resource) | **done** (`allocation.solve_greedy`, section 7.2) |
+| P3 | Allocation: rules B kept; reallocation PRIO_TRACK / PRIO_SEARCH / NONE by greedy filling (each volume at its just need, the rest by priority up to its revisit floor or the first saturated resource) | **done** (`allocation.solve_greedy`, section 7.2) |
 | P4 | In the mission preparation: the planner replaces the fast estimate and the recalibration in the live display; the exact on demand as a comparison | **done** (section 7.3; the live preview stays the estimate) |
 | P5 | Ablation against the exact: per dimension, the loss (energy, S / Ku time per face, range, verdict) and the computing time; the variant "fixed modes per range class" tested; the user decides per dimension | **doing**: first full pass done, the 5 cases with a relief re-run on V6.55.2 (section 7.5) |
 | P6 | Re-planning in the mission play (correction M15 of the fixed plan A2) | **coded** (section 7.4); headless trial on TEST_MOON_RV_ATTACK done 10 December 2026 (8 re-plans in 550 s of scenario, ~200 s each: not real time; RULES LIGHT re-planning since, section 8) |
@@ -181,6 +181,11 @@ jamming cost seconds per plan; tabulating them is left for the sub-second live p
 - The fast estimate stays the instant preview under the view (milliseconds, every edit); its recalibration is now
   measured on whatever plan the operator computed (rules by default). Replacing the live preview itself by the
   rules needs the plan under a second: not reached (section 7.5), left for after the MVP.
+- Status (14 December 2026): Calculate now also offers RULES LIGHT (section 8) and the mission plans (RULES LIGHT /
+  RULES STANDARD / REFERENCE at the scenario's change instants, `Mission_plans_specification.md`); RULES STANDARD stays
+  the default kind. The play no longer rebuilds a kept calculation of t_nav (no plan of base, user 11 December 2026):
+  `sim/radar_run.prepare` starts on the current mission plans, else on a RULES LIGHT plan of t = 0 computed and cached
+  (`radar/loop/plan.cache_path(..., "LIGHT")`); `radar/loop/plan.rebuild` is now used by the tests only.
 
 ### 7.4 Re-planning in the mission play (P6, correction M15 of the plan fixed at t_nav)
 
@@ -197,13 +202,20 @@ jamming cost seconds per plan; tabulating them is left for the sub-second live p
   The info box says "plan of t = ... s (... s to plan[, ... s late])".
 - Not carried over a swap (MVP): the scheduler's state (the new plan starts its scans at the instant), the drift
   meter's reference (still the plan of t_nav); confirmation and tracking stay out of the loop (M9).
+- Status (14 December 2026): the re-planning by the rules is now one of three models of the play
+  (`tool.display.rt.player_model`, headless `python -m sim.radar_run <work file> --model realtime|plans|light`):
+  `light_online` (`Replanner` / `BackgroundReplanner` with `tool.loop.replan_planner`, LIGHT), `mission_plans`
+  (`replan.PrecomputedPlans`, the precomputed plans at their instants; none current: RULES LIGHT online) and `realtime`
+  (`replan.RealTimePlans`, RT-6 of `Realtime_pointing_model.md`, no swap), the Player's default. Without mission
+  plans the online grid starts at t = 0 (the plan of t = 0 replaces the kept t_nav plan).
 
 ### 7.5 Ablation against the exact (P5)
 
 Tool: `tools/rule_planner/ablation.py <variant> [--set JSON] [--only cases]` (results `tools/rule_planner/results/
-ablation_<variant>.md / .json`, summary `summary.py`); the exact's computing time `time_exact.py`. Cases: the 9
-reference missions of V6.55.1 that have a mission file (mission_example_csv has none) and the work files TEST_MOON_RV_ATTACK,
-TEST_MOON_VELOCITY_FRAME against their kept exact.
+ablation_<variant>.md / .json`, summary `summary.py`); the exact's computing time `time_exact.py`. Cases: the 8
+reference missions of V6.55.1 that have a mission file in `tests/missions/` (of the 9 frozen missions,
+mission_example_csv has none) and the work files TEST_MOON_RV_ATTACK, TEST_MOON_VELOCITY_FRAME against their kept
+exact: 10 cases.
 
 | Variant | What changed | Result |
 |---|---|---|
@@ -224,13 +236,18 @@ TEST_MOON_VELOCITY_FRAME against their kept exact.
 - ranges at the worst scan: all >= the request where the exact's are, T_DECOY 372 km (exact 383, both short of 800 by
   structure);
 - rule-based computing time: 24 s (veille500) to 451 s (target_library), 51 s on mission_example (exact 169 s); the
-  exact's time on every case: `time_exact.py`, running.
+  exact's time on every case: `time_exact.py`, running. Status (14 December 2026): its progress file stops at case 7
+  of 8 (mission_target_library) and no result of it is in the repository; the result files of the "final" variant
+  (`ablation_final.md / .json`) are not in it either (only `ablation_final.progress.txt`): the figures above are this
+  file's record.
 
 Re-run on V6.55.2 (the relief's false alarms change the exact): mission_example, mission_frames,
 mission_redundancy_demo, TEST_MOON_RV_ATTACK, TEST_MOON_VELOCITY_FRAME (the other five have no relief: their results stand).
 
 Variant **fixed modes per range class** (`--set '{"fixed_modes": true}'`: one spacing per class, below 1000 km 2.0,
-1000-5000 km 1.4, beyond 1.4): run on the 8 missions; results to read.
+1000-5000 km 1.4, beyond 1.4): run on the 8 missions; results to read. Status (14 December 2026): the run ended (8
+cases in 1134 s, `ablation_fixedmodes.progress.txt`) but its `ablation_fixedmodes.md / .json` are not in the
+repository: never read, to run again if needed (LIGHT v1 used these spacings, section 8.10, then replaced them, 8.11).
 
 ### 7.6 False alarms of a relief (V6.55.2, user 10 December 2026)
 
@@ -276,7 +293,7 @@ whose **planning part is lightened**. It answers the gap SK-C ("planning fast en
 | 1 | cost per plan | < 1 s on mission_example, < 5 s on the heaviest case |
 | 2 | loss accepted vs the exact | +/-10 % on energy and time per face; any verdict OK -> NOK flagged. The target of the LIGHT ablation (8.10, 8.11), not a gate: no code rejects a plan outside it (decision 4 of section 4 applies) |
 | 3 | waveform | closed form at plan time first (no offline preparation); a precomputed table (band x range class x target class) only if the cost target is missed |
-| 4 | use | a third kind "LIGHT" in Calculate; the default of the re-planning in the play (`radar/loop/replan.py`); RULES stays the default of the mission preparation |
+| 4 | use | a third kind "LIGHT" in Calculate; the default of the re-planning in the play (`radar/loop/replan.py`); RULES stays the default of the mission preparation. Status (14 December 2026): LIGHT is still `tool.loop.replan_planner` and the online fall-back without mission plans; the Player's default model is now the real-time model (RT-6, `tool.display.rt.player_model = "realtime"`), see the status note of section 7.4 |
 
 ### 8.4 Steps
 
@@ -421,7 +438,8 @@ TEST_MOON_VELOCITY_FRAME S03 x8.25 (relieved in the exact of V6.55.1, the artefa
 verrou débile de version"): the play runs the rebuilt plan (the current model's) and the plan carries the differences
 under "differs"; `sim.radar_run` says it and writes `plan_differs` (their count) in the run's meta;
 `tests/test_loop.py` adapted. TEST_MOON_RV_ATTACK: a LIGHT plan at t_nav added to the kept calculations (the two exact ones
-kept), 174.6 s cold while the ablation ran, verdict OK.
+kept), 174.6 s cold while the ablation ran, verdict OK. Status (14 December 2026): since the play no longer rebuilds a
+kept calculation (section 7.3 status note), `sim.radar_run` writes `plan_differs` = 0 in every run's meta.
 
 ### 8.13 TEST_MOON_RV_ATTACK played headless with the LIGHT re-planning (11 December 2026)
 
@@ -432,7 +450,7 @@ second: the ship turns faster than 2 deg/s and each plan is computed at its own 
 
 Profile of a LIGHT plan of TEST_MOON_RV_ATTACK's mission at t_nav (sequential): cold 132 s; the same mission again 37 s (under the
 profiler), of which **the Ku track-update budget 34 s** (`tracking._track_update` x404, `cheapest` 17 s, the clutter
-gain of the Ku looks `_clutter_gain` 15 s, `_accuracy_kappa` 10 s, 420 000 `coherent_blocks`, scipy `sf` 6.5 s); the
+gain of the Ku looks `_clutter_gain` 15 s, `_accuracy_kappa` 10 s, 420 000 `radar_model.coherent_blocks`, scipy `sf` 6.5 s); the
 search plans 0.9 s. On TEST_MOON_RV_ATTACK the search planning is no longer the cost: the tracking budget (AT of the track
 brackets, Ku looks against the surfaces' clutter) is, outside the levers 1-7.
 
@@ -448,8 +466,8 @@ brackets, Ku looks against the surfaces' clutter) is, outside the levers 1-7.
   even one second apart: the caches do not carry over the instants (the navigation and the sky change their inputs).
 - Profile of the plan at 252 s after the one at 251 s (56 s under the profiler): **the sky noise rise 41 s**
   (`optimizer.sector_sky` -> `sky.rise_k` / `body_rise_k`, `_disk_sum` 18.7 s and `_near_sum` 13.6 s already
-  compiled, `_subsampled_rise` 34 s: the Earth / Moon near the ship, refined cells); the Ku track budget 12 s
-  (`miss_chain_pds` 4.4 s, the clutter gain at new clutter ratios 3.6 s). The search plans themselves stay small.
+  compiled, `optimizer._subsampled_rise` 34 s: the Earth / Moon near the ship, refined cells); the Ku track budget 12 s
+  (`montecarlo.miss_chain_pds` 4.4 s, the clutter gain at new clutter ratios 3.6 s). The search plans themselves stay small.
 - Lever a (user "go", thresholds 0.5 deg, 2 %, 300 s, `tool.light.sky_reuse_*`, status D), in-play LIGHT re-plans
   only (radar/loop/replan.py, both re-planners, through `rules.replan_reuse`):
   - the whole sky of the previous re-plan taken again when every body and the galactic frame moved less than 0.5 deg

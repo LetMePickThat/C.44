@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Rule-based planner (Documentation/Rule_planner_specification.md, user 10 December 2026): the greedy allocation
+"""Rule-based planner (Documentation/radar/Rule_planner_specification.md, user 10 December 2026): the greedy allocation
 against the linear programmes, the switch of the planner, the re-planning of the radar in the loop (P6)."""
 from __future__ import annotations
 

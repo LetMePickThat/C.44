@@ -384,14 +384,14 @@ def full_pass() -> int:
                            env={k: v for k, v in os.environ.items() if k != "RADAR_PARAM_TRACE"})
         lines = [ln for ln in (g.stdout or "").splitlines() if ln.startswith("traceability")]
         print(f"[N3] {lines[-1] if lines and g.returncode == 0 else 'traceability: generation FAILED: ' + (g.stderr or '')[-300:]}"
-              f" (Documentation/Parameter_traceability.md)")
+              f" (Documentation/reference/Parameter_traceability.md)")
     else:
         print("[N3] traceability not regenerated: the collection of the readers is incomplete (a case, the self-test or "
               "the suite did not finish)")
     # step 5.6: the reference cases (verification matrix from the design reference, sheets from the frozen archive)
     g = subprocess.run([py, os.path.join("tools", "gen_reference_cases.py")], cwd=ROOT, capture_output=True, text=True)
     print(f"[N3] reference cases: {'regenerated' if g.returncode == 0 else 'generation FAILED: '}"
-          f"{((g.stdout or '') + (g.stderr or '')).strip()[-300:]} (Documentation/Reference_cases.md)")
+          f"{((g.stdout or '') + (g.stderr or '')).strip()[-300:]} (Documentation/reference/Reference_cases.md)")
     if not bad:
         shutil.copyfile(PARAMS, LAST)
     print("then, if the changes are intended: python tests/update_snapshots.py (from the computed cases) and the "

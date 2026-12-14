@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-RADAR_RUN -- the driver of a run of the radar in the loop (step 6.4-1 e, Documentation/Radar_in_the_loop_specification.md).
+RADAR_RUN -- the driver of a run of the radar in the loop (step 6.4-1 e, Documentation/radar/Radar_in_the_loop_specification.md).
 World side: it reads the work file as the mission preparation does (sim/document.working_mission), takes its current
 mission plans (sim/mission_plans.py: every plan computed beforehand, played at their instants; user, 11 December 2026,
-Documentation/Mission_plans_specification.md) or, without them, a RULES LIGHT plan of t = 0 re-planned online
+Documentation/radar/Mission_plans_specification.md) or, without them, a RULES LIGHT plan of t = 0 re-planned online
 (decision 6), loads the run of the flight plan (computed when missing, as the preparation does), then hands the radar its inputs as plain functions (radar.loop.interface.RadarInputs:
 the navigation stream and the oracle's answer to a look): the radar never sees the world.
 
 Outputs next to the mission file (I7): the radar journal <mission>.radar.npz (radar/loop/journal.py) and the scoring file
 <mission>.scoring.npz (the association echo -> body, Truth side, for 6.6). Step 6.4-1: no look executed yet (6.4-2).
 
-Real-time model (RT-6 and RT-6b, Documentation/Realtime_pointing_model.md section 12, 13 December 2026): prepare(model=) chooses
+Real-time model (RT-6 and RT-6b, Documentation/radar/Realtime_pointing_model.md section 12, 13 December 2026): prepare(model=) chooses
 the model played: "realtime" (the live plan computed again on triggers and adopted in place by the running engine,
 radar/loop/replan.RealTimePlans, computed off the play's path and adopted a lag later; the Player's default,
 tool.display.rt.player_model), "mission_plans" (the current set;

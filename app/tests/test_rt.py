@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Real-time pointing model (Documentation/Realtime_pointing_model.md): RT-4 live allocator (relief, face rebalancing,
+"""Real-time pointing model (Documentation/radar/Realtime_pointing_model.md): RT-4 live allocator (relief, face rebalancing,
 allocation rule), the live sky in a background thread ([D] #30) and the coarse rise map of a large body ([D] #31);
 RT-5 engine hot update (section 11: the scheduler adopts a plan in place, played = headless, face handover, the
 relief in the volumes' frames, the margin reuse from the live load); RT-6 triggers and rate cap in the play (section

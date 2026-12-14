@@ -10,6 +10,16 @@ on 13 December 2026, and **H1 + H3 are coded** (`e68db93`): `radar/rf/hold.py` (
 `hold_` prefix of section 6, e.g. `tool.display.hold.grid_res_deg`, plus `color_transient` / `color_planned` /
 `color_structural`). H2, H4-H7 not done.
 
+As coded (14 December 2026), H1 differs from the sketch of section 2.1 in three points: the map is on the planner's
+ship-frame raster (`radar/plan/optimizer.Sphere`), the volume resolved at t with the navigation at t
+(`frames.resolve_sector`), not a raster in the volume's own frame built once; `NOFACE` also covers a direction where
+the plan played has no pointing (seen at the plan's attitude it lay outside every face) or whose plan face can no
+longer scan it at t (counted as not transmitted: the RT-5 face handover of `tool.display.rt.handover` is not taken
+into account); the regime is "transient" when the attitude turned by more than `tool.loop.replan_attitude_deg`
+(2 deg) since the plan played (in the Player the instant of the last update asked, `t_asked_s`), "planned" otherwise,
+whatever the model played. The Player's default model is the real-time model since RT-6 (`Realtime_pointing_model.md`
+section 12), whose updates follow every 1 deg of turn (`tool.display.rt.trigger_turn_deg`).
+
 ---
 
 ## 1. What "not held" means
@@ -31,7 +41,9 @@ Two regimes matter for the display, because they do not have the same meaning fo
 1. **Transient** (between the turn and the re-plan): the plan is still the previous one; the pointings follow their
    volume (gap A1), those beyond the face are lost (A3), the others lose range at large scan angles (A2). The re-plan
    comes when the ship has turned by `replan_attitude_deg` (2 deg) and settled (`replan_settle_dps` 0.5 deg/s, at most
-   `replan_hold_max_s` 30 s later). This state may resolve by itself.
+   `replan_hold_max_s` 30 s later). This state may resolve by itself. (This is the rule of RULES LIGHT online,
+   `tool.loop`; with the real-time model, the Player's default since RT-6, a live update is asked at every 1 deg of
+   turn and adopted a lag later, `Realtime_pointing_model.md` sections 12-13.)
 2. **Planned** (after the re-plan): the new plan already knows that part of the volume is out of every face, masked,
    short or shed; its result's verdict says NOK / DEGRADED (`results_tab.achieved_of`, already shown as the second
    label line in red). This state lasts until the attitude changes again.
@@ -115,7 +127,7 @@ where it falls short (`geometry.build_range_gauge`, `build_gauge_outline_km`). I
 `live_hold_ratio_function` built from the hold map of 2.1 (0 for NOFACE / MASKED, `ratio` for SHORT, optionally 0 for
 LATE / SHED cells), with the same interface (`ratio_of(d, face=None, ignore_ground=False)`, `.eps_window`,
 `.useful_of`, `.limb`, `.blind_of`) so the builder is reused untouched. `SimView` already has the switch
-(`self.range_gauge`, set by `scene_view._on_gauge`) and the code path in `_draw_volumes` (lines ~6031-6054).
+(`self.range_gauge`, set by `scene_view._on_gauge`) and the code path in `_draw_volumes` of `ui/common/sim_view.py` (lines ~6264-6330 on 14 December 2026).
 
 - Pros: exactly the user's request; same visual language as the mission prep (users already read it); shows WHERE and
   HOW MUCH (range) in one image; walls show the shortfall in depth; zero new geometry code.

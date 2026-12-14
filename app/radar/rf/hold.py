@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-HOLD -- whether the radar still holds each watched volume at an instant (Documentation/Volume_hold_display.md, step H1;
+HOLD -- whether the radar still holds each watched volume at an instant (Documentation/radar/Volume_hold_display.md, step H1;
 recommendation and values validated by the user on 13 December 2026, provisionally). No GUI: the display (step H3, the
 volume labels of ui/common/sim_view.py) reads the summaries.
 

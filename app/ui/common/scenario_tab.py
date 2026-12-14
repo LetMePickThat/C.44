@@ -96,7 +96,7 @@ MANOEUVRE_DEFAULTS = {"impulse": {"type": "impulse", "t_s": 0.0, "dv_mps": [0.0,
                       "pn": {"type": "pn", "start_range_km": 100.0}}
 ACTION_NAMES = {"attitude": "Attitude", "impulse": "Impulse", "burn": "Burn", "singer": "Random manoeuvres",
                 "pn": "Homing guidance", "launch": "Launch"}
-# RV launches of the ownship and the SHIP objects (step E1 of Documentation/RV_flight_specification.md, user
+# RV launches of the ownship and the SHIP objects (step E1 of Documentation/truth/RV_flight_specification.md, user
 # 6 December 2026): one line each in the launcher's action list; a new one: 1 RV at the playback time, toward the
 # first object (the ownship's) or the ownship (an enemy ship's), block auto (the ownship only)
 LAUNCH_DEFAULT_N = 1
@@ -1493,7 +1493,7 @@ class ScenarioTab(QWidget):
                           names=lambda: {"ship": _shown_ship(self.sc)}),
                        _f("pos_sigma_m", "position spread (m, 1 sigma)", min=0.0),
                        _f("vel_sigma_mps", "velocity spread (m/s, 1 sigma)", min=0.0)]
-        # the RCS of the truth (step F of Documentation/RV_flight_specification.md): the class's default file, a
+        # the RCS of the truth (step F of Documentation/truth/RV_flight_specification.md): the class's default file, a
         # calculator table of assets/truth/rcs, or the class's approximate model
         fields.append(_f("rcs_file", "RCS file", "choice", choices=lambda: [""] + rt.models() + [rt.NONE],
                          names=lambda: {"": f"class default ({rt.class_files().get(o.get('class'), 'class model')})",

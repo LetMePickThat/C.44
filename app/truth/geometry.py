@@ -14,7 +14,7 @@ body is (the truth is the scenario's, the radar gets only its navigation and its
      Everything the radar sees is taken from the apertures, not from the ship's point, its centre of gravity (user,
      30 October 2026): array_state, r + m d and v + w x (m d), d = env.ARRAY_FROM_CG_M;
   G5 default attitudes of the objects (nose = body Z), unless the object flies waypoints (SHIP, RV) or is an RV
-     (its recorded attitude, step D1 of Documentation/RV_flight_specification.md: launched, or attitude type thrust
+     (its recorded attitude, step D1 of Documentation/truth/RV_flight_specification.md: launched, or attitude type thrust
      of a standalone RV; read at all the instants at once): DECOY (and an RV without record)
      nose on their velocity relative to the ship, GENERIC and SHIP on their inertial velocity (central-body frame),
      DEBRIS tumbling at the class's rotation_dps about an axis drawn once (nose normal to it), ST toward the ship;
@@ -23,7 +23,7 @@ body is (the truth is the scenario's, the radar gets only its navigation and its
      (Target.aspect_table_db: the class as it is, no sizing margin) at the centres of the usable S and Ku bands, plus
      an offset per object drawn once from the class spread (rcs_spread_db, truncated at sim.rcs_trunc_sigmas) or
      given by the scenario (rcs_offset_db); the Swerling fluctuation is NOT drawn here (radar in the loop, step 6.4);
-     an object with an RCS file (step F of Documentation/RV_flight_specification.md, truth/rcs_truth.py: its
+     an object with an RCS file (step F of Documentation/truth/RV_flight_specification.md, truth/rcs_truth.py: its
      rcs_file, else its class's default, [sim.rcs_files]) reads instead the calculator's truth table at the band
      centres, at (el, az) of the direction of the apertures in its body frame (its full attitude: recorded or flown;
      a body without one: X normal to its nose and the ICRF Z) and at the angle psi of the transmitted field (the

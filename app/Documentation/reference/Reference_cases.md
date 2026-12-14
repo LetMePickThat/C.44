@@ -8,7 +8,7 @@ This document is **generated** by `tools/gen_reference_cases.py`; do not edit it
 
 ## A. Verification matrix
 
-For every model of the design reference (`Documentation/design/radar_design.tex`), the tests that its subsection *Validity, limitations and verification* cites, and what each checks (first sentence of the docstring of the test). The kinds of evidence are described in the reference, section *How the model is verified*: closed forms and scaling laws, hand derivations, exactness of the shortcuts, consistency of the caches, Monte-Carlo against the analytic model.
+For every model of the design reference (`Documentation/reference/design/radar_design.tex`), the tests that its subsection *Validity, limitations and verification* cites, and what each checks (first sentence of the docstring of the test). The kinds of evidence are described in the reference, section *How the model is verified*: closed forms and scaling laws, hand derivations, exactness of the shortcuts, consistency of the caches, Monte-Carlo against the analytic model.
 
 ### Antenna model
 
@@ -391,7 +391,7 @@ For every model of the design reference (`Documentation/design/radar_design.tex`
 | `test_parameter_file_entries_are_complete` | test_physics.py | Every entry of the parameter file has a valid status and a source (the tool settings excepted), and the summary counts them all. |
 | `test_every_parameter_is_read_by_the_code` | test_physics.py | An entry nothing reads is a dead value (renamed or forgotten in the code). |
 | `test_param_trace_records_the_readers` | test_physics.py | Step 5.6 (parameter traceability): with RADAR_PARAM_TRACE a process records each (entry, module, function) it reads, once, in <directory>/<pid>.jsonl; a module constant is read by "<module>", a call inside a function by that function; ... |
-| `test_traceability_document_is_current` | test_physics.py | Step 5.6: Documentation/Parameter_traceability.md carries the stamps of the values and statuses of the file; after an edit of radar_system.toml it must be generated again (python tools/gen_param_trace.py, or the next N3, which regenerates ... |
+| `test_traceability_document_is_current` | test_physics.py | Step 5.6: Documentation/reference/Parameter_traceability.md carries the stamps of the values and statuses of the file; after an edit of radar_system.toml it must be generated again (python tools/gen_param_trace.py, or the next N3, which regenerates ... |
 | `test_invalid_parameter_file_is_refused` | test_physics.py | A malformed parameter file (a bare value, an invalid status, a missing or unknown field, a syntax error naming the file) is refused with its message. |
 | `test_missing_parameter_file_is_refused` | test_physics.py | A parameter file that does not exist is refused ('not found'). |
 | `test_missing_parameter_names_the_file` | test_physics.py | Reading an entry absent from the file raises an error that names radar_system.toml. |

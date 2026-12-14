@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 OUTCOME OF A LOOK -- what the radar gets from a look: the SNR of each echo, the detection draws and the false
-alarms (RMPv2 step R1 e, Documentation/RMPv2_specification.md, decisions C1-C7, E5 of the user, 7 December 2026).
+alarms (RMPv2 step R1 e, Documentation/radar/RMPv2_specification.md, decisions C1-C7, E5 of the user, 7 December 2026).
 Radar side: it reads the look tables (radar/loop/tables.py), the echoes the oracle gave (measurable quantities only) and the
 common slots of the scheduler; never the world.
 
@@ -23,7 +23,7 @@ common slots of the scheduler; never the world.
     statistic drawn above
     the threshold.
   The measured values of a detection are the echo's (measurement errors: R3).
-  Range ambiguity (user, 13 December 2026, Documentation/Range_ambiguity_model.md; tool.loop.range_ambiguity): an echo
+  Range ambiguity (user, 13 December 2026, Documentation/radar/Range_ambiguity_model.md; tool.loop.range_ambiguity): an echo
     within the range the look processes (its volume's, or the farthest its relief listens to) is judged as above, bit
     for bit; beyond it,
       - a train of n pulses at PRI: the echo of pulse k returns in the receive window of pulse k + m, m = floor(2R / (c

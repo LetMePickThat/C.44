@@ -268,7 +268,7 @@ def test_plots_show_the_measured_direction(plan_s2, tmp_path):
 
 
 # ---------------------------------------------------------------------------------------------------------------------
-# TM-1 (Documentation/Track_manoeuvre_study.md section 7, decisions D1-D10 and D13 accepted by the user on 13 December
+# TM-1 (Documentation/tracking/Track_manoeuvre_study.md section 7, decisions D1-D10 and D13 accepted by the user on 13 December
 # 2026): manoeuvre gate (M1), manoeuvre detection (M2), duplicate merge (M4), re-offer before opening (M3), lost-track
 # re-acquisition (D10). Small synthetic cases; the manager's pieces driven directly where the engine is not needed.
 

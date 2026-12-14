@@ -1,4 +1,4 @@
-"""SINC: Documentation/Sincerisation_report.md from tools/sinc/results/*.json (one table per model: measured gap,
+"""SINC: Documentation/fidelity/Sincerisation_report.md from tools/sinc/results/*.json (one table per model: measured gap,
 tolerance, margin, state; the gaps out of tolerance gathered for SINC-d). Run from app/: python tools/sinc/report.py"""
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from collections import defaultdict
 
 from common import APP, TOL, load   # noqa: E402
 
-OUT = os.path.join(APP, "Documentation", "Sincerisation_report.md")
+OUT = os.path.join(APP, "Documentation", "fidelity", "Sincerisation_report.md")
 
 SYNTHESIS = """## Synthesis for SINC-d (10 December 2026)
 

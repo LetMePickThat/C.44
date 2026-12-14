@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 RADAR LAYER -- the radar played in the Scenario Editor's views (RMPv2 R5-min, step R5m-b2, decisions M1-M4, M8, M13,
-M14 of Documentation/RMPv2_specification.md section 10, the user, 9-10 December 2026).
+M14 of Documentation/radar/RMPv2_specification.md section 10, the user, 9-10 December 2026).
 
   activate(path)  the engine process (ui/common/radar_process.py, point 1 of the display speed, user 12 December 2026:
                   in a thread the engine and the display shared the Python interpreter, the GIL): the work file's setup

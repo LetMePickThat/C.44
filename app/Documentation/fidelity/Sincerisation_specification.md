@@ -37,6 +37,7 @@ never read by the radar as Truth, never a performance reference.
 | Quantity | Key | Value |
 |---|---|---|
 | energy, S time, Ku time per face (S1, S2) | `face_tol_pct` | 10 % (T6) |
+| absolute floor of S2 (added at SINC-d C3): a face out only when beyond `face_tol_pct` AND beyond this share of the face resource | `face_abs_floor` | 0.01 |
 | the same per volume (S2), for information | `volume_tol_pct` | 15 % |
 | fast cost of one track (S3) | `track_tol_pct` | 20 % |
 | sum of the fast track costs per face (S3) | `track_face_tol_pct` | 10 % |
@@ -53,17 +54,25 @@ floor (what limits its precision) and the price of tightening it:
 |---|---|---|
 | engine vs plan | almost none (x1.000) | easy |
 | fast estimate | its approximations (analytic positions, recalibration per face) | finer recalibration or a more exact path; slower live preview |
-| fast track cost | memo grid (1 deg, 2 % range, 25 % filter state, rounded up) | finer grid: less error, more computation on a first visit |
+| fast track cost | memo grid (1 deg, 2 % range, 25 % filter state, rounded up; since SINC-d, 8.2: 0.5 deg and 1 % range rounded up, 1 % filter state rounded DOWN, T_sys 0.1 dB up per 1 deg direction cell, `radar_system.toml [tool.display.track_cost]`) | finer grid: less error, more computation on a first visit |
 | look tables | table resolution (C1 0.5 dB) | finer tables: memory, preparation time |
 | statistics vs Monte-Carlo | number of draws (error / 2 = draws x 4) | longer runs |
 | any model | the exact calculation itself (the arbiter) | impossible beyond it |
 
 ## 4. Deliverables
 
-Scripts under `tools/sinc/` (`common.py` tolerances, step counter, atomic result files; one script per model, each
-resumes where it stopped), results under `tools/sinc/results/` (committed and pushed after each step), the report
-`Documentation/Sincerisation_report.md` (one table per model: measured, tolerance, state; a summary of the gaps out of
-tolerance for SINC-d).
+Scripts under `tools/sinc/` (`common.py` tolerances, step counter, atomic result files; the measurement scripts, each
+resuming where it stopped: `s1_engine.py` S1 and S5, `s2_fast_estimate.py` S2, `s3_track_cost.py` S3, `s4_slice.py`
+S4; S6 recorded from the test `tests/test_loop.py::test_look_tables_snr_within_tolerance` (C1), no script;
+`exact_workfile.py` the exact of a work file at its t_nav, `d_findings.py` the SINC-d measurements), results under
+`tools/sinc/results/` (committed and pushed after each step), the report `Documentation/fidelity/Sincerisation_report.md`
+written by `report.py` (one table per model: measured, tolerance, state; a summary of the gaps out of tolerance for
+SINC-d).
+
+Status (14 December 2026): `report.py` still writes `Documentation/Sincerisation_report.md` (the folder before the
+documentation was sorted into theme folders), and `s1_engine.py` takes its plan from `sim.radar_run.prepare`, which no
+longer plays the exact kept at t_nav (no plan of base: the mission plans, else RULES LIGHT online from t = 0): both to
+adapt before either is run again.
 
 ## 5. Cut
 
@@ -213,7 +222,8 @@ Proposed (model change, N3 and refreeze; the user decides):
 
 ### 8.6 After P1 / P2, refrozen V6.55.1 (10 December 2026 night)
 
-S2 against the V6.55.1 exact (S2_V6551): **every raw variant within tolerance (0 face out)**: environment -2.8 ..
+P1 and P2 coded in the optimiser's ranking (`radar_system.toml [tool.optimizer]` `short_struct_min` 0.05 and
+`short_rank_band` 0.05, both D). S2 against the V6.55.1 exact (S2_V6551): **every raw variant within tolerance (0 face out)**: environment -2.8 ..
 +3.2 % (E_EARTH exact / estimate 1.29 -> 1.05; was -14 %), sky_demo -10.7 .. +14.7 % S time, energy -4.0 .. +2.7 %
 (OK, floor), veille500 within 4.3 %, synthetic_mix, frames, redundancy_demo, example within tolerance (floor counted),
 target_library judged by its verdict (OK). Recalibrated (information): sky_demo 2 faces out (-23 .. +11 % energy,

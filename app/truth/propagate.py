@@ -31,7 +31,7 @@ central body (ICRF axes, km, km/s, s):
     thrust in rv_m / rv_w (nose toward the commanded acceleration, burns + PN + Singer, from
     rv_launch.thrust_min_mps2, else the seeker on its pn target, else held; RV agility), recorded in Truth; their
     paths unchanged (fast.thrust_attitude_all);
-  - RVs launched by the ship or a SHIP object (phase 6, Documentation/RV_flight_specification.md; step C1): one
+  - RVs launched by the ship or a SHIP object (phase 6, Documentation/truth/RV_flight_specification.md; step C1): one
     row each, after every object and group member, in the order of scenario.launched_rvs (the rows before them keep
     their ranks: a scenario without launches gives the same results); an RV appears at its launch time t_s +
     rv_launch.salvo_offset_s (16 per 0.5 s), the ownship's in a cell of the block chosen at that instant (auto: the
@@ -409,11 +409,11 @@ class Truth:
     att_q (n_att_t, n_att, 4) body -> ICRF quaternions at the instants att_t_s (those of the record, sim.log_step_s,
     user 29 October 2026: memory with many objects flying waypoints; NaN before the body exists),
     att_events (slews not finished, holds lost, targets missing). rv: the record of each launched RV (step C5,
-    point C7 of Documentation/RV_flight_specification.md), by its id, as known at the time of the record: launcher,
+    point C7 of Documentation/truth/RV_flight_specification.md), by its id, as known at the time of the record: launcher,
     target, block and cell (NISO), launch_time_s, ignition_time_s, pitchover_end_time_s, motor_end_time_s (None until
     reached), motor_dv_used_mps, dacs_dv_used_mps, dacs_budget_empty, miss_distance_m (= miss_km x 1000, None before
     the guidance). att_jit (n_att, 3, m, 3): the pointing jitter terms of each attitude column (section 9 of
-    Documentation/RV_flight_specification.md: an RV's, zero amplitudes otherwise; empty: none), applied where the
+    Documentation/truth/RV_flight_specification.md: an RV's, zero amplitudes otherwise; empty: none), applied where the
     attitude is read (attitude(), geometry), not to the flight."""
     body: Body
     ids: List[str]

@@ -30,7 +30,8 @@ the radar running.
 
 ## 1. Layout
 
-- A box titled "VLS" in the Player's right column, between Info and RADAR STATUS.
+- A box titled "VLS" in the Player's right column, between Info and RADAR STATUS (`CellsPanel.box`; the shown texts
+  "VLS" and "NO VLS DATA" kept for now after the code's VLS -> cells rename, user 14 December 2026).
 - Two magazines side by side. Magazine 1: columns A-D and E-H. Magazine 2: columns I-L and M-P.
 - A pack is 4 columns x 2 rows (rows 1-2, 3-4, 5-6, 7-8). A magazine holds 8 packs, the ship 16.
 - 128 cells. A cell's id is its column letter then its row: `B5`, `K3`. A pack's id is its first and last cell:
@@ -128,6 +129,7 @@ inventory.
 
 - The block has no effect on the physics but is part of the scenario's fingerprint: adding it to a mission makes its
   mission plans stale (the Player then plays with RULES LIGHT online and says so).
-- The right column's height: with the cells box (about 220 px at 420 px wide), the Info box is shorter, more so with
-  RADAR STATUS running. To judge in the Player.
+- The right column's height: with the cells box (at the decided side, 32 px at HMI SIZE 100 %: about 670 px wide and
+  370 px high with two summary lines; it was about 220 px high at 420 px wide before the cells grew, 13 December
+  2026), the Info box is shorter, more so with RADAR STATUS running. To judge in the Player.
 - Only TEST_MOON_MASS_RAID has a `ship.cells` block (section 6); the other scenarios show "NO VLS DATA".

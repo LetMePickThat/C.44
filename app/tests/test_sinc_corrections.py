@@ -1,5 +1,5 @@
 """SINC-d corrections (model V6.55.0, user 10 December 2026: "apply every recommendation, D1 to D7"): unit checks of
-the rules; the fidelity itself is measured by tools/sinc (Documentation/Sincerisation_specification.md section 8).
+the rules; the fidelity itself is measured by tools/sinc (Documentation/fidelity/Sincerisation_specification.md section 8).
 Test values only, never the radar's performance."""
 import math
 

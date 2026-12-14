@@ -360,7 +360,7 @@ class MainWindow(QMainWindow):
         from radar.estimate import background  # (user, 13 November 2026: the fast estimate paused while
         background.pause_estimate(True)               # the exact calculation runs, resumed at its end)
         self.prep.view._update_badge()
-        # the progress (Documentation/Exact_calculation_progress_specification.md, user 6 December 2026): the bar from
+        # the progress (Documentation/radar/Exact_calculation_progress_specification.md, user 6 December 2026): the bar from
         # the parts of the work done, weighed by their last measured durations, read every second from the progress
         # file next to the mission (the tool's folder for a mission not saved yet)
         from infra import progress as pgr

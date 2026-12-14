@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-RV_POINTING -- pointing jitter of every RV (Truth only; section 9 of Documentation/RV_flight_specification.md,
+RV_POINTING -- pointing jitter of every RV (Truth only; section 9 of Documentation/truth/RV_flight_specification.md,
 user, 6 December 2026).
 
 The attitude of an RV as it is read (the geometry: RCS, el / az; the 3D view) is its flown attitude times a small

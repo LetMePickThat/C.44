@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-RULE PLANNER P5 -- ablation of the rule-based planner against the exact (Documentation/Rule_planner_specification.md).
+RULE PLANNER P5 -- ablation of the rule-based planner against the exact (Documentation/radar/Rule_planner_specification.md).
 
 For every case (the frozen reference missions of the latest version, tests/reference/<version>/mission_*.json, their
 inputs in tests/missions/; the work files TEST_MOON_RV_ATTACK and TEST_MOON_VELOCITY_FRAME, their mission at t_nav as the GUI builds it,

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-PROGRESS -- the progress of an exact calculation (Documentation/Exact_calculation_progress_specification.md, decisions
+PROGRESS -- the progress of an exact calculation (Documentation/radar/Exact_calculation_progress_specification.md, decisions
 P1-P4 of the user, 6 December 2026), on the model of the SER calculator (run_all.Tracker, ser_gui.show_progress).
 
 Events (no interface, any process): the calculation writes short lines to a progress file, from whichever process

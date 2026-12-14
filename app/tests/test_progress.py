@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Progress of the exact calculation (Documentation/Exact_calculation_progress_specification.md, task b)."""
+"""Progress of the exact calculation (Documentation/radar/Exact_calculation_progress_specification.md, task b)."""
 from __future__ import annotations
 
 import pytest

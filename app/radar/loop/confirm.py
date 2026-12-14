@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 CONFIRM -- the Ku confirmation of the S detections played in the loop (radar skeleton gap E, framing accepted by the
-user 10 December 2026, Documentation/Radar_skeleton_gap_analysis.md; values E1-E17 [D]).
+user 10 December 2026, Documentation/radar/Radar_skeleton_gap_analysis.md; values E1-E17 [D]).
 
 Every S detection, true target or false alarm (the radar cannot tell them apart), is confirmed or rejected by real
 looks answered by the oracle, as the plan chose its confirmation (radar/track/tracking.py, sector "confirm_mode"):
@@ -503,7 +503,7 @@ class ConfirmManager:
             if delay < length:
                 lost = (delay % pri) < tau
             elif AMB_ON:
-                # (range ambiguity, user 13 December 2026: Documentation/Range_ambiguity_model.md section 4) a look
+                # (range ambiguity, user 13 December 2026: Documentation/radar/Range_ambiguity_model.md section 4) a look
                 # placed on a predicted range listens for its echo where it returns, at t + 2R / c for its first pulse
                 # (the radar unfolds the range with the prediction): eclipsed if the band transmits then (the rule
                 # before tested t + train + delay mod PRI, not an instant the echo returns at beyond the train)

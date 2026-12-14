@@ -6,7 +6,8 @@ work. It is the work order, not the final spec: the spec to write is `Documentat
 **Status (14 December 2026): done and merged** (13 December 2026). Where the work departs from this order, the spec
 `Cells_panel.md` rules: the block is `ship.cells` (not `ownship.cells`), the demo file `TEST_MOON_CELLS_DEMO.json`
 was dropped (a demo loadout in `TEST_MOON_MASS_RAID` instead), the RV drawing simplified (K+ / three K quadrants),
-the module renamed `ui/common/cells_panel.py` (VLS -> cells, 14 December 2026).
+the module renamed `ui/common/cells_panel.py` (VLS -> cells, 14 December 2026: class `CellsPanel`, tokens
+`CELLS_FILL` / `CELLS_EDGE`, tests `tests/test_cells.py`; the shown texts "VLS" and "NO VLS DATA" kept for now).
 
 Context: RADARv6 is a simulation game of a fictional spaceship (never built, no real-world target). The launch cells
 (vertical launch system) panel is a display of the ship's launch cells: the player follows the inventory of the

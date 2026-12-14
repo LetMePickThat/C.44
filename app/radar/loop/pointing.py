@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 POINTING -- the pointings of the play follow their volumes while the ship turns (radar skeleton gap A,
-Documentation/Radar_skeleton_gap_analysis.md; framing A1-A6 accepted by the user on 10 December 2026).
+Documentation/radar/Radar_skeleton_gap_analysis.md; framing A1-A6 accepted by the user on 10 December 2026).
 
 The plan gives each search pointing as a direction in the SHIP frame of its instant (radar/rf/frames.resolve: the
 navigation snapshot of the mission). A volume tied to the ship keeps it. A volume in another frame (inertial,

@@ -26,10 +26,11 @@ ALWAYS check the expected duration first (tests/.test_durations.json, the last N
 tests/.n3_progress.txt, or the previous run of the same command) and STATE IT in every request to run anything. Also
 say what else it forces: tests/testbench.code_fingerprint hashes radar/, infra/, cms/ *.py, radar_system.toml and the test missions, so
 ANY edit there invalidates every
-cached case and the next impact report / update_snapshots recomputes all 11 cases (~70 min) -- do not touch radar/
-between computing the cases and the refreeze; ui/gui/ edits are free.
+cached case and the next impact report / update_snapshots recomputes all 10 cases (~70 min) -- do not touch radar/,
+infra/ or cms/ between computing the cases and the refreeze; ui/ edits are free.
 Look up EACH selected test in tests/.test_durations.json before running a "-k" selection: e.g.
-test_inertial_frame_with_identity_attitude_is_the_ship_frame alone takes ~23 min (1380 s), next to 0 s frame tests.
+test_inertial_frame_with_identity_attitude_is_the_ship_frame alone took ~23 min (1380 s) on 12 Nov 2026 (163 s in
+the durations file of 14 Dec 2026), next to 0 s frame tests.
 **How to apply:** keep moving on the model (roadmap steps); when a step changes values, note that snapshots are stale
 and leave the N3 to the user's next slot. Never chain long runs. Protocol in Decision_journal 1.3; see
 [[session-workflow]], [[radar-roadmap]].

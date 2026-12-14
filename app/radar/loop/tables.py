@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 LOOK TABLES -- what a look of the plan needs to know its outcome, read in tables instead of solving the radar model
-again (RMPv2 step R1 b, Documentation/RMPv2_specification.md, decisions C1 and E5 of the user, 7 December 2026).
+again (RMPv2 step R1 b, Documentation/radar/RMPv2_specification.md, decisions C1 and E5 of the user, 7 December 2026).
 
 Built once at the session's start from the detailed plan (radar/loop/plan.py: the exact calculation rebuilt with its
 "_plan" per sector), cached on disk next to the plan cache. Per search sector and per 1-deg scan bin of its plan, the

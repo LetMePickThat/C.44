@@ -1,5 +1,5 @@
-"""Progress page of the path to the MVP (user, 9 December 2026): reads Documentation/MVP_progress.toml (the single
-source, edited at every step) and writes Documentation/Progress.html, one standalone file (no network, no library),
+"""Progress page of the path to the MVP (user, 9 December 2026): reads Documentation/project/MVP_progress.toml (the single
+source, edited at every step) and writes Documentation/project/Progress.html, one standalone file (no network, no library),
 light and dark; a timeline by domain (lanes, links between the tasks: user, 10
 December 2026) above the detail by phase; a model version per task (the version the step brought, or the one in force: "tool" = no
 model change). Run from app/:  python tools/gen_progress.py"""
@@ -12,8 +12,8 @@ import sys
 import tomllib
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SRC = os.path.join(HERE, "Documentation", "MVP_progress.toml")
-OUT = os.path.join(HERE, "Documentation", "Progress.html")
+SRC = os.path.join(HERE, "Documentation", "project", "MVP_progress.toml")
+OUT = os.path.join(HERE, "Documentation", "project", "Progress.html")
 
 STATES = {   # state: (label, icon, css class); the status colour never alone: icon + label
     "done": ("Done", "✔", "s-done"),
@@ -371,7 +371,7 @@ def build(data: dict) -> str:
         out.append(f"</tbody></table><div class='note' style='padding:6px 14px'>Detail: {_e(p.get('spec', ''))}"
                    f"</div></details>")
     stamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
-    out.append(f"<footer>Generated {stamp} from Documentation/MVP_progress.toml (source updated "
+    out.append(f"<footer>Generated {stamp} from Documentation/project/MVP_progress.toml (source updated "
                f"{_e(m.get('updated', ''))}, commit {_e(_commit())}) by tools/gen_progress.py.</footer>")
     out.append(f"</main><script type='application/json' id='tldata'>{tl_js}</script><script>{JS}{TL_JS}</script>"
                "</body></html>")

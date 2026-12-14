@@ -2954,7 +2954,7 @@ class SimView(QWidget):
                           carried_s=getattr(self, "_track_lag_s", 0.0))
 
     def _hold_refresh(self) -> None:
-        """H1 + H3 (Documentation/Volume_hold_display.md, user 13 December 2026): the volumes the radar no longer holds
+        """H1 + H3 (Documentation/radar/Volume_hold_display.md, user 13 December 2026): the volumes the radar no longer holds
         (radar/rf/hold.py: the attitude at t against the plan played and t_nav), their label's hold line with the
         anti-flicker; every tool.display.hold.refresh_s of wall time at most."""
         now = time.monotonic()

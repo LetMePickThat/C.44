@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 JOURNAL -- the radar journal of a run in the loop (step 6.4-1 e, decision I7 of
-Documentation/Radar_in_the_loop_specification.md): <mission>.radar.npz next to the mission file, uncompressed, written
+Documentation/radar/Radar_in_the_loop_specification.md): <mission>.radar.npz next to the mission file, uncompressed, written
 atomically; what the RADAR did and measured, never the truth (the association echo -> body is the world's scoring
 file, sim/radar_run.py).
 

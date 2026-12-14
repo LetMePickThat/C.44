@@ -3420,7 +3420,7 @@ def _run_top(mission: dict, progress_cb=None, cancel_cb=None, workers: Optional[
              stage_cb=None, _reuse: Optional[Dict[str, dict]] = None,
              _relieved: Optional[Dict[str, dict]] = None, progress_file: Optional[str] = None,
              diagnostics: bool = True, resumed: int = 0) -> dict:
-    """The exact calculation (_run). progress_file (Documentation/Exact_calculation_progress_specification.md):
+    """The exact calculation (_run). progress_file (Documentation/radar/Exact_calculation_progress_specification.md):
     the progress events written there (infra/progress.py: the sectors and their frequency batches and plan, each
     mission-level pass), the measured durations kept at the end for the next calculation; None: no events, the
     calculation as before (the results never depend on it). diagnostics False (decision I6 b of the radar in the

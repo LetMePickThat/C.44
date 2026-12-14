@@ -1,4 +1,4 @@
-"""Range ambiguity of the search looks in the play (user, 13 December 2026, Documentation/Range_ambiguity_model.md):
+"""Range ambiguity of the search looks in the play (user, 13 December 2026, Documentation/radar/Range_ambiguity_model.md):
 an echo beyond the range a look processes is folded in its own train or offered to the looks listening when it returns.
 Fast tests on a synthetic look table (no plan computed)."""
 import math

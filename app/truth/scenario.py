@@ -51,7 +51,7 @@ It describes the WORLD only (the radar is the mission file it cites); values of 
              "target": "ship" | an object id | a group member "<group>#<k>" | a launched RV "<launcher>/RV#<k>",
                        never the launcher itself nor one of its own RVs (no other limit, user 6 December 2026),
              "block": "auto" (default: the target's side) | "+Y" | "-Y"   (the ownship only)}
-            RVs launched by a ship (phase 6, Documentation/RV_flight_specification.md): each becomes a row of class
+            RVs launched by a ship (phase 6, Documentation/truth/RV_flight_specification.md): each becomes a row of class
             RV, identity of its launcher, internal id from the launcher's STABLE id: "ship/RV#<k>" for the ownship,
             "<object id>/RV#<k>" for a SHIP object, k = 0, 1, ... over the launcher's launches in list order
             (launched_rvs); ship.name never enters an id. A block's cells all used: the next RVs take the other

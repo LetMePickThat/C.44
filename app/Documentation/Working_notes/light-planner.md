@@ -1,13 +1,13 @@
 ---
 name: light-planner
-description: "LIGHT planner 11 Dec 2026 (user): no-search plan, RF exact in the play; v2 ablation median x1.00; RV play re-plans 64-135 s, Ku track-update budget is the cost; version lock removed; uncommitted since 0f379b3"
+description: "LIGHT planner 11 Dec 2026 (user): no-search plan, RF exact in the play; v2 ablation median x1.00; RV play re-plans 64-135 s, Ku track-update budget is the cost; version lock removed; committed e13667a / 7a3c62e (11 Dec)"
 metadata:
   type: project
 ---
 
 User, 11 Dec 2026: a radar scheduler cheaper than EXACT and RULES; scenarios played exact at the RF level (engine /
-oracle per look unchanged) on a lightened plan. Spec: app/Documentation/Rule_planner_specification.md section 8
-(8.1-8.13), progress tasks LP-0..LP-5 (answers SK-C).
+oracle per look unchanged) on a lightened plan. Spec: app/Documentation/radar/Rule_planner_specification.md section 8
+(8.1-8.19), progress tasks LP-0..LP-5 (answers SK-C; LP-2..LP-4 doing, LP-5 todo in MVP_progress.toml).
 
 Decisions (all as proposed): 1) < 1 s per plan on mission_example, < 5 s heaviest; 2) +/-10 % energy / time per face
 vs exact, OK -> NOK flagged; 3) closed form first; 4) Calculate kind LIGHT, default of in-play re-planning
@@ -36,5 +36,5 @@ planner, types kept side by side. Open: lever b values, settle 0.5 deg/s / hold 
 on-screen check (Calculate, Cancel, Delete, Player with RULES LIGHT).
 
 **Why:** RULES costs 24-451 s per plan; real-time re-planning needs seconds.
-**How to apply:** next = frame lever b with the user (Ku track budget ~13-19 s still first), commit the pending v2 / lock work on "c, p"; tests only with OK
+**How to apply:** next = frame lever b with the user (Ku track budget ~13-19 s still first); the v2 / lock work is committed (e13667a, 7a3c62e); tests only with OK
 ([[ask-before-tests]]).

@@ -1,4 +1,4 @@
-"""SINC, the sincerisation pass (Documentation/Sincerisation_specification.md): shared helpers of the measurement
+"""SINC, the sincerisation pass (Documentation/fidelity/Sincerisation_specification.md): shared helpers of the measurement
 scripts. The tolerances are read from radar_system.toml [tool.sinc] (to tighten later: edit them and run again); the
 results are written as JSON under tools/sinc/results/ (committed after each step: nothing lost on a crash), every
 script prints a step counter live and writes it to its progress file (user rule). Test values only: the gaps

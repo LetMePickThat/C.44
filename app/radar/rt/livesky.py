@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-REAL-TIME POINTING MODEL, RT-3 (a) -- the live sky of a volume (Documentation/Realtime_pointing_model.md section 9).
+REAL-TIME POINTING MODEL, RT-3 (a) -- the live sky of a volume (Documentation/radar/Realtime_pointing_model.md section 9).
 
 volume_sky(live, sec, sph, m, f) gives, for one volume resolved in the ship frame at the present attitude, what the
 planner's optimizer._sky_and_env gives (the S sky summary with its budget T_sys, the keep share of every raster cell,

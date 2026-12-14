@@ -17,5 +17,3 @@ metadata:
   SetVBOShiftScaleMethod. Bodies / ship model placed by an actor matrix are not affected.
 - A tiny test object near the camera needs cam.SetClippingRange set by hand (ResetCameraClippingRange over a scene
   of hundreds of km puts the near plane beyond it: nothing drawn).
-
-Related: [[mouse-rotation-glide]]

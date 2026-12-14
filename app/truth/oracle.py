@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 ORACLE -- the world's answer to a look of the radar in the loop (step 6.4-1 d, decisions I3, I5 and O1-O4 of
-Documentation/Radar_in_the_loop_specification.md, the user, 6 December 2026). Truth side: the radar (radar/loop/) gets only
+Documentation/radar/Radar_in_the_loop_specification.md, the user, 6 December 2026). Truth side: the radar (radar/loop/) gets only
 the echoes, as radar.loop.interface.Echo; the association echo -> body goes to the scoring rows, kept here.
 
 A look (radar.loop.interface.Look) is commanded in the ship frame as the radar knows it; the array forms the beam in the TRUE

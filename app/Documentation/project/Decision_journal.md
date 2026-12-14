@@ -3,10 +3,10 @@
 This journal records the decisions that shaped the tool and the radar model: the working method agreed with the user,
 the organisation of the software, the operator's mission model, the open points, and the history of every decision,
 question by question, with its reasons. It does not describe the model as it stands: that is the role of the single
-reference `Documentation/design/radar_design.tex` (and `.pdf`), in which every model section also gives its validity,
+reference `Documentation/reference/design/radar_design.tex` (and `.pdf`), in which every model section also gives its validity,
 its limitations and the tests that verify it. The values of the parameters, with their status, source, readers and
-history, are in `Documentation/Parameter_traceability.md`, generated from `radar_system.toml` at every full test
-pass. The progress of the work is in `Documentation/Roadmap.md`.
+history, are in `Documentation/reference/Parameter_traceability.md`, generated from `radar_system.toml` at every full test
+pass. The progress of the work is in `Documentation/project/Roadmap.md`.
 
 > **Warning.** The missions of `tests/missions/` are **test missions** and the values of `tests/snapshots/` are
 > **frozen test values**. They only serve to detect regressions of the code. They are neither requirements nor
@@ -85,10 +85,10 @@ Nothing decided lives only in a conversation.
 
 | Where | What |
 |---|---|
-| `Documentation/design/radar_design.tex` and `.pdf` | The single reference of the model, in English: the radar, every model with its equations, assumptions, validity, limitations, verification and code. Kept up to date at the steps that change the model; built with three passes of pdflatex, the auxiliary files outside the repository (on the main PC MiKTeX is installed for the user, `%LOCALAPPDATA%/Programs/MiKTeX/miktex/bin/x64/pdflatex.exe`). |
-| `Documentation/Parameter_traceability.md` | Generated at the end of every N3 (`tools/gen_param_trace.py`): every parameter with its value, unit, status, date, source, readers in the code, documentation section and history of its changes. |
-| `Documentation/Decision_journal.md` (this journal) | The working method, the software architecture, the mission model, the open points and the history of the decisions, question by question. |
-| `Documentation/Roadmap.md` | The roadmap, the progress and, for each step, the decisions taken and the items referred from other steps. |
+| `Documentation/reference/design/radar_design.tex` and `.pdf` | The single reference of the model, in English: the radar, every model with its equations, assumptions, validity, limitations, verification and code. Kept up to date at the steps that change the model; built with three passes of pdflatex, the auxiliary files outside the repository (on the main PC MiKTeX is installed for the user, `%LOCALAPPDATA%/Programs/MiKTeX/miktex/bin/x64/pdflatex.exe`). |
+| `Documentation/reference/Parameter_traceability.md` | Generated at the end of every N3 (`tools/gen_param_trace.py`): every parameter with its value, unit, status, date, source, readers in the code, documentation section and history of its changes. |
+| `Documentation/project/Decision_journal.md` (this journal) | The working method, the software architecture, the mission model, the open points and the history of the decisions, question by question. |
+| `Documentation/project/Roadmap.md` | The roadmap, the progress and, for each step, the decisions taken and the items referred from other steps. |
 | `radar_system.toml` | The values themselves; the `source` field of every entry summarises its justification. |
 | Header of `radar/rf/radar_model.py` | The change log of the model (V6.0.0 to V6.53.2) and what each version changed. |
 | `tests/snapshots/JOURNAL.md` | Every refreeze of the frozen test values and its causes. |
@@ -215,7 +215,7 @@ tools (cost table, comparison of the estimate with the exact calculation, robust
 | `radar/estimate/cost_table.json` | Fallback table of the fast estimate: least energy per pointing against range, RCS, speed and angle, at the reference frequency, with the receive sidelobe option used. | Carries the fingerprint of the parameters; a test checks that it is current. To rebuild it: `python tools/gen_cost_table.py`. |
 | `cache/radar/rf/structure_cache.npz` | Per face, the blocked fraction and the ε·T of the parts hit on a (u, v) grid, and the directions of the structure seen from the centre of the aperture (step 2.5). | Fingerprint of the geometry (`[ship]`, tilt, azimuths of the faces, `[tool.environment]` settings). Recomputed automatically when it changes (about 20 s), rewritten only for the default parameter file. A test checks that it is current. |
 | `cache/radar/rf/antenna_cache.json` | Patterns computed for each band. | Indexed by a hash of all its inputs (build-up, options, n̄, `[tool.pattern]` settings and version of the algorithm). Recomputed automatically when its inputs change (about 8 s), **rewritten only for the default parameter file**: a trial on a modified copy does not touch the cache of the repository. A test checks that it is current. |
-| `Documentation/Parameter_traceability.md` | The traceability of the parameters (29 November 2026). | Generated at the end of every complete N3 from the parameter file, the readers recorded and the git history; carries the stamps of the values and statuses, which a fast test compares with the file. |
+| `Documentation/reference/Parameter_traceability.md` | The traceability of the parameters (29 November 2026). | Generated at the end of every complete N3 from the parameter file, the readers recorded and the git history; carries the stamps of the values and statuses, which a fast test compares with the file. |
 | Local caches (outside the repository) | Cost profiles, instant profiles, recalibrations, flight plans, time profiles, the cases of the N3 (`tests/.case_cache`), the readers of the parameters (`tests/.param_reads`). | Stamped by the values of the parameter file (`infra.params.values_stamp`) and, for the cases, by the fingerprint of the code; excluded by `.git/info/exclude`. |
 
 ### 2.3 Technical choices
@@ -2523,7 +2523,7 @@ Format: the `results` section of the working file becomes `{"kept": [...]}`, fro
 
 ### Step 5.6, parameter traceability (29 November 2026, tool only, model unchanged)
 
-**Framing validated by the user** (recommendations retained, question by question): scope = the 501 entries of the model and of the simulator (`[sim]` included) with readers, documentation and history, the 324 `[tool.*]` settings in an annex (value and unit); readers recorded **at run time** (module and function); a **generated Markdown** document in `Documentation/Parameter_traceability.md`; §5 of this document keeps its definitions and justifications, **checked by a test** (values and statuses equal to the file); **complete** history of the changes of value and status drawn from git; collection **during the N3**, with no extra time; the N3 **regenerates the document at its end** and summarises the changes (readers added or removed, values and statuses changed), only if the collection is complete.
+**Framing validated by the user** (recommendations retained, question by question): scope = the 501 entries of the model and of the simulator (`[sim]` included) with readers, documentation and history, the 324 `[tool.*]` settings in an annex (value and unit); readers recorded **at run time** (module and function); a **generated Markdown** document in `Documentation/reference/Parameter_traceability.md`; §5 of this document keeps its definitions and justifications, **checked by a test** (values and statuses equal to the file); **complete** history of the changes of value and status drawn from git; collection **during the N3**, with no extra time; the N3 **regenerates the document at its end** and summarises the changes (readers added or removed, values and statuses changed), only if the collection is complete.
 
 **Implementation**: `infra/params.py` (variable `RADAR_PARAM_TRACE`: each process writes each new triplet of entry, module, function into `<dossier>/<pid>.jsonl` at the moment it appears, which loses nothing when a calculation process ends without a normal exit; a module constant is read by `<module>`; off by default); `tests/run_tests.py` (one folder per element of the N3 in `tests/.param_reads/`, local; regeneration at the end if the self-test, all the cases and the suite went to completion); `tests/testbench.py` (a case read back from the cache keeps the readers of its last calculation, same code fingerprint; if they are missing, the case is recomputed); `tools/gen_param_trace.py` (document, reading of the tables of §5 and §8, comparison of the written values, git history in 2.4 s). Measurements before the first N3: 215 of the 501 entries have a line in §5, **no difference** of value or status with the file; 152 changes of value or status found in the history. Tests: `test_param_trace_records_the_readers`, `test_section_5_of_the_documentation_matches_the_parameter_file`, `test_documented_value_reader`, `test_traceability_document_is_current` (skipped during the N3, which regenerates the document at its end); all four passed on 29 November 2026; the first collection of the readers will take place at the next real N3 (the user's decision: two N3 runs already done that day). Known limit: a parameter read only once when a module is loaded (constant) has the module as its reader, not the function where the value acts; their number is given at the top of the document.
 
@@ -2540,7 +2540,7 @@ same headings, bold lead-ins and code spans, then assembled). The parameter trac
 its column "Reference" now names the section of `radar_design` that describes each parameter; with section 5 gone,
 `test_section_5_of_the_documentation_matches_the_parameter_file` and `test_documented_value_reader` were removed with
 the code that read section 5. The short French documents were translated and renamed (`Working_notes/README.md`,
-`Textures_and_models.md`, `Migration to a fast software architecture (real-time exact calculation).md`); the roadmap
+`Textures_and_models.md`, `Migration_fast_architecture.md`); the roadmap
 follows.
 
 ### Step 5.6, interface simplified, tools closing at once, duration of a time profile measured (29 and 30 November 2026)
@@ -2597,7 +2597,7 @@ failed** (choice of the user): a later version of the model may differ, the gap 
   tolerance); it refuses an existing archive and a version other than the model's.
 - `tests/test_reference.py` compares every case with its reference at a relative 1e-9 and writes a `ReferenceGap`
   warning and `tests/.reference_diff_last.md` (values that differ, key figures that changed).
-- `tools/gen_reference_cases.py` generates `Documentation/Reference_cases.md`: part A, the matrix, drawn from the
+- `tools/gen_reference_cases.py` generates `Documentation/reference/Reference_cases.md`: part A, the matrix, drawn from the
   test citations of the "Validity, limitations and verification" subsections of the design note (no separate
   register), each test with the first sentence of its docstring; part B, one sheet per case (what it exercises, verdict,
   limiting resource with and without margin reuse, key figures). The N3 regenerates it at its end.
@@ -3675,3 +3675,24 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   status D. Under tool.display like the RT keys: the values stamp is unchanged (checked, `d528d0e400635b66`), so the
   stored plans stay valid; no MODEL_VERSION change (same values). The code fingerprint changes (radar/ and the toml
   edited): the cached test cases are invalid until the next run.
+
+### 14 December 2026: documentation in theme folders
+
+- **Documentation reorganised by theme** (user, 14 December 2026: "reorganise the documents in folders by theme to avoid
+  the mess"): `project/`, `reference/` (with `design/`), `radar/`, `tracking/`, `truth/`, `fidelity/`, `game_ui/`,
+  `studies/`, `archive/`; `Working_notes/` kept where it is (the session-start rule names it). Index:
+  `Documentation/README.md`. The superseded migration note moved to `archive/Migration_fast_architecture.md`.
+- Every path `Documentation/<file>` of the repository rewritten (code comments, the toml's sources, the generators
+  `tools/gen_progress.py`, `tools/gen_param_trace.py`, `tools/gen_reference_cases.py`); outputs of past runs
+  (`tools/*/results`, `legacy/`) keep their old paths. Comments only in `radar/`, `infra/`, `cms/` and the toml: no
+  value changed, no MODEL_VERSION change, but the code fingerprint changes (cached test cases recomputed at the next run).
+- **Full documentation audit against the code** (user, same day) follows in the new layout, one sub-agent per theme.
+- **Audit done** (same day) on every document but `tracking/`, `truth/`, `studies/` and `archive/` (that sub-agent was
+  stopped before any edit; to redo). Text brought to the code; nothing changed in the code, the toml or a status.
+  Code-side findings reported to the user, not acted on: `fastengine.py` `float(plan.get("t_s"))` raises on `t_s` None
+  (likely cause of two test_rt failures); test_rt30 indexes the RT-6b sky slot without its 4th key; test_sim_view_offscreen
+  stale since the skybox is off at start; `radar/rf/hold.py` ignores the RT-5 handover and judges the regime by the
+  RULES LIGHT 2 deg rule; mission plans decision 4 (reuse of unchanged instants after an edit) not implemented as
+  written; `PLOT_SIZE_PX` buried in `ui/common/sim_view.py`; `radar_status.py` writes its amber and red by hand; L10
+  never tests the hostile identity its wording names; `tools/sinc/s1_engine.py` expects the plan rebuild the play no
+  longer does; the test fingerprint does not hash `truth/`. `tools/sinc/report.py` pointed at the new folder.

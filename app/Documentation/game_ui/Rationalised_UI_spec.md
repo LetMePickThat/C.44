@@ -17,7 +17,8 @@ The three tools:
 | Radar Mission Preparation (RMP) | `main.py` | `ui/common/main_window.py` | `prep_tab.py`, `profile_tab.py`, `results_tab.py`, `scene_view.py` |
 | Radar Mission Player | `radar_player.py` | `ui/gui/player_window.py` | `sim_view.py`, `radar_layer.py` |
 
-This document is not the earlier proposal (`Game_UI_proposal.md`, rejected by the user as "too LLM in its design"):
+This document is not the earlier proposal (`Game_UI_proposal.md`, rejected by the user as "too LLM in its design",
+never kept in the repository):
 no new window structure, no modes, no invented panel names, no decoration. It keeps the three windows as they are and
 gives them one set of rules, taken from what the reference displays actually do.
 
@@ -298,6 +299,10 @@ Rules: `...` when the command asks something before acting; sentence case; the s
 shortcut shown in the menu; a command not available is greyed, not hidden (as the Editor already does before a
 file is open).
 
+Since (13 December 2026, in the code): Tools also holds `Full Screen` (F11) and `FPS counter` in the three tools
+(`chrome.install_menu_bar`), and the Player's Tools holds `Radar model >` (RT-6: real-time model, mission plans,
+RULES LIGHT online); the menus are no longer in a bar at the window's top but in the pause menu (section 13).
+
 ## 8. Behaviour rules
 
 - Menus open on click and follow the pointer from one top-level menu to the next (menu bar); Alt+F / Alt+T / Alt+H.
@@ -352,12 +357,12 @@ File tidied after the window fills it, Tools, Help, Exit / Ctrl+Q), `theme.pick`
 ```
 python scenario_tool.py "scenarios/TEST_MOON_RV_ATTACK.json"            (rationalised)
 python scenario_tool.py --classic-ui "scenarios/TEST_MOON_RV_ATTACK.json"   (former look)
-set RADAR_THEME=classic   (Windows cmd, then any .bat: former look; unset: rationalised)
+set RADAR_THEME=classic   (Windows cmd, then any launcher started from it, app/*.bat: former look; unset: rationalised)
 ```
 
 Screenshots: `Documentation/game_ui/rationalised/before_*.png` and `after_*.png`, made by
 `Documentation/game_ui/rationalised/make_screenshots.py before|after` (real windows for a few seconds each: the 3D
-view needs a real OpenGL window).
+view needs a real OpenGL window). No longer made again since section 12 (user): they show the look of their day.
 
 ---
 
@@ -506,17 +511,30 @@ replay was computed). Script: `rationalised/make_screenshots.py after_v2`.
 - Known: at 1600 px wide the Scenario Editor's three columns squeeze the view options (a few keys clipped); wider
   windows show them whole.
 - **Option keys all the same size** (user, 13 December 2026): legend in capitals, condensed (`controls.KEY_LEGENDS`,
-  e.g. "Display Ku plots" -> KU PLTS, "Display radar volumes" -> RDR VLMS; the others [D]), 9 characters wide; the
-  former text in the tooltip, before its explanation. Off: dark in a grey frame; on: dark green in a light green
+  e.g. "Display Ku plots" -> KU PLTS, "Display radar volumes" -> RDR VLMS; the others [D]), 9 characters wide
+  (since: the standard key is 14 characters wide, `controls.STD_KEY_CHARS`, legends cut to `controls.KEY_CHARS` = 14,
+  a sub-option key half of it, a longer legend widening a key by half keys); the former text in the tooltip, before
+  its explanation. Off: dark in a grey frame; on: dark green in a light green
   frame (as TRUTH / RADAR / BOTH). A two-way choice is two such keys; the "partial" legend beside a pair is PART.
 - **Lucida Console in 10 and 14 points** (user, 13 December 2026: the font of NASA's study of the Orion displays'
-  legibility under vibration, 13 November 2008): 10 pt for every text, 14 pt for the page title; a Windows system
+  legibility under vibration, 13 November 2008): 10 pt for every text, 14 pt for the page title (since removed,
+  section 13: `tokens.TITLE_PT` is kept but read by no code); a Windows system
   font, not shipped (DejaVu Sans Mono stands in where it is missing); the 3D views read a local copy without the Mac
   Roman character map (app/cache/ui/, not committed), else VTK draws "²" as "≤". Screenshots no longer made again
   (user): the prototype is checked by the user.
 
 ## 13. User's changes (13 December 2026, evening)
 
+- **Earlier rules superseded the same day** (code as merged; sections 6, 9 and 11 describe the look before them):
+  no page title (M3: the tool's name, with no action, removed from the top band, `e80bf1a`); File / Tools / Help
+  first moved from the top band to the top of the left column (`chrome.keys_on_column`; the RMP's one bar follows
+  the page shown, `chrome.keys_to`), then into the pause menu (below); **no status bar / status band** in any tool
+  (M12, rule 6.5): the file's name is in the window's title only, the states and the background work's progress at
+  the foot of the left column under a 1 px grey rule (`chrome.column_foot`, the Player's foot built alike in
+  `player_window.py`; Scenario Editor: the validation, then the
+  preview's state and its bar; Player: the radar's state and its bar; RMP: no foot), no start hints there; the RMP's
+  Profile has a left column and its Results three columns (the view's options, the 3D view, the results), as the
+  Player.
 - **Section titles (option A):** a panel's title is set on its top rule, no underline; sub-section titles (OBJECTS,
   SHIP, RADAR, ENVIRONMENT) grey (`TEXT_2`), not bold (`ui/theme/qss.py`, `ui/common/view3d.title`). OBJECTS without
   "(truth layer)".
@@ -553,6 +571,8 @@ px at least on top of the two side columns' full widths); a window whose columns
 the screen is made wider than the screen when maximised, the right column off it; any column could be dragged to
 nothing.
 
+State: coded (`38f132c`), not yet seen on a narrow screen by the user (`MVP_progress.toml` task NARROW: doing).
+
 What is done (a wide screen, the 32:9 one, is laid out exactly as before):
 - `sim_view.SimView`: its least width is its plotter's (400 px); on a narrow window the playback bar's labels are cut
   first (Player and Scenario Editor).
@@ -570,3 +590,10 @@ What is done (a wide screen, the 32:9 one, is laid out exactly as before):
 - No column can be collapsed by dragging a handle (Player, Scenario Editor).
 - HMI SIZE is kept in the settings of the Windows account (`C44 / Radar HMI`), the same for every screen: on a small
   screen HMI SIZE 80-90 % is the way to have every column whole.
+
+### 13.2 Middle-button pan in the global view (14 December 2026)
+
+As in the other views (user): the follow of a centred body no longer undoes a middle-button pan. No follow while the
+button is held; the pan is then kept as an offset from the body, which the view goes on following; Recenter view or a
+new centre puts the view back on the body (`sim_view.SimView`, `e2e27a4`; checked on screen by the user,
+`MVP_progress.toml` task PAN: done).

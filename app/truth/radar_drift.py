@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 RADAR_DRIFT -- how far the world has moved from the plan the radar plays (RMPv2 R5-min, decisions M15 and M18 of
-Documentation/RMPv2_specification.md, the user, 10 December 2026). World side: it reads Truth (the run of the flight
+Documentation/radar/RMPv2_specification.md, the user, 10 December 2026). World side: it reads Truth (the run of the flight
 plan) and the sky; the radar never sees it. Shown by the Radar Mission Player, never fed back into the engine.
 
   attitude_deg(t)   the angle the ship has turned since t_nav, the instant its plan was computed at (the plan's

@@ -45,6 +45,7 @@ These come from the mission-look theme (`tokens`).
 |---|---|---|
 | Background | `SURFACE` | #000000 |
 | Block frames | `LINE_2` | #6C7279 |
+| Secondary frames and rules (the ALL FACES column, the trends' base lines, the rule under the tracker) | `LINE` | #383C41 |
 | Legends | `TEXT_2` | #9CA2A8 |
 | Plain text | `TEXT` | #E6E8EA |
 | Off or no data | `TEXT_3` | #5B6066 |
@@ -79,3 +80,5 @@ the rest of the HMI the same day: a loaded cell has a lit key's colours, every c
 
 - The coolant's Medium Blue is dark on black. The user will judge in the Player whether the COOLING label must
   change; the line keeps the table's colour in any case.
+- Where the code differs (14 December 2026): RADAR STATUS's TABLE view (`ui/common/radar_status.py`) still writes
+  its amber and red by hand (`#FF8C00`, `#FF4040`), not `CAUTION` / `WARNING`; the schematic view follows this page.
