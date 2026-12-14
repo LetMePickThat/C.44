@@ -201,6 +201,9 @@ Findings:
   wall time per simulated second while the salvo flies). The truth alone cannot hold x100 there, nor x10; an event
   restart costs ~1-1.4 s. The per-RV Python loop (`_rv_control`, `truth/propagate.py:898`) is the known culprit
   (step C6). **Compiling the RV guidance (numba) becomes a prerequisite of the stream**, to put first in RTT-1.
+- Profile (RTT-1a task 1, `tools/rtt_profile_rv.py`, MASS_RAID 700 s, cProfile): `_rv_control` 82.4 s of 85.1 s
+  (97 %), of which `_rv_command` 39 s and `_nose_goal` 24 s; 1.9 million small numpy calls on 3-vectors. The whole
+  per-RV loop goes into one numba kernel over the RVs of a sub-step.
 - **A first-use compilation stalls the stream** (5.4 s at the first RVs of INTERCEPTION): every kernel must be
   compiled (or loaded from the numba cache) before the play starts, by a warm-up at load.
 
