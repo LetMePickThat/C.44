@@ -523,7 +523,7 @@ replay was computed). Script: `rationalised/make_screenshots.py after_v2`.
 - **Axes marker:** a square of 96 px in the view's bottom left corner, thin lines, X / Y / Z in the HMI's red /
   green / cyan, grey letters (`view_notice.add_axes_marker`).
 - **Event marks** on the trajectories as flat 2D points (not shaded spheres: their cost).
-- **Columns of the Player:** options | ALARMS (`Alarms_panel.md`) | 3D view | INFO, VLS (`VLS_panel.md`), RADAR
+- **Columns of the Player:** options | ALARMS (`Alarms_panel.md`) | 3D view | INFO, VLS (`Cells_panel.md`), RADAR
   STATUS (schematic in the commodity colours, `Schematic_colors.md`). The dividing lines are drawn by the columns
   (`chrome.rule_handles`): a column left of the view on its right edge, one right of it on its left edge, so every
   panel's top rule meets its line; the splitter handles stay, with no line.

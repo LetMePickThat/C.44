@@ -57,15 +57,15 @@ These come from the mission-look theme (`tokens`).
 The thresholds for amber and red are the RADAR STATUS table's. They are listed in the module docstring of
 `ui/common/radar_schematic.py`.
 
-## 4. VLS panel
+## 4. Cells panel
 
-The launch cells (`ui/common/vls_panel.py`, specification `VLS_panel.md`). User, 13 December 2026, harmonised with the
+The launch cells (`ui/common/cells_panel.py`, specification `Cells_panel.md`). User, 13 December 2026, harmonised with the
 rest of the HMI the same day: a loaded cell has a lit key's colours, every cell frame is 1 px, the labels are legends.
 
 | Use | Token | Hex |
 |---|---|---|
-| Loaded cell: fill (a lit key's fill, `SELECT_FILL`) | `VLS_FILL` | #17542D |
-| Loaded cell: border (a lit key's border, `SELECT`) | `VLS_EDGE` | #3FD581 |
+| Loaded cell: fill (a lit key's fill, `SELECT_FILL`) | `CELLS_FILL` | #17542D |
+| Loaded cell: border (a lit key's border, `SELECT`) | `CELLS_EDGE` | #3FD581 |
 | Empty cell: border | `LINE_2` | #6C7279 |
 | Cell in use: border, fill | `CAUTION`, `CAUTION_FILL` | #F0B23A, #3A2B0C |
 | Cell at fault: border, fill | `WARNING`, `WARNING_FILL` | #FF5A52, #3D1412 |

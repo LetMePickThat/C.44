@@ -433,14 +433,14 @@ id = "HMI-13"
 domain = "gui"
 group = "after"
 title = "Mission look of the three tools (13 December 2026)"
-spec = "game_ui/Rationalised_UI_spec.md section 13, VLS_panel.md, Alarms_panel.md, Schematic_colors.md"
+spec = "game_ui/Rationalised_UI_spec.md section 13, Cells_panel.md, Alarms_panel.md, Schematic_colors.md"
 tasks = [
-  { id = "VLS", chain = false, title = "VLS panel: 128 launch cells, one boosted KKV (K+) or three stacked KKVs (K) per cell, state colours (inventory only, no launch model)", state = "done", owner = "claude", date = "2026-12-13" },
+  { id = "CELLS", chain = false, title = "Cells panel: 128 launch cells, one boosted KKV (K+) or three stacked KKVs (K) per cell, state colours (inventory only, no launch model)", state = "done", owner = "claude", date = "2026-12-13" },
   { id = "RDR-SCHEM", chain = false, title = "RADAR STATUS as a schematic in the commodity colours", state = "done", owner = "claude", date = "2026-12-13" },
   { id = "ALARMS", chain = false, title = "ALARMS column: fire control, tactical and technical messages with YES / NO or ACK (display only, no source)", state = "done", owner = "claude", date = "2026-12-13" },
   { id = "PAUSE", chain = false, title = "Pause menu (Esc) for File / Tools / Help, FPS counter option, centre notice of the 3D view, HMI SIZE", state = "done", owner = "claude", date = "2026-12-13" },
   { id = "ALARMS-SRC", chain = false, title = "Message sources of the ALARMS column (CMS, data link, equipment)", state = "todo", owner = "both" },
-  { id = "VLS-MODEL", chain = false, title = "Launch cells driven by the engagements (depends on CMS-WA)", state = "todo", owner = "both" },
+  { id = "CELLS-MODEL", chain = false, title = "Launch cells driven by the engagements (depends on CMS-WA)", state = "todo", owner = "both" },
 ]
 
 [[phase]]
@@ -451,7 +451,7 @@ title = "CMS: combat management (user, 13 December 2026)"
 spec = "to write (Documentation/CMS_specification.md); the radar never classifies nor identifies (radar-no-identity); English terms: classification = the type (FR caracterisation), identification = the alignment (FR classification)"
 tasks = [
   { id = "CMS-ID", chain = false, after = ["L-2"], title = "Identification algorithm (FR classification: the alignment pending / friend / hostile...): inputs the threat level and others to define (classification, kinematics, IFF, data link); modes AUTO, SEMI-AUTO, FORBIDDEN", state = "todo", owner = "both" },
-  { id = "CMS-WA", chain = false, title = "Weapon allocation algorithm: assignment of the KKVs (K+ / K from the VLS) to the targets to engage, by rules to define", state = "todo", owner = "both" },
+  { id = "CMS-WA", chain = false, title = "Weapon allocation algorithm: assignment of the KKVs (K+ / K from the launch cells) to the targets to engage, by rules to define", state = "todo", owner = "both" },
   { id = "CMS-EP", chain = false, title = "Engagement proposal algorithm: evaluation of the tracks to engage; inputs classification (type), identification (alignment), threat level, weapon control orders (WCO) HOLD / TIGHT / FREE", state = "todo", owner = "both" },
   { id = "CMS-EV", chain = false, title = "Engagement volumes: the notion and its use in the proposals and the allocation", state = "todo", owner = "both" },
   { id = "CMS-MODE", chain = false, title = "Operating modes AUTO, SEMI-AUTO, CONTROLLED (the operator's answers in the ALARMS column: YES / NO)", state = "todo", owner = "both" },

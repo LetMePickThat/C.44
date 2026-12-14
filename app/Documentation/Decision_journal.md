@@ -3531,3 +3531,15 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
 - Measured at x10: KKV manoeuvre x2.0 -> x3.4, velocity frame (4 volumes) x1.8 -> x5.1 (x9.7 with a lag of 6 / 60 s,
   plans up to 60 s old: not proposed).
 
+
+### 14 December 2026: VLS renamed cells
+
+- **"VLS" dropped from the code and the documentation** (user, 14 December 2026): a vertical launching system means
+  nothing in space, there is no vertical. Module `truth/cells.py` (was `truth/vls.py`), scenario key `ship.cells`
+  (was `ship.vls`; the block keeps its own `packs` / `cells`, user: `ship.cells.cells` accepted), panel
+  `ui/common/cells_panel.py` / `CellsPanel`, tokens `CELLS_FILL` / `CELLS_EDGE`, tests `tests/test_cells.py`, specs
+  `game_ui/Cells_panel.md` and `Cells_panel_handoff.md`, progress items `CELLS` / `CELLS-MODEL`.
+- **The shown texts kept for now**: the box title "VLS" and "NO VLS DATA" stay until the user decides their new
+  wording.
+- A scenario saved with a `vls` block no longer shows its inventory (the key is not read); only TEST_MOON_MASS_RAID
+  had one, converted.

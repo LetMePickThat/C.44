@@ -1,9 +1,9 @@
-# VLS panel: work order (handoff)
+# Cells panel: work order (handoff)
 
-User, 13 December 2026. This page lists everything decided for the VLS panel so that another model can carry out the
-work. It is the work order, not the final spec: the spec to write is `Documentation/game_ui/VLS_panel.md` (item 9).
+User, 13 December 2026. This page lists everything decided for the cells panel so that another model can carry out the
+work. It is the work order, not the final spec: the spec to write is `Documentation/game_ui/Cells_panel.md` (item 9).
 
-Context: RADARv6 is a simulation game of a fictional spaceship (never built, no real-world target). The VLS
+Context: RADARv6 is a simulation game of a fictional spaceship (never built, no real-world target). The launch cells
 (vertical launch system) panel is a display of the ship's launch cells: the player follows the inventory of the
 cells during a scenario. No launcher or weapon model exists in the code yet. This work covers the display and a
 static inventory read from the scenario, with hooks so that a later model can change the cells' states.
@@ -34,7 +34,7 @@ static inventory read from the scenario, with hooks so that a later model can ch
 
    | State | Look | Token |
    |---|---|---|
-   | loaded | dark green fill, green border (prototype) | add VLS tokens next to `DATA` |
+   | loaded | dark green fill, green border (prototype) | add cells tokens next to `DATA` |
    | empty | grey border, no fill | `LINE_2` |
    | in use / leaving the cell | amber | `CAUTION` |
    | fault / unavailable | red | `WARNING` |
@@ -42,7 +42,7 @@ static inventory read from the scenario, with hooks so that a later model can ch
 
 2. **Type in the cell:** a short code of 2-3 letters, e.g. "INT" or "KKV".
 3. **Summary per type** under the magazines, e.g. "INT 96 / 112" (left / loaded at start).
-4. **Data source:** the inventory is described in the scenario's ownship section (an optional `vls` block: a type
+4. **Data source:** the inventory is described in the scenario's ownship section (an optional `cells` block: a type
    per pack by default, overrides per cell). Without it, the panel shows "NO VLS DATA". Nothing changes the cells
    during the play yet.
 5. **Click on a cell:** its detail in the Info box (id, magazine, pack, type, state, count).
@@ -61,7 +61,7 @@ static inventory read from the scenario, with hooks so that a later model can ch
 
 ## 5. Scenario format
 
-- **Where:** `app/truth/scenario.py` checks every field at load (`scn.load`). Add an optional `ownship.vls` block,
+- **Where:** `app/truth/scenario.py` checks every field at load (`scn.load`). Add an optional `ownship.cells` block,
   checked as strictly as the other fields.
 - **Schema to propose, compact.** For example: a default loadout per pack, then overrides per cell id with
   {type, booster, count, state}, the states given at start for the demo.
@@ -80,26 +80,26 @@ static inventory read from the scenario, with hooks so that a later model can ch
 - **Width:** it fits the right column's width; the cells shrink with the width, down to a sensible minimum.
 - **Height:** fixed for a given width, so it does not move the panels under it.
 - **Hooks for a later model:** `set_state(cell, state)`, `set_count(cell, n)`, then a repaint.
-- **Data path:** read the scenario's `vls` block when a scenario is loaded (find how SimView / truth get ownship);
+- **Data path:** read the scenario's `cells` block when a scenario is loaded (find how SimView / truth get ownship);
   reset it when another scenario is opened.
-- **Colours:** add the panel's colours to `Documentation/game_ui/Schematic_colors.md` (new section "VLS panel").
+- **Colours:** add the panel's colours to `Documentation/game_ui/Schematic_colors.md` (new section "Cells panel").
 
 ## 7. Demo scenario
 
-- **New file** `app/scenarios/TEST_MOON_VLS_DEMO.json`: a copy of `TEST_MOON_KKV_ATTACK.json` plus a `vls` block
+- **New file** `app/scenarios/TEST_MOON_CELLS_DEMO.json`: a copy of `TEST_MOON_KKV_ATTACK.json` plus a `cells` block
   showing every state and both KKV loadings. The naming rule is `TEST_<BODY>_<SUBJECT>`.
 - **Existing test scenarios:** do not edit them.
 
 ## 8. Tests (fast tier, named; write them, do not run them: the user runs the battery after this work)
 
-- `vls` schema validation: good block, and bad cases (unknown cell id, count out of range, booster on a non-KKV,
+- `cells` schema validation: good block, and bad cases (unknown cell id, count out of range, booster on a non-KKV,
   unknown state).
 - Cell ids and their positions in the layout (magazine, pack, row, column).
 - KKV counting: stacked cells, booster cells, and the summary in rounds.
 
 ## 9. Documentation to write
 
-`app/Documentation/game_ui/VLS_panel.md`, the final spec, covering:
+`app/Documentation/game_ui/Cells_panel.md`, the final spec, covering:
 - the layout;
 - the schema;
 - the states and colours;

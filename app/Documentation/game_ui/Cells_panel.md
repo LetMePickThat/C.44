@@ -1,6 +1,6 @@
-# VLS panel: specification
+# Cells panel: specification
 
-User, 13 December 2026. Work order: `VLS_panel_handoff.md`. Values the handoff fixes are not marked; values proposed
+User, 13 December 2026. Work order: `Cells_panel_handoff.md`. Values the handoff fixes are not marked; values proposed
 here are marked **[D]**: accepted by the user on 13 December 2026, the demo scenario dropped, the drawing's proportions
 and colours taken from the user's prototype image.
 
@@ -8,7 +8,7 @@ The panel is a display of the ship's launch cells in the Radar Mission Player: t
 the cells during a scenario. No launcher or weapon model exists. The inventory is static, read from the scenario;
 hooks let a later model change the cells.
 
-**Input:** the optional `ship.vls` block of the scenario. **Outputs:** the panel, and the detail of a clicked cell in
+**Input:** the optional `ship.cells` block of the scenario. **Outputs:** the panel, and the detail of a clicked cell in
 the Info box. Nothing is written, and the radar and the simulation do not read the block.
 
 ## 0. Progress
@@ -16,14 +16,14 @@ the Info box. Nothing is written, and the radar and the simulation do not read t
 | Step | Content | State |
 |---|---|---|
 | V0 | This specification | done |
-| V1 | Inventory model (ids, positions, counts, `truth/vls.py`) and its tests | done |
-| V2 | Scenario check of `ship.vls` and its tests | done |
-| V3 | Colour tokens, drawn panel (`ui/common/vls_panel.py`) | done |
+| V1 | Inventory model (ids, positions, counts, `truth/cells.py`) and its tests | done |
+| V2 | Scenario check of `ship.cells` and its tests | done |
+| V3 | Colour tokens, drawn panel (`ui/common/cells_panel.py`) | done |
 | V4 | Player: box above RADAR STATUS, data path, click to Info | done |
 | V5 | Demo scenario | dropped (user, 13 December 2026) |
 | V6 | Colour page, final specification | done |
 
-Work branch: `vls-panel`, to be merged into `main`. Tests (`tests/test_vls.py`) are written, not run: the user runs
+Work branch: `vls-panel`, to be merged into `main`. Tests (`tests/test_cells.py`) are written, not run: the user runs
 the battery after this work. Checked by eye only, offscreen: the panel at three widths, its place in the Player and
 the Info rows of a clicked cell. The panel has not been seen with a scenario opened and the radar running.
 
@@ -47,7 +47,7 @@ the Info rows of a clicked cell. The panel has not been seen with a scenario ope
 Optional, under `ship` (the handoff's "ownship section") **[D]**:
 
 ```json
-"vls": {
+"cells": {
   "packs": {
     "A1-D2": {"type": "KKV", "booster": true},
     "I1-L2": {"type": "KKV", "booster": true},
@@ -79,7 +79,7 @@ All colours are tokens of `ui/theme/tokens.py`.
 
 | State | Look | Tokens | Counted as left |
 |---|---|---|---|
-| `loaded` | dark green fill, green border | `VLS_FILL` = `SELECT_FILL` #17542d, `VLS_EDGE` = `SELECT` #3fd581 (a lit key, harmonised 13 Dec 2026; frames 1 px, labels TEXT_2) | yes |
+| `loaded` | dark green fill, green border | `CELLS_FILL` = `SELECT_FILL` #17542d, `CELLS_EDGE` = `SELECT` #3fd581 (a lit key, harmonised 13 Dec 2026; frames 1 px, labels TEXT_2) | yes |
 | `empty` | grey border, no fill; code greyed if it has a type | `LINE_2`, `TEXT_3` | no |
 | `in_use` | amber border and dark amber fill **[D]** | `CAUTION`, `CAUTION_FILL` | no **[D]** |
 | `fault` | red border and dark red fill **[D]** | `WARNING`, `WARNING_FILL` | no **[D]** |
@@ -109,11 +109,11 @@ the 3D view replaces it.
 
 ## 6. Demo scenario
 
-TEST_MOON_MASS_RAID carries a demo loadout (user, 13 December 2026): rows 1-4 K+ (A1-P4), rows 5-8 K (A5-P8), every state, partly spent K cells. Other scenarios have no `vls` block: the grid is drawn empty with "NO VLS DATA".
+TEST_MOON_MASS_RAID carries a demo loadout (user, 13 December 2026): rows 1-4 K+ (A1-P4), rows 5-8 K (A5-P8), every state, partly spent K cells. Other scenarios have no `cells` block: the grid is drawn empty with "NO VLS DATA".
 
 ## 7. Hooks for a later model
 
-`set_state(cell, state)` and `set_count(cell, n)` on the panel (`PlayerWindow.vls`), then a repaint. An `empty` cell
+`set_state(cell, state)` and `set_count(cell, n)` on the panel (`PlayerWindow.cells`), then a repaint. An `empty` cell
 shows and reports no round, whatever its count. Loading another scenario resets the
 inventory.
 
@@ -121,6 +121,6 @@ inventory.
 
 - The block has no effect on the physics but is part of the scenario's fingerprint: adding it to a mission makes its
   mission plans stale (the Player then plays with RULES LIGHT online and says so).
-- The right column's height: with the VLS box (about 220 px at 420 px wide), the Info box is shorter, more so with
+- The right column's height: with the cells box (about 220 px at 420 px wide), the Info box is shorter, more so with
   RADAR STATUS running. To judge in the Player.
-- No scenario has a `ship.vls` block (no demo): the panel shows "NO VLS DATA" until one is added (section 2).
+- No scenario has a `ship.cells` block (no demo): the panel shows "NO VLS DATA" until one is added (section 2).
