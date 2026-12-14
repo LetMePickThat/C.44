@@ -9,6 +9,8 @@ metadata:
 
 At the start of the next session, remind the user (in French) of:
 
+**14 Dec 2026, narrow screens (38f132c)**: Player / Scenario Editor columns fitted to a 16:10 screen (Rationalised_UI_spec.md 13.1), 32:9 meant unchanged; NOT seen on screen: user to check on both screens (all columns visible, cells whole, HMI SIZE 80/100/125 %, handles dragged, editor too). Possible [D] if wanted: player view least 400 px, ALARMS least ~120 px, CELL_MIN 24 px.
+
 **14 Dec 2026, VLS renamed cells** (code, scenario key ship.cells, docs; journal '14 December 2026: VLS renamed cells'): the shown texts "VLS" / "NO VLS DATA" kept until the user picks their wording; tests/test_cells.py 17 passed (14 Dec).
 
 **14 Dec 2026 (night), RT-6b merged**: live updates computed in a worker process, adopted a lag later (speed x 3 s, 1-30 s; urgent turn 1 s), sky kept under 0.5 deg of turn. Lag 3 s / max 30 s VALIDATED by the user 14 Dec (update_lag_wall_s, update_lag_max_s status V; 6 / 60 not taken). The other five (update_worker, update_lag_min_s, update_urgent_turn_dps, update_timeout_s, sky_turn_reuse_deg) validated as proposed the same day: every RT-6b value is V. Nothing checked on screen. N3 launched after the merge: check its result (frozen missions expected to differ since accel 7.9 deg/s2).
