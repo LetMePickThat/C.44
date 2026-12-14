@@ -137,6 +137,7 @@ def _aspect_tables(cls: str, overrides_json: str) -> Tuple[np.ndarray, np.ndarra
 # ----------------------------------------------------------------------------- G4 states at any instant
 def states_at(truth: Truth, t: float):
     """(r km, v km/s) of every row at t (n_rows, 3), NaN where the row does not exist."""
+    t = truth.readable(t)
     tl = truth.t_s
     n = len(truth.ids)
     if len(tl) == 1:
@@ -164,11 +165,13 @@ def states_at(truth: Truth, t: float):
 
 
 def _ship_m(truth: Truth, t: float) -> np.ndarray:
+    t = truth.readable(t)
     return truth.attitude("ship", min(max(t, float(truth.att_t_s[0])), float(truth.att_t_s[-1])))
 
 
 def ship_rate_dps(truth: Truth, t: float) -> np.ndarray:
     """Angular rate of the ship (deg/s, ship frame), from the recorded attitude over the step around t."""
+    t = truth.readable(t, step=True)
     ta = truth.att_t_s
     k = int(np.clip(np.searchsorted(ta, t, side="right") - 1, 0, len(ta) - 2))
     m0, m1 = _ship_m(truth, float(ta[k])), _ship_m(truth, float(ta[k + 1]))
@@ -189,6 +192,7 @@ def ship_m_many(truth: Truth, ts: np.ndarray) -> np.ndarray:
     """The ship's attitude matrices (ship -> ICRF) at the instants ts, all at once: the SLERP of the recorded steps as
     _ship_m (a jittered ship: one at a time)."""
     tr = truth
+    ts = tr.readable_many(np.asarray(ts, float))
     ta = tr.att_t_s
     j = tr.att_ids.index("ship")
     if j < len(tr.att_jit) and tr.att_jit[j, :, :, 0].any():          # (a jittered ship: one at a time)
@@ -217,7 +221,7 @@ def ship_m_many(truth: Truth, ts: np.ndarray) -> np.ndarray:
 def ship_states_many(truth: Truth, ts: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
     """(r km, v km/s) (n, 3) of the ship (row 0) at the instants ts, all at once: the Hermite of states_at."""
     tl = truth.t_s
-    ts = np.asarray(ts, float)
+    ts = truth.readable_many(np.asarray(ts, float))
     if len(tl) == 1:
         return np.repeat(truth.r_km[0, 0][None], len(ts), 0), np.repeat(truth.v_kms[0, 0][None], len(ts), 0)
     k = np.clip(np.searchsorted(tl, ts, side="right") - 1, 0, len(tl) - 2)
@@ -259,6 +263,7 @@ class _ShipAttitude:
         return self.truth.attitude("ship", t)
 
     def array_state(self, t: float, rs: np.ndarray, vs: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+        t = self.truth.readable(t, step=True)
         ta = self.truth.att_t_s
         k = int(np.clip(np.searchsorted(ta, t, side="right") - 1, 0, len(ta) - 2))
         w_icrf = self._w.get(k)
@@ -294,6 +299,7 @@ def _recorded_noses(truth: Truth, ts: np.ndarray, cols: np.ndarray) -> np.ndarra
 def _recorded_quats(truth: Truth, ts: np.ndarray, cols: np.ndarray) -> np.ndarray:
     """(n_t, k, 4) unit quaternions of the recorded attitude columns cols at the instants ts (see _recorded_noses),
     with the pointing jitter of the RVs (Truth.att_jit, section 9 of RV_flight_specification.md)."""
+    ts = truth.readable_many(np.asarray(ts, float))
     ta = truth.att_t_s
     k = np.clip(np.searchsorted(ta, ts, side="right") - 1, 0, len(ta) - 2)
     u = np.clip((ts - ta[k]) / (ta[k + 1] - ta[k]), 0.0, 1.0)[:, None]

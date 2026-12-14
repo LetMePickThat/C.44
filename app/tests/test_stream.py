@@ -144,3 +144,38 @@ def test_stream_surfaces_equal_the_whole_table():
     assert len(srf.table) == int(st.duration) + 1
     for k in range(len(srf.table)):
         assert srf.at(float(k)) == whole(float(k)), k
+
+
+def test_read_guard_past_the_record():
+    """RTT-1 task 6: an incomplete truth (a stream's) is read up to its last record (states, attitudes) and
+    strictly before it for a read over the step that starts there (the ship's rate); past it the readers raise
+    TruthAhead, or bound the instant in the clamp mode; a complete truth (propagate, a stream at its end) reads as
+    before."""
+    import pytest
+    from truth import geometry as geo
+    sc = _scenario()
+    st = TruthStream(sc)
+    st.advance_to(100.0)
+    tr = st.truth()
+    last = float(tr.t_s[-1])
+    assert not tr.complete and last > 100.0
+    geo.states_at(tr, last)
+    tr.attitude("ship", last)
+    geo.ship_rate_dps(tr, last - 0.5)
+    for read in (lambda: geo.states_at(tr, last + 0.5), lambda: geo.ship_rate_dps(tr, last),
+                 lambda: tr.attitude("ship", last + 1.0), lambda: geo.ship_states_many(tr, np.array([10.0, last + 1.0]))):
+        with pytest.raises(prop.TruthAhead):
+            read()
+    try:
+        prop.AHEAD_MODE = "clamp"
+        r, _v = geo.states_at(tr, last + 5.0)
+        r0, _v0 = geo.states_at(tr, last - 1e-6)                # (bounded just before the last record)
+        assert np.array_equal(r, r0, equal_nan=True)
+    finally:
+        prop.AHEAD_MODE = "raise"
+    assert st.ensure(last) and st.truth().t_s[-1] > last
+    st.advance_to(st.duration)
+    full = st.truth()
+    assert full.complete
+    geo.states_at(full, float(full.t_s[-1]))
+    geo.states_at(prop.propagate(sc), float(full.t_s[-1]))

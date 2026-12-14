@@ -401,6 +401,31 @@ def rtn_matrix(r: np.ndarray, v: np.ndarray) -> np.ndarray:
     return np.stack([x, y, z], axis=-1)
 
 
+AHEAD_MODE = "raise"           # RTT-1 task 6 (user, 15 December 2026): a read of an incomplete truth (a stream's) at or
+                               # past its last record: "raise" (TruthAhead), "clamp" (bounded just before the last
+                               # record, one message per run: the play goes on)
+
+
+class TruthAhead(RuntimeError):
+    """A read of an incomplete truth (the record of a stream) past its last record (the interpolation would
+    extrapolate), or at it for a read over the step that starts there (the ship's rate)."""
+
+
+_AHEAD_SAID: set = set()
+
+
+def _ahead(truth: "Truth", t: float, lim: float) -> float:
+    if AHEAD_MODE == "clamp":
+        if id(truth.t_s) not in _AHEAD_SAID:
+            _AHEAD_SAID.add(id(truth.t_s))
+            import logging
+            logging.getLogger(__name__).warning("truth read at t = %.3f s past its record (last %.3f s): bounded",
+                                                t, lim)
+        return lim - 1e-6
+    raise TruthAhead(f"truth read at t = {t:.3f} s: the record ends at {lim:.3f} s (incomplete: the next record is "
+                     f"needed to interpolate)")
+
+
 @dataclass
 class Truth:
     """The propagated scenario: per row (0 = ship, then the objects, then the group members in order) its id, class,
@@ -433,14 +458,41 @@ class Truth:
     att_events: List[dict] = field(default_factory=list)
     rv: Dict[str, dict] = field(default_factory=dict)
     att_jit: np.ndarray = field(default_factory=lambda: np.zeros((0, 3, 0, 3)))
+    complete: bool = True          # False: a stream's record so far (RTT-1): readable up to its last record (states,
+                                   # attitudes), strictly before it for a read over the step that starts at t (rates)
+
+    def readable(self, t: float, step: bool = False) -> float:
+        """t, when the record can be read there: complete, or t at most the last record (step: strictly before it,
+        a read over the step that starts at t); else TruthAhead or bounded (AHEAD_MODE)."""
+        if self.complete:
+            return t
+        lim = float(self.t_s[-1])
+        if t < lim - 1e-9 or (not step and t <= lim + 1e-9):
+            return t
+        return _ahead(self, float(t), lim)
+
+    def readable_many(self, ts: np.ndarray) -> np.ndarray:
+        """readable() for instants ts (an array, point reads)."""
+        if self.complete or not len(ts):
+            return ts
+        lim = float(self.t_s[-1])
+        top = float(np.max(ts))
+        if top <= lim + 1e-9:
+            return ts
+        return np.minimum(ts, _ahead(self, top, lim))
 
     def attitude(self, oid: str, t_s: float) -> Optional[np.ndarray]:
         """Body -> ICRF matrix of a body flying waypoints, or of a launched RV, at t_s (SLERP between steps), with
         its pointing jitter (an RV, att_jit); None before it exists."""
         j = self.att_ids.index(oid)
+        t_s = self.readable(t_s)
         t = self.att_t_s
         k = int(np.clip(np.searchsorted(t, t_s, side="right") - 1, 0, len(t) - 2))
         q0, q1 = self.att_q[k, j], self.att_q[k + 1, j]
+        if (not self.complete and k + 2 == len(t) and t_s >= t[k + 1] - 1e-9 and np.isfinite(q1).all()
+                and not np.isfinite(q0).all()):
+            q0 = q1                                   # (a stream's last record, a body that appears there: its value,
+                                                      # as the whole record reads it from that record and the next)
         if not (np.isfinite(q0).all() and np.isfinite(q1).all()):
             return None
         u = float(np.clip((t_s - t[k]) / (t[k + 1] - t[k]), 0.0, 1.0))

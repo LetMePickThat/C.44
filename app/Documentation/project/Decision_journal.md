@@ -4043,3 +4043,11 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   of its own: ground_sky_step_s = log_step_s, checked), rows dropped after a seek back (`GeometryStream.cuts`);
   `surface_row` split out of `_surfaces_at_fn` (unchanged otherwise). Test `test_stream_surfaces_equal_the_whole_table`
   passed (every sample equal, seek back included).
+- Task 6: read guard. `Truth.complete` (default True; a stream's truth False until its end), `Truth.readable(t, step)` /
+  `readable_many`: an incomplete truth reads states and attitudes up to its last record, a read over the step that
+  starts at t (the ship's rate, the apertures' velocity) strictly before it; past that `TruthAhead`, or bounded just
+  before the last record with one message (`propagate.AHEAD_MODE` "clamp", for the play). Called in `states_at`,
+  `_ship_m`, `ship_rate_dps`, `ship_states_many`, `ship_m_many`, `_recorded_quats`, `_ShipAttitude.array_state`,
+  `Truth.attitude`, `Oracle.candidates`; a body appearing at a stream's last record reads its recorded attitude there.
+  Complete truths unchanged. `TruthStream.advance_to(t)` now runs until t_avail > t. All 7 tests of
+  tests/test_stream.py passed.

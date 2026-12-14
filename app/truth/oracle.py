@@ -158,7 +158,7 @@ class Oracle:
         """The pre-filter of look_many on arrays (RMPv2 R1 g, the fast engine: no Look object): per look (instant,
         commanded direction in the ship frame, beam width), True when a body may give an echo (look() decides)."""
         tr = self.truth
-        ts = np.asarray(ts, float)
+        ts = tr.readable_many(np.asarray(ts, float))
         n = len(ts)
         if n == 0 or len(self.rows) == 0:
             return np.zeros(n, bool)

@@ -57,18 +57,20 @@ class TruthStream:
 
     # ------------------------------------------------------------------ advance
     def advance_to(self, t: float) -> float:
-        """Advance until the record covers t (t_avail >= t) or the run is over; returns t_avail."""
+        """Advance until the record can be read at t (t_avail > t: the next record exists) or the run is over;
+        returns t_avail."""
         sim = self.sim
         t = min(float(t), self.duration)
-        while not sim.done and self.t_avail < t - 1e-9:
+        while not sim.done and self.t_avail < t + 1e-9:   # (t_avail > t: a rate at t reads the next record too)
             sim.advance_to(max(t, sim.t + sim.dt))       # (the record lags the states by up to one log step)
         if self.geo is not None:
             self.geo.update()
         return self.t_avail
 
     def ensure(self, t: float) -> bool:
-        """The record covers t when this returns True; False when the run ended before t (ship lost)."""
-        return self.advance_to(t) >= min(float(t), self.duration) - 1e-9
+        """The record can be read at t when this returns True; False when the run ended before t (ship lost)."""
+        got = self.advance_to(t)
+        return got > t + 1e-9 or (self.done and got >= min(float(t), self.duration) - 1e-9)
 
     # ------------------------------------------------------------------ seek
     def seek(self, t: float) -> float:
@@ -86,8 +88,11 @@ class TruthStream:
 
     # ------------------------------------------------------------------ read
     def truth(self) -> Truth:
-        """The record so far (views of the record arrays, valid up to t_avail)."""
-        return self.sim.truth()
+        """The record so far (views of the record arrays): readable strictly before t_avail while the run goes on
+        (Truth.complete False: a read at or past it raises TruthAhead or is bounded, propagate.AHEAD_MODE), up to
+        its end once done."""
+        import dataclasses
+        return dataclasses.replace(self.sim.truth(), complete=bool(self.sim.done))
 
     def geometry(self):
         """The geometry of the record so far (with_geometry; views valid up to t_avail)."""
@@ -137,7 +142,7 @@ class GeometryStream:
         j = sim.j_log if sim.done else sim.j_log - 1    # (an instant's geometry interpolates the ship's rotation and
         if j <= self.n:                                  # the attitudes up to the next record: wait for it)
             return
-        tr = sim.truth()
+        tr = self.stream.truth()                         # (its instants up to the record before the last: readable)
         if self.prep is None:                            # (per object, once per stream: RTT-1, 15 December 2026)
             self.prep = geo.geometry_prep(self.stream.sc, tr)
         g = geo.geometry(self.stream.sc, tr, sim.t_log[self.n:j], prep=self.prep)
@@ -271,9 +276,9 @@ class StreamWorker:
         return got
 
     def ensure(self, t: float) -> bool:
-        """The record covers t when this returns True (advanced here, in the caller's thread, if the worker is
-        behind); False when the run ended before t."""
-        if self.stream.t_avail >= t - 1e-9:
+        """The record can be read at t when this returns True (advanced here, in the caller's thread, if the worker
+        is behind); False when the run ended before t."""
+        if self.stream.t_avail > t + 1e-9:
             return True
         with self.lock:
             return self.stream.ensure(t)
