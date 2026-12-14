@@ -217,6 +217,9 @@ CONFIRMED_SIZE_PX = 9.0                             # gap E (E5): a confirmed pl
 TRACK_SIZE_PX = 9.0                                 # gap F: a track's dot
 TRACK_TWS_COLOR = "#33CCFF"                         # gap F: a TWS track (L0-L3)
 TRACK_L10_COLOR = "#FF00FF"                         # gap F: L10, close hostile RVs
+# Tactical display (user, 14 December 2026): a track's inner glyph is the CMS's most probable class from this
+# probability on, the identity frame alone below it
+TACTICAL_CLASS_MIN_PROB = float(P.get("tool.display.tactical_class_min_prob"))
 
 
 def _class_tag(t: dict) -> str:
@@ -1883,14 +1886,19 @@ class SimView(QWidget):
         self.lb_pace.setToolTip("Radar layer: speed asked / speed the engine achieves (orange below "
                                 f"{100 * float(P.get('tool.loop.pace_alert_frac')):.0f} %: the clock slows down)")
         self.lb_pace.setVisible(False)
-        # M16 (user, 10 December 2026): Truth / Radar / Both, in the playback bar, while the radar runs; Both at start
+        # M16 (user, 10 December 2026): Truth / Radar / Both, in the playback bar, while the radar runs; Both at start;
+        # TAC DISP, the tactical display, the fourth (user, 14 December 2026)
         self.radar_view = "both"
         self._radar_view_group = QButtonGroup(self)
         self._radar_view_group.setExclusive(True)
         self.radar_view_buttons: Dict[str, QToolButton] = {}
         for mode, text, tip in (("truth", "Truth", "The scenario's objects only (no detection)"),
                                 ("radar", "Radar", "The radar's detections only (the objects hidden)"),
-                                ("both", "Both", "The objects and the radar's detections")):
+                                ("both", "Both", "The objects and the radar's detections"),
+                                # Tactical display, the fourth mode (user, 14 December 2026)
+                                ("tactical", "TAC DISP", "Tactical display: the radar's tracks at their estimated "
+                                 "positions, drawn with the tactical symbols; identity adopted by the ship and the "
+                                 "operator (pending by default), never the scenario's truth")):
             b = QToolButton()
             b.setText(text)
             b.setCheckable(True)
@@ -2532,18 +2540,27 @@ class SimView(QWidget):
         self._draw_frame()
 
     def set_radar_view(self, mode: str) -> None:
-        """M16: "truth", "radar" or "both"."""
+        """M16: "truth", "radar", "both" or "tactical" (the tactical display, user 14 December 2026)."""
         self.radar_view = mode
         self.radar_view_buttons[mode].setChecked(True)
         if self.truth is not None:
             self._draw_frame()
 
     def _radar_shows_truth(self) -> bool:
-        return not (self.radar.active and self.radar_view == "radar")
+        # (Radar and the tactical display: the scenario's objects hidden, OWNSHIP kept)
+        return not (self.radar.active and self.radar_view in ("radar", "tactical"))
 
     def _radar_shows_plots(self) -> bool:
-        # (user, 11 December 2026: the plots in every view, the global one included)
+        # (user, 11 December 2026: the plots in every view, the global one included; the tactical display: none, nor
+        # the beams, user 14 December 2026)
+        return self.radar.active and self.radar_view in ("radar", "both")
+
+    def _radar_shows_tracks(self) -> bool:
+        """The radar's tracks drawn: Radar, Both and the tactical display (there with their tactical symbols)."""
         return self.radar.active and self.radar_view != "truth"
+
+    def _tactical(self) -> bool:
+        return self.radar.active and self.radar_view == "tactical"
 
     def _ship_points(self, pts: np.ndarray, t: float) -> np.ndarray:
         """Points in the ship frame (km from the centre of gravity) -> the view's coordinates at t: the ship and
@@ -2632,13 +2649,13 @@ class SimView(QWidget):
         gravity over the "Track velocity vector" duration (when on), its label (id,
         level, mode). The radar's estimate only (never Truth)."""
         name = f"{DYN}radar_tracks"
-        trs = self.radar.tracks() if (self._radar_shows_plots() and hasattr(self.radar, "tracks")) else []
+        trs = self.radar.tracks() if (self._radar_shows_tracks() and hasattr(self.radar, "tracks")) else []
         self._track_pts, self._track_rows = {}, {}
         if not trs:
             self._poly(name, np.zeros((0, 3)))
             self._poly(f"{DYN}radar_track_vel", np.zeros((0, 3)))
             self._poly(f"{DYN}radar_track_trails", np.zeros((0, 3)))
-            if not self._radar_shows_plots():
+            if not self._radar_shows_tracks():
                 self._trk_hist = {}
             self._labels(f"{DYN}radar_track_labels", np.zeros((0, 3)), [], TRACK_TWS_COLOR, size=DATA_FONT)
             return
@@ -2691,8 +2708,14 @@ class SimView(QWidget):
         # selectable in every view (user, 13 December 2026): where drawn, with what the radar knows of it
         self._track_pts = {f"{TRACK_SEL}{t['track']}": p0[k] for k, t in enumerate(trs)}
         self._track_rows = {f"{TRACK_SEL}{t['track']}": dict(t, _r=pos[k], _v=vel[k]) for k, t in enumerate(trs)}
-        self._poly(name, p0, rgb=rgb, style="points", point_size=TRACK_SIZE_PX, render_points_as_spheres=False,
-                   lighting=False)
+        dots = np.ones(len(trs), bool)
+        if self._tactical():                          # the tactical display: symbols, a dot only without a file
+            dots = self._track_symbols(trs, p0)
+        if dots.any():
+            self._poly(name, p0[dots], rgb=rgb[dots], style="points", point_size=TRACK_SIZE_PX,
+                       render_points_as_spheres=False, lighting=False)
+        else:
+            self._poly(name, np.zeros((0, 3)))
         pl = _polylines(curves, np.isfinite(curves[..., 0])) if curves is not None else None
         if pl is not None:
             pts, lines, c, keep = pl
@@ -2706,6 +2729,56 @@ class SimView(QWidget):
                          [f"{track_name(trs[k]['track'])} L{trs[k]['level']} {trs[k]['mode'].upper()}" + _class_tag(trs[k])
                           + (" MAN" if trs[k].get("manoeuvre") else "")
                           + (" NOT OBS" if trs[k].get("observable") is False else "") for k in ks], IDENTITY_COLORS.get(ident, "#FFFF00"), size=DATA_FONT)
+
+    def _track_symbols(self, trs: list, p0: np.ndarray) -> np.ndarray:
+        """Tactical display (user, 14 December 2026): each track's tactical symbol at p0 (v3.tactical_symbol_path: the
+        frame and colour of its adopted identity, "pending" by default; the CMS's most probable class from
+        TACTICAL_CLASS_MIN_PROB on, the frame alone below it), at the truth symbols' size (TAC DISP SIZE); tracks of
+        one identity and shown class close on screen as one multitrack ("grouping" switch), their number under it.
+        The tracks' own fields only, never the truth. Returns which tracks have no symbol file (drawn as dots)."""
+        idents = [str(t.get("identity") or "pending") for t in trs]
+        classes = [v3.track_class(t, TACTICAL_CLASS_MIN_PROB) for t in trs]
+        clusters = self._track_clusters(p0, idents, classes) if self.cb_grouping.isChecked() else []
+        lone = np.ones(len(trs), bool)
+        for c in clusters:
+            lone[c["k"]] = False
+        ks = np.flatnonzero(lone)
+        members = [np.array([k]) for k in ks] + [np.asarray(c["k"]) for c in clusters]
+        paths = ([v3.tactical_symbol_path(idents[k], classes[k]) for k in ks] +
+                 [v3.tactical_symbol_path(c["ident"], c["cls"], multi=True) for c in clusters])
+        q = np.r_[p0[ks], np.array([c["q"] for c in clusters]).reshape(-1, 3)]
+        have = [n for n, p in enumerate(paths) if p]
+        if have:
+            self._symbols(q[have], [paths[n] for n in have])
+        if clusters:
+            self._mt_counts(clusters)
+        dots = np.zeros(len(trs), bool)
+        for n, p in enumerate(paths):
+            if p is None:
+                dots[members[n]] = True
+        return dots
+
+    def _track_clusters(self, pts: np.ndarray, idents: List[str], classes: List[Optional[str]]) -> List[dict]:
+        """The multitracks of the tactical display: the truth objects' screen grouping (fast.multitrack_labels, as
+        _multitracks: within MULTITRACK_PX x the UI size of one another, except a track the view shows less than
+        MULTITRACK_OFF_KM high at its own depth) by identity and shown class; no data-box link (the track labels are
+        not data boxes): k (indices), q (their mean place), ident, cls."""
+        if len(pts) < 2:
+            return []
+        pts = np.asarray(pts, float)
+        xy, ok = self._display_xy(pts)
+        cam = self.plotter.camera
+        fwd = np.asarray(cam.GetDirectionOfProjection())
+        depth = (pts - np.asarray(cam.GetPosition())) @ fwd
+        near = 2.0 * depth * math.tan(math.radians(0.5 * cam.GetViewAngle())) < MULTITRACK_OFF_KM
+        names: Dict[Tuple[str, str], int] = {}
+        code = np.array([names.setdefault((i, c or ""), len(names)) for i, c in zip(idents, classes)], np.int64)
+        code = np.where(ok, code, -1).astype(np.int64)
+        labels = fast.multitrack_labels(np.nan_to_num(xy), code, float(MULTITRACK_PX * self.ui_scale), 0.0, 0.0, near)
+        keep = np.flatnonzero(labels >= 0)
+        keep = keep[np.argsort(labels[keep], kind="stable")]
+        groups = np.split(keep, np.flatnonzero(np.diff(labels[keep])) + 1) if len(keep) else []
+        return [dict(k=mem, q=pts[mem].mean(axis=0), ident=idents[mem[0]], cls=classes[mem[0]]) for mem in groups]
 
     def _draw_track_trails(self, trs: list, t_now: float, m_now: np.ndarray) -> None:
         """TRK TRLS (user, 13 December 2026): each track's past estimates (ship frame at their instants, kept here as
@@ -2785,7 +2858,7 @@ class SimView(QWidget):
         t_a = self._beam_t_prev
         self._beam_t_prev = t
         got = None
-        if self._radar_shows_plots() and self.bt_beams.isChecked():
+        if self._radar_shows_tracks() and self.bt_beams.isChecked():   # (TAC DISP too: its own key, user 14 Dec)
             if t_a is None or t_a > t or t - t_a > BEAM_KEEP_S:   # (a jump, a restart: the instant alone)
                 t_a = t
             if t > t_a:
@@ -2826,7 +2899,7 @@ class SimView(QWidget):
         (the face's aperture, the look's real -3 dB width, its real duration) up to the plot each confirms (user, 11
         December 2026), in the confirmation colour."""
         got = (self.radar.conf_beams_between(t_a if t_a is not None else t, t)
-               if (self._radar_shows_plots() and self.bt_beams.isChecked()) else None)
+               if (self._radar_shows_tracks() and self.bt_beams.isChecked()) else None)
         self._draw_cones(f"{DYN}radar_conf_looks", f"{DYN}radar_conf_ends", got, t, CONF_LOOK_COLOR)
 
     def _surface(self, name: str, pts: np.ndarray, faces: np.ndarray, **style) -> None:

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # ============================================================
-# Radar Performance Model - V6.57.1
+# Radar Performance Model - V6.58.0
 #
 # Port of V5.4.0 to the current space AESA (4 faces, S-band surveillance +
 # Ku-band confirmation/tracking, fully digital TRM architecture).
@@ -10,6 +10,20 @@
 #                         [?] known conflict between sources, to settle
 # Every value, with its tag and source, lives in radar_system.toml (repository root).
 #
+# Changes V6.57.1 -> V6.58.0 (user 14 December 2026, "processing resized + latency bound (A)": "the processing
+#   architecture is undersized", "range must be held", "the processing may consume far more than 50 kW if needed",
+#   "keep the feed by the faces"; THE MODEL CHANGES): (1) the face processor resized on the scenario 'new
+#   scenario.json' S01 (full sphere, 15000 km, revisit 30 s, 1000 m2; its t=0 plan needs per face 1.45e19 op/s, 860
+#   TB/s of memory traffic, 747 S RX beams, 3.6 TB of buffers) with a x2 design margin, values [D]: power.dbf_kw 50 ->
+#   400 kW (capacity 0.8 x 400 kW / 0.01 pJ = 3.2e19 op/s), compute.memory_bw_tbps 200 -> 2000 TB/s,
+#   compute.beams_max_S 512 -> 1536, compute.memory_tb 4 -> 8 TB. (2) The processing stays fed by the faces: the
+#   entered copies power.face_elec_mw (19.35 MW) and power.ship_elec_total_mw (77.4 MW) are removed; FACE_ELEC_POWER_MW
+#   = FACE_FEEDER_MAX_MW (face_max_draw_w) and SHIP_ELEC_TOTAL_MW = faces (geometry.face_phi_deg) x FACE_FEEDER_MAX_MW
+#   are derived here and follow dbf_kw (about 19.72 MW and 78.9 MW); every reader uses them. (3) Latency bound (A),
+#   radar/plan/compute.budget: the processing latency of a search dwell uses the capacity left when the face is under
+#   its capacity (unchanged), its full capacity when overloaded (load >= 1, falling behind; was the capacity left
+#   floored at 1e-9 x the capacity: ~1e8 s, no look decision ever came), and is capped at the volume's revisit period
+#   (rr_target_s); the overload stays flagged.
 # Changes V6.57.0 -> V6.57.1 (user 12 December 2026, after the N3 of V6.57.0: "switch back to the optimistic values
 #   from before the change"; THE MODEL CHANGES, values only): every value of the 2050 set below back to its V6.56.1
 #   value (S 2 kW / Ku 75 W peak, PAE 0.80 / 0.65, duty 0.65, supply 1700 / 80 W, buffer 25 / 1.2 J, ADC 0.1 W,
@@ -929,7 +943,7 @@ from radar.rf import antenna
 from radar.rf import detection
 from infra.params import P
 
-MODEL_VERSION = "6.57.1"
+MODEL_VERSION = "6.58.0"
 
 # =============================================================================
 # PARAMETERS -- all values come from radar_system.toml (infra/params.py): edit them there, not here.
@@ -939,7 +953,6 @@ MODEL_VERSION = "6.57.1"
 FREQUENCY_GHZ: float = P.get("tool.cli.frequency_ghz")     # selects the band and playable waveforms
 SCAN_ANGLE_DEG: float = P.get("tool.cli.scan_angle_deg")
 TARGET_NAME: str = P.get("tool.cli.target")                # a class of [targets.*] (ST = reference target)
-FACE_ELEC_POWER_MW: float = P.get("power.face_elec_mw")    # electrical power allocated to one face
 
 # --- Detection ---
 DETECT_PD: float = P.get("detection.pd")
@@ -1515,6 +1528,13 @@ def face_max_draw_w() -> float:
 
 
 FACE_FEEDER_MAX_MW: float = face_max_draw_w() / 1e6       # step 4.1 (A); derived since V6.56.1 (19.35 MW; 8.48 MW in V6.57.0)
+# V6.58.0: the reference allocation of a face and the radar's pool are DERIVED from the face maximum draw (were the
+# entered copies power.face_elec_mw 19.35 MW and power.ship_elec_total_mw 77.4 MW): they follow power.dbf_kw, the TRM
+# supplies, the always-on consumption and the chain efficiencies.
+FACE_ELEC_POWER_MW: float = FACE_FEEDER_MAX_MW            # reference allocation per face: the search optimiser weighs
+                                                          # energy against time with it (step 4.1, A5)
+N_FACES: int = len(P.get("geometry.face_phi_deg"))
+SHIP_ELEC_TOTAL_MW: float = N_FACES * FACE_FEEDER_MAX_MW  # the radar's pool, shared on demand by the faces (step 4.1)
 
 
 def face_elec_avail_w(elec_mw: float) -> float:

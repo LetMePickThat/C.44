@@ -507,6 +507,35 @@ def symbol_path(identity: str, cls: Optional[str], multi: bool = False) -> Optio
     return str(path) if path.exists() else None
 
 
+def track_class(track: dict, min_prob: float) -> Optional[str]:
+    """Tactical display (user, 14 December 2026): a radar track's class for its symbol, the CMS's most probable class
+    (track["class_probs"]) when its probability reaches min_prob, else None (the identity frame alone). The track's
+    own fields only, never the scenario's truth (the radar has no identity)."""
+    pr = track.get("class_probs")
+    if not pr:
+        return None
+    c = max(pr, key=pr.get)
+    return str(c) if float(pr[c]) >= float(min_prob) else None
+
+
+def tactical_symbol_path(identity: str, cls: Optional[str], multi: bool = False) -> Optional[str]:
+    """The symbol file of a track (or of a multitrack of tracks): <identity>_<class> (multi_ for a multitrack) when
+    the class is known and its file exists, else the identity frame alone (frame_<identity>.png), else None (the
+    caller draws a dot in the identity's colour)."""
+    if cls:
+        path = symbol_path(identity, cls, multi)
+        if path is not None:
+            return path
+    frame = SYMBOL_DIR / f"frame_{identity}.png"
+    return str(frame) if frame.exists() else None
+
+
+def track_symbol(track: dict, min_prob: float, multi: bool = False) -> Optional[str]:
+    """The tactical symbol of a radar track: frame and colour from its adopted identity (ship / operator, "pending"
+    by default), inner glyph from track_class (tactical_symbol_path's fallbacks)."""
+    return tactical_symbol_path(str(track.get("identity") or "pending"), track_class(track, min_prob), multi)
+
+
 @lru_cache(maxsize=64)
 def symbol_texture(path: str) -> pv.Texture:
     tex = pv.Texture(path)

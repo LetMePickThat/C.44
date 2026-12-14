@@ -2373,6 +2373,7 @@ def test_every_parameter_is_read_by_the_code():
     spec.loader.exec_module(importlib.util.module_from_spec(spec))   # robustness test (on demand)
     import truth.propagate  # noqa: F401                               # phase 6: the truth (pass S2)
     import ui.common.sim_view  # noqa: F401                                # phase 6: the 3D views (Scenario Editor)
+    ui.common.sim_view.shown_ship_name(None)                         # ownship.name: read when the ship's name is shown
     import ui.common.maneuver_node  # noqa: F401                           # ... and their manoeuvre node
     import ui.common.timeline_window  # noqa: F401                         # step 5.5 B: imported lazily by the Results tab
     import radar.loop.plan  # noqa: F401                                   # 6.4-1: the plan identity of the radar run
@@ -2497,7 +2498,7 @@ def test_cost_table_matches_the_parameter_file():
                                        params.P.get(g + "v_mps"), params.P.get(g + "theta_deg"))
     assert t.is_current, "radar_system.toml changed since cost_table.json was built: python tools/gen_cost_table.py"
     assert t.ppk == rm.BAND_S.p_pk_total_w
-    assert t.pavg_ref_w == pytest.approx(rm.face_elec_avail_w(params.P.get("power.face_elec_mw")), rel=1e-12)
+    assert t.pavg_ref_w == pytest.approx(rm.face_elec_avail_w(rm.FACE_ELEC_POWER_MW), rel=1e-12)
 
 
 # ----------------------------------------------------------------------------- mission validation
@@ -3033,6 +3034,22 @@ def test_compute_partition_dwell_beams():
     res["sectors"][0]["wf_by_bin"][0]["wf"]["tx_mode"] = "superposition"
     (rate, _, beams), = cmp._streams({"global": {}}, res, [0, 0, 0, 0])[0]["S"][0]["looks"]
     assert beams == pytest.approx(54.0)
+
+
+def test_compute_latency_bound(monkeypatch):
+    """D (bound A, V6.58.0, user 14 December 2026): the processing latency of a search dwell never exceeds the volume's
+    revisit period (rr_target_s); an overloaded face is flagged and its latency stays finite (was ~1e8 s)."""
+    res = {"sectors": [{"id": "X", "status": "OK", "positions_total": 10.0, "rr_target_s": 2.0,
+                        "faces": {"0": {"positions": 10.0}},
+                        "wf_by_bin": [{"positions": 10.0, "wf": {"n_pulses": 1, "pri_ms": 1.0, "sig_bw_mhz": 10.0,
+                                                                   "positions_per_dwell": 1.0}}]}]}
+    out = cmp.budget({"global": {}}, res)
+    lat = out["sectors"]["X"]["processing_s"]
+    assert 0.0 < lat <= 2.0
+    monkeypatch.setattr(cmp, "CEILING_W", 1e-6)          # no capacity left: the face is overloaded
+    out = cmp.budget({"global": {}}, res)
+    assert out["sectors"]["X"]["processing_s"] == pytest.approx(2.0)
+    assert any("processing load" in f for f in out["flags"])
 
 
 def test_compute_memory_counts(runs):

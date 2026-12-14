@@ -1029,7 +1029,7 @@ def _live_allocation(table: CostTable, sectors_ship: List[dict], grid: geo.Spher
                      calib: Optional[dict] = None, profiles: Optional[str] = None) -> dict:
     """The final allocation rule on the fast estimate at one instant (the live load and the range gauge share it: one
     computation per set of volumes, instant and mission settings). The rule's result (allocation.solve) plus
-    "by_sector" {id: its search record}, "ref_w" (the face reference, power.face_elec_mw: 100 % of the energy bars)
+    "by_sector" {id: its search record}, "ref_w" (the face reference, rm.FACE_ELEC_POWER_MW: 100 % of the energy bars)
     and "time_lower_bound" (True: some volume's time is the fast estimate's lower bound, not recalibrated by an exact
     run), "not_recalibrated" (those volumes; pass R3d, calib as allocation_demands), "estimating" (the volumes still
     priced by the table while their cost profile is computed; profiles as allocation_demands). A result with volumes

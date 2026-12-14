@@ -36,7 +36,8 @@ Power (C): the processing power ceiling power.dbf_kw sets the capacity: (ceiling
 plan keep the ceiling (conservative); the consumption and the corrected draw / heat are reported beside them.
 Latency (D): the data stream to the face processor during the listening; after the end of the dwell remains the backlog
 of a link slower than the stream (bits / face input - T, if positive), then the processing at the capacity left by the
-mean load. It replaces the provisional scheduler.processing_s.
+mean load (an overloaded face: at its full capacity, falling behind), bounded by the volume's revisit period
+(rr_target_s, V6.58.0). It replaces the provisional scheduler.processing_s.
 In flight (E1): re-selecting a precomputed waveform when the measured spectrum changes costs reselect_ops_per_entry per
 (waveform, scan bin) entry of the sector (the full re-optimisation stays in mission prep or step 5.2). It is REPORTED
 only, never added to the load nor judged (step 5.7, A4): at most ~45 entry groups x 1e4 op = 4.5e5 op per reselection,
@@ -242,6 +243,8 @@ def budget(mission: dict, res: dict) -> dict:
     streams = _streams(mission, res, nulled)
     trk_faces = res.get("tracking", {}).get("faces", {})
     faces, flags, lat_sector = {}, [], {}
+    rr_sector = {r["id"]: float(r["rr_target_s"]) for r in res.get("sectors", [])     # (the latency bound, V6.58.0)
+                 if r.get("status") == "OK" and float(r.get("rr_target_s") or 0.0) > 0.0}
     for k in range(4):
         fk = {"jammers_nulled": nulled[k]}
         ops_tot, bits_tot, buf_tot, mem_tot = 0.0, 0.0, 0.0, 0.0
@@ -299,12 +302,17 @@ def budget(mission: dict, res: dict) -> dict:
         if load > 1.0:
             flags.append(f"face F{k + 1}: processing load {100 * load:.0f} % of the capacity "
                          f"({ops_tot:.3g} op/s against {capacity:.3g}; ceiling power.dbf_kw)")
-        left = max(capacity - ops_tot, 1e-9 * max(capacity, 1.0))
-        # latency of a search dwell: its data reach the face processor, then are processed with the capacity left
+        # latency of a search dwell: its data reach the face processor, then are processed with the capacity left; an
+        # overloaded face (load >= 1) processes it at its full rate, falling behind (flagged above). V6.58.0 (bound A,
+        # user 14 December 2026): the latency never exceeds the volume's revisit period (rr_target_s: the period its
+        # looks are planned at), was ~1e8 s on an overloaded face (the capacity left floored at 1e-9 x the capacity)
+        rate_ops = capacity if ops_tot >= capacity else capacity - ops_tot
+        rate_ops = max(rate_ops, 1e-9 * max(capacity, 1.0))
         for s in streams[k]["S"]:
+            cap_s = rr_sector.get(s["sector"], math.inf)
             for rate, c, _ in s["looks"]:
-                lat = max(0.0, c["bits"] / FACE_INPUT_BPS - c["listen_s"]) + sum(c["ops"].values()) / left
-                lat_sector[s["sector"]] = max(lat_sector.get(s["sector"], 0.0), lat)
+                lat = max(0.0, c["bits"] / FACE_INPUT_BPS - c["listen_s"]) + sum(c["ops"].values()) / rate_ops
+                lat_sector[s["sector"]] = max(lat_sector.get(s["sector"], 0.0), min(lat, cap_s))
         tf = trk_faces.get(str(k), {})
         delta = CEILING_W - p_compute
         fk.update({"memory": {"buffers_peak_TB": buf_tot / 1e12, "flight_tables_TB": ft_b / 1e12,

@@ -3737,3 +3737,53 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   ship itself, which the validation refuses; user OK). Propagation unchanged (launched RVs are rows; guidance engages
   only while the target is active). Tests `test_pn_and_attitude_target_launched_rv` (new) and `test_action_list`
   passing.
+
+### 14 December 2026: processing resized, face power derived, latency bound
+
+- **User, 14 December 2026**: "the processing architecture is undersized", "range must be held", "the processing may
+  consume far more than 50 kW if needed", "keep the feed by the faces". Seen on the scenario `new scenario.json`, volume
+  S01 (full sphere, 15 000 km, revisit 30 s, 1000 m2): its t = 0 plan needs per face 1.45e19 op/s (the 50 kW ceiling
+  gives 4e18), 860 TB/s of memory traffic, 747 S RX beams and 3.6 TB of buffers; the overloaded face gave a processing
+  latency of 1.078e8 s, so no look's decision ever came (no looks nor beams in the Player).
+- **Processing resized** (task PROC-SIZE, V6.58.0), values [D] approved by the user, design margin x2 over that need
+  for the confirmations, the tracking and a second volume: `power.dbf_kw` 50 -> 400 kW (capacity 0.8 x 400 kW / 0.01 pJ
+  = 3.2e19 op/s; the reference volume uses about 45 %), `compute.memory_bw_tbps` 200 -> 2000 TB/s, `compute.beams_max_S`
+  512 -> 1536, `compute.memory_tb` 4 -> 8 TB. The old values and their reasons stay in the source texts.
+- **Face power derived**: the processing stays fed by the faces. `power.face_elec_mw` (19.35, "= the face maximum draw")
+  and `power.ship_elec_total_mw` (77.4, "= 4 x the face maximum draw") were entered copies of a derived value: removed
+  from `radar_system.toml`; `radar_model.FACE_ELEC_POWER_MW` = `FACE_FEEDER_MAX_MW` (`face_max_draw_w`) and
+  `radar_model.SHIP_ELEC_TOTAL_MW` = faces (`geometry.face_phi_deg`) x `FACE_FEEDER_MAX_MW`, read by every former reader
+  (`infra/mission.py`, `radar/plan/allocation.py`, `radar/track/tracking.py`, `tools/gen_cost_table.py`,
+  `ui/common/scene_view.py`, tests). With 400 kW they become about 19.72 MW and 78.9 MW (+350 kW / chain efficiency
+  0.945 per face). The mission key `face_elec_mw` (an optional cap per face) is unchanged.
+- **Latency bound (A)** in `radar/plan/compute.budget`: under the capacity, unchanged (dwell operations / capacity left);
+  an overloaded face (load >= 1) processes at its full capacity, falling behind (dwell operations / capacity); in all
+  cases the latency is capped at the volume's revisit period (`rr_target_s`, the period its looks are planned at). The
+  overload stays flagged. Readers (`radar/loop/confirm.py`, `radar/loop/fastengine.py` p_rtt, scheduler, Monte Carlo)
+  only read `processing_s`; no other copy of the formula (`radar/estimate`, `radar/rt`). The real-time play carries the
+  compute section of t = 0 into its live updates (`radar/rt/play.py` CARRIED): the bound applies through it.
+- **Open**: (1) PROC-B, the compute and memory limits in the waveform choice (RT library and LIGHT), to do; (2) the
+  backend loop of a face (31 L/s, 1.24 MW) now carries 402 kW of beamforming / control at the ceiling: its heat at the
+  face maximum draw is about 1.48 MW (load ~1.2), it saturates above about 15.3 MW of bus draw (was above the maximum
+  draw): `thermal.backend_loop_flow_l_s` to review with the user; (3) `radar/estimate/cost_table.json` and
+  `Documentation/reference/Parameter_traceability.md` must be generated again (`python tools/gen_cost_table.py`, the next
+  N3). Values stamp and code fingerprint change: stored plans and cached test cases are invalid.
+- **Backend loop** (user, 14 December 2026, same step): `thermal.backend_loop_flow_l_s` 31 -> 40 L/s [D] (capacity
+  about 1.6 MW, load about 0.93 at the face maximum draw, 3.5 m/s in the 12 cm pipes); the cost table and the parameter
+  traceability generated again.
+
+### 14 December 2026: TAC DISP, the Player's tactical display
+
+- **User, 14 December 2026**: a fourth view mode beside Truth / Radar / Both, TACTICAL DISPLAY: the radar's track
+  positions dressed with the tactical symbology of Truth; the identity is the one the ship and the operator adopt, never
+  the scenario's truth; pending by default.
+- Decisions [D] approved by the user: key "TAC DISP"; shown: the tracks (TWS and Ku) with their symbols, the ownship,
+  volumes, celestial bodies, track trails / velocity vectors / labels / beams per their own keys; hidden: the truth
+  objects, the raw S and Ku plots, the false alarms; symbol frame and colour from the track's adopted identity, class
+  glyph = the CMS's most probable class when its probability >= `tool.display.tactical_class_min_prob` (0.5), else the
+  identity frame alone; overlapping tracks grouped as multitracks like the truth objects; size by TAC DISP SIZE; the
+  symbols always drawn in this mode (the tactical symbology key ignored there); Both stays the default. Only the
+  track's own fields feed its symbol (radar has no identity).
+- `ui/common/view3d.py` (`track_class`, `tactical_symbol_path`, `track_symbol`), `ui/common/sim_view.py` (mode
+  "tactical", `_radar_shows_tracks`, `_track_symbols`, `_track_clusters`), test `test_tactical_display_mode`;
+  `Rationalised_UI_spec.md` 13.3, `RMPv2_specification.md` M16. Display only: no model value, no MODEL_VERSION change.

@@ -597,3 +597,16 @@ As in the other views (user): the follow of a centred body no longer undoes a mi
 button is held; the pan is then kept as an offset from the body, which the view goes on following; Recenter view or a
 new centre puts the view back on the body (`sim_view.SimView`, `e2e27a4`; checked on screen by the user,
 `MVP_progress.toml` task PAN: done).
+
+### 13.3 Tactical display, the fourth view mode (14 December 2026)
+
+The playback bar's view keys are TRUTH / RADAR / BOTH / TAC DISP (user; mode key `tactical`, greyed until the radar
+runs, BOTH at start). TAC DISP shows the radar's tracks (TWS and Ku) at their estimated positions with the tactical
+symbols, OWNSHIP with its own symbol, the volumes and the celestial bodies; the track trails, velocity vectors and
+labels follow their own options as in RADAR. Hidden: the scenario's objects (symbols, labels, paths, events), the S
+and Ku plots, the false alarms and the beams. A track's symbol: frame and colour of its adopted identity (ship or
+operator, `pending` by default), inner glyph the CMS's most probable class when its probability reaches
+`tool.display.tactical_class_min_prob` (0.5 [D]), else the frame alone; a missing file falls back on the frame,
+then on a dot in the identity's colour (`view3d.track_symbol`). Close tracks of one identity and shown class form a
+multitrack as the objects do (GROUPING switch); size: TAC DISP SIZE. Nothing from the truth (ids, identity, class)
+reaches a track's symbol; clicking a track keeps RADAR's selection (`sim_view.SimView._track_symbols`).

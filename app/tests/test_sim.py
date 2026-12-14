@@ -1101,6 +1101,71 @@ def test_grouping_toggle():
     app.processEvents()
 
 
+def test_tactical_display_mode():
+    """TAC DISP (user, 14 December 2026): the fourth view key sets radar_view "tactical"; there the truth's objects,
+    the plots and the beams are hidden, the tracks shown; a track's symbol follows its own adopted identity ("pending"
+    by default) and the CMS's most probable class from tool.display.tactical_class_min_prob on (the identity frame
+    alone below it), never the truth; close tracks of one identity and class form a multitrack."""
+    import types
+    app = _qt()
+    from ui.common import sim_view as sv
+    from ui.common import view3d as v3
+    thr = sv.TACTICAL_CLASS_MIN_PROB
+    assert thr == float(P.get("tool.display.tactical_class_min_prob"))
+
+    def name(t, multi=False):
+        p = v3.track_symbol(t, thr, multi)
+        return os.path.basename(p) if p else None
+    assert name({"class_probs": {"RV": max(thr, 0.8)}}) == "pending_RV.png"
+    assert name({"class_probs": {"RV": 0.99 * thr}}) == "frame_pending.png"
+    assert name({"class_probs": {"RV": max(thr, 0.8)}, "identity": "hostile"}) == "hostile_RV.png"
+    assert name({"identity": "suspect"}) == "frame_suspect.png"            # (no CMS answer yet)
+    assert name({"class_probs": {"RV": max(thr, 0.8)}}, multi=True) == "multi_pending_RV.png"
+    assert v3.tactical_symbol_path("nobody", "RV") is None                 # no file at all: the caller's dot
+    v = sv.SimView()
+    keys = v.radar_view_buttons
+    assert list(keys) == ["truth", "radar", "both", "tactical"] and keys["tactical"].text() == "TAC DISP"
+    assert v.radar_view == "both" and not keys["tactical"].isEnabled()     # (greyed until the radar runs)
+    v.set_radar_view("tactical")
+    assert v.radar_view == "tactical" and keys["tactical"].isChecked() and not keys["both"].isChecked()
+    radar = v.radar
+    v.radar = types.SimpleNamespace(active=True)                           # (the predicates only: no frame drawn)
+    try:
+        assert not v._radar_shows_truth() and not v._radar_shows_plots()
+        assert v._radar_shows_tracks() and v._tactical()
+        v.radar_view = "radar"
+        assert not v._radar_shows_truth() and v._radar_shows_plots() and v._radar_shows_tracks() and not v._tactical()
+        v.radar_view = "both"
+        assert v._radar_shows_truth() and v._radar_shows_plots() and not v._tactical()
+    finally:
+        v.radar = radar
+    # the symbols drawn for tracks (their own fields only) at the places of four close objects
+    objs = [{"id": f"K{k}", "class": "RV", "identity": "hostile",
+             "state": {"type": "relative", "range_km": 500.0 + 0.2 * k, "phi_deg": 30.0, "eps_deg": 10.0,
+                       "v_close_mps": 0.0}} for k in range(4)]
+    sc = _orbit_sc(20.0, objs, step=0.1)
+    tr = prop.propagate(sc)
+    v.plotter.ren_win.SetSize(900, 700)
+    v.show_run(sc, tr, geo.geometry(sc, tr), "test")
+    v.set_time(5.0)
+    rows, pts = v._mt_input
+    p0 = pts[rows > 0][:4]
+    trs = [{"track": 1, "class_probs": {"RV": 0.9}}, {"track": 2, "class_probs": {"RV": 0.9}},
+           {"track": 3, "class_probs": {"RV": 0.9}}, {"track": 4, "identity": "hostile", "class_probs": {"RV": 0.1}}]
+    cl = v._track_clusters(p0, ["pending"] * 3 + ["hostile"], ["RV"] * 3 + [None])
+    assert [(c["ident"], c["cls"], len(c["k"])) for c in cl] == [("pending", "RV", 3)]
+    v._used = set()
+    dots = v._track_symbols(trs, p0)
+    assert not dots.any() and v._dyn[sv.DYN + "sym_multi_pending_RV.png"][0] == 1
+    assert v._dyn[sv.DYN + "sym_frame_hostile.png"][0] == 1 and v._lab[sv.DYN + "mt_n_pending"]._last == ["3"]
+    v.cb_grouping.setChecked(False)
+    v._used = set()
+    dots = v._track_symbols(trs, p0)
+    assert not dots.any() and v._dyn[sv.DYN + "sym_pending_RV.png"][0] == 3
+    v.plotter.close()
+    app.processEvents()
+
+
 def test_tree_and_view_selection():
     """The editor's tree and the 3D view choose the same body (user, 29 October 2026): a click on an object, on a
     group's member or on OWNSHIP chooses it (its group) in the tree, the view keeping the member clicked; a choice

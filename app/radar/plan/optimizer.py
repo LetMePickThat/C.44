@@ -3496,7 +3496,7 @@ def _run(mission: dict, progress_cb=None, cancel_cb=None, workers: Optional[int]
     g = mission.get("global", {})
     eps_min, eps_max = g.get("eps_min_deg", -90.0), g.get("eps_max_deg", 90.0)
     # step 4.1 (A): the faces share the ship total; the optimiser weighs energy against time with the REFERENCE
-    # allocation (ship total / 4, power.face_elec_mw); the mission's face_elec_mw is an optional cap per face
+    # allocation (ship total / 4 = rm.FACE_ELEC_POWER_MW, derived since V6.58.0); the mission's face_elec_mw is an optional cap per face
     cap = g.get("face_elec_mw") or None                # 0 / absent = no cap
     elec = rm.FACE_ELEC_POWER_MW
     p_avg_max = rm.face_elec_avail_w(elec)

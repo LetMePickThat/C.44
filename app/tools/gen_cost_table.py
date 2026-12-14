@@ -9,7 +9,7 @@ from radar.plan import optimizer as mo  # noqa: E402
 from radar.rf import radar_model as rm  # noqa: E402
 from infra import params  # noqa: E402
 from infra.params import P  # noqa: E402
-PPK = rm.BAND_S.p_pk_total_w; F = P.get("tool.cost_table.freq_ghz"); ELEC = P.get("power.face_elec_mw")
+PPK = rm.BAND_S.p_pk_total_w; F = P.get("tool.cost_table.freq_ghz"); ELEC = rm.FACE_ELEC_POWER_MW
 # Grid in radar_system.toml [tool.cost_table]: dense enough that interpolation between rows stays within the
 # E ~ R^4 law's comfort zone (the old 7000 -> 10000 gap made an 8000 km request look unreachable at every scan
 # angle); 70 deg added because linear interpolation under-caught the scan-loss curvature (power 3) near the limit.

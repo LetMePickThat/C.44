@@ -50,6 +50,7 @@ from pyvistaqt import QtInteractor
 
 from radar.rf import frames
 from radar.rf import geometry as geo
+from radar.rf import radar_model as rm
 from infra.params import P
 from ui.common import controls as uc
 from ui.common import view3d as v3                     # (used inside functions only: view3d imports this module)
@@ -966,7 +967,7 @@ class SceneView(QWidget):
     def _build_load_bar(self, vertical: bool = False) -> QWidget:
         """The live load (pass R2, user 10 November 2026): the final allocation rule on the fast estimate at the
         instant shown; one column per face, one bar per resource (energy: 100 % = the face reference
-        power.face_elec_mw, the part beyond drawn again in a darker red over the bar; S time, Ku time: share of the
+        rm.FACE_ELEC_POWER_MW, the part beyond drawn again in a darker red over the bar; S time, Ku time: share of the
         time, the load ceiling marked); hatched: on the face serving them, the shares moved from a neighbouring face
         (overlap of the cones), on the energy bar of a face lending power, the part it lends (between its use and
         100 %)."""
@@ -1222,7 +1223,7 @@ class SceneView(QWidget):
         trk_f = (res.get("tracking") or {}).get("faces") or {}
         ceil = float(mr.get("load_ceiling") or (res.get("verdict") or {}).get("load_ceiling")
                      or self._mission_global.get("load_ceiling") or 1.0)
-        ref = float(P.get("power.face_elec_mw")) * 1e6
+        ref = float(rm.FACE_ELEC_POWER_MW) * 1e6     # (derived since V6.58.0)
         real = bool(pa_real)
         for k, col in self._load_cols.items():
             f = pa_real.get(str(k)) or pa_nom.get(str(k)) or {}

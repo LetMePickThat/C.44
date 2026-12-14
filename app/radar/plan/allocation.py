@@ -46,7 +46,7 @@ except ImportError:                        # else the copy scipy ships (same API
 from radar.rf import radar_model as rm
 from infra.params import P
 
-SHIP_W = float(P.get("power.ship_elec_total_mw")) * 1e6
+SHIP_W = float(rm.SHIP_ELEC_TOTAL_MW) * 1e6          # the radar's pool (derived since V6.58.0: faces x face maximum draw)
 CLASS_RANK = {"RV": 0, "SHIP": 1, "DECOY": 2, "DEBRIS": 3}         # the rest (GENERIC, ST, ...) after
 TIER_NAMES = {(0, 0): "always-on", (1, 0): "P1 self-protection search", (2, 0): "P2 confirmation / initiation",
               (3, 9): "P3' burn-through", (5, 0): "P5 margin reuse"}
@@ -177,7 +177,7 @@ TRACK_AFTER_SEARCH = 1000      # 6.4-DI: tier (4, 1000 + ...) of a track that ma
 # Framed with the user on 10 November 2026 ("the radar manages its resources by itself to stick as close as possible to
 # what is asked, without under-use"). One rule per instant, the same for the live load, the range gauge, the exact
 # optimiser and, later, the flight:
-#   - resources: the ship's pool (power.ship_elec_total_mw), each face's feeder and operator cap (energy), each face's
+#   - resources: the ship's pool (rm.SHIP_ELEC_TOTAL_MW), each face's feeder and operator cap (energy), each face's
 #     S and Ku transmit time; every one under the load ceiling (hard, C2); heat, compute, memory and beams stay checks
 #     of the verdict (C1);
 #   - a demand (a search volume, a track bracket, a confirmation, the always-on...) is split in shares, each served by

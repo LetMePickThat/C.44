@@ -67,7 +67,7 @@ from infra.params import P
 _MD = "tool.mission_defaults"
 GLOBAL_DEFAULTS: Dict[str, float] = {"eps_min_deg": P.get(_MD + ".eps_min_deg"), "eps_max_deg": P.get(_MD + ".eps_max_deg"),
                                      "face_elec_mw": 0.0}   # step 4.1: optional cap per face, 0 = none (shared)
-SHIP_ELEC_TOTAL_MW: float = P.get("power.ship_elec_total_mw")   # shared by the faces (step 4.1)
+SHIP_ELEC_TOTAL_MW: float = rm.SHIP_ELEC_TOTAL_MW   # shared by the faces (step 4.1; derived since V6.58.0)
 FACE_FEEDER_MAX_MW: float = rm.FACE_FEEDER_MAX_MW   # largest mean power of one face (derived, V6.56.1)
 
 _SECTOR_DEFAULTS_NEED: Dict[str, object] = {**P.section(_MD + ".sector"), "tracking": []}
