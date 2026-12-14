@@ -42,6 +42,7 @@ import json
 import math
 from functools import lru_cache
 from dataclasses import dataclass, field, replace
+from types import SimpleNamespace
 from typing import Dict, List, Optional, Tuple
 
 import numpy as np
@@ -333,15 +334,15 @@ def _specs(sc: dict, truth: Truth) -> List[dict]:
                    for i, oid in enumerate(truth.ids) if i]
 
 
-def geometry(sc: dict, truth: Truth, times: Optional[np.ndarray] = None) -> Geometry:
-    """The geometry of a propagated scenario (sc: truth.scenario.load) at the instants times (default: the recorded
-    ones)."""
-    t_all = truth.t_s if times is None else np.asarray(times, float)
+def geometry_prep(sc: dict, truth: Truth) -> SimpleNamespace:
+    """What the geometry needs per object, independent of the instants (class targets, aspect tables, RCS
+    offsets and files, nose rules, tumble axes, attitude columns): computed once per stream (RTT-1, user 15
+    December 2026: per call it was the fixed cost of a 1 s block) and passed to geometry(prep=)."""
     seed = int(sc["meta"]["seed"])
     epoch = scn.epoch(sc)
     specs = _specs(sc, truth)
     rows = list(range(1, len(truth.ids)))
-    n_t, n_o = len(t_all), len(rows)
+    n_o = len(rows)
     names = body_names(truth.body.name)
     nb = len(names)
     radius = {b: (SUN_RADIUS_KM if b == "sun" else float(scn.bodies()[b]["radius_km"])) for b in names}
@@ -400,6 +401,30 @@ def geometry(sc: dict, truth: Truth, times: Optional[np.ndarray] = None) -> Geom
     a_rv_att = np.array([truth.att_ids.index(truth.ids[rows[acols[k]]]) for k in a_rv], int)
     a_fly = [(k, truth.ids[rows[acols[k]]]) for k, j in enumerate(acols) if rules[j] == "waypoints"]
     ev_faces = np.array([opt.face_frame(p)[2] for p in opt.FACE_PHI] + [(0.0, 0.0, 1.0)])   # [-1]: no face
+    return SimpleNamespace(seed=seed, epoch=epoch, specs=specs, rows=rows, n_o=n_o, names=names, nb=nb, radius=radius,
+                           tabs=tabs, offs=offs, rules=rules, tumble=tumble, files=files, cfiles=cfiles, grid=grid,
+                           rule_cols=rule_cols, tum=tum, tum_a=tum_a, tum_n0=tum_n0, tum_b=tum_b, tum_om=tum_om,
+                           tum_t0=tum_t0, tab_s=tab_s, tab_ku=tab_ku, fly_ids=fly_ids, rv_att=rv_att, fcols=fcols,
+                           by_model=by_model, f_rv=f_rv, f_rv_att=f_rv_att, f_fly=f_fly, acols=acols, a_rv=a_rv,
+                           a_rv_att=a_rv_att, a_fly=a_fly, ev_faces=ev_faces)
+
+
+def geometry(sc: dict, truth: Truth, times: Optional[np.ndarray] = None,
+             prep: Optional[SimpleNamespace] = None) -> Geometry:
+    """The geometry of a propagated scenario (sc: truth.scenario.load) at the instants times (default: the recorded
+    ones); prep: geometry_prep(sc, truth) computed before (a stream's blocks), else here."""
+    t_all = truth.t_s if times is None else np.asarray(times, float)
+    pr = geometry_prep(sc, truth) if prep is None else prep
+    n_t = len(t_all)
+    (seed, epoch, specs, rows, n_o, names, nb, radius, tabs, offs, rules, tumble, files, cfiles, grid, rule_cols,
+     tum, tum_a, tum_n0, tum_b, tum_om, tum_t0, tab_s, tab_ku, fly_ids, rv_att, fcols, by_model, f_rv, f_rv_att,
+     f_fly, acols, a_rv, a_rv_att, a_fly, ev_faces) = (
+        pr.seed, pr.epoch, pr.specs, pr.rows, pr.n_o, pr.names, pr.nb, pr.radius, pr.tabs, pr.offs, pr.rules,
+        pr.tumble, pr.files, pr.cfiles, pr.grid, pr.rule_cols, pr.tum, pr.tum_a, pr.tum_n0, pr.tum_b, pr.tum_om,
+        pr.tum_t0, pr.tab_s, pr.tab_ku, pr.fly_ids, pr.rv_att, pr.fcols, pr.by_model, pr.f_rv, pr.f_rv_att, pr.f_fly,
+        pr.acols, pr.a_rv, pr.a_rv_att, pr.a_fly, pr.ev_faces)
+    tum_t0 = np.array([truth.t_appear_s[rows[j]] for j in tum])   # (the appearance times are set at the spawn: read
+                                                                   # each call, not kept in prep)
 
     shp = (n_t, n_o)
     out = {k: np.full(shp, np.nan) for k in ("range_km", "range_rate_mps", "theta_deg", "u", "v", "aspect_deg",

@@ -113,6 +113,7 @@ class GeometryStream:
         self.n = 0                                       # records whose geometry is computed
         self.arrays: Optional[dict] = None
         self.static: Optional[dict] = None
+        self.prep = None                                 # truth.geometry.geometry_prep (the rows are fixed by the run)
 
     def _alloc(self, g) -> None:
         import dataclasses
@@ -134,7 +135,10 @@ class GeometryStream:
         j = sim.j_log if sim.done else sim.j_log - 1    # (an instant's geometry interpolates the ship's rotation and
         if j <= self.n:                                  # the attitudes up to the next record: wait for it)
             return
-        g = geo.geometry(self.stream.sc, sim.truth(), sim.t_log[self.n:j])
+        tr = sim.truth()
+        if self.prep is None:                            # (per object, once per stream: RTT-1, 15 December 2026)
+            self.prep = geo.geometry_prep(self.stream.sc, tr)
+        g = geo.geometry(self.stream.sc, tr, sim.t_log[self.n:j], prep=self.prep)
         if self.arrays is None:
             self._alloc(g)
         for k, a in self.arrays.items():

@@ -4033,3 +4033,9 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   object (85 % of a block); same bits (test passed again). Per call now: RV_ATTACK 1.1 / 2.0 / 2.3 ms (blocks of 1 /
   5 / 10 records), MASS_RAID 3.7 / 5.6 / 7.7 ms. At x100, MASS_RAID with 1 s blocks: ~0.37 s of CPU per wall second
   for the geometry, on top of the truth (~0.86 s in its worst 10 s window): above one core; 5 s blocks: ~0.11 s.
+- Task 4 (part 3, user 15 December 2026: keep chunk_s 1 s and prepare per stream): `geometry.geometry_prep(sc,
+  truth)` (per object: targets, aspect tables, RCS offsets and files, nose rules, tumble axes, attitude columns) computed
+  once by the stream and passed to `geometry(prep=)`; the appearance times (set at the spawn) read at each call. Same
+  values as the committed geometry on RV_ATTACK, MASS_RAID, BASIC, INTERCEPTION (all fields, 600 instants); stream test
+  passed. Per 1 s block: MASS_RAID 1.5 ms (10.2 at first), RV_ATTACK 0.9 ms; at x100 ~0.15 s of CPU per wall second.
+  To revisit at RTT-5: an event that adds rows (a KV launched in play) needs the prep again.
