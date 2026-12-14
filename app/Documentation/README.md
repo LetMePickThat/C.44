@@ -31,6 +31,7 @@ Index of the radar tool's documentation, one folder per theme (reorganised by th
 
 ## truth/ -- the scenario simulator's world (truth side)
 - `RV_flight_specification.md` -- flight of the RVs launched by the ships.
+- `Realtime_architecture_handoff.md` -- hand-off of the real-time truth architecture (phases RTT, KVL; 14 Dec 2026).
 - `Textures_and_models.md` -- textures and shape models of the celestial bodies.
 
 ## fidelity/ -- the fast models against the exact calculation
