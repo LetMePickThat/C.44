@@ -179,3 +179,30 @@ def test_read_guard_past_the_record():
     assert full.complete
     geo.states_at(full, float(full.t_s[-1]))
     geo.states_at(prop.propagate(sc), float(full.t_s[-1]))
+
+
+def test_shared_record_read_from_another_process():
+    """RTT-1 task 7: the stream's record and geometry moved into shared memory; another process maps them and sees
+    the same record so far (header, positions, attitudes, geometry), then the whole run; the stream gives the same
+    truth as propagate() through the shared arrays."""
+    import multiprocessing as mp
+    from truth import shared
+    sc = _scenario()
+    ref = prop.propagate(sc)
+    st = TruthStream(sc, with_geometry=True)
+    rec = shared.SharedRecord(st)
+    try:
+        st.advance_to(250.0)
+        with mp.get_context("spawn").Pool(1) as pool:
+            seen = pool.apply(shared.probe, (rec.spec(),))
+            tr, g = st.truth(), st.geometry()
+            assert seen["header"]["j_log"] == len(tr.t_s) and not seen["complete"]
+            assert seen["t_last"] == float(tr.t_s[-1])
+            assert seen["r_sum"] == float(np.nansum(tr.r_km)) and seen["q_sum"] == float(np.nansum(tr.att_q))
+            assert seen["geo_n"] == len(g.t_s) and seen["range_sum"] == float(np.nansum(g.range_km))
+            st.advance_to(st.duration)
+            seen = pool.apply(shared.probe, (rec.spec(),))
+            assert seen["complete"] and seen["t_last"] == float(ref.t_s[-1])
+        _same(st.truth(), ref)
+    finally:
+        rec.close()

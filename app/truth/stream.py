@@ -38,6 +38,7 @@ class TruthStream:
         self.duration = self.sim.duration
         self.epoch = 0
         self.geo: Optional[GeometryStream] = GeometryStream(self) if with_geometry else None
+        self.shared = None                               # truth.shared.SharedRecord, when the record is shared (task 7)
 
     # ------------------------------------------------------------------ state
     @property
@@ -65,6 +66,8 @@ class TruthStream:
             sim.advance_to(max(t, sim.t + sim.dt))       # (the record lags the states by up to one log step)
         if self.geo is not None:
             self.geo.update()
+        if self.shared is not None:
+            self.shared.publish()
         return self.t_avail
 
     def ensure(self, t: float) -> bool:

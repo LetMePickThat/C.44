@@ -4051,3 +4051,11 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   `Truth.attitude`, `Oracle.candidates`; a body appearing at a stream's last record reads its recorded attitude there.
   Complete truths unchanged. `TruthStream.advance_to(t)` now runs until t_avail > t. All 7 tests of
   tests/test_stream.py passed.
+- Task 7: `truth/shared.py`: `SharedRecord(stream)` moves the record (t_log, r_log, v_log, att_q, t_appear, t_impact,
+  t_pn, miss) and the geometry arrays into shared memory once (full size from the start; LiveSim and GeometryStream
+  write through their attributes, restore in place), a header (j_log, done, epoch, geometry count) published by the
+  stream after each advance and seek; `SharedReader(spec)` maps them read-only in another process (truth(), complete
+  once the run is over; geometry()). Test `test_shared_record_read_from_another_process` passed (a spawned process sees
+  the same record, attitudes, geometry and header, then the whole run). RTT-1 closed: the 8 tests of
+  tests/test_stream.py passed together. Attitude events and RV records are not shared (to send with the turns, RTT-3/4).
+

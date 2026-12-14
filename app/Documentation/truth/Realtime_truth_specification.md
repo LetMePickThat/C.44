@@ -213,6 +213,11 @@ Findings:
 
 ## 6. Lots, revised
 
+State on 15 December 2026: RTT-0, RTT-1a and RTT-1 done (decision journal, 14-15 December 2026). Found in RTT-1:
+an instant's geometry and the ship's rate need the NEXT record (the guard reads states and attitudes up to the
+last record, a rate strictly before it); the geometry's per-object set-up is prepared once per stream (1 s block of
+MASS_RAID 10.2 -> 1.5 ms).
+
 | Lot | Content | Check |
 |---|---|---|
 | RTT-1a | RV guidance compiled (numba, `_rv_control`) and kernels warmed up at load; the same results as today (to the bit, or to rounding: to tell the user) | MASS_RAID and the 128 salvo measured again against x100 |
