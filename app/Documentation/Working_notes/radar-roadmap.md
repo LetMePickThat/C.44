@@ -16,7 +16,7 @@ AUTHORITATIVE DETAIL lives in the repo (French, kept up to date at every step):
   provisional measures, open points, decision history per step (question tables).
 - app/Documentation/Roadmap.md: this roadmap in French with per-step decisions and renvois.
 - app/tests/snapshots/JOURNAL.md: every refreeze of the test snapshots and its causes.
-- app/radar_system.toml (source text of each entry) and the change log at the top of app/core/rf/radar_model.py.
+- app/radar_system.toml (source text of each entry) and the change log at the top of app/radar/rf/radar_model.py.
 This memory is the index; if it and the repo disagree, the repo wins (then fix this file).
 
 **Why:** the user wants the rebuild driven step by step from this list, session after session, with no loss of info.

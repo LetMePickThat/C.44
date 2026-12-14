@@ -29,10 +29,10 @@ every variable, grouped by topic, dependent values after their inputs ([[ask-for
 [[group-by-topic]]), explain / justify on request with tables, values credible but optimistic for 2050-2060 when
 technology is concerned (user 2026-10-21, step 1.5: "prendre les valeurs optimistes a chaque fois" -> when a range is
 proposed, take its OPTIMISTIC end; for design criteria / margins say which end that is); 3) code: parameters in radar_system.toml with value/unit/status/source/date
-([[global-parameter-file]]), bump MODEL_VERSION + change log at the top of core/radar_model.py, update selftest and
+([[global-parameter-file]]), bump MODEL_VERSION + change log at the top of radar/rf/radar_model.py, update selftest and
 tests/test_physics.py; values may still change later (user, step 1.4: e.g. a wider band if the TRM improves), so
 derive everything from the file, add load-time consistency checks, and test a modified parameter file; 4) `python tools/gen_cost_table.py` (fast-estimate table, needed whenever a model value
-changes; the antenna cache core/antenna_cache.json rebuilds itself); 5) `python tests/impact_report.py` (key figures
+changes; the antenna cache cache/radar/rf/antenna_cache.json rebuilds itself); 5) `python tests/impact_report.py` (key figures
 + waveform / confirmation-mode changes) and write an entry in tests/snapshots/JOURNAL.md; 6) `python
 tests/update_snapshots.py`, then `python -m pytest -q` (parallel since 2026-10-22: pytest-xdist, pytest.ini
 -n 6 --dist loadgroup, ~2 min on the desktop; `-n 0` = sequential ~6.5 min; a new machine needs
@@ -53,7 +53,7 @@ tests must run from a script file, not stdin; the auto-mode classifier may be un
 **How to apply:** read at session start together with [[radar-roadmap]].
 
 Sync (user 2026-10-29, changing machines): the memory is mirrored in app/Documentation/Working_notes/ (MEMORY.md as INDEX.md, no session ids, no tool / vendor mention); update that copy with every memory change and commit it with "c, p".
-Numba cache pitfall (10 Nov 2026): after a pull that changes sim/fast.py, sim/fast_preview.py or sim/propagate.py, delete the *.nbi / *.nbc files of app/**/__pycache__ (numba does not invalidate a cached function when a function it calls in another module changed): else sim.run crashes with an access violation in propagate._rk4_compiled (exit 139). First run after that: ~10 s of compilation.
+Numba cache pitfall (10 Nov 2026): after a pull that changes truth/fast.py, sim/fast_preview.py or truth/propagate.py, delete the *.nbi / *.nbc files of app/**/__pycache__ (numba does not invalidate a cached function when a function it calls in another module changed): else sim.run crashes with an access violation in propagate._rk4_compiled (exit 139). First run after that: ~10 s of compilation.
 Since 10 Nov 2026 the tests use their own numba caches (tests/.numba_cache/<worker>, set in tests/conftest.py): parallel test processes writing the app's cache at once corrupted it and sim.run crashed. A crash of sim.run after an older test run: delete the app's *.nbi / *.nbc once.
 Machines (user 2026-11-13, "you keep offering obsolete versions"): the user works on two PCs; at session start and before any "git last" / "latest version" answer, run `GIT_TERMINAL_PROMPT=0 git fetch origin` and compare with origin/main, fast-forward if the tree is clean, then re-sync the local memory FROM app/Documentation/Working_notes (the repo copy is the newer one after a pull).
 

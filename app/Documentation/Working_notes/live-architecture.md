@@ -11,15 +11,15 @@ MERGED 8 Nov 2026: the fork RADARv6_RS replaced the app (commit aa86f67 on main;
 ## What the app does (code at c11b0a2, checked 10 Nov 2026)
 The design changed late on 8 Nov 2026 (user, confirmed 10 Nov 2026): NO computation front in the UI. Instead:
 - While editing: the scenario's PREVIEW (sim/preview.py, compiled in sim/fast_preview.py) recomputed at once at each
-  change, node drag included (gui/sim_view: preview_timer, _PreviewWorker, DRAG_FLEET_HZ 10). Approximate: same forces
-  as sim/propagate but RK4 at two rates (free rows PREVIEW_STEP_S 15 s, finer steps for burns / PN / closing rows),
+  change, node drag included (ui/common/sim_view: preview_timer, _PreviewWorker, DRAG_FLEET_HZ 10). Approximate: same forces
+  as truth/propagate but RK4 at two rates (free rows PREVIEW_STEP_S 15 s, finer steps for burns / PN / closing rows),
   no Singer, attitudes at the free steps, other bodies only above TIDE_MIN_KM. Status bar: "preview (approximate): ...".
 - Once validated: "Record run..." (SimView.run_journal) = the REAL computation (python -m sim.run, full model, separate
   process, progress bar "real computation: x %"), journal .npz written next to the scenario (the radar's entry point),
   then the run shown. The camera is kept after an edit (show_run, keep).
 
 ## Pieces of the planned live architecture that exist
-- L1 sim/propagate.LiveSim: the full propagation (propagate() = LiveSim(sc).run().truth()); bit-identical to the
+- L1 truth/propagate.LiveSim: the full propagation (propagate() = LiveSim(sc).run().truth()); bit-identical to the
   former code on the 3 scenarios. Used by sim.run.
 - L2 checkpoints every sim.checkpoint_s = 10 s (LiveSim.checkpoint / checkpoint_before / restore). Exist, unused by the UI.
 - L3 sim/live.first_change + resume (Singer / group / RCS / tumble draws seeded by row name; PN by range edit -> 0;

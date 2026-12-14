@@ -24,7 +24,8 @@ RAM). Approximations are now allowed if they do not denature the model: propose 
 UPDATE 2026-11-12 (user: "On ne peut pas perdre des heures entières de temps de développement à cause des tests"):
 ALWAYS check the expected duration first (tests/.test_durations.json, the last N3's per-item times in
 tests/.n3_progress.txt, or the previous run of the same command) and STATE IT in every request to run anything. Also
-say what else it forces: tests/testbench.code_fingerprint hashes core/*.py, so ANY edit in radar/ invalidates every
+say what else it forces: tests/testbench.code_fingerprint hashes radar/, infra/, cms/ *.py, radar_system.toml and the test missions, so
+ANY edit there invalidates every
 cached case and the next impact report / update_snapshots recomputes all 11 cases (~70 min) -- do not touch radar/
 between computing the cases and the refreeze; ui/gui/ edits are free.
 Look up EACH selected test in tests/.test_durations.json before running a "-k" selection: e.g.

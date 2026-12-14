@@ -12,7 +12,7 @@ metadata:
 - pyvista's default theme background is white: a white test line on it shows nothing.
 - GPU float32 precision (8 Nov 2026, user saw scrambled path segments and crushed symbols zoomed in close): VTK shifts
   a vertex buffer to its data's centre once, so km-scale geometry is rounded to ~0.1 m far from that centre. Any NEW
-  dynamic actor made with add_mesh outside SimView._poly must get gui/sim_view._near_camera_precision(actor, mesh)
+  dynamic actor made with add_mesh outside SimView._poly must get ui/common/sim_view._near_camera_precision(actor, mesh)
   (vtkPolyDataMapper with VBO shift NEAR_PLANE = 5; the enum is not wrapped). pyvista's DataSetMapper has no
   SetVBOShiftScaleMethod. Bodies / ship model placed by an actor matrix are not affected.
 - A tiny test object near the camera needs cam.SetClippingRange set by hand (ResetCameraClippingRange over a scene
