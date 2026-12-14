@@ -10,7 +10,7 @@ LOOP = os.path.join(os.path.dirname(HERE), "radar", "loop")
 
 
 def test_loop_never_imports_the_world():
-    """6.4-1 b (decisions I4, I5): the radar's package imports nothing of sim/ (the world gives it functions)."""
+    """6.4-1 b (decisions I4, I5): the radar's package imports nothing of the world (truth/, sim/: the world gives it functions)."""
     bad = []
     for name in sorted(os.listdir(LOOP)):
         if not name.endswith(".py"):
