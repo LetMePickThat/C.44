@@ -9,7 +9,7 @@ This document is **generated** by `tools/gen_param_trace.py` at the end of every
 - Entries: 610 of the model and the simulator (V: 544, D: 66, ?: 0), 480 settings of the tool
 - Readers recorded in: case_mission_environment, case_mission_example, case_mission_example_csv, case_mission_frames, case_mission_redundancy_demo, case_mission_sky_demo, case_mission_synthetic_mix, case_mission_target_library, case_mission_veille500, case_model, cost_table, self_test, suite
 - Parameters read only when a module is loaded (a module constant): 201. For those, the reader given is the module, not the function in which the value acts.
-- Parameters with no reader recorded: 2 (ownship.name, ownship.code)
+- Parameters with no reader recorded: 0
 
 The column "Read by" writes `module`: function, and "(module load)" marks a read when the module is loaded. The column "Reference" names the section of the reference that describes the parameter.
 
@@ -241,9 +241,9 @@ Changes of value and of status:
 
 | Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `angle_crlb_margin` | 1.13 | - | V | 2026-10-20 | `radar/rf/radar_model.py`: (module load) | Antenna model: angle accuracy | angle accuracy = Cramer-Rao bound of the full digital aperture (ML, sigma_u = lambda / (2 pi x_rms sqrt(2 SNR)), x_rms from the build-up) x this margin, same margin as k_f / k_r; replaces k_theta 0.5 x HPBW (step 1.1, option a): independent of the RX weighting |
-| `k_f` | 0.6 | - | V | 2026-10-20 | `radar/rf/radar_model.py`: (module load) | Antenna model: angle accuracy | Doppler estimator constant = single-tone CRLB 0.551 x 1.13 (same margin as the angle: angle_crlb_margin); was 0.5 (V5.4.0), below the bound |
-| `range_crlb_kr` | 0.6 | - | V | 2026-10-20 | `radar/rf/radar_model.py`: (module load) | Antenna model: angle accuracy | range estimator constant = CRLB of a rectangular spectrum (total bandwidth) 0.551 x 1.13 (same margin as the angle); was 1.3 (V5.4.0, no source); Taylor weighting derived from the real modulation at 2.1 |
+| `angle_crlb_margin` | 1.13 | - | V | 2026-10-20 | `radar/rf/radar_model.py`: (module load) | Antenna model (angle accuracy) | angle accuracy = Cramer-Rao bound of the full digital aperture (ML, sigma_u = lambda / (2 pi x_rms sqrt(2 SNR)), x_rms from the build-up) x this margin, same margin as k_f / k_r; replaces k_theta 0.5 x HPBW (step 1.1, option a): independent of the RX weighting |
+| `k_f` | 0.6 | - | V | 2026-10-20 | `radar/rf/radar_model.py`: (module load) | Antenna model (angle accuracy) | Doppler estimator constant = single-tone CRLB 0.551 x 1.13 (same margin as the angle: angle_crlb_margin); was 0.5 (V5.4.0), below the bound |
+| `range_crlb_kr` | 0.6 | - | V | 2026-10-20 | `radar/rf/radar_model.py`: (module load) | Antenna model (angle accuracy) | range estimator constant = CRLB of a rectangular spectrum (total bandwidth) 0.551 x 1.13 (same margin as the angle); was 1.3 (V5.4.0, no source); Taylor weighting derived from the real modulation at 2.1 |
 
 Changes of value and of status:
 
@@ -1125,8 +1125,8 @@ Changes of value and of status:
 
 | Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `name` | "NISO-03 SA-225 Nemesis" |  | V | 2026-12-13 | — | — | the specific ship's name (user, 2026-12-13) |
-| `code` | "NE" |  | V | 2026-12-13 | — | — | two-letter ship code, the prefix of the track numbers AAxxxx (user, 2026-12-13) |
+| `name` | "NISO-03 SA-225 Nemesis" |  | V | 2026-12-13 | `ui/common/sim_view.py`: shown_ship_name | — | the specific ship's name (user, 2026-12-13) |
+| `code` | "NE" |  | V | 2026-12-13 | `ui/common/sim_view.py`: (module load) | — | two-letter ship code, the prefix of the track numbers AAxxxx (user, 2026-12-13) |
 
 No change of value or of status since the entries were added.
 

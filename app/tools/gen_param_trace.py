@@ -37,6 +37,11 @@ from infra import params as pm  # noqa: E402
 
 DOC_OUT = os.path.join(ROOT, "Documentation", "Parameter_traceability.md")
 READS_DIR = os.path.join(ROOT, "tests", ".param_reads")
+# Readers the N3 cannot record: the user interface only (no test mission or test opens a window). Kept by hand.
+UI_READERS = {
+    "ownship.name": {("ui/common/sim_view.py", "shown_ship_name")},
+    "ownship.code": {("ui/common/sim_view.py", "<module>")},
+}
 LAST_JSON = os.path.join(ROOT, "tests", ".param_trace_last.json")
 TOML_REL = "radar_system.toml"
 
@@ -97,6 +102,8 @@ def readers() -> Tuple[Dict[str, Set[Tuple[str, str]]], List[str]]:
                     if r["module"].startswith("tests/"):
                         continue
                     out.setdefault(r["key"], set()).add((_current_path(r["module"]), r["function"]))
+    for k, v in UI_READERS.items():
+        out.setdefault(k, set()).update(v)
     return out, items
 
 
@@ -187,7 +194,7 @@ REFERENCE_SECTIONS = {
     "migration": "Signal processing",
     "multibeam": "Waveforms: transmit multibeam",
     "coherence": "Signal processing",
-    "estimation": "Antenna model: angle accuracy",
+    "estimation": "Antenna model (angle accuracy)",
     "waveform": "Waveforms",
     "thermal": "Transmit chain and power budget: thermal budget",
     "scheduler": "Scheduler",
