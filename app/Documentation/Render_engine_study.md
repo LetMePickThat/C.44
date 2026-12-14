@@ -1,7 +1,7 @@
 # Render engine study -- should the 3D display move to a dedicated engine (Unreal, Unity, Godot or other)?
 
-Study, 13 December 2026 (user: "Étudier l'intérêt de basculer le rendu sur un moteur graphique dédié type UE, Unity ou
-autre"). Nothing in the code is changed. Values marked **[D]** are proposals for the user to accept or change. Effort
+Study, 13 December 2026 (user: "study the value of moving the rendering to a dedicated graphics engine such as UE,
+Unity or other"). Nothing in the code is changed. Values marked **[D]** are proposals for the user to accept or change. Effort
 figures are rough person-weeks (pw) for one developer working with Claude, new to the engine concerned; they are
 orders of magnitude for choosing a path, not plans.
 
@@ -76,7 +76,7 @@ Reading:
 | Symbols and labels of constant screen size, data blocks, multitrack grouping on screen | `vtkTextActor`, scaled glyphs, screen-space lines computed in Python; labels cost 2.4 ms to create | easy in engines: screen-space UI layer with world-to-screen projection, SDF text, billboards with fixed size; thousands of labels are cheap |
 | Plots, tracks, beams (hundreds to thousands per frame), trails, planned paths, coast lines | polydata rebuilt per frame, beams capped at 300 | instancing / GPU line rendering everywhere; data must reach the renderer (IPC) |
 | Picking (click a body, a track, a volume), camera modes (global, ship, orbital, follow, centre) | VTK picking, custom camera code | engine physics raycasts or custom picking against symbols; camera code to rewrite in any case |
-| Panels: Info table, RADAR STATUS gauges, ~25 view switches, timeline, mission prep forms | PyQt5 widgets beside the view | either keep Qt beside (two windows or embedding) or rebuild in the engine's UI (the game UI proposal `game_ui/Game_UI_proposal.md` already redesigns them) |
+| Panels: Info table, RADAR STATUS gauges, ~25 view switches, timeline, mission prep forms | PyQt5 widgets beside the view | either keep Qt beside (two windows or embedding) or rebuild in the engine's UI (the earlier game UI proposal `Game_UI_proposal.md` redesigned them; it was rejected by the user and never kept in the repository, the current UI specification is `game_ui/Rationalised_UI_spec.md`) |
 
 ---
 

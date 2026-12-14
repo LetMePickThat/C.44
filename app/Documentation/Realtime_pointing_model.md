@@ -1,8 +1,8 @@
 # Real-time pointing model: framing (no mission plan computed in advance)
 
-Asked by the user on 13 December 2026: "travailler sur un modèle real time permettant de calculer les visées à jouer
-sans connaître à l'avance le déroulé de la mission (si le joueur réoriente le vaisseau ou change son orbite, on ne peut
-pas calculer à l'avance...)". This file frames that model. **Nothing here is decided and no code was changed**: the
+Asked by the user on 13 December 2026 (translated): "work on a real-time model able to compute the pointings to play
+without knowing the course of the mission in advance (if the player turns the ship or changes its orbit, it cannot be
+computed in advance...)". This file frames that model. **Nothing here is decided and no code was changed**: the
 measurements below were made with scratch scripts on the existing code (main PC, 13 December 2026), section 6 lists
 every value that needs the user's choice ([D] = Claude's proposal).
 

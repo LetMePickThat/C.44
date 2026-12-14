@@ -5,9 +5,9 @@ manoeuvre of a target, using only data that come from the radar, in accordance w
 It follows the open point of `Tracking_domain_specification.md` section 7.6 and the next-session reminder of
 13 December ("track multiplication, coexisting duplicates, T0 number jump losing identity and classes").
 
-No code of the application was changed for this study (sections 1-8); step TM-1 was then coded (section 9). The measurements were made with scratch scripts that
-instrument the tracker from outside (monkeypatch) and compare the tracks with Truth **for the measurement only**;
-Truth never enters the radar. Every value proposed below is marked **[D]** for the user's decision.
+No code of the application was changed for this study (sections 1-8); step TM-1 was then coded (section 9). The
+measurements were made with scratch scripts that instrument the tracker from outside (monkeypatch) and compare the
+tracks with Truth **for the measurement only**; Truth never enters the radar. Every value proposed below is marked **[D]** for the user's decision.
 
 ---
 
@@ -562,7 +562,7 @@ would remove the ship's gravity but not the target's (the CV model has none), an
 - Scenario runs: 214 to 294 s of wall time for 550 s of TEST_MOON_KKV_ATTACK / TEST_MOON_KKV_MANOEUVRE, the same as the coded tracker
   (230 to 313 s) and the prototype (183 to 316 s).
 
-### 9.6 Tests added (fast tier, `tests/test_track.py`, not run: the user runs them)
+### 9.6 Tests added (fast tier, `tests/test_track.py`; run since in the fast battery of 13 December 2026 night, which passed but for `test_verdict_on_the_frozen_missions`)
 
 T1 `test_track_held_through_8g_burn`, T2 `test_manoeuvre_gate_bounded`, T3 `test_nis_detects_burn`, T4
 `test_duplicate_tracks_merge_keep_older`, T5 `test_parallel_objects_not_merged`, T6

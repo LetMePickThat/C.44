@@ -59,8 +59,8 @@ The thresholds for amber and red are the RADAR STATUS table's. They are listed i
 
 ## 4. Cells panel
 
-The launch cells (`ui/common/cells_panel.py`, specification `Cells_panel.md`). User, 13 December 2026, harmonised with the
-rest of the HMI the same day: a loaded cell has a lit key's colours, every cell frame is 1 px, the labels are legends.
+The launch cells (`ui/common/cells_panel.py`, specification `Cells_panel.md`). User, 13 December 2026, harmonised with
+the rest of the HMI the same day: a loaded cell has a lit key's colours, every cell frame is 1 px, the labels are legends.
 
 | Use | Token | Hex |
 |---|---|---|
@@ -69,7 +69,7 @@ rest of the HMI the same day: a loaded cell has a lit key's colours, every cell 
 | Empty cell: border | `LINE_2` | #6C7279 |
 | Cell in use: border, fill | `CAUTION`, `CAUTION_FILL` | #F0B23A, #3A2B0C |
 | Cell at fault: border, fill | `WARNING`, `WARNING_FILL` | #FF5A52, #3D1412 |
-| Cell assigned to a target: border (fill as loaded) | `FOCUS` | #4FC6DC |
+| Cell assigned to a target: border, fill (dark cyan, 13 December 2026) | `FOCUS`, `FOCUS_FILL` | #4FC6DC, #114A5C |
 | "K+" and the quadrants' "K" | `TEXT` | #E6E8EA |
 | Column letters and row numbers (legends) | `TEXT_2` | #9CA2A8 |
 | "K+" of an empty cell | `TEXT_3` | #5B6066 |

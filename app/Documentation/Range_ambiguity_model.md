@@ -3,7 +3,8 @@
 User, 13 December 2026 (option B: model the range ambiguity, not a simple "lost beyond the listening window" gate).
 Code: `radar/loop/outcome.py` (`Outcome.judge`, `_beyond`, `offer`), both engines (`radar/loop/engine.py`,
 `radar/loop/fastengine.py`), `radar/loop/confirm.py` (`ConfirmManager._lost`). Tests:
-`tests/test_range_ambiguity.py`. Values: `[tool.loop]` of `radar_system.toml`, all [D].
+`tests/test_range_ambiguity.py`. Values: `[tool.loop]` of `radar_system.toml`, proposed [D], status V since the user
+decision at the end of this file.
 
 ## 1. The defect
 
@@ -14,7 +15,7 @@ slots), with no test against the range the look processes: a far, strong body ga
 
 ## 2. Physics kept
 
-The radar of the play is interleaved (`scheduler.frame_interleaved`): the scheduler books a look's time on air only,
+The radar of the play is interleaved (`search_grid.frame_interleaved`): the scheduler books a look's time on air only,
 and every look listens over `[t, t + 2 r_l / c]` with its digital RX beams while the face transmits other looks; the
 face is deaf in the common slots of its band. `r_l` is the range the look processes: its volume's range, or the
 farthest range its relief listens to (`outcome.listen_ranges`, user 10 December 2026). A look's waveform comes from the

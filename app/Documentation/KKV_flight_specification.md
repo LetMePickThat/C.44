@@ -9,10 +9,11 @@ source is the entry "Phase 6: RCS of the calculator in Truth, full attitude and 
 
 - The project serves a **video game set in 2050**. The ships (NISO, the ownship) and the KKVs are fictional;
   deviations from real life are acceptable when they simplify (user).
-- The work concerns **Truth only**: the global scenario simulator `app/sim/` (propagation `truth/propagate.py`,
-  attitudes `truth/attitude.py`, scenario format `truth/scenario.py`, editor `ui/gui/`). The radar model (`radar/`) and its
-  target classes `[targets.*]` of `radar_system.toml` **are not changed**: the KKV class keeps
-  `accel_max_mps2 = 98.0665` for the radar; the propulsion values below go to **new keys used by Truth only**.
+- The work concerns **Truth only**: the global scenario simulator `app/truth/` (with `app/sim/` for the runs and the
+  live editing; propagation `truth/propagate.py`, attitudes `truth/attitude.py`, scenario format `truth/scenario.py`,
+  editor `ui/gui/scenario_window.py` and `ui/common/`). The radar model (`radar/`) and its target classes
+  `[targets.*]` of `radar_system.toml` **are not changed**: the KKV class keeps `accel_max_mps2 = 98.0665` for the
+  radar; the propulsion values below go to **new keys used by Truth only**.
 - Game value (user, 6 December 2026, for information): the largest acceleration of a NISO-type ship is about
   **1.3 g**. The C4 test's target accelerating 2 g throughout is therefore beyond a ship (it stands for a stressing
   case of the DACS budget); a 1.3 g ship manoeuvring during the whole approach is the realistic case to look at. The
@@ -66,6 +67,10 @@ around it; the radiators lie in the "wings" plane, ship +-X) and rounded to mult
 | `niso_cells_per_set` | 8 (2 x 4) | - | |
 | `set_interval_s` | 0.5 | s | within one set, one shot every 0.5 s |
 
+Keys as coded (step A1): `niso_deck_y_m`, `niso_deck_x_min_m` / `niso_deck_x_max_m`, `niso_deck_z_min_m` /
+`niso_deck_z_max_m`, `niso_set_pitch_m`, `niso_cell_pitch_m`, `niso_sets_across` / `niso_sets_along`,
+`niso_cells_across` / `niso_cells_along`, `set_interval_s`; the two blocks +Y / -Y have no key.
+
 Layout derived from these values (confirmed by the user): 4 cells across x per set (4 x 0.90 = 3.60 m; 2 sets +
 0.80 m gap = 8.00 m, the deck width) and 2 cells along z (1.80 m inside the 2.20 m set pitch; 8 sets:
 7 x 2.20 + 1.80 = 17.20 m against a deck of 17.40 m).
@@ -94,7 +99,7 @@ Rules:
 
 | Proposed key | Value | Unit | Meaning |
 |---|---|---|---|
-| `enemy_launch_radius_m` | 10 | m | the single launch point lies this far from the hull axis (game value, user: "peu importe pour le jeu") |
+| `enemy_launch_radius_m` | 10 | m | the single launch point lies this far from the hull axis (game value, user: "it does not matter for the game") |
 | (same) `set_interval_s`, 16 in parallel | 0.5 | s | the same intervals as NISO |
 
 - the cells are normal to the hull, in one plane at **mid-length**, on the side facing the target; **every KKV of the
@@ -121,7 +126,7 @@ Phases, in order:
    enemy; section 4, C4-C5). Its body attitude at launch: nose along the cell normal (C4).
 2. **Coast to ignition**: no thrust until the KKV is `ignition_dist_m` (10 m) from the ship.
 3. **Pitch-over**: the body turns toward the wanted thrust direction (toward the predicted intercept point),
-   **limited by the KKV agility** (360 deg/s, 360 deg/s2; user's answer 3: "limitée"). Reason: the main engine is
+   **limited by the KKV agility** (360 deg/s, 360 deg/s2; user's answer 3: "limited"). Reason: the main engine is
    fixed along the nose; the DACS orients the body, hence the thrust. **The limited pitch-over drives the thrust
    direction** (user, 6 December 2026): the main motor thrusts along the real nose given by the attitude, not along
    the wanted direction.
@@ -134,7 +139,7 @@ Phases, in order:
    (normal to the nose, up to 75 g, within its 1000 m/s budget) combine to give the commanded acceleration, with the
    saturation rules of C1 (below 25 g the motor surplus goes along the line of sight, rule 1(a)) and the DACS
    reserve of C6 (300 m/s at most during the burn, 700 m/s kept for after burn-out) (section 4). The existing PN law of the simulator applies
-   (`truth/propagate.py`, `LiveSim._accel`, and `sim/fast.pn_command`: navigation constant `sim.pn_n`, command normal to
+   (`truth/propagate.py`, `LiveSim._accel`, and `truth/fast.pn_command`: navigation constant `sim.pn_n`, command normal to
    the line of sight); the acceleration bound of a launched KKV is the new DACS / motor values, not the radar class's
    `accel_max_mps2`.
 6. **After the burn**: DACS only (lateral, budget permitting, the reserve kept by C6); empty budget: ballistic.
@@ -240,7 +245,7 @@ Settled by the user for step C3 (6 December 2026, the recommended options):
 - the pitch-over starts **at the ejection** (the KKV already turns during the 0.133 s of coast);
 - PIP: target at constant velocity, smallest tau > 0 of |dr + dv tau| = V tau with V the motor's delta-v left; no
   root: the target itself; the nose turns onto it by the shortest turn (no roll command);
-- slew law: `sim/fast.slew` (the ships' bounded slew) with 360 deg/s and 360 deg/s2; initial rotation of the KKV =
+- slew law: `truth/fast.slew` (the ships' bounded slew) with 360 deg/s and 360 deg/s2; initial rotation of the KKV =
   the launcher's;
 - `turn_step_s` = 0.01 s (new key): the truth sub-steps while a KKV under thrust has not finished its pitch-over;
   the thrust of a sub-step is along the mean of the nose at its two ends;
@@ -278,7 +283,7 @@ A new list `"launches"` under the ship and under an object of class SHIP:
 
 ## 6. Where it plugs into the code
 
-`app/sim/propagate.py` (class `LiveSim`, one row per propagated body, states `x` (n, 6) in km and km/s, ICRF axes of
+`app/truth/propagate.py` (class `LiveSim`, one row per propagated body, states `x` (n, 6) in km and km/s, ICRF axes of
 the central body):
 - `LiveSim.row_specs`: add the rows of the launched KKVs (after the objects and the groups, or after their ship; the
   order of rows fixes the results, keep it stable and document it);
@@ -296,15 +301,15 @@ the central body):
   the live editing restarts give different results;
 - `Truth`: add the record of section 4, C7.
 
-`app/sim/attitude.py`: the flown attitudes (`Flyer`, the compiled `Fleet` via `sim/fast.fleet_step_all`); a new type
+`app/truth/attitude.py`: the flown attitudes (`Flyer`, the compiled `Fleet` via `truth/fast.fleet_step_all`); a new type
 `thrust` (step D) and per-class agility (today SHIP and KKV use the ownship's `repointing.*` limits "until classes
 give their own": the 360 deg/s and 360 deg/s2 are those values for the KKVs).
 
-`app/sim/geometry.py` (G5 / G6): the default attitude of a KKV is its velocity relative to the ship; a launched KKV
+`app/truth/geometry.py` (G5 / G6): the default attitude of a KKV is its velocity relative to the ship; a launched KKV
 with a full attitude uses it instead (needed by step F).
 
-`app/gui/` (step E): `scenario_tab.py`, `selection.py`, `scenario_window.py`, `maneuver_node.py` (forms, Elements
-tree).
+`app/ui/common/` and `app/ui/gui/` (step E): `ui/common/scenario_tab.py`, `ui/common/selection.py`,
+`ui/gui/scenario_window.py`, `ui/common/maneuver_node.py` (forms, Elements tree).
 
 ## 7. Conventions of the project
 
@@ -348,11 +353,11 @@ only with the user's OK. Update the box here in the same commit as the step (the
 | E1-P | the editor's preview flies the launched KKVs (user, 6 December 2026, option a): fine steps (0.1 s, `turn_step_s` while turning under thrust) up to the burn-out, then as the guided rows; `_kkv_control` at each of their steps (row mask), the thrust passed as an inertial burn; a 16-KKV salvo previews in 0.2 s (8.75 s before, ballistic), hits as the real computation | `sim/preview.py` (`_needs`, `_rk4_rows`, `step`, `_fine`), `truth/propagate.py` (`_kkv_control(only=)`), test `test_kkv_launch_in_the_editor_preview`; whole `test_sim.py` 88 passed | **done** 6 Dec 2026 |
 | -- | N3 and commit of phase C-D with the user's OK; journal and roadmap | N3 launched by the user | **done** 6 Dec 2026: N3 PASSED in 70.0 min, reference cases 0 value changed (10 cases), traceability +24 entries (`sim.kkv_launch`), Reference_cases.md 343 tests |
 
-**F decisions** (the user, 6 December 2026, recommendations F-1 to F-8 validated): F-1 truth grid 0.5 deg, each cell the mean power of the calculator's 0.25 deg points (weights 1/4, 1/2, 1/4 per axis) plus their standard deviation in dB (for the future fluctuation law); F-2 three powers per cell PV, PH and the cross term C, so that the dual-polarised receiver gets sigma(psi) = cos^2 psi PV + sin^2 psi PH + 2 sin psi cos psi C for any angle psi of the transmitted e_v from the target's V; F-3 the 4 calculator frequencies that bracket each radar band (S 2.455-3.000 GHz, Ku 13.364-15.000 GHz), linear in power between them; F-4 Truth reads at the band centres today, the reader takes any frequency (radar in the loop, 6.4); F-5 tables versioned in `app/assets/rcs/`; F-6 default file per class `[sim.rcs_files]` (KKV = FR), `rcs_file` per object or group (`none`: the class model); F-7 a scenario `rcs_offset_db` is still added to a table, the drawn class offset is not; F-8 FR only, FR_B once recomputed.
+**F decisions** (the user, 6 December 2026, recommendations F-1 to F-8 validated): F-1 truth grid 0.5 deg, each cell the mean power of the calculator's 0.25 deg points (weights 1/4, 1/2, 1/4 per axis) plus their standard deviation in dB (for the future fluctuation law); F-2 three powers per cell PV, PH and the cross term C, so that the dual-polarised receiver gets sigma(psi) = cos^2 psi PV + sin^2 psi PH + 2 sin psi cos psi C for any angle psi of the transmitted e_v from the target's V; F-3 the 4 calculator frequencies that bracket each radar band (S 2.455-3.000 GHz, Ku 13.364-15.000 GHz), linear in power between them; F-4 Truth reads at the band centres today, the reader takes any frequency (radar in the loop, 6.4); F-5 tables versioned in `app/assets/rcs/` (now `app/assets/truth/rcs/`); F-6 default file per class `[sim.rcs_files]` (KKV = FR), `rcs_file` per object or group (`none`: the class model); F-7 a scenario `rcs_offset_db` is still added to a table, the drawn class offset is not; F-8 FR only, FR_B once recomputed.
 
 | Step | Content | Files | State |
 |---|---|---|---|
-| F1 | export of the compact truth table of a model from its Bounces + edges results (`out/<model>/S3`), radar bands read from `radar_system.toml`, with its report | `SER_CALCULATOR/tools/export_truth.py`; `app/assets/rcs/FR_truth.npz` (25 MB, 361 x 720 cells, exported in 6 s) and `FR_truth.md` | **done** 6 Dec 2026 |
+| F1 | export of the compact truth table of a model from its Bounces + edges results (`out/<model>/S3`), radar bands read from `radar_system.toml`, with its report | `SER_CALCULATOR/tools/export_truth.py`; `app/assets/rcs/FR_truth.npz` (now `app/assets/truth/rcs/`; 25 MB, 361 x 720 cells, exported in 6 s) and `FR_truth.md` | **done** 6 Dec 2026 |
 | F2 | Truth reads the tables: `truth/rcs_truth.py` (`Table.sigma_m2`, bilinear el / az with az wrapping, frequency interpolation, `aspect`: el, az, psi from the body attitude, the direction of the apertures and the transmitted field); the geometry uses them for every object with a file (full attitude recorded or flown; a body without one: X normal to its nose and the ICRF Z; field: the owner face's e_v, the ship's Z with no face, made normal to the line of sight); `Geometry.rcs_file`; `rcs_file` validated; a free key for the live edit | `radar_system.toml` (`[sim.rcs_files]`), `truth/rcs_truth.py`, `truth/geometry.py` (`_table_rcs`, `_frame_of_nose`, `_recorded_quats`), `truth/scenario.py` (`_check_rcs_file`), `sim/live.py`, tests `test_rcs_truth_table`, `test_geometry_reads_the_rcs_files` (`test_aspect_rcs_direction_and_structure` keeps the class model with `rcs_file: none`) | **done** 6 Dec 2026 |
 | F3 | editor: "RCS file" in the form of an object and of a group (class default shown with its model, the tables of `assets/truth/rcs`, class model); the 3D view's panel tells where the RCS comes from | `ui/common/scenario_tab.py`, `ui/common/sim_view.py`, `truth/geometry.py` (`lazy_geometry`), test `test_scenario_editor_rcs_file`; whole `test_sim.py` 91 passed | **done** 6 Dec 2026 |
 | -- | N3 with the user's OK (expected: reference cases unchanged, as after the KKV flight) | N3 launched by the user | **done** 6 Dec 2026: N3 PASSED in 81.5 min (the user using the app meanwhile), 10 reference cases unchanged (0 value differs), traceability +1 entry (`sim.rcs_files.KKV`), Reference_cases.md 346 tests |

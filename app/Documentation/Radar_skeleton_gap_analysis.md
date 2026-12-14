@@ -3,7 +3,9 @@
 Written 10 December 2026 at the user's request ("I am not confident at all in the model: list precisely what exists
 on the RF side and in the scheduling rules, and what is missing to reach a skeleton of the radar as it must be in the
 final game, working on all its functions: search, tracking, calibration..."). Read from the code (`radar/`, `radar/loop/`,
-`sim/`) and the specifications, not from memory. Nothing here is decided: section 4 is a proposal.
+`sim/`, now `truth/` for the Truth side) and the specifications, not from memory. Nothing here is decided: section 4 is
+a proposal. Section 2 is the state of 10 December 2026; the **Status** lines of section 3 record what was done since
+(the progress page's phase SK follows them).
 
 **Skeleton** (definition used here): every radar function present end to end in the play, at a simple but honest
 level, in real time (x1 at least, x100 aimed), driven by the scenario's geometry as it evolves (attitude, bodies,
@@ -14,7 +16,7 @@ threats), with its resources accounted live. Fidelity is refined later, function
 | World | What it does | Where |
 |---|---|---|
 | **Plan** (mission preparation) | sizes, for ONE instant, the waveforms, pointings and loads of every function, and says whether the mission holds (verdict) | `radar/` (exact optimiser, rule-based planner, fast estimate) |
-| **Play** (radar in the loop) | executes that plan look by look against the Truth of the scenario | `radar/loop/` (engine, scheduler, outcome), `sim/` (Truth, oracle) |
+| **Play** (radar in the loop) | executes that plan look by look against the Truth of the scenario | `radar/loop/` (engine, scheduler, outcome), `truth/` (Truth, oracle), `sim/` (play runs) |
 
 Most of the radar exists **in the plan as budgets** (averages per volume and face). In the play, **only the S-band
 search is really executed**; everything else is a time reservation without action.
@@ -28,7 +30,7 @@ State: **E** = executed in the play; **B** = budget in the plan only (average lo
 
 | Function | Plan | Play | Notes |
 |---|---|---|---|
-| Look budget, Pd / Pfa, detector, fluctuation, straddles, scan loss, patterns (S and Ku) | complete | **E** via tables built from the plan per volume and scan bin (`radar/loop/tables.py`), Truth RCS fluctuation, detection draw | physics declared closed at V6.55.1 (now V6.55.2) |
+| Look budget, Pd / Pfa, detector, fluctuation, straddles, scan loss, patterns (S and Ku) | complete | **E** via tables built from the plan per volume and scan bin (`radar/loop/tables.py`), Truth RCS fluctuation, detection draw | physics declared closed at V6.55.1 (V6.57.1 on 14 December 2026) |
 | Sky noise (Sun, Earth, Moon, galaxy) | complete | **frozen**: the tables hold the plan instant's sky; the drift meter only SHOWS the gap (`truth/radar_drift.py`) | a body entering a beam after t_nav is not felt by the detection |
 | Surface clutter of bodies | complete | **frozen** in the tables | same |
 | Jamming (self-protection, stand-off, nulled faces) | complete (budgets, burn-through class) | **frozen** in the tables; burn-through **T** | no jammer appears or moves in the play |
@@ -105,12 +107,20 @@ Each gap: what, why it matters, size (S / M / L), dependency.
   of many instants (slices of tool.loop.repoint_step_s as fallback), A2 the planned waveform at the true scan angle
   (h(theta) in the outcome), looks turned beyond their face lost and counted (lost/s), A4 re-plan on
   replan_attitude_deg = 2 deg; A3 (handover to the neighbouring face) stays with B.
+- **Status (13 December 2026): A3 handover per look CODED** with RT-5 (`Realtime_pointing_model.md` section 11.2 point
+  8, value #40 `handover`): a look turned beyond its face's scan limit is served by the face that sees it; the
+  receiving face's load is not checked (gap B).
 
 ### B. Online resource manager (R2)
 - Live accounting per face of energy / power, S and Ku time, processing; the ship's power shared live.
 - Online shedding (P5 then P4, never P1), just need, admission of new tracks (DI dynamic allocation).
 - Re-plan triggers: attitude (A4), environment change (a body or jammer entering), overload, new threat.
 - **L**. Needs A1 (loads move with the geometry) and, for the tracks, F.
+- **Status (14 December 2026): PARTLY done, not closed.** Done: heat followed in time in the play with the search
+  shed (P5 then P4) when the loop buffer is spent (TH-2, 12 December); the live allocator (RT-4: relief and face
+  rebalancing live), the margin from the live loads (RT-5), re-plan triggers and rate cap in the play (RT-6, RT-6b;
+  `Realtime_pointing_model.md` sections 10-13). Not yet: live energy / compute accounting per face, admission of new
+  tracks, the receiving face's load at a handover.
 
 ### C. Planning fast enough
 - Today 24-451 s per instant. Needed: seconds (re-plan at x1), sub-second for x100 or for the live preview.
@@ -118,10 +128,18 @@ Each gap: what, why it matters, size (S / M / L), dependency.
   start** (previous frequency and spacing, one evaluation), one assembly pass, Ku budget reused when its inputs did
   not change; or plans prepared along the scenario before the play (R4, the preparation pack).
 - **M-L**. A decision is needed: re-plan live, prepared plans, or both.
+- **Status (14 December 2026): decided and built as the real-time model** (user, 13 December 2026: plans played
+  without precomputation): RT-1 to RT-6b of `Realtime_pointing_model.md` (volume library prepared once, live waveform
+  choice and geometry, live allocator, engine hot update, triggers, updates off the play's path); the live model is
+  the Player's default. Open: RT-7 (the live model against exact slices, speed at x100) and RT-8 (background refiner,
+  only if RT-7 shows misses).
 
 ### D. Live environment in the play
 - Sky, body clutter, jamming per look from the geometry of the instant instead of the plan's frozen tables: the
   environment tables of rule-planner P1 become needed here (not for the planner's speed). **M**.
+- **Status (14 December 2026): sky and surface clutter live** with RT-3 / RT-4 (`Realtime_pointing_model.md`
+  sections 9-10: live sky per volume, surface clutter columns, background sky, coarse rise map), refreshed by the
+  RT-6 triggers. Not yet: jammers appearing or moving in the play (gap I).
 
 ### E. Ku confirmation in the play (R3, first part)
 - A detection triggers a Ku look in its direction (the face that sees it), its outcome drawn (Ku tables), a false
@@ -143,6 +161,8 @@ Each gap: what, why it matters, size (S / M / L), dependency.
   their band, counted, cecl/s in the Player); E10 corrected: a Ku look takes its TIME ON AIR in the queue (pulses x
   pulse length x margin, the plan's Ku TX time; it was pulses x PRI by mistake). Not in E: the confirmations in
   progress at a plan swap (lost).
+- **Status (12 December 2026)**: tests/test_confirm.py run and passing after three defects fixed (progress item
+  SK-E-fix).
 
 ### F. Tracking in the play (R3)
 - Initiation, a simple filter (alpha-beta or Kalman; `trackmodel` gives the accuracy laws), update looks scheduled by

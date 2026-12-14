@@ -3,6 +3,11 @@
 User, 13 December 2026. This page lists everything decided for the cells panel so that another model can carry out the
 work. It is the work order, not the final spec: the spec to write is `Documentation/game_ui/Cells_panel.md` (item 9).
 
+**Status (14 December 2026): done and merged** (13 December 2026). Where the work departs from this order, the spec
+`Cells_panel.md` rules: the block is `ship.cells` (not `ownship.cells`), the demo file `TEST_MOON_CELLS_DEMO.json`
+was dropped (a demo loadout in `TEST_MOON_MASS_RAID` instead), the KKV drawing simplified (K+ / three K quadrants),
+the module renamed `ui/common/cells_panel.py` (VLS -> cells, 14 December 2026).
+
 Context: RADARv6 is a simulation game of a fictional spaceship (never built, no real-world target). The launch cells
 (vertical launch system) panel is a display of the ship's launch cells: the player follows the inventory of the
 cells during a scenario. No launcher or weapon model exists in the code yet. This work covers the display and a

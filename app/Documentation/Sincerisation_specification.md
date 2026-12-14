@@ -85,7 +85,7 @@ classes), the absolute correctness of the exact calculation, the played speed of
 | SINC-b | done 10 Dec 2026: S1 (s1_engine.py: class loads over 600 s, tracks of Truth-geometry track files at 330, 430, 520 s with the plan of t_nav, A2) and S6 (C1 test of R1 h); TEST_MOON_KKV_ATTACK exact at t_nav redone headless (14.5 min) |
 | SINC-c | done 10 Dec 2026: S2 (9 test missions + TEST_MOON_VELOCITY_FRAME, exact redone 14.9 min), S3 (324 test tracks), S4 (2 missions) |
 | SINC-c2 | done 10 Dec 2026: S5 (false alarms per face, Pd of the true echoes; cumulative Pd and confirmation probability wait for R3) |
-| SINC-d | in progress (user, 10 Dec 2026: "advance in autonomy from D1 to D7, with the recommendations each time, save often"): section 7 |
+| SINC-d | findings D1-D8 (section 7), corrections coded and refrozen V6.55.0 then V6.55.1 (section 8; every raw S2 variant within tolerance, 8.6); closing on the user's call (progress page: state "user") |
 
 ## 7. SINC-d: findings D1-D7 (autonomous analysis, recommendations for the user)
 
@@ -117,7 +117,7 @@ and the refreeze only with the user's OK.
 | C6b | decision 23 revisited: a track served at the cheapest tenable level at or above its level (exact track_cost and fast cost) | coded: trackfile._cost_at_level, every tenable level at or above tried, the cheapest kept; S02 exact now monotonic (200 km 1.98e-6, was 9.17e-5) |
 | C12 | fast estimate: eclipse rho in the instant profiles (rho step 1 %, the last exact run's rho when known, else the estimate's own S slot share) | coded: cost_profile.eclipse_q ([tool.cost_profile] eclipse_rho_step 0.01, D), _eclipse_rho in the instant key, _live_allocation second pass at its own S slot share, calibration.measure / record / view_calibration with the exact's scheduler.slots.S (cost_estimate.ECLIPSE_KEY) |
 | C3 | live views: a DEGRADED / NOT_TENABLE fast estimate marked 'indicative: run the exact calculation'; S2 judges a saturated mission by its verdict; S2 absolute floor [tool.sinc] | coded: scene_view load status '... - indicative' and its tooltip; S2 compare() with face_abs_floor 0.01 (D) and judge_verdict for a saturated mission |
-| CV | MODEL_VERSION 6.55.0, change log, parameter file entries, journal, re-measure S2 / S3 / S5 with the d_findings tools, then propose the N3 | done except the N3, the refreeze and the TEST_MOON_KKV_ATTACK exact redone (the user's OK) |
+| CV | MODEL_VERSION 6.55.0, change log, parameter file entries, journal, re-measure S2 / S3 / S5 with the d_findings tools, then propose the N3 | done except the N3, the refreeze and the TEST_MOON_KKV_ATTACK exact redone (the user's OK); all three done the same night (8.3, 8.4) |
 
 ### 8.1 Measured after the corrections (10 December 2026, against the V6.54.0 exact snapshots)
 

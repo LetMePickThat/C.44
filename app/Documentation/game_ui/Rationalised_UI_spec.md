@@ -1,6 +1,8 @@
 # Rationalised UI: specification of the windows' chrome
 
-Status: prototype, 13 December 2026 (branch of the agent's worktree, not merged). Sections 1-10: the rationalised
+Status: merged into main on 13 December 2026 (`76fc581`; written first as a prototype on a branch of the agent's
+worktree). Later sections record later decisions and supersede the earlier ones where they differ: the current
+colours, fonts and sizes are those of `ui/theme/tokens.py` (sections 12-13). Sections 1-10: the rationalised
 look (v1). Section 11: the mission-software look (v2, branch `ui-mission-v2`), which replaces v1's palette and
 controls after the user's verdict on v1. Scope: the chrome of the three tools:
 menus, header lines, buttons, switches, value boxes, panels, tabs, status bars, dialogs, fonts and their colours.
@@ -11,8 +13,8 @@ The three tools:
 
 | Tool | Entry | Window | Main content |
 |---|---|---|---|
-| Scenario Editor | `scenario_tool.py` | `ui/gui/scenario_window.py` | `ui/suite/scenario_tab.py`, `sim_view.py` |
-| Radar Mission Preparation (RMP) | `main.py` | `ui/suite/main_window.py` | `prep_tab.py`, `profile_tab.py`, `results_tab.py`, `scene_view.py` |
+| Scenario Editor | `scenario_tool.py` | `ui/gui/scenario_window.py` | `ui/common/scenario_tab.py`, `sim_view.py` |
+| Radar Mission Preparation (RMP) | `main.py` | `ui/common/main_window.py` | `prep_tab.py`, `profile_tab.py`, `results_tab.py`, `scene_view.py` |
 | Radar Mission Player | `radar_player.py` | `ui/gui/player_window.py` | `sim_view.py`, `radar_layer.py` |
 
 This document is not the earlier proposal (`Game_UI_proposal.md`, rejected by the user as "too LLM in its design"):
@@ -23,7 +25,8 @@ gives them one set of rules, taken from what the reference displays actually do.
 
 ## 1. What the reference displays do
 
-Images in `Documentation/game_ui/Reference images/`. Only what can be seen in them is written here.
+Images in `Documentation/game_ui/Reference images/` (not in the repository). Only what can be seen in them is
+written here.
 
 ### 1.1 Palette: dark neutral, colour reserved for meaning
 
@@ -186,6 +189,9 @@ and about 40 inline `setStyleSheet` calls. Colours found in the chrome:
 
 ## 4. Palette of the chrome (`ui/theme/tokens.py`)
 
+v1 values, superseded by v2 (11.3) and then by section 12 (every surface `SURFACE` `#000000`); the current values
+are those of `ui/theme/tokens.py`.
+
 | Token | Hex | Role |
 |---|---|---|
 | `BG_0` | `#0b0d10` | menu bar, status bar, header line, splitter handles |
@@ -328,7 +334,8 @@ File tidied after the window fills it, Tools, Help, Exit / Ctrl+Q), `theme.pick`
 3. The Player's `No propagation yet` status (from `sim_view`): hide it in the Player?
 4. `UI size - / +`: same place in the three tools (top of the options, as in the RMP)?
 5. The `Calculate` / `|<` overlap below ~1700 px wide.
-6. When `ui/suite/` becomes `ui/common/`: two imports in `ui/theme/` follow (`controls`, `params_window`).
+6. When `ui/suite/` becomes `ui/common/`: two imports in `ui/theme/` follow (`controls`, `params_window`) (done at
+   the merge, `f185953`).
 
 ### 9.2 The user's answers (13 December 2026)
 
@@ -409,6 +416,10 @@ of a procedure; the tools have no equivalent).
 
 ### 11.3 Palette v2 (`ui/theme/tokens.py`)
 
+The surfaces below were replaced by section 12 (`BEZEL`, `BAND`, `KEY`, `DISPLAY`, `FIELD`, `FIELD_ALT` all
+`SURFACE` `#000000`, `KEY_HOVER` `#1c1f22`, `TOGGLE_OFF` `#3d4248`) and the fonts by Lucida Console 10 / 14 pt
+(section 12); lines, text levels and the meaning colours are unchanged in `ui/theme/tokens.py`.
+
 | Token | Hex | Role |
 |---|---|---|
 | `BEZEL` | `#141618` | window background, splitter handles |
@@ -469,7 +480,8 @@ replay was computed). Script: `rationalised/make_screenshots.py after_v2`.
    and keep their view colours.
 7. **The RMP's badges** (`ESTIMATE PAUSED - PLAN RUNNING`, the source badges) keep their own colours (annunciators
    with their own code); the narrower right column wraps the first one on two lines at 1600 px.
-8. The `Calculate` / `|<` overlap and the `ui/suite` -> `ui/common` imports: at the merge (9.2-5), unchanged.
+8. The `Calculate` / `|<` overlap and the `ui/suite` -> `ui/common` imports: at the merge (9.2-5), unchanged (the
+   imports followed at the merge, `f185953`).
 9. The Results tab: its side column squeezes the 3D VIEW panel's switches at 1600 px (already so in v1,
    `after_prep_results.png`); its keys `Monte-Carlo`, `Cancel`, `Report`, `Verify...` keep their desktop icons
    (from the code, not the menus): to remove with the user's OK.
@@ -523,8 +535,8 @@ replay was computed). Script: `rationalised/make_screenshots.py after_v2`.
 - **Axes marker:** a square of 96 px in the view's bottom left corner, thin lines, X / Y / Z in the HMI's red /
   green / cyan, grey letters (`view_notice.add_axes_marker`).
 - **Event marks** on the trajectories as flat 2D points (not shaded spheres: their cost).
-- **Columns of the Player:** options | ALARMS (`Alarms_panel.md`) | 3D view | INFO, VLS (`Cells_panel.md`), RADAR
-  STATUS (schematic in the commodity colours, `Schematic_colors.md`). The dividing lines are drawn by the columns
+- **Columns of the Player:** options | ALARMS (`Alarms_panel.md`) | 3D view | INFO, the launch cells (titled VLS on
+  screen, `Cells_panel.md`), RADAR STATUS (schematic in the commodity colours, `Schematic_colors.md`). The dividing lines are drawn by the columns
   (`chrome.rule_handles`): a column left of the view on its right edge, one right of it on its left edge, so every
   panel's top rule meets its line; the splitter handles stay, with no line.
 - **Message boxes:** no icon, no title bar (a normal window with its title taken off), grey 1 px border and square

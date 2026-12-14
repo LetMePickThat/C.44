@@ -1,7 +1,8 @@
 # Tracking domain of interest (DI): tracks live outside the search volumes
 
-Status: **framing** (opened 9 December 2026). Decisions of the user: `Decision_journal.md`, "Phase 6, 9 December 2026
-(night): tracks live outside the search volumes, domain of interest". Steps DI-0 to DI-4 below; every variable is
+Status: framed and coded (opened 9 December 2026; DI-0 to DI-4 done 9 December, tracking in the play SK-F and
+characterisation G coded 12-13 December, sections 6-7). Decisions of the user: `Decision_journal.md`, "Phase 6,
+9 December 2026 (night): tracks live outside the search volumes, domain of interest". Steps DI-0 to DI-4 below; every variable is
 asked to the user before coding.
 
 ## 1. Principle (user, 9 December 2026)
@@ -53,8 +54,8 @@ positions** (`share = gr["pos"] / p_all * n_targets`), in the volume's environme
 | DI-2 | threat score and common track parameters | **done** 9 Dec 2026 (section 3 bis) |
 | DI-3 | full framing with the user: DI (centre, radius), cut-offs (cost, threat), dynamic allocation, the slice from the live state, how each method represents it (exact slice, fast estimate, real time recalibrated), file format and migration of the missions, model version | **done** 9 Dec 2026 (section 3 bis) |
 | DI-4a-g | coding: threat score, level parameter sets and DI radius, domain and cut-offs, track file and cost of a track, peak of tracks and migration, scheduler / allocation / verdict, exact slice, fast estimate, GUI | **done** 9 Dec 2026 (sections 3 ter, 3 quater, 5; decision journal 14-24) |
-| DI-4h | tests of the physics, N3, refreeze, reference cases, MODEL_VERSION 6.54.0 (the user's OK, 9 Dec) | in progress |
-| DI-4i | documentation (this file, roadmap, decision journal), the user's on-screen check | documentation done 9 Dec; on-screen check: the user |
+| DI-4h | tests of the physics, N3, refreeze, reference cases, MODEL_VERSION 6.54.0 (the user's OK, 9 Dec) | **done** 9 Dec 2026 (N3 48.7 min, refrozen, reference V6.54.0) |
+| DI-4i | documentation (this file, roadmap, decision journal), the user's on-screen check | **done** 9 Dec 2026 (on-screen check OK, user) |
 
 ## 3 bis. DI-2: threat score (decided by the user on 9 December 2026, every value [D], refined after the MVP)
 
@@ -202,7 +203,7 @@ refreeze, reference cases, MODEL_VERSION 6.54.0, DI-4i docs and the user's check
 | Module | Role |
 |---|---|
 | `cms/threat.py` | score S = C^1/3 I^1/3 O^1/3 with floors and overrides, level with hysteresis, `level_params`, `di_radius_km`, `in_domain`, `protected`, `low_since`, `cut_reason`, `cost_per_threat` |
-| `radar/track/trackfile.py` | track file (load, save, validate), `sizing_class` (smallest RCS among the plausible classes), `virtual_volume`, `track_cost` (the exact load of one track on its face at its level, `_track_update` of the volume budget; a level the filter cannot hold for the class served at the first higher level, `level_served`) |
+| `radar/track/trackfile.py` | track file (load, save, validate), `sizing_class` (smallest RCS among the plausible classes), `virtual_volume`, `track_cost` (the exact load of one track on its face at its level, `_track_update` of the volume budget; a level the filter cannot hold for the class served at the first higher level, `level_served`; since SINC-d C6b the cheapest tenable level at or above it) |
 | `infra/mission.py` | `peak_bracket`, `migrate_tracking` (brackets -> peak at loading), `normalise_tracking` (also at the start of `optimizer.run`), `strip_derived` (save) |
 | `radar/track/tracking.py` | `track_file_loads` (every track priced, tracks over processes, cut-offs), loads added per face in `budget` (`track_file_energy`, `track_file_ku_time`, report `track_file`) |
 | `radar/plan/allocation.py` | a demand per kept track: tier `P3 track Lk` (may degrade the search: protected, or realloc_mode PRIO_TRACK) or `P4' track Lk (after the search)` |
@@ -217,8 +218,8 @@ refreeze, reference cases, MODEL_VERSION 6.54.0, DI-4i docs and the user's check
 | Method | Cost of a track | Allocation | State |
 |---|---|---|---|
 | Exact slice | `trackfile.track_cost` at its geometry (sky, clutter, jammer of its direction) | `allocation.solve` with the track demands, the search planned again | coded, tested on test track files |
-| Fast estimate | `cost_estimate.fast_track_cost` (cold sky; 1.00-1.21 x exact on 8 cases) | the live rule with the same demands | coded; environment gap to measure (phase SINC) |
-| Real time (RMPv2) | look tables (to come) | the online scheduler | not coded: R steps |
+| Fast estimate | `cost_estimate.fast_track_cost` (cold sky; 1.00-1.21 x exact on 8 cases) | the live rule with the same demands | coded; environment gap measured in SINC, jammer and T_sys of the direction added (SINC-d C456, V6.55.0) |
+| Real time (RMPv2) | look tables (to come) | the online scheduler | not coded: R steps (since 12 December 2026 the tracks are real tasks in the play, section 6) |
 | Recalibration fast / slice (DI-3e) | - | - | after the MVP |
 
 ### 5.4 Choices marked [D] for the user's review (decision journal 14-24)
@@ -238,6 +239,8 @@ infeasible-level rule (option 1, item 23), the speed of the track cost (option a
 - The real-time engine has no domain of interest yet; engine tracking never compared with the plan.
 - Confirmation and initiation stay in the volume that formed the detection; the hand-over of a track between faces
   is the face of its present direction (no hysteresis between faces).
+- Since (14 December 2026): the fast track cost takes the jammer and the T_sys of the track's direction (SINC-d
+  C456, V6.55.0; the clutter still out); the play has real tracks dropped out of the DI (section 6.4, point 8).
 
 ## 6. SK-F framing: tracking in the play, threat levels from the CMS, TWS, L10 (user, 12 December 2026)
 
@@ -375,3 +378,6 @@ returns the level and, for the display, its probable classes. Values [D].
   CMS's classes and the operator's work on the object are lost with it.
 - To frame: the manoeuvre gate and re-association before opening, the merging of duplicates, the hand-over of
   identity and classes from a lost track to the one that takes its object.
+- **Status (13 December 2026)**: studied in `Track_manoeuvre_study.md` and coded as its step TM-1 (manoeuvre gate,
+  manoeuvre detection, duplicate merge, re-offer, re-acquisition of a lost track keeping its number; section 9 there);
+  open: TM-2 (ownship translation) and TM-3 (separations, closely spaced KKVs).

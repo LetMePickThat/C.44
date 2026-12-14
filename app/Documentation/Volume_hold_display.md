@@ -4,6 +4,12 @@ Study and proposal, 13 December 2026 (user question: "when an attitude change ma
 we show it to the user? Study options, including a variant of the gauges developed earlier: green in the ranges held,
 red for the part not held"). No code written; values marked **[D]** are proposals for the user to set.
 
+**Status (14 December 2026):** the recommendation and the values of section 6 were validated provisionally by the user
+on 13 December 2026, and **H1 + H3 are coded** (`e68db93`): `radar/rf/hold.py` (`HoldMap`), the label line in
+`ui/common/sim_view.py`, the values in `[tool.display.hold]` of `radar_system.toml` (status D; the keys drop the
+`hold_` prefix of section 6, e.g. `tool.display.hold.grid_res_deg`, plus `color_transient` / `color_planned` /
+`color_structural`). H2, H4-H7 not done.
+
 ---
 
 ## 1. What "not held" means
@@ -18,7 +24,7 @@ out to the asked range at the asked revisit. It is **not held** there for one of
 | `MASKED` | a face can scan it but the ship's structure blocks it (blockage loss above `env.BLOCK_MASK_DB`) | `radar/rf/environment.blockage` per face, fixed in the ship frame (as `optimizer._environment` uses it) | per direction |
 | `SHORT` | scanned, but the range reached is below the asked range: the waveform was reserved at the planned scan angle theta_i and is played at the true angle theta (gap A2), so the range held is `R_plan x h(theta) / h(theta_i)` (`radar/loop/outcome.py`: `+40 log10(h(theta)/h(theta_i))` on the SNR, i.e. range proportional to h); after a re-plan, the plan's own share held (rho, reach at full pulse, the ground) | `outcome` scan factor, the plan result, `geometry.held_ratio_function` (mission prep) | per direction |
 | `LATE` | scanned at the right range but not often enough: the time since the last search look on the scan position exceeds the asked revisit | `RadarPlayer._rev_last` (per scan position, already kept for `played_rr`), `played_rr()` p99 per volume | per scan position, per volume |
-| `SHED` | the scheduler dropped the volume's tasks: thermal shedding of the face (P5 then P4 by `search_priority`, `FaceThermal.level`), looks lost by rotation (`lost_per_s`, gap A3: a pointing turned beyond its face is not transmitted, no handover before gap B) | `RadarPlayer.thermal()`, `rates()["lost_per_s"]` (per face today) | per face, per volume (after a small change, see 3.3) |
+| `SHED` | the scheduler dropped the volume's tasks: thermal shedding of the face (P5 then P4 by `search_priority`, `FaceThermal.level`), looks lost by rotation (`lost_per_s`, gap A3: a pointing turned beyond its face is not transmitted, no handover before gap B; since RT-5 the look is handed to the face that sees it, `Realtime_pointing_model.md` value #40) | `RadarPlayer.thermal()`, `rates()["lost_per_s"]` (per face today) | per face, per volume (after a small change, see 3.3) |
 
 Two regimes matter for the display, because they do not have the same meaning for the player:
 

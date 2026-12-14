@@ -20,12 +20,13 @@ the Info box. Nothing is written, and the radar and the simulation do not read t
 | V2 | Scenario check of `ship.cells` and its tests | done |
 | V3 | Colour tokens, drawn panel (`ui/common/cells_panel.py`) | done |
 | V4 | Player: box above RADAR STATUS, data path, click to Info | done |
-| V5 | Demo scenario | dropped (user, 13 December 2026) |
+| V5 | Demo scenario | dropped (user, 13 December 2026); a demo loadout was then put in TEST_MOON_MASS_RAID (section 6) |
 | V6 | Colour page, final specification | done |
 
-Work branch: `vls-panel`, to be merged into `main`. Tests (`tests/test_cells.py`) are written, not run: the user runs
-the battery after this work. Checked by eye only, offscreen: the panel at three widths, its place in the Player and
-the Info rows of a clicked cell. The panel has not been seen with a scenario opened and the radar running.
+Work branch: `vls-panel`, merged into `main` on 13 December 2026 (`6e0a1af`). Tests (`tests/test_cells.py`): 17
+passed on 14 December 2026 (after the VLS -> cells rename). Checked by eye only, offscreen: the panel at three widths,
+its place in the Player and the Info rows of a clicked cell. The panel has not been seen with a scenario opened and
+the radar running.
 
 ## 1. Layout
 
@@ -37,10 +38,12 @@ the Info rows of a clicked cell. The panel has not been seen with a scenario ope
 - Column letters above each magazine, row numbers 1-8 on its left. Gaps between packs, a wider one between the
   magazines. Square cells on black.
 - Proportions of the prototype image, in cell sides (s): 0.13 s between cells, 0.78 s between packs across,
-  0.45 s between packs down. s from the width, 14 to 32 px at HMI SIZE 100 % **[D]**. The type code is sized to the
-  cell (not below 7 px; no code in a smaller cell).
+  0.45 s between packs down (the gap between the magazines since narrowed, section 4). s from the width, 14 to 32 px
+  at HMI SIZE 100 % **[D]** (superseded: section 4). The type code is sized to the cell (not below 7 px; no code in a
+  smaller cell).
 - The height depends on the width only (and on the number of summary lines). The panel does not narrow below the
-  grid at 14 px (about 325 px at HMI SIZE 100 %).
+  grid at 14 px (about 325 px at HMI SIZE 100 %) (superseded: its least side is `CELL_MIN` = 24 px x HMI SIZE,
+  section 4).
 
 ## 2. Scenario block
 
@@ -97,19 +100,23 @@ All colours are tokens of `ui/theme/tokens.py`.
   round's, the last place still loaded: only that quadrant takes the state's fill and frame, the cell stays a loaded
   cell **[D]** (user, 13 December 2026: the colour on the K's quadrant only).
 - The gap between the two magazines narrowed (2.4 -> 0.8 cell sides) to widen the cells.
-- Cell side 1.5 x a standard key's height (32 px at HMI SIZE 100 %, following HMI SIZE; user 13 December 2026; before: 24 to 40 px (raised from 14-32 so that a quadrant holds a readable K); the Player's right column is at least the panel's least width (about 550 px at 100 %, the Info column's former width); the panel's least width
-  grows accordingly.
+- Cell side 1.5 x a standard key's height (32 px at HMI SIZE 100 %, following HMI SIZE; user 13 December 2026;
+  before: 24 to 40 px, raised from 14-32 so that a quadrant holds a readable K); the Player's right column takes the
+  panel's width at that side when there is room (`decided_width`). On a narrow screen (14 December 2026,
+  `Rationalised_UI_spec.md` 13.1) the side shrinks toward `CELL_MIN` = 24 px x HMI SIZE (`least_width`) instead of
+  the cells being cut.
 - Summary under the magazines, one line per load: rounds left / rounds at start, e.g. `K+ 61 / 64`,
   `K 158 / 164 (56 cells x3)`.
 
 ## 5. Info box
 
-A cell has no selection outline. A click on a cell shows: cell, magazine, pack, type, state, rounds (left / places), booster. A click on a body in
-the 3D view replaces it.
+A cell has no selection outline. A click on a cell shows: cell, magazine, pack, type, state, rounds (left / places),
+booster. A click on a body in the 3D view replaces it.
 
 ## 6. Demo scenario
 
-TEST_MOON_MASS_RAID carries a demo loadout (user, 13 December 2026): rows 1-4 K+ (A1-P4), rows 5-8 K (A5-P8), every state, partly spent K cells. Other scenarios have no `cells` block: the grid is drawn empty with "NO VLS DATA".
+TEST_MOON_MASS_RAID carries a demo loadout (user, 13 December 2026): rows 1-4 K+ (A1-P4), rows 5-8 K (A5-P8), every
+state, partly spent K cells. Other scenarios have no `cells` block: the grid is drawn empty with "NO VLS DATA".
 
 ## 7. Hooks for a later model
 
@@ -123,4 +130,4 @@ inventory.
   mission plans stale (the Player then plays with RULES LIGHT online and says so).
 - The right column's height: with the cells box (about 220 px at 420 px wide), the Info box is shorter, more so with
   RADAR STATUS running. To judge in the Player.
-- No scenario has a `ship.cells` block (no demo): the panel shows "NO VLS DATA" until one is added (section 2).
+- Only TEST_MOON_MASS_RAID has a `ship.cells` block (section 6); the other scenarios show "NO VLS DATA".

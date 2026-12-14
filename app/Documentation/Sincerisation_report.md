@@ -2,6 +2,8 @@
 
 Generated 2026-12-10 09:03 by tools/sinc/report.py from tools/sinc/results/. Test values only: the gaps measure each model against the exact calculation (the arbiter), never the radar's performance. Tolerances: radar_system.toml [tool.sinc] (D, MVP values; Sincerisation_specification.md).
 
+**Note (14 December 2026):** this report is the state before the SINC-d corrections (model V6.54.0). The gaps D1-D8 were corrected (D3 accepted, marked 'indicative') the same day and night (V6.55.0, then V6.55.1); the figures after them are in Sincerisation_specification.md sections 8.1-8.6 (every raw S2 variant within tolerance at V6.55.1).
+
 ## Synthesis for SINC-d (10 December 2026)
 
 **Within tolerance**: S1 the engine against the plan (search and calibration x1.000, confirmation 0.97-1.03, the tracks
