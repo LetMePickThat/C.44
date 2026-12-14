@@ -128,3 +128,100 @@ def warm_up(force: bool = False) -> float:
         LiveSim(_warm_scenario(n)).run()
     _WARM["done"], _WARM["s"] = True, time.perf_counter() - t0
     return _WARM["s"]
+
+
+# ---------------------------------------------------------------------- the worker (RTT-1 task 3)
+class StreamWorker:
+    """A TruthStream advanced in a thread of its own so that its record stays sim.stream.lead_s ahead of the played
+    instant (set_play), sim.stream.chunk_s at a time, waiting sim.stream.idle_ms when the lead is reached. The
+    readers read the record without the lock (it only grows past t_avail; a seek back bumps the epoch). lag: the
+    lead under sim.stream.lead_min_s while the run goes on (the play clock waits, TRUTH LAG). The numba kernels
+    release the GIL (nogil), the parallel ones run under fast.PAR_LOCK."""
+
+    def __init__(self, stream: TruthStream, lead_s: Optional[float] = None, chunk_s: Optional[float] = None):
+        import threading
+        from infra.params import P
+        self.stream = stream
+        self.lead_s = float(P.get("sim.stream.lead_s") if lead_s is None else lead_s)
+        self.lead_min_s = float(P.get("sim.stream.lead_min_s"))
+        self.chunk_s = float(P.get("sim.stream.chunk_s") if chunk_s is None else chunk_s)
+        self.idle_s = 1e-3 * float(P.get("sim.stream.idle_ms"))
+        self.lock = threading.RLock()                    # around every change of the stream
+        self._wake = threading.Event()
+        self._stop = threading.Event()
+        self._paused = False
+        self.t_play = 0.0
+        self.error: Optional[BaseException] = None
+        self._thread = threading.Thread(target=self._run, name="truth-stream", daemon=True)
+
+    # ------------------------------------------------------------------ control
+    def start(self) -> "StreamWorker":
+        self._thread.start()
+        return self
+
+    def stop(self, timeout: float = 5.0) -> None:
+        self._stop.set()
+        self._wake.set()
+        if self._thread.is_alive():
+            self._thread.join(timeout)
+
+    @property
+    def alive(self) -> bool:
+        return self._thread.is_alive()
+
+    def pause(self) -> None:
+        self._paused = True
+
+    def resume(self) -> None:
+        self._paused = False
+        self._wake.set()
+
+    def set_play(self, t: float) -> None:
+        """The played instant (the radar engine's): the worker keeps the record lead_s ahead of it."""
+        self.t_play = float(t)
+        self._wake.set()
+
+    def seek(self, t: float) -> float:
+        """A seek of the play to t: the stream back to its checkpoint before t (or on to t), the played instant
+        set; returns t_avail."""
+        with self.lock:
+            got = self.stream.seek(t)
+        self.set_play(t)
+        return got
+
+    def ensure(self, t: float) -> bool:
+        """The record covers t when this returns True (advanced here, in the caller's thread, if the worker is
+        behind); False when the run ended before t."""
+        if self.stream.t_avail >= t - 1e-9:
+            return True
+        with self.lock:
+            return self.stream.ensure(t)
+
+    # ------------------------------------------------------------------ state
+    @property
+    def target(self) -> float:
+        return min(self.t_play + self.lead_s, self.stream.duration)
+
+    @property
+    def lead(self) -> float:
+        return self.stream.t_avail - self.t_play
+
+    @property
+    def lag(self) -> bool:
+        """TRUTH LAG: the record less than lead_min_s ahead of the played instant while the run goes on."""
+        st = self.stream
+        return not st.done and self.lead < min(self.lead_min_s, st.duration - self.t_play) - 1e-9
+
+    # ------------------------------------------------------------------ the thread
+    def _run(self) -> None:
+        st = self.stream
+        try:
+            while not self._stop.is_set():
+                if self._paused or st.done or st.t_avail >= self.target - 1e-9:
+                    self._wake.wait(self.idle_s)
+                    self._wake.clear()
+                    continue
+                with self.lock:
+                    st.advance_to(min(st.t_avail + self.chunk_s, self.target))
+        except BaseException as e:                       # (kept for the owner: the play shows it, never silent)
+            self.error = e

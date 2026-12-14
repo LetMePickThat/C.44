@@ -5,7 +5,7 @@ import numpy as np
 
 from sim import document
 from truth import propagate as prop
-from truth.stream import TruthStream
+from truth.stream import StreamWorker, TruthStream
 
 APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -66,3 +66,34 @@ def test_warm_up_compiles_the_propagation_kernels():
                  "grid_at3", "pointing"):
         assert getattr(fast, name).signatures, name
     assert stream.warm_up() == 0.0
+
+
+def test_worker_keeps_the_lead_and_stops():
+    """RTT-1 task 3: the worker keeps the record sim.stream.lead_s ahead of the played instant (not more than one
+    chunk beyond), follows the played instant, no lag once there, stops cleanly; run to the end through it, the
+    truth equals propagate()'s to the bit."""
+    import time
+    sc = _scenario()
+    ref = prop.propagate(sc)
+    w = StreamWorker(TruthStream(sc)).start()
+    try:
+        def wait_for(cond, timeout=30.0):
+            t0 = time.perf_counter()
+            while not cond():
+                assert time.perf_counter() - t0 < timeout and w.error is None
+                time.sleep(0.01)
+        wait_for(lambda: w.stream.t_avail >= w.lead_s - 1e-9)
+        time.sleep(0.1)
+        assert w.stream.t_avail <= w.lead_s + w.chunk_s + 1e-9 and not w.lag
+        w.set_play(100.0)
+        wait_for(lambda: w.stream.t_avail >= 110.0 - 1e-9)
+        assert not w.lag
+        w.seek(50.0)
+        assert w.stream.epoch == 1
+        wait_for(lambda: w.stream.t_avail >= 60.0 - 1e-9)
+        w.set_play(w.stream.duration)
+        wait_for(lambda: w.stream.done)
+    finally:
+        w.stop()
+    assert not w.alive and w.error is None
+    _same(w.stream.truth(), ref)

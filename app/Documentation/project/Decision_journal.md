@@ -4018,3 +4018,7 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
 - Task 2: `truth/stream.warm_up()` runs two 20 s warm-up scenarios (2 and parallel_min_rows RVs launched and
   standalone, turning-frame and inertial burns) once per process: every propagation kernel compiled or loaded (0.6 s
   from the numba cache). Test `test_warm_up_compiles_the_propagation_kernels` passed; the two task 1 tests passed.
+- Task 3: `truth/stream.StreamWorker`: the stream advanced in a thread, chunk_s at a time up to played + lead_s,
+  idle_ms wait at the lead, `lag` (TRUTH LAG under lead_min_s), pause / resume / stop, seek and ensure under its lock,
+  errors kept for the owner. Keys `[sim.stream]` lead_s 10 s, lead_min_s 2 s, chunk_s 1 s, idle_ms 5 ms ([D]) in
+  `radar_system.toml`. Test `test_worker_keeps_the_lead_and_stops` passed.

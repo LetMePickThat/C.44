@@ -1473,6 +1473,12 @@ ignition_sigma_s = { value = 0.05, unit = "s", status = "V", source = "dispersio
 motor_accel_sigma_pct = { value = 1.0, unit = "%", status = "V", source = "dispersion step 4: standard deviation of the main motor acceleration around motor_accel_mps2, in percent, not clipped (3 sigma below 100 %); the delta-v motor_dv_mps stays fixed, the burn time = dv / accel per RV (user, 6 Dec 2026)", date = "2026-12-06" }
 turn_step_s = { value = 0.01, unit = "s", status = "V", source = "truth sub-step while a launched RV under thrust is still turning (pitch-over): the nose may turn 36 deg in a 0.1 s step (user, 6 Dec 2026)", date = "2026-12-06" }
 
+[sim.stream]            # the truth propagated while the scenario plays (phase RTT, Documentation/truth/Realtime_truth_specification.md)
+lead_s     = { value = 10.0, unit = "s", status = "D", source = "RTT-0 V1: target lead of the truth stream (t_avail) over the played instant, simulated seconds: one checkpoint interval; at x100 a tenth of a wall second (user, 14 December 2026)", date = "2026-12-14" }
+lead_min_s = { value = 2.0, unit = "s", status = "D", source = "RTT-0 V2: below this lead the play clock waits and the Player shows TRUTH LAG (no silent slow-down); above the engine's look-ahead plus one record interval (user, 14 December 2026)", date = "2026-12-14" }
+chunk_s    = { value = 1.0, unit = "s", status = "D", source = "RTT-1: simulated time the stream's worker advances per turn; the geometry and the surfaces table are computed on this block (user, 15 December 2026; to measure at RTT-1 task 4)", date = "2026-12-15" }
+idle_ms    = { value = 5.0, unit = "ms", status = "D", source = "RTT-1: the worker's wait when the lead is reached (no busy loop) (user, 15 December 2026)", date = "2026-12-15" }
+
 [sim.oracle]            # the world's answer to a look of the radar in the loop (step 6.4-1 d, Documentation/radar/Radar_in_the_loop_specification.md)
 beam_cone_hpbw = { value = 3.0, unit = "HPBW", status = "V", source = "O1: a body within this many half-power beam widths of the beam axis gives an echo (main lobe and first side lobes, weighed by the antenna gain in 6.4-3), none beyond (user, 6 Dec 2026)", date = "2026-12-06" }
 
