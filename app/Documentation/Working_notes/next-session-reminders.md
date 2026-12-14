@@ -9,9 +9,9 @@ metadata:
 
 At the start of the next session, remind the user (in French) of:
 
-**14 Dec 2026, middle-button pan in the global view**: the follow of a centred body put the camera back on it each frame and undid the pan; now no follow while the middle button is held, then the pan kept as an offset from the body (Recenter view / a new centre: back on it). Not seen on screen: user to check (global view centred on the ship / an object / the central body, playing and paused).
+**14 Dec 2026, middle-button pan in the global view**: the follow of a centred body put the camera back on it each frame and undid the pan; now no follow while the middle button is held, then the pan kept as an offset from the body (Recenter view / a new centre: back on it). CHECKED on screen by the user (14 Dec).
 
-**14 Dec 2026, live update BrokenProcessPool fixed**: the Player started by pythonw (launchers) has no stderr; the RT-6b worker's faulthandler.enable() raised in its initializer and broke the pool at the first update (confirmed: pythonw detached, RuntimeError sys.stderr is None). Now the worker's native-crash stack goes to cache/radar/rt/update_worker_faults.log when there is no stderr. User to retry in the Player; the log also serves the unreproduced segfault.
+**14 Dec 2026, live update BrokenProcessPool fixed**: the Player started by pythonw (launchers) has no stderr; the RT-6b worker's faulthandler.enable() raised in its initializer and broke the pool at the first update (confirmed: pythonw detached, RuntimeError sys.stderr is None). Now the worker's native-crash stack goes to cache/radar/rt/update_worker_faults.log when there is no stderr. CHECKED in the Player by the user (14 Dec: updates pass); the log also serves the unreproduced segfault.
 
 **14 Dec 2026, narrow screens (38f132c)**: Player / Scenario Editor columns fitted to a 16:10 screen (Rationalised_UI_spec.md 13.1), 32:9 meant unchanged; NOT seen on screen: user to check on both screens (all columns visible, cells whole, HMI SIZE 80/100/125 %, handles dragged, editor too). Possible [D] if wanted: player view least 400 px, ALARMS least ~120 px, CELL_MIN 24 px.
 
