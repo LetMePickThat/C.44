@@ -4015,3 +4015,6 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   written, not run: `tests/test_stream.py::test_stream_in_chunks_equals_propagate`,
   `::test_stream_seek_back_then_on_equals_propagate`.
 
+- Task 2: `truth/stream.warm_up()` runs two 20 s warm-up scenarios (2 and parallel_min_rows RVs launched and
+  standalone, turning-frame and inertial burns) once per process: every propagation kernel compiled or loaded (0.6 s
+  from the numba cache). Test `test_warm_up_compiles_the_propagation_kernels` passed; the two task 1 tests passed.

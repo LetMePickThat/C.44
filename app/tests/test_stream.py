@@ -51,3 +51,18 @@ def test_stream_seek_back_then_on_equals_propagate():
     st.seek(st.duration)                                   # forward: no restore
     assert st.epoch == 1 and st.done
     _same(st.truth(), ref)
+
+
+def test_warm_up_compiles_the_propagation_kernels():
+    """RTT-1 task 2: the warm-up at load goes through every kernel of the propagation, serial and parallel (no
+    compilation left for the play); a second call does nothing."""
+    import pytest
+    from truth import fast, stream
+    if not fast.USE_NUMBA:
+        pytest.skip("numba off: nothing to compile")
+    stream.warm_up(force=True)
+    for name in ("gravity", "gravity_par", "rk4_step", "rv_control_all", "rv_control_par", "thrust_attitude_all",
+                 "thrust_attitude_par", "pn_command", "pn_update_all", "impacts", "fleet_step_all", "quats_of",
+                 "grid_at3", "pointing"):
+        assert getattr(fast, name).signatures, name
+    assert stream.warm_up() == 0.0

@@ -87,3 +87,44 @@ class TruthStream:
         if t >= self.sim.t - 1e-9:
             return None
         return float(self.sim.checkpoint_before(t)["t"])
+
+
+# ---------------------------------------------------------------------- kernels warmed up at load (RTT-1 task 2)
+def _warm_scenario(n_rv: int) -> dict:
+    """A short scenario that goes through the compiled kernels of the propagation (truth/fast.py): a ship launching
+    n_rv RVs at a target that burns in a turning frame then inertially, a group of n_rv standalone guided RVs;
+    n_rv >= sim.parallel_min_rows takes the parallel kernels, fewer the serial ones."""
+    from truth import scenario as scn
+    sc = {"meta": {"name": "warm-up", "epoch_utc": "2050-01-01T00:00:00Z", "duration_s": 20.0},
+          "ship": {"orbit": {"type": "elements", "a_km": 7000.0, "e": 0.0, "i_deg": 51.6, "raan_deg": 0.0,
+                             "argp_deg": 0.0, "nu_deg": 0.0},
+                   "launches": [{"t_s": 1.0, "n": n_rv, "target": "K1", "block": "auto"}]},
+          "objects": [{"id": "K1", "class": "SHIP",
+                       "state": {"type": "relative", "range_km": 300.0, "phi_deg": 0.0, "eps_deg": 90.0,
+                                 "v_close_mps": 2000.0},
+                       "manoeuvres": [{"type": "burn", "t_s": 0.0, "duration_s": 5.0, "accel_mps2": [0.0, 0.0, 1.0],
+                                       "frame": "rtn"},
+                                      {"type": "burn", "t_s": 5.0, "duration_s": 5.0, "accel_mps2": [0.0, 1.0, 0.0],
+                                       "frame": "inertial"}]}],
+          "groups": [{"id": "G1", "class": "RV", "n": n_rv, "around": "K1", "pos_sigma_m": 500.0,
+                      "vel_sigma_mps": 5.0, "manoeuvres": [{"type": "pn", "t_s": 0.0}]}]}
+    return scn.normalise(sc)
+
+
+_WARM = {"done": False, "s": 0.0}
+
+
+def warm_up(force: bool = False) -> float:
+    """Run the warm-up scenarios once per process (serial and parallel kernels), so that no compilation (a new code
+    version or install: several seconds) and no cache load falls in the play; returns the seconds it took (0 when
+    already done)."""
+    import time
+    from truth import fast
+    if (_WARM["done"] and not force) or not fast.USE_NUMBA:
+        return 0.0
+    from truth import propagate as prop
+    t0 = time.perf_counter()
+    for n in (2, max(2, prop.PARALLEL_MIN_ROWS)):
+        LiveSim(_warm_scenario(n)).run()
+    _WARM["done"], _WARM["s"] = True, time.perf_counter() - t0
+    return _WARM["s"]
