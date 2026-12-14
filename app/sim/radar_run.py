@@ -161,45 +161,91 @@ def prepare(path: str, progress_cb: Optional[Callable[[str, float], None]] = Non
     return Setup(path, inputs, oracle, duration, mission_t, plan_cache, seed, plan_set, notice, played)
 
 
+def _surface_types(sc: dict) -> dict:
+    meta = sc["meta"]
+    return {"sun": meta.get("sun_type", "sun"), "earth": meta.get("earth_type", "earth"), "moon": "moon"}
+
+
+def surface_row(g, i: int, types: dict) -> tuple:
+    """The bodies' surfaces in the ship frame at the instant i of the geometry g (radar/loop/ground.py): every body
+    of a surface type not hidden behind a nearer one (as sky_at)."""
+    from radar.rf import environment as env
+    row = []
+    dirs = g.body_dir_ship[i] / np.linalg.norm(g.body_dir_ship[i], axis=1)[:, None]
+    for k, b in enumerate(g.body_names):
+        typ = types.get(b)
+        if typ not in env.SURFACES:
+            continue
+        rng, rad = float(g.body_range_km[i, k]), float(g.body_radius_deg[i, k])
+        if any(float(g.body_range_km[i, j]) < rng                 # (hidden behind a nearer body: as sky_at)
+               and math.degrees(math.acos(float(np.clip(dirs[k] @ dirs[j], -1.0, 1.0)))) + rad
+               <= float(g.body_radius_deg[i, j]) for j in range(len(g.body_names)) if j != k):
+            continue
+        rad_km, gam = env.SURFACES[typ]
+        d = np.asarray(g.body_dir_ship[i, k], float)
+        d = d / np.linalg.norm(d)
+        a = math.radians(float(g.body_radius_deg[i, k]))
+        row.append(env.Surface(b.upper(), tuple(float(x) for x in d), rad_km, rad_km / math.sin(a),
+                               tuple(10.0 ** (x / 10.0) for x in gam), None, None))
+    return tuple(row)
+
+
 def _surfaces_at_fn(sc: dict, truth, duration_s: Optional[float] = None):
     """t -> the bodies' surfaces in the ship frame of the scenario's sky at t (radar/loop/ground.py): a table over the whole
     run every ground.SKY_STEP_S, the geometry of every sample computed at once (display speed, user 12 December
     2026: the sky computed one instant at a time cost about 0.3 s of the engine thread per wall second at x100); the
     nearest sample is read (the gate samples the sky every SKY_STEP_S already)."""
-    from radar.rf import environment as env
     from radar.loop.ground import SKY_STEP_S
     from truth import geometry as geo
     end = float(truth.t_s[-1]) if duration_s is None else float(duration_s)
     ts = np.arange(0.0, end + SKY_STEP_S, SKY_STEP_S)
-    meta = sc["meta"]
-    types = {"sun": meta.get("sun_type", "sun"), "earth": meta.get("earth_type", "earth"), "moon": "moon"}
+    types = _surface_types(sc)
     table = []
     for i0 in range(0, len(ts), 2000):               # (in chunks: the geometry carries every object too)
         g = geo.geometry(sc, truth, ts[i0:i0 + 2000])
         for i in range(len(g.body_dir_ship)):
-            row = []
-            dirs = g.body_dir_ship[i] / np.linalg.norm(g.body_dir_ship[i], axis=1)[:, None]
-            for k, b in enumerate(g.body_names):
-                typ = types.get(b)
-                if typ not in env.SURFACES:
-                    continue
-                rng, rad = float(g.body_range_km[i, k]), float(g.body_radius_deg[i, k])
-                if any(float(g.body_range_km[i, j]) < rng                 # (hidden behind a nearer body: as sky_at)
-                       and math.degrees(math.acos(float(np.clip(dirs[k] @ dirs[j], -1.0, 1.0)))) + rad
-                       <= float(g.body_radius_deg[i, j]) for j in range(len(g.body_names)) if j != k):
-                    continue
-                rad_km, gam = env.SURFACES[typ]
-                d = np.asarray(g.body_dir_ship[i, k], float)
-                d = d / np.linalg.norm(d)
-                a = math.radians(float(g.body_radius_deg[i, k]))
-                row.append(env.Surface(b.upper(), tuple(float(x) for x in d), rad_km, rad_km / math.sin(a),
-                                       tuple(10.0 ** (x / 10.0) for x in gam), None, None))
-            table.append(tuple(row))
+            table.append(surface_row(g, i, types))
     step = SKY_STEP_S
 
     def at(t: float) -> tuple:
         return table[int(min(max(round(float(t) / step), 0), len(table) - 1))]
     return at
+
+
+class StreamSurfaces:
+    """The surfaces table of a truth stream (RTT-1 task 5, user 15 December 2026): its rows made from the stream's
+    geometry as it grows (no geometry of its own: the sky step ground.SKY_STEP_S is the record interval), the same
+    rows as _surfaces_at_fn's table at the same instants. at(t): the nearest sample, as _surfaces_at_fn's."""
+
+    def __init__(self, stream):
+        from radar.loop.ground import SKY_STEP_S
+        from infra.params import P
+        if stream.geo is None:
+            raise ValueError("StreamSurfaces needs a TruthStream(with_geometry=True)")
+        if abs(SKY_STEP_S - float(P.get("sim.log_step_s"))) > 1e-12:
+            raise ValueError("StreamSurfaces needs tool.loop.ground_sky_step_s = sim.log_step_s")
+        self.stream, self.step = stream, SKY_STEP_S
+        self.types = _surface_types(stream.sc)
+        self.table: list = []
+        self._cuts = 0                                   # seeks back of the geometry taken into account
+
+    def update(self) -> None:
+        """Rows for the instants whose geometry exists (a seek back drops those after it)."""
+        geo = self.stream.geo
+        if len(geo.cuts) > self._cuts:                   # seeks back since the last call: rows after the lowest cut
+            del self.table[min(geo.cuts[self._cuts:]):]
+            self._cuts = len(geo.cuts)
+        n = geo.n
+        if len(self.table) > n:
+            del self.table[n:]
+        if len(self.table) < n:
+            g = geo.view()
+            for i in range(len(self.table), n):
+                self.table.append(surface_row(g, i, self.types))
+
+    def at(self, t: float) -> tuple:
+        self.update()
+        return self.table[int(min(max(round(float(t) / self.step), 0), len(self.table) - 1))]
 
 
 def _online_start_plan(mission: dict, sc: dict, truth, t: float, cache: str, say, stage_cb) -> dict:

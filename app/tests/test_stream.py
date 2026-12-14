@@ -122,3 +122,25 @@ def test_geometry_block_by_block_equals_whole():
             assert a.shape == b.shape and np.array_equal(a, b, equal_nan=True), f.name
         else:
             assert a == b, f.name
+
+
+def test_stream_surfaces_equal_the_whole_table():
+    """RTT-1 task 5: the surfaces table made from the stream's geometry as it grows (seek back included) gives the
+    same rows as the table of the whole run (sim/radar_run._surfaces_at_fn) at every sample."""
+    from sim import radar_run as rr
+    sc = _scenario()
+    whole = rr._surfaces_at_fn(sc, prop.propagate(sc))
+    st = TruthStream(sc, with_geometry=True)
+    srf = rr.StreamSurfaces(st)
+    t, seeked = 0.0, False
+    while not st.done:
+        t += 1.0
+        st.advance_to(t)
+        srf.update()
+        if t == 150.0 and not seeked:
+            st.seek(40.0)
+            t, seeked = 40.0, True
+    srf.update()
+    assert len(srf.table) == int(st.duration) + 1
+    for k in range(len(srf.table)):
+        assert srf.at(float(k)) == whole(float(k)), k

@@ -4039,3 +4039,7 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   values as the committed geometry on RV_ATTACK, MASS_RAID, BASIC, INTERCEPTION (all fields, 600 instants); stream test
   passed. Per 1 s block: MASS_RAID 1.5 ms (10.2 at first), RV_ATTACK 0.9 ms; at x100 ~0.15 s of CPU per wall second.
   To revisit at RTT-5: an event that adds rows (a KV launched in play) needs the prep again.
+- Task 5: `sim/radar_run.StreamSurfaces`: the surfaces table made from the stream's geometry as it grows (no geometry
+  of its own: ground_sky_step_s = log_step_s, checked), rows dropped after a seek back (`GeometryStream.cuts`);
+  `surface_row` split out of `_surfaces_at_fn` (unchanged otherwise). Test `test_stream_surfaces_equal_the_whole_table`
+  passed (every sample equal, seek back included).

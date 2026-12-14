@@ -114,6 +114,8 @@ class GeometryStream:
         self.arrays: Optional[dict] = None
         self.static: Optional[dict] = None
         self.prep = None                                 # truth.geometry.geometry_prep (the rows are fixed by the run)
+        self.cuts: list = []                             # the record indices of the seeks back (readers that build
+                                                         # on the geometry drop what follows the lowest new one)
 
     def _alloc(self, g) -> None:
         import dataclasses
@@ -155,6 +157,7 @@ class GeometryStream:
     def truncate(self, j: int) -> None:
         """A seek back: the geometry after the record j dropped (computed again as the record grows)."""
         self.n = min(self.n, j)
+        self.cuts.append(self.n)
 
     def view(self):
         """truth.geometry.Geometry of the records computed so far (views of the arrays)."""
