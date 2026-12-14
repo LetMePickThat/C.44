@@ -25,8 +25,8 @@ from typing import Optional
 
 from PyQt5.QtCore import Qt, QTimer
 from PyQt5.QtGui import QKeySequence
-from PyQt5.QtWidgets import (QActionGroup, QFileDialog, QFrame, QHBoxLayout, QLabel, QMainWindow, QMenu, QMessageBox,
-                             QShortcut, QSplitter, QVBoxLayout, QWidget)
+from PyQt5.QtWidgets import (QActionGroup, QApplication, QFileDialog, QFrame, QHBoxLayout, QLabel, QMainWindow, QMenu,
+                             QMessageBox, QShortcut, QSplitter, QVBoxLayout, QWidget)
 
 from radar.rf import geometry as geo
 from ui import theme
@@ -137,20 +137,17 @@ class PlayerWindow(QMainWindow):
         split.addWidget(self.view.info_panel)            # right: the tactical information (user, 13 December 2026)
         for i in range(split.count()):
             split.setStretchFactor(i, 1 if split.widget(i) is self.view else 0)
+        split.setChildrenCollapsible(False)              # (no column dragged to nothing: Rationalised_UI_spec 13.1)
         self._split = split
+        self._info_least = self.view.info_panel.minimumWidth()   # (the right column's own least width, sim_view)
         if theme.rationalised():
             from ui.theme import chrome as _ch
             _ch.rule_handles(split, self.view)           # (the rules meet the dividing lines: user 13 Dec 2026)
-
-        def fit() -> None:                               # options and Info at the width they need, the view the rest
-            total = split.width()
-            side, info = self.view.side_width(), self.view.info_width()
-            info = max(info, self.cells.minimumSizeHint().width() + 8)   # (the launch cells at their least side: user 13 Dec)
-            side += self.alarms.box.minimumWidth() + 1
-            split.setSizes([side, max(400, total - side - info), info])
-        QTimer.singleShot(0, fit)
-        if theme.rationalised():                         # (again at each HMI SIZE, once the new sizes are laid out)
-            theme.on_hmi(split, lambda _s: QTimer.singleShot(0, fit))
+        self._fit_columns()                              # now: the least widths fit the screen before the window shows
+        QTimer.singleShot(0, self._fit_columns)
+        if theme.rationalised():                         # (again at each HMI SIZE: at once, after the ALARMS' own least
+            theme.on_hmi(split, lambda _s: (self._fit_columns(),          # width, so the window never outgrows its
+                                            QTimer.singleShot(0, self._fit_columns)))   # screen; then once laid out)
         # (the keys on the options column, placed above with ALARMS: user 13 December 2026, option A)
         central = QWidget()
         cl = QVBoxLayout(central)
@@ -276,8 +273,64 @@ class PlayerWindow(QMainWindow):
         QMessageBox.warning(self, TITLE, f"The radar could not be prepared:\n\n{msg}")
 
     # ------------------------------------------------------------------------------------------------ window
+    def _room(self) -> int:
+        """px: the columns' room: the splitter's width, never more than its screen's available width (the window
+        fits its screen); the screen's whole width in full screen; before the window shows, that width itself."""
+        h = self.windowHandle()
+        scr = (h.screen() if h is not None else None) or QApplication.primaryScreen()
+        w = self._split.width()
+        if scr is None:
+            return w
+        area = scr.geometry() if self.isFullScreen() else scr.availableGeometry()
+        return min(w, area.width()) if self.isVisible() else area.width()
+
+    def _fit_columns(self) -> None:
+        """The columns' widths (Rationalised_UI_spec.md sections 13 and 13.1). Wide enough (the 32:9 screen): the
+        options and ALARMS, then INFO / the launch cells at the width they need, the 3D view the rest, as decided.
+        Narrower (a 16:10 screen, display scaling): the 3D view gives way first, down to its least width (its
+        plotter's); then ALARMS and the right column, in proportion to what each can give, down to their least
+        widths (ALARMS: its content's; the right column: the cells at their least side); then, at the very least,
+        those three in proportion to their least widths. The options column keeps its keys' width. Every column
+        keeps a width (none collapsed) and the least widths are set to the sizes given, so the window always fits
+        its screen."""
+        split = self._split
+        from ui.common import alarms_panel
+        total = self._room()
+        opts = self.view.side_width()
+        alarms_w = round(alarms_panel.WIDTH_PX * theme.hmi_scale())   # (ALARMS' width, as alarms_panel's own fit)
+        side = opts + alarms_w + 1
+        info = max(self.view.info_width(), self.cells.decided_width() + 8)   # (the launch cells at their
+        floor = self.view.plotter.minimumWidth()                                      #  decided side: user 13 Dec)
+        if total - side - info >= floor:                 # a wide screen: as before (user, 13 December 2026)
+            self.alarms.box.setMinimumWidth(alarms_w)
+            self.view.setMinimumWidth(floor)
+            self.view.info_panel.setMinimumWidth(self._info_least)
+            split.setSizes([side, total - side - info, info])
+            return
+        room = max(0, total - split.handleWidth() * (split.count() - 1) - opts - 1)
+        want = [alarms_w, floor, info]                   # ALARMS, the 3D view, the right column
+        least = [max(1, min(alarms_w, self.alarms.box.minimumSizeHint().width())), floor,
+                 max(1, min(info, self.cells.least_width() + 8))]
+        give = [want[0] - least[0], 0, want[2] - least[2]]
+        excess = sum(want) - room
+        if 0 < excess <= sum(give):                      # ALARMS and the right column give way in proportion
+            cut0 = round(excess * give[0] / sum(give))
+            sizes = [want[0] - cut0, floor, want[2] - (excess - cut0)]
+        elif excess <= 0:
+            sizes = [want[0], room - want[0] - want[2], want[2]]
+        else:                                            # below every least width: the three in proportion to them
+            k = room / float(sum(least))
+            sizes = [max(1, int(x * k)) for x in least]
+        self.alarms.box.setMinimumWidth(sizes[0])
+        self.view.setMinimumWidth(min(floor, sizes[1]))
+        self.view.info_panel.setMinimumWidth(min(self._info_least, sizes[2]))
+        split.setSizes([opts + 1 + sizes[0], sizes[1], sizes[2]])
+
     def show_default(self) -> None:
         self.showMaximized()
+        h = self.windowHandle()                          # (moved to another screen: the columns fitted to it)
+        if h is not None:
+            h.screenChanged.connect(lambda _s: QTimer.singleShot(0, self._fit_columns))
 
     def closeEvent(self, event) -> None:
         self.view.stop_background()

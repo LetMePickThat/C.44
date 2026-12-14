@@ -814,6 +814,7 @@ class ScenarioTab(QWidget):
             split.addWidget(self.info_col)
         for i in range(split.count()):
             split.setStretchFactor(i, 1 if split.widget(i) is self.preview else 0)
+        split.setChildrenCollapsible(False)           # (no column dragged to nothing: Rationalised_UI_spec.md 13.1)
         self._split = split
         from ui import theme as _th
         if _th.rationalised():                         # (the rules meet the dividing lines: user 13 Dec 2026)

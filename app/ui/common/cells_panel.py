@@ -49,11 +49,14 @@ def cell_side() -> int:
     return round(1.5 * uc.std_key_size().height())
 
 
-def layout(width: int, label_w: int, scale: float = 1.0, side: Optional[int] = None):
+def layout(width: int, label_w: int, scale: float = 1.0, side: Optional[int] = None, least: Optional[int] = None):
     """The grid for a panel this wide: (cell side, {cell id: (x, y)} from the grid's top, grid height, the left edge
-    of each magazine's row numbers)."""
+    of each magazine's row numbers). side: the cell's side; least: the side it may shrink to when the panel is too
+    narrow for side (a narrow screen: Rationalised_UI_spec.md section 13.1); wide enough, the side is side exactly."""
     lo, hi = (side, side) if side else (round(CELL_MIN * scale), round(CELL_MAX * scale))
     room = width - 2 * PAD
+    if side and least and _grid_w(side, label_w) > room:
+        lo = min(side, least)
     s = min(hi, max(lo, int((room - 2 * label_w) / (16 + 12 * GAP_CELL + 2 * GAP_PACK_X + GAP_MAG))))
     while s > lo and _grid_w(s, label_w) > room:
         s -= 1
@@ -138,7 +141,7 @@ class CellsPanel(QWidget):
         """The grid at the width now, the height that goes with it (a function of the width alone)."""
         from ui import theme
         lh = QFontMetrics(self.font()).height()
-        self._geo = layout(self.width(), self._label_w(), theme.hmi_scale(), cell_side())
+        self._geo = layout(self.width(), self._label_w(), theme.hmi_scale(), cell_side(), self._least_side())
         self._top = PAD + lh + 2
         h = self._top + self._geo[2] + PAD + max(1, len(self._summary())) * lh + PAD
         if self.minimumHeight() != h or self.maximumHeight() != h:
@@ -149,14 +152,29 @@ class CellsPanel(QWidget):
     def _summary(self) -> list:
         return ["NO VLS DATA"] if self._no_data else cells.summary(self.cells)
 
+    def decided_width(self) -> int:
+        """px: the panel's width with the cells at their decided side (the width the right column takes when
+        there is room: user, 13 December 2026)."""
+        return _grid_w(cell_side(), self._label_w()) + 2 * PAD
+
     def minimumSizeHint(self) -> QSize:
-        from ui import theme
-        w = _grid_w(cell_side(), self._label_w()) + 2 * PAD
-        return QSize(w, self.minimumHeight())
+        # the least width, cells at their least side: a narrow right column shrinks the cells instead of cutting
+        # them (Rationalised_UI_spec.md 13.1); the column takes decided_width when there is room
+        return QSize(self.least_width(), self.minimumHeight())
 
     def sizeHint(self) -> QSize:
         from ui import theme
-        return QSize(self.minimumSizeHint().width(), self.minimumHeight())
+        return QSize(self.decided_width(), self.minimumHeight())
+
+    def _least_side(self) -> int:
+        """The cell's least side on a narrow screen: CELL_MIN at the HMI's scale, never above the decided side."""
+        from ui import theme
+        return min(cell_side(), round(CELL_MIN * theme.hmi_scale()))
+
+    def least_width(self) -> int:
+        """px: the panel's least width, the cells at their least side (a narrow screen; the window's columns' fit);
+        also the minimumSizeHint; decided_width is the one the right column takes when there is room."""
+        return _grid_w(self._least_side(), self._label_w()) + 2 * PAD
 
     def resizeEvent(self, ev) -> None:
         super().resizeEvent(ev)

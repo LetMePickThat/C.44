@@ -529,3 +529,32 @@ replay was computed). Script: `rationalised/make_screenshots.py after_v2`.
   panel's top rule meets its line; the splitter handles stay, with no line.
 - **Message boxes:** no icon, no title bar (a normal window with its title taken off), grey 1 px border and square
   corners from the window manager; moved by dragging their body; every window's title bar dark.
+
+### 13.1 Narrow screens (14 December 2026)
+
+The columns were fitted on the 32:9 screen; on a 16:10 screen, the more so with Windows display scaling (1920 x 1200
+at 150 % leaves 1280 logical px, at 125 % 1536; 2560 x 1600 at 150 % 1707), they were squeezed or pushed off the
+screen. Causes: the 3D view's least width was its playback bar's (~800 px, the time label at its fixed width), not
+its plotter's 400 px; the right column's least width is 220 px while the launch cells need ~680 px at their side, so
+the splitter squeezed it and the cells were cut; the Player's fit asked for more than the window had (the view at 400
+px at least on top of the two side columns' full widths); a window whose columns' least widths add up to more than
+the screen is made wider than the screen when maximised, the right column off it; any column could be dragged to
+nothing.
+
+What is done (a wide screen, the 32:9 one, is laid out exactly as before):
+- `sim_view.SimView`: its least width is its plotter's (400 px); on a narrow window the playback bar's labels are cut
+  first (Player and Scenario Editor).
+- Player (`player_window._fit_columns`): wide enough, as decided (options, ALARMS, INFO / cells at their widths, the
+  3D view the rest). Narrower: the 3D view gives way first down to 400 px; then ALARMS and the right column, in
+  proportion to what each can give, down to their least widths (ALARMS: its content's; the right column: the cells at
+  their least side, `CELL_MIN` x HMI SIZE); below that, the three in proportion to their least widths. The options
+  column keeps its keys' width. The columns' least widths are set to the widths given and the room is never more than
+  the screen's available width, so the window fits its screen; fitted again at each HMI SIZE (at once and once laid
+  out) and when the window moves to another screen.
+- `cells_panel`: the cell's side shrinks from the decided side (1.5 x a key's height) toward `CELL_MIN` only when the
+  column is narrower than the cells need; the panel's height follows. Its minimumSizeHint is the width at the least
+  side (the right column's layout then shrinks the cells instead of cutting them), decided_width the width at the
+  decided side, the one the Player gives when there is room.
+- No column can be collapsed by dragging a handle (Player, Scenario Editor).
+- HMI SIZE is kept in the settings of the Windows account (`C44 / Radar HMI`), the same for every screen: on a small
+  screen HMI SIZE 80-90 % is the way to have every column whole.
