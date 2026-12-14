@@ -4059,3 +4059,14 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   the same record, attitudes, geometry and header, then the whole run). RTT-1 closed: the 8 tests of
   tests/test_stream.py passed together. Attitude events and RV records are not shared (to send with the turns, RTT-3/4).
 
+### 15 December 2026 -- RTT-2: compatibility of the batch path (user: RTT-2/3/4 autonomously, frequent c,p, N3 at the end)
+
+- Nothing to change: the stream is built beside the batch path; `propagate()` = `LiveSim.run().truth()` gives a
+  complete truth (`Truth.complete` True by default, the guard of RTT-1 task 6 a no-op on it), `load_journal` builds
+  complete truths, every mission-preparation caller is unchanged. The refactored geometry (prep once per stream) was
+  compared to HEAD before it on 4 TEST scenarios (identical, RTT-1 task 4).
+- Check: 27 named fast tests over the truth, geometry, oracle, navigation, RV launch, journal and player clock passed
+  (tests/test_sim.py and tests/test_loop.py, among them the two RTT-1a kernel tests run for the first time:
+  `test_rv_control_compiled_matches_numpy`, `test_rk4_with_held_thrust_compiled_matches_numpy`). The full battery
+  follows at the end of RTT-4 (N3, user).
+
