@@ -18,7 +18,7 @@ used by radar/track/tracking.py for the active-tracking (AT) brackets of a secto
      coasted period keeps its energy, the pointing error grows) gives the probability of losing the track.
   C  Initiation: the covariance from the confirmation hand-over, iterated at the update period until every
      requirement is within init_conv_frac of its steady value: number of looks and mean pointing error.
-  F  Discrimination of two classes (KKV / decoy): four independent indices (depolarisation ratio through the two
+  F  Discrimination of two classes (RV / decoy): four independent indices (depolarisation ratio through the two
      polarisation channels, fluctuation statistic, RCS level including the seeker optics, manoeuvre seen by the
      filter), each a Gaussian test whose error falls with the number of looks and the SNR; d' combined in quadrature,
      P(correct) = Phi(d' / 2). Faraday rotation uncertainty adds a systematic error to the depolarisation index unless

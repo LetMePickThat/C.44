@@ -2,7 +2,7 @@
 
 ## Project context
 The project is the development of a video game, a successor to Children of a Dead Earth. Every technical term
-(radar, ship, KKV, tracking, engagement, etc.) is to be understood in that context.
+(radar, ship, RV, tracking, engagement, etc.) is to be understood in that context.
 
 ## Language and layout
 1. Answer the user in French; code, comments, toml, documentation and memory are written in English.

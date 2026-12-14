@@ -232,7 +232,7 @@ def scans_of(mission: dict, res: dict, keeps: Optional[Dict[str, tuple]] = None,
              only: Optional[Sequence[str]] = None) -> dict:
     """Per volume planned OK, its scan (the dwells' order and pointings) for each lattice shift; mission: the mission
     for the replay (radar/plan/scheduler.mission_for_replay). The costly part of a scheduler (the sky of each volume:
-    about 20 s on TEST_MOON_KKV_ATTACK), so a plan computed beforehand keeps them (its "scans": sim/mission_plans.py).
+    about 20 s on TEST_MOON_RV_ATTACK), so a plan computed beforehand keeps them (its "scans": sim/mission_plans.py).
     RT-5: keeps {volume: (keep share, mask)} already known (the live sky's); only: these volumes only."""
     secs = {s["id"]: s for s in mission["sectors"]}
     g = res.get("global", {})

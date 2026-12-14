@@ -130,7 +130,7 @@ class CellsPanel(QWidget):
         rows = [("cell", cell), ("magazine", str(cells.magazine_of(cell))), ("pack", cells.pack_of(cell)),
                 ("type", c.type or "-"), ("state", c.state.replace("_", " ")),
                 ("rounds", f"{c.present} / {c.places}" if c.type else "-"),
-                ("booster", ("yes" if c.booster else "no") if c.type == cells.KKV else "-")]
+                ("booster", ("yes" if c.booster else "no") if c.type == cells.RV else "-")]
         return "\n".join(f"{k}\t{v}" for k, v in rows)
 
     # ------------------------------------------------------------------------------------------------- layout
@@ -231,7 +231,7 @@ class CellsPanel(QWidget):
         return None
 
     def _draw_cell(self, p: QPainter, c: cells.Cell, x: int, y: int, s: int, font: Optional[QFont]) -> None:
-        """A cell (user, 13 December 2026): a boosted KKV fills it, "K+"; three stacked KKVs: the cell in four
+        """A cell (user, 13 December 2026): a boosted RV fills it, "K+"; three stacked RVs: the cell in four
         quadrants, three of them a place each (green with its "K" while it holds its round, empty once gone), the
         fourth always empty. "K+" and "K" in one size (the quadrant's). A stacked cell's state other than loaded is
         its next round's (the last place still loaded): only that quadrant takes the state's colours, the cell stays

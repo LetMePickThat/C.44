@@ -119,7 +119,7 @@ def _search_priority(sec: dict) -> str:
 
 
 def _track_priority(sec: dict) -> str:
-    """Tier of the tracks of a volume (step 5.2 P1): P3 by class, KKV > SHIP > DECOY > DEBRIS > other."""
+    """Tier of the tracks of a volume (step 5.2 P1): P3 by class, RV > SHIP > DECOY > DEBRIS > other."""
     cls = sec.get("target_type")
     return f"P3 {cls if cls in allocation.CLASS_RANK else 'other'}"
 

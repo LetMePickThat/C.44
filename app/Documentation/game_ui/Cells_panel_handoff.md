@@ -5,7 +5,7 @@ work. It is the work order, not the final spec: the spec to write is `Documentat
 
 **Status (14 December 2026): done and merged** (13 December 2026). Where the work departs from this order, the spec
 `Cells_panel.md` rules: the block is `ship.cells` (not `ownship.cells`), the demo file `TEST_MOON_CELLS_DEMO.json`
-was dropped (a demo loadout in `TEST_MOON_MASS_RAID` instead), the KKV drawing simplified (K+ / three K quadrants),
+was dropped (a demo loadout in `TEST_MOON_MASS_RAID` instead), the RV drawing simplified (K+ / three K quadrants),
 the module renamed `ui/common/cells_panel.py` (VLS -> cells, 14 December 2026).
 
 Context: RADARv6 is a simulation game of a fictional spaceship (never built, no real-world target). The launch cells
@@ -45,7 +45,7 @@ static inventory read from the scenario, with hooks so that a later model can ch
    | fault / unavailable | red | `WARNING` |
    | assigned to a target | cyan border | `FOCUS` |
 
-2. **Type in the cell:** a short code of 2-3 letters, e.g. "INT" or "KKV".
+2. **Type in the cell:** a short code of 2-3 letters, e.g. "INT" or "RV".
 3. **Summary per type** under the magazines, e.g. "INT 96 / 112" (left / loaded at start).
 4. **Data source:** the inventory is described in the scenario's ownship section (an optional `cells` block: a type
    per pack by default, overrides per cell). Without it, the panel shows "NO VLS DATA". Nothing changes the cells
@@ -53,16 +53,16 @@ static inventory read from the scenario, with hooks so that a later model can ch
 5. **Click on a cell:** its detail in the Info box (id, magazine, pack, type, state, count).
 6. **Demo:** a demo scenario showing every state, before any model drives the cells.
 
-## 4. Additional rule: KKV loading
+## 4. Additional rule: RV loading
 
-- **Two loadings.** A KKV is loaded either 1 per cell, with its optional booster, or 3 stacked in one cell, when the
+- **Two loadings.** An RV is loaded either 1 per cell, with its optional booster, or 3 stacked in one cell, when the
   booster is not fitted.
-- **Data per cell:** the type, whether a booster is fitted, and a count. The count is 1, or 1-3 for stacked KKVs; a
+- **Data per cell:** the type, whether a booster is fitted, and a count. The count is 1, or 1-3 for stacked RVs; a
   later model will lower it.
 - **Drawing:**
-  - a KKV cell with a booster shows "KKV" and a booster mark;
-  - a cell of stacked KKVs shows "KKV" and 3 small stacked pips, filled for those left and hollow for those gone.
-- **Summary:** it counts rounds, not cells, e.g. "KKV 40 / 48 (16 cells x 3)". The exact notation is to propose.
+  - an RV cell with a booster shows "RV" and a booster mark;
+  - a cell of stacked RVs shows "RV" and 3 small stacked pips, filled for those left and hollow for those gone.
+- **Summary:** it counts rounds, not cells, e.g. "RV 40 / 48 (16 cells x 3)". The exact notation is to propose.
 
 ## 5. Scenario format
 
@@ -73,7 +73,7 @@ static inventory read from the scenario, with hooks so that a later model can ch
 - **Checks:**
   - cell ids valid (A-P, 1-8);
   - count within 1-3, and 1 when a booster is fitted;
-  - booster only on KKV;
+  - booster only on RV;
   - known states only.
 - **Rejects:** a bad block is rejected with a clear message, like the other fields.
 
@@ -91,16 +91,16 @@ static inventory read from the scenario, with hooks so that a later model can ch
 
 ## 7. Demo scenario
 
-- **New file** `app/scenarios/TEST_MOON_CELLS_DEMO.json`: a copy of `TEST_MOON_KKV_ATTACK.json` plus a `cells` block
-  showing every state and both KKV loadings. The naming rule is `TEST_<BODY>_<SUBJECT>`.
+- **New file** `app/scenarios/TEST_MOON_CELLS_DEMO.json`: a copy of `TEST_MOON_RV_ATTACK.json` plus a `cells` block
+  showing every state and both RV loadings. The naming rule is `TEST_<BODY>_<SUBJECT>`.
 - **Existing test scenarios:** do not edit them.
 
 ## 8. Tests (fast tier, named; write them, do not run them: the user runs the battery after this work)
 
-- `cells` schema validation: good block, and bad cases (unknown cell id, count out of range, booster on a non-KKV,
+- `cells` schema validation: good block, and bad cases (unknown cell id, count out of range, booster on a non-RV,
   unknown state).
 - Cell ids and their positions in the layout (magazine, pack, row, column).
-- KKV counting: stacked cells, booster cells, and the summary in rounds.
+- RV counting: stacked cells, booster cells, and the summary in rounds.
 
 ## 9. Documentation to write
 
@@ -108,7 +108,7 @@ static inventory read from the scenario, with hooks so that a later model can ch
 - the layout;
 - the schema;
 - the states and colours;
-- the KKV loading;
+- the RV loading;
 - the hooks for a later model;
 - the open points.
 

@@ -5,7 +5,7 @@ metadata:
   type: project
 ---
 
-The project is the development of a video game, a successor to Children of a Dead Earth (user, 14 Dec 2026). Every technical term (radar, ship, KKV, tracking, engagement...) is to be understood in that context.
+The project is the development of a video game, a successor to Children of a Dead Earth (user, 14 Dec 2026). Every technical term (radar, ship, RV, tracking, engagement...) is to be understood in that context.
 
 **Why:** stated by the user when validating the root CLAUDE.md.
 **How to apply:** frame answers and designs as game systems built on credible physics; see [[no-embedded-target]], [[realtime-vision]].

@@ -46,7 +46,7 @@ left to Claude; re-planning time: the lowest possible, measured at every step.
 |---|---|---|
 | 1 | output format | the exact's result format |
 | 2 | role of the exact | offline benchmark, run on demand ("compare with the exact"), the gap shown as a performance result |
-| 3 | missions of the ablation | the 10 frozen reference cases, TEST_MOON_KKV_ATTACK, TEST_MOON_VELOCITY_FRAME |
+| 3 | missions of the ablation | the 10 frozen reference cases, TEST_MOON_RV_ATTACK, TEST_MOON_VELOCITY_FRAME |
 | 4 | acceptance | no threshold imposed: the gap reported, the user decides per dimension; a verdict OK -> NOK flagged red. As coded (14 December 2026): `tools/rule_planner/summary.py` reports the spread of the ratios and flags OK -> NOK (`!!`), no gate in the code; the +/-10 % of LIGHT (8.3 #2) is the target its ablation is measured against, not a gate |
 | 5 | RF physics | declared closed at V6.55.1, no code change |
 | 6 | version of the planner | V6.60.0 at the end of P4, then raised per step. **Dropped (user, 14 December 2026):** the planner changed no RF value; MODEL_VERSION stays V6.57.1 until the RF model changes |
@@ -63,7 +63,7 @@ left to Claude; re-planning time: the lowest possible, measured at every step.
 | P3 | Allocation: rules B kept; reallocation PRIO_TRACK / PRIO_SEARCH / NO_REALLOC by greedy filling (each volume at its just need, the rest by priority up to its revisit floor or the first saturated resource) | **done** (`allocation.solve_greedy`, section 7.2) |
 | P4 | In the mission preparation: the planner replaces the fast estimate and the recalibration in the live display; the exact on demand as a comparison | **done** (section 7.3; the live preview stays the estimate) |
 | P5 | Ablation against the exact: per dimension, the loss (energy, S / Ku time per face, range, verdict) and the computing time; the variant "fixed modes per range class" tested; the user decides per dimension | **doing**: first full pass done, the 5 cases with a relief re-run on V6.55.2 (section 7.5) |
-| P6 | Re-planning in the mission play (correction M15 of the fixed plan A2) | **coded** (section 7.4); headless trial on TEST_MOON_KKV_ATTACK done 10 December 2026 (8 re-plans in 550 s of scenario, ~200 s each: not real time; RULES LIGHT re-planning since, section 8) |
+| P6 | Re-planning in the mission play (correction M15 of the fixed plan A2) | **coded** (section 7.4); headless trial on TEST_MOON_RV_ATTACK done 10 December 2026 (8 re-plans in 550 s of scenario, ~200 s each: not real time; RULES LIGHT re-planning since, section 8) |
 | P7 | Clean-up and closure: the cost table, the recalibration and the SINC tolerances without object removed; N3 (the user's OK), refreeze, documentation | todo |
 
 ## 6. P0 inventory (10 December 2026)
@@ -84,7 +84,7 @@ left to Claude; re-planning time: the lowest possible, measured at every step.
 | global passes (`global_opt`, 3 passes), confirmation re-plans (up to 4), relief second pass | `optimizer._run` | C |
 | margin reuse solver (scale per volume under every constraint), saturation sweep | `margin._solve / _back_off`, `margin.saturation` | C (the reallocation itself is kept as a rule, P3) |
 
-### 6.2 The exact's real choices (45 volumes: 9 reference missions V6.55.1, TEST_MOON_KKV_ATTACK, TEST_MOON_VELOCITY_FRAME)
+### 6.2 The exact's real choices (45 volumes: 9 reference missions V6.55.1, TEST_MOON_RV_ATTACK, TEST_MOON_VELOCITY_FRAME)
 
 Tool: `tools/rule_planner/p0_choices.py` (read only), results `tools/rule_planner/results/p0_choices.json`.
 
@@ -99,7 +99,7 @@ Tool: `tools/rule_planner/p0_choices.py` (read only), results `tools/rule_planne
   positions: time-limited volumes).
 - **Pulse and pulses**: one pulse (N = 1, PRI 1 ms nominal) whenever the energy fits in one pulse; the pulse grows with
   the scan bin (the scan loss paid in energy). Several pulses when the pulse reaches the buffer limit (1999.8 us, 10
-  waveforms) or for fast / weak / fluctuating targets (25 km/s KKV class: pulse 100-400 us, N 4-32).
+  waveforms) or for fast / weak / fluctuating targets (25 km/s RV class: pulse 100-400 us, N 4-32).
 - **PRI of a multi-pulse look: always low PRF, unambiguous over the requested range**: PRI = 2 R_unamb / c + pulse,
   R_unamb 1.01-1.10 R (e.g. 500 km -> 530 km, 3.536 ms; 3000 km -> 3300 km, 22.0 ms; 21000 km -> 21300 km, 142 ms). No
   medium or high PRF chosen in any volume.
@@ -202,7 +202,7 @@ jamming cost seconds per plan; tabulating them is left for the sub-second live p
 
 Tool: `tools/rule_planner/ablation.py <variant> [--set JSON] [--only cases]` (results `tools/rule_planner/results/
 ablation_<variant>.md / .json`, summary `summary.py`); the exact's computing time `time_exact.py`. Cases: the 9
-reference missions of V6.55.1 that have a mission file (mission_example_csv has none) and the work files TEST_MOON_KKV_ATTACK,
+reference missions of V6.55.1 that have a mission file (mission_example_csv has none) and the work files TEST_MOON_RV_ATTACK,
 TEST_MOON_VELOCITY_FRAME against their kept exact.
 
 | Variant | What changed | Result |
@@ -216,18 +216,18 @@ TEST_MOON_VELOCITY_FRAME against their kept exact.
 
 **final** (10 cases, 1644 s for all the rule-based plans; first pass, before V6.55.2):
 - energy and S time per volume, rules / exact: median x1.00; 46 of 51 volumes within +/-3 %; better: T_SHIP x0.85,
-  T_DECOY x0.89 (both kept their range), T_KKV_RETRO / T_DEBRIS x0.97; worse: **E_EARTH x1.23** (spacing 1.7: the
+  T_DECOY x0.89 (both kept their range), T_RV_RETRO / T_DEBRIS x0.97; worse: **E_EARTH x1.23** (spacing 1.7: the
   exact's 1.9 is not swept), **VEILLE_KV x1.12** (2.845 GHz / 1.4 instead of 2.770 / 1.3: the frequency chosen at the
   first spacing), TEST_MOON_VELOCITY_FRAME S02 x1.11, TEST_MOON_VELOCITY_FRAME S03 x8.34 (a relieved volume in the
   exact; re-run on V6.55.2);
-- verdicts: **no OK -> NOK**; target_library better in 3 (F1, F3 energy, T_KKV no longer shed at the peak);
+- verdicts: **no OK -> NOK**; target_library better in 3 (F1, F3 energy, T_RV no longer shed at the peak);
 - ranges at the worst scan: all >= the request where the exact's are, T_DECOY 372 km (exact 383, both short of 800 by
   structure);
 - rule-based computing time: 24 s (veille500) to 451 s (target_library), 51 s on mission_example (exact 169 s); the
   exact's time on every case: `time_exact.py`, running.
 
 Re-run on V6.55.2 (the relief's false alarms change the exact): mission_example, mission_frames,
-mission_redundancy_demo, TEST_MOON_KKV_ATTACK, TEST_MOON_VELOCITY_FRAME (the other five have no relief: their results stand).
+mission_redundancy_demo, TEST_MOON_RV_ATTACK, TEST_MOON_VELOCITY_FRAME (the other five have no relief: their results stand).
 
 Variant **fixed modes per range class** (`--set '{"fixed_modes": true}'`: one spacing per class, below 1000 km 2.0,
 1000-5000 km 1.4, beyond 1.4): run on the 8 missions; results to read.
@@ -286,7 +286,7 @@ whose **planning part is lightened**. It answers the gap SK-C ("planning fast en
 | L1 | Waveform constructed (8.2 point 1) | **coded** 11 December 2026 (8.7) |
 | L2 | Ku budget once per volume, one-pass allocation (8.2 points 2-3) | **coded** 11 December 2026 (8.7) |
 | L3 | Switch LIGHT, Calculate kind, default of the re-planning in the play | **coded** 11 December 2026 (8.7) |
-| L4 | Ablation against EXACT and RULES (10 cases, TEST_MOON_KKV_ATTACK, TEST_MOON_VELOCITY_FRAME) + cost per plan | **doing**: v1 and v2 run 11 December 2026 (8.10, 8.11) |
+| L4 | Ablation against EXACT and RULES (10 cases, TEST_MOON_RV_ATTACK, TEST_MOON_VELOCITY_FRAME) + cost per plan | **doing**: v1 and v2 run 11 December 2026 (8.10, 8.11) |
 | L5 | Tests, N3 (user's OK), refreeze, documentation | todo |
 
 ### 8.5 L0 result (11 December 2026)
@@ -376,22 +376,22 @@ plans themselves 0.3 s**. Target < 1 s (decision 1) not met: x6.
 - mission_example, three LIGHT plans in one process: **21.6 s / 1.67 s / 1.66 s** (6.0 s warm before), verdict OK;
   a cold and a warm plan with the diagnostics compared as JSON: identical.
 - Caveat: the same mission three times is the best case of the caches; in the play the mission of each instant
-  changes (navigation, sky): the real figure is the one of the re-planning on TEST_MOON_KKV_ATTACK (L4).
+  changes (navigation, sky): the real figure is the one of the re-planning on TEST_MOON_RV_ATTACK (L4).
 
 ### 8.10 L4 ablation of LIGHT against the exact (11 December 2026)
 
 `python tools/rule_planner/ablation.py light --light` (option added), the 8 reference missions of V6.55.1 with a mission
-file, TEST_MOON_KKV_ATTACK and TEST_MOON_VELOCITY_FRAME against their kept exact; `tools/rule_planner/results/ablation_light.md / .json`,
+file, TEST_MOON_RV_ATTACK and TEST_MOON_VELOCITY_FRAME against their kept exact; `tools/rule_planner/results/ablation_light.md / .json`,
 558 s for the 10 cases (cold plans, pool on: 7-121 s each, not the play's warm figure).
 
 - Energy (sum over faces) per volume, LIGHT / exact, 41 volumes: **median x1.18, 90 % x1.84**; 11 within +/-10 %,
   none better, 30 above +10 % (RULES "final", section 7.5: median x1.00, 46 of 51 within +/-3 %). Worst:
   TEST_MOON_VELOCITY_FRAME S03 x462 (relieved in the exact of V6.55.1: the same artefact as RULES' x8.34), KV x2.35,
-  B3_EDGE x2.33, T_DEBRIS x2.28, T_DECOY x1.96, E_KKV_SPJ x1.84.
-- **Verdicts OK -> not OK in 4 missions**: mission_environment (E_KKV_SPJ range 462 km for 500), synthetic_mix (KV
+  B3_EDGE x2.33, T_DEBRIS x2.28, T_DECOY x1.96, E_RV_SPJ x1.84.
+- **Verdicts OK -> not OK in 4 missions**: mission_environment (E_RV_SPJ range 462 km for 500), synthetic_mix (KV
   412 km for 500), TEST_MOON_VELOCITY_FRAME (SP 702 km for 800), target_library (F4 and ship energy, five revisits). Unchanged
-  elsewhere (TEST_MOON_KKV_ATTACK OK -> OK).
-- Two patterns: (a) the short, fast, energy-limited volumes (KKV class) get the class spacing 2.0 where the exact takes
+  elsewhere (TEST_MOON_RV_ATTACK OK -> OK).
+- Two patterns: (a) the short, fast, energy-limited volumes (RV class) get the class spacing 2.0 where the exact takes
   1.3: range short; (b) many volumes reach far beyond their request (S01 8219 km for 5000, A1_TRIM 4725 for 2000) at
   x1.1-x1.4 the energy: the two pulses of the catalogue are too coarse (the shortest is 1/10 of the longest), the plan
   pays a pulse longer than the need.
@@ -406,34 +406,34 @@ file, TEST_MOON_KKV_ATTACK and TEST_MOON_VELOCITY_FRAME against their kept exact
 - Catalogue: 256 candidates per volume on mission_example (v1 128); pulses S01 / S03 50, 100, 600, 1999.8 us, S02 5, 20,
   50, 200 us.
 
-LIGHT v2 ablation (`ablation.py light_v2 --light`, same 10 cases; plan times not valid: a TEST_MOON_KKV_ATTACK LIGHT plan ran at the
+LIGHT v2 ablation (`ablation.py light_v2 --light`, same 10 cases; plan times not valid: a TEST_MOON_RV_ATTACK LIGHT plan ran at the
 same time): energy per volume LIGHT / exact, 41 volumes: **median x1.00, 90 % x1.29, 30 within +/-10 %** (v1 11), 2
 better, 9 above. **No verdict OK -> not OK any more** but in mission_target_library (NOK in the exact already: T_DEBRIS,
-T_DECOY, T_KKV_RETRO, T_SHIP revisits and the ship energy worse; F1 energy, T_KKV / T_KKV_RETRO ranges, T_KKV no longer
+T_DECOY, T_RV_RETRO, T_SHIP revisits and the ship energy worse; F1 energy, T_RV / T_RV_RETRO ranges, T_RV no longer
 shed better). The largest ratios are volumes the exact leaves short of their range where LIGHT reaches it (T_DEBRIS
-164 km against 77, asked 300; T_KKV_RETRO 857 against 370, asked 800: x1.73), T_SHIP x1.55, and
+164 km against 77, asked 300; T_RV_RETRO 857 against 370, asked 800: x1.73), T_SHIP x1.55, and
 TEST_MOON_VELOCITY_FRAME S03 x8.25 (relieved in the exact of V6.55.1, the artefact of section 7.5). KV x2.35 -> x1.29
-(517 km for 500), E_KKV_SPJ and TEST_MOON_VELOCITY_FRAME SP back to OK.
+(517 km for 500), E_RV_SPJ and TEST_MOON_VELOCITY_FRAME SP back to OK.
 
 ### 8.12 Version lock of the play removed (user, 11 December 2026)
 
 `radar/loop/plan.rebuild` no longer refuses a rebuilt plan that differs from the kept calculation (the user: "supprime ce
 verrou débile de version"): the play runs the rebuilt plan (the current model's) and the plan carries the differences
 under "differs"; `sim.radar_run` says it and writes `plan_differs` (their count) in the run's meta;
-`tests/test_loop.py` adapted. TEST_MOON_KKV_ATTACK: a LIGHT plan at t_nav added to the kept calculations (the two exact ones
+`tests/test_loop.py` adapted. TEST_MOON_RV_ATTACK: a LIGHT plan at t_nav added to the kept calculations (the two exact ones
 kept), 174.6 s cold while the ablation ran, verdict OK.
 
-### 8.13 TEST_MOON_KKV_ATTACK played headless with the LIGHT re-planning (11 December 2026)
+### 8.13 TEST_MOON_RV_ATTACK played headless with the LIGHT re-planning (11 December 2026)
 
-`python -m sim.radar_run "scenarios/TEST_MOON_KKV_ATTACK.json"` (the LIGHT plan kept at t_nav = 330 s, period 60 s, attitude 2 deg):
+`python -m sim.radar_run "scenarios/TEST_MOON_RV_ATTACK.json"` (the LIGHT plan kept at t_nav = 330 s, period 60 s, attitude 2 deg):
 550 s of scenario played in 1 399 s, 846 210 looks, 6 634 detections, 16 re-plannings, every one 2 / 2 volumes planned,
 **64-135 s each** (median ~85 s; RULES in RP-P6t: ~200 s). Six attitude re-plannings at t = 251-256 s, one per
 second: the ship turns faster than 2 deg/s and each plan is computed at its own instant (headless: synchronous).
 
-Profile of a LIGHT plan of TEST_MOON_KKV_ATTACK's mission at t_nav (sequential): cold 132 s; the same mission again 37 s (under the
+Profile of a LIGHT plan of TEST_MOON_RV_ATTACK's mission at t_nav (sequential): cold 132 s; the same mission again 37 s (under the
 profiler), of which **the Ku track-update budget 34 s** (`tracking._track_update` x404, `cheapest` 17 s, the clutter
 gain of the Ku looks `_clutter_gain` 15 s, `_accuracy_kappa` 10 s, 420 000 `coherent_blocks`, scipy `sf` 6.5 s); the
-search plans 0.9 s. On TEST_MOON_KKV_ATTACK the search planning is no longer the cost: the tracking budget (AT of the track
+search plans 0.9 s. On TEST_MOON_RV_ATTACK the search planning is no longer the cost: the tracking budget (AT of the track
 brackets, Ku looks against the surfaces' clutter) is, outside the levers 1-7.
 
 ### 8.14 Track budget: lever c done, a to frame (user "a, c, et b si nécessaire", 11 December 2026)
@@ -441,9 +441,9 @@ brackets, Ku looks against the surfaces' clutter) is, outside the levers 1-7.
 - Lever c (every planner, bit-identical): `tracking._clutter_gain` kept per (look space, target, surfaces), each
   surface's beta / rho factors per (look space, target, velocities, closing speed, spread); `_accuracy_kappa` (track
   look + kappa, deterministic) kept on the look space per (candidate, mode, SNR gain, velocity span, track target, Ku
-  frequency, RX option, pointing law). TEST_MOON_KKV_ATTACK LIGHT plan at t_nav computed with and without them: identical JSON,
+  frequency, RX option, pointing law). TEST_MOON_RV_ATTACK LIGHT plan at t_nav computed with and without them: identical JSON,
   diagnostics included.
-- TEST_MOON_KKV_ATTACK, the same mission twice in one process: 114 s cold, **10.2 s** warm (20.2 s before c, 37 s profiled
+- TEST_MOON_RV_ATTACK, the same mission twice in one process: 114 s cold, **10.2 s** warm (20.2 s before c, 37 s profiled
   before). Plans at successive instants in one process (t = 330, 390, 450, 251, 252, 510 s): **108 s then ~65 s each**,
   even one second apart: the caches do not carry over the instants (the navigation and the sky change their inputs).
 - Profile of the plan at 252 s after the one at 251 s (56 s under the profiler): **the sky noise rise 41 s**
@@ -454,12 +454,12 @@ brackets, Ku looks against the surfaces' clutter) is, outside the levers 1-7.
   only (radar/loop/replan.py, both re-planners, through `rules.replan_reuse`):
   - the whole sky of the previous re-plan taken again when every body and the galactic frame moved less than 0.5 deg
     in the ship frame, every angular radius changed less than 2 %, the rest of the sky equal, the previous re-plan at
-    most 300 s older (`rules.reuse_sky`): never fires on TEST_MOON_KKV_ATTACK, whose ship keeps the Moon fixed (0.000 deg) while
+    most 300 s older (`rules.reuse_sky`): never fires on TEST_MOON_RV_ATTACK, whose ship keeps the Moon fixed (0.000 deg) while
     the Sun and the galaxy turn 1.7 deg a minute (2.7 deg a second in the turn at 251-256 s);
   - so the same thresholds also per body (`sky.body_rise_k` through `sky._body_rise_reused`, keyed by body, band,
     frequency, RX option, face frame and the beam directions): the Moon's rise, the cost, is taken again, the Sun's
     and the galaxy's computed. An approximation (the body's rise of a nearby instant), off outside re-planning.
-- TEST_MOON_KKV_ATTACK, successive re-plans in one process (330, 390, 450, 510, 251, 252, 253, 256 s): 108 s (first), then
+- TEST_MOON_RV_ATTACK, successive re-plans in one process (330, 390, 450, 510, 251, 252, 253, 256 s): 108 s (first), then
   **22, 40, 21 s**, 55 s (251: back in time, nothing reused), **19-20 s** in the fast turn. Plan at 390 s after 330 s
   against a fresh one: identical JSON (loads, statuses, frequencies, verdict).
 - Profile of the 390 s re-plan (25.6 s under the profiler): the Ku track / confirmation budget 19 s again first
@@ -469,12 +469,12 @@ brackets, Ku looks against the surfaces' clutter) is, outside the levers 1-7.
 
 ### 8.15 One attitude re-plan per turn (user "Appliquer le déclencheur d'attitude", 11 December 2026)
 
-- Before: a re-plan every second while the ship turned faster than 2 deg/s (TEST_MOON_KKV_ATTACK 251-256 s: six re-plans, each
+- Before: a re-plan every second while the ship turned faster than 2 deg/s (TEST_MOON_RV_ATTACK 251-256 s: six re-plans, each
   out of date before the next). Now (`radar/loop/replan.Replanner.attitude_due`, both re-planners): once the ship has
   turned by `tool.loop.replan_attitude_deg` (2 deg) since the plan played, the re-plan waits until it turns slower
   than `tool.loop.replan_settle_dps` (0.5 deg/s, D) over the last second of its own navigation (past only), or until
   `tool.loop.replan_hold_max_s` (30 s, D) after the turn was first seen; the periodic re-plans unchanged.
-- TEST_MOON_KKV_ATTACK, triggers replayed on its navigation (no plan computed): 16 re-plans -> **11** (0 s attitude, 30, 90,
+- TEST_MOON_RV_ATTACK, triggers replayed on its navigation (no plan computed): 16 re-plans -> **11** (0 s attitude, 30, 90,
   150, 210 s period, **257 s attitude** at the end of the turn instead of 251-256 s, 270 s period, 337 s attitude,
   390, 450, 510 s period).
 - tests/test_pointing.py::test_attitude_triggers_a_replan adapted (slow turn: at the angle; fast turn: after the hold);
@@ -512,7 +512,7 @@ brackets, Ku looks against the surfaces' clutter) is, outside the levers 1-7.
   `ui/common/kept_results.add` (M1) replaces only at the same instant, same mission **and same type**: REFERENCE, RULES
   STANDARD and RULES LIGHT at one instant are kept side by side.
 - The play's plan cache: one file per type (`radar/loop/plan.cache_path(..., kind)`, `_rules` / `_light` suffix; the
-  REFERENCE files keep their name), and a cache is taken only for the same type (`rebuild`). TEST_MOON_KKV_ATTACK's LIGHT plan
+  REFERENCE files keep their name), and a cache is taken only for the same type (`rebuild`). TEST_MOON_RV_ATTACK's LIGHT plan
   cache renamed accordingly. Tests added in test_sim (kept calculations) and test_loop (cache path); not run yet (since
 passed with test_sim and test_loop, 12 December 2026).
 

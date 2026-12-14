@@ -429,7 +429,7 @@ class FastEngine:
             # (RT-6, 14 December 2026) a scan laid again at this update is laid at the present attitude: its pointings
             # -- the reused ones too ([D] #43: a whole-sphere lattice laid again is the same in the ship frame, its
             # dwells reuse the table's pointings) -- are turned from now on from this attitude, not from the one they
-            # were first laid at (without it the reused pointings of TEST_MOON_KKV_MANOEUVRE's inertial whole
+            # were first laid at (without it the reused pointings of TEST_MOON_RV_MANOEUVRE's inertial whole
             # sphere were turned from t = 0 after the 90 deg turn: 530 looks lost per second on one face)
             sel = np.flatnonzero(np.isin(np.asarray(s.p_sector, np.int64), relaid) & s.live_pointings())
             if len(sel):

@@ -40,7 +40,7 @@ And one category that is **not** an attitude problem: the **structural** holes k
 sphere always has its rear dead cone; the mission prep's range gauge already shows them in red). They must not raise
 an alert in the play; they are shown as the baseline (proposal: grey hatch, not red, see section 6).
 
-Volumes in the `ship` frame (e.g. TEST_MOON_KKV_ATTACK S02) never move against the faces: an attitude change cannot un-hold them
+Volumes in the `ship` frame (e.g. TEST_MOON_RV_ATTACK S02) never move against the faces: an attitude change cannot un-hold them
 geometrically (only the sky, the ground and the load can). Only volumes in the `inertial`, `equatorial`, `rtn`,
 `velocity` and `limb` frames (e.g. S01) are concerned by `NOFACE` / `MASKED` / `SHORT` from a turn.
 

@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 ATTITUDE -- attitudes flown by waypoints (roadmap step 6.3, pass S3a; framing G1-G2 validated by the user on
-28 October 2026). The ownship, and the objects of classes SHIP and KKV, fly a list of waypoints:
+28 October 2026). The ownship, and the objects of classes SHIP and RV, fly a list of waypoints:
 
   WAYPOINT  {"t_s": start of the slew (the first point: 0, the initial attitude, no slew),
              "rate_dps": slew rate (not on the first point; at most repointing.rate_max_dps),
@@ -27,8 +27,8 @@ next point. One law at every step: a follower limited in angular acceleration (r
 own rate fed forward: toward a fixed attitude it is the trapezoid, toward a moving one it follows and saturates by
 itself. Logged events: a slew not finished when the next point starts, a held attitude lost by more than
 HOLD_TOL_DEG (rate or acceleration limit), a target that does not exist. Bounds per class (limits()): the ownship
-and SHIP the ownship's repointing.* (user, 28 October 2026), KKV the KKV agility sim.kkv_launch.slew_rate_dps /
-slew_accel_dps2 (360 deg/s, 360 deg/s2; step D1-Q5 of Documentation/KKV_flight_specification.md, 6 December 2026).
+and SHIP the ownship's repointing.* (user, 28 October 2026), RV the RV agility sim.rv_launch.slew_rate_dps /
+slew_accel_dps2 (360 deg/s, 360 deg/s2; step D1-Q5 of Documentation/RV_flight_specification.md, 6 December 2026).
 """
 from __future__ import annotations
 
@@ -41,13 +41,13 @@ from radar.rf import frames
 from infra.params import P
 
 from . import fast
-from . import kkv_launch as kl
+from . import rv_launch as kl
 
 TYPES = ("fixed", "prograde", "retrograde", "normal+", "normal-", "radial_out", "radial_in", "target")
 FIXED_FRAMES = ("orbital", "inertial")
 KINDS = {"prograde": 2, "retrograde": 3, "normal+": 4, "normal-": 5, "radial_out": 6, "radial_in": 7, "target": 8}
                                                     # (sim/fast._goal; 0 and 1: fixed, orbital and inertial)
-FLYING_CLASSES = ("SHIP", "KKV")                    # object classes that may fly waypoints (user)
+FLYING_CLASSES = ("SHIP", "RV")                    # object classes that may fly waypoints (user)
 RATE_MAX_DPS = float(P.get("repointing.rate_max_dps"))
 ACCEL_MAX_DPS2 = float(P.get("repointing.accel_max_dps2"))
 REACHED_TOL_DEG = 0.01                              # the slew is over below this error (then the rate limit is the max)
@@ -55,10 +55,10 @@ HOLD_TOL_DEG = 0.1                                  # a held attitude farther th
 
 
 def limits(cls: str = "") -> Tuple[float, float]:
-    """(rate_max_dps, accel_max_dps2) of a body flying waypoints: the KKV agility for the class KKV (D1-Q5), else the
+    """(rate_max_dps, accel_max_dps2) of a body flying waypoints: the RV agility for the class RV (D1-Q5), else the
     ownship's repointing limits (the ownship, SHIP)."""
-    if cls == "KKV":
-        return float(kl.KKV.slew_rate_dps), float(kl.KKV.slew_accel_dps2)
+    if cls == "RV":
+        return float(kl.RV.slew_rate_dps), float(kl.RV.slew_accel_dps2)
     return RATE_MAX_DPS, ACCEL_MAX_DPS2
 
 
@@ -190,7 +190,7 @@ def validate(wps, tag: str, err: List[str], duration: float, targets: Dict[str, 
     """Problems of a waypoint list (targets: id -> appearance time of the objects that may be aimed at; cls: the
     body's class, its rate bound, limits())."""
     rate_max = limits(cls)[0]
-    src = "sim.kkv_launch.slew_rate_dps" if cls == "KKV" else "repointing.rate_max_dps"
+    src = "sim.rv_launch.slew_rate_dps" if cls == "RV" else "repointing.rate_max_dps"
     if not isinstance(wps, list) or not wps:
         err.append(f"{tag}: a list of waypoints is needed ({{t_s, rate_dps, attitude}}, the first at t_s = 0)")
         return

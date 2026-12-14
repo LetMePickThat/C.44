@@ -65,13 +65,13 @@ not radar requirements or achieved performance.
 
 - A search pointing on the scan limit falls in the last 1-deg bin inside the cone, [lim - 1, lim], evaluated at its
   centre like every bin (scanorder.pointing_bins), no longer in a bin beyond the limit: that bin made a 75-80 deg
-  report group judged at 76 deg, beyond the Ku scan limit (TEST_MOON_KKV_ATTACK S01 NOK: no confirmation mode, 9 track brackets).
+  report group judged at 76 deg, beyond the Ku scan limit (TEST_MOON_RV_ATTACK S01 NOK: no confirmation mode, 9 track brackets).
   The RF model is unchanged. User 8 December 2026, option b.
 - 1314 output values changed (impact report of the N3): mission_veille500 829, mission_redundancy_demo 383,
   mission_environment 47, mission_example 44, mission_sky_demo 11; model and the 4 other missions unchanged.
   VEILLE_KV confirmation mode None -> KU1+7 (back as before B1: the NOK of the B1 refreeze was this same artifact),
   VEILLE_KV range at the worst scan 435 -> 446 km (+2.5 %), Ku times +1 %; energies +0.01 %.
-- N3 of 8 December 2026 late evening (55.6 min, the KKV exact calculation queued after it): 413 passed, 0 failed
+- N3 of 8 December 2026 late evening (55.6 min, the RV exact calculation queued after it): 413 passed, 0 failed
   outside the snapshots; the 10 snapshots refrozen; reference cases V6.53.6 archived.
 
 ## 2026-12-08 -- V6.53.5, pointings beyond the scan limit brought back to it (RMPv2 B1-f)
@@ -98,9 +98,9 @@ not radar requirements or achieved performance.
   F1 S time +9.5 %, mission_example_csv F2 +12 %), ranges at the worst scan up to +4.3 % (the last planned bin now
   sits at the scan limit). Verdict states that moved (as measured in RMPv2 spec 7.1): mission_veille500 VEILLE_KV
   confirmation mode KU1+7 -> none (NOK); mission_sky_demo EARTH range ALERT -> NOK; mission_target_library F1 and F3
-  energy OK -> ALERT, T_KKV shed at the peak -> ALERT.
+  energy OK -> ALERT, T_RV shed at the peak -> ALERT.
 - Waveform sets that changed: VEILLE_KV (x16 -> x12 coherent), A2_VEILLE (50 us dropped), SUN / EARTH / MOON (shorter
-  pulses added or swapped), T_KKV (x24 dropped), T_SHIP (coherent x16-x32 -> non-coherent x6-x8), E_EARTH, E_JAMMED,
+  pulses added or swapped), T_RV (x24 dropped), T_SHIP (coherent x16-x32 -> non-coherent x6-x8), E_EARTH, E_JAMMED,
   DEEP, ORBIT, HORIZON (one waveform added or swapped each).
 - N3 of 8 December 2026 (58.9 min): 406 passed, 5 failed, all tests written for the analytic count, none an error of
   the calculation: test_sky_sector_budget_blinds_and_takes_the_quantile (blinded share within one pointing),
@@ -361,7 +361,7 @@ Model changes (radar_model V6.8.0, see its header):
 - WF-LRS benchmark (CLI, single look, no criterion parameters): ranges -10.2 % (positions loss 4.6 dB with the
   wider lattice at Pd 0.9 on one look; ST 8325 -> 7479 km).
 - Test missions, two regimes: sectors with q << 1 (long range, e.g. 8000 km / 120 s / 5 km/s: q = 0.075, tens of
-  looks) need far less energy: -69 to -96 % per face; the anti-KKV sectors (500 km, RR 20 s, 25 km/s: q = 1, the
+  looks) need far less energy: -69 to -96 % per face; the anti-RV sectors (500 km, RR 20 s, 25 km/s: q = 1, the
   target covers the whole required range between two looks) need more: +280 to +305 % on the faces they dominate
   (mission_veille500, mission_synthetic_mix). Ku time mostly -80 to -99 % (10 false alarms per revisit instead of
   hundreds), +1000 % on one face of mission_example_csv. Many confirmation modes change (KU7 -> KU1+7 or S2).
@@ -371,14 +371,14 @@ Model changes (radar_model V6.8.0, see its header):
 
 Model changes (radar_model V6.9.0, see its header; target classes are CLASS MEANS, user):
 - Target library [targets.*] (schema checked at load, classes added in the file only): ST (reference), GENERIC
-  (completes a sector naming no class), KKV, SHIP, DEBRIS, DECOY; sector key target_type with overrides.
+  (completes a sector naming no class), RV, SHIP, DEBRIS, DECOY; sector key target_type with overrides.
 - T0 = lambda / (2 L omega) per class and band in the coherence loss (was the provisional t0 0.25 s); fluctuation as a
   Gamma shape (declared case, or family x min(n, 1 + T_obs / T0)) x the polarisation diversity (1 + rho)^2 / (1 + rho^2);
   cross-polar energy collected: loss target_depolarisation -10 log(1 + rho); acceleration loss / bank (multiplies the
-  velocity hypotheses); KKV seeker optics (frontal RCS 1.27 m2 in S, 13.8 m2 in Ku); SHIP frontal RCS 300 m2 (was the
+  velocity hypotheses); RV seeker optics (frontal RCS 1.27 m2 in S, 13.8 m2 in Ku); SHIP frontal RCS 300 m2 (was the
   lateral 3000 m2). Outputs: masking envelopes, OS-CFAR option, alert below 3 T0.
 - WF-LRS benchmark (CLI, reference classes): ST 7479 -> 8743 km (+16.9 %: SW1/2 with 1.2 independent samples over the
-  dwell, diversity x1.2, cross-polar energy -0.41 dB); KKV 806 -> 1801 km (+123 %: optics); SHIP 9843 -> 8089 km (-17.8 %:
+  dwell, diversity x1.2, cross-polar energy -0.41 dB); RV 806 -> 1801 km (+123 %: optics); SHIP 9843 -> 8089 km (-17.8 %:
   frontal RCS).
 - Test missions (sectors without class: their RCS / Swerling, GENERIC for the rest, i.e. -10 dB depolarisation, T0
   1.0 s in S / 0.2 s in Ku, 1 g): ranges +0.4 to +5 % at the same power, face energy -5 to -24 % (mission_synthetic_mix
@@ -386,7 +386,7 @@ Model changes (radar_model V6.9.0, see its header; target classes are CLASS MEAN
 - Waveform sets that changed: mission_example / S03 (third WF 600 -> 400 us), mission_veille500 / VEILLE_KV and
   mission_synthetic_mix / KV (shorter coherent trains added), mission_redundancy_demo / B5_LONG (+ a 20 us x 8 beams WF),
   mission_sky_demo / SUN (drops its 600 us x2 train) and EARTH (third WF 800 -> 600 us x6).
-- New test mission mission_target_library.json (KKV, KKV with eta_r 1 override, SHIP, DEBRIS, DECOY sectors).
+- New test mission mission_target_library.json (RV, RV with eta_r 1 override, SHIP, DEBRIS, DECOY sectors).
 - core/cost_table.json regenerated (GENERIC SW1, see the renvoi to 5.5).
 
 ## 2026-10-22 -- roadmap step 2.5 (environment)
@@ -404,7 +404,7 @@ Model changes (radar_model V6.10.0, core/environment.py wired in optimizer.secto
   the sector range: budget T_sys 255 -> 998 K, 19.8 % of the positions clutter-limited (blinded), faces F3 / F4 energy
   +168 / +160 %, S time +140 / +137 %, Ku time +57 %; waveform set: longer coherent trains (COHE 800us x4 / x8 / x12 /
   x24). Every other test mission: no key figure changed.
-- New test mission mission_environment.json (Earth and Moon surfaces, two stand-off jammers, a KKV with SPJ_KKV,
+- New test mission mission_environment.json (Earth and Moon surfaces, two stand-off jammers, an RV with SPJ_RV,
   objects and Faraday inputs). New derived file core/structure_cache.npz.
 - core/cost_table.json regenerated (fingerprint: new parameters; the fast estimate has no environment, see 5.5).
 
@@ -496,11 +496,11 @@ mission_sky_demo and mission_frames: the figures here are read from the correcte
   now paid per waveform and per bin, at the bin quantile (stricter near the limb than the former sector quantile).
   mission_frames faces -7 to -48 %; mission_sky_demo face 3 -9 %, face 4 +45 %; mission_environment face 1 x5.9
   (E_EARTH: long noncoherent trains near the limb; some bins switch to noncoherent trains, the clutter over M blocks).
-- E_KKV_SPJ (SPJ_KKV in the range): no candidate reaches 500 km (104 km at best, broadside). Before R4 the plan took
+- E_RV_SPJ (SPJ_RV in the range): no candidate reaches 500 km (104 km at best, broadside). Before R4 the plan took
   the cheapest all-short candidate (about 1 km); with R4 b alone the longest reach, coherent 200 us x 32, 68 km, at
   full power on 582 positions (face 2 at 124 % of its energy). Final rule R5 b (user): a sector whose requirement the
   self-protection jammer puts out of the search's reach is planned against the noise alone and flagged (the search
-  gives the jamming axis, the scheduler points a Ku burn-through search, step 4.3): E_KKV_SPJ back to 20 / 50 us,
+  gives the jamming axis, the scheduler points a Ku burn-through search, step 4.3): E_RV_SPJ back to 20 / 50 us,
   511 to 542 km against the noise, its P3 face cost.
 - Cache defect found while refreezing: in a long process the S surface data could be dropped when the sky-summary
   cache was cleared on insertion (clutter then ignored for that sector); fixed before the final snapshots
@@ -553,7 +553,7 @@ rounded to 0.02 dB, A2 cumulative inversion to 1e-3 dB, A4 cached pol loss (exac
 frequency kept, A6 / A8 three S / Ku centres in a quiet spectrum, A9 S2 margins 0.05 dB / 16 quantiles / 8 GH nodes.
 cost_table.json regenerated. 13 178 output values differ. Test values only, not radar performance. Main moves:
 - Ku time per face -75 to -100 % in most missions (the 3.2 look space: shortened, cheaper Ku looks).
-- Confirmation mode S2 -> KU1+7 in S01 (mission_example and _csv), A2_VEILLE, A5_SHORT, MOON, T_KKV_RETRO;
+- Confirmation mode S2 -> KU1+7 in S01 (mission_example and _csv), A2_VEILLE, A5_SHORT, MOON, T_RV_RETRO;
   T_DEBRIS KU7 -> KU1+7; EARTH KU1+7 -> none admissible. Checked on mission_example: the three modes load the
   mission equally to 1e-4 (0.0119); with the S2 tolerance back at 0.01 dB S01 stays KU1+7: ties, not a bias.
 - mission_veille500 VEILLE_KV: S energy and time of every face +9.1 %, 2.765 -> 2.77 GHz, positions short of range
@@ -688,7 +688,7 @@ burn_through_ku_time (0 unless the mission allows the burn-through); repointing 
 model case (presentation tables, spreads, policy). The class separability moves with the object-to-object and aspect
 spreads now in the discrimination indices (systematic terms). 291 values differ; no waveform set, frequency,
 confirmation mode, status or range changes (detection at the worst presentation is the frontal value of the present
-tables; the KKV is frontal).
+tables; the RV is frontal).
 N3 22.2 min: 211 passed; only the snapshot tests failed before the refreeze.
 
 ## 2026-10-26 -- step 5.2: global optimiser (radar_model V6.23.0)
@@ -743,18 +743,18 @@ Every other number differs only by last-digit float noise between the laptop (pr
 Causes, accumulated since the last refreeze (V6.27.0; the intermediate passes V6.28 to V6.33 were not refrozen):
 confirmation attempts and confirm_p_min 0.9995 from the track chain requirement (V6.32); accuracies at the
 fluctuating SNR (kappa), Kalman steady state with misses, correlated misses, the eclipse as a whole echo loss (V6.33);
-sizing RCS = class mean - 2 sigma of the class spread and the KKV sized on its body only, kappa applied as energy x
+sizing RCS = class mean - 2 sigma of the class spread and the RV sized on its body only, kappa applied as energy x
 kappa (V6.34; user decisions 1a, 2 and 4 after robustness test no. 1). 12232 values differ: shorter ranges against the
-classes (model case: WF-LRS range KKV -59.5 %, SHIP -29.2 %), more energy and Ku time per face; confirmation modes
+classes (model case: WF-LRS range RV -59.5 %, SHIP -29.2 %), more energy and Ku time per face; confirmation modes
 KU1+7 -> S2 (mission_example S01, mission_example_csv S01, mission_redundancy_demo A5_SHORT, mission_sky_demo MOON);
-no admissible confirmation mode left for A3_HIBAND, B5_LONG (mission_redundancy_demo), E_EARTH and E_KKV_SPJ
-(mission_environment: the KKV body at -2 sigma holds no Ku look against its jammer). Verdicts: mission_veille500 ALERT
+no admissible confirmation mode left for A3_HIBAND, B5_LONG (mission_redundancy_demo), E_EARTH and E_RV_SPJ
+(mission_environment: the RV body at -2 sigma holds no Ku look against its jammer). Verdicts: mission_veille500 ALERT
 -> NOK, mission_redundancy_demo and mission_target_library OK -> NOK; mission_environment and mission_sky_demo stay
 NOK; the four others OK. The test missions are not representative (user): accepted.
 Three tests that the last N3 had not run since V6.32 / V6.33 brought up to date (the code was right):
 test_s2_gains_kept_per_touch_grid_are_exact (confirmation attempts K3), test_mc_batch_kalman_reaches_the_steady_covariance
 (updates drawn at pd_update, the steady state counts the misses), test_environment_mission_outputs (objects tested on
-E_JAMMED, E_KKV_SPJ no longer confirms). Cost table regenerated. N3 119.9 min on the laptop (on battery, with a sleep):
+E_JAMMED, E_RV_SPJ no longer confirms). Cost table regenerated. N3 119.9 min on the laptop (on battery, with a sleep):
 267 passed; the 10 snapshot tests and the 3 tests above failed before the refreeze.
 
 ## 2026-10-30 / 2026-11-08 -- rotation about the centre of gravity, band loss nav_lever (radar_model V6.36.0)
@@ -787,8 +787,8 @@ limit' list; the always-on of the fast estimate at the processing's static share
 - mission_redundancy_demo: +-0.02 %; mission_sky_demo, mission_frames: energy and S time moved between faces (moves in
   the overlaps, F1 / F2 +-5 to 11 %, S time +-17 to 57 %), totals nearly unchanged;
 - mission_target_library (deliberately ~3x overloaded, F1 energy 299 %): its five volumes re-planned at rho_min x R
-  (F1 228 %), the revisits giving way (T_KKV 72.6 s for 20 s asked, T_SHIP 2788 s for 120 s); confirmation not
-  converged after 4 re-plannings (said by an alert); waveform sets changed for T_KKV, T_KKV_RETRO, T_SHIP, T_DEBRIS,
+  (F1 228 %), the revisits giving way (T_RV 72.6 s for 20 s asked, T_SHIP 2788 s for 120 s); confirmation not
+  converged after 4 re-plannings (said by an alert); waveform sets changed for T_RV, T_RV_RETRO, T_SHIP, T_DEBRIS,
   T_DECOY (shorter or longer dwells at the reduced range); verdict NOK as before (14 NOK).
 Bug found by this N3 and fixed before the refreeze: a re-planned volume's range was composed twice (0.8 x 0.8 = 0.64,
 below rho_min); range and revisit are now derived from one level on the request. N3 94.1 min on the desktop (suite
@@ -909,8 +909,8 @@ call):
 - V6.50.1 (A4): reselect_ops output x10 in the 9 mission cases (reported only, out of load and verdict).
 - V6.51.0 (B9, B11): search Pfa rounded down to 1/20 decade (search energies / times up, < 0.02 dB SNR), pulse_scale
   at full precision (scan times at 1e-3).
-- V6.52.0 / V6.53.0 (B8 passes 1 and 2): KKV hop decorrelation and common power part; missions with a KKV change
-  (confirmation and initiation dearer, e.g. KKV KU1+7 0 dB 1 attempt 0.898 -> 0.852).
+- V6.52.0 / V6.53.0 (B8 passes 1 and 2): RV hop decorrelation and common power part; missions with an RV change
+  (confirmation and initiation dearer, e.g. RV KU1+7 0 dB 1 attempt 0.898 -> 0.852).
 - V6.53.1 (E6): thermal.ship_heat_rejection_mw 6 -> 8 MW: ship heat_rejection_MW and heat_load outputs in every case,
   no verdict change (all cases below 2.6 MW).
 - V6.53.2 (E7): jamming.null_min_offset_hpbw 1.0 -> 1.3: jammers between 1.0 and 1.3 HPBW no longer nulled; only
@@ -937,7 +937,7 @@ N3 of 29 November 2026 (desktop, 69.8 min, model V6.53.2, F1 coded): FAILURES, N
   (max(e, t) at 1.4 HPBW: 2.695 0.0024838 both codes; 2.77 0.0024744 -> 0.0024895; 2.845 0.0024760 -> 0.0024911).
   The near tie (< 0.4 % before B9) flips to 2.695 GHz, whose spacing sweep keeps 2.0 HPBW (plan 0.001895 -> 0.001903,
   +0.4 %). "Pfa unchanged" compared the chosen centres (2.77 before, 2.695 after), both on the 2.24e-9 grid point.
-- Durations far above the references: suite 36.9 min (~12.5), mission_target_library ~26 min (~1.0, KKV dearer since
+- Durations far above the references: suite 36.9 min (~12.5), mission_target_library ~26 min (~1.0, RV dearer since
   B8), mission_redundancy_demo ~20 min (~8.3).
 - cost_table.json rebuilt by this N3 (model changed), committed with it.
 Second N3 of 29 November 2026 (main PC, 63.0 min, after the two test defects fixed: with_reuse left out of the frozen
@@ -994,7 +994,7 @@ No verdict state and no constraint state changed (checked key by key). REFROZEN 
 N3 of 12 December 2026 (main PC, 136.9 min: the cases and the suite side by side, the last N3 of that kind; code
 025ffb2 + the fixes of this commit): self-test OK; the 10 cases computed; test suite 460 passed, 10 failed, 1 skipped:
 test_verdict_on_the_frozen_missions and test_instant_profile_prices_the_tracks_by_the_step_3_3_model (EXPECTED, the
-frozen outputs), the TEST_MOON_KKV_ATTACK documents (mission plans of TEST_MOON_KKV_ATTACK computed with the former model, to compute again),
+frozen outputs), the TEST_MOON_RV_ATTACK documents (mission plans of TEST_MOON_RV_ATTACK computed with the former model, to compute again),
 test_confirm x3 (PRE-EXISTING: they fail on 0163e1b too), two subprocess timeouts (300 s, processor shared by the
 phases), test_resume_with_a_volume_relieved_in_full (the pair no longer relieved: test adapted). Snapshots: 25760
 values differ in the 10 cases, from V6.57.0 (S TRM 1 kW / Ku 50 W peak, PAE 0.75 / 0.58, duty ceiling 0.45, face
@@ -1006,7 +1006,7 @@ the face's maximum).
 - Volume states: mission_redundancy_demo B5_LONG RELIEVED -> OK (A5_SHORT's waveforms no longer cover it cheaply;
   A5_SHORT confirmation S2 -> KU1+7). Positions short of range (volumes at the performance limit): veille500
   VEILLE_KV 1.3 -> 9.7 %, synthetic_mix KV 0.0 -> 0.5 %, sky_demo EARTH 0.5 -> 3.2 %, environment E_EARTH 18.5 ->
-  32.4 % and E_KKV_SPJ 0.0 -> 8.8 %; every other volume unchanged in state.
+  32.4 % and E_RV_SPJ 0.0 -> 8.8 %; every other volume unchanged in state.
 REFROZEN from the computed cases (update_snapshots.py, the 10 cases) with the user's OK.
 
 ## 12 December 2026 (late evening) -- back to the optimistic transmit values (model V6.57.1), REFROZEN
@@ -1018,7 +1018,7 @@ REFROZEN from the computed cases (update_snapshots.py, the 10 cases) with the us
   not verified in this pass): 24 491 output values differ, the mirror of the 78e0264 refreeze: WF-LRS ranges
   +18.9 %, S time about -51 %, energy about -25 %, shorter S pulses (mission_example S01 20/50 -> 10/20 us, S03 the
   1.5 ms x2 train gone); B5_LONG back to RELIEVED (as before V6.57.0).
-- Other failures of the pass, expected: the three test_confirm defects (fixed in the SK-F work), the TEST_MOON_KKV_ATTACK
+- Other failures of the pass, expected: the three test_confirm defects (fixed in the SK-F work), the TEST_MOON_RV_ATTACK
   documents (mission plans to compute again), test_environment_per_waveform_outputs (detail lost to a pytest-xdist
   internal error when the worker was stopped; to run again alone).
 
@@ -1032,6 +1032,6 @@ REFROZEN from the computed cases (update_snapshots.py, the 10 cases) with the us
 - Suite failures of the pass: two transient (cost table built before cms.class_excluded; MemoryError of
   test_saturation_table_only_when_asked under load, to run again alone), seven tests out of date and brought up to
   date (L10, TWS tracks, hidden bodies, measured directions in the player and the journal, look ids), the two
-  TEST_MOON_KKV_ATTACK document tests waiting for the mission plans (the parameter file changed).
+  TEST_MOON_RV_ATTACK document tests waiting for the mission plans (the parameter file changed).
 REFROZEN from the computed cases (update_snapshots.py, the 10 cases) on the user's instruction ("Lancer, et
 refiger").

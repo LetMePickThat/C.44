@@ -126,7 +126,7 @@ def pointing_theta_deg(pts: np.ndarray) -> np.ndarray:
 def pointing_bins(theta_deg: np.ndarray, lim_deg: float, bin_deg: float, nb: int) -> np.ndarray:
     """1-deg scan bin of each pointing: floor(theta / bin), a pointing on the scan limit (B1-f) in the last bin INSIDE
     the cone, [lim - bin, lim] (V6.53.6, user 8 December 2026: a bin beyond the limit made a 75-80 deg report group,
-    judged at 76 deg, out of Ku reach: no confirmation mode on TEST_MOON_KKV_ATTACK S01), whatever the round-off."""
+    judged at 76 deg, out of Ku reach: no confirmation mode on TEST_MOON_RV_ATTACK S01), whatever the round-off."""
     last = min(nb, max(1, int(math.ceil(lim_deg / bin_deg - 1e-9)))) - 1
     return np.minimum((theta_deg / bin_deg).astype(int), last)
 
@@ -224,7 +224,7 @@ def sector_scan(sec: dict, r: dict, sph: "mo.Sphere", sky: Optional[dict], shift
         m = sph.mask(sec)
     # the cells blinded by the sky, masked by the structure or with no volume in front of a surface: the keep share of
     # sector_sky, without its full sky rise (optimizer.sector_keep, quick win 1 of Realtime_pointing_model.md, user,
-    # 13 December 2026: identical mask; TEST_MOON_KKV_ATTACK scans_of 17.7-19.6 s -> 0.5-1.8 s)
+    # 13 December 2026: identical mask; TEST_MOON_RV_ATTACK scans_of 17.7-19.6 s -> 0.5-1.8 s)
     if keep is None:
         keep = mo.sector_keep(sec, sph, m, f, "S", sky)
     lim = rm.band_for_frequency(f).scan_limit_deg(f)

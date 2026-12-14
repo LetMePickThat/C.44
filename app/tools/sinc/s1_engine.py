@@ -1,4 +1,4 @@
-"""SINC S1 (real-time engine vs plan) and S5 (engine statistics), on TEST_MOON_KKV_ATTACK with its exact calculation at t_nav
+"""SINC S1 (real-time engine vs plan) and S5 (engine statistics), on TEST_MOON_RV_ATTACK with its exact calculation at t_nav
 (tools/sinc/exact_workfile.py; plan rebuilt and cached by sim.radar_run.prepare). Over T s (default 600: a whole
 number of calibration intervals):
   A  transmit time share per face, band and class: the fast engine's scheduler against the plan's rho
@@ -36,7 +36,7 @@ from radar.loop.fastsched import FastScheduler          # noqa: E402
 from radar.loop.engine import tables_cache_path         # noqa: E402
 from sim import radar_run as rr                   # noqa: E402
 
-WORK = os.path.join(APP, "scenarios", "TEST_MOON_KKV_ATTACK.json")
+WORK = os.path.join(APP, "scenarios", "TEST_MOON_RV_ATTACK.json")
 RHO_MIN = 1e-4
 
 
@@ -142,7 +142,7 @@ def truth_track_file(setup, t_s: float) -> dict:
         r = float(g.range_km[i, j])
         if not np.isfinite(r) or not np.all(np.isfinite(u)):
             continue
-        cls = g.classes[j] if g.classes[j] in rm.TARGETS else "KKV"
+        cls = g.classes[j] if g.classes[j] in rm.TARGETS else "RV"
         origin = max(cent, key=lambda c: float(c[1] @ u))[0]
         vr = float(g.range_rate_mps[i, j]) / 1000.0
         tracks.append({"id": str(oid), "origin_volume": origin, "r_km": (r * u).tolist(), "v_kmps": (vr * u).tolist(),
@@ -171,7 +171,7 @@ def part_c(setup, T: float, steps: Steps, t_s=None):
 
 
 def lines_s1(d: dict) -> list:
-    out = ["Engine (radar/loop/fastengine scheduler) against the plan's rho on TEST_MOON_KKV_ATTACK over "
+    out = ["Engine (radar/loop/fastengine scheduler) against the plan's rho on TEST_MOON_RV_ATTACK over "
            f"{d['T_s']:g} s; judged per class at +/-{TOL['face_tol_pct']:g} % when rho >= {RHO_MIN:g}.", "",
            "| Face | Band | Class | plan rho | engine | gap | state |", "|---|---|---|---|---|---|---|"]
     for r in d["A"]:
@@ -193,7 +193,7 @@ def lines_s1(d: dict) -> list:
 def main(argv: list) -> int:
     T = float(argv[1]) if len(argv) > 1 else 600.0
     steps = Steps("S1", total=4)
-    steps("prepare TEST_MOON_KKV_ATTACK (plan cache, Truth journal)")
+    steps("prepare TEST_MOON_RV_ATTACK (plan cache, Truth journal)")
     setup = rr.prepare(WORK)
     d1, d5 = load("S1"), load("S5")
     if "A" not in d1:
@@ -204,7 +204,7 @@ def main(argv: list) -> int:
         d1["_outs"], d1["_report_lines"] = outs, lines_s1(d1)
         save("S1", d1)
         d5 = {"T_s": T, "false_alarms": fa_rows, "pd": pd_row}
-        l5 = [f"TEST_MOON_KKV_ATTACK over {T:g} s, seed 1. False alarms per face: the engine's count against the mean of its own "
+        l5 = [f"TEST_MOON_RV_ATTACK over {T:g} s, seed 1. False alarms per face: the engine's count against the mean of its own "
               "draws (the plan's false alarms per pointing x looks) and against the tracking budget's "
               "false_alarms_per_rr_face / revisit.", "", "| Face | count | mean of the draws | sigma | budget mean | "
               "draws vs budget | state |", "|---|---|---|---|---|---|---|"]
@@ -246,7 +246,7 @@ def main(argv: list) -> int:
     return 0
 
 
-EXTRA_T = (430.0, 520.0)     # TEST_MOON_KKV_ATTACK: the KKVs in flight from 234 s to 530 s, t_nav 330 s (mid, end)
+EXTRA_T = (430.0, 520.0)     # TEST_MOON_RV_ATTACK: the RVs in flight from 234 s to 530 s, t_nav 330 s (mid, end)
 
 if __name__ == "__main__":
     sys.exit(main(sys.argv))

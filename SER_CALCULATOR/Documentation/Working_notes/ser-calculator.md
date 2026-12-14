@@ -8,8 +8,8 @@ metadata:
   modified: 2026-11-30T18:53:52.657Z
 ---
 
-RADARv6/SER_CALCULATOR: standalone Python tool computing the RCS of the satellite models (object names renamed KKV -> satellite, 30 Nov 2026) (models/FR, FR_B, US, US_B .obj,
-Blender, Y-up) to replace the hand-set values of targets.KKV in app/radar_system.toml. It PROPOSES values (TOML block),
+RADARv6/SER_CALCULATOR: standalone Python tool computing the RCS of the satellite models (object names renamed RV -> satellite, 30 Nov 2026) (models/FR, FR_B, US, US_B .obj,
+Blender, Y-up) to replace the hand-set values of targets.RV in app/radar_system.toml. It PROPOSES values (TOML block),
 never writes radar_system.toml itself. Framing validated as a whole by the user on 30 Nov 2026 ("Tout validé").
 
 ## FIDELITY REVIEW OF THE RF MODEL (3 Dec 2026, asked by the user)
@@ -145,7 +145,7 @@ radar polarisation = the app radar model's (aperture.tx_polarisation linear_ev, 
 co / cross RCS over the unknown roll of the TX linear pol. Still open: which table aspect_rcs_db takes (S, Ku, mean,
 per band).
 
-**Why:** the KKV class values (0.135 m2, hand table, SW3/4, depol -20 dB, frontal_depth 0.3 D) had no computed basis.
+**Why:** the RV class values (0.135 m2, hand table, SW3/4, depol -20 dB, frontal_depth 0.3 D) had no computed basis.
 **How to apply:** follow [[explain-before-coding]] and [[ask-for-every-variable]] at each S step; [[global-parameter-file]].
 
 **State 30 Nov 2026 evening**: S0 DONE and validated by the user ("tout est validé"): 3 mesh params now V;
@@ -205,7 +205,7 @@ the user, c,p, then S4 framing.
 
 COMMITTED AND PUSHED 3ae4bb1 (1 Dec 2026): S3 + refinement + stamps + run_all. NEXT: S4 framing (explain first).
 DECISION 1 Dec 2026 (user): the RCS calculator's role is fulfilled with S3 (reasonably reliable truth tables). S4
-"class values proposal" DROPPED: the radar's KKV class is a designer's approximate model, not a copy of the truth.
+"class values proposal" DROPPED: the radar's RV class is a designer's approximate model, not a copy of the truth.
 The S3 tables are for the Truth (true targets of the simulation), integration LATER, probably as a simplified el/az
 table of the useful RCS values for every el/az pair of interest (ship frame since 1 Dec 2026; radar pol = app's linear_ev, dual RX).
 Today sim/geometry.py _aspect_tables uses the class table as truth. Optional later: comparison report class vs truth.

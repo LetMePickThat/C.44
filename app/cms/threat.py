@@ -167,7 +167,7 @@ def n_levels() -> int:
 
 def max_level() -> int:
     """The highest level a track may hold: the score's top level L(n-1), or above when the file defines levels beyond
-    it (SK-F, user 12 December 2026: L10, close hostile KKVs, given by the CMS only, never by the score)."""
+    it (SK-F, user 12 December 2026: L10, close hostile RVs, given by the CMS only, never by the score)."""
     k = n_levels() - 1
     while _level_section(k + 1):
         k += 1

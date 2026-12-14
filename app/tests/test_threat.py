@@ -6,30 +6,30 @@ import pytest
 from cms import threat as th
 from infra.params import P
 
-KKV = {"KKV": 1.0}
+RV = {"RV": 1.0}
 
 
 def _view(**kw):
-    base = dict(r_km=(2000.0, 0.0, 0.0), v_kmps=(-10.0, 0.0, 0.0), class_probs=KKV, identity="hostile")
+    base = dict(r_km=(2000.0, 0.0, 0.0), v_kmps=(-10.0, 0.0, 0.0), class_probs=RV, identity="hostile")
     base.update(kw)
     return th.TrackView(**base)
 
 
 def test_capability_follows_the_users_order_and_the_worst_plausible_class():
-    """Weights in the user's order (debris = decoy < generic = ST < ship << KKV); C = (1 - lam) expected + lam worst
+    """Weights in the user's order (debris = decoy < generic = ST < ship << RV); C = (1 - lam) expected + lam worst
     plausible (p >= p_min); probabilities normalised; an unknown class refused."""
     w = th.class_weights()
-    assert w["DEBRIS"] == w["DECOY"] < w["GENERIC"] == w["ST"] < w["SHIP"] < w["KKV"]
+    assert w["DEBRIS"] == w["DECOY"] < w["GENERIC"] == w["ST"] < w["SHIP"] < w["RV"]
     for c in w:
         assert th.capability({c: 1.0}) == pytest.approx(w[c])
     lam, pmin = P.get("threat.lam"), P.get("threat.p_min")
-    mix = {"KKV": 0.3, "DEBRIS": 0.7}
-    exp = 0.3 * w["KKV"] + 0.7 * w["DEBRIS"]
-    assert th.capability(mix) == pytest.approx((1 - lam) * exp + lam * w["KKV"])
-    rare = {"KKV": pmin / 2, "DEBRIS": 1 - pmin / 2}                  # KKV not plausible: the worst is the debris
-    exp2 = rare["KKV"] * w["KKV"] + rare["DEBRIS"] * w["DEBRIS"]
+    mix = {"RV": 0.3, "DEBRIS": 0.7}
+    exp = 0.3 * w["RV"] + 0.7 * w["DEBRIS"]
+    assert th.capability(mix) == pytest.approx((1 - lam) * exp + lam * w["RV"])
+    rare = {"RV": pmin / 2, "DEBRIS": 1 - pmin / 2}                  # RV not plausible: the worst is the debris
+    exp2 = rare["RV"] * w["RV"] + rare["DEBRIS"] * w["DEBRIS"]
     assert th.capability(rare) == pytest.approx((1 - lam) * exp2 + lam * w["DEBRIS"])
-    assert th.capability({"KKV": 3.0, "DEBRIS": 7.0}) == pytest.approx(th.capability(mix))
+    assert th.capability({"RV": 3.0, "DEBRIS": 7.0}) == pytest.approx(th.capability(mix))
     with pytest.raises(ValueError):
         th.capability({"UFO": 1.0})
 
@@ -74,11 +74,11 @@ def test_opportunity_closest_approach_and_prudent_distance():
 
 
 def test_score_examples_and_monotony():
-    """A hostile KKV closing on the ship is in the top level, a receding debris in the bottom one; S never
+    """A hostile RV closing on the ship is in the top level, a receding debris in the bottom one; S never
     decreases when one factor grows; the floors keep a debris on a collision course above zero."""
     n = th.n_levels()
-    kkv = th.score(_view(r_km=(300.0, 0.0, 0.0)))
-    assert th.level_of(kkv.score) == n - 1
+    rv = th.score(_view(r_km=(300.0, 0.0, 0.0)))
+    assert th.level_of(rv.score) == n - 1
     deb = th.score(_view(class_probs={"DEBRIS": 1.0}, identity="neutral", v_kmps=(3.0, 0.0, 0.0)))
     assert th.level_of(deb.score) == 0
     hit = th.score(_view(class_probs={"DEBRIS": 1.0}, identity="pending"))

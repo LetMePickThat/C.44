@@ -225,8 +225,8 @@ def params_hash() -> str:
 
 
 _TRUTH_ARRAYS = ("t_s", "r_km", "v_kms", "t_appear_s", "t_impact_s", "t_pn_start_s", "miss_km", "att_t_s", "att_q",
-                 "att_jit")                         # att_jit: KKV pointing jitter (absent from an older journal: none)
-_TRUTH_LISTS = ("ids", "classes", "group_of", "att_ids", "att_events", "kkv")   # kkv: launched KKVs (phase 6, C5)
+                 "att_jit")                         # att_jit: RV pointing jitter (absent from an older journal: none)
+_TRUTH_LISTS = ("ids", "classes", "group_of", "att_ids", "att_events", "rv")   # rv: launched RVs (phase 6, C5)
 
 
 def journal_paths(scenario_path: str) -> Tuple[str, str]:

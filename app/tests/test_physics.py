@@ -106,7 +106,7 @@ def test_range_decreases_with_scan_angle():
 
 def test_total_losses_are_the_sum_of_the_terms():
     """The total loss of solve() is the sum of its terms in dB, and every loss of the band appears among them."""
-    r = rm.solve(rm.WF_LRS, 2.8, 40.0, rm.TARGETS["KKV"])
+    r = rm.solve(rm.WF_LRS, 2.8, 40.0, rm.TARGETS["RV"])
     assert r.l_tot_db == pytest.approx(sum(r.losses.values()), rel=1e-12)
     assert set(rm.BAND_S.losses_db) <= set(r.losses)
 
@@ -272,7 +272,7 @@ def test_angle_accuracy_is_the_cramer_rao_bound_times_the_margin():
 
 def test_rx_weighting_only_scales_the_rx_gain():
     """Range ratio between two options = (eta ratio)^(1/4), in search (S) and tracking (Ku); positions unchanged."""
-    for wf, f, tgt in ((rm.WF_LRS, 2.8, "ST"), (tb.KU_TRACK, 14.0, "KKV")):
+    for wf, f, tgt in ((rm.WF_LRS, 2.8, "ST"), (tb.KU_TRACK, 14.0, "RV")):
         a = rm.solve(wf, f, 30.0, rm.TARGETS[tgt], rx_sll_db=-25.0)
         b = rm.solve(wf, f, 30.0, rm.TARGETS[tgt], rx_sll_db=-35.0)
         band = rm.band_for_frequency(f).name
@@ -365,7 +365,7 @@ def test_solve_applies_the_mismatch_on_tx_and_rx():
     """The scan mismatch loss of solve() is twice the one-pass active mismatch (transmit and receive), in S and Ku."""
     for f, th in ((2.8, 0.0), (2.85, 75.0), (14.0, 60.0)):
         wf = rm.WF_LRS if f < 3 else tb.KU_TRACK
-        r = rm.solve(wf, f, th, rm.TARGETS["KKV"])
+        r = rm.solve(wf, f, th, rm.TARGETS["RV"])
         assert r.losses["scan_mismatch"] == pytest.approx(2 * rm.active_mismatch(f, th)["loss_db_per_pass"])
 
 
@@ -473,7 +473,7 @@ def test_modulation_choice_and_compression_loss():
     lfm = rm.compression_loss_db("lfm", 2.8, 10.0, 25000.0, -25.0)
     assert lfm == pytest.approx(rm.range_weighting(-25.0)["loss_db"] - 20 * math.log10(1 - f_d / 10e6))
     w = rm.Waveform("w", "SEARCH", "S", 100e-6, 1, 1e-3, 10.0)
-    r = rm.solve(w, 2.8, 0.0, rm.TARGETS["KKV"])
+    r = rm.solve(w, 2.8, 0.0, rm.TARGETS["RV"])
     assert r.pulse["modulation"] == "lfm" and r.losses["compression"] == pytest.approx(lfm)
     assert "DSP" not in rm.BAND_S.losses_db and rm.BAND_S.losses_db["finite_precision"] == 0.3
 
@@ -600,7 +600,7 @@ def test_velocity_bank_loss_and_hypotheses():
     assert rm.walk_loss_db(0.0, True) == 0.0 and rm.walk_loss_db(1.0, False) < rm.walk_loss_db(1.0, True)
     trk_wf = rm.Waveform("t", "TRACK", "Ku", 40e-6, 16, 5e-4, 75.0, integration="COHERENT",
                          tracking_pack=rm.TrackingPack(0.05, 2.0))
-    r = rm.solve(trk_wf, 14.0, 0.0, rm.TARGETS["KKV"])
+    r = rm.solve(trk_wf, 14.0, 0.0, rm.TARGETS["RV"])
     assert r.pulse["velocity_hypotheses"] == 1 and r.pulse["velocity_span_mps"] == 0.0
     r = rm.solve(rm.WF_LRS, 2.8, 0.0, rm.TARGETS["ST"], v_span_mps=4000.0)
     assert r.losses["migration"] == rm.MIGRATION_RESIDUAL_DB      # the filter offset is in 'positions' (step 2.3)
@@ -963,7 +963,7 @@ def test_electrical_budget_and_dissipation(runs):
             elec_kw = fc["bus_draw_MW"] * 1e3                     # step 5.2 (P6): energy load = share of the ship
             assert 0.0 < fc["dissipation_kW"] < elec_kw
             assert fc["dissipation_kW_m2"] == pytest.approx(fc["dissipation_kW"] / rm.TOTAL_AREA_M2)
-    look = trk.ku_look(30.0, rm.TARGETS["KKV"], 500.0, rm.face_elec_avail_w(2.0))
+    look = trk.ku_look(30.0, rm.TARGETS["RV"], 500.0, rm.face_elec_avail_w(2.0))
     assert look["energy_J"] == pytest.approx(look["energy_rf_J"] / look["pae"]) and look["pae"] < rm.BAND_KU.pae_sat + 1e-12
 
 
@@ -1085,25 +1085,25 @@ def _target_toml(name: str, extra: str = "") -> str:
 
 
 def test_target_library_classes_and_derived_values():
-    """Every class of the file is loaded; T0 = lambda / (2 L omega); the KKV seeker optics add max(pi (2f)^2,
+    """Every class of the file is loaded; T0 = lambda / (2 L omega); the RV seeker optics add max(pi (2f)^2,
     eta_r 4 pi A^2 / lambda^2) to the frontal RCS (about 1.3 m2 in S, 14 m2 in Ku with the class means)."""
-    assert {"ST", "GENERIC", "KKV", "SHIP", "DEBRIS", "DECOY"} <= set(rm.TARGETS) and rm.DEFAULT_TARGET_TYPE == "GENERIC"
+    assert {"ST", "GENERIC", "RV", "SHIP", "DEBRIS", "DECOY"} <= set(rm.TARGETS) and rm.DEFAULT_TARGET_TYPE == "GENERIC"
     st = rm.TARGETS["ST"]
     assert st.t0_s(2.8) == pytest.approx(rm.lambda_m(2.8) / (2 * 10.0 * math.radians(0.1)), rel=1e-12)
     assert st.t0_s(14.0) == pytest.approx(st.t0_s(2.8) * 2.8 / 14.0, rel=1e-12)
-    kkv = rm.TARGETS["KKV"].physical()
+    rv = rm.TARGETS["RV"].physical()
     a = math.pi * 0.3 ** 2 / 4
-    assert kkv.optics_rcs_m2(2.8) == pytest.approx(max(math.pi * 0.6 ** 2, 0.1 * 4 * math.pi * a * a / rm.lambda_m(2.8) ** 2))
-    assert kkv.rcs_at(2.8) == pytest.approx(1.27, abs=0.01) and kkv.rcs_at(14.0) == pytest.approx(13.8, abs=0.1)
+    assert rv.optics_rcs_m2(2.8) == pytest.approx(max(math.pi * 0.6 ** 2, 0.1 * 4 * math.pi * a * a / rm.lambda_m(2.8) ** 2))
+    assert rv.rcs_at(2.8) == pytest.approx(1.27, abs=0.01) and rv.rcs_at(14.0) == pytest.approx(13.8, abs=0.1)
     assert rm.TARGETS["DECOY"].optics_rcs_m2(14.0) == 0.0 and rm.TARGETS["SHIP"].physical().rcs_at(2.8) == 300.0
     assert rm.Target("x", 1.0, 1, 5000.0).target_type == rm.DEFAULT_TARGET_TYPE      # former form: default class
 
 
-def test_sizing_rcs_and_kkv_sized_on_its_body():
+def test_sizing_rcs_and_rv_sized_on_its_body():
     """Decisions 1a and 2 (user, 28 October 2026): a class is sized at its mean RCS - rcs_sizing_sigmas x its spread
-    (body and optics); the KKV on its body only; physical() gives the class as it is (true targets, recognition,
+    (body and optics); the RV on its body only; physical() gives the class as it is (true targets, recognition,
     saturation); a sector without a class keeps its own RCS."""
-    k = rm.TARGETS["KKV"]
+    k = rm.TARGETS["RV"]
     assert not k.optics_in_detection and k.optics_rcs_m2(14.0) == 0.0 and k.physical().optics_in_detection
     m = 10 ** (-rm.RCS_SIZING_SIGMAS * k.rcs_spread_db / 10)
     assert k.rcs_at(2.8) == pytest.approx(0.135 * m) and k.rcs_at(14.0) == pytest.approx(0.135 * m)
@@ -1135,9 +1135,9 @@ def test_sector_target_resolution():
     a class: its values, each overridable by the sector."""
     t = rm.target_for_sector({"id": "A", "rcs_m2": 50.0, "v_close_max_mps": 4000.0})
     assert (t.rcs_m2, t.rcs_ku_m2, t.swerling, t.v_close_mps, t.target_type) == (50.0, None, 1, 4000.0, "GENERIC")
-    k = rm.target_for_sector({"id": "B", "target_type": "KKV", "v_close_max_mps": 20000.0})
-    assert k.swerling is None and k.rcs_at(14.0) == rm.TARGETS["KKV"].rcs_at(14.0) and k.v_close_mps == 20000.0
-    o = rm.target_for_sector({"id": "C", "target_type": "KKV", "v_close_max_mps": 2e4, "rcs_m2": 0.5, "swerling": 2,
+    k = rm.target_for_sector({"id": "B", "target_type": "RV", "v_close_max_mps": 20000.0})
+    assert k.swerling is None and k.rcs_at(14.0) == rm.TARGETS["RV"].rcs_at(14.0) and k.v_close_mps == 20000.0
+    o = rm.target_for_sector({"id": "C", "target_type": "RV", "v_close_max_mps": 2e4, "rcs_m2": 0.5, "swerling": 2,
                               "optics_retro_eff": 1.0, "depol_db": -6.0})
     a = math.pi * 0.3 ** 2 / 4
     assert o.physical().rcs_at(2.8) == pytest.approx(0.5 + max(math.pi * 0.6 ** 2, 4 * math.pi * a * a / rm.lambda_m(2.8) ** 2))
@@ -1161,8 +1161,8 @@ def test_fluctuation_shape_of_a_look():
     assert rm.look_fluctuation(g, 2.8, None, 8, t0).k == pytest.approx(2.0 * div, rel=0.03)      # 1 + T / T0 = 2
     assert rm.look_fluctuation(g, 2.8, None, 8, 100 * t0).k == pytest.approx(8.0 * div, rel=0.03)  # capped at n
     assert math.isinf(rm.look_fluctuation(rm.TARGETS["DECOY"], 2.8, None, 8, 1.0).k)
-    assert rm.look_fluctuation(rm.TARGETS["KKV"], 14.0, None, 1, 0.0).k == pytest.approx(
-        2.0 * rm.diversity_factor(rm.TARGETS["KKV"], 14.0), rel=0.03)
+    assert rm.look_fluctuation(rm.TARGETS["RV"], 14.0, None, 1, 0.0).k == pytest.approx(
+        2.0 * rm.diversity_factor(rm.TARGETS["RV"], 14.0), rel=0.03)
 
 
 def test_target_coherence_time_drives_the_coherence_loss():
@@ -1186,7 +1186,7 @@ def test_depolarisation_gain_and_acceleration_bank():
     assert rm.acceleration_loss_db(9.8, 2.8, 0.1, 0.1, 75.0, True) == pytest.approx(
         rm.velocity_mismatch_loss_db(round(9.8 * 0.01 / rm.lambda_m(2.8), 6))
         + rm.walk_loss_db(9.8 * 0.01 / (8 * rm.C_MPS / 150e6), True), abs=1e-3)
-    r = rm.solve(tb.KU_TRACK, 14.0, 0.0, dataclasses.replace(rm.TARGETS["KKV"], accel_max_mps2=0.0))
+    r = rm.solve(tb.KU_TRACK, 14.0, 0.0, dataclasses.replace(rm.TARGETS["RV"], accel_max_mps2=0.0))
     assert r.pulse["acceleration_max_mps2"] == 0.0 and r.losses["acceleration"] == 0.0   # step 3.3 (E1): the track
     # model passes +/- k sigma of the predicted acceleration as the target's accel_max_mps2 (a known one: 0)
 
@@ -1204,7 +1204,7 @@ def test_os_cfar_and_masking_outputs():
 def test_sector_with_a_target_class_runs_and_is_valid():
     """A sector given by a target class only is valid and runs with the class RCS at its frequency and fluctuation;
     an unknown class is refused."""
-    sec = {**md.new_sector([], "box"), "target_type": "KKV", "range_km": 500.0, "rr_target_s": 20.0,
+    sec = {**md.new_sector([], "box"), "target_type": "RV", "range_km": 500.0, "rr_target_s": 20.0,
            "v_close_max_mps": 25000.0}
     sec.pop("rcs_m2")
     sec.pop("swerling")
@@ -1212,8 +1212,8 @@ def test_sector_with_a_target_class_runs_and_is_valid():
     m["sectors"] = [sec]
     assert md.validate_mission(m) == []
     r = mo.run(m, workers=1)["sectors"][0]
-    assert r["status"] == "OK" and r["target"]["type"] == "KKV" and r["target"]["fluctuation"] == "SW3/4"
-    assert r["target"]["rcs_m2"] == pytest.approx(rm.TARGETS["KKV"].rcs_at(r["wf"]["freq_ghz"]))
+    assert r["status"] == "OK" and r["target"]["type"] == "RV" and r["target"]["fluctuation"] == "SW3/4"
+    assert r["target"]["rcs_m2"] == pytest.approx(rm.TARGETS["RV"].rcs_at(r["wf"]["freq_ghz"]))
     m["sectors"][0]["target_type"] = "NOPE"
     assert any("unknown target_type" in e for e in md.validate_mission(m))
 
@@ -1355,12 +1355,12 @@ def test_environment_mission_outputs(runs):
     e = by["E_EARTH"]
     assert e["sky"]["clutter_limited_pct"] > 0 and e["sky"]["surfaces"]["EARTH"]["shadowed_pct"] > 0
     assert e["environment"]["faraday_deg"]["S"] > e["environment"]["faraday_deg"]["Ku"] > 0
-    k = by["E_KKV_SPJ"]["environment"]
+    k = by["E_RV_SPJ"]["environment"]
     assert k["burn_through_best_km"] >= k["burn_through_km"] and k["burn_through_best_km"] < 500.0
     assert any(b.startswith("jammer") for b in by["E_JAMMED"]["sky"]["blinded_by"])
-    assert any("burn-through" in f for f in by["E_KKV_SPJ"]["flags"])
+    assert any("burn-through" in f for f in by["E_RV_SPJ"]["flags"])
     m = md.load_mission(os.path.join(tb.MISSIONS_DIR, "mission_environment.json"))
-    # E_JAMMED alone, with and without objects (E_KKV_SPJ has no Ku confirmation since the KKV is sized on its body
+    # E_JAMMED alone, with and without objects (E_RV_SPJ has no Ku confirmation since the RV is sized on its body
     # at -2 sigma, decisions 1a and 2 of 28 October 2026: no Ku look holds against its jammer)
     m["sectors"] = [s for s in m["sectors"] if s["id"] == "E_JAMMED"]
     energy = lambda out: sum(f["confirm_energy"] for f in out["tracking"]["faces"].values())   # noqa: E731
@@ -1496,14 +1496,14 @@ def test_hop_decorrelation_of_a_dominant_scatterer():
     assert rm.hop_shape(2.0, 1.0, 8.0, 1.0) == pytest.approx(2.0)
     assert rm.hop_shape(2.0, 1.0, 8.0, 0.5) == pytest.approx(1.0 / (0.25 + 0.5 / 16.0))
     assert 2.0 < rm.hop_shape(2.0, 1.0, 8.0, 0.5) < 16.0
-    kkv = rm.TARGETS["KKV"]
-    assert kkv.policy() == "frontal" and kkv.decorr_length_m() == pytest.approx(kkv.frontal_depth_m)
+    rv = rm.TARGETS["RV"]
+    assert rv.policy() == "frontal" and rv.decorr_length_m() == pytest.approx(rv.frontal_depth_m)
     assert rm.TARGETS["SHIP"].decorr_length_m() == pytest.approx(rm.TARGETS["SHIP"].length_m)   # no frontal depth
-    old = dataclasses.replace(kkv, frontal_depth_m=0.0, fluct_fixed_var_frac=0.0)
-    assert rm.frequency_draws(kkv, 600.0) < rm.frequency_draws(old, 600.0)                       # 500 vs 100 MHz
-    same = dataclasses.replace(old, frontal_depth_m=kkv.frontal_depth_m)
-    assert rm.look_fluctuation(same, 3.0, None, 8, 2e-3, 600.0).k > rm.look_fluctuation(kkv, 3.0, None, 8, 2e-3, 600.0).k
-    assert rm.look_fluctuation(kkv, 3.0, None, 8, 2e-3, 0.0).k == pytest.approx(              # no hop: beta
+    old = dataclasses.replace(rv, frontal_depth_m=0.0, fluct_fixed_var_frac=0.0)
+    assert rm.frequency_draws(rv, 600.0) < rm.frequency_draws(old, 600.0)                       # 500 vs 100 MHz
+    same = dataclasses.replace(old, frontal_depth_m=rv.frontal_depth_m)
+    assert rm.look_fluctuation(same, 3.0, None, 8, 2e-3, 600.0).k > rm.look_fluctuation(rv, 3.0, None, 8, 2e-3, 600.0).k
+    assert rm.look_fluctuation(rv, 3.0, None, 8, 2e-3, 0.0).k == pytest.approx(              # no hop: beta
         rm.look_fluctuation(same, 3.0, None, 8, 2e-3, 0.0).k)                                    # changes nothing
 
 
@@ -1512,10 +1512,10 @@ def test_common_part_of_the_power_across_frequencies():
     the look (beta^2 / k_a + (1 - beta)^2 / k_b = 1 / k_look); none without beta; the Gauss-Laguerre nodes of A keep
     its mean and variance; beta = 1 leaves B steady; a class without beta keeps one node (the former model)."""
     from radar.track import tracking as trk_
-    kkv, ship = rm.TARGETS["KKV"], rm.TARGETS["SHIP"]
+    rv, ship = rm.TARGETS["RV"], rm.TARGETS["SHIP"]
     assert rm.common_part(ship, 14.0, ship.swerling) == (0.0, math.inf)
-    b, ka = rm.common_part(kkv, 14.0, kkv.swerling)
-    assert b == pytest.approx(kkv.fluct_fixed_var_frac) and math.isfinite(ka)
+    b, ka = rm.common_part(rv, 14.0, rv.swerling)
+    assert b == pytest.approx(rv.fluct_fixed_var_frac) and math.isfinite(ka)
     for k_look in (2.04, 3.4):
         kb = rm.b_shape(k_look, b, ka)
         assert b * b / ka + (1.0 - b) ** 2 / kb == pytest.approx(1.0 / k_look)
@@ -1529,14 +1529,14 @@ def test_common_part_of_the_power_across_frequencies():
 
 
 def test_confirmation_with_a_common_part_matches_the_draws():
-    """Step 5.7, B8 pass 2: the Ku looks of a confirmation (cluster beams, attempts) share the common part of the KKV
+    """Step 5.7, B8 pass 2: the Ku looks of a confirmation (cluster beams, attempts) share the common part of the RV
     power: the success falls against independent looks, a second attempt gains less, and the analytic statistics
     (nodes of A) match the Monte-Carlo draws (A drawn once per detection, B' per frequency)."""
     from radar.track import tracking as trk_
     from radar.plan import montecarlo as mc_
-    kkv = rm.TARGETS["KKV"]
-    com = rm.common_part(kkv, 14.0, kkv.swerling)
-    fl = rm.look_fluctuation(kkv, 14.0, kkv.swerling, 1, 0.0)
+    rv = rm.TARGETS["RV"]
+    com = rm.common_part(rv, 14.0, rv.swerling)
+    fl = rm.look_fluctuation(rv, 14.0, rv.swerling, 1, 0.0)
     cl = trk_.cluster_variants()[0]
     ind1, ind2 = (trk_.ConfirmStats(fl, fl, 2.8, 14.0, None, cl, attempts=a).ku("KU1+7", 0.0)[0] for a in (1, 2))
     com1, com2 = (trk_.ConfirmStats(fl, fl, 2.8, 14.0, None, cl, attempts=a, common=com).ku("KU1+7", 0.0)[0]
@@ -1690,7 +1690,7 @@ def test_doppler_weighting_option():
 def test_self_protection_jammer_in_the_range():
     """Q11: S = SNR (N + J), J ~ 1 / R^2: 1 / R^4 = 1 / R_n^4 + 1 / (R_bt^2 R^2), below both ranges; the superposition
     shortcut keeps it exact (R_bt x (1 / (B L))^(1/2))."""
-    t, w = rm.TARGETS["KKV"], rm.WF_LRS
+    t, w = rm.TARGETS["RV"], rm.WF_LRS
     d = 10.0 ** (5.0 / 10.0) / 1e6
     r = rm.solve(w, 2.8, 0.0, t, spj_density_w_hz=d)
     assert r.range_noise_km == pytest.approx(rm.solve(w, 2.8, 0.0, t).range_km, rel=1e-12)
@@ -1702,8 +1702,8 @@ def test_self_protection_jammer_in_the_range():
     p = mo.parts_at(sup, 2.8, 0.0, t, None, None, None, None, d)
     direct = rm.solve(sup, 2.8, 0.0, t, spj_density_w_hz=d)
     assert p[0] == pytest.approx(direct.range_noise_km, rel=1e-12) and p[1] == pytest.approx(direct.burn_through_km, rel=1e-12)
-    sec = {"jammer_type": "SPJ_KKV"}
-    assert env.spj_density_w_hz(sec, 2.8) == pytest.approx(10.0 ** (env._erp("SPJ_KKV", None)[0] / 10.0) / 1e6)
+    sec = {"jammer_type": "SPJ_RV"}
+    assert env.spj_density_w_hz(sec, 2.8) == pytest.approx(10.0 ** (env._erp("SPJ_RV", None)[0] / 10.0) / 1e6)
     assert env.spj_density_w_hz({}, 2.8) is None
 
 
@@ -1765,11 +1765,11 @@ def test_requirement_brought_back_to_the_surface():
 
 
 def test_environment_per_waveform_outputs(runs):
-    """mission_environment: the self-protection jammer puts E_KKV_SPJ's 500 km out of the search's reach (best
+    """mission_environment: the self-protection jammer puts E_RV_SPJ's 500 km out of the search's reach (best
     burn-through below it), so the sector is planned against the noise alone and flagged for a Ku burn-through search
     (R5 b); the Earth sector keeps clutter-limited positions."""
     by = {s["id"]: s for s in runs["mission_environment.json"]["sectors"]}
-    k = by["E_KKV_SPJ"]
+    k = by["E_RV_SPJ"]
     assert k["environment"]["burn_through_best_km"] < k["range_km"]["requested"]
     assert k["sky"].get("spj_out_of_reach") and any("Ku burn-through" in x for x in k["flags"])
     assert k["range_km"]["at_worst_scan"] >= k["range_km"]["requested"]
@@ -2232,14 +2232,14 @@ def test_ku_scan_factor_is_common_to_the_waveforms():
     h = trk._ku_scan(14.0, 40.0)
     assert h is not None and 0.0 < h[0] < 1.0 and 0.0 < h[1] < 1.0
     w = rm.Waveform("x", "CONFIRM", "Ku", 50e-6, 4, 1e-3, 50.0, 1, "COHERENT")
-    tgt = rm.TARGETS["KKV"]
+    tgt = rm.TARGETS["RV"]
     assert rm.solve(w, 14.0, 40.0, tgt).range_km == pytest.approx(rm.solve(w, 14.0, 0.0, tgt).range_km * h[0], rel=1e-9)
 
 
 def test_ku_look_is_shortened_to_its_need():
     """B5: the chosen look just reaches the range: pulse shortened at saturated PAs (scale <= 1, floor tau B >= 1),
     its energy = P_pk x n x tau' / PAE of the shortened pulse; its reach is at least the range asked."""
-    look = trk.ku_look(30.0, rm.TARGETS["KKV"], 500.0, rm.face_elec_avail_w(2.0), f_ghz=14.0)
+    look = trk.ku_look(30.0, rm.TARGETS["RV"], 500.0, rm.face_elec_avail_w(2.0), f_ghz=14.0)
     assert look is not None and look["reach_km"] >= 500.0 and 0.0 < look["scale"] <= 1.0
     w = look["wf"]
     tau = w.tau_s * max(look["scale"], min(1.0, rm.PULSE_TB_MIN / (w.sig_bw_mhz * 1e6) / w.tau_s))
@@ -2250,7 +2250,7 @@ def test_ku_look_is_shortened_to_its_need():
 
 def test_confirmation_margin_is_solved_continuously():
     """B6: the margin found is the smallest reaching p_min within the tolerance (success grows with the margin)."""
-    tgt = rm.TARGETS["KKV"]
+    tgt = rm.TARGETS["RV"]
     fl = rm.look_fluctuation(tgt, 14.0, tgt.swerling, 1, 0.0)
     st = trk.ConfirmStats(fl, fl, 2.8, 14.0, None, trk.cluster_variants()[0])
     m = st.min_margin(lambda x: st.ku("KU1+7", x)[0])
@@ -2290,7 +2290,7 @@ def test_harmonic_cover_of_the_ku_channel():
 def test_optimiser_solve_path_is_bit_identical_to_solve():
     """E1: solve_base (cached) + solve_look, without the diagnostics, gives the optimiser exactly what solve() gives,
     over pulse trains, integrations, TX modes, Doppler windows, Pfas, criteria, jammers, lattices and the Ku looks."""
-    tgt = dataclasses.replace(rm.TARGETS["KKV"], name="cache")
+    tgt = dataclasses.replace(rm.TARGETS["RV"], name="cache")
     wfs = [(mo.make_wf("a", 100e-6, 1, 1e-3, 50.0, 1, "NONCOHERENT"), 2.8),
            (mo.make_wf("b", 200e-6, 8, 4e-3, 100.0, 1, "COHERENT", window=-30.0), 2.75),
            (mo.make_wf("c", 50e-6, 6, 2e-3, 25.0, 1, "NONCOHERENT", agility=60.0), 2.8),
@@ -2319,7 +2319,7 @@ def test_s2_gains_kept_per_touch_grid_are_exact(monkeypatch):
     """E2: s2_vec with the beam gains kept per touch grid equals the direct computation (bit-identical), on a cache
     miss and on a hit; on the numpy path (the compiled one: test_compiled_s2_statistics_match_the_numpy_path)."""
     monkeypatch.setattr(trk, "USE_NUMBA", False)
-    tgt = rm.TARGETS["KKV"]
+    tgt = rm.TARGETS["RV"]
     fl = rm.look_fluctuation(tgt, 14.0, tgt.swerling, 1, 0.0)
     for cl in trk.cluster_variants()[:2]:
         st = trk.ConfirmStats(fl, fl, 2.8, 14.0, 1.6, cl)
@@ -2346,7 +2346,7 @@ def test_s2_gains_kept_per_touch_grid_are_exact(monkeypatch):
 
 def test_single_look_pd_by_index_matches_interp():
     """E3: pd_single interpolates by index on the regular grid: np.interp to rounding, flat beyond the grid ends."""
-    for fl in (1, 3, rm.look_fluctuation(rm.TARGETS["KKV"], 14.0, None, 1, 0.0)):
+    for fl in (1, 3, rm.look_fluctuation(rm.TARGETS["RV"], 14.0, None, 1, 0.0)):
         x = np.concatenate([np.linspace(-45.0, 65.0, 20001), rm.detection.SNR_GRID_DB])
         ref = rm.detection.pd_at(1, fl, rm.DETECT_PFA, x)
         assert np.max(np.abs(trk.pd_single(10.0 ** (x / 10.0), fl) - ref)) < 1e-12
@@ -2395,7 +2395,7 @@ def test_every_parameter_is_read_by_the_code():
     from cms import threat as th  # 6.4-DI: [threat], read per track (DI-4a)
     for kw in ({"identity": "friendly", "kill_assessment": True}, {"v_kmps": (1.0, 0.0, 0.0)}):
         th.score(th.TrackView(r_km=(100.0, 50.0, 0.0), v_kmps=kw.pop("v_kmps", (-1.0, 0.0, 0.0)),
-                              class_probs={"KKV": 1.0}, t_since_separation_s=1.0, **kw))
+                              class_probs={"RV": 1.0}, t_since_separation_s=1.0, **kw))
     th.level_of(0.5, previous=4)
     th.level_params(4)                                               # DI-4b: [threat.level_L0 / L9]
     th.di_radius_km(None)                                            # DI-4b: [tool.mission_defaults] di_radius_km
@@ -2573,7 +2573,7 @@ def test_singer_model_is_consistent():
 def test_allowed_measurement_meets_the_requirement_and_shrinks_with_the_period():
     """A7: the largest measurement error meets the predicted-angle requirement exactly; a longer period or a
     manoeuvring class allows less."""
-    sm, tau = tm.manoeuvre(rm.TARGETS["KKV"])
+    sm, tau = tm.manoeuvre(rm.TARGETS["RV"])
     zone = math.radians(0.2 / 4.0)
     a1 = tm.allowed_measurement(1.0, sm, tau, 5e5, zone, 10.0, 5.0)
     a2 = tm.allowed_measurement(2.0, sm, tau, 5e5, zone, 10.0, 5.0)
@@ -2587,7 +2587,7 @@ def test_allowed_measurement_meets_the_requirement_and_shrinks_with_the_period()
 
 def test_track_state_floors_and_feasibility():
     """E4-E6: a requirement tighter than the measurement floor cannot be held; a shorter period helps."""
-    t = rm.TARGETS["KKV"]
+    t = rm.TARGETS["RV"]
     ok = tm.TrackState(t, 2.0, 500.0, 0.2, 10.0, 5.0, 14.0, 0.0)
     assert ok.feasible and ok.pack().sigma_theta_deg > 0 and 0 < ok.pointing_hpbw < 1
     assert ok.a_bank_mps2 <= t.accel_max_mps2 + 1e-12 and ok.v_span_mps > 0
@@ -2601,12 +2601,12 @@ def test_track_state_floors_and_feasibility():
 def test_pointing_law_and_cluster_cell():
     """B1 / B4: the pointing error costs more as it grows; the cluster cell law is a fixed loss."""
     w = rm.Waveform("k", "CONFIRM", "Ku", 50e-6, 4, 1e-3, 50.0, 1, "COHERENT")
-    r = [rm.solve(w, 14.0, 0.0, rm.TARGETS["KKV"], pointing=pt).range_km
+    r = [rm.solve(w, 14.0, 0.0, rm.TARGETS["RV"], pointing=pt).range_km
          for pt in (None, ("gauss", 0.05), ("gauss", 0.2), ("gauss", 0.4))]
     assert r == sorted(r, reverse=True)
-    c = rm.solve(w, 14.0, 0.0, rm.TARGETS["KKV"], pointing=("cluster", rm.BEAM_SPACING_HPBW))
+    c = rm.solve(w, 14.0, 0.0, rm.TARGETS["RV"], pointing=("cluster", rm.BEAM_SPACING_HPBW))
     assert "pointing_tx" in c.pulse["position_losses_mean_db"] and "grid_rx" in c.pulse["position_losses_mean_db"]
-    assert rm.solve(w, 14.0, 0.0, rm.TARGETS["KKV"], pd=0.5).range_km > r[0]
+    assert rm.solve(w, 14.0, 0.0, rm.TARGETS["RV"], pd=0.5).range_km > r[0]
 
 
 def test_track_look_banks_and_coupling_residual():
@@ -2614,12 +2614,12 @@ def test_track_look_banks_and_coupling_residual():
     the range-Doppler coupling residual of long pulses."""
     pk = rm.TrackingPack(0.05, 5.0, 1.0)
     w = rm.Waveform("t", "TRACK", "Ku", 100e-6, 8, 1e-3, 50.0, 1, "COHERENT", tracking_pack=pk)
-    calm = dataclasses.replace(rm.TARGETS["KKV"], accel_max_mps2=0.0)
+    calm = dataclasses.replace(rm.TARGETS["RV"], accel_max_mps2=0.0)
     r0 = rm.solve(w, 14.0, 0.0, calm).pulse
     r1 = rm.solve(w, 14.0, 0.0, calm, v_span_mps=500.0).pulse
     assert r0["velocity_hypotheses"] <= r1["velocity_hypotheses"]
-    a1 = rm.solve(w, 14.0, 0.0, rm.TARGETS["KKV"]).pulse
-    assert a1["acceleration_max_mps2"] == rm.TARGETS["KKV"].accel_max_mps2
+    a1 = rm.solve(w, 14.0, 0.0, rm.TARGETS["RV"]).pulse
+    assert a1["acceleration_max_mps2"] == rm.TARGETS["RV"].accel_max_mps2
     s0, _ = rm.tracking_snr_req(pk, 14.0, 0.0, 8e-3, 50.0, rm.RANGE_CRLB_KR, 0.0)
     s1, _ = rm.tracking_snr_req(pk, 14.0, 0.0, 8e-3, 50.0, rm.RANGE_CRLB_KR, 1e-3)
     assert s1 >= s0
@@ -2647,17 +2647,17 @@ def test_track_loss_chain():
 
 def test_initiation_converges():
     """C1-C3: a track settles in a finite number of looks, more for a manoeuvring class at a tight zone."""
-    t = rm.TARGETS["KKV"]
+    t = rm.TARGETS["RV"]
     st = tm.TrackState(t, 2.0, 500.0, 0.2, 10.0, 5.0, 14.0, 0.0)
     n, sig = tm.initiation(st, t, 1e-4, 10.0, 5.0, 0.2, 10.0, 5.0)
     assert 1 <= n < 200 and sig > 0
 
 
 def test_discrimination_indices():
-    """F1-F5: KKV and decoy are told apart; more looks never hurt; Faraday uncertainty weakens the depolarisation
+    """F1-F5: RV and decoy are told apart; more looks never hurt; Faraday uncertainty weakens the depolarisation
     index unless the TX polarisation is switched."""
-    a = rm.TARGETS["KKV"]
-    b = dataclasses.replace(rm.TARGETS["DECOY"], depol_ku_db=rm.TARGETS["KKV"].depol_ku_db + 6.0)
+    a = rm.TARGETS["RV"]
+    b = dataclasses.replace(rm.TARGETS["DECOY"], depol_ku_db=rm.TARGETS["RV"].depol_ku_db + 6.0)
     d = tm.discrimination(a, b, 14.0, 20.0, 0.0, 5.0)
     assert d["looks"] is not None and d["looks"] >= 1
     p = [tm.p_correct(tm.indices(a, b, 14.0, 20.0, n, 0.0, False, 1e9)) for n in (1, 5, 20)]
@@ -2677,9 +2677,9 @@ def test_aspect_table():
     # 30 and 60 deg columns of the el 0 row, linear in dB), the optics outside their cone are not seen
     row = [0.0, -6.0, -12.0] + [-12.0] * 9
     tab = tuple(tuple(row) if e == 0 else (0.0,) * 12 for e in rm.ASPECT_EL_DEG)
-    t = dataclasses.replace(rm.TARGETS["KKV"], aspect_rcs_db=tab, aspect_offset_deg=45.0, aspect_policy="frontal")
+    t = dataclasses.replace(rm.TARGETS["RV"], aspect_rcs_db=tab, aspect_offset_deg=45.0, aspect_policy="frontal")
     assert t.aspect_factor() == pytest.approx(10 ** -0.9)
-    assert t.optics_rcs_m2(14.0) == 0.0 and t.rcs_at(14.0) < rm.TARGETS["KKV"].rcs_at(14.0)
+    assert t.optics_rcs_m2(14.0) == 0.0 and t.rcs_at(14.0) < rm.TARGETS["RV"].rcs_at(14.0)
 
 
 def test_track_model_mission_keys():
@@ -2884,7 +2884,7 @@ def test_lattice_points_brought_back_to_the_scan_limit():
 
 
 def test_no_scan_bin_beyond_the_scan_limit():
-    """V6.53.6 (TEST_MOON_KKV_ATTACK S01, 8 December 2026): a sector reaching past the scan limit puts its lattice pointings, those
+    """V6.53.6 (TEST_MOON_RV_ATTACK S01, 8 December 2026): a sector reaching past the scan limit puts its lattice pointings, those
     brought back onto the limit included, in 1-deg bins inside the cone only; the 5-deg groups of the confirmation
     (tracking._groups) are then judged at the limit at most, within Ku reach (no group 75-80 judged at 76 deg)."""
     from radar.track import tracking as trk
@@ -3100,11 +3100,11 @@ def test_repoint_migration_skips_ship_frame_and_flags_overload():
 # ----------------------------------------------------------------------------- enriched mission model (step 5.1)
 def test_aspect_policies_and_spreads():
     """B: worst = least total RCS over every presentation, mean = solid-angle mean, frontal = at the offset; the
-    library keeps its detection RCS (worst is the frontal value of the tables, the KKV is frontal); the spreads lower
+    library keeps its detection RCS (worst is the frontal value of the tables, the RV is frontal); the spreads lower
     the RCS and depolarisation discrimination indices."""
     for name, t in rm.TARGETS.items():
         assert len(t.aspect_rcs_db) in (0, len(rm.ASPECT_EL_DEG))
-    k = rm.TARGETS["KKV"].physical()
+    k = rm.TARGETS["RV"].physical()
     assert k.policy() == "frontal" and k.optics_cone_deg == 5.0
     assert k.rcs_at(2.8) == pytest.approx(1.27, abs=0.01) and k.rcs_at(14.0) == pytest.approx(13.8, abs=0.1)
     ship = rm.TARGETS["SHIP"].physical()
@@ -3248,7 +3248,7 @@ def test_rule_exact_overlap_share_moves_to_the_neighbour():
 
 
 def _exact_res(cap=None):
-    """A minimal assembled exact result: a P1 volume on F2, a P4 volume and a KKV track bracket on F3."""
+    """A minimal assembled exact result: a P1 volume on F2, a P4 volume and an RV track bracket on F3."""
     return {"global": {"face_elec_avail_kW": 1000.0, "face_elec_cap_mw": cap},
             "compute": {"faces": {str(f): {"non_tx_kW_actual": 0.0} for f in range(4)}},
             "sectors": [{"id": "SP", "status": "OK", "rr_target_s": 5.0,
@@ -3262,7 +3262,7 @@ def _exact_res(cap=None):
 
 _EXACT_MISSION = {"sectors": [{"id": "SP", "self_protection": True, "rr_target_s": 5.0},
                               {"id": "S4", "search_priority": 1, "rr_target_s": 10.0},
-                              {"id": "T", "target_type": "KKV", "tracking": [{"rr_s": 1.0}]}]}
+                              {"id": "T", "target_type": "RV", "tracking": [{"rr_s": 1.0}]}]}
 
 
 def test_allocate_rule_on_an_exact_result():
@@ -3593,7 +3593,7 @@ def test_track_reuse_is_the_last_power_tier():
            "tracking": {"faces": {str(f): {"pumps_kW": 0.0} for f in range(4)},
                         "sectors": [{"id": "A", "at": [{"n_targets": 4,
                                                         "faces": {"0": {"energy_fraction": 0.5}}}]}]}}
-    mission = {"sectors": [{"id": "A", "target_type": "KKV",
+    mission = {"sectors": [{"id": "A", "target_type": "RV",
                             "tracking": [{"rr_s": 0.5, "_reuse_h": 4.0, "_e_nominal": [0.2, 0, 0, 0]}]}]}
     its = {it["label"]: it for it in alloc_.items(mission, res)}
     k = 1e6 / rm.CHAIN_EFF
@@ -4116,7 +4116,7 @@ def test_mc_rows_enter_the_verdict():
     value and interval; a NOK by Monte-Carlo makes the mission NOK; the model rows keep the source "model"; the run's
     states are the verdict's words (OK / ALERT / NOK)."""
     from radar.plan import montecarlo as mc_
-    mission = {"sectors": [{"id": "A", "target_type": "KKV"}]}
+    mission = {"sectors": [{"id": "A", "target_type": "RV"}]}
     v = {"state": "OK", "load_ceiling": 0.8, "counts": {"OK": 1, "ALERT": 0, "NOK": 0}, "nok_priorities": [],
          "constraints": [{"id": "F1.energy", "family": "face", "object": "F1", "quantity": "energy",
                           "kind": "resource", "value": 0.5, "limit": 1.0, "unit": "", "load": 0.5, "state": "OK",
@@ -4239,7 +4239,7 @@ def test_fast_initiation_keeps_the_pointing_and_lengthens_the_steps():
     look is pointed within init_pointing_max_hpbw where the shortest interval allows it, the intervals grow, the
     last one is at most the period, and the sequence ends."""
     from radar.track import trackmodel as tm
-    tgt = mo.sector_target({"id": "T", "rcs_m2": 1.0, "swerling": 1, "target_type": "KKV"})
+    tgt = mo.sector_target({"id": "T", "rcs_m2": 1.0, "swerling": 1, "target_type": "RV"})
     st = tm.TrackState(tgt, 1.0, 162.5, 0.2, 10.0, 5.0, 14.0, 0.0)
     seq = tm.fast_initiation(st, tgt, 2.4e-4, 10.0, 5.0, 0.2, 10.0, 5.0, 1.1e-3, 0.0)
     iv, sg = seq["intervals"], seq["pointing_hpbw"]
@@ -4254,9 +4254,9 @@ def test_initiation_hop_frequencies():
     from radar.track import tracking as trk_
     r = {"wf": {"freq_ghz": 2.7, "sig_bw_mhz": 10.0, "name": "W"}}
     f = 14.0
-    ship, kkv = trk_.init_hop_freqs(r, f, 100.0, 100.0, ()), trk_.init_hop_freqs(r, f, 100.0, 1.5, ())
-    assert ship > kkv >= 4 and trk_.init_hop_freqs(r, f, 100.0, None, ()) == 1
-    assert trk_.init_hop_freqs(r, f, 100.0, 1.5, ((13.75, 14.25),)) < kkv
+    ship, rv = trk_.init_hop_freqs(r, f, 100.0, 100.0, ()), trk_.init_hop_freqs(r, f, 100.0, 1.5, ())
+    assert ship > rv >= 4 and trk_.init_hop_freqs(r, f, 100.0, None, ()) == 1
+    assert trk_.init_hop_freqs(r, f, 100.0, 1.5, ((13.75, 14.25),)) < rv
 
 
 def test_initiation_research_cluster():
@@ -4296,7 +4296,7 @@ def test_intermittent_filter_and_kappa():
     assert np.allclose(p1, p_a) and np.allclose(pf1, pf_a)
     p9, _ = tm.steady_pd(f, q, tm._H_POS, r, 0.9)
     assert p9[0, 0] > p1[0, 0]
-    tgt = rm.TARGETS["KKV"]
+    tgt = rm.TARGETS["RV"]
     st = tm.TrackState(tgt, 1.0, 200.0, 0.2, 10.0, 5.0, 13.8, 0.0)
     s2 = st.with_kappa(4.0)
     assert s2.kappa == 4.0 and s2.noise_theta == pytest.approx(st.noise_theta / 2.0)
@@ -4493,7 +4493,7 @@ def test_verdict_grouped_by_constraint():
     vols = {g["sector"] for g in tree[0]["groups"]}
     assert vols == {s["id"] for s in m["sectors"]}
     assert validation.owner_sector({"object": "T_DECOY/0 200-600 km"}, vols) == "T_DECOY"
-    assert validation.owner_sector({"object": "search T_KKV"}, vols) == "T_KKV"
+    assert validation.owner_sector({"object": "search T_RV"}, vols) == "T_RV"
     assert validation.owner_sector({"object": "F1"}, vols) is None
 
 

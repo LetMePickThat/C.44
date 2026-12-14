@@ -3,11 +3,11 @@ import pytest
 
 from truth import cells
 
-GOOD = {"packs": {"A1-D2": {"type": "KKV", "booster": True},
-                  "I1-L2": {"type": "KKV", "booster": True},
-                  "I3-L4": {"type": "KKV"}},
+GOOD = {"packs": {"A1-D2": {"type": "RV", "booster": True},
+                  "I1-L2": {"type": "RV", "booster": True},
+                  "I3-L4": {"type": "RV"}},
         "cells": {"B1": {"state": "fault"}, "J3": {"count": 2}, "K3": {"state": "in_use"},
-                  "L3": {"state": "empty"}, "M1": {"type": "KKV", "booster": True, "state": "assigned"}}}
+                  "L3": {"state": "empty"}, "M1": {"type": "RV", "booster": True, "state": "assigned"}}}
 
 
 def _errors(block):
@@ -30,24 +30,24 @@ def test_good_block():
     assert _errors(GOOD) == []
     inv = cells.build(GOOD)
     assert (inv["A2"].type, inv["A2"].booster, inv["A2"].count, inv["A2"].state, inv["A2"].places) == \
-        ("KKV", True, 1, "loaded", 1)
+        ("RV", True, 1, "loaded", 1)
     assert inv["P8"].type is None and inv["P8"].state == "empty"
     assert _errors({}) == []
 
 
 @pytest.mark.parametrize("block, word", [
-    ({"cells": {"Q1": {"type": "KKV"}}}, "not a cell"),
-    ({"cells": {"A9": {"type": "KKV"}}}, "not a cell"),
-    ({"packs": {"B1-E2": {"type": "KKV"}}}, "not a pack"),
-    ({"cells": {"A1": {"type": "KKV", "count": 4}}}, "count"),
-    ({"cells": {"A1": {"type": "KKV", "count": 0}}}, "count"),
-    ({"cells": {"A1": {"type": "KKV", "booster": True, "count": 2}}}, "booster"),
+    ({"cells": {"Q1": {"type": "RV"}}}, "not a cell"),
+    ({"cells": {"A9": {"type": "RV"}}}, "not a cell"),
+    ({"packs": {"B1-E2": {"type": "RV"}}}, "not a pack"),
+    ({"cells": {"A1": {"type": "RV", "count": 4}}}, "count"),
+    ({"cells": {"A1": {"type": "RV", "count": 0}}}, "count"),
+    ({"cells": {"A1": {"type": "RV", "booster": True, "count": 2}}}, "booster"),
     ({"cells": {"A1": {"type": "INT"}}}, "type"),
-    ({"cells": {"A1": {"type": "KKV", "state": "gone"}}}, "state"),
+    ({"cells": {"A1": {"type": "RV", "state": "gone"}}}, "state"),
     ({"cells": {"A1": {"state": "fault"}}}, "type"),
     ({"cells": {"A1": {"type": "interceptor"}}}, "type"),
-    ({"packs": {"A1-D2": {"type": "KKV", "state": "fault"}}}, "not known"),
-    ({"default": {"type": "KKV"}}, "not known"),
+    ({"packs": {"A1-D2": {"type": "RV", "state": "fault"}}}, "not known"),
+    ({"default": {"type": "RV"}}, "not known"),
 ])
 def test_bad_block(block, word):
     err = _errors(block)
@@ -55,13 +55,13 @@ def test_bad_block(block, word):
 
 
 def test_a_cell_overrides_its_packs_loading():
-    """A cell of a boosted pack loaded with three stacked KKVs (user, 13 December 2026: K+ or 3 x K per cell)."""
-    block = {"packs": {"I1-L2": {"type": "KKV", "booster": True}}, "cells": {"I1": {"booster": False, "count": 3}}}
+    """A cell of a boosted pack loaded with three stacked RVs (user, 13 December 2026: K+ or 3 x K per cell)."""
+    block = {"packs": {"I1-L2": {"type": "RV", "booster": True}}, "cells": {"I1": {"booster": False, "count": 3}}}
     assert _errors(block) == []
     assert cells.build(block)["I1"].stacked and cells.build(block)["J1"].booster
 
 
-def test_kkv_counting_and_summary_in_rounds():
+def test_rv_counting_and_summary_in_rounds():
     """Stacked cells hold up to 3 rounds, booster cells 1; left = loaded and assigned; start = the scenario's counts."""
     inv = cells.build(GOOD)
     assert inv["I3"].stacked and inv["I3"].count == inv["I3"].places == 3

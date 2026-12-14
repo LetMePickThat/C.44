@@ -23,7 +23,7 @@ It describes the WORLD only (the radar is the mission file it cites); values of 
              normal- | radial_out | radial_in | toward a target}            (format and axes: truth/attitude.py, pass S3a)
   OBJECT    {"id": str, "class": a class of the target library, "identity": one of IDENTITIES (default "pending"),
              "overrides": {class keys} (optional),
-             "attitude": [WAYPOINT, ...] (optional, classes SHIP and KKV; else the class's default attitude),
+             "attitude": [WAYPOINT, ...] (optional, classes SHIP and RV; else the class's default attitude),
              "t_appear_s": >= 0 (default 0), "jammer": a jammer class (optional),
              "rcs_offset_db": the object's RCS against its class mean (optional; else drawn once from the class
              spread, truth/geometry.py G6; with an RCS file: added to the table, 0 by default),
@@ -47,16 +47,16 @@ It describes the WORLD only (the radar is the mission file it cites); values of 
   GROUP     {"id", "class", "identity" (its members'), "n": >= 1, "around": an object id or "ship", "pos_sigma_m",
              "vel_sigma_mps", "t_appear_s",
              "overrides", "manoeuvres", "rcs_offset_db", "rcs_file"}   n objects drawn around the reference object at t_appear_s (decoys, debris)
-  LAUNCH    {"t_s": in [0, duration] (and >= the ship object's t_appear_s), "n": >= 1 KKVs fired,
-             "target": "ship" | an object id | a group member "<group>#<k>" | a launched KKV "<launcher>/KKV#<k>",
-                       never the launcher itself nor one of its own KKVs (no other limit, user 6 December 2026),
+  LAUNCH    {"t_s": in [0, duration] (and >= the ship object's t_appear_s), "n": >= 1 RVs fired,
+             "target": "ship" | an object id | a group member "<group>#<k>" | a launched RV "<launcher>/RV#<k>",
+                       never the launcher itself nor one of its own RVs (no other limit, user 6 December 2026),
              "block": "auto" (default: the target's side) | "+Y" | "-Y"   (the ownship only)}
-            KKVs launched by a ship (phase 6, Documentation/KKV_flight_specification.md): each becomes a row of class
-            KKV, identity of its launcher, internal id from the launcher's STABLE id: "ship/KKV#<k>" for the ownship,
-            "<object id>/KKV#<k>" for a SHIP object, k = 0, 1, ... over the launcher's launches in list order
-            (launched_kkvs); ship.name never enters an id. A block's cells all used: the next KKVs take the other
+            RVs launched by a ship (phase 6, Documentation/RV_flight_specification.md): each becomes a row of class
+            RV, identity of its launcher, internal id from the launcher's STABLE id: "ship/RV#<k>" for the ownship,
+            "<object id>/RV#<k>" for a SHIP object, k = 0, 1, ... over the launcher's launches in list order
+            (launched_rvs); ship.name never enters an id. A block's cells all used: the next RVs take the other
             block; the enemy ships have no cell limit (gameplay, user 6 December 2026). The ids of the objects and
-            groups may not contain "/" (reserved for the launched KKVs).
+            groups may not contain "/" (reserved for the launched RVs).
 """
 from __future__ import annotations
 
@@ -87,9 +87,9 @@ COOPERATIVE = ("friendly",)                       # shared on the tactical data 
 DEFAULT_IDENTITY = "pending"
 DEFAULT_SHIP_NAME = "OWNSHIP"                     # the ship's name when the file gives none (user: renamable)
 _MAN_TYPES = ("impulse", "burn", "singer", "pn")
-LAUNCH_CLASSES = ("SHIP",)                        # the object classes that may launch KKVs (and the ownship)
-BLOCKS = ("auto", "+Y", "-Y")                     # NISO launch blocks (sim.kkv_launch.niso_*)
-KKV_TAG = "/KKV#"                                 # "<launcher id>/KKV#<k>", the launcher id "ship" for the ownship
+LAUNCH_CLASSES = ("SHIP",)                        # the object classes that may launch RVs (and the ownship)
+BLOCKS = ("auto", "+Y", "-Y")                     # NISO launch blocks (sim.rv_launch.niso_*)
+RV_TAG = "/RV#"                                 # "<launcher id>/RV#<k>", the launcher id "ship" for the ownship
 _FRAMES = ("rtn", "pnr", "inertial")
 
 
@@ -230,9 +230,9 @@ def _check_manoeuvres(ms, tag: str, err: List[str], duration: float) -> None:
                 err.append(f"{tg}: give either start_range_km or t_s")
 
 
-def launched_kkvs(sc: dict) -> List[Tuple[str, str, int, dict]]:
-    """Every KKV launched in a scenario, in a stable order (the ownship first, then the SHIP objects in list order;
-    within a launcher its launches in list order): (KKV id, launcher id, rank in the launch, the launch). The launcher
+def launched_rvs(sc: dict) -> List[Tuple[str, str, int, dict]]:
+    """Every RV launched in a scenario, in a stable order (the ownship first, then the SHIP objects in list order;
+    within a launcher its launches in list order): (RV id, launcher id, rank in the launch, the launch). The launcher
     id is "ship" for the ownship, the object's id otherwise; malformed entries are skipped (validate() reports them)."""
     out: List[Tuple[str, str, int, dict]] = []
     owners = [("ship", sc.get("ship"))] + [(o.get("id"), o) for o in sc.get("objects", [])
@@ -245,14 +245,14 @@ def launched_kkvs(sc: dict) -> List[Tuple[str, str, int, dict]]:
             if not isinstance(la, dict) or not isinstance(la.get("n"), int) or isinstance(la.get("n"), bool):
                 continue
             for j in range(max(la["n"], 0)):
-                out.append((f"{owner}{KKV_TAG}{k}", owner, j, la))
+                out.append((f"{owner}{RV_TAG}{k}", owner, j, la))
                 k += 1
     return out
 
 
 def launcher_of(kid: str) -> Optional[str]:
-    """The launcher id of a launched KKV's id ("ship" or an object id), None for any other id."""
-    head, sep, k = kid.rpartition(KKV_TAG)
+    """The launcher id of a launched RV's id ("ship" or an object id), None for any other id."""
+    head, sep, k = kid.rpartition(RV_TAG)
     return head if sep and head and k.isdigit() else None
 
 
@@ -282,7 +282,7 @@ def _check_launches(o: dict, tag: str, err: List[str], duration: float, is_ship:
         if not isinstance(n, int) or isinstance(n, bool) or n < 1:
             err.append(f"{tg}: n must be an integer >= 1")
         if not isinstance(la.get("target"), str) or not la["target"]:
-            err.append(f"{tg}: a target is needed ('ship', an object, a group member or a launched KKV)")
+            err.append(f"{tg}: a target is needed ('ship', an object, a group member or a launched RV)")
         if "block" in la:
             if not is_ship:
                 err.append(f"{tg}: block is for the ownship only (an enemy ship fires from a single point)")
@@ -352,7 +352,7 @@ def validate(sc: dict) -> List[str]:
         elif oid in ids:
             err.append(f"{tag}: id '{oid}' used twice")
         elif "/" in oid:
-            err.append(f"{tag}: id '{oid}' may not contain '/' (reserved for the launched KKVs)")
+            err.append(f"{tag}: id '{oid}' may not contain '/' (reserved for the launched RVs)")
         ids.add(oid)
         if isinstance(ship, dict) and oid == ship_name(sc):
             err.append(f"{tag}: id '{oid}' is the ship's name")
@@ -375,7 +375,7 @@ def validate(sc: dict) -> List[str]:
         _check_manoeuvres(o.get("manoeuvres", []), tag, err, duration)
         if "launches" in o:
             if o.get("class") not in LAUNCH_CLASSES:
-                err.append(f"{tag}: only the classes {', '.join(LAUNCH_CLASSES)} launch KKVs (launches)")
+                err.append(f"{tag}: only the classes {', '.join(LAUNCH_CLASSES)} launch RVs (launches)")
             else:
                 _check_launches(o, tag, err, duration, is_ship=False)
         if "attitude" in o and o.get("class") not in att.FLYING_CLASSES:
@@ -388,7 +388,7 @@ def validate(sc: dict) -> List[str]:
         if not isinstance(g.get("id"), str) or g["id"] in ids or (isinstance(ship, dict) and g.get("id") == ship_name(sc)):
             err.append(f"{tag}: a unique id is needed (not the ship's name either)")
         elif "/" in g["id"]:
-            err.append(f"{tag}: id '{g['id']}' may not contain '/' (reserved for the launched KKVs)")
+            err.append(f"{tag}: id '{g['id']}' may not contain '/' (reserved for the launched RVs)")
         ids.add(g.get("id"))
         if g.get("class") not in classes:
             err.append(f"{tag}: class must be one of {', '.join(sorted(classes))}")
@@ -425,9 +425,9 @@ def validate(sc: dict) -> List[str]:
                     if tgt not in targets or tgt in own:
                         err.append(f"{kind}[{i}] ({o.get('id')}): pn target must be 'ship', an object or a group "
                                    f"member '<group>#<k>' other than itself")
-    # the launch targets: any row of the run (the ship, an object, a group member, a launched KKV) except the
-    # launcher itself and its own KKVs (user, 6 December 2026: no other limit)
-    kkvs = {kid for kid, _o, _j, _la in launched_kkvs(sc)}
+    # the launch targets: any row of the run (the ship, an object, a group member, a launched RV) except the
+    # launcher itself and its own RVs (user, 6 December 2026: no other limit)
+    rvs = {kid for kid, _o, _j, _la in launched_rvs(sc)}
     launchers = [("ship", "ship", ship)] + [(f"objects[{i}] ({o.get('id')})", o.get("id"), o)
                                             for i, o in enumerate(sc.get("objects", []))
                                             if isinstance(o, dict) and o.get("class") in LAUNCH_CLASSES]
@@ -439,10 +439,10 @@ def validate(sc: dict) -> List[str]:
             if not isinstance(tgt, str) or not tgt:
                 continue
             if tgt == owner or launcher_of(tgt) == owner:
-                err.append(f"{tag}.launches[{i}]: target '{tgt}' is the launcher itself or one of its own KKVs")
-            elif tgt not in targets | kkvs:
+                err.append(f"{tag}.launches[{i}]: target '{tgt}' is the launcher itself or one of its own RVs")
+            elif tgt not in targets | rvs:
                 err.append(f"{tag}.launches[{i}]: target '{tgt}' unknown ('ship', an object, a group member "
-                           f"'<group>#<k>' or a launched KKV '<launcher>/KKV#<k>')")
+                           f"'<group>#<k>' or a launched RV '<launcher>/RV#<k>')")
     # waypoint attitudes, once every id is known (a target must exist at the waypoint's time)
     appear = {o["id"]: float(o.get("t_appear_s", 0.0)) for o in sc.get("objects", [])
               if isinstance(o, dict) and isinstance(o.get("id"), str) and _num(o.get("t_appear_s", 0.0))}
@@ -505,7 +505,7 @@ def ship_name(sc: dict) -> str:
 
 
 def identity_of(sc: dict, oid: str, group: Optional[str] = None) -> str:
-    """The identity of an object of the run (a group's member: its group's; a launched KKV: its launcher's, "friendly"
+    """The identity of an object of the run (a group's member: its group's; a launched RV: its launcher's, "friendly"
     for the ownship's), the default when not given."""
     owner = None if group else launcher_of(oid)
     if owner == "ship":
@@ -556,7 +556,7 @@ def epoch(sc: dict) -> datetime:
 def rename_refs(sc: dict, old: str, new: str, group: bool = False) -> None:
     """An object (or a group, its members "<group>#<k>") renamed old -> new: the attitude targets, the guidance
     targets and the groups' "around" that named it follow (user, 8 November 2026); so do the launch targets, a
-    renamed SHIP's launched KKVs "<old>/KKV#<k>" included (phase 6)."""
+    renamed SHIP's launched RVs "<old>/RV#<k>" included (phase 6)."""
     def ren(x):
         if not isinstance(x, str):
             return x

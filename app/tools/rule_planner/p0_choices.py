@@ -5,7 +5,7 @@ RULE PLANNER P0 -- the exact optimiser's real choices on the reference missions 
 Rule_planner_specification.md, step P0). Read only: no calculation, the results already kept are read.
 
 Sources: the frozen reference cases of the latest version (tests/reference/<version>/mission_*.json, their mission
-inputs in tests/missions/), and the latest kept exact calculation of the work files TEST_MOON_KKV_ATTACK and TEST_MOON_VELOCITY_FRAME
+inputs in tests/missions/), and the latest kept exact calculation of the work files TEST_MOON_RV_ATTACK and TEST_MOON_VELOCITY_FRAME
 (scenarios/*.json, results.kept[-1].exact).
 
 Per search volume: its need (range, revisit, closing speed, target, resolution, Pd, false alarms per revisit) and the
@@ -28,7 +28,7 @@ APP = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, APP)
 
 OUT = os.path.join(HERE, "results", "p0_choices.json")
-WORK_FILES = ("TEST_MOON_KKV_ATTACK.json", "TEST_MOON_VELOCITY_FRAME.json")
+WORK_FILES = ("TEST_MOON_RV_ATTACK.json", "TEST_MOON_VELOCITY_FRAME.json")
 
 
 def _latest_reference() -> str:

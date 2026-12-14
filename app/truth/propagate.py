@@ -25,33 +25,33 @@ central body (ICRF axes, km, km/s, s):
   - an absolute state is given at the scenario epoch and propagated from t = 0, the object existing from t_appear_s;
     a relative state is resolved at t_appear_s from the ship (frame "ship": the ship's attitude at that step); a group
     draws its n objects around its reference at t_appear_s (isotropic Gaussian, seeded);
-  - attitudes flown by waypoints (pass S3a, truth/attitude.py): the ownship and the SHIP / KKV objects that have an
+  - attitudes flown by waypoints (pass S3a, truth/attitude.py): the ownship and the SHIP / RV objects that have an
     "attitude" list, advanced at every step and recorded at every step (attitude() interpolates by SLERP);
-  - standalone KKVs (class KKV, not launched, no waypoints; step D1 of KKV_flight_specification.md): attitude type
-    thrust in kkv_m / kkv_w (nose toward the commanded acceleration, burns + PN + Singer, from
-    kkv_launch.thrust_min_mps2, else the seeker on its pn target, else held; KKV agility), recorded in Truth; their
+  - standalone RVs (class RV, not launched, no waypoints; step D1 of RV_flight_specification.md): attitude type
+    thrust in rv_m / rv_w (nose toward the commanded acceleration, burns + PN + Singer, from
+    rv_launch.thrust_min_mps2, else the seeker on its pn target, else held; RV agility), recorded in Truth; their
     paths unchanged (fast.thrust_attitude_all);
-  - KKVs launched by the ship or a SHIP object (phase 6, Documentation/KKV_flight_specification.md; step C1): one
-    row each, after every object and group member, in the order of scenario.launched_kkvs (the rows before them keep
-    their ranks: a scenario without launches gives the same results); a KKV appears at its launch time t_s +
-    kkv_launch.salvo_offset_s (16 per 0.5 s), the ownship's in a cell of the block chosen at that instant (auto: the
+  - RVs launched by the ship or a SHIP object (phase 6, Documentation/RV_flight_specification.md; step C1): one
+    row each, after every object and group member, in the order of scenario.launched_rvs (the rows before them keep
+    their ranks: a scenario without launches gives the same results); an RV appears at its launch time t_s +
+    rv_launch.salvo_offset_s (16 per 0.5 s), the ownship's in a cell of the block chosen at that instant (auto: the
     target's side, the sign of its ship-frame y; a full block hands over to the other), placed at the cell on the
-    ship's attitude, an enemy ship's at kkv_launch.enemy_launch_radius_m from its hull axis at mid-length, on the
+    ship's attitude, an enemy ship's at rv_launch.enemy_launch_radius_m from its hull axis at mid-length, on the
     target's side; ejected (C2, C4-C5) at the launcher's velocity + w x r (its rotation) + eject_speed_mps along the
-    cell normal (NISO: ship +-Y; enemy: the outward radial), its nose along that normal (kkv_nose), its rotation the
-    launcher's; then (C3) its attitude (kkv_m, kkv_w) slews from the ejection toward the predicted intercept point
+    cell normal (NISO: ship +-Y; enemy: the outward radial), its nose along that normal (rv_nose), its rotation the
+    launcher's; then (C3) its attitude (rv_m, rv_w) slews from the ejection toward the predicted intercept point
     (target at constant velocity, |dr + dv tau| = V tau with V the motor's delta-v left; none: the target itself),
     bounded by its agility (slew_rate_dps, slew_accel_dps2, sim/fast.slew); the main motor ignites
-    kkv_launch.ignition_delay_s after the launch and thrusts motor_accel_mps2 along the real nose (mean of the nose
+    rv_launch.ignition_delay_s after the launch and thrusts motor_accel_mps2 along the real nose (mean of the nose
     at the two ends of the sub-step) until motor_dv_mps is spent; the end of the pitch-over is the first error
-    below attitude.REACHED_TOL_DEG; while a KKV under thrust is turning the steps are cut at turn_step_s; (C4) from
+    below attitude.REACHED_TOL_DEG; while an RV under thrust is turning the steps are cut at turn_step_s; (C4) from
     the end of the pitch-over the proportional navigation (sim.pn_n, the PN start / miss / end machinery of the
     other guided rows, with a zero bound so that it adds nothing) gives the command a_c, realised by the motor along
     the real nose and the DACS normal to it (point C1: below 25 g the motor surplus along the line of sight, the nose
     on the 25 g resultant; 25 to 79.06 g exact, the nose in the plane (a_c, line of sight) with its projection on a_c
     = 25 g; above, saturated), the DACS spending at most dacs_dv - dacs_reserve during the burn (then the motor
     alone, a_c clipped to 25 g), after burn-out the nose on the target and the DACS alone (75 g, the rest of the
-    budget); the KKV's acceleration decided at the start of each sub-step and held over it; once the range opens
+    budget); the RV's acceleration decided at the start of each sub-step and held over it; once the range opens
     (PN end) DACS off, attitude frozen, ballistic;
   - an object below the body's mean radius is marked impacted and stops; the ship below it (its own manoeuvres,
     user 29 October 2026: the radar is lost) ends the run there, its last record at the impact (Truth.t_s ends
@@ -77,8 +77,8 @@ from infra.params import P
 
 from . import attitude as att
 from . import fast
-from . import kkv_launch as kl
-from . import kkv_pointing as kpt
+from . import rv_launch as kl
+from . import rv_pointing as kpt
 from . import ephemeris as eph
 from . import scenario as scn
 
@@ -95,7 +95,7 @@ _NO_BODIES, _NO_MU = np.zeros((0, 3)), np.zeros(0)  # no other body (sim.third_b
 _NO_GRID = np.zeros((4, 0, 3))                       # ... their grid (fast.coast_path)
 BURN_SUBSTEPS = 20                                 # manoeuvre node preview: a burn in this many RK4 steps at least
 SEED_SINGER, SEED_GROUP = 0, 1                     # L3: the generators named [seed, this, crc32(row id)]
-SEED_KKV_DISPERSION = 2                             # the launch dispersion of a launched KKV (kkv_launch.N_DRAWS)
+SEED_RV_DISPERSION = 2                             # the launch dispersion of a launched RV (rv_launch.N_DRAWS)
 
 
 def row_seed(seed: int, kind: int, oid: str) -> list:
@@ -405,15 +405,15 @@ class Truth:
     """The propagated scenario: per row (0 = ship, then the objects, then the group members in order) its id, class,
     recorded states (t_s (n_log,), r_km and v_kms (n_log, n_rows, 3), NaN when the row does not exist), its appearance
     time, impact time, PN start and miss distance (NaN when none). Attitudes flown by waypoints, then those of the
-    launched KKVs (step D1, Q1: their attitude kkv_m, nose = body Z): att_ids (the rows),
+    launched RVs (step D1, Q1: their attitude rv_m, nose = body Z): att_ids (the rows),
     att_q (n_att_t, n_att, 4) body -> ICRF quaternions at the instants att_t_s (those of the record, sim.log_step_s,
     user 29 October 2026: memory with many objects flying waypoints; NaN before the body exists),
-    att_events (slews not finished, holds lost, targets missing). kkv: the record of each launched KKV (step C5,
-    point C7 of Documentation/KKV_flight_specification.md), by its id, as known at the time of the record: launcher,
+    att_events (slews not finished, holds lost, targets missing). rv: the record of each launched RV (step C5,
+    point C7 of Documentation/RV_flight_specification.md), by its id, as known at the time of the record: launcher,
     target, block and cell (NISO), launch_time_s, ignition_time_s, pitchover_end_time_s, motor_end_time_s (None until
     reached), motor_dv_used_mps, dacs_dv_used_mps, dacs_budget_empty, miss_distance_m (= miss_km x 1000, None before
     the guidance). att_jit (n_att, 3, m, 3): the pointing jitter terms of each attitude column (section 9 of
-    Documentation/KKV_flight_specification.md: a KKV's, zero amplitudes otherwise; empty: none), applied where the
+    Documentation/RV_flight_specification.md: an RV's, zero amplitudes otherwise; empty: none), applied where the
     attitude is read (attitude(), geometry), not to the flight."""
     body: Body
     ids: List[str]
@@ -430,12 +430,12 @@ class Truth:
     att_t_s: np.ndarray = field(default_factory=lambda: np.zeros(0))
     att_q: np.ndarray = field(default_factory=lambda: np.zeros((0, 0, 4)))
     att_events: List[dict] = field(default_factory=list)
-    kkv: Dict[str, dict] = field(default_factory=dict)
+    rv: Dict[str, dict] = field(default_factory=dict)
     att_jit: np.ndarray = field(default_factory=lambda: np.zeros((0, 3, 0, 3)))
 
     def attitude(self, oid: str, t_s: float) -> Optional[np.ndarray]:
-        """Body -> ICRF matrix of a body flying waypoints, or of a launched KKV, at t_s (SLERP between steps), with
-        its pointing jitter (a KKV, att_jit); None before it exists."""
+        """Body -> ICRF matrix of a body flying waypoints, or of a launched RV, at t_s (SLERP between steps), with
+        its pointing jitter (an RV, att_jit); None before it exists."""
         j = self.att_ids.index(oid)
         t = self.att_t_s
         k = int(np.clip(np.searchsorted(t, t_s, side="right") - 1, 0, len(t) - 2))
@@ -473,7 +473,7 @@ class _Row:
     def __init__(self, oid: str, cls: str, spec: dict, group: Optional[str] = None, bound_cls: Optional[str] = None,
                  launch: Optional[Tuple[str, dict, int]] = None):
         # bound_cls: the class whose acceleration and Singer time bound the manoeuvres, when not the row's own (the
-        # ship: no class of its own, sim.ship_manoeuvre_class); launch: a launched KKV's (launcher id, launch, rank j
+        # ship: no class of its own, sim.ship_manoeuvre_class); launch: a launched RV's (launcher id, launch, rank j
         # in the launch)
         self.id, self.cls, self.spec, self.group, self.launch = oid, cls, spec, group, launch
         self.t_appear = float(spec.get("t_appear_s", 0.0))
@@ -493,10 +493,10 @@ class _Row:
         self.late = self.relative or bool(group) or launch is not None   # spawned at t_appear (not at t = 0)
 
 
-def _kkv_row(kid: str, owner: str, j: int, la: dict) -> _Row:
-    """A launched KKV's row (step C1): class KKV, appearing at its launch time plus its salvo delay."""
+def _rv_row(kid: str, owner: str, j: int, la: dict) -> _Row:
+    """A launched RV's row (step C1): class RV, appearing at its launch time plus its salvo delay."""
     spec = {"t_appear_s": float(la["t_s"]) + kl.salvo_offset_s(j), "manoeuvres": [], "overrides": {}}
-    return _Row(kid, "KKV", spec, launch=(owner, la, j))
+    return _Row(kid, "RV", spec, launch=(owner, la, j))
 
 
 def _ship_row(sc: dict) -> _Row:
@@ -508,45 +508,45 @@ def _ship_row(sc: dict) -> _Row:
 
 
 @lru_cache(maxsize=16)
-def _jit_terms(seed: int, ids: tuple, kkv: tuple, kp) -> np.ndarray:
-    """(n_att, 3, m, 3) pointing jitter terms of the attitude columns ids (kkv: a KKV's or not), read-only."""
+def _jit_terms(seed: int, ids: tuple, rv: tuple, kp) -> np.ndarray:
+    """(n_att, 3, m, 3) pointing jitter terms of the attitude columns ids (rv: an RV's or not), read-only."""
     out = np.zeros((len(ids), 3, kp.n_terms, 3))
-    for j, (oid, is_kkv) in enumerate(zip(ids, kkv)):
-        if is_kkv:
+    for j, (oid, is_rv) in enumerate(zip(ids, rv)):
+        if is_rv:
             out[j] = kpt.terms(seed, oid, kp)
     out.flags.writeable = False
     return out
 
 
-def kkv_draws(seed: int, kid: str) -> Optional[np.ndarray]:
-    """The launch dispersion of the launched KKV kid (user, 6 December 2026): kkv_launch.N_DRAWS standard normals
+def rv_draws(seed: int, kid: str) -> Optional[np.ndarray]:
+    """The launch dispersion of the launched RV kid (user, 6 December 2026): rv_launch.N_DRAWS standard normals
     from the scenario seed and its id (the same at every run, at every restart of the live run, whatever the other
-    rows); None without dispersion ([sim.kkv_launch] dispersion = false)."""
-    if not kl.KKV.dispersion:
+    rows); None without dispersion ([sim.rv_launch] dispersion = false)."""
+    if not kl.RV.dispersion:
         return None
-    return np.random.default_rng(row_seed(seed, SEED_KKV_DISPERSION, kid)).standard_normal(kl.N_DRAWS)
+    return np.random.default_rng(row_seed(seed, SEED_RV_DISPERSION, kid)).standard_normal(kl.N_DRAWS)
 
 
 def ignition_delay_s(seed: int, kid: str) -> float:
-    """A launched KKV's ignition after its launch: kkv_launch.ignition_delay_s, dispersed (step 3) by
+    """A launched RV's ignition after its launch: rv_launch.ignition_delay_s, dispersed (step 3) by
     ignition_sigma_s, kept at least 10 % of the nominal delay."""
-    d = kl.KKV.ignition_delay_s
-    z = kkv_draws(seed, kid)
-    return d if z is None else max(0.1 * d, d + kl.KKV.ignition_sigma_s * float(z[3]))
+    d = kl.RV.ignition_delay_s
+    z = rv_draws(seed, kid)
+    return d if z is None else max(0.1 * d, d + kl.RV.ignition_sigma_s * float(z[3]))
 
 
 def motor_accel_mps2(seed: int, kid: str) -> float:
-    """A launched KKV's main motor acceleration: kkv_launch.motor_accel_mps2, dispersed (step 4) by
+    """A launched RV's main motor acceleration: rv_launch.motor_accel_mps2, dispersed (step 4) by
     motor_accel_sigma_pct (not clipped; 3 sigma below 100 % checked at load time); its delta-v stays
     motor_dv_mps (solid motor), so its burn time is motor_dv_mps / this (burn_time_s)."""
-    a = kl.KKV.motor_accel_mps2
-    z = kkv_draws(seed, kid)
-    return a if z is None else a * (1.0 + 0.01 * kl.KKV.motor_accel_sigma_pct * float(z[4]))
+    a = kl.RV.motor_accel_mps2
+    z = rv_draws(seed, kid)
+    return a if z is None else a * (1.0 + 0.01 * kl.RV.motor_accel_sigma_pct * float(z[4]))
 
 
 def burn_time_s(seed: int, kid: str) -> float:
-    """A launched KKV's burn time: the fixed delta-v over its own motor acceleration (step 4)."""
-    return kl.KKV.motor_dv_mps / motor_accel_mps2(seed, kid)
+    """A launched RV's burn time: the fixed delta-v over its own motor acceleration (step 4)."""
+    return kl.RV.motor_dv_mps / motor_accel_mps2(seed, kid)
 
 
 def _event_times(rows: List[_Row], groups: List[dict], duration: float, seed: int = 0) -> np.ndarray:
@@ -554,7 +554,7 @@ def _event_times(rows: List[_Row], groups: List[dict], duration: float, seed: in
     for w in rows:                                    # the ship's manoeuvres too (user, 29 October 2026)
         if w.late:
             ev.add(w.t_appear)
-        if w.launch is not None:                      # a launched KKV: its ignition and its burn-out (step C3)
+        if w.launch is not None:                      # a launched RV: its ignition and its burn-out (step C3)
             t_ign = w.t_appear + ignition_delay_s(seed, w.id)
             ev.update((t_ign, t_ign + burn_time_s(seed, w.id)))
         ev.update(float(m["t_s"]) for m in w.impulses)
@@ -595,26 +595,26 @@ class LiveSim:
         self.miss = np.full(n, np.nan)
         self.pn_on = np.zeros(n, bool)
         self.pn_done = np.zeros(n, bool)
-        self.kkv_block = np.zeros(n, int)                 # a launched KKV of the ownship: its block (+1 / -1), its cell
-        self.kkv_cell = np.full(n, -1)
-        self.kkv_nose = np.full((n, 3), np.nan)           # a launched KKV's nose at its launch (ICRF unit vector)
-        self.kkv_m = np.full((n, 3, 3), np.nan)           # C3: its attitude (body -> ICRF), its rotation (rad/s, ICRF)
-        self.kkv_w = np.zeros((n, 3))
-        self.kkv_dir = np.zeros((n, 3))                   # the thrust direction of the current sub-step
+        self.rv_block = np.zeros(n, int)                 # a launched RV of the ownship: its block (+1 / -1), its cell
+        self.rv_cell = np.full(n, -1)
+        self.rv_nose = np.full((n, 3), np.nan)           # a launched RV's nose at its launch (ICRF unit vector)
+        self.rv_m = np.full((n, 3, 3), np.nan)           # C3: its attitude (body -> ICRF), its rotation (rad/s, ICRF)
+        self.rv_w = np.zeros((n, 3))
+        self.rv_dir = np.zeros((n, 3))                   # the thrust direction of the current sub-step
         kr = [i for i, w in enumerate(rows) if w.launch is not None]
-        self.kkv_rows = np.array(kr, int)
-        self.kkv_tgt = np.array([self.idx.get(rows[i].launch[1]["target"], -1) for i in kr], int)
-        self.kkv_t_ign = np.full(n, np.nan)               # its ignition and burn-out times (from its launch time)
-        self.kkv_t_end = np.full(n, np.nan)
-        self.kkv_g = np.full(n, kl.KKV.motor_accel_mps2)  # its main motor acceleration (m/s2, dispersion step 4)
+        self.rv_rows = np.array(kr, int)
+        self.rv_tgt = np.array([self.idx.get(rows[i].launch[1]["target"], -1) for i in kr], int)
+        self.rv_t_ign = np.full(n, np.nan)               # its ignition and burn-out times (from its launch time)
+        self.rv_t_end = np.full(n, np.nan)
+        self.rv_g = np.full(n, kl.RV.motor_accel_mps2)  # its main motor acceleration (m/s2, dispersion step 4)
         for i in kr:
-            self.kkv_t_ign[i] = rows[i].t_appear + ignition_delay_s(seed, rows[i].id)
-            self.kkv_g[i] = motor_accel_mps2(seed, rows[i].id)
-            self.kkv_t_end[i] = self.kkv_t_ign[i] + kl.KKV.motor_dv_mps / self.kkv_g[i]
-        self.kkv_t_po = np.full(n, np.nan)                # the end of its pitch-over (error < REACHED_TOL_DEG)
-        self.kkv_acc = np.zeros((n, 3))                   # C4: its thrust acceleration over the sub-step (km/s2, ICRF)
-        self.kkv_on = np.zeros(n, bool)                   # ... applied (motor running or DACS firing)
-        self.kkv_dacs = np.zeros(n)                       # DACS delta-v spent (m/s)
+            self.rv_t_ign[i] = rows[i].t_appear + ignition_delay_s(seed, rows[i].id)
+            self.rv_g[i] = motor_accel_mps2(seed, rows[i].id)
+            self.rv_t_end[i] = self.rv_t_ign[i] + kl.RV.motor_dv_mps / self.rv_g[i]
+        self.rv_t_po = np.full(n, np.nan)                # the end of its pitch-over (error < REACHED_TOL_DEG)
+        self.rv_acc = np.zeros((n, 3))                   # C4: its thrust acceleration over the sub-step (km/s2, ICRF)
+        self.rv_on = np.zeros(n, bool)                   # ... applied (motor running or DACS firing)
+        self.rv_dacs = np.zeros(n)                       # DACS delta-v spent (m/s)
         self.axes = axes = body.equator()
         x, active, spawned = self.x, self.active, self.spawned
 
@@ -639,17 +639,17 @@ class LiveSim:
         self.b_t1 = self.b_t0 + np.array([float(m["duration_s"]) for _i, m in burns])
         self.b_acc = np.array([1e-3 * np.asarray(m["accel_mps2"], float) for _i, m in burns]).reshape(-1, 3)
         self.b_frame = np.array([m["frame"] for _i, m in burns], object)
-        # the launched KKVs join the guided rows (C4): started by _kkv_control at the end of their pitch-over (no
+        # the launched RVs join the guided rows (C4): started by _rv_control at the end of their pitch-over (no
         # time, no range), their command their own (bound 0 here); miss and end as the others
-        kkv = [i for i, w in enumerate(rows) if w.launch is not None]
-        self.pn_rows = np.array([i for i, w in enumerate(rows) if w.pn is not None] + kkv, int)
+        rv = [i for i, w in enumerate(rows) if w.launch is not None]
+        self.pn_rows = np.array([i for i, w in enumerate(rows) if w.pn is not None] + rv, int)
         self.pn_t = np.array([float(rows[i].pn["t_s"]) if "t_s" in rows[i].pn else np.nan
-                              for i in self.pn_rows if rows[i].pn is not None] + [np.nan] * len(kkv))
+                              for i in self.pn_rows if rows[i].pn is not None] + [np.nan] * len(rv))
         self.pn_r0 = np.array([float(rows[i].pn.get("start_range_km", np.nan))
-                               for i in self.pn_rows if rows[i].pn is not None] + [np.nan] * len(kkv))
-        for i in kkv:
+                               for i in self.pn_rows if rows[i].pn is not None] + [np.nan] * len(rv))
+        for i in rv:
             self.pn_n[i], self.a_max[i] = float(P.get("sim.pn_n")), 0.0
-        # each guided row's target (user, 29 October 2026: OWNSHIP's own KKV toward SHIP_1): "target" of its pn
+        # each guided row's target (user, 29 October 2026: OWNSHIP's own RV toward SHIP_1): "target" of its pn
         # manoeuvre, the ship (row 0) by default
         self.pn_tgt = np.zeros(n, int)
         for i in self.pn_rows:
@@ -672,14 +672,14 @@ class LiveSim:
         self.r_log = np.full((n_log, n, 3), np.nan)
         self.v_log = np.full((n_log, n, 3), np.nan)
         self.att_rows = sorted(flyers)
-        # D1 (Q2-Q4): the standalone KKVs (class KKV, not launched, group members included) without waypoints fly
-        # the attitude type "thrust" in kkv_m / kkv_w (as the launched ones)
-        self.thr_rows = np.array([i for i, w in enumerate(rows) if w.cls == "KKV" and w.launch is None
+        # D1 (Q2-Q4): the standalone RVs (class RV, not launched, group members included) without waypoints fly
+        # the attitude type "thrust" in rv_m / rv_w (as the launched ones)
+        self.thr_rows = np.array([i for i, w in enumerate(rows) if w.cls == "RV" and w.launch is None
                                   and i not in flyers], int)
         self.has_pn = np.array([w.pn is not None for w in rows], bool)
-        # recorded attitude columns: the waypoint flyers, the standalone KKVs, then the launched KKVs (D1, Q1: kkv_m)
-        self.att_cols = self.att_rows + self.thr_rows.tolist() + self.kkv_rows.tolist()
-        self.att_kkv = np.array(self.att_cols[len(self.att_rows):], np.int64)
+        # recorded attitude columns: the waypoint flyers, the standalone RVs, then the launched RVs (D1, Q1: rv_m)
+        self.att_cols = self.att_rows + self.thr_rows.tolist() + self.rv_rows.tolist()
+        self.att_rv = np.array(self.att_cols[len(self.att_rows):], np.int64)
         self.att_q = np.full((n_log, len(self.att_cols), 4), np.nan)    # at the recorded instants (sim.log_step_s)
 
         for i in self.att_rows:
@@ -708,11 +708,11 @@ class LiveSim:
 
     @staticmethod
     def row_specs(sc: dict) -> List[_Row]:
-        """The rows of a scenario in order: the ship, the objects, the group members, then the launched KKVs."""
+        """The rows of a scenario in order: the ship, the objects, the group members, then the launched RVs."""
         rows = [_ship_row(sc)] + [_Row(o["id"], o["class"], o) for o in sc["objects"]]
         for g in sc.get("groups", []):
             rows += [_Row(f"{g['id']}#{k}", g["class"], g, group=g["id"]) for k in range(int(g["n"]))]
-        rows += [_kkv_row(kid, owner, j, la) for kid, owner, j, la in scn.launched_kkvs(sc)]
+        rows += [_rv_row(kid, owner, j, la) for kid, owner, j, la in scn.launched_rvs(sc)]
         return rows
 
     # ------------------------------------------------------------------ the scenario's states
@@ -742,7 +742,7 @@ class LiveSim:
             w = self.rows[i]
             if w.launch is not None:
                 if not self._launch_place(i, w):
-                    self.spawned[i] = True                # the launcher is gone: the KKV never leaves
+                    self.spawned[i] = True                # the launcher is gone: the RV never leaves
                     continue
             elif w.relative:
                 st = w.spec["state"]
@@ -788,8 +788,8 @@ class LiveSim:
         return v / vn, np.cross(v, g) / vn ** 2
 
     def _launch_place(self, i: int, w: _Row) -> bool:
-        """Place a launched KKV at its launch (steps C1-C2): the ownship's in its cell (block chosen now, cells
-        counted from the KKVs of this ship already launched), on the ship's attitude, relative to its centre of
+        """Place a launched RV at its launch (steps C1-C2): the ownship's in its cell (block chosen now, cells
+        counted from the RVs of this ship already launched), on the ship's attitude, relative to its centre of
         gravity; an enemy ship's enemy_launch_radius_m from its hull axis at mid-length (its centre of gravity), on the
         target's side; velocity = launcher's + w x r + eject_speed_mps along the cell normal, nose along it. False
         when the launcher no longer exists."""
@@ -808,9 +808,9 @@ class LiveSim:
                 d = m.T @ to_tgt if to_tgt is not None else np.ones(3)
                 wanted = 1 if d[1] >= 0.0 else -1
             mine = np.array([r.launch is not None and r.launch[0] == "ship" for r in self.rows]) & self.spawned
-            b, c = kl.pick_block(wanted, int((self.kkv_block[mine] == 1).sum()),
-                                 int((self.kkv_block[mine] == -1).sum()))
-            self.kkv_block[i], self.kkv_cell[i] = b, c
+            b, c = kl.pick_block(wanted, int((self.rv_block[mine] == 1).sum()),
+                                 int((self.rv_block[mine] == -1).sum()))
+            self.rv_block[i], self.rv_cell[i] = b, c
             rel = m @ (kl.niso_cell(b, c) + env.ARRAY_FROM_CG_M)   # from the centre of gravity, m, ICRF
             normal = m[:, 1] * b                          # the cell's axis: ship +Y or -Y
             omega = np.array(self.flyers[0].w, float)
@@ -824,52 +824,52 @@ class LiveSim:
                 if np.linalg.norm(side) < 1e-9:
                     side = np.cross(axis, [1.0, 0.0, 0.0])
             normal = side / np.linalg.norm(side)
-            rel = kl.KKV.enemy_launch_radius_m * normal
-        z = self._kkv_draws(w.id)
-        speed = kl.KKV.eject_speed_mps
+            rel = kl.RV.enemy_launch_radius_m * normal
+        z = self._rv_draws(w.id)
+        speed = kl.RV.eject_speed_mps
         if z is not None:                                 # dispersion step 1: the ejection speed
-            speed += kl.KKV.eject_speed_sigma_mps * z[0]
+            speed += kl.RV.eject_speed_sigma_mps * z[0]
             # step 2: the ejection direction tilted from the cell normal (two axes normal to it, Gaussian on each;
             # the nose leaves along it too: tip-off)
             e1 = np.cross(normal, [1.0, 0.0, 0.0] if abs(normal[0]) < 0.9 else [0.0, 1.0, 0.0])
             e1 /= np.linalg.norm(e1)
             e2 = np.cross(normal, e1)
-            a1, a2 = np.radians(kl.KKV.eject_dir_sigma_deg) * z[1:3]
+            a1, a2 = np.radians(kl.RV.eject_dir_sigma_deg) * z[1:3]
             tilt = math.hypot(a1, a2)
             if tilt > 0.0:
                 normal = math.cos(tilt) * normal + math.sin(tilt) * (a1 * e1 + a2 * e2) / tilt
         x[i, :3] = x[src, :3] + 1e-3 * rel
         x[i, 3:] = x[src, 3:] + 1e-3 * (np.cross(omega, rel) + speed * normal)
-        self.kkv_nose[i] = normal
+        self.rv_nose[i] = normal
         ref = m[:, 0] if owner == "ship" else axis      # its X: the ship's X (NISO), the hull axis (enemy)
         zx = np.cross(normal, ref)
         if np.linalg.norm(zx) < 1e-9:
             zx = np.cross(normal, [1.0, 0.0, 0.0] if abs(normal[0]) < 0.9 else [0.0, 1.0, 0.0])
         ky = zx / np.linalg.norm(zx)
-        self.kkv_m[i] = np.column_stack([np.cross(ky, normal), ky, normal])
-        self.kkv_w[i] = omega
+        self.rv_m[i] = np.column_stack([np.cross(ky, normal), ky, normal])
+        self.rv_w[i] = omega
         return True
 
-    def _kkv_draws(self, kid: str) -> Optional[np.ndarray]:
-        """kkv_draws of this run's seed."""
-        return kkv_draws(self.seed, kid)
+    def _rv_draws(self, kid: str) -> Optional[np.ndarray]:
+        """rv_draws of this run's seed."""
+        return rv_draws(self.seed, kid)
 
-    def _kkv_turning(self, t: float) -> bool:
-        """A launched KKV under thrust at t has not finished its pitch-over (the step is then cut at turn_step_s)."""
-        kr = self.kkv_rows
+    def _rv_turning(self, t: float) -> bool:
+        """A launched RV under thrust at t has not finished its pitch-over (the step is then cut at turn_step_s)."""
+        kr = self.rv_rows
         if not len(kr):
             return False
-        on = self.active[kr] & (self.kkv_t_ign[kr] - 1e-9 <= t) & (t < self.kkv_t_end[kr] - 1e-9)
-        return bool((on & np.isnan(self.kkv_t_po[kr])).any())
+        on = self.active[kr] & (self.rv_t_ign[kr] - 1e-9 <= t) & (t < self.rv_t_end[kr] - 1e-9)
+        return bool((on & np.isnan(self.rv_t_po[kr])).any())
 
-    def _kkv_wanted(self, i: int, tg: int, t: float) -> Optional[np.ndarray]:
-        """The direction a launched KKV wants its nose (C3): toward the predicted intercept point while its motor has
+    def _rv_wanted(self, i: int, tg: int, t: float) -> Optional[np.ndarray]:
+        """The direction a launched RV wants its nose (C3): toward the predicted intercept point while its motor has
         delta-v left (target at constant velocity), else toward the target; None when the target does not exist."""
         if tg < 0 or not self.active[tg]:
             return None
         dr, dv = self.x[tg, :3] - self.x[i, :3], self.x[tg, 3:] - self.x[i, 3:]
-        left = max(0.0, self.kkv_t_end[i] - max(t, self.kkv_t_ign[i]))
-        vk = 1e-3 * self.kkv_g[i] * left                  # the motor's delta-v left, km/s
+        left = max(0.0, self.rv_t_end[i] - max(t, self.rv_t_ign[i]))
+        vk = 1e-3 * self.rv_g[i] * left                  # the motor's delta-v left, km/s
         a, b, c = dv @ dv - vk * vk, 2.0 * (dr @ dv), dr @ dr
         tau = math.nan
         if abs(a) < 1e-15:
@@ -884,8 +884,8 @@ class LiveSim:
         nd = float(np.linalg.norm(d))
         return d / nd if nd > 0.0 else None
 
-    def _kkv_command(self, i: int, tg: int) -> Tuple[np.ndarray, np.ndarray]:
-        """(PN command a_c in m/s2, unit line of sight) of a guided launched KKV toward its target (sim.pn_n)."""
+    def _rv_command(self, i: int, tg: int) -> Tuple[np.ndarray, np.ndarray]:
+        """(PN command a_c in m/s2, unit line of sight) of a guided launched RV toward its target (sim.pn_n)."""
         los = self.x[tg, :3] - self.x[i, :3]
         vrel = self.x[tg, 3:] - self.x[i, 3:]
         rn2 = float(los @ los)
@@ -895,38 +895,38 @@ class LiveSim:
         u = los / rn
         return 1e3 * self.pn_n[i] * vc * np.cross(omega, u), u
 
-    def _kkv_control(self, t: float, h: float, only: Optional[np.ndarray] = None) -> None:
-        """The launched KKVs over the sub-step t -> t + h (states at t): the wanted nose (intercept point before the
+    def _rv_control(self, t: float, h: float, only: Optional[np.ndarray] = None) -> None:
+        """The launched RVs over the sub-step t -> t + h (states at t): the wanted nose (intercept point before the
         end of the pitch-over, then the guidance C4), the attitude slewed toward it, the thrust direction (mean of the
         nose at the two ends), and the acceleration held over the sub-step (motor along that direction, DACS normal
-        to it, its budget debited); only: a row mask (n,), the launched KKVs outside it left as they are (the
+        to it, its budget debited); only: a row mask (n,), the launched RVs outside it left as they are (the
         editor's preview steps them at two rates, sim/preview)."""
-        kr = self.kkv_rows
+        kr = self.rv_rows
         if only is None:
-            self.kkv_on[:] = False
+            self.rv_on[:] = False
         elif len(kr):
-            self.kkv_on[kr[only[kr]]] = False
+            self.rv_on[kr[only[kr]]] = False
         if not len(kr) or h <= 0.0:
             return
-        k = kl.KKV
+        k = kl.RV
         d_m = k.dacs_accel_mps2
         live = (self.active[kr] & self.spawned[kr] & ~self.pn_done[kr]
-                & ((t < self.kkv_t_end[kr] - 1e-9) | self.pn_on[kr]))
+                & ((t < self.rv_t_end[kr] - 1e-9) | self.pn_on[kr]))
         if only is not None:
             live &= only[kr]
         a_max = math.radians(k.slew_accel_dps2)
         w_cap = math.radians(k.slew_rate_dps)
-        for i, tg in zip(kr[live].tolist(), self.kkv_tgt[live].tolist()):
-            burning = self.kkv_t_ign[i] - 1e-9 <= t < self.kkv_t_end[i] - 1e-9
-            g_m = float(self.kkv_g[i])                    # its own motor acceleration (dispersion step 4)
+        for i, tg in zip(kr[live].tolist(), self.rv_tgt[live].tolist()):
+            burning = self.rv_t_ign[i] - 1e-9 <= t < self.rv_t_end[i] - 1e-9
+            g_m = float(self.rv_g[i])                    # its own motor acceleration (dispersion step 4)
             guided = bool(self.pn_on[i]) and tg >= 0 and self.active[tg]
             want = None                                   # the lateral acceleration wanted (m/s2), the DACS allowed
             dacs_left = 0.0
             if guided:
-                a_c, u_los = self._kkv_command(i, tg)
+                a_c, u_los = self._rv_command(i, tg)
                 am = float(np.linalg.norm(a_c))
                 if burning:
-                    dacs_left = max(0.0, k.dacs_in_burn_mps - self.kkv_dacs[i])
+                    dacs_left = max(0.0, k.dacs_in_burn_mps - self.rv_dacs[i])
                     if dacs_left <= 0.0 and am > g_m:     # motor alone: a_c clipped to 25 g (point C1, C6)
                         a_c, am = a_c * (g_m / am), g_m
                     if am < g_m:                          # rule C1(a): the surplus along the line of sight
@@ -940,19 +940,19 @@ class LiveSim:
                         res = a_c
                         u = c * (a_c / am) + math.sqrt(max(0.0, 1.0 - c * c)) * u_los
                 else:                                     # after burn-out: the seeker on the target, the DACS alone
-                    dacs_left = max(0.0, k.dacs_dv_mps - self.kkv_dacs[i])
+                    dacs_left = max(0.0, k.dacs_dv_mps - self.rv_dacs[i])
                     res, u = a_c, u_los
                 want = res
             else:
-                u = self._kkv_wanted(i, tg, t)
-            m = self.kkv_m[i]
+                u = self._rv_wanted(i, tg, t)
+            m = self.rv_m[i]
             z0 = m[:, 2].copy()
             goal = _nose_goal(m, u)                       # (no target: the attitude held)
-            m2, w2, _phi, err = fast.slew(goal, goal, m, self.kkv_w[i], h, a_max, w_cap, w_cap)
-            self.kkv_m[i], self.kkv_w[i] = m2, w2
+            m2, w2, _phi, err = fast.slew(goal, goal, m, self.rv_w[i], h, a_max, w_cap, w_cap)
+            self.rv_m[i], self.rv_w[i] = m2, w2
             d = z0 + m2[:, 2]
             d /= np.linalg.norm(d)
-            self.kkv_dir[i] = d
+            self.rv_dir[i] = d
             acc = g_m * d if burning else np.zeros(3)
             if want is not None and dacs_left > 0.0:      # the DACS: what the motor misses, normal to the nose
                 lat = want - acc
@@ -963,26 +963,26 @@ class LiveSim:
                     lat *= cap / ln
                     ln = cap
                 acc = acc + lat
-                self.kkv_dacs[i] += ln * h
+                self.rv_dacs[i] += ln * h
             if burning or float(np.linalg.norm(acc)) > 0.0:
-                self.kkv_acc[i] = 1e-3 * acc
-                self.kkv_on[i] = True
-            if (not guided and u is not None and math.isnan(self.kkv_t_po[i]) and err < att.REACHED_TOL_DEG
+                self.rv_acc[i] = 1e-3 * acc
+                self.rv_on[i] = True
+            if (not guided and u is not None and math.isnan(self.rv_t_po[i]) and err < att.REACHED_TOL_DEG
                     and burning):
-                self.kkv_t_po[i] = t + h                  # (point C2) the pitch-over ends, under thrust: PN from now
+                self.rv_t_po[i] = t + h                  # (point C2) the pitch-over ends, under thrust: PN from now
                 if tg >= 0 and self.active[tg] and not self.pn_done[i]:
                     self.pn_on[i], self.t_pn[i] = True, t + h
                     self._glue = None
 
     # ------------------------------------------------------------------ attitude type thrust (D1, Q2-Q4)
     def _thrust_start(self) -> None:
-        """The standalone KKVs that exist without an attitude yet get one: nose on their velocity relative to the ship
+        """The standalone RVs that exist without an attitude yet get one: nose on their velocity relative to the ship
         (the former rule G5; none: toward the ship; on the ship: prograde), X in the orbital plane (as
         attitude.pointing, numpy), at rest."""
         tr = self.thr_rows
         if not len(tr):
             return
-        for i in tr[self.active[tr] & self.spawned[tr] & np.isnan(self.kkv_m[tr, 0, 0])].tolist():
+        for i in tr[self.active[tr] & self.spawned[tr] & np.isnan(self.rv_m[tr, 0, 0])].tolist():
             r, v = self.x[i, :3], self.x[i, 3:]
             d = v - self.x[0, 3:]
             if not float(np.linalg.norm(d)) > 1e-12:
@@ -995,11 +995,11 @@ class LiveSim:
             if np.linalg.norm(xa) < 1e-6:
                 xa = t - (t @ z) * z
             xa = xa / np.linalg.norm(xa)
-            self.kkv_m[i] = np.column_stack([xa, np.cross(z, xa), z])
-            self.kkv_w[i] = 0.0
+            self.rv_m[i] = np.column_stack([xa, np.cross(z, xa), z])
+            self.rv_w[i] = 0.0
 
     def _thrust_burns(self, rows: np.ndarray, t: float) -> np.ndarray:
-        """The burns of the standalone KKVs rows running at t ((k, 3) km/s2, ICRF; zeros when none)."""
+        """The burns of the standalone RVs rows running at t ((k, 3) km/s2, ICRF; zeros when none)."""
         a = np.zeros((len(rows), 3))
         b_row = self.b_row
         if not len(b_row):
@@ -1023,10 +1023,10 @@ class LiveSim:
         return a
 
     def _thrust_attitude(self, t: float, h: float) -> None:
-        """The standalone KKVs' attitudes over t -> t + h (states at t; attitude type thrust, D1 Q2-Q4): the
+        """The standalone RVs' attitudes over t -> t + h (states at t; attitude type thrust, D1 Q2-Q4): the
         commanded acceleration (burns, PN bounded by the class, Singer; gravity not counted), from
-        kkv_launch.thrust_min_mps2 on the nose toward it, else the seeker on the target of its pn manoeuvre, else
-        held; slews bounded by the KKV agility (slew_rate_dps, slew_accel_dps2); all the rows in one call of
+        rv_launch.thrust_min_mps2 on the nose toward it, else the seeker on the target of its pn manoeuvre, else
+        held; slews bounded by the RV agility (slew_rate_dps, slew_accel_dps2); all the rows in one call of
         fast.thrust_attitude_all (on all the cores from sim.parallel_min_rows rows). The trajectory is not changed
         (V1)."""
         tr = self.thr_rows
@@ -1036,8 +1036,8 @@ class LiveSim:
         rows = tr[self.active[tr] & self.spawned[tr]]
         if not len(rows):
             return
-        k = kl.KKV
-        args = (self.x, self.kkv_m, self.kkv_w, rows.astype(np.int64), self._thrust_burns(rows, t), self.a_sing,
+        k = kl.RV
+        args = (self.x, self.rv_m, self.rv_w, rows.astype(np.int64), self._thrust_burns(rows, t), self.a_sing,
                 self.pn_on, self.pn_tgt, self.active, self.has_pn, self.pn_n, self.a_max, float(h),
                 float(k.thrust_min_mps2), math.radians(k.slew_accel_dps2), math.radians(k.slew_rate_dps))
         if fast.USE_NUMBA and len(rows) >= PARALLEL_MIN_ROWS:   # on all the cores, the same bits
@@ -1046,12 +1046,12 @@ class LiveSim:
         else:
             fast.thrust_attitude_all(*args)
 
-    def _kkv_burning(self, t0: float, act: np.ndarray) -> np.ndarray:
-        """The launched KKVs with a thrust (motor or DACS) over the current sub-step (rows)."""
-        kr = self.kkv_rows
+    def _rv_burning(self, t0: float, act: np.ndarray) -> np.ndarray:
+        """The launched RVs with a thrust (motor or DACS) over the current sub-step (rows)."""
+        kr = self.rv_rows
         if not len(kr):
             return kr
-        return kr[act[kr] & self.kkv_on[kr]]
+        return kr[act[kr] & self.rv_on[kr]]
 
     def _impulses(self, t: float) -> None:
         lo, hi = np.searchsorted(self.imp_t, t - 1e-9), np.searchsorted(self.imp_t, t + 1e-9, side="right")
@@ -1095,11 +1095,11 @@ class LiveSim:
                 rt = fr == "inertial"
                 acc[rt] = acc[rt] @ axes.T
                 np.add.at(a, ks, acc)
-        kb = self._kkv_burning(t0, act)
-        if len(kb):                                   # C3-C4: the launched KKVs' motor and DACS (_kkv_control)
+        kb = self._rv_burning(t0, act)
+        if len(kb):                                   # C3-C4: the launched RVs' motor and DACS (_rv_control)
             pos = np.full(n, -1)
             pos[rows_act] = np.arange(len(rows_act))
-            a[pos[kb]] += self.kkv_acc[kb]
+            a[pos[kb]] += self.rv_acc[kb]
         on = np.flatnonzero(self.pn_on[rows_act])
         if len(on):                                   # each guided row toward its target, when the target exists
             where = np.full(n, -1)
@@ -1136,8 +1136,8 @@ class LiveSim:
         self.x[act] = y + h / 6.0 * (k1 + 2.0 * k2 + 2.0 * k3 + k4)
 
     def _burning(self, t0: float, act: np.ndarray) -> bool:
-        """A burn of an active row, or a launched KKV's motor, runs at t0 (the step then goes the numpy way, _accel)."""
-        if len(self._kkv_burning(t0, act)):
+        """A burn of an active row, or a launched RV's motor, runs at t0 (the step then goes the numpy way, _accel)."""
+        if len(self._rv_burning(t0, act)):
             return True
         b_row = self.b_row
         if not len(b_row):
@@ -1244,15 +1244,15 @@ class LiveSim:
                 self.att_q[j, jj] = self.flyers[i].quat()
         self._thrust_start()
         na = len(self.att_rows)
-        kc = self.att_kkv
-        if len(kc):                                       # the KKVs' attitudes (D1), in one call
-            ok = self.active[kc] & self.spawned[kc] & np.isfinite(self.kkv_m[kc, 0, 0])
-            fast.quats_of(self.kkv_m, kc, ok, self.att_q[j, na:])
+        kc = self.att_rv
+        if len(kc):                                       # the RVs' attitudes (D1), in one call
+            ok = self.active[kc] & self.spawned[kc] & np.isfinite(self.rv_m[kc, 0, 0])
+            fast.quats_of(self.rv_m, kc, ok, self.att_q[j, na:])
 
     # ------------------------------------------------------------------ checkpoints (L2)
     _STATE = ("x", "active", "spawned", "t_appear", "t_impact", "t_pn", "miss", "pn_on", "pn_done", "a_sing",
-              "kkv_block", "kkv_cell", "kkv_nose", "kkv_m", "kkv_w", "kkv_dir", "kkv_t_po", "kkv_acc", "kkv_on",
-              "kkv_dacs")
+              "rv_block", "rv_cell", "rv_nose", "rv_m", "rv_w", "rv_dir", "rv_t_po", "rv_acc", "rv_on",
+              "rv_dacs")
     _FLEET = ("M", "W", "phi", "err", "has", "reached", "lost", "flags")
 
     def checkpoint(self) -> dict:
@@ -1312,9 +1312,9 @@ class LiveSim:
         self.t_appear[fresh] = [self.rows[i].t_appear for i in np.flatnonzero(fresh)]
         self.t_impact[fresh] = self.t_pn[fresh] = self.miss[fresh] = np.nan
         self.a_sing[fresh] = 0.0
-        self.kkv_block[fresh], self.kkv_cell[fresh], self.kkv_nose[fresh] = 0, -1, np.nan
-        self.kkv_m[fresh], self.kkv_w[fresh], self.kkv_dir[fresh], self.kkv_t_po[fresh] = np.nan, 0.0, 0.0, np.nan
-        self.kkv_acc[fresh], self.kkv_on[fresh], self.kkv_dacs[fresh] = 0.0, False, 0.0
+        self.rv_block[fresh], self.rv_cell[fresh], self.rv_nose[fresh] = 0, -1, np.nan
+        self.rv_m[fresh], self.rv_w[fresh], self.rv_dir[fresh], self.rv_t_po[fresh] = np.nan, 0.0, 0.0, np.nan
+        self.rv_acc[fresh], self.rv_on[fresh], self.rv_dacs[fresh] = 0.0, False, 0.0
         for k in self._STATE:
             getattr(self, k)[new_rows] = ck[k][old_rows]
         late = np.array([w.late for w in self.rows], bool) & self.spawned
@@ -1367,17 +1367,17 @@ class LiveSim:
             for i in self.att_rows:
                 if active[i] and self.flyers[i].m is not None:
                     self.flyers[i].step(t0, t1 - t0, x[i, :3], x[i, 3:], self._tpos)
-        self._thrust_attitude(t0, t1 - t0)                # (D1: the standalone KKVs, the same way)
+        self._thrust_attitude(t0, t1 - t0)                # (D1: the standalone RVs, the same way)
         t = t0
         while self.e_ptr < len(events) and events[self.e_ptr] <= t0 + 1e-9:
             self.e_ptr += 1
         while True:                                       # sub-steps split at the events inside the step
             t_end = events[self.e_ptr] if self.e_ptr < len(events) and events[self.e_ptr] < t1 - 1e-9 else t1
             cut = False
-            if self._kkv_turning(t) and t_end > t + kl.KKV.turn_step_s + 1e-9:
-                t_end, cut = t + kl.KKV.turn_step_s, True   # C3: a KKV under thrust turning: finer sub-steps
+            if self._rv_turning(t) and t_end > t + kl.RV.turn_step_s + 1e-9:
+                t_end, cut = t + kl.RV.turn_step_s, True   # C3: an RV under thrust turning: finer sub-steps
             if t_end > t + 1e-12:
-                self._kkv_control(t, t_end - t)
+                self._rv_control(t, t_end - t)
                 self._rk4(t, t_end - t)
             t = t_end
             if t >= t1 - 1e-12:
@@ -1434,42 +1434,42 @@ class LiveSim:
                      att_ids=[rows[i].id for i in self.att_cols], att_t_s=self.t_log[:j].copy(),
                      att_q=self.att_q[:j],
                      att_events=[dict(e, id=rows[i].id) for i in self.att_rows for e in self.flyers[i].events],
-                     kkv=self.kkv_record(), att_jit=self._att_jit())
+                     rv=self.rv_record(), att_jit=self._att_jit())
 
     def _att_jit(self) -> np.ndarray:
-        """The pointing jitter terms of the attitude columns (section 9 of KKV_flight_specification.md): a KKV's
-        (class KKV: launched, standalone, flying waypoints), zero amplitudes for the other bodies."""
+        """The pointing jitter terms of the attitude columns (section 9 of RV_flight_specification.md): an RV's
+        (class RV: launched, standalone, flying waypoints), zero amplitudes for the other bodies."""
         ids = tuple(self.rows[i].id for i in self.att_cols)
-        kkv = tuple(self.rows[i].cls == "KKV" for i in self.att_cols)
-        return _jit_terms(self.seed, ids, kkv, kpt.KP)
+        rv = tuple(self.rows[i].cls == "RV" for i in self.att_cols)
+        return _jit_terms(self.seed, ids, rv, kpt.KP)
 
-    def kkv_record(self) -> Dict[str, dict]:
-        """The record of each launched KKV at the current time (step C5, point C7): times reached so far (None
+    def rv_record(self) -> Dict[str, dict]:
+        """The record of each launched RV at the current time (step C5, point C7): times reached so far (None
         before), delta-v spent by the motor (25 g over the burn run so far, up to an impact) and the DACS, budget
         empty, miss distance in m (the guided rows' miss_km x 1000)."""
-        k = kl.KKV
+        k = kl.RV
         out: Dict[str, dict] = {}
 
         def when(v: float, now: float) -> Optional[float]:
             return float(v) if math.isfinite(v) and v <= now + 1e-9 else None
-        for i in self.kkv_rows.tolist():
+        for i in self.rv_rows.tolist():
             w = self.rows[i]
             owner, la, _j = w.launch
-            gone = self.spawned[i] and not math.isfinite(self.kkv_nose[i, 0])    # the launcher was gone: no launch
+            gone = self.spawned[i] and not math.isfinite(self.rv_nose[i, 0])    # the launcher was gone: no launch
             launched = bool(self.spawned[i]) and not gone
             now = min(self.t, float(self.t_impact[i])) if math.isfinite(self.t_impact[i]) else self.t
-            burn = max(0.0, min(now, self.kkv_t_end[i]) - self.kkv_t_ign[i]) if launched else 0.0
-            dacs = float(self.kkv_dacs[i])
+            burn = max(0.0, min(now, self.rv_t_end[i]) - self.rv_t_ign[i]) if launched else 0.0
+            dacs = float(self.rv_dacs[i])
             out[w.id] = {
                 "launcher": owner, "target": la["target"],
-                "block": int(self.kkv_block[i]) if self.kkv_block[i] else None,
-                "cell": int(self.kkv_cell[i]) if self.kkv_cell[i] >= 0 else None,
+                "block": int(self.rv_block[i]) if self.rv_block[i] else None,
+                "cell": int(self.rv_cell[i]) if self.rv_cell[i] >= 0 else None,
                 "launched": launched,
                 "launch_time_s": float(self.t_appear[i]) if launched else None,
-                "ignition_time_s": when(self.kkv_t_ign[i], now) if launched else None,
-                "pitchover_end_time_s": when(self.kkv_t_po[i], now),
-                "motor_end_time_s": when(self.kkv_t_end[i], now) if launched else None,
-                "motor_dv_used_mps": float(self.kkv_g[i]) * burn,
+                "ignition_time_s": when(self.rv_t_ign[i], now) if launched else None,
+                "pitchover_end_time_s": when(self.rv_t_po[i], now),
+                "motor_end_time_s": when(self.rv_t_end[i], now) if launched else None,
+                "motor_dv_used_mps": float(self.rv_g[i]) * burn,
                 "dacs_dv_used_mps": dacs,
                 "dacs_budget_empty": dacs >= k.dacs_dv_mps - 1e-6,
                 "miss_distance_m": 1e3 * float(self.miss[i]) if math.isfinite(self.miss[i]) else None}

@@ -96,8 +96,8 @@ MANOEUVRE_DEFAULTS = {"impulse": {"type": "impulse", "t_s": 0.0, "dv_mps": [0.0,
                       "pn": {"type": "pn", "start_range_km": 100.0}}
 ACTION_NAMES = {"attitude": "Attitude", "impulse": "Impulse", "burn": "Burn", "singer": "Random manoeuvres",
                 "pn": "Homing guidance", "launch": "Launch"}
-# KKV launches of the ownship and the SHIP objects (step E1 of Documentation/KKV_flight_specification.md, user
-# 6 December 2026): one line each in the launcher's action list; a new one: 1 KKV at the playback time, toward the
+# RV launches of the ownship and the SHIP objects (step E1 of Documentation/RV_flight_specification.md, user
+# 6 December 2026): one line each in the launcher's action list; a new one: 1 RV at the playback time, toward the
 # first object (the ownship's) or the ownship (an enemy ship's), block auto (the ownship only)
 LAUNCH_DEFAULT_N = 1
 # a new relative object 1000 km ahead along the nose (+Z; the default attitude is prograde: along the track); at
@@ -110,12 +110,12 @@ ORBIT_DEFAULTS = {"elements": {"type": "elements", "a_km": 7000.0, "e": 0.0, "i_
 
 
 def new_scenario() -> dict:
-    """A minimal scenario to start from (an example, not a requirement): one ship on a low circular orbit, one KKV."""
+    """A minimal scenario to start from (an example, not a requirement): one ship on a low circular orbit, one RV."""
     return {"meta": {"name": "new scenario", "epoch_utc": "2050-01-01T00:00:00Z", "duration_s": 600.0, "seed": 1},
             "central_body": "earth",
             "ship": {"orbit": copy.deepcopy(ORBIT_DEFAULTS["elements"]),
                      "attitude": copy.deepcopy(att.DEFAULT_SHIP)},
-            "objects": [{"id": "KKV-1", "class": "KKV", "t_appear_s": 0.0,
+            "objects": [{"id": "RV-1", "class": "RV", "t_appear_s": 0.0,
                          "state": copy.deepcopy(ORBIT_DEFAULTS["relative"]), "manoeuvres": []}],
             "groups": []}
 
@@ -419,7 +419,7 @@ def _action_cells(kind: str, item: dict, names: Optional[Dict[str, str]] = None)
         return time, ACTION_NAMES[kind], what + (f", {item['rate_dps']:g} deg/s" if "rate_dps" in item else "")
     if kind == "launch":
         tgt = item.get("target", "?")
-        what = f"{item.get('n', '?')} x KKV -> {names.get(tgt, tgt)}"
+        what = f"{item.get('n', '?')} x RV -> {names.get(tgt, tgt)}"
         if "block" in item:
             what += f", block {item['block']}"
         return time, ACTION_NAMES["launch"], what
@@ -451,7 +451,7 @@ class ActionList(QWidget):
         # flies: attitude actions offered; on_select(m): the manoeuvre shown (None: none), its node in the 3D views;
         # on_values(): its values changed in the box; default_t(): the time of a new impulse or burn (the playback time);
         # names(): id -> name shown (the ship by its current name, user 8 November 2026); launcher(): "ship" or the
-        # object's id when the body may launch KKVs (None: it may not; its launches, if any, stay shown so that
+        # object's id when the body may launch RVs (None: it may not; its launches, if any, stay shown so that
         # they can be removed, E1-5); launch_targets(): the targets offered to its launches (E1-4)
         super().__init__(parent)
         self.launcher, self.launch_targets = launcher or (lambda: None), launch_targets
@@ -570,7 +570,7 @@ class ActionList(QWidget):
         self.on_change()
 
     def _add_launch(self) -> None:
-        """A new launch (E1-3): LAUNCH_DEFAULT_N KKVs at the playback time (not before an enemy ship appears),
+        """A new launch (E1-3): LAUNCH_DEFAULT_N RVs at the playback time (not before an enemy ship appears),
         toward the first object (the ownship's) or the ownship (an enemy's), block auto for the ownship."""
         own = self.launcher()
         t = round(float(self.default_t()), 3) if self.default_t is not None else 0.0
@@ -650,7 +650,7 @@ class ActionList(QWidget):
     def _launch_form(self, la: dict) -> None:
         """A launch's form (E1-1): time, count, target (every row the validation accepts, E1-4), the block for the
         ownship."""
-        fields = [_f("t_s", "time (s)", min=0.0), _f("n", "KKVs fired", "int", min=1),
+        fields = [_f("t_s", "time (s)", min=0.0), _f("n", "RVs fired", "int", min=1),
                   _f("target", "target", "choice", choices=self.launch_targets, names=self.names)]
         if self.launcher() == "ship":
             fields.append(_f("block", "launch block", "choice", choices=scn.BLOCKS, default="auto"))
@@ -673,7 +673,7 @@ class ActionList(QWidget):
         fields = [_f("t_s", "time (s, start of the slew)", min=0.0)]
         if w is not wps[0]:
             fields.append(_f("rate_dps", "slew rate (deg/s)", min=0.001,
-                             max=att.limits(self.owner.get("class", ""))[0]))   # (KKV: its agility, D1-Q5)
+                             max=att.limits(self.owner.get("class", ""))[0]))   # (RV: its agility, D1-Q5)
         form = FormWidget(fields, w)
         att_fields: Dict[str, List[Field]] = {
             "fixed": [_f("frame", "frame", "choice", choices=att.FIXED_FRAMES, names=FRAME_NAMES),
@@ -1121,7 +1121,7 @@ class ScenarioTab(QWidget):
     def _launch_label(self, la: dict) -> str:
         t, n, tgt = la.get("t_s", "?"), la.get("n", "?"), la.get("target", "?")
         t = f"{t:g}" if isinstance(t, (int, float)) else str(t)
-        return f"Launch {t} s: {n} x KKV -> {self._names().get(tgt, tgt)}"
+        return f"Launch {t} s: {n} x RV -> {self._names().get(tgt, tgt)}"
 
     def _launch_item(self, owner_kind: str, owner_i: int, k: int) -> Optional[QTreeWidgetItem]:
         for item, kind, i, _o in self._launchers():
@@ -1253,7 +1253,7 @@ class ScenarioTab(QWidget):
         item = None
         if key == OWNSHIP:
             item = self.n_ship
-        elif scn.launcher_of(key) is not None:            # E1-6: a launched KKV, its launch under its ship
+        elif scn.launcher_of(key) is not None:            # E1-6: a launched RV, its launch under its ship
             item = self._launch_item_of(key)
         else:
             objs = [o.get("id") for o in self.sc.get("objects", [])]
@@ -1271,9 +1271,9 @@ class ScenarioTab(QWidget):
             self._from_view = False
 
     def _launch_item_of(self, kid: str) -> Optional[QTreeWidgetItem]:
-        """The tree item of the launch a launched KKV (its id "<launcher>/KKV#<k>") comes from (E1-6), None when the
+        """The tree item of the launch a launched RV (its id "<launcher>/RV#<k>") comes from (E1-6), None when the
         scenario no longer has it."""
-        hit = next(((owner, la) for x, owner, _j, la in scn.launched_kkvs(self.sc) if x == kid), None)
+        hit = next(((owner, la) for x, owner, _j, la in scn.launched_rvs(self.sc) if x == kid), None)
         if hit is None:
             return None
         owner, la = hit
@@ -1423,20 +1423,20 @@ class ScenarioTab(QWidget):
 
     def launch_targets(self, launcher: Optional[str]) -> List[str]:
         """Every target a launch of launcher may aim at (E1-4, as validate): the ownship, the objects, the group
-        members, the KKVs launched by the other ships; never the launcher itself nor its own KKVs."""
+        members, the RVs launched by the other ships; never the launcher itself nor its own RVs."""
         out = ["ship"] + [o.get("id") for o in self.sc.get("objects", []) if isinstance(o.get("id"), str)]
         for g in self.sc.get("groups", []):
             n = g.get("n")
             if isinstance(g.get("id"), str) and isinstance(n, int) and not isinstance(n, bool):
                 out += [f"{g['id']}#{k}" for k in range(max(n, 0))]
-        out += [kid for kid, _o, _j, _la in scn.launched_kkvs(self.sc)]
+        out += [kid for kid, _o, _j, _la in scn.launched_rvs(self.sc)]
         return [x for x in out if x != launcher and scn.launcher_of(x) != launcher]
 
     def _names(self) -> Dict[str, str]:
-        """id -> name shown: the ownship by its name, its KKVs as <name>/KKV#<k> (the ids stay "ship/KKV#<k>")."""
+        """id -> name shown: the ownship by its name, its RVs as <name>/RV#<k> (the ids stay "ship/RV#<k>")."""
         name = _shown_ship(self.sc)
         out = {"ship": name}
-        for kid, owner, _j, _la in scn.launched_kkvs(self.sc):
+        for kid, owner, _j, _la in scn.launched_rvs(self.sc):
             if owner == "ship":
                 out[kid] = name + kid[len("ship"):]
         return out
@@ -1493,7 +1493,7 @@ class ScenarioTab(QWidget):
                           names=lambda: {"ship": _shown_ship(self.sc)}),
                        _f("pos_sigma_m", "position spread (m, 1 sigma)", min=0.0),
                        _f("vel_sigma_mps", "velocity spread (m/s, 1 sigma)", min=0.0)]
-        # the RCS of the truth (step F of Documentation/KKV_flight_specification.md): the class's default file, a
+        # the RCS of the truth (step F of Documentation/RV_flight_specification.md): the class's default file, a
         # calculator table of assets/truth/rcs, or the class's approximate model
         fields.append(_f("rcs_file", "RCS file", "choice", choices=lambda: [""] + rt.models() + [rt.NONE],
                          names=lambda: {"": f"class default ({rt.class_files().get(o.get('class'), 'class model')})",
@@ -1522,7 +1522,7 @@ class ScenarioTab(QWidget):
             # the ship (shown by its name) and the other objects by their current ids; not the groups (the
             # validation refuses them as attitude targets)
             targets = lambda: ["ship"] + [x.get("id") for x in self.sc.get("objects", []) if x is not o]  # noqa: E731
-        # KKV launches (E1): a SHIP object launches; another class keeps its launches shown, the validation
+        # RV launches (E1): a SHIP object launches; another class keeps its launches shown, the validation
         # refusing them, to be removed (E1-5)
         launcher = (lambda: o.get("id")) if kind == "objects" and o.get("class") in scn.LAUNCH_CLASSES else None
         lay.addWidget(_actions_box(self._action_list(o.get("id", "") if kind == "objects" else f"{o.get('id', '')}#0",

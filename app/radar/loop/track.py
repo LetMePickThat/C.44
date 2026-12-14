@@ -607,8 +607,8 @@ class TrackManager:
     def _merge_duplicates(self, t0: float) -> None:
         """(M4) Two live tracks whose state difference passes the MERGE_P chi-square (6 dof) for MERGE_CYCLES consecutive
         CMS cycles are one object: the older (smaller number) kept, the younger merged into it (D7), never a pair
-        updated by two plots of one look (D8) within the last MERGE_CYCLES CMS periods (TEST_MOON_KKV_ATTACK, 13 December 2026:
-        a permanent block held two tracks that had converged onto one KKV for 60 s; the block now lapses once the
+        updated by two plots of one look (D8) within the last MERGE_CYCLES CMS periods (TEST_MOON_RV_ATTACK, 13 December 2026:
+        a permanent block held two tracks that had converged onto one RV for 60 s; the block now lapses once the
         radar no longer resolves them). Prefilter (exact): m >= |dx|^2 / (s_a + s_b)^2 with s an upper bound of
         the largest position sigma of each track (its trace), so pairs farther apart than K (s_a + s_b) (K^2 the
         threshold) are not tested; a sweep over the tracks sorted by range. Returns the predicted states at t0 (the

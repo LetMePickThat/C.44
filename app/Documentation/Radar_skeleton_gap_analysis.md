@@ -72,13 +72,13 @@ State: **E** = executed in the play; **B** = budget in the plan only (average lo
 | Re-pointing in flight (`radar/track/repoint.py`, design B3: each pointing turned into the face's (u, v) at its transmit instant, with the navigation) | designed; used for the average losses, the face-migration check and the compute cost | **not implemented**: a turning ship watches the wrong sky until the next plan |
 | Face handover of a volume part crossing a face boundary | **B**: a check (load of the face left + load of the face entered <= 1, else alert) | - |
 | Handover of a track between faces | - | - (no tracks) |
-| Re-planning along the scenario | time profile (prep, minutes per instant); P6 (10 Dec): rule-based re-plan every `replan_period_s`, engine swapped | **E by steps**: measured on TEST_MOON_KKV_ATTACK, 8 re-plans in 550 s of scenario, ~200 s of computing each (loaded machine): at x1 a plan comes out every ~3-4 min, not every 60 s |
+| Re-planning along the scenario | time profile (prep, minutes per instant); P6 (10 Dec): rule-based re-plan every `replan_period_s`, engine swapped | **E by steps**: measured on TEST_MOON_RV_ATTACK, 8 re-plans in 550 s of scenario, ~200 s of computing each (loaded machine): at x1 a plan comes out every ~3-4 min, not every 60 s |
 
 ### 2.5 Speed
 
 | Item | Measured |
 |---|---|
-| Fast engine, S search only | x113 on TEST_MOON_KKV_ATTACK (g-4, 9 Dec) |
+| Fast engine, S search only | x113 on TEST_MOON_RV_ATTACK (g-4, 9 Dec) |
 | Exact plan of one instant (loaded machine, 10 Dec) | 109-577 s (mission_example to mission_frames) |
 | Rule-based plan of one instant | 24-451 s; only 2-4 x faster than the exact (the exact was accelerated since the 8-52 min of the framing) |
 | Fast estimate | milliseconds, but mimics the exact for the S time (calibration ratio) |
@@ -86,7 +86,7 @@ State: **E** = executed in the play; **B** = budget in the plan only (average lo
 
 ### 2.6 Truth side (the world)
 
-Scenario format, orbital propagation, attitude by waypoints, KKV flight and pointing jitter, RCS truth tables (FR
+Scenario format, orbital propagation, attitude by waypoints, RV flight and pointing jitter, RCS truth tables (FR
 model by default), oracle answering each look with echoes (measurable quantities only), scoring file. Complete
 enough for the skeleton; jammers and new bodies moving in the play depend on the radar side reading them live (2.1).
 
@@ -176,7 +176,7 @@ Each gap: what, why it matters, size (S / M / L), dependency.
 - **L**. Needs E, A1, B (admission).
 - **Status (12 December 2026): FRAMED and accepted** (Tracking_domain_specification.md section 6): threat levels
   given by the CMS (provisional CMS every 1 s, the radar only consumes them, new tracks at L4); TWS for L0-L3, Ku from
-  L4; L10 for close hostile KKVs (L9 at 0.1 s); F1-F12. **Coded and tested 13 December 2026** (`7e7f5c1`,
+  L4; L10 for close hostile RVs (L9 at 0.1 s); F1-F12. **Coded and tested 13 December 2026** (`7e7f5c1`,
   Tracking_domain_specification.md section 6.5): opening from the Ku confirmation, first update 0.2 s, cluster update
   above 0.25 Ku beamwidth; the on-screen check by the user pending. Not yet: admission and re-plan on the tracks'
   load (gap B).

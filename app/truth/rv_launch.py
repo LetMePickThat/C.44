@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-KKV_LAUNCH -- the values of the flight of the KKVs launched by the ships (Truth only; roadmap phase 6, step A1 of
-Documentation/KKV_flight_specification.md, values settled by the user on 6 December 2026).
+RV_LAUNCH -- the values of the flight of the RVs launched by the ships (Truth only; roadmap phase 6, step A1 of
+Documentation/RV_flight_specification.md, values settled by the user on 6 December 2026).
 
-Reads the section [sim.kkv_launch] of radar_system.toml once, checks its consistency at load time (ParamError with
+Reads the section [sim.rv_launch] of radar_system.toml once, checks its consistency at load time (ParamError with
 a clear message otherwise) and gives the derived values the flight needs:
   - burn time of the main motor = motor_dv_mps / motor_accel_mps2;
   - DACS allowance during the burn = dacs_dv_mps - dacs_reserve_mps (C6, option a); the reserve is kept for after
@@ -23,12 +23,12 @@ import numpy as np
 
 from infra.params import P, ParamError
 
-SECTION = "sim.kkv_launch"
+SECTION = "sim.rv_launch"
 _TOL_M = 1e-9   # rounding allowance on the deck layout checks
 
 
 @dataclass(frozen=True)
-class KkvLaunch:
+class RvLaunch:
     eject_speed_mps: float
     ignition_dist_m: float
     motor_accel_mps2: float
@@ -67,13 +67,13 @@ class KkvLaunch:
 
     @property
     def ignition_delay_s(self) -> float:
-        """Ignition after the launch: the KKV ejected at eject_speed_mps is ignition_dist_m from its cell (which moves
+        """Ignition after the launch: the RV ejected at eject_speed_mps is ignition_dist_m from its cell (which moves
         with the ship; user, 6 December 2026)."""
         return self.ignition_dist_m / self.eject_speed_mps
 
     @property
     def dacs_in_burn_mps(self) -> float:
-        """DACS delta-v the KKV may spend while the main motor burns (C6, option a)."""
+        """DACS delta-v the RV may spend while the main motor burns (C6, option a)."""
         return self.dacs_dv_mps - self.dacs_reserve_mps
 
     @property
@@ -128,13 +128,13 @@ _POSITIVE = ("eject_speed_mps", "motor_accel_mps2", "motor_dv_mps", "dacs_accel_
              "turn_step_s", "thrust_min_mps2") + _INTS
 _NON_NEGATIVE = ("ignition_dist_m", "dacs_dv_mps", "dacs_reserve_mps", "enemy_launch_radius_m",
                  "eject_speed_sigma_mps", "eject_dir_sigma_deg", "ignition_sigma_s", "motor_accel_sigma_pct")
-N_DRAWS = 8     # standard normals drawn per launched KKV at once (dispersion: [0] ejection speed, [1:3] ejection
+N_DRAWS = 8     # standard normals drawn per launched RV at once (dispersion: [0] ejection speed, [1:3] ejection
                 # direction, [3] ignition delay, [4] main motor acceleration, the others for the next steps), so that a step added later leaves the earlier draws as they were
 
 
-def load(get: Optional[Callable[[str], Any]] = None) -> KkvLaunch:
-    """The checked values of [sim.kkv_launch]; `get(key)` defaults to the parameter file (P.get), a test may pass
-    another getter (full key 'sim.kkv_launch.<name>')."""
+def load(get: Optional[Callable[[str], Any]] = None) -> RvLaunch:
+    """The checked values of [sim.rv_launch]; `get(key)` defaults to the parameter file (P.get), a test may pass
+    another getter (full key 'sim.rv_launch.<name>')."""
     get = get or P.get
     raw = {}
     for name in _FLOATS:
@@ -164,7 +164,7 @@ def load(get: Optional[Callable[[str], Any]] = None) -> KkvLaunch:
     if raw["motor_accel_sigma_pct"] * 3.0 >= 100.0:
         raise ParamError(f"{SECTION}.motor_accel_sigma_pct = {raw['motor_accel_sigma_pct']}: 3 sigma must stay "
                          f"below 100 % (the drawn acceleration is not clipped)")
-    k = KkvLaunch(**raw)
+    k = RvLaunch(**raw)
     if k.dacs_reserve_mps > k.dacs_dv_mps:
         raise ParamError(f"{SECTION}.dacs_reserve_mps = {k.dacs_reserve_mps} exceeds the DACS budget "
                          f"dacs_dv_mps = {k.dacs_dv_mps} (the reserve is a part of the budget)")
@@ -189,29 +189,29 @@ def load(get: Optional[Callable[[str], Any]] = None) -> KkvLaunch:
     return k
 
 
-def salvo_offset_s(j: int, k: Optional[KkvLaunch] = None) -> float:
-    """Launch delay of the j-th KKV (0, 1, ...) of one launch after its t_s: the sets of a block fire in parallel, one
-    shot per set every set_interval_s (16 KKVs at t_s, the next 16 at t_s + 0.5 s, ...). Per launch: two launches of
+def salvo_offset_s(j: int, k: Optional[RvLaunch] = None) -> float:
+    """Launch delay of the j-th RV (0, 1, ...) of one launch after its t_s: the sets of a block fire in parallel, one
+    shot per set every set_interval_s (16 RVs at t_s, the next 16 at t_s + 0.5 s, ...). Per launch: two launches of
     one ship closer than their salvos may share a set within the interval (game simplification, 6 December 2026)."""
-    k = k or KKV
+    k = k or RV
     return (j // k.sets_per_block) * k.set_interval_s
 
 
-def pick_block(wanted: int, used_plus: int, used_minus: int, k: Optional[KkvLaunch] = None) -> Tuple[int, int]:
-    """(block +1 / -1, cell index 0..cells_per_block-1) of the next NISO KKV: the wanted block while it has cells, else
+def pick_block(wanted: int, used_plus: int, used_minus: int, k: Optional[RvLaunch] = None) -> Tuple[int, int]:
+    """(block +1 / -1, cell index 0..cells_per_block-1) of the next NISO RV: the wanted block while it has cells, else
     the other one (user, 6 December 2026); both full: the cells are used again in the same order (no limit)."""
-    k = k or KKV
+    k = k or RV
     n = k.cells_per_block
     used = {1: used_plus, -1: used_minus}
     b = wanted if used[wanted] < n or used[-wanted] >= n else -wanted
     return b, used[b] % n
 
 
-def niso_cell(block: int, c: int, k: Optional[KkvLaunch] = None) -> np.ndarray:
+def niso_cell(block: int, c: int, k: Optional[RvLaunch] = None) -> np.ndarray:
     """Centre of cell c (0..127) of block +1 (+Y, back) or -1 (-Y, belly) on the deck, ship frame, m. Order: the sets
     filled fore to aft (c % 16: the fore pair first, -x then +x across), c // 16 the shot of each set (its 8 cells:
     the fore row first, -x to +x)."""
-    k = k or KKV
+    k = k or RV
     rank, shot = c % k.sets_per_block, (c // k.sets_per_block) % k.cells_per_set
     s_along, s_across = divmod(rank, k.niso_sets_across)
     c_along, c_across = divmod(shot, k.niso_cells_across)
@@ -221,4 +221,4 @@ def niso_cell(block: int, c: int, k: Optional[KkvLaunch] = None) -> np.ndarray:
     return np.array([x, block * k.niso_deck_y_m, z])
 
 
-KKV = load()   # the values of the parameter file, checked once at import
+RV = load()   # the values of the parameter file, checked once at import

@@ -90,7 +90,7 @@
 # Changes V6.53.5 -> V6.53.6 (RMPv2 B1-f fix, user 8 December 2026; tool only, the RF model is unchanged): a search
 #   pointing on the scan limit falls in the last 1-deg bin INSIDE the cone, [lim - 1, lim] (scanorder.pointing_bins),
 #   no longer in a bin beyond it: that bin made a 75-80 deg report group judged at 76 deg, beyond the Ku scan limit,
-#   so 0.7 % of TEST_MOON_KKV_ATTACK S01 was "out of Ku reach", no confirmation mode was admissible (P2 NOK) and 9 track
+#   so 0.7 % of TEST_MOON_RV_ATTACK S01 was "out of Ku reach", no confirmation mode was admissible (P2 NOK) and 9 track
 #   brackets lost 1.04 tracks (P3 NOK); with B1 (V6.53.4) the points 0-0.3 deg beyond the limit did the same.
 # Changes V6.53.4 -> V6.53.5 (RMPv2 B1-f, user 8 December 2026; tool only, the RF model is unchanged): a search pointing
 #   of the scan lattice beyond the scan limit (up to ~0.3 deg: occupancy square of a cell still scanned) is moved
@@ -106,7 +106,7 @@
 # Changes V6.53.2 -> V6.53.3 (RMPv2 R1, user 7 December 2026; tool only, the RF model is unchanged): the scan order
 #   (radar/plan/scanorder.py, step 4.3 bis) gives each pointing the transmit time of its 1-deg scan bin with the bin's own
 #   shortened pulse (sector key scan_tx_by_bin, the plan's time fraction) instead of the 5-deg report bin sized at its
-#   widest angle (+12 % of search transmit time on TEST_MOON_KKV_ATTACK): the scheduler's timelines, the Timeline window, the
+#   widest angle (+12 % of search transmit time on TEST_MOON_RV_ATTACK): the scheduler's timelines, the Timeline window, the
 #   Monte-Carlo timelines (M2) and the radar in the loop follow.
 # Changes V6.53.1 -> V6.53.2 (step 5.7, block E7, user 20 November 2026): jamming.null_min_offset_hpbw 1.0 -> 1.3, the
 #   first null of the receive patterns lies at 1.28-1.56 HPBW, so no null is placed inside the main lobe.
@@ -118,7 +118,7 @@
 #   draws A per detection / per track renewed after T0; beta = 0 bit-identical.
 # Changes V6.51.0 -> V6.52.0 (step 5.7, B8 pass 1, user 19 November 2026): hop decorrelation of a dominant scatterer:
 #   frontal_depth_m (radial extent, c / 2L) and fluct_fixed_var_frac (share of the variance not decorrelated by a hop),
-#   moment-matched look shape (rm.hop_shape); KKV 0.3 m and 0.5 (status D, calibration by physical optics in V2).
+#   moment-matched look shape (rm.hop_shape); RV 0.3 m and 0.5 (status D, calibration by physical optics in V2).
 # Changes V6.50.1 -> V6.51.0 (step 5.7, B9 and B11, user 19 November 2026): the search Pfa per cell rounded DOWN to
 #   1/20 decade (detection.quantise_pfa), so the analytic false alarms never exceed fa_per_rr; pulse_scale output at
 #   full precision.
@@ -258,7 +258,7 @@
 #   - KV/0 ALERT (drawn loss x2 the analytic, far below p_loss_max) kept as an ALERT (Q7 a).
 # Changes V6.33.0 -> V6.34.0 (decisions of the user after robustness test no. 1, 28 October 2026)
 #   - targets: a class is sized at its mean RCS - tool.targets.rcs_sizing_sigmas (2) x its spread rcs_spread_db,
-#     body and optics (Target.sizing_margin, decision 2); class key optics_in_detection, the KKV sized on its body
+#     body and optics (Target.sizing_margin, decision 2); class key optics_in_detection, the RV sized on its body
 #     only (decision 1a); Target.physical() = the class as it is, for the true targets (montecarlo._aspect_table), the
 #     class recognition (trackmodel.indices) and the saturation checks; a sector without a class keeps its own RCS.
 #   - tracking: tool.tracking.kappa_mode "energy" (default): the update look keeps its waveform, energy and time x
@@ -285,7 +285,7 @@
 #     trips of the 95 % latency (K6); sequential clusters of 19 and 37 beams (K9 c'); margin_db_max 15 dB;
 #     compute._cluster_beams: a sequential cluster forms one RX beam at a time.
 #   - initiation (3.3): Pd tracking.pd_init 0.99 (lever B; agile trains follow, lever A); class / sector key
-#     init_vt_sigma_mps (KKV 1000 m/s, lever C); local re-search after a miss (lever D: research_cluster, 3 sigma,
+#     init_vt_sigma_mps (RV 1000 m/s, lever C); local re-search after a miss (lever D: research_cluster, 3 sigma,
 #     <= 37 beams, pd_research 0.999, init_research_attempts 4, lattice shifted per attempt with a beam kept on the
 #     estimate); narrower initiation look for more hop frequencies (tracking.init_look); init_chain weighted.
 #   - verdict: requirement row 'track chain failure'; montecarlo: track_chain, confirmation hopping and attempts,
@@ -382,7 +382,7 @@
 #     burn_through_allowed; per sector confirm_p_min, pd (cumulative search Pd, carried by the search criterion),
 #     fa_rate_per_s; per AT bracket pd_update, p_discrimination.
 #   - Target library: RCS vs presentation table per class (7 elevations x 12 azimuths, dB vs frontal), aspect policy
-#     of detection (tool.targets.aspect_policy = worst; the KKV frontal: it aims at the ship), object-to-object RCS and
+#     of detection (tool.targets.aspect_policy = worst; the RV frontal: it aims at the ship), object-to-object RCS and
 #     depolarisation spreads and the seeker optics cone, systematic terms of the discrimination indices.
 #   - Ku burn-through in a self-protection jammer's axis budgeted (one look per revisit) and scheduled at P3' when the
 #     mission allows it. Interim interface: target class, mission and volume settings.
@@ -466,7 +466,7 @@
 #   - tracking.py AT budget: cost averaged over 8 ranges of the bracket, single look or sequential cluster (cheaper),
 #     Markov chain of the misses (track lost after 3), initiation looks from the confirmation hand-over (C1-C3) in the
 #     start bracket and after each loss, attenuator (30 dB, 10 dB steps) moves the ADC saturation flag, false tracks,
-#     KKV / decoy discrimination on the track looks (4 indices, Faraday, TX polarisation switching option),
+#     RV / decoy discrimination on the track looks (4 indices, Faraday, TX polarisation switching option),
 #     class separability matrix, deceptive-jammer verification looks.
 #   - Target RCS(aspect) table (optional) and aspect offset per class; sector frame 'track' (cap of k sigma around a
 #     designation); new sector keys maneuver_tau_s, aspect_offset_deg, discriminate_against, jammer_deceptive.
@@ -631,7 +631,7 @@
 # Changes V6.8.0 -> V6.9.0 (roadmap step 2.4: target models)
 #   - Target library: one class per [targets.<NAME>] of the file (CLASS MEANS, the adversary's hardware being unknown),
 #     schema checked at load, new classes in the file only: ST (reference), GENERIC (default of a sector naming no
-#     class), KKV, SHIP, DEBRIS, DECOY. Per band: copolar frontal RCS, fluctuation family (SW0 / SW1/2 / SW3/4),
+#     class), RV, SHIP, DEBRIS, DECOY. Per band: copolar frontal RCS, fluctuation family (SW0 / SW1/2 / SW3/4),
 #     depolarisation; common: closing speed, length L, rotation omega, line-of-sight acceleration, optional seeker
 #     optics. A sector names a class (target_type) and may override any value (target_for_sector); a sector without
 #     class keeps its rcs_m2 / swerling (default SW1) with the GENERIC values for the rest.
@@ -641,8 +641,8 @@
 #     the family x min(blocks, 1 + T_obs / T0) independent samples; times the polarisation diversity of the two RX
 #     channels (1 + rho)^2 / (1 + rho^2). The dual-pol receiver also collects the cross-polar energy: loss
 #     "target_depolarisation" = -10 log(1 + rho).
-#   - Seeker optics (KKV): frontal RCS + max(pi (2 f)^2, eta_r 4 pi A^2 / lambda^2) (direct reflection on the primary,
-#     cat's-eye retro-reflection): KKV class 1.27 m2 in S, 13.8 m2 in Ku (body 0.135 m2).
+#   - Seeker optics (RV): frontal RCS + max(pi (2 f)^2, eta_r 4 pi A^2 / lambda^2) (direct reflection on the primary,
+#     cat's-eye retro-reflection): RV class 1.27 m2 in S, 13.8 m2 in Ku (body 0.135 m2).
 #   - Acceleration: quadratic phase over a coherent block (law of the velocity mismatch, a T_b^2 / lambda) + range
 #     curvature over the dwell (a T^2 / 8); mean loss "acceleration" while a_max costs <= 1 dB, else a bank of
 #     acceleration hypotheses (1 dB at half a step) that multiplies the velocity hypotheses (false alarms, compute load).
@@ -835,7 +835,7 @@
 #     At 2.8 GHz and 1.4 HPBW: ~2520 positions (was 4425 counted in angle space, which ignored beam broadening).
 #
 # Changes V6.0.5 -> V6.0.6
-#   - KKV closing speed locked [V] at 25 km/s (was 30): 15 km/s max LEO crossing orbital speed + 7 km/s KKV
+#   - RV closing speed locked [V] at 25 km/s (was 30): 15 km/s max LEO crossing orbital speed + 7 km/s RV
 #     terminal speed (universe: 6-7 km/s at impact, 10+ with booster) + margin. Conservative design bound.
 #
 # Changes V6.0.4 -> V6.0.5
@@ -903,7 +903,7 @@
 #   - Average-power / duty check against the electrical budget (PAE 75 % [V]).
 #   - Range-migration loss (target closing speed) and range-ambiguity flag.
 #   - Search-frame feasibility (positions x dwell vs refresh time).
-#   - Multi-target table (ST / KKV / SHIP).
+#   - Multi-target table (ST / RV / SHIP).
 #  REMOVED
 #   - All Ku-era waveforms (WF-C, ETHR, ET, PS, PA, PRD, PRA, LRV, AT), RX channel
 #     accounting (obsolete with one ADC per TRM), cued-measurement driver.
@@ -2266,7 +2266,7 @@ def diversity_factor(target: Target, f_ghz: float) -> float:
 def frequency_draws(target: Target, agility_mhz: float) -> int:
     """Independent target draws of a frequency excursion (step 3.1, B7): floor(df / (c / 2L)) + 1, L the radial extent
     of the scatterers, Target.decorr_length_m (decorrelation frequency c / 2L: 15 MHz at 10 m, 100 MHz at 1.5 m, 500 MHz
-    at the 0.3 m frontal depth of a KKV, step 5.7 B8)."""
+    at the 0.3 m frontal depth of an RV, step 5.7 B8)."""
     length = target.decorr_length_m()
     if agility_mhz <= 0 or length <= 0:
         return 1
@@ -3708,7 +3708,7 @@ def selftest() -> int:
     check("Synthetic Ku TRACK waveform playable at 14.0 GHz",
           [w.name for w in playable(14.0, 0.0, [ku_trk])] == ["TEST-KU-TRK"])
     check("Synthetic Ku TRACK waveform not playable at 80 deg", playable(14.0, 80.0, [ku_trk]) == [])
-    rk = solve(ku_trk, 14.0, 0.0, TARGETS["KKV"])
+    rk = solve(ku_trk, 14.0, 0.0, TARGETS["RV"])
     check("Synthetic Ku TRACK solve returns a finite positive range", 0 < rk.range_km < 1e6, f"({rk.range_km:.0f} km)")
     try:                                                                       # step 5.2 (P7)
         from radar.plan import margin

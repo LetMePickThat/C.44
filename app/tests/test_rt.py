@@ -17,7 +17,7 @@ import pytest
 
 
 def _cap(sid, radius, range_km, rr, phi=0.0, eps=0.0):
-    return {"id": sid, "shape": "cap", "phi0_deg": phi, "eps0_deg": eps, "radius_deg": radius, "target_type": "KKV",
+    return {"id": sid, "shape": "cap", "phi0_deg": phi, "eps0_deg": eps, "radius_deg": radius, "target_type": "RV",
             "range_km": range_km, "rr_target_s": rr, "v_close_min_mps": 1000.0, "v_close_max_mps": 8000.0,
             "confirm_mode": "auto", "new_targets_per_rr": 1.0, "tracking": []}
 
@@ -531,7 +531,7 @@ def test_rt6_prepare_models(monkeypatch):
         rr.prepare("nowhere.json", model="exact")
 
 def test_rt6_a_scan_laid_again_is_turned_from_the_present_attitude(small_plan, tmp_path):
-    """RT-6 (section 12.5, found on TEST_MOON_KKV_MANOEUVRE): a volume whose scan the live plan lays again
+    """RT-6 (section 12.5, found on TEST_MOON_RV_MANOEUVRE): a volume whose scan the live plan lays again
     (plan["_relaid"]) has its pointings in play -- the reused ones too ([D] #43) -- turned from the attitude of the new
     plan, not from the one they were first laid at: an inertial volume, the ship turning at 6 deg/s, the same plan
     laid again at t = 5 s (30 deg turned) with the attitude of t = 5 s: the live pointings' volume-frame directions are

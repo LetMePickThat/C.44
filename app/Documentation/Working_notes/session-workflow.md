@@ -57,7 +57,7 @@ Numba cache pitfall (10 Nov 2026): after a pull that changes truth/fast.py, sim/
 Since 10 Nov 2026 the tests use their own numba caches (tests/.numba_cache/<worker>, set in tests/conftest.py): parallel test processes writing the app's cache at once corrupted it and sim.run crashed. A crash of sim.run after an older test run: delete the app's *.nbi / *.nbc once.
 Machines (user 2026-11-13, "you keep offering obsolete versions"): the user works on two PCs; at session start and before any "git last" / "latest version" answer, run `GIT_TERMINAL_PROMPT=0 git fetch origin` and compare with origin/main, fast-forward if the tree is clean, then re-sync the local memory FROM app/Documentation/Working_notes (the repo copy is the newer one after a pull).
 
-Long coding work (user 2026-12-06, KKV flight): update the documentation BEFORE coding; split the code into small steps, each ended by a commit AND a push (this standing request authorises it), with a progress tracker in the spec so that a new session resumes at the first unchecked step if the tokens run out.
+Long coding work (user 2026-12-06, RV flight): update the documentation BEFORE coding; split the code into small steps, each ended by a commit AND a push (this standing request authorises it), with a progress tracker in the spec so that a new session resumes at the first unchecked step if the tokens run out.
 
 
 **Progress page (user, 9 December 2026)**: at every step update app/Documentation/MVP_progress.toml (state done|doing|user|todo|blocked, owner, date, ref) and regenerate app/Documentation/Progress.html with `python tools/gen_progress.py` (from app/), before the commit. The user wants to know where we are at any moment.

@@ -1,5 +1,5 @@
 {
-  "_comment": "Scenario for the 3D scan viewer (tools/scan_viewer_3d.py), not a test case: a KKV self-protection shell (P1) over the whole sphere and one long-range search volume of 20 x 20 deg on the boundary of faces 0 and 1, the Moon 1000 km away on the side (phi 225, eps 0; angular radius asin(1737.4 / 2737.4)). Values chosen by the user on 25 October 2026. Test values only, not radar performance.",
+  "_comment": "Scenario for the 3D scan viewer (tools/scan_viewer_3d.py), not a test case: an RV self-protection shell (P1) over the whole sphere and one long-range search volume of 20 x 20 deg on the boundary of faces 0 and 1, the Moon 1000 km away on the side (phi 225, eps 0; angular radius asin(1737.4 / 2737.4)). Values chosen by the user on 25 October 2026. Test values only, not radar performance.",
   "global": {
     "eps_min_deg": -90.0,
     "eps_max_deg": 90.0,
@@ -11,8 +11,8 @@
     }
   },
   "sectors": [
-    {"id": "SHELL_KKV", "shape": "box", "phi_min_deg": 0.0, "phi_max_deg": 360.0, "eps_min_deg": -90.0,
-     "eps_max_deg": 90.0, "target_type": "KKV", "range_km": 500.0, "rr_target_s": 20.0, "v_close_min_mps": 1000.0,
+    {"id": "SHELL_RV", "shape": "box", "phi_min_deg": 0.0, "phi_max_deg": 360.0, "eps_min_deg": -90.0,
+     "eps_max_deg": 90.0, "target_type": "RV", "range_km": 500.0, "rr_target_s": 20.0, "v_close_min_mps": 1000.0,
      "v_close_max_mps": 25000.0, "self_protection": true, "confirm_mode": "auto", "new_targets_per_rr": 1.0,
      "tracking": []},
     {"id": "LP_ST", "shape": "box", "phi_min_deg": 35.0, "phi_max_deg": 55.0, "eps_min_deg": 15.0, "eps_max_deg": 35.0,

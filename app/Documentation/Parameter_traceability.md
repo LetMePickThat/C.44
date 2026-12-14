@@ -49,11 +49,11 @@ The column "Read by" writes `module`: function, and "(module load)" marks a read
 - [`[jammers.SOJ_ESCORT]`](#jammerssoj_escort) (3)
 - [`[jammers.SPJ_SHIP]`](#jammersspj_ship) (3)
 - [`[jammers.SPJ_POD]`](#jammersspj_pod) (3)
-- [`[jammers.SPJ_KKV]`](#jammersspj_kkv) (3)
+- [`[jammers.SPJ_RV]`](#jammersspj_rv) (3)
 - [`[isolation]`](#isolation) (7)
 - [`[targets.ST]`](#targetsst) (14)
 - [`[targets.GENERIC]`](#targetsgeneric) (14)
-- [`[targets.KKV]`](#targetskkv) (23)
+- [`[targets.RV]`](#targetsrv) (23)
 - [`[targets.SHIP]`](#targetsship) (14)
 - [`[targets.DEBRIS]`](#targetsdebris) (14)
 - [`[targets.DECOY]`](#targetsdecoy) (14)
@@ -72,9 +72,9 @@ The column "Read by" writes `module`: function, and "(module load)" marks a read
 - [`[ship.materials.hull]`](#shipmaterialshull) (2)
 - [`[ship.materials.radiator]`](#shipmaterialsradiator) (2)
 - [`[sim]`](#sim) (21)
-- [`[sim.kkv_launch]`](#simkkv_launch) (29)
+- [`[sim.rv_launch]`](#simrv_launch) (29)
 - [`[sim.oracle]`](#simoracle) (1)
-- [`[sim.kkv_pointing]`](#simkkv_pointing) (6)
+- [`[sim.rv_pointing]`](#simrv_pointing) (6)
 - [`[sim.rcs_files]`](#simrcs_files) (1)
 - [`[sim.bodies]`](#simbodies) (2)
 - [`[sim.planets]`](#simplanets) (8)
@@ -754,17 +754,17 @@ No change of value or of status since the entries were added.
 
 | Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `nature` | "SPJ" |  | V | 2026-10-22 | `radar/rf/environment.py`: _load_jammer_classes | Environment: jammers | expendable pod flying with a KKV (step 2.5, D5) |
+| `nature` | "SPJ" |  | V | 2026-10-22 | `radar/rf/environment.py`: _load_jammer_classes | Environment: jammers | expendable pod flying with an RV (step 2.5, D5) |
 | `band.S.erp_dbw_mhz` | 10 | dBW/MHz | V | 2026-10-22 | `radar/rf/environment.py`: _load_jammer_classes | Environment: jammers | 30 W over 200 MHz, 15 dBi (step 2.5, D5) |
 | `band.Ku.erp_dbw_mhz` | 10 | dBW/MHz | V | 2026-10-22 | `radar/rf/environment.py`: _load_jammer_classes | Environment: jammers | as S (step 2.5, D5) |
 
 No change of value or of status since the entries were added.
 
-## `[jammers.SPJ_KKV]`
+## `[jammers.SPJ_RV]`
 
 | Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `nature` | "SPJ" |  | V | 2026-10-22 | `radar/rf/environment.py`: _load_jammer_classes | Environment: jammers | self-protection carried by the KKV (step 2.5, D5) |
+| `nature` | "SPJ" |  | V | 2026-10-22 | `radar/rf/environment.py`: _load_jammer_classes | Environment: jammers | self-protection carried by the RV (step 2.5, D5) |
 | `band.S.erp_dbw_mhz` | 5 | dBW/MHz | V | 2026-10-22 | `radar/rf/environment.py`: _load_jammer_classes | Environment: jammers | 100 W over 200 MHz, 10 dBi (step 2.5, D5) |
 | `band.Ku.erp_dbw_mhz` | 5 | dBW/MHz | V | 2026-10-22 | `radar/rf/environment.py`: _load_jammer_classes | Environment: jammers | as S (step 2.5, D5) |
 
@@ -814,10 +814,10 @@ Changes of value and of status:
 | Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
 | `v_close_mps` | 10000 | m/s | V | 2026-10-22 | `radar/rf/radar_model.py`: _target_class_values | Target models | class mean, required by the schema; always overridden by the sector's v_close_* (step 2.4) |
-| `length_m` | 3 | m | V | 2026-10-22 | `radar/rf/radar_model.py`: _target_class_values | Target models | class mean between the small targets (debris 0.5 m, KKV / decoy 1.5 m) and ships (100 m), small side (step 2.4) |
+| `length_m` | 3 | m | V | 2026-10-22 | `radar/rf/radar_model.py`: _target_class_values | Target models | class mean between the small targets (debris 0.5 m, RV / decoy 1.5 m) and ships (100 m), small side (step 2.4) |
 | `rotation_dps` | 1 | deg/s | V | 2026-10-22 | `radar/rf/radar_model.py`: _target_class_values | Target models | class mean between stabilised (0.1 deg/s) and tumbling (10 deg/s) targets: T0 S 1.0 s / Ku 0.20 s (step 2.4) |
-| `accel_max_mps2` | 9.80665 | m/s2 | V | 2026-10-22 | `radar/rf/radar_model.py`: _target_class_values | Target models | 1 g, class mean between ballistic (0) and KKV (10 g) (step 2.4) |
-| `maneuver_tau_s` | 20 | s | V | 2026-10-25 | `radar/rf/radar_model.py`: _target_class_values | Target models | Singer manoeuvre time constant (step 3.3, A5): class mean between ballistic and KKV; 0 = no manoeuvre |
+| `accel_max_mps2` | 9.80665 | m/s2 | V | 2026-10-22 | `radar/rf/radar_model.py`: _target_class_values | Target models | 1 g, class mean between ballistic (0) and RV (10 g) (step 2.4) |
+| `maneuver_tau_s` | 20 | s | V | 2026-10-25 | `radar/rf/radar_model.py`: _target_class_values | Target models | Singer manoeuvre time constant (step 3.3, A5): class mean between ballistic and RV; 0 = no manoeuvre |
 | `aspect_rcs_db` | [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]] | dB | V | 2026-11-20 | `radar/rf/radar_model.py`: _target_class_values | Target models | step 5.1 (B): RCS vs presentation, rows elevation -90..90 by 30 deg, columns azimuth 0..330 by 30 deg, dB vs the frontal RCS; flat: no aspect dependence known for the class; locked at 5.7 E15 (user, 2026-11-20) |
 | `rcs_spread_db` | 5 | dB | V | 2026-11-20 | `radar/rf/radar_model.py`: _target_class_values | Target models | step 5.1 (B3): RCS spread from one object of the class to another, 1 sigma (3-5 dB proposed; 0 for the Standard Target benchmark); locked at 5.7 E16 (user, 2026-11-20) |
 | `depol_spread_db` | 2 | dB | V | 2026-11-20 | `radar/rf/radar_model.py`: _target_class_values | Target models | step 5.1 (B3): depolarisation spread from one object to another, 1 sigma; locked at 5.7 E16 (user, 2026-11-20) |
@@ -834,26 +834,26 @@ Changes of value and of status:
 - 2026-11-20 (`497de02`) `depol_spread_db`: status D → V
 - 2026-11-20 (`497de02`) `rcs_spread_db`: status D → V
 
-## `[targets.KKV]`
+## `[targets.RV]`
 
 | Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `v_close_mps` | 25000 | m/s | V | 2026-10-20 | `radar/rf/radar_model.py`: _target_class_values | Target models | 15 km/s max LEO crossing + 7 km/s KKV terminal + margin |
+| `v_close_mps` | 25000 | m/s | V | 2026-10-20 | `radar/rf/radar_model.py`: _target_class_values | Target models | 15 km/s max LEO crossing + 7 km/s RV terminal + margin |
 | `length_m` | 1.5 | m | V | 2026-10-22 | `radar/rf/radar_model.py`: _target_class_values | Target models | class mean (step 2.4, F) |
 | `rotation_dps` | 1 | deg/s | V | 2026-10-22 | `radar/rf/radar_model.py`: _target_class_values | Target models | class mean, attitude-controlled (step 2.4, F): T0 S 2.0 s / Ku 0.4 s |
 | `accel_max_mps2` | 98.0665 | m/s2 | V | 2026-10-22 | `radar/rf/radar_model.py`: _target_class_values | Target models | 10 g divert, class mean (step 2.4, F) |
 | `maneuver_tau_s` | 5 | s | V | 2026-10-25 | `radar/rf/radar_model.py`: _target_class_values | Target models | Singer manoeuvre time constant (step 3.3, A5): divert burns, class mean; 0 = no manoeuvre |
-| `init_vt_sigma_mps` | 1000 | m/s | V | 2026-11-20 | `radar/rf/radar_model.py`: _target_class_values | Target models | lever C: 1-sigma transverse velocity per axis at the track birth; a KKV that threatens the ship aims at it (user, 27 Oct 2026: 1000 m/s by default, for the test, to adjust); locked at 5.7 E17 (user, 2026-11-20): a homing KKV aims at the ship (4 % of v_close, ~10 g x 10 s) |
+| `init_vt_sigma_mps` | 1000 | m/s | V | 2026-11-20 | `radar/rf/radar_model.py`: _target_class_values | Target models | lever C: 1-sigma transverse velocity per axis at the track birth; an RV that threatens the ship aims at it (user, 27 Oct 2026: 1000 m/s by default, for the test, to adjust); locked at 5.7 E17 (user, 2026-11-20): a homing RV aims at the ship (4 % of v_close, ~10 g x 10 s) |
 | `optics_diameter_m` | 0.3 | m | V | 2026-10-22 | `radar/rf/radar_model.py`: _target_class_values | Target models | IR seeker primary mirror facing the target (GBI-EKV-like concept), class mean of 0.2-0.4 m (step 2.4, K1) |
 | `optics_f_ratio` | 1 | - | V | 2026-10-22 | `radar/rf/radar_model.py`: _target_class_values | Target models | primary f/D, class mean of 0.8-1.5 (step 2.4, K2) |
 | `optics_retro_eff` | 0.1 | - | V | 2026-10-22 | `radar/rf/radar_model.py`: _target_class_values | Target models | fraction retro-reflected by the focal assembly (cat's eye), log mean of 0.01-1 (step 2.4, K3); no RF countermeasure in the class mean (K4: a sector override) |
 | `aspect_rcs_db` | [[15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15], [10, 10.72, 12.59, 15, 12.59, 10.72, 10, 10.72, 12.59, 15, 12.59, 10.72], [5, 6.9, 10.72, 15, 10.72, 6.9, 5, 6.9, 10.72, 15, 10.72, 6.9], [0, 5, 10, 15, 10, 5, 0, 5, 10, 15, 10, 5], [5, 6.9, 10.72, 15, 10.72, 6.9, 5, 6.9, 10.72, 15, 10.72, 6.9], [10, 10.72, 12.59, 15, 12.59, 10.72, 10, 10.72, 12.59, 15, 12.59, 10.72], [15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15]] | dB | V | 2026-11-20 | `radar/rf/radar_model.py`: _target_class_values | Target models | step 5.1 (B): RCS vs presentation, rows elevation -90..90 by 30 deg, columns azimuth 0..330 by 30 deg, dB vs the frontal RCS; off-nose angle 0/15/30/60/90 deg -> 0/+2/+5/+10/+15 dB (step 3.3 open point), rear mirrored; locked at 5.7 E15 (user, 2026-11-20) |
 | `rcs_spread_db` | 3 | dB | V | 2026-11-20 | `radar/rf/radar_model.py`: _target_class_values | Target models | step 5.1 (B3): RCS spread from one object of the class to another, 1 sigma (3-5 dB proposed; 0 for the Standard Target benchmark); locked at 5.7 E16 (user, 2026-11-20) |
 | `depol_spread_db` | 2 | dB | V | 2026-11-20 | `radar/rf/radar_model.py`: _target_class_values | Target models | step 5.1 (B3): depolarisation spread from one object to another, 1 sigma; locked at 5.7 E16 (user, 2026-11-20) |
-| `aspect_policy` | "frontal" |  | V | 2026-10-25 | `radar/rf/radar_model.py`: _target_class_values | Target models | step 5.1: a KKV that threatens the ship aims at it, nose and seeker toward the radar (user) |
+| `aspect_policy` | "frontal" |  | V | 2026-10-25 | `radar/rf/radar_model.py`: _target_class_values | Target models | step 5.1: an RV that threatens the ship aims at it, nose and seeker toward the radar (user) |
 | `optics_cone_deg` | 5 | deg | V | 2026-10-25 | `radar/rf/radar_model.py`: _target_class_values | Target models | step 5.1 (B4): the seeker optics return only within this half-angle of the nose |
-| `optics_in_detection` | false |  | V | 2026-10-28 | `radar/rf/radar_model.py`: _target_class_values | Target models | decision 1a (user): the KKV is sized on its body only (detection, confirmation, tracking); its optics stay in the true targets and the class recognition |
-| `frontal_depth_m` | 0.3 | m | D | 2026-11-19 | `radar/rf/radar_model.py`: _target_class_values | Target models | step 5.7, B8 (user, 19 Nov 2026): radial depth of the scatterers seen nose-on (seeker baffle and mirror, flat tank ends, front plate: 0.2-0.4 m on the two KKV models shown by the user), used for the frequency decorrelation c / 2L (500 MHz) at the frontal presentation instead of length_m (100 MHz); to refine with a physical-optics run on the 3D models |
+| `optics_in_detection` | false |  | V | 2026-10-28 | `radar/rf/radar_model.py`: _target_class_values | Target models | decision 1a (user): the RV is sized on its body only (detection, confirmation, tracking); its optics stay in the true targets and the class recognition |
+| `frontal_depth_m` | 0.3 | m | D | 2026-11-19 | `radar/rf/radar_model.py`: _target_class_values | Target models | step 5.7, B8 (user, 19 Nov 2026): radial depth of the scatterers seen nose-on (seeker baffle and mirror, flat tank ends, front plate: 0.2-0.4 m on the two RV models shown by the user), used for the frequency decorrelation c / 2L (500 MHz) at the frontal presentation instead of length_m (100 MHz); to refine with a physical-optics run on the 3D models |
 | `fluct_fixed_var_frac` | 0.5 | - | D | 2026-11-19 | `radar/rf/radar_model.py`: _target_class_values | Target models | step 5.7, B8 (user, 19 Nov 2026): share of the fluctuation variance a frequency hop does not decorrelate (the dominant scatterer, mirror or flat front surfaces, varies with the aspect, not the frequency); middle of 0-1, to refine with a physical-optics run on the 3D models |
 | `band.S.rcs_m2` | 0.135 | m2 | V | 2026-10-20 | `radar/rf/radar_model.py`: _target_class_values | Target models | body, RCS 0.12-0.15 m2 (mid); the seeker optics are added (frontal total ~1.3 m2) |
 | `band.S.fluctuation` | "SW3/4" |  | V | 2026-11-19 | `radar/rf/radar_model.py`: _target_class_values | Target models | a sum of scatterers with one dominant (step 2.4, K): the seeker mirror in its baffle, a priori, competing nose-on with the flat front surfaces (tank ends, front plate) on some designs; the body alone (optics_in_detection false) keeps the law (user, step 5.7 B8, 19 Nov 2026) |
@@ -924,18 +924,18 @@ Changes of value and of status:
 
 | Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `v_close_mps` | 25000 | m/s | V | 2026-10-22 | `radar/rf/radar_model.py`: _target_class_values | Target models | flies with the KKV it covers (step 2.4, F) |
+| `v_close_mps` | 25000 | m/s | V | 2026-10-22 | `radar/rf/radar_model.py`: _target_class_values | Target models | flies with the RV it covers (step 2.4, F) |
 | `length_m` | 1.5 | m | V | 2026-10-22 | `radar/rf/radar_model.py`: _target_class_values | Target models | class mean (step 2.4, F) |
 | `rotation_dps` | 0.5 | deg/s | V | 2026-10-22 | `radar/rf/radar_model.py`: _target_class_values | Target models | class mean (step 2.4, F): T0 S 4.1 s / Ku 0.8 s |
 | `accel_max_mps2` | 0 | m/s2 | V | 2026-10-22 | `radar/rf/radar_model.py`: _target_class_values | Target models | unpowered (step 2.4, F) |
-| `maneuver_tau_s` | 5 | s | V | 2026-10-25 | `radar/rf/radar_model.py`: _target_class_values | Target models | Singer manoeuvre time constant (step 3.3, A5): flies with the KKV it covers (no effect: accel_max 0); 0 = no manoeuvre |
+| `maneuver_tau_s` | 5 | s | V | 2026-10-25 | `radar/rf/radar_model.py`: _target_class_values | Target models | Singer manoeuvre time constant (step 3.3, A5): flies with the RV it covers (no effect: accel_max 0); 0 = no manoeuvre |
 | `aspect_rcs_db` | [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]] | dB | V | 2026-11-20 | `radar/rf/radar_model.py`: _target_class_values | Target models | step 5.1 (B): RCS vs presentation, rows elevation -90..90 by 30 deg, columns azimuth 0..330 by 30 deg, dB vs the frontal RCS; flat: no aspect dependence known for the class; locked at 5.7 E15 (user, 2026-11-20) |
 | `rcs_spread_db` | 3 | dB | V | 2026-11-20 | `radar/rf/radar_model.py`: _target_class_values | Target models | step 5.1 (B3): RCS spread from one object of the class to another, 1 sigma (3-5 dB proposed; 0 for the Standard Target benchmark); locked at 5.7 E16 (user, 2026-11-20) |
 | `depol_spread_db` | 2 | dB | V | 2026-11-20 | `radar/rf/radar_model.py`: _target_class_values | Target models | step 5.1 (B3): depolarisation spread from one object to another, 1 sigma; locked at 5.7 E16 (user, 2026-11-20) |
-| `band.S.rcs_m2` | 0.135 | m2 | V | 2026-10-22 | `radar/rf/radar_model.py`: _target_class_values | Target models | imitates the KKV body, without its optical return (step 2.4, K5: a decoy imitating the optics is a sector override) |
+| `band.S.rcs_m2` | 0.135 | m2 | V | 2026-10-22 | `radar/rf/radar_model.py`: _target_class_values | Target models | imitates the RV body, without its optical return (step 2.4, K5: a decoy imitating the optics is a sector override) |
 | `band.S.fluctuation` | "SW0" |  | V | 2026-10-22 | `radar/rf/radar_model.py`: _target_class_values | Target models | balloon, steady (step 2.4, F) |
 | `band.S.depol_db` | -20 | dB | V | 2026-10-22 | `radar/rf/radar_model.py`: _target_class_values | Target models | smooth balloon (step 2.4, F) |
-| `band.Ku.rcs_m2` | 0.135 | m2 | V | 2026-10-22 | `radar/rf/radar_model.py`: _target_class_values | Target models | imitates the KKV body (step 2.4, K5) |
+| `band.Ku.rcs_m2` | 0.135 | m2 | V | 2026-10-22 | `radar/rf/radar_model.py`: _target_class_values | Target models | imitates the RV body (step 2.4, K5) |
 | `band.Ku.fluctuation` | "SW0" |  | V | 2026-10-22 | `radar/rf/radar_model.py`: _target_class_values | Target models | balloon, steady (step 2.4, F) |
 | `band.Ku.depol_db` | -20 | dB | V | 2026-10-22 | `radar/rf/radar_model.py`: _target_class_values | Target models | smooth balloon (step 2.4, F) |
 
@@ -949,7 +949,7 @@ Changes of value and of status:
 
 | Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `bias_mrad` | 0.5 | mrad | V | 2026-12-13 | `radar/rf/radar_model.py`: calibration_checks<br>`radar/track/tracking.py`: (module load) | Confirmation and active tracking in Ku | residual S/Ku alignment bias per axis, as an ABSOLUTE angle (direction cosines, i.e. constant across scan). User 13 Dec 2026: 1.1 -> 0.5 mrad, the tile quality and the calibrations on targets of opportunity (stars, the Moon's limb, known satellites, the own launched KKVs) bring it down; Claude's comment: 0.5 mrad is 0.029 deg per axis, 1/60 of the S beamwidth and 1/10 of the Ku one; at 2000 km, 1.4 km of track offset (was 3.1 km); credible for a calibrated phased array with a stiff, thermally controlled tile, the floor being the S/Ku boresight registration and the thermal drift between calibrations (it stays a constant offset of every track that no filter removes). Was 1.1 mrad (1/20 of the S beamwidth at 2.8 GHz, 20 Oct 2026) |
+| `bias_mrad` | 0.5 | mrad | V | 2026-12-13 | `radar/rf/radar_model.py`: calibration_checks<br>`radar/track/tracking.py`: (module load) | Confirmation and active tracking in Ku | residual S/Ku alignment bias per axis, as an ABSOLUTE angle (direction cosines, i.e. constant across scan). User 13 Dec 2026: 1.1 -> 0.5 mrad, the tile quality and the calibrations on targets of opportunity (stars, the Moon's limb, known satellites, the own launched RVs) bring it down; Claude's comment: 0.5 mrad is 0.029 deg per axis, 1/60 of the S beamwidth and 1/10 of the Ku one; at 2000 km, 1.4 km of track offset (was 3.1 km); credible for a calibrated phased array with a stiff, thermally controlled tile, the floor being the S/Ku boresight registration and the thermal drift between calibrations (it stays a constant offset of every track that no filter removes). Was 1.1 mrad (1/20 of the S beamwidth at 2.8 GHz, 20 Oct 2026) |
 | `confirm_attempts` | 2 | - | V | 2026-11-20 | `radar/track/tracking.py`: (module load) | Confirmation and active tracking in Ku | K3 (return on 3.2 from step 5.4, user, 27 Oct 2026): confirmations of one detection at most, the later ones on other Ku frequencies with the same angle error; replaces p_min 0.98 (V), now derived from tracking.p_track_fail_max x chain_split (K5); locked at 5.7 block E (user, 2026-11-20) |
 | `confirm_attempts_max` | 3 | - | V | 2026-11-20 | `radar/track/tracking.py`: (module load) | Confirmation and active tracking in Ku | K9 (a) (user, 27 Oct 2026): up to this many attempts when confirm_attempts does not reach confirm_p_min (weak first detections); locked at 5.7 block E (user, 2026-11-20) |
 | `fa_r4_mean` | 0.2 | - | V | 2026-10-20 | `radar/track/tracking.py`: (module load) | Confirmation and active tracking in Ku | false alarm's Ku look sized for the threat: mean of (R/R_det)^4 = 1/5 exactly, assuming false alarms uniform in range over [0, R_det] |
@@ -987,7 +987,7 @@ Changes of value and of status:
 | `angle_floor_mrad` | 0.05 | mrad | V | 2026-10-25 | `radar/rf/radar_model.py`: calibration_checks<br>`radar/track/trackmodel.py`: (module load) | Confirmation and active tracking in Ku | angle measurement floor per axis, in quadrature (calibration, TRM phase errors, panel deformation; E4; median value, the optimistic end 0.02 was offered) |
 | `range_floor_m` | 0.05 | m | V | 2026-10-25 | `radar/track/trackmodel.py`: (module load) | Confirmation and active tracking in Ku | range measurement floor, in quadrature (clock, calibration; E5) |
 | `vr_floor_mps` | 0.01 | m/s | V | 2026-10-25 | `radar/track/trackmodel.py`: (module load) | Confirmation and active tracking in Ku | radial-velocity measurement floor, in quadrature (oscillator stability; E6) |
-| `p_discrimination` | 0.95 | - | V | 2026-10-25 | `radar/track/trackmodel.py`: (module load) | Confirmation and active tracking in Ku | probability of correct KKV / decoy discrimination asked of a track (F2); mission setting later |
+| `p_discrimination` | 0.95 | - | V | 2026-10-25 | `radar/track/trackmodel.py`: (module load) | Confirmation and active tracking in Ku | probability of correct RV / decoy discrimination asked of a track (F2); mission setting later |
 | `deception_verify_rate` | 1 | - | V | 2026-11-20 | `radar/track/trackmodel.py`: (module load) | Confirmation and active tracking in Ku | verification looks per track update when the sector's self-protection jammer is declared deceptive (F7); value proposed, to confirm; locked at 5.7 E14 (user, 2026-11-20) |
 | `polar_switch_loss_db` | 0.15 | dB | V | 2026-10-25 | `radar/track/trackmodel.py`: (module load) | Confirmation and active tracking in Ku | extra TX chain loss of the e_u / e_v polarisation switching option (F5, step 1.2 estimate 0.1-0.2 dB) |
 | `faraday_uncert_frac` | 0.2 | - | V | 2026-11-20 | `radar/track/trackmodel.py`: (module load) | Confirmation and active tracking in Ku | uncertainty of the predicted Faraday rotation, fraction of the rotation (F4): systematic error of the depolarisation index without polarisation switching; value proposed, to confirm; locked at 5.7 E14 (user, 2026-11-20) |
@@ -1069,7 +1069,7 @@ No change of value or of status since the entries were added.
 
 | Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `period_s` | 0.1 | s | D | 2026-12-12 | `cms/threat.py`: _level_section | — | SK-F framing accepted by the user (12 Dec 2026), Tracking_domain_specification.md section 6: L10 = L9 with an update period of 0.1 s, close hostile KKVs; removed if too costly |
+| `period_s` | 0.1 | s | D | 2026-12-12 | `cms/threat.py`: _level_section | — | SK-F framing accepted by the user (12 Dec 2026), Tracking_domain_specification.md section 6: L10 = L9 with an update period of 0.1 s, close hostile RVs; removed if too costly |
 
 No change of value or of status since the entries were added.
 
@@ -1082,7 +1082,7 @@ No change of value or of status since the entries were added.
 | `GENERIC` | 0.3 | - | D | 2026-12-09 | `cms/threat.py`: class_weights | — | 6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: capability weight of the class GENERIC |
 | `ST` | 0.3 | - | D | 2026-12-09 | `cms/threat.py`: class_weights | — | 6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: capability weight of the class ST |
 | `SHIP` | 0.5 | - | D | 2026-12-09 | `cms/threat.py`: class_weights | — | 6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: capability weight of the class SHIP |
-| `KKV` | 1 | - | D | 2026-12-09 | `cms/threat.py`: class_weights | — | 6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: capability weight of the class KKV |
+| `RV` | 1 | - | D | 2026-12-09 | `cms/threat.py`: class_weights | — | 6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: capability weight of the class RV |
 
 No change of value or of status since the entries were added.
 
@@ -1106,9 +1106,9 @@ No change of value or of status since the entries were added.
 | `period_s` | 1 | s | D | 2026-12-12 | `cms/cms.py`: (module load) | — | SK-F framing accepted by the user (12 Dec 2026), Tracking_domain_specification.md section 6: the CMS evaluates the tracks every this |
 | `latency_s` | 0.1 | s | D | 2026-12-12 | `cms/cms.py`: (module load) | — | SK-F framing accepted by the user (12 Dec 2026), Tracking_domain_specification.md section 6: its levels reach the radar this long after the evaluation |
 | `start_level` | 4 | - | D | 2026-12-12 | `cms/cms.py`: (module load) | — | SK-F framing accepted by the user (12 Dec 2026), Tracking_domain_specification.md section 6: level of a new track until the CMS's first answer (active Ku, prudent) |
-| `l10_range_km` | 100 | km | D | 2026-12-12 | `cms/cms.py`: (module load) | — | SK-F framing accepted by the user (12 Dec 2026), Tracking_domain_specification.md section 6: provisional CMS rule: a track at L9, KKV plausible, closer than this ... |
+| `l10_range_km` | 100 | km | D | 2026-12-12 | `cms/cms.py`: (module load) | — | SK-F framing accepted by the user (12 Dec 2026), Tracking_domain_specification.md section 6: provisional CMS rule: a track at L9, RV plausible, closer than this ... |
 | `l10_tcpa_s` | 10 | s | D | 2026-12-12 | `cms/cms.py`: (module load) | — | SK-F framing accepted by the user (12 Dec 2026), Tracking_domain_specification.md section 6: ... or reaching its closest approach within this, is given L10 |
-| `l10_class` | "KKV" | - | D | 2026-12-12 | `cms/cms.py`: (module load) | — | SK-F framing accepted by the user (12 Dec 2026), Tracking_domain_specification.md section 6: the class whose plausibility (threat.p_min) the L10 rule asks |
+| `l10_class` | "RV" | - | D | 2026-12-12 | `cms/cms.py`: (module load) | — | SK-F framing accepted by the user (12 Dec 2026), Tracking_domain_specification.md section 6: the class whose plausibility (threat.p_min) the L10 rule asks |
 | `class_floor` | 0.01 | - | D | 2026-12-12 | `cms/cms.py`: (module load) | — | G2 (user, 12 Dec 2026): the CMS's least probability of a class of the library (never excluded for good) |
 | `class_meas_sd_db` | 1 | dB | D | 2026-12-12 | `cms/cms.py`: (module load) | — | G2: the spread of the radar's RCS measures of a steady target (estimate noise), added to a class's fluctuation spread |
 | `class_eps` | 0.01 | - | D | 2026-12-12 | `cms/cms.py`: (module load) | — | G2: likelihood of a class a cue rules out (a manoeuvre for an unpowered class, a speed above its v_close): the chi-square test's false alarm rate |
@@ -1183,7 +1183,7 @@ No change of value or of status since the entries were added.
 | Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
 | `step_s` | 0.1 | s | V | 2026-10-28 | `truth/scenario.py`: normalise | The tool and its place in the project (scenario simulator) | B2: fixed truth step of the propagation (user, 28 Oct 2026) |
-| `pn_n` | 4 | - | V | 2026-10-28 | `truth/propagate.py`: __init__<br>`truth/scenario.py`: normalise<br>`ui/common/scenario_tab.py`: (module load) | The tool and its place in the project (scenario simulator) | C5: navigation constant of the KKV terminal guidance (proportional navigation, user, 28 Oct 2026) |
+| `pn_n` | 4 | - | V | 2026-10-28 | `truth/propagate.py`: __init__<br>`truth/scenario.py`: normalise<br>`ui/common/scenario_tab.py`: (module load) | The tool and its place in the project (scenario simulator) | C5: navigation constant of the RV terminal guidance (proportional navigation, user, 28 Oct 2026) |
 | `ship_manoeuvre_class` | "SHIP" | - | V | 2026-10-29 | `truth/propagate.py`: (module load) | The tool and its place in the project (scenario simulator) | OWNSHIP's manoeuvres (pn, singer): the maximum acceleration of this target class (1 g for SHIP) (user, 29 Oct 2026) |
 | `ship_maneuver_tau_s` | 20 | s | V | 2026-10-29 | `truth/propagate.py`: (module load) | The tool and its place in the project (scenario simulator) | OWNSHIP's Singer manoeuvre time constant (user, 29 Oct 2026; the class SHIP has 60 s) |
 | `new_body_orbit_radii` | 1.5 | - | V | 2026-10-30 | `truth/scenario.py`: equatorial_orbit | The tool and its place in the project (scenario simulator) | OWNSHIP's circular equatorial orbit when the scenario's central body changes: semi-major axis in equatorial radii of the body (user, 30 Oct 2026) |
@@ -1222,39 +1222,39 @@ Changes of value and of status:
 - 2026-11-20 (`497de02`) `third_body`: status D → V
 - 2026-11-20 (`497de02`) `use_numba`: status D → V
 
-## `[sim.kkv_launch]`
+## `[sim.rv_launch]`
 
 | Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `eject_speed_mps` | 75 | m/s | V | 2026-12-06 | `truth/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | ejection speed out of the cell along its normal, relative to the ship (NISO and enemy ships, C4-C5) (user, 6 Dec 2026) |
-| `ignition_dist_m` | 10 | m | V | 2026-12-06 | `truth/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | main motor ignition when the KKV is this far from the ship (user, 6 Dec 2026) |
-| `motor_accel_mps2` | 245.166 | m/s2 | V | 2026-12-06 | `truth/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | solid main motor, single burn, constant axial acceleration along the nose (+Z body), 25 g; masses not modelled (user, 6 Dec 2026) |
-| `motor_dv_mps` | 3000 | m/s | V | 2026-12-06 | `truth/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | delta-v of the main motor (burn time 3000 / 245.17 = 12.2 s) (user, 6 Dec 2026) |
-| `dacs_accel_mps2` | 735.499 | m/s2 | V | 2026-12-06 | `truth/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | divert and attitude control system, lateral acceleration normal to the body axis, 75 g (largest resultant with the motor sqrt(25^2 + 75^2) = 79.06 g, C1) (user, 6 Dec 2026) |
-| `dacs_dv_mps` | 1000 | m/s | V | 2026-12-06 | `truth/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | delta-v budget of the DACS, separate from the motor; every lateral acceleration delivered spends it, gravity losses not counted (C6); empty: no more divert (user, 6 Dec 2026) |
-| `dacs_reserve_mps` | 700 | m/s | V | 2026-12-06 | `truth/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | part of the DACS budget kept for after the motor's burn-out: during the burn the DACS spends at most dacs_dv_mps - this (C6, option a) (user, 6 Dec 2026) |
-| `slew_rate_dps` | 360 | deg/s | V | 2026-12-06 | `truth/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | KKV agility, every axis (pitch-over and attitude type thrust) (user, 6 Dec 2026) |
-| `slew_accel_dps2` | 360 | deg/s2 | V | 2026-12-06 | `truth/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | KKV angular acceleration, every axis (user, 6 Dec 2026) |
-| `niso_deck_y_m` | 7.1 | m | V | 2026-12-06 | `truth/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | NISO launch blocks: flat deck at ship y = +this (back, block +Y) and -this (belly, block -Y), cells normal to the deck; measured on LP_NISO.obj, ship frame (user, 6 Dec 2026) |
-| `niso_deck_x_min_m` | -4 | m | V | 2026-12-06 | `truth/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | NISO deck width, ship x, lower bound (user, 6 Dec 2026) |
-| `niso_deck_x_max_m` | 4 | m | V | 2026-12-06 | `truth/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | NISO deck width, ship x, upper bound (user, 6 Dec 2026) |
-| `niso_deck_z_min_m` | -106.7 | m | V | 2026-12-06 | `truth/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | NISO deck length, ship z, aft bound (user, 6 Dec 2026) |
-| `niso_deck_z_max_m` | -89.3 | m | V | 2026-12-06 | `truth/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | NISO deck length, ship z, fore bound (the sets are filled from here, fore to aft) (user, 6 Dec 2026) |
-| `niso_set_pitch_m` | 2.2 | m | V | 2026-12-06 | `truth/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | pitch of the sets along z (user, 6 Dec 2026) |
-| `niso_cell_pitch_m` | 0.9 | m | V | 2026-12-06 | `truth/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | pitch of the cells, x and z (user, 6 Dec 2026) |
-| `niso_sets_across` | 2 | - | V | 2026-12-06 | `truth/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | sets across the deck (x) per block; the gap between them follows from the deck width (user, 6 Dec 2026) |
-| `niso_sets_along` | 8 | - | V | 2026-12-06 | `truth/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | sets along the deck (z) per block; 16 sets, 128 cells per block, 256 on the ship (user, 6 Dec 2026) |
-| `niso_cells_across` | 4 | - | V | 2026-12-06 | `truth/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | cells across (x) per set (user, 6 Dec 2026) |
-| `niso_cells_along` | 2 | - | V | 2026-12-06 | `truth/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | cells along (z) per set (user, 6 Dec 2026) |
-| `set_interval_s` | 0.5 | s | V | 2026-12-06 | `truth/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | one shot every this per set; the sets of a block fire in parallel (NISO and enemy ships) (user, 6 Dec 2026) |
-| `enemy_launch_radius_m` | 10 | m | V | 2026-12-06 | `truth/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | enemy ship: single launch point this far from the hull axis, at mid-length, on the side facing the target (game value) (user, 6 Dec 2026) |
-| `thrust_min_mps2` | 0.1 | m/s2 | V | 2026-12-06 | `truth/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | attitude type thrust of the standalone KKVs (step D1, Q4): below this commanded acceleration (PN, burn, Singer) the KKV is off thrust, its seeker on its target (none: attitude held) (user, 6 Dec 2026) |
-| `dispersion` | true | - | V | 2026-12-06 | `truth/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | launch dispersion of every launched KKV (NISO's and the enemy ships'), drawn once per KKV from the scenario seed and its id: without it the KKVs of one enemy salvo fly exactly the same path (user, 6 Dec 2026, option a in five steps); false: the perfect flight (tests) |
-| `eject_speed_sigma_mps` | 1 | m/s | V | 2026-12-06 | `truth/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | dispersion step 1: standard deviation of the ejection speed out of the cell, around eject_speed_mps (user, 6 Dec 2026) |
-| `eject_dir_sigma_deg` | 2 | deg | V | 2026-12-06 | `truth/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | dispersion step 2: standard deviation of the ejection direction about the cell normal, per axis normal to it (tip-off: the velocity and the nose leave along the drawn direction) (user, 6 Dec 2026) |
-| `ignition_sigma_s` | 0.05 | s | V | 2026-12-06 | `truth/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | dispersion step 3: standard deviation of the main motor's ignition delay around ignition_delay_s (ignition_dist_m / eject_speed_mps), kept at least 10 % of it (user, 6 Dec 2026) |
-| `motor_accel_sigma_pct` | 1 | % | V | 2026-12-06 | `truth/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | dispersion step 4: standard deviation of the main motor acceleration around motor_accel_mps2, in percent, not clipped (3 sigma below 100 %); the delta-v motor_dv_mps stays fixed, the burn time = dv / accel per KKV (user, 6 Dec 2026) |
-| `turn_step_s` | 0.01 | s | V | 2026-12-06 | `truth/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | truth sub-step while a launched KKV under thrust is still turning (pitch-over): the nose may turn 36 deg in a 0.1 s step (user, 6 Dec 2026) |
+| `eject_speed_mps` | 75 | m/s | V | 2026-12-06 | `truth/rv_launch.py`: load | The tool and its place in the project (scenario simulator) | ejection speed out of the cell along its normal, relative to the ship (NISO and enemy ships, C4-C5) (user, 6 Dec 2026) |
+| `ignition_dist_m` | 10 | m | V | 2026-12-06 | `truth/rv_launch.py`: load | The tool and its place in the project (scenario simulator) | main motor ignition when the RV is this far from the ship (user, 6 Dec 2026) |
+| `motor_accel_mps2` | 245.166 | m/s2 | V | 2026-12-06 | `truth/rv_launch.py`: load | The tool and its place in the project (scenario simulator) | solid main motor, single burn, constant axial acceleration along the nose (+Z body), 25 g; masses not modelled (user, 6 Dec 2026) |
+| `motor_dv_mps` | 3000 | m/s | V | 2026-12-06 | `truth/rv_launch.py`: load | The tool and its place in the project (scenario simulator) | delta-v of the main motor (burn time 3000 / 245.17 = 12.2 s) (user, 6 Dec 2026) |
+| `dacs_accel_mps2` | 735.499 | m/s2 | V | 2026-12-06 | `truth/rv_launch.py`: load | The tool and its place in the project (scenario simulator) | divert and attitude control system, lateral acceleration normal to the body axis, 75 g (largest resultant with the motor sqrt(25^2 + 75^2) = 79.06 g, C1) (user, 6 Dec 2026) |
+| `dacs_dv_mps` | 1000 | m/s | V | 2026-12-06 | `truth/rv_launch.py`: load | The tool and its place in the project (scenario simulator) | delta-v budget of the DACS, separate from the motor; every lateral acceleration delivered spends it, gravity losses not counted (C6); empty: no more divert (user, 6 Dec 2026) |
+| `dacs_reserve_mps` | 700 | m/s | V | 2026-12-06 | `truth/rv_launch.py`: load | The tool and its place in the project (scenario simulator) | part of the DACS budget kept for after the motor's burn-out: during the burn the DACS spends at most dacs_dv_mps - this (C6, option a) (user, 6 Dec 2026) |
+| `slew_rate_dps` | 360 | deg/s | V | 2026-12-06 | `truth/rv_launch.py`: load | The tool and its place in the project (scenario simulator) | RV agility, every axis (pitch-over and attitude type thrust) (user, 6 Dec 2026) |
+| `slew_accel_dps2` | 360 | deg/s2 | V | 2026-12-06 | `truth/rv_launch.py`: load | The tool and its place in the project (scenario simulator) | RV angular acceleration, every axis (user, 6 Dec 2026) |
+| `niso_deck_y_m` | 7.1 | m | V | 2026-12-06 | `truth/rv_launch.py`: load | The tool and its place in the project (scenario simulator) | NISO launch blocks: flat deck at ship y = +this (back, block +Y) and -this (belly, block -Y), cells normal to the deck; measured on LP_NISO.obj, ship frame (user, 6 Dec 2026) |
+| `niso_deck_x_min_m` | -4 | m | V | 2026-12-06 | `truth/rv_launch.py`: load | The tool and its place in the project (scenario simulator) | NISO deck width, ship x, lower bound (user, 6 Dec 2026) |
+| `niso_deck_x_max_m` | 4 | m | V | 2026-12-06 | `truth/rv_launch.py`: load | The tool and its place in the project (scenario simulator) | NISO deck width, ship x, upper bound (user, 6 Dec 2026) |
+| `niso_deck_z_min_m` | -106.7 | m | V | 2026-12-06 | `truth/rv_launch.py`: load | The tool and its place in the project (scenario simulator) | NISO deck length, ship z, aft bound (user, 6 Dec 2026) |
+| `niso_deck_z_max_m` | -89.3 | m | V | 2026-12-06 | `truth/rv_launch.py`: load | The tool and its place in the project (scenario simulator) | NISO deck length, ship z, fore bound (the sets are filled from here, fore to aft) (user, 6 Dec 2026) |
+| `niso_set_pitch_m` | 2.2 | m | V | 2026-12-06 | `truth/rv_launch.py`: load | The tool and its place in the project (scenario simulator) | pitch of the sets along z (user, 6 Dec 2026) |
+| `niso_cell_pitch_m` | 0.9 | m | V | 2026-12-06 | `truth/rv_launch.py`: load | The tool and its place in the project (scenario simulator) | pitch of the cells, x and z (user, 6 Dec 2026) |
+| `niso_sets_across` | 2 | - | V | 2026-12-06 | `truth/rv_launch.py`: load | The tool and its place in the project (scenario simulator) | sets across the deck (x) per block; the gap between them follows from the deck width (user, 6 Dec 2026) |
+| `niso_sets_along` | 8 | - | V | 2026-12-06 | `truth/rv_launch.py`: load | The tool and its place in the project (scenario simulator) | sets along the deck (z) per block; 16 sets, 128 cells per block, 256 on the ship (user, 6 Dec 2026) |
+| `niso_cells_across` | 4 | - | V | 2026-12-06 | `truth/rv_launch.py`: load | The tool and its place in the project (scenario simulator) | cells across (x) per set (user, 6 Dec 2026) |
+| `niso_cells_along` | 2 | - | V | 2026-12-06 | `truth/rv_launch.py`: load | The tool and its place in the project (scenario simulator) | cells along (z) per set (user, 6 Dec 2026) |
+| `set_interval_s` | 0.5 | s | V | 2026-12-06 | `truth/rv_launch.py`: load | The tool and its place in the project (scenario simulator) | one shot every this per set; the sets of a block fire in parallel (NISO and enemy ships) (user, 6 Dec 2026) |
+| `enemy_launch_radius_m` | 10 | m | V | 2026-12-06 | `truth/rv_launch.py`: load | The tool and its place in the project (scenario simulator) | enemy ship: single launch point this far from the hull axis, at mid-length, on the side facing the target (game value) (user, 6 Dec 2026) |
+| `thrust_min_mps2` | 0.1 | m/s2 | V | 2026-12-06 | `truth/rv_launch.py`: load | The tool and its place in the project (scenario simulator) | attitude type thrust of the standalone RVs (step D1, Q4): below this commanded acceleration (PN, burn, Singer) the RV is off thrust, its seeker on its target (none: attitude held) (user, 6 Dec 2026) |
+| `dispersion` | true | - | V | 2026-12-06 | `truth/rv_launch.py`: load | The tool and its place in the project (scenario simulator) | launch dispersion of every launched RV (NISO's and the enemy ships'), drawn once per RV from the scenario seed and its id: without it the RVs of one enemy salvo fly exactly the same path (user, 6 Dec 2026, option a in five steps); false: the perfect flight (tests) |
+| `eject_speed_sigma_mps` | 1 | m/s | V | 2026-12-06 | `truth/rv_launch.py`: load | The tool and its place in the project (scenario simulator) | dispersion step 1: standard deviation of the ejection speed out of the cell, around eject_speed_mps (user, 6 Dec 2026) |
+| `eject_dir_sigma_deg` | 2 | deg | V | 2026-12-06 | `truth/rv_launch.py`: load | The tool and its place in the project (scenario simulator) | dispersion step 2: standard deviation of the ejection direction about the cell normal, per axis normal to it (tip-off: the velocity and the nose leave along the drawn direction) (user, 6 Dec 2026) |
+| `ignition_sigma_s` | 0.05 | s | V | 2026-12-06 | `truth/rv_launch.py`: load | The tool and its place in the project (scenario simulator) | dispersion step 3: standard deviation of the main motor's ignition delay around ignition_delay_s (ignition_dist_m / eject_speed_mps), kept at least 10 % of it (user, 6 Dec 2026) |
+| `motor_accel_sigma_pct` | 1 | % | V | 2026-12-06 | `truth/rv_launch.py`: load | The tool and its place in the project (scenario simulator) | dispersion step 4: standard deviation of the main motor acceleration around motor_accel_mps2, in percent, not clipped (3 sigma below 100 %); the delta-v motor_dv_mps stays fixed, the burn time = dv / accel per RV (user, 6 Dec 2026) |
+| `turn_step_s` | 0.01 | s | V | 2026-12-06 | `truth/rv_launch.py`: load | The tool and its place in the project (scenario simulator) | truth sub-step while a launched RV under thrust is still turning (pitch-over): the nose may turn 36 deg in a 0.1 s step (user, 6 Dec 2026) |
 
 No change of value or of status since the entries were added.
 
@@ -1266,16 +1266,16 @@ No change of value or of status since the entries were added.
 
 No change of value or of status since the entries were added.
 
-## `[sim.kkv_pointing]`
+## `[sim.rv_pointing]`
 
 | Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `jitter` | true | - | V | 2026-12-06 | `truth/kkv_pointing.py`: load | The tool and its place in the project (scenario simulator) | the attitude of every KKV as read (RCS, el / az, 3D view) oscillates about the perfect aim; false: the perfect aim (tests) (user, 6 Dec 2026) |
-| `seeker_sigma_deg` | 0.5 | deg | V | 2026-12-06 | `truth/kkv_pointing.py`: load | The tool and its place in the project (scenario simulator) | seeker (AD) tracking error and noise, 1 sigma per axis, every axis (pitch, yaw, roll) (user, 6 Dec 2026) |
-| `attitude_sigma_deg` | 0.5 | deg | V | 2026-12-06 | `truth/kkv_pointing.py`: load | The tool and its place in the project (scenario simulator) | attitude control limit cycle (on-off DACS about a dead band), 1 sigma per axis, every axis; independent of the seeker's (user, 6 Dec 2026) |
-| `f_min_hz` | 0.2 | Hz | V | 2026-12-06 | `truth/kkv_pointing.py`: load | The tool and its place in the project (scenario simulator) | lowest frequency of the jitter sines (user, 6 Dec 2026) |
-| `f_max_hz` | 2 | Hz | V | 2026-12-06 | `truth/kkv_pointing.py`: load | The tool and its place in the project (scenario simulator) | highest frequency of the jitter sines (user, 6 Dec 2026) |
-| `n_sines` | 3 | - | V | 2026-12-06 | `truth/kkv_pointing.py`: load | The tool and its place in the project (scenario simulator) | sines per source and per axis, equal amplitudes sigma x sqrt(2 / n), frequencies uniform in f_min_hz-f_max_hz, phases uniform, drawn once per KKV (user, 6 Dec 2026) |
+| `jitter` | true | - | V | 2026-12-06 | `truth/rv_pointing.py`: load | The tool and its place in the project (scenario simulator) | the attitude of every RV as read (RCS, el / az, 3D view) oscillates about the perfect aim; false: the perfect aim (tests) (user, 6 Dec 2026) |
+| `seeker_sigma_deg` | 0.5 | deg | V | 2026-12-06 | `truth/rv_pointing.py`: load | The tool and its place in the project (scenario simulator) | seeker (AD) tracking error and noise, 1 sigma per axis, every axis (pitch, yaw, roll) (user, 6 Dec 2026) |
+| `attitude_sigma_deg` | 0.5 | deg | V | 2026-12-06 | `truth/rv_pointing.py`: load | The tool and its place in the project (scenario simulator) | attitude control limit cycle (on-off DACS about a dead band), 1 sigma per axis, every axis; independent of the seeker's (user, 6 Dec 2026) |
+| `f_min_hz` | 0.2 | Hz | V | 2026-12-06 | `truth/rv_pointing.py`: load | The tool and its place in the project (scenario simulator) | lowest frequency of the jitter sines (user, 6 Dec 2026) |
+| `f_max_hz` | 2 | Hz | V | 2026-12-06 | `truth/rv_pointing.py`: load | The tool and its place in the project (scenario simulator) | highest frequency of the jitter sines (user, 6 Dec 2026) |
+| `n_sines` | 3 | - | V | 2026-12-06 | `truth/rv_pointing.py`: load | The tool and its place in the project (scenario simulator) | sines per source and per axis, equal amplitudes sigma x sqrt(2 / n), frequencies uniform in f_min_hz-f_max_hz, phases uniform, drawn once per RV (user, 6 Dec 2026) |
 
 No change of value or of status since the entries were added.
 
@@ -1283,7 +1283,7 @@ No change of value or of status since the entries were added.
 
 | Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `KKV` | "FR" | - | V | 2026-12-06 | `truth/rcs_truth.py`: class_files | The tool and its place in the project (scenario simulator) | F-6: default RCS file of the class KKV, the FR model of the SER calculator (user, 6 Dec 2026); an object picks another with its rcs_file, or 'none' for the class model |
+| `RV` | "FR" | - | V | 2026-12-06 | `truth/rcs_truth.py`: class_files | The tool and its place in the project (scenario simulator) | F-6: default RCS file of the class RV, the FR model of the SER calculator (user, 6 Dec 2026); an object picks another with its rcs_file, or 'none' for the class model |
 
 No change of value or of status since the entries were added.
 
@@ -1457,21 +1457,21 @@ Changes of value and of status:
 | `tool.robustness.frontal_cone_deg` | 30 |  |
 | `tool.robustness.rot_factor` | 3 |  |
 | `tool.robustness.fluct_alt_p` | 0.5 |  |
-| `tool.robustness.classes` | ["ST", "GENERIC", "KKV", "SHIP", "DEBRIS", "DECOY"] |  |
+| `tool.robustness.classes` | ["ST", "GENERIC", "RV", "SHIP", "DEBRIS", "DECOY"] |  |
 | `tool.robustness.range_km.ST` | [3000, 8000] |  |
 | `tool.robustness.range_km.GENERIC` | [500, 3000] |  |
-| `tool.robustness.range_km.KKV` | [300, 1000] |  |
+| `tool.robustness.range_km.RV` | [300, 1000] |  |
 | `tool.robustness.range_km.SHIP` | [1000, 4000] |  |
 | `tool.robustness.range_km.DEBRIS` | [100, 400] |  |
 | `tool.robustness.range_km.DECOY` | [300, 1000] |  |
 | `tool.robustness.rr_s.ST` | [60, 180] |  |
 | `tool.robustness.rr_s.GENERIC` | [20, 60] |  |
-| `tool.robustness.rr_s.KKV` | [10, 30] |  |
+| `tool.robustness.rr_s.RV` | [10, 30] |  |
 | `tool.robustness.rr_s.SHIP` | [30, 120] |  |
 | `tool.robustness.rr_s.DEBRIS` | [10, 60] |  |
 | `tool.robustness.rr_s.DECOY` | [10, 30] |  |
 | `tool.robustness.track_rr_s.GENERIC` | [2, 4] |  |
-| `tool.robustness.track_rr_s.KKV` | [0.5, 0.9] |  |
+| `tool.robustness.track_rr_s.RV` | [0.5, 0.9] |  |
 | `tool.robustness.track_rr_s.SHIP` | [2, 4] |  |
 | `tool.robustness.v_close_min_frac` | 0.2 |  |
 | `tool.robustness.box_az_deg` | [30, 90] |  |

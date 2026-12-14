@@ -4902,12 +4902,12 @@
       ],
       "separability": {
        "GENERIC": {
-        "KKV": 0.9974,
+        "RV": 0.9974,
         "SHIP": 0.998,
         "DEBRIS": 0.9959,
         "DECOY": 0.9988
        },
-       "KKV": {
+       "RV": {
         "SHIP": 1.0,
         "DEBRIS": 1.0,
         "DECOY": 0.9999
@@ -8450,12 +8450,12 @@
         ],
         "separability": {
          "GENERIC": {
-          "KKV": 0.9974,
+          "RV": 0.9974,
           "SHIP": 0.998,
           "DEBRIS": 0.9959,
           "DECOY": 0.9988
          },
-         "KKV": {
+         "RV": {
           "SHIP": 1.0,
           "DEBRIS": 1.0,
           "DECOY": 0.9999
@@ -19876,12 +19876,12 @@
       ],
       "separability": {
        "GENERIC": {
-        "KKV": 0.9974,
+        "RV": 0.9974,
         "SHIP": 0.998,
         "DEBRIS": 0.9959,
         "DECOY": 0.9988
        },
-       "KKV": {
+       "RV": {
         "SHIP": 1.0,
         "DEBRIS": 1.0,
         "DECOY": 0.9999
@@ -23406,12 +23406,12 @@
         ],
         "separability": {
          "GENERIC": {
-          "KKV": 0.9974,
+          "RV": 0.9974,
           "SHIP": 0.998,
           "DEBRIS": 0.9959,
           "DECOY": 0.9988
          },
-         "KKV": {
+         "RV": {
           "SHIP": 1.0,
           "DEBRIS": 1.0,
           "DECOY": 0.9999
@@ -31842,12 +31842,12 @@
       ],
       "separability": {
        "GENERIC": {
-        "KKV": 0.9974,
+        "RV": 0.9974,
         "SHIP": 0.998,
         "DEBRIS": 0.9959,
         "DECOY": 0.9988
        },
-       "KKV": {
+       "RV": {
         "SHIP": 1.0,
         "DEBRIS": 1.0,
         "DECOY": 0.9999
@@ -34014,12 +34014,12 @@
         ],
         "separability": {
          "GENERIC": {
-          "KKV": 0.9974,
+          "RV": 0.9974,
           "SHIP": 0.998,
           "DEBRIS": 0.9959,
           "DECOY": 0.9988
          },
-         "KKV": {
+         "RV": {
           "SHIP": 1.0,
           "DEBRIS": 1.0,
           "DECOY": 0.9999
@@ -37696,7 +37696,7 @@
       "reused": true
      }
     ],
-    "store": "TEST_MOON_KKV_ATTACK.mission_plans\\rules_af90c232b85fb46f",
+    "store": "TEST_MOON_RV_ATTACK.mission_plans\\rules_af90c232b85fb46f",
     "wall_s": 0.09623540000757203
    },
    {
@@ -37839,7 +37839,7 @@
       "reused": false
      }
     ],
-    "store": "TEST_MOON_KKV_ATTACK.mission_plans\\exact_af90c232b85fb46f_29244bde",
+    "store": "TEST_MOON_RV_ATTACK.mission_plans\\exact_af90c232b85fb46f_29244bde",
     "wall_s": 4496.529193199996,
     "params_stamp": "29244bdea1ef88d2"
    }

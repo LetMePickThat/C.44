@@ -52,9 +52,9 @@ Optional, under `ship` (the handoff's "ownship section") **[D]**:
 ```json
 "cells": {
   "packs": {
-    "A1-D2": {"type": "KKV", "booster": true},
-    "I1-L2": {"type": "KKV", "booster": true},
-    "I3-L4": {"type": "KKV"}
+    "A1-D2": {"type": "RV", "booster": true},
+    "I1-L2": {"type": "RV", "booster": true},
+    "I3-L4": {"type": "RV"}
   },
   "cells": {
     "B5": {"state": "fault"},
@@ -66,15 +66,15 @@ Optional, under `ship` (the handoff's "ownship section") **[D]**:
 - Keys of a pack or of a cell: `type`, `booster`, `count`; a cell may also give `state`. A cell's keys replace its
   pack's.
 - A cell that gives another type than its pack takes nothing from the pack. A cell named nowhere has no type and is empty.
-- `type`: `KKV`, the only load (user, 13 December 2026).
-- `booster`: true or false (default false); on `KKV` only.
-- `count`: integer 1 to 3; 1 when a booster is fitted and for every type but `KKV` **[D]**. Default: 3 for a `KKV`
+- `type`: `RV`, the only load (user, 13 December 2026).
+- `booster`: true or false (default false); on `RV` only.
+- `count`: integer 1 to 3; 1 when a booster is fitted and for every type but `RV` **[D]**. Default: 3 for an `RV`
   without booster (stacked) **[D]**, else 1.
 - `state`: `loaded`, `empty`, `in_use`, `fault`, `assigned`. Default: `loaded` with a type, else `empty`. A state
   other than `empty` needs a type **[D]**.
 - Any other key, an unknown cell or pack id, or a bad value rejects the scenario with a message.
 
-A KKV without booster is in a stacked cell (3 places); with a booster it is alone in its cell.
+An RV without booster is in a stacked cell (3 places); with a booster it is alone in its cell.
 
 ## 3. States and colours
 
@@ -90,7 +90,7 @@ All colours are tokens of `ui/theme/tokens.py`.
 
 ## 4. Loads, drawing and summary (simplified by the user, 13 December 2026)
 
-- A cell holds KKVs only (`type` must be `KKV`): either ONE boosted KKV ("K+", `booster: true`) or THREE stacked KKVs
+- A cell holds RVs only (`type` must be `RV`): either ONE boosted RV ("K+", `booster: true`) or THREE stacked RVs
   without booster ("K").
 - K+ cell: the whole cell in its state's colours, "K+" in its middle.
 - K cell: the cell divided in four quadrants by 1 px lines; the top-left, top-right and bottom-left quadrants are the

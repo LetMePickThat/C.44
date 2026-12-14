@@ -93,7 +93,7 @@ written here.
 ## 2. Audit of the three tools (13 December 2026, before)
 
 Screenshots: `Documentation/game_ui/rationalised/before_*.png` (made by `make_screenshots.py before`, on
-`scenarios/TEST_MOON_KKV_ATTACK.json`; the fast estimate paused, so the RMP shows `ESTIMATE PAUSED - PLAN RUNNING`; the Player's
+`scenarios/TEST_MOON_RV_ATTACK.json`; the fast estimate paused, so the RMP shows `ESTIMATE PAUSED - PLAN RUNNING`; the Player's
 radar not started: its controls are shown on the work file's mission only, as starting the radar rebuilds its plan,
 a long computation not allowed while another test run uses the machine).
 
@@ -275,7 +275,7 @@ Black `FIELD`, `LINE_2` border, monospace values; `FOCUS` border while edited; r
 3. **Left: the work column** (forms, options); **centre / right: the 3D view**, as today.
 4. **The main action** of a mode is the only green button of the window; it stays where the user put it (RMP:
    left end of the playback row).
-5. **Bottom edge: the status bar**, left to right: the document's name (`TEST_MOON_KKV_ATTACK.json`, `*` when modified), its
+5. **Bottom edge: the status bar**, left to right: the document's name (`TEST_MOON_RV_ATTACK.json`, `*` when modified), its
    validation / state, then the background work (progress).
 6. **Dialogs**: buttons right aligned, Windows order: the affirmative action first (green when it is the main one),
    then the other actions, `Cancel` / `Close` last; a destructive action is `danger`.
@@ -350,8 +350,8 @@ File tidied after the window fills it, Tools, Help, Exit / Ctrl+Q), `theme.pick`
 ## 10. How to compare
 
 ```
-python scenario_tool.py "scenarios/TEST_MOON_KKV_ATTACK.json"            (rationalised)
-python scenario_tool.py --classic-ui "scenarios/TEST_MOON_KKV_ATTACK.json"   (former look)
+python scenario_tool.py "scenarios/TEST_MOON_RV_ATTACK.json"            (rationalised)
+python scenario_tool.py --classic-ui "scenarios/TEST_MOON_RV_ATTACK.json"   (former look)
 set RADAR_THEME=classic   (Windows cmd, then any .bat: former look; unset: rationalised)
 ```
 
@@ -448,7 +448,7 @@ classic look keeps the rounded one), the switches' on-colour no longer overridde
 
 - **Scenario Editor**: top band `FILE TOOLS HELP` + `SCENARIO EDITOR`; the 3D VIEW panel moved above the Info box,
   `UI size` on its second line (was at the bottom under a `UI` title); value boxes green monospace; status band cells
-  (`TEST_MOON_KKV_ATTACK.json`, `SCENARIO VALID` lit, preview state, progress).
+  (`TEST_MOON_RV_ATTACK.json`, `SCENARIO VALID` lit, preview state, progress).
 - **RMP**: top band + `RADAR MISSION PREPARATION`; the modes as page keys (`MISSION PREPARATION  PROFILE  RESULTS`)
   on the band under it; the 3D VIEW panel unchanged in place and order (it was already the model); the Profile tab's
   chart and the Results' scheduler timeline on black (`after_v2_charts.png`); switches blue again (v1 had made them

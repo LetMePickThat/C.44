@@ -178,7 +178,7 @@ D6_RANGES = (100, 125, 150, 175, 200, 225, 250, 300, 350, 400, 450, 500)
 
 
 def d6() -> int:
-    """D6: mission_example S02 (KKV class, cap 15 deg), the track at the volume's centre, ranges 100-500 km, levels
+    """D6: mission_example S02 (RV class, cap 15 deg), the track at the volume's centre, ranges 100-500 km, levels
     L0 / L6 / L9: the exact cost (trackfile.track_cost) against the fast cost as coded (filter state shared on a range
     rounded UP by TRACK_STATE_RANGE_STEP) and with the state at the track's own range (step ~1): does the state's
     rounding make the fast cost miss the short-range rise? Also the update mode (single look / cluster)."""
@@ -205,7 +205,7 @@ def d6() -> int:
                 continue
             steps(key)
             t = {"id": key, "origin_volume": "S02", "r_km": [rk * x for x in u], "v_kmps": [-5.0 * x for x in u],
-                 "class_probs": {"KKV": 1.0}, "identity": "unknown"}
+                 "class_probs": {"RV": 1.0}, "identity": "unknown"}
             x = tf.track_cost(t, origin, trk.KU_REF_GHZ, pw, float(g["eps_min_deg"]), float(g["eps_max_deg"]),
                               g.get("sky"), level=lev, mission_global=g)
             row = {"range_km": rk, "level": lev, "exact": x["cost"] if x["reachable"] else None,

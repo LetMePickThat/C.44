@@ -17,7 +17,7 @@ each body at the look's instant:
     antenna gain of step 6.4-3 weighs it), none beyond;
   - O3: a body masked by the ship's structure keeps its echo (its loss enters the SNR in 6.4-3);
   - its RCS at the look's frequency and polarisation (transmitted field along the face's e_v for V, e_u for H): from
-    its calculator table by its full attitude (truth/rcs_truth.py; the pointing jitter of a KKV included) when it has a
+    its calculator table by its full attitude (truth/rcs_truth.py; the pointing jitter of an RV included) when it has a
     file, else from its class's aspect table at that frequency by the angle off its nose, plus its RCS offset; the
     nose / attitude of a body without a recorded attitude is the one of the nearest record (slow: relative or
     inertial rules; a tumbling body is the coarsest case); the fluctuation is drawn in 6.4-3.
@@ -187,7 +187,7 @@ class Oracle:
         return ok.any(axis=1)
 
     def _body_matrix(self, j: int, t: float, k: int) -> np.ndarray:
-        """Body -> ICRF of the body of column j at t: its recorded attitude (with a KKV's jitter), else the frame of its
+        """Body -> ICRF of the body of column j at t: its recorded attitude (with an RV's jitter), else the frame of its
         nose at the nearest record."""
         oid = self.ids[j]
         if oid in self.att:

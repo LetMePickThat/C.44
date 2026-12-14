@@ -19,7 +19,7 @@ MISSION = os.path.join(os.path.dirname(__file__), "missions", "mission_example.j
 
 def _track(**kw):
     t = {"id": "T1", "origin_volume": "S01", "r_km": [800.0, 100.0, 50.0], "v_kmps": [-3.0, 0.0, 0.0],
-         "class_probs": {"KKV": 0.6, "DEBRIS": 0.1, "ST": 0.3}}
+         "class_probs": {"RV": 0.6, "DEBRIS": 0.1, "ST": 0.3}}
     t.update(kw)
     return t
 
@@ -43,12 +43,12 @@ def test_track_file_round_trip_and_validation(tmp_path):
 
 def test_sizing_class_is_the_smallest_plausible_rcs():
     f = trk.KU_REF_GHZ
-    rcs = {c: rm.TARGETS[c].rcs_at(f) for c in ("KKV", "DEBRIS", "ST")}
+    rcs = {c: rm.TARGETS[c].rcs_at(f) for c in ("RV", "DEBRIS", "ST")}
     p_min = th.P.get("threat.p_min")
-    # DEBRIS below p_min: not plausible, the smallest plausible of KKV / ST sizes the look
-    probs = {"KKV": 0.6, "DEBRIS": p_min * 0.5, "ST": 1.0 - 0.6 - p_min * 0.5}
-    assert tf.sizing_class(probs, f) == min(("KKV", "ST"), key=rcs.get)
-    assert tf.sizing_class({"KKV": 0.5, "DEBRIS": 0.5}, f) == min(("KKV", "DEBRIS"), key=rcs.get)
+    # DEBRIS below p_min: not plausible, the smallest plausible of RV / ST sizes the look
+    probs = {"RV": 0.6, "DEBRIS": p_min * 0.5, "ST": 1.0 - 0.6 - p_min * 0.5}
+    assert tf.sizing_class(probs, f) == min(("RV", "ST"), key=rcs.get)
+    assert tf.sizing_class({"RV": 0.5, "DEBRIS": 0.5}, f) == min(("RV", "DEBRIS"), key=rcs.get)
     assert tf.sizing_class({"ST": 1.0}, f) == "ST"
     with pytest.raises(ValueError):
         tf.sizing_class({"UFO": 1.0}, f)
@@ -173,9 +173,9 @@ def test_budget_with_a_track_file():
     R = th.di_radius_km(m)
     doc = {"format": tf.FORMAT, "t_s": 0.0, "tracks": [
         {"id": "IN", "origin_volume": "S02", "r_km": [300 * x for x in u], "v_kmps": [-5 * x for x in u],
-         "class_probs": {"KKV": 1.0}, "identity": "hostile"},
+         "class_probs": {"RV": 1.0}, "identity": "hostile"},
         {"id": "FAR", "origin_volume": "S02", "r_km": [R * 1.2 * x for x in u], "v_kmps": [5 * x for x in u],
-         "class_probs": {"KKV": 1.0}, "designated": True}]}
+         "class_probs": {"RV": 1.0}, "designated": True}]}
     plain = trk.budget(m, res)
     withf = trk.budget(dict(m, _track_file=doc), res)
     rep = withf["track_file"]
@@ -235,7 +235,7 @@ def test_exact_slice_end_to_end():
          _m.sin(_m.radians(20)))
     doc = {"format": tf.FORMAT, "t_s": 100.0, "tracks": [
         {"id": "IN", "origin_volume": "S02", "r_km": [300 * x for x in u], "v_kmps": [-5 * x for x in u],
-         "class_probs": {"KKV": 1.0}, "identity": "hostile"},
+         "class_probs": {"RV": 1.0}, "identity": "hostile"},
         {"id": "BELOW", "origin_volume": "S02", "r_km": [0.0, 0.0, -400.0], "v_kmps": [0.0, 0.0, 1.0],
          "class_probs": {"DEBRIS": 1.0}}]}
     out = xs.exact_slice(m, doc, workers=1)
@@ -250,7 +250,7 @@ def test_exact_slice_end_to_end():
     assert out["result"]["tracking"]["faces"][k]["track_file_ku_time"] == pytest.approx(tr["IN"]["tk"])
     dem = [d for d in out["result"]["power_allocation"]["rule"]["demands"] if d["label"] == "track IN"]
     lv = tr["IN"]["level"]
-    assert th.protected(lv)                                        # a closing hostile KKV: protected, may degrade
+    assert th.protected(lv)                                        # a closing hostile RV: protected, may degrade
     assert len(dem) == 1 and dem[0]["tier"] == f"P3 track L{lv}" and out["tracks_partly_served"] == []
     assert "_track_file" not in m                                  # the caller's mission untouched
 
@@ -295,11 +295,11 @@ def test_track_file_in_the_fast_estimate():
     R = th.di_radius_km(None)
     doc = {"format": tf.FORMAT, "t_s": 0.0, "tracks": [
         {"id": "IN", "origin_volume": "S02", "r_km": [300 * x for x in u], "v_kmps": [-5 * x for x in u],
-         "class_probs": {"KKV": 1.0}, "identity": "hostile"},
+         "class_probs": {"RV": 1.0}, "identity": "hostile"},
         {"id": "MILD", "origin_volume": "S02", "r_km": [400 * x for x in u], "v_kmps": [0.1, 0.0, 0.0],
          "class_probs": {"DEBRIS": 1.0}, "identity": "unknown"},
         {"id": "FAR", "origin_volume": "S02", "r_km": [R * 1.1 * x for x in u], "v_kmps": [0.0, 0.0, 0.0],
-         "class_probs": {"KKV": 1.0}}]}
+         "class_probs": {"RV": 1.0}}]}
     pw = rm.face_elec_avail_w(rm.FACE_ELEC_POWER_MW)
     dem, rows = ce.track_file_demands(doc, [pk], {}, pw)
     by = {r["id"]: r for r in rows}

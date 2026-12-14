@@ -19,7 +19,7 @@ Decided 7 Dec 2026 (user): RMPv2 = a NEW TOOL in the V6 repo with a SHARED CORE 
 
 Architecture proposed (framing to do): two stages -- offline preparation (waveform library per volume / freq / angle, range-detection tables, clutter maps, reference plan) + online play (fast resource manager with the existing P0-P4 / shedding / just-need rules, per-look table lookups compiled, oracle, online tracking). Overlap: 6.4-2..6.4-6 (Radar_in_the_loop_specification.md, framed 6 Dec as a deferred run, real-time 'later') are the engine pieces RMPv2 needs (see [[live-architecture]] for the RS precedent). Order of magnitude: x100 = 1e5-1e6 looks/s -> ~1 us per look.
 
-**Why:** the exact calc (~28 min / instant on TEST_MOON_KKV_ATTACK) and the fast estimate (5-9 min / instant near a body) cannot follow time; see [[performance-risks]].
+**Why:** the exact calc (~28 min / instant on TEST_MOON_RV_ATTACK) and the fast estimate (5-9 min / instant near a body) cannot follow time; see [[performance-risks]].
 **How to apply:** frame the fork from these values; still ask the remaining variables ([[ask-for-every-variable]]) before coding.
 
-Order changed (user 9 Dec 2026): a MINIMAL R5 (clock, Truth / radar view, raw detections on TEST_MOON_KKV_ATTACK, fixed plan) comes right after R1 (R1 g numba, R1 h), before R2-R4, then grows with each step (spec tracker row R5-min).
+Order changed (user 9 Dec 2026): a MINIMAL R5 (clock, Truth / radar view, raw detections on TEST_MOON_RV_ATTACK, fixed plan) comes right after R1 (R1 g numba, R1 h), before R2-R4, then grows with each step (spec tracker row R5-min).

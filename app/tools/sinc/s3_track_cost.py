@@ -52,7 +52,7 @@ def cases() -> list:
         r, _g = _mission(name)
         for s in r["sectors"]:
             phi0, eps0 = _centre(s)
-            cls = s.get("target_type") or "KKV"
+            cls = s.get("target_type") or "RV"
             r_top = min(float(s["range_km"]), th.di_radius_km(None))
             for da in D_AZ:
                 for fr in R_FRAC:

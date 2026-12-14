@@ -27,7 +27,7 @@ frame or, sky key "frame" = "inertial" (step 3.0), in ICRF axes (no sky = cold s
 Frames (step 3.0, radar/rf/frames.py): global key "nav" (navigation message: attitude, optional orbit) and sector key
 "frame" (ship, inertial, equatorial, rtn, velocity, limb with limb_alt_km; radar/rf/frames.FRAMES); absent = ship frame.
 Track model (step 3.3, radar/track/trackmodel.py), per sector: "maneuver_tau_s" and "aspect_offset_deg" override the class,
-"discriminate_against" (a class the target must be told from; default DECOY for a KKV), "jammer_deceptive" (true: the
+"discriminate_against" (a class the target must be told from; default DECOY for an RV), "jammer_deceptive" (true: the
 self-protection jammer is deceptive, verification looks counted).
 Scheduler (step 4.3, radar/plan/scheduler.py), per sector: "self_protection" (true: the volume is searched at priority P1),
 "search_priority" (P4 sub-priority of a search volume, 1 = most important, default 1), "latency_max_s" (confirmation

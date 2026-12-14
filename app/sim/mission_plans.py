@@ -239,7 +239,7 @@ def _plan_one(mission: dict, kind: str, t: float) -> dict:
 
 
 # ----------------------------------------------------------------------------- "same inputs" (quick win 2)
-# TEST_MOON_KKV_ATTACK's ten REFERENCE plans were one plan computed ten times (75 min, Realtime_pointing_model.md 2.1). Before a plan
+# TEST_MOON_RV_ATTACK's ten REFERENCE plans were one plan computed ten times (75 min, Realtime_pointing_model.md 2.1). Before a plan
 # is computed, its inputs are compared with those of the last plan computed in the set; the same inputs -> that plan is
 # taken again for the instant (marked "reused_from_t_s"), its scans and look tables made for the instant's own mission.
 # The comparison is conservative: the planner receives the mission at t (radar/plan/optimizer.run, radar/estimate/

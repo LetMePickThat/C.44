@@ -43,60 +43,60 @@
    "cells": {
     "packs": {
      "A1-D2": {
-      "type": "KKV",
+      "type": "RV",
       "booster": true
      },
      "A3-D4": {
-      "type": "KKV",
+      "type": "RV",
       "booster": true
      },
      "A5-D6": {
-      "type": "KKV"
+      "type": "RV"
      },
      "A7-D8": {
-      "type": "KKV"
+      "type": "RV"
      },
      "E1-H2": {
-      "type": "KKV",
+      "type": "RV",
       "booster": true
      },
      "E3-H4": {
-      "type": "KKV",
+      "type": "RV",
       "booster": true
      },
      "E5-H6": {
-      "type": "KKV"
+      "type": "RV"
      },
      "E7-H8": {
-      "type": "KKV"
+      "type": "RV"
      },
      "I1-L2": {
-      "type": "KKV",
+      "type": "RV",
       "booster": true
      },
      "I3-L4": {
-      "type": "KKV",
+      "type": "RV",
       "booster": true
      },
      "I5-L6": {
-      "type": "KKV"
+      "type": "RV"
      },
      "I7-L8": {
-      "type": "KKV"
+      "type": "RV"
      },
      "M1-P2": {
-      "type": "KKV",
+      "type": "RV",
       "booster": true
      },
      "M3-P4": {
-      "type": "KKV",
+      "type": "RV",
       "booster": true
      },
      "M5-P6": {
-      "type": "KKV"
+      "type": "RV"
      },
      "M7-P8": {
-      "type": "KKV"
+      "type": "RV"
      }
     },
     "cells": {

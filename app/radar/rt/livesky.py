@@ -11,11 +11,11 @@ bit for bit; what changes is what is computed again when the attitude or the orb
   - the sky used is the ADOPTED sky (LiveSky.effective): each body, and the galactic frame, kept as it was while it
     moved less than tool.display.rt.sky_body_reuse_deg in the ship frame, its angular radius changed less than
     tool.display.rt.sky_body_reuse_dist_pct and its surface closing speed / spread less than
-    tool.display.rt.sky_closing_reuse_mps (lever a's rule; 0 / 0: the mission sky itself, exact). TEST_MOON_KKV_ATTACK's Moon,
+    tool.display.rt.sky_closing_reuse_mps (lever a's rule; 0 / 0: the mission sky itself, exact). TEST_MOON_RV_ATTACK's Moon,
     fixed in the ship frame, is adopted once for the whole run;
   - per evaluation direction (a raster cell, or its block centre, seen by one face: key cell x 4 + face) and per
     sub-point of a refined cell, each adopted body's rise (radar/rf/sky.body_rise_k, the expensive part: 95 % of a
-    plan swap on TEST_MOON_KKV_ATTACK) and the galactic rise are kept in a layer per entry (_Layer), filled when a volume asks;
+    plan swap on TEST_MOON_RV_ATTACK) and the galactic rise are kept in a layer per entry (_Layer), filled when a volume asks;
   - the structure noise, the blockage and the structure mask (ship frame, sky-free) and the stand-off jammers are kept
     per evaluation direction for the run (_Fixed);
   - the refinement (optimizer._refine_cells: cells near a body's limb, a small body, a jammer, or in a hot block) is

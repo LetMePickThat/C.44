@@ -93,7 +93,7 @@ from infra.paths import cache_path
 FPS =int(P.get("tool.display.sim_fps"))
 BOX_TEXT_S = float(P.get("tool.display.sim_box_text_s"))   # the data boxes' texts during the playback: at most once per this
 BODY_SHAPES = {"SHIP": ("cylinder", 130.0, 15.0),   # the objects at their size in the 3D views: shape, length and
-               "KKV": ("cylinder", 1.5, 0.5),      # diameter, m; a cylinder along the nose (user, 8 November 2026)
+               "RV": ("cylinder", 1.5, 0.5),      # diameter, m; a cylinder along the nose (user, 8 November 2026)
                "DEBRIS": ("sphere", 1.0, 1.0), "DECOY": ("sphere", 1.0, 1.0)}
 from ui.theme.tokens import VIEW_TEXT_PX as _TEXT_PX   # (one size for every text of the view: user 13 Dec 2026)
 MARK_FONT = _TEXT_PX                             # events' labels: px at UI size 100 %
@@ -216,11 +216,11 @@ PLOT_SIZE_PX = 6.0                                  # M12: a detection's dot (us
 CONFIRMED_SIZE_PX = 9.0                             # gap E (E5): a confirmed plot, full and bigger [D]
 TRACK_SIZE_PX = 9.0                                 # gap F: a track's dot
 TRACK_TWS_COLOR = "#33CCFF"                         # gap F: a TWS track (L0-L3)
-TRACK_L10_COLOR = "#FF00FF"                         # gap F: L10, close hostile KKVs
+TRACK_L10_COLOR = "#FF00FF"                         # gap F: L10, close hostile RVs
 
 
 def _class_tag(t: dict) -> str:
-    """(G4) ' KKV 0.82': the CMS's most probable class of a track and its probability ('' before its first answer)."""
+    """(G4) ' RV 0.82': the CMS's most probable class of a track and its probability ('' before its first answer)."""
     pr = t.get("class_probs")
     if not pr:
         return ""
@@ -2142,7 +2142,7 @@ class SimView(QWidget):
 
     def node_edited(self, final: bool) -> None:
         """The manoeuvre node changed a value (user, 8 November 2026): the whole preview follows during a drag, in the
-        background (every body reading the edited one too: a KKV's interception); at the release the editor's
+        background (every body reading the edited one too: an RV's interception); at the release the editor's
         validation sends the scenario (set_scenario)."""
         if final or not self._live or self.scenario_source is None:
             return
@@ -3513,7 +3513,7 @@ class SimView(QWidget):
         pos_b = self._bodies_at()
         moon_geo = pos_b["moon"] - pos_b["earth"]
         # the ship view's rule (user, 12 December 2026): the reference body, the body it turns about, the bodies
-        # turning about it and the Sun only; the others hidden, neither sphere nor dot (TEST_MOON_KKV_ATTACK: Sun, Earth, Moon)
+        # turning about it and the Sun only; the others hidden, neither sphere nor dot (TEST_MOON_RV_ATTACK: Sun, Earth, Moon)
         # CEL OBJS off (user, 13 December 2026, the switch now in the global view too): no body at all, the central
         # one included (it showed with its map whatever PART / FULL)
         keep = set(self._bodies_shown()) if self.cb_bodies.isChecked() else set()
@@ -4901,11 +4901,11 @@ class SimView(QWidget):
 
     def _marker_groups(self, pts: np.ndarray, labels: List[str]) -> Tuple[np.ndarray, List[str]]:
         """The events' labels, those of one kind close on screen as one (user, 8 November 2026, as the multitracks:
-        "KKV_OS#0 appears" ... 15 times one on another -> "15 x KKV_OS appears"): linked when their points are within
+        "RV_OS#0 appears" ... 15 times one on another -> "15 x RV_OS appears"): linked when their points are within
         MARK_GROUP_PX or their texts would overlap (fast.multitrack_labels); one label at its first member's place."""
         if len(labels) < 2:
             return pts, labels
-        same: Dict[tuple, int] = {}                   # one body's events at one place (a KKV appearing and starting
+        same: Dict[tuple, int] = {}                   # one body's events at one place (an RV appearing and starting
         p1, l1 = [], []                               # its PN at once): one label, their kinds joined
         for p_, x in zip(pts, labels):
             oid, kind = x.split(" ", 1) if " " in x else (x, "")
@@ -5907,7 +5907,7 @@ class SimView(QWidget):
 
     def _bodies_shown(self) -> tuple:
         """The celestial objects of the ship and orbital views (user, 12 December 2026): the reference (central)
-        body, the body it turns about, the bodies turning about it, and the Sun; nothing else (TEST_MOON_KKV_ATTACK, about the
+        body, the body it turns about, the bodies turning about it, and the Sun; nothing else (TEST_MOON_RV_ATTACK, about the
         Moon: the Moon, the Earth, the Sun)."""
         ref = self.truth.body.name
         if ref == "sun":

@@ -48,7 +48,7 @@
     "unreachable_pct": 0.0
    }
   },
-  "E_KKV_SPJ": {
+  "E_RV_SPJ": {
    "1": {
     "at_avg_power_kw": 0.0,
     "at_ku_time_fraction": 0.0,
@@ -347,7 +347,7 @@
    "reselect_ops": {
     "E_EARTH": 730000.0,
     "E_JAMMED": 960000.0,
-    "E_KKV_SPJ": 780000.0
+    "E_RV_SPJ": 780000.0
    },
    "sectors": {
     "E_EARTH": {
@@ -358,7 +358,7 @@
      "processing_s": 3.564836307300281e-07,
      "reselect_ops": 960000.0
     },
-    "E_KKV_SPJ": {
+    "E_RV_SPJ": {
      "processing_s": 8.228996903100715e-06,
      "reselect_ops": 780000.0
     }
@@ -443,7 +443,7 @@
       "E_JAMMED": {
        "_eclipse_rho": 0.038972
       },
-      "E_KKV_SPJ": {
+      "E_RV_SPJ": {
        "_eclipse_rho": 0.038972
       }
      },
@@ -454,7 +454,7 @@
      "re-planned": [
       "E_EARTH",
       "E_JAMMED",
-      "E_KKV_SPJ"
+      "E_RV_SPJ"
      ]
     },
     {
@@ -465,7 +465,7 @@
       "E_JAMMED": {
        "_eclipse_rho": 0.046663
       },
-      "E_KKV_SPJ": {
+      "E_RV_SPJ": {
        "_eclipse_rho": 0.046663
       }
      },
@@ -474,7 +474,7 @@
      "re-planned": [
       "E_EARTH",
       "E_JAMMED",
-      "E_KKV_SPJ"
+      "E_RV_SPJ"
      ]
     }
    ],
@@ -729,12 +729,12 @@
         }
        },
        "kind": "search",
-       "label": "search E_KKV_SPJ",
+       "label": "search E_RV_SPJ",
        "level": 1.0,
        "moved_share": 0.0,
        "rho": 1.0,
        "rr_tenable_s": 20.0,
-       "sector": "E_KKV_SPJ",
+       "sector": "E_RV_SPJ",
        "tier": "P4_1 search",
        "unserved_share": 0.0
       },
@@ -748,10 +748,10 @@
         }
        },
        "kind": "other",
-       "label": "margin reuse E_KKV_SPJ",
+       "label": "margin reuse E_RV_SPJ",
        "level": 1.0,
        "moved_share": 0.0,
-       "sector": "E_KKV_SPJ",
+       "sector": "E_RV_SPJ",
        "tier": "P5 margin reuse",
        "unserved_share": 0.0
       },
@@ -1006,7 +1006,7 @@
      "rr_real_s": 13.95822302204955,
      "rr_target_s": 60.0
     },
-    "E_KKV_SPJ": {
+    "E_RV_SPJ": {
      "g": 2.422296039863272,
      "limited_by": "F2 energy",
      "range_km_at_rr_real": [
@@ -1325,7 +1325,7 @@
      "reselect_ops": {
       "E_EARTH": 730000.0,
       "E_JAMMED": 960000.0,
-      "E_KKV_SPJ": 780000.0
+      "E_RV_SPJ": 780000.0
      },
      "sectors": {
       "E_EARTH": {
@@ -1336,7 +1336,7 @@
        "processing_s": 3.564836326714461e-07,
        "reselect_ops": 960000.0
       },
-      "E_KKV_SPJ": {
+      "E_RV_SPJ": {
        "processing_s": 8.228996903100715e-06,
        "reselect_ops": 780000.0
       }
@@ -1449,12 +1449,12 @@
          }
         },
         "kind": "search",
-        "label": "search E_KKV_SPJ",
+        "label": "search E_RV_SPJ",
         "level": 1.0,
         "moved_share": 0.0,
         "rho": 1.0,
         "rr_tenable_s": 20.0,
-        "sector": "E_KKV_SPJ",
+        "sector": "E_RV_SPJ",
         "tier": "P4_1 search",
         "unserved_share": 0.0
        },
@@ -1706,7 +1706,7 @@
         },
         "mean_wait_s": {
          "calibration S": 3.081877127594123e-05,
-         "search E_KKV_SPJ": 3.239281749589401e-05
+         "search E_RV_SPJ": 3.239281749589401e-05
         },
         "stretch": {},
         "timeline": {
@@ -1715,12 +1715,12 @@
          "late_update_frac": 0.0,
          "max_delay_s": {
           "calibration S": 0.0,
-          "search E_KKV_SPJ": 0.0033748305002747605
+          "search E_RV_SPJ": 0.0033748305002747605
          },
          "pause_time_s": 0.0,
          "recharge_pauses": 0,
          "revisit_spread_s": {
-          "search E_KKV_SPJ": 0.0033748305002747605
+          "search E_RV_SPJ": 0.0033748305002747605
          }
         }
        }
@@ -1870,7 +1870,7 @@
       {
        "confirm_mode": null,
        "go_cfar_advised": false,
-       "id": "E_KKV_SPJ",
+       "id": "E_RV_SPJ",
        "latency_ok": true,
        "latency_q95_s": 0.0,
        "latency_required_s": 2.0,
@@ -2196,9 +2196,9 @@
       "S band: common TX / RX cadence of all faces (interface_mode sync): no face receives S while another transmits S (adjacent and opposite faces fail the isolation)",
       "Ku band: common TX / RX cadence of all faces (interface_mode sync): no face receives Ku while another transmits Ku (adjacent and opposite faces fail the isolation)",
       "S transmission and Ku reception on the same face(s) only if the S harmonic (order 5) misses the Ku channel",
-      "sector E_KKV_SPJ: WF-E_KKV_SPJ-1 puts its harmonics on 13.825-14.325 GHz, over 100 % of the Ku channel 14 GHz / 200 MHz: on the same face, no Ku reception during this S transmission",
-      "sector E_KKV_SPJ: WF-E_KKV_SPJ-2 puts its harmonics on 13.825-14.325 GHz, over 100 % of the Ku channel 14 GHz / 200 MHz: on the same face, no Ku reception during this S transmission",
-      "sector E_KKV_SPJ: WF-E_KKV_SPJ-3 puts its harmonics on 13.825-14.325 GHz, over 100 % of the Ku channel 14 GHz / 200 MHz: on the same face, no Ku reception during this S transmission",
+      "sector E_RV_SPJ: WF-E_RV_SPJ-1 puts its harmonics on 13.825-14.325 GHz, over 100 % of the Ku channel 14 GHz / 200 MHz: on the same face, no Ku reception during this S transmission",
+      "sector E_RV_SPJ: WF-E_RV_SPJ-2 puts its harmonics on 13.825-14.325 GHz, over 100 % of the Ku channel 14 GHz / 200 MHz: on the same face, no Ku reception during this S transmission",
+      "sector E_RV_SPJ: WF-E_RV_SPJ-3 puts its harmonics on 13.825-14.325 GHz, over 100 % of the Ku channel 14 GHz / 200 MHz: on the same face, no Ku reception during this S transmission",
       "face F1: at most 0.32 s of contiguous transmission at peak power, then recharge (face storage 4 MJ usable, step 4.1)",
       "face F2: at most 0.32 s of contiguous transmission at peak power, then recharge (face storage 4 MJ usable, step 4.1)",
       "face F3: at most 0.32 s of contiguous transmission at peak power, then recharge (face storage 4 MJ usable, step 4.1)",
@@ -2372,13 +2372,13 @@
        "false_tracks_per_s": 4.6513140881955155e-07,
        "flags": [
         "73.5 % of the positions are out of Ku reach (scan limit, range, jammer or clutter): no Ku confirmation or track there",
-        "S waveform WF-E_KKV_SPJ-1: its harmonics (13.825-14.325 GHz) cover 100 % of the Ku channel 14 GHz / 200 MHz on the same face",
-        "S waveform WF-E_KKV_SPJ-2: its harmonics (13.825-14.325 GHz) cover 100 % of the Ku channel 14 GHz / 200 MHz on the same face",
-        "S waveform WF-E_KKV_SPJ-3: its harmonics (13.825-14.325 GHz) cover 100 % of the Ku channel 14 GHz / 200 MHz on the same face",
+        "S waveform WF-E_RV_SPJ-1: its harmonics (13.825-14.325 GHz) cover 100 % of the Ku channel 14 GHz / 200 MHz on the same face",
+        "S waveform WF-E_RV_SPJ-2: its harmonics (13.825-14.325 GHz) cover 100 % of the Ku channel 14 GHz / 200 MHz on the same face",
+        "S waveform WF-E_RV_SPJ-3: its harmonics (13.825-14.325 GHz) cover 100 % of the Ku channel 14 GHz / 200 MHz on the same face",
         "Ku burn-through look in the jamming axis: 1155 km (reaches the requirement, 14 GHz COHE tau 1500 us x N 64 @ PRI 5 ms B 200 MHz); not budgeted: burn-through forbidden by the mission"
        ],
        "forced": false,
-       "id": "E_KKV_SPJ",
+       "id": "E_RV_SPJ",
        "ku_burn_through": {
         "energy_J": 47676.87628730774,
         "heat_J": 16745.706700557716,
@@ -2429,9 +2429,9 @@
        ],
        "reason": "no admissible confirmation mode",
        "scheduler_rules": [
-        "WF-E_KKV_SPJ-1 puts its harmonics on 13.825-14.325 GHz, over 100 % of the Ku channel 14 GHz / 200 MHz: on the same face, no Ku reception during this S transmission",
-        "WF-E_KKV_SPJ-2 puts its harmonics on 13.825-14.325 GHz, over 100 % of the Ku channel 14 GHz / 200 MHz: on the same face, no Ku reception during this S transmission",
-        "WF-E_KKV_SPJ-3 puts its harmonics on 13.825-14.325 GHz, over 100 % of the Ku channel 14 GHz / 200 MHz: on the same face, no Ku reception during this S transmission"
+        "WF-E_RV_SPJ-1 puts its harmonics on 13.825-14.325 GHz, over 100 % of the Ku channel 14 GHz / 200 MHz: on the same face, no Ku reception during this S transmission",
+        "WF-E_RV_SPJ-2 puts its harmonics on 13.825-14.325 GHz, over 100 % of the Ku channel 14 GHz / 200 MHz: on the same face, no Ku reception during this S transmission",
+        "WF-E_RV_SPJ-3 puts its harmonics on 13.825-14.325 GHz, over 100 % of the Ku channel 14 GHz / 200 MHz: on the same face, no Ku reception during this S transmission"
        ]
       },
       {
@@ -2600,10 +2600,10 @@
       "GENERIC": {
        "DEBRIS": 0.9959,
        "DECOY": 0.9988,
-       "KKV": 0.9974,
+       "RV": 0.9974,
        "SHIP": 0.998
       },
-      "KKV": {
+      "RV": {
        "DEBRIS": 1.0,
        "DECOY": 0.9999,
        "SHIP": 1.0
@@ -2645,7 +2645,7 @@
      "latency_q95_s": 0.04044470927140842,
      "latency_required_s": 37.5
     },
-    "E_KKV_SPJ": {
+    "E_RV_SPJ": {
      "latency_q95_s": 0.0,
      "latency_required_s": 2.0
     }
@@ -2662,7 +2662,7 @@
      "n_targets": 0.0,
      "new_per_rr": 1.0
     },
-    "E_KKV_SPJ": {
+    "E_RV_SPJ": {
      "n_targets": 0.0,
      "new_per_rr": 1.0
     }
@@ -2776,12 +2776,12 @@
        }
       },
       "kind": "search",
-      "label": "search E_KKV_SPJ",
+      "label": "search E_RV_SPJ",
       "level": 1.0,
       "moved_share": 0.0,
       "rho": 1.0,
       "rr_tenable_s": 20.0,
-      "sector": "E_KKV_SPJ",
+      "sector": "E_RV_SPJ",
       "tier": "P4_1 search",
       "unserved_share": 0.0
      },
@@ -3068,7 +3068,7 @@
       },
       "mean_wait_s": {
        "calibration S": 3.081877127594123e-05,
-       "search E_KKV_SPJ": 3.239281749589401e-05
+       "search E_RV_SPJ": 3.239281749589401e-05
       },
       "stretch": {},
       "timeline": {
@@ -3077,12 +3077,12 @@
        "late_update_frac": 0.0,
        "max_delay_s": {
         "calibration S": 0.0,
-        "search E_KKV_SPJ": 0.0033748305002747605
+        "search E_RV_SPJ": 0.0033748305002747605
        },
        "pause_time_s": 0.0,
        "recharge_pauses": 0,
        "revisit_spread_s": {
-        "search E_KKV_SPJ": 0.0033748305002747605
+        "search E_RV_SPJ": 0.0033748305002747605
        }
       }
      }
@@ -3232,7 +3232,7 @@
     {
      "confirm_mode": null,
      "go_cfar_advised": false,
-     "id": "E_KKV_SPJ",
+     "id": "E_RV_SPJ",
      "latency_ok": true,
      "latency_q95_s": 0.0,
      "latency_required_s": 2.0,
@@ -4390,7 +4390,7 @@
      "burn_through_best_km": 14.97836164730088,
      "burn_through_km": 7.702870382163691,
      "faraday_deg": null,
-     "jammer_type": "SPJ_KKV",
+     "jammer_type": "SPJ_RV",
      "objects_per_rr": 0.0
     },
     "fa_per_rr": 10.0,
@@ -4429,8 +4429,8 @@
      }
     },
     "flags": [
-     "self-protection jammer SPJ_KKV: the required 500 km is out of the search's reach, planned against the noise alone; the search gives the jamming axis and the scheduler points a Ku burn-through search there (step 4.3)",
-     "self-protection jammer SPJ_KKV: burn-through 8 km with the main waveform, 15 km at best with the most energetic of the search space (full power, broadside), below the required 500 km"
+     "self-protection jammer SPJ_RV: the required 500 km is out of the search's reach, planned against the noise alone; the search gives the jamming axis and the scheduler points a Ku burn-through search there (step 4.3)",
+     "self-protection jammer SPJ_RV: burn-through 8 km with the main waveform, 15 km at best with the most energetic of the search space (full power, broadside), below the required 500 km"
     ],
     "flight_table": {
      "bytes": 4992.0,
@@ -4580,7 +4580,7 @@
       2.865
      ]
     },
-    "id": "E_KKV_SPJ",
+    "id": "E_RV_SPJ",
     "mismatch_db_per_pass_max": 0.1297354438199937,
     "pd_cumulative": 0.9,
     "positions_total": 769.3,
@@ -4850,7 +4850,7 @@
      "rcs_sizing_sigmas": 2.0,
      "swerling": null,
      "t0_s": 2.0339659648612187,
-     "type": "KKV"
+     "type": "RV"
     },
     "time_to_impact_at_detection_s": 0.0,
     "unscanned_pct": 0.0,
@@ -4873,7 +4873,7 @@
      "junction_c": 68.21504862933034,
      "modulation": "nlfm",
      "n_pulses": 8,
-     "name": "WF-E_KKV_SPJ-2",
+     "name": "WF-E_RV_SPJ-2",
      "pae": 0.7992007992007992,
      "pfa": 1.77828e-11,
      "positions_per_dwell": 1.0,
@@ -4919,7 +4919,7 @@
        "junction_c": 68.215048627609,
        "modulation": "nlfm",
        "n_pulses": 6,
-       "name": "WF-E_KKV_SPJ-1",
+       "name": "WF-E_RV_SPJ-1",
        "pae": 0.7992007992007992,
        "pfa": 3.16228e-11,
        "positions_per_dwell": 1.0,
@@ -4965,7 +4965,7 @@
        "junction_c": 68.215048627609,
        "modulation": "nlfm",
        "n_pulses": 6,
-       "name": "WF-E_KKV_SPJ-1",
+       "name": "WF-E_RV_SPJ-1",
        "pae": 0.7992007992007992,
        "pfa": 3.16228e-11,
        "positions_per_dwell": 1.0,
@@ -5011,7 +5011,7 @@
        "junction_c": 68.215048627609,
        "modulation": "nlfm",
        "n_pulses": 6,
-       "name": "WF-E_KKV_SPJ-1",
+       "name": "WF-E_RV_SPJ-1",
        "pae": 0.7992007992007992,
        "pfa": 3.16228e-11,
        "positions_per_dwell": 1.0,
@@ -5057,7 +5057,7 @@
        "junction_c": 68.215048627609,
        "modulation": "nlfm",
        "n_pulses": 6,
-       "name": "WF-E_KKV_SPJ-1",
+       "name": "WF-E_RV_SPJ-1",
        "pae": 0.7992007992007992,
        "pfa": 3.16228e-11,
        "positions_per_dwell": 1.0,
@@ -5103,7 +5103,7 @@
        "junction_c": 68.21504862933034,
        "modulation": "nlfm",
        "n_pulses": 8,
-       "name": "WF-E_KKV_SPJ-2",
+       "name": "WF-E_RV_SPJ-2",
        "pae": 0.7992007992007992,
        "pfa": 1.77828e-11,
        "positions_per_dwell": 1.0,
@@ -5149,7 +5149,7 @@
        "junction_c": 68.21504862933034,
        "modulation": "nlfm",
        "n_pulses": 8,
-       "name": "WF-E_KKV_SPJ-2",
+       "name": "WF-E_RV_SPJ-2",
        "pae": 0.7992007992007992,
        "pfa": 1.77828e-11,
        "positions_per_dwell": 1.0,
@@ -5195,7 +5195,7 @@
        "junction_c": 68.21504862933034,
        "modulation": "nlfm",
        "n_pulses": 8,
-       "name": "WF-E_KKV_SPJ-2",
+       "name": "WF-E_RV_SPJ-2",
        "pae": 0.7992007992007992,
        "pfa": 1.77828e-11,
        "positions_per_dwell": 1.0,
@@ -5241,7 +5241,7 @@
        "junction_c": 68.2150486293318,
        "modulation": "nlfm",
        "n_pulses": 12,
-       "name": "WF-E_KKV_SPJ-3",
+       "name": "WF-E_RV_SPJ-3",
        "pae": 0.7992007992007992,
        "pfa": 3.98107e-12,
        "positions_per_dwell": 1.0,
@@ -5287,7 +5287,7 @@
        "junction_c": 68.2150486293318,
        "modulation": "nlfm",
        "n_pulses": 12,
-       "name": "WF-E_KKV_SPJ-3",
+       "name": "WF-E_RV_SPJ-3",
        "pae": 0.7992007992007992,
        "pfa": 3.98107e-12,
        "positions_per_dwell": 1.0,
@@ -5333,7 +5333,7 @@
        "junction_c": 68.2150486293318,
        "modulation": "nlfm",
        "n_pulses": 12,
-       "name": "WF-E_KKV_SPJ-3",
+       "name": "WF-E_RV_SPJ-3",
        "pae": 0.7992007992007992,
        "pfa": 3.98107e-12,
        "positions_per_dwell": 1.0,
@@ -5373,7 +5373,7 @@
       "junction_c": 68.215048627609,
       "modulation": "nlfm",
       "n_pulses": 6,
-      "name": "WF-E_KKV_SPJ-1",
+      "name": "WF-E_RV_SPJ-1",
       "pae": 0.7992007992007992,
       "pfa": 3.16228e-11,
       "positions": 334.0,
@@ -5413,7 +5413,7 @@
       "junction_c": 68.21504862933034,
       "modulation": "nlfm",
       "n_pulses": 8,
-      "name": "WF-E_KKV_SPJ-2",
+      "name": "WF-E_RV_SPJ-2",
       "pae": 0.7992007992007992,
       "pfa": 1.77828e-11,
       "positions": 368.0,
@@ -5453,7 +5453,7 @@
       "junction_c": 68.2150486293318,
       "modulation": "nlfm",
       "n_pulses": 12,
-      "name": "WF-E_KKV_SPJ-3",
+      "name": "WF-E_RV_SPJ-3",
       "pae": 0.7992007992007992,
       "pfa": 3.98107e-12,
       "positions": 67.3,
@@ -7046,9 +7046,9 @@
     "S band: common TX / RX cadence of all faces (interface_mode sync): no face receives S while another transmits S (adjacent and opposite faces fail the isolation)",
     "Ku band: common TX / RX cadence of all faces (interface_mode sync): no face receives Ku while another transmits Ku (adjacent and opposite faces fail the isolation)",
     "S transmission and Ku reception on the same face(s) only if the S harmonic (order 5) misses the Ku channel",
-    "sector E_KKV_SPJ: WF-E_KKV_SPJ-1 puts its harmonics on 13.825-14.325 GHz, over 100 % of the Ku channel 14 GHz / 200 MHz: on the same face, no Ku reception during this S transmission",
-    "sector E_KKV_SPJ: WF-E_KKV_SPJ-2 puts its harmonics on 13.825-14.325 GHz, over 100 % of the Ku channel 14 GHz / 200 MHz: on the same face, no Ku reception during this S transmission",
-    "sector E_KKV_SPJ: WF-E_KKV_SPJ-3 puts its harmonics on 13.825-14.325 GHz, over 100 % of the Ku channel 14 GHz / 200 MHz: on the same face, no Ku reception during this S transmission",
+    "sector E_RV_SPJ: WF-E_RV_SPJ-1 puts its harmonics on 13.825-14.325 GHz, over 100 % of the Ku channel 14 GHz / 200 MHz: on the same face, no Ku reception during this S transmission",
+    "sector E_RV_SPJ: WF-E_RV_SPJ-2 puts its harmonics on 13.825-14.325 GHz, over 100 % of the Ku channel 14 GHz / 200 MHz: on the same face, no Ku reception during this S transmission",
+    "sector E_RV_SPJ: WF-E_RV_SPJ-3 puts its harmonics on 13.825-14.325 GHz, over 100 % of the Ku channel 14 GHz / 200 MHz: on the same face, no Ku reception during this S transmission",
     "face F1: at most 0.32 s of contiguous transmission at peak power, then recharge (face storage 4 MJ usable, step 4.1)",
     "face F2: at most 0.32 s of contiguous transmission at peak power, then recharge (face storage 4 MJ usable, step 4.1)",
     "face F3: at most 0.32 s of contiguous transmission at peak power, then recharge (face storage 4 MJ usable, step 4.1)",
@@ -7222,13 +7222,13 @@
      "false_tracks_per_s": 4.6513140881955155e-07,
      "flags": [
       "73.5 % of the positions are out of Ku reach (scan limit, range, jammer or clutter): no Ku confirmation or track there",
-      "S waveform WF-E_KKV_SPJ-1: its harmonics (13.825-14.325 GHz) cover 100 % of the Ku channel 14 GHz / 200 MHz on the same face",
-      "S waveform WF-E_KKV_SPJ-2: its harmonics (13.825-14.325 GHz) cover 100 % of the Ku channel 14 GHz / 200 MHz on the same face",
-      "S waveform WF-E_KKV_SPJ-3: its harmonics (13.825-14.325 GHz) cover 100 % of the Ku channel 14 GHz / 200 MHz on the same face",
+      "S waveform WF-E_RV_SPJ-1: its harmonics (13.825-14.325 GHz) cover 100 % of the Ku channel 14 GHz / 200 MHz on the same face",
+      "S waveform WF-E_RV_SPJ-2: its harmonics (13.825-14.325 GHz) cover 100 % of the Ku channel 14 GHz / 200 MHz on the same face",
+      "S waveform WF-E_RV_SPJ-3: its harmonics (13.825-14.325 GHz) cover 100 % of the Ku channel 14 GHz / 200 MHz on the same face",
       "Ku burn-through look in the jamming axis: 1155 km (reaches the requirement, 14 GHz COHE tau 1500 us x N 64 @ PRI 5 ms B 200 MHz); not budgeted: burn-through forbidden by the mission"
      ],
      "forced": false,
-     "id": "E_KKV_SPJ",
+     "id": "E_RV_SPJ",
      "ku_burn_through": {
       "energy_J": 47676.87628730774,
       "heat_J": 16745.706700557716,
@@ -7279,9 +7279,9 @@
      ],
      "reason": "no admissible confirmation mode",
      "scheduler_rules": [
-      "WF-E_KKV_SPJ-1 puts its harmonics on 13.825-14.325 GHz, over 100 % of the Ku channel 14 GHz / 200 MHz: on the same face, no Ku reception during this S transmission",
-      "WF-E_KKV_SPJ-2 puts its harmonics on 13.825-14.325 GHz, over 100 % of the Ku channel 14 GHz / 200 MHz: on the same face, no Ku reception during this S transmission",
-      "WF-E_KKV_SPJ-3 puts its harmonics on 13.825-14.325 GHz, over 100 % of the Ku channel 14 GHz / 200 MHz: on the same face, no Ku reception during this S transmission"
+      "WF-E_RV_SPJ-1 puts its harmonics on 13.825-14.325 GHz, over 100 % of the Ku channel 14 GHz / 200 MHz: on the same face, no Ku reception during this S transmission",
+      "WF-E_RV_SPJ-2 puts its harmonics on 13.825-14.325 GHz, over 100 % of the Ku channel 14 GHz / 200 MHz: on the same face, no Ku reception during this S transmission",
+      "WF-E_RV_SPJ-3 puts its harmonics on 13.825-14.325 GHz, over 100 % of the Ku channel 14 GHz / 200 MHz: on the same face, no Ku reception during this S transmission"
      ]
     },
     {
@@ -7467,10 +7467,10 @@
     "GENERIC": {
      "DEBRIS": 0.9959,
      "DECOY": 0.9988,
-     "KKV": 0.9974,
+     "RV": 0.9974,
      "SHIP": 0.998
     },
-    "KKV": {
+    "RV": {
      "DEBRIS": 1.0,
      "DECOY": 0.9999,
      "SHIP": 1.0
@@ -7525,7 +7525,7 @@
      "nok_before": [
       "E_EARTH.range",
       "E_EARTH.confirmation mode",
-      "E_KKV_SPJ.confirmation mode"
+      "E_RV_SPJ.confirmation mode"
      ],
      "note": "",
      "object": "E_EARTH",
@@ -7557,7 +7557,7 @@
      "nok_before": [
       "E_EARTH.range",
       "E_EARTH.confirmation mode",
-      "E_KKV_SPJ.confirmation mode"
+      "E_RV_SPJ.confirmation mode"
      ],
      "note": "short bins 50-55 deg (18345 km), 60-65 deg (14439 km), 65-70 deg (12100 km), 70-75 deg (18115 km); or more energy on their faces",
      "object": "E_EARTH",
@@ -7634,12 +7634,12 @@
     },
     {
      "family": "sector",
-     "id": "E_KKV_SPJ.plan",
+     "id": "E_RV_SPJ.plan",
      "kind": "spec",
      "limit": "OK",
      "load": 0.0,
      "note": "",
-     "object": "E_KKV_SPJ",
+     "object": "E_RV_SPJ",
      "priority": "P4_1",
      "quantity": "plan",
      "state": "OK",
@@ -7655,12 +7655,12 @@
     },
     {
      "family": "sector",
-     "id": "E_KKV_SPJ.range",
+     "id": "E_RV_SPJ.range",
      "kind": "spec",
      "limit": 500.0,
      "load": 0.0,
      "note": "",
-     "object": "E_KKV_SPJ",
+     "object": "E_RV_SPJ",
      "priority": "P4_1",
      "quantity": "range",
      "state": "OK",
@@ -7676,12 +7676,12 @@
     },
     {
      "family": "sector",
-     "id": "E_KKV_SPJ.revisit",
+     "id": "E_RV_SPJ.revisit",
      "kind": "spec",
      "limit": 20.0,
      "load": 1.0,
      "note": "",
-     "object": "E_KKV_SPJ",
+     "object": "E_RV_SPJ",
      "priority": "P4_1",
      "quantity": "revisit",
      "state": "OK",
@@ -7802,12 +7802,12 @@
     },
     {
      "family": "confirmation",
-     "id": "E_KKV_SPJ.confirmation mode",
+     "id": "E_RV_SPJ.confirmation mode",
      "kind": "spec",
      "limit": "admissible",
      "load": null,
      "note": "no admissible confirmation mode",
-     "object": "E_KKV_SPJ",
+     "object": "E_RV_SPJ",
      "priority": "P2",
      "quantity": "confirmation mode",
      "state": "NOK",
@@ -7823,12 +7823,12 @@
     },
     {
      "family": "confirmation",
-     "id": "E_KKV_SPJ.confirmation latency",
+     "id": "E_RV_SPJ.confirmation latency",
      "kind": "spec",
      "limit": 2.0,
      "load": 0.0,
      "note": "95 % quantile",
-     "object": "E_KKV_SPJ",
+     "object": "E_RV_SPJ",
      "priority": "P2",
      "quantity": "confirmation latency",
      "state": "OK",
@@ -9542,12 +9542,12 @@
     },
     {
      "family": "peak",
-     "id": "E_KKV_SPJ.confirmation latency at the peak",
+     "id": "E_RV_SPJ.confirmation latency at the peak",
      "kind": "spec",
      "limit": 2.0,
      "load": 0.0,
      "note": "95 % quantile, every true detection of the peak confirmed",
-     "object": "E_KKV_SPJ",
+     "object": "E_RV_SPJ",
      "priority": "P2",
      "quantity": "confirmation latency at the peak",
      "state": "OK",
@@ -9775,7 +9775,7 @@
       "rr_real_s": 13.95822302204955,
       "rr_target_s": 60.0
      },
-     "E_KKV_SPJ": {
+     "E_RV_SPJ": {
       "g": 2.422296039863272,
       "limited_by": "F2 energy",
       "rr_real_s": 8.256629111745116,
@@ -9789,12 +9789,12 @@
    "sector E_EARTH: 10.34 % of the Ku positions look at EARTH closer than the required range (down to 20020 km): nothing can come from behind its surface",
    "sector E_EARTH: clutter edge in the Ku sector (limb of EARTH): GO-CFAR advised there (choice per position at 4.3 / 5.2)",
    "sector E_EARTH: 46.3 % of the positions are out of Ku reach (scan limit, range, jammer or clutter): no Ku confirmation or track there",
-   "sector E_KKV_SPJ: no admissible confirmation mode at any Ku frequency (part of the sector is out of Ku reach; part of the sector is out of Ku reach; part of the sector is out of Ku reach)",
-   "sector E_KKV_SPJ: 73.5 % of the positions are out of Ku reach (scan limit, range, jammer or clutter): no Ku confirmation or track there",
-   "sector E_KKV_SPJ: S waveform WF-E_KKV_SPJ-1: its harmonics (13.825-14.325 GHz) cover 100 % of the Ku channel 14 GHz / 200 MHz on the same face",
-   "sector E_KKV_SPJ: S waveform WF-E_KKV_SPJ-2: its harmonics (13.825-14.325 GHz) cover 100 % of the Ku channel 14 GHz / 200 MHz on the same face",
-   "sector E_KKV_SPJ: S waveform WF-E_KKV_SPJ-3: its harmonics (13.825-14.325 GHz) cover 100 % of the Ku channel 14 GHz / 200 MHz on the same face",
-   "sector E_KKV_SPJ: Ku burn-through look in the jamming axis: 1155 km (reaches the requirement, 14 GHz COHE tau 1500 us x N 64 @ PRI 5 ms B 200 MHz); not budgeted: burn-through forbidden by the mission",
+   "sector E_RV_SPJ: no admissible confirmation mode at any Ku frequency (part of the sector is out of Ku reach; part of the sector is out of Ku reach; part of the sector is out of Ku reach)",
+   "sector E_RV_SPJ: 73.5 % of the positions are out of Ku reach (scan limit, range, jammer or clutter): no Ku confirmation or track there",
+   "sector E_RV_SPJ: S waveform WF-E_RV_SPJ-1: its harmonics (13.825-14.325 GHz) cover 100 % of the Ku channel 14 GHz / 200 MHz on the same face",
+   "sector E_RV_SPJ: S waveform WF-E_RV_SPJ-2: its harmonics (13.825-14.325 GHz) cover 100 % of the Ku channel 14 GHz / 200 MHz on the same face",
+   "sector E_RV_SPJ: S waveform WF-E_RV_SPJ-3: its harmonics (13.825-14.325 GHz) cover 100 % of the Ku channel 14 GHz / 200 MHz on the same face",
+   "sector E_RV_SPJ: Ku burn-through look in the jamming axis: 1155 km (reaches the requirement, 14 GHz COHE tau 1500 us x N 64 @ PRI 5 ms B 200 MHz); not budgeted: burn-through forbidden by the mission",
    "sector E_JAMMED: 0.02 % of the Ku positions blinded by the sky (jammer J_ESC, jammer J_SHIP: T_sys rise above 10 dB), not scanned",
    "sector E_JAMMED: 1.00 % of the Ku positions above the budget T_sys (233.2 K): sky noise up to +2.6 dB, range reduced there",
    "sector E_JAMMED: MOON clutter rejected in Doppler (its closing-speed band misses the target span): needs coherent processing",

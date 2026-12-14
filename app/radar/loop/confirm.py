@@ -482,7 +482,7 @@ class ConfirmManager:
 
     def _train(self, j: "Job", sc) -> Tuple[float, float, float]:
         """The S touch as a train of the search's pulses (user, 12 December 2026: its margin was one continuous
-        transmission of 0.3 ms on TEST_MOON_KKV_ATTACK, deaf to its own echoes out to about 45 km, the close objects never
+        transmission of 0.3 ms on TEST_MOON_RV_ATTACK, deaf to its own echoes out to about 45 km, the close objects never
         confirmed): (pulse s, PRI s, train length s) of the detection's search waveform, as many pulses as the margin
         asks (the face's occupation unchanged: the slot of the task)."""
         wf = self.plans[j.sid]["wf"][j.bin]

@@ -131,8 +131,8 @@ For every model of the design reference (`Documentation/design/radar_design.tex`
 
 | Test | File | What it checks |
 |---|---|---|
-| `test_target_library_classes_and_derived_values` | test_physics.py | Every class of the file is loaded; T0 = lambda / (2 L omega); the KKV seeker optics add max(pi (2f)^2, eta_r 4 pi A^2 / lambda^2) to the frontal RCS (about 1.3 m2 in S, 14 m2 in Ku with the class means). |
-| `test_sizing_rcs_and_kkv_sized_on_its_body` | test_physics.py | Decisions 1a and 2 (user, 28 October 2026): a class is sized at its mean RCS - rcs_sizing_sigmas x its spread (body and optics); the KKV on its body only; physical() gives the class as it is (true targets, recognition, saturation); a ... |
+| `test_target_library_classes_and_derived_values` | test_physics.py | Every class of the file is loaded; T0 = lambda / (2 L omega); the RV seeker optics add max(pi (2f)^2, eta_r 4 pi A^2 / lambda^2) to the frontal RCS (about 1.3 m2 in S, 14 m2 in Ku with the class means). |
+| `test_sizing_rcs_and_rv_sized_on_its_body` | test_physics.py | Decisions 1a and 2 (user, 28 October 2026): a class is sized at its mean RCS - rcs_sizing_sigmas x its spread (body and optics); the RV on its body only; physical() gives the class as it is (true targets, recognition, saturation); a ... |
 | `test_target_class_added_in_the_file_only` | test_physics.py | A new class needs no code change; an incomplete class is refused at load time with a clear message. |
 | `test_sector_target_resolution` | test_physics.py | No class: the sector's RCS and Swerling (default 1) with the default class for the rest (former behaviour); a class: its values, each overridable by the sector. |
 | `test_fluctuation_shape_of_a_look` | test_physics.py | Declared case: k = 1, 2, n, 2n (inf for SW0); class: family x min(n, 1 + T_obs / T0); both x the polarisation diversity (1 + rho)^2 / (1 + rho^2); the Gamma-shape laws reproduce the Swerling cases exactly. |
@@ -141,7 +141,7 @@ For every model of the design reference (`Documentation/design/radar_design.tex`
 | `test_hop_decorrelation_of_a_dominant_scatterer` | test_physics.py | Step 5.7, B8: a frontal class decorrelates over its frontal depth (c / 2L), and the share beta of the variance that a hop does not decorrelate bounds the gain: beta = 0 the former model, beta = 1 no gain from the hop. |
 | `test_common_part_of_the_power_across_frequencies` | test_physics.py | Step 5.7, B8 pass 2: G = beta A + (1 - beta) B'; A (common to the frequencies) and B' share the variance of the look (beta^2 / k_a + (1 - beta)^2 / k_b = 1 / k_look); none without beta; the Gauss-Laguerre nodes of A keep its mean and ... |
 | `test_aspect_table` | test_physics.py | F6: an RCS(aspect) table scales the RCS at the class offset (the 'track' frame of F8 removed, 12 November 2026: an inertial cap at the designation). |
-| `test_aspect_policies_and_spreads` | test_physics.py | B: worst = least total RCS over every presentation, mean = solid-angle mean, frontal = at the offset; the library keeps its detection RCS (worst is the frontal value of the tables, the KKV is frontal); the spreads lower the RCS and ... |
+| `test_aspect_policies_and_spreads` | test_physics.py | B: worst = least total RCS over every presentation, mean = solid-angle mean, frontal = at the offset; the library keeps its detection RCS (worst is the frontal value of the tables, the RV is frontal); the spreads lower the RCS and ... |
 | `test_sector_with_a_target_class_runs_and_is_valid` | test_physics.py | A sector given by a target class only is valid and runs with the class RCS at its frequency and fluctuation; an unknown class is refused. |
 
 ### Environment
@@ -161,7 +161,7 @@ For every model of the design reference (`Documentation/design/radar_design.tex`
 | `test_clutter_gain_restores_the_look_pd` | test_physics.py | R1 b1: G = 1 without clutter, grows with the clutter, inf beyond what any power beats; the velocity-averaged Pd at s* G with the clutter equals the look's Pd without it. |
 | `test_requirement_brought_back_to_the_surface` | test_physics.py | Q9, R2 c2: d - guard (guard = max(surface_guard_km, resolution)), rounded UP on 5 % of the range; <= 0: no volume; one class per pointing. |
 | `test_clutter_by_blocks_is_the_same_sum` | test_physics.py | E2 (14 November 2026): the surface clutter summed by blocks of directions (memory: 19 GB in one matrix for a whole-sphere volume near the Moon) gives the same values as in one block, with and without a sub-aperture; on the numpy path (the ... |
-| `test_environment_per_waveform_outputs` | test_physics.py | mission_environment: the self-protection jammer puts E_KKV_SPJ's 500 km out of the search's reach (best burn-through below it), so the sector is planned against the noise alone and flagged for a Ku burn-through search (R5 b); the Earth ... |
+| `test_environment_per_waveform_outputs` | test_physics.py | mission_environment: the self-protection jammer puts E_RV_SPJ's 500 km out of the search's reach (best burn-through below it), so the sector is planned against the noise alone and flagged for a Ku burn-through search (R5 b); the Earth ... |
 | `test_surface_data_survive_a_full_sky_cache` | test_physics.py | The S surface data are kept with their sky summary even when the summary cache is cleared on insertion (a long process running every mission, as tests/update_snapshots.py). |
 | `test_environment_mission_outputs` | test_physics.py | mission_environment (test values only): Earth clutter and shadow, a self-protection jammer below the required range, stand-off jammers blinding a few positions, objects added to the confirmation, Faraday output. |
 | `test_compiled_clutter_matches_the_numpy_path` | test_physics.py | Phase 0 of the migration (user, 5 December 2026): the compiled surface clutter sums give the numpy values to 1e-10 (the order of the sums only), for the Moon and the Earth, three ranges of the visible ring, S and Ku, two RX sidelobe ... |
@@ -218,7 +218,7 @@ For every model of the design reference (`Documentation/design/radar_design.tex`
 | `test_s2_touch_is_an_s_confirm_waveform_and_promote_is_gone` | test_physics.py | D1-D2: CONFIRM is allowed in S (the S2 touch); PROMOTE is not a role any more. |
 | `test_harmonic_cover_of_the_ku_channel` | test_physics.py | A3: the share of the Ku channel the S harmonics cover is reported (a scheduler time rule, not a frequency rule). |
 | `test_s2_gains_kept_per_touch_grid_are_exact` | test_physics.py | E2: s2_vec with the beam gains kept per touch grid equals the direct computation (bit-identical), on a cache miss and on a hit; on the numpy path (the compiled one: test_compiled_s2_statistics_match_the_numpy_path). |
-| `test_confirmation_with_a_common_part_matches_the_draws` | test_physics.py | Step 5.7, B8 pass 2: the Ku looks of a confirmation (cluster beams, attempts) share the common part of the KKV power: the success falls against independent looks, a second attempt gains less, and the analytic statistics (nodes of A) match ... |
+| `test_confirmation_with_a_common_part_matches_the_draws` | test_physics.py | Step 5.7, B8 pass 2: the Ku looks of a confirmation (cluster beams, attempts) share the common part of the RV power: the success falls against independent looks, a second attempt gains less, and the analytic statistics (nodes of A) match ... |
 | `test_singer_model_is_consistent` | test_physics.py | A1: the discretised Singer model: F of a constant-acceleration model for a long time constant, Q symmetric and positive, the steady filtered covariance below the predicted one. |
 | `test_allowed_measurement_meets_the_requirement_and_shrinks_with_the_period` | test_physics.py | A7: the largest measurement error meets the predicted-angle requirement exactly; a longer period or a manoeuvring class allows less. |
 | `test_track_state_floors_and_feasibility` | test_physics.py | E4-E6: a requirement tighter than the measurement floor cannot be held; a shorter period helps. |
@@ -227,7 +227,7 @@ For every model of the design reference (`Documentation/design/radar_design.tex`
 | `test_attenuator_steps` | test_physics.py | E3: attenuation on its steps, None beyond the largest; the attenuated unsaturated range. |
 | `test_track_loss_chain` | test_physics.py | B7: no loss with perfect looks; with a constant Pd the loss per update follows the renewal chain. |
 | `test_initiation_converges` | test_physics.py | C1-C3: a track settles in a finite number of looks, more for a manoeuvring class at a tight zone. |
-| `test_discrimination_indices` | test_physics.py | F1-F5: KKV and decoy are told apart; more looks never hurt; Faraday uncertainty weakens the depolarisation index unless the TX polarisation is switched. |
+| `test_discrimination_indices` | test_physics.py | F1-F5: RV and decoy are told apart; more looks never hurt; Faraday uncertainty weakens the depolarisation index unless the TX polarisation is switched. |
 | `test_intermittent_filter_and_kappa` | test_physics.py | Return on 3.3 from step 5.4: misses widen the steady prediction (pd < 1), pd = 1 is the plain Riccati; with_kappa lowers the noise parts by sqrt(kappa) and leaves the filter (what the filter sees is the allowed error). |
 | `test_fast_initiation_chain` | test_physics.py | Return on 3.3 from step 5.4 (H5): the initiation chain; two looks to detect, Pd 0.9 without degradation, three misses lose the attempt: loss 1 - P(two hits before three misses in a row), looks and time include the misses. |
 | `test_fast_initiation_keeps_the_pointing_and_lengthens_the_steps` | test_physics.py | Return on 3.3 (H1, I1): from a hand-over with an unknown transverse velocity (v_close / 3), every initiation look is pointed within init_pointing_max_hpbw where the shortest interval allows it, the intervals grow, the last one is at most ... |
@@ -411,8 +411,8 @@ The scenario simulator (`test_sim.py`): it builds the flight and the truth, outs
 | `test_cell_ids_and_their_positions` | test_cells.py | 128 cells A-P x 1-8, 16 packs of 4 x 2 named by their first and last cell, magazine 1 = A-H. |
 | `test_good_block` | test_cells.py | (no docstring) |
 | `test_bad_block` | test_cells.py | (no docstring) |
-| `test_a_cell_overrides_its_packs_loading` | test_cells.py | A cell of a boosted pack loaded with three stacked KKVs (user, 13 December 2026: K+ or 3 x K per cell). |
-| `test_kkv_counting_and_summary_in_rounds` | test_cells.py | Stacked cells hold up to 3 rounds, booster cells 1; left = loaded and assigned; start = the scenario's counts. |
+| `test_a_cell_overrides_its_packs_loading` | test_cells.py | A cell of a boosted pack loaded with three stacked RVs (user, 13 December 2026: K+ or 3 x K per cell). |
+| `test_rv_counting_and_summary_in_rounds` | test_cells.py | Stacked cells hold up to 3 rounds, booster cells 1; left = loaded and assigned; start = the scenario's counts. |
 | `test_positions_in_the_drawn_layout` | test_cells.py | Every cell inside the panel, no overlap; packs apart more than cells, the magazines apart more than packs. |
 | `test_schedulers_inject_alike_and_come_back` | test_confirm.py | A task injected at a cycle gives the same events in the Python and fast schedulers; the fast scheduler advanced ahead, brought back (restore) and advanced again gives what it gave without the detour. |
 | `test_true_target_confirmed_and_engines_equal` | test_confirm.py | A strong target is confirmed every time it is detected (its plot forgotten at once: every revisit confirms again), within the volume's required latency; without false alarms the fast and Python engines give the same looks, detections, ... |
@@ -422,7 +422,7 @@ The scenario simulator (`test_sim.py`): it builds the flight and the truth, outs
 | `test_loop_never_imports_the_world` | test_loop.py | 6.4-1 b (decisions I4, I5): the radar's package imports nothing of the world (truth/, sim/: the world gives it functions). |
 | `test_interface_types` | test_loop.py | 6.4-1 b: a look checks its fields; an echo carries measurable quantities only (no id, no class). |
 | `test_plan_select_compare_rebuild` | test_loop.py | 6.4-1 c (I1, I6, I7): the kept calculation at t_nav_s is selected (none, or the mission changed: refused with a message); the rebuilt result must equal the kept one (floats within the tolerance, "_" keys left out); the plan is cached next ... |
-| `test_oracle_echoes` | test_loop.py | 6.4-1 d (I3, I5, O1, O3): a look commanded at a body gives its echo (range, range rate, zero offsets, RCS at the look's frequency and polarisation = the run's geometry at a record, for a table body (KKV, FR) and a class body (SHIP)); 2 ... |
+| `test_oracle_echoes` | test_loop.py | 6.4-1 d (I3, I5, O1, O3): a look commanded at a body gives its echo (range, range rate, zero offsets, RCS at the look's frequency and polarisation = the run's geometry at a record, for a table body (RV, FR) and a class body (SHIP)); 2 ... |
 | `test_journals_and_driver` | test_loop.py | 6.4-1 e (I1, I7): the radar journal and the scoring file read back what was written (versions checked); the driver reads the work file as the preparation does, plays its mission plans or, without them, RULES LIGHT online (said), and hands ... |
 | `test_plan_identity_without_diagnostics` | test_loop.py | I6 b (user, 6 December 2026): the rebuilt plan skips the operator's diagnostics; the identity check leaves out the saturation table, the redundancies, their verdict summary, the redundancy advice (the others renumbered) and the saturation ... |
 | `test_look_tables_snr_within_tolerance` | test_loop.py | RMPv2 R1 b (decision C1, the user, 7 December 2026): the SNR read in the look tables (radar/loop/tables.py) at any scan angle of a bin and any range stays within tool.loop.snr_table_tol_db of the full model (montecarlo.bin_model solved at ... |
@@ -430,7 +430,7 @@ The scenario simulator (`test_sim.py`): it builds the flight and the truth, outs
 | `test_online_scheduler_common_slots_and_harmonic` | test_loop.py | RMPv2 R1 c (B3): the faces transmit a band in common slots (never overlapping, every task inside one, a slot as long as its longest task); a Ku task of a harmonic face never overlaps an S slot. |
 | `test_online_scheduler_on_a_plan` | test_loop.py | RMPv2 R1 c: on a computed plan the online scheduler gives search looks (unit ship directions on their face, the plan's frequency and waveforms) and calibrations, increasing look ids, reproducible with the seed. |
 | `test_online_calibrations_staggered_per_face_and_band` | test_loop.py | RMPv2 engine calibration phase (spec section 8, Q2-Q3): face k and band b release their first calibration at (k x cal_phase_face_frac + [Ku] cal_phase_ku_frac) x the interval, all distinct, then one per interval: exactly N over N ... |
-| `test_oracle_draws_the_rcs_per_look` | test_loop.py | RMPv2 R1 d (C2, C3, C7, E3, E4): with a session seed the oracle draws the RCS of each echo per look: a body with a calculator table (KKV -> FR) log-normal with the cell's spread, its mean power kept; a class body (SHIP, SW1/2) a Gamma ... |
+| `test_oracle_draws_the_rcs_per_look` | test_loop.py | RMPv2 R1 d (C2, C3, C7, E3, E4): with a session seed the oracle draws the RCS of each echo per look: a body with a calculator table (RV -> FR) log-normal with the cell's spread, its mean power kept; a class body (SHIP, SW1/2) a Gamma ... |
 | `test_outcome_of_a_look` | test_loop.py | RMPv2 R1 e (C1, C4, C5, B3, E5, O3): the SNR of an echo on the beam axis is the look table's, minus the structure's path loss; half a TX beam width off the axis the TX gain costs about 3 dB; a strong echo is always detected, a very weak ... |
 | `test_engine_played_equals_headless` | test_loop.py | RMPv2 R1 f (A1, T8): one engine for both modes: advanced by the play clock's steps (0.05 s) it gives exactly the looks, echoes and detections of the headless run (1 s steps) with the same seed; every look is answered by the oracle and ... |
 | `test_fast_scheduler_equals_the_online_scheduler` | test_loop.py | RMPv2 R1 g (spec section 9): the compiled scheduler gives exactly the events (instants, durations, kinds, priorities, releases, looks with their ids and geometry), the common slots and the recharge pauses of the Python online scheduler, ... |
@@ -442,7 +442,7 @@ The scenario simulator (`test_sim.py`): it builds the flight and the truth, outs
 | `test_player_search_beams` | test_loop.py | RMPv2 R5-min M20: the search beams of a frame. |
 | `test_player_export_to_display` | test_loop.py | Display speed point 1 (user, 12 December 2026): the engine process sends, turn by turn, the looks started in each span (each once) and what the steps added; the display's copy (ui.common.radar_layer._Mirror) gives the same beams, plots and ... |
 | `test_lattice_points_brought_back_to_the_scan_limit` | test_physics.py | B1-f (V6.53.5): on cells inside a 75-deg scan limit, the lattice keeps the points of occupancy squares straddling the limit; with r_max = sin(limit) none lies beyond it, the count is unchanged, the inner points do not move and the outer ... |
-| `test_no_scan_bin_beyond_the_scan_limit` | test_physics.py | V6.53.6 (TEST_MOON_KKV_ATTACK S01, 8 December 2026): a sector reaching past the scan limit puts its lattice pointings, those brought back onto the limit included, in 1-deg bins inside the cone only; the 5-deg groups of the confirmation ... |
+| `test_no_scan_bin_beyond_the_scan_limit` | test_physics.py | V6.53.6 (TEST_MOON_RV_ATTACK S01, 8 December 2026): a sector reaching past the scan limit puts its lattice pointings, those brought back onto the limit included, in 1-deg bins inside the cone only; the 5-deg groups of the confirmation ... |
 | `test_plan_positions_are_the_scan_lattice_pointings` | test_physics.py | B1 (V6.53.4): positions_table counts, per face and 1-deg scan bin, the pointings of the scan order's lattice (mean over the frame shifts) on a small sector across two faces; a second call is served by the cache with the same table; the ... |
 | `test_fast_estimate_positions_are_the_plan_lattice_count` | test_physics.py | B1-e (V6.53.7): the fast estimate's search positions per face (estimate_sector_faces, and the cells' scaled weights path A uses, cost_estimate.lattice_scale) equal the plan's lattice count (positions_table on the sphere_res_deg raster) on ... |
 | `test_margin_fill_tie_names_the_first_declared_constraint` | test_physics.py | V6.53.8 (user, 9 December 2026): in the margin reuse, two constraints reached together within margin.TIE_REL name the limit by the first declared (ship energy before the faces' resources), whatever the rounding (CONE_D2 of ... |
@@ -480,7 +480,7 @@ The scenario simulator (`test_sim.py`): it builds the flight and the truth, outs
 | `test_rt6_unchanged_live_plan_leaves_the_engine_as_it_is` | test_rt.py | RT-6 (11.6 point 3): two live plans of the same inputs have the same signature (the scans the ScanKeeper kept are the same objects); a changed margin reuse changes it. |
 | `test_rt6_ship_change_instants` | test_rt.py | RT-6 [D] #50: the own ship's commands (attitude commands after the start, impulses, burns' start and end). |
 | `test_rt6_prepare_models` | test_rt.py | RT-6 [D] #48: sim/radar_run.prepare refuses an unknown model. |
-| `test_rt6_a_scan_laid_again_is_turned_from_the_present_attitude` | test_rt.py | RT-6 (section 12.5, found on TEST_MOON_KKV_MANOEUVRE): a volume whose scan the live plan lays again (plan["_relaid"]) has its pointings in play -- the reused ones too ([D] #43) -- turned from the attitude of the new plan, not from the one ... |
+| `test_rt6_a_scan_laid_again_is_turned_from_the_present_attitude` | test_rt.py | RT-6 (section 12.5, found on TEST_MOON_RV_MANOEUVRE): a volume whose scan the live plan lays again (plan["_relaid"]) has its pointings in play -- the reused ones too ([D] #43) -- turned from the attitude of the new plan, not from the one ... |
 | `test_rt6b_an_update_is_adopted_a_lag_after_its_request` | test_rt.py | RT-6b (13.2 points 3-5): lag = clip(speed x update_lag_wall_s, min, max) on the check grid, the floor for ship / turn; the start at once; one in flight; an urgent trigger brings the flight's adoption to its instant; the play held while it ... |
 | `test_rt6b_player_and_headless_adopt_at_the_same_instants` | test_rt.py | RT-6b (13.1, played = headless): a player advanced in display steps and a headless loop request and adopt their updates at the same instants of scenario time. |
 | `test_rt6b_a_prepared_hot_update_equals_one_computed_in_place` | test_rt.py | RT-6b (13.2 point 1): FastEngine.hot_update with prepare_update's result computed beforehand plays the same looks and detections as the update computing it itself. |
@@ -500,27 +500,27 @@ The scenario simulator (`test_sim.py`): it builds the flight and the truth, outs
 | `test_invalid_scenarios_are_explained` | test_sim.py | S1: each problem gives a clear message naming the element. |
 | `test_load_save_roundtrip` | test_sim.py | S1: save then load gives the normalised scenario; the mission path becomes absolute; a bad file is refused with every problem listed. |
 | `test_scenario_editor_forms` | test_sim.py | S5: the editor builds, adds and removes elements and manoeuvres, switches an orbit type, keeps one form per page (no stale widgets) and writes a JSON that reads back identical. |
-| `test_scenario_editor_rcs_file` | test_sim.py | Step F (F3): the form of an object and of a group offers its RCS file: the class's default (shown with its model, FR for a KKV), every table of assets/truth/rcs, or the class's approximate model ("none"); the default writes no key, the ... |
-| `test_scenario_editor_launches` | test_sim.py | Phase 6, E1 (E1-1, E1-3 to E1-5): the ownship and a SHIP object launch KKVs from their action list ("+ launch": 1 KKV at the playback time, toward the first object / the ownship, block auto for the ownship only); the targets offered are ... |
+| `test_scenario_editor_rcs_file` | test_sim.py | Step F (F3): the form of an object and of a group offers its RCS file: the class's default (shown with its model, FR for an RV), every table of assets/truth/rcs, or the class's approximate model ("none"); the default writes no key, the ... |
+| `test_scenario_editor_launches` | test_sim.py | Phase 6, E1 (E1-1, E1-3 to E1-5): the ownship and a SHIP object launch RVs from their action list ("+ launch": 1 RV at the playback time, toward the first object / the ownship, block auto for the ownship only); the targets offered are ... |
 | `test_scenario_editor_launches_in_the_tree` | test_sim.py | Phase 6, E1-2: each launch is a child of its ship in the Elements tree (time, count, target by its name), following the edits without rebuilding the tree; choosing it shows its ship's form with the launch's line selected; Delete on it ... |
 | `test_two_body_period_and_energy` | test_sim.py | C1-C2: without J2 a circular orbit closes after 2 pi sqrt(a^3 / mu) (RK4 at 1 s: within 1 m) and the energy holds; elements -> state gives \|r\| = a, \|v\| = sqrt(mu / a). |
 | `test_j2_nodal_regression` | test_sim.py | C1: the node regresses at -3/2 n J2 (Re / p)^2 cos i (secular rate of the Earth's J2). |
 | `test_impulse_and_burn_change_the_velocity` | test_sim.py | C3: an impulse adds its dv at t_s (rtn: along track); a burn adds a x duration, the step split at its edges. |
 | `test_relative_state_groups_and_impact` | test_sim.py | P6, P10, P11: a relative object starts range_km from the ship along its direction, closing at v_close; a group draws its members around the reference (seeded, same draw twice); an object aimed at the Earth impacts. |
 | `test_singer_statistics` | test_sim.py | C4: the drawn Singer acceleration has the class's intensity (the velocity spread grows accordingly). |
-| `test_pn_intercepts_the_ship` | test_sim.py | C5: a KKV closing from 300 km with a 200 m/s transverse error and PN from 200 km passes within a few metres; without guidance it misses by ~ 200 m/s x range / v_close. |
+| `test_pn_intercepts_the_ship` | test_sim.py | C5: an RV closing from 300 km with a 200 m/s transverse error and PN from 200 km passes within a few metres; without guidance it misses by ~ 200 m/s x range / v_close. |
 | `test_pnr_frame_and_node_preview` | test_sim.py | The manoeuvre node (user, 29 October 2026): the pnr frame (X along v, Y along r x v, Z = X x Y) and the one-body preview of an impulse and a burn, which keeps within a metre of the full propagation over 900 s. |
 | `test_ship_manoeuvres` | test_sim.py | The ship takes manoeuvres as any object (user, 29 October 2026): an impulse changes its velocity from its time on (before it, the path is the free one); its pn needs a target other than itself, bounded by the class sim.ship_manoeuvre_class ... |
 | `test_attitude_conventions` | test_sim.py | Axes of the user: Z roll axis, XZ the horizontal; yaw about Y (nose toward +X), pitch about X (nose up toward +Y), roll about Z (+X wing down); the orbital reference X = -R, Y = N, Z = T; prograde with roll 0 is the orbital reference on a ... |
 | `test_slew_is_the_trapezoid` | test_sim.py | G1: a 60 deg slew at 10 deg/s with the ship's angular acceleration a (repointing.accel_max_dps2, 7.9 deg/s2 since 13 December 2026) lasts 60 / 10 + 10 / a from t_s, the rate stays at most rate_dps, then the attitude is held (the attitudes ... |
 | `test_target_tracking_unfinished_slew_and_ship_frame_state` | test_sim.py | G1-G2: the ship turns its nose toward a target and follows it; a slew still running when the next waypoint starts is logged; a relative state in the ship frame is resolved with the ship's attitude. |
-| `test_object_flies_waypoints_toward_the_ship` | test_sim.py | G2 bis: a KKV flies waypoints too (its own agility since D1-Q5); aimed at "ship", its nose follows the ship. |
+| `test_object_flies_waypoints_toward_the_ship` | test_sim.py | G2 bis: an RV flies waypoints too (its own agility since D1-Q5); aimed at "ship", its nose follows the ship. |
 | `test_face_of_rule` | test_sim.py | G3: a face normal is owned by its face at theta 0; (u, v, w) rebuild the direction in the owner's frame; the sphere raster of the tool uses the same rule. |
-| `test_hermite_states_between_records` | test_sim.py | G4: the cubic Hermite between the 1-s records stays within 1 m of the truth at every 0.1-s step (ship in orbit, KKV under proportional navigation). |
-| `test_aspect_rcs_direction_and_structure` | test_sim.py | G5-G7: a KKV closing on the ship (nose on its relative velocity) is seen nose on, its RCS the class table at 0 deg plus its offset; its direction in the ship frame is the one it was placed at; the structure loss is the face's blockage ... |
+| `test_hermite_states_between_records` | test_sim.py | G4: the cubic Hermite between the 1-s records stays within 1 m of the truth at every 0.1-s step (ship in orbit, RV under proportional navigation). |
+| `test_aspect_rcs_direction_and_structure` | test_sim.py | G5-G7: an RV closing on the ship (nose on its relative velocity) is seen nose on, its RCS the class table at 0 deg plus its offset; its direction in the ship frame is the one it was placed at; the structure loss is the face's blockage ... |
 | `test_rcs_truth_table` | test_sim.py | Step F (F-1 to F-4): the FR truth table (assets/truth/rcs, SER_CALCULATOR/tools/export_truth.py) holds the radar's S and Ku bands on a 0.5 deg grid; sigma(psi) is PV at psi 0, PH at 90 deg and cos^2 PV + sin^2 PH + 2 sin cos C between; ... |
-| `test_geometry_reads_the_rcs_files` | test_sim.py | Step F (F-2, F-6, F-7): a KKV reads its RCS from its class's file (FR) by its full attitude: nose on the ship, the RCS is the table at the nose for the angle of the transmitted field (the owner face's e_v) from its V (body Y); a roll of 90 ... |
-| `test_kkv_pointing_jitter_in_geometry` | test_sim.py | KKV pointing jitter, J4 (user, 6 December 2026): a KKV aiming at OWNSHIP no longer shows one frozen aspect: its angle off the nose oscillates (0.71 deg per axis, 1 sigma) and its RCS read in the FR table varies; the same at every run; ... |
+| `test_geometry_reads_the_rcs_files` | test_sim.py | Step F (F-2, F-6, F-7): an RV reads its RCS from its class's file (FR) by its full attitude: nose on the ship, the RCS is the table at the nose for the angle of the transmitted field (the owner face's e_v) from its V (body Y); a roll of 90 ... |
+| `test_rv_pointing_jitter_in_geometry` | test_sim.py | RV pointing jitter, J4 (user, 6 December 2026): an RV aiming at OWNSHIP no longer shows one frozen aspect: its angle off the nose oscillates (0.71 deg per axis, 1 sigma) and its RCS read in the FR table varies; the same at every run; ... |
 | `test_occultation_and_shadow` | test_sim.py | G7-G8: an object on the far side of the Earth is occulted by it, a near one is not; a ship behind the Earth from the Sun is in the umbra (the whole solar disk hidden), on the Sun side it is lit. |
 | `test_ephemerides_against_meeus` | test_sim.py | G8: Meeus, examples 25.a (Sun, 1992 October 13.0 TD: longitude 199.90988 deg, R 0.99766 AU) and 47.a (Moon, 1992 April 12.0 TD: longitude 133.162655 deg, latitude -3.229126 deg, distance 368409.7 km); the precession matrix is the identity ... |
 | `test_navigation_without_errors_is_the_truth` | test_sim.py | N1: without errors the message at t is the truth (attitude, state), every 1 / nav_rate_hz; the angular rate is the slew's (10 deg/s cruise about the ship's Y axis). |
@@ -537,7 +537,7 @@ The scenario simulator (`test_sim.py`): it builds the flight and the truth, outs
 | `test_event_marks_follow_the_classification` | test_sim.py | The events' marks on the paths are in their body's colour (its identity) and follow a change of classification, which needs no propagation (user, 29 October 2026). |
 | `test_equatorial_orbit` | test_sim.py | A new central body puts the ship on a circular orbit in its equatorial plane, at 1.5 equatorial radii. |
 | `test_state_to_elements` | test_sim.py | P73: the state of elements gives them back; circular and equatorial orbits by the conventions of the docstring. |
-| `test_action_list` | test_sim.py | W1-W3: the attitude waypoints and the manoeuvres read as one chronological list (time, type, parameters), the waypoints sorted by time in the scenario (the first without a slew rate); an object of class KKV flies waypoints on demand ... |
+| `test_action_list` | test_sim.py | W1-W3: the attitude waypoints and the manoeuvres read as one chronological list (time, type, parameters), the waypoints sorted by time in the scenario (the first without a slew rate); an object of class RV flies waypoints on demand ... |
 | `test_sim_view_offscreen` | test_sim.py | S6-S7: the view shows a propagated run in both views (Earth, Moon and Sun at their places, trajectories, objects, lines of sight, the linked mission's volumes), centres on a body (OWNSHIP or an object) and zooms, lists the events, plays ... |
 | `test_third_body_attraction` | test_sim.py | O1-O3: the Moon and the Sun pull a low-orbit object by ~1e-6 m/s2 (tidal 2 mu r / d^3 along their line), the differential term vanishes at the centre, the gridded positions match the ephemeris within 1 m; a high orbit drifts by kilometres ... |
 | `test_planets` | test_sim.py | The planets (user, 29 October 2026): JPL approximate elements within 0.2 % of the known distances at three close approaches; each one pulls the objects (sim.planets_gravity), by far less than the Sun. |
@@ -547,7 +547,7 @@ The scenario simulator (`test_sim.py`): it builds the flight and the truth, outs
 | `test_ship_name` | test_sim.py | The ship is named (default OWNSHIP), renamable without propagating; no object may take its name. |
 | `test_no_propagation_for_non_physical_changes` | test_sim.py | A renaming, a classification (identity) or the scenario's name: no propagation; a characterisation (class), a value of the dynamics: propagation. |
 | `test_geometry_seen_from_the_apertures` | test_sim.py | The ship turns about its centre of gravity: range and range rate are the apertures', 59.3 m ahead on +Z. |
-| `test_lunar_interception_scenario_loads` | test_sim.py | The lunar scenario (scenarios/TEST_MOON_INTERCEPTION.json, user 29 October 2026): OWNSHIP in a low circular orbit; SHIP_1 on an orbit at 20 deg of OWNSHIP's plane, passing it near 900 s; 20 KKV fired by SHIP_1 at 300 s with a 5000 m/s ... |
+| `test_lunar_interception_scenario_loads` | test_sim.py | The lunar scenario (scenarios/TEST_MOON_INTERCEPTION.json, user 29 October 2026): OWNSHIP in a low circular orbit; SHIP_1 on an orbit at 20 deg of OWNSHIP's plane, passing it near 900 s; 20 RV fired by SHIP_1 at 300 s with a 5000 m/s ... |
 | `test_load_propagates_and_problems_block_play` | test_sim.py | A scenario created or opened is previewed at once whatever its size (the scenario editor's preview, user 8 November 2026), not with problems; while the validation fails Play is greyed and Space does nothing; a closing window stops the ... |
 | `test_read_only_view_has_no_own_clock` | test_sim.py | Bug of 6 December 2026 (user: paused, the scenario went on in the mission preparation): the global view of the preparation (SimView read only, its playback bar hidden) has neither a Space shortcut nor a clock of its own; its instant is the ... |
 | `test_window_closes_during_the_playback` | test_sim.py | No frame after the window's close: the playback's timer would draw without a render window (user, 30 October 2026). |
@@ -561,33 +561,33 @@ The scenario simulator (`test_sim.py`): it builds the flight and the truth, outs
 | `test_document_navigation_from_the_scenario` | test_sim.py | Step B: with a scenario, the mission computed carries the navigation of the scenario's ship at t_nav_s (its orbit state at that instant); without one, the mission as typed. |
 | `test_encounter_nodes_and_closest_approach` | test_sim.py | P70: two circular orbits 20 deg apart, at one speed: nodes half a period apart, the planes' angle, and the closest approach at the same instant (at the second node, where the two bodies meet). |
 | `test_affected_rows` | test_sim.py | The rows an edit touches (user, 8 November 2026): the edited body, the rows that read it (PN target, relative state, group reference), followed until none is left; an attitude aimed at a body moves no path. |
-| `test_kkv_launch_parameters` | test_sim.py | Phase 6, A1: [sim.kkv_launch] is read and checked at load time; derived values of the flight (burn time 12.2 s, 300 m/s of DACS during the burn, 79.06 g at most, NISO layout 128 cells per block, 0.80 m gap, 17.20 m used along a 17.40 m ... |
-| `test_kkv_launches_format` | test_sim.py | Phase 6, B1: the "launches" of the ownship and of a SHIP object are validated and normalised; the launched KKVs get ids from the launcher's stable id ("ship/KKV#<k>", "<id>/KKV#<k>", k over the launches in list order); any target is ... |
-| `test_kkv_launches_live_changes` | test_sim.py | Phase 6, B2: an edit of the launches restarts the live run at the launch time of the first KKV it touches, compared KKV by KKV (a launch inserted before another renumbers the KKVs after it); a rename of the ship changes nothing; ... |
-| `test_kkv_launch_rows_and_cells` | test_sim.py | Phase 6, C1: the launched KKVs are rows after every object and group member; they appear at t_s + 0.5 s per 16 (the sets in parallel); the ownship's in a cell of the block (auto: the target's side; a full block hands over to the other), at ... |
-| `test_kkv_launch_dispersion_ejection_speed` | test_sim.py | Launch dispersion, step 1 (user, 6 December 2026): the KKVs of one enemy salvo (one launch point, one instant) leave at ejection speeds drawn around eject_speed_mps (eject_speed_sigma_mps, from the scenario seed and the KKV's id: the same ... |
-| `test_kkv_launch_dispersion_ejection_direction` | test_sim.py | Launch dispersion, step 2 (user, 6 December 2026): the KKVs of one enemy salvo leave in directions tilted from the launch normal (eject_dir_sigma_deg per axis), their noses along them (tip-off), from the one launch point; without ... |
-| `test_kkv_launch_dispersion_ignition_delay` | test_sim.py | Launch dispersion, step 3 (user, 6 December 2026): each launched KKV ignites after its own delay, drawn around ignition_delay_s (ignition_sigma_s, at least 10 % of the nominal), its burn its delta-v over its own motor acceleration (step ... |
-| `test_kkv_launch_dispersion_motor_accel` | test_sim.py | Launch dispersion, step 4 (user, 6 December 2026): each launched KKV's main motor has its own acceleration, drawn around motor_accel_mps2 (motor_accel_sigma_pct, not clipped), its delta-v fixed: the burn lasts motor_dv_mps / that ... |
-| `test_kkv_pointing_jitter_law` | test_sim.py | KKV pointing jitter, J2 (user, 6 December 2026): per KKV and per axis the seeker's and the attitude control's sums of sines (0.5 deg each, 1 sigma): RMS sqrt(0.5^2 + 0.5^2) deg per axis over a long time, frequencies in 0.2-2 Hz, the same ... |
-| `test_kkv_launch_pitchover_and_burn` | test_sim.py | Phase 6, C3: a launched KKV slews from its ejection toward the predicted intercept point within its agility (360 deg/s, 360 deg/s2), ignites 10 / 75 s after its launch, thrusts 25 g along its real nose for 12.24 s (3 km/s), its pitch-over ... |
-| `test_kkv_launch_guidance_and_dacs` | test_sim.py | Phase 6, C4: the proportional navigation of a launched KKV starts at the end of its pitch-over; the DACS spends at most 1000 - 700 = 300 m/s during the burn and 1000 m/s in all; a target at constant velocity is hit (miss below 1 m), the ... |
-| `test_kkv_launch_truth_record` | test_sim.py | Phase 6, C5: Truth gives the record of each launched KKV (point C7): launch, ignition, end of pitch-over, end of burn (None until reached), motor delta-v spent (3 km/s after burn-out), DACS spent and budget empty, miss distance = miss_km x ... |
-| `test_kkv_launch_numpy_equals_numba` | test_sim.py | Phase 6, C6: a scenario with launched KKVs gives the same paths with the compiled kernels (sim.use_numba) and with the numpy code (the records to the bit on the desktop, the miss distances to rounding). |
-| `test_kkv_launch_enemy_intercepts_the_ship` | test_sim.py | Phase 6, C6: a KKV launched by an enemy ship at the ownship ("ship") ejects from its 10 m point, flies its pitch-over, burn and guidance, and hits NISO's centre of gravity (miss below 1 m), its DACS within budget. |
-| `test_kkv_launch_live_edit_resumes_as_a_full_run` | test_sim.py | Phase 6, C6: an edit of the launches while the run goes on (a launch added later, a target changed) takes the run up from the last checkpoint before the change (sim/live.resume) and gives the same truth as a full run of the edited scenario. |
-| `test_kkv_launch_attitude_in_truth` | test_sim.py | Phase 6, D1 (Q1): the attitude of a launched KKV (kkv_m) is recorded in Truth (att_ids, att_q) from its launch; the geometry's nose (G5) is its body Z, no longer its velocity relative to the ship; a checkpoint taken up gives the same ... |
-| `test_kkv_launch_in_the_editor_preview` | test_sim.py | Phase 6, E1 follow-up (user, 6 December 2026, option a): the editor's preview flies the launched KKVs (pitch-over, motor, DACS, guidance at fine steps up to their burn-out): a NISO salvo and an enemy KKV hit as in the real computation ... |
-| `test_standalone_kkv_attitude_thrust` | test_sim.py | Phase 6, D1 (Q2-Q4): a standalone KKV without waypoints flies the attitude type thrust: it starts with its nose on its velocity relative to the ship; under a burn its nose turns onto the burn's direction (KKV agility, rate never above ... |
-| `test_kkv_waypoints_use_the_kkv_agility` | test_sim.py | Phase 6, D1 (Q5): a KKV flying waypoints is bounded by the KKV agility (sim.kkv_launch.slew_rate_dps, slew_accel_dps2: 360 deg/s, 360 deg/s2), a SHIP by the ownship's repointing.*: a 180 deg turn asked at 300 deg/s is valid for a KKV only, ... |
+| `test_rv_launch_parameters` | test_sim.py | Phase 6, A1: [sim.rv_launch] is read and checked at load time; derived values of the flight (burn time 12.2 s, 300 m/s of DACS during the burn, 79.06 g at most, NISO layout 128 cells per block, 0.80 m gap, 17.20 m used along a 17.40 m ... |
+| `test_rv_launches_format` | test_sim.py | Phase 6, B1: the "launches" of the ownship and of a SHIP object are validated and normalised; the launched RVs get ids from the launcher's stable id ("ship/RV#<k>", "<id>/RV#<k>", k over the launches in list order); any target is ... |
+| `test_rv_launches_live_changes` | test_sim.py | Phase 6, B2: an edit of the launches restarts the live run at the launch time of the first RV it touches, compared RV by RV (a launch inserted before another renumbers the RVs after it); a rename of the ship changes nothing; ... |
+| `test_rv_launch_rows_and_cells` | test_sim.py | Phase 6, C1: the launched RVs are rows after every object and group member; they appear at t_s + 0.5 s per 16 (the sets in parallel); the ownship's in a cell of the block (auto: the target's side; a full block hands over to the other), at ... |
+| `test_rv_launch_dispersion_ejection_speed` | test_sim.py | Launch dispersion, step 1 (user, 6 December 2026): the RVs of one enemy salvo (one launch point, one instant) leave at ejection speeds drawn around eject_speed_mps (eject_speed_sigma_mps, from the scenario seed and the RV's id: the same ... |
+| `test_rv_launch_dispersion_ejection_direction` | test_sim.py | Launch dispersion, step 2 (user, 6 December 2026): the RVs of one enemy salvo leave in directions tilted from the launch normal (eject_dir_sigma_deg per axis), their noses along them (tip-off), from the one launch point; without ... |
+| `test_rv_launch_dispersion_ignition_delay` | test_sim.py | Launch dispersion, step 3 (user, 6 December 2026): each launched RV ignites after its own delay, drawn around ignition_delay_s (ignition_sigma_s, at least 10 % of the nominal), its burn its delta-v over its own motor acceleration (step ... |
+| `test_rv_launch_dispersion_motor_accel` | test_sim.py | Launch dispersion, step 4 (user, 6 December 2026): each launched RV's main motor has its own acceleration, drawn around motor_accel_mps2 (motor_accel_sigma_pct, not clipped), its delta-v fixed: the burn lasts motor_dv_mps / that ... |
+| `test_rv_pointing_jitter_law` | test_sim.py | RV pointing jitter, J2 (user, 6 December 2026): per RV and per axis the seeker's and the attitude control's sums of sines (0.5 deg each, 1 sigma): RMS sqrt(0.5^2 + 0.5^2) deg per axis over a long time, frequencies in 0.2-2 Hz, the same ... |
+| `test_rv_launch_pitchover_and_burn` | test_sim.py | Phase 6, C3: a launched RV slews from its ejection toward the predicted intercept point within its agility (360 deg/s, 360 deg/s2), ignites 10 / 75 s after its launch, thrusts 25 g along its real nose for 12.24 s (3 km/s), its pitch-over ... |
+| `test_rv_launch_guidance_and_dacs` | test_sim.py | Phase 6, C4: the proportional navigation of a launched RV starts at the end of its pitch-over; the DACS spends at most 1000 - 700 = 300 m/s during the burn and 1000 m/s in all; a target at constant velocity is hit (miss below 1 m), the ... |
+| `test_rv_launch_truth_record` | test_sim.py | Phase 6, C5: Truth gives the record of each launched RV (point C7): launch, ignition, end of pitch-over, end of burn (None until reached), motor delta-v spent (3 km/s after burn-out), DACS spent and budget empty, miss distance = miss_km x ... |
+| `test_rv_launch_numpy_equals_numba` | test_sim.py | Phase 6, C6: a scenario with launched RVs gives the same paths with the compiled kernels (sim.use_numba) and with the numpy code (the records to the bit on the desktop, the miss distances to rounding). |
+| `test_rv_launch_enemy_intercepts_the_ship` | test_sim.py | Phase 6, C6: an RV launched by an enemy ship at the ownship ("ship") ejects from its 10 m point, flies its pitch-over, burn and guidance, and hits NISO's centre of gravity (miss below 1 m), its DACS within budget. |
+| `test_rv_launch_live_edit_resumes_as_a_full_run` | test_sim.py | Phase 6, C6: an edit of the launches while the run goes on (a launch added later, a target changed) takes the run up from the last checkpoint before the change (sim/live.resume) and gives the same truth as a full run of the edited scenario. |
+| `test_rv_launch_attitude_in_truth` | test_sim.py | Phase 6, D1 (Q1): the attitude of a launched RV (rv_m) is recorded in Truth (att_ids, att_q) from its launch; the geometry's nose (G5) is its body Z, no longer its velocity relative to the ship; a checkpoint taken up gives the same ... |
+| `test_rv_launch_in_the_editor_preview` | test_sim.py | Phase 6, E1 follow-up (user, 6 December 2026, option a): the editor's preview flies the launched RVs (pitch-over, motor, DACS, guidance at fine steps up to their burn-out): a NISO salvo and an enemy RV hit as in the real computation ... |
+| `test_standalone_rv_attitude_thrust` | test_sim.py | Phase 6, D1 (Q2-Q4): a standalone RV without waypoints flies the attitude type thrust: it starts with its nose on its velocity relative to the ship; under a burn its nose turns onto the burn's direction (RV agility, rate never above ... |
+| `test_rv_waypoints_use_the_rv_agility` | test_sim.py | Phase 6, D1 (Q5): an RV flying waypoints is bounded by the RV agility (sim.rv_launch.slew_rate_dps, slew_accel_dps2: 360 deg/s, 360 deg/s2), a SHIP by the ownship's repointing.*: a 180 deg turn asked at 300 deg/s is valid for an RV only, ... |
 | `test_fa_scale_of_a_relieved_volume` | test_sinc_corrections.py | D7: a volume relieved in full makes no false alarm of its own; one relieved in part makes those of its own planned positions per face; a volume the relief did not touch is not scaled. |
 | `test_eclipse_rounded_up` | test_sinc_corrections.py | D1: the eclipse of the common S slots rounded UP on tool.cost_profile.eclipse_rho_step; 0 stays 0. |
 | `test_eclipse_in_the_instant_key` | test_sinc_corrections.py | D1: an instant profile planned with an eclipse is another profile than the one without. |
 | `test_state_range_rounded_down` | test_sinc_corrections.py | D6: the fast track cost shares the filter's steady state on a range rounded DOWN (prudent: larger angular errors), the look on a range rounded UP. |
-| `test_capability_follows_the_users_order_and_the_worst_plausible_class` | test_threat.py | Weights in the user's order (debris = decoy < generic = ST < ship << KKV); C = (1 - lam) expected + lam worst plausible (p >= p_min); probabilities normalised; an unknown class refused. |
+| `test_capability_follows_the_users_order_and_the_worst_plausible_class` | test_threat.py | Weights in the user's order (debris = decoy < generic = ST < ship << RV); C = (1 - lam) expected + lam worst plausible (p >= p_min); probabilities normalised; an unknown class refused. |
 | `test_intent_identity_order_and_behaviour_cues` | test_threat.py | Identity weights in the user's order (friendly = neutral < pending < unknown < suspect < hostile); the cues raise the intent by a noisy OR (an unknown that manoeuvres clearly: 1 - 0.5 x 0.4 = 0.8). |
 | `test_opportunity_closest_approach_and_prudent_distance` | test_threat.py | t_cpa, d_cpa of the straight relative motion; d* = d_cpa - k sigma; closing O = P x U; opening rho_open x proximity of the present distance; a still object is not closing. |
-| `test_score_examples_and_monotony` | test_threat.py | A hostile KKV closing on the ship is in the top level, a receding debris in the bottom one; S never decreases when one factor grows; the floors keep a debris on a collision course above zero. |
+| `test_score_examples_and_monotony` | test_threat.py | A hostile RV closing on the ship is in the top level, a receding debris in the bottom one; S never decreases when one factor grows; the floors keep a debris on a collision course above zero. |
 | `test_overrides` | test_threat.py | Friendly / neutral capped unless on a collision course; a kill assessment lifts S; designated S = 1. |
 | `test_levels_and_hysteresis` | test_threat.py | L_k for S in [k/n, (k+1)/n), S = 1 in the top level; from a previous level a track moves only when S passes the threshold by the hysteresis; a large jump moves at once. |
 | `test_level_parameter_sets` | test_threat.py | DI-4b: L0 and the top level as set; between, geometric for the period, zone and accuracies, linear for the Pd; the rank in P3 is the level; a level's own section overrides its keys; a level out of range refused. |
@@ -598,10 +598,10 @@ The scenario simulator (`test_sim.py`): it builds the flight and the truth, outs
 | `test_vanishing_target_lost` | test_track.py | A target that vanishes at 30 s: its track lost (missed Ku updates or its uncertainty), never dropped silently. |
 | `test_tws_then_ku_by_the_cms_level` | test_track.py | L0 (TWS: its volume revisits faster than the level's period): no Ku update, held by the search's detections; the CMS raising it to L6 switches it to Ku updates. |
 | `test_hand_over_between_faces` | test_track.py | A Ku track crossing from one face to the next is updated by whichever face sees it (no loss). |
-| `test_l10_given_by_the_cms_only` | test_track.py | L10 = L9 with a 0.1 s period, above the score's levels; the provisional CMS gives it to a close KKV at L9. |
+| `test_l10_given_by_the_cms_only` | test_track.py | L10 = L9 with a 0.1 s period, above the score's levels; the provisional CMS gives it to a close RV at L9. |
 | `test_plan_tws_track_costs_no_ku` | test_track.py | C: a track held in TWS (level <= 3, its volume revisiting fast enough, inside it) costs nothing on the Ku timeline in the plan; the same track at L5 is a Ku track. |
 | `test_characterisation_measures_only` | test_track.py | G1: the radar characterisation of a held target from its measures only: its S and Ku RCS near the truth's (15 dBsm, no fluctuation in this oracle), no manoeuvre detected on a constant-velocity target, its speed; the report carries no class ... |
-| `test_cms_classes_from_the_radar_measures` | test_track.py | G2: the CMS's probable classes from the radar's measures only (Bayes over the library, floor): a steady 0.135 m2 object that never manoeuvres reads DECOY; the same RCS fluctuating and manoeuvring reads KKV; a tiny fluctuating one DEBRIS; a ... |
+| `test_cms_classes_from_the_radar_measures` | test_track.py | G2: the CMS's probable classes from the radar's measures only (Bayes over the library, floor): a steady 0.135 m2 object that never manoeuvres reads DECOY; the same RCS fluctuating and manoeuvring reads RV; a tiny fluctuating one DEBRIS; a ... |
 | `test_cms_classes_reach_the_tracks` | test_track.py | G2 in the play: the radar's report carries measures only, the CMS's classes come back with its level (display); both engines alike (test_target_tracked... compares the whole tracks). |
 | `test_cms_behaviour_separation_and_manoeuvre` | test_track.py | G3: a track first seen young within sep_km of a known one is a separation (the cue on both, raising the intent); one born far, or seen first when old, is not; a manoeuvre statistic raises the score. |
 | `test_plots_show_the_measured_direction` | test_track.py | User 13 December 2026: a detection carries the direction the radar measured (its noise and the alignment bias), what the plot shows; never the oracle's true direction. |
@@ -636,14 +636,14 @@ The outputs of every case of the test bench, archived once in `tests/reference/V
 
 ### model
 
-The radar alone, without a mission: range of the long-range search waveform at 2.8 GHz on the boresight and at 70 deg of scan for the ST, KKV and SHIP classes; search positions per face at 2.7, 2.8 and 2.9 GHz; environment terms with the Sun, the Moon and the Earth on the boresight of face 0; Ku look and confirmation tables.
+The radar alone, without a mission: range of the long-range search waveform at 2.8 GHz on the boresight and at 70 deg of scan for the ST, RV and SHIP classes; search positions per face at 2.7, 2.8 and 2.9 GHz; environment terms with the Sun, the Moon and the Earth on the boresight of face 0; Ku look and confirmation tables.
 
 | Key figure | Value |
 |---|---|
 | WF-LRS range ST @ 0 deg (km) | 8942 |
 | WF-LRS range ST @ 70 deg (km) | 4976 |
-| WF-LRS range KKV @ 0 deg (km) | 745 |
-| WF-LRS range KKV @ 70 deg (km) | 414.6 |
+| WF-LRS range RV @ 0 deg (km) | 745 |
+| WF-LRS range RV @ 70 deg (km) | 414.6 |
 | WF-LRS range SHIP @ 0 deg (km) | 5857 |
 | WF-LRS range SHIP @ 70 deg (km) | 3259 |
 | positions per face @ 2.7 GHz | 1547 |
@@ -1041,7 +1041,7 @@ A sky in the ship frame: the Sun inside sector SUN, the Earth limb in sector EAR
 
 ### mission_target_library
 
-One sector per class of the target library (KKV, KKV retro, SHIP, DEBRIS, DECOY): RCS, fluctuation, coherence time and discrimination taken from the library.
+One sector per class of the target library (RV, RV retro, SHIP, DEBRIS, DECOY): RCS, fluctuation, coherence time and discrimination taken from the library.
 
 - Verdict: **NOK** (OK 108, ALERT 7, DEGRADED 0, NOK 9 constraints); NOK priorities: P4_1
 - Limiting resource: energy of F3, load 0.833 (ceiling 0.8)
@@ -1049,22 +1049,22 @@ One sector per class of the target library (KKV, KKV retro, SHIP, DEBRIS, DECOY)
 
 | Key figure | Value |
 |---|---|
-| T_KKV status | OK |
-| T_KKV RR est. (s) | 30.86 |
-| T_KKV range at worst scan (km) | 166 |
-| T_KKV positions short of range (%) | 100 |
-| T_KKV unscanned (%) | 0 |
-| T_KKV sky budget T_sys S (K) | 152.8 |
-| T_KKV blinded S (%) | 0 |
-| T_KKV flags | 1 |
-| T_KKV_RETRO status | OK |
-| T_KKV_RETRO RR est. (s) | 34.22 |
-| T_KKV_RETRO range at worst scan (km) | 370 |
-| T_KKV_RETRO positions short of range (%) | 100 |
-| T_KKV_RETRO unscanned (%) | 0 |
-| T_KKV_RETRO sky budget T_sys S (K) | 152.8 |
-| T_KKV_RETRO blinded S (%) | 0 |
-| T_KKV_RETRO flags | 1 |
+| T_RV status | OK |
+| T_RV RR est. (s) | 30.86 |
+| T_RV range at worst scan (km) | 166 |
+| T_RV positions short of range (%) | 100 |
+| T_RV unscanned (%) | 0 |
+| T_RV sky budget T_sys S (K) | 152.8 |
+| T_RV blinded S (%) | 0 |
+| T_RV flags | 1 |
+| T_RV_RETRO status | OK |
+| T_RV_RETRO RR est. (s) | 34.22 |
+| T_RV_RETRO range at worst scan (km) | 370 |
+| T_RV_RETRO positions short of range (%) | 100 |
+| T_RV_RETRO unscanned (%) | 0 |
+| T_RV_RETRO sky budget T_sys S (K) | 152.8 |
+| T_RV_RETRO blinded S (%) | 0 |
+| T_RV_RETRO flags | 1 |
 | T_SHIP status | OK |
 | T_SHIP RR est. (s) | 265.1 |
 | T_SHIP range at worst scan (km) | 6731 |
@@ -1105,15 +1105,15 @@ One sector per class of the target library (KKV, KKV retro, SHIP, DEBRIS, DECOY)
 | F4 S time | 0.06963 |
 | F4 Ku time | 0.0003121 |
 | F4 load (energy) | 0.4893 |
-| T_KKV confirmation mode | KU1+7 |
-| T_KKV_RETRO confirmation mode | KU1+7 |
+| T_RV confirmation mode | KU1+7 |
+| T_RV_RETRO confirmation mode | KU1+7 |
 | T_SHIP confirmation mode | KU1+7 |
 | T_DEBRIS confirmation mode | KU1+7 |
 | T_DECOY confirmation mode | KU1+7 |
 
 ### mission_environment
 
-An Earth cap at 21000 km (ship class, surface shadow and clutter, ionosphere: 50 TECU, 20000 nT), a KKV with a self-protection jammer at 500 km, a 10 m2 volume under stand-off jamming at 3000 km: environment terms, jammers and burn-through.
+An Earth cap at 21000 km (ship class, surface shadow and clutter, ionosphere: 50 TECU, 20000 nT), an RV with a self-protection jammer at 500 km, a 10 m2 volume under stand-off jamming at 3000 km: environment terms, jammers and burn-through.
 
 - Verdict: **NOK** (OK 92, ALERT 0, DEGRADED 0, NOK 3 constraints); NOK priorities: P2, P4_1
 - Limiting resource: energy of F2, load 0.346 (ceiling 0.8)
@@ -1129,14 +1129,14 @@ An Earth cap at 21000 km (ship class, surface shadow and clutter, ionosphere: 50
 | E_EARTH sky budget T_sys S (K) | 440.6 |
 | E_EARTH blinded S (%) | 10.64 |
 | E_EARTH flags | 6 |
-| E_KKV_SPJ status | OK |
-| E_KKV_SPJ RR est. (s) | 20 |
-| E_KKV_SPJ range at worst scan (km) | 507 |
-| E_KKV_SPJ positions short of range (%) | 0 |
-| E_KKV_SPJ unscanned (%) | 0 |
-| E_KKV_SPJ sky budget T_sys S (K) | 152 |
-| E_KKV_SPJ blinded S (%) | 0 |
-| E_KKV_SPJ flags | 2 |
+| E_RV_SPJ status | OK |
+| E_RV_SPJ RR est. (s) | 20 |
+| E_RV_SPJ range at worst scan (km) | 507 |
+| E_RV_SPJ positions short of range (%) | 0 |
+| E_RV_SPJ unscanned (%) | 0 |
+| E_RV_SPJ sky budget T_sys S (K) | 152 |
+| E_RV_SPJ blinded S (%) | 0 |
+| E_RV_SPJ flags | 2 |
 | E_JAMMED status | OK |
 | E_JAMMED RR est. (s) | 60 |
 | E_JAMMED range at worst scan (km) | 3002 |
@@ -1162,7 +1162,7 @@ An Earth cap at 21000 km (ship class, surface shadow and clutter, ionosphere: 50
 | F4 Ku time | 0.0001915 |
 | F4 load (energy) | 0.1049 |
 | E_EARTH confirmation mode | - |
-| E_KKV_SPJ confirmation mode | - |
+| E_RV_SPJ confirmation mode | - |
 | E_JAMMED confirmation mode | KU1+7 |
 
 ### mission_frames

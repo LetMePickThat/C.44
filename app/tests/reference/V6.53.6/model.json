@@ -5009,7 +5009,7 @@
    "target": "GENERIC",
    "wf": "WF-LRS"
   },
-  "S 2.7 GHz | 0.0 deg | KKV": {
+  "S 2.7 GHz | 0.0 deg | RV": {
    "burn_through_km": Infinity,
    "driver": "Detect-NONC",
    "frame": {
@@ -5164,7 +5164,7 @@
      "rcs_m2": 0.033910466825379335,
      "swerling": null,
      "t0_s": 2.120597848549752,
-     "type": "KKV"
+     "type": "RV"
     },
     "velocity_hypotheses": 4118,
     "velocity_hypotheses_1db": 2,
@@ -5176,7 +5176,7 @@
    "range_noise_km": 731.5338299650047,
    "snr_req_db": 20.799617097353764,
    "t_sys_k": 144.46431510192332,
-   "target": "KKV",
+   "target": "RV",
    "wf": "WF-LRS"
   },
   "S 2.7 GHz | 0.0 deg | SHIP": {
@@ -6029,7 +6029,7 @@
    "target": "GENERIC",
    "wf": "WF-LRS"
   },
-  "S 2.7 GHz | 30.0 deg | KKV": {
+  "S 2.7 GHz | 30.0 deg | RV": {
    "burn_through_km": Infinity,
    "driver": "Detect-NONC",
    "frame": {
@@ -6184,7 +6184,7 @@
      "rcs_m2": 0.033910466825379335,
      "swerling": null,
      "t0_s": 2.120597848549752,
-     "type": "KKV"
+     "type": "RV"
     },
     "velocity_hypotheses": 4118,
     "velocity_hypotheses_1db": 2,
@@ -6196,7 +6196,7 @@
    "range_noise_km": 687.4807114488664,
    "snr_req_db": 20.799617097353764,
    "t_sys_k": 144.46431510192332,
-   "target": "KKV",
+   "target": "RV",
    "wf": "WF-LRS"
   },
   "S 2.7 GHz | 30.0 deg | SHIP": {
@@ -7049,7 +7049,7 @@
    "target": "GENERIC",
    "wf": "WF-LRS"
   },
-  "S 2.7 GHz | 60.0 deg | KKV": {
+  "S 2.7 GHz | 60.0 deg | RV": {
    "burn_through_km": Infinity,
    "driver": "Detect-NONC",
    "frame": {
@@ -7204,7 +7204,7 @@
      "rcs_m2": 0.033910466825379335,
      "swerling": null,
      "t0_s": 2.120597848549752,
-     "type": "KKV"
+     "type": "RV"
     },
     "velocity_hypotheses": 4118,
     "velocity_hypotheses_1db": 2,
@@ -7216,7 +7216,7 @@
    "range_noise_km": 517.2725318348322,
    "snr_req_db": 20.799617097353764,
    "t_sys_k": 144.46431510192332,
-   "target": "KKV",
+   "target": "RV",
    "wf": "WF-LRS"
   },
   "S 2.7 GHz | 60.0 deg | SHIP": {
@@ -8069,7 +8069,7 @@
    "target": "GENERIC",
    "wf": "WF-LRS"
   },
-  "S 2.7 GHz | 70.0 deg | KKV": {
+  "S 2.7 GHz | 70.0 deg | RV": {
    "burn_through_km": Infinity,
    "driver": "Detect-NONC",
    "frame": {
@@ -8224,7 +8224,7 @@
      "rcs_m2": 0.033910466825379335,
      "swerling": null,
      "t0_s": 2.120597848549752,
-     "type": "KKV"
+     "type": "RV"
     },
     "velocity_hypotheses": 4118,
     "velocity_hypotheses_1db": 2,
@@ -8236,7 +8236,7 @@
    "range_noise_km": 407.1165459946796,
    "snr_req_db": 20.799617097353764,
    "t_sys_k": 144.46431510192332,
-   "target": "KKV",
+   "target": "RV",
    "wf": "WF-LRS"
   },
   "S 2.7 GHz | 70.0 deg | SHIP": {
@@ -9089,7 +9089,7 @@
    "target": "GENERIC",
    "wf": "WF-LRS"
   },
-  "S 2.7 GHz | 74.0 deg | KKV": {
+  "S 2.7 GHz | 74.0 deg | RV": {
    "burn_through_km": Infinity,
    "driver": "Detect-NONC",
    "frame": {
@@ -9244,7 +9244,7 @@
      "rcs_m2": 0.033910466825379335,
      "swerling": null,
      "t0_s": 2.120597848549752,
-     "type": "KKV"
+     "type": "RV"
     },
     "velocity_hypotheses": 4118,
     "velocity_hypotheses_1db": 2,
@@ -9256,7 +9256,7 @@
    "range_noise_km": 350.26174499176943,
    "snr_req_db": 20.799617097353764,
    "t_sys_k": 144.46431510192332,
-   "target": "KKV",
+   "target": "RV",
    "wf": "WF-LRS"
   },
   "S 2.7 GHz | 74.0 deg | SHIP": {
@@ -10109,7 +10109,7 @@
    "target": "GENERIC",
    "wf": "WF-LRS"
   },
-  "S 2.75 GHz | 0.0 deg | KKV": {
+  "S 2.75 GHz | 0.0 deg | RV": {
    "burn_through_km": Infinity,
    "driver": "Detect-NONC",
    "frame": {
@@ -10264,7 +10264,7 @@
      "rcs_m2": 0.033910466825379335,
      "swerling": null,
      "t0_s": 2.082041524030666,
-     "type": "KKV"
+     "type": "RV"
     },
     "velocity_hypotheses": 4118,
     "velocity_hypotheses_1db": 2,
@@ -10276,7 +10276,7 @@
    "range_noise_km": 738.276219775947,
    "snr_req_db": 20.799617097353764,
    "t_sys_k": 144.46431510192332,
-   "target": "KKV",
+   "target": "RV",
    "wf": "WF-LRS"
   },
   "S 2.75 GHz | 0.0 deg | SHIP": {
@@ -11129,7 +11129,7 @@
    "target": "GENERIC",
    "wf": "WF-LRS"
   },
-  "S 2.75 GHz | 30.0 deg | KKV": {
+  "S 2.75 GHz | 30.0 deg | RV": {
    "burn_through_km": Infinity,
    "driver": "Detect-NONC",
    "frame": {
@@ -11284,7 +11284,7 @@
      "rcs_m2": 0.033910466825379335,
      "swerling": null,
      "t0_s": 2.082041524030666,
-     "type": "KKV"
+     "type": "RV"
     },
     "velocity_hypotheses": 4118,
     "velocity_hypotheses_1db": 2,
@@ -11296,7 +11296,7 @@
    "range_noise_km": 693.8170731511186,
    "snr_req_db": 20.799617097353764,
    "t_sys_k": 144.46431510192332,
-   "target": "KKV",
+   "target": "RV",
    "wf": "WF-LRS"
   },
   "S 2.75 GHz | 30.0 deg | SHIP": {
@@ -12149,7 +12149,7 @@
    "target": "GENERIC",
    "wf": "WF-LRS"
   },
-  "S 2.75 GHz | 60.0 deg | KKV": {
+  "S 2.75 GHz | 60.0 deg | RV": {
    "burn_through_km": Infinity,
    "driver": "Detect-NONC",
    "frame": {
@@ -12304,7 +12304,7 @@
      "rcs_m2": 0.033910466825379335,
      "swerling": null,
      "t0_s": 2.082041524030666,
-     "type": "KKV"
+     "type": "RV"
     },
     "velocity_hypotheses": 4118,
     "velocity_hypotheses_1db": 2,
@@ -12316,7 +12316,7 @@
    "range_noise_km": 522.040121353955,
    "snr_req_db": 20.799617097353764,
    "t_sys_k": 144.46431510192332,
-   "target": "KKV",
+   "target": "RV",
    "wf": "WF-LRS"
   },
   "S 2.75 GHz | 60.0 deg | SHIP": {
@@ -13169,7 +13169,7 @@
    "target": "GENERIC",
    "wf": "WF-LRS"
   },
-  "S 2.75 GHz | 70.0 deg | KKV": {
+  "S 2.75 GHz | 70.0 deg | RV": {
    "burn_through_km": Infinity,
    "driver": "Detect-NONC",
    "frame": {
@@ -13324,7 +13324,7 @@
      "rcs_m2": 0.033910466825379335,
      "swerling": null,
      "t0_s": 2.082041524030666,
-     "type": "KKV"
+     "type": "RV"
     },
     "velocity_hypotheses": 4118,
     "velocity_hypotheses_1db": 2,
@@ -13336,7 +13336,7 @@
    "range_noise_km": 410.8688047299615,
    "snr_req_db": 20.799617097353764,
    "t_sys_k": 144.46431510192332,
-   "target": "KKV",
+   "target": "RV",
    "wf": "WF-LRS"
   },
   "S 2.75 GHz | 70.0 deg | SHIP": {
@@ -14189,7 +14189,7 @@
    "target": "GENERIC",
    "wf": "WF-LRS"
   },
-  "S 2.75 GHz | 74.0 deg | KKV": {
+  "S 2.75 GHz | 74.0 deg | RV": {
    "burn_through_km": Infinity,
    "driver": "Detect-NONC",
    "frame": {
@@ -14344,7 +14344,7 @@
      "rcs_m2": 0.033910466825379335,
      "swerling": null,
      "t0_s": 2.082041524030666,
-     "type": "KKV"
+     "type": "RV"
     },
     "velocity_hypotheses": 4118,
     "velocity_hypotheses_1db": 2,
@@ -14356,7 +14356,7 @@
    "range_noise_km": 353.48968390097747,
    "snr_req_db": 20.799617097353764,
    "t_sys_k": 144.46431510192332,
-   "target": "KKV",
+   "target": "RV",
    "wf": "WF-LRS"
   },
   "S 2.75 GHz | 74.0 deg | SHIP": {
@@ -15209,7 +15209,7 @@
    "target": "GENERIC",
    "wf": "WF-LRS"
   },
-  "S 2.8 GHz | 0.0 deg | KKV": {
+  "S 2.8 GHz | 0.0 deg | RV": {
    "burn_through_km": Infinity,
    "driver": "Detect-NONC",
    "frame": {
@@ -15364,7 +15364,7 @@
      "rcs_m2": 0.033910466825379335,
      "swerling": null,
      "t0_s": 2.0448622111015466,
-     "type": "KKV"
+     "type": "RV"
     },
     "velocity_hypotheses": 4118,
     "velocity_hypotheses_1db": 2,
@@ -15376,7 +15376,7 @@
    "range_noise_km": 744.9575887190198,
    "snr_req_db": 20.799617097353764,
    "t_sys_k": 144.46431510192332,
-   "target": "KKV",
+   "target": "RV",
    "wf": "WF-LRS"
   },
   "S 2.8 GHz | 0.0 deg | SHIP": {
@@ -16229,7 +16229,7 @@
    "target": "GENERIC",
    "wf": "WF-LRS"
   },
-  "S 2.8 GHz | 30.0 deg | KKV": {
+  "S 2.8 GHz | 30.0 deg | RV": {
    "burn_through_km": Infinity,
    "driver": "Detect-NONC",
    "frame": {
@@ -16384,7 +16384,7 @@
      "rcs_m2": 0.033910466825379335,
      "swerling": null,
      "t0_s": 2.0448622111015466,
-     "type": "KKV"
+     "type": "RV"
     },
     "velocity_hypotheses": 4118,
     "velocity_hypotheses_1db": 2,
@@ -16396,7 +16396,7 @@
    "range_noise_km": 700.0960886747831,
    "snr_req_db": 20.799617097353764,
    "t_sys_k": 144.46431510192332,
-   "target": "KKV",
+   "target": "RV",
    "wf": "WF-LRS"
   },
   "S 2.8 GHz | 30.0 deg | SHIP": {
@@ -17759,7 +17759,7 @@
    "target": "GENERIC",
    "wf": "WF-LRS"
   },
-  "S 2.8 GHz | 60.0 deg | KKV": {
+  "S 2.8 GHz | 60.0 deg | RV": {
    "burn_through_km": Infinity,
    "driver": "Detect-NONC",
    "frame": {
@@ -17914,7 +17914,7 @@
      "rcs_m2": 0.033910466825379335,
      "swerling": null,
      "t0_s": 2.0448622111015466,
-     "type": "KKV"
+     "type": "RV"
     },
     "velocity_hypotheses": 4118,
     "velocity_hypotheses_1db": 2,
@@ -17926,7 +17926,7 @@
    "range_noise_km": 526.7645610546948,
    "snr_req_db": 20.799617097353764,
    "t_sys_k": 144.46431510192332,
-   "target": "KKV",
+   "target": "RV",
    "wf": "WF-LRS"
   },
   "S 2.8 GHz | 60.0 deg | SHIP": {
@@ -18779,7 +18779,7 @@
    "target": "GENERIC",
    "wf": "WF-LRS"
   },
-  "S 2.8 GHz | 70.0 deg | KKV": {
+  "S 2.8 GHz | 70.0 deg | RV": {
    "burn_through_km": Infinity,
    "driver": "Detect-NONC",
    "frame": {
@@ -18934,7 +18934,7 @@
      "rcs_m2": 0.033910466825379335,
      "swerling": null,
      "t0_s": 2.0448622111015466,
-     "type": "KKV"
+     "type": "RV"
     },
     "velocity_hypotheses": 4118,
     "velocity_hypotheses_1db": 2,
@@ -18946,7 +18946,7 @@
    "range_noise_km": 414.58517474906284,
    "snr_req_db": 20.799617097353764,
    "t_sys_k": 144.46431510192332,
-   "target": "KKV",
+   "target": "RV",
    "wf": "WF-LRS"
   },
   "S 2.8 GHz | 70.0 deg | SHIP": {
@@ -19799,7 +19799,7 @@
    "target": "GENERIC",
    "wf": "WF-LRS"
   },
-  "S 2.8 GHz | 74.0 deg | KKV": {
+  "S 2.8 GHz | 74.0 deg | RV": {
    "burn_through_km": Infinity,
    "driver": "Detect-NONC",
    "frame": {
@@ -19954,7 +19954,7 @@
      "rcs_m2": 0.033910466825379335,
      "swerling": null,
      "t0_s": 2.0448622111015466,
-     "type": "KKV"
+     "type": "RV"
     },
     "velocity_hypotheses": 4118,
     "velocity_hypotheses_1db": 2,
@@ -19966,7 +19966,7 @@
    "range_noise_km": 356.67405840611735,
    "snr_req_db": 20.799617097353764,
    "t_sys_k": 144.46431510192332,
-   "target": "KKV",
+   "target": "RV",
    "wf": "WF-LRS"
   },
   "S 2.8 GHz | 74.0 deg | SHIP": {
@@ -20819,7 +20819,7 @@
    "target": "GENERIC",
    "wf": "WF-LRS"
   },
-  "S 2.88 GHz | 0.0 deg | KKV": {
+  "S 2.88 GHz | 0.0 deg | RV": {
    "burn_through_km": Infinity,
    "driver": "Detect-NONC",
    "frame": {
@@ -20974,7 +20974,7 @@
      "rcs_m2": 0.033910466825379335,
      "swerling": null,
      "t0_s": 1.9880604830153925,
-     "type": "KKV"
+     "type": "RV"
     },
     "velocity_hypotheses": 4118,
     "velocity_hypotheses_1db": 2,
@@ -20986,7 +20986,7 @@
    "range_noise_km": 750.6008664053098,
    "snr_req_db": 20.72923152833155,
    "t_sys_k": 144.46431510192332,
-   "target": "KKV",
+   "target": "RV",
    "wf": "WF-LRS"
   },
   "S 2.88 GHz | 0.0 deg | SHIP": {
@@ -21839,7 +21839,7 @@
    "target": "GENERIC",
    "wf": "WF-LRS"
   },
-  "S 2.88 GHz | 30.0 deg | KKV": {
+  "S 2.88 GHz | 30.0 deg | RV": {
    "burn_through_km": Infinity,
    "driver": "Detect-NONC",
    "frame": {
@@ -21994,7 +21994,7 @@
      "rcs_m2": 0.033910466825379335,
      "swerling": null,
      "t0_s": 1.9880604830153925,
-     "type": "KKV"
+     "type": "RV"
     },
     "velocity_hypotheses": 4118,
     "velocity_hypotheses_1db": 2,
@@ -22006,7 +22006,7 @@
    "range_noise_km": 705.3995270118179,
    "snr_req_db": 20.72923152833155,
    "t_sys_k": 144.46431510192332,
-   "target": "KKV",
+   "target": "RV",
    "wf": "WF-LRS"
   },
   "S 2.88 GHz | 30.0 deg | SHIP": {
@@ -22859,7 +22859,7 @@
    "target": "GENERIC",
    "wf": "WF-LRS"
   },
-  "S 2.88 GHz | 60.0 deg | KKV": {
+  "S 2.88 GHz | 60.0 deg | RV": {
    "burn_through_km": Infinity,
    "driver": "Detect-NONC",
    "frame": {
@@ -23014,7 +23014,7 @@
      "rcs_m2": 0.033910466825379335,
      "swerling": null,
      "t0_s": 1.9880604830153925,
-     "type": "KKV"
+     "type": "RV"
     },
     "velocity_hypotheses": 4118,
     "velocity_hypotheses_1db": 2,
@@ -23026,7 +23026,7 @@
    "range_noise_km": 530.7544691103465,
    "snr_req_db": 20.72923152833155,
    "t_sys_k": 144.46431510192332,
-   "target": "KKV",
+   "target": "RV",
    "wf": "WF-LRS"
   },
   "S 2.88 GHz | 60.0 deg | SHIP": {
@@ -23879,7 +23879,7 @@
    "target": "GENERIC",
    "wf": "WF-LRS"
   },
-  "S 2.88 GHz | 70.0 deg | KKV": {
+  "S 2.88 GHz | 70.0 deg | RV": {
    "burn_through_km": Infinity,
    "driver": "Detect-NONC",
    "frame": {
@@ -24034,7 +24034,7 @@
      "rcs_m2": 0.033910466825379335,
      "swerling": null,
      "t0_s": 1.9880604830153925,
-     "type": "KKV"
+     "type": "RV"
     },
     "velocity_hypotheses": 4118,
     "velocity_hypotheses_1db": 2,
@@ -24046,7 +24046,7 @@
    "range_noise_km": 417.1127528450386,
    "snr_req_db": 20.72923152833155,
    "t_sys_k": 144.46431510192332,
-   "target": "KKV",
+   "target": "RV",
    "wf": "WF-LRS"
   },
   "S 2.88 GHz | 70.0 deg | SHIP": {
@@ -24392,40 +24392,40 @@
   "S 2.88 GHz | 74.0 deg | DEBRIS": "ValueError: WF-LRS: scan 74.0 deg exceeds the 70 deg limit at 2.88 GHz",
   "S 2.88 GHz | 74.0 deg | DECOY": "ValueError: WF-LRS: scan 74.0 deg exceeds the 70 deg limit at 2.88 GHz",
   "S 2.88 GHz | 74.0 deg | GENERIC": "ValueError: WF-LRS: scan 74.0 deg exceeds the 70 deg limit at 2.88 GHz",
-  "S 2.88 GHz | 74.0 deg | KKV": "ValueError: WF-LRS: scan 74.0 deg exceeds the 70 deg limit at 2.88 GHz",
+  "S 2.88 GHz | 74.0 deg | RV": "ValueError: WF-LRS: scan 74.0 deg exceeds the 70 deg limit at 2.88 GHz",
   "S 2.88 GHz | 74.0 deg | SHIP": "ValueError: WF-LRS: scan 74.0 deg exceeds the 70 deg limit at 2.88 GHz",
   "S 2.88 GHz | 74.0 deg | ST": "ValueError: WF-LRS: scan 74.0 deg exceeds the 70 deg limit at 2.88 GHz",
   "S 2.9 GHz | 0.0 deg | DEBRIS": "ValueError: WF-LRS: 75 MHz at 2.9 GHz leaves the usable S band 2.6-2.93 GHz",
   "S 2.9 GHz | 0.0 deg | DECOY": "ValueError: WF-LRS: 75 MHz at 2.9 GHz leaves the usable S band 2.6-2.93 GHz",
   "S 2.9 GHz | 0.0 deg | GENERIC": "ValueError: WF-LRS: 75 MHz at 2.9 GHz leaves the usable S band 2.6-2.93 GHz",
-  "S 2.9 GHz | 0.0 deg | KKV": "ValueError: WF-LRS: 75 MHz at 2.9 GHz leaves the usable S band 2.6-2.93 GHz",
+  "S 2.9 GHz | 0.0 deg | RV": "ValueError: WF-LRS: 75 MHz at 2.9 GHz leaves the usable S band 2.6-2.93 GHz",
   "S 2.9 GHz | 0.0 deg | SHIP": "ValueError: WF-LRS: 75 MHz at 2.9 GHz leaves the usable S band 2.6-2.93 GHz",
   "S 2.9 GHz | 0.0 deg | ST": "ValueError: WF-LRS: 75 MHz at 2.9 GHz leaves the usable S band 2.6-2.93 GHz",
   "S 2.9 GHz | 30.0 deg | DEBRIS": "ValueError: WF-LRS: 75 MHz at 2.9 GHz leaves the usable S band 2.6-2.93 GHz",
   "S 2.9 GHz | 30.0 deg | DECOY": "ValueError: WF-LRS: 75 MHz at 2.9 GHz leaves the usable S band 2.6-2.93 GHz",
   "S 2.9 GHz | 30.0 deg | GENERIC": "ValueError: WF-LRS: 75 MHz at 2.9 GHz leaves the usable S band 2.6-2.93 GHz",
-  "S 2.9 GHz | 30.0 deg | KKV": "ValueError: WF-LRS: 75 MHz at 2.9 GHz leaves the usable S band 2.6-2.93 GHz",
+  "S 2.9 GHz | 30.0 deg | RV": "ValueError: WF-LRS: 75 MHz at 2.9 GHz leaves the usable S band 2.6-2.93 GHz",
   "S 2.9 GHz | 30.0 deg | SHIP": "ValueError: WF-LRS: 75 MHz at 2.9 GHz leaves the usable S band 2.6-2.93 GHz",
   "S 2.9 GHz | 30.0 deg | ST": "ValueError: WF-LRS: 75 MHz at 2.9 GHz leaves the usable S band 2.6-2.93 GHz",
   "S 2.9 GHz | 60.0 deg | DEBRIS": "ValueError: WF-LRS: 75 MHz at 2.9 GHz leaves the usable S band 2.6-2.93 GHz",
   "S 2.9 GHz | 60.0 deg | DECOY": "ValueError: WF-LRS: 75 MHz at 2.9 GHz leaves the usable S band 2.6-2.93 GHz",
   "S 2.9 GHz | 60.0 deg | GENERIC": "ValueError: WF-LRS: 75 MHz at 2.9 GHz leaves the usable S band 2.6-2.93 GHz",
-  "S 2.9 GHz | 60.0 deg | KKV": "ValueError: WF-LRS: 75 MHz at 2.9 GHz leaves the usable S band 2.6-2.93 GHz",
+  "S 2.9 GHz | 60.0 deg | RV": "ValueError: WF-LRS: 75 MHz at 2.9 GHz leaves the usable S band 2.6-2.93 GHz",
   "S 2.9 GHz | 60.0 deg | SHIP": "ValueError: WF-LRS: 75 MHz at 2.9 GHz leaves the usable S band 2.6-2.93 GHz",
   "S 2.9 GHz | 60.0 deg | ST": "ValueError: WF-LRS: 75 MHz at 2.9 GHz leaves the usable S band 2.6-2.93 GHz",
   "S 2.9 GHz | 70.0 deg | DEBRIS": "ValueError: WF-LRS: 75 MHz at 2.9 GHz leaves the usable S band 2.6-2.93 GHz",
   "S 2.9 GHz | 70.0 deg | DECOY": "ValueError: WF-LRS: 75 MHz at 2.9 GHz leaves the usable S band 2.6-2.93 GHz",
   "S 2.9 GHz | 70.0 deg | GENERIC": "ValueError: WF-LRS: 75 MHz at 2.9 GHz leaves the usable S band 2.6-2.93 GHz",
-  "S 2.9 GHz | 70.0 deg | KKV": "ValueError: WF-LRS: 75 MHz at 2.9 GHz leaves the usable S band 2.6-2.93 GHz",
+  "S 2.9 GHz | 70.0 deg | RV": "ValueError: WF-LRS: 75 MHz at 2.9 GHz leaves the usable S band 2.6-2.93 GHz",
   "S 2.9 GHz | 70.0 deg | SHIP": "ValueError: WF-LRS: 75 MHz at 2.9 GHz leaves the usable S band 2.6-2.93 GHz",
   "S 2.9 GHz | 70.0 deg | ST": "ValueError: WF-LRS: 75 MHz at 2.9 GHz leaves the usable S band 2.6-2.93 GHz",
   "S 2.9 GHz | 74.0 deg | DEBRIS": "ValueError: WF-LRS: scan 74.0 deg exceeds the 70 deg limit at 2.9 GHz",
   "S 2.9 GHz | 74.0 deg | DECOY": "ValueError: WF-LRS: scan 74.0 deg exceeds the 70 deg limit at 2.9 GHz",
   "S 2.9 GHz | 74.0 deg | GENERIC": "ValueError: WF-LRS: scan 74.0 deg exceeds the 70 deg limit at 2.9 GHz",
-  "S 2.9 GHz | 74.0 deg | KKV": "ValueError: WF-LRS: scan 74.0 deg exceeds the 70 deg limit at 2.9 GHz",
+  "S 2.9 GHz | 74.0 deg | RV": "ValueError: WF-LRS: scan 74.0 deg exceeds the 70 deg limit at 2.9 GHz",
   "S 2.9 GHz | 74.0 deg | SHIP": "ValueError: WF-LRS: scan 74.0 deg exceeds the 70 deg limit at 2.9 GHz",
   "S 2.9 GHz | 74.0 deg | ST": "ValueError: WF-LRS: scan 74.0 deg exceeds the 70 deg limit at 2.9 GHz",
-  "TEST-KU-CONF 13.6 GHz | 0.0 deg | KKV": {
+  "TEST-KU-CONF 13.6 GHz | 0.0 deg | RV": {
    "burn_through_km": Infinity,
    "driver": "Detect-COHE",
    "frame": null,
@@ -24581,7 +24581,7 @@
      "rcs_m2": 0.033910466825379335,
      "swerling": null,
      "t0_s": 0.4210010434620831,
-     "type": "KKV"
+     "type": "RV"
     },
     "velocity_hypotheses": 129,
     "velocity_hypotheses_1db": 2,
@@ -24593,10 +24593,10 @@
    "range_noise_km": 1861.5096280611176,
    "snr_req_db": 18.432253404810687,
    "t_sys_k": 230.7919548038089,
-   "target": "KKV",
+   "target": "RV",
    "wf": "TEST-KU-CONF"
   },
-  "TEST-KU-CONF 13.6 GHz | 50.0 deg | KKV": {
+  "TEST-KU-CONF 13.6 GHz | 50.0 deg | RV": {
    "burn_through_km": Infinity,
    "driver": "Detect-COHE",
    "frame": null,
@@ -24752,7 +24752,7 @@
      "rcs_m2": 0.033910466825379335,
      "swerling": null,
      "t0_s": 0.4210010434620831,
-     "type": "KKV"
+     "type": "RV"
     },
     "velocity_hypotheses": 129,
     "velocity_hypotheses_1db": 2,
@@ -24764,10 +24764,10 @@
    "range_noise_km": 1513.1907517124775,
    "snr_req_db": 18.432253404810687,
    "t_sys_k": 230.7919548038089,
-   "target": "KKV",
+   "target": "RV",
    "wf": "TEST-KU-CONF"
   },
-  "TEST-KU-CONF 13.6 GHz | 70.0 deg | KKV": {
+  "TEST-KU-CONF 13.6 GHz | 70.0 deg | RV": {
    "burn_through_km": Infinity,
    "driver": "Detect-COHE",
    "frame": null,
@@ -24923,7 +24923,7 @@
      "rcs_m2": 0.033910466825379335,
      "swerling": null,
      "t0_s": 0.4210010434620831,
-     "type": "KKV"
+     "type": "RV"
     },
     "velocity_hypotheses": 129,
     "velocity_hypotheses_1db": 2,
@@ -24935,10 +24935,10 @@
    "range_noise_km": 1035.9758252143324,
    "snr_req_db": 18.432253404810687,
    "t_sys_k": 230.7919548038089,
-   "target": "KKV",
+   "target": "RV",
    "wf": "TEST-KU-CONF"
   },
-  "TEST-KU-CONF 14.0 GHz | 0.0 deg | KKV": {
+  "TEST-KU-CONF 14.0 GHz | 0.0 deg | RV": {
    "burn_through_km": Infinity,
    "driver": "Detect-COHE",
    "frame": null,
@@ -25094,7 +25094,7 @@
      "rcs_m2": 0.033910466825379335,
      "swerling": null,
      "t0_s": 0.4089724422203093,
-     "type": "KKV"
+     "type": "RV"
     },
     "velocity_hypotheses": 129,
     "velocity_hypotheses_1db": 2,
@@ -25106,10 +25106,10 @@
    "range_noise_km": 1915.9463769366453,
    "snr_req_db": 18.432253404810687,
    "t_sys_k": 230.7919548038089,
-   "target": "KKV",
+   "target": "RV",
    "wf": "TEST-KU-CONF"
   },
-  "TEST-KU-CONF 14.0 GHz | 50.0 deg | KKV": {
+  "TEST-KU-CONF 14.0 GHz | 50.0 deg | RV": {
    "burn_through_km": Infinity,
    "driver": "Detect-COHE",
    "frame": null,
@@ -25265,7 +25265,7 @@
      "rcs_m2": 0.033910466825379335,
      "swerling": null,
      "t0_s": 0.4089724422203093,
-     "type": "KKV"
+     "type": "RV"
     },
     "velocity_hypotheses": 129,
     "velocity_hypotheses_1db": 2,
@@ -25277,10 +25277,10 @@
    "range_noise_km": 1557.4414951465228,
    "snr_req_db": 18.432253404810687,
    "t_sys_k": 230.7919548038089,
-   "target": "KKV",
+   "target": "RV",
    "wf": "TEST-KU-CONF"
   },
-  "TEST-KU-CONF 14.0 GHz | 70.0 deg | KKV": {
+  "TEST-KU-CONF 14.0 GHz | 70.0 deg | RV": {
    "burn_through_km": Infinity,
    "driver": "Detect-COHE",
    "frame": null,
@@ -25436,7 +25436,7 @@
      "rcs_m2": 0.033910466825379335,
      "swerling": null,
      "t0_s": 0.4089724422203093,
-     "type": "KKV"
+     "type": "RV"
     },
     "velocity_hypotheses": 129,
     "velocity_hypotheses_1db": 2,
@@ -25448,10 +25448,10 @@
    "range_noise_km": 1066.2660204025556,
    "snr_req_db": 18.432253404810687,
    "t_sys_k": 230.7919548038089,
-   "target": "KKV",
+   "target": "RV",
    "wf": "TEST-KU-CONF"
   },
-  "TEST-KU-CONF 14.4 GHz | 0.0 deg | KKV": {
+  "TEST-KU-CONF 14.4 GHz | 0.0 deg | RV": {
    "burn_through_km": Infinity,
    "driver": "Detect-COHE",
    "frame": null,
@@ -25607,7 +25607,7 @@
      "rcs_m2": 0.033910466825379335,
      "swerling": null,
      "t0_s": 0.3976120966030785,
-     "type": "KKV"
+     "type": "RV"
     },
     "velocity_hypotheses": 129,
     "velocity_hypotheses_1db": 2,
@@ -25619,10 +25619,10 @@
    "range_noise_km": 1915.2404455777953,
    "snr_req_db": 18.432253404810687,
    "t_sys_k": 230.7919548038089,
-   "target": "KKV",
+   "target": "RV",
    "wf": "TEST-KU-CONF"
   },
-  "TEST-KU-CONF 14.4 GHz | 50.0 deg | KKV": {
+  "TEST-KU-CONF 14.4 GHz | 50.0 deg | RV": {
    "burn_through_km": Infinity,
    "driver": "Detect-COHE",
    "frame": null,
@@ -25778,7 +25778,7 @@
      "rcs_m2": 0.033910466825379335,
      "swerling": null,
      "t0_s": 0.3976120966030785,
-     "type": "KKV"
+     "type": "RV"
     },
     "velocity_hypotheses": 129,
     "velocity_hypotheses_1db": 2,
@@ -25790,10 +25790,10 @@
    "range_noise_km": 1556.8676550171913,
    "snr_req_db": 18.432253404810687,
    "t_sys_k": 230.7919548038089,
-   "target": "KKV",
+   "target": "RV",
    "wf": "TEST-KU-CONF"
   },
-  "TEST-KU-CONF 14.4 GHz | 70.0 deg | KKV": {
+  "TEST-KU-CONF 14.4 GHz | 70.0 deg | RV": {
    "burn_through_km": Infinity,
    "driver": "Detect-COHE",
    "frame": null,
@@ -25949,7 +25949,7 @@
      "rcs_m2": 0.033910466825379335,
      "swerling": null,
      "t0_s": 0.3976120966030785,
-     "type": "KKV"
+     "type": "RV"
     },
     "velocity_hypotheses": 129,
     "velocity_hypotheses_1db": 2,
@@ -25961,10 +25961,10 @@
    "range_noise_km": 1064.3089428353223,
    "snr_req_db": 18.432253404810687,
    "t_sys_k": 230.7919548038089,
-   "target": "KKV",
+   "target": "RV",
    "wf": "TEST-KU-CONF"
   },
-  "TEST-KU-TRK 13.6 GHz | 0.0 deg | KKV": {
+  "TEST-KU-TRK 13.6 GHz | 0.0 deg | RV": {
    "burn_through_km": Infinity,
    "driver": "Track-ANG",
    "frame": null,
@@ -26119,7 +26119,7 @@
      "rcs_m2": 0.033910466825379335,
      "swerling": null,
      "t0_s": 0.4210010434620831,
-     "type": "KKV"
+     "type": "RV"
     },
     "velocity_hypotheses": 1,
     "velocity_hypotheses_1db": 1,
@@ -26131,10 +26131,10 @@
    "range_noise_km": 4810.55694491904,
    "snr_req_db": 9.855504319078609,
    "t_sys_k": 230.7919548038089,
-   "target": "KKV",
+   "target": "RV",
    "wf": "TEST-KU-TRK"
   },
-  "TEST-KU-TRK 13.6 GHz | 50.0 deg | KKV": {
+  "TEST-KU-TRK 13.6 GHz | 50.0 deg | RV": {
    "burn_through_km": Infinity,
    "driver": "Track-ANG",
    "frame": null,
@@ -26289,7 +26289,7 @@
      "rcs_m2": 0.033910466825379335,
      "swerling": null,
      "t0_s": 0.4210010434620831,
-     "type": "KKV"
+     "type": "RV"
     },
     "velocity_hypotheses": 1,
     "velocity_hypotheses_1db": 1,
@@ -26301,10 +26301,10 @@
    "range_noise_km": 3135.1440483082356,
    "snr_req_db": 13.694154384029913,
    "t_sys_k": 230.7919548038089,
-   "target": "KKV",
+   "target": "RV",
    "wf": "TEST-KU-TRK"
   },
-  "TEST-KU-TRK 13.6 GHz | 70.0 deg | KKV": {
+  "TEST-KU-TRK 13.6 GHz | 70.0 deg | RV": {
    "burn_through_km": Infinity,
    "driver": "Track-ANG",
    "frame": null,
@@ -26459,7 +26459,7 @@
      "rcs_m2": 0.033910466825379335,
      "swerling": null,
      "t0_s": 0.4210010434620831,
-     "type": "KKV"
+     "type": "RV"
     },
     "velocity_hypotheses": 1,
     "velocity_hypotheses_1db": 1,
@@ -26471,10 +26471,10 @@
    "range_noise_km": 1565.6891306822595,
    "snr_req_db": 19.17447062616826,
    "t_sys_k": 230.7919548038089,
-   "target": "KKV",
+   "target": "RV",
    "wf": "TEST-KU-TRK"
   },
-  "TEST-KU-TRK 14.0 GHz | 0.0 deg | KKV": {
+  "TEST-KU-TRK 14.0 GHz | 0.0 deg | RV": {
    "burn_through_km": Infinity,
    "driver": "Track-ANG",
    "frame": null,
@@ -26629,7 +26629,7 @@
      "rcs_m2": 0.033910466825379335,
      "swerling": null,
      "t0_s": 0.4089724422203093,
-     "type": "KKV"
+     "type": "RV"
     },
     "velocity_hypotheses": 1,
     "velocity_hypotheses_1db": 1,
@@ -26641,10 +26641,10 @@
    "range_noise_km": 5021.0972837471545,
    "snr_req_db": 9.6037217729182,
    "t_sys_k": 230.7919548038089,
-   "target": "KKV",
+   "target": "RV",
    "wf": "TEST-KU-TRK"
   },
-  "TEST-KU-TRK 14.0 GHz | 30.0 deg | KKV | RX -25 dB": {
+  "TEST-KU-TRK 14.0 GHz | 30.0 deg | RV | RX -25 dB": {
    "burn_through_km": Infinity,
    "driver": "Track-ANG",
    "frame": null,
@@ -26799,7 +26799,7 @@
      "rcs_m2": 0.033910466825379335,
      "swerling": null,
      "t0_s": 0.4089724422203093,
-     "type": "KKV"
+     "type": "RV"
     },
     "velocity_hypotheses": 1,
     "velocity_hypotheses_1db": 1,
@@ -26811,10 +26811,10 @@
    "range_noise_km": 4391.269127535901,
    "snr_req_db": 10.8531091390012,
    "t_sys_k": 230.7919548038089,
-   "target": "KKV",
+   "target": "RV",
    "wf": "TEST-KU-TRK"
   },
-  "TEST-KU-TRK 14.0 GHz | 30.0 deg | KKV | RX -30 dB": {
+  "TEST-KU-TRK 14.0 GHz | 30.0 deg | RV | RX -30 dB": {
    "burn_through_km": Infinity,
    "driver": "Track-ANG",
    "frame": null,
@@ -26969,7 +26969,7 @@
      "rcs_m2": 0.033910466825379335,
      "swerling": null,
      "t0_s": 0.4089724422203093,
-     "type": "KKV"
+     "type": "RV"
     },
     "velocity_hypotheses": 1,
     "velocity_hypotheses_1db": 1,
@@ -26981,10 +26981,10 @@
    "range_noise_km": 4194.737481034628,
    "snr_req_db": 10.8531091390012,
    "t_sys_k": 230.7919548038089,
-   "target": "KKV",
+   "target": "RV",
    "wf": "TEST-KU-TRK"
   },
-  "TEST-KU-TRK 14.0 GHz | 30.0 deg | KKV | RX -35 dB": {
+  "TEST-KU-TRK 14.0 GHz | 30.0 deg | RV | RX -35 dB": {
    "burn_through_km": Infinity,
    "driver": "Track-ANG",
    "frame": null,
@@ -27139,7 +27139,7 @@
      "rcs_m2": 0.033910466825379335,
      "swerling": null,
      "t0_s": 0.4089724422203093,
-     "type": "KKV"
+     "type": "RV"
     },
     "velocity_hypotheses": 1,
     "velocity_hypotheses_1db": 1,
@@ -27151,10 +27151,10 @@
    "range_noise_km": 4025.325626154264,
    "snr_req_db": 10.8531091390012,
    "t_sys_k": 230.7919548038089,
-   "target": "KKV",
+   "target": "RV",
    "wf": "TEST-KU-TRK"
   },
-  "TEST-KU-TRK 14.0 GHz | 50.0 deg | KKV": {
+  "TEST-KU-TRK 14.0 GHz | 50.0 deg | RV": {
    "burn_through_km": Infinity,
    "driver": "Track-ANG",
    "frame": null,
@@ -27309,7 +27309,7 @@
      "rcs_m2": 0.033910466825379335,
      "swerling": null,
      "t0_s": 0.4089724422203093,
-     "type": "KKV"
+     "type": "RV"
     },
     "velocity_hypotheses": 1,
     "velocity_hypotheses_1db": 1,
@@ -27321,10 +27321,10 @@
    "range_noise_km": 3272.3577426395627,
    "snr_req_db": 13.442371837869501,
    "t_sys_k": 230.7919548038089,
-   "target": "KKV",
+   "target": "RV",
    "wf": "TEST-KU-TRK"
   },
-  "TEST-KU-TRK 14.0 GHz | 70.0 deg | KKV": {
+  "TEST-KU-TRK 14.0 GHz | 70.0 deg | RV": {
    "burn_through_km": Infinity,
    "driver": "Track-ANG",
    "frame": null,
@@ -27479,7 +27479,7 @@
      "rcs_m2": 0.033910466825379335,
      "swerling": null,
      "t0_s": 0.4089724422203093,
-     "type": "KKV"
+     "type": "RV"
     },
     "velocity_hypotheses": 1,
     "velocity_hypotheses_1db": 1,
@@ -27491,10 +27491,10 @@
    "range_noise_km": 1634.2056123169411,
    "snr_req_db": 18.922688080007855,
    "t_sys_k": 230.7919548038089,
-   "target": "KKV",
+   "target": "RV",
    "wf": "TEST-KU-TRK"
   },
-  "TEST-KU-TRK 14.4 GHz | 0.0 deg | KKV": {
+  "TEST-KU-TRK 14.4 GHz | 0.0 deg | RV": {
    "burn_through_km": Infinity,
    "driver": "Track-ANG",
    "frame": null,
@@ -27649,7 +27649,7 @@
      "rcs_m2": 0.033910466825379335,
      "swerling": null,
      "t0_s": 0.3976120966030785,
-     "type": "KKV"
+     "type": "RV"
     },
     "velocity_hypotheses": 1,
     "velocity_hypotheses_1db": 1,
@@ -27661,10 +27661,10 @@
    "range_noise_km": 5087.987053041677,
    "snr_req_db": 9.359032644577969,
    "t_sys_k": 230.7919548038089,
-   "target": "KKV",
+   "target": "RV",
    "wf": "TEST-KU-TRK"
   },
-  "TEST-KU-TRK 14.4 GHz | 50.0 deg | KKV": {
+  "TEST-KU-TRK 14.4 GHz | 50.0 deg | RV": {
    "burn_through_km": Infinity,
    "driver": "Track-ANG",
    "frame": null,
@@ -27819,7 +27819,7 @@
      "rcs_m2": 0.033910466825379335,
      "swerling": null,
      "t0_s": 0.3976120966030785,
-     "type": "KKV"
+     "type": "RV"
     },
     "velocity_hypotheses": 1,
     "velocity_hypotheses_1db": 1,
@@ -27831,10 +27831,10 @@
    "range_noise_km": 3315.9512524608117,
    "snr_req_db": 13.197682709529271,
    "t_sys_k": 230.7919548038089,
-   "target": "KKV",
+   "target": "RV",
    "wf": "TEST-KU-TRK"
   },
-  "TEST-KU-TRK 14.4 GHz | 70.0 deg | KKV": {
+  "TEST-KU-TRK 14.4 GHz | 70.0 deg | RV": {
    "burn_through_km": Infinity,
    "driver": "Track-ANG",
    "frame": null,
@@ -27989,7 +27989,7 @@
      "rcs_m2": 0.033910466825379335,
      "swerling": null,
      "t0_s": 0.3976120966030785,
-     "type": "KKV"
+     "type": "RV"
     },
     "velocity_hypotheses": 1,
     "velocity_hypotheses_1db": 1,
@@ -28001,7 +28001,7 @@
    "range_noise_km": 1653.5458691387082,
    "snr_req_db": 18.67799895166762,
    "t_sys_k": 230.7919548038089,
-   "target": "KKV",
+   "target": "RV",
    "wf": "TEST-KU-TRK"
   }
  },
@@ -28555,7 +28555,7 @@
      },
      "nature": "SOJ"
     },
-    "SPJ_KKV": {
+    "SPJ_RV": {
      "Ku": {
       "erp_dbw_mhz": 5.0,
       "hi": 14.5,
@@ -28846,13 +28846,13 @@
    "14.0 GHz | DEBRIS": 0.5750662761942995,
    "14.0 GHz | DECOY": 1.1023038949767903,
    "14.0 GHz | GENERIC": 1.8185192383254527,
-   "14.0 GHz | KKV": 1.1023038949767903,
+   "14.0 GHz | RV": 1.1023038949767903,
    "14.0 GHz | SHIP": 7.568297818246782,
    "14.0 GHz | ST": 10.226285183640794,
    "2.8 GHz | DEBRIS": 0.6886127835352267,
    "2.8 GHz | DECOY": 1.319953168606993,
    "2.8 GHz | GENERIC": 2.1775848218798117,
-   "2.8 GHz | KKV": 1.319953168606993,
+   "2.8 GHz | RV": 1.319953168606993,
    "2.8 GHz | SHIP": 9.062653893975924,
    "2.8 GHz | ST": 12.245459344502835
   },
@@ -43630,7 +43630,7 @@
     "target_type": "GENERIC",
     "v_close_mps": 10000.0
    },
-   "KKV": {
+   "RV": {
     "accel_max_mps2": 98.0665,
     "aspect_offset_deg": 0.0,
     "aspect_policy": "frontal",
@@ -43744,7 +43744,7 @@
     "init_vt_sigma_mps": 1000.0,
     "length_m": 1.5,
     "maneuver_tau_s": 5.0,
-    "name": "KKV",
+    "name": "RV",
     "optics_cone_deg": 5.0,
     "optics_diameter_m": 0.3,
     "optics_f_ratio": 1.0,
@@ -43756,7 +43756,7 @@
     "rcs_spread_db": 3,
     "rotation_dps": 1.0,
     "swerling": null,
-    "target_type": "KKV",
+    "target_type": "RV",
     "v_close_mps": 25000.0
    },
    "SHIP": {

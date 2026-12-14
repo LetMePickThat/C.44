@@ -14,7 +14,7 @@
 - [Live architecture](live-architecture.md) — scenario editing as merged 8 Nov 2026 (aa86f67, rollback tag avant-RS-2026-11-08): approximate live preview + real computation on demand; the planned computation front (L4-L7) was dropped, L1-L3 exist (L2-L3 unused by the UI)
 - [VTK rendering checks](vtk-rendering-checks.md) — real window needed for pixel captures; OIT bypasses MSAA on translucent lines
 - [No embedded target](no-embedded-target.md) — fictional ship, never built: no on-board / certification target; perf only for the tool and the sim
-- [Performance risks](performance-risks.md) — will the final model fit a current PC: measured figures, ranked risks (6.4 radar in the loop HIGH, Pmiss time profile, MC, memory), remedies; target durations to decide; TEST_MOON_KKV_ATTACK exact 7287 s (table 5544 s)
+- [Performance risks](performance-risks.md) — will the final model fit a current PC: measured figures, ranked risks (6.4 radar in the loop HIGH, Pmiss time profile, MC, memory), remedies; target durations to decide; TEST_MOON_RV_ATTACK exact 7287 s (table 5544 s)
 - [Just-need allocation](just-need-allocation.md) — new_targets_per_rr / n_targets = peak to absorb, never reserved; P5 then P4 shed, never P1; coded V6.44.0 12 Nov 2026, tested in the N3s since
 - [Estimate vs exact](estimate-vs-exact.md) — DONE 12 Nov 2026: exact vs estimate on TEST_MOON_VELOCITY_FRAME t=0 (V6.45.0: -12/+6 % per face); memory bandwidth 50 -> 200 TB/s 13 Nov
 - [Step counter in runs](step-counter-in-runs.md) — every test / headless run shows step n, elapsed, stage live and in a progress file; long runs on the main PC
@@ -23,11 +23,11 @@
 - [No overfit on one model](no-overfit-one-model.md) — SER speed / method work checked on several models and both bands, never tuned on the F-117A alone; run_all skips S1 (2 Dec 2026)
 - [SER image scale per object](ser-image-scale-per-object.md) — (no note file: this line is the whole note) one constant scale per object across bands and aspects (cuts, bubbles); user 5 Dec 2026
 - [FR first](fr-first.md) — (no note file: this line is the whole note) SER calculator: work on the FR model first (3 Dec 2026)
-- [SER truth integration](ser-truth-integration.md) — (no note file: this line is the whole note) Truth RCS from calculator files per object (KKV -> FR default); 6 Dec: emitted freq, 0.5 deg, FR only, F-117A ignored; class offset removed with a file; KKV full attitude (thrust coupling) open
+- [SER truth integration](ser-truth-integration.md) — (no note file: this line is the whole note) Truth RCS from calculator files per object (RV -> FR default); 6 Dec: emitted freq, 0.5 deg, FR only, F-117A ignored; class offset removed with a file; RV full attitude (thrust coupling) open
 - [Radar no identity](radar-no-identity.md) — radar never classifies identity, only radar characterisation; CMS adds behaviour; truth ids never reach radar/loop/
 - [Real-time vision](realtime-vision.md) — target (user 7 Dec 2026): play the test scenario in RMP in real time up to x100, truth on/off vs CMS view, prep 1-2 h OK, +/-10 % vs exact; RMPv2 framed (RMPv2_specification.md), R0 done, next R1
 - [User runs computations](user-runs-computations.md) — never launch run_all / stage runs; prepare, then the user starts them from the GUI
-- [LIGHT planner](light-planner.md) — 11 Dec 2026: LIGHT v2 median x1.00 vs exact; levers c + a: KKV re-plans 19-22 s; lock removed; next lever b (Ku catalogue, ask values)
+- [LIGHT planner](light-planner.md) — 11 Dec 2026: LIGHT v2 median x1.00 vs exact; levers c + a: RV re-plans 19-22 s; lock removed; next lever b (Ku catalogue, ask values)
 - [Mission plans](mission-plans.md) — 11 Dec 2026: no base plan; all plans precomputed at scenario change instants, played at their instants; none -> RULES LIGHT online, said
 - [Standalone apps focus](standalone-apps-focus.md) — work on Radar Mission Preparation / Player, not the Radar Suite (rebuilt later)
 - [Unstable network](unstable-network.md) — internet drops often; small tasks, commit + push after each; resume from git status

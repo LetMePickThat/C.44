@@ -15,7 +15,7 @@ def _base() -> dict:
     return {"meta": {"name": "t", "epoch_utc": "2050-01-01T00:00:00Z", "duration_s": 600.0},
             "ship": {"orbit": {"type": "elements", "a_km": 7000.0, "e": 0.0, "i_deg": 51.6, "raan_deg": 0.0,
                                "argp_deg": 0.0, "nu_deg": 0.0}},
-            "objects": [{"id": "K1", "class": "KKV",
+            "objects": [{"id": "K1", "class": "RV",
                          "state": {"type": "relative", "range_km": 1000.0, "phi_deg": 0.0, "eps_deg": 0.0,
                                    "v_close_mps": 5000.0},
                          "manoeuvres": [{"type": "pn", "start_range_km": 100.0}]}],
@@ -108,7 +108,7 @@ def test_scenario_editor_forms(tmp_path):
     assert tab.messages.item(0).text() == "Scenario valid"
     tab.add_object()
     tab.add_group()
-    assert [o["id"] for o in tab.sc["objects"]] == ["KKV-1", "OBJ-1"] and tab.sc["groups"][0]["id"] == "GRP-1"
+    assert [o["id"] for o in tab.sc["objects"]] == ["RV-1", "OBJ-1"] and tab.sc["groups"][0]["id"] == "GRP-1"
     tab.tree.setCurrentItem(tab.n_obj.child(0))
     ml = tab.form_holder.findChild(ActionList)
     for t in ("impulse", "burn", "singer", "pn"):
@@ -133,7 +133,7 @@ def test_scenario_editor_forms(tmp_path):
 
 def test_scenario_editor_rcs_file():
     """Step F (F3): the form of an object and of a group offers its RCS file: the class's default (shown with its
-    model, FR for a KKV), every table of assets/truth/rcs, or the class's approximate model ("none"); the default writes no
+    model, FR for an RV), every table of assets/truth/rcs, or the class's approximate model ("none"); the default writes no
     key, the others the key rcs_file, and the scenario stays valid."""
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PyQt5.QtWidgets import QApplication, QComboBox
@@ -147,7 +147,7 @@ def test_scenario_editor_rcs_file():
         box = next(c for c in tab.form_holder.findChildren(QComboBox)
                    if any("class default" in c.itemText(k) for k in range(c.count())))
         items = [box.itemText(k) for k in range(box.count())]
-        if o["class"] == "KKV":
+        if o["class"] == "RV":
             assert items[0] == "class default (FR)"
         assert "FR" in items and "class model (approximate)" in items and "rcs_file" not in o
         box.setCurrentText("class model (approximate)")
@@ -161,9 +161,9 @@ def test_scenario_editor_rcs_file():
 
 
 def test_scenario_editor_launches():
-    """Phase 6, E1 (E1-1, E1-3 to E1-5): the ownship and a SHIP object launch KKVs from their action list ("+ launch":
-    1 KKV at the playback time, toward the first object / the ownship, block auto for the ownship only); the targets
-    offered are every row the validation accepts but the launcher and its own KKVs; another class keeps its launches
+    """Phase 6, E1 (E1-1, E1-3 to E1-5): the ownship and a SHIP object launch RVs from their action list ("+ launch":
+    1 RV at the playback time, toward the first object / the ownship, block auto for the ownship only); the targets
+    offered are every row the validation accepts but the launcher and its own RVs; another class keeps its launches
     shown, refused by the validation, until removed."""
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PyQt5.QtWidgets import QApplication, QPushButton
@@ -179,9 +179,9 @@ def test_scenario_editor_launches():
     ml, buttons = actions(tab)
     assert "+ launch" in buttons
     ml._add_launch()
-    assert tab.sc["ship"]["launches"] == [{"t_s": 0.0, "n": 1, "target": "KKV-1", "block": "auto"}]
+    assert tab.sc["ship"]["launches"] == [{"t_s": 0.0, "n": 1, "target": "RV-1", "block": "auto"}]
     assert tab.messages.item(0).text() == "Scenario valid"
-    assert ml.table.item(ml._row_of(tab.sc["ship"]["launches"][0]), 2).text() == "1 x KKV -> KKV-1, block auto"
+    assert ml.table.item(ml._row_of(tab.sc["ship"]["launches"][0]), 2).text() == "1 x RV -> RV-1, block auto"
     tab.add_object()
     tab.sc["objects"][1]["class"] = "SHIP"
     tab._rebuild_tree(select=("objects", 1))
@@ -191,10 +191,10 @@ def test_scenario_editor_launches():
     enemy = tab.sc["objects"][1]
     assert enemy["launches"] == [{"t_s": 0.0, "n": 1, "target": "ship"}]             # no block for an enemy
     offered = tab.launch_targets("OBJ-1")
-    assert {"ship", "KKV-1", "ship/KKV#0"} <= set(offered) and "OBJ-1" not in offered
-    assert "OBJ-1/KKV#0" not in offered and "ship/KKV#0" not in tab.launch_targets("ship")
+    assert {"ship", "RV-1", "ship/RV#0"} <= set(offered) and "OBJ-1" not in offered
+    assert "OBJ-1/RV#0" not in offered and "ship/RV#0" not in tab.launch_targets("ship")
     from ui.common.sim_view import shown_ship_name
-    assert tab._names()["ship/KKV#0"] == shown_ship_name(tab.sc) + "/KKV#0"
+    assert tab._names()["ship/RV#0"] == shown_ship_name(tab.sc) + "/RV#0"
     assert tab.messages.item(0).text() == "Scenario valid"
     enemy["class"] = "DECOY"                                                       # E1-5: kept, refused, removable
     tab._rebuild_tree(select=("objects", 1))
@@ -211,7 +211,7 @@ def test_scenario_editor_launches():
 def test_scenario_editor_launches_in_the_tree():
     """Phase 6, E1-2: each launch is a child of its ship in the Elements tree (time, count, target by its name),
     following the edits without rebuilding the tree; choosing it shows its ship's form with the launch's line
-    selected; Delete on it removes that launch; E1-6: a launched KKV picked in the 3D view chooses its launch."""
+    selected; Delete on it removes that launch; E1-6: a launched RV picked in the 3D view chooses its launch."""
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PyQt5.QtWidgets import QApplication
     app = QApplication.instance() or QApplication([])
@@ -222,11 +222,11 @@ def test_scenario_editor_launches_in_the_tree():
     ml._add_launch()
     ml._add_launch()
     las = tab.sc["ship"]["launches"]
-    assert tab.n_ship.childCount() == 2 and tab.n_ship.child(0).text(0) == "Launch 0 s: 1 x KKV -> KKV-1"
+    assert tab.n_ship.childCount() == 2 and tab.n_ship.child(0).text(0) == "Launch 0 s: 1 x RV -> RV-1"
     assert tab.tree.currentItem() is tab.n_ship and tab.form_holder.findChild(ActionList) is ml   # form kept
     las[1]["n"], las[1]["t_s"] = 16, 5.0
     tab._changed()
-    assert tab.n_ship.child(1).text(0) == "Launch 5 s: 16 x KKV -> KKV-1"
+    assert tab.n_ship.child(1).text(0) == "Launch 5 s: 16 x RV -> RV-1"
     tab.tree.setCurrentItem(tab.n_ship.child(1))
     ml = tab.form_holder.findChild(ActionList)
     assert ml.owner is tab.sc["ship"] and ml.current is las[1]
@@ -235,11 +235,11 @@ def test_scenario_editor_launches_in_the_tree():
     tab._changed(rebuild=("objects", 1))
     item = tab.n_obj.child(1)
     from ui.common.sim_view import shown_ship_name
-    assert item.childCount() == 1 and item.child(0).text(0) == f"Launch 1 s: 2 x KKV -> {shown_ship_name(tab.sc)}"
-    tab._pick_from_view("ship/KKV#9")                           # E1-6: the 9th KKV comes from the second launch
+    assert item.childCount() == 1 and item.child(0).text(0) == f"Launch 1 s: 2 x RV -> {shown_ship_name(tab.sc)}"
+    tab._pick_from_view("ship/RV#9")                           # E1-6: the 9th RV comes from the second launch
     assert tab.tree.currentItem() is tab.n_ship.child(1)
     assert tab.form_holder.findChild(ActionList).current is las[1]
-    tab._pick_from_view("OBJ-1/KKV#1")
+    tab._pick_from_view("OBJ-1/RV#1")
     assert tab.tree.currentItem() is item.child(0)
     tab.tree.setCurrentItem(tab.n_ship.child(0))
     tab.delete()
@@ -323,7 +323,7 @@ def test_impulse_and_burn_change_the_velocity(monkeypatch):
 def test_relative_state_groups_and_impact():
     """P6, P10, P11: a relative object starts range_km from the ship along its direction, closing at v_close; a group
     draws its members around the reference (seeded, same draw twice); an object aimed at the Earth impacts."""
-    rel = {"id": "R", "class": "KKV", "t_appear_s": 5.0,
+    rel = {"id": "R", "class": "RV", "t_appear_s": 5.0,
            "state": {"type": "relative", "range_km": 500.0, "phi_deg": 0.0, "eps_deg": 0.0, "v_close_mps": 3000.0,
                      "frame": "inertial"}}
     grp = {"id": "G", "class": "DECOY", "n": 50, "around": "R", "t_appear_s": 5.0, "pos_sigma_m": 1000.0,
@@ -347,21 +347,21 @@ def test_relative_state_groups_and_impact():
 
 def test_singer_statistics():
     """C4: the drawn Singer acceleration has the class's intensity (the velocity spread grows accordingly)."""
-    o = [{"id": f"S{k}", "class": "KKV", "manoeuvres": [{"type": "singer"}],
+    o = [{"id": f"S{k}", "class": "RV", "manoeuvres": [{"type": "singer"}],
           "state": {"type": "elements", "a_km": 7000.0, "e": 0.0, "i_deg": 51.6, "raan_deg": 30.0, "argp_deg": 0.0,
                     "nu_deg": 0.0}} for k in range(200)]
     tr = prop.propagate(_orbit_sc(2.0, o, step=0.1))
-    t = rm.TARGETS["KKV"]
+    t = rm.TARGETS["RV"]
     s = math.sqrt(t.accel_max_mps2 ** 2 / 3.0 * (1.0 + 4.0 * prop.tm.P_MAX - prop.tm.P0))
     dv = (tr.v_kms[-1, 1:] - tr.v_kms[-1, 0]) * 1e3                   # ~ a x 2 s while tau >> 2 s
     assert dv.std() / 2.0 == pytest.approx(s, rel=0.15)
 
 
 def test_pn_intercepts_the_ship():
-    """C5: a KKV closing from 300 km with a 200 m/s transverse error and PN from 200 km passes within a few metres;
+    """C5: an RV closing from 300 km with a 200 m/s transverse error and PN from 200 km passes within a few metres;
     without guidance it misses by ~ 200 m/s x range / v_close."""
     def sc(pn: bool) -> dict:
-        o = {"id": "K", "class": "KKV", "manoeuvres": [{"type": "pn", "start_range_km": 200.0}] if pn else [],
+        o = {"id": "K", "class": "RV", "manoeuvres": [{"type": "pn", "start_range_km": 200.0}] if pn else [],
              "state": {"type": "relative", "range_km": 300.0, "phi_deg": 40.0, "eps_deg": 10.0, "v_close_mps": 8000.0,
                        "v_transverse_mps": [200.0, 0.0], "frame": "inertial"}}
         return _orbit_sc(60.0, [o], step=0.01)
@@ -522,10 +522,10 @@ def test_target_tracking_unfinished_slew_and_ship_frame_state():
 
 
 def test_object_flies_waypoints_toward_the_ship(monkeypatch):
-    """G2 bis: a KKV flies waypoints too (its own agility since D1-Q5); aimed at "ship", its nose follows the ship."""
-    from truth import kkv_pointing as kpt       # the perfect aim (no pointing jitter, section 9)
+    """G2 bis: an RV flies waypoints too (its own agility since D1-Q5); aimed at "ship", its nose follows the ship."""
+    from truth import rv_pointing as kpt       # the perfect aim (no pointing jitter, section 9)
     monkeypatch.setattr(kpt, "KP", dataclasses.replace(kpt.KP, jitter=False))
-    k = {"id": "K", "class": "KKV",
+    k = {"id": "K", "class": "RV",
          "state": {"type": "relative", "range_km": 300.0, "phi_deg": 30.0, "eps_deg": 10.0, "v_close_mps": 5000.0,
                    "frame": "inertial"},
          "attitude": [{"t_s": 0.0, "attitude": _fixed()},
@@ -567,8 +567,8 @@ def test_face_of_rule():
 
 def test_hermite_states_between_records(monkeypatch):
     """G4: the cubic Hermite between the 1-s records stays within 1 m of the truth at every 0.1-s step (ship in orbit,
-    KKV under proportional navigation)."""
-    o = {"id": "K", "class": "KKV", "manoeuvres": [{"type": "pn", "start_range_km": 200.0}],
+    RV under proportional navigation)."""
+    o = {"id": "K", "class": "RV", "manoeuvres": [{"type": "pn", "start_range_km": 200.0}],
          "state": {"type": "relative", "range_km": 300.0, "phi_deg": 40.0, "eps_deg": 10.0, "v_close_mps": 8000.0,
                    "v_transverse_mps": [200.0, 0.0], "frame": "inertial"}}
     sc = _orbit_sc(40.0, [o], step=0.1)
@@ -584,13 +584,13 @@ def test_hermite_states_between_records(monkeypatch):
 
 
 def test_aspect_rcs_direction_and_structure(monkeypatch):
-    """G5-G7: a KKV closing on the ship (nose on its relative velocity) is seen nose on, its RCS the class table at 0
+    """G5-G7: an RV closing on the ship (nose on its relative velocity) is seen nose on, its RCS the class table at 0
     deg plus its offset; its direction in the ship frame is the one it was placed at; the structure loss is the face's
     blockage table; a GENERIC points its nose along its inertial velocity; a DEBRIS tumbles at its rotation rate; drawn
     offsets are reproducible and within the truncation."""
-    from truth import kkv_pointing as kpt       # the perfect aim (no pointing jitter, section 9)
+    from truth import rv_pointing as kpt       # the perfect aim (no pointing jitter, section 9)
     monkeypatch.setattr(kpt, "KP", dataclasses.replace(kpt.KP, jitter=False))
-    objs = [{"id": "K", "class": "KKV", "rcs_offset_db": 1.5, "rcs_file": "none",
+    objs = [{"id": "K", "class": "RV", "rcs_offset_db": 1.5, "rcs_file": "none",
              "state": {"type": "relative", "range_km": 500.0, "phi_deg": 45.0, "eps_deg": 5.0, "v_close_mps": 3000.0}},
             {"id": "G", "class": "GENERIC",
              "state": {"type": "relative", "range_km": 800.0, "phi_deg": 200.0, "eps_deg": 20.0, "v_close_mps": 500.0,
@@ -602,7 +602,7 @@ def test_aspect_rcs_direction_and_structure(monkeypatch):
     g = geo.geometry(sc, tr, np.array([0.0, 4.0, 36.0]))
     k, gi, d = (g.ids.index(x) for x in ("K", "G", "D"))
     assert g.aspect_deg[0, k] < 0.01 and g.range_rate_mps[0, k] == pytest.approx(-3000.0, abs=1.0)
-    tgt = rm.target_for_sector({"id": "K", "target_type": "KKV"})
+    tgt = rm.target_for_sector({"id": "K", "target_type": "RV"})
     # (a relative object starts from the ship's point, the apertures are 59 m from it: nose on within 0.01 deg)
     assert g.rcs_s_dbsm[0, k] == pytest.approx(tgt.aspect_table_db(g.f_s_ghz)[0] + 1.5, abs=1e-3)
     assert g.rcs_ku_dbsm[0, k] == pytest.approx(tgt.aspect_table_db(g.f_ku_ghz)[0] + 1.5, abs=1e-3)
@@ -631,7 +631,7 @@ def test_rcs_truth_table():
     between; linear in power between two frequencies; aspect(): a direction to the radar along the body +Z is el 0 az
     0, +X az 90, +Y el 90, the field along the body Y at the nose psi 0 (V), along X psi 90 deg (H)."""
     from truth import rcs_truth as rt
-    assert "FR" in rt.models() and rt.class_files().get("KKV") == "FR"
+    assert "FR" in rt.models() and rt.class_files().get("RV") == "FR"
     t = rt.table("FR")
     assert t.step == 0.5 and t.el[0] == -90.0 and t.el[-1] == 90.0 and t.az[0] == 0.0 and t.az[-1] == 359.5
     f, pv, ph, c = t.bands["Ku"]
@@ -659,14 +659,14 @@ def test_rcs_truth_table():
 
 
 def test_geometry_reads_the_rcs_files(monkeypatch):
-    """Step F (F-2, F-6, F-7): a KKV reads its RCS from its class's file (FR) by its full attitude: nose on the ship,
+    """Step F (F-2, F-6, F-7): an RV reads its RCS from its class's file (FR) by its full attitude: nose on the ship,
     the RCS is the table at the nose for the angle of the transmitted field (the owner face's e_v) from its V (body
     Y); a roll of 90 deg swaps V and H; no class offset, the scenario's rcs_offset_db added; rcs_file "none" gives
     the class model back; an unknown rcs_file is refused (the perfect aim: no pointing jitter)."""
     from truth import rcs_truth as rt
-    from truth import kkv_pointing as kpt
+    from truth import rv_pointing as kpt
     monkeypatch.setattr(kpt, "KP", dataclasses.replace(kpt.KP, jitter=False))
-    base = {"class": "KKV", "state": {"type": "relative", "range_km": 50.0, "phi_deg": 0.0, "eps_deg": 0.0,
+    base = {"class": "RV", "state": {"type": "relative", "range_km": 50.0, "phi_deg": 0.0, "eps_deg": 0.0,
                                       "v_close_mps": 0.0}}
     objs = [dict(base, id="A", attitude=[{"t_s": 0.0, "attitude": {"type": "target", "id": "ship", "roll_deg": 0.0}}]),
             dict(base, id="B", attitude=[{"t_s": 0.0, "attitude": {"type": "target", "id": "ship", "roll_deg": 90.0}}]),
@@ -704,7 +704,7 @@ def test_geometry_reads_the_rcs_files(monkeypatch):
         assert math.degrees(p_b[0]) == pytest.approx(math.degrees(psi_b), abs=0.01)
         assert got[0, b] == pytest.approx(t.dbsm(band, f, el_b, az_b, p_b)[0], abs=1e-6)
     # el / az of the radar in the body frame (user, 6 December 2026): the ones read in the table (A), given for a
-    # class model with a full attitude (W; N too: a standalone KKV flies the attitude type thrust, D1), none for a
+    # class model with a full attitude (W; N too: a standalone RV flies the attitude type thrust, D1), none for a
     # class model knowing its nose only (S, a ship without attitude); the preview agrees
     assert g.aspect_el_deg[0, a] == pytest.approx(el[0], abs=1e-9) and g.aspect_az_deg[0, a] == pytest.approx(az[0], abs=1e-9)
     cos_asp = math.cos(math.radians(g.aspect_el_deg[0, a])) * math.cos(math.radians(g.aspect_az_deg[0, a]))
@@ -721,21 +721,21 @@ def test_geometry_reads_the_rcs_files(monkeypatch):
     for j in (a, w, n, s_):
         assert np.allclose([lz.aspect_el_deg[kz][j], lz.aspect_az_deg[kz][j]],
                            [g.aspect_el_deg[0, j], g.aspect_az_deg[0, j]], atol=1e-9, equal_nan=True)
-    tgt = rm.target_for_sector({"id": "N", "target_type": "KKV"})
+    tgt = rm.target_for_sector({"id": "N", "target_type": "RV"})
     assert g.rcs_s_dbsm[0, n] == pytest.approx(tgt.aspect_table_db(g.f_s_ghz)[0] + g.rcs_offset_db[n], abs=0.05)
     bad = {"meta": {"name": "p", "epoch_utc": "2050-01-01T00:00:00Z", "duration_s": 2.0, "step_s": 0.1},
            "ship": sc["ship"], "objects": [dict(base, id="X", rcs_file="NOPE")], "groups": []}
     assert any("rcs_file must be one of" in e for e in scn.validate(bad))
 
 
-def test_kkv_pointing_jitter_in_geometry(monkeypatch, tmp_path):
-    """KKV pointing jitter, J4 (user, 6 December 2026): a KKV aiming at OWNSHIP no longer shows one frozen aspect:
+def test_rv_pointing_jitter_in_geometry(monkeypatch, tmp_path):
+    """RV pointing jitter, J4 (user, 6 December 2026): an RV aiming at OWNSHIP no longer shows one frozen aspect:
     its angle off the nose oscillates (0.71 deg per axis, 1 sigma) and its RCS read in the FR table varies; the same
     at every run; Truth.attitude and the geometry agree; the preview's geometry gives the same; the trajectory is
     unchanged; a journal keeps the terms; jitter = false gives the perfect aim back."""
     from truth import engine
-    from truth import kkv_pointing as kpt
-    objs = [{"id": "A", "class": "KKV", "state": {"type": "relative", "range_km": 50.0, "phi_deg": 0.0,
+    from truth import rv_pointing as kpt
+    objs = [{"id": "A", "class": "RV", "state": {"type": "relative", "range_km": 50.0, "phi_deg": 0.0,
                                                   "eps_deg": 0.0, "v_close_mps": 0.0},
              "attitude": [{"t_s": 0.0, "attitude": {"type": "target", "id": "ship", "roll_deg": 0.0}}]}]
     sc = _orbit_sc(20.0, objs, step=0.1)
@@ -908,7 +908,7 @@ def test_radar_drift_meter():
 def test_journal_roundtrip_and_summary(tmp_path):
     """N10-N13: a run writes the journal and the summary next to the scenario; the journal reads back the scenario,
     the truth (exactly), the geometry (float32) and the 100 Hz navigation; the summary agrees with the geometry."""
-    o = {"id": "K", "class": "KKV", "state": {"type": "relative", "range_km": 50.0, "phi_deg": 45.0, "eps_deg": 5.0,
+    o = {"id": "K", "class": "RV", "state": {"type": "relative", "range_km": 50.0, "phi_deg": 45.0, "eps_deg": 5.0,
                                               "v_close_mps": 3000.0}}
     sc = _orbit_sc(20.0, [o], step=0.1)
     sc["meta"]["log_nav"] = True
@@ -948,7 +948,7 @@ def test_manoeuvre_node():
     from ui.common.scenario_tab import ActionList, ScenarioTab
     from ui.common import maneuver_node as mn
     tab = ScenarioTab()
-    k = {"id": "K", "class": "KKV", "manoeuvres": [{"type": "impulse", "t_s": 20.0, "dv_mps": [0.0, 0.0, 0.0],
+    k = {"id": "K", "class": "RV", "manoeuvres": [{"type": "impulse", "t_s": 20.0, "dv_mps": [0.0, 0.0, 0.0],
                                                     "frame": "pnr"}],
          "state": {"type": "relative", "range_km": 300.0, "phi_deg": 40.0, "eps_deg": 10.0, "v_close_mps": 100.0}}
     sc = _orbit_sc(60.0, [k], step=0.1)
@@ -1009,10 +1009,10 @@ def test_multitracks():
     stays apart; a zoom in splits them; a click on one shows its members in the Info box."""
     app = _qt()
     from ui.common import sim_view as sv
-    objs = [{"id": f"K{k}", "class": "KKV", "identity": "hostile",
+    objs = [{"id": f"K{k}", "class": "RV", "identity": "hostile",
              "state": {"type": "relative", "range_km": 500.0 + 0.2 * k, "phi_deg": 30.0, "eps_deg": 10.0,
                        "v_close_mps": 0.0}} for k in range(4)]
-    objs.append({"id": "F", "class": "KKV", "identity": "friendly",
+    objs.append({"id": "F", "class": "RV", "identity": "friendly",
                  "state": {"type": "relative", "range_km": 500.3, "phi_deg": 30.0, "eps_deg": 10.0, "v_close_mps": 0.0}})
     sc = _orbit_sc(20.0, objs, step=0.1)
     tr = prop.propagate(sc)
@@ -1021,16 +1021,16 @@ def test_multitracks():
     v.show_run(sc, tr, geo.geometry(sc, tr), "test")
     v.set_time(5.0)
     cl = v._multitracks(*v._mt_input)
-    assert [(c["ident"], c["cls"], len(c["k"])) for c in cl] == [("hostile", "KKV", 4)]
-    assert sv.DYN + "sym_multi_hostile_KKV.png" in v._dyn and v._lab[sv.DYN + "mt_n_hostile"]._last == ["4"]
-    assert any(b.startswith("4 x KKV") for b in v._lab[sv.DYN + "labels"]._last)
+    assert [(c["ident"], c["cls"], len(c["k"])) for c in cl] == [("hostile", "RV", 4)]
+    assert sv.DYN + "sym_multi_hostile_RV.png" in v._dyn and v._lab[sv.DYN + "mt_n_hostile"]._last == ["4"]
+    assert any(b.startswith("4 x RV") for b in v._lab[sv.DYN + "labels"]._last)
     assert len(v._screen_src[sv.DYN + "planned"][1]) == 2   # one path for the multitrack, one for F (not one per
     # member; the path's counts: it is drawn dashed)
     v.set_view("global")                        # (the lines of sight removed with their switch, user 13 Dec 2026)
     v.set_time(5.0)
     key = next(iter(v._mt_click))
     v.select(key)
-    assert v.info.toPlainText().startswith("name	4 x KKV") and "K3	" in v.info.toPlainText()
+    assert v.info.toPlainText().startswith("name	4 x RV") and "K3	" in v.info.toPlainText()
     v.select("K1")                                      # a member selected: the square around its multitrack
     assert np.allclose(v._sel_pt, v._mt_of["K1"])
     c = cl[0]["q"]
@@ -1072,7 +1072,7 @@ def test_grouping_toggle():
     each view keeps its own setting."""
     app = _qt()
     from ui.common import sim_view as sv
-    objs = [{"id": f"K{k}", "class": "KKV", "identity": "hostile",
+    objs = [{"id": f"K{k}", "class": "RV", "identity": "hostile",
              "state": {"type": "relative", "range_km": 500.0 + 0.2 * k, "phi_deg": 30.0, "eps_deg": 10.0,
                        "v_close_mps": 0.0}} for k in range(4)]
     sc = _orbit_sc(20.0, objs, step=0.1)
@@ -1084,9 +1084,9 @@ def test_grouping_toggle():
     assert v.cb_grouping.isChecked() and v.cb_grouping.isEnabled() and v._mt_click
     v.cb_grouping.setChecked(False)
     assert not v._mt_click and v._mt_input is None and not v._mt_of
-    multi = v._dyn.get(sv.DYN + "sym_multi_hostile_KKV.png")
+    multi = v._dyn.get(sv.DYN + "sym_multi_hostile_RV.png")
     assert multi is None or not multi[2].GetVisibility()           # (the multitrack symbol hidden)
-    assert v._dyn[sv.DYN + "sym_hostile_KKV.png"][0] == 4          # (the four on their own)
+    assert v._dyn[sv.DYN + "sym_hostile_RV.png"][0] == 4          # (the four on their own)
     v.set_view("ship")                                  # each view its own setting: on there
     assert v.cb_grouping.isChecked()
     v.set_view("global")
@@ -1109,7 +1109,7 @@ def test_tree_and_view_selection():
     from ui.common.scenario_tab import ScenarioTab
     from ui.common.sim_view import OWNSHIP
     tab = ScenarioTab()
-    objs = [{"id": "A", "class": "KKV", "state": {"type": "relative", "range_km": 300.0, "phi_deg": 30.0,
+    objs = [{"id": "A", "class": "RV", "state": {"type": "relative", "range_km": 300.0, "phi_deg": 30.0,
                                                    "eps_deg": 10.0, "v_close_mps": 0.0}}]
     grp = [{"id": "G", "class": "DECOY", "n": 3, "around": "A", "pos_sigma_m": 50000.0, "vel_sigma_mps": 0.0}]
     sc = _orbit_sc(20.0, objs, grp, step=0.1)
@@ -1152,7 +1152,7 @@ def test_manoeuvre_mark_selects_everywhere():
     from ui.common.scenario_tab import ActionList, ScenarioTab
     from ui.common.sim_view import OWNSHIP
     tab = ScenarioTab()
-    objs = [{"id": "A", "class": "KKV", "state": {"type": "relative", "range_km": 300.0, "phi_deg": 30.0,
+    objs = [{"id": "A", "class": "RV", "state": {"type": "relative", "range_km": 300.0, "phi_deg": 30.0,
                                                    "eps_deg": 10.0, "v_close_mps": 0.0},
              "manoeuvres": [{"type": "impulse", "t_s": 8.0, "dv_mps": [1.0, 0.0, 0.0], "frame": "pnr"},
                             {"type": "impulse", "t_s": 14.0, "dv_mps": [0.0, 1.0, 0.0], "frame": "pnr"}]}]
@@ -1226,7 +1226,7 @@ def test_event_marks_follow_the_classification():
     app = _qt()
     from vtkmodules.util.numpy_support import vtk_to_numpy
     from ui.common import sim_view as sv
-    o = {"id": "K", "class": "KKV", "identity": "hostile", "t_appear_s": 5.0,
+    o = {"id": "K", "class": "RV", "identity": "hostile", "t_appear_s": 5.0,
          "manoeuvres": [{"type": "impulse", "t_s": 10.0, "dv_mps": [1.0, 0.0, 0.0], "frame": "pnr"}],
          "state": {"type": "relative", "range_km": 300.0, "phi_deg": 30.0, "eps_deg": 10.0, "v_close_mps": 0.0}}
     sc = _orbit_sc(20.0, [o], step=0.1)
@@ -1279,7 +1279,7 @@ def test_state_to_elements():
 
 def test_action_list():
     """W1-W3: the attitude waypoints and the manoeuvres read as one chronological list (time, type, parameters), the
-    waypoints sorted by time in the scenario (the first without a slew rate); an object of class KKV flies waypoints
+    waypoints sorted by time in the scenario (the first without a slew rate); an object of class RV flies waypoints
     on demand (toward the ship by default) and goes back to its class attitude without them."""
     app = _qt()
     from ui.common.scenario_tab import ActionList, FormWidget, ScenarioTab
@@ -1313,7 +1313,7 @@ def test_action_list():
         wl.select(r)
         wl._remove()
     assert [w["t_s"] for w in tab.sc["ship"]["attitude"]] == [0.0] and tab.sc["ship"]["manoeuvres"] == []
-    tab.add_object()                                    # KKV-1
+    tab.add_object()                                    # RV-1
     tab.tree.setCurrentItem(tab.n_obj.child(0))
     wl = tab.form_holder.findChild(ActionList)
     o = tab.sc["objects"][0]
@@ -1332,7 +1332,7 @@ def test_sim_view_offscreen(tmp_path):
     journal."""
     app = _qt()
     from ui.common.sim_view import CENTRAL, DYN, OWNSHIP, VIEW_COLORS, VIEW_PROFILES, VOL, SimView
-    objs = [{"id": "K", "class": "KKV", "t_appear_s": 2.0, "manoeuvres": [{"type": "pn", "start_range_km": 30.0}],
+    objs = [{"id": "K", "class": "RV", "t_appear_s": 2.0, "manoeuvres": [{"type": "pn", "start_range_km": 30.0}],
              "state": {"type": "relative", "range_km": 60.0, "phi_deg": 45.0, "eps_deg": 5.0, "v_close_mps": 4000.0}},
             {"id": "D", "class": "DEBRIS", "state": {"type": "relative", "range_km": 300.0, "phi_deg": 200.0,
                                                      "eps_deg": -10.0, "v_close_mps": 0.0}}]
@@ -1817,9 +1817,9 @@ def test_geometry_seen_from_the_apertures():
 
 def test_lunar_interception_scenario_loads():
     """The lunar scenario (scenarios/TEST_MOON_INTERCEPTION.json, user 29 October 2026): OWNSHIP in a low circular orbit;
-    SHIP_1 on an orbit at 20 deg of OWNSHIP's plane, passing it near 900 s; 20 KKV fired by SHIP_1 at 300 s with a
-    5000 m/s impulse and terminal guidance on OWNSHIP; OWNSHIP's answer 15 s later, 15 friendly KKV launched around
-    it at 6500 m/s with terminal guidance on SHIP_1 (pn target). Every KKV reaches its target (miss < 1 m)."""
+    SHIP_1 on an orbit at 20 deg of OWNSHIP's plane, passing it near 900 s; 20 RV fired by SHIP_1 at 300 s with a
+    5000 m/s impulse and terminal guidance on OWNSHIP; OWNSHIP's answer 15 s later, 15 friendly RV launched around
+    it at 6500 m/s with terminal guidance on SHIP_1 (pn target). Every RV reaches its target (miss < 1 m)."""
     sc = scn.load(os.path.join(os.path.dirname(__file__), "..", "scenarios", "TEST_MOON_INTERCEPTION.json"))
     assert sc["central_body"] == "moon" and sc["ship"]["orbit"]["e"] == pytest.approx(0.0, abs=1e-12)   # (P73 axes)
     tr = prop.propagate(sc)
@@ -1830,16 +1830,16 @@ def test_lunar_interception_scenario_loads():
     g1, g2 = sc["groups"]
     imp1 = next(m for m in g1["manoeuvres"] if m["type"] == "impulse")
     imp2 = next(m for m in g2["manoeuvres"] if m["type"] == "impulse")
-    assert g1["n"] == 20 and g1["class"] == "KKV" and g1["t_appear_s"] == 300.0
+    assert g1["n"] == 20 and g1["class"] == "RV" and g1["t_appear_s"] == 300.0
     assert np.linalg.norm(imp1["dv_mps"]) == pytest.approx(5000.0, abs=0.01)
     assert g2["n"] == 15 and g2["around"] == "ship" and g2["identity"] == "friendly" and g2["t_appear_s"] == 315.0
     assert np.linalg.norm(imp2["dv_mps"]) == pytest.approx(6500.0, abs=0.01)
     assert next(m for m in g2["manoeuvres"] if m["type"] == "pn")["target"] == "SHIP_1"
-    for grp in ("KKV#", "KKV_OS#"):
+    for grp in ("RV#", "RV_OS#"):
         rows = [i for i, x in enumerate(tr.ids) if x.startswith(grp)]
         assert np.isfinite(tr.miss_km[rows]).all() and tr.miss_km[rows].max() < 1e-3
     bad = copy.deepcopy(sc)                              # a pn target must exist and not be the row itself
-    next(m for m in bad["groups"][1]["manoeuvres"] if m["type"] == "pn")["target"] = "KKV_OS#3"
+    next(m for m in bad["groups"][1]["manoeuvres"] if m["type"] == "pn")["target"] = "RV_OS#3"
     assert any("pn target" in e for e in scn.validate(bad))
 
 
@@ -2016,7 +2016,7 @@ def test_scenario_tab_layout():
     tab.sc["objects"][0]["class"] = "NOPE"
     tab._validate()
     assert "problem" in tab.status.text() and tab.messages.count() >= 1
-    tab.sc["objects"][0]["class"] = "KKV"
+    tab.sc["objects"][0]["class"] = "RV"
     tab._validate()
     sc = scn.normalise(tab.sc)
     tr = prop.propagate(sc)
@@ -2173,9 +2173,9 @@ def test_affected_rows():
     def deb(i, nu, **kw):
         return {"id": f"D{i}", "class": "DEBRIS", **kw, "state": {"type": "elements", "a_km": 7100.0, "e": 0.0,
                 "i_deg": 51.6, "raan_deg": 30.0, "argp_deg": 0.0, "nu_deg": nu}}
-    kkv = {"id": "K", "class": "KKV", "manoeuvres": [{"type": "pn", "start_range_km": 30.0}],
+    rv = {"id": "K", "class": "RV", "manoeuvres": [{"type": "pn", "start_range_km": 30.0}],
            "state": {"type": "relative", "range_km": 60.0, "phi_deg": 45.0, "eps_deg": 5.0, "v_close_mps": 4000.0}}
-    sc = _orbit_sc(300.0, [deb(1, 2.0), deb(2, 4.0), kkv], step=0.1)
+    sc = _orbit_sc(300.0, [deb(1, 2.0), deb(2, 4.0), rv], step=0.1)
     sc["ship"]["attitude"] = [{"t_s": 0.0, "attitude": {"type": "target", "id": "D2", "roll_deg": 0.0}}]
     sc = scn.normalise(sc)
     base = prop.propagate(sc)
@@ -2204,13 +2204,13 @@ def test_affected_rows():
     assert live.affected_rows(sc, edit(lambda s: s["meta"].__setitem__("step_s", 0.2))) is None
 
 
-def test_kkv_launch_parameters():
-    """Phase 6, A1: [sim.kkv_launch] is read and checked at load time; derived values of the flight (burn time
+def test_rv_launch_parameters():
+    """Phase 6, A1: [sim.rv_launch] is read and checked at load time; derived values of the flight (burn time
     12.2 s, 300 m/s of DACS during the burn, 79.06 g at most, NISO layout 128 cells per block, 0.80 m gap, 17.20 m
     used along a 17.40 m deck); an inconsistent file is refused with a clear message."""
     from infra.params import ParamError
-    from truth import kkv_launch as kl
-    k = kl.KKV
+    from truth import rv_launch as kl
+    k = kl.RV
     g = 9.80665
     assert k.motor_accel_mps2 == pytest.approx(25 * g) and k.dacs_accel_mps2 == pytest.approx(75 * g)
     assert k.burn_time_s == pytest.approx(3000.0 / (25 * g)) and 12.2 < k.burn_time_s < 12.3
@@ -2230,24 +2230,24 @@ def test_kkv_launch_parameters():
     assert kl.load(getter(dacs_reserve_mps=1000.0)).dacs_in_burn_mps == 0.0   # the whole budget kept: allowed
 
 
-def test_kkv_launches_format():
+def test_rv_launches_format():
     """Phase 6, B1: the "launches" of the ownship and of a SHIP object are validated and normalised; the launched
-    KKVs get ids from the launcher's stable id ("ship/KKV#<k>", "<id>/KKV#<k>", k over the launches in list order);
-    any target is allowed except the launcher and its own KKVs (an enemy ship may fire at the ownship's KKVs);
-    block for the ownship only; a renamed SHIP takes its KKV ids along in the targets."""
+    RVs get ids from the launcher's stable id ("ship/RV#<k>", "<id>/RV#<k>", k over the launches in list order);
+    any target is allowed except the launcher and its own RVs (an enemy ship may fire at the ownship's RVs);
+    block for the ownship only; a renamed SHIP takes its RV ids along in the targets."""
     sc = _base()
     sc["objects"].append({"id": "S1", "class": "SHIP", "identity": "hostile",
                           "state": {"type": "relative", "range_km": 500.0, "phi_deg": 10.0, "eps_deg": 0.0,
                                     "v_close_mps": 0.0},
                           "launches": [{"t_s": 5.0, "n": 2, "target": "ship"},
-                                       {"t_s": 20.0, "n": 1, "target": "ship/KKV#1"}]})
-    sc["ship"]["launches"] = [{"t_s": 10.0, "n": 3, "target": "S1"}, {"t_s": 12.0, "n": 1, "target": "S1/KKV#0",
+                                       {"t_s": 20.0, "n": 1, "target": "ship/RV#1"}]})
+    sc["ship"]["launches"] = [{"t_s": 10.0, "n": 3, "target": "S1"}, {"t_s": 12.0, "n": 1, "target": "S1/RV#0",
                                                                       "block": "-Y"}]
     assert scn.validate(sc) == []
-    assert [(kid, owner, j) for kid, owner, j, _la in scn.launched_kkvs(sc)] == [
-        ("ship/KKV#0", "ship", 0), ("ship/KKV#1", "ship", 1), ("ship/KKV#2", "ship", 2), ("ship/KKV#3", "ship", 0),
-        ("S1/KKV#0", "S1", 0), ("S1/KKV#1", "S1", 1), ("S1/KKV#2", "S1", 0)]
-    assert scn.launcher_of("S1/KKV#2") == "S1" and scn.launcher_of("ship/KKV#0") == "ship"
+    assert [(kid, owner, j) for kid, owner, j, _la in scn.launched_rvs(sc)] == [
+        ("ship/RV#0", "ship", 0), ("ship/RV#1", "ship", 1), ("ship/RV#2", "ship", 2), ("ship/RV#3", "ship", 0),
+        ("S1/RV#0", "S1", 0), ("S1/RV#1", "S1", 1), ("S1/RV#2", "S1", 0)]
+    assert scn.launcher_of("S1/RV#2") == "S1" and scn.launcher_of("ship/RV#0") == "ship"
     assert scn.launcher_of("S1") is None and scn.launcher_of("G1#2") is None
     n = scn.normalise(sc)
     assert [la["block"] for la in n["ship"]["launches"]] == ["auto", "-Y"]
@@ -2258,9 +2258,9 @@ def test_kkv_launches_format():
         change(s)
         return " | ".join(scn.validate(s))
     assert "launcher itself" in errs(lambda s: s["ship"]["launches"][0].__setitem__("target", "ship"))
-    assert "launcher itself" in errs(lambda s: s["ship"]["launches"][0].__setitem__("target", "ship/KKV#3"))
+    assert "launcher itself" in errs(lambda s: s["ship"]["launches"][0].__setitem__("target", "ship/RV#3"))
     assert "launcher itself" in errs(lambda s: s["objects"][1]["launches"][0].__setitem__("target", "S1"))
-    assert "unknown" in errs(lambda s: s["ship"]["launches"][0].__setitem__("target", "S1/KKV#9"))
+    assert "unknown" in errs(lambda s: s["ship"]["launches"][0].__setitem__("target", "S1/RV#9"))
     assert errs(lambda s: s["ship"]["launches"][0].__setitem__("target", "G1#4")) == ""      # a group member
     assert errs(lambda s: s["objects"][1]["launches"][0].__setitem__("target", "K1")) == ""  # any object
     assert "target is needed" in errs(lambda s: s["ship"]["launches"][0].pop("target"))
@@ -2274,13 +2274,13 @@ def test_kkv_launches_format():
     s = copy.deepcopy(sc)
     s["objects"][1]["id"] = "S9"
     scn.rename_refs(s, "S1", "S9")
-    assert [la["target"] for la in s["ship"]["launches"]] == ["S9", "S9/KKV#0"] and scn.validate(s) == []
+    assert [la["target"] for la in s["ship"]["launches"]] == ["S9", "S9/RV#0"] and scn.validate(s) == []
 
 
-def test_kkv_launches_live_changes():
-    """Phase 6, B2: an edit of the launches restarts the live run at the launch time of the first KKV it touches,
-    compared KKV by KKV (a launch inserted before another renumbers the KKVs after it); a rename of the ship changes
-    nothing; affected_rows takes the launched KKVs and not their launcher."""
+def test_rv_launches_live_changes():
+    """Phase 6, B2: an edit of the launches restarts the live run at the launch time of the first RV it touches,
+    compared RV by RV (a launch inserted before another renumbers the RVs after it); a rename of the ship changes
+    nothing; affected_rows takes the launched RVs and not their launcher."""
     from sim import live
     sc = _base()
     sc["objects"].append({"id": "S1", "class": "SHIP", "state": {"type": "relative", "range_km": 500.0,
@@ -2303,23 +2303,23 @@ def test_kkv_launches_live_changes():
     assert live.first_change(base, edit(lambda s: s["objects"][1]["launches"][0].__setitem__("n", 3))) == 30.0
     assert live.first_change(base, edit(lambda s: s["ship"].__setitem__("name", "NISO"))) is None
     paths, _atts = live.affected_rows(base, edit(lambda s: ship_l(s)[1].__setitem__("target", "S1")))
-    assert paths == {"ship/KKV#2"}
+    assert paths == {"ship/RV#2"}
     paths, _atts = live.affected_rows(base, edit(lambda s: s["objects"][1]["launches"][0].__setitem__("n", 3)))
-    assert paths == {"S1/KKV#0", "S1/KKV#1", "S1/KKV#2"}             # the same launch, its n changed
+    assert paths == {"S1/RV#0", "S1/RV#1", "S1/RV#2"}             # the same launch, its n changed
     paths, _atts = live.affected_rows(base, edit(lambda s: s["objects"][1]["state"].__setitem__("range_km", 600.0)))
-    assert {"S1", "S1/KKV#0", "S1/KKV#1", "ship/KKV#0", "ship/KKV#1"} <= paths and "ship" not in paths
+    assert {"S1", "S1/RV#0", "S1/RV#1", "ship/RV#0", "ship/RV#1"} <= paths and "ship" not in paths
 
 
-def test_kkv_launch_rows_and_cells(monkeypatch):
-    """Phase 6, C1: the launched KKVs are rows after every object and group member; they appear at t_s + 0.5 s per
+def test_rv_launch_rows_and_cells(monkeypatch):
+    """Phase 6, C1: the launched RVs are rows after every object and group member; they appear at t_s + 0.5 s per
     16 (the sets in parallel); the ownship's in a cell of the block (auto: the target's side; a full block hands
     over to the other), at the cell on the ship's attitude from its centre of gravity; an enemy ship's at its centre;
     identity of the launcher; a checkpoint taken up gives the same run (the nominal ejection: no dispersion)."""
     import numpy as np
-    from truth import kkv_launch as kl
-    monkeypatch.setattr(kl, "KKV", dataclasses.replace(kl.KKV, dispersion=False))
+    from truth import rv_launch as kl
+    monkeypatch.setattr(kl, "RV", dataclasses.replace(kl.RV, dispersion=False))
     from radar.rf import environment as env
-    from truth import kkv_launch as kl
+    from truth import rv_launch as kl
     from truth import propagate as prop
     rel = lambda phi: {"type": "relative", "range_km": 200.0, "phi_deg": phi, "eps_deg": 0.0, "v_close_mps": 0.0}
     sc = _base()
@@ -2335,59 +2335,59 @@ def test_kkv_launch_rows_and_cells(monkeypatch):
     rows = prop.LiveSim.row_specs(sc)
     ids = [w.id for w in rows]
     assert ids[:7] == ["ship", "K1", "UP", "DOWN", "G1#0", "G1#1", "G1#2"]
-    assert ids[9:12] == ["ship/KKV#0", "ship/KKV#1", "ship/KKV#2"] and ids[-2:] == ["UP/KKV#0", "UP/KKV#1"]
+    assert ids[9:12] == ["ship/RV#0", "ship/RV#1", "ship/RV#2"] and ids[-2:] == ["UP/RV#0", "UP/RV#1"]
     t_app = {w.id: w.t_appear for w in rows}
-    assert t_app["ship/KKV#2"] == 10.0 and t_app["ship/KKV#17"] == 10.0 and t_app["ship/KKV#18"] == 10.5
-    assert t_app["ship/KKV#131"] == 10.0 + (129 // 16) * 0.5 and t_app["UP/KKV#1"] == 3.0
+    assert t_app["ship/RV#2"] == 10.0 and t_app["ship/RV#17"] == 10.0 and t_app["ship/RV#18"] == 10.5
+    assert t_app["ship/RV#131"] == 10.0 + (129 // 16) * 0.5 and t_app["UP/RV#1"] == 3.0
     sim = prop.LiveSim(sc).run()
     i = sim.idx
-    assert (sim.kkv_block[i["ship/KKV#0"]], sim.kkv_block[i["ship/KKV#1"]]) == (1, -1)          # auto: target's side
-    blk = sim.kkv_block[[i[f"ship/KKV#{k}"] for k in range(2, 132)]]
+    assert (sim.rv_block[i["ship/RV#0"]], sim.rv_block[i["ship/RV#1"]]) == (1, -1)          # auto: target's side
+    blk = sim.rv_block[[i[f"ship/RV#{k}"] for k in range(2, 132)]]
     assert (blk == 1).sum() == 127 and (blk == -1).sum() == 3      # +Y full after 1 + 127, the rest on -Y
-    assert sim.kkv_cell[i["ship/KKV#2"]] == 1 and sim.kkv_cell[i["ship/KKV#131"]] == 3   # -Y: KKV#1 in cell 0
+    assert sim.rv_cell[i["ship/RV#2"]] == 1 and sim.rv_cell[i["ship/RV#131"]] == 3   # -Y: RV#1 in cell 0
     tr = sim.truth()
     at = prop.LiveSim(sc)                                            # C2: the states at the launch instants
     at.advance_to(3.0)
-    k0 = at.idx["UP/KKV#0"]
+    k0 = at.idx["UP/RV#0"]
     d = 1e3 * (at.x[k0, :3] - at.x[at.idx["UP"], :3])
     axis, om = at._hull(at.idx["UP"])
-    assert abs(np.linalg.norm(d) - kl.KKV.enemy_launch_radius_m) < 1e-6 and abs(d @ axis) < 1e-6   # 10 m, mid-length
+    assert abs(np.linalg.norm(d) - kl.RV.enemy_launch_radius_m) < 1e-6 and abs(d @ axis) < 1e-6   # 10 m, mid-length
     assert d @ (at.x[0, :3] - at.x[at.idx["UP"], :3]) > 0.0                   # on the target's side
     dv = 1e3 * (at.x[k0, 3:] - at.x[at.idx["UP"], 3:])
     assert np.allclose(dv, np.cross(om, d) + 75.0 * d / 10.0, atol=1e-6)     # w x r + 75 m/s along the normal
-    assert np.allclose(at.kkv_nose[k0], d / 10.0)
+    assert np.allclose(at.rv_nose[k0], d / 10.0)
     at.advance_to(10.0)
     m = at.flyers[0].m
     for k in (2, 20):
-        kid = f"ship/KKV#{k}"
+        kid = f"ship/RV#{k}"
         q = at.idx[kid]
         if k == 20:
             assert not at.spawned[q]                                 # the second salvo leaves 0.5 s later
             at.advance_to(10.5)
             m = at.flyers[0].m
-        b, c = at.kkv_block[q], at.kkv_cell[q]
+        b, c = at.rv_block[q], at.rv_cell[q]
         rel = kl.niso_cell(b, c) + env.ARRAY_FROM_CG_M
         assert np.allclose(1e3 * m.T @ (at.x[q, :3] - at.x[0, :3]), rel, atol=1e-6)     # at its cell
         dv = 1e3 * (at.x[q, 3:] - at.x[0, 3:])
         normal = m[:, 1] * b
         assert np.allclose(dv, np.cross(at.flyers[0].w, m @ rel) + 75.0 * normal, atol=1e-6)
-        assert np.allclose(at.kkv_nose[q], normal)
-    assert np.isnan(tr.r_km[int(np.searchsorted(tr.t_s, 2.0)), i["UP/KKV#0"]]).all()          # not before 3 s
-    assert scn.identity_of(sc, "UP/KKV#1") == "hostile" and scn.identity_of(sc, "ship/KKV#0") == "friendly"
+        assert np.allclose(at.rv_nose[q], normal)
+    assert np.isnan(tr.r_km[int(np.searchsorted(tr.t_s, 2.0)), i["UP/RV#0"]]).all()          # not before 3 s
+    assert scn.identity_of(sc, "UP/RV#1") == "hostile" and scn.identity_of(sc, "ship/RV#0") == "friendly"
     again = prop.LiveSim(sc)
     again.advance_to(25.0)
     again.restore(again.checkpoint_before(15.0))
     again.run()
     assert np.array_equal(again.truth().r_km, tr.r_km, equal_nan=True)
-    assert np.array_equal(again.kkv_cell, sim.kkv_cell) and np.array_equal(again.kkv_block, sim.kkv_block)
+    assert np.array_equal(again.rv_cell, sim.rv_cell) and np.array_equal(again.rv_block, sim.rv_block)
 
 
-def test_kkv_launch_dispersion_ejection_speed(monkeypatch):
-    """Launch dispersion, step 1 (user, 6 December 2026): the KKVs of one enemy salvo (one launch point, one instant)
-    leave at ejection speeds drawn around eject_speed_mps (eject_speed_sigma_mps, from the scenario seed and the KKV's
+def test_rv_launch_dispersion_ejection_speed(monkeypatch):
+    """Launch dispersion, step 1 (user, 6 December 2026): the RVs of one enemy salvo (one launch point, one instant)
+    leave at ejection speeds drawn around eject_speed_mps (eject_speed_sigma_mps, from the scenario seed and the RV's
     id: the same at every run), so their paths differ; dispersion = false gives the one nominal speed back."""
-    from truth import kkv_launch as kl
-    monkeypatch.setattr(kl, "KKV", dataclasses.replace(kl.KKV, ignition_sigma_s=0.0))   # (all still coasting at 1.1 s)
+    from truth import rv_launch as kl
+    monkeypatch.setattr(kl, "RV", dataclasses.replace(kl.RV, ignition_sigma_s=0.0))   # (all still coasting at 1.1 s)
     sc = _base()
     sc["meta"]["duration_s"] = 2.0
     sc["groups"] = []
@@ -2403,22 +2403,22 @@ def test_kkv_launch_dispersion_ejection_speed(monkeypatch):
         e = s.idx["E"]
         out = []
         for k in range(4):
-            i = s.idx[f"E/KKV#{k}"]
+            i = s.idx[f"E/RV#{k}"]
             out.append(1e3 * float(np.linalg.norm(s.x[i, 3:] - s.x[e, 3:])))
         return np.array(out)
     v = speeds()
     assert np.allclose(v, speeds())                                # reproducible
-    assert np.ptp(v) > 0.05 and np.all(np.abs(v - kl.KKV.eject_speed_mps) < 4 * kl.KKV.eject_speed_sigma_mps + 0.5)
-    monkeypatch.setattr(kl, "KKV", dataclasses.replace(kl.KKV, dispersion=False))
+    assert np.ptp(v) > 0.05 and np.all(np.abs(v - kl.RV.eject_speed_mps) < 4 * kl.RV.eject_speed_sigma_mps + 0.5)
+    monkeypatch.setattr(kl, "RV", dataclasses.replace(kl.RV, dispersion=False))
     v0 = speeds()
     assert np.ptp(v0) < 1e-6
 
 
-def test_kkv_launch_dispersion_ejection_direction(monkeypatch):
-    """Launch dispersion, step 2 (user, 6 December 2026): the KKVs of one enemy salvo leave in directions tilted from
+def test_rv_launch_dispersion_ejection_direction(monkeypatch):
+    """Launch dispersion, step 2 (user, 6 December 2026): the RVs of one enemy salvo leave in directions tilted from
     the launch normal (eject_dir_sigma_deg per axis), their noses along them (tip-off), from the one launch point;
     without dispersion, one direction for all."""
-    from truth import kkv_launch as kl
+    from truth import rv_launch as kl
     sc = _base()
     sc["meta"]["duration_s"] = 2.0
     sc["groups"] = []
@@ -2433,29 +2433,29 @@ def test_kkv_launch_dispersion_ejection_direction(monkeypatch):
         e = s.idx["E"]
         out, noses, pos = [], [], []
         for k in range(8):
-            i = s.idx[f"E/KKV#{k}"]
+            i = s.idx[f"E/RV#{k}"]
             dv = s.x[i, 3:] - s.x[e, 3:]
             out.append(dv / np.linalg.norm(dv))
-            noses.append(s.kkv_nose[i])                          # (its nose at the ejection)
+            noses.append(s.rv_nose[i])                          # (its nose at the ejection)
         return np.array(out), np.array(noses)
     d, n = dirs()
     ang = np.degrees(np.arccos(np.clip(d @ d.mean(0) / np.linalg.norm(d.mean(0)), -1, 1)))
-    assert ang.max() > 0.5 and ang.max() < 5 * kl.KKV.eject_dir_sigma_deg
+    assert ang.max() > 0.5 and ang.max() < 5 * kl.RV.eject_dir_sigma_deg
     assert np.all(np.einsum("ij,ij->i", d, n) > 0.995)                   # noses along the ejection (tip-off;
     # the velocity also has the launcher's rotation w x r and 0.1 s of differential gravity)
     an = np.degrees(np.arccos(np.clip(n @ n.mean(0) / np.linalg.norm(n.mean(0)), -1, 1)))
     assert an.max() > 0.5
-    monkeypatch.setattr(kl, "KKV", dataclasses.replace(kl.KKV, dispersion=False))
+    monkeypatch.setattr(kl, "RV", dataclasses.replace(kl.RV, dispersion=False))
     d0, _n0 = dirs()
     assert np.allclose(d0, d0[0], atol=1e-9)
 
 
-def test_kkv_launch_dispersion_ignition_delay(monkeypatch):
-    """Launch dispersion, step 3 (user, 6 December 2026): each launched KKV ignites after its own delay, drawn around
+def test_rv_launch_dispersion_ignition_delay(monkeypatch):
+    """Launch dispersion, step 3 (user, 6 December 2026): each launched RV ignites after its own delay, drawn around
     ignition_delay_s (ignition_sigma_s, at least 10 % of the nominal), its burn its delta-v over its own motor
     acceleration (step 4); the record gives
     it; without dispersion, the nominal delay for all."""
-    from truth import kkv_launch as kl
+    from truth import rv_launch as kl
     sc = _base()
     sc["meta"]["duration_s"] = 20.0
     sc["groups"] = []
@@ -2467,28 +2467,28 @@ def test_kkv_launch_dispersion_ignition_delay(monkeypatch):
     def delays():
         s = prop.LiveSim(sc)
         s.advance_to(3.0)
-        rec = s.kkv_record()
+        rec = s.rv_record()
         out = []
         for k in range(8):
-            r = rec[f"E/KKV#{k}"]
+            r = rec[f"E/RV#{k}"]
             out.append(r["ignition_time_s"] - r["launch_time_s"])
-            i = s.idx[f"E/KKV#{k}"]
-            assert s.kkv_t_end[i] - s.kkv_t_ign[i] == pytest.approx(kl.KKV.motor_dv_mps / s.kkv_g[i])
+            i = s.idx[f"E/RV#{k}"]
+            assert s.rv_t_end[i] - s.rv_t_ign[i] == pytest.approx(kl.RV.motor_dv_mps / s.rv_g[i])
         return np.array(out)
     d = delays()
     assert np.allclose(d, delays())
-    assert np.ptp(d) > 0.02 and d.min() >= 0.1 * kl.KKV.ignition_delay_s - 1e-12
-    assert np.all(np.abs(d - kl.KKV.ignition_delay_s) < 5 * kl.KKV.ignition_sigma_s)
-    monkeypatch.setattr(kl, "KKV", dataclasses.replace(kl.KKV, dispersion=False))
-    assert np.allclose(delays(), kl.KKV.ignition_delay_s)
+    assert np.ptp(d) > 0.02 and d.min() >= 0.1 * kl.RV.ignition_delay_s - 1e-12
+    assert np.all(np.abs(d - kl.RV.ignition_delay_s) < 5 * kl.RV.ignition_sigma_s)
+    monkeypatch.setattr(kl, "RV", dataclasses.replace(kl.RV, dispersion=False))
+    assert np.allclose(delays(), kl.RV.ignition_delay_s)
 
 
-def test_kkv_launch_dispersion_motor_accel(monkeypatch):
-    """Launch dispersion, step 4 (user, 6 December 2026): each launched KKV's main motor has its own acceleration,
+def test_rv_launch_dispersion_motor_accel(monkeypatch):
+    """Launch dispersion, step 4 (user, 6 December 2026): each launched RV's main motor has its own acceleration,
     drawn around motor_accel_mps2 (motor_accel_sigma_pct, not clipped), its delta-v fixed: the burn lasts
     motor_dv_mps / that acceleration, the record gives the full delta-v after burn-out; the same at every run;
     without dispersion, the nominal acceleration and burn time for all."""
-    from truth import kkv_launch as kl
+    from truth import rv_launch as kl
     sc = _base()
     sc["meta"]["duration_s"] = 20.0
     sc["groups"] = []
@@ -2496,19 +2496,19 @@ def test_kkv_launch_dispersion_motor_accel(monkeypatch):
                                                            "eps_deg": 90.0, "v_close_mps": 0.0},
                       "launches": [{"t_s": 1.0, "n": 8, "target": "ship"}]}]
     sc = scn.normalise(sc)
-    k0 = kl.KKV
+    k0 = kl.RV
 
     def accels():
         s = prop.LiveSim(sc)
         s.advance_to(16.0)                            # every burn over (ignition < 1.5 s, burn < 12.7 s)
-        rec = s.kkv_record()
+        rec = s.rv_record()
         g = []
         for k in range(8):
-            kid = f"E/KKV#{k}"
+            kid = f"E/RV#{k}"
             i, r = s.idx[kid], rec[kid]
-            g.append(s.kkv_g[i])
-            assert s.kkv_g[i] == prop.motor_accel_mps2(s.seed, kid)
-            assert s.kkv_t_end[i] - s.kkv_t_ign[i] == pytest.approx(k0.motor_dv_mps / s.kkv_g[i])
+            g.append(s.rv_g[i])
+            assert s.rv_g[i] == prop.motor_accel_mps2(s.seed, kid)
+            assert s.rv_t_end[i] - s.rv_t_ign[i] == pytest.approx(k0.motor_dv_mps / s.rv_g[i])
             assert r["motor_end_time_s"] - r["ignition_time_s"] == pytest.approx(prop.burn_time_s(s.seed, kid))
             assert r["motor_dv_used_mps"] == pytest.approx(k0.motor_dv_mps)
         return np.array(g)
@@ -2516,24 +2516,24 @@ def test_kkv_launch_dispersion_motor_accel(monkeypatch):
     assert np.array_equal(g, accels())
     assert np.ptp(g) > 0.005 * k0.motor_accel_mps2
     assert np.all(np.abs(g / k0.motor_accel_mps2 - 1.0) < 0.05 * k0.motor_accel_sigma_pct)
-    monkeypatch.setattr(kl, "KKV", dataclasses.replace(kl.KKV, dispersion=False))
+    monkeypatch.setattr(kl, "RV", dataclasses.replace(kl.RV, dispersion=False))
     assert np.allclose(accels(), k0.motor_accel_mps2)
     with pytest.raises(kl.ParamError):
         kl.load(lambda key: 40.0 if key.endswith(".motor_accel_sigma_pct") else P.get(key))
 
-def test_kkv_pointing_jitter_law():
-    """KKV pointing jitter, J2 (user, 6 December 2026): per KKV and per axis the seeker's and the attitude control's
+def test_rv_pointing_jitter_law():
+    """RV pointing jitter, J2 (user, 6 December 2026): per RV and per axis the seeker's and the attitude control's
     sums of sines (0.5 deg each, 1 sigma): RMS sqrt(0.5^2 + 0.5^2) deg per axis over a long time, frequencies in
-    0.2-2 Hz, the same at every call, another KKV another draw; the quaternion turns the attitude in the body frame;
+    0.2-2 Hz, the same at every call, another RV another draw; the quaternion turns the attitude in the body frame;
     jitter = false: no rotation; bad values refused at load time."""
     from radar.rf import frames
     from infra.params import ParamError
-    from truth import kkv_pointing as kp
+    from truth import rv_pointing as kp
     k = kp.KP
-    tm = kp.terms(7, "E/KKV#0")
+    tm = kp.terms(7, "E/RV#0")
     m = 2 * k.n_sines
-    assert tm.shape == (3, m, 3) and np.array_equal(tm, kp.terms(7, "E/KKV#0"))
-    assert not np.allclose(tm, kp.terms(7, "E/KKV#1")) and not np.allclose(tm, kp.terms(8, "E/KKV#0"))
+    assert tm.shape == (3, m, 3) and np.array_equal(tm, kp.terms(7, "E/RV#0"))
+    assert not np.allclose(tm, kp.terms(7, "E/RV#1")) and not np.allclose(tm, kp.terms(8, "E/RV#0"))
     f = tm[..., 1] / (2 * math.pi)
     assert f.min() >= k.f_min_hz and f.max() <= k.f_max_hz
     t = np.arange(0.0, 2000.0, 0.01)
@@ -2550,23 +2550,23 @@ def test_kkv_pointing_jitter_law():
     assert np.allclose(frames.quat_to_matrix(kp.apply(q, dq)), frames.quat_to_matrix(q) @ rot, atol=1e-12)
     assert np.isnan(kp.apply(np.full(4, np.nan), dq)).all()
     off = dataclasses.replace(k, jitter=False)
-    assert np.allclose(kp.rotvec(kp.terms(7, "E/KKV#0", off), t[:100]), 0.0)
-    assert np.allclose(kp.quats(kp.terms(7, "E/KKV#0", off), t[:3]), [1.0, 0.0, 0.0, 0.0])
+    assert np.allclose(kp.rotvec(kp.terms(7, "E/RV#0", off), t[:100]), 0.0)
+    assert np.allclose(kp.quats(kp.terms(7, "E/RV#0", off), t[:3]), [1.0, 0.0, 0.0, 0.0])
     for key, bad in (("f_min_hz", 3.0), ("n_sines", 0), ("seeker_sigma_deg", -1.0), ("jitter", 1)):
         with pytest.raises(ParamError):
             kp.load(lambda name, key=key, bad=bad: bad if name.endswith("." + key) else P.get(name))
 
-def test_kkv_launch_pitchover_and_burn(monkeypatch):
-    """Phase 6, C3: a launched KKV slews from its ejection toward the predicted intercept point within its agility
+def test_rv_launch_pitchover_and_burn(monkeypatch):
+    """Phase 6, C3: a launched RV slews from its ejection toward the predicted intercept point within its agility
     (360 deg/s, 360 deg/s2), ignites 10 / 75 s after its launch, thrusts 25 g along its real nose for 12.24 s
     (3 km/s), its pitch-over ending at 0.01 deg under thrust; the steps are cut at turn_step_s while it turns; a
     checkpoint taken up in the burn gives the same run (the nominal flight: no dispersion)."""
     import math
     import numpy as np
-    from truth import kkv_launch as kl
-    monkeypatch.setattr(kl, "KKV", dataclasses.replace(kl.KKV, dispersion=False))
+    from truth import rv_launch as kl
+    monkeypatch.setattr(kl, "RV", dataclasses.replace(kl.RV, dispersion=False))
     from truth import propagate as prop
-    k = kl.KKV
+    k = kl.RV
     sc = _base()
     sc["meta"]["duration_s"] = 30.0
     sc["objects"][0]["manoeuvres"] = []
@@ -2576,25 +2576,25 @@ def test_kkv_launch_pitchover_and_burn(monkeypatch):
     sc["ship"]["launches"] = [{"t_s": 5.0, "n": 1, "target": "K1", "block": "-Y"}]   # ejected sideways: ~90 deg
     sc = scn.normalise(sc)
     sim = prop.LiveSim(sc)
-    i, tg = sim.idx["ship/KKV#0"], sim.idx["K1"]
-    assert math.isclose(sim.kkv_t_ign[i], 5.0 + 10.0 / 75.0) and math.isclose(sim.kkv_t_end[i] - sim.kkv_t_ign[i],
+    i, tg = sim.idx["ship/RV#0"], sim.idx["K1"]
+    assert math.isclose(sim.rv_t_ign[i], 5.0 + 10.0 / 75.0) and math.isclose(sim.rv_t_end[i] - sim.rv_t_ign[i],
                                                                              3000.0 / (25 * 9.80665))
     w_max, ts, v_rel, dacs = 0.0, [], {}, {}
     while sim.step():
         if sim.active[i]:
-            w_max = max(w_max, float(np.linalg.norm(sim.kkv_w[i])))
+            w_max = max(w_max, float(np.linalg.norm(sim.rv_w[i])))
             v_rel[round(sim.t, 6)] = sim.x[i, 3:] - sim.x[0, 3:]
-            dacs[round(sim.t, 6)] = float(sim.kkv_dacs[i])
+            dacs[round(sim.t, 6)] = float(sim.rv_dacs[i])
         ts.append(sim.t)
     assert w_max <= math.radians(360.0) + 1e-12
-    t_po = sim.kkv_t_po[i]
-    assert sim.kkv_t_ign[i] < t_po < sim.kkv_t_ign[i] + 2.0                       # bang-bang: < 1 s per 90 deg
+    t_po = sim.rv_t_po[i]
+    assert sim.rv_t_ign[i] < t_po < sim.rv_t_ign[i] + 2.0                       # bang-bang: < 1 s per 90 deg
     # after the pitch-over the nose stays on the intercept direction: the relative velocity grows by 25 g x time
-    t_a, t_b = math.ceil(t_po * 10) / 10 + 0.1, math.floor(sim.kkv_t_end[i] * 10) / 10
+    t_a, t_b = math.ceil(t_po * 10) / 10 + 0.1, math.floor(sim.rv_t_end[i] * 10) / 10
     gained = 1e3 * np.linalg.norm(v_rel[round(t_b, 6)] - v_rel[round(t_a, 6)])
     assert abs(gained - k.motor_accel_mps2 * (t_b - t_a)) < 0.01 * k.motor_accel_mps2 * (t_b - t_a)
     # burn-out: no more motor; only the DACS of the guidance (C4) and the gravity difference change the velocity
-    t_c = math.ceil(sim.kkv_t_end[i] * 10) / 10 + 0.1
+    t_c = math.ceil(sim.rv_t_end[i] * 10) / 10 + 0.1
     spent = dacs[round(t_c + 2.0, 6)] - dacs[round(t_c, 6)]
     assert 1e3 * np.linalg.norm(v_rel[round(t_c + 2.0, 6)] - v_rel[round(t_c, 6)]) < spent + 1.0
     again = prop.LiveSim(sc)
@@ -2602,19 +2602,19 @@ def test_kkv_launch_pitchover_and_burn(monkeypatch):
     again.restore(again.checkpoint_before(11.0))
     again.run()
     assert np.array_equal(again.truth().r_km, sim.truth().r_km, equal_nan=True)
-    assert again.kkv_t_po[i] == t_po
+    assert again.rv_t_po[i] == t_po
 
 
-def test_kkv_launch_guidance_and_dacs():
-    """Phase 6, C4: the proportional navigation of a launched KKV starts at the end of its pitch-over; the DACS spends
+def test_rv_launch_guidance_and_dacs():
+    """Phase 6, C4: the proportional navigation of a launched RV starts at the end of its pitch-over; the DACS spends
     at most 1000 - 700 = 300 m/s during the burn and 1000 m/s in all; a target at constant velocity is hit (miss
     below 1 m), the guidance ends when the range opens; a target accelerating 2 g throughout empties the budget;
     a checkpoint taken up during the guidance gives the same run."""
     import math
     import numpy as np
-    from truth import kkv_launch as kl
+    from truth import rv_launch as kl
     from truth import propagate as prop
-    k = kl.KKV
+    k = kl.RV
 
     def scenario(acc_mps2):
         sc = _base()
@@ -2629,24 +2629,24 @@ def test_kkv_launch_guidance_and_dacs():
 
     def fly(sc):
         sim = prop.LiveSim(sc)
-        i = sim.idx["ship/KKV#0"]
+        i = sim.idx["ship/RV#0"]
         in_burn = None
         while sim.step():
-            if in_burn is None and sim.t >= sim.kkv_t_end[i] - 1e-9:
-                in_burn = float(sim.kkv_dacs[i])                 # the DACS spent up to the burn-out
+            if in_burn is None and sim.t >= sim.rv_t_end[i] - 1e-9:
+                in_burn = float(sim.rv_dacs[i])                 # the DACS spent up to the burn-out
         return sim, i, in_burn
 
     sim, i, in_burn = fly(scenario(0.0))
-    assert math.isfinite(sim.kkv_t_po[i]) and sim.t_pn[i] == sim.kkv_t_po[i]          # PN from the pitch-over end
-    assert sim.kkv_t_po[i] < sim.kkv_t_end[i]
-    assert in_burn <= k.dacs_in_burn_mps + 1e-9 and sim.kkv_dacs[i] <= k.dacs_dv_mps + 1e-9
+    assert math.isfinite(sim.rv_t_po[i]) and sim.t_pn[i] == sim.rv_t_po[i]          # PN from the pitch-over end
+    assert sim.rv_t_po[i] < sim.rv_t_end[i]
+    assert in_burn <= k.dacs_in_burn_mps + 1e-9 and sim.rv_dacs[i] <= k.dacs_dv_mps + 1e-9
     assert sim.pn_done[i] and sim.miss[i] < 1e-3                               # hit: below 1 m, then the range opens
     tr = sim.truth()
-    assert tr.t_pn_start_s[sim.idx["ship/KKV#0"]] == sim.t_pn[i] and tr.miss_km[i] == sim.miss[i]
+    assert tr.t_pn_start_s[sim.idx["ship/RV#0"]] == sim.t_pn[i] and tr.miss_km[i] == sim.miss[i]
 
     hard, j, in_burn = fly(scenario(2.0 * 9.80665))
     assert in_burn <= k.dacs_in_burn_mps + 1e-9
-    assert abs(hard.kkv_dacs[j] - k.dacs_dv_mps) < 1e-6                       # the budget spent, no more
+    assert abs(hard.rv_dacs[j] - k.dacs_dv_mps) < 1e-6                       # the budget spent, no more
     assert hard.miss[j] > 1.0                                                  # 2 g for ~50 s: out of reach
 
     again = prop.LiveSim(scenario(0.0))
@@ -2654,23 +2654,23 @@ def test_kkv_launch_guidance_and_dacs():
     again.restore(again.checkpoint_before(25.0))                               # in the guidance, after burn-out
     again.run()
     assert np.array_equal(again.truth().r_km, tr.r_km, equal_nan=True)
-    assert again.miss[i] == sim.miss[i] and again.kkv_dacs[i] == sim.kkv_dacs[i]
+    assert again.miss[i] == sim.miss[i] and again.rv_dacs[i] == sim.rv_dacs[i]
 
 
-def test_kkv_launch_truth_record(monkeypatch):
-    """Phase 6, C5: Truth gives the record of each launched KKV (point C7): launch, ignition, end of pitch-over, end
+def test_rv_launch_truth_record(monkeypatch):
+    """Phase 6, C5: Truth gives the record of each launched RV (point C7): launch, ignition, end of pitch-over, end
     of burn (None until reached), motor delta-v spent (3 km/s after burn-out), DACS spent and budget empty, miss
-    distance = miss_km x 1000; a KKV whose launcher is gone is not launched; the record survives the journal's JSON
+    distance = miss_km x 1000; an RV whose launcher is gone is not launched; the record survives the journal's JSON
     and a checkpoint taken up (the nominal flight: no dispersion)."""
     import json
     import math
-    from truth import kkv_launch as kl
-    monkeypatch.setattr(kl, "KKV", dataclasses.replace(kl.KKV, dispersion=False))
+    from truth import rv_launch as kl
+    monkeypatch.setattr(kl, "RV", dataclasses.replace(kl.RV, dispersion=False))
     import numpy as np
     from truth import engine
-    from truth import kkv_launch as kl
+    from truth import rv_launch as kl
     from truth import propagate as prop
-    k = kl.KKV
+    k = kl.RV
     sc = _base()
     sc["meta"]["duration_s"] = 90.0
     sc["groups"] = []
@@ -2684,33 +2684,33 @@ def test_kkv_launch_truth_record(monkeypatch):
     sc["ship"]["launches"] = [{"t_s": 5.0, "n": 1, "target": "K1", "block": "-Y"}]
     sc = scn.normalise(sc)
     sim = prop.LiveSim(sc)
-    i = sim.idx["ship/KKV#0"]
+    i = sim.idx["ship/RV#0"]
     sim.advance_to(10.0)                                                      # in the burn
-    r = sim.truth().kkv["ship/KKV#0"]
+    r = sim.truth().rv["ship/RV#0"]
     assert r["launcher"] == "ship" and r["target"] == "K1" and r["block"] == -1 and r["cell"] == 0 and r["launched"]
     assert r["launch_time_s"] == 5.0 and math.isclose(r["ignition_time_s"], 5.0 + 10.0 / 75.0)
-    assert r["pitchover_end_time_s"] == sim.kkv_t_po[i] and r["motor_end_time_s"] is None
+    assert r["pitchover_end_time_s"] == sim.rv_t_po[i] and r["motor_end_time_s"] is None
     assert math.isclose(r["motor_dv_used_mps"], k.motor_accel_mps2 * (10.0 - r["ignition_time_s"]))
     assert r["miss_distance_m"] is not None or not sim.pn_on[i]
     sim.run()
     tr = sim.truth()
-    r = tr.kkv["ship/KKV#0"]
-    assert r["motor_end_time_s"] == sim.kkv_t_end[i] and math.isclose(r["motor_dv_used_mps"], k.motor_dv_mps)
-    assert r["dacs_dv_used_mps"] == sim.kkv_dacs[i] and not r["dacs_budget_empty"]
+    r = tr.rv["ship/RV#0"]
+    assert r["motor_end_time_s"] == sim.rv_t_end[i] and math.isclose(r["motor_dv_used_mps"], k.motor_dv_mps)
+    assert r["dacs_dv_used_mps"] == sim.rv_dacs[i] and not r["dacs_budget_empty"]
     assert r["miss_distance_m"] == 1e3 * tr.miss_km[i] and r["miss_distance_m"] < 1.0
-    low = tr.kkv["LOW/KKV#0"]
+    low = tr.rv["LOW/RV#0"]
     assert not low["launched"] and low["launch_time_s"] is None and low["motor_dv_used_mps"] == 0.0
-    assert "kkv" in engine._TRUTH_LISTS and json.loads(json.dumps(tr.kkv, default=float)) == tr.kkv
+    assert "rv" in engine._TRUTH_LISTS and json.loads(json.dumps(tr.rv, default=float)) == tr.rv
     again = prop.LiveSim(sc)
     again.advance_to(30.0)
     again.restore(again.checkpoint_before(25.0))
     again.run()
-    assert again.truth().kkv == tr.kkv
+    assert again.truth().rv == tr.rv
 
 
-def _kkv_engagement(n: int = 1, enemy: bool = False, duration: float = 90.0) -> dict:
-    """A launch scenario of the KKV tests (C6): K1 300 km ahead of the ship (its nose, prograde), closing at 2 km/s,
-    not manoeuvring; NISO fires n KKVs at it, or K1 (made a SHIP) fires one at NISO."""
+def _rv_engagement(n: int = 1, enemy: bool = False, duration: float = 90.0) -> dict:
+    """A launch scenario of the RV tests (C6): K1 300 km ahead of the ship (its nose, prograde), closing at 2 km/s,
+    not manoeuvring; NISO fires n RVs at it, or K1 (made a SHIP) fires one at NISO."""
     sc = _base()
     sc["meta"]["duration_s"] = duration
     sc["groups"] = []
@@ -2725,15 +2725,15 @@ def _kkv_engagement(n: int = 1, enemy: bool = False, duration: float = 90.0) -> 
     return scn.normalise(sc)
 
 
-def test_kkv_launch_numpy_equals_numba(monkeypatch):
-    """Phase 6, C6: a scenario with launched KKVs gives the same paths with the compiled kernels (sim.use_numba) and
+def test_rv_launch_numpy_equals_numba(monkeypatch):
+    """Phase 6, C6: a scenario with launched RVs gives the same paths with the compiled kernels (sim.use_numba) and
     with the numpy code (the records to the bit on the desktop, the miss distances to rounding)."""
     import numpy as np
     from truth import fast
     from truth import propagate as prop
     if not fast.USE_NUMBA:
         pytest.skip("numba not installed or sim.use_numba false")
-    sc = _kkv_engagement(n=3)
+    sc = _rv_engagement(n=3)
     a = prop.LiveSim(sc).run()
     monkeypatch.setattr(fast, "USE_NUMBA", False)
     b = prop.LiveSim(sc).run()
@@ -2741,24 +2741,24 @@ def test_kkv_launch_numpy_equals_numba(monkeypatch):
     assert np.array_equal(np.isnan(ra), np.isnan(rb))
     assert np.allclose(ra, rb, rtol=0.0, atol=1e-9, equal_nan=True)            # (1 um)
     for k in range(3):
-        i = a.idx[f"ship/KKV#{k}"]
-        assert abs(a.miss[i] - b.miss[i]) < 1e-9 and a.kkv_t_po[i] == b.kkv_t_po[i]
-        assert abs(a.kkv_dacs[i] - b.kkv_dacs[i]) < 1e-6
+        i = a.idx[f"ship/RV#{k}"]
+        assert abs(a.miss[i] - b.miss[i]) < 1e-9 and a.rv_t_po[i] == b.rv_t_po[i]
+        assert abs(a.rv_dacs[i] - b.rv_dacs[i]) < 1e-6
 
 
-def test_kkv_launch_enemy_intercepts_the_ship():
-    """Phase 6, C6: a KKV launched by an enemy ship at the ownship ("ship") ejects from its 10 m point, flies its
+def test_rv_launch_enemy_intercepts_the_ship():
+    """Phase 6, C6: an RV launched by an enemy ship at the ownship ("ship") ejects from its 10 m point, flies its
     pitch-over, burn and guidance, and hits NISO's centre of gravity (miss below 1 m), its DACS within budget."""
-    from truth import kkv_launch as kl
+    from truth import rv_launch as kl
     from truth import propagate as prop
-    sim = prop.LiveSim(_kkv_engagement(enemy=True)).run()
-    r = sim.truth().kkv["K1/KKV#0"]
+    sim = prop.LiveSim(_rv_engagement(enemy=True)).run()
+    r = sim.truth().rv["K1/RV#0"]
     assert r["launched"] and r["block"] is None and r["pitchover_end_time_s"] is not None
-    assert r["miss_distance_m"] < 1.0 and r["dacs_dv_used_mps"] <= kl.KKV.dacs_dv_mps
-    assert sim.pn_tgt[sim.idx["K1/KKV#0"]] == 0
+    assert r["miss_distance_m"] < 1.0 and r["dacs_dv_used_mps"] <= kl.RV.dacs_dv_mps
+    assert sim.pn_tgt[sim.idx["K1/RV#0"]] == 0
 
 
-def test_kkv_launch_live_edit_resumes_as_a_full_run():
+def test_rv_launch_live_edit_resumes_as_a_full_run():
     """Phase 6, C6: an edit of the launches while the run goes on (a launch added later, a target changed) takes the
     run up from the last checkpoint before the change (sim/live.resume) and gives the same truth as a full run of the
     edited scenario."""
@@ -2766,7 +2766,7 @@ def test_kkv_launch_live_edit_resumes_as_a_full_run():
     import numpy as np
     from sim import live
     from truth import propagate as prop
-    sc = _kkv_engagement(n=2)
+    sc = _rv_engagement(n=2)
     for change in (lambda s: s["ship"]["launches"].append({"t_s": 32.0, "n": 1, "target": "K1", "block": "auto"}),
                    lambda s: s["ship"]["launches"][0].__setitem__("n", 3)):
         sim = prop.LiveSim(sc).run()
@@ -2780,20 +2780,20 @@ def test_kkv_launch_live_edit_resumes_as_a_full_run():
         full = prop.LiveSim(new).run()
         assert [w.id for w in resumed.rows] == [w.id for w in full.rows]
         assert np.array_equal(resumed.truth().r_km, full.truth().r_km, equal_nan=True)
-        assert resumed.truth().kkv == full.truth().kkv
+        assert resumed.truth().rv == full.truth().rv
 
 
-def test_kkv_launch_attitude_in_truth():
-    """Phase 6, D1 (Q1): the attitude of a launched KKV (kkv_m) is recorded in Truth (att_ids, att_q) from its launch;
+def test_rv_launch_attitude_in_truth():
+    """Phase 6, D1 (Q1): the attitude of a launched RV (rv_m) is recorded in Truth (att_ids, att_q) from its launch;
     the geometry's nose (G5) is its body Z, no longer its velocity relative to the ship; a checkpoint taken up gives
     the same recorded attitudes."""
     import numpy as np
     from truth import geometry as sgeo
     from truth import propagate as prop
-    sc = _kkv_engagement()
+    sc = _rv_engagement()
     sim = prop.LiveSim(sc).run()
     tr = sim.truth()
-    kid = "ship/KKV#0"
+    kid = "ship/RV#0"
     i = sim.idx[kid]
     assert kid in tr.att_ids
     q = tr.att_q[:, tr.att_ids.index(kid)]
@@ -2819,24 +2819,24 @@ def test_kkv_launch_attitude_in_truth():
     assert np.array_equal(again.truth().att_q, tr.att_q, equal_nan=True)
 
 
-def test_kkv_launch_in_the_editor_preview(monkeypatch):
-    """Phase 6, E1 follow-up (user, 6 December 2026, option a): the editor's preview flies the launched KKVs (pitch-over,
-    motor, DACS, guidance at fine steps up to their burn-out): a NISO salvo and an enemy KKV hit as in the real
+def test_rv_launch_in_the_editor_preview(monkeypatch):
+    """Phase 6, E1 follow-up (user, 6 December 2026, option a): the editor's preview flies the launched RVs (pitch-over,
+    motor, DACS, guidance at fine steps up to their burn-out): a NISO salvo and an enemy RV hit as in the real
     computation (miss below 1 m), pitch-over end within a step, DACS spent within 15 %; the salvo previews quickly
     (the nominal flight: no dispersion)."""
     import time
-    from truth import kkv_launch as kl
-    monkeypatch.setattr(kl, "KKV", dataclasses.replace(kl.KKV, dispersion=False))
+    from truth import rv_launch as kl
+    monkeypatch.setattr(kl, "RV", dataclasses.replace(kl.RV, dispersion=False))
     from sim import preview as pv
     from truth import propagate as prop
     for n, enemy in ((16, False), (1, True)):
-        sc = _kkv_engagement(n=n, enemy=enemy)
+        sc = _rv_engagement(n=n, enemy=enemy)
         t0 = time.perf_counter()
         p = pv.preview_sim(sc)
         p.run()
         took = time.perf_counter() - t0
-        real = prop.LiveSim(sc).run().truth().kkv
-        for kid, a in p.truth().kkv.items():
+        real = prop.LiveSim(sc).run().truth().rv
+        for kid, a in p.truth().rv.items():
             b = real[kid]
             assert a["miss_distance_m"] is not None and a["miss_distance_m"] < 1.0
             assert abs(a["pitchover_end_time_s"] - b["pitchover_end_time_s"]) <= 0.1 + 1e-9
@@ -2844,8 +2844,8 @@ def test_kkv_launch_in_the_editor_preview(monkeypatch):
         assert took < 5.0
 
 
-def _standalone_kkv(manoeuvres: list, duration: float = 60.0) -> dict:
-    """D1 (Q2-Q4): K1, a standalone KKV 300 km ahead of the ship closing at 2 km/s, with the given manoeuvres."""
+def _standalone_rv(manoeuvres: list, duration: float = 60.0) -> dict:
+    """D1 (Q2-Q4): K1, a standalone RV 300 km ahead of the ship closing at 2 km/s, with the given manoeuvres."""
     sc = _base()
     sc["meta"]["duration_s"] = duration
     sc["groups"] = []
@@ -2855,19 +2855,19 @@ def _standalone_kkv(manoeuvres: list, duration: float = 60.0) -> dict:
     return scn.normalise(sc)
 
 
-def test_standalone_kkv_attitude_thrust(monkeypatch):
-    """Phase 6, D1 (Q2-Q4): a standalone KKV without waypoints flies the attitude type thrust: it starts with its nose
-    on its velocity relative to the ship; under a burn its nose turns onto the burn's direction (KKV agility, rate
-    never above slew_rate_dps); below kkv_launch.thrust_min_mps2 (0.1 m/s2) and without target its attitude is held;
+def test_standalone_rv_attitude_thrust(monkeypatch):
+    """Phase 6, D1 (Q2-Q4): a standalone RV without waypoints flies the attitude type thrust: it starts with its nose
+    on its velocity relative to the ship; under a burn its nose turns onto the burn's direction (RV agility, rate
+    never above slew_rate_dps); below rv_launch.thrust_min_mps2 (0.1 m/s2) and without target its attitude is held;
     with a pn manoeuvre not started its seeker is on its target; the paths are those without the attitude (V1); numpy
     = numba and a checkpoint taken up give the same recorded attitudes."""
-    from truth import kkv_pointing as kpt       # the perfect aim (no pointing jitter, section 9)
+    from truth import rv_pointing as kpt       # the perfect aim (no pointing jitter, section 9)
     monkeypatch.setattr(kpt, "KP", dataclasses.replace(kpt.KP, jitter=False))
     import math
     import numpy as np
     from truth import fast
     from truth import geometry as sgeo
-    from truth import kkv_launch as kl
+    from truth import rv_launch as kl
     from truth import propagate as prop
 
     def nose(tr, t):
@@ -2877,13 +2877,13 @@ def test_standalone_kkv_attitude_thrust(monkeypatch):
         return math.degrees(math.acos(float(np.clip(a @ b / np.linalg.norm(a) / np.linalg.norm(b), -1.0, 1.0))))
 
     burn = [{"type": "burn", "t_s": 10.0, "duration_s": 20.0, "accel_mps2": [0.0, 5.0, 0.0], "frame": "rtn"}]
-    sim = prop.LiveSim(_standalone_kkv(burn))
+    sim = prop.LiveSim(_standalone_rv(burn))
     i = sim.idx["K1"]
     assert sim.thr_rows.tolist() == [i]
     w_max = 0.0
     while sim.step():
-        w_max = max(w_max, float(np.linalg.norm(sim.kkv_w[i])))
-    assert math.degrees(w_max) <= kl.KKV.slew_rate_dps + 1e-9 and w_max > 0.0
+        w_max = max(w_max, float(np.linalg.norm(sim.rv_w[i])))
+    assert math.degrees(w_max) <= kl.RV.slew_rate_dps + 1e-9 and w_max > 0.0
     tr = sim.truth()
     assert "K1" in tr.att_ids
     assert ang(nose(tr, 0.0), tr.v_kms[0, i] - tr.v_kms[0, 0]) < 1e-9           # starts on the relative velocity
@@ -2891,23 +2891,23 @@ def test_standalone_kkv_attitude_thrust(monkeypatch):
     want = prop.frame_matrix("rtn", tr.r_km[k, i], tr.v_kms[k, i], sim.axes) @ np.array([0.0, 5.0, 0.0])
     assert ang(nose(tr, 20.0), want) < 0.01                                     # on the burn's direction
     assert ang(nose(tr, 40.0), nose(tr, 59.0)) < 1e-9                           # no thrust, no target: held
-    g = sgeo.geometry(_standalone_kkv(burn), tr)                                # the geometry reads it (G5)
+    g = sgeo.geometry(_standalone_rv(burn), tr)                                # the geometry reads it (G5)
     q = int(np.flatnonzero(np.isclose(g.t_s, 20.0))[0])
     assert np.allclose(g.nose_ship[q, g.ids.index("K1")], sgeo._ship_m(tr, 20.0).T @ nose(tr, 20.0), atol=1e-9)
 
-    bare = prop.LiveSim(_standalone_kkv(burn))                                  # the same paths without attitude
+    bare = prop.LiveSim(_standalone_rv(burn))                                  # the same paths without attitude
     bare.thr_rows = bare.thr_rows[:0]
     bare.run()
     assert np.array_equal(bare.truth().r_km, tr.r_km, equal_nan=True)
 
-    weak = prop.LiveSim(_standalone_kkv([dict(burn[0], accel_mps2=[0.0, 0.09, 0.0])])).run().truth()
+    weak = prop.LiveSim(_standalone_rv([dict(burn[0], accel_mps2=[0.0, 0.09, 0.0])])).run().truth()
     assert ang(nose(weak, 0.0), nose(weak, 50.0)) < 1e-9                        # below 0.1 m/s2: held
 
-    seek = prop.LiveSim(_standalone_kkv([{"type": "pn", "start_range_km": 1.0, "target": "ship"}])).run().truth()
+    seek = prop.LiveSim(_standalone_rv([{"type": "pn", "start_range_km": 1.0, "target": "ship"}])).run().truth()
     k = int(np.flatnonzero(np.isclose(seek.t_s, 20.0))[0])
     assert ang(nose(seek, 20.0), seek.r_km[k, 0] - seek.r_km[k, i]) < 0.01     # seeker on the target
 
-    sc = _standalone_kkv(burn + [{"type": "pn", "start_range_km": 250.0, "target": "ship"}])
+    sc = _standalone_rv(burn + [{"type": "pn", "start_range_km": 250.0, "target": "ship"}])
     a = prop.LiveSim(sc).run()
     again = prop.LiveSim(sc)
     again.advance_to(35.0)
@@ -2920,16 +2920,16 @@ def test_standalone_kkv_attitude_thrust(monkeypatch):
         assert np.allclose(a.truth().att_q, b.truth().att_q, rtol=0.0, atol=1e-9, equal_nan=True)
 
 
-def test_kkv_waypoints_use_the_kkv_agility(monkeypatch):
-    """Phase 6, D1 (Q5): a KKV flying waypoints is bounded by the KKV agility (sim.kkv_launch.slew_rate_dps,
+def test_rv_waypoints_use_the_rv_agility(monkeypatch):
+    """Phase 6, D1 (Q5): an RV flying waypoints is bounded by the RV agility (sim.rv_launch.slew_rate_dps,
     slew_accel_dps2: 360 deg/s, 360 deg/s2), a SHIP by the ownship's repointing.*: a 180 deg turn asked at 300 deg/s is
-    valid for a KKV only, flown faster than the ship's bound and never above 360 deg/s; rate_dps above 360 refused;
+    valid for an RV only, flown faster than the ship's bound and never above 360 deg/s; rate_dps above 360 refused;
     numpy = numba."""
-    from truth import kkv_pointing as kpt       # the perfect aim (no pointing jitter, section 9)
+    from truth import rv_pointing as kpt       # the perfect aim (no pointing jitter, section 9)
     monkeypatch.setattr(kpt, "KP", dataclasses.replace(kpt.KP, jitter=False))
     import math
     from truth import fast
-    from truth import kkv_launch as kl
+    from truth import rv_launch as kl
     from infra.params import P
 
     def sc(cls, rate):
@@ -2944,20 +2944,20 @@ def test_kkv_waypoints_use_the_kkv_agility(monkeypatch):
                          "attitude": [{"t_s": 0.0, "attitude": {"type": "prograde"}}]},
                 "objects": [k], "groups": []}                       # (not validated here: some are refused)
 
-    assert att.limits("KKV") == (kl.KKV.slew_rate_dps, kl.KKV.slew_accel_dps2) == (360.0, 360.0)
+    assert att.limits("RV") == (kl.RV.slew_rate_dps, kl.RV.slew_accel_dps2) == (360.0, 360.0)
     assert att.limits("SHIP") == att.limits() == (P.get("repointing.rate_max_dps"), P.get("repointing.accel_max_dps2"))
-    assert scn.validate(sc("KKV", 300.0)) == []
-    assert any("rate_dps must lie in ]0, 360]" in e for e in scn.validate(sc("KKV", 400.0)))
+    assert scn.validate(sc("RV", 300.0)) == []
+    assert any("rate_dps must lie in ]0, 360]" in e for e in scn.validate(sc("RV", 400.0)))
     assert any("repointing.rate_max_dps" in e for e in scn.validate(sc("SHIP", 300.0)))
 
     def turned(tr):
         return [_nose_off_deg(tr.attitude("K", t), tr.attitude("K", 0.0)[:, 2]) for t in (1.0, 2.0, 3.0)]
-    a = prop.propagate(scn.normalise(sc("KKV", 300.0)))
+    a = prop.propagate(scn.normalise(sc("RV", 300.0)))
     off = turned(a)
     # 180 deg at 360 deg/s2 (peak ~255 deg/s, below the 300 asked): about 1.4 s, ~150 deg after 1 s (a SHIP at
     # 15 deg/s2 would need ~7 s)
     assert off[0] < 1e-6 and 120.0 < off[1] < 180.0 and abs(off[2] - 180.0) < 1e-3
-    sim = prop.LiveSim(scn.normalise(sc("KKV", 300.0)))
+    sim = prop.LiveSim(scn.normalise(sc("RV", 300.0)))
     j = sim.idx["K"]
     w_max = 0.0
     while sim.step():
@@ -2965,5 +2965,5 @@ def test_kkv_waypoints_use_the_kkv_agility(monkeypatch):
     assert 30.0 < math.degrees(w_max) <= 360.0 + 1e-9
     if fast.USE_NUMBA:
         monkeypatch.setattr(fast, "USE_NUMBA", False)
-        b = prop.propagate(scn.normalise(sc("KKV", 300.0)))
+        b = prop.propagate(scn.normalise(sc("RV", 300.0)))
         assert np.allclose(a.att_q, b.att_q, rtol=0.0, atol=1e-9, equal_nan=True)

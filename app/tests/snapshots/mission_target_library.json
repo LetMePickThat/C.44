@@ -48,7 +48,7 @@
     "unreachable_pct": 56.41316685584564
    }
   },
-  "T_KKV": {
+  "T_RV": {
    "0": {
     "at_avg_power_kw": 0.0,
     "at_ku_time_fraction": 0.0,
@@ -83,7 +83,7 @@
     "unreachable_pct": 0.0
    }
   },
-  "T_KKV_RETRO": {
+  "T_RV_RETRO": {
    "2": {
     "at_avg_power_kw": 0.0,
     "at_ku_time_fraction": 0.0,
@@ -146,8 +146,8 @@
  "redundancy": {
   "findings": [],
   "pair_notes": {
-   "T_DECOY > T_KKV_RETRO": "T_DECOY's pulses leave a blind range beyond T_KKV_RETRO's shortest range of interest -- not a duplicated requirement",
-   "T_KKV_RETRO > T_DECOY": "T_KKV_RETRO's waveform would leave T_DECOY's range ambiguous, which T_DECOY disallows -- not a duplicated requirement"
+   "T_DECOY > T_RV_RETRO": "T_DECOY's pulses leave a blind range beyond T_RV_RETRO's shortest range of interest -- not a duplicated requirement",
+   "T_RV_RETRO > T_DECOY": "T_RV_RETRO's waveform would leave T_DECOY's range ambiguous, which T_DECOY disallows -- not a duplicated requirement"
   }
  },
  "run": {
@@ -431,8 +431,8 @@
    "reselect_ops": {
     "T_DEBRIS": 310000.0,
     "T_DECOY": 310000.0,
-    "T_KKV": 390000.0,
-    "T_KKV_RETRO": 210000.0,
+    "T_RV": 390000.0,
+    "T_RV_RETRO": 210000.0,
     "T_SHIP": 200000.0
    },
    "sectors": {
@@ -444,11 +444,11 @@
      "processing_s": 0.00023153229543682198,
      "reselect_ops": 310000.0
     },
-    "T_KKV": {
+    "T_RV": {
      "processing_s": 0.0003897867590031683,
      "reselect_ops": 390000.0
     },
-    "T_KKV_RETRO": {
+    "T_RV_RETRO": {
      "processing_s": 0.0028462772417438137,
      "reselect_ops": 210000.0
     },
@@ -472,11 +472,11 @@
        "rho": 0.9155174483166568,
        "rr_tenable_s": 30.0
       },
-      "T_KKV": {
+      "T_RV": {
        "rho": 0.8,
        "rr_tenable_s": 26.85924420827055
       },
-      "T_KKV_RETRO": {
+      "T_RV_RETRO": {
        "rho": 0.9155174483166568,
        "rr_tenable_s": 30.0
       },
@@ -497,11 +497,11 @@
        "rho": 0.8467565922859039,
        "rr_tenable_s": 30.0
       },
-      "T_KKV": {
+      "T_RV": {
        "rho": 0.8,
        "rr_tenable_s": 30.79756037244057
       },
-      "T_KKV_RETRO": {
+      "T_RV_RETRO": {
        "rho": 0.8467565922859039,
        "rr_tenable_s": 30.0
       },
@@ -522,7 +522,7 @@
        "rho": 0.8100452683147185,
        "rr_tenable_s": 30.0
       },
-      "T_KKV_RETRO": {
+      "T_RV_RETRO": {
        "rho": 0.8100452683147185,
        "rr_tenable_s": 30.0
       },
@@ -543,7 +543,7 @@
        "rho": 0.8,
        "rr_tenable_s": 34.042016596139845
       },
-      "T_KKV_RETRO": {
+      "T_RV_RETRO": {
        "rho": 0.8,
        "rr_tenable_s": 34.042016596139845
       },
@@ -565,11 +565,11 @@
      "rho": 0.8,
      "rr_tenable_s": 34.042016596139845
     },
-    "T_KKV": {
+    "T_RV": {
      "rho": 0.8,
      "rr_tenable_s": 30.79756037244057
     },
-    "T_KKV_RETRO": {
+    "T_RV_RETRO": {
      "rho": 0.8,
      "rr_tenable_s": 34.042016596139845
     },
@@ -793,7 +793,7 @@
      }
     },
     "flags": [
-     "search T_KKV_RETRO: range held 99 % of the range asked",
+     "search T_RV_RETRO: range held 99 % of the range asked",
      "search T_SHIP: range held 99 % of the range asked",
      "search T_DEBRIS: range held 99 % of the range asked",
      "search T_DECOY: range held 99 % of the range asked"
@@ -825,7 +825,7 @@
     "need_MW": 4.983133586708621,
     "partial": [
      {
-      "label": "search T_KKV",
+      "label": "search T_RV",
       "re_planned": true,
       "rho": 0.8,
       "rr_tenable_s": 30.79756037244057,
@@ -833,7 +833,7 @@
       "tier": "P4_1 search"
      },
      {
-      "label": "search T_KKV_RETRO",
+      "label": "search T_RV_RETRO",
       "re_planned": true,
       "rho": 0.8,
       "rr_tenable_s": 35.756779582479176,
@@ -928,12 +928,12 @@
         }
        },
        "kind": "search",
-       "label": "search T_KKV",
+       "label": "search T_RV",
        "level": 1.0,
        "moved_share": 0.0,
        "rho": 1.0,
        "rr_tenable_s": 30.79756037244057,
-       "sector": "T_KKV",
+       "sector": "T_RV",
        "tier": "P4_1 search",
        "unserved_share": 0.0
       },
@@ -947,12 +947,12 @@
         }
        },
        "kind": "search",
-       "label": "search T_KKV_RETRO",
+       "label": "search T_RV_RETRO",
        "level": 0.952043696150434,
        "moved_share": 0.0,
        "rho": 0.9877890793327655,
        "rr_tenable_s": 34.042016596139845,
-       "sector": "T_KKV_RETRO",
+       "sector": "T_RV_RETRO",
        "tier": "P4_1 search",
        "unserved_share": 0.0
       },
@@ -1065,10 +1065,10 @@
         }
        },
        "kind": "other",
-       "label": "confirmation T_KKV",
+       "label": "confirmation T_RV",
        "level": 1.0,
        "moved_share": 0.0,
-       "sector": "T_KKV",
+       "sector": "T_RV",
        "tier": "P2 confirmation / initiation",
        "unserved_share": 0.0
       },
@@ -1082,10 +1082,10 @@
         }
        },
        "kind": "other",
-       "label": "confirmation T_KKV_RETRO",
+       "label": "confirmation T_RV_RETRO",
        "level": 1.0,
        "moved_share": 0.0,
-       "sector": "T_KKV_RETRO",
+       "sector": "T_RV_RETRO",
        "tier": "P2 confirmation / initiation",
        "unserved_share": 0.0
       },
@@ -1230,7 +1230,7 @@
       }
      },
      "flags": [
-      "search T_KKV_RETRO: range held 99 % of the range asked",
+      "search T_RV_RETRO: range held 99 % of the range asked",
       "search T_SHIP: range held 99 % of the range asked",
       "search T_DEBRIS: range held 99 % of the range asked",
       "search T_DECOY: range held 99 % of the range asked"
@@ -1307,7 +1307,7 @@
      "rr_real_s": 30.0,
      "rr_target_s": 30.0
     },
-    "T_KKV": {
+    "T_RV": {
      "g": 1.0,
      "limited_by": "F1 energy already at 80 %",
      "range_km_nominal": [
@@ -1329,7 +1329,7 @@
      "rr_real_s": 20.0,
      "rr_target_s": 20.0
     },
-    "T_KKV_RETRO": {
+    "T_RV_RETRO": {
      "g": 1.0,
      "limited_by": "F3 energy already at 84 %",
      "range_km_nominal": [
@@ -1648,8 +1648,8 @@
      "reselect_ops": {
       "T_DEBRIS": 310000.0,
       "T_DECOY": 310000.0,
-      "T_KKV": 390000.0,
-      "T_KKV_RETRO": 210000.0,
+      "T_RV": 390000.0,
+      "T_RV_RETRO": 210000.0,
       "T_SHIP": 200000.0
      },
      "sectors": {
@@ -1661,11 +1661,11 @@
        "processing_s": 0.0002316435104646473,
        "reselect_ops": 310000.0
       },
-      "T_KKV": {
+      "T_RV": {
        "processing_s": 0.0003897885469845548,
        "reselect_ops": 390000.0
       },
-      "T_KKV_RETRO": {
+      "T_RV_RETRO": {
        "processing_s": 0.002847644432450587,
        "reselect_ops": 210000.0
       },
@@ -1712,8 +1712,8 @@
       }
      },
      "flags": [
-      "search T_KKV: range held 100 % of the range asked",
-      "search T_KKV_RETRO: range held 98 % of the range asked",
+      "search T_RV: range held 100 % of the range asked",
+      "search T_RV_RETRO: range held 98 % of the range asked",
       "search T_SHIP: range held 98 % of the range asked",
       "search T_DEBRIS: range held 98 % of the range asked",
       "search T_DECOY: range held 98 % of the range asked"
@@ -1721,7 +1721,7 @@
      "need_MW": 5.110402828364819,
      "partial": [
       {
-       "label": "search T_KKV",
+       "label": "search T_RV",
        "re_planned": true,
        "rho": 0.8,
        "rr_tenable_s": 30.7976735428314,
@@ -1729,7 +1729,7 @@
        "tier": "P4_1 search"
       },
       {
-       "label": "search T_KKV_RETRO",
+       "label": "search T_RV_RETRO",
        "re_planned": true,
        "rho": 0.8,
        "rr_tenable_s": 37.03530269610585,
@@ -1825,12 +1825,12 @@
          }
         },
         "kind": "search",
-        "label": "search T_KKV",
+        "label": "search T_RV",
         "level": 0.9999963253590999,
         "moved_share": 0.0,
         "rho": 0.999999081338509,
         "rr_tenable_s": 30.79756037244057,
-        "sector": "T_KKV",
+        "sector": "T_RV",
         "tier": "P4_1 search",
         "unserved_share": 0.0
        },
@@ -1844,12 +1844,12 @@
          }
         },
         "kind": "search",
-        "label": "search T_KKV_RETRO",
+        "label": "search T_RV_RETRO",
         "level": 0.9191774906086904,
         "moved_share": 0.0,
         "rho": 0.9791513908116248,
         "rr_tenable_s": 34.042016596139845,
-        "sector": "T_KKV_RETRO",
+        "sector": "T_RV_RETRO",
         "tier": "P4_1 search",
         "unserved_share": 0.0
        },
@@ -1962,10 +1962,10 @@
          }
         },
         "kind": "other",
-        "label": "confirmation T_KKV",
+        "label": "confirmation T_RV",
         "level": 1.0,
         "moved_share": 0.0,
-        "sector": "T_KKV",
+        "sector": "T_RV",
         "tier": "P2 confirmation / initiation",
         "unserved_share": 0.0
        },
@@ -1979,10 +1979,10 @@
          }
         },
         "kind": "other",
-        "label": "confirmation T_KKV_RETRO",
+        "label": "confirmation T_RV_RETRO",
         "level": 1.0,
         "moved_share": 0.0,
-        "sector": "T_KKV_RETRO",
+        "sector": "T_RV_RETRO",
         "tier": "P2 confirmation / initiation",
         "unserved_share": 0.0
        },
@@ -2152,8 +2152,8 @@
        }
       },
       "flags": [
-       "search T_KKV: range held 100 % of the range asked",
-       "search T_KKV_RETRO: range held 98 % of the range asked",
+       "search T_RV: range held 100 % of the range asked",
+       "search T_RV_RETRO: range held 98 % of the range asked",
        "search T_SHIP: range held 98 % of the range asked",
        "search T_DEBRIS: range held 98 % of the range asked",
        "search T_DECOY: range held 98 % of the range asked"
@@ -2211,7 +2211,7 @@
         },
         "mean_wait_s": {
          "calibration Ku": 5.252751030074667e-06,
-         "confirmation T_KKV": 5.254498735888666e-06,
+         "confirmation T_RV": 5.254498735888666e-06,
          "confirmation T_SHIP": 5.254498735888666e-06
         },
         "stretch": {},
@@ -2221,7 +2221,7 @@
          "late_update_frac": 0.0,
          "max_delay_s": {
           "calibration Ku": 0.0,
-          "confirmation T_KKV": 0.0,
+          "confirmation T_RV": 0.0,
           "confirmation T_SHIP": 0.0
          },
          "pause_time_s": 0.0,
@@ -2239,7 +2239,7 @@
         },
         "mean_wait_s": {
          "calibration S": 0.0003763990136273033,
-         "search T_KKV": 0.0004265124554832519,
+         "search T_RV": 0.0004265124554832519,
          "search T_SHIP": 0.0004265124554832519
         },
         "stretch": {},
@@ -2249,13 +2249,13 @@
          "late_update_frac": 0.0,
          "max_delay_s": {
           "calibration S": 0.0,
-          "search T_KKV": 0.0025973328802343133,
+          "search T_RV": 0.0025973328802343133,
           "search T_SHIP": 0.0
          },
          "pause_time_s": 0.0,
          "recharge_pauses": 0,
          "revisit_spread_s": {
-          "search T_KKV": 0.0025973328802343133,
+          "search T_RV": 0.0025973328802343133,
           "search T_SHIP": 0.0
          }
         }
@@ -2273,7 +2273,7 @@
         "mean_wait_s": {
          "calibration Ku": 5.82560130417235e-06,
          "confirmation T_DEBRIS": 5.828281882760904e-06,
-         "confirmation T_KKV": 5.828281882760904e-06,
+         "confirmation T_RV": 5.828281882760904e-06,
          "confirmation T_SHIP": 5.828281882760904e-06
         },
         "stretch": {},
@@ -2284,7 +2284,7 @@
          "max_delay_s": {
           "calibration Ku": 0.0,
           "confirmation T_DEBRIS": 0.0,
-          "confirmation T_KKV": 0.0,
+          "confirmation T_RV": 0.0,
           "confirmation T_SHIP": 0.0
          },
          "pause_time_s": 0.0,
@@ -2303,7 +2303,7 @@
         "mean_wait_s": {
          "calibration S": 0.00011736254649551157,
          "search T_DEBRIS": 0.0001235432498635374,
-         "search T_KKV": 0.0001235432498635374,
+         "search T_RV": 0.0001235432498635374,
          "search T_SHIP": 0.0001235432498635374
         },
         "stretch": {},
@@ -2314,14 +2314,14 @@
          "max_delay_s": {
           "calibration S": 0.0,
           "search T_DEBRIS": 0.006281208650619874,
-          "search T_KKV": 0.0030734356964288168,
+          "search T_RV": 0.0030734356964288168,
           "search T_SHIP": 0.001351386789886888
          },
          "pause_time_s": 0.0,
          "recharge_pauses": 0,
          "revisit_spread_s": {
           "search T_DEBRIS": 0.006281208650619874,
-          "search T_KKV": 0.0030734356964288168,
+          "search T_RV": 0.0030734356964288168,
           "search T_SHIP": 0.001351386789886888
          }
         }
@@ -2341,7 +2341,7 @@
          "calibration Ku": 0.0001884197987032847,
          "confirmation T_DEBRIS": 0.0001891727400069419,
          "confirmation T_DECOY": 0.0001891727400069419,
-         "confirmation T_KKV_RETRO": 0.0001891727400069419,
+         "confirmation T_RV_RETRO": 0.0001891727400069419,
          "confirmation T_SHIP": 0.0001891727400069419,
          "initiation T_DECOY/0": 0.0001891727400069419,
          "track updates T_DECOY/0": 0.000189897960653243
@@ -2355,7 +2355,7 @@
           "calibration Ku": 0.0,
           "confirmation T_DEBRIS": 0.0,
           "confirmation T_DECOY": 0.0,
-          "confirmation T_KKV_RETRO": 0.0,
+          "confirmation T_RV_RETRO": 0.0,
           "initiation T_DECOY/0": 0.0,
           "track updates T_DECOY/0": 0.0
          },
@@ -2376,7 +2376,7 @@
          "calibration S": 0.0007620030578620376,
          "search T_DEBRIS": 0.0008689826904430862,
          "search T_DECOY": 0.0008689826904430862,
-         "search T_KKV_RETRO": 0.0008689826904430862,
+         "search T_RV_RETRO": 0.0008689826904430862,
          "search T_SHIP": 0.0008689826904430862
         },
         "stretch": {},
@@ -2388,7 +2388,7 @@
           "calibration S": 0.0,
           "search T_DEBRIS": 0.006188393553031801,
           "search T_DECOY": 0.01135455245989192,
-          "search T_KKV_RETRO": 0.009231157277455715,
+          "search T_RV_RETRO": 0.009231157277455715,
           "search T_SHIP": 0.01181071694055369
          },
          "pause_time_s": 0.0,
@@ -2396,7 +2396,7 @@
          "revisit_spread_s": {
           "search T_DEBRIS": 0.006188393553031801,
           "search T_DECOY": 0.01135455245989192,
-          "search T_KKV_RETRO": 0.009231157277455715,
+          "search T_RV_RETRO": 0.009231157277455715,
           "search T_SHIP": 0.01181071694055369
          }
         }
@@ -2415,7 +2415,7 @@
         "mean_wait_s": {
          "calibration Ku": 0.0002653234876051222,
          "confirmation T_DECOY": 0.00026672449872144265,
-         "confirmation T_KKV": 0.00026672449872144265,
+         "confirmation T_RV": 0.00026672449872144265,
          "confirmation T_SHIP": 0.00026672449872144265,
          "initiation T_DECOY/0": 0.00026672449872144265,
          "track updates T_DECOY/0": 0.0002680899691755795
@@ -2428,7 +2428,7 @@
          "max_delay_s": {
           "calibration Ku": 0.0,
           "confirmation T_DECOY": 0.0,
-          "confirmation T_KKV": 0.0,
+          "confirmation T_RV": 0.0,
           "initiation T_DECOY/0": 0.0,
           "track updates T_DECOY/0": 0.0
          },
@@ -2448,7 +2448,7 @@
         "mean_wait_s": {
          "calibration S": 0.0003877594717266289,
          "search T_DECOY": 0.00041691396317246,
-         "search T_KKV": 0.00041691396317246,
+         "search T_RV": 0.00041691396317246,
          "search T_SHIP": 0.00041691396317246
         },
         "stretch": {},
@@ -2459,14 +2459,14 @@
          "max_delay_s": {
           "calibration S": 0.0,
           "search T_DECOY": 0.006081411555552307,
-          "search T_KKV": 0.01113933108491949,
+          "search T_RV": 0.01113933108491949,
           "search T_SHIP": 0.0
          },
          "pause_time_s": 0.0,
          "recharge_pauses": 0,
          "revisit_spread_s": {
           "search T_DECOY": 0.006081411555552307,
-          "search T_KKV": 0.01113933108491949,
+          "search T_RV": 0.01113933108491949,
           "search T_SHIP": 0.0
          }
         }
@@ -2487,7 +2487,7 @@
       {
        "confirm_mode": "KU1+7",
        "go_cfar_advised": false,
-       "id": "T_KKV",
+       "id": "T_RV",
        "latency_ok": true,
        "latency_q95_s": 0.0071901527891144274,
        "latency_required_s": 2.0,
@@ -2534,7 +2534,7 @@
       {
        "confirm_mode": "KU1+7",
        "go_cfar_advised": false,
-       "id": "T_KKV_RETRO",
+       "id": "T_RV_RETRO",
        "latency_ok": true,
        "latency_q95_s": 0.013913773366480751,
        "latency_required_s": 3.2,
@@ -2942,8 +2942,8 @@
       "S band: common TX / RX cadence of all faces (interface_mode sync): no face receives S while another transmits S (adjacent and opposite faces fail the isolation)",
       "Ku band: common TX / RX cadence of all faces (interface_mode sync): no face receives Ku while another transmits Ku (adjacent and opposite faces fail the isolation)",
       "S transmission and Ku reception on the same face(s) only if the S harmonic (order 5) misses the Ku channel",
-      "sector T_KKV: WF-T_KKV puts its harmonics on 13.225-13.725 GHz, over 12 % of the Ku channel 13.8 GHz / 200 MHz: on the same face, no Ku reception during this S transmission",
-      "sector T_KKV_RETRO: WF-T_KKV_RETRO puts its harmonics on 13.225-13.725 GHz, over 12 % of the Ku channel 13.8 GHz / 200 MHz: on the same face, no Ku reception during this S transmission",
+      "sector T_RV: WF-T_RV puts its harmonics on 13.225-13.725 GHz, over 12 % of the Ku channel 13.8 GHz / 200 MHz: on the same face, no Ku reception during this S transmission",
+      "sector T_RV_RETRO: WF-T_RV_RETRO puts its harmonics on 13.225-13.725 GHz, over 12 % of the Ku channel 13.8 GHz / 200 MHz: on the same face, no Ku reception during this S transmission",
       "face F1: at most 0.32 s of contiguous transmission at peak power, then recharge (face storage 4 MJ usable, step 4.1)",
       "face F2: at most 0.32 s of contiguous transmission at peak power, then recharge (face storage 4 MJ usable, step 4.1)",
       "face F3: at most 0.32 s of contiguous transmission at peak power, then recharge (face storage 4 MJ usable, step 4.1)",
@@ -3062,10 +3062,10 @@
        ],
        "false_tracks_per_s": 6.046424469959106e-07,
        "flags": [
-        "S waveform WF-T_KKV: its harmonics (13.225-13.725 GHz) cover 12 % of the Ku channel 13.8 GHz / 200 MHz on the same face"
+        "S waveform WF-T_RV: its harmonics (13.225-13.725 GHz) cover 12 % of the Ku channel 13.8 GHz / 200 MHz on the same face"
        ],
        "forced": false,
-       "id": "T_KKV",
+       "id": "T_RV",
        "ku_burn_through": null,
        "ku_confirm_wf": {
         "acceleration_hypotheses": 107,
@@ -3109,7 +3109,7 @@
        ],
        "reason": "lowest mission face load (binding resource: S time on air)",
        "scheduler_rules": [
-        "WF-T_KKV puts its harmonics on 13.225-13.725 GHz, over 12 % of the Ku channel 13.8 GHz / 200 MHz: on the same face, no Ku reception during this S transmission"
+        "WF-T_RV puts its harmonics on 13.225-13.725 GHz, over 12 % of the Ku channel 13.8 GHz / 200 MHz: on the same face, no Ku reception during this S transmission"
        ]
       },
       {
@@ -3184,10 +3184,10 @@
        ],
        "false_tracks_per_s": 3.743654709275625e-07,
        "flags": [
-        "S waveform WF-T_KKV_RETRO: its harmonics (13.225-13.725 GHz) cover 12 % of the Ku channel 13.8 GHz / 200 MHz on the same face"
+        "S waveform WF-T_RV_RETRO: its harmonics (13.225-13.725 GHz) cover 12 % of the Ku channel 13.8 GHz / 200 MHz on the same face"
        ],
        "forced": false,
-       "id": "T_KKV_RETRO",
+       "id": "T_RV_RETRO",
        "ku_burn_through": null,
        "ku_confirm_wf": {
         "acceleration_hypotheses": 107,
@@ -3231,7 +3231,7 @@
        ],
        "reason": "lowest mission face load (binding resource: S time on air)",
        "scheduler_rules": [
-        "WF-T_KKV_RETRO puts its harmonics on 13.225-13.725 GHz, over 12 % of the Ku channel 13.8 GHz / 200 MHz: on the same face, no Ku reception during this S transmission"
+        "WF-T_RV_RETRO puts its harmonics on 13.225-13.725 GHz, over 12 % of the Ku channel 13.8 GHz / 200 MHz: on the same face, no Ku reception during this S transmission"
        ]
       },
       {
@@ -3770,10 +3770,10 @@
       "GENERIC": {
        "DEBRIS": 0.9959,
        "DECOY": 0.9988,
-       "KKV": 0.9974,
+       "RV": 0.9974,
        "SHIP": 0.998
       },
-      "KKV": {
+      "RV": {
        "DEBRIS": 1.0,
        "DECOY": 0.9999,
        "SHIP": 1.0
@@ -3806,8 +3806,8 @@
     }
    },
    "flags": [
-    "peak of targets: search T_KKV shed while it lasts, range held 100 %",
-    "peak of targets: search T_KKV_RETRO shed while it lasts, range held 98 %",
+    "peak of targets: search T_RV shed while it lasts, range held 100 %",
+    "peak of targets: search T_RV_RETRO shed while it lasts, range held 98 %",
     "peak of targets: search T_SHIP shed while it lasts, range held 98 %",
     "peak of targets: search T_DEBRIS shed while it lasts, range held 98 %",
     "peak of targets: search T_DECOY shed while it lasts, range held 98 %"
@@ -3821,11 +3821,11 @@
      "latency_q95_s": 0.014012651568916477,
      "latency_required_s": 4.0
     },
-    "T_KKV": {
+    "T_RV": {
      "latency_q95_s": 0.0071901527891144274,
      "latency_required_s": 2.0
     },
-    "T_KKV_RETRO": {
+    "T_RV_RETRO": {
      "latency_q95_s": 0.013913773366480751,
      "latency_required_s": 3.2
     },
@@ -3847,13 +3847,13 @@
      "rr_asked_s": 30.0,
      "rr_tenable_s": 34.042016596139845
     },
-    "T_KKV": {
+    "T_RV": {
      "level": 0.9999963253590999,
      "rho": 0.999999081338509,
      "rr_asked_s": 20.0,
      "rr_tenable_s": 30.79756037244057
     },
-    "T_KKV_RETRO": {
+    "T_RV_RETRO": {
      "level": 0.9191774906086904,
      "rho": 0.9791513908116248,
      "rr_asked_s": 30.0,
@@ -3877,11 +3877,11 @@
      "n_targets": 2.0,
      "new_per_rr": 1.0
     },
-    "T_KKV": {
+    "T_RV": {
      "n_targets": 0.0,
      "new_per_rr": 1.0
     },
-    "T_KKV_RETRO": {
+    "T_RV_RETRO": {
      "n_targets": 0.0,
      "new_per_rr": 1.0
     },
@@ -3893,8 +3893,8 @@
    "warnings_at_peak": [
     "at the peak: search T_DEBRIS: range held 98 % of the range asked",
     "at the peak: search T_DECOY: range held 98 % of the range asked",
-    "at the peak: search T_KKV: range held 100 % of the range asked",
-    "at the peak: search T_KKV_RETRO: range held 98 % of the range asked",
+    "at the peak: search T_RV: range held 100 % of the range asked",
+    "at the peak: search T_RV_RETRO: range held 98 % of the range asked",
     "at the peak: search T_SHIP: range held 98 % of the range asked"
    ]
   },
@@ -3935,7 +3935,7 @@
     }
    },
    "flags": [
-    "search T_KKV_RETRO: range held 99 % of the range asked",
+    "search T_RV_RETRO: range held 99 % of the range asked",
     "search T_SHIP: range held 99 % of the range asked",
     "search T_DEBRIS: range held 99 % of the range asked",
     "search T_DECOY: range held 99 % of the range asked"
@@ -3967,7 +3967,7 @@
    "need_MW": 4.983133586708621,
    "partial": [
     {
-     "label": "search T_KKV",
+     "label": "search T_RV",
      "re_planned": true,
      "rho": 0.8,
      "rr_tenable_s": 30.79756037244057,
@@ -3975,7 +3975,7 @@
      "tier": "P4_1 search"
     },
     {
-     "label": "search T_KKV_RETRO",
+     "label": "search T_RV_RETRO",
      "re_planned": true,
      "rho": 0.8,
      "rr_tenable_s": 35.756779582479176,
@@ -4070,12 +4070,12 @@
        }
       },
       "kind": "search",
-      "label": "search T_KKV",
+      "label": "search T_RV",
       "level": 1.0,
       "moved_share": 0.0,
       "rho": 1.0,
       "rr_tenable_s": 30.79756037244057,
-      "sector": "T_KKV",
+      "sector": "T_RV",
       "tier": "P4_1 search",
       "unserved_share": 0.0
      },
@@ -4089,12 +4089,12 @@
        }
       },
       "kind": "search",
-      "label": "search T_KKV_RETRO",
+      "label": "search T_RV_RETRO",
       "level": 0.952043696150434,
       "moved_share": 0.0,
       "rho": 0.9877890793327655,
       "rr_tenable_s": 34.042016596139845,
-      "sector": "T_KKV_RETRO",
+      "sector": "T_RV_RETRO",
       "tier": "P4_1 search",
       "unserved_share": 0.0
      },
@@ -4207,10 +4207,10 @@
        }
       },
       "kind": "other",
-      "label": "confirmation T_KKV",
+      "label": "confirmation T_RV",
       "level": 1.0,
       "moved_share": 0.0,
-      "sector": "T_KKV",
+      "sector": "T_RV",
       "tier": "P2 confirmation / initiation",
       "unserved_share": 0.0
      },
@@ -4224,10 +4224,10 @@
        }
       },
       "kind": "other",
-      "label": "confirmation T_KKV_RETRO",
+      "label": "confirmation T_RV_RETRO",
       "level": 1.0,
       "moved_share": 0.0,
-      "sector": "T_KKV_RETRO",
+      "sector": "T_RV_RETRO",
       "tier": "P2 confirmation / initiation",
       "unserved_share": 0.0
      },
@@ -4372,7 +4372,7 @@
      }
     },
     "flags": [
-     "search T_KKV_RETRO: range held 99 % of the range asked",
+     "search T_RV_RETRO: range held 99 % of the range asked",
      "search T_SHIP: range held 99 % of the range asked",
      "search T_DEBRIS: range held 99 % of the range asked",
      "search T_DECOY: range held 99 % of the range asked"
@@ -4459,7 +4459,7 @@
       },
       "mean_wait_s": {
        "calibration Ku": 5.154937012094663e-06,
-       "confirmation T_KKV": 5.156586729909771e-06,
+       "confirmation T_RV": 5.156586729909771e-06,
        "confirmation T_SHIP": 5.156586729909771e-06
       },
       "stretch": {},
@@ -4469,7 +4469,7 @@
        "late_update_frac": 0.0,
        "max_delay_s": {
         "calibration Ku": 0.0,
-        "confirmation T_KKV": 0.0
+        "confirmation T_RV": 0.0
        },
        "pause_time_s": 0.0,
        "recharge_pauses": 0,
@@ -4486,7 +4486,7 @@
       },
       "mean_wait_s": {
        "calibration S": 0.0003763990136273033,
-       "search T_KKV": 0.0004265124554832519,
+       "search T_RV": 0.0004265124554832519,
        "search T_SHIP": 0.0004265124554832519
       },
       "stretch": {},
@@ -4496,13 +4496,13 @@
        "late_update_frac": 0.0,
        "max_delay_s": {
         "calibration S": 0.0,
-        "search T_KKV": 0.0025973328802343133,
+        "search T_RV": 0.0025973328802343133,
         "search T_SHIP": 0.0
        },
        "pause_time_s": 0.0,
        "recharge_pauses": 0,
        "revisit_spread_s": {
-        "search T_KKV": 0.0025973328802343133,
+        "search T_RV": 0.0025973328802343133,
         "search T_SHIP": 0.0
        }
       }
@@ -4520,7 +4520,7 @@
       "mean_wait_s": {
        "calibration Ku": 5.6757507548641835e-06,
        "confirmation T_DEBRIS": 5.678227438658821e-06,
-       "confirmation T_KKV": 5.678227438658821e-06,
+       "confirmation T_RV": 5.678227438658821e-06,
        "confirmation T_SHIP": 5.678227438658821e-06
       },
       "stretch": {},
@@ -4531,7 +4531,7 @@
        "max_delay_s": {
         "calibration Ku": 0.0,
         "confirmation T_DEBRIS": 0.0,
-        "confirmation T_KKV": 0.0,
+        "confirmation T_RV": 0.0,
         "confirmation T_SHIP": 0.0
        },
        "pause_time_s": 0.0,
@@ -4550,7 +4550,7 @@
       "mean_wait_s": {
        "calibration S": 0.00011736254649551157,
        "search T_DEBRIS": 0.0001235432498635374,
-       "search T_KKV": 0.0001235432498635374,
+       "search T_RV": 0.0001235432498635374,
        "search T_SHIP": 0.0001235432498635374
       },
       "stretch": {},
@@ -4561,14 +4561,14 @@
        "max_delay_s": {
         "calibration S": 0.0,
         "search T_DEBRIS": 0.0066373912496985495,
-        "search T_KKV": 0.0022670652131671076,
+        "search T_RV": 0.0022670652131671076,
         "search T_SHIP": 0.0032764562874803005
        },
        "pause_time_s": 0.0,
        "recharge_pauses": 0,
        "revisit_spread_s": {
         "search T_DEBRIS": 0.0066373912496985495,
-        "search T_KKV": 0.0022670652131671076,
+        "search T_RV": 0.0022670652131671076,
         "search T_SHIP": 0.0032764562874803005
        }
       }
@@ -4587,7 +4587,7 @@
        "calibration Ku": 5.183413011688332e-06,
        "confirmation T_DEBRIS": 5.185971457232555e-06,
        "confirmation T_DECOY": 5.185971457232555e-06,
-       "confirmation T_KKV_RETRO": 5.185971457232555e-06,
+       "confirmation T_RV_RETRO": 5.185971457232555e-06,
        "confirmation T_SHIP": 5.185971457232555e-06
       },
       "stretch": {},
@@ -4599,7 +4599,7 @@
         "calibration Ku": 0.0,
         "confirmation T_DEBRIS": 0.0,
         "confirmation T_DECOY": 0.0,
-        "confirmation T_KKV_RETRO": 0.0
+        "confirmation T_RV_RETRO": 0.0
        },
        "pause_time_s": 0.0,
        "recharge_pauses": 0,
@@ -4618,7 +4618,7 @@
        "calibration S": 0.0007620030578620376,
        "search T_DEBRIS": 0.0008689826904430862,
        "search T_DECOY": 0.0008689826904430862,
-       "search T_KKV_RETRO": 0.0008689826904430862,
+       "search T_RV_RETRO": 0.0008689826904430862,
        "search T_SHIP": 0.0008689826904430862
       },
       "stretch": {},
@@ -4630,7 +4630,7 @@
         "calibration S": 0.0,
         "search T_DEBRIS": 0.010252024319704844,
         "search T_DECOY": 0.0109548028274844,
-        "search T_KKV_RETRO": 0.009630906909791292,
+        "search T_RV_RETRO": 0.009630906909791292,
         "search T_SHIP": 0.011021346017194844
        },
        "pause_time_s": 0.0,
@@ -4638,7 +4638,7 @@
        "revisit_spread_s": {
         "search T_DEBRIS": 0.010252024319704844,
         "search T_DECOY": 0.0109548028274844,
-        "search T_KKV_RETRO": 0.009630906909791292,
+        "search T_RV_RETRO": 0.009630906909791292,
         "search T_SHIP": 0.011021346017194844
        }
       }
@@ -4656,7 +4656,7 @@
       "mean_wait_s": {
        "calibration Ku": 4.745507506320836e-06,
        "confirmation T_DECOY": 4.746992702947684e-06,
-       "confirmation T_KKV": 4.746992702947684e-06,
+       "confirmation T_RV": 4.746992702947684e-06,
        "confirmation T_SHIP": 4.746992702947684e-06
       },
       "stretch": {},
@@ -4667,7 +4667,7 @@
        "max_delay_s": {
         "calibration Ku": 0.0,
         "confirmation T_DECOY": 0.0,
-        "confirmation T_KKV": 0.0
+        "confirmation T_RV": 0.0
        },
        "pause_time_s": 0.0,
        "recharge_pauses": 0,
@@ -4685,7 +4685,7 @@
       "mean_wait_s": {
        "calibration S": 0.0003877594717266289,
        "search T_DECOY": 0.00041691396317246,
-       "search T_KKV": 0.00041691396317246,
+       "search T_RV": 0.00041691396317246,
        "search T_SHIP": 0.00041691396317246
       },
       "stretch": {},
@@ -4696,14 +4696,14 @@
        "max_delay_s": {
         "calibration S": 0.0,
         "search T_DECOY": 0.00486211812980919,
-        "search T_KKV": 0.01235862451080294,
+        "search T_RV": 0.01235862451080294,
         "search T_SHIP": 0.0021669938719099946
        },
        "pause_time_s": 0.0,
        "recharge_pauses": 0,
        "revisit_spread_s": {
         "search T_DECOY": 0.00486211812980919,
-        "search T_KKV": 0.01235862451080294,
+        "search T_RV": 0.01235862451080294,
         "search T_SHIP": 0.0021669938719099946
        }
       }
@@ -4724,7 +4724,7 @@
     {
      "confirm_mode": "KU1+7",
      "go_cfar_advised": false,
-     "id": "T_KKV",
+     "id": "T_RV",
      "latency_ok": true,
      "latency_q95_s": 0.007195057590901948,
      "latency_required_s": 2.0,
@@ -4771,7 +4771,7 @@
     {
      "confirm_mode": "KU1+7",
      "go_cfar_advised": false,
-     "id": "T_KKV_RETRO",
+     "id": "T_RV_RETRO",
      "latency_ok": true,
      "latency_q95_s": 0.013928550406581638,
      "latency_required_s": 3.2,
@@ -5086,7 +5086,7 @@
       2.745
      ]
     },
-    "id": "T_KKV",
+    "id": "T_RV",
     "mismatch_db_per_pass_max": 0.2646347328229201,
     "pd_cumulative": 0.9,
     "positions_total": 741.3,
@@ -5402,7 +5402,7 @@
      "rcs_sizing_sigmas": 2.0,
      "swerling": null,
      "t0_s": 2.1245321673782303,
-     "type": "KKV"
+     "type": "RV"
     },
     "time_to_impact_at_detection_s": -14.797560372440572,
     "unscanned_pct": 0.0,
@@ -5425,7 +5425,7 @@
      "junction_c": 68.3790251656306,
      "modulation": "nlfm",
      "n_pulses": 32,
-     "name": "WF-T_KKV",
+     "name": "WF-T_RV",
      "pae": 0.7992007992007992,
      "pfa": 1e-13,
      "positions_per_dwell": 1.0,
@@ -5471,7 +5471,7 @@
        "junction_c": 68.3790251656306,
        "modulation": "nlfm",
        "n_pulses": 32,
-       "name": "WF-T_KKV",
+       "name": "WF-T_RV",
        "pae": 0.7992007992007992,
        "pfa": 1e-13,
        "positions_per_dwell": 1.0,
@@ -5517,7 +5517,7 @@
        "junction_c": 68.3790251656306,
        "modulation": "nlfm",
        "n_pulses": 32,
-       "name": "WF-T_KKV",
+       "name": "WF-T_RV",
        "pae": 0.7992007992007992,
        "pfa": 1e-13,
        "positions_per_dwell": 1.0,
@@ -5563,7 +5563,7 @@
        "junction_c": 68.3790251656306,
        "modulation": "nlfm",
        "n_pulses": 32,
-       "name": "WF-T_KKV",
+       "name": "WF-T_RV",
        "pae": 0.7992007992007992,
        "pfa": 1e-13,
        "positions_per_dwell": 1.0,
@@ -5609,7 +5609,7 @@
        "junction_c": 68.3790251656306,
        "modulation": "nlfm",
        "n_pulses": 32,
-       "name": "WF-T_KKV",
+       "name": "WF-T_RV",
        "pae": 0.7992007992007992,
        "pfa": 1e-13,
        "positions_per_dwell": 1.0,
@@ -5655,7 +5655,7 @@
        "junction_c": 68.3790251656306,
        "modulation": "nlfm",
        "n_pulses": 32,
-       "name": "WF-T_KKV",
+       "name": "WF-T_RV",
        "pae": 0.7992007992007992,
        "pfa": 1e-13,
        "positions_per_dwell": 1.0,
@@ -5701,7 +5701,7 @@
        "junction_c": 68.3790251656306,
        "modulation": "nlfm",
        "n_pulses": 32,
-       "name": "WF-T_KKV",
+       "name": "WF-T_RV",
        "pae": 0.7992007992007992,
        "pfa": 1e-13,
        "positions_per_dwell": 1.0,
@@ -5747,7 +5747,7 @@
        "junction_c": 68.3790251656306,
        "modulation": "nlfm",
        "n_pulses": 32,
-       "name": "WF-T_KKV",
+       "name": "WF-T_RV",
        "pae": 0.7992007992007992,
        "pfa": 1e-13,
        "positions_per_dwell": 1.0,
@@ -5793,7 +5793,7 @@
        "junction_c": 68.3790251656306,
        "modulation": "nlfm",
        "n_pulses": 32,
-       "name": "WF-T_KKV",
+       "name": "WF-T_RV",
        "pae": 0.7992007992007992,
        "pfa": 1e-13,
        "positions_per_dwell": 1.0,
@@ -5839,7 +5839,7 @@
        "junction_c": 68.3790251656306,
        "modulation": "nlfm",
        "n_pulses": 32,
-       "name": "WF-T_KKV",
+       "name": "WF-T_RV",
        "pae": 0.7992007992007992,
        "pfa": 1e-13,
        "positions_per_dwell": 1.0,
@@ -5885,7 +5885,7 @@
        "junction_c": 68.3790251656306,
        "modulation": "nlfm",
        "n_pulses": 32,
-       "name": "WF-T_KKV",
+       "name": "WF-T_RV",
        "pae": 0.7992007992007992,
        "pfa": 1e-13,
        "positions_per_dwell": 1.0,
@@ -5931,7 +5931,7 @@
        "junction_c": 68.3790251656306,
        "modulation": "nlfm",
        "n_pulses": 32,
-       "name": "WF-T_KKV",
+       "name": "WF-T_RV",
        "pae": 0.7992007992007992,
        "pfa": 1e-13,
        "positions_per_dwell": 1.0,
@@ -5977,7 +5977,7 @@
        "junction_c": 68.3790251656306,
        "modulation": "nlfm",
        "n_pulses": 32,
-       "name": "WF-T_KKV",
+       "name": "WF-T_RV",
        "pae": 0.7992007992007992,
        "pfa": 1e-13,
        "positions_per_dwell": 1.0,
@@ -6023,7 +6023,7 @@
        "junction_c": 68.3790251656306,
        "modulation": "nlfm",
        "n_pulses": 32,
-       "name": "WF-T_KKV",
+       "name": "WF-T_RV",
        "pae": 0.7992007992007992,
        "pfa": 1e-13,
        "positions_per_dwell": 1.0,
@@ -6063,7 +6063,7 @@
       "junction_c": 68.3790251656306,
       "modulation": "nlfm",
       "n_pulses": 32,
-      "name": "WF-T_KKV",
+      "name": "WF-T_RV",
       "pae": 0.7992007992007992,
       "pfa": 1e-13,
       "positions": 741.3,
@@ -6205,7 +6205,7 @@
       2.745
      ]
     },
-    "id": "T_KKV_RETRO",
+    "id": "T_RV_RETRO",
     "mismatch_db_per_pass_max": 0.1297354438199937,
     "pd_cumulative": 0.9,
     "positions_total": 218.0,
@@ -6425,7 +6425,7 @@
      "rcs_sizing_sigmas": 2.0,
      "swerling": null,
      "t0_s": 2.1245321673782303,
-     "type": "KKV"
+     "type": "RV"
     },
     "time_to_impact_at_detection_s": -8.442016596139844,
     "unscanned_pct": 0.0,
@@ -6448,7 +6448,7 @@
      "junction_c": 70.55877905670569,
      "modulation": "nlfm",
      "n_pulses": 32,
-     "name": "WF-T_KKV_RETRO",
+     "name": "WF-T_RV_RETRO",
      "pae": 0.79960019990005,
      "pfa": 4.46684e-14,
      "positions_per_dwell": 1.0,
@@ -6494,7 +6494,7 @@
        "junction_c": 70.55877905670569,
        "modulation": "nlfm",
        "n_pulses": 32,
-       "name": "WF-T_KKV_RETRO",
+       "name": "WF-T_RV_RETRO",
        "pae": 0.79960019990005,
        "pfa": 4.46684e-14,
        "positions_per_dwell": 1.0,
@@ -6540,7 +6540,7 @@
        "junction_c": 70.55877905670569,
        "modulation": "nlfm",
        "n_pulses": 32,
-       "name": "WF-T_KKV_RETRO",
+       "name": "WF-T_RV_RETRO",
        "pae": 0.79960019990005,
        "pfa": 4.46684e-14,
        "positions_per_dwell": 1.0,
@@ -6586,7 +6586,7 @@
        "junction_c": 70.55877905670569,
        "modulation": "nlfm",
        "n_pulses": 32,
-       "name": "WF-T_KKV_RETRO",
+       "name": "WF-T_RV_RETRO",
        "pae": 0.79960019990005,
        "pfa": 4.46684e-14,
        "positions_per_dwell": 1.0,
@@ -6632,7 +6632,7 @@
        "junction_c": 70.55877905670569,
        "modulation": "nlfm",
        "n_pulses": 32,
-       "name": "WF-T_KKV_RETRO",
+       "name": "WF-T_RV_RETRO",
        "pae": 0.79960019990005,
        "pfa": 4.46684e-14,
        "positions_per_dwell": 1.0,
@@ -6678,7 +6678,7 @@
        "junction_c": 70.55877905670569,
        "modulation": "nlfm",
        "n_pulses": 32,
-       "name": "WF-T_KKV_RETRO",
+       "name": "WF-T_RV_RETRO",
        "pae": 0.79960019990005,
        "pfa": 4.46684e-14,
        "positions_per_dwell": 1.0,
@@ -6724,7 +6724,7 @@
        "junction_c": 70.55877905670569,
        "modulation": "nlfm",
        "n_pulses": 32,
-       "name": "WF-T_KKV_RETRO",
+       "name": "WF-T_RV_RETRO",
        "pae": 0.79960019990005,
        "pfa": 4.46684e-14,
        "positions_per_dwell": 1.0,
@@ -6770,7 +6770,7 @@
        "junction_c": 70.55877905670569,
        "modulation": "nlfm",
        "n_pulses": 32,
-       "name": "WF-T_KKV_RETRO",
+       "name": "WF-T_RV_RETRO",
        "pae": 0.79960019990005,
        "pfa": 4.46684e-14,
        "positions_per_dwell": 1.0,
@@ -6810,7 +6810,7 @@
       "junction_c": 70.55877905670569,
       "modulation": "nlfm",
       "n_pulses": 32,
-      "name": "WF-T_KKV_RETRO",
+      "name": "WF-T_RV_RETRO",
       "pae": 0.79960019990005,
       "pfa": 4.46684e-14,
       "positions": 218.0,
@@ -10076,8 +10076,8 @@
     "S band: common TX / RX cadence of all faces (interface_mode sync): no face receives S while another transmits S (adjacent and opposite faces fail the isolation)",
     "Ku band: common TX / RX cadence of all faces (interface_mode sync): no face receives Ku while another transmits Ku (adjacent and opposite faces fail the isolation)",
     "S transmission and Ku reception on the same face(s) only if the S harmonic (order 5) misses the Ku channel",
-    "sector T_KKV: WF-T_KKV puts its harmonics on 13.225-13.725 GHz, over 12 % of the Ku channel 13.8 GHz / 200 MHz: on the same face, no Ku reception during this S transmission",
-    "sector T_KKV_RETRO: WF-T_KKV_RETRO puts its harmonics on 13.225-13.725 GHz, over 12 % of the Ku channel 13.8 GHz / 200 MHz: on the same face, no Ku reception during this S transmission",
+    "sector T_RV: WF-T_RV puts its harmonics on 13.225-13.725 GHz, over 12 % of the Ku channel 13.8 GHz / 200 MHz: on the same face, no Ku reception during this S transmission",
+    "sector T_RV_RETRO: WF-T_RV_RETRO puts its harmonics on 13.225-13.725 GHz, over 12 % of the Ku channel 13.8 GHz / 200 MHz: on the same face, no Ku reception during this S transmission",
     "face F1: at most 0.32 s of contiguous transmission at peak power, then recharge (face storage 4 MJ usable, step 4.1)",
     "face F2: at most 0.32 s of contiguous transmission at peak power, then recharge (face storage 4 MJ usable, step 4.1)",
     "face F3: at most 0.32 s of contiguous transmission at peak power, then recharge (face storage 4 MJ usable, step 4.1)",
@@ -10213,10 +10213,10 @@
      ],
      "false_tracks_per_s": 6.046424469959106e-07,
      "flags": [
-      "S waveform WF-T_KKV: its harmonics (13.225-13.725 GHz) cover 12 % of the Ku channel 13.8 GHz / 200 MHz on the same face"
+      "S waveform WF-T_RV: its harmonics (13.225-13.725 GHz) cover 12 % of the Ku channel 13.8 GHz / 200 MHz on the same face"
      ],
      "forced": false,
-     "id": "T_KKV",
+     "id": "T_RV",
      "ku_burn_through": null,
      "ku_confirm_wf": {
       "acceleration_hypotheses": 107,
@@ -10260,7 +10260,7 @@
      ],
      "reason": "lowest mission face load (binding resource: S time on air)",
      "scheduler_rules": [
-      "WF-T_KKV puts its harmonics on 13.225-13.725 GHz, over 12 % of the Ku channel 13.8 GHz / 200 MHz: on the same face, no Ku reception during this S transmission"
+      "WF-T_RV puts its harmonics on 13.225-13.725 GHz, over 12 % of the Ku channel 13.8 GHz / 200 MHz: on the same face, no Ku reception during this S transmission"
      ]
     },
     {
@@ -10342,10 +10342,10 @@
      ],
      "false_tracks_per_s": 3.743654709275625e-07,
      "flags": [
-      "S waveform WF-T_KKV_RETRO: its harmonics (13.225-13.725 GHz) cover 12 % of the Ku channel 13.8 GHz / 200 MHz on the same face"
+      "S waveform WF-T_RV_RETRO: its harmonics (13.225-13.725 GHz) cover 12 % of the Ku channel 13.8 GHz / 200 MHz on the same face"
      ],
      "forced": false,
-     "id": "T_KKV_RETRO",
+     "id": "T_RV_RETRO",
      "ku_burn_through": null,
      "ku_confirm_wf": {
       "acceleration_hypotheses": 107,
@@ -10389,7 +10389,7 @@
      ],
      "reason": "lowest mission face load (binding resource: S time on air)",
      "scheduler_rules": [
-      "WF-T_KKV_RETRO puts its harmonics on 13.225-13.725 GHz, over 12 % of the Ku channel 13.8 GHz / 200 MHz: on the same face, no Ku reception during this S transmission"
+      "WF-T_RV_RETRO puts its harmonics on 13.225-13.725 GHz, over 12 % of the Ku channel 13.8 GHz / 200 MHz: on the same face, no Ku reception during this S transmission"
      ]
     },
     {
@@ -10993,10 +10993,10 @@
     "GENERIC": {
      "DEBRIS": 0.9959,
      "DECOY": 0.9988,
-     "KKV": 0.9974,
+     "RV": 0.9974,
      "SHIP": 0.998
     },
-    "KKV": {
+    "RV": {
      "DEBRIS": 1.0,
      "DECOY": 0.9999,
      "SHIP": 1.0
@@ -11037,11 +11037,11 @@
        "current": 0.01,
        "key": "short_tol",
        "proposed": 1.0,
-       "sector": "T_KKV"
+       "sector": "T_RV"
       }
      ],
-     "constraint": "T_KKV.range",
-     "item": "search T_KKV",
+     "constraint": "T_RV.range",
+     "item": "search T_RV",
      "kept_fraction": null,
      "kept_fraction_at_1": null,
      "kind": "direct",
@@ -11049,18 +11049,18 @@
      "load": 100.0,
      "n": 1,
      "nok_before": [
-      "T_KKV.range",
-      "T_KKV_RETRO.range",
+      "T_RV.range",
+      "T_RV_RETRO.range",
       "T_DEBRIS.range",
       "T_DECOY.range",
-      "search T_KKV.ship power served",
-      "search T_KKV_RETRO.ship power served",
+      "search T_RV.ship power served",
+      "search T_RV_RETRO.ship power served",
       "search T_SHIP.ship power served",
       "search T_DEBRIS.ship power served",
       "search T_DECOY.ship power served"
      ],
      "note": "",
-     "object": "T_KKV",
+     "object": "T_RV",
      "others_left": [],
      "quantity": "range",
      "state": "NOK",
@@ -11075,11 +11075,11 @@
        "current": 500.0,
        "key": "range_km",
        "proposed": 165.0,
-       "sector": "T_KKV"
+       "sector": "T_RV"
       }
      ],
-     "constraint": "T_KKV.range",
-     "item": "search T_KKV",
+     "constraint": "T_RV.range",
+     "item": "search T_RV",
      "kept_fraction": null,
      "kept_fraction_at_1": null,
      "kind": "direct",
@@ -11087,18 +11087,18 @@
      "load": 100.0,
      "n": 2,
      "nok_before": [
-      "T_KKV.range",
-      "T_KKV_RETRO.range",
+      "T_RV.range",
+      "T_RV_RETRO.range",
       "T_DEBRIS.range",
       "T_DECOY.range",
-      "search T_KKV.ship power served",
-      "search T_KKV_RETRO.ship power served",
+      "search T_RV.ship power served",
+      "search T_RV_RETRO.ship power served",
       "search T_SHIP.ship power served",
       "search T_DEBRIS.ship power served",
       "search T_DECOY.ship power served"
      ],
      "note": "short bins 0-5 deg (255 km), 5-10 deg (253 km), 10-15 deg (251 km), 15-20 deg (249 km), 20-25 deg (245 km), 25-30 deg (240 km), 30-35 deg (234 km), 35-40 deg (227 km), 40-45 deg (218 km), 45-50 deg (208 km), 50-55 deg (196 km), 55-60 deg (182 km), 60-65 deg (165 km); or more energy on their faces",
-     "object": "T_KKV",
+     "object": "T_RV",
      "others_left": [],
      "quantity": "range",
      "state": "NOK",
@@ -11113,11 +11113,11 @@
        "current": 0.01,
        "key": "short_tol",
        "proposed": 1.0,
-       "sector": "T_KKV_RETRO"
+       "sector": "T_RV_RETRO"
       }
      ],
-     "constraint": "T_KKV_RETRO.range",
-     "item": "search T_KKV_RETRO",
+     "constraint": "T_RV_RETRO.range",
+     "item": "search T_RV_RETRO",
      "kept_fraction": null,
      "kept_fraction_at_1": null,
      "kind": "direct",
@@ -11125,18 +11125,18 @@
      "load": 100.0,
      "n": 3,
      "nok_before": [
-      "T_KKV.range",
-      "T_KKV_RETRO.range",
+      "T_RV.range",
+      "T_RV_RETRO.range",
       "T_DEBRIS.range",
       "T_DECOY.range",
-      "search T_KKV.ship power served",
-      "search T_KKV_RETRO.ship power served",
+      "search T_RV.ship power served",
+      "search T_RV_RETRO.ship power served",
       "search T_SHIP.ship power served",
       "search T_DEBRIS.ship power served",
       "search T_DECOY.ship power served"
      ],
      "note": "",
-     "object": "T_KKV_RETRO",
+     "object": "T_RV_RETRO",
      "others_left": [],
      "quantity": "range",
      "state": "NOK",
@@ -11151,11 +11151,11 @@
        "current": 800.0,
        "key": "range_km",
        "proposed": 369.0,
-       "sector": "T_KKV_RETRO"
+       "sector": "T_RV_RETRO"
       }
      ],
-     "constraint": "T_KKV_RETRO.range",
-     "item": "search T_KKV_RETRO",
+     "constraint": "T_RV_RETRO.range",
+     "item": "search T_RV_RETRO",
      "kept_fraction": null,
      "kept_fraction_at_1": null,
      "kind": "direct",
@@ -11163,18 +11163,18 @@
      "load": 100.0,
      "n": 4,
      "nok_before": [
-      "T_KKV.range",
-      "T_KKV_RETRO.range",
+      "T_RV.range",
+      "T_RV_RETRO.range",
       "T_DEBRIS.range",
       "T_DECOY.range",
-      "search T_KKV.ship power served",
-      "search T_KKV_RETRO.ship power served",
+      "search T_RV.ship power served",
+      "search T_RV_RETRO.ship power served",
       "search T_SHIP.ship power served",
       "search T_DEBRIS.ship power served",
       "search T_DECOY.ship power served"
      ],
      "note": "short bins 0-5 deg (393 km), 5-10 deg (391 km), 10-15 deg (388 km), 15-20 deg (384 km), 20-25 deg (378 km), 25-30 deg (371 km), 30-35 deg (369 km); or more energy on their faces",
-     "object": "T_KKV_RETRO",
+     "object": "T_RV_RETRO",
      "others_left": [],
      "quantity": "range",
      "state": "NOK",
@@ -11201,12 +11201,12 @@
      "load": 100.0,
      "n": 5,
      "nok_before": [
-      "T_KKV.range",
-      "T_KKV_RETRO.range",
+      "T_RV.range",
+      "T_RV_RETRO.range",
       "T_DEBRIS.range",
       "T_DECOY.range",
-      "search T_KKV.ship power served",
-      "search T_KKV_RETRO.ship power served",
+      "search T_RV.ship power served",
+      "search T_RV_RETRO.ship power served",
       "search T_SHIP.ship power served",
       "search T_DEBRIS.ship power served",
       "search T_DECOY.ship power served"
@@ -11239,12 +11239,12 @@
      "load": 100.0,
      "n": 6,
      "nok_before": [
-      "T_KKV.range",
-      "T_KKV_RETRO.range",
+      "T_RV.range",
+      "T_RV_RETRO.range",
       "T_DEBRIS.range",
       "T_DECOY.range",
-      "search T_KKV.ship power served",
-      "search T_KKV_RETRO.ship power served",
+      "search T_RV.ship power served",
+      "search T_RV_RETRO.ship power served",
       "search T_SHIP.ship power served",
       "search T_DEBRIS.ship power served",
       "search T_DECOY.ship power served"
@@ -11277,12 +11277,12 @@
      "load": 100.0,
      "n": 7,
      "nok_before": [
-      "T_KKV.range",
-      "T_KKV_RETRO.range",
+      "T_RV.range",
+      "T_RV_RETRO.range",
       "T_DEBRIS.range",
       "T_DECOY.range",
-      "search T_KKV.ship power served",
-      "search T_KKV_RETRO.ship power served",
+      "search T_RV.ship power served",
+      "search T_RV_RETRO.ship power served",
       "search T_SHIP.ship power served",
       "search T_DEBRIS.ship power served",
       "search T_DECOY.ship power served"
@@ -11315,12 +11315,12 @@
      "load": 100.0,
      "n": 8,
      "nok_before": [
-      "T_KKV.range",
-      "T_KKV_RETRO.range",
+      "T_RV.range",
+      "T_RV_RETRO.range",
       "T_DEBRIS.range",
       "T_DECOY.range",
-      "search T_KKV.ship power served",
-      "search T_KKV_RETRO.ship power served",
+      "search T_RV.ship power served",
+      "search T_RV_RETRO.ship power served",
       "search T_SHIP.ship power served",
       "search T_DEBRIS.ship power served",
       "search T_DECOY.ship power served"
@@ -11342,11 +11342,11 @@
        "key": "range_km",
        "proposed": 499.0,
        "proposed_at_1": null,
-       "sector": "T_KKV"
+       "sector": "T_RV"
       }
      ],
      "constraint": "F1.energy",
-     "item": "search T_KKV",
+     "item": "search T_RV",
      "kept_fraction": 0.9998486026749362,
      "kept_fraction_at_1": null,
      "kind": "alone",
@@ -11354,12 +11354,12 @@
      "load": 0.8001149584223598,
      "n": 9,
      "nok_before": [
-      "T_KKV.range",
-      "T_KKV_RETRO.range",
+      "T_RV.range",
+      "T_RV_RETRO.range",
       "T_DEBRIS.range",
       "T_DECOY.range",
-      "search T_KKV.ship power served",
-      "search T_KKV_RETRO.ship power served",
+      "search T_RV.ship power served",
+      "search T_RV_RETRO.ship power served",
       "search T_SHIP.ship power served",
       "search T_DEBRIS.ship power served",
       "search T_DECOY.ship power served"
@@ -11376,7 +11376,7 @@
      "approximate": true,
      "changes": [],
      "constraint": "F1.energy",
-     "item": "search T_KKV",
+     "item": "search T_RV",
      "kept_fraction": 0.9998486026749362,
      "kept_fraction_at_1": null,
      "kind": "none",
@@ -11384,12 +11384,12 @@
      "load": 0.8001149584223598,
      "n": 10,
      "nok_before": [
-      "T_KKV.range",
-      "T_KKV_RETRO.range",
+      "T_RV.range",
+      "T_RV_RETRO.range",
       "T_DEBRIS.range",
       "T_DECOY.range",
-      "search T_KKV.ship power served",
-      "search T_KKV_RETRO.ship power served",
+      "search T_RV.ship power served",
+      "search T_RV_RETRO.ship power served",
       "search T_SHIP.ship power served",
       "search T_DEBRIS.ship power served",
       "search T_DECOY.ship power served"
@@ -11411,11 +11411,11 @@
        "key": "rcs_m2",
        "proposed": 0.034,
        "proposed_at_1": null,
-       "sector": "T_KKV"
+       "sector": "T_RV"
       }
      ],
      "constraint": "F1.energy",
-     "item": "search T_KKV",
+     "item": "search T_RV",
      "kept_fraction": 0.9998486026749362,
      "kept_fraction_at_1": null,
      "kind": "alone",
@@ -11423,12 +11423,12 @@
      "load": 0.8001149584223598,
      "n": 11,
      "nok_before": [
-      "T_KKV.range",
-      "T_KKV_RETRO.range",
+      "T_RV.range",
+      "T_RV_RETRO.range",
       "T_DEBRIS.range",
       "T_DECOY.range",
-      "search T_KKV.ship power served",
-      "search T_KKV_RETRO.ship power served",
+      "search T_RV.ship power served",
+      "search T_RV_RETRO.ship power served",
       "search T_SHIP.ship power served",
       "search T_DEBRIS.ship power served",
       "search T_DECOY.ship power served"
@@ -11462,12 +11462,12 @@
      "load": 0.8001149584223598,
      "n": 12,
      "nok_before": [
-      "T_KKV.range",
-      "T_KKV_RETRO.range",
+      "T_RV.range",
+      "T_RV_RETRO.range",
       "T_DEBRIS.range",
       "T_DECOY.range",
-      "search T_KKV.ship power served",
-      "search T_KKV_RETRO.ship power served",
+      "search T_RV.ship power served",
+      "search T_RV_RETRO.ship power served",
       "search T_SHIP.ship power served",
       "search T_DEBRIS.ship power served",
       "search T_DECOY.ship power served"
@@ -11501,12 +11501,12 @@
      "load": 0.8001149584223598,
      "n": 13,
      "nok_before": [
-      "T_KKV.range",
-      "T_KKV_RETRO.range",
+      "T_RV.range",
+      "T_RV_RETRO.range",
       "T_DEBRIS.range",
       "T_DECOY.range",
-      "search T_KKV.ship power served",
-      "search T_KKV_RETRO.ship power served",
+      "search T_RV.ship power served",
+      "search T_RV_RETRO.ship power served",
       "search T_SHIP.ship power served",
       "search T_DEBRIS.ship power served",
       "search T_DECOY.ship power served"
@@ -11540,12 +11540,12 @@
      "load": 0.8001149584223598,
      "n": 14,
      "nok_before": [
-      "T_KKV.range",
-      "T_KKV_RETRO.range",
+      "T_RV.range",
+      "T_RV_RETRO.range",
       "T_DEBRIS.range",
       "T_DECOY.range",
-      "search T_KKV.ship power served",
-      "search T_KKV_RETRO.ship power served",
+      "search T_RV.ship power served",
+      "search T_RV_RETRO.ship power served",
       "search T_SHIP.ship power served",
       "search T_DEBRIS.ship power served",
       "search T_DECOY.ship power served"
@@ -11578,12 +11578,12 @@
      "load": 0.8001149584223598,
      "n": 15,
      "nok_before": [
-      "T_KKV.range",
-      "T_KKV_RETRO.range",
+      "T_RV.range",
+      "T_RV_RETRO.range",
       "T_DEBRIS.range",
       "T_DECOY.range",
-      "search T_KKV.ship power served",
-      "search T_KKV_RETRO.ship power served",
+      "search T_RV.ship power served",
+      "search T_RV_RETRO.ship power served",
       "search T_SHIP.ship power served",
       "search T_DEBRIS.ship power served",
       "search T_DECOY.ship power served"
@@ -11626,12 +11626,12 @@
      "load": 0.8001149584223598,
      "n": 16,
      "nok_before": [
-      "T_KKV.range",
-      "T_KKV_RETRO.range",
+      "T_RV.range",
+      "T_RV_RETRO.range",
       "T_DEBRIS.range",
       "T_DECOY.range",
-      "search T_KKV.ship power served",
-      "search T_KKV_RETRO.ship power served",
+      "search T_RV.ship power served",
+      "search T_RV_RETRO.ship power served",
       "search T_SHIP.ship power served",
       "search T_DEBRIS.ship power served",
       "search T_DECOY.ship power served"
@@ -11656,12 +11656,12 @@
      "load": 0.8001149584223598,
      "n": 17,
      "nok_before": [
-      "T_KKV.range",
-      "T_KKV_RETRO.range",
+      "T_RV.range",
+      "T_RV_RETRO.range",
       "T_DEBRIS.range",
       "T_DECOY.range",
-      "search T_KKV.ship power served",
-      "search T_KKV_RETRO.ship power served",
+      "search T_RV.ship power served",
+      "search T_RV_RETRO.ship power served",
       "search T_SHIP.ship power served",
       "search T_DEBRIS.ship power served",
       "search T_DECOY.ship power served"
@@ -11686,12 +11686,12 @@
      "load": 0.8001149584223598,
      "n": 18,
      "nok_before": [
-      "T_KKV.range",
-      "T_KKV_RETRO.range",
+      "T_RV.range",
+      "T_RV_RETRO.range",
       "T_DEBRIS.range",
       "T_DECOY.range",
-      "search T_KKV.ship power served",
-      "search T_KKV_RETRO.ship power served",
+      "search T_RV.ship power served",
+      "search T_RV_RETRO.ship power served",
       "search T_SHIP.ship power served",
       "search T_DEBRIS.ship power served",
       "search T_DECOY.ship power served"
@@ -11713,11 +11713,11 @@
        "key": "range_km",
        "proposed": 771.0,
        "proposed_at_1": null,
-       "sector": "T_KKV_RETRO"
+       "sector": "T_RV_RETRO"
       }
      ],
      "constraint": "F3.energy",
-     "item": "search T_KKV_RETRO",
+     "item": "search T_RV_RETRO",
      "kept_fraction": 0.9279897655241074,
      "kept_fraction_at_1": null,
      "kind": "alone",
@@ -11725,12 +11725,12 @@
      "load": 0.8382667790830619,
      "n": 19,
      "nok_before": [
-      "T_KKV.range",
-      "T_KKV_RETRO.range",
+      "T_RV.range",
+      "T_RV_RETRO.range",
       "T_DEBRIS.range",
       "T_DECOY.range",
-      "search T_KKV.ship power served",
-      "search T_KKV_RETRO.ship power served",
+      "search T_RV.ship power served",
+      "search T_RV_RETRO.ship power served",
       "search T_SHIP.ship power served",
       "search T_DEBRIS.ship power served",
       "search T_DECOY.ship power served"
@@ -11747,7 +11747,7 @@
      "approximate": true,
      "changes": [],
      "constraint": "F3.energy",
-     "item": "search T_KKV_RETRO",
+     "item": "search T_RV_RETRO",
      "kept_fraction": 0.9279897655241074,
      "kept_fraction_at_1": null,
      "kind": "none",
@@ -11755,12 +11755,12 @@
      "load": 0.8382667790830619,
      "n": 20,
      "nok_before": [
-      "T_KKV.range",
-      "T_KKV_RETRO.range",
+      "T_RV.range",
+      "T_RV_RETRO.range",
       "T_DEBRIS.range",
       "T_DECOY.range",
-      "search T_KKV.ship power served",
-      "search T_KKV_RETRO.ship power served",
+      "search T_RV.ship power served",
+      "search T_RV_RETRO.ship power served",
       "search T_SHIP.ship power served",
       "search T_DEBRIS.ship power served",
       "search T_DECOY.ship power served"
@@ -11782,11 +11782,11 @@
        "key": "rcs_m2",
        "proposed": 0.0366,
        "proposed_at_1": null,
-       "sector": "T_KKV_RETRO"
+       "sector": "T_RV_RETRO"
       }
      ],
      "constraint": "F3.energy",
-     "item": "search T_KKV_RETRO",
+     "item": "search T_RV_RETRO",
      "kept_fraction": 0.9279897655241074,
      "kept_fraction_at_1": null,
      "kind": "alone",
@@ -11794,12 +11794,12 @@
      "load": 0.8382667790830619,
      "n": 21,
      "nok_before": [
-      "T_KKV.range",
-      "T_KKV_RETRO.range",
+      "T_RV.range",
+      "T_RV_RETRO.range",
       "T_DEBRIS.range",
       "T_DECOY.range",
-      "search T_KKV.ship power served",
-      "search T_KKV_RETRO.ship power served",
+      "search T_RV.ship power served",
+      "search T_RV_RETRO.ship power served",
       "search T_SHIP.ship power served",
       "search T_DEBRIS.ship power served",
       "search T_DECOY.ship power served"
@@ -11833,12 +11833,12 @@
      "load": 0.8382667790830619,
      "n": 22,
      "nok_before": [
-      "T_KKV.range",
-      "T_KKV_RETRO.range",
+      "T_RV.range",
+      "T_RV_RETRO.range",
       "T_DEBRIS.range",
       "T_DECOY.range",
-      "search T_KKV.ship power served",
-      "search T_KKV_RETRO.ship power served",
+      "search T_RV.ship power served",
+      "search T_RV_RETRO.ship power served",
       "search T_SHIP.ship power served",
       "search T_DEBRIS.ship power served",
       "search T_DECOY.ship power served"
@@ -11863,12 +11863,12 @@
      "load": 0.8382667790830619,
      "n": 23,
      "nok_before": [
-      "T_KKV.range",
-      "T_KKV_RETRO.range",
+      "T_RV.range",
+      "T_RV_RETRO.range",
       "T_DEBRIS.range",
       "T_DECOY.range",
-      "search T_KKV.ship power served",
-      "search T_KKV_RETRO.ship power served",
+      "search T_RV.ship power served",
+      "search T_RV_RETRO.ship power served",
       "search T_SHIP.ship power served",
       "search T_DEBRIS.ship power served",
       "search T_DECOY.ship power served"
@@ -11902,12 +11902,12 @@
      "load": 0.8382667790830619,
      "n": 24,
      "nok_before": [
-      "T_KKV.range",
-      "T_KKV_RETRO.range",
+      "T_RV.range",
+      "T_RV_RETRO.range",
       "T_DEBRIS.range",
       "T_DECOY.range",
-      "search T_KKV.ship power served",
-      "search T_KKV_RETRO.ship power served",
+      "search T_RV.ship power served",
+      "search T_RV_RETRO.ship power served",
       "search T_SHIP.ship power served",
       "search T_DEBRIS.ship power served",
       "search T_DECOY.ship power served"
@@ -11940,12 +11940,12 @@
      "load": 0.8382667790830619,
      "n": 25,
      "nok_before": [
-      "T_KKV.range",
-      "T_KKV_RETRO.range",
+      "T_RV.range",
+      "T_RV_RETRO.range",
       "T_DEBRIS.range",
       "T_DECOY.range",
-      "search T_KKV.ship power served",
-      "search T_KKV_RETRO.ship power served",
+      "search T_RV.ship power served",
+      "search T_RV_RETRO.ship power served",
       "search T_SHIP.ship power served",
       "search T_DEBRIS.ship power served",
       "search T_DECOY.ship power served"
@@ -11988,12 +11988,12 @@
      "load": 0.8382667790830619,
      "n": 26,
      "nok_before": [
-      "T_KKV.range",
-      "T_KKV_RETRO.range",
+      "T_RV.range",
+      "T_RV_RETRO.range",
       "T_DEBRIS.range",
       "T_DECOY.range",
-      "search T_KKV.ship power served",
-      "search T_KKV_RETRO.ship power served",
+      "search T_RV.ship power served",
+      "search T_RV_RETRO.ship power served",
       "search T_SHIP.ship power served",
       "search T_DEBRIS.ship power served",
       "search T_DECOY.ship power served"
@@ -12018,12 +12018,12 @@
      "load": 0.8382667790830619,
      "n": 27,
      "nok_before": [
-      "T_KKV.range",
-      "T_KKV_RETRO.range",
+      "T_RV.range",
+      "T_RV_RETRO.range",
       "T_DEBRIS.range",
       "T_DECOY.range",
-      "search T_KKV.ship power served",
-      "search T_KKV_RETRO.ship power served",
+      "search T_RV.ship power served",
+      "search T_RV_RETRO.ship power served",
       "search T_SHIP.ship power served",
       "search T_DEBRIS.ship power served",
       "search T_DECOY.ship power served"
@@ -12048,12 +12048,12 @@
      "load": 0.8382667790830619,
      "n": 28,
      "nok_before": [
-      "T_KKV.range",
-      "T_KKV_RETRO.range",
+      "T_RV.range",
+      "T_RV_RETRO.range",
       "T_DEBRIS.range",
       "T_DECOY.range",
-      "search T_KKV.ship power served",
-      "search T_KKV_RETRO.ship power served",
+      "search T_RV.ship power served",
+      "search T_RV_RETRO.ship power served",
       "search T_SHIP.ship power served",
       "search T_DEBRIS.ship power served",
       "search T_DECOY.ship power served"
@@ -12074,11 +12074,11 @@
        "current": 20.0,
        "key": "rr_target_s",
        "proposed": 30.8,
-       "sector": "T_KKV"
+       "sector": "T_RV"
       }
      ],
-     "constraint": "search T_KKV.ship power served",
-     "item": "search T_KKV",
+     "constraint": "search T_RV.ship power served",
+     "item": "search T_RV",
      "kept_fraction": null,
      "kept_fraction_at_1": null,
      "kind": "direct",
@@ -12086,18 +12086,18 @@
      "load": 3.759467818901436,
      "n": 29,
      "nok_before": [
-      "T_KKV.range",
-      "T_KKV_RETRO.range",
+      "T_RV.range",
+      "T_RV_RETRO.range",
       "T_DEBRIS.range",
       "T_DECOY.range",
-      "search T_KKV.ship power served",
-      "search T_KKV_RETRO.ship power served",
+      "search T_RV.ship power served",
+      "search T_RV_RETRO.ship power served",
       "search T_SHIP.ship power served",
       "search T_DEBRIS.ship power served",
       "search T_DECOY.ship power served"
      ],
      "note": "",
-     "object": "search T_KKV",
+     "object": "search T_RV",
      "others_left": [],
      "quantity": "ship power served",
      "state": "NOK",
@@ -12112,11 +12112,11 @@
        "current": 30.0,
        "key": "rr_target_s",
        "proposed": 35.800000000000004,
-       "sector": "T_KKV_RETRO"
+       "sector": "T_RV_RETRO"
       }
      ],
-     "constraint": "search T_KKV_RETRO.ship power served",
-     "item": "search T_KKV_RETRO",
+     "constraint": "search T_RV_RETRO.ship power served",
+     "item": "search T_RV_RETRO",
      "kept_fraction": null,
      "kept_fraction_at_1": null,
      "kind": "direct",
@@ -12124,18 +12124,18 @@
      "load": 2.9098941717512345,
      "n": 30,
      "nok_before": [
-      "T_KKV.range",
-      "T_KKV_RETRO.range",
+      "T_RV.range",
+      "T_RV_RETRO.range",
       "T_DEBRIS.range",
       "T_DECOY.range",
-      "search T_KKV.ship power served",
-      "search T_KKV_RETRO.ship power served",
+      "search T_RV.ship power served",
+      "search T_RV_RETRO.ship power served",
       "search T_SHIP.ship power served",
       "search T_DEBRIS.ship power served",
       "search T_DECOY.ship power served"
      ],
      "note": "",
-     "object": "search T_KKV_RETRO",
+     "object": "search T_RV_RETRO",
      "others_left": [],
      "quantity": "ship power served",
      "state": "NOK",
@@ -12162,12 +12162,12 @@
      "load": 6.702603278991879,
      "n": 31,
      "nok_before": [
-      "T_KKV.range",
-      "T_KKV_RETRO.range",
+      "T_RV.range",
+      "T_RV_RETRO.range",
       "T_DEBRIS.range",
       "T_DECOY.range",
-      "search T_KKV.ship power served",
-      "search T_KKV_RETRO.ship power served",
+      "search T_RV.ship power served",
+      "search T_RV_RETRO.ship power served",
       "search T_SHIP.ship power served",
       "search T_DEBRIS.ship power served",
       "search T_DECOY.ship power served"
@@ -12200,12 +12200,12 @@
      "load": 2.9098941717512345,
      "n": 32,
      "nok_before": [
-      "T_KKV.range",
-      "T_KKV_RETRO.range",
+      "T_RV.range",
+      "T_RV_RETRO.range",
       "T_DEBRIS.range",
       "T_DECOY.range",
-      "search T_KKV.ship power served",
-      "search T_KKV_RETRO.ship power served",
+      "search T_RV.ship power served",
+      "search T_RV_RETRO.ship power served",
       "search T_SHIP.ship power served",
       "search T_DEBRIS.ship power served",
       "search T_DECOY.ship power served"
@@ -12238,12 +12238,12 @@
      "load": 2.9098941717512345,
      "n": 33,
      "nok_before": [
-      "T_KKV.range",
-      "T_KKV_RETRO.range",
+      "T_RV.range",
+      "T_RV_RETRO.range",
       "T_DEBRIS.range",
       "T_DECOY.range",
-      "search T_KKV.ship power served",
-      "search T_KKV_RETRO.ship power served",
+      "search T_RV.ship power served",
+      "search T_RV_RETRO.ship power served",
       "search T_SHIP.ship power served",
       "search T_DEBRIS.ship power served",
       "search T_DECOY.ship power served"
@@ -12260,12 +12260,12 @@
    "constraints": [
     {
      "family": "sector",
-     "id": "T_KKV.plan",
+     "id": "T_RV.plan",
      "kind": "spec",
      "limit": "OK",
      "load": 0.0,
      "note": "",
-     "object": "T_KKV",
+     "object": "T_RV",
      "priority": "P4_1",
      "quantity": "plan",
      "state": "OK",
@@ -12281,12 +12281,12 @@
     },
     {
      "family": "sector",
-     "id": "T_KKV.range",
+     "id": "T_RV.range",
      "kind": "spec",
      "limit": 400.0,
      "load": 100.0,
      "note": "1e+02 % of the positions short of range (tolerance 1 %; load = short fraction / tolerance)",
-     "object": "T_KKV",
+     "object": "T_RV",
      "priority": "P4_1",
      "quantity": "range",
      "state": "NOK",
@@ -12302,12 +12302,12 @@
     },
     {
      "family": "sector",
-     "id": "T_KKV.revisit",
+     "id": "T_RV.revisit",
      "kind": "spec",
      "limit": 30.79756037244057,
      "load": 1.0,
      "note": "",
-     "object": "T_KKV",
+     "object": "T_RV",
      "priority": "P4_1",
      "quantity": "revisit",
      "state": "OK",
@@ -12323,12 +12323,12 @@
     },
     {
      "family": "sector",
-     "id": "T_KKV_RETRO.plan",
+     "id": "T_RV_RETRO.plan",
      "kind": "spec",
      "limit": "OK",
      "load": 0.0,
      "note": "",
-     "object": "T_KKV_RETRO",
+     "object": "T_RV_RETRO",
      "priority": "P4_1",
      "quantity": "plan",
      "state": "OK",
@@ -12344,12 +12344,12 @@
     },
     {
      "family": "sector",
-     "id": "T_KKV_RETRO.range",
+     "id": "T_RV_RETRO.range",
      "kind": "spec",
      "limit": 640.0,
      "load": 100.0,
      "note": "1e+02 % of the positions short of range (tolerance 1 %; load = short fraction / tolerance)",
-     "object": "T_KKV_RETRO",
+     "object": "T_RV_RETRO",
      "priority": "P4_1",
      "quantity": "range",
      "state": "NOK",
@@ -12365,12 +12365,12 @@
     },
     {
      "family": "sector",
-     "id": "T_KKV_RETRO.revisit",
+     "id": "T_RV_RETRO.revisit",
      "kind": "spec",
      "limit": 34.042016596139845,
      "load": 1.0,
      "note": "",
-     "object": "T_KKV_RETRO",
+     "object": "T_RV_RETRO",
      "priority": "P4_1",
      "quantity": "revisit",
      "state": "OK",
@@ -12575,12 +12575,12 @@
     },
     {
      "family": "confirmation",
-     "id": "T_KKV.confirmation mode",
+     "id": "T_RV.confirmation mode",
      "kind": "spec",
      "limit": "admissible",
      "load": 0.0,
      "note": "",
-     "object": "T_KKV",
+     "object": "T_RV",
      "priority": "P2",
      "quantity": "confirmation mode",
      "state": "OK",
@@ -12596,12 +12596,12 @@
     },
     {
      "family": "confirmation",
-     "id": "T_KKV.P confirm",
+     "id": "T_RV.P confirm",
      "kind": "spec",
      "limit": 0.9995,
      "load": 0.9972022217822328,
      "note": "",
-     "object": "T_KKV",
+     "object": "T_RV",
      "priority": "P2",
      "quantity": "P confirm",
      "state": "OK",
@@ -12617,12 +12617,12 @@
     },
     {
      "family": "confirmation",
-     "id": "T_KKV.confirmation latency",
+     "id": "T_RV.confirmation latency",
      "kind": "spec",
      "limit": 2.0,
      "load": 0.003597528795450974,
      "note": "95 % quantile",
-     "object": "T_KKV",
+     "object": "T_RV",
      "priority": "P2",
      "quantity": "confirmation latency",
      "state": "OK",
@@ -12638,12 +12638,12 @@
     },
     {
      "family": "confirmation",
-     "id": "T_KKV_RETRO.confirmation mode",
+     "id": "T_RV_RETRO.confirmation mode",
      "kind": "spec",
      "limit": "admissible",
      "load": 0.0,
      "note": "",
-     "object": "T_KKV_RETRO",
+     "object": "T_RV_RETRO",
      "priority": "P2",
      "quantity": "confirmation mode",
      "state": "OK",
@@ -12659,12 +12659,12 @@
     },
     {
      "family": "confirmation",
-     "id": "T_KKV_RETRO.P confirm",
+     "id": "T_RV_RETRO.P confirm",
      "kind": "spec",
      "limit": 0.9995,
      "load": 0.9944410839356472,
      "note": "",
-     "object": "T_KKV_RETRO",
+     "object": "T_RV_RETRO",
      "priority": "P2",
      "quantity": "P confirm",
      "state": "OK",
@@ -12680,12 +12680,12 @@
     },
     {
      "family": "confirmation",
-     "id": "T_KKV_RETRO.confirmation latency",
+     "id": "T_RV_RETRO.confirmation latency",
      "kind": "spec",
      "limit": 3.2,
      "load": 0.004352672002056761,
      "note": "95 % quantile",
-     "object": "T_KKV_RETRO",
+     "object": "T_RV_RETRO",
      "priority": "P2",
      "quantity": "confirmation latency",
      "state": "OK",
@@ -14510,12 +14510,12 @@
     },
     {
      "family": "ship",
-     "id": "search T_KKV.ship power served",
+     "id": "search T_RV.ship power served",
      "kind": "spec",
      "limit": 1.0,
      "load": 3.759467818901436,
      "note": "range held 80.0 % of the range asked, revisit tenable 30.8 s (re-planned at the reduced range); ",
-     "object": "search T_KKV",
+     "object": "search T_RV",
      "priority": "P4_1",
      "quantity": "ship power served",
      "state": "NOK",
@@ -14531,12 +14531,12 @@
     },
     {
      "family": "ship",
-     "id": "search T_KKV_RETRO.ship power served",
+     "id": "search T_RV_RETRO.ship power served",
      "kind": "spec",
      "limit": 1.0,
      "load": 2.9098941717512345,
      "note": "range held 80.0 % of the range asked, revisit tenable 35.8 s (re-planned at the reduced range); ",
-     "object": "search T_KKV_RETRO",
+     "object": "search T_RV_RETRO",
      "priority": "P4_1",
      "quantity": "ship power served",
      "state": "NOK",
@@ -14678,12 +14678,12 @@
     },
     {
      "family": "peak",
-     "id": "T_KKV.confirmation latency at the peak",
+     "id": "T_RV.confirmation latency at the peak",
      "kind": "spec",
      "limit": 2.0,
      "load": 0.0035950763945572137,
      "note": "95 % quantile, every true detection of the peak confirmed",
-     "object": "T_KKV",
+     "object": "T_RV",
      "priority": "P2",
      "quantity": "confirmation latency at the peak",
      "state": "OK",
@@ -14699,12 +14699,12 @@
     },
     {
      "family": "peak",
-     "id": "T_KKV_RETRO.confirmation latency at the peak",
+     "id": "T_RV_RETRO.confirmation latency at the peak",
      "kind": "spec",
      "limit": 3.2,
      "load": 0.004348054177025234,
      "note": "95 % quantile, every true detection of the peak confirmed",
-     "object": "T_KKV_RETRO",
+     "object": "T_RV_RETRO",
      "priority": "P2",
      "quantity": "confirmation latency at the peak",
      "state": "OK",
@@ -14783,12 +14783,12 @@
     },
     {
      "family": "peak",
-     "id": "search T_KKV.shed at the peak",
+     "id": "search T_RV.shed at the peak",
      "kind": "spec",
      "limit": 1.0,
      "load": 1.0000036746544032,
      "note": "while the peak lasts: range held 100 %, revisit 30.8 s (asked 20 s)",
-     "object": "search T_KKV",
+     "object": "search T_RV",
      "priority": null,
      "quantity": "shed at the peak",
      "state": "ALERT",
@@ -14804,12 +14804,12 @@
     },
     {
      "family": "peak",
-     "id": "search T_KKV_RETRO.shed at the peak",
+     "id": "search T_RV_RETRO.shed at the peak",
      "kind": "spec",
      "limit": 1.0,
      "load": 1.0879291651689469,
      "note": "while the peak lasts: range held 98 %, revisit 34 s (asked 30 s)",
-     "object": "search T_KKV_RETRO",
+     "object": "search T_RV_RETRO",
      "priority": null,
      "quantity": "shed at the peak",
      "state": "ALERT",
@@ -15159,8 +15159,8 @@
    },
    "state": "NOK",
    "tight": [
-    "search T_KKV range 80.0 %",
-    "search T_KKV_RETRO range 80.0 %",
+    "search T_RV range 80.0 %",
+    "search T_RV_RETRO range 80.0 %",
     "search T_SHIP range 80.0 %",
     "search T_DEBRIS range 80.0 %",
     "search T_DECOY range 80.0 %"
@@ -15186,13 +15186,13 @@
       "rr_real_s": 30.0,
       "rr_target_s": 30.0
      },
-     "T_KKV": {
+     "T_RV": {
       "g": 1.0,
       "limited_by": "F1 energy already at 80 %",
       "rr_real_s": 20.0,
       "rr_target_s": 20.0
      },
-     "T_KKV_RETRO": {
+     "T_RV_RETRO": {
       "g": 1.0,
       "limited_by": "F3 energy already at 84 %",
       "rr_real_s": 30.0,
@@ -15208,14 +15208,14 @@
    }
   },
   "warnings": [
-   "sectors T_KKV_RETRO / T_DECOY share 0.037 sr: each is budgeted independently there -- fine for intentional layered coverage (different RCS/range/RR on the same sky), check for a duplicated requirement if not",
-   "sector T_KKV: S waveform WF-T_KKV: its harmonics (13.225-13.725 GHz) cover 12 % of the Ku channel 13.8 GHz / 200 MHz on the same face",
-   "sector T_KKV_RETRO: S waveform WF-T_KKV_RETRO: its harmonics (13.225-13.725 GHz) cover 12 % of the Ku channel 13.8 GHz / 200 MHz on the same face",
+   "sectors T_RV_RETRO / T_DECOY share 0.037 sr: each is budgeted independently there -- fine for intentional layered coverage (different RCS/range/RR on the same sky), check for a duplicated requirement if not",
+   "sector T_RV: S waveform WF-T_RV: its harmonics (13.225-13.725 GHz) cover 12 % of the Ku channel 13.8 GHz / 200 MHz on the same face",
+   "sector T_RV_RETRO: S waveform WF-T_RV_RETRO: its harmonics (13.225-13.725 GHz) cover 12 % of the Ku channel 13.8 GHz / 200 MHz on the same face",
    "face F1: the transmissions of a revisit, packed together, would exhaust the face storage: the scheduler must spread them (at most 0.32 s of contiguous transmission at peak power) (step 4.1)",
    "face F2: the transmissions of a revisit, packed together, would exhaust the face storage: the scheduler must spread them (at most 0.32 s of contiguous transmission at peak power) (step 4.1)",
    "face F3: the transmissions of a revisit, packed together, would exhaust the face storage: the scheduler must spread them (at most 0.32 s of contiguous transmission at peak power) (step 4.1)",
    "face F4: the transmissions of a revisit, packed together, would exhaust the face storage: the scheduler must spread them (at most 0.32 s of contiguous transmission at peak power) (step 4.1)",
-   "search T_KKV_RETRO: range held 99 % of the range asked",
+   "search T_RV_RETRO: range held 99 % of the range asked",
    "search T_SHIP: range held 99 % of the range asked",
    "search T_DEBRIS: range held 99 % of the range asked",
    "search T_DECOY: range held 99 % of the range asked",
@@ -15223,8 +15223,8 @@
    "allocation confirmation not converged after 4 exact re-plannings (tool.global_opt.confirm_replans): the last plans are kept",
    "face F1: energy at 80 %, above the load ceiling 80 % (safety reserve in use)",
    "face F3: energy at 84 %, above the load ceiling 80 % (safety reserve in use)",
-   "peak of targets: search T_KKV shed while it lasts, range held 100 %",
-   "peak of targets: search T_KKV_RETRO shed while it lasts, range held 98 %",
+   "peak of targets: search T_RV shed while it lasts, range held 100 %",
+   "peak of targets: search T_RV_RETRO shed while it lasts, range held 98 %",
    "peak of targets: search T_SHIP shed while it lasts, range held 98 %",
    "peak of targets: search T_DEBRIS shed while it lasts, range held 98 %",
    "peak of targets: search T_DECOY shed while it lasts, range held 98 %"

@@ -4,7 +4,7 @@ def main():
     from sim import radar_run as rr
     from radar.loop.engine import Engine, tables_cache_path
     from radar.loop.schedule import OnlineScheduler
-    setup = rr.prepare("scenarios/TEST_MOON_KKV_ATTACK.json")
+    setup = rr.prepare("scenarios/TEST_MOON_RV_ATTACK.json")
     eng = Engine(setup.inputs, setup.mission, seed=1, tables_path=tables_cache_path(setup.plan_cache))
     s2 = OnlineScheduler(eng.mission, setup.inputs.plan["result"], seed=1, scans=eng.sched.scans)
     t0 = time.perf_counter(); ev = s2.advance(100.0); t1 = time.perf_counter()

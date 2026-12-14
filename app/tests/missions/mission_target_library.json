@@ -6,13 +6,13 @@
   },
   "sectors": [
     {
-      "id": "T_KKV",
+      "id": "T_RV",
       "shape": "box",
       "phi_min_deg": 300.0,
       "phi_max_deg": 60.0,
       "eps_min_deg": -20.0,
       "eps_max_deg": 50.0,
-      "target_type": "KKV",
+      "target_type": "RV",
       "range_km": 500.0,
       "rr_target_s": 20.0,
       "v_close_min_mps": 1000.0,
@@ -22,12 +22,12 @@
       "tracking": []
     },
     {
-      "id": "T_KKV_RETRO",
+      "id": "T_RV_RETRO",
       "shape": "cap",
       "phi0_deg": 180.0,
       "eps0_deg": 20.0,
       "radius_deg": 25.0,
-      "target_type": "KKV",
+      "target_type": "RV",
       "optics_retro_eff": 1.0,
       "range_km": 800.0,
       "rr_target_s": 30.0,

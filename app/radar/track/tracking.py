@@ -517,7 +517,7 @@ COMMON_NODES = int(P.get("tool.detection.common_nodes"))     # step 5.7, B8 pass
 def common_a_nodes(k_a: float) -> Tuple[np.ndarray, np.ndarray]:
     """(nodes, weights) of A ~ Gamma(k_a, 1 / k_a), the part of the target power common to the frequencies (step 5.7,
     B8 pass 2): generalised Gauss-Laguerre, exact on the moments; its low tail matters (a miss on every frequency).
-    Measured on the KKV confirmation (KU1+7, 0 dB, 1 attempt): 0.8523 against 0.8521 +/- 0.0015 drawn; equal-weight
+    Measured on the RV confirmation (KU1+7, 0 dB, 1 attempt): 0.8523 against 0.8521 +/- 0.0015 drawn; equal-weight
     quantiles gave 0.8555 (optimistic, the low tail cut)."""
     from scipy.special import roots_genlaguerre
     x, w = roots_genlaguerre(COMMON_NODES, k_a - 1.0)
@@ -1833,7 +1833,7 @@ def sector_budget(sec: dict, r: dict, P: np.ndarray, p_avg_max_w: float, ku_sky:
 
     # --- discrimination of the sector's class from the class it must be told from (F1-F5), on the track updates
     disc = None
-    other = sec.get("discriminate_against") or ("DECOY" if tgt.target_type == "KKV" else None)
+    other = sec.get("discriminate_against") or ("DECOY" if tgt.target_type == "RV" else None)
     if other is not None and other in rm.TARGETS and sec.get("tracking") and start is not None:
         b = sec["tracking"][start]
         T = float(b["rr_s"])

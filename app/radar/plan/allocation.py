@@ -9,7 +9,7 @@ processing as computed by step 4.4, not its ceiling) and pumps, plus the transmi
 power supply and distribution (CHAIN_EFF). The tasks are sorted in priority tiers (the scheduler's priorities, step 4.3,
 and the target class for the tracks):
   0  always-on and calibration          1  search of the self-protection volumes (P1)
-  2  confirmations and initiations      3  track updates, by class: KKV > SHIP > DECOY > DEBRIS > other
+  2  confirmations and initiations      3  track updates, by class: RV > SHIP > DECOY > DEBRIS > other
   3' Ku burn-through (allowed)          4  search of the other volumes, P4_1, P4_2, ...
   5  margin reuse (pass P4): the part of a search drawn by its revisit shortened below the one asked (radar/plan/margin.py),
      or (pass P7, realloc_mode PRIO_TRACK) the part of a track bracket drawn by its faster cadence; the first given
@@ -47,7 +47,7 @@ from radar.rf import radar_model as rm
 from infra.params import P
 
 SHIP_W = float(P.get("power.ship_elec_total_mw")) * 1e6
-CLASS_RANK = {"KKV": 0, "SHIP": 1, "DECOY": 2, "DEBRIS": 3}         # the rest (GENERIC, ST, ...) after
+CLASS_RANK = {"RV": 0, "SHIP": 1, "DECOY": 2, "DEBRIS": 3}         # the rest (GENERIC, ST, ...) after
 TIER_NAMES = {(0, 0): "always-on", (1, 0): "P1 self-protection search", (2, 0): "P2 confirmation / initiation",
               (3, 9): "P3' burn-through", (5, 0): "P5 margin reuse"}
 

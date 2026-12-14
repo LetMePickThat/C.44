@@ -49,9 +49,9 @@
    "rcs_m2": 1.0
   },
   {
-   "id": "R_KKV",
+   "id": "R_RV",
    "shape": "box",
-   "target_type": "KKV",
+   "target_type": "RV",
    "phi_min_deg": 56.3,
    "phi_max_deg": 106.6,
    "eps_min_deg": 2.4,

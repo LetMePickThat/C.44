@@ -6,7 +6,7 @@ framing accepted by the user on 12 December 2026, Documentation/Tracking_domain_
 
 The radar never decides a threat level: the CMS judges the threat from the radar's information (its estimates,
 characterisation, probable class, kinematics, proximity) and gives each object a level; the radar only CONSUMES the
-level of each track to choose its tracking mode (L0-L3 TWS, L4-L9 Ku, L10 close hostile KKVs). This module is the
+level of each track to choose its tracking mode (L0-L3 TWS, L4-L9 Ku, L10 close hostile RVs). This module is the
 only channel through which a level enters the radar.
 
 ProvisionalCMS (until the real CMS, gap G): the threat model of 9 December 2026 (cms/threat.py, CMS logic) on

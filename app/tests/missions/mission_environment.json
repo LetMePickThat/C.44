@@ -36,14 +36,14 @@
       "tracking": []
     },
     {
-      "id": "E_KKV_SPJ",
+      "id": "E_RV_SPJ",
       "shape": "box",
       "phi_min_deg": 60.0,
       "phi_max_deg": 120.0,
       "eps_min_deg": -10.0,
       "eps_max_deg": 40.0,
-      "target_type": "KKV",
-      "jammer_type": "SPJ_KKV",
+      "target_type": "RV",
+      "jammer_type": "SPJ_RV",
       "range_km": 500.0,
       "rr_target_s": 20.0,
       "v_close_min_mps": 1000.0,

@@ -131,12 +131,12 @@ def model_case() -> dict:
     for w in (KU_TRACK, KU_CONFIRM):
         for f in (13.6, 14.0, 14.4):
             for th in (0.0, 50.0, 70.0):
-                sol[f"{w.name} {f} GHz | {th} deg | KKV"] = _try(lambda: rm.solve(w, f, th, rm.TARGETS["KKV"]))
+                sol[f"{w.name} {f} GHz | {th} deg | RV"] = _try(lambda: rm.solve(w, f, th, rm.TARGETS["RV"]))
     for sll in rm.RX_SLL_OPTIONS_DB:                     # RX weighting options of a watch volume
         sol[f"S 2.8 GHz | 30.0 deg | ST | RX {sll:g} dB"] = _try(
             lambda: rm.solve(rm.WF_LRS, 2.8, 30.0, rm.TARGETS["ST"], rx_sll_db=sll))
-        sol[f"{KU_TRACK.name} 14.0 GHz | 30.0 deg | KKV | RX {sll:g} dB"] = _try(
-            lambda: rm.solve(KU_TRACK, 14.0, 30.0, rm.TARGETS["KKV"], rx_sll_db=sll))
+        sol[f"{KU_TRACK.name} 14.0 GHz | 30.0 deg | RV | RX {sll:g} dB"] = _try(
+            lambda: rm.solve(KU_TRACK, 14.0, 30.0, rm.TARGETS["RV"], rx_sll_db=sll))
     for r in sol.values():
         if isinstance(r, rm.Result):
             r.wf = r.wf.name       # the waveform is an input: keep its name only
@@ -196,7 +196,7 @@ def model_case() -> dict:
     }
     out["confirmation_tables"] = {f"SW{sw}": trk.confirm_tables(sw, 2.8) for sw in (1, 3)}
     out["ku_look"] = {f"{th} deg | {r} km | {'track' if pack else 'detect'}":
-                      trk.ku_look(th, rm.TARGETS["KKV"], r, rm.face_elec_avail_w(2.0), pack)
+                      trk.ku_look(th, rm.TARGETS["RV"], r, rm.face_elec_avail_w(2.0), pack)
                       for th in (0.0, 60.0) for r in (300.0, 800.0)
                       for pack in (None, rm.TrackingPack(0.05, 5.0, 10.0))}
     for v in out["ku_look"].values():
@@ -401,7 +401,7 @@ def key_figures(case: str, data: dict) -> Dict[str, Any]:
     """The figures of the impact report for one case (flat, label -> value)."""
     k: Dict[str, Any] = {}
     if case == "model":
-        for name in ("ST", "KKV", "SHIP"):
+        for name in ("ST", "RV", "SHIP"):
             for th in (0.0, 70.0):
                 r = data["solve"].get(f"S 2.8 GHz | {th} deg | {name}")
                 k[f"WF-LRS range {name} @ {th:g} deg (km)"] = r["range_km"] if isinstance(r, dict) else r

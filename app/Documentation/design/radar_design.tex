@@ -620,7 +620,7 @@ which gives \SI{20.0}{dB}. Levels are referred to the antenna port: the clipping
 \SI{3}{dB}$ minus the gain up to the converter, \SI{53.4}{dB} above the noise in S. The signal is digitised per
 element, before any beamforming, so a strong source in any front direction reaches every converter. The minimum
 unsaturated range is the distance at which the peak echo per element of a full-power single-beam look reaches the
-clipping level: \SI{12.2}{km} in S for the reference target and \SI{2.3}{km} for a KKV. The receiver is deaf for the
+clipping level: \SI{12.2}{km} in S for the reference target and \SI{2.3}{km} for an RV. The receiver is deaf for the
 length of the pulse plus the recovery of the limiter, \SI{50}{ns} in S and \SI{25}{ns} in Ku.
 
 \subsection{Dual polarisation}
@@ -723,7 +723,7 @@ lobe, since its clutter would fold onto the targets.
 A noncoherent train may hop its carrier from pulse to pulse over an excursion $\Delta f$. The occupied band becomes
 $B + \Delta f$, and the number of independent target samples over the train is
 $\min(n, \lfloor \Delta f/(c/2L_r)\rfloor + 1)$, where $L_r$ is the radial extent of the scatterers that dominate the
-echo. For most classes $L_r$ is the length of the target; for a class seen from the front, such as the KKV, it is the
+echo. For most classes $L_r$ is the length of the target; for a class seen from the front, such as the RV, it is the
 depth of the frontal scatterers (Section~\ref{sec:targets}). For a target with a dominant scatterer, the hop only
 decorrelates the part of the fluctuation that does not belong to that scatterer.
 
@@ -850,7 +850,7 @@ volume can declare that its target appears. The criterion is then that $N$ indep
 the cumulative $\Pd$ of the volume within a delay $T$ after the appearance, each look reaching $1-(1-\Pd)^{1/N}$ with
 the same position and fluctuation laws as the closing criterion. The number of looks is chosen between 1 and 10 to
 minimise $N\times\SNR_{\mathrm{req}}(N)$, which is proportional to the search load, and the revisit becomes $T/N$; for
-instance a Swerling~1 target takes three looks in \SI{30}{s}, a KKV four looks with a revisit of \SI{7.5}{s}, and a
+instance a Swerling~1 target takes three looks in \SI{30}{s}, an RV four looks with a revisit of \SI{7.5}{s}, and a
 steady target a single look. The default delay is \SI{30}{s}.
 
 The watch of a limb is the most common use. In the limb frame the operator gives the altitude band of the targets
@@ -902,7 +902,7 @@ Class & $v$ (km/s) & $L$ (m) & $\omega$ (\si{\degree/s}) & $a_{\max}$ & RCS S / 
 \midrule
 ST (reference) & 5 & 10 & 0.1 & 0 & \num{1000} / \num{1000} & SW1/2 & \SI{-10}{dB} & 3.1 / 0.6\\
 GENERIC & 10 & 3 & 1 & 1\,g & 1 / 1 & SW1/2 & \SI{-10}{dB} & 1.0 / 0.20\\
-KKV & 25 & 1.5 & 1 & 10\,g & 1.27 / 13.8$^\ast$ & SW3/4 & \SI{-20}{dB} & 2.0 / 0.41\\
+RV & 25 & 1.5 & 1 & 10\,g & 1.27 / 13.8$^\ast$ & SW3/4 & \SI{-20}{dB} & 2.0 / 0.41\\
 SHIP & 5 & 100 & 0.1 & 1\,g & 300 / 300 & SW1/2 & \SI{-6}{dB} & 0.31 / 0.06\\
 DEBRIS & 15 & 0.5 & 10 & 0 & 0.01 / 0.01 & SW1/2 & \SI{-3}{dB} & 0.61 / 0.12\\
 DECOY & 25 & 1.5 & 0.5 & 0 & 0.135 / 0.135 & SW0 & \SI{-20}{dB} & 4.1 / 0.82\\
@@ -914,7 +914,7 @@ DECOY & 25 & 1.5 & 0.5 & 0 & 0.135 / 0.135 & SW0 & \SI{-20}{dB} & 4.1 / 0.82\\
 \end{center}
 
 \subsection{Frontal RCS and seeker optics}
-The RCS is co-polar and frontal, the aspect under which a closing target is seen. The front of a KKV carries a large
+The RCS is co-polar and frontal, the aspect under which a closing target is seen. The front of an RV carries a large
 infrared seeker mirror, metallic and therefore a perfect conductor at radar frequencies, pointed at its target. Its
 contribution is $\sigma_{\mathrm{opt}} = \max\bigl(\pi(2f)^2,\;\eta_r\,4\pi A^2/\lambda^2\bigr)$ with $A = \pi D^2/4$,
 $D = \SI{0.3}{m}$, $f/D = 1$ and $\eta_r = 0.1$: the first term is the direct reflection on the concave primary, the
@@ -924,7 +924,7 @@ in Ku. The decoy imitates the body without the optics, which helps the discrimin
 \subsection{Sizing RCS}
 The table gives the class means, but the plan is sized on a prudent value, the mean minus $k$ times the spread of the
 class (\code{rcs\_spread\_db}), with $k$ = \code{tool.targets.rcs\_sizing\_sigmas} = 2, applied to the body and to the
-optics. In S this gives \SI{0.1}{m^2} for GENERIC, \SI{75}{m^2} for SHIP and \SI{0.001}{m^2} for DEBRIS. The KKV is
+optics. In S this gives \SI{0.1}{m^2} for GENERIC, \SI{75}{m^2} for SHIP and \SI{0.001}{m^2} for DEBRIS. The RV is
 sized on its body alone, \SI{0.034}{m^2}, because its optics return only within \ang{5} of its nose, and detection,
 confirmation and tracking do not count on them. The class as it stands, with its mean RCS and its optics, serves the
 true targets of the Monte-Carlo, the recognition of the class and the saturation checks, where the brightest return
@@ -937,12 +937,12 @@ $\min(n, 1 + T_{\mathrm{obs}}/T_0)$ for $n$ coherent blocks, and the polarisatio
 channels, $(1+\rho)^2/(1+\rho^2)$. A Swerling case declared by the sector overrides the class.
 
 \subsection{Target with a dominant scatterer under frequency hops}
-The KKV is the only Swerling~3/4 class of the library: its echo is a sum of scatterers of which the seeker mirror is a
+The RV is the only Swerling~3/4 class of the library: its echo is a sum of scatterers of which the seeker mirror is a
 priori the largest. A frequency hop does not decorrelate that dominant scatterer the way it decorrelates a cloud of
 comparable ones. Since model V6.52.0 two quantities describe this. The decorrelation in frequency follows the radial
-extent of the scatterers actually seen, \code{frontal\_depth\_m}, which is \SI{0.3}{m} for a KKV seen from the front,
+extent of the scatterers actually seen, \code{frontal\_depth\_m}, which is \SI{0.3}{m} for an RV seen from the front,
 so a hop of $c/2L_r = \SI{500}{MHz}$ is needed for an independent draw instead of the \SI{100}{MHz} its length would
-suggest. A share $\beta$ of the variance of the fluctuation, \code{fluct\_fixed\_var\_frac} = 0.5 for the KKV and zero
+suggest. A share $\beta$ of the variance of the fluctuation, \code{fluct\_fixed\_var\_frac} = 0.5 for the RV and zero
 for every other class, follows the aspect only and is not decorrelated by a hop. The shape of a look becomes
 \[
   k = \left(\frac{\beta}{k_1 m_t} + \frac{1-\beta}{k_1 m_f}\right)^{-1},
@@ -956,11 +956,11 @@ shared by all frequencies and all looks within $T_0$, and $B'$ is drawn per freq
 of each look unchanged. Only the correlation between looks changes, but it matters for the Ku confirmation, whose
 attempts hop over frequencies within milliseconds, and for the fast initiation of a track. The analytic confirmation
 and initiation are averaged over twelve nodes of a generalised Gauss--Laguerre rule on $A$, exact on its moments, and
-the Monte-Carlo draws $A$ once per detection and renews it after $T_0$. On a KKV confirmed by a Ku look followed by a
+the Monte-Carlo draws $A$ once per detection and renews it after $T_0$. On an RV confirmed by a Ku look followed by a
 cluster at \SI{0}{dB} of margin with one attempt, the probability falls from 0.898 to 0.852, which the draws confirm.
 The S echo that triggers the confirmation is kept independent of the Ku looks, which is the prudent side. The values
 $\beta = 0.5$ and \SI{0.3}{m} remain proposals (status D); their calibration by a physical-optics computation on 3D
-models of KKVs belongs to V7.
+models of RVs belongs to V7.
 
 \subsection{Masking by a strong neighbour}
 The scene is unknown, so the masking of a weak target by a strong one is reported rather than counted: the tool gives
@@ -973,11 +973,11 @@ test and the discrimination; the fluctuation is a Gamma law whose shape follows 
 the look and the polarisation diversity. The dominant-scatterer model keeps the law of each look and only changes the
 correlation between looks taken at different frequencies.
 
-The frontal depth and the shared variance of the KKV ($\SI{0.3}{m}$, $\beta = 0.5$) and its frontal body RCS are
+The frontal depth and the shared variance of the RV ($\SI{0.3}{m}$, $\beta = 0.5$) and its frontal body RCS are
 proposals awaiting a physical-optics calibration on 3D models, deferred to V7. The aspect of a target
 over time belongs to the global simulation.
 
-{\sloppy The test bench verifies this model with \code{test\_\allowbreak{}target\_\allowbreak{}library\_\allowbreak{}classes\_\allowbreak{}and\_\allowbreak{}derived\_\allowbreak{}values}, \code{test\_\allowbreak{}sizing\_\allowbreak{}rcs\_\allowbreak{}and\_\allowbreak{}kkv\_\allowbreak{}sized\_\allowbreak{}on\_\allowbreak{}its\_\allowbreak{}body}, \code{test\_\allowbreak{}target\_\allowbreak{}class\_\allowbreak{}added\_\allowbreak{}in\_\allowbreak{}the\_\allowbreak{}file\_\allowbreak{}only}, \code{test\_\allowbreak{}sector\_\allowbreak{}target\_\allowbreak{}resolution}, \code{test\_\allowbreak{}fluctuation\_\allowbreak{}shape\_\allowbreak{}of\_\allowbreak{}a\_\allowbreak{}look}, \code{test\_\allowbreak{}depolarisation\_\allowbreak{}gain\_\allowbreak{}and\_\allowbreak{}acceleration\_\allowbreak{}bank}, \code{test\_\allowbreak{}os\_\allowbreak{}cfar\_\allowbreak{}and\_\allowbreak{}masking\_\allowbreak{}outputs}, \code{test\_\allowbreak{}hop\_\allowbreak{}decorrelation\_\allowbreak{}of\_\allowbreak{}a\_\allowbreak{}dominant\_\allowbreak{}scatterer}, \code{test\_\allowbreak{}common\_\allowbreak{}part\_\allowbreak{}of\_\allowbreak{}the\_\allowbreak{}power\_\allowbreak{}across\_\allowbreak{}frequencies}, \code{test\_\allowbreak{}aspect\_\allowbreak{}table}, \code{test\_\allowbreak{}aspect\_\allowbreak{}policies\_\allowbreak{}and\_\allowbreak{}spreads}, \code{test\_\allowbreak{}sector\_\allowbreak{}with\_\allowbreak{}a\_\allowbreak{}target\_\allowbreak{}class\_\allowbreak{}runs\_\allowbreak{}and\_\allowbreak{}is\_\allowbreak{}valid}. It is implemented in the \code{Target} class, \code{hop\_shape}, \code{common\_part} and \code{b\_shape} of
+{\sloppy The test bench verifies this model with \code{test\_\allowbreak{}target\_\allowbreak{}library\_\allowbreak{}classes\_\allowbreak{}and\_\allowbreak{}derived\_\allowbreak{}values}, \code{test\_\allowbreak{}sizing\_\allowbreak{}rcs\_\allowbreak{}and\_\allowbreak{}rv\_\allowbreak{}sized\_\allowbreak{}on\_\allowbreak{}its\_\allowbreak{}body}, \code{test\_\allowbreak{}target\_\allowbreak{}class\_\allowbreak{}added\_\allowbreak{}in\_\allowbreak{}the\_\allowbreak{}file\_\allowbreak{}only}, \code{test\_\allowbreak{}sector\_\allowbreak{}target\_\allowbreak{}resolution}, \code{test\_\allowbreak{}fluctuation\_\allowbreak{}shape\_\allowbreak{}of\_\allowbreak{}a\_\allowbreak{}look}, \code{test\_\allowbreak{}depolarisation\_\allowbreak{}gain\_\allowbreak{}and\_\allowbreak{}acceleration\_\allowbreak{}bank}, \code{test\_\allowbreak{}os\_\allowbreak{}cfar\_\allowbreak{}and\_\allowbreak{}masking\_\allowbreak{}outputs}, \code{test\_\allowbreak{}hop\_\allowbreak{}decorrelation\_\allowbreak{}of\_\allowbreak{}a\_\allowbreak{}dominant\_\allowbreak{}scatterer}, \code{test\_\allowbreak{}common\_\allowbreak{}part\_\allowbreak{}of\_\allowbreak{}the\_\allowbreak{}power\_\allowbreak{}across\_\allowbreak{}frequencies}, \code{test\_\allowbreak{}aspect\_\allowbreak{}table}, \code{test\_\allowbreak{}aspect\_\allowbreak{}policies\_\allowbreak{}and\_\allowbreak{}spreads}, \code{test\_\allowbreak{}sector\_\allowbreak{}with\_\allowbreak{}a\_\allowbreak{}target\_\allowbreak{}class\_\allowbreak{}runs\_\allowbreak{}and\_\allowbreak{}is\_\allowbreak{}valid}. It is implemented in the \code{Target} class, \code{hop\_shape}, \code{common\_part} and \code{b\_shape} of
 \code{radar/rf/radar\_model.py}.\par}
 
 %=====================================================================================================================
@@ -1041,7 +1041,7 @@ per face. The threshold of 1.3 beamwidths follows the first null of the computed
 and 1.56 beamwidths depending on the cut and the sidelobe option, so that no null is ever placed inside the main lobe.
 
 Self-protection jammers are carried by the target of the sector and jam the band of their class, with EIRP densities
-from \SI{5}{dBW/MHz} on a KKV to \SI{27}{dBW/MHz} on a ship; they sit in the main lobe and are not nulled. They enter
+from \SI{5}{dBW/MHz} on an RV to \SI{27}{dBW/MHz} on a ship; they sit in the main lobe and are not nulled. They enter
 the range exactly: since $S \propto 1/R^4$ and $J \propto 1/R^2$, the condition $S = \SNR_{\mathrm{req}}(N + J)$ is a
 quadratic in $1/R^2$,
 \[
@@ -1274,11 +1274,11 @@ The initiation runs as fast as possible. Each interval is the longest that keeps
 Ku beamwidth; the looks hop over Ku frequencies spaced by at least $c/2L_r$ and are sized for $\Pd = 0.99$ at that
 pointing. After a miss a local re-search covers $3\sigma$ of the predicted error with at most 37 beams ($\Pd = 0.999$
 per beam), its lattice shifted from one attempt to the next, and the initiation is lost and started again after four
-re-searches without a detection. A class whose objects aim at the ship, the KKV, carries its own prior transverse
+re-searches without a detection. A class whose objects aim at the ship, the RV, carries its own prior transverse
 velocity of \SI{1000}{m/s} per axis. The costs of a bracket are averaged over eight of its ranges, and when the period
 asked cannot be held at some range, the longest tenable period is reported as an alert.
 
-In the sizing of a volume, a KKV is told from a decoy on the track looks through four indices: depolarisation,
+In the sizing of a volume, an RV is told from a decoy on the track looks through four indices: depolarisation,
 fluctuation, RCS level with the seeker optics, and manoeuvres seen by the filter; the volume keeps the probability of
 discrimination it asks (\code{p\_discrimination}). The uncertainty on the Faraday rotation weakens the depolarisation
 index unless the transmit polarisation is switched. These indices size the track looks of the plan only: in the play
@@ -1312,7 +1312,7 @@ neutral). The ten levels (\code{n\_levels}) are thresholds on $S$ with a hystere
 ends are set, \code{[threat.level\_L0]} (\SI{20}{s}, \SI{1.0}{\degree}, \SI{200}{m}, \SI{50}{m/s}, $\Pd = 0.80$) and
 \code{[threat.level\_L9]} (\SI{0.5}{s}, \SI{0.1}{\degree}, \SI{5}{m}, \SI{2}{m/s}, $\Pd = 0.95$); the levels between are
 interpolated, geometrically for the period, zone and accuracies and linearly for the $\Pd$, and any of them may be
-edited by a section of its own (\code{[threat.level\_Lk]}). A level L10, for close hostile KKVs, is given by the CMS
+edited by a section of its own (\code{[threat.level\_Lk]}). A level L10, for close hostile RVs, is given by the CMS
 only (Section~\ref{sec:skf}). Every value of the threat model is a proposal (status D), to be refined after the MVP
 by measurement.
 
@@ -1377,9 +1377,9 @@ The level chooses the mode. Levels L0 to L3 are held in track-while-scan (TWS) i
 of the search passes associated with the track; a TWS track holds only if the revisit of its volume is at most the
 period of its level, otherwise it is served in Ku, and a TWS track that leaves its search volume switches to Ku. The
 plan applies the same rule: a TWS track costs no Ku time in the track loads and the exact slice. Levels L4 to L9 are
-tracked actively in Ku, by dedicated update looks at the period of the level. L10, for close hostile KKVs, is tracked
+tracked actively in Ku, by dedicated update looks at the period of the level. L10, for close hostile RVs, is tracked
 as L9 with an update period of \SI{0.1}{s} (to be removed if too costly), in a section of its own
-(\code{[threat.level\_L10]}), protected like L8 and L9. The provisional CMS gives L10 to a track at L9 whose KKV class is
+(\code{[threat.level\_L10]}), protected like L8 and L9. The provisional CMS gives L10 to a track at L9 whose RV class is
 plausible (\code{p\_min}) and that it judges close, under \SI{100}{km} or within \SI{10}{s} of its closest approach,
 and takes it back to L9 when one condition no longer holds (the hysteresis of the levels).
 
@@ -1411,7 +1411,7 @@ error against the truth.
 The continuity of a track through a manoeuvre (several tracks opened on one object at its first manoeuvre, a lost track
 taking its classification and the operator's work with it) was studied in \code{Track\_manoeuvre\_study.md} and coded as
 its step TM-1 (manoeuvre gate, manoeuvre detection, merge of duplicates, re-offer, re-acquisition of a lost track keeping
-its number); TM-2 (translation of the own ship) and TM-3 (separations, closely spaced KKVs) are open.
+its number); TM-2 (translation of the own ship) and TM-3 (separations, closely spaced RVs) are open.
 
 \subsection{Radar characterisation and the classes of the CMS}\label{sec:charac}
 The radar measures and the CMS judges (framing G, user, 12 December 2026, coded on 13 December 2026, values status D):
@@ -1448,7 +1448,7 @@ with misses, with accuracies held at a fluctuating SNR and a loss chain over cor
 predicted pointing error.
 
 The steady-state filter does not follow a manoeuvre in transient; the stretched tracks of the saturation are priced
-without recomputing the wider prediction, which is optimistic. The KKV/decoy discrimination of the sizing is optimistic
+without recomputing the wider prediction, which is optimistic. The RV/decoy discrimination of the sizing is optimistic
 without the spread of the classes.
 
 The domain of interest has known limits. The exact cost of one track takes about \SI{15}{s}, 90\,\% of it in the steady
@@ -1463,7 +1463,7 @@ multiple hypotheses, the verification of deception and an adaptive revisit are l
 circles the ship at constant range needs \SI{22}{m/s^2}, beyond the constant-velocity noise of its sizing class. The S
 RCS of the characterisation does not add back the transmit loss of a partition beam, which leaves a bias of about
 \SI{-2}{dB} at high SNR, recorded as a weakness for V7; the length from the Ku resolution, the depolarisation, the optics
-of the KKV, the operator's classification and a CMS running as a process of its own are not part of it. Of the continuity
+of the RV, the operator's classification and a CMS running as a process of its own are not part of it. Of the continuity
 of a track through a manoeuvre, TM-2 and TM-3 remain open.
 
 {\sloppy The test bench verifies this model with \code{test\_\allowbreak{}confirmation\_\allowbreak{}probability\_\allowbreak{}grows\_\allowbreak{}with\_\allowbreak{}margin}, \code{test\_\allowbreak{}ku\_\allowbreak{}centres\_\allowbreak{}follow\_\allowbreak{}the\_\allowbreak{}band\_\allowbreak{}and\_\allowbreak{}the\_\allowbreak{}exclusions}, \code{test\_\allowbreak{}ku\_\allowbreak{}cluster\_\allowbreak{}superposition\_\allowbreak{}loss\_\allowbreak{}is\_\allowbreak{}interpolated}, \code{test\_\allowbreak{}ku\_\allowbreak{}scan\_\allowbreak{}factor\_\allowbreak{}is\_\allowbreak{}common\_\allowbreak{}to\_\allowbreak{}the\_\allowbreak{}waveforms}, \code{test\_\allowbreak{}ku\_\allowbreak{}look\_\allowbreak{}is\_\allowbreak{}shortened\_\allowbreak{}to\_\allowbreak{}its\_\allowbreak{}need}, \code{test\_\allowbreak{}confirmation\_\allowbreak{}margin\_\allowbreak{}is\_\allowbreak{}solved\_\allowbreak{}continuously}, \code{test\_\allowbreak{}single\_\allowbreak{}look\_\allowbreak{}pd\_\allowbreak{}uses\_\allowbreak{}the\_\allowbreak{}exact\_\allowbreak{}law}, \code{test\_\allowbreak{}s2\_\allowbreak{}touch\_\allowbreak{}is\_\allowbreak{}an\_\allowbreak{}s\_\allowbreak{}confirm\_\allowbreak{}waveform\_\allowbreak{}and\_\allowbreak{}promote\_\allowbreak{}is\_\allowbreak{}gone}, \code{test\_\allowbreak{}harmonic\_\allowbreak{}cover\_\allowbreak{}of\_\allowbreak{}the\_\allowbreak{}ku\_\allowbreak{}channel}, \code{test\_\allowbreak{}s2\_\allowbreak{}gains\_\allowbreak{}kept\_\allowbreak{}per\_\allowbreak{}touch\_\allowbreak{}grid\_\allowbreak{}are\_\allowbreak{}exact}, \code{test\_\allowbreak{}confirmation\_\allowbreak{}with\_\allowbreak{}a\_\allowbreak{}common\_\allowbreak{}part\_\allowbreak{}matches\_\allowbreak{}the\_\allowbreak{}draws}, \code{test\_\allowbreak{}singer\_\allowbreak{}model\_\allowbreak{}is\_\allowbreak{}consistent}, \code{test\_\allowbreak{}allowed\_\allowbreak{}measurement\_\allowbreak{}meets\_\allowbreak{}the\_\allowbreak{}requirement\_\allowbreak{}and\_\allowbreak{}shrinks\_\allowbreak{}with\_\allowbreak{}the\_\allowbreak{}period}, \code{test\_\allowbreak{}track\_\allowbreak{}state\_\allowbreak{}floors\_\allowbreak{}and\_\allowbreak{}feasibility}, \code{test\_\allowbreak{}pointing\_\allowbreak{}law\_\allowbreak{}and\_\allowbreak{}cluster\_\allowbreak{}cell}, \code{test\_\allowbreak{}track\_\allowbreak{}look\_\allowbreak{}banks\_\allowbreak{}and\_\allowbreak{}coupling\_\allowbreak{}residual}, \code{test\_\allowbreak{}attenuator\_\allowbreak{}steps}, \code{test\_\allowbreak{}track\_\allowbreak{}loss\_\allowbreak{}chain}, \code{test\_\allowbreak{}initiation\_\allowbreak{}converges}, \code{test\_\allowbreak{}discrimination\_\allowbreak{}indices}, \code{test\_\allowbreak{}intermittent\_\allowbreak{}filter\_\allowbreak{}and\_\allowbreak{}kappa}, \code{test\_\allowbreak{}fast\_\allowbreak{}initiation\_\allowbreak{}chain}, \code{test\_\allowbreak{}fast\_\allowbreak{}initiation\_\allowbreak{}keeps\_\allowbreak{}the\_\allowbreak{}pointing\_\allowbreak{}and\_\allowbreak{}lengthens\_\allowbreak{}the\_\allowbreak{}steps}, \code{test\_\allowbreak{}initiation\_\allowbreak{}hop\_\allowbreak{}frequencies}, \code{test\_\allowbreak{}initiation\_\allowbreak{}research\_\allowbreak{}cluster}, \code{test\_\allowbreak{}initiation\_\allowbreak{}chain\_\allowbreak{}over\_\allowbreak{}the\_\allowbreak{}common\_\allowbreak{}part}, \code{test\_\allowbreak{}tracking\_\allowbreak{}loads\_\allowbreak{}add\_\allowbreak{}up}, \code{test\_\allowbreak{}mc\_\allowbreak{}confirmation\_\allowbreak{}matches\_\allowbreak{}the\_\allowbreak{}analytic\_\allowbreak{}success}, \code{test\_\allowbreak{}mc\_\allowbreak{}batch\_\allowbreak{}kalman\_\allowbreak{}reaches\_\allowbreak{}the\_\allowbreak{}steady\_\allowbreak{}covariance}, \code{test\_\allowbreak{}start\_\allowbreak{}bracket}, \code{test\_\allowbreak{}compiled\_\allowbreak{}s2\_\allowbreak{}statistics\_\allowbreak{}match\_\allowbreak{}the\_\allowbreak{}numpy\_\allowbreak{}path}, \code{test\_\allowbreak{}compiled\_\allowbreak{}ku\_\allowbreak{}statistics\_\allowbreak{}match\_\allowbreak{}the\_\allowbreak{}numpy\_\allowbreak{}path}. It is implemented in \code{radar/track/tracking.py} (confirmation, Ku looks, budgets in the nominal and peak views) and
@@ -1880,7 +1880,7 @@ State & Behaviour\\
 Manageable saturation & $n+a$ tracks at $x$ with the search at $y$: the room up to the ceiling over the cost of one
 track, the smallest over every resource; allowed in \code{NONE} too\\
 Unmanageable saturation & in \code{PRIO\_SEARCH} and \code{NONE}, the search held at $y$ and the tracks stretched in strict
-class order (DEBRIS first, KKV last); in \code{PRIO\_TRACK}, the tracks held at $x$ and the search degraded in P4$_n$
+class order (DEBRIS first, RV last); in \code{PRIO\_TRACK}, the tracks held at $x$ and the search degraded in P4$_n$
 order, then the tracks stretched; P0 and P1 untouchable; when the Ku time binds, the burn-through dropped first and the
 confirmations moved to S2\\
 Critical saturation & floors reached (track loss per update of \SI{1}{\percent} or latency, longest revisit of a volume):
@@ -2040,7 +2040,7 @@ which had made \SI{0.2}{\percent} of the initiations fail.
 
 A separate robustness test (\code{tools/robustness.py}, at most twenty minutes) addresses the fact that the plan is
 sized on class means while real objects depart from them. It draws true targets around each class: an RCS from the
-spread of the class truncated at $\pm2\sigma$, an aspect uniform over the sphere (within \ang{30} of the nose for a KKV),
+spread of the class truncated at $\pm2\sigma$, an aspect uniform over the sphere (within \ang{30} of the nose for an RV),
 a closing speed over the span of the sector, a rotation and hence a $T_0$ log-uniform within a factor of three, the other
 Swerling case of the class with probability 0.5, and a manoeuvre from zero to the acceleration of the class. These
 targets are played through search, confirmation and tracks on an evaluation mission that was never used to tune the
@@ -2073,7 +2073,7 @@ with its delay, and the altitude band of a limb watch.
 Each class of the library has a table of its RCS against the presentation, every \SI{30}{\degree} in azimuth (twelve
 values) and in elevation (seven values), in decibels relative to the frontal RCS and interpolated on a \SI{2}{\degree}
 grid that contains the nose. Detection uses the worst presentation, the least total RCS with the seeker optics counted
-only within their \SI{\pm5}{\degree} cone, except for the KKV, which is taken from the front because it aims at the ship
+only within their \SI{\pm5}{\degree} cone, except for the RV, which is taken from the front because it aims at the ship
 with its nose and seeker toward the radar. With the present tables no detection range changes. The spread of the table
 over every presentation (none for a class seen from the front) and the spread from one object of a class to another (3
 to \SI{5}{dB} in RCS, \SI{2}{dB} in depolarisation) enter the discrimination indices as systematic terms that more looks
@@ -2177,7 +2177,7 @@ re-planning online in a background process, seconds to a minute per plan: at a p
 \SI{20}{s} arrives \SI{2000}{s} of scenario late. The final game cannot know the instants or the attitudes in advance,
 since the player turns the ship and burns when he wants. The user therefore asked on 13 December 2026 for a model that
 computes the pointings to play without knowing the course of the mission in advance. Two measurements framed it: the
-ten REFERENCE mission plans of TEST\_MOON\_KKV\_ATTACK, 75 minutes of calculation, were ten copies of one plan, and the
+ten REFERENCE mission plans of TEST\_MOON\_RV\_ATTACK, 75 minutes of calculation, were ten copies of one plan, and the
 stop of about \SI{20}{s} at each change of plan was almost entirely a sky computation whose mask blinded nothing there.
 
 The model keeps the decisions already taken: the radar never knows the truth (it receives its own navigation and the
@@ -2278,7 +2278,7 @@ scenario time since it stopped being the present one) is shown in the Player, am
 pace of the play falls. Each pointing of a live volume draws the false alarms of its own scan bin. The real-time model
 became the Player's default (\code{player\_model} = \code{realtime}), the mission plans and RULES LIGHT online remaining
 choices of Tools > Radar model; headless, \code{--model realtime --speed X}. The engine starts on the RULES LIGHT plan of
-$t = 0$, replaced at once by the live plan. On TEST\_MOON\_KKV\_MANOEUVRE the real-time model followed a \SI{90}{\degree}
+$t = 0$, replaced at once by the live plan. On TEST\_MOON\_RV\_MANOEUVRE the real-time model followed a \SI{90}{\degree}
 turn update after update, where RULES LIGHT online re-planned once in \SI{228}{s} of wall time, with 2.4 times fewer
 looks lost by rotation and 2.6 times fewer rejected confirmations. The values of RT-6 were validated by the user on
 14 December 2026.
@@ -2300,14 +2300,14 @@ least \code{update\_urgent\_turn\_dps} = \SI{0.2}{\degree/s}, takes the floor la
 discards it; an error, a dead worker or an update older than \code{update\_timeout\_s} = \SI{300}{s} of wall time is
 reported and the plan in force kept. The background sky of a volume stays the present one while the volume has turned by
 less than \code{sky\_turn\_reuse\_deg} = \SI{0.5}{\degree} since it was computed. Every value of RT-6b was validated by
-the user on 14 December 2026. At $\times 10$ the play reached $\times 3.4$ on TEST\_MOON\_KKV\_MANOEUVRE ($\times 2.0$
+the user on 14 December 2026. At $\times 10$ the play reached $\times 3.4$ on TEST\_MOON\_RV\_MANOEUVRE ($\times 2.0$
 before) and $\times 5.1$ on TEST\_MOON\_VELOCITY\_FRAME ($\times 1.8$ before), the play's own time per update falling to a
 median of 0.018 and \SI{0.14}{s}.
 
 \subsection{Validity, limitations and verification}
 The live chain is proven identical to RULES LIGHT on 27 volume-instants of three scenarios (exactly with the exact sky,
 within $7.8\times10^{-5}$ with the coarse map), not yet against the exact calculation. Two steps remain open. RT-7 will
-compare the live model with exact slices at witness instants of TEST\_MOON\_KKV\_ATTACK, TEST\_MOON\_VELOCITY\_FRAME and
+compare the live model with exact slices at witness instants of TEST\_MOON\_RV\_ATTACK, TEST\_MOON\_VELOCITY\_FRAME and
 the manoeuvre scenario, and measure its speed at $\times 100$; the gaps are reported per face and dimension and the user
 decides per dimension. RT-8, a background refiner writing RULES LIGHT waveforms of the worst volumes into the library per
 environment, will be built only if RT-7 shows misses.
@@ -2319,7 +2319,7 @@ background sky falls behind. The eclipse share of a live plan is zero, the frequ
 jammer appearing would need a new choice), the load of a face receiving a handed look is not checked (gap B), and the
 tracking section is carried from the RULES LIGHT plan of $t = 0$, a volume the live plan adds receiving its own budget
 from a background process about \SI{100}{s} later. The Player and a headless run are identical bit for bit only when no
-update used a stale background sky. One segmentation fault in four real-time plays of TEST\_MOON\_KKV\_MANOEUVRE was
+update used a stale background sky. One segmentation fault in four real-time plays of TEST\_MOON\_RV\_MANOEUVRE was
 neither reproduced nor explained; a dying worker is now reported and replaced. The memory of the worker process is not
 measured.
 
@@ -2367,7 +2367,7 @@ P4 & the planner in the mission preparation, the exact on demand as a comparison
 fast estimate\\
 P5 & ablation against the exact, per dimension: under way (first full pass done, the cases with a relief run again on
 V6.55.2)\\
-P6 & re-planning in the play: coded; a headless trial on TEST\_MOON\_KKV\_ATTACK took about \SI{200}{s} per re-plan, not
+P6 & re-planning in the play: coded; a headless trial on TEST\_MOON\_RV\_ATTACK took about \SI{200}{s} per re-plan, not
 real time\\
 P7 & clean-up and closure (the cost table, the recalibration and the tolerances without object removed; full pass,
 refreeze, documentation): to do\\
@@ -2394,7 +2394,7 @@ detection tables of layer A prepared once. Its steps L0 to L3 are done or coded,
 (tests, full pass, refreeze, documentation) to do. Against the exact its energy per volume has a median of $\times 1.00$
 and a 90th percentile of $\times 1.29$, 30 of 41 volumes within $\pm 10\,\%$, and no verdict turns from OK to NOK except in
 a mission already NOK in the exact. Its cost target (under \SI{1}{s} on the simple mission) is not met: \SI{21.6}{s} cold
-and \SI{1.67}{s} warm on that mission, and 19 to \SI{22}{s} per re-plan on TEST\_MOON\_KKV\_ATTACK with the reuse of the
+and \SI{1.67}{s} warm on that mission, and 19 to \SI{22}{s} per re-plan on TEST\_MOON\_RV\_ATTACK with the reuse of the
 sky, the Ku track budget and the sky being then the cost. RULES LIGHT is the planner of the re-planning in the play and
 of the start of the real-time model (Section~\ref{sec:rt}).
 
@@ -2585,7 +2585,7 @@ operator interface; 5.7 end of development, closed on 29 November 2026 with the 
 verification, validation and documentation on the frozen model, closed on 6 December 2026 (the operator manual moved to
 step 7.1): done\\
 6, global scenario simulation & 6.1 to 6.3 scenario, propagation and geometry, with the scenario editor, the flight of
-the KKVs and their RCS from the calculator: done. 6.4 radar in the loop, reframed on 7 December 2026 as the player
+the RVs and their RCS from the calculator: done. 6.4 radar in the loop, reframed on 7 December 2026 as the player
 RMPv2: look engine (R0 to R1 h), tracks in a domain of interest (6.4-DI, model V6.54.0), sincerisation pass (models
 V6.55.0 to V6.55.2; its corrections SINC-d coded, awaiting the user) and the minimal playable version (R5-min) done,
 its check on screen by the user pending; real-time
@@ -2615,7 +2615,7 @@ was dropped. The main deferred items are the following.
         the mutual coupling at the edges of the tiles, together with the limit of \SI{70}{\degree} above the break
         frequency, the sky integral and the drift of the rotation test of the sky; an electromagnetic simulation of the
         couplings between faces; the residual gap lobes of the TRSAs in Ku with the mechanics; and the calibration by
-        physical optics of the frontal RCS and of the dominant-scatterer parameters of the KKV.
+        physical optics of the frontal RCS and of the dominant-scatterer parameters of the RV.
   \item With a modified ship, V7 will also add four small faces covering the cone around the tail, and with
         them a number of faces that is no longer fixed in the code, and a change of the tilt of the faces together with
         the cone that carries them.
@@ -2641,7 +2641,7 @@ Peak power of a face & \SI{9.8}{MW} (\num{4900} TRMs $\times$ \SI{2}{kW}) & \SI{
 Longest pulse (TRM buffer) & \SI{2.0}{ms} & \SI{2.08}{ms}\\
 Reference range, WF-LRS (\SI{200}{\micro s} $\times$ 24, non-coherent, \SI{75}{MHz}), broadside / \ang{70} scan &
   \SI{1000}{m^2}: \SI{8920}{} / \SI{4970}{km}; \SI{300}{m^2} ship: \SI{5840}{} / \SI{3250}{km}; \SI{1}{m^2}: \SI{955}{} /
-  \SI{530}{km}; KKV \SI{0.135}{m^2}: \SI{743}{} / \SI{414}{km}; \SI{0.01}{m^2} debris: \SI{362}{} / \SI{201}{km} & --\\
+  \SI{530}{km}; RV \SI{0.135}{m^2}: \SI{743}{} / \SI{414}{km}; \SI{0.01}{m^2} debris: \SI{362}{} / \SI{201}{km} & --\\
 Range resolution ($c/2B$, Taylor $-\SI{25}{dB}$ / $-\SI{35}{dB}$) & \SI{0.89}{} / \SI{1.0}{m} at \SI{200}{MHz};
   \SI{2.4}{m} at \SI{75}{MHz}; \SI{18}{m} at \SI{10}{MHz} & \SI{0.89}{} / \SI{1.0}{m} at \SI{200}{MHz}\\
 Shortest range (eclipse of the own pulse) & about \SI{0.16}{km} per \si{\micro s} of pulse: \SI{0.76}{km} at
@@ -2690,7 +2690,7 @@ Longest pulse & \SI{2.0}{ms} in S (\SI{300}{km} blind), \SI{2.08}{ms} in Ku\\
 PAE at $d=0.65$, long pulse & 0.778 in S, 0.621 in Ku\\
 ADC noise figure & \SI{20.0}{dB} (13 bits, \SI{+10}{dBm}, \SI{250}{MS/s})\\
 Noise at the ADC & \SI{-56.4}{dBFS} in S\\
-Minimum unsaturated range (S, boresight) & reference target \SI{12.2}{km}, KKV \SI{2.3}{km}, ship \SI{9.1}{km}\\
+Minimum unsaturated range (S, boresight) & reference target \SI{12.2}{km}, RV \SI{2.3}{km}, ship \SI{9.1}{km}\\
 Range weighting \SIlist{-25;-30;-35}{dB} & loss \SIlist{0.41;0.68;0.93}{dB}, widening $\times$1.18 / 1.27 / 1.34\\
 Doppler at \SI{25}{km/s} & \SI{470}{kHz} in S; NLFM possible above \SI{23}{MHz} in S, \SI{117}{MHz} in Ku\\
 Round-trip active mismatch at \SI{2.8}{GHz} & \SI{0.26}{dB} at \SI{0}{\degree}, 0 at \SI{45}{\degree},
@@ -2872,7 +2872,7 @@ Pointing loss & The update beam is aimed at the prediction; the target is off th
 losing gain on transmit and receive.\\
 Coasting, track loss & An update missed (no detection) leaves the track to extrapolate one more period; the error grows,
 the next look is harder; a few misses in a row lose the track.\\
-Discrimination & Telling a warhead (KKV) from a decoy: polarisation (depolarisation ratio), fluctuation statistics,
+Discrimination & Telling a warhead (RV) from a decoy: polarisation (depolarisation ratio), fluctuation statistics,
 RCS level (seeker optics) and manoeuvres differ.\\
 Array errors, calibration & Residual amplitude and phase errors of the TRMs after calibration: they lower the gain (Ruze)
 and raise a floor of random sidelobes; they drift with temperature between calibrations.\\
@@ -2944,7 +2944,7 @@ $\pm$\SI{3}{dB} around $10^{-8}$\\
 Cumulative criterion & Several looks at a closing target instead of one & $-6.8\dB$ ($q = 0.1$) to $+6.0\dB$
 ($q = 1$) against one look\\
 Polarisation (GLRT) & Unknown echo polarisation estimated over the look & 0.03 to \SI{0.47}{dB}\\
-Cross-polar energy & Second channel collects the cross-polar echo & gain $-0.04$ (KKV) to $-1.76\dB$ (debris)\\
+Cross-polar energy & Second channel collects the cross-polar echo & gain $-0.04$ (RV) to $-1.76\dB$ (debris)\\
 \midrule
 \multicolumn{3}{@{}l}{\textbf{Receiver and environment}}\\
 System noise (cold sky) & Friis cascade: sky, pre-LNA losses, LNA, post-LNA, converter & $\Tsys$ \SI{145.8}{K} S,
@@ -2962,7 +2962,7 @@ Self-protection jammer & Barrage noise in the main lobe & range limited to the b
 look in the jamming axis)\\
 Faraday rotation & Polarisation rotation by the ionosphere & 0 for detection; error on polarimetry\\
 Converter clipping & Strong echo or bright surface saturating every element's converter & minimum unsaturated range
-(S KKV \SI{2.3}{km}); post-LNA attenuator lowers it by up to $\times5.6$\\
+(S RV \SI{2.3}{km}); post-LNA attenuator lowers it by up to $\times5.6$\\
 Blind range & Receiver deaf during the pulse and limiter recovery & $c(\tau+t_{\mathrm{rec}})/2$: \SI{3}{km}
 (\SI{20}{\micro s}) to \SI{300}{km} (\SI{2}{ms})\\
 \midrule
@@ -2978,7 +2978,7 @@ Track loss and initiation & Missed updates, coasting, re-initiation; initiation 
 $10^{-3}$ to $10^{-2}$ per update; initiation 1 to $\approx 30$ looks\\
 Measurement floors & Calibration, TRM errors, clock, oscillator & \SI{0.05}{mrad}, \SI{0.05}{m}, \SI{0.01}{m/s}\\
 Discrimination & Four indices on the track looks & looks needed to reach $P = 0.95$ (optimistic without class spread)\\
-Dominant scatterer under hops & Share $\beta$ of the KKV fluctuation not decorrelated by a frequency hop, common to the
+Dominant scatterer under hops & Share $\beta$ of the RV fluctuation not decorrelated by a frequency hop, common to the
 looks within $T_0$ & confirmation probability 0.898 to 0.852 (KU1+7, \SI{0}{dB}, one attempt)\\
 \midrule
 \multicolumn{3}{@{}l}{\textbf{Resources}}\\
@@ -3003,8 +3003,8 @@ Navigation pointing & Attitude and rate knowledge, unmeasured acceleration betwe
 \num{2.6e-4}\,dB in Ku ($\le 0.0033$ beamwidth)\\
 Lever arm of the turning ship & Motion of the apertures \SI{59.3}{m} ahead of the centre of gravity, left by the
 navigation & \SI{0.009}{dB} at \SI{2.93}{GHz}, \SI{0.22}{dB} at \SI{14.5}{GHz}\\
-Target presentation & RCS against azimuth and elevation of the presentation, worst (KKV frontal) & no detection range
-change today; discrimination RCS index $\div 3$ (KKV / decoy, 5 looks)\\
+Target presentation & RCS against azimuth and elevation of the presentation, worst (RV frontal) & no detection range
+change today; discrimination RCS index $\div 3$ (RV / decoy, 5 looks)\\
 Cooling of a face & Micro-channel cold plate, dielectric coolant & capacity \SI{8.0}{MW} per face (loop flow), backend
 \SI{1.24}{MW}: not limiting (at most \SI{5.7}{MW} and \SI{1.1}{MW} at the face maximum)\\
 Junction temperature & Heating of the PA transistors by the pulses & $\le$\SI{88}{\celsius} against \SI{225}{\celsius}:

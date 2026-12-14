@@ -8,7 +8,7 @@ adapted to 3D on a dark background): the FRAME gives the identity (shape and col
               neutral   square, green         unknown  quatrefoil, yellow  pending  quatrefoil dashed, yellow
               (colours: tool.display.identity_colors of radar_system.toml, MIL-STD-2525C medium, user 8 Nov 2026)
               OWNSHIP   double circle, friendly blue (pending: the default identity of every class, user 29 October 2026)
-  classes     ST satellite (body + two panels)   GENERIC dot   KKV filled arrowhead   DECOY hollow arrowhead
+  classes     ST satellite (body + two panels)   GENERIC dot   RV filled arrowhead   DECOY hollow arrowhead
               SHIP pointed hull                  DEBRIS cross
 
   multitrack  several objects of one identity and class close together on screen (user, 29 October 2026): the
@@ -49,7 +49,7 @@ IDENTITIES = {                 # name: (shape, colour, dashed)
     "pending": ("quatrefoil", _COL["pending"], True),
 }
 OWNSHIP_COLOR = IDENTITIES["friendly"][1]         # OWNSHIP is friendly (user, 29 October 2026): its blue
-CLASSES = ("ST", "GENERIC", "KKV", "DECOY", "SHIP", "DEBRIS")
+CLASSES = ("ST", "GENERIC", "RV", "DECOY", "SHIP", "DEBRIS")
 Pt = Tuple[float, float]
 
 
@@ -99,7 +99,7 @@ def glyph(cls: str):
                 ("line", [(25, 32), (28, 32)], False), ("line", [(36, 32), (39, 32)], False)]
     if cls == "GENERIC":
         return [("poly", _circle(32, 32, 6, 40), True)]
-    if cls == "KKV":
+    if cls == "RV":
         return [("poly", [(32, 13), (43, 45), (32, 38), (21, 45)], True)]
     if cls == "DECOY":
         return [("poly", [(32, 13), (43, 45), (32, 38), (21, 45)], False)]

@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-KKV_POINTING -- pointing jitter of every KKV (Truth only; section 9 of Documentation/KKV_flight_specification.md,
+RV_POINTING -- pointing jitter of every RV (Truth only; section 9 of Documentation/RV_flight_specification.md,
 user, 6 December 2026).
 
-The attitude of a KKV as it is read (the geometry: RCS, el / az; the 3D view) is its flown attitude times a small
+The attitude of an RV as it is read (the geometry: RCS, el / az; the 3D view) is its flown attitude times a small
 rotation, in the body frame, about the perfect aim: two independent sources, the seeker (AD) and the attitude control,
 seeker_sigma_deg and attitude_sigma_deg (1 sigma) on every axis (X, Y, Z = roll), the whole flight. Per source and per
 axis a sum of n_sines sines of equal amplitude sigma x sqrt(2 / n) (so the RMS is sigma), frequencies uniform in
-f_min_hz-f_max_hz, phases uniform, drawn once per KKV from the scenario seed and its id: a function of time, the same
+f_min_hz-f_max_hz, phases uniform, drawn once per RV from the scenario seed and its id: a function of time, the same
 at any instant whatever the record step. The trajectory, the guidance and the thrust are not changed.
 
 terms(seed, kid): (3 axes, m, 3) [amplitude rad, angular frequency rad/s, phase rad], m = 2 x n_sines (zero
@@ -26,12 +26,12 @@ import numpy as np
 
 from infra.params import P, ParamError
 
-SECTION = "sim.kkv_pointing"
-SEED_KKV_POINTING = 3          # generator stream [seed, this, crc32(id)] (propagation streams 0, 1, 2)
+SECTION = "sim.rv_pointing"
+SEED_RV_POINTING = 3          # generator stream [seed, this, crc32(id)] (propagation streams 0, 1, 2)
 
 
 @dataclass(frozen=True)
-class KkvPointing:
+class RvPointing:
     jitter: bool
     seeker_sigma_deg: float
     attitude_sigma_deg: float
@@ -45,8 +45,8 @@ class KkvPointing:
         return 2 * self.n_sines
 
 
-def load(get: Optional[Callable[[str], Any]] = None) -> KkvPointing:
-    """The checked values of [sim.kkv_pointing]; `get(key)` defaults to the parameter file (P.get)."""
+def load(get: Optional[Callable[[str], Any]] = None) -> RvPointing:
+    """The checked values of [sim.rv_pointing]; `get(key)` defaults to the parameter file (P.get)."""
     get = get or P.get
     jit = get(f"{SECTION}.jitter")
     if not isinstance(jit, bool):
@@ -64,19 +64,19 @@ def load(get: Optional[Callable[[str], Any]] = None) -> KkvPointing:
         raise ParamError(f"{SECTION}: 0 < f_min_hz ({raw['f_min_hz']}) <= f_max_hz ({raw['f_max_hz']}) is expected")
     if max(raw["seeker_sigma_deg"], raw["attitude_sigma_deg"]) > 10.0:
         raise ParamError(f"{SECTION}: a jitter sigma above 10 deg is not a small rotation about the aim")
-    return KkvPointing(jitter=jit, n_sines=int(n), **raw)
+    return RvPointing(jitter=jit, n_sines=int(n), **raw)
 
 
 KP = load()
 
 
-def terms(seed: int, kid: str, kp: Optional[KkvPointing] = None) -> np.ndarray:
-    """(3, m, 3) jitter terms of the KKV kid: per axis, the seeker's n_sines then the attitude control's, each
+def terms(seed: int, kid: str, kp: Optional[RvPointing] = None) -> np.ndarray:
+    """(3, m, 3) jitter terms of the RV kid: per axis, the seeker's n_sines then the attitude control's, each
     [amplitude rad, angular frequency rad/s, phase rad]; amplitudes zero without jitter."""
     kp = kp or KP
     n = kp.n_sines
     out = np.zeros((3, 2 * n, 3))
-    g = np.random.default_rng([int(seed), SEED_KKV_POINTING, zlib.crc32(kid.encode("utf-8"))])
+    g = np.random.default_rng([int(seed), SEED_RV_POINTING, zlib.crc32(kid.encode("utf-8"))])
     f = g.uniform(kp.f_min_hz, kp.f_max_hz, (3, 2 * n))
     ph = g.uniform(0.0, 2.0 * math.pi, (3, 2 * n))
     out[..., 1] = 2.0 * math.pi * f

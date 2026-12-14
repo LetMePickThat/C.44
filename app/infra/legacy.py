@@ -21,7 +21,7 @@ import sys
 import types
 from typing import Optional
 
-TRUTH = ("propagate", "ephemeris", "attitude", "encounter", "kkv_launch", "kkv_pointing", "scenario", "geometry",
+TRUTH = ("propagate", "ephemeris", "attitude", "encounter", "rv_launch", "rv_pointing", "scenario", "geometry",
          "oracle", "rcs_truth", "fast", "engine", "radar_drift")
 PACKAGES = ("core", "loop", "suite", "gui", "ui.suite")   # former packages that no longer exist (empty stand-ins)
 

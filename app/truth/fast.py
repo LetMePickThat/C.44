@@ -13,8 +13,8 @@ compilation, a few seconds).
   slew      one step of a flown attitude toward its goal (sim/attitude.Flyer.step): feed-forward of the goal's rate,
             the slew rate that still stops on it, the rate and acceleration bounds, the turn by expm
   fleet_step  the same for every flyer of a run at once, with the goals of its attitude kinds (sim/attitude.Fleet)
-  thrust_attitude_all  the attitude type thrust of the standalone KKVs (step D1 of KKV_flight_specification.md)
-  quats_of    the quaternions of a set of attitude matrices (the record of the KKVs' attitudes)
+  thrust_attitude_all  the attitude type thrust of the standalone RVs (step D1 of RV_flight_specification.md)
+  quats_of    the quaternions of a set of attitude matrices (the record of the RVs' attitudes)
   multitrack_labels  the groups of objects close on screen (gui/sim_view._multitracks)
   pn_command  the proportional-navigation command of the guided rows (in the acceleration)
   rk4_step    one RK4 step of the full computation's active rows in one call (no burn running), the same bits as
@@ -334,8 +334,8 @@ def _thrust_row(k, x, m, w, rows, a_burn, a_sing, pn_on, pn_tgt, active, has_pn,
 @_jit
 def thrust_attitude_all(x, m, w, rows, a_burn, a_sing, pn_on, pn_tgt, active, has_pn, pn_n, a_lim, dt, thr_mps2,
                         a_max, w_cap):
-    """One step dt of the attitude type thrust of the standalone KKVs rows (sim/propagate.LiveSim._thrust_attitude,
-    step D1 of KKV_flight_specification.md), states x at the step start: the commanded acceleration (a_burn: the burns
+    """One step dt of the attitude type thrust of the standalone RVs rows (sim/propagate.LiveSim._thrust_attitude,
+    step D1 of RV_flight_specification.md), states x at the step start: the commanded acceleration (a_burn: the burns
     running per row, km/s2; Singer; PN bounded by a_lim), from thr_mps2 on the nose toward it, else the seeker on
     the pn target, else held; each attitude m[i] (body -> ICRF, rotation w[i] rad/s) slewed within the agility,
     in place. thrust_attitude_par: the same on all the cores (rows independent, the same bits)."""

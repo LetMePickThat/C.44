@@ -5059,12 +5059,12 @@
       ],
       "separability": {
        "GENERIC": {
-        "KKV": 0.9974,
+        "RV": 0.9974,
         "SHIP": 0.998,
         "DEBRIS": 0.9959,
         "DECOY": 0.9988
        },
-       "KKV": {
+       "RV": {
         "SHIP": 1.0,
         "DEBRIS": 1.0,
         "DECOY": 0.9999
@@ -8150,12 +8150,12 @@
         ],
         "separability": {
          "GENERIC": {
-          "KKV": 0.9974,
+          "RV": 0.9974,
           "SHIP": 0.998,
           "DEBRIS": 0.9959,
           "DECOY": 0.9988
          },
-         "KKV": {
+         "RV": {
           "SHIP": 1.0,
           "DEBRIS": 1.0,
           "DECOY": 0.9999
@@ -17355,12 +17355,12 @@
       ],
       "separability": {
        "GENERIC": {
-        "KKV": 0.9974,
+        "RV": 0.9974,
         "SHIP": 0.998,
         "DEBRIS": 0.9959,
         "DECOY": 0.9988
        },
-       "KKV": {
+       "RV": {
         "SHIP": 1.0,
         "DEBRIS": 1.0,
         "DECOY": 0.9999
@@ -20645,12 +20645,12 @@
         ],
         "separability": {
          "GENERIC": {
-          "KKV": 0.9974,
+          "RV": 0.9974,
           "SHIP": 0.998,
           "DEBRIS": 0.9959,
           "DECOY": 0.9988
          },
-         "KKV": {
+         "RV": {
           "SHIP": 1.0,
           "DEBRIS": 1.0,
           "DECOY": 0.9999

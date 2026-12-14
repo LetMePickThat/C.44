@@ -29,8 +29,8 @@ tables and scan orders. When the ship turns or its orbit changes, the plan of th
 
 | How the play gets its plans now | Where | Cost per plan | Usable in the final game? |
 |---|---|---|---|
-| Mission plans: every plan computed before the play at the instants found on the scenario (start, 2 deg turn, body moved 2 deg, body in / out of a volume, at most every 60 s) | `sim/mission_plans.py`, `radar/loop/replan.PrecomputedPlans` | REFERENCE 418-611 s per instant on TEST_MOON_KKV_ATTACK (75 min for 10 instants), RULES STANDARD 24-451 s, RULES LIGHT ~38 s each (381 s for 10) | **No**: the instants and the geometry are those of a scenario known in advance |
-| Online re-planning: RULES LIGHT in a background process every 60 s or after a 2 deg turn | `radar/loop/replan.BackgroundReplanner` | 25-30 s per warm re-plan on TEST_MOON_KKV_ATTACK, 68 s cold (measured 13 December 2026, section 2.5; 19-22 s on 11 December) | **Only at x1 and slowly**: at x100 a 20 s plan arrives 2000 s of scenario late |
+| Mission plans: every plan computed before the play at the instants found on the scenario (start, 2 deg turn, body moved 2 deg, body in / out of a volume, at most every 60 s) | `sim/mission_plans.py`, `radar/loop/replan.PrecomputedPlans` | REFERENCE 418-611 s per instant on TEST_MOON_RV_ATTACK (75 min for 10 instants), RULES STANDARD 24-451 s, RULES LIGHT ~38 s each (381 s for 10) | **No**: the instants and the geometry are those of a scenario known in advance |
+| Online re-planning: RULES LIGHT in a background process every 60 s or after a 2 deg turn | `radar/loop/replan.BackgroundReplanner` | 25-30 s per warm re-plan on TEST_MOON_RV_ATTACK, 68 s cold (measured 13 December 2026, section 2.5; 19-22 s on 11 December) | **Only at x1 and slowly**: at x100 a 20 s plan arrives 2000 s of scenario late |
 
 The final game cannot know the instants or the attitudes in advance: the player turns the ship and burns when he
 wants. The pointings (which positions of which volume, on which face, with which waveform, at which revisit) must
@@ -53,18 +53,18 @@ follow the live state within the play's own time budget.
 
 Already live in the play, with no precomputation: the rotation of each look of a volume tied to another frame into
 the ship frame at its transmit instant (`radar/loop/pointing.Pointer.turn`, gap A1, 1.2 ms per scenario second on
-TEST_MOON_KKV_ATTACK with `nav_many`), the waveform taken at the true scan angle (A2), the looks turned beyond the scan limit
+TEST_MOON_RV_ATTACK with `nav_many`), the waveform taken at the true scan angle (A2), the looks turned beyond the scan limit
 counted as lost (A3 handover not done), the confirmations and tracks as real tasks (gaps E, F), the face heat and its
 P5 / P4 shedding (`schedule.FaceThermal`), the live load meter (`radar/loop/live_load.py`, measuring only).
 
 ## 2. Costs measured (13 December 2026, main PC, scratch scripts, one at a time)
 
-Scripts kept in the session scratchpad (not in the repository): `rt_kkv_costs.py`, `rt_kkv_diff.py`,
-`rt_moon_costs.py`, `rt_light_kkv.py`.
+Scripts kept in the session scratchpad (not in the repository): `rt_rv_costs.py`, `rt_rv_diff.py`,
+`rt_moon_costs.py`, `rt_light_rv.py`.
 
-### 2.1 TEST_MOON_KKV_ATTACK: ten REFERENCE plans that are one plan
+### 2.1 TEST_MOON_RV_ATTACK: ten REFERENCE plans that are one plan
 
-The ten REFERENCE mission plans of TEST_MOON_KKV_ATTACK (set `exact_af90c232b85fb46f_29244bde`, 13 December 2026), compared field
+The ten REFERENCE mission plans of TEST_MOON_RV_ATTACK (set `exact_af90c232b85fb46f_29244bde`, 13 December 2026), compared field
 by field with the plan of t = 0:
 
 | Instant | Why | Computing time | Waveform per bin | Range per bin | Positions per bin | Max face time / energy |
@@ -72,12 +72,12 @@ by field with the plan of t = 0:
 | 0 | start | 611 s | - | - | - | 0.00510 / 0.00350 |
 | 60-497 (9 instants, one after the 2.7 deg/s turn at 251-256 s) | period, attitude | 418-457 s each | identical | within 1e-8 (S01), 4e-5 (S02) relative | identical | identical to 5 digits |
 
-TEST_MOON_KKV_ATTACK's volumes are a whole sphere in the inertial frame (S01) and a cap tied to the ship (S02); the ship keeps
+TEST_MOON_RV_ATTACK's volumes are a whole sphere in the inertial frame (S01) and a cap tied to the ship (S02); the ship keeps
 the Moon fixed in its frame (0.000 deg); the Sun moves but is far from any beam that matters. The plan is therefore
 **invariant**: 75 minutes of REFERENCE calculation, and ~6 min of RULES LIGHT, gave ten copies of one plan. This is
 the case the real-time model must not pay for.
 
-### 2.2 The play-side artefacts of one plan (TEST_MOON_KKV_ATTACK, t = 257 s)
+### 2.2 The play-side artefacts of one plan (TEST_MOON_RV_ATTACK, t = 257 s)
 
 | Piece | Cold process | Warm |
 |---|---|---|
@@ -112,18 +112,18 @@ its velocity about its +Z axis, so these caps are in fact fixed in the ship fram
 
 | Planner | Cost per plan | Source |
 |---|---|---|
-| REFERENCE (EXACT) | 418-611 s (TEST_MOON_KKV_ATTACK, 2 volumes); 109-577 s on the test missions; 39-52 min TEST_MOON_BASIC (V6.44) | mission plan files; Radar_skeleton_gap_analysis 2.5; performance-risks |
+| REFERENCE (EXACT) | 418-611 s (TEST_MOON_RV_ATTACK, 2 volumes); 109-577 s on the test missions; 39-52 min TEST_MOON_BASIC (V6.44) | mission plan files; Radar_skeleton_gap_analysis 2.5; performance-risks |
 | RULES STANDARD | 24-451 s | Rule_planner_specification 7.5 |
-| RULES LIGHT | mission_example 21.6 s cold, 1.67 s warm (same mission); TEST_MOON_KKV_ATTACK 108 s cold, then 19-22 s per re-plan with the sky reuse (lever a) on 11 December; 68 s cold, 25-30 s warm on 13 December (2.5) | Rule_planner_specification 8.9, 8.14 |
+| RULES LIGHT | mission_example 21.6 s cold, 1.67 s warm (same mission); TEST_MOON_RV_ATTACK 108 s cold, then 19-22 s per re-plan with the sky reuse (lever a) on 11 December; 68 s cold, 25-30 s warm on 13 December (2.5) | Rule_planner_specification 8.9, 8.14 |
 | Fast estimate | ~0.2 s per instant bare, 80-140 s with the relief on TEST_MOON_BASIC; energy within -12 / +6 % per face, time a lower bound | performance-risks, light-planner notes |
 
 Where RULES LIGHT spends (spec 8.13-8.14): the Ku track-update budget (12-34 s), the sky noise rise (10-41 s near a
 body), the search plans themselves under 1 s. Neither the track budget (tracks are real tasks in the play now) nor
 the sky at full resolution belongs in a real-time loop.
 
-### 2.5 RULES LIGHT now (V6.57.x, TEST_MOON_KKV_ATTACK, one process, one worker)
+### 2.5 RULES LIGHT now (V6.57.x, TEST_MOON_RV_ATTACK, one process, one worker)
 
-The missions of three TEST_MOON_KKV_ATTACK instants (from the REFERENCE plan files) planned in a row in one process
+The missions of three TEST_MOON_RV_ATTACK instants (from the REFERENCE plan files) planned in a row in one process
 (`RADAR_MAX_WORKERS=1`, `rules.replan_reuse` as the play does):
 
 | Instant | RULES LIGHT | Whole sky reused | Verdict | Max face time / energy (REFERENCE) |
@@ -133,12 +133,12 @@ The missions of three TEST_MOON_KKV_ATTACK instants (from the REFERENCE plan fil
 | 377 s | 24.7 s | no | OK | same |
 
 So 25-30 s per warm re-plan today for a plan that does not change, against 19-22 s on 11 December (the model grew
-since: alignment bias, the 2050 power set, tracking). The whole-sky reuse never fires on TEST_MOON_KKV_ATTACK (the Sun turns
+since: alignment bias, the 2050 power set, tracking). The whole-sky reuse never fires on TEST_MOON_RV_ATTACK (the Sun turns
 1.7 deg / min in the ship frame); the per-body reuse takes the Moon again.
 
 ### 2.6 What the play itself costs (the budget the planner shares)
 
-- Fast engine, S search only: x113 played, x162 headless on TEST_MOON_KKV_ATTACK (9 December 2026, before confirmations and
+- Fast engine, S search only: x113 played, x162 headless on TEST_MOON_RV_ATTACK (9 December 2026, before confirmations and
   tracks); the confirmations, tracks, CMS and the 3D view now share the same interpreter.
 - At x100, one wall second carries 100 s of scenario. A planner that runs once per scenario second must cost under
   ~1 ms to take 10 % of the CPU; one that runs every 10 s of scenario, under ~10 ms. **A planner of seconds can only
@@ -189,7 +189,7 @@ allocation expected in milliseconds (closed form, to measure). Fidelity risks: (
 scaling is exact for one pulse below the buffer limit, approximate when the hot sky forces another N or another
 spacing; (2) the frequency stays the preparation's (a jammer appearing needs a new choice); (3) the eclipse share in
 the look tables (`plan_eclipse_rho`) depends on the whole plan (small, to measure); (4) the relief between volumes of
-different frames is redone live (its code is heavy: to measure, or limit it to the overlapping pairs). On TEST_MOON_KKV_ATTACK
+different frames is redone live (its code is heavy: to measure, or limit it to the overlapping pairs). On TEST_MOON_RV_ATTACK
 (2.1) it reproduces the REFERENCE plan's waveforms by construction where LIGHT already did (LIGHT v2 median x1.00
 against the exact, 30 of 41 volumes within 10 %).
 
@@ -201,7 +201,7 @@ again, the others keep their result; warm start (frequency and spacing of the pr
 track budget in the re-plan (tracks are real); the sky by body reuse (lever a); scans and look tables of the
 unchanged volumes kept.
 
-Costs: per changed volume ~1-10 s (search plans < 1 s, sky 0.1-22 s near a body), the whole TEST_MOON_KKV_ATTACK plan
+Costs: per changed volume ~1-10 s (search plans < 1 s, sky 0.1-22 s near a body), the whole TEST_MOON_RV_ATTACK plan
 25-30 s today (2.5). Fidelity: RULES LIGHT's (median x1.00, 90 % x1.29 against the exact). Risks: the latency (a plan seconds
 to a minute after the turn; at x100 useless during manoeuvres), the many caches whose keys hold the geometry (the
 lattice, sky and Ku caches did not carry over instants in 8.14), the swap that restarts the scans. **It is not faster
@@ -248,7 +248,7 @@ Surface clutter (volumes facing a body): the same scaling law, from a table per 
 ## 4. Recommendation: C, built as A first
 
 **A is the real-time pointing model; B is not one (it stays seconds per plan); C is A plus an optional refiner added
-only where A misses the +/-10 %.** Reasons: the measured invariance (2.1: ten REFERENCE plans equal to 1e-4 on KKV
+only where A misses the +/-10 %.** Reasons: the measured invariance (2.1: ten REFERENCE plans equal to 1e-4 on RV
 test), the pieces of A already measured in milliseconds (2.3), the look tables already face-agnostic, the per-look
 rotation already exact; the only heavy live piece, the sky, has a cheap first answer (3.5 options 1 and 3).
 
@@ -259,14 +259,14 @@ plays by default.
 
 | Step | Purpose | Inputs | Outputs |
 |---|---|---|---|
-| RT-0 | This framing; a manoeuvre test scenario (TEST_MOON_KKV_ATTACK is invariant: it cannot show an attitude effect) | the user's answers to section 6 | decisions; a scenario with inertial and velocity volumes, a large turn and a burn |
-| RT-1 | **Volume library**: the per-bin waveforms prepared once per volume (cold sky, the spacings of the list, Pfa by position bucket), with energy / TX time / processing per position, look table rows, Ku confirmation mode | the volume's requirement, the radar configuration (`optimizer.candidate_waveforms`, the LIGHT catalogue, `montecarlo.bin_model`) | `radar/rt/library.py` (name [D]); a file per volume keyed by its requirement and the parameter stamp; check: equal to the RULES LIGHT plan's per-bin waveforms of TEST_MOON_KKV_ATTACK at t = 0 |
+| RT-0 | This framing; a manoeuvre test scenario (TEST_MOON_RV_ATTACK is invariant: it cannot show an attitude effect) | the user's answers to section 6 | decisions; a scenario with inertial and velocity volumes, a large turn and a burn |
+| RT-1 | **Volume library**: the per-bin waveforms prepared once per volume (cold sky, the spacings of the list, Pfa by position bucket), with energy / TX time / processing per position, look table rows, Ku confirmation mode | the volume's requirement, the radar configuration (`optimizer.candidate_waveforms`, the LIGHT catalogue, `montecarlo.bin_model`) | `radar/rt/library.py` (name [D]); a file per volume keyed by its requirement and the parameter stamp; check: equal to the RULES LIGHT plan's per-bin waveforms of TEST_MOON_RV_ATTACK at t = 0 |
 | RT-2 | **Live geometry**: volumes on the faces at t | mission at t (world), library | positions per (volume, face, scan bin), face shares, holes, overlaps; time per update measured (target section 6) |
 | RT-3 | **Live environment, first cut**: keep mask by geometry (3.5 option 3) and the sky rise by quantised reuse (option 1) in a background thread; the T_sys ratio per (volume, face, bin) | sky in the ship frame, library | pulse scale / N per bin, blinded cells; error against `sector_sky` measured on TEST_MOON_VELOCITY_FRAME |
 | RT-4 | **Live allocator**: loads per face, `solve_greedy`, margin reuse, spacing chosen live | RT-2, RT-3, mission tiers / priorities, ship power | a result in the plan's format (statuses, loads, revisits held); time per allocation measured |
 | RT-5 | **Engine hot update**: the scheduler's dwell sources replaced in place (revisit phases kept), look tables from the library, face handover per look (A3) | RT-4 output, FastScheduler, Pointer | no restart at an update; lost-by-rotation replaced by handovers; played = headless kept |
 | RT-6 | **Triggers and rate cap** in the play; the Player's default becomes the real-time model (mission plans and RULES LIGHT online kept as choices) | section 3.4 values | `radar/loop/replan.py` gains a real-time "planner"; the Player says which model plays |
-| RT-7 | **Ablation against exact slices** at witness instants (TEST_MOON_KKV_ATTACK, TEST_MOON_VELOCITY_FRAME, the manoeuvre scenario) and speed at x100 | exact slices from the live state (decision of 9 December) | gaps per face and dimension, verdicts; the user decides per dimension |
+| RT-7 | **Ablation against exact slices** at witness instants (TEST_MOON_RV_ATTACK, TEST_MOON_VELOCITY_FRAME, the manoeuvre scenario) and speed at x100 | exact slices from the live state (decision of 9 December) | gaps per face and dimension, verdicts; the user decides per dimension |
 | RT-8 | **Refiner (C)**, only if RT-7 shows misses: RULES LIGHT on the worst volumes in the background, written into the library per environment | RT-7 findings | library entries per (volume, environment key) |
 | RT-9 | Tests (user's OK), N3, documentation, version | | |
 
@@ -292,16 +292,16 @@ plays by default.
 | 16 | Scheduler at an update | revisit phases kept, the dwells in progress completed |
 | 17 | Library preparation budget | under 5 min per mission, in the background while the operator edits |
 | 18 | Witness instants of RT-7 | 5 per scenario, of which one mid-turn and one after a burn |
-| 19 | Manoeuvre test scenario | a copy of TEST_MOON_KKV_ATTACK with S01 in the inertial frame, a velocity-frame cap, a 90 deg turn at 10 deg/s and a burn changing the orbit |
+| 19 | Manoeuvre test scenario | a copy of TEST_MOON_RV_ATTACK with S01 in the inertial frame, a velocity-frame cap, a 90 deg turn at 10 deg/s and a burn changing the orbit |
 | 20 | Refiner (C) | off in the MVP; on only for the volumes RT-7 finds outside +/-10 %, after 30 s of stable geometry |
 | 21 | Mission plans | kept as an analysis tool, no longer the Player's default |
 | 22 | Version | V6.58.0 at RT-4 (the first played step), raised per step. **Dropped (user, 14 December 2026):** the RT keys sit under `tool.display.rt`, outside the values stamp, and the RF model is unchanged: MODEL_VERSION stays V6.57.1 until the RF model changes |
 
 ## 7. Notes for the steps
 
-- The sky "keep" mask of `scanorder.sector_scan` costs 17-20 s on TEST_MOON_KKV_ATTACK for nothing blinded (2.2); RT-3 option 3
+- The sky "keep" mask of `scanorder.sector_scan` costs 17-20 s on TEST_MOON_RV_ATTACK for nothing blinded (2.2); RT-3 option 3
   would also shorten today's plan swaps, independently of the rest.
-- TEST_MOON_KKV_ATTACK's REFERENCE set costs 75 min for one plan (2.1): a "same inputs" check (the volumes' masks on the faces and
+- TEST_MOON_RV_ATTACK's REFERENCE set costs 75 min for one plan (2.1): a "same inputs" check (the volumes' masks on the faces and
   the sky within the thresholds) before a mission plan is computed would save that time today, also independently.
 - Gap B (online resource manager) and gap C (planning fast enough) of `Radar_skeleton_gap_analysis.md` are the same
   work as RT-2 to RT-6; gap D (live environment) is RT-3.
@@ -328,16 +328,16 @@ SAME choice is redone live from it and the live positions. No wiring into the Pl
 
 ### 8.2 Bit identity of the planner after the refactor
 
-- 93 captured `_plan_waveforms` calls of LIGHT plans (TEST_MOON_VELOCITY_FRAME t = 0, 3332 s: 36; TEST_MOON_KKV_MANOEUVRE t = 0, 64,
+- 93 captured `_plan_waveforms` calls of LIGHT plans (TEST_MOON_VELOCITY_FRAME t = 0, 3332 s: 36; TEST_MOON_RV_MANOEUVRE t = 0, 64,
   120, 230, 270 s: 57; 76-bin plans and surface-column plans of 152, 456 and 684 columns): every output field
   (choice, energy / time / range / scale / PAE per bin, face fractions, short share, objective) equal to the old code's,
   for the new path and for the kept reference.
-- The whole LIGHT plan of TEST_MOON_KKV_ATTACK at t = 0 recomputed with the new code: equal field by field to the old code's
+- The whole LIGHT plan of TEST_MOON_RV_ATTACK at t = 0 recomputed with the new code: equal field by field to the old code's
   (0 differences, 73 s against 77 s; the planner's time is elsewhere).
 
 ### 8.3 Fidelity against RULES LIGHT (27 volume-instants)
 
-Instants: TEST_MOON_KKV_ATTACK 0 and 254 s (in the 2.7 deg/s turn); TEST_MOON_VELOCITY_FRAME 0 and 3332 s; TEST_MOON_KKV_MANOEUVRE 0, 64 (in the
+Instants: TEST_MOON_RV_ATTACK 0 and 254 s (in the 2.7 deg/s turn); TEST_MOON_VELOCITY_FRAME 0 and 3332 s; TEST_MOON_RV_MANOEUVRE 0, 64 (in the
 90 deg turn at 10 deg/s), 120, 230 (in the roll turn) and 270 s (after the burn). The sky factor
 (T_sys cold / budget)^(1/4) is taken from the LIGHT plan (it is RT-3's); a volume relieved in part is given LIGHT's
 relief code (the relief is RT-4's).
@@ -348,7 +348,7 @@ relief code (the relief is RT-4's).
 | Volumes with no body in the main lobe (21) | per-bin waveform identical in 902 / 902 populated bins (100 %), spacing identical, ranges and pulse scales identical, face energy / time fractions identical |
 | Volumes with the Moon in the main lobe (6: MANOEUVRE S02 at 64-270 s, TEST_MOON_VELOCITY_FRAME SP and S03 at 0) | 57 / 289 bins (20 %): LIGHT's surface columns (requirement classes in front of the surface, clutter-blinded pointings) change the positions by 1.8-41 % and the ranges; RT-3 |
 | All bins | 959 / 1191 (80.5 %) |
-| Same, sky factor 1 (cold sky) | 418 / 1191 (35 %): the sky factor is RT-3's first need (TEST_MOON_KKV_ATTACK S01: the Moon raises T_sys by 4.1 dB, factor 0.789) |
+| Same, sky factor 1 (cold sky) | 418 / 1191 (35 %): the sky factor is RT-3's first need (TEST_MOON_RV_ATTACK S01: the Moon raises T_sys by 4.1 dB, factor 0.789) |
 
 ### 8.4 Timings (main PC, one process)
 
@@ -386,7 +386,7 @@ enters the band losses, so the plans made at 15 deg/s2 were not reused).
 
 | Piece | Where | What |
 |---|---|---|
-| Planner split (code motion only) | `optimizer._environment` -> `_environment_fixed` (structure, stand-off jammers, blockage, structure mask: volume-free) + `_environment_surfaces` (the surface part, which depends on the volume) | same operations in the same order; the TEST_MOON_KKV_ATTACK t = 0 LIGHT plan recomputed with the split is equal field by field to the one made before it (0 differences) |
+| Planner split (code motion only) | `optimizer._environment` -> `_environment_fixed` (structure, stand-off jammers, blockage, structure mask: volume-free) + `_environment_surfaces` (the surface part, which depends on the volume) | same operations in the same order; the TEST_MOON_RV_ATTACK t = 0 LIGHT plan recomputed with the split is equal field by field to the one made before it (0 differences) |
 | Live sky (a) | `radar/rt/livesky.py`: `LiveSky`, `volume_sky`, `factor_of` | for one volume in the ship frame at the present attitude: the planner's `_sky_and_env` result (sky summary and T_sys budget, keep share per raster cell, S surface data), same order of operations. Kept across updates: the **adopted sky** (each body and the galactic frame stay as adopted while they move less than 0.5 deg, the radius changes less than 2 % and the surface closing speed / spread less than 1 m/s; lever a's rule; 0 / 0 = exact), one **rise layer** per adopted body and one for the galaxy (rise per evaluation direction and per sub-point of the refined cells, filled when a volume asks for it), the sky-free environment per evaluation direction, and the result per (volume mask, adopted sky) |
 | Positions without blinded cells | `geometry.positions(..., blind=)`, `geometry.blind_cells` | the planner's `positions_table(keep)`: lattice squares that hold a blinded cell are decided cell by cell |
 | Fast exact mask | `geometry.mask` | `Sphere.mask` (relief included), the same array: a dot product with a 1e-6 deg margin, then the planner's formula on the edge cells only; whole-sphere volumes share one mask whatever their frame |
@@ -424,11 +424,11 @@ Along the scenarios (`LiveChoice`, default reuse values, no relief):
 
 | Scenario | Per update (all volumes) | Why |
 |---|---|---|
-| TEST_MOON_KKV_ATTACK 0-550 s every 5 s (2 volumes) | **median 1.2 ms**, mean 812 ms, p95 2.5 s, worst 20 s (first update: the Moon's layer) | Moon fixed in the ship frame: its layer adopted once; the Sun and the galactic frame are re-adopted every ~20 s, and each time the whole-sphere S01 is reduced again (2.4 s: going over 1.3 M raster cells and 3.5 M sub-points, the weighted quantile, the ADC margin loop) |
+| TEST_MOON_RV_ATTACK 0-550 s every 5 s (2 volumes) | **median 1.2 ms**, mean 812 ms, p95 2.5 s, worst 20 s (first update: the Moon's layer) | Moon fixed in the ship frame: its layer adopted once; the Sun and the galactic frame are re-adopted every ~20 s, and each time the whole-sphere S01 is reduced again (2.4 s: going over 1.3 M raster cells and 3.5 M sub-points, the weighted quantile, the ADC margin loop) |
 | TEST_MOON_VELOCITY_FRAME 0-1800 s every 60 s (4 volumes) | **14-28 s at every update** | the Moon moves 0.5-0.6 deg per minute in the ship frame: a new Moon layer at every update (the planner pays the same) |
-| TEST_MOON_KKV_MANOEUVRE (90 deg turn at 10 deg/s) | not run along the turn: one new Moon layer per 0.05 s of scenario at 0.5 deg | cold costs of 9.2 apply at every adoption |
+| TEST_MOON_RV_MANOEUVRE (90 deg turn at 10 deg/s) | not run along the turn: one new Moon layer per 0.05 s of scenario at 0.5 deg | cold costs of 9.2 apply at every adoption |
 
-Against the budget of section 6 #6 (5 ms mean / 20 ms worst): **met while no sky entry is adopted again** (TEST_MOON_KKV_ATTACK
+Against the budget of section 6 #6 (5 ms mean / 20 ms worst): **met while no sky entry is adopted again** (TEST_MOON_RV_ATTACK
 between adoptions: 0.5-1.2 ms for both volumes; the choice with [D] #23 evaluates one spacing). **Not met when a body or
 the galactic frame is adopted again**: seconds for a whole-sphere volume, tens of seconds when a large body moves.
 Exact equality with LIGHT is kept, so the cost of the exact sky is LIGHT's own sky cost. A real-time sky needs the
@@ -442,7 +442,7 @@ open points below.
 | 31 | A large body that moves (TEST_MOON_VELOCITY_FRAME, MANOEUVRE turns) | RT-3b: the coarse rise map per face (3.5 option 2: the body disk convolved with the azimuthal-mean pattern, FFT per face and band), measured against the exact layers (target: the 0.5 dB of C1); the exact layers stay the reference and the refiner |
 | 32 | Reduction of a whole-sphere volume (1-3 s with every layer kept) | aggregate the raster cells per evaluation direction (their T_sys is shared) before the weighted quantile, cache the ADC margin per surface state; equality with LIGHT to be measured rather than proven (sort order of the weighted sums) |
 | 33 | Surface columns warm (0.15 s per spacing) | split `_surface_columns` into a part prepared per volume and surface state (Doppler residual, clutter limits per class) and a live part (blinded pointings, quantiles, gains), with the same bit-identity proof as here; columns redone only on a change of the adopted sky |
-| 34 | Reuse thresholds | 0.5 deg / 2 % / 1 m/s (lever a's), to measure against the exact sky along TEST_MOON_KKV_MANOEUVRE once #30-31 exist |
+| 34 | Reuse thresholds | 0.5 deg / 2 % / 1 m/s (lever a's), to measure against the exact sky along TEST_MOON_RV_MANOEUVRE once #30-31 exist |
 | 35 | Memory | one layer is 52 MB (4 x 1.6 M evaluation keys, float64) plus its sub-points; at most ~3 layers per frequency today: keep, or store only the keys asked for (sparse) if a mission uses several frequencies |
 
 ## 10. RT-4 as built (13 December 2026): live allocator, background sky, coarse rise map
@@ -491,10 +491,10 @@ One update per instant, cold process per scenario (first update of an instant, e
 
 | Scenario (instants) | RT-4 cold | of which relief | relieved volumes again | allocation | LIGHT (same instant) | Same inputs again |
 |---|---|---|---|---|---|---|
-| TEST_MOON_KKV_ATTACK (0, 254 s) | 18.0-20.8 s | 0.23-0.24 s | 0.23-0.64 s | 1 ms | 45-121 s | 12 ms |
+| TEST_MOON_RV_ATTACK (0, 254 s) | 18.0-20.8 s | 0.23-0.24 s | 0.23-0.64 s | 1 ms | 45-121 s | 12 ms |
 | TEST_MOON_VELOCITY_FRAME (0, 3332 s) | 10.1-31.3 s | 0.6-0.8 s | 2.1-2.4 s | 2-4 ms | 44-144 s | 11-215 ms |
-| TEST_MOON_KKV_MANOEUVRE (0-270 s) | 21.9-49.1 s | 0.36-0.64 s | 0.3-2.2 s | 1 ms | 143-286 s | 3.6-30 ms |
-| Same, coarse map | 4.1-15.6 s (KKV 4.1-7.4, VELOCITY 4.2-15.6, MANOEUVRE 7.4-15.3) | | | | | |
+| TEST_MOON_RV_MANOEUVRE (0-270 s) | 21.9-49.1 s | 0.36-0.64 s | 0.3-2.2 s | 1 ms | 143-286 s | 3.6-30 ms |
+| Same, coarse map | 4.1-15.6 s (RV 4.1-7.4, VELOCITY 4.2-15.6, MANOEUVRE 7.4-15.3) | | | | | |
 
 The same inputs again cost 3.6-215 ms (215 ms: a surface volume's columns), of which ~6-10 ms for the mission's copy and frame resolution and ~2 ms for the
 rule; a small mission of two ship-frame caps costs 1.8 ms. The relief costs 0.2-0.8 s whenever it is computed.
@@ -508,7 +508,7 @@ the speed, the rest slept; time on the critical path = the main thread's update)
 | same, coarse map in the foreground (0-1800 s) | 5.5 s / 9.2 s / 9.5 s | 0 | sky 4.4-4.8 s per update (now the reduction of the whole-sphere SP, [D] #32), surface columns 2.4 s (#33) |
 | same, exact sky in the background, x100 (0.6 s per update) | 0.16 s / 1.5 s / 2.6 s | up to 600 (mean 300) | the worker cannot follow x100: 14-28 s of sky per minute of scenario |
 | same, coarse map in the background, x100 (0-1800 s) | 0.12 s / 4.6 s / 5.3 s | 60-660 (mean 323) | the worker still behind at x100 (4-9 s per minute of scenario, #32-33); the p95 are relief re-computations and the worker's numpy work sharing the interpreter |
-| TEST_MOON_KKV_MANOEUVRE 50-80 s every 1 s, coarse map in the background, x100 (0.01 s per update) | 39 ms / 1.4 s / 4.2 s | up to 19 (mean 8) | outside the turn 25-55 ms; in the 90 deg turn at 10 deg/s 0.8-1.8 s per update: the relief is computed again at every update (the volumes turn 10 deg between updates, beyond the 0.5 deg reuse: 0.47-0.67 s) plus the face overlap of the turning volumes (0.3 s); one update 4.2 s (a RELIEVED volume's own plan, its surface columns on a fresh sky result) |
+| TEST_MOON_RV_MANOEUVRE 50-80 s every 1 s, coarse map in the background, x100 (0.01 s per update) | 39 ms / 1.4 s / 4.2 s | up to 19 (mean 8) | outside the turn 25-55 ms; in the 90 deg turn at 10 deg/s 0.8-1.8 s per update: the relief is computed again at every update (the volumes turn 10 deg between updates, beyond the 0.5 deg reuse: 0.47-0.67 s) plus the face overlap of the turning volumes (0.3 s); one update 4.2 s (a RELIEVED volume's own plan, its surface columns on a fresh sky result) |
 
 Against section 6 #6 (5 ms mean / 20 ms worst per update without the sky): met for a stable geometry (1.8-12 ms with the
 copy of the mission) but not during a turn (the relief and the face overlap, 0.5-1 s) nor at x100 with a moving large
@@ -540,8 +540,8 @@ User, 13 December 2026: #30, #31, #36 and #38 validated as proposed; #37 option 
 |---|---|---|
 | 30 | Background sky | done as proposed (10.1); the Player shows `sky_age_s` (RT-6). Proposal: a sky older than 30 s of scenario flagged in the Player (an amber age), and the pace slowed (RT-6 rule of "the pace slows rather than the fidelity drops") when the age exceeds 60 s |
 | 31 | Coarse rise map | thresholds: on by default for bodies >= 5 deg at 0.25 lambda / D_env (T_sys within 0.14 dB per direction, 0.5 dB target of C1; 100 % of the bins identical on the 27 volume-instants); acceptance rule kept for later scenarios: waveform bins identical >= 99 % and T_sys budget within 0.1 dB against the exact layers on the witness instants of RT-7, else the exact layers for that body. The exact layers stay the reference and the refiner |
-| 36 | Margin reuse PRIO_SEARCH (part of RT-4 as framed) | **not done**: LIGHT's reuse is bound by the revisit floor `rr_min_s` on TEST_MOON_KKV_ATTACK / MANOEUVRE (g = 2 and 10) and by the compute budget on TEST_MOON_VELOCITY_FRAME (memory bandwidth: g = 1.55 at t = 0; S beams: g = 17.95 at 3332 s), found through full re-assemblies (tracking, compute, scheduler budgets: 70-85 s cold for the tracking budget alone). Proposal: in the play, the margin is taken from the live load meter (`radar/loop/live_load.py`, measured beams / memory bandwidth / time) by the rule's spare step (`solve_greedy`, h_max), framed with RT-5 |
-| 37 | The relief during a turn (0.5-0.7 s per update, plus the face overlap 0.3 s) | in the background like the sky (the last finished relief kept while the volumes turn, its age reported), or computed in the volumes' own frames for pairs of the same frame (their relief does not change in a turn: TEST_MOON_KKV_MANOEUVRE S01 / S03 are inertial / velocity, S02 ship) |
+| 36 | Margin reuse PRIO_SEARCH (part of RT-4 as framed) | **not done**: LIGHT's reuse is bound by the revisit floor `rr_min_s` on TEST_MOON_RV_ATTACK / MANOEUVRE (g = 2 and 10) and by the compute budget on TEST_MOON_VELOCITY_FRAME (memory bandwidth: g = 1.55 at t = 0; S beams: g = 17.95 at 3332 s), found through full re-assemblies (tracking, compute, scheduler budgets: 70-85 s cold for the tracking budget alone). Proposal: in the play, the margin is taken from the live load meter (`radar/loop/live_load.py`, measured beams / memory bandwidth / time) by the rule's spare step (`solve_greedy`, h_max), framed with RT-5 |
+| 37 | The relief during a turn (0.5-0.7 s per update, plus the face overlap 0.3 s) | in the background like the sky (the last finished relief kept while the volumes turn, its age reported), or computed in the volumes' own frames for pairs of the same frame (their relief does not change in a turn: TEST_MOON_RV_MANOEUVRE S01 / S03 are inertial / velocity, S02 ship) |
 | 38 | Copy and resolution of the mission (6-10 ms per update) | the simulator gives the mission at t without the deep copy; the frames resolved once per volume per update (RT-6) |
 | 32-33 | Whole-sphere reduction (4.4 s per adoption with the coarse map on TEST_MOON_VELOCITY_FRAME's SP), surface columns (2.4 s) | now the live sky's cost once #31 is on: as proposed in 9.4 |
 
@@ -676,14 +676,14 @@ relief age display, the live model as the Player's default. No ui/ file is touch
   `_mask`, `_keep`).
 - `radar/loop/player.RadarPlayer.hot_update(plan, ...)`: the looks shown kept, the revisit memory measured again.
 - Correction of the framing (point 10): on the three test scenarios the relief pairs are of ONE frame (TEST_MOON_
-  VELOCITY_FRAME: S02 by S01, S03 by S01 and S02, all `velocity`; the KKV scenarios plan one volume in the first
+  VELOCITY_FRAME: S02 by S01, S03 by S01 and S02, all `velocity`; the RV scenarios plan one volume in the first
   20 s): the background path is not exercised by them (named test only).
 
 ### 11.5 Measurements (scratch scripts, one run at a time; 13 December 2026)
 
 Equality (bit for bit: looks, look ids, directions, detections, confirmations, lost, handed):
 
-| Check | TEST_MOON_KKV_MANOEUVRE | TEST_MOON_KKV_ATTACK | TEST_MOON_VELOCITY_FRAME |
+| Check | TEST_MOON_RV_MANOEUVRE | TEST_MOON_RV_ATTACK | TEST_MOON_VELOCITY_FRAME |
 |---|---|---|---|
 | E0: the engine without update, HEAD vs RT-5 (steps 0.7 / 1.3 / 2 s; per-pointing arrays) | identical | (same plan as MANOEUVRE) | identical |
 | E1: hot update with the plan in play at 1.5 s, 4 s after | identical (12 290 looks, 62 det.) | identical (12 290, 47) | identical (1 792, 10) |
@@ -695,7 +695,7 @@ Equality (bit for bit: looks, look ids, directions, detections, confirmations, l
 Timings (wall, main PC). First update with a changed plan: restart (swap_engine) 0.42 / 0.34 / 0.80-0.90 s, hot
 update 0.39 / 0.31 / 0.58-0.88 s (the look tables 0.22-0.37 s of it). Steady updates every 2 s over 20-30 s:
 
-| | MANOEUVRE / KKV (1 volume) | VELOCITY_FRAME (4 volumes, surfaces) |
+| | MANOEUVRE / RV (1 volume) | VELOCITY_FRAME (4 volumes, surfaces) |
 |---|---|---|
 | hot update total | 0.07-0.13 s (0.25 once) | 0.26-1.40 s |
 | of which look tables (rows kept) | 0-0.04 s | 0-1.0 s (new rows when g or a plan changes) |
@@ -706,11 +706,11 @@ update 0.39 / 0.31 / 0.58-0.88 s (the look tables 0.22-0.37 s of it). Steady upd
 | pointings in the table | 18 488 (one live plan added once) | 25 984 throughout (dwells reused) |
 | scans | laid once, kept turned 9 times | laid 31, kept 29 (inputs changed) |
 
-Handover (MANOEUVRE / KKV, per 2 s): lost by rotation [0 5 10 5] per face, handed [0 1 1 0]: the other looks
+Handover (MANOEUVRE / RV, per 2 s): lost by rotation [0 5 10 5] per face, handed [0 1 1 0]: the other looks
 have no face whose scan limit holds them at their instant (genuinely lost). VELOCITY_FRAME: none lost.
 
 False alarms per pointing at t = 0, the live formula (per bin) on the RULES LIGHT plan vs its tracking budget:
-MANOEUVRE 3.13e-3 vs 8.87e-3, KKV 3.13e-3 vs 6.00e-3, VELOCITY_FRAME S01 4.22e-2 vs 4.14e-2, S02 2.67e-2 vs 2.48e-2,
+MANOEUVRE 3.13e-3 vs 8.87e-3, RV 3.13e-3 vs 6.00e-3, VELOCITY_FRAME S01 4.22e-2 vs 4.14e-2, S02 2.67e-2 vs 2.48e-2,
 S03 4.39e-2 vs 2.95e-2 / 3.71e-2. The budget takes for each 5-deg group the Pfa of the first bin of its waveform
 (`wf_set`'s "pfa"); the plan's Pfa per bin varies inside a group (MANOEUVRE: 1.78e-10 and 3.16e-9) and the look tables'
 thresholds use the per-bin value: the live formula follows the tables.
@@ -794,7 +794,7 @@ before coding; every new value is a [D] proposal with its reasoning (12.3).
    cache next to the work file (computed once when missing, as RULES LIGHT online does). Its search plan is replaced
    at once by the live plan of the start (trigger `start`); only its tracking / scheduler / compute sections are
    carried by the live plans ([D] #44 validated: the tracking budget is 68-105 s cold: 105 s measured on the live plan
-   of TEST_MOON_KKV_MANOEUVRE at t = 0, 13 December 2026). A seek rebuilds the engine from the start plan (M8) and the
+   of TEST_MOON_RV_MANOEUVRE at t = 0, 13 December 2026). A seek rebuilds the engine from the start plan (M8) and the
    live plan of the new instant is adopted at once; the margin reuse's meter starts again (its window is of the run
    before the seek).
 7. **A volume the live plan adds** (11.6 point 2). A volume planned OK with no entry in the carried tracking section
@@ -847,7 +847,7 @@ before coding; every new value is a [D] proposal with its reasoning (12.3).
 | False alarms per bin | `play.fa_by_bin`, `engine_plan` (`_fa_by_bin`), `FastEngine._derive`, `radar/loop/plan.played` | each pointing of a live volume takes its own bin's false alarms per pointing; `played()` now divides a live plan's false alarms (per face and per bin) by the margin reuse g as it does the tracking budget's (RT-5 left them undivided: with g > 1 the live false alarms per look were g times too many) |
 | The model choice | `sim/radar_run.prepare(model=)`, `Setup.model`, `Setup.replanner`; `ui/common/radar_process.run(..., model)`, `radar_layer.activate(..., model)`, `RadarLayer.model()`; `ui/gui/player_window` (Tools > Radar model; File in the classic look) | `realtime` starts on the RULES LIGHT plan of t = 0 (cached) and adopts the live plan at once; `light_online` ignores the mission plans and says nothing; `mission_plans` (and None, the headless default) the former rule |
 | What the Player says | `ui/common/sim_view` (RADAR STATUS, the plan's lines), `_plan_marks` | the model first; for the real-time model the last update (number, instant, reason, ms, adopted / unchanged), "sky age N s" (amber, `tokens.CAUTION`, beyond 30 s; growing with the play between updates), "pace slowed: N s waiting for the sky" (orange) after an update that waited; one timeline mark at the start; the "No current mission plans" popup only when the mission plans were chosen |
-| A scan laid again | `play.ScanKeeper.relaid`, `engine_plan` (`_relaid`), `FastEngine.hot_update` | the volumes whose scan the live plan laid again at this update (not kept, not kept turned): their pointings in play -- the reused ones too ([D] #43) -- get their volume-frame directions from the new plan's attitude, so they are turned from now on from it (found on TEST_MOON_KKV_MANOEUVRE: after the 90 deg turn, the inertial whole sphere's reused pointings were turned from the attitude of t = 0, 530 looks lost per second on face 2; with it 5 per second, as before the turn) |
+| A scan laid again | `play.ScanKeeper.relaid`, `engine_plan` (`_relaid`), `FastEngine.hot_update` | the volumes whose scan the live plan laid again at this update (not kept, not kept turned): their pointings in play -- the reused ones too ([D] #43) -- get their volume-frame directions from the new plan's attitude, so they are turned from now on from it (found on TEST_MOON_RV_MANOEUVRE: after the 90 deg turn, the inertial whole sphere's reused pointings were turned from the attitude of t = 0, 530 looks lost per second on face 2; with it 5 per second, as before the turn) |
 | Tests (named, not run) | `tests/test_rt.py` `test_rt6_*` (9); `test_rt30_...` adapted to [D] #52; `tests/test_physics.py::test_every_parameter_is_read_by_the_code` builds a `RealTimePlans` | see the tests' docstrings |
 
 ### 12.5 Measured (14 December 2026, headless, main PC) and open points
@@ -858,11 +858,11 @@ Headless plays (`sim/radar_run.run`, the same code path as the Player), one at a
 
 | Play | Model | Wall | Updates (reasons) | Update wall time (median / p95 / max) | Sky age (mean / max) | Lost by rotation (faces) | Confirmations | Tracks |
 |---|---|---|---|---|---|---|---|---|
-| TEST_MOON_KKV_MANOEUVRE 0-120 s, x10 | real-time | 78 s | 37 (start 1, turn 20, period 6, sky 5, load 4, ship 1), 26 adopted | 0.90 / 2.86 / 7.09 s (the start: live 6.55 s + hot 0.54 s) | 6.9 / 38.5 s | 0 / 307 / 714 / 283 | 1 confirmed / 583 rejected | 1 opened |
-| TEST_MOON_KKV_MANOEUVRE 0-120 s, as fast as it goes | RULES LIGHT online | 372 s | 2 (period at 60 s: 92 s of re-plan; attitude at 71 s: 228 s) | - | - | 1934 / 387 / 3827 / 399 | 1 / 1506 | 1 opened |
+| TEST_MOON_RV_MANOEUVRE 0-120 s, x10 | real-time | 78 s | 37 (start 1, turn 20, period 6, sky 5, load 4, ship 1), 26 adopted | 0.90 / 2.86 / 7.09 s (the start: live 6.55 s + hot 0.54 s) | 6.9 / 38.5 s | 0 / 307 / 714 / 283 | 1 confirmed / 583 rejected | 1 opened |
+| TEST_MOON_RV_MANOEUVRE 0-120 s, as fast as it goes | RULES LIGHT online | 372 s | 2 (period at 60 s: 92 s of re-plan; attitude at 71 s: 228 s) | - | - | 1934 / 387 / 3827 / 399 | 1 / 1506 | 1 opened |
 | TEST_MOON_VELOCITY_FRAME 0-300 s, x10 | real-time | 341 s (110 s of it the uncached RULES LIGHT plan of t = 0) | 44 (period 20, sky 18, load 5, start 1), 41 adopted | 4.57 / 6.72 / 16.0 s | 6.8 / 20 s | 0 | 0 / 587 | 0 |
 
-- The real-time model follows the 90 deg turn of TEST_MOON_KKV_MANOEUVRE update after update (20 "turn" updates at the 0.5 s grid's pace, about 1 s each), where RULES LIGHT online re-plans once in 228 s of wall time: 2.4 times fewer looks lost by rotation and 2.6 times fewer rejected confirmations, the same track.
+- The real-time model follows the 90 deg turn of TEST_MOON_RV_MANOEUVRE update after update (20 "turn" updates at the 0.5 s grid's pace, about 1 s each), where RULES LIGHT online re-plans once in 228 s of wall time: 2.4 times fewer looks lost by rotation and 2.6 times fewer rejected confirmations, the same track.
 - The pace rule (`sky_age_slow_s` 60 s) never acted in these plays (slow_s 0); the amber sky age (30 s) was reached after the turn (the inertial and velocity volumes move a little at each update, every update asks a new mask, 12.2 point 4).
 - A scan laid again at an update is now turned from the new attitude (12.4, "A scan laid again"); before that fix the same play lost 29341 looks on face 2 after the turn (2650 per 5 s instead of 25).
 - The Player built offscreen: Tools > Radar model with the three choices, the real-time model checked by default; a choice restarts the radar on that model.
@@ -871,8 +871,8 @@ Open points:
 
 1. TEST_MOON_VELOCITY_FRAME (4 volumes): an update takes 4.6 s of wall time (median), inside the play's tick: at x10 the play held about x1.3 (225 s of play for 300 s of scenario). The rate cap bounds the number of updates, not their cost; an update off the critical path (the engine playing the plan in force meanwhile, played = headless kept by adopting at a fixed later instant) or a cheaper live allocation is the next lever.
 2. The sky age grows after a turn because a volume that moved a hair asks a new mask (the key holds the mask): a tolerance (a result held present while the volume turned less than, say, 0.5 deg) would keep it near 0. To frame.
-3. One segmentation fault in four real-time plays of TEST_MOON_KKV_MANOEUVRE (at t = 71.5 s, after the turn; not reproduced in the next three, with faulthandler on in the last ones). Probably in a native part (numba / the background sky's thread); to watch in the Player.
-4. The tracking section of a volume relieved by the live plan comes from the RULES LIGHT plan of t = 0 (12.2 points 6, 7); a volume added later gets its budget at the next update after `tracking.budget` (about 100 s of a process on TEST_MOON_KKV_MANOEUVRE).
+3. One segmentation fault in four real-time plays of TEST_MOON_RV_MANOEUVRE (at t = 71.5 s, after the turn; not reproduced in the next three, with faulthandler on in the last ones). Probably in a native part (numba / the background sky's thread); to watch in the Player.
+4. The tracking section of a volume relieved by the live plan comes from the RULES LIGHT plan of t = 0 (12.2 points 6, 7); a volume added later gets its budget at the next update after `tracking.budget` (about 100 s of a process on TEST_MOON_RV_MANOEUVRE).
 5. Played = headless is exact while every update uses fresh sky results; a stale background result depends on the wall time (the sky's thread), so two plays agree bit for bit only when no update used a stale one (`sky_background = false`: always fresh, slower).
 6. `played()` now divides a live plan's false alarms by g (12.4): an RT-5 bug fixed, plays with g > 1 have fewer false alarms than before.
 
@@ -973,7 +973,7 @@ Before = RT-6 (82ca0fc); after = RT-6b with the values of 13.3. "Critical path" 
 update; "held" = what the play waited for the worker (start excluded). Achieved speed = scenario over the run's wall
 time, the start's update included (8-19 s, unchanged in nature).
 
-| | KKV_MANOEUVRE 0-120 s before | after | VELOCITY_FRAME 0-300 s before | after | after, lag 6 / 60 s |
+| | RV_MANOEUVRE 0-120 s before | after | VELOCITY_FRAME 0-300 s before | after | after, lag 6 / 60 s |
 |---|---|---|---|---|---|
 | Run wall time | 77 s | 43 s | 182 s | 76 s | 48 s |
 | Achieved speed (start excluded) | x2.0 | x3.4 | x1.8 | x5.1 | x9.7 |
@@ -985,18 +985,18 @@ time, the start's update included (8-19 s, unchanged in nature).
 | Lost by rotation per face | 0/307/754/290 | 0/269/1000/260 | 0 | 0 | 0 |
 | Confirmed / rejected, tracks opened | 1 / 574, 1 | 1 / 592, 1 | 0 / 582, 0 | 0 / 580, 0 | 0 / 592, 0 |
 
-- First measurement, before the urgent rule (lag 10 s for every update): KKV_MANOEUVRE lost 8252 looks on face 2 (one
+- First measurement, before the urgent rule (lag 10 s for every update): RV_MANOEUVRE lost 8252 looks on face 2 (one
   "turn" update for the whole manoeuvre). With it: 10 updates during the turn, 1000.
 - Without the rate condition, the orbit's drift (1 deg every 20-35 s on VELOCITY_FRAME) cut every 60 s flight short.
 - On VELOCITY_FRAME the sky tolerance does not act (no volume turns on the faces): its sky is recomputed because the
   bodies are adopted again (0.5 deg of `sky_body_reuse_deg`), and the worker's time is mostly the surface columns
   (about 3 s of 5) slowed by the background sky's thread.
 - The Player's path: see 13.6 point 1.
-- KKV_MANOEUVRE with numba bounds checking (its own cache): no index error.
+- RV_MANOEUVRE with numba bounds checking (its own cache): no index error.
 
 ### 13.6 Open points
 
-1. Checked once by script on TEST_MOON_KKV_MANOEUVRE 0-75 s with the sky computed in the update (deterministic):
+1. Checked once by script on TEST_MOON_RV_MANOEUVRE 0-75 s with the sky computed in the update (deterministic):
    the Player's path (ticks of 33 ms of budget) and the headless loop make the same updates at the same instants, the
    same looks and pointings, the same losses (401 / 399 detections: the two engines of the script shared the stateful
    oracle); longest tick 0.13 s; a seek with an update in flight drops it; a killed worker is reported

@@ -92,7 +92,7 @@ def test_plan_select_compare_rebuild(tmp_path):
 
 def test_oracle_echoes():
     """6.4-1 d (I3, I5, O1, O3): a look commanded at a body gives its echo (range, range rate, zero offsets, RCS at
-    the look's frequency and polarisation = the run's geometry at a record, for a table body (KKV, FR) and a class
+    the look's frequency and polarisation = the run's geometry at a record, for a table body (RV, FR) and a class
     body (SHIP)); 2 HPBW off the axis the echo is still there with its offset, 4 HPBW off there is none; the scoring
     row names the body, the echo does not."""
     import math
@@ -104,7 +104,7 @@ def test_oracle_echoes():
     from truth import propagate as prop
     from test_sim import _orbit_sc
     rel = {"type": "relative", "phi_deg": 0.0, "eps_deg": 0.0, "v_close_mps": 100.0}
-    objs = [{"id": "A", "class": "KKV", "state": dict(rel, range_km=50.0),
+    objs = [{"id": "A", "class": "RV", "state": dict(rel, range_km=50.0),
              "attitude": [{"t_s": 0.0, "attitude": {"type": "target", "id": "ship", "roll_deg": 20.0}}]},
             {"id": "S", "class": "SHIP", "state": dict(rel, range_km=80.0, phi_deg=120.0, eps_deg=10.0)}]
     sc = _orbit_sc(4.0, objs, step=0.1)
@@ -166,10 +166,10 @@ def test_journals_and_driver(tmp_path, monkeypatch):
     lj.write(p, {}, [], [])
     assert lj.read(p)["looks"] == [] and lj.read(p)["echoes"] == []
     sp = str(tmp_path / "j.scoring.npz")
-    rr.write_scoring(sp, {}, [(3, 0, "A"), (3, 1, "E/KKV#2")])
-    assert rr.read_scoring(sp) == [(3, 0, "A"), (3, 1, "E/KKV#2")]
+    rr.write_scoring(sp, {}, [(3, 0, "A"), (3, 1, "E/RV#2")])
+    assert rr.read_scoring(sp) == [(3, 0, "A"), (3, 1, "E/RV#2")]
     # the driver on a work file
-    sc = _orbit_sc(3.0, [{"id": "A", "class": "KKV", "state": {"type": "relative", "range_km": 50.0, "phi_deg": 0.0,
+    sc = _orbit_sc(3.0, [{"id": "A", "class": "RV", "state": {"type": "relative", "range_km": 50.0, "phi_deg": 0.0,
                                                                "eps_deg": 0.0, "v_close_mps": 0.0}}], step=0.1)
     mission = cm.empty_mission()
     mission["t_nav_s"] = 1.0
@@ -440,7 +440,7 @@ def test_online_calibrations_staggered_per_face_and_band(small_plan):
 
 def test_oracle_draws_the_rcs_per_look():
     """RMPv2 R1 d (C2, C3, C7, E3, E4): with a session seed the oracle draws the RCS of each echo per look: a body
-    with a calculator table (KKV -> FR) log-normal with the cell's spread, its mean power kept; a class body (SHIP,
+    with a calculator table (RV -> FR) log-normal with the cell's spread, its mean power kept; a class body (SHIP,
     SW1/2) a Gamma power of shape 1, mean 1; the same seed gives the same draws; no seed: the mean (6.4-1)."""
     import math
     from radar.plan import optimizer as opt
@@ -451,7 +451,7 @@ def test_oracle_draws_the_rcs_per_look():
     from truth import rcs_truth as rt
     from test_sim import _orbit_sc
     rel = {"type": "relative", "phi_deg": 0.0, "eps_deg": 0.0, "v_close_mps": 100.0}
-    objs = [{"id": "A", "class": "KKV", "state": dict(rel, range_km=50.0),
+    objs = [{"id": "A", "class": "RV", "state": dict(rel, range_km=50.0),
              "attitude": [{"t_s": 0.0, "attitude": {"type": "target", "id": "ship", "roll_deg": 20.0}}]},
             {"id": "S", "class": "SHIP", "state": dict(rel, range_km=80.0, phi_deg=120.0, eps_deg=10.0)}]
     sc = _orbit_sc(4.0, objs, step=0.1)
@@ -762,7 +762,7 @@ def test_oracle_look_many_equals_one_at_a_time():
     from truth import propagate as prop
     from test_sim import _orbit_sc
     rel = {"type": "relative", "phi_deg": 0.0, "eps_deg": 0.0, "v_close_mps": 900.0}
-    objs = [{"id": "A", "class": "KKV", "state": dict(rel, range_km=30.0),
+    objs = [{"id": "A", "class": "RV", "state": dict(rel, range_km=30.0),
              "attitude": [{"t_s": 0.0, "attitude": {"type": "target", "id": "ship", "roll_deg": 20.0}}]},
             {"id": "S", "class": "SHIP", "state": dict(rel, range_km=80.0, phi_deg=120.0, eps_deg=10.0)},
             {"id": "B", "class": "DECOY", "state": dict(rel, range_km=5.0, phi_deg=60.0, eps_deg=-20.0)}]

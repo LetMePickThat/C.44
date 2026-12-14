@@ -57,7 +57,7 @@ def main() -> int:
             u = (1.0, 0.0, 0.0)
             doc = {"format": tf.FORMAT, "t_s": 0.0, "tracks": [
                 {"id": "LIVE", "origin_volume": sec["id"], "r_km": [300.0 * x for x in u], "v_kmps": [-3.0 * x for x in u],
-                 "class_probs": {"KKV": 1.0}}]}
+                 "class_probs": {"RV": 1.0}}]}
             m2 = dict(copy.deepcopy(m), _track_file=doc)
             md.normalise_tracking(m2)
             before = peaks(r_s)[sec["id"]]

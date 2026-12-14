@@ -1,6 +1,6 @@
 {
  "meta": {
-  "name": "Lune - SHIP_1 (plan a 20 deg de celui de OWNSHIP) tire 20 KKV sur OWNSHIP a 300 s ; OWNSHIP riposte a 315 s avec 15 KKV sur SHIP_1",
+  "name": "Lune - SHIP_1 (plan a 20 deg de celui de OWNSHIP) tire 20 RV sur OWNSHIP a 300 s ; OWNSHIP riposte a 315 s avec 15 RV sur SHIP_1",
   "epoch_utc": "2050-01-01T00:00:00Z",
   "duration_s": 2500.0,
   "step_s": 0.1,
@@ -77,8 +77,8 @@
  ],
  "groups": [
   {
-   "id": "KKV",
-   "class": "KKV",
+   "id": "RV",
+   "class": "RV",
    "n": 20,
    "around": "SHIP_1",
    "t_appear_s": 300.0,
@@ -102,8 +102,8 @@
    ]
   },
   {
-   "id": "KKV_OS",
-   "class": "KKV",
+   "id": "RV_OS",
+   "class": "RV",
    "identity": "friendly",
    "n": 15,
    "around": "ship",

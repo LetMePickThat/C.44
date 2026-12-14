@@ -148,14 +148,14 @@ def test_hand_over_between_faces(plan_s2, tmp_path, monkeypatch):
 
 
 def test_l10_given_by_the_cms_only():
-    """L10 = L9 with a 0.1 s period, above the score's levels; the provisional CMS gives it to a close KKV at L9."""
+    """L10 = L9 with a 0.1 s period, above the score's levels; the provisional CMS gives it to a close RV at L9."""
     from cms import threat as th
     from cms import cms
     assert th.max_level() == 10 and th.level_of(1.0) == th.n_levels() - 1
     l9, l10 = th.level_params(9), th.level_params(10)
     assert l10.period_s == pytest.approx(0.1) and l10.angle_zone_deg == l9.angle_zone_deg
-    near = cms.TrackReport(0, (50.0, 0.0, 0.0), (-10.0, 0.0, 0.0), 0.01, {"KKV": 1.0}, 9)
-    far = cms.TrackReport(1, (2000.0, 0.0, 0.0), (0.1, 0.0, 0.0), 0.01, {"KKV": 1.0}, 9)
+    near = cms.TrackReport(0, (50.0, 0.0, 0.0), (-10.0, 0.0, 0.0), 0.01, {"RV": 1.0}, 9)
+    far = cms.TrackReport(1, (2000.0, 0.0, 0.0), (0.1, 0.0, 0.0), 0.01, {"RV": 1.0}, 9)
     other = cms.TrackReport(2, (50.0, 0.0, 0.0), (-10.0, 0.0, 0.0), 0.01, {"DEBRIS": 1.0}, 9)
     thr = th.score(th.TrackView(near.r_km, near.v_kmps, near.class_probs))
     assert cms.ProvisionalCMS._l10(near, thr)
@@ -196,7 +196,7 @@ def test_characterisation_measures_only(plan_s2, tmp_path):
 
 def test_cms_classes_from_the_radar_measures():
     """G2: the CMS's probable classes from the radar's measures only (Bayes over the library, floor): a steady
-    0.135 m2 object that never manoeuvres reads DECOY; the same RCS fluctuating and manoeuvring reads KKV; a tiny
+    0.135 m2 object that never manoeuvres reads DECOY; the same RCS fluctuating and manoeuvring reads RV; a tiny
     fluctuating one DEBRIS; a manoeuvre rules out the unpowered classes; every class keeps the floor."""
     from cms import cms
     lib = cms.class_library()
@@ -204,12 +204,12 @@ def test_cms_classes_from_the_radar_measures():
     def ch(m, sd, n=10, sp=7.0):
         return {"rcs_s": (m, sd, n), "rcs_ku": (m, sd, n), "speed_kmps": sp, "sigma_speed_kmps": 0.01}
     decoy = cms.classify(ch(-8.7, 1.0), lib, False)
-    kkv = cms.classify(ch(-8.0, 3.5), lib, True)
+    rv = cms.classify(ch(-8.0, 3.5), lib, True)
     debris = cms.classify(ch(-20.0, 5.5), lib, False)
-    assert max(decoy, key=decoy.get) == "DECOY" and max(kkv, key=kkv.get) == "KKV"
+    assert max(decoy, key=decoy.get) == "DECOY" and max(rv, key=rv.get) == "RV"
     assert max(debris, key=debris.get) == "DEBRIS"
-    assert kkv["DEBRIS"] == pytest.approx(cms.CLASS_FLOOR) and kkv["DECOY"] == pytest.approx(cms.CLASS_FLOOR)
-    for p in (decoy, kkv, debris):
+    assert rv["DEBRIS"] == pytest.approx(cms.CLASS_FLOOR) and rv["DECOY"] == pytest.approx(cms.CLASS_FLOOR)
+    for p in (decoy, rv, debris):
         assert sum(p.values()) == pytest.approx(1.0) and min(p.values()) >= cms.CLASS_FLOOR - 1e-12
     slow = cms.classify(ch(0.0, 5.5, sp=3.0), lib, False)
     fast = cms.classify(ch(0.0, 5.5, sp=12.0), lib, False)                 # 12 km/s: above GENERIC's 10
@@ -362,7 +362,7 @@ def test_duplicate_tracks_merge_keep_older():
     x = np.array([1000.0, 0.0, 0.0, -1.0, 0.5, 0.0])
     p = np.diag([0.25, 0.25, 0.25, 1e-4, 1e-4, 1e-4])
     a, b = _trk(0, x, p, 0.0), _trk(1, x + np.array([0.3, 0.2, 0.0, 0.001, 0.0, 0.0]), p, 0.0)
-    a.cms_probs, b.cms_probs, b.cms_identity = {"SHIP": 0.96}, {"SHIP": 0.5, "KKV": 0.5}, "hostile"
+    a.cms_probs, b.cms_probs, b.cms_identity = {"SHIP": 0.96}, {"SHIP": 0.5, "RV": 0.5}, "hostile"
     tm.tracks = {0: a, 1: b}
     tm.cms.t_sep = {0: 0.5, 1: 0.5}
     tm.cms.sep_mates = {0: {1}, 1: {0}}

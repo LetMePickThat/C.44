@@ -2741,10 +2741,10 @@
       "GENERIC": {
        "DEBRIS": 0.9959,
        "DECOY": 0.9988,
-       "KKV": 0.9974,
+       "RV": 0.9974,
        "SHIP": 0.998
       },
-      "KKV": {
+      "RV": {
        "DEBRIS": 1.0,
        "DECOY": 0.9999,
        "SHIP": 1.0
@@ -7433,10 +7433,10 @@
     "GENERIC": {
      "DEBRIS": 0.9959,
      "DECOY": 0.9988,
-     "KKV": 0.9974,
+     "RV": 0.9974,
      "SHIP": 0.998
     },
-    "KKV": {
+    "RV": {
      "DEBRIS": 1.0,
      "DECOY": 0.9999,
      "SHIP": 1.0

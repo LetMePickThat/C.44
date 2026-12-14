@@ -32,7 +32,7 @@ GROUPING_SECTIONS = ("Other functions", "Software")
 # What each case exercises (written from the mission files, 5 December 2026; reviewed by the user)
 CASES = {
     "model": "The radar alone, without a mission: range of the long-range search waveform at 2.8 GHz on the boresight "
-             "and at 70 deg of scan for the ST, KKV and SHIP classes; search positions per face at 2.7, 2.8 and "
+             "and at 70 deg of scan for the ST, RV and SHIP classes; search positions per face at 2.7, 2.8 and "
              "2.9 GHz; environment terms with the Sun, the Moon and the Earth on the boresight of face 0; Ku look and "
              "confirmation tables.",
     "mission_example": "The illustrative mission, ship frame, no sky, no tracking: S01 box (1000 m2, 5000 km, "
@@ -53,10 +53,10 @@ CASES = {
     "mission_sky_demo": "A sky in the ship frame: the Sun inside sector SUN, the Earth limb in sector EARTH, the "
                         "Moon in sector MOON with Ku tracking, a galactic frame: sky noise, blinding and T_sys "
                         "budgets of the volumes.",
-    "mission_target_library": "One sector per class of the target library (KKV, KKV retro, SHIP, DEBRIS, DECOY): RCS, "
+    "mission_target_library": "One sector per class of the target library (RV, RV retro, SHIP, DEBRIS, DECOY): RCS, "
                               "fluctuation, coherence time and discrimination taken from the library.",
     "mission_environment": "An Earth cap at 21000 km (ship class, surface shadow and clutter, ionosphere: 50 TECU, "
-                           "20000 nT), a KKV with a self-protection jammer at 500 km, a 10 m2 volume under stand-off "
+                           "20000 nT), an RV with a self-protection jammer at 500 km, a 10 m2 volume under stand-off "
                            "jamming at 3000 km: environment terms, jammers and burn-through.",
     "mission_frames": "Low Earth orbit at 400 km, 51.6 deg, ship pointed to the nadir; one sector per frame (ship, "
                       "inertial, RTN, limb, an inertial axis) with an inertial sky consistent with the navigation: "

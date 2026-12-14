@@ -7,7 +7,7 @@ Generated 2026-12-10 09:03 by tools/sinc/report.py from tools/sinc/results/. Tes
 ## Synthesis for SINC-d (10 December 2026)
 
 **Within tolerance**: S1 the engine against the plan (search and calibration x1.000, confirmation 0.97-1.03, the tracks
-of a track file +0.03 % at 330, 430 and 520 s of TEST_MOON_KKV_ATTACK); S4 the exact slice (an empty file gives the plan back
+of a track file +0.03 % at 330, 430 and 520 s of TEST_MOON_RV_ATTACK); S4 the exact slice (an empty file gives the plan back
 exactly, peak reserve 8 -> 7); S5 the engine's draws (false alarms within 1.6 sigma of their mean on every face, Pd of
 the true echoes 0.1417 against 0.1430); S6 the look tables (C1); S2 on mission_example and TEST_MOON_VELOCITY_FRAME (raw
 -11.2 .. +1.6 %, recalibrated within 7 %).
@@ -22,7 +22,7 @@ the true echoes 0.1417 against 0.1430); S6 the look tables (C1); S2 on mission_e
 | D4 | fast track cost | the self-protection jammer and the clutter are ignored: -31 .. -100 % per face, 12 tracks unreachable for the exact and reachable for the fast cost | environment |
 | D5 | fast track cost | sky noise ignored (cold sky by design, DI-3e): -32 .. -44 % for tracks in the Sun / Earth / Moon volumes | sky_demo |
 | D6 | track cost (exact) | short range: the exact cost is not monotonic (200 km x8.5 the cost at 300 km, mission_example S02 L6), the fast cost misses it (x0.12); at 100 km -38 % | mission_example S02 |
-| D7 | exact plan (arbiter) | the tracking budget counts the false alarms of a RELIEVED volume again (S02 of TEST_MOON_KKV_ATTACK: 2.46 per revisit on top of S01's 2.41): the confirmation load of the false alarms twice; the engine draws S01's only | TEST_MOON_KKV_ATTACK |
+| D7 | exact plan (arbiter) | the tracking budget counts the false alarms of a RELIEVED volume again (S02 of TEST_MOON_RV_ATTACK: 2.46 per revisit on top of S01's 2.41): the confirmation load of the false alarms twice; the engine draws S01's only | TEST_MOON_RV_ATTACK |
 
 **SINC-d analysis** (10 December 2026, autonomy; measurements tools/sinc/d_findings.py, results D1 / D45 / D6; detail
 and recommendations in Sincerisation_specification.md section 7, each fix the user's call):
@@ -78,11 +78,11 @@ and recommendations in Sincerisation_specification.md section 7, each fix the us
 | S3 | mission_sky_demo.json F2 | sum of track costs -20.6 % | tolerance 10 % |
 | S3 | reachability | 12 tracks reachable by one model only | no Ku look holds the track at its level (range, jammer, clut |
 | S3 | per track | 67 of 324 tracks beyond +/-20 % | see the table |
-| S5 / exact | TEST_MOON_KKV_ATTACK, tracking budget | false alarms -50 % vs budget | relieved volume S02 counted again in the exact plan's budget |
+| S5 / exact | TEST_MOON_RV_ATTACK, tracking budget | false alarms -50 % vs budget | relieved volume S02 counted again in the exact plan's budget |
 
 ## S1 real-time engine vs plan
 
-Engine (radar/loop/fastengine scheduler) against the plan's rho on TEST_MOON_KKV_ATTACK over 600 s; judged per class at +/-10 % when rho >= 0.0001.
+Engine (radar/loop/fastengine scheduler) against the plan's rho on TEST_MOON_RV_ATTACK over 600 s; judged per class at +/-10 % when rho >= 0.0001.
 
 | Face | Band | Class | plan rho | engine | gap | state |
 |---|---|---|---|---|---|---|
@@ -108,33 +108,33 @@ Tracks of a track file (Truth geometry at t = 330 s, 6 tracks; slice verdict OK)
 | Face | Track class | rho | engine | gap | state |
 |---|---|---|---|---|---|
 | F1 | track OBJ-1 L4 | 2.24e-07 | 2.24e-07 | -0.4 % | info |
-| F1 | track OBJ-1/KKV#0 L6 | 1.73e-04 | 1.73e-04 | +0.0 % | OK |
-| F1 | track OBJ-1/KKV#1 L6 | 1.73e-04 | 1.73e-04 | +0.0 % | OK |
-| F1 | track OBJ-1/KKV#2 L6 | 1.74e-04 | 1.74e-04 | +0.0 % | OK |
-| F1 | track OBJ-1/KKV#3 L6 | 1.73e-04 | 1.73e-04 | +0.0 % | OK |
-| F1 | track OBJ-1/KKV#4 L6 | 1.74e-04 | 1.74e-04 | +0.0 % | OK |
+| F1 | track OBJ-1/RV#0 L6 | 1.73e-04 | 1.73e-04 | +0.0 % | OK |
+| F1 | track OBJ-1/RV#1 L6 | 1.73e-04 | 1.73e-04 | +0.0 % | OK |
+| F1 | track OBJ-1/RV#2 L6 | 1.74e-04 | 1.74e-04 | +0.0 % | OK |
+| F1 | track OBJ-1/RV#3 L6 | 1.73e-04 | 1.73e-04 | +0.0 % | OK |
+| F1 | track OBJ-1/RV#4 L6 | 1.74e-04 | 1.74e-04 | +0.0 % | OK |
 
 Tracks of a track file (Truth geometry at t = 430 s, 6 tracks; slice verdict OK): admitted 6, track classes in the scheduler 6.
 
 | Face | Track class | rho | engine | gap | state |
 |---|---|---|---|---|---|
 | F1 | track OBJ-1 L4 | 1.12e-07 | 1.12e-07 | -0.4 % | info |
-| F1 | track OBJ-1/KKV#0 L6 | 1.13e-05 | 1.13e-05 | +0.0 % | info |
-| F1 | track OBJ-1/KKV#1 L6 | 1.13e-05 | 1.13e-05 | +0.0 % | info |
-| F1 | track OBJ-1/KKV#2 L6 | 1.13e-05 | 1.13e-05 | +0.0 % | info |
-| F1 | track OBJ-1/KKV#3 L6 | 1.13e-05 | 1.13e-05 | +0.0 % | info |
-| F1 | track OBJ-1/KKV#4 L6 | 1.15e-05 | 1.15e-05 | +0.0 % | info |
+| F1 | track OBJ-1/RV#0 L6 | 1.13e-05 | 1.13e-05 | +0.0 % | info |
+| F1 | track OBJ-1/RV#1 L6 | 1.13e-05 | 1.13e-05 | +0.0 % | info |
+| F1 | track OBJ-1/RV#2 L6 | 1.13e-05 | 1.13e-05 | +0.0 % | info |
+| F1 | track OBJ-1/RV#3 L6 | 1.13e-05 | 1.13e-05 | +0.0 % | info |
+| F1 | track OBJ-1/RV#4 L6 | 1.15e-05 | 1.15e-05 | +0.0 % | info |
 
 Tracks of a track file (Truth geometry at t = 520 s, 6 tracks; slice verdict OK): admitted 6, track classes in the scheduler 6.
 
 | Face | Track class | rho | engine | gap | state |
 |---|---|---|---|---|---|
 | F1 | track OBJ-1 L4 | 5.17e-08 | 5.15e-08 | -0.4 % | info |
-| F1 | track OBJ-1/KKV#0 L7 | 1.93e-08 | 1.93e-08 | -0.1 % | info |
-| F1 | track OBJ-1/KKV#1 L7 | 1.97e-08 | 1.97e-08 | -0.1 % | info |
-| F1 | track OBJ-1/KKV#2 L7 | 2.02e-08 | 2.02e-08 | -0.1 % | info |
-| F1 | track OBJ-1/KKV#3 L7 | 1.95e-08 | 1.95e-08 | -0.1 % | info |
-| F1 | track OBJ-1/KKV#4 L7 | 2.07e-08 | 2.07e-08 | +0.1 % | info |
+| F1 | track OBJ-1/RV#0 L7 | 1.93e-08 | 1.93e-08 | -0.1 % | info |
+| F1 | track OBJ-1/RV#1 L7 | 1.97e-08 | 1.97e-08 | -0.1 % | info |
+| F1 | track OBJ-1/RV#2 L7 | 2.02e-08 | 2.02e-08 | -0.1 % | info |
+| F1 | track OBJ-1/RV#3 L7 | 1.95e-08 | 1.95e-08 | -0.1 % | info |
+| F1 | track OBJ-1/RV#4 L7 | 2.07e-08 | 2.07e-08 | +0.1 % | info |
 
 ## S2 fast estimate vs exact (test missions, per face)
 
@@ -197,16 +197,16 @@ Worst tracks out of tolerance:
 
 | Track | face | theta | exact why | gap |
 |---|---|---|---|---|
-| mission_environment.json|E_KKV_SPJ|az+25|r0.2|L0 | F2 | 25 deg |  | -100.0 % |
-| mission_environment.json|E_KKV_SPJ|az+25|r0.2|L6 | F2 | 25 deg |  | -100.0 % |
-| mission_environment.json|E_KKV_SPJ|az+90|r0.2|L0 | F3 | 10 deg |  | -100.0 % |
-| mission_environment.json|E_KKV_SPJ|az+90|r0.2|L6 | F3 | 10 deg |  | -100.0 % |
-| mission_environment.json|E_KKV_SPJ|az+180|r0.2|L0 | F4 | 10 deg |  | -100.0 % |
-| mission_environment.json|E_KKV_SPJ|az+180|r0.2|L6 | F4 | 10 deg |  | -100.0 % |
-| mission_environment.json|E_KKV_SPJ|az+0|r0.2|L0 | F2 | 10 deg |  | -100.0 % |
-| mission_environment.json|E_KKV_SPJ|az+0|r0.2|L6 | F2 | 10 deg |  | -100.0 % |
-| mission_environment.json|E_KKV_SPJ|az+90|r0.6|L0 | F3 | 10 deg |  | -100.0 % |
-| mission_environment.json|E_KKV_SPJ|az+90|r0.6|L6 | F3 | 10 deg |  | -100.0 % |
+| mission_environment.json|E_RV_SPJ|az+25|r0.2|L0 | F2 | 25 deg |  | -100.0 % |
+| mission_environment.json|E_RV_SPJ|az+25|r0.2|L6 | F2 | 25 deg |  | -100.0 % |
+| mission_environment.json|E_RV_SPJ|az+90|r0.2|L0 | F3 | 10 deg |  | -100.0 % |
+| mission_environment.json|E_RV_SPJ|az+90|r0.2|L6 | F3 | 10 deg |  | -100.0 % |
+| mission_environment.json|E_RV_SPJ|az+180|r0.2|L0 | F4 | 10 deg |  | -100.0 % |
+| mission_environment.json|E_RV_SPJ|az+180|r0.2|L6 | F4 | 10 deg |  | -100.0 % |
+| mission_environment.json|E_RV_SPJ|az+0|r0.2|L0 | F2 | 10 deg |  | -100.0 % |
+| mission_environment.json|E_RV_SPJ|az+0|r0.2|L6 | F2 | 10 deg |  | -100.0 % |
+| mission_environment.json|E_RV_SPJ|az+90|r0.6|L0 | F3 | 10 deg |  | -100.0 % |
+| mission_environment.json|E_RV_SPJ|az+90|r0.6|L6 | F3 | 10 deg |  | -100.0 % |
 
 ## S4 exact slice consistency
 
@@ -217,7 +217,7 @@ Worst tracks out of tolerance:
 
 ## S5 engine statistics vs Monte-Carlo
 
-TEST_MOON_KKV_ATTACK over 600 s, seed 1. False alarms per face: the engine's count against the mean of its own draws (the plan's false alarms per pointing x looks) and against the tracking budget's false_alarms_per_rr_face / revisit.
+TEST_MOON_RV_ATTACK over 600 s, seed 1. False alarms per face: the engine's count against the mean of its own draws (the plan's false alarms per pointing x looks) and against the tracking budget's false_alarms_per_rr_face / revisit.
 
 | Face | count | mean of the draws | sigma | budget mean | draws vs budget | state |
 |---|---|---|---|---|---|---|
@@ -230,7 +230,7 @@ True echoes: 11703, detected 1658 (fraction 0.1417), mean Pd of their SNR 0.1430
 
 Not compared yet: cumulative Pd and confirmation probability (the engine's confirmation and tracking chain comes with R3).
 
-Draws vs budget -50 %: on TEST_MOON_KKV_ATTACK S02 is RELIEVED (its positions scanned by S01) and the tracking budget of the exact plan still counts its false alarms (S01 2.41 + S02 2.46 per revisit of 2 s per face), the engine draws those of S01 only (2.41 / 2 s x 600 s = 723 = the mean of its draws): the exact plan counts the false alarms of a relieved volume twice (confirmation load of the false alarms overestimated in the arbiter).
+Draws vs budget -50 %: on TEST_MOON_RV_ATTACK S02 is RELIEVED (its positions scanned by S01) and the tracking budget of the exact plan still counts its false alarms (S01 2.41 + S02 2.46 per revisit of 2 s per face), the engine draws those of S01 only (2.41 / 2 s x 600 s = 723 = the mean of its draws): the exact plan counts the false alarms of a relieved volume twice (confirmation load of the false alarms overestimated in the arbiter).
 
 ## S6 look tables vs full model
 

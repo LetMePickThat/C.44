@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """EXPORT_TRUTH -- the compact truth table of a model for the scenario simulator of the radar app (step F of
-app/Documentation/KKV_flight_specification.md, decisions F-1 to F-8 of the user, 6 Dec 2026).
+app/Documentation/RV_flight_specification.md, decisions F-1 to F-8 of the user, 6 Dec 2026).
 
 From the Bounces + edges results out/<MODEL>/S3/<MODEL>_S3.npz (0.25 deg el / az grid, 11 frequencies per band, complex
 scattering matrix S[..., f, i receive, j transmit], 0 H, 1 V, sigma = 4 pi |S|^2):

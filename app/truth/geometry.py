@@ -13,9 +13,9 @@ body is (the truth is the scenario's, the radar gets only its navigation and its
      from the recorded end it has;
      Everything the radar sees is taken from the apertures, not from the ship's point, its centre of gravity (user,
      30 October 2026): array_state, r + m d and v + w x (m d), d = env.ARRAY_FROM_CG_M;
-  G5 default attitudes of the objects (nose = body Z), unless the object flies waypoints (SHIP, KKV) or is a KKV
-     (its recorded attitude, step D1 of Documentation/KKV_flight_specification.md: launched, or attitude type thrust
-     of a standalone KKV; read at all the instants at once): DECOY (and a KKV without record)
+  G5 default attitudes of the objects (nose = body Z), unless the object flies waypoints (SHIP, RV) or is an RV
+     (its recorded attitude, step D1 of Documentation/RV_flight_specification.md: launched, or attitude type thrust
+     of a standalone RV; read at all the instants at once): DECOY (and an RV without record)
      nose on their velocity relative to the ship, GENERIC and SHIP on their inertial velocity (central-body frame),
      DEBRIS tumbling at the class's rotation_dps about an axis drawn once (nose normal to it), ST toward the ship;
      a class not listed points at the ship;
@@ -23,7 +23,7 @@ body is (the truth is the scenario's, the radar gets only its navigation and its
      (Target.aspect_table_db: the class as it is, no sizing margin) at the centres of the usable S and Ku bands, plus
      an offset per object drawn once from the class spread (rcs_spread_db, truncated at sim.rcs_trunc_sigmas) or
      given by the scenario (rcs_offset_db); the Swerling fluctuation is NOT drawn here (radar in the loop, step 6.4);
-     an object with an RCS file (step F of Documentation/KKV_flight_specification.md, truth/rcs_truth.py: its
+     an object with an RCS file (step F of Documentation/RV_flight_specification.md, truth/rcs_truth.py: its
      rcs_file, else its class's default, [sim.rcs_files]) reads instead the calculator's truth table at the band
      centres, at (el, az) of the direction of the apertures in its body frame (its full attitude: recorded or flown;
      a body without one: X normal to its nose and the ICRF Z) and at the angle psi of the transmitted field (the
@@ -53,7 +53,7 @@ from infra.params import P
 
 from . import attitude as att
 from . import ephemeris as eph
-from . import kkv_pointing as kpt
+from . import rv_pointing as kpt
 from . import rcs_truth as rt
 from . import scenario as scn
 from .propagate import Truth, row_seed
@@ -74,7 +74,7 @@ SUN_RADIUS_KM = float(P.get("sim.sun_radius_km"))
 RCS_TRUNC_SIGMAS = float(P.get("sim.rcs_trunc_sigmas"))
 F_S_GHZ = 0.5 * (rm.BAND_S.usable_lo_ghz + rm.BAND_S.usable_hi_ghz)
 F_KU_GHZ = 0.5 * (rm.BAND_KU.usable_lo_ghz + rm.BAND_KU.usable_hi_ghz)
-NOSE_RULES = {"KKV": "relative", "DECOY": "relative", "GENERIC": "inertial", "SHIP": "inertial",
+NOSE_RULES = {"RV": "relative", "DECOY": "relative", "GENERIC": "inertial", "SHIP": "inertial",
               "DEBRIS": "tumble", "ST": "ship"}             # G5; any other class: "ship"
 SEED_RCS, SEED_TUMBLE = 200000, 300000                     # generator streams per row (propagation: 0.., 100000..)
 ARRAY_KM = 1e-3 * env.ARRAY_FROM_CG_M                      # centre of gravity -> apertures, ship frame
@@ -120,7 +120,7 @@ class Geometry:
     rcs_file: List[str] = field(default_factory=list)   # (n_o,) model of the RCS table, "" = the class model (F)
     # (n_t, n_o) direction of the radar in the body frame (rcs_truth.aspect: nose +Z = el 0 az 0, az 90 toward +X,
     # el 90 toward +Y; user, 6 December 2026): the angles read in the RCS table of an object with a file, given for
-    # information for an object of a class model with a full attitude (flown by waypoints, a KKV's); NaN otherwise
+    # information for an object of a class model with a full attitude (flown by waypoints, an RV's); NaN otherwise
     # (a class model knows the nose only: aspect_deg); None in a journal written before
     aspect_el_deg: Optional[np.ndarray] = None
     aspect_az_deg: Optional[np.ndarray] = None
@@ -292,7 +292,7 @@ def _recorded_noses(truth: Truth, ts: np.ndarray, cols: np.ndarray) -> np.ndarra
 
 def _recorded_quats(truth: Truth, ts: np.ndarray, cols: np.ndarray) -> np.ndarray:
     """(n_t, k, 4) unit quaternions of the recorded attitude columns cols at the instants ts (see _recorded_noses),
-    with the pointing jitter of the KKVs (Truth.att_jit, section 9 of KKV_flight_specification.md)."""
+    with the pointing jitter of the RVs (Truth.att_jit, section 9 of RV_flight_specification.md)."""
     ta = truth.att_t_s
     k = np.clip(np.searchsorted(ta, ts, side="right") - 1, 0, len(ta) - 2)
     u = np.clip((ts - ta[k]) / (ta[k + 1] - ta[k]), 0.0, 1.0)[:, None]
@@ -325,8 +325,8 @@ def _angle_deg(a: np.ndarray, b: np.ndarray) -> np.ndarray:
 
 # ----------------------------------------------------------------------------- the geometry
 def _specs(sc: dict, truth: Truth) -> List[dict]:
-    """The scenario entry behind each truth row (the group's for its members; {} for the ship and for a launched KKV,
-    "<launcher>/KKV#<k>": the class's values, its RCS offset drawn by its id)."""
+    """The scenario entry behind each truth row (the group's for its members; {} for the ship and for a launched RV,
+    "<launcher>/RV#<k>": the class's values, its RCS offset drawn by its id)."""
     by_id = {o["id"]: o for o in sc.get("objects", [])}
     by_id.update({g["id"]: g for g in sc.get("groups", [])})
     return [{}] + [by_id[truth.group_of[i] or oid] if scn.launcher_of(oid) is None else {}
@@ -362,9 +362,9 @@ def geometry(sc: dict, truth: Truth, times: Optional[np.ndarray] = None) -> Geom
             g = np.random.default_rng(row_seed(seed, SEED_RCS, truth.ids[i]))     # by name (user, 8 Nov 2026)
             offs[j] = float(np.clip(g.standard_normal(), -RCS_TRUNC_SIGMAS, RCS_TRUNC_SIGMAS)) * tgt.rcs_spread_db
         flies = truth.ids[i] in truth.att_ids
-        # a recorded attitude: flown by waypoints (its entry has them), else a KKV's (step D1: attitude type thrust
-        # of a standalone KKV, or a launched KKV), read for all the instants at once
-        rule = ("waypoints" if "attitude" in sp else "kkv") if flies else NOSE_RULES.get(cls, "ship")
+        # a recorded attitude: flown by waypoints (its entry has them), else an RV's (step D1: attitude type thrust
+        # of a standalone RV, or a launched RV), read for all the instants at once
+        rule = ("waypoints" if "attitude" in sp else "rv") if flies else NOSE_RULES.get(cls, "ship")
         rules.append(rule)
         if rule == "tumble":
             g = np.random.default_rng(row_seed(seed, SEED_TUMBLE, truth.ids[i]))
@@ -376,7 +376,7 @@ def geometry(sc: dict, truth: Truth, times: Optional[np.ndarray] = None) -> Geom
     # per rule, the objects (columns) concerned; tumble axes and rates as arrays (speed with 1000+ objects, user,
     # 29 October 2026: every instant handles all the objects at once)
     rule_cols = {r: np.array([j for j, x in enumerate(rules) if x == r], int)
-                 for r in ("waypoints", "kkv", "relative", "inertial", "tumble")}
+                 for r in ("waypoints", "rv", "relative", "inertial", "tumble")}
     tum = rule_cols["tumble"]
     tum_a = np.array([tumble[j][0] for j in tum]).reshape(-1, 3)
     tum_n0 = np.array([tumble[j][1] for j in tum]).reshape(-1, 3)
@@ -386,17 +386,17 @@ def geometry(sc: dict, truth: Truth, times: Optional[np.ndarray] = None) -> Geom
     tab_s = np.array([tb[0] for tb in tabs]).reshape(n_o, len(grid))      # (also with no object at all)
     tab_ku = np.array([tb[1] for tb in tabs]).reshape(n_o, len(grid))
     fly_ids = [truth.ids[rows[j]] for j in rule_cols["waypoints"]]
-    kkv_att = np.array([truth.att_ids.index(truth.ids[rows[j]]) for j in rule_cols["kkv"]], int)
+    rv_att = np.array([truth.att_ids.index(truth.ids[rows[j]]) for j in rule_cols["rv"]], int)
     # step F: the objects read from a table, by model; their attitude source
     fcols = np.array([j for j in range(n_o) if files[j]], int)
     by_model = {m: np.flatnonzero(np.array([files[j] for j in fcols]) == m) for m in sorted(set(files) - {""})}
-    f_kkv = np.array([k for k, j in enumerate(fcols) if rules[j] == "kkv"], int)
-    f_kkv_att = np.array([truth.att_ids.index(truth.ids[rows[fcols[k]]]) for k in f_kkv], int)
+    f_rv = np.array([k for k, j in enumerate(fcols) if rules[j] == "rv"], int)
+    f_rv_att = np.array([truth.att_ids.index(truth.ids[rows[fcols[k]]]) for k in f_rv], int)
     f_fly = [(k, truth.ids[rows[fcols[k]]]) for k, j in enumerate(fcols) if rules[j] == "waypoints"]
     # the class-model objects with a full attitude: their el / az in the body frame, for information
-    acols = np.array([j for j in range(n_o) if not files[j] and rules[j] in ("waypoints", "kkv")], int)
-    a_kkv = np.array([k for k, j in enumerate(acols) if rules[j] == "kkv"], int)
-    a_kkv_att = np.array([truth.att_ids.index(truth.ids[rows[acols[k]]]) for k in a_kkv], int)
+    acols = np.array([j for j in range(n_o) if not files[j] and rules[j] in ("waypoints", "rv")], int)
+    a_rv = np.array([k for k, j in enumerate(acols) if rules[j] == "rv"], int)
+    a_rv_att = np.array([truth.att_ids.index(truth.ids[rows[acols[k]]]) for k in a_rv], int)
     a_fly = [(k, truth.ids[rows[acols[k]]]) for k, j in enumerate(acols) if rules[j] == "waypoints"]
     ev_faces = np.array([opt.face_frame(p)[2] for p in opt.FACE_PHI] + [(0.0, 0.0, 1.0)])   # [-1]: no face
 
@@ -490,8 +490,8 @@ def geometry(sc: dict, truth: Truth, times: Optional[np.ndarray] = None) -> Geom
             for q in np.flatnonzero(ex[:, j]):
                 mo = truth.attitude(oid, float(ts[q]))
                 nose[q, j] = mo[:, 2] if mo is not None else -lu[q, j]
-        if len(kkv_att):
-            nose[:, rule_cols["kkv"]] = _recorded_noses(truth, ts, kkv_att)   # (NaN before it exists: on the ship)
+        if len(rv_att):
+            nose[:, rule_cols["rv"]] = _recorded_noses(truth, ts, rv_att)   # (NaN before it exists: on the ship)
         with np.errstate(invalid="ignore"):
             weak = ~(np.linalg.norm(nose, axis=2) > 1e-12)       # no velocity: nose on the ship
         nose[weak] = -lu[weak]
@@ -508,10 +508,10 @@ def geometry(sc: dict, truth: Truth, times: Optional[np.ndarray] = None) -> Geom
         out["rcs_s_dbsm"][a0 + qe, e] = tab_s[e, k0] + fr * (tab_s[e, k0 + 1] - tab_s[e, k0]) + offs[e]
         out["rcs_ku_dbsm"][a0 + qe, e] = tab_ku[e, k0] + fr * (tab_ku[e, k0 + 1] - tab_ku[e, k0]) + offs[e]
         if len(fcols):                                   # step F: the calculator's tables
-            _table_rcs(truth, ts, sl, fcols, by_model, f_kkv, f_kkv_att, f_fly, un[:, fcols], lu[:, fcols],
+            _table_rcs(truth, ts, sl, fcols, by_model, f_rv, f_rv_att, f_fly, un[:, fcols], lu[:, fcols],
                        ex[:, fcols], fo[:, fcols], M, ev_faces, offs, out)
         if len(acols):
-            mats = _body_mats(truth, ts, un[:, acols], a_kkv, a_kkv_att, a_fly, ex[:, acols])
+            mats = _body_mats(truth, ts, un[:, acols], a_rv, a_rv_att, a_fly, ex[:, acols])
             to_radar = -lu[:, acols]
             el, az, _psi = rt.aspect(mats, to_radar, _frame_of_nose(to_radar)[..., 0])
             _put_el_az(out, sl, acols, el, az, ex[:, acols])
@@ -553,18 +553,18 @@ def _frame_of_nose(nose: np.ndarray) -> np.ndarray:
     return np.stack([x, np.cross(nose, x), nose], axis=-1)
 
 
-def _body_mats(truth, ts, un, kkv_k, kkv_att, fly, ex) -> np.ndarray:
-    """(n_t, k, 3, 3) body -> ICRF of k objects: their recorded attitude (KKVs kkv_k: truth attitude columns kkv_att;
+def _body_mats(truth, ts, un, rv_k, rv_att, fly, ex) -> np.ndarray:
+    """(n_t, k, 3, 3) body -> ICRF of k objects: their recorded attitude (RVs rv_k: truth attitude columns rv_att;
     fly: (column, id) flown by waypoints), else the frame of their nose un (_frame_of_nose)."""
     mats = _frame_of_nose(np.where(np.isfinite(un), un, np.array([0.0, 0.0, 1.0])))
-    if len(kkv_k):
-        q = _recorded_quats(truth, ts, kkv_att)
+    if len(rv_k):
+        q = _recorded_quats(truth, ts, rv_att)
         ok = np.isfinite(q[..., 0])
         mk = _quats_to_matrices(np.where(ok[..., None], q, np.array([1.0, 0, 0, 0])).reshape(-1, 4))
         mk = mk.reshape(q.shape[:2] + (3, 3))
-        sub = mats[:, kkv_k]
+        sub = mats[:, rv_k]
         sub[ok] = mk[ok]
-        mats[:, kkv_k] = sub
+        mats[:, rv_k] = sub
     for k, oid in fly:
         for t_i in np.flatnonzero(ex[:, k]):
             mo = truth.attitude(oid, float(ts[t_i]))
@@ -579,10 +579,10 @@ def _put_el_az(out, sl, cols, el, az, ex) -> None:
     out["aspect_az_deg"][sl, cols] = np.where(ex, az, np.nan)
 
 
-def _table_rcs(truth, ts, sl, fcols, by_model, f_kkv, f_kkv_att, f_fly, un, lu, ex, fo, M, ev_faces, offs, out):
+def _table_rcs(truth, ts, sl, fcols, by_model, f_rv, f_rv_att, f_fly, un, lu, ex, fo, M, ev_faces, offs, out):
     """RCS S and Ku of the objects fcols read from their tables (step F, see G6) into out[...][sl], with the el / az
     read."""
-    mats = _body_mats(truth, ts, un, f_kkv, f_kkv_att, f_fly, ex)
+    mats = _body_mats(truth, ts, un, f_rv, f_rv_att, f_fly, ex)
     to_radar = -lu
     ev = np.einsum("tij,tkj->tki", M, ev_faces[fo.astype(int)])          # the owner face's e_v, ICRF
     ev = _unit(ev - np.einsum("tki,tki->tk", ev, to_radar)[..., None] * to_radar)

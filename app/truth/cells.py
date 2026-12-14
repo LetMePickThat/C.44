@@ -8,8 +8,8 @@ during the play, and neither the radar nor the simulation reads it.
   cells    16 columns A-P x 8 rows = 128; a cell's id is its column letter then its row ("B5");
   packs    4 columns x 2 rows, 16 of them, named by their first and last cell ("A1-D2");
   magazines  1: columns A-H, 2: columns I-P.
-  loads    (user, 13 December 2026) a cell holds KKVs only: one boosted KKV ("K+") or three stacked KKVs without
-           booster ("K"); type "KKV" is the only type.
+  loads    (user, 13 December 2026) a cell holds RVs only: one boosted RV ("K+") or three stacked RVs without
+           booster ("K"); type "RV" is the only type.
 """
 from __future__ import annotations
 
@@ -21,8 +21,8 @@ ROWS = 8
 PACK_COLS, PACK_ROWS = 4, 2
 STATES = ("loaded", "empty", "in_use", "fault", "assigned")
 LEFT_STATES = ("loaded", "assigned")       # the states whose rounds are counted as left
-KKV = "KKV"
-STACK = 3                                  # KKVs stacked in one cell without booster
+RV = "RV"
+STACK = 3                                  # RVs stacked in one cell without booster
 PACK_KEYS = ("type", "booster", "count")
 CELL_KEYS = PACK_KEYS + ("state",)
 
@@ -55,7 +55,7 @@ class Cell:
 
     @property
     def stacked(self) -> bool:
-        return self.type == KKV and not self.booster
+        return self.type == RV and not self.booster
 
     @property
     def present(self) -> int:
@@ -83,8 +83,8 @@ def _check_entry(e, keys: Tuple[str, ...], tag: str, err: List[str]) -> bool:
     bad = sorted(set(e) - set(keys))
     if bad:
         err.append(f"{tag}: keys not known: {', '.join(bad)}")
-    if "type" in e and e["type"] != KKV:
-        err.append(f"{tag}: type must be {KKV} (the only load: user, 13 December 2026)")
+    if "type" in e and e["type"] != RV:
+        err.append(f"{tag}: type must be {RV} (the only load: user, 13 December 2026)")
     if "booster" in e and not isinstance(e["booster"], bool):
         err.append(f"{tag}: booster must be true or false")
     c = e.get("count", 1)
@@ -102,11 +102,11 @@ def _check_load(m: dict, tag: str, err: List[str]) -> None:
         if "booster" in m or "count" in m or m.get("state", "empty") != "empty":
             err.append(f"{tag}: a type is needed (no booster, count or state other than empty without one)")
         return
-    if "booster" in m and kind != KKV:
-        err.append(f"{tag}: booster is for {KKV} only")
+    if "booster" in m and kind != RV:
+        err.append(f"{tag}: booster is for {RV} only")
     if m.get("count", 1) != 1:
-        if kind != KKV:
-            err.append(f"{tag}: count must be 1 for a type other than {KKV}")
+        if kind != RV:
+            err.append(f"{tag}: count must be 1 for a type other than {RV}")
         elif m.get("booster"):
             err.append(f"{tag}: count must be 1 when a booster is fitted")
 
@@ -152,16 +152,16 @@ def build(block: dict) -> Dict[str, Cell]:
             out[cid] = Cell()
             continue
         booster = bool(m.get("booster", False))
-        count = m.get("count", STACK if kind == KKV and not booster else 1)
+        count = m.get("count", STACK if kind == RV and not booster else 1)
         out[cid] = Cell(kind, booster, count, m.get("state", "loaded"), count)
     return out
 
 
 def summary(cells: Dict[str, Cell]) -> List[str]:
-    """One line per load (user, 13 December 2026): "K+" the boosted KKVs, "K" the stacked ones: rounds left / rounds
+    """One line per load (user, 13 December 2026): "K+" the boosted RVs, "K" the stacked ones: rounds left / rounds
     at the start, and for K its cells."""
     lines = []
-    for code, mine in (("K+", [c for c in cells.values() if c.type == KKV and c.booster]),
+    for code, mine in (("K+", [c for c in cells.values() if c.type == RV and c.booster]),
                        ("K", [c for c in cells.values() if c.stacked])):
         if not mine:
             continue

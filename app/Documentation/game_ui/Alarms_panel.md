@@ -23,7 +23,7 @@ narrow the column down to its content's least width (`Rationalised_UI_spec.md` 1
 
 ## Terminology (user, 13 December 2026)
 
-English "classification" = French "caractérisation" (the type: KKV, decoy...); English "identification" = French
+English "classification" = French "caractérisation" (the type: RV, decoy...); English "identification" = French
 "classification" (the alignment: pending, friend, hostile...). Messages follow the English terms.
 
 ## Open points
