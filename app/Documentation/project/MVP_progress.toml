@@ -459,6 +459,26 @@ tasks = [
 ]
 
 [[phase]]
+id = "RTT"
+domain = "sim"
+group = "after"
+title = "Real-time truth: the scenario propagated while it plays, events decided during the play (user, 14 December 2026)"
+spec = "Realtime_truth_specification.md, Realtime_architecture_handoff.md"
+tasks = [
+  { id = "RTT-0", chain = false, title = "Study: readers of Truth by time class, TruthStream interface, future reads, clock, seek, events, cost against x100, values V1-V12", state = "done", owner = "claude", date = "2026-12-14", note = "Documentation/truth/Realtime_truth_specification.md; values V1-V12 accepted wholesale by the user (14 Dec 2026), [D]" },
+  { id = "RTT-1a", after = ["RTT-0"], title = "RV guidance compiled (numba _rv_control) and kernels warmed up at load: MASS_RAID x15 and the 128 salvo x18 (about x1 while the salvo flies) measured 14 Dec 2026", state = "todo", note = "user 14 Dec 2026: same results to rounding accepted", owner = "claude" },
+  { id = "RTT-1", after = ["RTT-1a"], title = "TruthStream: LiveSim in a worker, record in shared memory, t_avail / epoch, incremental Geometry and surfaces, read guard", state = "todo", owner = "claude" },
+  { id = "RTT-2", after = ["RTT-1"], title = "Compatibility: propagate() and load_journal unchanged for the batch callers", state = "todo", owner = "claude" },
+  { id = "RTT-3", after = ["RTT-2"], title = "Simulation process: radar engine fed from the stream, clock with the lead, duration from the scenario, Player real-time model only, no journal needed to play", state = "todo", owner = "claude" },
+  { id = "RTT-4", after = ["RTT-3"], title = "Player GUI on the shared record: look-ahead copy for PLN TRAJ / CPA / encounter, running maxima, seek", state = "todo", owner = "both" },
+  { id = "RTT-5", after = ["RTT-4"], title = "Events injected during the play, journalled, replayed headless; the truth before the event unchanged", state = "todo", owner = "claude" },
+  { id = "KVL-1", after = ["RTT-5"], title = "Ownship radar track data to its RVs (model c: radar tracks only)", state = "todo", owner = "both" },
+  { id = "KVL-2", after = ["KVL-1"], title = "Right-click on a track: Launch 1 KV / Launch 2 KV, greyed without launch cells", state = "todo", owner = "claude" },
+  { id = "KVL-3", after = ["KVL-2"], title = "Operator action launch journalled (v9), replayed headless, dropped by a seek before it", state = "todo", owner = "claude" },
+  { id = "KVL-4", after = ["KVL-3"], title = "Launch cells panel updated, documentation", state = "todo", owner = "claude" },
+]
+
+[[phase]]
 id = "after"
 domain = "rt"
 group = "after"

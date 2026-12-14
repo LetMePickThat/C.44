@@ -38,3 +38,5 @@ profile 3-5 s per volume once; exact run of one mission at one instant 1.5-9 min
 RV launches (6 Dec 2026, step C6): a 128-RV salvo costs 7.9 s for 90 s simulated (1 RV 0.12 s); the per-RV Python loop of propagate._rv_control dominates; remedy = compile it (numba) if big salvos must run live.
 
 **TEST_MOON_RV_ATTACK exact calculation (7 Dec 2026, 2 volumes, t_nav 330 s, main PC, clean run):** 7287 s with the saturation table: sectors + passes + relief re-run up to the peak 1743 s (each full assembly ~2.5-3 min, the relief re-runs the whole mission: ~x2), saturation table alone 5544 s (76 %), redundancy 0.1 s. Saturation table now off by default (mission key compute_saturation, user 6 Dec); calculations resumable from checkpoints (infra/checkpoint.py). Remedies if needed: fewer assemblies in the saturation bisection, relief re-run reusing the first pass's assemblies.
+
+**Truth stream cost (14 Dec 2026, tools/rtt_live_cost.py, RTT-0):** LiveSim x300-x7800 with few RVs; MASS_RAID x15, 128-RV salvo x18 mean, ~x1 worst 1 s chunk while the salvo flies; first-use numba compile stall 5.4 s. RTT-1a: compile the RV guidance, warm up at load.

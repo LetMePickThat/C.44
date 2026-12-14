@@ -3954,3 +3954,28 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   `test_operator_actions_both_kinds_round_trip`, `test_radar_journal_version_7_still_read`,
   `test_operator_actions_journal_round_trip` (adapted to kind / value), `tests/test_sim.py::
   test_track_menu_classification_and_characterisation`.
+
+### 14 December 2026: real-time truth, study RTT-0
+
+- **RTT-0 (user, 14 December 2026)**: the scenario loaded in the Player is to be propagated while it plays (no film
+  computed beforehand), so that events decided during the play (KV launches, later the player steering the ship)
+  change the world from the played instant on. Study written: `Documentation/truth/Realtime_truth_specification.md`
+  (inventory of every reader of `Truth` by time class, file:line; the radar engine needs the present only; the
+  blocking items are the whole-run journal, Geometry and surfaces table, the future reads of the Player's display,
+  `BackgroundReplanner` and the precomputed plans; `LiveSim` is already a stream).
+- Values V1-V12 accepted wholesale by the user (14 December 2026), all [D]: (V9) the engine process becomes the
+  simulation process, owner of the truth, clock, radar and operator actions, started even radar off; the GUI only
+  displays; (V9b) the record in shared memory (fallback: replicas); (V3) `sim.checkpoint_s` 10 s kept; (V1)
+  `sim.stream.lead_s` 10 s; (V2) `sim.stream.lead_min_s` 2 s, below it the clock waits ("TRUTH LAG"); (V4) every
+  checkpoint kept; (V7) an injected event takes effect at the first `sim.step_s` boundary at or after the engine's
+  judged horizon, journalled; (V6) a forward seek beyond the computed truth computes up to it with a progress; (V5,
+  V5b) look-ahead copy 600 s, refreshed every 10 s and after each event, for PLN TRAJ, closest approach, encounter;
+  (V11) event marks: past and within the look-ahead; (V10) play duration `meta.duration_s`, ended by the ship's loss;
+  (V8) the Player plays the real-time radar model only; (V12) the journal `.npz` of a play optional, saved on demand.
+- Lots revised: RTT-1 TruthStream, RTT-2 compatibility, RTT-3 simulation process, RTT-4 GUI, RTT-5 injected events;
+  then KVL-1..4. No code, no `radar_system.toml` value yet (the `[sim.stream]` keys come with RTT-1).
+- Measured the same day (`tools/rtt_live_cost.py`, LiveSim in 1 s chunks): ships alone and a few RVs x300-x7800;
+  MASS_RAID (156 rows) x15 and a 128-RV salvo x18 on average, about x1 at the worst chunk; a first-use numba
+  compilation stalls 5.4 s. Lot RTT-1a added before RTT-1: the RV guidance compiled and the kernels warmed up at load.
+- RTT-1a (user, 14 December 2026): the compiled RV guidance may differ from today's to rounding (not to the bit); the RV
+  trajectories and the frozen test values may change slightly (refreeze on the user's call).
