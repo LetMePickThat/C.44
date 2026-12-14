@@ -50,14 +50,14 @@ SELECT = "#3fd581"        # selected / on / engaged (green)
 SELECT_FILL = "#17542d"   # a selected key's fill, the page shown (Orion: "Norm", "Flight.Abort")
 SELECT_HOVER = "#1f6c3a"  # ... under the pointer
 DATA = "#5fe39a"          # a live value in its box (green, as the references' values)
-VLS_FILL = SELECT_FILL    # a loaded launch cell: the lit key's fill (VLS panel harmonised with the HMI, user 13 Dec 2026)
-VLS_EDGE = SELECT         # ... its border: the lit key's
+CELLS_FILL = SELECT_FILL  # a loaded launch cell: the lit key's fill (cells panel harmonised with the HMI, user 13 Dec 2026)
+CELLS_EDGE = SELECT       # ... its border: the lit key's
 FOCUS = "#4fc6dc"         # keyboard focus, the box being edited (cyan)
 CAUTION = "#f0b23a"       # amber
 CAUTION_FILL = "#3a2b0c"
 WARNING = "#ff5a52"       # red
 WARNING_FILL = "#3d1412"
-FOCUS_FILL = "#114a5c"     # a dark cyan fill (a VLS cell assigned: user 13 December 2026, the cyan border alone too faint)
+FOCUS_FILL = "#114a5c"     # a dark cyan fill (a launch cell assigned: user 13 December 2026, the cyan border alone too faint)
 ALARM_BLUE = "#4a8cff"     # a tactical alarm (the ALARMS column: user 13 December 2026) [D]
 ALARM_BLUE_FILL = "#10264a"
 

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-VLS panel (user, 13 December 2026; Documentation/game_ui/VLS_panel.md): the inventory of the ship's 128 launch cells,
+Cells panel (user, 13 December 2026; Documentation/game_ui/Cells_panel.md): the inventory of the ship's 128 launch cells,
 two magazines side by side, drawn with QPainter in the mission-software look, in the Player's right column.
 
-Data: the scenario's "ship.vls" block (truth/vls.py), read by set_scenario; without it "NO VLS DATA". Nothing changes
+Data: the scenario's "ship.cells" block (truth/cells.py), read by set_scenario; without it "NO VLS DATA". Nothing changes
 the cells during the play yet: set_state and set_count are the hooks of a later model. A click on a cell emits
 cellClicked(id); info_text(id) gives its Info rows.
 """
@@ -16,7 +16,7 @@ from PyQt5.QtCore import QPointF, QRectF, QSize, Qt, pyqtSignal
 from PyQt5.QtGui import QColor, QFont, QFontMetrics, QPainter, QPen
 from PyQt5.QtWidgets import QGroupBox, QSizePolicy, QVBoxLayout, QWidget
 
-from truth import vls
+from truth import cells
 from ui.theme import tokens as T
 
 # the proportions of the user's prototype image, in cell sides
@@ -29,7 +29,7 @@ TEXT_MIN_PX = 7          # a type code smaller than this is not drawn
 PAD = 4
 
 # state: (fill, border)
-LOOK = {"loaded": (T.VLS_FILL, T.VLS_EDGE), "empty": (None, T.LINE_2), "in_use": (T.CAUTION_FILL, T.CAUTION),
+LOOK = {"loaded": (T.CELLS_FILL, T.CELLS_EDGE), "empty": (None, T.LINE_2), "in_use": (T.CAUTION_FILL, T.CAUTION),
         "fault": (T.WARNING_FILL, T.WARNING), "assigned": (T.FOCUS_FILL, T.FOCUS)}
 
 
@@ -68,14 +68,14 @@ def layout(width: int, label_w: int, scale: float = 1.0, side: Optional[int] = N
             xs.append(x)
             x += s + (px if i == 3 else g)
     ys, y = [], 0
-    for r in range(vls.ROWS):
+    for r in range(cells.ROWS):
         ys.append(y)
-        y += s + (py if r % vls.PACK_ROWS else g)
-    pos = {cid: (xs[vls.COLUMNS.index(cid[0])], ys[int(cid[1:]) - 1]) for cid in vls.CELL_IDS}
+        y += s + (py if r % cells.PACK_ROWS else g)
+    pos = {cid: (xs[cells.COLUMNS.index(cid[0])], ys[int(cid[1:]) - 1]) for cid in cells.CELL_IDS}
     return s, pos, ys[-1] + s, labels
 
 
-class VlsPanel(QWidget):
+class CellsPanel(QWidget):
     """The launch cells drawn. Place .box (a group box titled "VLS")."""
 
     cellClicked = pyqtSignal(str)
@@ -90,7 +90,7 @@ class VlsPanel(QWidget):
         lay.addWidget(self)
         # the grid drawn always, every cell empty with no data (user, 13 December 2026: shown at the application's
         # start, a mission loaded or not; "NO VLS DATA" under it)
-        self.cells: Dict[str, vls.Cell] = vls.build({})
+        self.cells: Dict[str, cells.Cell] = cells.build({})
         self._no_data = True
         self._geo = None                     # layout() at the width now
         self._top = 0                        # the grid's top
@@ -98,16 +98,16 @@ class VlsPanel(QWidget):
 
     # ------------------------------------------------------------------------------------------------- interface
     def set_scenario(self, sc: Optional[dict]) -> None:
-        """The inventory of a checked scenario (None, or no ship.vls: no data)."""
-        block = ((sc or {}).get("ship") or {}).get("vls")
+        """The inventory of a checked scenario (None, or no ship.cells: no data)."""
+        block = ((sc or {}).get("ship") or {}).get("cells")
         self._no_data = block is None
-        self.cells = vls.build(block or {})
+        self.cells = cells.build(block or {})
         self._fit()
 
     def set_state(self, cell: str, state: str) -> None:
-        """Hook of a later model: a cell's state (truth/vls.STATES)."""
-        if state not in vls.STATES:
-            raise ValueError(f"VLS state {state!r}")
+        """Hook of a later model: a cell's state (truth/cells.STATES)."""
+        if state not in cells.STATES:
+            raise ValueError(f"cell state {state!r}")
         if self.cells is not None:
             self.cells[cell].state = state
             self.update()
@@ -124,10 +124,10 @@ class VlsPanel(QWidget):
         if self.cells is None:
             return ""
         c = self.cells[cell]
-        rows = [("cell", cell), ("magazine", str(vls.magazine_of(cell))), ("pack", vls.pack_of(cell)),
+        rows = [("cell", cell), ("magazine", str(cells.magazine_of(cell))), ("pack", cells.pack_of(cell)),
                 ("type", c.type or "-"), ("state", c.state.replace("_", " ")),
                 ("rounds", f"{c.present} / {c.places}" if c.type else "-"),
-                ("booster", ("yes" if c.booster else "no") if c.type == vls.KKV else "-")]
+                ("booster", ("yes" if c.booster else "no") if c.type == cells.KKV else "-")]
         return "\n".join(f"{k}\t{v}" for k, v in rows)
 
     # ------------------------------------------------------------------------------------------------- layout
@@ -147,7 +147,7 @@ class VlsPanel(QWidget):
         self.update()
 
     def _summary(self) -> list:
-        return ["NO VLS DATA"] if self._no_data else vls.summary(self.cells)
+        return ["NO VLS DATA"] if self._no_data else cells.summary(self.cells)
 
     def minimumSizeHint(self) -> QSize:
         from ui import theme
@@ -186,9 +186,9 @@ class VlsPanel(QWidget):
         s, pos, grid_h, labels = self._geo
         top = self._top
         p.setPen(QColor(T.TEXT_2))                              # (legends: the HMI's legend grey)
-        for col in vls.COLUMNS:                                  # column letters
+        for col in cells.COLUMNS:                                  # column letters
             p.drawText(QRectF(pos[f"{col}1"][0], PAD, s, lh), Qt.AlignCenter, col)
-        for r in range(1, vls.ROWS + 1):                         # row numbers, left of each magazine
+        for r in range(1, cells.ROWS + 1):                         # row numbers, left of each magazine
             for left in labels:
                 p.drawText(QRectF(left, top + pos[f"A{r}"][1], self._label_w(), s), Qt.AlignVCenter, str(r))
         font = self._code_font(s)
@@ -212,7 +212,7 @@ class VlsPanel(QWidget):
                 return font
         return None
 
-    def _draw_cell(self, p: QPainter, c: vls.Cell, x: int, y: int, s: int, font: Optional[QFont]) -> None:
+    def _draw_cell(self, p: QPainter, c: cells.Cell, x: int, y: int, s: int, font: Optional[QFont]) -> None:
         """A cell (user, 13 December 2026): a boosted KKV fills it, "K+"; three stacked KKVs: the cell in four
         quadrants, three of them a place each (green with its "K" while it holds its round, empty once gone), the
         fourth always empty. "K+" and "K" in one size (the quadrant's). A stacked cell's state other than loaded is

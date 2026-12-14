@@ -47,11 +47,11 @@ class PlayerWindow(QMainWindow):
         self.view = SimView(geo.SphereGrid(res_deg=GRID_RES_DEG), get_path=lambda: self.path)
         self.view.node.enabled = False                  # (nothing edited here)
         self.view.radar.failed.connect(self._radar_failed)
-        from ui.common.vls_panel import VlsPanel
-        self.vls = VlsPanel()                           # the launch cells, above RADAR STATUS (user, 13 December 2026)
+        from ui.common.cells_panel import CellsPanel
+        self.cells = CellsPanel()                           # the launch cells, above RADAR STATUS (user, 13 December 2026)
         right = self.view.info_panel.layout()
-        right.insertWidget(right.indexOf(self.view.status_box.box), self.vls.box)
-        self.vls.cellClicked.connect(lambda c: self.view.show_info_of(lambda: self.vls.info_text(c)))
+        right.insertWidget(right.indexOf(self.view.status_box.box), self.cells.box)
+        self.cells.cellClicked.connect(lambda c: self.view.show_info_of(lambda: self.cells.info_text(c)))
         self.menu = QMenu(self)
         act = self.menu.addAction("Open mission...", self.open)
         ic = uc.std_icon(self, "SP_DialogOpenButton")
@@ -145,7 +145,7 @@ class PlayerWindow(QMainWindow):
         def fit() -> None:                               # options and Info at the width they need, the view the rest
             total = split.width()
             side, info = self.view.side_width(), self.view.info_width()
-            info = max(info, self.vls.minimumSizeHint().width() + 8)   # (the VLS cells at their least side: user 13 Dec)
+            info = max(info, self.cells.minimumSizeHint().width() + 8)   # (the launch cells at their least side: user 13 Dec)
             side += self.alarms.box.minimumWidth() + 1
             split.setSizes([side, max(400, total - side - info), info])
         QTimer.singleShot(0, fit)
@@ -232,7 +232,7 @@ class PlayerWindow(QMainWindow):
             self._hint.setVisible(False)
         self.view.set_controls_visible(True)
         self.view.show_info_of(None)                 # (a cell of the former scenario: gone)
-        self.vls.set_scenario(sc)
+        self.cells.set_scenario(sc)
         self.view.set_mission(mission)
         self.view.set_view("global")                 # (the Player starts in the global view: user, 13 December 2026)
         self._show_truth(sc)

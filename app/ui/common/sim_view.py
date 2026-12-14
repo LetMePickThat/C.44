@@ -1536,7 +1536,7 @@ class SimView(QWidget):
         self._reset_dynamic()
         self._r_far = 10.0                        # km: the run's farthest object (the ship view's home)
         self.selected: Optional[str] = None
-        self.custom_info: Optional[Callable[[], str]] = None   # Info of a thing outside the view (a VLS cell)
+        self.custom_info: Optional[Callable[[], str]] = None   # Info of a thing outside the view (a launch cell)
 
         # ---- B14 (user, 29 October 2026, replaces the ribbon B13): the view's controls (kind, centre, recentre,
         # "Layers") in the playback bar, the events as marks on its slider; the propagation automatic, its
@@ -6736,7 +6736,7 @@ class SimView(QWidget):
         self.info.set_icon(icon)
 
     def show_info_of(self, provider: Optional[Callable[[], str]]) -> None:
-        """Info on a thing that is not a body of the view (a VLS cell): provider() its rows, asked at each frame;
+        """Info on a thing that is not a body of the view (a launch cell): provider() its rows, asked at each frame;
         no body stays selected; None: nothing. A body selected afterwards replaces it."""
         self.select(None)
         self.custom_info = provider
