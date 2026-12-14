@@ -4029,3 +4029,7 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   the run goes on (`t_geo`); computed at t_avail it differed (range rate 0.5 m/s, a launched RV's aspect). Cost per
   call measured: RV_ATTACK 1.3 ms (1 record) / 2.5 ms (10), MASS_RAID 10.2 / 12.7 ms; whole run 0.36 ms per record:
   the per-object set-up of each call dominates (at x100 with 1 s blocks, MASS_RAID ~1 s of CPU per wall second).
+- Task 4 (part 2): `rcs_truth.file_of(..., defaults)`: the class RCS files read once per geometry call, not per
+  object (85 % of a block); same bits (test passed again). Per call now: RV_ATTACK 1.1 / 2.0 / 2.3 ms (blocks of 1 /
+  5 / 10 records), MASS_RAID 3.7 / 5.6 / 7.7 ms. At x100, MASS_RAID with 1 s blocks: ~0.37 s of CPU per wall second
+  for the geometry, on top of the truth (~0.86 s in its worst 10 s window): above one core; 5 s blocks: ~0.11 s.

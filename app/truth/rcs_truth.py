@@ -51,14 +51,16 @@ def path_of(model: str) -> str:
     return os.path.join(RCS_DIR, f"{model}_truth.npz")
 
 
-def file_of(spec: dict, cls: str) -> Optional[str]:
-    """The model whose table gives the RCS of an object (its scenario entry spec, its class), None: the class model."""
+def file_of(spec: dict, cls: str, defaults: Optional[Dict[str, str]] = None) -> Optional[str]:
+    """The model whose table gives the RCS of an object (its scenario entry spec, its class), None: the class model.
+    defaults: class_files() read once by a caller that asks for many objects (RTT-1, 15 December 2026: read per
+    object it took 85 % of a geometry block of 155 objects)."""
     m = spec.get("rcs_file") if isinstance(spec, dict) else None
     if m == NONE:
         return None
     if isinstance(m, str) and m:
         return m
-    return class_files().get(cls)
+    return (class_files() if defaults is None else defaults).get(cls)
 
 
 class Table:

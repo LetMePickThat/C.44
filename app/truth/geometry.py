@@ -348,12 +348,13 @@ def geometry(sc: dict, truth: Truth, times: Optional[np.ndarray] = None) -> Geom
 
     # per object: class target, aspect tables, RCS offset, nose rule, tumble axis
     tabs, offs, rules, tumble, files = [], np.zeros(n_o), [], {}, []
+    cfiles = rt.class_files()                            # (once, not per object)
     for j, i in enumerate(rows):
         cls, sp = truth.classes[i], specs[i]
         ov = json.dumps(sp.get("overrides", {}), sort_keys=True)
         tgt = rm.target_for_sector({"id": truth.ids[i], "target_type": cls, **sp.get("overrides", {})})
         tabs.append(_aspect_tables(cls, ov))
-        files.append(rt.file_of(sp, cls) or "")
+        files.append(rt.file_of(sp, cls, cfiles) or "")
         if "rcs_offset_db" in sp:
             offs[j] = float(sp["rcs_offset_db"])
         elif files[j]:                                   # a table: no class offset (F-7)
@@ -711,7 +712,8 @@ def lazy_geometry(sc: dict, truth: Truth) -> LazyGeometry:
                      rcs_ku_dbsm=None, occulted_by=None, block_f=None, block_loss_db=None, masked=None,
                      body_angle_deg=None, ship_m=m, body_dir_ship=None, body_range_km=None, body_radius_deg=None,
                      body_face=None, body_theta_deg=None, ship_shadow=None, body_names=names, sc=sc, truth=truth,
-                     rcs_file=[rt.file_of(sp, truth.classes[i]) or "" for i, sp in enumerate(_specs(sc, truth)) if i])
+                     rcs_file=[rt.file_of(sp, truth.classes[i], cf) or "" for cf in (rt.class_files(),)
+                               for i, sp in enumerate(_specs(sc, truth)) if i])
     for name in ("face", "theta_deg", "aspect_deg", "aspect_el_deg", "aspect_az_deg", "nose_ship", "rcs_s_dbsm", "rcs_ku_dbsm", "occulted_by",
                  "block_f", "block_loss_db", "masked", "body_angle_deg", "body_dir_ship", "body_range_km",
                  "body_radius_deg", "body_face", "body_theta_deg", "u", "v"):
