@@ -160,6 +160,7 @@ class Track:
     nis: deque = field(default_factory=lambda: deque(maxlen=NIS_WINDOW))     # (normalised innovation, dof)
     cms_probs: Optional[Dict[str, float]] = None     # (G2) the CMS's probable classes (display only)
     cms_identity: str = "pending"       # the CMS's (or the operator's) classification (display, user 13 Dec 2026)
+    manual: bool = False                # (MANUAL-ID) cms_identity is the operator's (the label's "M")
     job: int = -1                       # the confirmation that opened it (its S plots coloured as it)
     # (TM-1) manoeuvres, merges, re-acquisition
     t_man: float = -math.inf            # (M2) the last manoeuvre detection (raised noise until + MANOEUVRE_HOLD_S)
@@ -539,8 +540,12 @@ class TrackManager:
                         continue
                     if v.class_probs is not None:
                         tr.cms_probs = dict(v.class_probs)
-                    if getattr(v, "identity", ""):
-                        tr.cms_identity = str(v.identity)
+                    man = getattr(self.cms, "manual", {}).get(tid)    # (MANUAL-ID: the operator's map is current,
+                    if man:                                           # a verdict in flight may predate a change)
+                        tr.cms_identity, tr.manual = man, True
+                    elif getattr(v, "identity", ""):          # (a manual verdict after a removal: the CMS's own)
+                        own = getattr(v, "system_identity", "") if getattr(v, "manual", False) else v.identity
+                        tr.cms_identity, tr.manual = str(own or v.identity), False
                     if v.level != tr.level:
                         prev, tr.level = tr.level, v.level
                         self._event(tr, t0, "level", previous=prev, score=v.score)
@@ -677,7 +682,11 @@ class TrackManager:
             self._kalman(keep, xg[0:3] - keep.x[0:3], h, pg[0:3, 0:3], record=False)
             keep.t_assoc = gone.t_assoc
             keep.misses, keep.retried = 0, False
-        if keep.cms_identity == "pending" and gone.cms_identity != "pending":
+        if keep.manual:                                # (MANUAL-ID: the kept one's manual identity kept, else the
+            pass                                       # merged one's taken)
+        elif gone.manual:
+            keep.cms_identity, keep.manual = gone.cms_identity, True
+        elif keep.cms_identity == "pending" and gone.cms_identity != "pending":
             keep.cms_identity = gone.cms_identity
         if keep.cms_probs is None and gone.cms_probs is not None:
             keep.cms_probs = dict(gone.cms_probs)
@@ -689,6 +698,20 @@ class TrackManager:
         merged = getattr(self.cms, "merged", None)
         if merged is not None:
             merged(keep.tid, gone.tid)
+
+    def set_manual(self, tid: int, identity: Optional[str]) -> bool:
+        """(MANUAL-ID, user 14 December 2026) The operator classifies track tid (live, or lost and kept) by hand: one of
+        cms.MANUAL_IDENTITIES, or None / "" to remove it (the CMS's own identity back). The CMS scores with it from its
+        next evaluation; the track shows it at once. False when no such track (nothing done)."""
+        tr = self.tracks.get(int(tid)) or self.coast.get(int(tid))
+        if tr is None:
+            return False
+        self.cms.set_manual(int(tid), identity or None)
+        if identity:
+            tr.cms_identity, tr.manual = str(identity), True
+        else:
+            tr.cms_identity, tr.manual = self.cms.system_identity(int(tid)), False
+        return True
 
     @staticmethod
     def characterisation(tr: Track, x: np.ndarray, p: np.ndarray) -> dict:
@@ -941,6 +964,7 @@ class TrackManager:
                         "sigma_deg": self._ang_sigma_deg(x, p), "sigma_r_km": self._range_sigma_km(x, p),
                         "t_born_s": tr.t_born, "updates": tr.n_upd, "char": self.characterisation(tr, x, p),
                         "class_probs": tr.cms_probs, "identity": tr.cms_identity, "job": tr.job,
+                        "manual": bool(tr.manual),                                  # (MANUAL-ID) the label's "M"
                         "manoeuvre": self.manoeuvring(tr, t),                       # (TM-1, D13) the display
                         "observable": not tr.unobs,                                 # (observability) the display
                         "merged": [[int(a), float(b)] for a, b in tr.merged]})

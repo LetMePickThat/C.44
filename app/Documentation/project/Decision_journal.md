@@ -3787,3 +3787,76 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
 - `ui/common/view3d.py` (`track_class`, `tactical_symbol_path`, `track_symbol`), `ui/common/sim_view.py` (mode
   "tactical", `_radar_shows_tracks`, `_track_symbols`, `_track_clusters`), test `test_tactical_display_mode`;
   `Rationalised_UI_spec.md` 13.3, `RMPv2_specification.md` M16. Display only: no model value, no MODEL_VERSION change.
+
+### 14 December 2026: manual classification, TAC DISP plots, common view options, view keys, plot frame, option pairs
+
+- **MANUAL-ID (user, 14 December 2026)**, decisions [D] approved: in TAC DISP a right-click on a track opens a menu
+  Friendly / Hostile / Suspect / Neutral / Unknown / "Remove manual classification" (TAC DISP only). The manual
+  classification is applied where the CMS decides the identity (`cms/cms.py` `ProvisionalCMS.set_manual`, the map
+  applied in `evaluate`; `Verdict.manual`, `Verdict.system_identity`; `Track.manual`) and feeds the threat scoring
+  (levels and radar resources follow). Each action is applied at the engine's instant and recorded with it
+  (`radar/loop/operator.py` OperatorLog, `RadarPlayer.classify`; the Player saves the play's actions in
+  `<work file>.operator.json`); `sim/radar_run.run(operator=)` / `--operator` stops the engine exactly at each instant
+  and applies it there (played = headless); the radar journal goes to version 7 (`op.*`: the actions applied; versions
+  5 and 6 read with none). A seek keeps the actions of instants up to its own (the engine restarted empty, M8: the
+  earlier classifications have no track left; a play with a seek back is not replayed exactly headless). Merge: the
+  kept track keeps its manual identity, else takes the merged one's; a dropped track loses it. Display: " hostile M"
+  after the class tag in the track label, "classification hostile M (operator)" in the track's Info. Not an RF model
+  change: no MODEL_VERSION bump.
+- **TACDISP-PLOTS (user, 14 December 2026)**: reverses the morning's "hidden in TAC DISP": the S and Ku plots, their
+  datablocks and the false alarms follow their own keys in TAC DISP as in the radar mode (a datablock only with its
+  band's plots). Start states out of the code, `tool.display.radar_beams / radar_s_plots / radar_ku_plots /
+  radar_s_plot_data / radar_ku_plot_data / radar_false_alarms` = off / off / off / on / on / off.
+- **VIEW-COMMON (user, 14 December 2026)**, replaces "each view its own settings" (30 October 2026): one set of display
+  options common to the global, ship and orbital views (`[tool.display.view_common]`, the global view's former
+  values); a change in a view holds in the others. Per view only its button colour and `ship_axes`
+  (`[tool.display.view_<mode>]`, `sim_view.VIEW_OWN_KEYS`); the user's correction of the same day made the three
+  durations (`duration_s`, `orbit_duration_s`, `track_vel_duration_s`) common too. The mission preparation's view reads
+  its planned-trajectory start from `view_common`.
+- **DUR 30 s (user, 14 December 2026)**: every DUR start value (trails, orbital vector, track velocity) 30 s
+  (`view_common`; was 180 s global and ship, 600 s orbital).
+- **VIEW-TOGGLES (user, 14 December 2026)**: BOTH removed; TRUTH, RADAR DATA (was RADAR) and TAC DISP are three
+  independent keys, any combination, never none (the last key on stays on); RADAR DATA: plots, datablocks, false alarms,
+  beams per their keys and the tracks as dots with labels; TAC DISP: the tracks as symbols and the manual
+  classification; both on: the tracks once, as symbols; TRUTH with either: overlaid. `SimView.view_keys` replaces
+  `radar_view`; `set_view_key`, `set_view_keys`. Player start: TAC DISP alone (`tool.display.view_truth_on` false,
+  `view_radar_data_on` false, `view_tac_disp_on` true): nothing shown before the radar runs (user's correction), TRUTH
+  never greyed. Choice made here: a view that never plays the radar (Scenario Editor, mission preparation) starts with
+  TRUTH alone (else nothing could be seen or edited there; the mission preparation has no playback bar).
+- **PLOT-FRAME (bug, user 14 December 2026)**: the plots' ship-frame positions were converted with the ship's attitude
+  and position of the shown instant, so they turned with OWNSHIP during their persistence. Now each plot uses its own
+  detection instant (`sim_view._ship_points_of`): global view, ICRF with the ship's state of that instant; ship and
+  orbital views, turned from the ship's axes of that instant to the shown ones (as the track trails); the confirmed
+  plots, the datablocks and the range projection copies use the same points.
+- **OPT-PAIRS (user, 14 December 2026)**: RDR VLMS | VLM DATA, S PLTS | S DATA, KU PLTS | KU DATA on one line each, main
+  key on the left; SHIP section SHIP AXES | ARR ZONES then RDR VLMS | VLM DATA. A main key off greys its second key (its
+  state kept; the volume datablocks not drawn with RDR VLMS off), combined with the radar keys' greying while no radar
+  runs (`SimView._sync_pairs`).
+- Tests written, not run: `tests/test_track.py` (manual identity, merge rule, operator journal round trip),
+  `tests/test_sim.py` (radar keys at start and TAC DISP plots, plot frame, option pairs, common view options; the TAC
+  DISP and view-profile assertions brought to the new rules). `Documentation/reference/Parameter_traceability.md` to be
+  generated again (`python tools/gen_param_trace.py`, or the next N3).
+
+### 14 December 2026: RADAR STATUS V2, a plain table by face
+
+- **User, 14 December 2026**: RADAR STATUS is hard to read: the abbreviations (TX S, PROC, MEM, DET, FA, ECL,
+  LAT95/REQ, SKY dB, ATT SINCE T_NAV, /MIN OPEN LOST DROP ...) with implicit units, and a schematic (arrows, commodity
+  colours) that does not help reading the state. Decisions: organised by face as today (F0-F3 and all faces) but
+  readable; a V2 delivered beside V1 (third sub-key V2 after SCHEM / TABLE), V1 kept until the user validates V2 on
+  screen, then removed; full words for every label with the unit next to the values and a tooltip (definition and
+  source) per row; no schematic, a plain grid (sections Transmission, Processing, Heat, Detection, Confirmation,
+  Tracking, Drift, Plan; columns F0 F1 F2 F3 All); colour only for the state of a value (normal / warning / alarm,
+  no data grey) with V1's thresholds and a legend; every figure of V1 kept, each once; the same data and refresh path.
+- Choices made here [D]: normal values in the text colour (V1: green), V1's green kept nowhere in V2; rates labelled
+  "Looks", "Detections" ... with "/s" in the unit column rather than "Looks per second" (the width of the column);
+  the column header "All" (tooltip: all faces, how each row is made); the ship's figures (tracks, lag, attitude) in
+  the All column alone; shedding and overheat as two rows of words (none / P5 / P4, no / yes); the track lag always
+  shown (V1: only above 0.5 s); the sky noise has no All value (V1 had none); the 60 s sparklines and the split bars
+  of V1 not carried over (graphics, no figure); the schematic stays the view at start until V2 is validated.
+- Code: `ui/common/radar_status_v2.py` (new; `QUANTITIES` holds every label, unit, definition and source, the
+  documentation's table); `radar_schematic.digest` (the schematic's digest made a module function, shared, with the
+  rejections and eclipsed confirmations summed and the heat / shedding worst added to its ALL figures);
+  `radar_status.RadarStatusPanel` (third view and key, the digest computed once per refresh). V1's thresholds moved out
+  of the code (rule 13): `tool.display.status_load_warn` 0.80, `status_load_alert` 0.95, `status_lag_warn_s` 0.5 s
+  (values unchanged). `Rationalised_UI_spec.md` 13.4 (rules, thresholds, labels and definitions). Test written, not
+  run: `tests/test_sim.py::test_radar_status_v2_table`. Display only: no model value, no MODEL_VERSION change.

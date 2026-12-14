@@ -40,6 +40,7 @@ from PyQt5.QtCore import QPointF, QRectF, QSize, Qt
 from PyQt5.QtGui import QColor, QFont, QFontMetrics, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
 from PyQt5.QtWidgets import QSizePolicy, QWidget
 
+from infra.params import P
 from ui.theme import tokens as T
 
 C_BG = QColor(T.SURFACE)
@@ -61,7 +62,10 @@ C_RF_S = QColor("#2f9a62")                  # the S band's RF line (the values' 
 C_RF_KU = QColor("#2f95aa")                 # the Ku band's RF line (cyan, darker)
 C_FLOW = QColor(T.LINE_2)                   # the data's flow (echoes, detections, confirmations)
 
-LOAD_WARN, LOAD_ALERT = 0.80, 0.95          # as the table (radar_status)
+# a load amber from, red from; the tracks' lag shown above (tool.display.status_*, shared by the three views)
+LOAD_WARN = float(P.get("tool.display.status_load_warn"))
+LOAD_ALERT = float(P.get("tool.display.status_load_alert"))
+LAG_WARN_S = float(P.get("tool.display.status_lag_warn_s"))
 SHED_TAG = {1: "P5", 2: "P4"}
 TREND_S = 60.0                              # s of wall time in the sparklines
 LOG_DECADES = 4                             # the log bars: 0.01 % .. 100 %
@@ -115,6 +119,90 @@ def fmt_rate(x) -> str:
     if not _fin(x):
         return "-"
     return f"{x:.0f}" if abs(x) >= 999.5 else f"{x:.1f}"
+
+
+def digest(name: str, load: Optional[dict], thermal: Optional[dict], rates: Optional[dict],
+           latency: Optional[dict], track_stats: Optional[dict], tracks: Optional[list],
+           drift, plan_line, carried_s: float = 0.0) -> dict:
+    """The radar layer's raw figures digested for the RADAR STATUS views (the schematic and V2, radar_status_v2.py):
+    per face, the drift, the tracks, the plan and the ALL FACES figures (rates summed, transmit time mean, loads and
+    heat worst, the worst latency against its required)."""
+    from radar.loop.schedule import SHED_P4, SHED_P5
+    from truth import radar_drift as rd
+    load, thermal, rates, latency = load or {}, thermal or {}, rates or {}, latency or {}
+    d: dict = {"name": (name or "").upper(), "lag": carried_s if carried_s > LAG_WARN_S else 0.0,
+               "p5": SHED_P5, "p4": SHED_P4, "faces": []}
+    overheat = False
+    for f in range(4):
+        ld, r = load.get(f, {}), rates.get(f, {})
+        heat, lv, over = (tuple(thermal.get(f, ())) + (math.nan, 0, False))[:3]
+        overheat |= bool(over)
+        q95, req = (tuple(latency.get(f, ())) + (math.nan, math.nan))[:2]
+        d["faces"].append({
+            "tx_s": ld.get("tx_S", math.nan), "tx_ku": ld.get("tx_Ku", math.nan),
+            "proc": ld.get("load", math.nan), "mem": ld.get("mem_frac", math.nan),
+            "heat": heat, "shed": int(lv or 0), "over": bool(over),
+            "look": r.get("looks_per_s", 0.0), "det": r.get("detections_per_s", 0.0),
+            "fa": r.get("false_alarms_per_s", 0.0), "lost": r.get("lost_per_s", 0.0),
+            "conf": r.get("confirmed_per_s", 0.0), "rej": r.get("rejected_per_s", 0.0),
+            "ecl": r.get("conf_eclipsed_per_s", 0.0), "q95": q95, "req": req, "sky": None})
+    d["overheat"] = overheat
+    # the drift: the attitude since t_nav and the sky per face
+    val, err = (tuple(drift) + (None, None))[:2] if drift else (None, None)
+    d["att"], d["att_state"], d["att_lim"], d["sky_lim"] = math.nan, "", rd.ATT_ALERT_DEG, rd.SKY_ALERT_DB
+    if err:
+        d["att_state"] = "STOPPED"
+    elif val is None:
+        d["att_state"] = "MEASURING"
+    else:
+        _t, att, sky = val
+        d["att"] = att
+        for f in range(4):
+            d["faces"][f]["sky"] = (sky or {}).get(f)
+    # the tracks
+    ts_ = track_stats or {}
+    d["trk"] = dict(ts_) if ts_ else None
+    trs = [t for t in (tracks or []) if t.get("class_probs")]
+    d["classes"], d["top"] = [], None
+    if trs:
+        cnt: Dict[str, int] = {}
+        for t in trs:
+            c = max(t["class_probs"], key=t["class_probs"].get)
+            cnt[c] = cnt.get(c, 0) + 1
+        d["classes"] = sorted(cnt.items())
+        from ui.common.sim_view import track_name
+        top = max(trs, key=lambda t: (t["level"], -t["track"]))
+        d["top"] = (track_name(top["track"]), int(top["level"]),
+                    sorted(top["class_probs"].items(), key=lambda kv: -kv[1])[:3])
+    # the plan
+    if isinstance(plan_line, str):
+        plan = [(plan_line, None)]
+    elif isinstance(plan_line, tuple) and len(plan_line) == 2 and isinstance(plan_line[0], str):
+        plan = [plan_line]
+    else:
+        plan = list(plan_line or [])
+    d["plan"] = [(str(t), QColor(c) if c else C_TEXT) for t, c in plan]
+    # the totals (ALL FACES)
+    fs = d["faces"]
+
+    def _mean(k):
+        v = [x[k] for x in fs if _fin(x[k])]
+        return sum(v) / len(v) if v else math.nan
+
+    def _max(k):
+        v = [x[k] for x in fs if _fin(x[k])]
+        return max(v) if v else math.nan
+    lat = [(x["q95"], x["req"]) for x in fs if _fin(x["q95"]) and _fin(x["req"]) and x["req"] > 0]
+    d["all"] = {"tx_s": _mean("tx_s"), "tx_ku": _mean("tx_ku"), "mem": _max("mem"), "proc": _max("proc"),
+                "det": sum(x["det"] for x in fs), "fa": sum(x["fa"] for x in fs),
+                "look": sum(x["look"] for x in fs), "lost": sum(x["lost"] for x in fs),
+                "conf": sum(x["conf"] for x in fs),
+                "lat": max(lat, key=lambda qr: qr[0] / qr[1]) if lat else None,
+                # (RADAR STATUS V2: the rejections and eclipsed confirmations summed, the heat and shedding worst)
+                "rej": sum(x["rej"] for x in fs), "ecl": sum(x["ecl"] for x in fs), "heat": _max("heat"),
+                "shed": max(x["shed"] for x in fs), "over": overheat}
+    d["carried_s"] = float(carried_s or 0.0)
+    return d
 
 
 class _Trend:
@@ -190,80 +278,13 @@ class RadarSchematic(QWidget):
 
     def update_status(self, name: str, load: Optional[dict], thermal: Optional[dict], rates: Optional[dict],
                       latency: Optional[dict], track_stats: Optional[dict], tracks: Optional[list],
-                      drift, plan_line, carried_s: float = 0.0, repaint: bool = True) -> None:
+                      drift, plan_line, carried_s: float = 0.0, repaint: bool = True,
+                      digested: Optional[dict] = None) -> None:
         """The raw figures (see radar_status.RadarStatusPanel.update_status). The trends are sampled at each call;
-        repaint False: digest and sample only (the table is shown)."""
-        from radar.loop.schedule import SHED_P4, SHED_P5
-        from truth import radar_drift as rd
-        load, thermal, rates, latency = load or {}, thermal or {}, rates or {}, latency or {}
-        d: dict = {"name": (name or "").upper(), "lag": carried_s if carried_s > 0.5 else 0.0,
-                   "p5": SHED_P5, "p4": SHED_P4, "faces": []}
-        overheat = False
-        for f in range(4):
-            ld, r = load.get(f, {}), rates.get(f, {})
-            heat, lv, over = (tuple(thermal.get(f, ())) + (math.nan, 0, False))[:3]
-            overheat |= bool(over)
-            q95, req = (tuple(latency.get(f, ())) + (math.nan, math.nan))[:2]
-            d["faces"].append({
-                "tx_s": ld.get("tx_S", math.nan), "tx_ku": ld.get("tx_Ku", math.nan),
-                "proc": ld.get("load", math.nan), "mem": ld.get("mem_frac", math.nan),
-                "heat": heat, "shed": int(lv or 0), "over": bool(over),
-                "look": r.get("looks_per_s", 0.0), "det": r.get("detections_per_s", 0.0),
-                "fa": r.get("false_alarms_per_s", 0.0), "lost": r.get("lost_per_s", 0.0),
-                "conf": r.get("confirmed_per_s", 0.0), "rej": r.get("rejected_per_s", 0.0),
-                "ecl": r.get("conf_eclipsed_per_s", 0.0), "q95": q95, "req": req, "sky": None})
-        d["overheat"] = overheat
-        # the drift: the attitude since t_nav and the sky per face
-        val, err = (tuple(drift) + (None, None))[:2] if drift else (None, None)
-        d["att"], d["att_state"], d["att_lim"], d["sky_lim"] = math.nan, "", rd.ATT_ALERT_DEG, rd.SKY_ALERT_DB
-        if err:
-            d["att_state"] = "STOPPED"
-        elif val is None:
-            d["att_state"] = "MEASURING"
-        else:
-            _t, att, sky = val
-            d["att"] = att
-            for f in range(4):
-                d["faces"][f]["sky"] = (sky or {}).get(f)
-        # the tracks
-        ts_ = track_stats or {}
-        d["trk"] = dict(ts_) if ts_ else None
-        trs = [t for t in (tracks or []) if t.get("class_probs")]
-        d["classes"], d["top"] = [], None
-        if trs:
-            cnt: Dict[str, int] = {}
-            for t in trs:
-                c = max(t["class_probs"], key=t["class_probs"].get)
-                cnt[c] = cnt.get(c, 0) + 1
-            d["classes"] = sorted(cnt.items())
-            from ui.common.sim_view import track_name
-            top = max(trs, key=lambda t: (t["level"], -t["track"]))
-            d["top"] = (track_name(top["track"]), int(top["level"]),
-                        sorted(top["class_probs"].items(), key=lambda kv: -kv[1])[:3])
-        # the plan
-        if isinstance(plan_line, str):
-            plan = [(plan_line, None)]
-        elif isinstance(plan_line, tuple) and len(plan_line) == 2 and isinstance(plan_line[0], str):
-            plan = [plan_line]
-        else:
-            plan = list(plan_line or [])
-        d["plan"] = [(str(t), QColor(c) if c else C_TEXT) for t, c in plan]
-        # totals and trends
-        fs = d["faces"]
-
-        def _mean(k):
-            v = [x[k] for x in fs if _fin(x[k])]
-            return sum(v) / len(v) if v else math.nan
-
-        def _max(k):
-            v = [x[k] for x in fs if _fin(x[k])]
-            return max(v) if v else math.nan
-        lat = [(x["q95"], x["req"]) for x in fs if _fin(x["q95"]) and _fin(x["req"]) and x["req"] > 0]
-        d["all"] = {"tx_s": _mean("tx_s"), "tx_ku": _mean("tx_ku"), "mem": _max("mem"), "proc": _max("proc"),
-                    "det": sum(x["det"] for x in fs), "fa": sum(x["fa"] for x in fs),
-                    "look": sum(x["look"] for x in fs), "lost": sum(x["lost"] for x in fs),
-                    "conf": sum(x["conf"] for x in fs),
-                    "lat": max(lat, key=lambda qr: qr[0] / qr[1]) if lat else None}
+        repaint False: digest and sample only (the table is shown). digested: digest()'s result of the same figures
+        when the caller already has it (RADAR STATUS V2 shares it)."""
+        d = digested if digested is not None else digest(name, load, thermal, rates, latency, track_stats, tracks,
+                                                         drift, plan_line, carried_s)
         now = time.monotonic()
         a = d["all"]
         for k in ("tx_s", "tx_ku", "mem", "det", "fa", "conf"):

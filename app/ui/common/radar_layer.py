@@ -400,6 +400,11 @@ class RadarLayer(QObject):
     def set_speed(self, x: float) -> None:
         self._send("speed", float(x))
 
+    def classify(self, tid: int, identity: Optional[str]) -> None:
+        """MANUAL-ID (user, 14 December 2026): the operator's classification of track tid (cms.MANUAL_IDENTITIES;
+        None / "": removed), applied by the engine at its instant (radar/loop/player.RadarPlayer.classify)."""
+        self._send("classify", int(tid), str(identity or ""))
+
     def seek(self, t_s: float) -> None:
         if self._proc is None:
             return

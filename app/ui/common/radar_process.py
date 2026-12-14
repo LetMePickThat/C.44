@@ -16,7 +16,10 @@ tool.display.rt.player_model, the real-time model by default) chooses what the p
 planner is given to the player (RadarPlayer.set_planner: its updates at its check instants, inside the ticks) and the
 speed asked (its rate cap); its last update is sent as the re-plan record (the model, the sky age).
 
-Commands (cmd_q): ("play",), ("pause",), ("speed", x), ("seek", t, seq), ("stop",).
+Commands (cmd_q): ("play",), ("pause",), ("speed", x), ("seek", t, seq), ("classify", track, identity), ("stop",).
+MANUAL-ID (user, 14 December 2026): ("classify", track, identity) the operator's classification of a track ("": removed)
+applied at the engine's instant after the turn's seek (RadarPlayer.classify), in the order sent; the play's operator
+actions saved next to the work file at each change (radar/loop/operator.path_of: a headless run can replay them).
 Messages (out_q): ("progress", text, fraction), ("failed", text), ("ready", info), ("turn", data), ("error", text).
 A turn's data: the seek it follows (seq), the instant reached, x asked / x achieved / alert, the new plots, the new
 confirmation looks and confirmation states (RadarPlayer.drain_export), the search looks started since the last turn
@@ -162,6 +165,8 @@ def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid
                         cmd["speed"] = float(m[1])
                     elif m[0] in ("play", "pause"):
                         cmd["play"] = m[0] == "play"
+                    elif m[0] == "classify":
+                        cmd.setdefault("classify", []).append((int(m[1]), str(m[2] or "")))
             except queue.Empty:
                 pass
             except (EOFError, OSError):
@@ -182,6 +187,15 @@ def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid
                         replanner.reset()            # (P6: the plan in progress dropped, t_nav's until the next)
                     t_sent = float(clock.t)
                     player.drain_export()
+                n_ops = len(player.operator.entries)
+                for tid, ident in cmd.get("classify", ()):    # (MANUAL-ID: applied and recorded at the engine's
+                    player.classify(tid, ident)               # instant)
+                if len(player.operator.entries) != n_ops or "seek" in cmd:
+                    from radar.loop import operator as lop
+                    try:                                       # (a seek: the actions after its instant dropped)
+                        player.operator.save(lop.path_of(path))
+                    except OSError as exc:                     # (never stops the play: said)
+                        send("progress", f"operator actions not saved: {exc}", -1.0)
                 if cmd.get("play") is True and not clock.playing:
                     clock.play()
                 elif cmd.get("play") is False:

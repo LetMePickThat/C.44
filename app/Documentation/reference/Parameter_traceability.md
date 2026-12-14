@@ -5,8 +5,8 @@ This document is **generated** by `tools/gen_param_trace.py` at the end of every
 - Model version: **V6.58.0**
 - Stamp of the values: `7c55a197d202cec0`
 - Stamp of the statuses: `d1f191d28a25e67e`
-- Generated on 2026-12-14, at commit `1f11e9d`
-- Entries: 608 of the model and the simulator (V: 537, D: 71, ?: 0), 486 settings of the tool
+- Generated on 2026-12-14, at commit `600f922`
+- Entries: 608 of the model and the simulator (V: 537, D: 71, ?: 0), 456 settings of the tool
 - Readers recorded in: case_mission_environment, case_mission_example, case_mission_example_csv, case_mission_frames, case_mission_redundancy_demo, case_mission_sky_demo, case_mission_synthetic_mix, case_mission_target_library, case_mission_veille500, case_model, cost_table, self_test, suite
 - Parameters read only when a module is loaded (a module constant): 201. For those, the reader given is the module, not the function in which the value acts.
 - Parameters with no reader recorded: 63 (jammers.SPJ_RV.nature, jammers.SPJ_RV.band.S.erp_dbw_mhz, jammers.SPJ_RV.band.Ku.erp_dbw_mhz, targets.RV.v_close_mps, targets.RV.length_m, targets.RV.rotation_dps, targets.RV.accel_max_mps2, targets.RV.maneuver_tau_s, targets.RV.init_vt_sigma_mps, targets.RV.optics_diameter_m, targets.RV.optics_f_ratio, targets.RV.optics_retro_eff, ...)
@@ -190,6 +190,7 @@ Changes of value and of status:
 - 2026-12-12 (`025ffb2`) `distribution_eff`: value 0.995 → 0.993
 - 2026-12-12 (`8b3492d`) `distribution_eff`: value 0.993 → 0.995
 - 2026-12-12 (`0163e1b`) `pump_frac`: value 0.02 → 0.01
+- 2026-12-14 (`600f922`) `dbf_kw`: value 50 → 400
 
 ## `[migration]`
 
@@ -307,6 +308,7 @@ Changes of value and of status:
 - 2026-12-12 (`8b3492d`) `ship_heat_rejection_mw`: value 15 → 35
 - 2026-12-12 (`025ffb2`) `tj_max_c`: value 225 → 215
 - 2026-12-12 (`8b3492d`) `tj_max_c`: value 215 → 225
+- 2026-12-14 (`600f922`) `backend_loop_flow_l_s`: value 31 → 40
 
 ## `[scheduler]`
 
@@ -372,6 +374,9 @@ Changes of value and of status:
 - 2026-11-19 (`204575e`) `reselect_ops_per_entry`: value 1000 → 10000
 - 2026-11-20 (`497de02`) `flight_table_bytes_per_entry`: status D → V
 - 2026-11-20 (`497de02`) `flight_table_entries_max`: status D → V
+- 2026-12-14 (`600f922`) `beams_max_S`: value 512 → 1536
+- 2026-12-14 (`600f922`) `memory_bw_tbps`: value 200 → 2000
+- 2026-12-14 (`600f922`) `memory_tb`: value 4 → 8
 
 ## `[band.S]`
 
@@ -1567,6 +1572,18 @@ Changes of value and of status:
 | `tool.display.timeline_view_s` | 1 |  |
 | `tool.display.pmiss_scenario_trail_s` | 60 |  |
 | `tool.display.tactical_class_min_prob` | 0.5 |  |
+| `tool.display.view_truth_on` | false |  |
+| `tool.display.view_radar_data_on` | false |  |
+| `tool.display.view_tac_disp_on` | true |  |
+| `tool.display.radar_beams` | false |  |
+| `tool.display.radar_s_plots` | false |  |
+| `tool.display.radar_ku_plots` | false |  |
+| `tool.display.radar_s_plot_data` | true |  |
+| `tool.display.radar_ku_plot_data` | true |  |
+| `tool.display.radar_false_alarms` | false |  |
+| `tool.display.status_load_warn` | 0.8 |  |
+| `tool.display.status_load_alert` | 0.95 |  |
+| `tool.display.status_lag_warn_s` | 0.5 |  |
 | `tool.display.sim_fps` | 60 |  |
 | `tool.display.sim_box_text_s` | 0.2 |  |
 | `tool.display.sim_auto_max_cells` | 2e+06 |  |
@@ -1605,75 +1622,33 @@ Changes of value and of status:
 | `tool.display.identity_colors.neutral` | "#00E200" |  |
 | `tool.display.identity_colors.unknown` | "#FFFF00" |  |
 | `tool.display.identity_colors.pending` | "#FFFF00" |  |
+| `tool.display.view_common.skybox` | false |  |
+| `tool.display.view_common.object_labels` | true |  |
+| `tool.display.view_common.object_labels_full` | true |  |
+| `tool.display.view_common.symbols` | true |  |
+| `tool.display.view_common.grouping` | true |  |
+| `tool.display.view_common.events` | true |  |
+| `tool.display.view_common.planned_trajectory` | true |  |
+| `tool.display.view_common.trails` | false |  |
+| `tool.display.view_common.orbital_vector` | true |  |
+| `tool.display.view_common.noses` | false |  |
+| `tool.display.view_common.mission_volumes` | true |  |
+| `tool.display.view_common.volume_labels` | true |  |
+| `tool.display.view_common.responsibility_zones` | false |  |
+| `tool.display.view_common.celestial_objects` | true |  |
+| `tool.display.view_common.celestial_objects_full` | true |  |
+| `tool.display.view_common.range_rings` | true |  |
+| `tool.display.view_common.range_projection` | true |  |
+| `tool.display.view_common.range_projection_full` | false |  |
+| `tool.display.view_common.duration_s` | 30 |  |
+| `tool.display.view_common.orbit_duration_s` | 30 |  |
+| `tool.display.view_common.track_vel_duration_s` | 30 |  |
 | `tool.display.view_global.color` | "#2f7fd1" |  |
-| `tool.display.view_global.skybox` | false |  |
-| `tool.display.view_global.object_labels` | true |  |
-| `tool.display.view_global.object_labels_full` | true |  |
-| `tool.display.view_global.symbols` | true |  |
-| `tool.display.view_global.grouping` | true |  |
-| `tool.display.view_global.events` | true |  |
-| `tool.display.view_global.planned_trajectory` | true |  |
-| `tool.display.view_global.trails` | false |  |
-| `tool.display.view_global.orbital_vector` | true |  |
-| `tool.display.view_global.duration_s` | 180 |  |
-| `tool.display.view_global.orbit_duration_s` | 180 |  |
-| `tool.display.view_global.track_vel_duration_s` | 180 |  |
 | `tool.display.view_global.ship_axes` | true |  |
-| `tool.display.view_global.noses` | false |  |
-| `tool.display.view_global.mission_volumes` | true |  |
-| `tool.display.view_global.volume_labels` | true |  |
-| `tool.display.view_global.responsibility_zones` | false |  |
-| `tool.display.view_global.celestial_objects` | true |  |
-| `tool.display.view_global.celestial_objects_full` | true |  |
-| `tool.display.view_global.range_rings` | true |  |
-| `tool.display.view_global.range_projection` | true |  |
-| `tool.display.view_global.range_projection_full` | false |  |
 | `tool.display.view_ship.color` | "#2e9e5b" |  |
-| `tool.display.view_ship.skybox` | false |  |
-| `tool.display.view_ship.object_labels` | true |  |
-| `tool.display.view_ship.object_labels_full` | true |  |
-| `tool.display.view_ship.symbols` | true |  |
-| `tool.display.view_ship.grouping` | true |  |
-| `tool.display.view_ship.events` | true |  |
-| `tool.display.view_ship.planned_trajectory` | true |  |
-| `tool.display.view_ship.trails` | false |  |
-| `tool.display.view_ship.orbital_vector` | true |  |
-| `tool.display.view_ship.duration_s` | 180 |  |
-| `tool.display.view_ship.orbit_duration_s` | 180 |  |
-| `tool.display.view_ship.track_vel_duration_s` | 180 |  |
 | `tool.display.view_ship.ship_axes` | false |  |
-| `tool.display.view_ship.noses` | false |  |
-| `tool.display.view_ship.mission_volumes` | true |  |
-| `tool.display.view_ship.volume_labels` | true |  |
-| `tool.display.view_ship.responsibility_zones` | false |  |
-| `tool.display.view_ship.celestial_objects` | true |  |
-| `tool.display.view_ship.celestial_objects_full` | true |  |
-| `tool.display.view_ship.range_rings` | true |  |
-| `tool.display.view_ship.range_projection` | true |  |
-| `tool.display.view_ship.range_projection_full` | false |  |
 | `tool.display.view_orbital.color` | "#d9822b" |  |
-| `tool.display.view_orbital.skybox` | false |  |
-| `tool.display.view_orbital.object_labels` | true |  |
-| `tool.display.view_orbital.object_labels_full` | true |  |
-| `tool.display.view_orbital.symbols` | true |  |
-| `tool.display.view_orbital.grouping` | true |  |
-| `tool.display.view_orbital.events` | true |  |
-| `tool.display.view_orbital.planned_trajectory` | false |  |
-| `tool.display.view_orbital.trails` | false |  |
-| `tool.display.view_orbital.orbital_vector` | true |  |
-| `tool.display.view_orbital.duration_s` | 600 |  |
-| `tool.display.view_orbital.orbit_duration_s` | 600 |  |
-| `tool.display.view_orbital.track_vel_duration_s` | 600 |  |
 | `tool.display.view_orbital.ship_axes` | true |  |
-| `tool.display.view_orbital.noses` | false |  |
-| `tool.display.view_orbital.mission_volumes` | false |  |
-| `tool.display.view_orbital.volume_labels` | true |  |
-| `tool.display.view_orbital.responsibility_zones` | false |  |
-| `tool.display.view_orbital.celestial_objects` | false |  |
-| `tool.display.view_orbital.celestial_objects_full` | true |  |
-| `tool.display.view_orbital.range_rings` | true |  |
-| `tool.display.view_orbital.range_projection` | true |  |
-| `tool.display.view_orbital.range_projection_full` | true |  |
 | `tool.display.hold.grid_res_deg` | 2 | deg |
 | `tool.display.hold.refresh_s` | 0.5 | s |
 | `tool.display.hold.short_frac` | 0.95 | - |

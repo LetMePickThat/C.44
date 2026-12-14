@@ -46,6 +46,8 @@ class PlayerWindow(QMainWindow):
         from ui.common.sim_view import SimView
         self.view = SimView(geo.SphereGrid(res_deg=GRID_RES_DEG), get_path=lambda: self.path)
         self.view.node.enabled = False                  # (nothing edited here)
+        from ui.common.sim_view import VIEW_KEYS_AT_START
+        self.view.set_view_keys(VIEW_KEYS_AT_START)     # (VIEW-TOGGLES, user 14 December 2026: TAC DISP alone at start)
         self.view.radar.failed.connect(self._radar_failed)
         from ui.common.cells_panel import CellsPanel
         self.cells = CellsPanel()                           # the launch cells, above RADAR STATUS (user, 13 December 2026)

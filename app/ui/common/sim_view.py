@@ -220,6 +220,15 @@ TRACK_L10_COLOR = "#FF00FF"                         # gap F: L10, close hostile 
 # Tactical display (user, 14 December 2026): a track's inner glyph is the CMS's most probable class from this
 # probability on, the identity frame alone below it
 TACTICAL_CLASS_MIN_PROB = float(P.get("tool.display.tactical_class_min_prob"))
+# TACDISP-PLOTS (user, 14 December 2026): the radar display keys' states at start (tool.display.radar_*)
+RADAR_KEYS_AT_START = {k: bool(P.get(f"tool.display.radar_{k}")) for k in
+                       ("beams", "s_plots", "ku_plots", "s_plot_data", "ku_plot_data", "false_alarms")}
+# VIEW-TOGGLES (user, 14 December 2026): TRUTH, RADAR DATA and TAC DISP, three independent keys (any combination but
+# none); their states at start in the Player (SimView.set_view_keys); a view that never plays the radar (the Scenario
+# Editor, the mission preparation) starts with TRUTH alone
+VIEW_KEYS_AT_START = {"truth": bool(P.get("tool.display.view_truth_on")),
+                      "radar": bool(P.get("tool.display.view_radar_data_on")),
+                      "tactical": bool(P.get("tool.display.view_tac_disp_on"))}
 
 
 def _class_tag(t: dict) -> str:
@@ -229,6 +238,12 @@ def _class_tag(t: dict) -> str:
         return ""
     c = max(pr, key=pr.get)
     return f" {c} {pr[c]:.2f}"
+
+
+def _manual_tag(t: dict) -> str:
+    """(MANUAL-ID, user 14 December 2026) ' hostile M': the identity the operator gave a track by hand, 'M' for manual
+    ('' when the identity is the CMS's own)."""
+    return f" {t.get('identity') or 'pending'} M" if t.get("manual") else ""
 
 
 def track_color(mode: str, level: int) -> str:
@@ -280,9 +295,13 @@ VIEWS = (("global", "Global view", "Inertial, around the central body"),
          ("ship", "Ship view", "Around the ship, in the ship's frame: the world turns when the ship turns"),
          ("orbital", "Orbital view", "Around the ship, in its local orbital frame (X prograde, Y normal, Z radial): "
                                      "the ship's model turns, the objects keep their azimuth"))
-# each view's button colour and display profile at start (user, 30 October 2026)
-VIEW_PROFILES = {mode: dict(P.section(f"tool.display.view_{mode}")) for mode, _text, _tip in VIEWS}
+# VIEW-COMMON (user, 14 December 2026, replaces each view its own settings of 30 October 2026): one set of display
+# options common to the three views, the durations included ([tool.display.view_common]); each view keeps its own
+# button colour and its ship axes (VIEW_OWN_KEYS, [tool.display.view_<mode>]; user, 14 December 2026). VIEW_PROFILES: each view's whole profile at start.
+VIEW_COMMON = dict(P.section("tool.display.view_common"))
+VIEW_PROFILES = {mode: dict(VIEW_COMMON, **P.section(f"tool.display.view_{mode}")) for mode, _text, _tip in VIEWS}
 VIEW_COLORS = {mode: prof.pop("color") for mode, prof in VIEW_PROFILES.items()}
+VIEW_OWN_KEYS = tuple(k for k in P.section("tool.display.view_global") if k != "color")
 VIEW_BUTTON_IDLE = float(P.get("tool.display.sim_view_button_idle"))
 ARROW_DEG = 25.0                                  # the arrowhead's wings from its shaft (D)
 SCREEN_MARGIN = 1.2                               # dashes cut beyond this x the view's half-width and half-height
@@ -1689,8 +1708,9 @@ class SimView(QWidget):
                                 tip="The stars at their true directions (Yale Bright Star Catalogue), or the plain "
                                     "background")
         self.tg_sky.toggled.connect(lambda _on: self._show_sky())   # (no constellation lines: user, 12 Dec 2026)
-        # each view its own settings (user, 30 October 2026, replaces one setting for every view): the profiles at
-        # start (VIEW_PROFILES), each one kept while another view is shown; the UI size stays common
+        # VIEW-COMMON (user, 14 December 2026): the options common to the three views, a change in one holding in the
+        # others (the durations too); each view's own ship axes (VIEW_OWN_KEYS) kept while another view is shown; the
+        # profiles at start (VIEW_PROFILES); the UI size stays common
         self._profiles = {mode: dict(prof) for mode, prof in VIEW_PROFILES.items()}
         self._profile_widgets = {
             "skybox": self.tg_sky,
@@ -1707,23 +1727,25 @@ class SimView(QWidget):
         proj_pair = _pair(self.cb_proj, self.lb_proj_partial, self.tg_proj_full)
         # the radar's display switches (user, 12 December 2026: in the options, category Radar; shown only while the
         # radar runs): M20 the search beams really transmitted, the data block of each plot; on at start
-        self.bt_beams = uc.Toggle("Display radar beams", checked=False,     # (off at start: user, 13 Dec 2026)
+        # (their states at start: tool.display.radar_*, user 14 December 2026)
+        self.bt_beams = uc.Toggle("Display radar beams", checked=RADAR_KEYS_AT_START["beams"],
                                   tip="The search beams the arrays transmit (real aperture and -3 dB beamwidth), each "
                                       "shown for its real dwell, at least one frame")
         # S and Ku plots, each with its data blocks (user, 13 December 2026)
-        self.bt_s_plots = uc.Toggle("Display S plots", checked=True, tip="The search detections (S band)")
-        self.bt_ku_plots = uc.Toggle("Display Ku plots", checked=True,
+        self.bt_s_plots = uc.Toggle("Display S plots", checked=RADAR_KEYS_AT_START["s_plots"],
+                                    tip="The search detections (S band)")
+        self.bt_ku_plots = uc.Toggle("Display Ku plots", checked=RADAR_KEYS_AT_START["ku_plots"],
                                      tip="The measures of the Ku track updates, at their measured direction and range")
-        self.bt_ku_data = uc.Toggle("Display Ku plot datablocks", checked=False,
+        self.bt_ku_data = uc.Toggle("Display Ku plot datablocks", checked=RADAR_KEYS_AT_START["ku_plot_data"],
                                     tip="The data block of each Ku plot: instant, face, range and range rate, azimuth "
                                         "and elevation in the ship frame, SNR, the track it updated")
-        self.bt_plot_data = uc.Toggle("Display S plot datablocks", checked=True,
+        self.bt_plot_data = uc.Toggle("Display S plot datablocks", checked=RADAR_KEYS_AT_START["s_plot_data"],
                                       tip="The data block of each plot: what the radar knows of it (instant, face and "
                                           "band, range and range rate, azimuth and elevation in the ship frame, SNR, "
                                           "state of its confirmation)")
         # (user, 12 December 2026) only the confirmed plots: the detections not confirmed (pending or rejected)
-        # hidden; on at start
-        self.bt_show_fa = uc.Toggle("Display false alarms", checked=False,    # (user, 13 December 2026)
+        # hidden
+        self.bt_show_fa = uc.Toggle("Display false alarms", checked=RADAR_KEYS_AT_START["false_alarms"],
                                     tip="The detections the radar has not confirmed (waiting for their confirmation, or "
                                         "rejected by it) shown too; off: only the confirmed plots")
         # the radar tracks' velocity vector, extrapolated over the time beside (user, 13 December 2026)
@@ -1752,7 +1774,9 @@ class SimView(QWidget):
                          _pair(self.cb_orbit, QLabel(), v3.sub_field("DUR", self.sp_orbit)) if uc.Toggle.BUTTON
                          else _row(self.cb_orbit), _row(self.cb_events), r_noses)
              + (() if uc.Toggle.BUTTON else (_row(self.lb_dur, self.sp_dur),))),
-            ("Ship", (_row(self.cb_axes), _row(self.cb_volumes), _row(self.cb_volume_labels), r_zones, r_rings,
+            # OPT-PAIRS (user, 14 December 2026): SHIP AXES | ARR ZONES, then RDR VLMS | VLM DATA; S PLTS | S DATA
+            # and KU PLTS | KU DATA on one line each, the main key on the left (its second greyed while it is off)
+            ("Ship", (_row(self.cb_axes), r_zones, _row(self.cb_volumes), _row(self.cb_volume_labels), r_rings,
                       proj_pair)),
             ("Radar", (_row(self.bt_beams), _row(self.bt_show_fa), _row(self.bt_s_plots), _row(self.bt_plot_data),
                        _row(self.bt_ku_plots), _row(self.bt_ku_data),
@@ -1864,6 +1888,13 @@ class SimView(QWidget):
         vcol.addLayout(v3.options_grid(tuple((titles[name], ws) for name, ws in self._categories), lead))
         for w in self._radar_opts:                    # the radar's switches shown always, greyed while no radar runs
             w.setEnabled(False)                       # (user, 13 December 2026: the radar UI with no mission loaded)
+        # OPT-PAIRS (user, 14 December 2026): a main key off greys its second key (its state kept, applied again when
+        # the main key is back on); with the radar keys' own greying (their rows, while no radar runs)
+        self._opt_pairs = ((self.cb_volumes, self.cb_volume_labels), (self.bt_s_plots, self.bt_plot_data),
+                           (self.bt_ku_plots, self.bt_ku_data))
+        for main, _sub in self._opt_pairs:
+            main.toggled.connect(lambda _on: self._sync_pairs())
+        self._sync_pairs()
 
         # ---- L1 playback
         play = QHBoxLayout()
@@ -1886,27 +1917,26 @@ class SimView(QWidget):
         self.lb_pace.setToolTip("Radar layer: speed asked / speed the engine achieves (orange below "
                                 f"{100 * float(P.get('tool.loop.pace_alert_frac')):.0f} %: the clock slows down)")
         self.lb_pace.setVisible(False)
-        # M16 (user, 10 December 2026): Truth / Radar / Both, in the playback bar, while the radar runs; Both at start;
-        # TAC DISP, the tactical display, the fourth (user, 14 December 2026)
-        self.radar_view = "both"
-        self._radar_view_group = QButtonGroup(self)
-        self._radar_view_group.setExclusive(True)
+        # M16 (user, 10 December 2026), VIEW-TOGGLES (user, 14 December 2026): TRUTH, RADAR DATA and TAC DISP in the
+        # playback bar, three independent keys (Both removed: TRUTH with another overlays them); the last key on cannot
+        # be switched off; RADAR DATA and TAC DISP greyed until the radar runs. TRUTH alone at start here; the Player
+        # sets its start states (VIEW_KEYS_AT_START)
+        self.view_keys: Dict[str, bool] = {"truth": True, "radar": False, "tactical": False}
         self.radar_view_buttons: Dict[str, QToolButton] = {}
-        for mode, text, tip in (("truth", "Truth", "The scenario's objects only (no detection)"),
-                                ("radar", "Radar", "The radar's detections only (the objects hidden)"),
-                                ("both", "Both", "The objects and the radar's detections"),
-                                # Tactical display, the fourth mode (user, 14 December 2026)
+        for mode, text, tip in (("truth", "Truth", "The scenario's objects (with another key: overlaid on the radar's)"),
+                                ("radar", "Radar data", "The radar's raw data: S and Ku plots, their datablocks, false "
+                                 "alarms, beams (each by its key), and the tracks as dots with their labels"),
                                 ("tactical", "TAC DISP", "Tactical display: the radar's tracks at their estimated "
                                  "positions, drawn with the tactical symbols; identity adopted by the ship and the "
-                                 "operator (pending by default), never the scenario's truth")):
+                                 "operator (pending by default; right-click: manual classification), never the "
+                                 "scenario's truth")):
             b = QToolButton()
             b.setText(text)
             b.setCheckable(True)
-            b.setChecked(mode == self.radar_view)
+            b.setChecked(self.view_keys[mode])
             b.setToolTip(tip)
-            b.setEnabled(False)                         # (shown always, greyed until the radar runs: user 13 Dec 2026)
-            b.clicked.connect(lambda _c=False, m=mode: self.set_radar_view(m))
-            self._radar_view_group.addButton(b)
+            b.setEnabled(mode == "truth")               # (shown always, greyed until the radar runs: user 13 Dec 2026)
+            b.clicked.connect(lambda c=False, m=mode: self.set_view_key(m, bool(c)))
             self.radar_view_buttons[mode] = b
         self._radar_on = False                          # (the radar's controls shown only while it plays)
         self._beam_t_prev: Optional[float] = None        # M20: the instant of the frame before (the looks between)
@@ -2539,28 +2569,48 @@ class SimView(QWidget):
         self._show_pace()
         self._draw_frame()
 
-    def set_radar_view(self, mode: str) -> None:
-        """M16: "truth", "radar", "both" or "tactical" (the tactical display, user 14 December 2026)."""
-        self.radar_view = mode
-        self.radar_view_buttons[mode].setChecked(True)
+    def set_view_key(self, key: str, on: bool) -> bool:
+        """VIEW-TOGGLES (user, 14 December 2026): the key "truth", "radar" (RADAR DATA) or "tactical" (TAC DISP) on or
+        off, the others kept; the last key on is not switched off. The key's state after."""
+        on = bool(on)
+        if not on and not any(v for k, v in self.view_keys.items() if k != key):
+            on = True                                 # (all off is not allowed)
+        self.view_keys[key] = on
+        self.radar_view_buttons[key].setChecked(on)
+        if self.truth is not None:
+            self._draw_frame()
+        return on
+
+    def set_view_keys(self, keys: Dict[str, bool]) -> None:
+        """The three keys at once (the Player's start states, VIEW_KEYS_AT_START); at least one on (else TRUTH)."""
+        ks = {k: bool(keys.get(k, False)) for k in self.view_keys}
+        if not any(ks.values()):
+            ks["truth"] = True
+        self.view_keys = ks
+        for k, b in self.radar_view_buttons.items():
+            b.setChecked(ks[k])
         if self.truth is not None:
             self._draw_frame()
 
     def _radar_shows_truth(self) -> bool:
-        # (Radar and the tactical display: the scenario's objects hidden, OWNSHIP kept)
-        return not (self.radar.active and self.radar_view in ("radar", "tactical"))
+        # (VIEW-TOGGLES: the scenario's objects by the TRUTH key alone, before the radar runs too; OWNSHIP kept)
+        return bool(self.view_keys["truth"])
+
+    def _radar_data(self) -> bool:
+        """RADAR DATA or TAC DISP on while the radar runs (the radar's data drawn)."""
+        return bool(self.radar.active and (self.view_keys["radar"] or self.view_keys["tactical"]))
 
     def _radar_shows_plots(self) -> bool:
-        # (user, 11 December 2026: the plots in every view, the global one included; the tactical display: none, nor
-        # the beams, user 14 December 2026)
-        return self.radar.active and self.radar_view in ("radar", "both")
+        # (user, 11 December 2026: the plots in every view, the global one included; TACDISP-PLOTS, user 14 December
+        # 2026: the tactical display too, the S and Ku plots, their datablocks and the false alarms each by its key)
+        return self._radar_data()
 
     def _radar_shows_tracks(self) -> bool:
-        """The radar's tracks drawn: Radar, Both and the tactical display (there with their tactical symbols)."""
-        return self.radar.active and self.radar_view != "truth"
+        """The radar's tracks drawn: RADAR DATA (dots) or TAC DISP (tactical symbols; both on: symbols, once)."""
+        return self._radar_data()
 
     def _tactical(self) -> bool:
-        return self.radar.active and self.radar_view == "tactical"
+        return bool(self.radar.active and self.view_keys["tactical"])
 
     def _ship_points(self, pts: np.ndarray, t: float) -> np.ndarray:
         """Points in the ship frame (km from the centre of gravity) -> the view's coordinates at t: the ship and
@@ -2570,6 +2620,26 @@ class SimView(QWidget):
             m = self.truth.attitude("ship", float(min(t, self.duration())))
             return r[0] + np.asarray(pts, float) @ m.T
         return np.asarray(pts, float) @ self._ship_to_view(t).T
+
+    def _ship_points_of(self, pts: np.ndarray, ts: np.ndarray, t_now: float) -> np.ndarray:
+        """PLOT-FRAME (user, 14 December 2026): points in the ship frame of their own instants ts (km from the centre
+        of gravity) -> the view's coordinates at t_now: global view, placed in ICRF with the ship's position and
+        attitude of their instant; ship and orbital views, turned from the ship's axes of their instant to t_now's
+        (as _draw_track_trails). The instants clamped to [0, duration]."""
+        pts = np.asarray(pts, float)
+        out = np.empty_like(pts)
+        if not len(pts):
+            return out
+        tc = np.clip(np.asarray(ts, float), 0.0, self.duration())
+        m_now = None if self._global() else self.truth.attitude("ship", float(min(t_now, self.duration())))
+        for t_k in np.unique(tc):
+            sel = tc == t_k
+            if m_now is None:
+                out[sel] = self._ship_points(pts[sel], float(t_k))
+            else:
+                rot = self.truth.attitude("ship", float(t_k)).T @ m_now
+                out[sel] = self._ship_points(pts[sel] @ rot, t_now)
+        return out
 
     def _draw_detections(self) -> None:
         """M6, M11, M12: one 6-px dot per detection at its measured direction and range, the pending colour (no
@@ -2600,7 +2670,9 @@ class SimView(QWidget):
         # pending ones as before
         conf = np.array([self.radar.confirmed(p) for p, _a in plots], bool)
         pos = np.array([p.pos_ship_km for p, _a in plots], float)
-        pts = self._ship_points(sgeo.ARRAY_KM + pos, self.t)
+        # PLOT-FRAME (user, 14 December 2026): each plot from the ship's frame of its own instant (the plots turned
+        # with OWNSHIP during their persistence before), as the track trails
+        pts = self._ship_points_of(sgeo.ARRAY_KM + pos, np.array([p.t_s for p, _a in plots], float), self.t)
         alpha = np.array([a for _p, a in plots])
         # the range projection as for the objects (user, 11 December 2026): partial, the plots and their copies in the
         # plane of the rings linked by the arcs; full, the copies only
@@ -2727,7 +2799,7 @@ class SimView(QWidget):
             ks = [k for k, t in enumerate(trs) if str(t.get("identity") or "pending") == ident]
             self._labels(f"{DYN}radar_track_labels_{ident}", p0[ks],
                          [f"{track_name(trs[k]['track'])} L{trs[k]['level']} {trs[k]['mode'].upper()}" + _class_tag(trs[k])
-                          + (" MAN" if trs[k].get("manoeuvre") else "")
+                          + _manual_tag(trs[k]) + (" MAN" if trs[k].get("manoeuvre") else "")
                           + (" NOT OBS" if trs[k].get("observable") is False else "") for k in ks], IDENTITY_COLORS.get(ident, "#FFFF00"), size=DATA_FONT)
 
     def _track_symbols(self, trs: list, p0: np.ndarray) -> np.ndarray:
@@ -3070,8 +3142,8 @@ class SimView(QWidget):
 
     def _radar_hidden(self) -> None:
         self._radar_on = False
-        for b in self.radar_view_buttons.values():   # (shown always, greyed: user 13 December 2026)
-            b.setEnabled(False)
+        for k, b in self.radar_view_buttons.items():   # (shown always, greyed: user 13 December 2026; TRUTH
+            b.setEnabled(k == "truth")                  # never greyed, VIEW-TOGGLES)
         for w in self._radar_opts:
             w.setEnabled(False)
 
@@ -3201,7 +3273,9 @@ class SimView(QWidget):
         self.view_buttons[mode].setChecked(True)
         if mode == self.view_mode:
             return
-        self._profiles[self.view_mode] = self._read_profile()
+        cur = self._read_profile()                     # (VIEW-COMMON: the common options carried to every view, the
+        for m, prof in self._profiles.items():         # view's own kept for it)
+            prof.update({k: v for k, v in cur.items() if m == self.view_mode or k not in VIEW_OWN_KEYS})
         # each view keeps its camera (user, 13 December 2026: its angle, zoom and centre as left), the view's default
         # place the first time it is shown (user, 30 October 2026)
         cams = self.__dict__.setdefault("_view_cams", {})
@@ -3234,6 +3308,11 @@ class SimView(QWidget):
                 prof[key] = w.isChecked()
         return prof
 
+    def _sync_pairs(self) -> None:
+        """OPT-PAIRS: each pair's second key enabled only while its main key is on (the radar's rows greyed apart)."""
+        for main, sub in getattr(self, "_opt_pairs", ()):
+            sub.setEnabled(main.isChecked())
+
     def _apply_profile(self, mode: str) -> None:
         """This view's settings on screen, without a drawing per switch: the caller draws once after."""
         prof = self._profiles[mode]
@@ -3251,6 +3330,7 @@ class SimView(QWidget):
         self.lb_object_partial.setEnabled(self.cb_object_labels.isChecked())
         self.lb_proj_partial.setEnabled(self.cb_proj.isChecked())
         self.cb_grouping.setEnabled(self.cb_symbols.isChecked())
+        self._sync_pairs()
         self.sky.set_visible(self._sky_on(), False)
 
     def _turn_axis(self) -> np.ndarray:
@@ -4261,7 +4341,8 @@ class SimView(QWidget):
         ll = vol.get("line_labels")
         if ll is not None:
             from ui.common.scene_view import LABEL_ASKED, LABEL_NOK, LABEL_OK
-            shown = bool(pts) and self.cb_volume_labels.isChecked()     # (their own switch: user 12 Dec 2026)
+            shown = (bool(pts) and self.cb_volume_labels.isChecked()     # (their own switch: user 12 Dec 2026;
+                     and self.cb_volumes.isChecked())                     # OPT-PAIRS: greyed with RDR VLMS off)
             ach = getattr(self, "_achieved", {}) or {}
             ids = vol.get("ids") or [str(i) for i in range(len(vol["texts"]))]
             for i, (pt, text, sid) in enumerate(zip(pts, vol["texts"], ids)):
@@ -6607,7 +6688,13 @@ class SimView(QWidget):
         return np.array(rows, int) if rows else None
 
     def _on_right_click(self, x: float, y: float) -> None:
-        """A right click (not a drag) on a unit other than the one selected: its menu (a body must be selected)."""
+        """A right click (not a drag) on a unit other than the one selected: its menu (a body must be selected). TAC
+        DISP (MANUAL-ID, user 14 December 2026): on a track, its manual classification menu."""
+        if self.truth is not None and self._tactical():
+            key = self._pick(x, y)
+            if key is not None and key.startswith(TRACK_SEL) and key[len(TRACK_SEL):].isdigit():
+                QTimer.singleShot(0, lambda: self._classify_menu(int(key[len(TRACK_SEL):])))
+                return
         sel = self._rows_of(self.selected) if self.truth is not None and not self.read_only else None
         if sel is None:
             return
@@ -6615,6 +6702,32 @@ class SimView(QWidget):
         rows = self._rows_of(key)
         if rows is not None and not np.intersect1d(rows, sel).size:
             QTimer.singleShot(0, lambda: self._target_menu(key))     # (out of the interactor's event)
+
+    def _classify_menu(self, tid: int) -> None:
+        """MANUAL-ID (user, 14 December 2026): the operator classifies a track by hand (cms.MANUAL_IDENTITIES), or
+        removes its manual classification (the CMS's identity back); the engine applies it at its instant."""
+        from cms.cms import MANUAL_IDENTITIES
+        row = getattr(self, "_track_rows", {}).get(f"{TRACK_SEL}{tid}") or {}
+        menu = QMenu(self)
+        menu.addSection(f"Classify {track_name(tid)}")
+        acts = {}
+        for ident in MANUAL_IDENTITIES:
+            a = menu.addAction(ident.capitalize())
+            a.setCheckable(True)
+            a.setChecked(bool(row.get("manual")) and row.get("identity") == ident)
+            acts[a] = ident
+        menu.addSeparator()
+        rm = menu.addAction("Remove manual classification")
+        rm.setEnabled(bool(row.get("manual")))
+        acts[rm] = ""
+        got = menu.exec_(QCursor.pos())
+        if got in acts:
+            self.classify_track(tid, acts[got])
+
+    def classify_track(self, tid: int, identity: str) -> None:
+        """MANUAL-ID: the classification sent to the radar's engine ("" removes it)."""
+        if hasattr(self.radar, "classify"):
+            self.radar.classify(int(tid), identity or None)
 
     def _target_menu(self, key: str) -> None:
         menu = QMenu(self)
@@ -6798,7 +6911,9 @@ class SimView(QWidget):
                  _kv("range", f"{rng:.1f} km (sigma {float(t.get('sigma_r_km', float('nan'))):.2f} km)"),
                  _kv("azimuth / elevation", f"{az:.2f} / {el:+.2f} deg (sigma {float(t['sigma_deg']):.3f} deg)"),
                  _kv("range rate", f"{1e3 * float(u @ v):+.0f} m/s"),
-                 _kv("relative speed", f"{float(np.linalg.norm(v)):.3f} km/s")]
+                 _kv("relative speed", f"{float(np.linalg.norm(v)):.3f} km/s"),
+                 _kv("classification", f"{t.get('identity') or 'pending'}" + (" M (operator)" if t.get("manual")
+                                                                              else " (CMS)"))]
         ch = t.get("char") or {}
         for k_, lab in (("rcs_s", "RCS S"), ("rcs_ku", "RCS Ku")):    # (mean, spread, measures)
             m_ = ch.get(k_)

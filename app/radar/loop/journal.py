@@ -13,6 +13,8 @@ file, sim/radar_run.py).
                   rcs_dbsm, snr_db (NaN when not computed), path_loss_db
   det.*           one row per detection (radar.loop.outcome.Detection): look_id, t_s, face, band, range_km, range_rate_mps,
                   off_u_deg, off_v_deg, snr_db, echo_index (-1: a false alarm) (RMPv2 R1 f)
+  op.*            one row per operator action applied (radar/loop/operator.py, MANUAL-ID): t_s (its instant), track,
+                  identity ("" = the manual classification removed) (version 7)
 The later steps (confirmations, tracks) add their own tables and raise JOURNAL_VERSION.
 """
 from __future__ import annotations
@@ -25,12 +27,13 @@ import numpy as np
 
 from .interface import INTERFACE_VERSION, Echo, Look
 
-JOURNAL_VERSION = 6              # 2 (RMPv2 R1 e): echo.path_loss_db; 3 (R1 f): det.*; 4 (gap E): det.job, conf.*,
+JOURNAL_VERSION = 7              # 2 (RMPv2 R1 e): echo.path_loss_db; 3 (R1 f): det.*; 4 (gap E): det.job, conf.*,
 #                                  the confirmation looks and their echoes with the others; 5 (gap F): trk.* (the
 #                                  track events), the track update looks with the confirmation looks; 6: det.dir_meas
 #                                  (the measured direction the plot shows, NaN when none; a version 5 journal is read
-#                                  with none)
-_READ_VERSIONS = (5, 6)
+#                                  with none); 7 (MANUAL-ID, 14 December 2026): op.* (the operator's actions
+#                                  applied; a version 5 or 6 journal is read with none)
+_READ_VERSIONS = (5, 6, 7)
 _LOOK_FIELDS = ("look_id", "t_s", "face", "band", "dir_ship", "freq_ghz", "pol", "waveform", "hpbw_deg")
 _ECHO_FIELDS = ("look_id", "range_km", "range_rate_mps", "off_u_deg", "off_v_deg", "rcs_dbsm", "snr_db", "path_loss_db")
 
@@ -49,10 +52,12 @@ _CONF_FIELDS = ("job", "sector", "face", "t_det_s", "t_end_s", "status", "latenc
 
 # gap F: the track events (radar/loop/track.py TrackManager.events)
 _TRK_FIELDS = ("t_s", "track", "event", "level", "mode", "why")
+# MANUAL-ID: the operator's actions applied (radar/loop/operator.py)
+_OP_FIELDS = ("t_s", "track", "identity")
 
 
 def write(path: str, meta: dict, looks: Sequence[Look], echoes: Sequence[Echo], detections: Sequence = (),
-          confirm: Sequence[dict] = (), tracks: Sequence[dict] = ()) -> None:
+          confirm: Sequence[dict] = (), tracks: Sequence[dict] = (), operator: Sequence[dict] = ()) -> None:
     z = {"journal_version": np.array(JOURNAL_VERSION), "interface_version": np.array(INTERFACE_VERSION),
          "meta": np.array(json.dumps(meta, default=str, ensure_ascii=False))}
     z["look.look_id"] = np.array([lk.look_id for lk in looks], np.int64)
@@ -82,6 +87,9 @@ def write(path: str, meta: dict, looks: Sequence[Look], echoes: Sequence[Echo], 
     for name in _TRK_FIELDS:
         dt = {"track": np.int64, "event": "U32", "level": np.int64, "mode": "U4", "why": "U48"}.get(name, np.float64)
         z[f"trk.{name}"] = np.array([e.get(name, "") if dt in ("U32", "U4", "U48") else e[name] for e in tracks], dt)
+    z["op.t_s"] = np.array([float(e["t_s"]) for e in operator], np.float64)
+    z["op.track"] = np.array([int(e["track"]) for e in operator], np.int64)
+    z["op.identity"] = np.array([str(e.get("identity") or "") for e in operator], "U16")
     tmp = f"{path}.{os.getpid()}.tmp"
     with open(tmp, "wb") as fh:
         np.savez(fh, **z)
@@ -89,7 +97,7 @@ def write(path: str, meta: dict, looks: Sequence[Look], echoes: Sequence[Echo], 
 
 
 def read(path: str) -> dict:
-    """{"meta", "looks": [Look], "echoes": [Echo]}; ValueError for another journal or interface version."""
+    """{"meta", "looks": [Look], "echoes": [Echo], ..., "operator": [action]}; ValueError for another journal or interface version."""
     with np.load(path, allow_pickle=False) as z:
         for key, want in (("journal_version", _READ_VERSIONS), ("interface_version", (INTERFACE_VERSION,))):
             got = int(z[key])
@@ -125,4 +133,7 @@ def read(path: str) -> dict:
         conf = [{name: z[f"conf.{name}"][k].item() for name in _CONF_FIELDS} for k in range(nc)]
         nt = len(z["trk.t_s"])
         trk = [{name: z[f"trk.{name}"][k].item() for name in _TRK_FIELDS} for k in range(nt)]
-    return {"meta": meta, "looks": looks, "echoes": echoes, "detections": dets, "confirm": conf, "tracks": trk}
+        op = ([{name: z[f"op.{name}"][k].item() for name in _OP_FIELDS} for k in range(len(z["op.t_s"]))]
+              if "op.t_s" in z.files else [])
+    return {"meta": meta, "looks": looks, "echoes": echoes, "detections": dets, "confirm": conf, "tracks": trk,
+            "operator": op}

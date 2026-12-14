@@ -549,12 +549,21 @@ replay was computed). Script: `rationalised/make_screenshots.py after_v2`.
   a pair's key level with its line's other key.
 - **3D view with no scenario:** black (no skybox), the pause menu at the centre; while a mission loads, the centre
   notice (`ui/common/view_notice.py`, VTK 2D, one frame size) shows the loading's state and its progress bar until
-  the radar is ready. Skybox off at start in every view (`tool.display.view_*.skybox`).
+  the radar is ready. Skybox off at start (`tool.display.view_common.skybox`).
+- **3D view's options common to the three views** (VIEW-COMMON, user 14 December 2026, replaces "each view its own
+  settings" of 30 October 2026): one set of options (`[tool.display.view_common]`, started from the global view's
+  former profile); a change made in a view holds in the others, the three durations included (trails, orbital vector,
+  track velocity: 30 s at start, user 14 December 2026). Each view keeps only its own button colour and its ship axes
+  (`[tool.display.view_global / view_ship / view_orbital]`); the UI size stays common.
+- **Option pairs** (OPT-PAIRS, user 14 December 2026): RDR VLMS | VLM DATA, S PLTS | S DATA, KU PLTS | KU DATA each on
+  one line, the main key on the left; SHIP section: SHIP AXES | ARR ZONES, then RDR VLMS | VLM DATA. A main key off
+  greys its second key (state kept, applied again when the main key is back on; the datablocks not drawn meanwhile),
+  besides the radar keys' greying while no radar runs.
 - **Axes marker:** a square of 96 px in the view's bottom left corner, thin lines, X / Y / Z in the HMI's red /
   green / cyan, grey letters (`view_notice.add_axes_marker`).
 - **Event marks** on the trajectories as flat 2D points (not shaded spheres: their cost).
 - **Columns of the Player:** options | ALARMS (`Alarms_panel.md`) | 3D view | INFO, the launch cells (titled VLS on
-  screen, `Cells_panel.md`), RADAR STATUS (schematic in the commodity colours, `Schematic_colors.md`). The dividing lines are drawn by the columns
+  screen, `Cells_panel.md`), RADAR STATUS (schematic in the commodity colours, `Schematic_colors.md`; V2, a plain table by face, 13.4). The dividing lines are drawn by the columns
   (`chrome.rule_handles`): a column left of the view on its right edge, one right of it on its left edge, so every
   panel's top rule meets its line; the splitter handles stay, with no line.
 - **Message boxes:** no icon, no title bar (a normal window with its title taken off), grey 1 px border and square
@@ -598,15 +607,102 @@ button is held; the pan is then kept as an offset from the body, which the view 
 new centre puts the view back on the body (`sim_view.SimView`, `e2e27a4`; checked on screen by the user,
 `MVP_progress.toml` task PAN: done).
 
-### 13.3 Tactical display, the fourth view mode (14 December 2026)
+### 13.3 Tactical display and the view keys (14 December 2026)
 
-The playback bar's view keys are TRUTH / RADAR / BOTH / TAC DISP (user; mode key `tactical`, greyed until the radar
-runs, BOTH at start). TAC DISP shows the radar's tracks (TWS and Ku) at their estimated positions with the tactical
-symbols, OWNSHIP with its own symbol, the volumes and the celestial bodies; the track trails, velocity vectors and
-labels follow their own options as in RADAR. Hidden: the scenario's objects (symbols, labels, paths, events), the S
-and Ku plots, the false alarms and the beams. A track's symbol: frame and colour of its adopted identity (ship or
+The playback bar's view keys are TRUTH / RADAR DATA / TAC DISP (VIEW-TOGGLES, user 14 December 2026; BOTH removed):
+three independent keys, any combination, never none (the last key on cannot be switched off); `SimView.view_keys`
+{"truth", "radar", "tactical"}. RADAR DATA and TAC DISP are greyed until the radar runs. TRUTH: the scenario's
+objects. RADAR DATA: the raw radar data (S and Ku plots, their datablocks, false alarms, beams, each by its key) and
+the tracks as coloured dots with their labels. TAC DISP: the tracks as tactical symbols, with the right-click manual
+classification; plots per their keys. RADAR DATA and TAC DISP both on: the tracks drawn once, as symbols. TRUTH with
+either: overlaid. Track selection, trails, velocity vectors and labels follow their keys whenever RADAR DATA or TAC
+DISP is on. The Player starts with TAC DISP alone (`tool.display.view_truth_on` / `view_radar_data_on` /
+`view_tac_disp_on`): nothing is shown before the radar runs, TRUTH can be switched on; a view that never plays the
+radar (Scenario Editor, mission preparation) starts with TRUTH alone.
+
+Radar display keys at start (TACDISP-PLOTS, user 14 December 2026, `tool.display.radar_*`): S plots off, Ku plots
+off, S and Ku plot datablocks on (a datablock shown only with its band's plots), beams off, false alarms off. The
+plots are placed with the ship's position and attitude of their own detection instant (PLOT-FRAME, 14 December
+2026: global view in ICRF, ship and orbital views turned from the ship's axes of their instant), as the track trails.
+
+Manual classification (MANUAL-ID, user 14 December 2026): in TAC DISP a right-click on a track opens a menu Friendly
+/ Hostile / Suspect / Neutral / Unknown and "Remove manual classification". The operator's identity overrides the
+CMS's in the threat scoring (levels and radar resources follow); the track label shows it with an "M" (e.g.
+`hostile M`), the track's Info "classification hostile M (operator)". A track symbol: frame and colour of its adopted identity (ship or
 operator, `pending` by default), inner glyph the CMS's most probable class when its probability reaches
 `tool.display.tactical_class_min_prob` (0.5 [D]), else the frame alone; a missing file falls back on the frame,
 then on a dot in the identity's colour (`view3d.track_symbol`). Close tracks of one identity and shown class form a
 multitrack as the objects do (GROUPING switch); size: TAC DISP SIZE. Nothing from the truth (ids, identity, class)
 reaches a track's symbol; clicking a track keeps RADAR's selection (`sim_view.SimView._track_symbols`).
+
+### 13.4 RADAR STATUS V2 (14 December 2026)
+
+The user found RADAR STATUS hard to read (14 December 2026): the abbreviations of V1 (TX S, TX KU, PROC, MEM, LOOK,
+DET, FA, LOST, CONF, REJ, ECL, LAT95/REQ, TWS, SKY dB, ATT SINCE T_NAV, /MIN OPEN LOST DROP) with implicit units, and
+a schematic (arrows, commodity colours) that does not help reading the state. Decisions of the user: organised by
+face as V1 (F0-F3 and all faces), but readable; delivered beside V1 (`ui/common/radar_status_v2.py`, a third sub-key
+**V2** after SCHEM / TABLE on the box's title line); V1 (`radar_schematic.py`, `radar_status.py` table) kept until
+the user validates V2 on screen, then removed. The schematic stays the view at start meanwhile.
+
+Design rules (STATUS-V2):
+
+1. Full words for every label, never an abbreviation (the face names F0-F3 and the band names S / Ku excepted).
+2. The unit of each row in a unit column just left of F0 (%, /s, /min, s, deg, dB; none for a count or a word).
+3. A tooltip on every row: the definition, how the All column is made, the source (counter or model); the column
+   headers and the legend have theirs.
+4. No schematic, no bar, no arrow: a plain grid. Rows = quantities in titled sections (Transmission, Processing,
+   Heat, Detection, Confirmation, Tracking, Drift, Plan); columns F0 F1 F2 F3 All. All = rates summed, transmit times
+   the mean of the faces, loads / heat / latency the worst face. The ship's own figures (tracks, lag, attitude) in
+   the All column alone; words (classes, top threat) span the value columns; the plan lines take the whole width.
+5. Colour only tells a state, on the value: normal = text colour (`T.TEXT`), warning = amber (`T.CAUTION`), alarm =
+   red (`T.WARNING`), no data = grey (`T.TEXT_3`); a legend line at the bottom. The plan lines keep the colour the
+   Player gives them (as V1).
+6. Every figure of V1 kept, each once. V1's graphics without a figure are not carried over: the bars, the 60 s
+   sparklines of the ALL FACES column, the TWS / Ku and top-threat split bars, the coolant / power arrows.
+7. The same data and refresh as V1: `RadarStatusPanel.update_status` digests the radar layer's figures once
+   (`radar_schematic.digest`, shared with the schematic) and hands them to V2 (`set_digest`); nothing is computed
+   again.
+8. The column's width kept: the label column takes the room the value columns leave (value columns 5 characters,
+   unit column 4); a label that does not fit wraps on whole words, its values on its last line, so the panel grows
+   in height on a narrow screen instead of cutting a word. The font is the application's (HMI SIZE), the margins
+   follow its scale; the colours are `ui/theme` tokens.
+
+Thresholds (those of V1, now out of the code where they were in it): a load (transmit time S / Ku, processing,
+memory) warning from `tool.display.status_load_warn` (0.80), alarm from `status_load_alert` (0.95); thermal buffer
+warning from `thermal.shed_p5_frac` (0.8), alarm from `shed_p4_frac` (0.9) or at overheat; load shedding P5
+warning, P4 alarm; overheat alarm; lost looks and tracks lost warning above 0; latency 95 % warning above the
+required; track lag warning above `tool.display.status_lag_warn_s` (0.5 s); attitude change warning above
+`tool.loop.drift_att_alert_deg` (1 deg); sky noise warning beyond +/- `tool.loop.drift_sky_alert_db` (0.5 dB); top
+threat warning at level 2, alarm from 3.
+
+| Section | Label | Unit | V1 | Definition (All column) | Source |
+|---|---|---|---|---|---|
+| Transmission | Transmit time S | % | TX S | Share of the scenario time the face transmits in S band, last second played (mean) | `live_load.LiveLoad.status` tx_S |
+| Transmission | Transmit time Ku | % | TX KU | The same in Ku band (mean) | tx_Ku |
+| Processing | Processing load | % | PROC | Operations per second of the executed dwells against the face's processing capacity (worst) | load |
+| Processing | Memory traffic | % | MEM | Memory traffic of the executed dwells against the memory bandwidth (worst) | mem_frac |
+| Heat | Thermal buffer | % | HEAT | Fill of the face's cooling-loop buffer (worst) | `RadarPlayer.thermal` |
+| Heat | Load shedding | - | P5 / P4 tag | Search tier given up for heat: none, P5, P4 (worst) | `RadarPlayer.thermal` |
+| Heat | Overheat | - | OVH / OVERHEAT | yes when the buffer is over full (any face) | `RadarPlayer.thermal` |
+| Detection | Looks | /s | LOOK | Dwells transmitted, last second played (sum) | `RadarPlayer.rates` |
+| Detection | Detections | /s | DET | Detections on real echoes (sum) | rates |
+| Detection | False alarms | /s | FA | Detections on noise alone (sum) | rates |
+| Detection | Lost looks | /s | LOST | Looks not transmitted, their direction out of every face's scan limit by the ship's rotation (sum) | rates |
+| Confirmation | Confirmations | /s | CONF | Detections confirmed by their confirmation look (sum) | rates |
+| Confirmation | Rejections | /s | REJ | Detections whose confirmation look found nothing (sum) | rates |
+| Confirmation | Eclipsed confirmations | /s | ECL | Confirmation echoes lost, back while the face transmitted (sum) | rates |
+| Confirmation | Latency 95 % | s | LAT95 | 95th percentile of the detection-to-confirmation delay (face of the largest ratio to its required) | `RadarPlayer.latency` |
+| Confirmation | Latency required | s | REQ | The shortest required latency of the face's volumes (that face's) | `RadarPlayer.latency` |
+| Tracking | Tracks held | - | TRACKS | Tracks held now (ship) | `track_stats_of` |
+| Tracking | Tracks by search | - | TWS | Tracks kept up by the S search looks (track while scan) | tws |
+| Tracking | Tracks by Ku | - | KU | Tracks kept up by Ku track updates | ku |
+| Tracking | Tracks opened | /min | /MIN OPEN | Tracks opened, last minute played | opened_per_min |
+| Tracking | Tracks lost | /min | /MIN LOST | Tracks lost (no update in time), last minute | lost_per_min |
+| Tracking | Tracks dropped | /min | /MIN DROP | Tracks dropped on purpose (out of the domain of interest, cost cut-off), last minute | dropped_per_min |
+| Tracking | Track lag | s | LAG | Lag of the tracks shown behind the engine's step (V1 showed it above 0.5 s only) | carried_s |
+| Tracking | Most probable classes | - | CLASSES | Per class, the tracks whose most probable class it is | tracks' class_probs |
+| Tracking | Top threat track | - | TOP | Track of the highest threat level and its level | tracks' level |
+| Tracking | Top threat classes | - | TOP (split bar) | Its three most probable classes with their probabilities | class_probs |
+| Drift | Attitude change since plan | deg | ATT SINCE T_NAV | Angle the attitude turned since t_nav, the plan's fixing instant (ship) | radar layer drift (M18) |
+| Drift | Sky noise vs plan | dB | SKY dB | Real sky noise of the recent looks minus the plan's | radar layer drift (M18) |
+| Plan | (the plan lines) | - | PLAN | The plan played, as the Player gives it | sim_view |

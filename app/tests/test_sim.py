@@ -1087,8 +1087,8 @@ def test_grouping_toggle():
     multi = v._dyn.get(sv.DYN + "sym_multi_hostile_RV.png")
     assert multi is None or not multi[2].GetVisibility()           # (the multitrack symbol hidden)
     assert v._dyn[sv.DYN + "sym_hostile_RV.png"][0] == 4          # (the four on their own)
-    v.set_view("ship")                                  # each view its own setting: on there
-    assert v.cb_grouping.isChecked()
+    v.set_view("ship")                                  # VIEW-COMMON (14 Dec 2026): off there too
+    assert not v.cb_grouping.isChecked()
     v.set_view("global")
     assert not v.cb_grouping.isChecked()
     v.cb_grouping.setChecked(True)
@@ -1102,8 +1102,10 @@ def test_grouping_toggle():
 
 
 def test_tactical_display_mode():
-    """TAC DISP (user, 14 December 2026): the fourth view key sets radar_view "tactical"; there the truth's objects,
-    the plots and the beams are hidden, the tracks shown; a track's symbol follows its own adopted identity ("pending"
+    """TAC DISP (user, 14 December 2026): VIEW-TOGGLES, TRUTH, RADAR DATA and TAC DISP three independent keys (any
+    combination, never none; the Player starts with TAC DISP alone, tool.display.view_*_on; RADAR DATA and TAC DISP
+    greyed until the radar runs); the truth's objects by TRUTH alone, the plots and tracks with RADAR DATA or TAC DISP,
+    the symbols with TAC DISP; a track's symbol follows its own adopted identity ("pending"
     by default) and the CMS's most probable class from tool.display.tactical_class_min_prob on (the identity frame
     alone below it), never the truth; close tracks of one identity and class form a multitrack."""
     import types
@@ -1124,19 +1126,31 @@ def test_tactical_display_mode():
     assert v3.tactical_symbol_path("nobody", "RV") is None                 # no file at all: the caller's dot
     v = sv.SimView()
     keys = v.radar_view_buttons
-    assert list(keys) == ["truth", "radar", "both", "tactical"] and keys["tactical"].text() == "TAC DISP"
-    assert v.radar_view == "both" and not keys["tactical"].isEnabled()     # (greyed until the radar runs)
-    v.set_radar_view("tactical")
-    assert v.radar_view == "tactical" and keys["tactical"].isChecked() and not keys["both"].isChecked()
+    assert list(keys) == ["truth", "radar", "tactical"] and keys["tactical"].text() == "TAC DISP"
+    assert v.view_keys == {"truth": True, "radar": False, "tactical": False}          # (a view without the radar)
+    assert keys["truth"].isEnabled() and not keys["tactical"].isEnabled() and not keys["radar"].isEnabled()
+    assert sv.VIEW_KEYS_AT_START == {"truth": bool(P.get("tool.display.view_truth_on")),
+                                     "radar": bool(P.get("tool.display.view_radar_data_on")),
+                                     "tactical": bool(P.get("tool.display.view_tac_disp_on"))}
+    v.set_view_keys(sv.VIEW_KEYS_AT_START)                                 # (the Player's start)
+    assert all(keys[k].isChecked() == on for k, on in sv.VIEW_KEYS_AT_START.items())
+    v.set_view_keys({"truth": False, "radar": False, "tactical": True})
+    assert not v._radar_shows_truth() and not v._radar_shows_tracks()      # (before the radar runs: nothing)
+    assert v.set_view_key("tactical", False) and keys["tactical"].isChecked()        # (the last key stays on)
     radar = v.radar
     v.radar = types.SimpleNamespace(active=True)                           # (the predicates only: no frame drawn)
     try:
-        assert not v._radar_shows_truth() and not v._radar_shows_plots()
+        assert not v._radar_shows_truth() and v._radar_shows_plots()      # (TACDISP-PLOTS: plots by their keys)
         assert v._radar_shows_tracks() and v._tactical()
-        v.radar_view = "radar"
+        v.set_view_key("radar", True)                                      # (both: the tracks once, as symbols)
+        assert v._radar_shows_plots() and v._radar_shows_tracks() and v._tactical()
+        assert not v.set_view_key("tactical", False)
         assert not v._radar_shows_truth() and v._radar_shows_plots() and v._radar_shows_tracks() and not v._tactical()
-        v.radar_view = "both"
+        v.set_view_key("truth", True)                                      # (overlaid, the former Both)
         assert v._radar_shows_truth() and v._radar_shows_plots() and not v._tactical()
+        v.set_view_key("radar", False)
+        assert v._radar_shows_truth() and not v._radar_shows_plots() and not v._radar_shows_tracks()
+        assert v.view_keys == {"truth": True, "radar": False, "tactical": False}
     finally:
         v.radar = radar
     # the symbols drawn for tracks (their own fields only) at the places of four close objects
@@ -1162,6 +1176,176 @@ def test_tactical_display_mode():
     v._used = set()
     dots = v._track_symbols(trs, p0)
     assert not dots.any() and v._dyn[sv.DYN + "sym_pending_RV.png"][0] == 3
+    v.plotter.close()
+    app.processEvents()
+
+
+def test_radar_keys_at_start_and_tactical_plots():
+    """TACDISP-PLOTS (user, 14 December 2026): the radar display keys start as tool.display.radar_* say (S and Ku plots
+    off, their datablocks on, beams and false alarms off); in TAC DISP the S and Ku plots follow their own keys, a
+    datablock only with its band's plots."""
+    import types
+    app = _qt()
+    from ui.common import sim_view as sv
+    from radar.loop.player import Plot
+    v = sv.SimView()
+    keys = {"beams": v.bt_beams, "s_plots": v.bt_s_plots, "ku_plots": v.bt_ku_plots, "s_plot_data": v.bt_plot_data,
+            "ku_plot_data": v.bt_ku_data, "false_alarms": v.bt_show_fa}
+    for k, b in keys.items():
+        assert b.isChecked() == bool(P.get(f"tool.display.radar_{k}")) == sv.RADAR_KEYS_AT_START[k], k
+    sc = _orbit_sc(20.0, step=0.1)
+    tr = prop.propagate(sc)
+    v.plotter.ren_win.SetSize(900, 700)
+    v.show_run(sc, tr, geo.geometry(sc, tr), "test")
+    v.set_time(5.0)
+    u = (1.0, 0.0, 0.0)
+    plots = [(Plot(4.9, 0, "S", 300.0, -100.0, u, (300.0, 0.0, 0.0), False, 1), 1.0),
+             (Plot(4.9, 0, "Ku", 310.0, -100.0, u, (310.0, 0.0, 0.0), False, -3, track=1), 1.0)]
+    radar = v.radar
+    v.radar = types.SimpleNamespace(active=True, plots_at=lambda t: plots, confirmed=lambda p: True,
+                                    tracks=lambda: [], plot_status=lambda p: "confirmed")
+    try:
+        v.view_keys = {"truth": False, "radar": False, "tactical": True}
+
+        def drawn():
+            v._used = set()
+            v._draw_detections()
+            n = {}
+            for sfx, band in (("", "S"), ("_ku", "Ku")):
+                e = v._dyn.get(f"{sv.DYN}radar_plots_confirmed{sfx}")
+                n[band] = e[0][0] if e is not None and e[2].GetVisibility() else 0
+            lab = {b: f"{sv.DYN}radar_plot_data_{b}_pending" in v._used for b in ("S", "Ku")}
+            return n, lab
+        def setk(b, on):                                                   # (no frame drawn: the fake radar)
+            b.blockSignals(True)
+            b.setChecked(on)
+            b.blockSignals(False)
+        setk(v.bt_s_plots, True)
+        setk(v.bt_ku_plots, False)
+        setk(v.bt_plot_data, True)
+        setk(v.bt_ku_data, True)
+        n, lab = drawn()
+        assert n == {"S": 1, "Ku": 0} and lab == {"S": True, "Ku": False}
+        setk(v.bt_s_plots, False)
+        setk(v.bt_ku_plots, True)
+        n, lab = drawn()
+        assert n == {"S": 0, "Ku": 1} and lab == {"S": False, "Ku": True}
+        setk(v.bt_ku_data, False)
+        assert drawn()[1] == {"S": False, "Ku": False}
+    finally:
+        v.radar = radar
+    v.plotter.close()
+    app.processEvents()
+
+
+def test_plots_keep_the_ship_frame_of_their_instant(monkeypatch):
+    """PLOT-FRAME (user, 14 December 2026): a plot detected before OWNSHIP turns (60 deg slew from t = 1 s) is placed
+    with the ship's position and attitude of its own instant: in the global view its drawn point does not move as the
+    shown time advances; in the ship view it is turned from the ship's axes of its instant to the shown ones."""
+    import types
+    app = _qt()
+    from ui.common import sim_view as sv
+    from radar.loop.player import Plot
+    monkeypatch.setattr(prop, "LOG_STEP_S", 0.1)
+    sc = _att_sc(12.0, [{"t_s": 0.0, "attitude": _fixed()}, {"t_s": 1.0, "rate_dps": 10.0, "attitude": _fixed(60.0)}])
+    tr = prop.propagate(sc)
+    v = sv.SimView()
+    v.plotter.ren_win.SetSize(600, 400)
+    v.show_run(sc, tr, geo.geometry(sc, tr), "test")
+    u = np.array([0.6, 0.0, 0.8])
+    plot = Plot(0.5, 0, "S", 300.0, 0.0, tuple(u), tuple(300.0 * u), False, 1)
+    q = (sv.sgeo.ARRAY_KM + 300.0 * u)[None, :]
+    radar = v.radar
+    v.radar = types.SimpleNamespace(active=True, plots_at=lambda t: [(plot, 1.0)], confirmed=lambda p: True,
+                                    tracks=lambda: [], plot_status=lambda p: "confirmed")
+    try:
+        v.view_keys = {"truth": False, "radar": True, "tactical": False}
+        for b in (v.bt_s_plots, v.bt_show_fa):
+            b.blockSignals(True)
+            b.setChecked(True)
+            b.blockSignals(False)
+        got = []
+        for t in (3.0, 9.0):                           # (global view: placed at its instant, fixed in ICRF)
+            v.t = t
+            v._used = set()
+            v._draw_detections()
+            got.append(np.asarray(v._dyn[f"{sv.DYN}radar_plots_confirmed"][1].points, float)[0].copy())
+        assert np.allclose(got[0], got[1], atol=1e-6)
+        assert np.allclose(got[0], v._ship_points(q, 0.5)[0], atol=1e-6)
+        assert not np.allclose(got[0], v._ship_points(q, 9.0)[0], atol=1.0)    # (the ship turned 60 deg meanwhile)
+    finally:
+        v.radar = radar
+    v.set_view("ship")
+    rot = tr.attitude("ship", 0.5).T @ tr.attitude("ship", 9.0)
+    p_ship = v._ship_points_of(q, np.array([0.5]), 9.0)
+    assert np.allclose(p_ship, v._ship_points(q @ rot, 9.0), atol=1e-9)
+    assert not np.allclose(p_ship, v._ship_points(q, 9.0), atol=1.0)
+    v.plotter.close()
+    app.processEvents()
+
+
+def test_option_pairs_grey_their_second_key():
+    """OPT-PAIRS (user, 14 December 2026): RDR VLMS | VLM DATA, S PLTS | S DATA, KU PLTS | KU DATA each on one line, the
+    main key on the left; SHIP AXES | ARR ZONES first in the SHIP section. A main key off greys its second key, whose
+    state is kept and applies again with the main key back on; the radar's keys greyed besides while no radar runs."""
+    app = _qt()
+    from ui.common import sim_view as sv
+    v = sv.SimView()
+    ship = dict(v._categories)["Ship"]
+    kids = [w.findChildren(type(v.cb_axes)) for w in ship[:4] if not isinstance(w, tuple)]
+    assert [k[0] if k else None for k in kids] == [v.cb_axes, v.cb_zones, v.cb_volumes, v.cb_volume_labels]
+    radar = [w for w in dict(v._categories)["Radar"] if not isinstance(w, tuple)]
+    order = [w.findChildren(type(v.cb_axes))[0] for w in radar]
+    for main, sub in ((v.bt_s_plots, v.bt_plot_data), (v.bt_ku_plots, v.bt_ku_data)):
+        assert order.index(sub) == order.index(main) + 1 and order.index(main) % 2 == 0     # (one line, main left)
+    for main, sub in ((v.cb_volumes, v.cb_volume_labels), (v.bt_s_plots, v.bt_plot_data),
+                      (v.bt_ku_plots, v.bt_ku_data)):
+        main.setChecked(True)
+        sub.setChecked(True)
+        assert sub.isEnabled() or main is not v.cb_volumes        # (the radar's: greyed by their row, no radar)
+        main.setChecked(False)
+        assert not sub.isEnabled() and sub.isChecked()           # (greyed, its state kept)
+        main.setChecked(True)
+        assert sub.isChecked()
+    for w in v._radar_opts:                                      # (the radar runs: the rows enabled)
+        w.setEnabled(True)
+    assert v.bt_plot_data.isEnabled() and v.bt_ku_data.isEnabled()
+    v.bt_s_plots.setChecked(False)
+    assert not v.bt_plot_data.isEnabled() and v.bt_ku_data.isEnabled()
+    v.plotter.close()
+    app.processEvents()
+
+
+def test_view_options_common():
+    """VIEW-COMMON (user, 14 December 2026): the display options are common to the global, ship and orbital views, the
+    three durations included (30 s at start); a change in one holds in the others; the ship axes (and the button
+    colour) stay each view's own (tool.display.view_<mode>)."""
+    app = _qt()
+    from ui.common import sim_view as sv
+    assert set(sv.VIEW_OWN_KEYS) == {"ship_axes"}
+    for mode, prof in sv.VIEW_PROFILES.items():
+        assert {k: prof[k] for k in sv.VIEW_COMMON} == sv.VIEW_COMMON, mode
+        assert prof["ship_axes"] == bool(P.get(f"tool.display.view_{mode}.ship_axes"))
+    assert all(float(P.get(f"tool.display.view_common.{k}")) == 30.0
+               for k in ("duration_s", "orbit_duration_s", "track_vel_duration_s"))
+    sc = _orbit_sc(20.0, step=0.1)
+    tr = prop.propagate(sc)
+    v = sv.SimView()
+    v.plotter.ren_win.SetSize(600, 400)
+    v.show_run(sc, tr, geo.geometry(sc, tr), "test")
+    assert v.view_mode == "global" and v.cb_volumes.isChecked() == bool(sv.VIEW_COMMON["mission_volumes"])
+    v.cb_volumes.setChecked(not v.cb_volumes.isChecked())
+    v.sp_dur.setValue(42.0)
+    v.set_view("ship")
+    assert v.cb_volumes.isChecked() != bool(sv.VIEW_COMMON["mission_volumes"])          # (the common option held)
+    assert v.sp_dur.value() == 42.0                                                     # (the duration too)
+    assert v.cb_axes.isChecked() == bool(sv.VIEW_PROFILES["ship"]["ship_axes"])          # (the axes the view's own)
+    v.cb_axes.setChecked(not v.cb_axes.isChecked())
+    v.set_view("orbital")
+    assert v.cb_volumes.isChecked() != bool(sv.VIEW_COMMON["mission_volumes"]) and v.sp_dur.value() == 42.0
+    assert v.cb_axes.isChecked() == bool(sv.VIEW_PROFILES["orbital"]["ship_axes"])
+    v.set_view("ship")
+    assert v.cb_axes.isChecked() != bool(sv.VIEW_PROFILES["ship"]["ship_axes"])
     v.plotter.close()
     app.processEvents()
 
@@ -1509,13 +1693,19 @@ def test_sim_view_offscreen(tmp_path):
     v.set_view("ship")                           # ship view
     assert not v.tg_sky.isChecked() and v.cb_bodies.isChecked()  # the ship profile (skybox off at start: 13 Dec)
     v.cb_axes.setChecked(True)
-    v.set_view("orbital")                                # each view its own settings (user, 30 October 2026)
-    assert v.cb_axes._on_color.name() == VIEW_COLORS["orbital"]
-    v.sp_dur.setValue(30.0)                              # one duration (user, 13 December 2026)
+    rings = v.cb_rings.isChecked()
+    v.set_view("orbital")                                # VIEW-COMMON (user, 14 December 2026): the ship axes each
+    assert v.cb_axes._on_color.name() == VIEW_COLORS["orbital"]       # view's own, the rest (durations too) common
+    v.sp_dur.setValue(45.0)                              # one duration (user, 13 December 2026; 30 s at start)
+    v.cb_rings.setChecked(not rings)                     # a common option changed in the orbital view
     v.set_view("ship")
-    assert v.cb_axes.isChecked() and v.sp_dur.value() == VIEW_PROFILES["ship"]["duration_s"]
+    assert v.cb_axes.isChecked() and v.sp_dur.value() == 45.0
+    assert v.cb_rings.isChecked() == (not rings)         # ... holds in the ship view
+    v.set_view("global")
+    assert v.cb_rings.isChecked() == (not rings) and v.cb_axes.isChecked() == VIEW_PROFILES["global"]["ship_axes"]
+    v.cb_rings.setChecked(rings)
     v.set_view("orbital")
-    assert v.sp_dur.value() == 30.0
+    assert v.sp_dur.value() == 45.0 and v.cb_rings.isChecked() == rings
     v.set_time(10.0)                                     # Recenter, orbital view: the ship, from the zenith, 0 deg up
     v.set_centre("K")
     v.plotter.camera.Roll(30.0)
@@ -3102,3 +3292,61 @@ def test_rv_waypoints_use_the_rv_agility(monkeypatch):
         monkeypatch.setattr(fast, "USE_NUMBA", False)
         b = prop.propagate(scn.normalise(sc("RV", 300.0)))
         assert np.allclose(a.att_q, b.att_q, rtol=0.0, atol=1e-9, equal_nan=True)
+
+
+# ----------------------------------------------------------------------------- RADAR STATUS V2 (user, 14 December 2026)
+def test_radar_status_v2_table():
+    """RADAR STATUS V2 (Rationalised_UI_spec.md 13.4): built from a sample status (the radar layer's raw figures
+    through radar_schematic.digest, as RadarStatusPanel feeds it), every quantity shown with its full label and its
+    unit, a processing load over 100 % coloured as an alarm (red), a small one normal; the panel's V2 key shows it."""
+    app = _qt()
+    from PyQt5.QtGui import QColor
+    from ui.common import radar_status_v2 as v2
+    from ui.common.radar_schematic import digest
+    from ui.common.radar_status import RadarStatusPanel
+    from ui.theme import tokens as T
+    load = {f: {"tx_S": 0.01, "tx_Ku": 0.003, "load": 0.0001, "mem_frac": 0.065} for f in range(4)}
+    load[2]["load"] = 1.2                                       # face 2's processing overloaded
+    thermal = {f: (0.3, 0, False) for f in range(4)}
+    thermal[1] = (0.85, 1, False)                               # face 1 sheds P5
+    rates = {f: {"looks_per_s": 120.0, "detections_per_s": 3.0, "false_alarms_per_s": 0.5, "lost_per_s": 0.0,
+                 "confirmed_per_s": 2.0, "rejected_per_s": 0.5, "conf_eclipsed_per_s": 0.1} for f in range(4)}
+    latency = {f: (0.2, 0.5) for f in range(4)}
+    stats = {"tracks": 3.0, "tws": 2.0, "ku": 1.0, "opened_per_min": 1.0, "lost_per_min": 0.0, "dropped_per_min": 0.0}
+    tracks = [{"track": 0, "level": 3, "class_probs": {"RV": 0.7, "SHIP": 0.3}},
+              {"track": 1, "level": 1, "class_probs": {"SHIP": 0.9, "RV": 0.1}}]
+    drift = ((1.0, 0.4, {0: 0.1, 1: -0.7, 2: None, 3: 0.0}), None)
+    args = ("Test ship", load, thermal, rates, latency, stats, tracks, drift, [("plan of t = 0 s", None)])
+    w = v2.RadarStatusV2()
+    w.resize(330, 100)                                          # (a narrow column: the labels wrap)
+    w.set_digest(digest(*args, carried_s=0.0))
+    rows = w.rows()
+    shown = {r["key"]: r for r in rows if r["kind"] in ("values", "span")}
+    for key, _sec, label, unit, definition, source in v2.QUANTITIES:
+        assert key in shown, key                                # every quantity shown ...
+        assert shown[key]["label"] == label and shown[key]["unit"] == unit     # ... with its full label and unit
+        assert definition and source
+        assert label.upper() != label                           # (full words, no abbreviation in capitals)
+    assert {r["label"] for r in rows if r["kind"] == "title"} >= {"Transmission", "Processing", "Detection",
+                                                                    "Confirmation", "Tracking", "Plan"}
+    assert shown["proc"]["unit"] == "%" and shown["look"]["unit"] == "/s" and shown["lat"]["unit"] == "s"
+    assert shown["sky"]["unit"] == "dB" and shown["att"]["unit"] == "deg" and shown["opened"]["unit"] == "/min"
+    text, state = w.cell("proc", "F2")
+    assert text == "120" and state == "alarm" and w.color_of(state) == QColor(T.WARNING)
+    assert w.cell("proc", "All")[1] == "alarm"                  # (All: the worst face)
+    assert w.cell("proc", "F0")[1] == "normal" and w.color_of("normal") == QColor(T.TEXT)
+    assert w.cell("shed", "F1") == ("P5", "warning") and w.cell("heat", "F1")[1] == "warning"
+    assert w.cell("sky", "F1")[1] == "warning" and w.cell("sky", "F2") == ("n/a", "none")
+    assert w.cell("look", "All")[0] == "480.0"                  # (All: the rates summed)
+    assert w.cell("trk", "All")[0] == "3" and w.cell("trk", "F0") == ("", "none")
+    assert shown["top"]["state"] == "alarm"
+    assert w.height() > 0
+    w.set_idle()
+    assert w.cell("proc", "F2") == ("-", "none")
+    panel = RadarStatusPanel()                                  # the third key of the box
+    assert set(panel._keys) == {"schematic", "table", "v2"}
+    panel.update_status(*args, carried_s=0.0)
+    panel.set_view("v2")
+    assert not panel.v2.isHidden() and panel.schematic.isHidden() and panel.isHidden()
+    assert panel.v2.cell("proc", "F2") == ("120", "alarm")
+    assert app is not None                      # (kept: a QApplication dropped at once kills the process)

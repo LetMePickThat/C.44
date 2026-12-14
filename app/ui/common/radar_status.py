@@ -20,7 +20,9 @@ Data is digested in update_status (the caller throttles it: a few times a second
 prepared rows. Same interface as sim_view.StatusBox: .box (the widget to place), set_visible(on).
 
 Two views in the box (user, 13 December 2026): the schematic of the radar's flow (ui/common/radar_schematic.py, the
-default) and this table; SCHEM / TABLE sub-keys on the box's title line switch them.
+default) and this table; SCHEM / TABLE sub-keys on the box's title line switch them. A third, V2
+(ui/common/radar_status_v2.py, user 14 December 2026: a plain table by face in full words, beside V1 until the user
+validates it on screen), on its V2 sub-key; the three share the figures digested once (radar_schematic.digest).
 """
 from __future__ import annotations
 
@@ -45,7 +47,7 @@ C_WARN = QColor("#ff8c00")
 C_ALERT = QColor("#ff4040")
 C_KU = QColor(T.FOCUS)
 
-LOAD_WARN, LOAD_ALERT = 0.80, 0.95      # a load orange from, red from (as sim_view; user 13 Dec 2026; D)
+from ui.common.radar_schematic import LAG_WARN_S, LOAD_ALERT, LOAD_WARN   # noqa: E402 (tool.display.status_*)
 FACES = range(4)
 SHED_TAG = {1: "P5", 2: "P4"}
 
@@ -95,7 +97,9 @@ class RadarStatusPanel(QWidget):
         lay.setSpacing(0)
         # two views (user, 13 December 2026): the schematic (default) and this table, two sub-keys on the title line
         from ui.common.radar_schematic import RadarSchematic
+        from ui.common.radar_status_v2 import RadarStatusV2
         self.schematic = RadarSchematic()
+        self.v2 = RadarStatusV2()               # V2 (user, 14 December 2026), beside V1 until validated
         # both views in one holder of the taller one's height (user, 13 December 2026: no resize when switching
         # SCHEM / TABLE), the view shown at its top
         self._holder = QWidget()
@@ -104,6 +108,7 @@ class RadarStatusPanel(QWidget):
         hl.setSpacing(0)
         hl.addWidget(self.schematic)
         hl.addWidget(self)
+        hl.addWidget(self.v2)
         hl.addStretch(1)
         lay.addWidget(self._holder)
         self._last: Optional[tuple] = None     # the last update_status arguments (the view switched: redrawn from them)
@@ -116,6 +121,7 @@ class RadarStatusPanel(QWidget):
         self._fm = QFontMetrics(self.font())
         self.set_idle()                        # (shown always, a mission loaded or not: user 13 December 2026)
         self.set_view("schematic")
+        self.v2.on_height = self._sync_height  # (V2's height follows its width: its labels wrap in a narrow column)
 
     # ------------------------------------------------------------------------------------------------- interface
     def set_visible(self, on: bool) -> None:
@@ -131,7 +137,9 @@ class RadarStatusPanel(QWidget):
         grp.setExclusive(True)
         keys = {}
         for view, legend, tip in (("schematic", "SCHEM", "Radar status as a schematic of the radar's flow"),
-                                  ("table", "TABLE", "Radar status as a table of gauges")):
+                                  ("table", "TABLE", "Radar status as a table of gauges"),
+                                  ("v2", "V2", "Radar status V2: a plain table by face, every figure in full words "
+                                               "with its unit (to validate on screen, user 14 December 2026)")):
             b = QPushButton(legend, self.box)
             b.setCheckable(True)
             b.setProperty("sub_key", True)      # (chrome._standard_size: half the standard key)
@@ -154,7 +162,7 @@ class RadarStatusPanel(QWidget):
 
     def _place_keys(self) -> None:
         x = self.box.width() - 2
-        for view in ("table", "schematic"):
+        for view in ("v2", "table", "schematic"):
             b = self._keys[view]
             x -= b.width()
             b.move(x, 2)
@@ -167,19 +175,19 @@ class RadarStatusPanel(QWidget):
         return False
 
     def set_view(self, view: str) -> None:
-        """"schematic" or "table"."""
+        """"schematic", "table" or "v2"."""
         self._view = view
         self._keys[view].setChecked(True)
-        schem = view == "schematic"
-        self.schematic.setVisible(schem)
-        self.setVisible(not schem)
+        self.schematic.setVisible(view == "schematic")
+        self.setVisible(view == "table")
+        self.v2.setVisible(view == "v2")
         if self._last is not None:
             self.update_status(*self._last[0], **self._last[1])
 
     def _sync_height(self) -> None:
         """The holder at the taller of the two views (user, 13 December 2026: the box's size fixed whatever the view
         shown; each view's own height kept, the shown one at the top)."""
-        h = max(int(self._h), int(getattr(self.schematic, "_h", 0)))
+        h = max(int(self._h), int(getattr(self.schematic, "_h", 0)), int(getattr(self.v2, "_h", 0)))
         if self._holder.height() != h or self._holder.minimumHeight() != h:
             self._holder.setFixedHeight(h)
             self._holder.updateGeometry()
@@ -188,6 +196,7 @@ class RadarStatusPanel(QWidget):
         """No radar running: one line saying so."""
         self._last = None
         self.schematic.set_idle()
+        self.v2.set_idle()
         self._rows = [("text", ("NO RADAR RUNNING", C_LEGEND))]
         h = self._layout_height()
         if h != self._h:
@@ -208,12 +217,14 @@ class RadarStatusPanel(QWidget):
     def update_status(self, name: str, load: Optional[dict], thermal: Optional[dict], rates: Optional[dict],
                       latency: Optional[dict], track_stats: Optional[dict], tracks: Optional[list],
                       drift, plan_line, carried_s: float = 0.0) -> None:
-        """The raw figures (see _update_table); the schematic digests them always (its trends sampled), the table only
-        when shown."""
+        """The raw figures (see _update_table), digested once (radar_schematic.digest) for the schematic (its trends
+        sampled always) and V2; each repainted only when shown."""
+        from ui.common.radar_schematic import digest
         args = (name, load, thermal, rates, latency, track_stats, tracks, drift, plan_line)
         self._last = (args, {"carried_s": carried_s})
-        schem = self._view == "schematic"
-        self.schematic.update_status(*args, carried_s=carried_s, repaint=schem)
+        d = digest(*args, carried_s=carried_s)
+        self.schematic.update_status(*args, carried_s=carried_s, repaint=self._view == "schematic", digested=d)
+        self.v2.set_digest(d, repaint=self._view == "v2")
         self._update_table(*args, carried_s=carried_s)   # (always: its height holds the box in both views)
         self._sync_height()
 
@@ -281,7 +292,7 @@ class RadarStatusPanel(QWidget):
         if ts_:
             rows.append(("section", None))
             n, tws, ku = ts_.get("tracks", 0), ts_.get("tws", 0), ts_.get("ku", 0)
-            extra = f"LAG {carried_s:.1f} s" if carried_s > 0.5 else ""
+            extra = f"LAG {carried_s:.1f} s" if carried_s > LAG_WARN_S else ""
             rows.append(("kv", [("TRACKS", C_LEGEND), (f"{n:.0f}", C_OK), ("TWS", C_LEGEND), (f"{tws:.0f}", C_OK),
                                 ("KU", C_LEGEND), (f"{ku:.0f}", C_KU)] + ([(extra, C_WARN)] if extra else [])))
             tot = max(tws + ku, 1e-9)

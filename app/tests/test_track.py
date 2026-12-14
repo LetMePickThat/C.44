@@ -568,3 +568,110 @@ def test_ship_turn_keeps_track_and_velocity(plan_s2, tmp_path):
     u_in, _r, _vr = _fixed(80.0)
     v_true_ship = m_ship(80.0).T @ (-0.3 * u_in)                        # (the snapshot: ship axes at its instant)
     assert np.linalg.norm(np.asarray(tr["v_kmps"]) - v_true_ship) <= 3.0 * tr["char"]["sigma_speed_kmps"] + 0.05
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# MANUAL-ID (user, 14 December 2026): the operator's classification of a track (TAC DISP right-click menu)
+
+def _report(tid, level=4):
+    from cms import cms
+    ch = {"rcs_s": (-8.0, 3.5, 10), "rcs_ku": (-8.0, 3.5, 10), "speed_kmps": 7.0, "sigma_speed_kmps": 0.01,
+          "manoeuvre_z": 0.0}
+    return cms.TrackReport(tid, (500.0, 0.0, 0.0), (-7.0, 0.0, 0.0), 0.1, {}, level, ch, 60.0)
+
+
+def test_manual_identity_overrides_cms_and_removal_restores():
+    """The operator's identity overrides the CMS's own in the threat scoring (hostile scores above the CMS's
+    default, friendly below), the verdict flagged manual with the CMS's own kept; removed: the CMS's identity and
+    score back; a dropped track (neither reported nor held) loses it; an identity outside the menu is refused."""
+    from cms import cms
+    c = cms.ProvisionalCMS()
+    own = c.evaluate(0.0, [_report(1)])[1]
+    assert not own.manual and own.identity == cms.DEFAULT_IDENTITY
+    c.set_manual(1, "hostile")
+    v = c.evaluate(1.0, [_report(1)])[1]
+    assert v.manual and v.identity == "hostile" and v.system_identity == cms.DEFAULT_IDENTITY
+    assert v.score > own.score
+    c.set_manual(1, "friendly")
+    assert c.evaluate(2.0, [_report(1)])[1].score < own.score
+    c.set_manual(1, None)
+    back = c.evaluate(3.0, [_report(1)])[1]
+    assert not back.manual and back.identity == cms.DEFAULT_IDENTITY and back.score == pytest.approx(own.score)
+    c.set_manual(1, "suspect")
+    c.evaluate(4.0, [_report(2)])                                    # (track 1 dropped: not reported, not held)
+    assert 1 not in c.manual
+    with pytest.raises(ValueError):
+        c.set_manual(2, "pending")
+
+
+def test_manual_identity_on_tracks_and_merge_rule():
+    """TrackManager.set_manual shows the identity at once ('M' flag in the snapshot row's "manual"); a removal shows the
+    CMS's own; a level answer computed before a change does not undo it; a merge: the kept track keeps its manual
+    identity, else takes the merged one's (and the CMS's map follows); the merged one loses it."""
+    from cms import cms
+    tm = _bare_tm()
+    x = np.array([1000.0, 0.0, 0.0, -1.0, 0.5, 0.0])
+    p = np.diag([0.25, 0.25, 0.25, 1e-4, 1e-4, 1e-4])
+    a, b = _trk(0, x, p, 0.0), _trk(1, x + np.array([0.3, 0.2, 0.0, 0.001, 0.0, 0.0]), p, 0.0)
+    tm.tracks = {0: a, 1: b}
+    assert not tm.set_manual(7, "hostile")
+    assert tm.set_manual(1, "hostile") and b.cms_identity == "hostile" and b.manual
+    tm._schedule = lambda k, kind, pl: None
+    tm._set_mode = lambda tr, t0, k, out: None
+    tm.due_ev = {5: [("level", {1: cms.Verdict(b.level, identity="pending")})]}   # (computed before the change)
+    tm.flush(5)
+    assert b.cms_identity == "hostile" and b.manual
+    for t0 in (1.0, 2.0, 3.0):
+        tm._merge_duplicates(t0)
+    assert set(tm.tracks) == {0} and a.cms_identity == "hostile" and a.manual
+    assert tm.cms.manual == {0: "hostile"}
+    tm2 = _bare_tm()
+    a2, b2 = _trk(0, x, p, 0.0), _trk(1, x + np.array([0.3, 0.2, 0.0, 0.001, 0.0, 0.0]), p, 0.0)
+    tm2.tracks = {0: a2, 1: b2}
+    tm2.set_manual(0, "friendly")
+    tm2.set_manual(1, "hostile")
+    for t0 in (1.0, 2.0, 3.0):
+        tm2._merge_duplicates(t0)
+    assert a2.cms_identity == "friendly" and tm2.cms.manual == {0: "friendly"}
+    assert tm2.set_manual(0, "") and not a2.manual and a2.cms_identity == tm2.cms.system_identity(0) == "pending"
+
+
+def test_operator_actions_journal_round_trip(tmp_path):
+    """The operator's actions recorded with their instants: saved and loaded; a headless replay applies each at its
+    instant, not before (the engine stopped there); a seek keeps those of instants up to its own; the radar journal
+    (version 7) keeps the actions applied and reads an older journal with none."""
+    from types import SimpleNamespace
+    from radar.loop import journal as lj
+    from radar.loop import operator as lop
+    log = lop.OperatorLog()
+    log.record(12.5, 0, "hostile")
+    log.record(30.0, 0, "")
+    log.record(20.0, 1, "neutral")
+    assert [e["t_s"] for e in log.entries] == [12.5, 20.0, 30.0]
+    assert log.state_at(25.0) == {0: "hostile", 1: "neutral"} and log.state_at(31.0) == {1: "neutral"}
+    fp = str(tmp_path / "m.operator.json")
+    assert lop.path_of(str(tmp_path / "m.json")) == fp
+    log.save(fp)
+    back = lop.OperatorLog.load(fp)
+    assert back.entries == log.entries
+    tm = _bare_tm()
+    x = np.array([1000.0, 0.0, 0.0, -1.0, 0.5, 0.0])
+    tm.tracks = {0: _trk(0, x, np.eye(6) * 1e-3, 0.0)}
+    eng = SimpleNamespace(t=12.0, cm=SimpleNamespace(tm=tm))
+    assert back.next_at(eng.t) == 12.5
+    assert back.apply_due(eng) == [] and not tm.tracks[0].manual          # (not before its instant)
+    eng.t = 12.5
+    done = back.apply_due(eng)
+    assert [(d["track"], d["identity"], d["t_applied_s"]) for d in done] == [(0, "hostile", 12.5)]
+    assert tm.tracks[0].manual and tm.cms.manual == {0: "hostile"}
+    eng.t = 30.0
+    done += back.apply_due(eng)                                       # (track 1 absent: skipped)
+    assert [(d["track"], d["identity"]) for d in done] == [(0, "hostile"), (0, "")] and not tm.cms.manual
+    back.truncate(20.0)
+    assert [e["t_s"] for e in back.entries] == [12.5, 20.0]
+    jp = str(tmp_path / "m.radar.npz")
+    lj.write(jp, {}, [], [], operator=done)
+    got = lj.read(jp)["operator"]
+    assert [(g["t_s"], g["track"], g["identity"]) for g in got] == [(12.5, 0, "hostile"), (30.0, 0, "")]
+    lj.write(jp, {}, [], [])
+    assert lj.read(jp)["operator"] == []

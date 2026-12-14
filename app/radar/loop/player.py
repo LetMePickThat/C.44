@@ -22,6 +22,10 @@ that instant first is held there)
 place at the same instants of scenario time as headless), each played step given to its meter; a restart (seek)
 adopts the live plan of the new instant at once.
 
+MANUAL-ID (user, 14 December 2026): RadarPlayer.classify(tid, identity) applies the operator's classification of a
+track at the engine's instant (radar/loop/operator.py) and records it with that instant (RadarPlayer.operator); a
+restart (seek) keeps the actions of instants up to its own.
+
 The wall clock is injectable (tests). Every public method of RadarPlayer takes its lock: the display thread may read
 while the worker advances. Uses radar/loop/ and radar/ only (never sim/): the engine comes from a factory.
 """
@@ -171,6 +175,11 @@ class RadarPlayer:
         with self._lock:
             eng = self._factory()
             t0 = max(0.0, float(t0_s))
+            from .operator import OperatorLog
+            if getattr(self, "operator", None) is None:
+                self.operator = OperatorLog()            # (MANUAL-ID: the play's operator actions)
+            else:
+                self.operator.truncate(t0)               # (a seek: the actions of later instants dropped)
             if t0 > 0.0:
                 eng.start_at(t0)                        # (the tasks started before t0 dropped: no look judged)
             self._eng = eng
@@ -203,6 +212,21 @@ class RadarPlayer:
             if pl is not None:                          # (RT-6: the live plan of the new instant adopted at once)
                 pl.reset()
                 pl.check(self._eng, float(self._eng.t), apply=self._hot_apply)
+
+    def classify(self, tid: int, identity: Optional[str]) -> bool:
+        """MANUAL-ID (user, 14 December 2026): the operator's classification of track tid (one of
+        cms.MANUAL_IDENTITIES; None / "": removed) applied at the engine's instant and recorded with it; the tracks
+        shown (and exported) refreshed at once. False when the engine has no such track (nothing recorded)."""
+        from .operator import apply
+        with self._lock:
+            eng = self._eng
+            if not apply(eng, tid, identity):
+                return False
+            self.operator.record(float(eng.t), int(tid), identity)
+            self._tracks = list(eng.cm.tm.snapshot(float(eng.t)))
+            if getattr(self, "_out", None) is not None:
+                self._out["tracks"] = self._tracks
+            return True
 
     def plan_result(self) -> Optional[dict]:
         """The result of the plan played now (the start plan or the last swapped in): its achieved figures shown

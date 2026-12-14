@@ -2374,6 +2374,7 @@ def test_every_parameter_is_read_by_the_code():
     import truth.propagate  # noqa: F401                               # phase 6: the truth (pass S2)
     import ui.common.sim_view  # noqa: F401                                # phase 6: the 3D views (Scenario Editor)
     ui.common.sim_view.shown_ship_name(None)                         # ownship.name: read when the ship's name is shown
+    import ui.common.radar_status_v2  # noqa: F401                         # RADAR STATUS V1 / V2: [tool.display] status_*
     import ui.common.maneuver_node  # noqa: F401                           # ... and their manoeuvre node
     import ui.common.timeline_window  # noqa: F401                         # step 5.5 B: imported lazily by the Results tab
     import radar.loop.plan  # noqa: F401                                   # 6.4-1: the plan identity of the radar run

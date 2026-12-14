@@ -360,6 +360,13 @@ returns the level and, for the display, its probable classes. Values [D].
 - Identity `cms.default_identity` = pending (user, 13 December 2026: a track is pending as long as neither the CMS
   nor the operator has adopted another identity; unknown is a result of the identification process). The track,
   its label and its S and Ku plots are drawn in the colour of that classification.
+- Manual classification (MANUAL-ID, user 14 December 2026): the operator classifies a track by hand (TAC DISP
+  right-click: friendly, hostile, suspect, neutral, unknown, or removed); `ProvisionalCMS.set_manual` keeps it per
+  track and it overrides the CMS's own identity in the threat scoring from the next evaluation (`Verdict.manual`,
+  `Verdict.system_identity`); a merge keeps the kept track's, else takes the merged one's; a dropped track loses it.
+  Each action is applied at the engine's instant and recorded with it (`radar/loop/operator.py`,
+  `<work file>.operator.json`); `sim/radar_run.run(operator=)` replays them at their instants (played = headless) and
+  the radar journal (version 7, `op.*`) keeps those applied. The label shows `hostile M`.
 
 ### 7.4 G4, display
 - The track label: `T7 L9 KU RV 0.81` (the most probable class and its probability, after the CMS's first answer).

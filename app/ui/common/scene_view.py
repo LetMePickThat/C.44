@@ -341,9 +341,9 @@ class DisplayBar(QWidget):
                                        tip=f"Their trajectories over t +/- {SCN_TRAIL_S:g} s, in their identity's colour")
         self.tg_scn_labels = uc.Toggle("labels", tip="Their names")
         # the orbits of the global view, as the Scenario Editor's (user, 12 November 2026: they could not be hidden);
-        # at start: the planned trajectory as the editor's global profile ([tool.display.view_global]); all orbits
-        # and the orbital velocity vector off (user, 12 November 2026)
-        prof = P.section("tool.display.view_global")
+        # at start: the planned trajectory as the editor's views' ([tool.display.view_common], VIEW-COMMON 14 Dec
+        # 2026); all orbits and the orbital velocity vector off (user, 12 November 2026)
+        prof = P.section("tool.display.view_common")
         self.tg_planned = uc.Toggle("planned trajectory", checked=bool(prof.get("planned_trajectory", True)),
                                     tip="Global view: each body's trajectory from t to the run's end")
         self.tg_all_orbits = uc.Toggle("Display celestial objects", checked=False,   # (off at start: user, 12 Nov 2026)

@@ -18,7 +18,11 @@ tool.display.rt.player_model), "mission_plans" (the current set;
 none: RULES LIGHT online, said), "light_online"; None: the former automatic rule (the mission plans when current, else
 RULES LIGHT online, said). Headless, the same RealTimePlans at the same check instants (played = headless).
 
+MANUAL-ID (user, 14 December 2026): run(operator=) replays the operator's actions recorded by the Player
+(radar/loop/operator.py, <work file>.operator.json) at their instants; the radar journal keeps those applied.
+
 Command line: python -m sim.radar_run <work file> [--seed N] [--t-end s] [--model realtime|plans|light] [--speed x]
+              [--operator [file]]
 """
 from __future__ import annotations
 
@@ -253,7 +257,7 @@ def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
         stage_cb: Optional[Callable[[str], None]] = None, seed: Optional[int] = None,
         t_end_s: Optional[float] = None, python: bool = False,
         replan_period_s: Optional[float] = None, model: Optional[str] = None,
-        speed: float = 0.0) -> Tuple[str, str]:
+        speed: float = 0.0, operator=None) -> Tuple[str, str]:
     """A run of the radar in the loop on the work file at path, headless at full speed (RMPv2 R1 f, mode A1): the
     engine (radar/loop/engine.py) advanced to the end of the scenario (or t_end_s), (radar journal, scoring file) written
     next to it. The progress (step n, elapsed, scenario time, looks, detections) goes to stage_cb and to
@@ -264,7 +268,10 @@ def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
     (RT-6, prepare's): "realtime" plays the real-time model (RealTimePlans: the engine run to each check instant, the
     live plan adopted in place there, the same code as the Player); speed: the speed its rate cap counts with, and
     the run paced at x speed at most in wall time (so that its background sky sees the Player's wall time); 0: as
-    fast as it goes, no rate cap."""
+    fast as it goes, no rate cap. operator (MANUAL-ID, user 14 December 2026): the operator's actions to replay (a
+    radar/loop/operator.OperatorLog, a list of its entries or the path of an operator file; None: none): the engine
+    stopped exactly at each one's instant and the action applied there, as the Player did (played = headless); those
+    applied are written in the radar journal (op.*)."""
     from radar.loop.engine import Engine, tables_cache_path
     from radar.loop.fastengine import FastEngine
     setup = prepare(path, progress_cb, stage_cb, seed, model=model)
@@ -299,6 +306,16 @@ def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
     lost = np.zeros(4, np.int64)
     conf_ecl = np.zeros(4, np.int64)
     trk_ev: list = []                               # gap F: the track events (opened / lost / dropped / level / mode)
+    from radar.loop import operator as lop           # MANUAL-ID: the operator's actions replayed at their instants
+    ops = (operator if isinstance(operator, lop.OperatorLog) else lop.OperatorLog.load(operator)
+           if isinstance(operator, str) else lop.OperatorLog(operator or ()))
+    op_done: list = []
+
+    def op_stop(t_stop: float) -> Tuple[float, bool]:
+        """(MANUAL-ID) The actions due now applied; t_stop brought to the next action's instant (True: so brought)."""
+        op_done.extend(ops.apply_due(eng))
+        t_o = ops.next_at(eng.t)
+        return (t_o, True) if t_o is not None and t_o < t_stop - 1e-9 else (t_stop, False)
     if rt is not None:                                     # RT-6: the real-time model, the Player's code
         rt.speed = float(speed)
 
@@ -318,7 +335,7 @@ def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
                          f"{rec['plan_wall_s']:.2f} s (waited {rec['wait_s']:.2f} s), "
                          f"{'adopted' if rec['changed'] else 'unchanged'}, sky age {rec['sky_age_s']:.0f} s")
             continue
-        seg = eng.run_to(min(t_end, t_c), 1.0, tick_rt)
+        seg = eng.run_to(op_stop(min(t_end, t_c))[0], 1.0, tick_rt)
         looks.extend(seg.looks)
         echoes.extend(seg.echoes)
         dets.extend(seg.detections)
@@ -335,7 +352,8 @@ def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
     while eng.t < t_end - 1e-9:
         if pre is not None:                                # mission plans: each at its instant
             t_k = pre.next_after(eng.t)
-            seg = eng.run_to(t_end if t_k is None else min(t_end, t_k), 1.0, tick)
+            t_stop, by_op = op_stop(t_end if t_k is None else min(t_end, t_k))
+            seg = eng.run_to(t_stop, 1.0, tick)
             looks.extend(seg.looks)
             echoes.extend(seg.echoes)
             dets.extend(seg.detections)
@@ -345,7 +363,7 @@ def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
             trk_ev.extend(getattr(seg, "track_events", ()))
             conf_ecl += np.asarray(getattr(seg, "conf_eclipsed", np.zeros(4)), np.int64)[:4]
             lost += np.asarray(getattr(seg, "lost", np.zeros(4)), np.int64)[:4]
-            if t_k is not None and t_k < t_end - 1e-9:
+            if t_k is not None and t_k < t_end - 1e-9 and not by_op:
                 if stage_cb:
                     stage_cb(f"mission plan of t = {t_k:g} s ({pre.whys.get(t_k, '')})")
                 eng = lr.swap_engine(eng, pre.load(t_k), t_k, setup.seed)
@@ -356,6 +374,7 @@ def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
         t_stop = t_end if t_k is None else min(t_end, t_k)
         if rpl is not None and rpl.attitude_deg > 0.0:
             t_stop = min(t_stop, eng.t + 1.0)              # (gap A4: the attitude checked every second)
+        t_stop, by_op = op_stop(t_stop)
         seg = eng.run_to(t_stop, 1.0, tick)
         looks.extend(seg.looks)
         echoes.extend(seg.echoes)
@@ -367,7 +386,7 @@ def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
         conf_ecl += np.asarray(getattr(seg, "conf_eclipsed", np.zeros(4)), np.int64)[:4]
         lost += np.asarray(getattr(seg, "lost", np.zeros(4)), np.int64)[:4]
         why = None
-        if rpl is not None and t_stop < t_end - 1e-9:
+        if rpl is not None and t_stop < t_end - 1e-9 and not by_op:
             if t_k is not None and abs(t_stop - t_k) <= 1e-9:
                 why = "period"
             elif rpl.attitude_due(t_ref, t_stop):
@@ -394,7 +413,8 @@ def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
     if rt is not None:
         rt.close()
     rp, sp = lj.radar_path(setup.path), scoring_path(setup.path)
-    lj.write(rp, meta, looks, echoes, dets, conf, trk_ev)
+    op_done.extend(ops.apply_due(eng))
+    lj.write(rp, meta, looks, echoes, dets, conf, trk_ev, op_done)
     write_scoring(sp, meta, setup.oracle.scoring)
     return rp, sp
 
@@ -413,15 +433,20 @@ def main(argv: List[str]) -> int:
                     help="the model played (RT-6): realtime (the live plan), plans (the current mission plans, else "
                          "RULES LIGHT online), light (RULES LIGHT online); default: the mission plans when current, "
                          "else RULES LIGHT online")
+    ap.add_argument("--operator", nargs="?", const="", default=None,
+                    help="replay the operator's actions (MANUAL-ID) of this file (default: <work file>.operator.json, "
+                         "the last play's)")
     ap.add_argument("--speed", type=float, default=0.0,
                     help="realtime: the speed of the rate cap and the pace of the run (x; 0: as fast as it goes)")
     a = ap.parse_args(argv)
+    from radar.loop.operator import path_of as op_path_of
     try:
         t0 = time.time()
         rp, sp = run(a.work_file, lambda s, f: print(f"[radar run] {s} {100 * f:.0f} %", flush=True),
                      lambda text: print(f"[radar run] {time.time() - t0:7.0f} s  {text}", flush=True),
                      seed=a.seed, t_end_s=a.t_end, python=a.python, replan_period_s=a.replan,
-                     model={"plans": "mission_plans", "light": "light_online"}.get(a.model, a.model), speed=a.speed)
+                     model={"plans": "mission_plans", "light": "light_online"}.get(a.model, a.model), speed=a.speed,
+                     operator=None if a.operator is None else (a.operator or op_path_of(a.work_file)))
     except (RadarRunError, lp.PlanError) as exc:
         print(f"[radar run] refused: {exc}")
         return 1

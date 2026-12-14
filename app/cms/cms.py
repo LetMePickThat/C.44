@@ -14,6 +14,10 @@ the radar's estimates, plus the L10 rule: a track at L9 whose class [cms] l10_cl
 that is closer than l10_range_km or reaches its closest approach within l10_tcpa_s; the low-threat cut-off
 (threat.s_drop for threat.t_drop_s) is its judgement too. It evaluates every [cms] period_s; its answer reaches the
 radar latency_s later (radar/loop/track.py). Deterministic (no draw): the same levels in both engines.
+
+MANUAL-ID (user, 14 December 2026): the operator's classification of a track (set_manual, from the TAC DISP menu
+through radar/loop/operator.py) overrides the CMS's own identity in the threat scoring (Verdict.manual); a merge keeps
+the kept track's, else takes the merged one's; a dropped track loses it.
 """
 from __future__ import annotations
 
@@ -41,6 +45,12 @@ CLASS_EXCLUDED = frozenset(str(c) for c in P.get("cms.class_excluded"))   # (ST:
 SEP_WINDOW_S = float(P.get("cms.sep_window_s"))
 DEFAULT_IDENTITY = str(P.get("cms.default_identity"))
 FLUCT_SD_DB = {"SW0": 0.0, "SW1/2": 5.57, "SW3/4": 3.49}     # spread in dB of the steady / chi2(2) / chi2(4) laws
+# MANUAL-ID (user, 14 December 2026): the identities the operator may give a track by hand (names, in the order of the
+# TAC DISP menu); each must be a threat.identity_weight key (the scoring reads it)
+MANUAL_IDENTITIES = ("friendly", "hostile", "suspect", "neutral", "unknown")
+_missing = [i for i in MANUAL_IDENTITIES if i not in th.identity_weights()]
+if _missing:
+    raise ValueError(f"{P.path}: threat.identity_weight lacks {', '.join(_missing)} (cms.MANUAL_IDENTITIES)")
 
 
 @dataclass(frozen=True)
@@ -131,6 +141,8 @@ class Verdict:
     score: float = math.nan
     class_probs: Optional[Mapping[str, float]] = None     # (G2) the CMS's probable classes, for the display
     identity: str = ""                  # the CMS's classification (pending until its rules or the operator's)
+    manual: bool = False                # (MANUAL-ID) identity is the operator's, not the CMS's own
+    system_identity: str = ""           # (MANUAL-ID) the CMS's own identity (what a removal of the manual one shows)
 
 
 class ProvisionalCMS:
@@ -144,18 +156,39 @@ class ProvisionalCMS:
         self.library = class_library()
         self.sep_mates: Dict[int, set] = {}              # (TM-1) the tracks a separation cue was raised with
         self.held: set = set()                           # (TM-1, D10) lost tracks the radar keeps: memory kept
+        self.manual: Dict[int, str] = {}                 # (MANUAL-ID) the operator's identity per track
+        self.own: Dict[int, str] = {}                    # (MANUAL-ID) the CMS's own identity, last evaluated
+
+    def set_manual(self, tid: int, identity: Optional[str]) -> None:
+        """(MANUAL-ID, user 14 December 2026) The operator's classification of track tid (one of MANUAL_IDENTITIES):
+        it overrides the CMS's own identity in the threat scoring from the next evaluation on; None or "": removed
+        (the CMS's own identity back)."""
+        if identity:
+            if identity not in MANUAL_IDENTITIES:
+                raise ValueError(f"manual identity {identity!r}: one of {', '.join(MANUAL_IDENTITIES)}")
+            self.manual[int(tid)] = str(identity)
+        else:
+            self.manual.pop(int(tid), None)
+
+    def system_identity(self, tid: int) -> str:
+        """(MANUAL-ID) The CMS's own identity of track tid at its last evaluation ("pending" before any)."""
+        return self.own.get(int(tid), "pending")
 
     def merged(self, keep: int, gone: int) -> None:
         """(TM-1, M4) The radar merged track gone into track keep (one object): keep's memory kept (a manoeuvre seen by
         either stays seen), gone's forgotten; the separation cue the pair raised is withdrawn (no cue for a merged
-        pair)."""
+        pair). (MANUAL-ID) keep keeps its manual identity, else takes gone's; gone's is forgotten."""
+        man = getattr(self, "manual", None)
+        if man is not None and gone in man:
+            man.setdefault(keep, man[gone])
         self.manoeuvred[keep] = self.manoeuvred.get(keep, False) or self.manoeuvred.get(gone, False)
         mates = self.sep_mates.get(keep, set())
         mates.discard(gone)
         if not mates:
             self.t_sep.pop(keep, None)
             self.sep_mates.pop(keep, None)
-        for d in (self.low_since, self.manoeuvred, self.t_sep, self.sep_mates):
+        for d in (self.low_since, self.manoeuvred, self.t_sep, self.sep_mates, getattr(self, "manual", {}),
+                  getattr(self, "own", {})):
             d.pop(gone, None)
         for m in self.sep_mates.values():
             m.discard(gone)
@@ -174,7 +207,11 @@ class ProvisionalCMS:
                 probs = classify(rp.char, self.library, self.manoeuvred[rp.tid])
             ch = rp.char or {}
             ts = self.t_sep.get(rp.tid)
-            ident = DEFAULT_IDENTITY if rp.char else "pending"
+            own = DEFAULT_IDENTITY if rp.char else "pending"
+            man = getattr(self, "manual", {}).get(rp.tid)      # (MANUAL-ID: the operator's overrides the CMS's)
+            if hasattr(self, "own"):
+                self.own[rp.tid] = own
+            ident = man or own
             tv = th.TrackView(r_km=rp.r_km, v_kmps=rp.v_kmps, class_probs=probs,
                               sigma_dcpa_km=rp.sigma_pos_km, identity=ident,
                               accel_z=float(ch.get("manoeuvre_z") or 0.0),
@@ -188,11 +225,12 @@ class ProvisionalCMS:
             self.low_since[rp.tid] = ls
             drop = th.LOW_THREAT if (ls is not None and t_s - ls >= float(P.get("threat.t_drop_s"))
                                      and not th.protected(lev)) else ""
-            out[rp.tid] = Verdict(lev, drop, float(thr.score), dict(probs), ident)
+            out[rp.tid] = Verdict(lev, drop, float(thr.score), dict(probs), ident, bool(man), own)
         live |= set(getattr(self, "held", ()))          # (TM-1, D10) a lost track kept by the radar: its memory kept
         for tid in [k for k in self.low_since if k not in live]:
             del self.low_since[tid]
-        for d in (self.manoeuvred, self.t_sep, self.sep_mates):
+        # (MANUAL-ID: a dropped track, neither reported nor held, loses its manual identity)
+        for d in (self.manoeuvred, self.t_sep, self.sep_mates, getattr(self, "manual", {}), getattr(self, "own", {})):
             for tid in [k for k in d if k not in live]:
                 del d[tid]
         self.seen &= live
