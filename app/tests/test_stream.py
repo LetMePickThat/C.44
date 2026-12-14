@@ -97,3 +97,28 @@ def test_worker_keeps_the_lead_and_stops():
         w.stop()
     assert not w.alive and w.error is None
     _same(w.stream.truth(), ref)
+
+
+def test_geometry_block_by_block_equals_whole():
+    """RTT-1 task 4: the geometry computed for each new block of records (1 s) as the stream advances equals the
+    geometry of the whole record computed at once (the journal's), field by field; a seek back drops the geometry
+    after the checkpoint and computes it again."""
+    import dataclasses
+    from truth import geometry as geo
+    sc = _scenario()
+    whole = geo.geometry(sc, prop.propagate(sc))
+    st = TruthStream(sc, with_geometry=True)
+    t, seeked = 0.0, False
+    while not st.done:
+        t += 1.0
+        st.advance_to(t)
+        if t == 200.0 and not seeked:
+            st.seek(77.0)
+            t, seeked = 77.0, True
+    g = st.geometry()
+    for f in dataclasses.fields(whole):
+        a, b = getattr(g, f.name), getattr(whole, f.name)
+        if isinstance(b, np.ndarray):
+            assert a.shape == b.shape and np.array_equal(a, b, equal_nan=True), f.name
+        else:
+            assert a == b, f.name

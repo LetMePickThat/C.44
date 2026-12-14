@@ -17,6 +17,8 @@ to the bit.
   ensure(t)     the same, named for the readers: the record covers t when it returns, unless the run ended before
   seek(t)       back to the last checkpoint at or before t (a seek forward is advance_to)
   truth()       the record so far (truth.propagate.Truth, views that grow)
+  geometry()    the geometry of the record so far (truth.geometry.Geometry at every recorded instant, as the journal's),
+                computed block by block as the record grows (with_geometry, RTT-1 task 4)
 
 Task 1 of RTT-1: in the caller's thread, no worker yet (task 3), no shared memory yet (task 7).
 """
@@ -30,11 +32,12 @@ from truth.propagate import LiveSim, Truth
 class TruthStream:
     """The scenario's truth advanced on demand (RTT-1 task 1)."""
 
-    def __init__(self, sc: dict):
+    def __init__(self, sc: dict, with_geometry: bool = False):
         self.sc = sc
         self.sim = LiveSim(sc)
         self.duration = self.sim.duration
         self.epoch = 0
+        self.geo: Optional[GeometryStream] = GeometryStream(self) if with_geometry else None
 
     # ------------------------------------------------------------------ state
     @property
@@ -59,6 +62,8 @@ class TruthStream:
         t = min(float(t), self.duration)
         while not sim.done and self.t_avail < t - 1e-9:
             sim.advance_to(max(t, sim.t + sim.dt))       # (the record lags the states by up to one log step)
+        if self.geo is not None:
+            self.geo.update()
         return self.t_avail
 
     def ensure(self, t: float) -> bool:
@@ -75,6 +80,8 @@ class TruthStream:
             ck = sim.checkpoint_before(t)
             sim.restore(ck)
             self.epoch += 1
+            if self.geo is not None:
+                self.geo.truncate(sim.j_log)
         return self.advance_to(t)
 
     # ------------------------------------------------------------------ read
@@ -82,11 +89,78 @@ class TruthStream:
         """The record so far (views of the record arrays, valid up to t_avail)."""
         return self.sim.truth()
 
+    def geometry(self):
+        """The geometry of the record so far (with_geometry; views valid up to t_avail)."""
+        return self.geo.view()
+
     def checkpoint_t(self, t: float) -> Optional[float]:
         """The instant of the checkpoint a seek to t would restore (None when t is ahead of the propagated time)."""
         if t >= self.sim.t - 1e-9:
             return None
         return float(self.sim.checkpoint_before(t)["t"])
+
+
+# ---------------------------------------------------------------------- the geometry block by block (RTT-1 task 4)
+class GeometryStream:
+    """The geometry (truth.geometry.geometry) of a stream's recorded instants, computed for each new block of records
+    as the record grows and kept in arrays sized for the whole run (the record's own size): the same values as the
+    geometry of the whole record computed at once (journal, sim/run.py). An instant's geometry is computed once the
+    next record exists (the ship's rotation and the attitudes interpolate up to it): it covers t_avail minus one
+    record interval while the run goes on, t_avail at its end (t_geo)."""
+
+    def __init__(self, stream: "TruthStream"):
+        self.stream = stream
+        self.n = 0                                       # records whose geometry is computed
+        self.arrays: Optional[dict] = None
+        self.static: Optional[dict] = None
+
+    def _alloc(self, g) -> None:
+        import dataclasses
+        import numpy as np
+        n_log = len(self.stream.sim.t_log)
+        self.arrays, self.static = {}, {}
+        for f in dataclasses.fields(g):
+            v = getattr(g, f.name)
+            if isinstance(v, np.ndarray) and f.name != "rcs_offset_db" and v.ndim >= 1:
+                a = np.empty((n_log,) + v.shape[1:], v.dtype)
+                self.arrays[f.name] = a
+            else:
+                self.static[f.name] = v
+
+    def update(self) -> None:
+        """The geometry of the records written since the last call."""
+        from truth import geometry as geo
+        sim = self.stream.sim
+        j = sim.j_log if sim.done else sim.j_log - 1    # (an instant's geometry interpolates the ship's rotation and
+        if j <= self.n:                                  # the attitudes up to the next record: wait for it)
+            return
+        g = geo.geometry(self.stream.sc, sim.truth(), sim.t_log[self.n:j])
+        if self.arrays is None:
+            self._alloc(g)
+        for k, a in self.arrays.items():
+            v = getattr(g, k)
+            if v is not None:
+                a[self.n:j] = v
+        self.n = j
+
+    @property
+    def t_geo(self) -> float:
+        """The last instant whose geometry is computed (-inf: none yet)."""
+        return float(self.stream.sim.t_log[self.n - 1]) if self.n else float("-inf")
+
+    def truncate(self, j: int) -> None:
+        """A seek back: the geometry after the record j dropped (computed again as the record grows)."""
+        self.n = min(self.n, j)
+
+    def view(self):
+        """truth.geometry.Geometry of the records computed so far (views of the arrays)."""
+        from truth.geometry import Geometry
+        if self.arrays is None:
+            self.update()
+        n = self.n
+        kw = dict(self.static)
+        kw.update({k: a[:n] for k, a in self.arrays.items()})
+        return Geometry(**kw)
 
 
 # ---------------------------------------------------------------------- kernels warmed up at load (RTT-1 task 2)

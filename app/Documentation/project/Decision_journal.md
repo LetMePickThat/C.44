@@ -4022,3 +4022,10 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   idle_ms wait at the lead, `lag` (TRUTH LAG under lead_min_s), pause / resume / stop, seek and ensure under its lock,
   errors kept for the owner. Keys `[sim.stream]` lead_s 10 s, lead_min_s 2 s, chunk_s 1 s, idle_ms 5 ms ([D]) in
   `radar_system.toml`. Test `test_worker_keeps_the_lead_and_stops` passed.
+- Task 4 (part 1): `truth/stream.GeometryStream` (TruthStream(with_geometry=True)): the geometry of each new block of
+  records, kept in arrays sized for the run, truncated by a seek back; same bits as the whole geometry (test
+  `test_geometry_block_by_block_equals_whole` passed). An instant's geometry waits for the NEXT record (the ship's
+  rotation in the array velocity and the attitudes interpolate up to it): it covers t_avail minus one record while
+  the run goes on (`t_geo`); computed at t_avail it differed (range rate 0.5 m/s, a launched RV's aspect). Cost per
+  call measured: RV_ATTACK 1.3 ms (1 record) / 2.5 ms (10), MASS_RAID 10.2 / 12.7 ms; whole run 0.36 ms per record:
+  the per-object set-up of each call dominates (at x100 with 1 s blocks, MASS_RAID ~1 s of CPU per wall second).
