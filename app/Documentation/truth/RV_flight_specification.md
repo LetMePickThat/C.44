@@ -267,6 +267,14 @@ A new list `"launches"` under the ship and under an object of class SHIP:
 - numbering: k = 0, 1, ... over the launcher's launches in list order (`scenario.launched_rvs`), as the members of a
   group; the ids of the objects and groups may no longer contain "/" (reserved);
 - an object id renamed in the editor: the launch targets follow, its RVs' ids included (`rename_refs`);
+- **guidance and attitude toward a launched RV (user, 14 December 2026)**: a manual `pn` manoeuvre of the ship, an
+  object or a group (`"target"`), and an attitude waypoint of type `"target"` (`"id"`), may also name a launched RV
+  `<launcher>/RV#<k>`, with the same exclusions as a launch: never the row itself nor one of its own RVs (an RV of
+  the same side is allowed). The guidance waits for the RV to exist (before its launch) and stops as for any target
+  once it is gone; an attitude waypoint may not start before the RV's appearance (launch time plus salvo delay,
+  `scenario.validate`), and an RV gone afterwards logs "target missing" as an absent object. The editor offers the
+  launched RVs (shown names) in the pn target and attitude target choices (`ScenarioTab.pn_targets`, `_other_rvs`);
+  the pn target is a choice since then, no longer a free text;
 
 - each launched RV becomes a row of its own, class RV, identity inherited from the ship;
 - **identifier (settled by the user, 6 December 2026)**: internal id built from the **stable id of the launching

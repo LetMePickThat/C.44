@@ -9,7 +9,9 @@ ATTITUDE -- attitudes flown by waypoints (roadmap step 6.3, pass S3a; framing G1
              "attitude": ATTITUDE}
   ATTITUDE  {"type": "fixed", "frame": "orbital" | "inertial", "yaw_deg", "pitch_deg", "roll_deg"}
           | {"type": "prograde" | "retrograde" | "normal+" | "normal-" | "radial_out" | "radial_in", "roll_deg"}
-          | {"type": "target", "id": object id ("ship" for an object aiming at the ownship), "roll_deg"}
+          | {"type": "target", "id": object id ("ship" for an object aiming at the ownship) or a launched RV
+             "<launcher>/RV#<k>" not of the body's own (user, 14 December 2026), "roll_deg"}
+             (the target must exist at the waypoint's time: an RV from its launch; once gone, "target missing")
 
 Axes of a flying body (user): Z the roll axis (the nose; the four radar faces of the ownship lie around it, the ship
 frame of step 3.0), the XZ plane its "horizontal" (roll 0 = wings flat), the attitude measured against the orbital
@@ -225,8 +227,8 @@ def validate(wps, tag: str, err: List[str], duration: float, targets: Dict[str, 
         if a["type"] == "target":
             oid = a.get("id")
             if oid == self_id or oid not in targets:
-                err.append(f"{tg}.attitude: target '{oid}' is not an object of the scenario"
-                           + (" (itself)" if oid == self_id else ""))
+                err.append(f"{tg}.attitude: target '{oid}' is not an object of the scenario nor a launched RV "
+                           f"of another launcher" + (" (itself)" if oid == self_id else ""))
             elif isinstance(t, (int, float)) and targets[oid] > float(t) + 1e-9:
                 err.append(f"{tg}.attitude: target '{oid}' appears at {targets[oid]:g} s, after this waypoint")
 

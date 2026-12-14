@@ -396,7 +396,9 @@ class FastEngine:
         w = _time.perf_counter()
         base = {k: v for k, v in plan.items() if k != "mission"}
         from radar.estimate import rules as _rules
-        self.inputs = _replace(self.inputs, plan=base, meta=dict(self.inputs.meta, plan_t_s=float(plan.get("t_s", t_s)),
+        p_t = plan.get("t_s")                         # (a plan of no instant, "t_s": None: the engine's present)
+        self.inputs = _replace(self.inputs, plan=base, meta=dict(self.inputs.meta,
+                                                                plan_t_s=float(t_s if p_t is None else p_t),
                                                                 planner=_rules.planner_of(plan.get("result"))))
         pp, res, new = prepared["pp"], prepared["res"], prepared["new"]
         mis = plan.get("mission") or {"global": {}, "sectors": []}

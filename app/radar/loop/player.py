@@ -234,7 +234,8 @@ class RadarPlayer:
         with self._lock:
             rep = self._eng.hot_update(plan, mission_resolved, rows_of, handover, prepared)
             self._shapes = None
-            self.plan_t_s = float(plan.get("t_s", self._eng.t))
+            p_t = plan.get("t_s")                     # (a plan of no instant, "t_s": None: the engine's present)
+            self.plan_t_s = float(self._eng.t if p_t is None else p_t)
             self._rev_new_plan()
             return rep
 

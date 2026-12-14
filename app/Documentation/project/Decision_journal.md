@@ -3696,3 +3696,44 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   written; `PLOT_SIZE_PX` buried in `ui/common/sim_view.py`; `radar_status.py` writes its amber and red by hand; L10
   never tests the hostile identity its wording names; `tools/sinc/s1_engine.py` expects the plan rebuild the play no
   longer does; the test fingerprint does not hash `truth/`. `tools/sinc/report.py` pointed at the new folder.
+
+### 14 December 2026: failures of the N3 of 14 December, revisit phase [D] #41 revised
+
+- **Diagnosis** of the 8 failures of the N3 run on bbf2bc3, then fixes approved by the user and the named fast tests run
+  one by one, all passing:
+  - `radar/loop/fastengine.py` `hot_update` and `radar/loop/player.py` `RadarPlayer.hot_update`: `float(plan.get("t_s",
+    t))` raised on a plan whose `"t_s"` is `None` (a plan of no instant); now the engine's present instant.
+  - `test_rt30`: the RT-6b background sky has one slot per volume and relief, so its key has a 4th element; test brought
+    to it.
+  - `test_rt5_handover`: the handover was right (lost off = lost on + handed); the "same schedule" sum left out the
+    looks still pending at the step's end, which differ when a look is handed over instead of lost; the pending looks
+    now counted on both sides.
+  - `test_rt6_a_scan_laid_again`: the test's box volume, turned 30 deg, was laid on a new lattice, so every pointing was
+    appended (already laid at the present attitude) and `_relaid` had nothing to turn; the test now lays the same scans
+    again (pointings reused, checked) and the expected difference shows.
+  - `test_sim_view_offscreen`: stale since 13 December (skybox off at start in every view, no truth trail, array axes
+    removed, 23f7516); expectations brought to the decisions.
+  - `test_instant_profile_prices_the_tracks_by_the_step_3_3_model`: no code nor test change; the frozen exact value
+    predates c99e242 (repointing acceleration 15 -> 7.9 deg/s2, lower Ku nav losses); the N3's exact case already gives
+    the test's value bit for bit. Fixed by the pending refreeze, with `test_verdict_on_the_frozen_missions`.
+- **[D] #41 revised** (user, 14 December 2026, option B against keeping the release): at a hot update, the wait to a
+  matched source's next release is scaled to its new period, `next = t + (next - t) x P_new / P_old` (Poisson sources
+  keep their own rescaling of the remaining draws). Reason: with the release kept, an operator speeding a search up
+  waited up to one former period before any effect (seen in `test_rt5_reused_dwells`: after g = 2 then back, no look
+  for 0.6 s). An update that changes no period is unchanged (`test_rt5_hot_update_with_the_plan_in_play_changes_nothing`
+  passing). Engine scheduling only: no RF value, no MODEL_VERSION change (as RT-5 / RT-6); code fingerprint changed.
+
+### 14 December 2026: pn guidance and target attitude toward a launched RV
+
+- **User, 14 December 2026**: RVs must be able to be fired at other RVs. Launches already could (E1-4, 6 December); the
+  gap was (a) the manual pn manoeuvre and the target attitude, which could not name a launched RV. Same-side targets
+  and RVs that launch RVs: not wanted (normal as is). The Scenario Editor's interface for friendly RVs: to plan
+  (task RV-FRIEND-UI).
+- Decisions [D] approved by the user: the exclusions are those of the launches (the row itself and its own RVs);
+  a target RV not launched yet or gone: guidance waits / stops as today; the target attitude follows the same rule,
+  and a waypoint before the RV's appearance is refused.
+- `truth/scenario.py` validation, `truth/attitude.py` message, `ui/common/scenario_tab.py`: the pn target becomes a
+  choice list (it was free text); a new pn of the ship now defaults to the first valid target (it defaulted to the
+  ship itself, which the validation refuses; user OK). Propagation unchanged (launched RVs are rows; guidance engages
+  only while the target is active). Tests `test_pn_and_attitude_target_launched_rv` (new) and `test_action_list`
+  passing.

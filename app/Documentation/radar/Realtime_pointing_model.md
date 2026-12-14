@@ -602,8 +602,10 @@ relief age display, the live model as the Player's default. No ui/ file is touch
    tasks in the queues, the slots, the pauses, the faces' heat and shedding, the injected confirmation stages are kept
    as they are. Search frames identical to those in play are reused (same indices): an update that changes nothing
    leaves the scheduler bit-identical.
-3. **Revisit phase** ([D] #41): a search source whose frames changed keeps its next release instant and its lattice
-   shift counter; its dwell index goes to the same fraction of the new frame (idx_new = floor(idx_old x n_new /
+3. **Revisit phase** ([D] #41, revised by the user on 14 December 2026): a matched source's wait to its next release
+   is scaled to its new period (next = t + (next - t) x P_new / P_old: a faster revisit acts at once, a slower one
+   postpones; formerly the release instant was kept, so a speed-up waited up to one former period); a search source
+   whose frames changed keeps its lattice shift counter; its dwell index goes to the same fraction of the new frame (idx_new = floor(idx_old x n_new /
    n_old)). Reason: the bit-reversed Morton order is prefix-uniform, so the fraction of a frame done is the fraction
    of the volume's directions visited this revisit, whatever the lattice; the next dwell then comes on time.
 4. **Pointing table append-only** ([D] #43): the pointings of new frames are appended (the dwells already released and
@@ -657,7 +659,7 @@ relief age display, the live model as the Player's default. No ui/ file is touch
 |---|---|---|---|
 | 39 | `relattice_deg` | 5 deg | #14 of section 6; 5 deg is about 1/12 of the scan limit, the turned lattice keeps its spacing (the look-by-look rotation is exact) |
 | 40 | `handover` | on | gap A3: a look beyond its face's limit is seen by the next face; off gives the former "lost by rotation" (comparison) |
-| 41 | Revisit phase | next release and lattice shift kept, dwell index at the same fraction of the new frame | 11.2 point 3 |
+| 41 | Revisit phase | wait to the next release scaled to the new period (user, 14 Dec 2026; formerly kept), lattice shift kept, dwell index at the same fraction of the new frame | 11.2 point 3 |
 | 42 | In-flight work | completed on its pointings, judged with the new tables, counted | the dwells are ms long, the listening windows < 0.1 s |
 | 43 | Pointing table | append-only, compacted at a restart; a dwell whose pointings are already in the table (same directions, face, frequency, beam width, bin, volume, waveform) reuses them (added while coding, see 11.4) | the indices held by the queues, the pending looks and the Player stay valid; without the reuse the table grew by a whole scan at each re-laid lattice (TEST_MOON_VELOCITY_FRAME: 26 k -> 158 k pointings in 20 s) |
 | 44 | Tracking section of a live plan | carried from the plan in play; the false alarms per pointing from the live plan (per bin: independent cells x Pfa, the tracking budget's formula) | the tracking budget is 68-85 s (10.1); the confirmation specifications depend on the volume's requirement, not on the attitude |

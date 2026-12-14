@@ -95,7 +95,7 @@ def test_rt30_background_sky_gives_the_last_finished_result_and_its_age():
         assert bg.get(sec, sph, m, 2.77, sky0, 11.0)[3] == 0.0 and bg.stats["fresh"] == 1
         (s1, k1), _se, _m, age1 = bg.get(sec, sph, m, 2.77, sky1, 15.0)
         assert s1 is s0 and age1 == 0.0      # (the previous result while the new one is computed; stale from t = 15)
-        bg._jobs[("A", "S", 2.77)][1].result(timeout=120)
+        bg._jobs[("A", "S", 2.77, False)][1].result(timeout=120)   # (RT-6b: one slot per volume and relief)
         (s2, k2), _se, _m, age2 = bg.get(sec, sph, m, 2.77, sky1, 16.0)
         assert age2 == 0.0
         (sx, kx), _sx = ls.volume_sky(ls.LiveSky(0.0, 0.0), sec, sph, m, 2.77, sky1)
@@ -243,6 +243,8 @@ def test_rt5_reused_dwells_append_no_pointing(small_plan, tmp_path):
     mission, res = small_plan
     tp = str(tmp_path / "t.tables.pkl")
     e = fe.FastEngine(_fast_inputs(res), mission, seed=7, tables_path=tp)
+    e.cm.secs.clear()                         # (the scheduler alone: no confirmation, no false alarm)
+    e.p_fa[:] = 0.0
     e.advance(0.5)
     n0 = len(e.sched.p_sector)
     e.hot_update({"version": 1, "t_s": 0.5, "mission_sig": "g2", "result": _reuse(res, 2.0), "mission": mission})
@@ -266,14 +268,18 @@ def test_rt5_handover_gives_lost_looks_to_the_face_that_sees_them(small_plan, tm
     nav = _spin_nav(6.0)
     off = fe.FastEngine(_frame_inputs(res, nav), inert, seed=4, tables_path=tp)
     on = fe.FastEngine(_frame_inputs(res, nav), inert, seed=4, tables_path=tp)
-    on.hot_update(dict(on.inputs.plan, mission=inert), handover=True)
+    off.hot_update(dict(off.inputs.plan, mission=inert), handover=False)   # (both through the same update: only
+    on.hot_update(dict(on.inputs.plan, mission=inert), handover=True)      # the handover differs)
     for e_ in (off, on):                              # (no confirmation, no false alarm: the same schedule)
         e_.cm.secs.clear()
         e_.p_fa[:] = 0.0
     so, sn = off.advance(12.0), on.advance(12.0)
     assert int(so.lost.sum()) > 0 and int(sn.handed.sum()) > 0
     assert int(so.lost.sum()) == int(sn.lost.sum()) + int(sn.handed.sum())
-    assert so.n_looks + int(so.lost.sum()) == sn.n_looks + int(sn.lost.sum())
+    # (the same schedule: the looks judged, lost or still pending at the step's end -- a look handed over instead of
+    # lost may be pending, its decision after the step)
+    assert (so.n_looks + int(so.lost.sum()) + len(off._pend["t"])
+            == sn.n_looks + int(sn.lost.sum()) + len(on._pend["t"]))
 
 
 def test_rt5_turn_code_and_background_relief():
@@ -551,10 +557,14 @@ def test_rt6_a_scan_laid_again_is_turned_from_the_present_attitude(small_plan, t
         e.advance(5.0)
         m5 = copy.deepcopy(inert)
         m5["global"]["nav"] = [{"q_ship_to_icrf": nav(5.0)["q_ship_to_icrf"]}]
-        plan = dict(e.inputs.plan, mission=m5, t_s=5.0)
+        # the same lattice laid again (its scans given): the dwells reused, so their pointings keep the attitude they
+        # were laid at unless "_relaid" turns them (a scan recomputed on the turned box would append new pointings,
+        # laid at t = 5 s in both cases)
+        plan = dict(e.inputs.plan, mission=m5, t_s=5.0, scans=e.sched.scans)
         if relaid:
             plan["_relaid"] = [inert["sectors"][0]["id"]]
-        e.hot_update(plan, handover=False)
+        rep = e.hot_update(plan, handover=False)
+        assert rep["pointings_added"] == 0                 # (the reused pointings, [D] #43)
         if relaid:
             s = e.sched
             sel = np.flatnonzero(s.live_pointings() & (np.asarray(s.p_sector) == 0))

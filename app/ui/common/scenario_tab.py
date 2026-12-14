@@ -86,8 +86,7 @@ MANOEUVRE_FIELDS: Dict[str, List[Field]] = {
              _f("frame", "axes", "choice", choices=("pnr", "rtn", "inertial"), names=FRAME_NAMES)],
     "singer": [],
     "pn": [_f("n", "guidance gain", min=0.1, default=float(P.get("sim.pn_n"))), _f("start_range_km", "start below range (km, or empty: time)", "json"),
-           _f("t_s", "start time (s, or empty: range)", "json"),
-           _f("target", "target (ship, an object, <group>#k)", "text", default="ship")],
+           _f("t_s", "start time (s, or empty: range)", "json")],   # + its target, a choice (ActionList)
 }
 MANOEUVRE_DEFAULTS = {"impulse": {"type": "impulse", "t_s": 0.0, "dv_mps": [0.0, 0.0, 0.0], "frame": "pnr"},
                       "burn": {"type": "burn", "t_s": 0.0, "duration_s": 10.0, "accel_mps2": [0.0, 0.0, 0.0],
@@ -447,14 +446,16 @@ class ActionList(QWidget):
                  duration: Callable[[], float] = float, parent=None, flies: bool = False,
                  optional_attitude: bool = True, default_t: Optional[Callable[[], float]] = None,
                  names: Callable[[], Dict[str, str]] = dict, launcher: Optional[Callable[[], Optional[str]]] = None,
-                 launch_targets: Callable[[], List[str]] = list):
+                 launch_targets: Callable[[], List[str]] = list, pn_targets: Callable[[], List[str]] = list):
         # flies: attitude actions offered; on_select(m): the manoeuvre shown (None: none), its node in the 3D views;
         # on_values(): its values changed in the box; default_t(): the time of a new impulse or burn (the playback time);
         # names(): id -> name shown (the ship by its current name, user 8 November 2026); launcher(): "ship" or the
         # object's id when the body may launch RVs (None: it may not; its launches, if any, stay shown so that
-        # they can be removed, E1-5); launch_targets(): the targets offered to its launches (E1-4)
+        # they can be removed, E1-5); launch_targets(): the targets offered to its launches (E1-4); pn_targets():
+        # those offered to its terminal guidance (launched RVs included, user 14 December 2026)
         super().__init__(parent)
         self.launcher, self.launch_targets = launcher or (lambda: None), launch_targets
+        self.pn_targets = pn_targets
         self.names = names
         self.owner, self.on_change, self.targets, self.duration = owner, on_change, targets, duration
         self.optional_attitude, self.default_t = optional_attitude, default_t
@@ -629,7 +630,11 @@ class ActionList(QWidget):
             self.on_select(m)
 
     def _manoeuvre_form(self, m: dict) -> None:
-        form = FormWidget(MANOEUVRE_FIELDS[m["type"]], m)
+        fields = list(MANOEUVRE_FIELDS[m["type"]])
+        if m["type"] == "pn":                          # its target: every row the validation accepts (as a launch's)
+            fields.append(_f("target", "target", "choice", choices=self.pn_targets, names=self.names, default="ship"))
+        before = copy.deepcopy(m)
+        form = FormWidget(fields, m)
         self.form = form
 
         def tint():                                    # the vector's boxes in the node's handles' colours
@@ -646,6 +651,9 @@ class ActionList(QWidget):
                 self.on_values()
         form.changed.connect(changed)
         self.form_area.addWidget(form)
+        if m != before:                              # the form settled a target not offered: validated
+            self._set_row(self._row_of(m))
+            self.on_change()
 
     def _launch_form(self, la: dict) -> None:
         """A launch's form (E1-1): time, count, target (every row the validation accepts, E1-4), the block for the
@@ -1417,20 +1425,35 @@ class ScenarioTab(QWidget):
                                   self._changed))
         ship.setdefault("attitude", copy.deepcopy(att.DEFAULT_SHIP))
         # manoeuvres as any object's (user, 29 October 2026)
-        lay.addWidget(_actions_box(self._action_list("ship", ship, lambda: [x.get("id") for x in self.sc.get("objects", [])],
-                                                     optional_attitude=False, launcher=lambda: "ship")))
+        # attitude targets: the objects and the RVs launched by the others (user, 14 December 2026)
+        lay.addWidget(_actions_box(self._action_list("ship", ship, lambda: ([x.get("id") for x in self.sc.get("objects", [])]
+                                                                            + self._other_rvs("ship")),
+                                                     optional_attitude=False, launcher=lambda: "ship",
+                                                     pn_targets=lambda: self.pn_targets({"ship"}))))
         return box
 
-    def launch_targets(self, launcher: Optional[str]) -> List[str]:
-        """Every target a launch of launcher may aim at (E1-4, as validate): the ownship, the objects, the group
-        members, the RVs launched by the other ships; never the launcher itself nor its own RVs."""
+    def _all_targets(self) -> List[str]:
+        """Every row a launch or a guidance may name: the ownship, the objects, the group members, the launched RVs."""
         out = ["ship"] + [o.get("id") for o in self.sc.get("objects", []) if isinstance(o.get("id"), str)]
         for g in self.sc.get("groups", []):
             n = g.get("n")
             if isinstance(g.get("id"), str) and isinstance(n, int) and not isinstance(n, bool):
                 out += [f"{g['id']}#{k}" for k in range(max(n, 0))]
-        out += [kid for kid, _o, _j, _la in scn.launched_rvs(self.sc)]
-        return [x for x in out if x != launcher and scn.launcher_of(x) != launcher]
+        return out + [kid for kid, _o, _j, _la in scn.launched_rvs(self.sc)]
+
+    def launch_targets(self, launcher: Optional[str]) -> List[str]:
+        """Every target a launch of launcher may aim at (E1-4, as validate): the ownship, the objects, the group
+        members, the RVs launched by the other ships; never the launcher itself nor its own RVs."""
+        return [x for x in self._all_targets() if x != launcher and scn.launcher_of(x) != launcher]
+
+    def pn_targets(self, own: set) -> List[str]:
+        """Every target the terminal guidance of a row may aim at (as validate, user 14 December 2026): as a
+        launch's, own the row's ids (an object's id, a group's members, "ship"): never one of them nor their RVs."""
+        return [x for x in self._all_targets() if (scn.launcher_of(x) or x) not in own]
+
+    def _other_rvs(self, own: Optional[str]) -> List[str]:
+        """The launched RVs a body may aim its attitude at: all but its own (user, 14 December 2026)."""
+        return [kid for kid, owner, _j, _la in scn.launched_rvs(self.sc) if owner != own]
 
     def _names(self) -> Dict[str, str]:
         """id -> name shown: the ownship by its name, its RVs as <name>/RV#<k> (the ids stay "ship/RV#<k>")."""
@@ -1442,16 +1465,18 @@ class ScenarioTab(QWidget):
         return out
 
     def _action_list(self, row_id: str, owner: dict, targets: Optional[Callable[[], List[str]]] = None,
-                     optional_attitude: bool = True, launcher: Optional[Callable[[], Optional[str]]] = None
-                     ) -> "ActionList":
+                     optional_attitude: bool = True, launcher: Optional[Callable[[], Optional[str]]] = None,
+                     pn_targets: Callable[[], List[str]] = list) -> "ActionList":
         """The actions of the ship, an object or a group (its first member), linked to the manoeuvre node of the 3D
         views (user, 29 October 2026): the manoeuvre chosen shows its node; the node's edits show in the box. targets:
-        what the body can aim at when it flies waypoints (None: it does not)."""
+        what the body can aim at when it flies waypoints (None: it does not); pn_targets: what its terminal guidance
+        can aim at."""
         ml = ActionList(owner, self._changed, targets or list, self._duration, flies=targets is not None,
                         optional_attitude=optional_attitude,
                         default_t=lambda: float(getattr(self.preview, "t", 0.0)),
                         names=self._names, launcher=launcher,
-                        launch_targets=lambda: self.launch_targets(launcher() if launcher is not None else None))
+                        launch_targets=lambda: self.launch_targets(launcher() if launcher is not None else None),
+                        pn_targets=pn_targets)
 
         def on_edit(final: bool) -> None:
             ml.refresh()
@@ -1519,14 +1544,21 @@ class ScenarioTab(QWidget):
                                       o, "state", "type", self._changed))
         targets = None
         if kind == "objects" and o.get("class") in att.FLYING_CLASSES:     # none: the class's default attitude (G5)
-            # the ship (shown by its name) and the other objects by their current ids; not the groups (the
-            # validation refuses them as attitude targets)
-            targets = lambda: ["ship"] + [x.get("id") for x in self.sc.get("objects", []) if x is not o]  # noqa: E731
+            # the ship (shown by its name) and the other objects by their current ids, the RVs launched by the
+            # others (user, 14 December 2026); not the groups (the validation refuses them as attitude targets)
+            targets = lambda: (["ship"] + [x.get("id") for x in self.sc.get("objects", []) if x is not o]  # noqa: E731
+                               + self._other_rvs(o.get("id")))
         # RV launches (E1): a SHIP object launches; another class keeps its launches shown, the validation
         # refusing them, to be removed (E1-5)
         launcher = (lambda: o.get("id")) if kind == "objects" and o.get("class") in scn.LAUNCH_CLASSES else None
+        def own() -> set:                              # the row's ids: the object, or the group's members
+            if kind == "objects":
+                return {o.get("id")}
+            n = o.get("n")
+            return {f"{o.get('id')}#{k}" for k in range(n if isinstance(n, int) and not isinstance(n, bool) else 0)}
         lay.addWidget(_actions_box(self._action_list(o.get("id", "") if kind == "objects" else f"{o.get('id', '')}#0",
-                                                     o, targets, launcher=launcher)))
+                                                     o, targets, launcher=launcher,
+                                                     pn_targets=lambda: self.pn_targets(own()))))
         return box
 
     # ------------------------------------------------------------------ changes and validation

@@ -1035,3 +1035,20 @@ REFROZEN from the computed cases (update_snapshots.py, the 10 cases) with the us
   TEST_MOON_RV_ATTACK document tests waiting for the mission plans (the parameter file changed).
 REFROZEN from the computed cases (update_snapshots.py, the 10 cases) on the user's instruction ("Lancer, et
 refiger").
+
+## 14 December 2026 (evening) -- repointing acceleration 7.9 deg/s2 (c99e242), REFROZEN
+
+- Cause of the differences: `repointing.accel_max_dps2` 15 -> 7.9 deg/s2 (c99e242, 13 December 2026), not refrozen
+  since; it enters the navigation pointing and lever losses of every band, squared: Ku look energy about -3.7 % (track
+  init -5.1 %, KV track energy fraction of mission_synthetic_mix 1.6391e-5 -> 1.5581e-5), S ranges +0.06 %; the
+  verdict recomputed by test_verdict_on_the_frozen_missions differed from the frozen one on the Ku repointing rows;
+  no mission changes state (mission_example OK -> OK).
+- N3 of 14 Dec (bbf2bc3, 138 min): all 10 cases differ (ranges +0.06 %, Ku time up to -3.65 %, impact report
+  `tests/.impact_last.md`); test_verdict_on_the_frozen_missions and
+  test_instant_profile_prices_the_tracks_by_the_step_3_3_model failed on these frozen values only (the N3's exact
+  case gives the test's value bit for bit).
+- Code changed since that N3, none of it read by the snapshot cases: RV rename (41bccf5), documentation paths
+  (c5024ff), the hot update of the play (radar/loop: plan t_s None, revisit phase [D] #41 scaled), truth/ pn and
+  attitude targets toward launched RVs.
+REFROZEN from the computed cases (update_snapshots.py, the 10 cases one by one) on the user's instruction ("refige
+tout, puis cp").

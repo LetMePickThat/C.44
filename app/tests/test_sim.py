@@ -1304,8 +1304,9 @@ def test_action_list():
     assert [cell(r, 0) for r in range(wl.table.rowCount())] == ["-", "0", "5", "7", "10", "-"]
     assert [cell(r, 1) for r in range(wl.table.rowCount())] == ["Random manoeuvres", "Attitude", "Attitude", "Impulse",
                                                                 "Attitude", "Homing guidance"]
-    from infra.params import P                           # (the ownship shown by its name, ownship.name: 13 Dec 2026)
-    assert cell(2, 2) == "prograde, 5 deg/s" and cell(5, 2) == f"below 100 km, toward {P.get('ownship.name')}"
+    # the ship's guidance toward the first target offered, never itself (a choice since 14 December 2026)
+    assert cell(2, 2) == "prograde, 5 deg/s" and cell(5, 2) == "below 100 km, toward RV-1"
+    assert tab.sc["ship"]["manoeuvres"][-1]["target"] == "RV-1"
     wl.select(3)
     wl.form.widgets["t_s"][1].setValue(20.0)             # the line follows its time, the form stays
     assert wl.table.currentRow() == 4 and wl.current["type"] == "impulse" and wl.form is not None
@@ -1327,7 +1328,7 @@ def test_action_list():
 
 def test_sim_view_offscreen(tmp_path):
     """S6-S7: the view shows a propagated run in both views (Earth, Moon and Sun at their places, trajectories,
-    objects, lines of sight, the linked mission's volumes), centres on a body (OWNSHIP or an object) and zooms,
+    objects, the linked mission's volumes; no lines of sight since 13 December 2026), centres on a body (OWNSHIP or an object) and zooms,
     lists the events, plays and steps, informs on an object and the ship, computes in the background and replays a
     journal."""
     app = _qt()
@@ -1358,8 +1359,11 @@ def test_sim_view_offscreen(tmp_path):
     assert v._dyn[DYN + "markers"][2].GetVisibility() and v._lab[DYN + "markers_lbl"].actor.GetVisibility()
     # the star background under the scene (its own renderer, layer 0), no constellation lines (user, 12 December 2026)
     assert v.sky.ren.GetLayer() == 0 and v.plotter.renderer.GetLayer() == 1 and v.sky.star_actors
-    assert v.sky.star_actors[0].GetVisibility() and not v.sky.line_actor.GetVisibility()   # the global profile (user)
-    v.tg_sky.setChecked(False)                                         # plain background
+    # the skybox off at start in every view (user, 13 December 2026: radar_system.toml skybox = false)
+    assert not v.sky.star_actors[0].GetVisibility() and not v.sky.line_actor.GetVisibility()
+    v.tg_sky.setChecked(True)                                          # the skybox switched on: the stars, no lines
+    assert v.sky.star_actors[0].GetVisibility() and not v.sky.line_actor.GetVisibility()
+    v.tg_sky.setChecked(False)                                        # plain background
     assert not v.sky.star_actors[0].GetVisibility() and not v.sky.line_actor.GetVisibility()
     assert any(n.startswith(DYN + "sym_") for n in names)              # the objects drawn by their symbols
     # the planned trajectories from t to the run's end, the trails of their chosen duration, the orbital vectors
@@ -1369,8 +1373,7 @@ def test_sim_view_offscreen(tmp_path):
         pl.points[-1], geo.states_at(tr, v.duration())[0][0])
     v.cb_trails.setChecked(True)                        # (off in the global profile, user 30 October 2026)
     v.sp_trail.setValue(5.0)
-    tl = v._dyn[DYN + "trails"][1]
-    assert np.allclose(tl.points[0], geo.states_at(tr, 5.0)[0][0])     # OWNSHIP's trail starts 5 s back
+    assert DYN + "trails" not in v._dyn                 # no truth trail: the trails are the radar tracks' (user, 13 Dec)
     v.cb_planned.setChecked(False)
     assert not v.plotter.actors[DYN + "planned"].GetVisibility()
     v.cb_orbit.setChecked(True)
@@ -1439,7 +1442,7 @@ def test_sim_view_offscreen(tmp_path):
     assert any("K appears" in x for x in texts) and any("terminal guidance" in x for x in texts)
     assert len(v.slider._marks) == len(v.events) and v.slider._clusters()        # L4: marks on the slider
     v.set_view("ship")                           # ship view
-    assert v.tg_sky.isChecked() and v.cb_bodies.isChecked()     # the ship profile (user, 30 October 2026)
+    assert not v.tg_sky.isChecked() and v.cb_bodies.isChecked()  # the ship profile (skybox off at start: 13 Dec)
     v.cb_axes.setChecked(True)
     v.set_view("orbital")                                # each view its own settings (user, 30 October 2026)
     assert v.cb_axes._on_color.name() == VIEW_COLORS["orbital"]
@@ -1459,7 +1462,8 @@ def test_sim_view_offscreen(tmp_path):
     v.set_view("ship")
     v.set_time(10.0)
     names = list(v.plotter.actors)
-    assert DYN + "los" in names and any(n.startswith(VOL) for n in names)
+    # no array-object lines (lines of sight): removed with their switch (user, 13 December 2026, 23f7516)
+    assert DYN + "los" not in names and not hasattr(v, "cb_los") and any(n.startswith(VOL) for n in names)
     v.cb_vectors.setChecked(True)
     assert DYN + "nose" in v.plotter.actors
     box = v._lab[DYN + "labels"]._last    # the data boxes: name, altitude, orbital speed (+ range, Vc, CPA)
@@ -2275,6 +2279,72 @@ def test_rv_launches_format():
     s["objects"][1]["id"] = "S9"
     scn.rename_refs(s, "S1", "S9")
     assert [la["target"] for la in s["ship"]["launches"]] == ["S9", "S9/RV#0"] and scn.validate(s) == []
+
+
+def test_pn_and_attitude_target_launched_rv():
+    """Phase 6 (user, 14 December 2026): a pn manoeuvre of the ship, an object or a group, and an attitude of type
+    "target", may aim at a launched RV "<launcher>/RV#<k>" (an RV of the same side too), never at the row itself nor
+    one of its own RVs; an attitude waypoint not before the RV's launch; the editor offers the launched RVs (shown
+    names) as pn and attitude targets, the row's own excluded."""
+    sc = _base()
+    sc["objects"][0]["identity"] = "hostile"
+    sc["objects"].append({"id": "S1", "class": "SHIP", "identity": "hostile",
+                          "state": {"type": "relative", "range_km": 500.0, "phi_deg": 10.0, "eps_deg": 0.0,
+                                    "v_close_mps": 0.0},
+                          "launches": [{"t_s": 5.0, "n": 2, "target": "ship"}],
+                          "attitude": [{"t_s": 0.0, "attitude": {"type": "prograde"}},
+                                       {"t_s": 20.0, "rate_dps": 5.0,
+                                        "attitude": {"type": "target", "id": "ship/RV#1"}}]})
+    sc["ship"]["launches"] = [{"t_s": 10.0, "n": 2, "target": "S1"}]
+    sc["ship"]["manoeuvres"] = [{"type": "pn", "start_range_km": 50.0, "target": "S1/RV#0"}]
+    sc["ship"]["attitude"] = [{"t_s": 0.0, "attitude": {"type": "prograde"}},
+                              {"t_s": 30.0, "rate_dps": 5.0, "attitude": {"type": "target", "id": "S1/RV#1"}}]
+    sc["objects"][0]["manoeuvres"] = [{"type": "pn", "start_range_km": 100.0, "target": "S1/RV#1"}]  # same side
+    sc["groups"][0]["manoeuvres"] = [{"type": "pn", "start_range_km": 100.0, "target": "ship/RV#0"}]
+    assert scn.validate(sc) == []
+
+    def errs(change):
+        s = copy.deepcopy(sc)
+        change(s)
+        return " | ".join(scn.validate(s))
+    assert "pn target" in errs(lambda s: s["ship"]["manoeuvres"][0].__setitem__("target", "ship/RV#0"))    # own RV
+    assert "pn target" in errs(lambda s: s["ship"]["manoeuvres"][0].__setitem__("target", "ship"))
+    assert "pn target" in errs(lambda s: s["objects"][1].__setitem__(
+        "manoeuvres", [{"type": "pn", "t_s": 10.0, "target": "S1/RV#0"}]))                               # own RV
+    assert "pn target" in errs(lambda s: s["objects"][0]["manoeuvres"][0].__setitem__("target", "S1/RV#9"))
+    assert "pn target" in errs(lambda s: s["groups"][0]["manoeuvres"][0].__setitem__("target", "G1#2"))
+    assert "pn target" in errs(lambda s: s["groups"][0]["manoeuvres"][0].__setitem__("target", "G1/RV#0"))
+    assert "not an object" in errs(lambda s: s["ship"]["attitude"][1]["attitude"].__setitem__("id", "ship/RV#0"))
+    assert "not an object" in errs(lambda s: s["objects"][1]["attitude"][1]["attitude"].__setitem__("id", "S1/RV#0"))
+    assert "not an object" in errs(lambda s: s["ship"]["attitude"][1]["attitude"].__setitem__("id", "S1/RV#7"))
+    assert "appears at" in errs(lambda s: s["ship"]["attitude"][1].__setitem__("t_s", 4.0))   # before its launch
+
+    app = _qt()
+    from ui.common.scenario_tab import ActionList, ScenarioTab
+    from ui.common.sim_view import shown_ship_name
+    tab = ScenarioTab(view=False)
+    tab.tree.setCurrentItem(tab.n_ship)
+    tab.form_holder.findChild(ActionList)._add_launch()                          # ship/RV#0 toward RV-1
+    tab.add_object()
+    enemy = tab.sc["objects"][1]
+    enemy["class"] = "SHIP"
+    enemy["launches"] = [{"t_s": 0.0, "n": 1, "target": "ship"}]                 # OBJ-1/RV#0
+    tab._rebuild_tree(select=("objects", 1))
+    ml = tab.form_holder.findChild(ActionList)
+    assert "ship/RV#0" in ml.pn_targets() and "OBJ-1/RV#0" not in ml.pn_targets() and "OBJ-1" not in ml.pn_targets()
+    assert "ship/RV#0" in ml.targets() and "OBJ-1/RV#0" not in ml.targets()
+    tab.tree.setCurrentItem(tab.n_ship)
+    ml = tab.form_holder.findChild(ActionList)
+    ml._add_manoeuvre("pn")
+    box = ml.form.widgets["target"][1]
+    items = [box.itemText(k) for k in range(box.count())]
+    own_rv = shown_ship_name(tab.sc) + "/RV#0"
+    assert "OBJ-1/RV#0" in items and own_rv not in items and shown_ship_name(tab.sc) not in items
+    assert "OBJ-1/RV#0" in ml.targets() and "ship/RV#0" not in ml.targets()
+    box.setCurrentText("OBJ-1/RV#0")
+    assert tab.sc["ship"]["manoeuvres"][-1]["target"] == "OBJ-1/RV#0"
+    assert tab.messages.item(0).text() == "Scenario valid"
+    app.processEvents()
 
 
 def test_rv_launches_live_changes():

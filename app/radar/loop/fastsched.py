@@ -812,8 +812,9 @@ class FastScheduler:
         (kind, label): a matched source keeps its state (next release, frame counter, its Poisson generator: its
         remaining draws scaled to the new rate) and takes the new period, priority, service and frames; a new
         source is added (its first release one draw of its own dwell step after t); an old source no longer
-        planned is idled (no release, kept in place). [D] #41: a search source whose frames changed keeps its next
-        release and its lattice shift counter, its dwell index goes to the same fraction of the new frame. Frames
+        planned is idled (no release, kept in place). [D] #41: a search source whose frames changed keeps its lattice
+        shift counter, its dwell index goes to the same fraction of the new frame; the wait to a matched source's next
+        release is scaled to its new period (revised by the user, 14 December 2026: formerly the release was kept). Frames
         identical to those in play are reused (same indices): an update that changes nothing leaves the scheduler
         as it was. [D] #43: the pointings of new frames are appended (the released tasks, the pending looks and the
         Player's beams keep valid indices). The released tasks, slots, pauses, heat and injected stages are kept.
@@ -925,6 +926,13 @@ class FastScheduler:
                 nxt[j] = self.src_next[o]
                 held[j] = self.src_held[o]
                 frame[j], idx[j], ppos[j] = self.src_frame[o], self.src_idx[o], self.src_ppos[o]
+                # [D] #41 (revised, user 14 December 2026): the wait to the next release scaled to the new period, so a
+                # faster revisit acts at once and a slower one postpones it (the remaining draws of a Poisson source
+                # are scaled to its new rate below)
+                p_o, p_n = float(self.src_f[o, 2]), float(src_f[j, 2])
+                if (k_new != K_POISSON and p_o > 0.0 and p_n > 0.0 and p_n != p_o and math.isfinite(float(nxt[j]))
+                        and nxt[j] > t):
+                    nxt[j] = t + (float(nxt[j]) - t) * p_n / p_o
                 if k_new == K_FRAMES:
                     if self.src_i[o, 1] == K_FRAMES:
                         fo = int(self.src_i[o, 2] + self.src_frame[o] % self.src_i[o, 3])
