@@ -573,6 +573,9 @@ class LiveSim:
     same results to the bit); propagate() is LiveSim run to the end. The run stops at the end date (meta.duration_s)
     or at the ship's impact."""
 
+    rv_compiled = True                                    # RTT-1a: the launched RVs' control in one compiled call (False:
+                                                          # the per-RV numpy loop, kept to compare)
+
     def __init__(self, sc: dict):
         self.sc = sc
         self.tag = 0                                      # (L5: what a caller knows of the edit it takes in)
@@ -916,6 +919,15 @@ class LiveSim:
             live &= only[kr]
         a_max = math.radians(k.slew_accel_dps2)
         w_cap = math.radians(k.slew_rate_dps)
+        if fast.USE_NUMBA and self.rv_compiled:          # RTT-1a (user, 14 December 2026): every RV in one compiled
+            if fast.rv_control_all(                       # call, the same results to rounding
+                    float(t), float(h), np.ascontiguousarray(kr[live]), np.ascontiguousarray(self.rv_tgt[live]),
+                    self.x, self.active, self.pn_on, self.pn_done, self.t_pn, self.pn_n, self.rv_t_ign,
+                    self.rv_t_end, self.rv_g, self.rv_dacs, self.rv_m, self.rv_w, self.rv_dir, self.rv_acc,
+                    self.rv_on, self.rv_t_po, float(d_m), float(k.dacs_in_burn_mps), float(k.dacs_dv_mps),
+                    a_max, w_cap, float(att.REACHED_TOL_DEG)):
+                self._glue = None
+            return
         for i, tg in zip(kr[live].tolist(), self.rv_tgt[live].tolist()):
             burning = self.rv_t_ign[i] - 1e-9 <= t < self.rv_t_end[i] - 1e-9
             g_m = float(self.rv_g[i])                    # its own motor acceleration (dispersion step 4)

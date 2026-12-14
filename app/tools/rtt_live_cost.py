@@ -51,7 +51,7 @@ def measure(label, sc):
     if dur is None:
         dur = float(sc.meta["duration_s"] if hasattr(sc, "meta") else sc["meta"]["duration_s"])
     step(f"{label}: stream {dur:g} s simulated in chunks of {CHUNK_S:g} s")
-    worst, t, n_chunks = 0.0, 0.0, 0
+    worst, t, n_chunks, chunks = 0.0, 0.0, 0, []
     t1 = time.perf_counter()
     last = t1
     while t < dur - 1e-9:
@@ -60,6 +60,7 @@ def measure(label, sc):
         sim.advance_to(t)
         c = time.perf_counter() - c0
         worst = max(worst, c)
+        chunks.append(c)
         n_chunks += 1
         if time.perf_counter() - last > 5.0:
             last = time.perf_counter()
@@ -77,7 +78,13 @@ def measure(label, sc):
     sim.advance_to(min(dur, t_mid + LEAD_S))
     t_evt = time.perf_counter() - c0
     sim_s = min(t, dur)
-    res = dict(label=label, rows=rows, sim_s=sim_s, build_s=t_build, wall_s=wall, x=sim_s / wall if wall else float("inf"),
+    import numpy as np
+    ch = np.array(chunks)
+    win = int(round(LEAD_S / CHUNK_S))
+    w10 = np.convolve(ch, np.ones(win), "valid").max() if len(ch) >= win else ch.sum()
+    res = dict(p99_ms=float(np.percentile(ch, 99)) * 1e3, x_worst_lead=LEAD_S / w10 if w10 else float("inf"),
+               first_ms=ch[0] * 1e3,
+               label=label, rows=rows, sim_s=sim_s, build_s=t_build, wall_s=wall, x=sim_s / wall if wall else float("inf"),
                worst_chunk_ms=worst * 1e3, event_ms=t_evt * 1e3, ck_back_s=t_mid - ck["t"])
     step(f"{label}: rows {rows}, {sim_s:g} s simulated in {wall:.2f} s = x{res['x']:.0f}, worst chunk "
          f"{res['worst_chunk_ms']:.1f} ms, event restart {res['event_ms']:.1f} ms")
@@ -92,11 +99,13 @@ def main():
         out.append(measure(name, doc.scenario))
         if name == "TEST_MOON_RV_ATTACK":
             out.append(measure(name + " salvo 128", salvo(doc.scenario, 128)))
-    print("\n| scenario | rows | simulated s | build s | wall s | x real time | worst 1 s chunk ms | event restart ms |")
-    print("|---|---|---|---|---|---|---|---|")
+    print("\n| scenario | rows | simulated s | wall s | x mean | worst 1 s chunk ms (first ms) | p99 chunk ms | x worst "
+          f"{LEAD_S:g} s window | event restart ms |")
+    print("|---|---|---|---|---|---|---|---|---|")
     for r in out:
-        print(f"| {r['label']} | {r['rows']} | {r['sim_s']:g} | {r['build_s']:.2f} | {r['wall_s']:.2f} | {r['x']:.0f} | "
-              f"{r['worst_chunk_ms']:.1f} | {r['event_ms']:.1f} |")
+        print(f"| {r['label']} | {r['rows']} | {r['sim_s']:g} | {r['wall_s']:.2f} | {r['x']:.0f} | "
+              f"{r['worst_chunk_ms']:.1f} ({r['first_ms']:.1f}) | {r['p99_ms']:.1f} | {r['x_worst_lead']:.0f} | "
+              f"{r['event_ms']:.1f} |")
     step("done")
 
 

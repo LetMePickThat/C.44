@@ -2930,6 +2930,44 @@ def test_rv_launch_pitchover_and_burn(monkeypatch):
     assert again.rv_t_po[i] == t_po
 
 
+def test_rv_control_compiled_matches_numpy():
+    """RTT-1a (user, 14 December 2026): the launched RVs' control in one compiled call (truth/fast.rv_control_all)
+    gives the per-RV numpy loop's run to rounding: a salvo of 4 RVs on a target at 2 g (pitch-over, PN, DACS budget
+    emptied), positions within 1 mm, the same pitch-over / PN start times, DACS spent and impacts."""
+    import numpy as np
+    from truth import fast
+    from truth import propagate as prop
+    if not fast.USE_NUMBA:
+        pytest.skip("numba off: one path only")
+    sc = _base()
+    sc["meta"]["duration_s"] = 90.0
+    sc["groups"] = []
+    sc["objects"][0]["state"] = {"type": "relative", "range_km": 300.0, "phi_deg": 0.0, "eps_deg": 90.0,
+                                 "v_close_mps": 2000.0}
+    sc["objects"][0]["manoeuvres"] = [{"type": "burn", "t_s": 0.0, "duration_s": 90.0,
+                                       "accel_mps2": [0.0, 0.0, 2.0 * 9.80665], "frame": "rtn"}]
+    sc["ship"]["launches"] = [{"t_s": 5.0, "n": 4, "target": "K1", "block": "-Y"}]
+    sc = scn.normalise(sc)
+    runs = {}
+    try:
+        for flag in (True, False):
+            prop.LiveSim.rv_compiled = flag
+            runs[flag] = prop.LiveSim(sc).run()
+    finally:
+        prop.LiveSim.rv_compiled = True
+    a, b = runs[True], runs[False]
+    ta, tb = a.truth(), b.truth()
+    assert ta.r_km.shape == tb.r_km.shape
+    assert np.array_equal(np.isnan(ta.r_km), np.isnan(tb.r_km))
+    assert np.nanmax(np.abs(ta.r_km - tb.r_km)) < 1e-6                         # km: 1 mm
+    kr = a.rv_rows
+    assert len(kr) == 4
+    assert np.allclose(a.rv_t_po[kr], b.rv_t_po[kr], equal_nan=True)
+    assert np.allclose(a.t_pn[kr], b.t_pn[kr], equal_nan=True)
+    assert np.allclose(a.rv_dacs[kr], b.rv_dacs[kr], atol=1e-6)
+    assert np.allclose(ta.t_impact_s, tb.t_impact_s, equal_nan=True)
+
+
 def test_rv_launch_guidance_and_dacs():
     """Phase 6, C4: the proportional navigation of a launched RV starts at the end of its pitch-over; the DACS spends
     at most 1000 - 700 = 300 m/s during the burn and 1000 m/s in all; a target at constant velocity is hit (miss

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # ============================================================
-# Radar Performance Model - V6.59.0
+# Radar Performance Model - V6.59.1
 #
 # Port of V5.4.0 to the current space AESA (4 faces, S-band surveillance +
 # Ku-band confirmation/tracking, fully digital TRM architecture).
@@ -9,6 +9,13 @@
 # Tags used in comments:  [V] locked by user | [D] derived / proposed, to confirm
 #                         [?] known conflict between sources, to settle
 # Every value, with its tag and source, lives in radar_system.toml (repository root).
+#
+# Changes V6.59.0 -> V6.59.1 (user 14 December 2026, step RTT-1a "the truth holds x100 with many guided RVs"; truth
+#   only, no radar value): the launched RVs' control of a sub-step (PN command, motor / DACS split, nose slew, DACS
+#   budget, end of the pitch-over) runs in one numba kernel over every RV (truth/fast.py rv_control_all) in place of
+#   the per-RV numpy loop of truth/propagate.LiveSim._rv_control (kept, LiveSim.rv_compiled = False, and when numba
+#   is off). Same results to rounding (user's choice): 1.4 cm at most on TEST_MOON_MASS_RAID, impact times
+#   unchanged; MASS_RAID 48.3 s -> 4.9 s.
 #
 # Changes V6.58.0 -> V6.59.0 (user 14 December 2026, step PROC-B "the processing / memory limits enter the waveform
 #   choice", decisions 1-11, values [D]; THE MODEL CHANGES): until now the only compute filter of the choice was the
@@ -961,7 +968,7 @@ from radar.rf import antenna
 from radar.rf import detection
 from infra.params import P
 
-MODEL_VERSION = "6.59.0"
+MODEL_VERSION = "6.59.1"
 
 # =============================================================================
 # PARAMETERS -- all values come from radar_system.toml (infra/params.py): edit them there, not here.

@@ -3979,3 +3979,15 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   compilation stalls 5.4 s. Lot RTT-1a added before RTT-1: the RV guidance compiled and the kernels warmed up at load.
 - RTT-1a (user, 14 December 2026): the compiled RV guidance may differ from today's to rounding (not to the bit); the RV
   trajectories and the frozen test values may change slightly (refreeze on the user's call).
+
+### 15 December 2026: RTT-1a task 2, the RV guidance compiled (V6.59.1)
+
+- The launched RVs' control of a sub-step runs in one numba kernel over every RV (`truth/fast.py rv_control_all`);
+  the per-RV numpy loop kept (`LiveSim.rv_compiled = False`, numba off). Same results to rounding (user's choice):
+  1.4 cm at most on TEST_MOON_MASS_RAID, impact times unchanged. Fast test written, not run:
+  `tests/test_sim.py::test_rv_control_compiled_matches_numpy`.
+- Measured (`tools/rtt_live_cost.py`, now with the worst 10 s window = the stream's lead): MASS_RAID x15 -> x152 mean,
+  worst 10 s window x58; 128-RV salvo x18 -> x186 mean, worst window x30; the 5.4 s first-use stall gone (numba
+  cache). x100 not yet held while a salvo flies. Profile after: the kernel 2.6 s (small allocations, one core), the
+  RK4 with burns running in numpy (`_accel`, `_rk4`) 2.0 s of 4.6 s on MASS_RAID.
+
