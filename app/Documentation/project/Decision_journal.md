@@ -4003,3 +4003,15 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   x641 mean, worst window x100 (at the limit); no first-use stall (numba cache). RTT-1a closed; the kernels' warm-up
   at load moves to RTT-1 (the stream's start).
 
+### 15 December 2026: RTT-1, the truth stream (framing and task 1)
+
+- RTT-1 framing accepted by the user (15 December 2026): seven tasks (1 TruthStream in-process, 2 kernels warmed up
+  at load, 3 worker thread holding the lead, 4 incremental Geometry, 5 incremental surfaces table, 6 read guard past
+  t_avail, 7 record in shared memory); values [D]: `sim.stream.lead_s` 10 s, `lead_min_s` 2 s, `chunk_s` 1 s (the
+  worker's advance and the geometry / surfaces block; to measure in task 4), `idle_ms` 5 ms (the worker's wait at the
+  lead). Not in RTT-1: radar engine and Player wiring (RTT-3/4), events (RTT-5), look-ahead copy (RTT-4).
+- Task 1: `truth/stream.py` TruthStream over LiveSim: `t_avail` (last recorded instant), `epoch` (bumped by a seek
+  back), `advance_to`, `ensure`, `seek` (restore of the last checkpoint at or before t), `truth()`. Fast tests
+  written, not run: `tests/test_stream.py::test_stream_in_chunks_equals_propagate`,
+  `::test_stream_seek_back_then_on_equals_propagate`.
+

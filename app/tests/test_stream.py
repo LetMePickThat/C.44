@@ -1,0 +1,53 @@
+"""Phase RTT (Documentation/truth/Realtime_truth_specification.md): the truth propagated while the scenario plays."""
+import os
+
+import numpy as np
+
+from sim import document
+from truth import propagate as prop
+from truth.stream import TruthStream
+
+APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def _scenario(name="TEST_MOON_RV_ATTACK"):
+    return document.load(os.path.join(APP, "scenarios", name + ".json")).scenario
+
+
+def _same(a, b):
+    """Two truths equal to the bit (record, attitudes, events)."""
+    for f in ("t_s", "r_km", "v_kms", "att_q", "t_appear_s", "t_impact_s", "t_pn_start_s", "miss_km"):
+        assert np.array_equal(getattr(a, f), getattr(b, f), equal_nan=True), f
+    assert a.ids == b.ids and a.att_ids == b.att_ids
+
+
+def test_stream_in_chunks_equals_propagate():
+    """RTT-1 task 1: the stream advanced 1 s at a time gives propagate()'s truth to the bit; the record covers each
+    instant asked (t_avail >= t) and never lags it by a whole record interval after advance_to."""
+    sc = _scenario()
+    ref = prop.propagate(sc)
+    st = TruthStream(sc)
+    assert st.t_avail == 0.0 and not st.done
+    t = 0.0
+    while not st.done:
+        t += 1.0
+        got = st.advance_to(t)
+        assert got >= min(t, st.duration) - 1e-9
+        assert st.truth().t_s[-1] == got
+    _same(st.truth(), ref)
+
+
+def test_stream_seek_back_then_on_equals_propagate():
+    """RTT-1 task 1: a seek back restores the last checkpoint at or before the instant (epoch bumped, the record
+    after it dropped), the run goes on with the same bits; a seek forward advances."""
+    sc = _scenario()
+    ref = prop.propagate(sc)
+    st = TruthStream(sc)
+    st.advance_to(300.0)
+    ck_t = st.checkpoint_t(123.4)
+    assert ck_t is not None and ck_t <= 123.4
+    st.seek(123.4)
+    assert st.epoch == 1 and st.t_avail >= 123.4 - 1e-9 and st.t_avail < 300.0
+    st.seek(st.duration)                                   # forward: no restore
+    assert st.epoch == 1 and st.done
+    _same(st.truth(), ref)
