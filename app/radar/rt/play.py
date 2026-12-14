@@ -692,14 +692,24 @@ class LiveComputer:
 
 
 _COMPUTER: Optional[LiveComputer] = None      # the worker process's own (update_worker "process")
+_FAULT_LOG = None                             # the worker's native crash log when it has no stderr (pythonw)
 
 
 def _init_worker(cfg: dict) -> None:
     """Initializer of the live update's worker process: marked as one (no nested parallelism; it stops by itself when
     the process that started it is gone); its LiveComputer is built at its first job."""
-    global _COMPUTER
+    global _COMPUTER, _FAULT_LOG
     import faulthandler
-    faulthandler.enable()                      # (a crash of a native part: its stack on stderr)
+    import sys
+    if sys.stderr is not None:
+        faulthandler.enable()                  # (a crash of a native part: its stack on stderr)
+    else:                                      # started by pythonw (the launchers): no stderr, enable() would raise
+        import os                              # and the pool break at once (14 December 2026); the stack to a file
+        from infra.paths import CACHE_DIR
+        d = os.path.join(CACHE_DIR, "radar", "rt")
+        os.makedirs(d, exist_ok=True)
+        _FAULT_LOG = open(os.path.join(d, "update_worker_faults.log"), "a", encoding="utf-8")   # (kept open)
+        faulthandler.enable(_FAULT_LOG)
     mo._mark_pool_worker()
     _COMPUTER = None
     _WORKER_CFG.update(cfg)
