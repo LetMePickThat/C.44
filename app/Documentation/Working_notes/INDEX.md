@@ -31,4 +31,4 @@
 - [Mission plans](mission-plans.md) — 11 Dec 2026: no base plan; all plans precomputed at scenario change instants, played at their instants; none -> RULES LIGHT online, said; since RT-6 the Player's default is the real-time model
 - [Standalone apps focus](standalone-apps-focus.md) — work on Radar Mission Preparation / Player; the Radar Suite was removed 13 Dec 2026 (ui/suite -> ui/common)
 - [Unstable network](unstable-network.md) — internet drops often; small tasks, commit + push after each; resume from git status
-- [Real-time truth + KV launch](realtime-truth-and-kv-launch.md) — 14 Dec 2026: truth propagated in real time (game), TRUTH = debug view, KV launched on radar tracks with PN on the radar track; small lots; RTT-0 spec accepted (V1-V12), next RTT-1
+- [Real-time truth + KV launch](realtime-truth-and-kv-launch.md) — 14 Dec 2026: truth propagated in real time (game), TRUTH = debug view, KV launched on radar tracks with PN on the radar track; small lots; RTT-0 spec accepted (V1-V12), RTT-1a done (x100+ with salvos), next RTT-1
