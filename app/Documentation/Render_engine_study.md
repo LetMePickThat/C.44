@@ -257,7 +257,7 @@ binary scene feed**, and decide on it with a short spike, after the radar engine
 | **G1** | **Scene feed v1**: a versioned binary message schema (object states, plots, tracks, beams, status, events; commands back), written by `radar_process.py` / the truth player; a recorder to a file; the VTK Player consumes it through its existing mirror (no visible change) | 2-3 pw | schema reviewed by the user; feed rate measured on TEST_MOON_KKV_ATTACK at x100 |
 | **G2** | **Godot spike** (separate folder, not in `app/`): Moon textured + ship model + celestial bodies; objects as `MultiMesh` symbols with `Label3D` fixed-size labels; beams instanced; one nested pair of translucent volumes; ship / global camera; played from a **recorded feed** of TEST_MOON_KKV_ATTACK, then live over TCP | 3-4 pw | criteria below |
 | **G3** | Decision: go Godot / try Unity instead / stay VTK + pygfx later | -- | user |
-| **G4** | Game client: views of the Player, truth vs radar toggle, picking, attitude orders back to the sim, game UI of `Game_UI_proposal.md` in Godot `Control`s | 20-35 pw | per the game roadmap |
+| **G4** | Game client: views of the Player, truth vs radar toggle, picking, attitude orders back to the sim, game UI of `game_ui/Rationalised_UI_spec.md` in Godot `Control`s | 20-35 pw | per the game roadmap |
 
 **Spike criteria (G2) [D]:**
 
@@ -288,7 +288,7 @@ input a Godot spike needs.
 | D4 | Client language | **GDScript** first (Python-like), C# where performance asks |
 | D5 | Sim-client link | **Local TCP, length-prefixed binary messages** (numpy dtypes / FlatBuffers); shared memory only if measured necessary; same messages recorded to file for replay |
 | D6 | Feed design case | 1 000 objects, 500 tracks, 5 000 beams per frame, 60 fps (~16 MB/s) |
-| D7 | Game UI | rebuilt in the engine (from `Game_UI_proposal.md`); Qt kept for the tools only |
+| D7 | Game UI | rebuilt in the engine (from `game_ui/Rationalised_UI_spec.md`; the earlier `Game_UI_proposal.md` was rejected); Qt kept for the tools only |
 | D8 | Nested translucent volumes in the engine | edge / Fresnel shading with light fill, no OIT dependency |
 | D9 | Very distant bodies (Sun, outer planets) | drawn in a scaled background layer (sky-like), the near scene in doubles camera-relative |
 | D10 | PyQt licence for a commercial release | move the tools to **PySide6 (LGPL)** before any commercial distribution, or buy the PyQt commercial licence |

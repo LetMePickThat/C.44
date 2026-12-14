@@ -85,7 +85,7 @@ classes), the absolute correctness of the exact calculation, the played speed of
 | SINC-b | done 10 Dec 2026: S1 (s1_engine.py: class loads over 600 s, tracks of Truth-geometry track files at 330, 430, 520 s with the plan of t_nav, A2) and S6 (C1 test of R1 h); TEST_MOON_KKV_ATTACK exact at t_nav redone headless (14.5 min) |
 | SINC-c | done 10 Dec 2026: S2 (9 test missions + TEST_MOON_VELOCITY_FRAME, exact redone 14.9 min), S3 (324 test tracks), S4 (2 missions) |
 | SINC-c2 | done 10 Dec 2026: S5 (false alarms per face, Pd of the true echoes; cumulative Pd and confirmation probability wait for R3) |
-| SINC-d | findings D1-D8 (section 7), corrections coded and refrozen V6.55.0 then V6.55.1 (section 8; every raw S2 variant within tolerance, 8.6); closing on the user's call (progress page: state "user") |
+| SINC-d | findings D1-D8 (section 7), corrections coded and refrozen V6.55.0 then V6.55.1 (section 8; every raw S2 variant within tolerance, 8.6); **CLOSED by the user, 14 December 2026** |
 
 ## 7. SINC-d: findings D1-D7 (autonomous analysis, recommendations for the user)
 

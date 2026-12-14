@@ -131,15 +131,16 @@ Each gap: what, why it matters, size (S / M / L), dependency.
 - **Status (14 December 2026): decided and built as the real-time model** (user, 13 December 2026: plans played
   without precomputation): RT-1 to RT-6b of `Realtime_pointing_model.md` (volume library prepared once, live waveform
   choice and geometry, live allocator, engine hot update, triggers, updates off the play's path); the live model is
-  the Player's default. Open: RT-7 (the live model against exact slices, speed at x100) and RT-8 (background refiner,
-  only if RT-7 shows misses).
+  the Player's default. **CLOSED (user, 14 December 2026)** as a skeleton gap; what is left is followed under RT:
+  RT-7 (the live model against exact slices, speed at x100) and RT-8 (background refiner, only if RT-7 shows misses).
 
 ### D. Live environment in the play
 - Sky, body clutter, jamming per look from the geometry of the instant instead of the plan's frozen tables: the
   environment tables of rule-planner P1 become needed here (not for the planner's speed). **M**.
 - **Status (14 December 2026): sky and surface clutter live** with RT-3 / RT-4 (`Realtime_pointing_model.md`
   sections 9-10: live sky per volume, surface clutter columns, background sky, coarse rise map), refreshed by the
-  RT-6 triggers. Not yet: jammers appearing or moving in the play (gap I).
+  RT-6 triggers. **CLOSED (user, 14 December 2026)** for the sky and the surfaces; jammers appearing or moving in the
+  play are followed under gap I.
 
 ### E. Ku confirmation in the play (R3, first part)
 - A detection triggers a Ku look in its direction (the face that sees it), its outcome drawn (Ku tables), a false

@@ -1,8 +1,8 @@
 # Migration to a fast software architecture (real-time exact calculation)
 
-Nov 12, 2026 · @Jean Valjean
+12 November 2026
 
-Status (14 December 2026): phase 0 (profiling) was done on 5-6 December 2026 (sections below). The aim of an exact
+**SUPERSEDED (user, 14 December 2026): kept as history only.** Status (14 December 2026): phase 0 (profiling) was done on 5-6 December 2026 (sections below). The aim of an exact
 calculation in real time was then left by the user's decision of 10 December 2026: a rule-based planner, the exact
 kept as an offline benchmark (`Rule_planner_specification.md`), and since 13 December the real-time pointing model
 (`Realtime_pointing_model.md`). Phases 1-6 and the questions below are not being pursued as written.
