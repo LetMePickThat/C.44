@@ -129,10 +129,10 @@ Changes of value and of status:
 |---|---|---|---|---|---|---|---|
 | `beam_spacing_hpbw` | 1.4 | HPBW | V | 2026-10-21 | `radar/rf/radar_model.py`: (module load) | Detection criterion; Search optimiser | hexagonal TX beam lattice of the search, in TX beamwidths: optimum of the step-2.3 criterion (Pd AVERAGED over the cell, real pattern): 1.4 at Pd 0.9 per look, 1.6 at 0.5, flat within 0.1 dB from 1.3 to 1.6; was 1.04 (worst-point optimum, V6.0.10). Corner of a cell -7.9 dB, so the lattice must be shifted every frame (grid_dithering). Per-sector tuning at 3.1 |
 | `beam_spacing_options_hpbw` | [1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2.0] | HPBW | V | 2026-10-23 | `radar/estimate/cost_estimate.py`: _live_allocation<br>`radar/estimate/cost_profile.py`: compute<br>`radar/rf/radar_model.py`: (module load) | Detection criterion; Search optimiser | spacings the search optimiser tries for every sector, at every centre frequency, the cheapest kept (step 3.1, P5 E7 a: exact search; range 1.3-2.0 on a 0.1 step, user: the cumulative criterion lowers the Pd asked of a look, so the optimum often reached 1.6, the top of the step-2.3 range); beam_spacing_hpbw stays the value of the functions without a sector (fast estimate, model checks) |
-| `grid_dithering` | vrai |  | V | 2026-10-21 | `radar/rf/radar_model.py`: (module load) | Detection criterion; Search optimiser | the scheduler shifts the search lattice every frame (random or 3-4 offset sequence, step 2.3 option a): a radially closing target does not stay at the same place of its cell, so its position is drawn anew at each revisit (only 'true' is implemented; scheduler rule for 4.3) |
+| `grid_dithering` | true |  | V | 2026-10-21 | `radar/rf/radar_model.py`: (module load) | Detection criterion; Search optimiser | the scheduler shifts the search lattice every frame (random or 3-4 offset sequence, step 2.3 option a): a radially closing target does not stay at the same place of its cell, so its position is drawn anew at each revisit (only 'true' is implemented; scheduler rule for 4.3) |
 | `rx_beam_spacing_hpbw` | 0.5 | HPBW_RX | V | 2026-10-20 | `radar/rf/radar_model.py`: (module load) | Detection criterion; Search optimiser | lattice of the digital RX beams formed in each TX position, in RX beamwidths (step 1.1, option C): residual RX grid loss 1.672 x 0.5^2 = 0.42 dB, ~3.4 RX beams per TX position at -25 dB (count -> compute load, 4.4); optimiser may tune it at 3.1 / 5.2 |
-| `enable_grid_loss` | vrai |  | V | 2026-10-20 | `radar/rf/radar_model.py`: (module load) | Detection criterion; Search optimiser | mean TX grid loss over the cell (V6.0.1); mean vs worst point revisited at 2.3 |
-| `frame_interleaved` | vrai |  | V | 2026-11-20 | `radar/rf/radar_model.py`: (module load) | Detection criterion; Search optimiser | echo wait hidden by interleaving positions (digital RX); false = dwell + 2R/c; scheduler assumption, to check at 4.3; locked at 5.7 E3 (user, 2026-11-20): checked by the 4.3 chronology, eclipse cost reinjected (5.2), imperfect interleaving covered by load_ceiling |
+| `enable_grid_loss` | true |  | V | 2026-10-20 | `radar/rf/radar_model.py`: (module load) | Detection criterion; Search optimiser | mean TX grid loss over the cell (V6.0.1); mean vs worst point revisited at 2.3 |
+| `frame_interleaved` | true |  | V | 2026-11-20 | `radar/rf/radar_model.py`: (module load) | Detection criterion; Search optimiser | echo wait hidden by interleaving positions (digital RX); false = dwell + 2R/c; scheduler assumption, to check at 4.3; locked at 5.7 E3 (user, 2026-11-20): checked by the 4.3 chronology, eclipse cost reinjected (5.2), imperfect interleaving covered by load_ceiling |
 
 Changes of value and of status:
 
@@ -224,7 +224,7 @@ No change of value or of status since the entries were added.
 
 | Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `enable` | vrai |  | V | 2026-11-20 | `radar/rf/radar_model.py`: (module load) | Signal processing | coherence loss of the coherent blocks (target + oscillator + platform), step 2.2; locked at 5.7 E5 (user, 2026-11-20): model switch, false only to compare |
+| `enable` | true |  | V | 2026-11-20 | `radar/rf/radar_model.py`: (module load) | Signal processing | coherence loss of the coherent blocks (target + oscillator + platform), step 2.2; locked at 5.7 E5 (user, 2026-11-20): model switch, false only to compare |
 | `t0_k` | 1 | - | V | 2026-10-22 | `radar/rf/radar_model.py`: (module load) | Signal processing | target coherence time T0 = t0_k x lambda / (2 L omega), L and omega of the target class (step 2.4, B1; replaces the provisional t0_s 0.25 s of step 2.2); eta = exp(-(T / T0)^p) per coherent block |
 | `p` | 2 | - | V | 2026-10-22 | `radar/rf/radar_model.py`: (module load) | Signal processing | exponent of the target coherence law: Gaussian Doppler spectrum of a rotating target (step 2.4, B2) |
 | `lo_ref_ghz` | 10 | GHz | V | 2026-10-21 | `radar/rf/radar_model.py`: (module load) | Signal processing | carrier of the LO phase-noise table below; scaled to the carrier by +20 log(f / ref) |
@@ -398,7 +398,7 @@ Changes of value and of status:
 | `pae_duty_slope` | 0.05 | - | V | 2026-12-12 | `radar/rf/radar_model.py`: _band | The radar: bands and roles; Band model | relative PAE loss per unit duty above pae_duty_ref (channel heating), GaN-on-diamond + microchannels: -2.75 % at d = 0.65; locked at 5.7 E9 (user, 2026-11-20); reverted to 0.05 on 2026-12-12 (user: the optimistic set before V6.57.0; the 2050 set 0.07 in git 025ffb2) |
 | `eta_illum_tx` | 1 | - | V | 2026-10-20 | `radar/rf/radar_model.py`: _band | The radar: bands and roles; Band model | TX illumination efficiency |
 | `allowed_roles` | ["SEARCH", "TWS", "CONFIRM"] |  | V | 2026-11-20 | `radar/rf/radar_model.py`: _band | The radar: bands and roles; Band model | S = search / TWS, and CONFIRM for the S2 touch (the sector's search waveform pointed on a detection, step 3.2 D1): radar-software band-use policy, defined with the radar functions and scheduler (3.x / 4.3); TWS reserved for track-while-scan (3.3); locked at 5.7 E10 (user, 2026-11-20) |
-| `pol_rx_dual` | vrai |  | V | 2026-10-20 | `radar/rf/radar_model.py`: _band | The radar: bands and roles; Band model | dual-polarised digital RX (per-TRM ADC) |
+| `pol_rx_dual` | true |  | V | 2026-10-20 | `radar/rf/radar_model.py`: _band | The radar: bands and roles; Band model | dual-polarised digital RX (per-TRM ADC) |
 | `pol_track_est_loss_db` | 0.05 | dB | V | 2026-10-21 | `radar/rf/radar_model.py`: _band | The radar: bands and roles; Band model | dual-pol RX, TRACK looks: the target polarisation is known from the previous looks, coherent recombination with estimated weights, residual estimation loss (step 1.5). Detection looks (search, confirmation) recombine by the GLRT on the unknown polarisation: loss COMPUTED, SNR_req(n + 1) - SNR_req(n) (radar_model.pol_recombination_loss_db), no entry; it replaces the 0.5 dB placeholder pol_loss_dual_db. S has no TRACK role today (entry kept for symmetry) |
 | `pol_loss_single_db` | 3 | dB | V | 2026-10-20 | `radar/rf/radar_model.py`: _band | The radar: bands and roles; Band model | single-pol RX on a depolarising target; kept to study a single-pol receiver (used only if pol_rx_dual = false) |
 | `trm_supply_w` | 1700 | W | V | 2026-12-12 | `radar/rf/radar_model.py`: _band | The radar: bands and roles; Band model | continuous supply capacity of one TRM (step 4.1, C1, proposal of step 1.3): mean electrical power within a train and recharge of the buffer between pulses; a waveform beyond it is removed; reverted to 1700.0 on 2026-12-12 (user: the optimistic set before V6.57.0; the 2050 set 600.0 in git 025ffb2) |
@@ -541,7 +541,7 @@ No change of value or of status since the entries were added.
 | `pae_duty_slope` | 0.08 | - | V | 2026-12-12 | `radar/rf/radar_model.py`: _band | The radar: bands and roles; Band model | as S, smaller chips / higher power density: -4.4 % at d = 0.65; locked at 5.7 E12 (user, 2026-11-20); reverted to 0.08 on 2026-12-12 (user: the optimistic set before V6.57.0; the 2050 set 0.1 in git 025ffb2) |
 | `eta_illum_tx` | 1 | - | V | 2026-10-20 | `radar/rf/radar_model.py`: _band | The radar: bands and roles; Band model | TX illumination efficiency: uniform, PAs at saturation, as in S (was 0.88 from V5.6.0, which reduced the gain but not the radiated power); sidelobe control by the RX weighting of each volume (step 1.1: TX stays uniform, HPBW 1.035 lambda / D_env) |
 | `allowed_roles` | ["CONFIRM", "TRACK"] |  | V | 2026-11-20 | `radar/rf/radar_model.py`: _band | The radar: bands and roles; Band model | Ku = confirmation / tracking only: radar-software band-use policy, defined with the radar functions and scheduler (3.x / 4.3); PROMOTE removed at step 3.2 (D2, never defined); locked at 5.7 E13 (user, 2026-11-20) |
-| `pol_rx_dual` | vrai |  | V | 2026-10-20 | `radar/rf/radar_model.py`: _band | The radar: bands and roles; Band model | dual-polarised digital RX (per-TRM ADC), as in S |
+| `pol_rx_dual` | true |  | V | 2026-10-20 | `radar/rf/radar_model.py`: _band | The radar: bands and roles; Band model | dual-polarised digital RX (per-TRM ADC), as in S |
 | `pol_track_est_loss_db` | 0.05 | dB | V | 2026-10-21 | `radar/rf/radar_model.py`: _band | The radar: bands and roles; Band model | as S: TRACK looks recombine coherently with the polarisation estimated on the previous looks (step 1.5); detection looks use the computed GLRT loss |
 | `pol_loss_single_db` | 3 | dB | V | 2026-10-20 | `radar/rf/radar_model.py`: _band | The radar: bands and roles; Band model | single-pol RX on a depolarising target, as in S; kept to study a single-pol receiver |
 | `trm_supply_w` | 80 | W | V | 2026-12-12 | `radar/rf/radar_model.py`: _band | The radar: bands and roles; Band model | continuous supply capacity of one TRM (step 4.1, C1, proposal of step 1.3): mean electrical power within a train and recharge of the buffer between pulses; a waveform beyond it is removed; reverted to 80.0 on 2026-12-12 (user: the optimistic set before V6.57.0; the 2050 set 40.0 in git 025ffb2) |
@@ -852,7 +852,7 @@ Changes of value and of status:
 | `depol_spread_db` | 2 | dB | V | 2026-11-20 | `radar/rf/radar_model.py`: _target_class_values | Target models | step 5.1 (B3): depolarisation spread from one object to another, 1 sigma; locked at 5.7 E16 (user, 2026-11-20) |
 | `aspect_policy` | "frontal" |  | V | 2026-10-25 | `radar/rf/radar_model.py`: _target_class_values | Target models | step 5.1: a KKV that threatens the ship aims at it, nose and seeker toward the radar (user) |
 | `optics_cone_deg` | 5 | deg | V | 2026-10-25 | `radar/rf/radar_model.py`: _target_class_values | Target models | step 5.1 (B4): the seeker optics return only within this half-angle of the nose |
-| `optics_in_detection` | faux |  | V | 2026-10-28 | `radar/rf/radar_model.py`: _target_class_values | Target models | decision 1a (user): the KKV is sized on its body only (detection, confirmation, tracking); its optics stay in the true targets and the class recognition |
+| `optics_in_detection` | false |  | V | 2026-10-28 | `radar/rf/radar_model.py`: _target_class_values | Target models | decision 1a (user): the KKV is sized on its body only (detection, confirmation, tracking); its optics stay in the true targets and the class recognition |
 | `frontal_depth_m` | 0.3 | m | D | 2026-11-19 | `radar/rf/radar_model.py`: _target_class_values | Target models | step 5.7, B8 (user, 19 Nov 2026): radial depth of the scatterers seen nose-on (seeker baffle and mirror, flat tank ends, front plate: 0.2-0.4 m on the two KKV models shown by the user), used for the frequency decorrelation c / 2L (500 MHz) at the frontal presentation instead of length_m (100 MHz); to refine with a physical-optics run on the 3D models |
 | `fluct_fixed_var_frac` | 0.5 | - | D | 2026-11-19 | `radar/rf/radar_model.py`: _target_class_values | Target models | step 5.7, B8 (user, 19 Nov 2026): share of the fluctuation variance a frequency hop does not decorrelate (the dominant scatterer, mirror or flat front surfaces, varies with the aspect, not the frequency); middle of 0-1, to refine with a physical-optics run on the 3D models |
 | `band.S.rcs_m2` | 0.135 | m2 | V | 2026-10-20 | `radar/rf/radar_model.py`: _target_class_values | Target models | body, RCS 0.12-0.15 m2 (mid); the seeker optics are added (frontal total ~1.3 m2) |
@@ -1187,9 +1187,9 @@ No change of value or of status since the entries were added.
 | `ship_manoeuvre_class` | "SHIP" | - | V | 2026-10-29 | `truth/propagate.py`: (module load) | The tool and its place in the project (scenario simulator) | OWNSHIP's manoeuvres (pn, singer): the maximum acceleration of this target class (1 g for SHIP) (user, 29 Oct 2026) |
 | `ship_maneuver_tau_s` | 20 | s | V | 2026-10-29 | `truth/propagate.py`: (module load) | The tool and its place in the project (scenario simulator) | OWNSHIP's Singer manoeuvre time constant (user, 29 Oct 2026; the class SHIP has 60 s) |
 | `new_body_orbit_radii` | 1.5 | - | V | 2026-10-30 | `truth/scenario.py`: equatorial_orbit | The tool and its place in the project (scenario simulator) | OWNSHIP's circular equatorial orbit when the scenario's central body changes: semi-major axis in equatorial radii of the body (user, 30 Oct 2026) |
-| `third_body` | vrai | - | V | 2026-11-20 | `truth/propagate.py`: (module load) | The tool and its place in the project (scenario simulator) | O4: attraction of the other bodies (Sun and Moon around the Earth, Sun and Earth around the Moon) on the ship and the objects, in every scenario; false only to compare (user, 29 Oct 2026); locked at 5.7 block E (user, 2026-11-20) |
-| `planets_gravity` | vrai | - | V | 2026-11-20 | `truth/propagate.py`: (module load) | The tool and its place in the project (scenario simulator) | the planets (Mercury to Pluto, [sim.planets]) pull the objects too, with the Sun and the Moon or the Earth (differential term, ~1e-10 to 1e-9 m/s2 near the Earth); with sim.third_body only (user, 29 Oct 2026); locked at 5.7 block E (user, 2026-11-20) |
-| `moons_gravity` | vrai | - | V | 2026-11-20 | `truth/propagate.py`: (module load) | The tool and its place in the project (scenario simulator) | the major moons ([sim.moons]) pull the objects too, as the planets, so that scenarios near them stay right (user, 29 Oct 2026: the cost is accepted, +26 % on the lunar scenario, +97 % on charge_1000); with sim.third_body only; locked at 5.7 block E (user, 2026-11-20) |
+| `third_body` | true | - | V | 2026-11-20 | `truth/propagate.py`: (module load) | The tool and its place in the project (scenario simulator) | O4: attraction of the other bodies (Sun and Moon around the Earth, Sun and Earth around the Moon) on the ship and the objects, in every scenario; false only to compare (user, 29 Oct 2026); locked at 5.7 block E (user, 2026-11-20) |
+| `planets_gravity` | true | - | V | 2026-11-20 | `truth/propagate.py`: (module load) | The tool and its place in the project (scenario simulator) | the planets (Mercury to Pluto, [sim.planets]) pull the objects too, with the Sun and the Moon or the Earth (differential term, ~1e-10 to 1e-9 m/s2 near the Earth); with sim.third_body only (user, 29 Oct 2026); locked at 5.7 block E (user, 2026-11-20) |
+| `moons_gravity` | true | - | V | 2026-11-20 | `truth/propagate.py`: (module load) | The tool and its place in the project (scenario simulator) | the major moons ([sim.moons]) pull the objects too, as the planets, so that scenarios near them stay right (user, 29 Oct 2026: the cost is accepted, +26 % on the lunar scenario, +97 % on charge_1000); with sim.third_body only; locked at 5.7 block E (user, 2026-11-20) |
 | `sun_mu_km3_s2` | 1.32712e+11 | km3/s2 | V | 2026-11-20 | `truth/propagate.py`: (module load)<br>`truth/scenario.py`: bodies | The tool and its place in the project (scenario simulator) | O2: heliocentric gravitational constant (IAU 2009 / DE430); locked at 5.7 block E (user, 2026-11-20) |
 | `log_step_s` | 1 | s | V | 2026-11-20 | `truth/propagate.py`: (module load) | The tool and its place in the project (scenario simulator) | P4: recording interval of the truth (the playback interpolates a cubic on position and velocity; 0.1 s would weigh ~1.7 GB per hour for 1000 objects) (user, 28 Oct 2026); locked at 5.7 block E (user, 2026-11-20) |
 | `checkpoint_s` | 10 | s | V | 2026-11-08 | `truth/propagate.py`: (module load) | The tool and its place in the project (scenario simulator) | fork RADARv6_RS, live architecture L2: a full state of the fleet kept at every this of simulated time; an edit restarts the computation from the last one before the instant it touches (user, 8 Nov 2026) |
@@ -1197,7 +1197,7 @@ No change of value or of status since the entries were added.
 | `sun_radius_km` | 695700 | km | V | 2026-11-20 | `radar/rf/frames.py`: (module load)<br>`truth/geometry.py`: (module load)<br>`truth/scenario.py`: bodies | The tool and its place in the project (scenario simulator) | G8: nominal solar radius (IAU 2015 B3): apparent disk of the Sun, eclipse of the ship (user, 29 Oct 2026); locked at 5.7 block E (user, 2026-11-20) |
 | `sun_j2` | 0 | - | V | 2026-11-20 | `truth/scenario.py`: bodies | The tool and its place in the project (scenario simulator) | the Sun's J2 when it is the central body (user, 30 Oct 2026: none given by the NASA NSSDC fact sheet; ~2e-7, negligible), 0; locked at 5.7 block E (user, 2026-11-20) |
 | `sun_rotation` | {"pole_ra_deg": 286.13, "pole_dec_deg": 63.87, "w0_deg": 84.176, "rate_deg_day": 14.1844} | deg, deg, deg, deg/day | V | 2026-11-20 | `truth/scenario.py`: bodies<br>`ui/common/sim_view.py`: (module load) | The tool and its place in the project (scenario simulator) | rotation of the Sun on itself in the 3D views (IAU WGCCRE 2015: pole, prime meridian W = w0 + rate x days from J2000; sidereal period 25.38 days) (user, 29 Oct 2026); locked at 5.7 block E (user, 2026-11-20) |
-| `use_numba` | vrai | - | V | 2026-11-20 | `truth/fast.py`: (module load) | The tool and its place in the project (scenario simulator) | compiled kernels of the propagation and the flown attitudes (truth/fast.py) when numba is installed; false: the numpy code (same results to rounding) (user, 29 Oct 2026: scenarios of 1000+ objects); locked at 5.7 block E (user, 2026-11-20) |
+| `use_numba` | true | - | V | 2026-11-20 | `truth/fast.py`: (module load) | The tool and its place in the project (scenario simulator) | compiled kernels of the propagation and the flown attitudes (truth/fast.py) when numba is installed; false: the numpy code (same results to rounding) (user, 29 Oct 2026: scenarios of 1000+ objects); locked at 5.7 block E (user, 2026-11-20) |
 | `parallel_min_rows` | 32 | - | V | 2026-11-20 | `truth/propagate.py`: (module load) | The tool and its place in the project (scenario simulator) | C2: the gravity of the full computation on all the cores (sim/fast.gravity_par, the same result to the bit) from this many active rows, below it on one core (the threads' start costs a few microseconds per call) (user, 8 Nov 2026: 32, the crossover measured on the desktop, one core 9.3 us against 8.8 us at 32 rows); locked at 5.7 block E (user, 2026-11-20) |
 | `rcs_trunc_sigmas` | 2 | - | V | 2026-11-20 | `truth/geometry.py`: (module load) | The tool and its place in the project (scenario simulator) | G6: the RCS offset of each object against its class mean (rcs_spread_db, 1 sigma) is drawn once and truncated at this, as tool.robustness.rcs_trunc_sigmas (user, 29 Oct 2026); locked at 5.7 block E (user, 2026-11-20) |
 | `nav_pos_sigma_m` | 1 | m | V | 2026-11-20 | `truth/engine.py`: (module load) | The tool and its place in the project (scenario simulator) | N3: ship position knowledge, 1 sigma per axis, a constant offset drawn once per run (orbit restitution varies slowly); only with meta.nav_errors (user, 29 Oct 2026); locked at 5.7 block E (user, 2026-11-20) |
@@ -1249,7 +1249,7 @@ Changes of value and of status:
 | `set_interval_s` | 0.5 | s | V | 2026-12-06 | `truth/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | one shot every this per set; the sets of a block fire in parallel (NISO and enemy ships) (user, 6 Dec 2026) |
 | `enemy_launch_radius_m` | 10 | m | V | 2026-12-06 | `truth/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | enemy ship: single launch point this far from the hull axis, at mid-length, on the side facing the target (game value) (user, 6 Dec 2026) |
 | `thrust_min_mps2` | 0.1 | m/s2 | V | 2026-12-06 | `truth/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | attitude type thrust of the standalone KKVs (step D1, Q4): below this commanded acceleration (PN, burn, Singer) the KKV is off thrust, its seeker on its target (none: attitude held) (user, 6 Dec 2026) |
-| `dispersion` | vrai | - | V | 2026-12-06 | `truth/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | launch dispersion of every launched KKV (NISO's and the enemy ships'), drawn once per KKV from the scenario seed and its id: without it the KKVs of one enemy salvo fly exactly the same path (user, 6 Dec 2026, option a in five steps); false: the perfect flight (tests) |
+| `dispersion` | true | - | V | 2026-12-06 | `truth/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | launch dispersion of every launched KKV (NISO's and the enemy ships'), drawn once per KKV from the scenario seed and its id: without it the KKVs of one enemy salvo fly exactly the same path (user, 6 Dec 2026, option a in five steps); false: the perfect flight (tests) |
 | `eject_speed_sigma_mps` | 1 | m/s | V | 2026-12-06 | `truth/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | dispersion step 1: standard deviation of the ejection speed out of the cell, around eject_speed_mps (user, 6 Dec 2026) |
 | `eject_dir_sigma_deg` | 2 | deg | V | 2026-12-06 | `truth/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | dispersion step 2: standard deviation of the ejection direction about the cell normal, per axis normal to it (tip-off: the velocity and the nose leave along the drawn direction) (user, 6 Dec 2026) |
 | `ignition_sigma_s` | 0.05 | s | V | 2026-12-06 | `truth/kkv_launch.py`: load | The tool and its place in the project (scenario simulator) | dispersion step 3: standard deviation of the main motor's ignition delay around ignition_delay_s (ignition_dist_m / eject_speed_mps), kept at least 10 % of it (user, 6 Dec 2026) |
@@ -1270,7 +1270,7 @@ No change of value or of status since the entries were added.
 
 | Parameter | Value | Unit | Status | Date | Read by | Reference | Source |
 |---|---|---|---|---|---|---|---|
-| `jitter` | vrai | - | V | 2026-12-06 | `truth/kkv_pointing.py`: load | The tool and its place in the project (scenario simulator) | the attitude of every KKV as read (RCS, el / az, 3D view) oscillates about the perfect aim; false: the perfect aim (tests) (user, 6 Dec 2026) |
+| `jitter` | true | - | V | 2026-12-06 | `truth/kkv_pointing.py`: load | The tool and its place in the project (scenario simulator) | the attitude of every KKV as read (RCS, el / az, 3D view) oscillates about the perfect aim; false: the perfect aim (tests) (user, 6 Dec 2026) |
 | `seeker_sigma_deg` | 0.5 | deg | V | 2026-12-06 | `truth/kkv_pointing.py`: load | The tool and its place in the project (scenario simulator) | seeker (AD) tracking error and noise, 1 sigma per axis, every axis (pitch, yaw, roll) (user, 6 Dec 2026) |
 | `attitude_sigma_deg` | 0.5 | deg | V | 2026-12-06 | `truth/kkv_pointing.py`: load | The tool and its place in the project (scenario simulator) | attitude control limit cycle (on-off DACS about a dead band), 1 sigma per axis, every axis; independent of the seeker's (user, 6 Dec 2026) |
 | `f_min_hz` | 0.2 | Hz | V | 2026-12-06 | `truth/kkv_pointing.py`: load | The tool and its place in the project (scenario simulator) | lowest frequency of the jitter sines (user, 6 Dec 2026) |
@@ -1388,7 +1388,7 @@ Changes of value and of status:
 | `tool.optimizer.freq_coarse_mhz` | 20 |  |
 | `tool.optimizer.freq_fine_span_mhz` | 20 |  |
 | `tool.optimizer.freq_quiet_centres` | 3 |  |
-| `tool.optimizer.spacing_after_frequency` | vrai |  |
+| `tool.optimizer.spacing_after_frequency` | true |  |
 | `tool.optimizer.excluded_flag_frac` | 0.5 |  |
 | `tool.optimizer.tie_rel_tol` | 1e-09 |  |
 | `tool.optimizer.tau_s` | [5e-06, 1e-05, 2e-05, 5e-05, 0.0001, 0.0002, 0.0004, 0.0006, 0.0008, 0.001, 0.0012, 0.0015, 0.002, 0.003] |  |
@@ -1487,7 +1487,7 @@ Changes of value and of status:
 | `tool.scanorder.coarse_cells` | 5 |  |
 | `tool.scanorder.uniformity_fractions` | [0.1, 0.25, 0.5] |  |
 | `tool.scanorder.revisit_flag_frac` | 0.1 |  |
-| `tool.thermal.junction_check` | faux |  |
+| `tool.thermal.junction_check` | false |  |
 | `tool.tracking.n_ranges` | 8 |  |
 | `tool.tracking.floor_tau_s` | 60 |  |
 | `tool.tracking.rr_alert_iter` | 14 |  |
@@ -1513,13 +1513,13 @@ Changes of value and of status:
 | `tool.confirmation.s2_touch_step_db` | 0.5 |  |
 | `tool.confirmation.n_snr_quantiles` | 16 |  |
 | `tool.confirmation.gh_nodes` | 8 |  |
-| `tool.confirmation.use_numba` | vrai |  |
+| `tool.confirmation.use_numba` | true |  |
 | `tool.redundancy.cover_full` | 0.995 |  |
 | `tool.redundancy.cover_min` | 0.01 |  |
 | `tool.redundancy.range_tol` | 0.01 |  |
 | `tool.redundancy.min_piece_deg` | 1 |  |
 | `tool.redundancy.plan_cache_max` | 256 |  |
-| `tool.redundancy.relief` | vrai |  |
+| `tool.redundancy.relief` | true |  |
 | `tool.cost_table.freq_ghz` | 2.8 |  |
 | `tool.cost_table.range_km` | [100, 150, 200, 300, 500, 700, 1000, 1500, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000, 10000, 12000, 15000, 20000] |  |
 | `tool.cost_table.rcs_m2` | [0.1, 1, 10, 100, 1000, 10000] |  |
@@ -1535,7 +1535,7 @@ Changes of value and of status:
 | `tool.pattern.fit_tol_db` | 0.05 |  |
 | `tool.pattern.far_step_lam_d` | 0.125 |  |
 | `tool.sky.eval_step_hpbw` | 0.5 |  |
-| `tool.sky.use_numba` | vrai |  |
+| `tool.sky.use_numba` | true |  |
 | `tool.sky.refine_rise_db` | 0.5 |  |
 | `tool.sky.refine_radius_hpbw` | 3 |  |
 | `tool.sky.refine_subsamples` | 8 |  |
@@ -1554,7 +1554,7 @@ Changes of value and of status:
 | `tool.detection.mean_curve_cache_size` | 8192 |  |
 | `tool.detection.position_cache_size` | 32768 |  |
 | `tool.detection.masking_offsets_cells` | [1, 2, 3] |  |
-| `tool.environment.use_numba` | vrai |  |
+| `tool.environment.use_numba` | true |  |
 | `tool.environment.aperture_ray_rings` | 3 |  |
 | `tool.environment.block_grid_step_uv` | 0.01 |  |
 | `tool.environment.struct_noise_dirs` | 20000 |  |
@@ -1615,74 +1615,74 @@ Changes of value and of status:
 | `tool.display.identity_colors.unknown` | "#FFFF00" |  |
 | `tool.display.identity_colors.pending` | "#FFFF00" |  |
 | `tool.display.view_global.color` | "#2f7fd1" |  |
-| `tool.display.view_global.skybox` | faux |  |
-| `tool.display.view_global.object_labels` | vrai |  |
-| `tool.display.view_global.object_labels_full` | vrai |  |
-| `tool.display.view_global.symbols` | vrai |  |
-| `tool.display.view_global.grouping` | vrai |  |
-| `tool.display.view_global.events` | vrai |  |
-| `tool.display.view_global.planned_trajectory` | vrai |  |
-| `tool.display.view_global.trails` | faux |  |
-| `tool.display.view_global.orbital_vector` | vrai |  |
+| `tool.display.view_global.skybox` | false |  |
+| `tool.display.view_global.object_labels` | true |  |
+| `tool.display.view_global.object_labels_full` | true |  |
+| `tool.display.view_global.symbols` | true |  |
+| `tool.display.view_global.grouping` | true |  |
+| `tool.display.view_global.events` | true |  |
+| `tool.display.view_global.planned_trajectory` | true |  |
+| `tool.display.view_global.trails` | false |  |
+| `tool.display.view_global.orbital_vector` | true |  |
 | `tool.display.view_global.duration_s` | 180 |  |
 | `tool.display.view_global.orbit_duration_s` | 180 |  |
 | `tool.display.view_global.track_vel_duration_s` | 180 |  |
-| `tool.display.view_global.ship_axes` | vrai |  |
-| `tool.display.view_global.noses` | faux |  |
-| `tool.display.view_global.mission_volumes` | vrai |  |
-| `tool.display.view_global.volume_labels` | vrai |  |
-| `tool.display.view_global.responsibility_zones` | faux |  |
-| `tool.display.view_global.celestial_objects` | vrai |  |
-| `tool.display.view_global.celestial_objects_full` | vrai |  |
-| `tool.display.view_global.range_rings` | vrai |  |
-| `tool.display.view_global.range_projection` | vrai |  |
-| `tool.display.view_global.range_projection_full` | faux |  |
+| `tool.display.view_global.ship_axes` | true |  |
+| `tool.display.view_global.noses` | false |  |
+| `tool.display.view_global.mission_volumes` | true |  |
+| `tool.display.view_global.volume_labels` | true |  |
+| `tool.display.view_global.responsibility_zones` | false |  |
+| `tool.display.view_global.celestial_objects` | true |  |
+| `tool.display.view_global.celestial_objects_full` | true |  |
+| `tool.display.view_global.range_rings` | true |  |
+| `tool.display.view_global.range_projection` | true |  |
+| `tool.display.view_global.range_projection_full` | false |  |
 | `tool.display.view_ship.color` | "#2e9e5b" |  |
-| `tool.display.view_ship.skybox` | faux |  |
-| `tool.display.view_ship.object_labels` | vrai |  |
-| `tool.display.view_ship.object_labels_full` | vrai |  |
-| `tool.display.view_ship.symbols` | vrai |  |
-| `tool.display.view_ship.grouping` | vrai |  |
-| `tool.display.view_ship.events` | vrai |  |
-| `tool.display.view_ship.planned_trajectory` | vrai |  |
-| `tool.display.view_ship.trails` | faux |  |
-| `tool.display.view_ship.orbital_vector` | vrai |  |
+| `tool.display.view_ship.skybox` | false |  |
+| `tool.display.view_ship.object_labels` | true |  |
+| `tool.display.view_ship.object_labels_full` | true |  |
+| `tool.display.view_ship.symbols` | true |  |
+| `tool.display.view_ship.grouping` | true |  |
+| `tool.display.view_ship.events` | true |  |
+| `tool.display.view_ship.planned_trajectory` | true |  |
+| `tool.display.view_ship.trails` | false |  |
+| `tool.display.view_ship.orbital_vector` | true |  |
 | `tool.display.view_ship.duration_s` | 180 |  |
 | `tool.display.view_ship.orbit_duration_s` | 180 |  |
 | `tool.display.view_ship.track_vel_duration_s` | 180 |  |
-| `tool.display.view_ship.ship_axes` | faux |  |
-| `tool.display.view_ship.noses` | faux |  |
-| `tool.display.view_ship.mission_volumes` | vrai |  |
-| `tool.display.view_ship.volume_labels` | vrai |  |
-| `tool.display.view_ship.responsibility_zones` | faux |  |
-| `tool.display.view_ship.celestial_objects` | vrai |  |
-| `tool.display.view_ship.celestial_objects_full` | vrai |  |
-| `tool.display.view_ship.range_rings` | vrai |  |
-| `tool.display.view_ship.range_projection` | vrai |  |
-| `tool.display.view_ship.range_projection_full` | faux |  |
+| `tool.display.view_ship.ship_axes` | false |  |
+| `tool.display.view_ship.noses` | false |  |
+| `tool.display.view_ship.mission_volumes` | true |  |
+| `tool.display.view_ship.volume_labels` | true |  |
+| `tool.display.view_ship.responsibility_zones` | false |  |
+| `tool.display.view_ship.celestial_objects` | true |  |
+| `tool.display.view_ship.celestial_objects_full` | true |  |
+| `tool.display.view_ship.range_rings` | true |  |
+| `tool.display.view_ship.range_projection` | true |  |
+| `tool.display.view_ship.range_projection_full` | false |  |
 | `tool.display.view_orbital.color` | "#d9822b" |  |
-| `tool.display.view_orbital.skybox` | faux |  |
-| `tool.display.view_orbital.object_labels` | vrai |  |
-| `tool.display.view_orbital.object_labels_full` | vrai |  |
-| `tool.display.view_orbital.symbols` | vrai |  |
-| `tool.display.view_orbital.grouping` | vrai |  |
-| `tool.display.view_orbital.events` | vrai |  |
-| `tool.display.view_orbital.planned_trajectory` | faux |  |
-| `tool.display.view_orbital.trails` | faux |  |
-| `tool.display.view_orbital.orbital_vector` | vrai |  |
+| `tool.display.view_orbital.skybox` | false |  |
+| `tool.display.view_orbital.object_labels` | true |  |
+| `tool.display.view_orbital.object_labels_full` | true |  |
+| `tool.display.view_orbital.symbols` | true |  |
+| `tool.display.view_orbital.grouping` | true |  |
+| `tool.display.view_orbital.events` | true |  |
+| `tool.display.view_orbital.planned_trajectory` | false |  |
+| `tool.display.view_orbital.trails` | false |  |
+| `tool.display.view_orbital.orbital_vector` | true |  |
 | `tool.display.view_orbital.duration_s` | 600 |  |
 | `tool.display.view_orbital.orbit_duration_s` | 600 |  |
 | `tool.display.view_orbital.track_vel_duration_s` | 600 |  |
-| `tool.display.view_orbital.ship_axes` | vrai |  |
-| `tool.display.view_orbital.noses` | faux |  |
-| `tool.display.view_orbital.mission_volumes` | faux |  |
-| `tool.display.view_orbital.volume_labels` | vrai |  |
-| `tool.display.view_orbital.responsibility_zones` | faux |  |
-| `tool.display.view_orbital.celestial_objects` | faux |  |
-| `tool.display.view_orbital.celestial_objects_full` | vrai |  |
-| `tool.display.view_orbital.range_rings` | vrai |  |
-| `tool.display.view_orbital.range_projection` | vrai |  |
-| `tool.display.view_orbital.range_projection_full` | vrai |  |
+| `tool.display.view_orbital.ship_axes` | true |  |
+| `tool.display.view_orbital.noses` | false |  |
+| `tool.display.view_orbital.mission_volumes` | false |  |
+| `tool.display.view_orbital.volume_labels` | true |  |
+| `tool.display.view_orbital.responsibility_zones` | false |  |
+| `tool.display.view_orbital.celestial_objects` | false |  |
+| `tool.display.view_orbital.celestial_objects_full` | true |  |
+| `tool.display.view_orbital.range_rings` | true |  |
+| `tool.display.view_orbital.range_projection` | true |  |
+| `tool.display.view_orbital.range_projection_full` | true |  |
 | `tool.display.hold.grid_res_deg` | 2 | deg |
 | `tool.display.hold.refresh_s` | 0.5 | s |
 | `tool.display.hold.short_frac` | 0.95 | - |
@@ -1694,7 +1694,7 @@ Changes of value and of status:
 | `tool.display.hold.color_transient` | "#ff8c00" | - |
 | `tool.display.hold.color_planned` | "#d6453d" | - |
 | `tool.display.hold.color_structural` | "#9aa0aa" | - |
-| `tool.display.plan_reuse.same_inputs` | vrai | - |
+| `tool.display.plan_reuse.same_inputs` | true | - |
 | `tool.display.plan_reuse.geometry_deg` | 0.1 | deg |
 | `tool.display.plan_reuse.radius_pct` | 0.5 | % |
 | `tool.display.plan_reuse.closing_mps` | 1 | m/s |
@@ -1709,7 +1709,7 @@ Changes of value and of status:
 | `tool.display.rt.sky_coarse_body_deg` | 5 | deg |
 | `tool.display.rt.sky_coarse_step_lam_d` | 0.25 | lambda/D |
 | `tool.display.rt.relattice_deg` | 5 | deg |
-| `tool.display.rt.handover` | vrai | - |
+| `tool.display.rt.handover` | true | - |
 | `tool.display.rt.reuse_window_s` | 10 | s |
 | `tool.display.rt.reuse_grid_per_octave` | 4 | - |
 | `tool.display.rt.player_model` | "realtime" | - |
@@ -1719,12 +1719,12 @@ Changes of value and of status:
 | `tool.display.rt.trigger_body_deg` | 1 | deg |
 | `tool.display.rt.trigger_body_dist_pct` | 2 | % |
 | `tool.display.rt.trigger_track_load_pct` | 10 | % |
-| `tool.display.rt.trigger_ship_events` | vrai | - |
+| `tool.display.rt.trigger_ship_events` | true | - |
 | `tool.display.rt.rate_cap_per_s` | 20 | 1/s |
 | `tool.display.rt.sky_age_warn_s` | 30 | s |
 | `tool.display.rt.sky_age_slow_s` | 60 | s |
-| `tool.display.rt.sky_background` | vrai | - |
-| `tool.display.rt.added_volume_budget` | vrai | - |
+| `tool.display.rt.sky_background` | true | - |
+| `tool.display.rt.added_volume_budget` | true | - |
 | `tool.display.rt.update_worker` | "process" | - |
 | `tool.display.rt.update_lag_wall_s` | 3 | s |
 | `tool.display.rt.update_lag_min_s` | 1 | s |
@@ -1822,7 +1822,7 @@ Changes of value and of status:
 | `tool.loop.confirmed_gate_sigma` | 3 | - |
 | `tool.loop.confirmed_gate_range_cells` | 2 | - |
 | `tool.loop.confirmed_memory_rr` | 2 | - |
-| `tool.loop.range_ambiguity` | vrai |  |
+| `tool.loop.range_ambiguity` | true |  |
 | `tool.loop.ambiguity_min_pulses` | 1 | - |
 | `tool.loop.stray_max_looks` | 8 | - |
 | `tool.loop.stray_rx_cluster` | 0.5 | - |
@@ -1838,12 +1838,12 @@ Changes of value and of status:
 | `tool.rules.freq_centre_rank` | 0 | - |
 | `tool.rules.spacings_hpbw` | [1.4, 2.0, 1.7, 1.3] | HPBW |
 | `tool.rules.tx_modes` | ["single", "partition"] | - |
-| `tool.rules.narrowest_bandwidth` | faux | - |
+| `tool.rules.narrowest_bandwidth` | false | - |
 | `tool.rules.hot_sky_rise_db` | 1 | dB |
 | `tool.rules.global_passes` | 2 | - |
 | `tool.rules.confirm_replans` | 4 | - |
-| `tool.rules.greedy_allocation` | vrai | - |
-| `tool.rules.fixed_modes` | faux | - |
+| `tool.rules.greedy_allocation` | true | - |
+| `tool.rules.fixed_modes` | false | - |
 | `tool.rules.fixed_modes_classes_km` | [1000.0, 5000.0] | km |
 | `tool.rules.fixed_modes_spacings_hpbw` | [2.0, 1.4, 1.4] | HPBW |
 | `tool.light.n_pulses` | [1, 2, 4, 8, 16, 32] | - |

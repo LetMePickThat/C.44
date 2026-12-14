@@ -155,7 +155,7 @@ def history() -> Dict[str, List[dict]]:
 # ----------------------------------------------------------------------------- document
 def _fmt(v) -> str:
     if isinstance(v, bool):
-        return "vrai" if v else "faux"
+        return "true" if v else "false"
     if isinstance(v, float):
         return f"{v:g}"
     if isinstance(v, str):
