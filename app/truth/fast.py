@@ -651,6 +651,112 @@ def impacts(x, active, radius_km, t, t_impact):
 
 
 @_jit
+def _rv_one(i, tg, t, h, x, active, pn_on, pn_done, t_pn, pn_n, rv_t_ign, rv_t_end, rv_g, rv_dacs, rv_m, rv_w, rv_dir,
+            rv_acc, rv_on, rv_t_po, dacs_m, dacs_in_burn, dacs_dv, a_max, w_cap, reached_tol):
+    """One launched RV i (target tg, -1: none) over the sub-step t -> t + h (rv_control_all); True when its PN
+    started. Writes the RV's own rows only: the RVs are independent within a sub-step."""
+    burning = rv_t_ign[i] - 1e-9 <= t < rv_t_end[i] - 1e-9
+    g_m = rv_g[i]
+    guided = pn_on[i] and tg >= 0 and active[tg]
+    has_want = False
+    want = np.zeros(3)
+    dacs_left = 0.0
+    has_u = False
+    u = np.zeros(3)
+    if guided:
+        los = x[tg, :3] - x[i, :3]
+        vrel = x[tg, 3:] - x[i, 3:]
+        rn2 = los[0] * los[0] + los[1] * los[1] + los[2] * los[2]
+        rn = math.sqrt(rn2)
+        omega = _cross(los, vrel) / rn2
+        vc = -(los[0] * vrel[0] + los[1] * vrel[1] + los[2] * vrel[2]) / rn
+        u_los = los / rn
+        a_c = 1e3 * pn_n[i] * vc * _cross(omega, u_los)
+        am = _norm(a_c)
+        if burning:
+            dacs_left = max(0.0, dacs_in_burn - rv_dacs[i])
+            if dacs_left <= 0.0 and am > g_m:
+                a_c = a_c * (g_m / am)
+                am = g_m
+            if am < g_m:
+                res = a_c + math.sqrt(g_m * g_m - am * am) * u_los
+                u = res / g_m
+            else:
+                top = math.hypot(g_m, dacs_m)
+                if am > top:
+                    a_c = a_c * (top / am)
+                    am = top
+                c = g_m / am
+                res = a_c.copy()
+                u = c * (a_c / am) + math.sqrt(max(0.0, 1.0 - c * c)) * u_los
+        else:
+            dacs_left = max(0.0, dacs_dv - rv_dacs[i])
+            res = a_c.copy()
+            u = u_los.copy()
+        has_u = True
+        has_want = True
+        want = res
+    elif tg >= 0 and active[tg]:                     # the intercept point (_rv_wanted, C3)
+        dr = x[tg, :3] - x[i, :3]
+        dv = x[tg, 3:] - x[i, 3:]
+        left = max(0.0, rv_t_end[i] - max(t, rv_t_ign[i]))
+        vk = 1e-3 * g_m * left
+        a = (dv[0] * dv[0] + dv[1] * dv[1] + dv[2] * dv[2]) - vk * vk
+        b = 2.0 * (dr[0] * dv[0] + dr[1] * dv[1] + dr[2] * dv[2])
+        cc = dr[0] * dr[0] + dr[1] * dr[1] + dr[2] * dr[2]
+        tau = np.nan
+        if abs(a) < 1e-15:
+            if b < 0.0:
+                tau = -cc / b
+        else:
+            disc = b * b - 4.0 * a * cc
+            if disc >= 0.0:
+                r1 = (-b - math.sqrt(disc)) / (2.0 * a)
+                r2 = (-b + math.sqrt(disc)) / (2.0 * a)
+                if r1 > 0.0 and r2 > 0.0:
+                    tau = min(r1, r2)
+                elif r1 > 0.0:
+                    tau = r1
+                elif r2 > 0.0:
+                    tau = r2
+        d = dr + dv * tau if math.isfinite(tau) else dr.copy()
+        nd = _norm(d)
+        if nd > 0.0:
+            u = d / nd
+            has_u = True
+    m = rv_m[i].copy()
+    z0 = m[:, 2].copy()
+    goal = nose_goal(m, u) if has_u else m.copy()
+    m2, w2, _phi, err = slew(goal, goal, m, rv_w[i].copy(), h, a_max, w_cap, w_cap)
+    rv_m[i] = m2
+    rv_w[i] = w2
+    d = z0 + m2[:, 2]
+    d = d / _norm(d)
+    rv_dir[i] = d
+    acc = g_m * d if burning else np.zeros(3)
+    if has_want and dacs_left > 0.0:
+        lat = want - acc
+        lat = lat - (lat[0] * d[0] + lat[1] * d[1] + lat[2] * d[2]) * d
+        ln = _norm(lat)
+        cap = min(dacs_m, dacs_left / h)
+        if ln > cap:
+            lat = lat * (cap / ln)
+            ln = cap
+        acc = acc + lat
+        rv_dacs[i] += ln * h
+    if burning or _norm(acc) > 0.0:
+        rv_acc[i] = 1e-3 * acc
+        rv_on[i] = True
+    if (not guided) and has_u and math.isnan(rv_t_po[i]) and err < reached_tol and burning:
+        rv_t_po[i] = t + h
+        if tg >= 0 and active[tg] and not pn_done[i]:
+            pn_on[i] = True
+            t_pn[i] = t + h
+            return True
+    return False
+
+
+@_jit
 def rv_control_all(t, h, rows, tgts, x, active, pn_on, pn_done, t_pn, pn_n, rv_t_ign, rv_t_end, rv_g, rv_dacs, rv_m,
                    rv_w, rv_dir, rv_acc, rv_on, rv_t_po, dacs_m, dacs_in_burn, dacs_dv, a_max, w_cap, reached_tol):
     """The launched RVs rows (live, their targets tgts, -1: none) over the sub-step t -> t + h, in one call
@@ -660,104 +766,22 @@ def rv_control_all(t, h, rows, tgts, x, active, pn_on, pn_done, t_pn, pn_n, rv_t
     the end of the pitch-over (PN from then on). Returns True when a PN started (the caller's glue is stale)."""
     started = False
     for q in range(rows.shape[0]):
-        i = rows[q]
-        tg = tgts[q]
-        burning = rv_t_ign[i] - 1e-9 <= t < rv_t_end[i] - 1e-9
-        g_m = rv_g[i]
-        guided = pn_on[i] and tg >= 0 and active[tg]
-        has_want = False
-        want = np.zeros(3)
-        dacs_left = 0.0
-        has_u = False
-        u = np.zeros(3)
-        if guided:
-            los = x[tg, :3] - x[i, :3]
-            vrel = x[tg, 3:] - x[i, 3:]
-            rn2 = los[0] * los[0] + los[1] * los[1] + los[2] * los[2]
-            rn = math.sqrt(rn2)
-            omega = _cross(los, vrel) / rn2
-            vc = -(los[0] * vrel[0] + los[1] * vrel[1] + los[2] * vrel[2]) / rn
-            u_los = los / rn
-            a_c = 1e3 * pn_n[i] * vc * _cross(omega, u_los)
-            am = _norm(a_c)
-            if burning:
-                dacs_left = max(0.0, dacs_in_burn - rv_dacs[i])
-                if dacs_left <= 0.0 and am > g_m:
-                    a_c = a_c * (g_m / am)
-                    am = g_m
-                if am < g_m:
-                    res = a_c + math.sqrt(g_m * g_m - am * am) * u_los
-                    u = res / g_m
-                else:
-                    top = math.hypot(g_m, dacs_m)
-                    if am > top:
-                        a_c = a_c * (top / am)
-                        am = top
-                    c = g_m / am
-                    res = a_c.copy()
-                    u = c * (a_c / am) + math.sqrt(max(0.0, 1.0 - c * c)) * u_los
-            else:
-                dacs_left = max(0.0, dacs_dv - rv_dacs[i])
-                res = a_c.copy()
-                u = u_los.copy()
-            has_u = True
-            has_want = True
-            want = res
-        elif tg >= 0 and active[tg]:                     # the intercept point (_rv_wanted, C3)
-            dr = x[tg, :3] - x[i, :3]
-            dv = x[tg, 3:] - x[i, 3:]
-            left = max(0.0, rv_t_end[i] - max(t, rv_t_ign[i]))
-            vk = 1e-3 * g_m * left
-            a = (dv[0] * dv[0] + dv[1] * dv[1] + dv[2] * dv[2]) - vk * vk
-            b = 2.0 * (dr[0] * dv[0] + dr[1] * dv[1] + dr[2] * dv[2])
-            cc = dr[0] * dr[0] + dr[1] * dr[1] + dr[2] * dr[2]
-            tau = np.nan
-            if abs(a) < 1e-15:
-                if b < 0.0:
-                    tau = -cc / b
-            else:
-                disc = b * b - 4.0 * a * cc
-                if disc >= 0.0:
-                    r1 = (-b - math.sqrt(disc)) / (2.0 * a)
-                    r2 = (-b + math.sqrt(disc)) / (2.0 * a)
-                    if r1 > 0.0 and r2 > 0.0:
-                        tau = min(r1, r2)
-                    elif r1 > 0.0:
-                        tau = r1
-                    elif r2 > 0.0:
-                        tau = r2
-            d = dr + dv * tau if math.isfinite(tau) else dr.copy()
-            nd = _norm(d)
-            if nd > 0.0:
-                u = d / nd
-                has_u = True
-        m = rv_m[i].copy()
-        z0 = m[:, 2].copy()
-        goal = nose_goal(m, u) if has_u else m.copy()
-        m2, w2, _phi, err = slew(goal, goal, m, rv_w[i].copy(), h, a_max, w_cap, w_cap)
-        rv_m[i] = m2
-        rv_w[i] = w2
-        d = z0 + m2[:, 2]
-        d = d / _norm(d)
-        rv_dir[i] = d
-        acc = g_m * d if burning else np.zeros(3)
-        if has_want and dacs_left > 0.0:
-            lat = want - acc
-            lat = lat - (lat[0] * d[0] + lat[1] * d[1] + lat[2] * d[2]) * d
-            ln = _norm(lat)
-            cap = min(dacs_m, dacs_left / h)
-            if ln > cap:
-                lat = lat * (cap / ln)
-                ln = cap
-            acc = acc + lat
-            rv_dacs[i] += ln * h
-        if burning or _norm(acc) > 0.0:
-            rv_acc[i] = 1e-3 * acc
-            rv_on[i] = True
-        if (not guided) and has_u and math.isnan(rv_t_po[i]) and err < reached_tol and burning:
-            rv_t_po[i] = t + h
-            if tg >= 0 and active[tg] and not pn_done[i]:
-                pn_on[i] = True
-                t_pn[i] = t + h
-                started = True
+        if _rv_one(rows[q], tgts[q], t, h, x, active, pn_on, pn_done, t_pn, pn_n, rv_t_ign, rv_t_end, rv_g, rv_dacs,
+                   rv_m, rv_w, rv_dir, rv_acc, rv_on, rv_t_po, dacs_m, dacs_in_burn, dacs_dv, a_max, w_cap,
+                   reached_tol):
+            started = True
     return started
+
+
+@_jit_parallel
+def rv_control_par(t, h, rows, tgts, x, active, pn_on, pn_done, t_pn, pn_n, rv_t_ign, rv_t_end, rv_g, rv_dacs, rv_m,
+                   rv_w, rv_dir, rv_acc, rv_on, rv_t_po, dacs_m, dacs_in_burn, dacs_dv, a_max, w_cap, reached_tol):
+    """rv_control_all on all the cores (RTT-1a task 3, user 15 December 2026): the same bits (each RV computed by
+    the same _rv_one, the RVs independent); called under PAR_LOCK."""
+    n = rows.shape[0]
+    st = np.zeros(n, np.bool_)
+    for q in _prange(n):
+        st[q] = _rv_one(rows[q], tgts[q], t, h, x, active, pn_on, pn_done, t_pn, pn_n, rv_t_ign, rv_t_end, rv_g,
+                        rv_dacs, rv_m, rv_w, rv_dir, rv_acc, rv_on, rv_t_po, dacs_m, dacs_in_burn, dacs_dv, a_max,
+                        w_cap, reached_tol)
+    return st.any()

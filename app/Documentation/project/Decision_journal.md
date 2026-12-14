@@ -3991,3 +3991,6 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   cache). x100 not yet held while a salvo flies. Profile after: the kernel 2.6 s (small allocations, one core), the
   RK4 with burns running in numpy (`_accel`, `_rk4`) 2.0 s of 4.6 s on MASS_RAID.
 
+- RTT-1a task 3 (15 December 2026): the RV kernel split per RV (`fast._rv_one`), run on all the cores
+  (`fast.rv_control_par`, prange, under `PAR_LOCK`) from `sim.parallel_min_rows` (32) RVs: bit-identical to the serial
+  kernel on MASS_RAID and the 128 salvo; MASS_RAID 4.08 -> 2.51 s, salvo 2.70 -> 1.56 s.

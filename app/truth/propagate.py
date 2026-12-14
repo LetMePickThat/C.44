@@ -920,12 +920,18 @@ class LiveSim:
         a_max = math.radians(k.slew_accel_dps2)
         w_cap = math.radians(k.slew_rate_dps)
         if fast.USE_NUMBA and self.rv_compiled:          # RTT-1a (user, 14 December 2026): every RV in one compiled
-            if fast.rv_control_all(                       # call, the same results to rounding
-                    float(t), float(h), np.ascontiguousarray(kr[live]), np.ascontiguousarray(self.rv_tgt[live]),
+            rows = np.ascontiguousarray(kr[live])         # call, the same results to rounding; on all the cores from
+            args = (float(t), float(h), rows, np.ascontiguousarray(self.rv_tgt[live]),   # PARALLEL_MIN_ROWS RVs
                     self.x, self.active, self.pn_on, self.pn_done, self.t_pn, self.pn_n, self.rv_t_ign,
                     self.rv_t_end, self.rv_g, self.rv_dacs, self.rv_m, self.rv_w, self.rv_dir, self.rv_acc,
                     self.rv_on, self.rv_t_po, float(d_m), float(k.dacs_in_burn_mps), float(k.dacs_dv_mps),
-                    a_max, w_cap, float(att.REACHED_TOL_DEG)):
+                    a_max, w_cap, float(att.REACHED_TOL_DEG))
+            if len(rows) >= PARALLEL_MIN_ROWS:            # (task 3, 15 December 2026: the same bits)
+                with fast.PAR_LOCK:
+                    started = fast.rv_control_par(*args)
+            else:
+                started = fast.rv_control_all(*args)
+            if started:
                 self._glue = None
             return
         for i, tg in zip(kr[live].tolist(), self.rv_tgt[live].tolist()):
