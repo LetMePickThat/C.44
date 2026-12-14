@@ -3989,6 +3989,10 @@ class SimView(QWidget):
         p = self.plotter
         cam = p.camera
         tgt = self._target()
+        if tgt is None or reframe:                    # (a new centre or the default one: no pan kept)
+            self._pan_off, self._follow_pivot = np.zeros(3), None
+        if tgt is not None and not reframe and getattr(p, "_panning", False):
+            return                                    # (a middle-button pan held: the follow waits for its end)
         self._in_camera = tgt is not None
         if tgt is None:
             if reframe:
@@ -4016,10 +4020,18 @@ class SimView(QWidget):
             cam.SetFocalPoint(*tgt)
             cam.SetPosition(*(tgt + dist * view))
         else:                                          # follow: the camera keeps its offset from the body
+            # a middle-button pan (user, 14 December 2026: in the global view too, as in the other views): its end
+            # moved the pivot (scene_view.lock_pivot) off the one set here last; that shift is kept as an offset
+            # from the body, which the view then follows (Recenter view or a new centre: back to the body)
+            last = getattr(self, "_follow_pivot", None)
+            if last is not None and tuple(p._pivot) != last:
+                self._pan_off = getattr(self, "_pan_off", np.zeros(3)) + (np.asarray(p._pivot) - np.asarray(last))
+            tgt = tgt + getattr(self, "_pan_off", np.zeros(3))
             off = tgt - np.asarray(cam.GetFocalPoint())
             cam.SetFocalPoint(*tgt)
             cam.SetPosition(*(np.asarray(cam.GetPosition()) + off))
         p._pivot = tuple(tgt)
+        self._follow_pivot = p._pivot
         p.renderer.ResetCameraClippingRange()
         self._in_camera = False
         if notify or reframe:
@@ -4271,6 +4283,7 @@ class SimView(QWidget):
             up = np.asarray(cam.GetViewUp(), float)
         cam.SetViewUp(*(up / np.linalg.norm(up)))
         self.plotter._pivot = tuple(tgt)
+        self._pan_off, self._follow_pivot = np.zeros(3), self.plotter._pivot   # (the pan undone)
         self.plotter.renderer.ResetCameraClippingRange()
         self._render()
 
