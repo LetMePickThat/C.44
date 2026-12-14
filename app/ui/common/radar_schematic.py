@@ -124,7 +124,7 @@ def fmt_rate(x) -> str:
 def digest(name: str, load: Optional[dict], thermal: Optional[dict], rates: Optional[dict],
            latency: Optional[dict], track_stats: Optional[dict], tracks: Optional[list],
            drift, plan_line, carried_s: float = 0.0) -> dict:
-    """The radar layer's raw figures digested for the RADAR STATUS views (the schematic and V2, radar_status_v2.py):
+    """The radar layer's raw figures digested for the RADAR STATUS views (the schematic):
     per face, the drift, the tracks, the plan and the ALL FACES figures (rates summed, transmit time mean, loads and
     heat worst, the worst latency against its required)."""
     from radar.loop.schedule import SHED_P4, SHED_P5

@@ -2077,12 +2077,151 @@ def sector_target(sec: dict) -> "rm.Target":
 def _processing_dict(w, sec: dict, f: float) -> dict:
     """Step 2.2 processing of a search waveform for this sector at f: coherent blocks (with the target's T0 and
     fluctuation, step 2.4), velocity bank (hypotheses over the sector's span), acceleration hypotheses (step 2.4)."""
-    tgt = sector_target(sec)
+    return dict(_processing_wt(w, f, sector_target(sec), round(velocity_span_mps(sec), 6)))
+
+
+@functools.lru_cache(maxsize=1 << 16)
+def _processing_wt(w, f: float, tgt, v_span: float) -> dict:
+    """_processing_dict on its inputs (kept per process: the compute check of the waveform choice reads it per
+    candidate, step PROC-B). Read-only: callers copy it."""
     m, t_b = rm.coherent_blocks(w.n, w.pri_s, w.tau_s, w.integration, tgt.swerling, tgt, f)
-    n_hyp = rm.velocity_bank(round(velocity_span_mps(sec), 6), w.tau_s, w.sig_bw_mhz, w.dwell_s, w.n, m == 1)[0]         if rm.MIGRATION_MODE.upper() == "COMPENSATED" else 1
+    n_hyp = rm.velocity_bank(v_span, w.tau_s, w.sig_bw_mhz, w.dwell_s, w.n, m == 1)[0]         if rm.MIGRATION_MODE.upper() == "COMPENSATED" else 1
     n_acc = rm.acceleration_bank(tgt.accel_max_mps2, f, t_b if m < w.n else 0.0, w.dwell_s, w.sig_bw_mhz, m == 1)[0]
     return {"coherent_blocks": m, "pulses_per_block": w.n // m, "block_ms": round(t_b * 1e3, 3),
             "velocity_hypotheses": n_hyp, "acceleration_hypotheses": n_acc}
+
+
+# ----------------------------------------------------------------------------- compute in the waveform choice (PROC-B)
+@functools.lru_cache(maxsize=1 << 16)
+def _dwell_cost(w, f: float, tgt, v_span: float, beams: float, nulled: int, listen_km: float) -> tuple:
+    """compute.dwell_cost of a search candidate's dwell (its processing at f, its RX beams, the jammers nulled, the
+    volume's range listened to), kept per (waveform, sector keys, face nulling) in the process."""
+    from radar.plan import compute
+    wf = {"n_pulses": w.n, "pri_ms": round(w.pri_s * 1e3, 3), "sig_bw_mhz": w.sig_bw_mhz,
+          **_processing_wt(w, f, tgt, v_span)}
+    return compute.dwell_cost("S", wf, beams, nulled, listen_km)
+
+
+def compute_need(sec: dict, cands: List, f: float, positions_face, rr: float, nulled: List[int]):
+    """need(idx) -> (ratio, stretch) per candidate idx (step PROC-B, decision 7): a stream of the candidate's dwells
+    over all the volume's positions of each face (positions_face [4]) at the revisit rr against the volume's share of
+    that face (compute.face_compute_share, sec["_compute_share"]); ratio <= 1: admissible on every face it covers;
+    stretch: the factor on the revisit that makes it admissible. The same function in every planner (exact, LIGHT,
+    real time: radar/rt/allocate.py). sec: the volume with its lattice spacing (_grid_spacing)."""
+    from radar.plan import compute
+    pos = np.asarray(positions_face, dtype=float)
+    faces = [k for k in range(4) if pos[k] > 0.0]
+    shares = compute.share_of(sec)
+    tgt, vs = sector_target(sec), round(velocity_span_mps(sec), 6)
+    rx_full = rm.rx_beams_per_position(f, rx_sll_db(sec), grid_spacing(sec))
+    listen = float(sec["range_km"])
+    memo: Dict[int, tuple] = {}
+
+    def need(idx) -> Tuple[np.ndarray, np.ndarray]:
+        idx = np.asarray(idx, dtype=int)
+        ratio, stretch = np.zeros(len(idx)), np.zeros(len(idx))
+        if not len(idx) or not faces:
+            return ratio, stretch
+        cpd = np.array([rm.cells_per_dwell(cands[c]) for c in idx])
+        for k in faces:
+            cost = np.array([memo[c, k] if (c, k) in memo else memo.setdefault(
+                (c, k), _dwell_cost(cands[c], f, tgt, vs, rx_full * cpd[j], int(nulled[k]), listen))
+                for j, c in enumerate(idx)]).T
+            sh = compute.face_compute_share(compute.dwell_compute_rate(cost, pos[k] / cpd / rr), shares[k])
+            ratio = np.maximum(ratio, sh["ratio"])
+            stretch = np.maximum(stretch, sh["stretch"])
+        return ratio, stretch
+    return need
+
+
+def plan_all(P, r, costs: "PositionCosts", r_cols, rr, p_avg_max_w, max_wf, short_tol, col_bin,
+             keep: Optional[np.ndarray] = None) -> Optional["_Plan"]:
+    """The plan of every candidate of r (step 3.1: the exact pruning E9, then _plan_waveforms), its choice in the
+    indices of r; keep: the pruning when already known."""
+    kp = prune_dominated(r, costs.keys) if keep is None else keep
+    plan = _plan_waveforms(P, r[kp], costs.subset(kp), r_cols, rr, p_avg_max_w, max_wf, short_tol, col_bin)
+    if plan is not None:
+        plan.choice = np.where(plan.choice >= 0, kp[np.maximum(plan.choice, 0)], -1)
+    return plan
+
+
+_UNSOLVED = object()
+
+
+def plan_in_compute(P, r, costs: "PositionCosts", r_cols, rr, p_avg_max_w, max_wf, short_tol, col_bin, need,
+                    least: bool = False, keep: Optional[np.ndarray] = None,
+                    plan0=_UNSOLVED) -> Tuple[Optional["_Plan"], dict]:
+    """The waveform plan of one frequency and spacing with the compute limits (step PROC-B): the plan of every
+    candidate (prune_dominated + _plan_waveforms, keep: the pruning when already known); when a waveform it uses is
+    not admissible (need: compute_need), every inadmissible candidate is left out (before the pruning: an admissible
+    one may be dominated by an inadmissible one) and the plan solved once more. Returns (plan, info): info
+    "excluded" (candidates left out), "all_excluded", "stretch" (not None when the range is not held within the
+    compute: no admissible candidate, or a plan with more positions short of range than without the limits; the
+    factor on the revisit the waveforms of the plan without limits need). least: only the least costly candidate
+    (decision 10). plan0: the plan of every candidate when already solved (plan_all; the real-time allocator keeps it
+    across updates). The same function in every planner."""
+    info = {"excluded": 0, "all_excluded": False, "stretch": None, "least": bool(least)}
+
+    def solve(r_, kp=None):
+        return plan_all(P, r_, costs, r_cols, rr, p_avg_max_w, max_wf, short_tol, col_bin, kp)
+    finite = np.flatnonzero(~np.isnan(r).all(axis=1))
+    if least and len(finite):
+        ratio, _ = need(finite)
+        bad = finite[ratio > float(ratio.min()) * (1.0 + 1e-9) + 1e-12]
+        r2 = r.copy()
+        r2[bad] = np.nan
+        info["excluded"] = int(len(bad))
+        return solve(r2), info
+    plan = solve(r, keep) if plan0 is _UNSOLVED else plan0
+    if plan is None:
+        return None, info
+    used = np.unique(plan.choice[plan.choice >= 0])
+    ratio_u, stretch_u = need(used)
+    if (ratio_u <= 1.0 + 1e-9).all():
+        return plan, info
+    ratio, _ = need(finite)
+    bad = finite[ratio > 1.0 + 1e-9]
+    info["excluded"] = int(len(bad))
+    want = float(stretch_u.max())
+    if len(bad) == len(finite):
+        info.update(all_excluded=True, stretch=want)
+        return None, info
+    r2 = r.copy()
+    r2[bad] = np.nan
+    plan2 = solve(r2)
+    if plan2 is None or round(plan2.short_frac / short_tol) > round(plan.short_frac / short_tol):
+        info["stretch"] = want
+    return plan2, info
+
+
+def compute_stretch(best, cinfo: Optional[dict] = None) -> Optional[float]:
+    """The stretch of the revisit a volume's best plan wants (plan_in_compute info of its frequency and spacing), or,
+    with no plan at all because every candidate was left out, the least of the stretches wanted (cinfo: the infos of
+    the evaluations); None: the compute holds."""
+    if isinstance(best, tuple):
+        info = getattr(best[3], "compute", None) or {}
+        return info.get("stretch")
+    if isinstance(best, dict):
+        return best.get("_compute_stretch")
+    got = [i["stretch"] for i in (cinfo or {}).values() if i.get("all_excluded") and i.get("stretch") is not None]
+    return min(got) if got else None
+
+
+def compute_shares(sectors: List[dict], sph: "Sphere", masks: Optional[Dict[str, np.ndarray]] = None
+                   ) -> Dict[str, List[float]]:
+    """Decision 6 of PROC-B: each volume's share of the four faces' compute limits, in proportion to its positions on
+    each face, counted at a common lattice before any plan (the positions of a lattice in (u, v) follow the projected
+    area cos(theta) dOmega of the swept cells: the scan zone, under the S scan limit at the core band's middle)."""
+    from radar.plan import compute
+    f0 = (rm.BAND_S.core_lo_ghz + rm.BAND_S.core_hi_ghz) / 2.0
+    base = sph.scan_zone & (sph.theta <= rm.BAND_S.scan_limit_deg(f0))
+    wgt = sph.d_omega * sph.w
+    pos = {}
+    for sec in sectors:
+        m = (masks or {}).get(sec["id"])
+        sel = (sph.mask(sec) if m is None else m) & base
+        pos[sec["id"]] = np.bincount(sph.owner[sel].ravel(), weights=wgt[sel].ravel(), minlength=4)[:4].tolist()
+    return compute.face_shares(pos)
 
 
 def _freq_ranges(sec: dict, sph: Sphere, m: np.ndarray, f: float, sky: Optional[dict], cands: List, tgt,
@@ -2284,6 +2423,9 @@ def _best_plan(sec: dict, sph: Sphere, m: np.ndarray, p_avg_max_w: float, sky: O
     excl = exclusions_s(sec)
     bw_min = min(w.sig_bw_mhz for w in cands)
     evaluated: Dict[float, Optional[tuple]] = {}
+    from radar.plan import compute                  # PROC-B: the compute limits in the choice
+    nulled = compute.nulled_from_sky(sky)
+    cinfo: Dict[tuple, dict] = {}
 
     def evaluate_all(fs, spacings, phase_name: str = "frequencies") -> None:
         """Positions, ranges and plan at each new centre and each lattice spacing given (step 3.1, P5 E7; None: no
@@ -2321,10 +2463,13 @@ def _best_plan(sec: dict, sph: Sphere, m: np.ndarray, p_avg_max_w: float, sky: O
             sec_sp = dict(sec, _grid_spacing=sp)
             c_f = costs.with_extra(np.array([cells_per_position(sec_sp, w, f) * pfas[j] * e_fa
                                              for j, w in enumerate(cands)]))
-        keep = prune_dominated(r, c_f.keys)                     # step 3.1, E9 (exact)
-        plan = _plan_waveforms(P, r[keep], c_f.subset(keep), r_cols, rr, p_avg_max_w, max_wf, short_tol, col_bin)
+        # step 3.1, E9 (exact pruning) inside; PROC-B: the waveforms within the volume's share of the compute
+        need = compute_need(dict(sec, _grid_spacing=sp), cands, f, P.sum(axis=1), rr, nulled)
+        plan, info = plan_in_compute(P, r, c_f, r_cols, rr, p_avg_max_w, max_wf, short_tol, col_bin, need,
+                                     least=bool(sec.get("_compute_least")))
         if plan is not None:
-            plan.choice = np.where(plan.choice >= 0, keep[np.maximum(plan.choice, 0)], -1)
+            plan.compute = info
+        cinfo[f, sp] = info
         return (f, P, unscanned, plan, sky_s, pfas, factor, col_bin, r_cols, sp)
 
     def best_of() -> Optional[tuple]:
@@ -2391,7 +2536,11 @@ def _best_plan(sec: dict, sph: Sphere, m: np.ndarray, p_avg_max_w: float, sky: O
         return {"id": sec["id"], "status": "NO_POSITIONS", "note": "empty sector, fully unscanned or blinded by the sky"}
     best = best_of()
     if best is None:
-        return {"id": sec["id"], "status": "NO_WAVEFORM", "note": "no playable waveform in the search space"}
+        out = {"id": sec["id"], "status": "NO_WAVEFORM", "note": "no playable waveform in the search space"}
+        s_c = compute_stretch(None, cinfo)
+        if s_c is not None:                          # (PROC-B: every candidate beyond the volume's share of the compute)
+            out.update(_compute_stretch=s_c, note="no waveform within the volume's share of the face compute")
+        return out
     # step 5.2: the next best plans of the same coverage and range class, for the mission-level choice
     alts = sorted((x for x in evaluated.values() if x is not None and x[3] is not None and x is not best
                    and round(x[2] - best[2], 3) == 0 and short_rank(x, best[2])
@@ -2486,10 +2635,30 @@ def _table_summary(entries: List[dict], centres: int) -> dict:
             "worst_fallback_unscanned_pct": max(e["unscanned_pct"] for e in entries)}
 
 
+def _best_plan_compute(sec: dict, sph: Sphere, m: np.ndarray, p_avg_max_w: float, sky: Optional[dict] = None):
+    """_best_plan with the revisit rule of PROC-B (compute.stretch_rule, decisions 9-10): (best, the sector as planned
+    (its rr_target_s the revisit planned), limit or None)."""
+    from radar.plan import compute
+    plans: Dict[float, tuple] = {}
+
+    def plan_at(rr: float, least: bool):
+        s_ = dict(sec, rr_target_s=rr, **({"_compute_least": True} if least else {}))
+        b = _best_plan(s_, sph, m, p_avg_max_w, sky)
+        plans[rr] = s_
+        return b, (None if least else compute_stretch(b))
+    best, rr, limit = compute.stretch_rule(plan_at, float(sec["rr_target_s"]))
+    sec_p = plans.get(rr, sec)
+    if limit is None:
+        sec_p = sec
+    return best, sec_p, limit
+
+
 def optimise_sector(sec: dict, sph: Sphere, m: np.ndarray, p_avg_max_w: float, sky: Optional[dict] = None) -> dict:
-    best = _best_plan(sec, sph, m, p_avg_max_w, sky)
+    best, sec, c_limit = _best_plan_compute(sec, sph, m, p_avg_max_w, sky)
     pgr.phase_now("plan", 0, 1)
     if isinstance(best, dict):
+        if c_limit is not None:
+            best = dict(best, compute_limit=c_limit)
         return best
     f, P, unscanned, plan, cands, sky_s, pfas, sp = best
     sec = dict(sec, _grid_spacing=sp)                       # the lattice spacing chosen (step 3.1, P5 E7)
@@ -2583,6 +2752,10 @@ def optimise_sector(sec: dict, sph: Sphere, m: np.ndarray, p_avg_max_w: float, s
         "rr_alone_s": rr * load,                               # RR if this sector had the face to itself (energy and time)
         "time_to_impact_at_detection_s": (r_want * 1e3 / v_max - rr) if v_max > 0 else None,
     }
+    # PROC-B: the waveforms left out by the compute limits, and a revisit stretched for the compute (DEGRADED / NOK)
+    out["compute_excluded"] = int((getattr(plan, "compute", None) or {}).get("excluded", 0))
+    if c_limit is not None:
+        out["compute_limit"] = dict(c_limit)
     out["_alternatives"] = getattr(plan, "alternatives", [])        # step 5.2
     out["flight_table"] = getattr(plan, "flight_table", None)       # step 5.2 (P5): plans kept for the flight
     out["_choice"] = [int(c) for c in plan.choice]                   # step 5.2 (P4): ranges at the real revisit
@@ -2601,6 +2774,12 @@ def optimise_sector(sec: dict, sph: Sphere, m: np.ndarray, p_avg_max_w: float, s
                     "positions": [float(x) for x in p_tot]}         # step 5.4: positions per bin (test target draws)
     out["face_overlap"] = face_overlap(sec, sph, m, f, plan, cands, pfas, tgt, p_avg_max_w)
     out["flags"] = []
+    if c_limit is not None:
+        out["flags"].append(
+            f"compute ({c_limit['state']}): no waveform within the volume's share of the face compute at the revisit "
+            f"asked {c_limit['rr_asked_s']:g} s, range held, revisit stretched to {c_limit['rr_s']:.4g} s"
+            + (f" (the most compute.rr_stretch_max allows), the least costly waveform kept" if c_limit["state"] == "NOK"
+               else ""))
     res = out["range_resolution_m"]
     if res["achieved"] > res["requested"] + 1e-9:
         out["flags"].append(f"range resolution {res['requested']:g} m not met: {res['achieved']:.2f} m at best with the "
@@ -2879,7 +3058,7 @@ def release_memory() -> None:
         _EXECUTOR = None
     from radar.track import tracking
     for fn in (_parts_cached, _base_cached, detection._required_snr_db, detection._mean_curve_cached,
-               rm.position_losses, rm._pol_glrt_loss_db):
+               rm.position_losses, rm._pol_glrt_loss_db, _processing_wt, _dwell_cost):
         fn.cache_clear()
     tracking._SPACES.clear()
 
@@ -3364,6 +3543,46 @@ def _confirm(mission: dict, sectors: List[dict], results: List[dict], out: dict,
     return results, out, cancelled
 
 
+def _compute_replan(mission: dict, sectors: List[dict], results: List[dict], out: dict, args: tuple, parallel: bool,
+                    cancel_cb, eps_min: float, eps_max: float, p_avg_max: float, sky: Optional[dict], stage_cb=None):
+    """PROC-B, decision 8 (user 14 December 2026): after the plans, a face whose compute is still above its planning
+    limits (compute.budget "limits" > 1: rounding, a volume spilling onto a neighbour face, the Ku looks) gets ONE
+    re-plan of its most costly search volume in the resource(s) over, the volume's share of that face reduced by the
+    excess (its use of the face minus the excess, in fractions of the face's limit); the face stays flagged by the
+    budget when still over. Returns (sectors with the reduced shares, results, assembly, cancelled, the re-plans)."""
+    from radar.plan import compute
+    secs = {s["id"]: s for s in sectors}
+    ok = {r["id"] for r in results if r.get("status") == "OK"}
+    new_share: Dict[str, List[float]] = {}
+    done: List[dict] = []
+    for kk, fc in sorted(((out.get("compute") or {}).get("faces") or {}).items()):
+        over = {q: float(v) - 1.0 for q, v in (fc.get("limits") or {}).items() if float(v) > 1.0 + 1e-9}
+        uses = {sid: u for sid, u in (fc.get("sectors") or {}).items() if sid in secs and sid in ok}
+        if not over or not uses:
+            continue
+        sid = max(sorted(uses), key=lambda s_: max(float(uses[s_].get(q, 0.0)) for q in over))
+        k = int(kk)
+        cur = new_share.get(sid) or list(compute.share_of(secs[sid]))
+        cur[k] = max(1e-6, min(cur[k], min(float(uses[sid].get(q, 0.0)) - ex for q, ex in over.items())))
+        new_share[sid] = cur
+        done.append({"face": k, "sector": sid, "over": over, "share": cur[k]})
+    if not new_share:
+        return sectors, results, out, False, done
+    sectors = [dict(s, _compute_share=new_share[s["id"]]) if s["id"] in new_share else s for s in sectors]
+    todo = [s for s in sectors if s["id"] in new_share]
+    if stage_cb is not None:
+        stage_cb("Compute: a face above its limits, re-planning " + ", ".join(sorted(new_share))
+                 + " with a reduced share of it")
+    if parallel and len(todo) > 1:
+        again, cancelled = _run_parallel(todo, eps_min, eps_max, p_avg_max, None, cancel_cb, sky=sky)
+    else:
+        again, cancelled = _run_sequential(todo, eps_min, eps_max, p_avg_max, None, cancel_cb, sky)
+    new = {r["id"]: r for r in again}
+    results = [new.get(r["id"], r) for r in results]
+    out = _assemble(mission, sectors, results, cancelled, *args)
+    return sectors, results, out, cancelled, done
+
+
 def run(mission: dict, progress_cb=None, cancel_cb=None, workers: Optional[int] = None, keep_plans: bool = False,
         stage_cb=None, _reuse: Optional[Dict[str, dict]] = None,
         _relieved: Optional[Dict[str, dict]] = None, progress_file: Optional[str] = None,
@@ -3503,6 +3722,10 @@ def _run(mission: dict, progress_cb=None, cancel_cb=None, workers: Optional[int]
     sky = g.get("sky")
     skym.parse(sky)                  # refuses an invalid sky before any work
     sectors = mission["sectors"]
+    # PROC-B (decision 6, user 14 December 2026): each volume's share of the faces' compute limits, in proportion to its
+    # positions on them, before any plan (read by the waveform choice: compute_need)
+    shares = compute_shares(sectors, _sphere(eps_min, eps_max))
+    sectors = [dict(s, _compute_share=shares[s["id"]]) for s in sectors]
     parallel = (len(sectors) >= PARALLEL_MIN_SECTORS) if workers is None else workers > 1
     masks: Dict[str, np.ndarray] = {}
     to_mask = iter(sectors)
@@ -3558,6 +3781,12 @@ def _run(mission: dict, progress_cb=None, cancel_cb=None, workers: Optional[int]
         stage_cb("Assembly: the volumes' plans put together on the faces, couplings between the volumes and the "
                  "mission's choice")
     out = _assemble(mission, sectors, results, cancelled, *args)
+    compute_replan: List[dict] = []
+    if not cancelled:                                # PROC-B (decision 8): a face still above its compute limits
+        sectors, results, out, cancelled, compute_replan = _compute_replan(
+            mission, sectors, results, out, args, parallel, cancel_cb, eps_min, eps_max, p_avg_max, sky, stage_cb)
+        if compute_replan:
+            first_plans.update({r["id"]: r for r in results if r["id"] in {x["sector"] for x in compute_replan}})
     # step 5.2: global optimiser, a fixed point over the search plans and the budgets (at most GOPT_MAX_ITER passes):
     # the couplings (eclipse, false-alarm confirmation) and the mission-level choice re-plan only the sectors they move
     history, applied = [], {sec["id"]: {} for sec in sectors}
@@ -3694,6 +3923,8 @@ def _run(mission: dict, progress_cb=None, cancel_cb=None, workers: Optional[int]
                                                                             out, _relieved))
         if stage_cb is not None:
             stage_cb("Verdict: the constraints table")
+    if compute_replan:
+        out["compute_replan"] = compute_replan
     from radar.plan import validation  # step 5.3 (P1): the verdict, one table of constraints
     real = (out.get("margin_reuse") or {}).pop("_real", None)     # (the state played with the reuse: its figures)
     out["verdict"] = validation.verdict(mission, out, real=real)

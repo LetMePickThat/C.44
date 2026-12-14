@@ -54,7 +54,8 @@ _T = "tool.display.rt."
 def _req(sec: dict) -> str:
     """A volume's requirement and its place in its own frame (everything but the frame resolution)."""
     from radar.rf import frames
-    return repr(sorted((k, repr(v)) for k, v in sec.items() if k not in frames.RESOLVED_FIELDS and k != "_relief"))
+    return repr(sorted((k, repr(v)) for k, v in sec.items()
+                       if k not in frames.RESOLVED_FIELDS and k not in ("_relief", "_compute_share")))
 
 
 def _turn_deg(a, b) -> float:
@@ -257,6 +258,10 @@ class LiveMission:
         sph = mo._sphere(em, eM)
         marked = rules.mark(mo.with_spectrum(m_res), True)        # (the sectors as a LIGHT plan sees them)
         secs = [{k: v for k, v in s.items() if k != "_relief"} for s in m_res["sectors"]]
+        # PROC-B (decision 6): each volume's share of the faces' compute limits, in proportion to its positions on them
+        # (optimizer.compute_shares on the volumes' live masks), given to its waveform choice (allocate.volume_plan)
+        shares = mo.compute_shares(secs, sph, {s["id"]: geo.mask(s, sph) for s in secs})
+        secs = [dict(s, _compute_share=shares[s["id"]]) for s in secs]
         msecs = {s["id"]: s for s in marked["sectors"]}
         p_avg = rm.face_elec_avail_w(rm.FACE_ELEC_POWER_MW)
         times["resolve"] = time.perf_counter() - t0
@@ -344,6 +349,8 @@ class LiveMission:
                     pending.add(sid)
                     vp = None
             rr = float(s["rr_target_s"])
+            if vp is not None and vp.get("compute_limit"):       # (PROC-B: the revisit stretched for the compute)
+                rr = float(vp["rr_s"])
             if vp is None:
                 own = first[sid]
                 if sid in rl and own is not None:            # (optimizer._run: relieved in full)
@@ -363,6 +370,8 @@ class LiveMission:
                             "frequency": {"freq_ghz": vp["freq_ghz"]}, "beam_spacing_hpbw": vp["beam_spacing_hpbw"],
                             "_plan": _plan_dict(vp), "face_overlap": fov, "_rt": vp,
                             "sky_age_s": float(vp.get("sky_age_s", 0.0)),
+                            "compute_excluded": int(vp.get("compute_excluded", 0)),
+                            **({"compute_limit": dict(vp["compute_limit"])} if vp.get("compute_limit") else {}),
                             **({"relieved_share": rl[sid]["share"], "relieved_by": list(rl[sid]["by"])}
                                if sid in rl else {})})
         times["relieved"] = time.perf_counter() - t

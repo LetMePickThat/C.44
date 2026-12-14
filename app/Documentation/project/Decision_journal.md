@@ -3860,3 +3860,63 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   of the code (rule 13): `tool.display.status_load_warn` 0.80, `status_load_alert` 0.95, `status_lag_warn_s` 0.5 s
   (values unchanged). `Rationalised_UI_spec.md` 13.4 (rules, thresholds, labels and definitions). Test written, not
   run: `tests/test_sim.py::test_radar_status_v2_table`. Display only: no model value, no MODEL_VERSION change.
+
+### 14 December 2026: RADAR STATUS V2 removed
+
+- **User, 14 December 2026**: RADAR STATUS V2 (the entry above) is not satisfying and is removed:
+  `ui/common/radar_status_v2.py`, its wiring in `ui/common/radar_status.py`, its test and `Rationalised_UI_spec.md`
+  13.4 (now a short "removed" note). Kept: the `status_*` thresholds of `[tool.display]` and
+  `radar_schematic.digest`. Task STATUS-V2 dropped in `MVP_progress.toml`. Display only: no model value changed.
+
+### 14 December 2026: the compute limits in the waveform choice (PROC-B, V6.59.0)
+
+- **User, 14 December 2026, decisions 1-11 (all [D])**: until V6.58.0 the only compute filter of the waveform choice
+  was the RX beams; the processing load, the memory traffic and the coherent buffers were only flagged after the plan.
+  1. Processing per face <= `compute.load_max_frac` 0.9 of the capacity (as `compute.budget`: (ceiling - static -
+     transport power) / e_op). 2. Memory traffic per face <= `compute.memory_bw_max_frac` 0.9 of the bandwidth.
+     3. Coherent buffers per face <= `compute.memory_max_frac` 0.9 of `memory_tb`. The 10 % left are kept for the
+     confirmations, the tracking and the in-flight reselection. 4. RX beams <= 100 % (unchanged).
+  5. The same rule and the same helpers in the three planners: exact and RULES LIGHT (`radar/plan/optimizer.py`),
+     real time (`radar/rt/allocate.py`, `radar/rt/mission.py`).
+  6. The volumes of a face share its limits in proportion to their positions on it.
+  7. A waveform is admissible for a volume only if its processing per second (cost per dwell x dwells per second at
+     the volume's revisit), its memory traffic and its buffers stay within the volume's share of every face it covers.
+  8. After the plan, per face: a face still above a limit gets ONE re-plan of its most compute-costly volume, its
+     share reduced by the excess; flagged as today if still over.
+  9. No waveform within the share: the range is held and the revisit stretched until the compute fits; the volume is
+     DEGRADED, reason "compute", with the revisit obtained.
+  10. Even at `compute.rr_stretch_max` (10) x the revisit: NOK "compute", the least costly waveform kept.
+  11. The four values in `radar_system.toml` [compute] (D, 2026-12-14).
+- Implementation and choices made here [D] (to confirm): the shares are counted before any plan at a common lattice
+  (projected area cos(theta) dOmega of the volume on each face under the S scan limit at the core band's middle); a
+  volume with no position on a face its plan spills onto gets 1 / (volumes on the face + 1) of it. A volume's share of
+  the processing is checked in power (E_op ops + 0.9 E_bit bits <= 0.9 share (ceiling - static)), so that the
+  volumes' transport powers add up to the face condition of decision 1. Buffers of a volume: max(1, rate x listening
+  time) x one dwell's buffer (Little, at least the dwell processed); the face check uses the budget's figure (open
+  windows x largest buffer, plus the flight tables). The waveforms a plan uses are checked; only when one is
+  inadmissible are all the inadmissible ones left out (before the pruning of dominated candidates) and the plan
+  solved once more. The stretch is triggered when no candidate is admissible OR when the plan within the limits has
+  more positions short of range than the plan without (the range held); its factor is the one the plan without
+  limits needs, then one correction; the NOK plan is made at rr_stretch_max x the revisit asked. The listening range
+  of a volume relieving another (relief extension) is not counted in the admission (it is in the budget). Real time:
+  the library's ranges stay those of the revisit asked when the revisit is stretched (loads re-planned, ranges not);
+  no face-level re-plan (decision 8 in the exact / LIGHT runs only). The verdict's load ceiling (0.80 by default)
+  stays below the planning limit 0.9: a face planned near 90 % shows its compute row in ALERT.
+- Code: `radar/plan/compute.py` (`dwell_cost`, `dwell_compute_rate`, `face_compute_share`, `face_shares`, `share_of`,
+  `nulled_from_sky`, `stretch_rule`; budget per face "limits" and per search volume "sectors", flag "above the
+  planning limits"), `radar/plan/optimizer.py` (`compute_need`, `plan_all`, `plan_in_compute`, `compute_stretch`,
+  `compute_shares`, `_best_plan_compute`, `_compute_replan`; result keys `compute_limit`, `compute_excluded`),
+  `radar/rt/allocate.py` (`volume_plan` share / nulling, `rr_s`, `compute_limit`), `radar/rt/mission.py`,
+  `radar/rt/library.py` (the share kept out of the library key), `radar/plan/validation.py` (row
+  `<volume>.compute`). MODEL_VERSION 6.58.0 -> 6.59.0. Fast tests written, not run: `tests/test_physics.py::
+  test_procb_*` (6).
+- **User, 14 December 2026, after the report**: the agent's own choices accepted as coded: (A) a face where the volume
+  has no counted position gets 1/(n+1) of it; (B) the processing checked in power, the transport included; (C) the
+  revisit also stretched when the plan within limits holds its range on fewer positions; (D) real time: the ranges of
+  the revisit asked kept when stretched, no face-level re-plan. (E) The verdict's compute rows (compute, processing
+  power, memory bandwidth, memory) in ALERT above their planning limits (`compute.*_max_frac`, 0.9), not the mission's
+  load ceiling 0.80, which stays for the other resources (`radar/plan/validation.py` `_COMPUTE_CEILING`). (F)
+  `radar_design.tex`: the processing values brought to V6.58.0 (1536 S beams, 8 TB, 2000 TB/s, 400 kW, ~3e19 op/s,
+  78.9 / 19.72 MW); the always-on consumption paragraph still of the 50 kW ceiling, marked to recompute.
+  Fast tests run one by one and passing: the six `test_procb_*`, `test_compute_latency_bound`,
+  `test_every_parameter_is_read_by_the_code`, `test_traceability_document_is_current`.

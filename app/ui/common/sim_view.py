@@ -156,14 +156,14 @@ INFO_WIDEST = ("classification\tsuspect", "reference frame\tjupiter equator", "p
                "longitude of ascending node\t359.999 deg", "closest approach in\t> 12345.6 s (after the end)", "closest distance\t< 1234567.890 km",
                "radar cross section (Ku band)\t-123.4 dBsm")
 SYMBOL_DIR, SYMBOL_PX = v3.SYMBOL_DIR, v3.SYMBOL_PX   # assets/symbols: <classification>_<class>.png (shared)
-SELECT_PX = 66                                    # px: the square around the selected body (44 x 1.5)
+SELECT_PX = float(P.get("tool.display.select_px"))  # px: the square around the selected body (user, 14 Dec 2026)
 # multitracks (user, 29 October 2026): objects of one identity and class closer than this on screen (centre to
 # centre, x the UI size) drawn as one symbol with a doubled outline, their number under it in the frame's colour
 MULTITRACK_PX = float(P.get("tool.display.sim_multitrack_px"))
 MULTITRACK_OFF_KM = float(P.get("tool.display.sim_multitrack_off_km"))   # ... none when zoomed in under this (user)
 MT_COUNT_GAP_PX = 4.5                             # ... the number this far under the symbol (D)
 MT_SEL = "<multi>"                                # a multitrack's selection key: MT_SEL + its members' ids, "|"
-SELECT_COLOR = "#ffffff"
+SELECT_COLOR = str(P.get("tool.display.select_color"))   # ... its colour (user, 14 Dec 2026: grey)
 BODY_KNOT_S = 30.0                                # s of the run between two computations of the bodies' places
 ORBIT_KEEP_PX = 0.25                              # px: a body's orbit moved less than this on screen stays as drawn
 CLIP_EVERY = 15                                   # frames between two clipping computations, the camera still

@@ -54,8 +54,9 @@ _LOCK = threading.RLock()
 
 
 def planner_sector(sec: dict) -> dict:
-    """The volume as a LIGHT plan sees it (rules.mark), without the keys of its place (frame resolution, relief)."""
-    out = {k: v for k, v in sec.items() if k not in frames.RESOLVED_FIELDS and k != "_relief"}
+    """The volume as a LIGHT plan sees it (rules.mark), without the keys of its place (frame resolution, relief, its
+    share of the faces' compute: PROC-B, given to the choice by radar/rt/allocate.volume_plan)."""
+    out = {k: v for k, v in sec.items() if k not in frames.RESOLVED_FIELDS and k not in ("_relief", "_compute_share")}
     out.update({rules.SECTOR_KEY: True, rules.LIGHT_KEY: True})
     return out
 
@@ -250,6 +251,7 @@ class VolumeLibrary:
         d.pop("_costs", None)
         d.pop("_plan_cache", None)
         d.pop("_keep_cache", None)
+        d.pop("_cplan_cache", None)
         d["_r_cache"] = {}
         return d
 

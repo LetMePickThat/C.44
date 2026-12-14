@@ -43,6 +43,17 @@ In flight (E1): re-selecting a precomputed waveform when the measured spectrum c
 only, never added to the load nor judged (step 5.7, A4): at most ~45 entry groups x 1e4 op = 4.5e5 op per reselection,
 even at 100 reselections per second >= 7 orders of magnitude below the face load (1e11-1e14 op/s) and 10 below the
 capacity (4e18 op/s).
+Waveform choice (step PROC-B, user 14 December 2026): the processing limits enter the choice of the three planners
+(exact and LIGHT: radar/plan/optimizer.py, real time: radar/rt/allocate.py), through the helpers below. Per face, the
+processing <= load_max_frac of the capacity (in power: E_op ops + load_max_frac x E_bit bits <= load_max_frac x
+(ceiling - static), the same condition as ops <= load_max_frac x capacity), the memory traffic <= memory_bw_max_frac x
+the bandwidth, the coherent buffers <= memory_max_frac x memory_tb. The volumes of a face share these limits in
+proportion to their positions on it (face_shares); a waveform is admissible for a volume when a stream of its dwells
+over all the volume's positions of each face, at the volume's revisit, stays within the volume's share of every face
+(dwell_cost -> dwell_compute_rate -> face_compute_share). No admissible waveform holding the range: the revisit is
+stretched (at most x rr_stretch_max, the volume DEGRADED "compute"), beyond it the least costly waveform (NOK
+"compute"). budget() gives per face the use of these planning limits ("limits") and per search volume its own
+("sectors"), which the exact planner reads for its one re-plan of the most costly volume of a face still over.
 Every value is read from radar_system.toml [compute] and [power], so the code follows the architecture as it is refined.
 """
 from __future__ import annotations
@@ -77,6 +88,11 @@ MEMORY_BW_BPS = float(P.get(_C + "memory_bw_tbps")) * 1e12 * 8      # bit/s
 RESELECT_OPS = float(P.get(_C + "reselect_ops_per_entry"))
 FT_BYTES = float(P.get(_C + "flight_table_bytes_per_entry"))     # step 5.2 (P5)
 CEILING_W = float(P.get("power.dbf_kw")) * 1e3
+# step PROC-B (user 14 December 2026): the processing limits enter the waveform choice
+LOAD_MAX_FRAC = float(P.get(_C + "load_max_frac"))
+MEMORY_BW_MAX_FRAC = float(P.get(_C + "memory_bw_max_frac"))
+MEMORY_MAX_FRAC = float(P.get(_C + "memory_max_frac"))
+RR_STRETCH_MAX = float(P.get(_C + "rr_stretch_max"))
 ADC_OVERSAMPLING = {b: float(P.get(f"band.{b}.rx.adc_oversampling")) for b in ("S", "Ku")}
 RANGE_OSR = float(P.get("processing.range_grid_oversampling"))
 DOPPLER_ZP = float(P.get("processing.doppler_zero_padding"))
@@ -145,6 +161,95 @@ def look_cost(band: str, wf: dict, beams: float, nulled: int = 0,
             "listen_s": t, "fs": fs, "words": words}
 
 
+def dwell_cost(band: str, wf: dict, beams: float, nulled: int = 0, listen_km: Optional[float] = None) -> tuple:
+    """(operations, transported bits, memory traffic bits, buffer bytes, listening time s) of ONE dwell (look_cost
+    summed over the functions): the per-dwell cost the waveform choice weighs (step PROC-B)."""
+    return dwell_cost_of(look_cost(band, wf, beams, nulled, listen_km))
+
+
+def dwell_compute_rate(cost, dwells_per_s) -> Dict[str, np.ndarray]:
+    """Per-second resources of a stream of dwells of one cost (dwell_cost; numbers or arrays, one per waveform) at
+    dwells_per_s: ops/s, bits/s, memory traffic bit/s, coherent buffers (the open dwells by Little, rate x listening
+    time, at least the one dwell being processed: max(1, rate T) x buffer), the open dwells and one dwell's buffer."""
+    ops, bits, mem, buf, t = (np.asarray(x, dtype=float) for x in cost)
+    rate = np.asarray(dwells_per_s, dtype=float)
+    open_ = rate * t
+    return {"ops_per_s": ops * rate, "bits_per_s": bits * rate, "mem_bits_per_s": mem * rate,
+            "buffer_B": np.where(rate > 0.0, np.maximum(1.0, open_) * buf, 0.0), "open": open_, "buffer_one_B": buf}
+
+
+def face_compute_share(use: Dict[str, np.ndarray], share) -> Dict[str, np.ndarray]:
+    """The use (dwell_compute_rate, or sums of such) against `share` (0-1) of a face's planning limits (step PROC-B,
+    decisions 1-3): fractions of the share's processing ('load', in power so that the volumes' transport adds up:
+    (E_op ops + load_max_frac E_bit bits) / (load_max_frac share (ceiling - static))), memory traffic ('traffic') and
+    buffers ('buffers'); 'ratio' the worst of the three (<= 1: admissible); 'stretch' the factor on the revisit that
+    brings it to 1 (every rate / RR; the buffers floored at one dwell: inf when one dwell's buffer exceeds the share)."""
+    sh = np.asarray(share, dtype=float)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        p_budget = LOAD_MAX_FRAC * sh * CEILING_W * (1.0 - STATIC_FRAC)
+        load = (E_OP_J * use["ops_per_s"] + LOAD_MAX_FRAC * E_BIT_J * use["bits_per_s"]) / p_budget
+        traffic = use["mem_bits_per_s"] / (MEMORY_BW_MAX_FRAC * sh * MEMORY_BW_BPS)
+        lim_b = MEMORY_MAX_FRAC * sh * MEMORY_B
+        buffers = use["buffer_B"] / lim_b
+        one = np.asarray(use.get("buffer_one_B", 0.0), dtype=float) / lim_b
+        s_buf = np.where(one > 1.0, np.inf, np.asarray(use.get("open", 0.0), dtype=float) * one)
+    load, traffic, buffers = (np.nan_to_num(x, nan=0.0, posinf=np.inf) for x in (load, traffic, buffers))
+    s_buf = np.nan_to_num(s_buf, nan=0.0, posinf=np.inf)
+    return {"load": load, "traffic": traffic, "buffers": buffers,
+            "ratio": np.maximum(np.maximum(load, traffic), buffers),
+            "stretch": np.maximum(np.maximum(load, traffic), s_buf)}
+
+
+def face_shares(positions: Dict[str, List[float]]) -> Dict[str, List[float]]:
+    """Decision 6 of PROC-B: per volume its share of each face's limits, in proportion to its positions on the face
+    (positions: {volume: [positions on face 0..3]}). A volume with no position on a face (its plan may still spill
+    there) gets an equal part 1 / (volumes on the face + 1) of it."""
+    tot = [sum(float(p[k]) for p in positions.values()) for k in range(4)]
+    n = [sum(1 for p in positions.values() if float(p[k]) > 0.0) for k in range(4)]
+    return {sid: [float(p[k]) / tot[k] if float(p[k]) > 0.0 else 1.0 / (n[k] + 1) for k in range(4)]
+            for sid, p in positions.items()}
+
+
+def share_of(sec: dict) -> List[float]:
+    """The volume's shares of the four faces (sec["_compute_share"], set by the planners; absent: alone, 1)."""
+    s = sec.get("_compute_share")
+    return [1.0] * 4 if s is None else [float(x) for x in s]
+
+
+def nulled_from_sky(sky: Optional[dict]) -> List[int]:
+    """Jammers each face nulls: the stand-off jammers in front of it, at most jamming.max_nulled (step 2.5)."""
+    jams = env.jammers(sky)
+    out = []
+    for k in range(4):
+        n_ = np.asarray(env.face_frame(k)[0])
+        out.append(min(env.JAM_MAX_NULLED, sum(1 for j in jams if float(np.dot(j.c, n_)) > 0.0)))
+    return out
+
+
+def stretch_rule(plan_at, rr0: float):
+    """Decisions 9-10 of PROC-B, the same rule in every planner: plan_at(rr, least) -> (result, stretch wanted or None:
+    the factor on the revisit that brings the compute within the volume's share with the range held). Returns
+    (result, rr planned, limit or None). The range is held and the revisit stretched by the factor wanted, then once
+    more by the factor the stretched plan still wants (DEGRADED "compute", the revisit obtained); beyond rr_stretch_max
+    x the revisit asked, the plan at rr_stretch_max x with only the least costly waveform (NOK "compute")."""
+    res, s = plan_at(rr0, False)
+    if s is None:
+        return res, rr0, None
+    tot = 1.0
+    for _ in range(2):                                     # (the stretch found, then one correction)
+        tot *= max(float(s), 1.0 + 1e-3) * (1.0 + 1e-6)
+        if not math.isfinite(tot) or tot > RR_STRETCH_MAX * (1.0 + 1e-9):
+            break
+        res, s = plan_at(rr0 * tot, False)
+        if s is None:
+            return res, rr0 * tot, {"state": "DEGRADED", "reason": "compute", "rr_asked_s": rr0, "rr_s": rr0 * tot,
+                                    "stretch": tot}
+    rr = rr0 * RR_STRETCH_MAX
+    res, _ = plan_at(rr, True)
+    return res, rr, {"state": "NOK", "reason": "compute", "rr_asked_s": rr0, "rr_s": rr, "stretch": RR_STRETCH_MAX,
+                     "least_costly": True}
+
+
 def _cluster_beams(name: Optional[str]) -> int:
     """RX beams of a Ku confirmation cluster: 'superposition x7' / 'partition x3' -> 7 / 3, 'sequential' and the
     larger sequential clusters 'sequential x19' / 'x37' (return on 3.2 from step 5.4: one beam at a time) -> 1."""
@@ -158,12 +263,7 @@ def _cluster_beams(name: Optional[str]) -> int:
 
 def _nulled_faces(mission: dict) -> List[int]:
     """Jammers each face nulls: the stand-off jammers in front of it, at most jamming.max_nulled (step 2.5)."""
-    jams = env.jammers(mission.get("global", {}).get("sky"))
-    out = []
-    for k in range(4):
-        n_ = np.asarray(env.face_frame(k)[0])
-        out.append(min(env.JAM_MAX_NULLED, sum(1 for j in jams if float(np.dot(j.c, n_)) > 0.0)))
-    return out
+    return nulled_from_sky(mission.get("global", {}).get("sky"))
 
 
 def _streams(mission: dict, res: dict, nulled: List[int]) -> Dict[int, Dict[str, list]]:
@@ -237,6 +337,15 @@ def _streams(mission: dict, res: dict, nulled: List[int]) -> Dict[int, Dict[str,
     return out
 
 
+_LIMIT_NAMES = {"load": "processing", "traffic": "memory traffic", "buffers": "coherent buffers"}
+
+
+def dwell_cost_of(c: dict) -> tuple:
+    """dwell_cost from a look_cost result."""
+    return (float(sum(c["ops"].values())), float(c["bits"]), float(c["mem_bits"]), float(c["buffer_B"]),
+            float(c["listen_s"]))
+
+
 def budget(mission: dict, res: dict) -> dict:
     """Compute and data budget of every face (step 4.4): loads, resources against capacities, power, latency."""
     nulled = _nulled_faces(mission)
@@ -249,6 +358,7 @@ def budget(mission: dict, res: dict) -> dict:
         fk = {"jammers_nulled": nulled[k]}
         ops_tot, bits_tot, buf_tot, mem_tot = 0.0, 0.0, 0.0, 0.0
         per_band = {}
+        use_sec: Dict[str, Dict[str, float]] = {}      # (PROC-B) each search volume's own use of the face
         for b in ("S", "Ku"):
             ops = dict.fromkeys(FUNCTIONS, 0.0)
             looks = [lk for s in streams[k][b] for lk in s["looks"]]
@@ -261,13 +371,22 @@ def budget(mission: dict, res: dict) -> dict:
             fs_max = max((c["fs"] for _, c, _ in looks), default=0.0)
             link_peak = ((channels(b) / rm.N_TRSA) if TRANSPORT[b] == "raw" else 2 * beams_peak) * fs_max * 2 * IQ_BITS
             for s in streams[k][b]:
+                u = (use_sec.setdefault(s["sector"], dict.fromkeys(("ops_per_s", "bits_per_s", "mem_bits_per_s",
+                                                                    "buffer_B"), 0.0))
+                     if s["kind"] == "search" else {})
                 for rate, c, _ in s["looks"]:
                     for fn, v in c["ops"].items():
                         ops[fn] += rate * v
                     bits += rate * c["bits"]
                     mem_tot += rate * c["mem_bits"]
+                    if u:
+                        r_ = dwell_compute_rate(dwell_cost_of(c), rate)
+                        for key in u:
+                            u[key] += float(r_[key])
                 ops["tracks"] += s["updates"] * TRACK_OPS
                 ops["repointing"] += s.get("repoint_ops", 0.0)
+                if u:
+                    u["ops_per_s"] += s["updates"] * TRACK_OPS + s.get("repoint_ops", 0.0)
             tot = sum(ops.values())
             per_band[b] = {"ops_per_s": ops, "ops_total_per_s": tot, "bits_per_s": bits,
                            "open_windows_mean": conc, "beams_mean": beams_mean, "beams_peak": beams_peak, "beams_max": BEAMS_MAX[b],
@@ -302,6 +421,19 @@ def budget(mission: dict, res: dict) -> dict:
         if load > 1.0:
             flags.append(f"face F{k + 1}: processing load {100 * load:.0f} % of the capacity "
                          f"({ops_tot:.3g} op/s against {capacity:.3g}; ceiling power.dbf_kw)")
+        # PROC-B: the planning limits of the waveform choice (load_max_frac, memory_bw_max_frac, memory_max_frac of
+        # the capacities), the face's use and each search volume's (fractions: 1 = the limit)
+        lim = {key: float(v) for key, v in face_compute_share(
+            {"ops_per_s": ops_tot, "bits_per_s": bits_tot, "mem_bits_per_s": mem_tot, "buffer_B": buf_tot + ft_b},
+            1.0).items() if key in ("load", "traffic", "buffers")}
+        over = {key: v for key, v in lim.items() if v > 1.0 + 1e-9}
+        if over:
+            flags.append(f"face F{k + 1}: above the planning limits of the waveform choice: "
+                         + ", ".join(f"{_LIMIT_NAMES[key]} {100 * v:.0f} %" for key, v in over.items())
+                         + f" (compute.load_max_frac {LOAD_MAX_FRAC:g}, memory_bw_max_frac {MEMORY_BW_MAX_FRAC:g}, "
+                           f"memory_max_frac {MEMORY_MAX_FRAC:g} of the capacities)")
+        sec_lim = {sid: {key: float(v) for key, v in face_compute_share(u, 1.0).items()
+                         if key in ("load", "traffic", "buffers")} for sid, u in use_sec.items()}
         # latency of a search dwell: its data reach the face processor, then are processed with the capacity left; an
         # overloaded face (load >= 1) processes it at its full rate, falling behind (flagged above). V6.58.0 (bound A,
         # user 14 December 2026): the latency never exceeds the volume's revisit period (rr_target_s: the period its
@@ -319,7 +451,7 @@ def budget(mission: dict, res: dict) -> dict:
                               "capacity_TB": MEMORY_B / 1e12,
                               "traffic_TB_per_s": mem_tot / 8e12, "bandwidth_TB_per_s": MEMORY_BW_BPS / 8e12},
                    "bands": per_band, "ops_total_per_s": ops_tot, "capacity_ops_per_s": capacity,
-                   "load": load, "bits_per_s": bits_tot,
+                   "load": load, "bits_per_s": bits_tot, "limits": lim, "sectors": sec_lim,
                    "power_kW": {"ceiling": CEILING_W / 1e3, "static": p_static / 1e3, "ops": E_OP_J * ops_tot / 1e3,
                                 "transport": p_link / 1e3, "total": p_compute / 1e3},
                    # the budgets that size the plan keep the ceiling; the consumption corrects them here

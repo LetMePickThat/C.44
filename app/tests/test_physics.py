@@ -2374,7 +2374,7 @@ def test_every_parameter_is_read_by_the_code():
     import truth.propagate  # noqa: F401                               # phase 6: the truth (pass S2)
     import ui.common.sim_view  # noqa: F401                                # phase 6: the 3D views (Scenario Editor)
     ui.common.sim_view.shown_ship_name(None)                         # ownship.name: read when the ship's name is shown
-    import ui.common.radar_status_v2  # noqa: F401                         # RADAR STATUS V1 / V2: [tool.display] status_*
+    import ui.common.radar_schematic  # noqa: F401                         # RADAR STATUS: [tool.display] status_*
     import ui.common.maneuver_node  # noqa: F401                           # ... and their manoeuvre node
     import ui.common.timeline_window  # noqa: F401                         # step 5.5 B: imported lazily by the Results tab
     import radar.loop.plan  # noqa: F401                                   # 6.4-1: the plan identity of the radar run
@@ -3062,6 +3062,178 @@ def test_compute_memory_counts(runs):
             assert m["capacity_TB"] == pytest.approx(cmp.MEMORY_B / 1e12)
             assert m["bandwidth_TB_per_s"] == pytest.approx(cmp.MEMORY_BW_BPS / 8e12)
             assert m["traffic_TB_per_s"] >= 0.0
+
+
+# ----------------------------------------------------------------------------- compute in the waveform choice (PROC-B)
+def test_procb_helper_arithmetic():
+    """PROC-B decisions 1-3, 6: a stream of dwells against a share of a face's planning limits, by hand; the shares
+    of a face in proportion to the positions; the stretch factor brings the ratio to 1."""
+    cost = (1e12, 1e9, 1e10, 1e9, 0.1)                      # ops, bits, memory bits, buffer B, listening s per dwell
+    u = cmp.dwell_compute_rate(cost, 20.0)
+    assert float(u["ops_per_s"]) == pytest.approx(2e13) and float(u["mem_bits_per_s"]) == pytest.approx(2e11)
+    assert float(u["buffer_B"]) == pytest.approx(2.0 * 1e9)             # 20 /s x 0.1 s = 2 dwells open
+    assert float(cmp.dwell_compute_rate(cost, 1.0)["buffer_B"]) == pytest.approx(1e9)   # at least the one dwell
+    sh = cmp.face_compute_share(u, 0.5)
+    p_budget = cmp.LOAD_MAX_FRAC * 0.5 * cmp.CEILING_W * (1.0 - cmp.STATIC_FRAC)
+    assert float(sh["load"]) == pytest.approx((cmp.E_OP_J * 2e13 + cmp.LOAD_MAX_FRAC * cmp.E_BIT_J * 2e10) / p_budget)
+    assert float(sh["traffic"]) == pytest.approx(2e11 / (cmp.MEMORY_BW_MAX_FRAC * 0.5 * cmp.MEMORY_BW_BPS))
+    assert float(sh["buffers"]) == pytest.approx(2e9 / (cmp.MEMORY_MAX_FRAC * 0.5 * cmp.MEMORY_B))
+    assert float(sh["ratio"]) == pytest.approx(max(float(sh["load"]), float(sh["traffic"]), float(sh["buffers"])))
+    # the face's limit as compute.budget states it: ops <= load_max_frac x capacity (transport power taken off)
+    cap = (cmp.CEILING_W * (1 - cmp.STATIC_FRAC) - cmp.E_BIT_J * 2e10) / cmp.E_OP_J
+    full = cmp.face_compute_share(u, 1.0)
+    assert (float(full["load"]) <= 1.0) == (2e13 <= cmp.LOAD_MAX_FRAC * cap)
+    # a stream 3x over its share: stretching the revisit by the factor given brings every ratio to <= 1
+    big = cmp.dwell_compute_rate((3.0 * p_budget / cmp.E_OP_J, 0.0, 0.0, 0.0, 1e-3), 1.0)
+    s = float(cmp.face_compute_share(big, 0.5)["stretch"])
+    assert s == pytest.approx(3.0)
+    assert float(cmp.face_compute_share(cmp.dwell_compute_rate((3.0 * p_budget / cmp.E_OP_J, 0.0, 0.0, 0.0, 1e-3),
+                                                               1.0 / s), 0.5)["ratio"]) == pytest.approx(1.0)
+    # one dwell's buffer above the share: no stretch can help
+    assert math.isinf(float(cmp.face_compute_share(cmp.dwell_compute_rate(
+        (0.0, 0.0, 0.0, 2.0 * cmp.MEMORY_B, 1e-3), 1.0), 1.0)["stretch"]))
+    # decision 6: shares in proportion to the positions; a volume absent from a face gets an equal part of it
+    sh6 = cmp.face_shares({"A": [30.0, 0.0, 0.0, 0.0], "B": [10.0, 5.0, 0.0, 0.0]})
+    assert sh6["A"][0] == pytest.approx(0.75) and sh6["B"][0] == pytest.approx(0.25)
+    assert sh6["B"][1] == pytest.approx(1.0) and sh6["A"][1] == pytest.approx(0.5)
+    assert cmp.share_of({}) == [1.0] * 4 and cmp.share_of({"_compute_share": sh6["A"]}) == sh6["A"]
+
+
+def test_procb_compute_need_uses_the_helpers():
+    """PROC-B decision 7: optimizer.compute_need = a stream of the candidate's dwells (compute.dwell_cost) over the
+    volume's positions of each face at its revisit, against its share (compute.face_compute_share); a smaller share
+    gives a larger ratio."""
+    sec = dict(md.new_sector([]), range_km=2000.0)
+    cands = mo.candidate_waveforms(sec)[:3]
+    f, rr, pos = 2.77, 10.0, [100.0, 40.0, 0.0, 0.0]
+    need = mo.compute_need(dict(sec, _compute_share=[0.5, 0.25, 1.0, 1.0]), cands, f, pos, rr, [0, 1, 0, 0])
+    ratio, stretch = need(np.arange(len(cands)))
+    for c, w in enumerate(cands):
+        cpd = rm.cells_per_dwell(w)
+        wf = {"n_pulses": w.n, "pri_ms": round(w.pri_s * 1e3, 3), "sig_bw_mhz": w.sig_bw_mhz,
+              **mo._processing_dict(w, sec, f)}
+        beams = rm.rx_beams_per_position(f, mo.rx_sll_db(sec), mo.grid_spacing(sec)) * cpd
+        want_r, want_s = 0.0, 0.0
+        for k, share, nul in ((0, 0.5, 0), (1, 0.25, 1)):
+            sh = cmp.face_compute_share(cmp.dwell_compute_rate(cmp.dwell_cost("S", wf, beams, nul, 2000.0),
+                                                               pos[k] / cpd / rr), share)
+            want_r, want_s = max(want_r, float(sh["ratio"])), max(want_s, float(sh["stretch"]))
+        assert ratio[c] == pytest.approx(want_r) and stretch[c] == pytest.approx(want_s)
+    alone, _ = mo.compute_need(sec, cands, f, pos, rr, [0, 1, 0, 0])(np.arange(len(cands)))
+    assert (alone <= ratio + 1e-12).all()
+
+
+def _procb_case(r_b: float):
+    """Two candidates of the same cost function (A reaches further: B is pruned behind it), 10 bins of face 0."""
+    tau, bw = mo.TAU_CAND[-1], mo.SIGBW_CAND[0]
+    pri = max(tau, mo.PRI_MIN_S)
+    wa = mo.make_wf("A", tau, 1, pri, bw, 1, "COHERENT", mode="single")
+    wb = mo.make_wf("B", tau, 1, pri, bw, 1, "COHERENT", mode="single")
+    nb = 10
+    P = np.zeros((4, nb))
+    P[0] = 10.0
+    r = np.array([np.full(nb, 2000.0), np.full(nb, r_b)])
+    return P, r, mo.PositionCosts([wa, wb]), 1000.0
+
+
+def _procb_need_from_share(share: float, over_a: float, under_b: float):
+    """A need built on the compute helpers: per candidate an ops-only dwell sized to over_a / under_b of the
+    share's processing at 1 dwell/s."""
+    p_budget = cmp.LOAD_MAX_FRAC * share * cmp.CEILING_W * (1.0 - cmp.STATIC_FRAC)
+    ops = np.array([over_a, under_b]) * p_budget / cmp.E_OP_J
+
+    def need(idx):
+        idx = np.asarray(idx, dtype=int)
+        z = np.zeros(len(idx))
+        sh = cmp.face_compute_share(cmp.dwell_compute_rate((ops[idx], z, z, z, z + 1e-3), 1.0), share)
+        return sh["ratio"], sh["stretch"]
+    return need
+
+
+def test_procb_processing_share_excludes_the_cheapest_waveform():
+    """PROC-B decision 7: the plan of every candidate uses A; A's processing exceeds the volume's share, so A is left
+    out BEFORE the pruning (B, dominated by A, comes back) and the plan solved once more with B; the range held, no
+    stretch. Both over the share: no plan, the stretch the plan without limits needs."""
+    P, r, costs, r_want = _procb_case(1500.0)
+    args = (P, r, costs, r_want, 10.0, 1e6, 2, mo.SHORT_TOL, None)
+    plan0 = mo.plan_all(*args)
+    assert set(plan0.choice[plan0.choice >= 0].tolist()) == {0}
+    plan, info = mo.plan_in_compute(*args, _procb_need_from_share(0.25, 2.0, 0.5))
+    assert set(plan.choice[plan.choice >= 0].tolist()) == {1}
+    assert info["excluded"] == 1 and not info["all_excluded"] and info["stretch"] is None
+    same, info0 = mo.plan_in_compute(*args, _procb_need_from_share(0.25, 0.9, 0.5))     # A within: unchanged
+    assert info0["excluded"] == 0 and (same.choice == plan0.choice).all()
+    none, info2 = mo.plan_in_compute(*args, _procb_need_from_share(0.25, 2.0, 3.0))
+    assert none is None and info2["all_excluded"] and info2["stretch"] == pytest.approx(2.0)
+    # B short of range: the compute does not hold the range, the stretch is asked
+    P, r, costs, r_want = _procb_case(500.0)
+    short, info3 = mo.plan_in_compute(P, r, costs, r_want, 10.0, 1e6, 2, mo.SHORT_TOL, None,
+                                      _procb_need_from_share(0.25, 2.0, 0.5))
+    assert short is not None and info3["stretch"] == pytest.approx(2.0)
+    least, info4 = mo.plan_in_compute(*args, _procb_need_from_share(0.25, 5.0, 3.0), least=True)
+    assert set(least.choice[least.choice >= 0].tolist()) == {1} and info4["least"]
+
+
+def test_procb_rr_stretch_rule():
+    """PROC-B decisions 9-10: range held, revisit stretched by the factor wanted (DEGRADED "compute", the revisit
+    obtained); beyond compute.rr_stretch_max x the revisit asked, NOK "compute" with the least costly waveform."""
+    calls = []
+
+    def fits_at(rr_fit):
+        def plan_at(rr, least):
+            calls.append((rr, least))
+            return ("plan", rr, least), (None if rr >= rr_fit * (1 - 1e-12) else rr_fit / rr)
+        return plan_at
+    res, rr, lim = cmp.stretch_rule(fits_at(5.0), 10.0)                 # holds at the revisit asked
+    assert lim is None and rr == 10.0 and calls == [(10.0, False)]
+    res, rr, lim = cmp.stretch_rule(fits_at(25.0), 10.0)
+    assert lim["state"] == "DEGRADED" and lim["reason"] == "compute" and lim["rr_asked_s"] == 10.0
+    assert rr == pytest.approx(25.0, rel=1e-5) and lim["rr_s"] == rr and res[1] == rr and not res[2]
+    calls.clear()
+    res, rr, lim = cmp.stretch_rule(fits_at(10.0 * (cmp.RR_STRETCH_MAX + 1.0)), 10.0)
+    assert lim["state"] == "NOK" and lim["reason"] == "compute" and lim.get("least_costly")
+    assert rr == pytest.approx(10.0 * cmp.RR_STRETCH_MAX) and calls[-1] == (rr, True)
+
+
+def test_procb_verdict_rows():
+    """PROC-B decision 9-10: a volume whose revisit was stretched for the compute gets the row <volume>.compute,
+    DEGRADED with the revisit obtained, NOK beyond the stretch allowed."""
+    from radar.plan import validation as vd
+    for state in ("DEGRADED", "NOK"):
+        t = vd._Table(0.8)
+        res = {"id": "X", "status": "OK", "rr_target_s": 20.0, "rr_est_mission_s": 20.0,
+               "range_km": {"requested": 1000.0, "at_worst_scan": 1100.0, "positions_short_of_range_pct": 0.0},
+               "compute_limit": {"state": state, "reason": "compute", "rr_asked_s": 10.0, "rr_s": 20.0}}
+        vd._sectors(t, {"sectors": [res]}, {"X": {"id": "X"}})
+        row = next(x for x in t.rows if x["id"] == "X.compute")
+        assert row["state"] == state and row["value"] == 20.0 and row["limit"] == 10.0 and row["load"] == 2.0
+
+
+def test_procb_realtime_choice_uses_the_shared_helpers(monkeypatch):
+    """PROC-B decision 5: the real-time choice (radar/rt/allocate.volume_plan) runs the planner's
+    optimizer.compute_need / plan_in_compute and compute.stretch_rule: every candidate over the share at the revisit
+    asked, the revisit doubled holds them (DEGRADED, rr_s ~ 2 x); the volume's share and the nulling are passed."""
+    import types
+    from radar.rt import allocate as al
+    P, r, costs, r_want = _procb_case(1500.0)
+    seen = []
+
+    def fake_need(sec, cands, f, positions_face, rr, nulled):
+        seen.append((tuple(sec["_compute_share"]), tuple(nulled), float(rr)))
+
+        def need(idx):
+            v = np.full(len(np.asarray(idx)), 2.0 * 10.0 / rr)
+            return v, v
+        return need
+    monkeypatch.setattr(mo, "compute_need", fake_need)
+    lib = types.SimpleNamespace(freq_ghz=2.77, sec={"id": "X"}, spacings=(1.0,), r_want=r_want, rr=10.0,
+                                p_avg_max_w=1e6, max_wf=2, short_tol=mo.SHORT_TOL, cands=list(range(2)), id="X",
+                                costs=lambda: costs,
+                                ranges=lambda sp, n, fac, mls: (r, None, np.ones(2, bool), [1e-6, 1e-6], 0))
+    vp = al.volume_plan(lib, {1.0: P}, share=[0.3, 1.0, 1.0, 1.0], nulled=[1, 0, 0, 0])
+    assert vp["compute_limit"]["state"] == "DEGRADED"
+    assert vp["rr_s"] == pytest.approx(20.0, rel=1e-5)
+    assert seen[0] == ((0.3, 1.0, 1.0, 1.0), (1, 0, 0, 0), 10.0) and seen[-1][2] == pytest.approx(20.0, rel=1e-5)
 
 
 # ----------------------------------------------------------------------------- re-pointing in flight (step 4.5)

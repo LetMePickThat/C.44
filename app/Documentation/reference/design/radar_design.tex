@@ -471,8 +471,8 @@ A digital array receives all the time, whether it transmits or not, and this alw
 face. It comprises two converters per TRM, one per polarisation, at \SI{0.1}{W} each for \SI{250}{MS/s} and 13 bits (an
 optimistic value for 2050 against 0.3 to \SI{1}{W} today); two receive chains per TRM (low-noise amplifier, amplifiers
 and local-oscillator distribution, \SI{0.5}{W} in S and \SI{0.1}{W} in Ku) in both bands; the digital beamforming and
-processing; and \SI{2}{kW} of control. The processing has a ceiling of \SI{50}{kW} per face (Section~\ref{sec:compute});
-with that ceiling the always-on consumption reaches \SI{106.9}{kW} per face for \num{9800} S and \num{245000} Ku
+processing; and \SI{2}{kW} of control. The processing has a ceiling of \SI{400}{kW} per face since V6.58.0 (Section~\ref{sec:compute}; the figures that
+follow are those of the former \SI{50}{kW} ceiling, to recompute); with that ceiling the always-on consumption reaches \SI{106.9}{kW} per face for \num{9800} S and \num{245000} Ku
 converters, and a face drawing its reference \SI{19.35}{MW} keeps $19.35\times0.945 - 0.107 = \SI{18.18}{MW}$ for its
 transmissions. The processing actually consumes much less than its ceiling (about \SI{10}{kW} per face on the test
 missions), and since step 5.2 the sharing of the ship's power counts the consumption computed from the load; the
@@ -1595,7 +1595,7 @@ The chain is hierarchical. Each TRSA brings its channels down to the signal band
 complex samples at $1.25\,B$ with I and Q on 16 bits. In S a TRSA has only 50 channels, fewer than the beams a dwell
 forms, so it sends its channels and the face processor forms the beams. In Ku a TRSA has \num{1250} channels for a few
 beams, so it forms partial beams and sends those, which divides the data by about 100. The face processor forms or sums
-the beams (at most 512 simultaneous beams in S and 32 in Ku), compresses the pulses, runs the velocity and acceleration
+the beams (at most 1536 simultaneous beams in S and 32 in Ku), compresses the pulses, runs the velocity and acceleration
 banks and the CFAR, and nulls the sidelobe jammers on the 196 outputs of the TRSAs; the central computer keeps the
 tracks.
 
@@ -1621,16 +1621,16 @@ used to be counted with the \SI{1}{ms} interval between two pointings, about \SI
 the S search dwells (at a rate of the positions divided by the positions per dwell and by the revisit), the Ku
 confirmations and the Ku track updates, all taken from the plan and from the Ku budget. The listening windows of a face
 overlap, and by Little's law their mean number is $\sum \text{rate}\times T$; the simultaneous beams are that number
-rounded up times the beams of the largest dwell, an upper bound. The beamformer forms 512 beams in S and 32 in Ku. The
-coherent buffers are checked against \SI{4}{TB} of memory per face, and the memory traffic, made of the writes of the
+rounded up times the beams of the largest dwell, an upper bound. The beamformer forms 1536 beams in S and 32 in Ku. The
+coherent buffers are checked against \SI{8}{TB} of memory per face, and the memory traffic, made of the writes of the
 received and compressed samples and of one read per dwell since the banks work in the on-chip memory of the processor,
-is checked against a bandwidth of \SI{200}{TB/s} per face. That bandwidth is a working value; at the earlier value of
-\SI{50}{TB/s} it was the binding resource of a demanding lunar test case.
+is checked against a bandwidth of \SI{2000}{TB/s} per face. That bandwidth is a working value; at the earlier values of
+\SI{50}{TB/s} and \SI{200}{TB/s} it was the binding resource of demanding cases.
 
 \subsection{Power and capacity}
-The power of the processing has a ceiling of \SI{50}{kW} per face. A fixed share of \SI{20}{\percent} (leakage and
+The power of the processing has a ceiling of \SI{400}{kW} per face, drawn from the face's supply. A fixed share of \SI{20}{\percent} (leakage and
 clocks) is always consumed, and the rest follows the load at \SI{0.01}{pJ} per operation and \SI{0.05}{pJ} per
-transported bit, the optimistic end for 2050--2060. The capacity is what the ceiling allows, about $4\times10^{18}$
+transported bit, the optimistic end for 2050--2060. The capacity is what the ceiling allows, about $3\times10^{19}$
 operations per second per face, while the test missions need $10^{11}$ to $2\times10^{16}$, the most for the velocity
 banks of a sector cluttered by a surface; the processing then consumes about \SI{10}{kW} per face. The budgets that size
 the plan keep the ceiling, and the real consumption with the corrected bus draw and face heat are reported beside them;
@@ -1642,6 +1642,23 @@ any link slower than the stream (there is none today, with \SI{0.2}{Tbit/s} per 
 \SI{39}{Tbit/s} into the face processor against \SI{400}{Tbit/s}) and the processing at the capacity the mean load
 leaves. This processing latency, from \SI{0.01}{\micro s} to \SI{5}{ms} on the test missions, enters the confirmation
 latency of the scheduler.
+
+\subsection{In the waveform choice}
+Since model V6.59.0 (user, 14 December 2026) the compute limits also enter the choice of the search waveforms, in the
+exact planner, the rule-based LIGHT planner and the real-time choice alike, with the same functions. Per face the
+processing must stay at or below \SI{90}{\percent} of the capacity, the memory traffic at or below \SI{90}{\percent} of
+the bandwidth and the coherent buffers at or below \SI{90}{\percent} of the memory; the \SI{10}{\percent} left are kept
+for the confirmations, the tracking and the in-flight reselection. The receive beams stay limited to the beamformer.
+The volumes of a face share these limits in proportion to their positions on it, counted before any plan on a common
+lattice. A waveform is admissible for a volume when a stream of its dwells over all the volume's positions of each
+face, at the volume's revisit, stays within the volume's share of every face it covers; the processing is compared in
+power, operations plus the volume's transport, so that the shares add up to the face's condition. The waveforms a plan
+uses are checked, and only when one is inadmissible is the plan solved again without the inadmissible ones. When no
+admissible waveform holds the range, the range is held and the revisit stretched until the compute fits: the volume is
+degraded for the compute, with the revisit obtained; beyond ten times the revisit asked it fails, with the least
+costly waveform. After the plans of a mission, a face still above a limit gets one re-plan of its most costly volume
+with its share reduced by the excess, and stays flagged if still over. In the real-time choice the ranges stay those of
+the revisit asked when the revisit is stretched.
 
 \subsection{In flight}
 The radar computer applies the mission plan, the scheduler and the tracking, and re-selects a search plan from the
@@ -1660,7 +1677,7 @@ The operation counts are those of the algorithms named in the table, and the lis
 follows the range of its volume; the simultaneous beams are an upper bound by Little's law. The energy per operation
 and per bit are optimistic values for 2050--2060.
 
-The memory bandwidth of \SI{200}{TB/s} is a working value to be refined with the architecture of the processor;
+The memory bandwidth of \SI{2000}{TB/s} is a working value to be refined with the architecture of the processor;
 the cost of an in-flight re-selection is reported and not counted.
 
 {\sloppy The test bench verifies this model with \code{test\_\allowbreak{}compute\_\allowbreak{}look\_\allowbreak{}cost\_\allowbreak{}by\_\allowbreak{}hand}, \code{test\_\allowbreak{}compute\_\allowbreak{}budget\_\allowbreak{}invariants}, \code{test\_\allowbreak{}compute\_\allowbreak{}partition\_\allowbreak{}dwell\_\allowbreak{}beams}, \code{test\_\allowbreak{}compute\_\allowbreak{}memory\_\allowbreak{}counts}. It is implemented in \code{radar/plan/compute.py}.\par}
@@ -1739,19 +1756,19 @@ Each face has its own resources, except the energy and the heat rejection, which
 \toprule
 Resource & Scope & Capacity & Load\\
 \midrule
-Electrical energy & ship; face & \SI{77.4}{MW}; face maximum \SI{19.35}{MW}, operator cap & mean bus draw / capacity\\
+Electrical energy & ship; face & \SI{78.9}{MW}; face maximum \SI{19.72}{MW}, operator cap & mean bus draw / capacity\\
 Face storage & face & \SI{5}{MJ} (\SI{80}{\percent} usable), \SI{15}{MW} & deficit per look and per worst burst\\
 S transmit time & face & 1 & sum of the time shares of the S tasks\\
 Ku transmit time & face & 1 & the same in Ku (separate array)\\
 Heat & face loop; backend loop; ship & \SI{8.0}{MW}; \SI{1.24}{MW}; \SI{35}{MW} & mean heat / capacity\\
-Computing & face & $4\times10^{18}$ op/s & operations per second / capacity\\
-Receive beams & face, band & 512 S, 32 Ku & peak beams of a dwell / capacity\\
-Memory and its bandwidth & face & \SI{4}{TB}, \SI{200}{TB/s} & coherent buffers at the peak; traffic\\
+Computing & face & $3\times10^{19}$ op/s & operations per second / capacity\\
+Receive beams & face, band & 1536 S, 32 Ku & peak beams of a dwell / capacity\\
+Memory and its bandwidth & face & \SI{8}{TB}, \SI{2000}{TB/s} & coherent buffers at the peak; traffic\\
 \bottomrule
 \end{tabularx}}
 \end{center}
 The dimensioning resource of a face is the one with the highest load. For the energy this is the larger of the need of
-the ship over \SI{77.4}{MW} and the need of the face over its own limit.
+the ship over \SI{78.9}{MW} and the need of the face over its own limit.
 
 \subsection{Sequence of a mission calculation}
 An exact calculation of a mission at one instant runs through the following stages.
@@ -2648,7 +2665,7 @@ was dropped. The main deferred items are the following.
   \item With a modified ship, V7 will also add four small faces covering the cone around the tail, and with
         them a number of faces that is no longer fixed in the code, and a change of the tilt of the faces together with
         the cone that carries them.
-  \item The memory bandwidth of \SI{200}{TB/s} is a working value to be refined with the processor architecture.
+  \item The memory bandwidth of \SI{2000}{TB/s} is a working value to be refined with the processor architecture.
 \end{itemize}
 
 %=====================================================================================================================
@@ -3025,7 +3042,7 @@ Priority queues & Waiting of a task behind higher priorities, without preemption
 Processing load & Beamforming, compression, banks, CFAR, nulling against the capacity of the ceiling power &
 $\le 0.6\,\%$ of the capacity on the test missions: not limiting\\
 Processing power & Static share plus energy per operation and per bit & about \SI{10}{kW} per face instead of the
-\SI{50}{kW} ceiling (reported; the sizing keeps the ceiling)\\
+\SI{400}{kW} ceiling (reported; the sizing keeps the ceiling)\\
 Processing latency & Data stream and processing after a dwell & \SI{0.01}{\micro s} to \SI{5}{ms}, in the confirmation
 latency\\
 Navigation pointing & Attitude and rate knowledge, unmeasured acceleration between messages & \num{1e-5}\,dB in S,

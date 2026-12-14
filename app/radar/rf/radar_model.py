@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # ============================================================
-# Radar Performance Model - V6.58.0
+# Radar Performance Model - V6.59.0
 #
 # Port of V5.4.0 to the current space AESA (4 faces, S-band surveillance +
 # Ku-band confirmation/tracking, fully digital TRM architecture).
@@ -10,6 +10,24 @@
 #                         [?] known conflict between sources, to settle
 # Every value, with its tag and source, lives in radar_system.toml (repository root).
 #
+# Changes V6.58.0 -> V6.59.0 (user 14 December 2026, step PROC-B "the processing / memory limits enter the waveform
+#   choice", decisions 1-11, values [D]; THE MODEL CHANGES): until now the only compute filter of the choice was the
+#   RX beams (unchanged); the processing, memory traffic and buffers were only flagged after the plan. Now, in the
+#   three planners (exact and LIGHT: radar/plan/optimizer.py, real time: radar/rt/allocate.py), with the same helpers
+#   (radar/plan/compute.py dwell_cost / dwell_compute_rate / face_compute_share / face_shares / stretch_rule,
+#   radar/plan/optimizer.py compute_need / plan_in_compute / compute_shares): per face, processing <=
+#   compute.load_max_frac (0.9) of the capacity, memory traffic <= compute.memory_bw_max_frac (0.9) of the bandwidth,
+#   coherent buffers <= compute.memory_max_frac (0.9) of memory_tb; the volumes of a face share these limits in
+#   proportion to their positions on it (counted at a common lattice before the plans); a waveform is admissible for
+#   a volume only if a stream of its dwells over all the volume's positions of each face, at the volume's revisit,
+#   stays within the volume's share of every face it covers (checked on the waveforms a plan uses; one re-solve
+#   without the inadmissible ones only when one is used). No admissible waveform holding the range: the range is held
+#   and the revisit stretched (the factor the plan without limits needs, then one correction), the volume DEGRADED
+#   "compute" with the revisit obtained (result "compute_limit", verdict row <volume>.compute); beyond
+#   compute.rr_stretch_max (10) x the revisit asked, NOK "compute" with the least costly waveform at that revisit.
+#   Exact / LIGHT: after the first assembly, a face still above a limit gets ONE re-plan of its most costly search
+#   volume, its share of that face reduced by the excess, then is flagged as today if still over (compute.budget
+#   "limits" per face, "sectors" per search volume, flag "above the planning limits of the waveform choice").
 # Changes V6.57.1 -> V6.58.0 (user 14 December 2026, "processing resized + latency bound (A)": "the processing
 #   architecture is undersized", "range must be held", "the processing may consume far more than 50 kW if needed",
 #   "keep the feed by the faces"; THE MODEL CHANGES): (1) the face processor resized on the scenario 'new
@@ -943,7 +961,7 @@ from radar.rf import antenna
 from radar.rf import detection
 from infra.params import P
 
-MODEL_VERSION = "6.58.0"
+MODEL_VERSION = "6.59.0"
 
 # =============================================================================
 # PARAMETERS -- all values come from radar_system.toml (infra/params.py): edit them there, not here.

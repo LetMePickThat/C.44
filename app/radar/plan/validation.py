@@ -77,6 +77,10 @@ TIGHT_TOL = 0.005              # pass R3d (M2): a resource within this of the lo
 def overall(counts: Dict[str, int]) -> str:
     """The state of a set of rows: NOK > DEGRADED > ALERT > OK."""
     return next((s for s in ("NOK", "DEGRADED", "ALERT") if counts.get(s)), "OK")
+# (PROC-B, user 14 December 2026: the processing resources in ALERT above their planning limit, not the mission's
+# load ceiling: the planners fill them up to it)
+_COMPUTE_CEILING = {"compute": compute.LOAD_MAX_FRAC, "processing power": compute.LOAD_MAX_FRAC,
+                    "memory bandwidth": compute.MEMORY_BW_MAX_FRAC, "memory": compute.MEMORY_MAX_FRAC}
 _FACE_RESOURCES = ("energy", "S time", "Ku time", "heat", "compute", "memory", "memory bandwidth", "S beams",
                    "Ku beams")
 
@@ -147,6 +151,14 @@ def _sectors(t: _Table, out: dict, secs: Dict[str, dict]) -> None:
         rr, rr_m = float(r["rr_target_s"]), float(r.get("rr_est_mission_s", r["rr_target_s"]))
         t.add("sector", sid, "revisit", "spec", rr_m, rr, _ratio(rr_m, rr), pr, "2.3",
               "revisit stretched in the mission (face over-subscribed)" if rr_m > rr * (1 + TOL) else "", unit="s")
+        cl = r.get("compute_limit")
+        if cl:                                       # PROC-B (decisions 9-10): the revisit stretched for the compute
+            rr_a, rr_s = float(cl["rr_asked_s"]), float(cl["rr_s"])
+            t.add("sector", sid, "compute", "spec", rr_s, rr_a, _ratio(rr_s, rr_a), pr, "4.4",
+                  f"compute: no waveform within the volume's share of the face compute at the revisit asked "
+                  f"{rr_a:g} s; range held, revisit stretched to {rr_s:.4g} s"
+                  + (" (compute.rr_stretch_max reached: the least costly waveform kept, the face still over)"
+                     if cl.get("state") == "NOK" else ""), state=str(cl.get("state", "NOK")), unit="s")
 
 
 def _tracking(t: _Table, out: dict, secs: Dict[str, dict]) -> None:
@@ -249,7 +261,9 @@ def _faces(t: _Table, out: dict) -> Dict[str, dict]:
             loads["energy"] = float(tf["total_energy"])
         for res in _FACE_RESOURCES:
             if res in loads:
-                t.add("face", name, res, "resource", loads[res], 1.0, loads[res], None, _RES_STEP[res])
+                c = _COMPUTE_CEILING.get(res)
+                t.add("face", name, res, "resource", loads[res], 1.0, loads[res], None, _RES_STEP[res],
+                      state=None if c is None else _state(loads[res], "resource", c))
         for b in ("S", "Ku"):
             bd = cf.get("bands", {}).get(b, {})
             if bd:
@@ -264,7 +278,7 @@ def _faces(t: _Table, out: dict) -> Dict[str, dict]:
         if pw:
             v = _ratio(pw.get("total"), pw.get("ceiling"))
             t.add("face", name, "processing power", "resource", pw.get("total"), pw.get("ceiling"), v, None, "4.4",
-                  unit="kW")
+                  unit="kW", state=_state(v, "resource", _COMPUTE_CEILING["processing power"]))
             loads["processing power"] = v
         if "store_obs_deficit_MJ" in tf:
             v = _ratio(tf["store_obs_deficit_MJ"], tf.get("store_usable_MJ"))

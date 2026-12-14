@@ -1056,3 +1056,18 @@ time, the start's update included (8-19 s, unchanged in nature).
 5. The worker process holds the live libraries and sky layers: the memory of the engine process moves there, plus one
    Python interpreter; not measured.
 
+## 14. Compute limits in the live choice (PROC-B, V6.59.0, user 14 December 2026)
+
+The live choice (`radar/rt/allocate.volume_plan`) applies the planner's compute rule with the planner's own helpers
+(`optimizer.compute_need`, `optimizer.plan_in_compute`, `compute.stretch_rule`; `Decision_journal.md`, entry of
+14 December 2026): per face processing, memory traffic and coherent buffers <= 0.9 of the capacities
+(`compute.load_max_frac`, `memory_bw_max_frac`, `memory_max_frac`), shared between the volumes of a face in proportion
+to their positions on it (`optimizer.compute_shares` on the live masks, `radar/rt/mission.py`, passed as
+`volume_plan(share=, nulled=)`; kept out of the library key and of the relief key). The plan of every candidate stays
+cached as before (key + revisit); its compute check runs at every update on the waveforms it uses (cached dwell
+costs), and a plan re-solved without the inadmissible waveforms is cached per shares. No admissible waveform holding
+the range: the revisit is stretched (`rr_s`, `compute_limit` DEGRADED "compute"), up to `compute.rr_stretch_max`, else
+NOK "compute" with the least costly waveform; the volume's result carries `rr_target_s` = the revisit planned.
+Limitations: the library's ranges stay those of the revisit asked when the revisit is stretched (the loads follow the
+stretched revisit, the ranges do not); the face-level re-plan of decision 8 runs in the exact / LIGHT runs only.
+Coded, not run.

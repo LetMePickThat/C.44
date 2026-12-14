@@ -2,14 +2,14 @@
 
 This document is **generated** by `tools/gen_param_trace.py` at the end of every full test pass N3; do not edit it by hand. For every parameter of the model and of the scenario simulator it gives the value, unit, status, date and source written in `radar_system.toml`, the modules and functions of the code that read it (recorded while the N3 computes the test missions and runs the test suite), the section of the reference `Documentation/reference/design/radar_design.tex` that describes it, and the history of its changes of value and of status taken from git. The settings of the tool (`[tool.*]`) are listed in an annex with their value and unit only.
 
-- Model version: **V6.58.0**
-- Stamp of the values: `7c55a197d202cec0`
-- Stamp of the statuses: `d1f191d28a25e67e`
-- Generated on 2026-12-14, at commit `600f922`
-- Entries: 608 of the model and the simulator (V: 537, D: 71, ?: 0), 456 settings of the tool
+- Model version: **V6.59.0**
+- Stamp of the values: `94b10101b08d7bdc`
+- Stamp of the statuses: `ec6d6f4a7faca7ab`
+- Generated on 2026-12-14, at commit `ab47573`
+- Entries: 612 of the model and the simulator (V: 537, D: 75, ?: 0), 458 settings of the tool
 - Readers recorded in: case_mission_environment, case_mission_example, case_mission_example_csv, case_mission_frames, case_mission_redundancy_demo, case_mission_sky_demo, case_mission_synthetic_mix, case_mission_target_library, case_mission_veille500, case_model, cost_table, self_test, suite
 - Parameters read only when a module is loaded (a module constant): 201. For those, the reader given is the module, not the function in which the value acts.
-- Parameters with no reader recorded: 63 (jammers.SPJ_RV.nature, jammers.SPJ_RV.band.S.erp_dbw_mhz, jammers.SPJ_RV.band.Ku.erp_dbw_mhz, targets.RV.v_close_mps, targets.RV.length_m, targets.RV.rotation_dps, targets.RV.accel_max_mps2, targets.RV.maneuver_tau_s, targets.RV.init_vt_sigma_mps, targets.RV.optics_diameter_m, targets.RV.optics_f_ratio, targets.RV.optics_retro_eff, ...)
+- Parameters with no reader recorded: 67 (compute.load_max_frac, compute.memory_bw_max_frac, compute.memory_max_frac, compute.rr_stretch_max, jammers.SPJ_RV.nature, jammers.SPJ_RV.band.S.erp_dbw_mhz, jammers.SPJ_RV.band.Ku.erp_dbw_mhz, targets.RV.v_close_mps, targets.RV.length_m, targets.RV.rotation_dps, targets.RV.accel_max_mps2, targets.RV.maneuver_tau_s, ...)
 
 The column "Read by" writes `module`: function, and "(module load)" marks a read when the module is loaded. The column "Reference" names the section of the reference that describes the parameter.
 
@@ -30,7 +30,7 @@ The column "Read by" writes `module`: function, and "(module load)" marks a read
 - [`[thermal]`](#thermal) (18)
 - [`[scheduler]`](#scheduler) (4)
 - [`[repointing]`](#repointing) (8)
-- [`[compute]`](#compute) (21)
+- [`[compute]`](#compute) (25)
 - [`[band.S]`](#bands) (28)
 - [`[band.S.losses_db]`](#bandslosses_db) (2)
 - [`[band.S.errors]`](#bandserrors) (8)
@@ -365,6 +365,10 @@ Changes of value and of status:
 | `flight_table_entries_max` | 8 | - | V | 2026-11-20 | `radar/plan/optimizer.py`: (module load) | Compute and data | step 5.2 P5: precomputed search plans kept per sector for the flight (one per S centre frequency, spread over the band, degraded ones included and flagged); proposed value kept by the user; locked at 5.7 block E (user, 2026-11-20) |
 | `flight_table_bytes_per_entry` | 64 | B | V | 2026-11-20 | `radar/plan/compute.py`: (module load)<br>`radar/plan/optimizer.py`: (module load) | Compute and data | step 5.2 P5: memory of one (plan, scan-bin group) entry of a flight table: waveform parameters, frequency, lattice, range and face loads; proposed value kept by the user; locked at 5.7 block E (user, 2026-11-20) |
 | `reselect_ops_per_entry` | 10000 | op | V | 2026-11-19 | `radar/plan/compute.py`: (module load) | Compute and data | E1: operations to re-evaluate one precomputed (waveform, scan bin) entry when the measured spectrum changes in flight: the measured spectrum (~1000 bins) weighted by the filter response of the candidate frequency, 8 op per complex MAC, ~8e3 op; step 5.7 point A4 (user): reported only, kept out of the compute load and the verdict (45 groups x 1e4 = 4.5e5 op per reselection, >= 7 orders of magnitude below the face load) |
+| `load_max_frac` | 0.9 | - | D | 2026-12-14 | — | Compute and data | user 14 Dec 2026, step PROC-B (the processing / memory limits enter the waveform choice of the exact, LIGHT and real-time planners): a waveform is chosen only if the processing of each face stays at or below this fraction of its capacity ((power.dbf_kw x (1 - static_frac) - transport power) / e_op_pj), the volumes of a face sharing it in proportion to their positions on it; the 10 % left are kept for the confirmations, the tracking and the in-flight reselection |
+| `memory_bw_max_frac` | 0.9 | - | D | 2026-12-14 | — | Compute and data | user 14 Dec 2026, step PROC-B (the processing / memory limits enter the waveform choice of the exact, LIGHT and real-time planners): the memory traffic of each face at or below this fraction of memory_bw_tbps, shared as load_max_frac; 10 % kept for the confirmations, the tracking and the in-flight reselection |
+| `memory_max_frac` | 0.9 | - | D | 2026-12-14 | — | Compute and data | user 14 Dec 2026, step PROC-B (the processing / memory limits enter the waveform choice of the exact, LIGHT and real-time planners): the coherent buffers of each face at or below this fraction of memory_tb, shared as load_max_frac; 10 % kept for the confirmations, the tracking and the in-flight reselection |
+| `rr_stretch_max` | 10 | - | D | 2026-12-14 | — | Compute and data | user 14 Dec 2026, step PROC-B (the processing / memory limits enter the waveform choice of the exact, LIGHT and real-time planners): when no waveform fits a volume's share of the compute, its range is held and its revisit stretched until the compute fits, at most this factor x the revisit asked (the volume DEGRADED, reason compute); beyond it the volume is NOK (compute) with the least costly waveform |
 
 Changes of value and of status:
 
@@ -1602,6 +1606,8 @@ Changes of value and of status:
 | `tool.display.sim_ring_hidden_dot_px` | [3.0, 4.0] |  |
 | `tool.display.sim_vel_white` | 0.5 |  |
 | `tool.display.sim_vel_arrow_px` | 12 |  |
+| `tool.display.select_px` | 54 |  |
+| `tool.display.select_color` | "#8a8f99" |  |
 | `tool.display.sim_multitrack_px` | 30 |  |
 | `tool.display.sim_multitrack_off_km` | 100 |  |
 | `tool.display.sim_planet_mark_px` | 3 |  |
