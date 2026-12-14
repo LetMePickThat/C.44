@@ -3292,3 +3292,36 @@ def test_rv_waypoints_use_the_rv_agility(monkeypatch):
         monkeypatch.setattr(fast, "USE_NUMBA", False)
         b = prop.propagate(scn.normalise(sc("RV", 300.0)))
         assert np.allclose(a.att_q, b.att_q, rtol=0.0, atol=1e-9, equal_nan=True)
+
+
+def test_track_menu_classification_and_characterisation():
+    """MANUAL-CHAR (user, 14 December 2026): the TAC DISP track menu's two submenus (no window): Classification (the
+    manual identities, then their removal) and Characterisation (the CMS's classes, the excluded ones left out, then
+    their removal), the manual one checked, each removal enabled only when manual; the class tag and the Info line
+    say "M" for a class given by hand; the menu's choice goes to the radar's characterise / classify."""
+    from types import SimpleNamespace
+    from cms import cms
+    from ui.common import sim_view as sv
+    row = {"track": 3, "identity": "hostile", "manual": True, "class_probs": {"RV": 1.0}, "class_manual": True}
+    m = sv.operator_menu_entries(row)
+    assert list(m) == ["Classification", "Characterisation"]
+    assert [v for _t, v, _c, _e in m["Classification"]] == list(cms.MANUAL_IDENTITIES) + [""]
+    assert [v for _t, v, _c, _e in m["Characterisation"]] == list(cms.manual_classes()) + [""]
+    assert not set(cms.CLASS_EXCLUDED) & {v for _t, v, _c, _e in m["Characterisation"]}
+    assert [v for _t, v, c, _e in m["Characterisation"] if c] == ["RV"] and m["Characterisation"][-1][3]
+    assert [v for _t, v, c, _e in m["Classification"] if c] == ["hostile"] and m["Classification"][-1][3]
+    cms_row = {"track": 3, "identity": "pending", "class_probs": {"RV": 0.82, "DECOY": 0.18}}
+    m2 = sv.operator_menu_entries(cms_row)
+    assert not any(c for _t, _v, c, _e in m2["Characterisation"]) and not m2["Characterisation"][-1][3]
+    assert not m2["Classification"][-1][3]
+    assert sv._class_tag(row) == " RV M" and sv._class_tag(cms_row) == " RV 0.82"
+    assert sv._char_text(row) == "RV M (operator)" and sv._char_text(cms_row) == "RV 0.82 (CMS)"
+    assert sv._char_text({}) == "pending (CMS)"
+    sent = []
+    radar = SimpleNamespace(characterise=lambda tid, c: sent.append(("char", tid, c)),
+                            classify=lambda tid, i: sent.append(("id", tid, i)))
+    view = SimpleNamespace(radar=radar)
+    sv.SimView.characterise_track(view, 3, "SHIP")
+    sv.SimView.characterise_track(view, 3, "")
+    sv.SimView.classify_track(view, 3, "neutral")
+    assert sent == [("char", 3, "SHIP"), ("char", 3, None), ("id", 3, "neutral")]

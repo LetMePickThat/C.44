@@ -628,7 +628,13 @@ plots are placed with the ship's position and attitude of their own detection in
 Manual classification (MANUAL-ID, user 14 December 2026): in TAC DISP a right-click on a track opens a menu Friendly
 / Hostile / Suspect / Neutral / Unknown and "Remove manual classification". The operator's identity overrides the
 CMS's in the threat scoring (levels and radar resources follow); the track label shows it with an "M" (e.g.
-`hostile M`), the track's Info "classification hostile M (operator)". A track symbol: frame and colour of its adopted identity (ship or
+`hostile M`), the track's Info "classification hostile M (operator)". Manual characterisation (MANUAL-CHAR, user 14
+December 2026): the menu holds two submenus, "Classification" (the identities above) and "Characterisation" (the
+classes the CMS can propose, read from `radar_system.toml`: the target library minus `cms.class_excluded`, today
+GENERIC / RV / SHIP / DEBRIS / DECOY, and "Remove manual characterisation"); the chosen class replaces the CMS's
+class probabilities (that class at 1.0) in the threat score, the tactical symbol's glyph and the label's class tag,
+shown `RV M` in place of `RV 0.81`; the track's Info "characterisation RV M (operator)" (else "RV 0.81 (CMS)") and
+"classes (operator)". The radar's own revisit and allocation do not change. A track symbol: frame and colour of its adopted identity (ship or
 operator, `pending` by default), inner glyph the CMS's most probable class when its probability reaches
 `tool.display.tactical_class_min_prob` (0.5 [D]), else the frame alone; a missing file falls back on the frame,
 then on a dot in the identity's colour (`view3d.track_symbol`). Close tracks of one identity and shown class form a

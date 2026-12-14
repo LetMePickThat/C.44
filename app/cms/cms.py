@@ -18,6 +18,11 @@ radar latency_s later (radar/loop/track.py). Deterministic (no draw): the same l
 MANUAL-ID (user, 14 December 2026): the operator's classification of a track (set_manual, from the TAC DISP menu
 through radar/loop/operator.py) overrides the CMS's own identity in the threat scoring (Verdict.manual); a merge keeps
 the kept track's, else takes the merged one's; a dropped track loses it.
+
+MANUAL-CHAR (user, 14 December 2026): the operator's characterisation of a track (set_manual_class, one of
+manual_classes(): the classes the CMS can propose) replaces the CMS's class probabilities (that class at 1.0) in the
+threat scoring (class weight), the L10 rule and the display (Verdict.class_manual; the CMS's own kept in
+Verdict.system_probs); same merge and drop rules as the identity. The radar itself never reads it.
 """
 from __future__ import annotations
 
@@ -51,6 +56,21 @@ MANUAL_IDENTITIES = ("friendly", "hostile", "suspect", "neutral", "unknown")
 _missing = [i for i in MANUAL_IDENTITIES if i not in th.identity_weights()]
 if _missing:
     raise ValueError(f"{P.path}: threat.identity_weight lacks {', '.join(_missing)} (cms.MANUAL_IDENTITIES)")
+_MANUAL_CLASSES: Optional[tuple] = None
+
+
+def manual_classes() -> tuple:
+    """MANUAL-CHAR (user, 14 December 2026): the classes the operator may give a track by hand, in the order of the TAC
+    DISP menu: the classes the CMS can propose (the target library [targets.*] minus cms.class_excluded, class_library),
+    each checked to have a threat.class_weight (the scoring reads it). Read once (the radar model loaded on demand)."""
+    global _MANUAL_CLASSES
+    if _MANUAL_CLASSES is None:
+        names = tuple(c.name for c in class_library())
+        lack = [c for c in names if c not in th.class_weights()]
+        if lack:
+            raise ValueError(f"{P.path}: threat.class_weight lacks {', '.join(lack)} (cms.manual_classes)")
+        _MANUAL_CLASSES = names
+    return _MANUAL_CLASSES
 
 
 @dataclass(frozen=True)
@@ -143,6 +163,8 @@ class Verdict:
     identity: str = ""                  # the CMS's classification (pending until its rules or the operator's)
     manual: bool = False                # (MANUAL-ID) identity is the operator's, not the CMS's own
     system_identity: str = ""           # (MANUAL-ID) the CMS's own identity (what a removal of the manual one shows)
+    class_manual: bool = False          # (MANUAL-CHAR) class_probs is the operator's class at 1.0, not the CMS's own
+    system_probs: Optional[Mapping[str, float]] = None    # (MANUAL-CHAR) the CMS's own probable classes
 
 
 class ProvisionalCMS:
@@ -158,6 +180,8 @@ class ProvisionalCMS:
         self.held: set = set()                           # (TM-1, D10) lost tracks the radar keeps: memory kept
         self.manual: Dict[int, str] = {}                 # (MANUAL-ID) the operator's identity per track
         self.own: Dict[int, str] = {}                    # (MANUAL-ID) the CMS's own identity, last evaluated
+        self.manual_class: Dict[int, str] = {}           # (MANUAL-CHAR) the operator's class per track
+        self.own_probs: Dict[int, Dict[str, float]] = {}   # (MANUAL-CHAR) the CMS's own probable classes, last evaluated
 
     def set_manual(self, tid: int, identity: Optional[str]) -> None:
         """(MANUAL-ID, user 14 December 2026) The operator's classification of track tid (one of MANUAL_IDENTITIES):
@@ -174,13 +198,30 @@ class ProvisionalCMS:
         """(MANUAL-ID) The CMS's own identity of track tid at its last evaluation ("pending" before any)."""
         return self.own.get(int(tid), "pending")
 
+    def set_manual_class(self, tid: int, cls: Optional[str]) -> None:
+        """(MANUAL-CHAR, user 14 December 2026) The operator's characterisation of track tid (one of manual_classes()):
+        that class at 1.0 replaces the CMS's class probabilities from the next evaluation on; None or "": removed (the
+        CMS's own probabilities back)."""
+        if cls:
+            if cls not in manual_classes():
+                raise ValueError(f"manual class {cls!r}: one of {', '.join(manual_classes())}")
+            self.manual_class[int(tid)] = str(cls)
+        else:
+            self.manual_class.pop(int(tid), None)
+
+    def system_probs(self, tid: int) -> Optional[Dict[str, float]]:
+        """(MANUAL-CHAR) The CMS's own class probabilities of track tid at its last evaluation (None before any)."""
+        p = getattr(self, "own_probs", {}).get(int(tid))
+        return None if p is None else dict(p)
+
     def merged(self, keep: int, gone: int) -> None:
         """(TM-1, M4) The radar merged track gone into track keep (one object): keep's memory kept (a manoeuvre seen by
         either stays seen), gone's forgotten; the separation cue the pair raised is withdrawn (no cue for a merged
-        pair). (MANUAL-ID) keep keeps its manual identity, else takes gone's; gone's is forgotten."""
-        man = getattr(self, "manual", None)
-        if man is not None and gone in man:
-            man.setdefault(keep, man[gone])
+        pair). (MANUAL-ID) keep keeps its manual identity, else takes gone's; gone's is forgotten. (MANUAL-CHAR) the
+        same for the manual class."""
+        for man in (getattr(self, "manual", None), getattr(self, "manual_class", None)):
+            if man is not None and gone in man:
+                man.setdefault(keep, man[gone])
         self.manoeuvred[keep] = self.manoeuvred.get(keep, False) or self.manoeuvred.get(gone, False)
         mates = self.sep_mates.get(keep, set())
         mates.discard(gone)
@@ -188,7 +229,7 @@ class ProvisionalCMS:
             self.t_sep.pop(keep, None)
             self.sep_mates.pop(keep, None)
         for d in (self.low_since, self.manoeuvred, self.t_sep, self.sep_mates, getattr(self, "manual", {}),
-                  getattr(self, "own", {})):
+                  getattr(self, "own", {}), getattr(self, "manual_class", {}), getattr(self, "own_probs", {})):
             d.pop(gone, None)
         for m in self.sep_mates.values():
             m.discard(gone)
@@ -205,6 +246,12 @@ class ProvisionalCMS:
                 mr = rp.char.get("manoeuvre_ratio")
                 self.manoeuvred[rp.tid] = self.manoeuvred.get(rp.tid, False) or (mr is not None and mr > 1.0)
                 probs = classify(rp.char, self.library, self.manoeuvred[rp.tid])
+            own_p = dict(probs)                                # (MANUAL-CHAR: the operator's class replaces the CMS's)
+            if hasattr(self, "own_probs"):
+                self.own_probs[rp.tid] = own_p
+            mcls = getattr(self, "manual_class", {}).get(rp.tid)
+            if mcls:
+                probs = {mcls: 1.0}
             ch = rp.char or {}
             ts = self.t_sep.get(rp.tid)
             own = DEFAULT_IDENTITY if rp.char else "pending"
@@ -225,12 +272,13 @@ class ProvisionalCMS:
             self.low_since[rp.tid] = ls
             drop = th.LOW_THREAT if (ls is not None and t_s - ls >= float(P.get("threat.t_drop_s"))
                                      and not th.protected(lev)) else ""
-            out[rp.tid] = Verdict(lev, drop, float(thr.score), dict(probs), ident, bool(man), own)
+            out[rp.tid] = Verdict(lev, drop, float(thr.score), dict(probs), ident, bool(man), own, bool(mcls), own_p)
         live |= set(getattr(self, "held", ()))          # (TM-1, D10) a lost track kept by the radar: its memory kept
         for tid in [k for k in self.low_since if k not in live]:
             del self.low_since[tid]
-        # (MANUAL-ID: a dropped track, neither reported nor held, loses its manual identity)
-        for d in (self.manoeuvred, self.t_sep, self.sep_mates, getattr(self, "manual", {}), getattr(self, "own", {})):
+        # (MANUAL-ID / MANUAL-CHAR: a dropped track, neither reported nor held, loses its manual identity and class)
+        for d in (self.manoeuvred, self.t_sep, self.sep_mates, getattr(self, "manual", {}), getattr(self, "own", {}),
+                  getattr(self, "manual_class", {}), getattr(self, "own_probs", {})):
             for tid in [k for k in d if k not in live]:
                 del d[tid]
         self.seen &= live

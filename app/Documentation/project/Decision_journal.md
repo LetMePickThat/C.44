@@ -3920,3 +3920,37 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   78.9 / 19.72 MW); the always-on consumption paragraph still of the 50 kW ceiling, marked to recompute.
   Fast tests run one by one and passing: the six `test_procb_*`, `test_compute_latency_bound`,
   `test_every_parameter_is_read_by_the_code`, `test_traceability_document_is_current`.
+
+### 14 December 2026: manual characterisation of a track (MANUAL-CHAR)
+
+- **MANUAL-CHAR (user, 14 December 2026)**, decisions 1-5 [D] approved: (1) in TAC DISP the right-click menu of a
+  track holds a "Characterisation" submenu beside "Classification": the classes the CMS can propose, read from
+  `radar_system.toml` through the CMS (`cms.manual_classes()`: the target library `[targets.*]` minus
+  `cms.class_excluded`, today GENERIC, RV, SHIP, DEBRIS, DECOY, each checked to have a `threat.class_weight`), and
+  "Remove manual characterisation". (2) The chosen class replaces the CMS's class probabilities (that class at 1.0):
+  threat score (class weight), tactical symbol, label class tag `RV M`; Info line "characterisation RV M (operator)"
+  or "RV 0.81 (CMS)". (3) The radar itself is unchanged (track revisit per class, allocation, tracker: the radar's
+  own sizing class); CMS, display and threat only; no truth id reaches `radar/loop`. (4) Recorded and replayed as the
+  identity: operator file and play journal at the engine's instant, headless replay (`--operator`); the radar journal
+  goes to version 8; merge: the kept track's, else the merged one's; a seek drops the later actions. (5) Fast tests
+  written, not run.
+- Choices of the agent (to confirm): (A) the journal's op table holds a kind column: version 8 `op.t_s, op.track,
+  op.kind ("identity" | "class"), op.value` in place of `op.identity`; a version 7 journal's `op.identity` is read as
+  kind "identity"; versions 5 and 6 read with none. (B) The operator file goes to version 2, actions
+  `{"t_s", "track", "kind", "value"}` (version 1, identities only, still read); `OperatorLog.state_at(t, kind)`,
+  `record(t, track, value, kind)`, `apply(eng, track, value, kind)`. (C) The manual class also feeds the CMS's L10
+  rule (its class test reads the same probabilities as the score). (D) The label shows `RV M` in place of `RV 1.00`
+  (the probability of a class given by hand says nothing); the Info's class list reads "classes (operator)". (E) The
+  MANUAL-ID menu items moved into a "Classification" submenu (two submenus side by side, section title the track's
+  name). (F) A removal shows the CMS's own probabilities of its last evaluation (none before its first answer). (G)
+  Identity and class are independent: removing one leaves the other. (H) The menu's entries come from a pure
+  function (`sim_view.operator_menu_entries`) so that the menu is tested without a window.
+- Code: `cms/cms.py` (`manual_classes`, `ProvisionalCMS.set_manual_class` / `system_probs`, `Verdict.class_manual` /
+  `system_probs`), `radar/loop/track.py` (`Track.class_manual`, `TrackManager.set_manual_class`, the level answer and
+  the merge, snapshot `class_manual`), `radar/loop/operator.py`, `radar/loop/player.py` (`RadarPlayer.characterise`),
+  `radar/loop/journal.py`, `sim/radar_run.py`, `ui/common/radar_process.py` (command `("characterise", track,
+  class)`), `ui/common/radar_layer.py`, `ui/common/sim_view.py`. No `radar_system.toml` value, no MODEL_VERSION
+  change; code fingerprint changed. Tests written, not run: `tests/test_track.py::test_manual_class_*` (2),
+  `test_operator_actions_both_kinds_round_trip`, `test_radar_journal_version_7_still_read`,
+  `test_operator_actions_journal_round_trip` (adapted to kind / value), `tests/test_sim.py::
+  test_track_menu_classification_and_characterisation`.

@@ -367,6 +367,16 @@ returns the level and, for the display, its probable classes. Values [D].
   Each action is applied at the engine's instant and recorded with it (`radar/loop/operator.py`,
   `<work file>.operator.json`); `sim/radar_run.run(operator=)` replays them at their instants (played = headless) and
   the radar journal (version 7, `op.*`) keeps those applied. The label shows `hostile M`.
+- Manual characterisation (MANUAL-CHAR, user 14 December 2026): the operator gives a track its class by hand (TAC
+  DISP right-click, submenu "Characterisation": the classes the CMS can propose, `cms.manual_classes()` = the target
+  library minus `cms.class_excluded`, today GENERIC, RV, SHIP, DEBRIS, DECOY; or removed);
+  `ProvisionalCMS.set_manual_class` keeps it per track and that class at 1.0 replaces the CMS's class probabilities
+  from the next evaluation (`Verdict.class_manual`, the CMS's own in `Verdict.system_probs`): it feeds the threat
+  score (class weight), the L10 rule's class test, the tactical symbol and the label. The radar itself never reads
+  it (track revisit per class, allocation, filter: the radar's own sizing class). Same merge, drop, record, seek and
+  headless replay rules as the identity; operator file version 2 (`{"t_s", "track", "kind", "value"}`, kind
+  `identity` or `class`; version 1 still read); radar journal version 8 (`op.kind`, `op.value`; version 7's
+  `op.identity` read as kind `identity`). The label shows `RV M` in place of `RV 0.81`.
 
 ### 7.4 G4, display
 - The track label: `T7 L9 KU RV 0.81` (the most probable class and its probability, after the CMS's first answer).

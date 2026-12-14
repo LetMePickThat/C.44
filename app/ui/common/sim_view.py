@@ -232,18 +232,44 @@ VIEW_KEYS_AT_START = {"truth": bool(P.get("tool.display.view_truth_on")),
 
 
 def _class_tag(t: dict) -> str:
-    """(G4) ' RV 0.82': the CMS's most probable class of a track and its probability ('' before its first answer)."""
+    """(G4) ' RV 0.82': the CMS's most probable class of a track and its probability ('' before its first answer);
+    (MANUAL-CHAR, user 14 December 2026) ' RV M': the class the operator gave it by hand, 'M' for manual."""
     pr = t.get("class_probs")
     if not pr:
         return ""
     c = max(pr, key=pr.get)
-    return f" {c} {pr[c]:.2f}"
+    return f" {c} M" if t.get("class_manual") else f" {c} {pr[c]:.2f}"
+
+
+def operator_menu_entries(row: dict) -> Dict[str, list]:
+    """MANUAL-ID / MANUAL-CHAR (user, 14 December 2026): the TAC DISP track menu's entries from the track's row:
+    {"Classification": [...], "Characterisation": [...]}, each a list of (text, value, checked, enabled), value "" the
+    removal. The identities: cms.MANUAL_IDENTITIES; the classes: cms.manual_classes() (the classes the CMS can
+    propose: the target library minus cms.class_excluded)."""
+    from cms.cms import MANUAL_IDENTITIES, manual_classes
+    pr = row.get("class_probs") or {}
+    cls = max(pr, key=pr.get) if pr else None
+    ident = [(i.capitalize(), i, bool(row.get("manual")) and row.get("identity") == i, True) for i in MANUAL_IDENTITIES]
+    ident.append(("Remove manual classification", "", False, bool(row.get("manual"))))
+    chars = [(c, c, bool(row.get("class_manual")) and cls == c, True) for c in manual_classes()]
+    chars.append(("Remove manual characterisation", "", False, bool(row.get("class_manual"))))
+    return {"Classification": ident, "Characterisation": chars}
 
 
 def _manual_tag(t: dict) -> str:
     """(MANUAL-ID, user 14 December 2026) ' hostile M': the identity the operator gave a track by hand, 'M' for manual
     ('' when the identity is the CMS's own)."""
     return f" {t.get('identity') or 'pending'} M" if t.get("manual") else ""
+
+
+def _char_text(t: dict) -> str:
+    """(MANUAL-CHAR, user 14 December 2026) The Info panel's characterisation line: 'RV M (operator)' for a class given
+    by hand, 'RV 0.82 (CMS)' for the CMS's most probable class, 'pending (CMS)' before its first answer."""
+    pr = t.get("class_probs")
+    if not pr:
+        return "pending (CMS)"
+    c = max(pr, key=pr.get)
+    return f"{c} M (operator)" if t.get("class_manual") else f"{c} {pr[c]:.2f} (CMS)"
 
 
 def track_color(mode: str, level: int) -> str:
@@ -6689,7 +6715,8 @@ class SimView(QWidget):
 
     def _on_right_click(self, x: float, y: float) -> None:
         """A right click (not a drag) on a unit other than the one selected: its menu (a body must be selected). TAC
-        DISP (MANUAL-ID, user 14 December 2026): on a track, its manual classification menu."""
+        DISP (MANUAL-ID, MANUAL-CHAR, user 14 December 2026): on a track, its manual classification and
+        characterisation menu."""
         if self.truth is not None and self._tactical():
             key = self._pick(x, y)
             if key is not None and key.startswith(TRACK_SEL) and key[len(TRACK_SEL):].isdigit():
@@ -6705,29 +6732,41 @@ class SimView(QWidget):
 
     def _classify_menu(self, tid: int) -> None:
         """MANUAL-ID (user, 14 December 2026): the operator classifies a track by hand (cms.MANUAL_IDENTITIES), or
-        removes its manual classification (the CMS's identity back); the engine applies it at its instant."""
-        from cms.cms import MANUAL_IDENTITIES
+        removes its manual classification (the CMS's identity back); MANUAL-CHAR (user, 14 December 2026): the
+        "Characterisation" submenu beside it, the class by hand (cms.manual_classes()) or its removal (the CMS's
+        probabilities back); the engine applies either at its instant (operator_menu_entries)."""
         row = getattr(self, "_track_rows", {}).get(f"{TRACK_SEL}{tid}") or {}
         menu = QMenu(self)
-        menu.addSection(f"Classify {track_name(tid)}")
+        menu.addSection(track_name(tid))
         acts = {}
-        for ident in MANUAL_IDENTITIES:
-            a = menu.addAction(ident.capitalize())
-            a.setCheckable(True)
-            a.setChecked(bool(row.get("manual")) and row.get("identity") == ident)
-            acts[a] = ident
-        menu.addSeparator()
-        rm = menu.addAction("Remove manual classification")
-        rm.setEnabled(bool(row.get("manual")))
-        acts[rm] = ""
+        for title, entries in operator_menu_entries(row).items():
+            sub = menu.addMenu(title)
+            for text, value, checked, enabled in entries:
+                if not value:
+                    sub.addSeparator()
+                a = sub.addAction(text)
+                if value:
+                    a.setCheckable(True)
+                    a.setChecked(checked)
+                a.setEnabled(enabled)
+                acts[a] = (title, value)
         got = menu.exec_(QCursor.pos())
         if got in acts:
-            self.classify_track(tid, acts[got])
+            title, value = acts[got]
+            if title == "Characterisation":
+                self.characterise_track(tid, value)
+            else:
+                self.classify_track(tid, value)
 
     def classify_track(self, tid: int, identity: str) -> None:
         """MANUAL-ID: the classification sent to the radar's engine ("" removes it)."""
         if hasattr(self.radar, "classify"):
             self.radar.classify(int(tid), identity or None)
+
+    def characterise_track(self, tid: int, cls: str) -> None:
+        """MANUAL-CHAR: the characterisation sent to the radar's engine ("" removes it)."""
+        if hasattr(self.radar, "characterise"):
+            self.radar.characterise(int(tid), cls or None)
 
     def _target_menu(self, key: str) -> None:
         menu = QMenu(self)
@@ -6913,7 +6952,8 @@ class SimView(QWidget):
                  _kv("range rate", f"{1e3 * float(u @ v):+.0f} m/s"),
                  _kv("relative speed", f"{float(np.linalg.norm(v)):.3f} km/s"),
                  _kv("classification", f"{t.get('identity') or 'pending'}" + (" M (operator)" if t.get("manual")
-                                                                              else " (CMS)"))]
+                                                                              else " (CMS)")),
+                 _kv("characterisation", _char_text(t))]
         ch = t.get("char") or {}
         for k_, lab in (("rcs_s", "RCS S"), ("rcs_ku", "RCS Ku")):    # (mean, spread, measures)
             m_ = ch.get(k_)
@@ -6931,7 +6971,8 @@ class SimView(QWidget):
         probs = t.get("class_probs") or {}
         if probs:
             top = sorted(probs.items(), key=lambda kv: -kv[1])[:4]
-            lines.append(_kv("classes (CMS)", "  ".join(f"{c} {p_:.2f}" for c, p_ in top)))
+            lines.append(_kv("classes (operator)" if t.get("class_manual") else "classes (CMS)",
+                             "  ".join(f"{c} {p_:.2f}" for c, p_ in top)))
         self._set_info("\n".join(lines))
 
     def _set_info(self, text: str, icon: Optional[str] = None) -> None:

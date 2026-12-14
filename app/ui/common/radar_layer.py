@@ -405,6 +405,11 @@ class RadarLayer(QObject):
         None / "": removed), applied by the engine at its instant (radar/loop/player.RadarPlayer.classify)."""
         self._send("classify", int(tid), str(identity or ""))
 
+    def characterise(self, tid: int, cls: Optional[str]) -> None:
+        """MANUAL-CHAR (user, 14 December 2026): the operator's characterisation of track tid (cms.manual_classes();
+        None / "": removed), applied by the engine at its instant (radar/loop/player.RadarPlayer.characterise)."""
+        self._send("characterise", int(tid), str(cls or ""))
+
     def seek(self, t_s: float) -> None:
         if self._proc is None:
             return

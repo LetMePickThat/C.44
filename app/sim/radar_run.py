@@ -20,6 +20,7 @@ RULES LIGHT online, said). Headless, the same RealTimePlans at the same check in
 
 MANUAL-ID (user, 14 December 2026): run(operator=) replays the operator's actions recorded by the Player
 (radar/loop/operator.py, <work file>.operator.json) at their instants; the radar journal keeps those applied.
+MANUAL-CHAR (user, 14 December 2026): the operator's characterisations (class) replayed the same way.
 
 Command line: python -m sim.radar_run <work file> [--seed N] [--t-end s] [--model realtime|plans|light] [--speed x]
               [--operator [file]]
@@ -434,7 +435,7 @@ def main(argv: List[str]) -> int:
                          "RULES LIGHT online), light (RULES LIGHT online); default: the mission plans when current, "
                          "else RULES LIGHT online")
     ap.add_argument("--operator", nargs="?", const="", default=None,
-                    help="replay the operator's actions (MANUAL-ID) of this file (default: <work file>.operator.json, "
+                    help="replay the operator's actions (MANUAL-ID, MANUAL-CHAR) of this file (default: <work file>.operator.json, "
                          "the last play's)")
     ap.add_argument("--speed", type=float, default=0.0,
                     help="realtime: the speed of the rate cap and the pace of the run (x; 0: as fast as it goes)")

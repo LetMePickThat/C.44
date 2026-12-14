@@ -24,7 +24,8 @@ adopts the live plan of the new instant at once.
 
 MANUAL-ID (user, 14 December 2026): RadarPlayer.classify(tid, identity) applies the operator's classification of a
 track at the engine's instant (radar/loop/operator.py) and records it with that instant (RadarPlayer.operator); a
-restart (seek) keeps the actions of instants up to its own.
+restart (seek) keeps the actions of instants up to its own. MANUAL-CHAR (user, 14 December 2026):
+RadarPlayer.characterise(tid, cls) the same for the operator's characterisation (class) of a track.
 
 The wall clock is injectable (tests). Every public method of RadarPlayer takes its lock: the display thread may read
 while the worker advances. Uses radar/loop/ and radar/ only (never sim/): the engine comes from a factory.
@@ -217,12 +218,22 @@ class RadarPlayer:
         """MANUAL-ID (user, 14 December 2026): the operator's classification of track tid (one of
         cms.MANUAL_IDENTITIES; None / "": removed) applied at the engine's instant and recorded with it; the tracks
         shown (and exported) refreshed at once. False when the engine has no such track (nothing recorded)."""
+        return self._operate(tid, identity, "identity")
+
+    def characterise(self, tid: int, cls: Optional[str]) -> bool:
+        """MANUAL-CHAR (user, 14 December 2026): the operator's characterisation of track tid (one of
+        cms.manual_classes(); None / "": removed) applied at the engine's instant and recorded with it, as classify."""
+        return self._operate(tid, cls, "class")
+
+    def _operate(self, tid: int, value: Optional[str], kind: str) -> bool:
+        """An operator action (radar/loop/operator.py KINDS) applied at the engine's instant and recorded with it; the
+        tracks shown (and exported) refreshed at once. False when the engine has no such track (nothing recorded)."""
         from .operator import apply
         with self._lock:
             eng = self._eng
-            if not apply(eng, tid, identity):
+            if not apply(eng, tid, value, kind):
                 return False
-            self.operator.record(float(eng.t), int(tid), identity)
+            self.operator.record(float(eng.t), int(tid), value, kind)
             self._tracks = list(eng.cm.tm.snapshot(float(eng.t)))
             if getattr(self, "_out", None) is not None:
                 self._out["tracks"] = self._tracks

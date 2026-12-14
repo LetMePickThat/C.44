@@ -639,7 +639,7 @@ def test_manual_identity_on_tracks_and_merge_rule():
 def test_operator_actions_journal_round_trip(tmp_path):
     """The operator's actions recorded with their instants: saved and loaded; a headless replay applies each at its
     instant, not before (the engine stopped there); a seek keeps those of instants up to its own; the radar journal
-    (version 7) keeps the actions applied and reads an older journal with none."""
+    (version 8, op.kind / op.value) keeps the actions applied and reads an older journal with none."""
     from types import SimpleNamespace
     from radar.loop import journal as lj
     from radar.loop import operator as lop
@@ -662,16 +662,147 @@ def test_operator_actions_journal_round_trip(tmp_path):
     assert back.apply_due(eng) == [] and not tm.tracks[0].manual          # (not before its instant)
     eng.t = 12.5
     done = back.apply_due(eng)
-    assert [(d["track"], d["identity"], d["t_applied_s"]) for d in done] == [(0, "hostile", 12.5)]
+    assert [(d["track"], d["kind"], d["value"], d["t_applied_s"]) for d in done] == [(0, "identity", "hostile", 12.5)]
     assert tm.tracks[0].manual and tm.cms.manual == {0: "hostile"}
     eng.t = 30.0
     done += back.apply_due(eng)                                       # (track 1 absent: skipped)
-    assert [(d["track"], d["identity"]) for d in done] == [(0, "hostile"), (0, "")] and not tm.cms.manual
+    assert [(d["track"], d["value"]) for d in done] == [(0, "hostile"), (0, "")] and not tm.cms.manual
     back.truncate(20.0)
     assert [e["t_s"] for e in back.entries] == [12.5, 20.0]
     jp = str(tmp_path / "m.radar.npz")
     lj.write(jp, {}, [], [], operator=done)
     got = lj.read(jp)["operator"]
-    assert [(g["t_s"], g["track"], g["identity"]) for g in got] == [(12.5, 0, "hostile"), (30.0, 0, "")]
+    assert [(g["t_s"], g["track"], g["kind"], g["value"]) for g in got] == [(12.5, 0, "identity", "hostile"),
+                                                                             (30.0, 0, "identity", "")]
     lj.write(jp, {}, [], [])
     assert lj.read(jp)["operator"] == []
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# MANUAL-CHAR (user, 14 December 2026): the operator's characterisation (class) of a track (TAC DISP right-click menu)
+
+def test_manual_class_overrides_cms_and_removal_restores():
+    """The classes offered are the CMS's (the target library minus cms.class_excluded, each with a class weight); the
+    operator's class replaces the CMS's probabilities (that class at 1.0) in the verdict and the threat score (RV
+    scores above DEBRIS), the CMS's own kept (system_probs); removed: the CMS's probabilities and score back; the
+    identity untouched; a dropped track loses it; a class outside the menu (an excluded one) is refused."""
+    from cms import cms
+    from cms import threat as th
+    names = cms.manual_classes()
+    assert names and not set(names) & cms.CLASS_EXCLUDED and set(names) <= set(th.class_weights())
+    assert names == tuple(c.name for c in cms.class_library())
+    c = cms.ProvisionalCMS()
+    own = c.evaluate(0.0, [_report(1)])[1]
+    assert not own.class_manual and own.class_probs and len(own.class_probs) == len(names)
+    c.set_manual_class(1, "RV")
+    rv = c.evaluate(1.0, [_report(1)])[1]
+    assert rv.class_manual and rv.class_probs == {"RV": 1.0} and rv.system_probs == pytest.approx(own.class_probs)
+    assert not rv.manual and rv.identity == own.identity
+    c.set_manual_class(1, "DEBRIS")
+    deb = c.evaluate(2.0, [_report(1)])[1]
+    assert deb.class_probs == {"DEBRIS": 1.0} and rv.score > deb.score
+    c.set_manual_class(1, None)
+    back = c.evaluate(3.0, [_report(1)])[1]
+    assert not back.class_manual and back.class_probs == pytest.approx(own.class_probs)
+    assert back.score == pytest.approx(own.score) and c.system_probs(1) == pytest.approx(own.class_probs)
+    c.set_manual_class(1, "SHIP")
+    c.evaluate(4.0, [_report(2)])                                    # (track 1 dropped: not reported, not held)
+    assert 1 not in c.manual_class and c.system_probs(1) is None
+    for bad in sorted(cms.CLASS_EXCLUDED) + ["NOT_A_CLASS"]:
+        with pytest.raises(ValueError):
+            c.set_manual_class(2, bad)
+
+
+def test_manual_class_on_tracks_and_merge_rule():
+    """TrackManager.set_manual_class shows the class at once (class_probs {class: 1.0}, "class_manual" in the snapshot
+    row), independent of the identity; a level answer computed before a change does not undo it; a merge: the kept
+    track keeps its manual class, else takes the merged one's (the CMS's map follows), the merged one loses it; a
+    removal shows the CMS's own probabilities (None before any evaluation)."""
+    from cms import cms
+    tm = _bare_tm()
+    x = np.array([1000.0, 0.0, 0.0, -1.0, 0.5, 0.0])
+    p = np.diag([0.25, 0.25, 0.25, 1e-4, 1e-4, 1e-4])
+    a, b = _trk(0, x, p, 0.0), _trk(1, x + np.array([0.3, 0.2, 0.0, 0.001, 0.0, 0.0]), p, 0.0)
+    tm.tracks = {0: a, 1: b}
+    assert not tm.set_manual_class(7, "RV")
+    assert tm.set_manual_class(1, "RV") and b.cms_probs == {"RV": 1.0} and b.class_manual and not b.manual
+    tm._schedule = lambda k, kind, pl: None
+    tm._set_mode = lambda tr, t0, k, out: None
+    tm.due_ev = {5: [("level", {1: cms.Verdict(b.level, class_probs={"GENERIC": 1.0}, identity="pending")})]}
+    tm.flush(5)                                                       # (computed before the change)
+    assert b.cms_probs == {"RV": 1.0} and b.class_manual
+    for t0 in (1.0, 2.0, 3.0):
+        tm._merge_duplicates(t0)
+    assert set(tm.tracks) == {0} and a.cms_probs == {"RV": 1.0} and a.class_manual
+    assert tm.cms.manual_class == {0: "RV"}
+    tm2 = _bare_tm()
+    a2, b2 = _trk(0, x, p, 0.0), _trk(1, x + np.array([0.3, 0.2, 0.0, 0.001, 0.0, 0.0]), p, 0.0)
+    tm2.tracks = {0: a2, 1: b2}
+    tm2.set_manual_class(0, "SHIP")
+    tm2.set_manual_class(1, "RV")
+    tm2.set_manual(0, "hostile")
+    for t0 in (1.0, 2.0, 3.0):
+        tm2._merge_duplicates(t0)
+    assert a2.cms_probs == {"SHIP": 1.0} and tm2.cms.manual_class == {0: "SHIP"}
+    assert tm2.set_manual_class(0, "") and not a2.class_manual and a2.cms_probs is None
+    assert a2.manual and a2.cms_identity == "hostile"                 # (the identity untouched)
+
+
+def test_operator_actions_both_kinds_round_trip(tmp_path):
+    """Classifications and characterisations in one log: state per kind; saved (version 2) and loaded; a version 1
+    file (identities only) still read; replayed headless each at its instant on its own setter; the radar journal
+    (version 8) keeps both kinds; an unknown kind refused."""
+    import json as _json
+    from types import SimpleNamespace
+    from radar.loop import journal as lj
+    from radar.loop import operator as lop
+    log = lop.OperatorLog()
+    log.record(10.0, 0, "RV", "class")
+    log.record(12.0, 0, "hostile")
+    log.record(20.0, 0, "", "class")
+    assert log.state_at(15.0, "class") == {0: "RV"} and log.state_at(15.0) == {0: "hostile"}
+    assert log.state_at(25.0, "class") == {} and log.state_at(25.0, "identity") == {0: "hostile"}
+    fp = str(tmp_path / "m.operator.json")
+    log.save(fp)
+    with open(fp, encoding="utf-8") as fh:
+        assert _json.load(fh)["version"] == lop.OPERATOR_FILE_VERSION == 2
+    back = lop.OperatorLog.load(fp)
+    assert back.entries == log.entries
+    v1 = str(tmp_path / "v1.operator.json")
+    with open(v1, "w", encoding="utf-8") as fh:
+        _json.dump({"version": 1, "actions": [{"t_s": 5.0, "track": 3, "identity": "suspect"}]}, fh)
+    assert lop.OperatorLog.load(v1).entries == [{"t_s": 5.0, "track": 3, "kind": "identity", "value": "suspect"}]
+    with pytest.raises(ValueError):
+        log.record(1.0, 0, "RV", "speed")
+    tm = _bare_tm()
+    x = np.array([1000.0, 0.0, 0.0, -1.0, 0.5, 0.0])
+    tm.tracks = {0: _trk(0, x, np.eye(6) * 1e-3, 0.0)}
+    eng = SimpleNamespace(t=9.0, cm=SimpleNamespace(tm=tm))
+    assert back.apply_due(eng) == [] and not tm.tracks[0].class_manual       # (not before its instant)
+    eng.t = 12.0
+    done = back.apply_due(eng)
+    assert [(d["kind"], d["value"]) for d in done] == [("class", "RV"), ("identity", "hostile")]
+    assert tm.tracks[0].class_manual and tm.tracks[0].manual and tm.cms.manual_class == {0: "RV"}
+    eng.t = 20.0
+    done += back.apply_due(eng)
+    assert not tm.tracks[0].class_manual and tm.tracks[0].manual and not tm.cms.manual_class
+    jp = str(tmp_path / "m.radar.npz")
+    lj.write(jp, {}, [], [], operator=done)
+    got = lj.read(jp)["operator"]
+    assert [(g["t_s"], g["kind"], g["value"]) for g in got] == [(10.0, "class", "RV"), (12.0, "identity", "hostile"),
+                                                                (20.0, "class", "")]
+    assert lj.JOURNAL_VERSION == 8
+
+
+def test_radar_journal_version_7_still_read(tmp_path):
+    """A version 7 radar journal (op.identity, identities only) is still read: its actions as kind "identity"."""
+    from radar.loop import journal as lj
+    jp = str(tmp_path / "m.radar.npz")
+    lj.write(jp, {}, [], [], operator=[{"t_s": 4.0, "track": 2, "kind": "identity", "value": "neutral"}])
+    with np.load(jp, allow_pickle=False) as z:
+        d = {k: z[k] for k in z.files if k not in ("op.kind", "op.value")}
+    d["journal_version"] = np.array(7)
+    d["op.identity"] = np.array(["neutral"], "U16")
+    with open(jp, "wb") as fh:
+        np.savez(fh, **d)
+    assert lj.read(jp)["operator"] == [{"t_s": 4.0, "track": 2, "kind": "identity", "value": "neutral"}]

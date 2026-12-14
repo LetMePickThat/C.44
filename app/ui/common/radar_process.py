@@ -16,10 +16,13 @@ tool.display.rt.player_model, the real-time model by default) chooses what the p
 planner is given to the player (RadarPlayer.set_planner: its updates at its check instants, inside the ticks) and the
 speed asked (its rate cap); its last update is sent as the re-plan record (the model, the sky age).
 
-Commands (cmd_q): ("play",), ("pause",), ("speed", x), ("seek", t, seq), ("classify", track, identity), ("stop",).
+Commands (cmd_q): ("play",), ("pause",), ("speed", x), ("seek", t, seq), ("classify", track, identity),
+("characterise", track, class), ("stop",).
 MANUAL-ID (user, 14 December 2026): ("classify", track, identity) the operator's classification of a track ("": removed)
 applied at the engine's instant after the turn's seek (RadarPlayer.classify), in the order sent; the play's operator
 actions saved next to the work file at each change (radar/loop/operator.path_of: a headless run can replay them).
+MANUAL-CHAR (user, 14 December 2026): ("characterise", track, class) the operator's characterisation ("": removed), the
+same way (RadarPlayer.characterise), in the order sent among the classifications.
 Messages (out_q): ("progress", text, fraction), ("failed", text), ("ready", info), ("turn", data), ("error", text).
 A turn's data: the seek it follows (seq), the instant reached, x asked / x achieved / alert, the new plots, the new
 confirmation looks and confirmation states (RadarPlayer.drain_export), the search looks started since the last turn
@@ -165,8 +168,8 @@ def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid
                         cmd["speed"] = float(m[1])
                     elif m[0] in ("play", "pause"):
                         cmd["play"] = m[0] == "play"
-                    elif m[0] == "classify":
-                        cmd.setdefault("classify", []).append((int(m[1]), str(m[2] or "")))
+                    elif m[0] in ("classify", "characterise"):     # (MANUAL-ID / MANUAL-CHAR: one queue, in order)
+                        cmd.setdefault("classify", []).append((int(m[1]), str(m[2] or ""), m[0]))
             except queue.Empty:
                 pass
             except (EOFError, OSError):
@@ -188,8 +191,11 @@ def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid
                     t_sent = float(clock.t)
                     player.drain_export()
                 n_ops = len(player.operator.entries)
-                for tid, ident in cmd.get("classify", ()):    # (MANUAL-ID: applied and recorded at the engine's
-                    player.classify(tid, ident)               # instant)
+                for tid, val, what in cmd.get("classify", ()):    # (MANUAL-ID / MANUAL-CHAR: applied and recorded
+                    if what == "characterise":                        # at the engine's instant)
+                        player.characterise(tid, val)
+                    else:
+                        player.classify(tid, val)
                 if len(player.operator.entries) != n_ops or "seek" in cmd:
                     from radar.loop import operator as lop
                     try:                                       # (a seek: the actions after its instant dropped)
