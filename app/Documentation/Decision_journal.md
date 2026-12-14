@@ -3551,3 +3551,19 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   is not taken: its plans could be adopted with inputs up to 60 s old. The other RT-6b values validated as proposed the
   same day (user): `update_worker` process (#55), `update_lag_min_s` 1 s (#57), `update_timeout_s` 300 s (#59),
   `sky_turn_reuse_deg` 0.5 deg (#60), `update_urgent_turn_dps` 0.2 deg/s (#61), all status V.
+
+### 14 December 2026: documentation review, decisions
+
+- **Full documentation review** (user, 14 December 2026: report the gaps and delays, correct everything): paths after
+  the code reorganisation, scenario names, statuses lagging behind the work, the design text brought to V6.57.1.
+- **Statuses set V** (user's go on the review's proposals): `tool.display.rt` `rerank_period_s` (#23),
+  `library_positions_span` (#27), `split_res_deg` (#28), `sky_coarse_body_deg` and `sky_coarse_step_lam_d` (#31);
+  every value of `[tool.display.hold]` (still provisional, to review after use).
+- **Version targets dropped**: V6.58.0 at RT-4 and V6.60.0 at the end of rule-planner P4 were never applied; the RT
+  keys sit outside the values stamp and no RF value changed, so MODEL_VERSION stays V6.57.1 until the RF model changes.
+- **Closed**: SINC-d (every raw S2 variant within tolerance since V6.55.1); skeleton gaps C (live re-plan, followed on
+  under RT-7 / RT-8) and D (live sky and surfaces; jammers followed under gap I).
+- **Migration doc** marked superseded (history only); the render study points to `game_ui/Rationalised_UI_spec.md`.
+- **Parameter trace**: the UI readers of `ownship.name` / `ownship.code` recorded by hand in `tools/gen_param_trace.py`
+  (the N3 opens no window).
+- Local leftovers of the old layout deleted (`app/gui`, `app/loop`, `app/suite`: bytecode only; `app/.exact_durations.json`).
