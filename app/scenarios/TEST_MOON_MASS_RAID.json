@@ -40,7 +40,7 @@
      "frame": "pnr"
     }
    ],
-   "vls": {
+   "cells": {
     "packs": {
      "A1-D2": {
       "type": "KKV",

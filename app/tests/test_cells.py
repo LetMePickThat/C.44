@@ -1,7 +1,7 @@
-"""The VLS inventory (Documentation/game_ui/VLS_panel.md; user, 13 December 2026; truth/vls.py)."""
+"""The launch cells' inventory (Documentation/game_ui/Cells_panel.md; user, 13 December 2026; truth/cells.py)."""
 import pytest
 
-from truth import vls
+from truth import cells
 
 GOOD = {"packs": {"A1-D2": {"type": "KKV", "booster": True},
                   "I1-L2": {"type": "KKV", "booster": True},
@@ -12,26 +12,26 @@ GOOD = {"packs": {"A1-D2": {"type": "KKV", "booster": True},
 
 def _errors(block):
     err = []
-    vls.check(block, "ship.vls", err)
+    cells.check(block, "ship.cells", err)
     return err
 
 
 def test_cell_ids_and_their_positions():
     """128 cells A-P x 1-8, 16 packs of 4 x 2 named by their first and last cell, magazine 1 = A-H."""
-    assert len(vls.CELL_IDS) == len(set(vls.CELL_IDS)) == 128
-    assert vls.CELL_IDS[0] == "A1" and vls.CELL_IDS[-1] == "P8"
-    assert len(vls.PACK_IDS) == 16
-    assert all(sum(vls.pack_of(c) == p for c in vls.CELL_IDS) == 8 for p in vls.PACK_IDS)
-    assert vls.pack_of("B5") == "A5-D6" and vls.pack_of("K4") == "I3-L4" and vls.pack_of("P8") == "M7-P8"
-    assert vls.magazine_of("H8") == 1 and vls.magazine_of("I1") == 2
+    assert len(cells.CELL_IDS) == len(set(cells.CELL_IDS)) == 128
+    assert cells.CELL_IDS[0] == "A1" and cells.CELL_IDS[-1] == "P8"
+    assert len(cells.PACK_IDS) == 16
+    assert all(sum(cells.pack_of(c) == p for c in cells.CELL_IDS) == 8 for p in cells.PACK_IDS)
+    assert cells.pack_of("B5") == "A5-D6" and cells.pack_of("K4") == "I3-L4" and cells.pack_of("P8") == "M7-P8"
+    assert cells.magazine_of("H8") == 1 and cells.magazine_of("I1") == 2
 
 
 def test_good_block():
     assert _errors(GOOD) == []
-    cells = vls.build(GOOD)
-    assert (cells["A2"].type, cells["A2"].booster, cells["A2"].count, cells["A2"].state, cells["A2"].places) == \
+    inv = cells.build(GOOD)
+    assert (inv["A2"].type, inv["A2"].booster, inv["A2"].count, inv["A2"].state, inv["A2"].places) == \
         ("KKV", True, 1, "loaded", 1)
-    assert cells["P8"].type is None and cells["P8"].state == "empty"
+    assert inv["P8"].type is None and inv["P8"].state == "empty"
     assert _errors({}) == []
 
 
@@ -58,24 +58,24 @@ def test_a_cell_overrides_its_packs_loading():
     """A cell of a boosted pack loaded with three stacked KKVs (user, 13 December 2026: K+ or 3 x K per cell)."""
     block = {"packs": {"I1-L2": {"type": "KKV", "booster": True}}, "cells": {"I1": {"booster": False, "count": 3}}}
     assert _errors(block) == []
-    assert vls.build(block)["I1"].stacked and vls.build(block)["J1"].booster
+    assert cells.build(block)["I1"].stacked and cells.build(block)["J1"].booster
 
 
 def test_kkv_counting_and_summary_in_rounds():
     """Stacked cells hold up to 3 rounds, booster cells 1; left = loaded and assigned; start = the scenario's counts."""
-    cells = vls.build(GOOD)
-    assert cells["I3"].stacked and cells["I3"].count == cells["I3"].places == 3
-    assert cells["J3"].count == 2 and cells["J3"].places == 3
-    assert not cells["I1"].stacked and cells["I1"].places == 1
+    inv = cells.build(GOOD)
+    assert inv["I3"].stacked and inv["I3"].count == inv["I3"].places == 3
+    assert inv["J3"].count == 2 and inv["J3"].places == 3
+    assert not inv["I1"].stacked and inv["I1"].places == 1
     # K+: A1-D2 8 cells + I1-L2 8 + M1 = 17 at start, B1 (fault) not left = 16; K: 8 cells, 7 x 3 + 2 (J3) = 23 at
     # start, K3 (in use) and L3 (empty) not left = 17
-    assert vls.summary(cells) == ["K+ 16 / 17", "K 17 / 23 (8 cells x3)"]
+    assert cells.summary(inv) == ["K+ 16 / 17", "K 17 / 23 (8 cells x3)"]
 
 
 def test_positions_in_the_drawn_layout():
     """Every cell inside the panel, no overlap; packs apart more than cells, the magazines apart more than packs."""
     pytest.importorskip("PyQt5")
-    from ui.common.vls_panel import layout
+    from ui.common.cells_panel import layout
     width = 560                                   # (cells 20 px at least since 13 December 2026: the grid ~460 px)
     s, pos, grid_h, labels = layout(width, 12)
     assert len(set(pos.values())) == 128 and grid_h == pos["A8"][1] + s

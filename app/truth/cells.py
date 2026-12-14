@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-VLS -- the ship's launch cells: ids, positions and the static inventory of the scenario's optional "ship.vls" block
-(Documentation/game_ui/VLS_panel.md; user, 13 December 2026). No launcher or weapon model: nothing here changes a cell
+Cells -- the ship's launch cells: ids, positions and the static inventory of the scenario's optional "ship.cells"
+block (Documentation/game_ui/Cells_panel.md; user, 13 December 2026). No launcher or weapon model: nothing here changes a cell
 during the play, and neither the radar nor the simulation reads it.
 
   cells    16 columns A-P x 8 rows = 128; a cell's id is its column letter then its row ("B5");
@@ -112,7 +112,7 @@ def _check_load(m: dict, tag: str, err: List[str]) -> None:
 
 
 def check(block, tag: str, err: List[str]) -> None:
-    """Every problem of a "vls" block, appended to err."""
+    """Every problem of a "cells" block, appended to err."""
     if not isinstance(block, dict):
         err.append(f"{tag}: a dict is needed (packs, cells)")
         return
