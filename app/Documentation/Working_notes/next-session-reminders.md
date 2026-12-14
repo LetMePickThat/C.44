@@ -9,7 +9,7 @@ metadata:
 
 At the start of the next session, remind the user (in French) of:
 
-**14 Dec 2026, VLS renamed cells** (code, scenario key ship.cells, docs; journal '14 December 2026: VLS renamed cells'): the shown texts "VLS" / "NO VLS DATA" kept until the user picks their wording; tests/test_cells.py not run yet (ask).
+**14 Dec 2026, VLS renamed cells** (code, scenario key ship.cells, docs; journal '14 December 2026: VLS renamed cells'): the shown texts "VLS" / "NO VLS DATA" kept until the user picks their wording; tests/test_cells.py 17 passed (14 Dec).
 
 **14 Dec 2026 (night), RT-6b merged**: live updates computed in a worker process, adopted a lag later (speed x 3 s, 1-30 s; urgent turn 1 s), sky kept under 0.5 deg of turn. [D] to validate (Realtime_pointing_model.md 13): update_worker, update_lag_wall_s/min/max, update_urgent_turn_dps, update_timeout_s, sky_turn_reuse_deg; main choice: lag 3 s / max 30 s (x5.1 on VELOCITY_FRAME) vs 6 / 60 (x9.7, inputs up to 60 s old). Nothing checked on screen. N3 launched after the merge: check its result (frozen missions expected to differ since accel 7.9 deg/s2).
 
