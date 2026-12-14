@@ -206,6 +206,10 @@ Findings:
   per-RV loop goes into one numba kernel over the RVs of a sub-step.
 - **A first-use compilation stalls the stream** (5.4 s at the first RVs of INTERCEPTION): every kernel must be
   compiled (or loaded from the numba cache) before the play starts, by a warm-up at load.
+- **After RTT-1a (15 December 2026)**: RV kernel compiled (to rounding), parallel per RV (same bits), RK4 with held
+  thrusts compiled (same bits): MASS_RAID x489 mean, worst 10 s window x116, event restart 25 ms; 128 salvo x641
+  mean, worst window x100, event restart 31 ms; no first-use stall once the numba cache is written (the kernels'
+  warm-up at load stays in RTT-1 for a fresh install or a code change).
 
 ## 6. Lots, revised
 

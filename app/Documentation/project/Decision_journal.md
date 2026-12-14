@@ -3994,3 +3994,12 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
 - RTT-1a task 3 (15 December 2026): the RV kernel split per RV (`fast._rv_one`), run on all the cores
   (`fast.rv_control_par`, prange, under `PAR_LOCK`) from `sim.parallel_min_rows` (32) RVs: bit-identical to the serial
   kernel on MASS_RAID and the 128 salvo; MASS_RAID 4.08 -> 2.51 s, salvo 2.70 -> 1.56 s.
+- RTT-1a task 4 (15 December 2026): a step with held thrusts (the launched RVs' motor and DACS, inertial burns) goes
+  through the compiled RK4 (`fast.rk4_step` with `extra`, `LiveSim._held_accel`); burns in a turning frame (rtn, pnr)
+  keep the numpy step. Same bits as the numpy step on the RV scenarios, MASS_RAID and the 128 salvo (only the RV's
+  thrust added to the gravity: the same operations); no MODEL_VERSION change (results unchanged). Fast test
+  `test_rk4_with_held_thrust_compiled_matches_numpy` written, not run.
+- Measured after tasks 3 and 4 (`tools/rtt_live_cost.py`): MASS_RAID x489 mean, worst 10 s window x116; 128 salvo
+  x641 mean, worst window x100 (at the limit); no first-use stall (numba cache). RTT-1a closed; the kernels' warm-up
+  at load moves to RTT-1 (the stream's start).
+

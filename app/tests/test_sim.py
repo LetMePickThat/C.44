@@ -2968,6 +2968,30 @@ def test_rv_control_compiled_matches_numpy():
     assert np.allclose(ta.t_impact_s, tb.t_impact_s, equal_nan=True)
 
 
+def test_rk4_with_held_thrust_compiled_matches_numpy(monkeypatch):
+    """RTT-1a task 4 (user, 15 December 2026): a step with the launched RVs' motor running goes through the compiled
+    RK4 (fast.rk4_step with the held accelerations); the same run as the numpy step (_accel) on a salvo of 4 RVs."""
+    import numpy as np
+    from truth import fast
+    from truth import propagate as prop
+    if not fast.USE_NUMBA:
+        pytest.skip("numba off: one path only")
+    sc = _base()
+    sc["meta"]["duration_s"] = 60.0
+    sc["groups"] = []
+    sc["objects"][0]["state"] = {"type": "relative", "range_km": 300.0, "phi_deg": 0.0, "eps_deg": 90.0,
+                                 "v_close_mps": 2000.0}
+    sc["ship"]["launches"] = [{"t_s": 5.0, "n": 4, "target": "K1", "block": "-Y"}]
+    sc = scn.normalise(sc)
+    new = prop.LiveSim(sc).run().truth()
+    orig = prop.LiveSim._held_accel
+    monkeypatch.setattr(prop.LiveSim, "_held_accel",
+                        lambda self, t0, act: False if self._burning(t0, act) else orig(self, t0, act))
+    old = prop.LiveSim(sc).run().truth()
+    assert np.array_equal(np.isnan(new.r_km), np.isnan(old.r_km))
+    assert np.nanmax(np.abs(new.r_km - old.r_km)) < 1e-6                       # km: 1 mm (the same bits measured)
+
+
 def test_rv_launch_guidance_and_dacs():
     """Phase 6, C4: the proportional navigation of a launched RV starts at the end of its pitch-over; the DACS spends
     at most 1000 - 700 = 300 m/s during the burn and 1000 m/s in all; a target at constant velocity is hit (miss

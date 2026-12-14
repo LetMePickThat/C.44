@@ -92,6 +92,7 @@ MOONS_GRAVITY = bool(P.get("sim.moons_gravity"))       # ... and the major moons
 SUN_MU = float(P.get("sim.sun_mu_km3_s2"))       # O2
 PARALLEL_MIN_ROWS = int(P.get("sim.parallel_min_rows"))   # C2: gravity on all the cores from this many rows
 _NO_BODIES, _NO_MU = np.zeros((0, 3)), np.zeros(0)  # no other body (sim.third_body false)
+_NO_EXTRA = np.zeros((0, 3))                          # no acceleration held over the step (fast.rk4_step)
 _NO_GRID = np.zeros((4, 0, 3))                       # ... their grid (fast.coast_path)
 BURN_SUBSTEPS = 20                                 # manoeuvre node preview: a burn in this many RK4 steps at least
 SEED_SINGER, SEED_GROUP = 0, 1                     # L3: the generators named [seed, this, crc32(row id)]
@@ -1143,9 +1144,11 @@ class LiveSim:
 
     def _rk4(self, t0: float, h: float) -> None:
         act = self.active.copy()
-        if fast.USE_NUMBA and not self._burning(t0, act):     # C3: the whole step compiled, the same bits
-            self._rk4_compiled(t0, h, act)
-            return
+        if fast.USE_NUMBA:
+            extra = self._held_accel(t0, act)
+            if extra is not False:                    # C3: the whole step compiled (no burn: the same bits; RTT-1a
+                self._rk4_compiled(t0, h, act, extra)  # task 4: the held thrusts too, to rounding)
+                return
         y = self.x[act]
         k1 = self._accel(t0, t0, y, act)
         k2 = self._accel(t0, t0 + 0.5 * h, y + 0.5 * h * k1, act)
@@ -1162,7 +1165,34 @@ class LiveSim:
             return False
         return bool(((self.b_t0 - 1e-9 <= t0) & (t0 < self.b_t1 - 1e-9) & act[b_row]).any())
 
-    def _rk4_compiled(self, t0: float, h: float, act: np.ndarray) -> None:
+    def _held_accel(self, t0: float, act: np.ndarray):
+        """The accelerations held over the sub-step from t0 on the active rows ((k, 3) km/s2, in their order): the
+        launched RVs' motor and DACS (rv_acc) and the running inertial burns; None when there is none; False when a
+        burn in a frame turning with the state (rtn, pnr) runs (the step then goes the numpy way, _accel) (RTT-1a
+        task 4, user 15 December 2026)."""
+        extra, pos = None, None
+        b_row = self.b_row
+        if len(b_row):
+            run = (self.b_t0 - 1e-9 <= t0) & (t0 < self.b_t1 - 1e-9) & act[b_row]
+            if run.any():
+                if (self.b_frame[run] != "inertial").any():
+                    return False
+                rows_act = np.flatnonzero(act)
+                pos = np.full(self.n, -1)
+                pos[rows_act] = np.arange(len(rows_act))
+                extra = np.zeros((len(rows_act), 3))
+                np.add.at(extra, pos[b_row[run]], self.b_acc[run] @ self.axes.T)
+        kb = self._rv_burning(t0, act)
+        if len(kb):
+            if extra is None:
+                rows_act = np.flatnonzero(act)
+                pos = np.full(self.n, -1)
+                pos[rows_act] = np.arange(len(rows_act))
+                extra = np.zeros((len(rows_act), 3))
+            extra[pos[kb]] += self.rv_acc[kb]
+        return extra
+
+    def _rk4_compiled(self, t0: float, h: float, act: np.ndarray, extra: Optional[np.ndarray] = None) -> None:
         """_rk4 by fast.rk4_step (C3): the guided rows and their targets, the other bodies at the step's three
         instants and the Singer accelerations gathered once for the four stages (_accel does it at each); the rows'
         part kept from step to step while the active and guided rows stay the same (P3, user 8 November 2026)."""
@@ -1179,8 +1209,9 @@ class LiveSim:
         else:
             tpos3, tmu = np.zeros((3, 0, 3)), _NO_MU
         b = self.body
+        has_extra = extra is not None
         args = (self.x, rows_act, float(h), tpos3, tmu, b.mu, float(b.j2), b.r_eq_km, b.pole, a_sing, on, tg, gain,
-                lim, par)
+                lim, par, extra if has_extra else _NO_EXTRA, has_extra)
         if par:
             with fast.PAR_LOCK:
                 fast.rk4_step(*args)

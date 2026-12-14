@@ -542,12 +542,15 @@ def pn_command(a, r, v, on, tg, gain, lim):
 
 
 @_jit
-def rk4_step(x, act, h, tpos3, tmu, mu, j2, r_eq_km, pole, a_sing, on, tg, gain, lim, par):
+def rk4_step(x, act, h, tpos3, tmu, mu, j2, r_eq_km, pole, a_sing, on, tg, gain, lim, par, extra, has_extra):
     """One RK4 step h of the active rows act (indices into x, (n, 6), updated in place) in a single call (C3, user
     8 November 2026: the step in numpy cost more than the forces): the same operations in the same order as
     sim/propagate.LiveSim._rk4 and _accel without a burn running (gravity, J2, Singer a_sing (m, 3), the other
     bodies at tpos3 (3, nb, 3): the step's start, middle and end; proportional navigation of the rows on toward tg,
-    indices into act), hence the same result to the bit; par: gravity_par instead of gravity."""
+    indices into act), hence the same result to the bit; par: gravity_par instead of gravity. extra (m, 3), when
+    has_extra: an acceleration held over the step (km/s2: the launched RVs' motor and DACS, the inertial burns),
+    added after the gravity (RTT-1a task 4, user 15 December 2026: the step with burns compiled, the same results
+    as the numpy step to rounding)."""
     m = act.shape[0]
     y = np.empty((m, 6))
     for i in range(m):
@@ -573,6 +576,10 @@ def rk4_step(x, act, h, tpos3, tmu, mu, j2, r_eq_km, pole, a_sing, on, tg, gain,
             a = gravity_par(rr, a_sing, mu, j2, r_eq_km, pole, tp, tmu)
         else:
             a = gravity(rr, a_sing, mu, j2, r_eq_km, pole, tp, tmu)
+        if has_extra:
+            for i in range(m):
+                for c in range(3):
+                    a[i, c] += extra[i, c]
         if on.shape[0]:
             pn_command(a, rr, vv, on, tg, gain, lim)
         for i in range(m):
