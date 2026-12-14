@@ -22,19 +22,19 @@ The project is the development of a video game, a successor to Children of a Dea
 11. Ask every variable the step touches (value, unit, status [V]/[D]/[?], rationale), grouped by topic, dependent values after their inputs. Never pick a value silently; present complete proposals that can be accepted wholesale.
 12. Technology values: credible for 2050-2060, take the optimistic end of a range; RCS calculator: probable mid-range values.
 13. No constant buried in code: every system value lives in radar_system.toml (value/unit/status/source/date); everything derived must follow a parameter change.
-14. Bump MODEL_VERSION + change log in core/radar_model.py when the model changes.
+14. Bump MODEL_VERSION + change log in radar/rf/radar_model.py when the model changes.
 15. Update Decision_journal.md, Roadmap.md, MVP_progress.toml + `python tools/gen_progress.py` before the commit.
 16. Test missions and frozen values detect regressions only; never present them as radar performance.
 
 ## Tests
-17. Ask before ANY test or test-like computation: say what, why, expected duration (tests/.test_durations.json), and what it invalidates (any core/ edit invalidates all cached cases, ~70 min).
+17. Ask before ANY test or test-like computation: say what, why, expected duration (tests/.test_durations.json), and what it invalidates (any edit in radar/, infra/, cms/, radar_system.toml or the test missions invalidates all cached cases, ~70 min: tests/testbench.code_fingerprint).
 18. Fast tier only by default, named file::test; never a whole slow file. N3 at most once a day, on the user's call.
 19. One test run at a time; never concurrent runs.
 20. Never pipe pytest through tail/grep; state comes from app/tests/.progress.txt. Every headless script shows a step counter.
 
 ## Environment pitfalls
 21. Long bash heredocs fail: write edit scripts to a file first.
-22. After a pull changing sim/fast.py, fast_preview.py or propagate.py, delete app/**/__pycache__/*.nbi/*.nbc.
+22. After a pull changing truth/fast.py, sim/fast_preview.py or truth/propagate.py, delete app/**/__pycache__/*.nbi/*.nbc.
 
 ## Other
 23. Sub-agents allowed by default; never two on the same file.
