@@ -1268,6 +1268,16 @@ update_lag_max_s = { value = 30.0, unit = "s", status = "V", source = "Realtime_
 update_timeout_s = { value = 300.0, unit = "s", status = "V", source = "Realtime_pointing_model.md RT-6b, #59 validated by the user 14 Dec 2026: an update without result after this much wall time is given up, its worker process killed and the fault shown; only a hung worker takes so long", date = "2026-12-14" }
 update_urgent_turn_dps = { value = 0.2, unit = "deg/s", status = "V", source = "Realtime_pointing_model.md RT-6b, #61 validated by the user 14 Dec 2026, radar/loop/replan.RealTimePlans: a turn trigger at this rate or more since the last request is a manoeuvre, its update adopted after update_lag_min_s (and it cuts short a slower update in flight); below (the orbit drift of the frames, under 0.07 deg/s in low orbit) it takes the normal lag", date = "2026-12-14" }
 sky_turn_reuse_deg = { value = 0.5, unit = "deg", status = "V", source = "Realtime_pointing_model.md RT-6b, #60 validated by the user 14 Dec 2026 (user told about 0.5 deg, 14 Dec 2026), radar/rt/livesky.BackgroundSky.get: a volume background sky result is the present one while only its place changed, by a turn on the faces of less than this since the result inputs; 0: any change asks a new one", date = "2026-12-14" }
+# Grid of the fast track cost table (radar/estimate/cost_estimate.fast_track_cost, 6.4-DI DI-4f and SINC-d D5 / D6), moved
+# out of the code on 14 December 2026 (user: documentation review, rule 13), values unchanged. Kept under tool.display so
+# that adding them does not change the parameter stamp (infra/params values_stamp) and the stored plans stay valid; to
+# move into a [tool.track_cost] section when the user accepts a new stamp.
+[tool.display.track_cost]
+theta_step_deg = { value = 0.5, unit = "deg", status = "D", source = "SINC-d (prudent): the scan angle of a track rounded UP on this step (1.0 before SINC-d: face sums +8 .. +14 % vs the exact, now +3 .. +6 %)", date = "2026-12-14" }
+range_step = { value = 1.01, unit = "-", status = "D", source = "SINC-d (prudent): the range of a track rounded UP on this ratio (1.02 before SINC-d)", date = "2026-12-14" }
+state_range_step = { value = 1.01, unit = "-", status = "D", source = "SINC-d D6 (prudent): the filter's steady state shared on this range ratio, rounded DOWN (a shorter range means larger angular errors and a harder level); rounded UP on 1.25 before, which missed the level thresholds, -89 .. +847 %", date = "2026-12-14" }
+tsys_step_db = { value = 0.1, unit = "dB", status = "D", source = "SINC-d D5 (prudent): the T_sys of the track's direction rounded UP on this step", date = "2026-12-14" }
+tsys_dir_deg = { value = 1.0, unit = "deg", status = "D", source = "SINC-d D5: the T_sys of a track's direction computed once per direction cell of this size (memo)", date = "2026-12-14" }
 
 [tool.mission_defaults]       # values of a new mission / sector / AT bracket (operator inputs, not the radar)
 di_radius_km = 3000.0          # 6.4-DI (user, 9 Dec 2026): radius of the domain of interest, a sphere on the ship, where tracks may live; the mission option global.di_radius_km overrides it (D)

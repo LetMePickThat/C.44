@@ -3567,3 +3567,9 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
 - **Parameter trace**: the UI readers of `ownship.name` / `ownship.code` recorded by hand in `tools/gen_param_trace.py`
   (the N3 opens no window).
 - Local leftovers of the old layout deleted (`app/gui`, `app/loop`, `app/suite`: bytecode only; `app/.exact_durations.json`).
+- **Track cost grid out of the code** (user, 14 December 2026): the five constants of `radar/estimate/cost_estimate.py`
+  (`TRACK_THETA_STEP_DEG`, `TRACK_RANGE_STEP`, `TRACK_STATE_RANGE_STEP`, `TRACK_TSYS_STEP_DB`, `TRACK_TSYS_DIR_DEG`)
+  moved to `[tool.display.track_cost]` of `radar_system.toml`, values unchanged (0.5 deg, 1.01, 1.01, 0.1 dB, 1 deg),
+  status D. Under tool.display like the RT keys: the values stamp is unchanged (checked, `d528d0e400635b66`), so the
+  stored plans stay valid; no MODEL_VERSION change (same values). The code fingerprint changes (radar/ and the toml
+  edited): the cached test cases are invalid until the next run.

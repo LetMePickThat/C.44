@@ -227,7 +227,7 @@ refreeze, reference cases, MODEL_VERSION 6.54.0, DI-4i docs and the user's check
 Brackets migrated as the sum of their tracks, the largest p_discrimination and the shortest rr_min_s; "reallocation
 allowed" read as realloc_mode PRIO_TRACK; tiers of the track demands; admission order; Ku frequency and confirmation
 choice made without the tracks; Monte-Carlo on the brackets only; no further cut of a track partly served; grid of
-the fast track cost table (1 deg, 2 %, state 25 % at the time; since SINC-d, `radar/estimate/cost_estimate.py`: scan angle rounded up on 0.5 deg, range up on 1 %, the filter's steady state shared on a range rounded down on 1 %, T_sys up on 0.1 dB per 1 deg direction cell); files on disk not rewritten. Accepted by the user: the
+the fast track cost table (1 deg, 2 %, state 25 % at the time; since SINC-d, `[tool.display.track_cost]` of `radar_system.toml` since 14 December 2026: scan angle rounded up on 0.5 deg, range up on 1 %, the filter's steady state shared on a range rounded down on 1 %, T_sys up on 0.1 dB per 1 deg direction cell); files on disk not rewritten. Accepted by the user: the
 infeasible-level rule (option 1, item 23), the speed of the track cost (option a, item 18).
 
 ### 5.5 Known limits (for the sincerisation pass SINC after R1, item 25)
