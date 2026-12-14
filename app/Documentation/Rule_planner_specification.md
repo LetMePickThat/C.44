@@ -49,7 +49,7 @@ left to Claude; re-planning time: the lowest possible, measured at every step.
 | 3 | missions of the ablation | the 10 frozen reference cases, TEST_MOON_KKV_ATTACK, TEST_MOON_VELOCITY_FRAME |
 | 4 | acceptance | no threshold imposed: the gap reported, the user decides per dimension; a verdict OK -> NOK flagged red |
 | 5 | RF physics | declared closed at V6.55.1, no code change |
-| 6 | version of the planner | V6.60.0 at the end of P4, then raised per step |
+| 6 | version of the planner | V6.60.0 at the end of P4, then raised per step. **Dropped (user, 14 December 2026):** the planner changed no RF value; MODEL_VERSION stays V6.57.1 until the RF model changes |
 | 7 | follow-up | this file; phase `RP` of the progress page |
 | 8 | P6 (re-planning in the play) | right after P5, before the rest of V7; the x100 pace of the player stays in V7 |
 

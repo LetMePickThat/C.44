@@ -6,7 +6,7 @@ red for the part not held"). No code written; values marked **[D]** are proposal
 
 **Status (14 December 2026):** the recommendation and the values of section 6 were validated provisionally by the user
 on 13 December 2026, and **H1 + H3 are coded** (`e68db93`): `radar/rf/hold.py` (`HoldMap`), the label line in
-`ui/common/sim_view.py`, the values in `[tool.display.hold]` of `radar_system.toml` (status D; the keys drop the
+`ui/common/sim_view.py`, the values in `[tool.display.hold]` of `radar_system.toml` (status V since the user's go of 14 December 2026, still provisional, to review after use; the keys drop the
 `hold_` prefix of section 6, e.g. `tool.display.hold.grid_res_deg`, plus `color_transient` / `color_planned` /
 `color_structural`). H2, H4-H7 not done.
 

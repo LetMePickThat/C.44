@@ -295,7 +295,7 @@ plays by default.
 | 19 | Manoeuvre test scenario | a copy of TEST_MOON_KKV_ATTACK with S01 in the inertial frame, a velocity-frame cap, a 90 deg turn at 10 deg/s and a burn changing the orbit |
 | 20 | Refiner (C) | off in the MVP; on only for the volumes RT-7 finds outside +/-10 %, after 30 s of stable geometry |
 | 21 | Mission plans | kept as an analysis tool, no longer the Player's default |
-| 22 | Version | V6.58.0 at RT-4 (the first played step), raised per step |
+| 22 | Version | V6.58.0 at RT-4 (the first played step), raised per step. **Dropped (user, 14 December 2026):** the RT keys sit under `tool.display.rt`, outside the values stamp, and the RF model is unchanged: MODEL_VERSION stays V6.57.1 until the RF model changes |
 
 ## 7. Notes for the steps
 
@@ -950,6 +950,8 @@ new value is a [D] proposal with its reasoning (13.3).
 | 60 | `sky_turn_reuse_deg` | 0.5 deg | "about 0.5 deg" (user told, 14 December 2026); the value of the body reuse (#12) and of the relief's (RT-4): the sky's keep raster off by less than this at its edges |
 
 User, 14 December 2026: #56 and #58 validated, lag 3 s of wall time capped at 30 s of scenario (status V; 6 / 60 s, x9.7 on VELOCITY_FRAME with inputs up to 60 s old, not taken). Then the same day #55, #57, #59, #60 and #61 validated as proposed (status V): every RT-6b value is V.
+
+User, 14 December 2026 (documentation review): the values still [D] after the go of #23-29 and the validation of #31 set V: `rerank_period_s` (#23), `library_positions_span` (#27), `split_res_deg` (#28), `sky_coarse_body_deg` and `sky_coarse_step_lam_d` (#31).
 
 ### 13.4 As built (14 December 2026)
 
