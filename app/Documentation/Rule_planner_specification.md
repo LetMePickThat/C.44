@@ -47,7 +47,7 @@ left to Claude; re-planning time: the lowest possible, measured at every step.
 | 1 | output format | the exact's result format |
 | 2 | role of the exact | offline benchmark, run on demand ("compare with the exact"), the gap shown as a performance result |
 | 3 | missions of the ablation | the 10 frozen reference cases, TEST_MOON_KKV_ATTACK, TEST_MOON_VELOCITY_FRAME |
-| 4 | acceptance | no threshold imposed: the gap reported, the user decides per dimension; a verdict OK -> NOK flagged red |
+| 4 | acceptance | no threshold imposed: the gap reported, the user decides per dimension; a verdict OK -> NOK flagged red. As coded (14 December 2026): `tools/rule_planner/summary.py` reports the spread of the ratios and flags OK -> NOK (`!!`), no gate in the code; the +/-10 % of LIGHT (8.3 #2) is the target its ablation is measured against, not a gate |
 | 5 | RF physics | declared closed at V6.55.1, no code change |
 | 6 | version of the planner | V6.60.0 at the end of P4, then raised per step. **Dropped (user, 14 December 2026):** the planner changed no RF value; MODEL_VERSION stays V6.57.1 until the RF model changes |
 | 7 | follow-up | this file; phase `RP` of the progress page |
@@ -274,7 +274,7 @@ whose **planning part is lightened**. It answers the gap SK-C ("planning fast en
 | # | Variable | Decision |
 |---|---|---|
 | 1 | cost per plan | < 1 s on mission_example, < 5 s on the heaviest case |
-| 2 | loss accepted vs the exact | +/-10 % on energy and time per face; any verdict OK -> NOK flagged |
+| 2 | loss accepted vs the exact | +/-10 % on energy and time per face; any verdict OK -> NOK flagged. The target of the LIGHT ablation (8.10, 8.11), not a gate: no code rejects a plan outside it (decision 4 of section 4 applies) |
 | 3 | waveform | closed form at plan time first (no offline preparation); a precomputed table (band x range class x target class) only if the cost target is missed |
 | 4 | use | a third kind "LIGHT" in Calculate; the default of the re-planning in the play (`radar/loop/replan.py`); RULES stays the default of the mission preparation |
 

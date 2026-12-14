@@ -227,16 +227,16 @@ refreeze, reference cases, MODEL_VERSION 6.54.0, DI-4i docs and the user's check
 Brackets migrated as the sum of their tracks, the largest p_discrimination and the shortest rr_min_s; "reallocation
 allowed" read as realloc_mode PRIO_TRACK; tiers of the track demands; admission order; Ku frequency and confirmation
 choice made without the tracks; Monte-Carlo on the brackets only; no further cut of a track partly served; grid of
-the fast track cost table (1 deg, 2 %, state 25 %); files on disk not rewritten. Accepted by the user: the
+the fast track cost table (1 deg, 2 %, state 25 % at the time; since SINC-d, `radar/estimate/cost_estimate.py`: scan angle rounded up on 0.5 deg, range up on 1 %, the filter's steady state shared on a range rounded down on 1 %, T_sys up on 0.1 dB per 1 deg direction cell); files on disk not rewritten. Accepted by the user: the
 infeasible-level rule (option 1, item 23), the speed of the track cost (option a, item 18).
 
 ### 5.5 Known limits (for the sincerisation pass SINC after R1, item 25)
 
 - Cost of one exact track about 15 s (90 % in the filter's steady state, `steady_pd`): a faster `steady_pd` after
   the MVP.
-- The fast track cost ignores the sky noise, clutter and jammers: it reads low where they matter (tracks outside
-  their volume, in front of the limb or a surface), not measured.
-- The real-time engine has no domain of interest yet; engine tracking never compared with the plan.
+- The fast track cost ignores the surface clutter (no effect measured, SINC-d); the sky noise of the track's direction
+  (D5) and the origin volume's self-protection jammer (D4) are taken since V6.55.0.
+- The real-time engine drops a track out of the domain of interest since SK-F (`radar/loop/track.py`: `di_km` from `cms/threat.di_radius_km`, end "dropped" OUT_OF_DOMAIN, the TrackManager of the play via `radar/loop/confirm.py`); engine tracking never compared with the plan.
 - Confirmation and initiation stay in the volume that formed the detection; the hand-over of a track between faces
   is the face of its present direction (no hysteresis between faces).
 - Since (14 December 2026): the fast track cost takes the jammer and the T_sys of the track's direction (SINC-d
@@ -303,7 +303,7 @@ condition no longer holds (the levels' hysteresis).
     updates/s, losses); position error against Truth in the Truth view; radar journal version 5.
 11. Tests `tests/test_track.py`: one target held 120 s within 3 sigma, hand-over between faces, loss of a vanishing
     target, no re-confirmation of a tracked target, both engines equal, TWS / Ku switching.
-12. Out of this version: multiple hypotheses, track merge / split, characterisation (G), real CMS, deception
+12. Out of this version: multiple hypotheses, track split (the merge of duplicates was coded since, TM-1, 13 December 2026: `radar/loop/track.py`, `tool.loop.track_merge_p` / `track_merge_cycles`), characterisation (G, coded since, section 7), real CMS, deception
     verification, adaptive revisit.
 
 ### 6.5 As coded and tested (12 December 2026, late evening)
