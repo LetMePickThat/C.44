@@ -37,14 +37,17 @@
 \pagestyle{fancy}
 \fancyhf{}
 \lhead{\small C.44 radar -- design and modelling reference}
-\rhead{\small Model V6.53.2 (frozen)}
+\rhead{\small Model V6.57.1}
 \cfoot{\thepage}
 
 \title{\textbf{Space-borne four-face AESA radar}\\[4pt]
 \large Design and modelling reference of the mission-preparation tool}
 \author{C.44 project}
-\date{29 November 2026 -- radar model V6.53.2. Roadmap step 5.7 (end of the development of the mission preparation)
-is closed and the RF model is frozen at this version; step 5.6 (verification, validation and documentation) works on it.}
+\date{29 November 2026, revised 14 December 2026 -- radar model V6.57.1. Roadmap step 5.7 (end of the development of
+the mission preparation) closed on 29 November 2026 with the RF model frozen at V6.53.2, and step 5.6 (verification,
+validation and documentation) on 6 December 2026. The model has changed since by versions the user decided: the scan
+lattice counted for real (V6.53.3 to V6.53.8), the tracks in a domain of interest (V6.54.0), the sincerisation pass
+(V6.55.0 to V6.55.2), the cooling and the power from the ship (V6.56.0 to V6.57.1); each is described where it acts.}
 
 \begin{document}
 \maketitle
@@ -75,8 +78,9 @@ gives way when a resource runs short. The description of a mission has four part
   \item The \textbf{watch volumes}, also called sectors, are angular boxes or caps given in one of several frames. Each
         carries a required detection range, a revisit period, a threat (a class of target with its radar cross-section
         and closing speeds), the range resolution and the false alarms it tolerates, a receive sidelobe option, a
-        priority, and optionally one or several active-tracking brackets that say how many tracks must be held, at
-        what period and with what accuracy.
+        priority, and optionally a peak of tracks the volume must be able to absorb (since model V6.54.0; before it,
+        one or several active-tracking brackets that said how many tracks must be held, at what period and with what
+        accuracy; the tracks themselves live in a domain of interest, Section~\ref{sec:di}).
   \item The \textbf{sky} lists the bodies that may appear in front of the faces (Sun, Earth, Moon and others), the
         orientation of the galaxy and the stand-off jammers.
   \item The \textbf{navigation} gives the attitude of the spacecraft and, when the frames require it, its orbit. In
@@ -139,8 +143,11 @@ All system values live in a single parameter file, \code{radar\_system.toml}. Ea
 \code{unit}, a \code{status} (V when the designer has locked it, D when it is derived or proposed and still to be
 confirmed), a \code{source} that states the reason for the value, and a \code{date}. The settings of the tool itself
 (search grids, caches, numerical tolerances, defaults of the mission) are kept apart in a \code{[tool.*]} block. The
-file holds 825 entries at the frozen version: 501 describe the radar system and the scenario simulator, of which 498
-are locked and 3 remain proposals reserved for the second version of the model, and 324 are settings of the tool.
+file held 825 entries at the frozen version V6.53.2: 501 described the radar system and the scenario simulator, of
+which 498 were locked and 3 remained proposals reserved for V7, the version after the MVP, and 324 were settings of
+the tool. At model V6.57.1 (14 December 2026) it holds 610 entries of the model and the simulator, of which 544 are
+locked and 66 remain proposals (most of them the threat score and the CMS of the domain of interest,
+Section~\ref{sec:di}), and 480 settings of the tool.
 The file can be edited from the tool, and an edited system value returns to status D until it is confirmed.
 
 Anything that follows from other values is computed rather than entered: the build-up of the array, its radiation
@@ -161,8 +168,8 @@ measured effect, and each is kept as a setting whose exact value remains availab
 \subsection{How the model is verified}
 This document is both the design reference of the radar and the note of its model: every section that describes a
 model ends with a subsection on its validity, its limitations and its verification. That subsection states the domain
-in which the model is right, what it leaves out and where the omission is assigned (the global simulation, a second
-version of the model, or a later version with a modified ship), the tests of the bench that check it, and the modules of
+in which the model is right, what it leaves out and where the omission is assigned (the global simulation, or V7, the
+version after the MVP, which also brings the modified ship), the tests of the bench that check it, and the modules of
 the code that implement it. The values themselves are traced in a separate document generated from the parameter file,
 \code{Documentation/Parameter\_traceability.md}, which gives for every entry its value, status, source, the modules
 and functions that read it and the history of its changes.
@@ -193,7 +200,7 @@ counted in the direction cosines $(u, v)$ of the face, because a planar array fo
 $(u,v)$; in angle the beam widens as $1/\cos\theta$. The sector of one face covers an area of $2.0006$ in $(u,v)$.
 The scan cones of neighbouring faces overlap: a direction near a boundary can be served by either face, at different
 scan angles, and the allocation rule of Section~\ref{sec:rule} uses this overlap. A cone around the tail is seen by no
-face; the second version of the design foresees four small faces to cover it.
+face; V7 foresees four small faces to cover it.
 
 The geometry of the spacecraft comes from a low-polygon 3D model (\SI{149.46}{m} long, \SI{74.68}{m} across its
 radiator wings, a hull of \SI{17.22}{m} diameter). The four radar panels are octagons on a cone around the nose
@@ -251,7 +258,7 @@ RMS extent of the aperture along one axis $x_{\mathrm{rms}}$ & \SI{1.033}{m} $= 
 The gap was reduced from \SI{2}{mm} to \SI{0.5}{mm} because the break of the element pitch from one TRSA to the next
 creates gap lobes near the grating lobe (\SI{-16.6}{dB} in Ku with the former gap) that no receive weighting can
 lower. A gap of \SI{0.5}{mm} assumes TRSA and back-plate materials matched in thermal expansion; the control of that
-gap over the thermal excursion belongs to the thermal couplings deferred to the second version of the model.
+gap over the thermal excursion belongs to the thermal couplings deferred to V7.
 
 \begin{figure}[ht]
 \centering
@@ -386,7 +393,7 @@ the onset of the grating lobe and sets the scan limit above \SI{2.85}{GHz}.
 
 The real element pattern, the mutual coupling at the edges of the tiles and the random amplitude and phase errors
 of the TRMs (beyond the calibrated residuals of Section~\ref{sec:cal}) are not modelled; the first two are deferred to
-the second version, the third was dropped as negligible (about \SI{0.2}{\percent} of the power out of the lobe).
+V7, the third was dropped as negligible (about \SI{0.2}{\percent} of the power out of the lobe).
 
 {\sloppy The test bench verifies this model with \code{test\_\allowbreak{}aperture\_\allowbreak{}derived\_\allowbreak{}from\_\allowbreak{}trsa\_\allowbreak{}build\_\allowbreak{}up}, \code{test\_\allowbreak{}special\_\allowbreak{}functions\_\allowbreak{}of\_\allowbreak{}the\_\allowbreak{}taylor\_\allowbreak{}law}, \code{test\_\allowbreak{}tx\_\allowbreak{}beam\_\allowbreak{}of\_\allowbreak{}the\_\allowbreak{}uniform\_\allowbreak{}octagon}, \code{test\_\allowbreak{}rx\_\allowbreak{}weighting\_\allowbreak{}reaches\_\allowbreak{}each\_\allowbreak{}sidelobe\_\allowbreak{}option}, \code{test\_\allowbreak{}pattern\_\allowbreak{}cache\_\allowbreak{}is\_\allowbreak{}current}, \code{test\_\allowbreak{}pattern\_\allowbreak{}follows\_\allowbreak{}the\_\allowbreak{}build\_\allowbreak{}up\_\allowbreak{}without\_\allowbreak{}touching\_\allowbreak{}the\_\allowbreak{}cache}, \code{test\_\allowbreak{}angle\_\allowbreak{}accuracy\_\allowbreak{}is\_\allowbreak{}the\_\allowbreak{}cramer\_\allowbreak{}rao\_\allowbreak{}bound\_\allowbreak{}times\_\allowbreak{}the\_\allowbreak{}margin}, \code{test\_\allowbreak{}rx\_\allowbreak{}weighting\_\allowbreak{}only\_\allowbreak{}scales\_\allowbreak{}the\_\allowbreak{}rx\_\allowbreak{}gain}, \code{test\_\allowbreak{}active\_\allowbreak{}mismatch\_\allowbreak{}current\_\allowbreak{}sheet\_\allowbreak{}with\_\allowbreak{}waim}, \code{test\_\allowbreak{}grating\_\allowbreak{}lobe\_\allowbreak{}term\_\allowbreak{}explains\_\allowbreak{}the\_\allowbreak{}70\_\allowbreak{}deg\_\allowbreak{}limit}, \code{test\_\allowbreak{}solve\_\allowbreak{}applies\_\allowbreak{}the\_\allowbreak{}mismatch\_\allowbreak{}on\_\allowbreak{}tx\_\allowbreak{}and\_\allowbreak{}rx}, \code{test\_\allowbreak{}gap\_\allowbreak{}lobes\_\allowbreak{}next\_\allowbreak{}to\_\allowbreak{}the\_\allowbreak{}grating\_\allowbreak{}lobe\_\allowbreak{}match\_\allowbreak{}the\_\allowbreak{}subarray\_\allowbreak{}factor}, \code{test\_\allowbreak{}visible\_\allowbreak{}sidelobes\_\allowbreak{}and\_\allowbreak{}held\_\allowbreak{}scan\_\allowbreak{}angle}, \code{test\_\allowbreak{}tx\_\allowbreak{}polarisation\_\allowbreak{}purity\_\allowbreak{}ludwig3}, \code{test\_\allowbreak{}s\_\allowbreak{}trm\_\allowbreak{}block\_\allowbreak{}must\_\allowbreak{}divide\_\allowbreak{}the\_\allowbreak{}ku\_\allowbreak{}block}, \code{test\_\allowbreak{}face\_\allowbreak{}sector\_\allowbreak{}radius\_\allowbreak{}follows\_\allowbreak{}band\_\allowbreak{}scan\_\allowbreak{}limits}, \code{test\_\allowbreak{}tilt\_\allowbreak{}change\_\allowbreak{}propagates\_\allowbreak{}to\_\allowbreak{}the\_\allowbreak{}model}, \code{test\_\allowbreak{}estimator\_\allowbreak{}constants\_\allowbreak{}share\_\allowbreak{}one\_\allowbreak{}margin\_\allowbreak{}over\_\allowbreak{}the\_\allowbreak{}bounds}. It is implemented in \code{radar/rf/antenna.py} (patterns, far-lobe profiles, sub-apertures, azimuthal means) and the mismatch and gain laws
 of \code{radar/rf/radar\_model.py}.\par}
@@ -448,7 +455,7 @@ less. The energy constraint is therefore written for the ship,
 \]
 where $P_{\mathrm{TX},k}$ is the mean electrical power of the transmissions of face $k$ (search, confirmation and
 tracking, at the supply of the TRMs), $P_{\mathrm{on},k}$ its always-on consumption, $Q_k$ its mean heat and
-$p_{\mathrm{pump}} = 2\,\%$ the share of that heat spent by the cooling pumps; $\eta_{\mathrm{psu}} = 0.95$ and
+$p_{\mathrm{pump}} = 1\,\%$ the share of that heat spent by the cooling pumps; $\eta_{\mathrm{psu}} = 0.95$ and
 $\eta_{\mathrm{dist}} = 0.995$ are the efficiencies of the power supply and of the distribution, whose product is
 0.945. Each face is also bounded by what its own chain can carry, its maximum draw: every TRM of both bands at its
 continuous supply, the always-on consumption and the pumps, \SI{19.35}{MW}, derived from the file (model V6.56.1,
@@ -555,7 +562,7 @@ lumped inertia for the bursts.
 The receive front end sits \SI{5}{K} above the mean coolant of its face (\SI{50}{\celsius}), fixed per configuration.
 The other
 thermal couplings (pumps derived from the flow, calibration drift with the temperature, control of the gap
-between TRSAs) and the degraded modes (a face, TRMs, power or the Ku aperture lost) are deferred to the second version.
+between TRSAs) and the degraded modes (a face, TRMs, power or the Ku aperture lost) are deferred to V7.
 The pumps are a fixed share of the heat, and the instantaneous behaviour of the bus belongs to the global simulation.
 
 {\sloppy The test bench verifies this model with \code{test\_\allowbreak{}pae\_\allowbreak{}law\_\allowbreak{}per\_\allowbreak{}band}, \code{test\_\allowbreak{}duty\_\allowbreak{}ceiling\_\allowbreak{}on\_\allowbreak{}trains\_\allowbreak{}only}, \code{test\_\allowbreak{}buffer\_\allowbreak{}droop\_\allowbreak{}and\_\allowbreak{}tau\_\allowbreak{}max\_\allowbreak{}from\_\allowbreak{}the\_\allowbreak{}buffer}, \code{test\_\allowbreak{}longest\_\allowbreak{}pulse\_\allowbreak{}follows\_\allowbreak{}the\_\allowbreak{}trm\_\allowbreak{}buffer}, \code{test\_\allowbreak{}tx\_\allowbreak{}chain\_\allowbreak{}from\_\allowbreak{}its\_\allowbreak{}components}, \code{test\_\allowbreak{}time\_\allowbreak{}on\_\allowbreak{}air\_\allowbreak{}at\_\allowbreak{}least\_\allowbreak{}energy\_\allowbreak{}over\_\allowbreak{}peak\_\allowbreak{}power}, \code{test\_\allowbreak{}electrical\_\allowbreak{}budget\_\allowbreak{}and\_\allowbreak{}dissipation}, \code{test\_\allowbreak{}always\_\allowbreak{}on\_\allowbreak{}consumption\_\allowbreak{}and\_\allowbreak{}bus\_\allowbreak{}draw}, \code{test\_\allowbreak{}trm\_\allowbreak{}supply\_\allowbreak{}removes\_\allowbreak{}waveforms}, \code{test\_\allowbreak{}face\_\allowbreak{}power\_\allowbreak{}caps\_\allowbreak{}in\_\allowbreak{}the\_\allowbreak{}mission}, \code{test\_\allowbreak{}face\_\allowbreak{}power\_\allowbreak{}above\_\allowbreak{}the\_\allowbreak{}feeder\_\allowbreak{}is\_\allowbreak{}refused}, \code{test\_\allowbreak{}cooling\_\allowbreak{}figures\_\allowbreak{}derive\_\allowbreak{}from\_\allowbreak{}the\_\allowbreak{}coolant}, \code{test\_\allowbreak{}junction\_\allowbreak{}temperature\_\allowbreak{}model}. It is implemented in \code{radar/rf/radar\_model.py} (TRM, PAE, buffer, transmit chain, electrical and thermal budgets of a face),
@@ -631,7 +638,7 @@ face cannot receive a band while another face transmits it, so \textbf{all faces
 cadence per band}. A further rule forbids Ku reception on a face during an S transmission whose fifth harmonic
 $[5(f-B/2),\,5(f+B/2)]$ covers the Ku channel. Both are rules of the scheduler (Section~\ref{sec:sched}). The couplings
 are optimistic orders of magnitude; since the faces lie in each other's near field, a firm value needs an
-electromagnetic simulation, which belongs to the second version.
+electromagnetic simulation, which belongs to V7.
 
 \subsection{Sky noise}\label{sec:sky}
 The antenna temperature depends on the direction of the look. Writing the receive gain $G = G_0\,w\,g(\rho)$, with the
@@ -662,7 +669,7 @@ applies in Ku to the confirmation and tracking of the sector.
 Turning the sky and the sector together about the ship axis by angles that fall between the raster points moves the
 budget and the blinded share by less than \SI{1}{\percent} for the Sun at \SI{0.37}{\degree} and \SI{1.13}{\degree}. A
 steady drift appears at larger angles, \SI{1.4}{\percent} at \SI{2.9}{\degree}; it is believed to come from the fixed
-faces and is left to the second version, together with the real element pattern on which the sky integral depends.
+faces and is left to V7, together with the real element pattern on which the sky integral depends.
 
 \subsection{Validity, limitations and verification}
 The Friis cascade and the noise figure of the converter are exact for linear stages and an ideal quantisation
@@ -673,7 +680,7 @@ hot sources keeps the budget within \SI{1}{\percent} under rotations between ras
 The isolation figures between faces and inside a TRSA are optimistic orders of magnitude that an electromagnetic
 simulation would have to confirm; the real element pattern, on which the sky integral and the limit of
 \SI{70}{\degree} above the break frequency depend, and the slow drift of the rotation test of the sky are deferred to
-the second version.
+V7.
 
 {\sloppy The test bench verifies this model with \code{test\_\allowbreak{}t\_\allowbreak{}sys\_\allowbreak{}from\_\allowbreak{}the\_\allowbreak{}receive\_\allowbreak{}chain}, \code{test\_\allowbreak{}adc\_\allowbreak{}noise\_\allowbreak{}figure\_\allowbreak{}from\_\allowbreak{}the\_\allowbreak{}converter}, \code{test\_\allowbreak{}saturation\_\allowbreak{}range\_\allowbreak{}scales\_\allowbreak{}as\_\allowbreak{}rcs\_\allowbreak{}quarter\_\allowbreak{}power}, \code{test\_\allowbreak{}polarisation\_\allowbreak{}glrt\_\allowbreak{}replaces\_\allowbreak{}the\_\allowbreak{}placeholder}, \code{test\_\allowbreak{}isolation\_\allowbreak{}matrix\_\allowbreak{}and\_\allowbreak{}scheduler\_\allowbreak{}rules}, \code{test\_\allowbreak{}solve\_\allowbreak{}scales\_\allowbreak{}with\_\allowbreak{}the\_\allowbreak{}system\_\allowbreak{}temperature}, \code{test\_\allowbreak{}sky\_\allowbreak{}body\_\allowbreak{}filling\_\allowbreak{}the\_\allowbreak{}front\_\allowbreak{}half\_\allowbreak{}space\_\allowbreak{}adds\_\allowbreak{}its\_\allowbreak{}temperature}, \code{test\_\allowbreak{}sun\_\allowbreak{}in\_\allowbreak{}the\_\allowbreak{}beam\_\allowbreak{}matches\_\allowbreak{}the\_\allowbreak{}hand\_\allowbreak{}calculation}, \code{test\_\allowbreak{}galactic\_\allowbreak{}rise\_\allowbreak{}profile\_\allowbreak{}and\_\allowbreak{}worst\_\allowbreak{}case}, \code{test\_\allowbreak{}sky\_\allowbreak{}sector\_\allowbreak{}budget\_\allowbreak{}blinds\_\allowbreak{}and\_\allowbreak{}takes\_\allowbreak{}the\_\allowbreak{}quantile}, \code{test\_\allowbreak{}invalid\_\allowbreak{}sky\_\allowbreak{}is\_\allowbreak{}refused}, \code{test\_\allowbreak{}sky\_\allowbreak{}refinement\_\allowbreak{}is\_\allowbreak{}invariant\_\allowbreak{}under\_\allowbreak{}rotation}, \code{test\_\allowbreak{}sky\_\allowbreak{}rotation\_\allowbreak{}drift\_\allowbreak{}is\_\allowbreak{}measured}, \code{test\_\allowbreak{}refined\_\allowbreak{}cells\_\allowbreak{}are\_\allowbreak{}shared\_\allowbreak{}point\_\allowbreak{}by\_\allowbreak{}point}, \code{test\_\allowbreak{}numba\_\allowbreak{}sky\_\allowbreak{}sums\_\allowbreak{}equal\_\allowbreak{}the\_\allowbreak{}numpy\_\allowbreak{}ones}. It is implemented in \code{radar/rf/radar\_model.py} (receive chain, converter, polarisation), \code{radar/rf/sky.py} and
 \code{radar/rf/isolation.py}.\par}
@@ -951,7 +958,7 @@ the Monte-Carlo draws $A$ once per detection and renews it after $T_0$. On a KKV
 cluster at \SI{0}{dB} of margin with one attempt, the probability falls from 0.898 to 0.852, which the draws confirm.
 The S echo that triggers the confirmation is kept independent of the Ku looks, which is the prudent side. The values
 $\beta = 0.5$ and \SI{0.3}{m} remain proposals (status D); their calibration by a physical-optics computation on 3D
-models of KKVs belongs to the second version.
+models of KKVs belongs to V7.
 
 \subsection{Masking by a strong neighbour}
 The scene is unknown, so the masking of a weak target by a strong one is reported rather than counted: the tool gives
@@ -965,7 +972,7 @@ the look and the polarisation diversity. The dominant-scatterer model keeps the 
 correlation between looks taken at different frequencies.
 
 The frontal depth and the shared variance of the KKV ($\SI{0.3}{m}$, $\beta = 0.5$) and its frontal body RCS are
-proposals awaiting a physical-optics calibration on 3D models, deferred to the second version. The aspect of a target
+proposals awaiting a physical-optics calibration on 3D models, deferred to V7. The aspect of a target
 over time belongs to the global simulation.
 
 {\sloppy The test bench verifies this model with \code{test\_\allowbreak{}target\_\allowbreak{}library\_\allowbreak{}classes\_\allowbreak{}and\_\allowbreak{}derived\_\allowbreak{}values}, \code{test\_\allowbreak{}sizing\_\allowbreak{}rcs\_\allowbreak{}and\_\allowbreak{}kkv\_\allowbreak{}sized\_\allowbreak{}on\_\allowbreak{}its\_\allowbreak{}body}, \code{test\_\allowbreak{}target\_\allowbreak{}class\_\allowbreak{}added\_\allowbreak{}in\_\allowbreak{}the\_\allowbreak{}file\_\allowbreak{}only}, \code{test\_\allowbreak{}sector\_\allowbreak{}target\_\allowbreak{}resolution}, \code{test\_\allowbreak{}fluctuation\_\allowbreak{}shape\_\allowbreak{}of\_\allowbreak{}a\_\allowbreak{}look}, \code{test\_\allowbreak{}depolarisation\_\allowbreak{}gain\_\allowbreak{}and\_\allowbreak{}acceleration\_\allowbreak{}bank}, \code{test\_\allowbreak{}os\_\allowbreak{}cfar\_\allowbreak{}and\_\allowbreak{}masking\_\allowbreak{}outputs}, \code{test\_\allowbreak{}hop\_\allowbreak{}decorrelation\_\allowbreak{}of\_\allowbreak{}a\_\allowbreak{}dominant\_\allowbreak{}scatterer}, \code{test\_\allowbreak{}common\_\allowbreak{}part\_\allowbreak{}of\_\allowbreak{}the\_\allowbreak{}power\_\allowbreak{}across\_\allowbreak{}frequencies}, \code{test\_\allowbreak{}aspect\_\allowbreak{}table}, \code{test\_\allowbreak{}aspect\_\allowbreak{}policies\_\allowbreak{}and\_\allowbreak{}spreads}, \code{test\_\allowbreak{}sector\_\allowbreak{}with\_\allowbreak{}a\_\allowbreak{}target\_\allowbreak{}class\_\allowbreak{}runs\_\allowbreak{}and\_\allowbreak{}is\_\allowbreak{}valid}. It is implemented in the \code{Target} class, \code{hop\_shape}, \code{common\_part} and \code{b\_shape} of
@@ -1148,7 +1155,12 @@ space wins the tie; the choice is therefore reproducible from one machine to ano
 Dominated candidates, with the same cost function and a range lower or equal everywhere, are pruned exactly before the
 plan is built. The lattice spacing, between 1.3 and 2.0 transmit beamwidths, is searched at the frequency kept, and the
 cheapest plan is retained: the spacing changes the positions, the grid losses, the receive beams per position, the
-false-alarm cells, and the Ku budget that follows them.
+false-alarm cells, and the Ku budget that follows them. Since model V6.53.4 the positions are counted on the real scan
+lattice, the pointings of the scan order per face and \SI{1}{\degree} scan bin averaged over the frame shifts
+(\code{optimizer.positions\_table}), instead of the solid angle over the cell area, which was optimistic by 1 to
+\SI{29}{\percent} of search time on the test missions; a pointing just beyond the scan limit is moved onto it
+(V6.53.5--V6.53.6), and since V6.53.3 each pointing of the scan order carries the transmit time of its own
+\SI{1}{\degree} bin.
 
 \subsection{Outputs and flags}
 For each sector the optimiser returns the frequency and the occupied band, the waveform of each scan bin with its
@@ -1276,6 +1288,23 @@ target present, in which the false alarms are still confirmed because they arriv
 mode and the Ku frequency are nevertheless chosen at the peak, since they must hold when the targets come. The peak is
 then tested apart (Section~\ref{sec:peak}).
 
+\subsection{Tracks in a domain of interest}\label{sec:di}
+Since model V6.54.0 (row 6.4-DI of the roadmap, 9 December 2026) the tracks no longer live in the search volumes: a
+volume says where tracks form, not where they live. They live in a domain of interest, a sphere on the ship of radius
+\code{global.di\_radius\_km} (\SI{3000}{km} by default, \code{tool.mission\_defaults}). A threat score of the track
+estimate (\code{cms/threat.py}; radar characterisation and kinematics, never identity) sets its level, L0 to L9, and the
+level sets its period, angular zone, accuracies and $\Pd$ of update (\code{[threat.level\_L0]} and
+\code{[threat.level\_L9]}, the levels between interpolated; values proposed, status D; a level L10 is given by the CMS
+only). The range brackets of a volume described above are replaced by its peak of tracks,
+\code{n\_targets\_peak} at the level \code{peak\_level} (L6), one bracket derived from the shortest range of interest to
+the range; the former missions are converted at loading. A track file, the radar's estimate, is priced track by track at
+its real geometry (\code{radar/track/trackfile.py}), with cut-offs (out of the domain, too costly, low threat), an
+allocation demand, a scheduler class and a verdict row per track, and the exact calculation becomes a slice at one
+instant from that track file (\code{radar/track/exact\_slice.py}). Since model V6.55.0 a track is served at the cheapest
+level at or above its own that the filter holds and a look reaches. The design note of this model is
+\code{Documentation/Tracking\_domain\_specification.md} (section 5); the sections of this document that speak of
+brackets describe the bracket derived from the peak.
+
 \subsection{Validity, limitations and verification}
 The confirmation probabilities are computed exactly over the SNR law of the first detection, the angle error and
 the Ku patterns, and the Monte-Carlo agrees with them. The track model is the steady state of a Singer Kalman filter
@@ -1383,7 +1412,7 @@ The chain is hierarchical. Each TRSA brings its channels down to the signal band
 complex samples at $1.25\,B$ with I and Q on 16 bits. In S a TRSA has only 50 channels, fewer than the beams a dwell
 forms, so it sends its channels and the face processor forms the beams. In Ku a TRSA has \num{1250} channels for a few
 beams, so it forms partial beams and sends those, which divides the data by about 100. The face processor forms or sums
-the beams (at most 64 simultaneous beams in S and 16 in Ku), compresses the pulses, runs the velocity and acceleration
+the beams (at most 512 simultaneous beams in S and 32 in Ku), compresses the pulses, runs the velocity and acceleration
 banks and the CFAR, and nulls the sidelobe jammers on the 196 outputs of the TRSAs; the central computer keeps the
 tracks.
 
@@ -1457,7 +1486,8 @@ the cost of an in-flight re-selection is reported and not counted.
 \section{Re-pointing in flight}\label{sec:repoint}
 %=====================================================================================================================
 The frames of Section~\ref{sec:frames} turn every volume into the ship frame for one navigation message. In flight the
-ship turns, up to \SI{30}{\degree/s} and \SI{15}{\degree/s^2} by default, and moves on its orbit, while the radar
+ship turns, up to \SI{30}{\degree/s} and \SI{7.9}{\degree/s^2} by default (13 December 2026: a flip of
+\SI{180}{\degree} in \SI{9.8}{s}; it was \SI{15}{\degree/s^2}), and moves on its orbit, while the radar
 computer keeps the pointings on their volumes and tracks (\code{radar/track/repoint.py}, roadmap step 4.5).
 
 \subsection{Loop}
@@ -1474,23 +1504,23 @@ At a transmission the navigation is at most the latency plus one message interva
   \overline{r^2} = 2\left(\sigma_{\mathrm{att}}^2 + (\sigma_{\dot\theta}\,a)^2\right) + \left(\tfrac12\,\alpha_{\max}a^2\right)^2,
 \]
 with the knowledge of the attitude $\sigma_{\mathrm{att}} = 1''$ and of the rate $\sigma_{\dot\theta} =
-10^{-4}\,\si{\degree/s}$ per axis, and the unmeasured acceleration $\alpha_{\max}$, which dominates at about $6''$. Its
+10^{-4}\,\si{\degree/s}$ per axis, and the unmeasured acceleration $\alpha_{\max}$, which dominates at about $3.2''$. Its
 mean two-way beam-shape loss, $2\times12.04\,\overline{r^2}/\theta_3^2$\,dB, joins the losses of every band
-(\num{3e-5}\,dB in S, \num{8e-4}\,dB in Ku), and the error is checked against \SI{5}{\percent} of a beamwidth; it is
-$0.001$ of a beamwidth in S and $0.006$ in Ku. In a track look the error per axis adds in quadrature to the pointing
-error of the filter. The angular rate itself is measured and compensated, so it does not enter the error.
+(\num{1e-5}\,dB in S, \num{2.6e-4}\,dB in Ku at the top of each band), and the error is checked against
+\SI{5}{\percent} of a beamwidth; it is $0.0007$ of a beamwidth in S and $0.0033$ in Ku. In a track look the error per
+axis adds in quadrature to the pointing error of the filter. The angular rate itself is measured and compensated, so it does not enter the error.
 
 \subsection{Rotation about the centre of gravity}
 The ship turns about its centre of gravity, which lies \SI{59.3}{m} behind the apertures. A turn therefore moves the
-apertures: at the limits of the file they reach \SI{31.0}{m/s} and \SI{22.5}{m/s^2}. The navigation compensates this
+apertures: at the limits of the file they reach \SI{31.0}{m/s} and \SI{18.2}{m/s^2}. The navigation compensates this
 motion in the phase of the signals, and only the error it leaves costs a loss,
 \[
   e^2 = L^2\left(\sigma_{\mathrm{att}}^2 + (\sigma_\omega\,a)^2\right) + \left(\tfrac12\alpha L\right)^2\mathrm{Var}[\tau^2],
 \]
 with $L$ the lever arm and $\tau$ uniform between the latency and the largest age of the message, since a constant error
 costs nothing. The phase error $\varphi = 4\pi e/\lambda$ gives a loss $10\log_{10}\exp(\varphi^2)$, evaluated at the
-top of each band and sized at the worst case like the pointing error: $e = \SI{0.54}{mm}$, which costs \SI{0.46}{dB} at
-\SI{14.5}{GHz} and \SI{0.02}{dB} at \SI{2.93}{GHz}. This loss, called \code{nav\_lever}, is the largest term of the
+top of each band and sized at the worst case like the pointing error: $e = \SI{0.37}{mm}$, which costs \SI{0.22}{dB} at
+\SI{14.5}{GHz} and \SI{0.009}{dB} at \SI{2.93}{GHz}. This loss, called \code{nav\_lever}, is the largest term of the
 navigation in Ku.
 
 \subsection{Migration between faces}
@@ -1545,8 +1575,8 @@ An exact calculation of a mission at one instant runs through the following stag
 \begin{enumerate}
   \item A search plan is built for each sector (Section~\ref{sec:opt}): frequency, lattice, waveform per scan bin and
         pulses shortened to the requirement, with the objective of minimising the larger of the energy share and the S
-        time share over the faces, the energy referred to \SI{2}{MW} per face. A direction is planned on the face that
-        sees it at the smallest scan angle.
+        time share over the faces, the energy referred to \SI{19.35}{MW} per face (Section~\ref{sec:power}). A direction is
+        planned on the face that sees it at the smallest scan angle.
   \item The relief between volumes (Section~\ref{sec:relief}) takes out of a volume's budget the directions whose
         need another volume already meets, and the volumes concerned are planned again on what is left.
   \item The budgets are assembled: totals per face, Ku confirmation (in the mode that lowers the most loaded face) and
@@ -1569,18 +1599,18 @@ An exact calculation of a mission at one instant runs through the following stag
         actually played beside them (Section~\ref{sec:verdict}).
 \end{enumerate}
 
-\paragraph{Running the exact calculation.} The calculation (\code{core/optimizer.run}) can take tens of minutes to
+\paragraph{Running the exact calculation.} The calculation (\code{radar/plan/optimizer.run}) can take tens of minutes to
 hours, so it is followed, stopped and resumed as follows (decisions of 6--7 December 2026).
 \begin{itemize}
   \item \emph{Progress.} Every part of the work (each sector with its frequency batches and plan, each mission-level
         pass, inside a pass each assembly numbered with its Ku budget counted per volume and frequency, the volumes
         re-planned) writes events to a progress file next to the mission (\code{infra/progress.py}). The bar weighs
-        each part by its last measured duration (\code{.exact\_durations.json}); a pass never measured takes the
+        each part by its last measured duration (\code{cache/sim/exact\_durations.json}); a pass never measured takes the
         median of the same kind, a mission never computed expects the passes of the last calculation. The bar never
         goes backwards and shows the time left. The options that change the duration (saturation table) are shown
         from the first second.
   \item \emph{Window.} The progress window is not modal: the mission preparation stays usable on its frozen copy;
-        a second calculation and closing the tool are refused while one runs (\code{gui/calc\_progress.py}).
+        a second calculation and closing the tool are refused while one runs (\code{ui/common/calc\_progress.py}).
   \item \emph{Cancel.} The cancel is polled between sectors and inside every assembly and the pair loops of the
         relief and the redundancy: a stop takes effect within one assembly.
   \item \emph{Resume.} Each part is written to disk as soon as it is done (\code{infra/checkpoint.py}: each sector's
@@ -1643,7 +1673,11 @@ $B$ where it meets $B$'s need and has a higher priority, or the same priority an
 a mutual cover and the lower search cost there; a direction is only relieved where $A$ still searches, so that it is
 never left to nobody. The relieved directions are taken out of the budget of $B$, and the covering volume listens to
 the range of $B$ on the share of its positions in their common volume, which the compute budget counts. The relief is on
-by default (\code{tool.redundancy.relief}) and acts in the exact calculation as in the fast estimate.
+by default (\code{tool.redundancy.relief}) and acts in the exact calculation as in the fast estimate. Since model
+V6.55.0 the Ku budget counts the false alarms of a relieved volume from its own planned positions only
+(\code{tracking.fa\_scale}, none for a volume relieved in full), and since V6.55.2 the relieving volume counts, at the
+same $\Pfa$ per cell, the range cells its positions listen to in the relieved directions out to their range: the false
+alarms and their Ku confirmations belong to the volume that actually looks.
 
 \subsection{Margin reuse}\label{sec:reuse}
 Once everything asked is served, two settings of the mission decide what happens to the margin. The reallocation mode
@@ -1915,7 +1949,10 @@ cluster updates, initiation and re-initiation of the lost tracks), the confirmat
 view, and the calibration time of each face. The memory traffic and the energy of the processing per position follow the
 same rule as the exact budget, so that the resources that stop the margin reuse in the exact calculation also stop it in
 the estimate. Simultaneous beams, buffers and heat are not estimated, since they are peaks rather than loads
-proportional to the revisit, and the eclipse of the common slots is absent.
+proportional to the revisit. Since model V6.53.7 the estimate counts its search positions on the real scan lattice, as
+the exact plan does since V6.53.4 (Section~\ref{sec:opt}). Since model V6.55.0 the instant profiles are planned with
+the eclipse of the common S slots (the share of the last exact calculation, else the estimate's own), and the tracks
+are priced track by track at the geometry of each track (\code{fast\_track\_cost}, model V6.54.0).
 
 After each exact calculation the estimate is recalibrated (\code{radar/estimate/calibration.py}): the ratio of the exact cost to the
 estimate is measured per volume and per face, in energy and in S time, on the same relieved volume and with the sky and
@@ -1928,8 +1965,8 @@ The estimate prices the cells of a volume with the plan of the exact optimiser f
 frequency, and the same allocation rule shares the resources; recalibrated on an exact result, it came within $-5$ to
 $+6\,\%$ of the exact energy per face on a demanding lunar case.
 
-Simultaneous beams, buffers, heat and the eclipse of the common slots are not estimated, and the Ku frequency of
-the confirmation is a reference value; the verdict always comes from the exact calculation.
+Simultaneous beams, buffers and heat are not estimated, and the Ku frequency of the confirmation is a reference
+value; the verdict always comes from the exact calculation.
 
 {\sloppy The test bench verifies this model with \code{test\_\allowbreak{}fingerprints\_\allowbreak{}of\_\allowbreak{}the\_\allowbreak{}recalibration\_\allowbreak{}and\_\allowbreak{}the\_\allowbreak{}cost\_\allowbreak{}profile}, \code{test\_\allowbreak{}fast\_\allowbreak{}estimate\_\allowbreak{}always\_\allowbreak{}on}, \code{test\_\allowbreak{}live\_\allowbreak{}allocation\_\allowbreak{}from\_\allowbreak{}the\_\allowbreak{}fast\_\allowbreak{}estimate}, \code{test\_\allowbreak{}instant\_\allowbreak{}profile\_\allowbreak{}prices\_\allowbreak{}the\_\allowbreak{}tracks\_\allowbreak{}by\_\allowbreak{}the\_\allowbreak{}step\_\allowbreak{}3\_\allowbreak{}3\_\allowbreak{}model}, \code{test\_\allowbreak{}fast\_\allowbreak{}estimate\_\allowbreak{}follows\_\allowbreak{}the\_\allowbreak{}rx\_\allowbreak{}setting}, \code{test\_\allowbreak{}cost\_\allowbreak{}table\_\allowbreak{}matches\_\allowbreak{}the\_\allowbreak{}parameter\_\allowbreak{}file}, \code{test\_\allowbreak{}diagnosis\_\allowbreak{}of\_\allowbreak{}the\_\allowbreak{}live\_\allowbreak{}estimate}. It is implemented in \code{radar/estimate/cost\_estimate.py}, \code{radar/estimate/cost\_profile.py}, \code{radar/estimate/calibration.py} and
 \code{radar/estimate/diagnosis.py}.\par}
@@ -1984,7 +2021,7 @@ correlated per TRSA (\SI{0.5}{\degree} and \SI{0.05}{dB}), plus a thermal drift 
 instead of a lumped \SI{0.5}{dB} and \SI{0.8}{dB}, a mean sidelobe floor near \SI{-59}{dB} and a boresight error of a few
 hundredths of a milliradian. The floor of the angle measurement and the S/Ku alignment bias stay inputs, checked against
 them. Degraded modes (a face, a fraction of the TRMs, the power or the Ku aperture lost) and the failures of TRMs over a
-mission are not part of the first version of the model; they are deferred to the second.
+mission are not part of the first version of the model; they are deferred to V7.
 
 {\sloppy The test bench verifies this model with \code{test\_\allowbreak{}array\_\allowbreak{}error\_\allowbreak{}loss\_\allowbreak{}replaces\_\allowbreak{}the\_\allowbreak{}lumped\_\allowbreak{}calibration} and \code{test\_\allowbreak{}array\_\allowbreak{}error\_\allowbreak{}figures\_\allowbreak{}and\_\allowbreak{}checks}.\par}
 
@@ -2004,8 +2041,9 @@ of $k\sigma$ given by the operator.
 %=====================================================================================================================
 \section{The mission-preparation tool}\label{sec:gui}
 %=====================================================================================================================
-The model is used through two applications that share one work file per mission. The scenario editor builds the flight:
-the orbit and the attitude waypoints of the ship, the objects of the library with their initial states and manoeuvres,
+The model is prepared through two applications that share one work file per mission (a third one, the Radar Mission
+Player, \code{radar\_player.py}, plays a scenario with the radar in the loop, roadmap step 6.4). The scenario editor builds
+the flight: the orbit and the attitude waypoints of the ship, the objects of the library with their initial states and manoeuvres,
 the bodies and the jammers; it propagates them and plays them in 3D, without the RF part. The mission preparation
 defines the radar configuration for that flight: the watch volumes, their requirements and the global settings, with the
 navigation and the sky taken at any instant of the linked scenario. The work file keeps the mission, the scenario, the
@@ -2043,7 +2081,7 @@ read and edited from the tool, each entry with its value, unit, status, source a
 \toprule
 Module & Role\\
 \midrule
-\code{infra/params.py}, \code{params\_edit.py} & load \code{radar\_system.toml} once per process (another file through
+\code{infra/params.py}, \code{infra/params\_edit.py} & load \code{radar\_system.toml} once per process (another file through
 \code{RADAR\_PARAMS}); edit a value in place, comments and order kept\\
 \code{radar/rf/radar\_model.py} & bands, TRMs, patterns, losses, waveforms, processing, targets, \code{solve()}\\
 \code{radar/rf/antenna.py} & radiation patterns from the build-up, far-lobe profiles, sub-apertures (cached)\\
@@ -2067,10 +2105,19 @@ Module & Role\\
 \code{radar/estimate/cost\_estimate.py}, \code{cost\_profile.py}, \code{calibration.py} & fast estimate, instant profiles of the
 volumes, recalibration by the exact calculation\\
 \code{radar/estimate/time\_profile.py} & time profile along the flight plan\\
-\code{radar/estimate/diagnosis.py}, \code{report.py} & diagnosis per constraint; HTML mission report\\
-\code{infra/mission.py}, \code{geometry.py} & mission model, validation, JSON and CSV; sphere raster and 3D meshes\\
-\code{sim/} & scenario format, propagation, attitude, ephemerides, geometry seen from the ship, work file\\
-\code{gui/} & PyQt5 interfaces with 3D views (PyVista)\\
+\code{radar/estimate/rules.py} & rule-based planner beside the exact optimiser (\code{Rule\_planner\_specification.md})\\
+\code{radar/track/trackfile.py}, \code{radar/track/exact\_slice.py} & track file priced track by track, exact slice at
+one instant (Section~\ref{sec:di})\\
+\code{cms/threat.py}, \code{cms/cms.py} & threat score and levels of the tracks; the combat management system as the
+radar sees it\\
+\code{radar/loop/}, \code{radar/rt/} & radar in the loop: the look engines of the Player; the real-time pointing model
+(\code{Realtime\_pointing\_model.md})\\
+\code{radar/estimate/diagnosis.py}, \code{infra/report.py} & diagnosis per constraint; HTML mission report\\
+\code{infra/mission.py}, \code{radar/rf/geometry.py} & mission model, validation, JSON and CSV; sphere raster and 3D
+meshes\\
+\code{truth/}, \code{sim/} & scenario format, propagation, attitude, ephemerides, geometry seen from the ship
+(\code{truth/}); work file, previews and the radar run (\code{sim/})\\
+\code{ui/} & PyQt5 interfaces with 3D views (PyVista)\\
 \bottomrule
 \end{tabularx}}
 \end{center}
@@ -2086,9 +2133,10 @@ The test bench has two families of tests. The first compares the outputs of ever
 relative tolerance of $10^{-9}$, which detects any unintended change; the second checks physical laws and invariants that
 must hold whatever the values ($R\propto\sigma^{1/4}$, exactness of every shortcut, consistency of the caches, detection
 laws against closed forms, and many more). Every refreeze of the frozen outputs is recorded with its cause, after an
-impact report that lists the key figures and the waveforms that change. At the frozen version the bench counts about 360
-tests, run at three levels: the fast tests; the tests touched by a change; and the full pass, which rebuilds the cost
-table when it is stale, computes every test case once and keeps it with a fingerprint of the code, writes the impact
+impact report that lists the key figures and the waveforms that change. At the frozen version the bench counted about 360
+tests (about 490 test functions on 14 December 2026, with those of the radar in the loop, the domain of interest and the
+real-time model), run at three levels: the fast tests; the tests touched by a change; and the full pass, which
+rebuilds the cost table when it is stale, computes every test case once and keeps it with a fingerprint of the code, writes the impact
 report and runs the whole bench, in about an hour with a global progress bar. A fourth battery, run only on demand,
 checks the flexibility of the model by running the whole chain with a larger array, a smaller one and more TRMs per TRSA,
 each variant in its own process with its own fast-estimate table.
@@ -2103,7 +2151,7 @@ The outputs of the frozen version are also archived once as reference cases, in 
 \begin{center}
 \begin{tabularx}{\linewidth}{@{}lL@{}}
 \toprule
-Phase & Steps (status on 29 November 2026)\\
+Phase & Steps (status on 14 December 2026; the live state of every task is in \code{Documentation/Progress.html})\\
 \midrule
 0, foundations & single parameter file, test bench, review of every value: done\\
 1, antenna and RF & real pattern; active mismatch, grating and gap lobes; TRMs and transmit chain; band; receive chain,
@@ -2114,16 +2162,24 @@ calibration: done\\
 4, resources & 4.1 power; 4.2 thermal; 4.3 scheduler and scan order; 4.4 compute and data; 4.5 re-pointing in flight:
 done\\
 5, mission and validation & 5.1 richer mission model; 5.2 global optimiser; 5.3 validation engine; 5.4 Monte-Carlo; 5.5
-operator interface; 5.7 end of development, closed on 29 November 2026 with the RF model frozen at V6.53.2: done.
-5.6 verification, validation and documentation on the frozen model: in progress\\
-6, global scenario simulation & 6.1 to 6.3 scenario, propagation and geometry, with the scenario editor: done; 6.4 radar
-in the loop, 6.5 dynamic allocation in flight and 6.7 analysis: waiting for the frozen model\\
+operator interface; 5.7 end of development, closed on 29 November 2026 with the RF model frozen at V6.53.2; 5.6
+verification, validation and documentation on the frozen model, closed on 6 December 2026 (the operator manual moved to
+step 7.1): done\\
+6, global scenario simulation & 6.1 to 6.3 scenario, propagation and geometry, with the scenario editor, the flight of
+the KKVs and their RCS from the calculator: done. 6.4 radar in the loop, reframed on 7 December 2026 as the player
+RMPv2: look engine (R0 to R1 h), tracks in a domain of interest (6.4-DI, model V6.54.0), sincerisation pass (models
+V6.55.0 to V6.55.2; its corrections SINC-d coded, awaiting the user) and the minimal playable version (R5-min) done,
+its check on screen by the user pending; real-time
+pointing RT-1 to RT-6b done (13--14 December 2026), RT-7 next. 6.5 dynamic allocation in flight and 6.7 analysis: to
+do\\
+7, end & 7.1 operator manual, at the very end of development: to do\\
 \bottomrule
 \end{tabularx}
 \end{center}
 
 The closure of step 5.7 sorted every open point of the development into what was done, what was moved to the global
-simulation, what belongs to a second version of the model (V2) or to a later version with a modified ship (V7), and what
+simulation, what belongs to V7, the version after the MVP (called V2 until 13 December 2026, merged then with the
+version with a modified ship), and what
 was dropped. The main deferred items are the following.
 \begin{itemize}
   \item The global simulation (phase 6) will make the allocation dynamic in flight, with the faces exchanging the
@@ -2131,14 +2187,14 @@ was dropped. The main deferred items are the following.
         holds a waveform only for the scan bins populated at the instant and the flight tables re-select only the
         frequency; it will play the aspect of the targets over time; and it will turn the S touch of the S2 confirmation
         into a real look of the scheduler.
-  \item The second version of the model (V2) will add the degraded modes and the failures of TRMs over a mission; the
+  \item V7 will add the degraded modes and the failures of TRMs over a mission; the
         thermal couplings (pumps derived from the flow, calibration drift tied to the temperature, control of the
         \SI{0.5}{mm} gap between TRSAs and the materials matched in expansion it requires); the real element pattern and
         the mutual coupling at the edges of the tiles, together with the limit of \SI{70}{\degree} above the break
         frequency, the sky integral and the drift of the rotation test of the sky; an electromagnetic simulation of the
         couplings between faces; the residual gap lobes of the TRSAs in Ku with the mechanics; and the calibration by
         physical optics of the frontal RCS and of the dominant-scatterer parameters of the KKV.
-  \item A later version with a modified ship (V7) will add four small faces covering the cone around the tail, and with
+  \item With a modified ship, V7 will also add four small faces covering the cone around the tail, and with
         them a number of faces that is no longer fixed in the code, and a change of the tilt of the faces together with
         the cone that carries them.
   \item The memory bandwidth of \SI{200}{TB/s} is a working value to be refined with the processor architecture.
@@ -2226,7 +2282,7 @@ Sector area in $(u,v)$ & 2.0006\\
 \section{Glossary: quantities and the physics behind them}\label{sec:glossary}
 %=====================================================================================================================
 This glossary gives each main quantity of the model, its meaning and the physical phenomenon behind it. The values
-are those of the parameter file at the frozen version V6.53.2.
+are those of the parameter file at model V6.57.1.
 
 \subsection{Geometry, antenna and beams}
 {\small
@@ -2506,8 +2562,8 @@ looks within $T_0$ & confirmation probability 0.898 to 0.852 (KU1+7, \SI{0}{dB},
 \multicolumn{3}{@{}l}{\textbf{Resources}}\\
 Calibration time & In-flight calibration taken from the transmit time & \num{3.3e-5} (S), \num{1.7e-4} (Ku) of the
 time\\
-Always-on power & Converters, receive chains, beamforming at its ceiling, control & \SI{106.9}{kW} per face ($\approx 5\,\%$ of
-\SI{2}{MW}); pumps 2\,\% of the heat\\
+Always-on power & Converters, receive chains, beamforming at its ceiling, control & \SI{106.9}{kW} per face ($\approx 0.6\,\%$ of
+\SI{19.35}{MW}); pumps 1\,\% of the heat\\
 TRM supply & Mean power and buffer recharge over a train & removes waveforms (0 in S, 3\,\% of Ku looks)\\
 Face storage & Peak power of a look above the bus mean & scheduler rule $\approx$\SI{0.3}{s} of contiguous
 transmission\\
@@ -2521,10 +2577,10 @@ Processing power & Static share plus energy per operation and per bit & about \S
 \SI{50}{kW} ceiling (reported; the sizing keeps the ceiling)\\
 Processing latency & Data stream and processing after a dwell & \SI{0.01}{\micro s} to \SI{5}{ms}, in the confirmation
 latency\\
-Navigation pointing & Attitude and rate knowledge, unmeasured acceleration between messages & \num{3e-5}\,dB in S,
-\num{8e-4}\,dB in Ku ($\le 0.006$ beamwidth)\\
+Navigation pointing & Attitude and rate knowledge, unmeasured acceleration between messages & \num{1e-5}\,dB in S,
+\num{2.6e-4}\,dB in Ku ($\le 0.0033$ beamwidth)\\
 Lever arm of the turning ship & Motion of the apertures \SI{59.3}{m} ahead of the centre of gravity, left by the
-navigation & \SI{0.02}{dB} at \SI{2.93}{GHz}, \SI{0.46}{dB} at \SI{14.5}{GHz}\\
+navigation & \SI{0.009}{dB} at \SI{2.93}{GHz}, \SI{0.22}{dB} at \SI{14.5}{GHz}\\
 Target presentation & RCS against azimuth and elevation of the presentation, worst (KKV frontal) & no detection range
 change today; discrimination RCS index $\div 3$ (KKV / decoy, 5 looks)\\
 Cooling of a face & Micro-channel cold plate, dielectric coolant & capacity \SI{8.0}{MW} per face (loop flow), backend
