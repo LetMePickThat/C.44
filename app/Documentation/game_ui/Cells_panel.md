@@ -134,6 +134,8 @@ inventory.
 - L5: a scenario without a `cells` block has no inventory: launches without limit, "NO VLS DATA" shown.
 - The cells at an instant are a function of the scenario run and the instant: a seek back gives the rounds of the
   launches it drops back (L8).
+- L8 in the Player: the panel shows the cells at the instant played (`CellsPanel.set_cells`, from
+  `PlayerWindow._cells_now` at each refresh of the live record), repainted only when they changed.
 - The propagation still places each RV in its own physical cell of the deck blocks +Y / -Y (`truth/rv_launch`),
   apart from this inventory (L6: to unify later).
 

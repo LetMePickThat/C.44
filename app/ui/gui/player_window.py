@@ -340,6 +340,7 @@ class PlayerWindow(QMainWindow):
             self._live_enabled(False)
             return
         self.live.refresh()                          # (RTT-5a: played / still to come at the instant shown)
+        self._cells_now()                            # (DW-4 L8: the cells at the instant played)
         h = rd.shared.header()
         key = (h["j_log"], h["epoch"], h["geo_n"], h["gen"], rd.lists_seq)   # (DW-2: a new generation too)
         if key == self._grow_key:
@@ -347,6 +348,14 @@ class PlayerWindow(QMainWindow):
         self._grow_key = key
         _h, truth, g = rd.truth_views()
         self.view.grow_run(truth, g)
+
+    def _cells_now(self) -> None:
+        """DW-4 L8 (user, 16 December 2026): the launch cells at the instant shown, after the ownship's launches up
+        to it (the scenario run: its scripted launches and those added live; a seek back gives the rounds back)."""
+        from truth import cells as cl
+        sc = self.view.sc
+        if sc is not None:
+            self.cells.set_cells(cl.state_at(sc, float(self.view.t)))
 
     def _live_enabled(self, on: bool) -> None:
         """RTT-5a: the ownship's live manoeuvres offered (the truth played live, the radar ready) or not."""

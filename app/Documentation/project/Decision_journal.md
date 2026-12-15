@@ -4502,3 +4502,7 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   gives the rounds back; L9 no Player key for the other bodies (engine only).
   L4 done: truth/cells.state_at / consume / rounds_left, the live check of a launch (truth/live_events.py);
   tests/test_cells.py::test_launches_consume_the_cells_in_order (L5 and L8 by the same function).
+- DW-4 L5 / L8 (16 December 2026): no cells block, no inventory (state_at None, no limit, "NO VLS DATA"); the
+  Player's VLS panel shows the cells at the instant played (CellsPanel.set_cells from PlayerWindow._cells_now on
+  each refresh of the live record), so a seek back shows the rounds back. tests/test_cells.py::
+  test_panel_follows_the_cells_at_the_instant.

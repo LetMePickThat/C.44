@@ -111,3 +111,19 @@ def test_launches_consume_the_cells_in_order():
                                                                    "phi_deg": 0.0, "eps_deg": 0.0, "v_close_mps": 0.0}}])
     assert any("VLS: 26 round(s) left" in e for e in le._check_spawn(full, ev))
     assert cells.state_at({"ship": {"launches": sc["ship"]["launches"]}}) is None      # (L5: no inventory)
+
+
+def test_panel_follows_the_cells_at_the_instant():
+    """DW-4 L8 (user, 16 December 2026): the panel shows the cells at the instant played (state_at), repainted only
+    when they changed; back before a launch, its rounds are back."""
+    from PyQt5.QtWidgets import QApplication
+    app = QApplication.instance() or QApplication([])  # noqa: F841
+    from ui.common.cells_panel import CellsPanel
+    sc = {"ship": {"cells": {"packs": {"A1-D2": {"type": "RV", "booster": True}}},
+                   "launches": [{"t_s": 10.0, "n": 3, "target": "X"}]}}
+    p = CellsPanel()
+    p.set_scenario(sc)
+    p.set_cells(cells.state_at(sc, 20.0))
+    assert p.cells["C1"].state == "empty" and p.cells["D1"].state == "loaded"
+    p.set_cells(cells.state_at(sc, 5.0))
+    assert p.cells["A1"].state == "loaded" and cells.rounds_left(p.cells) == 8

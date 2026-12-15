@@ -107,6 +107,17 @@ class CellsPanel(QWidget):
         self.cells = cells.build(block or {})
         self._fit()
 
+    def set_cells(self, inv) -> None:
+        """DW-4 L8 (user, 16 December 2026): the cells at the instant played (truth/cells.state_at: the launches up to
+        it taken), repainted when they changed; None: no inventory (no cells block)."""
+        if inv is None or self._no_data:
+            return
+        key = tuple((c.count, c.state) for c in inv.values())
+        if key != getattr(self, "_inv_key", None):
+            self._inv_key = key
+            self.cells = inv
+            self.update()
+
     def set_state(self, cell: str, state: str) -> None:
         """Hook of a later model: a cell's state (truth/cells.STATES)."""
         if state not in cells.STATES:
