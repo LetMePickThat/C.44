@@ -27,6 +27,7 @@ from ui import theme
 from ui.common import controls as uc
 from ui.common.widgets import DecimalSpinBox, FlowLayout
 from truth import attitude as att
+from truth import cells
 from truth import rcs_truth as rt
 from truth import scenario as scn
 
@@ -109,7 +110,8 @@ def new_scenario() -> dict:
     return {"meta": {"name": "new scenario", "epoch_utc": "2050-01-01T00:00:00Z", "duration_s": 600.0, "seed": 1},
             "central_body": "earth",
             "ship": {"orbit": copy.deepcopy(ORBIT_DEFAULTS["elements"]),
-                     "attitude": copy.deepcopy(att.DEFAULT_SHIP)},
+                     "attitude": copy.deepcopy(att.DEFAULT_SHIP),
+                     "cells": cells.default_block()},       # (the default loadout: user, 16 December 2026)
             "objects": [{"id": "RV-1", "class": "RV", "t_appear_s": 0.0,
                          "state": copy.deepcopy(ORBIT_DEFAULTS["relative"]), "manoeuvres": []}],
             "groups": []}

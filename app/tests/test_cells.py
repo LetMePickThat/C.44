@@ -32,7 +32,7 @@ def test_good_block():
     assert _errors(GOOD) == []
     inv = cells.build(GOOD)
     assert (inv["A2"].type, inv["A2"].booster, inv["A2"].count, inv["A2"].state, inv["A2"].places) == \
-        ("RV", True, 1, "loaded", 1)
+        ("RV", True, 2, "loaded", 2)
     assert inv["P16"].type is None and inv["P16"].state == "empty"
     assert _errors({}) == []
 
@@ -41,9 +41,9 @@ def test_good_block():
     ({"cells": {"Q1": {"type": "RV"}}}, "not a cell"),
     ({"cells": {"A17": {"type": "RV"}}}, "not a cell"),
     ({"packs": {"B1-E2": {"type": "RV"}}}, "not a pack"),
-    ({"cells": {"A1": {"type": "RV", "count": 4}}}, "count"),
+    ({"cells": {"A1": {"type": "RV", "count": 5}}}, "count"),
     ({"cells": {"A1": {"type": "RV", "count": 0}}}, "count"),
-    ({"cells": {"A1": {"type": "RV", "booster": True, "count": 2}}}, "booster"),
+    ({"cells": {"A1": {"type": "RV", "booster": True, "count": 3}}}, "booster"),
     ({"cells": {"A1": {"type": "INT"}}}, "type"),
     ({"cells": {"A1": {"type": "RV", "state": "gone"}}}, "state"),
     ({"cells": {"A1": {"state": "fault"}}}, "type"),
@@ -64,14 +64,24 @@ def test_a_cell_overrides_its_packs_loading():
 
 
 def test_rv_counting_and_summary_in_rounds():
-    """Stacked cells hold up to 3 rounds, booster cells 1; left = loaded and assigned; start = the scenario's counts."""
+    """Stacked cells hold up to 4 rounds, booster cells 2 (user, 16 December 2026); left = loaded and assigned; start =
+    the scenario's counts."""
     inv = cells.build(GOOD)
-    assert inv["I3"].stacked and inv["I3"].count == inv["I3"].places == 3
-    assert inv["J3"].count == 2 and inv["J3"].places == 3
-    assert not inv["I1"].stacked and inv["I1"].places == 1
-    # K+: A1-D2 8 cells + I1-L2 8 + M1 = 17 at start, B1 (fault) not left = 16; K: 8 cells, 7 x 3 + 2 (J3) = 23 at
-    # start, K3 (in use) and L3 (empty) not left = 17
-    assert cells.summary(inv) == ["K+ 16 / 17", "K 17 / 23 (8 cells x3)"]
+    assert inv["I3"].stacked and inv["I3"].count == inv["I3"].places == 4
+    assert inv["J3"].count == 2 and inv["J3"].places == 4
+    assert not inv["I1"].stacked and inv["I1"].count == inv["I1"].places == 2
+    # K+: (A1-D2 8 cells + I1-L2 8 + M1) x 2 = 34 at start, B1 (fault) not left = 32; K: 8 cells, 7 x 4 + 2 (J3) = 30
+    # at start, K3 (in use) and L3 (empty) not left = 22
+    assert cells.summary(inv) == ["K+ 32 / 34 (17 cells x2)", "K 22 / 30 (8 cells x4)"]
+
+
+def test_default_loadout():
+    """User, 16 December 2026: rows 1-8 K+ (two per cell), rows 9-16 K (four per cell), every cell full."""
+    block = cells.default_block()
+    assert _errors(block) == [] and len(block["packs"]) == 32
+    inv = cells.build(block)
+    assert inv["P8"].booster and inv["P8"].count == 2 and inv["A9"].stacked and inv["A9"].count == 4
+    assert cells.summary(inv) == ["K+ 256 / 256 (128 cells x2)", "K 512 / 512 (128 cells x4)"]
 
 
 def test_positions_in_the_drawn_layout():
@@ -99,19 +109,18 @@ def test_launches_consume_the_cells_in_order():
     sc = {"meta": {"duration_s": 600.0}, "ship": {"cells": block, "launches": [
         {"t_s": 10.0, "n": 2, "target": "X"}, {"t_s": 50.0, "n": 3, "target": "X"}]}, "objects": []}
     c0 = cells.state_at(sc, 5.0)
-    assert cells.rounds_left(c0) == 7 + 8 * 3               # (A1-D2 8 boosted, B1 faulty; E1-H2 8 stacked x3)
+    assert cells.rounds_left(c0) == 7 * 2 + 8 * 4           # (A1-D2 8 boosted x2, B1 faulty; E1-H2 8 stacked x4)
     c1 = cells.state_at(sc, 20.0)
-    assert c1["A1"].state == "empty" and c1["B1"].state == "fault" and c1["C1"].state == "empty"
-    assert c1["D1"].state == "loaded"
+    assert c1["A1"].state == "empty" and c1["B1"].state == "fault" and c1["C1"].count == 2
     c2 = cells.state_at(sc)
-    assert cells.rounds_left(c2) == 31 - 5 and c2["D1"].state == "empty" and c2["E1"].count == 1   # (row 1 first)
-    assert c2["A2"].state == "loaded"
+    assert cells.rounds_left(c2) == 46 - 5 and c2["C1"].state == "empty" and c2["D1"].count == 1   # (row 1 first)
+    assert c2["E1"].count == 4 and c2["A2"].state == "loaded"
     taken = cells.consume(cells.state_at(sc), 100)
-    assert len(taken) == 26 and taken.count("F1") == 3
-    ev = le.event(1, "launch", 100.0, 100.0, {"n": 27, "target": "X"})
+    assert len(taken) == 41 and taken.count("F1") == 4
+    ev = le.event(1, "launch", 100.0, 100.0, {"n": 42, "target": "X"})
     full = dict(sc, objects=[{"id": "X", "class": "SHIP", "state": {"type": "relative", "range_km": 100.0,
                                                                    "phi_deg": 0.0, "eps_deg": 0.0, "v_close_mps": 0.0}}])
-    assert any("VLS: 26 round(s) left" in e for e in le._check_spawn(full, ev))
+    assert any("VLS: 41 round(s) left" in e for e in le._check_spawn(full, ev))
     assert cells.state_at({"ship": {"launches": sc["ship"]["launches"]}}) is None      # (L5: no inventory)
 
 
@@ -126,6 +135,6 @@ def test_panel_follows_the_cells_at_the_instant():
     p = CellsPanel()
     p.set_scenario(sc)
     p.set_cells(cells.state_at(sc, 20.0))
-    assert p.cells["C1"].state == "empty" and p.cells["D1"].state == "loaded"
+    assert p.cells["A1"].state == "empty" and p.cells["B1"].count == 1 and p.cells["C1"].count == 2
     p.set_cells(cells.state_at(sc, 5.0))
-    assert p.cells["A1"].state == "loaded" and cells.rounds_left(p.cells) == 8
+    assert p.cells["A1"].state == "loaded" and cells.rounds_left(p.cells) == 16

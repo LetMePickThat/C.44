@@ -22,12 +22,12 @@ def test_launch_dialog_values_targets_and_rounds():
     from ui.common.launch_dialog import LaunchDialog, launch_targets, rounds_left
     sc = _sc()
     assert launch_targets(sc) == ["E", "D", "G#0", "G#1", "E/RV#0", "E/RV#1"]
-    assert rounds_left(sc) == 5 and rounds_left({"ship": {}}) is None
+    assert rounds_left(sc) == 8 * 2 - 3 and rounds_left({"ship": {}}) is None    # (two K+ per cell: user 16 Dec 2026)
     t = [42.0]
     dlg = LaunchDialog(sc, lambda: t[0], 600.0, target="G#1")
     got = []
     dlg.applied.connect(lambda k, tr, it: got.append((k, tr, it)))
-    assert dlg.target.currentData() == "G#1" and dlg.n.maximum() == 5
+    assert dlg.target.currentData() == "G#1" and dlg.n.maximum() == 13
     dlg.n.setValue(2)
     dlg.block.setCurrentText("-Y")
     t[0] = 50.0                                          # ("now" read at Apply)
@@ -47,7 +47,7 @@ def test_launch_dialog_values_targets_and_rounds():
     assert got[-1] == ("launch", 120.0, {"n": 2, "target": "E", "block": "auto"})
     sc.pop("groups")
     sc["ship"].pop("cells")
-    assert LaunchDialog(sc, 0.0, 600.0).n.maximum() == 256          # (one per cell of the ship: 256, user 16 Dec 2026)
+    assert LaunchDialog(sc, 0.0, 600.0).n.maximum() == 1024         # (256 cells of four K: user 16 Dec 2026)
 
 
 def test_launch_key_in_ownship_manoeuvres():

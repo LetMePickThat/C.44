@@ -80,7 +80,123 @@
      ],
      "frame": "pnr"
     }
-   ]
+   ],
+   "cells": {
+    "packs": {
+     "A1-D2": {
+      "type": "RV",
+      "booster": true
+     },
+     "E1-H2": {
+      "type": "RV",
+      "booster": true
+     },
+     "I1-L2": {
+      "type": "RV",
+      "booster": true
+     },
+     "M1-P2": {
+      "type": "RV",
+      "booster": true
+     },
+     "A3-D4": {
+      "type": "RV",
+      "booster": true
+     },
+     "E3-H4": {
+      "type": "RV",
+      "booster": true
+     },
+     "I3-L4": {
+      "type": "RV",
+      "booster": true
+     },
+     "M3-P4": {
+      "type": "RV",
+      "booster": true
+     },
+     "A5-D6": {
+      "type": "RV",
+      "booster": true
+     },
+     "E5-H6": {
+      "type": "RV",
+      "booster": true
+     },
+     "I5-L6": {
+      "type": "RV",
+      "booster": true
+     },
+     "M5-P6": {
+      "type": "RV",
+      "booster": true
+     },
+     "A7-D8": {
+      "type": "RV",
+      "booster": true
+     },
+     "E7-H8": {
+      "type": "RV",
+      "booster": true
+     },
+     "I7-L8": {
+      "type": "RV",
+      "booster": true
+     },
+     "M7-P8": {
+      "type": "RV",
+      "booster": true
+     },
+     "A9-D10": {
+      "type": "RV"
+     },
+     "E9-H10": {
+      "type": "RV"
+     },
+     "I9-L10": {
+      "type": "RV"
+     },
+     "M9-P10": {
+      "type": "RV"
+     },
+     "A11-D12": {
+      "type": "RV"
+     },
+     "E11-H12": {
+      "type": "RV"
+     },
+     "I11-L12": {
+      "type": "RV"
+     },
+     "M11-P12": {
+      "type": "RV"
+     },
+     "A13-D14": {
+      "type": "RV"
+     },
+     "E13-H14": {
+      "type": "RV"
+     },
+     "I13-L14": {
+      "type": "RV"
+     },
+     "M13-P14": {
+      "type": "RV"
+     },
+     "A15-D16": {
+      "type": "RV"
+     },
+     "E15-H16": {
+      "type": "RV"
+     },
+     "I15-L16": {
+      "type": "RV"
+     },
+     "M15-P16": {
+      "type": "RV"
+     }
+    }
+   }
   },
   "objects": [
    {

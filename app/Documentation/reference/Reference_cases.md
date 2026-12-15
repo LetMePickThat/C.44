@@ -460,7 +460,7 @@ The scenario simulator (`test_sim.py`): it builds the flight and the truth, outs
 | `test_good_block` | test_cells.py | (no docstring) |
 | `test_bad_block` | test_cells.py | (no docstring) |
 | `test_a_cell_overrides_its_packs_loading` | test_cells.py | A cell of a boosted pack loaded with three stacked RVs (user, 13 December 2026: K+ or 3 x K per cell). |
-| `test_rv_counting_and_summary_in_rounds` | test_cells.py | Stacked cells hold up to 3 rounds, booster cells 1; left = loaded and assigned; start = the scenario's counts. |
+| `test_rv_counting_and_summary_in_rounds` | test_cells.py | Stacked cells hold up to 4 rounds, booster cells 2 (user, 16 December 2026); left = loaded and assigned; start = the scenario's counts. |
 | `test_positions_in_the_drawn_layout` | test_cells.py | Every cell inside the panel, no overlap; packs apart more than cells, the magazines apart more than packs. |
 | `test_schedulers_inject_alike_and_come_back` | test_confirm.py | A task injected at a cycle gives the same events in the Python and fast schedulers; the fast scheduler advanced ahead, brought back (restore) and advanced again gives what it gave without the detour. |
 | `test_true_target_confirmed_and_engines_equal` | test_confirm.py | A strong target is confirmed every time it is detected (its plot forgotten at once: every revisit confirms again), within the volume's required latency; without false alarms the fast and Python engines give the same looks, detections, ... |

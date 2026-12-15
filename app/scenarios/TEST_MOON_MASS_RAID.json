@@ -46,17 +46,19 @@
       "type": "RV",
       "booster": true
      },
-     "A3-D4": {
+     "E1-H2": {
       "type": "RV",
       "booster": true
      },
-     "A5-D6": {
-      "type": "RV"
+     "I1-L2": {
+      "type": "RV",
+      "booster": true
      },
-     "A7-D8": {
-      "type": "RV"
+     "M1-P2": {
+      "type": "RV",
+      "booster": true
      },
-     "E1-H2": {
+     "A3-D4": {
       "type": "RV",
       "booster": true
      },
@@ -64,27 +66,7 @@
       "type": "RV",
       "booster": true
      },
-     "E5-H6": {
-      "type": "RV"
-     },
-     "E7-H8": {
-      "type": "RV"
-     },
-     "I1-L2": {
-      "type": "RV",
-      "booster": true
-     },
      "I3-L4": {
-      "type": "RV",
-      "booster": true
-     },
-     "I5-L6": {
-      "type": "RV"
-     },
-     "I7-L8": {
-      "type": "RV"
-     },
-     "M1-P2": {
       "type": "RV",
       "booster": true
      },
@@ -92,43 +74,85 @@
       "type": "RV",
       "booster": true
      },
+     "A5-D6": {
+      "type": "RV",
+      "booster": true
+     },
+     "E5-H6": {
+      "type": "RV",
+      "booster": true
+     },
+     "I5-L6": {
+      "type": "RV",
+      "booster": true
+     },
      "M5-P6": {
-      "type": "RV"
+      "type": "RV",
+      "booster": true
+     },
+     "A7-D8": {
+      "type": "RV",
+      "booster": true
+     },
+     "E7-H8": {
+      "type": "RV",
+      "booster": true
+     },
+     "I7-L8": {
+      "type": "RV",
+      "booster": true
      },
      "M7-P8": {
+      "type": "RV",
+      "booster": true
+     },
+     "A9-D10": {
       "type": "RV"
-     }
-    },
-    "cells": {
-     "B1": {
-      "state": "fault"
      },
-     "C3": {
-      "state": "in_use"
+     "E9-H10": {
+      "type": "RV"
      },
-     "J1": {
-      "state": "assigned"
+     "I9-L10": {
+      "type": "RV"
      },
-     "N3": {
-      "state": "fault"
+     "M9-P10": {
+      "type": "RV"
      },
-     "D5": {
-      "state": "assigned"
+     "A11-D12": {
+      "type": "RV"
      },
-     "J5": {
-      "state": "in_use"
+     "E11-H12": {
+      "type": "RV"
      },
-     "K5": {
-      "count": 2
+     "I11-L12": {
+      "type": "RV"
      },
-     "L7": {
-      "count": 1
+     "M11-P12": {
+      "type": "RV"
      },
-     "F6": {
-      "count": 2
+     "A13-D14": {
+      "type": "RV"
      },
-     "O6": {
-      "state": "assigned"
+     "E13-H14": {
+      "type": "RV"
+     },
+     "I13-L14": {
+      "type": "RV"
+     },
+     "M13-P14": {
+      "type": "RV"
+     },
+     "A15-D16": {
+      "type": "RV"
+     },
+     "E15-H16": {
+      "type": "RV"
+     },
+     "I15-L16": {
+      "type": "RV"
+     },
+     "M15-P16": {
+      "type": "RV"
      }
     }
    }

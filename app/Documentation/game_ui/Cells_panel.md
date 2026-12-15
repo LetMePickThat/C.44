@@ -70,13 +70,13 @@ Optional, under `ship` (the handoff's "ownship section") **[D]**:
 - A cell that gives another type than its pack takes nothing from the pack. A cell named nowhere has no type and is empty.
 - `type`: `RV`, the only load (user, 13 December 2026).
 - `booster`: true or false (default false); on `RV` only.
-- `count`: integer 1 to 3; 1 when a booster is fitted and for every type but `RV` **[D]**. Default: 3 for an `RV`
-  without booster (stacked) **[D]**, else 1.
+- `count`: integer 1 to 4 for an `RV` without booster (stacked), 1 to 2 with a booster (user, 16 December 2026; 1 to
+  3 and 1 before), 1 for every other type. Default: the cell full, 4 stacked or 2 boosted.
 - `state`: `loaded`, `empty`, `in_use`, `fault`, `assigned`. Default: `loaded` with a type, else `empty`. A state
   other than `empty` needs a type **[D]**.
 - Any other key, an unknown cell or pack id, or a bad value rejects the scenario with a message.
 
-An RV without booster is in a stacked cell (3 places); with a booster it is alone in its cell.
+A cell holds four RVs without booster (stacked, "K") or two with a booster ("K+") (user, 16 December 2026).
 
 ## 3. States and colours
 
@@ -92,23 +92,23 @@ All colours are tokens of `ui/theme/tokens.py`.
 
 ## 4. Loads, drawing and summary (simplified by the user, 13 December 2026)
 
-- A cell holds RVs only (`type` must be `RV`): either ONE boosted RV ("K+", `booster: true`) or THREE stacked RVs
-  without booster ("K").
-- K+ cell: the whole cell in its state's colours, "K+" in its middle.
-- K cell: the cell divided in four quadrants by 1 px lines; the top-left, top-right and bottom-left quadrants are the
-  three places, each green (its state's fill) with its "K" while it holds its round, empty once the round is gone; the
-  bottom-right quadrant is always empty.
-- "K+" and "K" in one size (the quadrant's). A K cell's state other than loaded (in use, fault, assigned) is its next
-  round's, the last place still loaded: only that quadrant takes the state's fill and frame, the cell stays a loaded
-  cell **[D]** (user, 13 December 2026: the colour on the K's quadrant only).
+- A cell holds RVs only (`type` must be `RV`): TWO boosted RVs ("K+", `booster: true`) or FOUR stacked RVs without
+  booster ("K") (user, 16 December 2026; one K+ or three K before).
+- K+ cell: two halves side by side, divided by a 1 px line, each a place: green (its state's fill) with its "K+"
+  while it holds its round, its "K+" greyed once the round is gone **[D]** (16 December 2026, C3).
+- K cell: the cell divided in four quadrants by 1 px lines, each a place, green with its "K" while it holds its
+  round, empty once the round is gone **[D]** (C2; the bottom-right quadrant was always empty with three K).
+- "K+" and "K" in one size (the quadrant's). A cell's state other than loaded (in use, fault, assigned) is its next
+  round's, the last place still loaded: only that place takes the state's fill and frame, the cell stays a loaded
+  cell **[D]** (user, 13 December 2026: the colour on the K's quadrant only; K+ halves alike since 16 December).
 - The gap between the two magazines narrowed (2.4 -> 0.8 cell sides) to widen the cells.
 - Cell side 1.5 x a standard key's height (32 px at HMI SIZE 100 %, following HMI SIZE; user 13 December 2026;
   before: 24 to 40 px, raised from 14-32 so that a quadrant holds a readable K); the Player's right column takes the
   panel's width at that side when there is room (`decided_width`). On a narrow screen (14 December 2026,
   `Rationalised_UI_spec.md` 13.1) the side shrinks toward `CELL_MIN` = 24 px x HMI SIZE (`least_width`) instead of
   the cells being cut.
-- Summary under the magazines, one line per load: rounds left / rounds at start, e.g. `K+ 61 / 64`,
-  `K 158 / 164 (56 cells x3)`.
+- Summary under the magazines, one line per load: rounds left / rounds at start and the cells, e.g.
+  `K+ 256 / 256 (128 cells x2)`, `K 512 / 512 (128 cells x4)` (the default loadout).
 
 ## 5. Info box
 
@@ -117,8 +117,10 @@ booster. A click on a body in the 3D view replaces it.
 
 ## 6. Demo scenario
 
-TEST_MOON_MASS_RAID carries a demo loadout (user, 13 December 2026): rows 1-4 K+ (A1-P4), rows 5-8 K (A5-P8), every
-state, partly spent K cells; rows 9-16 not loaded (the test mission left as it is, 16 December 2026). Other scenarios have no `cells` block: the grid is drawn empty with "NO VLS DATA".
+Default loadout (user, 16 December 2026; `truth/cells.default_block`): rows 1-8 K+ (A1-P8, two per cell), rows 9-16 K
+(A9-P16, four per cell), every cell full: 256 K+ and 512 K. Every scenario of `scenarios/` carries it (the demo loadout
+of TEST_MOON_MASS_RAID, every state and partly spent K cells, replaced), and a new scenario of the editor starts with
+it. A scenario without a `cells` block has no inventory (L5): the grid drawn empty with "NO VLS DATA", no limit.
 
 ## 7. Hooks for a later model
 
@@ -147,4 +149,5 @@ inventory.
 - The right column's height: with the cells box (at the decided side, 32 px at HMI SIZE 100 %: about 670 px wide and
   370 px high with two summary lines; it was about 220 px high at 420 px wide before the cells grew, 13 December
   2026), the Info box is shorter, more so with RADAR STATUS running. To judge in the Player.
-- Only TEST_MOON_MASS_RAID has a `ship.cells` block (section 6); the other scenarios show "NO VLS DATA".
+- Every scenario carries the default loadout (section 6): the states in use, fault and assigned are shown by none
+  of them any more (16 December 2026).

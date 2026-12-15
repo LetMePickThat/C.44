@@ -4540,3 +4540,14 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   doubles, its row labels as wide as "16"); the launch dialog's top without inventory follows the cell count (256).
   The physical deck blocks of the propagation (2 x 128 = 256 cells, truth/rv_launch) already held 256: unchanged
   (L6). TEST_MOON_MASS_RAID's loadout kept (rows 9-16 empty). tests/test_cells.py updated.
+- User, 16 December 2026: "La nouvelle configuration par défaut est de deux K+ par silo, et quatre K par silo. Les
+  lignes 1 à 8 sont chargées en K+, le reste en K. Mettre à jour les scénarios." Proposal C1-C6 / S1-S3 accepted as
+  it stood. C1 a K+ cell 2 places (count 1-2), a K cell 4 (count 1-4), full by default (truth/cells.BOOSTED,
+  STACK); C2 a K cell's four quadrants all places; C3 a K+ cell two halves side by side, an emptied half its K+
+  greyed; C4 the launch order unchanged, a cell emptied whole before the next; C5 the summary 'K+ 256 / 256 (128
+  cells x2)', 'K 512 / 512 (128 cells x4)'; C6 the launch dialog's top without inventory 1024. S1 the six
+  scenarios/TEST_MOON_*.json carry cells.default_block() (rows 1-8 K+, 9-16 K; 32 packs), 'new scenario.json'
+  (not tracked) left; S2 TEST_MOON_MASS_RAID's demo loadout replaced; S3 a new scenario of the editor starts with
+  it, a scenario without a block keeps no inventory (L5). The block is in the scenario's fingerprint: the mission
+  plans of MASS_RAID and RV_ATTACK are stale until recomputed (the Player plays RULES LIGHT online meanwhile). The
+  physical cells of the propagation (one RV each) unchanged (L6).

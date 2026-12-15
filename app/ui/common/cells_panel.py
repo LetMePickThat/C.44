@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Cells panel (user, 13 December 2026; Documentation/game_ui/Cells_panel.md): the inventory of the ship's 256 launch cells,
+Cells panel (user, 13 December 2026; Documentation/game_ui/Cells_panel.md): the inventory of the ship's 256 launch cells (two K+ or four K each),
 two magazines side by side, drawn with QPainter in the mission-software look, in the Player's right column.
 
 Data: the scenario's "ship.cells" block (truth/cells.py), read by set_scenario; without it "NO VLS DATA". Nothing changes
@@ -242,48 +242,49 @@ class CellsPanel(QWidget):
         return None
 
     def _draw_cell(self, p: QPainter, c: cells.Cell, x: int, y: int, s: int, font: Optional[QFont]) -> None:
-        """A cell (user, 13 December 2026): a boosted RV fills it, "K+"; three stacked RVs: the cell in four
-        quadrants, three of them a place each (green with its "K" while it holds its round, empty once gone), the
-        fourth always empty. "K+" and "K" in one size (the quadrant's). A stacked cell's state other than loaded is
-        its next round's (the last place still loaded): only that quadrant takes the state's colours, the cell stays
-        a loaded cell. Frames 1 px."""
-        def frame(rx, ry, side, colour):
+        """A cell (user, 13 December 2026; places 16 December 2026): its places drawn apart, each green (its state's
+        fill) with its code while it holds its round, empty once gone: boosted RVs ("K+") two halves side by side,
+        stacked RVs ("K") four quadrants. "K+" and "K" in one size (the quadrant's). A cell's state other than loaded
+        or empty is its next round's (the last place still loaded): only that place takes the state's colours, the
+        cell stays a loaded cell. An emptied K+ half keeps its code greyed. Frames 1 px."""
+        def frame(rx, ry, w, hh, colour):
             p.setPen(QPen(QColor(colour), 1, Qt.SolidLine, Qt.SquareCap, Qt.MiterJoin))
             p.setBrush(Qt.NoBrush)
-            p.drawRect(QRectF(rx + 0.5, ry + 0.5, side - 1, side - 1))
-        h = s // 2                                           # (whole pixels: the quadrants inside the cell)
-        kfont = self._code_font(int(h), "K")
-        ink = QColor(T.TEXT_3 if c.state == "empty" else T.TEXT)
-        if c.type is None or not c.stacked:
-            fill, edge = LOOK[c.state]
-            if fill and c.type is not None:
-                p.fillRect(QRectF(x, y, s, s), QColor(fill))
-            frame(x, y, s, edge)
-            if c.type is not None and kfont is not None:
-                p.setFont(kfont)
-                p.setPen(ink)
-                p.drawText(QRectF(x, y, s, s), Qt.AlignCenter, "K+")
+            p.drawRect(QRectF(rx + 0.5, ry + 0.5, w - 1, hh - 1))
+        h = s // 2                                           # (whole pixels: the places inside the cell)
+        kfont = self._code_font(int(h), "K+")
+        if c.type is None:
+            frame(x, y, s, s, LOOK[c.state][1])
             return
+        if c.stacked:                                        # TL, TR, BL, BR
+            places = ((x, y, h, h), (x + h, y, s - h, h), (x, y + h, h, s - h), (x + h, y + h, s - h, s - h))
+            code = "K"
+        else:                                                # left, right
+            places = ((x, y, h, s), (x + h, y, s - h, s))
+            code = "K+"
+        places = places[:c.places]
         n = c.present
         special = c.state not in ("loaded", "empty") and n > 0
         base = "empty" if c.state == "empty" else "loaded"
-        corners = ((x, y), (x + h, y), (x, y + h))         # TL, TR, BL the places, BR empty
-        for k, (qx, qy) in enumerate(corners):
-            if k >= n:
+        for k, (qx, qy, w, hh) in enumerate(places):
+            if k < n:
+                st = c.state if special and k == n - 1 else "loaded"
+                p.fillRect(QRectF(qx, qy, w, hh), QColor(LOOK[st][0]))
+                ink = T.TEXT
+            elif c.stacked:
                 continue
-            st = c.state if special and k == n - 1 else "loaded"
-            fill, _edge = LOOK[st]
-            p.fillRect(QRectF(qx, qy, h, h), QColor(fill))
+            else:
+                ink = T.TEXT_3
             if kfont is not None:
                 p.setFont(kfont)
-                p.setPen(QColor(T.TEXT))
-                p.drawText(QRectF(qx, qy, h, h), Qt.AlignCenter, "K")
+                p.setPen(QColor(ink))
+                p.drawText(QRectF(qx, qy, w, hh), Qt.AlignCenter, code)
         edge = LOOK[base][1]
-        frame(x, y, s, edge)
+        frame(x, y, s, s, edge)
         p.setPen(QPen(QColor(edge), 1))
         p.drawLine(QPointF(x + h, y + 0.5), QPointF(x + h, y + s - 0.5))
-        p.drawLine(QPointF(x + 0.5, y + h), QPointF(x + s - 0.5, y + h))
-        if special:                                          # (the quadrant's own frame, over the cell's lines)
-            qx, qy = corners[n - 1]
-            p.setPen(QPen(QColor(LOOK[c.state][1]), 1, Qt.SolidLine, Qt.SquareCap, Qt.MiterJoin))
-            p.drawRect(QRectF(qx + 0.5, qy + 0.5, h - 1, h - 1))  # (inside the cell: 1-2 px out before)
+        if c.stacked:
+            p.drawLine(QPointF(x + 0.5, y + h), QPointF(x + s - 0.5, y + h))
+        if special:                                          # (the place's own frame, over the cell's lines)
+            qx, qy, w, hh = places[n - 1]
+            frame(qx, qy, w, hh, LOOK[c.state][1])

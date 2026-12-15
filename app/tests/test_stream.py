@@ -239,7 +239,7 @@ def test_launch_lines_cancelled_before_they_fire():
     assert np.isnan(tr.r_km[:, k0]).all()                                          # (cancelled: never left)
     assert np.isfinite(tr.r_km[-1, k2]).all()                                       # (the later launch's RV, number kept)
     inv_sc = dict(st.sc, ship=dict(st.sc["ship"], cells={"packs": {"A1-D2": {"type": "RV", "booster": True}}}))
-    assert cl.rounds_left(cl.state_at(inv_sc)) == 8 - 1                             # (the cancelled one takes none)
+    assert cl.rounds_left(cl.state_at(inv_sc)) == 8 * 2 - 1                         # (the cancelled one takes none)
 
 
 def test_warm_up_compiles_the_propagation_kernels():

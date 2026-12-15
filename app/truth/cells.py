@@ -11,8 +11,11 @@ reads them.
            its column letter then its row ("B5", "K12");
   packs    4 columns x 2 rows, 32 of them, named by their first and last cell ("A1-D2");
   magazines  1: columns A-H, 2: columns I-P.
-  loads    (user, 13 December 2026) a cell holds RVs only: one boosted RV ("K+") or three stacked RVs without
-           booster ("K"); type "RV" is the only type.
+  loads    (user, 13 December 2026) a cell holds RVs only: boosted RVs ("K+") or stacked RVs without booster
+           ("K"); type "RV" is the only type. User, 16 December 2026: two K+ or four K per cell (one K+ or three K
+           before).
+  default  (user, 16 December 2026) default_block(): rows 1-8 K+, rows 9-16 K, every cell full (256 K+, 512 K); the
+           scenarios carry it, a new scenario of the editor too; a scenario without a cells block has no inventory.
 """
 from __future__ import annotations
 
@@ -25,7 +28,9 @@ PACK_COLS, PACK_ROWS = 4, 2
 STATES = ("loaded", "empty", "in_use", "fault", "assigned")
 LEFT_STATES = ("loaded", "assigned")       # the states whose rounds are counted as left
 RV = "RV"
-STACK = 3                                  # RVs stacked in one cell without booster
+STACK = 4                                  # RVs stacked in one cell without booster (K; user 16 Dec 2026: 3 before)
+BOOSTED = 2                                # boosted RVs in one cell (K+; user 16 Dec 2026: 1 before)
+DEFAULT_K_PLUS_ROWS = 8                    # default loadout: rows 1 to this K+, the others K (user, 16 Dec 2026)
 PACK_KEYS = ("type", "booster", "count")
 CELL_KEYS = PACK_KEYS + ("state",)
 
@@ -67,7 +72,7 @@ class Cell:
 
     @property
     def places(self) -> int:
-        return STACK if self.stacked else 1 if self.type else 0
+        return STACK if self.stacked else BOOSTED if self.type == RV else 1 if self.type else 0
 
 
 def _merged(pack: dict, cell: dict) -> dict:
@@ -110,8 +115,8 @@ def _check_load(m: dict, tag: str, err: List[str]) -> None:
     if m.get("count", 1) != 1:
         if kind != RV:
             err.append(f"{tag}: count must be 1 for a type other than {RV}")
-        elif m.get("booster"):
-            err.append(f"{tag}: count must be 1 when a booster is fitted")
+        elif m.get("booster") and m.get("count", 1) > BOOSTED:
+            err.append(f"{tag}: count must be 1 to {BOOSTED} when a booster is fitted")
 
 
 def check(block, tag: str, err: List[str]) -> None:
@@ -155,14 +160,14 @@ def build(block: dict) -> Dict[str, Cell]:
             out[cid] = Cell()
             continue
         booster = bool(m.get("booster", False))
-        count = m.get("count", STACK if kind == RV and not booster else 1)
+        count = m.get("count", (BOOSTED if booster else STACK) if kind == RV else 1)
         out[cid] = Cell(kind, booster, count, m.get("state", "loaded"), count)
     return out
 
 
 def summary(cells: Dict[str, Cell]) -> List[str]:
     """One line per load (user, 13 December 2026): "K+" the boosted RVs, "K" the stacked ones: rounds left / rounds
-    at the start, and for K its cells."""
+    at the start, and their cells (user, 16 December 2026: K+ too)."""
     lines = []
     for code, mine in (("K+", [c for c in cells.values() if c.type == RV and c.booster]),
                        ("K", [c for c in cells.values() if c.stacked])):
@@ -170,13 +175,19 @@ def summary(cells: Dict[str, Cell]) -> List[str]:
             continue
         left = sum(c.count for c in mine if c.state in LEFT_STATES)
         line = f"{code} {left} / {sum(c.start for c in mine)}"
-        if code == "K":
-            line += f" ({len(mine)} cells x{STACK})"
+        line += f" ({len(mine)} cells x{STACK if code == 'K' else BOOSTED})"
         lines.append(line)
     return lines
 
 
 # ------------------------------------------------------------------ DW-4 L4 (user, 16 December 2026): the cells a ship state
+def default_block() -> dict:
+    """The default loadout (user, 16 December 2026): the packs of rows 1 to DEFAULT_K_PLUS_ROWS boosted (two K+ per
+    cell), the others stacked (four K per cell), every cell full."""
+    return {"packs": {p: ({"type": RV, "booster": True} if int(p.split("-")[0][1:]) <= DEFAULT_K_PLUS_ROWS
+                          else {"type": RV}) for p in PACK_IDS}}
+
+
 def rounds_left(cells: Dict[str, Cell]) -> int:
     """The rounds that can still be launched: those of the loaded cells (an assigned, in-use or faulty cell's are
     not taken by a launch)."""
