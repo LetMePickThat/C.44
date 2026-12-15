@@ -41,3 +41,9 @@ RV launches (6 Dec 2026, step C6): a 128-RV salvo costs 7.9 s for 90 s simulated
 
 **Truth stream cost (14 Dec 2026, tools/rtt_live_cost.py, RTT-0):** LiveSim x300-x7800 with few RVs; MASS_RAID x15, 128-RV salvo x18 mean, ~x1 worst 1 s chunk while the salvo flies; first-use numba compile stall 5.4 s. RTT-1a: compile the RV guidance, warm up at load.
 **After RTT-1a (15 Dec 2026, a67a729):** RV kernel + parallel + compiled RK4 with thrust: MASS_RAID worst 10 s window x116, 128 salvo x100 (limit); stall gone with the numba cache.
+
+**RT-PERF (15 Dec 2026, Player live updates, TEST_MOON_BASIC, tools/rt_play_probe.py):** commits b2fc5eb, 04fb5ee,
+9561c84 (V6.59.2, values equal to the bit). x10: updates 9-16 s -> 4.7-6.1 s, start 33 -> 22 s, pace over 60 s
+x2.2 -> x3.7 (x5.8 after the start). x1: x0.54, the load / sky triggers ask an update at each adoption (every 3 s),
+each 6 s of compute for 3 s of lag (update_lag_wall_s): the play holds. Target 3 s per update not reached; lag
+values (update_lag_wall_s, lag_max_s) are the user's call.
