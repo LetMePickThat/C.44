@@ -189,6 +189,8 @@ def _build(sc: dict, evs: List[dict]) -> tuple:
     ms = ship.setdefault("manoeuvres", [])
     refs = {f"plan:manoeuvres:{k}": m for k, m in enumerate(ms) if m.get("type") in MANOEUVRE_TYPES}
     refs.update({f"plan:attitude:{k}": w for k, w in enumerate(ship.get("attitude", []))})
+    refs.update({f"plan:launches:{k}": la for k, la in enumerate(ship.get("launches", []))   # (DW-4 L7)
+                 if not la.get("cancelled")})
     for ev in evs:
         item = ev["item"]
         if ev["kind"] == REMOVE:
@@ -196,7 +198,9 @@ def _build(sc: dict, evs: List[dict]) -> tuple:
             obj = refs.pop(key, None)
             if obj is None:
                 raise ValueError(f"no item {key} in the run")
-            if float(ev["t_s"]) > float(obj["t_s"]) + _EPS:      # (a burn under way: cut short at the event)
+            if "target" in obj and "n" in obj:                   # DW-4 L7: a launch taken away before it fired: kept,
+                obj["cancelled"] = True                          # cancelled (the later RVs keep their numbers)
+            elif float(ev["t_s"]) > float(obj["t_s"]) + _EPS:      # (a burn under way: cut short at the event)
                 obj["duration_s"] = float(ev["t_s"]) - float(obj["t_s"])
                 refs[key] = obj
             else:
@@ -213,6 +217,7 @@ def _build(sc: dict, evs: List[dict]) -> tuple:
             la["t_s"] = float(ev["t_s"])
             la.setdefault("block", "auto")
             ship.setdefault("launches", []).append(la)
+            refs[f"live:{int(ev['id'])}"] = la                       # (L7: a line, cancellable until it fires)
         elif ev["kind"] in ("object", "group"):                    # DW-1: a body appearing at the event's instant
             o = copy.deepcopy(item)
             o["t_appear_s"] = float(ev["t_s"])
@@ -251,7 +256,10 @@ def lines(sc: dict, evs: List[dict]) -> List[dict]:
             _p, lst, k = key.split(":")
             ref = {"src": "plan", "list": lst, "index": int(k)}
         t = float(obj["t_s"])
-        if "attitude" in obj:
+        if "target" in obj and "n" in obj:                         # DW-4 L7: a launch of the ownship
+            kind, item, end = "launch", {"type": "launch", "n": int(obj["n"]), "target": obj["target"],
+                                         "block": obj.get("block", "auto")}, t
+        elif "attitude" in obj:
             kind, item = "attitude", {"rate_dps": float(obj.get("rate_dps", 0.0)),
                                       "attitude": copy.deepcopy(obj["attitude"])}
             end = t

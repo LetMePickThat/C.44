@@ -804,7 +804,8 @@ class LiveSim:
         for i in todo.tolist():
             w = self.rows[i]
             if w.launch is not None:
-                if not self._launch_place(i, w):
+                if w.launch[1].get("cancelled") or not self._launch_place(i, w):   # (DW-4 L7: taken away
+                                                                                     #  before it fired: never leaves)
                     self.spawned[i] = True                # the launcher is gone: the RV never leaves
                     continue
             elif w.relative:

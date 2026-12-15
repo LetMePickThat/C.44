@@ -212,6 +212,36 @@ def test_world_with_bodies_added_answers_as_the_scenario_holding_them(tmp_path, 
     assert lop.OperatorLog.load(p).events() == evs
 
 
+def test_launch_lines_cancelled_before_they_fire():
+    """DW-4 L7 (user, 16 December 2026): a launch of the ownship is a LINE (kind "launch"); taken away before it
+    fires (REMOVE) it stays in the run cancelled: its RVs never leave, the RVs of a later launch keep their numbers,
+    no round is taken; once fired it can no longer be taken away."""
+    import numpy as np
+    from truth import cells as cl, live_events as le
+    sc = _scenario()
+    st = TruthStream(sc)
+    st.advance_to(100.0)
+    st.inject(le.event(1, "launch", 200.0, 200.0, {"n": 2, "target": "OBJ-1"}))
+    st.inject(le.event(2, "launch", 120.0, 120.0, {"n": 1, "target": "OBJ-1"}))
+    st.advance_to(150.0)
+    lns = [x for x in le.lines(st.base_sc, st.events) if x["kind"] == "launch"]
+    assert [x["t_s"] for x in lns] == [120.0, 200.0]
+    first = next(x for x in lns if x["t_s"] == 200.0)
+    rm = le.remove_event(3, first, 200.0)
+    assert le.check_remove(st.base_sc, st.events, rm) == []
+    st.inject(rm)
+    fired = next(x for x in le.lines(st.base_sc, st.events) if x["kind"] == "launch")
+    assert le.check_remove(st.base_sc, st.events, le.remove_event(4, fired, 150.0))       # (already fired)
+    st.advance_to(st.duration)
+    tr = st.truth()
+    assert "ship/RV#0" in tr.ids and "ship/RV#2" in tr.ids
+    k0, k2 = tr.ids.index("ship/RV#0"), tr.ids.index("ship/RV#2")
+    assert np.isnan(tr.r_km[:, k0]).all()                                          # (cancelled: never left)
+    assert np.isfinite(tr.r_km[-1, k2]).all()                                       # (the later launch's RV, number kept)
+    inv_sc = dict(st.sc, ship=dict(st.sc["ship"], cells={"packs": {"A1-D2": {"type": "RV", "booster": True}}}))
+    assert cl.rounds_left(cl.state_at(inv_sc)) == 8 - 1                             # (the cancelled one takes none)
+
+
 def test_warm_up_compiles_the_propagation_kernels():
     """RTT-1 task 2: the warm-up at load goes through every kernel of the propagation, serial and parallel (no
     compilation left for the play); a second call does nothing."""

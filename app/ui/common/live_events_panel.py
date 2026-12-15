@@ -99,6 +99,8 @@ class ViewNodeHost:
 def describe(ev: dict, t_now: Optional[float] = None) -> str:
     """One line for a LINE (or an event): its instant and what it does (no origin, M2 as amended)."""
     it = ev["item"]
+    if ev["kind"] == "launch":                         # DW-4 L7: a launch of RVs
+        return f"t = {ev['t_s']:.1f} s  LAUNCH {int(it['n'])} RV -> {it['target']}"
     if ev["kind"] == "manoeuvre":
         if it["type"] == "impulse":
             what = f"impulse {it.get('frame', 'rtn')} [{', '.join(f'{v:g}' for v in it['dv_mps'])}] m/s"
@@ -120,6 +122,8 @@ def describe(ev: dict, t_now: Optional[float] = None) -> str:
 
 def editable(line: dict) -> bool:
     """A line the dialog can show (an attitude of a type it offers, B4)."""
+    if line["kind"] == "launch":                       # (DW-4 L7: cancelled, not edited)
+        return False
     return line["kind"] == "manoeuvre" or line["item"]["attitude"].get("type") in le.ATTITUDE_TYPES
 
 

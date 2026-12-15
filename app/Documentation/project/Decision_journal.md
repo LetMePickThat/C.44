@@ -4506,3 +4506,10 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   Player's VLS panel shows the cells at the instant played (CellsPanel.set_cells from PlayerWindow._cells_now on
   each refresh of the live record), so a seek back shows the rounds back. tests/test_cells.py::
   test_panel_follows_the_cells_at_the_instant.
+- DW-4 L7 (16 December 2026): a launch of the ownship (scripted or live) is a LINE of OWNSHIP MANOEUVRES (kind
+  "launch", "t = ... LAUNCH n RV -> target", not editable, its mark on the path as the manoeuvres'); "Cancel" before it
+  fires takes it away with a REMOVE event that keeps it in the run marked cancelled (scenario key launches[].
+  cancelled): its RVs never leave (LiveSim._spawn), it takes no round, and the RVs of later launches keep their
+  numbers (a live launch is never dropped from the run, unlike a manoeuvre still to come: removing it would renumber
+  RVs already flying). Once fired it can no longer be taken away. tests/test_stream.py::
+  test_launch_lines_cancelled_before_they_fire.

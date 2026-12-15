@@ -245,7 +245,9 @@ def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid
         ln = next((x for x in le.lines(st.base_sc, st.events) if x["key"] == key), None)
         if ln is None:
             return f"no manoeuvre {key} in the run"
-        if ln["ref"]["src"] == "live" and ln["t_s"] > horizon + 1e-9:   # a live one still to come: as never taken
+        if ln["ref"]["src"] == "live" and ln["t_s"] > horizon + 1e-9 and ln["kind"] != "launch":
+            # (a live one still to come: as never taken; DW-4 L7: a launch is cancelled in place, the RVs launched
+            #  after it keep their numbers)
             eid = int(ln["ref"]["id"])
             with world.worker.lock:
                 st.cancel(eid)

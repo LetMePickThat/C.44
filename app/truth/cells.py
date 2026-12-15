@@ -214,5 +214,6 @@ def state_at(sc: dict, t: Optional[float] = None) -> Optional[Dict[str, Cell]]:
     for la in launches_of(sc):
         if t is not None and float(la["t_s"]) > float(t) + 1e-9:
             break
-        consume(cells, int(la.get("n", 1)))
+        if not la.get("cancelled"):                            # (L7: a launch taken away takes no round)
+            consume(cells, int(la.get("n", 1)))
     return cells
