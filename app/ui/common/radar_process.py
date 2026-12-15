@@ -33,16 +33,20 @@ impulse or burn) or an attitude waypoint ("attitude") of the ownship added durin
 first sim.step_s boundary at or after the instant asked and the engine's judged horizon (RadarPlayer.judged_horizon,
 V7); injected into the radar's stream (the record before it unchanged, the engine sees the new truth from its next
 round) and into the display's look-ahead stream (recomputed by its worker from the event on: "predicting" until it is
-lookahead_s ahead again); recorded in the operator actions (saved). ("cancel_event", id) removes one not played yet
-(effective instant after the judged horizon) the same way. A refusal (the event's problems, already played, no live
-truth) comes back in the turn ("event_refused": text); the events in force and the scenario holding them come with the
-turn after each change ("live_events", "sc").
+lookahead_s ahead again); recorded in the operator actions (kept in memory). RTT-5a3 (user, 15 December 2026):
+("remove_line", key) takes a line of OWNSHIP MANOEUVRES away (truth/live_events.LINE: an item of the scenario or a live
+one): a live one not played yet is cancelled (as never taken); any other one still to come, or a burn under way (cut
+short at the effective instant), by a REMOVE event, the same way as an addition. A refusal (the event's problems,
+already played, no live truth) comes back in the turn ("event_refused": text); the events in force, the scenario holding
+them and the lines come with the turn after each change ("live_events", "sc", "lines"; ready's info: "lines").
+The Player never writes next to the mission (user, 15 December 2026, M8): the operator's actions stay in memory (the
+telemetry, a radar journal, would hold them: none is written by the Player).
 
 Commands (cmd_q): ("play",), ("pause",), ("speed", x), ("seek", t, seq), ("classify", track, identity),
-("characterise", track, class), ("live_event", kind, t_asked, item), ("cancel_event", id), ("stop",).
+("characterise", track, class), ("live_event", kind, t_asked, item), ("remove_line", key), ("stop",).
 MANUAL-ID (user, 14 December 2026): ("classify", track, identity) the operator's classification of a track ("": removed)
 applied at the engine's instant after the turn's seek (RadarPlayer.classify), in the order sent; the play's operator
-actions saved next to the work file at each change (radar/loop/operator.path_of: a headless run can replay them).
+actions kept in memory (M8: never saved next to the mission).
 MANUAL-CHAR (user, 14 December 2026): ("characterise", track, class) the operator's characterisation ("": removed), the
 same way (RadarPlayer.characterise), in the order sent among the classifications.
 Messages (out_q): ("progress", text, fraction), ("failed", text), ("ready", info), ("turn", data), ("error", text).
@@ -111,6 +115,12 @@ class _Drift(threading.Thread):
                     self.error = f"{type(exc).__name__}: {exc}"
                     return
             self._stop.wait(DRIFT_PERIOD_S)
+
+
+def le_lines(stream) -> list:
+    """RTT-5a3: the lines of OWNSHIP MANOEUVRES (truth/live_events.lines) of a stream's run."""
+    from truth import live_events as le
+    return le.lines(stream.base_sc, stream.events)
 
 
 def _truth_lists(look, worker) -> dict:
@@ -227,24 +237,44 @@ def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid
             look_w.set_play(float(clock.t))
             player.operator.record_event(ev)
             return ""
-        eid = int(op[1])
-        ev = next((e for e in world.stream.events if e["id"] == eid), None)
-        if ev is None:
-            return f"no live event {eid}"
-        if ev["t_s"] <= horizon + 1e-9:
-            return f"live event {eid} already played (t = {ev['t_s']:g} s)"
-        with world.worker.lock:
-            world.stream.cancel(eid)
+        key = str(op[1])                             # (RTT-5a3: a line taken away)
+        st = world.stream
+        ln = next((x for x in le.lines(st.base_sc, st.events) if x["key"] == key), None)
+        if ln is None:
+            return f"no manoeuvre {key} in the run"
+        if ln["ref"]["src"] == "live" and ln["t_s"] > horizon + 1e-9:   # a live one still to come: as never taken
+            eid = int(ln["ref"]["id"])
+            with world.worker.lock:
+                st.cancel(eid)
+            world._view()
+            with look_w.lock:
+                look.cancel(eid, upto=min(ln["t_s"] + world.lead, look.duration))
+            look_w.set_play(float(clock.t))
+            player.operator.remove_event(eid)
+            return ""
+        step = float(world.sc["meta"]["step_s"])
+        if ln["t_s"] > horizon + 1e-9:                # still to come: gone from its own instant
+            t_eff = float(ln["t_s"])
+        else:                                        # under way (a burn): cut short at the effective instant
+            t_eff = le.effective_t(horizon, horizon, step)
+        ev = le.remove_event(nxt[0] + 1, ln, t_eff)
+        try:
+            with world.worker.lock:
+                st.inject(ev)
+        except ValueError as exc:
+            return f"removal refused: {exc}"
+        nxt[0] += 1
         world._view()
         with look_w.lock:
-            look.cancel(eid, upto=min(ev["t_s"] + world.lead, look.duration))
+            look.inject(ev, upto=min(t_eff + world.lead, look.duration))
         look_w.set_play(float(clock.t))
-        player.operator.remove_event(eid)
+        player.operator.record_event(ev)
         return ""
 
     lists_sent = None
     if look is not None:                             # (RTT-4: the display reads the look-ahead record)
         info["truth"], info["sc"] = look_rec.spec(), world.sc
+        info["lines"] = le_lines(world.stream)       # (RTT-5a3: the scenario's own manoeuvres from the start)
         lists_sent = _truth_lists(look, look_w)
         info["truth_lists"] = lists_sent
     send("ready", info)
@@ -273,7 +303,7 @@ def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid
                         cmd["play"] = m[0] == "play"
                     elif m[0] in ("classify", "characterise"):     # (MANUAL-ID / MANUAL-CHAR: one queue, in order)
                         cmd.setdefault("classify", []).append((int(m[1]), str(m[2] or ""), m[0]))
-                    elif m[0] in ("live_event", "cancel_event"):    # (RTT-5a: in the order sent)
+                    elif m[0] in ("live_event", "remove_line"):    # (RTT-5a: in the order sent)
                         cmd.setdefault("live", []).append(tuple(m))
             except queue.Empty:
                 pass
@@ -298,7 +328,6 @@ def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid
                         replanner.reset()            # (P6: the plan in progress dropped, t_nav's until the next)
                     t_sent = float(clock.t)
                     player.drain_export()
-                n_ops = len(player.operator.entries)
                 for tid, val, what in cmd.get("classify", ()):    # (MANUAL-ID / MANUAL-CHAR: applied and recorded
                     if what == "characterise":                        # at the engine's instant)
                         player.characterise(tid, val)
@@ -311,12 +340,8 @@ def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid
                     events_changed = True
                 if "seek" in cmd and world is not None:
                     events_changed = True              # (a seek back drops the live events after it)
-                if len(player.operator.entries) != n_ops or "seek" in cmd:
-                    from radar.loop import operator as lop
-                    try:                                       # (a seek: the actions after its instant dropped)
-                        player.operator.save(lop.path_of(path))
-                    except OSError as exc:                     # (never stops the play: said)
-                        send("progress", f"operator actions not saved: {exc}", -1.0)
+                # (M8, user 15 December 2026: the Player never writes next to the mission; the actions stay in
+                #  player.operator, in memory)
                 if cmd.get("play") is True and not clock.playing:
                     clock.play()
                 elif cmd.get("play") is False:
@@ -341,11 +366,13 @@ def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid
                 refused.clear()
             if events_changed and world is not None:
                 data["live_events"] = [dict(e) for e in world.stream.events]
+                data["lines"] = le_lines(world.stream)
                 data["sc"] = world.stream.sc
                 events_changed = False
             if world is not None:                    # (RTT-3: TRUTH LAG; the run's end brought in, ship lost)
                 data["truth_lag"] = bool(world.lag and clock.playing)
-                n_base += 1
+                data["horizon"] = float(player.judged_horizon())   # (RTT-5a2: the live draft's earliest instant)
+                n_base += 2
                 if world.done and world.duration < t_end_sent - 1e-9:
                     t_end_sent = clock.t_end_s = world.duration
                     data["t_end"] = t_end_sent

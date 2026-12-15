@@ -11,9 +11,10 @@ classification (identity) of a track (TAC DISP right-click menu, ui/common/sim_v
                              evaluation, cms/cms.py); False when the engine has no such track.
   OperatorLog                the actions of a play, each with the scenario instant the engine was at when it took it
                              ({"t_s", "track", "kind", "value"}; value "" = the manual identity / class removed). The
-                             Player records them (radar/loop/player.RadarPlayer.classify / characterise) and saves them
-                             next to the work file (path_of: <work file>.operator.json, version 2; a version 1 file,
-                             identities only, is still read); a headless run given them (sim/radar_run.run, operator=)
+                             Player records them (radar/loop/player.RadarPlayer.classify / characterise) in memory: it
+                             never writes next to the mission (user, 15 December 2026, M8: the actions go to the
+                             telemetry only, when there is one); a file of them (save / load, version 4; versions 1-3
+                             still read) is for a headless run given them (sim/radar_run.run, operator=), which
                              stops the engine exactly at each instant and applies them there (played = headless: the
                              engine's draws do not depend on its step sizes); the radar journal keeps those applied
                              (radar/loop/journal.py, op.*).
@@ -34,12 +35,13 @@ import json
 import os
 from typing import Dict, List, Optional, Sequence
 
-OPERATOR_FILE_VERSION = 3        # 1 (MANUAL-ID): {"t_s", "track", "identity"}; 2 (MANUAL-CHAR): {"t_s", "track",
+OPERATOR_FILE_VERSION = 4        # 1 (MANUAL-ID): {"t_s", "track", "identity"}; 2 (MANUAL-CHAR): {"t_s", "track",
 #                                  "kind", "value"} (a version 1 file is read as identities); 3 (RTT-5a): the
-#                                  ownship's live events (kinds TRUTH_KINDS, with "event")
-_READ_VERSIONS = (1, 2, 3)
+#                                  ownship's live events (kinds TRUTH_KINDS, with "event"); 4 (RTT-5a3, 15 December
+#                                  2026): kind "remove" (an item of the run taken away, truth/live_events.REMOVE)
+_READ_VERSIONS = (1, 2, 3, 4)
 KINDS = ("identity", "class")
-TRUTH_KINDS = ("manoeuvre", "attitude")          # RTT-5a: truth/live_events.KINDS
+TRUTH_KINDS = ("manoeuvre", "attitude", "remove")   # RTT-5a: truth/live_events.KINDS; RTT-5a3: REMOVE
 _EPS_S = 1e-9
 
 

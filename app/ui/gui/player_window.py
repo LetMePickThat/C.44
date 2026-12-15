@@ -63,8 +63,9 @@ class PlayerWindow(QMainWindow):
         right = self.view.info_panel.layout()
         right.insertWidget(right.indexOf(self.view.status_box.box), self.cells.box)
         self.cells.cellClicked.connect(lambda c: self.view.show_info_of(lambda: self.cells.info_text(c)))
-        from ui.common.live_events_panel import LiveEventsPanel
-        self.live = LiveEventsPanel(lambda: self.view.t, lambda: self.view.scenario_duration(), self)   # RTT-5a (B11)
+        from ui.common.live_events_panel import LiveEventsPanel, ViewNodeHost
+        self.live = LiveEventsPanel(lambda: self.view.t, lambda: self.view.scenario_duration(), self,   # RTT-5a (B11)
+                                    host=ViewNodeHost(self.view))                  # (RTT-5a2: the manoeuvre node)
         right.insertWidget(right.indexOf(self.cells.box), self.live.box)
         self.live.add_requested.connect(self.view.radar.add_live_event)
         self.live.cancel_requested.connect(self.view.radar.cancel_live_event)
@@ -113,7 +114,7 @@ class PlayerWindow(QMainWindow):
         else:
             self.menu.insertMenu(self.menu.actions()[-1], self.model_menu)
         self._live_act = (tools if tools is not None else self.menu).addAction(   # RTT-5a (B9)
-            "Add ownship manoeuvre...", self.live.open_dialog)
+            "Add ownship manoeuvre...", lambda: self.live.open_dialog())
         self._live_act.setEnabled(False)
         split = QSplitter(Qt.Horizontal)
         from ui.common.alarms_panel import AlarmsPanel
@@ -244,6 +245,7 @@ class PlayerWindow(QMainWindow):
         self.view.stop_radar()
         self._live_enabled(False)
         self.live.set_events([])
+        self.live.set_lines([])
         self.path = path
         self.file_label.setText(os.path.basename(path))
         self.setWindowTitle(f"{TITLE} - {os.path.basename(path)}")
@@ -320,6 +322,7 @@ class PlayerWindow(QMainWindow):
         self._grow_key = (h["j_log"], h["epoch"], h["geo_n"], self.view.radar.lists_seq)
         self._grow.start()
         self._live_enabled(True)                     # (RTT-5a: the ownship's manoeuvres on a truth played live)
+        self.live.set_lines(self.view.radar.live_lines)   # (RTT-5a3: the scenario's own from the start)
 
     def _grow_truth(self) -> None:
         """RTT-4: the shared record's views renewed when it grew, was rewritten (seek back) or its lists changed."""
@@ -341,11 +344,15 @@ class PlayerWindow(QMainWindow):
         """RTT-5a: the ownship's live manoeuvres offered (the truth played live, the radar ready) or not."""
         self.live.set_enabled(on)
         self._live_act.setEnabled(on)
+        if not on and self.view.node.target is not None:   # (RTT-5a2: no draft node left on another run)
+            self.view.edit_manoeuvre(None)
+        self.view.node.enabled = on
 
     def _live_changed(self) -> None:
         """RTT-5a: the live events in force and the scenario holding them (the view's marks and attitudes)."""
         rd = self.view.radar
         self.live.set_events(rd.live_events)
+        self.live.set_lines(rd.live_lines)           # (RTT-5a3: the scenario's manoeuvres and the live ones)
         if rd.live_sc is not None and self.view.sc is not None:
             self.view.sc = rd.live_sc                # (taken by the next growth of the record: it follows each event)
 

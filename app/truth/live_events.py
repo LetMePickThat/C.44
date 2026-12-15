@@ -20,6 +20,20 @@ from the start (to the bit).
   apply(sc, ev)     a copy of the scenario with the event in it (the waypoint inserted in time order, B3)
   apply_all(sc, evs) the same for a list of events, in their order
   effective_t(t_req, horizon, step_s)  the effective instant (V7): the first step boundary at or after both
+  REMOVE   (RTT-5a3, user 15 December 2026) {"kind": "remove", "t_s", "item": {"ref": a LINE's ref, "type": the
+            item's type, "t_s": the item's instant}}: an item of the scenario or a live one taken away (M5-M7); its
+            instant at the item's own (the item still to come: it is gone), or later for a burn under way (cut
+            short there, M4 as amended by the user: a burn under way is stopped by removing its line); type and
+            instant checked against the item (M6: a replay on another scenario never removes another item)
+  LINE     {"key": "plan:manoeuvres:<k>" | "plan:attitude:<k>" (the item's index in the scenario's own list) |
+            "live:<id>", "ref": {"src": "plan", "list", "index"} | {"src": "live", "id"}, "kind": "manoeuvre" |
+            "attitude", "t_s", "end_s" (a burn's end; the instant for the others), "item": as an event's}: the
+            ownship's impulses, burns and waypoints of the run (lines(): the Player's OWNSHIP MANOEUVRES, every one
+            alike, M2 as amended: no origin shown)
+  check_remove(base, events, ev)  the problems of a REMOVE against the run of base with events
+  lines(base, events)             the LINEs of that run, in time order
+  draft(item, t_s) / from_draft(m)    the manoeuvre node's draft (RTT-5a2: the scenario's manoeuvre format with its
+                    t_s, edited in place by ui/common/maneuver_node.py) from and back to (t_asked_s, item)
 
 Limits (B7, B8): no bound on a burn's acceleration nor an impulse, as in the scenario editor (user, 15 December 2026:
 B7 option c, until the coupled-thrust lot gives the ship a maximum thrust); a waypoint's rate at most
@@ -36,6 +50,7 @@ from . import attitude as att
 from . import scenario as scn
 
 KINDS = ("manoeuvre", "attitude")
+REMOVE = "remove"                                         # RTT-5a3: an item of the run taken away
 MANOEUVRE_TYPES = ("impulse", "burn")                    # B1
 ATTITUDE_TYPES = tuple(t for t in att.TYPES if t != "target")   # B2, B4
 FRAMES = ("rtn", "pnr", "inertial")
@@ -114,6 +129,7 @@ def check(sc: dict, ev: dict) -> List[str]:
 
 
 def _with_waypoint(wps: List[dict], t: float, item: dict) -> List[dict]:
+    """A copy of the waypoints with item at t (for the checks)."""
     w = copy.deepcopy(item)
     w["t_s"] = float(t)
     out = [copy.deepcopy(x) for x in wps if float(x["t_s"]) < t] + [w] + \
@@ -122,26 +138,134 @@ def _with_waypoint(wps: List[dict], t: float, item: dict) -> List[dict]:
     return out
 
 
+def _key(ref: dict) -> str:
+    return f"plan:{ref['list']}:{int(ref['index'])}" if ref.get("src") == "plan" else f"live:{int(ref['id'])}"
+
+
+def _build(sc: dict, evs: List[dict]) -> tuple:
+    """A copy of sc with the events, in their order, and the items of the run by their LINE key (the scenario's own
+    impulses, burns and waypoints, then the live ones): (scenario, {key: the item's dict in the copy}). ValueError for
+    a REMOVE of an item not in the run."""
+    s = copy.deepcopy(sc)
+    ship = s["ship"]
+    ms = ship.setdefault("manoeuvres", [])
+    refs = {f"plan:manoeuvres:{k}": m for k, m in enumerate(ms) if m.get("type") in MANOEUVRE_TYPES}
+    refs.update({f"plan:attitude:{k}": w for k, w in enumerate(ship.get("attitude", []))})
+    for ev in evs:
+        item = ev["item"]
+        if ev["kind"] == REMOVE:
+            key = _key(item["ref"])
+            obj = refs.pop(key, None)
+            if obj is None:
+                raise ValueError(f"no item {key} in the run")
+            if float(ev["t_s"]) > float(obj["t_s"]) + _EPS:      # (a burn under way: cut short at the event)
+                obj["duration_s"] = float(ev["t_s"]) - float(obj["t_s"])
+                refs[key] = obj
+            else:
+                lst = ship["attitude"] if "attitude" in obj else ms
+                lst[:] = [x for x in lst if x is not obj]
+        elif ev["kind"] == "manoeuvre":
+            m = copy.deepcopy(item)
+            m["t_s"] = float(ev["t_s"])
+            m.setdefault("frame", "rtn")
+            ms.append(m)
+            refs[f"live:{int(ev['id'])}"] = m
+        else:
+            w = copy.deepcopy(item)
+            w["t_s"] = float(ev["t_s"])
+            att.normalise([w])
+            wps = ship["attitude"]
+            k = next((j for j, x in enumerate(wps) if float(x["t_s"]) > w["t_s"]), len(wps))
+            wps.insert(k, w)                                       # (B3: the later waypoints kept)
+            refs[f"live:{int(ev['id'])}"] = w
+    return s, refs
+
+
 def apply(sc: dict, ev: dict) -> dict:
     """A copy of sc with the event in it: a manoeuvre appended to the ship's, a waypoint inserted in time order
-    (B3: the scenario's later waypoints kept)."""
-    s = copy.deepcopy(sc)
-    item = ev["item"]
-    if ev["kind"] == "manoeuvre":
-        m = copy.deepcopy(item)
-        m["t_s"] = float(ev["t_s"])
-        m.setdefault("frame", "rtn")
-        s["ship"].setdefault("manoeuvres", []).append(m)
-    else:
-        s["ship"]["attitude"] = _with_waypoint(s["ship"]["attitude"], float(ev["t_s"]), item)
-    return s
+    (B3: the scenario's later waypoints kept). (A REMOVE needs the events before it: apply_all.)"""
+    return _build(sc, [ev])[0]
 
 
 def apply_all(sc: dict, evs: List[dict]) -> dict:
     """sc with every event of evs, in their order."""
-    for ev in evs:
-        sc = apply(sc, ev)
-    return sc
+    return _build(sc, evs)[0]
+
+
+def lines(sc: dict, evs: List[dict]) -> List[dict]:
+    """The LINEs of the run of sc with evs (the ownship's impulses, burns and waypoints), in time order."""
+    _s, refs = _build(sc, evs)
+    out = []
+    for key, obj in refs.items():
+        if key.startswith("live:"):
+            ref = {"src": "live", "id": int(key[5:])}
+        else:
+            _p, lst, k = key.split(":")
+            ref = {"src": "plan", "list": lst, "index": int(k)}
+        t = float(obj["t_s"])
+        if "attitude" in obj:
+            kind, item = "attitude", {"rate_dps": float(obj.get("rate_dps", 0.0)),
+                                      "attitude": copy.deepcopy(obj["attitude"])}
+            end = t
+        else:
+            kind, item = "manoeuvre", {k: copy.deepcopy(v) for k, v in obj.items() if k != "t_s"}
+            item.setdefault("frame", "rtn")
+            end = t + (float(obj["duration_s"]) if obj["type"] == "burn" else 0.0)
+        out.append({"key": key, "ref": ref, "kind": kind, "t_s": t, "end_s": end, "item": item})
+    out.sort(key=lambda ln: (ln["t_s"], ln["key"]))
+    return out
+
+
+def remove_event(eid: int, line: dict, t_s: float) -> dict:
+    """A REMOVE of the LINE line at t_s (its own instant, or later to cut a burn under way short)."""
+    return event(eid, REMOVE, t_s, t_s, {"ref": dict(line["ref"]), "type": line["item"].get("type", "waypoint"),
+                                         "t_s": float(line["t_s"])})
+
+
+def check_remove(sc: dict, evs: List[dict], ev: dict) -> List[str]:
+    """The problems of a REMOVE against the run of sc with evs (M4, M6): the item in the run, of the type and instant
+    the event names, still to come at the event's instant, or a burn under way then."""
+    item = ev.get("item")
+    if not isinstance(item, dict) or not isinstance(item.get("ref"), dict):
+        return ["remove: item with a ref needed"]
+    duration = float(sc["meta"]["duration_s"])
+    t = float(ev["t_s"])
+    if not (0.0 < t < duration):
+        return [f"the instant must lie in ]0, {duration:g}[ s"]
+    key = _key(item["ref"])
+    ln = next((x for x in lines(sc, evs) if x["key"] == key), None)
+    if ln is None:
+        return [f"no item {key} in the run (already removed?)"]
+    if ln["item"].get("type", "waypoint") != item.get("type") or abs(ln["t_s"] - float(item.get("t_s", -1.0))) > 1e-6:
+        return [f"item {key} is not the one named (type or instant differ)"]
+    if t < ln["t_s"] - _EPS:
+        return [f"the removal cannot come before the item ({ln['t_s']:g} s)"]
+    if t > ln["t_s"] + _EPS and not (ln["item"].get("type") == "burn" and t < ln["end_s"] - _EPS):
+        return [f"item {key} already executed ({ln['t_s']:g} s)"]
+    return []
+
+
+def draft(item: dict, t_s: float) -> dict:
+    """The manoeuvre node's draft of a manoeuvre item (RTT-5a2): the scenario's manoeuvre with its instant."""
+    m = {"type": item["type"], "frame": item.get("frame", "pnr"), "t_s": float(t_s)}
+    if m["type"] == "impulse":
+        m["dv_mps"] = [float(x) for x in item.get("dv_mps", (0.0, 0.0, 0.0))]
+    else:
+        m.update(accel_mps2=[float(x) for x in item.get("accel_mps2", (0.0, 0.0, 0.0))],
+                 duration_s=float(item.get("duration_s", 10.0)))
+    return m
+
+
+def from_draft(m: dict) -> tuple:
+    """(t_asked_s, item) of a draft; N4: ValueError for a zero vector (no empty manoeuvre in the journal)."""
+    key = "dv_mps" if m["type"] == "impulse" else "accel_mps2"
+    vec = [float(x) for x in m.get(key, (0.0, 0.0, 0.0))]
+    if not any(abs(x) > 0.0 for x in vec):
+        raise ValueError("the manoeuvre's vector is zero")
+    item = {"type": m["type"], "frame": m.get("frame", "pnr"), key: vec}
+    if m["type"] == "burn":
+        item["duration_s"] = float(m["duration_s"])
+    return float(m["t_s"]), item
 
 
 def first_t(evs: List[dict]) -> Optional[float]:

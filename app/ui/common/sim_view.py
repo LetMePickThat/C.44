@@ -4148,10 +4148,12 @@ class SimView(QWidget):
 
     def edit_manoeuvre(self, row_id: Optional[str], owner: Optional[dict] = None, m: Optional[dict] = None,
                        on_edit: Optional[Callable[[bool], None]] = None,
-                       on_release: Optional[Callable[[], None]] = None) -> None:
+                       on_release: Optional[Callable[[], None]] = None,
+                       t_min: Optional[Callable[[], float]] = None) -> None:
         """The manoeuvre chosen in the editor (ui/common/maneuver_node.py): its node on the path of the body row_id;
-        on_release() when a click in the view lets it go; None: no node."""
-        self.node.set_target(row_id, owner, m, on_edit, on_release)
+        on_release() when a click in the view lets it go; None: no node. t_min: the live mode (the Player's draft,
+        RTT-5a2), the earliest instant the node may take."""
+        self.node.set_target(row_id, owner, m, on_edit, on_release, t_min)
         if self.truth is not None:
             self._draw_frame()
 
@@ -5696,7 +5698,8 @@ class SimView(QWidget):
         """While the run shown is behind the manoeuvres' changes (user, 8 November 2026: the boxes follow the node as
         it is pulled, not the full propagation that comes after): the node's body row, its path on the truth's
         records with the node's real-time preview from its start on (km, km/s), and that preview. None otherwise."""
-        if self.truth is None or self.node.edits == getattr(self, "_run_edits", self.node.edits):
+        if (self.truth is None or self.node.edits == getattr(self, "_run_edits", self.node.edits)
+                or not self.node.replaces_path):          # (RTT-5a2: a live draft leaves the truth's values shown)
             return None
         i = self.node.row()
         c = self.node._preview() if i is not None else None
@@ -5994,7 +5997,8 @@ class SimView(QWidget):
                               "trail", line_width=3)
         if self.cb_planned.isChecked():               # from t to the run's end, OWNSHIP's thicker
             own = np.array([len(g) == 1 and g[0] == 0 for g in groups], bool)
-            mine = np.array([len(g) == 1 and g[0] == self.node.row() for g in groups], bool)   # its live path
+            nrow = self.node.row() if self.node.replaces_path else None   # (a live draft: the truth's path kept)
+            mine = np.array([len(g) == 1 and g[0] == nrow for g in groups], bool)   # its live path
             keep = [k for k in range(len(groups)) if not own[k] and not mine[k]]
             self._truth_lines(f"{DYN}planned", [groups[k] for k in keep], rgb[keep], self.t, self.t_known(),
                               "planned", line_width=1.5)
@@ -6099,7 +6103,8 @@ class SimView(QWidget):
             sel = (g.t_s >= self.t - self.sp_trail.value()) & (g.t_s <= self.t)
             self._ship_lines(f"{DYN}trails", cols, rgb, sel, "trail", line_width=2)
         if self.cb_planned.isChecked():               # the records from t to the run's end
-            keep = [kk for kk, gr in enumerate(groups) if not (len(gr) == 1 and gr[0] == self.node.row())]
+            nrow = self.node.row() if self.node.replaces_path else None
+            keep = [kk for kk, gr in enumerate(groups) if not (len(gr) == 1 and gr[0] == nrow)]
             self._ship_lines(f"{DYN}planned", [cols[kk] for kk in keep], rgb[keep], g.t_s >= self.t, "planned",
                              line_width=1.5)
         self.node.draw()
@@ -6819,7 +6824,7 @@ class SimView(QWidget):
         tr = self.truth
         r, v = tr.r_km[:, rows].copy(), tr.v_kms[:, rows].copy()
         pre = None
-        row = self.node.row()
+        row = self.node.row() if self.node.replaces_path else None   # (RTT-5a2: a live draft changes no value)
         at = np.flatnonzero(rows == row) if row is not None else ()
         if len(at):
             pre = self.node._preview()

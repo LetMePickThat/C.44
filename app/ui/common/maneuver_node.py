@@ -16,7 +16,11 @@ games' node): the impulse or burn chosen in the editor's manoeuvre list sits as 
     the full propagation replaces it once the edit is over (the editor's validation, then the view's automatic
     propagation);
   - global view and ship view (there the path relative to the ship in its frame at each instant; no node for the
-    ship's own manoeuvres, the ship being the view's centre; none in the full range projection either).
+    ship's own manoeuvres, the ship being the view's centre; none in the full range projection either);
+  - live (the Player, RTT-5a2, user 15 December 2026): a draft manoeuvre of the ownship on the truth propagated live;
+    the preview starts at the instant played (the manoeuvres still to come and the draft), the truth's planned path
+    stays drawn (N6: the preview is approximate), the node never goes before t_min() (the engine's judged horizon,
+    V7): caught up by it, it is pushed along (N3).
 The node keeps NODE_PX on screen (x the UI size) whatever the zoom.
 """
 from __future__ import annotations
@@ -100,18 +104,37 @@ class NodeTool:
     # ------------------------------------------------------------------ the manoeuvre edited
     def set_target(self, row_id: Optional[str], owner: Optional[dict] = None, m: Optional[dict] = None,
                    on_edit: Optional[Callable[[bool], None]] = None,
-                   on_release: Optional[Callable[[], None]] = None) -> None:
+                   on_release: Optional[Callable[[], None]] = None,
+                   t_min: Optional[Callable[[], float]] = None) -> None:
         """The manoeuvre m (a dict of the editor's scenario, edited in place) of the body row_id ("ship", an object
         id, "<group>#0"), owner its scenario entry; on_edit(final) after each change by the node (final: the drag is
         over); on_release() when the view lets the manoeuvre go (a click on another body or on nothing). None: no
-        node."""
+        node. t_min: the live mode (the Player): the earliest instant the node may take (called at each frame)."""
         self._stop_drag()
         self._glyph = self._screen = None                # (a camera change must not draw the former node)
         if not self.enabled:
             row_id = None
-        self.target = (dict(row_id=row_id, owner=owner, m=m, on_edit=on_edit, on_release=on_release)
+        self.target = (dict(row_id=row_id, owner=owner, m=m, on_edit=on_edit, on_release=on_release, t_min=t_min)
                        if row_id is not None and m is not None and m.get("type") in ("impulse", "burn") else None)
         self.invalidate()
+
+    @property
+    def live(self) -> bool:
+        """A draft manoeuvre on the truth propagated live (the Player): the truth's paths stay drawn."""
+        return self.target is not None and self.target.get("t_min") is not None
+
+    @property
+    def replaces_path(self) -> bool:
+        """The node's preview stands for its body's planned path (the editor), not beside it (live)."""
+        return self.target is not None and not self.live
+
+    def t_min(self) -> float:
+        """The earliest instant the node may take: the instant shown, and in the live mode the engine's judged
+        horizon."""
+        lo = float(self.v.t)
+        if self.live:
+            lo = max(lo, float(self.target["t_min"]()))
+        return lo
 
     def invalidate(self) -> None:
         """The values or the run changed: the preview is computed again at the next frame."""
@@ -176,7 +199,11 @@ class NodeTool:
         return float(tr.t_s[k]), tr.r_km[k, i].copy(), tr.v_kms[k, i].copy()
 
     def _t_from(self, ms: List[dict]) -> float:
-        """The earliest time any manoeuvre of the body changes, now or in the run shown."""
+        """The earliest time any manoeuvre of the body changes, now or in the run shown. Live: the instant shown,
+        earlier when a burn of the draft's list is under way (the truth before is the run's)."""
+        if self.live:
+            ts = [float(m["t_s"]) for m in ms if m.get("type") in ("impulse", "burn")]
+            return min([float(self.v.t)] + ts)
         old = (self._run_owner() or {}).get("manoeuvres", [])
         ts = [float(m["t_s"]) for m in list(ms) + list(old) if m.get("type") in ("impulse", "burn")]
         return min(ts) if ts else self.v.scenario_duration()
@@ -228,6 +255,15 @@ class NodeTool:
         i = self.row()
         if i is None:
             return
+        if self.live and not self.dragging():          # (N3: the judged horizon caught the node up: pushed along)
+            lo = self.t_min()
+            m = self.target["m"]
+            if float(m["t_s"]) < lo - 1e-9:
+                m["t_s"] = round(lo, 3)
+                self.invalidate()
+                cb = self.target.get("on_edit")
+                if cb is not None:
+                    cb(False)
         c = self._preview()
         if c is None:
             return
@@ -451,7 +487,7 @@ class NodeTool:
         t0, r0, v0 = st
         ts, r, _v, _pre = prop.preview_path(tr.body, self._bodies(), r0, v0, t0, self.v.scenario_duration(), others,
                                             PREVIEW_STEP_S)
-        lo = max(self.v.t, float(tr.t_appear_s[i]))
+        lo = max(self.t_min(), float(tr.t_appear_s[i]))
         ks = np.flatnonzero(np.isfinite(tr.r_km[:, i, 0]) & (tr.t_s >= lo) & (tr.t_s < t0))
         rec = self._to_view(tr.t_s[ks], tr.r_km[ks, i]) if len(ks) else np.zeros((0, 3))
         keep = ts >= lo
@@ -473,5 +509,5 @@ class NodeTool:
         dist = np.linalg.norm(a + u[:, None] * ab - np.array([x, y]), axis=1)
         k = int(np.argmin(dist))
         t = base["t"][k] + u[k] * (base["t"][k + 1] - base["t"][k])
-        return float(np.clip(t, 0.0, self.v.scenario_duration()))
+        return float(np.clip(t, self.t_min() if self.live else 0.0, self.v.scenario_duration()))
 

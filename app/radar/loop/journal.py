@@ -16,7 +16,8 @@ file, sim/radar_run.py).
   op.*            one row per operator action applied (radar/loop/operator.py, MANUAL-ID / MANUAL-CHAR): t_s (its
                   instant), track, kind ("identity" or "class"), value ("" = the manual identity / class removed)
                   (version 8; version 7: t_s, track, identity, read as kind "identity"); version 9 (RTT-5a): the
-                  ownship's live events too, kind "manoeuvre" or "attitude", track -1, value the event in JSON
+                  ownship's live events too, kind "manoeuvre" or "attitude", track -1, value the event in JSON;
+                  version 10 (RTT-5a3): kind "remove" too (an item of the run taken away)
 The later steps (confirmations, tracks) add their own tables and raise JOURNAL_VERSION.
 """
 from __future__ import annotations
@@ -29,7 +30,7 @@ import numpy as np
 
 from .interface import INTERFACE_VERSION, Echo, Look
 
-JOURNAL_VERSION = 9              # 2 (RMPv2 R1 e): echo.path_loss_db; 3 (R1 f): det.*; 4 (gap E): det.job, conf.*,
+JOURNAL_VERSION = 10             # 2 (RMPv2 R1 e): echo.path_loss_db; 3 (R1 f): det.*; 4 (gap E): det.job, conf.*,
 #                                  the confirmation looks and their echoes with the others; 5 (gap F): trk.* (the
 #                                  track events), the track update looks with the confirmation looks; 6: det.dir_meas
 #                                  (the measured direction the plot shows, NaN when none; a version 5 journal is read
@@ -38,8 +39,9 @@ JOURNAL_VERSION = 9              # 2 (RMPv2 R1 e): echo.path_loss_db; 3 (R1 f): 
 #                                  2026): op.kind and op.value in place of op.identity (the operator's
 #                                  characterisation beside the classification; a version 7 journal's op.identity is
 #                                  read as kind "identity"); 9 (RTT-5a, 15 December 2026): the ownship's live
-#                                  events in op.* (value: the event in JSON, its text as long as needed)
-_READ_VERSIONS = (5, 6, 7, 8, 9)
+#                                  events in op.* (value: the event in JSON, its text as long as needed); 10
+#                                  (RTT-5a3, 15 December 2026): kind "remove" among them
+_READ_VERSIONS = (5, 6, 7, 8, 9, 10)
 _LOOK_FIELDS = ("look_id", "t_s", "face", "band", "dir_ship", "freq_ghz", "pol", "waveform", "hpbw_deg")
 _ECHO_FIELDS = ("look_id", "range_km", "range_rate_mps", "off_u_deg", "off_v_deg", "rcs_dbsm", "snr_db", "path_loss_db")
 

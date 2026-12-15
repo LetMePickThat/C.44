@@ -167,6 +167,8 @@ class RadarLayer(QObject):
         self.t_end: Optional[float] = None          # (the run's end brought in: ship lost)
         self.live_events: list = []                 # RTT-5a: the ownship's live events in force (truth/live_events.py)
         self.live_sc: Optional[dict] = None         # ... and the scenario holding them (None: none yet)
+        self.live_lines: list = []                  # RTT-5a3: the lines of OWNSHIP MANOEUVRES (truth/live_events.LINE)
+        self.horizon = 0.0                          # RTT-5a2: the engine's judged horizon (V7), at the last turn
         self._timer = QTimer(self)                  # (the messages read between two frames too)
         self._timer.setInterval(15)
         self._timer.timeout.connect(self._pump)
@@ -192,6 +194,7 @@ class RadarLayer(QObject):
                         self.perf.add(name, w, c)
                 if "live_events" in data:           # (RTT-5a: before the seek filter, never lost)
                     self.live_events, self.live_sc = list(data["live_events"]), data.get("sc")
+                    self.live_lines = list(data.get("lines", self.live_lines))
                     self.live_events_changed.emit()
                 if "event_refused" in data:
                     self.event_refused.emit(str(data["event_refused"]))
@@ -209,6 +212,7 @@ class RadarLayer(QObject):
                     self.truth_lists = data["truth_lists"]
                     self.lists_seq += 1
                 self.truth_lag = bool(data.get("truth_lag", False))
+                self.horizon = float(data.get("horizon", data["t"]))   # (RTT-5a2: the engine's judged horizon)
                 if "t_end" in data:
                     self.t_end = float(data["t_end"])
                 self.player.take(data)
@@ -379,6 +383,7 @@ class RadarLayer(QObject):
             self.shared = SharedReader(info["truth"])
             self.truth_lists = dict(info.get("truth_lists") or {})
             self.lists_seq += 1
+        self.live_lines = list(info.get("lines") or [])   # (RTT-5a3: the scenario's manoeuvres from the start)
         self.player = _Mirror()
         self._t = float(info["t"])
         self._pace = (info["speed"], None, False)
@@ -430,6 +435,8 @@ class RadarLayer(QObject):
             self.shared = None
         self.truth_lists, self.truth_lag, self.t_end = {}, False, None
         self.live_events, self.live_sc = [], None
+        self.live_lines = []
+        self.horizon = 0.0
         self.setup = self.player = None
         self._plan = self._replan = None
         self._drift = (None, None)
@@ -463,9 +470,10 @@ class RadarLayer(QObject):
         the earliest (the engine sets its effective instant: ui/common/radar_process.py)."""
         self._send("live_event", str(kind), float(t_asked_s), dict(item))
 
-    def cancel_live_event(self, eid: int) -> None:
-        """RTT-5a: a live event not played yet removed."""
-        self._send("cancel_event", int(eid))
+    def cancel_live_event(self, key: str) -> None:
+        """RTT-5a3: a line of OWNSHIP MANOEUVRES taken away (truth/live_events.LINE key: a scenario item or a live
+        one, still to come or a burn under way)."""
+        self._send("remove_line", str(key))
 
     def seek(self, t_s: float) -> None:
         if self._proc is None:

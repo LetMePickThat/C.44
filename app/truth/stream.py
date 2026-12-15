@@ -110,9 +110,11 @@ class TruthStream:
         scenario with it taken up from the last checkpoint strictly before t_s (the record before t_s unchanged, the
         run after it the run of the scenario holding the event from the start), epoch bumped, then advanced up to
         upto (default: the record's end before the event, so that the readers lose nothing). Raises ValueError with
-        the problems when the event cannot be added. Returns t_avail."""
+        the problems when the event cannot be added. RTT-5a3: a REMOVE takes an item of the run away (cut short for
+        a burn under way). Returns t_avail."""
         from truth import live_events as le
-        err = le.check(self.sc, ev)
+        err = (le.check_remove(self.base_sc, self.events, ev) if ev.get("kind") == le.REMOVE   # (RTT-5a3)
+               else le.check(self.sc, ev))
         if err:
             raise ValueError("; ".join(err))
         if any(e["id"] == ev["id"] for e in self.events):

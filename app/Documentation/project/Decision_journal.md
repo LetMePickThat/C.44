@@ -4187,3 +4187,61 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   test_live_event_dropped_by_a_seek_back_or_cancelled, test_live_event_checks,
   test_world_with_live_events_answers_as_the_scenario_holding_them; version checks of tests/test_track.py updated
   (journal 9, operator file 3).
+
+### 15 December 2026 -- RTT-5a2: the manoeuvre node in the Player (user)
+- User: "Accepted wholesale" for N1-N8, then for the node's harmonisation with the rest of the UI U1-U9 (U1, neutral
+  handles, over U1b).
+- N1 "Place on path" in the propulsive page of the dialog, now not modal: a draft and its node on the ownship's
+  planned path of the global view; the dialog and the node show the same values each way. N2 a draft "now" starts at
+  the instant shown + 60 s (DRAFT_LEAD_S, [D]). N3 the play goes on; the node never goes before the engine's judged
+  horizon (sent in each turn, RadarLayer.horizon); caught up, it is pushed along and the dialog says so. N4 a zero
+  vector is refused at Apply (no empty manoeuvre in the journal). N5 "Edit..." on an event still to come: Apply
+  cancels it and adds the new one (new id, both in the journal; no new engine command). N6 while the draft is edited
+  the preview (prop.preview_path: the ship alone under the run's gravity, from the instant shown, with its manoeuvres
+  still to come and the draft) is drawn beside the truth's planned path, which stays (no value of the Info panel
+  taken from the preview); after Apply, PREDICTING as RTT-5a. N7 the editor's node settings, no new parameter. N8 one
+  fast test.
+- U1-U9 (the second commit of the lot): handles in TEXT at rest, FOCUS when hovered or pulled (no amber / red as
+  decoration); ring in LINE_2, its colour giving the state (draft FOCUS, applied and still to come SELECT, refused or
+  caught up CAUTION); the value as a data box (VIEW_TEXT_PX, values in DATA, capitals: DV, P N R, T, IN); the preview
+  dashed thin in FOCUS; the Player's live manoeuvres still to come marked on PLN TRAJ (SELECT, a click selects it in
+  the list) and the judged horizon marked LOCKED (TEXT_3); line widths as PLN TRAJ; the dialog and the editor's box
+  with the same keys and vector boxes.
+- Code (first commit): ui/common/maneuver_node.py (live mode: set_target(t_min=), live / replaces_path, the preview
+  from the instant shown, the node pushed by the horizon, the ring clamped), ui/common/sim_view.py (a live draft keeps
+  the truth's path and values; edit_manoeuvre(t_min=)), ui/common/radar_process.py (turn key horizon),
+  ui/common/radar_layer.py (horizon), truth/live_events.py (draft, from_draft), ui/common/live_events_panel.py
+  (ViewNodeHost, dialog not modal, Place on path, Apply / Discard, Edit...), ui/gui/player_window.py. No model value
+  changed, no new parameter.
+- Tests passed 15 December 2026: tests/test_stream.py test_live_manoeuvre_from_a_node_draft_edited (A1); the editor's
+  node tests/test_sim.py test_manoeuvre_node (A2), test_pnr_frame_and_node_preview (A3); tests/test_loop.py
+  test_player_export_to_display (A4). On-screen check of N1-N8 by the user: OK.
+
+### 15 December 2026 -- RTT-5a3: the scenario's manoeuvres in OWNSHIP MANOEUVRES, the Player writes nothing (user)
+- User, after the on-screen check of RTT-5a2 N1-N8 ("5a2 OK, one detail"): the manoeuvres prepared in the mission
+  editor must be shown and editable in the Player's OWNSHIP MANOEUVRES too. Proposal M1-M9 "accepted wholesale, but":
+  - M2 amended: no mention of a manoeuvre's origin (scenario or live);
+  - M3 amended: the initial attitude (the waypoint at t = 0) not shown;
+  - M4 amended: the past cannot be cancelled, but a burn under way can: removing its line stops it (cut short at the
+    effective instant, the first sim.step_s boundary at or after the engine's judged horizon);
+  - lines disappear from the list once the manoeuvre is executed (an impulse or a waypoint at its instant, a burn at
+    its end);
+  - M8 amended: the Player never writes the operator's actions next to the mission (no more <work file>.operator.json,
+    for the manual identities / classes too); they go to the telemetry only, when there is one (a radar journal: none
+    is written by the Player). The mission files are never changed by the Player.
+- Accepted as proposed: M1 the propulsive manoeuvres (impulse, burn) and the attitude waypoints of the scenario in the
+  same list, in time order; M5 Edit... on any line (with the node for a propulsive one): Apply takes it away, then adds
+  the new live one (both events journalled); M6 a scenario item named by its index in the scenario's own list, its
+  type and instant checked again (a replay on another scenario never removes another item); M7 the truth taken up
+  from the checkpoint before the removal (a waypoint taken away: the one before stays in force); M8 operator action
+  file version 4 (kind "remove"), radar journal version 10; M9 one fast test.
+- Code: truth/live_events.py (REMOVE events, LINE, lines(), check_remove(), remove_event(); apply / apply_all rebuilt
+  on one copy holding the items by their line key: the same scenarios as before for additions),
+  truth/stream.TruthStream.inject (a REMOVE checked against the base scenario and the events), ui/common/radar_process.py
+  (command remove_line in place of cancel_event: a live line still to come is cancelled as never taken, any other by a
+  REMOVE; turn and ready keys "lines"; the save of the operator's actions removed), radar/loop/operator.py (v4, kind
+  remove), radar/loop/journal.py (v10), ui/common/radar_layer.py (live_lines, cancel_live_event(key)),
+  ui/common/live_events_panel.py (the lines still to come, no origin, Edit / Cancel on any line, a burn under way
+  marked), ui/gui/player_window.py. No model value changed, no new parameter.
+- Tests passed 15 December 2026: tests/test_stream.py test_scenario_manoeuvres_removed_cut_short_or_replaced_live;
+  tests/test_track.py version checks (operator file 4, journal 10); with A1-A4 (RTT-5a2).

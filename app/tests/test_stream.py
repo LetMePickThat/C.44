@@ -392,6 +392,98 @@ def test_live_event_checks():
     assert abs(le.effective_t(13.04, 12.2, 0.1) - 13.1) < 1e-9          # an asked instant later: its step
 
 
+def test_live_manoeuvre_from_a_node_draft_edited():
+    """RTT-5a2 (N4, N5, N8): a node draft back to an event (zero vector refused), passing the checks; an event edited
+    (cancelled, the new one added) ends on the run of the scenario holding the new one alone (to the bit)."""
+    import pytest
+    from truth import live_events as le
+    sc = _scenario()
+    m = le.draft({"type": "burn", "frame": "pnr"}, 150.0)
+    with pytest.raises(ValueError):
+        le.from_draft(m)                                  # (N4: a zero vector)
+    m["accel_mps2"] = [0.5, 0.0, -0.2]                    # (as the node's handles leave it)
+    m["t_s"] = 160.0                                      # (its ring dragged)
+    t_req, item = le.from_draft(m)
+    assert t_req == 160.0 and item == {"type": "burn", "frame": "pnr", "accel_mps2": [0.5, 0.0, -0.2],
+                                       "duration_s": 10.0}
+    assert le.draft(item, t_req) == m                     # (the round trip: the dialog's boxes and the node agree)
+    old, new = _impulse(), le.event(3, "manoeuvre", t_req, t_req, item)
+    assert le.check(sc, new) == []
+    st = TruthStream(sc)
+    st.advance_to(140.0)
+    st.inject(old)
+    st.cancel(old["id"])                                  # (N5: Apply on an edited event)
+    st.inject(new)
+    assert [e["id"] for e in st.events] == [3]
+    st.advance_to(st.duration)
+    _same(st.truth(), prop.propagate(le.apply_all(sc, [new])))
+
+
+def test_scenario_manoeuvres_removed_cut_short_or_replaced_live():
+    """RTT-5a3 (M4-M7, M9): the lines of the run (the scenario's own and the live ones); the scenario's burn taken away
+    before it starts, replaced by a live impulse, cut short while under way: each run equal to the bit to the scenario
+    written that way; a seek back before a removal drops it; the removals refused (executed, not the item named, gone
+    already)."""
+    import copy
+    import pytest
+    from truth import live_events as le
+    sc = _scenario()
+    keys = [ln["key"] for ln in le.lines(sc, [])]
+    assert keys == ["plan:attitude:0", "plan:manoeuvres:0"]
+    burn = le.lines(sc, [])[1]
+    assert burn["end_s"] == 256.0 and burn["item"]["type"] == "burn"
+    no_burn = copy.deepcopy(sc)
+    no_burn["ship"]["manoeuvres"] = []
+    # taken away before it starts, then replaced by a live impulse (M5)
+    st = TruthStream(sc)
+    st.advance_to(200.0)
+    before = st.truth()
+    t_ref, r_ref = before.t_s.copy(), before.r_km.copy()
+    rm = le.remove_event(1, burn, 250.0)
+    assert le.check_remove(sc, [], rm) == []
+    st.inject(rm)
+    j = int(np.searchsorted(t_ref, 250.0, side="right"))
+    assert np.array_equal(st.truth().r_km[:j], r_ref[:j], equal_nan=True)   # (the record before it unchanged)
+    imp = _impulse(eid=2, t=260.0)
+    st.inject(imp)
+    assert [ln["key"] for ln in le.lines(sc, st.events)] == ["plan:attitude:0", "live:2"]
+    st.advance_to(st.duration)
+    _same(st.truth(), prop.propagate(le.apply(no_burn, imp)))
+    # cut short while under way (M4 as amended)
+    st2 = TruthStream(sc)
+    st2.advance_to(255.0)
+    cut = le.remove_event(1, burn, 253.0)
+    assert le.check_remove(sc, [], cut) == []
+    st2.inject(cut)
+    ln = next(x for x in le.lines(sc, st2.events) if x["key"] == "plan:manoeuvres:0")
+    assert ln["end_s"] == 253.0
+    st2.advance_to(st2.duration)
+    short = copy.deepcopy(sc)
+    short["ship"]["manoeuvres"][0]["duration_s"] = 3.0
+    _same(st2.truth(), prop.propagate(short))
+    # a seek back before the removal drops it
+    st3 = TruthStream(sc)
+    st3.advance_to(200.0)
+    st3.inject(le.remove_event(1, burn, 250.0))
+    st3.seek(150.0)
+    assert st3.events == []
+    st3.seek(st3.duration)
+    _same(st3.truth(), prop.propagate(sc))
+    # refusals (M4, M6)
+    wp0 = le.lines(sc, [])[0]
+    assert "already executed" in le.check_remove(sc, [], le.remove_event(1, wp0, 10.0))[0]
+    assert "already executed" in le.check_remove(sc, [], le.remove_event(1, burn, 257.0))[0]
+    wrong = le.remove_event(1, burn, 250.0)
+    wrong["item"]["t_s"] = 240.0
+    assert "not the one named" in le.check_remove(sc, [], wrong)[0]
+    wrong = le.remove_event(1, burn, 250.0)
+    wrong["item"]["type"] = "impulse"
+    assert "not the one named" in le.check_remove(sc, [], wrong)[0]
+    assert "no item" in le.check_remove(sc, [rm], le.remove_event(3, burn, 250.0))[0]
+    with pytest.raises(ValueError):
+        TruthStream(sc).inject(le.remove_event(1, burn, 257.0))
+
+
 def test_world_with_live_events_answers_as_the_scenario_holding_them(tmp_path, monkeypatch):
     """RTT-5a (A13 3, played = headless): the radar's world on a stream given two live events during the play (the
     engine at 140 s, the events at 150 and 170 s) answers the radar exactly as the world of a work file whose scenario
