@@ -27,6 +27,12 @@ decimals (fmt_pc) and bars on a log scale from 0.01 % to 100 % (ticks at 0.1, 1 
 LOAD_WARN, red from LOAD_ALERT; heat amber from P5, red from P4 and at overheat; lost looks / tracks amber above 0;
 latency amber above req; attitude and sky amber above their alerts; top threat amber at level 2, red from 3.
 
+Layout (readability pass, user 15 December 2026): every block sized from its content and the font (its lines, its
+bar, the arc gauge's radius from its figure's width), one inner margin for all (IX, IY), legends left and values
+right-aligned in each block, the arrows only in the gaps between blocks; the COOLING legend leads its bus line; the
+ALL FACES column shown only when its blocks' contents fit (_col_need). The schematic is top-aligned in its box; when
+the box is taller than it needs, the arrows between the blocks lengthen (at most ARROW_GROW lines each).
+
 The static layer (frames, arrows, legends) is cached in a QPixmap per size; the values are drawn over it.
 """
 from __future__ import annotations
@@ -62,7 +68,7 @@ C_RF_S = QColor("#2f9a62")                  # the S band's RF line (the values' 
 C_RF_KU = QColor("#2f95aa")                 # the Ku band's RF line (cyan, darker)
 C_FLOW = QColor(T.LINE_2)                   # the data's flow (echoes, detections, confirmations)
 
-# a load amber from, red from; the tracks' lag shown above (tool.display.status_*, shared by the three views)
+# a load amber from, red from; the tracks' lag shown above (tool.display.status_*)
 LOAD_WARN = float(P.get("tool.display.status_load_warn"))
 LOAD_ALERT = float(P.get("tool.display.status_load_alert"))
 LAG_WARN_S = float(P.get("tool.display.status_lag_warn_s"))
@@ -70,14 +76,17 @@ SHED_TAG = {1: "P5", 2: "P4"}
 TREND_S = 60.0                              # s of wall time in the sparklines
 LOG_DECADES = 4                             # the log bars: 0.01 % .. 100 %
 
-PAD = 4
+# geometry, in the layout's base units (px at HMI SIZE 100 %; see _k)
+PAD = 4                                     # the schematic's outer margin
 GAP = 6                                     # between columns
-ARROW = 11                                  # the vertical room of an arrow between two blocks
+HALF_GAP = 3                                # between the two half blocks of a column (TX S / TX KU, PROC / MEM)
+IX = 4                                      # a block's inner margin, left and right
+IY = 3                                      # a block's inner margin, top and bottom
+ARROW = 12                                  # the least vertical room of an arrow between two blocks
+ARROW_GROW = 1.5                            # the box taller than needed: each arrow longer by at most this many lines
+N_GAPS = 6                                  # the arrows' gaps: bus > FACE > TX > PROC > DETECT > CONF > TRACKER
 BAR = 3
-ROW_H = {"head": 45, "tx": 36, "proc": 36, "det": 58, "conf": 60}
 ROWS = ("head", "tx", "proc", "det", "conf")
-ALL_MIN_CH = 11                             # the ALL FACES column only when every column holds this many characters
-ARC_R = 17                                  # the arc gauges' radius
 
 
 def _fin(x) -> bool:
@@ -198,7 +207,7 @@ def digest(name: str, load: Optional[dict], thermal: Optional[dict], rates: Opti
                 "look": sum(x["look"] for x in fs), "lost": sum(x["lost"] for x in fs),
                 "conf": sum(x["conf"] for x in fs),
                 "lat": max(lat, key=lambda qr: qr[0] / qr[1]) if lat else None,
-                # (RADAR STATUS V2: the rejections and eclipsed confirmations summed, the heat and shedding worst)
+                # (the rejections and eclipsed confirmations summed, the heat and shedding worst: not drawn today)
                 "rej": sum(x["rej"] for x in fs), "ecl": sum(x["ecl"] for x in fs), "heat": _max("heat"),
                 "shed": max(x["shed"] for x in fs), "over": overheat}
     d["carried_s"] = float(carried_s or 0.0)
@@ -223,16 +232,20 @@ class _Trend:
 
 
 class RadarSchematic(QWidget):
-    """The schematic view of RADAR STATUS. update_status takes the radar layer's raw figures (as RadarStatusPanel)."""
+    """The schematic of RADAR STATUS. update_status takes the radar layer's raw figures (see
+    radar_status.RadarStatusPanel.update_status)."""
 
     def __init__(self, parent: Optional[QWidget] = None):
         super().__init__(parent)
         self.setAttribute(Qt.WA_OpaquePaintEvent, True)
-        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        # its least height its content's; taller when its box gives room (the arrows lengthen, see _geom)
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Minimum)
         self._fm = QFontMetrics(self._base_font())
         self._d: Optional[dict] = None          # the digested figures; None: idle
         self._static: Optional[QPixmap] = None
         self._static_key = None
+        self._geo: Optional[dict] = None
+        self._geo_key = None
         self._trends: Dict[str, _Trend] = {k: _Trend() for k in
                                            ("tx_s", "tx_ku", "mem", "det", "fa", "conf", "tracks")}
         self._h = 0
@@ -281,8 +294,8 @@ class RadarSchematic(QWidget):
                       drift, plan_line, carried_s: float = 0.0, repaint: bool = True,
                       digested: Optional[dict] = None) -> None:
         """The raw figures (see radar_status.RadarStatusPanel.update_status). The trends are sampled at each call;
-        repaint False: digest and sample only (the table is shown). digested: digest()'s result of the same figures
-        when the caller already has it (RADAR STATUS V2 shares it)."""
+        repaint False: digest and sample only. digested: digest()'s result of the same figures when the caller
+        already has it."""
         d = digested if digested is not None else digest(name, load, thermal, rates, latency, track_stats, tracks,
                                                          drift, plan_line, carried_s)
         now = time.monotonic()
@@ -291,37 +304,37 @@ class RadarSchematic(QWidget):
             self._trends[k].add(now, a[k])
         self._trends["tracks"].add(now, (d["trk"] or {}).get("tracks", math.nan))
         self._d = d
-        self._set_height()
+        self._set_height()                      # (the plan's lines counted in the height)
         if repaint:
             self.update()
 
     # ------------------------------------------------------------------------------------------------- layout
-    def _set_height(self) -> None:
-        h = int(round(self._layout_height() * self._k()))
-        if h != self._h:
-            self._h = h
-            self.setFixedHeight(h)
-            self.updateGeometry()
+    def _arc_r(self) -> int:
+        """The arc gauges' radius: their figure ("0.00", "100") inside the ticks, whatever the font."""
+        return int(math.ceil(self._fm.horizontalAdvance("0.00") / 2.0)) + 4
 
-    def _tracker_h(self) -> int:
-        lh = self._fm.height()
-        return 3 + lh + 2 + BAR + 3 + 3 * lh + 2 + BAR + 3
+    def _rows_h(self) -> Dict[str, int]:
+        """Each block's height from its lines (and its bar, its arc gauge), in base units."""
+        lh, r = self._fm.height(), self._arc_r()
+        return {"head": max(2 * IY + 3 * lh, 2 * IY + 2 * r + 4 + int(math.ceil(lh / 2.0))),   # (arc + DEG under it)
+                "tx": 2 * IY + 2 * lh + 2 + BAR, "proc": 2 * IY + 2 * lh + 2 + BAR,
+                "det": 2 * IY + 4 * lh,
+                "conf": 2 * IY + 4 * lh + 2 + BAR,
+                "tracker": 2 * IY + lh + 2 + BAR + 3 + 3 * lh + 2 + BAR}
 
-    def _layout_height(self) -> int:
-        lh = self._fm.height()
-        if self._d is None:
-            return PAD + lh + PAD
-        n_plan = len(self._d["plan"]) + (0 if self._wide() else 1)       # (narrow: the ATT line too)
-        return (self._grid_top() + sum(ROW_H[r] for r in ROWS) + ARROW * (len(ROWS) - 1) + ARROW + 2
-                + self._tracker_h() + (6 + n_plan * (lh + 1) if n_plan else 0) + PAD)
-
-    def _grid_top(self) -> int:
-        lh = self._fm.height()
-        return PAD + lh + 8 + ARROW            # header line, the bus, its arrows
+    def _col_need(self) -> float:
+        """The least width of a column whose blocks hold their contents whole (FACE: its legend and figure beside the
+        arc gauge; TX / PROC: two half blocks of a legend or a figure; DETECT: a legend and a rate)."""
+        fm = self._fm
+        r = self._arc_r()
+        head = 2 * IX + max(fm.horizontalAdvance(t) for t in ("SKY dB", "T_NAV", "+0.00", "F0 OVH")) + 4 + 2 * (r + 3)
+        half = 2 * (2 * IX + max(fm.horizontalAdvance(t) for t in ("TX KU", "<.001%"))) + HALF_GAP
+        kv = 2 * IX + fm.horizontalAdvance("LOOK 8888.8")
+        return max(head, half, kv)
 
     def _wide(self) -> bool:
-        """The ALL FACES column shown: five columns of ALL_MIN_CH characters fit (else four, its ATT on a line)."""
-        return (self._lw() - 2 * PAD - 4 * GAP) / 5.0 >= self._fm.horizontalAdvance("M" * ALL_MIN_CH) + 6
+        """The ALL FACES column shown: five columns hold their contents (else four, its ATT on a line)."""
+        return (self._lw() - 2 * PAD - 4 * GAP) / 5.0 >= self._col_need()
 
     def _columns(self) -> List[Tuple[float, float]]:
         w = self._lw() - 2 * PAD
@@ -329,23 +342,66 @@ class RadarSchematic(QWidget):
         cw = (w - (n - 1) * GAP) / n
         return [(PAD + i * (cw + GAP), cw) for i in range(n)]
 
-    def resizeEvent(self, ev) -> None:
-        self._set_height()
-        super().resizeEvent(ev)
+    def _foot_lines(self) -> int:
+        if self._d is None:
+            return 0
+        return len(self._d["plan"]) + (0 if self._wide() else 1)       # (narrow: the ATT line too)
 
-    def _row_tops(self) -> Dict[str, int]:
-        y, out = self._grid_top(), {}
+    def _layout(self, gap: int) -> dict:
+        """The blocks' tops with this gap between them: {row: top}, "tracker", "rule", "foot", "total"."""
+        lh = self._fm.height()
+        rh = self._rows_h()
+        y = PAD + lh + 2 + lh + gap             # the header line, the bus line, its arrows
+        out: dict = {"bus_y": PAD + lh + 2 + lh // 2, "rh": rh, "gap": gap}
         for r in ROWS:
             out[r] = y
-            y += ROW_H[r] + ARROW
-        out["tracker"] = y + 2
+            y += rh[r] + gap
+        out["tracker"] = y
+        y += rh["tracker"] + 3
+        out["rule"] = y
+        y += 4
+        out["foot"] = y
+        n = self._foot_lines()
+        out["total"] = y + n * (lh + 1) + PAD
         return out
+
+    def _layout_height(self) -> int:
+        lh = self._fm.height()
+        if self._d is None:
+            return PAD + lh + PAD
+        return self._layout(ARROW)["total"]
+
+    def _geom(self) -> dict:
+        """The layout at the widget's size: the arrows lengthened evenly with the room beyond the least height."""
+        key = (self.width(), self.height(), self._fm.height(), self._k(), self._foot_lines())
+        if self._geo is None or self._geo_key != key:
+            lh = self._fm.height()
+            extra = max(0.0, self.height() / self._k() - self._layout(ARROW)["total"])
+            gap = ARROW + int(min(extra / N_GAPS, ARROW_GROW * lh))
+            self._geo, self._geo_key = self._layout(gap), key
+        return self._geo
+
+    def _set_height(self) -> None:
+        h = int(math.ceil(self._layout_height() * self._k()))
+        if h != self._h:
+            self._h = h
+            self.setMinimumHeight(h)
+            self.updateGeometry()
+
+    def resizeEvent(self, ev) -> None:
+        self._set_height()                      # (the ALL FACES column on or off: the ATT line)
+        super().resizeEvent(ev)
+
+    def _arc_centre(self, x: float, w: float, top: float) -> Tuple[float, float]:
+        r = self._arc_r()
+        return x + w - IX - r - 3, top + IY + r + 3
 
     # ------------------------------------------------------------------------------------------------- drawing
     def changeEvent(self, ev) -> None:
         if ev.type() == ev.FontChange:
             self._fm = QFontMetrics(self._base_font())
             self._static = None
+            self._geo = None
             self._set_height()
         super().changeEvent(ev)
 
@@ -361,7 +417,7 @@ class RadarSchematic(QWidget):
             p.drawText(PAD, PAD + fm.ascent(), "NO RADAR RUNNING")
             p.end()
             return
-        key = (self.width(), self.height(), fm.height(), k)
+        key = (self.width(), self.height(), fm.height(), k, self._foot_lines())
         if self._static is None or self._static_key != key:
             self._static = self._draw_static()
             self._static_key = key
@@ -375,6 +431,7 @@ class RadarSchematic(QWidget):
     # ---- helpers
     @staticmethod
     def _arrow(p: QPainter, x0: float, y0: float, x1: float, y1: float, c: QColor, head: float = 4.0) -> None:
+        x0, x1 = round(x0) + 0.5, round(x1) + 0.5   # (on a pixel's centre: every arrow one line wide, none two)
         p.setPen(QPen(c, 1))
         p.drawLine(QPointF(x0, y0), QPointF(x1, y1 - head))
         dx, dy = x1 - x0, y1 - y0
@@ -439,7 +496,7 @@ class RadarSchematic(QWidget):
         p.setRenderHint(QPainter.Antialiasing, False)
         fm = self._fm
         p.setPen(tc)
-        p.drawText(QRectF(cx - r - 4, cy - fm.height() / 2.0, 2 * r + 8, fm.height()), Qt.AlignCenter | Qt.TextDontClip,
+        p.drawText(QRectF(cx - r, cy - fm.height() / 2.0, 2 * r, fm.height()), Qt.AlignCenter | Qt.TextDontClip,
                    text)
 
     def _spark(self, p, x, y, w, h, key, c, scale=None) -> None:
@@ -464,6 +521,16 @@ class RadarSchematic(QWidget):
         p.drawPath(path)
         p.setRenderHint(QPainter.Antialiasing, False)
 
+    @staticmethod
+    def _halves(x: float, w: float) -> Tuple[Tuple[float, float], Tuple[float, float]]:
+        hw = (w - HALF_GAP) / 2.0
+        return (x, hw), (x + hw + HALF_GAP, hw)
+
+    @staticmethod
+    def _box(p, x, y, w, h, c) -> None:
+        p.setPen(QPen(c, 1))
+        p.drawRect(QRectF(x, y, w, h).adjusted(0.5, 0.5, -0.5, -0.5))
+
     # ---- the static layer
     def _draw_static(self) -> QPixmap:
         pm = QPixmap(self.width(), self.height())
@@ -474,73 +541,74 @@ class RadarSchematic(QWidget):
         fm = self._fm
         lh = fm.height()
         cols = self._columns()
-        tops = self._row_tops()
-        # the bus: cooling + power across the four faces, an arrow down into each
-        bus_y = PAD + lh + 5
-        x_a, x_b = cols[0][0], cols[3][0] + cols[3][1]
+        g = self._geom()
+        rh = g["rh"]
+        r = self._arc_r()
+        # the bus: the COOLING legend leading its line across the four faces, an arrow down into each face's heat
+        # gauge (user, 15 December 2026: the legend no longer on the line)
+        bus_y = g["bus_y"]
+        x_b = cols[3][0] + cols[3][1]
+        feeds = [self._arc_centre(x, w, 0)[0] for x, w in cols[:4]]
+        lab = "COOLING"
+        lab_x = cols[0][0] + IX
+        lab_w = fm.horizontalAdvance(lab)
+        if lab_x + lab_w + 6 <= feeds[0]:
+            self._text(p, lab_x, bus_y - lh / 2.0, lab_w + 1, lab, C_COOL, elide=False)
+            line_x0 = lab_x + lab_w + 6
+        else:
+            line_x0 = cols[0][0] + IX
         p.setPen(QPen(C_COOL, 2))
-        p.drawLine(int(x_a + 6), bus_y, int(x_b - 6), bus_y)
-        lab = " COOLING "                     # (between the F0 and F1 feeds; elided when narrow)
-        a0, a1 = cols[0][0] + cols[0][1] - 14, cols[1][0] + cols[1][1] - 14
-        lab = fm.elidedText(lab, Qt.ElideRight, int(a1 - a0 - 6))
-        lw = fm.horizontalAdvance(lab)
-        lx = (a0 + a1 - lw) / 2.0
-        p.fillRect(QRectF(lx, bus_y - lh / 2.0, lw, lh), C_BG)
-        p.setPen(C_COOL)
-        p.drawText(QRectF(lx, bus_y - lh / 2.0, lw, lh), Qt.AlignCenter, lab)
-        for x, w in cols[:4]:
-            self._arrow(p, x + w - 14, bus_y + 1, x + w - 14, tops["head"], C_COOL)
+        p.drawLine(QPointF(line_x0, bus_y), QPointF(feeds[3], bus_y))
+        for fx in feeds:
+            self._arrow(p, fx, bus_y + 1, fx, g["head"], C_COOL)
         if len(cols) > 4:
-            self._text(p, cols[4][0], bus_y - lh / 2.0, cols[4][1], "ALL FACES", C_LEGEND, Qt.AlignCenter)
-        half = lambda x, w: ((x, (w - 3) / 2.0), (x + (w + 3) / 2.0, (w - 3) / 2.0))
+            self._legend(p, cols[4][0] + IX, bus_y - lh / 2.0, cols[4][1] - 2 * IX, "ALL FACES")
         for i, (x, w) in enumerate(cols):
             frame = C_FRAME if i < 4 else C_FRAME_2
-            for r in ROWS:
-                y = tops[r]
-                if r in ("tx", "proc") and i < 4:   # (ALL FACES: one box per row, its trend across it: user 13 Dec)
-                    for (hx, hw) in half(x, w):
-                        p.setPen(QPen(frame, 1))
-                        p.drawRect(QRectF(hx, y, hw, ROW_H[r]).adjusted(0.5, 0.5, -0.5, -0.5))
+            for row in ROWS:
+                y = g[row]
+                if row in ("tx", "proc") and i < 4:   # (ALL FACES: one box per row, its trend across it: user 13 Dec)
+                    for (hx, hw) in self._halves(x, w):
+                        self._box(p, hx, y, hw, rh[row], frame)
                 else:
-                    p.setPen(QPen(frame, 1))
-                    p.drawRect(QRectF(x, y, w, ROW_H[r]).adjusted(0.5, 0.5, -0.5, -0.5))
+                    self._box(p, x, y, w, rh[row], frame)
             if i == 4:
                 continue
-            (sx, sw), (kx, kw) = half(x, w)
+            (sx, sw), (kx, kw) = self._halves(x, w)
             # power into the transmitters (blue), the bands' RF out to the processing (green S, cyan Ku)
-            hb = tops["head"] + ROW_H["head"]
-            self._arrow(p, sx + sw / 2, hb, sx + sw / 2, tops["tx"], C_POWER)
-            self._arrow(p, kx + kw / 2, hb, kx + kw / 2, tops["tx"], C_POWER)
-            tb = tops["tx"] + ROW_H["tx"]
-            self._arrow(p, sx + sw / 2, tb, sx + sw / 2, tops["proc"], C_RF_S)
-            self._arrow(p, kx + kw / 2, tb, kx + kw / 2, tops["proc"], C_RF_KU)
+            hb = g["head"] + rh["head"]
+            self._arrow(p, sx + sw / 2, hb, sx + sw / 2, g["tx"], C_POWER)
+            self._arrow(p, kx + kw / 2, hb, kx + kw / 2, g["tx"], C_POWER)
+            tb = g["tx"] + rh["tx"]
+            self._arrow(p, sx + sw / 2, tb, sx + sw / 2, g["proc"], C_RF_S)
+            self._arrow(p, kx + kw / 2, tb, kx + kw / 2, g["proc"], C_RF_KU)
             # the data: processing -> detection -> confirmation -> tracker
             cx = x + w / 2
-            for a, b in (("proc", "det"), ("det", "conf")):
-                self._arrow(p, cx, tops[a] + ROW_H[a], cx, tops[b], C_FLOW)
-            self._arrow(p, cx, tops["conf"] + ROW_H["conf"], cx, tops["tracker"], C_FLOW)
+            for a, b in (("proc", "det"), ("det", "conf"), ("conf", "tracker")):
+                self._arrow(p, cx, g[a] + rh[a], cx, g[b], C_FLOW)
             # the fixed legends
             for (hx, hw), (long_, short) in zip(((sx, sw), (kx, kw)), (("TX S", "S"), ("TX KU", "KU"))):
-                self._legend(p, hx + 3, tops["tx"] + 2, hw - 6,
-                             long_ if fm.horizontalAdvance(long_) <= hw - 6 else short)
+                self._legend(p, hx + IX, g["tx"] + IY, hw - 2 * IX,
+                             long_ if fm.horizontalAdvance(long_) <= hw - 2 * IX else short)
             for (hx, hw), (long_, short) in zip(((sx, sw), (kx, kw)), (("PROC", "PRC"), ("MEM", "MEM"))):
-                self._legend(p, hx + 3, tops["proc"] + 2, hw - 6,
-                             long_ if fm.horizontalAdvance(long_) <= hw - 6 else short)
+                self._legend(p, hx + IX, g["proc"] + IY, hw - 2 * IX,
+                             long_ if fm.horizontalAdvance(long_) <= hw - 2 * IX else short)
         # the tracker spanning the four face columns, the ALL column's trend of tracks beside it
-        x_t, y_t = cols[0][0], tops["tracker"]
-        p.setPen(QPen(C_FRAME, 1))
-        p.drawRect(QRectF(x_t, y_t, x_b - x_t, self._tracker_h()).adjusted(0.5, 0.5, -0.5, -0.5))
+        x_t, y_t = cols[0][0], g["tracker"]
+        self._box(p, x_t, y_t, x_b - x_t, rh["tracker"], C_FRAME)
         if len(cols) > 4:
             x4, w4 = cols[4]
-            p.setPen(QPen(C_FRAME_2, 1))
-            p.drawRect(QRectF(x4, y_t, w4, self._tracker_h()).adjusted(0.5, 0.5, -0.5, -0.5))
+            self._box(p, x4, y_t, w4, rh["tracker"], C_FRAME_2)
             # the ALL column's fixed legends
-            self._legend(p, x4 + 3, tops["det"] + 3, w4 - 6, "SUM /S")
-            self._legend(p, x4 + 3, y_t + 3, w4 - 6, "TRACKS")
+            for t, yy in (("ATT", 0), ("SINCE", 1), ("T_NAV", 2)):
+                self._legend(p, x4 + IX, g["head"] + IY + yy * lh, self._arc_centre(x4, w4, 0)[0] - r - 4 - x4 - IX,
+                             t)
+            self._legend(p, x4 + IX, g["det"] + IY, w4 - 2 * IX, "SUM /S")
+            self._legend(p, x4 + IX, g["conf"] + IY + lh, w4 - 2 * IX, "LAT95/REQ")
+            self._legend(p, x4 + IX, y_t + IY, w4 - 2 * IX, "TRACKS")
         # under the tracker: a rule, then the PLAN (and, narrow, the ATT line)
         p.setPen(QPen(C_FRAME_2, 1))
-        yp = y_t + self._tracker_h() + 3
-        p.drawLine(int(cols[0][0]), yp, int(cols[-1][0] + cols[-1][1]), yp)
+        p.drawLine(QPointF(cols[0][0], g["rule"] + 0.5), QPointF(cols[-1][0] + cols[-1][1], g["rule"] + 0.5))
         p.end()
         return pm
 
@@ -550,8 +618,10 @@ class RadarSchematic(QWidget):
         fm = self._fm
         lh = fm.height()
         cols = self._columns()
-        tops = self._row_tops()
+        g = self._geom()
+        rh = g["rh"]
         w_all = self._lw() - 2 * PAD
+        r = self._arc_r()
         # header: the ship's name, LAG and OVERHEAT on the right
         right = []
         if d["lag"]:
@@ -565,73 +635,69 @@ class RadarSchematic(QWidget):
             self._text(p, x, PAD, tw + 1, t, c)
             x -= fm.horizontalAdvance("  ")
         self._text(p, PAD, PAD, x - PAD, d["name"], C_TEXT)
-        half = lambda x, w: ((x, (w - 3) / 2.0), (x + (w + 3) / 2.0, (w - 3) / 2.0))
         for f, (x, w) in enumerate(cols[:4]):
             fd = d["faces"][f]
             # FACE: name, tag, sky; the heat arc
-            y = tops["head"]
+            y = g["head"]
             st = C_ALERT if fd["over"] else C_ALERT if fd["shed"] >= 2 else C_WARN if fd["shed"] == 1 else None
             if st is not None:
-                p.setPen(QPen(st, 1))
-                p.drawRect(QRectF(x, y, w, ROW_H["head"]).adjusted(0.5, 0.5, -0.5, -0.5))
-            r = ARC_R
-            acx, acy = x + w - r - 6, y + ROW_H["head"] / 2.0 + 1
-            tw = acx - r - 4 - (x + 3)
-            self._text(p, x + 3, y + 3, tw, f"F{f}", C_TEXT)
+                self._box(p, x, y, w, rh["head"], st)
+            acx, acy = self._arc_centre(x, w, y)
+            tw = acx - r - 3 - 4 - (x + IX)
+            self._text(p, x + IX, y + IY, tw, f"F{f}", C_TEXT)
             tag = ("OVH", C_ALERT) if fd["over"] else (SHED_TAG[fd["shed"]], st) if fd["shed"] in SHED_TAG else None
             if tag:
-                self._text(p, x + 3 + fm.horizontalAdvance(f"F{f} "), y + 3, tw - fm.horizontalAdvance(f"F{f} "),
+                self._text(p, x + IX + fm.horizontalAdvance(f"F{f} "), y + IY, tw - fm.horizontalAdvance(f"F{f} "),
                            *tag)
-            self._legend(p, x + 3, y + 3 + lh, tw, "SKY dB")
+            self._legend(p, x + IX, y + IY + lh, tw, "SKY dB")
             sky = fd["sky"]
             if sky is None:
-                self._text(p, x + 3, y + 3 + 2 * lh, tw, "N/A" if _fin(d["att"]) else "-", C_OFF)
+                self._text(p, x + IX, y + IY + 2 * lh, tw, "N/A" if _fin(d["att"]) else "-", C_OFF)
             else:
-                self._text(p, x + 3, y + 3 + 2 * lh, tw, f"{sky:+.2f}", C_WARN if abs(sky) > d["sky_lim"] else C_OK,
+                self._text(p, x + IX, y + IY + 2 * lh, tw, f"{sky:+.2f}", C_WARN if abs(sky) > d["sky_lim"] else C_OK,
                            elide=False)
             heat = fd["heat"]
             hc = C_ALERT if fd["over"] else level(heat, d["p5"], d["p4"])
             self._arc(p, acx, acy, r, heat, hc, (d["p5"], d["p4"]),
                       f"{100 * heat:.0f}" if _fin(heat) else "-", hc)
-            # TX S / TX KU, PROC / MEM: value and log bar
-            (sx, sw), (kx, kw) = half(x, w)
+            # TX S / TX KU, PROC / MEM: the legend (static), the value right under it, its log bar
             for row, (ka, kb) in (("tx", ("tx_s", "tx_ku")), ("proc", ("proc", "mem"))):
-                y = tops[row]
-                for (hx, hw), k in zip(((sx, sw), (kx, kw)), (ka, kb)):
+                y = g[row]
+                for (hx, hw), k in zip(self._halves(x, w), (ka, kb)):
                     v = fd[k]
                     c = level(v)
                     if c is C_OK and k == "tx_ku":
                         c = C_KU
-                    self._text(p, hx + 3, y + 2 + lh, hw - 6, fmt_pc(v), c, Qt.AlignRight, elide=False)
-                    self._bar(p, hx + 3, y + 2 + 2 * lh + 2, hw - 6, log_frac(v), c, (0.25, 0.5, 0.75))
+                    self._text(p, hx + IX, y + IY + lh, hw - 2 * IX, fmt_pc(v), c, Qt.AlignRight, elide=False)
+                    self._bar(p, hx + IX, y + IY + 2 * lh + 2, hw - 2 * IX, log_frac(v), c, (0.25, 0.5, 0.75))
             # DETECT
-            y = tops["det"] + 3
+            y = g["det"] + IY
             lost = fd["lost"]
             for i, (lg, v, c) in enumerate((("LOOK", fd["look"], C_OK), ("DET", fd["det"], C_OK),
                                             ("FA", fd["fa"], C_OK),
                                             ("LOST", lost, C_WARN if lost > 0 else C_OK))):
-                self._kv(p, x + 3, y + i * lh, w - 6, lg, fmt_rate(v), c)
+                self._kv(p, x + IX, y + i * lh, w - 2 * IX, lg, fmt_rate(v), c)
             # CONF
-            y = tops["conf"] + 3
+            y = g["conf"] + IY
             for i, (lg, v) in enumerate((("CONF", fd["conf"]), ("REJ", fd["rej"]), ("ECL", fd["ecl"]))):
-                self._kv(p, x + 3, y + i * lh, w - 6, lg, fmt_rate(v), C_OK)
+                self._kv(p, x + IX, y + i * lh, w - 2 * IX, lg, fmt_rate(v), C_OK)
             q95, req = fd["q95"], fd["req"]
             yl = y + 3 * lh
             if _fin(q95) and _fin(req) and req > 0:
                 lc = C_WARN if q95 > req else C_OK
-                self._kv(p, x + 3, yl, w - 6, "LAT", f"{q95:.2f}s", lc)
-                self._bar(p, x + 3, yl + lh + 1, w - 6, q95 / (2.0 * req), lc, (0.5,))
+                self._kv(p, x + IX, yl, w - 2 * IX, "LAT", f"{q95:.2f}s", lc)
+                self._bar(p, x + IX, yl + lh + 2, w - 2 * IX, q95 / (2.0 * req), lc, (0.5,))
             else:
-                self._kv(p, x + 3, yl, w - 6, "LAT", "-", C_OFF)
-                self._bar(p, x + 3, yl + lh + 1, w - 6, math.nan, C_OFF, (0.5,))
+                self._kv(p, x + IX, yl, w - 2 * IX, "LAT", "-", C_OFF)
+                self._bar(p, x + IX, yl + lh + 2, w - 2 * IX, math.nan, C_OFF, (0.5,))
         # ---- TRACKER
-        self._draw_tracker(p, cols, tops["tracker"])
-        y = tops["tracker"] + self._tracker_h() + 6
+        self._draw_tracker(p, cols, g["tracker"])
+        y = g["foot"]
         if len(cols) > 4:
-            self._draw_all(p, cols[4], tops)
+            self._draw_all(p, cols[4], g)
         else:                                   # (narrow: no ALL column; the attitude on a line)
             att, lim = d["att"], d["att_lim"]
-            lw = fm.horizontalAdvance("ATT SINCE T_NAV ")
+            lw = fm.horizontalAdvance("ATT SINCE T_NAV  ")
             self._text(p, PAD, y, lw, "ATT SINCE T_NAV", C_LEGEND)
             if _fin(att):
                 self._text(p, PAD + lw, y, w_all - lw, f"{att:.2f} deg", C_WARN if att > lim else C_OK)
@@ -646,86 +712,86 @@ class RadarSchematic(QWidget):
             for i, (t, c) in enumerate(d["plan"]):
                 self._text(p, PAD + lw, y + i * (lh + 1), w_all - lw, t, c)
 
-    def _draw_all(self, p, col, tops) -> None:
-        """The ALL FACES column: summed or worst, and the trends."""
+    def _draw_all(self, p, col, g) -> None:
+        """The ALL FACES column: summed or worst, and the trends (its legends in the static layer)."""
         d = self._d
         fm = self._fm
         lh = fm.height()
+        rh = g["rh"]
         x, w = col
         a = d["all"]
-        # ATT since t_nav: arc, tick at the alert (the arc's full scale: twice the alert)
-        y = tops["head"]
-        r = ARC_R
-        acx, acy = x + w - r - 6, y + ROW_H["head"] / 2.0 + 1
-        tw = acx - r - 4 - (x + 3)
+        iw = w - 2 * IX
+        # ATT since t_nav: arc, tick at the alert (the arc's full scale: twice the alert), DEG in its open bottom
+        y = g["head"]
+        r = self._arc_r()
+        acx, acy = self._arc_centre(x, w, y)
         att, lim = d["att"], d["att_lim"]
         ac = C_WARN if _fin(att) and att > lim else C_OK
-        self._legend(p, x + 3, y + 3, tw, "ATT")
-        self._legend(p, x + 3, y + 3 + lh, tw, "SINCE")
-        self._legend(p, x + 3, y + 3 + 2 * lh, tw, "T_NAV")
         if _fin(att):
             self._arc(p, acx, acy, r, att / (2.0 * lim), ac, (0.5,), f"{att:.2f}", ac)
             p.setPen(C_LEGEND)
-            p.drawText(QRectF(acx - r, acy + r - 4, 2 * r, lh), Qt.AlignCenter, "DEG")
+            p.drawText(QRectF(acx - r, acy + r + 1 - lh / 2.0, 2 * r, lh), Qt.AlignCenter | Qt.TextDontClip, "DEG")
         else:
             st = d["att_state"]                    # (in the arc, not over the T_NAV legend: user 13 Dec 2026)
             self._arc(p, acx, acy, r, math.nan, C_OFF, (0.5,), st[:4] if st else "-",
                       C_WARN if st == "STOPPED" else (C_LEGEND if st else C_OFF))
+        # the trends: from under the block's figures to its inner bottom
+        def spark_box(row, n_lines):
+            sy = g[row] + IY + n_lines * lh + 2
+            return sy, g[row] + rh[row] - IY - 1 - sy
         # TX mean S / Ku and their trends
-        y = tops["tx"]
+        y = g["tx"] + IY
         s_t, k_t = fmt_pc(a["tx_s"]), fmt_pc(a["tx_ku"])
-        self._text(p, x + 3, y + 2, w - 6, k_t, level(a["tx_ku"]) if level(a["tx_ku"]) is not C_OK else C_KU,
+        self._text(p, x + IX, y, iw, k_t, level(a["tx_ku"]) if level(a["tx_ku"]) is not C_OK else C_KU,
                    Qt.AlignRight, elide=False)
-        room = w - 6 - fm.horizontalAdvance(k_t + " ")
-        self._text(p, x + 3, y + 2, room, s_t, level(a["tx_s"]), Qt.AlignRight, elide=False)
+        room = iw - fm.horizontalAdvance(k_t + "  ")
+        self._text(p, x + IX, y, room, s_t, level(a["tx_s"]), Qt.AlignRight, elide=False)
         room -= fm.horizontalAdvance(s_t + " ")
-        if room >= fm.horizontalAdvance("TX"):
-            self._text(p, x + 3, y + 2, room, "TX", C_LEGEND)
-        self._spark(p, x + 3, y + 3 + lh, w - 6, ROW_H["tx"] - lh - 7, "tx_s", C_OK)
-        self._spark(p, x + 3, y + 3 + lh, w - 6, ROW_H["tx"] - lh - 7, "tx_ku", C_KU)
-        # MEM worst and its trend (PROC worst on the legend's line)
-        y = tops["proc"]
-        self._kv(p, x + 3, y + 2, w - 6, "MEM", fmt_pc(a["mem"]), level(a["mem"]))
-        self._spark(p, x + 3, y + 3 + lh, w - 6, ROW_H["proc"] - lh - 7, "mem", C_OK)
+        self._legend(p, x + IX, y, room, "TX")
+        sy, sh = spark_box("tx", 1)
+        self._spark(p, x + IX, sy, iw, sh, "tx_s", C_OK)
+        self._spark(p, x + IX, sy, iw, sh, "tx_ku", C_KU)
+        # MEM worst and its trend
+        self._kv(p, x + IX, g["proc"] + IY, iw, "MEM", fmt_pc(a["mem"]), level(a["mem"]))
+        sy, sh = spark_box("proc", 1)
+        self._spark(p, x + IX, sy, iw, sh, "mem", C_OK)
         # detections and false alarms summed, their trend
-        y = tops["det"] + 3
-        self._kv(p, x + 3, y + lh, w - 6, "DET", fmt_rate(a["det"]), C_OK)
-        self._kv(p, x + 3, y + 2 * lh, w - 6, "FA", fmt_rate(a["fa"]), C_OK)
-        sy = y + 3 * lh + 1
-        sh = tops["det"] + ROW_H["det"] - 4 - sy
-        self._spark(p, x + 3, sy, w - 6, sh, "det", C_OK)
-        self._spark(p, x + 3, sy, w - 6, sh, "fa", C_LEGEND)
+        y = g["det"] + IY
+        self._kv(p, x + IX, y + lh, iw, "DET", fmt_rate(a["det"]), C_OK)
+        self._kv(p, x + IX, y + 2 * lh, iw, "FA", fmt_rate(a["fa"]), C_OK)
+        sy, sh = spark_box("det", 3)
+        self._spark(p, x + IX, sy, iw, sh, "det", C_OK)
+        self._spark(p, x + IX, sy, iw, sh, "fa", C_LEGEND)
         # confirmations summed, the worst latency against the required
-        y = tops["conf"] + 3
-        self._kv(p, x + 3, y, w - 6, "CONF", fmt_rate(a["conf"]), C_OK)
-        self._legend(p, x + 3, y + lh, w - 6, "LAT95/REQ")
+        y = g["conf"] + IY
+        self._kv(p, x + IX, y, iw, "CONF", fmt_rate(a["conf"]), C_OK)
         if a["lat"]:
             q95, req = a["lat"]
-            self._text(p, x + 3, y + 2 * lh, w - 6, f"{q95:.2f}/{req:.2f}", C_WARN if q95 > req else C_OK,
+            self._text(p, x + IX, y + 2 * lh, iw, f"{q95:.2f}/{req:.2f}", C_WARN if q95 > req else C_OK,
                        Qt.AlignRight, elide=False)
         else:
-            self._text(p, x + 3, y + 2 * lh, w - 6, "-", C_OFF, Qt.AlignRight)
-        sy = y + 3 * lh + 1
-        self._spark(p, x + 3, sy, w - 6, tops["conf"] + ROW_H["conf"] - 4 - sy, "conf", C_OK)
+            self._text(p, x + IX, y + 2 * lh, iw, "-", C_OFF, Qt.AlignRight)
+        sy, sh = spark_box("conf", 3)
+        self._spark(p, x + IX, sy, iw, sh, "conf", C_OK)
         # the tracks held and their trend, beside the tracker
         n = (d["trk"] or {}).get("tracks", math.nan)
-        y0 = tops["tracker"]
-        self._text(p, x + 3, y0 + 3, w - 6, f"{n:.0f}" if _fin(n) else "-", C_OK if _fin(n) else C_OFF,
+        y0 = g["tracker"]
+        self._text(p, x + IX, y0 + IY, iw, f"{n:.0f}" if _fin(n) else "-", C_OK if _fin(n) else C_OFF,
                    Qt.AlignRight, elide=False)
-        sy = y0 + 3 + lh + 2
-        self._spark(p, x + 3, sy, w - 6, y0 + self._tracker_h() - 4 - sy, "tracks", C_OK)
+        sy, sh = spark_box("tracker", 1)
+        self._spark(p, x + IX, sy, iw, sh, "tracks", C_OK)
 
     def _draw_tracker(self, p, cols, y0) -> None:
         d = self._d
         fm = self._fm
         lh = fm.height()
-        x = cols[0][0] + 3
-        w = cols[3][0] + cols[3][1] - 3 - x
+        x = cols[0][0] + IX
+        w = cols[3][0] + cols[3][1] - IX - x
         ts_ = d["trk"]
-        y = y0 + 3
+        y = y0 + IY
         if not ts_:
             self._text(p, x, y, w, "TRACKER", C_LEGEND)
-            self._text(p, x, y + lh + BAR + 5, w, "NO TRACKS", C_OFF)
+            self._text(p, x, y + lh + 2 + BAR + 3, w, "NO TRACKS", C_OFF)
         else:
             n, tws, ku = ts_.get("tracks", 0), ts_.get("tws", 0), ts_.get("ku", 0)
             cells = [("TRACKER", C_LEGEND), (f"{n:.0f}", C_OK), ("TWS", C_LEGEND), (f"{tws:.0f}", C_OK),

@@ -563,7 +563,7 @@ replay was computed). Script: `rationalised/make_screenshots.py after_v2`.
   green / cyan, grey letters (`view_notice.add_axes_marker`).
 - **Event marks** on the trajectories as flat 2D points (not shaded spheres: their cost).
 - **Columns of the Player:** options | ALARMS (`Alarms_panel.md`) | 3D view | INFO, the launch cells (titled VLS on
-  screen, `Cells_panel.md`), RADAR STATUS (schematic in the commodity colours, `Schematic_colors.md`; a V2 tried and removed, 13.4). The dividing lines are drawn by the columns
+  screen, `Cells_panel.md`), RADAR STATUS (schematic in the commodity colours, `Schematic_colors.md`, its only view: a V2 and the TABLE view removed, 13.4-13.5). The dividing lines are drawn by the columns
   (`chrome.rule_handles`): a column left of the view on its right edge, one right of it on its left edge, so every
   panel's top rule meets its line; the splitter handles stay, with no line.
 - **Message boxes:** no icon, no title bar (a normal window with its title taken off), grey 1 px border and square
@@ -646,5 +646,16 @@ reaches a track's symbol; clicking a track keeps RADAR's selection (`sim_view.Si
 A V2 of RADAR STATUS (a plain table by face, every figure in full words with its unit, no schematic) was coded beside
 SCHEM / TABLE (ab47573) and removed the same day (user, 14 December 2026: not satisfying). Kept from it: the
 status thresholds out of the code (`[tool.display] status_load_warn` 0.80, `status_load_alert` 0.95,
-`status_lag_warn_s` 0.5, read by `radar_schematic.py` and `radar_status.py`) and the figures digested once per
-refresh (`radar_schematic.digest`).
+`status_lag_warn_s` 0.5, read by `radar_schematic.py`) and the figures digested once per refresh
+(`radar_schematic.digest`).
+
+### 13.5 RADAR STATUS: the schematic alone (15 December 2026)
+
+The TABLE view (per face gauges, `radar_status.py`), unused, was removed with its SCHEM / TABLE keys (user, 15
+December 2026): RADAR STATUS is the schematic of the radar's flow alone (`radar_schematic.RadarSchematic`,
+`radar_status.RadarStatusPanel` only its box), no key on the box's title line. Readability pass the same day: every
+block sized from its lines and the font (no text over an arrow or a frame, none cut), one inner margin, legends left
+and figures right-aligned in each block, the arc gauges' radius from their figure's width, the COOLING legend leading
+its bus line (no longer on it), the ALL FACES column shown only when its contents fit; the schematic top-aligned in
+its box, its arrows lengthened (at most 1.5 lines each) when the box is taller than it needs. What it shows is
+unchanged.

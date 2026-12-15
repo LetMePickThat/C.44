@@ -195,7 +195,8 @@ T+412 s`), cleared when held again.
 - `GAUGE_GREEN`, `GAUGE_RED` (`#3cb371`, `#d6453d`): the colours, so mission prep and play read alike.
 - `SimView.range_gauge`, `_mesh_key`, `_mesh_cache`, `_vol_background`: the switch, cache and background build of A.
 - `SimView._place_volumes` + `scene_view.LABEL_OK / LABEL_NOK`: the label line of C.
-- `radar_status.py` `_Gauge` and split bars: the rows of D.
+- `radar_status.py` `_Gauge` and split bars: the rows of D (removed 15 December 2026 with RADAR STATUS's TABLE view;
+  today `radar_schematic.py`'s `_bar` and the tracker's split bar).
 
 ---
 

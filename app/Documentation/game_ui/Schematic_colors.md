@@ -55,8 +55,8 @@ These come from the mission-look theme (`tokens`).
 | Alarm: red | `WARNING` | #FF5A52 |
 | Empty part of a bar | (schematic) | #15181B |
 
-The thresholds for amber and red are the RADAR STATUS table's. They are listed in the module docstring of
-`ui/common/radar_schematic.py`.
+The thresholds for amber and red are listed in the module docstring of `ui/common/radar_schematic.py` (the load
+thresholds in `radar_system.toml`, `[tool.display] status_*`).
 
 ## 4. Cells panel
 
@@ -80,5 +80,5 @@ the rest of the HMI the same day: a loaded cell has a lit key's colours, every c
 
 - The coolant's Medium Blue is dark on black. The user will judge in the Player whether the COOLING label must
   change; the line keeps the table's colour in any case.
-- Where the code differs (14 December 2026): RADAR STATUS's TABLE view (`ui/common/radar_status.py`) still writes
-  its amber and red by hand (`#FF8C00`, `#FF4040`), not `CAUTION` / `WARNING`; the schematic view follows this page.
+- RADAR STATUS's TABLE view, which wrote its amber and red by hand (`#FF8C00`, `#FF4040`), was removed on 15
+  December 2026 (unused): the schematic, which follows this page, is RADAR STATUS's only view.
