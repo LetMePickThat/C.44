@@ -6845,6 +6845,21 @@ class SimView(QWidget):
     def _pick(self, x: float, y: float, with_distance: bool = False):
         """The selection key of the body drawn nearest the display point (x, y), within CLICK_PX; None: none
         (with_distance: (key, its distance in px, CLICK_PX when none))."""
+        pts = self._pick_points()
+        ren = self.plotter.renderer
+        best, best_d = None, CLICK_PX
+        for oid, w in pts.items():
+            ren.SetWorldPoint(float(w[0]), float(w[1]), float(w[2]), 1.0)
+            ren.WorldToDisplay()
+            dx, dy, _ = ren.GetDisplayPoint()
+            dd = math.hypot(dx - x, dy - y)
+            if dd < best_d:
+                best, best_d = oid, dd
+        return (best, best_d) if with_distance else best
+
+    def _pick_points(self) -> dict:
+        """The pickable keys and their world places: the bodies drawn (OWNSHIP, the truth's objects when shown, a
+        multitrack as one key) and the radar's tracks."""
         if self._global():
             r, _ = sgeo.states_at(self.truth, self.t)
             pts = {(OWNSHIP if i == 0 else oid): r[i] for i, oid in enumerate(self.truth.ids) if np.isfinite(r[i, 0])}
@@ -6858,16 +6873,7 @@ class SimView(QWidget):
             for oid in key[len(MT_SEL):].split("|"):                                     # target, its members not
                 pts.pop(oid, None)
             pts[key] = q
-        ren = self.plotter.renderer
-        best, best_d = None, CLICK_PX
-        for oid, w in pts.items():
-            ren.SetWorldPoint(float(w[0]), float(w[1]), float(w[2]), 1.0)
-            ren.WorldToDisplay()
-            dx, dy, _ = ren.GetDisplayPoint()
-            dd = math.hypot(dx - x, dy - y)
-            if dd < best_d:
-                best, best_d = oid, dd
-        return (best, best_d) if with_distance else best
+        return pts
 
     def _body_under(self, x: float, y: float) -> Optional[str]:
         """The celestial body whose disc on screen holds the display point (x, y) (global view; ship view: as drawn
@@ -7004,20 +7010,45 @@ class SimView(QWidget):
         self.plotter.render()
 
     def _on_box_release(self, obj, _event) -> None:
-        """B2, B5: the tracks inside the box selected (one: as a click; none: the selection cleared)."""
+        """B2, B5: the tracks inside the box selected (one: as a click; none: the selection cleared). A box holding
+        no track but a single body (OWNSHIP, an object of the truth shown, a multitrack) selects it as a click (user,
+        15 December 2026: "la sélection par box doit marcher sur un seul objet")."""
         box0, boxing = self._box0, self._boxing
         self._box0, self._boxing = None, False
         if not boxing or box0 is None:
             return
         self._show_box(None, None)
         keys = self.tracks_in_box(box0, obj.GetEventPosition())
-        if not keys:
+        bodies = [] if keys else self.bodies_in_box(box0, obj.GetEventPosition())
+        if len(bodies) > 1:                            # (OWNSHIP inside with an object: the object)
+            bodies = [k for k in bodies if k != OWNSHIP]
+        if len(bodies) == 1:
+            self._select(bodies[0])
+            self.picked.emit(bodies[0])                # (the editor's tree follows, as a click)
+        elif not keys:
             self._select(None)
         elif len(keys) == 1:
             self._select(keys[0])
         else:
             self._select(TRACKS_SEL + "|".join(k[len(TRACK_SEL):] for k in keys))
         self.plotter.render()
+
+    def bodies_in_box(self, a, b) -> List[str]:
+        """The keys of the bodies (not the tracks) drawn inside the display box a-b."""
+        x0, x1 = sorted((float(a[0]), float(b[0])))
+        y0, y1 = sorted((float(a[1]), float(b[1])))
+        ren = self.plotter.renderer
+        tracks = set(getattr(self, "_track_pts", {}))
+        out = []
+        for k, w in self._pick_points().items():
+            if k in tracks:
+                continue
+            ren.SetWorldPoint(float(w[0]), float(w[1]), float(w[2]), 1.0)
+            ren.WorldToDisplay()
+            dx, dy, dz = ren.GetDisplayPoint()
+            if x0 <= dx <= x1 and y0 <= dy <= y1 and 0.0 <= dz <= 1.0:
+                out.append(k)
+        return out
 
     def tracks_in_box(self, a, b) -> List[str]:
         """The track keys drawn inside the display box a-b (B2): a track whose symbol or dot centre is inside, every

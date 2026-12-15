@@ -4435,3 +4435,8 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   is prepared again. Check: tests/test_stream.py::test_dynamic_world_in_shared_generations (a reader process sees the
   new ids and the whole record; the geometry equals the scenario holding the bodies from the start). The Player's
   growth key takes the generation (its per-row caches for added rows: DW-4).
+- User, 15 December 2026: "la sélection par box n'a pas l'air de marcher sur un seul objet. Elle doit le faire."
+  The box took the radar tracks only (B-decisions: no truth objects): a box holding no track but a single body
+  (OWNSHIP, an object of the truth shown, a multitrack) now selects it as a click (Info, the editor's tree);
+  OWNSHIP inside with one object: the object; several bodies and no track: the selection cleared, as before.
+  SimView._pick_points (shared by _pick), bodies_in_box; tests/test_sim.py::test_box_selection_of_tracks.

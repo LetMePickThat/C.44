@@ -2053,6 +2053,17 @@ def test_box_selection_of_tracks():
     v.selected = sv.TRACKS_SEL + "0|1"
     v._draw_selection()
     assert v._sel_pt.shape == (2, 3)
+    # one body alone in the box (no track): selected as a click (user, 15 December 2026)
+    import types
+    sel = []
+    v.select = sel.append
+    v._pick_points = lambda: dict(pts, **{"OBJ-1": foc + 0.5 * d * right, sv.OWNSHIP: foc - 4 * d * right})
+    assert v.bodies_in_box((xs[2] + 3, y - 3), (xs[3] - 3, y + 3)) == ["OBJ-1"]
+    ev = types.SimpleNamespace(GetEventPosition=lambda: (xs[3] - 3, y + 3))
+    v._box0, v._boxing = (xs[2] + 3, y - 3), True
+    v._track_pts = {}
+    v._on_box_release(ev, None)
+    assert sel == ["OBJ-1"]
 
 
 def test_track_trails_smoothed_and_decimated(monkeypatch):
