@@ -4489,3 +4489,7 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   the box selection's menu the same for every selected track); Info mode "ACTIVE TRACKING (FORCED)" / "TWS (AT
   PROHIBITED)". A prohibited track out of its volume stays TWS (lost by misses if no search sees it: the operator's
   choice). Check: tests/test_track.py::test_force_and_prohibit_active_tracking.
+- User, 16 December 2026: "Sur le schéma, ajouter une ligne cooling out avec la température." A dashed COOLING OUT
+  return line under the inlet's, each loop's outlet rising into it from the right of its gauge (the face loops, and
+  the backend loop's block when the ALL FACES column shows), broken where a feed crosses it; its legend "OUT xx °C"
+  after "COOLING IN": the loops' mixed return (outlets weighted by their flows: the four face loops and the backend).

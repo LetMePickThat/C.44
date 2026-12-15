@@ -305,7 +305,11 @@ def digest(name: str, load: Optional[dict], thermal: Optional[dict], rates: Opti
     def _max_pw(k):
         v = [x[k] for x in pws if _fin(x[k])]
         return max(v) if v else math.nan
-    d["power"] = {"rf_s": _sum_pw("rf_s"), "rf_ku": _sum_pw("rf_ku"), "feed": _sum_pw("feed"),
+    kk = power_constants()                        # (COOLING OUT, user 16 December 2026: the loops' mixed return,
+    ret = [(kk["face_k_w"], x["t_out"]) for x in pws if _fin(x["t_out"])]          # weighted by their flows)
+    ret += [(kk["backend_k_w"], x["t_out_backend"]) for x in pws[:1] if _fin(x["t_out_backend"])]
+    t_ret = sum(w * t for w, t in ret) / sum(w for w, _t in ret) if ret else math.nan
+    d["power"] = {"rf_s": _sum_pw("rf_s"), "rf_ku": _sum_pw("rf_ku"), "feed": _sum_pw("feed"), "t_ret": t_ret,
                   "aux": _sum_pw("aux"), "t_out": _max_pw("t_out"), "t_out_backend": _max_pw("t_out_backend"),
                   "t_in": pws[0]["t_in"], "ship_max": power_constants()["ship_max"]}
     d["carried_s"] = float(carried_s or 0.0)
@@ -471,8 +475,9 @@ class RadarSchematic(QWidget):
         lab_y = PAD + lh + 2
         power_y = lab_y + lh + 3
         cool_y = power_y + BUS_STEP
-        y = cool_y + 1 + gap
-        out: dict = {"lab_y": lab_y, "power_y": power_y, "cool_y": cool_y, "rh": rh, "gap": gap}
+        ret_y = cool_y + BUS_STEP                   # (COOLING OUT: the return line, user 16 December 2026)
+        y = ret_y + 1 + gap
+        out: dict = {"lab_y": lab_y, "power_y": power_y, "cool_y": cool_y, "ret_y": ret_y, "rh": rh, "gap": gap}
         for r in ROWS:
             out[r] = y
             y += rh[r] + gap
@@ -709,6 +714,22 @@ class RadarSchematic(QWidget):
             p.drawLine(QPointF(xa, g["cool_y"]), QPointF(px_ - 3, g["cool_y"]))
             xa = px_ + 3
         p.drawLine(QPointF(xa, g["cool_y"]), QPointF(c_feeds[-1], g["cool_y"]))
+        # COOLING OUT (user, 16 December 2026): the return line under the inlet's, dashed, each loop's outlet rising
+        # into it from the right of its gauge; broken where a feed crosses it
+        r_feeds = [round(c + r + 3) + 0.5 for c in c_feeds]
+        cross = sorted(p_feeds + c_feeds)
+        pen = QPen(C_COOL, 2)
+        pen.setStyle(Qt.DashLine)
+        p.setPen(pen)
+        xa = x0
+        for cx_ in cross:
+            if cx_ - 3 > xa:
+                p.drawLine(QPointF(xa, g["ret_y"]), QPointF(cx_ - 3, g["ret_y"]))
+            xa = cx_ + 3
+        if r_feeds[-1] > xa:
+            p.drawLine(QPointF(xa, g["ret_y"]), QPointF(r_feeds[-1], g["ret_y"]))
+        for rx_ in r_feeds:
+            self._arrow(p, rx_, g["head"] - 1, rx_, g["ret_y"] + 1, C_COOL)
         for px_ in p_feeds:
             self._arrow(p, px_, g["power_y"] + 1, px_, g["head"], C_POWER)
         for cx_ in c_feeds:
@@ -796,7 +817,8 @@ class RadarSchematic(QWidget):
         x_b = cols[3][0] + cols[3][1]
         self._cells(p, cols[0][0], g["lab_y"], x_b - cols[0][0],
                     [("POWER", C_POWER), (f"{fmt_w(pw_all['feed'])} / {fmt_w(pw_all['ship_max'])}", C_POWER),
-                     ("   COOLING", C_COOL), (f"IN {fmt_c(pw_all['t_in'])}", C_COOL)])
+                     ("   COOLING", C_COOL), (f"IN {fmt_c(pw_all['t_in'])}", C_COOL),
+                     (f"  OUT {fmt_c(pw_all['t_ret'])}", C_COOL)])
         self._tips = []
         ks = self._k()
         for f, (x, w) in enumerate(cols[:4]):

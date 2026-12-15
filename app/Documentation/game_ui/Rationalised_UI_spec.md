@@ -662,6 +662,8 @@ unchanged.
 
 ### 13.6 RADAR STATUS: power and coolant temperatures (15 December 2026)
 
+COOLING OUT (user, 16 December 2026): a dashed return line under COOLING IN, each loop's outlet rising into it; its legend the loops' mixed return temperature (outlets weighted by their flows).
+
 Display only (user, 15 December 2026, accepted wholesale): a POWER bus (`COMMODITY_COLORS["electric"]` #E6C84A, D)
 over the COOLING bus, their legends on a line above them (`POWER` the faces' feeds summed / the radar's pool
 `rm.SHIP_ELEC_TOTAL_MW`; `COOLING IN` the coolant inlet), a POWER feed into each face, a COOLING feed into each face's
