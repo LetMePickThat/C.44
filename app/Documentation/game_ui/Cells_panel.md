@@ -33,10 +33,11 @@ the radar running.
 - A box titled "VLS" in the Player's right column, between Info and RADAR STATUS (`CellsPanel.box`; the shown texts
   "VLS" and "NO VLS DATA" kept for now after the code's VLS -> cells rename, user 14 December 2026).
 - Two magazines side by side. Magazine 1: columns A-D and E-H. Magazine 2: columns I-L and M-P.
-- A pack is 4 columns x 2 rows (rows 1-2, 3-4, 5-6, 7-8). A magazine holds 8 packs, the ship 16.
-- 128 cells. A cell's id is its column letter then its row: `B5`, `K3`. A pack's id is its first and last cell:
+- A pack is 4 columns x 2 rows (rows 1-2, 3-4, ... 15-16). A magazine holds 16 packs, the ship 32.
+- 256 cells (user, 16 December 2026: the ship has 256 tubes; the columns unchanged, the rows 1-16 instead of 1-8).
+  A cell's id is its column letter then its row: `B5`, `K12`. A pack's id is its first and last cell:
   `A1-D2`, `I3-L4` **[D]**.
-- Column letters above each magazine, row numbers 1-8 on its left. Gaps between packs, a wider one between the
+- Column letters above each magazine, row numbers 1-16 on its left. Gaps between packs, a wider one between the
   magazines. Square cells on black.
 - Proportions of the prototype image, in cell sides (s): 0.13 s between cells, 0.78 s between packs across,
   0.45 s between packs down (the gap between the magazines since narrowed, section 4). s from the width, 14 to 32 px
@@ -117,7 +118,7 @@ booster. A click on a body in the 3D view replaces it.
 ## 6. Demo scenario
 
 TEST_MOON_MASS_RAID carries a demo loadout (user, 13 December 2026): rows 1-4 K+ (A1-P4), rows 5-8 K (A5-P8), every
-state, partly spent K cells. Other scenarios have no `cells` block: the grid is drawn empty with "NO VLS DATA".
+state, partly spent K cells; rows 9-16 not loaded (the test mission left as it is, 16 December 2026). Other scenarios have no `cells` block: the grid is drawn empty with "NO VLS DATA".
 
 ## 7. Hooks for a later model
 
@@ -128,7 +129,7 @@ inventory.
 ## 7b. The cells a ship state (DW-4, user 16 December 2026)
 
 - L4: each launch of the ownship (scripted in the scenario or added live) takes its rounds from the first loaded cells
-  in the cells' order (A1, B1, ... P1, A2, ... P8): a K+ cell one round, a K cell three; a cell whose last round leaves
+  in the cells' order (A1, B1, ... P1, A2, ... P16): a K+ cell one round, a K cell three; a cell whose last round leaves
   goes `empty`; assigned, in-use and faulty cells are not taken (`truth/cells.state_at`, `consume`, `rounds_left`).
   A live launch asking more rounds than are left after every launch of the run is refused (`VLS: k round(s) left`).
 - L5: a scenario without a `cells` block has no inventory: launches without limit, "NO VLS DATA" shown.

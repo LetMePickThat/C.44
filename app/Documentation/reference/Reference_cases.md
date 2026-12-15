@@ -456,7 +456,7 @@ The scenario simulator (`test_sim.py`): it builds the flight and the truth, outs
 
 | Test | File | What it checks |
 |---|---|---|
-| `test_cell_ids_and_their_positions` | test_cells.py | 128 cells A-P x 1-8, 16 packs of 4 x 2 named by their first and last cell, magazine 1 = A-H. |
+| `test_cell_ids_and_their_positions` | test_cells.py | 256 cells A-P x 1-16 (user, 16 December 2026), 32 packs of 4 x 2 named by their first and last cell, magazine 1 = A-H. |
 | `test_good_block` | test_cells.py | (no docstring) |
 | `test_bad_block` | test_cells.py | (no docstring) |
 | `test_a_cell_overrides_its_packs_loading` | test_cells.py | A cell of a boosted pack loaded with three stacked RVs (user, 13 December 2026: K+ or 3 x K per cell). |

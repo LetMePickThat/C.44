@@ -7,8 +7,9 @@ are a state of the ship: each launch of the ownship takes its rounds from the fi
 a launch asking more rounds than are left is refused (truth/live_events.py); no cells block: no limit. The radar never
 reads them.
 
-  cells    16 columns A-P x 8 rows = 128; a cell's id is its column letter then its row ("B5");
-  packs    4 columns x 2 rows, 16 of them, named by their first and last cell ("A1-D2");
+  cells    16 columns A-P x 16 rows = 256 (user, 16 December 2026: 256 cells, rows 1-16, was 1-8); a cell's id is
+           its column letter then its row ("B5", "K12");
+  packs    4 columns x 2 rows, 32 of them, named by their first and last cell ("A1-D2");
   magazines  1: columns A-H, 2: columns I-P.
   loads    (user, 13 December 2026) a cell holds RVs only: one boosted RV ("K+") or three stacked RVs without
            booster ("K"); type "RV" is the only type.
@@ -19,7 +20,7 @@ from dataclasses import dataclass
 from typing import Dict, List, Optional, Tuple
 
 COLUMNS = "ABCDEFGHIJKLMNOP"
-ROWS = 8
+ROWS = 16                                  # (user, 16 December 2026: 256 cells; 8 before)
 PACK_COLS, PACK_ROWS = 4, 2
 STATES = ("loaded", "empty", "in_use", "fault", "assigned")
 LEFT_STATES = ("loaded", "assigned")       # the states whose rounds are counted as left
@@ -131,7 +132,7 @@ def check(block, tag: str, err: List[str]) -> None:
         sections[name] = sec
         for key, e in sec.items():
             if key not in ids:
-                what = "pack ('A1-D2' to 'M7-P8')" if name == "packs" else "cell (A-P, 1-8)"
+                what = f"pack ('{PACK_IDS[0]}' to '{PACK_IDS[-1]}')" if name == "packs" else f"cell (A-P, 1-{ROWS})"
                 err.append(f"{tag}.{name}: '{key}' is not a {what}")
             else:
                 _check_entry(e, keys, f"{tag}.{name}.{key}", err)
@@ -144,7 +145,7 @@ def check(block, tag: str, err: List[str]) -> None:
 
 
 def build(block: dict) -> Dict[str, Cell]:
-    """The 128 cells of a checked block."""
+    """The cells (len(CELL_IDS)) of a checked block."""
     packs, cells = block.get("packs", {}), block.get("cells", {})
     out = {}
     for cid in CELL_IDS:
@@ -183,7 +184,7 @@ def rounds_left(cells: Dict[str, Cell]) -> int:
 
 
 def consume(cells: Dict[str, Cell], n: int) -> List[str]:
-    """n rounds taken from the first loaded cells in the cells' order (A1, B1, ... P1, A2, ... P8), in place; a cell
+    """n rounds taken from the first loaded cells in the cells' order (A1, B1, ... P1, A2, ... P16), in place; a cell
     whose last round leaves goes empty. Returns the cells taken, one id per round (fewer when the cells run out)."""
     out: List[str] = []
     for cid in CELL_IDS:

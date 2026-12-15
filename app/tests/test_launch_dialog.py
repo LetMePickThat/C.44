@@ -47,7 +47,7 @@ def test_launch_dialog_values_targets_and_rounds():
     assert got[-1] == ("launch", 120.0, {"n": 2, "target": "E", "block": "auto"})
     sc.pop("groups")
     sc["ship"].pop("cells")
-    assert LaunchDialog(sc, 0.0, 600.0).n.maximum() == 128
+    assert LaunchDialog(sc, 0.0, 600.0).n.maximum() == 256          # (one per cell of the ship: 256, user 16 Dec 2026)
 
 
 def test_launch_key_in_ownship_manoeuvres():

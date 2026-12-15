@@ -4534,3 +4534,9 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   emits SimView.launch_requested(object), connected to LiveEventsPanel.open_launch (the dialog on that target; one
   at a time). The truth's objects are picked in the TRUTH view only (Radar view: tracks and OWNSHIP), so a track's
   launch is KVL-2's. L1 done. tests/test_launch_dialog.py::test_launch_entry_in_a_truth_objects_right_click.
+- User, 16 December 2026: "le vaisseau a en fait 256 tubes, pas 128. Les colonnes ne changent pas, ce sont les lignes
+  qui vont de 1 à 16 au lieu de 1 à 8." truth/cells.ROWS 8 -> 16: 256 cells A1-P16, 32 packs of 4 x 2 (A1-D2 to
+  M15-P16), magazines A-H / I-P unchanged; the launch order runs on to P16; the panel draws 16 rows (its height
+  doubles, its row labels as wide as "16"); the launch dialog's top without inventory follows the cell count (256).
+  The physical deck blocks of the propagation (2 x 128 = 256 cells, truth/rv_launch) already held 256: unchanged
+  (L6). TEST_MOON_MASS_RAID's loadout kept (rows 9-16 empty). tests/test_cells.py updated.

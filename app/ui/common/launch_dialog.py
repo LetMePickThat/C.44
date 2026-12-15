@@ -31,7 +31,7 @@ from ui.common.live_events_panel import _spin
 from ui.theme import tokens as T
 
 KIND = "launch"
-N_MAX = 128                  # the spin box's top when there is no inventory (L5: no limit; one per cell otherwise)
+N_MAX = len(cl.CELL_IDS)     # the spin box's top when there is no inventory (L5: no limit; one per cell otherwise)
 
 
 def launch_targets(sc: Optional[dict]) -> List[str]:

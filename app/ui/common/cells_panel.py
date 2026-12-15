@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Cells panel (user, 13 December 2026; Documentation/game_ui/Cells_panel.md): the inventory of the ship's 128 launch cells,
+Cells panel (user, 13 December 2026; Documentation/game_ui/Cells_panel.md): the inventory of the ship's 256 launch cells,
 two magazines side by side, drawn with QPainter in the mission-software look, in the Player's right column.
 
 Data: the scenario's "ship.cells" block (truth/cells.py), read by set_scenario; without it "NO VLS DATA". Nothing changes
@@ -146,7 +146,7 @@ class CellsPanel(QWidget):
 
     # ------------------------------------------------------------------------------------------------- layout
     def _label_w(self) -> int:
-        return QFontMetrics(self.font()).horizontalAdvance("8") + 4
+        return QFontMetrics(self.font()).horizontalAdvance(str(cells.ROWS)) + 4    # (the widest row number: "16")
 
     def _fit(self) -> None:
         """The grid at the width now, the height that goes with it (a function of the width alone)."""

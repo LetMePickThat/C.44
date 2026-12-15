@@ -17,13 +17,15 @@ def _errors(block):
 
 
 def test_cell_ids_and_their_positions():
-    """128 cells A-P x 1-8, 16 packs of 4 x 2 named by their first and last cell, magazine 1 = A-H."""
-    assert len(cells.CELL_IDS) == len(set(cells.CELL_IDS)) == 128
-    assert cells.CELL_IDS[0] == "A1" and cells.CELL_IDS[-1] == "P8"
-    assert len(cells.PACK_IDS) == 16
+    """256 cells A-P x 1-16 (user, 16 December 2026), 32 packs of 4 x 2 named by their first and last cell, magazine
+    1 = A-H."""
+    assert len(cells.CELL_IDS) == len(set(cells.CELL_IDS)) == 256
+    assert cells.CELL_IDS[0] == "A1" and cells.CELL_IDS[-1] == "P16"
+    assert len(cells.PACK_IDS) == 32
     assert all(sum(cells.pack_of(c) == p for c in cells.CELL_IDS) == 8 for p in cells.PACK_IDS)
     assert cells.pack_of("B5") == "A5-D6" and cells.pack_of("K4") == "I3-L4" and cells.pack_of("P8") == "M7-P8"
-    assert cells.magazine_of("H8") == 1 and cells.magazine_of("I1") == 2
+    assert cells.pack_of("K12") == "I11-L12" and cells.pack_of("P16") == "M15-P16"
+    assert cells.magazine_of("H16") == 1 and cells.magazine_of("I1") == 2
 
 
 def test_good_block():
@@ -31,13 +33,13 @@ def test_good_block():
     inv = cells.build(GOOD)
     assert (inv["A2"].type, inv["A2"].booster, inv["A2"].count, inv["A2"].state, inv["A2"].places) == \
         ("RV", True, 1, "loaded", 1)
-    assert inv["P8"].type is None and inv["P8"].state == "empty"
+    assert inv["P16"].type is None and inv["P16"].state == "empty"
     assert _errors({}) == []
 
 
 @pytest.mark.parametrize("block, word", [
     ({"cells": {"Q1": {"type": "RV"}}}, "not a cell"),
-    ({"cells": {"A9": {"type": "RV"}}}, "not a cell"),
+    ({"cells": {"A17": {"type": "RV"}}}, "not a cell"),
     ({"packs": {"B1-E2": {"type": "RV"}}}, "not a pack"),
     ({"cells": {"A1": {"type": "RV", "count": 4}}}, "count"),
     ({"cells": {"A1": {"type": "RV", "count": 0}}}, "count"),
@@ -78,7 +80,7 @@ def test_positions_in_the_drawn_layout():
     from ui.common.cells_panel import layout
     width = 560                                   # (cells 20 px at least since 13 December 2026: the grid ~460 px)
     s, pos, grid_h, labels = layout(width, 12)
-    assert len(set(pos.values())) == 128 and grid_h == pos["A8"][1] + s
+    assert len(set(pos.values())) == 256 and grid_h == pos["A16"][1] + s
     assert all(4 <= x and x + s <= width - 4 for x, _y in pos.values())
     gap = pos["B1"][0] - pos["A1"][0] - s
     pack = pos["E1"][0] - pos["D1"][0] - s
