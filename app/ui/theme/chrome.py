@@ -68,6 +68,16 @@ def _tidy_file_menu(menu: QMenu) -> None:
     menu.addAction("Exit\tCtrl+Q", window.close)
 
 
+def show_maximized(window) -> None:
+    """The window maximized on its screen at start. (User, 15 December 2026: the Player opened "maximized" on part of
+    a 5120 x 1440 screen only: maximized before its layout settled, it kept its content's size. The screen's work
+    area given first, then maximized.)"""
+    scr = window.screen() if hasattr(window, "screen") and window.screen() is not None else QApplication.primaryScreen()
+    if scr is not None:
+        window.setGeometry(scr.availableGeometry())
+    window.showMaximized()
+
+
 def _native_full(window, on: bool, geo) -> bool:
     """Windows: the window's frame taken off (on) or given back in place, its native window kept (no flash); geo, the
     screen's rectangle (Qt's logical pixels). False elsewhere (the caller uses Qt's frameless flag)."""

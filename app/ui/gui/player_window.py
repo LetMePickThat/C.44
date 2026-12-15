@@ -425,7 +425,8 @@ class PlayerWindow(QMainWindow):
         split.setSizes([opts + 1 + sizes[0], sizes[1], sizes[2]])
 
     def show_default(self) -> None:
-        self.showMaximized()
+        from ui.theme.chrome import show_maximized
+        show_maximized(self)                              # (user, 15 December 2026: the whole screen)
         h = self.windowHandle()                          # (moved to another screen: the columns fitted to it)
         if h is not None:
             h.screenChanged.connect(lambda _s: QTimer.singleShot(0, self._fit_columns))

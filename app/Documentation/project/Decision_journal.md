@@ -4359,3 +4359,9 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   time": the mission plan sets (*.mission_plans), the cached start plans (*.plan_*.pkl and their tables) and the
   empty checkpoints folder deleted from scenarios/ (none tracked). The first load of a scenario computes its t = 0
   RULES LIGHT plan again (TEST_MOON_BASIC: about 6 min before the engine is ready, once).
+- User, 15 December 2026: "L'application se lance toujours en plein écran sur seulement une partie de l'écran"
+  (5120 x 1440 screen, scale 1). Measured: the Player maximized (isMaximized True) at 2458 x 1044, its content's
+  size: showMaximized ran before the layout settled (the minimum height changing 1039 -> 1044 just after); a bare
+  window and a second maximize gave 5120 x 1369. ui/theme/chrome.show_maximized: the screen's work area given first,
+  then maximized; used by the Player, the Scenario Editor and Radar Mission Preparation (all three checked:
+  5120 x 1369).

@@ -111,7 +111,8 @@ class ScenarioWindow(QMainWindow):
     def show_default(self) -> None:
         """At start, maximised on its screen (user, 29 October 2026): the whole screen but the task bar, the title
         bar kept."""
-        self.showMaximized()
+        from ui.theme.chrome import show_maximized
+        show_maximized(self)                              # (user, 15 December 2026: the whole screen)
 
     def closeEvent(self, event) -> None:
         if not self.scenario._confirm_discard():          # unsaved changes (pass V3, as the mission preparation)
