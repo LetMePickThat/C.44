@@ -4,24 +4,30 @@
 MANEUVER_NODE -- the manoeuvre node of the simulator's 3D views (user, 29 October 2026, after the space-flight
 games' node): the impulse or burn chosen in the editor's manoeuvre list sits as a node on its body's path, at its time.
   - six handles, + and - along the pnr axes (prograde, normal, radial, truth/propagate.py pnr_matrix) of the body's
-    state at the node, true 3D segments (their length on screen shrinks as their axis turns toward the camera), in
-    the ship axes' colours (X, Y, Z): a handle pulled away from its rest place changes the
+    state at the node, true 3D segments (their length on screen shrinks as their axis turns toward the camera),
+    neutral (U1, RTT-5a2, user 15 December 2026: theme v2 keeps amber and red for alerts; each axis tells itself by
+    its icon's shape), the handle hovered or pulled in FOCUS: a handle pulled away from its rest place changes the
     delta-v (impulse) or the acceleration (burn) along its axis at a rate that grows as the square of the pull, up to
     sim_node_dv_rate (m/s per s) or sim_node_accel_rate (m/s2 per s) at its stop; pushed toward the centre, it takes
     away; the value is kept in the manoeuvre's own frame (pnr, rtn or inertial);
-  - the node's ring dragged along the path chooses the manoeuvre's time (from the playback time on);
+  - the node's ring dragged along the path chooses the manoeuvre's time (from the playback time on); the ring in
+    LINE_2 at rest (U2), FOCUS hovered or dragged; live, its state (U3): a draft FOCUS, pushed by the judged horizon or
+    refused CAUTION (set_state);
+  - its values in a data box beside it (U4, as the objects' boxes, VIEW_TEXT_PX, in DATA): DV or ACC, the pnr
+    components, DUR, T, IN (the time left before it);
   - the editor's box and the node show the same values at all times, each way;
   - the body's planned trajectory follows in real time (prop.preview_path: the body alone under the run's gravity
     with its own impulses and burns, from its last record before the earliest of its manoeuvres; no PN, no Singer);
     the full propagation replaces it once the edit is over (the editor's validation, then the view's automatic
-    propagation);
+    propagation); drawn thin and dashed in FOCUS (U5: an approximation, told from the truth's planned paths);
   - global view and ship view (there the path relative to the ship in its frame at each instant; no node for the
     ship's own manoeuvres, the ship being the view's centre; none in the full range projection either);
   - live (the Player, RTT-5a2, user 15 December 2026): a draft manoeuvre of the ownship on the truth propagated live;
     the preview starts at the instant played (the manoeuvres still to come and the draft), the truth's planned path
     stays drawn (N6: the preview is approximate), the node never goes before t_min() (the engine's judged horizon,
     V7): caught up by it, it is pushed along (N3).
-The node keeps NODE_PX on screen (x the UI size) whatever the zoom.
+The node keeps NODE_PX on screen (x the UI size) whatever the zoom; its lines as its body's planned path (U8: 3 px
+OWNSHIP, 2 px the others).
 """
 from __future__ import annotations
 
@@ -32,11 +38,11 @@ from typing import Callable, List, Optional, Tuple
 import numpy as np
 from PyQt5.QtCore import QTimer
 
-from radar.rf import geometry as cgeo
 from infra.params import P
 from truth import geometry as sgeo
 from truth import propagate as prop
 from truth import scenario as scn
+from ui.theme import tokens as T
 
 NODE_PX = float(P.get("tool.display.sim_node_px"))                # px on screen, handles included (user)
 DV_RATE = float(P.get("tool.display.sim_node_dv_rate"))           # impulse: m/s per s at the handle's stop (user)
@@ -48,9 +54,13 @@ PICK_PAD_PX = 5.0                                # a press this near a marker or
 BACK_COS, BACK_DIM, BACK_SIZE = 0.2, 0.55, 0.7   # a handle pointing away from the camera (cos > this): darker, smaller
 TICK_MS = 30                                     # a held handle changes the value at this period
 RING_POINTS = 48
-AXIS_COLORS = tuple(cgeo.COLORS[k] for k in ("axis_x", "axis_y", "axis_z"))   # prograde, normal, radial (user)
-RING_COLOR = "#6a8a92"
-LABEL_COLOR = "#e6e6e6"
+HANDLE_COLOR = T.TEXT                            # U1 (user, 15 December 2026): the handles at rest, neutral
+HOT_COLOR = T.FOCUS                              # U1: the handle or ring hovered or dragged ("what I am changing")
+RING_COLORS = {None: T.LINE_2, "draft": T.FOCUS, "caution": T.CAUTION}   # U2 / U3: at rest (editor), live states
+LABEL_COLOR, LABEL_PX = T.DATA, T.VIEW_TEXT_PX   # U4: the data box (one colour per text actor: all in DATA)
+PREVIEW_COLOR, PREVIEW_WIDTH = T.FOCUS, 1.5      # U5: the approximate path, thin and dashed
+LINE_WIDTH = (3, 2)                              # U8: OWNSHIP's node, the others' (px, as their planned paths)
+BOX_RIGHT_F, BOX_UP_F = 0.55, 0.40               # the data box's top-left corner: x NODE_PX right of and above the centre
 NAME = "dyn_node_"                               # its actors (the view's dynamic prefix: hidden when not drawn)
 
 
@@ -95,6 +105,9 @@ class NodeTool:
         self._drag: Optional[dict] = None
         self._screen: Optional[dict] = None      # the glyph as drawn: centre, ring radius, handle ends (display px)
         self._glyph: Optional[tuple] = None      # (q world, axes (3, 3) in the view's axes)
+        self._rv: Optional[tuple] = None         # (r, v) ICRF of the body at the node (its pnr components)
+        self._hover = None                       # U1: (axis, sign) or "ring" under the mouse, None
+        self.state: Optional[str] = None         # U3: None (editor), "draft", "caution" (live)
         self.edits = 0                           # changes made to the manoeuvres (node or box): the run shown is
         #                                          behind them while it was launched before the last one
         self._timer = QTimer(view)
@@ -116,7 +129,16 @@ class NodeTool:
             row_id = None
         self.target = (dict(row_id=row_id, owner=owner, m=m, on_edit=on_edit, on_release=on_release, t_min=t_min)
                        if row_id is not None and m is not None and m.get("type") in ("impulse", "burn") else None)
+        self.state = "draft" if self.live else None
+        self._hover = self._rv = None
         self.invalidate()
+
+    def set_state(self, state: Optional[str]) -> None:
+        """U3 (live): "draft" or "caution" (pushed by the judged horizon, refused), the ring's colour."""
+        if self.live and state != self.state:
+            self.state = state
+            self.place()
+            self.v._render()
 
     @property
     def live(self) -> bool:
@@ -260,6 +282,7 @@ class NodeTool:
             m = self.target["m"]
             if float(m["t_s"]) < lo - 1e-9:
                 m["t_s"] = round(lo, 3)
+                self.state = "caution"
                 self.invalidate()
                 cb = self.target.get("on_edit")
                 if cb is not None:
@@ -268,7 +291,7 @@ class NodeTool:
         if c is None:
             return
         v, t = self.v, self.v.t
-        style = dict(line_width=3 if i == 0 else 2)
+        style = dict(line_width=LINE_WIDTH[0] if i == 0 else LINE_WIDTH[1])
         rgb = v._row_rgb[i]
         if not v._global() and i == 0:
             return                                       # the ship view's centre: nothing to draw for its own path
@@ -285,10 +308,13 @@ class NodeTool:
         if len(pts) >= 2:
             if v._full_projection():
                 pts = v._to_plane(pts)
-            v._styled_lines(f"{NAME}path", pts[:, None], rgb[None], c["ts"][keep], t, v.duration(), "planned", **style)
+            hot = np.asarray(_rgb(PREVIEW_COLOR), dtype=np.asarray(rgb).dtype)[None]    # U5
+            v._styled_lines(f"{NAME}path", pts[:, None], hot, c["ts"][keep], t, v.duration(), "planned",
+                            line_width=PREVIEW_WIDTH)
         if c["node"] is None or v._full_projection():
             return
         rn, vn = c["node"]
+        self._rv = (np.asarray(rn, float), np.asarray(vn, float))
         axes = prop.pnr_matrix(rn, vn).T                 # rows: prograde, normal, radial (ICRF)
         tn = float(self.target["m"]["t_s"])
         if v._global():
@@ -323,7 +349,9 @@ class NodeTool:
         circle = np.cos(ang)[:, None] * right + np.sin(ang)[:, None] * up
         pts = [q + ring_px * wpp * circle]
         lines = [np.r_[RING_POINTS, np.arange(RING_POINTS)]]
-        cells = [_rgb(RING_COLOR)]
+        dr = self._drag
+        ring_hot = self._hover == "ring" or (dr is not None and dr["kind"] == "time")
+        cells = [_rgb(HOT_COLOR if ring_hot else RING_COLORS.get(self.state, T.LINE_2))]
         ends = []
 
         def add(poly: np.ndarray, col) -> None:          # one polyline of the glyph (screen units at end, world)
@@ -345,11 +373,12 @@ class NodeTool:
                     ux, uy = sx / n, sy / n
                 away = float(d @ fwd)                    # > 0: the axis points away from the camera
                 front = away <= BACK_COS
-                col = _rgb(AXIS_COLORS[a]) if front else tuple(int(BACK_DIM * c) for c in _rgb(AXIS_COLORS[a]))
+                pulled = dr is not None and dr["kind"] == "handle" and dr["axis"] == a and dr["sign"] == sign
+                base = _rgb(HOT_COLOR if pulled or self._hover == (a, sign) else HANDLE_COLOR)   # U1
+                col = base if front else tuple(int(BACK_DIM * c) for c in base)
                 mk = mark_px if front else BACK_SIZE * mark_px   # behind the node: smaller and darker (depth cue)
                 e_px = end_px
-                dr = self._drag
-                if dr is not None and dr["kind"] == "handle" and dr["axis"] == a and dr["sign"] == sign:
+                if pulled:
                     e_px = end_px + dr["pull"] / max(n, 0.2)    # the pulled marker follows the mouse on screen
                 end = q + e_px * wpp * d
                 if e_px * n > ring_px + mk:              # the spoke from the ring's edge on screen to the marker
@@ -361,17 +390,33 @@ class NodeTool:
                     add(end + mk * wpp * (poly[:, :1] * right + poly[:, 1:] * up), col)
                 ex, ey = self._display(q + end_px * wpp * d)      # the marker at rest, where a press takes it
                 ends.append(dict(axis=a, sign=sign, x=ex, y=ey, sx=ux, sy=uy, away=away))
+        width = LINE_WIDTH[0] if self.row() == 0 else LINE_WIDTH[1]                   # U8
         v._poly(f"{NAME}glyph", np.concatenate(pts), lines=np.concatenate(lines),
-                cell_rgb=np.array(cells, np.uint8), line_width=3, front=True)   # (over the bodies, user)
-        v._labels(f"{NAME}value_lbl", (q - (ring_px + 0.3 * px) * wpp * up)[None], [self._value_text()], LABEL_COLOR, 14)
+                cell_rgb=np.array(cells, np.uint8), line_width=width, front=True)   # (over the bodies, user)
+        corner = q + (BOX_RIGHT_F * right + BOX_UP_F * up) * px * wpp                   # U4: beside the handles
+        v._labels(f"{NAME}value_lbl", corner[None], [self._value_text()], LABEL_COLOR, LABEL_PX, box=True)
         self._screen = dict(cx=cx, cy=cy, ring=ring_px, mark=mark_px, ends=ends)
 
     def _value_text(self) -> str:
+        """U4: the node's data box (as the objects' boxes): its size, its pnr components (P N R), a burn's duration,
+        its instant and, still to come, the time left before it."""
         m = self.target["m"]
-        if m["type"] == "impulse":
-            return f"speed change {np.linalg.norm(m.get('dv_mps', [0, 0, 0])):.1f} m/s  at {float(m['t_s']):.1f} s"
-        return (f"acceleration {np.linalg.norm(m.get('accel_mps2', [0, 0, 0])):.2f} m/s2 for "
-                f"{float(m.get('duration_s', 0)):g} s  at {float(m['t_s']):.1f} s")
+        imp = m["type"] == "impulse"
+        vec = np.asarray(m.get("dv_mps" if imp else "accel_mps2", [0.0, 0.0, 0.0]), float)
+        d = 1 if imp else 2
+        out = [f"DV {np.linalg.norm(vec):.1f} M/S" if imp else f"ACC {np.linalg.norm(vec):.2f} M/S2"]
+        if self._rv is not None:
+            rn, vn = self._rv
+            icrf = prop.frame_matrix(m.get("frame", "rtn"), rn, vn, self.v.truth.body.equator()) @ vec
+            p = prop.pnr_matrix(rn, vn).T @ icrf
+            out.append(f"P {p[0]:+.{d}f}  N {p[1]:+.{d}f}  R {p[2]:+.{d}f}")
+        if not imp:
+            out.append(f"DUR {float(m.get('duration_s', 0.0)):g} S")
+        t = float(m["t_s"])
+        out.append(f"T {t:.1f} S")
+        if t > float(self.v.t) + 1e-9:
+            out.append(f"IN {t - float(self.v.t):.1f} S")
+        return "\n".join(out)
 
     def _display(self, w: np.ndarray) -> Tuple[float, float]:
         ren = self.v.plotter.renderer
@@ -392,25 +437,39 @@ class NodeTool:
                     obj.GetCommand(tag[0]).SetAbortFlag(1)
             tag[0] = iren.AddObserver(ev, cb, 2.0)
 
-    def _press(self, x: float, y: float) -> bool:
+    def _hit(self, x: float, y: float):
+        """What lies under the display point: a handle's marker (its end dict), "ring", or None."""
         s = self._screen
         if s is None or self.target is None:
-            return False
+            return None
         hit = [e for e in s["ends"] if math.hypot(x - e["x"], y - e["y"]) <= s["mark"] + PICK_PAD_PX]
         if hit:                                          # markers on one another: the one in front of the node
-            near = min(hit, key=lambda e: (e["away"], math.hypot(x - e["x"], y - e["y"])))
-            self._drag = dict(kind="handle", axis=near["axis"], sign=near["sign"], end=near, mouse=(x, y), pull=0.0,
-                              last=time.perf_counter())
-            self._timer.start()
-            return True
+            return min(hit, key=lambda e: (e["away"], math.hypot(x - e["x"], y - e["y"])))
         if math.hypot(x - s["cx"], y - s["cy"]) <= s["ring"] + PICK_PAD_PX:
+            return "ring"
+        return None
+
+    def _press(self, x: float, y: float) -> bool:
+        near = self._hit(x, y)
+        if near is None:
+            return False
+        if near == "ring":
             self._drag = dict(kind="time", base=self._base_path())
             return True
-        return False
+        self._drag = dict(kind="handle", axis=near["axis"], sign=near["sign"], end=near, mouse=(x, y), pull=0.0,
+                          last=time.perf_counter())
+        self._timer.start()
+        return True
 
     def _move(self, x: float, y: float) -> bool:
         dr = self._drag
-        if dr is None:
+        if dr is None:                                   # U1: the handle or ring under the mouse lit (no drag)
+            near = self._hit(x, y)
+            hover = near if near in (None, "ring") else (near["axis"], near["sign"])
+            if hover != self._hover:
+                self._hover = hover
+                self.place()
+                self.v._render()
             return False
         if dr["kind"] == "handle":
             dr["mouse"] = (x, y)
@@ -463,6 +522,8 @@ class NodeTool:
 
     def _edited(self, final: bool) -> None:
         self.edits += 1
+        if self.live:
+            self.state = "draft"                         # (U3: changed by the user, a draft again)
         self.invalidate()
         cb = self.target["on_edit"] if self.target else None
         if cb is not None:

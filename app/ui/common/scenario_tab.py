@@ -21,7 +21,6 @@ from PyQt5.QtWidgets import (QAbstractItemView, QApplication, QComboBox, QInputD
                              QListWidgetItem, QMenu, QMessageBox, QDialog, QDialogButtonBox, QPushButton, QShortcut, QScrollArea, QSizePolicy, QSpinBox, QSplitter, QStyle,
                              QTableWidget, QTableWidgetItem, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
-from radar.rf import geometry as cgeo
 from radar.rf import radar_model as rm
 from infra.params import P
 from ui import theme
@@ -31,11 +30,8 @@ from truth import attitude as att
 from truth import rcs_truth as rt
 from truth import scenario as scn
 
-# a manoeuvre's vector components in the colours of the manoeuvre node's handles (ui/common/maneuver_node.py, user 8 November
-# 2026): pnr's prograde, normal, radial are the handles' axes; rtn's radial, along-track, cross-track the nearest
-# ones (exact for cross-track and on a circular orbit); inertial none
-_HANDLE_RGB = tuple(cgeo.COLORS[k] for k in ("axis_x", "axis_y", "axis_z"))      # prograde, normal, radial
-VEC_HANDLE_COLORS = {"pnr": _HANDLE_RGB, "rtn": (_HANDLE_RGB[2], _HANDLE_RGB[0], _HANDLE_RGB[1])}
+# a manoeuvre's vector boxes: neutral, as the manoeuvre node's handles (U1 / U9, RTT-5a2, user 15 December 2026,
+# replaces their axis colours of 8 November 2026: theme v2 keeps amber and red for alerts); the Player's dialog alike
 VEC_TINT = 0.45                               # a box's background: this share of its handle's colour over white (D)
 
 # field kinds: "text", "float", "int", "choice", "vecN" (N numbers), "json" (a dict or list typed as JSON)
@@ -637,14 +633,7 @@ class ActionList(QWidget):
         form = FormWidget(fields, m)
         self.form = form
 
-        def tint():                                    # the vector's boxes in the node's handles' colours
-            for key in ("dv_mps", "accel_mps2"):
-                if key in form.widgets:
-                    form.widgets[key][1].set_colors(VEC_HANDLE_COLORS.get(m.get("frame", "rtn")))
-        tint()
-
         def changed():
-            tint()
             self._fill(keep=m)
             self.on_change()
             if self.on_values is not None:

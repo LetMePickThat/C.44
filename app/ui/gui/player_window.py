@@ -69,6 +69,7 @@ class PlayerWindow(QMainWindow):
         right.insertWidget(right.indexOf(self.cells.box), self.live.box)
         self.live.add_requested.connect(self.view.radar.add_live_event)
         self.live.cancel_requested.connect(self.view.radar.cancel_live_event)
+        self.view.live_line_picked.connect(self.live.select_key)   # (U6: a mark clicked, its line selected)
         self.view.radar.live_events_changed.connect(self._live_changed)
         self.view.radar.event_refused.connect(lambda msg: QMessageBox.warning(self, TITLE, msg))
         self.menu = QMenu(self)
@@ -347,6 +348,7 @@ class PlayerWindow(QMainWindow):
         if not on and self.view.node.target is not None:   # (RTT-5a2: no draft node left on another run)
             self.view.edit_manoeuvre(None)
         self.view.node.enabled = on
+        self.view.live_marks = on                       # (U6 / U7: the manoeuvres to come and LOCKED on the path)
 
     def _live_changed(self) -> None:
         """RTT-5a: the live events in force and the scenario holding them (the view's marks and attitudes)."""

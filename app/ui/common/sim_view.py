@@ -186,6 +186,7 @@ NODE_DOWN = ((0.0, -1.0), (-0.87, 0.5), (0.87, 0.5), (0.0, -1.0))
 EQ_NODE_UP = ((0.0, 1.0), (-0.7, 0.0), (0.0, -0.4), (0.7, 0.0), (0.0, 1.0))  # the equatorial nodes: kites
 EQ_NODE_DOWN = ((0.0, -1.0), (-0.7, 0.0), (0.0, 0.4), (0.7, 0.0), (0.0, -1.0))
 CPA_CROSS = ((-1.0, -1.0), (1.0, 1.0), _UP, (-1.0, 1.0), (1.0, -1.0))
+LIVE_MARK = ((0.0, 1.0), (1.0, 0.0), (0.0, -1.0), (-1.0, 0.0), (0.0, 1.0))   # U6: an ownship manoeuvre to come
 UI_SCALES, UI_SCALE_START, UI_BUTTON_PX = v3.UI_SCALES, v3.UI_SCALE_START, v3.UI_BUTTON_PX   # "UI size" (view3d)
 PLAY_BUTTON_PX = 40                               # the width of the |<, play / pause and >| buttons, px
 PLAY_BAR_LIFT_PX = 4                                   # the playback bar raised over the window's foot
@@ -1552,6 +1553,7 @@ class SimView(QWidget):
     # an event's mark clicked that belongs to a manoeuvre (user, 8 November 2026): its owner's kind ("ship",
     # "objects", "groups"), id ("ship" for the ship) and index in the owner's manoeuvres (after picked)
     manoeuvre_picked = pyqtSignal(str, str, int)
+    live_line_picked = pyqtSignal(str)            # U6 (Player): an ownship manoeuvre's mark clicked, its line's key
     _lines_ready = pyqtSignal(object)             # a volume's lines' sources made in the background (_vol_lines)
     _vol_ready = pyqtSignal(object)               # a rebuild's meshes made in the background (_vol_background)
 
@@ -1706,6 +1708,8 @@ class SimView(QWidget):
         # RMPv2 R5-min (M1): the radar layer, the work file's radar played beside Truth; started by the Radar
         # Mission Player only (ui/gui/player_window.py; user 10 December 2026: the editor prepares, it does not play)
         self.radar = rl.RadarLayer(self)
+        self.live_marks = False                       # U6 / U7 (the Player, RTT-5a2): the ownship's manoeuvres to come
+        #                                               and the judged horizon on its planned path
         self.radar.status.connect(self._radar_status)
         self.radar.ready.connect(self._radar_ready)
         self.radar.failed.connect(self._radar_failed)
@@ -5035,10 +5039,59 @@ class SimView(QWidget):
         keep = t >= self.t - 1e-9
         if not self._radar_shows_truth():             # (Radar: OWNSHIP's events only, user 12 December 2026)
             keep &= rows == 0
+        if self._live_marks_on():                     # (U6: OWNSHIP's manoeuvres marked from the run's lines)
+            refs = getattr(self, "_marker_refs", None) or []
+            own = np.array([len(refs) > k and refs[k][0] == "ship" and refs[k][2] >= 0 for k in range(len(t))], bool)
+            keep &= ~own
         self._poly(f"{DYN}markers", pts[keep], rgb=self._row_rgb[rows[keep]], point_size=7,
                    render_points_as_spheres=False)   # (flat 2D points, not shaded spheres: user 13 Dec 2026, cost)
         q, texts = self._marker_groups(pts[keep], [x for x, k in zip(labels, keep) if k])
         self._labels(f"{DYN}markers_lbl", q, texts, MUTED_COLOR, MARK_FONT)
+
+    def _live_marks_on(self) -> bool:
+        return bool(self.live_marks and self.radar.active and self._global() and self.cb_planned.isChecked())
+
+    def _draw_live_marks(self) -> None:
+        """U6 / U7 (the Player, RTT-5a2, user 15 December 2026), global view: on OWNSHIP's planned path a mark in
+        SELECT for each of its manoeuvres still to come (the lines of OWNSHIP MANOEUVRES; a click selects its line),
+        and a tick in TEXT_3 across the path at the engine's judged horizon, LOCKED (no manoeuvre before it, V7)."""
+        from ui.theme import tokens as _tk
+        self._live_pts = ([], np.zeros((0, 3)))
+        if not self._live_marks_on() or self.truth is None:
+            return
+        tr, t_end = self.truth, self.t_known()
+        keys, q = [], []
+        for ln in self.radar.live_lines:
+            t = float(ln["t_s"])
+            if self.t - 1e-9 <= t <= t_end:
+                r = sgeo.states_at(tr, t)[0][0]
+                if np.isfinite(r[0]):
+                    keys.append(str(ln["key"]))
+                    q.append(r)
+        if q:
+            self._live_pts = (keys, np.array(q))
+            self._glyph(f"{DYN}live_marks", self._live_pts[1], LIVE_MARK, MARK_PX, color=_tk.SELECT, line_width=2)
+        h = float(self.radar.horizon)
+        if self.t < h <= t_end:
+            r, v = sgeo.states_at(tr, h)
+            r, v = r[0], v[0]
+            if np.isfinite(r[0]) and np.isfinite(v[0]):
+                d, ok = self._display_xy(np.array([r, r + v * max(1.0, 1e-3 * self.duration())]))
+                dx, dy = d[1] - d[0]
+                n = math.hypot(dx, dy)
+                ux, uy = (-dy / n, dx / n) if ok.all() and n > 1e-9 else (0.0, 1.0)   # across the path on screen
+                self._glyph(f"{DYN}locked", r[None], ((-ux, -uy), (ux, uy)), MARK_PX, color=_tk.TEXT_3, line_width=2)
+                self._labels(f"{DYN}locked_lbl", (r + 0.0)[None], ["LOCKED"], _tk.TEXT_3, MARK_FONT)
+
+    def _live_mark_at(self, x: float, y: float) -> Optional[str]:
+        """U6: the key of the ownship manoeuvre's mark drawn nearest the display point (x, y), within CLICK_PX."""
+        keys, q = getattr(self, "_live_pts", ([], None))
+        if not keys or not self._live_marks_on():
+            return None
+        d, ok = self._display_xy(q)
+        dist = np.where(ok, np.hypot(d[:, 0] - x, d[:, 1] - y), np.inf)
+        k = int(np.argmin(dist))
+        return keys[k] if dist[k] < CLICK_PX else None
 
     def _row_noses(self, rows: np.ndarray, r: np.ndarray, v: np.ndarray) -> np.ndarray:
         """(n, 3) unit nose (body Z, ICRF) of the truth rows at t: their attitude when they fly waypoints, else their
@@ -6007,6 +6060,7 @@ class SimView(QWidget):
                               "planned", line_width=3)
         self.node.draw()
         self._draw_markers()
+        self._draw_live_marks()
         if self.cb_orbit.isChecked() and len(groups):     # free fall from t under the local gravity
             self._coast_lines(self._coast(_group_mean(r, groups), _group_mean(v, groups)), rgb)
         # ship attitude triad, enlarged (V3), of constant size on screen ("ship axes" switch)
@@ -6630,6 +6684,10 @@ class SimView(QWidget):
             if obj.GetRepeatCount() >= 1 and self._pick(x, y) == OWNSHIP:
                 self.centre = OWNSHIP                 # a double-click on OWNSHIP: the view back on it, the zoom
                 self.recentre()                       # kept (user, 11 November 2026)
+            return
+        key = self._live_mark_at(x, y)
+        if key is not None:                           # U6: an ownship manoeuvre's mark: its line selected
+            self.live_line_picked.emit(key)
             return
         best, best_d = self._pick(x, y, with_distance=True)
         ref = None

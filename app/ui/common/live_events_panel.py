@@ -91,6 +91,10 @@ class ViewNodeHost:
         if self.view.node.target is not None:
             self.view.edit_manoeuvre(None)
 
+    def set_state(self, state: str) -> None:
+        """U3: the node's ring, "draft" or "caution" (refused)."""
+        self.view.node.set_state(state)
+
 
 def describe(ev: dict, t_now: Optional[float] = None) -> str:
     """One line for a LINE (or an event): its instant and what it does (no origin, M2 as amended)."""
@@ -274,6 +278,8 @@ class AddEventDialog(QDialog):
                 le.from_draft(le.draft(item, t_req))
             except ValueError as e:
                 self.status.setText(f"Not applied: {e}.")
+                if self._draft is not None and self.host is not None:
+                    self.host.set_state("caution")       # (U3: the node says it too)
                 return
         self.applied.emit(kind, float(t_req), item)
         self.accept()
@@ -444,6 +450,13 @@ class LiveEventsPanel(QObject):
         on = self.bt_add.isEnabled() and ln is not None
         self.bt_cancel.setEnabled(on)
         self.bt_edit.setEnabled(on and editable(ln))
+
+    def select_key(self, key: str) -> None:
+        """U6: a mark clicked in the view: its line selected (when listed)."""
+        for k in range(self.list.count()):
+            if str(self.list.item(k).data(Qt.UserRole)) == key:
+                self.list.setCurrentRow(k)
+                return
 
     def _line(self, key: Optional[str]) -> Optional[dict]:
         return next((x for x in self.lines if x["key"] == key), None) if key is not None else None

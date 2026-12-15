@@ -4216,6 +4216,20 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
 - Tests passed 15 December 2026: tests/test_stream.py test_live_manoeuvre_from_a_node_draft_edited (A1); the editor's
   node tests/test_sim.py test_manoeuvre_node (A2), test_pnr_frame_and_node_preview (A3); tests/test_loop.py
   test_player_export_to_display (A4). On-screen check of N1-N8 by the user: OK.
+- U1-U9 coded (second commit, 15 December 2026): ui/common/maneuver_node.py (handles TEXT, hovered or pulled FOCUS;
+  ring LINE_2 in the editor, live FOCUS for a draft and CAUTION when pushed by the horizon or refused at Apply,
+  set_state; the data box beside the handles, in DATA, VIEW_TEXT_PX: DV or ACC, P N R in pnr, DUR, T, IN; the preview
+  dashed in FOCUS, 1.5 px; glyph 3 px OWNSHIP, 2 px the others), ui/common/sim_view.py (live_marks: the lines still
+  to come marked in SELECT on OWNSHIP's planned path, the scenario's own event marks of OWNSHIP's manoeuvres hidden
+  then; a click on a mark selects its line, live_line_picked; the judged horizon a tick across the path, LOCKED, in
+  TEXT_3), ui/common/live_events_panel.py (select_key, the node CAUTION on a refusal), ui/gui/player_window.py,
+  ui/common/scenario_tab.py (the editor's vector boxes neutral, no more axis tint).
+- Departures from the accepted text, said to the user: (1) a text actor has one colour, so the whole data box is in
+  DATA (labels in capitals, not in another colour); (2) "applied and still to come SELECT" is carried by the marks of
+  U6 (the node is gone after Apply); (3) U9: the editor's box edits the scenario in place and has no Apply / Discard,
+  none added; only the vector boxes made alike (neutral); (4) U8: the other bodies' planned paths are drawn 1.5 px,
+  not 2 px as written in U8; the node keeps 2 px for them as accepted.
+- Test passed 15 December 2026: tests/test_sim.py test_manoeuvre_node (A2). On-screen check by the user.
 
 ### 15 December 2026 -- RTT-5a3: the scenario's manoeuvres in OWNSHIP MANOEUVRES, the Player writes nothing (user)
 - User, after the on-screen check of RTT-5a2 N1-N8 ("5a2 OK, one detail"): the manoeuvres prepared in the mission

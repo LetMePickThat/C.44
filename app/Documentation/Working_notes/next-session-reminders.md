@@ -9,6 +9,8 @@ metadata:
 
 At the start of the next session, remind the user (in French) of:
 
+**15 Dec 2026, RTT-5a2 U1-U9 coded**: node harmonised (handles TEXT / FOCUS, ring LINE_2 or live FOCUS / CAUTION, data box in DATA beside the handles, preview dashed FOCUS, SELECT marks of the lines to come and LOCKED tick at the judged horizon on PLN TRAJ in the Player, editor vector boxes neutral); A2 PASSED. On-screen check by the user, in the editor and in the Player. RTT-5a2 + RTT-5a3 N1-N8 committed bf3e498.
+
 **15 Dec 2026, RTT-5a3 coded**: N1-N8 of RTT-5a2 seen on screen by the user. The scenario's manoeuvres listed and editable in OWNSHIP MANOEUVRES (no origin, no t0 waypoint, lines gone once executed, a burn under way cut short by removing its line), REMOVE events (operator file v4, journal v10); the Player no longer writes <work>.operator.json (user: mission files never changed by the Player, actions to the telemetry only). Tests A1-A4 + M (test_scenario_manoeuvres_removed_cut_short_or_replaced_live, test_track version checks) PASSED; the 4 RTT-5a tests worth re-running (apply_all rebuilt). Then U1-U9.
 
 **15 Dec 2026, RTT-5a2 started**: N1-N8 and U1-U9 accepted wholesale (U1 neutral handles). N1-N8 coded (maneuver_node live mode t_min, ViewNodeHost, dialog not modal with Place on path / Apply / Discard, Edit... = cancel + add, turn key horizon), test tests/test_stream.py::test_live_manoeuvre_from_a_node_draft_edited written, not run; U1-U9 (node harmonised with the UI: neutral handles, ring state colours, data box, FOCUS dashed preview, live marks and LOCKED on PLN TRAJ) next, a second commit.
