@@ -85,3 +85,29 @@ def test_positions_in_the_drawn_layout():
     assert 0 < gap < pack < pos["I1"][0] - pos["H1"][0] - s
     assert pos["A3"][1] - pos["A2"][1] - s > pos["A2"][1] - pos["A1"][1] - s > 0
     assert labels[0] < pos["A1"][0] and pos["H1"][0] < labels[1] < pos["I1"][0]
+
+
+def test_launches_consume_the_cells_in_order():
+    """DW-4 L4 (user, 16 December 2026): each launch takes its rounds from the first loaded cells (A1, B1, ... P1,
+    A2, ...), a cell emptied by its last round; the cells at an instant follow the launches up to it (a seek back
+    gives them back); a live launch asking more rounds than are left is refused; no cells block: no limit (L5)."""
+    from truth import live_events as le
+    block = {"packs": {"A1-D2": {"type": "RV", "booster": True}, "E1-H2": {"type": "RV"}},
+             "cells": {"B1": {"state": "fault"}}}
+    sc = {"meta": {"duration_s": 600.0}, "ship": {"cells": block, "launches": [
+        {"t_s": 10.0, "n": 2, "target": "X"}, {"t_s": 50.0, "n": 3, "target": "X"}]}, "objects": []}
+    c0 = cells.state_at(sc, 5.0)
+    assert cells.rounds_left(c0) == 7 + 8 * 3               # (A1-D2 8 boosted, B1 faulty; E1-H2 8 stacked x3)
+    c1 = cells.state_at(sc, 20.0)
+    assert c1["A1"].state == "empty" and c1["B1"].state == "fault" and c1["C1"].state == "empty"
+    assert c1["D1"].state == "loaded"
+    c2 = cells.state_at(sc)
+    assert cells.rounds_left(c2) == 31 - 5 and c2["D1"].state == "empty" and c2["E1"].count == 1   # (row 1 first)
+    assert c2["A2"].state == "loaded"
+    taken = cells.consume(cells.state_at(sc), 100)
+    assert len(taken) == 26 and taken.count("F1") == 3
+    ev = le.event(1, "launch", 100.0, 100.0, {"n": 27, "target": "X"})
+    full = dict(sc, objects=[{"id": "X", "class": "SHIP", "state": {"type": "relative", "range_km": 100.0,
+                                                                   "phi_deg": 0.0, "eps_deg": 0.0, "v_close_mps": 0.0}}])
+    assert any("VLS: 26 round(s) left" in e for e in le._check_spawn(full, ev))
+    assert cells.state_at({"ship": {"launches": sc["ship"]["launches"]}}) is None      # (L5: no inventory)

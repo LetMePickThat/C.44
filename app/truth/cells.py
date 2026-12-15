@@ -2,8 +2,10 @@
 # -*- coding: utf-8 -*-
 """
 Cells -- the ship's launch cells: ids, positions and the static inventory of the scenario's optional "ship.cells"
-block (Documentation/game_ui/Cells_panel.md; user, 13 December 2026). No launcher or weapon model: nothing here changes a cell
-during the play, and neither the radar nor the simulation reads it.
+block (Documentation/game_ui/Cells_panel.md; user, 13 December 2026). DW-4 L4 (user, 16 December 2026): the cells
+are a state of the ship: each launch of the ownship takes its rounds from the first loaded cells (state_at, consume),
+a launch asking more rounds than are left is refused (truth/live_events.py); no cells block: no limit. The radar never
+reads them.
 
   cells    16 columns A-P x 8 rows = 128; a cell's id is its column letter then its row ("B5");
   packs    4 columns x 2 rows, 16 of them, named by their first and last cell ("A1-D2");
@@ -171,3 +173,46 @@ def summary(cells: Dict[str, Cell]) -> List[str]:
             line += f" ({len(mine)} cells x{STACK})"
         lines.append(line)
     return lines
+
+
+# ------------------------------------------------------------------ DW-4 L4 (user, 16 December 2026): the cells a ship state
+def rounds_left(cells: Dict[str, Cell]) -> int:
+    """The rounds that can still be launched: those of the loaded cells (an assigned, in-use or faulty cell's are
+    not taken by a launch)."""
+    return sum(c.count for c in cells.values() if c.type == RV and c.state == "loaded")
+
+
+def consume(cells: Dict[str, Cell], n: int) -> List[str]:
+    """n rounds taken from the first loaded cells in the cells' order (A1, B1, ... P1, A2, ... P8), in place; a cell
+    whose last round leaves goes empty. Returns the cells taken, one id per round (fewer when the cells run out)."""
+    out: List[str] = []
+    for cid in CELL_IDS:
+        c = cells[cid]
+        while len(out) < n and c.type == RV and c.state == "loaded" and c.count > 0:
+            c.count -= 1
+            out.append(cid)
+            if c.count == 0:
+                c.state = "empty"
+        if len(out) >= n:
+            break
+    return out
+
+
+def launches_of(sc: dict) -> List[dict]:
+    """The ownship's launches of a scenario (the scripted ones and those added live), in time order."""
+    return sorted((sc.get("ship") or {}).get("launches", []), key=lambda la: float(la["t_s"]))
+
+
+def state_at(sc: dict, t: Optional[float] = None) -> Optional[Dict[str, Cell]]:
+    """The ship's cells after its launches up to t (every launch: None), each launch taking its rounds at its
+    instant (consume); None when the scenario has no cells block (no inventory: launches without limit, L5). A
+    function of the scenario run and the instant: a seek back gives the cells back with the launches it drops (L8)."""
+    block = (sc.get("ship") or {}).get("cells")
+    if block is None:
+        return None
+    cells = build(block)
+    for la in launches_of(sc):
+        if t is not None and float(la["t_s"]) > float(t) + 1e-9:
+            break
+        consume(cells, int(la.get("n", 1)))
+    return cells

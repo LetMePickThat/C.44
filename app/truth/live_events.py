@@ -153,6 +153,12 @@ def _check_spawn(sc: dict, ev: dict) -> List[str]:
             return ["an object added during the play needs a relative state (from the ship at its appearance)"]
     if kind == "group" and not isinstance(item.get("around"), str):
         return ["a group added during the play needs a body to appear around ('around')"]
+    if kind == "launch":                                       # DW-4 L4: the cells a state of the ship
+        from truth import cells as cl
+        inv = cl.state_at(sc)                                  # (after every launch of the run, the later ones too)
+        n = item.get("n")
+        if inv is not None and isinstance(n, int) and n > cl.rounds_left(inv):
+            return [f"VLS: {cl.rounds_left(inv)} round(s) left, {n} asked"]
     try:
         s = apply(sc, ev)
     except (KeyError, TypeError, ValueError) as e:

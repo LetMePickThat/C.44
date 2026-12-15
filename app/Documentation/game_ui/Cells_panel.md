@@ -125,6 +125,18 @@ state, partly spent K cells. Other scenarios have no `cells` block: the grid is 
 shows and reports no round, whatever its count. Loading another scenario resets the
 inventory.
 
+## 7b. The cells a ship state (DW-4, user 16 December 2026)
+
+- L4: each launch of the ownship (scripted in the scenario or added live) takes its rounds from the first loaded cells
+  in the cells' order (A1, B1, ... P1, A2, ... P8): a K+ cell one round, a K cell three; a cell whose last round leaves
+  goes `empty`; assigned, in-use and faulty cells are not taken (`truth/cells.state_at`, `consume`, `rounds_left`).
+  A live launch asking more rounds than are left after every launch of the run is refused (`VLS: k round(s) left`).
+- L5: a scenario without a `cells` block has no inventory: launches without limit, "NO VLS DATA" shown.
+- The cells at an instant are a function of the scenario run and the instant: a seek back gives the rounds of the
+  launches it drops back (L8).
+- The propagation still places each RV in its own physical cell of the deck blocks +Y / -Y (`truth/rv_launch`),
+  apart from this inventory (L6: to unify later).
+
 ## 8. Open points
 
 - The block has no effect on the physics but is part of the scenario's fingerprint: adding it to a mission makes its

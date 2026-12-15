@@ -4493,3 +4493,12 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   return line under the inlet's, each loop's outlet rising into it from the right of its gauge (the face loops, and
   the backend loop's block when the ALL FACES column shows), broken where a feed crosses it; its legend "OUT xx °C"
   after "COOLING IN": the loops' mixed return (outlets weighted by their flows: the four face loops and the backend).
+- User, 16 December 2026: DW-4 L1-L9 accepted wholesale ("travailler un L à la fois, avec màj doc et cp"). L1 a
+  "Launch..." key in the VLS box and "Launch RV at <object>" on a truth object's right click; L2 the dialog (number,
+  target among the truth's objects, default the selected, block auto / +Y / -Y, now or later); L3 the effective
+  instant as the manoeuvres'; L4 each RV takes a round from the first loaded cell (A1, B1, ... P8), refused only when
+  fewer rounds are left than asked; L5 no cells block: no limit; L6 the panel counts, the propagation keeps its
+  physical cells (to unify later); L7 a launch a line of OWNSHIP MANOEUVRES, cancellable until fired; L8 a seek back
+  gives the rounds back; L9 no Player key for the other bodies (engine only).
+  L4 done: truth/cells.state_at / consume / rounds_left, the live check of a launch (truth/live_events.py);
+  tests/test_cells.py::test_launches_consume_the_cells_in_order (L5 and L8 by the same function).
