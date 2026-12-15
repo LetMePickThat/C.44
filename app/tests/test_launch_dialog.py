@@ -72,3 +72,51 @@ def test_launch_key_in_ownship_manoeuvres():
     assert got == [("launch", 30.0, {"n": 1, "target": "E", "block": "auto"})]
     p.set_enabled(False)
     assert not p.bt_launch.isEnabled()
+
+
+def test_launch_entry_in_a_truth_objects_right_click(monkeypatch):
+    """DW-4 L1 (user, 16 December 2026): a truth object's right click offers "Launch RV at <object>" when the Player
+    offers launches and the object is a launch target (never the ownship); "Define as target" only with another body
+    selected, as before; the entry chosen emits launch_requested(object)."""
+    pytest.importorskip("PyQt5")
+    from types import SimpleNamespace
+    import numpy as np
+    from PyQt5.QtWidgets import QApplication
+    app = QApplication.instance() or QApplication([])
+    from ui.common import sim_view as svw
+    menus = []
+
+    def fake(key, target=True, launch=False):
+        menus.append((key, target, launch))
+    v = SimpleNamespace(truth=object(), read_only=False, launch_offered=True, selected=None, sc=_sc(),
+                        _tactical=lambda: False, _pick=lambda x, y: picked[0], _target_menu=fake,
+                        _rows_of=lambda k: None if k is None else np.array([0 if k == "OWNSHIP" else 1]))
+    v.launch_targets = lambda: svw.SimView.launch_targets(v)
+    picked = ["D"]
+    svw.SimView._on_right_click(v, 0.0, 0.0)
+    picked[0] = "OWNSHIP"
+    svw.SimView._on_right_click(v, 0.0, 0.0)           # (the ownship: not a target, nothing selected: no menu)
+    v.selected, picked[0] = "OWNSHIP", "E"
+    svw.SimView._on_right_click(v, 0.0, 0.0)
+    v.launch_offered = False
+    svw.SimView._on_right_click(v, 0.0, 0.0)
+    v.selected = None
+    svw.SimView._on_right_click(v, 0.0, 0.0)           # (no launch offered, nothing selected: no menu)
+    app.processEvents()
+    assert menus == [("D", False, True), ("E", True, True), ("E", True, False)]
+
+    class Menu:                                          # (QMenu without its exec_ loop: the launch entry chosen)
+        def __init__(self, _parent):
+            self.acts = []
+
+        def addAction(self, text):
+            self.acts.append(text)
+            return text
+
+        def exec_(self, _pos):
+            return next(a for a in self.acts if a.startswith("Launch RV at"))
+    monkeypatch.setattr(svw, "QMenu", Menu)
+    got = []
+    w = SimpleNamespace(launch_requested=SimpleNamespace(emit=got.append), define_target=lambda k: got.append(None))
+    svw.SimView._target_menu(w, "G#1", False, True)
+    assert got == ["G#1"]

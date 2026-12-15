@@ -4527,3 +4527,10 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   its target set) on the run's scenario (view.sc, its live events in) and the view's selection; its Apply sent as
   the panel's add_requested. The truth object's right-click entry ("Launch RV at <object>") still to do.
   tests/test_launch_dialog.py::test_launch_key_in_ownship_manoeuvres.
+- DW-4 L1, the right click (user, 16 December 2026): a truth object's right click (SimView._on_right_click) offers
+  "Launch RV at <object>" when the Player offers launches (SimView.launch_offered, set with the Launch... key: live
+  truth, radar ready) and the object is a launch target (launch_dialog.launch_targets on the run's scenario: never
+  the ownship nor its RVs); "Define as target" beside it only with another body selected, as before. The entry
+  emits SimView.launch_requested(object), connected to LiveEventsPanel.open_launch (the dialog on that target; one
+  at a time). The truth's objects are picked in the TRUTH view only (Radar view: tracks and OWNSHIP), so a track's
+  launch is KVL-2's. L1 done. tests/test_launch_dialog.py::test_launch_entry_in_a_truth_objects_right_click.

@@ -79,6 +79,7 @@ class PlayerWindow(QMainWindow):
         self.live.add_requested.connect(self.view.radar.add_live_event)
         self.live.cancel_requested.connect(self.view.radar.cancel_live_event)
         self.view.live_line_picked.connect(self.live.select_key)   # (U6: a mark clicked, its line selected)
+        self.view.launch_requested.connect(self.live.open_launch)  # (DW-4 L1: "Launch RV at <object>")
         self.view.radar.live_events_changed.connect(self._live_changed)
         self.view.radar.event_refused.connect(lambda msg: QMessageBox.warning(self, TITLE, msg))
         self.menu = QMenu(self)
@@ -362,6 +363,7 @@ class PlayerWindow(QMainWindow):
         """RTT-5a: the ownship's live manoeuvres offered (the truth played live, the radar ready) or not."""
         self.live.set_enabled(on)
         self._live_act.setEnabled(on)
+        self.view.launch_offered = on                # (DW-4 L1: the truth object's "Launch RV at <object>")
         if not on and self.view.node.target is not None:   # (RTT-5a2: no draft node left on another run)
             self.view.edit_manoeuvre(None)
         self.view.node.enabled = on

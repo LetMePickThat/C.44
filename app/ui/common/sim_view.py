@@ -1598,6 +1598,7 @@ class SimView(QWidget):
     # "objects", "groups"), id ("ship" for the ship) and index in the owner's manoeuvres (after picked)
     manoeuvre_picked = pyqtSignal(str, str, int)
     live_line_picked = pyqtSignal(str)            # U6 (Player): an ownship manoeuvre's mark clicked, its line's key
+    launch_requested = pyqtSignal(str)            # DW-4 L1 (Player): "Launch RV at <object>" chosen, the object's id
     _lines_ready = pyqtSignal(object)             # a volume's lines' sources made in the background (_vol_lines)
     _vol_ready = pyqtSignal(object)               # a rebuild's meshes made in the background (_vol_background)
 
@@ -1607,6 +1608,7 @@ class SimView(QWidget):
         no manoeuvre node."""
         super().__init__(parent)
         self.read_only = read_only
+        self.launch_offered = False               # DW-4 L1: the Player offers "Launch RV at <object>" (live truth)
         self._lines_ready.connect(self._lines_done)
         self._vol_ready.connect(self._vol_done)
         self.range_gauge = False                  # the mission preparation's range gauge (user, 10 November 2026)
@@ -6971,13 +6973,20 @@ class SimView(QWidget):
                     return
                 QTimer.singleShot(0, lambda: self._classify_menu(int(key[len(TRACK_SEL):])))
                 return
-        sel = self._rows_of(self.selected) if self.truth is not None and not self.read_only else None
-        if sel is None:
+        if self.truth is None or self.read_only:
             return
         key = self._pick(x, y)
+        sel = self._rows_of(self.selected)
         rows = self._rows_of(key)
-        if rows is not None and not np.intersect1d(rows, sel).size:
-            QTimer.singleShot(0, lambda: self._target_menu(key))     # (out of the interactor's event)
+        target = rows is not None and sel is not None and not np.intersect1d(rows, sel).size
+        launch = self.launch_offered and key in self.launch_targets()
+        if target or launch:
+            QTimer.singleShot(0, lambda: self._target_menu(key, target, launch))   # (out of the interactor's event)
+
+    def launch_targets(self) -> List[str]:
+        """DW-4 L1: the truth objects an ownship launch may aim at (ui/common/launch_dialog.launch_targets)."""
+        from ui.common.launch_dialog import launch_targets
+        return launch_targets(self.sc)
 
     def _classify_menu(self, tid: int) -> None:
         """MANUAL-ID (user, 14 December 2026): the operator classifies a track by hand (cms.MANUAL_IDENTITIES), or
@@ -7189,11 +7198,18 @@ class SimView(QWidget):
         if hasattr(self.radar, "characterise"):
             self.radar.characterise(int(tid), cls or None)
 
-    def _target_menu(self, key: str) -> None:
+    def _target_menu(self, key: str, target: bool = True, launch: bool = False) -> None:
+        """A body's menu: "Define as target" (a body selected, the one clicked another); DW-4 L1 (user, 16 December
+        2026): "Launch RV at <object>" on a truth object an ownship launch may aim at, when the Player offers launches
+        (launch_offered), the launch dialog opened on it (launch_requested)."""
         menu = QMenu(self)
-        define = menu.addAction("Define as target")
-        if menu.exec_(QCursor.pos()) is define:
+        define = menu.addAction("Define as target") if target else None
+        fire = menu.addAction(f"Launch RV at {key}") if launch else None
+        got = menu.exec_(QCursor.pos())
+        if got is not None and got is define:
             self.define_target(key)
+        elif got is not None and got is fire:
+            self.launch_requested.emit(key)
 
     def define_target(self, key: Optional[str]) -> None:
         """The target (one at a time: it replaces the former one): a unit, or a multitrack, whose members are the ones
