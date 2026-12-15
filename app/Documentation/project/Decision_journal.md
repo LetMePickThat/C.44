@@ -4230,6 +4230,11 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   none added; only the vector boxes made alike (neutral); (4) U8: the other bodies' planned paths are drawn 1.5 px,
   not 2 px as written in U8; the node keeps 2 px for them as accepted.
 - Test passed 15 December 2026: tests/test_sim.py test_manoeuvre_node (A2). On-screen check by the user.
+- User, after a first look: the ship could not be selected in the global view at T0 (the U6 mark of the initial
+  attitude, t = 0, lay on the ship and took the click): the marks now only for lines strictly to come, as the list,
+  and a mark takes a click only when nearer than any body. The manoeuvre dialog as the pause menu (user): no title
+  bar, square, 1 px LINE_2 frame on SURFACE, its title inside in TEXT_2 (ui/theme/chrome.plain_dialog, shared with
+  the message boxes).
 
 ### 15 December 2026 -- RTT-5a3: the scenario's manoeuvres in OWNSHIP MANOEUVRES, the Player writes nothing (user)
 - User, after the on-screen check of RTT-5a2 N1-N8 ("5a2 OK, one detail"): the manoeuvres prepared in the mission

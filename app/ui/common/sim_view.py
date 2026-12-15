@@ -5063,7 +5063,7 @@ class SimView(QWidget):
         keys, q = [], []
         for ln in self.radar.live_lines:
             t = float(ln["t_s"])
-            if self.t - 1e-9 <= t <= t_end:
+            if self.t + 1e-9 < t <= t_end:            # (strictly to come, as the list: never the initial attitude)
                 r = sgeo.states_at(tr, t)[0][0]
                 if np.isfinite(r[0]):
                     keys.append(str(ln["key"]))
@@ -5083,15 +5083,16 @@ class SimView(QWidget):
                 self._glyph(f"{DYN}locked", r[None], ((-ux, -uy), (ux, uy)), MARK_PX, color=_tk.TEXT_3, line_width=2)
                 self._labels(f"{DYN}locked_lbl", (r + 0.0)[None], ["LOCKED"], _tk.TEXT_3, MARK_FONT)
 
-    def _live_mark_at(self, x: float, y: float) -> Optional[str]:
-        """U6: the key of the ownship manoeuvre's mark drawn nearest the display point (x, y), within CLICK_PX."""
+    def _live_mark_at(self, x: float, y: float) -> Optional[Tuple[float, str]]:
+        """U6: (distance px, key) of the ownship manoeuvre's mark drawn nearest the display point (x, y), within
+        CLICK_PX; None: none."""
         keys, q = getattr(self, "_live_pts", ([], None))
         if not keys or not self._live_marks_on():
             return None
         d, ok = self._display_xy(q)
         dist = np.where(ok, np.hypot(d[:, 0] - x, d[:, 1] - y), np.inf)
         k = int(np.argmin(dist))
-        return keys[k] if dist[k] < CLICK_PX else None
+        return (float(dist[k]), keys[k]) if dist[k] < CLICK_PX else None
 
     def _row_noses(self, rows: np.ndarray, r: np.ndarray, v: np.ndarray) -> np.ndarray:
         """(n, 3) unit nose (body Z, ICRF) of the truth rows at t: their attitude when they fly waypoints, else their
@@ -6685,11 +6686,11 @@ class SimView(QWidget):
                 self.centre = OWNSHIP                 # a double-click on OWNSHIP: the view back on it, the zoom
                 self.recentre()                       # kept (user, 11 November 2026)
             return
-        key = self._live_mark_at(x, y)
-        if key is not None:                           # U6: an ownship manoeuvre's mark: its line selected
-            self.live_line_picked.emit(key)
-            return
         best, best_d = self._pick(x, y, with_distance=True)
+        mark = self._live_mark_at(x, y)
+        if mark is not None and mark[0] < best_d:     # U6: an ownship manoeuvre's mark nearer than any body: its
+            self.live_line_picked.emit(mark[1])       # line selected (a body under it keeps its click)
+            return
         ref = None
         hit = self._marker_at(x, y)
         if hit is not None and hit[0] < best_d:      # an event's mark nearer than any body: its body (and manoeuvre)

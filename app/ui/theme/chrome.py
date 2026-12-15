@@ -452,9 +452,15 @@ def plain_message_box(box) -> None:
     title taken off (CustomizeWindowHint without WindowTitleHint), not a frameless one: over the 3D view a frameless
     box showed the view through it (user, 13 December 2026, twice)."""
     from PyQt5.QtGui import QPixmap
-    box.setProperty("plain_box", True)
     box.setIcon(QMessageBox.NoIcon)
     box.setIconPixmap(QPixmap())
+    plain_dialog(box)
+
+
+def plain_dialog(box) -> None:
+    """A dialog as the pause menu and the message boxes (user, 15 December 2026): no title bar, square corners, a 1 px
+    frame in tokens.LINE_2 on tokens.SURFACE; moved by dragging its body (plain_message_box's window, any QDialog)."""
+    box.setProperty("plain_box", True)
     flags = (box.windowFlags() | Qt.Dialog | Qt.CustomizeWindowHint) & ~Qt.WindowTitleHint & \
         ~Qt.WindowSystemMenuHint & ~Qt.WindowCloseButtonHint & ~Qt.WindowContextHelpButtonHint
     box.setWindowFlags(flags & ~Qt.FramelessWindowHint)

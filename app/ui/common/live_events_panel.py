@@ -147,7 +147,14 @@ class AddEventDialog(QDialog):
         self.setWindowTitle("Ownship: edit a manoeuvre" if edit else "Ownship: add a manoeuvre")
         self.setModal(False)
         self.setAttribute(Qt.WA_DeleteOnClose)
+        from ui.theme import chrome
+        chrome.plain_dialog(self)                        # (as the pause menu: no title bar, square; user 15 Dec 2026)
         lay = QVBoxLayout(self)
+        lay.setContentsMargins(12, 10, 12, 12)
+        head = QLabel(self.windowTitle().upper())        # (its title inside, as the pause menu's)
+        head.setAlignment(Qt.AlignCenter)
+        head.setStyleSheet(f"color: {T.TEXT_2}; background: transparent;")
+        lay.addWidget(head)
         top = QFormLayout()
         self.kind = QComboBox()
         for k in le.KINDS:
