@@ -14,6 +14,10 @@ application for everything is a V2 matter).
   played    the radar layer (ui/common/radar_layer.py): its plan rebuilt in the background when its cache is missing or
             stale (progress in the status bar), then the clock drives the engine, x1 to x100, x asked / x achieved.
   output    the display only: the work file is never written.
+  live      RTT-3/4 (Realtime_truth_specification.md, user 15 December 2026): with sim.stream.in_player (the default)
+            no journal: the engine process propagates the truth as the play goes and shares its look-ahead record
+            (sim.stream.lookahead_s ahead); the view shows that record, its growth taken every
+            sim.stream.display_refresh_ms (SimView.grow_run); the real-time model only.
   model     RT-6 (Realtime_pointing_model.md section 12, 13 December 2026): Tools > Radar model chooses what the radar
             plays: the real-time model (the default, tool.display.rt.player_model), the mission plans (greyed without
             a current set), RULES LIGHT online; a choice restarts the radar on the open file at the instant shown.
@@ -49,6 +53,11 @@ class PlayerWindow(QMainWindow):
         from ui.common.sim_view import VIEW_KEYS_AT_START
         self.view.set_view_keys(VIEW_KEYS_AT_START)     # (VIEW-TOGGLES, user 14 December 2026: TAC DISP alone at start)
         self.view.radar.failed.connect(self._radar_failed)
+        from infra.params import P
+        self._grow = QTimer(self)                           # RTT-4: the shared record's growth taken
+        self._grow.setInterval(int(round(float(P.get("sim.stream.display_refresh_ms")))))
+        self._grow.timeout.connect(self._grow_truth)
+        self._grow_key = None
         from ui.common.cells_panel import CellsPanel
         self.cells = CellsPanel()                           # the launch cells, above RADAR STATUS (user, 13 December 2026)
         right = self.view.info_panel.layout()
@@ -244,13 +253,31 @@ class PlayerWindow(QMainWindow):
             a.setChecked(k == model)
         if self.path:
             self.view.stop_radar()
+            from infra.params import P
+            if bool(P.get("sim.stream.in_player")):     # (RTT-4: the new process's record followed once ready)
+                self._grow.stop()
+                try:
+                    self.view.radar.ready.disconnect(self._show_stream)
+                except TypeError:
+                    pass
+                self.view.radar.ready.connect(self._show_stream)
             self.view.start_radar(self.path, model=model)
 
     def _show_truth(self, sc: dict) -> None:
         """The flight plan's run (the Truth the radar plays against) when it is already on disk; else it is computed
-        by the radar's setup, and shown when the radar is ready."""
+        by the radar's setup, and shown when the radar is ready. RTT-4: the truth propagated live (sim.stream.
+        in_player): the engine process's shared record, shown when the radar is ready."""
+        from infra.params import P
         from sim import document
         from truth import engine
+        self._grow.stop()
+        if bool(P.get("sim.stream.in_player")):
+            try:
+                self.view.radar.ready.disconnect(self._show_stream)
+            except TypeError:
+                pass
+            self.view.radar.ready.connect(self._show_stream)
+            return
         npz = engine.journal_paths(document.flight_plan_path(sc))[0]
         if not os.path.exists(npz):
             self.view.radar.ready.connect(self._show_truth_later)
@@ -261,6 +288,39 @@ class PlayerWindow(QMainWindow):
         self.view._reframe_next = True               # user 13 December 2026)
         self.view.show_run(sc_run, truth, g, label="flight plan run")
         self.view.set_valid(True)
+
+    def _show_stream(self) -> None:
+        """RTT-4: the live record shown once the radar is ready, then followed as it grows."""
+        try:
+            self.view.radar.ready.disconnect(self._show_stream)
+        except TypeError:
+            pass
+        got = self.view.radar.truth_views()
+        if got is None:
+            return
+        h, truth, g = got
+        sc = self.view.radar.setup.sc
+        self.view.t = float(self.view.radar.t)
+        self.view._view_cams = {}
+        self.view._reframe_next = True
+        self.view.show_run(sc, truth, g, label="truth (live)")
+        self.view.set_valid(True)
+        self._grow_key = (h["j_log"], h["epoch"], h["geo_n"], self.view.radar.lists_seq)
+        self._grow.start()
+
+    def _grow_truth(self) -> None:
+        """RTT-4: the shared record's views renewed when it grew, was rewritten (seek back) or its lists changed."""
+        rd = self.view.radar
+        if rd.shared is None or self.view.truth is None:
+            self._grow.stop()
+            return
+        h = rd.shared.header()
+        key = (h["j_log"], h["epoch"], h["geo_n"], rd.lists_seq)
+        if key == self._grow_key:
+            return
+        self._grow_key = key
+        _h, truth, g = rd.truth_views()
+        self.view.grow_run(truth, g)
 
     def _show_truth_later(self) -> None:
         try:
@@ -335,6 +395,7 @@ class PlayerWindow(QMainWindow):
             h.screenChanged.connect(lambda _s: QTimer.singleShot(0, self._fit_columns))
 
     def closeEvent(self, event) -> None:
+        self._grow.stop()
         self.view.stop_background()
         self.view.plotter.close()
         super().closeEvent(event)

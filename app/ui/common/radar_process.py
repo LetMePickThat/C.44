@@ -16,6 +16,18 @@ tool.display.rt.player_model, the real-time model by default) chooses what the p
 planner is given to the player (RadarPlayer.set_planner: its updates at its check instants, inside the ticks) and the
 speed asked (its rate cap); its last update is sent as the re-plan record (the model, the sky age).
 
+Real-time truth (RTT-3, user 15 December 2026, Documentation/truth/Realtime_truth_specification.md): with
+sim.stream.in_player (the default) the process owns the truth: prepare(stream=True) (no journal of the flight plan),
+the stream's worker keeping the record sim.stream.lead_s ahead of the clock, the clock let advance only as far as the
+record allows (PlayClock.limit: TRUTH LAG in the turn when it holds the play back), a seek restoring the stream's
+checkpoint before it; the real-time model only (V8: the other models read the future). A turn carries truth_lag and,
+when the run ends early (ship lost), the new end t_end.
+RTT-4: the display's record: a second stream of the same scenario (the look-ahead, sim.stream.lookahead_s ahead of
+the play, its own worker), its record and geometry in shared memory (truth.shared.SharedRecord); ready's info carries
+its spec ("truth") and the scenario ("sc"); a turn carries its attitude events and RV records ("truth_lists") when they
+changed (not in shared memory), at most every BOX_PERIOD_S. Identical to the radar's truth until an event is injected
+during the play (RTT-5).
+
 Commands (cmd_q): ("play",), ("pause",), ("speed", x), ("seek", t, seq), ("classify", track, identity),
 ("characterise", track, class), ("stop",).
 MANUAL-ID (user, 14 December 2026): ("classify", track, identity) the operator's classification of a track ("": removed)
@@ -91,6 +103,15 @@ class _Drift(threading.Thread):
             self._stop.wait(DRIFT_PERIOD_S)
 
 
+def _truth_lists(look, worker) -> dict:
+    """RTT-4: the look-ahead record's attitude events and RV records (not in shared memory)."""
+    with worker.lock:
+        sim = look.sim
+        rows = sim.rows
+        return {"att_events": [dict(e, id=rows[i].id) for i in sim.att_rows for e in sim.flyers[i].events],
+                "rv": sim.rv_record()}
+
+
 def _parent_alive(pid: int) -> bool:
     import multiprocessing as mp
     par = mp.parent_process()
@@ -111,9 +132,17 @@ def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid
         from sim import radar_run as rr
         from ui.common.player_perf import Timed
         from radar.loop.replan import PLAYER_MODEL
+        from infra.params import P
         model = PLAYER_MODEL if model is None else str(model)
+        stream = bool(P.get("sim.stream.in_player"))
+        asked = model
+        if stream:                                   # (V8: the real-time model only on a truth played live)
+            model = "realtime"
         setup = rr.prepare(path, progress_cb=lambda s, f: send("progress", str(s), float(f)),
-                           stage_cb=lambda s: send("progress", str(s), -1.0), model=model)
+                           stage_cb=lambda s: send("progress", str(s), -1.0), model=model, stream=stream)
+        if stream and asked != "realtime":
+            setup.notice = (f"Truth propagated live: the real-time model is played ({asked} reads the future). "
+                            + setup.notice).strip()
         tp = tables_cache_path(setup.plan_cache)
         send("progress", "look tables and engine", -1.0)
         player = RadarPlayer(lambda: FastEngine(setup.inputs, setup.mission, seed=setup.seed, tables_path=tp))
@@ -126,25 +155,47 @@ def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid
         send("progress", "drift meter (the sky of the plan)", -1.0)
         meter = rd.DriftMeter(setup.oracle.sc, setup.oracle.truth, float(setup.inputs.meta["t_nav_s"]),
                               rd.plan_rx_sll_db(setup.inputs.plan["result"]))
+        world = setup.world
+        look = look_w = None
+        if world is not None:                        # (RTT-3: its views renewed with the oracle's)
+            world.readers.append(meter)
+            world.start_worker()
+            from truth import shared as tsh          # RTT-4: the display's look-ahead record, shared
+            from truth.stream import StreamWorker, TruthStream
+            send("progress", "real-time truth: the display's look-ahead record", -1.0)
+            look = TruthStream(world.sc, with_geometry=True)
+            look_rec = tsh.SharedRecord(look)
+            look_w = StreamWorker(look, lead_s=float(P.get("sim.stream.lookahead_s"))).start()
     except Exception as exc:                        # (RadarRunError, PlanError and any other: shown, never raised)
         send("failed", f"{type(exc).__name__}: {exc}")
         return
 
     duration = float(setup.duration_s)
     if t0_s > 0.0:
+        if world is not None:
+            world.seek(min(float(t0_s), duration))
+            look_w.seek(min(float(t0_s), duration))
         player.restart(min(float(t0_s), duration))
     player.start_export()
     frame = 1.0 / max(int(fps), 1)
     # (a process of its own: the whole frame's wall time for the engine, no share left to a display)
     clock = PlayClock(player, speed=float(speed), t_end_s=duration, budget_s=frame)
+    if world is not None:
+        clock.limit = world.allow
+    t_end_sent = duration
     drift = _Drift(meter, player, clock)
     drift.start()
     period = float(getattr(getattr(replanner, "grid", None), "period", 0.0) or 0.0) if replanner is not None else 0.0
     if setup.model == "realtime":
         replanner.speed = float(clock.speed)
-    send("ready", {"duration_s": duration, "seed": setup.seed, "notice": setup.notice, "t": float(clock.t),
-                   "speed": float(clock.speed), "replan_period_s": period,
-                   "plan_set": setup.plan_set, "model": setup.model})
+    info = {"duration_s": duration, "seed": setup.seed, "notice": setup.notice, "t": float(clock.t),
+            "speed": float(clock.speed), "replan_period_s": period, "plan_set": setup.plan_set, "model": setup.model}
+    lists_sent = None
+    if look is not None:                             # (RTT-4: the display reads the look-ahead record)
+        info["truth"], info["sc"] = look_rec.spec(), world.sc
+        lists_sent = _truth_lists(look, look_w)
+        info["truth_lists"] = lists_sent
+    send("ready", info)
     ev = _Events()
     seq = 0
     t_sent = float(clock.t)                          # the search looks sent up to here
@@ -185,6 +236,9 @@ def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid
                     if setup.model == "realtime":    # (RT-6: the rate cap counts with the speed asked)
                         replanner.speed = float(clock.speed)
                 if "seek" in cmd:
+                    if world is not None:            # (RTT-3: back: the stream's checkpoint; on: computed up to it)
+                        world.seek(min(cmd["seek"], world.duration))
+                        look_w.seek(min(cmd["seek"], world.duration))
                     clock.seek(cmd["seek"])          # (RT-6: the player's planner reset and checked there)
                     if replanner is not None and setup.model != "realtime":
                         replanner.reset()            # (P6: the plan in progress dropped, t_nav's until the next)
@@ -220,6 +274,16 @@ def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid
             t = float(clock.t)
             data = {"seq": seq, "t": t, "speed": float(clock.speed), "achieved": clock.achieved,
                     "alert": bool(clock.alert), "playing": bool(clock.playing)}
+            n_base = 6
+            if world is not None:                    # (RTT-3: TRUTH LAG; the run's end brought in, ship lost)
+                data["truth_lag"] = bool(world.lag and clock.playing)
+                n_base += 1
+                if world.done and world.duration < t_end_sent - 1e-9:
+                    t_end_sent = clock.t_end_s = world.duration
+                    data["t_end"] = t_end_sent
+                look_w.set_play(t)
+                if look_w.error is not None:
+                    raise RuntimeError(f"look-ahead stream: {type(look_w.error).__name__}: {look_w.error}")
             with Timed(ev, "engine.send"):
                 exp = player.drain_export()
                 if exp["plots"] or exp["conf"] or exp["status"] or exp.get("tracks") is not None:
@@ -243,6 +307,10 @@ def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid
                     if last_rec is not replan_sent:
                         replan_sent = last_rec
                         data["replan"] = last_rec
+                    if look is not None:             # (RTT-4: the lists the shared record lacks, when changed)
+                        lists = _truth_lists(look, look_w)
+                        if lists != lists_sent:
+                            lists_sent = data["truth_lists"] = lists
                     dv = (drift.value, drift.error)
                     if dv[0] is not drift_sent[0] or dv[1] != drift_sent[1]:
                         drift_sent = dv
@@ -250,7 +318,7 @@ def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid
             rows = ev.take()
             if rows:
                 data["perf"] = rows
-            if len(data) > 6 or clock.playing or "seek" in cmd or "speed" in cmd or "play" in cmd:
+            if len(data) > n_base or clock.playing or "seek" in cmd or "speed" in cmd or "play" in cmd:
                 send("turn", data)
             if clock.playing:
                 w = time.perf_counter()
@@ -260,6 +328,9 @@ def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid
                 time.sleep(0.02)
     finally:
         drift.stop()
+        if world is not None:
+            world.stop()
+            look_w.stop()
         if replanner is not None:
             try:
                 replanner.close()

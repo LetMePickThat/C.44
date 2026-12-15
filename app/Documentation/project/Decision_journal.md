@@ -4102,3 +4102,30 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   smoke run of the engine process at x100 (also on the journal: not an RTT change). Fix: the next grid instant is
   always after the last checked one. Steps of 1 s or less (headless speed 0: 0.5 s) gave that already: no result
   changes where the play advanced.
+
+### 15 December 2026 -- RTT-4: the Player's display on the shared record (user: RTT-2/3/4 autonomously)
+
+- [D] The display's record is a second stream of the same scenario in the engine process (`TruthStream` with its
+  geometry and its own `StreamWorker`, `sim.stream.lookahead_s` = 600 s ahead of the play: V5 accepted), its record
+  and geometry in shared memory (`truth/shared.SharedRecord`; spec and scenario in `ready`'s info), its attitude
+  events and RV records in the turns when they change (`truth_lists`, at most every BOX_PERIOD_S). It replaces the
+  look-ahead copy refreshed every `lookahead_refresh_s` of section 4 (run continuously: the same cost, no restore).
+  Until an event is injected (RTT-5) it is the radar's truth to the bit; RTT-5 will read the present from the
+  radar's record and keep this one for the predicted future.
+- GUI: `RadarLayer` maps it (`SharedReader`, `truth_views()`; `AHEAD_MODE` clamp in the display's process; past
+  readers kept mapped, `_OLD_READERS`); `PlayerWindow` in live mode reads no journal: the record shown at `ready`,
+  its growth taken every `sim.stream.display_refresh_ms` (new key [D] 500 ms) through `SimView.grow_run` (scene and
+  instant kept, the farthest range a running maximum). `SimView`: `_run_complete` / `duration` follow
+  `Truth.complete` (the slider spans the scenario's duration while the record grows), `t_known()` bounds every read
+  ahead of the instant shown (PLN TRAJ, attitudes, ORB VEL, closest approach, the shadow's exit, the encounter) to
+  the record so far. TRUTH LAG on the pace badge.
+- Checks: `test_view_follows_a_live_record` (global and ship views on a growing record with AHEAD_MODE raise: it
+  found the PLN TRAJ read up to the scenario's end; fixed by `t_known`) and the 10 tests of tests/test_stream.py
+  passed. Engine process smoke run (scratch copy of TEST_MOON_BASIC, x100, no GUI): ready in 34 s (the real-time
+  model's start plan 25 s), display record 600 s ahead, play to t = 130 s in 40 s of wall time held by the real-time
+  model's updates (not the truth: TRUTH LAG on 2 turns of 828), seek back with the epoch bumped. On screen: the
+  user's check (RTT-4 owner both).
+- Found on the way: the real-time model froze the Player above x10 (separate fix, entry above); the engine process
+  does not end by itself when the display no longer reads its queue (`out_q.join_thread`): the Player terminates it
+  after 2 s as before (unchanged).
+

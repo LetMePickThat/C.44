@@ -132,6 +132,10 @@ class _Mirror:
         return conf_looks_of(self.conf, t_a, t_b)
 
 
+_OLD_READERS: list = []                             # RTT-4: shared records of past plays, never unmapped while
+                                                    # a view may hold their arrays
+
+
 class RadarLayer(QObject):
     """The radar layer of a SimView: its engine process and the commands of the view's clock."""
     status = pyqtSignal(str, float)                 # (text, fraction; < 0: no fraction)
@@ -154,6 +158,11 @@ class RadarLayer(QObject):
         self._replan = None
         self._drift = (None, None)
         self.perf: Optional[PerfLog] = None
+        self.shared = None                          # RTT-4: truth.shared.SharedReader of the display's record
+        self.truth_lists: dict = {}                 # (its attitude events and RV records, from the turns)
+        self.lists_seq = 0
+        self.truth_lag = False
+        self.t_end: Optional[float] = None          # (the run's end brought in: ship lost)
         self._timer = QTimer(self)                  # (the messages read between two frames too)
         self._timer.setInterval(15)
         self._timer.timeout.connect(self._pump)
@@ -187,6 +196,12 @@ class RadarLayer(QObject):
                     self._replan = data["replan"]
                 if "drift" in data:
                     self._drift = data["drift"]
+                if "truth_lists" in data:           # RTT-4
+                    self.truth_lists = data["truth_lists"]
+                    self.lists_seq += 1
+                self.truth_lag = bool(data.get("truth_lag", False))
+                if "t_end" in data:
+                    self.t_end = float(data["t_end"])
                 self.player.take(data)
             elif kind == "progress":
                 self.status.emit(m[1], m[2])
@@ -348,6 +363,13 @@ class RadarLayer(QObject):
             return
         from types import SimpleNamespace
         self.setup = SimpleNamespace(**info)        # (the process's setup as the display reads it)
+        if info.get("truth") is not None:           # RTT-4: the truth propagated in the engine process, shared
+            from truth import propagate as prop
+            from truth.shared import SharedReader
+            prop.AHEAD_MODE = "clamp"               # (a display read past the record: bounded, said once)
+            self.shared = SharedReader(info["truth"])
+            self.truth_lists = dict(info.get("truth_lists") or {})
+            self.lists_seq += 1
         self.player = _Mirror()
         self._t = float(info["t"])
         self._pace = (info["speed"], None, False)
@@ -380,8 +402,24 @@ class RadarLayer(QObject):
         self._cmd_q = self._out_q = None
         self._ready = False
 
+    def truth_views(self):
+        """RTT-4: (header, Truth, Geometry) of the display's shared record now (its lists from the turns); None
+        without one."""
+        import dataclasses
+        rd = self.shared
+        if rd is None:
+            return None
+        h = rd.header()
+        tr = dataclasses.replace(rd.truth(), att_events=list(self.truth_lists.get("att_events", [])),
+                                 rv=dict(self.truth_lists.get("rv", {})))
+        return h, tr, rd.geometry()
+
     def deactivate(self) -> None:
         self._stop_process()
+        if self.shared is not None:                 # (its blocks kept mapped while a view may still read them;
+            _OLD_READERS.append(self.shared)        #  released with the process)
+            self.shared = None
+        self.truth_lists, self.truth_lag, self.t_end = {}, False, None
         self.setup = self.player = None
         self._plan = self._replan = None
         self._drift = (None, None)

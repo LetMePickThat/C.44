@@ -218,6 +218,23 @@ an instant's geometry and the ship's rate need the NEXT record (the guard reads 
 last record, a rate strictly before it); the geometry's per-object set-up is prepared once per stream (1 s block of
 MASS_RAID 10.2 -> 1.5 ms).
 
+As built (RTT-3 and RTT-4, 15 December 2026, user: RTT-2/3/4 autonomously, choices [D] in the decision journal):
+
+- **RTT-3** `sim/radar_run.StreamWorld`: the stream with its geometry and surfaces table; the oracle, the navigation,
+  the drift meter and `mission_at_fn` read views of the record renewed as it grows (`readable_to` = the end of both
+  the record and its geometry less `lead_min_s`). Headless `run(stream=True)` / `--stream`: the stream advanced
+  before each stretch of the engine. Player (`sim.stream.in_player`, default true): the engine process prepares with
+  `stream=True`, the real-time model only, `PlayClock.limit` = `StreamWorld.allow` (never waits; TRUTH LAG in the turn
+  and on the pace badge), seek through the stream, the run's end brought in when the ship is lost.
+- **RTT-4** the display's record is a **second stream** of the same scenario in the engine process (its own worker,
+  `sim.stream.lookahead_s` = 600 s ahead), its record and geometry in shared memory (`truth/shared.py`), attitude
+  events and RV records in the turns. Instead of a copy refreshed every `lookahead_refresh_s` (section 4) it runs
+  continuously: the same cost, no restore. Identical to the radar's truth until an event is injected (RTT-5: then
+  the radar's record for the present, this one for the predicted future). The view (`SimView.grow_run`) takes its
+  growth every `sim.stream.display_refresh_ms`; while incomplete the slider spans the scenario's duration; reads
+  past the record are bounded (`AHEAD_MODE` clamp in the display's process). The farthest range is a running
+  maximum; the other run-wide sizes (path stride) were already fixed from the scenario's duration.
+
 | Lot | Content | Check |
 |---|---|---|
 | RTT-1a | RV guidance compiled (numba, `_rv_control`) and kernels warmed up at load; the same results as today (to the bit, or to rounding: to tell the user) | MASS_RAID and the 128 salvo measured again against x100 |

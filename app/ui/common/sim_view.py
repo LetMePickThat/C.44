@@ -2201,8 +2201,9 @@ class SimView(QWidget):
                             f"{self._preview_ms:.0f} ms")
 
     def _run_complete(self) -> bool:
-        """The run shown is whole (a preview is computed in one go, a journal read whole)."""
-        return True
+        """The run shown is whole (a preview is computed in one go, a journal read whole); RTT-4: the record of the
+        truth propagated live is not, until its run is over (Truth.complete)."""
+        return self.truth is None or bool(getattr(self.truth, "complete", True))
 
     def node_edited(self, final: bool) -> None:
         """The manoeuvre node changed a value (user, 8 November 2026): the whole preview follows during a drag, in the
@@ -2409,6 +2410,16 @@ class SimView(QWidget):
             self._draw_volumes()
         self.run_shown.emit()
 
+    def grow_run(self, truth, g) -> None:
+        """RTT-4: the live record shown grew (or was rewritten after a seek back): its views taken, the scene kept,
+        the instant shown kept; the farthest range a running maximum (the camera never zooms in by itself)."""
+        if self.sc is None or getattr(self.plotter, "_closed", False):
+            return
+        r_far, t = self._r_far, self.t
+        self.show_run(self.sc, truth, g, label="truth (live)", rebuild=False)
+        self._r_far = max(r_far, self._r_far)
+        self.t = t
+
     # ------------------------------------------------------------------ time
     def duration(self) -> float:
         """The run's length: the scenario's, or up to the ship's impact when its manoeuvres crash it (the run ends
@@ -2416,7 +2427,16 @@ class SimView(QWidget):
         if not self.sc:
             return 0.0
         d = float(self.sc["meta"]["duration_s"])
+        if self.truth is not None and not getattr(self.truth, "complete", True):
+            return d                                  # (RTT-4: a live record: its end known once it is over)
         return min(d, float(self.truth.t_s[-1])) if self.truth is not None and len(self.truth.t_s) else d
+
+    def t_known(self) -> float:
+        """The last instant the record shown can be read at (RTT-4): the run's end, or the end of a live record so
+        far (the reads ahead of the instant shown, PLN TRAJ, attitudes, closest approach, stop there)."""
+        if self.truth is not None and not getattr(self.truth, "complete", True) and len(self.truth.t_s):
+            return float(self.truth.t_s[-1])
+        return self.duration()
 
     def span(self) -> float:
         """The slider's length (L5): the scenario's, or the run's once complete (it may end at the ship's impact)."""
@@ -2643,7 +2663,7 @@ class SimView(QWidget):
         orbital views turn them (_ship_to_view); the global view places them in ICRF around OWNSHIP."""
         if self._global():
             r, _v = sgeo.states_at(self.truth, float(t))
-            m = self.truth.attitude("ship", float(min(t, self.duration())))
+            m = self.truth.attitude("ship", float(min(t, self.t_known())))
             return r[0] + np.asarray(pts, float) @ m.T
         return np.asarray(pts, float) @ self._ship_to_view(t).T
 
@@ -2656,8 +2676,8 @@ class SimView(QWidget):
         out = np.empty_like(pts)
         if not len(pts):
             return out
-        tc = np.clip(np.asarray(ts, float), 0.0, self.duration())
-        m_now = None if self._global() else self.truth.attitude("ship", float(min(t_now, self.duration())))
+        tc = np.clip(np.asarray(ts, float), 0.0, self.t_known())
+        m_now = None if self._global() else self.truth.attitude("ship", float(min(t_now, self.t_known())))
         for t_k in np.unique(tc):
             sel = tc == t_k
             if m_now is None:
@@ -2761,12 +2781,12 @@ class SimView(QWidget):
         vel = np.array([t["v_kmps"] for t in trs], float)
         # user, 13 December 2026: each track carried to the instant shown (the engine's step may end before or after
         # it): its position moved along its velocity, both turned from the ship's axes of its instant to the shown's
-        t_now = float(min(self.t, self.duration()))
+        t_now = float(min(self.t, self.t_known()))
         m_now = self.truth.attitude("ship", t_now)
         for k, t in enumerate(trs):
             ts_ = float(t.get("t_s", t_now))
             if abs(ts_ - t_now) > 1e-6:
-                rot = self.truth.attitude("ship", float(min(max(ts_, 0.0), self.duration()))).T @ m_now
+                rot = self.truth.attitude("ship", float(min(max(ts_, 0.0), self.t_known()))).T @ m_now
                 pos[k] = (pos[k] + (t_now - ts_) * vel[k]) @ rot
                 vel[k] = vel[k] @ rot
         self._track_lag_s = max((abs(float(t.get("t_s", t_now)) - t_now) for t in trs), default=0.0)
@@ -2913,7 +2933,7 @@ class SimView(QWidget):
                 continue
             q = []
             for ts_, r in h:
-                tc = float(min(max(ts_, 0.0), self.duration()))
+                tc = float(min(max(ts_, 0.0), self.t_known()))
                 if self._global():
                     q.append(self._ship_points((sgeo.ARRAY_KM + r)[None, :], tc)[0])
                 else:
@@ -3201,8 +3221,10 @@ class SimView(QWidget):
         if asked is None:
             return
         self._show_radar_box()
-        self.lb_pace.setText(f"x{asked:g} / " + (f"x{got:.0f}" if got is not None else "-"))
-        self.lb_pace.setStyleSheet(f"color: {ALERT_COLOR}; font-weight: bold;" if alert else "")
+        lag = bool(getattr(self.radar, "truth_lag", False))     # RTT-3: the truth stream holds the play back
+        self.lb_pace.setText(f"x{asked:g} / " + (f"x{got:.0f}" if got is not None else "-")
+                             + ("  TRUTH LAG" if lag else ""))
+        self.lb_pace.setStyleSheet(f"color: {ALERT_COLOR}; font-weight: bold;" if alert or lag else "")
 
     def _after_pause(self) -> None:
         if not self._playing:
@@ -3281,7 +3303,7 @@ class SimView(QWidget):
             shade = []
             for a, b in engine._periods(self.g.t_s, self.g.ship_shadow > 0.0):
                 shade.append((a, "ship enters the shadow"))
-                if b < self.duration():
+                if b < self.t_known():
                     shade.append((b, "ship leaves the shadow"))
         self.events = sorted(ev + shade)
         span = max(self.span(), 1e-9)
@@ -3374,7 +3396,7 @@ class SimView(QWidget):
         if self._orbital():
             r, v = sgeo.states_at(tr, float(t))
             return prop.pnr_matrix(r[0], v[0])
-        return tr.attitude("ship", float(min(t, self.duration())))
+        return tr.attitude("ship", float(min(t, self.t_known())))
 
     def _azimuth_label(self, phi: float) -> float:
         """The azimuth shown for the angle phi from +X toward +Y: the ship view's own; the orbital view's a bearing
@@ -3385,7 +3407,7 @@ class SimView(QWidget):
         """Ship frame -> the view's axes at t (the identity in the ship view)."""
         if not self._orbital():
             return np.eye(3)
-        return self._view_axes(t).T @ self.truth.attitude("ship", float(min(t, self.duration())))
+        return self._view_axes(t).T @ self.truth.attitude("ship", float(min(t, self.t_known())))
 
     def _show_view_options(self) -> None:
         """B4 / B14: the ship view's own switches (and their titles) shown in the ship view only; hidden, they keep
@@ -4640,7 +4662,7 @@ class SimView(QWidget):
             vs_ = np.gradient(path[:, 0], ts, axis=0) if len(ts) > 1 else np.r_[v[:1]]
             ms = prop.pnr_matrix(path[:, 0], vs_)
         else:
-            ms = np.array([self.truth.attitude("ship", float(min(t, self.duration()))) for t in ts])
+            ms = np.array([self.truth.attitude("ship", float(min(t, self.t_known()))) for t in ts])
         rel = np.einsum("kni,kij->knj", path[:, 1:] - path[:, :1], ms)           # ship frame at each instant
         rng = np.linalg.norm(rel, axis=2)
         ok = np.isfinite(rng) & (rng > 0)
@@ -5964,10 +5986,10 @@ class SimView(QWidget):
             own = np.array([len(g) == 1 and g[0] == 0 for g in groups], bool)
             mine = np.array([len(g) == 1 and g[0] == self.node.row() for g in groups], bool)   # its live path
             keep = [k for k in range(len(groups)) if not own[k] and not mine[k]]
-            self._truth_lines(f"{DYN}planned", [groups[k] for k in keep], rgb[keep], self.t, self.duration(),
+            self._truth_lines(f"{DYN}planned", [groups[k] for k in keep], rgb[keep], self.t, self.t_known(),
                               "planned", line_width=1.5)
             keep = [k for k in range(len(groups)) if own[k] and not mine[k]]
-            self._truth_lines(f"{DYN}planned_ship", [groups[k] for k in keep], rgb[keep], self.t, self.duration(),
+            self._truth_lines(f"{DYN}planned_ship", [groups[k] for k in keep], rgb[keep], self.t, self.t_known(),
                               "planned", line_width=3)
         self.node.draw()
         self._draw_markers()
@@ -6803,7 +6825,7 @@ class SimView(QWidget):
         """A place of the central body's frame at the time t as the view draws the planned paths."""
         if self._global():
             return np.asarray(q, float)
-        q = (q - sgeo.states_at(self.truth, t)[0][0]) @ self._view_axes(min(t, self.duration()))
+        q = (q - sgeo.states_at(self.truth, t)[0][0]) @ self._view_axes(min(t, self.t_known()))
         return self._to_plane(q[None])[0] if self._full_projection() else q
 
     def _glyph(self, name: str, q: np.ndarray, shape: tuple, px: float, **style) -> None:
@@ -7067,7 +7089,7 @@ class SimView(QWidget):
             return d if np.isfinite(d) else math.inf
 
         a = max(self.t, float(g.t_s[max(ia - 1, 0)]))
-        b = min(self.duration(), float(g.t_s[min(ia + 1, len(g.t_s) - 1)]))
+        b = min(self.t_known(), float(g.t_s[min(ia + 1, len(g.t_s) - 1)]))
         q = (math.sqrt(5.0) - 1.0) / 2.0
         x1, x2 = b - q * (b - a), a + q * (b - a)
         f1, f2 = rng(x1), rng(x2)

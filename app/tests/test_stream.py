@@ -206,3 +206,108 @@ def test_shared_record_read_from_another_process():
         _same(st.truth(), ref)
     finally:
         rec.close()
+
+
+def test_world_on_the_stream_answers_as_the_journal(tmp_path, monkeypatch):
+    """RTT-3: the radar's world on a truth stream (sim.radar_run.StreamWorld, prepare(stream=True), no journal)
+    answers the radar exactly as the world on the journal: navigation messages, oracle answers to looks pointed at
+    the bodies (RCS drawn with the session seed; the journal's oracle given the geometry in double precision: the
+    journal keeps it in float32, the stream's is not rounded), surfaces and the mission at t, the record advanced
+    only as far as needed; after a seek back the same answers; the play let advance only as far as the record allows (TRUTH LAG)
+    and as far as asked once the worker caught up."""
+    import json
+    import shutil
+    import time
+    from radar.estimate import rules
+    from radar.loop.interface import Look
+    from sim import radar_run as rr
+    from truth import geometry as geo
+    monkeypatch.setattr(rules, "plan", lambda m, kind=None, **kw: {"sectors": [], "verdict": {"state": "OK"},
+                                                                    "planner": {"kind": kind}})
+    wp = str(tmp_path / "TEST_MOON_RV_ATTACK.json")
+    shutil.copy(os.path.join(APP, "scenarios", "TEST_MOON_RV_ATTACK.json"), wp)
+    a = rr.prepare(wp, model="light_online")
+    a.oracle.g = geo.geometry(a.oracle.sc, a.oracle.truth)          # (not the journal's float32 geometry)
+    b = rr.prepare(wp, model="light_online", stream=True)
+    w = b.world
+    assert a.world is None and w is not None and not w.truth.complete and b.duration_s == a.duration_s
+    assert w.stream.t_avail < 0.1 * a.duration_s                    # (only the lead computed at the start)
+    ma, mb = rr.mission_at_fn(a, deep=False), rr.mission_at_fn(b, deep=False)
+
+    def looks(t):
+        tr = a.oracle.truth
+        r, _v = geo.states_at(tr, t)
+        m = geo._ship_m(tr, t)
+        out = []
+        for j in range(1, len(tr.ids)):
+            if np.all(np.isfinite(r[j])):
+                d = m.T @ (r[j] - r[0])
+                out.append(Look(look_id=len(out), t_s=float(t), face=len(out) % 4, band="S",
+                                dir_ship=tuple(float(x) for x in d / np.linalg.norm(d)), freq_ghz=2.8, pol="V",
+                                waveform="W", hpbw_deg=3.0))
+        return out
+
+    def same_at(t):
+        w.ensure(t)
+        assert w.readable_to >= t - 1e-9
+        assert a.inputs.nav(t) == b.inputs.nav(t)
+        assert a.inputs.surfaces_at(t) == b.inputs.surfaces_at(t)
+        lks = looks(t)
+        assert a.inputs.oracle_many(lks) == b.inputs.oracle_many(lks)
+        return len(lks)
+
+    seen = sum(same_at(float(t)) for t in np.arange(0.0, a.duration_s - 1.0, 13.7))
+    assert seen > 0
+    for t in (0.0, 0.5 * a.duration_s):
+        assert json.dumps(ma(t), default=str, sort_keys=True) == json.dumps(mb(t), default=str, sort_keys=True)
+    w.seek(40.0)                                                    # (back: the stream's checkpoint before 40 s)
+    assert w.stream.t_avail < 0.5 * a.duration_s
+    for t in (40.0, 61.3):
+        same_at(t)
+    w.start_worker()
+    try:
+        got = w.allow(a.duration_s)
+        assert got < a.duration_s and w.lag
+        t_go = min(120.0, a.duration_s - 5.0)
+        t0 = time.time()
+        while w.allow(t_go) < t_go and time.time() - t0 < 60.0:
+            time.sleep(0.01)
+        assert w.allow(t_go) == t_go and not w.lag
+    finally:
+        w.stop()
+
+
+def test_view_follows_a_live_record():
+    """RTT-4: the Player's view on the record of a stream that grows (the display's look-ahead record): shown while
+    incomplete (the slider the scenario's length, the run not over), every frame drawn in the global and the ship
+    view without a read past the record (AHEAD_MODE raise), its growth taken with the scene and the instant kept and
+    the farthest range never shrinking; complete, the run's own end again."""
+    from test_sim import _qt
+    app = _qt()                                                     # (kept: the views need it alive)
+    from ui.common.sim_view import SimView
+    sc = _scenario()
+    dur = float(sc["meta"]["duration_s"])
+    st = TruthStream(sc, with_geometry=True)
+    st.advance_to(60.0)
+    v = SimView()
+    v.show_run(sc, st.truth(), st.geometry(), "truth (live)")
+    assert not v._run_complete() and v.duration() == dur and v.span() == dur
+
+    def frames(ts):
+        for view in ("global", "ship"):
+            v.set_view(view)
+            for t in ts:
+                v.set_time(float(t))
+    frames((0.0, 25.0, 55.0))
+    r_far = v._r_far
+    st.advance_to(0.6 * dur)
+    v.set_time(40.0)
+    v.grow_run(st.truth(), st.geometry())
+    assert v.t == 40.0 and v._r_far >= r_far
+    frames((40.0, 0.5 * dur))
+    st.advance_to(dur)
+    v.grow_run(st.truth(), st.geometry())
+    assert v._run_complete() and v.duration() == min(dur, float(st.truth().t_s[-1]))
+    frames((v.duration(),))
+    v.plotter.close()
+    assert app is not None
