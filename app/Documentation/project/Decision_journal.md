@@ -4440,3 +4440,11 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   (OWNSHIP, an object of the truth shown, a multitrack) now selects it as a click (Info, the editor's tree);
   OWNSHIP inside with one object: the object; several bodies and no track: the selection cleared, as before.
   SimView._pick_points (shared by _pick), bodies_in_box; tests/test_sim.py::test_box_selection_of_tracks.
+- DW-3 (dynamic world, 15 December 2026): the radar's world takes the bodies added during the play. Oracle.set_world
+  (truth/oracle.py) takes the per-object data again when the rows change (classes, overrides from the scenario run,
+  RCS files and offsets, attitude columns); StreamWorld._view gives it the stream's scenario (live events included)
+  with the new views. The geometry was kept by object id in DW-2, the surfaces do not depend on the objects. The
+  operator file goes to version 5: the spawn kinds ("launch", "object", "group") are truth actions, replayed by the
+  headless run (sim/radar_run.run injects them as the Player did). Check: tests/test_stream.py::
+  test_world_with_bodies_added_answers_as_the_scenario_holding_them (an RV launch and a debris group injected at 150 /
+  170 s: navigation, surfaces and the oracle's answers equal those of the scenario holding them, their echoes given).

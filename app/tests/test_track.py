@@ -765,7 +765,7 @@ def test_operator_actions_both_kinds_round_trip(tmp_path):
     fp = str(tmp_path / "m.operator.json")
     log.save(fp)
     with open(fp, encoding="utf-8") as fh:
-        assert _json.load(fh)["version"] == lop.OPERATOR_FILE_VERSION == 4
+        assert _json.load(fh)["version"] == lop.OPERATOR_FILE_VERSION == 5
     back = lop.OperatorLog.load(fp)
     assert back.entries == log.entries
     v1 = str(tmp_path / "v1.operator.json")

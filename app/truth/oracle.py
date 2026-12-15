@@ -73,9 +73,19 @@ class Oracle:
         """seed (RMPv2 R1 d, C2 C3 C7 E3 E4): the RCS of every echo is drawn per look (log-normal with the spread of
         the calculator's cell, mean power kept; a body without a file: a Gamma power of its class's Swerling shape,
         mean 1), with this session seed; None: the mean RCS (no draw, as step 6.4-1)."""
-        import json
-        self.sc, self.truth, self.g = sc, truth, g
         self.rng = np.random.default_rng([int(seed), 6401]) if seed is not None else None
+        self.scoring: List[Tuple[int, int, str]] = []
+        self.set_world(sc, truth, g, force=True)
+
+    def set_world(self, sc: dict, truth: Truth, g: "geo.Geometry", force: bool = False) -> None:
+        """The world read from now on (a live record's new views, RTT-3); DW-3 (dynamic world, user 15 December
+        2026): when its rows changed (a body added during the play) the per-object data taken again (classes,
+        overrides, RCS files and offsets, attitude columns), by row as the geometry's columns."""
+        import json
+        same = not force and list(truth.ids) == list(self.truth.ids) and list(truth.att_ids) == list(self.truth.att_ids)
+        self.sc, self.truth, self.g = sc, truth, g
+        if same:
+            return
         specs = geo._specs(sc, truth)
         self.rows = list(range(1, len(truth.ids)))                 # geometry column j = truth row j + 1
         self.ids = [truth.ids[i] for i in self.rows]
@@ -84,7 +94,6 @@ class Oracle:
         self.files = list(g.rcs_file) if len(g.rcs_file) == len(self.rows) else [""] * len(self.rows)
         self.offs = np.asarray(g.rcs_offset_db, float)
         self.att = {oid: k for k, oid in enumerate(truth.att_ids)}
-        self.scoring: List[Tuple[int, int, str]] = []
 
     # ---------------------------------------------------------------------------------------------------------------
     def _record(self, t: float) -> int:

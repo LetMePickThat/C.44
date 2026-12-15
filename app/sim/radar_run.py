@@ -241,6 +241,9 @@ class StreamWorld:
             self.truth, self.g = st.truth(), st.geometry()
             self.surfaces.update()
         for r in self.readers:
+            if hasattr(r, "set_world"):                  # (DW-3: the oracle takes added rows in, on the scenario
+                r.set_world(self.stream.sc, self.truth, self.g)   #  run, live events included)
+                continue
             r.truth = self.truth
             if hasattr(r, "g"):
                 r.g = self.g

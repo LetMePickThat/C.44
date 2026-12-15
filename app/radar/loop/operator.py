@@ -35,13 +35,15 @@ import json
 import os
 from typing import Dict, List, Optional, Sequence
 
-OPERATOR_FILE_VERSION = 4        # 1 (MANUAL-ID): {"t_s", "track", "identity"}; 2 (MANUAL-CHAR): {"t_s", "track",
+OPERATOR_FILE_VERSION = 5        # 1 (MANUAL-ID): {"t_s", "track", "identity"}; 2 (MANUAL-CHAR): {"t_s", "track",
 #                                  "kind", "value"} (a version 1 file is read as identities); 3 (RTT-5a): the
 #                                  ownship's live events (kinds TRUTH_KINDS, with "event"); 4 (RTT-5a3, 15 December
-#                                  2026): kind "remove" (an item of the run taken away, truth/live_events.REMOVE)
-_READ_VERSIONS = (1, 2, 3, 4)
+#                                  2026): kind "remove" (an item of the run taken away, truth/live_events.REMOVE);
+#                                  5 (DW-3, dynamic world): kinds "launch", "object", "group" (bodies added)
+_READ_VERSIONS = (1, 2, 3, 4, 5)
 KINDS = ("identity", "class")
-TRUTH_KINDS = ("manoeuvre", "attitude", "remove")   # RTT-5a: truth/live_events.KINDS; RTT-5a3: REMOVE
+TRUTH_KINDS = ("manoeuvre", "attitude", "remove", "launch", "object", "group")   # RTT-5a: truth/live_events.KINDS;
+#                                  RTT-5a3: REMOVE; DW-3: live_events.SPAWN_KINDS (bodies added during the play)
 _EPS_S = 1e-9
 
 

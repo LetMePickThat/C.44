@@ -146,6 +146,72 @@ def test_dynamic_world_in_shared_generations():
         rec.close()
 
 
+def test_world_with_bodies_added_answers_as_the_scenario_holding_them(tmp_path, monkeypatch):
+    """DW-3 (dynamic world, user 15 December 2026, played = headless): the radar's world on a stream given bodies
+    during the play (the engine at 140 s; an RV launch at 150 s, a group of debris at 170 s) answers the radar exactly
+    as the world of a work file whose scenario holds them from the start: navigation, surfaces and the oracle's
+    answers (the added bodies' echoes included) before and after."""
+    import shutil
+    from radar.estimate import rules
+    from radar.loop.interface import Look
+    from sim import radar_run as rr
+    from truth import geometry as geo, live_events as le
+    monkeypatch.setattr(rules, "plan", lambda m, kind=None, **kw: {"sectors": [], "verdict": {"state": "OK"},
+                                                                    "planner": {"kind": kind}})
+    wp = str(tmp_path / "TEST_MOON_RV_ATTACK.json")
+    shutil.copy(os.path.join(APP, "scenarios", "TEST_MOON_RV_ATTACK.json"), wp)
+    b = rr.prepare(wp, model="light_online", stream=True)
+    w = b.world
+    w.ensure(140.0)
+    evs = [le.event(1, "launch", 150.0, 150.0, {"n": 2, "target": "OBJ-1"}),
+           le.event(2, "group", 170.0, 170.0, {"id": "DEB", "class": "DEBRIS", "n": 3, "around": "OBJ-1",
+                                               "pos_sigma_m": 300.0, "vel_sigma_mps": 15.0})]
+    for ev in evs:
+        w.stream.inject(ev)
+    w._view()
+    doc = document.load(wp)
+    doc.scenario = w.stream.sc
+    wp2 = str(tmp_path / "held.json")
+    document.save(wp2, doc, check=False)
+    c = rr.prepare(wp2, model="light_online", stream=True)
+
+    def looks(t):
+        tr = c.world.truth
+        r, _v = geo.states_at(tr, t)
+        m = geo._ship_m(tr, t)
+        out = []
+        for j in range(1, len(tr.ids)):
+            if np.all(np.isfinite(r[j])):
+                d = m.T @ (r[j] - r[0])
+                out.append(Look(look_id=len(out), t_s=float(t), face=len(out) % 4, band="S",
+                                dir_ship=tuple(float(x) for x in d / np.linalg.norm(d)), freq_ghz=2.8, pol="V",
+                                waveform="W", hpbw_deg=3.0))
+        return out
+
+    seen = 0
+    for t in np.arange(100.0, 320.0, 7.3):
+        w.ensure(float(t))
+        c.world.ensure(float(t))
+        assert w.truth.ids == c.world.truth.ids
+        assert b.inputs.nav(t) == c.inputs.nav(t), t
+        assert b.inputs.surfaces_at(t) == c.inputs.surfaces_at(t), t
+        lks = looks(float(t))
+        got = b.inputs.oracle_many(lks)
+        assert got == c.inputs.oracle_many(lks), t
+        seen += len(lks)
+    assert seen > 0
+    oracle = next(r for r in w.readers if hasattr(r, "set_world"))
+    assert {"ship/RV#0", "DEB#2"} <= set(oracle.ids)
+    assert any(oid.startswith(("ship/RV#", "DEB#")) for _l, _e, oid in oracle.scoring)   # (their echoes given)
+    from radar.loop import operator as lop                    # (the headless replay: kept in the operator file)
+    log = lop.OperatorLog()
+    for ev in evs:
+        log.record_event(ev)
+    p = str(tmp_path / "ops.json")
+    log.save(p)
+    assert lop.OperatorLog.load(p).events() == evs
+
+
 def test_warm_up_compiles_the_propagation_kernels():
     """RTT-1 task 2: the warm-up at load goes through every kernel of the propagation, serial and parallel (no
     compilation left for the play); a second call does nothing."""
