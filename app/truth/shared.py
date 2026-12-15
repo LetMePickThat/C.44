@@ -41,6 +41,7 @@ class SharedRecord:
         self._shm: list = []
         self.arrays: Dict[str, tuple] = {}
         sim = stream.sim
+        sim.reserve_full()                               # (the blocks sized for the whole run: they grow in DW-2)
         for name in _SIM_ARRAYS:
             v, spec = _to_shared(getattr(sim, name), self._shm)
             setattr(sim, name, v)

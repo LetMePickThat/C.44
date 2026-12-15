@@ -135,27 +135,35 @@ class TruthStream:
 
     def _rebuild(self, events: list, t_change: float) -> None:
         """The run of base_sc with events, taken up from the last checkpoint strictly before t_change (a checkpoint
-        at t_change has applied that instant's events: sim/live.resume). The record arrays are kept (the same
-        objects: they may live in shared memory, truth/shared.py), the checkpoints before it too."""
+        at t_change has applied that instant's events: sim/live.resume), the checkpoints before it kept. The same
+        rows: the record arrays are kept (the same objects: they may live in shared memory, truth/shared.py). DW-1
+        (dynamic world, user 15 December 2026): rows added (an RV launched, an object or a group appearing): the new
+        run's own record, its past copied row by row from the former one (LiveSim.restore with source: the new rows
+        empty before their appearance, as in a run holding them from the start)."""
         from truth import live_events as le
         old = self.sim
         sc = le.apply_all(self.base_sc, events)
         new = LiveSim(sc, third=old.third)
-        if [w.id for w in new.rows] != [w.id for w in old.rows]:
-            raise ValueError("a live event may not change the rows of the run")
-        for name in _RECORD:
-            a, b = getattr(old, name), getattr(new, name)
-            if a.shape != b.shape:
-                raise ValueError(f"a live event may not change the record's shape ({name})")
-            setattr(new, name, a)
         ck = old.checkpoint_before(t_change - 1e-6)
-        new.checkpoints = [c for c in old.checkpoints if c["t"] <= ck["t"] + 1e-9]
-        new.restore(ck)
+        same = [w.id for w in new.rows] == [w.id for w in old.rows]
+        if same:
+            for name in _RECORD:
+                setattr(new, name, getattr(old, name))
+            new.checkpoints = [c for c in old.checkpoints if c["t"] <= ck["t"] + 1e-9]
+            new.restore(ck)
+        else:
+            if self.shared is not None:                  # (the shared record's blocks are fixed until DW-2)
+                raise ValueError("rows added to a shared record: not yet (DW-2)")
+            new.restore(ck, source=old)
         self.sim, self.sc, self.events = new, sc, list(events)
         self.epoch += 1
         if self.geo is not None:
             self.geo.prep = None                         # (prepared on the scenario: taken again)
-            self.geo.truncate(new.j_log)
+            if same:
+                self.geo.truncate(new.j_log)
+            else:                                        # (other rows: its arrays sized again, computed from the
+                self.geo.arrays, self.geo.static = None, None   # start)
+                self.geo.truncate(0)
         if self.shared is not None:
             self.shared.publish()
 
@@ -198,7 +206,7 @@ class GeometryStream:
     def _alloc(self, g) -> None:
         import dataclasses
         import numpy as np
-        n_log = len(self.stream.sim.t_log)
+        n_log = self.stream.sim.n_log_full              # (the whole run: the geometry's arrays grow in DW-2)
         self.arrays, self.static = {}, {}
         for f in dataclasses.fields(g):
             v = getattr(g, f.name)

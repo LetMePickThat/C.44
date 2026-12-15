@@ -84,6 +84,7 @@ from . import scenario as scn
 
 LOG_STEP_S = float(P.get("sim.log_step_s"))      # P4: recording interval of the truth
 CHECKPOINT_S = float(P.get("sim.checkpoint_s"))  # L2: a full state of the fleet kept at every this (user)
+RECORD_CHUNK_S = float(P.get("sim.record_chunk_s"))   # DW-1 (G3): the record's first capacity, doubled when full
 SHIP_MANOEUVRE_CLASS = str(P.get("sim.ship_manoeuvre_class"))   # the ship's pn / singer: this class's bounds
 SHIP_MANEUVER_TAU_S = float(P.get("sim.ship_maneuver_tau_s"))   # ... and this Singer time constant
 THIRD_BODY = bool(P.get("sim.third_body"))       # O4: attraction of the other bodies
@@ -726,6 +727,10 @@ class LiveSim:
         self.events = _event_times(rows, self.groups, self.duration, seed)
         self.n_steps = int(math.ceil(self.duration / self.dt - 1e-9))
         n_log = self.n_steps // self.n_log_every + 1 + (1 if self.n_steps % self.n_log_every else 0)
+        self.n_log_full = n_log                           # (the records of the whole run)
+        # DW-1 (G3, user 15 December 2026): the record allocated for RECORD_CHUNK_S at first, its capacity doubled
+        # each time it is full (_ensure_log), never sized in advance for the whole run
+        n_log = min(n_log, max(2, int(math.ceil(RECORD_CHUNK_S / (self.n_log_every * self.dt))) + 1))
         self.t_log = np.empty(n_log)
         self.r_log = np.full((n_log, n, 3), np.nan)
         self.v_log = np.full((n_log, n, 3), np.nan)
@@ -1338,10 +1343,35 @@ class LiveSim:
         return bool(hit[0])
 
     # ------------------------------------------------------------------ the record
+    def _ensure_log(self, j: int) -> None:
+        """DW-1 (G3): the record's capacity at least j + 1 records, doubled as often as needed (the arrays replaced:
+        the views a reader holds stay valid on the former ones)."""
+        n = len(self.t_log)
+        if j < n:
+            return
+        m = n
+        while m <= j:
+            m *= 2
+        m = max(min(m, self.n_log_full), j + 1)
+
+        def bigger(a, fill):
+            out = np.full((m,) + a.shape[1:], fill, a.dtype)
+            out[:n] = a
+            return out
+        self.t_log = bigger(self.t_log, np.nan)
+        self.r_log, self.v_log = bigger(self.r_log, np.nan), bigger(self.v_log, np.nan)
+        self.att_q = bigger(self.att_q, np.nan)
+
+    def reserve_full(self) -> None:
+        """The record's capacity for the whole run at once (a record moved into shared memory, truth/shared.py, until
+        its blocks can grow: DW-2)."""
+        self._ensure_log(self.n_log_full - 1)
+
     def _record(self, j: int, t: float) -> None:
         """Record j, each row built whole then written at once (user, 15 December 2026: the record may be read
         from another process while a seek or a live event writes it again, truth/shared.py: a reader still on
         the former record sees whole rows, never a row half emptied)."""
+        self._ensure_log(j)
         ex = self.active & (self.t_appear <= t + 1e-9)
         r_row = np.full(self.r_log.shape[1:], np.nan)
         v_row = np.full(self.v_log.shape[1:], np.nan)
@@ -1401,6 +1431,7 @@ class LiveSim:
         old_rows = np.array([old[ids[i]] for i in new_rows], int)
         if source is not None and source is not self:
             j = ck["j_log"]
+            self._ensure_log(j)
             src = {w.id: i for i, w in enumerate(source.rows)}
             cols = np.array([i for i, oid in enumerate(ids) if oid in src], int)
             scol = np.array([src[ids[i]] for i in cols], int)
@@ -1421,7 +1452,20 @@ class LiveSim:
         self.active[fresh] = self.spawned[fresh] = self.pn_on[fresh] = self.pn_done[fresh] = False
         self.t_appear[fresh] = [self.rows[i].t_appear for i in np.flatnonzero(fresh)]
         self.t_impact[fresh] = self.t_pn[fresh] = self.miss[fresh] = np.nan
+        sing_fresh = [i for i in self.sing if fresh[i]]
         self.a_sing[fresh] = 0.0
+        # DW-1 (user, 15 December 2026): a row the checkpoint does not have (an object added to the run, a live
+        # event) takes its Singer state as in a run holding it from the start: its first draw, then one update per
+        # step up to the checkpoint (every row's generator advances at every step, spawned or not)
+        for i in sing_fresh:
+            s, tau = self.rows[i].singer
+            g = self.rngs[i] = np.random.default_rng(row_seed(self.seed, SEED_SINGER, self.rows[i].id))
+            a = s * g.standard_normal(3)
+            for kk in range(int(ck["k"])):
+                t0, t1 = kk * self.dt, min((kk + 1) * self.dt, self.duration)
+                f = math.exp(-(t1 - t0) / tau)
+                a = f * a + s * math.sqrt(1.0 - f * f) * g.standard_normal(3)
+            self.a_sing[i] = a
         self.rv_block[fresh], self.rv_cell[fresh], self.rv_nose[fresh] = 0, -1, np.nan
         self.rv_m[fresh], self.rv_w[fresh], self.rv_dir[fresh], self.rv_t_po[fresh] = np.nan, 0.0, 0.0, np.nan
         self.rv_acc[fresh], self.rv_on[fresh], self.rv_dacs[fresh] = 0.0, False, 0.0

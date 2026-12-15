@@ -489,29 +489,40 @@ def normalise(sc: dict) -> dict:
     s["ship"].setdefault("manoeuvres", [])
     for la in s["ship"].setdefault("launches", []):
         la.setdefault("block", "auto")
-    for o in [s["ship"]] + s.setdefault("objects", []) + s.setdefault("groups", []):
-        if o is not s["ship"]:
-            o.setdefault("t_appear_s", 0.0)
-            o.setdefault("identity", DEFAULT_IDENTITY)
-            o.setdefault("overrides", {})
-            o.setdefault("manoeuvres", [])
-            if o.get("class") in LAUNCH_CLASSES:
-                o.setdefault("launches", [])
-            if "attitude" in o:
-                att.normalise(o["attitude"])
-        for mn in o["manoeuvres"]:
-            if mn["type"] in ("impulse", "burn"):
-                mn.setdefault("frame", "rtn")
-            if mn["type"] == "pn":
-                mn.setdefault("n", float(P.get("sim.pn_n")))
-        st = o.get("state")
-        if isinstance(st, dict) and st.get("type") == "relative":
-            st.setdefault("frame", "ship")
-            st.setdefault("v_transverse_mps", [0.0, 0.0])
-    for g in s["groups"]:
-        g.setdefault("pos_sigma_m", 0.0)
-        g.setdefault("vel_sigma_mps", 0.0)
+    normalise_body(s["ship"], ship=True)
+    for o in s.setdefault("objects", []):
+        normalise_body(o)
+    for g in s.setdefault("groups", []):
+        normalise_body(g, group=True)
     return s
+
+
+def normalise_body(o: dict, ship: bool = False, group: bool = False) -> dict:
+    """The defaults of one body of a scenario, in place (normalise; DW-1: an object or a group added during the
+    play, truth/live_events.py): appearance time, identity, overrides, manoeuvres' frames and PN constant, relative
+    state's frame, a group's spreads."""
+    if not ship:
+        o.setdefault("t_appear_s", 0.0)
+        o.setdefault("identity", DEFAULT_IDENTITY)
+        o.setdefault("overrides", {})
+        o.setdefault("manoeuvres", [])
+        if o.get("class") in LAUNCH_CLASSES:
+            o.setdefault("launches", [])
+        if "attitude" in o:
+            att.normalise(o["attitude"])
+    for mn in o["manoeuvres"]:
+        if mn["type"] in ("impulse", "burn"):
+            mn.setdefault("frame", "rtn")
+        if mn["type"] == "pn":
+            mn.setdefault("n", float(P.get("sim.pn_n")))
+    st = o.get("state")
+    if isinstance(st, dict) and st.get("type") == "relative":
+        st.setdefault("frame", "ship")
+        st.setdefault("v_transverse_mps", [0.0, 0.0])
+    if group:
+        o.setdefault("pos_sigma_m", 0.0)
+        o.setdefault("vel_sigma_mps", 0.0)
+    return o
 
 
 def ship_name(sc: dict) -> str:

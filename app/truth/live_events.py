@@ -16,6 +16,16 @@ from the start (to the bit).
            manoeuvre item: {"type": "impulse", "dv_mps": [x, y, z], "frame"} | {"type": "burn", "duration_s",
                              "accel_mps2": [x, y, z], "frame"}              (frame "rtn" | "pnr" | "inertial")
            attitude item:  {"rate_dps", "attitude": ATTITUDE}               (every type but "target", B4)
+  SPAWN    DW-1 (dynamic world, user 15 December 2026: "RV n'est qu'un exemple, le moteur doit aussi gérer
+            l'apparition de débris, de STs, de ships"): bodies added to the world during the play, rows of the truth
+            that did not exist (truth/stream.TruthStream._rebuild: the record grows, its past copied row by row):
+           launch item:  {"n": >= 1, "target", "block": "auto" | "+Y" | "-Y"}   (the ownship's LAUNCH without its t_s:
+                          appended to ship.launches, its RVs "ship/RV#k" numbered after the others)
+           object item:  an OBJECT without t_appear_s (it appears at the event's instant), its state "relative" (from
+                          the ship at its appearance: the only state given at the appearance; an absolute state is the
+                          body's at t = 0)
+           group item:   a GROUP without t_appear_s (n bodies around a body existing at the event's instant: debris,
+                          decoys)
   check(sc, ev)     the problems of an event against a scenario (empty: it can be added)
   apply(sc, ev)     a copy of the scenario with the event in it (the waypoint inserted in time order, B3)
   apply_all(sc, evs) the same for a list of events, in their order
@@ -49,7 +59,8 @@ from typing import List, Optional
 from . import attitude as att
 from . import scenario as scn
 
-KINDS = ("manoeuvre", "attitude")
+KINDS = ("manoeuvre", "attitude")                         # the ownship's manoeuvres (OWNSHIP MANOEUVRES' dialog)
+SPAWN_KINDS = ("launch", "object", "group")               # DW-1: bodies added to the world
 REMOVE = "remove"                                         # RTT-5a3: an item of the run taken away
 MANOEUVRE_TYPES = ("impulse", "burn")                    # B1
 ATTITUDE_TYPES = tuple(t for t in att.TYPES if t != "target")   # B2, B4
@@ -85,13 +96,15 @@ def check(sc: dict, ev: dict) -> List[str]:
     kind, item = ev.get("kind"), ev.get("item")
     t = ev.get("t_s")
     duration = float(sc["meta"]["duration_s"])
-    if kind not in KINDS:
-        return [f"kind must be one of {', '.join(KINDS)}"]
+    if kind not in KINDS + SPAWN_KINDS:
+        return [f"kind must be one of {', '.join(KINDS + SPAWN_KINDS)}"]
     if not isinstance(item, dict):
         return ["item: a dict is needed"]
     if not isinstance(t, (int, float)) or not (0.0 < float(t) < duration):
         return [f"the instant must lie in ]0, {duration:g}[ s"]
     t = float(t)
+    if kind in SPAWN_KINDS:
+        return _check_spawn(sc, ev)
     if kind == "manoeuvre":
         typ = item.get("type")
         if typ not in MANOEUVRE_TYPES:
@@ -126,6 +139,25 @@ def check(sc: dict, ev: dict) -> List[str]:
             att.validate(new, "ship.attitude", e2, duration, {}, "ship")
             err += e2
     return err
+
+
+def _check_spawn(sc: dict, ev: dict) -> List[str]:
+    """DW-1: the problems of a launch, an object or a group added at the event's instant: its own form, then the
+    scenario holding it checked whole (truth/scenario.validate: ids unique, classes, targets, references)."""
+    kind, item = ev["kind"], ev["item"]
+    if "t_s" in item or "t_appear_s" in item:
+        return ["the instant is the event's (no t_s / t_appear_s in the item)"]
+    if kind == "object":
+        st = item.get("state")
+        if not isinstance(st, dict) or st.get("type") != "relative":
+            return ["an object added during the play needs a relative state (from the ship at its appearance)"]
+    if kind == "group" and not isinstance(item.get("around"), str):
+        return ["a group added during the play needs a body to appear around ('around')"]
+    try:
+        s = apply(sc, ev)
+    except (KeyError, TypeError, ValueError) as e:
+        return [f"{kind}: {e}"]
+    return scn.validate(s)
 
 
 def _with_waypoint(wps: List[dict], t: float, item: dict) -> List[dict]:
@@ -170,6 +202,16 @@ def _build(sc: dict, evs: List[dict]) -> tuple:
             m.setdefault("frame", "rtn")
             ms.append(m)
             refs[f"live:{int(ev['id'])}"] = m
+        elif ev["kind"] == "launch":                               # DW-1: appended (the former RVs keep their ids)
+            la = copy.deepcopy(item)
+            la["t_s"] = float(ev["t_s"])
+            la.setdefault("block", "auto")
+            ship.setdefault("launches", []).append(la)
+        elif ev["kind"] in ("object", "group"):                    # DW-1: a body appearing at the event's instant
+            o = copy.deepcopy(item)
+            o["t_appear_s"] = float(ev["t_s"])
+            s.setdefault("objects" if ev["kind"] == "object" else "groups", []).append(
+                scn.normalise_body(o, group=ev["kind"] == "group"))
         else:
             w = copy.deepcopy(item)
             w["t_s"] = float(ev["t_s"])

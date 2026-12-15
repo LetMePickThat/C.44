@@ -70,6 +70,42 @@ def test_reader_on_the_former_record_after_a_seek_back():
     _same(st.truth(), ref)
 
 
+def test_dynamic_world_bodies_added_equal_the_scenario_holding_them():
+    """DW-1 (dynamic world, user 15 December 2026): bodies added during the play, rows the run did not have (an RV
+    launch of the ownship, a ship with a Singer manoeuvre appearing from the ship's frame, a group of debris around
+    it): the stream that takes them in at their instants gives, to the bit, the truth of the scenario holding them
+    from the start (the past copied row by row, the new rows empty before their appearance, the Singer state of a
+    new row as if it had been there); the record grows (no capacity given in advance)."""
+    from truth import live_events as le
+    sc = _scenario()
+    evs = [le.event(1, "launch", 120.0, 120.0, {"n": 2, "target": "OBJ-1"}),
+           le.event(2, "object", 130.0, 130.0, {
+               "id": "NEW-SHIP", "class": "SHIP", "manoeuvres": [{"type": "singer"}],
+               "state": {"type": "relative", "range_km": 400.0, "phi_deg": 30.0, "eps_deg": 10.0,
+                         "v_close_mps": 1500.0}}),
+           le.event(3, "group", 150.0, 150.0, {"id": "DEB", "class": "DEBRIS", "n": 4, "around": "NEW-SHIP",
+                                               "pos_sigma_m": 200.0, "vel_sigma_mps": 20.0})]
+    s = sc
+    for e in evs:
+        assert le.check(s, e) == []
+        s = le.apply(s, e)
+    ref = prop.propagate(s)
+    st = TruthStream(sc)
+    assert len(st.sim.t_log) < st.sim.n_log_full            # (the record's first capacity: one chunk)
+    st.advance_to(100.0)
+    for e in evs:
+        st.inject(e)
+    st.seek(st.duration)
+    _same(st.truth(), ref)
+    sim = st.sim
+    assert sim.idx["NEW-SHIP"] in sim.sing                    # (the Singer state of a new row checked)
+    bad = le.event(4, "object", 200.0, 200.0, {"id": "ABS", "class": "ST", "state": {
+        "type": "state", "r_km": [2000.0, 0.0, 0.0], "v_kms": [0.0, 1.5, 0.0]}})
+    assert any("relative state" in x for x in le.check(st.sc, bad))
+    dup = le.event(5, "object", 200.0, 200.0, dict(evs[1]["item"]))
+    assert le.check(st.sc, dup)                               # (an id already in the run)
+
+
 def test_warm_up_compiles_the_propagation_kernels():
     """RTT-1 task 2: the warm-up at load goes through every kernel of the propagation, serial and parallel (no
     compilation left for the play); a second call does nothing."""

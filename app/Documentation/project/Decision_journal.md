@@ -4404,3 +4404,24 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   giving way as ALARMS did on a narrow screen; the right column keeps the launch cells and RADAR STATUS (the rest of
   the height), at the cells' width; the Scenario Editor's layout unchanged. OWNSHIP has no data box any more in the
   3D views (every tool).
+- User, 15 December 2026 (RV launch in real time, then "à terme, le fichier mission ne décrira qu'un état initial ...
+  on ne peut pas bloquer les actions du joueur arbitrairement avec des limites de type 32 lignes max"; "RV n'est
+  qu'un exemple, le moteur doit aussi gérer l'apparition de débris, de STs, de ships": the dynamic world, G1-G10 and
+  the lots DW-1..DW-5 accepted wholesale). G1 an open set of bodies (a body added keeps its id; a destroyed one stays,
+  empty); G2 arrays grown by doubling (no game limit); G3 the record's time axis grown by chunks
+  (sim.record_chunk_s = 60 s, doubled), the scenario's end a test end later (DW-5); G4 the shared record in
+  generations (DW-2); G5 the propagation takes the new rows; G6 geometry and oracle refreshed (DW-3); G7 the Player's
+  per-row caches (DW-4); G8 a "launch" live event (n, target among the truth's bodies, block), RVs numbered after the
+  others; G9 the VLS cells a state of the ship (a launch refused only when no round is left); G10 the scenario's
+  scripted launches and manoeuvres kept for the test scenarios.
+  DW-1 done: truth/live_events.py SPAWN_KINDS "launch" (appended to ship.launches), "object" (an OBJECT appearing at
+  the event's instant, relative state only: the only state given at its appearance) and "group" (around a body);
+  TruthStream._rebuild: the same rows keep the record arrays (shared), other rows build the new run's own record and
+  copy the past row by row (LiveSim.restore with source, as the editor's L3 resume); LiveSim: the record allocated
+  for one chunk and doubled when full (_ensure_log; reserve_full for a shared record until DW-2); a row the
+  checkpoint lacks takes its Singer state as in a run holding it from the start (first draw, one update per step up
+  to the checkpoint). Check: TEST_MOON_RV_ATTACK with a launch of 2 RVs, a ship with a Singer manoeuvre and 4 debris
+  around it injected at 120 / 130 / 150 s equals, to the bit, the scenario holding them
+  (tests/test_stream.py::test_dynamic_world_bodies_added_equal_the_scenario_holding_them).
+  Note: the rows keep the scenario's canonical order (ship, objects, group members, launched RVs), not an appended
+  order (G1 as amended in the code): the readers re-derive their per-row data by id at each generation (DW-2..DW-4).
