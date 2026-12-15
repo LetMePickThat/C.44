@@ -17,7 +17,7 @@ params_path = { value = "../app/radar_system.toml", unit = "", status = "V", sou
 
 [models]
 dir      = { value = "models", unit = "", status = "V", source = "folder of the OBJ models, relative to this file", date = "2026-11-30" }
-names    = { value = ["FR", "FR_B", "US", "US_B", "CYL_D50_L100", "CYL_D25_L100", "F-117A"], unit = "", status = "V", source = "A1: the four models are computed; _B = the satellite mounted on an additional booster (user 1 Dec 2026)", date = "2026-11-30" }
+names    = { value = ["FR", "FR_B", "US", "US_B", "CYL_D50_L100", "CYL_D25_L100", "F-117A", "LP_NISO"], unit = "", status = "V", source = "A1: the four models are computed; _B = the satellite mounted on an additional booster (user 1 Dec 2026)", date = "2026-11-30" }
 unit_m   = { value = 1.0, unit = "m", status = "V", source = "B1: one OBJ unit = 1 m (Blender export)", date = "2026-11-30" }
 repaired_suffix = { value = "_S0_repaired", unit = "", status = "V", source = "S0 (user 30 Nov 2026): the repaired models are saved in models.dir as <name><suffix>.obj (triangulated, welded, cleaned, oriented; originals untouched)", date = "2026-11-30" }
 force_mirror_x = { value = ["F-117A"], unit = "", status = "V", source = "models whose left/right mirror (x -> -x, plane of the nose and +Y) is used even when S0 did not find it exact: half the directions computed, the other side by mirror, approximate for a model not exactly symmetric (user 1 Dec 2026; set from the GUI, column Half (mirror X)); only these models' stamps depend on it", date = "2026-12-01" }
