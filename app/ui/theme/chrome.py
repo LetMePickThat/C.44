@@ -458,8 +458,9 @@ def _standard_size(b) -> None:
     fm = b.fontMetrics()
     size = uc.std_key_size(fm)
     w = uc.sub_key_w(fm) if b.property("sub_key") else uc.std_width_for(fm, b.text().upper())
-    if b.minimumSize() != b.maximumSize() or b.width() != w or b.height() != size.height():
-        b.setFixedSize(w, size.height())
+    h = round(size.height() * float(b.property("key_height_factor") or 1.0))   # (U1-U2: the "3D view" keys)
+    if b.minimumSize() != b.maximumSize() or b.width() != w or b.height() != h:
+        b.setFixedSize(w, h)
 
 
 def dark_title_bar(window) -> None:

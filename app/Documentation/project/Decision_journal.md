@@ -4396,3 +4396,11 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   (LiveSim.restore) while the Player still held the former record's views: NaN rows, the ship's attitude None.
   restore no longer empties the record (every read stops at j_log) and _record writes each row whole at once; a
   reader on the former record sees whole former rows (tests/test_stream.py::test_reader_on_the_former_record_after_a_seek_back).
+- User, 15 December 2026 (U1-U8 accepted, then "supprimer aussi le datablock de OWNSHIP"): the "3D view" column's
+  keys (the views, Recenter view, the switches) tool.display.view_key_height_factor (2.0) times the standard key's
+  height in the three tools (a key's "key_height_factor" property, kept by chrome._standard_size; TAC DISP SIZE /
+  HMI SIZE / DURATION strips unchanged); the Player's ALARMS column removed (ui/common/alarms_panel.py kept, unused),
+  in its place a column with Info (the rest of the height) and OWNSHIP MANOEUVRES, at Info's width (info_width),
+  giving way as ALARMS did on a narrow screen; the right column keeps the launch cells and RADAR STATUS (the rest of
+  the height), at the cells' width; the Scenario Editor's layout unchanged. OWNSHIP has no data box any more in the
+  3D views (every tool).

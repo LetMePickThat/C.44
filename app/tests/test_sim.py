@@ -1722,6 +1722,7 @@ def test_sim_view_offscreen(tmp_path):
     v.cb_vectors.setChecked(True)
     assert DYN + "nose" in v.plotter.actors
     box = v._lab[DYN + "labels"]._last    # the data boxes: name, altitude, orbital speed (+ range, Vc, CPA)
+    assert not any(b.split("\n")[0] == v.own_name() for b in box)   # (no box for OWNSHIP: user, 15 Dec 2026)
     kb = [b for b in box if b.startswith("K\n")]
     assert kb and kb[0].startswith("K\naltitude ") and "\nclosing speed " in kb[0] and "\nclosest distance " in kb[0]
     jk, kk = v.g.ids.index("K"), v._k()                 # full: RCS S and Ku (dBsm, m2) and aspect at the record nearest t

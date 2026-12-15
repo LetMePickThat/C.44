@@ -1122,6 +1122,7 @@ sim_ring_hidden_dot_px = [3.0, 4.0]   # simulator ship and orbital views: the pa
 sim_vel_white = 0.5            # simulator 3D views: the orbital velocity vector in its body's colour mixed with this share of white (user, 30 Oct 2026)
 sim_vel_arrow_px = 12.0         # simulator 3D views: the orbital velocity vector's arrowhead, its wings' length on screen, px at UI size 100 % (user, 30 Oct 2026)
 select_px = 54.0               # 3D views: side of the square around the selected body (px at UI size 100 %; the symbol is 44 px; user 14 Dec 2026: 54, was 66)
+view_key_height_factor = 2.0   # 3D views: the keys of the "3D view" column this many times the standard key's height (user, 15 Dec 2026, U1-U2; TAC DISP SIZE / HMI SIZE strips unchanged)
 symbol_set = "Set2"             # 3D views: the tactical symbols at start, a folder of assets/symbols (user, 15 Dec 2026): Set1 (MIL-STD-2525 / APP-6, tools/gen_symbols.py) or Set2 (AEGIS / NTDS open frames, tools/gen_symbols_set2.py); Tools > Symbol set switches
 box_select_drag_px = 6.0       # 3D views: a left drag longer than this (px) draws a selection box over the radar tracks, shorter a click (user, 15 Dec 2026, B1)
 box_select_color = "#E6E6E6"   # ... the box's dashed 1 px outline (B3)

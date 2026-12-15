@@ -157,6 +157,7 @@ INFO_WIDEST = ("classification\tsuspect", "reference frame\tjupiter equator", "p
                "radar cross section (Ku band)\t-123.4 dBsm")
 SYMBOL_PX = v3.SYMBOL_PX                  # (the symbols' files: v3.symbol_dir(), the set in use)
 SELECT_PX = float(P.get("tool.display.select_px"))  # px: the square around the selected body (user, 14 Dec 2026)
+VIEW_KEY_H = float(P.get("tool.display.view_key_height_factor"))   # the "3D view" column's keys' height (U1-U2)
 # multitracks (user, 29 October 2026): objects of one identity and class closer than this on screen (centre to
 # centre, x the UI size) drawn as one symbol with a doubled outline, their number under it in the frame's colour
 MULTITRACK_PX = float(P.get("tool.display.sim_multitrack_px"))
@@ -1948,6 +1949,7 @@ class SimView(QWidget):
         self._radar_opts = (titles["Radar"],) + tuple(x for w in self._categories[2][1]   # (a pair: its widgets)
                                                       for x in (w if isinstance(w, tuple) else (w,)))
         vcol.addLayout(v3.options_grid(tuple((titles[name], ws) for name, ws in self._categories), lead))
+        theme.on_hmi(self.view_panel, lambda _w: self._tall_keys())   # (U1-U2; again at each HMI SIZE)
         for w in self._radar_opts:                    # the radar's switches shown always, greyed while no radar runs
             w.setEnabled(False)                       # (user, 13 December 2026: the radar UI with no mission loaded)
         # OPT-PAIRS (user, 14 December 2026): a main key off greys its second key (its state kept, applied again when
@@ -2035,7 +2037,7 @@ class SimView(QWidget):
         self.info = uc.InfoTable()                                # label and value columns, the window's font
         # one piece of information per line, no wrapping and no horizontal scroll (user, 29 October 2026): the
         # column's width at start fits the longest line (side_width)
-        info_box = QGroupBox("Info")
+        info_box = self.info_box = QGroupBox("Info")    # (the Player moves it to its own column: U5)
         il = QVBoxLayout(info_box)
         il.setContentsMargins(4, 4, 4, 4)
         il.addWidget(self.info)
@@ -5335,7 +5337,8 @@ class SimView(QWidget):
             else:
                 texts = self._box_texts(rows[lone], r, v) + [self._mt_box(c, rows, r, v) for c in clusters]
                 self._box_last = (key, now, texts)
-            self._databox(f"{DYN}labels", np.r_[pts[lone], cq], texts)
+            own = np.r_[rows[lone] == 0, np.zeros(len(cq), bool)]   # (no data box for OWNSHIP: user, 15 Dec 2026)
+            self._databox(f"{DYN}labels", np.r_[pts[lone], cq][~own], [x for x, o in zip(texts, own) if not o])
 
     def _display_xy(self, pts: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
         """Display pixels (n, 2) of world points (n, 3), and which lie in front of the camera."""
@@ -7478,6 +7481,18 @@ class SimView(QWidget):
     def side_width(self) -> int:
         """px: the options column just wide enough for the view's options."""
         return max(self.view_panel.sizeHint().width(), self._keys_need())
+
+    def _tall_keys(self) -> None:
+        """U1-U2 (user, 15 December 2026): the "3D view" column's keys (the views, Recenter view, the switches)
+        VIEW_KEY_H times the standard key's height, their widths kept; the TAC DISP SIZE / HMI SIZE / DURATION
+        strips (their legends and fields) keep theirs."""
+        if not uc.Toggle.BUTTON:
+            return
+        h = round(VIEW_KEY_H * uc.std_key_size().height())
+        keys = list(self.view_buttons.values()) + [self.bt_recentre] + self.view_panel.findChildren(uc.Toggle)
+        for b in keys:
+            b.setProperty("key_height_factor", VIEW_KEY_H)   # (kept by the theme's standard size, chrome)
+            b.setFixedHeight(h)
 
     def _keys_need(self) -> int:
         """px: the mission look, the options' two key columns (the view keys stacked, UI SIZE two keys wide: user

@@ -66,7 +66,15 @@ class PlayerWindow(QMainWindow):
         from ui.common.live_events_panel import LiveEventsPanel, ViewNodeHost
         self.live = LiveEventsPanel(lambda: self.view.t, lambda: self.view.scenario_duration(), self,   # RTT-5a (B11)
                                     host=ViewNodeHost(self.view))                  # (RTT-5a2: the manoeuvre node)
-        right.insertWidget(right.indexOf(self.cells.box), self.live.box)
+        # U5 (user, 15 December 2026): Info and OWNSHIP MANOEUVRES in a column of their own, where ALARMS was
+        right.removeWidget(self.view.info_box)
+        right.setStretchFactor(self.view.status_box.box, 1)   # (the launch cells whole above, RADAR STATUS the rest)
+        self.mid = QWidget()
+        mv = QVBoxLayout(self.mid)
+        mv.setContentsMargins(0, 0, 0, 0)
+        mv.setSpacing(0)
+        mv.addWidget(self.view.info_box, 1)
+        mv.addWidget(self.live.box, 0)
         self.live.add_requested.connect(self.view.radar.add_live_event)
         self.live.cancel_requested.connect(self.view.radar.cancel_live_event)
         self.view.live_line_picked.connect(self.live.select_key)   # (U6: a mark clicked, its line selected)
@@ -118,10 +126,9 @@ class PlayerWindow(QMainWindow):
             "Add ownship manoeuvre...", lambda: self.live.open_dialog())
         self._live_act.setEnabled(False)
         split = QSplitter(Qt.Horizontal)
-        from ui.common.alarms_panel import AlarmsPanel
-        self.alarms = AlarmsPanel()                      # second: the ALARMS column (user, 13 December 2026)
-        # left: the system's and the UI's setting, then ALARMS, in one block under File / Tools / Help (user, 13
-        # December 2026: the keys' bar over both columns, ALARMS starting level with 3D VIEW)
+        # left: the system's and the UI's setting, then Info and OWNSHIP MANOEUVRES (U4-U5, user 15 December 2026:
+        # ALARMS removed, ui/common/alarms_panel.py kept unused), in one block under File / Tools / Help (user, 13
+        # December 2026: the keys' bar over both columns, the second column starting level with 3D VIEW)
         left = QWidget()
         ll = QHBoxLayout(left)
         ll.setContentsMargins(0, 0, 0, 0)
@@ -152,7 +159,7 @@ class PlayerWindow(QMainWindow):
             lift = QWidget()
             theme.on_hmi(lift, lambda w: w.setFixedHeight(bar.sizeHint().height() + 6))
             av.addWidget(lift)
-        av.addWidget(self.alarms.box, 1)
+        av.addWidget(self.mid, 1)
         ll.addWidget(acol)
         self._left = left
         split.addWidget(left)
@@ -383,35 +390,32 @@ class PlayerWindow(QMainWindow):
         return min(w, area.width()) if self.isVisible() else area.width()
 
     def _fit_columns(self) -> None:
-        """The columns' widths (Rationalised_UI_spec.md sections 13 and 13.1). Wide enough (the 32:9 screen): the
-        options and ALARMS, then INFO / the launch cells at the width they need, the 3D view the rest, as decided.
-        Narrower (a 16:10 screen, display scaling): the 3D view gives way first, down to its least width (its
-        plotter's); then ALARMS and the right column, in proportion to what each can give, down to their least
-        widths (ALARMS: its content's; the right column: the cells at their least side); then, at the very least,
-        those three in proportion to their least widths. The options column keeps its keys' width. Every column
-        keeps a width (none collapsed) and the least widths are set to the sizes given, so the window always fits
-        its screen."""
+        """The columns' widths (Rationalised_UI_spec.md sections 13 and 13.1; U6-U7, user 15 December 2026). Wide
+        enough (the 32:9 screen): the options, then Info / OWNSHIP MANOEUVRES at Info's width, the launch cells' column
+        at the width they need, the 3D view the rest. Narrower (a 16:10 screen, display scaling): the 3D view gives way
+        first, down to its least width (its plotter's); then the Info column and the right column, in proportion to
+        what each can give, down to their least widths; then, at the very least, those three in proportion to their
+        least widths. The options column keeps its keys' width. Every column keeps a width (none collapsed) and the
+        least widths are set to the sizes given, so the window always fits its screen."""
         split = self._split
-        from ui.common import alarms_panel
         total = self._room()
         opts = self.view.side_width()
-        alarms_w = round(alarms_panel.WIDTH_PX * theme.hmi_scale())   # (ALARMS' width, as alarms_panel's own fit)
-        side = opts + alarms_w + 1
-        info = max(self.view.info_width(), self.cells.decided_width() + 8)   # (the launch cells at their
-        floor = self.view.plotter.minimumWidth()                                      #  decided side: user 13 Dec)
-        if total - side - info >= floor:                 # a wide screen: as before (user, 13 December 2026)
-            self.alarms.box.setMinimumWidth(alarms_w)
+        mid_w = self.view.info_width()                   # (U6: Info's own width)
+        side = opts + mid_w + 1
+        info = self.cells.decided_width() + 8            # (U7: the launch cells at their decided side)
+        floor = self.view.plotter.minimumWidth()
+        if total - side - info >= floor:                 # a wide screen
+            self.mid.setMinimumWidth(mid_w)
             self.view.setMinimumWidth(floor)
-            self.view.info_panel.setMinimumWidth(self._info_least)
+            self.view.info_panel.setMinimumWidth(min(self._info_least, info))
             split.setSizes([side, total - side - info, info])
             return
         room = max(0, total - split.handleWidth() * (split.count() - 1) - opts - 1)
-        want = [alarms_w, floor, info]                   # ALARMS, the 3D view, the right column
-        least = [max(1, min(alarms_w, self.alarms.box.minimumSizeHint().width())), floor,
-                 max(1, min(info, self.cells.least_width() + 8))]
+        want = [mid_w, floor, info]                      # Info, the 3D view, the right column
+        least = [max(1, min(mid_w, self._info_least)), floor, max(1, min(info, self.cells.least_width() + 8))]
         give = [want[0] - least[0], 0, want[2] - least[2]]
         excess = sum(want) - room
-        if 0 < excess <= sum(give):                      # ALARMS and the right column give way in proportion
+        if 0 < excess <= sum(give):                      # Info and the right column give way in proportion
             cut0 = round(excess * give[0] / sum(give))
             sizes = [want[0] - cut0, floor, want[2] - (excess - cut0)]
         elif excess <= 0:
@@ -419,7 +423,7 @@ class PlayerWindow(QMainWindow):
         else:                                            # below every least width: the three in proportion to them
             k = room / float(sum(least))
             sizes = [max(1, int(x * k)) for x in least]
-        self.alarms.box.setMinimumWidth(sizes[0])
+        self.mid.setMinimumWidth(sizes[0])
         self.view.setMinimumWidth(min(floor, sizes[1]))
         self.view.info_panel.setMinimumWidth(min(self._info_least, sizes[2]))
         split.setSizes([opts + 1 + sizes[0], sizes[1], sizes[2]])
