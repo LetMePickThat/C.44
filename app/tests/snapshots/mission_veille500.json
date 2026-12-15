@@ -6,7 +6,7 @@
     "at_ku_time_fraction": 0.0,
     "at_unreachable_tracks": 0.0,
     "avg_power_kw": 55.92438964383056,
-    "energy_fraction": 0.03135443067684292,
+    "energy_fraction": 0.03900921418774192,
     "energy_j_per_refresh": 6710926.757259667,
     "positions": 26.999999999999993,
     "time_fraction_min": 0.004565256297455556,
@@ -19,7 +19,7 @@
     "at_ku_time_fraction": 0.0,
     "at_unreachable_tracks": 0.0,
     "avg_power_kw": 55.924389643830565,
-    "energy_fraction": 0.031354430676842925,
+    "energy_fraction": 0.03900921418774193,
     "energy_j_per_refresh": 6710926.757259668,
     "positions": 27.0,
     "time_fraction_min": 0.004565256297455557,
@@ -32,7 +32,7 @@
     "at_ku_time_fraction": 0.0,
     "at_unreachable_tracks": 0.0,
     "avg_power_kw": 55.924389643830565,
-    "energy_fraction": 0.031354430676842925,
+    "energy_fraction": 0.03900921418774193,
     "energy_j_per_refresh": 6710926.757259668,
     "positions": 27.0,
     "time_fraction_min": 0.004565256297455557,
@@ -45,7 +45,7 @@
     "at_ku_time_fraction": 0.0,
     "at_unreachable_tracks": 0.0,
     "avg_power_kw": 55.92438964383057,
-    "energy_fraction": 0.031354430676842925,
+    "energy_fraction": 0.03900921418774193,
     "energy_j_per_refresh": 6710926.757259669,
     "positions": 27.0,
     "time_fraction_min": 0.004565256297455558,
@@ -58,7 +58,7 @@
     "at_ku_time_fraction": 0.0,
     "at_unreachable_tracks": 0.0,
     "avg_power_kw": 1039.8013446139194,
-    "energy_fraction": 0.582972463088505,
+    "energy_fraction": 0.7252977390200468,
     "energy_j_per_refresh": 20796026.892278384,
     "positions": 1662.9999999999995,
     "time_fraction_min": 0.08488174241746281,
@@ -69,7 +69,7 @@
     "at_ku_time_fraction": 0.0,
     "at_unreachable_tracks": 0.0,
     "avg_power_kw": 1039.8013446139194,
-    "energy_fraction": 0.5829724630885051,
+    "energy_fraction": 0.7252977390200468,
     "energy_j_per_refresh": 20796026.89227839,
     "positions": 1662.9999999999998,
     "time_fraction_min": 0.08488174241746281,
@@ -80,7 +80,7 @@
     "at_ku_time_fraction": 0.0,
     "at_unreachable_tracks": 0.0,
     "avg_power_kw": 1039.8013446139194,
-    "energy_fraction": 0.5829724630885051,
+    "energy_fraction": 0.7252977390200468,
     "energy_j_per_refresh": 20796026.89227839,
     "positions": 1662.9999999999998,
     "time_fraction_min": 0.08488174241746281,
@@ -91,7 +91,7 @@
     "at_ku_time_fraction": 0.0,
     "at_unreachable_tracks": 0.0,
     "avg_power_kw": 1039.8013446139194,
-    "energy_fraction": 0.5829724630885051,
+    "energy_fraction": 0.7252977390200468,
     "energy_j_per_refresh": 20796026.89227839,
     "positions": 1662.9999999999998,
     "time_fraction_min": 0.08488174241746281,
@@ -108,7 +108,7 @@
   "compute": {
    "faces": {
     "0": {
-     "backend_heat_kW_actual": 61.62154220714234,
+     "backend_heat_kW_actual": 151.88741632172838,
      "bands": {
       "Ku": {
        "beams_max": 32,
@@ -132,7 +132,7 @@
        "transport": "subarray_beams"
       },
       "S": {
-       "beams_max": 512,
+       "beams_max": 1536,
        "beams_mean": 9.95889954650316,
        "beams_peak": 12.237996453920553,
        "bits_per_s": 73924604002582.8,
@@ -154,29 +154,46 @@
       }
      },
      "bits_per_s": 73950944177438.03,
-     "bus_draw_MW_actual": 0.8638426279714463,
-     "capacity_ops_per_s": 3.9996302452791127e+18,
+     "bus_draw_MW_actual": 0.9377776480719486,
+     "capacity_ops_per_s": 3.1999630245279113e+19,
      "jammers_nulled": 0,
-     "load": 0.0001546603264587968,
+     "limits": {
+      "buffers": 0.00017694450850157966,
+      "load": 3.303345028638251e-05,
+      "traffic": 0.005146566343574759
+     },
+     "load": 1.9330977099043338e-05,
      "memory": {
-      "bandwidth_TB_per_s": 200.0,
+      "bandwidth_TB_per_s": 2000.0,
       "buffers_peak_TB": 0.0012739968772113735,
-      "capacity_TB": 4.0,
+      "capacity_TB": 8.0,
       "flight_tables_TB": 3.584e-09,
       "traffic_TB_per_s": 9.263819418434567
      },
-     "non_tx_kW_actual": 66.88988338840336,
+     "non_tx_kW_actual": 136.88988338840335,
      "ops_total_per_s": 618584119449345.1,
      "power_kW": {
-      "ceiling": 50.0,
+      "ceiling": 400.0,
       "ops": 0.006185841194493452,
-      "static": 10.0,
-      "total": 10.009883388403367,
+      "static": 80.0,
+      "total": 80.00988338840337,
       "transport": 0.003697547208871902
+     },
+     "sectors": {
+      "CONE_D1": {
+       "buffers": 0.00013607187380634006,
+       "load": 8.885269661851884e-08,
+       "traffic": 2.949383200833244e-05
+      },
+      "VEILLE_KV": {
+       "buffers": 0.0003213012429995884,
+       "load": 3.279687067255823e-05,
+       "traffic": 0.005115224667667143
+      }
      }
     },
     "1": {
-     "backend_heat_kW_actual": 61.62154216803038,
+     "backend_heat_kW_actual": 151.88741628261647,
      "bands": {
       "Ku": {
        "beams_max": 32,
@@ -200,7 +217,7 @@
        "transport": "subarray_beams"
       },
       "S": {
-       "beams_max": 512,
+       "beams_max": 1536,
        "beams_mean": 9.95889954650316,
        "beams_peak": 12.237996453920553,
        "bits_per_s": 73924604002582.8,
@@ -222,29 +239,46 @@
       }
      },
      "bits_per_s": 73950944158790.48,
-     "bus_draw_MW_actual": 0.8638426272575912,
-     "capacity_ops_per_s": 3.999630245279206e+18,
+     "bus_draw_MW_actual": 0.9377776473580938,
+     "capacity_ops_per_s": 3.1999630245279207e+19,
      "jammers_nulled": 0,
-     "load": 0.00015466032572874507,
+     "limits": {
+      "buffers": 0.00017694450850157966,
+      "load": 3.3033450182082625e-05,
+      "traffic": 0.005146566342266575
+     },
+     "load": 1.9330977007794647e-05,
      "memory": {
-      "bandwidth_TB_per_s": 200.0,
+      "bandwidth_TB_per_s": 2000.0,
       "buffers_peak_TB": 0.0012739968772113735,
-      "capacity_TB": 4.0,
+      "capacity_TB": 8.0,
       "flight_tables_TB": 3.584e-09,
       "traffic_TB_per_s": 9.263819416079835
      },
-     "non_tx_kW_actual": 66.88988338837322,
+     "non_tx_kW_actual": 136.88988338837322,
      "ops_total_per_s": 618584116529422.5,
      "power_kW": {
-      "ceiling": 50.0,
+      "ceiling": 400.0,
       "ops": 0.0061858411652942254,
-      "static": 10.0,
-      "total": 10.009883388373233,
+      "static": 80.0,
+      "total": 80.00988338837323,
       "transport": 0.0036975472079395244
+     },
+     "sectors": {
+      "CONE_D2": {
+       "buffers": 0.00013607187380634006,
+       "load": 8.885269661851884e-08,
+       "traffic": 2.949383200833244e-05
+      },
+      "VEILLE_KV": {
+       "buffers": 0.0003213012429995884,
+       "load": 3.279687067255823e-05,
+       "traffic": 0.005115224667667143
+      }
      }
     },
     "2": {
-     "backend_heat_kW_actual": 61.62154218669465,
+     "backend_heat_kW_actual": 151.88741630128078,
      "bands": {
       "Ku": {
        "beams_max": 32,
@@ -268,7 +302,7 @@
        "transport": "subarray_beams"
       },
       "S": {
-       "beams_max": 512,
+       "beams_max": 1536,
        "beams_mean": 9.95889954650316,
        "beams_peak": 12.237996453920553,
        "bits_per_s": 73924604002582.8,
@@ -290,29 +324,46 @@
       }
      },
      "bits_per_s": 73950944167689.11,
-     "bus_draw_MW_actual": 0.8638426275982438,
-     "capacity_ops_per_s": 3.9996302452791613e+18,
+     "bus_draw_MW_actual": 0.9377776476987463,
+     "capacity_ops_per_s": 3.199963024527916e+19,
      "jammers_nulled": 0,
-     "load": 0.0001546603260771266,
+     "limits": {
+      "buffers": 0.00017694450850157966,
+      "load": 3.3033450231854654e-05,
+      "traffic": 0.0051465663428908424
+     },
+     "load": 1.9330977051338632e-05,
      "memory": {
-      "bandwidth_TB_per_s": 200.0,
+      "bandwidth_TB_per_s": 2000.0,
       "buffers_peak_TB": 0.0012739968772113735,
-      "capacity_TB": 4.0,
+      "capacity_TB": 8.0,
       "flight_tables_TB": 3.584e-09,
       "traffic_TB_per_s": 9.263819417203516
      },
-     "non_tx_kW_actual": 66.8898833883876,
+     "non_tx_kW_actual": 136.8898833883876,
      "ops_total_per_s": 618584117922813.0,
      "power_kW": {
-      "ceiling": 50.0,
+      "ceiling": 400.0,
       "ops": 0.00618584117922813,
-      "static": 10.0,
-      "total": 10.009883388387612,
+      "static": 80.0,
+      "total": 80.00988338838762,
       "transport": 0.0036975472083844558
+     },
+     "sectors": {
+      "CONE_D3": {
+       "buffers": 0.00013607187380634006,
+       "load": 8.885269661851884e-08,
+       "traffic": 2.949383200833244e-05
+      },
+      "VEILLE_KV": {
+       "buffers": 0.0003213012429995884,
+       "load": 3.279687067255823e-05,
+       "traffic": 0.005115224667667143
+      }
      }
     },
     "3": {
-     "backend_heat_kW_actual": 61.62154219022134,
+     "backend_heat_kW_actual": 151.8874163048074,
      "bands": {
       "Ku": {
        "beams_max": 32,
@@ -336,7 +387,7 @@
        "transport": "subarray_beams"
       },
       "S": {
-       "beams_max": 512,
+       "beams_max": 1536,
        "beams_mean": 9.95889954650316,
        "beams_peak": 12.237996453920553,
        "bits_per_s": 73924604002582.8,
@@ -358,25 +409,42 @@
       }
      },
      "bits_per_s": 73950944169370.55,
-     "bus_draw_MW_actual": 0.8638426276626114,
-     "capacity_ops_per_s": 3.999630245279153e+18,
+     "bus_draw_MW_actual": 0.9377776477631139,
+     "capacity_ops_per_s": 3.1999630245279154e+19,
      "jammers_nulled": 0,
-     "load": 0.00015466032614295472,
+     "limits": {
+      "buffers": 0.00017694450850157966,
+      "load": 3.303345024125929e-05,
+      "traffic": 0.0051465663430088
+     },
+     "load": 1.9330977059566446e-05,
      "memory": {
-      "bandwidth_TB_per_s": 200.0,
+      "bandwidth_TB_per_s": 2000.0,
       "buffers_peak_TB": 0.0012739968772113735,
-      "capacity_TB": 4.0,
+      "capacity_TB": 8.0,
       "flight_tables_TB": 3.584e-09,
       "traffic_TB_per_s": 9.26381941741584
      },
-     "non_tx_kW_actual": 66.88988338839033,
+     "non_tx_kW_actual": 136.88988338839027,
      "ops_total_per_s": 618584118186099.9,
      "power_kW": {
-      "ceiling": 50.0,
+      "ceiling": 400.0,
       "ops": 0.006185841181860999,
-      "static": 10.0,
-      "total": 10.00988338839033,
+      "static": 80.0,
+      "total": 80.00988338839032,
       "transport": 0.0036975472084685274
+     },
+     "sectors": {
+      "CONE_D4": {
+       "buffers": 0.00013607187380634006,
+       "load": 8.885269661851884e-08,
+       "traffic": 2.949383200833244e-05
+      },
+      "VEILLE_KV": {
+       "buffers": 0.0003213012429995884,
+       "load": 3.279687067255823e-05,
+       "traffic": 0.005115224667667143
+      }
      }
     }
    },
@@ -390,23 +458,23 @@
    },
    "sectors": {
     "CONE_D1": {
-     "processing_s": 8.057778305191546e-07,
+     "processing_s": 1.0070045208493964e-07,
      "reselect_ops": 110000.0
     },
     "CONE_D2": {
-     "processing_s": 8.057778305185475e-07,
+     "processing_s": 1.0070045208493016e-07,
      "reselect_ops": 110000.0
     },
     "CONE_D3": {
-     "processing_s": 8.057778305188371e-07,
+     "processing_s": 1.007004520849347e-07,
      "reselect_ops": 110000.0
     },
     "CONE_D4": {
-     "processing_s": 8.057778305188918e-07,
+     "processing_s": 1.0070045208493553e-07,
      "reselect_ops": 110000.0
     },
     "VEILLE_KV": {
-     "processing_s": 4.546390122700033e-05,
+     "processing_s": 5.681758958488923e-06,
      "reselect_ops": 450000.0
     }
    }
@@ -423,8 +491,8 @@
     "avg_power_kW": 748.1366,
     "dissipation_kW": 150.667,
     "energy_fraction": 0.0411,
-    "ku_duty_pct": 123.3537,
-    "p_available_kW": 17435.5709,
+    "ku_duty_pct": 123.3343,
+    "p_available_kW": 17432.8234,
     "positions": 1907.0,
     "power_margin": 0.9589,
     "time_fraction": 0.061,
@@ -434,8 +502,8 @@
     "avg_power_kW": 748.1366,
     "dissipation_kW": 150.667,
     "energy_fraction": 0.0411,
-    "ku_duty_pct": 123.3537,
-    "p_available_kW": 17435.5709,
+    "ku_duty_pct": 123.3343,
+    "p_available_kW": 17432.8234,
     "positions": 1907.0,
     "power_margin": 0.9589,
     "time_fraction": 0.061,
@@ -445,8 +513,8 @@
     "avg_power_kW": 748.1366,
     "dissipation_kW": 150.667,
     "energy_fraction": 0.0411,
-    "ku_duty_pct": 123.3537,
-    "p_available_kW": 17435.5709,
+    "ku_duty_pct": 123.3343,
+    "p_available_kW": 17432.8234,
     "positions": 1907.0,
     "power_margin": 0.9589,
     "time_fraction": 0.061,
@@ -456,8 +524,8 @@
     "avg_power_kW": 748.1366,
     "dissipation_kW": 150.667,
     "energy_fraction": 0.0411,
-    "ku_duty_pct": 123.3537,
-    "p_available_kW": 17435.5709,
+    "ku_duty_pct": 123.3343,
+    "p_available_kW": 17432.8234,
     "positions": 1907.0,
     "power_margin": 0.9589,
     "time_fraction": 0.061,
@@ -468,9 +536,9 @@
    "bin_deg": 5,
    "eps_max_deg": 90,
    "eps_min_deg": -90,
-   "face_elec_avail_kW": 18183.7075,
+   "face_elec_avail_kW": 18180.96,
    "face_elec_cap_mw": 2.0,
-   "face_elec_mw": 19.35,
+   "face_elec_mw": 19.717365776249668,
    "max_wf_per_sector": 4,
    "objective": "max(energy,time)",
    "sky_bodies": [],
@@ -546,118 +614,118 @@
     "0": {
      "binding_nominal": "energy",
      "binding_real": "energy",
-     "nominal": 0.43233721502948935,
-     "real": 0.8000129090339668,
+     "nominal": 0.4693644564999998,
+     "real": 0.8000304559465728,
      "resources_nominal": {
       "Ku beams": 0.03125,
       "Ku time": 0.00023174749550044477,
-      "S beams": 0.02390233682406358,
+      "S beams": 0.007967445608021194,
       "S time": 0.06099961815246405,
-      "compute": 0.0001546603264587968,
-      "energy": 0.43233721502948935,
-      "heat": 0.08194488614414433,
-      "memory": 0.0003185001153028434,
-      "memory bandwidth": 0.046319097092172835
+      "compute": 1.9330977099043338e-05,
+      "energy": 0.4693644564999998,
+      "heat": 0.29492345808332815,
+      "memory": 0.0001592500576514217,
+      "memory bandwidth": 0.004631909709217283
      },
      "resources_real": {
       "Ku beams": 0.03125,
-      "Ku time": 0.00027614476723637586,
-      "S beams": 0.04780467364812716,
-      "S time": 0.11749369836522058,
-      "compute": 0.00029743302019202253,
-      "energy": 0.8000129090339668,
-      "heat": 0.11447616056085255,
-      "memory": 0.0006169993346056868,
-      "memory bandwidth": 0.08923132515296332
+      "Ku time": 0.00027377601663980427,
+      "S beams": 0.01593489121604239,
+      "S time": 0.11180419147139692,
+      "compute": 3.537990222495735e-05,
+      "energy": 0.8000304559465728,
+      "heat": 0.31755919227024826,
+      "memory": 0.0003084996673028434,
+      "memory bandwidth": 0.008491009421138016
      }
     },
     "1": {
      "binding_nominal": "energy",
      "binding_real": "energy",
-     "nominal": 0.4323372146734299,
-     "real": 0.8000129090069332,
+     "nominal": 0.46936445614394035,
+     "real": 0.8000304558862096,
      "resources_nominal": {
       "Ku beams": 0.03125,
       "Ku time": 0.0002317474448398667,
-      "S beams": 0.02390233682406358,
+      "S beams": 0.007967445608021194,
       "S time": 0.06099961815259801,
-      "compute": 0.00015466032572874507,
-      "energy": 0.4323372146734299,
-      "heat": 0.08194488611262674,
-      "memory": 0.0003185001153028434,
-      "memory bandwidth": 0.04631909708039918
+      "compute": 1.9330977007794647e-05,
+      "energy": 0.46936445614394035,
+      "heat": 0.294923458058902,
+      "memory": 0.0001592500576514217,
+      "memory bandwidth": 0.0046319097080399175
      },
      "resources_real": {
       "Ku beams": 0.03125,
-      "Ku time": 0.00027614465169499525,
-      "S beams": 0.04780467364812716,
-      "S time": 0.11749369847903408,
-      "compute": 0.00029743301894983275,
-      "energy": 0.8000129090069332,
-      "heat": 0.11447616049329525,
-      "memory": 0.0006169993346056868,
-      "memory bandwidth": 0.08923132565239095
+      "Ku time": 0.00027377590261037227,
+      "S beams": 0.01593489121604239,
+      "S time": 0.11180419157927739,
+      "compute": 3.537990206888866e-05,
+      "energy": 0.8000304558862096,
+      "heat": 0.31755919221824336,
+      "memory": 0.0003084996673028434,
+      "memory bandwidth": 0.00849100946836226
      }
     },
     "2": {
      "binding_nominal": "energy",
      "binding_real": "energy",
-     "nominal": 0.4323372148554849,
-     "real": 0.8000129090232028,
+     "nominal": 0.4693644563259954,
+     "real": 0.8000304559225245,
      "resources_nominal": {
       "Ku beams": 0.03125,
       "Ku time": 0.00023174746901515294,
-      "S beams": 0.02390233682406358,
+      "S beams": 0.007967445608021194,
       "S time": 0.060999618154408075,
-      "compute": 0.0001546603260771266,
-      "energy": 0.4323372148554849,
-      "heat": 0.08194488612766697,
-      "memory": 0.0003185001153028434,
-      "memory bandwidth": 0.04631909708601758
+      "compute": 1.9330977051338632e-05,
+      "energy": 0.4693644563259954,
+      "heat": 0.29492345807055825,
+      "memory": 0.0001592500576514217,
+      "memory bandwidth": 0.004631909708601758
      },
      "resources_real": {
       "Ku beams": 0.03125,
-      "Ku time": 0.0002761447140243047,
-      "S beams": 0.04780467364812716,
-      "S time": 0.1174936984178996,
-      "compute": 0.00029743301961037506,
-      "energy": 0.8000129090232028,
-      "heat": 0.11447616052973932,
-      "memory": 0.0006169993346056868,
-      "memory bandwidth": 0.0892313253674303
+      "Ku time": 0.0002737759641240544,
+      "S beams": 0.01593489121604239,
+      "S time": 0.11180419152166192,
+      "compute": 3.53799021520619e-05,
+      "energy": 0.8000304559225245,
+      "heat": 0.3175591922462976,
+      "memory": 0.0003084996673028434,
+      "memory bandwidth": 0.00849100944156099
      }
     },
     "3": {
      "binding_nominal": "energy",
      "binding_real": "energy",
-     "nominal": 0.432337214860324,
-     "real": 0.8000129090212584,
+     "nominal": 0.4693644563308344,
+     "real": 0.8000304559182742,
      "resources_nominal": {
       "Ku beams": 0.03125,
       "Ku time": 0.00023174747358317385,
-      "S beams": 0.02390233682406358,
+      "S beams": 0.007967445608021194,
       "S time": 0.060999618150188055,
-      "compute": 0.00015466032614295472,
-      "energy": 0.432337214860324,
-      "heat": 0.08194488613050888,
-      "memory": 0.0003185001153028434,
-      "memory bandwidth": 0.0463190970870792
+      "compute": 1.9330977059566446e-05,
+      "energy": 0.4693644563308344,
+      "heat": 0.2949234580727607,
+      "memory": 0.0001592500576514217,
+      "memory bandwidth": 0.0046319097087079205
      },
      "resources_real": {
       "Ku beams": 0.03125,
-      "Ku time": 0.00027614471521053525,
-      "S beams": 0.04780467364812716,
-      "S time": 0.11749369841638244,
-      "compute": 0.000297433019645242,
-      "energy": 0.8000129090212584,
-      "heat": 0.11447616053043293,
-      "memory": 0.0006169993346056868,
-      "memory bandwidth": 0.08923132539824513
+      "Ku time": 0.0002737759652947621,
+      "S beams": 0.01593489121604239,
+      "S time": 0.11180419151979756,
+      "compute": 3.537990215614102e-05,
+      "energy": 0.8000304559182742,
+      "heat": 0.3175591922468315,
+      "memory": 0.0003084996673028434,
+      "memory bandwidth": 0.008491009444299922
      }
     }
    },
    "flags": [
-    "at the real revisits: S: common transmit slots take 11.7 % of the time: echoes eclipsed, 0.54 dB (step 4.3; not in the plan yet, step 5.2)",
+    "at the real revisits: S: common transmit slots take 11.2 % of the time: echoes eclipsed, 0.51 dB (step 4.3; not in the plan yet, step 5.2)",
     "at the real revisits: margin reuse CONE_D1: only 100 % served",
     "at the real revisits: margin reuse CONE_D2: only 100 % served",
     "at the real revisits: margin reuse CONE_D3: only 100 % served",
@@ -667,39 +735,39 @@
    ],
    "load_ceiling": 0.8,
    "power_allocation": {
-    "drawn_MW": 6.399999993589773,
+    "drawn_MW": 6.399999993580869,
     "faces": {
      "0": {
-      "alloc_MW": 1.5999999984227204,
-      "always_on_MW": 0.07385030377299844,
+      "alloc_MW": 1.5999999984516333,
+      "always_on_MW": 0.14775503671598064,
       "cap_MW": 2.0,
       "capped": true,
-      "load": 0.8000129090339668,
-      "need_MW": 1.6000258180679336
+      "load": 0.8000304559465728,
+      "need_MW": 1.6000609118931457
      },
      "1": {
-      "alloc_MW": 1.599999998368603,
-      "always_on_MW": 0.07385030376765152,
+      "alloc_MW": 1.5999999983307793,
+      "always_on_MW": 0.1477550367106671,
       "cap_MW": 2.0,
       "capped": true,
-      "load": 0.8000129090069332,
-      "need_MW": 1.6000258180138665
+      "load": 0.8000304558862096,
+      "need_MW": 1.6000609117724192
      },
      "2": {
-      "alloc_MW": 1.5999999984011697,
-      "always_on_MW": 0.07385030377053423,
+      "alloc_MW": 1.5999999984034798,
+      "always_on_MW": 0.14775503671353196,
       "cap_MW": 2.0,
       "capped": true,
-      "load": 0.8000129090232028,
-      "need_MW": 1.6000258180464055
+      "load": 0.8000304559225245,
+      "need_MW": 1.600060911845049
      },
      "3": {
-      "alloc_MW": 1.5999999983972801,
-      "always_on_MW": 0.07385030377059311,
+      "alloc_MW": 1.5999999983949762,
+      "always_on_MW": 0.14775503671359008,
       "cap_MW": 2.0,
       "capped": true,
-      "load": 0.8000129090212584,
-      "need_MW": 1.6000258180425169
+      "load": 0.8000304559182742,
+      "need_MW": 1.6000609118365483
      }
     },
     "flags": [
@@ -709,31 +777,31 @@
      "margin reuse CONE_D4: only 100 % served",
      "margin reuse VEILLE_KV: only 100 % served"
     ],
-    "need_MW": 6.400103272170722,
+    "need_MW": 6.400243647347162,
     "partial": [
      {
       "label": "margin reuse CONE_D1",
-      "served_fraction": 0.999965858727634,
+      "served_fraction": 0.9999087078818197,
       "tier": "P5 margin reuse"
      },
      {
       "label": "margin reuse CONE_D2",
-      "served_fraction": 0.999965858727634,
+      "served_fraction": 0.9999087078818197,
       "tier": "P5 margin reuse"
      },
      {
       "label": "margin reuse CONE_D3",
-      "served_fraction": 0.999965858727634,
+      "served_fraction": 0.9999087078818197,
       "tier": "P5 margin reuse"
      },
      {
       "label": "margin reuse CONE_D4",
-      "served_fraction": 0.999965858727634,
+      "served_fraction": 0.9999087078818197,
       "tier": "P5 margin reuse"
      },
      {
       "label": "margin reuse VEILLE_KV",
-      "served_fraction": 0.9999647974880663,
+      "served_fraction": 0.9999076467027649,
       "tier": "P5 margin reuse"
      }
     ],
@@ -751,26 +819,26 @@
         "0": {
          "Ku time": 0.00016666666633333337,
          "S time": 3.333333326666667e-05,
-         "energy": 73850.30362529783,
-         "share": 0.25000000000864625
+         "energy": 147755.03642047057,
+         "share": 0.2500000000042946
         },
         "1": {
          "Ku time": 0.00016666666633333337,
          "S time": 3.333333326666667e-05,
-         "energy": 73850.30361995092,
-         "share": 0.24999999999054573
+         "energy": 147755.036415157,
+         "share": 0.2499999999953041
         },
         "2": {
          "Ku time": 0.00016666666633333337,
          "S time": 3.333333326666667e-05,
-         "energy": 73850.30362283363,
-         "share": 0.2500000000003043
+         "energy": 147755.0364180219,
+         "share": 0.2500000000001515
         },
         "3": {
          "Ku time": 0.00016666666633333337,
          "S time": 3.333333326666667e-05,
-         "energy": 73850.3036228925,
-         "share": 0.25000000000050365
+         "energy": 147755.03641808,
+         "share": 0.2500000000002498
         }
        },
        "kind": "other",
@@ -786,7 +854,7 @@
         "0": {
          "Ku time": 0.0,
          "S time": 5.745133456306306e-05,
-         "energy": 745.0681343052997,
+         "energy": 745.0681343052998,
          "share": 1.0
         }
        },
@@ -804,14 +872,14 @@
        "faces": {
         "0": {
          "Ku time": 0.0,
-         "S time": 5.323515292160794e-05,
-         "energy": 690.3898119759369,
+         "S time": 4.787111578285901e-05,
+         "energy": 620.8253158035279,
          "share": 1.0
         }
        },
        "kind": "other",
        "label": "margin reuse CONE_D1",
-       "level": 0.999965858727634,
+       "level": 0.9999087078818197,
        "moved_share": 0.0,
        "sector": "CONE_D1",
        "tier": "P5 margin reuse",
@@ -821,7 +889,7 @@
        "faces": {
         "1": {
          "Ku time": 0.0,
-         "S time": 5.7451334697021755e-05,
+         "S time": 5.745133469702177e-05,
          "energy": 745.0681360413421,
          "share": 1.0
         }
@@ -840,14 +908,14 @@
        "faces": {
         "1": {
          "Ku time": 0.0,
-         "S time": 5.323526659727464e-05,
-         "energy": 690.3912861984647,
+         "S time": 4.7871223519533966e-05,
+         "energy": 620.8267130052697,
          "share": 1.0
         }
        },
        "kind": "other",
        "label": "margin reuse CONE_D2",
-       "level": 0.999965858727634,
+       "level": 0.9999087078818197,
        "moved_share": 0.0,
        "sector": "CONE_D2",
        "tier": "P5 margin reuse",
@@ -857,7 +925,7 @@
        "faces": {
         "2": {
          "Ku time": 0.0,
-         "S time": 5.74513365070882e-05,
+         "S time": 5.7451336507088195e-05,
          "energy": 745.0681594989605,
          "share": 1.0
         }
@@ -867,7 +935,7 @@
        "level": 1.0,
        "moved_share": 0.0,
        "rho": 1.0,
-       "rr_tenable_s": 120.0,
+       "rr_tenable_s": 120.00000000000001,
        "sector": "CONE_D3",
        "tier": "P4_1 search",
        "unserved_share": 0.0
@@ -876,14 +944,14 @@
        "faces": {
         "2": {
          "Ku time": 0.0,
-         "S time": 5.323520365487103e-05,
-         "energy": 690.390469903054,
+         "S time": 4.787116409942364e-05,
+         "energy": 620.8259423909094,
          "share": 1.0
         }
        },
        "kind": "other",
        "label": "margin reuse CONE_D3",
-       "level": 0.999965858727634,
+       "level": 0.9999087078818197,
        "moved_share": 0.0,
        "sector": "CONE_D3",
        "tier": "P5 margin reuse",
@@ -893,8 +961,8 @@
        "faces": {
         "3": {
          "Ku time": 0.0,
-         "S time": 5.745133228706971e-05,
-         "energy": 745.068104809485,
+         "S time": 5.74513322870697e-05,
+         "energy": 745.0681048094852,
          "share": 1.0
         }
        },
@@ -912,14 +980,14 @@
        "faces": {
         "3": {
          "Ku time": 0.0,
-         "S time": 5.323520635763357e-05,
-         "energy": 690.3905049900966,
+         "S time": 4.78711664548617e-05,
+         "energy": 620.8259729700067,
          "share": 1.0
         }
        },
        "kind": "other",
        "label": "margin reuse CONE_D4",
-       "level": 0.999965858727634,
+       "level": 0.9999087078818197,
        "moved_share": 0.0,
        "sector": "CONE_D4",
        "tier": "P5 margin reuse",
@@ -929,25 +997,25 @@
        "faces": {
         "0": {
          "Ku time": 0.0,
-         "S time": 0.06090883336263509,
+         "S time": 0.060908833362635084,
          "energy": 790724.5300428614,
          "share": 0.25
         },
         "1": {
          "Ku time": 0.0,
-         "S time": 0.06090883336263509,
+         "S time": 0.060908833362635084,
          "energy": 790724.5300428614,
          "share": 0.25
         },
         "2": {
          "Ku time": 0.0,
-         "S time": 0.06090883336263509,
+         "S time": 0.060908833362635084,
          "energy": 790724.5300428614,
          "share": 0.25
         },
         "3": {
          "Ku time": 0.0,
-         "S time": 0.06090883336263509,
+         "S time": 0.060908833362635084,
          "energy": 790724.5300428614,
          "share": 0.25
         }
@@ -966,32 +1034,32 @@
        "faces": {
         "0": {
          "Ku time": 0.0,
-         "S time": 0.05643885632630714,
-         "energy": 732694.8437688,
+         "S time": 0.05075201023329398,
+         "energy": 658867.6424242663,
          "share": 0.25
         },
         "1": {
          "Ku time": 0.0,
-         "S time": 0.056438856326307144,
-         "energy": 732694.8437688,
+         "S time": 0.050752010233293975,
+         "energy": 658867.6424242663,
          "share": 0.25
         },
         "2": {
          "Ku time": 0.0,
-         "S time": 0.056438856326307144,
-         "energy": 732694.8437688,
+         "S time": 0.050752010233293975,
+         "energy": 658867.6424242663,
          "share": 0.25
         },
         "3": {
          "Ku time": 0.0,
-         "S time": 0.056438856326307144,
-         "energy": 732694.8437688,
+         "S time": 0.050752010233293975,
+         "energy": 658867.6424242663,
          "share": 0.25
         }
        },
        "kind": "other",
        "label": "margin reuse VEILLE_KV",
-       "level": 0.9999647974880663,
+       "level": 0.9999076467027649,
        "moved_share": 0.0,
        "sector": "VEILLE_KV",
        "tier": "P5 margin reuse",
@@ -1000,9 +1068,9 @@
       {
        "faces": {
         "0": {
-         "Ku time": 7.480410506483816e-05,
+         "Ku time": 7.430118565410024e-05,
          "S time": 0.0,
-         "energy": 1229.341224501947,
+         "energy": 1221.820915123224,
          "share": 1.0
         }
        },
@@ -1017,9 +1085,9 @@
       {
        "faces": {
         "1": {
-         "Ku time": 7.48040030988419e-05,
+         "Ku time": 7.430108437363693e-05,
          "S time": 0.0,
-         "energy": 1229.339699772892,
+         "energy": 1221.8194006451547,
          "share": 1.0
         }
        },
@@ -1034,9 +1102,9 @@
       {
        "faces": {
         "2": {
-         "Ku time": 7.480405810485017e-05,
+         "Ku time": 7.430113900983139e-05,
          "S time": 0.0,
-         "energy": 1229.3405222947333,
+         "energy": 1221.820217637056,
          "share": 1.0
         }
        },
@@ -1051,9 +1119,9 @@
       {
        "faces": {
         "3": {
-         "Ku time": 7.480405915170607e-05,
+         "Ku time": 7.430114004964912e-05,
          "S time": 0.0,
-         "energy": 1229.340537948693,
+         "energy": 1221.8202331857722,
          "share": 1.0
         }
        },
@@ -1068,27 +1136,27 @@
       {
        "faces": {
         "0": {
-         "Ku time": 2.228725332571523e-06,
+         "Ku time": 2.1988579518291566e-06,
          "S time": 0.0,
-         "energy": 65.5218149779982,
+         "energy": 65.07519880308236,
          "share": 0.25
         },
         "1": {
-         "Ku time": 2.228725332571523e-06,
+         "Ku time": 2.1988579518291566e-06,
          "S time": 0.0,
-         "energy": 65.5218149779982,
+         "energy": 65.07519880308236,
          "share": 0.25
         },
         "2": {
-         "Ku time": 2.228725332571523e-06,
+         "Ku time": 2.1988579518291566e-06,
          "S time": 0.0,
-         "energy": 65.5218149779982,
+         "energy": 65.07519880308236,
          "share": 0.25
         },
         "3": {
-         "Ku time": 2.228725332571523e-06,
+         "Ku time": 2.1988579518291566e-06,
          "S time": 0.0,
-         "energy": 65.5218149779982,
+         "energy": 65.07519880308236,
          "share": 0.25
         }
        },
@@ -1103,13 +1171,13 @@
      ],
      "faces": {
       "0": {
-       "Ku time": 0.00024369949673074304,
-       "Ku time load": 0.00024369949673074304,
-       "S time": 0.11749170950969358,
-       "S time load": 0.11749170950969358,
-       "energy": 1599999.9984227205,
+       "Ku time": 0.00024316670993926274,
+       "Ku time load": 0.00024316670993926274,
+       "S time": 0.11179949937954164,
+       "S time load": 0.11179949937954164,
+       "energy": 1599999.9984516334,
        "energy cap": 2000000.0,
-       "energy load": 0.7999999992113602,
+       "energy load": 0.7999999992258167,
        "moved": {
         "Ku time": 0.0,
         "S time": 0.0,
@@ -1117,13 +1185,13 @@
        }
       },
       "1": {
-       "Ku time": 0.00024369939476474677,
-       "Ku time load": 0.00024369939476474677,
-       "S time": 0.1174917096235032,
-       "S time load": 0.1174917096235032,
-       "energy": 1599999.9983686032,
+       "Ku time": 0.00024316660865879945,
+       "Ku time load": 0.00024316660865879945,
+       "S time": 0.11179949948741227,
+       "S time load": 0.11179949948741227,
+       "energy": 1599999.9983307794,
        "energy cap": 2000000.0,
-       "energy load": 0.7999999991843015,
+       "energy load": 0.7999999991653897,
        "moved": {
         "Ku time": 0.0,
         "S time": 0.0,
@@ -1131,13 +1199,13 @@
        }
       },
       "2": {
-       "Ku time": 0.00024369944977075504,
-       "Ku time load": 0.00024369944977075504,
-       "S time": 0.11749170956237087,
-       "S time load": 0.11749170956237087,
-       "energy": 1599999.9984011697,
+       "Ku time": 0.0002431666632949939,
+       "Ku time load": 0.0002431666632949939,
+       "S time": 0.11179949942980225,
+       "S time load": 0.11179949942980225,
+       "energy": 1599999.9984034798,
        "energy cap": 2000000.0,
-       "energy load": 0.7999999992005848,
+       "energy load": 0.7999999992017399,
        "moved": {
         "Ku time": 0.0,
         "S time": 0.0,
@@ -1145,13 +1213,13 @@
        }
       },
       "3": {
-       "Ku time": 0.00024369945081761094,
-       "Ku time load": 0.00024369945081761094,
-       "S time": 0.11749170956085361,
-       "S time load": 0.11749170956085361,
-       "energy": 1599999.9983972802,
+       "Ku time": 0.00024316666433481165,
+       "Ku time load": 0.00024316666433481165,
+       "S time": 0.11179949942793765,
+       "S time load": 0.11179949942793765,
+       "energy": 1599999.9983949761,
        "energy cap": 2000000.0,
-       "energy load": 0.7999999991986401,
+       "energy load": 0.7999999991974881,
        "moved": {
         "Ku time": 0.0,
         "S time": 0.0,
@@ -1167,25 +1235,25 @@
       "margin reuse VEILLE_KV: only 100 % served"
      ],
      "ship": {
-      "cap": 77400000.0,
-      "energy": 6399999.993589774,
-      "energy load": 0.08268733841847253
+      "cap": 78869463.10499868,
+      "energy": 6399999.993580869,
+      "energy load": 0.0811467422449747
      },
      "status": "DEGRADED"
     },
-    "ship_MW": 77.4,
+    "ship_MW": 78.86946310499867,
     "status": "SHORT",
     "tiers": [
      {
       "fraction": 1.0,
-      "need_MW": 0.2954012150817773,
-      "served_MW": 0.2954012150817773,
+      "need_MW": 0.5910201468537698,
+      "served_MW": 0.5910201468537698,
       "tier": "always-on"
      },
      {
       "fraction": 1.0,
-      "need_MW": 0.005179449254789156,
-      "served_MW": 0.005179449254789156,
+      "need_MW": 0.005147581572098699,
+      "served_MW": 0.005147581572098699,
       "tier": "P2 confirmation / initiation"
      },
      {
@@ -1195,9 +1263,9 @@
       "tier": "P4_1 search"
      },
      {
-      "fraction": 0.9999647984870897,
-      "need_MW": 2.9336442087962986,
-      "served_MW": 2.9335409400818087,
+      "fraction": 0.9999076477017312,
+      "need_MW": 2.6381975198834366,
+      "served_MW": 2.6379538762791883,
       "tier": "P5 margin reuse"
      }
     ]
@@ -1205,12 +1273,12 @@
    "realloc_mode": "PRIO_SEARCH",
    "sectors": {
     "CONE_D1": {
-     "g": 1.9266446262939931,
+     "g": 1.8333224415700466,
      "limited_by": "F1 energy",
      "range_km_at_rr_real": [
-      10021,
-      9286,
-      9414
+      9940,
+      9210,
+      9338
      ],
      "range_km_nominal": [
       8994,
@@ -1218,16 +1286,16 @@
       8449
      ],
      "rr_min_s": 1.0,
-     "rr_real_s": 62.28444953588903,
+     "rr_real_s": 65.4549343198094,
      "rr_target_s": 120.0
     },
     "CONE_D2": {
-     "g": 1.9266466028436458,
+     "g": 1.8333243150666507,
      "limited_by": "F2 energy",
      "range_km_at_rr_real": [
-      10021,
-      9286,
-      9414
+      9940,
+      9210,
+      9338
      ],
      "range_km_nominal": [
       8994,
@@ -1235,16 +1303,16 @@
       8449
      ],
      "rr_min_s": 1.0,
-     "rr_real_s": 62.284385638178414,
+     "rr_real_s": 65.45486743060918,
      "rr_target_s": 120.0
     },
     "CONE_D3": {
-     "g": 1.92664547803353,
+     "g": 1.8333232544488929,
      "limited_by": "F3 energy",
      "range_km_at_rr_real": [
-      10021,
-      9286,
-      9414
+      9940,
+      9210,
+      9338
      ],
      "range_km_nominal": [
       8994,
@@ -1252,16 +1320,16 @@
       8449
      ],
      "rr_min_s": 1.0,
-     "rr_real_s": 62.284422000917594,
+     "rr_real_s": 65.45490529768722,
      "rr_target_s": 120.0
     },
     "CONE_D4": {
-     "g": 1.9266455931451487,
+     "g": 1.8333233566622342,
      "limited_by": "F4 energy",
      "range_km_at_rr_real": [
-      10021,
-      9286,
-      9414
+      9940,
+      9210,
+      9338
      ],
      "range_km_nominal": [
       8994,
@@ -1269,28 +1337,28 @@
       8449
      ],
      "rr_min_s": 1.0,
-     "rr_real_s": 62.28441827959975,
+     "rr_real_s": 65.45490164837759,
      "rr_target_s": 120.0
     },
     "VEILLE_KV": {
-     "g": 1.9266446262939931,
+     "g": 1.8333224415700466,
      "limited_by": "F1 energy",
      "range_km_at_rr_real": [
-      873,
-      869,
-      863,
-      853,
-      840,
-      824,
-      803,
-      779,
-      750,
-      715,
-      673,
-      743,
-      673,
-      687,
-      597
+      858,
+      854,
+      848,
+      838,
+      825,
+      809,
+      789,
+      765,
+      736,
+      702,
+      661,
+      730,
+      661,
+      674,
+      585
      ],
      "range_km_nominal": [
       669,
@@ -1310,13 +1378,13 @@
       445
      ],
      "rr_min_s": 1.0,
-     "rr_real_s": 10.38074158931484,
+     "rr_real_s": 10.909155719968233,
      "rr_target_s": 20.0
     }
    },
    "ship_energy": {
-    "nominal": 0.04468601703924362,
-    "real": 0.08268867276706358
+    "nominal": 0.047609245743217905,
+    "real": 0.08114983157456693
    }
   },
   "peak": {
@@ -1325,7 +1393,7 @@
     "compute": {
      "faces": {
       "0": {
-       "backend_heat_kW_actual": 61.62645874468399,
+       "backend_heat_kW_actual": 151.89233285927008,
        "bands": {
         "Ku": {
          "beams_max": 32,
@@ -1349,7 +1417,7 @@
          "transport": "subarray_beams"
         },
         "S": {
-         "beams_max": 512,
+         "beams_max": 1536,
          "beams_mean": 9.95889954650316,
          "beams_peak": 12.237996453920553,
          "bits_per_s": 73924604002582.8,
@@ -1371,29 +1439,46 @@
         }
        },
        "bits_per_s": 73953568269919.4,
-       "bus_draw_MW_actual": 0.8639323546808626,
-       "capacity_ops_per_s": 3.9996302321586504e+18,
+       "bus_draw_MW_actual": 0.9378673747813651,
+       "capacity_ops_per_s": 3.1999630232158654e+19,
        "jammers_nulled": 0,
-       "load": 0.0001547632099295684,
+       "limits": {
+        "buffers": 0.00017694450850157966,
+        "load": 3.304814828037691e-05,
+        "traffic": 0.005146750431695262
+       },
+       "load": 1.9343836437151886e-05,
        "memory": {
-        "bandwidth_TB_per_s": 200.0,
+        "bandwidth_TB_per_s": 2000.0,
         "buffers_peak_TB": 0.0012739968772113735,
-        "capacity_TB": 4.0,
+        "capacity_TB": 8.0,
         "flight_tables_TB": 3.584e-09,
         "traffic_TB_per_s": 9.264150777051473
        },
-       "non_tx_kW_actual": 66.8898876345461,
+       "non_tx_kW_actual": 136.88988763454608,
        "ops_total_per_s": 618995613260217.6,
        "power_kW": {
-        "ceiling": 50.0,
+        "ceiling": 400.0,
         "ops": 0.006189956132602176,
-        "static": 10.0,
-        "total": 10.0098876345461,
+        "static": 80.0,
+        "total": 80.00988763454609,
         "transport": 0.003697678413495971
+       },
+       "sectors": {
+        "CONE_D1": {
+         "buffers": 0.00013607187380634006,
+         "load": 8.885269661851884e-08,
+         "traffic": 2.949383200833244e-05
+        },
+        "VEILLE_KV": {
+         "buffers": 0.0003213012429995884,
+         "load": 3.279687067255823e-05,
+         "traffic": 0.005115224667667143
+        }
        }
       },
       "1": {
-       "backend_heat_kW_actual": 61.62645870090409,
+       "backend_heat_kW_actual": 151.8923328154902,
        "bands": {
         "Ku": {
          "beams_max": 32,
@@ -1417,7 +1502,7 @@
          "transport": "subarray_beams"
         },
         "S": {
-         "beams_max": 512,
+         "beams_max": 1536,
          "beams_mean": 9.95889954650316,
          "beams_peak": 12.237996453920553,
          "bits_per_s": 73924604002582.8,
@@ -1439,29 +1524,46 @@
         }
        },
        "bits_per_s": 73953568249075.66,
-       "bus_draw_MW_actual": 0.8639323538818093,
-       "capacity_ops_per_s": 3.9996302321587543e+18,
+       "bus_draw_MW_actual": 0.9378673739823118,
+       "capacity_ops_per_s": 3.1999630232158757e+19,
        "jammers_nulled": 0,
-       "load": 0.00015476320911353582,
+       "limits": {
+        "buffers": 0.00017694450850157966,
+        "load": 3.304814816379325e-05,
+        "traffic": 0.00514675043023301
+       },
+       "load": 1.9343836335156505e-05,
        "memory": {
-        "bandwidth_TB_per_s": 200.0,
+        "bandwidth_TB_per_s": 2000.0,
         "buffers_peak_TB": 0.0012739968772113735,
-        "capacity_TB": 4.0,
+        "capacity_TB": 8.0,
         "flight_tables_TB": 3.584e-09,
         "traffic_TB_per_s": 9.264150774419418
        },
-       "non_tx_kW_actual": 66.8898876345124,
+       "non_tx_kW_actual": 136.88988763451238,
        "ops_total_per_s": 618995609996405.1,
        "power_kW": {
-        "ceiling": 50.0,
+        "ceiling": 400.0,
         "ops": 0.006189956099964051,
-        "static": 10.0,
-        "total": 10.009887634512419,
+        "static": 80.0,
+        "total": 80.00988763451241,
         "transport": 0.0036976784124537827
+       },
+       "sectors": {
+        "CONE_D2": {
+         "buffers": 0.00013607187380634006,
+         "load": 8.885269661851884e-08,
+         "traffic": 2.949383200833244e-05
+        },
+        "VEILLE_KV": {
+         "buffers": 0.0003213012429995884,
+         "load": 3.279687067255823e-05,
+         "traffic": 0.005115224667667143
+        }
        }
       },
       "2": {
-       "backend_heat_kW_actual": 61.62645872179592,
+       "backend_heat_kW_actual": 151.89233283638202,
        "bands": {
         "Ku": {
          "beams_max": 32,
@@ -1485,7 +1587,7 @@
          "transport": "subarray_beams"
         },
         "S": {
-         "beams_max": 512,
+         "beams_max": 1536,
          "beams_mean": 9.95889954650316,
          "beams_peak": 12.237996453920553,
          "bits_per_s": 73924604002582.8,
@@ -1507,29 +1609,46 @@
         }
        },
        "bits_per_s": 73953568259022.31,
-       "bus_draw_MW_actual": 0.8639323542631185,
-       "capacity_ops_per_s": 3.999630232158705e+18,
+       "bus_draw_MW_actual": 0.9378673743636211,
+       "capacity_ops_per_s": 3.1999630232158704e+19,
        "jammers_nulled": 0,
-       "load": 0.0001547632095029475,
+       "limits": {
+        "buffers": 0.00017694450850157966,
+        "load": 3.304814821942711e-05,
+        "traffic": 0.005146750430930798
+       },
+       "load": 1.934383638382882e-05,
        "memory": {
-        "bandwidth_TB_per_s": 200.0,
+        "bandwidth_TB_per_s": 2000.0,
         "buffers_peak_TB": 0.0012739968772113735,
-        "capacity_TB": 4.0,
+        "capacity_TB": 8.0,
         "flight_tables_TB": 3.584e-09,
         "traffic_TB_per_s": 9.264150775675438
        },
-       "non_tx_kW_actual": 66.88988763452849,
+       "non_tx_kW_actual": 136.88988763452852,
        "ops_total_per_s": 618995611553900.2,
        "power_kW": {
-        "ceiling": 50.0,
+        "ceiling": 400.0,
         "ops": 0.006189956115539003,
-        "static": 10.0,
-        "total": 10.00988763452849,
+        "static": 80.0,
+        "total": 80.0098876345285,
         "transport": 0.003697678412951116
+       },
+       "sectors": {
+        "CONE_D3": {
+         "buffers": 0.00013607187380634006,
+         "load": 8.885269661851884e-08,
+         "traffic": 2.949383200833244e-05
+        },
+        "VEILLE_KV": {
+         "buffers": 0.0003213012429995884,
+         "load": 3.279687067255823e-05,
+         "traffic": 0.005115224667667143
+        }
        }
       },
       "3": {
-       "backend_heat_kW_actual": 61.62645872574351,
+       "backend_heat_kW_actual": 151.89233284032963,
        "bands": {
         "Ku": {
          "beams_max": 32,
@@ -1553,7 +1672,7 @@
          "transport": "subarray_beams"
         },
         "S": {
-         "beams_max": 512,
+         "beams_max": 1536,
          "beams_mean": 9.95889954650316,
          "beams_peak": 12.237996453920553,
          "bits_per_s": 73924604002582.8,
@@ -1575,25 +1694,42 @@
         }
        },
        "bits_per_s": 73953568260901.78,
-       "bus_draw_MW_actual": 0.8639323543351685,
-       "capacity_ops_per_s": 3.9996302321586954e+18,
+       "bus_draw_MW_actual": 0.9378673744356709,
+       "capacity_ops_per_s": 3.199963023215869e+19,
        "jammers_nulled": 0,
-       "load": 0.00015476320957652848,
+       "limits": {
+        "buffers": 0.00017694450850157966,
+        "load": 3.304814822993935e-05,
+        "traffic": 0.0051467504310626485
+       },
+       "load": 1.9343836393025657e-05,
        "memory": {
-        "bandwidth_TB_per_s": 200.0,
+        "bandwidth_TB_per_s": 2000.0,
         "buffers_peak_TB": 0.0012739968772113735,
-        "capacity_TB": 4.0,
+        "capacity_TB": 8.0,
         "flight_tables_TB": 3.584e-09,
         "traffic_TB_per_s": 9.264150775912768
        },
-       "non_tx_kW_actual": 66.88988763453153,
+       "non_tx_kW_actual": 136.88988763453153,
        "ops_total_per_s": 618995611848195.4,
        "power_kW": {
-        "ceiling": 50.0,
+        "ceiling": 400.0,
         "ops": 0.006189956118481953,
-        "static": 10.0,
-        "total": 10.009887634531527,
+        "static": 80.0,
+        "total": 80.00988763453152,
         "transport": 0.003697678413045089
+       },
+       "sectors": {
+        "CONE_D4": {
+         "buffers": 0.00013607187380634006,
+         "load": 8.885269661851884e-08,
+         "traffic": 2.949383200833244e-05
+        },
+        "VEILLE_KV": {
+         "buffers": 0.0003213012429995884,
+         "load": 3.279687067255823e-05,
+         "traffic": 0.005115224667667143
+        }
        }
       }
      },
@@ -1607,65 +1743,65 @@
      },
      "sectors": {
       "CONE_D1": {
-       "processing_s": 8.057779160764955e-07,
+       "processing_s": 1.0070045342119497e-07,
        "reselect_ops": 110000.0
       },
       "CONE_D2": {
-       "processing_s": 8.057779160758169e-07,
+       "processing_s": 1.0070045342118438e-07,
        "reselect_ops": 110000.0
       },
       "CONE_D3": {
-       "processing_s": 8.057779160761405e-07,
+       "processing_s": 1.0070045342118943e-07,
        "reselect_ops": 110000.0
       },
       "CONE_D4": {
-       "processing_s": 8.057779160762019e-07,
+       "processing_s": 1.007004534211904e-07,
        "reselect_ops": 110000.0
       },
       "VEILLE_KV": {
-       "processing_s": 4.546390605434895e-05,
+       "processing_s": 5.681759033883626e-06,
        "reselect_ops": 450000.0
       }
      }
     },
     "power_allocation": {
-     "drawn_MW": 3.4590566185904095,
+     "drawn_MW": 3.7552745497620577,
      "faces": {
       "0": {
-       "alloc_MW": 0.8647641550388668,
-       "always_on_MW": 0.07236197317077495,
+       "alloc_MW": 0.9388186378317788,
+       "always_on_MW": 0.14641645611179585,
        "cap_MW": 2.0,
        "capped": true,
-       "load": 0.4323820783841975,
-       "need_MW": 0.864764156768395
+       "load": 0.46940931985470796,
+       "need_MW": 0.9388186397094159
       },
       "1": {
-       "alloc_MW": 0.8647641542415495,
-       "always_on_MW": 0.07236197316794529,
+       "alloc_MW": 0.9388186370344614,
+       "always_on_MW": 0.14641645610896614,
        "cap_MW": 2.0,
        "capped": true,
-       "load": 0.43238207798553885,
-       "need_MW": 0.8647641559710777
+       "load": 0.4694093194560493,
+       "need_MW": 0.9388186389120986
       },
       "2": {
-       "alloc_MW": 0.8647641546463162,
-       "always_on_MW": 0.07236197316929562,
+       "alloc_MW": 0.9388186374392283,
+       "always_on_MW": 0.14641645611031656,
        "cap_MW": 2.0,
        "capped": true,
-       "load": 0.43238207818792224,
-       "need_MW": 0.8647641563758445
+       "load": 0.46940931965843274,
+       "need_MW": 0.9388186393168655
       },
       "3": {
-       "alloc_MW": 0.8647641546636767,
-       "always_on_MW": 0.07236197316955076,
+       "alloc_MW": 0.9388186374565888,
+       "always_on_MW": 0.14641645611057166,
        "cap_MW": 2.0,
        "capped": true,
-       "load": 0.4323820781966025,
-       "need_MW": 0.864764156393205
+       "load": 0.46940931966711297,
+       "need_MW": 0.9388186393342259
       }
      },
      "flags": [],
-     "need_MW": 3.459056625508522,
+     "need_MW": 3.7552745572726063,
      "partial": [],
      "rule": {
       "binding": [],
@@ -1676,26 +1812,26 @@
          "0": {
           "Ku time": 0.00016666666633333337,
           "S time": 3.333333326666667e-05,
-          "energy": 72361.973026051,
-          "share": 0.25000000000477907
+          "energy": 146416.45581896295,
+          "share": 0.25000000000236194
          },
          "1": {
           "Ku time": 0.00016666666633333337,
           "S time": 3.333333326666667e-05,
-          "energy": 72361.97302322135,
-          "share": 0.24999999999500305
+          "energy": 146416.45581613324,
+          "share": 0.24999999999753034
          },
          "2": {
           "Ku time": 0.00016666666633333337,
           "S time": 3.333333326666667e-05,
-          "energy": 72361.97302457166,
-          "share": 0.24999999999966818
+          "energy": 146416.45581748366,
+          "share": 0.2499999999998361
          },
          "3": {
           "Ku time": 0.00016666666633333337,
           "S time": 3.333333326666667e-05,
-          "energy": 72361.97302482682,
-          "share": 0.2500000000005497
+          "energy": 146416.45581773875,
+          "share": 0.25000000000027167
          }
         },
         "kind": "other",
@@ -1730,7 +1866,7 @@
          "1": {
           "Ku time": 0.0,
           "S time": 5.7451334697021755e-05,
-          "energy": 745.0681360413422,
+          "energy": 745.068136041342,
           "share": 1.0
          }
         },
@@ -1749,7 +1885,7 @@
          "2": {
           "Ku time": 0.0,
           "S time": 5.745133650708819e-05,
-          "energy": 745.0681594989604,
+          "energy": 745.0681594989603,
           "share": 1.0
          }
         },
@@ -1841,7 +1977,7 @@
          "1": {
           "Ku time": 5.434933230359338e-05,
           "S time": 0.0,
-          "energy": 882.4126903000283,
+          "energy": 882.4126903000282,
           "share": 1.0
          }
         },
@@ -1858,7 +1994,7 @@
          "2": {
           "Ku time": 5.4349357677728816e-05,
           "S time": 0.0,
-          "energy": 882.413070258852,
+          "energy": 882.4130702588519,
           "share": 1.0
          }
         },
@@ -1929,9 +2065,9 @@
         "Ku time load": 0.00022345843324212948,
         "S time": 0.06099961803046482,
         "S time load": 0.06099961803046482,
-        "energy": 864764.1550388668,
+        "energy": 938818.6378317787,
         "energy cap": 2000000.0,
-        "energy load": 0.4323820775194334,
+        "energy load": 0.4694093189158894,
         "moved": {
          "Ku time": 0.0,
          "S time": 0.0,
@@ -1943,9 +2079,9 @@
         "Ku time load": 0.00022345838006930014,
         "S time": 0.060999618030598765,
         "S time load": 0.060999618030598765,
-        "energy": 864764.1542415495,
+        "energy": 938818.6370344615,
         "energy cap": 2000000.0,
-        "energy load": 0.43238207712077475,
+        "energy load": 0.4694093185172307,
         "moved": {
          "Ku time": 0.0,
          "S time": 0.0,
@@ -1957,9 +2093,9 @@
         "Ku time load": 0.00022345840544343555,
         "S time": 0.06099961803240884,
         "S time load": 0.06099961803240884,
-        "energy": 864764.1546463162,
+        "energy": 938818.6374392284,
         "energy cap": 2000000.0,
-        "energy load": 0.4323820773231581,
+        "energy load": 0.46940931871961417,
         "moved": {
          "Ku time": 0.0,
          "S time": 0.0,
@@ -1971,9 +2107,9 @@
         "Ku time load": 0.00022345841023798405,
         "S time": 0.060999618028188825,
         "S time load": 0.060999618028188825,
-        "energy": 864764.1546636767,
+        "energy": 938818.6374565888,
         "energy cap": 2000000.0,
-        "energy load": 0.43238207733183837,
+        "energy load": 0.4694093187282944,
         "moved": {
          "Ku time": 0.0,
          "S time": 0.0,
@@ -1983,19 +2119,19 @@
       },
       "flags": [],
       "ship": {
-       "cap": 77400000.0,
-       "energy": 3459056.6185904094,
-       "energy load": 0.044690653986956194
+       "cap": 78869463.10499868,
+       "energy": 3755274.5497620576,
+       "energy load": 0.04761379628973348
       },
       "status": "OK"
      },
-     "ship_MW": 77.4,
+     "ship_MW": 78.86946310499867,
      "status": "OK",
      "tiers": [
       {
        "fraction": 1.0,
-       "need_MW": 0.2894478926775666,
-       "served_MW": 0.2894478926775666,
+       "need_MW": 0.5856658244416502,
+       "served_MW": 0.5856658244416502,
        "tier": "always-on"
       },
       {
@@ -2277,7 +2413,7 @@
        "go_cfar_advised": false,
        "id": "CONE_D1",
        "latency_ok": true,
-       "latency_q95_s": 0.1073960528156056,
+       "latency_q95_s": 0.10739534773814295,
        "latency_required_s": 160.0,
        "priority": "P4_1",
        "scan": {
@@ -2300,7 +2436,7 @@
        "go_cfar_advised": false,
        "id": "CONE_D2",
        "latency_ok": true,
-       "latency_q95_s": 0.10739605217504276,
+       "latency_q95_s": 0.10739534709758011,
        "latency_required_s": 160.0,
        "priority": "P4_1",
        "scan": {
@@ -2323,7 +2459,7 @@
        "go_cfar_advised": false,
        "id": "CONE_D3",
        "latency_ok": true,
-       "latency_q95_s": 0.1073960524807201,
+       "latency_q95_s": 0.10739534740325744,
        "latency_required_s": 160.0,
        "priority": "P4_1",
        "scan": {
@@ -2346,7 +2482,7 @@
        "go_cfar_advised": false,
        "id": "CONE_D4",
        "latency_ok": true,
-       "latency_q95_s": 0.10739605253847909,
+       "latency_q95_s": 0.10739534746101644,
        "latency_required_s": 160.0,
        "priority": "P4_1",
        "scan": {
@@ -2369,7 +2505,7 @@
        "go_cfar_advised": false,
        "id": "VEILLE_KV",
        "latency_ok": true,
-       "latency_q95_s": 0.006735033603791982,
+       "latency_q95_s": 0.0066952514567715175,
        "latency_required_s": 2.0,
        "priority": "P4_1",
        "scan": {
@@ -2448,20 +2584,20 @@
      "confirm_p_min": 0.9995,
      "faces": {
       "0": {
-       "alloc_MW": 0.8647641550388668,
+       "alloc_MW": 0.9388186378317788,
        "at_energy": 0.0,
        "at_ku_time": 0.0,
-       "backend_capacity_kW": 1240.0,
-       "backend_heat_kW": 101.61657111013788,
-       "backend_heat_load": 0.08194884766946603,
+       "backend_capacity_kW": 1600.0,
+       "backend_heat_kW": 471.882445224724,
+       "backend_heat_load": 0.2949265282654525,
        "binding": "energy",
        "burn_through_energy": 0.0,
        "burn_through_ku_time": 0.0,
-       "bus_draw_MW": 0.906238741737677,
+       "bus_draw_MW": 1.2763916936022632,
        "calibration_ku_time": 0.0001666666666666667,
        "calibration_s_time": 3.3333333333333335e-05,
        "cap_MW": 2.0,
-       "confirm_energy": 4.8478830426100395e-05,
+       "confirm_energy": 4.848615652915522e-05,
        "confirm_ku_time": 5.679176702237965e-05,
        "confirm_s_time": 0.0,
        "coolant_flow_L_s": 5.185425450450528,
@@ -2474,12 +2610,12 @@
        "heat_burst_deficit_MJ": 0.0,
        "heat_burst_ok": true,
        "heat_flux_W_cm2": 1.565458715870827,
-       "heat_load": 0.08194884766946603,
-       "load": 0.4323820783841975,
-       "max_contiguous_tx_s": 0.3238209406780019,
+       "heat_load": 0.2949265282654525,
+       "load": 0.46940931985470796,
+       "max_contiguous_tx_s": 0.3148985018819695,
        "max_contiguous_tx_thermal_s": Infinity,
-       "non_tx_kW": 106.88,
-       "p_left_kW": 1135.235843231605,
+       "non_tx_kW": 456.88,
+       "p_left_kW": 1061.181360290584,
        "peak_MW": {
         "Ku": 14.134615384615383,
         "S": 12.25
@@ -2489,12 +2625,12 @@
        "search_energy": 0.0411,
        "search_s_time": 0.061,
        "status": "OK",
-       "store_burst_deficit_MJ": 76.68786939995857,
+       "store_burst_deficit_MJ": 79.2471039841735,
        "store_burst_ok": false,
-       "store_obs_deficit_MJ": 0.004841776453445892,
+       "store_obs_deficit_MJ": 0.005051776453445891,
        "store_obs_ok": true,
        "store_usable_MJ": 4.0,
-       "total_energy": 0.4323820783841975,
+       "total_energy": 0.46940931985470796,
        "total_ku_time": 0.00022345843368904635,
        "total_s_time": 0.061033333333333335,
        "track_file_energy": 0.0,
@@ -2505,20 +2641,20 @@
        }
       },
       "1": {
-       "alloc_MW": 0.8647641542415495,
+       "alloc_MW": 0.9388186370344614,
        "at_energy": 0.0,
        "at_ku_time": 0.0,
-       "backend_capacity_kW": 1240.0,
-       "backend_heat_kW": 101.61657106639167,
-       "backend_heat_load": 0.08194884763418683,
+       "backend_capacity_kW": 1600.0,
+       "backend_heat_kW": 471.8824451809778,
+       "backend_heat_load": 0.2949265282381111,
        "binding": "energy",
        "burn_through_energy": 0.0,
        "burn_through_ku_time": 0.0,
-       "bus_draw_MW": 0.9062387409386594,
+       "bus_draw_MW": 1.2763916928032455,
        "calibration_ku_time": 0.0001666666666666667,
        "calibration_s_time": 3.3333333333333335e-05,
        "cap_MW": 2.0,
-       "confirm_energy": 4.847878903573115e-05,
+       "confirm_energy": 4.848611513253107e-05,
        "confirm_ku_time": 5.679171384955018e-05,
        "confirm_s_time": 0.0,
        "coolant_flow_L_s": 5.1854254437818765,
@@ -2531,12 +2667,12 @@
        "heat_burst_deficit_MJ": 0.0,
        "heat_burst_ok": true,
        "heat_flux_W_cm2": 1.5654587138575886,
-       "heat_load": 0.08194884763418683,
-       "load": 0.43238207798553885,
-       "max_contiguous_tx_s": 0.32382094067807116,
+       "heat_load": 0.2949265282381111,
+       "load": 0.4694093194560493,
+       "max_contiguous_tx_s": 0.314898501882035,
        "max_contiguous_tx_thermal_s": Infinity,
-       "non_tx_kW": 106.88,
-       "p_left_kW": 1135.2358440289222,
+       "non_tx_kW": 456.88,
+       "p_left_kW": 1061.1813610879012,
        "peak_MW": {
         "Ku": 14.134615384615383,
         "S": 12.25
@@ -2546,12 +2682,12 @@
        "search_energy": 0.0411,
        "search_s_time": 0.061,
        "status": "OK",
-       "store_burst_deficit_MJ": 76.68786932099468,
+       "store_burst_deficit_MJ": 79.24710390297636,
        "store_burst_ok": false,
-       "store_obs_deficit_MJ": 0.00484177646722131,
+       "store_obs_deficit_MJ": 0.005051776467221309,
        "store_obs_ok": true,
        "store_usable_MJ": 4.0,
-       "total_energy": 0.43238207798553885,
+       "total_energy": 0.4694093194560493,
        "total_ku_time": 0.00022345838051621687,
        "total_s_time": 0.061033333333333335,
        "track_file_energy": 0.0,
@@ -2562,20 +2698,20 @@
        }
       },
       "2": {
-       "alloc_MW": 0.8647641546463162,
+       "alloc_MW": 0.9388186374392283,
        "at_energy": 0.0,
        "at_ku_time": 0.0,
-       "backend_capacity_kW": 1240.0,
-       "backend_heat_kW": 101.61657108726743,
-       "backend_heat_load": 0.08194884765102212,
+       "backend_capacity_kW": 1600.0,
+       "backend_heat_kW": 471.8824452018535,
+       "backend_heat_load": 0.29492652825115845,
        "binding": "energy",
        "burn_through_energy": 0.0,
        "burn_through_ku_time": 0.0,
-       "bus_draw_MW": 0.9062387413199516,
+       "bus_draw_MW": 1.2763916931845378,
        "calibration_ku_time": 0.0001666666666666667,
        "calibration_s_time": 3.3333333333333335e-05,
        "cap_MW": 2.0,
-       "confirm_energy": 4.847880878726305e-05,
+       "confirm_energy": 4.8486134887047817e-05,
        "confirm_ku_time": 5.6791739223685674e-05,
        "confirm_s_time": 0.0,
        "coolant_flow_L_s": 5.185425446964165,
@@ -2588,12 +2724,12 @@
        "heat_burst_deficit_MJ": 0.0,
        "heat_burst_ok": true,
        "heat_flux_W_cm2": 1.5654587148183081,
-       "heat_load": 0.08194884765102212,
-       "load": 0.43238207818792224,
-       "max_contiguous_tx_s": 0.3238209406780381,
+       "heat_load": 0.29492652825115845,
+       "load": 0.46940931965843274,
+       "max_contiguous_tx_s": 0.3148985018820038,
        "max_contiguous_tx_thermal_s": Infinity,
-       "non_tx_kW": 106.88,
-       "p_left_kW": 1135.2358436241557,
+       "non_tx_kW": 456.88,
+       "p_left_kW": 1061.1813606831345,
        "peak_MW": {
         "Ku": 14.134615384615383,
         "S": 12.25
@@ -2603,12 +2739,12 @@
        "search_energy": 0.0411,
        "search_s_time": 0.061,
        "status": "OK",
-       "store_burst_deficit_MJ": 76.68786935867634,
+       "store_burst_deficit_MJ": 79.24710394172374,
        "store_burst_ok": false,
-       "store_obs_deficit_MJ": 0.004841776653378655,
+       "store_obs_deficit_MJ": 0.005051776653378655,
        "store_obs_ok": true,
        "store_usable_MJ": 4.0,
-       "total_energy": 0.43238207818792224,
+       "total_energy": 0.46940931965843274,
        "total_ku_time": 0.00022345840589035236,
        "total_s_time": 0.061033333333333335,
        "track_file_energy": 0.0,
@@ -2619,20 +2755,20 @@
        }
       },
       "3": {
-       "alloc_MW": 0.8647641546636767,
+       "alloc_MW": 0.9388186374565888,
        "at_energy": 0.0,
        "at_ku_time": 0.0,
-       "backend_capacity_kW": 1240.0,
-       "backend_heat_kW": 101.61657109121198,
-       "backend_heat_load": 0.08194884765420321,
+       "backend_capacity_kW": 1600.0,
+       "backend_heat_kW": 471.8824452057981,
+       "backend_heat_load": 0.2949265282536238,
        "binding": "energy",
        "burn_through_energy": 0.0,
        "burn_through_ku_time": 0.0,
-       "bus_draw_MW": 0.9062387413919983,
+       "bus_draw_MW": 1.2763916932565844,
        "calibration_ku_time": 0.0001666666666666667,
        "calibration_s_time": 3.3333333333333335e-05,
        "cap_MW": 2.0,
-       "confirm_energy": 4.847881251939718e-05,
+       "confirm_energy": 4.8486138619745954e-05,
        "confirm_ku_time": 5.6791744018234154e-05,
        "confirm_s_time": 0.0,
        "coolant_flow_L_s": 5.185425447565471,
@@ -2645,12 +2781,12 @@
        "heat_burst_deficit_MJ": 0.0,
        "heat_burst_ok": true,
        "heat_flux_W_cm2": 1.5654587149998402,
-       "heat_load": 0.08194884765420321,
-       "load": 0.4323820781966025,
-       "max_contiguous_tx_s": 0.32382094067803185,
+       "heat_load": 0.2949265282536238,
+       "load": 0.46940931966711297,
+       "max_contiguous_tx_s": 0.31489850188199786,
        "max_contiguous_tx_thermal_s": Infinity,
-       "non_tx_kW": 106.88,
-       "p_left_kW": 1135.2358436067948,
+       "non_tx_kW": 456.88,
+       "p_left_kW": 1061.181360665774,
        "peak_MW": {
         "Ku": 14.134615384615383,
         "S": 12.25
@@ -2660,12 +2796,12 @@
        "search_energy": 0.0411,
        "search_s_time": 0.061,
        "status": "OK",
-       "store_burst_deficit_MJ": 76.68786936579644,
+       "store_burst_deficit_MJ": 79.24710394904521,
        "store_burst_ok": false,
-       "store_obs_deficit_MJ": 0.004841776219370278,
+       "store_obs_deficit_MJ": 0.005051776219370278,
        "store_obs_ok": true,
        "store_usable_MJ": 4.0,
-       "total_energy": 0.4323820781966025,
+       "total_energy": 0.46940931966711297,
        "total_ku_time": 0.00022345841068490086,
        "total_s_time": 0.061033333333333335,
        "track_file_energy": 0.0,
@@ -2686,10 +2822,10 @@
       "sector VEILLE_KV: WF-VEILLE_KV-2 puts its harmonics on 13.600-14.100 GHz, over 100 % of the Ku channel 13.8 GHz / 200 MHz: on the same face, no Ku reception during this S transmission",
       "sector VEILLE_KV: WF-VEILLE_KV-3 puts its harmonics on 13.600-14.100 GHz, over 100 % of the Ku channel 13.8 GHz / 200 MHz: on the same face, no Ku reception during this S transmission",
       "sector VEILLE_KV: WF-VEILLE_KV-4 puts its harmonics on 13.600-14.100 GHz, over 100 % of the Ku channel 13.8 GHz / 200 MHz: on the same face, no Ku reception during this S transmission",
-      "face F1: at most 0.32 s of contiguous transmission at peak power, then recharge (face storage 4 MJ usable, step 4.1)",
-      "face F2: at most 0.32 s of contiguous transmission at peak power, then recharge (face storage 4 MJ usable, step 4.1)",
-      "face F3: at most 0.32 s of contiguous transmission at peak power, then recharge (face storage 4 MJ usable, step 4.1)",
-      "face F4: at most 0.32 s of contiguous transmission at peak power, then recharge (face storage 4 MJ usable, step 4.1)"
+      "face F1: at most 0.31 s of contiguous transmission at peak power, then recharge (face storage 4 MJ usable, step 4.1)",
+      "face F2: at most 0.31 s of contiguous transmission at peak power, then recharge (face storage 4 MJ usable, step 4.1)",
+      "face F3: at most 0.31 s of contiguous transmission at peak power, then recharge (face storage 4 MJ usable, step 4.1)",
+      "face F4: at most 0.31 s of contiguous transmission at peak power, then recharge (face storage 4 MJ usable, step 4.1)"
      ],
      "sectors": [
       {
@@ -2698,7 +2834,7 @@
          "admissible": true,
          "faces": {
           "0": {
-           "energy_fraction": 4.58708076889529e-05,
+           "energy_fraction": 4.587773966856924e-05,
            "ku_time_fraction": 5.434938558512151e-05,
            "s_time_fraction": 0.0
           }
@@ -2710,7 +2846,7 @@
          "admissible": true,
          "faces": {
           "0": {
-           "energy_fraction": 6.35940186260735e-05,
+           "energy_fraction": 6.360362893081953e-05,
            "ku_time_fraction": 7.704878378466405e-05,
            "s_time_fraction": 0.0
           }
@@ -2732,7 +2868,7 @@
         "cluster_tx": "sequential x37",
         "faces": {
          "0": {
-          "energy_fraction": 4.58708076889529e-05,
+          "energy_fraction": 4.587773966856924e-05,
           "ku_time_fraction": 5.434938558512151e-05,
           "s_time_fraction": 0.0
          }
@@ -2808,7 +2944,7 @@
          "admissible": true,
          "faces": {
           "1": {
-           "energy_fraction": 4.5870766298583656e-05,
+           "energy_fraction": 4.587769827194509e-05,
            "ku_time_fraction": 5.434933241229204e-05,
            "s_time_fraction": 0.0
           }
@@ -2820,7 +2956,7 @@
          "admissible": true,
          "faces": {
           "1": {
-           "energy_fraction": 6.359395977076193e-05,
+           "energy_fraction": 6.360357006661374e-05,
            "ku_time_fraction": 7.704870840383326e-05,
            "s_time_fraction": 0.0
           }
@@ -2842,7 +2978,7 @@
         "cluster_tx": "sequential x37",
         "faces": {
          "1": {
-          "energy_fraction": 4.5870766298583656e-05,
+          "energy_fraction": 4.587769827194509e-05,
           "ku_time_fraction": 5.434933241229204e-05,
           "s_time_fraction": 0.0
          }
@@ -2918,7 +3054,7 @@
          "admissible": true,
          "faces": {
           "2": {
-           "energy_fraction": 4.587078605011556e-05,
+           "energy_fraction": 4.5877718026461837e-05,
            "ku_time_fraction": 5.434935778642753e-05,
            "s_time_fraction": 0.0
           }
@@ -2930,7 +3066,7 @@
          "admissible": true,
          "faces": {
           "2": {
-           "energy_fraction": 6.35939878565844e-05,
+           "energy_fraction": 6.360359815668055e-05,
            "ku_time_fraction": 7.704874437565257e-05,
            "s_time_fraction": 0.0
           }
@@ -2952,7 +3088,7 @@
         "cluster_tx": "sequential x37",
         "faces": {
          "2": {
-          "energy_fraction": 4.587078605011556e-05,
+          "energy_fraction": 4.5877718026461837e-05,
           "ku_time_fraction": 5.434935778642753e-05,
           "s_time_fraction": 0.0
          }
@@ -3028,7 +3164,7 @@
          "admissible": true,
          "faces": {
           "3": {
-           "energy_fraction": 4.587078978224969e-05,
+           "energy_fraction": 4.5877721759159974e-05,
            "ku_time_fraction": 5.434936258097601e-05,
            "s_time_fraction": 0.0
           }
@@ -3040,7 +3176,7 @@
          "admissible": true,
          "faces": {
           "3": {
-           "energy_fraction": 6.359399316351744e-05,
+           "energy_fraction": 6.360360346441556e-05,
            "ku_time_fraction": 7.704875117267751e-05,
            "s_time_fraction": 0.0
           }
@@ -3062,7 +3198,7 @@
         "cluster_tx": "sequential x37",
         "faces": {
          "3": {
-          "energy_fraction": 4.587078978224969e-05,
+          "energy_fraction": 4.5877721759159974e-05,
           "ku_time_fraction": 5.434936258097601e-05,
           "s_time_fraction": 0.0
          }
@@ -3138,22 +3274,22 @@
          "admissible": true,
          "faces": {
           "0": {
-           "energy_fraction": 2.60802273714749e-06,
+           "energy_fraction": 2.6084168605859834e-06,
            "ku_time_fraction": 2.4423814372581443e-06,
            "s_time_fraction": 0.0
           },
           "1": {
-           "energy_fraction": 2.60802273714749e-06,
+           "energy_fraction": 2.6084168605859834e-06,
            "ku_time_fraction": 2.4423814372581443e-06,
            "s_time_fraction": 0.0
           },
           "2": {
-           "energy_fraction": 2.60802273714749e-06,
+           "energy_fraction": 2.6084168605859834e-06,
            "ku_time_fraction": 2.4423814372581443e-06,
            "s_time_fraction": 0.0
           },
           "3": {
-           "energy_fraction": 2.60802273714749e-06,
+           "energy_fraction": 2.6084168605859834e-06,
            "ku_time_fraction": 2.4423814372581443e-06,
            "s_time_fraction": 0.0
           }
@@ -3165,22 +3301,22 @@
          "admissible": true,
          "faces": {
           "0": {
-           "energy_fraction": 2.893899655606432e-06,
+           "energy_fraction": 2.894336980659882e-06,
            "ku_time_fraction": 2.8898989432690483e-06,
            "s_time_fraction": 0.0
           },
           "1": {
-           "energy_fraction": 2.893899655606432e-06,
+           "energy_fraction": 2.894336980659882e-06,
            "ku_time_fraction": 2.8898989432690483e-06,
            "s_time_fraction": 0.0
           },
           "2": {
-           "energy_fraction": 2.893899655606432e-06,
+           "energy_fraction": 2.894336980659882e-06,
            "ku_time_fraction": 2.8898989432690483e-06,
            "s_time_fraction": 0.0
           },
           "3": {
-           "energy_fraction": 2.893899655606432e-06,
+           "energy_fraction": 2.894336980659882e-06,
            "ku_time_fraction": 2.8898989432690483e-06,
            "s_time_fraction": 0.0
           }
@@ -3202,22 +3338,22 @@
         "cluster_tx": "sequential",
         "faces": {
          "0": {
-          "energy_fraction": 2.60802273714749e-06,
+          "energy_fraction": 2.6084168605859834e-06,
           "ku_time_fraction": 2.4423814372581443e-06,
           "s_time_fraction": 0.0
          },
          "1": {
-          "energy_fraction": 2.60802273714749e-06,
+          "energy_fraction": 2.6084168605859834e-06,
           "ku_time_fraction": 2.4423814372581443e-06,
           "s_time_fraction": 0.0
          },
          "2": {
-          "energy_fraction": 2.60802273714749e-06,
+          "energy_fraction": 2.6084168605859834e-06,
           "ku_time_fraction": 2.4423814372581443e-06,
           "s_time_fraction": 0.0
          },
          "3": {
-          "energy_fraction": 2.60802273714749e-06,
+          "energy_fraction": 2.6084168605859834e-06,
           "ku_time_fraction": 2.4423814372581443e-06,
           "s_time_fraction": 0.0
          }
@@ -3319,21 +3455,21 @@
       }
      },
      "ship_power": {
-      "backend_heat_MW": 0.406466284355009,
-      "budget_MW": 77.4,
-      "draw_MW": 3.6249549653882864,
+      "backend_heat_MW": 1.8875297808133533,
+      "budget_MW": 78.86946310499867,
+      "draw_MW": 5.105566772846631,
       "face_loops_heat_MW": 0.8296680715504816,
-      "heat_MW": 1.2361343559054905,
-      "heat_load": 0.03531812445444259,
+      "heat_MW": 2.717197852363835,
+      "heat_load": 0.07763422435325243,
       "heat_rejection_MW": 35.0,
       "heat_status": "OK",
-      "load": 0.046834043480468816,
+      "load": 0.06473439239784864,
       "status": "OK",
       "suggested_allocation_MW": [
-       19.35,
-       19.35,
-       19.35,
-       19.35
+       19.717,
+       19.717,
+       19.717,
+       19.717
       ]
      },
      "targets_view": "peak",
@@ -3343,23 +3479,23 @@
    "flags": [],
    "latency": {
     "CONE_D1": {
-     "latency_q95_s": 0.1073960528156056,
+     "latency_q95_s": 0.10739534773814295,
      "latency_required_s": 160.0
     },
     "CONE_D2": {
-     "latency_q95_s": 0.10739605217504276,
+     "latency_q95_s": 0.10739534709758011,
      "latency_required_s": 160.0
     },
     "CONE_D3": {
-     "latency_q95_s": 0.1073960524807201,
+     "latency_q95_s": 0.10739534740325744,
      "latency_required_s": 160.0
     },
     "CONE_D4": {
-     "latency_q95_s": 0.10739605253847909,
+     "latency_q95_s": 0.10739534746101644,
      "latency_required_s": 160.0
     },
     "VEILLE_KV": {
-     "latency_q95_s": 0.006735033603791982,
+     "latency_q95_s": 0.0066952514567715175,
      "latency_required_s": 2.0
     }
    },
@@ -3391,43 +3527,43 @@
    "warnings_at_peak": []
   },
   "power_allocation": {
-   "drawn_MW": 3.4586977119200615,
+   "drawn_MW": 3.754915643091709,
    "faces": {
     "0": {
-     "alloc_MW": 0.8646744283296299,
-     "always_on_MW": 0.07236164306408989,
+     "alloc_MW": 0.9387289111225418,
+     "always_on_MW": 0.14641612600511072,
      "cap_MW": 2.0,
      "capped": true,
-     "load": 0.43233721502948935,
-     "need_MW": 0.8646744300589787
+     "load": 0.4693644564999998,
+     "need_MW": 0.9387289129999996
     },
     "1": {
-     "alloc_MW": 0.864674427617511,
-     "always_on_MW": 0.07236164306156834,
+     "alloc_MW": 0.938728910410423,
+     "always_on_MW": 0.14641612600258924,
      "cap_MW": 2.0,
      "capped": true,
-     "load": 0.4323372146734299,
-     "need_MW": 0.8646744293468598
+     "load": 0.46936445614394035,
+     "need_MW": 0.9387289122878807
     },
     "2": {
-     "alloc_MW": 0.8646744279816211,
-     "always_on_MW": 0.07236164306277164,
+     "alloc_MW": 0.9387289107745331,
+     "always_on_MW": 0.14641612600379253,
      "cap_MW": 2.0,
      "capped": true,
-     "load": 0.4323372148554849,
-     "need_MW": 0.8646744297109697
+     "load": 0.4693644563259954,
+     "need_MW": 0.9387289126519908
     },
     "3": {
-     "alloc_MW": 0.8646744279912993,
-     "always_on_MW": 0.072361643062999,
+     "alloc_MW": 0.9387289107842113,
+     "always_on_MW": 0.14641612600401985,
      "cap_MW": 2.0,
      "capped": true,
-     "load": 0.432337214860324,
-     "need_MW": 0.864674429720648
+     "load": 0.4693644563308344,
+     "need_MW": 0.9387289126616688
     }
    },
    "flags": [],
-   "need_MW": 3.458697718837456,
+   "need_MW": 3.7549156506015398,
    "partial": [],
    "rule": {
     "binding": [],
@@ -3438,26 +3574,26 @@
        "0": {
         "Ku time": 0.00016666666633333337,
         "S time": 3.333333326666667e-05,
-        "energy": 72361.64291936661,
-        "share": 0.25000000000425876
+        "energy": 146416.1257122785,
+        "share": 0.25000000000210465
        },
        "1": {
         "Ku time": 0.00016666666633333337,
         "S time": 3.333333326666667e-05,
-        "energy": 72361.64291684506,
-        "share": 0.2499999999955471
+        "energy": 146416.125709757,
+        "share": 0.24999999999779932
        },
        "2": {
         "Ku time": 0.00016666666633333337,
         "S time": 3.333333326666667e-05,
-        "energy": 72361.64291804835,
-        "share": 0.24999999999970432
+        "energy": 146416.1257109603,
+        "share": 0.2499999999998539
        },
        "3": {
         "Ku time": 0.00016666666633333337,
         "S time": 3.333333326666667e-05,
-        "energy": 72361.64291827571,
-        "share": 0.25000000000048983
+        "energy": 146416.1257111876,
+        "share": 0.25000000000024203
        }
       },
       "kind": "other",
@@ -3492,7 +3628,7 @@
        "1": {
         "Ku time": 0.0,
         "S time": 5.7451334697021755e-05,
-        "energy": 745.0681360413422,
+        "energy": 745.068136041342,
         "share": 1.0
        }
       },
@@ -3511,7 +3647,7 @@
        "2": {
         "Ku time": 0.0,
         "S time": 5.745133650708819e-05,
-        "energy": 745.0681594989604,
+        "energy": 745.0681594989603,
         "share": 1.0
        }
       },
@@ -3586,7 +3722,7 @@
        "0": {
         "Ku time": 4.8622890929864697e-05,
         "S time": 0.0,
-        "energy": 794.9658292490547,
+        "energy": 794.9658292490545,
         "share": 1.0
        }
       },
@@ -3603,7 +3739,7 @@
        "1": {
         "Ku time": 4.862284335956267e-05,
         "S time": 0.0,
-        "energy": 794.9651179156265,
+        "energy": 794.9651179156264,
         "share": 1.0
        }
       },
@@ -3637,7 +3773,7 @@
        "3": {
         "Ku time": 4.862287034953899e-05,
         "S time": 0.0,
-        "energy": 794.965521505084,
+        "energy": 794.9655215050839,
         "share": 1.0
        }
       },
@@ -3654,25 +3790,25 @@
        "0": {
         "Ku time": 2.3214290682571837e-06,
         "S time": 0.0,
-        "energy": 48.22140384753344,
+        "energy": 48.22140384753343,
         "share": 0.25
        },
        "1": {
         "Ku time": 2.3214290682571837e-06,
         "S time": 0.0,
-        "energy": 48.22140384753344,
+        "energy": 48.22140384753343,
         "share": 0.25
        },
        "2": {
         "Ku time": 2.3214290682571837e-06,
         "S time": 0.0,
-        "energy": 48.22140384753344,
+        "energy": 48.22140384753343,
         "share": 0.25
        },
        "3": {
         "Ku time": 2.3214290682571837e-06,
         "S time": 0.0,
-        "energy": 48.22140384753344,
+        "energy": 48.22140384753343,
         "share": 0.25
        }
       },
@@ -3691,9 +3827,9 @@
       "Ku time load": 0.00021761098633145526,
       "S time": 0.06099961803046482,
       "S time load": 0.06099961803046482,
-      "energy": 864674.4283296299,
+      "energy": 938728.9111225418,
       "energy cap": 2000000.0,
-      "energy load": 0.43233721416481496,
+      "energy load": 0.4693644555612709,
       "moved": {
        "Ku time": 0.0,
        "S time": 0.0,
@@ -3705,9 +3841,9 @@
       "Ku time load": 0.00021761093876115323,
       "S time": 0.060999618030598765,
       "S time load": 0.060999618030598765,
-      "energy": 864674.427617511,
+      "energy": 938728.910410423,
       "energy cap": 2000000.0,
-      "energy load": 0.4323372138087555,
+      "energy load": 0.4693644552052115,
       "moved": {
        "Ku time": 0.0,
        "S time": 0.0,
@@ -3719,9 +3855,9 @@
       "Ku time load": 0.00021761096146175618,
       "S time": 0.06099961803240884,
       "S time load": 0.06099961803240884,
-      "energy": 864674.4279816211,
+      "energy": 938728.9107745332,
       "energy cap": 2000000.0,
-      "energy load": 0.43233721399081054,
+      "energy load": 0.46936445538726657,
       "moved": {
        "Ku time": 0.0,
        "S time": 0.0,
@@ -3733,9 +3869,9 @@
       "Ku time load": 0.00021761096575112956,
       "S time": 0.060999618028188825,
       "S time load": 0.060999618028188825,
-      "energy": 864674.4279912993,
+      "energy": 938728.9107842112,
       "energy cap": 2000000.0,
-      "energy load": 0.43233721399564967,
+      "energy load": 0.46936445539210564,
       "moved": {
        "Ku time": 0.0,
        "S time": 0.0,
@@ -3745,25 +3881,25 @@
     },
     "flags": [],
     "ship": {
-     "cap": 77400000.0,
-     "energy": 3458697.7119200616,
-     "energy load": 0.0446860169498716
+     "cap": 78869463.10499868,
+     "energy": 3754915.6430917094,
+     "energy load": 0.04760924564799942
     },
     "status": "OK"
    },
-   "ship_MW": 77.4,
+   "ship_MW": 78.86946310499867,
    "status": "OK",
    "tiers": [
     {
      "fraction": 1.0,
-     "need_MW": 0.28944657225142884,
-     "served_MW": 0.28944657225142884,
+     "need_MW": 0.5856645040155123,
+     "served_MW": 0.5856645040155123,
      "tier": "always-on"
     },
     {
      "fraction": 1.0,
-     "need_MW": 0.003372747548170152,
-     "served_MW": 0.003372747548170152,
+     "need_MW": 0.0033727475481701514,
+     "served_MW": 0.0033727475481701514,
      "tier": "P2 confirmation / initiation"
     },
     {
@@ -4074,7 +4210,7 @@
      "go_cfar_advised": false,
      "id": "CONE_D1",
      "latency_ok": true,
-     "latency_q95_s": 0.10739243243319975,
+     "latency_q95_s": 0.10739172735582132,
      "latency_required_s": 160.0,
      "priority": "P4_1",
      "scan": {
@@ -4097,7 +4233,7 @@
      "go_cfar_advised": false,
      "id": "CONE_D2",
      "latency_ok": true,
-     "latency_q95_s": 0.10739243179617892,
+     "latency_q95_s": 0.1073917267188005,
      "latency_required_s": 160.0,
      "priority": "P4_1",
      "scan": {
@@ -4120,7 +4256,7 @@
      "go_cfar_advised": false,
      "id": "CONE_D3",
      "latency_ok": true,
-     "latency_q95_s": 0.107392432100166,
+     "latency_q95_s": 0.10739172702278757,
      "latency_required_s": 160.0,
      "priority": "P4_1",
      "scan": {
@@ -4143,7 +4279,7 @@
      "go_cfar_advised": false,
      "id": "CONE_D4",
      "latency_ok": true,
-     "latency_q95_s": 0.10739243215760562,
+     "latency_q95_s": 0.10739172708022719,
      "latency_required_s": 160.0,
      "priority": "P4_1",
      "scan": {
@@ -4166,7 +4302,7 @@
      "go_cfar_advised": false,
      "id": "VEILLE_KV",
      "latency_ok": true,
-     "latency_q95_s": 0.006735922841368111,
+     "latency_q95_s": 0.006696140699099599,
      "latency_required_s": 2.0,
      "priority": "P4_1",
      "scan": {
@@ -4229,6 +4365,7 @@
   "sectors": [
    {
     "beam_spacing_hpbw": 1.4,
+    "compute_excluded": 0,
     "environment": {
      "burn_through_best_km": null,
      "burn_through_km": null,
@@ -4239,9 +4376,9 @@
     "fa_per_rr": 10.0,
     "face_overlap": {
      "0>1": {
-      "fe_other": 2.6115315297954283e-05,
-      "fe_own": 3.5815753220181425e-05,
-      "fe_own_reach": 2.0159697293550606e-05,
+      "fe_other": 2.6119261834813785e-05,
+      "fe_own": 3.582116568365818e-05,
+      "fe_own_reach": 2.0162743819603906e-05,
       "ft_other": 3.874726246519972e-05,
       "ft_own": 5.3126447198255294e-05,
       "ft_own_reach": 2.9903757969020775e-05,
@@ -4249,8 +4386,8 @@
       "sr_reach": 0.029796896042764635
      },
      "0>2": {
-      "fe_other": 3.0998940051466747e-07,
-      "fe_own": 2.152451538252359e-05,
+      "fe_other": 3.100362459990596e-07,
+      "fe_own": 2.15277681593854e-05,
       "fe_own_reach": 0.0,
       "ft_other": 4.5998441666273906e-07,
       "ft_own": 3.193089525222903e-05,
@@ -4259,9 +4396,9 @@
       "sr_reach": 0.0003003127573763778
      },
      "0>3": {
-      "fe_other": 2.6115315297954276e-05,
-      "fe_own": 3.581575322018142e-05,
-      "fe_own_reach": 2.0159697293550606e-05,
+      "fe_other": 2.6119261834813778e-05,
+      "fe_own": 3.5821165683658174e-05,
+      "fe_own_reach": 2.0162743819603906e-05,
       "ft_other": 3.874726246519971e-05,
       "ft_own": 5.3126447198255294e-05,
       "ft_own_reach": 2.9903757969020778e-05,
@@ -4275,7 +4412,7 @@
       "dissipation_kW": 0.14125257551657155,
       "dissipation_kW_m2": 0.010623369898361327,
       "energy_J_per_refresh": 84513.0786432763,
-      "energy_fraction": 3.873113639562426e-05,
+      "energy_fraction": 3.87369894307361e-05,
       "positions": 24.3,
       "theta_max_deg": 64.0,
       "time_fraction": 5.745133467796572e-05
@@ -4290,7 +4427,7 @@
       {
        "chosen": true,
        "degraded": false,
-       "energy_max": 3.873113639562426e-05,
+       "energy_max": 3.87369894307361e-05,
        "freq_ghz": 2.695,
        "groups": 3,
        "occupied_ghz": [
@@ -4306,7 +4443,7 @@
       {
        "chosen": false,
        "degraded": false,
-       "energy_max": 4.4472780576973484e-05,
+       "energy_max": 4.4479501287245945e-05,
        "freq_ghz": 2.77,
        "groups": 4,
        "occupied_ghz": [
@@ -4322,7 +4459,7 @@
       {
        "chosen": false,
        "degraded": false,
-       "energy_max": 4.260048910095497e-05,
+       "energy_max": 4.260692687122699e-05,
        "freq_ghz": 2.845,
        "groups": 4,
        "occupied_ghz": [
@@ -4788,6 +4925,7 @@
    },
    {
     "beam_spacing_hpbw": 1.4,
+    "compute_excluded": 0,
     "environment": {
      "burn_through_best_km": null,
      "burn_through_km": null,
@@ -4798,9 +4936,9 @@
     "fa_per_rr": 10.0,
     "face_overlap": {
      "1>0": {
-      "fe_other": 2.611531535881897e-05,
-      "fe_own": 3.581575330363312e-05,
-      "fe_own_reach": 2.015969734052381e-05,
+      "fe_other": 2.611926189568767e-05,
+      "fe_own": 3.582116576712249e-05,
+      "fe_own_reach": 2.016274386658421e-05,
       "ft_other": 3.87472625555463e-05,
       "ft_own": 5.312644732212969e-05,
       "ft_own_reach": 2.9903758038747063e-05,
@@ -4808,9 +4946,9 @@
       "sr_reach": 0.029796896042764635
      },
      "1>2": {
-      "fe_other": 2.611531535881897e-05,
-      "fe_own": 3.581575330363311e-05,
-      "fe_own_reach": 2.0159697340523807e-05,
+      "fe_other": 2.611926189568767e-05,
+      "fe_own": 3.582116576712248e-05,
+      "fe_own_reach": 2.0162743866584206e-05,
       "ft_other": 3.874726255554631e-05,
       "ft_own": 5.3126447322129695e-05,
       "ft_own_reach": 2.9903758038747066e-05,
@@ -4818,8 +4956,8 @@
       "sr_reach": 0.029796896042764635
      },
      "1>3": {
-      "fe_other": 3.0998940123721664e-07,
-      "fe_own": 2.152451543268105e-05,
+      "fe_other": 3.1003624672171795e-07,
+      "fe_own": 2.152776820955044e-05,
       "fe_own_reach": 0.0,
       "ft_other": 4.5998441773527966e-07,
       "ft_own": 3.193089532668197e-05,
@@ -4834,7 +4972,7 @@
       "dissipation_kW": 0.14125257584477038,
       "dissipation_kW_m2": 0.010623369923044612,
       "energy_J_per_refresh": 84513.07884019558,
-      "energy_fraction": 3.8731136485869555e-05,
+      "energy_fraction": 3.873698952099503e-05,
       "positions": 24.3,
       "theta_max_deg": 64.0,
       "time_fraction": 5.7451334811924424e-05
@@ -4849,7 +4987,7 @@
       {
        "chosen": true,
        "degraded": false,
-       "energy_max": 3.8731136485869555e-05,
+       "energy_max": 3.873698952099503e-05,
        "freq_ghz": 2.695,
        "groups": 3,
        "occupied_ghz": [
@@ -4865,7 +5003,7 @@
       {
        "chosen": false,
        "degraded": false,
-       "energy_max": 4.447277886314027e-05,
+       "energy_max": 4.447949957315374e-05,
        "freq_ghz": 2.77,
        "groups": 4,
        "occupied_ghz": [
@@ -4881,7 +5019,7 @@
       {
        "chosen": false,
        "degraded": false,
-       "energy_max": 4.260048757354274e-05,
+       "energy_max": 4.2606925343583935e-05,
        "freq_ghz": 2.845,
        "groups": 4,
        "occupied_ghz": [
@@ -5347,6 +5485,7 @@
    },
    {
     "beam_spacing_hpbw": 1.4,
+    "compute_excluded": 0,
     "environment": {
      "burn_through_best_km": null,
      "burn_through_km": null,
@@ -5357,8 +5496,8 @@
     "fa_per_rr": 10.0,
     "face_overlap": {
      "2>0": {
-      "fe_other": 3.099894110003935e-07,
-      "fe_own": 2.1524516110414842e-05,
+      "fe_other": 3.1003625648637025e-07,
+      "fe_own": 2.152776888738665e-05,
       "fe_own_reach": 0.0,
       "ft_other": 4.59984432227586e-07,
       "ft_own": 3.193089633269937e-05,
@@ -5367,9 +5506,9 @@
       "sr_reach": 0.0003003127573763779
      },
      "2>1": {
-      "fe_other": 2.6115316181230266e-05,
-      "fe_own": 3.581575443124286e-05,
-      "fe_own_reach": 2.015969797523158e-05,
+      "fe_other": 2.611926271822325e-05,
+      "fe_own": 3.582116689490264e-05,
+      "fe_own_reach": 2.01627445013879e-05,
       "ft_other": 3.874726377632071e-05,
       "ft_own": 5.3126448995935876e-05,
       "ft_own_reach": 2.99037589808973e-05,
@@ -5377,9 +5516,9 @@
       "sr_reach": 0.029796896042764635
      },
      "2>3": {
-      "fe_other": 2.6115316181230272e-05,
-      "fe_own": 3.581575443124286e-05,
-      "fe_own_reach": 2.0159697975231578e-05,
+      "fe_other": 2.6119262718223256e-05,
+      "fe_own": 3.582116689490264e-05,
+      "fe_own_reach": 2.0162744501387895e-05,
       "ft_other": 3.874726377632071e-05,
       "ft_own": 5.312644899593587e-05,
       "ft_own_reach": 2.9903758980897304e-05,
@@ -5389,11 +5528,11 @@
     },
     "faces": {
      "2": {
-      "avg_power_kW": 0.7042756791749438,
+      "avg_power_kW": 0.7042756791749437,
       "dissipation_kW": 0.14125258027943316,
       "dissipation_kW_m2": 0.01062337025656818,
-      "energy_J_per_refresh": 84513.08150099326,
-      "energy_fraction": 3.8731137705275106e-05,
+      "energy_J_per_refresh": 84513.08150099324,
+      "energy_fraction": 3.873699074058486e-05,
       "positions": 24.3,
       "theta_max_deg": 64.0,
       "time_fraction": 5.7451336621990864e-05
@@ -5408,7 +5547,7 @@
       {
        "chosen": true,
        "degraded": false,
-       "energy_max": 3.8731137705275106e-05,
+       "energy_max": 3.873699074058486e-05,
        "freq_ghz": 2.695,
        "groups": 3,
        "occupied_ghz": [
@@ -5424,7 +5563,7 @@
       {
        "chosen": false,
        "degraded": false,
-       "energy_max": 4.4472778361710796e-05,
+       "energy_max": 4.447949907164849e-05,
        "freq_ghz": 2.77,
        "groups": 4,
        "occupied_ghz": [
@@ -5440,7 +5579,7 @@
       {
        "chosen": false,
        "degraded": false,
-       "energy_max": 4.260048873575286e-05,
+       "energy_max": 4.26069265059697e-05,
        "freq_ghz": 2.845,
        "groups": 4,
        "occupied_ghz": [
@@ -5906,6 +6045,7 @@
    },
    {
     "beam_spacing_hpbw": 1.4,
+    "compute_excluded": 0,
     "environment": {
      "burn_through_best_km": null,
      "burn_through_km": null,
@@ -5916,9 +6056,9 @@
     "fa_per_rr": 10.0,
     "face_overlap": {
      "3>0": {
-      "fe_other": 2.6115314263847116e-05,
-      "fe_own": 3.5815751802315065e-05,
-      "fe_own_reach": 2.0159696495463505e-05,
+      "fe_other": 2.6119260800550347e-05,
+      "fe_own": 3.582116426557756e-05,
+      "fe_own_reach": 2.01627430213962e-05,
       "ft_other": 3.874726093018729e-05,
       "ft_own": 5.312644509359677e-05,
       "ft_own_reach": 2.9903756784352827e-05,
@@ -5926,8 +6066,8 @@
       "sr_reach": 0.029796896042764635
      },
      "3>1": {
-      "fe_other": 3.09989388238363e-07,
-      "fe_own": 2.1524514530335194e-05,
+      "fe_other": 3.100362337209e-07,
+      "fe_own": 2.152776730706822e-05,
       "fe_own_reach": 0.0,
       "ft_other": 4.5998439843998574e-07,
       "ft_own": 3.193089398725396e-05,
@@ -5936,9 +6076,9 @@
       "sr_reach": 0.0003003127573763779
      },
      "3>2": {
-      "fe_other": 2.6115314263847113e-05,
-      "fe_own": 3.581575180231507e-05,
-      "fe_own_reach": 2.015969649546351e-05,
+      "fe_other": 2.6119260800550344e-05,
+      "fe_own": 3.582116426557757e-05,
+      "fe_own_reach": 2.016274302139621e-05,
       "ft_other": 3.874726093018728e-05,
       "ft_own": 5.3126445093596764e-05,
       "ft_own_reach": 2.990375678435283e-05,
@@ -5948,11 +6088,11 @@
     },
     "faces": {
      "3": {
-      "avg_power_kW": 0.704275627479717,
+      "avg_power_kW": 0.7042756274797171,
       "dissipation_kW": 0.14125256994038785,
       "dissipation_kW_m2": 0.01062336947898588,
-      "energy_J_per_refresh": 84513.07529756603,
-      "energy_fraction": 3.873113486233305e-05,
+      "energy_J_per_refresh": 84513.07529756604,
+      "energy_fraction": 3.873698789721319e-05,
       "positions": 24.3,
       "theta_max_deg": 64.0,
       "time_fraction": 5.745133240197237e-05
@@ -5967,7 +6107,7 @@
       {
        "chosen": true,
        "degraded": false,
-       "energy_max": 3.873113486233305e-05,
+       "energy_max": 3.873698789721319e-05,
        "freq_ghz": 2.695,
        "groups": 3,
        "occupied_ghz": [
@@ -5983,7 +6123,7 @@
       {
        "chosen": false,
        "degraded": false,
-       "energy_max": 4.4472776835950124e-05,
+       "energy_max": 4.447949754565724e-05,
        "freq_ghz": 2.77,
        "groups": 4,
        "occupied_ghz": [
@@ -5999,7 +6139,7 @@
       {
        "chosen": false,
        "degraded": false,
-       "energy_max": 4.260048364254441e-05,
+       "energy_max": 4.260692141199156e-05,
        "freq_ghz": 2.845,
        "groups": 4,
        "occupied_ghz": [
@@ -6465,6 +6605,7 @@
    },
    {
     "beam_spacing_hpbw": 1.3,
+    "compute_excluded": 0,
     "environment": {
      "burn_through_best_km": null,
      "burn_through_km": null,
@@ -6475,9 +6616,9 @@
     "fa_per_rr": 10.0,
     "face_overlap": {
      "0>1": {
-      "fe_other": 0.022552649498762026,
-      "fe_own": 0.009885863058528467,
-      "fe_own_reach": 0.008372384480867526,
+      "fe_other": 0.022556057646874,
+      "fe_own": 0.009887357006524244,
+      "fe_own_reach": 0.008373649712536327,
       "ft_other": 0.03343187423832256,
       "ft_own": 0.01464399187866248,
       "ft_own_reach": 0.012401735984691548,
@@ -6485,9 +6626,9 @@
       "sr_reach": 0.7979919432647996
      },
      "0>3": {
-      "fe_other": 0.022552649498762005,
-      "fe_own": 0.00988586305852847,
-      "fe_own_reach": 0.008372384480867526,
+      "fe_other": 0.022556057646873975,
+      "fe_own": 0.009887357006524248,
+      "fe_own_reach": 0.008373649712536327,
       "ft_other": 0.033431874238322536,
       "ft_own": 0.014643991878662485,
       "ft_own_reach": 0.012401735984691548,
@@ -6495,9 +6636,9 @@
       "sr_reach": 0.7979919432647996
      },
      "1>0": {
-      "fe_other": 0.022552649498762015,
-      "fe_own": 0.009885863058528467,
-      "fe_own_reach": 0.008372384480867526,
+      "fe_other": 0.02255605764687399,
+      "fe_own": 0.009887357006524244,
+      "fe_own_reach": 0.008373649712536327,
       "ft_other": 0.033431874238322556,
       "ft_own": 0.014643991878662482,
       "ft_own_reach": 0.012401735984691548,
@@ -6505,9 +6646,9 @@
       "sr_reach": 0.7979919432647997
      },
      "1>2": {
-      "fe_other": 0.02255264949876203,
-      "fe_own": 0.009885863058528467,
-      "fe_own_reach": 0.008372384480867526,
+      "fe_other": 0.022556057646874003,
+      "fe_own": 0.009887357006524244,
+      "fe_own_reach": 0.008373649712536327,
       "ft_other": 0.03343187423832257,
       "ft_own": 0.014643991878662482,
       "ft_own_reach": 0.012401735984691544,
@@ -6515,9 +6656,9 @@
       "sr_reach": 0.7979919432647997
      },
      "2>1": {
-      "fe_other": 0.022552649498762015,
-      "fe_own": 0.009885863058528467,
-      "fe_own_reach": 0.008372384480867526,
+      "fe_other": 0.02255605764687399,
+      "fe_own": 0.009887357006524244,
+      "fe_own_reach": 0.008373649712536327,
       "ft_other": 0.03343187423832254,
       "ft_own": 0.014643991878662485,
       "ft_own_reach": 0.012401735984691548,
@@ -6525,9 +6666,9 @@
       "sr_reach": 0.7979919432647997
      },
      "2>3": {
-      "fe_other": 0.022552649498762033,
-      "fe_own": 0.009885863058528467,
-      "fe_own_reach": 0.008372384480867525,
+      "fe_other": 0.022556057646874003,
+      "fe_own": 0.009887357006524244,
+      "fe_own_reach": 0.008373649712536325,
       "ft_other": 0.03343187423832257,
       "ft_own": 0.014643991878662476,
       "ft_own_reach": 0.012401735984691544,
@@ -6535,9 +6676,9 @@
       "sr_reach": 0.7979919432647997
      },
      "3>0": {
-      "fe_other": 0.022552649498762022,
-      "fe_own": 0.009885863058528465,
-      "fe_own_reach": 0.008372384480867525,
+      "fe_other": 0.022556057646873993,
+      "fe_own": 0.009887357006524242,
+      "fe_own_reach": 0.008373649712536325,
       "ft_other": 0.03343187423832256,
       "ft_own": 0.014643991878662476,
       "ft_own_reach": 0.012401735984691542,
@@ -6545,9 +6686,9 @@
       "sr_reach": 0.7979919432647997
      },
      "3>2": {
-      "fe_other": 0.022552649498762012,
-      "fe_own": 0.009885863058528468,
-      "fe_own_reach": 0.008372384480867528,
+      "fe_other": 0.022556057646873982,
+      "fe_own": 0.009887357006524246,
+      "fe_own_reach": 0.008373649712536327,
       "ft_other": 0.03343187423832254,
       "ft_own": 0.014643991878662485,
       "ft_own_reach": 0.012401735984691548,
@@ -6557,41 +6698,41 @@
     },
     "faces": {
      "0": {
-      "avg_power_kW": 747.4323635178794,
+      "avg_power_kW": 747.4323635178795,
       "dissipation_kW": 150.52579537024258,
       "dissipation_kW_m2": 11.320793250070889,
-      "energy_J_per_refresh": 14948647.270357588,
-      "energy_fraction": 0.04110450872122087,
+      "energy_J_per_refresh": 14948647.27035759,
+      "energy_fraction": 0.04111072041948717,
       "positions": 1882.7,
       "theta_max_deg": 75.0,
       "time_fraction": 0.06090883348445275
      },
      "1": {
-      "avg_power_kW": 747.4323635178794,
+      "avg_power_kW": 747.4323635178795,
       "dissipation_kW": 150.52579537024258,
       "dissipation_kW_m2": 11.320793250070889,
-      "energy_J_per_refresh": 14948647.270357588,
-      "energy_fraction": 0.04110450872122087,
+      "energy_J_per_refresh": 14948647.27035759,
+      "energy_fraction": 0.04111072041948717,
       "positions": 1882.7,
       "theta_max_deg": 75.0,
       "time_fraction": 0.06090883348445275
      },
      "2": {
-      "avg_power_kW": 747.4323635178794,
+      "avg_power_kW": 747.4323635178795,
       "dissipation_kW": 150.52579537024258,
       "dissipation_kW_m2": 11.320793250070889,
-      "energy_J_per_refresh": 14948647.270357588,
-      "energy_fraction": 0.04110450872122087,
+      "energy_J_per_refresh": 14948647.27035759,
+      "energy_fraction": 0.04111072041948717,
       "positions": 1882.7,
       "theta_max_deg": 75.0,
       "time_fraction": 0.06090883348445275
      },
      "3": {
-      "avg_power_kW": 747.4323635178794,
+      "avg_power_kW": 747.4323635178795,
       "dissipation_kW": 150.52579537024258,
       "dissipation_kW_m2": 11.320793250070889,
-      "energy_J_per_refresh": 14948647.270357588,
-      "energy_fraction": 0.04110450872122087,
+      "energy_J_per_refresh": 14948647.27035759,
+      "energy_fraction": 0.04111072041948717,
       "positions": 1882.7,
       "theta_max_deg": 75.0,
       "time_fraction": 0.06090883348445275
@@ -6609,7 +6750,7 @@
       {
        "chosen": false,
        "degraded": true,
-       "energy_max": 0.05064246696102055,
+       "energy_max": 0.05065012003203415,
        "freq_ghz": 2.695,
        "groups": 15,
        "occupied_ghz": [
@@ -6625,7 +6766,7 @@
       {
        "chosen": true,
        "degraded": false,
-       "energy_max": 0.04110450872122087,
+       "energy_max": 0.04111072041948717,
        "freq_ghz": 2.77,
        "groups": 15,
        "occupied_ghz": [
@@ -6641,7 +6782,7 @@
       {
        "chosen": false,
        "degraded": true,
-       "energy_max": 0.05041609325369508,
+       "energy_max": 0.050423712115197146,
        "freq_ghz": 2.845,
        "groups": 15,
        "occupied_ghz": [
@@ -7940,20 +8081,20 @@
    "confirm_p_min": 0.9995,
    "faces": {
     "0": {
-     "alloc_MW": 0.8646744283296299,
+     "alloc_MW": 0.9387289111225418,
      "at_energy": 0.0,
      "at_ku_time": 0.0,
-     "backend_capacity_kW": 1240.0,
-     "backend_heat_kW": 101.61165881873897,
-     "backend_heat_load": 0.08194488614414433,
+     "backend_capacity_kW": 1600.0,
+     "backend_heat_kW": 471.877532933325,
+     "backend_heat_load": 0.29492345808332815,
      "binding": "energy",
      "burn_through_energy": 0.0,
      "burn_through_ku_time": 0.0,
-     "bus_draw_MW": 0.9061490195203451,
+     "bus_draw_MW": 1.276301971384931,
      "calibration_ku_time": 0.0001666666666666667,
      "calibration_s_time": 3.3333333333333335e-05,
      "cap_MW": 2.0,
-     "confirm_energy": 4.3831695691244224e-05,
+     "confirm_energy": 4.383831952100413e-05,
      "confirm_ku_time": 5.0944320100010516e-05,
      "confirm_s_time": 0.0,
      "coolant_flow_L_s": 5.184648287767184,
@@ -7966,12 +8107,12 @@
      "heat_burst_deficit_MJ": 0.0,
      "heat_burst_ok": true,
      "heat_flux_W_cm2": 1.5652240936382027,
-     "heat_load": 0.08194488614414433,
-     "load": 0.43233721502948935,
-     "max_contiguous_tx_s": 0.32382094874664374,
+     "heat_load": 0.29492345808332815,
+     "load": 0.4693644564999998,
+     "max_contiguous_tx_s": 0.3148985095120965,
      "max_contiguous_tx_thermal_s": Infinity,
-     "non_tx_kW": 106.88,
-     "p_left_kW": 1135.3255699410215,
+     "non_tx_kW": 456.88,
+     "p_left_kW": 1061.2710870000003,
      "peak_MW": {
       "Ku": 14.134615384615383,
       "S": 12.25
@@ -7981,12 +8122,12 @@
      "search_energy": 0.0411,
      "search_s_time": 0.061,
      "status": "OK",
-     "store_burst_deficit_MJ": 76.67897737608843,
+     "store_burst_deficit_MJ": 79.23796636753262,
      "store_burst_ok": false,
-     "store_obs_deficit_MJ": 0.00484177626877357,
+     "store_obs_deficit_MJ": 0.00505177626877357,
      "store_obs_ok": true,
      "store_usable_MJ": 4.0,
-     "total_energy": 0.43233721502948935,
+     "total_energy": 0.4693644564999998,
      "total_ku_time": 0.0002176109867666772,
      "total_s_time": 0.061033333333333335,
      "track_file_energy": 0.0,
@@ -7997,20 +8138,20 @@
      }
     },
     "1": {
-     "alloc_MW": 0.864674427617511,
+     "alloc_MW": 0.938728910410423,
      "at_energy": 0.0,
      "at_ku_time": 0.0,
-     "backend_capacity_kW": 1240.0,
-     "backend_heat_kW": 101.61165877965715,
-     "backend_heat_load": 0.08194488611262674,
+     "backend_capacity_kW": 1600.0,
+     "backend_heat_kW": 471.87753289424325,
+     "backend_heat_load": 0.294923458058902,
      "binding": "energy",
      "burn_through_energy": 0.0,
      "burn_through_ku_time": 0.0,
-     "bus_draw_MW": 0.906149018806522,
+     "bus_draw_MW": 1.276301970671108,
      "calibration_ku_time": 0.0001666666666666667,
      "calibration_s_time": 3.3333333333333335e-05,
      "cap_MW": 2.0,
-     "confirm_energy": 4.383165871375081e-05,
+     "confirm_energy": 4.383828253792269e-05,
      "confirm_ku_time": 5.0944272529708394e-05,
      "confirm_s_time": 0.0,
      "coolant_flow_L_s": 5.184648281824955,
@@ -8023,12 +8164,12 @@
      "heat_burst_deficit_MJ": 0.0,
      "heat_burst_ok": true,
      "heat_flux_W_cm2": 1.5652240918442686,
-     "heat_load": 0.08194488611262674,
-     "load": 0.4323372146734299,
-     "max_contiguous_tx_s": 0.3238209487467054,
+     "heat_load": 0.294923458058902,
+     "load": 0.46936445614394035,
+     "max_contiguous_tx_s": 0.3148985095121548,
      "max_contiguous_tx_thermal_s": Infinity,
-     "non_tx_kW": 106.88,
-     "p_left_kW": 1135.3255706531402,
+     "non_tx_kW": 456.88,
+     "p_left_kW": 1061.2710877121194,
      "peak_MW": {
       "Ku": 14.134615384615383,
       "S": 12.25
@@ -8038,12 +8179,12 @@
      "search_energy": 0.0411,
      "search_s_time": 0.061,
      "status": "OK",
-     "store_burst_deficit_MJ": 76.67897730555764,
+     "store_burst_deficit_MJ": 79.23796629500387,
      "store_burst_ok": false,
-     "store_obs_deficit_MJ": 0.004841776282549162,
+     "store_obs_deficit_MJ": 0.005051776282549162,
      "store_obs_ok": true,
      "store_usable_MJ": 4.0,
-     "total_energy": 0.4323372146734299,
+     "total_energy": 0.46936445614394035,
      "total_ku_time": 0.0002176109391963751,
      "total_s_time": 0.061033333333333335,
      "track_file_energy": 0.0,
@@ -8054,20 +8195,20 @@
      }
     },
     "2": {
-     "alloc_MW": 0.8646744279816211,
+     "alloc_MW": 0.9387289107745331,
      "at_energy": 0.0,
      "at_ku_time": 0.0,
-     "backend_capacity_kW": 1240.0,
-     "backend_heat_kW": 101.61165879830703,
-     "backend_heat_load": 0.08194488612766697,
+     "backend_capacity_kW": 1600.0,
+     "backend_heat_kW": 471.8775329128932,
+     "backend_heat_load": 0.29492345807055825,
      "binding": "energy",
      "burn_through_energy": 0.0,
      "burn_through_ku_time": 0.0,
-     "bus_draw_MW": 0.9061490191471593,
+     "bus_draw_MW": 1.2763019710117454,
      "calibration_ku_time": 0.0001666666666666667,
      "calibration_s_time": 3.3333333333333335e-05,
      "cap_MW": 2.0,
-     "confirm_energy": 4.3831676359453275e-05,
+     "confirm_energy": 4.383830018629177e-05,
      "confirm_ku_time": 5.094429523031139e-05,
      "confirm_s_time": 0.0,
      "coolant_flow_L_s": 5.184648284660594,
@@ -8080,12 +8221,12 @@
      "heat_burst_deficit_MJ": 0.0,
      "heat_burst_ok": true,
      "heat_flux_W_cm2": 1.5652240927003362,
-     "heat_load": 0.08194488612766697,
-     "load": 0.4323372148554849,
-     "max_contiguous_tx_s": 0.32382094874667594,
+     "heat_load": 0.29492345807055825,
+     "load": 0.4693644563259954,
+     "max_contiguous_tx_s": 0.314898509512127,
      "max_contiguous_tx_thermal_s": Infinity,
-     "non_tx_kW": 106.88,
-     "p_left_kW": 1135.32557028903,
+     "non_tx_kW": 456.88,
+     "p_left_kW": 1061.2710873480094,
      "peak_MW": {
       "Ku": 14.134615384615383,
       "S": 12.25
@@ -8095,12 +8236,12 @@
      "search_energy": 0.0411,
      "search_s_time": 0.061,
      "status": "OK",
-     "store_burst_deficit_MJ": 76.67897733921501,
+     "store_burst_deficit_MJ": 79.23796632961466,
      "store_burst_ok": false,
-     "store_obs_deficit_MJ": 0.004841776468706424,
+     "store_obs_deficit_MJ": 0.005051776468706424,
      "store_obs_ok": true,
      "store_usable_MJ": 4.0,
-     "total_energy": 0.4323372148554849,
+     "total_energy": 0.4693644563259954,
      "total_ku_time": 0.00021761096189697808,
      "total_s_time": 0.061033333333333335,
      "track_file_energy": 0.0,
@@ -8111,20 +8252,20 @@
      }
     },
     "3": {
-     "alloc_MW": 0.8646744279912993,
+     "alloc_MW": 0.9387289107842113,
      "at_energy": 0.0,
      "at_ku_time": 0.0,
-     "backend_capacity_kW": 1240.0,
-     "backend_heat_kW": 101.61165880183101,
-     "backend_heat_load": 0.08194488613050888,
+     "backend_capacity_kW": 1600.0,
+     "backend_heat_kW": 471.8775329164171,
+     "backend_heat_load": 0.2949234580727607,
      "binding": "energy",
      "burn_through_energy": 0.0,
      "burn_through_ku_time": 0.0,
-     "bus_draw_MW": 0.9061490192115241,
+     "bus_draw_MW": 1.27630197107611,
      "calibration_ku_time": 0.0001666666666666667,
      "calibration_s_time": 3.3333333333333335e-05,
      "cap_MW": 2.0,
-     "confirm_energy": 4.3831679693682184e-05,
+     "confirm_energy": 4.383830352102454e-05,
      "confirm_ku_time": 5.094429951968477e-05,
      "confirm_s_time": 0.0,
      "coolant_flow_L_s": 5.184648285196398,
@@ -8137,12 +8278,12 @@
      "heat_burst_deficit_MJ": 0.0,
      "heat_burst_ok": true,
      "heat_flux_W_cm2": 1.5652240928620933,
-     "heat_load": 0.08194488613050888,
-     "load": 0.432337214860324,
-     "max_contiguous_tx_s": 0.3238209487466704,
+     "heat_load": 0.2949234580727607,
+     "load": 0.4693644563308344,
+     "max_contiguous_tx_s": 0.3148985095121217,
      "max_contiguous_tx_thermal_s": Infinity,
-     "non_tx_kW": 106.88,
-     "p_left_kW": 1135.3255702793522,
+     "non_tx_kW": 456.88,
+     "p_left_kW": 1061.2710873383312,
      "peak_MW": {
       "Ku": 14.134615384615383,
       "S": 12.25
@@ -8152,12 +8293,12 @@
      "search_energy": 0.0411,
      "search_s_time": 0.061,
      "status": "OK",
-     "store_burst_deficit_MJ": 76.67897734557472,
+     "store_burst_deficit_MJ": 79.23796633615453,
      "store_burst_ok": false,
-     "store_obs_deficit_MJ": 0.0048417760346980325,
+     "store_obs_deficit_MJ": 0.005051776034698032,
      "store_obs_ok": true,
      "store_usable_MJ": 4.0,
-     "total_energy": 0.432337214860324,
+     "total_energy": 0.4693644563308344,
      "total_ku_time": 0.00021761096618635146,
      "total_s_time": 0.061033333333333335,
      "track_file_energy": 0.0,
@@ -8178,10 +8319,10 @@
     "sector VEILLE_KV: WF-VEILLE_KV-2 puts its harmonics on 13.600-14.100 GHz, over 100 % of the Ku channel 13.8 GHz / 200 MHz: on the same face, no Ku reception during this S transmission",
     "sector VEILLE_KV: WF-VEILLE_KV-3 puts its harmonics on 13.600-14.100 GHz, over 100 % of the Ku channel 13.8 GHz / 200 MHz: on the same face, no Ku reception during this S transmission",
     "sector VEILLE_KV: WF-VEILLE_KV-4 puts its harmonics on 13.600-14.100 GHz, over 100 % of the Ku channel 13.8 GHz / 200 MHz: on the same face, no Ku reception during this S transmission",
-    "face F1: at most 0.32 s of contiguous transmission at peak power, then recharge (face storage 4 MJ usable, step 4.1)",
-    "face F2: at most 0.32 s of contiguous transmission at peak power, then recharge (face storage 4 MJ usable, step 4.1)",
-    "face F3: at most 0.32 s of contiguous transmission at peak power, then recharge (face storage 4 MJ usable, step 4.1)",
-    "face F4: at most 0.32 s of contiguous transmission at peak power, then recharge (face storage 4 MJ usable, step 4.1)"
+    "face F1: at most 0.31 s of contiguous transmission at peak power, then recharge (face storage 4 MJ usable, step 4.1)",
+    "face F2: at most 0.31 s of contiguous transmission at peak power, then recharge (face storage 4 MJ usable, step 4.1)",
+    "face F3: at most 0.31 s of contiguous transmission at peak power, then recharge (face storage 4 MJ usable, step 4.1)",
+    "face F4: at most 0.31 s of contiguous transmission at peak power, then recharge (face storage 4 MJ usable, step 4.1)"
    ],
    "sectors": [
     {
@@ -8190,7 +8331,7 @@
        "admissible": true,
        "faces": {
         "0": {
-         "energy_fraction": 4.132498565545842e-05,
+         "energy_fraction": 4.1331230672118066e-05,
          "ku_time_fraction": 4.8622891027110476e-05,
          "s_time_fraction": 0.0
         }
@@ -8202,7 +8343,7 @@
        "admissible": true,
        "faces": {
         "0": {
-         "energy_fraction": 5.003787486977459e-05,
+         "energy_fraction": 5.0045436575053336e-05,
          "ku_time_fraction": 5.9951212022079685e-05,
          "s_time_fraction": 0.0
         }
@@ -8224,14 +8365,14 @@
       "cluster_tx": "sequential x37",
       "faces": {
        "0": {
-        "energy_fraction": 4.132498565545842e-05,
+        "energy_fraction": 4.1331230672118066e-05,
         "ku_time_fraction": 4.8622891027110476e-05,
         "s_time_fraction": 0.0
        }
       },
       "faces_peak": {
        "0": {
-        "energy_fraction": 4.58708076889529e-05,
+        "energy_fraction": 4.587773966856924e-05,
         "ku_time_fraction": 5.434938558512151e-05,
         "s_time_fraction": 0.0
        }
@@ -8307,7 +8448,7 @@
        "admissible": true,
        "faces": {
         "1": {
-         "energy_fraction": 4.132494867796501e-05,
+         "energy_fraction": 4.1331193689036626e-05,
          "ku_time_fraction": 4.8622843456808354e-05,
          "s_time_fraction": 0.0
         }
@@ -8319,7 +8460,7 @@
        "admissible": true,
        "faces": {
         "1": {
-         "energy_fraction": 5.00378292771432e-05,
+         "energy_fraction": 5.0045390975532006e-05,
          "ku_time_fraction": 5.995115336869219e-05,
          "s_time_fraction": 0.0
         }
@@ -8341,14 +8482,14 @@
       "cluster_tx": "sequential x37",
       "faces": {
        "1": {
-        "energy_fraction": 4.132494867796501e-05,
+        "energy_fraction": 4.1331193689036626e-05,
         "ku_time_fraction": 4.8622843456808354e-05,
         "s_time_fraction": 0.0
        }
       },
       "faces_peak": {
        "1": {
-        "energy_fraction": 4.5870766298583656e-05,
+        "energy_fraction": 4.587769827194509e-05,
         "ku_time_fraction": 5.434933241229204e-05,
         "s_time_fraction": 0.0
        }
@@ -8424,7 +8565,7 @@
        "admissible": true,
        "faces": {
         "2": {
-         "energy_fraction": 4.132496632366747e-05,
+         "energy_fraction": 4.133121133740571e-05,
          "ku_time_fraction": 4.862286615741135e-05,
          "s_time_fraction": 0.0
         }
@@ -8436,7 +8577,7 @@
        "admissible": true,
        "faces": {
         "2": {
-         "energy_fraction": 5.0037851033999425e-05,
+         "energy_fraction": 5.004541273567612e-05,
          "ku_time_fraction": 5.9951181358156285e-05,
          "s_time_fraction": 0.0
         }
@@ -8458,14 +8599,14 @@
       "cluster_tx": "sequential x37",
       "faces": {
        "2": {
-        "energy_fraction": 4.132496632366747e-05,
+        "energy_fraction": 4.133121133740571e-05,
         "ku_time_fraction": 4.862286615741135e-05,
         "s_time_fraction": 0.0
        }
       },
       "faces_peak": {
        "2": {
-        "energy_fraction": 4.587078605011556e-05,
+        "energy_fraction": 4.5877718026461837e-05,
         "ku_time_fraction": 5.434935778642753e-05,
         "s_time_fraction": 0.0
        }
@@ -8541,7 +8682,7 @@
        "admissible": true,
        "faces": {
         "3": {
-         "energy_fraction": 4.132496965789638e-05,
+         "energy_fraction": 4.133121467213848e-05,
          "ku_time_fraction": 4.862287044678473e-05,
          "s_time_fraction": 0.0
         }
@@ -8553,7 +8694,7 @@
        "admissible": true,
        "faces": {
         "3": {
-         "energy_fraction": 5.003785514504794e-05,
+         "energy_fraction": 5.00454168473459e-05,
          "ku_time_fraction": 5.995118664688198e-05,
          "s_time_fraction": 0.0
         }
@@ -8575,14 +8716,14 @@
       "cluster_tx": "sequential x37",
       "faces": {
        "3": {
-        "energy_fraction": 4.132496965789638e-05,
+        "energy_fraction": 4.133121467213848e-05,
         "ku_time_fraction": 4.862287044678473e-05,
         "s_time_fraction": 0.0
        }
       },
       "faces_peak": {
        "3": {
-        "energy_fraction": 4.587078978224969e-05,
+        "energy_fraction": 4.5877721759159974e-05,
         "ku_time_fraction": 5.434936258097601e-05,
         "s_time_fraction": 0.0
        }
@@ -8658,22 +8799,22 @@
        "admissible": true,
        "faces": {
         "0": {
-         "energy_fraction": 2.506710035785801e-06,
+         "energy_fraction": 2.507088848886062e-06,
          "ku_time_fraction": 2.321429072900042e-06,
          "s_time_fraction": 0.0
         },
         "1": {
-         "energy_fraction": 2.506710035785801e-06,
+         "energy_fraction": 2.507088848886062e-06,
          "ku_time_fraction": 2.321429072900042e-06,
          "s_time_fraction": 0.0
         },
         "2": {
-         "energy_fraction": 2.506710035785801e-06,
+         "energy_fraction": 2.507088848886062e-06,
          "ku_time_fraction": 2.321429072900042e-06,
          "s_time_fraction": 0.0
         },
         "3": {
-         "energy_fraction": 2.506710035785801e-06,
+         "energy_fraction": 2.507088848886062e-06,
          "ku_time_fraction": 2.321429072900042e-06,
          "s_time_fraction": 0.0
         }
@@ -8685,22 +8826,22 @@
        "admissible": true,
        "faces": {
         "0": {
-         "energy_fraction": 2.3852342849237677e-06,
+         "energy_fraction": 2.3855947406531586e-06,
          "ku_time_fraction": 2.27807574268188e-06,
          "s_time_fraction": 0.0
         },
         "1": {
-         "energy_fraction": 2.3852342849237677e-06,
+         "energy_fraction": 2.3855947406531586e-06,
          "ku_time_fraction": 2.27807574268188e-06,
          "s_time_fraction": 0.0
         },
         "2": {
-         "energy_fraction": 2.3852342849237677e-06,
+         "energy_fraction": 2.3855947406531586e-06,
          "ku_time_fraction": 2.27807574268188e-06,
          "s_time_fraction": 0.0
         },
         "3": {
-         "energy_fraction": 2.3852342849237677e-06,
+         "energy_fraction": 2.3855947406531586e-06,
          "ku_time_fraction": 2.27807574268188e-06,
          "s_time_fraction": 0.0
         }
@@ -8722,44 +8863,44 @@
       "cluster_tx": "sequential",
       "faces": {
        "0": {
-        "energy_fraction": 2.506710035785801e-06,
+        "energy_fraction": 2.507088848886062e-06,
         "ku_time_fraction": 2.321429072900042e-06,
         "s_time_fraction": 0.0
        },
        "1": {
-        "energy_fraction": 2.506710035785801e-06,
+        "energy_fraction": 2.507088848886062e-06,
         "ku_time_fraction": 2.321429072900042e-06,
         "s_time_fraction": 0.0
        },
        "2": {
-        "energy_fraction": 2.506710035785801e-06,
+        "energy_fraction": 2.507088848886062e-06,
         "ku_time_fraction": 2.321429072900042e-06,
         "s_time_fraction": 0.0
        },
        "3": {
-        "energy_fraction": 2.506710035785801e-06,
+        "energy_fraction": 2.507088848886062e-06,
         "ku_time_fraction": 2.321429072900042e-06,
         "s_time_fraction": 0.0
        }
       },
       "faces_peak": {
        "0": {
-        "energy_fraction": 2.60802273714749e-06,
+        "energy_fraction": 2.6084168605859834e-06,
         "ku_time_fraction": 2.4423814372581443e-06,
         "s_time_fraction": 0.0
        },
        "1": {
-        "energy_fraction": 2.60802273714749e-06,
+        "energy_fraction": 2.6084168605859834e-06,
         "ku_time_fraction": 2.4423814372581443e-06,
         "s_time_fraction": 0.0
        },
        "2": {
-        "energy_fraction": 2.60802273714749e-06,
+        "energy_fraction": 2.6084168605859834e-06,
         "ku_time_fraction": 2.4423814372581443e-06,
         "s_time_fraction": 0.0
        },
        "3": {
-        "energy_fraction": 2.60802273714749e-06,
+        "energy_fraction": 2.6084168605859834e-06,
         "ku_time_fraction": 2.4423814372581443e-06,
         "s_time_fraction": 0.0
        }
@@ -8861,21 +9002,21 @@
     }
    },
    "ship_power": {
-    "backend_heat_MW": 0.4064466351985342,
-    "budget_MW": 77.4,
-    "draw_MW": 3.6245960766855507,
+    "backend_heat_MW": 1.8875101316568785,
+    "budget_MW": 78.86946310499867,
+    "draw_MW": 5.105207884143894,
     "face_loops_heat_MW": 0.8295437255779653,
-    "heat_MW": 1.2359903607764995,
-    "heat_load": 0.03531401030789998,
+    "heat_MW": 2.717053857234844,
+    "heat_load": 0.07763011020670983,
     "heat_rejection_MW": 35.0,
     "heat_status": "OK",
-    "load": 0.04682940667552391,
+    "load": 0.06472984198392916,
     "status": "OK",
     "suggested_allocation_MW": [
-     19.35,
-     19.35,
-     19.35,
-     19.35
+     19.717,
+     19.717,
+     19.717,
+     19.717
     ]
    },
    "targets_view": "nominal",
@@ -9005,7 +9146,7 @@
       "load": 1.0,
       "state": "OK",
       "unit": "s",
-      "value": 62.28444953588903
+      "value": 65.4549343198094
      }
     },
     {
@@ -9068,7 +9209,7 @@
       "load": 1.0,
       "state": "OK",
       "unit": "s",
-      "value": 62.284385638178414
+      "value": 65.45486743060918
      }
     },
     {
@@ -9131,7 +9272,7 @@
       "load": 1.0,
       "state": "OK",
       "unit": "s",
-      "value": 62.284422000917594
+      "value": 65.45490529768722
      }
     },
     {
@@ -9194,7 +9335,7 @@
       "load": 1.0,
       "state": "OK",
       "unit": "s",
-      "value": 62.28441827959975
+      "value": 65.45490164837759
      }
     },
     {
@@ -9257,7 +9398,7 @@
       "load": 1.0,
       "state": "OK",
       "unit": "s",
-      "value": 10.38074158931484
+      "value": 10.909155719968233
      }
     },
     {
@@ -9296,10 +9437,10 @@
      "unit": "",
      "value": 0.9995055903789111,
      "with_reuse": {
-      "load": 0.9909229400989464,
+      "load": 0.9893707232505579,
       "state": "OK",
       "unit": "",
-      "value": 0.9995045385299506
+      "value": 0.9995053146383748
      }
     },
     {
@@ -9307,7 +9448,7 @@
      "id": "CONE_D1.confirmation latency",
      "kind": "spec",
      "limit": 160.0,
-     "load": 0.0006712027027074984,
+     "load": 0.0006711982959738832,
      "note": "95 % quantile",
      "object": "CONE_D1",
      "priority": "P2",
@@ -9315,12 +9456,12 @@
      "state": "OK",
      "step": "4.3",
      "unit": "s",
-     "value": 0.10739243243319975,
+     "value": 0.10739172735582132,
      "with_reuse": {
-      "load": 0.0006733939316063553,
+      "load": 0.0006733474320704398,
       "state": "OK",
       "unit": "s",
-      "value": 0.10774302905701685
+      "value": 0.10773558913127036
      }
     },
     {
@@ -9359,10 +9500,10 @@
      "unit": "",
      "value": 0.9995055903789111,
      "with_reuse": {
-      "load": 0.9909223157577011,
+      "load": 0.9893696117336793,
       "state": "OK",
       "unit": "",
-      "value": 0.9995045388421212
+      "value": 0.9995053151941332
      }
     },
     {
@@ -9370,7 +9511,7 @@
      "id": "CONE_D2.confirmation latency",
      "kind": "spec",
      "limit": 160.0,
-     "load": 0.0006712026987261183,
+     "load": 0.0006711982919925031,
      "note": "95 % quantile",
      "object": "CONE_D2",
      "priority": "P2",
@@ -9378,12 +9519,12 @@
      "state": "OK",
      "step": "4.3",
      "unit": "s",
-     "value": 0.10739243179617892,
+     "value": 0.1073917267188005,
      "with_reuse": {
-      "load": 0.0006733939230723462,
+      "load": 0.000673347423593806,
       "state": "OK",
       "unit": "s",
-      "value": 0.1077430276915754
+      "value": 0.10773558777500897
      }
     },
     {
@@ -9422,10 +9563,10 @@
      "unit": "",
      "value": 0.9995055903789111,
      "with_reuse": {
-      "load": 0.9909226747394343,
+      "load": 0.9893702468747302,
       "state": "OK",
       "unit": "",
-      "value": 0.9995045386626303
+      "value": 0.9995053148765627
      }
     },
     {
@@ -9433,7 +9574,7 @@
      "id": "CONE_D3.confirmation latency",
      "kind": "spec",
      "limit": 160.0,
-     "load": 0.0006712027006260375,
+     "load": 0.0006711982938924224,
      "note": "95 % quantile",
      "object": "CONE_D3",
      "priority": "P2",
@@ -9441,12 +9582,12 @@
      "state": "OK",
      "step": "4.3",
      "unit": "s",
-     "value": 0.107392432100166,
+     "value": 0.10739172702278757,
      "with_reuse": {
-      "load": 0.0006733939276760552,
+      "load": 0.0006733474281665636,
       "state": "OK",
       "unit": "s",
-      "value": 0.10774302842816884
+      "value": 0.10773558850665019
      }
     },
     {
@@ -9485,10 +9626,10 @@
      "unit": "",
      "value": 0.9995055903789111,
      "with_reuse": {
-      "load": 0.9909226279135578,
+      "load": 0.9893701939455136,
       "state": "OK",
       "unit": "",
-      "value": 0.9995045386860433
+      "value": 0.9995053149030273
      }
     },
     {
@@ -9496,7 +9637,7 @@
      "id": "CONE_D4.confirmation latency",
      "kind": "spec",
      "limit": 160.0,
-     "load": 0.0006712027009850351,
+     "load": 0.0006711982942514199,
      "note": "95 % quantile",
      "object": "CONE_D4",
      "priority": "P2",
@@ -9504,12 +9645,12 @@
      "state": "OK",
      "step": "4.3",
      "unit": "s",
-     "value": 0.10739243215760562,
+     "value": 0.10739172708022719,
      "with_reuse": {
-      "load": 0.0006733939277636715,
+      "load": 0.0006733474282535908,
       "state": "OK",
       "unit": "s",
-      "value": 0.10774302844218744
+      "value": 0.10773558852057454
      }
     },
     {
@@ -9548,10 +9689,10 @@
      "unit": "",
      "value": 0.9995008002451744,
      "with_reuse": {
-      "load": 0.9963756121363896,
+      "load": 0.9988042583567437,
       "state": "OK",
       "unit": "",
-      "value": 0.9995018121939319
+      "value": 0.9995005978708217
      }
     },
     {
@@ -9559,7 +9700,7 @@
      "id": "VEILLE_KV.confirmation latency",
      "kind": "spec",
      "limit": 2.0,
-     "load": 0.0033679614206840553,
+     "load": 0.0033480703495497996,
      "note": "95 % quantile",
      "object": "VEILLE_KV",
      "priority": "P2",
@@ -9567,12 +9708,12 @@
      "state": "OK",
      "step": "4.3",
      "unit": "s",
-     "value": 0.006735922841368111,
+     "value": 0.006696140699099599,
      "with_reuse": {
-      "load": 0.0033675837075324167,
+      "load": 0.003347564150137141,
       "state": "OK",
       "unit": "s",
-      "value": 0.0067351674150648334
+      "value": 0.006695128300274282
      }
     },
     {
@@ -9580,7 +9721,7 @@
      "id": "F1.energy",
      "kind": "resource",
      "limit": 1.0,
-     "load": 0.43233721502948935,
+     "load": 0.4693644564999998,
      "note": "",
      "object": "F1",
      "priority": null,
@@ -9588,12 +9729,12 @@
      "state": "OK",
      "step": "5.2",
      "unit": "",
-     "value": 0.43233721502948935,
+     "value": 0.4693644564999998,
      "with_reuse": {
-      "load": 0.8000129090339668,
+      "load": 0.8000304559465728,
       "state": "ALERT",
       "unit": "",
-      "value": 0.8000129090339668
+      "value": 0.8000304559465728
      }
     },
     {
@@ -9611,10 +9752,10 @@
      "unit": "",
      "value": 0.06099961815246405,
      "with_reuse": {
-      "load": 0.11749369836522058,
+      "load": 0.11180419147139692,
       "state": "OK",
       "unit": "",
-      "value": 0.11749369836522058
+      "value": 0.11180419147139692
      }
     },
     {
@@ -9632,10 +9773,10 @@
      "unit": "",
      "value": 0.00023174749550044477,
      "with_reuse": {
-      "load": 0.00027614476723637586,
+      "load": 0.00027377601663980427,
       "state": "OK",
       "unit": "",
-      "value": 0.00027614476723637586
+      "value": 0.00027377601663980427
      }
     },
     {
@@ -9643,7 +9784,7 @@
      "id": "F1.heat",
      "kind": "resource",
      "limit": 1.0,
-     "load": 0.08194488614414433,
+     "load": 0.29492345808332815,
      "note": "",
      "object": "F1",
      "priority": null,
@@ -9651,12 +9792,12 @@
      "state": "OK",
      "step": "4.2",
      "unit": "",
-     "value": 0.08194488614414433,
+     "value": 0.29492345808332815,
      "with_reuse": {
-      "load": 0.11447616056085255,
+      "load": 0.31755919227024826,
       "state": "OK",
       "unit": "",
-      "value": 0.11447616056085255
+      "value": 0.31755919227024826
      }
     },
     {
@@ -9664,7 +9805,7 @@
      "id": "F1.compute",
      "kind": "resource",
      "limit": 1.0,
-     "load": 0.0001546603264587968,
+     "load": 1.9330977099043338e-05,
      "note": "",
      "object": "F1",
      "priority": null,
@@ -9672,12 +9813,12 @@
      "state": "OK",
      "step": "4.4",
      "unit": "",
-     "value": 0.0001546603264587968,
+     "value": 1.9330977099043338e-05,
      "with_reuse": {
-      "load": 0.00029743302019202253,
+      "load": 3.537990222495735e-05,
       "state": "OK",
       "unit": "",
-      "value": 0.00029743302019202253
+      "value": 3.537990222495735e-05
      }
     },
     {
@@ -9685,7 +9826,7 @@
      "id": "F1.memory",
      "kind": "resource",
      "limit": 1.0,
-     "load": 0.0003185001153028434,
+     "load": 0.0001592500576514217,
      "note": "",
      "object": "F1",
      "priority": null,
@@ -9693,12 +9834,12 @@
      "state": "OK",
      "step": "4.4",
      "unit": "",
-     "value": 0.0003185001153028434,
+     "value": 0.0001592500576514217,
      "with_reuse": {
-      "load": 0.0006169993346056868,
+      "load": 0.0003084996673028434,
       "state": "OK",
       "unit": "",
-      "value": 0.0006169993346056868
+      "value": 0.0003084996673028434
      }
     },
     {
@@ -9706,7 +9847,7 @@
      "id": "F1.memory bandwidth",
      "kind": "resource",
      "limit": 1.0,
-     "load": 0.046319097092172835,
+     "load": 0.004631909709217283,
      "note": "",
      "object": "F1",
      "priority": null,
@@ -9714,12 +9855,12 @@
      "state": "OK",
      "step": "4.4",
      "unit": "",
-     "value": 0.046319097092172835,
+     "value": 0.004631909709217283,
      "with_reuse": {
-      "load": 0.08923132515296332,
+      "load": 0.008491009421138016,
       "state": "OK",
       "unit": "",
-      "value": 0.08923132515296332
+      "value": 0.008491009421138016
      }
     },
     {
@@ -9727,7 +9868,7 @@
      "id": "F1.S beams",
      "kind": "resource",
      "limit": 1.0,
-     "load": 0.02390233682406358,
+     "load": 0.007967445608021194,
      "note": "",
      "object": "F1",
      "priority": null,
@@ -9735,12 +9876,12 @@
      "state": "OK",
      "step": "4.4",
      "unit": "",
-     "value": 0.02390233682406358,
+     "value": 0.007967445608021194,
      "with_reuse": {
-      "load": 0.04780467364812716,
+      "load": 0.01593489121604239,
       "state": "OK",
       "unit": "",
-      "value": 0.04780467364812716
+      "value": 0.01593489121604239
      }
     },
     {
@@ -9852,8 +9993,8 @@
      "family": "face",
      "id": "F1.processing power",
      "kind": "resource",
-     "limit": 50.0,
-     "load": 0.20019766776806733,
+     "limit": 400.0,
+     "load": 0.20002470847100842,
      "note": "",
      "object": "F1",
      "priority": null,
@@ -9861,12 +10002,12 @@
      "state": "OK",
      "step": "4.4",
      "unit": "kW",
-     "value": 10.009883388403367,
+     "value": 80.00988338840337,
      "with_reuse": {
-      "load": 0.20038036679657098,
+      "load": 0.2000452487793995,
       "state": "OK",
       "unit": "kW",
-      "value": 10.019018339828548
+      "value": 80.0180995117598
      }
     },
     {
@@ -9874,7 +10015,7 @@
      "id": "F1.storage (observation)",
      "kind": "resource",
      "limit": 4.0,
-     "load": 0.0012104440671933925,
+     "load": 0.0012629440671933926,
      "note": "",
      "object": "F1",
      "priority": null,
@@ -9882,12 +10023,12 @@
      "state": "OK",
      "step": "4.1",
      "unit": "MJ",
-     "value": 0.00484177626877357,
+     "value": 0.00505177626877357,
      "with_reuse": {
-      "load": 0.0012106537704309433,
+      "load": 0.0012631326755773067,
       "state": "OK",
       "unit": "MJ",
-      "value": 0.004842615081723773
+      "value": 0.005052530702309227
      }
     },
     {
@@ -9896,19 +10037,19 @@
      "kind": "spec",
      "limit": 4.0,
      "load": null,
-     "note": "scheduler rule: a revisit packed together would exhaust the storage, spread (at most 0.32 s contiguous at peak power)",
+     "note": "scheduler rule: a revisit packed together would exhaust the storage, spread (at most 0.31 s contiguous at peak power)",
      "object": "F1",
      "priority": null,
      "quantity": "storage (burst)",
      "state": "OK",
      "step": "4.1",
      "unit": "MJ",
-     "value": 76.67897737608843,
+     "value": 79.23796636753262,
      "with_reuse": {
       "load": null,
       "state": "OK",
       "unit": "MJ",
-      "value": 76.825688307147
+      "value": 79.31147328176998
      }
     },
     {
@@ -9964,7 +10105,7 @@
      "id": "F2.energy",
      "kind": "resource",
      "limit": 1.0,
-     "load": 0.4323372146734299,
+     "load": 0.46936445614394035,
      "note": "",
      "object": "F2",
      "priority": null,
@@ -9972,12 +10113,12 @@
      "state": "OK",
      "step": "5.2",
      "unit": "",
-     "value": 0.4323372146734299,
+     "value": 0.46936445614394035,
      "with_reuse": {
-      "load": 0.8000129090069332,
+      "load": 0.8000304558862096,
       "state": "ALERT",
       "unit": "",
-      "value": 0.8000129090069332
+      "value": 0.8000304558862096
      }
     },
     {
@@ -9995,10 +10136,10 @@
      "unit": "",
      "value": 0.06099961815259801,
      "with_reuse": {
-      "load": 0.11749369847903408,
+      "load": 0.11180419157927739,
       "state": "OK",
       "unit": "",
-      "value": 0.11749369847903408
+      "value": 0.11180419157927739
      }
     },
     {
@@ -10016,10 +10157,10 @@
      "unit": "",
      "value": 0.0002317474448398667,
      "with_reuse": {
-      "load": 0.00027614465169499525,
+      "load": 0.00027377590261037227,
       "state": "OK",
       "unit": "",
-      "value": 0.00027614465169499525
+      "value": 0.00027377590261037227
      }
     },
     {
@@ -10027,7 +10168,7 @@
      "id": "F2.heat",
      "kind": "resource",
      "limit": 1.0,
-     "load": 0.08194488611262674,
+     "load": 0.294923458058902,
      "note": "",
      "object": "F2",
      "priority": null,
@@ -10035,12 +10176,12 @@
      "state": "OK",
      "step": "4.2",
      "unit": "",
-     "value": 0.08194488611262674,
+     "value": 0.294923458058902,
      "with_reuse": {
-      "load": 0.11447616049329525,
+      "load": 0.31755919221824336,
       "state": "OK",
       "unit": "",
-      "value": 0.11447616049329525
+      "value": 0.31755919221824336
      }
     },
     {
@@ -10048,7 +10189,7 @@
      "id": "F2.compute",
      "kind": "resource",
      "limit": 1.0,
-     "load": 0.00015466032572874507,
+     "load": 1.9330977007794647e-05,
      "note": "",
      "object": "F2",
      "priority": null,
@@ -10056,12 +10197,12 @@
      "state": "OK",
      "step": "4.4",
      "unit": "",
-     "value": 0.00015466032572874507,
+     "value": 1.9330977007794647e-05,
      "with_reuse": {
-      "load": 0.00029743301894983275,
+      "load": 3.537990206888866e-05,
       "state": "OK",
       "unit": "",
-      "value": 0.00029743301894983275
+      "value": 3.537990206888866e-05
      }
     },
     {
@@ -10069,7 +10210,7 @@
      "id": "F2.memory",
      "kind": "resource",
      "limit": 1.0,
-     "load": 0.0003185001153028434,
+     "load": 0.0001592500576514217,
      "note": "",
      "object": "F2",
      "priority": null,
@@ -10077,12 +10218,12 @@
      "state": "OK",
      "step": "4.4",
      "unit": "",
-     "value": 0.0003185001153028434,
+     "value": 0.0001592500576514217,
      "with_reuse": {
-      "load": 0.0006169993346056868,
+      "load": 0.0003084996673028434,
       "state": "OK",
       "unit": "",
-      "value": 0.0006169993346056868
+      "value": 0.0003084996673028434
      }
     },
     {
@@ -10090,7 +10231,7 @@
      "id": "F2.memory bandwidth",
      "kind": "resource",
      "limit": 1.0,
-     "load": 0.04631909708039918,
+     "load": 0.0046319097080399175,
      "note": "",
      "object": "F2",
      "priority": null,
@@ -10098,12 +10239,12 @@
      "state": "OK",
      "step": "4.4",
      "unit": "",
-     "value": 0.04631909708039918,
+     "value": 0.0046319097080399175,
      "with_reuse": {
-      "load": 0.08923132565239095,
+      "load": 0.00849100946836226,
       "state": "OK",
       "unit": "",
-      "value": 0.08923132565239095
+      "value": 0.00849100946836226
      }
     },
     {
@@ -10111,7 +10252,7 @@
      "id": "F2.S beams",
      "kind": "resource",
      "limit": 1.0,
-     "load": 0.02390233682406358,
+     "load": 0.007967445608021194,
      "note": "",
      "object": "F2",
      "priority": null,
@@ -10119,12 +10260,12 @@
      "state": "OK",
      "step": "4.4",
      "unit": "",
-     "value": 0.02390233682406358,
+     "value": 0.007967445608021194,
      "with_reuse": {
-      "load": 0.04780467364812716,
+      "load": 0.01593489121604239,
       "state": "OK",
       "unit": "",
-      "value": 0.04780467364812716
+      "value": 0.01593489121604239
      }
     },
     {
@@ -10236,8 +10377,8 @@
      "family": "face",
      "id": "F2.processing power",
      "kind": "resource",
-     "limit": 50.0,
-     "load": 0.20019766776746464,
+     "limit": 400.0,
+     "load": 0.20002470847093307,
      "note": "",
      "object": "F2",
      "priority": null,
@@ -10245,12 +10386,12 @@
      "state": "OK",
      "step": "4.4",
      "unit": "kW",
-     "value": 10.009883388373233,
+     "value": 80.00988338837323,
      "with_reuse": {
-      "load": 0.20038036679637453,
+      "load": 0.2000452487793689,
       "state": "OK",
       "unit": "kW",
-      "value": 10.019018339818727
+      "value": 80.01809951174756
      }
     },
     {
@@ -10258,7 +10399,7 @@
      "id": "F2.storage (observation)",
      "kind": "resource",
      "limit": 4.0,
-     "load": 0.0012104440706372905,
+     "load": 0.0012629440706372905,
      "note": "",
      "object": "F2",
      "priority": null,
@@ -10266,12 +10407,12 @@
      "state": "OK",
      "step": "4.1",
      "unit": "MJ",
-     "value": 0.004841776282549162,
+     "value": 0.005051776282549162,
      "with_reuse": {
-      "load": 0.0012106537738744373,
+      "load": 0.0012631326790208059,
       "state": "OK",
       "unit": "MJ",
-      "value": 0.004842615095497749
+      "value": 0.0050525307160832235
      }
     },
     {
@@ -10280,19 +10421,19 @@
      "kind": "spec",
      "limit": 4.0,
      "load": null,
-     "note": "scheduler rule: a revisit packed together would exhaust the storage, spread (at most 0.32 s contiguous at peak power)",
+     "note": "scheduler rule: a revisit packed together would exhaust the storage, spread (at most 0.31 s contiguous at peak power)",
      "object": "F2",
      "priority": null,
      "quantity": "storage (burst)",
      "state": "OK",
      "step": "4.1",
      "unit": "MJ",
-     "value": 76.67897730555764,
+     "value": 79.23796629500387,
      "with_reuse": {
       "load": null,
       "state": "OK",
       "unit": "MJ",
-      "value": 76.82560941306237
+      "value": 79.31139214814883
      }
     },
     {
@@ -10348,7 +10489,7 @@
      "id": "F3.energy",
      "kind": "resource",
      "limit": 1.0,
-     "load": 0.4323372148554849,
+     "load": 0.4693644563259954,
      "note": "",
      "object": "F3",
      "priority": null,
@@ -10356,12 +10497,12 @@
      "state": "OK",
      "step": "5.2",
      "unit": "",
-     "value": 0.4323372148554849,
+     "value": 0.4693644563259954,
      "with_reuse": {
-      "load": 0.8000129090232028,
+      "load": 0.8000304559225245,
       "state": "ALERT",
       "unit": "",
-      "value": 0.8000129090232028
+      "value": 0.8000304559225245
      }
     },
     {
@@ -10379,10 +10520,10 @@
      "unit": "",
      "value": 0.060999618154408075,
      "with_reuse": {
-      "load": 0.1174936984178996,
+      "load": 0.11180419152166192,
       "state": "OK",
       "unit": "",
-      "value": 0.1174936984178996
+      "value": 0.11180419152166192
      }
     },
     {
@@ -10400,10 +10541,10 @@
      "unit": "",
      "value": 0.00023174746901515294,
      "with_reuse": {
-      "load": 0.0002761447140243047,
+      "load": 0.0002737759641240544,
       "state": "OK",
       "unit": "",
-      "value": 0.0002761447140243047
+      "value": 0.0002737759641240544
      }
     },
     {
@@ -10411,7 +10552,7 @@
      "id": "F3.heat",
      "kind": "resource",
      "limit": 1.0,
-     "load": 0.08194488612766697,
+     "load": 0.29492345807055825,
      "note": "",
      "object": "F3",
      "priority": null,
@@ -10419,12 +10560,12 @@
      "state": "OK",
      "step": "4.2",
      "unit": "",
-     "value": 0.08194488612766697,
+     "value": 0.29492345807055825,
      "with_reuse": {
-      "load": 0.11447616052973932,
+      "load": 0.3175591922462976,
       "state": "OK",
       "unit": "",
-      "value": 0.11447616052973932
+      "value": 0.3175591922462976
      }
     },
     {
@@ -10432,7 +10573,7 @@
      "id": "F3.compute",
      "kind": "resource",
      "limit": 1.0,
-     "load": 0.0001546603260771266,
+     "load": 1.9330977051338632e-05,
      "note": "",
      "object": "F3",
      "priority": null,
@@ -10440,12 +10581,12 @@
      "state": "OK",
      "step": "4.4",
      "unit": "",
-     "value": 0.0001546603260771266,
+     "value": 1.9330977051338632e-05,
      "with_reuse": {
-      "load": 0.00029743301961037506,
+      "load": 3.53799021520619e-05,
       "state": "OK",
       "unit": "",
-      "value": 0.00029743301961037506
+      "value": 3.53799021520619e-05
      }
     },
     {
@@ -10453,7 +10594,7 @@
      "id": "F3.memory",
      "kind": "resource",
      "limit": 1.0,
-     "load": 0.0003185001153028434,
+     "load": 0.0001592500576514217,
      "note": "",
      "object": "F3",
      "priority": null,
@@ -10461,12 +10602,12 @@
      "state": "OK",
      "step": "4.4",
      "unit": "",
-     "value": 0.0003185001153028434,
+     "value": 0.0001592500576514217,
      "with_reuse": {
-      "load": 0.0006169993346056868,
+      "load": 0.0003084996673028434,
       "state": "OK",
       "unit": "",
-      "value": 0.0006169993346056868
+      "value": 0.0003084996673028434
      }
     },
     {
@@ -10474,7 +10615,7 @@
      "id": "F3.memory bandwidth",
      "kind": "resource",
      "limit": 1.0,
-     "load": 0.04631909708601758,
+     "load": 0.004631909708601758,
      "note": "",
      "object": "F3",
      "priority": null,
@@ -10482,12 +10623,12 @@
      "state": "OK",
      "step": "4.4",
      "unit": "",
-     "value": 0.04631909708601758,
+     "value": 0.004631909708601758,
      "with_reuse": {
-      "load": 0.0892313253674303,
+      "load": 0.00849100944156099,
       "state": "OK",
       "unit": "",
-      "value": 0.0892313253674303
+      "value": 0.00849100944156099
      }
     },
     {
@@ -10495,7 +10636,7 @@
      "id": "F3.S beams",
      "kind": "resource",
      "limit": 1.0,
-     "load": 0.02390233682406358,
+     "load": 0.007967445608021194,
      "note": "",
      "object": "F3",
      "priority": null,
@@ -10503,12 +10644,12 @@
      "state": "OK",
      "step": "4.4",
      "unit": "",
-     "value": 0.02390233682406358,
+     "value": 0.007967445608021194,
      "with_reuse": {
-      "load": 0.04780467364812716,
+      "load": 0.01593489121604239,
       "state": "OK",
       "unit": "",
-      "value": 0.04780467364812716
+      "value": 0.01593489121604239
      }
     },
     {
@@ -10620,8 +10761,8 @@
      "family": "face",
      "id": "F3.processing power",
      "kind": "resource",
-     "limit": 50.0,
-     "load": 0.20019766776775225,
+     "limit": 400.0,
+     "load": 0.20002470847096906,
      "note": "",
      "object": "F3",
      "priority": null,
@@ -10629,12 +10770,12 @@
      "state": "OK",
      "step": "4.4",
      "unit": "kW",
-     "value": 10.009883388387612,
+     "value": 80.00988338838762,
      "with_reuse": {
-      "load": 0.20038036679644808,
+      "load": 0.20004524877938198,
       "state": "OK",
       "unit": "kW",
-      "value": 10.019018339822404
+      "value": 80.0180995117528
      }
     },
     {
@@ -10642,7 +10783,7 @@
      "id": "F3.storage (observation)",
      "kind": "resource",
      "limit": 4.0,
-     "load": 0.001210444117176606,
+     "load": 0.001262944117176606,
      "note": "",
      "object": "F3",
      "priority": null,
@@ -10650,12 +10791,12 @@
      "state": "OK",
      "step": "4.1",
      "unit": "MJ",
-     "value": 0.004841776468706424,
+     "value": 0.005051776468706424,
      "with_reuse": {
-      "load": 0.001210653820413993,
+      "load": 0.0012631327255603585,
       "state": "OK",
       "unit": "MJ",
-      "value": 0.004842615281655972
+      "value": 0.005052530902241434
      }
     },
     {
@@ -10664,19 +10805,19 @@
      "kind": "spec",
      "limit": 4.0,
      "load": null,
-     "note": "scheduler rule: a revisit packed together would exhaust the storage, spread (at most 0.32 s contiguous at peak power)",
+     "note": "scheduler rule: a revisit packed together would exhaust the storage, spread (at most 0.31 s contiguous at peak power)",
      "object": "F3",
      "priority": null,
      "quantity": "storage (burst)",
      "state": "OK",
      "step": "4.1",
      "unit": "MJ",
-     "value": 76.67897733921501,
+     "value": 79.23796632961466,
      "with_reuse": {
       "load": null,
       "state": "OK",
       "unit": "MJ",
-      "value": 76.8256543075729
+      "value": 79.3114380769818
      }
     },
     {
@@ -10732,7 +10873,7 @@
      "id": "F4.energy",
      "kind": "resource",
      "limit": 1.0,
-     "load": 0.432337214860324,
+     "load": 0.4693644563308344,
      "note": "",
      "object": "F4",
      "priority": null,
@@ -10740,12 +10881,12 @@
      "state": "OK",
      "step": "5.2",
      "unit": "",
-     "value": 0.432337214860324,
+     "value": 0.4693644563308344,
      "with_reuse": {
-      "load": 0.8000129090212584,
+      "load": 0.8000304559182742,
       "state": "ALERT",
       "unit": "",
-      "value": 0.8000129090212584
+      "value": 0.8000304559182742
      }
     },
     {
@@ -10763,10 +10904,10 @@
      "unit": "",
      "value": 0.060999618150188055,
      "with_reuse": {
-      "load": 0.11749369841638244,
+      "load": 0.11180419151979756,
       "state": "OK",
       "unit": "",
-      "value": 0.11749369841638244
+      "value": 0.11180419151979756
      }
     },
     {
@@ -10784,10 +10925,10 @@
      "unit": "",
      "value": 0.00023174747358317385,
      "with_reuse": {
-      "load": 0.00027614471521053525,
+      "load": 0.0002737759652947621,
       "state": "OK",
       "unit": "",
-      "value": 0.00027614471521053525
+      "value": 0.0002737759652947621
      }
     },
     {
@@ -10795,7 +10936,7 @@
      "id": "F4.heat",
      "kind": "resource",
      "limit": 1.0,
-     "load": 0.08194488613050888,
+     "load": 0.2949234580727607,
      "note": "",
      "object": "F4",
      "priority": null,
@@ -10803,12 +10944,12 @@
      "state": "OK",
      "step": "4.2",
      "unit": "",
-     "value": 0.08194488613050888,
+     "value": 0.2949234580727607,
      "with_reuse": {
-      "load": 0.11447616053043293,
+      "load": 0.3175591922468315,
       "state": "OK",
       "unit": "",
-      "value": 0.11447616053043293
+      "value": 0.3175591922468315
      }
     },
     {
@@ -10816,7 +10957,7 @@
      "id": "F4.compute",
      "kind": "resource",
      "limit": 1.0,
-     "load": 0.00015466032614295472,
+     "load": 1.9330977059566446e-05,
      "note": "",
      "object": "F4",
      "priority": null,
@@ -10824,12 +10965,12 @@
      "state": "OK",
      "step": "4.4",
      "unit": "",
-     "value": 0.00015466032614295472,
+     "value": 1.9330977059566446e-05,
      "with_reuse": {
-      "load": 0.000297433019645242,
+      "load": 3.537990215614102e-05,
       "state": "OK",
       "unit": "",
-      "value": 0.000297433019645242
+      "value": 3.537990215614102e-05
      }
     },
     {
@@ -10837,7 +10978,7 @@
      "id": "F4.memory",
      "kind": "resource",
      "limit": 1.0,
-     "load": 0.0003185001153028434,
+     "load": 0.0001592500576514217,
      "note": "",
      "object": "F4",
      "priority": null,
@@ -10845,12 +10986,12 @@
      "state": "OK",
      "step": "4.4",
      "unit": "",
-     "value": 0.0003185001153028434,
+     "value": 0.0001592500576514217,
      "with_reuse": {
-      "load": 0.0006169993346056868,
+      "load": 0.0003084996673028434,
       "state": "OK",
       "unit": "",
-      "value": 0.0006169993346056868
+      "value": 0.0003084996673028434
      }
     },
     {
@@ -10858,7 +10999,7 @@
      "id": "F4.memory bandwidth",
      "kind": "resource",
      "limit": 1.0,
-     "load": 0.0463190970870792,
+     "load": 0.0046319097087079205,
      "note": "",
      "object": "F4",
      "priority": null,
@@ -10866,12 +11007,12 @@
      "state": "OK",
      "step": "4.4",
      "unit": "",
-     "value": 0.0463190970870792,
+     "value": 0.0046319097087079205,
      "with_reuse": {
-      "load": 0.08923132539824513,
+      "load": 0.008491009444299922,
       "state": "OK",
       "unit": "",
-      "value": 0.08923132539824513
+      "value": 0.008491009444299922
      }
     },
     {
@@ -10879,7 +11020,7 @@
      "id": "F4.S beams",
      "kind": "resource",
      "limit": 1.0,
-     "load": 0.02390233682406358,
+     "load": 0.007967445608021194,
      "note": "",
      "object": "F4",
      "priority": null,
@@ -10887,12 +11028,12 @@
      "state": "OK",
      "step": "4.4",
      "unit": "",
-     "value": 0.02390233682406358,
+     "value": 0.007967445608021194,
      "with_reuse": {
-      "load": 0.04780467364812716,
+      "load": 0.01593489121604239,
       "state": "OK",
       "unit": "",
-      "value": 0.04780467364812716
+      "value": 0.01593489121604239
      }
     },
     {
@@ -11004,8 +11145,8 @@
      "family": "face",
      "id": "F4.processing power",
      "kind": "resource",
-     "limit": 50.0,
-     "load": 0.2001976677678066,
+     "limit": 400.0,
+     "load": 0.2000247084709758,
      "note": "",
      "object": "F4",
      "priority": null,
@@ -11013,12 +11154,12 @@
      "state": "OK",
      "step": "4.4",
      "unit": "kW",
-     "value": 10.00988338839033,
+     "value": 80.00988338839032,
      "with_reuse": {
-      "load": 0.20038036679652513,
+      "load": 0.20004524877939073,
       "state": "OK",
       "unit": "kW",
-      "value": 10.019018339826257
+      "value": 80.01809951175629
      }
     },
     {
@@ -11026,7 +11167,7 @@
      "id": "F4.storage (observation)",
      "kind": "resource",
      "limit": 4.0,
-     "load": 0.0012104440086745081,
+     "load": 0.001262944008674508,
      "note": "",
      "object": "F4",
      "priority": null,
@@ -11034,12 +11175,12 @@
      "state": "OK",
      "step": "4.1",
      "unit": "MJ",
-     "value": 0.0048417760346980325,
+     "value": 0.005051776034698032,
      "with_reuse": {
-      "load": 0.0012106537119118707,
+      "load": 0.0012631326170582362,
       "state": "OK",
       "unit": "MJ",
-      "value": 0.004842614847647483
+      "value": 0.005052530468232945
      }
     },
     {
@@ -11048,19 +11189,19 @@
      "kind": "spec",
      "limit": 4.0,
      "load": null,
-     "note": "scheduler rule: a revisit packed together would exhaust the storage, spread (at most 0.32 s contiguous at peak power)",
+     "note": "scheduler rule: a revisit packed together would exhaust the storage, spread (at most 0.31 s contiguous at peak power)",
      "object": "F4",
      "priority": null,
      "quantity": "storage (burst)",
      "state": "OK",
      "step": "4.1",
      "unit": "MJ",
-     "value": 76.67897734557472,
+     "value": 79.23796633615453,
      "with_reuse": {
       "load": null,
       "state": "OK",
       "unit": "MJ",
-      "value": 76.8256497182635
+      "value": 79.3114336559934
      }
     },
     {
@@ -11115,8 +11256,8 @@
      "family": "ship",
      "id": "ship.energy",
      "kind": "resource",
-     "limit": 77.4,
-     "load": 0.04468601703924362,
+     "limit": 78.86946310499867,
+     "load": 0.047609245743217905,
      "note": "",
      "object": "ship",
      "priority": null,
@@ -11124,12 +11265,12 @@
      "state": "OK",
      "step": "5.2",
      "unit": "MW",
-     "value": 3.458697718837456,
+     "value": 3.7549156506015398,
      "with_reuse": {
-      "load": 0.08268867276706358,
+      "load": 0.08114983157456693,
       "state": "OK",
       "unit": "MW",
-      "value": 6.400103272170722
+      "value": 6.400243647347162
      }
     },
     {
@@ -11137,7 +11278,7 @@
      "id": "ship.heat rejection",
      "kind": "resource",
      "limit": 35.0,
-     "load": 0.03531401030789998,
+     "load": 0.07763011020670983,
      "note": "",
      "object": "ship",
      "priority": null,
@@ -11145,12 +11286,12 @@
      "state": "OK",
      "step": "4.2",
      "unit": "MW",
-     "value": 1.2359903607764995,
+     "value": 2.717053857234844,
      "with_reuse": {
-      "load": 0.0560613200312548,
+      "load": 0.09628308007965822,
       "state": "OK",
       "unit": "MW",
-      "value": 1.9621462010939181
+      "value": 3.369907802788038
      }
     },
     {
@@ -11200,7 +11341,7 @@
      "id": "CONE_D1.confirmation latency at the peak",
      "kind": "spec",
      "limit": 160.0,
-     "load": 0.000671225330097535,
+     "load": 0.0006712209233633935,
      "note": "95 % quantile, every true detection of the peak confirmed",
      "object": "CONE_D1",
      "priority": "P2",
@@ -11208,14 +11349,14 @@
      "state": "OK",
      "step": "4.3",
      "unit": "s",
-     "value": 0.1073960528156056
+     "value": 0.10739534773814295
     },
     {
      "family": "peak",
      "id": "CONE_D2.confirmation latency at the peak",
      "kind": "spec",
      "limit": 160.0,
-     "load": 0.0006712253260940173,
+     "load": 0.0006712209193598757,
      "note": "95 % quantile, every true detection of the peak confirmed",
      "object": "CONE_D2",
      "priority": "P2",
@@ -11223,14 +11364,14 @@
      "state": "OK",
      "step": "4.3",
      "unit": "s",
-     "value": 0.10739605217504276
+     "value": 0.10739534709758011
     },
     {
      "family": "peak",
      "id": "CONE_D3.confirmation latency at the peak",
      "kind": "spec",
      "limit": 160.0,
-     "load": 0.0006712253280045006,
+     "load": 0.000671220921270359,
      "note": "95 % quantile, every true detection of the peak confirmed",
      "object": "CONE_D3",
      "priority": "P2",
@@ -11238,14 +11379,14 @@
      "state": "OK",
      "step": "4.3",
      "unit": "s",
-     "value": 0.1073960524807201
+     "value": 0.10739534740325744
     },
     {
      "family": "peak",
      "id": "CONE_D4.confirmation latency at the peak",
      "kind": "spec",
      "limit": 160.0,
-     "load": 0.0006712253283654943,
+     "load": 0.0006712209216313528,
      "note": "95 % quantile, every true detection of the peak confirmed",
      "object": "CONE_D4",
      "priority": "P2",
@@ -11253,14 +11394,14 @@
      "state": "OK",
      "step": "4.3",
      "unit": "s",
-     "value": 0.10739605253847909
+     "value": 0.10739534746101644
     },
     {
      "family": "peak",
      "id": "VEILLE_KV.confirmation latency at the peak",
      "kind": "spec",
      "limit": 2.0,
-     "load": 0.003367516801895991,
+     "load": 0.0033476257283857587,
      "note": "95 % quantile, every true detection of the peak confirmed",
      "object": "VEILLE_KV",
      "priority": "P2",
@@ -11268,7 +11409,7 @@
      "state": "OK",
      "step": "4.3",
      "unit": "s",
-     "value": 0.006735033603791982
+     "value": 0.0066952514567715175
     }
    ],
    "counts": {
@@ -11279,28 +11420,28 @@
    },
    "faces": {
     "0": {
-     "load": 0.43233721502948935,
+     "load": 0.4693644564999998,
      "resource": "energy",
      "state": "OK"
     },
     "1": {
-     "load": 0.4323372146734299,
+     "load": 0.46936445614394035,
      "resource": "energy",
      "state": "OK"
     },
     "2": {
-     "load": 0.4323372148554849,
+     "load": 0.4693644563259954,
      "resource": "energy",
      "state": "OK"
     },
     "3": {
-     "load": 0.432337214860324,
+     "load": 0.4693644563308344,
      "resource": "energy",
      "state": "OK"
     }
    },
    "limiting": {
-    "load": 0.43233721502948935,
+    "load": 0.4693644564999998,
     "object": "F1",
     "resource": "energy",
     "state": "OK"
@@ -11312,14 +11453,14 @@
    "overlap": [
     {
      "energy_on": "face",
-     "energy_other_MW": 0.4105656550901586,
-     "energy_own_MW": 0.180412905421785,
-     "energy_own_reach_MW": 0.1526075685165089,
+     "energy_other_MW": 0.4105656550901585,
+     "energy_own_MW": 0.18041290542178495,
+     "energy_own_reach_MW": 0.15260756851650892,
      "face": "F1",
-     "margin_energy_MW": 0.7353255706531403,
+     "margin_energy_MW": 0.6612710877121194,
      "margin_s_time": 0.739000381847402,
      "neighbour": "F2",
-     "relief_energy": 0.07630378425825445,
+     "relief_energy": 0.07630378425825446,
      "relief_s_time": 0.012431639742660568,
      "s_time_other": 0.033470621500787764,
      "s_time_own": 0.014697118325860735,
@@ -11331,10 +11472,10 @@
     {
      "energy_on": "face",
      "energy_other_MW": 5.636756587059063e-06,
-     "energy_own_MW": 0.0003913954917950596,
+     "energy_own_MW": 0.00039139549179505954,
      "energy_own_reach_MW": 0.0,
      "face": "F1",
-     "margin_energy_MW": 0.7353255702890303,
+     "margin_energy_MW": 0.6612710873480093,
      "margin_s_time": 0.7390003818455919,
      "neighbour": "F3",
      "relief_energy": 0.0,
@@ -11348,14 +11489,14 @@
     },
     {
      "energy_on": "face",
-     "energy_other_MW": 0.4105656550901582,
-     "energy_own_MW": 0.18041290542178506,
-     "energy_own_reach_MW": 0.1526075685165089,
+     "energy_other_MW": 0.4105656550901581,
+     "energy_own_MW": 0.18041290542178504,
+     "energy_own_reach_MW": 0.15260756851650892,
      "face": "F1",
-     "margin_energy_MW": 0.7353255702793521,
+     "margin_energy_MW": 0.6612710873383313,
      "margin_s_time": 0.739000381849812,
      "neighbour": "F4",
-     "relief_energy": 0.07630378425825445,
+     "relief_energy": 0.07630378425825446,
      "relief_s_time": 0.012431639742660568,
      "s_time_other": 0.03347062150078774,
      "s_time_own": 0.01469711832586074,
@@ -11370,7 +11511,7 @@
      "energy_own_MW": 0.18041290542330243,
      "energy_own_reach_MW": 0.15260756851736307,
      "face": "F2",
-     "margin_energy_MW": 0.7353255699410214,
+     "margin_energy_MW": 0.6612710870000005,
      "margin_s_time": 0.739000381847536,
      "neighbour": "F1",
      "relief_energy": 0.07630378425868153,
@@ -11384,11 +11525,11 @@
     },
     {
      "energy_on": "face",
-     "energy_other_MW": 0.4105656550912654,
+     "energy_other_MW": 0.41056565509126536,
      "energy_own_MW": 0.18041290542330243,
      "energy_own_reach_MW": 0.15260756851736307,
      "face": "F2",
-     "margin_energy_MW": 0.7353255702890303,
+     "margin_energy_MW": 0.6612710873480093,
      "margin_s_time": 0.7390003818455919,
      "neighbour": "F3",
      "relief_energy": 0.07630378425868153,
@@ -11402,11 +11543,11 @@
     },
     {
      "energy_on": "face",
-     "energy_other_MW": 5.636756600197686e-06,
+     "energy_other_MW": 5.636756600197685e-06,
      "energy_own_MW": 0.00039139549270710813,
      "energy_own_reach_MW": 0.0,
      "face": "F2",
-     "margin_energy_MW": 0.7353255702793521,
+     "margin_energy_MW": 0.6612710873383313,
      "margin_s_time": 0.739000381849812,
      "neighbour": "F4",
      "relief_energy": 0.0,
@@ -11420,11 +11561,11 @@
     },
     {
      "energy_on": "face",
-     "energy_other_MW": 5.636756777728438e-06,
-     "energy_own_MW": 0.0003913955050308212,
+     "energy_other_MW": 5.6367567777284375e-06,
+     "energy_own_MW": 0.00039139550503082115,
      "energy_own_reach_MW": 0.0,
      "face": "F3",
-     "margin_energy_MW": 0.7353255699410214,
+     "margin_energy_MW": 0.6612710870000005,
      "margin_s_time": 0.739000381847536,
      "neighbour": "F1",
      "relief_energy": 0.0,
@@ -11439,10 +11580,10 @@
     {
      "energy_on": "face",
      "energy_other_MW": 0.4105656551062196,
-     "energy_own_MW": 0.1804129054438066,
+     "energy_own_MW": 0.18041290544380656,
      "energy_own_reach_MW": 0.15260756852890442,
      "face": "F3",
-     "margin_energy_MW": 0.7353255706531403,
+     "margin_energy_MW": 0.6612710877121194,
      "margin_s_time": 0.739000381847402,
      "neighbour": "F2",
      "relief_energy": 0.07630378426445221,
@@ -11456,11 +11597,11 @@
     },
     {
      "energy_on": "face",
-     "energy_other_MW": 0.41056565510621995,
-     "energy_own_MW": 0.1804129054438066,
+     "energy_other_MW": 0.4105656551062199,
+     "energy_own_MW": 0.18041290544380656,
      "energy_own_reach_MW": 0.1526075685289044,
      "face": "F3",
-     "margin_energy_MW": 0.7353255702793521,
+     "margin_energy_MW": 0.6612710873383313,
      "margin_s_time": 0.739000381849812,
      "neighbour": "F4",
      "relief_energy": 0.0763037842644522,
@@ -11474,11 +11615,11 @@
     },
     {
      "energy_on": "face",
-     "energy_other_MW": 0.4105656550713546,
-     "energy_own_MW": 0.18041290539600288,
+     "energy_other_MW": 0.4105656550713545,
+     "energy_own_MW": 0.18041290539600285,
      "energy_own_reach_MW": 0.15260756850199672,
      "face": "F4",
-     "margin_energy_MW": 0.7353255699410214,
+     "margin_energy_MW": 0.6612710870000005,
      "margin_s_time": 0.739000381847536,
      "neighbour": "F1",
      "relief_energy": 0.07630378425099836,
@@ -11493,10 +11634,10 @@
     {
      "energy_on": "face",
      "energy_other_MW": 5.636756363830333e-06,
-     "energy_own_MW": 0.00039139547629911506,
+     "energy_own_MW": 0.000391395476299115,
      "energy_own_reach_MW": 0.0,
      "face": "F4",
-     "margin_energy_MW": 0.7353255706531403,
+     "margin_energy_MW": 0.6612710877121194,
      "margin_s_time": 0.739000381847402,
      "neighbour": "F2",
      "relief_energy": 0.0,
@@ -11510,14 +11651,14 @@
     },
     {
      "energy_on": "face",
-     "energy_other_MW": 0.41056565507135445,
+     "energy_other_MW": 0.41056565507135434,
      "energy_own_MW": 0.18041290539600294,
-     "energy_own_reach_MW": 0.15260756850199678,
+     "energy_own_reach_MW": 0.15260756850199675,
      "face": "F4",
-     "margin_energy_MW": 0.7353255702890303,
+     "margin_energy_MW": 0.6612710873480093,
      "margin_s_time": 0.7390003818455919,
      "neighbour": "F3",
-     "relief_energy": 0.07630378425099839,
+     "relief_energy": 0.07630378425099837,
      "relief_s_time": 0.012431639741475901,
      "s_time_other": 0.03347062149925273,
      "s_time_own": 0.014697118323756081,
@@ -11537,7 +11678,7 @@
     "state_at_spec": "nominal"
    },
    "ship": {
-    "load": 0.04468601703924362,
+    "load": 0.047609245743217905,
     "object": "ship",
     "resource": "energy"
    },
@@ -11546,40 +11687,40 @@
    "with_reuse": {
     "ceiling": 0.8,
     "limiting": {
-     "load": 0.8000129090339668,
+     "load": 0.8000304559465728,
      "object": "F1",
      "resource": "energy",
      "state": "ALERT"
     },
     "sectors": {
      "CONE_D1": {
-      "g": 1.9266446262939931,
+      "g": 1.8333224415700466,
       "limited_by": "F1 energy",
-      "rr_real_s": 62.28444953588903,
+      "rr_real_s": 65.4549343198094,
       "rr_target_s": 120.0
      },
      "CONE_D2": {
-      "g": 1.9266466028436458,
+      "g": 1.8333243150666507,
       "limited_by": "F2 energy",
-      "rr_real_s": 62.284385638178414,
+      "rr_real_s": 65.45486743060918,
       "rr_target_s": 120.0
      },
      "CONE_D3": {
-      "g": 1.92664547803353,
+      "g": 1.8333232544488929,
       "limited_by": "F3 energy",
-      "rr_real_s": 62.284422000917594,
+      "rr_real_s": 65.45490529768722,
       "rr_target_s": 120.0
      },
      "CONE_D4": {
-      "g": 1.9266455931451487,
+      "g": 1.8333233566622342,
       "limited_by": "F4 energy",
-      "rr_real_s": 62.28441827959975,
+      "rr_real_s": 65.45490164837759,
       "rr_target_s": 120.0
      },
      "VEILLE_KV": {
-      "g": 1.9266446262939931,
+      "g": 1.8333224415700466,
       "limited_by": "F1 energy",
-      "rr_real_s": 10.38074158931484,
+      "rr_real_s": 10.909155719968233,
       "rr_target_s": 20.0
      }
     }
@@ -11590,11 +11731,11 @@
    "sector VEILLE_KV: S waveform WF-VEILLE_KV-2: its harmonics (13.600-14.100 GHz) cover 100 % of the Ku channel 13.8 GHz / 200 MHz on the same face",
    "sector VEILLE_KV: S waveform WF-VEILLE_KV-3: its harmonics (13.600-14.100 GHz) cover 100 % of the Ku channel 13.8 GHz / 200 MHz on the same face",
    "sector VEILLE_KV: S waveform WF-VEILLE_KV-4: its harmonics (13.600-14.100 GHz) cover 100 % of the Ku channel 13.8 GHz / 200 MHz on the same face",
-   "face F1: the transmissions of a revisit, packed together, would exhaust the face storage: the scheduler must spread them (at most 0.32 s of contiguous transmission at peak power) (step 4.1)",
-   "face F2: the transmissions of a revisit, packed together, would exhaust the face storage: the scheduler must spread them (at most 0.32 s of contiguous transmission at peak power) (step 4.1)",
-   "face F3: the transmissions of a revisit, packed together, would exhaust the face storage: the scheduler must spread them (at most 0.32 s of contiguous transmission at peak power) (step 4.1)",
-   "face F4: the transmissions of a revisit, packed together, would exhaust the face storage: the scheduler must spread them (at most 0.32 s of contiguous transmission at peak power) (step 4.1)",
-   "at the real revisits: S: common transmit slots take 11.7 % of the time: echoes eclipsed, 0.54 dB (step 4.3; not in the plan yet, step 5.2)",
+   "face F1: the transmissions of a revisit, packed together, would exhaust the face storage: the scheduler must spread them (at most 0.31 s of contiguous transmission at peak power) (step 4.1)",
+   "face F2: the transmissions of a revisit, packed together, would exhaust the face storage: the scheduler must spread them (at most 0.31 s of contiguous transmission at peak power) (step 4.1)",
+   "face F3: the transmissions of a revisit, packed together, would exhaust the face storage: the scheduler must spread them (at most 0.31 s of contiguous transmission at peak power) (step 4.1)",
+   "face F4: the transmissions of a revisit, packed together, would exhaust the face storage: the scheduler must spread them (at most 0.31 s of contiguous transmission at peak power) (step 4.1)",
+   "at the real revisits: S: common transmit slots take 11.2 % of the time: echoes eclipsed, 0.51 dB (step 4.3; not in the plan yet, step 5.2)",
    "at the real revisits: margin reuse CONE_D1: only 100 % served",
    "at the real revisits: margin reuse CONE_D2: only 100 % served",
    "at the real revisits: margin reuse CONE_D3: only 100 % served",

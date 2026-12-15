@@ -1052,3 +1052,18 @@ refiger").
   attitude targets toward launched RVs.
 REFROZEN from the computed cases (update_snapshots.py, the 10 cases one by one) on the user's instruction ("refige
 tout, puis cp").
+
+## 15 December 2026 -- processing resized V6.58.0 and compute limits V6.59.0, REFROZEN
+
+- Cause of the differences: V6.58.0 (600f922, 14 December 2026: power.dbf_kw 50 -> 400 kW, compute.memory_bw_tbps
+  200 -> 2000 TB/s, compute.memory_tb 4 -> 8 TB, compute.beams_max_S 512 -> 1536, thermal.backend_loop_flow_l_s
+  31 -> 40 L/s, face power derived) and V6.59.0 (f08f880: compute limits in the waveform choice), not refrozen since.
+- What moved: the faces' limiting resource is now the heat (was the processing power: +350 kW always-on per face);
+  storage spread 0.32 -> 0.31 s at peak power; some with_reuse constraint states change (mission_example and
+  mission_redundancy_demo: a few OK -> NOK, ALERT -> OK; mission_sky_demo ALERT -> OK); mission_target_library: power
+  allocation DEGRADED / SHORT -> OK, confirmation converged; model: Ku look costs up to +25 % (60 deg, 800 km).
+- Seen in the N3 of 15 Dec after RTT-2/3/4 (test_compute_memory_counts, test_compute_budget_invariants,
+  test_verdict_on_the_frozen_missions, test_instant_profile_prices_the_tracks_by_the_step_3_3_model failed on these
+  frozen values only; all four pass after the refreeze, run one by one).
+REFROZEN from the computed cases (update_snapshots.py, the 10 cases one by one, 2 workers) on the user's instruction
+("regèle les snapshots puis N3 avec 2 workers").
