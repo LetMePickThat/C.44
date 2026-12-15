@@ -214,6 +214,16 @@ class RadarPlayer:
                 pl.reset()
                 pl.check(self._eng, float(self._eng.t), apply=self._hot_apply)
 
+    def judged_horizon(self) -> float:
+        """RTT-5a (V7): the last instant of the truth the engine has judged: its scheduler is final up to the cycle
+        k_c (k_c x q), the echoes of those looks read the truth up to lookahead_s later. A live event of the truth
+        takes effect at the first sim.step_s boundary at or after this (truth/live_events.effective_t)."""
+        with self._lock:
+            eng = self._eng
+            k, q = getattr(eng, "k_c", None), getattr(eng, "q", None)
+            base = float(k) * float(q) if k is not None and q else float(eng.t)
+            return max(float(eng.t), base) + float(getattr(eng, "lookahead_s", 0.0))
+
     def classify(self, tid: int, identity: Optional[str]) -> bool:
         """MANUAL-ID (user, 14 December 2026): the operator's classification of track tid (one of
         cms.MANUAL_IDENTITIES; None / "": removed) applied at the engine's instant and recorded with it; the tracks

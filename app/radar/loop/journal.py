@@ -15,7 +15,8 @@ file, sim/radar_run.py).
                   off_u_deg, off_v_deg, snr_db, echo_index (-1: a false alarm) (RMPv2 R1 f)
   op.*            one row per operator action applied (radar/loop/operator.py, MANUAL-ID / MANUAL-CHAR): t_s (its
                   instant), track, kind ("identity" or "class"), value ("" = the manual identity / class removed)
-                  (version 8; version 7: t_s, track, identity, read as kind "identity")
+                  (version 8; version 7: t_s, track, identity, read as kind "identity"); version 9 (RTT-5a): the
+                  ownship's live events too, kind "manoeuvre" or "attitude", track -1, value the event in JSON
 The later steps (confirmations, tracks) add their own tables and raise JOURNAL_VERSION.
 """
 from __future__ import annotations
@@ -28,7 +29,7 @@ import numpy as np
 
 from .interface import INTERFACE_VERSION, Echo, Look
 
-JOURNAL_VERSION = 8              # 2 (RMPv2 R1 e): echo.path_loss_db; 3 (R1 f): det.*; 4 (gap E): det.job, conf.*,
+JOURNAL_VERSION = 9              # 2 (RMPv2 R1 e): echo.path_loss_db; 3 (R1 f): det.*; 4 (gap E): det.job, conf.*,
 #                                  the confirmation looks and their echoes with the others; 5 (gap F): trk.* (the
 #                                  track events), the track update looks with the confirmation looks; 6: det.dir_meas
 #                                  (the measured direction the plot shows, NaN when none; a version 5 journal is read
@@ -36,8 +37,9 @@ JOURNAL_VERSION = 8              # 2 (RMPv2 R1 e): echo.path_loss_db; 3 (R1 f): 
 #                                  applied; a version 5 or 6 journal is read with none); 8 (MANUAL-CHAR, 14 December
 #                                  2026): op.kind and op.value in place of op.identity (the operator's
 #                                  characterisation beside the classification; a version 7 journal's op.identity is
-#                                  read as kind "identity")
-_READ_VERSIONS = (5, 6, 7, 8)
+#                                  read as kind "identity"); 9 (RTT-5a, 15 December 2026): the ownship's live
+#                                  events in op.* (value: the event in JSON, its text as long as needed)
+_READ_VERSIONS = (5, 6, 7, 8, 9)
 _LOOK_FIELDS = ("look_id", "t_s", "face", "band", "dir_ship", "freq_ghz", "pol", "waveform", "hpbw_deg")
 _ECHO_FIELDS = ("look_id", "range_km", "range_rate_mps", "off_u_deg", "off_v_deg", "rcs_dbsm", "snr_db", "path_loss_db")
 
@@ -94,7 +96,9 @@ def write(path: str, meta: dict, looks: Sequence[Look], echoes: Sequence[Echo], 
     z["op.t_s"] = np.array([float(e["t_s"]) for e in operator], np.float64)
     z["op.track"] = np.array([int(e["track"]) for e in operator], np.int64)
     z["op.kind"] = np.array([str(e.get("kind") or "identity") for e in operator], "U16")
-    z["op.value"] = np.array([str(e.get("value", e.get("identity")) or "") for e in operator], "U16")
+    vals = [json.dumps(e["event"], sort_keys=True) if "event" in e else str(e.get("value", e.get("identity")) or "")
+            for e in operator]
+    z["op.value"] = np.array(vals, f"U{max([16] + [len(v) for v in vals])}")
     tmp = f"{path}.{os.getpid()}.tmp"
     with open(tmp, "wb") as fh:
         np.savez(fh, **z)
@@ -138,7 +142,7 @@ def read(path: str) -> dict:
         conf = [{name: z[f"conf.{name}"][k].item() for name in _CONF_FIELDS} for k in range(nc)]
         nt = len(z["trk.t_s"])
         trk = [{name: z[f"trk.{name}"][k].item() for name in _TRK_FIELDS} for k in range(nt)]
-        if "op.kind" in z.files:                         # (version 8)
+        if "op.kind" in z.files:                         # (versions 8 and 9; RTT-5a events: value in JSON)
             op = [{name: z[f"op.{name}"][k].item() for name in _OP_FIELDS} for k in range(len(z["op.t_s"]))]
         elif "op.t_s" in z.files:                        # (version 7: identities only)
             op = [{"t_s": z["op.t_s"][k].item(), "track": z["op.track"][k].item(), "kind": "identity",

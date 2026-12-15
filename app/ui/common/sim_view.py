@@ -3223,8 +3223,18 @@ class SimView(QWidget):
         self._show_radar_box()
         lag = bool(getattr(self.radar, "truth_lag", False))     # RTT-3: the truth stream holds the play back
         self.lb_pace.setText(f"x{asked:g} / " + (f"x{got:.0f}" if got is not None else "-")
-                             + ("  TRUTH LAG" if lag else ""))
+                             + ("  TRUTH LAG" if lag else "") + ("  PREDICTING..." if self._predicting() else ""))
         self.lb_pace.setStyleSheet(f"color: {ALERT_COLOR}; font-weight: bold;" if alert or lag else "")
+
+    def _predicting(self) -> bool:
+        """RTT-5a (A10): after a live event the display's look-ahead record is computed again from the event on; until
+        it is sim.stream.lookahead_s ahead of the instant shown again (less sim.stream.lead_s) the predicted future
+        (PLN TRAJ, closest approach) stops short of its horizon."""
+        if not getattr(self.radar, "live_events", None) or self.truth is None or getattr(self.truth, "complete", True):
+            return False
+        from infra.params import P
+        ahead = float(P.get("sim.stream.lookahead_s"))
+        return self.t_known() < min(self.t + ahead, self.scenario_duration()) - float(P.get("sim.stream.lead_s"))
 
     def _after_pause(self) -> None:
         if not self._playing:

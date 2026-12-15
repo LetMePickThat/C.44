@@ -765,7 +765,7 @@ def test_operator_actions_both_kinds_round_trip(tmp_path):
     fp = str(tmp_path / "m.operator.json")
     log.save(fp)
     with open(fp, encoding="utf-8") as fh:
-        assert _json.load(fh)["version"] == lop.OPERATOR_FILE_VERSION == 2
+        assert _json.load(fh)["version"] == lop.OPERATOR_FILE_VERSION == 3
     back = lop.OperatorLog.load(fp)
     assert back.entries == log.entries
     v1 = str(tmp_path / "v1.operator.json")
@@ -791,7 +791,7 @@ def test_operator_actions_both_kinds_round_trip(tmp_path):
     got = lj.read(jp)["operator"]
     assert [(g["t_s"], g["kind"], g["value"]) for g in got] == [(10.0, "class", "RV"), (12.0, "identity", "hostile"),
                                                                 (20.0, "class", "")]
-    assert lj.JOURNAL_VERSION == 8
+    assert lj.JOURNAL_VERSION == 9                     # (RTT-5a: the live events in op.*)
 
 
 def test_radar_journal_version_7_still_read(tmp_path):

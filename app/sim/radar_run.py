@@ -455,8 +455,23 @@ def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
     (prepare(stream=True)), advanced before each stretch of the engine: the same truth, so the same result."""
     from radar.loop.engine import Engine, tables_cache_path
     from radar.loop.fastengine import FastEngine
+    from radar.loop import operator as lop           # MANUAL-ID: the operator's actions replayed at their instants
+    ops = (operator if isinstance(operator, lop.OperatorLog) else lop.OperatorLog.load(operator)
+           if isinstance(operator, str) else lop.OperatorLog(operator or ()))
+    live = ops.events()                              # RTT-5a: the ownship's live events need the truth stream
+    if live and not stream:
+        stream = True
+        if stage_cb:
+            stage_cb(f"{len(live)} live event(s) of the ownship in the operator actions: truth propagated as the run "
+                     f"goes (--stream)")
     setup = prepare(path, progress_cb, stage_cb, seed, model=model, stream=stream)
     world = setup.world
+    op_done: list = []
+    if live:                                         # (RTT-5a: in the truth from the start, the same truth as played:
+        for ev in live:                              # the record before each event is the same, tests/test_stream.py)
+            world.stream.inject(ev)
+            op_done.append(lop.event_entry(ev))
+        world._view()
     if stage_cb:
         stage_cb("look tables and online scheduler")
     eng = (Engine if python else FastEngine)(setup.inputs, setup.mission or {"global": {}, "sectors": []}, seed=setup.seed,
@@ -497,10 +512,6 @@ def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
     lost = np.zeros(4, np.int64)
     conf_ecl = np.zeros(4, np.int64)
     trk_ev: list = []                               # gap F: the track events (opened / lost / dropped / level / mode)
-    from radar.loop import operator as lop           # MANUAL-ID: the operator's actions replayed at their instants
-    ops = (operator if isinstance(operator, lop.OperatorLog) else lop.OperatorLog.load(operator)
-           if isinstance(operator, str) else lop.OperatorLog(operator or ()))
-    op_done: list = []
 
     def op_stop(t_stop: float) -> Tuple[float, bool]:
         """(MANUAL-ID) The actions due now applied; t_stop brought to the next action's instant (True: so brought)."""
@@ -606,7 +617,7 @@ def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
         rt.close()
     rp, sp = lj.radar_path(setup.path), scoring_path(setup.path)
     op_done.extend(ops.apply_due(eng))
-    lj.write(rp, meta, looks, echoes, dets, conf, trk_ev, op_done)
+    lj.write(rp, meta, looks, echoes, dets, conf, trk_ev, sorted(op_done, key=lambda e: e["t_s"]))
     write_scoring(sp, meta, setup.oracle.scoring)
     return rp, sp
 

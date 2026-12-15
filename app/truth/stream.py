@@ -16,6 +16,10 @@ to the bit.
   advance_to(t) advance until the record covers t (or the run is over)
   ensure(t)     the same, named for the readers: the record covers t when it returns, unless the run ended before
   seek(t)       back to the last checkpoint at or before t (a seek forward is advance_to)
+  inject(ev)    a live event of the ownship (RTT-5a, truth/live_events.py): the run taken up with the scenario holding
+                the event from the last checkpoint strictly before it (the record before it unchanged), epoch bumped
+  cancel(id)    a live event removed the same way (one not played yet)
+  events        the live events in force (a seek back drops those after its instant)
   truth()       the record so far (truth.propagate.Truth, views that grow)
   geometry()    the geometry of the record so far (truth.geometry.Geometry at every recorded instant, as the journal's),
                 computed block by block as the record grows (with_geometry, RTT-1 task 4)
@@ -29,11 +33,17 @@ from typing import Optional
 from truth.propagate import LiveSim, Truth
 
 
+_RECORD = ("t_log", "r_log", "v_log", "att_q", "t_appear", "t_impact", "t_pn", "miss")
+                                                         # (LiveSim's record arrays, kept by a rebuild: truth/shared.py)
+
+
 class TruthStream:
     """The scenario's truth advanced on demand (RTT-1 task 1)."""
 
     def __init__(self, sc: dict, with_geometry: bool = False):
-        self.sc = sc
+        self.base_sc = sc                                # the scenario as loaded (the live events not in it)
+        self.sc = sc                                     # the scenario run: base_sc with the live events
+        self.events: list = []                           # the live events in force (RTT-5a), in their order
         self.sim = LiveSim(sc)
         self.duration = self.sim.duration
         self.epoch = 0
@@ -78,8 +88,13 @@ class TruthStream:
     # ------------------------------------------------------------------ seek
     def seek(self, t: float) -> float:
         """Back to the last checkpoint at or before t when t is behind the propagated time (the record after it
-        dropped, epoch bumped); forward: advance_to(t). Returns t_avail."""
+        dropped, epoch bumped); forward: advance_to(t). The live events after t are dropped (the operator's actions
+        after a seek back belonged to the history played over again). Returns t_avail."""
         t = max(0.0, min(float(t), self.duration))
+        later = [e for e in self.events if e["t_s"] > t + 1e-9]
+        if later:
+            keep = [e for e in self.events if e["t_s"] <= t + 1e-9]
+            self._rebuild(keep, min(e["t_s"] for e in later))
         sim = self.sim
         if t < sim.t - 1e-9:
             ck = sim.checkpoint_before(t)
@@ -88,6 +103,59 @@ class TruthStream:
             if self.geo is not None:
                 self.geo.truncate(sim.j_log)
         return self.advance_to(t)
+
+    # ------------------------------------------------------------------ live events (RTT-5a)
+    def inject(self, ev: dict, upto: Optional[float] = None) -> float:
+        """The live event ev (truth/live_events.py, its effective instant t_s set by the caller) in the run: the
+        scenario with it taken up from the last checkpoint strictly before t_s (the record before t_s unchanged, the
+        run after it the run of the scenario holding the event from the start), epoch bumped, then advanced up to
+        upto (default: the record's end before the event, so that the readers lose nothing). Raises ValueError with
+        the problems when the event cannot be added. Returns t_avail."""
+        from truth import live_events as le
+        err = le.check(self.sc, ev)
+        if err:
+            raise ValueError("; ".join(err))
+        if any(e["id"] == ev["id"] for e in self.events):
+            raise ValueError(f"a live event numbered {ev['id']} is already in the run")
+        back = self.t_avail
+        self._rebuild(self.events + [dict(ev)], float(ev["t_s"]))
+        return self.advance_to(back if upto is None else upto)
+
+    def cancel(self, eid: int, upto: Optional[float] = None) -> float:
+        """The live event numbered eid removed (taken up from the checkpoint strictly before it, as inject); raises
+        KeyError when there is none. Returns t_avail."""
+        ev = next((e for e in self.events if e["id"] == eid), None)
+        if ev is None:
+            raise KeyError(eid)
+        back = self.t_avail
+        self._rebuild([e for e in self.events if e["id"] != eid], float(ev["t_s"]))
+        return self.advance_to(back if upto is None else upto)
+
+    def _rebuild(self, events: list, t_change: float) -> None:
+        """The run of base_sc with events, taken up from the last checkpoint strictly before t_change (a checkpoint
+        at t_change has applied that instant's events: sim/live.resume). The record arrays are kept (the same
+        objects: they may live in shared memory, truth/shared.py), the checkpoints before it too."""
+        from truth import live_events as le
+        old = self.sim
+        sc = le.apply_all(self.base_sc, events)
+        new = LiveSim(sc, third=old.third)
+        if [w.id for w in new.rows] != [w.id for w in old.rows]:
+            raise ValueError("a live event may not change the rows of the run")
+        for name in _RECORD:
+            a, b = getattr(old, name), getattr(new, name)
+            if a.shape != b.shape:
+                raise ValueError(f"a live event may not change the record's shape ({name})")
+            setattr(new, name, a)
+        ck = old.checkpoint_before(t_change - 1e-6)
+        new.checkpoints = [c for c in old.checkpoints if c["t"] <= ck["t"] + 1e-9]
+        new.restore(ck)
+        self.sim, self.sc, self.events = new, sc, list(events)
+        self.epoch += 1
+        if self.geo is not None:
+            self.geo.prep = None                         # (prepared on the scenario: taken again)
+            self.geo.truncate(new.j_log)
+        if self.shared is not None:
+            self.shared.publish()
 
     # ------------------------------------------------------------------ read
     def truth(self) -> Truth:

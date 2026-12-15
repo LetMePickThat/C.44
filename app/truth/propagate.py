@@ -629,12 +629,14 @@ class LiveSim:
     rv_compiled = True                                    # RTT-1a: the launched RVs' control in one compiled call (False:
                                                           # the per-RV numpy loop, kept to compare)
 
-    def __init__(self, sc: dict):
+    def __init__(self, sc: dict, third: Optional["ThirdBodies"] = None):
+        # third: the other bodies' grid of a run of the same central body, epoch and duration, taken over (RTT-5a:
+        # a live event rebuilds the run; the grid does not depend on the rows)
         self.sc = sc
         self.tag = 0                                      # (L5: what a caller knows of the edit it takes in)
         self._glue: Optional[tuple] = None               # (P3: the rows' arguments of the compiled step, _rk4_compiled)
         body = self.body = Body.of(sc["central_body"])
-        self.third = self._third_bodies(body.name, sc) if THIRD_BODY else None
+        self.third = (third if third is not None else self._third_bodies(body.name, sc)) if THIRD_BODY else None
         self.duration, self.dt = float(sc["meta"]["duration_s"]), float(sc["meta"]["step_s"])
         seed = self.seed = int(sc["meta"]["seed"])
         self.n_log_every = max(1, int(round(LOG_STEP_S / self.dt)))

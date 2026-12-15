@@ -134,6 +134,14 @@ up to `t1 + lookahead_s`, and the stream has run ahead to `t + lead`. Rule:
 
 This is the mechanism of `sim/live.py` (`first_change`, `resume`), applied to the running stream.
 
+As built for RTT-5a (15 December 2026, decisions B1-B12 in the decision journal): the events are the ownship's
+manoeuvres (impulse, burn) and attitude waypoints (`truth/live_events.py`); `TruthStream.inject(ev)` builds the run
+of the scenario holding the events, keeps the record arrays (shared memory) and restores the last checkpoint strictly
+before the event, then runs back to the record's end; the display's look-ahead stream takes the same event and is
+recomputed by its worker ("PREDICTING..." on the pace badge until it is ahead again); a seek back drops the events
+after its instant; the headless run injects the operator file's events at its start (the same truth). The RV launch
+injected is RTT-5b.
+
 ### 3.7 Seek
 
 - **Back (t < t_engine):** `restore(checkpoint_before(t))`, the operator actions after t dropped (as decided), the
@@ -242,7 +250,8 @@ As built (RTT-3 and RTT-4, 15 December 2026, user: RTT-2/3/4 autonomously, choic
 | RTT-2 | Compatibility: `propagate()` and `load_journal` unchanged for every batch caller | the existing tests unchanged |
 | RTT-3 | The simulation process: the radar engine fed from the stream (Oracle, Navigation, surfaces, `mission_at`), clock with the lead (3.5), `duration` from the scenario, Player model = real-time only; no journal needed to play | played = headless |
 | RTT-4 | The GUI on the shared record: present reads, the look-ahead copy (section 4), running maxima, seek (3.7) | on screen (user) |
-| RTT-5 | Events injected during the play (3.6), journalled, replayed headless | the truth before t_event unchanged; played = headless |
+| RTT-5a | The ownship's manoeuvres (propulsive, attitude) injected during the play (3.6), journalled, replayed headless | the truth before t_event unchanged; played = headless |
+| RTT-5b | The ownship's RV launch injected during the play (cells consumed) | the same |
 
 KVL-1..4 follow, as planned.
 

@@ -311,3 +311,146 @@ def test_view_follows_a_live_record():
     frames((v.duration(),))
     v.plotter.close()
     assert app is not None
+
+
+# ---------------------------------------------------------------------- RTT-5a: the ownship's live events
+def _impulse(eid=1, t=150.0):
+    from truth import live_events as le
+    return le.event(eid, "manoeuvre", t, t, {"type": "impulse", "dv_mps": [3.0, -1.0, 0.5], "frame": "pnr"})
+
+
+def _waypoint(eid=2, t=170.0):
+    from truth import live_events as le
+    return le.event(eid, "attitude", t, t, {"rate_dps": 5.0,
+                                            "attitude": {"type": "fixed", "frame": "orbital", "yaw_deg": 40.0,
+                                                         "pitch_deg": -10.0, "roll_deg": 15.0}})
+
+
+def test_live_events_keep_the_past_and_equal_the_scenario_holding_them():
+    """RTT-5a (A13 1-2, B test 5): an impulse then an attitude waypoint injected while the stream runs ahead of them:
+    the record before each event unchanged to the bit, the run to the end the run of the scenario holding both from
+    the start (to the bit), epoch bumped at each injection."""
+    from truth import live_events as le
+    sc = _scenario()
+    st = TruthStream(sc)
+    st.advance_to(220.0)
+    before = st.truth()
+    t_ref, r_ref, q_ref = before.t_s.copy(), before.r_km.copy(), before.att_q.copy()
+    ev1, ev2 = _impulse(), _waypoint()
+    got = st.inject(ev1)
+    assert st.epoch == 1 and got >= 220.0 - 1e-9
+    st.inject(ev2)
+    assert st.epoch == 2 and [e["id"] for e in st.events] == [1, 2]
+    tr = st.truth()
+    j = int(np.searchsorted(t_ref, ev1["t_s"], side="right"))          # records at or before the first event
+    assert np.array_equal(tr.t_s[:j], t_ref[:j])
+    assert np.array_equal(tr.r_km[:j], r_ref[:j], equal_nan=True)
+    assert np.array_equal(tr.att_q[:j], q_ref[:j], equal_nan=True)
+    assert not np.array_equal(tr.r_km[j:len(t_ref)], r_ref[j:], equal_nan=True)   # the impulse moved the ship
+    st.advance_to(st.duration)
+    _same(st.truth(), prop.propagate(le.apply_all(sc, [ev1, ev2])))
+
+
+def test_live_event_dropped_by_a_seek_back_or_cancelled():
+    """RTT-5a (A13 4, B11): a seek back before a live event drops it, a cancel removes one not played yet; both
+    end on propagate() of the scenario without them (to the bit)."""
+    sc = _scenario()
+    ref = prop.propagate(sc)
+    st = TruthStream(sc)
+    st.advance_to(200.0)
+    st.inject(_impulse())
+    st.seek(100.0)
+    assert st.events == []
+    st.seek(st.duration)
+    _same(st.truth(), ref)
+    st2 = TruthStream(sc)
+    st2.advance_to(120.0)
+    st2.inject(_waypoint(t=170.0))
+    st2.cancel(2)
+    assert st2.events == []
+    st2.seek(st2.duration)
+    _same(st2.truth(), ref)
+
+
+def test_live_event_checks():
+    """RTT-5a (B1, B4, B7 option c, B8): the events refused, with their reason; no bound on a burn's acceleration."""
+    from truth import live_events as le
+    sc = _scenario()
+    burn = {"type": "burn", "duration_s": 20.0, "accel_mps2": [0.0, 0.0, 200.0], "frame": "pnr"}
+    assert le.check(sc, le.event(1, "manoeuvre", 100.0, 100.0, burn)) == []
+    sc2 = le.apply(sc, le.event(1, "manoeuvre", 100.0, 100.0, burn))
+    assert "overlaps" in le.check(sc2, le.event(2, "manoeuvre", 110.0, 110.0, burn))[0]
+    assert le.check(sc2, le.event(2, "manoeuvre", 120.0, 120.0, burn)) == []
+    pn = {"type": "pn", "t_s": 0.0}
+    assert le.check(sc, le.event(3, "manoeuvre", 100.0, 100.0, pn))
+    aim = {"rate_dps": 5.0, "attitude": {"type": "target", "id": "ship"}}
+    assert le.check(sc, le.event(4, "attitude", 100.0, 100.0, aim))
+    fast_wp = {"rate_dps": 1e3, "attitude": {"type": "prograde"}}
+    assert le.check(sc, le.event(5, "attitude", 100.0, 100.0, fast_wp))
+    assert le.check(sc, le.event(6, "attitude", 0.0, 0.0, {"rate_dps": 5.0, "attitude": {"type": "prograde"}}))
+    assert abs(le.effective_t(10.03, 12.2, 0.1) - 12.2) < 1e-9          # V7: the engine's horizon, on a step
+    assert abs(le.effective_t(13.04, 12.2, 0.1) - 13.1) < 1e-9          # an asked instant later: its step
+
+
+def test_world_with_live_events_answers_as_the_scenario_holding_them(tmp_path, monkeypatch):
+    """RTT-5a (A13 3, played = headless): the radar's world on a stream given two live events during the play (the
+    engine at 140 s, the events at 150 and 170 s) answers the radar exactly as the world of a work file whose scenario
+    holds them from the start (what the headless run replays, sim/radar_run.run with the operator actions):
+    navigation messages, surfaces and oracle answers before and after the events; the operator log keeps them as
+    truth actions (file version 3) that the engine's replay passes over."""
+    import shutil
+    from radar.estimate import rules
+    from radar.loop import operator as lop
+    from radar.loop.interface import Look
+    from sim import radar_run as rr
+    from truth import geometry as geo
+    monkeypatch.setattr(rules, "plan", lambda m, kind=None, **kw: {"sectors": [], "verdict": {"state": "OK"},
+                                                                    "planner": {"kind": kind}})
+    wp = str(tmp_path / "TEST_MOON_RV_ATTACK.json")
+    shutil.copy(os.path.join(APP, "scenarios", "TEST_MOON_RV_ATTACK.json"), wp)
+    b = rr.prepare(wp, model="light_online", stream=True)
+    w = b.world
+    w.ensure(140.0)
+    evs = [_impulse(t=150.0), _waypoint(t=170.0)]
+    for ev in evs:
+        w.stream.inject(ev)
+    w._view()
+    doc = document.load(wp)
+    doc.scenario = w.stream.sc
+    wp2 = str(tmp_path / "held.json")
+    document.save(wp2, doc, check=False)
+    c = rr.prepare(wp2, model="light_online", stream=True)
+
+    def looks(t):
+        tr = c.world.truth
+        r, _v = geo.states_at(tr, t)
+        m = geo._ship_m(tr, t)
+        out = []
+        for j in range(1, len(tr.ids)):
+            if np.all(np.isfinite(r[j])):
+                d = m.T @ (r[j] - r[0])
+                out.append(Look(look_id=len(out), t_s=float(t), face=len(out) % 4, band="S",
+                                dir_ship=tuple(float(x) for x in d / np.linalg.norm(d)), freq_ghz=2.8, pol="V",
+                                waveform="W", hpbw_deg=3.0))
+        return out
+
+    seen = 0
+    for t in np.arange(100.0, 320.0, 7.3):
+        w.ensure(float(t))
+        c.world.ensure(float(t))
+        assert b.inputs.nav(t) == c.inputs.nav(t), t
+        assert b.inputs.surfaces_at(t) == c.inputs.surfaces_at(t), t
+        lks = looks(float(t))
+        assert b.inputs.oracle_many(lks) == c.inputs.oracle_many(lks), t
+        seen += len(lks)
+    assert seen > 0
+    log = lop.OperatorLog()
+    for ev in evs:
+        log.record_event(ev)
+    p = str(tmp_path / "ops.json")
+    log.save(p)
+    back = lop.OperatorLog.load(p)
+    assert back.events() == evs and back.next_at(0.0) is None
+    assert back.apply_due(type("E", (), {"t": 1e9})()) == []
+    back.truncate(160.0)
+    assert [e["id"] for e in back.events()] == [1]

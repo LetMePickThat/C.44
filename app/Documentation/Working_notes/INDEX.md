@@ -10,7 +10,7 @@
 - [Global scenario simulator](global-scenario-simulator.md) — future scenario sim feeds the radar sim object positions in the ship frame; radar never computes where bodies are
 - [Mission params later](mission-params-later.md) — RR targets and standard mission values are set in the operator's mission prep (Pmiss), not while building the tool
 - [Ask before tests](ask-before-tests.md) — ask before ANY test; full battery at most once a day or every 2 days on the user's call; model work first
-- [Next-session reminders](next-session-reminders.md) — 15 Dec: N3 after RTT killed twice for low memory (564/573); 4 test_physics failures fixed, 4 wait for the refreeze (user's call); RTT-4 on-screen check pending; older entries in the file
+- [Next-session reminders](next-session-reminders.md) — 15 Dec: RTT-5a coded (ownship manoeuvres live), 6 named tests passed, on-screen check; RTT-4 on-screen check pending; older entries in the file
 - [Live architecture](live-architecture.md) — scenario editing as merged 8 Nov 2026 (aa86f67, rollback tag avant-RS-2026-11-08): approximate live preview + real computation on demand; the planned computation front (L4-L7) was dropped, L1-L3 exist (L2-L3 unused by the UI)
 - [VTK rendering checks](vtk-rendering-checks.md) — real window needed for pixel captures; OIT bypasses MSAA on translucent lines
 - [No embedded target](no-embedded-target.md) — fictional ship, never built: no on-board / certification target; perf only for the tool and the sim
@@ -31,4 +31,4 @@
 - [Mission plans](mission-plans.md) — 11 Dec 2026: no base plan; all plans precomputed at scenario change instants, played at their instants; none -> RULES LIGHT online, said; since RT-6 the Player's default is the real-time model
 - [Standalone apps focus](standalone-apps-focus.md) — work on Radar Mission Preparation / Player; the Radar Suite was removed 13 Dec 2026 (ui/suite -> ui/common)
 - [Unstable network](unstable-network.md) — internet drops often; small tasks, commit + push after each; resume from git status
-- [Real-time truth + KV launch](realtime-truth-and-kv-launch.md) — 14 Dec 2026: truth propagated in real time (game), TRUTH = debug view, KV launched on radar tracks with PN on the radar track; small lots; RTT-0 spec accepted (V1-V12), RTT-1a..RTT-4 done (15 Dec; RTT-4 on-screen check pending), next RTT-5
+- [Real-time truth + KV launch](realtime-truth-and-kv-launch.md) — 14 Dec 2026: truth propagated in real time (game), TRUTH = debug view, KV launched on radar tracks with PN on the radar track; small lots; RTT-0..RTT-4 done (RTT-4 on-screen check pending); RTT-5a (ownship manoeuvres live) coded 15 Dec, tests passed; next RTT-5a2 / THRUST-COUPLED / RTT-5b

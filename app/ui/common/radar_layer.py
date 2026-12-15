@@ -142,6 +142,8 @@ class RadarLayer(QObject):
     ready = pyqtSignal()
     failed = pyqtSignal(str)
     notice = pyqtSignal(str)                        # said once loaded (no mission plans: RULES LIGHT online)
+    live_events_changed = pyqtSignal()              # RTT-5a: the ownship's live events in force changed
+    event_refused = pyqtSignal(str)                 # RTT-5a: a live event or a cancel refused (the reason)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -163,6 +165,8 @@ class RadarLayer(QObject):
         self.lists_seq = 0
         self.truth_lag = False
         self.t_end: Optional[float] = None          # (the run's end brought in: ship lost)
+        self.live_events: list = []                 # RTT-5a: the ownship's live events in force (truth/live_events.py)
+        self.live_sc: Optional[dict] = None         # ... and the scenario holding them (None: none yet)
         self._timer = QTimer(self)                  # (the messages read between two frames too)
         self._timer.setInterval(15)
         self._timer.timeout.connect(self._pump)
@@ -186,6 +190,11 @@ class RadarLayer(QObject):
                 for name, w, c in data.get("perf", ()):
                     if self.perf is not None:
                         self.perf.add(name, w, c)
+                if "live_events" in data:           # (RTT-5a: before the seek filter, never lost)
+                    self.live_events, self.live_sc = list(data["live_events"]), data.get("sc")
+                    self.live_events_changed.emit()
+                if "event_refused" in data:
+                    self.event_refused.emit(str(data["event_refused"]))
                 if data["seq"] != self._seq or self.player is None:
                     continue                        # (a turn before the last seek)
                 self._t = float(data["t"])
@@ -420,6 +429,7 @@ class RadarLayer(QObject):
             _OLD_READERS.append(self.shared)        #  released with the process)
             self.shared = None
         self.truth_lists, self.truth_lag, self.t_end = {}, False, None
+        self.live_events, self.live_sc = [], None
         self.setup = self.player = None
         self._plan = self._replan = None
         self._drift = (None, None)
@@ -447,6 +457,15 @@ class RadarLayer(QObject):
         """MANUAL-CHAR (user, 14 December 2026): the operator's characterisation of track tid (cms.manual_classes();
         None / "": removed), applied by the engine at its instant (radar/loop/player.RadarPlayer.characterise)."""
         self._send("characterise", int(tid), str(cls or ""))
+
+    def add_live_event(self, kind: str, t_asked_s: float, item: dict) -> None:
+        """RTT-5a: a manoeuvre ("manoeuvre") or an attitude waypoint ("attitude") of the ownship added at t_asked_s at
+        the earliest (the engine sets its effective instant: ui/common/radar_process.py)."""
+        self._send("live_event", str(kind), float(t_asked_s), dict(item))
+
+    def cancel_live_event(self, eid: int) -> None:
+        """RTT-5a: a live event not played yet removed."""
+        self._send("cancel_event", int(eid))
 
     def seek(self, t_s: float) -> None:
         if self._proc is None:

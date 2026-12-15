@@ -22,6 +22,11 @@ classification (identity) of a track (TAC DISP right-click menu, ui/common/sim_v
                              its tracks are new, the earlier actions have no track left to apply to.
 
 A play with a seek back is not replayed exactly headless (the headless run never restarts its engine).
+RTT-5a (user, 15 December 2026): the ownship's live events (truth/live_events.py: kinds "manoeuvre" and "attitude")
+are operator actions of the truth, not of the engine: an entry {"t_s": the effective instant, "track": -1, "kind",
+"value": "", "event": the event}; record_event / remove_event (a cancel of one not played yet: as if never taken),
+events() in their numbering order. apply_due and next_at pass over them (the headless run applies them to the truth
+stream from the start, sim/radar_run.run: the same truth, so the same result). File version 3.
 """
 from __future__ import annotations
 
@@ -29,10 +34,12 @@ import json
 import os
 from typing import Dict, List, Optional, Sequence
 
-OPERATOR_FILE_VERSION = 2        # 1 (MANUAL-ID): {"t_s", "track", "identity"}; 2 (MANUAL-CHAR): {"t_s", "track",
-#                                  "kind", "value"} (a version 1 file is read as identities)
-_READ_VERSIONS = (1, 2)
+OPERATOR_FILE_VERSION = 3        # 1 (MANUAL-ID): {"t_s", "track", "identity"}; 2 (MANUAL-CHAR): {"t_s", "track",
+#                                  "kind", "value"} (a version 1 file is read as identities); 3 (RTT-5a): the
+#                                  ownship's live events (kinds TRUTH_KINDS, with "event")
+_READ_VERSIONS = (1, 2, 3)
 KINDS = ("identity", "class")
+TRUTH_KINDS = ("manoeuvre", "attitude")          # RTT-5a: truth/live_events.KINDS
 _EPS_S = 1e-9
 
 
@@ -48,8 +55,20 @@ def entry(t_s: float, tid: int, value: Optional[str], kind: str = "identity") ->
     return {"t_s": float(t_s), "track": int(tid), "kind": str(kind), "value": str(value or "")}
 
 
+def event_entry(ev: dict) -> dict:
+    """RTT-5a: a live event of the ownship (truth/live_events.py) in the log's form."""
+    if ev.get("kind") not in TRUTH_KINDS:
+        raise ValueError(f"live event kind {ev.get('kind')!r}: one of {', '.join(TRUTH_KINDS)}")
+    return {"t_s": float(ev["t_s"]), "track": -1, "kind": str(ev["kind"]), "value": "", "event": dict(ev)}
+
+
 def _normal(e: dict) -> dict:
     """An action read (log, file, journal) in the log's form; a MANUAL-ID action ({"identity": ...}) as an identity."""
+    if e.get("kind") in TRUTH_KINDS:
+        ev = e.get("event")
+        if not isinstance(ev, dict):
+            ev = json.loads(e.get("value") or "{}")      # (a journal's row: the event in value)
+        return event_entry(ev)
     if "kind" in e:
         return entry(e["t_s"], e["track"], e.get("value"), str(e["kind"]))
     return entry(e["t_s"], e["track"], e.get("identity"), "identity")
@@ -77,6 +96,24 @@ class OperatorLog:
         self.entries.sort(key=lambda x: x["t_s"])
         return e
 
+    def record_event(self, ev: dict) -> dict:
+        """RTT-5a: a live event of the ownship taken (at its effective instant)."""
+        e = event_entry(ev)
+        self.entries.append(e)
+        self.entries.sort(key=lambda x: x["t_s"])
+        return e
+
+    def remove_event(self, eid: int) -> bool:
+        """RTT-5a: a live event cancelled before it was played (as if never taken); False: none so numbered."""
+        n = len(self.entries)
+        self.entries = [e for e in self.entries if not (e["kind"] in TRUTH_KINDS and e["event"]["id"] == int(eid))]
+        self._next = min(self._next, len(self.entries))
+        return len(self.entries) != n
+
+    def events(self) -> List[dict]:
+        """RTT-5a: the live events of the log, in their numbering (injection) order."""
+        return sorted((dict(e["event"]) for e in self.entries if e["kind"] in TRUTH_KINDS), key=lambda x: x["id"])
+
     def truncate(self, t_s: float) -> None:
         """A seek to t_s: the actions of later instants dropped."""
         self.entries = [e for e in self.entries if e["t_s"] <= float(t_s) + _EPS_S]
@@ -89,7 +126,7 @@ class OperatorLog:
         for e in self.entries:
             if e["t_s"] > float(t_s) + _EPS_S:
                 break
-            if e["kind"] != kind:
+            if e["kind"] != kind or e["kind"] in TRUTH_KINDS:
                 continue
             if e["value"]:
                 out[e["track"]] = e["value"]
@@ -101,7 +138,7 @@ class OperatorLog:
     def next_at(self, t_s: float) -> Optional[float]:
         """The instant of the next action not applied yet, at or after t_s; None: none."""
         for e in self.entries[self._next:]:
-            if e["t_s"] >= float(t_s) - _EPS_S:
+            if e["kind"] not in TRUTH_KINDS and e["t_s"] >= float(t_s) - _EPS_S:
                 return e["t_s"]
         return None
 
@@ -112,6 +149,8 @@ class OperatorLog:
         while self._next < len(self.entries) and self.entries[self._next]["t_s"] <= float(eng.t) + _EPS_S:
             e = self.entries[self._next]
             self._next += 1
+            if e["kind"] in TRUTH_KINDS:                   # (RTT-5a: in the truth already, sim/radar_run.run)
+                continue
             if apply(eng, e["track"], e["value"], e["kind"]):
                 done.append(dict(e, t_applied_s=float(eng.t)))
         return done
