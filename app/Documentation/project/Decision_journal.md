@@ -4070,3 +4070,25 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   `test_rv_control_compiled_matches_numpy`, `test_rk4_with_held_thrust_compiled_matches_numpy`). The full battery
   follows at the end of RTT-4 (N3, user).
 
+### 15 December 2026 -- RTT-3: the radar engine fed by the truth stream (user: RTT-2/3/4 autonomously)
+
+- `sim/radar_run.StreamWorld` [D]: the stream (`TruthStream(with_geometry=True)`) and its surfaces table; the readers
+  (Oracle: truth and geometry; Navigation; DriftMeter) given views of the record, renewed when the engine needs more;
+  `mission_at_fn` now reads the oracle's truth at each call. The engine may advance up to `readable_to` = the end of
+  both the record and its geometry less `sim.stream.lead_min_s` (2 s: the look-ahead of the engine, the next record of
+  the interpolation, the oracle's nearest geometry sample).
+- `prepare(stream=True)`: no journal read or computed; the scenario read as the journal keeps it (JSON round trip);
+  `model_version` / `params_hash` of the code. `run(stream=True)` / `--stream`: the stream advanced before each
+  stretch of the engine (`world.ensure`), the run's end brought in when the ship is lost.
+- Player: `PlayClock.limit` (target -> the instant the truth allows, never waits); `StreamWorld.allow` sets the
+  worker's play instant and TRUTH LAG when it holds the play back; the engine process (`sim.stream.in_player`, new
+  key [D] true) prepares with the stream, the real-time model only (V8; another model asked: said in the notice),
+  seek through the stream, `truth_lag` and `t_end` in the turns; TRUTH LAG on the pace badge.
+- Checks: `test_world_on_the_stream_answers_as_the_journal` passed (RV_ATTACK: navigation, surfaces, oracle answers
+  to looks at every body every 13.7 s, mission at t, after a seek back, the worker and TRUTH LAG). Headless runs on
+  the journal vs on the stream (scratch copies, light_online, no re-planning): TEST_MOON_BASIC 55 s identical to the
+  bit (40 467 looks, 59 detections, scoring); TEST_MOON_MASS_RAID 400 s: 1 678 078 looks, 238 124 echoes, 6 485
+  detections, every integer array and the scoring identical, floats within 2e-10 rad (directions) and 2e-6 dB (RCS):
+  the journal keeps the geometry in float32 (`save_journal`), the stream's is not rounded -- the stream is the more
+  exact of the two. Not a model change (MODEL_VERSION kept).
+

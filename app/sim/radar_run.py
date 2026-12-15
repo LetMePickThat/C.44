@@ -22,8 +22,14 @@ MANUAL-ID (user, 14 December 2026): run(operator=) replays the operator's action
 (radar/loop/operator.py, <work file>.operator.json) at their instants; the radar journal keeps those applied.
 MANUAL-CHAR (user, 14 December 2026): the operator's characterisations (class) replayed the same way.
 
+Real-time truth (RTT-3, user 15 December 2026, Documentation/truth/Realtime_truth_specification.md): prepare(stream=True)
+needs no journal: the scenario's truth is propagated while the radar plays (truth.stream.TruthStream, its geometry and
+surfaces table block by block), the oracle, the navigation and the mission at t read it through a StreamWorld, which
+keeps their views of the record as it grows; run(stream=True) advances the stream before each stretch of the engine
+(the same truth to the bit, so the same radar result as on the journal); the Player's engine process plays with it.
+
 Command line: python -m sim.radar_run <work file> [--seed N] [--t-end s] [--model realtime|plans|light] [--speed x]
-              [--operator [file]]
+              [--operator [file]] [--stream]
 """
 from __future__ import annotations
 
@@ -65,6 +71,7 @@ class Setup:
     plan_set: Optional[dict] = None            # the mission plans played (sim/mission_plans.current); None: online
     notice: str = ""                           # what the Player says once loaded (decision 6: no mission plans)
     model: str = "light_online"                # RT-6: the model played: realtime, mission_plans, light_online
+    world: Optional["StreamWorld"] = None      # RTT-3: the truth propagated during the play (None: the journal's)
 
     def replanner(self, background: bool = True):
         """The plans of the play: the real-time model (RT-6: RealTimePlans, the same in the Player and headless); the
@@ -100,14 +107,15 @@ MODELS = ("realtime", "mission_plans", "light_online")      # RT-6, [D] #48: the
 
 def prepare(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
             stage_cb: Optional[Callable[[str], None]] = None, seed: Optional[int] = None,
-            model: Optional[str] = None) -> Setup:
+            model: Optional[str] = None, stream: bool = False) -> Setup:
     """The run's setup from the work file at path (RadarRunError with the reason). No plan of base (user, 11 December
     2026, Mission_plans_specification.md): the play starts at t = 0 on the first of the mission plans when the mission
     has a current set (sim/mission_plans.current), else on a RULES LIGHT plan of t = 0 computed here (kept in a cache
     next to the work file), re-planned online during the play, and setup.notice says so (decision 6). model (RT-6,
     MODELS; None: that automatic rule): "realtime" starts on the same RULES LIGHT plan of t = 0, whose search plan
     the live plan of the start replaces at once (its tracking / scheduler / compute sections carried, [D] #44);
-    "light_online" ignores the mission plans; "mission_plans" is the automatic rule."""
+    "light_online" ignores the mission plans; "mission_plans" is the automatic rule. stream (RTT-3): the truth
+    propagated as the play goes (StreamWorld, setup.world), no journal read or computed."""
     if model is not None and model not in MODELS:
         raise RadarRunError(f"model {model!r}: one of {', '.join(MODELS)}")
     say = progress_cb or (lambda _s, _f: None)
@@ -123,16 +131,28 @@ def prepare(path: str, progress_cb: Optional[Callable[[str, float], None]] = Non
     from . import mission_plans as mps
     plan_set = mps.current(mission, path) if model in (None, "mission_plans") else None
     fp = document.flight_plan_path(doc.scenario)
-    npz = engine.journal_paths(fp)[0]
-    if not os.path.exists(npz):
-        say("computing the run of the flight plan", 0.0)
-        srun.run(fp, progress_cb)
-    sc, truth, g, _nav, meta = engine.load_journal(npz)
+    world = None
+    if stream:                                       # RTT-3: no journal, the truth propagated during the play
+        say("real-time truth: kernels and the first seconds", 0.0)
+        sc = json.loads(json.dumps(srun.load_scenario(fp), ensure_ascii=False))   # (as the journal keeps it)
+        world = StreamWorld(sc)
+        truth, g = world.truth, world.g
+        meta = {"model_version": engine.rm.MODEL_VERSION, "params_hash": engine.params_hash()}
+    else:
+        npz = engine.journal_paths(fp)[0]
+        if not os.path.exists(npz):
+            say("computing the run of the flight plan", 0.0)
+            srun.run(fp, progress_cb)
+        sc, truth, g, _nav, meta = engine.load_journal(npz)
     from radar.loop.engine import DEFAULT_SEED
     seed = DEFAULT_SEED if seed is None else int(seed)
     oracle = Oracle(sc, truth, g, seed=seed)                   # RMPv2 R1 d: the Truth RCS drawn per look
     navigation = engine.Navigation(sc, truth)
-    duration = float(truth.t_s[-1]) if len(truth.t_s) else 0.0
+    if world is not None:
+        world.readers += [oracle, navigation]
+        duration = world.duration
+    else:
+        duration = float(truth.t_s[-1]) if len(truth.t_s) else 0.0
     from radar.estimate import rules as _rules_k
     if plan_set is not None:
         t_nav = float(plan_set["instants"][0]["t_s"])
@@ -156,9 +176,119 @@ def prepare(path: str, progress_cb: Optional[Callable[[str, float], None]] = Non
     inputs = RadarInputs(plan=plan, nav=lambda t: navigation.message(float(t)), oracle=lambda lk: oracle.look(lk),
                          meta=run_meta, oracle_many=lambda lks: oracle.look_many(lks),
                          oracle_candidates=oracle.candidates, nav_many=navigation.many,
-                         surfaces_at=_surfaces_at_fn(sc, truth))
+                         surfaces_at=world.surfaces_at if world is not None else _surfaces_at_fn(sc, truth))
     played = "realtime" if model == "realtime" else ("mission_plans" if plan_set is not None else "light_online")
-    return Setup(path, inputs, oracle, duration, mission_t, plan_cache, seed, plan_set, notice, played)
+    return Setup(path, inputs, oracle, duration, mission_t, plan_cache, seed, plan_set, notice, played, world)
+
+
+class StreamWorld:
+    """The radar's world on a truth stream (RTT-3, user 15 December 2026): truth.stream.TruthStream with its geometry
+    and surfaces table; the readers (the Oracle: truth and g; the Navigation, the DriftMeter: truth) are given views
+    of the record so far, renewed when the record has grown past what they need. The engine is let advance up to
+    readable_to: the last instant both the record and its geometry cover, less sim.stream.lead_min_s (the engine
+    judges looks up to lookahead_s past its instant, the interpolation reads the next record, the oracle the nearest
+    geometry sample). Headless: ensure(t) advances the stream in the caller's thread; played: a StreamWorker keeps
+    the record sim.stream.lead_s ahead (start_worker) and allow(target) never waits (TRUTH LAG when it holds the
+    play back). A seek back restores the stream's checkpoint before it (seek)."""
+
+    def __init__(self, sc: dict):
+        import contextlib
+        from infra.params import P
+        from truth.stream import TruthStream, warm_up
+        warm_up()
+        self.sc = sc
+        self.stream = TruthStream(sc, with_geometry=True)
+        self.worker = None
+        self.margin = float(P.get("sim.stream.lead_min_s"))
+        self.lead = float(P.get("sim.stream.lead_s"))
+        self.step = float(P.get("sim.log_step_s"))
+        self.surfaces = StreamSurfaces(self.stream)
+        self.surfaces.auto = False                       # (updated with the views, under the stream's lock)
+        self.readers: list = []
+        self.lag = False
+        self._nolock = contextlib.nullcontext()
+        self.truth = self.g = None
+        self.stream.advance_to(min(self.lead, self.stream.duration))
+        self._view()
+
+    # ------------------------------------------------------------------ state
+    @property
+    def duration(self) -> float:
+        """The play's end: the scenario's duration, or the end of the record once the run is over (ship lost)."""
+        st = self.stream
+        return st.t_avail if st.done else float(st.duration)
+
+    @property
+    def done(self) -> bool:
+        return self.stream.done
+
+    @property
+    def readable_to(self) -> float:
+        """The engine may advance up to here on the current views."""
+        if self.truth.complete:
+            return float("inf")
+        return min(float(self.truth.t_s[-1]), float(self.g.t_s[-1])) - self.margin
+
+    def _lock(self):
+        return self.worker.lock if self.worker is not None else self._nolock
+
+    def _view(self) -> None:
+        """New views of the record for the readers."""
+        with self._lock():
+            st = self.stream
+            if st.geo.n == 0:                            # (the first block of the geometry)
+                st.geo.update()
+            self.truth, self.g = st.truth(), st.geometry()
+            self.surfaces.update()
+        for r in self.readers:
+            r.truth = self.truth
+            if hasattr(r, "g"):
+                r.g = self.g
+
+    def surfaces_at(self, t: float) -> tuple:
+        return self.surfaces.at(t)
+
+    # ------------------------------------------------------------------ advance
+    def ensure(self, t: float) -> None:
+        """The views readable up to t at least (the stream advanced here when needed, in the caller's thread)."""
+        if t <= self.readable_to + 1e-9:
+            return
+        with self._lock():
+            self.stream.advance_to(min(float(t) + self.margin + self.step, self.stream.duration))
+        self._view()
+
+    def start_worker(self):
+        from truth.stream import StreamWorker
+        self.worker = StreamWorker(self.stream).start()
+        return self.worker
+
+    def stop(self) -> None:
+        if self.worker is not None:
+            self.worker.stop()
+
+    def allow(self, target: float) -> float:
+        """The play (the worker running): the instant the engine may advance to toward target, without waiting
+        (lag set when it is short of target)."""
+        w = self.worker
+        if w is not None:
+            w.set_play(target)
+            if w.error is not None:
+                raise RuntimeError(f"truth stream: {type(w.error).__name__}: {w.error}") from w.error
+        if target > self.readable_to + 1e-9 and (self.stream.t_avail > float(self.truth.t_s[-1]) + 1e-9
+                                                 or self.stream.done):
+            self._view()
+        got = min(float(target), self.readable_to)
+        self.lag = got < float(target) - 1e-9
+        return got
+
+    def seek(self, t: float) -> None:
+        """A seek of the play to t (back: the stream's checkpoint before t restored; on: advanced up to t)."""
+        if self.worker is not None:
+            self.worker.seek(t)
+        else:
+            self.stream.seek(t)
+        self._view()
+        self.ensure(t)
 
 
 def _surface_types(sc: dict) -> dict:
@@ -243,8 +373,11 @@ class StreamSurfaces:
             for i in range(len(self.table), n):
                 self.table.append(surface_row(g, i, self.types))
 
+    auto = True                                          # (False: the owner calls update, StreamWorld)
+
     def at(self, t: float) -> tuple:
-        self.update()
+        if self.auto:
+            self.update()
         return self.table[int(min(max(round(float(t) / self.step), 0), len(self.table) - 1))]
 
 
@@ -295,16 +428,16 @@ def mission_at_fn(setup: Setup, deep: bool = True) -> Callable[[float], dict]:
     """The world's answer to the radar's re-planning (rule-based planner P6): the kept mission with the navigation
     and the sky of the scenario at t (sim/engine.mission_at; the radar never computes where a body is). deep False:
     no deep copy (the real-time model, [D] #47)."""
-    sc, truth = setup.oracle.sc, setup.oracle.truth
     base = setup.mission or {"global": {}, "sectors": []}
-    return lambda t: engine.mission_at(sc, truth, float(t), mission=base, deep=deep)[0]
+    orc = setup.oracle                               # (its truth read at each call: RTT-3 renews it as the record grows)
+    return lambda t: engine.mission_at(orc.sc, orc.truth, float(t), mission=base, deep=deep)[0]
 
 
 def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
         stage_cb: Optional[Callable[[str], None]] = None, seed: Optional[int] = None,
         t_end_s: Optional[float] = None, python: bool = False,
         replan_period_s: Optional[float] = None, model: Optional[str] = None,
-        speed: float = 0.0, operator=None) -> Tuple[str, str]:
+        speed: float = 0.0, operator=None, stream: bool = False) -> Tuple[str, str]:
     """A run of the radar in the loop on the work file at path, headless at full speed (RMPv2 R1 f, mode A1): the
     engine (radar/loop/engine.py) advanced to the end of the scenario (or t_end_s), (radar journal, scoring file) written
     next to it. The progress (step n, elapsed, scenario time, looks, detections) goes to stage_cb and to
@@ -318,15 +451,26 @@ def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
     fast as it goes, no rate cap. operator (MANUAL-ID, user 14 December 2026): the operator's actions to replay (a
     radar/loop/operator.OperatorLog, a list of its entries or the path of an operator file; None: none): the engine
     stopped exactly at each one's instant and the action applied there, as the Player did (played = headless); those
-    applied are written in the radar journal (op.*)."""
+    applied are written in the radar journal (op.*). stream (RTT-3): the truth propagated as the run goes
+    (prepare(stream=True)), advanced before each stretch of the engine: the same truth, so the same result."""
     from radar.loop.engine import Engine, tables_cache_path
     from radar.loop.fastengine import FastEngine
-    setup = prepare(path, progress_cb, stage_cb, seed, model=model)
+    setup = prepare(path, progress_cb, stage_cb, seed, model=model, stream=stream)
+    world = setup.world
     if stage_cb:
         stage_cb("look tables and online scheduler")
     eng = (Engine if python else FastEngine)(setup.inputs, setup.mission or {"global": {}, "sectors": []}, seed=setup.seed,
                  tables_path=tables_cache_path(setup.plan_cache))
     t_end = setup.duration_s if t_end_s is None else min(float(t_end_s), setup.duration_s)
+    end = [t_end]                                    # (RTT-3: brought in when the stream ends early, ship lost)
+
+    def go(t_stop: float, cb):
+        """The engine run to t_stop (the stream advanced first, RTT-3)."""
+        if world is not None:
+            world.ensure(t_stop)
+            if world.done and world.duration < end[0]:
+                end[0] = world.duration
+        return eng.run_to(min(t_stop, end[0]), 1.0, cb)
     prog = f"{os.path.splitext(setup.path)[0]}.radar_progress.txt"
     t0 = time.time()
     counts = {"n": 0, "looks": 0, "det": 0}
@@ -371,7 +515,7 @@ def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
             tick(t, st)
         eng_box = [eng]
         w_start, t_start = time.perf_counter(), float(eng.t)
-    while rt is not None and eng.t < t_end - 1e-9:
+    while rt is not None and eng.t < end[0] - 1e-9:
         t_c = rt.next_check(eng.t)
         if t_c <= eng.t + 1e-9:
             rec = rt.check(eng, t_c)
@@ -382,7 +526,7 @@ def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
                          f"{rec['plan_wall_s']:.2f} s (waited {rec['wait_s']:.2f} s), "
                          f"{'adopted' if rec['changed'] else 'unchanged'}, sky age {rec['sky_age_s']:.0f} s")
             continue
-        seg = eng.run_to(op_stop(min(t_end, t_c))[0], 1.0, tick_rt)
+        seg = go(op_stop(min(end[0], t_c))[0], tick_rt)
         looks.extend(seg.looks)
         echoes.extend(seg.echoes)
         dets.extend(seg.detections)
@@ -396,11 +540,11 @@ def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
             ahead = (float(eng.t) - t_start) / float(speed) - (time.perf_counter() - w_start)
             if ahead > 0.0:
                 time.sleep(ahead)
-    while eng.t < t_end - 1e-9:
+    while eng.t < end[0] - 1e-9:
         if pre is not None:                                # mission plans: each at its instant
             t_k = pre.next_after(eng.t)
-            t_stop, by_op = op_stop(t_end if t_k is None else min(t_end, t_k))
-            seg = eng.run_to(t_stop, 1.0, tick)
+            t_stop, by_op = op_stop(end[0] if t_k is None else min(end[0], t_k))
+            seg = go(t_stop, tick)
             looks.extend(seg.looks)
             echoes.extend(seg.echoes)
             dets.extend(seg.detections)
@@ -410,7 +554,7 @@ def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
             trk_ev.extend(getattr(seg, "track_events", ()))
             conf_ecl += np.asarray(getattr(seg, "conf_eclipsed", np.zeros(4)), np.int64)[:4]
             lost += np.asarray(getattr(seg, "lost", np.zeros(4)), np.int64)[:4]
-            if t_k is not None and t_k < t_end - 1e-9 and not by_op:
+            if t_k is not None and t_k < end[0] - 1e-9 and not by_op:
                 if stage_cb:
                     stage_cb(f"mission plan of t = {t_k:g} s ({pre.whys.get(t_k, '')})")
                 eng = lr.swap_engine(eng, pre.load(t_k), t_k, setup.seed)
@@ -418,11 +562,11 @@ def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
                 pre.log.append({"t_s": t_k, "why": pre.whys.get(t_k, ""), "precomputed": True})
             continue
         t_k = rpl.next_after(eng.t) if rpl is not None else None
-        t_stop = t_end if t_k is None else min(t_end, t_k)
+        t_stop = end[0] if t_k is None else min(end[0], t_k)
         if rpl is not None and rpl.attitude_deg > 0.0:
             t_stop = min(t_stop, eng.t + 1.0)              # (gap A4: the attitude checked every second)
         t_stop, by_op = op_stop(t_stop)
-        seg = eng.run_to(t_stop, 1.0, tick)
+        seg = go(t_stop, tick)
         looks.extend(seg.looks)
         echoes.extend(seg.echoes)
         dets.extend(seg.detections)
@@ -433,7 +577,7 @@ def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
         conf_ecl += np.asarray(getattr(seg, "conf_eclipsed", np.zeros(4)), np.int64)[:4]
         lost += np.asarray(getattr(seg, "lost", np.zeros(4)), np.int64)[:4]
         why = None
-        if rpl is not None and t_stop < t_end - 1e-9 and not by_op:
+        if rpl is not None and t_stop < end[0] - 1e-9 and not by_op:
             if t_k is not None and abs(t_stop - t_k) <= 1e-9:
                 why = "period"
             elif rpl.attitude_due(t_ref, t_stop):
@@ -449,7 +593,8 @@ def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
                 stage_cb(f"re-planned at t = {t_stop:g} s in {rpl.log[-1]['wall_s']:.1f} s "
                          f"({rpl.log[-1]['volumes_ok']}/{rpl.log[-1]['volumes']} volumes planned"
                          f"{', sky of the previous plan' if rpl.log[-1].get('sky_reused') else ''})")
-    meta = dict(setup.inputs.meta, t_end_s=t_end, run_s=time.time() - t0, engine="python" if python else "fast",
+    meta = dict(setup.inputs.meta, t_end_s=end[0], run_s=time.time() - t0, engine="python" if python else "fast",
+                **({"truth": "stream"} if world is not None else {}),
                 lost_by_rotation=[int(x) for x in lost],
                 confirmations={s: sum(1 for c in conf if c["status"] == s) for s in ("confirmed", "rejected")},
                 confirmation_echoes_eclipsed=[int(x) for x in conf_ecl],
@@ -485,6 +630,8 @@ def main(argv: List[str]) -> int:
                          "the last play's)")
     ap.add_argument("--speed", type=float, default=0.0,
                     help="realtime: the speed of the rate cap and the pace of the run (x; 0: as fast as it goes)")
+    ap.add_argument("--stream", action="store_true",
+                    help="the truth propagated as the run goes (RTT-3), no journal of the flight plan needed")
     a = ap.parse_args(argv)
     from radar.loop.operator import path_of as op_path_of
     try:
@@ -493,7 +640,8 @@ def main(argv: List[str]) -> int:
                      lambda text: print(f"[radar run] {time.time() - t0:7.0f} s  {text}", flush=True),
                      seed=a.seed, t_end_s=a.t_end, python=a.python, replan_period_s=a.replan,
                      model={"plans": "mission_plans", "light": "light_online"}.get(a.model, a.model), speed=a.speed,
-                     operator=None if a.operator is None else (a.operator or op_path_of(a.work_file)))
+                     operator=None if a.operator is None else (a.operator or op_path_of(a.work_file)),
+                     stream=a.stream)
     except (RadarRunError, lp.PlanError) as exc:
         print(f"[radar run] refused: {exc}")
         return 1

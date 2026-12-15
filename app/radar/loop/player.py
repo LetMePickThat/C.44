@@ -685,6 +685,7 @@ class PlayClock:
         self.t_end_s = t_end_s
         self._wall = wall
         self.budget_s = budget_s
+        self.limit: Optional[Callable[[float], float]] = None   # RTT-3: target -> the instant the truth allows
         self.t = player.t
         self.playing = False
         self._last = 0.0
@@ -724,6 +725,8 @@ class PlayClock:
         target = self.t + self.speed * dw
         if self.t_end_s is not None:
             target = min(target, float(self.t_end_s))
+        if self.limit is not None:                          # (RTT-3: the truth stream's lead; TRUTH LAG when short)
+            target = max(self.t, min(target, float(self.limit(target))))
         t_new = self.player.advance_to(target, self.budget_s)
         self._pace.append((dw, t_new - self.t))
         self.t = t_new
