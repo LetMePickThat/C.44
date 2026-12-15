@@ -2416,6 +2416,9 @@ def test_every_parameter_is_read_by_the_code():
     rt_play.HotPlans(lambda t: {}, live_mission=object(), reuse=False)
     from radar.loop import replan as rt_lr                             # RT-6: [tool.display.rt], read when built
     rt_lr.RealTimePlans(lambda t: {}, hot=object())
+    from truth import stream as tst                                    # RTT-1..4: [sim.stream], read when built / played
+    tst.StreamWorker(None)
+    tst.stream_settings()
     lib = rt_lib.VolumeLibrary(md.load_mission(os.path.join(tb.MISSIONS_DIR, tb.MISSIONS[0]))["sectors"][0],
                                ref_positions=1000.0)                 # (~4 s: the library's Pfa levels)
     rt_geo.face_split(lib.sec, lib.freq_ghz)
@@ -2738,7 +2741,7 @@ def test_always_on_consumption_and_bus_draw():
     """B1-B6: two ADCs and two receive chains per TRM in both bands, beamforming and control; the bus draw adds the
     pumps and goes through the PSU and the distribution."""
     n = 2 * (rm.N_TRM["S"] * (rm.ADC_W + 0.5) + rm.N_TRM["Ku"] * (rm.ADC_W + 0.1))
-    assert rm.non_tx_power_w() == pytest.approx(n + 52e3)
+    assert rm.non_tx_power_w() == pytest.approx(n + 402e3)   # power.dbf_kw 400 kW (V6.58.0) + control 2 kW
     assert rm.face_bus_draw_w(1e6, 2e5) == pytest.approx((1e6 + rm.non_tx_power_w() + rm.PUMP_FRAC * 2e5) / rm.CHAIN_EFF)
 
 

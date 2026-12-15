@@ -132,9 +132,10 @@ def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid
         from sim import radar_run as rr
         from ui.common.player_perf import Timed
         from radar.loop.replan import PLAYER_MODEL
-        from infra.params import P
         model = PLAYER_MODEL if model is None else str(model)
-        stream = bool(P.get("sim.stream.in_player"))
+        from truth.stream import stream_settings
+        settings = stream_settings()
+        stream = settings["in_player"]
         asked = model
         if stream:                                   # (V8: the real-time model only on a truth played live)
             model = "realtime"
@@ -165,7 +166,7 @@ def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid
             send("progress", "real-time truth: the display's look-ahead record", -1.0)
             look = TruthStream(world.sc, with_geometry=True)
             look_rec = tsh.SharedRecord(look)
-            look_w = StreamWorker(look, lead_s=float(P.get("sim.stream.lookahead_s"))).start()
+            look_w = StreamWorker(look, lead_s=settings["lookahead_s"]).start()
     except Exception as exc:                        # (RadarRunError, PlanError and any other: shown, never raised)
         send("failed", f"{type(exc).__name__}: {exc}")
         return

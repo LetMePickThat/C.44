@@ -53,9 +53,9 @@ class PlayerWindow(QMainWindow):
         from ui.common.sim_view import VIEW_KEYS_AT_START
         self.view.set_view_keys(VIEW_KEYS_AT_START)     # (VIEW-TOGGLES, user 14 December 2026: TAC DISP alone at start)
         self.view.radar.failed.connect(self._radar_failed)
-        from infra.params import P
+        from truth.stream import stream_settings
         self._grow = QTimer(self)                           # RTT-4: the shared record's growth taken
-        self._grow.setInterval(int(round(float(P.get("sim.stream.display_refresh_ms")))))
+        self._grow.setInterval(int(round(stream_settings()["display_refresh_ms"])))
         self._grow.timeout.connect(self._grow_truth)
         self._grow_key = None
         from ui.common.cells_panel import CellsPanel
@@ -253,8 +253,8 @@ class PlayerWindow(QMainWindow):
             a.setChecked(k == model)
         if self.path:
             self.view.stop_radar()
-            from infra.params import P
-            if bool(P.get("sim.stream.in_player")):     # (RTT-4: the new process's record followed once ready)
+            from truth.stream import stream_settings
+            if stream_settings()["in_player"]:          # (RTT-4: the new process's record followed once ready)
                 self._grow.stop()
                 try:
                     self.view.radar.ready.disconnect(self._show_stream)
@@ -267,11 +267,11 @@ class PlayerWindow(QMainWindow):
         """The flight plan's run (the Truth the radar plays against) when it is already on disk; else it is computed
         by the radar's setup, and shown when the radar is ready. RTT-4: the truth propagated live (sim.stream.
         in_player): the engine process's shared record, shown when the radar is ready."""
-        from infra.params import P
         from sim import document
         from truth import engine
+        from truth.stream import stream_settings
         self._grow.stop()
-        if bool(P.get("sim.stream.in_player")):
+        if stream_settings()["in_player"]:
             try:
                 self.view.radar.ready.disconnect(self._show_stream)
             except TypeError:

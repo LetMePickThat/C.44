@@ -220,6 +220,15 @@ def warm_up(force: bool = False) -> float:
 
 
 # ---------------------------------------------------------------------- the worker (RTT-1 task 3)
+def stream_settings() -> dict:
+    """The Player's side of [sim.stream] (RTT-3/4): in_player (the engine process owns the truth, propagated live),
+    lookahead_s (the display's record ahead of the played instant), display_refresh_ms (the view's growth period)."""
+    from infra.params import P
+    return {"in_player": bool(P.get("sim.stream.in_player")),
+            "lookahead_s": float(P.get("sim.stream.lookahead_s")),
+            "display_refresh_ms": float(P.get("sim.stream.display_refresh_ms"))}
+
+
 class StreamWorker:
     """A TruthStream advanced in a thread of its own so that its record stays sim.stream.lead_s ahead of the played
     instant (set_play), sim.stream.chunk_s at a time, waiting sim.stream.idle_ms when the lead is reached. The

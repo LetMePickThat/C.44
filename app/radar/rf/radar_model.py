@@ -3593,9 +3593,9 @@ def selftest() -> int:
           and abs(active_mismatch(2.9, 75.0)["loss_db_per_pass"] - 1.82) < 0.05)
     check("Angle CRLB x margin = 1.13 x 0.436 TX beamwidths / sqrt(SNR)", abs(angle_k_tx("S") - 0.4927) < 0.003,
           f"({angle_k_tx('S'):.4f})")
-    check("Chain efficiency 0.945 and 1.784 MW electrical for TX at 2 MW (always-on 106.9 kW, step 4.1)",
-          abs(CHAIN_EFF - 0.94525) < 1e-6 and abs(non_tx_power_w() - 106880.0) < 1.0
-          and abs(face_elec_avail_w(2.0) - 1.78362e6) < 1e2)
+    check("Chain efficiency 0.945 and 1.434 MW electrical for TX at 2 MW (always-on 456.9 kW with dbf_kw 400, V6.58.0)",
+          abs(CHAIN_EFF - 0.94525) < 1e-6 and abs(non_tx_power_w() - 456880.0) < 1.0
+          and abs(face_elec_avail_w(2.0) - 1.43362e6) < 1e2)
     check("PAE: S 0.80 at d_ref, edges -1 % on 20 us, duty derating -2.75 % at d = 0.65; Ku 0.65",
           abs(pae(BAND_S, 1e-3) - 0.8 * 1e-3 / (1e-3 + 0.2e-6)) < 1e-12
           and abs(pae(BAND_S, 20e-6) / 0.8 - 20 / 20.2) < 1e-12
