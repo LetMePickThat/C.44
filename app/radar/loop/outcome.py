@@ -103,6 +103,8 @@ class Detection:
                                       # radar/loop/confirm.py, with its noise and bias): what the plot shows (user 13 Dec)
     amb: int = AMB_CLEAN              # (range ambiguity, truth side) 1: folded in its own train, 2: a stray echo of another
     src: Optional[Tuple[int, int]] = None   # look (src: its look id and echo index; echo_index -1); never read by the radar
+    track: int = -1                   # the radar track an S detection updated (radar/loop/confirm.py, tracker's
+                                      # association; -1: none): the display colours the plot as its track (user 15 Dec)
 
 
 class Outcome:

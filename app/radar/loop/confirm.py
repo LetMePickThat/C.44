@@ -279,7 +279,11 @@ class ConfirmManager:
         job = Job(-1, sid, int(look.face), int(i_bin), float(t_dec), d_in, float(det.range_km),
                   float(det.range_rate_mps), float(look.t_s), snr, sig, cell, hp, float(search_dur_s), det)
         job.rcs_db = self._rcs_s(look, det, i_bin)          # (a false alarm too: the radar cannot tell)
-        if self.tm.associate(job) or self._is_known(job):     # (gap F: a tracked object updates its track)
+        if self.tm.associate(job):                         # (gap F: a tracked object updates its track)
+            _set_job(det, -2)
+            object.__setattr__(det, "track", int(self.tm.assoc_tid))   # (its track: the plot in its colour, user
+            return None                                                 #  15 December 2026)
+        if self._is_known(job):
             _set_job(det, -2)
             return None
         job.jid = self._jid

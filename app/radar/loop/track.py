@@ -500,6 +500,7 @@ class TrackManager:
         """An S detection (radar.loop.confirm.Job, before its confirmation): it updates the nearest track whose gate holds it
         (F7), True; False when no track's gate holds it."""
         tr = self._nearest(self.tracks.values(), job)
+        self.assoc_tid = -1 if tr is None else int(tr.tid)   # (the plot's track, for the display: confirm.py)
         if tr is None:
             return False
         self._plot_update(tr, job)

@@ -118,6 +118,8 @@ def test_tws_then_ku_by_the_cms_level(plan_s2, tmp_path, monkeypatch):
     r1 = f.run_to(60.0, 1.0)
     modes = [e for e in r1.track_events if e["event"] == "mode"]
     assert modes and modes[0]["mode"] == "tws" and r1.tracks and r1.tracks[0]["mode"] == "tws"
+    held = [d for d in r1.detections if d.band == "S" and d.track >= 0]   # (the S plots holding it: its colour,
+    assert held and {d.track for d in held} <= {int(x["track"]) for x in r1.tracks}   # user 15 Dec 2026)
     n_ku = sum(1 for lk in r1.conf_looks if lk.waveform.endswith(":ku"))
     _force_level(monkeypatch, 6)
     r2 = f.run_to(90.0, 1.0)

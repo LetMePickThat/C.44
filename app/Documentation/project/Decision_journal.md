@@ -4453,3 +4453,9 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   interest", legend INT DOM) in the Ship category, off at start in every view (tool.display.view_common.
   domain_of_interest = false); the sphere of cms.threat.di_radius_km (mission option, else 3000 km) on the ship's
   centre of gravity, unlit, tool.display.di_sphere_color "#b4b8c0" and di_sphere_opacity 0.06 [D] (volumes 0.2).
+- User, 15 December 2026: "Les plots Ku d'une piste prennent la couleur de sa classification, mais pas les plots
+  S. Corriger." A Ku plot carries its confirmation / update job (the display finds its track by job); an S plot
+  that updated a track (tracker association, gap F) was marked job -2 and lost the track. Detection.track (radar side,
+  -1: none) now holds the track an S detection updated (TrackManager.associate records it, confirm.py sets it); the
+  3D views colour the plot by that track's classification. Check: tests/test_track.py::
+  test_tws_then_ku_by_the_cms_level (the S plots holding a TWS track name it).
