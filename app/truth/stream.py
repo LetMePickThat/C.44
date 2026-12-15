@@ -151,9 +151,7 @@ class TruthStream:
                 setattr(new, name, getattr(old, name))
             new.checkpoints = [c for c in old.checkpoints if c["t"] <= ck["t"] + 1e-9]
             new.restore(ck)
-        else:
-            if self.shared is not None:                  # (the shared record's blocks are fixed until DW-2)
-                raise ValueError("rows added to a shared record: not yet (DW-2)")
+        else:                                            # (a shared record: a new generation at publish, DW-2)
             new.restore(ck, source=old)
         self.sim, self.sc, self.events = new, sc, list(events)
         self.epoch += 1
@@ -161,9 +159,8 @@ class TruthStream:
             self.geo.prep = None                         # (prepared on the scenario: taken again)
             if same:
                 self.geo.truncate(new.j_log)
-            else:                                        # (other rows: its arrays sized again, computed from the
-                self.geo.arrays, self.geo.static = None, None   # start)
-                self.geo.truncate(0)
+            else:
+                self.geo.remap(new.j_log)
         if self.shared is not None:
             self.shared.publish()
 
@@ -199,14 +196,14 @@ class GeometryStream:
         self.n = 0                                       # records whose geometry is computed
         self.arrays: Optional[dict] = None
         self.static: Optional[dict] = None
-        self.prep = None                                 # truth.geometry.geometry_prep (the rows are fixed by the run)
+        self.prep = None                                 # truth.geometry.geometry_prep (taken again for other rows)
         self.cuts: list = []                             # the record indices of the seeks back (readers that build
                                                          # on the geometry drop what follows the lowest new one)
 
     def _alloc(self, g) -> None:
         import dataclasses
         import numpy as np
-        n_log = self.stream.sim.n_log_full              # (the whole run: the geometry's arrays grow in DW-2)
+        n_log = len(self.stream.sim.t_log)               # (the record's capacity: both grow, DW-2)
         self.arrays, self.static = {}, {}
         for f in dataclasses.fields(g):
             v = getattr(g, f.name)
@@ -229,11 +226,61 @@ class GeometryStream:
         g = geo.geometry(self.stream.sc, tr, sim.t_log[self.n:j], prep=self.prep)
         if self.arrays is None:
             self._alloc(g)
+        self._grow(j)
         for k, a in self.arrays.items():
             v = getattr(g, k)
             if v is not None:
                 a[self.n:j] = v
         self.n = j
+
+    def _grow(self, j: int) -> None:
+        """DW-2: the arrays' capacity at least j instants (doubled; replaced: a shared record takes a generation)."""
+        import numpy as np
+        n = len(next(iter(self.arrays.values())))
+        if j <= n:
+            return
+        m = max(j, 2 * n, len(self.stream.sim.t_log))
+        for k, a in list(self.arrays.items()):
+            out = np.empty((m,) + a.shape[1:], a.dtype)
+            out[:n] = a
+            self.arrays[k] = out
+
+    # (fields of the ship and the bodies: not per object)
+    _SHIP_FIELDS = ("t_s", "ship_m", "body_dir_ship", "body_range_km", "body_radius_deg", "body_face",
+                    "body_theta_deg", "ship_shadow")
+
+    def remap(self, j: int) -> None:
+        """DW-2 (dynamic world): the run's rows changed (a body added) and its record kept up to j: the geometry
+        computed up to there kept by object id, a new object's columns those of an object that does not exist yet
+        (the geometry of the scenario holding it from the start: it appears later); prepared again."""
+        import numpy as np
+        from truth import geometry as geo
+        self.prep = None
+        if self.arrays is None:
+            self.n = 0
+            return
+        keep = min(self.n, j)
+        tr = self.stream.truth()
+        self.prep = geo.geometry_prep(self.stream.sc, tr)
+        g0 = geo.geometry(self.stream.sc, tr, self.stream.sim.t_log[:1], prep=self.prep)   # (t = 0: before any
+        old_ids = {oid: c for c, oid in enumerate(self.static["ids"])}                    # live body)
+        cols = [(c, old_ids.get(oid)) for c, oid in enumerate(g0.ids)]
+        cap = max(len(next(iter(self.arrays.values()))), len(self.stream.sim.t_log))
+        arrays, old = {}, self.arrays
+        self._alloc(g0)
+        for k in self.arrays:
+            v0, a = getattr(g0, k), old.get(k)
+            out = np.empty((cap,) + v0.shape[1:], v0.dtype)
+            if a is not None and keep:
+                if k in self._SHIP_FIELDS:
+                    out[:keep] = a[:keep]
+                else:
+                    for c, oc in cols:
+                        out[:keep, c] = a[:keep, oc] if oc is not None else v0[0, c]
+            arrays[k] = out
+        self.arrays = arrays
+        self.n = keep
+        self.cuts.append(keep)
 
     @property
     def t_geo(self) -> float:

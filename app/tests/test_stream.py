@@ -106,6 +106,46 @@ def test_dynamic_world_bodies_added_equal_the_scenario_holding_them():
     assert le.check(st.sc, dup)                               # (an id already in the run)
 
 
+def test_dynamic_world_in_shared_generations():
+    """DW-2 (dynamic world, G4): a shared record with its geometry, whose time axis grows and which takes rows added
+    during the play: each change a new generation; a reader in another process follows it (the new ids, the whole
+    record); the geometry kept by object id equals the geometry of the scenario holding the bodies from the start."""
+    import multiprocessing as mp
+    from truth import geometry as geo, live_events as le, shared
+    sc = _scenario()
+    evs = [le.event(1, "launch", 120.0, 120.0, {"n": 2, "target": "OBJ-1"}),
+           le.event(2, "group", 150.0, 150.0, {"id": "DEB", "class": "DEBRIS", "n": 3, "around": "OBJ-1",
+                                               "pos_sigma_m": 200.0, "vel_sigma_mps": 20.0})]
+    full = le.apply_all(sc, evs)
+    ref = prop.propagate(full)
+    st = TruthStream(sc, with_geometry=True)
+    rec = shared.SharedRecord(st)
+    try:
+        with mp.get_context("spawn").Pool(1) as pool:
+            st.advance_to(100.0)
+            g1 = rec.gen
+            assert g1 > 1                                     # (the record grew past its first chunk)
+            seen = pool.apply(shared.probe, (rec.spec(),))
+            assert seen["header"]["gen"] == g1 and "DEB#0" not in seen["ids"]
+            for e in evs:
+                st.inject(e)
+            st.advance_to(st.duration)
+            assert rec.gen > g1
+            seen = pool.apply(shared.probe, (rec.spec(),))
+            tr, g = st.truth(), st.geometry()
+            assert seen["ids"] == ref.ids and seen["complete"]
+            assert seen["r_sum"] == float(np.nansum(ref.r_km))
+            assert seen["geo_n"] == len(g.t_s) and seen["range_sum"] == float(np.nansum(g.range_km))
+        _same(tr, ref)
+        gr = geo.geometry(full, ref)
+        assert g.ids == gr.ids
+        for k in ("exists", "range_km", "range_rate_mps", "face", "rcs_s_dbsm", "ship_m", "occulted_by"):
+            assert np.array_equal(getattr(g, k), getattr(gr, k), equal_nan=True), k
+    finally:
+        del tr, g
+        rec.close()
+
+
 def test_warm_up_compiles_the_propagation_kernels():
     """RTT-1 task 2: the warm-up at load goes through every kernel of the propagation, serial and parallel (no
     compilation left for the play); a second call does nothing."""

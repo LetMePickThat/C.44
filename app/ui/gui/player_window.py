@@ -327,7 +327,7 @@ class PlayerWindow(QMainWindow):
         self.view._reframe_next = True
         self.view.show_run(sc, truth, g, label="truth (live)")
         self.view.set_valid(True)
-        self._grow_key = (h["j_log"], h["epoch"], h["geo_n"], self.view.radar.lists_seq)
+        self._grow_key = (h["j_log"], h["epoch"], h["geo_n"], h["gen"], self.view.radar.lists_seq)
         self._grow.start()
         self._live_enabled(True)                     # (RTT-5a: the ownship's manoeuvres on a truth played live)
         self.live.set_lines(self.view.radar.live_lines)   # (RTT-5a3: the scenario's own from the start)
@@ -341,7 +341,7 @@ class PlayerWindow(QMainWindow):
             return
         self.live.refresh()                          # (RTT-5a: played / still to come at the instant shown)
         h = rd.shared.header()
-        key = (h["j_log"], h["epoch"], h["geo_n"], rd.lists_seq)
+        key = (h["j_log"], h["epoch"], h["geo_n"], h["gen"], rd.lists_seq)   # (DW-2: a new generation too)
         if key == self._grow_key:
             return
         self._grow_key = key

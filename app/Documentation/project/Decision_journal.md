@@ -4425,3 +4425,13 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   (tests/test_stream.py::test_dynamic_world_bodies_added_equal_the_scenario_holding_them).
   Note: the rows keep the scenario's canonical order (ship, objects, group members, launched RVs), not an appended
   order (G1 as amended in the code): the readers re-derive their per-row data by id at each generation (DW-2..DW-4).
+- DW-2 (dynamic world, G4, 15 December 2026): truth/shared.py by generations. The header is a block of its own for
+  the whole play (j_log, done, epoch, geo_n, gen); each time the stream's arrays are replaced (the record grown by a
+  chunk, a run with added rows, the geometry grown) publish() moves them into new blocks and writes the generation's
+  spec (pickled) in the block <base>_g<gen>, then bumps gen; the owner keeps the last two generations, the reader
+  maps the one the header names (tried again when already released) and closes its older ones once no view holds
+  them. spec() is now {base, header}, the same for the whole play. GeometryStream grows with the record and, when
+  rows are added, keeps its past by object id (a new object's columns those of a body that does not exist yet) and
+  is prepared again. Check: tests/test_stream.py::test_dynamic_world_in_shared_generations (a reader process sees the
+  new ids and the whole record; the geometry equals the scenario holding the bodies from the start). The Player's
+  growth key takes the generation (its per-row caches for added rows: DW-4).

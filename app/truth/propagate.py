@@ -1362,11 +1362,6 @@ class LiveSim:
         self.r_log, self.v_log = bigger(self.r_log, np.nan), bigger(self.v_log, np.nan)
         self.att_q = bigger(self.att_q, np.nan)
 
-    def reserve_full(self) -> None:
-        """The record's capacity for the whole run at once (a record moved into shared memory, truth/shared.py, until
-        its blocks can grow: DW-2)."""
-        self._ensure_log(self.n_log_full - 1)
-
     def _record(self, j: int, t: float) -> None:
         """Record j, each row built whole then written at once (user, 15 December 2026: the record may be read
         from another process while a seek or a live event writes it again, truth/shared.py: a reader still on
