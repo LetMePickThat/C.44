@@ -4513,3 +4513,11 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   numbers (a live launch is never dropped from the run, unlike a manoeuvre still to come: removing it would renumber
   RVs already flying). Once fired it can no longer be taken away. tests/test_stream.py::
   test_launch_lines_cancelled_before_they_fire.
+- DW-4 L2 (user, 16 December 2026: "Implémenter uniquement la boite de dialogue, en autonome"): ui/common/launch_dialog.LaunchDialog,
+  not modal as the manoeuvre dialog: number of RVs (at most the rounds left; no cells block: up to 128, no limit), the
+  target among the scenario's bodies an ownship launch may aim at (launch_targets: objects, group members, the other
+  ships' RVs; never the ship nor its own RVs), default the body passed (the selection, when it is one), the block
+  auto / +Y / -Y, the instant now (read at Apply) or later; Apply refused in the dialog only for no target or more RVs
+  than rounds left, the engine checking the rest. applied("launch", t_asked_s, item) has LiveEventsPanel.add_requested's
+  signature (RadarLayer.add_live_event as it is). Not wired to any key yet (L1). tests/test_launch_dialog.py::
+  test_launch_dialog_values_targets_and_rounds.
