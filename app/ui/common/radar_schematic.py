@@ -6,21 +6,37 @@ on the elements", after three equipment mimics: a submarine's diesel plant, a sp
 panels). A mimic diagram drawn with QPainter in one widget, in the mission look (black, thin outlined blocks, legends
 in grey capitals, values in green, amber / red for the states that need attention):
 
-  bus      COOLING: the coolant bus (water's colour, commodity table) feeding each face; power into the
-           transmitters in the table's "other" colour
+  buses    POWER: the ship's electrical bus (tokens.COMMODITY_COLORS["electric"]) feeding each face, the faces'
+           feeds summed against the radar's pool (rm.SHIP_ELEC_TOTAL_MW) on its legend; COOLING: the coolant bus
+           (water's colour, commodity table) feeding each face's loop and, wide, the backend loop, its inlet
+           temperature on its legend
   columns  four identical columns F0-F3, top to bottom along the radar's flow:
              FACE    the face, its shedding tag (P5 / P4, OVH), the sky noise gap (dB) and the thermal buffer's fill
-                     as an arc gauge (ticks at the shedding thresholds P5 / P4)
-             TX S / TX KU   transmit duty per band (blue power arrows in, the band's RF line out)
-             PROC / MEM     signal processing load and memory bandwidth (the echoes in)
+                     as an arc gauge (ticks at the shedding thresholds P5 / P4); the face loop's outlet temperature;
+                     the face's FEED from the bus against its maximum (rm.face_max_draw_w), its AUX consumption
+                     (ADC and receive chains, control, pumps: the detail in a tooltip)
+             TX S / TX KU   transmit duty per band, the RF power emitted and the TRMs' DC draw (power arrows in, the
+                     band's RF line out)
+             PROC / MEM     signal processing load and memory bandwidth (the echoes in), the DBF power (its ceiling)
              DETECT  looks, detections, false alarms, looks lost per second
              CONF    confirmations, rejections, eclipsed confirmations per second, 95 % latency gauge (tick = req)
   ALL      a fifth column, every face summed or worst, with the trends of the last TREND_S (sparklines): the attitude
-           turned since t_nav (arc gauge, tick = alert), TX mean S / Ku, MEM worst, detections / false alarms summed,
-           confirmations summed and the worst LAT95/REQ
-  TRACKER  the four CONF columns flow into it: tracks held (TWS / Ku split bar, trend), opened / lost / dropped per
-           minute, the probable classes counted, the top threat with its classes (split bar)
+           turned since t_nav (arc gauge, tick = alert), the hottest face outlet, the feeds summed, the backend loop's
+           inlet / hottest outlet, TX mean S / Ku and the RF power summed per band, MEM worst, detections / false
+           alarms summed, confirmations summed and the worst LAT95/REQ (narrow: no fifth column, these on lines
+           under the tracker)
+  TRACKER  the four CONF columns flow into it: tracks held (TWS / AT split bar, trend; AT: active tracking, a track
+           pursued in Ku, user 15 December 2026), opened / lost / dropped per minute, the probable classes counted,
+           the top threat with its classes (split bar)
   PLAN     the plan lines given by the caller.
+
+Power and heat (display only, user 15 December 2026, the same formulas as radar/loop/schedule.FaceThermal; every
+constant from radar.rf.radar_model, see power_constants / face_power): RF per band = time on air x p_pk_total_w (a
+mean over the window), TRM DC = RF / pae_sat, ADC+RX = rm.non_tx_power_w() - rm.DBF_CONTROL_W (always on), DBF and
+CTRL their ceilings (power.dbf_kw, power.control_kw), pumps = rm.PUMP_FRAC x the face loop's heat, FEED =
+rm.face_bus_draw_w; the face loop's heat in = (RF (1 / pae_sat - 1) + ADC+RX) (1 + PUMP_FRAC), removed = the loop's
+capacity (min(face_cooling capacity, ship rejection / 4)) while the buffer holds heat, else the heat in; outlet =
+inlet + removed / (flow x density x cp); the backend loop the same on rm.backend_heat_w(FEED) with its own flow.
 
 The loads are small (TX S about 1 %, TX Ku 0.1-0.5 %, PROC about 0.01 %, MEM about 6.5 %): figures with enough
 decimals (fmt_pc) and bars on a log scale from 0.01 % to 100 % (ticks at 0.1, 1 and 10 %). Colours: a load amber from
@@ -42,9 +58,9 @@ import time
 from collections import deque
 from typing import Dict, List, Optional, Tuple
 
-from PyQt5.QtCore import QPointF, QRectF, QSize, Qt
+from PyQt5.QtCore import QEvent, QPointF, QRectF, QSize, Qt
 from PyQt5.QtGui import QColor, QFont, QFontMetrics, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
-from PyQt5.QtWidgets import QSizePolicy, QWidget
+from PyQt5.QtWidgets import QSizePolicy, QToolTip, QWidget
 
 from infra.params import P
 from ui.theme import tokens as T
@@ -62,7 +78,8 @@ C_KU = QColor(T.FOCUS)
 C_TRACK = QColor("#15181b")                 # a bar's empty track
 C_COOL = QColor(T.COOLANT_COLOR)            # the cooling bus and feeds: the coolant as water (commodity table,
                                             # user 13 December 2026)
-C_POWER = QColor(T.COMMODITY_COLORS["other"])   # the power into the transmitters (no commodity: the table's other)
+C_POWER = QColor(T.COMMODITY_COLORS["electric"])   # the electrical bus and the power into the faces' transmitters
+                                                   # (user, 15 December 2026; was the table's "other")
 # (every colour of this schematic: Documentation/game_ui/Schematic_colors.md)
 C_RF_S = QColor("#2f9a62")                  # the S band's RF line (the values' green, darker)
 C_RF_KU = QColor("#2f95aa")                 # the Ku band's RF line (cyan, darker)
@@ -82,10 +99,12 @@ GAP = 6                                     # between columns
 HALF_GAP = 3                                # between the two half blocks of a column (TX S / TX KU, PROC / MEM)
 IX = 4                                      # a block's inner margin, left and right
 IY = 3                                      # a block's inner margin, top and bottom
-ARROW = 12                                  # the least vertical room of an arrow between two blocks
+ARROW = 8                                   # the least vertical room of an arrow between two blocks
 ARROW_GROW = 1.5                            # the box taller than needed: each arrow longer by at most this many lines
 N_GAPS = 6                                  # the arrows' gaps: bus > FACE > TX > PROC > DETECT > CONF > TRACKER
 BAR = 3
+BUS_STEP = 6                                # between the POWER and COOLING bus lines
+BOX_GAP = 4                                 # between two blocks stacked in one row (ALL: BACKEND over ATT)
 ROWS = ("head", "tx", "proc", "det", "conf")
 
 
@@ -130,12 +149,78 @@ def fmt_rate(x) -> str:
     return f"{x:.0f}" if abs(x) >= 999.5 else f"{x:.1f}"
 
 
+def fmt_w(w, compact: int = 0) -> str:
+    """A power in W, MW or kW picked by its size: 1.23 MW, 400 kW, 9.5 kW; compact 1 (a half block): 12MW, 1.2MW,
+    843kW, 9.5kW; compact 2 (a narrow half block, the W understood): 12M, 1.2M, 843k, 9.5k."""
+    if not _fin(w):
+        return "-"
+    mw, kw = w / 1e6, w / 1e3
+    if compact:
+        u = "W" if compact == 1 else ""
+        return (f"{mw:.0f}M{u}" if mw >= 9.95 else f"{mw:.1f}M{u}" if mw >= 0.995 else f"{kw:.0f}k{u}"
+                if kw >= 9.95 else f"{kw:.1f}k{u}")
+    return f"{mw:.2f} MW" if mw >= 0.995 else f"{kw:.0f} kW" if kw >= 9.95 else f"{kw:.1f} kW"
+
+
+def fmt_c(t) -> str:
+    return f"{t:.0f} \u00b0C" if _fin(t) else "-"
+
+
+_POWER_K: Optional[dict] = None
+
+
+def power_constants() -> dict:
+    """The radar model's figures the power and heat display uses (read once; radar.rf.radar_model, power.*)."""
+    global _POWER_K
+    if _POWER_K is None:
+        from radar.rf import radar_model as rm
+        cool = rm.face_cooling()
+        rho_cp = rm.TH_RHO * rm.TH_CP                  # J / (L K)
+        _POWER_K = {
+            "p_pk": {b: rm.BANDS[b].p_pk_total_w for b in ("S", "Ku")},
+            "pae": {b: rm.BANDS[b].pae_sat for b in ("S", "Ku")},
+            "adc": rm.non_tx_power_w() - rm.DBF_CONTROL_W,                # ADCs and receive chains, always on
+            "dbf": 1e3 * float(P.get("power.dbf_kw")), "ctrl": 1e3 * float(P.get("power.control_kw")),
+            "pump": rm.PUMP_FRAC, "face_max": rm.face_max_draw_w(), "ship_max": rm.SHIP_ELEC_TOTAL_MW * 1e6,
+            "q_out": min(cool["capacity_w"], rm.SHIP_HEAT_REJECTION_W / 4.0),
+            "t_in": float(P.get("thermal.coolant_inlet_c")),
+            "face_k_w": cool["flow_l_s"] * rho_cp, "backend_k_w": cool["backend_flow_l_s"] * rho_cp,
+            "bus_draw": rm.face_bus_draw_w, "backend_heat": rm.backend_heat_w}
+    return _POWER_K
+
+
+def face_power(tx_s, tx_ku, fill) -> dict:
+    """One face's electrical and heat figures (W, deg C) from its time on air per band and its buffer's fill (NaN
+    when the radar gives none): rf_s / rf_ku, dc_s / dc_ku, adc, dbf, ctrl, pumps, aux, feed, heat_in, q_removed,
+    t_out, backend_w, t_out_backend (see the module docstring)."""
+    k = power_constants()
+    out = {"dbf": k["dbf"], "ctrl": k["ctrl"], "t_in": k["t_in"], "face_max": k["face_max"]}
+    if not (_fin(tx_s) and _fin(tx_ku)):
+        out.update({key: math.nan for key in ("rf_s", "rf_ku", "dc_s", "dc_ku", "adc", "pumps", "aux", "feed",
+                                              "heat_in", "q_removed", "t_out", "backend_w", "t_out_backend")})
+        return out
+    rf = {"S": tx_s * k["p_pk"]["S"], "Ku": tx_ku * k["p_pk"]["Ku"]}
+    dc = {b: rf[b] / k["pae"][b] for b in rf}
+    heat = sum(rf[b] * (1.0 / k["pae"][b] - 1.0) for b in rf) + k["adc"]     # the face loop's, pumps not counted
+    pumps = k["pump"] * heat
+    heat_in = heat * (1.0 + k["pump"])
+    q_removed = k["q_out"] if _fin(fill) and fill > 0.0 else min(heat_in, k["q_out"])
+    feed = k["bus_draw"](dc["S"] + dc["Ku"], heat)
+    backend = k["backend_heat"](feed)
+    out.update({"rf_s": rf["S"], "rf_ku": rf["Ku"], "dc_s": dc["S"], "dc_ku": dc["Ku"], "adc": k["adc"],
+                "pumps": pumps, "aux": k["adc"] + k["ctrl"] + pumps, "feed": feed, "heat_in": heat_in,
+                "q_removed": q_removed, "t_out": k["t_in"] + q_removed / k["face_k_w"], "backend_w": backend,
+                "t_out_backend": k["t_in"] + backend / k["backend_k_w"]})
+    return out
+
+
 def digest(name: str, load: Optional[dict], thermal: Optional[dict], rates: Optional[dict],
            latency: Optional[dict], track_stats: Optional[dict], tracks: Optional[list],
            drift, plan_line, carried_s: float = 0.0) -> dict:
     """The radar layer's raw figures digested for the RADAR STATUS views (the schematic):
     per face, the drift, the tracks, the plan and the ALL FACES figures (rates summed, transmit time mean, loads and
-    heat worst, the worst latency against its required)."""
+    heat worst, the worst latency against its required); per face its power and heat (face_power, "pw") and their
+    totals ("power": RF per band and the feeds summed, the hottest outlets)."""
     from radar.loop.schedule import SHED_P4, SHED_P5
     from truth import radar_drift as rd
     load, thermal, rates, latency = load or {}, thermal or {}, rates or {}, latency or {}
@@ -155,6 +240,7 @@ def digest(name: str, load: Optional[dict], thermal: Optional[dict], rates: Opti
             "fa": r.get("false_alarms_per_s", 0.0), "lost": r.get("lost_per_s", 0.0),
             "conf": r.get("confirmed_per_s", 0.0), "rej": r.get("rejected_per_s", 0.0),
             "ecl": r.get("conf_eclipsed_per_s", 0.0), "q95": q95, "req": req, "sky": None})
+        d["faces"][-1]["pw"] = face_power(d["faces"][-1]["tx_s"], d["faces"][-1]["tx_ku"], heat)
     d["overheat"] = overheat
     # the drift: the attitude since t_nav and the sky per face
     val, err = (tuple(drift) + (None, None))[:2] if drift else (None, None)
@@ -210,6 +296,18 @@ def digest(name: str, load: Optional[dict], thermal: Optional[dict], rates: Opti
                 # (the rejections and eclipsed confirmations summed, the heat and shedding worst: not drawn today)
                 "rej": sum(x["rej"] for x in fs), "ecl": sum(x["ecl"] for x in fs), "heat": _max("heat"),
                 "shed": max(x["shed"] for x in fs), "over": overheat}
+    pws = [x["pw"] for x in fs]
+
+    def _sum_pw(k):
+        v = [x[k] for x in pws if _fin(x[k])]
+        return sum(v) if v else math.nan
+
+    def _max_pw(k):
+        v = [x[k] for x in pws if _fin(x[k])]
+        return max(v) if v else math.nan
+    d["power"] = {"rf_s": _sum_pw("rf_s"), "rf_ku": _sum_pw("rf_ku"), "feed": _sum_pw("feed"),
+                  "aux": _sum_pw("aux"), "t_out": _max_pw("t_out"), "t_out_backend": _max_pw("t_out_backend"),
+                  "t_in": pws[0]["t_in"], "ship_max": power_constants()["ship_max"]}
     d["carried_s"] = float(carried_s or 0.0)
     return d
 
@@ -249,6 +347,7 @@ class RadarSchematic(QWidget):
         self._trends: Dict[str, _Trend] = {k: _Trend() for k in
                                            ("tx_s", "tx_ku", "mem", "det", "fa", "conf", "tracks")}
         self._h = 0
+        self._tips: List[Tuple[QRectF, str]] = []   # (a rectangle in widget pixels, its tooltip): the AUX details
         self._set_height()
 
     # ------------------------------------------------------------------------------------------------- interface
@@ -313,11 +412,28 @@ class RadarSchematic(QWidget):
         """The arc gauges' radius: their figure ("0.00", "100") inside the ticks, whatever the font."""
         return int(math.ceil(self._fm.horizontalAdvance("0.00") / 2.0)) + 4
 
-    def _rows_h(self) -> Dict[str, int]:
-        """Each block's height from its lines (and its bar, its arc gauge), in base units."""
+    def _att_lines_top(self) -> int:
+        """In the ALL column's ATT block: the first line under its arc gauge and the DEG under it (from the block's
+        top)."""
         lh, r = self._fm.height(), self._arc_r()
-        return {"head": max(2 * IY + 3 * lh, 2 * IY + 2 * r + 4 + int(math.ceil(lh / 2.0))),   # (arc + DEG under it)
-                "tx": 2 * IY + 2 * lh + 2 + BAR, "proc": 2 * IY + 2 * lh + 2 + BAR,
+        return IY + max(3 * lh, 2 * r + 4 + int(math.ceil(lh / 2.0)))
+
+    def _all_head_h(self) -> Tuple[int, int]:
+        """The ALL column's head row: the BACKEND block (inlet, hottest outlet) and the ATT block under it (the arc,
+        the hottest face outlet, the feeds summed)."""
+        lh = self._fm.height()
+        return 2 * IY + 2 * lh, self._att_lines_top() + 2 * lh + IY
+
+    def _rows_h(self) -> Dict[str, int]:
+        """Each block's height from its lines (and its bar, its arc gauge), in base units. FACE: name / sky / sky
+        value beside the arc, then OUT, FEED, MAX, AUX; TX: legend, duty, bar, RF, DC; PROC: legend, load, bar, DBF."""
+        lh = self._fm.height()
+        head = 2 * IY + 7 * lh
+        if self._wide():
+            bk, att = self._all_head_h()
+            head = max(head, bk + BOX_GAP + att)
+        return {"head": head,
+                "tx": 2 * IY + 4 * lh + 4 + BAR, "proc": 2 * IY + 3 * lh + 4 + BAR,
                 "det": 2 * IY + 4 * lh,
                 "conf": 2 * IY + 4 * lh + 2 + BAR,
                 "tracker": 2 * IY + lh + 2 + BAR + 3 + 3 * lh + 2 + BAR}
@@ -328,7 +444,7 @@ class RadarSchematic(QWidget):
         fm = self._fm
         r = self._arc_r()
         head = 2 * IX + max(fm.horizontalAdvance(t) for t in ("SKY dB", "T_NAV", "+0.00", "F0 OVH")) + 4 + 2 * (r + 3)
-        half = 2 * (2 * IX + max(fm.horizontalAdvance(t) for t in ("TX KU", "<.001%"))) + HALF_GAP
+        half = 2 * (2 * IX + max(fm.horizontalAdvance(t) for t in ("TX KU", "<.001%", "RF 843kW"))) + HALF_GAP
         kv = 2 * IX + fm.horizontalAdvance("LOOK 8888.8")
         return max(head, half, kv)
 
@@ -345,14 +461,18 @@ class RadarSchematic(QWidget):
     def _foot_lines(self) -> int:
         if self._d is None:
             return 0
-        return len(self._d["plan"]) + (0 if self._wide() else 1)       # (narrow: the ATT line too)
+        return len(self._d["plan"]) + (0 if self._wide() else 2)       # (narrow: the ATT + BACKEND and ALL lines)
 
     def _layout(self, gap: int) -> dict:
         """The blocks' tops with this gap between them: {row: top}, "tracker", "rule", "foot", "total"."""
         lh = self._fm.height()
         rh = self._rows_h()
-        y = PAD + lh + 2 + lh + gap             # the header line, the bus line, its arrows
-        out: dict = {"bus_y": PAD + lh + 2 + lh // 2, "rh": rh, "gap": gap}
+        # the header line, the buses' legends, the POWER and COOLING lines, their arrows
+        lab_y = PAD + lh + 2
+        power_y = lab_y + lh + 3
+        cool_y = power_y + BUS_STEP
+        y = cool_y + 1 + gap
+        out: dict = {"lab_y": lab_y, "power_y": power_y, "cool_y": cool_y, "rh": rh, "gap": gap}
         for r in ROWS:
             out[r] = y
             y += rh[r] + gap
@@ -392,9 +512,25 @@ class RadarSchematic(QWidget):
         self._set_height()                      # (the ALL FACES column on or off: the ATT line)
         super().resizeEvent(ev)
 
+    def _power_x(self, x: float, w: float) -> float:
+        """Where the POWER feed enters a face's block (its left quarter; the COOLING feed enters at its arc)."""
+        return x + w / 4.0
+
     def _arc_centre(self, x: float, w: float, top: float) -> Tuple[float, float]:
         r = self._arc_r()
         return x + w - IX - r - 3, top + IY + r + 3
+
+    def event(self, ev) -> bool:
+        """The AUX lines' detail as a tooltip (ADC and receive chains, control, pumps)."""
+        if ev.type() == QEvent.ToolTip:
+            for rect, text in self._tips:
+                if rect.contains(QPointF(ev.pos())):
+                    QToolTip.showText(ev.globalPos(), text, self)
+                    return True
+            QToolTip.hideText()
+            ev.ignore()
+            return True
+        return super().event(ev)
 
     # ------------------------------------------------------------------------------------------------- drawing
     def changeEvent(self, ev) -> None:
@@ -456,6 +592,18 @@ class RadarSchematic(QWidget):
         """A legend: whole or not at all."""
         if self._fm.horizontalAdvance(text) <= w:
             self._text(p, x, y, w, text, c, elide=False)
+
+    def _kv_w(self, p, x, y, w, legend, watts, c) -> None:
+        """A power: its legend and the value as long as it fits (1.23 MW), else compact (1.2MW, then 1.2M)."""
+        fm = self._fm
+        for compact in (0, 1, 2):
+            val = fmt_w(watts, compact)
+            if fm.horizontalAdvance(legend + " " + val) <= w:
+                self._kv(p, x, y, w, legend, val, c)
+                return
+        self._text(p, x, y, w, val, c, Qt.AlignRight, elide=False)      # (narrowest: the legend 2 px from it)
+        if fm.horizontalAdvance(legend + val) + 2 <= w:
+            self._text(p, x, y, w, legend, C_LEGEND, elide=False)
 
     def _kv(self, p, x, y, w, legend, value, c) -> None:
         """A legend left in grey (whole or not at all), its value right in its colour."""
@@ -544,25 +692,29 @@ class RadarSchematic(QWidget):
         g = self._geom()
         rh = g["rh"]
         r = self._arc_r()
-        # the bus: the COOLING legend leading its line across the four faces, an arrow down into each face's heat
-        # gauge (user, 15 December 2026: the legend no longer on the line)
-        bus_y = g["bus_y"]
+        # the buses (user, 15 December 2026): their legends on a line above them (values layer), POWER over COOLING;
+        # POWER into each face's block, COOLING into each face's heat gauge and, wide, the backend loop's block; the
+        # COOLING line broken where a POWER feed crosses it (no junction)
         x_b = cols[3][0] + cols[3][1]
-        feeds = [self._arc_centre(x, w, 0)[0] for x, w in cols[:4]]
-        lab = "COOLING"
-        lab_x = cols[0][0] + IX
-        lab_w = fm.horizontalAdvance(lab)
-        if lab_x + lab_w + 6 <= feeds[0]:
-            self._text(p, lab_x, bus_y - lh / 2.0, lab_w + 1, lab, C_COOL, elide=False)
-            line_x0 = lab_x + lab_w + 6
-        else:
-            line_x0 = cols[0][0] + IX
-        p.setPen(QPen(C_COOL, 2))
-        p.drawLine(QPointF(line_x0, bus_y), QPointF(feeds[3], bus_y))
-        for fx in feeds:
-            self._arrow(p, fx, bus_y + 1, fx, g["head"], C_COOL)
+        p_feeds = [round(self._power_x(x, w)) + 0.5 for x, w in cols[:4]]
+        c_feeds = [round(self._arc_centre(x, w, 0)[0]) + 0.5 for x, w in cols[:4]]
         if len(cols) > 4:
-            self._legend(p, cols[4][0] + IX, bus_y - lh / 2.0, cols[4][1] - 2 * IX, "ALL FACES")
+            c_feeds.append(round(self._arc_centre(*cols[4], 0)[0]) + 0.5)
+        x0 = cols[0][0]
+        p.setPen(QPen(C_POWER, 2))
+        p.drawLine(QPointF(x0, g["power_y"]), QPointF(p_feeds[-1], g["power_y"]))
+        p.setPen(QPen(C_COOL, 2))
+        xa = x0
+        for px_ in p_feeds:
+            p.drawLine(QPointF(xa, g["cool_y"]), QPointF(px_ - 3, g["cool_y"]))
+            xa = px_ + 3
+        p.drawLine(QPointF(xa, g["cool_y"]), QPointF(c_feeds[-1], g["cool_y"]))
+        for px_ in p_feeds:
+            self._arrow(p, px_, g["power_y"] + 1, px_, g["head"], C_POWER)
+        for cx_ in c_feeds:
+            self._arrow(p, cx_, g["cool_y"] + 1, cx_, g["head"], C_COOL)
+        if len(cols) > 4:
+            self._legend(p, cols[4][0] + IX, g["lab_y"], cols[4][1] - 2 * IX, "ALL FACES")
         for i, (x, w) in enumerate(cols):
             frame = C_FRAME if i < 4 else C_FRAME_2
             for row in ROWS:
@@ -570,6 +722,10 @@ class RadarSchematic(QWidget):
                 if row in ("tx", "proc") and i < 4:   # (ALL FACES: one box per row, its trend across it: user 13 Dec)
                     for (hx, hw) in self._halves(x, w):
                         self._box(p, hx, y, hw, rh[row], frame)
+                elif row == "head" and i == 4:      # (ALL: the backend loop's block over the ATT block)
+                    bk, _att = self._all_head_h()
+                    self._box(p, x, y, w, bk, frame)
+                    self._box(p, x, y + bk + BOX_GAP, w, rh[row] - bk - BOX_GAP, frame)
                 else:
                     self._box(p, x, y, w, rh[row], frame)
             if i == 4:
@@ -600,9 +756,9 @@ class RadarSchematic(QWidget):
             x4, w4 = cols[4]
             self._box(p, x4, y_t, w4, rh["tracker"], C_FRAME_2)
             # the ALL column's fixed legends
+            ya = g["head"] + self._all_head_h()[0] + BOX_GAP
             for t, yy in (("ATT", 0), ("SINCE", 1), ("T_NAV", 2)):
-                self._legend(p, x4 + IX, g["head"] + IY + yy * lh, self._arc_centre(x4, w4, 0)[0] - r - 4 - x4 - IX,
-                             t)
+                self._legend(p, x4 + IX, ya + IY + yy * lh, self._arc_centre(x4, w4, 0)[0] - r - 4 - x4 - IX, t)
             self._legend(p, x4 + IX, g["det"] + IY, w4 - 2 * IX, "SUM /S")
             self._legend(p, x4 + IX, g["conf"] + IY + lh, w4 - 2 * IX, "LAT95/REQ")
             self._legend(p, x4 + IX, y_t + IY, w4 - 2 * IX, "TRACKS")
@@ -635,6 +791,14 @@ class RadarSchematic(QWidget):
             self._text(p, x, PAD, tw + 1, t, c)
             x -= fm.horizontalAdvance("  ")
         self._text(p, PAD, PAD, x - PAD, d["name"], C_TEXT)
+        # the buses' legends: POWER the feeds summed / the radar's pool, COOLING its inlet
+        pw_all = d["power"]
+        x_b = cols[3][0] + cols[3][1]
+        self._cells(p, cols[0][0], g["lab_y"], x_b - cols[0][0],
+                    [("POWER", C_POWER), (f"{fmt_w(pw_all['feed'])} / {fmt_w(pw_all['ship_max'])}", C_POWER),
+                     ("   COOLING", C_COOL), (f"IN {fmt_c(pw_all['t_in'])}", C_COOL)])
+        self._tips = []
+        ks = self._k()
         for f, (x, w) in enumerate(cols[:4]):
             fd = d["faces"][f]
             # FACE: name, tag, sky; the heat arc
@@ -660,6 +824,19 @@ class RadarSchematic(QWidget):
             hc = C_ALERT if fd["over"] else level(heat, d["p5"], d["p4"])
             self._arc(p, acx, acy, r, heat, hc, (d["p5"], d["p4"]),
                       f"{100 * heat:.0f}" if _fin(heat) else "-", hc)
+            # the face loop's outlet, the feed from the bus against the face's maximum, the always-on consumption
+            pw = fd["pw"]
+            iw = w - 2 * IX
+            yl = y + IY + 3 * lh
+            self._kv(p, x + IX, yl, iw, "OUT", fmt_c(pw["t_out"]), hc if _fin(pw["t_out"]) else C_OFF)
+            feed_frac = pw["feed"] / pw["face_max"] if _fin(pw["feed"]) else math.nan
+            self._kv_w(p, x + IX, yl + lh, iw, "FEED", pw["feed"], level(feed_frac))
+            self._kv_w(p, x + IX, yl + 2 * lh, iw, "MAX", pw["face_max"], C_TEXT)
+            self._kv_w(p, x + IX, yl + 3 * lh, iw, "AUX", pw["aux"], C_OK if _fin(pw["aux"]) else C_OFF)
+            if _fin(pw["aux"]):
+                self._tips.append((QRectF(x * ks, (yl + 3 * lh) * ks, w * ks, lh * ks),
+                                   f"AUX of F{f}: ADC+RX {fmt_w(pw['adc'])}, CTRL {fmt_w(pw['ctrl'])}, "
+                                   f"PUMPS {fmt_w(pw['pumps'])}"))
             # TX S / TX KU, PROC / MEM: the legend (static), the value right under it, its log bar
             for row, (ka, kb) in (("tx", ("tx_s", "tx_ku")), ("proc", ("proc", "mem"))):
                 y = g[row]
@@ -670,6 +847,16 @@ class RadarSchematic(QWidget):
                         c = C_KU
                     self._text(p, hx + IX, y + IY + lh, hw - 2 * IX, fmt_pc(v), c, Qt.AlignRight, elide=False)
                     self._bar(p, hx + IX, y + IY + 2 * lh + 2, hw - 2 * IX, log_frac(v), c, (0.25, 0.5, 0.75))
+                    yv = y + IY + 2 * lh + 4 + BAR
+                    if k == "tx_s" or k == "tx_ku":     # the RF emitted (a mean over the window), the TRMs' DC
+                        band = k[3:]
+                        rf, dc = pw["rf_" + band], pw["dc_" + band]
+                        self._kv_w(p, hx + IX, yv, hw - 2 * IX, "RF", rf, (C_KU if band == "ku" else C_OK)
+                                   if _fin(rf) else C_OFF)
+                        self._kv_w(p, hx + IX, yv + lh, hw - 2 * IX, "DC", dc, C_OK if _fin(dc) else C_OFF)
+                    elif k == "proc":                   # the beamforming and processing power (its ceiling)
+                        self._text(p, hx + IX, yv, hw - 2 * IX, fmt_w(pw["dbf"]), C_TEXT, Qt.AlignRight,
+                                   elide=False)
             # DETECT
             y = g["det"] + IY
             lost = fd["lost"]
@@ -695,15 +882,21 @@ class RadarSchematic(QWidget):
         y = g["foot"]
         if len(cols) > 4:
             self._draw_all(p, cols[4], g)
-        else:                                   # (narrow: no ALL column; the attitude on a line)
+        else:                                   # (narrow: no ALL column; its figures on two lines)
             att, lim = d["att"], d["att_lim"]
-            lw = fm.horizontalAdvance("ATT SINCE T_NAV  ")
-            self._text(p, PAD, y, lw, "ATT SINCE T_NAV", C_LEGEND)
+            pa = d["power"]
             if _fin(att):
-                self._text(p, PAD + lw, y, w_all - lw, f"{att:.2f} deg", C_WARN if att > lim else C_OK)
+                att_cell = (f"{att:.2f} deg", C_WARN if att > lim else C_OK)
             else:
-                self._text(p, PAD + lw, y, w_all - lw, d["att_state"] or "-",
-                           C_WARN if d["att_state"] == "STOPPED" else C_LEGEND)
+                att_cell = (d["att_state"] or "-", C_WARN if d["att_state"] == "STOPPED" else C_LEGEND)
+            self._cells(p, PAD, y, w_all, [("ATT SINCE T_NAV", C_LEGEND), att_cell, ("  BACKEND", C_LEGEND),
+                                           ("IN", C_LEGEND), (fmt_c(pa["t_in"]), C_OK),
+                                           ("OUT MAX", C_LEGEND), (fmt_c(pa["t_out_backend"]), C_OK)])
+            y += lh + 1
+            self._cells(p, PAD, y, w_all, [("ALL", C_LEGEND), ("RF S", C_LEGEND), (fmt_w(pa["rf_s"]), C_OK),
+                                           ("RF KU", C_LEGEND), (fmt_w(pa["rf_ku"]), C_KU),
+                                           ("FEED", C_LEGEND), (fmt_w(pa["feed"]), C_OK),
+                                           ("OUT MAX", C_LEGEND), (fmt_c(pa["t_out"]), C_OK)])
             y += lh + 1
         # ---- PLAN
         if d["plan"]:
@@ -721,8 +914,20 @@ class RadarSchematic(QWidget):
         x, w = col
         a = d["all"]
         iw = w - 2 * IX
-        # ATT since t_nav: arc, tick at the alert (the arc's full scale: twice the alert), DEG in its open bottom
+        pa = d["power"]
+        # the backend loop (beamforming, processing, control, the PSU losses): inlet, hottest outlet
         y = g["head"]
+        bk, _att = self._all_head_h()
+        self._kv(p, x + IX, y + IY, iw, "BACKEND IN", fmt_c(pa["t_in"]), C_OK)
+        self._kv(p, x + IX, y + IY + lh, iw, "OUT", fmt_c(pa["t_out_backend"]),
+                 C_OK if _fin(pa["t_out_backend"]) else C_OFF)
+        # ATT since t_nav: arc, tick at the alert (the arc's full scale: twice the alert), DEG in its open bottom; then
+        # the hottest face outlet and the feeds summed
+        y = g["head"] + bk + BOX_GAP
+        yl = y + self._att_lines_top()
+        self._kv(p, x + IX, yl, iw, "OUT", fmt_c(pa["t_out"]), C_OK if _fin(pa["t_out"]) else C_OFF)
+        self._kv_w(p, x + IX, yl + lh, iw, "FEED", pa["feed"],
+                   level(pa["feed"] / pa["ship_max"]) if _fin(pa["feed"]) else C_OFF)
         r = self._arc_r()
         acx, acy = self._arc_centre(x, w, y)
         att, lim = d["att"], d["att_lim"]
@@ -748,7 +953,9 @@ class RadarSchematic(QWidget):
         self._text(p, x + IX, y, room, s_t, level(a["tx_s"]), Qt.AlignRight, elide=False)
         room -= fm.horizontalAdvance(s_t + " ")
         self._legend(p, x + IX, y, room, "TX")
-        sy, sh = spark_box("tx", 1)
+        self._kv_w(p, x + IX, y + lh, iw, "RF S", pa["rf_s"], C_OK if _fin(pa["rf_s"]) else C_OFF)
+        self._kv_w(p, x + IX, y + 2 * lh, iw, "RF KU", pa["rf_ku"], C_KU if _fin(pa["rf_ku"]) else C_OFF)
+        sy, sh = spark_box("tx", 3)
         self._spark(p, x + IX, sy, iw, sh, "tx_s", C_OK)
         self._spark(p, x + IX, sy, iw, sh, "tx_ku", C_KU)
         # MEM worst and its trend
@@ -795,7 +1002,7 @@ class RadarSchematic(QWidget):
         else:
             n, tws, ku = ts_.get("tracks", 0), ts_.get("tws", 0), ts_.get("ku", 0)
             cells = [("TRACKER", C_LEGEND), (f"{n:.0f}", C_OK), ("TWS", C_LEGEND), (f"{tws:.0f}", C_OK),
-                     ("KU", C_LEGEND), (f"{ku:.0f}", C_KU)]
+                     ("AT", C_LEGEND), (f"{ku:.0f}", C_KU)]
             self._cells(p, x, y, w, cells)
             by = y + lh + 2
             p.fillRect(QRectF(x, by, w, BAR), C_TRACK)

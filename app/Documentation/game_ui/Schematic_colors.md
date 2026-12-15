@@ -32,7 +32,7 @@ These lines carry no fluid, so the table gives them no colour. The user approved
 
 | Line | Colour | Hex | Code |
 |---|---|---|---|
-| Electrical power into the transmitters | the table's unnamed row | #604A7B | `radar_schematic.C_POWER` |
+| Electrical power: the POWER bus, its feeds into the faces, the power into the transmitters (user, 15 December 2026; was the table's unnamed row #604A7B) | `COMMODITY_COLORS["electric"]` (added to the table's dict, not in the user's table), D | #E6C84A | `radar_schematic.C_POWER` |
 | S band RF, transmitters to processing | the values' green, darker | #2F9A62 | `C_RF_S` |
 | Ku band RF, transmitters to processing | cyan, darker | #2F95AA | `C_RF_KU` |
 | Data: echoes, detections, confirmations | the frames' grey (`LINE_2`) | #6C7279 | `C_FLOW` |

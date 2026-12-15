@@ -133,5 +133,6 @@ COMMODITY_COLORS = {
     "oxygen": "#98FB98",               # Pale Green
     "water": "#0000CD",                # Medium Blue
     "other": "#604A7B",
+    "electric": "#E6C84A",             # electrical power lines (not in the user's table; D, 15 December 2026)
 }
 COOLANT_COLOR = COMMODITY_COLORS["water"]   # (the coolant drawn as water, user 13 December 2026)

@@ -659,3 +659,18 @@ and figures right-aligned in each block, the arc gauges' radius from their figur
 its bus line (no longer on it), the ALL FACES column shown only when its contents fit; the schematic top-aligned in
 its box, its arrows lengthened (at most 1.5 lines each) when the box is taller than it needs. What it shows is
 unchanged.
+
+### 13.6 RADAR STATUS: power and coolant temperatures (15 December 2026)
+
+Display only (user, 15 December 2026, accepted wholesale): a POWER bus (`COMMODITY_COLORS["electric"]` #E6C84A, D)
+over the COOLING bus, their legends on a line above them (`POWER` the faces' feeds summed / the radar's pool
+`rm.SHIP_ELEC_TOTAL_MW`; `COOLING IN` the coolant inlet), a POWER feed into each face, a COOLING feed into each face's
+heat gauge and, wide, into the backend loop. Per face: `OUT` the face loop's outlet, `FEED` against `MAX`
+(`rm.face_max_draw_w`), `AUX` (ADC and receive chains + control + pumps, the detail in a tooltip); in TX S / TX KU
+the RF emitted (time on air x peak power, a mean over the window) and the TRMs' `DC` (RF / pae_sat), in PROC the DBF
+ceiling (`power.dbf_kw`). ALL FACES: a BACKEND block (inlet, hottest outlet) over the ATT block, which adds the
+hottest face outlet and the feeds summed; RF S / RF KU summed in its TX block; narrow (four columns), these on two
+lines under the tracker. Every figure is computed in `radar_schematic.digest` (`face_power`) from the figures the
+radar layer already gives, with the formulas of `radar/loop/schedule.FaceThermal` and the constants of
+`radar.rf.radar_model` (module docstring of `radar_schematic.py`). The tracker's Ku counter is now `AT` (active
+tracking: a track pursued in Ku; user, 15 December 2026).

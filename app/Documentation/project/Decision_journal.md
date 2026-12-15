@@ -4471,3 +4471,11 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   Tracking_domain_specification.md (Terms); the track Info's mode reads ACTIVE TRACKING for a Ku track
   (sim_view.track_mode_name; the code keeps mode "ku"). The schematic's tracker line (TWS n KU n) to rename with the
   schematic rework under way.
+- User, 15 December 2026 (proposal E1-E4, P1-P8, A1-A8 accepted, E3 not asked): the RADAR STATUS schematic shows the
+  coolant at the inlet (thermal.coolant_inlet_c) and the outlet of each face loop (heat removed over flow x density x
+  cp: the loop capacity while its buffer holds heat, else the heat in) and of the backend loop; a POWER bus (new token
+  COMMODITY_COLORS electric #E6C84A [D]) above COOLING with the radar total against the pool; per face FEED (against
+  the face maximum), AUX (ADC + receive chains, control, pumps), TRM DC and RF emitted per band (time on air x peak
+  power, DC = RF / PAE sat: the per-volume PAE of the S search not known to the display), PROC 400 kW (the DBF
+  ceiling, as the model counts it); the ALL FACES column the totals and the hottest outlet. Display only (digest of
+  the figures received). The tracker line's KU counter reads AT (active tracking).
