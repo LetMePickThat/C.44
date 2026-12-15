@@ -53,6 +53,23 @@ def test_stream_seek_back_then_on_equals_propagate():
     _same(st.truth(), ref)
 
 
+def test_reader_on_the_former_record_after_a_seek_back():
+    """User, 15 December 2026 (the Player: "'NoneType' object has no attribute 'T'"): a reader still holding the
+    record of before a seek back (its views, as the Player's between two growths) reads the ship's attitude at every
+    instant it holds: the seek no longer empties the record after the checkpoint; the run then goes on to the same
+    bits."""
+    sc = _scenario()
+    ref = prop.propagate(sc)
+    st = TruthStream(sc)
+    st.advance_to(300.0)
+    old = st.truth()
+    st.seek(123.4)
+    for t in np.linspace(0.0, float(old.t_s[-1]) - 1e-6, 50):
+        assert old.attitude("ship", float(t)) is not None, t
+    st.seek(st.duration)
+    _same(st.truth(), ref)
+
+
 def test_warm_up_compiles_the_propagation_kernels():
     """RTT-1 task 2: the warm-up at load goes through every kernel of the propagation, serial and parallel (no
     compilation left for the play); a second call does nothing."""

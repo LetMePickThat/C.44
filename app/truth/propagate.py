@@ -1339,18 +1339,25 @@ class LiveSim:
 
     # ------------------------------------------------------------------ the record
     def _record(self, j: int, t: float) -> None:
-        self.t_log[j] = t
+        """Record j, each row built whole then written at once (user, 15 December 2026: the record may be read
+        from another process while a seek or a live event writes it again, truth/shared.py: a reader still on
+        the former record sees whole rows, never a row half emptied)."""
         ex = self.active & (self.t_appear <= t + 1e-9)
-        self.r_log[j, ex], self.v_log[j, ex] = self.x[ex, :3], self.x[ex, 3:]
+        r_row = np.full(self.r_log.shape[1:], np.nan)
+        v_row = np.full(self.v_log.shape[1:], np.nan)
+        r_row[ex], v_row[ex] = self.x[ex, :3], self.x[ex, 3:]
+        q_row = np.full(self.att_q.shape[1:], np.nan)
         for jj, i in enumerate(self.att_rows):
             if self.flyers[i].m is not None and self.active[i]:
-                self.att_q[j, jj] = self.flyers[i].quat()
+                q_row[jj] = self.flyers[i].quat()
         self._thrust_start()
         na = len(self.att_rows)
         kc = self.att_rv
         if len(kc):                                       # the RVs' attitudes (D1), in one call
             ok = self.active[kc] & self.spawned[kc] & np.isfinite(self.rv_m[kc, 0, 0])
-            fast.quats_of(self.rv_m, kc, ok, self.att_q[j, na:])
+            fast.quats_of(self.rv_m, kc, ok, q_row[na:])
+        self.r_log[j], self.v_log[j], self.att_q[j] = r_row, v_row, q_row
+        self.t_log[j] = t
 
     # ------------------------------------------------------------------ checkpoints (L2)
     _STATE = ("x", "active", "spawned", "t_appear", "t_impact", "t_pn", "miss", "pn_on", "pn_done", "a_sing",
@@ -1447,9 +1454,9 @@ class LiveSim:
         late = np.array([w.late for w in self.rows], bool)
         self.pending = np.flatnonzero(late & ~self.spawned)
         self.e_ptr = int(np.searchsorted(self.events, self.t - 1e-6))   # (the step skips those up to its start)
-        self.r_log[self.j_log:] = np.nan                  # the record after the checkpoint dropped
-        self.v_log[self.j_log:] = np.nan
-        self.att_q[self.j_log:] = np.nan
+        # the record after the checkpoint is no longer emptied here (user, 15 December 2026: a reader in another
+        # process still on the former record read NaN rows, the ship's attitude None): every read stops at j_log,
+        # and _record writes each row whole again as the run goes on
         self.checkpoints = [c for c in self.checkpoints if c["t"] <= self.t + 1e-9]
         if not self.checkpoints or self.checkpoints[-1]["t"] < self.t - 1e-9:
             self.checkpoints.append(ck)
