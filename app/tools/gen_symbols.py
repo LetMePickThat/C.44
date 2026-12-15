@@ -13,7 +13,7 @@ adapted to 3D on a dark background): the FRAME gives the identity (shape and col
 
   multitrack  several objects of one identity and class close together on screen (user, 29 October 2026): the
               frame's outline doubled (a second one inside, MULTI_INNER of it), the glyph shrunk as much
-Writes into assets/symbols/: <identity>_<CLASS>.svg and .png (64 x 64, transparent), multi_<identity>_<CLASS>.svg /
+Writes into assets/symbols/Set1/ (the set Set1; Set2: tools/gen_symbols_set2.py): <identity>_<CLASS>.svg and .png (64 x 64, transparent), multi_<identity>_<CLASS>.svg /
 .png, frame_<identity>.svg / .png, ownship.svg / .png and legend.png (every symbol on one sheet). The SVG files are the source; the PNG are drawn with
 the same geometry by Pillow (4x supersampled). Run again whenever the symbology changes:
     python tools/gen_symbols.py
@@ -31,7 +31,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from infra.params import P  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(HERE, "..", "assets", "symbols")
+OUT = os.path.join(HERE, "..", "assets", "symbols", "Set1")
 SIZE = 64                      # px of the PNG (the SVG viewBox is the same)
 SS = 4                         # supersampling of the PNG
 STROKE = 3.0                   # frame outline width (px at SIZE)

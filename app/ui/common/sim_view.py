@@ -155,7 +155,7 @@ INFO_WIDEST = ("classification\tsuspect", "reference frame\tjupiter equator", "p
                "block loss\t12.34 dB / pass", "rate x\t-12.345 deg/s", "range\t1234567.890 km", "Sun hidden\t100 %",
                "longitude of ascending node\t359.999 deg", "closest approach in\t> 12345.6 s (after the end)", "closest distance\t< 1234567.890 km",
                "radar cross section (Ku band)\t-123.4 dBsm")
-SYMBOL_DIR, SYMBOL_PX = v3.SYMBOL_DIR, v3.SYMBOL_PX   # assets/symbols: <classification>_<class>.png (shared)
+SYMBOL_PX = v3.SYMBOL_PX                  # (the symbols' files: v3.symbol_dir(), the set in use)
 SELECT_PX = float(P.get("tool.display.select_px"))  # px: the square around the selected body (user, 14 Dec 2026)
 # multitracks (user, 29 October 2026): objects of one identity and class closer than this on screen (centre to
 # centre, x the UI size) drawn as one symbol with a doubled outline, their number under it in the frame's colour
@@ -5408,6 +5408,15 @@ class SimView(QWidget):
             return [f"closest approach in > {tc - self.t:.0f} s", f"closest distance < {_dist_text(dc)}"]
         return ["closest approach: receding" if tc <= self.t + 1e-6 else f"closest approach in {tc - self.t:.1f} s",
                 f"closest distance {_dist_text(dc)}"]
+
+    def reload_symbols(self) -> None:
+        """Tools > Symbol set (user, 15 December 2026): the symbols' actors taken away (their textures are the former
+        set's), then the frame drawn again with the set in use."""
+        for name in [n for n in self._dyn if n.startswith(f"{DYN}sym_")]:
+            self.plotter.remove_actor(self._dyn.pop(name)[2], render=False)
+        getattr(self, "_sym_pts", {}).clear()
+        self._draw_frame()
+        self.plotter.render()
 
     def _symbols(self, pts: np.ndarray, paths: List[Optional[str]]) -> None:
         """The objects' symbols: square billboards facing the camera, SYMBOL_PX on screen, one textured mesh per

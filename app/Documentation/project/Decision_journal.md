@@ -4365,3 +4365,13 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   window and a second maximize gave 5120 x 1369. ui/theme/chrome.show_maximized: the screen's work area given first,
   then maximized; used by the Player, the Scenario Editor and Radar Mission Preparation (all three checked:
   5120 x 1369).
+- User, 15 December 2026: a new tactical symbol set after AEGIS (A1-A9 accepted; then "styliser davantage ... encore
+  trop flashy", the doubled frames equidistant): tools/gen_symbols_set2.py, NTDS open upper frames (friendly arc,
+  hostile / suspect half diamond, unknown / pending half square, neutral wider and lower), 1.5 px frames, thin
+  unfilled glyphs at 75 % opacity in the identity's colour (RV chevron, DECOY chevron over a bar, ST square with two
+  arms, SHIP lozenge, DEBRIS cross, GENERIC dot), OWNSHIP circle with a cross; multitrack: a second frame 5 px inside
+  the first, parallel to it (the same gap on the sides and under the top, the feet on one line). Then "Renommer le
+  dossier AEGIS en Set2, toutes les autres icones dans Set1, dans le menu échap, tools, une option pour passer d'un
+  set à l'autre": assets/symbols/Set1 (tools/gen_symbols.py) and Set2, tool.display.symbol_set = "Set2" at start,
+  Tools > Symbol set switches every open 3D view (SimView.reload_symbols). A8 (corner brackets for the hooked track)
+  not done yet.

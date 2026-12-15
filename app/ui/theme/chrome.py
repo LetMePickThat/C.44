@@ -68,6 +68,42 @@ def _tidy_file_menu(menu: QMenu) -> None:
     menu.addAction("Exit\tCtrl+Q", window.close)
 
 
+def _symbol_set_menu(tools) -> None:
+    """Tools > Symbol set (user, 15 December 2026): the tactical symbols' set (assets/symbols/<set>), switched in
+    every open 3D view at once; tool.display.symbol_set at start."""
+    from PyQt5.QtWidgets import QActionGroup
+    try:
+        from ui.common import view3d as v3
+    except Exception:  # noqa: BLE001 -- a tool without 3D views: no entry
+        return
+    if len(v3.SYMBOL_SETS) < 2:
+        return
+    sub = tools.addMenu("Symbol set")
+    group = QActionGroup(sub)
+    group.setExclusive(True)
+    acts = {}
+    for name in v3.SYMBOL_SETS:
+        a = sub.addAction(name)
+        a.setCheckable(True)
+        group.addAction(a)
+        acts[name] = a
+
+    def pick(name: str) -> None:
+        if name == v3.symbol_set():
+            return
+        v3.set_symbol_set(name)
+        for w in QApplication.topLevelWidgets():
+            for v in [w] + w.findChildren(QWidget):
+                if hasattr(v, "reload_symbols"):
+                    try:
+                        v.reload_symbols()
+                    except Exception:  # noqa: BLE001 -- a view not ready: redrawn at its next frame
+                        pass
+    for name, a in acts.items():
+        a.triggered.connect(lambda _c=False, n=name: pick(n))
+    sub.aboutToShow.connect(lambda: acts[v3.symbol_set()].setChecked(True))
+
+
 def show_maximized(window) -> None:
     """The window maximized on its screen at start. (User, 15 December 2026: the Player opened "maximized" on part of
     a 5120 x 1440 screen only: maximized before its layout settled, it kept its content's size. The screen's work
@@ -183,6 +219,7 @@ def install_menu_bar(window: QMainWindow, file_menu: QMenu, about: Callable[[], 
                     v.set_fps_visible(on)
     fps.toggled.connect(show_fps)
     tools.aboutToShow.connect(lambda: fps.setChecked(_fps_on()))
+    _symbol_set_menu(tools)
     helpm = bar.addMenu("&Help")
     helpm.addAction("About...", about)
     QShortcut(QKeySequence("Ctrl+Q"), window, activated=window.close)

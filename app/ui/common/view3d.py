@@ -49,7 +49,27 @@ OPTION_MARGIN = 5                                 # px left of every switch: a p
 UI_SCALES = (0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0)
 UI_SCALE_START = 1.0                              # (the sizes below: those of the former 150 %, user 30 October 2026)
 UI_BUTTON_PX = 28                                 # the width of the UI size's - and + buttons, px
-SYMBOL_DIR = Path(__file__).resolve().parents[2] / "assets" / "symbols"   # <classification>_<class>.png
+SYMBOL_ROOT = Path(__file__).resolve().parents[2] / "assets" / "symbols"  # one folder per set (user, 15 Dec 2026)
+SYMBOL_SETS = tuple(sorted(p.name for p in SYMBOL_ROOT.iterdir() if p.is_dir())) if SYMBOL_ROOT.is_dir() else ()
+_SYMBOL_SET = [str(P.get("tool.display.symbol_set"))]
+if SYMBOL_SETS and _SYMBOL_SET[0] not in SYMBOL_SETS:
+    raise ValueError(f"tool.display.symbol_set: one of {', '.join(SYMBOL_SETS)}")
+
+
+def symbol_set() -> str:
+    """The tactical symbols' set in use (tool.display.symbol_set at start, Tools > Symbol set)."""
+    return _SYMBOL_SET[0]
+
+
+def set_symbol_set(name: str) -> None:
+    if name not in SYMBOL_SETS:
+        raise ValueError(f"symbol set {name!r}: one of {', '.join(SYMBOL_SETS)}")
+    _SYMBOL_SET[0] = name
+
+
+def symbol_dir() -> Path:
+    """The folder of the set in use: <classification>_<class>.png."""
+    return SYMBOL_ROOT / _SYMBOL_SET[0]
 SYMBOL_PX = 42                                    # px: a symbol on screen in the 3D views (user, 30 October 2026: 28 x 1.5)
 # the objects in the colour of their classification (user, 29 October 2026), the identity frames' colours of the
 # symbology (tools/gen_symbols.py), both read from tool.display.identity_colors
@@ -503,7 +523,7 @@ def symbol_path(identity: str, cls: Optional[str], multi: bool = False) -> Optio
     """The symbol of a classification / characterisation couple (tools/gen_symbols.py), "ownship" for the ship,
     multi: its multitrack (doubled outline); None when its file is missing."""
     name = "ownship" if identity == "ownship" else f"{'multi_' if multi else ''}{identity}_{cls}"
-    path = SYMBOL_DIR / f"{name}.png"
+    path = symbol_dir() / f"{name}.png"
     return str(path) if path.exists() else None
 
 
@@ -526,7 +546,7 @@ def tactical_symbol_path(identity: str, cls: Optional[str], multi: bool = False)
         path = symbol_path(identity, cls, multi)
         if path is not None:
             return path
-    frame = SYMBOL_DIR / f"frame_{identity}.png"
+    frame = symbol_dir() / f"frame_{identity}.png"
     return str(frame) if frame.exists() else None
 
 
