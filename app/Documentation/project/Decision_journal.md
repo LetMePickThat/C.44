@@ -4384,3 +4384,15 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   right click on a selected track opens the track menu titled "N TRACKS" for all of them (an entry checked when every
   track has it, enabled when any can), each choice sent to each track; on a track outside the selection its own menu.
   Shift / Ctrl + left drag stay VTK's; a manoeuvre handle keeps its press. Tracks only (no truth objects, no target).
+- User, 15 December 2026: "les trails sont irréguliers, il faut lisser davantage; leur impact en performance est
+  massif" (T1-T4 accepted): a radar track's trail drawn through one point every tool.display.trail_step_s (0.5 s),
+  each the centred mean of the track's estimates over trail_smooth_s (2 s), ended at the track's drawn place; each
+  estimate placed once on arrival (its ICRF offset and place from the ship's state and attitude of its instant), a
+  point whose window is complete kept, per frame one turn for the whole trail. Bench (20 tracks at 10 Hz, 30 s,
+  a cheap stub attitude): ship view 39 -> 2.9 ms per frame, global view 28 -> 4.8 ms (the real attitude reads cost
+  more: the old cost was higher in the play).
+- User, 15 December 2026 (an error box in the Player: "'NoneType' object has no attribute 'T'", logged since 22:33):
+  a seek back or a live event made the engine process restore a checkpoint and empty the shared record after it
+  (LiveSim.restore) while the Player still held the former record's views: NaN rows, the ship's attitude None.
+  restore no longer empties the record (every read stops at j_log) and _record writes each row whole at once; a
+  reader on the former record sees whole former rows (tests/test_stream.py::test_reader_on_the_former_record_after_a_seek_back).

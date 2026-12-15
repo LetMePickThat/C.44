@@ -2054,6 +2054,48 @@ def test_box_selection_of_tracks():
     assert v._sel_pt.shape == (2, 3)
 
 
+def test_track_trails_smoothed_and_decimated(monkeypatch):
+    """Track trails (user, 15 December 2026, T1-T4): one point every TRAIL_STEP_S, each the centred mean of the
+    estimates over TRAIL_SMOOTH_S (a 1 km step of the tracker spread over the window, never a jump), ended at the
+    track's drawn place; the attitude read once per estimate, not per point and frame."""
+    import types
+    from ui.common import sim_view as sv
+    calls = [0]
+
+    class Truth:
+        def attitude(self, who, t):
+            calls[0] += 1
+            return np.eye(3)
+    monkeypatch.setattr(sv.sgeo, "states_at", lambda tr, t: (np.zeros((1, 3)), None))
+
+    class W:
+        def __init__(self, v):
+            self.v = v
+
+        def value(self):
+            return self.v
+
+        def isChecked(self):
+            return self.v
+    v = types.SimpleNamespace(sp_dur=W(30.0), cb_trails=W(True), cb_proj=W(False), tg_proj_full=W(False),
+                              truth=Truth(), t_known=lambda: 1e9, _global=lambda: False,
+                              _ship_to_view=lambda t: np.eye(3), _trk_hist=None)
+    got = {}
+    v._poly = lambda name, pts, **k: got.update(pts=np.asarray(pts), lines=k.get("lines"))
+    draw = types.MethodType(sv.SimView._draw_track_trails, v)
+    t = 0.0
+    while t <= 40.0 + 1e-9:                        # 10 estimates a second, a 1 km step at 35 s
+        r = np.array([100.0 + (1.0 if t >= 35.0 else 0.0), 0.0, 0.0])
+        draw([dict(track=1, t_s=t, r_km=r, identity="hostile")], t, np.eye(3), {1: sv.sgeo.ARRAY_KM + r})
+        t = round(t + 0.1, 6)
+    pts = got["pts"]
+    assert len(pts) <= 30.0 / sv.TRAIL_STEP_S + 2
+    x = pts[:, 0] - sv.sgeo.ARRAY_KM[0]
+    assert np.max(np.abs(np.diff(x))) < 0.5        # (the step spread: no jump of the whole km)
+    assert abs(x[-1] - 101.0) < 1e-9               # (ended at the drawn place)
+    assert calls[0] <= 401 + 2                      # (once per estimate)
+
+
 def test_identity_colours_match_the_symbology():
     """The objects' colours by classification are the identity frames' colours of the symbology."""
     import importlib.util

@@ -339,6 +339,8 @@ PROJ_ARC_PTS = (3, 91)                            # ... points per arc kept betw
 # the lines told apart (user, 30 October 2026): a trail fades into the past, a planned trajectory dashed, the orbital
 # velocity vector lighter with an arrowhead, the arcs to the range projection dotted (not dashed like a plan)
 TRAIL_ALPHA = float(P.get("tool.display.sim_trail_alpha"))
+TRAIL_STEP_S = float(P.get("tool.display.trail_step_s"))       # radar track trails: a point every this (T1)
+TRAIL_SMOOTH_S = float(P.get("tool.display.trail_smooth_s"))   # ... each the mean of the estimates over this (T2)
 PLANNED_DASH_PX = tuple(float(x) for x in P.get("tool.display.sim_planned_dash_px"))
 PROJ_DOT_PX = tuple(float(x) for x in P.get("tool.display.sim_proj_dot_px"))
 VEL_WHITE = float(P.get("tool.display.sim_vel_white"))
@@ -2824,10 +2826,10 @@ class SimView(QWidget):
                 pos[k] = (pos[k] + (t_now - ts_) * vel[k]) @ rot
                 vel[k] = vel[k] @ rot
         self._track_lag_s = max((abs(float(t.get("t_s", t_now)) - t_now) for t in trs), default=0.0)
-        self._draw_track_trails(trs, t_now, m_now)
         q = sgeo.ARRAY_KM + pos                          # from the centre of gravity, ship axes at t
         lead = float(self.sp_track_vel.value())          # (user, 13 December 2026: the operator's duration)
         p0 = self._ship_points(q, self.t)
+        self._draw_track_trails(trs, t_now, m_now, {int(t["track"]): p0[k] for k, t in enumerate(trs)})
         # the velocity vector: where the track goes, its free fall from its estimate under the local gravity over the
         # "Track velocity vector" duration (user, 13 December 2026: an unpowered craft follows a curve, not a line),
         # drawn as a bare curve segment, no arrowhead (user, 13 December 2026; global view: ICRF paths; ship and
@@ -2934,55 +2936,92 @@ class SimView(QWidget):
         groups = np.split(keep, np.flatnonzero(np.diff(labels[keep])) + 1) if len(keep) else []
         return [dict(k=mem, q=pts[mem].mean(axis=0), ident=idents[mem[0]], cls=classes[mem[0]]) for mem in groups]
 
-    def _draw_track_trails(self, trs: list, t_now: float, m_now: np.ndarray) -> None:
-        """TRK TRLS (user, 13 December 2026): each track's past estimates (ship frame at their instants, kept here as
-        the tracks arrive: the tracker keeps no history) over the DUR beside, fading as the truth trails did; global
-        view: ICRF around OWNSHIP at each instant; ship and orbital views: turned to the shown instant's axes."""
+    def _draw_track_trails(self, trs: list, t_now: float, m_now: np.ndarray, cur_pts: Optional[dict] = None) -> None:
+        """TRK TRLS (user, 13 December 2026): each track's past estimates over the DUR beside, fading as the truth
+        trails did; global view: ICRF around OWNSHIP at each instant; ship and orbital views: turned to the shown
+        instant's axes. Smoothed and cheap (user, 15 December 2026, T1-T4): each estimate placed once on arrival (its
+        ICRF offset from OWNSHIP and its ICRF place, from the ship's state and attitude of its instant); the trail
+        drawn through one point every TRAIL_STEP_S, each the centred mean of the estimates over TRAIL_SMOOTH_S (a
+        point whose window is complete kept), ended at the track's current place; per frame one turn for all."""
         name = f"{DYN}radar_track_trails"
+        cur_pts = cur_pts or {}                          # (track number -> its drawn place in the view)
         hist = getattr(self, "_trk_hist", None)
-        if hist is None or any(h and h[-1][0] > t_now + 1e-6 for h in hist.values()):
+        if hist is None or any(h["t"] and h["t"][-1] > t_now + 1e-6 for h in hist.values()):
             hist = self._trk_hist = {}                   # (a new run, or time went back: start again)
-        live = set()
+        dur = float(self.sp_dur.value())
+        half = 0.5 * TRAIL_SMOOTH_S
+        live = {}
+        t_kn = self.t_known()
         for t in trs:
             k = int(t["track"])
-            live.add(k)
+            live[k] = t
             ts_ = float(t.get("t_s", t_now))
-            h = hist.setdefault(k, [])
-            if not h or ts_ > h[-1][0] + 1e-6:
-                h.append((ts_, np.asarray(t["r_km"], float).copy()))
-        dur = float(self.sp_dur.value())
+            h = hist.setdefault(k, {"t": [], "c": [], "g": [], "grid": {}})
+            if not h["t"] or ts_ > h["t"][-1] + 1e-6:
+                tc = float(min(max(ts_, 0.0), t_kn))
+                c = (sgeo.ARRAY_KM + np.asarray(t["r_km"], float)) @ self.truth.attitude("ship", tc).T
+                r_s, _v = sgeo.states_at(self.truth, tc)
+                h["t"].append(ts_)
+                h["c"].append(c)
+                h["g"].append(r_s[0] + c)
         for k in list(hist):
-            h = [x for x in hist[k] if x[0] >= t_now - dur]
-            if k not in live or not h:
+            h = hist[k]
+            if k not in live:
                 del hist[k]
-            else:
-                hist[k] = h
+                continue
+            n = int(np.searchsorted(np.asarray(h["t"]), t_now - dur - half))
+            if n:
+                for key in ("t", "c", "g"):
+                    del h[key][:n]
+            for tg in [x for x in h["grid"] if x < t_now - dur]:
+                del h["grid"][tg]
+            if not h["t"]:
+                del hist[k]
         if not self.cb_trails.isChecked() or not hist:
             self._poly(name, np.zeros((0, 3)))
             return
-        colour = {int(t["track"]): _rgb(IDENTITY_COLORS.get(str(t.get("identity") or "pending"), "#FFFF00"))
-                  for t in trs}
+        glob = self._global()
+        if glob:
+            turn = None
+        else:
+            turn = m_now @ self._ship_to_view(t_now).T   # (an ICRF offset -> the view at t_now)
         pts, lines, cols = [], [], []
         n0 = 0
+        g0 = math.ceil((t_now - dur) / TRAIL_STEP_S) * TRAIL_STEP_S
         for k, h in hist.items():
-            if len(h) < 2:
+            ts = np.asarray(h["t"])
+            vals = None
+            tq, q = [], []
+            for tg in np.arange(g0, ts[-1] + 1e-9, TRAIL_STEP_S):
+                key = round(float(tg), 6)
+                got = h["grid"].get(key)
+                if got is None:
+                    a_, b_ = np.searchsorted(ts, tg - half), np.searchsorted(ts, tg + half, side="right")
+                    if b_ <= a_:
+                        continue                         # (no estimate around it: a gap)
+                    if vals is None:
+                        vals = (np.asarray(h["g"], float), np.asarray(h["c"], float))
+                    got = (vals[0][a_:b_].mean(axis=0), vals[1][a_:b_].mean(axis=0))
+                    if tg + half <= ts[-1]:                # (its window complete: kept)
+                        h["grid"][key] = got
+                tq.append(float(tg))
+                q.append(got[0] if glob else got[1])
+            q = np.asarray(q, float).reshape(-1, 3)
+            if not glob:
+                q = q @ turn
+            cur = cur_pts.get(k)                         # (ended where the track's symbol is drawn)
+            if cur is not None:
+                q = np.r_[q, np.asarray(cur, float)[None, :]]
+                tq.append(t_now)
+            if len(q) < 2:
                 continue
-            q = []
-            for ts_, r in h:
-                tc = float(min(max(ts_, 0.0), self.t_known()))
-                if self._global():
-                    q.append(self._ship_points((sgeo.ARRAY_KM + r)[None, :], tc)[0])
-                else:
-                    rot = self.truth.attitude("ship", tc).T @ m_now
-                    q.append(self._ship_points(((sgeo.ARRAY_KM + r) @ rot)[None, :], t_now)[0])
-            q = np.asarray(q, float)
-            if self.cb_proj.isChecked() and self.tg_proj_full.isChecked() and not self._global():
+            if self.cb_proj.isChecked() and self.tg_proj_full.isChecked() and not glob:
                 q = self._to_plane(q)
-            a = TRAIL_ALPHA * np.clip((np.array([x[0] for x in h]) - (t_now - dur)) / max(dur, 1e-12), 0.0, 1.0)
+            a = TRAIL_ALPHA * np.clip((np.asarray(tq) - (t_now - dur)) / max(dur, 1e-12), 0.0, 1.0)
             pts.append(q)
             lines.append(np.r_[len(q), np.arange(n0, n0 + len(q))])
-            cols.append(np.c_[np.repeat(np.asarray(colour.get(k, (255, 255, 0)), float)[None, :], len(q), 0),
-                              255.0 * a])
+            colour = _rgb(IDENTITY_COLORS.get(str(live[k].get("identity") or "pending"), "#FFFF00"))
+            cols.append(np.c_[np.repeat(np.asarray(colour, float)[None, :], len(q), 0), 255.0 * a])
             n0 += len(q)
         if not pts:
             self._poly(name, np.zeros((0, 3)))
