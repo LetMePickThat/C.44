@@ -114,6 +114,18 @@ def coarse_rise_map(body: "skym.Body", band_name: str, f_ghz: float, sll: float,
     return u0, h, tb * prof.norm * a2 * np.maximum(out, 0.0)
 
 
+def _append_rows(buf: np.ndarray, n_used: int, new: np.ndarray) -> np.ndarray:
+    """buf with new's rows written after its n_used first rows, its capacity doubled when short (RT-PERF, 15 December
+    2026: the sub-point tables grew by a whole copy at every call)."""
+    need = n_used + len(new)
+    if need > len(buf):
+        grown = np.zeros((max(need, 2 * len(buf), 1024), buf.shape[1]))
+        grown[:n_used] = buf[:n_used]
+        buf = grown
+    buf[n_used:need] = new
+    return buf
+
+
 def _bilinear(u0: float, h: float, mp: np.ndarray, u: np.ndarray, v: np.ndarray) -> np.ndarray:
     n = mp.shape[0]
     x, y = (u - u0) / h, (v - u0) / h
@@ -137,6 +149,7 @@ class _Layer:
         self.val = np.full(4 * n_cells, np.nan)
         self.sub_row = np.full(n_cells, -1, dtype=np.int64)
         self.sub = np.zeros((0, mo.REFINE_SUB * mo.REFINE_SUB))
+        self.sub_n = 0                                # (rows of sub in use; the rest is capacity)
         self.calls = 0
 
     def _fn(self, dirs: np.ndarray, own: np.ndarray) -> np.ndarray:
@@ -176,8 +189,9 @@ class _Layer:
         miss = np.flatnonzero(rows < 0)
         if len(miss):
             out = self._fn(dirs_of(miss), np.repeat(own[miss], n2))
-            base = len(self.sub)
-            self.sub = np.vstack([self.sub, out.reshape(-1, n2)])
+            base = self.sub_n
+            self.sub = _append_rows(self.sub, base, out.reshape(-1, n2))
+            self.sub_n = base + len(miss)
             self.sub_row[cells[miss]] = base + np.arange(len(miss))
             rows = self.sub_row[cells]
             self.calls += 1
@@ -200,6 +214,7 @@ class _Fixed:
         n2 = mo.REFINE_SUB * mo.REFINE_SUB
         self.sub_row = np.full(n_cells, -1, dtype=np.int64)
         self.sub = {k: np.zeros((0, n2)) for k in self.names}
+        self.sub_n = 0
 
     def at(self, keys: np.ndarray, dirs_of) -> Tuple[Dict[str, np.ndarray], np.ndarray, np.ndarray]:
         miss = np.flatnonzero(~self.done[keys])
@@ -229,9 +244,10 @@ class _Fixed:
                 for jid, v in env.jammer_rise_k(jams, int(k), d[sel], self.band_name, self.f, self.sll).items():
                     jp[f"jammer {jid}"][sel] = v
             new = dict(structure=st, **jp)
-            base = len(self.sub["structure"])
+            base = self.sub_n
             for k in self.names:
-                self.sub[k] = np.vstack([self.sub[k], new[k].reshape(-1, n2)])
+                self.sub[k] = _append_rows(self.sub[k], base, new[k].reshape(-1, n2))
+            self.sub_n = base + len(miss)
             self.sub_row[cells[miss]] = base + np.arange(len(miss))
             rows = self.sub_row[cells]
         return {k: self.sub[k][rows].ravel() for k in self.names}

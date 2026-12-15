@@ -4336,3 +4336,8 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   updates in their process): updates 4.8-6.2 s (were 9-16 s), start 27 s (was 33 s), pace x3.67 (was x2.17). The
   target (3 s) is not reached: per update about 3.7 s of columns (0.2 s each, 18 calls) and 3.5-5.5 s of volume sky
   in the background thread, which slows the columns (GIL).
+- Then: the live sky's sub-point tables (_Layer.sub, _Fixed.sub) grown by doubling: they were copied whole at every
+  call (np.vstack on up to millions of rows x 16), which also loaded the memory for the other thread; the sky
+  summary's main contributors by one bincount (the same sums in the same order, checked on 20 random cases). Replayed
+  updates 6.4 -> 4.7 s and 8.0 -> 4.0 s; in the play (x10) still 4.7-6.1 s: the update process is 1.25-1.5x slower
+  there than alone (to find).

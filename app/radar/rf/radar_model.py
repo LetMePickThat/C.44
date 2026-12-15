@@ -18,7 +18,8 @@
 #   (_face_lattice_counts); the clutter gain's bisection and the per-bin weighted quantile compiled (numba, the numpy
 #   references kept); the main-lobe ADC margin over arrays (echo_peak_dbm_per_element_array); the cells' order by
 #   their clutter ratio kept (_cells_by_y) and every class's quantile in one compiled pass; the scan lattice compiled
-#   (scanorder._lattice_nb); one surface: the clutter-blind score as (min a) y.
+#   (scanorder._lattice_nb); one surface: the clutter-blind score as (min a) y; the live sky's sub-point tables grown
+#   by doubling (they were copied whole at every call); the sky summary's main contributors by one bincount.
 #
 # Changes V6.59.0 -> V6.59.1 (user 14 December 2026, step RTT-1a "the truth holds x100 with many guided RVs"; truth
 #   only, no radar value): the launched RVs' control of a sub-step (PN command, motor / DACS split, nose slew, DACS

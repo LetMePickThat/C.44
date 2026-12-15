@@ -449,8 +449,12 @@ def summarise(band: rm.BandConfig, t_sys: np.ndarray, weights: np.ndarray, parts
     by = {}
     if blind.any():
         main = np.argmax(np.stack([parts[k][blind] for k in names]), axis=0)
-        for i, w in zip(main, weights[blind]):
-            by[names[i]] = by.get(names[i], 0.0) + float(w)
+        # (RT-PERF, 15 December 2026: the per-cell loop as one bincount, the weights summed in the same order; the
+        # contributors in their order of first appearance, as the dict filled cell by cell)
+        tot = np.bincount(main, weights=weights[blind], minlength=len(names))
+        _, first = np.unique(main, return_index=True)
+        for i in np.unique(main)[np.argsort(first, kind="stable")]:
+            by[names[int(i)]] = float(tot[i])
     out.update({"t_sys_budget_k": budget, "rise_db": rm.lin_to_db(budget / t0),
                 "blinded_pct": 100.0 * float(weights[blind].sum()) / w_all,
                 "blinded_by": sorted(by, key=by.get, reverse=True),
