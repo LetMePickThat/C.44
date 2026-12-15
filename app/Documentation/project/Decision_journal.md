@@ -4571,3 +4571,11 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   block any more: its live event's item carries block "auto" (the system's: the target's side, the other block when
   full, truth/rv_launch.pick_block); scripted launches may still name +Y / -Y. ORT's block-side check therefore never
   applies to a launch from the dialog. tests/test_launch_dialog.py (3 passed).
+- User, 16 December 2026: "Lorsqu'un départ de RV est autorisé, ajouter un délai de 1s avant le départ effectif.
+  Pendant cette seconde, afficher le silo avec la couleur signifiant que le système est en préparation."
+  Proposal P1-P8 accepted ("P1 à P8, ok"): P1 sim.rv_launch.prep_delay_s = 1.0 s [D]; P2 a live launch authorised at
+  its effective instant leaves prep_delay_s later on a step boundary (live_events.launch_times; the launch keeps
+  t_auth_s, the scenario accepts it), its line shows the departure; P3 a scripted launch's t_s stays its departure,
+  prepared from t_s - 1 s; P4 cancellable until it leaves; P5 only the places it takes in preparation (Cell.preparing,
+  the cell's last rounds); P6 amber (the in-use colours); P7 not counted as left; P8 a function of the instant
+  played (a seek before the authorisation gives them back). The truth's departure is the launch's t_s as before.

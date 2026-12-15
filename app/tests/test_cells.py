@@ -138,3 +138,34 @@ def test_panel_follows_the_cells_at_the_instant():
     assert p.cells["A1"].state == "empty" and p.cells["B1"].count == 1 and p.cells["C1"].count == 2
     p.set_cells(cells.state_at(sc, 5.0))
     assert p.cells["A1"].state == "loaded" and cells.rounds_left(p.cells) == 16
+
+
+def test_launch_preparation_holds_its_places():
+    """User, 16 December 2026 (P1-P8): a launch leaves sim.rv_launch.prep_delay_s after its authorisation (a live one:
+    t_auth_s; a scripted one: t_s less the delay); meanwhile its places are in preparation (Cell.preparing, shown
+    amber), no longer left, given back by a seek before it; at its departure they are taken."""
+    from truth import live_events as le, rv_launch as kl
+    d = kl.RV.prep_delay_s
+    assert d == 1.0
+    t_auth, t_dep = le.launch_times(12.2, 0.1)
+    assert t_auth == 12.2 and abs(t_dep - 13.2) < 1e-9
+    sc = {"ship": {"cells": {"packs": {"A1-D2": {"type": "RV", "booster": True}}},
+                   "launches": [{"t_s": 10.0, "n": 3, "target": "X"},
+                                {"t_s": 30.0, "n": 1, "target": "X", "t_auth_s": 25.0}]}}
+    assert cells.state_at(sc, 10.0 - d - 0.1)["A1"].preparing == 0
+    c = cells.state_at(sc, 10.0 - d / 2)
+    assert (c["A1"].count, c["A1"].preparing, c["B1"].count, c["B1"].preparing) == (2, 2, 2, 1)
+    assert cells.rounds_left(c) == 16 - 3 and cells.summary(c)[0].startswith("K+ 13 / 16")
+    c = cells.state_at(sc, 10.0)
+    assert c["A1"].state == "empty" and c["B1"].count == 1 and c["B1"].preparing == 0
+    c = cells.state_at(sc, 26.0)                            # (live: from its authorisation)
+    assert c["B1"].preparing == 1 and cells.rounds_left(c) == 12
+    assert cells.rounds_left(cells.state_at(sc)) == 12
+    from PyQt5.QtWidgets import QApplication
+    app = QApplication.instance() or QApplication([])  # noqa: F841
+    from ui.common.cells_panel import CellsPanel
+    p = CellsPanel()
+    p.set_scenario(sc)
+    p.set_cells(cells.state_at(sc, 9.5))
+    assert p.cells["A1"].preparing == 2 and "in preparation\t2" in p.info_text("A1")
+    p.grab()                                                # (drawn with places in preparation)

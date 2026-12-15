@@ -3,13 +3,13 @@
 This document is **generated** by `tools/gen_param_trace.py` at the end of every full test pass N3; do not edit it by hand. For every parameter of the model and of the scenario simulator it gives the value, unit, status, date and source written in `radar_system.toml`, the modules and functions of the code that read it (recorded while the N3 computes the test missions and runs the test suite), the section of the reference `Documentation/reference/design/radar_design.tex` that describes it, and the history of its changes of value and of status taken from git. The settings of the tool (`[tool.*]`) are listed in an annex with their value and unit only.
 
 - Model version: **V6.60.0**
-- Stamp of the values: `4d5eaa77758d7280`
-- Stamp of the statuses: `7532241bf62adc4c`
-- Generated on 2026-12-16, at commit `4d58460`
-- Entries: 625 of the model and the simulator (V: 537, D: 88, ?: 0), 471 settings of the tool
+- Stamp of the values: `53522b5fb85f1db5`
+- Stamp of the statuses: `70b56a633db70a87`
+- Generated on 2026-12-16, at commit `7def11e`
+- Entries: 626 of the model and the simulator (V: 537, D: 89, ?: 0), 471 settings of the tool
 - Readers recorded in: case_mission_environment, case_mission_example, case_mission_example_csv, case_mission_frames, case_mission_redundancy_demo, case_mission_sky_demo, case_mission_synthetic_mix, case_mission_target_library, case_mission_veille500, case_model, cost_table, self_test, suite
 - Parameters read only when a module is loaded (a module constant): 204. For those, the reader given is the module, not the function in which the value acts.
-- Parameters with no reader recorded: 6 (cms.ort_level, cms.ort_window_s, cms.ort_range_km, cms.ort_block_side, cms.ort_class, sim.record_chunk_s)
+- Parameters with no reader recorded: 7 (cms.ort_level, cms.ort_window_s, cms.ort_range_km, cms.ort_block_side, cms.ort_class, sim.record_chunk_s, sim.rv_launch.prep_delay_s)
 
 The column "Read by" writes `module`: function, and "(module load)" marks a read when the module is loaded. The column "Reference" names the section of the reference that describes the parameter.
 
@@ -72,7 +72,7 @@ The column "Read by" writes `module`: function, and "(module load)" marks a read
 - [`[ship.materials.hull]`](#shipmaterialshull) (2)
 - [`[ship.materials.radiator]`](#shipmaterialsradiator) (2)
 - [`[sim]`](#sim) (22)
-- [`[sim.rv_launch]`](#simrv_launch) (29)
+- [`[sim.rv_launch]`](#simrv_launch) (30)
 - [`[sim.stream]`](#simstream) (7)
 - [`[sim.oracle]`](#simoracle) (1)
 - [`[sim.rv_pointing]`](#simrv_pointing) (6)
@@ -1261,6 +1261,7 @@ Changes of value and of status:
 | `ignition_sigma_s` | 0.05 | s | V | 2026-12-06 | `truth/rv_launch.py`: load | The tool and its place in the project (scenario simulator) | dispersion step 3: standard deviation of the main motor's ignition delay around ignition_delay_s (ignition_dist_m / eject_speed_mps), kept at least 10 % of it (user, 6 Dec 2026) |
 | `motor_accel_sigma_pct` | 1 | % | V | 2026-12-06 | `truth/rv_launch.py`: load | The tool and its place in the project (scenario simulator) | dispersion step 4: standard deviation of the main motor acceleration around motor_accel_mps2, in percent, not clipped (3 sigma below 100 %); the delta-v motor_dv_mps stays fixed, the burn time = dv / accel per RV (user, 6 Dec 2026) |
 | `turn_step_s` | 0.01 | s | V | 2026-12-06 | `truth/rv_launch.py`: load | The tool and its place in the project (scenario simulator) | truth sub-step while a launched RV under thrust is still turning (pitch-over): the nose may turn 36 deg in a 0.1 s step (user, 6 Dec 2026) |
+| `prep_delay_s` | 1 | s | D | 2026-12-16 | — | The tool and its place in the project (scenario simulator) | an ownship launch authorised leaves this long after (the RVs' preparation; its cells shown in preparation meanwhile): user 16 Dec 2026, P1-P8 accepted; a scripted launch's t_s is its departure, prepared from t_s - this |
 
 No change of value or of status since the entries were added.
 

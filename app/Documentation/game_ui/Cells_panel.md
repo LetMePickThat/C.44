@@ -139,6 +139,13 @@ inventory.
   launches it drops back (L8).
 - L8 in the Player: the panel shows the cells at the instant played (`CellsPanel.set_cells`, from
   `PlayerWindow._cells_now` at each refresh of the live record), repainted only when they changed.
+- Preparation (user, 16 December 2026, P1-P8): a launch leaves `sim.rv_launch.prep_delay_s` (1 s) after its
+  authorisation. A live launch is authorised at its effective instant and leaves that long after (`t_auth_s` and
+  `t_s` of its line, `truth/live_events.launch_times`); a scripted launch's `t_s` is its departure, prepared from
+  `t_s` - 1 s. Meanwhile the places it will empty are in preparation (`Cell.preparing`, the cell's last rounds):
+  drawn amber with an amber frame (the in-use state's colours), no longer counted as left, the Info's "in
+  preparation" row; cancelling the launch (possible until it leaves) or a seek before its authorisation gives them
+  back.
 - The propagation still places each RV in its own physical cell of the deck blocks +Y / -Y (`truth/rv_launch`),
   apart from this inventory (L6: to unify later).
 

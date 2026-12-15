@@ -53,6 +53,7 @@ class RvLaunch:
     enemy_launch_radius_m: float
     turn_step_s: float
     thrust_min_mps2: float
+    prep_delay_s: float                 # (user 16 Dec 2026, P1) an ownship launch leaves this long after its authorisation
     eject_speed_sigma_mps: float = 0.0
     eject_dir_sigma_deg: float = 0.0
     ignition_sigma_s: float = 0.0
@@ -119,14 +120,14 @@ _FLOATS = ("eject_speed_mps", "ignition_dist_m", "motor_accel_mps2", "motor_dv_m
            "dacs_dv_mps", "dacs_reserve_mps", "slew_rate_dps", "slew_accel_dps2", "niso_deck_y_m",
            "niso_deck_x_min_m", "niso_deck_x_max_m", "niso_deck_z_min_m", "niso_deck_z_max_m",
            "niso_set_pitch_m", "niso_cell_pitch_m", "set_interval_s", "enemy_launch_radius_m", "turn_step_s",
-           "thrust_min_mps2", "eject_speed_sigma_mps", "eject_dir_sigma_deg", "ignition_sigma_s",
+           "thrust_min_mps2", "prep_delay_s", "eject_speed_sigma_mps", "eject_dir_sigma_deg", "ignition_sigma_s",
            "motor_accel_sigma_pct")
 _BOOLS = ("dispersion",)
 _INTS = ("niso_sets_across", "niso_sets_along", "niso_cells_across", "niso_cells_along")
 _POSITIVE = ("eject_speed_mps", "motor_accel_mps2", "motor_dv_mps", "dacs_accel_mps2", "slew_rate_dps",
              "slew_accel_dps2", "niso_deck_y_m", "niso_set_pitch_m", "niso_cell_pitch_m", "set_interval_s",
              "turn_step_s", "thrust_min_mps2") + _INTS
-_NON_NEGATIVE = ("ignition_dist_m", "dacs_dv_mps", "dacs_reserve_mps", "enemy_launch_radius_m",
+_NON_NEGATIVE = ("prep_delay_s", "ignition_dist_m", "dacs_dv_mps", "dacs_reserve_mps", "enemy_launch_radius_m",
                  "eject_speed_sigma_mps", "eject_dir_sigma_deg", "ignition_sigma_s", "motor_accel_sigma_pct")
 N_DRAWS = 8     # standard normals drawn per launched RV at once (dispersion: [0] ejection speed, [1:3] ejection
                 # direction, [3] ignition delay, [4] main motor acceleration, the others for the next steps), so that a step added later leaves the earlier draws as they were

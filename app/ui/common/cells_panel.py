@@ -31,6 +31,7 @@ PAD = 4
 # state: (fill, border)
 LOOK = {"loaded": (T.CELLS_FILL, T.CELLS_EDGE), "empty": (None, T.LINE_2), "in_use": (T.CAUTION_FILL, T.CAUTION),
         "fault": (T.WARNING_FILL, T.WARNING), "assigned": (T.FOCUS_FILL, T.FOCUS)}
+PREP = "in_use"          # (user, 16 December 2026, P6) a place in preparation: the amber of the in-use state
 
 
 def _gaps(s: int) -> Tuple[int, int, int, int]:
@@ -112,7 +113,7 @@ class CellsPanel(QWidget):
         it taken), repainted when they changed; None: no inventory (no cells block)."""
         if inv is None or self._no_data:
             return
-        key = tuple((c.count, c.state) for c in inv.values())
+        key = tuple((c.count, c.state, c.preparing) for c in inv.values())
         if key != getattr(self, "_inv_key", None):
             self._inv_key = key
             self.cells = inv
@@ -141,6 +142,7 @@ class CellsPanel(QWidget):
         rows = [("cell", cell), ("magazine", str(cells.magazine_of(cell))), ("pack", cells.pack_of(cell)),
                 ("type", c.type or "-"), ("state", c.state.replace("_", " ")),
                 ("rounds", f"{c.present} / {c.places}" if c.type else "-"),
+                ("in preparation", str(c.preparing) if c.preparing else "-"),
                 ("booster", ("yes" if c.booster else "no") if c.type == cells.RV else "-")]
         return "\n".join(f"{k}\t{v}" for k, v in rows)
 
@@ -246,7 +248,8 @@ class CellsPanel(QWidget):
         fill) with its code while it holds its round, empty once gone: boosted RVs ("K+") two halves side by side,
         stacked RVs ("K") four quadrants. "K+" and "K" in one size (the quadrant's). A cell's state other than loaded
         or empty is its next round's (the last place still loaded): only that place takes the state's colours, the
-        cell stays a loaded cell. An emptied K+ half keeps its code greyed. Frames 1 px."""
+        cell stays a loaded cell. An emptied K+ half keeps its code greyed. Frames 1 px. (User, 16 December 2026, P5-P6)
+        The places of a launch in preparation (the cell's last c.preparing rounds) in amber, framed."""
         def frame(rx, ry, w, hh, colour):
             p.setPen(QPen(QColor(colour), 1, Qt.SolidLine, Qt.SquareCap, Qt.MiterJoin))
             p.setBrush(Qt.NoBrush)
@@ -268,7 +271,8 @@ class CellsPanel(QWidget):
         base = "empty" if c.state == "empty" else "loaded"
         for k, (qx, qy, w, hh) in enumerate(places):
             if k < n:
-                st = c.state if special and k == n - 1 else "loaded"
+                st = (PREP if k >= n - c.preparing else
+                      c.state if special and k == n - 1 - c.preparing else "loaded")
                 p.fillRect(QRectF(qx, qy, w, hh), QColor(LOOK[st][0]))
                 ink = T.TEXT
             elif c.stacked:
@@ -285,6 +289,9 @@ class CellsPanel(QWidget):
         p.drawLine(QPointF(x + h, y + 0.5), QPointF(x + h, y + s - 0.5))
         if c.stacked:
             p.drawLine(QPointF(x + 0.5, y + h), QPointF(x + s - 0.5, y + h))
-        if special:                                          # (the place's own frame, over the cell's lines)
-            qx, qy, w, hh = places[n - 1]
+        if special and n - 1 - c.preparing >= 0:             # (the place's own frame, over the cell's lines)
+            qx, qy, w, hh = places[n - 1 - c.preparing]
             frame(qx, qy, w, hh, LOOK[c.state][1])
+        for k in range(max(0, n - c.preparing), n):            # (P5: the places in preparation framed amber)
+            qx, qy, w, hh = places[k]
+            frame(qx, qy, w, hh, LOOK[PREP][1])

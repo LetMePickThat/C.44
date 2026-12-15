@@ -60,6 +60,7 @@ class Cell:
     count: int = 0
     state: str = "empty"
     start: int = 0
+    preparing: int = 0                     # (user 16 Dec 2026, P5) its last rounds taken by a launch not left yet
 
     @property
     def stacked(self) -> bool:
@@ -173,7 +174,7 @@ def summary(cells: Dict[str, Cell]) -> List[str]:
                        ("K", [c for c in cells.values() if c.stacked])):
         if not mine:
             continue
-        left = sum(c.count for c in mine if c.state in LEFT_STATES)
+        left = sum(c.count - c.preparing for c in mine if c.state in LEFT_STATES)
         line = f"{code} {left} / {sum(c.start for c in mine)}"
         line += f" ({len(mine)} cells x{STACK if code == 'K' else BOOSTED})"
         lines.append(line)
@@ -190,8 +191,8 @@ def default_block() -> dict:
 
 def rounds_left(cells: Dict[str, Cell]) -> int:
     """The rounds that can still be launched: those of the loaded cells (an assigned, in-use or faulty cell's are
-    not taken by a launch)."""
-    return sum(c.count for c in cells.values() if c.type == RV and c.state == "loaded")
+    not taken by a launch), less those in preparation (P7)."""
+    return sum(c.count - c.preparing for c in cells.values() if c.type == RV and c.state == "loaded")
 
 
 def consume(cells: Dict[str, Cell], n: int) -> List[str]:
@@ -200,7 +201,7 @@ def consume(cells: Dict[str, Cell], n: int) -> List[str]:
     out: List[str] = []
     for cid in CELL_IDS:
         c = cells[cid]
-        while len(out) < n and c.type == RV and c.state == "loaded" and c.count > 0:
+        while len(out) < n and c.type == RV and c.state == "loaded" and c.count > c.preparing:
             c.count -= 1
             out.append(cid)
             if c.count == 0:
@@ -215,17 +216,38 @@ def launches_of(sc: dict) -> List[dict]:
     return sorted((sc.get("ship") or {}).get("launches", []), key=lambda la: float(la["t_s"]))
 
 
+def prep_start(la: dict) -> float:
+    """(User, 16 December 2026) The instant a launch's preparation starts: its authorisation (t_auth_s, a live launch,
+    P2), else its departure less sim.rv_launch.prep_delay_s (a scripted launch, P3)."""
+    if "t_auth_s" in la:
+        return float(la["t_auth_s"])
+    from truth import rv_launch as kl
+    return float(la["t_s"]) - kl.RV.prep_delay_s
+
+
 def state_at(sc: dict, t: Optional[float] = None) -> Optional[Dict[str, Cell]]:
     """The ship's cells after its launches up to t (every launch: None), each launch taking its rounds at its
     instant (consume); None when the scenario has no cells block (no inventory: launches without limit, L5). A
-    function of the scenario run and the instant: a seek back gives the cells back with the launches it drops (L8)."""
+    function of the scenario run and the instant: a seek back gives the cells back with the launches it drops (L8).
+    (User, 16 December 2026, P5-P8) A launch in preparation at t (prep_start <= t < its departure) has its rounds
+    marked in preparation (Cell.preparing), not taken yet, no longer left."""
     block = (sc.get("ship") or {}).get("cells")
     if block is None:
         return None
     cells = build(block)
+    held = []
     for la in launches_of(sc):
+        if la.get("cancelled"):                                # (L7: a launch taken away takes no round)
+            continue
         if t is not None and float(la["t_s"]) > float(t) + 1e-9:
-            break
-        if not la.get("cancelled"):                            # (L7: a launch taken away takes no round)
-            consume(cells, int(la.get("n", 1)))
+            if prep_start(la) <= float(t) + 1e-9:              # (P5: in preparation, its rounds held)
+                held.append(int(la.get("n", 1)))
+            continue
+        consume(cells, int(la.get("n", 1)))
+    for n in held:
+        for cid in consume(cells, n):                          # (taken, then given back as in preparation)
+            c = cells[cid]
+            c.count += 1
+            c.preparing += 1
+            c.state = "loaded"
     return cells

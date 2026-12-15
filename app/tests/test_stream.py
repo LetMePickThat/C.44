@@ -222,7 +222,8 @@ def test_launch_lines_cancelled_before_they_fire():
     st = TruthStream(sc)
     st.advance_to(100.0)
     st.inject(le.event(1, "launch", 200.0, 200.0, {"n": 2, "target": "OBJ-1"}))
-    st.inject(le.event(2, "launch", 120.0, 120.0, {"n": 1, "target": "OBJ-1"}))
+    st.inject(le.event(2, "launch", 119.0, 120.0, {"n": 1, "target": "OBJ-1", "t_auth_s": 119.0}))   # (P2: authorised
+                                                                                                    #  1 s before)
     st.advance_to(150.0)
     lns = [x for x in le.lines(st.base_sc, st.events) if x["kind"] == "launch"]
     assert [x["t_s"] for x in lns] == [120.0, 200.0]

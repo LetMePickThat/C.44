@@ -74,6 +74,13 @@ def event(eid: int, kind: str, t_req_s: float, t_s: float, item: dict) -> dict:
             "item": copy.deepcopy(item)}
 
 
+def launch_times(t_eff: float, step_s: float) -> tuple:
+    """(User, 16 December 2026, P2) A live launch authorised at t_eff (its effective instant) leaves
+    sim.rv_launch.prep_delay_s later, on a step boundary: (t_auth_s, t_s of its departure)."""
+    from . import rv_launch as kl
+    return float(t_eff), effective_t(float(t_eff) + kl.RV.prep_delay_s, 0.0, step_s)
+
+
 def effective_t(t_req: float, horizon: float, step_s: float) -> float:
     """V7: the first sim.step_s boundary at or after the asked instant and the engine's judged horizon."""
     t = max(float(t_req), float(horizon))

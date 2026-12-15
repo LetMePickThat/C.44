@@ -227,7 +227,10 @@ def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid
         if op[0] == "live_event":
             _c, kind, t_req, item = op
             t_eff = le.effective_t(float(t_req), horizon, float(world.sc["meta"]["step_s"]))
-            ev = le.event(nxt[0] + 1, str(kind), float(t_req), t_eff, dict(item))
+            item = dict(item)
+            if kind == "launch":                     # (user 16 Dec 2026, P2: authorised now, leaving prep_delay_s later)
+                item["t_auth_s"], t_eff = le.launch_times(t_eff, float(world.sc["meta"]["step_s"]))
+            ev = le.event(nxt[0] + 1, str(kind), float(t_req), t_eff, item)
             try:
                 with world.worker.lock:
                     world.stream.inject(ev)

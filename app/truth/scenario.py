@@ -293,7 +293,11 @@ def _check_launches(o: dict, tag: str, err: List[str], duration: float, is_ship:
                 err.append(f"{tg}: block must be one of {', '.join(BLOCKS)}")
         if "cancelled" in la and not isinstance(la["cancelled"], bool):
             err.append(f"{tg}: cancelled must be true or false")
-        bad = sorted(set(la) - {"t_s", "n", "target", "block", "cancelled"})   # (cancelled: DW-4 L7, a launch taken
+        if "t_auth_s" in la and (not is_ship or not _num(la["t_auth_s"]) or not _num(la.get("t_s"))
+                                   or not 0.0 <= float(la["t_auth_s"]) <= float(la["t_s"])):
+            err.append(f"{tg}: t_auth_s (the ownship's authorisation, P2) must lie in [0, t_s]")
+        bad = sorted(set(la) - {"t_s", "n", "target", "block", "cancelled", "t_auth_s"})   # (t_auth_s: user 16 Dec
+                                                                                             #  2026, the preparation)   # (cancelled: DW-4 L7, a launch taken
                                                                                  #  away before it fired)
         if bad:
             err.append(f"{tg}: keys not known: {', '.join(bad)}")
