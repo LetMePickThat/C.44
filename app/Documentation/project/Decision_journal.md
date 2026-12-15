@@ -4459,3 +4459,11 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   -1: none) now holds the track an S detection updated (TrackManager.associate records it, confirm.py sets it); the
   3D views colour the plot by that track's classification. Check: tests/test_track.py::
   test_tws_then_ku_by_the_cms_level (the S plots holding a TWS track name it).
+
+- User, 15 December 2026: "Le modèle NISO_LP a un souci de symétrie: certains éléments sont absents". assets/models/
+  LP_NISO.obj completed by copies of existing parts only (96 faces, 128 vertices added, nothing moved): the beam at
+  the main radiators' root (x -10..-8 m, z 7.4..56.2 m) mirrored to +X; the thin 45 deg plates (5 per group, radiator
+  panel pitch) existed as one group of four: group 2 on the same beam on the other side of the radiators (mirror in
+  y), and both groups on the +X half (mirror in x). Left as is: 24 hull facets near z 29 / 48 m whose mirror is
+  offset by about 8 mm (tessellation), and the four 257-face parts at r ~9 m symmetric by 90 deg rotation only.
+  The same file is copied to SER_CALCULATOR/models (not tracked); an RCS of LP_NISO computed before is to redo.
