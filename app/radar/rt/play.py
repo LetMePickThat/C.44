@@ -648,6 +648,16 @@ class LiveComputer:
         forgotten first: a seek or a failed update)}."""
         from radar.loop.fastengine import prepare_update
         w0 = time.perf_counter()
+        prog = _PROGRESS if job.get("report") else None
+        if prog is not None:
+            self.lm.progress = prog.stage
+            prog.stage("volumes", 0, 1, "")
+        try:
+            return self._compute(job, prog, w0, prepare_update)
+        finally:
+            self.lm.progress = None
+
+    def _compute(self, job: dict, prog, w0: float, prepare_update) -> dict:
         if job.get("reset"):
             self.scans = ScanKeeper()
         t = float(job["t"])
@@ -659,6 +669,8 @@ class LiveComputer:
         g = None
         if job["meter"] is not None:
             g = ReuseMeter.from_state(job["meter"]).g(t, {"sectors": out["sectors"]}, out["_mission"])
+        if prog is not None:
+            prog.stage("engine plan", 0, 0, "")
         plan = engine_plan(out, carry, t, job["mission"], self.scans, g)
         w2 = time.perf_counter()
         sig = plan_signature(plan)
@@ -666,6 +678,8 @@ class LiveComputer:
         self._ask_budgets(plan)
         sent = prepared = None
         if changed:
+            if prog is not None:
+                prog.stage("look tables", 0, 0, "")
             prepared = prepare_update(plan, plan["_mission_resolved"], rows_of, job["seed"])
             prepared["res"] = _strip_live(prepared["res"])
             prepared["pp"] = dict(prepared["pp"], result=prepared["res"])
@@ -691,14 +705,55 @@ class LiveComputer:
             self._ex = None
 
 
+class UpdateProgress:
+    """(RT-PERF A1-A4, user 15 December 2026) the progress of a live update the play waits for, in shared memory: the
+    worker writes it (stage, i of n, volume id), the engine process reads it while it waits (HotPlans.update) and
+    sends it to the Player's progress bar. Fractions: tool.display.rt.start_progress_split."""
+
+    STAGES = ("process", "volumes", "relief", "engine plan", "look tables")
+
+    def __init__(self, ctx=None):
+        import multiprocessing as mp
+        from infra.params import P
+        ctx = ctx or mp.get_context("spawn")
+        self.split = [float(x) for x in P.get(_T + "start_progress_split")]
+        self.num = ctx.Array("d", 3, lock=False)           # [stage index, i, n]
+        self.sid = ctx.Array("c", 64, lock=False)
+
+    def stage(self, name: str, i: int, n: int, sid: str) -> None:
+        self.num[0], self.num[1], self.num[2] = float(self.STAGES.index(name)), float(i), float(n)
+        self.sid.value = str(sid).encode("utf-8", "replace")[:63]
+
+    def clear(self) -> None:
+        self.stage("process", 0, 0, "")
+
+    def read(self) -> Tuple[str, float]:
+        """(text, fraction) for the bar."""
+        k, i, n = int(self.num[0]), int(self.num[1]), int(self.num[2])
+        bounds = [0.0, 0.0] + self.split + [1.0]            # (process and volumes start at 0)
+        name = self.STAGES[min(max(k, 0), len(self.STAGES) - 1)]
+        if name == "process":
+            f, text = 0.0, "Start live plan: the update process starting"
+        elif name == "volumes":
+            f = bounds[2] * (i / n if n > 0 else 0.0)
+            sid = self.sid.value.decode("utf-8", "replace")
+            text = f"Start live plan: volume {sid} ({i + 1}/{n})" if sid else "Start live plan: volumes"
+        else:
+            f = bounds[k]
+            text = f"Start live plan: {name}"
+        return text, f
+
+
+_PROGRESS: Optional[UpdateProgress] = None    # the progress written by this process's live updates (when asked)
 _COMPUTER: Optional[LiveComputer] = None      # the worker process's own (update_worker "process")
 _FAULT_LOG = None                             # the worker's native crash log when it has no stderr (pythonw)
 
 
-def _init_worker(cfg: dict) -> None:
+def _init_worker(cfg: dict, progress: Optional[UpdateProgress] = None) -> None:
     """Initializer of the live update's worker process: marked as one (no nested parallelism; it stops by itself when
     the process that started it is gone); its LiveComputer is built at its first job."""
-    global _COMPUTER, _FAULT_LOG
+    global _COMPUTER, _FAULT_LOG, _PROGRESS
+    _PROGRESS = progress
     import faulthandler
     import sys
     if sys.stderr is not None:
@@ -777,6 +832,9 @@ class HotPlans:
         self.sig: Optional[str] = None                # the signature of the live plan in play (None: not a live one)
         self._fresh = False                           # the next job forgets the computer's scans
         self.log: List[dict] = []
+        self.on_progress: Optional[Callable[[str, float], None]] = None   # (RT-PERF A5: start / seek waited for)
+        self.progress_refresh_s = float(P.get(_T + "start_progress_refresh_s"))
+        self._progress: Optional[UpdateProgress] = None
 
     # ------------------------------------------------------------------------------------------------ the worker
     def _submit(self, job: dict):
@@ -785,11 +843,16 @@ class HotPlans:
             if self._exec is None:
                 import multiprocessing as mp
                 from concurrent.futures import ProcessPoolExecutor
-                self._exec = ProcessPoolExecutor(max_workers=1, mp_context=mp.get_context("spawn"),
-                                                 initializer=_init_worker, initargs=(self.cfg,))
+                ctx = mp.get_context("spawn")
+                self._progress = UpdateProgress(ctx)
+                self._exec = ProcessPoolExecutor(max_workers=1, mp_context=ctx,
+                                                 initializer=_init_worker, initargs=(self.cfg, self._progress))
             return self._exec.submit(_worker_compute, job)
         if self.computer is None:
             self.computer = LiveComputer(self._live_mission, **self.cfg)
+        global _PROGRESS
+        if self._progress is None:
+            self._progress = _PROGRESS = UpdateProgress()
         if self.worker == "thread":
             if self._exec is None:
                 from concurrent.futures import ThreadPoolExecutor
@@ -828,14 +891,16 @@ class HotPlans:
         if self.meter is not None:
             self.meter.take(eng, step)
 
-    def request(self, eng, t: Optional[float] = None) -> LiveJob:
+    def request(self, eng, t: Optional[float] = None, report: bool = False) -> LiveJob:
         """The update of the plan asked at the engine's instant (t): what it needs of the play, taken now."""
         t = float(eng.t if t is None else t)
         res = (eng.inputs.plan or {}).get("result") or {}
         job = {"t": t, "mission": self.mission_at(t), "carry": {k: res.get(k) for k in CARRIED},
                "meter": self.meter.state() if self.meter is not None else None, "sig": self.sig,
-               "seed": int(eng.seed), "reset": self._fresh}
+               "seed": int(eng.seed), "reset": self._fresh, "report": bool(report)}
         self._fresh = False
+        if report and self._progress is not None:
+            self._progress.clear()
         deadline = time.perf_counter() + self.timeout_s
         try:
             fut = self._submit(job)
@@ -892,8 +957,17 @@ class HotPlans:
         return rec
 
     def update(self, eng, t: Optional[float] = None, apply=None) -> dict:
-        """The engine updated at once with the live plan of its instant (request, then commit)."""
-        return self.commit(eng, self.request(eng, t), apply)
+        """The engine updated at once with the live plan of its instant (request, then commit). With on_progress
+        (RT-PERF A5: the start, a seek), the update's progress sent to it every start_progress_refresh_s while waited
+        for."""
+        if self.on_progress is None:
+            return self.commit(eng, self.request(eng, t), apply)
+        job = self.request(eng, t, report=True)
+        while not self.ready(job, timeout=self.progress_refresh_s):
+            if self._progress is not None:
+                self.on_progress(*self._progress.read())
+        self.on_progress("Start live plan: adopted", 1.0)
+        return self.commit(eng, job, apply)
 
     def close(self) -> None:
         if self.worker != "process" and self.computer is not None:

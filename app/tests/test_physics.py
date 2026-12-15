@@ -2414,6 +2414,7 @@ def test_every_parameter_is_read_by_the_code():
     rt_play.ScanKeeper()
     rt_play.ReuseMeter()
     rt_play.HotPlans(lambda t: {}, live_mission=object(), reuse=False)
+    rt_play.UpdateProgress()                                         # RT-PERF: the start's progress bar
     from radar.loop import replan as rt_lr                             # RT-6: [tool.display.rt], read when built
     rt_lr.RealTimePlans(lambda t: {}, hot=object())
     from truth import stream as tst                                    # RTT-1..4: [sim.stream], read when built / played

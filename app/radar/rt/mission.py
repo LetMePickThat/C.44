@@ -122,6 +122,7 @@ class LiveMission:
         self._rl_last: Optional[dict] = None
         self._ov_last: Dict[tuple, tuple] = {}
         self._overlap: Dict[tuple, dict] = {}
+        self.progress = None                          # (RT-PERF) progress(stage, i, n, volume id) or None
         self.stats = {"relief_computed": 0, "relief_kept": 0, "relief_reused": 0, "overlap_computed": 0,
                       "overlap_reused": 0, "relief_turned": 0, "relief_background": 0}
         # (RT-5, [D] #46, user #37 option c) the relief in the volumes' own frames: off by default (RT-4's rule), on
@@ -268,7 +269,13 @@ class LiveMission:
         # 1. every volume's own plan
         t = time.perf_counter()
         tm1: Dict[str, float] = {}
-        first = {s["id"]: self._plan(s, sky, t_s, em, eM, tm1) for s in secs}
+        first = {}
+        for i, s in enumerate(secs):
+            if self.progress is not None:            # (RT-PERF A1-A2: the Player's bar while it waits; the volume
+                self.progress("volumes", i, len(secs), str(s["id"]))      # being planned, i done)
+            first[s["id"]] = self._plan(s, sky, t_s, em, eM, tm1)
+        if self.progress is not None:
+            self.progress("relief", 0, 0, "")
         pending = {sid for sid, vp in first.items() if vp is not None and vp.get("sky_pending")}
         for sid in pending:                                  # ([D] #30: no sky result yet, BackgroundSky)
             first[sid] = None

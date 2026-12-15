@@ -4348,3 +4348,14 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   speed held (x5.5 over 60 s with the start, was x3.7). Seen: one update of 20 s at x10 (turn trigger at t = 170 s,
   the volumes' frames having drifted over the 80 s lag). Open: the start, waited for (22-28 s).
   tests/test_rt.py::test_rt6_triggers_turn_body_period follows (the sky trigger waits the spacing).
+- User, 15 December 2026: "Afficher une barre de progression pendant le calcul de la première mise à jour ... la
+  barre existante, en bas à gauche"; A1-A5 accepted ("go", values [D], V6.59.4): the update the play waits for
+  (start, seek) writes its stage in shared memory (radar/rt/play.UpdateProgress: the update process starting, each
+  volume as it is planned, relief, engine plan, look tables), the engine process reads it every 0.25 s while it
+  waits (HotPlans.update, on_progress) and sends ("progress", text, fraction) to the Player's bar. Shares
+  0-75 % volumes, -85 % relief, -92 % engine plan, -100 % look tables (start_progress_split). Seen with the probe on
+  TEST_MOON_BASIC: 0 % at 12 s, volume SP (1/4) 13-25 s (the first, cold), 75 % at 34 s, 100 % at 41 s.
+- User, same day: "Supprimer tous les plans précalculés pour les scénarios existants, je veux tester le moteur real
+  time": the mission plan sets (*.mission_plans), the cached start plans (*.plan_*.pkl and their tables) and the
+  empty checkpoints folder deleted from scenarios/ (none tracked). The first load of a scenario computes its t = 0
+  RULES LIGHT plan again (TEST_MOON_BASIC: about 6 min before the engine is ready, once).

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # ============================================================
-# Radar Performance Model - V6.59.3
+# Radar Performance Model - V6.59.4
 #
 # Port of V5.4.0 to the current space AESA (4 faces, S-band surveillance +
 # Ku-band confirmation/tracking, fully digital TRM architecture).
@@ -9,6 +9,11 @@
 # Tags used in comments:  [V] locked by user | [D] derived / proposed, to confirm
 #                         [?] known conflict between sources, to settle
 # Every value, with its tag and source, lives in radar_system.toml (repository root).
+#
+# Changes V6.59.3 -> V6.59.4 (user 15 December 2026, RT-PERF A1-A5 "go"; display only, no computed value): a live
+#   update the play waits for (start, seek) reports its progress (radar/rt/play.UpdateProgress in shared memory:
+#   the update process starting, each volume, relief, engine plan, look tables; tool.display.rt.start_progress_split
+#   / start_progress_refresh_s), sent to the Player's progress bar (bottom left).
 #
 # Changes V6.59.2 -> V6.59.3 (user 15 December 2026, step RT-PERF, "Go avec ces valeurs"; the live play only, no radar
 #   value): tool.display.rt.update_lag_wall_s 3 -> 8 s, update_lag_max_s 30 -> 80 s, new update_min_spacing_s 10 s
@@ -983,7 +988,7 @@ from radar.rf import antenna
 from radar.rf import detection
 from infra.params import P
 
-MODEL_VERSION = "6.59.3"
+MODEL_VERSION = "6.59.4"
 
 # =============================================================================
 # PARAMETERS -- all values come from radar_system.toml (infra/params.py): edit them there, not here.

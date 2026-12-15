@@ -232,6 +232,8 @@ def main(argv) -> int:
             return 1
         if m[0] == "ready":
             info = m[1]
+        if m[0] == "progress":                       # (the Player's bar: text, fraction; -1: none)
+            rep.append(f"progress {time.time() - t0:6.1f} s  {m[2]:6.3f}  {m[1]}")
     rep.append(f"ready in {time.time() - t0:.1f} s, model {info.get('model')}")
     print(f"step 2/3 ready in {time.time() - t0:.1f} s; playing {a.play:g} s at x{a.speed:g}", flush=True)
     open(os.path.join(a.out, "go"), "w").close()
