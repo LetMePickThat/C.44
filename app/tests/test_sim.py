@@ -1593,6 +1593,13 @@ def test_sim_view_offscreen(tmp_path):
     from infra import mission as cm
     v.set_mission(cm.load_mission(MISSION))           # D: the mission being edited, drawn in the ship view
     v.show_run(sc, tr, g, "test")
+    assert not v.cb_di.isChecked() and "di_sphere" not in v._dyn      # INT DOM off at start (user, 15 Dec 2026)
+    v.cb_di.setChecked(True)
+    e = v._dyn["di_sphere"]
+    from cms import threat as _th
+    assert e[2].GetVisibility() and abs(float(np.linalg.norm(e[1].points - np.asarray(e[1].points).mean(axis=0), axis=1).max()) - _th.di_radius_km(v.mission)) < 1e-6 * _th.di_radius_km(v.mission) + 1e-3
+    v.cb_di.setChecked(False)
+    assert not e[2].GetVisibility()
     names = list(v.plotter.actors)
     assert DYN + "planned" in names and DYN + "planned_ship" in names
     import gc                             # UI size: the events' texts follow it, their dots keep their size

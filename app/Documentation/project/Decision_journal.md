@@ -4448,3 +4448,8 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   headless run (sim/radar_run.run injects them as the Player did). Check: tests/test_stream.py::
   test_world_with_bodies_added_answers_as_the_scenario_holding_them (an RV launch and a debris group injected at 150 /
   170 s: navigation, surfaces and the oracle's answers equal those of the scenario holding them, their echoes given).
+- User, 15 December 2026: "Ajouter un bouton dans la catégorie SHIP: INT DOM. Si ON, afficher le domaine d'intérêt à
+  l'écran (sphère gris très légère, plus que les volumes radar). Défaut: OFF". SimView.cb_di ("Display domain of
+  interest", legend INT DOM) in the Ship category, off at start in every view (tool.display.view_common.
+  domain_of_interest = false); the sphere of cms.threat.di_radius_km (mission option, else 3000 km) on the ship's
+  centre of gravity, unlit, tool.display.di_sphere_color "#b4b8c0" and di_sphere_opacity 0.06 [D] (volumes 0.2).

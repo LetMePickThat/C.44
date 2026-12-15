@@ -309,6 +309,8 @@ def track_color(mode: str, level: int) -> str:
     return "#{:02X}{:02X}00".format(int(255 * x), int(255 * (1.0 - x)))
 
 
+DI_COLOR = str(P.get("tool.display.di_sphere_color"))        # the domain of interest (INT DOM, user 15 Dec 2026)
+DI_OPACITY = float(P.get("tool.display.di_sphere_opacity"))
 VOL_GREY = "#9aa0aa"                                # a volume with the responsibility zones off (user, 12 Dec 2026)
 PLAN_MARK_COLOR = "#4fa8ff"                         # the changes of plan on the timeline (user, 12 Dec 2026) [D]
 from radar.loop.replan import SKY_AGE_WARN_S                        # RT-6, user #30: the sky's age amber beyond this
@@ -1750,6 +1752,9 @@ class SimView(QWidget):
         self.cb_rings = uc.Toggle("Display range rings", tip="Ship and orbital views: the range rings around the ship and "
                                   "their azimuth spokes (user, 13 December 2026)")
         self.cb_rings.toggled.connect(lambda _on: self._draw_frame())
+        self.cb_di = uc.Toggle("Display domain of interest", tip="The domain of interest: the sphere on the ship "
+                               "where the tracks may live (mission option di_radius_km), very light grey; off at start")
+        self.cb_di.toggled.connect(lambda _on: self._draw_frame())
         self.cb_axes = uc.Toggle("Display ship axes")
         self.cb_axes.toggled.connect(lambda _on: self._draw_frame())
         # the objects drawn by their symbol (classification frame, characterisation glyph), else by a dot (user)
@@ -1776,7 +1781,7 @@ class SimView(QWidget):
             "object_labels_full": self.tg_object_full, "symbols": self.cb_symbols, "grouping": self.cb_grouping, "events": self.cb_events, "planned_trajectory": self.cb_planned,
             "trails": self.cb_trails, "duration_s": self.sp_dur, "orbital_vector": self.cb_orbit,
             "orbit_duration_s": self.sp_orbit, "track_vel_duration_s": self.sp_track_vel,
-            "ship_axes": self.cb_axes, "range_rings": self.cb_rings, "noses": self.cb_vectors,
+            "ship_axes": self.cb_axes, "domain_of_interest": self.cb_di, "range_rings": self.cb_rings, "noses": self.cb_vectors,
             "mission_volumes": self.cb_volumes, "volume_labels": self.cb_volume_labels, "responsibility_zones": self.cb_zones,
             "celestial_objects": self.cb_bodies, "celestial_objects_full": self.tg_bodies_full, "range_projection": self.cb_proj,
             "range_projection_full": self.tg_proj_full}
@@ -1835,7 +1840,7 @@ class SimView(QWidget):
             # OPT-PAIRS (user, 14 December 2026): SHIP AXES | ARR ZONES, then RDR VLMS | VLM DATA; S PLTS | S DATA
             # and KU PLTS | KU DATA on one line each, the main key on the left (its second greyed while it is off)
             ("Ship", (_row(self.cb_axes), r_zones, _row(self.cb_volumes), _row(self.cb_volume_labels), r_rings,
-                      proj_pair)),
+                      proj_pair, _row(self.cb_di))),
             ("Radar", (_row(self.bt_beams), _row(self.bt_show_fa), _row(self.bt_s_plots), _row(self.bt_plot_data),
                        _row(self.bt_ku_plots), _row(self.bt_ku_data),
                        _pair(self.bt_track_vel, QLabel(), v3.sub_field("DUR", self.sp_track_vel)) if uc.Toggle.BUTTON
@@ -5918,6 +5923,26 @@ class SimView(QWidget):
         self._live_cache = (c, self.t, self.g, (t_c, d_c, reached))
         return t_c, d_c, reached
 
+    def _draw_di(self) -> None:
+        """INT DOM (user, 15 December 2026): the domain of interest, a sphere of cms.threat.di_radius_km (the mission
+        option, else the default) on the ship's centre of gravity, very light grey, unlit."""
+        if not self.cb_di.isChecked() or self.truth is None:
+            return
+        from cms import threat as th
+        if getattr(self, "_di_unit", None) is None:
+            s = pv.Sphere(radius=1.0, theta_resolution=96, phi_resolution=48)
+            self._di_unit = (np.asarray(s.points, float), np.asarray(s.faces, np.int64))
+        if self._global():
+            r, _v = sgeo.states_at(self.truth, self.t)
+            c = r[0]
+        else:
+            c = np.zeros(3)                                # (the ship and orbital views: on the centre of gravity)
+        if not np.all(np.isfinite(c)):
+            return
+        pts, faces = self._di_unit
+        self._surface("di_sphere", pts * th.di_radius_km(self.mission) + c, faces, color=DI_COLOR,
+                      opacity=DI_OPACITY, lighting=False)
+
     def _hide_unused(self) -> None:
         for name, e in self._dyn.items():
             if name not in self._used:
@@ -5945,6 +5970,7 @@ class SimView(QWidget):
                 self._frame_global()
             else:
                 self._frame_ship()
+            self._draw_di()
         with Timed(log, "view.plots"):
             self._draw_detections()
             self._draw_tracks()
