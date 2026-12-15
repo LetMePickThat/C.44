@@ -17,11 +17,11 @@ from __future__ import annotations
 
 from typing import List, Optional
 
-from PyQt5.QtCore import Qt, pyqtSignal
+from PyQt5.QtCore import QObject, Qt, pyqtSignal
 from PyQt5.QtGui import QColor
 from PyQt5.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QGroupBox,
                              QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton, QStackedWidget,
-                             QVBoxLayout, QWidget, QObject)
+                             QVBoxLayout, QWidget)
 
 from truth import attitude as att
 from truth import live_events as le
