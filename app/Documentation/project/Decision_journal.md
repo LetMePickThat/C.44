@@ -4562,3 +4562,6 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   tracking/Tracking_domain_specification.md section 8. Fast tests: test_track.py::test_ort_* and the CMS / merge /
   operator tests (11 passed). The cached test cases are invalidated (radar/, cms/, radar_system.toml): N3 on the
   user's call.
+  ORT-3 (display): "ORT" after the track's name in its label; Info: an "own RV track" line, classification
+  "friendly (system: ORT)", characterisation "RV (system: ORT)"; the TAC DISP track menu all greyed on an ORT
+  (ui/common/sim_view.operator_menu_entries). tests/test_sim.py::test_ort_track_menu_greyed_and_info.

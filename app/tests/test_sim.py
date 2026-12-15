@@ -3492,3 +3492,14 @@ def test_track_menu_classification_and_characterisation():
     sv.SimView.characterise_track(view, 3, "")
     sv.SimView.classify_track(view, 3, "neutral")
     assert sent == [("char", 3, "SHIP"), ("char", 3, None), ("id", 3, "neutral")]
+
+
+def test_ort_track_menu_greyed_and_info():
+    """ORT (user, 16 December 2026, O4-O6 / O9): an own RV track's menu has every entry greyed (identity, class and
+    active tracking the system's); its Info says its class is the system's."""
+    from ui.common import sim_view as sv
+    row = {"track": 4, "identity": "friendly", "class_probs": {"RV": 1.0}, "ort": True, "level": 6, "mode": "ku"}
+    m = sv.operator_menu_entries(row)
+    assert all(not e and not c for entries in m.values() for _t, _v, c, e in entries)
+    assert sv._char_text(row) == "RV (system: ORT)"
+    assert any(e for _t, _v, _c, e in sv.operator_menu_entries(dict(row, ort=False))["Classification"])

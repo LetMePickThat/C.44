@@ -255,7 +255,8 @@ def operator_menu_entries(row: dict) -> Dict[str, list]:
     """MANUAL-ID / MANUAL-CHAR (user, 14 December 2026): the TAC DISP track menu's entries from the track's row:
     {"Classification": [...], "Characterisation": [...]}, each a list of (text, value, checked, enabled), value "" the
     removal. The identities: cms.MANUAL_IDENTITIES; the classes: cms.manual_classes() (the classes the CMS can
-    propose: the target library minus cms.class_excluded)."""
+    propose: the target library minus cms.class_excluded). (ORT, user 16 December 2026) An own RV track: every entry
+    greyed (its identity, class and active tracking are the system's)."""
     from cms.cms import MANUAL_IDENTITIES, manual_classes
     pr = row.get("class_probs") or {}
     cls = max(pr, key=pr.get) if pr else None
@@ -268,7 +269,10 @@ def operator_menu_entries(row: dict) -> Dict[str, list]:
     at = row.get("at_op") or ""
     top = [("Force Active Tracking", "force", at == "force", at != "prohibit"),
            ("Prohibit Active Tracking", "prohibit", at == "prohibit", at != "force")]
-    return {AT_ENTRIES: top, "Classification": ident, "Characterisation": chars}
+    out = {AT_ENTRIES: top, "Classification": ident, "Characterisation": chars}
+    if row.get("ort"):
+        out = {k: [(text, value, False, False) for text, value, _c, _e in v] for k, v in out.items()}
+    return out
 
 
 def operator_menu_entries_many(rows: List[dict]) -> Dict[str, list]:
@@ -310,6 +314,8 @@ def _char_text(t: dict) -> str:
     if not pr:
         return "pending (CMS)"
     c = max(pr, key=pr.get)
+    if t.get("ort"):                                   # (ORT: the class the system gives an own RV)
+        return f"{c} (system: ORT)"
     return f"{c} M (operator)" if t.get("class_manual") else f"{c} {pr[c]:.2f} (CMS)"
 
 
@@ -2903,7 +2909,8 @@ class SimView(QWidget):
         for ident in sorted({str(t.get("identity") or "pending") for t in trs}):
             ks = [k for k, t in enumerate(trs) if str(t.get("identity") or "pending") == ident]
             self._labels(f"{DYN}radar_track_labels_{ident}", p0[ks],
-                         [f"{track_name(trs[k]['track'])} L{trs[k]['level']} {trs[k]['mode'].upper()}" + _class_tag(trs[k])
+                         [f"{track_name(trs[k]['track'])}" + (" ORT" if trs[k].get("ort") else "")   # (ORT: own RV track)
+                          + f" L{trs[k]['level']} {trs[k]['mode'].upper()}" + _class_tag(trs[k])
                           + _manual_tag(trs[k]) + (" MAN" if trs[k].get("manoeuvre") else "")
                           + (" NOT OBS" if trs[k].get("observable") is False else "") for k in ks], IDENTITY_COLORS.get(ident, "#FFFF00"), size=DATA_FONT)
 
@@ -7388,7 +7395,8 @@ class SimView(QWidget):
                  _kv("azimuth / elevation", f"{az:.2f} / {el:+.2f} deg (sigma {float(t['sigma_deg']):.3f} deg)"),
                  _kv("range rate", f"{1e3 * float(u @ v):+.0f} m/s"),
                  _kv("relative speed", f"{float(np.linalg.norm(v)):.3f} km/s"),
-                 _kv("classification", f"{t.get('identity') or 'pending'}" + (" M (operator)" if t.get("manual")
+                 _kv("classification", f"{t.get('identity') or 'pending'}" + (" (system: ORT)" if t.get("ort") else
+                                                                              " M (operator)" if t.get("manual")
                                                                               else " (CMS)")),
                  _kv("characterisation", _char_text(t))]
         ch = t.get("char") or {}
@@ -7399,6 +7407,8 @@ class SimView(QWidget):
                                  + f", {m_[2]} measures)"))
         if ch.get("manoeuvre_z") is not None:
             lines.append(_kv("manoeuvre z", f"{float(ch['manoeuvre_z']):.2f}"))
+        if t.get("ort"):                               # (ORT, user 16 December 2026)
+            lines.insert(1, _kv("own RV track", "ORT (an RV the ownship fired: its level, identity and class the system's)"))
         if t.get("observable") is False:               # (no face can point at it: coasting on its prediction)
             lines.append(_kv("observable", "no (no face can point at it: coasting, no Ku update)"))
         if t.get("manoeuvre"):                         # (TM-1, D13) a manoeuvre detected by the radar, held
