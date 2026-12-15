@@ -9,7 +9,9 @@ play, in the Player's right column (B11), and the dialog that adds one (B9).
                     shown; a line gone once executed, a burn kept while under way; the initial attitude never shown):
                     truth/live_events.LINE. "Add..." opens the dialog, "Edit..." opens it on the selected line (N5,
                     M5: Apply takes it away, then adds the new one), "Cancel" takes the selected line away (a burn
-                    under way: cut short). Signals add_requested(kind, t_asked_s, item), cancel_requested(key).
+                    under way: cut short). "Launch..." (DW-4 L1, user 16 December 2026: in the left column) opens
+                    ui/common/launch_dialog.LaunchDialog, its target the body selected in the view when it is one.
+                    Signals add_requested(kind, t_asked_s, item), cancel_requested(key).
   AddEventDialog    (not modal, RTT-5a2 N1) a propulsive manoeuvre (impulse or burn, frame pnr / rtn / inertial,
                     default pnr) or an attitude waypoint (every type but target, B4; rate at most
                     repointing.rate_max_dps); the instant asked: now (default) or a later instant. "Place on path"
@@ -383,10 +385,15 @@ class LiveEventsPanel(QObject):
     add_requested = pyqtSignal(str, float, dict)
     cancel_requested = pyqtSignal(str)                   # (RTT-5a3: a line's key)
 
-    def __init__(self, t_now, t_max, parent=None, host: Optional[ViewNodeHost] = None):
-        """t_now(), t_max(): the instant shown and the scenario's end (callables); host: the view's node (RTT-5a2)."""
+    def __init__(self, t_now, t_max, parent=None, host: Optional[ViewNodeHost] = None, sc=None, selected=None):
+        """t_now(), t_max(): the instant shown and the scenario's end (callables); host: the view's node (RTT-5a2);
+        sc(), selected(): the scenario of the run (its live events in) and the view's selection, for the launch
+        dialog (DW-4 L1)."""
         super().__init__(parent)
         self._t_now, self._t_max = t_now, t_max
+        self._sc = sc or (lambda: None)
+        self._sel = selected or (lambda: None)
+        self.launch_dialog = None                        # (DW-4 L1: one at a time)
         self.host = host
         self.lines: List[dict] = []                      # RTT-5a3: every line of the run (truth/live_events.LINE)
         self._shown: List[str] = []                      # the keys listed (those still to come at the instant shown)
@@ -408,19 +415,26 @@ class LiveEventsPanel(QObject):
         row.addWidget(self.bt_add)
         row.addWidget(self.bt_edit)
         row.addWidget(self.bt_cancel)
+        self.bt_launch = QPushButton("Launch...")
+        self.bt_launch.setToolTip("Launch RVs from the ownship at a body of the scenario (the one selected by default)")
+        row.addWidget(self.bt_launch)
         row.addStretch(1)
         lay.addLayout(row)
         self.bt_add.clicked.connect(lambda: self.open_dialog())
         self.bt_edit.clicked.connect(self._edit)
         self.bt_cancel.clicked.connect(self._cancel)
+        self.bt_launch.clicked.connect(lambda: self.open_launch())
         self.list.currentRowChanged.connect(lambda _r: self.refresh())
         self.set_enabled(False)
 
     def set_enabled(self, on: bool) -> None:
         """Only with the truth propagated live and the radar ready."""
         self.bt_add.setEnabled(on)
+        self.bt_launch.setEnabled(on)
         if not on and self.dialog is not None:
             self.dialog.reject()
+        if not on and self.launch_dialog is not None:
+            self.launch_dialog.reject()
         self.refresh()
 
     def set_events(self, events: List[dict]) -> None:
@@ -501,4 +515,21 @@ class LiveEventsPanel(QObject):
             self.add_requested.emit(kind, t_req, item)
         dlg.applied.connect(applied)
         dlg.finished.connect(lambda _r: setattr(self, "dialog", None))
+        dlg.show()
+
+    def open_launch(self, target: Optional[str] = None) -> None:
+        """DW-4 L1: the launch dialog (not modal; one at a time: a second call brings the open one forward, its
+        target set when given); target: the body aimed at by default (else the view's selection)."""
+        dlg = self.launch_dialog
+        if dlg is not None:
+            if target is not None and dlg.target.findData(target) >= 0:
+                dlg.target.setCurrentIndex(dlg.target.findData(target))
+            dlg.raise_()
+            dlg.activateWindow()
+            return
+        from ui.common.launch_dialog import LaunchDialog
+        dlg = self.launch_dialog = LaunchDialog(self._sc(), self._t_now, float(self._t_max()),
+                                                target if target is not None else self._sel(), self.box.window())
+        dlg.applied.connect(self.add_requested.emit)
+        dlg.finished.connect(lambda _r: setattr(self, "launch_dialog", None))
         dlg.show()

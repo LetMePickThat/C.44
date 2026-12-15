@@ -65,7 +65,8 @@ class PlayerWindow(QMainWindow):
         self.cells.cellClicked.connect(lambda c: self.view.show_info_of(lambda: self.cells.info_text(c)))
         from ui.common.live_events_panel import LiveEventsPanel, ViewNodeHost
         self.live = LiveEventsPanel(lambda: self.view.t, lambda: self.view.scenario_duration(), self,   # RTT-5a (B11)
-                                    host=ViewNodeHost(self.view))                  # (RTT-5a2: the manoeuvre node)
+                                    host=ViewNodeHost(self.view),                  # (RTT-5a2: the manoeuvre node)
+                                    sc=lambda: self.view.sc, selected=lambda: self.view.selected)   # (DW-4 L1)
         # U5 (user, 15 December 2026): Info and OWNSHIP MANOEUVRES in a column of their own, where ALARMS was
         right.removeWidget(self.view.info_box)
         right.setStretchFactor(self.view.status_box.box, 1)   # (the launch cells whole above, RADAR STATUS the rest)

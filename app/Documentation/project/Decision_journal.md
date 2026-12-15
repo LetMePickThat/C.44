@@ -4521,3 +4521,9 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   than rounds left, the engine checking the rest. applied("launch", t_asked_s, item) has LiveEventsPanel.add_requested's
   signature (RadarLayer.add_live_event as it is). Not wired to any key yet (L1). tests/test_launch_dialog.py::
   test_launch_dialog_values_targets_and_rounds.
+- DW-4 L1, the key (user, 16 December 2026: "Ajouter le bouton dans la colonne de gauche", in place of L1's VLS
+  box key): "Launch..." in OWNSHIP MANOEUVRES' row (Add / Edit / Cancel / Launch), enabled as Add (live truth, radar
+  ready); LiveEventsPanel.open_launch(target) opens the dialog (one at a time; called again it brings it forward,
+  its target set) on the run's scenario (view.sc, its live events in) and the view's selection; its Apply sent as
+  the panel's add_requested. The truth object's right-click entry ("Launch RV at <object>") still to do.
+  tests/test_launch_dialog.py::test_launch_key_in_ownship_manoeuvres.

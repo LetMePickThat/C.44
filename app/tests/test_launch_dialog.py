@@ -48,3 +48,27 @@ def test_launch_dialog_values_targets_and_rounds():
     sc.pop("groups")
     sc["ship"].pop("cells")
     assert LaunchDialog(sc, 0.0, 600.0).n.maximum() == 128
+
+
+def test_launch_key_in_ownship_manoeuvres():
+    """DW-4 L1 (user, 16 December 2026: the key in the left column): OWNSHIP MANOEUVRES' "Launch..." enabled with the
+    live truth, opens the dialog on the view's selection, its Apply sent as the panel's add_requested."""
+    pytest.importorskip("PyQt5")
+    from PyQt5.QtWidgets import QApplication
+    app = QApplication.instance() or QApplication([])  # noqa: F841
+    from ui.common.live_events_panel import LiveEventsPanel
+    p = LiveEventsPanel(lambda: 30.0, lambda: 600.0, sc=_sc, selected=lambda: "D")
+    assert not p.bt_launch.isEnabled()
+    p.set_enabled(True)
+    assert p.bt_launch.isEnabled()
+    got = []
+    p.add_requested.connect(lambda k, tr, it: got.append((k, tr, it)))
+    p.bt_launch.click()
+    dlg = p.launch_dialog
+    assert dlg is not None and dlg.target.currentData() == "D"
+    p.open_launch("E")                                   # (one at a time: the open one takes the target)
+    assert p.launch_dialog is dlg and dlg.target.currentData() == "E"
+    dlg._apply()
+    assert got == [("launch", 30.0, {"n": 1, "target": "E", "block": "auto"})]
+    p.set_enabled(False)
+    assert not p.bt_launch.isEnabled()
