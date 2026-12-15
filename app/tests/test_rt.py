@@ -385,7 +385,8 @@ def test_rt6_check_grid_rate_cap_and_ship_events():
 
 def test_rt6_triggers_turn_body_period():
     """RT-6 (12.2 point 2, 6 #1-#3): turn (the attitude turned by trigger_turn_deg), body (a surface moved by
-    trigger_body_deg or its distance by trigger_body_dist_pct), period (update_period_s), none below."""
+    trigger_body_deg or its distance by trigger_body_dist_pct), period (update_period_s), none below; RT-PERF: sky (and
+    load) wait update_min_spacing_s after the last update asked, kept until then."""
     from types import SimpleNamespace
     from radar.loop import replan as lr
     from radar.rf.environment import Surface
@@ -409,9 +410,13 @@ def test_rt6_triggers_turn_body_period():
     hot.age = 5.0                                       # (RT-6b: an update adopted with a stale sky asks another)
     assert rt.check(eng, 2.0)["why"] == "body"
     hot.age = 0.0
-    assert rt.check(eng, 2.5)["why"] == "sky"
-    assert rt.check(eng, 2.5 + 0.5 * rt.period_s) is None
-    assert rt.check(eng, 2.5 + rt.period_s)["why"] == "period"
+    sp = rt.min_spacing_s
+    assert sp > 0.5
+    assert rt.check(eng, 2.5) is None                   # (RT-PERF: the sky trigger waits, kept)
+    t_sky = 2.0 + sp
+    assert rt.check(eng, t_sky)["why"] == "sky"
+    assert rt.check(eng, t_sky + 0.5 * rt.period_s) is None
+    assert rt.check(eng, t_sky + rt.period_s)["why"] == "period"
 
 
 def test_rt6_player_checks_at_the_same_instants_as_headless(small_plan, tmp_path):

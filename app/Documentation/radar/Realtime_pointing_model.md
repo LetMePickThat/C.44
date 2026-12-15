@@ -990,6 +990,13 @@ new value is a [D] proposal with its reasoning (13.3).
 
 User, 14 December 2026: #56 and #58 validated, lag 3 s of wall time capped at 30 s of scenario (status V; 6 / 60 s, x9.7 on VELOCITY_FRAME with inputs up to 60 s old, not taken). Then the same day #55, #57, #59, #60 and #61 validated as proposed (status V): every RT-6b value is V.
 
+RT-PERF, user 15 December 2026 ("Go avec ces valeurs", status D): after the speed-ups an update still takes 4.7-7.6 s
+on TEST_MOON_BASIC; with 3 s / 30 s the play held at every update (x0.54 at x1, the load and sky triggers asking one
+every 3 s). Now `update_lag_wall_s` 8 s, `update_lag_max_s` 80 s (a plan's inputs up to 80 s old at its adoption at
+x10) and `update_min_spacing_s` 10 s (load and sky wait that much scenario time after the last update asked, kept
+until then; the other triggers are not held). Measured (tools/rt_play_probe.py): x1 fluid after the start (updates
+adopted 8 s after their request, none waited for); x10 held after the start (x5.5 over 60 s with the 27 s start).
+
 User, 14 December 2026 (documentation review): the values still [D] after the go of #23-29 and the validation of #31 set V: `rerank_period_s` (#23), `library_positions_span` (#27), `split_res_deg` (#28), `sky_coarse_body_deg` and `sky_coarse_step_lam_d` (#31).
 
 ### 13.4 As built (14 December 2026)

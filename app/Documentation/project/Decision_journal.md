@@ -4341,3 +4341,10 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   summary's main contributors by one bincount (the same sums in the same order, checked on 20 random cases). Replayed
   updates 6.4 -> 4.7 s and 8.0 -> 4.0 s; in the play (x10) still 4.7-6.1 s: the update process is 1.25-1.5x slower
   there than alone (to find).
+- User, 15 December 2026, "Go avec ces valeurs" (V6.59.3, values [D]): update_lag_wall_s 3 -> 8 s, update_lag_max_s
+  30 -> 80 s, update_min_spacing_s 10 s (new: the load and sky triggers wait that much scenario time after the last
+  update asked, kept until then). Measured on TEST_MOON_BASIC: x1, after the 26 s start, every update adopted 8 s
+  after its request with none waited for (x0.92 over 90 s with the start, was x0.54); x10, after the 28 s start, the
+  speed held (x5.5 over 60 s with the start, was x3.7). Seen: one update of 20 s at x10 (turn trigger at t = 170 s,
+  the volumes' frames having drifted over the 80 s lag). Open: the start, waited for (22-28 s).
+  tests/test_rt.py::test_rt6_triggers_turn_body_period follows (the sky trigger waits the spacing).

@@ -330,7 +330,8 @@ class RealTimePlans:
     start / end); turn (the attitude, or a volume's frame seen from the ship, turned by trigger_turn_deg); body (a body
     of the radar's surfaces moved by trigger_body_deg or changed its distance by trigger_body_dist_pct, appeared,
     disappeared); load (the measured non-search time on air of a face moved by trigger_track_load_pct of the face's
-    load); sky (a background sky / relief result finished); period (update_period_s). The rate cap: two updates are
+    load); sky (a background sky / relief result finished); period (update_period_s). Load and sky wait
+    update_min_spacing_s of scenario time after the last update asked (RT-PERF). The rate cap: two updates are
     at least speed / rate_cap_per_s of scenario time apart (start and seek excepted). The same calls as
     PrecomputedPlans / BackgroundReplanner for the play (poll, reset, close, on, log, grid.period).
 
@@ -359,6 +360,7 @@ class RealTimePlans:
         self.body_dist = float(P.get(_T + "trigger_body_dist_pct")) / 100.0
         self.load_frac = float(P.get(_T + "trigger_track_load_pct")) / 100.0
         self.rate_cap = float(P.get(_T + "rate_cap_per_s"))
+        self.min_spacing_s = float(P.get(_T + "update_min_spacing_s"))
         self.lag_wall_s = float(P.get(_T + "update_lag_wall_s"))
         self.lag_min_s = float(P.get(_T + "update_lag_min_s"))
         self.lag_max_s = float(P.get(_T + "update_lag_max_s"))
@@ -524,6 +526,8 @@ class RealTimePlans:
             ang = math.degrees(math.acos(max(-1.0, min(1.0, float(d @ d0) / (np.linalg.norm(d) * np.linalg.norm(d0))))))
             if ang >= self.body_deg - 1e-12 or (dist0 > 0 and abs(dist / dist0 - 1.0) >= self.body_dist - 1e-12):
                 return "body"
+        if t - self._t_upd < self.min_spacing_s - 1e-9:
+            return None                       # (RT-PERF: load and sky wait update_min_spacing_s, the trigger kept)
         la, lb = st["load"], ref["load"]
         if la is not None and lb is not None:
             if np.any(np.abs(la[:, 0] - lb[:, 0]) >= self.load_frac * np.maximum(lb[:, 1], 1e-3)):
