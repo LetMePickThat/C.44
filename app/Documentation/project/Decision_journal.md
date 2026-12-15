@@ -4467,3 +4467,7 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   y), and both groups on the +X half (mirror in x). Left as is: 24 hull facets near z 29 / 48 m whose mirror is
   offset by about 8 mm (tessellation), and the four 257-face parts at r ~9 m symmetric by 90 deg rotation only.
   The same file is copied to SER_CALCULATOR/models (not tracked); an RCS of LP_NISO computed before is to redo.
+- User, 15 December 2026: "Nouveau terme: une piste poursuivie en Ku est dite en active tracking." Defined in
+  Tracking_domain_specification.md (Terms); the track Info's mode reads ACTIVE TRACKING for a Ku track
+  (sim_view.track_mode_name; the code keeps mode "ku"). The schematic's tracker line (TWS n KU n) to rename with the
+  schematic rework under way.

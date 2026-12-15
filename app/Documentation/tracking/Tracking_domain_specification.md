@@ -5,6 +5,9 @@ characterisation G coded 12-13 December, sections 6-7). Decisions of the user: `
 9 December 2026 (night): tracks live outside the search volumes, domain of interest". Steps DI-0 to DI-4 below; every variable is
 asked to the user before coding.
 
+**Terms.** A track updated by Ku looks (mode "ku" in the code) is said to be in **active tracking** (user, 15
+December 2026); a track held by the S search's detections is in **TWS** (track while scan).
+
 ## 1. Principle (user, 9 December 2026)
 
 A search volume says where tracks **form**, not where they **live**. A track of interest is kept when it leaves the

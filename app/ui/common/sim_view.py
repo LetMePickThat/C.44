@@ -274,6 +274,12 @@ def operator_menu_entries_many(rows: List[dict]) -> Dict[str, list]:
     return out
 
 
+def track_mode_name(mode: str) -> str:
+    """A track's mode as the operator reads it: a track updated in Ku is in "active tracking" (user, 15 December
+    2026), TWS as is."""
+    return "ACTIVE TRACKING" if str(mode).lower() == "ku" else str(mode).upper()
+
+
 def selected_tracks(sel: Optional[str]) -> List[str]:
     """The track keys (TRACK_SEL + number) of a selection: one track, several (box selection), else none."""
     if not sel:
@@ -7338,7 +7344,7 @@ class SimView(QWidget):
         u = r / max(rng, 1e-12)
         az = math.degrees(math.atan2(u[1], u[0])) % 360.0
         el = math.degrees(math.asin(max(-1.0, min(1.0, float(u[2])))))
-        lines = [_kv("track", track_name(t["track"])), _kv("mode", str(t["mode"]).upper()), _kv("level", f"L{t['level']}"),
+        lines = [_kv("track", track_name(t["track"])), _kv("mode", track_mode_name(t["mode"])), _kv("level", f"L{t['level']}"),
                  _kv("sector", str(t.get("sector", ""))), _kv("updates", f"{t.get('updates', 0)}"),
                  _kv("age", f"{self.t - float(t.get('t_born_s', self.t)):.1f} s"),
                  _kv("range", f"{rng:.1f} km (sigma {float(t.get('sigma_r_km', float('nan'))):.2f} km)"),
