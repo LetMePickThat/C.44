@@ -4565,3 +4565,5 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   ORT-3 (display): "ORT" after the track's name in its label; Info: an "own RV track" line, classification
   "friendly (system: ORT)", characterisation "RV (system: ORT)"; the TAC DISP track menu all greyed on an ORT
   (ui/common/sim_view.operator_menu_entries). tests/test_sim.py::test_ort_track_menu_greyed_and_info.
+  ORT-4: tracking specification section 8, tests/test_track.py::test_ort_own_launches_from_the_scenario_run,
+  Reference_cases.md regenerated (tools/gen_reference_cases.py: it is generated, not edited by hand).

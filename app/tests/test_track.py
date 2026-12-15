@@ -909,3 +909,15 @@ def test_ort_in_ku_operator_refused_and_merge_ends_it():
         tm._merge_duplicates(t0)
     assert set(tm.tracks) == {0} and not a.ort and not tm.cms.is_ort(0)
     assert any(e["event"] == "own RV track ended" for e in tm.events)
+
+
+def test_ort_own_launches_from_the_scenario_run():
+    """ORT: the radar's inputs give the CMS the ownship's launches made up to t (the fire control's log: instant,
+    number, block), the cancelled ones left out (sim/radar_run.own_launches)."""
+    from sim.radar_run import own_launches
+    sc = {"ship": {"launches": [{"t_s": 30.0, "n": 1, "target": "X"},
+                                {"t_s": 10.0, "n": 2, "target": "X", "block": "+Y"},
+                                {"t_s": 20.0, "n": 1, "target": "X", "cancelled": True}]}}
+    assert own_launches(sc, 25.0) == [{"t_s": 10.0, "n": 2, "block": "+Y"}]
+    assert own_launches(sc, 30.0)[-1] == {"t_s": 30.0, "n": 1, "block": "auto"}
+    assert own_launches({"ship": {}}, 100.0) == []
