@@ -415,6 +415,8 @@ class RealTimePlans:
         t_k = k * st
         if t_k < lo - 1e-9:
             t_k += st
+        if t_k <= self._t_checked + 1e-9:            # (a step over 1 s, x > 10: the tolerance above rounded down to
+            t_k += st                                #  the instant just checked, the play spun there; 15 Dec 2026)
         for e in self.events:                       # (an own-ship change instant before the grid's)
             if e > self._t_checked + 1e-9 and e >= t - 1e-9:
                 if e < t_k:

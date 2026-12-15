@@ -4092,3 +4092,13 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   the journal keeps the geometry in float32 (`save_journal`), the stream's is not rounded -- the stream is the more
   exact of the two. Not a model change (MODEL_VERSION kept).
 
+
+### 15 December 2026 -- RT-6 fix found in RTT-4: the real-time model spun above x10
+
+- `radar/loop/replan.RealTimePlans._grid_next`: with a check step over 1 s (the rate cap: speed / rate_cap_per_s, so
+  above x10 at 20 updates per second; x100 gives 5 s) the tolerance `ceil(lo / st - 1e-9)` rounded down to the
+  instant just checked: `next_check` returned it again, `RadarPlayer.advance_to` checked it again forever (the frame
+  budget is only tested after an engine step) and the Player's engine process froze at t = 0. Found by the RTT-4
+  smoke run of the engine process at x100 (also on the journal: not an RTT change). Fix: the next grid instant is
+  always after the last checked one. Steps of 1 s or less (headless speed 0: 0.5 s) gave that already: no result
+  changes where the play advanced.
