@@ -465,6 +465,11 @@ class RadarLayer(QObject):
         None / "": removed), applied by the engine at its instant (radar/loop/player.RadarPlayer.characterise)."""
         self._send("characterise", int(tid), str(cls or ""))
 
+    def active_tracking(self, tid: int, value: Optional[str]) -> None:
+        """(User, 15 December 2026) Force / Prohibit Active Tracking of track tid ("force" / "prohibit"; None / "":
+        removed), applied by the engine at its instant (radar/loop/player.RadarPlayer.active_tracking)."""
+        self._send("active_tracking", int(tid), str(value or ""))
+
     def add_live_event(self, kind: str, t_asked_s: float, item: dict) -> None:
         """RTT-5a: a manoeuvre ("manoeuvre") or an attitude waypoint ("attitude") of the ownship added at t_asked_s at
         the earliest (the engine sets its effective instant: ui/common/radar_process.py)."""

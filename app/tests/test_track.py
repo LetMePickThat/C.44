@@ -130,6 +130,37 @@ def test_tws_then_ku_by_the_cms_level(plan_s2, tmp_path, monkeypatch):
     assert n_ku <= 30                                     # (the confirmation's looks only, before the switch)
 
 
+def test_force_and_prohibit_active_tracking(plan_s2, tmp_path, monkeypatch):
+    """User, 15 December 2026: the operator forces the active tracking (Ku updates) of a TWS track whatever its
+    level, then prohibits it (TWS kept whatever its level), then removes the choice (the rule back); applied from the
+    next manager cycle, recorded as operator actions (kind "at"); the track menu greys one while the other is on."""
+    from radar.loop import operator as lop
+    from ui.common import sim_view as sv
+    mission, res = plan_s2
+    _force_level(monkeypatch, 0)
+    f, _p = _engines(res, mission, tmp_path, _fixed)
+    r1 = f.run_to(60.0, 1.0)
+    tid = int(r1.tracks[0]["track"])
+    assert r1.tracks[0]["mode"] == "tws"
+    assert lop.apply(f, tid, "force", "at")
+    r2 = f.run_to(75.0, 1.0)
+    assert r2.tracks[0]["mode"] == "ku" and r2.tracks[0]["at_op"] == "force"
+    assert any(lk.waveform.endswith(":ku") and lk.t_s > 60.0 for lk in r2.conf_looks)
+    _force_level(monkeypatch, 6)
+    assert lop.apply(f, tid, "prohibit", "at")
+    r3 = f.run_to(110.0, 1.0)
+    assert r3.tracks[0]["mode"] == "tws" and r3.tracks[0]["level"] == 6
+    assert lop.apply(f, tid, "", "at")
+    r4 = f.run_to(125.0, 1.0)
+    assert r4.tracks[0]["mode"] == "ku" and r4.tracks[0]["at_op"] == ""
+    top = sv.operator_menu_entries({"at_op": "force"})[sv.AT_ENTRIES]
+    assert top[0][2] and top[0][3] and not top[1][3]
+    top = sv.operator_menu_entries({"at_op": "prohibit"})[sv.AT_ENTRIES]
+    assert top[1][2] and not top[0][3]
+    top = sv.operator_menu_entries({})[sv.AT_ENTRIES]
+    assert all(e[3] and not e[2] for e in top)
+
+
 def test_hand_over_between_faces(plan_s2, tmp_path, monkeypatch):
     """A Ku track crossing from one face to the next is updated by whichever face sees it (no loss)."""
     mission, res = plan_s2
@@ -767,7 +798,7 @@ def test_operator_actions_both_kinds_round_trip(tmp_path):
     fp = str(tmp_path / "m.operator.json")
     log.save(fp)
     with open(fp, encoding="utf-8") as fh:
-        assert _json.load(fh)["version"] == lop.OPERATOR_FILE_VERSION == 5
+        assert _json.load(fh)["version"] == lop.OPERATOR_FILE_VERSION == 6
     back = lop.OperatorLog.load(fp)
     assert back.entries == log.entries
     v1 = str(tmp_path / "v1.operator.json")

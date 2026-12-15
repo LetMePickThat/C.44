@@ -304,7 +304,8 @@ def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid
                         cmd["speed"] = float(m[1])
                     elif m[0] in ("play", "pause"):
                         cmd["play"] = m[0] == "play"
-                    elif m[0] in ("classify", "characterise"):     # (MANUAL-ID / MANUAL-CHAR: one queue, in order)
+                    elif m[0] in ("classify", "characterise", "active_tracking"):   # (MANUAL-ID / MANUAL-CHAR / AT:
+                                                                    #  one queue, in order)
                         cmd.setdefault("classify", []).append((int(m[1]), str(m[2] or ""), m[0]))
                     elif m[0] in ("live_event", "remove_line"):    # (RTT-5a: in the order sent)
                         cmd.setdefault("live", []).append(tuple(m))
@@ -334,6 +335,8 @@ def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid
                 for tid, val, what in cmd.get("classify", ()):    # (MANUAL-ID / MANUAL-CHAR: applied and recorded
                     if what == "characterise":                        # at the engine's instant)
                         player.characterise(tid, val)
+                    elif what == "active_tracking":
+                        player.active_tracking(tid, val)
                     else:
                         player.classify(tid, val)
                 for op in cmd.get("live", ()):         # (RTT-5a: after the seek, at the engine's judged horizon)

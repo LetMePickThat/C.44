@@ -235,6 +235,11 @@ class RadarPlayer:
         cms.manual_classes(); None / "": removed) applied at the engine's instant and recorded with it, as classify."""
         return self._operate(tid, cls, "class")
 
+    def active_tracking(self, tid: int, value: Optional[str]) -> bool:
+        """(User, 15 December 2026) Force ("force") or Prohibit ("prohibit") the active tracking of track tid (None /
+        "": removed), applied at the engine's instant and recorded with it, as classify."""
+        return self._operate(tid, value, "at")
+
     def _operate(self, tid: int, value: Optional[str], kind: str) -> bool:
         """An operator action (radar/loop/operator.py KINDS) applied at the engine's instant and recorded with it; the
         tracks shown (and exported) refreshed at once. False when the engine has no such track (nothing recorded)."""

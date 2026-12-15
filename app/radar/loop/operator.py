@@ -35,13 +35,14 @@ import json
 import os
 from typing import Dict, List, Optional, Sequence
 
-OPERATOR_FILE_VERSION = 5        # 1 (MANUAL-ID): {"t_s", "track", "identity"}; 2 (MANUAL-CHAR): {"t_s", "track",
+OPERATOR_FILE_VERSION = 6        # 1 (MANUAL-ID): {"t_s", "track", "identity"}; 2 (MANUAL-CHAR): {"t_s", "track",
 #                                  "kind", "value"} (a version 1 file is read as identities); 3 (RTT-5a): the
 #                                  ownship's live events (kinds TRUTH_KINDS, with "event"); 4 (RTT-5a3, 15 December
 #                                  2026): kind "remove" (an item of the run taken away, truth/live_events.REMOVE);
-#                                  5 (DW-3, dynamic world): kinds "launch", "object", "group" (bodies added)
-_READ_VERSIONS = (1, 2, 3, 4, 5)
-KINDS = ("identity", "class")
+#                                  5 (DW-3, dynamic world): kinds "launch", "object", "group" (bodies added); 6 (user,
+#                                  15 December 2026): kind "at" (Force / Prohibit Active Tracking)
+_READ_VERSIONS = (1, 2, 3, 4, 5, 6)
+KINDS = ("identity", "class", "at")   # "at" (user, 15 December 2026): value "force" / "prohibit" / "" (removed)
 TRUTH_KINDS = ("manoeuvre", "attitude", "remove", "launch", "object", "group")   # RTT-5a: truth/live_events.KINDS;
 #                                  RTT-5a3: REMOVE; DW-3: live_events.SPAWN_KINDS (bodies added during the play)
 _EPS_S = 1e-9
@@ -82,6 +83,8 @@ def apply(eng, tid: int, value: Optional[str], kind: str = "identity") -> bool:
     """The action on the engine at its present instant (both engines: eng.cm.tm)."""
     if kind == "class":
         return bool(eng.cm.tm.set_manual_class(int(tid), value or None))
+    if kind == "at":
+        return bool(eng.cm.tm.set_active_tracking(int(tid), value or None, float(eng.t)))
     if kind == "identity":
         return bool(eng.cm.tm.set_manual(int(tid), value or None))
     raise ValueError(f"operator action kind {kind!r}: one of {', '.join(KINDS)}")

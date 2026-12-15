@@ -162,6 +162,8 @@ class Track:
     cms_identity: str = "pending"       # the CMS's (or the operator's) classification (display, user 13 Dec 2026)
     manual: bool = False                # (MANUAL-ID) cms_identity is the operator's (the label's "M")
     class_manual: bool = False          # (MANUAL-CHAR) cms_probs is the operator's class at 1.0 (the class tag's "M")
+    at_op: str = ""                     # (user, 15 December 2026) the operator's "force" / "prohibit" of the active
+                                        # tracking (AT, Ku updates) whatever its level, class and identity; "" none
     job: int = -1                       # the confirmation that opened it (its S plots coloured as it)
     # (TM-1) manoeuvres, merges, re-acquisition
     t_man: float = -math.inf            # (M2) the last manoeuvre detection (raised noise until + MANOEUVRE_HOLD_S)
@@ -406,7 +408,12 @@ class TrackManager:
         return th.level_params(tr.level).period_s
 
     def _mode_for(self, tr: Track, t: float) -> str:
-        """TWS when the level allows it, its volume revisits fast enough (B1) and it is inside its volume."""
+        """TWS when the level allows it, its volume revisits fast enough (B1) and it is inside its volume. The
+        operator's choice first (user, 15 December 2026): Force Active Tracking -> Ku, Prohibit -> TWS."""
+        if tr.at_op == "force":
+            return "ku"
+        if tr.at_op == "prohibit":
+            return "tws"
         if tr.level <= TWS_MAX_LEVEL and self._sec(tr.sid)[3] <= self._period(tr) + 1e-9 and self._in_volume(tr, t):
             return "tws"
         return "ku"
@@ -530,7 +537,7 @@ class TrackManager:
         q = self.cm.q
         t0 = k * q
         out = []
-        order = {"level": 0, "cms": 1, "update": 2}
+        order = {"level": 0, "mode": 0, "cms": 1, "update": 2}
         for kind, pl in sorted(evs, key=lambda e: (order[e[0]], e[1][0] if e[0] == "update" else -1)):
             if kind == "level":
                 for tid, v in sorted(pl.items()):
@@ -557,6 +564,10 @@ class TrackManager:
                         self._event(tr, t0, "level", previous=prev, score=v.score)
                         if tr.mode == "ku" and _cycle(tr.t_assoc + self._period(tr), q) < tr.k_next:
                             self._schedule_update(tr, max(_cycle(tr.t_assoc + self._period(tr), q), k + 1))
+                    self._set_mode(tr, t0, k, out)
+            elif kind == "mode":                       # (the operator's AT choice: the mode at this cycle)
+                tr = self.tracks.get(int(pl))
+                if tr is not None:
                     self._set_mode(tr, t0, k, out)
             elif kind == "cms":
                 self._cms(t0, k, out)
@@ -694,6 +705,8 @@ class TrackManager:
             keep.cms_identity, keep.manual = gone.cms_identity, True
         elif keep.cms_identity == "pending" and gone.cms_identity != "pending":
             keep.cms_identity = gone.cms_identity
+        if not keep.at_op and gone.at_op:              # (the operator's AT choice: the kept one's, else the merged one's)
+            keep.at_op = gone.at_op
         if keep.class_manual:                          # (MANUAL-CHAR: the same rule for the manual class)
             pass
         elif gone.class_manual:
@@ -721,6 +734,20 @@ class TrackManager:
             tr.cms_identity, tr.manual = str(identity), True
         else:
             tr.cms_identity, tr.manual = self.cms.system_identity(int(tid)), False
+        return True
+
+    def set_active_tracking(self, tid: int, value: Optional[str], t: float) -> bool:
+        """(User, 15 December 2026) The operator forces ("force": Ku updates, active tracking) or prohibits
+        ("prohibit": TWS) the active tracking of track tid whatever its level, class and identity; None / "": the
+        rule back. The mode is set again at the next manager cycle after t. False when no such track."""
+        if value not in (None, "", "force", "prohibit"):
+            raise ValueError(f"active tracking {value!r}: 'force', 'prohibit' or none")
+        tr = self.tracks.get(int(tid)) or self.coast.get(int(tid))
+        if tr is None:
+            return False
+        tr.at_op = str(value or "")
+        if int(tid) in self.tracks:
+            self._schedule(int(math.floor(float(t) / self.cm.q + 1e-9)) + 1, "mode", int(tid))
         return True
 
     def set_manual_class(self, tid: int, cls: Optional[str]) -> bool:
@@ -967,7 +994,7 @@ class TrackManager:
                 self.tracks[tid] = tr
         for kk, evs in old.due_ev.items():
             for kind, pl in evs:
-                if kind in ("level", "cms") and kk > k:
+                if kind in ("level", "cms", "mode") and kk > k:
                     self._schedule(kk, kind, pl)
         self.cms_cycle = old.cms_cycle if self.tracks else None
         if self.tracks and not any(kind == "cms" for evs in self.due_ev.values() for kind, _ in evs):
@@ -992,6 +1019,7 @@ class TrackManager:
                         "class_probs": tr.cms_probs, "identity": tr.cms_identity, "job": tr.job,
                         "manual": bool(tr.manual),                                  # (MANUAL-ID) the label's "M"
                         "class_manual": bool(tr.class_manual),                      # (MANUAL-CHAR) the class tag's "M"
+                        "at_op": tr.at_op,                                          # (the operator's AT choice)
                         "manoeuvre": self.manoeuvring(tr, t),                       # (TM-1, D13) the display
                         "observable": not tr.unobs,                                 # (observability) the display
                         "merged": [[int(a), float(b)] for a, b in tr.merged]})

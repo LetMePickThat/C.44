@@ -248,6 +248,9 @@ def _class_tag(t: dict) -> str:
     return f" {c} M" if t.get("class_manual") else f" {c} {pr[c]:.2f}"
 
 
+AT_ENTRIES = ""                                  # the track menu's top-level entries (operator_menu_entries)
+
+
 def operator_menu_entries(row: dict) -> Dict[str, list]:
     """MANUAL-ID / MANUAL-CHAR (user, 14 December 2026): the TAC DISP track menu's entries from the track's row:
     {"Classification": [...], "Characterisation": [...]}, each a list of (text, value, checked, enabled), value "" the
@@ -260,7 +263,12 @@ def operator_menu_entries(row: dict) -> Dict[str, list]:
     ident.append(("Remove manual classification", "", False, bool(row.get("manual"))))
     chars = [(c, c, bool(row.get("class_manual")) and cls == c, True) for c in manual_classes()]
     chars.append(("Remove manual characterisation", "", False, bool(row.get("class_manual"))))
-    return {"Classification": ident, "Characterisation": chars}
+    # (user, 15 December 2026) at the menu's top level: Force / Prohibit Active Tracking, one greyed while the other
+    # is checked; a checked one chosen again removes it
+    at = row.get("at_op") or ""
+    top = [("Force Active Tracking", "force", at == "force", at != "prohibit"),
+           ("Prohibit Active Tracking", "prohibit", at == "prohibit", at != "force")]
+    return {AT_ENTRIES: top, "Classification": ident, "Characterisation": chars}
 
 
 def operator_menu_entries_many(rows: List[dict]) -> Dict[str, list]:
@@ -6981,7 +6989,7 @@ class SimView(QWidget):
         menu.addSection(track_name(tid))
         acts = {}
         for title, entries in operator_menu_entries(row).items():
-            sub = menu.addMenu(title)
+            sub = menu if title == AT_ENTRIES else menu.addMenu(title)
             for text, value, checked, enabled in entries:
                 if not value:
                     sub.addSeparator()
@@ -6990,11 +6998,15 @@ class SimView(QWidget):
                     a.setCheckable(True)
                     a.setChecked(checked)
                 a.setEnabled(enabled)
-                acts[a] = (title, value)
+                acts[a] = (title, value if not (title == AT_ENTRIES and checked) else "")
+            if title == AT_ENTRIES:
+                menu.addSeparator()
         got = menu.exec_(QCursor.pos())
         if got in acts:
             title, value = acts[got]
-            if title == "Characterisation":
+            if title == AT_ENTRIES:
+                self.active_tracking_track(tid, value)
+            elif title == "Characterisation":
                 self.characterise_track(tid, value)
             else:
                 self.classify_track(tid, value)
@@ -7007,7 +7019,7 @@ class SimView(QWidget):
         menu.addSection(f"{len(tids)} TRACKS")
         acts = {}
         for title, entries in operator_menu_entries_many(rows).items():
-            sub = menu.addMenu(title)
+            sub = menu if title == AT_ENTRIES else menu.addMenu(title)
             for text, value, checked, enabled in entries:
                 if not value:
                     sub.addSeparator()
@@ -7016,12 +7028,16 @@ class SimView(QWidget):
                     a.setCheckable(True)
                     a.setChecked(checked)
                 a.setEnabled(enabled)
-                acts[a] = (title, value)
+                acts[a] = (title, value if not (title == AT_ENTRIES and checked) else "")
+            if title == AT_ENTRIES:
+                menu.addSeparator()
         got = menu.exec_(QCursor.pos())
         if got in acts:
             title, value = acts[got]
             for tid in tids:
-                if title == "Characterisation":
+                if title == AT_ENTRIES:
+                    self.active_tracking_track(tid, value)
+                elif title == "Characterisation":
                     self.characterise_track(tid, value)
                 else:
                     self.classify_track(tid, value)
@@ -7162,6 +7178,11 @@ class SimView(QWidget):
         """MANUAL-ID: the classification sent to the radar's engine ("" removes it)."""
         if hasattr(self.radar, "classify"):
             self.radar.classify(int(tid), identity or None)
+
+    def active_tracking_track(self, tid: int, value: str) -> None:
+        """(User, 15 December 2026) Force / Prohibit Active Tracking sent to the radar's engine ("" removes it)."""
+        if hasattr(self.radar, "active_tracking"):
+            self.radar.active_tracking(int(tid), value or None)
 
     def characterise_track(self, tid: int, cls: str) -> None:
         """MANUAL-CHAR: the characterisation sent to the radar's engine ("" removes it)."""
@@ -7344,7 +7365,7 @@ class SimView(QWidget):
         u = r / max(rng, 1e-12)
         az = math.degrees(math.atan2(u[1], u[0])) % 360.0
         el = math.degrees(math.asin(max(-1.0, min(1.0, float(u[2])))))
-        lines = [_kv("track", track_name(t["track"])), _kv("mode", track_mode_name(t["mode"])), _kv("level", f"L{t['level']}"),
+        lines = [_kv("track", track_name(t["track"])), _kv("mode", track_mode_name(t["mode"]) + {"force": " (FORCED)", "prohibit": " (AT PROHIBITED)"}.get(t.get("at_op") or "", "")), _kv("level", f"L{t['level']}"),
                  _kv("sector", str(t.get("sector", ""))), _kv("updates", f"{t.get('updates', 0)}"),
                  _kv("age", f"{self.t - float(t.get('t_born_s', self.t)):.1f} s"),
                  _kv("range", f"{rng:.1f} km (sigma {float(t.get('sigma_r_km', float('nan'))):.2f} km)"),

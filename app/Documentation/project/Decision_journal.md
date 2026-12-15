@@ -4479,3 +4479,13 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   power, DC = RF / PAE sat: the per-volume PAE of the S search not known to the display), PROC 400 kW (the DBF
   ceiling, as the model counts it); the ALL FACES column the totals and the hottest outlet. Display only (digest of
   the figures received). The tracker line's KU counter reads AT (active tracking).
+- User, 15 December 2026: "Ajouter deux fonctions au clic droit sur piste: Force Active Tracking (la piste passe en
+  AT quelle que soit son identité et sa classe), et Prohibit Active Tracking (la piste restera en TWS quelle que soit
+  son L, sa classe, et son identité). Quand une option est cochée, l'autre est grisée." Track.at_op ("force" /
+  "prohibit" / ""), read first by TrackManager._mode_for; set_active_tracking(tid, value, t) applies it from the next
+  manager cycle (a "mode" event, kept by adopt; a merge keeps the kept track's, else the merged one's). Operator
+  action kind "at" (file version 6), recorded by RadarPlayer.active_tracking and replayed headless as the others;
+  the track menu's top-level entries (one greyed while the other is checked; a checked one chosen again removes it;
+  the box selection's menu the same for every selected track); Info mode "ACTIVE TRACKING (FORCED)" / "TWS (AT
+  PROHIBITED)". A prohibited track out of its volume stays TWS (lost by misses if no search sees it: the operator's
+  choice). Check: tests/test_track.py::test_force_and_prohibit_active_tracking.

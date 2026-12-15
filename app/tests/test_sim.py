@@ -3471,7 +3471,7 @@ def test_track_menu_classification_and_characterisation():
     from ui.common import sim_view as sv
     row = {"track": 3, "identity": "hostile", "manual": True, "class_probs": {"RV": 1.0}, "class_manual": True}
     m = sv.operator_menu_entries(row)
-    assert list(m) == ["Classification", "Characterisation"]
+    assert list(m) == [sv.AT_ENTRIES, "Classification", "Characterisation"]   # (AT entries at the top, 15 Dec 2026)
     assert [v for _t, v, _c, _e in m["Classification"]] == list(cms.MANUAL_IDENTITIES) + [""]
     assert [v for _t, v, _c, _e in m["Characterisation"]] == list(cms.manual_classes()) + [""]
     assert not set(cms.CLASS_EXCLUDED) & {v for _t, v, _c, _e in m["Characterisation"]}
