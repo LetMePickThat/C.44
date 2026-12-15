@@ -32,3 +32,4 @@
 - [Standalone apps focus](standalone-apps-focus.md) — work on Radar Mission Preparation / Player; the Radar Suite was removed 13 Dec 2026 (ui/suite -> ui/common)
 - [Unstable network](unstable-network.md) — internet drops often; small tasks, commit + push after each; resume from git status
 - [Real-time truth + KV launch](realtime-truth-and-kv-launch.md) — 14 Dec 2026: truth propagated in real time (game), TRUTH = debug view, KV launched on radar tracks with PN on the radar track; small lots; RTT-0..RTT-4 done (RTT-4 on-screen check pending); RTT-5a (ownship manoeuvres live) coded 15 Dec, tests passed; next RTT-5a2 / THRUST-COUPLED / RTT-5b
+- [Active tracking term](active-tracking-term.md) — a track updated in Ku is in "active tracking" (user 15 Dec 2026); S-held = TWS
