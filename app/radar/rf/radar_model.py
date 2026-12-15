@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # ============================================================
-# Radar Performance Model - V6.59.1
+# Radar Performance Model - V6.59.2
 #
 # Port of V5.4.0 to the current space AESA (4 faces, S-band surveillance +
 # Ku-band confirmation/tracking, fully digital TRM architecture).
@@ -9,6 +9,14 @@
 # Tags used in comments:  [V] locked by user | [D] derived / proposed, to confirm
 #                         [?] known conflict between sources, to settle
 # Every value, with its tag and source, lives in radar_system.toml (repository root).
+#
+# Changes V6.59.1 -> V6.59.2 (user 15 December 2026, step RT-PERF "the Player is excessively slow, even on
+#   TEST_MOON_BASIC"; no radar value changes, the same results to the bit on the captured play calls): the live model
+#   keeps the S surface data per evaluation direction (radar/rt/livesky LiveSky.surface_dirs, optimizer.surface_dirs
+#   / surface_info) while the surfaces' geometry stays adopted, and adopts a body whose closing speed alone moved
+#   without rebuilding its rise layer (P1); the scan lattice's points kept apart from the classes
+#   (_face_lattice_counts); the clutter gain's bisection and the per-bin weighted quantile compiled (numba, the numpy
+#   references kept); the main-lobe ADC margin over arrays (echo_peak_dbm_per_element_array).
 #
 # Changes V6.59.0 -> V6.59.1 (user 14 December 2026, step RTT-1a "the truth holds x100 with many guided RVs"; truth
 #   only, no radar value): the launched RVs' control of a sub-step (PN command, motor / DACS split, nose slew, DACS
@@ -968,7 +976,7 @@ from radar.rf import antenna
 from radar.rf import detection
 from infra.params import P
 
-MODEL_VERSION = "6.59.1"
+MODEL_VERSION = "6.59.2"
 
 # =============================================================================
 # PARAMETERS -- all values come from radar_system.toml (infra/params.py): edit them there, not here.
@@ -2952,6 +2960,18 @@ def echo_peak_dbm_per_element(f_ghz: float, theta_deg: float, rcs_m2: float, r_k
     p = band.p_pk_total_w * gain_lin(band.eta_illum_tx, f_ghz, theta_deg) * rcs_m2 * a_el \
         / ((4.0 * math.pi) ** 2 * (r_km * 1e3) ** 4)
     return 10.0 * math.log10(p * 1e3)
+
+
+def echo_peak_dbm_per_element_array(f_ghz: float, theta_deg: np.ndarray, rcs_m2: np.ndarray,
+                                    r_km: np.ndarray) -> np.ndarray:
+    """echo_peak_dbm_per_element over arrays (RT-PERF, 15 December 2026: the main-lobe ADC margin of every evaluation
+    direction at once): the same formula, term by term (equal to rounding)."""
+    band = band_for_frequency(f_ghz)
+    cos_t = np.maximum(np.cos(np.radians(np.asarray(theta_deg, float))), 1e-6)
+    a_el = ELEMENT_PITCH_M[band.name] ** 2 * cos_t * ETA_OHMIC
+    g = 4.0 * math.pi * (PHYS_AREA_M2 * band.eta_illum_tx * ETA_OHMIC * cos_t) / lambda_m(f_ghz) ** 2
+    p = band.p_pk_total_w * g * np.asarray(rcs_m2, float) * a_el / ((4.0 * math.pi) ** 2 * (np.asarray(r_km, float) * 1e3) ** 4)
+    return 10.0 * np.log10(p * 1e3)
 
 
 def min_unsaturated_range_km(f_ghz: float, theta_deg: float, rcs_m2: float) -> float:

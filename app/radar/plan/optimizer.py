@@ -440,6 +440,7 @@ def lattice_step_uv(f_ghz: float, spacing_hpbw: Optional[float] = None) -> float
 # cached per face, swept zone and lattice step (exact key, LRU, lattice_cache_size entries per process).
 LATTICE_CACHE_SIZE = int(P.get(_T + "lattice_cache_size"))
 _LATTICE_CACHE: "collections.OrderedDict[tuple, np.ndarray]" = collections.OrderedDict()
+_LATTICE_PTS: "collections.OrderedDict[tuple, list]" = collections.OrderedDict()   # (RT-PERF: the points, no class)
 LATTICE_STATS = {"calls": 0, "hits": 0, "build_s": 0.0}   # this process (RADAR_LATTICE_STATS=1 prints them after run)
 
 
@@ -461,18 +462,33 @@ def _face_lattice_counts(sph: Sphere, s: np.ndarray, k: int, d: float, nb: int, 
             return hit.copy()
     t0 = time.perf_counter()
     from radar.plan import scanorder as so  # (scanorder imports this module)
-    n, eu, ev = face_frame(FACE_PHI[k])
-    p, e = np.radians(sph.phi.ravel()[flat]), np.radians(sph.eps.ravel()[flat])
-    dx, dy, dz = np.cos(e) * np.cos(p), np.cos(e) * np.sin(p), np.sin(e)
-    us, vs = dx * eu[0] + dy * eu[1], dx * ev[0] + dy * ev[1] + dz * ev[2]     # (so.face_uv on the swept cells)
-    every = np.ones(len(flat), dtype=bool)
+    # (RT-PERF, 15 December 2026: the lattice's points and their scan bins depend on the swept cells only, not on the
+    # classes; kept apart, a new class map (the clutter-blinded cells of a live update) only counts them again)
+    gkey = key[:6] + (key[7],)
+    with _CACHE_LOCK:
+        geo = _LATTICE_PTS.get(gkey)
+        if geo is not None:
+            _LATTICE_PTS.move_to_end(gkey)
+    if geo is None:
+        n, eu, ev = face_frame(FACE_PHI[k])
+        p, e = np.radians(sph.phi.ravel()[flat]), np.radians(sph.eps.ravel()[flat])
+        dx, dy, dz = np.cos(e) * np.cos(p), np.cos(e) * np.sin(p), np.sin(e)
+        us, vs = dx * eu[0] + dy * eu[1], dx * ev[0] + dy * ev[1] + dz * ev[2]     # (so.face_uv on the swept cells)
+        every = np.ones(len(flat), dtype=bool)
+        geo = []
+        for sh in range(so.N_SHIFTS):
+            pts, idx = so.lattice(every, us, vs, d, sh, r_max, cells=True)
+            if not len(pts):
+                continue
+            geo.append((so.pointing_bins(so.pointing_theta_deg(pts), math.degrees(math.asin(r_max)), THETA_BIN_DEG,
+                                         nb), flat[idx]))
+        with _CACHE_LOCK:
+            _LATTICE_PTS[gkey] = geo
+            if len(_LATTICE_PTS) > LATTICE_CACHE_SIZE:
+                _LATTICE_PTS.popitem(last=False)
     out = np.zeros((n_cls, nb))
-    for sh in range(so.N_SHIFTS):
-        pts, idx = so.lattice(every, us, vs, d, sh, r_max, cells=True)
-        if not len(pts):
-            continue
-        b = so.pointing_bins(so.pointing_theta_deg(pts), math.degrees(math.asin(r_max)), THETA_BIN_DEG, nb)
-        c = np.zeros(len(pts), dtype=int) if cls is None else cls.ravel()[flat[idx]].astype(int)
+    for b, cell in geo:
+        c = np.zeros(len(b), dtype=int) if cls is None else cls.ravel()[cell].astype(int)
         ok = c >= 0
         np.add.at(out, (c[ok], b[ok]), 1.0 / so.N_SHIFTS)
     with _CACHE_LOCK:
@@ -577,6 +593,9 @@ def _environment_surfaces(sec: dict, band_name: str, f_ghz: float, sll: float, d
     with the S surface data "s_env", clutter-as-noise ratio x per direction)."""
     tgt = sector_target(sec)
     surf = env.surfaces(sky)
+    if band_name == "S" and surf:                  # (RT-PERF P1': per direction, then assembled; the same values)
+        return surface_info(sec, f_ghz, len(dirs), surface_dirs(sec, f_ghz, sll, dirs, owners, thetas, surf, tgt),
+                            surf)
     r_km = float(sec["range_km"])
     if band_name == "S":
         bw = admissible_bw_min(sec)
@@ -678,6 +697,63 @@ def _surface_env_s(sec: dict, f_ghz: float, sll: float, dirs: np.ndarray, owners
                     y[pt][si, sel] = env.clutter_over_signal(s_, int(face), dirs[sel], "S", f_ghz, sll, float(rk),
                                                              dr_ref, tgt.rcs_at(f_ghz), tx_sub=pt)
     return {"classes": classes, "k_idx": k_idx, "no_volume": no_volume, "y": y, "surfaces": tuple(surf)}
+
+
+SURFACE_DIR_KEYS = ("val", "no_volume", "d", "adc", "limb")   # (with "y": {TX beam: [surfaces, directions]})
+
+
+def surface_dirs(sec: dict, f_ghz: float, sll: float, dirs: np.ndarray, owners: np.ndarray, thetas: np.ndarray, surf,
+                 tgt) -> dict:
+    """The S surface data of a sector at each evaluation direction (RT-PERF P1', 15 December 2026), each direction's
+    values independent of the others: its requirement class value val (the class range of _surface_env_s, NaN where
+    no_volume), no_volume, the clutter ratios y [TX beam][surface, direction] at its class range, the distance d to
+    each surface (inf outside its disk), the main-lobe ADC margin adc and the limb flag of each surface. The surfaces'
+    closing speeds are not used: the radar/rt/livesky layer keeps these values per direction while the surfaces'
+    geometry stays adopted. surface_info() assembles _environment_surfaces' result from them."""
+    se = _surface_env_s(sec, f_ghz, sll, dirs, owners, surf, tgt)
+    k = se["k_idx"]
+    val = np.where(k >= 0, se["classes"][np.maximum(k, 0)], np.nan)
+    hp = math.radians(rm.hpbw_deg(f_ghz))
+    d = np.array([env.surface_distance_km(s_, dirs) for s_ in surf]).reshape(len(surf), len(dirs))
+    adc = np.array([env.main_lobe_adc_margin_db(s_, dirs, thetas, f_ghz) if np.isfinite(d[si]).any()
+                    else np.full(len(dirs), np.inf) for si, s_ in enumerate(surf)]).reshape(len(surf), len(dirs))
+    limb = np.zeros((len(surf), len(dirs)), dtype=bool)
+    for si, s_ in enumerate(surf):
+        delta = np.arccos(np.clip(dirs @ np.array(s_.c), -1.0, 1.0))
+        limb[si] = np.abs(delta - math.asin(min(s_.radius_km / s_.dist_km, 1.0))) < 2.0 * hp
+    return {"val": val, "no_volume": se["no_volume"], "y": se["y"], "d": d, "adc": adc, "limb": limb}
+
+
+def surface_info(sec: dict, f_ghz: float, n: int, per: dict, surf) -> Tuple[dict, np.ndarray]:
+    """_environment_surfaces' S result (summary with "s_env", clutter-as-noise ratio x: 0 in S) from the per-direction
+    values of surface_dirs (RT-PERF P1'): the requirement classes and their index as _surface_env_s, the surfaces (with
+    their closing speeds, for the Doppler of the columns) from surf."""
+    tgt = sector_target(sec)
+    r_req = float(sec["range_km"])
+    bw = admissible_bw_min(sec)
+    snr = rm.db_to_lin(detection.snr_req_db(1, tgt.swerling_case(f_ghz), rm.DETECT_PFA,
+                                            float(sec.get("pd", rm.DETECT_PD))))
+    no_volume, val = per["no_volume"], per["val"]
+    classes = np.array(sorted({round(float(v), 9) for v in val[~no_volume]}, reverse=True) or [r_req])
+    k_idx = np.full(n, -1)
+    for i, v in enumerate(classes):
+        k_idx[(~no_volume) & (np.abs(val - v) < 1e-6)] = i
+    s_env = {"classes": classes, "k_idx": k_idx, "no_volume": no_volume, "y": per["y"], "surfaces": tuple(surf)}
+    info = {"surfaces": {}, "limbs": [], "main_lobe_surface": False, "adc_margin_db_min": None}
+    for si, s_ in enumerate(surf):
+        d = per["d"][si]
+        in_disk = np.isfinite(d)
+        if per["limb"][si].any():
+            info["limbs"].append(s_.id)
+        if in_disk.any():
+            info["main_lobe_surface"] = True
+            m_ = float(np.min(per["adc"][si]))
+            info["adc_margin_db_min"] = m_ if info["adc_margin_db_min"] is None else min(info["adc_margin_db_min"], m_)
+        relevant = bool(in_disk.any()) or s_.d_min_km < r_req < s_.d_horizon_km
+        info["surfaces"][s_.id] = {"in_disk": in_disk, "shadowed": in_disk & (d < r_req), "distance_km": d,
+                                   "doppler_rejected": None, "relevant": relevant,
+                                   "x": per["y"][None][si] * (B_REF_MHZ / bw) * snr}
+    return {**info, "s_env": s_env}, np.zeros(n)
 
 
 def sector_sky(sec: dict, sph: Sphere, m: np.ndarray, f_ghz: float, band_name: str, sky: Optional[dict]) -> Tuple[dict, np.ndarray]:
@@ -1573,6 +1649,15 @@ def _clutter_gain(curves, rows, sdb, pstar, a, iters: int = 36) -> np.ndarray:
     inv = np.ravel(inv)
     if len(uk) < len(key):
         return _clutter_gain(curves, uk[:, 0].astype(int), uk[:, 1], uk[:, 2], uk[:, 3:], iters)[inv]
+    if _njit is not None:                      # (RT-PERF: compiled, the same steps; equal to rounding)
+        return _clutter_gain_nb(np.ascontiguousarray(curves, dtype=np.float64), np.asarray(rows, dtype=np.int64),
+                                np.asarray(sdb, dtype=np.float64), np.asarray(pstar, dtype=np.float64),
+                                np.ascontiguousarray(a, dtype=np.float64), _G0, _GS, int(iters))
+    return _clutter_gain_ref(curves, rows, sdb, pstar, a, iters)
+
+
+def _clutter_gain_ref(curves, rows, sdb, pstar, a, iters: int = 36) -> np.ndarray:
+    """_clutter_gain's bisection, vectorised (the reference; the compiled _clutter_gain_nb when numba is there)."""
     lo, hi = np.zeros(len(sdb)), np.full(len(sdb), 30.0)
     feasible = _mean_pd_clutter(curves, rows, sdb, a, hi) >= pstar
     for _ in range(iters):
@@ -1599,6 +1684,14 @@ def _clutter_limit(curves, rows, pstar, rho, iters: int = 60) -> np.ndarray:
 
 def _weighted_quantile_by_bin(y: np.ndarray, b: np.ndarray, w: np.ndarray, q: float, nb: int) -> np.ndarray:
     """Weighted q-quantile of y in each bin b (0 for an empty bin)."""
+    if _njit is not None and len(y):         # (RT-PERF: compiled, the same steps)
+        return _wq_by_bin_nb(np.ascontiguousarray(y, dtype=np.float64), np.ascontiguousarray(b, dtype=np.int64),
+                             np.ascontiguousarray(w, dtype=np.float64), float(q), int(nb))
+    return _weighted_quantile_by_bin_ref(y, b, w, q, nb)
+
+
+def _weighted_quantile_by_bin_ref(y: np.ndarray, b: np.ndarray, w: np.ndarray, q: float, nb: int) -> np.ndarray:
+    """_weighted_quantile_by_bin with numpy (the reference)."""
     out = np.zeros(nb)
     for i in np.unique(b):
         sel = b == i
@@ -1945,6 +2038,79 @@ except ImportError:                                          # (the reference im
 
 
 if _njit is not None:
+    @_njit(cache=True)
+    def _pd_at_nb(curves, row, snr_db, g0, gs):
+        n = curves.shape[1]
+        x = (snr_db - g0) / gs
+        hi = n - 1.000001
+        if x < 0.0:
+            x = 0.0
+        elif x > hi:
+            x = hi
+        i = int(x)
+        fr = x - i
+        return curves[row, i] * (1.0 - fr) + curves[row, i + 1] * fr
+
+    @_njit(cache=True)
+    def _mean_pd_clutter_nb(curves, row, sdb, a_row, lg, g0, gs):
+        s_lin = 10.0 ** ((sdb + 10.0 * lg) / 10.0)
+        acc = 0.0
+        for v in range(a_row.shape[0]):
+            acc += _pd_at_nb(curves, row, 10.0 * math.log10(s_lin / (1.0 + a_row[v] * s_lin)), g0, gs)
+        return acc / a_row.shape[0]
+
+    @_njit(cache=True)
+    def _clutter_gain_nb(curves, rows, sdb, pstar, a, g0, gs, iters):
+        """_clutter_gain_ref entry by entry (RT-PERF, 15 December 2026)."""
+        out = np.empty(len(sdb))
+        for e in range(len(sdb)):
+            if _mean_pd_clutter_nb(curves, rows[e], sdb[e], a[e], 30.0, g0, gs) < pstar[e]:
+                out[e] = np.inf
+                continue
+            lo, hi = 0.0, 30.0
+            for _ in range(iters):
+                mid = 0.5 * (lo + hi)
+                if _mean_pd_clutter_nb(curves, rows[e], sdb[e], a[e], mid, g0, gs) >= pstar[e]:
+                    hi = mid
+                else:
+                    lo = mid
+            out[e] = 10.0 ** hi
+        return out
+
+    @_njit(cache=True)
+    def _wq_by_bin_nb(y, b, w, q, nb):
+        """_weighted_quantile_by_bin_ref (RT-PERF, 15 December 2026): per bin, y sorted, cumulated weights, the
+        first index whose share reaches q - 1e-12."""
+        out = np.zeros(nb)
+        order = np.argsort(b, kind="mergesort")
+        n = len(b)
+        s = 0
+        while s < n:
+            bi = b[order[s]]
+            e = s
+            while e < n and b[order[e]] == bi:
+                e += 1
+            idx = order[s:e]
+            yy = y[idx]
+            ww = w[idx]
+            o = np.argsort(yy)
+            cum = np.empty(e - s)
+            acc = 0.0
+            for j in range(e - s):
+                acc += ww[o[j]]
+                cum[j] = acc
+            tot = cum[e - s - 1]
+            if tot > 0:
+                v = q - 1e-12
+                k = 0
+                while k < e - s and cum[k] / tot < v:
+                    k += 1
+                if k > e - s - 1:
+                    k = e - s - 1
+                out[bi] = yy[o[k]]
+            s = e
+        return out
+
     @_njit(cache=True)
     def _snap_nb(x, q):
         m, e = math.frexp(x)

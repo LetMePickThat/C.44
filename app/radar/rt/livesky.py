@@ -299,10 +299,13 @@ class LiveSky:
         self.coarse_step = float(P.get(_T + "sky_coarse_step_lam_d") if coarse_step_lam_d is None
                                  else coarse_step_lam_d)
         self._adopted: Dict[str, dict] = {}
+        self._geo: Dict[str, dict] = {}              # (RT-PERF P1) per body: the entry whose geometry is adopted
         self._gal_raw: Optional[dict] = None
         self._layers: Dict[tuple, Dict[str, _Layer]] = {}
         self._fixed: Dict[tuple, _Fixed] = {}
         self._out: Dict[tuple, tuple] = {}
+        self._surf: Dict[tuple, dict] = {}            # (RT-PERF P1') the S surface data per evaluation direction
+        self._surf_lock = threading.Lock()
         self._lock = threading.RLock()
         self._adopt_lock = threading.RLock()          # ([D] #30: the adoption alone, while a volume is computed)
         self.stats = {"layers_built": 0, "kept": 0, "computed": 0}
@@ -319,13 +322,20 @@ class LiveSky:
         bodies = []
         ids = set()
         for b in sky.get("bodies", []):
-            old = self._adopted.get(str(b["id"]))
-            if old is None or not _raw_close(old, b, self.reuse_deg, self.reuse_dist, self.closing_mps):
-                old = self._adopted[str(b["id"])] = copy.deepcopy(b)
+            bid = str(b["id"])
+            old = self._adopted.get(bid)
+            if old is None or not _raw_close(old, b, self.reuse_deg, self.reuse_dist, math.inf):
+                old = self._adopted[bid] = self._geo[bid] = copy.deepcopy(b)
+            elif not _raw_close(old, b, self.reuse_deg, self.reuse_dist, self.closing_mps):
+                # (RT-PERF P1: only the closing speed / spread moved: a new entry with the adopted geometry, the
+                # geometry owner kept, so the rise layers stay and only the surfaces' Doppler is computed again)
+                old = self._adopted[bid] = dict(copy.deepcopy(old), **{k: copy.deepcopy(b.get(k)) for k in
+                                                                       ("closing_mps", "closing_spread_mps") if k in b})
             bodies.append(old)
             ids.add(str(b["id"]))
         for k in [k for k in self._adopted if k not in ids]:
             del self._adopted[k]
+            self._geo.pop(k, None)
         g = sky.get("galactic")
         if not _gal_close(self._gal_raw, g, self.reuse_deg):
             self._gal_raw = copy.deepcopy(g)
@@ -342,6 +352,10 @@ class LiveSky:
         raws = list((sky_eff or {}).get("bodies", []))
         for raw, b in zip(raws, sky_obj.bodies):
             lay = d.get(b.id)
+            owner = self._geo.get(b.id, raw)          # (RT-PERF P1: the layer follows the adopted geometry only)
+            if owner is not raw and any(owner.get(k) != raw.get(k) for k in _GEOM_KEYS[:3]):
+                owner = raw
+            raw = owner
             if lay is None or lay.raw is not raw:
                 cs = self.coarse_step if (self.coarse and math.degrees(b.radius_rad) >= self.coarse_deg) else 0.0
                 lay = d[b.id] = _Layer(raw, b, band_name, f, sll, n_cells, coarse_step=cs)
@@ -356,6 +370,46 @@ class LiveSky:
         keepk = {b.id for b in sky_obj.bodies} | {"\0galactic"}
         for k in [k for k in d if k not in keepk]:
             del d[k]
+        return out
+
+    def surface_dirs(self, sec: dict, f: float, sll: float, keys: np.ndarray, dirs: np.ndarray, owners: np.ndarray,
+                     thetas: np.ndarray, surf, n_cells: int) -> dict:
+        """(RT-PERF P1', 15 December 2026) optimizer.surface_dirs at the evaluation keys (sorted, unique), from a layer
+        kept per volume environment (optimizer._env_key), frequency, RX option, raster and surfaces' GEOMETRY (their
+        adopted entries without the closing speeds, which only the columns' Doppler reads): the keys already asked
+        are looked up, the others computed and added. A body adopted again for its move (sky_body_reuse_deg /
+        sky_body_reuse_dist_pct) starts a new layer; a new closing speed, or another body's move (the Sun), keeps it."""
+        geo = tuple((s.id, s.c, s.radius_km, s.dist_km, s.gamma) for s in surf)
+        key = (float(f), float(sll), int(n_cells), mo._env_key(sec), geo)
+        with self._surf_lock:
+            lay = self._surf.get(key)
+            if lay is None:
+                for k in [k for k in self._surf if k[:4] == key[:4]]:     # (the same volume's former geometry)
+                    del self._surf[k]
+                if len(self._surf) > 32:
+                    self._surf.pop(next(iter(self._surf)))
+                lay = self._surf[key] = {"keys": np.zeros(0, dtype=np.int64), "data": None}
+                self.stats["surface_layers"] = self.stats.get("surface_layers", 0) + 1
+            have = np.isin(keys, lay["keys"], assume_unique=True)
+            if not have.all():
+                miss = ~have
+                new = mo.surface_dirs(sec, f, sll, dirs[miss], owners[miss], thetas[miss], surf, mo.sector_target(sec))
+                self.stats["surface_dirs"] = self.stats.get("surface_dirs", 0) + int(miss.sum())
+                if lay["data"] is None:
+                    allk, data = keys[miss], new
+                else:
+                    allk = np.concatenate([lay["keys"], keys[miss]])
+                    old = lay["data"]
+                    data = {k: np.concatenate([old[k], new[k]], axis=-1) for k in mo.SURFACE_DIR_KEYS}
+                    data["y"] = {p: np.concatenate([old["y"][p], new["y"][p]], axis=-1) for p in old["y"]}
+                o = np.argsort(allk, kind="stable")
+                lay["keys"] = allk[o]
+                lay["data"] = {k: data[k][..., o] for k in mo.SURFACE_DIR_KEYS}
+                lay["data"]["y"] = {p: v[..., o] for p, v in data["y"].items()}
+            pos = np.searchsorted(lay["keys"], keys)
+            d = lay["data"]
+            out = {k: d[k][..., pos] for k in mo.SURFACE_DIR_KEYS}
+            out["y"] = {p: v[..., pos] for p, v in d["y"].items()}
         return out
 
     def fixed(self, band_name: str, f: float, sll: float, sky: Optional[dict], n_cells: int) -> _Fixed:
@@ -452,7 +506,12 @@ def _volume_sky(live, sec, sph, m, f_ghz, sky_in, band_name, stats, adopted=Fals
         rise, parts = rise_at(uk)
         e_parts, masked, f_block = fix.at(uk, dirs_fn(uk))
         dirs = skym.unit(sph.phi.flat[cell], sph.eps.flat[cell])
-        info, x = mo._environment_surfaces(sec, band_name, f_ghz, sll, dirs, r_own, sph.theta.flat[cell], sky)
+        surf = env.surfaces(sky)
+        if band_name == "S" and surf:                 # (RT-PERF P1': the surface data per direction, kept)
+            per = live.surface_dirs(sec, f_ghz, sll, uk, dirs, r_own, sph.theta.flat[cell], surf, n_cells)
+            info, x = mo.surface_info(sec, f_ghz, len(uk), per, surf)
+        else:
+            info, x = mo._environment_surfaces(sec, band_name, f_ghz, sll, dirs, r_own, sph.theta.flat[cell], sky)
         factor = f_block * env.clutter_noise_factor(x)
         info = {**info, "x": x, "f_block": f_block}
         parts.update(e_parts)

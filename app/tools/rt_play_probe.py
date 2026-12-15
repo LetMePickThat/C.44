@@ -2,7 +2,7 @@
 real-time model's live updates timed, the engine's waits and the threads sampled from inside the engine process.
 
     python tools/rt_play_probe.py scenarios/TEST_MOON_BASIC.json [--speed 10] [--play 40] [--out probe_dir]
-                                  [--thread] [--timers] [--capture module:function] [--set key=value ...]
+                                  [--thread] [--timers [--time module:function ...]] [--capture module:function] [--set key=value ...]
 
 The scenario is copied into the output folder first (the Player's caches are written beside the work file, never
 beside the mission). --thread: the live updates computed in a thread of the engine process (tool.display.rt.
@@ -66,7 +66,8 @@ def engine_entry(out_dir, thread_updates, timers, capture, sets, *args):
     tm = collections.defaultdict(lambda: [0, 0.0])
     tm_lock = threading.Lock()
     if timers:
-        for mod, name in TIMED:
+        extra = [tuple(t.split(":", 1)) for t in (timers if isinstance(timers, list) else [])]
+        for mod, name in TIMED + extra:
             m = importlib.import_module(mod)
             obj, attr = (getattr(m, name.split(".")[0]), name.split(".")[1]) if "." in name else (m, name)
             fn = getattr(obj, attr)
@@ -87,7 +88,8 @@ def engine_entry(out_dir, thread_updates, timers, capture, sets, *args):
         import pickle
         mod, fname = capture.split(":")
         m = importlib.import_module(mod)
-        fn0 = getattr(m, fname)
+        owner, attr = (getattr(m, fname.split(".")[0]), fname.split(".")[1]) if "." in fname else (m, fname)
+        fn0 = getattr(owner, attr)
         n_cap = [0]
         cap_lock = threading.Lock()
 
@@ -101,11 +103,15 @@ def engine_entry(out_dir, thread_updates, timers, capture, sets, *args):
                 try:
                     with open(os.path.join(out_dir, f"capture_{i}.pkl"), "wb") as fh:
                         state = {n: list(getattr(m, n)) for n in STATE if hasattr(m, n)}   # (process state read)
-                        pickle.dump((mod, fname, a, k, state), fh, protocol=pickle.HIGHEST_PROTOCOL)
+                        args = a
+                        if owner is not m:            # (a method: its arguments without self, and self's cfg)
+                            state["self_cfg"] = getattr(a[0], "cfg", None)
+                            args = a[1:]
+                        pickle.dump((mod, fname, args, k, state), fh, protocol=pickle.HIGHEST_PROTOCOL)
                 except Exception as exc:  # noqa: BLE001 -- not picklable: said, the play goes on
                     print(f"capture failed: {exc}", flush=True)
             return fn0(*a, **k)
-        setattr(m, fname, captured)
+        setattr(owner, attr, captured)
     from ui.common import radar_process
     proc = psutil.Process()
     counts = collections.defaultdict(collections.Counter)
@@ -190,6 +196,7 @@ def main(argv) -> int:
     ap.add_argument("--thread", action="store_true")
     ap.add_argument("--timers", action="store_true")
     ap.add_argument("--set", action="append", default=[], help="key=value for this run only")
+    ap.add_argument("--time", action="append", default=[], help="module:function (or Class.method) timed too")
     ap.add_argument("--capture", default="", help="module:function whose first calls' arguments are pickled")
     ap.add_argument("--prepare-timeout", type=float, default=900.0)
     a = ap.parse_args(argv)
@@ -201,7 +208,7 @@ def main(argv) -> int:
     shutil.copyfile(a.scenario, wp)
     ctx = mp.get_context("spawn")
     cq, oq = ctx.Queue(), ctx.Queue()
-    p = ctx.Process(target=engine_entry, args=(a.out, a.thread, a.timers, a.capture, _sets(a.set), wp, 0.0, a.speed, 30, cq, oq, os.getpid(),
+    p = ctx.Process(target=engine_entry, args=(a.out, a.thread, (a.time or True) if a.timers else False, a.capture, _sets(a.set), wp, 0.0, a.speed, 30, cq, oq, os.getpid(),
                                                None))
     t0 = time.time()
     p.start()

@@ -4315,3 +4315,16 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   ("ok, continue"): P1' a surface layer per evaluation direction (the Moon's surface data kept while its geometry
   stays within the thresholds), P1'' the columns split (the part free of Doppler cached, the Doppler part redone),
   P5 numba on what stays hot, P6 the background sky in a process of its own.
+- First levers coded (V6.59.2; the results equal to the bit on the captured calls: _environment_surfaces against
+  surface_dirs + surface_info on 3000 directions around the Moon, a subset's per-direction values those of the whole,
+  _surface_columns numba against numpy on 3 captured calls, the ADC margin over arrays in S and Ku): P1 (a body whose
+  closing speed alone moved keeps its rise layer: LiveSky._geo), P1' (the S surface data per evaluation direction in
+  a layer of LiveSky kept while the surfaces' geometry is adopted), the scan lattice's points kept apart from the
+  classes, the clutter gain's bisection and the per-bin weighted quantile compiled, the main-lobe ADC margin over
+  arrays (538 000 scalar calls per update before).
+- Measured by replaying the captured update jobs (the worker process's path): 8.6 -> 7.7 s and 15.1 -> 12.5 s.
+  The critical path is the clutter columns in the update thread (15-18 calls per update, the largest volume 365 000
+  cells x 7 classes x 3 TX beams x 192 candidates): 0.28 s alone in a process, 0.85-1.07 s in the worker while the
+  background sky thread computes (the GIL: 3-4x). P1'' (the columns' Doppler-free part cached) gains little: the
+  clutter-blind cells, and so every quantile, follow the Doppler. Next: P6, the background sky in a process of its
+  own.

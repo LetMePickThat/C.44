@@ -833,9 +833,7 @@ def main_lobe_adc_margin_db(s: Surface, dirs: np.ndarray, thetas: np.ndarray, f_
     w = np.maximum(np.cos(np.radians(thetas[hit])), 1e-3)
     footprint = (math.pi / 4.0) * (hp / w) ** 2 * (d[hit] * 1e3) ** 2 / cos_i
     sigma = s.gamma[BANDS.index(band.name)] * cos_i * footprint
-    for i, idx in enumerate(np.flatnonzero(hit)):
-        out[idx] = band.clip_ant_dbm - rm.echo_peak_dbm_per_element(f_ghz, float(thetas[idx]), float(sigma[i]),
-                                                                      float(d[idx]))
+    out[hit] = band.clip_ant_dbm - rm.echo_peak_dbm_per_element_array(f_ghz, thetas[hit], sigma, d[hit])
     return out
 
 
