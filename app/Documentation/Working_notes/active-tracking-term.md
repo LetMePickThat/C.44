@@ -8,6 +8,6 @@ metadata:
   modified: 2026-12-15T22:54:29.482Z
 ---
 
-User, 15 December 2026: a track pursued in Ku (code mode "ku") is said to be in **active tracking**; a track held by
+User, 15 December 2026: a track pursued in Ku (code mode "ku") is said to be in **active tracking**, abbreviated **AT** (user, same day: short legends, e.g. the schematic's tracker line "TWS n AT n"); a track held by
 the S search's detections stays **TWS**. Use the term in the UI texts, the docs and the answers (in French too:
 "active tracking"). Defined in Documentation/tracking/Tracking_domain_specification.md (Terms).
