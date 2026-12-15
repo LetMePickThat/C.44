@@ -4264,3 +4264,16 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   marked), ui/gui/player_window.py. No model value changed, no new parameter.
 - Tests passed 15 December 2026: tests/test_stream.py test_scenario_manoeuvres_removed_cut_short_or_replaced_live;
   tests/test_track.py version checks (operator file 4, journal 10); with A1-A4 (RTT-5a2).
+
+### 15 December 2026 -- test history (every test of every run) and N3_DESELECT
+- User: "logger l'échec ou la réussite de tous les tests, pour tous les runs ... savoir quels tests réussissent tout le
+  temps, pour les retirer et alléger la suite. On ne peut pas décemment faire 2h ou 3h de test par jour".
+- tests/conftest.py: the controller appends one row per test to tests/test_history.csv as soon as it ends (time,
+  run_id, kind, commit [+dirty], test, outcome passed / failed / error / skipped, duration_s, workers); a run killed
+  half-way keeps its rows. tests/run_tests.py gives its passes one RADAR_RUN_ID / RADAR_RUN_KIND and logs its N3 items
+  that are not pytest (self-test, cases, cost table, impact report) as N3::<item>. The file stays local (user:
+  .git/info/exclude). Summary: tools/test_history.py (all; --always N: passed in every one of at least N runs, the
+  costliest first, the candidates to take out; --failing; --since DATE).
+- tests/run_tests.py N3_DESELECT="file::test,...": tests left out of the N3's suite (pytest --deselect); first use
+  test_physics.py::test_saturation_table_only_when_asked (~94 min of the ~140 min suite, running at both N3 memory
+  kills of 15 December). The refreeze does not need it (it reads the 10 cases only).

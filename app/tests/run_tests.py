@@ -201,9 +201,11 @@ class N3Progress:
         self.running[item] = time.time()
         self.show(force=True)
 
-    def finish(self, item):
+    def finish(self, item, rc=None):
         t0 = self.running.pop(item, None)
         self.done[item] = time.time() - (t0 if t0 is not None else time.time())
+        if rc is not None and not item.startswith(("test suite", "snapshot tests")):   # (pytest logs its own tests)
+            _history_item(item, rc, self.done[item])
         self.known[item] = self.done[item]
         try:
             with open(N3_DURATIONS, "w", encoding="utf-8") as fh:
@@ -252,6 +254,18 @@ class N3Progress:
             self.last_line = now
 
 
+def _history_item(item: str, rc: int, duration_s: float) -> None:
+    """An N3 item that is not pytest, in the test history (tests/conftest.py, user 15 December 2026)."""
+    try:
+        sys.path.insert(0, TESTS)
+        import conftest as _cf
+        _cf.history_append([{"kind": os.environ.get("RADAR_RUN_KIND", "N3"), "test": f"N3::{item}",
+                             "outcome": "passed" if rc == 0 else "failed", "duration_s": round(duration_s, 3),
+                             "workers": os.environ.get("N3_CASE_WORKERS", "")}])
+    except Exception:                       # noqa: BLE001  (the history never stops a pass)
+        pass
+
+
 def _run_with_bar(prog: N3Progress, item: str, cmd, **kw) -> int:
     """One N3 item as a subprocess (its memory is freed when it ends), the bar refreshed every 2 s."""
     prog.start(item)
@@ -261,7 +275,7 @@ def _run_with_bar(prog: N3Progress, item: str, cmd, **kw) -> int:
         time.sleep(2.0)
         prog.show()
     log.close()
-    prog.finish(item)
+    prog.finish(item, p.returncode)
     return p.returncode
 
 
@@ -276,6 +290,9 @@ _CORES = os.cpu_count() or 8
 N3_CASE_WORKERS = int(os.environ.get("N3_CASE_WORKERS", "4"))
 N3_CASES_AT_ONCE = int(os.environ.get("N3_CASES_AT_ONCE", str(max(1, _CORES // N3_CASE_WORKERS))))
 N3_SUITE_WORKERS = int(os.environ.get("N3_SUITE_WORKERS", str(_CORES)))
+# (user, 15 December 2026) tests left out of the N3's suite: N3_DESELECT="file::test,file::test" (pytest --deselect);
+# first use: tests/test_physics.py::test_saturation_table_only_when_asked (~94 min, running at both N3 memory kills)
+N3_DESELECT = [t.strip() for t in os.environ.get("N3_DESELECT", "").split(",") if t.strip()]
 
 
 def _start(prog: "N3Progress", item: str, cmd, env=None):
@@ -300,7 +317,7 @@ def _run_concurrently(prog: "N3Progress", jobs, at_once: int, extra=()) -> dict:
             it, p, log = r
             if p.poll() is not None:
                 log.close()
-                prog.finish(it)
+                prog.finish(it, p.returncode)
                 res[it] = p.returncode
                 running.remove(r)
         prog.show()
@@ -352,7 +369,8 @@ def full_pass() -> int:
                                      f"import testbench as tb; tb.compute_case({c!r})"],
              _trace_env(f"case_{c}", RADAR_MAX_WORKERS=str(N3_CASE_WORKERS))) for c in cases]
     suite = [("test suite (no snapshots)", [py, "-m", "pytest", "--testmon-noselect", "-rf", "-n", str(N3_SUITE_WORKERS),
-                                            "--ignore", SNAPSHOT_TESTS, "--ignore", REFERENCE_TESTS],
+                                            "--ignore", SNAPSHOT_TESTS, "--ignore", REFERENCE_TESTS]
+              + [a for t in N3_DESELECT for a in ("--deselect", t)],
               _trace_env("suite", reset=True, RADAR_N3_REGEN="1", RADAR_ALL_TESTS="1"))]
     res.update(_run_concurrently(prog, jobs, N3_CASES_AT_ONCE))       # phase 1: the cases, every core
     res.update(_run_concurrently(prog, suite, 1))                       # phase 2: the suite alone, every core
@@ -403,6 +421,8 @@ def main(argv) -> int:
     dry = "--dry" in argv
     args = [a for a in argv if a != "--dry"]
     level = args[0] if args else "auto"
+    os.environ.setdefault("RADAR_RUN_ID", time.strftime("%Y%m%d-%H%M%S") + f"-{os.getpid()}")   # (test history)
+    os.environ.setdefault("RADAR_RUN_KIND", level)
     if level not in ("auto", "N1", "N2", "N3", "N4"):
         print(__doc__)
         return 2
@@ -417,6 +437,8 @@ def main(argv) -> int:
         print(f"commit line: Tests: N4 flexibility battery ({el / 60:.1f} min){'' if rc == 0 else ' -- FAILURES'}")
         return 0 if rc == 0 else 1
     lvl, why, ids = choose(level)
+    if os.environ.get("RADAR_RUN_KIND") == "auto":
+        os.environ["RADAR_RUN_KIND"] = lvl
     n = "all" if ids is None else str(len(ids))
     print(f"[{lvl}] {why} -> {n} tests" + (" + cost table, every case, impact report (full pass)" if lvl == "N3" else ""))
     if dry:

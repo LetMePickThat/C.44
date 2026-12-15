@@ -16,9 +16,19 @@ the repository; tests/.numba_cache until 13 December 2026, with the app's other 
 same numba cache at once (pytest-xdist) left it inconsistent, and `python -m sim.run` then crashed reading it (access
 violation in sim/propagate._rk4_compiled; the cache written by a sequential run was sound). Set before numba is
 imported; the subprocesses of a test inherit it.
+
+Test history (user, 15 December 2026: find the tests that always pass, to take them out and lighten the suite): the
+controller appends one row per test to tests/test_history.csv (local, not in the repository) as soon as the test ends,
+so a run killed half-way keeps what it did: time, run_id, kind, commit, test, outcome (passed / failed / error /
+skipped), duration_s, workers. tests/run_tests.py gives its passes one run_id and kind (RADAR_RUN_ID, RADAR_RUN_KIND) and
+adds its N3 items that are not pytest (self-test, cases, cost table, impact report) as N3::<item>.
+Summary: python tools/test_history.py.
 """
+import csv
 import json
 import os
+import re
+import subprocess
 import time
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -54,6 +64,51 @@ def write_slow_list(durations: dict) -> list:
         fh.write("\n")
     return slow
 PROGRESS = os.path.join(_HERE, ".progress.txt")
+HISTORY = os.path.join(_HERE, "test_history.csv")
+HISTORY_FIELDS = ("time", "run_id", "kind", "commit", "test", "outcome", "duration_s", "workers")
+_COMMIT = []
+
+
+def _commit() -> str:
+    """HEAD's short hash, '+dirty' when tracked files differ from it (once per process)."""
+    if not _COMMIT:
+        root = os.path.dirname(_HERE)
+        try:
+            h = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=root, capture_output=True, text=True,
+                               timeout=20).stdout.strip()
+            dirty = subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"], cwd=root,
+                                   capture_output=True, text=True, timeout=20).stdout.strip()
+            _COMMIT.append((h or "?") + ("+dirty" if dirty else ""))
+        except (OSError, subprocess.SubprocessError):
+            _COMMIT.append("?")
+    return _COMMIT[0]
+
+
+def run_id() -> str:
+    """The run's id: the one tests/run_tests.py gives its whole pass, else this process's own."""
+    rid = os.environ.get("RADAR_RUN_ID")
+    if not rid:
+        rid = os.environ["RADAR_RUN_ID"] = time.strftime("%Y%m%d-%H%M%S") + f"-{os.getpid()}"
+    return rid
+
+
+def history_append(rows) -> None:
+    """Appends rows (dicts with HISTORY_FIELDS; time, run_id and commit filled when missing) to HISTORY."""
+    try:
+        new = not os.path.exists(HISTORY)
+        with open(HISTORY, "a", encoding="utf-8", newline="") as fh:
+            w = csv.DictWriter(fh, fieldnames=HISTORY_FIELDS)
+            if new:
+                w.writeheader()
+            for r in rows:
+                w.writerow({"time": time.strftime("%Y-%m-%d %H:%M:%S"), "run_id": run_id(), "commit": _commit(),
+                            **r})
+    except OSError:
+        pass
+
+
+def _clean_id(nodeid: str) -> str:
+    return re.sub(r"@[^:\[\]]*$", "", nodeid)      # xdist's loadgroup suffix (test@runs)
 
 
 def _load_durations() -> dict:
@@ -124,6 +179,7 @@ class _Progress:
         self.t0 = time.time()
         self.failed = 0
         self.failed_ids = []
+        self.outcome = {}          # test -> passed / failed / error / skipped, over its phases (test history)
 
     @staticmethod
     def instance(config) -> "_Progress":
@@ -177,6 +233,14 @@ def pytest_configure(config):
 class _ProgressPlugin:
     def __init__(self, config):
         self.config = config
+        named = any("::" in str(a) for a in config.args)
+        self.kind = os.environ.get("RADAR_RUN_KIND") or (
+            "named" if named else "all" if os.environ.get("RADAR_ALL_TESTS") else "plain")
+        try:
+            n = config.getoption("numprocesses", None)
+        except ValueError:
+            n = None
+        self.workers = str(n or 0)           # (-n of the run: the workers' count is not in the controller's env)
 
     def pytest_runtest_logstart(self, nodeid, location):
         if _is_controller(self.config):
@@ -192,10 +256,22 @@ class _ProgressPlugin:
         if report.failed:
             p.failed += 1
             p.failed_ids.append(f"{report.nodeid} ({report.when})")
+        o = p.outcome.get(report.nodeid)
+        if report.failed:
+            o = "failed" if report.when == "call" else (o if o == "failed" else "error")
+        elif report.skipped and o is None:
+            o = "skipped"
+        elif report.when == "call" and o is None:
+            o = "passed"
+        p.outcome[report.nodeid] = o
         if report.when == "teardown":
             p.running.discard(report.nodeid)
             p.done.add(report.nodeid)
             p.write()
+            history_append([{"kind": self.kind, "test": _clean_id(report.nodeid),
+                             "outcome": p.outcome.pop(report.nodeid, None) or "passed",
+                             "duration_s": round(p.measured.get(report.nodeid, 0.0), 3),
+                             "workers": self.workers}])
 
     def pytest_sessionfinish(self, session, exitstatus):
         if not _is_controller(self.config):
