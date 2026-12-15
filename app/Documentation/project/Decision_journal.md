@@ -4375,3 +4375,12 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   set à l'autre": assets/symbols/Set1 (tools/gen_symbols.py) and Set2, tool.display.symbol_set = "Set2" at start,
   Tools > Symbol set switches every open 3D view (SimView.reload_symbols). A8 (corner brackets for the hooked track)
   not done yet.
+- User, 15 December 2026: "sélectionner de multiples objets via un clic g + drag et création d'une box; le menu clic
+  droit s'applique à toutes les pistes sélectionnées" (B1-B9 accepted): in every 3D view (SimView) a plain left drag
+  longer than tool.display.box_select_drag_px (6 px) draws a box (dashed 1 px #E6E6E6 outline, 8 % fill) over the
+  radar tracks; on release the tracks drawn inside are selected (a multitrack's symbol inside brings its members):
+  one as a click, several under TRACKS_SEL + numbers, a square around each (one around a multitrack), Info "N
+  TRACKS" with each track's classification and characterisation; an empty box or a click on nothing clears it. A
+  right click on a selected track opens the track menu titled "N TRACKS" for all of them (an entry checked when every
+  track has it, enabled when any can), each choice sent to each track; on a track outside the selection its own menu.
+  Shift / Ctrl + left drag stay VTK's; a manoeuvre handle keeps its press. Tracks only (no truth objects, no target).

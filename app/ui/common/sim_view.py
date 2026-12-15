@@ -164,6 +164,11 @@ MULTITRACK_OFF_KM = float(P.get("tool.display.sim_multitrack_off_km"))   # ... n
 MT_COUNT_GAP_PX = 4.5                             # ... the number this far under the symbol (D)
 MT_SEL = "<multi>"                                # a multitrack's selection key: MT_SEL + its members' ids, "|"
 SELECT_COLOR = str(P.get("tool.display.select_color"))   # ... its colour (user, 14 Dec 2026: grey)
+# box selection (user, 15 December 2026, B1-B9): a left drag over the view selects the radar tracks inside its box
+BOX_SELECT_PX = float(P.get("tool.display.box_select_drag_px"))
+BOX_SELECT_COLOR = str(P.get("tool.display.box_select_color"))
+BOX_SELECT_FILL = float(P.get("tool.display.box_select_fill_alpha"))
+TRACKS_SEL = "<tracks>"                           # several radar tracks' selection key: TRACKS_SEL + numbers, "|"
 BODY_KNOT_S = 30.0                                # s of the run between two computations of the bodies' places
 ORBIT_KEEP_PX = 0.25                              # px: a body's orbit moved less than this on screen stays as drawn
 CLIP_EVERY = 15                                   # frames between two clipping computations, the camera still
@@ -255,6 +260,26 @@ def operator_menu_entries(row: dict) -> Dict[str, list]:
     chars = [(c, c, bool(row.get("class_manual")) and cls == c, True) for c in manual_classes()]
     chars.append(("Remove manual characterisation", "", False, bool(row.get("class_manual"))))
     return {"Classification": ident, "Characterisation": chars}
+
+
+def operator_menu_entries_many(rows: List[dict]) -> Dict[str, list]:
+    """Box selection (user, 15 December 2026, B6): the track menu's entries for several tracks at once: an entry
+    checked when every track has it, enabled when any track can take it."""
+    per = [operator_menu_entries(r) for r in rows] or [operator_menu_entries({})]
+    out = {}
+    for title, entries in per[0].items():
+        out[title] = [(text, value, all(p[title][n][2] for p in per), any(p[title][n][3] for p in per))
+                      for n, (text, value, _c, _e) in enumerate(entries)]
+    return out
+
+
+def selected_tracks(sel: Optional[str]) -> List[str]:
+    """The track keys (TRACK_SEL + number) of a selection: one track, several (box selection), else none."""
+    if not sel:
+        return []
+    if sel.startswith(TRACKS_SEL):
+        return [f"{TRACK_SEL}{n}" for n in sel[len(TRACKS_SEL):].split("|") if n]
+    return [sel] if sel.startswith(TRACK_SEL) else []
 
 
 def _manual_tag(t: dict) -> str:
@@ -1846,6 +1871,11 @@ class SimView(QWidget):
         self._clip_state = (-1, 0)                      # the camera's time at the last clipping, frames since (_clip)
         self._box_slots: Dict[tuple, int] = {}          # each data box's place (_place_boxes)
         self.plotter.iren.interactor.AddObserver("LeftButtonPressEvent", self._on_click, 1.0)
+        self._box0: Optional[Tuple[int, int]] = None     # box selection: the left press's place (B1)
+        self._boxing = False
+        self._box_actors = None
+        self.plotter.iren.interactor.AddObserver("MouseMoveEvent", self._on_box_move, 0.5)
+        self.plotter.iren.interactor.AddObserver("LeftButtonReleaseEvent", self._on_box_release, 0.5)
         # the manoeuvre node (user, 29 October 2026): its own presses before the click above
         from ui.common.maneuver_node import NodeTool
         self.node = NodeTool(self)
@@ -2772,7 +2802,7 @@ class SimView(QWidget):
         level, mode). The radar's estimate only (never Truth)."""
         name = f"{DYN}radar_tracks"
         trs = self.radar.tracks() if (self._radar_shows_tracks() and hasattr(self.radar, "tracks")) else []
-        self._track_pts, self._track_rows = {}, {}
+        self._track_pts, self._track_rows, self._trk_clusters = {}, {}, []
         if not trs:
             self._poly(name, np.zeros((0, 3)))
             self._poly(f"{DYN}radar_track_vel", np.zeros((0, 3)))
@@ -2874,6 +2904,8 @@ class SimView(QWidget):
             self._symbols(q[have], [paths[n] for n in have])
         if clusters:
             self._mt_counts(clusters)
+        self._trk_clusters = [(np.asarray(c["q"], float), [f"{TRACK_SEL}{trs[k]['track']}" for k in c["k"]])
+                              for c in clusters]               # (box selection: a multitrack brings its members)
         dots = np.zeros(len(trs), bool)
         for n, p in enumerate(paths):
             if p is None:
@@ -5496,8 +5528,8 @@ class SimView(QWidget):
                 e[1].Modified()
         e = self._dyn.get(f"{DYN}select")
         q = getattr(self, "_sel_pt", None)
-        if e is not None and q is not None and e[2].GetVisibility():
-            e[1].points = self._sym_corners(q[None], SELECT_PX)
+        if e is not None and q is not None and e[2].GetVisibility() and e[0][0] == 4 * len(q):
+            e[1].points = self._sym_corners(q, SELECT_PX)
             e[1].Modified()
 
     def _screen_len(self, a: np.ndarray) -> np.ndarray:
@@ -5537,7 +5569,20 @@ class SimView(QWidget):
             sel = None                                    # no square around it; user, 11 November 2026)
         if sel and sel.startswith(MT_SEL):                # a multitrack: its first member's
             sel = sel[len(MT_SEL):].split("|")[0]
-        if sel and sel.startswith(TRACK_SEL):             # a radar track: where it is drawn (none once gone)
+        if sel and sel.startswith(TRACKS_SEL):            # several tracks (box selection): a square around each,
+            pts = getattr(self, "_track_pts", {})         # one around a multitrack holding some of them (B4)
+            qs, done = [], set()
+            for key in selected_tracks(sel):
+                if key not in pts:
+                    continue
+                c = next((n for n, (_q, ks) in enumerate(getattr(self, "_trk_clusters", [])) if key in ks), None)
+                if c is None:
+                    qs.append(pts[key])
+                elif c not in done:
+                    done.add(c)
+                    qs.append(self._trk_clusters[c][0])
+            q = np.array(qs, float).reshape(-1, 3) if qs else None
+        elif sel and sel.startswith(TRACK_SEL):           # a radar track: where it is drawn (none once gone)
             q = getattr(self, "_track_pts", {}).get(sel)
         elif sel and sel in getattr(self, "_mt_of", {}):    # absorbed in a multitrack: around it (user)
             q = np.asarray(self._mt_of[sel], float)
@@ -5549,10 +5594,12 @@ class SimView(QWidget):
                     q = np.asarray(r[i], float)
             else:
                 q = np.zeros(3) if sel == OWNSHIP else getattr(self, "_screen_pts", {}).get(sel)
-        self._sel_pt = q
+        self._sel_pt = None if q is None else np.asarray(q, float).reshape(-1, 3)
         if q is not None:
-            self._poly(f"{DYN}select", self._sym_corners(np.asarray(q, float)[None], SELECT_PX),
-                       lines=np.array([5, 0, 1, 2, 3, 0]), color=SELECT_COLOR, line_width=2)
+            n = len(self._sel_pt)
+            lines = np.hstack([np.full((n, 1), 5), 4 * np.arange(n)[:, None] + np.array([0, 1, 2, 3, 0])]).ravel()
+            self._poly(f"{DYN}select", self._sym_corners(self._sel_pt, SELECT_PX), lines=lines, color=SELECT_COLOR,
+                       line_width=2)
 
     def select(self, oid: Optional[str]) -> None:
         """Select a body (an object's id, OWNSHIP, None: none) as a click on it in the view would: the square
@@ -6690,6 +6737,8 @@ class SimView(QWidget):
         if self.truth is None:
             return
         x, y = obj.GetEventPosition()
+        self._box0 = None if (obj.GetShiftKey() or obj.GetControlKey()) else (x, y)   # (B1: VTK keeps those)
+        self._boxing = False
         if self.read_only:                            # (read only: OWNSHIP's Info alone, user 10 November 2026)
             if obj.GetRepeatCount() >= 1 and self._pick(x, y) == OWNSHIP:
                 self.centre = OWNSHIP                 # a double-click on OWNSHIP: the view back on it, the zoom
@@ -6726,6 +6775,8 @@ class SimView(QWidget):
         body = self._body_under(x, y)
         if body is not None:
             self._select(BODY_SEL + body)                # a celestial body: its facts (user, 29 October 2026)
+        elif (self.selected or "").startswith(TRACKS_SEL):
+            self._select(None)                           # a click on nothing: the box selection cleared (B5)
         if double:
             self.set_centre(body or CENTRAL)
 
@@ -6811,7 +6862,7 @@ class SimView(QWidget):
     def _rows_of(self, key: Optional[str]) -> Optional[np.ndarray]:
         """The truth rows of a selection key (OWNSHIP, an object, a multitrack: its members); None: a celestial body,
         nothing, or bodies absent from this run."""
-        if not key or key.startswith(BODY_SEL) or key.startswith(TRACK_SEL):
+        if not key or key.startswith(BODY_SEL) or key.startswith(TRACK_SEL) or key.startswith(TRACKS_SEL):
             return None
         tr = self.truth
         ids = key[len(MT_SEL):].split("|") if key.startswith(MT_SEL) else [key]
@@ -6825,6 +6876,11 @@ class SimView(QWidget):
         if self.truth is not None and self._tactical():
             key = self._pick(x, y)
             if key is not None and key.startswith(TRACK_SEL) and key[len(TRACK_SEL):].isdigit():
+                many = selected_tracks(self.selected)
+                if len(many) > 1 and key in many:      # (B6: a track of the box selection: the menu for all of them)
+                    tids = [int(k[len(TRACK_SEL):]) for k in many]
+                    QTimer.singleShot(0, lambda: self._classify_menu_many(tids))
+                    return
                 QTimer.singleShot(0, lambda: self._classify_menu(int(key[len(TRACK_SEL):])))
                 return
         sel = self._rows_of(self.selected) if self.truth is not None and not self.read_only else None
@@ -6862,6 +6918,140 @@ class SimView(QWidget):
                 self.characterise_track(tid, value)
             else:
                 self.classify_track(tid, value)
+
+    def _classify_menu_many(self, tids: List[int]) -> None:
+        """Box selection (user, 15 December 2026, B6): the track menu applied to every selected track, its title the
+        number of tracks; a choice sent to each track's engine as the single menu does."""
+        rows = [getattr(self, "_track_rows", {}).get(f"{TRACK_SEL}{t}") or {} for t in tids]
+        menu = QMenu(self)
+        menu.addSection(f"{len(tids)} TRACKS")
+        acts = {}
+        for title, entries in operator_menu_entries_many(rows).items():
+            sub = menu.addMenu(title)
+            for text, value, checked, enabled in entries:
+                if not value:
+                    sub.addSeparator()
+                a = sub.addAction(text)
+                if value:
+                    a.setCheckable(True)
+                    a.setChecked(checked)
+                a.setEnabled(enabled)
+                acts[a] = (title, value)
+        got = menu.exec_(QCursor.pos())
+        if got in acts:
+            title, value = acts[got]
+            for tid in tids:
+                if title == "Characterisation":
+                    self.characterise_track(tid, value)
+                else:
+                    self.classify_track(tid, value)
+
+    # ------------------------------------------------------------------ box selection (user, 15 December 2026)
+    def _on_box_move(self, obj, _event) -> None:
+        """B1: a left drag longer than BOX_SELECT_PX draws the box from the press's place."""
+        if self._box0 is None or self.truth is None:
+            return
+        x, y = obj.GetEventPosition()
+        if not self._boxing and math.hypot(x - self._box0[0], y - self._box0[1]) <= BOX_SELECT_PX:
+            return
+        if self.node.dragging():
+            self._box0 = None                          # (a manoeuvre handle's drag keeps the left button)
+            return
+        self._boxing = True
+        self._show_box(self._box0, (x, y))
+        self.plotter.render()
+
+    def _on_box_release(self, obj, _event) -> None:
+        """B2, B5: the tracks inside the box selected (one: as a click; none: the selection cleared)."""
+        box0, boxing = self._box0, self._boxing
+        self._box0, self._boxing = None, False
+        if not boxing or box0 is None:
+            return
+        self._show_box(None, None)
+        keys = self.tracks_in_box(box0, obj.GetEventPosition())
+        if not keys:
+            self._select(None)
+        elif len(keys) == 1:
+            self._select(keys[0])
+        else:
+            self._select(TRACKS_SEL + "|".join(k[len(TRACK_SEL):] for k in keys))
+        self.plotter.render()
+
+    def tracks_in_box(self, a, b) -> List[str]:
+        """The track keys drawn inside the display box a-b (B2): a track whose symbol or dot centre is inside, every
+        member of a multitrack whose symbol is inside; by track number."""
+        x0, x1 = sorted((float(a[0]), float(b[0])))
+        y0, y1 = sorted((float(a[1]), float(b[1])))
+        ren = self.plotter.renderer
+
+        def inside(w) -> bool:
+            ren.SetWorldPoint(float(w[0]), float(w[1]), float(w[2]), 1.0)
+            ren.WorldToDisplay()
+            dx, dy, dz = ren.GetDisplayPoint()
+            return x0 <= dx <= x1 and y0 <= dy <= y1 and 0.0 <= dz <= 1.0
+        clusters = getattr(self, "_trk_clusters", [])
+        grouped = {k for _q, ks in clusters for k in ks}
+        keys = {k for k, w in getattr(self, "_track_pts", {}).items() if k not in grouped and inside(w)}
+        for q, ks in clusters:
+            if inside(q):
+                keys.update(ks)
+        return sorted(keys, key=lambda k: int(k[len(TRACK_SEL):]) if k[len(TRACK_SEL):].isdigit() else -1)
+
+    def _show_box(self, a, b) -> None:
+        """The box on screen (B3): a dashed outline and a faint fill, in display pixels; a None: hidden."""
+        import vtk
+        if self._box_actors is not None and not self.plotter.renderer.HasViewProp(self._box_actors[0][1]):
+            self._box_actors = None                    # (removed with the scene by a view switch: made again)
+        if self._box_actors is None:
+            acts = []
+            for fill in (True, False):
+                poly = vtk.vtkPolyData()
+                mapper = vtk.vtkPolyDataMapper2D()
+                mapper.SetInputData(poly)
+                actor = vtk.vtkActor2D()
+                actor.SetMapper(mapper)
+                prop = actor.GetProperty()
+                prop.SetColor(*[c / 255.0 for c in _rgb(BOX_SELECT_COLOR)])
+                prop.SetOpacity(BOX_SELECT_FILL if fill else 1.0)
+                prop.SetLineWidth(1.0)
+                actor.VisibilityOff()
+                self.plotter.renderer.AddViewProp(actor)
+                acts.append((poly, actor))
+            self._box_actors = acts
+        if a is None:
+            for _p, actor in self._box_actors:
+                actor.VisibilityOff()
+            return
+        (x0, y0), (x1, y1) = a, b
+        ring = [(x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)]
+        (fpoly, factor), (lpoly, lactor) = self._box_actors
+        pts = vtk.vtkPoints()
+        for x, y in ring[:4]:
+            pts.InsertNextPoint(x, y, 0.0)
+        cells = vtk.vtkCellArray()
+        cells.InsertNextCell(4)
+        for k in range(4):
+            cells.InsertCellPoint(k)
+        fpoly.SetPoints(pts)
+        fpoly.SetPolys(cells)
+        fpoly.Modified()
+        dpts, dcells, on, off = vtk.vtkPoints(), vtk.vtkCellArray(), 4.0, 3.0    # (dashes of 4 px, 3 px apart)
+        for (ax, ay), (bx, by) in zip(ring[:-1], ring[1:]):
+            seg = math.hypot(bx - ax, by - ay)
+            s = 0.0
+            while seg > 0 and s < seg:
+                e = min(s + on, seg)
+                i0 = dpts.InsertNextPoint(ax + (bx - ax) * s / seg, ay + (by - ay) * s / seg, 0.0)
+                i1 = dpts.InsertNextPoint(ax + (bx - ax) * e / seg, ay + (by - ay) * e / seg, 0.0)
+                dcells.InsertNextCell(2)
+                dcells.InsertCellPoint(i0)
+                dcells.InsertCellPoint(i1)
+                s = e + off
+        lpoly.SetPoints(dpts)
+        lpoly.SetLines(dcells)
+        lpoly.Modified()
+        factor.VisibilityOn()
+        lactor.VisibilityOn()
 
     def classify_track(self, tid: int, identity: str) -> None:
         """MANUAL-ID: the classification sent to the radar's engine ("" removes it)."""
@@ -7080,6 +7270,19 @@ class SimView(QWidget):
                              "  ".join(f"{c} {p_:.2f}" for c, p_ in top)))
         self._set_info("\n".join(lines))
 
+    def _show_tracks_info(self, keys: List[str]) -> None:
+        """Box selection's Info (user, 15 December 2026, B4): the number of tracks, then each track's name, adopted
+        classification and shown characterisation (the radar's and the CMS's, never Truth)."""
+        rows = getattr(self, "_track_rows", {})
+        lines = [f"{len(keys)} TRACKS"]
+        for k in keys:
+            t = rows.get(k)
+            tid = k[len(TRACK_SEL):]
+            name = track_name(tid) if tid.isdigit() else tid
+            lines.append(_kv(name, f"{t.get('identity') or 'pending'}  {_char_text(t)}" if t is not None
+                             else "no longer held"))
+        self._set_info("\n".join(lines))
+
     def _set_info(self, text: str, icon: Optional[str] = None) -> None:
         """The information on the selected body, in the Info box of the side column (empty: no body chosen); icon:
         the object's symbol, beside its name."""
@@ -7108,6 +7311,9 @@ class SimView(QWidget):
             return
         if self.selected.startswith(MT_SEL):
             self._show_multitrack_info(self.selected[len(MT_SEL):].split("|"))
+            return
+        if self.selected.startswith(TRACKS_SEL):
+            self._show_tracks_info(selected_tracks(self.selected))
             return
         if self.selected.startswith(TRACK_SEL):
             self._show_track_info(self.selected)

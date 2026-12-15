@@ -2010,6 +2010,50 @@ def test_any_central_body():
         assert nav[0]["central_body"] == central and frames.validate_nav(nav) == []
 
 
+def test_box_selection_of_tracks():
+    """Box selection (user, 15 December 2026, B1-B9): the tracks drawn inside a left-drag box selected (a multitrack's
+    symbol inside brings its members), one track as a click, several under one key with a square each and the
+    "N TRACKS" Info; the track menu for several: checked when every track has the entry, enabled when any can."""
+    app = _qt()  # noqa: F841 -- (kept alive while the view lives)
+    from ui.common import sim_view as sv
+    rows = [{"manual": True, "identity": "hostile"}, {"manual": True, "identity": "hostile"}]
+    ent = sv.operator_menu_entries_many(rows)
+    hostile = next(e for e in ent["Classification"] if e[1] == "hostile")
+    assert hostile[2] and hostile[3]
+    ent = sv.operator_menu_entries_many(rows + [{}])
+    assert not next(e for e in ent["Classification"] if e[1] == "hostile")[2]
+    assert next(e for e in ent["Classification"] if e[1] == "")[3]          # (removal: some can)
+    assert sv.selected_tracks(sv.TRACKS_SEL + "3|7") == [sv.TRACK_SEL + "3", sv.TRACK_SEL + "7"]
+    assert sv.selected_tracks(sv.TRACK_SEL + "4") == [sv.TRACK_SEL + "4"] and sv.selected_tracks("ALPHA") == []
+    v = sv.SimView()
+    v.plotter.ren_win.SetSize(800, 600)                 # (offscreen: no size until shown)
+    ren = v.plotter.renderer
+
+    def disp(w):
+        ren.SetWorldPoint(float(w[0]), float(w[1]), float(w[2]), 1.0)
+        ren.WorldToDisplay()
+        return ren.GetDisplayPoint()[:2]
+    foc = np.asarray(v.plotter.camera.GetFocalPoint(), float)
+    right = np.cross(np.asarray(v.plotter.camera.GetDirectionOfProjection()), np.asarray(v.plotter.camera.GetViewUp()))
+    d = 0.05 * v.plotter.camera.GetDistance()
+    pts = {sv.TRACK_SEL + str(k): foc + (k - 2) * d * right for k in range(5)}
+    v._track_pts = pts
+    v._trk_clusters = [(pts[sv.TRACK_SEL + "4"], [sv.TRACK_SEL + "4", sv.TRACK_SEL + "9"])]
+    xs = [disp(pts[sv.TRACK_SEL + str(k)])[0] for k in range(5)]
+    y = disp(foc)[1]
+    got = v.tracks_in_box((xs[0] - 3, y - 3), (xs[1] + 3, y + 3))
+    assert got == [sv.TRACK_SEL + "0", sv.TRACK_SEL + "1"]
+    assert v.tracks_in_box((xs[3] + 3, y - 3), (xs[4] + 3, y + 3)) == [sv.TRACK_SEL + "4", sv.TRACK_SEL + "9"]
+    assert v.tracks_in_box((xs[0] - 3, y + 20), (xs[4] + 3, y + 40)) == []
+    v._show_box((10, 10), (120, 80))
+    assert all(a.GetVisibility() for _p, a in v._box_actors)
+    v._show_box(None, None)
+    assert not any(a.GetVisibility() for _p, a in v._box_actors)
+    v.selected = sv.TRACKS_SEL + "0|1"
+    v._draw_selection()
+    assert v._sel_pt.shape == (2, 3)
+
+
 def test_identity_colours_match_the_symbology():
     """The objects' colours by classification are the identity frames' colours of the symbology."""
     import importlib.util
