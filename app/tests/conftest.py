@@ -58,7 +58,9 @@ def slow_ids() -> set:
 
 def write_slow_list(durations: dict) -> list:
     """The slow tier from the measured durations (tests/run_tests.py N3, at its end)."""
-    slow = sorted(k for k, v in durations.items() if float(v) >= SLOW_S)
+    root = os.path.dirname(_HERE)
+    slow = sorted(k for k, v in durations.items() if float(v) >= SLOW_S
+                  and os.path.exists(os.path.join(root, k.split("::")[0])))   # (a test file since removed: left out)
     with open(SLOW_LIST, "w", encoding="utf-8") as fh:
         json.dump({"threshold_s": SLOW_S, "slow": slow}, fh, indent=1)
         fh.write("\n")

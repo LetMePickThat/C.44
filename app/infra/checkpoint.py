@@ -96,8 +96,10 @@ class Checkpointer:
             raise Interrupted(f"interrupted after {self.saved} parts (test)")
 
 
-class Interrupted(Exception):
-    """A simulated interruption (tests)."""
+class Interrupted(BaseException):
+    """A simulated interruption (tests): it stands for the process being killed, so no `except Exception` of the
+    calculation may take it (15 December 2026: the relief's own `except Exception` in radar/plan/optimizer.py took it,
+    the run went on without its relief, and the resume read the relief back: test_resume_after_an_interruption)."""
 
 
 def active() -> Optional[Checkpointer]:

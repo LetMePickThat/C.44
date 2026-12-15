@@ -9,6 +9,8 @@ metadata:
 
 At the start of the next session, remind the user (in French) of:
 
+**15 Dec 2026 evening, N3 (2 workers, without test_saturation_table_only_when_asked) 54.9 min**: snapshots hold (refrozen in 0684720 after V6.58/59); one failure fixed (checkpoint Interrupted swallowed by the relief's except: now a BaseException); reference cases generator fixed; test history in tests/test_history.csv (tools/test_history.py --always N to find tests to take out). test_saturation_table_only_when_asked (~94 min, at both memory kills) to settle with the user. The cached cases recompute at the next N3 (infra/ changed).
+
 **15 Dec 2026, RTT-5a2 U1-U9 coded**: node harmonised (handles TEXT / FOCUS, ring LINE_2 or live FOCUS / CAUTION, data box in DATA beside the handles, preview dashed FOCUS, SELECT marks of the lines to come and LOCKED tick at the judged horizon on PLN TRAJ in the Player, editor vector boxes neutral); A2 PASSED. On-screen check by the user, in the editor and in the Player. RTT-5a2 + RTT-5a3 N1-N8 committed bf3e498.
 
 **15 Dec 2026, RTT-5a3 coded**: N1-N8 of RTT-5a2 seen on screen by the user. The scenario's manoeuvres listed and editable in OWNSHIP MANOEUVRES (no origin, no t0 waypoint, lines gone once executed, a burn under way cut short by removing its line), REMOVE events (operator file v4, journal v10); the Player no longer writes <work>.operator.json (user: mission files never changed by the Player, actions to the telemetry only). Tests A1-A4 + M (test_scenario_manoeuvres_removed_cut_short_or_replaced_live, test_track version checks) PASSED; the 4 RTT-5a tests worth re-running (apply_all rebuilt). Then U1-U9.

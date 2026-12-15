@@ -67,7 +67,8 @@ CASES = {
 def tex_citations():
     """[(section title, [test names])] in the order of the reference."""
     out, cur, sec = [], None, ""
-    pat = re.compile(r"\\code\{(test(?:\\_(?:\\allowbreak\{\})?|[A-Za-z0-9])+)")
+    # (the whole \code{...} is the test's name: \code{tests/test\_track.py}, a file, is no test named "tests")
+    pat = re.compile(r"\\code\{(test(?:\\_(?:\\allowbreak\{\})?|[A-Za-z0-9])+)\}")
     for line in open(TEX, encoding="utf-8").read().splitlines():
         s = re.match(r"\\section\{(.*?)\}", line)
         if s:
