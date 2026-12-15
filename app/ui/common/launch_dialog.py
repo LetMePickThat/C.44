@@ -8,8 +8,8 @@ the play, a truth live event of kind "launch" (truth/live_events.py SPAWN: item 
                        members "<group>#<k>", the RVs launched by the other ships "<launcher>/RV#<k>" (never the ship
                        nor one of its own RVs: truth/scenario.validate)
   LaunchDialog         (not modal, as the manoeuvre dialog) the number of RVs, the target (default the body selected
-                       in the view when it is one), the block (auto / +Y / -Y), the instant asked (now, default, or a
-                       later instant); the rounds left shown (truth/cells: after every launch of the run; no cells
+                       in the view when it is one), the instant asked (now, default, or a later instant); the block
+                       is the system's, never asked (user, 16 December 2026: the choice removed; item block "auto"); the rounds left shown (truth/cells: after every launch of the run; no cells
                        block: no limit, L5). Apply refused here only for no target or more RVs than rounds left; the
                        engine checks the rest and sets the effective instant (live_events.effective_t), a refusal
                        said by ui/common/radar_layer.RadarLayer.event_refused.
@@ -31,6 +31,7 @@ from ui.common.live_events_panel import _spin
 from ui.theme import tokens as T
 
 KIND = "launch"
+AUTO_BLOCK = scn.BLOCKS[0]    # "auto": the system picks the block (the dialog asks none, user 16 December 2026)
 N_MAX = len(cl.CELL_IDS) * cl.STACK   # the spin box's top with no inventory (L5: no limit): every cell full of K
 
 
@@ -86,10 +87,6 @@ class LaunchDialog(QDialog):
         if target is not None and self.target.findData(target) >= 0:
             self.target.setCurrentIndex(self.target.findData(target))
         f.addRow("Target", self.target)
-        self.block = QComboBox()
-        self.block.addItems(scn.BLOCKS)
-        self.block.setToolTip("auto: the block on the target's side")
-        f.addRow("Block", self.block)
         when = QHBoxLayout()
         self.now = QCheckBox("now")
         self.now.setChecked(True)
@@ -122,7 +119,7 @@ class LaunchDialog(QDialog):
         """(kind, t_asked_s, item)."""
         t_req = float(self._t_now() if t_now is None else t_now) if self.now.isChecked() else float(self.t.value())
         return KIND, t_req, {"n": int(self.n.value()), "target": self.target.currentData(),
-                             "block": self.block.currentText()}
+                             "block": AUTO_BLOCK}     # (the system's block: user, 16 December 2026)
 
     def _apply(self) -> None:
         kind, t_req, item = self.values()

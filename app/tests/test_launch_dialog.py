@@ -29,10 +29,10 @@ def test_launch_dialog_values_targets_and_rounds():
     dlg.applied.connect(lambda k, tr, it: got.append((k, tr, it)))
     assert dlg.target.currentData() == "G#1" and dlg.n.maximum() == 13
     dlg.n.setValue(2)
-    dlg.block.setCurrentText("-Y")
+    assert not hasattr(dlg, "block")                   # (no block asked: user, 16 December 2026)
     t[0] = 50.0                                          # ("now" read at Apply)
     dlg._apply()
-    assert got == [("launch", 50.0, {"n": 2, "target": "G#1", "block": "-Y"})]
+    assert got == [("launch", 50.0, {"n": 2, "target": "G#1", "block": "auto"})]
     dlg2 = LaunchDialog(sc, 42.0, 600.0, target="ship")  # (not a target: the first one)
     assert dlg2.target.currentData() == "E"
     dlg2.left = 1

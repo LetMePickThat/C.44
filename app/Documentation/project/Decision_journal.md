@@ -4567,3 +4567,7 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   (ui/common/sim_view.operator_menu_entries). tests/test_sim.py::test_ort_track_menu_greyed_and_info.
   ORT-4: tracking specification section 8, tests/test_track.py::test_ort_own_launches_from_the_scenario_run,
   Reference_cases.md regenerated (tools/gen_reference_cases.py: it is generated, not edited by hand).
+- User, 16 December 2026: "Retirer à la fenêtre de lancement le choix du bloc à utiliser." The launch dialog asks no
+  block any more: its live event's item carries block "auto" (the system's: the target's side, the other block when
+  full, truth/rv_launch.pick_block); scripted launches may still name +Y / -Y. ORT's block-side check therefore never
+  applies to a launch from the dialog. tests/test_launch_dialog.py (3 passed).
