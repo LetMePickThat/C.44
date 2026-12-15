@@ -4328,3 +4328,11 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   background sky thread computes (the GIL: 3-4x). P1'' (the columns' Doppler-free part cached) gains little: the
   clutter-blind cells, and so every quantile, follow the Doppler. Next: P6, the background sky in a process of its
   own.
+- Then, still equal to the bit (captured calls against the committed version; the lattice on 30 random cases): the
+  cells' order by their clutter ratio kept per process (_cells_by_y; the order does not depend on the Doppler nor
+  the class) and every class's quantile in one compiled pass (_wq_sorted_by_class_nb); the scan lattice compiled
+  (scanorder._lattice_nb); with one surface the clutter-blind score as (min_j a_j) y (a product by y >= 0 rounds
+  monotonically). The largest column call 388 -> 144 ms. In the play (tools/rt_play_probe.py, TEST_MOON_BASIC, x10,
+  updates in their process): updates 4.8-6.2 s (were 9-16 s), start 27 s (was 33 s), pace x3.67 (was x2.17). The
+  target (3 s) is not reached: per update about 3.7 s of columns (0.2 s each, 18 calls) and 3.5-5.5 s of volume sky
+  in the background thread, which slows the columns (GIL).

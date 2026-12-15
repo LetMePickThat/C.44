@@ -1682,6 +1682,26 @@ def _clutter_limit(curves, rows, pstar, rho, iters: int = 60) -> np.ndarray:
     return np.where(always, np.inf, 10.0 ** lo)
 
 
+_ORDER_CACHE: "collections.OrderedDict[tuple, np.ndarray]" = collections.OrderedDict()
+
+
+def _cells_by_y(y_dirs: np.ndarray, inv_h: bytes, y_cells: np.ndarray) -> np.ndarray:
+    """The cells' order by their clutter ratio (stable argsort of y_cells = y_dirs[inv]), kept per process on the
+    content of y_dirs and inv (RT-PERF, 15 December 2026: the same surface data from one live update to the next)."""
+    key = (hashlib.blake2b(np.ascontiguousarray(y_dirs).tobytes(), digest_size=16).digest(), inv_h)
+    with _CACHE_LOCK:
+        got = _ORDER_CACHE.get(key)
+        if got is not None:
+            _ORDER_CACHE.move_to_end(key)
+            return got
+    got = np.argsort(y_cells, kind="stable").astype(np.int64)
+    with _CACHE_LOCK:
+        _ORDER_CACHE[key] = got
+        while len(_ORDER_CACHE) > 48:
+            _ORDER_CACHE.popitem(last=False)
+    return got
+
+
 def _weighted_quantile_by_bin(y: np.ndarray, b: np.ndarray, w: np.ndarray, q: float, nb: int) -> np.ndarray:
     """Weighted q-quantile of y in each bin b (0 for an empty bin)."""
     if _njit is not None and len(y):         # (RT-PERF: compiled, the same steps)
@@ -1764,7 +1784,10 @@ def _surface_columns(sec: dict, sph: Sphere, m: np.ndarray, f: float, tgt, cands
                 continue
             a_rows = np.unique(alpha[k, rows], axis=0)
             yk = y_cell[pt][:, cells]                       # [ns, cells]
-            score = np.minimum(score, (a_rows @ yk).min(axis=0))
+            if ns == 1:                                     # (RT-PERF: one surface, y >= 0: min_j a_j y = (min_j a_j) y,
+                score = np.minimum(score, a_rows[:, 0].min() * yk[0])     # the rounding monotone: the same values)
+            else:
+                score = np.minimum(score, (a_rows @ yk).min(axis=0))
         clutter_blind[np.flatnonzero(cells)[score >= 1.0]] = True
     usable = base_ok & ~clutter_blind & (k_cell >= 0)
     # positions per requirement class
@@ -1779,14 +1802,26 @@ def _surface_columns(sec: dict, sph: Sphere, m: np.ndarray, f: float, tgt, cands
     # clutter quantile per column, TX beam and surface (Q2)
     bins = np.minimum((se["theta"] / THETA_BIN_DEG).astype(int), nb - 1)
     yq = {pt: np.zeros((K * nb, ns)) for pt in y_cell}
-    for k in range(K):
-        sel = usable & (k_cell == k)
-        if not sel.any():
-            continue
+    if _njit is not None:
+        # (RT-PERF: the cells sorted by y once per TX beam and surface, kept while y is the same, each class's
+        # quantile then one pass over that order: _weighted_quantile_by_bin's values)
+        bins64, wk64, cls64 = bins.astype(np.int64), np.ascontiguousarray(w_k, dtype=np.float64), \
+            np.where(usable, k_cell, -1).astype(np.int64)
+        inv_h = hashlib.blake2b(np.ascontiguousarray(inv).tobytes(), digest_size=16).digest()
         for pt in y_cell:
             for si in range(ns):
-                yq[pt][k * nb:(k + 1) * nb, si] = _weighted_quantile_by_bin(y_cell[pt][si, sel], bins[sel],
-                                                                            w_k[sel], 1.0 - tol, nb)
+                yc = np.ascontiguousarray(y_cell[pt][si], dtype=np.float64)
+                order = _cells_by_y(se["y"][pt][si], inv_h, yc)
+                yq[pt][:, si] = _wq_sorted_by_class_nb(order, yc, bins64, wk64, cls64, 1.0 - tol, K, nb).ravel()
+    else:
+        for k in range(K):
+            sel = usable & (k_cell == k)
+            if not sel.any():
+                continue
+            for pt in y_cell:
+                for si in range(ns):
+                    yq[pt][k * nb:(k + 1) * nb, si] = _weighted_quantile_by_bin(y_cell[pt][si, sel], bins[sel],
+                                                                                w_k[sel], 1.0 - tol, nb)
     # ranges per column
     rc = np.full((C_, K * nb), np.nan)
     col_k = np.repeat(np.arange(K), nb)
@@ -2109,6 +2144,41 @@ if _njit is not None:
                     k = e - s - 1
                 out[bi] = yy[o[k]]
             s = e
+        return out
+
+    @_njit(cache=True)
+    def _wq_sorted_by_class_nb(order, y, b, w, cls, q, n_cls, nb):
+        """_weighted_quantile_by_bin of every class (cls >= 0) at once, from the cells' order by y: per (class, bin),
+        the weights cumulated in that order, the first cell whose share reaches q - 1e-12 ([n_cls, nb], 0 where
+        empty or of no weight)."""
+        tot = np.zeros((n_cls, nb))
+        for j in range(len(order)):
+            c = order[j]
+            k = cls[c]
+            if k >= 0:
+                tot[k, b[c]] += w[c]
+        out = np.zeros((n_cls, nb))
+        cum = np.zeros((n_cls, nb))
+        done = np.zeros((n_cls, nb), dtype=np.bool_)
+        last = -np.ones((n_cls, nb), dtype=np.int64)
+        v = q - 1e-12
+        for j in range(len(order)):
+            c = order[j]
+            k = cls[c]
+            if k < 0:
+                continue
+            i = b[c]
+            last[k, i] = c
+            if done[k, i]:
+                continue
+            cum[k, i] += w[c]
+            if tot[k, i] > 0 and cum[k, i] / tot[k, i] >= v:
+                out[k, i] = y[c]
+                done[k, i] = True
+        for k in range(n_cls):
+            for i in range(nb):
+                if tot[k, i] > 0 and not done[k, i]:
+                    out[k, i] = y[last[k, i]]
         return out
 
     @_njit(cache=True)

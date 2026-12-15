@@ -91,6 +91,18 @@ def lattice(sel: np.ndarray, uu: np.ndarray, vv: np.ndarray, d: float, shift: in
     us, vs = uu[sel], vv[sel]
     if us.size == 0:
         return (np.zeros((0, 2)), np.zeros(0, dtype=np.int64)) if cells else np.zeros((0, 2))
+    if _njit is not None:                      # (RT-PERF, 15 December 2026: compiled, the same steps and values)
+        a, b = np.array([d, 0.0]), np.array([d / 2.0, d * math.sqrt(3.0) / 2.0])
+        off = (shift % N_SHIFTS) / N_SHIFTS * (a + b)
+        p, idx = _lattice_nb(np.ascontiguousarray(us, dtype=np.float64), np.ascontiguousarray(vs, dtype=np.float64),
+                             np.flatnonzero(sel).astype(np.int64), float(d), float(b[0]), float(b[1]),
+                             float(off[0]), float(off[1]))
+        if len(p):
+            r = np.hypot(p[:, 0], p[:, 1])
+            out_ = r > r_max
+            if out_.any():
+                p[out_] *= (r_max / r[out_])[:, None]
+        return (p, idx) if cells else p
     step = d / 4.0
     occ = dict(zip(zip(np.floor(us / step).astype(int).tolist(), np.floor(vs / step).astype(int).tolist()),
                    np.flatnonzero(sel).tolist()))
@@ -116,6 +128,49 @@ def lattice(sel: np.ndarray, uu: np.ndarray, vv: np.ndarray, d: float, shift: in
         if out_.any():
             p[out_] *= (r_max / r[out_])[:, None]
     return (p, np.array(idx, dtype=np.int64)) if cells else p
+
+
+try:
+    from numba import njit as _njit
+except ImportError:                            # (the Python loop then)
+    _njit = None
+
+if _njit is not None:
+    @_njit(cache=True)
+    def _lattice_nb(us, vs, flat, d, b0, b1, off0, off1):
+        """lattice()'s occupancy grid and point loop: a cell index per occupied (u, v) square of step d / 4 (the
+        last cell of the square wins, as the dict there), the points of rows j and columns i in the same order."""
+        step = d / 4.0
+        occ = dict()
+        for n in range(len(us)):
+            kx = np.int64(math.floor(us[n] / step))
+            ky = np.int64(math.floor(vs[n] / step))
+            occ[(kx, ky)] = flat[n]
+        umin, umax, vmin, vmax = us.min(), us.max(), vs.min(), vs.max()
+        jmin, jmax = int(math.floor(vmin / b1)) - 1, int(math.ceil(vmax / b1)) + 1
+        xs = []
+        ys = []
+        idx = []
+        for j in range(jmin, jmax + 1):
+            y = j * b1 + off1
+            x0 = j * b0 + off0
+            imin = int(math.floor((umin - x0) / d)) - 1
+            imax = int(math.ceil((umax - x0) / d)) + 1
+            ky = np.int64(math.floor(y / step))
+            for i in range(imin, imax + 1):
+                x = x0 + i * d
+                c = occ.get((np.int64(math.floor(x / step)), ky), np.int64(-1))
+                if c >= 0:
+                    xs.append(x)
+                    ys.append(y)
+                    idx.append(c)
+        p = np.zeros((len(xs), 2))
+        out = np.zeros(len(xs), dtype=np.int64)
+        for n in range(len(xs)):
+            p[n, 0] = xs[n]
+            p[n, 1] = ys[n]
+            out[n] = idx[n]
+        return p, out
 
 
 def pointing_theta_deg(pts: np.ndarray) -> np.ndarray:
