@@ -839,3 +839,73 @@ def test_radar_journal_version_7_still_read(tmp_path):
     with open(jp, "wb") as fh:
         np.savez(fh, **d)
     assert lj.read(jp)["operator"] == [{"t_s": 4.0, "track": 2, "kind": "identity", "value": "neutral"}]
+
+
+def test_ort_given_by_the_launch_correlation():
+    """ORT (user, 16 December 2026, O1-O9, option A): a track the CMS sees first, born at most cms.ort_window_s after an
+    ownship launch, closer than ort_range_km, opening, on the block's side, is an own RV track, at most n per launch
+    (birth order); its verdict fixed: ort_level (a Ku level below the top), no score, friendly, class ort_class, never
+    dropped; the operator's classification and characterisation refused; merged with another track it ends (O7)."""
+    from cms import cms, threat as th
+    assert 3 < cms.ORT_LEVEL < th.n_levels() - 1
+    c = cms.ProvisionalCMS()
+    ch = {"rcs_s": (-8.0, 3.5, 10), "rcs_ku": (-8.0, 3.5, 10), "speed_kmps": 1.0, "sigma_speed_kmps": 0.01,
+          "manoeuvre_z": 0.0}
+    out_v = (1.0, 1.0, 0.0)
+
+    def rp(tid, r, v=out_v, age=5.0):
+        return cms.TrackReport(tid, r, v, 0.1, {}, 4, ch, age)
+    launches = [{"t_s": 10.0, "n": 2, "block": "+Y"}]
+    reps = [rp(0, (50.0, 30.0, 0.0)),                       # born 15 s: ORT
+            rp(1, (50.0, -30.0, 0.0)),                      # the other side of the block: not
+            rp(2, (400.0, 10.0, 0.0)),                      # too far
+            rp(3, (60.0, 40.0, 0.0), v=(-1.0, -1.0, 0.0)),  # closing
+            rp(4, (40.0, 20.0, 0.0), age=8.0),              # born 12 s: ORT, the first in birth order
+            rp(5, (45.0, 25.0, 0.0), age=1.0)]              # born 19 s: no room left (n = 2)
+    v = c.evaluate(20.0, reps, launches)
+    assert set(c.ort) == {0, 4}
+    for tid in (0, 4):
+        assert v[tid].ort and v[tid].level == cms.ORT_LEVEL and math.isnan(v[tid].score) and not v[tid].drop
+        assert v[tid].identity == "friendly" and v[tid].class_probs == {cms.ORT_CLASS: 1.0}
+    assert not v[1].ort and v[1].identity == "pending"
+    c.set_manual(0, "hostile")
+    c.set_manual_class(0, "DEBRIS")
+    assert 0 not in c.manual and 0 not in c.manual_class
+    v = c.evaluate(50.0, reps + [rp(6, (30.0, 10.0, 0.0), age=1.0)], launches)   # (born 49 s: out of the window)
+    assert set(c.ort) == {0, 4} and v[0].level == cms.ORT_LEVEL
+    auto = cms.ProvisionalCMS()                             # (block auto: the side not checked)
+    auto.evaluate(20.0, [rp(1, (50.0, -30.0, 0.0))], [{"t_s": 10.0, "n": 1, "block": "auto"}])
+    assert set(auto.ort) == {1}
+    c.merged(4, 1)                                          # (O7: an ORT merged with another track ends)
+    c.merged(0, 5)
+    assert not c.ort
+
+
+def test_ort_in_ku_operator_refused_and_merge_ends_it():
+    """ORT on the tracks: the CMS's verdict makes the track an own RV track ('own RV track' event): always in Ku, the
+    operator's AT choice cleared and his classification, characterisation and AT refused; merged with a track that is
+    not an ORT, the kept one is no longer one (O7) and takes no identity from it."""
+    from cms import cms
+    from radar.loop import track as lt
+    tm = _bare_tm()
+    x = np.array([100.0, 20.0, 0.0, 1.0, 0.5, 0.0])
+    p = np.diag([0.25, 0.25, 0.25, 1e-4, 1e-4, 1e-4])
+    a, b = _trk(0, x, p, 0.0), _trk(1, x + np.array([0.3, 0.2, 0.0, 0.001, 0.0, 0.0]), p, 0.0)
+    tm.tracks = {0: a, 1: b}
+    a.at_op = "prohibit"
+    tm.cms.ort[0] = (0.0, 0)
+    tm._schedule = lambda k, kind, pl: None
+    tm._set_mode = lambda tr, t0, k, out: None
+    fixed = {cms.ORT_CLASS: 1.0}
+    tm.due_ev = {5: [("level", {0: cms.Verdict(cms.ORT_LEVEL, "", math.nan, fixed, "friendly", False, "friendly",
+                                               False, fixed, True)})]}
+    tm.flush(5)
+    assert a.ort and a.level == cms.ORT_LEVEL and a.cms_identity == "friendly" and a.at_op == ""
+    assert any(e["event"] == "own RV track" for e in tm.events)
+    assert lt.TrackManager._mode_for(tm, a, 0.05) == "ku"
+    assert not tm.set_manual(0, "hostile") and not tm.set_manual_class(0, "DEBRIS")
+    assert not tm.set_active_tracking(0, "prohibit", 0.05)
+    for t0 in (1.0, 2.0, 3.0):
+        tm._merge_duplicates(t0)
+    assert set(tm.tracks) == {0} and not a.ort and not tm.cms.is_ort(0)
+    assert any(e["event"] == "own RV track ended" for e in tm.events)

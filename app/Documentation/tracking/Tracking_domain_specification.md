@@ -6,7 +6,8 @@ characterisation G coded 12-13 December, sections 6-7). Decisions of the user: `
 asked to the user before coding.
 
 **Terms.** A track updated by Ku looks (mode "ku" in the code) is said to be in **active tracking** (user, 15
-December 2026); a track held by the S search's detections is in **TWS** (track while scan).
+December 2026); a track held by the S search's detections is in **TWS** (track while scan). An **ORT** (own RV
+track, user 16 December 2026) is the track of an RV the ownship fired: section 8.
 
 ## 1. Principle (user, 9 December 2026)
 
@@ -401,3 +402,29 @@ returns the level and, for the display, its probable classes. Values [D].
 - **Status (13 December 2026)**: studied in `Track_manoeuvre_study.md` and coded as its step TM-1 (manoeuvre gate,
   manoeuvre detection, duplicate merge, re-offer, re-acquisition of a lost track keeping its number; section 9 there);
   open: TM-2 (ownship translation) and TM-3 (separations, closely spaced RVs).
+
+## 8. ORT: own RV tracks (user, 16 December 2026; proposal O1-O9 accepted, coded as ORT-1..4)
+
+The KKVs the ownship fires become **ORT** (own RV track). The radar never knows which body a track is: the CMS
+designates an ORT from what the ship knows of its own fire (its fire control's log: instant, number of RVs, block;
+`RadarInputs.own_launches`, built from the scenario run, the live launches included, the cancelled ones left out).
+
+- **Correlation (option A)**: a track the CMS sees for the first time is given to an ownship launch when it was born
+  at most `cms.ort_window_s` (30 s) after it, is closer than `cms.ort_range_km` (300 km), opens (r . v > 0) and lies
+  on the side of the launch block (`cms.ort_block_side`: ship y > 0 for +Y, < 0 for -Y; block auto: not checked); at
+  most n tracks per launch, the earliest launch with room first, the tracks in their birth order (deterministic:
+  played = headless). Option B (the RVs' navigation states sent back by the data link) later, with KVL-1.
+- **O1-O2**: an ORT is tracked in Ku with the parameters of `cms.ort_level` = L6 (period about 1.7 s), never the top
+  level nor L10; its level is not computed (no threat score: NaN).
+- **O3**: never dropped by the CMS (no low-threat cut-off); still dropped out of the domain of interest or lost by
+  misses; shed under load as an L6 track.
+- **O4-O6**: identity friendly ("AMI") and class `cms.ort_class` (RV) imposed by the system; the operator's
+  classification, characterisation and Force / Prohibit Active Tracking refused (greyed in the track menu).
+- **O7**: a merge keeps the ORT only between two ORTs; an ORT merged with another track (or another track merged into
+  it) is evaluated as any track again ("own RV track ended"), and never hands its identity or classes over.
+- **O8**: a lost track kept for re-acquisition (D10) keeps its ORT.
+- **O9**: "ORT" in the track's label and Info, the friendly identity.
+
+Code: `cms/cms.py` (`ProvisionalCMS._own_rvs`, the fixed verdict, `Verdict.ort`), `radar/loop/track.py`
+(`Track.ort`, `_mode_for`, the refusals, the merge rule, the snapshot's `ort`), `sim/radar_run.own_launches`;
+tests `tests/test_track.py::test_ort_given_by_the_launch_correlation`, `test_ort_in_ku_operator_refused_and_merge_ends_it`.

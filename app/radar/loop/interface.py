@@ -14,14 +14,16 @@ whenever a field changes; the journals carry it.
                body's identity, id or class (decision I5: the radar characterises from its measurements, the
                identity is the CMS's);
   RadarInputs  the radar's inputs for a run: the detailed plan (radar/loop/plan.py), the navigation stream (t -> message of
-               radar/rf/frames.py) and the oracle (Look -> echoes), as functions: nothing else of the world.
+               radar/rf/frames.py) and the oracle (Look -> echoes), as functions: nothing else of the world; and the
+               ownship's own launch log (ORT, for the CMS).
 """
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Any, Callable, List, Optional, Tuple
 
-INTERFACE_VERSION = 5           # the user, 6 December 2026: raised whenever a field of this module changes
+INTERFACE_VERSION = 6           # the user, 6 December 2026: raised whenever a field of this module changes
+#                                 6 (ORT, 16 December 2026): RadarInputs.own_launches
 #                                 2 (RMPv2 R1 e, 7 December 2026): Echo.path_loss_db; Echo.rcs_dbsm drawn per look (R1 d)
 #                                 3 (R1 g): RadarInputs.oracle_many (the looks of a step at once, the same answers)
 #                                 4 (R1 g, fast engine): RadarInputs.oracle_candidates (the pre-filter on arrays)
@@ -85,3 +87,6 @@ class RadarInputs:
     # scenario's sky; the radar never computes where a body is): a look's range cells stop at the first surface
     # (radar/loop/ground.py); None: no surface known, nothing stopped
     surfaces_at: Optional[Callable[[float], Any]] = None
+    # (ORT, user 16 December 2026) t -> the ownship's launches made up to t, [{t_s, n, block}]: its fire control's log
+    # (the ship knows what it fired, never which body a track is); the CMS gives its RVs' tracks to them; None: none
+    own_launches: Optional[Callable[[float], List[dict]]] = None

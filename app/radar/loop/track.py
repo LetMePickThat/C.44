@@ -38,6 +38,10 @@ engine's judging order, with the confirmation manager's generator: the two engin
     plot within track_split_window_s: two objects resolved); D10 a lost track's prediction kept
     track_gate_dt_max_s (not drawn, no Ku time): a confirmed plot in its gate takes its number back.
     Radar data only: the gates, the tests and the merge use the tracks' own measures and filters, never Truth.
+  - ORT (own RV track, user 16 December 2026, O1-O9): the CMS gives a new track to one of the ownship's launches
+    (inputs.own_launches: the fire control's log, never Truth); an ORT is always in active Ku tracking at
+    cms.ort_level, its identity friendly and its class the system's; the operator's classification,
+    characterisation and AT choice refused; a merge with a track that is not an ORT ends it (O7).
 Not in this version (F12): multiple hypotheses, split handling (parent / child: TM-3), the ownship's own motion in
 the prediction (TM-2), deception verification, adaptive revisit; the volumes in a frame other than the ship's tested
 in the plan's frame (no rotation since the plan).
@@ -171,6 +175,7 @@ class Track:
     t_lost: float = math.nan            # (D10) the instant it was lost (its prediction kept for re-acquisition)
     unobs: bool = False                 # (observability) its predicted direction no face can point at: coasting
     parent: Optional[int] = None        # (TM-3, D11, not set yet) the track it separated from
+    ort: bool = False                   # (ORT) an own RV track (the CMS's verdict)
 
 
 class TrackManager:
@@ -409,7 +414,10 @@ class TrackManager:
 
     def _mode_for(self, tr: Track, t: float) -> str:
         """TWS when the level allows it, its volume revisits fast enough (B1) and it is inside its volume. The
-        operator's choice first (user, 15 December 2026): Force Active Tracking -> Ku, Prohibit -> TWS."""
+        operator's choice first (user, 15 December 2026): Force Active Tracking -> Ku, Prohibit -> TWS. (ORT) An own
+        RV track always in Ku."""
+        if tr.ort:
+            return "ku"
         if tr.at_op == "force":
             return "ku"
         if tr.at_op == "prohibit":
@@ -547,6 +555,13 @@ class TrackManager:
                     if v.drop:
                         self._end(tr, t0, "dropped", v.drop)
                         continue
+                    ort = bool(getattr(v, "ort", False)) and self.cms.is_ort(tid)   # (a merge may have ended it)
+                    if ort != tr.ort:
+                        tr.ort = ort
+                        self._event(tr, t0, "own RV track" if ort else "own RV track ended")
+                    if ort:                                    # (ORT: the system's identity and class, no operator's)
+                        tr.manual = tr.class_manual = False
+                        tr.at_op = ""
                     mcls = getattr(self.cms, "manual_class", {}).get(tid)    # (MANUAL-CHAR: as the identity)
                     if mcls:
                         tr.cms_probs, tr.class_manual = {mcls: 1.0}, True
@@ -618,13 +633,18 @@ class TrackManager:
                                             self.characterisation(tr, x, p), t0 - tr.t_born))
         if reports:
             self.cms.held = set(self.coast)                # (D10) the CMS keeps a lost track's memory while it is kept
-            verdicts = self.cms.evaluate(t0, reports)
+            verdicts = self.cms.evaluate(t0, reports, self._own_launches(t0))
             self._schedule(_cycle(t0 + cms_.CMS_LATENCY_S, q), "level", verdicts)
         if self.tracks:
             self.cms_cycle = k + max(1, int(round(cms_.CMS_PERIOD_S / q)))
             self._schedule(self.cms_cycle, "cms", None)
         else:
             self.cms_cycle = None
+
+    def _own_launches(self, t: float) -> list:
+        """(ORT) The ownship's launches made up to t (inputs.own_launches; none without it)."""
+        fn = getattr(getattr(self.cm, "inputs", None), "own_launches", None)
+        return list(fn(t)) if fn is not None else []
 
     def _merge_duplicates(self, t0: float) -> None:
         """(M4) Two live tracks whose state difference passes the MERGE_P chi-square (6 dof) for MERGE_CYCLES consecutive
@@ -703,16 +723,19 @@ class TrackManager:
             pass                                       # merged one's taken)
         elif gone.manual:
             keep.cms_identity, keep.manual = gone.cms_identity, True
-        elif keep.cms_identity == "pending" and gone.cms_identity != "pending":
-            keep.cms_identity = gone.cms_identity
+        elif keep.cms_identity == "pending" and gone.cms_identity != "pending" and not gone.ort:
+            keep.cms_identity = gone.cms_identity   # (ORT: an own RV's identity is never handed over)
         if not keep.at_op and gone.at_op:              # (the operator's AT choice: the kept one's, else the merged one's)
             keep.at_op = gone.at_op
         if keep.class_manual:                          # (MANUAL-CHAR: the same rule for the manual class)
             pass
         elif gone.class_manual:
             keep.cms_probs, keep.class_manual = dict(gone.cms_probs or {}), True
-        elif keep.cms_probs is None and gone.cms_probs is not None:
+        elif keep.cms_probs is None and gone.cms_probs is not None and not gone.ort:
             keep.cms_probs = dict(gone.cms_probs)
+        if keep.ort and not gone.ort:                  # (ORT, O7: merged with another track, evaluated as any again)
+            keep.ort = False
+            self._event(keep, t0, "own RV track ended", why=f"T{gone.tid} merged into it")
         keep.t_man = max(keep.t_man, gone.t_man)
         keep.merged.append((gone.tid, float(t0)))
         self.n_merged += 1
@@ -727,7 +750,7 @@ class TrackManager:
         cms.MANUAL_IDENTITIES, or None / "" to remove it (the CMS's own identity back). The CMS scores with it from its
         next evaluation; the track shows it at once. False when no such track (nothing done)."""
         tr = self.tracks.get(int(tid)) or self.coast.get(int(tid))
-        if tr is None:
+        if tr is None or tr.ort:                       # (ORT: the system's identity, O4)
             return False
         self.cms.set_manual(int(tid), identity or None)
         if identity:
@@ -743,7 +766,7 @@ class TrackManager:
         if value not in (None, "", "force", "prohibit"):
             raise ValueError(f"active tracking {value!r}: 'force', 'prohibit' or none")
         tr = self.tracks.get(int(tid)) or self.coast.get(int(tid))
-        if tr is None:
+        if tr is None or tr.ort:                       # (ORT: always in Ku, O6)
             return False
         tr.at_op = str(value or "")
         if int(tid) in self.tracks:
@@ -757,7 +780,7 @@ class TrackManager:
         allocation, filter) reads it. The CMS scores with it from its next evaluation; the track shows it at once.
         False when no such track (nothing done)."""
         tr = self.tracks.get(int(tid)) or self.coast.get(int(tid))
-        if tr is None:
+        if tr is None or tr.ort:                       # (ORT: the system's class, O5)
             return False
         self.cms.set_manual_class(int(tid), cls or None)
         if cls:
@@ -1020,6 +1043,7 @@ class TrackManager:
                         "manual": bool(tr.manual),                                  # (MANUAL-ID) the label's "M"
                         "class_manual": bool(tr.class_manual),                      # (MANUAL-CHAR) the class tag's "M"
                         "at_op": tr.at_op,                                          # (the operator's AT choice)
+                        "ort": bool(tr.ort),                                        # (ORT) an own RV track
                         "manoeuvre": self.manoeuvring(tr, t),                       # (TM-1, D13) the display
                         "observable": not tr.unobs,                                 # (observability) the display
                         "merged": [[int(a), float(b)] for a, b in tr.merged]})

@@ -97,6 +97,14 @@ class Setup:
         return lr.Replanner(mission_at_fn(self), t_nav, lr.REPLAN_PERIOD_S, nav=self.inputs.nav)
 
 
+def own_launches(sc: dict, t: float) -> List[dict]:
+    """(ORT, user 16 December 2026) The ownship's launches made up to t ({t_s, n, block}; the cancelled ones left
+    out): its fire control's log, what the CMS correlates its RVs' tracks with (never which body a track is)."""
+    from truth import cells
+    return [{"t_s": float(la["t_s"]), "n": int(la.get("n", 1)), "block": str(la.get("block", "auto"))}
+            for la in cells.launches_of(sc) if not la.get("cancelled") and float(la["t_s"]) <= float(t) + 1e-9]
+
+
 def scoring_path(mission_path: str) -> str:
     """<mission>.scoring.npz next to the mission file (I7)."""
     return f"{os.path.splitext(mission_path)[0]}.scoring.npz"
@@ -176,7 +184,8 @@ def prepare(path: str, progress_cb: Optional[Callable[[str, float], None]] = Non
     inputs = RadarInputs(plan=plan, nav=lambda t: navigation.message(float(t)), oracle=lambda lk: oracle.look(lk),
                          meta=run_meta, oracle_many=lambda lks: oracle.look_many(lks),
                          oracle_candidates=oracle.candidates, nav_many=navigation.many,
-                         surfaces_at=world.surfaces_at if world is not None else _surfaces_at_fn(sc, truth))
+                         surfaces_at=world.surfaces_at if world is not None else _surfaces_at_fn(sc, truth),
+                         own_launches=lambda t: own_launches(oracle.sc, t))   # (ORT: the scenario run, live ones in)
     played = "realtime" if model == "realtime" else ("mission_plans" if plan_set is not None else "light_online")
     return Setup(path, inputs, oracle, duration, mission_t, plan_cache, seed, plan_set, notice, played, world)
 

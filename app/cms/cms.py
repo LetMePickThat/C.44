@@ -23,6 +23,16 @@ MANUAL-CHAR (user, 14 December 2026): the operator's characterisation of a track
 manual_classes(): the classes the CMS can propose) replaces the CMS's class probabilities (that class at 1.0) in the
 threat scoring (class weight), the L10 rule and the display (Verdict.class_manual; the CMS's own kept in
 Verdict.system_probs); same merge and drop rules as the identity. The radar itself never reads it.
+
+ORT (own RV track, user 16 December 2026, proposal O1-O9 accepted): the CMS knows the ownship's launches (its fire
+control's log: instant, number of RVs, block; never Truth) and gives a track it sees for the first time to a launch
+(option A, the launch correlation): born at most [cms] ort_window_s after it, closer than ort_range_km, opening,
+on the block's side (ort_block_side; block auto: not checked), at most n tracks per launch, the earliest launch
+with room first, the tracks in their birth order. An ORT's verdict is fixed: level ort_level (never the top level
+nor L10), no score (its level is not computed), identity friendly and class ort_class imposed (the operator's
+classification and characterisation refused), never dropped by the CMS. A merge keeps the ORT only between two
+ORTs (an ORT merged with another track: the kept one evaluated as any track again, O7); a lost track kept (D10)
+keeps it (O8).
 """
 from __future__ import annotations
 
@@ -49,6 +59,14 @@ SEP_KM = float(P.get("cms.sep_km"))
 CLASS_EXCLUDED = frozenset(str(c) for c in P.get("cms.class_excluded"))   # (ST: a test object, user 13 Dec)
 SEP_WINDOW_S = float(P.get("cms.sep_window_s"))
 DEFAULT_IDENTITY = str(P.get("cms.default_identity"))
+ORT_LEVEL = int(P.get("cms.ort_level"))           # (ORT, user 16 December 2026)
+ORT_WINDOW_S = float(P.get("cms.ort_window_s"))
+ORT_RANGE_KM = float(P.get("cms.ort_range_km"))
+ORT_BLOCK_SIDE = bool(P.get("cms.ort_block_side"))
+ORT_CLASS = str(P.get("cms.ort_class"))
+ORT_IDENTITY = "friendly"                          # (O4: "AMI", one of MANUAL_IDENTITIES)
+if not int(P.get("tool.loop.track_tws_max_level")) < ORT_LEVEL < th.n_levels() - 1:
+    raise ValueError(f"{P.path}: cms.ort_level {ORT_LEVEL} must be a Ku level below the top one (O1: never at the max)")
 FLUCT_SD_DB = {"SW0": 0.0, "SW1/2": 5.57, "SW3/4": 3.49}     # spread in dB of the steady / chi2(2) / chi2(4) laws
 # MANUAL-ID (user, 14 December 2026): the identities the operator may give a track by hand (names, in the order of the
 # TAC DISP menu); each must be a threat.identity_weight key (the scoring reads it)
@@ -165,6 +183,7 @@ class Verdict:
     system_identity: str = ""           # (MANUAL-ID) the CMS's own identity (what a removal of the manual one shows)
     class_manual: bool = False          # (MANUAL-CHAR) class_probs is the operator's class at 1.0, not the CMS's own
     system_probs: Optional[Mapping[str, float]] = None    # (MANUAL-CHAR) the CMS's own probable classes
+    ort: bool = False                   # (ORT) an own RV track: level, identity and class the system's, fixed
 
 
 class ProvisionalCMS:
@@ -182,11 +201,19 @@ class ProvisionalCMS:
         self.own: Dict[int, str] = {}                    # (MANUAL-ID) the CMS's own identity, last evaluated
         self.manual_class: Dict[int, str] = {}           # (MANUAL-CHAR) the operator's class per track
         self.own_probs: Dict[int, Dict[str, float]] = {}   # (MANUAL-CHAR) the CMS's own probable classes, last evaluated
+        self.ort: Dict[int, tuple] = {}                 # (ORT) own RV tracks: tid -> the launch's key
+        self.ort_taken: Dict[tuple, int] = {}           # (ORT) tracks given to each launch so far
+
+    def is_ort(self, tid: int) -> bool:
+        """(ORT) Track tid is an own RV track."""
+        return int(tid) in getattr(self, "ort", {})
 
     def set_manual(self, tid: int, identity: Optional[str]) -> None:
         """(MANUAL-ID, user 14 December 2026) The operator's classification of track tid (one of MANUAL_IDENTITIES):
         it overrides the CMS's own identity in the threat scoring from the next evaluation on; None or "": removed
-        (the CMS's own identity back)."""
+        (the CMS's own identity back). (ORT) Refused for an own RV track (its identity is the system's)."""
+        if self.is_ort(tid):
+            return
         if identity:
             if identity not in MANUAL_IDENTITIES:
                 raise ValueError(f"manual identity {identity!r}: one of {', '.join(MANUAL_IDENTITIES)}")
@@ -201,7 +228,9 @@ class ProvisionalCMS:
     def set_manual_class(self, tid: int, cls: Optional[str]) -> None:
         """(MANUAL-CHAR, user 14 December 2026) The operator's characterisation of track tid (one of manual_classes()):
         that class at 1.0 replaces the CMS's class probabilities from the next evaluation on; None or "": removed (the
-        CMS's own probabilities back)."""
+        CMS's own probabilities back). (ORT) Refused for an own RV track."""
+        if self.is_ort(tid):
+            return
         if cls:
             if cls not in manual_classes():
                 raise ValueError(f"manual class {cls!r}: one of {', '.join(manual_classes())}")
@@ -218,7 +247,12 @@ class ProvisionalCMS:
         """(TM-1, M4) The radar merged track gone into track keep (one object): keep's memory kept (a manoeuvre seen by
         either stays seen), gone's forgotten; the separation cue the pair raised is withdrawn (no cue for a merged
         pair). (MANUAL-ID) keep keeps its manual identity, else takes gone's; gone's is forgotten. (MANUAL-CHAR) the
-        same for the manual class."""
+        same for the manual class. (ORT, O7) keep stays an ORT only when gone was one too."""
+        ort = getattr(self, "ort", None)
+        if ort is not None:
+            if keep in ort and gone not in ort:
+                del ort[keep]
+            ort.pop(gone, None)
         for man in (getattr(self, "manual", None), getattr(self, "manual_class", None)):
             if man is not None and gone in man:
                 man.setdefault(keep, man[gone])
@@ -235,12 +269,22 @@ class ProvisionalCMS:
             m.discard(gone)
         self.seen.discard(gone)
 
-    def evaluate(self, t_s: float, reports: List[TrackReport]) -> Dict[int, Verdict]:
+    def evaluate(self, t_s: float, reports: List[TrackReport], launches: Optional[List[Mapping]] = None
+                 ) -> Dict[int, Verdict]:
+        """launches (ORT): the ownship's launches made so far ({t_s, n, block}, the fire control's log)."""
         out: Dict[int, Verdict] = {}
         live = set()
+        self._own_rvs(t_s, reports, launches or [])
         self._separations(t_s, reports)
         for rp in reports:
             live.add(rp.tid)
+            if self.is_ort(rp.tid):                     # (ORT) the system's verdict, not computed
+                fixed = {ORT_CLASS: 1.0}
+                self.own[rp.tid], self.own_probs[rp.tid] = ORT_IDENTITY, dict(fixed)
+                self.low_since.pop(rp.tid, None)
+                out[rp.tid] = Verdict(ORT_LEVEL, "", math.nan, dict(fixed), ORT_IDENTITY, False, ORT_IDENTITY,
+                                      False, dict(fixed), True)
+                continue
             probs = rp.class_probs
             if rp.char:                                  # (G2) the CMS's own classification of the radar's measures
                 mr = rp.char.get("manoeuvre_ratio")
@@ -278,11 +322,40 @@ class ProvisionalCMS:
             del self.low_since[tid]
         # (MANUAL-ID / MANUAL-CHAR: a dropped track, neither reported nor held, loses its manual identity and class)
         for d in (self.manoeuvred, self.t_sep, self.sep_mates, getattr(self, "manual", {}), getattr(self, "own", {}),
-                  getattr(self, "manual_class", {}), getattr(self, "own_probs", {})):
+                  getattr(self, "manual_class", {}), getattr(self, "own_probs", {}), getattr(self, "ort", {})):
             for tid in [k for k in d if k not in live]:
                 del d[tid]
         self.seen &= live
         return out
+
+    def _own_rvs(self, t_s: float, reports: List[TrackReport], launches: List[Mapping]) -> None:
+        """(ORT, option A) The tracks the CMS sees for the first time given to the ownship's launches: born at most
+        ORT_WINDOW_S after a launch, closer than ORT_RANGE_KM, opening, on its block's side (ORT_BLOCK_SIDE), at most n
+        per launch; the earliest launch with room first, the tracks in their birth order (deterministic). A launch's
+        key: (its instant, its rank among the launches of that instant)."""
+        if not launches:
+            return
+        keyed, rank = [], {}
+        for la in sorted(launches, key=lambda a: float(a["t_s"])):
+            t = float(la["t_s"])
+            rank[t] = rank.get(t, -1) + 1
+            keyed.append(((t, rank[t]), int(la.get("n", 1)), str(la.get("block", "auto"))))
+        new = sorted((rp for rp in reports if rp.tid not in self.seen), key=lambda rp: (t_s - rp.age_s, rp.tid))
+        for rp in new:
+            r, v = np.asarray(rp.r_km, float), np.asarray(rp.v_kmps, float)
+            if float(np.linalg.norm(r)) > ORT_RANGE_KM or float(r @ v) <= 0.0:
+                continue
+            born = t_s - rp.age_s
+            for key, n, block in keyed:
+                if not 0.0 <= born - key[0] <= ORT_WINDOW_S or self.ort_taken.get(key, 0) >= n:
+                    continue
+                if ORT_BLOCK_SIDE and block in ("+Y", "-Y") and (r[1] > 0.0) != (block == "+Y"):
+                    continue
+                self.ort[rp.tid] = key
+                self.ort_taken[key] = self.ort_taken.get(key, 0) + 1
+                self.manual.pop(rp.tid, None)            # (O4, O5: the operator's choices refused from now on)
+                self.manual_class.pop(rp.tid, None)
+                break
 
     def _separations(self, t_s: float, reports: List[TrackReport]) -> None:
         """(G3) A track the CMS sees for the first time, born less than SEP_WINDOW_S ago within SEP_KM of a track it

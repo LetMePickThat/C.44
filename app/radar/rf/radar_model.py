@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # ============================================================
-# Radar Performance Model - V6.59.4
+# Radar Performance Model - V6.60.0
 #
 # Port of V5.4.0 to the current space AESA (4 faces, S-band surveillance +
 # Ku-band confirmation/tracking, fully digital TRM architecture).
@@ -9,6 +9,13 @@
 # Tags used in comments:  [V] locked by user | [D] derived / proposed, to confirm
 #                         [?] known conflict between sources, to settle
 # Every value, with its tag and source, lives in radar_system.toml (repository root).
+#
+# Changes V6.59.4 -> V6.60.0 (user 16 December 2026, ORT-1..4 "en autonome", proposal O1-O9 accepted): the own RV
+#   tracks. The CMS (cms/cms.py) gives a track it sees first to one of the ownship's launches (RadarInputs.own_launches,
+#   the fire control's log: born at most cms.ort_window_s after it, closer than ort_range_km, opening, on the block's
+#   side, at most n per launch); an ORT is held in Ku at cms.ort_level (6), its level not computed (no score, never
+#   dropped by the CMS), friendly with class ort_class imposed, the operator's classification, characterisation and
+#   AT refused (radar/loop/track.py); merged with a track that is not an ORT it ends. INTERFACE_VERSION 6.
 #
 # Changes V6.59.3 -> V6.59.4 (user 15 December 2026, RT-PERF A1-A5 "go"; display only, no computed value): a live
 #   update the play waits for (start, seek) reports its progress (radar/rt/play.UpdateProgress in shared memory:
@@ -988,7 +995,7 @@ from radar.rf import antenna
 from radar.rf import detection
 from infra.params import P
 
-MODEL_VERSION = "6.59.4"
+MODEL_VERSION = "6.60.0"
 
 # =============================================================================
 # PARAMETERS -- all values come from radar_system.toml (infra/params.py): edit them there, not here.

@@ -4551,3 +4551,14 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   it, a scenario without a block keeps no inventory (L5). The block is in the scenario's fingerprint: the mission
   plans of MASS_RAID and RV_ATTACK are stale until recomputed (the Player plays RULES LIGHT online meanwhile). The
   physical cells of the propagation (one RV each) unchanged (L6).
+- User, 16 December 2026: "Il faut que les KKV tirées par OWNSHIP soit basculées en ORT, own RV track. Une ORT est
+  poursuivie en Ku avec les paramètres d'une piste de niveau L intermédiaire, jamais au max. Une ORT est
+  impérativement classifiée AMI par le système, et son niveau L n'est pas calculé." Proposal (option A, the launch
+  correlation; O1-O9) then "Implémenter ORT-1/4 en autonome". ORT-1 / ORT-2 (V6.60.0, INTERFACE_VERSION 6): [cms]
+  ort_level 6, ort_window_s 30 s, ort_range_km 300 km, ort_block_side true, ort_class RV (all [D]); the CMS gives a
+  new track to an ownship launch (RadarInputs.own_launches: the fire control's log, never Truth), its verdict fixed
+  (L6, no score, friendly, RV, never dropped by the CMS); the track manager holds it in Ku, refuses the operator's
+  classification, characterisation and AT choice, ends it on a merge with a track that is not an ORT. Detail:
+  tracking/Tracking_domain_specification.md section 8. Fast tests: test_track.py::test_ort_* and the CMS / merge /
+  operator tests (11 passed). The cached test cases are invalidated (radar/, cms/, radar_system.toml): N3 on the
+  user's call.

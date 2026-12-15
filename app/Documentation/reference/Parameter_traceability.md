@@ -2,14 +2,14 @@
 
 This document is **generated** by `tools/gen_param_trace.py` at the end of every full test pass N3; do not edit it by hand. For every parameter of the model and of the scenario simulator it gives the value, unit, status, date and source written in `radar_system.toml`, the modules and functions of the code that read it (recorded while the N3 computes the test missions and runs the test suite), the section of the reference `Documentation/reference/design/radar_design.tex` that describes it, and the history of its changes of value and of status taken from git. The settings of the tool (`[tool.*]`) are listed in an annex with their value and unit only.
 
-- Model version: **V6.59.1**
-- Stamp of the values: `bfa3e96e7960ad62`
-- Stamp of the statuses: `8a9fb1f58f3a2b3e`
-- Generated on 2026-12-15, at commit `476966e`
-- Entries: 619 of the model and the simulator (V: 537, D: 82, ?: 0), 458 settings of the tool
+- Model version: **V6.60.0**
+- Stamp of the values: `4d5eaa77758d7280`
+- Stamp of the statuses: `7532241bf62adc4c`
+- Generated on 2026-12-16, at commit `4d58460`
+- Entries: 625 of the model and the simulator (V: 537, D: 88, ?: 0), 471 settings of the tool
 - Readers recorded in: case_mission_environment, case_mission_example, case_mission_example_csv, case_mission_frames, case_mission_redundancy_demo, case_mission_sky_demo, case_mission_synthetic_mix, case_mission_target_library, case_mission_veille500, case_model, cost_table, self_test, suite
 - Parameters read only when a module is loaded (a module constant): 204. For those, the reader given is the module, not the function in which the value acts.
-- Parameters with no reader recorded: 0
+- Parameters with no reader recorded: 6 (cms.ort_level, cms.ort_window_s, cms.ort_range_km, cms.ort_block_side, cms.ort_class, sim.record_chunk_s)
 
 The column "Read by" writes `module`: function, and "(module load)" marks a read when the module is loaded. The column "Reference" names the section of the reference that describes the parameter.
 
@@ -65,13 +65,13 @@ The column "Read by" writes `module`: function, and "(module load)" marks a read
 - [`[threat.level_L10]`](#threatlevel_l10) (1)
 - [`[threat.class_weight]`](#threatclass_weight) (6)
 - [`[threat.identity_weight]`](#threatidentity_weight) (6)
-- [`[cms]`](#cms) (13)
+- [`[cms]`](#cms) (18)
 - [`[ownship]`](#ownship) (2)
 - [`[ship]`](#ship) (10)
 - [`[ship.material_regions]`](#shipmaterial_regions) (1)
 - [`[ship.materials.hull]`](#shipmaterialshull) (2)
 - [`[ship.materials.radiator]`](#shipmaterialsradiator) (2)
-- [`[sim]`](#sim) (21)
+- [`[sim]`](#sim) (22)
 - [`[sim.rv_launch]`](#simrv_launch) (29)
 - [`[sim.stream]`](#simstream) (7)
 - [`[sim.oracle]`](#simoracle) (1)
@@ -1115,6 +1115,11 @@ No change of value or of status since the entries were added.
 | `sep_window_s` | 10 | s | D | 2026-12-12 | `cms/cms.py`: (module load) | — | G3 (user, 12 Dec 2026): a track is a separation's daughter only when the CMS first sees it within this time of its birth |
 | `default_identity` | "pending" | - | V | 2026-12-13 | `cms/cms.py`: (module load) | — | user, 13 Dec 2026: no CMS identification rule nor operator interface yet. A track is by definition pending as long as neither the CMS nor the operator has adopted another identity; unknown is a result of the identification process, never carried by an object that has not been through it (track and plots drawn yellow); a threat.identity_weight key (was unknown, G3 12 Dec 2026) |
 | `class_excluded` | ["ST"] | - | V | 2026-12-13 | `cms/cms.py`: (module load) | — | user, 13 Dec 2026: classes of the target library the CMS never proposes; ST (standard target) is a simulation and test object, not a class the radar can meet |
+| `ort_level` | 6 | - | D | 2026-12-16 | — | — | ORT (own RV track, user 16 Dec 2026, proposal O1-O9 accepted): the fixed level of a track of an RV the ownship fired: tracked in Ku with this level's parameters, never the top level nor L10; its level is not computed (no threat score) |
+| `ort_window_s` | 30 | s | D | 2026-12-16 | — | — | ORT (own RV track, user 16 Dec 2026, proposal O1-O9 accepted): a track is one of an own launch's RVs when born at most this long after the launch (the time to confirm a track after the ejection and the motor's ignition) |
+| `ort_range_km` | 300 | km | D | 2026-12-16 | — | — | ORT (own RV track, user 16 Dec 2026, proposal O1-O9 accepted): ... closer to the ship than this at the CMS's first sight (a powered RV is about 230 km out 30 s after its launch) |
+| `ort_block_side` | true | - | D | 2026-12-16 | — | — | ORT (own RV track, user 16 Dec 2026, proposal O1-O9 accepted): ... and on the side of the launch block (ship y of the sign of the block +Y / -Y; a launch with block auto: not checked); false: the side not checked |
+| `ort_class` | "RV" | - | D | 2026-12-16 | — | — | ORT (own RV track, user 16 Dec 2026, O5): the class the system gives an own RV track (its characterisation imposed, not the CMS's) |
 
 Changes of value and of status:
 
@@ -1193,6 +1198,7 @@ No change of value or of status since the entries were added.
 | `sun_mu_km3_s2` | 1.32712e+11 | km3/s2 | V | 2026-11-20 | `truth/propagate.py`: (module load)<br>`truth/scenario.py`: bodies | The tool and its place in the project (scenario simulator) | O2: heliocentric gravitational constant (IAU 2009 / DE430); locked at 5.7 block E (user, 2026-11-20) |
 | `log_step_s` | 1 | s | V | 2026-11-20 | `sim/radar_run.py`: __init__<br>`truth/propagate.py`: (module load)<br>`truth/shared.py`: __init__ | The tool and its place in the project (scenario simulator) | P4: recording interval of the truth (the playback interpolates a cubic on position and velocity; 0.1 s would weigh ~1.7 GB per hour for 1000 objects) (user, 28 Oct 2026); locked at 5.7 block E (user, 2026-11-20) |
 | `checkpoint_s` | 10 | s | V | 2026-11-08 | `truth/propagate.py`: (module load) | The tool and its place in the project (scenario simulator) | fork RADARv6_RS, live architecture L2: a full state of the fleet kept at every this of simulated time; an edit restarts the computation from the last one before the instant it touches (user, 8 Nov 2026) |
+| `record_chunk_s` | 60 | s | D | 2026-12-15 | — | The tool and its place in the project (scenario simulator) | DW-1 (dynamic world, user 15 December 2026, G3): the truth record allocated for this much play at first, its capacity doubled each time it is full (no capacity fixed in advance) |
 | `tai_utc_s` | 37 | s | V | 2026-11-20 | `truth/ephemeris.py`: (module load) | The tool and its place in the project (scenario simulator) | G8: TAI - UTC (leap seconds since 2017); kept constant over the scenarios (future leap seconds unknown); TT = UTC + this + 32.184 s for the ephemerides (user, 29 Oct 2026); locked at 5.7 block E (user, 2026-11-20) |
 | `sun_radius_km` | 695700 | km | V | 2026-11-20 | `radar/rf/frames.py`: (module load)<br>`truth/geometry.py`: (module load)<br>`truth/scenario.py`: bodies | The tool and its place in the project (scenario simulator) | G8: nominal solar radius (IAU 2015 B3): apparent disk of the Sun, eclipse of the ship (user, 29 Oct 2026); locked at 5.7 block E (user, 2026-11-20) |
 | `sun_j2` | 0 | - | V | 2026-11-20 | `truth/scenario.py`: bodies | The tool and its place in the project (scenario simulator) | the Sun's J2 when it is the central body (user, 30 Oct 2026: none given by the NASA NSSDC fact sheet; ~2e-7, negligible), 0; locked at 5.7 block E (user, 2026-11-20) |
@@ -1616,12 +1622,19 @@ Changes of value and of status:
 | `tool.display.sim_sun_halo_scale` | 0.7 |  |
 | `tool.display.sim_sun_limb_u` | 0.6 |  |
 | `tool.display.sim_trail_alpha` | 0.9 |  |
+| `tool.display.trail_step_s` | 0.5 |  |
+| `tool.display.trail_smooth_s` | 2 |  |
 | `tool.display.sim_planned_dash_px` | [8.0, 6.0] |  |
 | `tool.display.sim_proj_dot_px` | [2.0, 4.0] |  |
 | `tool.display.sim_ring_hidden_dot_px` | [3.0, 4.0] |  |
 | `tool.display.sim_vel_white` | 0.5 |  |
 | `tool.display.sim_vel_arrow_px` | 12 |  |
 | `tool.display.select_px` | 54 |  |
+| `tool.display.view_key_height_factor` | 2 |  |
+| `tool.display.symbol_set` | "Set2" |  |
+| `tool.display.box_select_drag_px` | 6 |  |
+| `tool.display.box_select_color` | "#E6E6E6" |  |
+| `tool.display.box_select_fill_alpha` | 0.08 |  |
 | `tool.display.select_color` | "#8a8f99" |  |
 | `tool.display.sim_multitrack_px` | 30 |  |
 | `tool.display.sim_multitrack_off_km` | 100 |  |
@@ -1630,6 +1643,8 @@ Changes of value and of status:
 | `tool.display.sim_volume_silhouette_color` | "#c8ccd4" |  |
 | `tool.display.sim_volume_ambient` | 1 |  |
 | `tool.display.sim_volume_diffuse` | 0 |  |
+| `tool.display.di_sphere_color` | "#b4b8c0" |  |
+| `tool.display.di_sphere_opacity` | 0.06 |  |
 | `tool.display.sim_volume_edge_deg` | 30 |  |
 | `tool.display.sim_saturn_rings_km` | [74500.0, 140220.0] |  |
 | `tool.display.sim_node_px` | 180 |  |
@@ -1659,6 +1674,7 @@ Changes of value and of status:
 | `tool.display.view_common.celestial_objects` | true |  |
 | `tool.display.view_common.celestial_objects_full` | true |  |
 | `tool.display.view_common.range_rings` | true |  |
+| `tool.display.view_common.domain_of_interest` | false |  |
 | `tool.display.view_common.range_projection` | true |  |
 | `tool.display.view_common.range_projection_full` | false |  |
 | `tool.display.view_common.duration_s` | 30 |  |
@@ -1708,14 +1724,17 @@ Changes of value and of status:
 | `tool.display.rt.trigger_track_load_pct` | 10 | % |
 | `tool.display.rt.trigger_ship_events` | true | - |
 | `tool.display.rt.rate_cap_per_s` | 20 | 1/s |
+| `tool.display.rt.update_min_spacing_s` | 10 | s |
+| `tool.display.rt.start_progress_split` | [0.75, 0.85, 0.92] | - |
+| `tool.display.rt.start_progress_refresh_s` | 0.25 | s |
 | `tool.display.rt.sky_age_warn_s` | 30 | s |
 | `tool.display.rt.sky_age_slow_s` | 60 | s |
 | `tool.display.rt.sky_background` | true | - |
 | `tool.display.rt.added_volume_budget` | true | - |
 | `tool.display.rt.update_worker` | "process" | - |
-| `tool.display.rt.update_lag_wall_s` | 3 | s |
+| `tool.display.rt.update_lag_wall_s` | 8 | s |
 | `tool.display.rt.update_lag_min_s` | 1 | s |
-| `tool.display.rt.update_lag_max_s` | 30 | s |
+| `tool.display.rt.update_lag_max_s` | 80 | s |
 | `tool.display.rt.update_timeout_s` | 300 | s |
 | `tool.display.rt.update_urgent_turn_dps` | 0.2 | deg/s |
 | `tool.display.rt.sky_turn_reuse_deg` | 0.5 | deg |
