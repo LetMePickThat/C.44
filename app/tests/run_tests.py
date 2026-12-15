@@ -290,9 +290,12 @@ _CORES = os.cpu_count() or 8
 N3_CASE_WORKERS = int(os.environ.get("N3_CASE_WORKERS", "4"))
 N3_CASES_AT_ONCE = int(os.environ.get("N3_CASES_AT_ONCE", str(max(1, _CORES // N3_CASE_WORKERS))))
 N3_SUITE_WORKERS = int(os.environ.get("N3_SUITE_WORKERS", str(_CORES)))
-# (user, 15 December 2026) tests left out of the N3's suite: N3_DESELECT="file::test,file::test" (pytest --deselect);
-# first use: tests/test_physics.py::test_saturation_table_only_when_asked (~94 min, running at both N3 memory kills)
-N3_DESELECT = [t.strip() for t in os.environ.get("N3_DESELECT", "").split(",") if t.strip()]
+# (user, 15 December 2026) tests left out of the N3's suite (pytest --deselect): N3_DESELECT_DEFAULT unless the
+# environment gives N3_DESELECT="file::test,file::test" (N3_DESELECT="" runs them all). Left out by default (user,
+# 15 December 2026: "garder le test de saturation hors du N3"): test_saturation_table_only_when_asked, ~94 min of the
+# ~140 min suite, running at both N3 memory kills; run it alone, by name, when the saturation table changes.
+N3_DESELECT_DEFAULT = "tests/test_physics.py::test_saturation_table_only_when_asked"
+N3_DESELECT = [t.strip() for t in os.environ.get("N3_DESELECT", N3_DESELECT_DEFAULT).split(",") if t.strip()]
 
 
 def _start(prog: "N3Progress", item: str, cmd, env=None):
