@@ -43,7 +43,8 @@ engine's judging order, with the confirmation manager's generator: the two engin
     cms.ort_level, its identity friendly and its class the system's; the operator's classification,
     characterisation and AT choice refused; a merge with a track that is not an ORT ends it (O7).
   - Data link (user, 16 December 2026, D1-D10, radar/loop/datalink.py): every opening and update of a track publishes
-    its state extrapolated to the decision instant, a merge the kept track's state, its end (or its becoming an ORT)
+    its state extrapolated to the decision instant, a merge the kept track's state, a change of the identity or
+    the most probable class sent (CMS verdict or operator) or an ORT's end its state at once (I1-I5), its end (or its becoming an ORT)
     a "drop" (merged_into: the kept track, else -1) (TrackManager.link, drained with drain_link); an ORT is never
     sent. Reads the navigation only (the ship's own orbit), draws nothing.
 Not in this version (F12): multiple hypotheses, split handling (parent / child: TM-3), the ownship's own motion in
@@ -447,7 +448,13 @@ class TrackManager:
         self.link.append({"t_s": float(t_pub), "track": int(tr.tid), "kind": "state", "t_est_s": float(t_pub),
                           "frame": frame, "r_km": [float(a) for a in r], "v_kms": [float(a) for a in v],
                           "sigma_r_km": self._range_sigma_km(x, p), "sigma_deg": self._ang_sigma_deg(x, p),
-                          "identity": str(tr.cms_identity), "cls": str(max(pr, key=pr.get)) if pr else ""})
+                          "identity": str(tr.cms_identity), "cls": self._sent_view(tr)[1]})
+
+    @staticmethod
+    def _sent_view(tr: Track) -> Tuple[str, str]:
+        """(Data link I1, I2) The identity and the most probable class a "state" message carries."""
+        pr = tr.cms_probs or {}
+        return str(tr.cms_identity), (str(max(pr, key=pr.get)) if pr else "")
 
     def _drop(self, tid: int, t: float, merged_into: Optional[int] = None) -> None:
         """(Data link) The track no longer sent: ended, or an ORT; merged_into the kept track when it was merged
@@ -602,6 +609,7 @@ class TrackManager:
                     if v.drop:
                         self._end(tr, t0, "dropped", v.drop)
                         continue
+                    sent0, ort0 = self._sent_view(tr), tr.ort         # (data link I1, I3: what the receivers hold)
                     ort = bool(getattr(v, "ort", False)) and self.cms.is_ort(tid)   # (a merge may have ended it)
                     if ort != tr.ort:
                         tr.ort = ort
@@ -623,6 +631,8 @@ class TrackManager:
                     elif getattr(v, "identity", ""):          # (a manual verdict after a removal: the CMS's own)
                         own = getattr(v, "system_identity", "") if getattr(v, "manual", False) else v.identity
                         tr.cms_identity, tr.manual = str(own or v.identity), False
+                    if not tr.ort and (ort0 or self._sent_view(tr) != sent0):
+                        self._publish(tr, t0)                  # (data link I1: identity / class changed; I3: ORT ended)
                     if v.level != tr.level:
                         prev, tr.level = tr.level, v.level
                         self._event(tr, t0, "level", previous=prev, score=v.score)
@@ -795,18 +805,21 @@ class TrackManager:
         if merged is not None:
             merged(keep.tid, gone.tid)
 
-    def set_manual(self, tid: int, identity: Optional[str]) -> bool:
+    def set_manual(self, tid: int, identity: Optional[str], t: Optional[float] = None) -> bool:
         """(MANUAL-ID, user 14 December 2026) The operator classifies track tid (live, or lost and kept) by hand: one of
         cms.MANUAL_IDENTITIES, or None / "" to remove it (the CMS's own identity back). The CMS scores with it from its
         next evaluation; the track shows it at once. False when no such track (nothing done)."""
         tr = self.tracks.get(int(tid)) or self.coast.get(int(tid))
         if tr is None or tr.ort:                       # (ORT: the system's identity, O4)
             return False
+        sent0 = self._sent_view(tr)
         self.cms.set_manual(int(tid), identity or None)
         if identity:
             tr.cms_identity, tr.manual = str(identity), True
         else:
             tr.cms_identity, tr.manual = self.cms.system_identity(int(tid)), False
+        if t is not None and self._sent_view(tr) != sent0:
+            self._publish(tr, float(t))                 # (data link I2: a live track only, at the action's instant)
         return True
 
     def set_active_tracking(self, tid: int, value: Optional[str], t: float) -> bool:
@@ -823,7 +836,7 @@ class TrackManager:
             self._schedule(int(math.floor(float(t) / self.cm.q + 1e-9)) + 1, "mode", int(tid))
         return True
 
-    def set_manual_class(self, tid: int, cls: Optional[str]) -> bool:
+    def set_manual_class(self, tid: int, cls: Optional[str], t: Optional[float] = None) -> bool:
         """(MANUAL-CHAR, user 14 December 2026) The operator characterises track tid (live, or lost and kept) by hand:
         one of cms.manual_classes() (that class at 1.0 replaces the CMS's probabilities), or None / "" to remove it
         (the CMS's own probabilities back). CMS, threat and display only: nothing of the radar's own (revisit,
@@ -832,11 +845,14 @@ class TrackManager:
         tr = self.tracks.get(int(tid)) or self.coast.get(int(tid))
         if tr is None or tr.ort:                       # (ORT: the system's class, O5)
             return False
+        sent0 = self._sent_view(tr)
         self.cms.set_manual_class(int(tid), cls or None)
         if cls:
             tr.cms_probs, tr.class_manual = {str(cls): 1.0}, True
         else:
             tr.cms_probs, tr.class_manual = self.cms.system_probs(int(tid)), False
+        if t is not None and self._sent_view(tr) != sent0:
+            self._publish(tr, float(t))                 # (data link I2: a live track only, at the action's instant)
         return True
 
     @staticmethod

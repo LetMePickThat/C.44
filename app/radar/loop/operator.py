@@ -86,11 +86,11 @@ def _normal(e: dict) -> dict:
 def apply(eng, tid: int, value: Optional[str], kind: str = "identity") -> bool:
     """The action on the engine at its present instant (both engines: eng.cm.tm)."""
     if kind == "class":
-        return bool(eng.cm.tm.set_manual_class(int(tid), value or None))
+        return bool(eng.cm.tm.set_manual_class(int(tid), value or None, float(eng.t)))   # (t: the data link, I2)
     if kind == "at":
         return bool(eng.cm.tm.set_active_tracking(int(tid), value or None, float(eng.t)))
     if kind == "identity":
-        return bool(eng.cm.tm.set_manual(int(tid), value or None))
+        return bool(eng.cm.tm.set_manual(int(tid), value or None, float(eng.t)))
     raise ValueError(f"operator action kind {kind!r}: one of {', '.join(KINDS)}")
 
 

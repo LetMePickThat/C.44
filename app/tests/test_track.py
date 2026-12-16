@@ -919,6 +919,46 @@ def test_ort_in_ku_operator_refused_and_merge_ends_it():
     assert any(e["event"] == "own RV track ended" for e in tm.events)
 
 
+def test_datalink_sends_identity_class_and_ort_end_changes():
+    """Data link I1-I5 (user, 16 December 2026): a CMS verdict that changes the identity or the most probable class
+    sends the track's state at its cycle, one that changes neither sends nothing (probabilities moved, same first
+    class); an operator's identity or class sends it at the action's instant (not when unchanged, not without an
+    instant); an ORT's start sends a "drop", its end the state at once."""
+    from cms import cms
+    tm = _bare_tm()
+    x = np.array([1000.0, 0.0, 0.0, -1.0, 0.5, 0.0])
+    p = np.diag([0.25, 0.25, 0.25, 1e-4, 1e-4, 1e-4])
+    a, b = _trk(0, x, p, 0.0), _trk(1, x + np.array([0.0, 500.0, 0.0, 0.0, 0.0, 0.0]), p, 0.0)
+    tm.tracks = {0: a, 1: b}
+    tm._schedule = lambda k, kind, pl: None
+    tm._set_mode = lambda tr, t0, k, out: None
+
+    def verdict(k, tid, **kw):
+        tm.due_ev = {k: [("level", {tid: cms.Verdict(tm.tracks[tid].level, **kw)})]}
+        tm.flush(k)
+        return tm.drain_link()
+
+    got = verdict(5, 0, identity="unknown", class_probs={"SHIP": 0.6, "RV": 0.4})            # (I1: both changed)
+    assert [(m["kind"], m["track"], m["t_s"], m["identity"], m["cls"]) for m in got] == \
+        [("state", 0, 0.05, "unknown", "SHIP")] and got[0]["t_est_s"] == 0.05
+    assert verdict(6, 0, identity="unknown", class_probs={"SHIP": 0.55, "RV": 0.45}) == []   # (same first class)
+    got = verdict(7, 0, identity="unknown", class_probs={"RV": 0.7, "SHIP": 0.3})
+    assert [(m["t_s"], m["cls"]) for m in got] == [(0.07, "RV")]
+    assert tm.set_manual(0, "hostile", 0.2) and [(m["t_s"], m["identity"]) for m in tm.drain_link()] == [(0.2, "hostile")]
+    assert tm.set_manual(0, "hostile", 0.25) and tm.drain_link() == []                         # (unchanged)
+    assert tm.set_manual_class(0, "DEBRIS", 0.3) and [(m["t_s"], m["cls"]) for m in tm.drain_link()] == [(0.3, "DEBRIS")]
+    assert tm.set_manual_class(0, "", None) and tm.drain_link() == []                         # (no instant: none)
+    fixed = {cms.ORT_CLASS: 1.0}
+    tm.cms.ort[1] = (0.0, 0)
+    got = verdict(40, 1, identity="friendly", class_probs=fixed, system_identity="friendly", system_probs=fixed,
+                  ort=True)
+    assert [(m["kind"], m["track"]) for m in got] == [("drop", 1)] and b.ort
+    del tm.cms.ort[1]
+    got = verdict(50, 1, identity="friendly", class_probs=fixed)                              # (I3: the same view)
+    assert [(m["kind"], m["track"], m["t_s"], m["identity"]) for m in got] == [("state", 1, 0.5, "friendly")]
+    assert not b.ort
+
+
 def test_ort_own_launches_from_the_scenario_run():
     """ORT: the radar's inputs give the CMS the ownship's launches made up to t (the fire control's log: instant,
     number, block), the cancelled ones left out (sim/radar_run.own_launches)."""

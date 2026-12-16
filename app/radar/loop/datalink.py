@@ -9,7 +9,8 @@ every track its radar holds.
   D2  a message per track at each of its publications by the tracker (radar/loop/track.py TrackManager._publish): its
       opening, each update (an S plot associated or re-offered, a Ku update), its end; sent at the radar's decision
       instant (the engines' judging order: the same messages played and headless); a merge sends the kept track's
-      state (user, 16 December 2026).
+      state; so does a change of the identity or the most probable class sent (a CMS verdict at its cycle, an
+      operator's action at its instant) and an ORT's end (user, 16 December 2026, I1-I5).
   D3  received datalink.latency_s after it was sent.
   D4  a "state" message: track number, sent instant t_s, estimate instant t_est_s (= t_s: the state extrapolated to
       the sent instant by the tracker's model, user 16 December 2026), position and velocity in inertial

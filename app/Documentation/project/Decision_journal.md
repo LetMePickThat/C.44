@@ -4677,3 +4677,13 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   failed on the drop; fixed in the helper. Checks: test_duplicate_tracks_merge_keep_older extended,
   test_datalink_messages_played_equal_headless amended (t_est_s = t_s, merged_into -1). Realtime_truth_specification
   6.3 D2, D4, D8.
+- DL identity and class (user, 16 December 2026, "OK pour I1 à I5 en bloc"): a change of what a "state" carries
+  besides the kinematics is sent at once instead of waiting for the track's next update (up to 20 s at L0). I1 a
+  CMS verdict that changes the identity or the most probable class sends the state at the verdict's cycle (a change
+  of the probabilities that keeps the first class sends nothing); I2 an operator's identity or class, set or
+  removed, sends it at the engine's instant the action is applied (TrackManager.set_manual / set_manual_class take
+  t, given by radar/loop/operator.apply; played = headless as the actions replay at their instants), nothing when
+  the value sent is unchanged; I3 an ORT that becomes a track again is sent at once; I4 no hysteresis (at most one
+  message per track per CMS period, D1); I5 the message is a full "state" (journal format unchanged, version 13),
+  check tests/test_track.py::test_datalink_sends_identity_class_and_ort_end_changes. Not sent: a lost track kept for
+  re-acquisition (D10), an ORT. Realtime_truth_specification 6.3 D2, I4.
