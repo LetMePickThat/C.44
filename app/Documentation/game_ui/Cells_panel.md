@@ -148,6 +148,10 @@ inventory.
   back.
 - The propagation still places each RV in its own physical cell of the deck blocks +Y / -Y (`truth/rv_launch`),
   apart from this inventory (L6: to unify later).
+- L3: a live launch is authorised at the effective instant a manoeuvre asked at the same time gets
+  (`live_events.effective_t`), then leaves after the preparation.
+- L9: only the ownship launches from the Player; the other bodies' launches are the scenario's (Scenario Editor),
+  flown by the engine, and never take the ownship's rounds.
 
 ## 8. Open points
 
@@ -156,5 +160,7 @@ inventory.
 - The right column's height: with the cells box (at the decided side, 32 px at HMI SIZE 100 %: about 670 px wide and
   370 px high with two summary lines; it was about 220 px high at 420 px wide before the cells grew, 13 December
   2026), the Info box is shorter, more so with RADAR STATUS running. To judge in the Player.
+- L6, to unify later: one cell id from the panel to the physical deck cell the RV leaves from (today the panel's
+  order A1, B1, ... and the propagation's deck blocks are two counts).
 - Every scenario carries the default loadout (section 6): the states in use, fault and assigned are shown by none
   of them any more (16 December 2026).

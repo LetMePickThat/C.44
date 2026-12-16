@@ -4579,3 +4579,15 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   prepared from t_s - 1 s; P4 cancellable until it leaves; P5 only the places it takes in preparation (Cell.preparing,
   the cell's last rounds); P6 amber (the in-use colours); P7 not counted as left; P8 a function of the instant
   played (a seek before the authorisation gives them back). The truth's departure is the launch's t_s as before.
+- DW-4 L3 (user, 16 December 2026): a live launch is authorised at the effective instant a manoeuvre asked at the
+  same time gets (live_events.effective_t: the first step boundary at or after the asked instant and the engine's
+  horizon; ui/common/radar_process live_op) and leaves prep_delay_s later on a step (launch_times); its line shows
+  the departure, its RV absent before it. tests/test_stream.py::test_launch_effective_instant_as_the_manoeuvres.
+- DW-4 L6 (user, 16 December 2026): closed as accepted, nothing coded: the panel's cells (truth/cells, the inventory
+  the launches consume) and the propagation's physical cells of the deck blocks +Y / -Y (truth/rv_launch, where
+  each RV leaves from) stay two counts; to unify later (one cell id from the panel to the deck), noted in
+  Cells_panel.md's open points.
+- DW-4 L9 (user, 16 December 2026): no Player key for the other bodies' launches: a live launch is always the
+  ownship's (ship.launches, RVs ship/RV#k); an enemy ship's launches are the scenario's, written in the Scenario
+  Editor and flown by the engine, unchanged by a live launch and taking no round of the ownship's cells.
+  tests/test_stream.py::test_other_bodies_launch_from_the_scenario_only. DW-4 done (L1-L9).

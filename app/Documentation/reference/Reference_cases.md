@@ -4,7 +4,7 @@ This document is **generated** by `tools/gen_reference_cases.py`; do not edit it
 
 - Model version: **V6.55.1**; stamp of the values `abc9158b644fb7fb`; archived on 2026-12-10 at commit `8a990b0`
 - Generated on 2026-12-16
-- Tests: 550; cited by the design reference: 310; not cited: 240
+- Tests: 553; cited by the design reference: 310; not cited: 243
 
 ## A. Verification matrix
 
@@ -465,6 +465,7 @@ The scenario simulator (`test_sim.py`): it builds the flight and the truth, outs
 | `test_positions_in_the_drawn_layout` | test_cells.py | Every cell inside the panel, no overlap; packs apart more than cells, the magazines apart more than packs. |
 | `test_launches_consume_the_cells_in_order` | test_cells.py | DW-4 L4 (user, 16 December 2026): each launch takes its rounds from the first loaded cells (A1, B1, ... P1, A2, ...), a cell emptied by its last round; the cells at an instant follow the launches up to it (a seek back gives them back); a ... |
 | `test_panel_follows_the_cells_at_the_instant` | test_cells.py | DW-4 L8 (user, 16 December 2026): the panel shows the cells at the instant played (state_at), repainted only when they changed; back before a launch, its rounds are back. |
+| `test_launch_preparation_holds_its_places` | test_cells.py | User, 16 December 2026 (P1-P8): a launch leaves sim.rv_launch.prep_delay_s after its authorisation (a live one: t_auth_s; a scripted one: t_s less the delay); meanwhile its places are in preparation (Cell.preparing, shown amber), no longer ... |
 | `test_schedulers_inject_alike_and_come_back` | test_confirm.py | A task injected at a cycle gives the same events in the Python and fast schedulers; the fast scheduler advanced ahead, brought back (restore) and advanced again gives what it gave without the detour. |
 | `test_true_target_confirmed_and_engines_equal` | test_confirm.py | A strong target is confirmed every time it is detected (its plot forgotten at once: every revisit confirms again), within the volume's required latency; without false alarms the fast and Python engines give the same looks, detections, ... |
 | `test_false_alarms_rejected_and_play_equals_headless` | test_confirm.py | The S false alarms (many: x200) are rejected (no target there: only a Ku false alarm in the gate could confirm one, Pfa x cells); the fast engine played by 0.05 s steps gives exactly its headless run (1 s steps): the return to a cycle does ... |
@@ -636,6 +637,8 @@ The scenario simulator (`test_sim.py`): it builds the flight and the truth, outs
 | `test_dynamic_world_in_shared_generations` | test_stream.py | DW-2 (dynamic world, G4): a shared record with its geometry, whose time axis grows and which takes rows added during the play: each change a new generation; a reader in another process follows it (the new ids, the whole record); the ... |
 | `test_world_with_bodies_added_answers_as_the_scenario_holding_them` | test_stream.py | DW-3 (dynamic world, user 15 December 2026, played = headless): the radar's world on a stream given bodies during the play (the engine at 140 s; an RV launch at 150 s, a group of debris at 170 s) answers the radar exactly as the world of a ... |
 | `test_launch_lines_cancelled_before_they_fire` | test_stream.py | DW-4 L7 (user, 16 December 2026): a launch of the ownship is a LINE (kind "launch"); taken away before it fires (REMOVE) it stays in the run cancelled: its RVs never leave, the RVs of a later launch keep their numbers, no round is taken; ... |
+| `test_launch_effective_instant_as_the_manoeuvres` | test_stream.py | DW-4 L3 (user, 16 December 2026): a live launch is authorised at the effective instant a manoeuvre asked at the same time would get (le.effective_t: the first step boundary at or after both the asked instant and the engine's horizon) and ... |
+| `test_other_bodies_launch_from_the_scenario_only` | test_stream.py | DW-4 L9 (user, 16 December 2026): no Player key for the other bodies' launches: a live launch is always the ownship's (appended to ship.launches, its RVs "ship/RV#k"); an enemy ship's launches are the scenario's (engine only), unchanged by ... |
 | `test_warm_up_compiles_the_propagation_kernels` | test_stream.py | RTT-1 task 2: the warm-up at load goes through every kernel of the propagation, serial and parallel (no compilation left for the play); a second call does nothing. |
 | `test_worker_keeps_the_lead_and_stops` | test_stream.py | RTT-1 task 3: the worker keeps the record sim.stream.lead_s ahead of the played instant (not more than one chunk beyond), follows the played instant, no lag once there, stops cleanly; run to the end through it, the truth equals ... |
 | `test_geometry_block_by_block_equals_whole` | test_stream.py | RTT-1 task 4: the geometry computed for each new block of records (1 s) as the stream advances equals the geometry of the whole record computed at once (the journal's), field by field; a seek back drops the geometry after the checkpoint ... |

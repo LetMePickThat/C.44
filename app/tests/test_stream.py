@@ -243,6 +243,55 @@ def test_launch_lines_cancelled_before_they_fire():
     assert cl.rounds_left(cl.state_at(inv_sc)) == 8 * 2 - 1                         # (the cancelled one takes none)
 
 
+
+def test_launch_effective_instant_as_the_manoeuvres():
+    """DW-4 L3 (user, 16 December 2026): a live launch is authorised at the effective instant a manoeuvre asked at the
+    same time would get (le.effective_t: the first step boundary at or after both the asked instant and the engine's
+    horizon) and leaves sim.rv_launch.prep_delay_s later on a step (P2); its line shows the departure, its RV does
+    not exist before it."""
+    import numpy as np
+    from truth import live_events as le, rv_launch as kl
+    sc = _scenario()
+    step = float(sc["meta"]["step_s"])
+    for t_req, horizon in ((100.03, 102.2), (104.04, 102.2)):
+        t_eff = le.effective_t(t_req, horizon, step)
+        t_auth, t_dep = le.launch_times(t_eff, step)
+        assert t_auth == t_eff and abs(t_dep - (t_eff + kl.RV.prep_delay_s)) < step / 2
+        assert abs(t_dep / step - round(t_dep / step)) < 1e-6
+    t_eff = le.effective_t(100.03, 102.2, step)
+    t_auth, t_dep = le.launch_times(t_eff, step)
+    ev = le.event(1, "launch", 100.03, t_dep, {"n": 1, "target": "OBJ-1", "t_auth_s": t_auth})
+    assert le.check(sc, ev) == []
+    st = TruthStream(sc)
+    st.advance_to(100.0)
+    st.inject(ev)
+    ln = next(x for x in le.lines(st.base_sc, st.events) if x["kind"] == "launch")
+    assert ln["t_s"] == t_dep
+    st.advance_to(st.duration)
+    tr = st.truth()
+    k = tr.ids.index("ship/RV#0")
+    seen = np.isfinite(tr.r_km[:, k, 0])
+    assert seen.any() and tr.t_s[seen].min() >= t_dep - 1e-9
+
+
+def test_other_bodies_launch_from_the_scenario_only():
+    """DW-4 L9 (user, 16 December 2026): no Player key for the other bodies' launches: a live launch is always the
+    ownship's (appended to ship.launches, its RVs "ship/RV#k"); an enemy ship's launches are the scenario's (engine
+    only), unchanged by a live launch and taking no round of the ownship's cells."""
+    import copy
+    from truth import cells as cl, live_events as le
+    sc = _scenario()
+    enemy = next(o for o in sc["objects"] if o.get("launches"))
+    before = copy.deepcopy(enemy["launches"])
+    s2 = le.apply(sc, le.event(1, "launch", 100.0, 101.0, {"n": 2, "target": "OBJ-1", "t_auth_s": 100.0}))
+    assert next(o for o in s2["objects"] if o["id"] == enemy["id"])["launches"] == before
+    assert len(s2["ship"].get("launches", [])) == len(sc["ship"].get("launches", [])) + 1
+    no_own = dict(sc, ship=dict(sc["ship"], launches=[]))          # (the enemy's launches alone)
+    assert cl.rounds_left(cl.state_at(no_own)) == cl.rounds_left(cl.build(sc["ship"]["cells"]))
+    tr = TruthStream(sc)
+    tr.advance_to(tr.duration)
+    assert any(i.startswith(enemy["id"] + "/RV#") for i in tr.truth().ids)
+
 def test_warm_up_compiles_the_propagation_kernels():
     """RTT-1 task 2: the warm-up at load goes through every kernel of the propagation, serial and parallel (no
     compilation left for the play); a second call does nothing."""
