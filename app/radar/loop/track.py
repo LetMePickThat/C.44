@@ -93,6 +93,8 @@ MANOEUVRE_SA_KMPS2 = GATE_ACCEL_KMPS2 / math.sqrt(3.0)
 MERGE_P = float(P.get("tool.loop.track_merge_p"))
 MERGE_CYCLES = int(P.get("tool.loop.track_merge_cycles"))
 BIAS_MRAD = float(P.get("confirmation.bias_mrad"))                # (UL-CORR: the radar's residual pointing bias per axis)
+from radar.rf.environment import ARRAY_FROM_CG_M as _ARRAY_M          # (F1: the apertures' place on the ship, ship frame)
+ARRAY_KM = 1e-3 * np.asarray(_ARRAY_M, float)                     # centre of gravity -> apertures, km
 LINK_CORR_P = float(P.get("tool.loop.link_corr_p"))              # (UL-CORR C1-C3, user 16 December 2026)
 LINK_VEL_FLOOR_KMS = 1e-3 * float(P.get("tool.loop.link_corr_vel_floor_mps"))
 LINK_CORR_CYCLES = int(P.get("tool.loop.link_corr_cycles"))
@@ -312,8 +314,8 @@ class TrackManager:
         innov = np.array([r_km - r, r * float(d_in @ a) / c, r * float(d_in @ b) / c])
         h = np.zeros((3, 6))
         h[0, 0:3], h[1, 0:3], h[2, 0:3] = d, a, b
-        st = r * math.radians(sig_deg)
-        rr = np.diag([sig_r_km ** 2, st ** 2, st ** 2])
+        st = r * math.hypot(math.radians(sig_deg), 1e-3 * BIAS_MRAD)   # (F2a: the residual bias, unknown to the
+        rr = np.diag([sig_r_km ** 2, st ** 2, st ** 2])                  # tracker, counted as the measure's error)
         # (M2) manoeuvre detection on this update's normalised innovation: the covariance inflated by the envelope of
         # the time since the last update, then the update (the measure pulls the state onto the new trajectory); the
         # statistic kept for the CMS is the one before the inflation (what was measured)
@@ -381,7 +383,7 @@ class TrackManager:
         d = x[0:3] / max(r, 1e-9)
         e = self.env_km(tr, t)
         ang = math.degrees(math.acos(max(-1.0, min(1.0, float(d_in @ d)))))
-        s_ang = math.hypot(self._ang_sigma_deg(x, p), sig_deg)
+        s_ang = math.hypot(self._ang_sigma_deg(x, p), sig_deg, math.degrees(1e-3 * BIAS_MRAD))   # (F2a)
         if ang > max(GATE_SIGMA * s_ang, MERGE_HPBW * hp_deg) + math.degrees(e / max(r, 1e-9)):
             return None
         s_r = math.hypot(self._range_sigma_km(x, p), cell_km / math.sqrt(2.0 * max(snr_lin, 1e-12)))
@@ -455,6 +457,15 @@ class TrackManager:
     def _event(self, tr: Track, t: float, what: str, **kw) -> None:
         self.events.append({"t_s": float(t), "track": tr.tid, "event": what, "level": tr.level, "mode": tr.mode, **kw})
 
+    def _lever(self, t: float) -> np.ndarray:
+        """(F1, user 16 December 2026) The apertures' place from the ship's centre of gravity at t, inertial axes, by the
+        radar's own attitude knowledge: the tracks are estimated from the apertures (where the measures are taken: their
+        pointing and range gates stay so); what leaves the tracker (state sent, link test, CMS reports, display) is from
+        the centre of gravity, as the navigation and the friends' states (TEST_MOON_MASS_RAID: every range 59.3 m short
+        of FRIEND-1's, sigma 0.1 m). The rotation's velocity term (rate x lever, ~1 m/s at 1 deg/s) is left out."""
+        rot = getattr(self.cm, "rot", None)
+        return np.zeros(3) if rot is None else rot(float(t)) @ ARRAY_KM
+
     def _ship_state(self, t: float) -> Optional[Tuple[np.ndarray, np.ndarray]]:
         """(Data link) The ship's position and velocity at t from the radar's navigation (ICRF, from the central
         body's centre), None when it gives no orbit."""
@@ -477,7 +488,7 @@ class TrackManager:
         if tr.ort or tr.tid not in self.tracks or not self.link_up:
             return
         x, p = self._view(tr, float(t_pub))
-        r, v = x[0:3].copy(), x[3:6].copy()
+        r, v = x[0:3] + self._lever(float(t_pub)), x[3:6].copy()      # (F1: from the centre of gravity)
         own = self._ship_state(float(t_pub))
         frame = "ship"
         if own is not None:
@@ -560,7 +571,7 @@ class TrackManager:
         x = np.zeros(6)
         x[0:3] = j.r_km * d
         x[3:6] = 1e-3 * j.vr_mps * d
-        st = j.r_km * math.radians(j.sig_deg)
+        st = j.r_km * math.hypot(math.radians(j.sig_deg), 1e-3 * BIAS_MRAD)   # (F2a)
         sr = j.cell_km / math.sqrt(2.0)
         dd = np.outer(d, d)
         p = np.zeros((6, 6))
@@ -727,7 +738,7 @@ class TrackManager:
                     self._end(tr, t0, "lost", "no associated detection")
                     continue
                 self._set_mode(tr, t0, k, out)         # out of its volume -> Ku
-            r_s = rot.T @ x[0:3]
+            r_s = rot.T @ x[0:3] + ARRAY_KM                 # (F1: from the centre of gravity)
             v_s = rot.T @ x[3:6]
             reports.append(cms_.TrackReport(tid, tuple(float(a) for a in r_s), tuple(float(a) for a in v_s),
                                             r * math.radians(self._ang_sigma_deg(x, p)), {}, tr.level,
@@ -839,10 +850,11 @@ class TrackManager:
         thr = _chi2_ppf(LINK_CORR_P, 6)
         k_thr = math.sqrt(thr)
         st_l = {}
+        lev = self._lever(t0) if links else np.zeros(3)   # (F1: the link's state from the apertures, as the tracks)
         for n, m in links.items():
             dt = max(0.0, t0 - float(m["t_s"]))
             sr, sv = float(m.get("sigma_r_km", 0.01)), float(m.get("sigma_v_kms", 1e-4))
-            x = np.concatenate([np.asarray(m["r_km"], float) + dt * np.asarray(m["v_kms"], float) - own[0],
+            x = np.concatenate([np.asarray(m["r_km"], float) + dt * np.asarray(m["v_kms"], float) - own[0] - lev,
                                 np.asarray(m["v_kms"], float) - own[1]])
             st_l[n] = (x, np.diag([sr * sr + (sv * dt) ** 2] * 3 + [sv * sv] * 3), sr + sv * dt)
         passed: Dict[Tuple[int, int], float] = {}
@@ -1295,7 +1307,8 @@ class TrackManager:
             tr = self.tracks[tid]
             x, p = self._view(tr, t)
             out.append({"track": tid, "t_s": float(t), "sector": tr.sid, "level": tr.level, "mode": tr.mode,
-                        "r_km": [float(a) for a in rot.T @ x[0:3]], "v_kmps": [float(a) for a in rot.T @ x[3:6]],
+                        "r_km": [float(a) for a in rot.T @ x[0:3] + ARRAY_KM],        # (F1: from the centre of gravity)
+                        "v_kmps": [float(a) for a in rot.T @ x[3:6]],
                         "sigma_deg": self._ang_sigma_deg(x, p), "sigma_r_km": self._range_sigma_km(x, p),
                         "t_born_s": tr.t_born, "updates": tr.n_upd, "char": self.characterisation(tr, x, p),
                         "class_probs": tr.cms_probs, "identity": tr.cms_identity, "job": tr.job,

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # ============================================================
-# Radar Performance Model - V6.63.1
+# Radar Performance Model - V6.64.0
 #
 # Port of V5.4.0 to the current space AESA (4 faces, S-band surveillance +
 # Ku-band confirmation/tracking, fully digital TRM architecture).
@@ -9,6 +9,13 @@
 # Tags used in comments:  [V] locked by user | [D] derived / proposed, to confirm
 #                         [?] known conflict between sources, to settle
 # Every value, with its tag and source, lives in radar_system.toml (repository root).
+#
+# Changes V6.63.1 -> V6.64.0 (F1 + F2a, user 16 December 2026, from the TEST_MOON_MASS_RAID diagnostic): F1 the tracks are
+#   estimated from the apertures (the measures' origin) and given from the centre of gravity at the tracker's boundary
+#   (state sent, uplink test, CMS reports, snapshot: + the apertures' lever arm, by the radar's attitude); every range of
+#   FRIEND-1 was 59.3 m short (sigma 0.1 m). F2a the residual pointing bias (confirmation.bias_mrad per axis), unknown to
+#   the tracker, is counted in each measure's angular sigma (update, opening, gate): a S plot and a Ku update 0.2 s apart
+#   gave velocities 1.7-3.6 km/s off (24 m/s true), false manoeuvres and duplicate tracks. No new value.
 #
 # Changes V6.63.0 -> V6.63.1 (DL-SIGV, user 16 December 2026, V1-V5 accepted): a data link "state" message carries
 #   sigma_v_kms, the velocity's 1-sigma per axis (sqrt(trace(P_vv) / 3)) of the state sent; radar journal v16.
@@ -1026,7 +1033,7 @@ from radar.rf import antenna
 from radar.rf import detection
 from infra.params import P
 
-MODEL_VERSION = "6.63.1"
+MODEL_VERSION = "6.64.0"
 
 # =============================================================================
 # PARAMETERS -- all values come from radar_system.toml (infra/params.py): edit them there, not here.

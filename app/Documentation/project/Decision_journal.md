@@ -4764,3 +4764,13 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
 - DL-SIGV (user, 16 December 2026, V1-V5 accepted): a "state" message carries `sigma_v_kms`, the velocity's 1-sigma per
   axis, sqrt(trace(P_vv) / 3) of the state sent (km/s, frame-free, the uplink's convention); radar journal v16
   (`dl.sigma_v_kms`, NaN before); no display. MODEL_VERSION V6.63.1. test_datalink_state_carries_the_velocity_sigma passed.
+- F1 + F2a (user, 16 December 2026, from the TEST_MOON_MASS_RAID diagnostics, V6.64.0): F1 the tracks are estimated from
+  the apertures (the measures' origin: pointing and range gates unchanged) and given from the centre of gravity at the
+  tracker's boundary (state sent, uplink test, CMS reports, snapshot; + the lever arm env.ARRAY_FROM_CG_M by the radar's
+  attitude, rate term left out): every FRIEND-1 range was 59.3 m short (sigma 0.1 m), now within its sigma. F2a the
+  residual pointing bias (confirmation.bias_mrad) is counted in each measure's angular sigma (update, opening, gate),
+  S and Ku (both carry it; the user's validation named Ku, the code shows S too). F2a did NOT fix the birth velocity
+  (300-900 m/s off at 30 s, 24 m/s true; correlation chi-square 50-114): the bias cancels in the velocity; the cause
+  is the filter's consistency (velocity sigma 86 m/s for a 680 m/s error at 5 s, after a manoeuvre inflation and a
+  4-beam cluster update); a consistency diagnostic is next. The bias term of the UL-CORR test is kept (a constant bias
+  does not average). 9 named fast tests passed.

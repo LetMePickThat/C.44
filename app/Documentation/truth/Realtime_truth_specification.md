@@ -377,6 +377,10 @@ reported to the CMS; the radar's own filter goes on beside it, only for the asso
 `tests/test_track.py::test_uplink_objects_are_associated_with_their_radar_track`,
 `::test_uplink_association_one_to_one_follows_drop_and_merge`.
 
+Lever arm (F1, user 16 December 2026; V6.64.0): the tracks are estimated from the apertures and every state leaving the
+tracker (data link, uplink test, CMS reports, display) is from the ship's centre of gravity, as the navigation and the
+friends' own states (`TrackManager._lever`).
+
 Velocity sigma (DL-SIGV, user 16 December 2026; V6.63.1): a "state" message of the ship's data link also carries
 `sigma_v_kms` (1-sigma per axis, sqrt(trace(P_vv) / 3), km/s), radar journal v16 `dl.sigma_v_kms`. The level, the tracking
 mode, the RCS and the link association are not sent (user: useless for the game). Check (fast, named):
