@@ -4828,3 +4828,6 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   looks' body states (~10 %, one instant each), the truth RCS tables (~5 %), the pre-filter and the revisits (~3 %
   each), the tracks' characterisation in the snapshot (~3 %). No test run for this step (a cached array, the same
   operations).
+- User, 16 December 2026: the pending on-screen checks validated ("elles sont OK"): RTT-4 (look-ahead record, seek),
+  DW-5 / DW-5c (endless play), SK-G4 (probable class on the track label), SK-view (free-fall velocity curve) marked
+  done.
