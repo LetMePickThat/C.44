@@ -4835,3 +4835,7 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   of every information source) removed from MVP_progress, the roadmap, the RTT specification (section 6.1) and the
   design reference; the RVs keep guiding on their target's true state; KVL-1..4 stay dropped. The earlier entries of
   this journal that name them are kept as history.
+- User, 16 December 2026 ("Go pour 5b", then "passe RTT-5b à fait"): RTT-5b (the ownship's RV launch injected during
+  the play, cells consumed) found already realised by the dynamic world (DW-4 launch dialog / key / right click /
+  cells, DW-5), its radar-track target dropped with KVL-1 and the RV lots; live salvos checked on screen with ORT-H;
+  marked done, no code.
