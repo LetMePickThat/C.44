@@ -4,10 +4,15 @@ description: "things the user asked to be reminded of at the START of the next s
 metadata:
   node_type: memory
   type: project
-  modified: 2026-12-04T22:35:16.551Z
+  modified: 2026-12-16T00:13:02.568Z
+  originSessionId: 6d31a41f-6588-4cd2-9c38-a4d41843559e
 ---
 
 At the start of the next session, remind the user (in French) of:
+
+**16 Dec 2026 late, TO MENTION AT THE RESUMPTION (user)**: RVs launched on targets of EVERY information source (truth, radar tracks, manual tracks once they exist): steps TGT-0..TGT-9 written in Realtime_truth_specification.md section 6.1 and MVP_progress.toml (KVL-1..4 folded in, dropped); nothing coded; next TGT-0 framing (ask link rate / latency, lost-track behaviour, truth targets only in the TRUTH view). Also open: DW-5 proposal F1-F8 (run without an end date, lots DW-5a..d) awaiting the user's answer; RTT-5a / 5a2 / 5a3 done (on-screen OK 16 Dec), RTT-4 still to check on screen.
+
+**16 Dec 2026, cells / launches / ORT (pushed up to b8c94a0)**: 256 cells (rows 1-16), two K+ or four K per cell, default loadout in every TEST_MOON scenario (mission plans of MASS_RAID / RV_ATTACK stale: user to recompute from the GUI); DW-4 L1 right click; launch dialog without block choice; 1 s launch preparation (places amber); ORT-1..4 done (V6.60.0, own RV tracks L6 Ku friendly, option A launch correlation). NOT seen on screen: VLS panel (height ~700 px, halves / quadrants, amber), ORT label / Info / greyed menu. N3 on the user's call (cached cases invalidated by V6.60.0). DW-4 left: L3, L6, L9; then DW-5.
 
 **15 Dec 2026 evening, N3 (2 workers, without test_saturation_table_only_when_asked) 54.9 min**: snapshots hold (refrozen in 0684720 after V6.58/59); one failure fixed (checkpoint Interrupted swallowed by the relief's except: now a BaseException); reference cases generator fixed; test history in tests/test_history.csv (tools/test_history.py --always N to find tests to take out). test_saturation_table_only_when_asked (~94 min, at both memory kills) to settle with the user. The cached cases recompute at the next N3 (infra/ changed).
 

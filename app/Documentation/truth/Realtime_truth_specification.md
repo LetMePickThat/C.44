@@ -255,7 +255,30 @@ As built (RTT-3 and RTT-4, 15 December 2026, user: RTT-2/3/4 autonomously, choic
 | RTT-5a3 | The scenario's own manoeuvres in OWNSHIP MANOEUVRES, taken away or edited live (REMOVE events; a burn under way cut short); the Player writes no operator file | removed = the scenario without it, to the bit |
 | RTT-5b | The ownship's RV launch injected during the play (cells consumed) | the same; through the dynamic world DW-1..DW-5: DW-4 done 16 December 2026 (launch dialog, lines, cells, 1 s preparation; `game_ui/Cells_panel.md` 7b-7c), DW-5 left |
 
-KVL-1..4 follow, as planned.
+KVL-1..4 are folded into the TGT lots below (user, 16 December 2026).
+
+### 6.1 Launch targets from every source (TGT, user 16 December 2026)
+
+"Les RV doivent pouvoir être lancés sur des objets issus de toutes les sources d'information: truth, radar, voire
+même piste manuelle quand ça sera implémenté." Today a launch aims at a truth body and its RVs' PN reads the
+body's true state; the change: a target reference carrying its source, and the RVs fed with the track's estimate
+(model c: the ownship never passes another unit's truth to its RVs). Order: TGT-0, TGT-1 + TGT-2 (the truth
+source alone, no behaviour change), TGT-3 + TGT-4 (radar tracks), TGT-5 to TGT-7 (the interface), TGT-9; TGT-8
+after the manual tracks. TGT-2 / TGT-3 touch truth/ (cached cases invalidated; MODEL_VERSION if the truth source
+is not kept to the bit).
+
+| Lot | Content |
+|---|---|
+| TGT-0 | Framing: purpose / inputs / outputs; ask the radar -> RV link rate and latency, the RV's behaviour on a lost track (last estimate extrapolated, then ballistic or self-destruct), truth targets only in the TRUTH view (debug, tests) |
+| TGT-1 | Target reference {source: truth | track | manual, id} in launches[] and the live launch event, checked by truth/scenario.py; a plain name stays a truth target (test scenarios unchanged, G10) |
+| TGT-2 | RV guidance on a supplied target state: truth (as today) or a timed estimate (r, v) extrapolated between updates; numba kernels take target state arrays instead of the truth index (pn_tgt); truth source bit-equal |
+| TGT-3 | Radar -> RV data link: the radar engine publishes the estimates of the engaged tracks at its updates (with the latency), the truth propagation consumes them; the truth's lead over the radar (10 s, look-ahead 600 s) against an RV guided on a track (hard point); played = headless |
+| TGT-4 | The target track's life: merge (M4: the kept number), reacquisition (D10: the inheriting track), lost / out of the DI (behaviour from TGT-0); an ORT is never a target |
+| TGT-5 | Launch UI: the dialog's targets grouped by source (radar tracks, truth in the TRUTH view, manual later); a track's right click in TAC DISP and RADAR DATA 'Launch RV at T0xx' (KVL-2 aligned on the dialog); the truth object's right click kept in the TRUTH view |
+| TGT-6 | Lines, journals, replay: the OWNSHIP MANOEUVRES line shows the source; operator and radar journal versions bumped; headless replay; dropped by a seek before it (KVL-3) |
+| TGT-7 | Display: the RV's predicted path in the look-ahead copy on the extrapolated track; RV -> target track line; the track's Info 'engaged by n RV' |
+| TGT-8 | Manual tracks as a source: 'manual' reserved in the format and the state supplier, wired when manual tracks exist |
+| TGT-9 | Documentation (RTT specification, Cells_panel 7c, tracking specification, journal, roadmap) and tests (fast named per lot, N3 at the end on the user's call) |
 
 ## 7. Values to decide (proposals, all [D], to accept wholesale or amend)
 

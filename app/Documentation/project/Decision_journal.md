@@ -4591,3 +4591,12 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   ownship's (ship.launches, RVs ship/RV#k); an enemy ship's launches are the scenario's, written in the Scenario
   Editor and flown by the engine, unchanged by a live launch and taking no round of the ownship's cells.
   tests/test_stream.py::test_other_bodies_launch_from_the_scenario_only. DW-4 done (L1-L9).
+- User, 16 December 2026: "5a3, 5a2, 5a, sont testés et ok." RTT-5a (ownship manoeuvres added live), RTT-5a2
+  (the 3D manoeuvre node in the Player, U1-U9 included) and RTT-5a3 (the scenario's manoeuvres edited or taken away
+  live) checked on screen by the user: done. RTT-4 still waits for its on-screen check.
+- User, 16 December 2026: "Les RV doivent pouvoir être lancés sur des objets issus de toutes les sources
+  d'information: truth, radar, voire même piste manuelle quand ça sera implémenté." Steps listed (TGT-0 framing,
+  TGT-1 target reference with its source, TGT-2 guidance on a supplied state, TGT-3 radar -> RV link, TGT-4 the
+  target track's life, TGT-5 launch UI, TGT-6 lines / journals / replay, TGT-7 display, TGT-8 manual tracks,
+  TGT-9 docs and tests; Realtime_truth_specification.md 6.1); KVL-1..4 folded into them (dropped). To recall at
+  the resumption of work; nothing coded.
