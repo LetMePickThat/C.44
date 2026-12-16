@@ -832,7 +832,7 @@ def test_operator_actions_both_kinds_round_trip(tmp_path):
     got = lj.read(jp)["operator"]
     assert [(g["t_s"], g["kind"], g["value"]) for g in got] == [(10.0, "class", "RV"), (12.0, "identity", "hostile"),
                                                                 (20.0, "class", "")]
-    assert lj.JOURNAL_VERSION == 13                    # (RTT-5a: the live events in op.*; RTT-5a3: remove; DW-5d; data link)
+    assert lj.JOURNAL_VERSION == 14                    # (RTT-5a: the live events in op.*; RTT-5a3: remove; DW-5d; data link; uplink)
 
 
 def test_radar_journal_version_7_still_read(tmp_path):
@@ -1013,3 +1013,57 @@ def test_datalink_messages_played_equal_headless(plan_s2, tmp_path):
           "ship": {"launches": [{"n": 2, "t_s": 3.0}]}}
     assert sdl.receivers(sc) == ["A", "S", "G#0", "G#1", "ship/RV#0", "ship/RV#1"]
     assert not sdl.receives(sc, "S/RV#0") and not sdl.receives(sc, "ship") and not sdl.receives(sc, "B")
+
+
+def test_uplink_friendly_positions_reach_the_ship():
+    """Uplink (user, 16 December 2026, U1-U9): each friendly object sends its own position to the ship at every
+    multiple of datalink.uplink_period_s (a link number, never a truth id; the ship and a hostile never send); the
+    noise is seeded by the instant and the sender, so the messages do not depend on how the play is cut; a sender
+    that stops existing ends with a "drop"; the picture received after the latency; the journal (version 14) reads
+    them back."""
+    from types import SimpleNamespace
+    from radar.loop import datalink as dl
+    from radar.loop import journal as lj
+    from sim import datalink as sdl
+    sc = {"meta": {"seed": 7}, "objects": [{"id": "A", "identity": "friendly"}, {"id": "B", "identity": "hostile"},
+                                          {"id": "C", "identity": "friendly"}],
+          "ship": {"launches": [{"n": 1, "t_s": 3.0}]}}
+    assert sdl.senders(sc) == ["A", "C"] and sdl.receivers(sc)[-1] == "ship/RV#0"
+    ts = np.arange(0.0, 21.0)
+    r = np.zeros((len(ts), 4, 3))
+    v = np.zeros_like(r)
+    for row, x0 in ((0, 0.0), (1, 100.0), (2, 200.0), (3, 300.0)):      # rows: ship, A, B, C
+        r[:, row, 0] = x0 + 2.0 * ts
+        v[:, row, 0] = 2.0
+    truth = SimpleNamespace(ids=["ship", "A", "B", "C"], t_s=ts, r_km=r, v_kms=v, complete=True,
+                            readable=lambda t, step=False: t, t_appear_s=np.zeros(4),
+                            t_impact_s=np.array([np.inf, 8.0, np.inf, np.inf]))   # A ends at t = 8 s
+    src = sdl.UplinkSource(lambda: (sc, truth))
+    whole = src.messages_to(20.0)
+    cut = sdl.UplinkSource(lambda: (sc, truth))
+    cut.reset(-1e-6)
+    pieces = []
+    for t in (0.3, 4.6, 4.7, 11.0, 20.0):
+        pieces += cut.messages_to(t)
+    assert pieces == whole                                              # (the same whatever the cut)
+    states = [m for m in whole if m["kind"] == "state"]
+    drops = [m for m in whole if m["kind"] == "drop"]
+    assert {m["sender"] for m in whole} == {1, 2} and all(m["identity"] == "friendly" for m in states)
+    assert [m["t_s"] for m in states if m["sender"] == 2] == [float(k) for k in range(21)]    # (from t = 0, 1 s apart)
+    assert len(drops) == 1 and drops[0]["sender"] == 1 and drops[0]["t_s"] == 8.0
+    assert all(m["t_s"] < drops[0]["t_s"] for m in states if m["sender"] == 1)
+    last = [m for m in states if m["sender"] == 2][-1]
+    err = np.asarray(last["r_km"]) - np.array([300.0 + 2.0 * last["t_s"], 0.0, 0.0])
+    assert 0.0 < np.linalg.norm(err) < 10.0 * sdl.UL_SIGMA_R_KM and last["frame"] == "inertial"
+    pic = dl.UplinkPicture(latency_s=2.0)
+    pic.push(whole)
+    assert pic.at(1.0) == {} and set(pic.at(2.0)) == {1, 2} and pic.summary(2.0) == (2, 0.0)
+    assert set(pic.at(20.0 + 2.0)) == {2}                               # (A dropped)
+    jp = "uplink.radar.npz"
+    import os
+    import tempfile
+    jp = os.path.join(tempfile.mkdtemp(), jp)
+    lj.write(jp, {}, [], [], uplink=whole)
+    back = lj.read(jp)["uplink"]
+    assert back == whole
+    assert lj.read(jp)["datalink"] == []

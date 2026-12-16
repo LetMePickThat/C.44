@@ -317,8 +317,7 @@ the tracker already published each track's picture at its updates (`TrackManager
 coded; no friendly object uses a track yet (the RVs guide on their target's true state: RV-3). D1-D10 accepted
 wholesale ("OK pour le cadrage de la liaison en bloc").
 
-Not in it: no object uses the messages yet (the RVs' guidance on a track stays RV-3); no uplink (friendly objects to
-the ship) and no link between friendly objects; no radio model (range, rate, loss, jamming).
+Not in it: no object uses the messages yet (the RVs' guidance on a track stays RV-3); no link between friendly objects (the uplink, friendly objects to the ship, is U1-U9 below); no radio model (range, rate, loss, jamming).
 
 | Point | Decision | Where |
 |---|---|---|
@@ -342,6 +341,21 @@ kept track's state at the merge's instant); `tests/test_track.py::test_datalink_
 (I1-I3: a verdict changing the identity or the first class sends, one changing neither sends nothing, the operator's
 actions at their instant, an ORT's start a "drop" and its end the state); the pinned journal versions raised to 13 in `test_track.py::test_operator_actions_both_kinds_round_trip` and
 `test_stream.py::test_endless_headless_run_to_the_last_instant_played`.
+
+**Uplink (user, 16 December 2026, U1-U9 accepted wholesale)**: each friendly object sends the ship its own position
+through the link. Logical flow only, no display; the tracker does not use it (no correlation with the radar tracks).
+U1 senders: the friendly objects and group members (`sim/datalink.py senders`: the receivers but the ownship's RVs);
+U2 a state at every multiple of `datalink.uplink_period_s` (1 s [D]); U3 received `datalink.uplink_latency_s` (0 s
+[D]) after it was sent; U4 message `t_s`, `sender`, `kind` ("state" / "drop"), `frame`, `r_km`, `v_kms`,
+`sigma_r_km`, `sigma_v_kms`, `identity`; U5 always inertial (ICRF from the central body's centre: a friendly object
+knows its own orbit; the ship's frame is not needed); U6 the sender's own navigation noise,
+`datalink.uplink_sigma_r_km` 0.01 km and `uplink_sigma_v_kms` 1e-4 km/s [D], 1-sigma per axis, drawn per message
+from a generator seeded by (seed, instant, sender), so the messages do not depend on the play's cut; U7 the sender is a
+link number (1 + its rank in `senders`), never a truth id; U8 a "drop" at the first instant a sender no longer exists;
+U9 the source is the world's (`sim/datalink.py UplinkSource`, reads the truth at each call), the picture the ship's
+(`radar/loop/datalink.py UplinkPicture`: `push`, `at`, `summary`, `reset`), wired in the Player (`set_uplink`,
+`uplink`, `uplink_picture`; `ui/common/radar_process.py`) and in the headless run (`sim/radar_run.py`); radar journal
+version 14 (`ul.*`). Check (fast, named): `tests/test_track.py::test_uplink_friendly_positions_reach_the_ship`.
 
 ## 7. Values to decide (proposals, all [D], to accept wholesale or amend)
 

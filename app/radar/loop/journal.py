@@ -23,6 +23,9 @@ file, sim/radar_run.py).
                   v_kms (3), sigma_r_km, sigma_deg, identity, cls (a "drop": NaN and ""); a journal before version 12
                   is read with none; version 13 (user 16 December 2026): dl.merged_into (a "drop" of a merged
                   track: the kept track's number, else -1; read as -1 before version 13)
+  ul.*            (version 14, uplink, user 16 December 2026) one row per message the friendly objects sent the ship
+                  (radar/loop/datalink.py UL_FIELDS): t_s, sender (link number), kind ("state" / "drop"), frame, r_km (3),
+                  v_kms (3), sigma_r_km, sigma_v_kms, identity (a "drop": NaN and ""); read with none before version 14
 The later steps (confirmations, tracks) add their own tables and raise JOURNAL_VERSION.
 """
 from __future__ import annotations
@@ -35,7 +38,7 @@ import numpy as np
 
 from .interface import INTERFACE_VERSION, Echo, Look
 
-JOURNAL_VERSION = 13             # 2 (RMPv2 R1 e): echo.path_loss_db; 3 (R1 f): det.*; 4 (gap E): det.job, conf.*,
+JOURNAL_VERSION = 14             # 2 (RMPv2 R1 e): echo.path_loss_db; 3 (R1 f): det.*; 4 (gap E): det.job, conf.*,
 #                                  the confirmation looks and their echoes with the others; 5 (gap F): trk.* (the
 #                                  track events), the track update looks with the confirmation looks; 6: det.dir_meas
 #                                  (the measured direction the plot shows, NaN when none; a version 5 journal is read
@@ -48,8 +51,9 @@ JOURNAL_VERSION = 13             # 2 (RMPv2 R1 e): echo.path_loss_db; 3 (R1 f): 
 #                                  (RTT-5a3, 15 December 2026): kind "remove" among them; 11 (DW-5d, 16 December
 #                                  2026): meta.duration_s None for a scenario without an end date (meta.t_end_s the
 #                                  instant the run reached); 12 (data link, 16 December 2026): dl.* (the ship's
-#                                  data link messages); 13 (16 December 2026): dl.merged_into
-_READ_VERSIONS = (5, 6, 7, 8, 9, 10, 11, 12, 13)
+#                                  data link messages); 13 (16 December 2026): dl.merged_into; 14 (16 December
+#                                  2026): ul.* (the uplink's messages)
+_READ_VERSIONS = (5, 6, 7, 8, 9, 10, 11, 12, 13, 14)
 _LOOK_FIELDS = ("look_id", "t_s", "face", "band", "dir_ship", "freq_ghz", "pol", "waveform", "hpbw_deg")
 _ECHO_FIELDS = ("look_id", "range_km", "range_rate_mps", "off_u_deg", "off_v_deg", "rcs_dbsm", "snr_db", "path_loss_db")
 
@@ -74,7 +78,7 @@ _OP_FIELDS = ("t_s", "track", "kind", "value")
 
 def write(path: str, meta: dict, looks: Sequence[Look], echoes: Sequence[Echo], detections: Sequence = (),
           confirm: Sequence[dict] = (), tracks: Sequence[dict] = (), operator: Sequence[dict] = (),
-          datalink: Sequence[dict] = ()) -> None:
+          datalink: Sequence[dict] = (), uplink: Sequence[dict] = ()) -> None:
     z = {"journal_version": np.array(JOURNAL_VERSION), "interface_version": np.array(INTERFACE_VERSION),
          "meta": np.array(json.dumps(meta, default=str, ensure_ascii=False))}
     z["look.look_id"] = np.array([lk.look_id for lk in looks], np.int64)
@@ -123,6 +127,15 @@ def write(path: str, meta: dict, looks: Sequence[Look], echoes: Sequence[Echo], 
     z["dl.identity"] = np.array([str(m.get("identity", "")) for m in datalink], "U16")
     z["dl.cls"] = np.array([str(m.get("cls", "")) for m in datalink], "U32")
     z["dl.merged_into"] = np.array([int(m.get("merged_into", -1)) for m in datalink], np.int64)
+    z["ul.t_s"] = np.array([float(m["t_s"]) for m in uplink], np.float64)
+    z["ul.sender"] = np.array([int(m["sender"]) for m in uplink], np.int64)
+    z["ul.kind"] = np.array([str(m["kind"]) for m in uplink], "U8")
+    z["ul.frame"] = np.array([str(m.get("frame", "")) for m in uplink], "U16")
+    z["ul.r_km"] = np.array([m.get("r_km", nan3) for m in uplink], np.float64).reshape(-1, 3)
+    z["ul.v_kms"] = np.array([m.get("v_kms", nan3) for m in uplink], np.float64).reshape(-1, 3)
+    z["ul.sigma_r_km"] = np.array([float(m.get("sigma_r_km", np.nan)) for m in uplink], np.float64)
+    z["ul.sigma_v_kms"] = np.array([float(m.get("sigma_v_kms", np.nan)) for m in uplink], np.float64)
+    z["ul.identity"] = np.array([str(m.get("identity", "")) for m in uplink], "U16")
     tmp = f"{path}.{os.getpid()}.tmp"
     with open(tmp, "wb") as fh:
         np.savez(fh, **z)
@@ -184,5 +197,13 @@ def read(path: str) -> dict:
                          sigma_r_km=float(z["dl.sigma_r_km"][k]), sigma_deg=float(z["dl.sigma_deg"][k]),
                          identity=str(z["dl.identity"][k]), cls=str(z["dl.cls"][k]))
             dl.append(m)
+        ul = []                                          # (version 14: the uplink; before: none)
+        for k in range(len(z["ul.t_s"]) if "ul.t_s" in z.files else 0):
+            m = {"t_s": float(z["ul.t_s"][k]), "sender": int(z["ul.sender"][k]), "kind": str(z["ul.kind"][k])}
+            if m["kind"] == "state":
+                m.update(frame=str(z["ul.frame"][k]), r_km=[float(a) for a in z["ul.r_km"][k]],
+                         v_kms=[float(a) for a in z["ul.v_kms"][k]], sigma_r_km=float(z["ul.sigma_r_km"][k]),
+                         sigma_v_kms=float(z["ul.sigma_v_kms"][k]), identity=str(z["ul.identity"][k]))
+            ul.append(m)
     return {"meta": meta, "looks": looks, "echoes": echoes, "detections": dets, "confirm": conf, "tracks": trk,
-            "operator": op, "datalink": dl}
+            "operator": op, "datalink": dl, "uplink": ul}

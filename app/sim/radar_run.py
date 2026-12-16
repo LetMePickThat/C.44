@@ -538,6 +538,10 @@ def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
     conf_ecl = np.zeros(4, np.int64)
     trk_ev: list = []                               # gap F: the track events (opened / lost / dropped / level / mode)
     dl_msgs: list = []                              # the data link's messages (radar/loop/datalink.py, D8)
+    ul_msgs: list = []                              # the uplink's messages (sim/datalink.py UplinkSource)
+    from sim.datalink import UplinkSource
+    ul_src = UplinkSource(lambda: (setup.oracle.sc, setup.oracle.truth))
+    ul_src.reset(float(eng.t) - 1e-6)
 
     def op_stop(t_stop: float) -> Tuple[float, bool]:
         """(MANUAL-ID) The actions due now applied; t_stop brought to the next action's instant (True: so brought)."""
@@ -572,6 +576,7 @@ def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
         conf.extend(getattr(seg, "confirm", ()))
         trk_ev.extend(getattr(seg, "track_events", ()))
         dl_msgs.extend(getattr(seg, "datalink", ()))
+        ul_msgs.extend(ul_src.messages_to(float(eng.t)))
         conf_ecl += np.asarray(getattr(seg, "conf_eclipsed", np.zeros(4)), np.int64)[:4]
         lost += np.asarray(getattr(seg, "lost", np.zeros(4)), np.int64)[:4]
         if speed > 0.0:                                    # (paced at x speed at most: the Player's wall time)
@@ -591,6 +596,7 @@ def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
             conf.extend(getattr(seg, "confirm", ()))
             trk_ev.extend(getattr(seg, "track_events", ()))
             dl_msgs.extend(getattr(seg, "datalink", ()))
+            ul_msgs.extend(ul_src.messages_to(float(eng.t)))
             conf_ecl += np.asarray(getattr(seg, "conf_eclipsed", np.zeros(4)), np.int64)[:4]
             lost += np.asarray(getattr(seg, "lost", np.zeros(4)), np.int64)[:4]
             if t_k is not None and t_k < end[0] - 1e-9 and not by_op:
@@ -614,6 +620,7 @@ def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
         conf.extend(getattr(seg, "confirm", ()))
         trk_ev.extend(getattr(seg, "track_events", ()))
         dl_msgs.extend(getattr(seg, "datalink", ()))
+        ul_msgs.extend(ul_src.messages_to(float(eng.t)))
         conf_ecl += np.asarray(getattr(seg, "conf_eclipsed", np.zeros(4)), np.int64)[:4]
         lost += np.asarray(getattr(seg, "lost", np.zeros(4)), np.int64)[:4]
         why = None
@@ -646,7 +653,7 @@ def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
         rt.close()
     rp, sp = lj.radar_path(setup.path), scoring_path(setup.path)
     op_done.extend(ops.apply_due(eng))
-    lj.write(rp, meta, looks, echoes, dets, conf, trk_ev, sorted(op_done, key=lambda e: e["t_s"]), dl_msgs)
+    lj.write(rp, meta, looks, echoes, dets, conf, trk_ev, sorted(op_done, key=lambda e: e["t_s"]), dl_msgs, ul_msgs)
     write_scoring(sp, meta, setup.oracle.scoring)
     return rp, sp
 

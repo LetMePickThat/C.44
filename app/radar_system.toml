@@ -804,6 +804,11 @@ hostile = { value = 1.0, unit = "-", status = "D", source = "6.4-DI threat model
 
 [datalink]          # the ship's notional data link (radar/loop/datalink.py, D1-D10 accepted by the user on 16 Dec 2026): every live track sent to every friendly object, no range / loss / rate limit
 latency_s = { value = 0.0, unit = "s", status = "D", source = "datalink D3 (user, 16 December 2026): a track message sent at t is received at t + this; 0 while no friendly object consumes it (RV-3 decides against the truth's lead sim.stream.lead_s)", date = "2026-12-16" }
+# The uplink (friendly objects -> the ship, U1-U9 accepted by the user on 16 Dec 2026): each friendly object sends its own position
+uplink_period_s = { value = 1.0, unit = "s", status = "D", source = "uplink U2 (user, 16 December 2026): a friendly object sends its own state at every multiple of this period (a position is sent periodically, unlike the radar tracks)", date = "2026-12-16" }
+uplink_latency_s = { value = 0.0, unit = "s", status = "D", source = "uplink U3 (user, 16 December 2026): an uplink message sent at t is received at t + this, as datalink.latency_s", date = "2026-12-16" }
+uplink_sigma_r_km = { value = 0.01, unit = "km", status = "D", source = "uplink U6 (user, 16 December 2026): the sender's own navigation (GNSS / stellar class, 2050-2060): 1-sigma per axis added to its true position, drawn per message", date = "2026-12-16" }
+uplink_sigma_v_kms = { value = 0.0001, unit = "km/s", status = "D", source = "uplink U6 (user, 16 December 2026): 1-sigma per axis added to its true velocity, drawn per message", date = "2026-12-16" }
 
 # The ship's identity (user, 13 December 2026): its name and its code; the radar's tracks are numbered AAxxxx, AA the
 # code, xxxx the track's unique number (shown only: the engine, journals and exports keep the number). Not a radar

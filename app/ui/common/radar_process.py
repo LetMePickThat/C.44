@@ -175,6 +175,8 @@ def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid
         tp = tables_cache_path(setup.plan_cache)
         send("progress", "look tables and engine", -1.0)
         player = RadarPlayer(lambda: FastEngine(setup.inputs, setup.mission, seed=setup.seed, tables_path=tp))
+        from sim.datalink import UplinkSource        # (uplink: the friendly objects' own positions, truth read at each call)
+        player.set_uplink(UplinkSource(lambda: (setup.oracle.sc, setup.oracle.truth)))
         # (the mission plans at their instants; without them RULES LIGHT online: Mission_plans_specification.md)
         replanner = setup.replanner(background=True)
         if setup.model == "realtime":                  # (RT-6: the live plan of the start adopted here)
@@ -302,6 +304,7 @@ def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid
     plan_sent = None
     replan_sent = None
     drift_sent = (None, None)
+    uplink_sent: dict = {}                           # (uplink: the friendly objects' messages last sent)
     last_rec = None
     check_wall = time.perf_counter()
     try:
@@ -403,6 +406,9 @@ def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid
                 exp = player.drain_export()
                 if exp["plots"] or exp["conf"] or exp["status"] or exp.get("tracks") is not None:
                     data["export"] = exp
+                pic = player.uplink_picture(t)              # (uplink: sent when it changed)
+                if pic != uplink_sent:
+                    uplink_sent = data["uplink"] = pic
                 if t > t_sent:
                     base, d, rng, face, b0, b1 = player.beams_started(t_sent, t)
                     t_sent = t

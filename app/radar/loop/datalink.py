@@ -45,6 +45,8 @@ KINDS = ("state", "drop")
 class LinkPicture:
     """The tracks a receiver holds from the link (the same for every receiver: D1, a broadcast without loss)."""
 
+    KEY = "track"                                             # the message field that numbers what is held
+
     def __init__(self, latency_s: float = LATENCY_S) -> None:
         self.latency_s = float(latency_s)
         self.reset()
@@ -69,9 +71,9 @@ class LinkPicture:
         while k < len(self._pending) and self._pending[k][0] <= t + 1e-12:
             m = self._pending[k][2]
             if m["kind"] == "drop":
-                self._now.pop(int(m["track"]), None)
+                self._now.pop(int(m[self.KEY]), None)
             else:
-                self._now[int(m["track"])] = m
+                self._now[int(m[self.KEY])] = m
             self.t_last = float(m["t_s"])
             k += 1
         del self._pending[:k]
@@ -86,3 +88,20 @@ class LinkPicture:
         """(tracks held, sent instant of the last message received) at t."""
         self._apply(float(t))
         return len(self._now), self.t_last
+
+
+# ----------------------------------------------------------------------------- the uplink (friendly objects -> the ship)
+UL_LATENCY_S = float(P.get("datalink.uplink_latency_s"))
+UL_FIELDS = ("t_s", "sender", "kind", "frame", "r_km", "v_kms", "sigma_r_km", "sigma_v_kms", "identity")
+
+
+class UplinkPicture(LinkPicture):
+    """(Uplink U1-U9, user 16 December 2026) What the ship holds from the friendly objects' own messages: a message
+    {"t_s", "sender", "kind": "state" | "drop", "frame", "r_km", "v_kms", "sigma_r_km", "sigma_v_kms", "identity"}
+    per sender (a link number, never a truth id), received uplink_latency_s after it was sent. at(t): the latest
+    state of each sender received by t (sender number -> message); summary(t); reset() at a seek. Nothing reads it
+    yet: the tracker does not correlate it with the radar tracks."""
+    KEY = "sender"
+
+    def __init__(self, latency_s: float = UL_LATENCY_S) -> None:
+        super().__init__(latency_s)

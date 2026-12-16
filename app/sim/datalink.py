@@ -9,12 +9,32 @@ radar/loop/datalink.py, which never sees a truth id).
                             never the ship itself, never an RV launched by another ship (even a friendly one)
   receivers(sc)             the ids of the scenario's receivers, in its order (objects, group members, the
                             ownship's RVs); a body receives once it is there (the view shows it only then)
+
+The uplink (friendly objects -> the ship, U1-U9, user 16 December 2026):
+  senders(sc)               the friendly objects and group members (the receivers but the ownship's RVs, which the
+                            ship controls); the link number of a sender is 1 + its rank in this list (U7: the radar
+                            side never sees a truth id)
+  UplinkSource              the messages the senders emit: at every multiple of datalink.uplink_period_s, a "state" per
+                            sender that exists (its true position and velocity, ICRF from the central body's centre, plus
+                            its own navigation noise: sigmas datalink.uplink_sigma_*), a "drop" at the first instant
+                            it no longer exists. Pure in the instant (the noise seeded by seed, instant and sender), so
+                            the same messages played and headless, whatever the steps' cut. The tracker does not use them.
 """
 from __future__ import annotations
 
-from typing import List, Optional
+from typing import Callable, List, Optional, Tuple
 
+import numpy as np
+
+from infra.params import P
+from truth import geometry as geo
 from truth import scenario as scn
+from truth.propagate import TruthAhead
+
+SEED_UPLINK = 600000                 # generator stream of the uplink's noise (navigation: 400000.., 500000..)
+UL_PERIOD_S = float(P.get("datalink.uplink_period_s"))
+UL_SIGMA_R_KM = float(P.get("datalink.uplink_sigma_r_km"))
+UL_SIGMA_V_KMS = float(P.get("datalink.uplink_sigma_v_kms"))
 
 
 def receives(sc: Optional[dict], oid: str, group: Optional[str] = None) -> bool:
@@ -35,3 +55,64 @@ def receivers(sc: Optional[dict]) -> List[str]:
             out += [f"{g['id']}#{k}" for k in range(g["n"])]
     out += [kid for kid, owner, _j, _la in scn.launched_rvs(sc) if owner == "ship"]
     return out
+
+
+def senders(sc: Optional[dict]) -> List[str]:
+    """(Uplink U1) The friendly objects and group members, in the scenario's order."""
+    if not sc:
+        return []
+    mine = {kid for kid, owner, _j, _la in scn.launched_rvs(sc) if owner == "ship"}
+    return [x for x in receivers(sc) if x not in mine]
+
+
+class UplinkSource:
+    """(Uplink U2-U9) The friendly objects' messages. world() -> (sc, truth), read at each call (a truth stream's
+    record grows); messages_to(t) the messages of the instants after the last asked up to t, ordered by instant then
+    sender; reset(t0) starts again after t0 (a seek). The fields are radar/loop/datalink.UL_FIELDS."""
+
+    def __init__(self, world: Callable[[], Tuple[dict, object]], period_s: float = UL_PERIOD_S,
+                 sigma_r_km: float = UL_SIGMA_R_KM, sigma_v_kms: float = UL_SIGMA_V_KMS) -> None:
+        self.world = world
+        self.period_s, self.sigma_r_km, self.sigma_v_kms = float(period_s), float(sigma_r_km), float(sigma_v_kms)
+        self.reset(-1e-6)
+
+    def reset(self, t0: float) -> None:
+        self._k = int(np.floor(float(t0) / self.period_s + 1e-9))      # the last instant index done
+
+    def _exists(self, truth, rows: List[int], t: float) -> np.ndarray:
+        if t < 0.0 or not rows:
+            return np.zeros(len(rows), bool)
+        r, _v = geo.states_at(truth, t)
+        return np.isfinite(r[rows, 0])
+
+    def messages_to(self, t1: float) -> List[dict]:
+        sc, truth = self.world()
+        who = senders(sc)
+        out: List[dict] = []
+        if not who:
+            self._k = max(self._k, int(np.floor(float(t1) / self.period_s + 1e-9)))
+            return out
+        rows = [truth.ids.index(o) for o in who if o in truth.ids]
+        link = [n + 1 for n, o in enumerate(who) if o in truth.ids]
+        seed = int(sc["meta"]["seed"])
+        last = int(np.floor(float(t1) / self.period_s + 1e-9))
+        for k in range(self._k + 1, last + 1):
+            t = k * self.period_s
+            try:
+                here = self._exists(truth, rows, t)
+                before = self._exists(truth, rows, t - self.period_s)
+                r, v = geo.states_at(truth, t)
+            except TruthAhead:
+                break                                       # (the record does not reach t yet: the next call)
+            for j, (row, n) in enumerate(zip(rows, link)):
+                if here[j]:
+                    g = np.random.default_rng([seed, SEED_UPLINK, k, n])
+                    dr, dv = self.sigma_r_km * g.standard_normal(3), self.sigma_v_kms * g.standard_normal(3)
+                    out.append({"t_s": float(t), "sender": n, "kind": "state", "frame": "inertial",
+                                "r_km": [float(a) for a in r[row] + dr], "v_kms": [float(a) for a in v[row] + dv],
+                                "sigma_r_km": self.sigma_r_km, "sigma_v_kms": self.sigma_v_kms,
+                                "identity": "friendly"})
+                elif before[j]:
+                    out.append({"t_s": float(t), "sender": n, "kind": "drop"})
+            self._k = k
+        return out
