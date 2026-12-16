@@ -1217,6 +1217,27 @@ def test_link_level_is_imposed_while_the_association_lives():
     assert not v.link_level and tm.cms.linked == {0: "friendly"}    # (the identity kept, UL-KEEP)
 
 
+def test_datalink_state_carries_the_velocity_sigma(tmp_path):
+    """DL-SIGV (user, 16 December 2026, V1-V5): a "state" message carries sigma_v_kms = sqrt(trace(P_vv) / 3) of the
+    state sent; the radar journal (version 16) reads it back; a journal before version 16 reads NaN."""
+    import math
+    from radar.loop import journal as lj
+    tm, x = _corr_tm()
+    p = tm.tracks[0].p
+    p[3:6, 3:6] = np.diag([4e-6, 1e-6, 1e-6])
+    tm._publish(tm.tracks[0], 0.0)
+    m = tm.drain_link()[-1]
+    assert m["sigma_v_kms"] == pytest.approx(math.sqrt(6e-6 / 3.0))
+    jp = str(tmp_path / "v.radar.npz")
+    lj.write(jp, {}, [], [], datalink=[m])
+    assert lj.read(jp)["datalink"][0]["sigma_v_kms"] == pytest.approx(m["sigma_v_kms"])
+    d = dict(np.load(jp))
+    d.pop("dl.sigma_v_kms")
+    d["journal_version"] = np.array(15)
+    np.savez(jp, **d)
+    assert math.isnan(lj.read(jp)["datalink"][0]["sigma_v_kms"])
+
+
 def test_datalink_up_off_sends_nothing_and_on_sends_every_live_track():
     """DATALINK UP (user, 16 December 2026): off, the tracker sends no state and no drop; on again, the state of every
     live track at once (an ORT never)."""

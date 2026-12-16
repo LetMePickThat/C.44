@@ -4757,3 +4757,10 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   matches" N8). `Verdict.link_level`. Radar journal v15 (`ul.level`, -1: none) (N2). Info: track `level: L2 (from LNK nn)`
   (N10), LNK object `level: L2 (sent)`. MODEL_VERSION V6.63.0 (all cached cases invalidated).
   test_link_level_is_imposed_while_the_association_lives; test_uplink_friendly_positions_reach_the_ship checks the level.
+- Data link content (user, 16 December 2026): the track's level, its tracking mode, its RCS and its link association
+  are NOT sent to the friendly objects (useless for the game); the velocity's sigma is. Receivers of the ship's tracks
+  stay the friendly objects and the ownship's RVs (friendly ships' RVs do not receive; network membership from the
+  identity: "useless for a video game").
+- DL-SIGV (user, 16 December 2026, V1-V5 accepted): a "state" message carries `sigma_v_kms`, the velocity's 1-sigma per
+  axis, sqrt(trace(P_vv) / 3) of the state sent (km/s, frame-free, the uplink's convention); radar journal v16
+  (`dl.sigma_v_kms`, NaN before); no display. MODEL_VERSION V6.63.1. test_datalink_state_carries_the_velocity_sigma passed.

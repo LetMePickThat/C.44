@@ -322,6 +322,25 @@
       "target": "ship"
      }
     ]
+   },
+   {
+    "id": "FRIEND-1",
+    "class": "SHIP",
+    "t_appear_s": 0.0,
+    "state": {
+     "type": "relative",
+     "range_km": 1000.0,
+     "phi_deg": 47.0,
+     "eps_deg": 90.0,
+     "frame": "ship",
+     "v_close_mps": 0.0,
+     "v_transverse_mps": [
+      24.0,
+      0.0
+     ]
+    },
+    "manoeuvres": [],
+    "identity": "friendly"
    }
   ],
   "groups": []

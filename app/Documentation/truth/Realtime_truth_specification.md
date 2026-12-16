@@ -377,6 +377,11 @@ reported to the CMS; the radar's own filter goes on beside it, only for the asso
 `tests/test_track.py::test_uplink_objects_are_associated_with_their_radar_track`,
 `::test_uplink_association_one_to_one_follows_drop_and_merge`.
 
+Velocity sigma (DL-SIGV, user 16 December 2026; V6.63.1): a "state" message of the ship's data link also carries
+`sigma_v_kms` (1-sigma per axis, sqrt(trace(P_vv) / 3), km/s), radar journal v16 `dl.sigma_v_kms`. The level, the tracking
+mode, the RCS and the link association are not sent (user: useless for the game). Check (fast, named):
+`tests/test_track.py::test_datalink_state_carries_the_velocity_sigma`.
+
 Identity kept (UL-KEEP, user 16 December 2026, K1-K9; V6.62.0): an associated track keeps the identity its link gave once
 the link stops sending (a drop, DWN off), for the track's life (`TrackManager.link_ident`, still the CMS's own through
 `cms.linked`; the operator's overrides); lost when the track no longer matches a link still sending; a new link's

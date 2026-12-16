@@ -15,7 +15,9 @@ every track its radar holds.
   D4  a "state" message: track number, sent instant t_s, estimate instant t_est_s (= t_s: the state extrapolated to
       the sent instant by the tracker's model, user 16 December 2026), position and velocity in inertial
       axes (ICRF) from the central body's centre when the navigation gives the ship's orbit (frame "inertial"), else
-      from the ship (frame "ship"), sigma_r_km, sigma_deg, the identity and the most probable class the CMS gives;
+      from the ship (frame "ship"), sigma_r_km, sigma_deg, sigma_v_kms (DL-SIGV, user 16 December 2026: the
+      velocity's 1-sigma per axis, sqrt(trace(P_vv) / 3), as the uplink's), the identity and the most probable class
+      the CMS gives;
       a "drop" message: the track ended (lost, dropped, merged) or became an own RV track; merged_into the kept
       track's number when it was merged, else -1.
   D5  every live track except the own RV tracks (ORT).
@@ -37,8 +39,8 @@ from typing import Dict, Iterable, List, Optional, Tuple
 from infra.params import P
 
 LATENCY_S = float(P.get("datalink.latency_s"))
-MSG_FIELDS = ("t_s", "track", "kind", "t_est_s", "frame", "r_km", "v_kms", "sigma_r_km", "sigma_deg", "identity",
-              "cls", "merged_into")
+MSG_FIELDS = ("t_s", "track", "kind", "t_est_s", "frame", "r_km", "v_kms", "sigma_r_km", "sigma_deg", "sigma_v_kms",
+              "identity", "cls", "merged_into")
 KINDS = ("state", "drop")
 
 

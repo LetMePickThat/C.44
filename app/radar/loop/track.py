@@ -290,6 +290,11 @@ class TrackManager:
         return math.degrees(math.sqrt(trans) / max(r, 1e-9))
 
     @staticmethod
+    def _vel_sigma_kms(p: np.ndarray) -> float:
+        """(DL-SIGV, user 16 December 2026, V1) The velocity's 1-sigma per axis: sqrt(trace(P_vv) / 3), frame-free."""
+        return math.sqrt(max(float(np.trace(p[3:6, 3:6])), 0.0) / 3.0)
+
+    @staticmethod
     def _range_sigma_km(x: np.ndarray, p: np.ndarray) -> float:
         d = x[0:3] / max(float(np.linalg.norm(x[0:3])), 1e-9)
         return math.sqrt(max(float(d @ p[0:3, 0:3] @ d), 0.0))
@@ -481,6 +486,7 @@ class TrackManager:
         self.link.append({"t_s": float(t_pub), "track": int(tr.tid), "kind": "state", "t_est_s": float(t_pub),
                           "frame": frame, "r_km": [float(a) for a in r], "v_kms": [float(a) for a in v],
                           "sigma_r_km": self._range_sigma_km(x, p), "sigma_deg": self._ang_sigma_deg(x, p),
+                          "sigma_v_kms": self._vel_sigma_kms(p),                  # (DL-SIGV)
                           "identity": str(tr.cms_identity), "cls": self._sent_view(tr)[1]})
 
     @staticmethod
