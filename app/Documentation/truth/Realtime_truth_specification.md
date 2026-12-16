@@ -253,7 +253,7 @@ As built (RTT-3 and RTT-4, 15 December 2026, user: RTT-2/3/4 autonomously, choic
 | RTT-5a | The ownship's manoeuvres (propulsive, attitude) injected during the play (3.6), journalled, replayed headless | the truth before t_event unchanged; played = headless |
 | RTT-5a2 | The editor's manoeuvre node in the Player's global view to place or edit a live manoeuvre (draft, judged horizon as the earliest instant), harmonised with the UI | draft = event; on screen (user) |
 | RTT-5a3 | The scenario's own manoeuvres in OWNSHIP MANOEUVRES, taken away or edited live (REMOVE events; a burn under way cut short); the Player writes no operator file | removed = the scenario without it, to the bit |
-| RTT-5b | The ownship's RV launch injected during the play (cells consumed) | the same |
+| RTT-5b | The ownship's RV launch injected during the play (cells consumed) | the same; through the dynamic world DW-1..DW-5: DW-4 done 16 December 2026 (launch dialog, lines, cells, 1 s preparation; `game_ui/Cells_panel.md` 7b-7c), DW-5 left |
 
 KVL-1..4 follow, as planned.
 

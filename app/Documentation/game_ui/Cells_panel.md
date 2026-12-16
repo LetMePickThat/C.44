@@ -5,8 +5,8 @@ here are marked **[D]**: accepted by the user on 13 December 2026, the demo scen
 and colours taken from the user's prototype image.
 
 The panel is a display of the ship's launch cells in the Radar Mission Player: the player follows the inventory of
-the cells during a scenario. No launcher or weapon model exists. The inventory is static, read from the scenario;
-hooks let a later model change the cells.
+the cells during a scenario. The loadout is read from the scenario; since DW-4 (16 December 2026) the ownship's
+launches consume it (section 7b) and the Player launches RVs (section 7c).
 
 **Input:** the optional `ship.cells` block of the scenario. **Outputs:** the panel, and the detail of a clicked cell in
 the Info box. Nothing is written, and the radar and the simulation do not read the block.
@@ -22,6 +22,7 @@ the Info box. Nothing is written, and the radar and the simulation do not read t
 | V4 | Player: box above RADAR STATUS, data path, click to Info | done |
 | V5 | Demo scenario | dropped (user, 13 December 2026); a demo loadout was then put in TEST_MOON_MASS_RAID (section 6) |
 | V6 | Colour page, final specification | done |
+| DW-4 | The cells a ship state, launches from the Player (L1-L9), 1 s preparation (P1-P8), 256 cells, default loadout | done 16 December 2026 |
 
 Work branch: `vls-panel`, merged into `main` on 13 December 2026 (`6e0a1af`). Tests (`tests/test_cells.py`): 17
 passed on 14 December 2026 (after the VLS -> cells rename). Checked by eye only, offscreen: the panel at three widths,
@@ -89,6 +90,7 @@ All colours are tokens of `ui/theme/tokens.py`.
 | `in_use` | amber border and dark amber fill **[D]** | `CAUTION`, `CAUTION_FILL` | no **[D]** |
 | `fault` | red border and dark red fill **[D]** | `WARNING`, `WARNING_FILL` | no **[D]** |
 | `assigned` | dark cyan fill, cyan border (13 Dec 2026: the border alone too faint) | `FOCUS_FILL` #114a5c, `FOCUS` | yes |
+| in preparation (a place, not a cell state; P1-P8) | amber fill and frame on the places a launch not left yet will empty | `CAUTION_FILL`, `CAUTION` | no |
 
 ## 4. Loads, drawing and summary (simplified by the user, 13 December 2026)
 
@@ -152,6 +154,22 @@ inventory.
   (`live_events.effective_t`), then leaves after the preparation.
 - L9: only the ownship launches from the Player; the other bodies' launches are the scenario's (Scenario Editor),
   flown by the engine, and never take the ownship's rounds.
+
+## 7c. Launching from the Player (DW-4 L1, L2, L7; user 16 December 2026)
+
+- Two ways in, offered with the live truth and the radar ready: the key "Launch..." in OWNSHIP MANOEUVRES' row
+  (Add / Edit / Cancel / Launch; the dialog on the view's selection) and "Launch RV at <object>" on a truth object's
+  right click (TRUTH view; never the ownship nor its own RVs). One dialog at a time; asked again it comes forward
+  with the new target.
+- The dialog (`ui/common/launch_dialog.py`, not modal): the number of RVs (at most the rounds left; no cells block:
+  up to 1024), the target among the bodies an ownship launch may aim at (objects, group members, the other ships'
+  RVs), now (read at Apply) or later. No block choice: the system picks it (`block` "auto"). Apply refused only
+  for no target or more RVs than rounds left; the engine checks the rest.
+- A launch is a line of OWNSHIP MANOEUVRES ("LAUNCH n RV -> target", at its departure, its mark on the path),
+  cancellable until it leaves; cancelled it stays in the run marked so (its RVs never leave, the later RVs keep
+  their numbers, no round taken).
+- Its RVs become own RV tracks (ORT) for the CMS: `Documentation/tracking/Tracking_domain_specification.md`,
+  section 8.
 
 ## 8. Open points
 
