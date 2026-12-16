@@ -4633,3 +4633,16 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   fields bounded at 1e9 s without an end date (a widget range, as scenario_tab._duration). Check:
   tests/test_stream.py::test_endless_scenario_editor_preview_is_bounded (bit-equal to the preview bounded at
   3600 s); tests/test_sim.py::test_pnr_frame_and_node_preview. On-screen check by the user pending.
+- DW-5d (user, 16 December 2026: "Finir en autonome tous les points liés à ce chantier. Exécuter les tests
+  nécessaires automatiquement."): F8 as accepted named operator file version 6 and the last instant played written
+  in it; the file was at version 6 already (kind "at", 15 December 2026) and the Player writes none (M8). Amended
+  and done autonomously as proposed: F8a the operator log keeps t_played_s (a running maximum through
+  RadarPlayer.advance_to, brought back by truncate on a seek), file version 7 (versions 1-6 read, t_played_s
+  None); F8b sim/radar_run.run of a scenario without an end date stops at t_end_s, else at the operator file's
+  t_played_s, else is refused; F8c radar journal version 11 (meta.duration_s None, meta.t_end_s the instant
+  reached; no reader of meta.duration_s to adapt); F8d the Player still writes no operator file. MODEL_VERSION not
+  raised (a bounded scenario's results unchanged to the bit). Checks: tests/test_stream.py::
+  test_endless_headless_run_to_the_last_instant_played; tests/test_track.py::
+  test_operator_actions_both_kinds_round_trip (its pinned versions raised to 7 / 11); the DW-5a/b/c tests and
+  tests/test_loop.py::test_player_clock_to_engine_adapter passed again. Documentation: Realtime_truth_specification
+  section 6.2. DW-5 left: the user's on-screen check of DW-5c.

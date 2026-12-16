@@ -317,7 +317,14 @@ class RadarPlayer:
     # ------------------------------------------------------------------------------------------------- advance
     def advance_to(self, t_target: float, budget_s: Optional[float] = None) -> float:
         """Played steps up to t_target, stopped early when budget_s of wall time is spent (the clock then slows
-        down); the instant reached."""
+        down); the instant reached (kept by the operator log as the last instant played, DW-5d F8a)."""
+        t = self._advance_to(t_target, budget_s)
+        op = getattr(self, "operator", None)
+        if op is not None:
+            op.played(t)
+        return t
+
+    def _advance_to(self, t_target: float, budget_s: Optional[float] = None) -> float:
         # the lock taken step by step, not for the whole budget (display speed, user 12 December 2026): the display's
         # reads (plots, beams, counters) waited up to a whole tick, 350 ms at x100; a step is whole under the lock,
         # a plan swapped between two steps is followed (self._eng read again), a restart ends the tick

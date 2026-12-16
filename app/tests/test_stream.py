@@ -218,6 +218,47 @@ def test_endless_scenario_editor_preview_is_bounded():
     _same(got, pv.preview(bounded))
 
 
+def test_endless_headless_run_to_the_last_instant_played(tmp_path, monkeypatch):
+    """DW-5d (user, 16 December 2026, F8a-F8c): the operator log keeps the last instant played (a running maximum,
+    brought back by a seek), its file version 7 carries it and a version 6 file reads without it; a headless run of a
+    scenario without an end date, given no t_end_s, stops at the operator file's last instant played; its radar
+    journal (version 11) has meta.duration_s None and meta.t_end_s that instant."""
+    import copy
+    import json
+    import shutil
+    from radar.estimate import rules
+    from radar.loop import journal as lj, operator as lop
+    from sim import radar_run as rr
+    log = lop.OperatorLog()
+    assert log.t_played_s is None
+    log.played(100.0)
+    log.played(50.0)
+    assert log.t_played_s == 100.0
+    log.truncate(80.0)
+    assert log.t_played_s == 80.0
+    old = tmp_path / "old.operator.json"
+    old.write_text(json.dumps({"version": 6, "actions": []}), encoding="utf-8")
+    assert lop.OperatorLog.load(str(old)).t_played_s is None
+    monkeypatch.setattr(rules, "plan", lambda m, kind=None, **kw: {"sectors": [], "verdict": {"state": "OK"},
+                                                                    "planner": {"kind": kind}})
+    src = str(tmp_path / "TEST_MOON_RV_ATTACK.json")
+    shutil.copy(os.path.join(APP, "scenarios", "TEST_MOON_RV_ATTACK.json"), src)
+    doc = document.load(src)
+    doc.scenario = copy.deepcopy(doc.scenario)
+    doc.scenario["meta"]["duration_s"] = None
+    wp = str(tmp_path / "endless.json")
+    document.save(wp, doc, check=False)
+    played = lop.OperatorLog(t_played_s=6.0)
+    op = str(tmp_path / "endless.operator.json")
+    played.save(op)
+    d = json.loads(open(op, encoding="utf-8").read())
+    assert d["version"] == lop.OPERATOR_FILE_VERSION == 7 and d["t_played_s"] == 6.0
+    rp, _sp = rr.run(wp, model="light_online", stream=True, operator=op)
+    jr = lj.read(rp)
+    assert jr["meta"]["duration_s"] is None and abs(float(jr["meta"]["t_end_s"]) - 6.0) < 1e-9
+    assert lj.JOURNAL_VERSION == 11
+
+
 def test_dynamic_world_in_shared_generations():
     """DW-2 (dynamic world, G4): a shared record with its geometry, whose time axis grows and which takes rows added
     during the play: each change a new generation; a reader in another process follows it (the new ids, the whole

@@ -483,9 +483,13 @@ def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
             stage_cb(f"{len(live)} live event(s) of the ownship in the operator actions: truth propagated as the run "
                      f"goes (--stream)")
     setup = prepare(path, progress_cb, stage_cb, seed, model=model, stream=stream)
-    if t_end_s is None and not math.isfinite(setup.duration_s):
-        raise RadarRunError(f"{os.path.basename(path)}: the scenario has no end date: a headless run needs its end "
-                            f"instant (t_end_s)")                # (DW-5b; DW-5d: the last instant played)
+    if t_end_s is None and not math.isfinite(setup.duration_s):   # (DW-5b; DW-5d F8b: the last instant played)
+        if ops.t_played_s is None:
+            raise RadarRunError(f"{os.path.basename(path)}: the scenario has no end date: a headless run needs its "
+                                f"end instant (t_end_s, or the operator file's last instant played)")
+        t_end_s = ops.t_played_s
+        if stage_cb:
+            stage_cb(f"no end date: run to the last instant played, {t_end_s:g} s (operator file)")
     world = setup.world
     op_done: list = []
     if live:                                         # (RTT-5a: in the truth from the start, the same truth as played:

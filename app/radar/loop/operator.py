@@ -28,6 +28,9 @@ are operator actions of the truth, not of the engine: an entry {"t_s": the effec
 "value": "", "event": the event}; record_event / remove_event (a cancel of one not played yet: as if never taken),
 events() in their numbering order. apply_due and next_at pass over them (the headless run applies them to the truth
 stream from the start, sim/radar_run.run: the same truth, so the same result). File version 3.
+DW-5d (user, 16 December 2026, F8a): t_played_s, the last instant played (the Player's engine, played(); a seek back
+brings it back with the actions, truncate); a headless run of a scenario without an end date stops there when no
+t_end_s is given (sim/radar_run.run, F8b). File version 7 ("t_played_s"; None in a file of versions 1-6).
 """
 from __future__ import annotations
 
@@ -35,13 +38,14 @@ import json
 import os
 from typing import Dict, List, Optional, Sequence
 
-OPERATOR_FILE_VERSION = 6        # 1 (MANUAL-ID): {"t_s", "track", "identity"}; 2 (MANUAL-CHAR): {"t_s", "track",
+OPERATOR_FILE_VERSION = 7        # 1 (MANUAL-ID): {"t_s", "track", "identity"}; 2 (MANUAL-CHAR): {"t_s", "track",
 #                                  "kind", "value"} (a version 1 file is read as identities); 3 (RTT-5a): the
 #                                  ownship's live events (kinds TRUTH_KINDS, with "event"); 4 (RTT-5a3, 15 December
 #                                  2026): kind "remove" (an item of the run taken away, truth/live_events.REMOVE);
 #                                  5 (DW-3, dynamic world): kinds "launch", "object", "group" (bodies added); 6 (user,
-#                                  15 December 2026): kind "at" (Force / Prohibit Active Tracking)
-_READ_VERSIONS = (1, 2, 3, 4, 5, 6)
+#                                  15 December 2026): kind "at" (Force / Prohibit Active Tracking); 7 (DW-5d, 16
+#                                  December 2026): "t_played_s", the last instant played
+_READ_VERSIONS = (1, 2, 3, 4, 5, 6, 7)
 KINDS = ("identity", "class", "at")   # "at" (user, 15 December 2026): value "force" / "prohibit" / "" (removed)
 TRUTH_KINDS = ("manoeuvre", "attitude", "remove", "launch", "object", "group")   # RTT-5a: truth/live_events.KINDS;
 #                                  RTT-5a3: REMOVE; DW-3: live_events.SPAWN_KINDS (bodies added during the play)
@@ -93,9 +97,16 @@ def apply(eng, tid: int, value: Optional[str], kind: str = "identity") -> bool:
 class OperatorLog:
     """The operator's actions of a play, in the order of their instants (module text)."""
 
-    def __init__(self, entries: Sequence[dict] = ()) -> None:
+    def __init__(self, entries: Sequence[dict] = (), t_played_s: Optional[float] = None) -> None:
         self.entries: List[dict] = sorted((_normal(e) for e in entries), key=lambda e: e["t_s"])
         self._next = 0                                 # (headless) the first action not applied yet
+        self.t_played_s = None if t_played_s is None else float(t_played_s)   # (DW-5d F8a: the last instant played)
+
+    def played(self, t_s: float) -> None:
+        """DW-5d (F8a): the play reached t_s (the last instant played kept: a running maximum)."""
+        t = float(t_s)
+        if self.t_played_s is None or t > self.t_played_s:
+            self.t_played_s = t
 
     def record(self, t_s: float, tid: int, value: Optional[str], kind: str = "identity") -> dict:
         e = entry(t_s, tid, value, kind)
@@ -125,6 +136,8 @@ class OperatorLog:
         """A seek to t_s: the actions of later instants dropped."""
         self.entries = [e for e in self.entries if e["t_s"] <= float(t_s) + _EPS_S]
         self._next = min(self._next, len(self.entries))
+        if self.t_played_s is not None:                # (DW-5d: the play goes on from t_s)
+            self.t_played_s = min(self.t_played_s, float(t_s))
 
     def state_at(self, t_s: float, kind: str = "identity") -> Dict[int, str]:
         """The manual identities (kind "identity") or classes (kind "class") in force at t_s (the last action of that
@@ -166,7 +179,8 @@ class OperatorLog:
     def save(self, path: str) -> None:
         tmp = f"{path}.{os.getpid()}.tmp"
         with open(tmp, "w", encoding="utf-8") as fh:
-            json.dump({"version": OPERATOR_FILE_VERSION, "actions": self.entries}, fh, indent=1)
+            json.dump({"version": OPERATOR_FILE_VERSION, "t_played_s": self.t_played_s, "actions": self.entries},
+                      fh, indent=1)
         os.replace(tmp, path)
 
     @classmethod
@@ -176,4 +190,4 @@ class OperatorLog:
         if int(d.get("version", 0)) not in _READ_VERSIONS:
             raise ValueError(f"{path}: operator file version {d.get('version')}, this tool reads "
                              f"{', '.join(str(v) for v in _READ_VERSIONS)}")
-        return cls(d.get("actions") or [])
+        return cls(d.get("actions") or [], d.get("t_played_s"))

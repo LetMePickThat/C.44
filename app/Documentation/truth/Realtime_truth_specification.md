@@ -106,7 +106,8 @@ TruthStream(sc, shared)          # LiveSim + the incremental Geometry + the surf
   the stream advances, no longer over the whole run at load.
 - The surfaces table (`sim/radar_run.py:164`) is built block by block the same way, ahead by the lead.
 - `duration`: `meta.duration_s` of the scenario (known before the play); the play ends earlier if the ship is lost,
-  when it happens.
+  when it happens. Without an end date (`meta.duration_s` absent or null, DW-5, section 6.2) `duration` is
+  `math.inf`: the stream advances until the ship's loss.
 
 ### 3.4 Guard against reads past `t_avail`
 
@@ -164,7 +165,7 @@ injected is RTT-5b.
 |---|---|---|
 | PLN TRAJ (global, ship view), closest approach (Info panel, data boxes), encounter drawing, ORB VEL / track lead in the ship view | the whole future of the record | **look-ahead copy**: a second `LiveSim` restored from the stream's last checkpoint (`restore(ck, source=)` already does it) and run `lookahead_s` ahead (V5), refreshed every `lookahead_refresh_s` and after each event; shown as "predicted" (it knows the scenario's scheduled events, not the future operator actions). Beyond its horizon: "beyond N s". |
 | Event marks in the 3D views, slider marks | every event of the run | events already happened + those within the look-ahead (V11). |
-| `duration()`, slider length, end of play | `t_s[-1]` | `meta.duration_s`; the ship's loss ends the play when it happens. |
+| `duration()`, slider length, end of play | `t_s[-1]` | `meta.duration_s`; the ship's loss ends the play when it happens. Without an end date (DW-5): the slider spans the look-ahead record's end, growing. |
 | `_r_far`, `_path_stride`, camera home | maxima over the whole run | from the scenario's initial state, then a running maximum (never shrinks during a play). |
 | `BackgroundReplanner` (60 s ahead) | `mission_at(t_k)` ahead | not offered in the Player in stream mode; kept for headless comparisons on the batch truth. |
 | `PrecomputedPlans` (`sim/mission_plans.py`) | plans computed offline on the whole future | not offered in the Player in stream mode (an event in play makes them wrong); kept in mission preparation and headless. The Player plays the real-time model only (already its default). |
@@ -253,7 +254,7 @@ As built (RTT-3 and RTT-4, 15 December 2026, user: RTT-2/3/4 autonomously, choic
 | RTT-5a | The ownship's manoeuvres (propulsive, attitude) injected during the play (3.6), journalled, replayed headless | the truth before t_event unchanged; played = headless |
 | RTT-5a2 | The editor's manoeuvre node in the Player's global view to place or edit a live manoeuvre (draft, judged horizon as the earliest instant), harmonised with the UI | draft = event; on screen (user) |
 | RTT-5a3 | The scenario's own manoeuvres in OWNSHIP MANOEUVRES, taken away or edited live (REMOVE events; a burn under way cut short); the Player writes no operator file | removed = the scenario without it, to the bit |
-| RTT-5b | The ownship's RV launch injected during the play (cells consumed) | the same; through the dynamic world DW-1..DW-5: DW-4 done 16 December 2026 (launch dialog, lines, cells, 1 s preparation; `game_ui/Cells_panel.md` 7b-7c), DW-5 left |
+| RTT-5b | The ownship's RV launch injected during the play (cells consumed) | the same; through the dynamic world DW-1..DW-5: DW-4 done 16 December 2026 (launch dialog, lines, cells, 1 s preparation; `game_ui/Cells_panel.md` 7b-7c), DW-5 coded 16 December 2026 (section 6.2; DW-5c on-screen check pending) |
 
 KVL-1..4 are folded into the RV lots below (user, 16 December 2026).
 
@@ -279,6 +280,34 @@ is not kept to the bit).
 | RV-7 | Display: the RV's predicted path in the look-ahead copy on the extrapolated track; RV -> target track line; the track's Info 'engaged by n RV' |
 | RV-8 | Manual tracks as a source: 'manual' reserved in the format and the state supplier, wired when manual tracks exist |
 | RV-9 | Documentation (RTT specification, Cells_panel 7c, tracking specification, journal, roadmap) and tests (fast named per lot, N3 at the end on the user's call) |
+
+### 6.2 Endless play (DW-5, user 16 December 2026)
+
+The play without an end date, the second half of G3 (dynamic world: "à terme, le fichier mission ne décrira qu'un
+état initial"). F1-F8 accepted wholesale, C1-C2 and F8a-F8d after them; the test scenarios keep their duration (G10).
+
+| Point | Decision | Where |
+|---|---|---|
+| F1 | `meta.duration_s` absent or null: no end date; a value keeps the former behaviour | `truth/scenario.py` `duration()` (`math.inf`), `endless()`, `validate` |
+| F2 | no global parameter: the scenario alone says it | - |
+| F3 | the other bodies' grid covers `sim.record_chunk_s` at first, its points doubled when a read goes past them; each point computed on its own (the bits of a grid sized for the span) | `truth/propagate.py` `ThirdBodies.cover` |
+| F4 | the run ends at the ship's loss only; `LiveSim.n_steps` and the record unbounded; `run()` refused; the worker `lead_s` ahead, no cap (about 170 MB per hour for 1000 objects at `log_step_s` 1 s per stream, an order of magnitude) | `LiveSim.endless`, `truth/stream.py` |
+| F5 | a live event at any instant past the judged horizon (no upper bound) | `truth/live_events.py` |
+| F6 | the Player's slider over [0, t_known], growing with the look-ahead record | `ui/common/sim_view.py` `span()` |
+| F7 | the run-wide sizes (paths' stride, orbital vectors' grid, lines' fading, manoeuvre node path) on t_known | `SimView.extent()`, `horizon()`, `maneuver_node.py` |
+| F8a | the operator log keeps the last instant played (running maximum, brought back by a seek); operator file version 7 (`t_played_s`) | `radar/loop/operator.py`, `RadarPlayer.advance_to` |
+| F8b | a headless run without an end date stops at `t_end_s`, else the operator file's `t_played_s`, else is refused | `sim/radar_run.run` |
+| F8c | radar journal version 11: `meta.duration_s` None, `meta.t_end_s` the instant reached | `radar/loop/journal.py`, `sim/radar_run.prepare` |
+| F8d | the Player still writes no operator file (M8): a file for a headless run is written by its user | - |
+| C1 | the Scenario Editor's properties: "No end date" box (duration greyed, null written) | `ui/common/scenario_tab.py` |
+| C2 | the editor's approximate preview of an endless scenario covers `tool.editor.endless_preview_s` (3600 s [D]) | `sim/preview.py` |
+
+The radar setup refuses an endless scenario without the stream (no whole run to journal); the play process's clock
+has no end (`PlayClock.t_end_s` None) and `ready` carries `duration_s` None. Lots: DW-5a truth, DW-5b play process,
+DW-5c Player and editor, DW-5d headless and journal. Checks (fast, named, `tests/test_stream.py`):
+`test_endless_play_equals_a_bounded_run_cut_at_the_same_instant` (bit-equal to the bounded run, a live launch and a
+seek back included), `test_endless_play_setup_and_headless_end`, `test_endless_scenario_editor_preview_is_bounded`,
+`test_endless_headless_run_to_the_last_instant_played`.
 
 ## 7. Values to decide (proposals, all [D], to accept wholesale or amend)
 
@@ -314,7 +343,7 @@ Grouped by topic; dependent values after their inputs. New keys under `[sim.stre
 | V5 | `sim.stream.lookahead_s` | 600 | s simulated | PLN TRAJ / closest approach horizon; ~a tenth of a lunar orbit, the usual engagement windows |
 | V5b | `sim.stream.lookahead_refresh_s` | 10 | s simulated | one checkpoint; and after each event |
 | V11 | event and slider marks | past events + those within the look-ahead | - | no knowledge of a future that can change |
-| V10 | play duration | `meta.duration_s`; ends at the ship's loss | - | known before the play |
+| V10 | play duration | `meta.duration_s`; ends at the ship's loss; absent / null: no end date (DW-5, section 6.2) | - | known before the play |
 | V8 | Player's radar model in stream mode | real-time only (`PrecomputedPlans`, `BackgroundReplanner` for headless / mission preparation) | - | they read the future |
 
 **Record**
