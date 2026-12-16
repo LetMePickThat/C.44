@@ -802,6 +802,9 @@ unknown = { value = 0.5, unit = "-", status = "D", source = "6.4-DI threat model
 suspect = { value = 0.75, unit = "-", status = "D", source = "6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: intent weight of the identity suspect", date = "2026-12-09" }
 hostile = { value = 1.0, unit = "-", status = "D", source = "6.4-DI threat model, first value proposed and accepted wholesale by the user (9 Dec 2026), refined after the MVP: intent weight of the identity hostile", date = "2026-12-09" }
 
+[datalink]          # the ship's notional data link (radar/loop/datalink.py, D1-D10 accepted by the user on 16 Dec 2026): every live track sent to every friendly object, no range / loss / rate limit
+latency_s = { value = 0.0, unit = "s", status = "D", source = "datalink D3 (user, 16 December 2026): a track message sent at t is received at t + this; 0 while no friendly object consumes it (RV-3 decides against the truth's lead sim.stream.lead_s)", date = "2026-12-16" }
+
 # The ship's identity (user, 13 December 2026): its name and its code; the radar's tracks are numbered AAxxxx, AA the
 # code, xxxx the track's unique number (shown only: the engine, journals and exports keep the number). Not a radar
 # value: out of the computation stamps (infra/params.py).

@@ -408,6 +408,7 @@ def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid
                     data["box"] = (player.rates(), player.latency(), player.played_rr(), player.thermal(),
                                    player.live_load())
                     data["trk_ev"] = list(player._trk_ev)       # (gap F: the track events of the window)
+                    data["link"] = player.datalink(t)           # (data link: tracks received, last message)
                     res = player.plan_result()
                     if res is not plan_sent:
                         plan_sent = res

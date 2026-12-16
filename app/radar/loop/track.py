@@ -42,6 +42,10 @@ engine's judging order, with the confirmation manager's generator: the two engin
     (inputs.own_launches: the fire control's log, never Truth); an ORT is always in active Ku tracking at
     cms.ort_level, its identity friendly and its class the system's; the operator's classification,
     characterisation and AT choice refused; a merge with a track that is not an ORT ends it (O7).
+  - Data link (user, 16 December 2026, D1-D10, radar/loop/datalink.py): every opening and update of a track publishes
+    its state extrapolated to the decision instant, a merge the kept track's state, its end (or its becoming an ORT)
+    a "drop" (merged_into: the kept track, else -1) (TrackManager.link, drained with drain_link); an ORT is never
+    sent. Reads the navigation only (the ship's own orbit), draws nothing.
 Not in this version (F12): multiple hypotheses, split handling (parent / child: TM-3), the ownship's own motion in
 the prediction (TM-2), deception verification, adaptive revisit; the volumes in a frame other than the ship's tested
 in the plan's frame (no rotation since the plan).
@@ -194,6 +198,7 @@ class TrackManager:
         self.cms_cycle: Optional[int] = None                 # the next evaluation's cycle
         self.events: List[dict] = []                         # opened / lost / dropped / level / mode (drained)
         self.hits: List[dict] = []                           # the Ku updates' measures, the display's Ku plots (drained)
+        self.link: List[dict] = []                           # the data link's messages (radar/loop/datalink.py, drained)
         self.looks_n = 0
         self._tid = 0
         self._sec_cache: Dict[str, tuple] = {}
@@ -345,8 +350,9 @@ class TrackManager:
             return None
         return (ang / max(s_ang, 1e-12)) ** 2 + ((r_km - r) / max(s_r + e, 1e-12)) ** 2
 
-    def _plot_update(self, tr: Track, job) -> None:
-        """An S plot (a radar.loop.confirm.Job) updates the track at its instant (its range drawn with its SNR's noise)."""
+    def _plot_update(self, tr: Track, job, t_pub: Optional[float] = None) -> None:
+        """An S plot (a radar.loop.confirm.Job) updates the track at its instant (its range drawn with its SNR's noise);
+        the data link's message sent at t_pub (default: the plot's decision instant)."""
         t = float(job.t_r)
         self._advance(tr, t)
         sig_r = job.cell_km / math.sqrt(2.0 * max(job.snr_lin, 1e-12))
@@ -356,6 +362,7 @@ class TrackManager:
         if math.isfinite(getattr(job, "rcs_db", math.nan)):
             tr.rcs["S"].append(float(job.rcs_db))
         self._by_look(job, tr.tid)
+        self._publish(tr, float(job.t_det) if t_pub is None else float(t_pub))
 
     def _by_look(self, job, tid: int) -> None:
         """(D8) The tracks updated by the plots of one look: two tracks updated by two plots of one look are two objects
@@ -409,6 +416,45 @@ class TrackManager:
     def _event(self, tr: Track, t: float, what: str, **kw) -> None:
         self.events.append({"t_s": float(t), "track": tr.tid, "event": what, "level": tr.level, "mode": tr.mode, **kw})
 
+    def _ship_state(self, t: float) -> Optional[Tuple[np.ndarray, np.ndarray]]:
+        """(Data link) The ship's position and velocity at t from the radar's navigation (ICRF, from the central
+        body's centre), None when it gives no orbit."""
+        inp = getattr(self.cm, "inputs", None)
+        if inp is None:
+            return None
+        many = getattr(inp, "nav_many", None)
+        got = many(np.array([float(t)])) if many is not None else None
+        if got is not None:
+            return np.asarray(got[1][0], float), np.asarray(got[2][0], float)
+        msg = inp.nav(float(t)) or {}
+        if msg.get("r_km") is None or msg.get("v_kms") is None:
+            return None
+        return np.asarray(msg["r_km"], float), np.asarray(msg["v_kms"], float)
+
+    def _publish(self, tr: Track, t_pub: float) -> None:
+        """(Data link D2, D4, D5) The track's state sent at t_pub, extrapolated to t_pub by the tracker's own model
+        (its prediction, the manoeuvre noise included: user 16 December 2026), t_est_s = t_pub; the track itself
+        unchanged; an ORT never sent."""
+        if tr.ort or tr.tid not in self.tracks:
+            return
+        x, p = self._predict(tr, float(t_pub))
+        r, v = x[0:3].copy(), x[3:6].copy()
+        own = self._ship_state(float(t_pub))
+        frame = "ship"
+        if own is not None:
+            r, v, frame = r + own[0], v + own[1], "inertial"
+        pr = tr.cms_probs or {}
+        self.link.append({"t_s": float(t_pub), "track": int(tr.tid), "kind": "state", "t_est_s": float(t_pub),
+                          "frame": frame, "r_km": [float(a) for a in r], "v_kms": [float(a) for a in v],
+                          "sigma_r_km": self._range_sigma_km(x, p), "sigma_deg": self._ang_sigma_deg(x, p),
+                          "identity": str(tr.cms_identity), "cls": str(max(pr, key=pr.get)) if pr else ""})
+
+    def _drop(self, tid: int, t: float, merged_into: Optional[int] = None) -> None:
+        """(Data link) The track no longer sent: ended, or an ORT; merged_into the kept track when it was merged
+        (user, 16 December 2026), else -1."""
+        self.link.append({"t_s": float(t), "track": int(tid), "kind": "drop",
+                          "merged_into": -1 if merged_into is None else int(merged_into)})
+
     def _period(self, tr: Track) -> float:
         return th.level_params(tr.level).period_s
 
@@ -444,7 +490,7 @@ class TrackManager:
         t_r = float(j.t_r)
         tr = self._nearest(self.tracks.values(), j, skip=lambda o: self._resolved(o, j))
         if tr is not None:                                 # (M3) re-offer before opening
-            self._plot_update(tr, j)
+            self._plot_update(tr, j, t_dec)
             tr.misses, tr.retried = 0, False
             self.n_reoffered += 1
             self._event(tr, t_dec, "plot re-offered", why=f"confirmation {int(j.jid)}")
@@ -456,7 +502,7 @@ class TrackManager:
             tr.status, tr.why, tr.t_lost = "live", "", math.nan
             tr.misses, tr.retried = 0, False
             self.tracks[tr.tid] = tr
-            self._plot_update(tr, j)
+            self._plot_update(tr, j, t_dec)
             self.n_reacquired += 1
             tr.mode = self._mode_for(tr, t_dec)
             self._event(tr, t_dec, "re-acquired", why=f"confirmation {int(j.jid)}")
@@ -482,6 +528,7 @@ class TrackManager:
         tr.mode = self._mode_for(tr, t_dec)
         self._event(tr, t_dec, "opened", sector=j.sid)
         self._by_look(j, tr.tid)
+        self._publish(tr, t_dec)
         return self._first_events(tr, t_dec)
 
     def _resolved(self, tr: Track, j) -> bool:
@@ -559,6 +606,8 @@ class TrackManager:
                     if ort != tr.ort:
                         tr.ort = ort
                         self._event(tr, t0, "own RV track" if ort else "own RV track ended")
+                        if ort:
+                            self._drop(tr.tid, t0)             # (data link D5: an ORT is never sent)
                     if ort:                                    # (ORT: the system's identity and class, no operator's)
                         tr.manual = tr.class_manual = False
                         tr.at_op = ""
@@ -741,6 +790,7 @@ class TrackManager:
         self.n_merged += 1
         self._end(gone, t0, "dropped", f"merged into T{keep.tid}", merged_into=keep.tid)
         self._event(keep, t0, "merged", why=f"T{gone.tid} merged into it", absorbed=gone.tid)
+        self._publish(keep, t0)                        # (data link: the kept track's state after the merge)
         merged = getattr(self.cms, "merged", None)
         if merged is not None:
             merged(keep.tid, gone.tid)
@@ -824,6 +874,8 @@ class TrackManager:
     def _end(self, tr: Track, t: float, status: str, why: str, **kw) -> None:
         tr.status, tr.why = status, why
         self._event(tr, t, status, why=why, **kw)
+        if not tr.ort:
+            self._drop(tr.tid, t, kw.get("merged_into"))   # (data link: the receivers drop it)
         del self.tracks[tr.tid]
         for key in [k for k in self.merge_streak if tr.tid in k]:
             del self.merge_streak[key]
@@ -986,6 +1038,7 @@ class TrackManager:
                 sig_v = lam_km / (2.0 * t_coh) / math.sqrt(2.0 * max(snr, 1e-12))
                 self._update_vr(tr, 1e-3 * float(e.range_rate_mps) + sig_v * float(cm.rng.standard_normal()), sig_v)
             tr.misses, tr.retried, tr.t_assoc, tr.n_upd = 0, False, float(t_b), tr.n_upd + 1
+            self._publish(tr, t_dec)
             nxt.append(self._schedule_update(tr, max(_cycle(t0 + self._period(tr), q), _cycle(t_dec, q))))
         else:
             if fa:
@@ -1055,6 +1108,11 @@ class TrackManager:
 
     def drain_hits(self) -> List[dict]:
         out, self.hits = self.hits, []
+        return out
+
+    def drain_link(self) -> List[dict]:
+        """(Data link) The messages published since the last drain, in their publication order."""
+        out, self.link = self.link, []
         return out
 
 

@@ -27,6 +27,9 @@ track at the engine's instant (radar/loop/operator.py) and records it with that 
 restart (seek) keeps the actions of instants up to its own. MANUAL-CHAR (user, 14 December 2026):
 RadarPlayer.characterise(tid, cls) the same for the operator's characterisation (class) of a track.
 
+Data link (user, 16 December 2026, D1-D10): the messages of each played step pushed into a
+radar/loop/datalink.LinkPicture (emptied by a restart, M8); RadarPlayer.datalink(t) its summary.
+
 The wall clock is injectable (tests). Every public method of RadarPlayer takes its lock: the display thread may read
 while the worker advances. Uses radar/loop/ and radar/ only (never sim/): the engine comes from a factory.
 """
@@ -200,6 +203,8 @@ class RadarPlayer:
             # gap F: the live tracks at the last step (ship frame), the track events (t, event) of the window
             self._tracks: List[dict] = []
             self._trk_ev: Deque[Tuple[float, str]] = deque()
+            from .datalink import LinkPicture        # (data link: the tracks the friendly objects receive)
+            self._link = LinkPicture()
             # the revisit played (user, 12 December 2026): per scan position its last search look, the intervals
             # (t, sector index array, interval array) of each step, the plan's sector ids
             self._rev: Deque[tuple] = deque()
@@ -445,6 +450,7 @@ class RadarPlayer:
                 out["tracks"] = self._tracks
         for e in getattr(st, "track_events", ()):
             self._trk_ev.append((float(e["t_s"]), str(e["event"])))
+        self._link.push(getattr(st, "datalink", ()))     # (data link D2)
         vol = getattr(getattr(self._eng, "outcome", None), "volume", {})
         info = getattr(getattr(self._eng, "cm", None), "look_info", {})
         for lk in getattr(st, "conf_looks", ()):
@@ -631,6 +637,12 @@ class RadarPlayer:
         """Gap F: the live tracks at the last step (radar.loop.track.TrackManager.snapshot rows, ship frame)."""
         with self._lock:
             return list(self._tracks)
+
+    def datalink(self, t: Optional[float] = None) -> Tuple[int, Optional[float]]:
+        """(Data link) (tracks a friendly object holds, sent instant of the last message received) at t (default: the
+        engine's instant)."""
+        with self._lock:
+            return self._link.summary(float(self._eng.t) if t is None else float(t))
 
     def track_stats(self) -> Dict[str, float]:
         """Gap F: the tracks held (TWS / Ku), the openings and losses per minute over the last RATE_WINDOW_S."""

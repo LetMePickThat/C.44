@@ -55,6 +55,7 @@ class Step:
     tracks: List[dict] = field(default_factory=list)                # gap F: the live tracks at the step's end
     track_events: List[dict] = field(default_factory=list)          # gap F: opened / lost / dropped / level / mode
     track_hits: List[dict] = field(default_factory=list)            # the Ku updates' measures (display Ku plots)
+    datalink: List[dict] = field(default_factory=list)              # the data link's messages (radar/loop/datalink.py)
 
 
 class Engine:
@@ -197,6 +198,7 @@ class Engine:
         st.conf_eclipsed = [int(x) for x in ecl]
         st.tracks, st.track_events = self.cm.tm.snapshot(t1), self.cm.tm.drain()
         st.track_hits = self.cm.tm.drain_hits()
+        st.datalink = self.cm.tm.drain_link()
         self.t = t1
         return st
 
@@ -238,6 +240,7 @@ class Engine:
             total.lost = [a + b for a, b in zip(total.lost, st.lost)]
             total.track_events.extend(st.track_events)
             total.track_hits.extend(st.track_hits)
+            total.datalink.extend(st.datalink)
             total.tracks = st.tracks
             total.t1_s = st.t1_s
             if progress_cb is not None:

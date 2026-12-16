@@ -317,6 +317,7 @@ def _bare_tm():
     tm.cms, tm.cms_cycle = cms.ProvisionalCMS(), 10 ** 9           # (a CMS cycle already scheduled)
     tm._reset_tm1()
     tm._mode_for = lambda tr, t: "tws"                              # (no volume: no Ku update scheduled)
+    tm.link = []                                                    # (the data link's messages)
     return tm
 
 
@@ -411,6 +412,13 @@ def test_duplicate_tracks_merge_keep_older():
     assert len(ev) == 1 and ev[0]["track"] == 1 and ev[0]["why"] == "merged into T0" and ev[0]["merged_into"] == 0
     assert any(e["event"] == "merged" and e["track"] == 0 for e in tm.events)
     assert not tm.cms.t_sep and 1 not in tm.cms.seen
+    # the data link (user, 16 December 2026): the younger's "drop" names the kept track, then the kept track's state
+    # after the merge, at the merge's instant (no navigation here: the ship frame)
+    assert [(m["kind"], m["track"]) for m in tm.link] == [("drop", 1), ("state", 0)]
+    assert tm.link[0]["merged_into"] == 0 and tm.link[1]["t_s"] == tm.link[1]["t_est_s"] == 3.0
+    x3, _p3 = tm._predict(kept, 3.0)             # (its estimate extrapolated to the sent instant)
+    assert np.allclose(tm.link[1]["r_km"], x3[0:3]) and np.allclose(tm.link[1]["v_kms"], x3[3:6])
+    assert tm.link[1]["frame"] == "ship"
 
 
 def test_parallel_objects_not_merged():
@@ -824,7 +832,7 @@ def test_operator_actions_both_kinds_round_trip(tmp_path):
     got = lj.read(jp)["operator"]
     assert [(g["t_s"], g["kind"], g["value"]) for g in got] == [(10.0, "class", "RV"), (12.0, "identity", "hostile"),
                                                                 (20.0, "class", "")]
-    assert lj.JOURNAL_VERSION == 11                    # (RTT-5a: the live events in op.*; RTT-5a3: remove; DW-5d: endless meta)
+    assert lj.JOURNAL_VERSION == 13                    # (RTT-5a: the live events in op.*; RTT-5a3: remove; DW-5d; data link)
 
 
 def test_radar_journal_version_7_still_read(tmp_path):
@@ -921,3 +929,47 @@ def test_ort_own_launches_from_the_scenario_run():
     assert own_launches(sc, 25.0) == [{"t_s": 10.0, "n": 2, "block": "+Y"}]
     assert own_launches(sc, 30.0)[-1] == {"t_s": 30.0, "n": 1, "block": "auto"}
     assert own_launches({"ship": {}}, 100.0) == []
+
+
+def test_datalink_messages_played_equal_headless(plan_s2, tmp_path):
+    """Data link (user, 16 December 2026, D1-D10): the tracker publishes a track's state at its opening and at each
+    update, at the decision instant; the same messages played (0.05 s steps) and headless (1 s), in both engines; a
+    vanished target's track ends with a "drop"; the picture received after the latency; the journal (version 12)
+    reads them back; the receivers are the friendly objects and the ownship's RVs."""
+    from radar.loop import datalink as dl
+    from radar.loop import engine as le
+    from radar.loop import journal as lj
+    from sim import datalink as sdl
+    mission, res = plan_s2
+    f, p = _engines(res, mission, tmp_path, _fixed, until_s=30.0)
+    played = []
+    while f.t < 80.0 - 1e-9:
+        played += f.advance(le.PLAY_STEP_S).datalink
+    f2, _p = _engines(res, mission, tmp_path, _fixed, until_s=30.0)
+    head = f2.run_to(80.0, 1.0).datalink
+    assert played == head == p.run_to(80.0, 1.0).datalink
+    states = [m for m in head if m["kind"] == "state"]
+    drops = [m for m in head if m["kind"] == "drop"]
+    assert len(states) >= 8 and {m["track"] for m in states} == {states[0]["track"]}
+    assert all(m["frame"] == "ship" and m["t_est_s"] == m["t_s"] for m in states)   # (no orbit in the nav;
+    #                                                       the state extrapolated to the sent instant)
+    assert len(drops) == 1 and drops[0]["t_s"] > 30.0 and head[-1] is drops[0] and drops[0]["merged_into"] == -1
+    u, r, _vr = _fixed(states[-1]["t_est_s"])
+    assert np.linalg.norm(np.asarray(states[-1]["r_km"]) - r * u) < 5.0
+    pic = dl.LinkPicture(latency_s=2.0)
+    pic.push(head)
+    t1 = states[0]["t_s"]
+    assert pic.at(t1 + 1.0) == {} and set(pic.at(t1 + 2.0)) == {states[0]["track"]}
+    assert pic.summary(drops[0]["t_s"] + 2.0)[0] == 0
+    jp = str(tmp_path / "dl.radar.npz")
+    lj.write(jp, {}, [], [], datalink=head)
+    back = lj.read(jp)["datalink"]
+    assert [(m["t_s"], m["track"], m["kind"]) for m in back] == [(m["t_s"], m["track"], m["kind"]) for m in head]
+    assert back[0]["r_km"] == states[0]["r_km"] and back[0]["identity"] == states[0]["identity"]
+    assert back[-1]["kind"] == "drop" and back[-1]["merged_into"] == -1
+    sc = {"objects": [{"id": "A", "identity": "friendly"}, {"id": "B", "identity": "hostile"},
+                      {"id": "S", "class": "SHIP", "identity": "friendly", "launches": [{"n": 1, "t_s": 5.0}]}],
+          "groups": [{"id": "G", "identity": "friendly", "n": 2}],
+          "ship": {"launches": [{"n": 2, "t_s": 3.0}]}}
+    assert sdl.receivers(sc) == ["A", "S", "G#0", "G#1", "ship/RV#0", "ship/RV#1"]
+    assert not sdl.receives(sc, "S/RV#0") and not sdl.receives(sc, "ship") and not sdl.receives(sc, "B")

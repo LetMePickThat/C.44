@@ -273,7 +273,7 @@ is not kept to the bit).
 | RV-0 | Framing: purpose / inputs / outputs; ask the radar -> RV link rate and latency, the RV's behaviour on a lost track (last estimate extrapolated, then ballistic or self-destruct), truth targets only in the TRUTH view (debug, tests) |
 | RV-1 | Target reference {source: truth | track | manual, id} in launches[] and the live launch event, checked by truth/scenario.py; a plain name stays a truth target (test scenarios unchanged, G10) |
 | RV-2 | RV guidance on a supplied target state: truth (as today) or a timed estimate (r, v) extrapolated between updates; numba kernels take target state arrays instead of the truth index (pn_tgt); truth source bit-equal |
-| RV-3 | Radar -> RV data link: the radar engine publishes the estimates of the engaged tracks at its updates (with the latency), the truth propagation consumes them; the truth's lead over the radar (10 s, look-ahead 600 s) against an RV guided on a track (hard point); played = headless |
+| RV-3 | Radar -> RV data link: the radar engine publishes the estimates of the engaged tracks at its updates (with the latency), the truth propagation consumes them; the truth's lead over the radar (10 s, look-ahead 600 s) against an RV guided on a track (hard point); played = headless. The link itself exists since 16 December 2026 (section 6.3: every track to every friendly object and the ownship's RVs, `datalink.latency_s` 0 s [D]); RV-3 consumes it and settles the latency against the lead |
 | RV-4 | The target track's life: merge (M4: the kept number), reacquisition (D10: the inheriting track), lost / out of the DI (behaviour from RV-0); an ORT is never a target |
 | RV-5 | Launch UI: the dialog's targets grouped by source (radar tracks, truth in the TRUTH view, manual later); a track's right click in TAC DISP and RADAR DATA 'Launch RV at T0xx' (KVL-2 aligned on the dialog); the truth object's right click kept in the TRUTH view |
 | RV-6 | Lines, journals, replay: the OWNSHIP MANOEUVRES line shows the source; operator and radar journal versions bumped; headless replay; dropped by a seek before it (KVL-3) |
@@ -308,6 +308,37 @@ DW-5c Player and editor, DW-5d headless and journal. Checks (fast, named, `tests
 `test_endless_play_equals_a_bounded_run_cut_at_the_same_instant` (bit-equal to the bounded run, a live launch and a
 seek back included), `test_endless_play_setup_and_headless_end`, `test_endless_scenario_editor_preview_is_bounded`,
 `test_endless_headless_run_to_the_last_instant_played`.
+
+### 6.3 The ship's data link (DL, user 16 December 2026)
+
+A notional link: the ship sends every friendly object the state of every track its radar holds. Found before it:
+the tracker already published each track's picture at its updates (`TrackManager.snapshot`, ship frame), a
+`friendly` object was defined as cooperative and shared over the data links (decision journal, P11), and no link was
+coded; no friendly object uses a track yet (the RVs guide on their target's true state: RV-3). D1-D10 accepted
+wholesale ("OK pour le cadrage de la liaison en bloc").
+
+Not in it: no object uses the messages yet (the RVs' guidance on a track stays RV-3); no uplink (friendly objects to
+the ship) and no link between friendly objects; no radio model (range, rate, loss, jamming).
+
+| Point | Decision | Where |
+|---|---|---|
+| D1 | an ideal link: no range, no loss, no rate limit, no masking by a body; no parameter for them. Every receiver holds the same picture (a broadcast without loss) | `radar/loop/datalink.py` `LinkPicture` |
+| D2 | a message per track at each of its publications by the tracker: its opening, each update (an S plot associated or re-offered, a Ku update), a merge (the kept track's state after it, amendment of 16 December 2026), its end; sent at the radar's decision instant (the engines' judging order), so the same messages played (0.05 s steps) and headless, in both engines; no fixed rate to set | `radar/loop/track.py` `TrackManager._publish`, `_drop`, `drain_link`; `Step.datalink` / `FastStep.datalink` (`engine.py`, `fastengine.py`) |
+| D3 | received `datalink.latency_s` after it was sent: 0 s [D]. Hard point for RV-3: the truth runs `sim.stream.lead_s` (10 s) ahead of the radar; once an RV guides on the messages, either the latency covers that lead or the truth is computed again; with 0 and no consumer, no issue today | `radar_system.toml` `[datalink]` (out of the computation stamps and the cost table fingerprint: `infra/params.py`) |
+| D4 | a "state" message: track number, sent instant `t_s`, estimate instant `t_est_s`, position `r_km` and velocity `v_kms` in inertial axes (ICRF) from the central body's centre, frame "inertial", when the navigation gives the ship's orbit (the receiver does not know the ship frame), else from the ship, frame "ship"; `sigma_r_km`, `sigma_deg`, the CMS identity and its most probable class `cls`. Velocity added to the position the user asked for (PN guidance needs it). Amendment (user, 16 December 2026): the state is extrapolated to the sent instant by the tracker's own model (its prediction, the manoeuvre noise M2 included), so `t_est_s` = `t_s` and the sigmas are the predicted covariance's; the track itself is unchanged (event-driven sending kept, no periodic emission). A "drop" message (track number, `t_s`, `merged_into`): the track ended (lost, dropped, merged) or became an own RV track; `merged_into` the kept track's number when it was merged (for RV-4), else -1 | `TrackManager._publish` (`_ship_state` reads the navigation only), `datalink.MSG_FIELDS` |
+| D5 | every live track (TWS and active tracking) except the own RV tracks (ORT, `tracking/Tracking_domain_specification.md` section 8): an ORT is never sent, a track becoming one is dropped | `TrackManager._publish`, `_drop` |
+| D6 | the receivers: the scenario's objects and group members of identity `friendly` (`truth/scenario.COOPERATIVE`), and the RVs launched by the ownship (under its control even without an identity); never the ship itself, never an RV launched by another ship, even a friendly one. The world's side: `radar/loop/` never sees a truth id | `sim/datalink.py` `receives`, `receivers` |
+| D7 | the module: `LinkPicture` takes the published messages (`push`) and answers the latest state of each track received by t (`at`), its summary (`summary`: tracks held, sent instant of the last message received); emptied by a seek (`reset`: the radar restarts with no track, M8). Wired in the Player (`RadarPlayer._link`, `RadarPlayer.datalink(t)`) and in the headless run (`sim/radar_run.run` collects the messages). Named `LinkPicture` (proposed as `DataLink`) | `radar/loop/datalink.py`, `radar/loop/player.py`, `sim/radar_run.py` |
+| D8 | the radar journal records the messages (table `dl.*`: `t_s`, `track`, `kind`, `t_est_s`, `frame`, `r_km` (3), `v_kms` (3), `sigma_r_km`, `sigma_deg`, `identity`, `cls`, `merged_into`; a "drop": NaN and ""; a "state": `merged_into` -1): version 12, version 13 with `merged_into` (16 December 2026; read as -1 in version 12); versions 5-11 read with none. Played = headless checked by a fast named test | `radar/loop/journal.py` |
+| D9 | minimal display: in the Info of a receiver, while the radar plays, a line "data link: n tracks, last message t s" ("nothing received" before the first) | `ui/common/sim_view.py` `_datalink_lines`; `radar_process.py` (`data["link"]`), `radar_layer.py` `RadarLayer.datalink` |
+| D10 | documentation (this section, decision journal, roadmap, MVP_progress, the RV-3 row). No MODEL_VERSION: the radar model does not change; the cached test cases are invalidated (`radar/` and `radar_system.toml` edited) | - |
+
+Check (fast, named): `tests/test_track.py::test_datalink_messages_played_equal_headless` (the same messages played
+and headless in both engines, a track per update at the decision instant, a vanished target's track ends with a
+"drop", the picture received after the latency, the journal read back, the receivers of a sample scenario);
+`tests/test_track.py::test_duplicate_tracks_merge_keep_older` (the merged track's "drop" names the kept one, then the
+kept track's state at the merge's instant); the pinned journal versions raised to 13 in `test_track.py::test_operator_actions_both_kinds_round_trip` and
+`test_stream.py::test_endless_headless_run_to_the_last_instant_played`.
 
 ## 7. Values to decide (proposals, all [D], to accept wholesale or amend)
 

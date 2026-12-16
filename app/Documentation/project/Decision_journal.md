@@ -4646,3 +4646,34 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   test_operator_actions_both_kinds_round_trip (its pinned versions raised to 7 / 11); the DW-5a/b/c tests and
   tests/test_loop.py::test_player_clock_to_engine_adapter passed again. Documentation: Realtime_truth_specification
   section 6.2. DW-5 left: the user's on-screen check of DW-5c.
+- DL, the ship's data link (user, 16 December 2026, "OK pour le cadrage de la liaison en bloc"): a notional link,
+  the ship sends every friendly object the state of every track its radar holds. D1 ideal link (no range, loss,
+  rate limit or masking; every receiver the same picture); D2 a message per track at each publication by the
+  tracker (opening, each S or Ku update, end) at the radar's decision instant, so played = headless; D3 received
+  datalink.latency_s after it was sent, 0 s [D] (hard point left to RV-3: the truth's 10 s lead over the radar once
+  an RV consumes the link); D4 "state" message (track, t_s, t_est_s, position and velocity in inertial axes from
+  the central body when the navigation gives the ship's orbit, else from the ship; sigma_r_km, sigma_deg, CMS
+  identity and most probable class; velocity added for PN guidance) and "drop" message (ended, or became an ORT);
+  D5 every live track except the own RV tracks; D6 receivers: friendly objects and group members, the ownship's RVs
+  (never another ship's RVs), on the world's side (sim/datalink.py, radar/loop/ sees no truth id); D7 module
+  radar/loop/datalink.py (LinkPicture, proposed as DataLink: push, at, summary, reset at a seek), wired in the
+  Player and the headless run; D8 radar journal version 12 (dl.* table); D9 the receiver's Info line "data link: n
+  tracks, last message t s"; D10 documentation, no MODEL_VERSION (the radar model unchanged; cached test cases
+  invalidated by the radar/ and radar_system.toml edits). Not in it: no consumer (RV-3), no uplink, no radio model.
+  [datalink] left out of the computation stamps and the cost table fingerprint (infra/params.py). Checks:
+  tests/test_track.py::test_datalink_messages_played_equal_headless, test_operator_actions_both_kinds_round_trip,
+  test_target_tracked_within_its_sigmas_and_engines_equal, tests/test_stream.py::
+  test_endless_headless_run_to_the_last_instant_played, tests/test_loop.py::test_player_clock_to_engine_adapter
+  passed. Documentation: Realtime_truth_specification section 6.3. Left: the user's on-screen check of D9.
+- DL amendment (user, 16 December 2026, "OK pour la fusion et l'extrapolation à l'envoi"): (1) a merge sends the
+  kept track's state at the merge's instant (before it, the receivers kept the kept track's older state until its
+  next update, up to 20 s at L0, and lost the object entirely when the kept track had been an ORT), and the merged
+  track's "drop" names the kept one (merged_into, -1 otherwise: RV-4 follows the kept number); radar journal version
+  13 (dl.merged_into, read as -1 in version 12). (2) Every "state" is extrapolated to its sent instant by the
+  tracker's own model (its prediction, the manoeuvre noise M2 included; t_est_s = t_s, the predicted covariance's
+  sigmas; the track unchanged); option B (periodic emission of the extrapolated track) not taken: event-driven
+  sending kept, a fixed rate only if a receiver without its own extrapolation appears (RV-0). Found on the way: the
+  tests' bare track manager (tests/test_track.py _bare_tm) had no link list, so every bare test ending a track
+  failed on the drop; fixed in the helper. Checks: test_duplicate_tracks_merge_keep_older extended,
+  test_datalink_messages_played_equal_headless amended (t_est_s = t_s, merged_into -1). Realtime_truth_specification
+  6.3 D2, D4, D8.

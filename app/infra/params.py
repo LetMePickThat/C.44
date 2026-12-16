@@ -151,12 +151,12 @@ def load(path: Optional[str] = None) -> Params:
 
 
 # Values a derived file (radar/estimate/cost_table.json) does NOT depend on: GUI, CLI and mission-prep settings
-_FINGERPRINT_SKIP = ("meta.", "ownship.", "tool.cli.", "tool.display.", "tool.mission_defaults.", "tool.redundancy.", "tool.confirmation.",
+_FINGERPRINT_SKIP = ("meta.", "ownship.", "datalink.", "tool.cli.", "tool.display.", "tool.mission_defaults.", "tool.redundancy.", "tool.confirmation.",
                      "tool.frames.", "tool.robustness.", "tool.montecarlo.", "tool.profile.", "tool.loop.", "tool.sinc.", "sim.")
 
 
 # Values no computation depends on (GUI and CLI settings, file metadata): left out of the cache stamps
-_STAMP_SKIP = ("meta.", "ownship.", "tool.cli.", "tool.display.")
+_STAMP_SKIP = ("meta.", "ownship.", "datalink.", "tool.cli.", "tool.display.")   # (datalink: the play's link, no cache depends on it)
 
 
 def values_stamp(params: Optional["Params"] = None) -> str:

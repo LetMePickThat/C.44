@@ -18,6 +18,11 @@ file, sim/radar_run.py).
                   (version 8; version 7: t_s, track, identity, read as kind "identity"); version 9 (RTT-5a): the
                   ownship's live events too, kind "manoeuvre" or "attitude", track -1, value the event in JSON;
                   version 10 (RTT-5a3): kind "remove" too (an item of the run taken away)
+  dl.*            (version 12, data link D8, user 16 December 2026) one row per message of the ship's data link
+                  (radar/loop/datalink.py MSG_FIELDS): t_s, track, kind ("state" / "drop"), t_est_s, frame, r_km (3),
+                  v_kms (3), sigma_r_km, sigma_deg, identity, cls (a "drop": NaN and ""); a journal before version 12
+                  is read with none; version 13 (user 16 December 2026): dl.merged_into (a "drop" of a merged
+                  track: the kept track's number, else -1; read as -1 before version 13)
 The later steps (confirmations, tracks) add their own tables and raise JOURNAL_VERSION.
 """
 from __future__ import annotations
@@ -30,7 +35,7 @@ import numpy as np
 
 from .interface import INTERFACE_VERSION, Echo, Look
 
-JOURNAL_VERSION = 11             # 2 (RMPv2 R1 e): echo.path_loss_db; 3 (R1 f): det.*; 4 (gap E): det.job, conf.*,
+JOURNAL_VERSION = 13             # 2 (RMPv2 R1 e): echo.path_loss_db; 3 (R1 f): det.*; 4 (gap E): det.job, conf.*,
 #                                  the confirmation looks and their echoes with the others; 5 (gap F): trk.* (the
 #                                  track events), the track update looks with the confirmation looks; 6: det.dir_meas
 #                                  (the measured direction the plot shows, NaN when none; a version 5 journal is read
@@ -42,8 +47,9 @@ JOURNAL_VERSION = 11             # 2 (RMPv2 R1 e): echo.path_loss_db; 3 (R1 f): 
 #                                  events in op.* (value: the event in JSON, its text as long as needed); 10
 #                                  (RTT-5a3, 15 December 2026): kind "remove" among them; 11 (DW-5d, 16 December
 #                                  2026): meta.duration_s None for a scenario without an end date (meta.t_end_s the
-#                                  instant the run reached)
-_READ_VERSIONS = (5, 6, 7, 8, 9, 10, 11)
+#                                  instant the run reached); 12 (data link, 16 December 2026): dl.* (the ship's
+#                                  data link messages); 13 (16 December 2026): dl.merged_into
+_READ_VERSIONS = (5, 6, 7, 8, 9, 10, 11, 12, 13)
 _LOOK_FIELDS = ("look_id", "t_s", "face", "band", "dir_ship", "freq_ghz", "pol", "waveform", "hpbw_deg")
 _ECHO_FIELDS = ("look_id", "range_km", "range_rate_mps", "off_u_deg", "off_v_deg", "rcs_dbsm", "snr_db", "path_loss_db")
 
@@ -67,7 +73,8 @@ _OP_FIELDS = ("t_s", "track", "kind", "value")
 
 
 def write(path: str, meta: dict, looks: Sequence[Look], echoes: Sequence[Echo], detections: Sequence = (),
-          confirm: Sequence[dict] = (), tracks: Sequence[dict] = (), operator: Sequence[dict] = ()) -> None:
+          confirm: Sequence[dict] = (), tracks: Sequence[dict] = (), operator: Sequence[dict] = (),
+          datalink: Sequence[dict] = ()) -> None:
     z = {"journal_version": np.array(JOURNAL_VERSION), "interface_version": np.array(INTERFACE_VERSION),
          "meta": np.array(json.dumps(meta, default=str, ensure_ascii=False))}
     z["look.look_id"] = np.array([lk.look_id for lk in looks], np.int64)
@@ -103,6 +110,19 @@ def write(path: str, meta: dict, looks: Sequence[Look], echoes: Sequence[Echo], 
     vals = [json.dumps(e["event"], sort_keys=True) if "event" in e else str(e.get("value", e.get("identity")) or "")
             for e in operator]
     z["op.value"] = np.array(vals, f"U{max([16] + [len(v) for v in vals])}")
+    nan3 = (np.nan,) * 3
+    z["dl.t_s"] = np.array([float(m["t_s"]) for m in datalink], np.float64)
+    z["dl.track"] = np.array([int(m["track"]) for m in datalink], np.int64)
+    z["dl.kind"] = np.array([str(m["kind"]) for m in datalink], "U8")
+    z["dl.t_est_s"] = np.array([float(m.get("t_est_s", np.nan)) for m in datalink], np.float64)
+    z["dl.frame"] = np.array([str(m.get("frame", "")) for m in datalink], "U16")
+    z["dl.r_km"] = np.array([m.get("r_km", nan3) for m in datalink], np.float64).reshape(-1, 3)
+    z["dl.v_kms"] = np.array([m.get("v_kms", nan3) for m in datalink], np.float64).reshape(-1, 3)
+    z["dl.sigma_r_km"] = np.array([float(m.get("sigma_r_km", np.nan)) for m in datalink], np.float64)
+    z["dl.sigma_deg"] = np.array([float(m.get("sigma_deg", np.nan)) for m in datalink], np.float64)
+    z["dl.identity"] = np.array([str(m.get("identity", "")) for m in datalink], "U16")
+    z["dl.cls"] = np.array([str(m.get("cls", "")) for m in datalink], "U32")
+    z["dl.merged_into"] = np.array([int(m.get("merged_into", -1)) for m in datalink], np.int64)
     tmp = f"{path}.{os.getpid()}.tmp"
     with open(tmp, "wb") as fh:
         np.savez(fh, **z)
@@ -153,5 +173,16 @@ def read(path: str) -> dict:
                    "value": z["op.identity"][k].item()} for k in range(len(z["op.t_s"]))]
         else:                                            # (versions 5 and 6: none)
             op = []
+        dl = []                                          # (version 12: the data link; before: none)
+        for k in range(len(z["dl.t_s"]) if "dl.t_s" in z.files else 0):
+            m = {"t_s": float(z["dl.t_s"][k]), "track": int(z["dl.track"][k]), "kind": str(z["dl.kind"][k])}
+            if m["kind"] == "drop":                      # (version 13: merged_into; before: -1)
+                m["merged_into"] = int(z["dl.merged_into"][k]) if "dl.merged_into" in z.files else -1
+            else:
+                m.update(t_est_s=float(z["dl.t_est_s"][k]), frame=str(z["dl.frame"][k]),
+                         r_km=[float(a) for a in z["dl.r_km"][k]], v_kms=[float(a) for a in z["dl.v_kms"][k]],
+                         sigma_r_km=float(z["dl.sigma_r_km"][k]), sigma_deg=float(z["dl.sigma_deg"][k]),
+                         identity=str(z["dl.identity"][k]), cls=str(z["dl.cls"][k]))
+            dl.append(m)
     return {"meta": meta, "looks": looks, "echoes": echoes, "detections": dets, "confirm": conf, "tracks": trk,
-            "operator": op}
+            "operator": op, "datalink": dl}

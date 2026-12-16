@@ -7528,6 +7528,7 @@ class SimView(QWidget):
         # short labels (user): charact. = characterisation (class), classif. = classification (identity)
         lines = [_kv("name", self.selected), _kv("characterisation", g.classes[j]), _kv("classification", ident),
                  _kv("time", f"{self.t:.2f} s")]
+        lines += self._datalink_lines(self.selected, tr.group_of[i] or None)
         lines += self._orbit_lines(r[i], v[i])
         lines += [_kv("range", f"{rng:.3f} km"), _kv("range rate", f"{rr:+.1f} m/s")]
         lines += self._cpa_lines(i, j)                # closest approach to OWNSHIP (user, 29 October 2026)
@@ -7543,6 +7544,20 @@ class SimView(QWidget):
             lines += [_kv("masked by the ship", "yes" if g.masked[k, j] else "no"),
                       _kv("loss through the ship", f"{max(0.0, float(g.block_loss_db[k, j])):.2f} dB / pass")]
         self._set_info("\n".join(lines), self._row_symbol(i))           # its symbol beside its name
+
+    def _datalink_lines(self, oid: str, group: Optional[str]) -> List[str]:
+        """(Data link D9, user 16 December 2026) A receiver of the ship's link (sim/datalink.receives): the tracks it
+        holds and the instant of the last message received, while the radar plays."""
+        fn = getattr(self.radar, "datalink", None)
+        got = fn() if fn is not None else None
+        if got is None:
+            return []
+        from sim.datalink import receives
+        if not receives(self.sc, oid, group):
+            return []
+        n, t_last = got
+        return [_kv("data link", f"{int(n)} tracks" + (f", last message {float(t_last):.1f} s" if t_last is not None
+                                                        else ", nothing received"))]
 
     def _cpa(self, i: int, j: int) -> Optional[Tuple[float, float, bool]]:
         """The closest approach to OWNSHIP from t on (user, 29 October 2026): (its time, its range km, reached in the
