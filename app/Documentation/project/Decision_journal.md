@@ -4740,3 +4740,20 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   7 m/s: the track's velocity sigma ~1 m/s, the error the constant-velocity filter, the ship's rotation (it carries the bias) and
   the differential gravity leave. A velocity floor `tool.loop.link_corr_vel_floor_mps` 10 m/s [D] (accepted by the user, 16 December 2026) is added to the test's covariance
   (accepted). Info row `link test` splits the chi-square (p position, v velocity).
+- UL-KEEP (user, 16 December 2026, K1-K9 accepted wholesale): a radar track associated with a link object keeps the identity
+  the link gave once the link stops sending ("link gone": a drop, DWN off) (K1), for the track's life (K3), as the CMS's own
+  identity (`TrackManager.link_ident` -> `cms.linked`); lost when the track no longer matches a link still sending (K2); a
+  new link's identity replaces it (K4); the operator's still overrides (K5); a merge gives the kept track the absorbed
+  one's when it has none (K6); an ORT never (K7); TAC DISP label without LNK nn, track Info row `link: identity from LNK nn
+  (identity, last message x s ago)` (K8); no data link message for it (K9). The state goes back to the radar's at the
+  break. MODEL_VERSION V6.62.0. test_link_identity_is_kept_after_the_link_stops_sending; DWN test aligned (identity kept).
+- UL-LEVEL (user, 16 December 2026, N1-N10 accepted for a friendly track sent on the link; "do not hard-code what only holds
+  because the ship receives friendly Ship / RV self-reports today: friends may later send their radar tracks, as the ship
+  does"): a link message carries a threat level (field `level`, as `identity`), read as sent whatever the sender or the
+  message kind; no level sent: none imposed. A friend's own-state message: `datalink.uplink_level` 2 [D] (N1), built in one
+  place (`sim/datalink.own_report`). A track associated with a link object takes its live link's level (`link_level` ->
+  `cms.link_level`): no hysteresis (N3), no low-threat cut (N4), bounded at n_levels - 2 (never the top level nor L10, N5),
+  with that level's track parameters (L2: TWS); computed again when the association ends ("link gone" N7, "no longer
+  matches" N8). `Verdict.link_level`. Radar journal v15 (`ul.level`, -1: none) (N2). Info: track `level: L2 (from LNK nn)`
+  (N10), LNK object `level: L2 (sent)`. MODEL_VERSION V6.63.0 (all cached cases invalidated).
+  test_link_level_is_imposed_while_the_association_lives; test_uplink_friendly_positions_reach_the_ship checks the level.

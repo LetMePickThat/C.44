@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # ============================================================
-# Radar Performance Model - V6.61.1
+# Radar Performance Model - V6.63.0
 #
 # Port of V5.4.0 to the current space AESA (4 faces, S-band surveillance +
 # Ku-band confirmation/tracking, fully digital TRM architecture).
@@ -9,6 +9,19 @@
 # Tags used in comments:  [V] locked by user | [D] derived / proposed, to confirm
 #                         [?] known conflict between sources, to settle
 # Every value, with its tag and source, lives in radar_system.toml (repository root).
+#
+# Changes V6.62.0 -> V6.63.0 (UL-LEVEL, user 16 December 2026, N1-N10 accepted): a link message carries a threat level
+#   (field "level"; a friend's own-state message datalink.uplink_level 2 [D], sim/datalink.own_report); a track associated
+#   with a link object takes the level its live link's message carries, with that level's track parameters (CMS:
+#   no hysteresis, no low-threat cut, bounded below the top level and L10; Verdict.link_level); read as sent whatever
+#   the sender (a later message kind, a friend's radar tracks, carries its own); computed again when the association
+#   ends. Radar journal v15 (ul.level).
+#
+# Changes V6.61.1 -> V6.62.0 (UL-KEEP, user 16 December 2026, K1-K9 accepted wholesale): a track associated with an
+#   uplink object keeps the identity the link gave once the link stops sending (drop, DWN off), for the track's life, as
+#   the CMS's own identity (TrackManager.link_ident -> cms.linked); lost when the track no longer matches a link still
+#   sending; a new link's identity replaces it; the operator's overrides it; a merge gives the kept track the absorbed one's
+#   when it has none; the state goes back to the radar's at the break. Snapshot "link_kept", track Info row.
 #
 # Changes V6.61.0 -> V6.61.1 (user's screenshot, 16 December 2026): the uplink association's test holds the radar's residual
 #   pointing bias (confirmation.bias_mrad per axis, across the line of sight; its rate on the velocity) in the track's
@@ -1010,7 +1023,7 @@ from radar.rf import antenna
 from radar.rf import detection
 from infra.params import P
 
-MODEL_VERSION = "6.61.1"
+MODEL_VERSION = "6.63.0"
 
 # =============================================================================
 # PARAMETERS -- all values come from radar_system.toml (infra/params.py): edit them there, not here.

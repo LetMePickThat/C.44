@@ -808,6 +808,7 @@ latency_s = { value = 0.0, unit = "s", status = "D", source = "datalink D3 (user
 uplink_period_s = { value = 1.0, unit = "s", status = "D", source = "uplink U2 (user, 16 December 2026): a friendly object sends its own state at every multiple of this period (a position is sent periodically, unlike the radar tracks)", date = "2026-12-16" }
 uplink_latency_s = { value = 0.0, unit = "s", status = "D", source = "uplink U3 (user, 16 December 2026): an uplink message sent at t is received at t + this, as datalink.latency_s", date = "2026-12-16" }
 uplink_sigma_r_km = { value = 0.01, unit = "km", status = "D", source = "uplink U6 (user, 16 December 2026): the sender's own navigation (GNSS / stellar class, 2050-2060): 1-sigma per axis added to its true position, drawn per message", date = "2026-12-16" }
+uplink_level = { value = 2, unit = "-", status = "D", source = "UL-LEVEL N1 (user, 16 December 2026): the threat level a friendly object's own-state message carries (the same for every friend until set per object); a radar track associated with a link object takes the level its message carries, with that level's track parameters (L2: TWS)", date = "2026-12-16" }
 uplink_sigma_v_kms = { value = 0.0001, unit = "km/s", status = "D", source = "uplink U6 (user, 16 December 2026): 1-sigma per axis added to its true velocity, drawn per message", date = "2026-12-16" }
 
 # The ship's identity (user, 13 December 2026): its name and its code; the radar's tracks are numbered AAxxxx, AA the

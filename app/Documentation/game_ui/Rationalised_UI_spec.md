@@ -662,6 +662,9 @@ Associated link objects (UL-CORR C6, user 16 December 2026): a link object a rad
 (`T0007 ... LNK 02`), the track shows the link's state, not the radar's (position, velocity, sigmas: the friend knows better
 where it is, user 16 December 2026), its Info has a `link` row, the link's Info a `radar track` row (`none (not associated)`
 otherwise). A link object not associated is drawn and selectable as before.
+After the link stops sending (UL-KEEP, user 16 December 2026) the label loses `LNK nn` and the track's Info shows
+`link: identity from LNK nn (identity, last message x s ago)`. Link level (UL-LEVEL, user 16 December 2026): an
+associated track's Info shows `level: Lk (from LNK nn)`, a link object's Info `level: Lk (sent)` (`none sent` without one).
 
 DATALINK UP / DATALINK DWN keys (user, 16 December 2026): two checkable keys in the playback bar, after TRUTH / RADAR DATA /
 TAC DISP, on at start, greyed until the radar runs (`SimView.dl_buttons`, `_send_datalink`; states sent again to each new

@@ -35,6 +35,14 @@ SEED_UPLINK = 600000                 # generator stream of the uplink's noise (n
 UL_PERIOD_S = float(P.get("datalink.uplink_period_s"))
 UL_SIGMA_R_KM = float(P.get("datalink.uplink_sigma_r_km"))
 UL_SIGMA_V_KMS = float(P.get("datalink.uplink_sigma_v_kms"))
+UL_LEVEL = int(P.get("datalink.uplink_level"))
+
+
+def own_report(sc: Optional[dict], obj: str) -> dict:
+    """(UL-LEVEL, user 16 December 2026) What a friendly object says of itself in its own-state message, beside its
+    state: its identity and its threat level (datalink.uplink_level, the same for every friend for now). The receiver
+    reads these fields as sent, whatever the sender: a later message kind (a friend's radar tracks) carries its own."""
+    return {"identity": "friendly", "level": UL_LEVEL}
 
 
 def receives(sc: Optional[dict], oid: str, group: Optional[str] = None) -> bool:
@@ -94,6 +102,7 @@ class UplinkSource:
             return out
         rows = [truth.ids.index(o) for o in who if o in truth.ids]
         link = [n + 1 for n, o in enumerate(who) if o in truth.ids]
+        attrs = [own_report(sc, o) for o in who if o in truth.ids]
         seed = int(sc["meta"]["seed"])
         last = int(np.floor(float(t1) / self.period_s + 1e-9))
         for k in range(self._k + 1, last + 1):
@@ -104,14 +113,13 @@ class UplinkSource:
                 r, v = geo.states_at(truth, t)
             except TruthAhead:
                 break                                       # (the record does not reach t yet: the next call)
-            for j, (row, n) in enumerate(zip(rows, link)):
+            for j, (row, n, at_) in enumerate(zip(rows, link, attrs)):
                 if here[j]:
                     g = np.random.default_rng([seed, SEED_UPLINK, k, n])
                     dr, dv = self.sigma_r_km * g.standard_normal(3), self.sigma_v_kms * g.standard_normal(3)
                     out.append({"t_s": float(t), "sender": n, "kind": "state", "frame": "inertial",
                                 "r_km": [float(a) for a in r[row] + dr], "v_kms": [float(a) for a in v[row] + dv],
-                                "sigma_r_km": self.sigma_r_km, "sigma_v_kms": self.sigma_v_kms,
-                                "identity": "friendly"})
+                                "sigma_r_km": self.sigma_r_km, "sigma_v_kms": self.sigma_v_kms, **at_})
                 elif before[j]:
                     out.append({"t_s": float(t), "sender": n, "kind": "drop"})
             self._k = k

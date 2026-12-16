@@ -228,6 +228,10 @@ class TrackManager:
         self.corr_why = ""                                # (UL-CORR) why no pair could be tested at the last cycle, else ""
         self.corr_test: Dict[int, tuple] = {}             # track -> (link, chi-square or None, threshold, d pos km, d vel km/s, streak, cycles)
         self.link_state: Dict[int, tuple] = {}            # track -> (t, x, P) of its associated link, the state kept
+        self.link_level: Dict[int, Tuple[int, int]] = {}  # (UL-LEVEL) track -> (level, link number) its live link's message
+        #                                                   carries: imposed by the CMS while associated, never kept after
+        self.link_ident: Dict[int, tuple] = {}            # (UL-KEEP) track -> (identity, link number, t of its last message):
+        #                                                   the identity a link gave it, kept after the link stops sending
         self.n_merged = self.n_reoffered = self.n_reacquired = self.n_manoeuvre = 0
         self.n_unobs = self.n_unobs_skips = 0             # (observability) entries in the state, looks not sent
 
@@ -814,7 +818,10 @@ class TrackManager:
         own identity: the operator's overrides it). The radar's pointing bias (BIAS_MRAD per axis) is added to the track's
         covariance for the test (user 16 December 2026: without it a settled track, sigma 0.24 km, never matched a link the
         bias put 1 km off). The friend's state is the one kept (_view: shown, sent, pointed at,
-        reported to the CMS); the radar's own filter goes on beside it. Nothing from the truth."""
+        reported to the CMS); the radar's own filter goes on beside it. Nothing from the truth. (UL-KEEP, user 16 December
+        2026) The identity a link gave is kept (link_ident) after the link stops sending; lost when the track no longer
+        matches a link still sending. (UL-LEVEL, user 16 December 2026) The level the associated link's message carries
+        (any sender, any message kind: read as sent) is imposed by the CMS while the association lives (link_level)."""
         got = self.ul.at(t0) if self.tracks or self.corr else {}
         links = {n: m for n, m in got.items() if m.get("kind") == "state" and m.get("frame") == "inertial"}
         own = self._ship_state(t0) if links else None
@@ -896,15 +903,22 @@ class TrackManager:
         for tid, n in self.corr.items():                   # (the friend knows better: its state is the one kept)
             if n in st_l:
                 self.link_state[tid] = (float(t0), st_l[n][0].copy(), st_l[n][1].copy())
-        if hasattr(self.cms, "linked"):                    # (C5) the identity the link sends, the CMS's own
-            self.cms.linked = {tid: str(links[n].get("identity") or "") for tid, n in self.corr.items()
-                               if n in links and links[n].get("identity")}
+            if n in links and links[n].get("identity"):     # (C5, UL-KEEP K4) the identity the link sends, the latest kept
+                self.link_ident[tid] = (str(links[n]["identity"]), int(n), float(links[n]["t_s"]))
+        if hasattr(self.cms, "linked"):                    # (C5, UL-KEEP K1-K3) the CMS's own: kept after the link is gone
+            self.cms.linked = {tid: v[0] for tid, v in self.link_ident.items() if tid in self.tracks}
+        self.link_level = {tid: (int(links[n]["level"]), int(n)) for tid, n in self.corr.items()      # (UL-LEVEL N3, N7,
+                           if n in links and links[n].get("level") is not None}                     # N8: live only)
+        if hasattr(self.cms, "link_level"):
+            self.cms.link_level = {tid: v[0] for tid, v in self.link_level.items()}
 
     def _unlink(self, tid: int, t: float, why: str) -> None:
         """(UL-CORR) The association of track tid broken (why: the event's reason; none when the track is gone)."""
         n = self.corr.pop(tid, None)
         self.corr_miss.pop(tid, None)
         self.link_state.pop(tid, None)
+        if why != "link gone":                         # (UL-KEEP K1-K2: kept when the link stops sending, lost when the
+            self.link_ident.pop(tid, None)             # track no longer matches a link still sending, or is gone)
         if n is not None and why and tid in self.tracks:
             self._event(self.tracks[tid], t, "link ended", why=f"LNK {n:02d} {why}", link=int(n))
 
@@ -953,6 +967,8 @@ class TrackManager:
             self.corr[keep.tid], self.corr_miss[keep.tid] = self.corr[gone.tid], 0
             if gone.tid in self.link_state:
                 self.link_state[keep.tid] = self.link_state[gone.tid]
+        if gone.tid in self.link_ident and keep.tid not in self.link_ident:   # (UL-KEEP K6: the kept track's own first)
+            self.link_ident[keep.tid] = self.link_ident[gone.tid]
         self._end(gone, t0, "dropped", f"merged into T{keep.tid}", merged_into=keep.tid)
         self._event(keep, t0, "merged", why=f"T{gone.tid} merged into it", absorbed=gone.tid)
         self._publish(keep, t0)                        # (data link: the kept track's state after the merge)
@@ -1050,6 +1066,8 @@ class TrackManager:
         del self.tracks[tr.tid]
         self.corr.pop(tr.tid, None)                    # (UL-CORR: its association gone with it)
         self.link_state.pop(tr.tid, None)
+        self.link_ident.pop(tr.tid, None)
+        self.link_level.pop(tr.tid, None)
         self.corr_miss.pop(tr.tid, None)
         for key in [k for k in self.corr_streak if k[0] == tr.tid]:
             del self.corr_streak[key]
@@ -1241,6 +1259,8 @@ class TrackManager:
         self.ul, self.corr = old.ul, dict(old.corr)                                       # (UL-CORR)
         self.corr_streak, self.corr_miss = dict(old.corr_streak), dict(old.corr_miss)
         self.link_state = dict(old.link_state)
+        self.link_ident = dict(old.link_ident)                                            # (UL-KEEP)
+        self.link_level = dict(old.link_level)                                            # (UL-LEVEL)
         self._look_upd, self.coast = dict(old._look_upd), dict(old.coast)
         self.n_merged, self.n_reoffered = old.n_merged, old.n_reoffered
         self.n_reacquired, self.n_manoeuvre = old.n_reacquired, old.n_manoeuvre
@@ -1282,7 +1302,10 @@ class TrackManager:
                         "merged": [[int(a), float(b)] for a, b in tr.merged],
                         "link": self.corr.get(tid),
                         "link_test": None if tid in self.corr else self.corr_test.get(tid),   # (UL-CORR) the diagnosis
-                        "link_why": self.corr_why})                                # (UL-CORR) its LNK number, or None
+                        "link_why": self.corr_why,
+                        "link_level": (list(self.link_level[tid]) if tid in self.link_level else None),  # (UL-LEVEL N10)
+                        "link_kept": (None if tid in self.corr or tid not in self.link_ident    # (UL-KEEP K8) the
+                                      else list(self.link_ident[tid]))})              # identity kept, its LNK, last t                                # (UL-CORR) its LNK number, or None
         return out
 
     def drain(self) -> List[dict]:

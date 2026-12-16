@@ -184,6 +184,7 @@ class Verdict:
     class_manual: bool = False          # (MANUAL-CHAR) class_probs is the operator's class at 1.0, not the CMS's own
     system_probs: Optional[Mapping[str, float]] = None    # (MANUAL-CHAR) the CMS's own probable classes
     ort: bool = False                   # (ORT) an own RV track: level, identity and class the system's, fixed
+    link_level: bool = False            # (UL-LEVEL) level the one its live link carries, not computed
 
 
 class ProvisionalCMS:
@@ -200,6 +201,7 @@ class ProvisionalCMS:
         self.manual: Dict[int, str] = {}                 # (MANUAL-ID) the operator's identity per track
         self.own: Dict[int, str] = {}                    # (MANUAL-ID) the CMS's own identity, last evaluated
         self.linked: Dict[int, str] = {}                 # (UL-CORR C5) the identity a track's associated uplink object sends
+        self.link_level: Dict[int, int] = {}             # (UL-LEVEL) the level a track's live link carries: imposed
         self.manual_class: Dict[int, str] = {}           # (MANUAL-CHAR) the operator's class per track
         self.own_probs: Dict[int, Dict[str, float]] = {}   # (MANUAL-CHAR) the CMS's own probable classes, last evaluated
         self.ort: Dict[int, tuple] = {}                 # (ORT) own RV tracks: tid -> the launch's key
@@ -319,7 +321,12 @@ class ProvisionalCMS:
             self.low_since[rp.tid] = ls
             drop = th.LOW_THREAT if (ls is not None and t_s - ls >= float(P.get("threat.t_drop_s"))
                                      and not th.protected(lev)) else ""
-            out[rp.tid] = Verdict(lev, drop, float(thr.score), dict(probs), ident, bool(man), own, bool(mcls), own_p)
+            ll = getattr(self, "link_level", {}).get(rp.tid)
+            if ll is not None:                           # (UL-LEVEL N3-N5) the link's level: no hysteresis, no low-threat
+                lev, drop = min(max(int(ll), 0), th.n_levels() - 2), ""     # cut, never the top level nor L10
+                self.low_since.pop(rp.tid, None)
+            out[rp.tid] = Verdict(lev, drop, float(thr.score), dict(probs), ident, bool(man), own, bool(mcls), own_p,
+                                  link_level=ll is not None)
         live |= set(getattr(self, "held", ()))          # (TM-1, D10) a lost track kept by the radar: its memory kept
         for tid in [k for k in self.low_since if k not in live]:
             del self.low_since[tid]

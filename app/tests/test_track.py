@@ -1049,6 +1049,7 @@ def test_uplink_friendly_positions_reach_the_ship():
     states = [m for m in whole if m["kind"] == "state"]
     drops = [m for m in whole if m["kind"] == "drop"]
     assert {m["sender"] for m in whole} == {1, 2} and all(m["identity"] == "friendly" for m in states)
+    assert all(m["level"] == sdl.UL_LEVEL for m in states)               # (UL-LEVEL N1: datalink.uplink_level)
     assert [m["t_s"] for m in states if m["sender"] == 2] == [float(k) for k in range(21)]    # (from t = 0, 1 s apart)
     assert len(drops) == 1 and drops[0]["sender"] == 1 and drops[0]["t_s"] == 8.0
     assert all(m["t_s"] < drops[0]["t_s"] for m in states if m["sender"] == 1)
@@ -1144,6 +1145,78 @@ def test_uplink_association_one_to_one_follows_drop_and_merge():
     assert tm.corr == {0: 5}
 
 
+def test_link_identity_is_kept_after_the_link_stops_sending():
+    """UL-KEEP (user, 16 December 2026, K1-K9): a track associated with a link object keeps the identity the link gave
+    once the link stops sending (K1), for the track's life (K3), the radar's state back (link_state gone); lost when it
+    no longer matches a link still sending (K2); a new link's identity replaces it (K4); the operator's still overrides
+    (K5); a merge gives the kept track the absorbed one's when it has none (K6); the track's end clears it."""
+    from cms import cms
+    tm, x = _corr_tm()
+    tm.push_uplink([_ul_msg(1, x, 0.0, dr=(0.3, 0.2, 0.0), identity="neutral")])
+    for t0 in (1.0, 2.0, 3.0):
+        tm._correlate(t0, {})
+    assert tm.corr == {0: 1} and tm.cms.linked == {0: "neutral"}
+    tm.push_uplink([{"t_s": 3.2, "sender": 1, "kind": "drop"}])
+    for t0 in (4.0, 50.0, 500.0):                                  # (K1, K3: kept, no expiry)
+        tm._correlate(t0, {})
+        assert tm.corr == {} and tm.cms.linked == {0: "neutral"} and 0 not in tm.link_state
+    assert tm.link_ident[0] == ("neutral", 1, 0.0)
+    rp = cms.TrackReport(0, (1000.0, 0.0, 0.0), (-1.0, 0.5, 0.0), 0.5, {"SHIP": 1.0}, 2)
+    assert tm.cms.evaluate(500.0, [rp])[0].identity == "neutral"
+    tm.cms.manual[0] = "hostile"                                   # (K5)
+    assert tm.cms.evaluate(500.0, [rp])[0].identity == "hostile"
+    tm.cms.manual.pop(0)
+    assert tm.cms.evaluate(500.0, [rp])[0].identity == "neutral"
+    # K4: another link associated: its identity replaces the kept one
+    def at(t, dy=0.0):                                             # (the track's state carried to t, dy km off)
+        return np.concatenate([x[0:3] + t * x[3:6] + np.array([0.0, dy, 0.0]), x[3:6]])
+    tm.tracks[0] = _trk(0, at(500.0), np.diag([0.25, 0.25, 0.25, 1e-4, 1e-4, 1e-4]), 500.0)   # (a fresh update: the
+    #                                                              covariance grown over 500 s would pass anything)
+    tm.push_uplink([_ul_msg(2, at(500.0), 500.0, identity="friendly")])
+    for t0 in (501.0, 502.0, 503.0):
+        tm._correlate(t0, {})
+    assert tm.corr.get(0) == 2 and tm.cms.linked[0] == "friendly"
+    # K2: the link still sending, the track no longer matches: the identity goes
+    tm.push_uplink([_ul_msg(2, at(503.5, 50.0), 503.5)])
+    for t0 in (504.0, 505.0, 506.0, 507.0, 508.0):
+        tm._correlate(t0, {})
+    assert tm.corr == {} and 0 not in tm.link_ident and 0 not in tm.cms.linked
+    # K6: a merge: the kept track without one takes the absorbed one's; the end of a track clears it
+    tm.link_ident = {1: ("neutral", 7, 400.0)}
+    tm._merge(tm.tracks[0], tm.tracks[1], 509.0)
+    assert tm.link_ident == {0: ("neutral", 7, 400.0)}
+    tm._end(tm.tracks[0], 510.0, "dropped", "test")
+    assert tm.link_ident == {}
+
+
+def test_link_level_is_imposed_while_the_association_lives():
+    """UL-LEVEL (user, 16 December 2026, N1-N10): a track associated with a link object takes the level the link's
+    message carries (no hysteresis, no low-threat cut: N3, N4), bounded below the top level (N5), read as sent whatever
+    the sender (no level sent: none imposed); back to the computed level when the link stops sending (N7)."""
+    from cms import cms
+    tm, x = _corr_tm()
+    tm.push_uplink([_ul_msg(1, x, 0.0, dr=(0.3, 0.2, 0.0)) | {"level": 2}])
+    for t0 in (1.0, 2.0, 3.0):
+        tm._correlate(t0, {})
+    assert tm.corr == {0: 1} and tm.link_level == {0: (2, 1)} and tm.cms.link_level == {0: 2}
+    rp = cms.TrackReport(0, (1000.0, 0.0, 0.0), (-1.0, 0.5, 0.0), 0.5, {"SHIP": 1.0}, 7)
+    v = tm.cms.evaluate(3.0, [rp])[0]
+    assert v.level == 2 and v.link_level and v.drop == "" and 0 not in tm.cms.low_since
+    tm.cms.link_level = {0: 99}                                    # (N5: never the top level nor L10)
+    from cms import threat as th
+    assert tm.cms.evaluate(3.0, [rp])[0].level == th.n_levels() - 2
+    tm.push_uplink([_ul_msg(1, x, 3.5, dr=(0.3, 0.2, 0.0))])      # (a message without a level: none imposed)
+    tm._correlate(4.0, {})
+    assert tm.corr == {0: 1} and tm.link_level == {} and tm.cms.link_level == {}
+    assert not tm.cms.evaluate(4.0, [rp])[0].link_level
+    tm.push_uplink([_ul_msg(1, x, 4.5, dr=(0.3, 0.2, 0.0)) | {"level": 5},
+                    {"t_s": 4.8, "sender": 1, "kind": "drop"}])
+    tm._correlate(5.0, {})                                         # (N7: the link gone, the level computed again)
+    assert tm.corr == {} and tm.link_level == {} and tm.cms.link_level == {}
+    v = tm.cms.evaluate(5.0, [rp])[0]
+    assert not v.link_level and tm.cms.linked == {0: "friendly"}    # (the identity kept, UL-KEEP)
+
+
 def test_datalink_up_off_sends_nothing_and_on_sends_every_live_track():
     """DATALINK UP (user, 16 December 2026): off, the tracker sends no state and no drop; on again, the state of every
     live track at once (an ORT never)."""
@@ -1163,7 +1236,8 @@ def test_datalink_up_off_sends_nothing_and_on_sends_every_live_track():
 
 def test_datalink_dwn_off_drops_the_uplink_and_the_associations():
     """DATALINK DWN (user, 16 December 2026): off, the ship holds none of the friendly objects' messages: the
-    picture is emptied, the tracker's associations end at its next CMS cycle and the identity the link gave goes."""
+    picture is emptied, the tracker's associations end at its next CMS cycle; the identity the link gave is kept
+    (UL-KEEP K1, user 16 December 2026)."""
     import threading
     from types import SimpleNamespace
     from radar.loop import datalink as dl
@@ -1183,7 +1257,7 @@ def test_datalink_dwn_off_drops_the_uplink_and_the_associations():
     pl.set_datalink(True, False)
     assert pl._uplink.at(3.0) == {} and tm.ul.at(3.0) == {} and pl._dl_down is False
     tm._correlate(4.0, {})
-    assert tm.corr == {} and tm.cms.linked == {}
+    assert tm.corr == {} and tm.cms.linked == {0: "friendly"}
     assert any(e["event"] == "link ended" for e in tm.events)
     pl.set_datalink(False, False)                                       # (UP off: the tracker mutes)
     assert tm.link_up is False

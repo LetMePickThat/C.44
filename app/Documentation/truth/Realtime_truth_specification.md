@@ -377,6 +377,22 @@ reported to the CMS; the radar's own filter goes on beside it, only for the asso
 `tests/test_track.py::test_uplink_objects_are_associated_with_their_radar_track`,
 `::test_uplink_association_one_to_one_follows_drop_and_merge`.
 
+Identity kept (UL-KEEP, user 16 December 2026, K1-K9; V6.62.0): an associated track keeps the identity its link gave once
+the link stops sending (a drop, DWN off), for the track's life (`TrackManager.link_ident`, still the CMS's own through
+`cms.linked`; the operator's overrides); lost when the track no longer matches a link still sending; a new link's
+identity replaces it; a merge gives the kept track the absorbed one's when it has none. The state goes back to the
+radar's at the break. Snapshot field `link_kept` ([identity, LNK, last message instant] or None). Check (fast, named):
+`tests/test_track.py::test_link_identity_is_kept_after_the_link_stops_sending`.
+
+Link level (UL-LEVEL, user 16 December 2026, N1-N10; V6.63.0): a link message carries a threat level (`level`, in
+`UL_FIELDS`, radar journal v15 `ul.level`), read as sent whatever the sender or the message kind (friends may later send
+their radar tracks: nothing assumes a friendly self-report); none sent, none imposed. A friend's own-state message carries
+`datalink.uplink_level` 2 [D] (`sim/datalink.own_report`, the one place a self-report's attributes are set). An associated
+track takes its live link's level (`TrackManager.link_level` -> `cms.link_level`): no hysteresis, no low-threat cut,
+bounded at n_levels - 2 (never the top level nor L10), with that level's track parameters; computed again when the
+association ends. `Verdict.link_level`; snapshot field `link_level` ([level, LNK] or None). Check (fast, named):
+`tests/test_track.py::test_link_level_is_imposed_while_the_association_lives`.
+
 DATALINK UP / DWN (user, 16 December 2026): two keys in the Player's playback bar, both on at start. UP off: the ship
 transmits nothing (no state, no drop: `TrackManager.link_up`); on again: the receivers start from nothing and every live
 track (an ORT never) is sent at once. DWN off: the ship receives none of the friendly objects' messages (the Player drops

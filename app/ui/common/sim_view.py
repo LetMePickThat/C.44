@@ -7517,8 +7517,14 @@ class SimView(QWidget):
                 mp_, mv_ = lt_[7:9]
                 lines.append(_kv("link test", f"LNK {int(n_):02d} " + (f"chi2 {m_:.1f}/{thr_:.1f} (p {mp_:.1f} v {mv_:.1f})" if m_ is not None
                                  else f"too far (>{thr_:.1f})") + f" dp {dp_:.2f} km dv {1e3 * dv_:.0f} m/s {int(st_)}/{int(cy_)}"))
+        if t.get("link_level"):                        # (UL-LEVEL N10) the level its live link carries, imposed
+            lines.insert(1, _kv("level", f"L{int(t['link_level'][0])} (from LNK {int(t['link_level'][1]):02d})"))
         if t.get("link") is not None:                  # (UL-CORR, user 16 December 2026)
             lines.insert(1, _kv("link", f"LNK {int(t['link']):02d} (uplink: its state and identity are the link's)"))
+        elif t.get("link_kept"):                       # (UL-KEEP K8) the identity a link gave it, kept after the link stopped
+            id_, n_, tl_ = t["link_kept"]
+            lines.insert(1, _kv("link", f"identity from LNK {int(n_):02d} ({id_}, last message "
+                                        f"{max(0.0, float(t.get('t_s', tl_)) - float(tl_)):.0f} s ago)"))
         if t.get("ort"):                               # (ORT, user 16 December 2026)
             lines.insert(1, _kv("own RV track", "ORT (an RV the ownship fired: its level, identity and class the system's)"))
         if t.get("observable") is False:               # (no face can point at it: coasting on its prediction)
@@ -7563,6 +7569,7 @@ class SimView(QWidget):
                  _kv("radar track", track_name(mate["track"]) if mate is not None else "none (not associated)"),
                  _kv("frame", str(m.get("frame"))),
                  _kv("identity", str(m.get("identity") or "pending") + " (sent)"),
+                 _kv("level", (f"L{int(m['level'])} (sent)" if m.get("level") is not None else "none sent")),   # (UL-LEVEL)
                  _kv("position x/y/z", " / ".join(f"{a:.3f}" for a in r_in) + " km"
                      + (f" (sigma {float(sr):.3f} km)" if sr is not None else "")),
                  _kv("velocity x/y/z", " / ".join(f"{a:.5f}" for a in v_in) + " km/s"

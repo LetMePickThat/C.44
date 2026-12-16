@@ -92,12 +92,13 @@ class LinkPicture:
 
 # ----------------------------------------------------------------------------- the uplink (friendly objects -> the ship)
 UL_LATENCY_S = float(P.get("datalink.uplink_latency_s"))
-UL_FIELDS = ("t_s", "sender", "kind", "frame", "r_km", "v_kms", "sigma_r_km", "sigma_v_kms", "identity")
+UL_FIELDS = ("t_s", "sender", "kind", "frame", "r_km", "v_kms", "sigma_r_km", "sigma_v_kms", "identity", "level")
 
 
 class UplinkPicture(LinkPicture):
     """(Uplink U1-U9, user 16 December 2026) What the ship holds from the friendly objects' own messages: a message
-    {"t_s", "sender", "kind": "state" | "drop", "frame", "r_km", "v_kms", "sigma_r_km", "sigma_v_kms", "identity"}
+    {"t_s", "sender", "kind": "state" | "drop", "frame", "r_km", "v_kms", "sigma_r_km", "sigma_v_kms", "identity",
+    "level" (UL-LEVEL: the threat level the sender gives the object; absent: none)}
     per sender (a link number, never a truth id), received uplink_latency_s after it was sent. at(t): the latest
     state of each sender received by t (sender number -> message); summary(t); reset() at a seek. Nothing reads it
     yet: the tracker does not correlate it with the radar tracks."""
