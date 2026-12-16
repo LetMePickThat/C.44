@@ -576,7 +576,9 @@ def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
         conf.extend(getattr(seg, "confirm", ()))
         trk_ev.extend(getattr(seg, "track_events", ()))
         dl_msgs.extend(getattr(seg, "datalink", ()))
-        ul_msgs.extend(ul_src.messages_to(float(eng.t)))
+        ul_new = ul_src.messages_to(float(eng.t))
+        ul_msgs.extend(ul_new)
+        eng.cm.tm.push_uplink(ul_new)                  # (UL-CORR: the tracker correlates them)
         conf_ecl += np.asarray(getattr(seg, "conf_eclipsed", np.zeros(4)), np.int64)[:4]
         lost += np.asarray(getattr(seg, "lost", np.zeros(4)), np.int64)[:4]
         if speed > 0.0:                                    # (paced at x speed at most: the Player's wall time)
@@ -596,7 +598,9 @@ def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
             conf.extend(getattr(seg, "confirm", ()))
             trk_ev.extend(getattr(seg, "track_events", ()))
             dl_msgs.extend(getattr(seg, "datalink", ()))
-            ul_msgs.extend(ul_src.messages_to(float(eng.t)))
+            ul_new = ul_src.messages_to(float(eng.t))
+            ul_msgs.extend(ul_new)
+            eng.cm.tm.push_uplink(ul_new)                  # (UL-CORR: the tracker correlates them)
             conf_ecl += np.asarray(getattr(seg, "conf_eclipsed", np.zeros(4)), np.int64)[:4]
             lost += np.asarray(getattr(seg, "lost", np.zeros(4)), np.int64)[:4]
             if t_k is not None and t_k < end[0] - 1e-9 and not by_op:
@@ -620,7 +624,9 @@ def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
         conf.extend(getattr(seg, "confirm", ()))
         trk_ev.extend(getattr(seg, "track_events", ()))
         dl_msgs.extend(getattr(seg, "datalink", ()))
-        ul_msgs.extend(ul_src.messages_to(float(eng.t)))
+        ul_new = ul_src.messages_to(float(eng.t))
+        ul_msgs.extend(ul_new)
+        eng.cm.tm.push_uplink(ul_new)                  # (UL-CORR: the tracker correlates them)
         conf_ecl += np.asarray(getattr(seg, "conf_eclipsed", np.zeros(4)), np.int64)[:4]
         lost += np.asarray(getattr(seg, "lost", np.zeros(4)), np.int64)[:4]
         why = None

@@ -657,6 +657,17 @@ velocity x/y/z with their sigmas, then from the position carried to the instant 
 range rate and relative speed in the ship's axes. After a "drop": "no longer held". Still no menu, no class. Test:
 `test_tac_disp_link_objects_are_selectable_and_show_their_message_in_info`.
 
+Associated link objects (UL-CORR C6, user 16 December 2026): a link object a radar track is associated with
+(`Realtime_truth_specification.md` 6.3) is no longer drawn on its own: the track's symbol and label carry it
+(`T0007 ... LNK 02`), the track shows the link's state, not the radar's (position, velocity, sigmas: the friend knows better
+where it is, user 16 December 2026), its Info has a `link` row, the link's Info a `radar track` row (`none (not associated)`
+otherwise). A link object not associated is drawn and selectable as before.
+
+DATALINK UP / DATALINK DWN keys (user, 16 December 2026): two checkable keys in the playback bar, after TRUTH / RADAR DATA /
+TAC DISP, on at start, greyed until the radar runs (`SimView.dl_buttons`, `_send_datalink`; states sent again to each new
+process). UP: the ship transmits its tracks to the friendly objects; DWN: it receives their messages
+(`Realtime_truth_specification.md` 6.3).
+
 ### 13.4 RADAR STATUS V2 (14 December 2026): removed
 
 A V2 of RADAR STATUS (a plain table by face, every figure in full words with its unit, no schematic) was coded beside

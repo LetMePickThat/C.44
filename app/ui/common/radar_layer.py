@@ -475,6 +475,11 @@ class RadarLayer(QObject):
     def set_speed(self, x: float) -> None:
         self._send("speed", float(x))
 
+    def set_datalink(self, up: bool, down: bool) -> None:
+        """(DATALINK UP / DWN, user 16 December 2026) The ship's transmission and reception on or off
+        (radar/loop/player.RadarPlayer.set_datalink)."""
+        self._send("datalink", bool(up), bool(down))
+
     def classify(self, tid: int, identity: Optional[str]) -> None:
         """MANUAL-ID (user, 14 December 2026): the operator's classification of track tid (cms.MANUAL_IDENTITIES;
         None / "": removed), applied by the engine at its instant (radar/loop/player.RadarPlayer.classify)."""

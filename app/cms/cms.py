@@ -199,6 +199,7 @@ class ProvisionalCMS:
         self.held: set = set()                           # (TM-1, D10) lost tracks the radar keeps: memory kept
         self.manual: Dict[int, str] = {}                 # (MANUAL-ID) the operator's identity per track
         self.own: Dict[int, str] = {}                    # (MANUAL-ID) the CMS's own identity, last evaluated
+        self.linked: Dict[int, str] = {}                 # (UL-CORR C5) the identity a track's associated uplink object sends
         self.manual_class: Dict[int, str] = {}           # (MANUAL-CHAR) the operator's class per track
         self.own_probs: Dict[int, Dict[str, float]] = {}   # (MANUAL-CHAR) the CMS's own probable classes, last evaluated
         self.ort: Dict[int, tuple] = {}                 # (ORT) own RV tracks: tid -> the launch's key
@@ -299,6 +300,8 @@ class ProvisionalCMS:
             ch = rp.char or {}
             ts = self.t_sep.get(rp.tid)
             own = DEFAULT_IDENTITY if rp.char else "pending"
+            own = getattr(self, "linked", {}).get(rp.tid) or own   # (UL-CORR C5: the link's identity, the system's own;
+            #                                                        the operator's manual identity still overrides)
             man = getattr(self, "manual", {}).get(rp.tid)      # (MANUAL-ID: the operator's overrides the CMS's)
             if hasattr(self, "own"):
                 self.own[rp.tid] = own

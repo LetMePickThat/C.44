@@ -158,6 +158,9 @@ class RadarPlayer:
     """The fast engine played up to an asked instant; engine_factory(): a FastEngine at t = 0 (its scheduler not
     advanced yet)."""
 
+    _dl_up = True                                        # (DATALINK UP) the ship transmits its tracks
+    _dl_down = True                                      # (DATALINK DWN) the ship receives the friendly objects' messages
+
     def __init__(self, engine_factory: Callable[[], object], t0_s: float = 0.0, step_s: float = PLAY_STEP_S,
                  persist_s: float = PERSIST_S, wall: Callable[[], float] = time.perf_counter):
         self._factory = engine_factory
@@ -187,6 +190,7 @@ class RadarPlayer:
             if t0 > 0.0:
                 eng.start_at(t0)                        # (the tasks started before t0 dropped: no look judged)
             self._eng = eng
+            eng.cm.tm.link_up = self._dl_up                  # (DATALINK UP kept over a restart)
             self._gen = getattr(self, "_gen", 0) + 1         # (a tick under way stops at its next step)
             self._plots: Deque[Plot] = deque()
             self._counts: Deque[Tuple[float, np.ndarray]] = deque()   # (t1 of a step, [looks, dets, fa] x 4 faces)
@@ -455,7 +459,12 @@ class RadarPlayer:
             self._trk_ev.append((float(e["t_s"]), str(e["event"])))
         self._link.push(getattr(st, "datalink", ()))     # (data link D2)
         if getattr(self, "_ul_src", None) is not None:   # (uplink U2: the friendly objects' own positions)
-            self._uplink.push(self._ul_src.messages_to(float(st.t1_s)))
+            ul = self._ul_src.messages_to(float(st.t1_s))
+            if self._dl_down:                        # (DATALINK DWN off: sent, never received)
+                self._uplink.push(ul)
+                tm = getattr(getattr(self._eng, "cm", None), "tm", None)
+                if tm is not None:                   # (UL-CORR: the tracker correlates them with its tracks)
+                    tm.push_uplink(ul)
         vol = getattr(getattr(self._eng, "outcome", None), "volume", {})
         info = getattr(getattr(self._eng, "cm", None), "look_info", {})
         for lk in getattr(st, "conf_looks", ()):
@@ -648,6 +657,22 @@ class RadarPlayer:
         engine's instant)."""
         with self._lock:
             return self._link.summary(float(self._eng.t) if t is None else float(t))
+
+    def set_datalink(self, up: bool, down: bool) -> None:
+        """(DATALINK UP / DWN, user 16 December 2026) up: the ship transmits its tracks to the friendly objects (off: no
+        message; on again: every live track sent, the receivers starting from nothing). down: the ship receives the
+        friendly objects' messages (off: none kept, the associations of the tracks end at the next CMS cycle). Kept
+        over restarts and plan swaps."""
+        with self._lock:
+            up, down = bool(up), bool(down)
+            tm = self._eng.cm.tm
+            if up and not self._dl_up:
+                self._link.reset()                   # (what the receivers held is stale: they start again)
+            self._dl_up, self._dl_down = up, down
+            tm.set_link_up(up, float(self._eng.t))
+            if not down:
+                self._uplink.reset()
+                tm.ul.reset()
 
     def set_uplink(self, source) -> None:
         """(Uplink) The world's source of the friendly objects' messages (sim/datalink.UplinkSource: messages_to(t),

@@ -1067,3 +1067,123 @@ def test_uplink_friendly_positions_reach_the_ship():
     back = lj.read(jp)["uplink"]
     assert back == whole
     assert lj.read(jp)["datalink"] == []
+
+
+def _ul_msg(n, x, t, dr=(0.0, 0.0, 0.0), identity="friendly"):
+    return {"t_s": float(t), "sender": n, "kind": "state", "frame": "inertial",
+            "r_km": [float(a) for a in np.asarray(x[0:3], float) + dr], "v_kms": [float(a) for a in x[3:6]],
+            "sigma_r_km": 0.01, "sigma_v_kms": 1e-4, "identity": identity}
+
+
+def _corr_tm():
+    tm = _bare_tm()
+    tm._ship_state = lambda t: (np.zeros(3), np.zeros(3))          # (the navigation: the ship at the origin)
+    x = np.array([1000.0, 0.0, 0.0, -1.0, 0.5, 0.0])
+    p = np.diag([0.25, 0.25, 0.25, 1e-4, 1e-4, 1e-4])
+    a, b = _trk(0, x, p, 0.0), _trk(1, x + np.array([0.0, 500.0, 0.0, 0.0, 0.0, 0.0]), p, 0.0)
+    tm.tracks = {0: a, 1: b}
+    return tm, x
+
+
+def test_uplink_objects_are_associated_with_their_radar_track():
+    """UL-CORR (user, 16 December 2026, C1-C6): a link object whose state matches a live track (chi-square, 6 dof) for 3
+    consecutive CMS cycles is associated with it (an event "linked", the track's identity the link's through the CMS's
+    own identity), one-to-one on the best chi-square; the operator's identity still overrides; a pair far apart is
+    never associated; 5 failed cycles break it, the link's drop too; a merged track hands its link to the kept one."""
+    from cms import cms
+    tm, x = _corr_tm()
+    tm.push_uplink([_ul_msg(1, x, 0.0, dr=(0.3, 0.2, 0.0)), _ul_msg(2, x + np.array([0, 2000.0, 0, 0, 0, 0]), 0.0)])
+    for t0 in (1.0, 2.0):
+        tm._correlate(t0, {})
+        assert tm.corr == {}                                       # (C2: not yet)
+    tm._correlate(3.0, {})
+    assert tm.corr == {0: 1}                                       # (link 2 matches no track)
+    ev = [e for e in tm.events if e["event"] == "linked"]
+    assert len(ev) == 1 and ev[0]["track"] == 0 and ev[0]["why"] == "LNK 01"
+    assert tm.cms.linked == {0: "friendly"}
+    # the friend knows better: the state kept (sent, shown) is the link's, with its sigmas, not the radar's estimate
+    want = x[0:3] + np.array([0.3, 0.2, 0.0]) + 3.0 * x[3:6]
+    xv, pv = tm._view(tm.tracks[0], 3.0)
+    assert np.allclose(xv[0:3], want, atol=1e-9) and np.allclose(xv[3:6], x[3:6]) and pv[0, 0] < 1e-3
+    xr, pr = tm._predict(tm.tracks[0], 3.0)                        # (the radar's own filter goes on, for the test)
+    assert pr[0, 0] > 0.2 and not np.allclose(xr[0:3], want, atol=1e-6)
+    tm._publish(tm.tracks[0], 3.0)
+    assert np.allclose(tm.drain_link()[-1]["r_km"], want, atol=1e-9)
+    xm, pm = tm._view(tm.tracks[1], 3.0)                           # (an unassociated track: the radar's)
+    assert np.allclose(xm, tm._predict(tm.tracks[1], 3.0)[0])
+    rp = cms.TrackReport(0, (1000.0, 0.0, 0.0), (-1.0, 0.5, 0.0), 0.5, {"SHIP": 1.0}, 2)
+    assert tm.cms.evaluate(3.0, [rp])[0].identity == "friendly"
+    tm.cms.manual[0] = "hostile"                                   # (the operator's overrides the link's)
+    assert tm.cms.evaluate(3.0, [rp])[0].identity == "hostile"
+    # C3: the link's state moves away: 4 failed cycles keep the association, the 5th breaks it
+    tm.push_uplink([_ul_msg(1, x + np.array([0, 50.0, 0, 0, 0, 0]), 3.5)])
+    for t0 in (4.0, 5.0, 6.0, 7.0):
+        tm._correlate(t0, {})
+        assert tm.corr == {0: 1}
+    tm._correlate(8.0, {})
+    assert tm.corr == {} and any(e["event"] == "link ended" for e in tm.events) and tm.cms.linked == {}
+
+
+def test_uplink_association_one_to_one_follows_drop_and_merge():
+    """UL-CORR C4: two links near one track: the best chi-square one is associated, never both; a "drop" ends the
+    association; the link of a merged track goes to the kept track (never a link twice)."""
+    tm, x = _corr_tm()
+    tm.push_uplink([_ul_msg(1, x, 0.0, dr=(0.4, 0.0, 0.0)), _ul_msg(2, x, 0.0, dr=(0.1, 0.0, 0.0))])
+    for t0 in (1.0, 2.0, 3.0):
+        tm._correlate(t0, {})
+    assert tm.corr == {0: 2}                                       # (the nearer one, once)
+    tm.push_uplink([{"t_s": 3.2, "sender": 2, "kind": "drop"}])
+    tm._correlate(4.0, {})
+    assert 0 not in tm.corr or tm.corr[0] != 2
+    assert any(e["event"] == "link ended" and e["why"].endswith("link gone") for e in tm.events)
+    # a merge hands the link over
+    tm.corr, tm.corr_miss = {1: 5}, {1: 0}
+    tm._merge(tm.tracks[0], tm.tracks[1], 5.0)
+    assert tm.corr == {0: 5}
+
+
+def test_datalink_up_off_sends_nothing_and_on_sends_every_live_track():
+    """DATALINK UP (user, 16 December 2026): off, the tracker sends no state and no drop; on again, the state of every
+    live track at once (an ORT never)."""
+    tm, x = _corr_tm()
+    tm._publish(tm.tracks[0], 1.0)
+    assert [(m["kind"], m["track"]) for m in tm.drain_link()] == [("state", 0)]
+    tm.set_link_up(False, 2.0)
+    tm._publish(tm.tracks[0], 2.0)
+    tm._drop(1, 2.0)
+    tm._end(tm.tracks[1], 2.5, "dropped", "test")
+    assert tm.drain_link() == []
+    tm.tracks[0].ort = True
+    tm.tracks[1] = _trk(1, x, np.eye(6), 0.0)
+    tm.set_link_up(True, 3.0)
+    assert [(m["kind"], m["track"], m["t_s"]) for m in tm.drain_link()] == [("state", 1, 3.0)]   # (the ORT not sent)
+
+
+def test_datalink_dwn_off_drops_the_uplink_and_the_associations():
+    """DATALINK DWN (user, 16 December 2026): off, the ship holds none of the friendly objects' messages: the
+    picture is emptied, the tracker's associations end at its next CMS cycle and the identity the link gave goes."""
+    import threading
+    from types import SimpleNamespace
+    from radar.loop import datalink as dl
+    from radar.loop.player import RadarPlayer
+    tm, x = _corr_tm()
+    msgs = [_ul_msg(1, x, 0.0, dr=(0.3, 0.2, 0.0))]
+    tm.push_uplink(msgs)
+    for t0 in (1.0, 2.0, 3.0):
+        tm._correlate(t0, {})
+    assert tm.corr == {0: 1} and tm.cms.linked == {0: "friendly"}
+    pl = RadarPlayer.__new__(RadarPlayer)
+    pl._lock = threading.RLock()
+    pl._eng = SimpleNamespace(cm=SimpleNamespace(tm=tm), t=3.0)
+    pl._link, pl._uplink = dl.LinkPicture(), dl.UplinkPicture()
+    pl._uplink.push(msgs)
+    assert pl._uplink.at(3.0)
+    pl.set_datalink(True, False)
+    assert pl._uplink.at(3.0) == {} and tm.ul.at(3.0) == {} and pl._dl_down is False
+    tm._correlate(4.0, {})
+    assert tm.corr == {} and tm.cms.linked == {}
+    assert any(e["event"] == "link ended" for e in tm.events)
+    pl.set_datalink(False, False)                                       # (UP off: the tracker mutes)
+    assert tm.link_up is False
+    pl.set_datalink(True, True)
+    assert tm.link_up is True and [m["kind"] for m in tm.drain_link()] == ["state", "state"]

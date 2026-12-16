@@ -357,6 +357,32 @@ U9 the source is the world's (`sim/datalink.py UplinkSource`, reads the truth at
 `uplink`, `uplink_picture`; `ui/common/radar_process.py`) and in the headless run (`sim/radar_run.py`); radar journal
 version 14 (`ul.*`). Check (fast, named): `tests/test_track.py::test_uplink_friendly_positions_reach_the_ship`.
 
+Uplink correlation (UL-CORR, user 16 December 2026, C1-C6 accepted as a block; V6.61.0): at each CMS cycle the tracker
+(`radar/loop/track.py _correlate`, fed by `push_uplink` from the Player and the headless run) tests each live track
+(an ORT never) against each friendly object's last uplink state carried to the cycle along its velocity, in the ship's
+inertial axes: chi-square of the 6-dof state difference with the track's covariance plus the link's (position sigma
+grown by sigma_v x age), quantile `tool.loop.link_corr_p` 0.99 [D] (C1). One-to-one on the best chi-square, ties the
+lowest track then link (C4). A pair that is the best choice for `link_corr_cycles` 3 [D] consecutive cycles is
+associated (C2: event "linked"); an associated pair failing `link_break_cycles` 5 [D] consecutive cycles, a link
+dropped or a track ended breaks it (C3: event "link ended"); a merged track hands its link to the kept one. The
+associated track's CMS own identity is the link's (`cms.linked`, C5; the operator's manual identity still overrides).
+The state kept of an associated track is the link's, not the radar's (user, 16 December 2026: the friend knows better
+where it is): its position and velocity carried from the cycle's link state at constant velocity with the link's sigmas
+(`TrackManager._view`), used for the tracks shown, sent on the data link, pointed at by the Ku looks, gated for the plots and
+reported to the CMS; the radar's own filter goes on beside it, only for the association's test. Snapshot field `link` (the LNK number or None). Check (fast, named):
+`tests/test_track.py::test_uplink_objects_are_associated_with_their_radar_track`,
+`::test_uplink_association_one_to_one_follows_drop_and_merge`.
+
+DATALINK UP / DWN (user, 16 December 2026): two keys in the Player's playback bar, both on at start. UP off: the ship
+transmits nothing (no state, no drop: `TrackManager.link_up`); on again: the receivers start from nothing and every live
+track (an ORT never) is sent at once. DWN off: the ship receives none of the friendly objects' messages (the Player drops
+them and empties the uplink picture and the tracker's copy, so the associations end at the next CMS cycle and the
+identity the link gave goes); on again: the objects reappear with their next message (1 s). The states are kept over a
+restart and a plan swap; commands `("datalink", up, down)` (`RadarPlayer.set_datalink`). Not in the headless run (always on).
+Checks (fast, named): `tests/test_track.py::test_datalink_up_off_sends_nothing_and_on_sends_every_live_track`,
+`::test_datalink_dwn_off_drops_the_uplink_and_the_associations`,
+`tests/test_sim.py::test_datalink_up_and_dwn_buttons_follow_the_radar_and_send_their_states`.
+
 ## 7. Values to decide (proposals, all [D], to accept wholesale or amend)
 
 Grouped by topic; dependent values after their inputs. New keys under `[sim.stream]` in `radar_system.toml`.

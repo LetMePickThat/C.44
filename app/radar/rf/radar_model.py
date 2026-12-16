@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # ============================================================
-# Radar Performance Model - V6.60.0
+# Radar Performance Model - V6.61.0
 #
 # Port of V5.4.0 to the current space AESA (4 faces, S-band surveillance +
 # Ku-band confirmation/tracking, fully digital TRM architecture).
@@ -9,6 +9,16 @@
 # Tags used in comments:  [V] locked by user | [D] derived / proposed, to confirm
 #                         [?] known conflict between sources, to settle
 # Every value, with its tag and source, lives in radar_system.toml (repository root).
+#
+# Changes V6.60.0 -> V6.61.0 (user 16 December 2026, UL-CORR C1-C6 accepted as a block): the uplink correlation. At each
+#   CMS cycle the tracker (radar/loop/track.py _correlate) tests each live track (an ORT never) against each friendly
+#   object's last uplink state (chi-square, 6 dof, track covariance + the link's sigmas, quantile tool.loop.link_corr_p),
+#   one-to-one on the best chi-square; a pair passing tool.loop.link_corr_cycles consecutive cycles is associated, broken
+#   after tool.loop.link_break_cycles failures; an associated track's CMS own identity is the link's (the operator's still
+#   overrides). The state kept of an associated track is the link's (user 16 December 2026: the friend knows better where
+#   it is; the radar's filter goes on beside it, for the test). Tracks carry "link" (the LNK number); events "linked" / "link ended".
+#   DATALINK UP / DWN (user 16 December 2026, same version): the ship's transmission (TrackManager.link_up) and reception
+#   (the Player drops the uplink messages) switched by the operator, both on by default: no change of any value.
 #
 # Changes V6.59.4 -> V6.60.0 (user 16 December 2026, ORT-1..4 "en autonome", proposal O1-O9 accepted): the own RV
 #   tracks. The CMS (cms/cms.py) gives a track it sees first to one of the ownship's launches (RadarInputs.own_launches,
@@ -995,7 +1005,7 @@ from radar.rf import antenna
 from radar.rf import detection
 from infra.params import P
 
-MODEL_VERSION = "6.60.0"
+MODEL_VERSION = "6.61.0"
 
 # =============================================================================
 # PARAMETERS -- all values come from radar_system.toml (infra/params.py): edit them there, not here.

@@ -2041,6 +2041,21 @@ class SimView(QWidget):
             b.setEnabled(mode == "truth")               # (shown always, greyed until the radar runs: user 13 Dec 2026)
             b.clicked.connect(lambda c=False, m=mode: self.set_view_key(m, bool(c)))
             self.radar_view_buttons[mode] = b
+        # DATALINK UP / DWN (user, 16 December 2026): the ship transmits its tracks to the friendly objects / receives their
+        # messages; on at start, greyed until the radar runs
+        self.dl_buttons: Dict[str, QToolButton] = {}
+        for key, text, tip in (("up", "DATALINK UP", "On: the ship transmits its tracks to the friendly objects. Off: no "
+                                "transmission (on again: every live track sent at once)"),
+                               ("down", "DATALINK DWN", "On: the ship receives the messages the friendly objects send. "
+                                "Off: none received (the link objects vanish, their associations with the tracks end)")):
+            b = QToolButton()
+            b.setText(text)
+            b.setCheckable(True)
+            b.setChecked(True)
+            b.setToolTip(tip)
+            b.setEnabled(False)
+            b.clicked.connect(lambda _c=False: self._send_datalink())
+            self.dl_buttons[key] = b
         self._radar_on = False                          # (the radar's controls shown only while it plays)
         self._beam_t_prev: Optional[float] = None        # M20: the instant of the frame before (the looks between)
         self._radar_box = None                          # M17, M18: the counters and the drift over the 3D view
@@ -2054,7 +2069,7 @@ class SimView(QWidget):
         # the bar raised a few pixels, the keys centred on the progress bar, the progress bar of the keys' height)
         play.setContentsMargins(0, 0, 0, PLAY_BAR_LIFT_PX)
         theme.on_hmi(self.slider, lambda w: w.setFixedHeight(uc.std_key_size().height()))   # (the keys' height)
-        for w in (*self.radar_view_buttons.values(), self.bt_back, self.bt_play, self.bt_fwd, self.cb_speed,
+        for w in (*self.radar_view_buttons.values(), *self.dl_buttons.values(), self.bt_back, self.bt_play, self.bt_fwd, self.cb_speed,
                   self.lb_pace):
             play.addWidget(w, 0, Qt.AlignVCenter)
         play.addWidget(self.slider, 1, Qt.AlignVCenter)
@@ -2698,8 +2713,9 @@ class SimView(QWidget):
         self._set_speeds(RADAR_SPEEDS)
         self.radar.seek(self.t)
         self.lb_pace.setVisible(True)
-        for b in self.radar_view_buttons.values():
+        for b in (*self.radar_view_buttons.values(), *self.dl_buttons.values()):
             b.setEnabled(True)
+        self._send_datalink()                         # (the keys' states to the new process)
         for w in self._radar_opts:
             w.setEnabled(True)
         if self._radar_box is None:                   # (in the right column, no longer over the 3D view)
@@ -2707,6 +2723,11 @@ class SimView(QWidget):
         self._radar_box.set_visible(True)
         self._show_pace()
         self._draw_frame()
+
+    def _send_datalink(self) -> None:
+        """DATALINK UP / DWN: the two keys' states to the radar (nothing while it does not run)."""
+        if self._radar_on and hasattr(self.radar, "set_datalink"):
+            self.radar.set_datalink(self.dl_buttons["up"].isChecked(), self.dl_buttons["down"].isChecked())
 
     def set_view_key(self, key: str, on: bool) -> bool:
         """VIEW-TOGGLES (user, 14 December 2026): the key "truth", "radar" (RADAR DATA) or "tactical" (TAC DISP) on or
@@ -2940,6 +2961,7 @@ class SimView(QWidget):
                          [f"{track_name(trs[k]['track'])}" + (" ORT" if trs[k].get("ort") else "")   # (ORT: own RV track)
                           + f" L{trs[k]['level']} {trs[k]['mode'].upper()}" + _class_tag(trs[k])
                           + _manual_tag(trs[k]) + (" MAN" if trs[k].get("manoeuvre") else "")
+                          + (f" LNK {int(trs[k]['link']):02d}" if trs[k].get("link") is not None else "")   # (UL-CORR)
                           + (" NOT OBS" if trs[k].get("observable") is False else "") for k in ks], IDENTITY_COLORS.get(ident, "#FFFF00"), size=DATA_FONT)
 
     def _uplink_places(self, msgs: dict, t_now: float) -> Tuple[List[int], np.ndarray]:
@@ -2962,6 +2984,10 @@ class SimView(QWidget):
         body. Only the messages received are read, never the truth."""
         msgs = self.radar.uplink() if (self._tactical() and hasattr(self.radar, "uplink")) else {}
         nums, p = self._uplink_places(msgs, float(min(self.t, self.t_known()))) if msgs else ([], np.zeros((0, 3)))
+        held = {int(o["link"]) for o in getattr(self, "_track_rows", {}).values() if o.get("link") is not None}
+        if held and len(nums):                         # (UL-CORR C6: a link object a track is associated with is drawn
+            keep = [k for k, n in enumerate(nums) if n not in held]      # by the track alone: "T0007 LNK 02")
+            nums, p = [nums[k] for k in keep], p[keep]
         self._link_pts = {f"{LINK_SEL}{n}": p[k] for k, n in enumerate(nums)}      # (UL-INFO: pickable, selectable)
         path = v3.tactical_symbol_path("friendly", None)
         if len(nums) and path:
@@ -3353,6 +3379,8 @@ class SimView(QWidget):
         self._radar_on = False
         for k, b in self.radar_view_buttons.items():   # (shown always, greyed: user 13 December 2026; TRUTH
             b.setEnabled(k == "truth")                  # never greyed, VIEW-TOGGLES)
+        for b in self.dl_buttons.values():
+            b.setEnabled(False)
         for w in self._radar_opts:
             w.setEnabled(False)
 
@@ -7480,6 +7508,8 @@ class SimView(QWidget):
                                  + f", {m_[2]} measures)"))
         if ch.get("manoeuvre_z") is not None:
             lines.append(_kv("manoeuvre z", f"{float(ch['manoeuvre_z']):.2f}"))
+        if t.get("link") is not None:                  # (UL-CORR, user 16 December 2026)
+            lines.insert(1, _kv("link", f"LNK {int(t['link']):02d} (uplink: its state and identity are the link's)"))
         if t.get("ort"):                               # (ORT, user 16 December 2026)
             lines.insert(1, _kv("own RV track", "ORT (an RV the ownship fired: its level, identity and class the system's)"))
         if t.get("observable") is False:               # (no face can point at it: coasting on its prediction)
@@ -7509,6 +7539,7 @@ class SimView(QWidget):
             return
         t_now = float(min(self.t, self.t_known()))
         dt = t_now - float(m["t_s"])
+        mate = next((o for o in getattr(self, "_track_rows", {}).values() if o.get("link") == n), None)
         r_s, v_s = sgeo.states_at(self.truth, t_now)
         m_now = self.truth.attitude("ship", t_now)
         r_in, v_in = np.asarray(m["r_km"], float), np.asarray(m["v_kms"], float)
@@ -7520,6 +7551,7 @@ class SimView(QWidget):
         el = math.degrees(math.asin(max(-1.0, min(1.0, float(u[2])))))
         sr, sv_ = m.get("sigma_r_km"), m.get("sigma_v_kms")
         lines = [_kv("link", name), _kv("message", f"{m.get('kind')} at {float(m['t_s']):.1f} s ({dt:.1f} s ago)"),
+                 _kv("radar track", track_name(mate["track"]) if mate is not None else "none (not associated)"),
                  _kv("frame", str(m.get("frame"))),
                  _kv("identity", str(m.get("identity") or "pending") + " (sent)"),
                  _kv("position x/y/z", " / ".join(f"{a:.3f}" for a in r_in) + " km"

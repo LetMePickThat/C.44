@@ -92,6 +92,9 @@ MANOEUVRE_HOLD_S = float(P.get("tool.loop.track_manoeuvre_hold_s"))
 MANOEUVRE_SA_KMPS2 = GATE_ACCEL_KMPS2 / math.sqrt(3.0)
 MERGE_P = float(P.get("tool.loop.track_merge_p"))
 MERGE_CYCLES = int(P.get("tool.loop.track_merge_cycles"))
+LINK_CORR_P = float(P.get("tool.loop.link_corr_p"))              # (UL-CORR C1-C3, user 16 December 2026)
+LINK_CORR_CYCLES = int(P.get("tool.loop.link_corr_cycles"))
+LINK_BREAK_CYCLES = int(P.get("tool.loop.link_break_cycles"))
 SPLIT_WINDOW_S = float(P.get("tool.loop.track_split_window_s"))
 VR_OPEN_SIGMA_KMPS = 0.01          # radial velocity at the opening: the Ku confirmation's (10 m/s, [D] with F2)
 K_ML_KU = float(rm.angle_k_tx("Ku"))
@@ -214,6 +217,13 @@ class TrackManager:
         self.no_merge: Dict[Tuple[int, int], float] = {}     # pair -> the last look that updated both
         self._look_upd: Dict[int, Tuple[float, set]] = {}
         self.coast: Dict[int, Track] = {}
+        self.link_up = True                               # (DATALINK UP) the ship transmits its tracks; off: nothing sent
+        from .datalink import UplinkPicture
+        self.ul = UplinkPicture()                         # (UL-CORR) the friendly objects' messages, as the ship holds them
+        self.corr: Dict[int, int] = {}                    # (UL-CORR) track -> the link number associated with it
+        self.corr_streak: Dict[Tuple[int, int], int] = {}  # (track, link) -> consecutive cycles passed, not yet associated
+        self.corr_miss: Dict[int, int] = {}               # track -> consecutive cycles an associated pair failed
+        self.link_state: Dict[int, tuple] = {}            # track -> (t, x, P) of its associated link, the state kept
         self.n_merged = self.n_reoffered = self.n_reacquired = self.n_manoeuvre = 0
         self.n_unobs = self.n_unobs_skips = 0             # (observability) entries in the state, looks not sent
 
@@ -243,6 +253,21 @@ class TrackManager:
         q[0:3, 3:6] = q[3:6, 0:3] = q2 * adt ** 2 / 2.0 * np.sign(dt) * np.eye(3)
         q[3:6, 3:6] = q2 * adt * np.eye(3)
         return f @ tr.x, f @ tr.p @ f.T + q
+
+    def _view(self, tr: Track, t: float) -> Tuple[np.ndarray, np.ndarray]:
+        """(UL-CORR, user 16 December 2026) The state the ship keeps of a track at t: the associated link's (the friend
+        knows better where it is: its last state at a CMS cycle, its sigmas, carried at constant velocity), else the
+        radar's own estimate (_predict). The radar's filter goes on beside it, for the association's test."""
+        ls = self.link_state.get(tr.tid)
+        if ls is None:
+            return self._predict(tr, t)
+        t_l, x, p = ls
+        dt = float(t) - t_l
+        if dt == 0.0:
+            return x.copy(), p.copy()
+        f = np.eye(6)
+        f[0:3, 3:6] = dt * np.eye(3)
+        return f @ x, f @ p @ f.T
 
     def _advance(self, tr: Track, t: float) -> None:
         tr.x, tr.p = self._predict(tr, t)
@@ -338,7 +363,7 @@ class TrackManager:
         """(F7 + M1) A plot (inertial direction, range, its angle sigma, the S beamwidth, its range cell and SNR) at t in
         the track's gate: the larger of GATE_SIGMA sigmas and one beamwidth (angle) or GATE_RANGE_CELLS cells (range),
         plus the manoeuvre envelope; its normalised distance, None when outside."""
-        x, p = self._predict(tr, t)
+        x, p = self._view(tr, t)
         r = float(np.linalg.norm(x[0:3]))
         d = x[0:3] / max(r, 1e-9)
         e = self.env_km(tr, t)
@@ -392,7 +417,7 @@ class TrackManager:
     def _in_volume(self, tr: Track, t: float) -> bool:
         """The predicted position inside its volume (angles in the plan's ship frame, range within the volume's)."""
         sec = self.secs.get(tr.sid)
-        x, _ = self._predict(tr, t)
+        x, _ = self._view(tr, t)
         r = float(np.linalg.norm(x[0:3]))
         if sec is None or r > float(sec.get("range_km", math.inf)):
             return False
@@ -436,9 +461,9 @@ class TrackManager:
         """(Data link D2, D4, D5) The track's state sent at t_pub, extrapolated to t_pub by the tracker's own model
         (its prediction, the manoeuvre noise included: user 16 December 2026), t_est_s = t_pub; the track itself
         unchanged; an ORT never sent."""
-        if tr.ort or tr.tid not in self.tracks:
+        if tr.ort or tr.tid not in self.tracks or not self.link_up:
             return
-        x, p = self._predict(tr, float(t_pub))
+        x, p = self._view(tr, float(t_pub))
         r, v = x[0:3].copy(), x[3:6].copy()
         own = self._ship_state(float(t_pub))
         frame = "ship"
@@ -458,7 +483,9 @@ class TrackManager:
 
     def _drop(self, tid: int, t: float, merged_into: Optional[int] = None) -> None:
         """(Data link) The track no longer sent: ended, or an ORT; merged_into the kept track when it was merged
-        (user, 16 December 2026), else -1."""
+        (user, 16 December 2026), else -1. Nothing while DATALINK UP is off."""
+        if not self.link_up:
+            return
         self.link.append({"t_s": float(t), "track": int(tid), "kind": "drop",
                           "merged_into": -1 if merged_into is None else int(merged_into)})
 
@@ -671,9 +698,10 @@ class TrackManager:
         rot = self.cm.rot(t0)
         self._prune_coast(t0)
         pred = self._merge_duplicates(t0)
+        self._correlate(t0, pred)
         for tid in sorted(self.tracks):
             tr = self.tracks[tid]
-            x, p = pred[tid] if tid in pred else self._predict(tr, t0)
+            x, p = self._view(tr, t0) if tid in self.link_state else (pred[tid] if tid in pred else self._predict(tr, t0))
             r = float(np.linalg.norm(x[0:3]))
             if r > self.di_km:
                 self._end(tr, t0, "dropped", th.OUT_OF_DOMAIN)
@@ -757,6 +785,98 @@ class TrackManager:
                 st.pop(a, None)                        # (the kept one updated: predicted again)
         return {tid: (v[2], v[3]) for tid, v in st.items()}
 
+    def set_link_up(self, on: bool, t: float) -> None:
+        """(DATALINK UP, user 16 December 2026) The ship's transmission on or off. Off: no state, no drop sent. On again:
+        the state of every live track (an ORT never) sent at t, the receivers having started again from nothing."""
+        on = bool(on)
+        if on and not self.link_up:
+            self.link_up = True
+            for tid in sorted(self.tracks):
+                self._publish(self.tracks[tid], float(t))
+        self.link_up = on
+
+    def push_uplink(self, msgs) -> None:
+        """(UL-CORR) The friendly objects' messages sent up to the step's end (sim/datalink.UplinkSource), in order: what
+        the ship holds of them (radar/loop/datalink.UplinkPicture, latency included). Link numbers only."""
+        self.ul.push(msgs)
+
+    def _correlate(self, t0: float, pred: dict) -> None:
+        """(UL-CORR, user 16 December 2026, C1-C6) At each CMS cycle each live track (an ORT never) is tested against each
+        friendly object's last uplink state, carried to t0 along its velocity, in the ship's inertial axes: chi-square of
+        the 6-dof state difference with the track's covariance plus the link's (position sigma grown by sigma_v x age),
+        quantile LINK_CORR_P. One-to-one, best chi-square first (ties: lowest track, lowest link). An associated pair
+        is kept while it passes (LINK_BREAK_CYCLES consecutive failures break it); a new pair is associated after
+        LINK_CORR_CYCLES consecutive cycles as the best choice. An associated track's identity is the link's (the CMS's
+        own identity: the operator's overrides it). The friend's state is the one kept (_view: shown, sent, pointed at,
+        reported to the CMS); the radar's own filter goes on beside it. Nothing from the truth."""
+        got = self.ul.at(t0) if self.tracks or self.corr else {}
+        links = {n: m for n, m in got.items() if m.get("kind") == "state" and m.get("frame") == "inertial"}
+        own = self._ship_state(t0) if links else None
+        if own is None:
+            links = {}
+        thr = _chi2_ppf(LINK_CORR_P, 6)
+        k_thr = math.sqrt(thr)
+        st_l = {}
+        for n, m in links.items():
+            dt = max(0.0, t0 - float(m["t_s"]))
+            sr, sv = float(m.get("sigma_r_km", 0.01)), float(m.get("sigma_v_kms", 1e-4))
+            x = np.concatenate([np.asarray(m["r_km"], float) + dt * np.asarray(m["v_kms"], float) - own[0],
+                                np.asarray(m["v_kms"], float) - own[1]])
+            st_l[n] = (x, np.diag([sr * sr + (sv * dt) ** 2] * 3 + [sv * sv] * 3), sr + sv * dt)
+        passed: Dict[Tuple[int, int], float] = {}
+        for tid in sorted(self.tracks):
+            tr = self.tracks[tid]
+            if tr.ort or not st_l:
+                continue
+            x, p = pred[tid] if tid in pred else self._predict(tr, t0)
+            s_t = math.sqrt(max(float(p[0, 0] + p[1, 1] + p[2, 2]), 0.0))
+            for n in sorted(st_l):
+                xl, pl, sl = st_l[n]
+                dx = x - xl
+                if float(np.linalg.norm(dx[0:3])) > k_thr * (s_t + math.sqrt(3.0) * sl):
+                    continue                               # (prefilter, exact: farther than K times the sigmas' bound)
+                try:
+                    m = float(dx @ np.linalg.solve(p + pl, dx))
+                except np.linalg.LinAlgError:
+                    continue
+                if m < thr:
+                    passed[(tid, n)] = m
+        for tid, n in list(self.corr.items()):             # the associated pairs: kept, or broken (C3)
+            if tid not in self.tracks or n not in links:
+                self._unlink(tid, t0, "link gone" if tid in self.tracks else "")
+            elif (tid, n) in passed:
+                self.corr_miss[tid] = 0
+            else:
+                self.corr_miss[tid] = self.corr_miss.get(tid, 0) + 1
+                if self.corr_miss[tid] >= LINK_BREAK_CYCLES:
+                    self._unlink(tid, t0, "no longer matches")
+        taken_l = set(self.corr.values())
+        chosen = {}
+        for (tid, n), m in sorted(passed.items(), key=lambda kv: (kv[1], kv[0])):    # (C4: one-to-one, best first)
+            if tid in self.corr or n in taken_l or tid in {c[0] for c in chosen} or n in {c[1] for c in chosen}:
+                continue
+            chosen[(tid, n)] = m
+        self.corr_streak = {k: self.corr_streak.get(k, 0) + 1 for k in chosen}
+        for (tid, n), c in sorted(self.corr_streak.items()):
+            if c >= LINK_CORR_CYCLES:
+                self.corr[tid], self.corr_miss[tid] = n, 0
+                self._event(self.tracks[tid], t0, "linked", why=f"LNK {n:02d}", link=int(n))
+                self.corr_streak.pop((tid, n))
+        for tid, n in self.corr.items():                   # (the friend knows better: its state is the one kept)
+            if n in st_l:
+                self.link_state[tid] = (float(t0), st_l[n][0].copy(), st_l[n][1].copy())
+        if hasattr(self.cms, "linked"):                    # (C5) the identity the link sends, the CMS's own
+            self.cms.linked = {tid: str(links[n].get("identity") or "") for tid, n in self.corr.items()
+                               if n in links and links[n].get("identity")}
+
+    def _unlink(self, tid: int, t: float, why: str) -> None:
+        """(UL-CORR) The association of track tid broken (why: the event's reason; none when the track is gone)."""
+        n = self.corr.pop(tid, None)
+        self.corr_miss.pop(tid, None)
+        self.link_state.pop(tid, None)
+        if n is not None and why and tid in self.tracks:
+            self._event(self.tracks[tid], t, "link ended", why=f"LNK {n:02d} {why}", link=int(n))
+
     @staticmethod
     def _family(a: Track, b: Track, t0: float) -> bool:
         """(D8, TM-3) A parent and its child within 20 x SPLIT_WINDOW_S of the split: never merged (no child yet)."""
@@ -798,6 +918,10 @@ class TrackManager:
         keep.t_man = max(keep.t_man, gone.t_man)
         keep.merged.append((gone.tid, float(t0)))
         self.n_merged += 1
+        if gone.tid in self.corr and keep.tid not in self.corr:     # (UL-CORR: the merged track's link goes to the kept one)
+            self.corr[keep.tid], self.corr_miss[keep.tid] = self.corr[gone.tid], 0
+            if gone.tid in self.link_state:
+                self.link_state[keep.tid] = self.link_state[gone.tid]
         self._end(gone, t0, "dropped", f"merged into T{keep.tid}", merged_into=keep.tid)
         self._event(keep, t0, "merged", why=f"T{gone.tid} merged into it", absorbed=gone.tid)
         self._publish(keep, t0)                        # (data link: the kept track's state after the merge)
@@ -893,6 +1017,11 @@ class TrackManager:
         if not tr.ort:
             self._drop(tr.tid, t, kw.get("merged_into"))   # (data link: the receivers drop it)
         del self.tracks[tr.tid]
+        self.corr.pop(tr.tid, None)                    # (UL-CORR: its association gone with it)
+        self.link_state.pop(tr.tid, None)
+        self.corr_miss.pop(tr.tid, None)
+        for key in [k for k in self.corr_streak if k[0] == tr.tid]:
+            del self.corr_streak[key]
         for key in [k for k in self.merge_streak if tr.tid in k]:
             del self.merge_streak[key]
         if status == "lost":                           # (D10) its prediction kept for its re-acquisition
@@ -908,7 +1037,7 @@ class TrackManager:
         sc = self.cm.secs.get(tr.sid)
         if sc is None:
             return []
-        x, p = self._predict(tr, t0)
+        x, p = self._view(tr, t0)
         r = float(np.linalg.norm(x[0:3]))
         d_s = self.cm.rot(t0).T @ (x[0:3] / max(r, 1e-9))
         face, cos_t = self._observable(tr, d_s, sc, t0)
@@ -981,7 +1110,7 @@ class TrackManager:
         sc = cm.secs[tr.sid]
         q = cm.q
         t_dec = self.decision_s(run, t_s)
-        x, _p = self._predict(tr, t_s)
+        x, _p = self._view(tr, t_s)
         r_pred = float(np.linalg.norm(x[0:3]))
         d_s = cm.rot(t_s).T @ (x[0:3] / max(r_pred, 1e-9))
         face, cos_t = self._observable(tr, d_s, sc, t_s)
@@ -1077,6 +1206,10 @@ class TrackManager:
         self._tid = max(self._tid, old._tid)
         self.cms = old.cms
         self.merge_streak, self.no_merge = dict(old.merge_streak), dict(old.no_merge)     # (TM-1)
+        self.link_up = old.link_up                                                        # (DATALINK UP)
+        self.ul, self.corr = old.ul, dict(old.corr)                                       # (UL-CORR)
+        self.corr_streak, self.corr_miss = dict(old.corr_streak), dict(old.corr_miss)
+        self.link_state = dict(old.link_state)
         self._look_upd, self.coast = dict(old._look_upd), dict(old.coast)
         self.n_merged, self.n_reoffered = old.n_merged, old.n_reoffered
         self.n_reacquired, self.n_manoeuvre = old.n_reacquired, old.n_manoeuvre
@@ -1103,7 +1236,7 @@ class TrackManager:
         out = []
         for tid in sorted(self.tracks):
             tr = self.tracks[tid]
-            x, p = self._predict(tr, t)
+            x, p = self._view(tr, t)
             out.append({"track": tid, "t_s": float(t), "sector": tr.sid, "level": tr.level, "mode": tr.mode,
                         "r_km": [float(a) for a in rot.T @ x[0:3]], "v_kmps": [float(a) for a in rot.T @ x[3:6]],
                         "sigma_deg": self._ang_sigma_deg(x, p), "sigma_r_km": self._range_sigma_km(x, p),
@@ -1115,7 +1248,8 @@ class TrackManager:
                         "ort": bool(tr.ort),                                        # (ORT) an own RV track
                         "manoeuvre": self.manoeuvring(tr, t),                       # (TM-1, D13) the display
                         "observable": not tr.unobs,                                 # (observability) the display
-                        "merged": [[int(a), float(b)] for a, b in tr.merged]})
+                        "merged": [[int(a), float(b)] for a, b in tr.merged],
+                        "link": self.corr.get(tid)})                                # (UL-CORR) its LNK number, or None
         return out
 
     def drain(self) -> List[dict]:

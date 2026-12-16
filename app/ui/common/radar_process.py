@@ -43,7 +43,9 @@ The Player never writes next to the mission (user, 15 December 2026, M8): the op
 telemetry, a radar journal, would hold them: none is written by the Player).
 
 Commands (cmd_q): ("play",), ("pause",), ("speed", x), ("seek", t, seq), ("classify", track, identity),
-("characterise", track, class), ("live_event", kind, t_asked, item), ("remove_line", key), ("stop",).
+("characterise", track, class), ("live_event", kind, t_asked, item), ("remove_line", key), ("datalink", up, down),
+("stop",). DATALINK UP / DWN (user, 16 December 2026): ("datalink", up, down) the ship transmits its tracks / receives the
+friendly objects' messages (RadarPlayer.set_datalink), the last state asked of a turn applied.
 MANUAL-ID (user, 14 December 2026): ("classify", track, identity) the operator's classification of a track ("": removed)
 applied at the engine's instant after the turn's seek (RadarPlayer.classify), in the order sent; the play's operator
 actions kept in memory (M8: never saved next to the mission).
@@ -321,6 +323,8 @@ def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid
                         cmd["speed"] = float(m[1])
                     elif m[0] in ("play", "pause"):
                         cmd["play"] = m[0] == "play"
+                    elif m[0] == "datalink":              # (DATALINK UP / DWN: the last state asked)
+                        cmd["datalink"] = (bool(m[1]), bool(m[2]))
                     elif m[0] in ("classify", "characterise", "active_tracking"):   # (MANUAL-ID / MANUAL-CHAR / AT:
                                                                     #  one queue, in order)
                         cmd.setdefault("classify", []).append((int(m[1]), str(m[2] or ""), m[0]))
@@ -336,6 +340,8 @@ def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid
                 if not _parent_alive(parent_pid):
                     return
             try:
+                if "datalink" in cmd:
+                    player.set_datalink(*cmd["datalink"])
                 if "speed" in cmd:
                     clock.set_speed(cmd["speed"])
                     if setup.model == "realtime":    # (RT-6: the rate cap counts with the speed asked)

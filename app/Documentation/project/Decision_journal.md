@@ -4719,3 +4719,16 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   identity sent, position / velocity with sigmas) plus range, azimuth / elevation, range rate and relative speed in the
   ship's axes. Display only: no model value, no MODEL_VERSION change. Rationalised_UI_spec 13.3; tests/test_sim.py::
   test_tac_disp_link_objects_are_selectable_and_show_their_message_in_info passed; on-screen check done (user).
+- UL-CORR (user, 16 December 2026, "C1 a C6 en bloc, go"): the uplink objects are correlated with the radar tracks in
+  the tracker, at each CMS cycle. C1 chi-square 6 dof, quantile 0.99 [D] (`tool.loop.link_corr_p`); C2 3 consecutive
+  cycles to associate; C3 5 failed cycles to break; C4 one-to-one, best chi-square first; C5 the associated track's CMS own
+  identity is the link's, the operator's overrides; C6 TAC DISP draws the track alone (`T0007 LNK 02`). The state kept
+  of an associated track is the link's, not the radar's (user, 16 December 2026, the friend knows better where it is;
+  `TrackManager._view`; the radar's filter goes on beside it for the test). MODEL_VERSION V6.61.0 (all cached cases invalidated). Realtime_truth_specification 6.3, Rationalised_UI_spec
+  13.3; tests/test_track.py::test_uplink_objects_are_associated_with_their_radar_track and
+  ::test_uplink_association_one_to_one_follows_drop_and_merge (written, not yet run).
+- DATALINK UP / DWN (user, 16 December 2026): two keys in the Player's playback bar, both on at start (default [D]). UP off:
+  OWNSHIP transmits nothing to the friendly objects (on again: every live track sent at once, the receivers restarting
+  from nothing). DWN off: the ship receives none of the friendly objects' messages (the link objects vanish, the UL-CORR
+  associations end). Commands `("datalink", up, down)` to the radar process; not in the headless run. Same MODEL_VERSION
+  V6.61.0 as UL-CORR (not yet committed). Tests named in Realtime_truth_specification 6.3.

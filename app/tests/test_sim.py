@@ -3618,3 +3618,26 @@ def test_tac_disp_link_objects_are_selectable_and_show_their_message_in_info():
         v.radar = radar
     v.plotter.close()
     app.processEvents()
+
+
+def test_datalink_up_and_dwn_buttons_follow_the_radar_and_send_their_states():
+    """DATALINK UP / DWN (user, 16 December 2026): two keys in the playback bar, on at start, greyed until the radar
+    runs; a click sends both states to the radar; nothing is sent while it does not run."""
+    import types
+    app = _qt()
+    from ui.common import sim_view as sv
+    v = sv.SimView()
+    sent = []
+    v.radar = types.SimpleNamespace(active=True, set_datalink=lambda up, dn: sent.append((up, dn)))
+    assert set(v.dl_buttons) == {"up", "down"} and all(b.isChecked() and not b.isEnabled() for b in v.dl_buttons.values())
+    v.dl_buttons["up"].click()
+    assert sent == []                                                   # (the radar does not run: nothing sent)
+    v.dl_buttons["up"].setChecked(True)
+    v._radar_on = True
+    v.dl_buttons["down"].setEnabled(True)
+    v.dl_buttons["down"].click()
+    assert sent == [(True, False)]
+    v._radar_hidden()
+    assert not any(b.isEnabled() for b in v.dl_buttons.values())
+    v.plotter.close()
+    app.processEvents()
