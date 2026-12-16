@@ -4714,3 +4714,8 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   instant shown; V5 label `LNK nn`; V6 no multitrack; V7 shown even when the radar tracks the same body; V8 shown until
   a "drop"; V9 `data["uplink"]` sent when changed. Rationalised_UI_spec 13.3; tests/test_sim.py::
   test_tac_disp_shows_the_friendly_objects_received_through_the_link passed; on-screen check left.
+- UL-INFO (user, 16 December 2026, "OK, go avec cette liste"): the `LNK nn` objects are selectable in TAC DISP (click:
+  square + Info; double-click: centre) and their Info lists the last message's fields (link, instant and age, frame,
+  identity sent, position / velocity with sigmas) plus range, azimuth / elevation, range rate and relative speed in the
+  ship's axes. Display only: no model value, no MODEL_VERSION change. Rationalised_UI_spec 13.3; tests/test_sim.py::
+  test_tac_disp_link_objects_are_selectable_and_show_their_message_in_info passed; on-screen check done (user).

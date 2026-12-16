@@ -3575,3 +3575,46 @@ def test_tac_disp_shows_the_friendly_objects_received_through_the_link():
         v.radar = radar
     v.plotter.close()
     app.processEvents()
+
+
+def test_tac_disp_link_objects_are_selectable_and_show_their_message_in_info():
+    """UL-INFO (user, 16 December 2026): a friendly object received through the data link is pickable in TAC DISP,
+    selected it gets a square and its Info lists its last message (link number, instant, age, frame, position and
+    velocity with sigmas, identity, range, azimuth / elevation, relative speed); once dropped: no longer held."""
+    import types
+    app = _qt()
+    from ui.common import sim_view as sv
+    v = sv.SimView()
+    sc = _orbit_sc(20.0, step=0.1)
+    tr = prop.propagate(sc)
+    v.plotter.ren_win.SetSize(900, 700)
+    v.show_run(sc, tr, geo.geometry(sc, tr), "test")
+    v.set_time(5.0)
+    t = float(min(v.t, v.t_known()))
+    r_s, v_s = geo.states_at(v.truth, t)
+    m = v.truth.attitude("ship", t)
+    msgs = {1: {"t_s": t - 1.0, "sender": 1, "kind": "state", "frame": "inertial",
+                "r_km": list(r_s[0] - v_s[0] + m @ np.array([0.0, 0.0, 10.0])), "v_kms": list(v_s[0]),   # (1 s old)
+                "sigma_r_km": 0.05, "sigma_v_kms": 0.001, "identity": "friendly"}}
+    v.set_view_keys({"truth": False, "radar": False, "tactical": True})
+    radar = v.radar
+    try:
+        v.radar = types.SimpleNamespace(active=True, uplink=lambda: msgs)
+        v._used = set()
+        v._draw_uplink()
+        assert f"{sv.LINK_SEL}1" in v._pick_points()
+        v.selected = f"{sv.LINK_SEL}1"                  # (select() would draw a whole frame: no radar here)
+        v._draw_selection()
+        assert v._sel_pt is not None and len(v._sel_pt) == 1
+        v._show_info()
+        txt = v.info.toPlainText()
+        for label in ("LNK 01", "1.0 s ago", "inertial", "friendly (sent)", "sigma 0.050 km", "range\t10.0 km",
+                      "azimuth / elevation", "relative speed"):
+            assert label in txt, label
+        msgs[1] = {"t_s": t, "sender": 1, "kind": "drop"}
+        v._show_info()
+        assert "no longer held" in v.info.toPlainText()
+    finally:
+        v.radar = radar
+    v.plotter.close()
+    app.processEvents()

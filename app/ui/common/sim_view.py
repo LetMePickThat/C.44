@@ -1512,6 +1512,7 @@ def track_name(n) -> str:
 
 
 TRACK_SEL = "<track>"                             # a radar track's selection key: TRACK_SEL + its number (user 13 Dec)
+LINK_SEL = "<link>"                               # a data-link friendly object's selection key: LINK_SEL + its link number (UL-INFO)
 BODY_SEL = "<body>"                               # a celestial body's selection key: BODY_SEL + its name
 CELESTIAL_INFO = TEXTURE_DIR.parent / "celestial_info.json"   # the Info box of a body (display only)
 
@@ -2961,6 +2962,7 @@ class SimView(QWidget):
         body. Only the messages received are read, never the truth."""
         msgs = self.radar.uplink() if (self._tactical() and hasattr(self.radar, "uplink")) else {}
         nums, p = self._uplink_places(msgs, float(min(self.t, self.t_known()))) if msgs else ([], np.zeros((0, 3)))
+        self._link_pts = {f"{LINK_SEL}{n}": p[k] for k, n in enumerate(nums)}      # (UL-INFO: pickable, selectable)
         path = v3.tactical_symbol_path("friendly", None)
         if len(nums) and path:
             self._symbols(p, [path] * len(nums), tag="link_")
@@ -4337,6 +4339,8 @@ class SimView(QWidget):
         name = self.centre
         if self.truth is None or name in ("", CENTRAL):
             return None
+        if name.startswith(LINK_SEL):                 # a data-link object: where it is drawn this frame (UL-INFO)
+            return getattr(self, "_link_pts", {}).get(name)
         if name.startswith(TRACK_SEL):                # a radar track: its estimate as drawn this frame (_draw_tracks
             return getattr(self, "_track_pts", {}).get(name)     # runs before the centring); gone: none
         if not self._global():
@@ -5710,6 +5714,8 @@ class SimView(QWidget):
             q = np.array(qs, float).reshape(-1, 3) if qs else None
         elif sel and sel.startswith(TRACK_SEL):           # a radar track: where it is drawn (none once gone)
             q = getattr(self, "_track_pts", {}).get(sel)
+        elif sel and sel.startswith(LINK_SEL):            # a data-link object: where it is drawn (UL-INFO)
+            q = getattr(self, "_link_pts", {}).get(sel)
         elif sel and sel in getattr(self, "_mt_of", {}):    # absorbed in a multitrack: around it (user)
             q = np.asarray(self._mt_of[sel], float)
         elif sel and not sel.startswith(BODY_SEL):
@@ -6907,7 +6913,7 @@ class SimView(QWidget):
         if self.node.target is not None and not any(self.node.owns("ship" if b == OWNSHIP else b) for b in members):
             self.node.release()                       # another body or nothing: the manoeuvre let go (user)
             self._draw_frame()
-        if best is not None and best.startswith(TRACK_SEL):   # a radar track: its Info and square; a double-click
+        if best is not None and best.startswith((TRACK_SEL, LINK_SEL)):   # a radar track or a link object: its Info and square; a double-click
             self._select(best)                                # centres the view on it, as on an object (user, 13
             if double:                                        # December 2026)
                 self.set_centre(best)
@@ -6975,6 +6981,7 @@ class SimView(QWidget):
         if not truth_shown:                           # Radar view: the truth's objects are not drawn, not picked
             pts = {k: q for k, q in pts.items() if k == OWNSHIP}     # (user, 13 December 2026, as the bodies)
         pts.update(getattr(self, "_track_pts", {}))              # the radar's tracks (user, 13 December 2026)
+        pts.update(getattr(self, "_link_pts", {}))               # the data link's friendly objects (UL-INFO)
         for key, q in (getattr(self, "_mt_click", {}) if truth_shown else {}).items():   # a multitrack: one
             for oid in key[len(MT_SEL):].split("|"):                                     # target, its members not
                 pts.pop(oid, None)
@@ -7016,7 +7023,8 @@ class SimView(QWidget):
     def _rows_of(self, key: Optional[str]) -> Optional[np.ndarray]:
         """The truth rows of a selection key (OWNSHIP, an object, a multitrack: its members); None: a celestial body,
         nothing, or bodies absent from this run."""
-        if not key or key.startswith(BODY_SEL) or key.startswith(TRACK_SEL) or key.startswith(TRACKS_SEL):
+        if not key or key.startswith(BODY_SEL) or key.startswith(TRACK_SEL) or key.startswith(TRACKS_SEL) \
+                or key.startswith(LINK_SEL):
             return None
         tr = self.truth
         ids = key[len(MT_SEL):].split("|") if key.startswith(MT_SEL) else [key]
@@ -7487,6 +7495,43 @@ class SimView(QWidget):
                              "  ".join(f"{c} {p_:.2f}" for c, p_ in top)))
         self._set_info("\n".join(lines))
 
+    def _show_link_info(self, key: str) -> None:
+        """(UL-INFO, user 16 December 2026) Info of a friendly object received through the data link: the fields of its
+        last message (instant, age, frame, position and velocity with their sigmas, identity) and, from its position
+        carried to the instant shown, range, azimuth / elevation and relative speed in the ship's axes. The message
+        only, never the truth."""
+        n = int(key[len(LINK_SEL):]) if key[len(LINK_SEL):].isdigit() else -1
+        name = f"LNK {n:02d}"
+        msgs = self.radar.uplink() if hasattr(self.radar, "uplink") else {}
+        m = msgs.get(n)
+        if m is None or m.get("kind") != "state":
+            self._set_info("\n".join([_kv("link", name), _kv("state", "no longer held")]))
+            return
+        t_now = float(min(self.t, self.t_known()))
+        dt = t_now - float(m["t_s"])
+        r_s, v_s = sgeo.states_at(self.truth, t_now)
+        m_now = self.truth.attitude("ship", t_now)
+        r_in, v_in = np.asarray(m["r_km"], float), np.asarray(m["v_kms"], float)
+        r = (r_in + dt * v_in - r_s[0]) @ m_now                # (ship's axes, the received state carried to t_now)
+        v = (v_in - v_s[0]) @ m_now
+        rng = float(np.linalg.norm(r))
+        u = r / max(rng, 1e-12)
+        az = math.degrees(math.atan2(u[1], u[0])) % 360.0
+        el = math.degrees(math.asin(max(-1.0, min(1.0, float(u[2])))))
+        sr, sv_ = m.get("sigma_r_km"), m.get("sigma_v_kms")
+        lines = [_kv("link", name), _kv("message", f"{m.get('kind')} at {float(m['t_s']):.1f} s ({dt:.1f} s ago)"),
+                 _kv("frame", str(m.get("frame"))),
+                 _kv("identity", str(m.get("identity") or "pending") + " (sent)"),
+                 _kv("position x/y/z", " / ".join(f"{a:.3f}" for a in r_in) + " km"
+                     + (f" (sigma {float(sr):.3f} km)" if sr is not None else "")),
+                 _kv("velocity x/y/z", " / ".join(f"{a:.5f}" for a in v_in) + " km/s"
+                     + (f" (sigma {float(sv_):.5f} km/s)" if sv_ is not None else "")),
+                 _kv("range", f"{rng:.1f} km"),
+                 _kv("azimuth / elevation", f"{az:.2f} / {el:+.2f} deg"),
+                 _kv("range rate", f"{1e3 * float(u @ v):+.0f} m/s"),
+                 _kv("relative speed", f"{float(np.linalg.norm(v)):.3f} km/s")]
+        self._set_info("\n".join(lines))
+
     def _show_tracks_info(self, keys: List[str]) -> None:
         """Box selection's Info (user, 15 December 2026, B4): the number of tracks, then each track's name, adopted
         classification and shown characterisation (the radar's and the CMS's, never Truth)."""
@@ -7534,6 +7579,9 @@ class SimView(QWidget):
             return
         if self.selected.startswith(TRACK_SEL):
             self._show_track_info(self.selected)
+            return
+        if self.selected.startswith(LINK_SEL):
+            self._show_link_info(self.selected)
             return
         if self.selected not in self.g.ids:
             self._set_info("")

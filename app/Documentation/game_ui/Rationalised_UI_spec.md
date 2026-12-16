@@ -650,6 +650,13 @@ multitrack, no selection or menu, no trail, no velocity vector, no range project
 even when the radar holds the same body (no correlation yet). Sent to the GUI as `data["uplink"]` whenever the picture
 changes (`radar_process.py`, `RadarLayer.uplink`). Nothing from the truth is read.
 
+Selection and Info of a link object (UL-INFO, user 16 December 2026): a `LNK nn` object is pickable (key `LINK_SEL` +
+its number, `SimView._link_pts`): a click selects it (square around it), a double-click centres the view on it. Its Info
+(`_show_link_info`) lists the last message's fields: link, message instant and age, frame, identity (sent), position and
+velocity x/y/z with their sigmas, then from the position carried to the instant shown: range, azimuth / elevation,
+range rate and relative speed in the ship's axes. After a "drop": "no longer held". Still no menu, no class. Test:
+`test_tac_disp_link_objects_are_selectable_and_show_their_message_in_info`.
+
 ### 13.4 RADAR STATUS V2 (14 December 2026): removed
 
 A V2 of RADAR STATUS (a plain table by face, every figure in full words with its unit, no schematic) was coded beside
