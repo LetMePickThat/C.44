@@ -4850,3 +4850,9 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   Five named tests passed (oracle echoes, RCS draws, look_many = one at a time, characterisation x2). Measured
   (tools/rt_play_probe.py, x10, 60 s): TEST_MOON_MASS_RAID x3.9 -> x4.12 (t = 247 s in 60 s, was 235 s; x3.7-6.2
   before the RVs fly, x2.9-3.3 with 150 RVs, was x2.6-2.8).
+- User, 17 December 2026 ("Récupérer RV-0 à RV-9, les remettre dans la documentation pour qu'un agent compétent
+  travaille dessus"): the lots RV-0..RV-9 (RVs launched on targets of every information source) restored as written on
+  16 December 2026 (commit c782075 reverted on the documentation): MVP_progress, the roadmap, the RTT specification
+  (section 6.1), the design reference, the working notes; KVL-1..4 stay dropped, folded into the RV lots; RTT-5b stays
+  done (the RV launch during the play exists through DW-4 / DW-5, its target on a radar track is RV-3 / RV-5). To be
+  carried out by another agent, starting with RV-0 (framing with the user, values asked).
