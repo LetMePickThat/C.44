@@ -37,18 +37,23 @@
 \pagestyle{fancy}
 \fancyhf{}
 \lhead{\small C.44 radar -- design and modelling reference}
-\rhead{\small Model V6.57.1}
+\rhead{\small Model V6.66.0}
 \cfoot{\thepage}
 
 \title{\textbf{Space-borne four-face AESA radar}\\[4pt]
 \large Design and modelling reference of the mission-preparation tool}
 \author{C.44 project}
-\date{29 November 2026, revised 14 December 2026 -- radar model V6.57.1. Roadmap step 5.7 (end of the development of
+\date{29 November 2026, revised 16 December 2026 -- radar model V6.66.0. Roadmap step 5.7 (end of the development of
 the mission preparation) closed on 29 November 2026 with the RF model frozen at V6.53.2, and step 5.6 (verification,
 validation and documentation) on 6 December 2026. The model has changed since by versions the user decided: the scan
 lattice counted for real (V6.53.3 to V6.53.8), the tracks in a domain of interest (V6.54.0), the sincerisation pass
-(V6.55.0 to V6.55.2), the cooling and the power from the ship (V6.56.0 to V6.57.1); each is described where it acts.
-The rule-based planner and the real-time pointing model, which change no RF value, have sections of their own.}
+(V6.55.0 to V6.55.2), the cooling and the power from the ship (V6.56.0 to V6.57.1), the processing resized with the
+face power derived from it and a latency bound (V6.58.0), the compute limits in the waveform choice (V6.59.0), the
+real-time truth and the speed of the live play (V6.59.1 to V6.59.4), the own RV tracks (V6.60.0, hybrid in V6.66.0),
+the data link with the uplink of the friendly objects and its association with the radar tracks (V6.61.0 to V6.63.1),
+and the measure model of the tracker: lever arm, pointing bias and curvature of the range sphere (V6.64.0, V6.65.0);
+each is described where it acts. The rule-based planner, the real-time pointing model and the data link have sections
+of their own.}
 
 \begin{document}
 \maketitle
@@ -89,7 +94,7 @@ gives way when a resource runs short. The description of a mission has four part
         the normal use of the tool these come from a linked flight scenario, so that the mission can be evaluated at
         any instant of the flight plan.
   \item The \textbf{global settings} cover the optional power cap of each face (the four faces share the
-        \SI{77.4}{MW} the radar may draw from the spacecraft), the parts of the spectrum the radar must not use, the elevation
+        about \SI{78.9}{MW} the radar may draw from the spacecraft), the parts of the spectrum the radar must not use, the elevation
         window, the load ceiling and the way the free margin is used.
 \end{itemize}
 For each volume the tool chooses the S-band search frequency, the lattice of search positions and the waveform played
@@ -447,12 +452,12 @@ The budget of a face is electrical. Every look costs its RF energy divided by th
 face is the electrical energy minus the RF energy radiated away; a S TRM in a long train at $d = 0.65$ releases about
 \SI{370}{W}. Since roadmap step 4.1 the electrical power is modelled at four levels, from the ship down to the module.
 
-At the level of the ship, the spacecraft can supply up to \SI{150}{MWe}; the radar may draw \SI{77.4}{MW}, four faces at
-their maximum, and the faces have no fixed shares of it:
+At the level of the ship, the spacecraft can supply up to \SI{150}{MWe}; the radar may draw about \SI{78.9}{MW}, four faces at
+their maximum (derived, model V6.58.0), and the faces have no fixed shares of it:
 they draw from this pool in common, so that a heavily loaded face may take more than a quarter while the others need
 less. The energy constraint is therefore written for the ship,
 \[
-  \sum_{k=1}^{4} P_{\mathrm{bus},k} \le \SI{77.4}{MW},\qquad
+  \sum_{k=1}^{4} P_{\mathrm{bus},k} \le 4\,P_{\mathrm{face,max}} \approx \SI{78.9}{MW},\qquad
   P_{\mathrm{bus},k} = \frac{P_{\mathrm{TX},k} + P_{\mathrm{on},k} + p_{\mathrm{pump}}\,Q_k}{\eta_{\mathrm{psu}}\,\eta_{\mathrm{dist}}},
 \]
 where $P_{\mathrm{TX},k}$ is the mean electrical power of the transmissions of face $k$ (search, confirmation and
@@ -460,21 +465,26 @@ tracking, at the supply of the TRMs), $P_{\mathrm{on},k}$ its always-on consumpt
 $p_{\mathrm{pump}} = 1\,\%$ the share of that heat spent by the cooling pumps; $\eta_{\mathrm{psu}} = 0.95$ and
 $\eta_{\mathrm{dist}} = 0.995$ are the efficiencies of the power supply and of the distribution, whose product is
 0.945. Each face is also bounded by what its own chain can carry, its maximum draw: every TRM of both bands at its
-continuous supply, the always-on consumption and the pumps, \SI{19.35}{MW}, derived from the file (model V6.56.1,
-12 December 2026; it was a feeder of \SI{8}{MW} entered); and by an
+continuous supply, the always-on consumption and the pumps, $P_{\mathrm{face,max}}$, derived from the file (model V6.56.1,
+12 December 2026; it was a feeder of \SI{8}{MW} entered): \SI{19.35}{MW} with a processing ceiling of \SI{50}{kW}, about
+\SI{19.72}{MW} since that ceiling became \SI{400}{kW} (model V6.58.0, 14 December 2026); and by an
 optional cap that the operator may set in the mission, either one value for all faces or one per face. When the search
 optimiser weighs energy against time to choose its waveforms, it refers the energy to a reference allocation of
-$\SI{77.4}{MW}/4 = \SI{19.35}{MW}$ per face; the actual sharing of the pool is decided afterwards by the allocation rule of
-Section~\ref{sec:rule}.
+$P_{\mathrm{face,max}}$ per face; the actual sharing of the pool is decided afterwards by the allocation rule of
+Section~\ref{sec:rule}. Since model V6.58.0 the reference allocation of a face and the radar's pool are no longer
+entered copies (they were \SI{19.35}{MW} and \SI{77.4}{MW}): both are derived from the face maximum, the pool being the
+number of faces times $P_{\mathrm{face,max}}$, and they follow the processing ceiling, the TRM supplies, the always-on
+consumption and the efficiencies of the chain.
 
 A digital array receives all the time, whether it transmits or not, and this always-on consumption is counted per
 face. It comprises two converters per TRM, one per polarisation, at \SI{0.1}{W} each for \SI{250}{MS/s} and 13 bits (an
 optimistic value for 2050 against 0.3 to \SI{1}{W} today); two receive chains per TRM (low-noise amplifier, amplifiers
 and local-oscillator distribution, \SI{0.5}{W} in S and \SI{0.1}{W} in Ku) in both bands; the digital beamforming and
-processing; and \SI{2}{kW} of control. The processing has a ceiling of \SI{400}{kW} per face since V6.58.0 (Section~\ref{sec:compute}; the figures that
-follow are those of the former \SI{50}{kW} ceiling, to recompute); with that ceiling the always-on consumption reaches \SI{106.9}{kW} per face for \num{9800} S and \num{245000} Ku
-converters, and a face drawing its reference \SI{19.35}{MW} keeps $19.35\times0.945 - 0.107 = \SI{18.18}{MW}$ for its
-transmissions. The processing actually consumes much less than its ceiling (about \SI{10}{kW} per face on the test
+processing; and \SI{2}{kW} of control. The processing has a ceiling of \SI{400}{kW} per face since V6.58.0 (Section~\ref{sec:compute}; it was \SI{50}{kW}).
+With the former ceiling the always-on consumption reached \SI{106.9}{kW} per face for \num{9800} S and \num{245000} Ku
+converters; the \SI{350}{kW} added bring it to about \SI{457}{kW}. Since the face maximum carries the same always-on
+consumption, a face drawing its reference keeps the same power for its transmissions,
+$19.35\times0.945 - 0.107 \approx 19.72\times0.945 - 0.457 \approx \SI{18.18}{MW}$. The processing actually consumes much less than its ceiling (about \SI{10}{kW} per face on the test
 missions), and since step 5.2 the sharing of the ship's power counts the consumption computed from the load; the
 budgets that size the search plan keep the ceiling, which is the prudent side.
 
@@ -540,7 +550,8 @@ the spacecraft reserves for the radar, shared by the faces like the electrical b
 \SI{150}{MWe}, so the radar is limited by its modules and its cooling rather than the ship's power: the reserve is
 \SI{35}{MW} (12 December 2026, to be confirmed by the ship's life support and engineering design; it was \SI{8}{MW}),
 about \SI{30000}{m^2} of radiator radiating on both sides at \SI{55}{\celsius}, against at most \SI{27.1}{MW} for the
-radar at its full continuous draw (\SI{5.7}{MW} per face loop, \SI{1.1}{MW} per backend loop). The setting also offers
+radar at its full continuous draw (\SI{5.7}{MW} per face loop, \SI{1.1}{MW} per backend loop; figures computed with the
+former processing ceiling of \SI{50}{kW}, the backend loop to be checked again at the \SI{400}{kW} of model V6.58.0). The setting also offers
 open-cycle cooling (cryogenic propellant through an exchanger during the burns); it is not modelled.
 
 During the play (model V6.56.1) the heat of each face loop is followed in time on a grid of \SI{0.5}{s}, the same
@@ -1393,7 +1404,10 @@ tracked actively in Ku, by dedicated update looks at the period of the level. L1
 as L9 with an update period of \SI{0.1}{s} (to be removed if too costly), in a section of its own
 (\code{[threat.level\_L10]}), protected like L8 and L9. The provisional CMS gives L10 to a track at L9 whose RV class is
 plausible (\code{p\_min}) and that it judges close, under \SI{100}{km} or within \SI{10}{s} of its closest approach,
-and takes it back to L9 when one condition no longer holds (the hysteresis of the levels).
+and takes it back to L9 when one condition no longer holds (the hysteresis of the levels). Two exceptions keep the
+rule that the radar never decides a level: an own RV track has the fixed level of the ORTs (Section~\ref{sec:ort}), and
+a track associated with a friendly object's uplink takes the level the link's message carries, given to the radar by
+the CMS like any other (Section~\ref{sec:dl}).
 
 One track manager (\code{radar/loop/track.py}) serves both look engines, wired like the confirmations: each update is
 a task injected in the queue of a face, the Python engine is the reference and both engines hold the same tracks. A
@@ -1438,6 +1452,51 @@ instead of opening a track, unless that track was updated by another plot of the
 prediction of a lost track is kept \SI{10}{s}, without looks, and a confirmed plot in its gate takes its number back.
 TM-2 (translation of the own ship) and TM-3 (separations, closely spaced RVs) are open.
 
+\subsection{Measure model of the tracker}\label{sec:trkmeas}
+Three corrections of the tracker of the play (models V6.64.0 and V6.65.0, user, 16 December 2026, no new value) came
+from a diagnostic on TEST\_MOON\_MASS\_RAID, where a friendly ship, FRIEND-1, \SI{1000}{km} away, sends its own state
+on the uplink (Section~\ref{sec:dl}) and so gives the error of its radar track directly. The figures quoted here come
+from that diagnostic; like every figure of a test mission they explain a correction and say nothing of the performance
+of the radar.
+
+\emph{Lever arm (F1).} The measures originate at the apertures, not at the centre of gravity. The tracks are estimated
+from the apertures, so that the pointing and the range gates are unchanged, and every state that leaves the tracker
+(the data link messages, the uplink association test, the reports to the CMS and the snapshot of the display) is given
+from the centre of gravity, like the navigation and the friends' own states:
+\[
+  \mathbf r_{\mathrm{cg}} = \mathbf r_{\mathrm{ap}} + \mathbf R(t)\,\mathbf L ,
+\]
+with $\mathbf L$ the position of the apertures from the centre of gravity in the ship frame (from the ship's 3D model and
+\code{ship.model\_cg\_z\_m}: the apertures are \SI{59.3}{m} ahead of the centre of gravity) and $\mathbf R(t)$ the radar's attitude; the rate term $\boldsymbol\omega\times\mathbf L$ is left out.
+Before, every range of FRIEND-1 was \SI{59.3}{m} short with a sigma of \SI{0.1}{m}.
+
+\emph{Pointing bias in the measures (F2a).} The residual alignment bias of the array, \code{confirmation.\allowbreak{}bias\_mrad} =
+\SI{0.5}{mrad} per axis, is unknown to the tracker; it is counted in the angular sigma of every measure, S and Ku, in
+the update, the opening and the gate, the transverse standard deviation at range $r$ being
+$\sigma_t = r\sqrt{\sigma_\theta^2 + b^2}$. Before, an S plot and a Ku update \SI{0.2}{s} apart, each with its own
+bias, gave velocities 1.7 to \SI{3.6}{km/s} off for a true \SI{24}{m/s}, false manoeuvres and duplicate tracks. A
+constant bias cancels in the velocity, so F2a did not settle the velocity of a new track; the filter's consistency did.
+
+\emph{Curvature of the range sphere (F3).} The position update is linearised at the predicted position: the range is
+taken along the predicted direction $\mathbf d$ and the two transverse offsets along $\mathbf a$ and $\mathbf b$ across
+it (Section~\ref{sec:skf}). The range sphere is curved: a transverse error $e$ moves the range by $e^2/2r$, so a
+transverse variance $s^2$ per axis gives a range standard deviation of about $s^2/r$. That term is added to the range
+variance of the update,
+\[
+  \sigma_{r,\mathrm{eff}}^2 = \sigma_r^2 + \left(\frac{s^2}{r}\right)^2,\qquad
+  s^2 = \tfrac12\left(\mathbf a^{\mathsf T}\mathbf P_{pp}\,\mathbf a + \mathbf b^{\mathsf T}\mathbf P_{pp}\,\mathbf b\right),
+\]
+with $\mathbf P_{pp}$ the predicted position covariance. Without it, a range of \SI{0.1}{m} taken about a turned
+direction constrained the transverse position through a range--transverse correlation of $-0.99$: four S plots at one
+instant collapsed the transverse sigma of FRIEND-1's track to \SI{50}{m} while its error stayed \SI{3.7}{km}
+($e^2/2r = \SI{3.4}{m}$ for \SI{2.6}{km} at \SI{1000}{km}). The term vanishes once the track is tight (\SI{1}{cm} for
+$s = \SI{100}{m}$ at \SI{1000}{km}). After the correction the error over its sigma stayed between 0.1 and 1.3 over
+\SI{30}{s} (it reached 50), the velocity error fell from \SI{1.4}{km/s} at birth to about \SI{25}{m/s} at \SI{20}{s}
+without a cascade of false manoeuvres, and the track was associated with FRIEND-1's link at \SI{5}{s} and held to
+\SI{40}{s} (chi-square 0.5 to 4.6 against 16.8). The filter already carried a full $6\times6$ covariance updated in
+Joseph form; the joint covariance of simultaneous plots and an iterated or unscented filter are kept for after the MVP
+if needed.
+
 \subsection{Radar characterisation and the classes of the CMS}\label{sec:charac}
 The radar measures and the CMS judges (framing G, user, 12 December 2026, coded on 13 December 2026, values status D):
 the track report carries the radar's measures and no class, and the CMS returns the level and, for the display, its
@@ -1466,6 +1525,51 @@ and within \code{cms.sep\_km} = \SI{5}{km} of a known track gives the separation
 result of the identification process. The label of a track gives its level, its band and its most probable class with
 its probability, and the track, its label and its plots are drawn in the colour of its classification.
 
+\subsection{Own RV tracks (ORT)}\label{sec:ort}
+Since model V6.60.0 (user, 16 December 2026, proposal O1 to O9) the kill vehicles the ownship fires become own RV
+tracks (ORT). The radar never knows which body a track is: the CMS designates an ORT from what the ship knows of its own
+fire, the fire control's log of its launches (instant, number of RVs, block, the live launches included and the
+cancelled ones left out), never the truth. An ORT is tracked in Ku with the parameters of the fixed level
+\code{cms.ort\_level} = L6, never the top level nor L10; its level is not computed (no threat score) and the CMS never
+drops it, though it is still dropped out of the domain of interest, lost by its misses and shed under load as an L6
+track. Its identity is friendly and its class \code{cms.ort\_class} = RV, both imposed by the system; the operator's
+classification, characterisation and forcing or prohibition of active tracking are refused. A merge keeps the ORT only
+between two ORTs: an ORT merged with another track is evaluated as any track again and hands over neither its identity
+nor its classes. A lost track kept for re-acquisition keeps its ORT. An ORT is never sent on the data link
+(Section~\ref{sec:dl}).
+
+\emph{Launch window.} A track the CMS sees for the first time is given to an own launch when it was born at most
+\code{cms.ort\_window\_s} = \SI{30}{s} after it, is closer than \code{cms.ort\_range\_km} = \SI{300}{km} (a powered RV
+is about \SI{230}{km} out \SI{30}{s} after its launch), opens ($\mathbf r\cdot\mathbf v > 0$) and, with
+\code{cms.ort\_block\_side} = true, lies on the side of the launch block (a launch whose block the system chooses, as
+every launch from the Player's dialog, is not checked); at most as many tracks as RVs per launch, in their order of
+birth, so that the Player and a headless run agree.
+
+\emph{Hybrid ORT (ORT-H, model V6.66.0).} The diagnostic on TEST\_MOON\_MASS\_RAID with five live salvos of 12 RVs found
+52 of 110 tracks of own RVs never designated: the windows of successive salvos overlapped, the quota of a launch was
+eaten by duplicates and by other launches, and the decision was taken at first sight only. Since V6.66.0 (user, 16
+December 2026, E1--E4, P1--P5, A1--A4, D1--D4 accepted wholesale) every RV the ownship fires sends its own state on the
+uplink from its ejection, flagged as one of the ship's own (the fire control knows the link numbers of its RVs) and
+carrying the level \code{cms.ort\_level}; link numbers never change. The launch window gives only a
+\emph{provisional} ORT, the most recent launch with room first, a launch's place being given back when its ORT ends,
+is merged or is withdrawn; the refusals of an ORT hold while it is provisional. The ORTs enter the uplink association
+(Section~\ref{sec:dl}): a track associated with an own RV's link object becomes a \emph{confirmed} ORT whenever that
+happens, which catches the re-born and late tracks with no quota; a provisional ORT associated with another link
+object is withdrawn; and a provisional ORT never associated is withdrawn after
+\[
+  T_{\mathrm{ORT}} = \frac{\Delta v_{\mathrm{motor}}}{a_{\mathrm{motor}}} + n_c\,T_{\mathrm{CMS}}
+  = \frac{\SI{3000}{m/s}}{\SI{245.17}{m/s^2}} + 10\times\SI{1}{s} \approx \SI{22.2}{s},
+\]
+the motor burn of an own RV (\code{motor\_dv\_mps} over \code{motor\_accel\_mps2} of the section
+\code{[sim.rv\_launch]}) then $n_c$ = \code{cms.\allowbreak{}ort\_confirm\_cycles} = 10 (status D) cycles of the CMS (\code{cms.period\_s} = \SI{1}{s}): the radar track
+lags the \SI{25}{g} boost, and the link test fails until burn-out (association delays of 11 to \SI{15}{s} were seen).
+A confirmed ORT whose link stops sending (the RV gone) stays one; one that no longer matches its link is provisional
+again, its delay restarting. The state kept is the link's, as for every associated track, a swap between two close own
+RVs being accepted. The events \emph{ORT confirmed} and \emph{ORT provisional} and a row of the track's Info follow
+these changes. In the same diagnostic, run with a delay of 10 cycles alone (before the motor burn was added), 85\,\%
+of the samples of tracks within \SI{20}{km} of an own RV and older than \SI{5}{s} were confirmed ORTs, 11\,\%
+provisional and 5\,\% not ORTs; it was not run again with the final delay.
+
 \subsection{Validity, limitations and verification}
 The confirmation probabilities are computed exactly over the SNR law of the first detection, the angle error and
 the Ku patterns, and the Monte-Carlo agrees with them. The track model is the steady state of a Singer Kalman filter
@@ -1489,17 +1593,126 @@ circles the ship at constant range needs \SI{22}{m/s^2}, beyond the constant-vel
 RCS of the characterisation does not add back the transmit loss of a partition beam, which leaves a bias of about
 \SI{-2}{dB} at high SNR, recorded as a weakness for V7; the length from the Ku resolution, the depolarisation, the optics
 of the RV, the operator's classification and a CMS running as a process of its own are not part of it. Of the continuity
-of a track through a manoeuvre, TM-2 and TM-3 remain open.
+of a track through a manoeuvre, TM-2 and TM-3 remain open. The measure model (Section~\ref{sec:trkmeas}) leaves out the
+rate term of the lever arm and the joint covariance of simultaneous plots, and the corrections F1 to F3 have no test of
+their own: they were checked on the diagnostic and by the named tests of the tracker, and the frozen track values are to
+be refrozen at the next full pass. An ORT hangs on the fire control's log and on the own RVs' uplink; the final delay of
+withdrawal was not measured again.
 
 {\sloppy The test bench verifies this model with \code{test\_\allowbreak{}confirmation\_\allowbreak{}probability\_\allowbreak{}grows\_\allowbreak{}with\_\allowbreak{}margin}, \code{test\_\allowbreak{}ku\_\allowbreak{}centres\_\allowbreak{}follow\_\allowbreak{}the\_\allowbreak{}band\_\allowbreak{}and\_\allowbreak{}the\_\allowbreak{}exclusions}, \code{test\_\allowbreak{}ku\_\allowbreak{}cluster\_\allowbreak{}superposition\_\allowbreak{}loss\_\allowbreak{}is\_\allowbreak{}interpolated}, \code{test\_\allowbreak{}ku\_\allowbreak{}scan\_\allowbreak{}factor\_\allowbreak{}is\_\allowbreak{}common\_\allowbreak{}to\_\allowbreak{}the\_\allowbreak{}waveforms}, \code{test\_\allowbreak{}ku\_\allowbreak{}look\_\allowbreak{}is\_\allowbreak{}shortened\_\allowbreak{}to\_\allowbreak{}its\_\allowbreak{}need}, \code{test\_\allowbreak{}confirmation\_\allowbreak{}margin\_\allowbreak{}is\_\allowbreak{}solved\_\allowbreak{}continuously}, \code{test\_\allowbreak{}single\_\allowbreak{}look\_\allowbreak{}pd\_\allowbreak{}uses\_\allowbreak{}the\_\allowbreak{}exact\_\allowbreak{}law}, \code{test\_\allowbreak{}s2\_\allowbreak{}touch\_\allowbreak{}is\_\allowbreak{}an\_\allowbreak{}s\_\allowbreak{}confirm\_\allowbreak{}waveform\_\allowbreak{}and\_\allowbreak{}promote\_\allowbreak{}is\_\allowbreak{}gone}, \code{test\_\allowbreak{}harmonic\_\allowbreak{}cover\_\allowbreak{}of\_\allowbreak{}the\_\allowbreak{}ku\_\allowbreak{}channel}, \code{test\_\allowbreak{}s2\_\allowbreak{}gains\_\allowbreak{}kept\_\allowbreak{}per\_\allowbreak{}touch\_\allowbreak{}grid\_\allowbreak{}are\_\allowbreak{}exact}, \code{test\_\allowbreak{}confirmation\_\allowbreak{}with\_\allowbreak{}a\_\allowbreak{}common\_\allowbreak{}part\_\allowbreak{}matches\_\allowbreak{}the\_\allowbreak{}draws}, \code{test\_\allowbreak{}singer\_\allowbreak{}model\_\allowbreak{}is\_\allowbreak{}consistent}, \code{test\_\allowbreak{}allowed\_\allowbreak{}measurement\_\allowbreak{}meets\_\allowbreak{}the\_\allowbreak{}requirement\_\allowbreak{}and\_\allowbreak{}shrinks\_\allowbreak{}with\_\allowbreak{}the\_\allowbreak{}period}, \code{test\_\allowbreak{}track\_\allowbreak{}state\_\allowbreak{}floors\_\allowbreak{}and\_\allowbreak{}feasibility}, \code{test\_\allowbreak{}pointing\_\allowbreak{}law\_\allowbreak{}and\_\allowbreak{}cluster\_\allowbreak{}cell}, \code{test\_\allowbreak{}track\_\allowbreak{}look\_\allowbreak{}banks\_\allowbreak{}and\_\allowbreak{}coupling\_\allowbreak{}residual}, \code{test\_\allowbreak{}attenuator\_\allowbreak{}steps}, \code{test\_\allowbreak{}track\_\allowbreak{}loss\_\allowbreak{}chain}, \code{test\_\allowbreak{}initiation\_\allowbreak{}converges}, \code{test\_\allowbreak{}discrimination\_\allowbreak{}indices}, \code{test\_\allowbreak{}intermittent\_\allowbreak{}filter\_\allowbreak{}and\_\allowbreak{}kappa}, \code{test\_\allowbreak{}fast\_\allowbreak{}initiation\_\allowbreak{}chain}, \code{test\_\allowbreak{}fast\_\allowbreak{}initiation\_\allowbreak{}keeps\_\allowbreak{}the\_\allowbreak{}pointing\_\allowbreak{}and\_\allowbreak{}lengthens\_\allowbreak{}the\_\allowbreak{}steps}, \code{test\_\allowbreak{}initiation\_\allowbreak{}hop\_\allowbreak{}frequencies}, \code{test\_\allowbreak{}initiation\_\allowbreak{}research\_\allowbreak{}cluster}, \code{test\_\allowbreak{}initiation\_\allowbreak{}chain\_\allowbreak{}over\_\allowbreak{}the\_\allowbreak{}common\_\allowbreak{}part}, \code{test\_\allowbreak{}tracking\_\allowbreak{}loads\_\allowbreak{}add\_\allowbreak{}up}, \code{test\_\allowbreak{}mc\_\allowbreak{}confirmation\_\allowbreak{}matches\_\allowbreak{}the\_\allowbreak{}analytic\_\allowbreak{}success}, \code{test\_\allowbreak{}mc\_\allowbreak{}batch\_\allowbreak{}kalman\_\allowbreak{}reaches\_\allowbreak{}the\_\allowbreak{}steady\_\allowbreak{}covariance}, \code{test\_\allowbreak{}start\_\allowbreak{}bracket}, \code{test\_\allowbreak{}compiled\_\allowbreak{}s2\_\allowbreak{}statistics\_\allowbreak{}match\_\allowbreak{}the\_\allowbreak{}numpy\_\allowbreak{}path}, \code{test\_\allowbreak{}compiled\_\allowbreak{}ku\_\allowbreak{}statistics\_\allowbreak{}match\_\allowbreak{}the\_\allowbreak{}numpy\_\allowbreak{}path}. It is implemented in \code{radar/track/tracking.py} (confirmation, Ku looks, budgets in the nominal and peak views) and
 \code{radar/track/trackmodel.py} (filter, loss chain, initiation, discrimination).\par}
 
 {\sloppy The domain of interest is verified by \code{tests/test\_threat.py} and \code{tests/test\_trackfile.py}, and the
 tracking in the play and the characterisation by \code{tests/test\_track.py}, among them
-\code{test\_\allowbreak{}target\_\allowbreak{}tracked\_\allowbreak{}within\_\allowbreak{}its\_\allowbreak{}sigmas\_\allowbreak{}and\_\allowbreak{}engines\_\allowbreak{}equal}, \code{test\_\allowbreak{}vanishing\_\allowbreak{}target\_\allowbreak{}lost}, \code{test\_\allowbreak{}tws\_\allowbreak{}then\_\allowbreak{}ku\_\allowbreak{}by\_\allowbreak{}the\_\allowbreak{}cms\_\allowbreak{}level}, \code{test\_\allowbreak{}hand\_\allowbreak{}over\_\allowbreak{}between\_\allowbreak{}faces}, \code{test\_\allowbreak{}l10\_\allowbreak{}given\_\allowbreak{}by\_\allowbreak{}the\_\allowbreak{}cms\_\allowbreak{}only}, \code{test\_\allowbreak{}plan\_\allowbreak{}tws\_\allowbreak{}track\_\allowbreak{}costs\_\allowbreak{}no\_\allowbreak{}ku}, \code{test\_\allowbreak{}characterisation\_\allowbreak{}measures\_\allowbreak{}only}, \code{test\_\allowbreak{}cms\_\allowbreak{}classes\_\allowbreak{}from\_\allowbreak{}the\_\allowbreak{}radar\_\allowbreak{}measures}, \code{test\_\allowbreak{}cms\_\allowbreak{}classes\_\allowbreak{}reach\_\allowbreak{}the\_\allowbreak{}tracks} and \code{test\_\allowbreak{}cms\_\allowbreak{}behaviour\_\allowbreak{}separation\_\allowbreak{}and\_\allowbreak{}manoeuvre}. It is implemented in \code{cms/threat.py} and \code{cms/cms.py} (threat score, levels, classes),
+\code{test\_\allowbreak{}target\_\allowbreak{}tracked\_\allowbreak{}within\_\allowbreak{}its\_\allowbreak{}sigmas\_\allowbreak{}and\_\allowbreak{}engines\_\allowbreak{}equal}, \code{test\_\allowbreak{}vanishing\_\allowbreak{}target\_\allowbreak{}lost}, \code{test\_\allowbreak{}tws\_\allowbreak{}then\_\allowbreak{}ku\_\allowbreak{}by\_\allowbreak{}the\_\allowbreak{}cms\_\allowbreak{}level}, \code{test\_\allowbreak{}hand\_\allowbreak{}over\_\allowbreak{}between\_\allowbreak{}faces}, \code{test\_\allowbreak{}l10\_\allowbreak{}given\_\allowbreak{}by\_\allowbreak{}the\_\allowbreak{}cms\_\allowbreak{}only}, \code{test\_\allowbreak{}plan\_\allowbreak{}tws\_\allowbreak{}track\_\allowbreak{}costs\_\allowbreak{}no\_\allowbreak{}ku}, \code{test\_\allowbreak{}characterisation\_\allowbreak{}measures\_\allowbreak{}only}, \code{test\_\allowbreak{}cms\_\allowbreak{}classes\_\allowbreak{}from\_\allowbreak{}the\_\allowbreak{}radar\_\allowbreak{}measures}, \code{test\_\allowbreak{}cms\_\allowbreak{}classes\_\allowbreak{}reach\_\allowbreak{}the\_\allowbreak{}tracks} and \code{test\_\allowbreak{}cms\_\allowbreak{}behaviour\_\allowbreak{}separation\_\allowbreak{}and\_\allowbreak{}manoeuvre}; the own RV tracks by \code{test\_\allowbreak{}ort\_\allowbreak{}given\_\allowbreak{}by\_\allowbreak{}the\_\allowbreak{}launch\_\allowbreak{}correlation}, \code{test\_\allowbreak{}ort\_\allowbreak{}hybrid\_\allowbreak{}provisional\_\allowbreak{}confirmed\_\allowbreak{}withdrawn}, \code{test\_\allowbreak{}ort\_\allowbreak{}in\_\allowbreak{}ku\_\allowbreak{}operator\_\allowbreak{}refused\_\allowbreak{}and\_\allowbreak{}merge\_\allowbreak{}ends\_\allowbreak{}it}, \code{test\_\allowbreak{}ort\_\allowbreak{}own\_\allowbreak{}launches\_\allowbreak{}from\_\allowbreak{}the\_\allowbreak{}scenario\_\allowbreak{}run} and \code{test\_\allowbreak{}ort\_\allowbreak{}track\_\allowbreak{}menu\_\allowbreak{}greyed\_\allowbreak{}and\_\allowbreak{}info} (\code{tests/test\_sim.py}). It is implemented in \code{cms/threat.py} and \code{cms/cms.py} (threat score, levels, classes),
 \code{radar/track/trackfile.py} and \code{radar/track/exact\_slice.py} (track file, cost of a track, exact slice),
 \code{infra/mission.py} (peak of tracks, migration of the brackets) and \code{radar/loop/track.py} with
 \code{radar/loop/confirm.py} (tracker of the play, characterisation).\par}
+
+%=====================================================================================================================
+\section{Data link}\label{sec:dl}
+%=====================================================================================================================
+Since 16 December 2026 (user, framing D1 to D10, the uplink U1 to U9 and their amendments) the ship has a notional
+data link in the play, in both directions: the ship sends the state of its radar tracks to the friendly objects (the
+downlink), and each friendly object sends the ship its own state (the uplink), which the tracker associates with its
+radar tracks. The link exists only in the play, the Player and the headless run alike; the world's side, which knows
+who receives and who sends (\code{sim/datalink.py}), is kept apart from the ship's side (\code{radar/loop/datalink.py},
+\code{radar/loop/track.py}), which never sees an identifier of the truth. The design note is section 6.3 of
+\code{Documentation/truth/Realtime\_truth\_specification.md}.
+
+\subsection{Downlink: the ship's tracks}
+The link is ideal: no range, no loss, no rate limit, no masking by a body, and no parameter for them; every receiver
+holds the same picture. A message is sent for a track at each of its publications by the tracker: its opening, each
+update (an S plot associated or re-offered, a Ku update), a merge (the kept track's state at the merge's instant), a
+change of the CMS identity or of the most probable class (a CMS verdict at its cycle, an operator's identity or class
+at the instant the engine applies it; nothing when the values sent are unchanged, at most one message per track and
+CMS period), the end of an own RV track, and its end. Messages leave at the radar's decision instant, so the Player
+and a headless run send the same ones, in both look engines, and are received \code{datalink.latency\_s} = \SI{0}{s}
+(status D) later. A \emph{state} message carries the track number, the sent instant and the estimate instant, the
+position and the velocity in inertial axes from the centre of the central body when the navigation gives the ship's
+orbit (the receiver does not know the ship frame), from the ship otherwise, from the ship's centre of gravity
+(Section~\ref{sec:trkmeas}); the range and angle sigmas; since model V6.63.1 the velocity's sigma per axis,
+\[
+  \sigma_v = \sqrt{\operatorname{tr}(\mathbf P_{vv})/3};
+\]
+the CMS identity and the most probable class. The state is extrapolated to the sent instant by the tracker's own
+prediction, the manoeuvre noise included, so that the estimate instant is the sent one and the sigmas are those of the
+predicted covariance; the track itself is unchanged. A \emph{drop} message says that a track ended (lost, dropped or
+merged, then naming the kept track) or became an own RV track. The level, the tracking mode, the RCS and the link
+association are not sent (user: of no use for the game). Every live track is sent, TWS and active tracking alike,
+except the own RV tracks. The receivers are the friendly objects and group members of the scenario and the RVs the
+ownship launched; never the ship itself, never an RV launched by another ship. No object uses the messages yet: an RV
+guiding on a radar track is step RV-3 of the roadmap. The messages are written in the radar journal (table
+\code{dl}, version 16).
+
+\subsection{Uplink: the friendly objects' own states}
+Each friendly object and group member, and since model V6.66.0 each RV the ownship fired (Section~\ref{sec:ort}),
+sends its own state at every multiple of \code{datalink.uplink\_period\_s} = \SI{1}{s}, received
+\code{datalink.uplink\_latency\_s} = \SI{0}{s} later (status D), always in inertial axes since a friendly object knows
+its own orbit. Its own navigation noise, \code{datalink.uplink\_sigma\_r\_km} = \SI{0.01}{km} and
+\code{datalink.uplink\_sigma\_v\_kms} = \SI{1e-4}{km/s} per axis (status D), is drawn per message from a generator
+seeded by the run's seed, the instant and the sender, so that the messages do not depend on how the play is cut. The
+sender is a link number (\code{LNK nn}), given at its first listing and never changed, never an identifier of the
+truth; a drop is sent at the first instant a sender no longer exists. A message carries the sender's identity, the
+threat level it declares (since model V6.63.0) and, for an own RV, the flag that it is one of the ship's own (since
+V6.66.0); the receiver reads these fields as sent, whatever the sender. A friend's own-state message declares
+\code{datalink.uplink\_level} = L2 (status D, built in one place, \code{sim/datalink.own\_report}), an own RV the
+level of an ORT. The tactical display draws the link objects, selectable, with the fields of their last message. The
+messages are written in the radar journal (table \code{ul}, version 17).
+
+\subsection{Association with the radar tracks}
+Since model V6.61.0 (user, 16 December 2026, C1 to C6 accepted as a block) the tracker tests, at each cycle of the CMS,
+every live track (the ORTs too since V6.66.0) against the last uplink state of every link object, carried to the cycle
+along its velocity, in the ship's inertial axes and from the apertures like the tracks. With $\mathbf x$ the track's
+predicted state from the radar's own filter, $\mathbf x_\ell$ the link's, $\mathbf d = \mathbf x - \mathbf x_\ell$ the
+six-dimensional difference, the pair passes when
+\[
+  \chi^2 = \mathbf d^{\mathsf T}\bigl(\mathbf P + \mathbf P_b + \sigma_{v0}^2\,\mathbf I_v + \mathbf P_\ell\bigr)^{-1}\mathbf d
+  \le \chi^2_6(p),\qquad p = 0.99,\ \chi^2_6(p) = 16.8 ,
+\]
+with $\mathbf P$ the track's predicted covariance and $\mathbf P_\ell$ the link's, its position variance grown by
+$(\sigma_{v,\ell}\,\Delta t)^2$ with the age $\Delta t$ of the message (\code{tool.loop.link\_corr\_p} = 0.99, status D).
+Two terms, added by model V6.61.1 after screenshots of the user, hold what the filter's covariance does not.
+$\mathbf P_b$ is the radar's residual pointing bias $b$ = \code{confirmation.bias\_mrad}, a systematic error:
+$(r\,b)^2$ on the two axes across the line of sight in position and $(b\,\dot r)^2$ across it in velocity, $\dot r$
+the closing speed; a settled track with a sigma of \SI{0.24}{km} had stayed \SI{1}{km} off its link (chi-square 109).
+$\sigma_{v0}$ = \code{tool.loop.link\_corr\_vel\_floor\_mps} = \SI{10}{m/s} per axis (status D, accepted by the user)
+is a floor of the velocity: the constant-velocity filter, the rotation of the ship carrying its bias and the
+differential gravity leave errors of several metres per second (\SI{7}{m/s} were seen at a filter sigma of about
+\SI{1}{m/s}).
+
+The pairs are chosen one to one, the best chi-square first. A pair that is the best choice for
+\code{tool.loop.link\_corr\_cycles} = 3 consecutive cycles is associated (event \emph{linked}); an associated pair that
+fails \code{tool.loop.link\_break\_cycles} = 5 consecutive cycles (status D: slower to break than to make), a link
+dropped or a track ended breaks it (event \emph{link ended}); a merged track hands its link to the kept one. While the
+association lives, the state kept for the track is the link's (user: the friend knows better where it is): its position
+and velocity carried from the link's state at constant velocity with the link's sigmas are those shown, sent on the data
+link, pointed at by the Ku looks, used to gate the plots and reported to the CMS; the radar's own filter goes on beside
+it, only for the test. At the break the state is the radar's again.
+
+\emph{Identity and level.} The CMS own identity of an associated track is the link's; the operator's manual identity
+still overrides it. Since model V6.62.0 (UL-KEEP, K1 to K9) a track keeps the identity its link gave once the link stops
+sending (a drop, or the reception switched off), for the track's life; it loses it when it no longer matches a link
+still sending, a new link's identity replaces it, and a merge gives the kept track the absorbed one's when it has none.
+Since model V6.63.0 (UL-LEVEL, N1 to N10) an associated track takes the threat level its live link's message carries,
+with that level's track parameters (L2 is TWS): no hysteresis, no low-threat cut-off, bounded at L$(n-2)$ with
+$n$ = \code{threat.n\_levels} = 10, so never the top level nor L10; the level is computed again by the CMS when the
+association ends. A link that sends no level imposes none.
+
+\emph{Operator switches.} Two keys of the Player, DATALINK UP and DWN, both on at the start, switch the ship's
+transmission and its reception. UP off, the ship sends nothing; on again, every live track (never an ORT) is sent at
+once and the receivers start from nothing. DWN off, the ship drops the friendly objects' messages, the link objects
+vanish and the associations end at the next CMS cycle (the identities they gave are kept as above). The headless run
+keeps both on.
+
+\subsection{Validity, limitations and verification}
+The link is notional: no radio model (range, rate, loss, jamming, masking), no latency, no link between friendly
+objects, and no consumer of the ship's tracks yet. The latency is a hard point for RV-3: the truth runs
+\code{sim.stream.lead\_s} = \SI{10}{s} ahead of the radar, so once an RV guides on the messages either the latency
+covers that lead or the truth is computed again. The association test is a gate on one cycle's states, with the bias
+and the velocity floor as fixed terms; the values of the link are proposals (status D).
+
+{\sloppy The test bench verifies the link with \code{test\_\allowbreak{}datalink\_\allowbreak{}messages\_\allowbreak{}played\_\allowbreak{}equal\_\allowbreak{}headless}, \code{test\_\allowbreak{}datalink\_\allowbreak{}sends\_\allowbreak{}identity\_\allowbreak{}class\_\allowbreak{}and\_\allowbreak{}ort\_\allowbreak{}end\_\allowbreak{}changes}, \code{test\_\allowbreak{}datalink\_\allowbreak{}state\_\allowbreak{}carries\_\allowbreak{}the\_\allowbreak{}velocity\_\allowbreak{}sigma}, \code{test\_\allowbreak{}uplink\_\allowbreak{}friendly\_\allowbreak{}positions\_\allowbreak{}reach\_\allowbreak{}the\_\allowbreak{}ship}, \code{test\_\allowbreak{}uplink\_\allowbreak{}objects\_\allowbreak{}are\_\allowbreak{}associated\_\allowbreak{}with\_\allowbreak{}their\_\allowbreak{}radar\_\allowbreak{}track}, \code{test\_\allowbreak{}uplink\_\allowbreak{}association\_\allowbreak{}one\_\allowbreak{}to\_\allowbreak{}one\_\allowbreak{}follows\_\allowbreak{}drop\_\allowbreak{}and\_\allowbreak{}merge}, \code{test\_\allowbreak{}link\_\allowbreak{}association\_\allowbreak{}allows\_\allowbreak{}for\_\allowbreak{}the\_\allowbreak{}radar\_\allowbreak{}pointing\_\allowbreak{}bias}, \code{test\_\allowbreak{}link\_\allowbreak{}association\_\allowbreak{}allows\_\allowbreak{}for\_\allowbreak{}the\_\allowbreak{}radars\_\allowbreak{}poor\_\allowbreak{}velocity}, \code{test\_\allowbreak{}link\_\allowbreak{}test\_\allowbreak{}diagnosis\_\allowbreak{}says\_\allowbreak{}why\_\allowbreak{}no\_\allowbreak{}pair\_\allowbreak{}was\_\allowbreak{}tested}, \code{test\_\allowbreak{}link\_\allowbreak{}identity\_\allowbreak{}is\_\allowbreak{}kept\_\allowbreak{}after\_\allowbreak{}the\_\allowbreak{}link\_\allowbreak{}stops\_\allowbreak{}sending}, \code{test\_\allowbreak{}link\_\allowbreak{}level\_\allowbreak{}is\_\allowbreak{}imposed\_\allowbreak{}while\_\allowbreak{}the\_\allowbreak{}association\_\allowbreak{}lives}, \code{test\_\allowbreak{}datalink\_\allowbreak{}up\_\allowbreak{}off\_\allowbreak{}sends\_\allowbreak{}nothing\_\allowbreak{}and\_\allowbreak{}on\_\allowbreak{}sends\_\allowbreak{}every\_\allowbreak{}live\_\allowbreak{}track} and \code{test\_\allowbreak{}datalink\_\allowbreak{}dwn\_\allowbreak{}off\_\allowbreak{}drops\_\allowbreak{}the\_\allowbreak{}uplink\_\allowbreak{}and\_\allowbreak{}the\_\allowbreak{}associations} (\code{tests/test\_track.py}), and \code{test\_\allowbreak{}datalink\_\allowbreak{}up\_\allowbreak{}and\_\allowbreak{}dwn\_\allowbreak{}buttons\_\allowbreak{}follow\_\allowbreak{}the\_\allowbreak{}radar\_\allowbreak{}and\_\allowbreak{}send\_\allowbreak{}their\_\allowbreak{}states} (\code{tests/test\_sim.py}). It is implemented in \code{radar/loop/datalink.py} (\code{LinkPicture}, \code{UplinkPicture}), \code{radar/loop/track.py} (publication, association, kept identity and level), \code{sim/datalink.py} (receivers, senders, \code{UplinkSource}, \code{own\_report}), \code{cms/cms.py} (identity, level and ORT from the link) and \code{radar/loop/journal.py}.\par}
 
 %=====================================================================================================================
 \section{Scheduler}\label{sec:sched}
@@ -1636,12 +1849,25 @@ banks of a sector cluttered by a surface; the processing then consumes about \SI
 the plan keep the ceiling, and the real consumption with the corrected bus draw and face heat are reported beside them;
 the sharing of the ship's power uses the real consumption.
 
+The processor was resized by model V6.58.0 (user, 14 December 2026: the processing architecture was undersized, the
+range must be held, the processing may consume far more than \SI{50}{kW} if needed, and it stays fed by the faces). The
+sizing case is a full-sphere volume to \SI{15000}{km} at a revisit of \SI{30}{s} on a \SI{1000}{m^2} target, whose plan
+at $t = 0$ needs per face $1.45\times10^{19}$ op/s, \SI{860}{TB/s} of memory traffic, 747 S receive beams and
+\SI{3.6}{TB} of buffers; with a design margin of two for the confirmations, the tracking and a second volume, the
+values (status D) became a processing ceiling of \SI{400}{kW} (was \SI{50}{kW}), so a capacity of
+$0.8\times\SI{400}{kW}/\SI{0.01}{pJ} = 3.2\times10^{19}$ op/s, a memory bandwidth of \SI{2000}{TB/s} (was
+\SI{200}{TB/s}), 1536 S beams (was 512) and \SI{8}{TB} of memory (was \SI{4}{TB}). The face maximum draw and the
+radar's pool follow the ceiling (Section~\ref{sec:power}).
+
 \subsection{Latency}
 The data reach the face processor while the echoes are received. After the end of a dwell there remain the backlog of
 any link slower than the stream (there is none today, with \SI{0.2}{Tbit/s} per TRSA link against \SI{4}{Tbit/s} and
 \SI{39}{Tbit/s} into the face processor against \SI{400}{Tbit/s}) and the processing at the capacity the mean load
 leaves. This processing latency, from \SI{0.01}{\micro s} to \SI{5}{ms} on the test missions, enters the confirmation
-latency of the scheduler.
+latency of the scheduler. Since model V6.58.0 (bound A) a face under its capacity keeps that rule, an overloaded face
+(load $\ge 1$, falling behind) processes a search dwell at its full capacity, and the latency is capped at the revisit
+period of the volume (\code{rr\_target\_s}); the overload stays flagged. The capacity left used to be floored at
+$10^{-9}$ of the capacity, which gave about $10^{8}$\,s on an overloaded face, so that no look decision ever came.
 
 \subsection{In the waveform choice}
 Since model V6.59.0 (user, 14 December 2026) the compute limits also enter the choice of the search waveforms, in the
@@ -1775,7 +2001,7 @@ An exact calculation of a mission at one instant runs through the following stag
 \begin{enumerate}
   \item A search plan is built for each sector (Section~\ref{sec:opt}): frequency, lattice, waveform per scan bin and
         pulses shortened to the requirement, with the objective of minimising the larger of the energy share and the S
-        time share over the faces, the energy referred to \SI{19.35}{MW} per face (Section~\ref{sec:power}). A direction is
+        time share over the faces, the energy referred to the face maximum, about \SI{19.72}{MW} (Section~\ref{sec:power}). A direction is
         planned on the face that sees it at the smallest scan angle.
   \item The relief between volumes (Section~\ref{sec:relief}) takes out of a volume's budget the directions whose
         need another volume already meets, and the volumes concerned are planned again on what is left.
@@ -1830,7 +2056,7 @@ mission, so that the radar stays as close as possible to what is asked without l
 in their zones, time and energy were not traded against each other, and the surplus went to the needs in proportion,
 which left resources unused as soon as one face ran short while the pool still had margin.
 
-The resources of the rule are the energy (the pool of \SI{77.4}{MW}, the maximum of each face and the cap the operator may
+The resources of the rule are the energy (the pool of about \SI{78.9}{MW}, the maximum of each face and the cap the operator may
 set) and the S and Ku transmit time of each face. Heat, computing, memory and beams remain checks of the verdict. The
 load ceiling, \SI{80}{\percent} by default, is a hard constraint on all these resources; above it lies a reserve for the
 imperfect interleaving of the timeline, which is never planned.
@@ -2229,8 +2455,9 @@ the tracks outlive the search volumes; and the play goes up to $\times 100$, its
 dropping. Of the three architectures studied, the one built prepares what does not depend on the attitude once per
 volume and redoes the geometry, the waveform choice and the allocation live; a refiner in the background is added only
 where that misses the $\pm 10\,\%$. Its settings lie under \code{tool.display.rt}, outside the stamp of the values, and the
-RF model is unchanged, so that \code{MODEL\_VERSION} stays V6.57.1. Steps RT-1 to RT-6b were built on 13 and
-14 December 2026; the design note is \code{Documentation/radar/Realtime\_pointing\_model.md}.
+RF model is unchanged by it (the versions V6.59.2 to V6.59.4 of the model record its speed-ups and settings, with no
+radar value changed). Steps RT-1 to RT-6b were built on 13 and 14 December 2026, RT-PERF on 15 December 2026; the
+design note is \code{Documentation/radar/Realtime\_pointing\_model.md}.
 
 \subsection{Volume library and live waveform choice}
 RULES LIGHT chooses the waveform of a volume per scan bin \emph{jointly} over the bins (a dynamic programme over the
@@ -2333,8 +2560,10 @@ the engine goes on playing the plan in force, and is adopted a fixed lag later,
   \mathrm{lag} = \mathrm{clip}\bigl(v\,\text{\code{update\_lag\_wall\_s}},\ \text{\code{update\_lag\_min\_s}},\
   \text{\code{update\_lag\_max\_s}}\bigr),
 \]
-at the first check instant at or after $t + \mathrm{lag}$: \SI{3}{s} of wall time at the speed asked, at least
-\SI{1}{s} and at most \SI{30}{s} of scenario time. The adoption instant depends only on the speed asked, so the Player and
+at the first check instant at or after $t + \mathrm{lag}$: \SI{8}{s} of wall time at the speed asked, at least
+\SI{1}{s} and at most \SI{80}{s} of scenario time (since model V6.59.3, 15 December 2026; they were \SI{3}{s} and
+\SI{30}{s}, and an update measured 4.7 to \SI{6.7}{s} of wall time on TEST\_MOON\_BASIC). The load and sky triggers
+fire at least \code{update\_min\_spacing\_s} = \SI{10}{s} of scenario time after the last update asked. The adoption instant depends only on the speed asked, so the Player and
 a headless run adopt at the same instants; when the result is not ready there, the play waits (the pace slows, never the
 instant). The worker prepares everything that does not touch the running engine (the live plan, the new scheduler, the
 look tables); the play only commits it. An urgent update, a command of the own ship or a turn at a manoeuvre's rate of at
@@ -2346,6 +2575,27 @@ the user on 14 December 2026. At $\times 10$ the play reached $\times 3.4$ on TE
 before) and $\times 5.1$ on TEST\_MOON\_VELOCITY\_FRAME ($\times 1.8$ before), the play's own time per update falling to a
 median of 0.018 and \SI{0.14}{s}.
 
+\emph{Speed of the live play (RT-PERF, 15 December 2026).} The Player being too slow even on an empty scenario, the live
+model was made faster with the same results to the bit on the captured play calls (model V6.59.2): the surface data of
+the live sky kept per evaluation direction while the surfaces' geometry stays adopted, and a body whose closing speed
+alone moved adopted without rebuilding its rise layer; the bisection of the clutter gain, the weighted quantiles per
+bin and the scan lattice compiled; the order of the cells by their clutter kept; the sub-point tables of the live sky
+grown by doubling. Updates fell from 9 to \SI{16}{s} to 4.8 to \SI{6.2}{s} of wall time at $\times 10$ and the pace from
+$\times 2.2$ to $\times 3.7$; with the lag and the spacing above, $\times 1$ is fluid and $\times 10$ held after the
+start, which takes 22 to \SI{28}{s}. A live update the play waits for (start, seek) reports its progress to the
+Player's progress bar (model V6.59.4, display only: \code{start\_progress\_split}, \code{start\_progress\_refresh\_s}).
+
+\emph{Real-time truth (RTT, 14 to 16 December 2026).} The truth is no longer computed before the play: a worker
+propagates the scenario while it plays (\code{truth/}, a stream with its record in shared memory), at most
+\code{sim.\allowbreak{}stream.\allowbreak{}lead\_s} = \SI{10}{s} ahead of the radar, the play clock waiting below \code{lead\_min\_s} = \SI{2}{s}
+(TRUTH LAG); the display reads a second stream kept \code{lookahead\_s} = \SI{600}{s} ahead. The ownship's manoeuvres
+and launches and new bodies may be added during the play, a scenario may have no end date, and the headless run
+replays the same events. The radar never reads the truth: it receives the geometry seen from the ship as before. The
+control of the launched RVs (proportional navigation, split between motor and DACS, nose slew) runs in one compiled
+kernel over every RV (model V6.59.1, truth only, the same results to rounding: \SI{1.4}{cm} at most on
+TEST\_MOON\_MASS\_RAID). The design note is
+\code{Documentation/\allowbreak{}truth/\allowbreak{}Realtime\_truth\_specification.md}.
+
 \subsection{Validity, limitations and verification}
 The live chain is proven identical to RULES LIGHT on 27 volume-instants of three scenarios (exactly with the exact sky,
 within $7.8\times10^{-5}$ with the coarse map), not yet against the exact calculation. Two steps remain open. RT-7 will
@@ -2354,9 +2604,9 @@ the manoeuvre scenario, and measure its speed at $\times 100$; the gaps are repo
 decides per dimension. RT-8, a background refiner writing RULES LIGHT waveforms of the worst volumes into the library per
 environment, will be built only if RT-7 shows misses.
 
-At $\times 10$ on four volumes the play still waits (about $\times 5$): a plan is adopted every \SI{30}{s} of scenario
-instead of every \SI{10}{s}; a cheaper update (the surface columns, the reduction of a whole-sphere volume) is the other
-lever. The sky of a large body that moves stays seconds per adoption, even coarse, so that at $\times 100$ the
+At $\times 10$ the start of the play (22 to \SI{28}{s}) is still slow, and an update keeps its \SI{8}{s} of wall time,
+so that its inputs may be up to \SI{80}{s} of scenario old at its adoption; a cheaper update (the surface columns, the
+reduction of a whole-sphere volume) is the other lever. The sky of a large body that moves stays seconds per adoption, even coarse, so that at $\times 100$ the
 background sky falls behind. The eclipse share of a live plan is zero, the frequency stays that of the library (a
 jammer appearing would need a new choice), the load of a face receiving a handed look is not checked (gap B), and the
 tracking section is carried from the RULES LIGHT plan of $t = 0$, a volume the live plan adds receiving its own budget
@@ -2389,8 +2639,8 @@ almost nothing, and keeps a reallocation of the unused resources (\code{PRIO\_TR
 \code{NONE}). It takes the mission as the operator defines it and the geometry of the instant from the
 simulator, and gives a plan in the format of the exact result, so that the interfaces, the verdicts, the engines and the
 Player take it unchanged and the comparison with the exact is field by field. The planners are shown as REFERENCE (the
-exact), RULES STANDARD and RULES LIGHT. No version of the RF model is attached to them: the planned V6.60.0 was dropped
-by the user on 14 December 2026, and \code{MODEL\_VERSION} stays V6.57.1 until the RF model changes.
+exact), RULES STANDARD and RULES LIGHT. No version of the RF model is attached to them: the version V6.60.0 planned for them was dropped
+by the user on 14 December 2026 (the number was later given to the own RV tracks, Section~\ref{sec:ort}).
 
 \subsection{RULES STANDARD}
 The steps and their state, as the specification gives them, are the following.
@@ -2537,11 +2787,11 @@ read and edited from the tool, each entry with its value, unit, status, source a
 %=====================================================================================================================
 
 \subsection{Modules}
-\begin{center}
-{\small\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.33\linewidth}L@{}}
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.33\linewidth}>{\raggedright\arraybackslash}p{0.62\linewidth}@{}}
 \toprule
 Module & Role\\
 \midrule
+\endhead
 \code{infra/params.py}, \code{infra/params\_edit.py} & load \code{radar\_system.toml} once per process (another file through
 \code{RADAR\_PARAMS}); edit a value in place, comments and order kept\\
 \code{radar/rf/radar\_model.py} & bands, TRMs, patterns, losses, waveforms, processing, targets, \code{solve()}\\
@@ -2572,23 +2822,27 @@ volumes, recalibration by the exact calculation\\
 \code{radar/track/trackfile.py}, \code{radar/track/exact\_slice.py} & track file priced track by track, exact slice at
 one instant (Section~\ref{sec:di})\\
 \code{cms/threat.py}, \code{cms/cms.py} & threat score and levels of the tracks; the combat management system as the
-radar sees it\\
+radar sees it, with the own RV tracks and the identity and level from the link (Sections~\ref{sec:ort}
+and~\ref{sec:dl})\\
 \code{radar/loop/}, \code{radar/rt/} & radar in the loop: the look engines of the Player (outcome of the looks with the range
 ambiguity, range cells stopped at a surface, heat of the faces, load measured on the tasks played), the tracker of the
-play (Section~\ref{sec:skf}); the real-time pointing model (Section~\ref{sec:rt})\\
+play (Sections~\ref{sec:skf} and~\ref{sec:trkmeas}) with the association of the uplink; the real-time pointing model
+(Section~\ref{sec:rt})\\
+\code{radar/loop/datalink.py}, \code{sim/datalink.py} & the data link: the ship's side (pictures of the downlink and the
+uplink) and the world's side (receivers, senders, the friendly objects' own states; Section~\ref{sec:dl})\\
 \code{radar/estimate/diagnosis.py}, \code{infra/report.py} & diagnosis per constraint; HTML mission report\\
 \code{infra/mission.py}, \code{radar/rf/geometry.py} & mission model, validation, JSON and CSV; sphere raster and 3D
 meshes\\
-\code{truth/}, \code{sim/} & scenario format, propagation, attitude, ephemerides, geometry seen from the ship, flight of the RVs,
-inventory of the launch cells (\code{truth/}); work file, previews and the radar run (\code{sim/})\\
+\code{truth/}, \code{sim/} & scenario format, propagation (in batch or as a stream while the play runs), attitude,
+ephemerides, geometry seen from the ship, flight of the RVs, inventory of the launch cells (\code{truth/}); work file,
+previews and the radar run (\code{sim/})\\
 \code{ui/} & PyQt5 interfaces with 3D views (PyVista)\\
 \bottomrule
-\end{tabularx}}
-\end{center}
+\end{longtable}}
 The code needs Python 3.11 or later, NumPy, and SciPy for the track model (discrete Riccati equation, matrix exponential)
 and for the HiGHS solver of the allocation rule; the Bessel functions of the patterns are coded directly. When Numba is
-installed it compiles the sums of the body noise and the kernels of the propagator, with the same formulas in double
-precision; the NumPy path gives the same results to $10^{-14}$. The optimiser runs sectors, and the frequencies of a
+installed it compiles the sums of the body noise, the kernels of the propagator and the control of the launched RVs,
+with the same formulas in double precision; the NumPy path gives the same results to $10^{-14}$. The optimiser runs sectors, and the frequencies of a
 sector with all their lattice spacings, in worker processes, and the detection laws, position-loss laws and inversions of
 the cumulative $\Pd$ are cached exactly.
 
@@ -2598,8 +2852,8 @@ relative tolerance of $10^{-9}$, which detects any unintended change; the second
 must hold whatever the values ($R\propto\sigma^{1/4}$, exactness of every shortcut, consistency of the caches, detection
 laws against closed forms, and many more). Every refreeze of the frozen outputs is recorded with its cause, after an
 impact report that lists the key figures and the waveforms that change. At the frozen version the bench counted about 360
-tests (about 490 test functions on 14 December 2026, with those of the radar in the loop, the domain of interest and the
-real-time model), run at three levels: the fast tests; the tests touched by a change; and the full pass, which
+tests (about 490 test functions on 14 December 2026 and about 575 on 16 December 2026, with those of the radar in the
+loop, the domain of interest, the real-time model, the real-time truth and the data link), run at three levels: the fast tests; the tests touched by a change; and the full pass, which
 rebuilds the cost table when it is stale, computes every test case once and keeps it with a fingerprint of the code, writes the impact
 report and runs the whole bench, in about an hour with a global progress bar. A fourth battery, run only on demand,
 checks the flexibility of the model by running the whole chain with a larger array, a smaller one and more TRMs per TRSA,
@@ -2615,7 +2869,7 @@ The outputs of the frozen version are also archived once as reference cases, in 
 \begin{center}
 \begin{tabularx}{\linewidth}{@{}lL@{}}
 \toprule
-Phase & Steps (status on 14 December 2026; the live state of every task is in \code{Documentation/project/Progress.html})\\
+Phase & Steps (status on 16 December 2026; the live state of every task is in \code{Documentation/project/Progress.html})\\
 \midrule
 0, foundations & single parameter file, test bench, review of every value: done\\
 1, antenna and RF & real pattern; active mismatch, grating and gap lobes; TRMs and transmit chain; band; receive chain,
@@ -2638,8 +2892,14 @@ pointing RT-1 to RT-6b done (13--14 December 2026, Section~\ref{sec:rt}), RT-7 n
 classes of the CMS coded (12--13 December 2026, Sections~\ref{sec:skf} and~\ref{sec:charac}), their check by the user
 pending; manoeuvring tracks TM-1 and the range ambiguity of the play done (13 December 2026), TM-2 to do. Rule-based planner
 (phase RP, Section~\ref{sec:ruleplanner}): P0 to P4 done, P5 under way, P6 coded, P7 to do; RULES LIGHT L0 done, L1 to L3 coded and
-under way, L4 under way, L5 to do. 6.5 dynamic allocation in flight and 6.7 analysis: to
-do\\
+under way, L4 under way, L5 to do; the compute limits in the waveform choice (PROC-B, V6.59.0) done. Real-time truth
+(RTT, 14 to 16 December 2026): the truth streamed while it plays, the ownship's manoeuvres and launches added live and
+the play without an end date done, some on-screen checks by the user pending; RT-PERF (V6.59.2 to V6.59.4) done, the
+start of the play still slow. Data link (16 December 2026, Section~\ref{sec:dl}): downlink, uplink, association with
+the radar tracks, kept identity, imposed level and velocity sigma done (V6.61.0 to V6.63.1), on-screen checks by the
+user pending; measure model of the tracker F1 to F3 done (V6.64.0, V6.65.0); own RV tracks ORT (V6.60.0) and hybrid
+ORT-H (V6.66.0) done, on-screen check pending. RVs launched on targets of every source (RV-0 to RV-9): to do, next
+RV-0. 6.5 dynamic allocation in flight and 6.7 analysis: to do\\
 7, end & 7.1 operator manual, at the very end of development: to do\\
 \bottomrule
 \end{tabularx}
@@ -2665,13 +2925,18 @@ was dropped. The main deferred items are the following.
   \item With a modified ship, V7 will also add four small faces covering the cone around the tail, and with
         them a number of faces that is no longer fixed in the code, and a change of the tilt of the faces together with
         the cone that carries them.
-  \item The memory bandwidth of \SI{2000}{TB/s} is a working value to be refined with the processor architecture.
+  \item The memory bandwidth of \SI{2000}{TB/s} is a working value to be refined with the processor architecture;
+        the backend cooling loop is to be checked again at the processing ceiling of \SI{400}{kW}.
+  \item The play: RT-7 (the live model against exact slices), the start of the live play, TM-2 (translation of the
+        ownship) and TM-3 (separations); the latency of the data link against the truth's lead once an RV guides on a
+        radar track (RV-3); the frozen track values to refreeze at the next full pass after the corrections F1 to F3.
 \end{itemize}
 
 %=====================================================================================================================
 \section{Performance summary}\label{sec:perfsummary}
 %=====================================================================================================================
-The figures below are those of the model (V6.57.1, 12 December 2026) with the values of the parameter file; they are
+The figures below are those of the model (V6.57.1, 12 December 2026, none of them changed up to V6.66.0) with the
+values of the parameter file; they are
 indicative orders of magnitude, each derived from one setting, and change with the file. In a mission the optimiser
 chooses the waveforms per volume, so the range, resolution and accuracy actually obtained are those of its plan
 (Section~\ref{sec:thermal} and the following ones give the limits that bind).
@@ -2729,8 +2994,8 @@ Search positions per face at \SI{2.8}{GHz} & about \num{1664} over the full sect
 beamwidths)\\
 Receive beams per position & 6.1 / 5.3 / 4.8 at \SIlist{-25;-30;-35}{dB} (spacing 0.5 receive beamwidth)\\
 Mean transmit grid loss over a cell & \SI{3.4}{dB} (real pattern); receive grid \SI{0.40}{dB}\\
-Transmit power available per face (reference \SI{19.35}{MW}) & \SI{18.18}{MW} electrical (chain 0.945, always-on
-\SI{106.9}{kW})\\
+Transmit power available per face (reference about \SI{19.72}{MW}) & \SI{18.18}{MW} electrical (chain 0.945, always-on
+about \SI{457}{kW} with the processing ceiling of \SI{400}{kW})\\
 Peak electrical power of a full-power look & \SI{12.3}{MW} S, \SI{14.1}{MW} Ku (face storage \SI{5}{MJ})\\
 Longest pulse & \SI{2.0}{ms} in S (\SI{300}{km} blind), \SI{2.08}{ms} in Ku\\
 PAE at $d=0.65$, long pulse & 0.778 in S, 0.621 in Ku\\
@@ -2922,6 +3187,18 @@ Discrimination & Telling a warhead (RV) from a decoy: polarisation (depolarisati
 RCS level (seeker optics) and manoeuvres differ.\\
 Array errors, calibration & Residual amplitude and phase errors of the TRMs after calibration: they lower the gain (Ruze)
 and raise a floor of random sidelobes; they drift with temperature between calibrations.\\
+Pointing bias & The residual alignment error of the array, \SI{0.5}{mrad} per axis: a constant offset no filter
+removes, counted in the angular sigma of the measures and in the uplink association test.\\
+Lever arm & The apertures sit \SI{59.3}{m} ahead of the centre of gravity: the tracks are estimated from the apertures
+and given from the centre of gravity, the point the navigation and the friends' own states refer to.\\
+Range-sphere curvature & A range taken along a predicted direction that is off by $e$ across differs from the true one
+by $e^2/2r$; its variance $(s^2/r)^2$ keeps a precise range from shrinking a wide transverse uncertainty.\\
+Chi-square gate & The squared state difference weighted by the inverse of its covariance; with six states it follows
+a chi-square law of six degrees of freedom, and a quantile (0.99: 16.8) decides whether two estimates are one object.\\
+Data link, uplink & The ship's tracks sent to the friendly objects; the friendly objects' own states sent to the ship,
+associated with the radar tracks, whose state, identity and level they then give.\\
+ORT & Own RV track: a track of an RV the ownship fired, provisional from the launch window, confirmed by the RV's own
+uplink; friendly, class RV, fixed level L6.\\
 \bottomrule
 \end{longtable}}
 
@@ -3030,8 +3307,8 @@ looks within $T_0$ & confirmation probability 0.898 to 0.852 (KU1+7, \SI{0}{dB},
 \multicolumn{3}{@{}l}{\textbf{Resources}}\\
 Calibration time & In-flight calibration taken from the transmit time & \num{3.3e-5} (S), \num{1.7e-4} (Ku) of the
 time\\
-Always-on power & Converters, receive chains, beamforming at its ceiling, control & \SI{106.9}{kW} per face ($\approx 0.6\,\%$ of
-\SI{19.35}{MW}); pumps 1\,\% of the heat\\
+Always-on power & Converters, receive chains, beamforming at its ceiling, control & about \SI{457}{kW} per face ($\approx 2.3\,\%$ of
+\SI{19.72}{MW}; \SI{106.9}{kW} before the ceiling of \SI{400}{kW}); pumps 1\,\% of the heat\\
 TRM supply & Mean power and buffer recharge over a train & removes waveforms (0 in S, 3\,\% of Ku looks)\\
 Face storage & Peak power of a look above the bus mean & scheduler rule $\approx$\SI{0.3}{s} of contiguous
 transmission\\
@@ -3049,6 +3326,8 @@ Navigation pointing & Attitude and rate knowledge, unmeasured acceleration betwe
 \num{2.6e-4}\,dB in Ku ($\le 0.0033$ beamwidth)\\
 Lever arm of the turning ship & Motion of the apertures \SI{59.3}{m} ahead of the centre of gravity, left by the
 navigation & \SI{0.009}{dB} at \SI{2.93}{GHz}, \SI{0.22}{dB} at \SI{14.5}{GHz}\\
+Lever arm in the tracks & Tracks estimated from the apertures, given from the centre of gravity (V6.64.0) & a range
+bias of \SI{59.3}{m} removed\\
 Target presentation & RCS against azimuth and elevation of the presentation, worst (RV frontal) & no detection range
 change today; discrimination RCS index $\div 3$ (RV / decoy, 5 looks)\\
 Cooling of a face & Micro-channel cold plate, dielectric coolant & capacity \SI{8.0}{MW} per face (loop flow), backend

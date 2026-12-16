@@ -44,6 +44,12 @@ def _grid_w(s: int, label_w: int) -> int:
     return 2 * label_w + 16 * s + 12 * g + 2 * px + mg
 
 
+def grid_h(s: int) -> int:
+    """px: the grid's height at cell side s (as layout() places the rows)."""
+    g, _px, py, _mg = _gaps(s)
+    return sum(s + (py if r % cells.PACK_ROWS else g) for r in range(cells.ROWS - 1)) + s
+
+
 def cell_side() -> int:
     """The cell's side: 1.5 x a standard key's height (user, 13 December 2026), so it follows HMI SIZE."""
     from ui.common import controls as uc
@@ -87,7 +93,8 @@ class CellsPanel(QWidget):
     def __init__(self, parent: Optional[QWidget] = None):
         super().__init__(parent)
         self.setAttribute(Qt.WA_OpaquePaintEvent, True)
-        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)   # (its height between the least and the
+        #                                                                        wanted: _fit; user 16 December 2026)
         self.box = QGroupBox("VLS")
         lay = QVBoxLayout(self.box)
         lay.setContentsMargins(2, 2, 2, 2)
@@ -151,14 +158,26 @@ class CellsPanel(QWidget):
         return QFontMetrics(self.font()).horizontalAdvance(str(cells.ROWS)) + 4    # (the widest row number: "16")
 
     def _fit(self) -> None:
-        """The grid at the width now, the height that goes with it (a function of the width alone)."""
+        """The grid at the width now; its height wanted (the side the width allows) is the panel's most, the height at
+        the least side its least. (User, 16 December 2026: in a window the right column, the cells over RADAR STATUS,
+        was taller than the screen's work area and the window ran past the screen, its playback bar under the task
+        bar: the column now short of height, the cells shrink to fit it, down to their least side, as for the width.)"""
         from ui import theme
         lh = QFontMetrics(self.font()).height()
-        self._geo = layout(self.width(), self._label_w(), theme.hmi_scale(), cell_side(), self._least_side())
+        least = self._least_side()
+        self._geo = layout(self.width(), self._label_w(), theme.hmi_scale(), cell_side(), least)
         self._top = PAD + lh + 2
-        h = self._top + self._geo[2] + PAD + max(1, len(self._summary())) * lh + PAD
-        if self.minimumHeight() != h or self.maximumHeight() != h:
-            self.setFixedHeight(h)
+        rest = self._top + PAD + max(1, len(self._summary())) * lh + PAD
+        s_w = self._geo[0]
+        h_max, h_min = rest + self._geo[2], rest + grid_h(min(least, s_w))
+        if h_min <= self.height() < h_max:               # (short of height: the largest side that fits it)
+            s = s_w
+            while s > least and rest + grid_h(s) > self.height():
+                s -= 1
+            self._geo = layout(self.width(), self._label_w(), theme.hmi_scale(), s, s)
+        if self.minimumHeight() != h_min or self.maximumHeight() != h_max:
+            self.setMinimumHeight(h_min)
+            self.setMaximumHeight(h_max)
             self.updateGeometry()
         self.update()
 
@@ -172,12 +191,12 @@ class CellsPanel(QWidget):
 
     def minimumSizeHint(self) -> QSize:
         # the least width, cells at their least side: a narrow right column shrinks the cells instead of cutting
-        # them (Rationalised_UI_spec.md 13.1); the column takes decided_width when there is room
+        # them (Rationalised_UI_spec.md 13.1); the column takes decided_width when there is room; the least height
+        # likewise (a short column)
         return QSize(self.least_width(), self.minimumHeight())
 
     def sizeHint(self) -> QSize:
-        from ui import theme
-        return QSize(self.decided_width(), self.minimumHeight())
+        return QSize(self.decided_width(), self.maximumHeight())
 
     def _least_side(self) -> int:
         """The cell's least side on a narrow screen: CELL_MIN at the HMI's scale, never above the decided side."""
@@ -191,7 +210,7 @@ class CellsPanel(QWidget):
 
     def resizeEvent(self, ev) -> None:
         super().resizeEvent(ev)
-        if ev.size().width() != ev.oldSize().width():
+        if ev.size() != ev.oldSize():                    # (width or height: the cells' side follows both)
             self._fit()
 
     def changeEvent(self, ev) -> None:

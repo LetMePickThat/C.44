@@ -169,3 +169,27 @@ def test_launch_preparation_holds_its_places():
     p.set_cells(cells.state_at(sc, 9.5))
     assert p.cells["A1"].preparing == 2 and "in preparation\t2" in p.info_text("A1")
     p.grab()                                                # (drawn with places in preparation)
+
+
+def test_cells_panel_shrinks_to_a_short_column():
+    """User, 16 December 2026 (in a window the Player ran past the screen, its playback bar under the task bar): the
+    panel's height is between the one at the cells' least side (its minimum) and the one the width allows (its most,
+    its size hint); given less than its most, the cells shrink to the largest side that fits, never below the least."""
+    from PyQt5.QtWidgets import QApplication
+    app = QApplication.instance() or QApplication([])  # noqa: F841
+    from ui.common.cells_panel import CellsPanel
+    p = CellsPanel()
+    p.resize(p.decided_width(), 2000)
+    p._fit()                                                # (the width's most height known, then given)
+    p.resize(p.decided_width(), 2000)
+    p._fit()
+    lo, hi = p.minimumHeight(), p.maximumHeight()
+    assert lo < hi and p.sizeHint().height() == hi
+    full = p._geo[0]
+    p.resize(p.decided_width(), (lo + hi) // 2)
+    p._fit()
+    assert p._least_side() <= p._geo[0] < full
+    p.resize(p.decided_width(), hi)
+    p._fit()
+    assert p._geo[0] == full
+    p.grab()

@@ -413,7 +413,7 @@ designates an ORT from what the ship knows of its own fire (its fire control's l
   at most `cms.ort_window_s` (30 s) after it, is closer than `cms.ort_range_km` (300 km), opens (r . v > 0) and lies
   on the side of the launch block (`cms.ort_block_side`: ship y > 0 for +Y, < 0 for -Y; block auto: not checked); at
   most n tracks per launch, the earliest launch with room first, the tracks in their birth order (deterministic:
-  played = headless). Option B (the RVs' navigation states sent back by the data link) later, with KVL-1.
+  played = headless). Option B (the RVs' states sent back by the data link) done since by ORT-H (section 8.1).
 - **O1-O2**: an ORT is tracked in Ku with the parameters of `cms.ort_level` = L6 (period about 1.7 s), never the top
   level nor L10; its level is not computed (no threat score: NaN).
 - **O3**: never dropped by the CMS (no low-threat cut-off); still dropped out of the domain of interest or lost by

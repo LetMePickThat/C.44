@@ -4796,3 +4796,12 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   confirmed, 11 % provisional, 5 % not ORT among the samples near an own RV; not re-run with option b. 12 named fast
   tests passed (2 re-run after option b). Also answered: the class / type study's conclusion recalled (11 questions
   still open).
+- Link chain validated on screen by the user (16 December 2026): DL, DL-SW, UL, UL-DISP, UL-CORR, UL-KEEP, UL-LEVEL,
+  TRK-LEVER (F1-F3) and ORT-H marked done. radar_design.tex / .pdf brought to V6.66.0 (78 pages: measure model of the
+  tracker, ORT / ORT-H, data link, real-time truth, electrical budget derived); three stale spec sentences fixed (DWN off
+  keeps the link identity; own RVs send on the uplink; ORT option B done by ORT-H); open point: the thermal budget's
+  backend figure dates from the 50 kW processing ceiling. UI bug (user screenshot): in a window the Player ran past the
+  screen (top cut, playback bar under the task bar): the right column (VLS over RADAR STATUS) was taller than the work
+  area, the VLS panel's height fixed by its width; the panel's height now between its least-side and width-allowed
+  heights, the cells shrinking to a short column (ui/common/cells_panel.py, test_cells_panel_shrinks_to_a_short_column);
+  on-screen check by the user pending.

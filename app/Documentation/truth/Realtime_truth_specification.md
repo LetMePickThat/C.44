@@ -344,7 +344,7 @@ actions at their instant, an ORT's start a "drop" and its end the state); the pi
 
 **Uplink (user, 16 December 2026, U1-U9 accepted wholesale)**: each friendly object sends the ship its own position
 through the link. Logical flow only, no display; the tracker does not use it (no correlation with the radar tracks).
-U1 senders: the friendly objects and group members (`sim/datalink.py senders`: the receivers but the ownship's RVs);
+U1 senders: the friendly objects and group members (`sim/datalink.py senders`: the receivers; the ownship's RVs too since ORT-H, V6.66.0, with `own: True`);
 U2 a state at every multiple of `datalink.uplink_period_s` (1 s [D]); U3 received `datalink.uplink_latency_s` (0 s
 [D]) after it was sent; U4 message `t_s`, `sender`, `kind` ("state" / "drop"), `frame`, `r_km`, `v_kms`,
 `sigma_r_km`, `sigma_v_kms`, `identity`; U5 always inertial (ICRF from the central body's centre: a friendly object
@@ -407,7 +407,7 @@ DATALINK UP / DWN (user, 16 December 2026): two keys in the Player's playback ba
 transmits nothing (no state, no drop: `TrackManager.link_up`); on again: the receivers start from nothing and every live
 track (an ORT never) is sent at once. DWN off: the ship receives none of the friendly objects' messages (the Player drops
 them and empties the uplink picture and the tracker's copy, so the associations end at the next CMS cycle and the
-identity the link gave goes); on again: the objects reappear with their next message (1 s). The states are kept over a
+identity the link gave is kept, UL-KEEP); on again: the objects reappear with their next message (1 s). The states are kept over a
 restart and a plan swap; commands `("datalink", up, down)` (`RadarPlayer.set_datalink`). Not in the headless run (always on).
 Checks (fast, named): `tests/test_track.py::test_datalink_up_off_sends_nothing_and_on_sends_every_live_track`,
 `::test_datalink_dwn_off_drops_the_uplink_and_the_associations`,
