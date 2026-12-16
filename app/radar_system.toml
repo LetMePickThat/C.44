@@ -1087,6 +1087,9 @@ mismatch_db_per_pass = 3.0      # alert when the active-mismatch loss of a used 
 sky_above_budget_db  = 1.0      # flag the positions above a sector's sky-noise budget only when the worst is this far above (step 1.5)
 rr_t0_ratio          = 3.0      # flag a sector whose revisit is below this x the target T0 (looks no longer independent, step 2.4 B4)
 
+[tool.editor]                 # the Scenario Editor
+endless_preview_s = { value = 3600.0, unit = "s", status = "D", source = "DW-5c C2 (user, 16 December 2026): the approximate preview of a scenario without an end date covers its first this much (test scenarios last minutes to about 2 h)", date = "2026-12-16" }
+
 [tool.display]
 window_size = [2560, 1440]      # main window at start, px; a smaller screen: maximised on its available area (user, 29 Oct 2026)
 grid_res_deg = 0.5              # direction-sphere raster of the 3D views and the fast estimate

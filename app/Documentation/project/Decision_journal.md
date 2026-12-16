@@ -4623,3 +4623,13 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   duration_s None, RadarLayer.duration_s math.inf for it (the Player's slider and sizes in DW-5c). Check:
   tests/test_stream.py::test_endless_play_setup_and_headless_end (navigation equal to the bit to the bounded
   scenario's at 10 / 120 / 250 s).
+- DW-5c (user, 16 December 2026, "OK pour C1 et C2"): C1 the Scenario Editor's properties carry a "No end date"
+  box (the duration greyed, duration_s null; unticked, the duration again); C2 the approximate preview of a
+  scenario without an end date covers its first tool.editor.endless_preview_s = 3600 s [D] (test scenarios last
+  minutes to about 2 h). Coded: SimView.span() the live record's end without an end date (F6); extent() and
+  horizon() (the run's length for the run-wide sizes, the end of a preview path: t_known without an end date, the
+  former values otherwise) used by the paths' stride, the orbital vectors' grid, the lines' fading and the
+  manoeuvre node (F7); the status line "no end date" / "first 3600 s (no end date)"; the live dialogs' instant
+  fields bounded at 1e9 s without an end date (a widget range, as scenario_tab._duration). Check:
+  tests/test_stream.py::test_endless_scenario_editor_preview_is_bounded (bit-equal to the preview bounded at
+  3600 s); tests/test_sim.py::test_pnr_frame_and_node_preview. On-screen check by the user pending.

@@ -17,7 +17,7 @@ from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 from PyQt5.QtCore import QEvent, QSize, QTimer, Qt, pyqtSignal
 from PyQt5.QtGui import QColor, QKeySequence
-from PyQt5.QtWidgets import (QAbstractItemView, QApplication, QComboBox, QInputDialog, QFileDialog, QGridLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QListWidget,
+from PyQt5.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QComboBox, QInputDialog, QFileDialog, QGridLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QListWidget,
                              QListWidgetItem, QMenu, QMessageBox, QDialog, QDialogButtonBox, QPushButton, QShortcut, QScrollArea, QSizePolicy, QSpinBox, QSplitter, QStyle,
                              QTableWidget, QTableWidgetItem, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
@@ -1039,7 +1039,7 @@ class ScenarioTab(QWidget):
         if not sc.get("mission"):
             QMessageBox.information(self, "Scenario", "The scenario names no mission file.")
             return
-        dur = float(sc["meta"]["duration_s"])
+        dur = scn.duration(sc) if not scn.endless(sc) else 1e9     # (DW-5c: no end date, the editor's own bound)
         t, ok = QInputDialog.getDouble(self, "Export mission at t", "t (s from the epoch):", 0.0, 0.0, dur, 3)
         if not ok:
             return
@@ -1395,6 +1395,24 @@ class ScenarioTab(QWidget):
                          _f("sun_type", "Sun type (sky)", "choice", choices=lambda: scn.sky_types("sun")),
                          _f("earth_type", "Earth type (sky)", "choice", choices=lambda: scn.sky_types("earth"))], meta)
         lay.addWidget(f1)
+        # DW-5c C1 (user, 16 December 2026): "No end date" greys the duration and writes duration_s null (the play
+        # ends at the ship's loss or when the player stops); unticked, the duration shown again
+        _kind, spin = f1.widgets["duration_s"]
+        endless = QCheckBox("No end date (played until the ship is lost or the player stops)")
+        endless.setChecked(meta.get("duration_s") is None)
+        if endless.isChecked():                       # (the value offered when unticked: a new scenario's)
+            spin.blockSignals(True)
+            spin.setValue(float(new_scenario()["meta"]["duration_s"]))
+            spin.blockSignals(False)
+            meta["duration_s"] = None
+        spin.setEnabled(not endless.isChecked())
+
+        def endless_toggled(on: bool) -> None:
+            spin.setEnabled(not on)
+            meta["duration_s"] = None if on else float(spin.value())
+            f1.changed.emit()
+        endless.toggled.connect(endless_toggled)
+        lay.addWidget(endless)
         f2 = FormWidget([_f("central_body", "central body", "choice",
                             choices=lambda: list(scn.bodies()) or ["earth", "moon"]),
                          _f("mission", "mission file (relative to the scenario)", "text")], holder)

@@ -663,6 +663,15 @@ def _quat_z(q: np.ndarray) -> np.ndarray:
     return np.c_[2.0 * (x * z + w * y), 2.0 * (y * z - w * x), 1.0 - 2.0 * (x * x + y * y)]
 
 
+def _span_text(sc: dict, truth) -> str:
+    """The run's length for the status line: "<d> s", or without an end date (DW-5c) the span computed so far."""
+    if not scn.endless(sc):
+        return f"{float(sc['meta']['duration_s']):g} s"
+    if truth is not None and getattr(truth, "complete", True) and len(truth.t_s):
+        return f"first {float(truth.t_s[-1]):g} s (no end date)"
+    return "no end date"
+
+
 def cells(sc: dict) -> float:
     """Rows x steps of a normalised scenario (the cost of a propagation)."""
     n = 1 + len(sc.get("objects", [])) + sum(int(g.get("n", 0)) for g in sc.get("groups", []))
@@ -2262,7 +2271,7 @@ class SimView(QWidget):
                 and self.truth.body.name == truth.body.name and self._mode == "preview")
         self._mode = "preview"
         self.show_run(sc, truth, g, "preview", edits=edits, rebuild=not same)
-        self.status.setText(f"preview (approximate): {len(g.ids)} objects, {float(sc['meta']['duration_s']):g} s, "
+        self.status.setText(f"preview (approximate): {len(g.ids)} objects, {_span_text(sc, truth)}, "
                             f"{self._preview_ms:.0f} ms")
 
     def _run_complete(self) -> bool:
@@ -2451,11 +2460,11 @@ class SimView(QWidget):
         self._mt_input = None                          # (rows of the former run: fewer objects now, until the next frame)
         self._cpa_cache = {}                          # the closest approaches of the run shown
         # global view: the paths through every n-th truth record, n fixed for the run (no shimmer while playing)
-        n_all = float(sc["meta"]["duration_s"]) / prop.LOG_STEP_S + 1.0      # (L5: the live run grows)
+        n_all = self.extent() / prop.LOG_STEP_S + 1.0      # (L5: the live run grows; DW-5c F7: t_known, endless)
         self._path_stride = _path_stride(truth, max(len(truth.t_s), n_all))
         self._coast_third = None                      # the other bodies' grid of the orbital vectors (_coast)
         self.progress.setValue(1000)
-        self.status.setText(f"{label}: {len(g.ids)} objects, {float(sc['meta']['duration_s']):g} s")
+        self.status.setText(f"{label}: {len(g.ids)} objects, {_span_text(sc, truth)}")
         self.t = min(self.t, self.duration())
         rng = g.range_km[np.isfinite(g.range_km)]
         self._r_far = max(float(rng.max()), 1e-3) if rng.size else 10.0
@@ -2491,7 +2500,7 @@ class SimView(QWidget):
         there, user 29 October 2026)."""
         if not self.sc:
             return 0.0
-        d = float(self.sc["meta"]["duration_s"])
+        d = scn.duration(self.sc)                    # (DW-5: math.inf without an end date)
         if self.truth is not None and not getattr(self.truth, "complete", True):
             return d                                  # (RTT-4: a live record: its end known once it is over)
         return min(d, float(self.truth.t_s[-1])) if self.truth is not None and len(self.truth.t_s) else d
@@ -2504,12 +2513,28 @@ class SimView(QWidget):
         return self.duration()
 
     def span(self) -> float:
-        """The slider's length (L5): the scenario's, or the run's once complete (it may end at the ship's impact)."""
-        return self.duration() if self._run_complete() else self.scenario_duration()
+        """The slider's length (L5): the scenario's, or the run's once complete (it may end at the ship's impact);
+        without an end date, the live record's end, growing with it (DW-5c, F6)."""
+        if self._run_complete():
+            return self.duration()
+        d = self.scenario_duration()
+        return d if math.isfinite(d) else self.t_known()
+
+    def extent(self) -> float:
+        """The run's length for the run-wide sizes (paths' stride, the orbital vectors' grid, the lines' fading): the
+        run's (duration()), or without an end date the live record's end so far (DW-5c, F7)."""
+        d = self.duration()
+        return d if math.isfinite(d) else self.t_known()
+
+    def horizon(self) -> float:
+        """The end a preview path may reach (the manoeuvre node): the scenario's end, or without one the live
+        record's end so far (DW-5c, F7)."""
+        d = self.scenario_duration()
+        return d if math.isfinite(d) else self.extent()
 
     def scenario_duration(self) -> float:
         """The scenario's length (the manoeuvre node's paths: beyond an impact the edit may avoid)."""
-        return float(self.sc["meta"]["duration_s"]) if self.sc else 0.0
+        return scn.duration(self.sc) if self.sc else 0.0     # (DW-5: math.inf without an end date)
 
     def set_controls_visible(self, on: bool) -> None:
         """P1 (user, 29 October 2026): no control of the view (its panel, the events, the playback bar, the state)
@@ -4749,7 +4774,7 @@ class SimView(QWidget):
         need = self.t + dur
         third = getattr(self, "_coast_third", None)
         if prop.THIRD_BODY and (third is None or third[0] < need):            # the bodies' grid over the fall
-            span = max(need, 2.0 * self.duration())
+            span = max(need, 2.0 * self.extent())
             self._coast_third = third = (span, prop.view_third_bodies(self.truth.body.name, scn.epoch(self.sc), span))
         n = int(np.clip(math.ceil(dur / COAST_STEP_S), *COAST_STEPS))
         h = dur / n
@@ -5177,7 +5202,7 @@ class SimView(QWidget):
             r, v = sgeo.states_at(tr, h)
             r, v = r[0], v[0]
             if np.isfinite(r[0]) and np.isfinite(v[0]):
-                d, ok = self._display_xy(np.array([r, r + v * max(1.0, 1e-3 * self.duration())]))
+                d, ok = self._display_xy(np.array([r, r + v * max(1.0, 1e-3 * self.extent())]))
                 dx, dy = d[1] - d[0]
                 n = math.hypot(dx, dy)
                 ux, uy = (-dy / n, dx / n) if ok.all() and n > 1e-9 else (0.0, 1.0)   # across the path on screen

@@ -197,7 +197,7 @@ class NodeTool:
         tr, sc = self.v.truth, self.v.sc
         if not prop.THIRD_BODY:
             return None
-        return prop.view_third_bodies(tr.body.name, scn.epoch(sc), self.v.scenario_duration() + 10.0)
+        return prop.view_third_bodies(tr.body.name, scn.epoch(sc), self.v.horizon() + 10.0)
 
     def _run_owner(self) -> Optional[dict]:
         """The body's scenario entry in the run shown (the manoeuvres the truth was propagated with)."""
@@ -228,7 +228,7 @@ class NodeTool:
             return min([float(self.v.t)] + ts)
         old = (self._run_owner() or {}).get("manoeuvres", [])
         ts = [float(m["t_s"]) for m in list(ms) + list(old) if m.get("type") in ("impulse", "burn")]
-        return min(ts) if ts else self.v.scenario_duration()
+        return min(ts) if ts else self.v.horizon()
 
     def _preview(self) -> Optional[dict]:
         if self._cache is not None:
@@ -242,7 +242,7 @@ class NodeTool:
         if st is None:
             return None
         t0, r0, v0 = st
-        ts, r, v, pre = prop.preview_path(tr.body, self._bodies(), r0, v0, t0, self.v.scenario_duration(), ms,
+        ts, r, v, pre = prop.preview_path(tr.body, self._bodies(), r0, v0, t0, self.v.horizon(), ms,
                                              PREVIEW_STEP_S)
         j = next((k for k, x in enumerate(ms) if x is m), None)
         self._cache = dict(t0=t0, ts=ts, r=r, v=v, node=pre[j] if j is not None else None, view=None)
@@ -253,7 +253,7 @@ class NodeTool:
         relative to the ship in its frame at each instant."""
         if self.v._global():
             return r
-        tr, dur = self.v.truth, self.v.duration()
+        tr, dur = self.v.truth, self.v.extent()
         out = np.empty_like(r)
         for k, t in enumerate(ts):
             rs = sgeo.states_at(tr, float(t))[0][0]
@@ -309,7 +309,7 @@ class NodeTool:
             if v._full_projection():
                 pts = v._to_plane(pts)
             hot = np.asarray(_rgb(PREVIEW_COLOR), dtype=np.asarray(rgb).dtype)[None]    # U5
-            v._styled_lines(f"{NAME}path", pts[:, None], hot, c["ts"][keep], t, v.duration(), "planned",
+            v._styled_lines(f"{NAME}path", pts[:, None], hot, c["ts"][keep], t, v.extent(), "planned",
                             line_width=PREVIEW_WIDTH)
         if c["node"] is None or v._full_projection():
             return
@@ -321,7 +321,7 @@ class NodeTool:
             q = rn
         else:
             tr = v.truth
-            mm = v._view_axes(float(min(tn, v.duration())))
+            mm = v._view_axes(float(min(tn, v.extent())))
             q = (rn - sgeo.states_at(tr, tn)[0][0]) @ mm
             axes = axes @ mm
         self._glyph = (np.asarray(q, float), axes)
@@ -546,7 +546,7 @@ class NodeTool:
         if st is None:
             return None
         t0, r0, v0 = st
-        ts, r, _v, _pre = prop.preview_path(tr.body, self._bodies(), r0, v0, t0, self.v.scenario_duration(), others,
+        ts, r, _v, _pre = prop.preview_path(tr.body, self._bodies(), r0, v0, t0, self.v.horizon(), others,
                                             PREVIEW_STEP_S)
         lo = max(self.t_min(), float(tr.t_appear_s[i]))
         ks = np.flatnonzero(np.isfinite(tr.r_km[:, i, 0]) & (tr.t_s >= lo) & (tr.t_s < t0))
@@ -570,5 +570,5 @@ class NodeTool:
         dist = np.linalg.norm(a + u[:, None] * ab - np.array([x, y]), axis=1)
         k = int(np.argmin(dist))
         t = base["t"][k] + u[k] * (base["t"][k + 1] - base["t"][k])
-        return float(np.clip(t, self.t_min() if self.live else 0.0, self.v.scenario_duration()))
+        return float(np.clip(t, self.t_min() if self.live else 0.0, self.v.horizon()))
 

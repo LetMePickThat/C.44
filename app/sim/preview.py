@@ -35,11 +35,13 @@ from typing import Optional
 
 import numpy as np
 
+from infra.params import P
 from truth import fast
 from . import fast_preview as fp
 from truth import rv_launch as kl
 from truth import propagate as prop
 
+ENDLESS_PREVIEW_S = float(P.get("tool.editor.endless_preview_s"))   # DW-5c C2: the preview's span without an end date
 PREVIEW_STEP_S = 15.0          # a free row's step, s (user, 8 November 2026: 30 s segments visible)
 BURN_STEP_S = 5.0              # a row burning, s (D)
 FINE_STEP_S = 0.1              # the finest step: the real computation's default, s (D)
@@ -62,6 +64,8 @@ def _preview_scenario(sc: dict) -> dict:
         if "manoeuvres" in body:
             body["manoeuvres"] = [m for m in body["manoeuvres"] if m.get("type") != "singer"]
     c["meta"] = dict(c["meta"], step_s=PREVIEW_STEP_S)
+    if c["meta"].get("duration_s") is None:      # (DW-5c C2: no end date, the preview's first ENDLESS_PREVIEW_S)
+        c["meta"]["duration_s"] = ENDLESS_PREVIEW_S
     return c
 
 

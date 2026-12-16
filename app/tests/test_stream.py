@@ -201,6 +201,23 @@ def test_endless_play_setup_and_headless_end(tmp_path, monkeypatch):
         assert "t_end_s" in str(exc)
 
 
+def test_endless_scenario_editor_preview_is_bounded():
+    """DW-5c C2 (user, 16 December 2026): the Scenario Editor's approximate preview of a scenario without an end date
+    covers its first tool.editor.endless_preview_s, the same truth as the preview of the scenario bounded there; the
+    scenario edited keeps its null duration."""
+    import copy
+    from sim import preview as pv
+    sc = copy.deepcopy(_scenario("TEST_MOON_BASIC"))
+    sc["meta"]["duration_s"] = None
+    p = pv.preview_sim(sc)
+    assert p.done and p.duration == pv.ENDLESS_PREVIEW_S and sc["meta"]["duration_s"] is None
+    got = p.truth()
+    assert abs(float(got.t_s[-1]) - pv.ENDLESS_PREVIEW_S) < 1e-9
+    bounded = copy.deepcopy(sc)
+    bounded["meta"]["duration_s"] = pv.ENDLESS_PREVIEW_S
+    _same(got, pv.preview(bounded))
+
+
 def test_dynamic_world_in_shared_generations():
     """DW-2 (dynamic world, G4): a shared record with its geometry, whose time axis grows and which takes rows added
     during the play: each change a new generation; a reader in another process follows it (the new ids, the whole

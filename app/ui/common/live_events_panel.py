@@ -26,6 +26,7 @@ horizon, V7) and says a refusal (ui/common/radar_layer.RadarLayer.event_refused)
 from __future__ import annotations
 
 import copy
+import math
 from typing import Callable, List, Optional
 
 from PyQt5.QtCore import QObject, Qt, pyqtSignal
@@ -41,6 +42,13 @@ from ui.theme import tokens as T
 AXES = {"pnr": ("prograde", "normal", "radial"), "rtn": ("radial", "transverse", "normal"),
         "inertial": ("X", "Y", "Z")}
 KIND_TEXT = {"manoeuvre": "Propulsive", "attitude": "Attitude"}
+INSTANT_FIELD_MAX_S = 1e9    # DW-5c: an instant field's upper bound without an end date (a widget's range, as the
+                             # Scenario Editor's scenario_tab._duration; not a model value)
+
+
+def field_max(t_max: float) -> float:
+    """The upper bound of an instant field: the scenario's end, or INSTANT_FIELD_MAX_S without one (DW-5c)."""
+    return float(t_max) if math.isfinite(t_max) else INSTANT_FIELD_MAX_S
 DRAFT_LEAD_S = 60.0          # N2 (user, 15 December 2026, accepted [D]): a draft placed "now" starts this far ahead
 
 
@@ -507,7 +515,7 @@ class LiveEventsPanel(QObject):
             self.dialog.activateWindow()
             return
         t = float(self._t_now())
-        dlg = self.dialog = AddEventDialog(t, float(self._t_max()), self.box.window(), self.host, edit)
+        dlg = self.dialog = AddEventDialog(t, field_max(self._t_max()), self.box.window(), self.host, edit)
 
         def applied(kind: str, t_req: float, item: dict) -> None:
             if edit is not None:                         # N5 / M5: the former one taken away, then the new one added
@@ -528,7 +536,7 @@ class LiveEventsPanel(QObject):
             dlg.activateWindow()
             return
         from ui.common.launch_dialog import LaunchDialog
-        dlg = self.launch_dialog = LaunchDialog(self._sc(), self._t_now, float(self._t_max()),
+        dlg = self.launch_dialog = LaunchDialog(self._sc(), self._t_now, field_max(self._t_max()),
                                                 target if target is not None else self._sel(), self.box.window())
         dlg.applied.connect(self.add_requested.emit)
         dlg.finished.connect(lambda _r: setattr(self, "launch_dialog", None))
