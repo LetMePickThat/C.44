@@ -796,6 +796,23 @@ def test_oracle_look_many_equals_one_at_a_time():
     many = b.look_many(looks)
     assert many == one and a.scoring == b.scoring
     assert sum(len(e) for e in one) > 100 and sum(1 for e in one if not e) > 100
+    # RT-PERF V1 (16 December 2026): the per-instant values prepared in batches (overlapping, as the fast engine's
+    # rounds: a look left for a later round prepared again) give the same echoes, draws and scoring rows (the angle
+    # offsets to rounding: the ship-frame directions are a matrix product per instant)
+    c = so.Oracle(sc, tr, g, seed=4)
+    ts = np.array([lk.t_s for lk in looks])
+    prep = []
+    for i, lk in enumerate(looks):
+        if i % 50 == 0:
+            c.prepare_many(ts[i:i + 80])
+        prep.append(c.look(lk))
+    assert len(c._prep) > 0 and c.scoring == a.scoring
+    for e1, e2 in zip(one, prep):
+        assert len(e1) == len(e2)
+        for x, y in zip(e1, e2):
+            assert (x.look_id, x.range_km, x.range_rate_mps, x.rcs_dbsm, x.path_loss_db) == \
+                   (y.look_id, y.range_km, y.range_rate_mps, y.rcs_dbsm, y.path_loss_db)
+            assert abs(x.off_u_deg - y.off_u_deg) < 1e-9 and abs(x.off_v_deg - y.off_v_deg) < 1e-9
 
 
 def test_player_clock_to_engine_adapter(small_plan, tmp_path, monkeypatch):

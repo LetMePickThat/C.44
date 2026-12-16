@@ -135,33 +135,62 @@ def _aspect_tables(cls: str, overrides_json: str) -> Tuple[np.ndarray, np.ndarra
 
 
 # ----------------------------------------------------------------------------- G4 states at any instant
-def states_at(truth: Truth, t: float):
-    """(r km, v km/s) of every row at t (n_rows, 3), NaN where the row does not exist."""
-    t = truth.readable(t)
-    tl = truth.t_s
-    n = len(truth.ids)
+def _hermite(s, h) -> tuple:
+    """The cubic Hermite weights of states_at at the fraction s of a record step of h seconds (numpy scalars of one
+    instant): position (r0, v0, r1, v1), then velocity x h (RT-PERF V1, 16 December 2026: computed per instant, the
+    same scalar operations whatever the batch, so a batch of instants gives each instant's values to the bit)."""
+    h00, h10, h01, h11 = 2 * s ** 3 - 3 * s ** 2 + 1, s ** 3 - 2 * s ** 2 + s, -2 * s ** 3 + 3 * s ** 2, s ** 3 - s ** 2
+    d00, d10, d01, d11 = 6 * s ** 2 - 6 * s, 3 * s ** 2 - 4 * s + 1, -6 * s ** 2 + 6 * s, 3 * s ** 2 - 2 * s
+    return h00, h10 * h, h01, h11 * h, d00, d10 * h, d01, d11 * h
+
+
+def states_at_many(truth: Truth, ts, rows=None) -> Tuple[np.ndarray, np.ndarray]:
+    """(r km, v km/s) (n_t, n_rows, 3) of the rows (all: None) at the instants ts, NaN where a row does not exist: the
+    cubic Hermite between the records, a row that appears or ends inside the step extrapolated linearly from the
+    recorded end it has (G4), each instant read through truth.readable (TruthAhead past an incomplete record).
+    (RT-PERF V1, 16 December 2026: the one implementation, states_at is its single instant; the weights per instant as
+    numpy scalars, the element-wise operations batched, the same values to the bit whatever the batch; a row absent at
+    every instant is left NaN without being interpolated, as the mask would leave it.)"""
+    t = np.array([truth.readable(x) for x in np.asarray(ts, float).reshape(-1).tolist()], float)
+    idx = np.arange(len(truth.ids)) if rows is None else np.asarray(rows, int).reshape(-1)
+    nt, tl = len(t), truth.t_s
+    r = np.full((nt, len(idx), 3), np.nan)
+    v = np.full((nt, len(idx), 3), np.nan)
+    ex = (t[:, None] >= truth.t_appear_s[idx][None, :] - 1e-9) & ~(t[:, None] >= truth.t_impact_s[idx][None, :] - 1e-9)
+    ex[:, idx == 0] = True                                         # (the ship, row 0, always)
+    cols = np.flatnonzero(ex.any(axis=0))
+    if not nt or not len(cols):
+        return r, v
+    rc = idx[cols]
     if len(tl) == 1:
-        r, v = truth.r_km[0].copy(), truth.v_kms[0].copy()
+        rl = np.repeat(truth.r_km[0][rc][None], nt, axis=0)
+        vl = np.repeat(truth.v_kms[0][rc][None], nt, axis=0)
     else:
-        k = int(np.clip(np.searchsorted(tl, t, side="right") - 1, 0, len(tl) - 2))
+        k = np.clip(np.searchsorted(tl, t, side="right") - 1, 0, len(tl) - 2)
         t0, t1 = tl[k], tl[k + 1]
         h = t1 - t0
         s = (t - t0) / h
-        r0, r1, v0, v1 = truth.r_km[k], truth.r_km[k + 1], truth.v_kms[k], truth.v_kms[k + 1]
-        h00, h10, h01, h11 = 2 * s ** 3 - 3 * s ** 2 + 1, s ** 3 - 2 * s ** 2 + s, -2 * s ** 3 + 3 * s ** 2, s ** 3 - s ** 2
-        d00, d10, d01, d11 = 6 * s ** 2 - 6 * s, 3 * s ** 2 - 4 * s + 1, -6 * s ** 2 + 6 * s, 3 * s ** 2 - 2 * s
-        r = h00 * r0 + h10 * h * v0 + h01 * r1 + h11 * h * v1
-        v = (d00 * r0 + d10 * h * v0 + d01 * r1 + d11 * h * v1) / h
-        ok0, ok1 = np.isfinite(r0[:, 0]), np.isfinite(r1[:, 0])
-        lo = ok0 & ~ok1
-        hi = ok1 & ~ok0
-        r[lo], v[lo] = r0[lo] + v0[lo] * (t - t0), v0[lo]
-        r[hi], v[hi] = r1[hi] + v1[hi] * (t - t1), v1[hi]
-    ex = (t >= truth.t_appear_s - 1e-9) & ~(t >= truth.t_impact_s - 1e-9)
-    ex[0] = True
-    r[~ex] = np.nan
-    v[~ex] = np.nan
-    return r.reshape(n, 3), v.reshape(n, 3)
+        c = np.array([_hermite(s[q], h[q]) for q in range(nt)], float).T[:, :, None, None]     # (8, n_t, 1, 1)
+        ka, kb = k[:, None], k[:, None] + 1
+        r0, r1 = truth.r_km[ka, rc[None, :]], truth.r_km[kb, rc[None, :]]                       # (n_t, n_c, 3)
+        v0, v1 = truth.v_kms[ka, rc[None, :]], truth.v_kms[kb, rc[None, :]]
+        rl = c[0] * r0 + c[1] * v0 + c[2] * r1 + c[3] * v1
+        vl = (c[4] * r0 + c[5] * v0 + c[6] * r1 + c[7] * v1) / h[:, None, None]
+        ok0, ok1 = np.isfinite(r0[..., 0]), np.isfinite(r1[..., 0])
+        lo = (ok0 & ~ok1)[..., None]                               # (appears after the step's start: from its end)
+        hi = (ok1 & ~ok0)[..., None]                               # (ends inside the step: from its start)
+        rl = np.where(lo, r0 + v0 * (t - t0)[:, None, None], np.where(hi, r1 + v1 * (t - t1)[:, None, None], rl))
+        vl = np.where(lo, v0, np.where(hi, v1, vl))
+    exc = ex[:, cols][..., None]
+    r[:, cols] = np.where(exc, rl, np.nan)
+    v[:, cols] = np.where(exc, vl, np.nan)
+    return r, v
+
+
+def states_at(truth: Truth, t: float):
+    """(r km, v km/s) of every row at t (n_rows, 3), NaN where the row does not exist (states_at_many's one instant)."""
+    r, v = states_at_many(truth, [t])
+    return r[0], v[0]
 
 
 def _ship_m(truth: Truth, t: float) -> np.ndarray:
@@ -169,20 +198,56 @@ def _ship_m(truth: Truth, t: float) -> np.ndarray:
     return truth.attitude("ship", min(max(t, float(truth.att_t_s[0])), float(truth.att_t_s[-1])))
 
 
+def ship_rate_many(truth: Truth, ts, ms=None) -> np.ndarray:
+    """Angular rates (n_t, 3) of the ship (deg/s, ship frame) at the instants ts, from the recorded attitude over the
+    step around each (read through truth.readable(step=True): TruthAhead at or past an incomplete record's end), the
+    rate of a step computed once. ms: _ship_m(truth, t) at the instants ts when the caller has them (used where the
+    step read is the instant itself). (RT-PERF V1, 16 December 2026: the one implementation, ship_rate_dps is its
+    single instant; the same operations per instant, the same values to the bit.)"""
+    ta = truth.att_t_s
+    ts = np.asarray(ts, float).reshape(-1).tolist()
+    out = np.empty((len(ts), 3))
+    w_k: Dict[int, np.ndarray] = {}
+    for q, t in enumerate(ts):
+        t2 = truth.readable(t, step=True)
+        k = int(np.clip(np.searchsorted(ta, t2, side="right") - 1, 0, len(ta) - 2))
+        w_icrf = w_k.get(k)
+        if w_icrf is None:
+            m0, m1 = _ship_m(truth, float(ta[k])), _ship_m(truth, float(ta[k + 1]))
+            w_icrf = w_k[k] = att.rotvec(m1 @ m0.T) / float(ta[k + 1] - ta[k])
+        m = ms[q] if ms is not None and t2 == t else _ship_m(truth, t2)
+        out[q] = np.degrees(m.T @ w_icrf)
+    return out
+
+
 def ship_rate_dps(truth: Truth, t: float) -> np.ndarray:
     """Angular rate of the ship (deg/s, ship frame), from the recorded attitude over the step around t."""
-    t = truth.readable(t, step=True)
-    ta = truth.att_t_s
-    k = int(np.clip(np.searchsorted(ta, t, side="right") - 1, 0, len(ta) - 2))
-    m0, m1 = _ship_m(truth, float(ta[k])), _ship_m(truth, float(ta[k + 1]))
-    w_icrf = att.rotvec(m1 @ m0.T) / float(ta[k + 1] - ta[k])
-    return np.degrees(_ship_m(truth, t).T @ w_icrf)
+    return ship_rate_many(truth, [t])[0]
+
+
+def array_state_many(truth: Truth, ts, rs: np.ndarray, vs: np.ndarray, ms=None) -> Tuple[np.ndarray, np.ndarray]:
+    """(r km, v km/s) (n_t, 3) of the apertures at the instants ts, from the ship's own rs, vs (n_t, 3) (its centre of
+    gravity): r + m d and v + m (w x d). ms: _ship_m(truth, t) at the instants ts when the caller has them.
+    (RT-PERF V1, 16 December 2026: the one implementation, array_state is its single instant; the same operations
+    instant by instant, the same values to the bit.)"""
+    ts = np.asarray(ts, float).reshape(-1).tolist()
+    if ms is None:
+        ms = [_ship_m(truth, t) for t in ts]
+    rate = ship_rate_many(truth, ts, ms)
+    rs, vs = np.asarray(rs), np.asarray(vs)
+    ra, va = np.empty((len(ts), 3)), np.empty((len(ts), 3))
+    for q in range(len(ts)):
+        m = ms[q]
+        ra[q] = rs[q] + m @ ARRAY_KM
+        va[q] = vs[q] + m @ np.cross(np.radians(rate[q]), ARRAY_KM)
+    return ra, va
 
 
 def array_state(truth: Truth, t: float, rs: np.ndarray, vs: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
-    """(r km, v km/s) of the apertures at t, from the ship's own (its centre of gravity)."""
-    m = _ship_m(truth, t)
-    return rs + m @ ARRAY_KM, vs + m @ np.cross(np.radians(ship_rate_dps(truth, t)), ARRAY_KM)
+    """(r km, v km/s) of the apertures at t, from the ship's own (its centre of gravity) (array_state_many's one
+    instant)."""
+    ra, va = array_state_many(truth, [t], np.asarray(rs)[None], np.asarray(vs)[None])
+    return ra[0], va[0]
 
 
 GEO_CHUNK = 256                # C4: the instants of a block computed at once (memory: blocks x objects x bodies) (D)

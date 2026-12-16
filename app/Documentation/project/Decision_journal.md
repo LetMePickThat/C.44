@@ -4839,3 +4839,14 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   the play, cells consumed) found already realised by the dynamic world (DW-4 launch dialog / key / right click /
   cells, DW-5), its radar-track target dropped with KVL-1 and the RV lots; live salvos checked on screen with ORT-H;
   marked done, no code.
+- RT-PERF V1 / V3, 17 December 2026 (user: review of an outside agent's uncommitted work, "Go pour tout"): V1, the
+  oracle's per-instant values (ship attitude, bodies' and apertures' states, lines of sight, occultations) prepared in
+  one batch for the candidate looks of a fast-engine round (Oracle.prepare_many, RadarInputs.oracle_prepare); the
+  draft's hand-written copy of the Hermite / edge / attitude-rate / aperture formulas replaced by one batched
+  implementation in truth/geometry.py (states_at_many, ship_rate_many, array_state_many; states_at, ship_rate_dps and
+  array_state are their single instant, the same operations: bit-equal), used by look() and prepare_many alike; only
+  TruthAhead caught (any other error propagates). V3, characterisation()'s RCS and manoeuvre statistics computed again
+  only when a measures' window changed (memo kept by the TrackManager, forgotten with the track, not on the Track).
+  Five named tests passed (oracle echoes, RCS draws, look_many = one at a time, characterisation x2). Measured
+  (tools/rt_play_probe.py, x10, 60 s): TEST_MOON_MASS_RAID x3.9 -> x4.12 (t = 247 s in 60 s, was 235 s; x3.7-6.2
+  before the RVs fly, x2.9-3.3 with 150 RVs, was x2.6-2.8).

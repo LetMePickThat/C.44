@@ -188,7 +188,8 @@ def prepare(path: str, progress_cb: Optional[Callable[[str, float], None]] = Non
                           "real-time" if model == "realtime" else "online LIGHT")}
     inputs = RadarInputs(plan=plan, nav=lambda t: navigation.message(float(t)), oracle=lambda lk: oracle.look(lk),
                          meta=run_meta, oracle_many=lambda lks: oracle.look_many(lks),
-                         oracle_candidates=oracle.candidates, nav_many=navigation.many,
+                         oracle_candidates=oracle.candidates, oracle_prepare=oracle.prepare_many,
+                         nav_many=navigation.many,
                          surfaces_at=world.surfaces_at if world is not None else _surfaces_at_fn(sc, truth),
                          own_launches=lambda t: own_launches(oracle.sc, t))   # (ORT: the scenario run, live ones in)
     played = "realtime" if model == "realtime" else ("mission_plans" if plan_set is not None else "light_online")

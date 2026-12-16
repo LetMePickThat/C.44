@@ -37,7 +37,7 @@ from radar.loop.interface import Echo, Look
 
 from . import geometry as geo
 from . import rcs_truth as rt
-from .propagate import Truth
+from .propagate import Truth, TruthAhead
 
 CONE_HPBW = float(P.get("sim.oracle.beam_cone_hpbw"))
 _FACES = [tuple(np.array(v, float) for v in opt.face_frame(p)) for p in opt.FACE_PHI]      # (n, e_u, e_v) per face
@@ -47,6 +47,7 @@ LN10_10 = math.log(10.0) / 10.0
 PREFILTER_MARGIN = 1.2          # RMPv2 R1 g: look_many's pre-filter cone, x the exact cone (the exact test follows)
 PREFILTER_ABS_DEG = 0.5         # ... plus this (the ship's motion between the records)
 PREFILTER_POS_KM = 1.0          # ... plus the angle of this position error (linear states between the records)
+PREP_CHUNK = 256                # RT-PERF V1: prepare_many's instants per batch (memory: instants x rows x 3), as GEO_CHUNK
 
 
 @lru_cache(maxsize=256)
@@ -85,6 +86,7 @@ class Oracle:
         same = not force and list(truth.ids) == list(self.truth.ids) and list(truth.att_ids) == list(self.truth.att_ids)
         self.sc, self.truth, self.g = sc, truth, g
         self._at = None                                            # (look's per-instant states: the new views')
+        self._prep = {}                                            # (prepare_many's, by the same key)
         if same:
             return
         specs = geo._specs(sc, truth)
@@ -109,20 +111,12 @@ class Oracle:
         # read; the same operations on the same record, the same values to the bit; set_world forgets them)
         key = (id(tr), t, len(tr.t_s), len(tr.att_t_s), id(self.g), len(self.g.t_s))
         at = self._at
+        if (at is None or at[0] != key) and self._prep:
+            at = self._prep.get(key)                                # (prepared in a batch: prepare_many)
+            if at is not None:
+                self._at = at
         if at is None or at[0] != key:
-            m = geo._ship_m(tr, t)                                  # true ship body -> ICRF
-            r, v = geo.states_at(tr, t)
-            ra, va = geo.array_state(tr, t, r[0], v[0])             # the apertures (with the ship's rotation)
-            los = r[self.rows] - ra                                 # (n_o, 3) ICRF
-            rng = np.linalg.norm(los, axis=1)
-            ok0 = np.isfinite(rng) & (rng > 0.0)                    # O4
-            k = self._record(t)
-            occ = np.asarray(self.g.occulted_by[k], int)
-            ok0 &= occ < 0                                          # O2
-            with np.errstate(invalid="ignore", divide="ignore"):
-                u = los / rng[:, None]
-                d_t = u @ m                                         # ship frame
-            self._at = at = (key, m, v, va, rng, ok0, k, u, d_t)
+            self._at = at = self._instants([t])[0]                 # (the one path of prepare_many's batches)
         _key, m, v, va, rng, ok0, k, u, d_t = at
         d_c = np.asarray(lk.dir_ship, float)                        # the beam axis, true ship frame
         with np.errstate(invalid="ignore", divide="ignore"):
@@ -152,6 +146,64 @@ class Oracle:
         return out
 
     # ---------------------------------------------------------------------------------------------------------------
+    def prepare_many(self, ts) -> None:
+        """(RT-PERF V1, 16 December 2026) look()'s per-instant values (the ship's attitude, every body's state, the
+        apertures' state, the lines of sight, the occultations) computed in batches for the instants ts (the fast
+        engine's search looks that pass the pre-filter, one instant each), by the same path as look()'s own (_instants):
+        the same values to the bit. look() uses them by its cache key; an instant not prepared (or one the record cannot
+        be read at yet: TruthAhead) takes look()'s own path. The previous batch is forgotten, except its instants
+        asked again (a look left for a later round)."""
+        tr, g = self.truth, self.g
+        old, self._prep = self._prep, {}
+        ts = np.unique(np.asarray(ts, float))
+        if not len(ts) or not len(self.rows):
+            return
+        base = (id(tr), len(tr.t_s), len(tr.att_t_s), id(g), len(g.t_s))
+        todo = []
+        for t in ts.tolist():
+            key = (base[0], t, base[1], base[2], base[3], base[4])
+            at = old.get(key)
+            if at is not None:
+                self._prep[key] = at
+                continue
+            try:
+                tr.readable(t, step=True)                           # (look()'s reads: the states' point read and the
+            except TruthAhead:                                      # rate's step read, the stricter; look() meets it)
+                continue
+            todo.append(t)
+        for c0 in range(0, len(todo), PREP_CHUNK):
+            for at in self._instants(todo[c0:c0 + PREP_CHUNK]):
+                self._prep[at[0]] = at
+
+    def _instants(self, ts: List[float]) -> List[tuple]:
+        """look()'s per-instant values at the instants ts (floats): (key, ship matrix, every row's velocity, the
+        apertures' velocity, ranges, existing and not occulted (O4, O2), record, unit lines of sight ICRF, the same in
+        the ship frame). (RT-PERF V1, 16 December 2026: the one path of look(), one instant, and of prepare_many, a
+        batch: geometry's states_at_many and array_state_many, whose operations per instant do not depend on the
+        batch, then the lines of sight instant by instant: the same values to the bit whichever path.)"""
+        tr, g = self.truth, self.g
+        base = (id(tr), len(tr.t_s), len(tr.att_t_s), id(g), len(g.t_s))
+        ms = [geo._ship_m(tr, t) for t in ts]                       # true ship body -> ICRF
+        r, v = geo.states_at_many(tr, ts)                           # (n_t, n, 3)
+        ra, va = geo.array_state_many(tr, ts, r[:, 0], v[:, 0], ms=ms)   # the apertures (with the ship's rotation)
+        occ_k = {}
+        out = []
+        for q, t in enumerate(ts):
+            m = ms[q]
+            los = r[q, self.rows] - ra[q]                           # (n_o, 3) ICRF
+            rng = np.linalg.norm(los, axis=1)
+            ok0 = np.isfinite(rng) & (rng > 0.0)                    # O4
+            k = self._record(t)
+            occ = occ_k.get(k)
+            if occ is None:
+                occ = occ_k[k] = np.asarray(g.occulted_by[k], int) < 0
+            ok0 &= occ                                              # O2
+            with np.errstate(invalid="ignore", divide="ignore"):
+                u = los / rng[:, None]
+                d_t = u @ m                                         # ship frame
+            out.append(((base[0], t, base[1], base[2], base[3], base[4]), m, v[q], va[q], rng, ok0, k, u, d_t))
+        return out
+
     def look_many(self, looks: Sequence[Look]) -> List[List[Echo]]:
         """[look(lk) for lk in looks], the same echoes and draws (RMPv2 R1 g): a vectorised pre-filter over all the
         looks at once (states interpolated linearly between the records, the ship's attitude by SLERP, the cone

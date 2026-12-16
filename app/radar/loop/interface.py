@@ -80,6 +80,9 @@ class RadarInputs:
     # R1 g (fast engine, spec section 9): (t_s, dir_ship (n, 3), hpbw_deg) arrays -> True where a look may have an
     # echo; the other looks get none without a Look object (None: every look asked to the oracle)
     oracle_candidates: Optional[Callable[[Any, Any, Any], Any]] = None
+    # (RT-PERF V1, 16 December 2026) t_s (n,) -> None: the oracle prepares its per-instant values for the looks of those
+    # instants in one batch (the candidates of a round); the echoes the same; None: each look computes its own
+    oracle_prepare: Optional[Callable[[Any], None]] = None
     # radar skeleton gap A (10 December 2026, INTERFACE_VERSION 5): ts (n,) -> (m ship -> ICRF (n, 3, 3), r km (n, 3),
     # v km/s (n, 3)) of the navigation at those instants, all at once, or None (then nav(t) once per slice)
     nav_many: Optional[Callable[[Any], Any]] = None

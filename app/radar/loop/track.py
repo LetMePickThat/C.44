@@ -208,6 +208,9 @@ class TrackManager:
         self.events: List[dict] = []                         # opened / lost / dropped / level / mode (drained)
         self.hits: List[dict] = []                           # the Ku updates' measures, the display's Ku plots (drained)
         self.link: List[dict] = []                           # the data link's messages (radar/loop/datalink.py, drained)
+        # (RT-PERF V3) tid -> (the measures' windows, characterisation()'s window statistics computed from them);
+        # kept here, not on the Track (the snapshots carry the tracks), forgotten with the track (_end)
+        self._char_memo: Dict[int, tuple] = {}
         self.looks_n = 0
         self._tid = 0
         self._sec_cache: Dict[str, tuple] = {}
@@ -1064,23 +1067,31 @@ class TrackManager:
             self._publish(tr, float(t))                 # (data link I2: a live track only, at the action's instant)
         return True
 
-    @staticmethod
-    def characterisation(tr: Track, x: np.ndarray, p: np.ndarray) -> dict:
+    def characterisation(self, tr: Track, x: np.ndarray, p: np.ndarray) -> dict:
         """(G1) What the radar measured of a track, for the CMS: RCS per band (mean, spread, count, dBsm), the
         manoeuvre statistic (summed normalised innovations over its window against the chi-square quantile:
         ratio > 1 = detected), speed and its 1 sigma (km/s); None where nothing is measured yet."""
-        out = {}
-        for b, q in tr.rcs.items():
-            v = np.array(q, float)
-            out[f"rcs_{b.lower()}"] = (float(v.mean()) if len(v) else None,
-                                       float(v.std(ddof=1)) if len(v) > 1 else None, int(len(v)))
-        if tr.nis:
-            tot = sum(n for n, _ in tr.nis)
-            dof = sum(d for _, d in tr.nis)
-            out["manoeuvre_ratio"] = float(tot / _chi2_ppf(NIS_P, dof))
-            out["manoeuvre_z"] = _chi2_z(tot, dof)                   # (the threat model's |a| / sigma scale)
+        # (RT-PERF V3, 16 December 2026: the RCS and manoeuvre statistics depend only on the measures' windows, read
+        # at every engine step's snapshot -- the chi-square z alone 0.12 ms a track -- so computed again only when a
+        # window changed: the same values; speed and its sigma, from the state at t, every time)
+        key = (tuple((b, tuple(q)) for b, q in tr.rcs.items()), tuple(tr.nis))
+        memo = self._char_memo.get(tr.tid)
+        if memo is not None and memo[0] == key:
+            out = dict(memo[1])
         else:
-            out["manoeuvre_ratio"] = out["manoeuvre_z"] = None
+            out = {}
+            for b, q in tr.rcs.items():
+                v = np.array(q, float)
+                out[f"rcs_{b.lower()}"] = (float(v.mean()) if len(v) else None,
+                                           float(v.std(ddof=1)) if len(v) > 1 else None, int(len(v)))
+            if tr.nis:
+                tot = sum(n for n, _ in tr.nis)
+                dof = sum(d for _, d in tr.nis)
+                out["manoeuvre_ratio"] = float(tot / _chi2_ppf(NIS_P, dof))
+                out["manoeuvre_z"] = _chi2_z(tot, dof)               # (the threat model's |a| / sigma scale)
+            else:
+                out["manoeuvre_ratio"] = out["manoeuvre_z"] = None
+            self._char_memo[tr.tid] = (key, dict(out))
         v = x[3:6]
         sp = float(np.linalg.norm(v))
         u = v / max(sp, 1e-12)
@@ -1105,6 +1116,7 @@ class TrackManager:
         self.corr.pop(tr.tid, None)                    # (UL-CORR: its association gone with it)
         self.link_state.pop(tr.tid, None)
         self.link_ident.pop(tr.tid, None)
+        self._char_memo.pop(tr.tid, None)              # (RT-PERF V3)
         self.link_level.pop(tr.tid, None)
         self.corr_miss.pop(tr.tid, None)
         for key in [k for k in self.corr_streak if k[0] == tr.tid]:

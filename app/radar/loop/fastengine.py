@@ -545,6 +545,9 @@ class FastEngine:
         cand_fn = self.inputs.oracle_candidates
         if len(srch) and cand_fn is not None:
             cand = np.asarray(cand_fn(P["t"][srch], pdir[srch], P["hp"][srch]), bool)
+            prep_fn = self.inputs.oracle_prepare          # (RT-PERF V1: the candidates' instants in one batch)
+            if prep_fn is not None and cand.any():
+                prep_fn(P["t"][srch][cand])
         else:
             cand = np.ones(len(srch), bool)
         rank = np.full(n_s, -1, np.int64)
