@@ -4616,3 +4616,10 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   bit-equal to the same scenario bounded at the instant reached; miss_km is a running minimum, so the reference is
   bounded at the states' instant). Open for DW-5c: the Scenario Editor's preview (sim/preview.py) would run without
   end on an endless scenario.
+- DW-5b done (16 December 2026): sim/radar_run.prepare refuses a work file whose scenario has no end date without
+  the truth stream (no whole run to journal); with it, Setup.duration_s math.inf and the run meta's duration_s None
+  (plain JSON); run() needs t_end_s for such a scenario (DW-5d: the last instant played); the play process's clock
+  without an end (PlayClock t_end_s None), ended only by the ship's loss (t_end brought in, as before); ready's
+  duration_s None, RadarLayer.duration_s math.inf for it (the Player's slider and sizes in DW-5c). Check:
+  tests/test_stream.py::test_endless_play_setup_and_headless_end (navigation equal to the bit to the bounded
+  scenario's at 10 / 120 / 250 s).

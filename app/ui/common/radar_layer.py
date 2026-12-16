@@ -20,6 +20,7 @@ M14 of Documentation/radar/RMPv2_specification.md section 10, the user, 9-10 Dec
 from __future__ import annotations
 
 import atexit
+import math
 import os
 import queue
 import weakref
@@ -246,7 +247,10 @@ class RadarLayer(QObject):
 
     @property
     def duration_s(self) -> float:
-        return float(self.setup.duration_s) if self.setup is not None else 0.0
+        if self.setup is None:
+            return 0.0
+        d = self.setup.duration_s                    # (DW-5b: None without an end date)
+        return math.inf if d is None else float(d)
 
     def pace(self):
         """(x asked, x achieved or None, alert) for the badge (M4)."""

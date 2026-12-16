@@ -59,6 +59,7 @@ The process ends at ("stop",), or when the display's process is gone (its queue 
 """
 from __future__ import annotations
 
+import math
 import os
 import queue
 import threading
@@ -203,7 +204,8 @@ def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid
     player.start_export()
     frame = 1.0 / max(int(fps), 1)
     # (a process of its own: the whole frame's wall time for the engine, no share left to a display)
-    clock = PlayClock(player, speed=float(speed), t_end_s=duration, budget_s=frame)
+    endless = not math.isfinite(duration)            # (DW-5b: no end date: the clock ends at the ship's loss only)
+    clock = PlayClock(player, speed=float(speed), t_end_s=None if endless else duration, budget_s=frame)
     if world is not None:
         clock.limit = world.allow
     t_end_sent = duration
@@ -212,7 +214,7 @@ def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid
     period = float(getattr(getattr(replanner, "grid", None), "period", 0.0) or 0.0) if replanner is not None else 0.0
     if setup.model == "realtime":
         replanner.speed = float(clock.speed)
-    info = {"duration_s": duration, "seed": setup.seed, "notice": setup.notice, "t": float(clock.t),
+    info = {"duration_s": None if endless else duration, "seed": setup.seed, "notice": setup.notice, "t": float(clock.t),
             "speed": float(clock.speed), "replan_period_s": period, "plan_set": setup.plan_set, "model": setup.model}
     refused: list = []
     events_changed = False

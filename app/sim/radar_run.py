@@ -140,6 +140,10 @@ def prepare(path: str, progress_cb: Optional[Callable[[str, float], None]] = Non
     plan_set = mps.current(mission, path) if model in (None, "mission_plans") else None
     fp = document.flight_plan_path(doc.scenario)
     world = None
+    from truth import scenario as _scn
+    if _scn.endless(doc.scenario) and not stream:    # (DW-5b: no journal of a whole run without an end date)
+        raise RadarRunError(f"{os.path.basename(path)}: the scenario has no end date: the truth must be propagated "
+                            f"as the play goes (stream)")
     if stream:                                       # RTT-3: no journal, the truth propagated during the play
         say("real-time truth: kernels and the first seconds", 0.0)
         sc = json.loads(json.dumps(srun.load_scenario(fp), ensure_ascii=False))   # (as the journal keeps it)
@@ -176,7 +180,8 @@ def prepare(path: str, progress_cb: Optional[Callable[[str, float], None]] = Non
                   "(Calculate > Mission plans computes them)") if model in (None, "mission_plans") else ""
     mission_t = plan.pop("mission")
     run_meta = {"mission": os.path.basename(path), "mission_sig": sig, "t_nav_s": t_nav,
-                "scenario": sc["meta"].get("name"), "duration_s": duration, "interface_version": INTERFACE_VERSION,
+                "scenario": sc["meta"].get("name"), "interface_version": INTERFACE_VERSION,
+                "duration_s": duration if math.isfinite(duration) else None,   # (DW-5b: None, no end date)
                 "plan_version": lp.PLAN_VERSION, "model_version": meta.get("model_version"), "seed": seed,
                 "params_hash": meta.get("params_hash"), "plan_differs": 0,
                 "plans": (f"mission plans {plan_set['kind']}" if plan_set is not None else
@@ -223,7 +228,8 @@ class StreamWorld:
     # ------------------------------------------------------------------ state
     @property
     def duration(self) -> float:
-        """The play's end: the scenario's duration, or the end of the record once the run is over (ship lost)."""
+        """The play's end: the scenario's duration (math.inf without an end date, DW-5), or the end of the record once
+        the run is over (ship lost)."""
         st = self.stream
         return st.t_avail if st.done else float(st.duration)
 
@@ -477,6 +483,9 @@ def run(path: str, progress_cb: Optional[Callable[[str, float], None]] = None,
             stage_cb(f"{len(live)} live event(s) of the ownship in the operator actions: truth propagated as the run "
                      f"goes (--stream)")
     setup = prepare(path, progress_cb, stage_cb, seed, model=model, stream=stream)
+    if t_end_s is None and not math.isfinite(setup.duration_s):
+        raise RadarRunError(f"{os.path.basename(path)}: the scenario has no end date: a headless run needs its end "
+                            f"instant (t_end_s)")                # (DW-5b; DW-5d: the last instant played)
     world = setup.world
     op_done: list = []
     if live:                                         # (RTT-5a: in the truth from the start, the same truth as played:

@@ -155,6 +155,52 @@ def test_endless_play_equals_a_bounded_run_cut_at_the_same_instant():
         assert np.array_equal(tb.pos[:k], sized.pos[:k])
 
 
+def test_endless_play_setup_and_headless_end(tmp_path, monkeypatch):
+    """DW-5b (dynamic world, user 16 December 2026, F1 F4): the radar's setup of a work file whose scenario has no end
+    date: refused without the truth stream (no whole run to journal), accepted with it (duration math.inf, the run
+    meta's duration None so that it stays plain JSON); its world answers as the same scenario bounded (navigation
+    messages before and after the bounded end's lead); a headless run refused without its end instant."""
+    import copy
+    import json
+    import math
+    import shutil
+    from radar.estimate import rules
+    from sim import radar_run as rr
+    monkeypatch.setattr(rules, "plan", lambda m, kind=None, **kw: {"sectors": [], "verdict": {"state": "OK"},
+                                                                    "planner": {"kind": kind}})
+    src = str(tmp_path / "TEST_MOON_RV_ATTACK.json")
+    shutil.copy(os.path.join(APP, "scenarios", "TEST_MOON_RV_ATTACK.json"), src)
+    paths = {}
+    for name, dur in (("endless", None), ("bounded", 300.0)):
+        doc = document.load(src)
+        doc.scenario = copy.deepcopy(doc.scenario)
+        doc.scenario["meta"]["duration_s"] = dur
+        paths[name] = str(tmp_path / f"{name}.json")
+        document.save(paths[name], doc, check=False)
+    try:
+        rr.prepare(paths["endless"], model="light_online", stream=False)
+        assert False, "an endless scenario needs the truth stream"
+    except rr.RadarRunError as exc:
+        assert "no end date" in str(exc)
+    a = rr.prepare(paths["endless"], model="light_online", stream=True)
+    b = rr.prepare(paths["bounded"], model="light_online", stream=True)
+    assert a.duration_s == math.inf and a.world.duration == math.inf and not a.world.done
+    assert a.inputs.meta["duration_s"] is None and "Infinity" not in json.dumps(a.inputs.meta, default=str)
+    assert b.inputs.meta["duration_s"] == 300.0
+    a.world.ensure(250.0)
+    b.world.ensure(250.0)
+    for t in (10.0, 120.0, 250.0):
+        ma, mb = a.inputs.nav(t), b.inputs.nav(t)
+        assert ma.keys() == mb.keys()
+        for k in ma:
+            assert np.array_equal(np.asarray(ma[k]), np.asarray(mb[k])), (t, k)
+    try:
+        rr.run(paths["endless"], model="light_online", stream=True)
+        assert False, "a headless run of an endless scenario needs its end instant"
+    except rr.RadarRunError as exc:
+        assert "t_end_s" in str(exc)
+
+
 def test_dynamic_world_in_shared_generations():
     """DW-2 (dynamic world, G4): a shared record with its geometry, whose time axis grows and which takes rows added
     during the play: each change a new generation; a reader in another process follows it (the new ids, the whole
