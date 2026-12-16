@@ -16,6 +16,8 @@ the play, a truth live event of kind "launch" (truth/live_events.py SPAWN: item 
                        applied("launch", t_asked_s, item): the signature of LiveEventsPanel.add_requested, so it
                        connects to RadarLayer.add_live_event as it is.
 The keys that open it (the VLS box's "Launch...", a truth object's "Launch RV at <object>") are DW-4 L1.
+On radar tracks (user, 16 December 2026: "Launch at <track>" in the track's right-click menu): the same window, its
+targets the tracks chosen, not functional (UI only: Apply greyed, nothing emitted, no logic yet).
 """
 from __future__ import annotations
 
@@ -58,12 +60,15 @@ class LaunchDialog(QDialog):
     """RVs launched by the ownship (DW-4 L2). applied(kind, t_asked_s, item) at Apply."""
     applied = pyqtSignal(str, float, dict)
 
-    def __init__(self, sc: Optional[dict], t_now, t_max: float, target: Optional[str] = None, parent=None):
-        """t_now: the instant shown (a callable read at Apply for "now", or a number)."""
+    def __init__(self, sc: Optional[dict], t_now, t_max: float, target: Optional[str] = None, parent=None,
+                 tracks: Optional[List[str]] = None):
+        """t_now: the instant shown (a callable read at Apply for "now", or a number); tracks: the radar tracks' shown
+        names (the window on radar tracks, not functional: UI only)."""
         super().__init__(parent)
         self._t_now = t_now if callable(t_now) else (lambda v=float(t_now): v)
         self.left = rounds_left(sc)
-        self.setWindowTitle("Ownship: launch RVs")
+        self.tracks = list(tracks) if tracks else None
+        self.setWindowTitle("Ownship: launch RVs on radar tracks" if self.tracks else "Ownship: launch RVs")
         self.setModal(False)
         self.setAttribute(Qt.WA_DeleteOnClose)
         from ui.theme import chrome
@@ -82,7 +87,7 @@ class LaunchDialog(QDialog):
         self.rounds = QLabel("no inventory (no limit)" if self.left is None else f"{self.left}")
         f.addRow("Rounds left", self.rounds)
         self.target = QComboBox()
-        for tid in launch_targets(sc):
+        for tid in (self.tracks if self.tracks else launch_targets(sc)):
             self.target.addItem(tid, tid)
         if target is not None and self.target.findData(target) >= 0:
             self.target.setCurrentIndex(self.target.findData(target))
@@ -114,6 +119,9 @@ class LaunchDialog(QDialog):
             self.status.setText("No body to aim at.")
         if self.left == 0:
             self.status.setText("VLS: no round left.")
+        if self.tracks:                                  # (UI only, user 16 December 2026: no logic yet)
+            self.bt_apply.setEnabled(False)
+            self.status.setText("Launch on a radar track: not connected yet.")
 
     def values(self, t_now: Optional[float] = None) -> tuple:
         """(kind, t_asked_s, item)."""
@@ -122,6 +130,8 @@ class LaunchDialog(QDialog):
                              "block": AUTO_BLOCK}     # (the system's block: user, 16 December 2026)
 
     def _apply(self) -> None:
+        if self.tracks:                                  # (UI only: nothing emitted)
+            return
         kind, t_req, item = self.values()
         if item["target"] is None:
             self.status.setText("Not applied: no target.")

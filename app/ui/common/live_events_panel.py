@@ -541,3 +541,16 @@ class LiveEventsPanel(QObject):
         dlg.applied.connect(self.add_requested.emit)
         dlg.finished.connect(lambda _r: setattr(self, "launch_dialog", None))
         dlg.show()
+
+    def open_launch_tracks(self, tracks: list) -> None:
+        """(User, 16 December 2026) "Launch at <track>": the launch window on radar tracks, not functional (UI only:
+        Apply greyed, nothing emitted); one at a time with the truth launch window (the open one brought forward)."""
+        if self.launch_dialog is not None:
+            self.launch_dialog.raise_()
+            self.launch_dialog.activateWindow()
+            return
+        from ui.common.launch_dialog import LaunchDialog
+        dlg = self.launch_dialog = LaunchDialog(self._sc(), self._t_now, field_max(self._t_max()), None,
+                                                self.box.window(), tracks=list(tracks))
+        dlg.finished.connect(lambda _r: setattr(self, "launch_dialog", None))
+        dlg.show()

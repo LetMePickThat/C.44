@@ -1614,6 +1614,8 @@ class SimView(QWidget):
     manoeuvre_picked = pyqtSignal(str, str, int)
     live_line_picked = pyqtSignal(str)            # U6 (Player): an ownship manoeuvre's mark clicked, its line's key
     launch_requested = pyqtSignal(str)            # DW-4 L1 (Player): "Launch RV at <object>" chosen, the object's id
+    launch_track_requested = pyqtSignal(list)     # (user, 16 December 2026) "Launch at <track>" chosen, the tracks'
+                                                  # shown names (the launch window opened, not functional: UI only)
     _lines_ready = pyqtSignal(object)             # a volume's lines' sources made in the background (_vol_lines)
     _vol_ready = pyqtSignal(object)               # a rebuild's meshes made in the background (_vol_background)
 
@@ -7028,6 +7030,8 @@ class SimView(QWidget):
         row = getattr(self, "_track_rows", {}).get(f"{TRACK_SEL}{tid}") or {}
         menu = QMenu(self)
         menu.addSection(track_name(tid))
+        fire = menu.addAction(f"Launch at {track_name(tid)}")   # (user, 16 December 2026: the window, no logic yet)
+        menu.addSeparator()
         acts = {}
         for title, entries in operator_menu_entries(row).items():
             sub = menu if title == AT_ENTRIES else menu.addMenu(title)
@@ -7043,7 +7047,9 @@ class SimView(QWidget):
             if title == AT_ENTRIES:
                 menu.addSeparator()
         got = menu.exec_(QCursor.pos())
-        if got in acts:
+        if got is not None and got is fire:
+            self.launch_track_requested.emit([track_name(tid)])
+        elif got in acts:
             title, value = acts[got]
             if title == AT_ENTRIES:
                 self.active_tracking_track(tid, value)
@@ -7058,6 +7064,8 @@ class SimView(QWidget):
         rows = [getattr(self, "_track_rows", {}).get(f"{TRACK_SEL}{t}") or {} for t in tids]
         menu = QMenu(self)
         menu.addSection(f"{len(tids)} TRACKS")
+        fire = menu.addAction(f"Launch at {len(tids)} tracks")  # (user, 16 December 2026: the window, no logic yet)
+        menu.addSeparator()
         acts = {}
         for title, entries in operator_menu_entries_many(rows).items():
             sub = menu if title == AT_ENTRIES else menu.addMenu(title)
@@ -7073,7 +7081,9 @@ class SimView(QWidget):
             if title == AT_ENTRIES:
                 menu.addSeparator()
         got = menu.exec_(QCursor.pos())
-        if got in acts:
+        if got is not None and got is fire:
+            self.launch_track_requested.emit([track_name(t) for t in tids])
+        elif got in acts:
             title, value = acts[got]
             for tid in tids:
                 if title == AT_ENTRIES:
