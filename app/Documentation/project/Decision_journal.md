@@ -4805,3 +4805,19 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   area, the VLS panel's height fixed by its width; the panel's height now between its least-side and width-allowed
   heights, the cells shrinking to a short column (ui/common/cells_panel.py, test_cells_panel_shrinks_to_a_short_column);
   on-screen check by the user pending.
+- User, 16 December 2026: the windowed Player fix (VLS panel following a short column) validated on screen ("C'est
+  bon"); NARROW (narrow screens, 16:10, display scaling) closed for now, to revisit in V7.
+- RT-PERF, 16 December 2026 (user: "Lancer la mesure", then "avancer sur 2 en autonome si pertinent", then "cp, et
+  continue sur les pertes de faisceau"). Measured with tools/rt_play_probe.py, x10, 60 s of play: TEST_MOON_BASIC
+  updates 3.9-5.3 s (were 4.7-6.2 s), pace x8.2 after the start (x8-9.5 per 5 s), start 24 s, no 20 s update; the
+  first load 197 s (the RULES LIGHT start plan, the plans deleted 15 December). TEST_MOON_MASS_RAID: updates 0.35-0.44
+  s, start 7.6 s, but the engine's main thread saturated, x2.9 (t = 172 s in 60 s): half of it in the Ku
+  confirmation's looks (66 000 in 30 s), each recomputing the ship's attitude, every body's state and the apertures'.
+  P6 (the background sky in a process) therefore not relevant and not done. Done instead (truth/oracle.py): Oracle.look
+  computes the ship's attitude, the bodies' states, the apertures' state, the lines of sight and the occultations once
+  per instant of the views read (forgotten by set_world); Oracle.candidates keeps only the bodies existing at one of
+  the looks' instants. Look 0.23 -> 0.07 ms; MASS_RAID x2.9 -> x3.7 (t = 223 s in 60 s; x4.5-5.9 before the 150 RVs fly,
+  x2.3-2.6 after). Equality to rounding (accepted for RT-PERF): a headless run to 200 s with the old and the new oracle
+  gives the same looks (596 663), detections (2 402), ranges and RCS; some angles differ in the last bits (1e-12: the
+  matrix products round with the arrays' memory alignment); two runs of the new code are equal to the bit. The three
+  named oracle tests passed. Next (user): the beam losses in the echoes' judgement (_beam_loss_db, ~11 %).

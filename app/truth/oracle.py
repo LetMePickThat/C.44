@@ -84,6 +84,7 @@ class Oracle:
         import json
         same = not force and list(truth.ids) == list(self.truth.ids) and list(truth.att_ids) == list(self.truth.att_ids)
         self.sc, self.truth, self.g = sc, truth, g
+        self._at = None                                            # (look's per-instant states: the new views')
         if same:
             return
         specs = geo._specs(sc, truth)
@@ -102,21 +103,31 @@ class Oracle:
 
     def look(self, lk: Look) -> List[Echo]:
         tr, t = self.truth, float(lk.t_s)
-        m = geo._ship_m(tr, t)                                      # true ship body -> ICRF
-        r, v = geo.states_at(tr, t)
-        ra, va = geo.array_state(tr, t, r[0], v[0])                 # the apertures (with the ship's rotation)
+        # (RT-PERF, 16 December 2026: the looks of one instant -- a Ku confirmation's simultaneous beams, 66 000 looks
+        # in 30 s on TEST_MOON_MASS_RAID, the states and the apertures 0.18 ms of each look's 0.23 -- share the ship's
+        # attitude, every body's state, the apertures' state and the lines of sight: computed once per instant of the views
+        # read; the same operations on the same record, the same values to the bit; set_world forgets them)
+        key = (id(tr), t, len(tr.t_s), len(tr.att_t_s), id(self.g), len(self.g.t_s))
+        at = self._at
+        if at is None or at[0] != key:
+            m = geo._ship_m(tr, t)                                  # true ship body -> ICRF
+            r, v = geo.states_at(tr, t)
+            ra, va = geo.array_state(tr, t, r[0], v[0])             # the apertures (with the ship's rotation)
+            los = r[self.rows] - ra                                 # (n_o, 3) ICRF
+            rng = np.linalg.norm(los, axis=1)
+            ok0 = np.isfinite(rng) & (rng > 0.0)                    # O4
+            k = self._record(t)
+            occ = np.asarray(self.g.occulted_by[k], int)
+            ok0 &= occ < 0                                          # O2
+            with np.errstate(invalid="ignore", divide="ignore"):
+                u = los / rng[:, None]
+                d_t = u @ m                                         # ship frame
+            self._at = at = (key, m, v, va, rng, ok0, k, u, d_t)
+        _key, m, v, va, rng, ok0, k, u, d_t = at
         d_c = np.asarray(lk.dir_ship, float)                        # the beam axis, true ship frame
-        los = r[self.rows] - ra                                     # (n_o, 3) ICRF
-        rng = np.linalg.norm(los, axis=1)
-        ok = np.isfinite(rng) & (rng > 0.0)                         # O4
-        k = self._record(t)
-        occ = np.asarray(self.g.occulted_by[k], int)
-        ok &= occ < 0                                               # O2
         with np.errstate(invalid="ignore", divide="ignore"):
-            u = los / rng[:, None]
-            d_t = u @ m                                             # ship frame
             ang = np.degrees(np.arccos(np.clip(d_t @ d_c, -1.0, 1.0)))
-        ok &= ang <= CONE_HPBW * float(lk.hpbw_deg)                 # O1
+        ok = ok0 & (ang <= CONE_HPBW * float(lk.hpbw_deg))          # O1
         js = np.flatnonzero(ok)
         if not len(js):
             return []
@@ -173,6 +184,13 @@ class Oracle:
             return np.zeros(n, bool)
         tl = tr.t_s
         rows = np.asarray(self.rows)
+        # (RT-PERF, 16 December 2026: only the bodies existing at one of the looks' instants -- a body not there at
+        # any of them gives no echo -- the record's rows grown by doubling and the RVs not yet launched left out;
+        # each kept body's test the same)
+        live = ((ts.max() >= tr.t_appear_s[rows] - 1e-9) & ~(ts.min() >= tr.t_impact_s[rows] - 1e-9))
+        rows = rows[live]
+        if len(rows) == 0:
+            return np.zeros(n, bool)
         if len(tl) > 1:
             k = np.clip(np.searchsorted(tl, ts, side="right") - 1, 0, len(tl) - 2)
             w = ((ts - tl[k]) / (tl[k + 1] - tl[k]))[:, None, None]
