@@ -2941,6 +2941,35 @@ class SimView(QWidget):
                           + _manual_tag(trs[k]) + (" MAN" if trs[k].get("manoeuvre") else "")
                           + (" NOT OBS" if trs[k].get("observable") is False else "") for k in ks], IDENTITY_COLORS.get(ident, "#FFFF00"), size=DATA_FONT)
 
+    def _uplink_places(self, msgs: dict, t_now: float) -> Tuple[List[int], np.ndarray]:
+        """(Uplink V4) The friendly objects' places in the view at t_now: each received state (ICRF from the central
+        body's centre) advanced to t_now along its velocity, taken to the ship's axes, then placed as the tracks
+        are (_ship_points). (link numbers, (n, 3)); nothing from the truth."""
+        nums = sorted(n for n, m in msgs.items() if m.get("kind") == "state" and m.get("frame") == "inertial")
+        if not nums:
+            return [], np.zeros((0, 3))
+        r = np.array([np.asarray(msgs[n]["r_km"], float) + (t_now - float(msgs[n]["t_s"])) * np.asarray(
+            msgs[n]["v_kms"], float) for n in nums])
+        r_s, _v = sgeo.states_at(self.truth, t_now)
+        m_now = self.truth.attitude("ship", t_now)
+        return nums, self._ship_points((r - r_s[0]) @ m_now, self.t)
+
+    def _draw_uplink(self) -> None:
+        """TAC DISP (user, 16 December 2026, V1-V9): the friendly objects' own positions received through the data
+        link, each as the friendly frame (no class on the link) at TAC DISP SIZE with its link number "LNK 01"; no
+        grouping, no selection, no trail; drawn beside the radar's tracks, whether or not the radar holds the same
+        body. Only the messages received are read, never the truth."""
+        msgs = self.radar.uplink() if (self._tactical() and hasattr(self.radar, "uplink")) else {}
+        nums, p = self._uplink_places(msgs, float(min(self.t, self.t_known()))) if msgs else ([], np.zeros((0, 3)))
+        path = v3.tactical_symbol_path("friendly", None)
+        if len(nums) and path:
+            self._symbols(p, [path] * len(nums), tag="link_")
+        elif len(nums):
+            self._poly(f"{DYN}uplink_dots", p, rgb=np.tile(_rgb(IDENTITY_COLORS["friendly"]), (len(nums), 1)).astype(np.uint8),
+                       style="points", point_size=TRACK_SIZE_PX, render_points_as_spheres=False, lighting=False)
+        self._labels(f"{DYN}uplink_labels", p, [f"LNK {n:02d}" for n in nums], IDENTITY_COLORS["friendly"],
+                     size=DATA_FONT)
+
     def _track_symbols(self, trs: list, p0: np.ndarray) -> np.ndarray:
         """Tactical display (user, 14 December 2026): each track's tactical symbol at p0 (v3.tactical_symbol_path: the
         frame and colour of its adopted identity, "pending" by default; the CMS's most probable class from
@@ -5547,7 +5576,7 @@ class SimView(QWidget):
         self._draw_frame()
         self.plotter.render()
 
-    def _symbols(self, pts: np.ndarray, paths: List[Optional[str]]) -> None:
+    def _symbols(self, pts: np.ndarray, paths: List[Optional[str]], tag: str = "") -> None:
         """The objects' symbols: square billboards facing the camera, SYMBOL_PX on screen, one textured mesh per
         symbol (all its objects at once: 1000+ objects); a row without a symbol file falls back on a white dot. Their
         centres are kept (_sym_pts) so that a camera change resizes and turns them (_place_symbols)."""
@@ -5560,7 +5589,7 @@ class SimView(QWidget):
         for path, rows in groups.items():
             q = pts[rows]
             corners = self._sym_corners(q)
-            name = f"{DYN}sym_{os.path.basename(path)}"
+            name = f"{DYN}sym_{tag}{os.path.basename(path)}"      # (tag: another family of symbols in the same frame)
             self._used.add(name)
             self._sym_pts[name] = q
             e = self._dyn.get(name)
@@ -6024,6 +6053,7 @@ class SimView(QWidget):
         with Timed(log, "view.plots"):
             self._draw_detections()
             self._draw_tracks()
+            self._draw_uplink()
         with Timed(log, "view.beams"):
             self._draw_beams()
         with Timed(log, "view.selection"):

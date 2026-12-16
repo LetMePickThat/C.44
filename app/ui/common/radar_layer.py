@@ -61,6 +61,7 @@ class _Mirror:
         self.tracks: list = []                       # gap F: the live tracks (radar.loop.track snapshot rows)
         self.trk_ev: list = []
         self.link = None                             # data link: (tracks received, last message's instant)
+        self.uplink: dict = {}                       # uplink: link number -> the friendly object's last message
 
     def take(self, data: dict) -> None:
         from radar.loop.player import BEAM_KEEP_S, PERSIST_S
@@ -83,6 +84,8 @@ class _Mirror:
             self.trk_ev = data["trk_ev"]
         if "link" in data:
             self.link = data["link"]
+        if "uplink" in data:
+            self.uplink = data["uplink"]
         t = float(data["t"])
         while self.plots and self.plots[0].t_s < t - PERSIST_S:
             self.plots.popleft()
@@ -320,6 +323,11 @@ class RadarLayer(QObject):
         """(Data link, user 16 December 2026) (tracks a friendly object holds, sent instant of the last message
         received); None when the radar does not run."""
         return getattr(self.player, "link", None) if self._on() else None
+
+    def uplink(self) -> dict:
+        """(Uplink, user 16 December 2026) The friendly objects' last messages received (link number -> message:
+        position and velocity in ICRF at its sent instant); {} when the radar does not run."""
+        return dict(getattr(self.player, "uplink", None) or {}) if self._on() else {}
 
     def track_stats(self) -> dict:
         """Gap F: tracks held (TWS / Ku), openings / losses / drops per minute; {} when the radar does not run."""

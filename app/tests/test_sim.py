@@ -3531,3 +3531,47 @@ def test_ort_track_menu_greyed_and_info():
     assert all(not e and not c for entries in m.values() for _t, _v, c, e in entries)
     assert sv._char_text(row) == "RV (system: ORT)"
     assert any(e for _t, _v, _c, e in sv.operator_menu_entries(dict(row, ort=False))["Classification"])
+
+
+def test_tac_disp_shows_the_friendly_objects_received_through_the_link():
+    """Uplink display (user, 16 December 2026, V1-V9): in TAC DISP the friendly objects' messages received through the
+    data link are drawn as the friendly frame with their link number, at the received state carried to the instant
+    shown (ICRF -> the ship's axes -> the view); a "drop" draws nothing; not in RADAR DATA alone; the truth is not read."""
+    import types
+    app = _qt()
+    from ui.common import sim_view as sv
+    v = sv.SimView()
+    sc = _orbit_sc(20.0, step=0.1)
+    tr = prop.propagate(sc)
+    v.plotter.ren_win.SetSize(900, 700)
+    v.show_run(sc, tr, geo.geometry(sc, tr), "test")
+    v.set_time(5.0)
+    t = float(min(v.t, v.t_known()))
+    r_s, v_s = geo.states_at(v.truth, t)
+    m = v.truth.attitude("ship", t)
+    ship_pts = np.array([[0.0, 0.0, 10.0], [3.0, 4.0, 5.0]])
+    msgs = {1: {"t_s": t, "sender": 1, "kind": "state", "frame": "inertial", "r_km": list(r_s[0] + m @ ship_pts[0]),
+                "v_kms": [0.0, 0.0, 0.0], "identity": "friendly"},
+            2: {"t_s": t - 2.0, "sender": 2, "kind": "state", "frame": "inertial",
+                "r_km": list(r_s[0] + m @ ship_pts[1] - 2.0 * np.array([0.5, 0.0, 0.0])),
+                "v_kms": [0.5, 0.0, 0.0], "identity": "friendly"},
+            3: {"t_s": t, "sender": 3, "kind": "drop"}}
+    nums, p = v._uplink_places(msgs, t)
+    assert nums == [1, 2]                                                 # (the drop draws nothing)
+    assert np.allclose(p, v._ship_points(ship_pts, v.t), atol=1e-6)       # (message 2 carried by its velocity)
+    v.set_view_keys({"truth": False, "radar": False, "tactical": True})
+    radar = v.radar
+    try:
+        v.radar = types.SimpleNamespace(active=True, uplink=lambda: msgs)     # (_draw_uplink alone: no frame drawn)
+        v._used = set()
+        v._draw_uplink()
+        assert v._dyn[sv.DYN + "sym_link_frame_friendly.png"][0] == 2
+        assert v._lab[sv.DYN + "uplink_labels"]._last == ["LNK 01", "LNK 02"]
+        v.view_keys = {"truth": False, "radar": True, "tactical": False}     # (RADAR DATA alone: no symbol)
+        v._used = set()
+        v._draw_uplink()
+        assert v._lab[sv.DYN + "uplink_labels"]._last == []
+    finally:
+        v.radar = radar
+    v.plotter.close()
+    app.processEvents()

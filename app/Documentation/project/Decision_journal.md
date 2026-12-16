@@ -4703,3 +4703,14 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   epoch.
 - DL Info line (user, 16 December 2026): "last message t s" (the sent instant) read as an age; now "last message
   x s ago" (the play's instant less the sent instant of the last message received).
+- UL, the uplink (user, 16 December 2026, "go" on U1-U9): each friendly object sends the ship its own position through
+  the link, logical flow only (no UI, no use by the tracker). U1 senders = friendly objects and group members; U2 a state
+  every 1 s [D]; U3 latency 0 s [D]; U4 message t_s / sender / kind / frame / r_km / v_kms / sigma_r_km / sigma_v_kms /
+  identity; U5 always inertial; U6 noise 0.01 km and 1e-4 km/s [D] seeded by (seed, instant, sender); U7 link numbers, no
+  truth id; U8 "drop" when a sender no longer exists; U9 world-side UplinkSource, ship-side UplinkPicture, Player and
+  headless wired, radar journal v14 (ul.*). RTT specification 6.3; test passed.
+- UL-DISP (user, 16 December 2026, "go, V1-V9 en bloc"): TAC DISP draws the friendly objects received through the
+  uplink. V1 TAC DISP alone; V2 the friendly frame, no class; V3 TAC DISP SIZE; V4 the received state advanced to the
+  instant shown; V5 label `LNK nn`; V6 no multitrack; V7 shown even when the radar tracks the same body; V8 shown until
+  a "drop"; V9 `data["uplink"]` sent when changed. Rationalised_UI_spec 13.3; tests/test_sim.py::
+  test_tac_disp_shows_the_friendly_objects_received_through_the_link passed; on-screen check left.

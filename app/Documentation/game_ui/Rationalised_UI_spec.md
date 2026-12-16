@@ -641,6 +641,15 @@ then on a dot in the identity's colour (`view3d.track_symbol`). Close tracks of 
 multitrack as the objects do (GROUPING switch); size: TAC DISP SIZE. Nothing from the truth (ids, identity, class)
 reaches a track's symbol; clicking a track keeps RADAR's selection (`sim_view.SimView._track_symbols`).
 
+Friendly objects received through the data link (UL-DISP, user 16 December 2026, V1-V9): in TAC DISP alone (not in
+RADAR DATA, not in TRUTH) each friendly object's own message received on the uplink
+(`Realtime_truth_specification.md` 6.3) is drawn as the friendly frame (the link carries no class) at TAC DISP SIZE,
+labelled `LNK 01`, `LNK 02`... (its link number) in the friendly colour. Its place: the received state advanced to the
+instant shown along its velocity, ICRF to the ship's axes to the view (`SimView._uplink_places`, `_draw_uplink`). No
+multitrack, no selection or menu, no trail, no velocity vector, no range projection; drawn beside the radar's tracks
+even when the radar holds the same body (no correlation yet). Sent to the GUI as `data["uplink"]` whenever the picture
+changes (`radar_process.py`, `RadarLayer.uplink`). Nothing from the truth is read.
+
 ### 13.4 RADAR STATUS V2 (14 December 2026): removed
 
 A V2 of RADAR STATUS (a plain table by face, every figure in full words with its unit, no schematic) was coded beside
