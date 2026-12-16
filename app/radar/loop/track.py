@@ -315,7 +315,14 @@ class TrackManager:
         h = np.zeros((3, 6))
         h[0, 0:3], h[1, 0:3], h[2, 0:3] = d, a, b
         st = r * math.hypot(math.radians(sig_deg), 1e-3 * BIAS_MRAD)   # (F2a: the residual bias, unknown to the
-        rr = np.diag([sig_r_km ** 2, st ** 2, st ** 2])                  # tracker, counted as the measure's error)
+        #                                                                  tracker, counted as the measure's error)
+        # (F3, user 16 December 2026) the range is taken along the PREDICTED direction: the range sphere is curved, a
+        # transverse error of variance s2 per axis moves the range by e^2 / 2r (std ~ s2 / r): counted in the range
+        # variance, else a 0.1 m range re-linearised about a turned direction collapsed a 2.6 km transverse sigma to
+        # 50 m (TEST_MOON_MASS_RAID, FRIEND-1 at 1000 km); gone once the track is tight (s 100 m at 1000 km: 1 cm)
+        c_t = h[1:3, 0:3] @ tr.p[0:3, 0:3] @ h[1:3, 0:3].T
+        s2 = 0.5 * float(c_t[0, 0] + c_t[1, 1])
+        rr = np.diag([sig_r_km ** 2 + (s2 / max(r, 1e-9)) ** 2, st ** 2, st ** 2])
         # (M2) manoeuvre detection on this update's normalised innovation: the covariance inflated by the envelope of
         # the time since the last update, then the update (the measure pulls the state onto the new trajectory); the
         # statistic kept for the CMS is the one before the inflation (what was measured)

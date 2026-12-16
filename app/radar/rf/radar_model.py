@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # ============================================================
-# Radar Performance Model - V6.64.0
+# Radar Performance Model - V6.65.0
 #
 # Port of V5.4.0 to the current space AESA (4 faces, S-band surveillance +
 # Ku-band confirmation/tracking, fully digital TRM architecture).
@@ -9,6 +9,11 @@
 # Tags used in comments:  [V] locked by user | [D] derived / proposed, to confirm
 #                         [?] known conflict between sources, to settle
 # Every value, with its tag and source, lives in radar_system.toml (repository root).
+#
+# Changes V6.64.0 -> V6.65.0 (F3, user 16 December 2026, from the filter consistency diagnostic): the range update is
+#   taken along the predicted direction; the range sphere's curvature (transverse variance s2 per axis -> range std
+#   ~ s2 / r) is added to the range variance: four plots at one instant collapsed a 2.6 km transverse sigma to 50 m
+#   while the error stayed 3.7 km (FRIEND-1 at 1000 km, TEST_MOON_MASS_RAID). No new value.
 #
 # Changes V6.63.1 -> V6.64.0 (F1 + F2a, user 16 December 2026, from the TEST_MOON_MASS_RAID diagnostic): F1 the tracks are
 #   estimated from the apertures (the measures' origin) and given from the centre of gravity at the tracker's boundary
@@ -1033,7 +1038,7 @@ from radar.rf import antenna
 from radar.rf import detection
 from infra.params import P
 
-MODEL_VERSION = "6.64.0"
+MODEL_VERSION = "6.65.0"
 
 # =============================================================================
 # PARAMETERS -- all values come from radar_system.toml (infra/params.py): edit them there, not here.

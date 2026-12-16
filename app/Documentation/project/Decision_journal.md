@@ -4774,3 +4774,13 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   is the filter's consistency (velocity sigma 86 m/s for a 680 m/s error at 5 s, after a manoeuvre inflation and a
   4-beam cluster update); a consistency diagnostic is next. The bias term of the UL-CORR test is kept (a constant bias
   does not average). 9 named fast tests passed.
+- F3 (user, 16 December 2026, V6.65.0): the filter consistency diagnostic (FRIEND-1, TEST_MOON_MASS_RAID) showed four S
+  plots at one instant collapsing the transverse sigma from 5.8 km to 50 m (error 3.7 km): the 0.1 m range, taken along
+  the predicted direction and re-linearised about a turned direction, constrained the transverse through a -0.99
+  range / transverse correlation (the range sphere's curvature, e^2 / 2r = 3.4 m for 2.6 km at 1000 km). The range
+  variance now holds the curvature term (s2 / r)^2, s2 the predicted transverse variance per axis; no new value. A full
+  covariance was already there (6 x 6, Joseph): the user asked whether one would help; answered no (the "banana" is
+  not an ellipse; joint covariance of simultaneous plots and IEKF / UKF kept for after the MVP if needed). Result:
+  error / sigma 0.1-1.3 over 30 s (was x50), velocity error 1.4 km/s at birth -> ~25 m/s at 20 s, no manoeuvre
+  cascade; LNK 01 associated with FRIEND-1's track at 5.0 s and held to 40 s (chi-square 0.5-4.6 / 16.8). 9 named fast
+  tests passed. Frozen track values to refreeze at the next N3.
