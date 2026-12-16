@@ -4821,3 +4821,10 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   gives the same looks (596 663), detections (2 402), ranges and RCS; some angles differ in the last bits (1e-12: the
   matrix products round with the arrays' memory alignment); two runs of the new code are equal to the bit. The three
   named oracle tests passed. Next (user): the beam losses in the echoes' judgement (_beam_loss_db, ~11 %).
+- RT-PERF, 16 December 2026 (user "continue sur les pertes de faisceau", then "oui"): radar_model._beam_loss_db built
+  the beam's azimuthal-mean array from its tuple at every echo's judgement (11 % of the engine on TEST_MOON_MASS_RAID);
+  the arrays are now built once per beam (_beam_near, bounded cache), the same values to the bit. MASS_RAID x10: x3.7
+  -> x3.9 (t = 235 s in 60 s; x4.3-6.3 before the RVs fly, x2.6-2.8 with 150 RVs). What remains is spread: the S
+  looks' body states (~10 %, one instant each), the truth RCS tables (~5 %), the pre-filter and the revisits (~3 %
+  each), the tracks' characterisation in the snapshot (~3 %). No test run for this step (a cached array, the same
+  operations).

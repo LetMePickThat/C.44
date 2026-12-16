@@ -2668,10 +2668,26 @@ def _hex_cell_points(spacing: float, n_side: int = 40) -> np.ndarray:
     return p[keep]
 
 
+_NEAR: Dict[int, tuple] = {}
+
+
+def _beam_near(beam: "antenna.Beam") -> Tuple[np.ndarray, np.ndarray]:
+    """(radii, mean power) of a beam's azimuthal mean as arrays, built once per beam (RT-PERF, 16 December 2026: the
+    tuple was turned into an array at every echo's judgement, 11 % of the play's engine on TEST_MOON_MASS_RAID; the
+    same arrays, the same values). Keyed by the beam object (kept alive with its arrays)."""
+    got = _NEAR.get(id(beam))
+    if got is None or got[0] is not beam:
+        if len(_NEAR) >= 4096:                          # (the beams of plans replaced: not kept for ever)
+            _NEAR.clear()
+        near = np.array(beam.mean_near)
+        got = _NEAR[id(beam)] = (beam, np.arange(len(near)) * antenna.R_STEP, near)
+    return got[1], got[2]
+
+
 def _beam_loss_db(beam: "antenna.Beam", r_lam_d: np.ndarray) -> np.ndarray:
     """Gain loss (dB) at a distance r (lambda / D_env) from the beam axis: azimuthal mean of the computed pattern."""
-    near = np.array(beam.mean_near)
-    g = np.interp(r_lam_d, np.arange(len(near)) * antenna.R_STEP, near)
+    x, near = _beam_near(beam)
+    g = np.interp(r_lam_d, x, near)
     return -10.0 * np.log10(np.maximum(g, 1e-12))
 
 
