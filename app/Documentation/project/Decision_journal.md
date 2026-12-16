@@ -4831,3 +4831,7 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
 - User, 16 December 2026: the pending on-screen checks validated ("elles sont OK"): RTT-4 (look-ahead record, seek),
   DW-5 / DW-5c (endless play), SK-G4 (probable class on the track label), SK-view (free-fall velocity curve) marked
   done.
+- User, 16 December 2026: "Supprimer de la doc les phases RV-0 à RV-9": the lots RV-0..RV-9 (RVs launched on targets
+  of every information source) removed from MVP_progress, the roadmap, the RTT specification (section 6.1) and the
+  design reference; the RVs keep guiding on their target's true state; KVL-1..4 stay dropped. The earlier entries of
+  this journal that name them are kept as history.

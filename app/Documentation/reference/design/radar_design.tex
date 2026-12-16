@@ -1641,8 +1641,8 @@ predicted covariance; the track itself is unchanged. A \emph{drop} message says 
 merged, then naming the kept track) or became an own RV track. The level, the tracking mode, the RCS and the link
 association are not sent (user: of no use for the game). Every live track is sent, TWS and active tracking alike,
 except the own RV tracks. The receivers are the friendly objects and group members of the scenario and the RVs the
-ownship launched; never the ship itself, never an RV launched by another ship. No object uses the messages yet: an RV
-guiding on a radar track is step RV-3 of the roadmap. The messages are written in the radar journal (table
+ownship launched; never the ship itself, never an RV launched by another ship. No object uses the messages yet (the RVs
+guide on their target's true state). The messages are written in the radar journal (table
 \code{dl}, version 16).
 
 \subsection{Uplink: the friendly objects' own states}
@@ -1707,7 +1707,7 @@ keeps both on.
 
 \subsection{Validity, limitations and verification}
 The link is notional: no radio model (range, rate, loss, jamming, masking), no latency, no link between friendly
-objects, and no consumer of the ship's tracks yet. The latency is a hard point for RV-3: the truth runs
+objects, and no consumer of the ship's tracks yet. The latency would be a hard point should an RV guide on the messages: the truth runs
 \code{sim.stream.lead\_s} = \SI{10}{s} ahead of the radar, so once an RV guides on the messages either the latency
 covers that lead or the truth is computed again. The association test is a gate on one cycle's states, with the bias
 and the velocity floor as fixed terms; the values of the link are proposals (status D).
@@ -2898,8 +2898,7 @@ the play without an end date done, some on-screen checks by the user pending; RT
 start of the play still slow. Data link (16 December 2026, Section~\ref{sec:dl}): downlink, uplink, association with
 the radar tracks, kept identity, imposed level and velocity sigma done (V6.61.0 to V6.63.1), on-screen checks by the
 user pending; measure model of the tracker F1 to F3 done (V6.64.0, V6.65.0); own RV tracks ORT (V6.60.0) and hybrid
-ORT-H (V6.66.0) done, on-screen check pending. RVs launched on targets of every source (RV-0 to RV-9): to do, next
-RV-0. 6.5 dynamic allocation in flight and 6.7 analysis: to do\\
+ORT-H (V6.66.0) done and checked on screen. 6.5 dynamic allocation in flight and 6.7 analysis: to do\\
 7, end & 7.1 operator manual, at the very end of development: to do\\
 \bottomrule
 \end{tabularx}
@@ -2928,8 +2927,7 @@ was dropped. The main deferred items are the following.
   \item The memory bandwidth of \SI{2000}{TB/s} is a working value to be refined with the processor architecture;
         the backend cooling loop is to be checked again at the processing ceiling of \SI{400}{kW}.
   \item The play: RT-7 (the live model against exact slices), the start of the live play, TM-2 (translation of the
-        ownship) and TM-3 (separations); the latency of the data link against the truth's lead once an RV guides on a
-        radar track (RV-3); the frozen track values to refreeze at the next full pass after the corrections F1 to F3.
+        ownship) and TM-3 (separations); the frozen track values to refreeze at the next full pass after the corrections F1 to F3.
 \end{itemize}
 
 %=====================================================================================================================
