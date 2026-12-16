@@ -92,7 +92,9 @@ MANOEUVRE_HOLD_S = float(P.get("tool.loop.track_manoeuvre_hold_s"))
 MANOEUVRE_SA_KMPS2 = GATE_ACCEL_KMPS2 / math.sqrt(3.0)
 MERGE_P = float(P.get("tool.loop.track_merge_p"))
 MERGE_CYCLES = int(P.get("tool.loop.track_merge_cycles"))
+BIAS_MRAD = float(P.get("confirmation.bias_mrad"))                # (UL-CORR: the radar's residual pointing bias per axis)
 LINK_CORR_P = float(P.get("tool.loop.link_corr_p"))              # (UL-CORR C1-C3, user 16 December 2026)
+LINK_VEL_FLOOR_KMS = 1e-3 * float(P.get("tool.loop.link_corr_vel_floor_mps"))
 LINK_CORR_CYCLES = int(P.get("tool.loop.link_corr_cycles"))
 LINK_BREAK_CYCLES = int(P.get("tool.loop.link_break_cycles"))
 SPLIT_WINDOW_S = float(P.get("tool.loop.track_split_window_s"))
@@ -223,6 +225,8 @@ class TrackManager:
         self.corr: Dict[int, int] = {}                    # (UL-CORR) track -> the link number associated with it
         self.corr_streak: Dict[Tuple[int, int], int] = {}  # (track, link) -> consecutive cycles passed, not yet associated
         self.corr_miss: Dict[int, int] = {}               # track -> consecutive cycles an associated pair failed
+        self.corr_why = ""                                # (UL-CORR) why no pair could be tested at the last cycle, else ""
+        self.corr_test: Dict[int, tuple] = {}             # track -> (link, chi-square or None, threshold, d pos km, d vel km/s, streak, cycles)
         self.link_state: Dict[int, tuple] = {}            # track -> (t, x, P) of its associated link, the state kept
         self.n_merged = self.n_reoffered = self.n_reacquired = self.n_manoeuvre = 0
         self.n_unobs = self.n_unobs_skips = 0             # (observability) entries in the state, looks not sent
@@ -807,11 +811,16 @@ class TrackManager:
         quantile LINK_CORR_P. One-to-one, best chi-square first (ties: lowest track, lowest link). An associated pair
         is kept while it passes (LINK_BREAK_CYCLES consecutive failures break it); a new pair is associated after
         LINK_CORR_CYCLES consecutive cycles as the best choice. An associated track's identity is the link's (the CMS's
-        own identity: the operator's overrides it). The friend's state is the one kept (_view: shown, sent, pointed at,
+        own identity: the operator's overrides it). The radar's pointing bias (BIAS_MRAD per axis) is added to the track's
+        covariance for the test (user 16 December 2026: without it a settled track, sigma 0.24 km, never matched a link the
+        bias put 1 km off). The friend's state is the one kept (_view: shown, sent, pointed at,
         reported to the CMS); the radar's own filter goes on beside it. Nothing from the truth."""
         got = self.ul.at(t0) if self.tracks or self.corr else {}
         links = {n: m for n, m in got.items() if m.get("kind") == "state" and m.get("frame") == "inertial"}
         own = self._ship_state(t0) if links else None
+        self.corr_test = {}
+        self.corr_why = ("" if links and own is not None else "no friendly message received" if not got else
+                         "no uplink state in inertial axes" if not links else "no navigation orbit of the ship")
         if own is None:
             links = {}
         thr = _chi2_ppf(LINK_CORR_P, 6)
@@ -829,16 +838,34 @@ class TrackManager:
             if tr.ort or not st_l:
                 continue
             x, p = pred[tid] if tid in pred else self._predict(tr, t0)
+            rr_ = float(np.linalg.norm(x[0:3]))              # (the radar's residual pointing bias, bias_mrad per axis, is a
+            d_ = x[0:3] / max(rr_, 1e-9)                      # systematic error the filter's sigma does not hold: added across
+            perp = np.eye(3) - np.outer(d_, d_)               # the line of sight to the track's covariance, and its rate
+            b_ = 1e-3 * BIAS_MRAD                             # (the bias times the closing speed) to the velocity's)
+            p = p.copy()
+            p[0:3, 0:3] += (rr_ * b_) ** 2 * perp
+            p[3:6, 3:6] += (b_ * float(d_ @ x[3:6])) ** 2 * perp
+            p[3:6, 3:6] += LINK_VEL_FLOOR_KMS ** 2 * np.eye(3)       # (the velocity the radar knows poorly: a floor)
             s_t = math.sqrt(max(float(p[0, 0] + p[1, 1] + p[2, 2]), 0.0))
             for n in sorted(st_l):
                 xl, pl, sl = st_l[n]
                 dx = x - xl
-                if float(np.linalg.norm(dx[0:3])) > k_thr * (s_t + math.sqrt(3.0) * sl):
-                    continue                               # (prefilter, exact: farther than K times the sigmas' bound)
+                d_pos = float(np.linalg.norm(dx[0:3]))
+                best = self.corr_test.get(tid)
+                if d_pos > k_thr * (s_t + math.sqrt(3.0) * sl):    # (prefilter, exact: farther than K times the sigmas' bound)
+                    if best is None or (best[1] is None and d_pos < best[3]):
+                        self.corr_test[tid] = (n, None, thr, d_pos, float(np.linalg.norm(dx[3:6])), 0, LINK_CORR_CYCLES,
+                                               None, None)
+                    continue
                 try:
                     m = float(dx @ np.linalg.solve(p + pl, dx))
                 except np.linalg.LinAlgError:
                     continue
+                if best is None or best[1] is None or m < best[1]:
+                    s_ = p + pl
+                    self.corr_test[tid] = (n, m, thr, d_pos, float(np.linalg.norm(dx[3:6])), 0, LINK_CORR_CYCLES,
+                                           float(dx[0:3] @ np.linalg.solve(s_[0:3, 0:3], dx[0:3])),
+                                           float(dx[3:6] @ np.linalg.solve(s_[3:6, 3:6], dx[3:6])))   # (position, velocity parts)
                 if m < thr:
                     passed[(tid, n)] = m
         for tid, n in list(self.corr.items()):             # the associated pairs: kept, or broken (C3)
@@ -857,6 +884,10 @@ class TrackManager:
                 continue
             chosen[(tid, n)] = m
         self.corr_streak = {k: self.corr_streak.get(k, 0) + 1 for k in chosen}
+        for (tid, n), c in self.corr_streak.items():       # (the diagnosis shows the streak of the best pair)
+            t_ = self.corr_test.get(tid)
+            if t_ is not None and t_[0] == n:
+                self.corr_test[tid] = t_[:5] + (c, t_[6]) + t_[7:]
         for (tid, n), c in sorted(self.corr_streak.items()):
             if c >= LINK_CORR_CYCLES:
                 self.corr[tid], self.corr_miss[tid] = n, 0
@@ -1249,7 +1280,9 @@ class TrackManager:
                         "manoeuvre": self.manoeuvring(tr, t),                       # (TM-1, D13) the display
                         "observable": not tr.unobs,                                 # (observability) the display
                         "merged": [[int(a), float(b)] for a, b in tr.merged],
-                        "link": self.corr.get(tid)})                                # (UL-CORR) its LNK number, or None
+                        "link": self.corr.get(tid),
+                        "link_test": None if tid in self.corr else self.corr_test.get(tid),   # (UL-CORR) the diagnosis
+                        "link_why": self.corr_why})                                # (UL-CORR) its LNK number, or None
         return out
 
     def drain(self) -> List[dict]:

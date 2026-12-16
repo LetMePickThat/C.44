@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # ============================================================
-# Radar Performance Model - V6.61.0
+# Radar Performance Model - V6.61.1
 #
 # Port of V5.4.0 to the current space AESA (4 faces, S-band surveillance +
 # Ku-band confirmation/tracking, fully digital TRM architecture).
@@ -9,6 +9,11 @@
 # Tags used in comments:  [V] locked by user | [D] derived / proposed, to confirm
 #                         [?] known conflict between sources, to settle
 # Every value, with its tag and source, lives in radar_system.toml (repository root).
+#
+# Changes V6.61.0 -> V6.61.1 (user's screenshot, 16 December 2026): the uplink association's test holds the radar's residual
+#   pointing bias (confirmation.bias_mrad per axis, across the line of sight; its rate on the velocity) in the track's
+#   covariance: a settled track, sigma 0.24 km, never matched a link the bias put 1 km off. Then a velocity floor
+#   (tool.loop.link_corr_vel_floor_mps 10 m/s [D], accepted by the user): 7 m/s off at a filter sigma of ~1 m/s.
 #
 # Changes V6.60.0 -> V6.61.0 (user 16 December 2026, UL-CORR C1-C6 accepted as a block): the uplink correlation. At each
 #   CMS cycle the tracker (radar/loop/track.py _correlate) tests each live track (an ORT never) against each friendly
@@ -1005,7 +1010,7 @@ from radar.rf import antenna
 from radar.rf import detection
 from infra.params import P
 
-MODEL_VERSION = "6.61.0"
+MODEL_VERSION = "6.61.1"
 
 # =============================================================================
 # PARAMETERS -- all values come from radar_system.toml (infra/params.py): edit them there, not here.

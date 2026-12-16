@@ -362,7 +362,11 @@ Uplink correlation (UL-CORR, user 16 December 2026, C1-C6 accepted as a block; V
 (an ORT never) against each friendly object's last uplink state carried to the cycle along its velocity, in the ship's
 inertial axes: chi-square of the 6-dof state difference with the track's covariance plus the link's (position sigma
 grown by sigma_v x age), quantile `tool.loop.link_corr_p` 0.99 [D] (C1). One-to-one on the best chi-square, ties the
-lowest track then link (C4). A pair that is the best choice for `link_corr_cycles` 3 [D] consecutive cycles is
+lowest track then link (C4). The track's covariance for the test holds the radar's residual pointing bias
+(`confirmation.bias_mrad` per axis, across the line of sight, and its rate through the closing speed: V6.61.1, found on screen
+where a settled track, sigma 0.24 km, stayed 1 km off its link: chi-square 109 against 16.8) and a velocity floor
+`tool.loop.link_corr_vel_floor_mps` 10 m/s [D, accepted by the user 16 December 2026] (the screenshot's second case: chi-square 38.5, d pos 1.74 km,
+d vel 7 m/s, the filter's velocity sigma ~1 m/s). A pair that is the best choice for `link_corr_cycles` 3 [D] consecutive cycles is
 associated (C2: event "linked"); an associated pair failing `link_break_cycles` 5 [D] consecutive cycles, a link
 dropped or a track ended breaks it (C3: event "link ended"); a merged track hands its link to the kept one. The
 associated track's CMS own identity is the link's (`cms.linked`, C5; the operator's manual identity still overrides).

@@ -4732,3 +4732,11 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   from nothing). DWN off: the ship receives none of the friendly objects' messages (the link objects vanish, the UL-CORR
   associations end). Commands `("datalink", up, down)` to the radar process; not in the headless run. Same MODEL_VERSION
   V6.61.0 as UL-CORR (not yet committed). Tests named in Realtime_truth_specification 6.3.
+- UL-CORR fix (user's screenshot, 16 December 2026): no association on a settled track: chi-square 109 / 16.8, d pos 3.7 km: the
+  radar's pointing bias (bias_mrad 0.5 per axis, ~1.2 km at 2350 km) is not in the filter's sigma. The test's covariance now holds it
+  (across the line of sight, and bias x closing speed on the velocity); no new value. Track Info row `link test` (why / chi2 /
+  streak) kept. test_link_association_allows_for_the_radar_pointing_bias passed.
+- UL-CORR fix 2 (user's screenshot, 16 December 2026): after the bias, chi-square 38.5 / 16.8 with d pos 1.74 km (the bias) and d vel
+  7 m/s: the track's velocity sigma ~1 m/s, the error the constant-velocity filter, the ship's rotation (it carries the bias) and
+  the differential gravity leave. A velocity floor `tool.loop.link_corr_vel_floor_mps` 10 m/s [D] (accepted by the user, 16 December 2026) is added to the test's covariance
+  (accepted). Info row `link test` splits the chi-square (p position, v velocity).

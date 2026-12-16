@@ -1096,6 +1096,8 @@ def test_uplink_objects_are_associated_with_their_radar_track():
     for t0 in (1.0, 2.0):
         tm._correlate(t0, {})
         assert tm.corr == {}                                       # (C2: not yet)
+    n_, m_, thr_, _dp, _dv, st_, cy_ = tm.corr_test[0][:7]            # (the diagnosis of the Info: best link, chi-square, streak)
+    assert (n_, st_, cy_) == (1, 2, 3) and m_ < thr_ and tm.corr_why == "" and tm.corr_test[1][1] is None
     tm._correlate(3.0, {})
     assert tm.corr == {0: 1}                                       # (link 2 matches no track)
     ev = [e for e in tm.events if e["event"] == "linked"]
@@ -1187,3 +1189,52 @@ def test_datalink_dwn_off_drops_the_uplink_and_the_associations():
     assert tm.link_up is False
     pl.set_datalink(True, True)
     assert tm.link_up is True and [m["kind"] for m in tm.drain_link()] == ["state", "state"]
+
+
+def test_link_test_diagnosis_says_why_no_pair_was_tested():
+    """UL-CORR diagnosis (the track's Info "link test"): no message, no inertial state and no navigation orbit each have
+    their reason; a track far from every link says "too far" with its distances."""
+    tm, x = _corr_tm()
+    tm._correlate(1.0, {})
+    assert tm.corr_why == "no friendly message received"
+    tm.push_uplink([{**_ul_msg(1, x, 0.0), "frame": "ship"}])
+    tm._correlate(2.0, {})
+    assert tm.corr_why == "no uplink state in inertial axes"
+    tm.push_uplink([_ul_msg(2, x + np.array([0, 3000.0, 0, 0, 0, 0]), 2.5)])
+    tm._ship_state = lambda t: None
+    tm._correlate(3.0, {})
+    assert tm.corr_why == "no navigation orbit of the ship"
+    tm._ship_state = lambda t: (np.zeros(3), np.zeros(3))
+    tm._correlate(4.0, {})
+    n_, m_, thr_, dp, _dv, _st, _cy = tm.corr_test[0][:7]
+    assert tm.corr_why == "" and m_ is None and dp > 400.0
+
+
+def test_link_association_allows_for_the_radar_pointing_bias():
+    """UL-CORR (user's screenshot, 16 December 2026): a settled track (sigma 10 m) 0.6 km across the line of sight from its
+    link, the order of the radar's residual pointing bias (bias_mrad 0.5 per axis: 0.5 km at 1000 km), is associated; 20 km
+    across is not."""
+    for off, linked in ((0.6, True), (20.0, False)):
+        tm = _bare_tm()
+        tm._ship_state = lambda t: (np.zeros(3), np.zeros(3))
+        x = np.array([1000.0, 0.0, 0.0, -1.0, 0.0, 0.0])
+        tm.tracks = {0: _trk(0, x, np.diag([1e-4] * 3 + [1e-8] * 3), 0.0)}
+        tm.push_uplink([_ul_msg(1, x, 0.0, dr=(0.0, off, 0.0))])
+        for t0 in (1.0, 2.0, 3.0):
+            tm._correlate(t0, {})
+        assert (tm.corr == {0: 1}) is linked
+
+
+def test_link_association_allows_for_the_radars_poor_velocity():
+    """UL-CORR (user's screenshot, 16 December 2026: dv 7 m/s, filter sigma ~1 m/s): a settled track whose velocity is 7 m/s
+    off its link's is associated (the velocity floor link_corr_vel_floor_mps); 200 m/s off is not."""
+    for dv, linked in ((0.007, True), (0.2, False)):
+        tm = _bare_tm()
+        tm._ship_state = lambda t: (np.zeros(3), np.zeros(3))
+        x = np.array([1000.0, 0.0, 0.0, -1.0, 0.0, 0.0])
+        tm.tracks = {0: _trk(0, x, np.diag([1e-4] * 3 + [1e-12] * 3), 0.0)}
+        xl = x + np.array([0, 0, 0, 0.0, dv, 0.0])
+        tm.push_uplink([_ul_msg(1, xl, 0.0)])
+        for t0 in (1.0, 2.0, 3.0):
+            tm._correlate(t0, {})
+        assert (tm.corr == {0: 1}) is linked

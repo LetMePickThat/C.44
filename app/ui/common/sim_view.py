@@ -7508,6 +7508,15 @@ class SimView(QWidget):
                                  + f", {m_[2]} measures)"))
         if ch.get("manoeuvre_z") is not None:
             lines.append(_kv("manoeuvre z", f"{float(ch['manoeuvre_z']):.2f}"))
+        if t.get("link") is None and not t.get("ort"):  # (UL-CORR) why this track is not associated with a link object
+            lt_, why = t.get("link_test"), t.get("link_why")
+            if why:
+                lines.append(_kv("link test", why))
+            elif lt_ is not None:
+                n_, m_, thr_, dp_, dv_, st_, cy_ = lt_[:7]
+                mp_, mv_ = lt_[7:9]
+                lines.append(_kv("link test", f"LNK {int(n_):02d} " + (f"chi2 {m_:.1f}/{thr_:.1f} (p {mp_:.1f} v {mv_:.1f})" if m_ is not None
+                                 else f"too far (>{thr_:.1f})") + f" dp {dp_:.2f} km dv {1e3 * dv_:.0f} m/s {int(st_)}/{int(cy_)}"))
         if t.get("link") is not None:                  # (UL-CORR, user 16 December 2026)
             lines.insert(1, _kv("link", f"LNK {int(t['link']):02d} (uplink: its state and identity are the link's)"))
         if t.get("ort"):                               # (ORT, user 16 December 2026)
