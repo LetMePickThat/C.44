@@ -188,6 +188,7 @@ class Track:
     unobs: bool = False                 # (observability) its predicted direction no face can point at: coasting
     parent: Optional[int] = None        # (TM-3, D11, not set yet) the track it separated from
     ort: bool = False                   # (ORT) an own RV track (the CMS's verdict)
+    ort_info: str = ""                  # (ORT-H D1) its state: "provisional (...)" / "confirmed (LNK nn)"
 
 
 class TrackManager:
@@ -231,6 +232,7 @@ class TrackManager:
         self.corr_test: Dict[int, tuple] = {}             # track -> (link, chi-square or None, threshold, d pos km, d vel km/s, streak, cycles)
         self.link_state: Dict[int, tuple] = {}            # track -> (t, x, P) of its associated link, the state kept
         self.link_level: Dict[int, Tuple[int, int]] = {}  # (UL-LEVEL) track -> (level, link number) its live link's message
+        self.own_links: set = set()                     # (ORT-H E2) the link numbers whose messages said "own" (own RVs)
         #                                                   carries: imposed by the CMS while associated, never kept after
         self.link_ident: Dict[int, tuple] = {}            # (UL-KEEP) track -> (identity, link number, t of its last message):
         #                                                   the identity a link gave it, kept after the link stops sending
@@ -670,11 +672,16 @@ class TrackManager:
                         continue
                     sent0, ort0 = self._sent_view(tr), tr.ort         # (data link I1, I3: what the receivers hold)
                     ort = bool(getattr(v, "ort", False)) and self.cms.is_ort(tid)   # (a merge may have ended it)
+                    info = str(getattr(v, "ort_info", "")) if ort else ""
                     if ort != tr.ort:
                         tr.ort = ort
-                        self._event(tr, t0, "own RV track" if ort else "own RV track ended")
+                        why = info if ort else getattr(self.cms, "ort_ended", {}).pop(tid, "")   # (ORT-H D2)
+                        self._event(tr, t0, "own RV track" if ort else "own RV track ended", why=why)
                         if ort:
                             self._drop(tr.tid, t0)             # (data link D5: an ORT is never sent)
+                    elif ort and info.split(" ")[0] != tr.ort_info.split(" ")[0]:    # (ORT-H D2: confirmed / provisional)
+                        self._event(tr, t0, "ORT " + info.split(" ")[0], why=info)
+                    tr.ort_info = info
                     if ort:                                    # (ORT: the system's identity and class, no operator's)
                         tr.manual = tr.class_manual = False
                         tr.at_op = ""
@@ -865,9 +872,10 @@ class TrackManager:
                                 np.asarray(m["v_kms"], float) - own[1]])
             st_l[n] = (x, np.diag([sr * sr + (sv * dt) ** 2] * 3 + [sv * sv] * 3), sr + sv * dt)
         passed: Dict[Tuple[int, int], float] = {}
+        self.own_links |= {n for n, m in links.items() if m.get("own")}    # (ORT-H E2: as sent)
         for tid in sorted(self.tracks):
             tr = self.tracks[tid]
-            if tr.ort or not st_l:
+            if not st_l:                                 # (ORT-H A1: an ORT tested too)
                 continue
             x, p = pred[tid] if tid in pred else self._predict(tr, t0)
             rr_ = float(np.linalg.norm(x[0:3]))              # (the radar's residual pointing bias, bias_mrad per axis, is a
@@ -936,6 +944,11 @@ class TrackManager:
                            if n in links and links[n].get("level") is not None}                     # N8: live only)
         if hasattr(self.cms, "link_level"):
             self.cms.link_level = {tid: v[0] for tid, v in self.link_level.items()}
+        if hasattr(self.cms, "link_own"):                  # (ORT-H A1-A3) live associations, then the kept ones (link gone)
+            lo = {tid: (int(v[1]), int(v[1]) in self.own_links, False) for tid, v in self.link_ident.items()
+                  if tid in self.tracks}
+            lo.update({tid: (int(n), int(n) in self.own_links, True) for tid, n in self.corr.items()})
+            self.cms.link_own = lo
 
     def _unlink(self, tid: int, t: float, why: str) -> None:
         """(UL-CORR) The association of track tid broken (why: the event's reason; none when the track is gone)."""
@@ -1286,6 +1299,7 @@ class TrackManager:
         self.link_state = dict(old.link_state)
         self.link_ident = dict(old.link_ident)                                            # (UL-KEEP)
         self.link_level = dict(old.link_level)                                            # (UL-LEVEL)
+        self.own_links = set(old.own_links)                                               # (ORT-H)
         self._look_upd, self.coast = dict(old._look_upd), dict(old.coast)
         self.n_merged, self.n_reoffered = old.n_merged, old.n_reoffered
         self.n_reacquired, self.n_manoeuvre = old.n_reacquired, old.n_manoeuvre
@@ -1323,6 +1337,7 @@ class TrackManager:
                         "class_manual": bool(tr.class_manual),                      # (MANUAL-CHAR) the class tag's "M"
                         "at_op": tr.at_op,                                          # (the operator's AT choice)
                         "ort": bool(tr.ort),                                        # (ORT) an own RV track
+                        "ort_info": tr.ort_info,                                    # (ORT-H D1) its state
                         "manoeuvre": self.manoeuvring(tr, t),                       # (TM-1, D13) the display
                         "observable": not tr.unobs,                                 # (observability) the display
                         "merged": [[int(a), float(b)] for a, b in tr.merged],

@@ -4784,3 +4784,15 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   error / sigma 0.1-1.3 over 30 s (was x50), velocity error 1.4 km/s at birth -> ~25 m/s at 20 s, no manoeuvre
   cascade; LNK 01 associated with FRIEND-1's track at 5.0 s and held to 40 s (chi-square 0.5-4.6 / 16.8). 9 named fast
   tests passed. Frozen track values to refreeze at the next N3.
+- ORT-H (user, 16 December 2026, V6.66.0): the ORT diagnostic (TEST_MOON_MASS_RAID, 5 live salvos of 12 RVs: 52 of
+  110 own RV tracks never ORT; overlapping windows, quota eaten by duplicates, first-sight-only decision) led to the
+  hybrid ORT, proposed (options A uplink / B minimal fix / C hybrid, C recommended) and accepted wholesale (E1-E4,
+  P1-P5, A1-A4, D1-D4): own RVs send their state on the uplink (`own: True`), the launch window gives a provisional
+  ORT (most recent launch first, places given back), the association with an own RV's link object confirms it or
+  makes one at any time, withdrawal when associated with another link or never associated. The first run (10-cycle
+  delay) showed 11-15 s association delays = the RVs' 12.2 s motor burn (the track lags the 25 g boost): 46
+  provisional ORTs withdrawn then confirmed 1-2 s later. The user chose option b: delay = an own RV's motor burn
+  (derived from sim.rv_launch) + cms.ort_confirm_cycles 10 [D] CMS cycles (22.2 s). With the 10-cycle delay: 85 %
+  confirmed, 11 % provisional, 5 % not ORT among the samples near an own RV; not re-run with option b. 12 named fast
+  tests passed (2 re-run after option b). Also answered: the class / type study's conclusion recalled (11 questions
+  still open).

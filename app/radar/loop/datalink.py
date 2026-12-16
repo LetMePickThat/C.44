@@ -94,7 +94,8 @@ class LinkPicture:
 
 # ----------------------------------------------------------------------------- the uplink (friendly objects -> the ship)
 UL_LATENCY_S = float(P.get("datalink.uplink_latency_s"))
-UL_FIELDS = ("t_s", "sender", "kind", "frame", "r_km", "v_kms", "sigma_r_km", "sigma_v_kms", "identity", "level")
+UL_FIELDS = ("t_s", "sender", "kind", "frame", "r_km", "v_kms", "sigma_r_km", "sigma_v_kms", "identity", "level",
+             "own")                                          # (ORT-H E2: an own RV's message; absent: False)
 
 
 class UplinkPicture(LinkPicture):

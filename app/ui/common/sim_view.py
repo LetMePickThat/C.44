@@ -7526,7 +7526,8 @@ class SimView(QWidget):
             lines.insert(1, _kv("link", f"identity from LNK {int(n_):02d} ({id_}, last message "
                                         f"{max(0.0, float(t.get('t_s', tl_)) - float(tl_)):.0f} s ago)"))
         if t.get("ort"):                               # (ORT, user 16 December 2026)
-            lines.insert(1, _kv("own RV track", "ORT (an RV the ownship fired: its level, identity and class the system's)"))
+            lines.insert(1, _kv("own RV track", f"ORT {t.get('ort_info') or ''}".rstrip()   # (ORT-H D1: its state)
+                                + " (an RV the ownship fired: its level, identity and class the system's)"))
         if t.get("observable") is False:               # (no face can point at it: coasting on its prediction)
             lines.append(_kv("observable", "no (no face can point at it: coasting, no Ku update)"))
         if t.get("manoeuvre"):                         # (TM-1, D13) a manoeuvre detected by the radar, held

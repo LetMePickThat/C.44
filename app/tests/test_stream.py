@@ -256,7 +256,7 @@ def test_endless_headless_run_to_the_last_instant_played(tmp_path, monkeypatch):
     rp, _sp = rr.run(wp, model="light_online", stream=True, operator=op)
     jr = lj.read(rp)
     assert jr["meta"]["duration_s"] is None and abs(float(jr["meta"]["t_end_s"]) - 6.0) < 1e-9
-    assert lj.JOURNAL_VERSION == 14
+    assert lj.JOURNAL_VERSION == 17
 
 
 def test_dynamic_world_in_shared_generations():

@@ -428,3 +428,33 @@ designates an ORT from what the ship knows of its own fire (its fire control's l
 Code: `cms/cms.py` (`ProvisionalCMS._own_rvs`, the fixed verdict, `Verdict.ort`), `radar/loop/track.py`
 (`Track.ort`, `_mode_for`, the refusals, the merge rule, the snapshot's `ort`), `sim/radar_run.own_launches`;
 tests `tests/test_track.py::test_ort_given_by_the_launch_correlation`, `test_ort_in_ku_operator_refused_and_merge_ends_it`.
+
+### 8.1 ORT-H: hybrid own RV tracks (user, 16 December 2026; E1-E4 / P1-P5 / A1-A4 / D1-D4 accepted wholesale, V6.66.0)
+
+The launch correlation above gives a **provisional** ORT; the uplink makes it **confirmed**.
+
+- **E1-E4**: every RV the ownship fires sends its own state on the uplink from its ejection (a "drop" when it no longer
+  exists), with the friends' period and noise; its message carries `own: True` (the fire control knows the link
+  numbers of its own RVs; the receiver reads it as sent) and `level` = `cms.ort_level`. Link numbers are given at a
+  sender's first listing and never change (`sim/datalink.UplinkSource.number`). Radar journal v17: `ul.own`.
+- **P1-P5**: at first sight the launch window as above, but the **most recent** launch with room first (P2); a launch's
+  place given back when its ORT ends, is merged or is withdrawn (P3); the ORT's refusals hold while provisional (P4);
+  a provisional ORT never associated with an own RV's link object is withdrawn after an own RV's motor burn
+  (`sim.rv_launch` motor_dv_mps / motor_accel_mps2, 12.2 s) then `cms.ort_confirm_cycles` (10 [D]) CMS cycles, 22.2 s
+  today (P5 option b: the radar track lags the 25 g boost, the link test fails until burn-out; 11-15 s association
+  delays measured in TEST_MOON_MASS_RAID, a 10-cycle delay withdrew 46 tracks for a second or two).
+- **A1-A4**: the ORTs now enter the link test (UL-CORR); a track associated with an own RV's link object is a
+  confirmed ORT whenever it happens (re-born and late tracks caught, no quota); a provisional ORT associated with
+  another link object is withdrawn; a confirmed ORT whose link stops sending (the RV gone) stays one, one that no
+  longer matches is provisional again (P5's delay restarts); the kept state is the link's (UL-CORR rule), a swap
+  between close own RVs accepted.
+- **D1-D2**: Info `own RV track: ORT confirmed (LNK nn)` / `ORT provisional (launch t = x s)` / `(LNK nn no longer
+  matches)`; events "own RV track" (why: the state), "ORT confirmed", "ORT provisional", "own RV track ended" (why:
+  the withdrawal's reason).
+
+Measured (diagnostic, TEST_MOON_MASS_RAID, 5 salvos of 12 RVs to 160 s, with the 10-cycle delay): of the samples of
+tracks within 20 km of an own RV and older than 5 s, 85 % confirmed, 11 % provisional, 5 % not ORT (before ORT-H, 52
+of 110 such tracks were never ORT). Code: `cms/cms.py` (`_own_rvs`, `_first_sight`, `_ort_release`, `ort_state`,
+`ort_info`, `link_own`), `radar/loop/track.py` (`own_links`, `_correlate`, the verdict's events), `sim/datalink.py`
+(`own_report`, `senders`, `number`); test `tests/test_track.py::test_ort_hybrid_provisional_confirmed_withdrawn`.
+

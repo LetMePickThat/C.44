@@ -36,12 +36,17 @@ UL_PERIOD_S = float(P.get("datalink.uplink_period_s"))
 UL_SIGMA_R_KM = float(P.get("datalink.uplink_sigma_r_km"))
 UL_SIGMA_V_KMS = float(P.get("datalink.uplink_sigma_v_kms"))
 UL_LEVEL = int(P.get("datalink.uplink_level"))
+OWN_RV_LEVEL = int(P.get("cms.ort_level"))            # (ORT-H E2: the level an own RV declares, an ORT's)
 
 
 def own_report(sc: Optional[dict], obj: str) -> dict:
     """(UL-LEVEL, user 16 December 2026) What a friendly object says of itself in its own-state message, beside its
     state: its identity and its threat level (datalink.uplink_level, the same for every friend for now). The receiver
-    reads these fields as sent, whatever the sender: a later message kind (a friend's radar tracks) carries its own."""
+    reads these fields as sent, whatever the sender: a later message kind (a friend's radar tracks) carries its own.
+    (ORT-H E2, user 16 December 2026) An own RV (launched by the ownship) adds "own": True (the fire control knows the
+    link numbers of its own RVs) and declares an ORT's level."""
+    if scn.launcher_of(obj) == "ship":
+        return {"identity": "friendly", "level": OWN_RV_LEVEL, "own": True}
     return {"identity": "friendly", "level": UL_LEVEL}
 
 
@@ -66,11 +71,9 @@ def receivers(sc: Optional[dict]) -> List[str]:
 
 
 def senders(sc: Optional[dict]) -> List[str]:
-    """(Uplink U1) The friendly objects and group members, in the scenario's order."""
-    if not sc:
-        return []
-    mine = {kid for kid, owner, _j, _la in scn.launched_rvs(sc) if owner == "ship"}
-    return [x for x in receivers(sc) if x not in mine]
+    """(Uplink U1) The friendly objects and group members, in the scenario's order, then (ORT-H E1, user 16 December
+    2026) the ownship's RVs: every receiver sends its own state."""
+    return receivers(sc)
 
 
 class UplinkSource:
@@ -86,6 +89,16 @@ class UplinkSource:
 
     def reset(self, t0: float) -> None:
         self._k = int(np.floor(float(t0) / self.period_s + 1e-9))      # the last instant index done
+        if not hasattr(self, "_num"):
+            self._num: dict = {}                       # (ORT-H) sender id -> link number, kept across seeks
+
+    def number(self, oid: str) -> int:
+        """(ORT-H) A sender's link number: given at its first listing, in the senders' order, never changed (bodies
+        added during the play, RVs launched, take the next ones; the friends of a scenario keep 1, 2, ...)."""
+        n = self._num.get(oid)
+        if n is None:
+            n = self._num[oid] = len(self._num) + 1
+        return n
 
     def _exists(self, truth, rows: List[int], t: float) -> np.ndarray:
         if t < 0.0 or not rows:
@@ -101,7 +114,7 @@ class UplinkSource:
             self._k = max(self._k, int(np.floor(float(t1) / self.period_s + 1e-9)))
             return out
         rows = [truth.ids.index(o) for o in who if o in truth.ids]
-        link = [n + 1 for n, o in enumerate(who) if o in truth.ids]
+        link = [self.number(o) for o in who if o in truth.ids]
         attrs = [own_report(sc, o) for o in who if o in truth.ids]
         seed = int(sc["meta"]["seed"])
         last = int(np.floor(float(t1) / self.period_s + 1e-9))

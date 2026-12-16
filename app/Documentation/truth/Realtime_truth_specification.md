@@ -359,7 +359,8 @@ version 14 (`ul.*`). Check (fast, named): `tests/test_track.py::test_uplink_frie
 
 Uplink correlation (UL-CORR, user 16 December 2026, C1-C6 accepted as a block; V6.61.0): at each CMS cycle the tracker
 (`radar/loop/track.py _correlate`, fed by `push_uplink` from the Player and the headless run) tests each live track
-(an ORT never) against each friendly object's last uplink state carried to the cycle along its velocity, in the ship's
+(the ORTs too since ORT-H, V6.66.0: an association with an own RV's link object confirms an ORT,
+`tracking/Tracking_domain_specification.md` section 8.1) against each friendly object's last uplink state carried to the cycle along its velocity, in the ship's
 inertial axes: chi-square of the 6-dof state difference with the track's covariance plus the link's (position sigma
 grown by sigma_v x age), quantile `tool.loop.link_corr_p` 0.99 [D] (C1). One-to-one on the best chi-square, ties the
 lowest track then link (C4). The track's covariance for the test holds the radar's residual pointing bias

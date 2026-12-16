@@ -832,7 +832,7 @@ def test_operator_actions_both_kinds_round_trip(tmp_path):
     got = lj.read(jp)["operator"]
     assert [(g["t_s"], g["kind"], g["value"]) for g in got] == [(10.0, "class", "RV"), (12.0, "identity", "hostile"),
                                                                 (20.0, "class", "")]
-    assert lj.JOURNAL_VERSION == 14                    # (RTT-5a: the live events in op.*; RTT-5a3: remove; DW-5d; data link; uplink)
+    assert lj.JOURNAL_VERSION == 17                    # (RTT-5a: the live events in op.*; RTT-5a3: remove; DW-5d; data link; uplink; UL-LEVEL; DL-SIGV; ORT-H)
 
 
 def test_radar_journal_version_7_still_read(tmp_path):
@@ -879,14 +879,52 @@ def test_ort_given_by_the_launch_correlation():
     c.set_manual(0, "hostile")
     c.set_manual_class(0, "DEBRIS")
     assert 0 not in c.manual and 0 not in c.manual_class
-    v = c.evaluate(50.0, reps + [rp(6, (30.0, 10.0, 0.0), age=1.0)], launches)   # (born 49 s: out of the window)
+    v = c.evaluate(25.0, reps + [rp(6, (30.0, 10.0, 0.0), age=1.0)], launches)   # (born 24 s: no room left)
     assert set(c.ort) == {0, 4} and v[0].level == cms.ORT_LEVEL
+    assert v[0].ort_info == "provisional (launch t = 10.0 s)"
     auto = cms.ProvisionalCMS()                             # (block auto: the side not checked)
     auto.evaluate(20.0, [rp(1, (50.0, -30.0, 0.0))], [{"t_s": 10.0, "n": 1, "block": "auto"}])
     assert set(auto.ort) == {1}
     c.merged(4, 1)                                          # (O7: an ORT merged with another track ends)
     c.merged(0, 5)
-    assert not c.ort
+    assert not c.ort and c.ort_taken[(10.0, 0)] == 0        # (ORT-H P3: the launch's places given back)
+
+
+def test_ort_hybrid_provisional_confirmed_withdrawn():
+    """ORT-H (user, 16 December 2026, P1-P5, A1-A3): the launch window gives a provisional ORT at first sight; the
+    tracker's association with an own RV's link object confirms it (its launch's place given back) or makes one of a
+    track never given (A1, a re-born track); a provisional ORT associated with another link object is withdrawn (A2);
+    a confirmed one whose link stops sending stays one, one that no longer matches is provisional again (A3); a
+    provisional one never confirmed after an own RV's motor burn then cms.ort_confirm_cycles CMS cycles is withdrawn
+    (P5 option b), the reason kept."""
+    from cms import cms
+    c = cms.ProvisionalCMS()
+    ch = {"rcs_s": (-8.0, 3.5, 10), "rcs_ku": (-8.0, 3.5, 10), "speed_kmps": 1.0, "sigma_speed_kmps": 0.01,
+          "manoeuvre_z": 0.0}
+
+    def rp(tid, r, age):
+        return cms.TrackReport(tid, r, (1.0, 1.0, 0.0), 0.1, {}, 4, ch, age)
+    la = [{"t_s": 10.0, "n": 1, "block": "auto"}]
+    a, b, far = rp(0, (50.0, 30.0, 0.0), 5.0), rp(1, (60.0, 30.0, 0.0), 1.0), rp(7, (500.0, 0.0, 0.0), 1.0)
+    c.evaluate(20.0, [a], la)
+    assert c.ort_state(0) == "provisional" and c.ort_taken[(10.0, 0)] == 1
+    c.link_own = {0: (5, True, True)}
+    v = c.evaluate(21.0, [a, b, far], la)                   # (A1: confirmed, its place given back: b takes it)
+    assert v[0].ort_info == "confirmed (LNK 05)" and c.ort_state(1) == "provisional" and not c.is_ort(7)
+    assert c.ort_taken[(10.0, 0)] == 1
+    c.link_own = {0: (5, True, True), 7: (6, True, True), 1: (2, False, True)}
+    v = c.evaluate(22.0, [a, b, far], la)                   # (A1: a track out of the window; A2: a friend's link)
+    assert c.ort_state(7) == "confirmed" and v[7].ort and not c.is_ort(1) and not v[1].ort
+    assert "not an own RV" in c.ort_ended[1] and c.ort_taken[(10.0, 0)] == 0
+    c.link_own = {7: (6, True, False)}                      # (A3: 7's link gone, 0 no longer matches)
+    v = c.evaluate(23.0, [a, b, far], la)
+    assert c.ort_state(7) == "confirmed" and v[0].ort_info == "provisional (LNK 05 no longer matches)"
+    lim = cms.ORT_CONFIRM_S                                 # (P5 option b: an own RV's burn, then the cycles)
+    assert lim == cms.ORT_BURN_S + cms.ORT_CONFIRM_CYCLES * cms.CMS_PERIOD_S and cms.ORT_BURN_S > 10.0
+    c.evaluate(23.0 + lim - 0.5, [a, b, far], la)
+    assert c.ort_state(0) == "provisional"
+    v = c.evaluate(23.0 + lim, [a, b, far], la)             # (P5: never confirmed again)
+    assert not c.is_ort(0) and not v[0].ort and "never associated" in c.ort_ended[0] and c.ort_state(7) == "confirmed"
 
 
 def test_ort_in_ku_operator_refused_and_merge_ends_it():
@@ -910,6 +948,11 @@ def test_ort_in_ku_operator_refused_and_merge_ends_it():
     tm.flush(5)
     assert a.ort and a.level == cms.ORT_LEVEL and a.cms_identity == "friendly" and a.at_op == ""
     assert any(e["event"] == "own RV track" for e in tm.events)
+    tm.due_ev = {6: [("level", {0: cms.Verdict(cms.ORT_LEVEL, "", math.nan, fixed, "friendly", False, "friendly",
+                                               False, fixed, True, ort_info="confirmed (LNK 03)")})]}
+    tm.flush(6)                                             # (ORT-H D2: the state's change an event)
+    assert [e["why"] for e in tm.events if e["event"] == "ORT confirmed"] == ["confirmed (LNK 03)"]
+    assert a.ort_info == "confirmed (LNK 03)"
     assert lt.TrackManager._mode_for(tm, a, 0.05) == "ku"
     assert not tm.set_manual(0, "hostile") and not tm.set_manual_class(0, "DEBRIS")
     assert not tm.set_active_tracking(0, "prohibit", 0.05)
@@ -1028,16 +1071,17 @@ def test_uplink_friendly_positions_reach_the_ship():
     sc = {"meta": {"seed": 7}, "objects": [{"id": "A", "identity": "friendly"}, {"id": "B", "identity": "hostile"},
                                           {"id": "C", "identity": "friendly"}],
           "ship": {"launches": [{"n": 1, "t_s": 3.0}]}}
-    assert sdl.senders(sc) == ["A", "C"] and sdl.receivers(sc)[-1] == "ship/RV#0"
+    assert sdl.senders(sc) == ["A", "C", "ship/RV#0"] and sdl.receivers(sc)[-1] == "ship/RV#0"   # (ORT-H E1)
     ts = np.arange(0.0, 21.0)
-    r = np.zeros((len(ts), 4, 3))
+    r = np.zeros((len(ts), 5, 3))
     v = np.zeros_like(r)
-    for row, x0 in ((0, 0.0), (1, 100.0), (2, 200.0), (3, 300.0)):      # rows: ship, A, B, C
+    for row, x0 in ((0, 0.0), (1, 100.0), (2, 200.0), (3, 300.0), (4, 10.0)):      # rows: ship, A, B, C, own RV
         r[:, row, 0] = x0 + 2.0 * ts
         v[:, row, 0] = 2.0
-    truth = SimpleNamespace(ids=["ship", "A", "B", "C"], t_s=ts, r_km=r, v_kms=v, complete=True,
-                            readable=lambda t, step=False: t, t_appear_s=np.zeros(4),
-                            t_impact_s=np.array([np.inf, 8.0, np.inf, np.inf]))   # A ends at t = 8 s
+    r[ts < 3.0, 4] = np.nan                                              # (the own RV fired at 3 s)
+    truth = SimpleNamespace(ids=["ship", "A", "B", "C", "ship/RV#0"], t_s=ts, r_km=r, v_kms=v, complete=True,
+                            readable=lambda t, step=False: t, t_appear_s=np.array([0.0, 0.0, 0.0, 0.0, 3.0]),
+                            t_impact_s=np.array([np.inf, 8.0, np.inf, np.inf, np.inf]))   # A ends at t = 8 s
     src = sdl.UplinkSource(lambda: (sc, truth))
     whole = src.messages_to(20.0)
     cut = sdl.UplinkSource(lambda: (sc, truth))
@@ -1048,8 +1092,10 @@ def test_uplink_friendly_positions_reach_the_ship():
     assert pieces == whole                                              # (the same whatever the cut)
     states = [m for m in whole if m["kind"] == "state"]
     drops = [m for m in whole if m["kind"] == "drop"]
-    assert {m["sender"] for m in whole} == {1, 2} and all(m["identity"] == "friendly" for m in states)
-    assert all(m["level"] == sdl.UL_LEVEL for m in states)               # (UL-LEVEL N1: datalink.uplink_level)
+    assert {m["sender"] for m in whole} == {1, 2, 3} and all(m["identity"] == "friendly" for m in states)
+    own = [m for m in states if m["sender"] == 3]                        # (ORT-H E1, E2: the own RV, from its launch)
+    assert own[0]["t_s"] == 3.0 and all(m["own"] is True and m["level"] == sdl.OWN_RV_LEVEL for m in own)
+    assert all(m["level"] == sdl.UL_LEVEL and "own" not in m for m in states if m["sender"] != 3)   # (UL-LEVEL N1)
     assert [m["t_s"] for m in states if m["sender"] == 2] == [float(k) for k in range(21)]    # (from t = 0, 1 s apart)
     assert len(drops) == 1 and drops[0]["sender"] == 1 and drops[0]["t_s"] == 8.0
     assert all(m["t_s"] < drops[0]["t_s"] for m in states if m["sender"] == 1)
@@ -1059,7 +1105,7 @@ def test_uplink_friendly_positions_reach_the_ship():
     pic = dl.UplinkPicture(latency_s=2.0)
     pic.push(whole)
     assert pic.at(1.0) == {} and set(pic.at(2.0)) == {1, 2} and pic.summary(2.0) == (2, 0.0)
-    assert set(pic.at(20.0 + 2.0)) == {2}                               # (A dropped)
+    assert set(pic.at(20.0 + 2.0)) == {2, 3}                            # (A dropped)
     jp = "uplink.radar.npz"
     import os
     import tempfile

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # ============================================================
-# Radar Performance Model - V6.65.0
+# Radar Performance Model - V6.66.0
 #
 # Port of V5.4.0 to the current space AESA (4 faces, S-band surveillance +
 # Ku-band confirmation/tracking, fully digital TRM architecture).
@@ -9,6 +9,15 @@
 # Tags used in comments:  [V] locked by user | [D] derived / proposed, to confirm
 #                         [?] known conflict between sources, to settle
 # Every value, with its tag and source, lives in radar_system.toml (repository root).
+#
+# Changes V6.65.0 -> V6.66.0 (ORT-H, user 16 December 2026, E1-E4 / P1-P5 / A1-A4 / D1-D4): hybrid own RV tracks.
+#   The ownship's RVs send their own state on the uplink ("own": True, level cms.ort_level; stable link numbers); the
+#   launch window gives a provisional ORT at first sight (most recent launch first, a launch's place given back on
+#   end / merge / withdrawal); the tracker's association with an own RV's link object confirms it or makes one at any
+#   time (ORTs now in the link test); withdrawn when associated with another link object or never associated after an
+#   own RV's motor burn + cms.ort_confirm_cycles (10 [D]) CMS cycles (22.2 s); a confirmed one whose link stops
+#   sending kept, one that no longer matches provisional again. Events 'ORT confirmed' / 'ORT provisional'; radar
+#   journal v17 (ul.own).
 #
 # Changes V6.64.0 -> V6.65.0 (F3, user 16 December 2026, from the filter consistency diagnostic): the range update is
 #   taken along the predicted direction; the range sphere's curvature (transverse variance s2 per axis -> range std
@@ -1038,7 +1047,7 @@ from radar.rf import antenna
 from radar.rf import detection
 from infra.params import P
 
-MODEL_VERSION = "6.65.0"
+MODEL_VERSION = "6.66.0"
 
 # =============================================================================
 # PARAMETERS -- all values come from radar_system.toml (infra/params.py): edit them there, not here.
