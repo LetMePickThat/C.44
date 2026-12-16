@@ -4687,3 +4687,19 @@ section 13. Every value below is a proposal [D] to validate (`tool.display.rt`, 
   message per track per CMS period, D1); I5 the message is a full "state" (journal format unchanged, version 13),
   check tests/test_track.py::test_datalink_sends_identity_class_and_ort_end_changes. Not sent: a lost track kept for
   re-acquisition (D10), an ORT. Realtime_truth_specification 6.3 D2, I4.
+- SAVE-AS (user, 16 December 2026, "OK pour E1 à E5 en bloc"; found: TEST_MOON_MASS_RAID_MOD, a copy of
+  TEST_MOON_MASS_RAID saved from the Scenario Editor, had no watch volume, and the Player's radar start failed with
+  "ValueError: the plan carries no rx_sll_db" from truth/radar_drift.plan_rx_sll_db): the Scenario Editor's save as
+  wrote only the scenario section, and sim/document.save_sections gives a new file an empty mission. E1 a save as to
+  another file takes the open file's mission (save_sections source=, ui/common/scenario_tab._write); E2 not its
+  computed sections (results, profile, mission plans: the copied scenario is usually changed; the mission
+  preparation's save as already took the scenario); E3 the Player's radar start refuses a mission without any
+  watch volume before any computation, "the mission has no watch volume: define at least one in the Mission
+  Preparation" (ui/common/radar_process.py; the headless prepare unchanged: a test prepares an empty mission on
+  purpose); E4 TEST_MOON_MASS_RAID_MOD.json given back the mission of TEST_MOON_MASS_RAID.json (its scenario
+  section unchanged; its mission plans to recompute from the GUI); E5 tests/test_sim.py::
+  test_save_as_keeps_the_source_mission. Found on the way: tests/test_sim.py::test_load_save_roundtrip expected a
+  missing duration_s to be an error, obsolete since DW-5a F1 (no duration_s = no end date): it now checks the
+  epoch.
+- DL Info line (user, 16 December 2026): "last message t s" (the sent instant) read as an age; now "last message
+  x s ago" (the play's instant less the sent instant of the last message received).

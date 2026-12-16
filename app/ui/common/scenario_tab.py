@@ -1014,8 +1014,8 @@ class ScenarioTab(QWidget):
                                         QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
             return
         try:                                          # the work file: the scenario section only (user, 11 Nov 2026)
-            from sim import document
-            document.save_sections(path, {"scenario": self.sc}, check=False)
+            from sim import document                  # (a save as: the open file's mission goes with it, E1)
+            document.save_sections(path, {"scenario": self.sc}, check=False, source=self.path)
         except (OSError, ValueError) as exc:
             QMessageBox.critical(self, "Scenario", f"{path}: {exc}")
             return

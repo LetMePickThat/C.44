@@ -180,11 +180,19 @@ def save(path: str, doc: Document, check: bool = True) -> None:
         json.dump(data, fh, indent=1, ensure_ascii=False)
 
 
-def save_sections(path: str, sections: dict, check: bool = True) -> None:
+def save_sections(path: str, sections: dict, check: bool = True, source: Optional[str] = None) -> None:
     """Write some sections of the work file, the others kept as they are on disk (each tool its own: the Scenario
     Editor {"scenario": ...}, the mission preparation {"mission": ..., "results": ..., "profile": ...}; a section set
     to None is removed). A file that is not yet a document (a former mission or scenario file, or none) is replaced
-    by the document of what it holds plus these sections."""
+    by the document of what it holds plus these sections. source (a "save as", user 16 December 2026, E1-E2): the
+    file the tool had open; written to another path, the mission of the source goes with the sections when they
+    carry none (its computed sections, results / profile / mission plans, do not)."""
+    if source and "mission" not in sections and os.path.exists(source) and \
+            os.path.normcase(os.path.abspath(source)) != os.path.normcase(os.path.abspath(path)):
+        try:
+            sections = dict(sections, mission=load(source).mission)
+        except (OSError, ValueError, DocumentError):
+            pass                                                 # (an unreadable source: as without one)
     base = {"format_version": FORMAT_VERSION}
     if os.path.exists(path):
         try:

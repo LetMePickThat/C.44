@@ -7547,7 +7547,7 @@ class SimView(QWidget):
 
     def _datalink_lines(self, oid: str, group: Optional[str]) -> List[str]:
         """(Data link D9, user 16 December 2026) A receiver of the ship's link (sim/datalink.receives): the tracks it
-        holds and the instant of the last message received, while the radar plays."""
+        holds and how long ago the last message received was sent (user, 16 December 2026), while the radar plays."""
         fn = getattr(self.radar, "datalink", None)
         got = fn() if fn is not None else None
         if got is None:
@@ -7555,8 +7555,9 @@ class SimView(QWidget):
         from sim.datalink import receives
         if not receives(self.sc, oid, group):
             return []
-        n, t_last = got
-        return [_kv("data link", f"{int(n)} tracks" + (f", last message {float(t_last):.1f} s" if t_last is not None
+        n, t_last = got                           # (t_last: the sent instant of the last message received)
+        ago = max(0.0, float(self.t) - float(t_last)) if t_last is not None else None
+        return [_kv("data link", f"{int(n)} tracks" + (f", last message {ago:.1f} s ago" if ago is not None
                                                         else ", nothing received"))]
 
     def _cpa(self, i: int, j: int) -> Optional[Tuple[float, float, bool]]:

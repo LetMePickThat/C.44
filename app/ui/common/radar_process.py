@@ -160,6 +160,13 @@ def run(path: str, t0_s: float, speed: float, fps: int, cmd_q, out_q, parent_pid
         asked = model
         if stream:                                   # (V8: the real-time model only on a truth played live)
             model = "realtime"
+        from sim import document                     # (E3, user 16 December 2026: no watch volume, said plainly)
+        try:
+            n_vol = len(document.load(path).mission.get("sectors") or [])
+        except (OSError, ValueError):
+            n_vol = -1                               # (prepare says what is wrong with the file)
+        if n_vol == 0:
+            raise rr.RadarRunError("the mission has no watch volume: define at least one in the Mission Preparation")
         setup = rr.prepare(path, progress_cb=lambda s, f: send("progress", str(s), float(f)),
                            stage_cb=lambda s: send("progress", str(s), -1.0), model=model, stream=stream)
         if stream and asked != "realtime":

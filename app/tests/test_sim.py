@@ -94,7 +94,35 @@ def test_load_save_roundtrip(tmp_path):
     bad.write_text(json.dumps({"meta": {}}), encoding="utf-8")
     with pytest.raises(scn.ScenarioError) as exc:
         scn.load(str(bad))
-    assert "duration_s" in str(exc.value) and "ship" in str(exc.value)
+    assert "epoch_utc" in str(exc.value) and "ship" in str(exc.value)   # (DW-5 F1: no duration_s = no end date)
+
+
+def test_save_as_keeps_the_source_mission(tmp_path):
+    """E1-E2, E5 (user, 16 December 2026): the Scenario Editor's "save as" to a new file takes the open file's mission
+    (its watch volumes) with the scenario, not its computed sections; a save to the same file, or with a mission
+    given, is unchanged."""
+    from sim import document
+    src, dst = str(tmp_path / "base.json"), str(tmp_path / "copy.json")
+    mission = {"global": {"eps_min_deg": -90.0, "eps_max_deg": 90.0, "face_elec_mw": 0.0},
+               "sectors": [{"id": "V1"}, {"id": "V2"}]}
+    sc = _base()
+    with open(src, "w", encoding="utf-8") as fh:
+        json.dump({"format_version": document.FORMAT_VERSION, "mission": mission, "scenario": sc,
+                   "results": {"kept": [1]}, "mission_plans": {"x": 1}}, fh)
+    sc2 = copy.deepcopy(sc)
+    sc2["objects"] = sc2["objects"][:0]
+    document.save_sections(dst, {"scenario": sc2}, check=False, source=src)
+    with open(dst, encoding="utf-8") as fh:
+        got = json.load(fh)
+    assert [s["id"] for s in got["mission"]["sectors"]] == ["V1", "V2"] and got["scenario"]["objects"] == []
+    assert "results" not in got and "mission_plans" not in got
+    document.save_sections(src, {"scenario": sc2}, check=False, source=src)      # (the same file: as before)
+    with open(src, encoding="utf-8") as fh:
+        assert json.load(fh)["results"] == {"kept": [1]}
+    other = str(tmp_path / "other.json")
+    document.save_sections(other, {"scenario": sc2}, check=False)                 # (no source: an empty mission)
+    with open(other, encoding="utf-8") as fh:
+        assert json.load(fh)["mission"]["sectors"] == []
 
 
 def test_scenario_editor_forms(tmp_path):
